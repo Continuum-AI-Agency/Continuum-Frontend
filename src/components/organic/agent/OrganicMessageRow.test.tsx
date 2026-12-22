@@ -1,7 +1,7 @@
 import { afterAll, afterEach, describe, expect, it, mock } from 'bun:test';
 import type { HeadlessBatchStatus } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent } from '@testing-library/react';
+import { act, cleanup, fireEvent } from '@testing-library/react';
 import { type ComponentType, useMemo } from 'react';
 import { ChatTranscript } from '@/components/chat/ChatTranscript';
 import { render, renderHook } from '@/i18n/__tests__/render';
@@ -596,6 +596,79 @@ describe('OrganicMessageRow ghost draft (bug #417)', () => {
 
 describe('OrganicMessageRow under Chrome page translation', () => {
   afterEach(() => cleanup());
+
+  const clarifyingRow = ({
+    streaming,
+    onReply,
+    previousAnswer,
+  }: {
+    streaming: boolean;
+    onReply?: (reply: string) => Promise<void>;
+    previousAnswer?: string;
+  }) => (
+    <ChatTranscript anchors={[]}>
+      <OrganicMessageRow
+        msg={{
+          id: 'r1',
+          role: 'assistant',
+          content: 'Where should we post?\n[option: Instagram]\n[option: YouTube]',
+        }}
+        brandId="brand-1"
+        isStreamingRow={false}
+        activeStages={NO_ACTIVE_STAGES}
+        autoRetryPending={false}
+        isStreaming={streaming}
+        inputDisabled={false}
+        onReply={onReply}
+        previousAnswer={previousAnswer}
+        pipeline={{}}
+        pipelineCardsByToolCallId={new Map()}
+        planItemStatus={{}}
+        bulkRuns={{}}
+        jobs={{}}
+        actions={ACTIONS}
+      />
+    </ChatTranscript>
+  );
+
+  it('only offers choices for an unanswered question while a reply can be sent', async () => {
+    const onReply = mock(async (_reply: string) => {});
+    const view = render(clarifyingRow({ streaming: true, onReply }));
+    expect(view.queryByRole('checkbox')).toBeNull();
+    view.rerender(clarifyingRow({ streaming: false, onReply }));
+    fireEvent.click(view.getByText('YouTube'));
+    expect(onReply).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(view.getByRole('button', { name: 'Send message' }));
+    });
+    expect(onReply.mock.calls).toEqual([['Plan for YouTube.']]);
+    view.rerender(clarifyingRow({ streaming: false }));
+    expect(view.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('reopens a restored answer and sends the change into the same conversation', async () => {
+    const onReply = mock(async (_reply: string) => {});
+    const view = render(
+      clarifyingRow({ streaming: true, onReply, previousAnswer: 'Plan for Instagram.' }),
+    );
+    const instagram = () => view.getByRole('checkbox', { name: 'Instagram' });
+    expect(instagram().getAttribute('aria-checked')).toBe('true');
+    const change = () => view.getByRole('button', { name: 'Change answer' }) as HTMLButtonElement;
+    expect(change().disabled).toBe(true);
+    view.rerender(
+      clarifyingRow({ streaming: false, onReply, previousAnswer: 'Plan for Instagram.' }),
+    );
+    fireEvent.click(change());
+    fireEvent.click(view.getByText('YouTube'));
+    await act(async () => {
+      fireEvent.click(view.getByRole('button', { name: 'Send change' }));
+    });
+    expect(onReply.mock.calls).toEqual([
+      [
+        'Change my earlier answer to “Where should we post?”: Plan for Instagram, YouTube. Keep my other answers.',
+      ],
+    ]);
+  });
 
   // A translated copy of a reply still streaming freezes on its first words: React keeps writing
   // into the text nodes Chrome replaced. The finished reply is translatable again.

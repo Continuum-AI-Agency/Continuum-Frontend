@@ -334,6 +334,34 @@ describe('useCanvasRealtime — remote bursts and the autosave window', () => {
     return view;
   };
 
+  it('keeps the quoted revision across clean flushes but persists real edits', async () => {
+    const { result } = await mountLoaded();
+    await act(async () => {
+      expect(await result.current.flushSaveChecked()).toBe(true);
+      expect(canvasWrites()).toHaveLength(0);
+      storeState.nodes = [node('brief', 'First version')];
+      expect(await result.current.flushSaveChecked()).toBe(true);
+      expect(canvasWrites()).toHaveLength(1);
+      // The run checks the same saved graph the proposal just priced.
+      expect(await result.current.flushSaveChecked()).toBe(true);
+      expect(canvasWrites()).toHaveLength(1);
+      storeState.nodes = [node('brief', 'Revised')];
+      expect(await result.current.flushSaveChecked()).toBe(true);
+      expect(canvasWrites()).toHaveLength(2);
+    });
+  });
+
+  it('persists local additions after a peer update without mistaking the merge for a saved graph', async () => {
+    const { result } = await mountLoaded();
+    storeState.nodes = [node('mine', 'local only')];
+    await act(async () => {
+      deliverRow(peerRow(4, [node('peer', 'saved')]));
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      expect(await result.current.flushSaveChecked()).toBe(true);
+    });
+    expect(persistedNodeIds().sort()).toEqual(['mine', 'peer']);
+  });
+
   it('applies the rows of one animation frame once, newest revision first', async () => {
     await mountLoaded();
     storeState.nodes = [node('mine', 'local only')];

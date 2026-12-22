@@ -42,8 +42,8 @@ import { draftCopyGap, evaluateDraftReadiness } from '@/lib/organic/draftReadine
 import { restoreDrafts } from '@/lib/organic/drafts-trash';
 import { findDraftInDays } from '@/lib/organic/groupDraft';
 import { writePlannerUrlState } from '@/lib/organic/plannerUrlState';
-import type { OrganicPlatformKey } from '@/lib/organic/platforms';
 import { nextPostingInstant, planAnchorDay, planPlaceholdersFrom } from '@/lib/organic/planSlots';
+import type { OrganicPlatformKey } from '@/lib/organic/platforms';
 import { isPostPlatform } from '@/lib/organic/postPlatforms';
 import { defaultPublishAccount } from '@/lib/organic/publish-utils';
 import { usePublishAccounts } from '@/lib/organic/publishTargets';
@@ -53,6 +53,7 @@ import type { Trend } from '@/lib/organic/trends';
 import { getLocalStorageJSON, removeLocalStorage, setLocalStorageJSON } from '@/lib/storage';
 import { timezoneLabel } from '@/lib/time/timezoneLabel';
 import { cn } from '@/lib/utils';
+import { useCreativeWorkspace } from '../CreativeWorkspaceContext';
 import { useAiStudioApplyOnReturn, useCreativeHandoff } from '../hooks/useAiStudioHandoff';
 import { useApproveScheduleDraft } from '../hooks/useApproveScheduleDraft';
 import { useAttachCreative } from '../hooks/useAttachCreative';
@@ -1094,13 +1095,16 @@ function OrganicCalendarWorkspaceInner({
 
   const { reschedule, rescheduleMany } = useRescheduleDraft();
 
-  const { activeDragDraft, handleDragStart, handleDragEnd, handleNativeDrop } = useCalendarDnD(
-    calendarDays,
-    drafts,
-    draftAccountIds,
-    selectedIds,
-    { reschedule, rescheduleMany },
-  );
+  const chatTarget = useCreativeWorkspace()?.chatTarget;
+  const { activeDragDraft, handleDragCancel, handleDragStart, handleDragEnd, handleNativeDrop } =
+    useCalendarDnD(
+      calendarDays,
+      drafts,
+      draftAccountIds,
+      selectedIds,
+      { reschedule, rescheduleMany },
+      chatTarget,
+    );
 
   const { gridStatus, handleRegenerate, handleClearFailure } = useDraftGeneration({
     brandProfileId,
@@ -1754,6 +1758,7 @@ function OrganicCalendarWorkspaceInner({
       >
         <CalendarDndContext
           onDragStart={handleDragStart}
+          onDragCancel={handleDragCancel}
           onDragEnd={handleDragEnd}
           dragOverlay={
             activeDragDraft ? (

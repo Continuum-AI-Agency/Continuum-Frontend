@@ -5,6 +5,7 @@ import { ArrowUp, Paperclip, Square } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import {
   InputGroup,
@@ -23,6 +24,7 @@ import { cn } from '@/lib/utils';
 import { type Attachment, Attachments } from './attachments';
 import { MentionPickerMenu, type MentionPlatformOption } from './mention-picker-menu';
 import type { MentionAnalyticsContext } from './mention-suggestion-hover';
+import { InlineMention } from './mentionified-text';
 import { MENTION_DRAG_TYPE } from './SessionContentTray';
 import { SlashMenu, useSkillSlashOptions, useSlashMenu } from './slash-menu';
 import { SpeechInput } from './speech-input';
@@ -64,6 +66,12 @@ type PromptInputProps = {
   className?: string;
   mentionProvider?: AgentMentionProvider;
   mentionSource?: AgentMentionReference['source'];
+  renderContext?: (options: {
+    text: string;
+    references: AgentMentionReference[];
+    onChange: (refs: AgentMentionReference[]) => void;
+    clear: () => void;
+  }) => React.ReactNode;
   queuedMentionSuggestions?: AgentMentionSuggestion[];
   onQueuedMentionSuggestionsConsumed?: () => void;
   /**
@@ -114,6 +122,7 @@ type TrackedReference = AgentMentionReference & {
   preview?: AgentMentionSuggestion['preview'];
   /** Stable key tying the chip DOM node to this reference instance. */
   refKey: string;
+  host?: HTMLSpanElement;
 };
 
 function appendTranscript(base: string, incoming: string): string {
@@ -122,6 +131,26 @@ function appendTranscript(base: string, incoming: string): string {
   if (!base.trim()) return normalizedIncoming;
   return `${base.trimEnd()} ${normalizedIncoming}`.replace(/\s+/g, ' ');
 }
+
+const publicReference = ({
+  token: _t,
+  preview,
+  refKey: _k,
+  host: _host,
+  ...reference
+}: TrackedReference): AgentMentionReference => {
+  // Fold composer preview into metadata so history can render inline media
+  // thumbs + hover cards without a re-fetch.
+  if (!preview?.url) return reference;
+  return {
+    ...reference,
+    metadata: {
+      ...reference.metadata,
+      previewUrl: preview.url,
+      previewKind: preview.kind ?? reference.metadata?.kind ?? null,
+    },
+  };
+};
 
 function newRefKey(): string {
   return `m_${Math.random().toString(36).slice(2, 10)}`;
@@ -311,6 +340,13 @@ function buildChipElement(tracked: TrackedReference): HTMLSpanElement {
   chip.setAttribute('data-mention-token', tracked.token);
   chip.setAttribute('data-mention-label', tracked.label);
   chip.setAttribute('contenteditable', 'false');
+  if (
+    ['canvas_node', 'draft', 'kpi', 'organic_insight', 'creative_insight'].includes(tracked.type)
+  ) {
+    chip.className = 'inline-mention-chip max-w-full! px-1.5!';
+    tracked.host = chip;
+    return chip;
+  }
   chip.setAttribute('role', 'inline');
   chip.className = 'inline-mention-chip';
   chip.title = `${tracked.type}: ${tracked.label}`;
@@ -376,7 +412,7 @@ function insertChipAtSelection(
 
   const selection = window.getSelection();
   const range =
-    selection && selection.rangeCount > 0
+    selection && selection.rangeCount > 0 && root.contains(selection.anchorNode)
       ? selection.getRangeAt(0)
       : (() => {
           const r = document.createRange();
@@ -436,6 +472,7 @@ export function PromptInput({
   className,
   mentionProvider,
   mentionSource = 'organic',
+  renderContext,
   queuedMentionSuggestions,
   onQueuedMentionSuggestionsConsumed,
   queuedText,
@@ -537,19 +574,7 @@ export function PromptInput({
             : '');
       const linkReferences = extractLinkReferences(submittedValue, mentionSource);
       onSubmit(submittedValue, submittedAttachments, [
-        ...serialized.references.map(({ token: _t, preview, refKey: _k, ...reference }) => {
-          // Fold composer preview into metadata so history can render inline media
-          // thumbs + hover cards without a re-fetch.
-          if (!preview?.url) return reference;
-          return {
-            ...reference,
-            metadata: {
-              ...reference.metadata,
-              previewUrl: preview.url,
-              previewKind: preview.kind ?? reference.metadata?.kind ?? null,
-            },
-          };
-        }),
+        ...serialized.references.map(publicReference),
         ...linkReferences,
       ]);
       attachments?.clear();
@@ -642,6 +667,18 @@ export function PromptInput({
 
   const appendMentionSuggestion = useCallback(
     (suggestion: AgentMentionSuggestion) => {
+      const ref = suggestion.reference;
+      if (
+        ref &&
+        (ref.type === 'canvas_node' || ref.type === 'draft') &&
+        [...referencesRef.current.values()].some(
+          (item) =>
+            item.type === ref.type &&
+            item.id === ref.id &&
+            item.metadata?.roomId === ref.metadata?.roomId,
+        )
+      )
+        return;
       insertTrackedMention(suggestion, false);
     },
     [insertTrackedMention],
@@ -652,6 +689,36 @@ export function PromptInput({
     queuedMentionSuggestions.forEach(appendMentionSuggestion);
     onQueuedMentionSuggestionsConsumed?.();
   }, [appendMentionSuggestion, onQueuedMentionSuggestionsConsumed, queuedMentionSuggestions]);
+
+  const publicRefs = useMemo(() => references.map(publicReference), [references]);
+  const changeReferences = useCallback(
+    (next: AgentMentionReference[]) => {
+      const root = editorRef.current;
+      if (!root) return;
+      const additions = [...next];
+      for (const el of root.querySelectorAll<HTMLElement>('[data-mention-chip]')) {
+        const key = el.getAttribute(CHIP_REF_ATTR) ?? '';
+        const old = referencesRef.current.get(key);
+        if (!old) continue;
+        const index = additions.findIndex((r) => r.type === old.type && r.id === old.id);
+        if (index < 0) {
+          el.remove();
+          continue;
+        }
+        const [updated] = additions.splice(index, 1);
+        if (updated) referencesRef.current.set(key, { ...old, metadata: updated.metadata });
+      }
+      syncFromEditor();
+      for (const ref of additions)
+        appendMentionSuggestion({ ...ref, reference: ref, key: ref.type + ':' + ref.id });
+    },
+    [appendMentionSuggestion, syncFromEditor],
+  );
+  const clearContext = useCallback(() => {
+    editorRef.current?.replaceChildren();
+    syncFromEditor();
+    setActiveMention(null);
+  }, [syncFromEditor]);
 
   // Idempotent per queued value. The effect re-runs on StrictMode's double mount and whenever a
   // caller's inline `onQueuedTextConsumed` changes identity before it has cleared the text — and
@@ -880,6 +947,21 @@ export function PromptInput({
         className,
       )}
     >
+      {renderContext?.({
+        text: plainValue,
+        references: publicRefs,
+        onChange: changeReferences,
+        clear: clearContext,
+      })}
+      {references.map((ref) =>
+        ref.host
+          ? createPortal(
+              <InlineMention reference={ref} fallbackLabel={ref.label} stills={null} />,
+              ref.host,
+              ref.refKey,
+            )
+          : null,
+      )}
       <form
         onSubmit={handleSubmit}
         onDragOver={handleDragOver}
@@ -914,12 +996,12 @@ export function PromptInput({
           isProcessing={isSpeechProcessing}
           isRecording={isListening}
         >
-          <div className="relative w-full">
+          <div className="relative grid w-full min-w-0 grid-cols-1">
             {/* Placeholder overlay when editor is empty */}
             {isEmpty ? (
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-0 px-3 py-3.5 text-sm leading-6 text-muted-foreground/85"
+                className="pointer-events-none col-start-1 row-start-1 px-3 py-3.5 text-sm leading-6 text-muted-foreground/85"
               >
                 {placeholder ?? uiText('m_358d592908')}
               </div>
@@ -932,7 +1014,7 @@ export function PromptInput({
               aria-label={ariaLabel}
               aria-multiline="true"
               className={cn(
-                'relative max-h-[160px] overflow-y-auto whitespace-pre-wrap break-words',
+                'relative col-start-1 row-start-1 min-w-0 max-h-[160px] overflow-y-auto whitespace-pre-wrap break-words',
                 variant === 'canvas' ? 'min-h-11' : 'min-h-[74px]',
                 'px-3 py-3.5 text-sm leading-6 text-foreground outline-none',
                 'focus-visible:ring-0',
@@ -955,9 +1037,13 @@ export function PromptInput({
             />
           </div>
           {slash.menuProps ? (
-            <SlashMenu {...slash.menuProps} />
+            <SlashMenu
+              {...slash.menuProps}
+              className="max-h-(--chat-menu-height) overflow-y-auto"
+            />
           ) : activeMention && mentionProvider ? (
             <MentionPickerMenu
+              className="max-h-(--chat-menu-height) overflow-y-auto"
               suggestions={mentionSuggestions}
               highlightedIndex={highlightedMentionIndex}
               parentStack={mentionParentStack}
@@ -972,8 +1058,8 @@ export function PromptInput({
             />
           ) : null}
           <InputGroupAddon align="block-end" className="w-full border-t border-border/60 py-2.5">
-            <div className="flex w-full items-center justify-between gap-2">
-              <div className="min-h-5">
+            <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
+              <div className="min-w-0 empty:hidden">
                 <AnimatePresence initial={false}>
                   {isListening ? (
                     <motion.div
@@ -992,71 +1078,73 @@ export function PromptInput({
               </div>
 
               <motion.div
-                className="flex items-center gap-1.5"
+                className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 @max-[20rem]/organic-composer:gap-0.5"
                 initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 5 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: prefersReducedMotion ? 0 : 0.22 }}
               >
                 {actions}
 
-                <SpeechInput
-                  aria-label={uiText('m_d32fc9fe6e')}
-                  className={cn(
-                    'h-8 w-8 border border-border/65 bg-background text-foreground hover:bg-accent',
-                    'focus-visible:ring-2 focus-visible:ring-ring/40',
-                  )}
-                  onAudioRecorded={handleAudioRecorded}
-                  onListeningChange={setIsListening}
-                  onTranscriptionChange={handleSpeechResult}
-                  preferStreamingTranscription
-                  size="icon"
-                  type="button"
-                  variant="ghost"
-                />
-
-                {attachments ? (
-                  <>
-                    <input
-                      accept={ACCEPTED_ATTACHMENT_TYPES}
-                      className="hidden"
-                      multiple
-                      onChange={handleFileChange}
-                      ref={fileInputRef}
-                      type="file"
-                    />
-                    <InputGroupButton
-                      aria-label={uiText('attach_files_e697cc1')}
-                      disabled={disabled}
-                      onClick={() => fileInputRef.current?.click()}
-                      size="icon-sm"
-                      variant="ghost"
-                    >
-                      <Paperclip className="size-4" />
-                    </InputGroupButton>
-                  </>
-                ) : null}
-
-                {isStreaming ? (
-                  <Button
-                    aria-label={uiText('m_8b1e1a9705')}
-                    className="h-8 rounded-lg px-2.5"
-                    onClick={onStop}
+                <div className="flex flex-wrap items-center justify-end gap-1.5 @max-[20rem]/organic-composer:gap-0.5">
+                  <SpeechInput
+                    aria-label={uiText('m_d32fc9fe6e')}
+                    className={cn(
+                      'h-8 w-8 border border-border/65 bg-background text-foreground hover:bg-accent',
+                      'focus-visible:ring-2 focus-visible:ring-ring/40',
+                    )}
+                    onAudioRecorded={handleAudioRecorded}
+                    onListeningChange={setIsListening}
+                    onTranscriptionChange={handleSpeechResult}
+                    preferStreamingTranscription
                     size="icon"
                     type="button"
-                  >
-                    <Square className="size-3.5 fill-current" />
-                  </Button>
-                ) : (
-                  <Button
-                    aria-label={uiText('send_message_93a26b1')}
-                    className="h-8 rounded-lg px-2.5"
-                    disabled={!canSubmit || disabled}
-                    size="icon"
-                    type="submit"
-                  >
-                    <ArrowUp className="size-4" />
-                  </Button>
-                )}
+                    variant="ghost"
+                  />
+
+                  {attachments ? (
+                    <>
+                      <input
+                        accept={ACCEPTED_ATTACHMENT_TYPES}
+                        className="hidden"
+                        multiple
+                        onChange={handleFileChange}
+                        ref={fileInputRef}
+                        type="file"
+                      />
+                      <InputGroupButton
+                        aria-label={uiText('attach_files_e697cc1')}
+                        disabled={disabled}
+                        onClick={() => fileInputRef.current?.click()}
+                        size="icon-sm"
+                        variant="ghost"
+                      >
+                        <Paperclip className="size-4" />
+                      </InputGroupButton>
+                    </>
+                  ) : null}
+
+                  {isStreaming ? (
+                    <Button
+                      aria-label={uiText('m_8b1e1a9705')}
+                      className="h-8 rounded-lg px-2.5"
+                      onClick={onStop}
+                      size="icon"
+                      type="button"
+                    >
+                      <Square className="size-3.5 fill-current" />
+                    </Button>
+                  ) : (
+                    <Button
+                      aria-label={uiText('send_message_93a26b1')}
+                      className="h-8 rounded-lg px-2.5"
+                      disabled={!canSubmit || disabled}
+                      size="icon"
+                      type="submit"
+                    >
+                      <ArrowUp className="size-4" />
+                    </Button>
+                  )}
+                </div>
               </motion.div>
             </div>
           </InputGroupAddon>

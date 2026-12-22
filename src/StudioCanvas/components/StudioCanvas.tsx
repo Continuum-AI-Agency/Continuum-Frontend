@@ -44,6 +44,7 @@ import { useCanvasRooms } from '@/components/ai-studio/hooks/useCanvasRooms';
 import { useCanvasRunRequests } from '@/components/ai-studio/hooks/useCanvasRunRequests';
 import { CreativeCanvasPreview } from '@/components/organic/CreativeCanvasPreview';
 import { useCreativeWorkspace } from '@/components/organic/CreativeWorkspaceContext';
+import { resultMediaRefs } from '@/components/organic/proposals/proposalModel';
 import { Cursor } from '@/components/realtime/cursor';
 import { StylesShelfLazy } from '@/components/styles/StylesShelfLazy';
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu';
@@ -147,7 +148,6 @@ function Flow({
   const {
     nodes,
     edges,
-    onNodesChange,
     onEdgesChange,
     onConnect,
     setNodes,
@@ -165,7 +165,6 @@ function Flow({
     useShallow((state) => ({
       nodes: state.nodes,
       edges: state.edges,
-      onNodesChange: state.onNodesChange,
       onEdgesChange: state.onEdgesChange,
       onConnect: state.onConnect,
       setNodes: state.setNodes,
@@ -426,6 +425,40 @@ function Flow({
     [stationaryNodes],
   );
   const creative = useCreativeWorkspace();
+  // Never open Review with an empty selection: it would silently include the entire room.
+  const reviewRequest = creative?.target?.review;
+  const reviewedProposal = creative?.proposal;
+  const finishReviewRequest = creative?.finishReviewRequest;
+  useEffect(() => {
+    if (
+      !reviewRequest ||
+      !reviewedProposal ||
+      !canvasReady ||
+      isLoading ||
+      reviewedProposal.roomId !== activeRoomId
+    )
+      return;
+    finishReviewRequest?.(reviewRequest);
+    const ids = resultMediaRefs(reviewedProposal)
+      .map((ref) => reviewedProposal.refToId[ref])
+      .filter((id): id is string => !!id && nodes.some((n) => n.id === id));
+    if (!ids.length) {
+      show({ title: translateUi('reviewMissing'), variant: 'error' });
+      return;
+    }
+    reviewSelection(ids);
+  }, [
+    reviewRequest,
+    reviewedProposal,
+    activeRoomId,
+    canvasReady,
+    isLoading,
+    nodes,
+    reviewSelection,
+    finishReviewRequest,
+    show,
+    translateUi,
+  ]);
   const reportSelection = creative?.selection;
   const editingNodeId = useCanvasEditorPane();
   const selectedNodeIds = useMemo(() => selectedNodes.map((node) => node.id), [selectedNodes]);
@@ -590,7 +623,14 @@ function Flow({
     [cursor],
   );
 
-  const { placeDrop, onDragOver, onDrop, onNodeDragStart, onNodeDragStop } = useCanvasDnD();
+  const {
+    placeDrop,
+    onDragOver,
+    onDrop,
+    onNodeDragStart,
+    onNodeDragStop,
+    onNodeChanges: onNodesChange,
+  } = useCanvasDnD(creative?.chatTarget);
   const applyWorkflow = useApplyWorkflow();
 
   // A palette node row becomes the same node the agent write path and every other add
@@ -867,6 +907,8 @@ function Flow({
             onDrop={onDrop}
             onNodeDragStart={onNodeDragStart}
             onNodeDragStop={onNodeDragStop}
+            onSelectionDragStart={onNodeDragStart}
+            onSelectionDragStop={onNodeDragStop}
             onConnectStart={onConnectStart}
             onConnectEnd={onConnectEnd}
             isValidConnection={folded.isValidConnection}

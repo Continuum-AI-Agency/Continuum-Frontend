@@ -19,9 +19,11 @@ export function CanvasDirection({
   count,
   disabled,
   onChoose,
+  onAttach,
 }: {
   count: number;
   disabled: boolean;
+  onAttach?: () => void;
   onChoose: (brief: string) => void;
 }) {
   const t = useTranslations('organic');
@@ -29,13 +31,25 @@ export function CanvasDirection({
     <DropdownMenu>
       <DropdownMenuTrigger
         disabled={disabled}
-        render={<Button size="sm" variant="outline" className="mb-2 gap-1.5 rounded-full" />}
+        render={
+          <Button
+            size="sm"
+            variant="outline"
+            className="mb-2 h-auto max-w-full gap-1.5 whitespace-normal rounded-full py-1.5"
+          />
+        }
       >
         <MousePointer2 aria-hidden />
         {t('directionSelection', { count })}
         <ChevronDown aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top" className="w-60">
+        {onAttach && (
+          <DropdownMenuItem onSelect={onAttach}>
+            <MousePointer2 aria-hidden />
+            {t('attachSelectedNodes')}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={() => onChoose(t('directionAnalysisBrief'))}>
           <ChartNoAxesColumn aria-hidden />
           {t('directionAnalysis')}

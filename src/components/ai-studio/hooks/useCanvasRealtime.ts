@@ -197,6 +197,7 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
   const localSessionIdRef = useRef<string>(buildCanvasSessionId());
   const lastUpdateRef = useRef<string | null>(null);
   const lastRevisionRef = useRef<number | null>(null);
+  const savedGraphRef = useRef<string | null>(null);
   const isRemoteChangeRef = useRef<boolean>(false);
   const broadcastChannelRef = useRef<any>(null);
   // Whether broadcastChannelRef's CURRENT channel has joined. `status` cannot say: on a
@@ -350,6 +351,10 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
       void refillMediaRef.current?.(mergedNodes);
       lastUpdateRef.current = remoteTimestamp;
       lastRevisionRef.current = remoteRevision;
+      // Only the peer's graph is saved. The merge may also contain unsaved local work.
+      savedGraphRef.current = JSON.stringify(
+        serializeWorkflowSnapshot(remoteNodes, remoteEdges, store.defaultEdgeType),
+      );
 
       lastRemoteNodeIdsRef.current = new Set(remoteNodes.map((n: any) => n.id));
       lastRemoteEdgeIdsRef.current = new Set(remoteEdges.map((e: any) => e.id));
@@ -624,6 +629,13 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
         refusedRemoteEdgesRef.current = refusedRemoteEdges(migrated.graph.edges as Edge[]);
         lastUpdateRef.current = session.updated_at;
         lastRevisionRef.current = toFiniteNumber(session.revision);
+        savedGraphRef.current = JSON.stringify(
+          serializeWorkflowSnapshot(
+            rawNodes,
+            migrated.graph.edges as Edge[],
+            store.defaultEdgeType,
+          ),
+        );
 
         lastRemoteNodeIdsRef.current = new Set(migrated.graph.nodes.map((node) => node.id));
         lastRemoteEdgeIdsRef.current = new Set(migrated.graph.edges.map((edge) => edge.id));
@@ -827,7 +839,7 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
     [translateUi],
   );
 
-  const persistCanvas = useCallback(async (): Promise<boolean> => {
+  const persistCanvas = useCallback(async (skipUnchanged = false) => {
     const currentRoom = () => loadedRoomKeyRef.current === `${brandProfileId}:${roomId}`;
     if (!brandProfileId || !roomId || !currentRoom()) return false;
     if (!hasLoadedInitialDataRef.current) {
@@ -871,6 +883,17 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
         const deletedNodeIds = state.getDeletedNodeIds();
         const deletedEdgeIds = state.getDeletedEdgeIds();
         const serialized = serializeWorkflowSnapshot(currentNodes, currentEdges, defaultEdgeType);
+        // Every UPDATE advances the revision, even a clean flush just before approving a quote.
+        if (
+          skipUnchanged &&
+          lastRevisionRef.current !== null &&
+          !deletedNodeIds.length &&
+          !deletedEdgeIds.length &&
+          JSON.stringify(serialized) === savedGraphRef.current
+        ) {
+          warnStrippedInlineMedia(currentNodes);
+          return true;
+        }
         const payload = {
           brand_profile_id: brandProfileId,
           room_id: roomId,
@@ -945,6 +968,7 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
 
         lastUpdateRef.current = resolvedTimestamp;
         lastRevisionRef.current = resolvedRevision;
+        savedGraphRef.current = JSON.stringify(serialized);
         warnStrippedInlineMedia(currentNodes);
 
         // Broadcast a base64-stripped snapshot that KEEPS signed URLs — never the
@@ -1044,7 +1068,7 @@ export function useCanvasRealtime(brandProfileId: string, roomId?: string) {
     cancelCoalescedSave();
     // An edit during the write makes the acknowledged revision stale for a run or navigation.
     const trigger = useStudioStore.getState().saveTrigger;
-    return (await persistCanvas()) && trigger === useStudioStore.getState().saveTrigger;
+    return (await persistCanvas(true)) && trigger === useStudioStore.getState().saveTrigger;
   }, [cancelCoalescedSave, persistCanvas]);
 
   const saveCanvasToDatabase = useCallback(async () => {

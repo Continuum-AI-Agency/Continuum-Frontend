@@ -1,4 +1,5 @@
 import {
+  actionDef,
   CREATIVE_STEP_FAILURE_GUIDANCE,
   type CreativeDecision,
   type CreativeExecutionReceipt,
@@ -9,6 +10,8 @@ import {
   type CreativeWorkspaceRecovery,
   creativeStepFailureOf,
   findStampedCandidate,
+  isImageOutputNodeType,
+  isVideoOutputNodeType,
   type OrganicDestinationBlockReason,
   type OrganicPostingAccounts,
   type PipelineQuote,
@@ -148,19 +151,22 @@ export function allowedActions(
 
 /** Prompts and tentative placements are the proposal's; once it runs they are history. */
 export function isEditable(proposal: CreativeProposal, busy: boolean): boolean {
-  return proposal.status === 'proposed' && !busy;
+  return proposal.status === 'proposed' && !proposal.retryRefs && !busy;
 }
 
 // The data keys a canvas node keeps its instruction under, most specific first.
 const PROMPT_KEYS = ['positivePrompt', 'prompt', 'text', 'value'] as const;
 export type PromptKey = (typeof PROMPT_KEYS)[number];
 
-export function promptKeyOf(node: CreativeInput['nodes'][number]): PromptKey | null {
+/** Any reviewed piece: a proposed node, or an edit to a node already on the Canvas. */
+type PieceData = { data?: Record<string, unknown> | undefined };
+
+export function promptKeyOf(node: PieceData): PromptKey | null {
   for (const key of PROMPT_KEYS) if (typeof node.data?.[key] === 'string') return key;
   return null;
 }
 
-export function modelOf(node: CreativeInput['nodes'][number]): string | null {
+export function modelOf(node: PieceData): string | null {
   const model = node.data?.model;
   return typeof model === 'string' && model.length > 0 ? model : null;
 }
@@ -288,7 +294,10 @@ export function destinationLock(slots: readonly SlotDestination[]): DestinationL
 export function destinationCounts(
   slots: readonly SlotDestination[],
 ): { platform: PublishPlatform; label: string | null; count: number }[] {
-  const rows = new Map<string, { platform: PublishPlatform; label: string | null; count: number }>();
+  const rows = new Map<
+    string,
+    { platform: PublishPlatform; label: string | null; count: number }
+  >();
   for (const slot of slots) {
     const key = `${slot.platform}\u0000${slot.label ?? ''}`;
     const row = rows.get(key);
@@ -438,33 +447,41 @@ export function proposalProgress(proposal: CreativeProposal): ProposalProgress {
   const applying = proposal.status === 'applying';
   const canvasDone = canvas === 'done' || canvas === 'saved';
   const slotState = (done: number, underWay: boolean): ProgressStepState =>
-    total > 0 && done === total ? 'done' : done > 0 || underWay ? 'active' : 'waiting';
-  const steps: ProgressStep[] = [
-    {
-      key: 'canvas',
-      state: canvasDone
-        ? 'done'
-        : canvas === 'running' || canvas === 'starting'
-          ? 'active'
-          : 'waiting',
-      done: null,
-      total,
-    },
-    { key: 'outputs', state: slotState(ready, canvas === 'done' && total > 0), done: ready, total },
-    {
-      key: 'planner',
-      state: slotState(placed, applying && total > 0 && ready === total),
-      done: placed,
-      total,
-    },
-    {
-      key: 'delivery',
-      state: slotState(delivered, applying && total > 0 && placed === total),
-      done: delivered,
-      total,
-    },
-  ];
-  if (proposal.status === 'failed') {
+    done === total ? 'done' : done > 0 || underWay ? 'active' : 'waiting';
+  const canvasStep: ProgressStep = {
+    key: 'canvas',
+    state: canvasDone
+      ? 'done'
+      : canvas === 'running' || canvas === 'starting'
+        ? 'active'
+        : 'waiting',
+    done: null,
+    total,
+  };
+  // A canvas-only proposal has nothing to pin, place or deliver: its one step is the Canvas.
+  const steps: ProgressStep[] =
+    total === 0
+      ? [canvasStep]
+      : [
+          canvasStep,
+          { key: 'outputs', state: slotState(ready, canvas === 'done'), done: ready, total },
+          {
+            key: 'planner',
+            state: slotState(placed, applying && ready === total),
+            done: placed,
+            total,
+          },
+          {
+            key: 'delivery',
+            state: slotState(delivered, applying && placed === total),
+            done: delivered,
+            total,
+          },
+        ];
+  if (stepFailure(proposal)?.kind === 'placement_partial') {
+    const planner = steps.find((step) => step.key === 'planner');
+    if (planner) planner.state = 'failed';
+  } else if (proposal.status === 'failed') {
     const stopped = steps.find((step) => step.state !== 'done');
     if (stopped) stopped.state = 'failed';
   }
@@ -479,7 +496,10 @@ export type OpenReviewNote = CreativeReviewNote & { slots: number[]; otherSlot?:
 const slotIdentity = (slot: Placement) =>
   [slot.ref, slot.platform, slot.accountId, slot.scheduledAt, slot.draftId ?? ''].join('|');
 
-export function openReviewNotes(proposal: CreativeProposal, input: CreativeInput): OpenReviewNote[] {
+export function openReviewNotes(
+  proposal: CreativeProposal,
+  input: CreativeInput,
+): OpenReviewNote[] {
   if (proposal.status !== 'proposed') return [];
   const shown = new Map(input.placements.map((slot, index) => [slotIdentity(slot), index]));
   const moved = (saved: number) => {
@@ -540,4 +560,306 @@ export function stepFailure(proposal: CreativeProposal): StepFailure | null {
   const kind = creativeStepFailureOf(proposal.error);
   if (!kind || (proposal.status === 'running' && kind !== 'placement_partial')) return null;
   return { kind, ...CREATIVE_STEP_FAILURE_GUIDANCE[kind] };
+}
+
+/**
+ * The saved revision whose expired price may be refreshed without a click: a priced proposal
+ * still under review, with no local edits to lose and no confirmation open. Refreshing only asks
+ * for a new price; running stays a separate, confirmed decision. Null when it must not happen.
+ */
+export function autoRepriceKey(
+  proposal: Pick<CreativeProposal, 'id' | 'revision' | 'status' | 'quote'>,
+  { now, clean }: { now: number; clean: boolean },
+): string | null {
+  if (proposal.status !== 'proposed' || !proposal.quote || !clean) return null;
+  return isQuoteExpired(proposal.quote, now) ? `${proposal.id}/${proposal.revision}` : null;
+}
+
+export function resultMediaRefs({ input, refToId }: CreativeProposal): string[] {
+  const media = reviewNodes(input).filter(({ type, data }) => {
+    const output = type === 'action' ? actionDef(data?.actionId)?.output : null;
+    return (
+      output === 'image' ||
+      output === 'video' ||
+      isImageOutputNodeType(type) ||
+      isVideoOutputNodeType(type)
+    );
+  });
+  return media.map((node) => node.ref).filter((ref) => Object.hasOwn(refToId, ref));
+}
+
+/** Every piece the proposal touches: its new nodes, then the edits to nodes already on the canvas. */
+export function reviewNodes(input: Pick<CreativeInput, 'nodes' | 'edits'>) {
+  const refs = new Set(input.nodes.map((n) => n.ref));
+  return [
+    ...input.nodes,
+    ...(input.edits ?? [])
+      .filter((e) => !refs.has(e.ref))
+      .map((e) => ({
+        ref: e.ref,
+        type:
+          e.kind === 'layers' ? 'layerEditor' : e.kind === 'timeline' ? 'timelineEditor' : 'edit',
+        data: e.kind === 'edit' ? e.data : undefined,
+      })),
+  ];
+}
+
+// ── What a saved revision changed ────────────────────────────────────────────────────────────
+// The Backend keeps the revision before the saved one (`proposal.previous`, one deep) so a
+// reviewer can see exactly what a save or a price refresh changed before approving the new one.
+
+export type PriceSnapshot = { expectedMinor: number; worstCaseMinor: number; unknown: number };
+
+export type NodeFieldChange =
+  | { field: 'prompt' | 'model' | 'inputs'; before: string | null; after: string | null }
+  | { field: 'setting'; key: string; before: string | null; after: string | null }
+  | {
+      field: 'steps';
+      before: number;
+      after: number;
+      summaryBefore: string | null;
+      summaryAfter: string | null;
+    };
+
+export type NodeChange = {
+  kind: 'added' | 'removed' | 'changed';
+  ref: string;
+  type: string;
+  fields: NodeFieldChange[];
+};
+
+export type SlotFieldChange = {
+  field: 'caption' | 'scheduledAt' | 'accountId' | 'ref';
+  before: string;
+  after: string;
+};
+
+export type SlotChange = {
+  kind: 'added' | 'removed' | 'changed';
+  /** The slot as it reads now; for a removed slot, as it was. */
+  placement: Placement;
+  fields: SlotFieldChange[];
+};
+
+export type RevisionChanges = {
+  /** The earlier revision compared against. */
+  from: number;
+  to: number;
+  title: { before: string; after: string } | null;
+  /** The revision was rebuilt on a newer Canvas save. */
+  canvasMoved: boolean;
+  price: { before: PriceSnapshot | null; after: PriceSnapshot | null } | null;
+  nodes: NodeChange[];
+  slots: SlotChange[];
+};
+
+const priceOf = (quote: PipelineQuote | null): PriceSnapshot | null =>
+  quote
+    ? {
+        expectedMinor: quote.expected_minor,
+        worstCaseMinor: quote.worst_case_minor,
+        unknown: quote.unknown.length,
+      }
+    : null;
+
+const samePrice = (left: PriceSnapshot | null, right: PriceSnapshot | null) =>
+  JSON.stringify(left) === JSON.stringify(right);
+
+const shown = (value: unknown): string | null =>
+  value === undefined || value === null
+    ? null
+    : typeof value === 'string'
+      ? value
+      : JSON.stringify(value);
+
+type ReviewPiece = ReturnType<typeof reviewNodes>[number];
+type Graph = Pick<CreativeInput, 'nodes' | 'edits' | 'connections'>;
+
+const sourcesOf = (graph: Graph, ref: string) =>
+  graph.connections
+    .filter((connection) => connection.to_ref === ref)
+    .map(({ from_ref, fromHandle, role }) => {
+      const source = fromHandle ? `${from_ref}:${fromHandle}` : from_ref;
+      return role ? `${source} (${role})` : source;
+    })
+    .sort()
+    .join(', ') || null;
+
+const MODEL_KEY = 'model';
+
+function pieceFields(
+  before: { graph: Graph; piece: ReviewPiece; summary: string | null },
+  after: { graph: Graph; piece: ReviewPiece; summary: string | null },
+): NodeFieldChange[] {
+  const fields: NodeFieldChange[] = [];
+  const beforeKey = promptKeyOf(before.piece);
+  const afterKey = promptKeyOf(after.piece);
+  const beforePrompt = beforeKey ? shown(before.piece.data?.[beforeKey]) : null;
+  const afterPrompt = afterKey ? shown(after.piece.data?.[afterKey]) : null;
+  if (beforePrompt !== afterPrompt)
+    fields.push({ field: 'prompt', before: beforePrompt, after: afterPrompt });
+  const beforeModel = shown(before.piece.data?.[MODEL_KEY]);
+  const afterModel = shown(after.piece.data?.[MODEL_KEY]);
+  if (beforeModel !== afterModel)
+    fields.push({ field: 'model', before: beforeModel, after: afterModel });
+  const keys = new Set([
+    ...Object.keys(before.piece.data ?? {}),
+    ...Object.keys(after.piece.data ?? {}),
+  ]);
+  for (const key of [...keys].sort()) {
+    if (key === MODEL_KEY) continue;
+    const was = key === beforeKey ? null : shown(before.piece.data?.[key]);
+    const now = key === afterKey ? null : shown(after.piece.data?.[key]);
+    if (was !== now) fields.push({ field: 'setting', key, before: was, after: now });
+  }
+  const beforeSources = sourcesOf(before.graph, before.piece.ref);
+  const afterSources = sourcesOf(after.graph, after.piece.ref);
+  if (beforeSources !== afterSources)
+    fields.push({ field: 'inputs', before: beforeSources, after: afterSources });
+  const operations = (graph: Graph, ref: string) => {
+    const edit = graph.edits?.find((e) => e.ref === ref);
+    return edit && edit.kind !== 'edit' ? edit.operations : null;
+  };
+  const beforeOps = operations(before.graph, before.piece.ref);
+  const afterOps = operations(after.graph, after.piece.ref);
+  if ((beforeOps || afterOps) && JSON.stringify(beforeOps) !== JSON.stringify(afterOps))
+    fields.push({
+      field: 'steps',
+      before: beforeOps?.length ?? 0,
+      after: afterOps?.length ?? 0,
+      summaryBefore: before.summary,
+      summaryAfter: after.summary,
+    });
+  return fields;
+}
+
+function nodeChanges(
+  before: Graph,
+  after: Graph,
+  summaries: { before: CreativeProposal['editReview']; after: CreativeProposal['editReview'] },
+): NodeChange[] {
+  const summaryOf = (review: CreativeProposal['editReview'], ref: string) =>
+    review?.find((item) => item.ref === ref)?.summary ?? null;
+  const old = new Map(reviewNodes(before).map((piece) => [piece.ref, piece]));
+  const changes: NodeChange[] = [];
+  for (const piece of reviewNodes(after)) {
+    const was = old.get(piece.ref);
+    old.delete(piece.ref);
+    if (!was || was.type !== piece.type) {
+      if (was) changes.push({ kind: 'removed', ref: was.ref, type: was.type, fields: [] });
+      changes.push({ kind: 'added', ref: piece.ref, type: piece.type, fields: [] });
+      continue;
+    }
+    const fields = pieceFields(
+      { graph: before, piece: was, summary: summaryOf(summaries.before, was.ref) },
+      { graph: after, piece, summary: summaryOf(summaries.after, piece.ref) },
+    );
+    if (fields.length) changes.push({ kind: 'changed', ref: piece.ref, type: piece.type, fields });
+  }
+  for (const was of old.values())
+    changes.push({ kind: 'removed', ref: was.ref, type: was.type, fields: [] });
+  return changes;
+}
+
+const SLOT_FIELDS = ['ref', 'accountId', 'scheduledAt', 'caption'] as const;
+
+/**
+ * Slots are matched before they are compared, so an edit reads as one changed post rather than a
+ * removal and an addition: an unchanged slot first, then the same Planner draft, then the same
+ * piece on the same network in order. Whatever is left was added or removed.
+ */
+function slotChanges(before: readonly Placement[], after: readonly Placement[]): SlotChange[] {
+  const left = before.map((placement) => ({ placement, taken: false }));
+  const pairs = new Map<number, Placement>();
+  const pair = (match: (was: Placement, now: Placement) => boolean) => {
+    after.forEach((now, index) => {
+      if (pairs.has(index)) return;
+      const found = left.find((entry) => !entry.taken && match(entry.placement, now));
+      if (!found) return;
+      found.taken = true;
+      pairs.set(index, found.placement);
+    });
+  };
+  pair((was, now) => JSON.stringify(was) === JSON.stringify(now));
+  pair(
+    (was, now) =>
+      was.draftId !== undefined && was.draftId === now.draftId && was.platform === now.platform,
+  );
+  pair(
+    (was, now) =>
+      was.draftId === now.draftId && was.ref === now.ref && was.platform === now.platform,
+  );
+  const changes: SlotChange[] = [];
+  after.forEach((placement, index) => {
+    const was = pairs.get(index);
+    if (!was) {
+      changes.push({ kind: 'added', placement, fields: [] });
+      return;
+    }
+    const fields = SLOT_FIELDS.flatMap((field) =>
+      was[field] === placement[field]
+        ? []
+        : [{ field, before: was[field], after: placement[field] }],
+    );
+    if (fields.length) changes.push({ kind: 'changed', placement, fields });
+  });
+  for (const entry of left)
+    if (!entry.taken) changes.push({ kind: 'removed', placement: entry.placement, fields: [] });
+  return changes;
+}
+
+/**
+ * What the saved revision changed from the one before it: title, Canvas base, price, every node
+ * and edit, and every post. Null when there is no earlier revision of this proposal to compare.
+ * `quote` is the price the card shows now, which may have been withheld as refused or invalid.
+ */
+export function revisionChanges(
+  proposal: Pick<
+    CreativeProposal,
+    'revision' | 'baseRevision' | 'input' | 'editReview' | 'previous'
+  >,
+  quote: PipelineQuote | null,
+): RevisionChanges | null {
+  const previous = proposal.previous;
+  if (!previous || previous.revision >= proposal.revision) return null;
+  const before = priceOf(previous.quote);
+  const after = priceOf(quote);
+  return {
+    from: previous.revision,
+    to: proposal.revision,
+    title:
+      previous.input.title === proposal.input.title
+        ? null
+        : { before: previous.input.title, after: proposal.input.title },
+    canvasMoved: previous.baseRevision !== proposal.baseRevision,
+    price: samePrice(before, after) ? null : { before, after },
+    nodes: nodeChanges(previous.input, proposal.input, {
+      before: previous.editReview,
+      after: proposal.editReview,
+    }),
+    slots: slotChanges(previous.input.placements, proposal.input.placements),
+  };
+}
+
+/** How many separate things a revision changed; 0 when it is the same proposal at the same price. */
+export function changeCount(changes: RevisionChanges): number {
+  return (
+    (changes.title ? 1 : 0) +
+    (changes.canvasMoved ? 1 : 0) +
+    (changes.price ? 1 : 0) +
+    changes.nodes.length +
+    changes.slots.length
+  );
+}
+
+/** The earlier price when both revisions were priced and an amount differs; null otherwise. */
+export function priceChange(
+  changes: RevisionChanges | null,
+): { before: PriceSnapshot; after: PriceSnapshot; from: number } | null {
+  const before = changes?.price?.before;
+  const after = changes?.price?.after;
+  if (!changes || !before || !after) return null;
+  const moved =
+    before.expectedMinor !== after.expectedMinor || before.worstCaseMinor !== after.worstCaseMinor;
+  return moved ? { before, after, from: changes.from } : null;
 }

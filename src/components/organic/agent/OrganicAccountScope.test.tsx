@@ -97,6 +97,17 @@ describe('OrganicAccountScopeControls', () => {
     expect(trigger.textContent).not.toContain('ig-main');
   });
 
+  it('keeps the extra destination count separate from the truncated handle', () => {
+    const accounts = [MAIN, ig('yt', 'studio', { platform: 'youtube' })];
+    const destinations = resolveDestinations(accounts, { instagram: MAIN.id, youtube: 'yt' });
+    const scope = scopeWith({}, { accounts, platforms: ['instagram', 'youtube'], destinations });
+    renderIn('en', <OrganicAccountScopeControls scope={scope} />);
+    const trigger = screen.getByRole('button', { name: /^Post to:/ });
+    expect(within(trigger).getByText('+1')).toBeTruthy();
+    expect(trigger.getAttribute('aria-label')).toContain('YouTube');
+    expect(trigger.getAttribute('aria-label')).toContain('Instagram @acme');
+  });
+
   it('tells the reader Context is analysis only and Post to is where posts go', () => {
     renderIn('en', <OrganicAccountScopeControls scope={scopeWith({})} />);
     fireEvent.click(screen.getByRole('button', { name: /^Context/ }));

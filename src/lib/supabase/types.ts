@@ -28611,6 +28611,48 @@ export type Database = {
   }
   organic: {
     Tables: {
+      agent_assignments: {
+        Row: {
+          brand_id: string
+          created_at: string
+          due_at: string
+          id: string
+          payload: Json
+          phase: string
+          request_id: string
+          revision: number
+          session_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          brand_id: string
+          created_at?: string
+          due_at?: string
+          id: string
+          payload: Json
+          phase: string
+          request_id: string
+          revision?: number
+          session_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          brand_id?: string
+          created_at?: string
+          due_at?: string
+          id?: string
+          payload?: Json
+          phase?: string
+          request_id?: string
+          revision?: number
+          session_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       aeo_opportunities: {
         Row: {
           brand_id: string

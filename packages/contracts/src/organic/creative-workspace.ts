@@ -401,7 +401,7 @@ export const creativeReviewSchema = z
   })
   .strict();
 export type CreativeReview = z.infer<typeof creativeReviewSchema>;
-export const creativeProposalSchema = z
+const proposalRecord = z
   .object({
     id: z.string().uuid(),
     sessionId: key,
@@ -438,10 +438,18 @@ export const creativeProposalSchema = z
       .optional(),
     review: creativeReviewSchema.optional(),
     refToId: z.record(z.string(), z.string()),
+    // Server result only. The same proposal still owns the complete placement batch.
+    retryRefs: z.array(key).min(1).max(50).optional(),
     receipts: z.array(creativeReceiptSchema),
     error: z.string().max(500).optional(),
   })
   .strict();
+// A comparison is review material only. It cannot recursively carry history or execution receipts.
+export const creativeProposalSchema = proposalRecord.extend({
+  previous: proposalRecord
+    .pick({ revision: true, baseRevision: true, input: true, quote: true, editReview: true })
+    .optional(),
+});
 export type CreativeProposal = z.infer<typeof creativeProposalSchema>;
 export const creativeDecisionSchema = z
   .object({

@@ -8,6 +8,7 @@ import {
   creativeInputSchema,
   creativeNodeDataIssues,
   creativePlacementSchema,
+  creativeProposalSchema,
   creativeReviewSchema,
   fitCreativeVideoSettings,
   noteContentFromText,
@@ -66,6 +67,34 @@ describe('creative placements on existing Planner drafts', () => {
     expect(
       creativeInputSchema.safeParse(input([slot, { ...slot, caption: 'Second' }])).success,
     ).toBe(true);
+  });
+});
+
+describe('proposal comparison', () => {
+  it('accepts old records and one prior revision without recursive history or decisions', () => {
+    const previous = { revision: 1, baseRevision: 7, input: input([slot]), quote: null };
+    const proposal = {
+      ...previous,
+      id: DRAFT,
+      roomId: DRAFT,
+      sessionId: 'session',
+      status: 'proposed',
+      revision: 2,
+      refToId: {},
+      receipts: [],
+    };
+    expect(creativeProposalSchema.parse(proposal)).toEqual(proposal);
+    expect(creativeProposalSchema.safeParse({ ...proposal, retryRefs: [] }).success).toBe(false);
+    expect(creativeProposalSchema.parse({ ...proposal, retryRefs: ['hero'] }).retryRefs).toEqual([
+      'hero',
+    ]);
+    expect(creativeProposalSchema.parse({ ...proposal, previous }).previous).toEqual(previous);
+    for (const extra of [{ previous }, { receipts: [] }, { status: 'running' }]) {
+      expect(
+        creativeProposalSchema.safeParse({ ...proposal, previous: { ...previous, ...extra } })
+          .success,
+      ).toBe(false);
+    }
   });
 });
 

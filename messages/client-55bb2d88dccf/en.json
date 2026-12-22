@@ -3380,6 +3380,13 @@
         "wait": "Wait for it to finish, then continue."
       }
     },
+    "directionUxCanvasBrief": "Propose a new creative on the Canvas based on {source}. Show me the plan and its cost before anything runs.",
+    "directionUxCreativeBrief": "Propose a new version of “{target}” that uses {source}. Keep the original, and show me the plan and its cost before anything runs.",
+    "directionUxCreativePostBrief": "Propose using {source} as the creative for the post “{target}”. Keep its account, date and time, and show me the change before you save it.",
+    "directionUxMetricCreativeBrief": "Propose a new version of “{target}” aimed at improving {source}. Keep the original, explain why it should help, and show me the plan and its cost before anything runs.",
+    "directionUxMetricPostBrief": "Suggest how to change the post “{target}” to improve {source}. Show me the change before you save it.",
+    "directionUxPostBrief": "Suggest how to use {source} in the post “{target}”. Show me the change before you save it.",
+    "directionUxPostPostBrief": "Compare {source} with “{target}” and suggest what “{target}” should borrow. Keep its account, date and time, and show me the change before you save it.",
     "hookRate": "Hook Rate",
     "metricEngagements": "Engagements",
     "metricImpressions": "Impressions",
@@ -5233,6 +5240,8 @@
     "prompt_optional_or_type_in_the_edit_8f25fb19": "Prompt (optional — or type in the editor)",
     "prompts_sent_from_here_share_this_c_923f3a02": "Prompts sent from here share this conversation as context.",
     "proof_7fbb3ccf": "Proof",
+    "proposalChangeAfter": "Now",
+    "proposalChangeBefore": "Before",
     "publishAppForm": "App form",
     "publishAppFormHint": "What a caller fills in. Preview only; nothing runs from here.",
     "publishCheckAcyclic": "No loops",

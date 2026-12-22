@@ -727,6 +727,10 @@ describe('useCanvasRealtime', () => {
     let second: Promise<void> = Promise.resolve();
     let secondDone = false;
     await act(async () => {
+      // Bootstrap already saved the original graph. Start a real edit before racing the second.
+      mockStore.nodes = [
+        { id: 'n1', type: 'string', position: { x: 0, y: 0 }, data: { value: 'edited' } },
+      ];
       mockStore.saveTrigger = 1;
       first = result.current.flushSaveChecked();
       mockStore.saveTrigger = 2;

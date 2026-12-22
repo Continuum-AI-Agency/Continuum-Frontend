@@ -22,6 +22,10 @@ describe('getCanvasPreview', () => {
 });
 
 describe('buildCanvasReference', () => {
+  it('carries room identity and a bounded excerpt even when the node has no image', () => {
+    const ref = buildCanvasReference(node('copy', 'text', { value: 'x'.repeat(500) }), 'room');
+    expect(ref.metadata).toMatchObject({ roomId: 'room', text: 'x'.repeat(400) });
+  });
   it('forwards the preview URL and output kind into reference metadata (Gap B fix)', () => {
     const ref = buildCanvasReference(
       node('n1', 'nanoGen', { generatedImageUrl: 'https://cdn/img.png', label: 'Hero' }),

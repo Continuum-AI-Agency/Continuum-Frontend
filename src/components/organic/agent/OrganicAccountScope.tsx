@@ -30,26 +30,12 @@ import { cn } from '@/lib/utils';
 
 const NONE = '__none__';
 
-const triggerClass = 'h-8 max-w-56 gap-1.5 px-2 text-xs font-normal';
+const triggerClass =
+  'h-8 max-w-[min(100%,14rem)] gap-1.5 px-2 text-xs font-normal @max-[20rem]/organic-composer:gap-1 @max-[20rem]/organic-composer:px-1.5';
 const optionClass =
   'flex min-h-8 min-w-0 flex-1 cursor-default items-center gap-2 rounded-md px-2 py-1 text-sm outline-none select-none hover:bg-muted focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-ring data-checked:font-medium data-disabled:cursor-not-allowed data-disabled:text-muted-foreground data-disabled:hover:bg-transparent';
 
 type UiText = ReturnType<typeof useTranslations<'organic'>>;
-
-/** "Publicar en" names each chosen network once: "@acme", or "@acme +2" for three networks. */
-export function destinationTriggerText(
-  destinations: readonly ResolvedDestination[],
-  uiText: UiText,
-): string {
-  const ready = destinations.filter(
-    (row): row is Extract<ResolvedDestination, { label: string }> => 'label' in row,
-  );
-  if (ready.length === 0) return uiText('accountScopeChooseDestination');
-  const first = ready[0]?.label ?? '';
-  return ready.length > 1
-    ? `${first} ${uiText('accountScopeMore', { count: ready.length - 1 })}`
-    : first;
-}
 
 export function destinationIssueText(
   issue: DestinationIssue,
@@ -104,16 +90,23 @@ function ContextControl({
             title={summary}
             data-scope="context"
           >
-            <ScanSearch className="size-3.5 shrink-0 opacity-70" aria-hidden="true" />
+            <ScanSearch
+              className="size-3.5 shrink-0 opacity-70 @max-[20rem]/organic-composer:hidden"
+              aria-hidden="true"
+            />
             <span className="font-medium">{uiText('accountScopeContext')}</span>
-            <span className="text-muted-foreground">
+            <span className="min-w-0 truncate text-muted-foreground @max-[26rem]/organic-composer:hidden">
               {uiText('accountScopeCount', { count: scope.context.length })}
             </span>
             <ChevronDown className="size-3 shrink-0 opacity-60" aria-hidden="true" />
           </Button>
         }
       />
-      <PopoverContent align="start" side="top" className="w-72 p-1.5">
+      <PopoverContent
+        align="start"
+        side="top"
+        className="max-h-(--available-height) w-72 max-w-(--available-width) overflow-y-auto p-1.5"
+      >
         <MenuHeading
           title={uiText('accountScopeContext')}
           hint={uiText('accountScopeContextHint')}
@@ -149,7 +142,6 @@ function DestinationControl({
 }) {
   const issue = scope.issue;
   const ready = scope.destinations.filter((row) => row.status === 'ready');
-  const text = destinationTriggerText(scope.destinations, uiText);
   const summary =
     ready.length > 0
       ? ready
@@ -176,14 +168,19 @@ function DestinationControl({
             data-issue={issue ?? undefined}
           >
             <span className="font-medium">{uiText('accountScopePostTo')}</span>
-            {ready.map((row) => (
-              <PlatformIcon
-                key={row.platform}
-                platform={row.platform}
-                className="size-3.5 shrink-0"
-              />
-            ))}
-            <span className="min-w-0 truncate text-muted-foreground">{text}</span>
+            {ready[0] && (
+              <span className="inline-flex shrink-0">
+                <PlatformIcon platform={ready[0].platform} className="size-3.5" />
+              </span>
+            )}
+            <span className="min-w-0 truncate text-muted-foreground @max-[20rem]/organic-composer:hidden">
+              {ready[0]?.label ?? uiText('accountScopeChooseDestination')}
+            </span>
+            {ready.length > 1 && (
+              <span className="shrink-0 text-muted-foreground">
+                {uiText('accountScopeMore', { count: ready.length - 1 })}
+              </span>
+            )}
             {issue ? (
               <AlertTriangle className="size-3.5 shrink-0 text-amber-600" aria-hidden="true" />
             ) : null}
@@ -191,7 +188,11 @@ function DestinationControl({
           </Button>
         }
       />
-      <PopoverContent align="start" side="top" className="w-72 p-1.5">
+      <PopoverContent
+        align="start"
+        side="top"
+        className="max-h-(--available-height) w-72 max-w-(--available-width) overflow-y-auto p-1.5"
+      >
         <MenuHeading title={uiText('accountScopePostTo')} hint={uiText('accountScopePostToHint')} />
         {issueText ? (
           <p

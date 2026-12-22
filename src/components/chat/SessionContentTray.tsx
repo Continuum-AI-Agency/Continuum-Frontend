@@ -37,19 +37,25 @@ export function SessionContentTray({ items, onInsert, renderPreview }: Props) {
         render={
           <button
             type="button"
+            title={tUi('m_f7f1997c6c')}
             aria-label={tUi('m_ae3c3affa4')}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 @max-[26rem]/organic-composer:px-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
           >
             <Layers className="h-3.5 w-3.5" />
-            {tUi('m_f7f1997c6c')}
-            <span className="rounded bg-muted px-1 text-2xs tabular-nums">{items.length}</span>
+            <span className="@max-[26rem]/organic-composer:sr-only">{tUi('m_f7f1997c6c')}</span>
+            <span className="rounded bg-muted px-1 text-2xs tabular-nums @max-[20rem]/organic-composer:sr-only">
+              {items.length}
+            </span>
           </button>
         }
       />
       <PopoverContent
         align="start"
         side="top"
-        className={cn('w-80 p-2 transition-opacity', dragging && 'pointer-events-none opacity-30')}
+        className={cn(
+          'max-h-(--available-height) w-80 max-w-(--available-width) overflow-y-auto p-2 transition-opacity',
+          dragging && 'pointer-events-none opacity-30',
+        )}
       >
         <p className="px-1 pb-2 text-xs text-muted-foreground">{tUi('m_1cfc327053')}</p>
         <ul className="grid max-h-80 grid-cols-3 gap-2 overflow-y-auto">

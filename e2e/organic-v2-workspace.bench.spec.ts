@@ -54,7 +54,7 @@ import { accessTokenOf } from './support/publishTargetsBench';
 const RUN_DIR = requireRunDir(process.env);
 const RUN_ID = process.env.OV2_RUN_ID ?? '';
 const WORKSPACE_ROUTE = '/api/organic/agent/workspace';
-const WORKSPACE_URL = new RegExp(`${WORKSPACE_ROUTE.replaceAll('/', '\\/')}$`);
+const WORKSPACE_URL = new RegExp(`${WORKSPACE_ROUTE.replaceAll('/', '\\/')}(?:[?]comparison=1)?$`);
 const catalog = loadCatalog(path.join(__dirname, '../messages'));
 const es = catalog.es;
 
@@ -131,6 +131,32 @@ const chatPane = (p: Page) => p.locator('section[data-studio-pane="chat"]');
 const nodes = (scope: Locator) => scope.locator('.react-flow__node');
 const node = (scope: Locator, id: string) => scope.locator(`.react-flow__node[data-id="${id}"]`);
 const proposalCard = (p: Page) => p.locator('[data-slot="creative-proposal"]');
+
+async function expectChatControlsToFit(page: Page) {
+  const form = chatPane(page).locator('form:has([data-slot="input-group-control"])');
+  const toolbar = form.locator('[data-slot="input-group-addon"]');
+  await expect(toolbar.locator('button[type="submit"]')).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(() =>
+      toolbar.evaluate((composer) => {
+        const pane = composer.closest('[data-studio-pane="chat"]')!.getBoundingClientRect();
+        return Array.from(composer.querySelectorAll('button'))
+          .filter((button) => {
+            const box = button.getBoundingClientRect();
+            return (
+              !box.width ||
+              button.scrollWidth > button.clientWidth + 1 ||
+              box.left < pane.left - 1 ||
+              box.right > pane.right + 1 ||
+              box.bottom > pane.bottom + 1 ||
+              box.top < pane.top - 1
+            );
+          })
+          .map((button) => button.getAttribute('aria-label') ?? button.textContent);
+      }),
+    )
+    .toEqual([]);
+}
 
 async function viewportScale(scope: Locator): Promise<number> {
   return scope
@@ -390,13 +416,30 @@ test.describe
         const handle = page.getByRole('separator', { name: es('organic.studioShell.resizePanes') });
         const box = await handle.first().boundingBox();
         if (!box) throw new Error('resize handle not visible');
+        await expectChatControlsToFit(page);
+        const work = chatPane(page)
+          .locator('summary')
+          .filter({ hasText: es('organic.workTitle') });
+        await work.click();
+        const creative = chatPane(page).getByLabel(es('organic.workcreative'), { exact: true });
+        await creative.check();
+        await expect(
+          chatPane(page).getByLabel(es('organic.workreview'), { exact: true }),
+        ).toBeChecked();
+        await expect(chatPane(page).getByPlaceholder('0.00')).toHaveValue('');
+        await creative.uncheck();
+        await work.click();
+        await expectChatControlsToFit(page);
         const before = (await chatPane(page).boundingBox())?.width ?? 0;
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await page.mouse.down();
+        await page.mouse.move(Math.max(1, box.x - before), box.y + box.height / 2, { steps: 8 });
+        await expectChatControlsToFit(page);
         await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2, { steps: 8 });
         await page.mouse.up();
         const dragged = (await chatPane(page).boundingBox())?.width ?? 0;
         expect(dragged).toBeGreaterThan(before + 60);
+        await expectChatControlsToFit(page);
         const saved = await page.evaluate(() =>
           Object.keys(localStorage).filter((key) => key.startsWith('organic-split:')),
         );
@@ -477,6 +520,12 @@ test.describe
         expect(runs).toHaveLength(1);
         const drafts = await readDrafts(db, identity.brandId);
         expect(placedDrafts(drafts, roomId)).toHaveLength(0);
+        await expect(
+          card.getByRole('button', { name: es('organic.resultOpenCanvas') }),
+        ).toBeVisible();
+        await expect(card.locator('[data-action="place"]')).toHaveText(
+          es('studio.proposalAddToPlanner'),
+        );
         await diag.capture(card, 'generation-review-ready');
       });
     });
@@ -523,7 +572,7 @@ test.describe
       await step(STEPS[7] ?? '', async () => {
         const card = proposalCard(page);
         let dropped = false;
-        await page.route(`${BE_URL}${WORKSPACE_ROUTE}`, async (route) => {
+        await page.route(WORKSPACE_URL, async (route) => {
           const body = route.request().postData() ?? '';
           if (!dropped && body.includes('"operation":"decide"') && body.includes('"place"')) {
             dropped = true;
@@ -540,7 +589,7 @@ test.describe
         await card.locator('[data-action="place"]').click();
         await card.locator('[data-confirm-action="place"]').click();
         await expect.poll(() => dropped, { timeout: 120_000 }).toBe(true);
-        await page.unroute(`${BE_URL}${WORKSPACE_ROUTE}`);
+        await page.unroute(WORKSPACE_URL);
         await expect(page.getByText(es('organic.creativeSyncFailed'))).toBeVisible({
           timeout: 60_000,
         });
@@ -641,7 +690,9 @@ test.describe
         ).toBe(false);
         const existing = drafts.find((d) => d.id === seeded.existingDraft.id);
         expect(existing?.updated_at).toBe(seeded.existingDraft.updatedAt);
-        expect(bogotaDayId(new Date(existing?.scheduled_date ?? 0))).toBe(seeded.existingDraft.dayId);
+        expect(bogotaDayId(new Date(existing?.scheduled_date ?? 0))).toBe(
+          seeded.existingDraft.dayId,
+        );
         expect(existing?.platform).toBe(seeded.existingDraft.platform);
 
         if ((await paneToggle(page, 'panePlanner').getAttribute('aria-pressed')) !== 'true') {

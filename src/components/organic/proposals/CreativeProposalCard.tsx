@@ -6,13 +6,17 @@ import {
   type CreativeProposal,
   chatMediaRefSchema,
   creativeInputSchema,
+  findStampedCandidate,
   isStudioNodeType,
   type PipelineQuote,
+  type PublishPlatform,
+  publishAccountLabel,
   studioNodeDefinition,
 } from '@continuum/contracts';
 import {
   Check,
   Circle,
+  CircleDashed,
   CircleX,
   Crosshair,
   Loader2,
@@ -51,11 +55,14 @@ import {
   usePublishAccountsState,
 } from '@/lib/organic/publishTargets';
 import { cn } from '@/lib/utils';
+import { CreativeResultActions } from '../CreativeResultActions';
 import { type CreativeWorkspaceNotice, useCreativeWorkspace } from '../CreativeWorkspaceContext';
 import { useStoredAccountScope } from '../hooks/useOrganicAccountScope';
 import { AccountPicker } from '../primitives/DraftReviewChrome';
 import {
   allowedActions,
+  autoRepriceKey,
+  changeCount,
   costByRef,
   destinationCounts,
   destinationLock,
@@ -69,19 +76,25 @@ import {
   type NodeCost,
   type OpenReviewNote,
   openReviewNotes,
+  type PriceSnapshot,
   type ProgressStep,
   type ProposalAction,
   type ProposalProgress,
   placementSplit,
-  type SlotDestination,
-  slotDestination,
+  priceChange,
   promptKeyOf,
   proposalGates,
   proposalProgress,
+  type RevisionChanges,
+  reviewNodes,
+  revisionChanges,
+  type SlotDestination,
+  type SlotFieldChange,
   type SlotStage,
   type StepFailure,
   sameInput,
   shortVersion,
+  slotDestination,
   stepFailure,
   toLocalInputValue,
   withNodePrompt,
@@ -89,6 +102,7 @@ import {
   withPlacement,
   withPlacementAccount,
 } from './proposalModel';
+import { useAutoReprice } from './useAutoReprice';
 
 // One card per Organic Studio creative proposal: the Canvas graph the agent wants to build, what
 // it costs, the calendar slots it would fill and the outputs it has made, behind three review
@@ -105,13 +119,14 @@ export type CreativeProposalCardProps = {
   busy: boolean;
   onRevise: (next: CreativeProposal['input']) => void;
   onDecision: (action: ProposalAction) => void;
-  onFocus: (ref: string) => void;
+  onFocus: (ref: string, review?: boolean) => void;
+  onPrepare?: (brief: string) => void;
   /** The Planner rows the handoff selected; any the proposal leaves out is named on the card. */
   selectedTargets?: readonly { draftId: string; label: string }[];
 };
 
 const primaryAction =
-  'h-9 min-h-0 rounded-lg border-transparent bg-foreground px-4 text-sm font-semibold text-background [--btn-fill:var(--foreground)] hover:text-background';
+  'h-auto min-h-9 rounded-lg max-w-full whitespace-normal border-transparent bg-foreground px-4 text-sm font-semibold text-background [--btn-fill:var(--foreground)] hover:text-background';
 const usd = (minor: number, locale: UiLocale) => `$${formatDecimal(minor / 100, 2, locale)}`;
 
 export const CreativeProposalCard = memo(CreativeProposalView);
@@ -125,6 +140,7 @@ function CreativeProposalView({
   onRevise,
   onDecision,
   onFocus,
+  onPrepare,
   selectedTargets = NO_TARGETS,
 }: CreativeProposalCardProps) {
   const studioText = useTranslations('studio');
@@ -189,6 +205,10 @@ function CreativeProposalView({
   };
   const reviewable =
     expires !== null && !Number.isFinite(expires) ? { ...proposal, quote: null } : proposal;
+  const needsPrice =
+    proposal.status === 'proposed' &&
+    (!reviewable.quote || isQuoteExpired(reviewable.quote, context.now));
+  if (needsPrice && pending === 'run') setPending(null);
   const gates = proposalGates(reviewable, context);
   const allowed = allowedActions(reviewable, context);
   const costs = costByRef(reviewable.quote, proposal.refToId);
@@ -196,8 +216,24 @@ function CreativeProposalView({
   const failure = stepFailure(proposal);
   const workspace = useCreativeWorkspace();
   const notice = workspace?.notice ?? null;
-  // An unsaved revision the latest version replaced can be put back as a local edit; it is
-  // never resubmitted on its own, so it is checked against the new revision before saving.
+  // An expired price is refreshed once, only for the clean saved revision on screen; never with
+  // unsaved edits (a new revision would replace them) or while a confirmation is open.
+  const localEdits = draftState.key === revisionKey && !sameInput(draftState.input, proposal.input);
+  const askedReprice = useAutoReprice(
+    proposal,
+    autoRepriceKey(reviewable, {
+      now: context.now,
+      clean: !busy && !notice && !localEdits && !pending && !invalid,
+    }),
+    reviewable.status === 'proposed' &&
+      reviewable.quote !== null &&
+      !isQuoteExpired(reviewable.quote, context.now),
+    workspace?.onAutoReprice,
+  );
+  const repricing = busy && askedReprice === `${proposal.id}/${proposal.revision}`;
+  const changes =
+    proposal.status === 'proposed' ? revisionChanges(proposal, reviewable.quote) : null;
+  const earlierPrice = priceChange(changes);
   const lostEdit = notice?.unsavedInput;
   const restorable =
     lostEdit && isEditable(proposal, busy) && !sameInput(draftState.input, lostEdit)
@@ -248,6 +284,10 @@ function CreativeProposalView({
     onDecision(pending);
   };
 
+  const retryDrafts =
+    failure?.kind === 'placement_partial'
+      ? progress.slots.filter(({ stage }) => stage !== 'placed').length
+      : 0;
   const reviewingPosts = pending === 'schedule' || pending === 'publish' || pending === 'place';
   const slots = (
     <SlotsSection
@@ -263,7 +303,14 @@ function CreativeProposalView({
     />
   );
   const reviewNotes = openReviewNotes(proposal, input);
-  const nodes = reviewNodes(input);
+  const shown = proposal.retryRefs
+    ? {
+        ...input,
+        nodes: input.nodes.filter((n) => proposal.retryRefs?.includes(n.ref)),
+        edits: undefined,
+      }
+    : input;
+  const nodes = reviewNodes(shown);
   const nodeCount = nodes.length;
   const foldNodes =
     proposal.status === 'proposed' && (nodeCount > 2 || (!pending && nodeCount > 0));
@@ -274,7 +321,7 @@ function CreativeProposalView({
     <NodesSection
       folded={foldNodes}
       review={proposal.editReview}
-      input={input}
+      input={shown}
       costs={costs}
       quoted={reviewable.quote !== null}
       editable={editable && !pending}
@@ -306,7 +353,11 @@ function CreativeProposalView({
         nodeReview
       )}
       {pending !== 'run' && (
-        <CostSection quote={reviewable.quote} active={proposal.status === 'proposed'} />
+        <CostSection
+          quote={reviewable.quote}
+          active={proposal.status === 'proposed'}
+          earlier={earlierPrice}
+        />
       )}
     </>
   );
@@ -331,7 +382,18 @@ function CreativeProposalView({
               </span>
               <Pill
                 data-field="status"
-                className="border-none bg-transparent p-0 text-sm font-medium shadow-none"
+                className={cn(
+                  'border-none bg-transparent p-0 text-sm font-medium shadow-none',
+                  needsPrice
+                    ? 'text-warning'
+                    : proposal.status === 'proposed'
+                      ? 'text-primary'
+                      : proposal.status === 'failed'
+                        ? 'text-destructive-ink'
+                        : proposal.status === 'placed' || proposal.status === 'delivered'
+                          ? 'text-success-ink'
+                          : null,
+                )}
               >
                 {proposal.status === 'running' &&
                 (progress.canvas === 'done' || progress.canvas === 'saved')
@@ -360,6 +422,11 @@ function CreativeProposalView({
               {input.title}
             </h3>
           )}
+          {proposal.status === 'proposed' && proposal.retryRefs && (
+            <p role="status" className="text-sm text-foreground">
+              {studioText('proposalRetryMissing', { count: proposal.retryRefs.length })}
+            </p>
+          )}
           {failure ? <StepFailureNote failure={failure} /> : null}
           {notice ? (
             <WorkspaceNotice
@@ -371,9 +438,28 @@ function CreativeProposalView({
         </CardHeader>
 
         <CardContent className="flex flex-col gap-3 px-4 py-3.5">
-          {proposal.status !== 'proposed' && progress.slots.length > 0 && (
-            <ProgressStrip progress={progress} />
-          )}
+          {proposal.status !== 'proposed' &&
+            !(proposal.status === 'rejected' && progress.canvas === 'notStarted') && (
+              <ProgressStrip progress={progress} />
+            )}
+          {changes && !pending && changeCount(changes) > 0 ? (
+            <>
+              <ChangesSection key={proposal.revision} changes={changes} accounts={accounts} />
+              {proposal.previous && !sameInput(proposal.input, proposal.previous.input) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-auto whitespace-normal"
+                  disabled={busy || localEdits}
+                  onClick={() => {
+                    if (proposal.previous) edit(proposal.previous.input);
+                  }}
+                >
+                  {studioText('proposalRestoreDraft', { revision: changes.from })}
+                </Button>
+              )}
+            </>
+          ) : null}
           {proposal.status === 'proposed' ? (
             history
           ) : (
@@ -402,7 +488,44 @@ function CreativeProposalView({
           {!pending && (
             <ReviewSection notes={reviewNotes} input={input} busy={busy} onFocus={onFocus} />
           )}
-          <GatesSection gates={gates} allowed={allowed} onAsk={ask} pending={pending} />
+          {needsPrice && !dirty && !pending ? (
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-foreground/10 pt-3">
+              {repricing ? (
+                <p
+                  role="status"
+                  data-field="auto-reprice"
+                  className="flex min-w-0 flex-1 items-center gap-1.5 text-sm text-muted-foreground"
+                >
+                  <Loader2
+                    className="size-3.5 shrink-0 motion-safe:animate-spin"
+                    aria-hidden="true"
+                  />
+                  {studioText('proposalAutoRepricing')}
+                </p>
+              ) : null}
+              <AgentButton disabled={busy} onClick={save} className={primaryAction}>
+                {studioText('proposalRefresh')}
+              </AgentButton>
+            </div>
+          ) : (
+            <>
+              {!pending && onPrepare && (
+                <CreativeResultActions
+                  proposal={proposal}
+                  busy={busy}
+                  onPrepare={onPrepare}
+                  onFocus={onFocus}
+                />
+              )}
+              <GatesSection
+                gates={gates}
+                allowed={allowed}
+                onAsk={ask}
+                pending={pending}
+                retryDrafts={retryDrafts}
+              />
+            </>
+          )}
           {pending ? (
             <ConfirmPanel
               key={pending}
@@ -411,6 +534,8 @@ function CreativeProposalView({
               proposal={proposal}
               input={input}
               notes={reviewNotes.length}
+              retryDrafts={retryDrafts}
+              earlier={earlierPrice}
               allowed={allowed.has(pending)}
               onCancel={cancel}
               onConfirm={confirm}
@@ -430,7 +555,8 @@ function CreativeProposalView({
                     : null}
             </span>
             <div className="flex items-center gap-1">
-              {editable ? (
+              {(editable || (proposal.status === 'proposed' && proposal.retryRefs)) &&
+              (dirty || !needsPrice) ? (
                 <>
                   {dirty && (
                     <AgentButton
@@ -495,11 +621,12 @@ function statusLabel(studioText: StudioText, status: CreativeProposal['status'])
 
 type ProgressText = ReturnType<typeof useTranslations<'studio'>>;
 
+// Each state has its own icon, color and word, so it reads without color too.
 const STEP_TONE: Record<ProgressStep['state'], string> = {
   waiting: 'text-muted-foreground',
-  active: 'font-semibold text-foreground',
-  done: 'text-foreground',
-  failed: 'text-destructive',
+  active: 'text-primary',
+  done: 'text-success-ink',
+  failed: 'text-destructive-ink',
 };
 
 function stepLabel(progressText: ProgressText, key: ProgressStep['key']): string {
@@ -579,6 +706,22 @@ export function WorkspaceNotice({
   onRestore?: () => void;
 }) {
   const t = useTranslations('organic.creativeWorkspaceError');
+  if (
+    !notice.unsavedInput &&
+    (notice.error === 'canvas_changed' || notice.error === 'price_changed')
+  ) {
+    return (
+      <p
+        role="alert"
+        data-field="workspace-notice"
+        data-reason={notice.error}
+        className="flex items-start gap-2 text-sm text-warning"
+      >
+        <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        {t(`reason.${notice.error}`)}
+      </p>
+    );
+  }
   return (
     <div
       role="alert"
@@ -638,21 +781,19 @@ export function WorkspaceNotice({
 }
 
 function StepIcon({ state }: { state: ProgressStep['state'] }) {
-  const className = 'size-3 shrink-0';
-  if (state === 'done')
-    return <Check className={cn(className, 'text-success')} aria-hidden="true" />;
+  const className = 'size-3.5 shrink-0';
+  if (state === 'done') return <Check className={className} aria-hidden="true" />;
   if (state === 'failed') return <CircleX className={className} aria-hidden="true" />;
   if (state === 'active')
-    return (
-      <Loader2
-        className={cn(className, 'text-primary motion-safe:animate-spin')}
-        aria-hidden="true"
-      />
-    );
-  return <Circle className={className} aria-hidden="true" />;
+    return <Loader2 className={cn(className, 'motion-safe:animate-spin')} aria-hidden="true" />;
+  return <CircleDashed className={className} aria-hidden="true" />;
 }
 
-/** Four steps, one line each: where the run is, and how many slots reached each step. */
+/**
+ * One row per step — Canvas, outputs, Planner, delivery; the Canvas alone for a canvas-only run —
+ * each with what the receipts say: not started, in progress, done or stopped, and how many posts
+ * reached it. Nothing is shown as done until the Backend wrote the receipt for it.
+ */
 function ProgressStrip({ progress }: { progress: ProposalProgress }) {
   const progressText = useTranslations('studio');
   const headingId = useId();
@@ -661,36 +802,36 @@ function ProgressStrip({ progress }: { progress: ProposalProgress }) {
       <h4 id={headingId} className="sr-only">
         {progressText('progressHeading')}
       </h4>
-      <ol
-        className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"
-        aria-live="polite"
-      >
+      <ol className="flex flex-col gap-1" aria-live="polite">
         {progress.steps.map((step) => (
           <li
             key={step.key}
             data-step={step.key}
             data-state={step.state}
-            className={cn('flex min-w-0 flex-col gap-0.5', STEP_TONE[step.state])}
+            className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm"
           >
-            <span className="flex items-center gap-1 text-sm">
+            <span className={cn('flex items-center', STEP_TONE[step.state])}>
               <StepIcon state={step.state} />
-              {stepLabel(progressText, step.key)}
             </span>
             <span
-              className={
-                step.state === 'active' || step.state === 'failed' || step.total > 1
-                  ? 'text-sm tabular-nums text-muted-foreground'
-                  : 'sr-only'
-              }
-              data-field="step-value"
+              className={cn(
+                'min-w-16 flex-1',
+                step.state === 'waiting' ? 'text-muted-foreground' : 'font-medium text-foreground',
+              )}
             >
+              {stepLabel(progressText, step.key)}
+            </span>
+            <span className="shrink-0 tabular-nums text-muted-foreground" data-field="step-value">
               {step.done === null
                 ? canvasLabel(progressText, progress.canvas)
-                : step.total === 0
-                  ? progressText('progressNoSlots')
-                  : progressText('progressCount', { done: step.done, total: step.total })}
+                : progressText('progressCount', { done: step.done, total: step.total })}
             </span>
-            <span className="sr-only">{stepStateLabel(progressText, step.state)}</span>
+            <span
+              className={cn('shrink-0 font-medium', STEP_TONE[step.state])}
+              data-field="step-state"
+            >
+              {stepStateLabel(progressText, step.state)}
+            </span>
           </li>
         ))}
       </ol>
@@ -817,21 +958,6 @@ function EffectReview({
       ) : null}
     </div>
   );
-}
-
-function reviewNodes(input: CreativeInput) {
-  const refs = new Set(input.nodes.map((n) => n.ref));
-  return [
-    ...input.nodes,
-    ...(input.edits ?? [])
-      .filter((e) => !refs.has(e.ref))
-      .map((e) => ({
-        ref: e.ref,
-        type:
-          e.kind === 'layers' ? 'layerEditor' : e.kind === 'timeline' ? 'timelineEditor' : 'edit',
-        data: e.kind === 'edit' ? e.data : undefined,
-      })),
-  ];
 }
 
 const humanize = (key: string) =>
@@ -1042,7 +1168,16 @@ function NodeCostLabel({ cost }: { cost: NodeCost | undefined }) {
   return <span data-field="node-cost">{usd(cost.amountMinor, locale)}</span>;
 }
 
-function CostSection({ quote, active }: { quote: PipelineQuote | null; active: boolean }) {
+function CostSection({
+  quote,
+  active,
+  earlier,
+}: {
+  quote: PipelineQuote | null;
+  active: boolean;
+  /** The previous revision's price, when both were priced and the amounts differ. */
+  earlier: { before: PriceSnapshot; from: number } | null;
+}) {
   const studioText = useTranslations('studio');
   const locale = useLocale();
   const headingId = useId();
@@ -1056,9 +1191,20 @@ function CostSection({ quote, active }: { quote: PipelineQuote | null; active: b
               {studioText('proposalCostExpected', { amount: usd(quote.expected_minor, locale) })}
             </span>
           </p>
-          <p className="text-sm tabular-nums text-muted-foreground" data-field="worst-case">
-            {studioText('proposalCostWorstCase', { amount: usd(quote.worst_case_minor, locale) })}
-          </p>
+          {earlier ? (
+            <p className="text-sm tabular-nums text-muted-foreground" data-field="cost-was">
+              {studioText('proposalCostWas', {
+                revision: earlier.from,
+                expected: usd(earlier.before.expectedMinor, locale),
+                limit: usd(earlier.before.worstCaseMinor, locale),
+              })}
+            </p>
+          ) : null}
+          {quote.worst_case_minor !== quote.expected_minor && (
+            <p className="text-sm tabular-nums text-muted-foreground" data-field="worst-case">
+              {studioText('proposalCostWorstCase', { amount: usd(quote.worst_case_minor, locale) })}
+            </p>
+          )}
           {quote.unknown.length > 0 ? (
             <p className="text-sm text-amber-700 dark:text-amber-300" data-field="unknown">
               {studioText('proposalCostUnknown', { count: quote.unknown.length })}
@@ -1091,6 +1237,236 @@ function CostSection({ quote, active }: { quote: PipelineQuote | null; active: b
         </p>
       )}
     </section>
+  );
+}
+
+// What the saved revision changed from the one before it, exactly: old and new text side by side
+// for every prompt, setting, caption, time and account, and the old and new price. Folded under
+// a one-line summary so the narrow pane stays readable; nothing here can be edited or approved.
+function ChangesSection({
+  changes,
+  accounts,
+}: {
+  changes: RevisionChanges;
+  accounts: readonly PublishAccount[];
+}) {
+  const studioText = useTranslations('studio');
+  const formatter = useFormatter();
+  const locale = useLocale();
+  const slotTime = useSlotTime();
+  const headingId = useId();
+  const changedNodes = changes.nodes.length;
+  const changedPosts = changes.slots.length;
+  const parts = [
+    changes.price ? studioText('proposalChangesPrice') : null,
+    changes.title ? studioText('proposalChangesTitle') : null,
+    changes.canvasMoved ? studioText('proposalChangesCanvas') : null,
+    changedNodes ? studioText('proposalChangesNodes', { count: changedNodes }) : null,
+    changedPosts ? studioText('proposalChangesPosts', { count: changedPosts }) : null,
+  ].filter((part): part is string => part !== null);
+  const price = (snapshot: PriceSnapshot | null) =>
+    snapshot
+      ? [
+          studioText('proposalChangePriceValue', {
+            expected: usd(snapshot.expectedMinor, locale),
+            limit: usd(snapshot.worstCaseMinor, locale),
+          }),
+          snapshot.unknown
+            ? studioText('proposalChangePriceUnknown', { count: snapshot.unknown })
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : studioText('proposalChangeUnpriced');
+  const accountName = (platform: PublishPlatform, id: string) => {
+    const found = findStampedCandidate(
+      accounts.filter((account) => account.platform === platform),
+      id,
+    );
+    return found ? publishAccountLabel(found.candidate) : studioText('proposalSlotAccountGone');
+  };
+  const slotValue = (field: SlotFieldChange['field'], value: string, platform: PublishPlatform) =>
+    field === 'scheduledAt'
+      ? slotTime(value)
+      : field === 'accountId'
+        ? accountName(platform, value)
+        : value;
+  return (
+    <details data-section="changes" className="border-t border-foreground/10 pt-2">
+      <summary
+        id={headingId}
+        className="cursor-pointer rounded-sm text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {studioText('proposalChangesHeading', { revision: changes.from })}
+        <span className="block font-normal text-muted-foreground" data-field="changes-summary">
+          {formatter.list(parts, { type: 'conjunction' })}
+        </span>
+      </summary>
+      <ul aria-labelledby={headingId} className="mt-2 space-y-3 text-sm">
+        {changes.price ? (
+          <li data-change="price">
+            <BeforeAfter
+              label={studioText('proposalChangePrice')}
+              before={price(changes.price.before)}
+              after={price(changes.price.after)}
+            />
+          </li>
+        ) : null}
+        {changes.title ? (
+          <li data-change="title">
+            <BeforeAfter
+              label={studioText('proposalChangeTitle')}
+              before={changes.title.before}
+              after={changes.title.after}
+            />
+          </li>
+        ) : null}
+        {changes.canvasMoved ? (
+          <li data-change="canvas" className="text-muted-foreground">
+            {studioText('proposalChangeCanvasBase')}
+          </li>
+        ) : null}
+        {changes.nodes.map((node) => (
+          <li
+            key={`${node.kind}:${node.ref}`}
+            data-change="node"
+            data-ref={node.ref}
+            data-kind={node.kind}
+            className="space-y-1"
+          >
+            <p className="font-medium [overflow-wrap:anywhere]">
+              {studioText(
+                node.kind === 'added'
+                  ? 'proposalChangeNodeAdded'
+                  : node.kind === 'removed'
+                    ? 'proposalChangeNodeRemoved'
+                    : 'proposalChangeNodeChanged',
+                { ref: node.ref, type: nodeLabel(studioText, node.type) },
+              )}
+            </p>
+            {node.fields.map((field) =>
+              field.field === 'steps' ? (
+                <BeforeAfter
+                  key="steps"
+                  label={studioText('proposalChangeFieldSteps')}
+                  before={
+                    field.summaryBefore ??
+                    studioText('proposalChangeStepCount', { count: field.before })
+                  }
+                  after={
+                    field.summaryAfter ??
+                    studioText('proposalChangeStepCount', { count: field.after })
+                  }
+                />
+              ) : (
+                <BeforeAfter
+                  key={field.field === 'setting' ? `setting:${field.key}` : field.field}
+                  label={
+                    field.field === 'setting'
+                      ? humanize(field.key)
+                      : field.field === 'prompt'
+                        ? studioText('proposalChangeFieldPrompt')
+                        : field.field === 'model'
+                          ? studioText('proposalChangeFieldModel')
+                          : studioText('proposalChangeFieldInputs')
+                  }
+                  before={field.before}
+                  after={field.after}
+                />
+              ),
+            )}
+          </li>
+        ))}
+        {changes.slots.map((slot, index) => {
+          const { placement } = slot;
+          const where = {
+            platform: organicPlatformLabel(placement.platform),
+            time: slotTime(placement.scheduledAt),
+          };
+          return (
+            <li
+              key={`${slot.kind}:${placement.ref}:${placement.platform}:${index}`}
+              data-change="slot"
+              data-kind={slot.kind}
+              className="space-y-1"
+            >
+              <p className="font-medium [overflow-wrap:anywhere]">
+                {studioText(
+                  slot.kind === 'added'
+                    ? 'proposalChangeSlotAdded'
+                    : slot.kind === 'removed'
+                      ? 'proposalChangeSlotRemoved'
+                      : 'proposalChangeSlotChanged',
+                  where,
+                )}
+              </p>
+              {slot.kind === 'changed' ? (
+                slot.fields.map((field) => (
+                  <BeforeAfter
+                    key={field.field}
+                    label={
+                      field.field === 'caption'
+                        ? studioText('proposalChangeFieldCaption')
+                        : field.field === 'scheduledAt'
+                          ? studioText('proposalChangeFieldTime')
+                          : field.field === 'accountId'
+                            ? studioText('proposalChangeFieldAccount')
+                            : studioText('proposalChangeFieldSource')
+                    }
+                    before={slotValue(field.field, field.before, placement.platform)}
+                    after={slotValue(field.field, field.after, placement.platform)}
+                  />
+                ))
+              ) : (
+                <p
+                  className={cn(
+                    'whitespace-pre-wrap [overflow-wrap:anywhere]',
+                    slot.kind === 'removed' ? 'text-muted-foreground' : 'text-foreground',
+                  )}
+                >
+                  {placement.caption}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}
+
+/** One changed value, labelled before and now in words, so it never depends on color. */
+function BeforeAfter({
+  label,
+  before,
+  after,
+}: {
+  label: string;
+  before: string | null;
+  after: string | null;
+}) {
+  const studioText = useTranslations('studio');
+  const none = studioText('proposalChangeNone');
+  return (
+    <div className="space-y-0.5" data-field="before-after">
+      <p className="text-muted-foreground">{label}</p>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5">
+        <dt className="text-muted-foreground">{studioText('proposalChangeBefore')}</dt>
+        <dd
+          data-field="before"
+          className="whitespace-pre-wrap text-muted-foreground line-through decoration-foreground/40 [overflow-wrap:anywhere]"
+        >
+          {before ?? none}
+        </dd>
+        <dt className="font-medium text-foreground">{studioText('proposalChangeAfter')}</dt>
+        <dd
+          data-field="after"
+          className="whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]"
+        >
+          {after ?? none}
+        </dd>
+      </dl>
+    </div>
   );
 }
 
@@ -1202,7 +1578,8 @@ function slotIssueText(
       return studioText('proposalSlotIssue', { reason: 'checking', platform, chosen: '' });
     case 'not_reviewed':
       return studioText('proposalSlotIssue', {
-        reason: destination.label === null ? 'gone' : destination.chosenLabel ? 'changed' : 'rechoose',
+        reason:
+          destination.label === null ? 'gone' : destination.chosenLabel ? 'changed' : 'rechoose',
         platform,
         chosen: destination.chosenLabel ?? '',
       });
@@ -1590,7 +1967,9 @@ function ReviewSection({
                 >
                   <Crosshair aria-hidden="true" />
                 </TooltipTrigger>
-                <TooltipContent>{studioText('proposalFocusNode', { ref: note.ref })}</TooltipContent>
+                <TooltipContent>
+                  {studioText('proposalFocusNode', { ref: note.ref })}
+                </TooltipContent>
               </Tooltip>
             </li>
           );
@@ -1601,11 +1980,13 @@ function ReviewSection({
 }
 
 function GatesSection({
+  retryDrafts,
   gates,
   allowed,
   pending,
   onAsk,
 }: {
+  retryDrafts: number;
   gates: Gate[];
   allowed: Set<ProposalAction>;
   pending: ProposalAction | null;
@@ -1618,7 +1999,9 @@ function GatesSection({
     <section
       aria-labelledby={headingId}
       data-section="gates"
-      hidden={!!pending || !current}
+      hidden={
+        !!pending || !current || (current.lock === 'needsPlacements' && gates[0]?.state === 'done')
+      }
       className="border-t border-foreground/10 pt-3"
     >
       <h4 id={headingId} className="sr-only">
@@ -1672,7 +2055,11 @@ function GatesSection({
                           : primaryAction
                       }
                     >
-                      {actionLabel(studioText, action)}
+                      {action === 'place'
+                        ? retryDrafts
+                          ? studioText('proposalRetryDrafts')
+                          : studioText('proposalAddToPlanner')
+                        : actionLabel(studioText, action)}
                     </AgentButton>
                   ))}
             </li>
@@ -1692,21 +2079,26 @@ function GateIcon({ state }: { state: Gate['state'] }) {
 }
 
 function ConfirmPanel({
+  retryDrafts,
   action,
   slots,
   proposal,
   input,
   notes,
+  earlier,
   allowed,
   onCancel,
   onConfirm,
 }: {
+  retryDrafts: number;
   action: ProposalAction;
   slots: ReactNode;
   proposal: CreativeProposal;
   input: CreativeInput;
   /** Review notes still open; named once more beside the price, never a second approval. */
   notes: number;
+  /** The previous revision's price when it differs, so Run is confirmed knowing what changed. */
+  earlier: { before: PriceSnapshot; from: number } | null;
   allowed: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -1727,9 +2119,13 @@ function ConfirmPanel({
 
   const title =
     action === 'run'
-      ? studioText('proposalConfirmRunTitle', { count: reviewNodes(input).length })
+      ? studioText('proposalConfirmRunTitle', {
+          count: proposal.retryRefs?.length ?? reviewNodes(input).length,
+        })
       : action === 'place'
-        ? studioText('proposalConfirmPlaceTitle', { count: posts })
+        ? retryDrafts
+          ? studioText('proposalRetryDraftsTitle', { count: retryDrafts })
+          : studioText('proposalConfirmPlaceTitle', { count: posts })
         : action === 'schedule'
           ? studioText('proposalConfirmScheduleTitle', { count: posts })
           : action === 'publish'
@@ -1741,7 +2137,9 @@ function ConfirmPanel({
         ? null
         : studioText('proposalCostUnquoted')
       : action === 'place'
-        ? studioText('proposalConfirmPlaceBody')
+        ? retryDrafts
+          ? studioText('proposalRetryDraftsBody')
+          : studioText('proposalConfirmPlaceBody')
         : action === 'schedule'
           ? studioText('proposalConfirmScheduleBody')
           : action === 'publish'
@@ -1776,18 +2174,45 @@ function ConfirmPanel({
           id={bodyId}
           className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
         >
+          {earlier ? (
+            <p
+              role="status"
+              data-field="confirm-price-changed"
+              className="flex w-full items-start gap-1.5 text-sm font-medium text-foreground"
+            >
+              <TriangleAlert
+                className="mt-0.5 size-3.5 shrink-0 text-amber-700 dark:text-amber-300"
+                aria-hidden="true"
+              />
+              {studioText('proposalConfirmPriceChanged', { revision: earlier.from })}
+            </p>
+          ) : null}
           <dl className="mb-1 grid w-full grid-cols-2 gap-4 text-sm">
             <div>
               <dt>{studioText('proposalExpectedLabel')}</dt>
               <dd className="text-xl font-semibold tabular-nums text-foreground">
                 {usd(quote.expected_minor, locale)}
               </dd>
+              {earlier && earlier.before.expectedMinor !== quote.expected_minor ? (
+                <dd className="text-sm tabular-nums" data-field="confirm-was-expected">
+                  {studioText('proposalConfirmWas', {
+                    amount: usd(earlier.before.expectedMinor, locale),
+                  })}
+                </dd>
+              ) : null}
             </div>
             <div>
               <dt>{studioText('proposalLimitLabel')}</dt>
               <dd className="text-xl font-semibold tabular-nums text-foreground">
                 {usd(quote.worst_case_minor, locale)}
               </dd>
+              {earlier && earlier.before.worstCaseMinor !== quote.worst_case_minor ? (
+                <dd className="text-sm tabular-nums" data-field="confirm-was-limit">
+                  {studioText('proposalConfirmWas', {
+                    amount: usd(earlier.before.worstCaseMinor, locale),
+                  })}
+                </dd>
+              ) : null}
             </div>
           </dl>
           {isQuoteExpired(quote, Date.now()) ? (
@@ -1825,7 +2250,9 @@ function ConfirmPanel({
           }}
           className={primaryAction}
         >
-          {actionLabel(studioText, action)}
+          {action === 'place' && retryDrafts
+            ? studioText('proposalRetryDrafts')
+            : actionLabel(studioText, action)}
         </AgentButton>
       </div>
     </div>

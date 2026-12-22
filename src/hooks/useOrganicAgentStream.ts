@@ -97,11 +97,13 @@ export function buildOrganicChatBody(input: AgentChatInput) {
     references: input.references,
     approvals: input.approvals,
     weekStart: input.weekStart,
+    selectedDates: input.selectedDates,
     timezone: input.timezone,
     ...organicAccountScopeSchema.parse(input.accountScope),
     images: input.images,
     documents: input.documents,
     documentScopeKey: input.documentScopeKey,
+    ...(input.assignmentId ? { assignmentId: input.assignmentId } : {}),
     locale: input.locale,
     live: input.live,
   };

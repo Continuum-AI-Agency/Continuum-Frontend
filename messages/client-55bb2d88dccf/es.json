@@ -3380,6 +3380,13 @@
         "wait": "Espera a que termine y luego continúa."
       }
     },
+    "directionUxCanvasBrief": "Propón un creativo nuevo en el Canvas basado en {source}. Muéstrame el plan y su costo antes de ejecutar nada.",
+    "directionUxCreativeBrief": "Propón una versión nueva de “{target}” que use {source}. Conserva el original y muéstrame el plan y su costo antes de ejecutar nada.",
+    "directionUxCreativePostBrief": "Propón usar {source} como creativo de la publicación “{target}”. Conserva su cuenta, fecha y hora, y muéstrame el cambio antes de guardarlo.",
+    "directionUxMetricCreativeBrief": "Propón una versión nueva de “{target}” para mejorar {source}. Conserva el original, explica por qué ayudaría y muéstrame el plan y su costo antes de ejecutar nada.",
+    "directionUxMetricPostBrief": "Sugiere cómo cambiar la publicación “{target}” para mejorar {source}. Muéstrame el cambio antes de guardarlo.",
+    "directionUxPostBrief": "Sugiere cómo usar {source} en la publicación “{target}”. Muéstrame el cambio antes de guardarlo.",
+    "directionUxPostPostBrief": "Compara {source} con “{target}” y sugiere qué debería tomar “{target}”. Conserva su cuenta, fecha y hora, y muéstrame el cambio antes de guardarlo.",
     "hookRate": "Tasa de retención inicial",
     "metricEngagements": "Interacciones",
     "metricImpressions": "Impresiones",
@@ -5233,6 +5240,8 @@
     "prompt_optional_or_type_in_the_edit_8f25fb19": "Prompt (opcional: o escribe en el editor)",
     "prompts_sent_from_here_share_this_c_923f3a02": "Los prompts enviados desde aquí usan esta conversación como contexto.",
     "proof_7fbb3ccf": "Prueba",
+    "proposalChangeAfter": "Ahora",
+    "proposalChangeBefore": "Antes",
     "publishAppForm": "Formulario de la app",
     "publishAppFormHint": "Lo que completa quien llama. Solo vista previa; aquí no se ejecuta nada.",
     "publishCheckAcyclic": "Sin bucles",

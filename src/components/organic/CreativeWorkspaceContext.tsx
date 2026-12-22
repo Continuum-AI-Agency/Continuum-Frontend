@@ -25,6 +25,7 @@ import { ApiError, isFetchFailure } from '@/lib/api/errors';
 import { request } from '@/lib/api/http';
 import { isRequestTimeout } from '@/lib/api/timeout';
 import { useCalendarStore } from '@/lib/organic/store';
+import type { ChatTarget } from './agent/useChatDrag';
 import type { CreativeHandoffTarget } from './hooks/useAiStudioHandoff';
 
 type Surface = 'chat' | 'canvas' | 'planner';
@@ -61,7 +62,7 @@ export function workspaceFailureOf(error: unknown, mayHaveStarted = false): Crea
 }
 const send = (body: CreativeWorkspaceRequest) =>
   request<ReturnType<typeof creativeWorkspaceResponseSchema.parse>>({
-    path: CREATIVE_WORKSPACE_ROUTE,
+    path: `${CREATIVE_WORKSPACE_ROUTE}?comparison=1`,
     method: 'POST',
     schema: creativeWorkspaceResponseSchema,
     body,
@@ -70,9 +71,21 @@ function useWorkspaceState(brandId: string) {
   const t = useTranslations('organic');
   const { show } = useToast();
   const [sessionId, setSession] = useState<string>();
+  const chatTarget = useRef<ChatTarget | null>(null);
   const [selectionCount, setSelectionCount] = useState(0);
   const [roomId, setRoom] = useState<string>();
-  const [proposal, setProposal] = useState<CreativeProposal | null>(null);
+  const [savedProposal, setProposal] = useState<CreativeProposal | null>(null);
+  const [refusedQuote, setRefusedQuote] = useState<Pick<CreativeProposal, 'id' | 'revision'>>();
+  // A read can return the exact price the server just refused. Only a new revision or an explicit price check can clear it.
+  const proposal = useMemo(
+    () =>
+      savedProposal?.status === 'proposed' &&
+      savedProposal.id === refusedQuote?.id &&
+      savedProposal.revision === refusedQuote.revision
+        ? { ...savedProposal, quote: null }
+        : savedProposal,
+    [savedProposal, refusedQuote],
+  );
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<CreativeWorkspaceNotice | null>(null);
   const dismissNotice = useCallback(() => setNotice(null), []);
@@ -86,7 +99,13 @@ function useWorkspaceState(brandId: string) {
     return () => cancelAnimationFrame(frame);
   }, [surface]);
   const [brief, setBrief] = useState('');
-  const [target, setTarget] = useState<{ ref: string } | null>(null);
+  const version = proposal && `${proposal.id}/${proposal.revision}`;
+  const [pendingTarget, setTarget] = useState<{
+    ref: string;
+    review?: string;
+    version?: string | null;
+  } | null>(null);
+  const target = pendingTarget?.review && pendingTarget.version !== version ? null : pendingTarget;
   const flushCanvas = useRef<Flush | null>(null);
   const flush = useCallback(() => flushCanvas.current?.() ?? Promise.resolve(true), []);
   const registerFlush = useCallback((fn: Flush) => {
@@ -207,6 +226,7 @@ function useWorkspaceState(brandId: string) {
     },
     [brandId, failure],
   );
+  const selectionIds = useCallback(() => current.current.selection, []);
   const selection = useCallback((ids: string[]) => {
     const next = ids.slice(0, 32);
     const previous = current.current.selection;
@@ -269,6 +289,7 @@ function useWorkspaceState(brandId: string) {
         );
         if (ticket !== seq.current) return;
         setProposal(result.proposal);
+        if (typeof action === 'object') setRefusedQuote(undefined);
         if (action === 'place' || action === 'schedule' || action === 'publish') {
           useCalendarStore.getState().requestCalendarRefetch();
           focus('planner');
@@ -279,6 +300,11 @@ function useWorkspaceState(brandId: string) {
             error,
             sent && typeof action === 'string' && action !== 'reject',
           );
+          if (
+            action === 'run' &&
+            (reason.error === 'canvas_changed' || reason.error === 'price_changed')
+          )
+            setRefusedQuote({ id, revision });
           setBusy(false);
           // Read the saved state back so the card shows what actually happened; never resubmit.
           const reloaded = await refresh();
@@ -286,7 +312,9 @@ function useWorkspaceState(brandId: string) {
             setNotice({
               ...reason,
               reloaded,
-              ...(typeof action === 'object' ? { unsavedInput: action } : {}),
+              ...(typeof action === 'object' && action !== proposal.input
+                ? { unsavedInput: action }
+                : {}),
             });
         }
       } finally {
@@ -294,6 +322,30 @@ function useWorkspaceState(brandId: string) {
       }
     },
     [proposal, busy, sessionId, roomId, brandId, flush, refresh],
+  );
+  // Keep the attempt across card remounts. Only the saved input can be repriced,
+  // and an error stays available for explicit recovery instead of a retry loop.
+  const lastReprice = useRef<string | null>(null);
+  const onAutoReprice = useCallback(
+    async (candidate: CreativeProposal) => {
+      if (
+        busy ||
+        notice ||
+        !proposal?.quote ||
+        proposal.status !== 'proposed' ||
+        candidate.id !== proposal.id ||
+        candidate.revision !== proposal.revision ||
+        proposal.roomId !== current.current.roomId ||
+        proposal.sessionId !== current.current.sessionId ||
+        !(Date.parse(proposal.quote.expires_at) <= Date.now())
+      )
+        return;
+      const key = proposal.id + '/' + proposal.revision;
+      if (lastReprice.current === key) return;
+      lastReprice.current = key;
+      await update(proposal.input);
+    },
+    [busy, notice, proposal, update],
   );
   // The Planner rows a handoff selected. Kept beside the brief, never in it, so the proposal
   // card can show any selected post the proposal does not cover.
@@ -306,10 +358,16 @@ function useWorkspaceState(brandId: string) {
     },
     [],
   );
-  const onFocus = useCallback((ref: string) => {
-    setTarget({ ref });
-    focus('canvas');
+  const finishReviewRequest = useCallback((id: string) => {
+    setTarget((current) => (current?.review === id ? null : current));
   }, []);
+  const onFocus = useCallback(
+    (ref: string, review = false) => {
+      setTarget(review ? { ref, review: crypto.randomUUID(), version } : { ref });
+      focus('canvas');
+    },
+    [version],
+  );
   useEffect(() => {
     const url = new URL(window.location.href);
     const retry = url.searchParams.get('retryJob');
@@ -358,10 +416,14 @@ function useWorkspaceState(brandId: string) {
       dismissNotice,
       onDecision: update,
       onRevise: update,
+      onAutoReprice,
       onFocus,
+      finishReviewRequest,
       refresh,
       selection,
+      chatTarget,
       selectionCount,
+      selectionIds,
       selectionListener,
       prepareTurn,
       target,
@@ -383,10 +445,13 @@ function useWorkspaceState(brandId: string) {
       notice,
       dismissNotice,
       update,
+      onAutoReprice,
       onFocus,
+      finishReviewRequest,
       refresh,
       selection,
       selectionCount,
+      selectionIds,
       prepareTurn,
       target,
       requestCreative,

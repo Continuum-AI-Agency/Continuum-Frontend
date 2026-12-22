@@ -546,7 +546,9 @@ function WideStudio({
               ) : (
                 <PaneFrame pane={pane} controller={controller}>
                   {pane === 'chat' ? (
-                    <div className="h-full min-h-0 overflow-hidden px-2">{chatSlot}</div>
+                    <div className="@container/organic-chat h-full min-h-0 overflow-hidden px-2">
+                      {chatSlot}
+                    </div>
                   ) : (
                     <div className="h-full min-h-0 overflow-hidden px-[var(--card-pad)] pt-2">
                       {plannerSlot}
@@ -664,7 +666,9 @@ function NarrowStudio({
             <SheetTitle className="flex h-11 shrink-0 items-center border-b px-4 text-sm font-semibold">
               {uiText('paneChat')}
             </SheetTitle>
-            <div className="min-h-0 flex-1 overflow-hidden px-2">{chatSlot}</div>
+            <div className="@container/organic-chat min-h-0 flex-1 overflow-hidden px-2">
+              {chatSlot}
+            </div>
           </SheetContent>
         </Sheet>
       ) : null}

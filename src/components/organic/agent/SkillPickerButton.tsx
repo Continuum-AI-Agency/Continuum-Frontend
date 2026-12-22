@@ -53,15 +53,21 @@ export function SkillPickerButton({
         render={
           <button
             type="button"
+            title={uiText('skills_66d0f52')}
             aria-label={uiText('apply_a_brand_skill_fa6183a')}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 @max-[26rem]/organic-composer:px-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
           >
             <Sparkles className="h-3.5 w-3.5" />
-            {uiText('skills_66d0f52')}
+            <span className="@max-[26rem]/organic-composer:sr-only">
+              {uiText('skills_66d0f52')}
+            </span>
           </button>
         }
       />
-      <PopoverContent align="start" className="w-72 p-0">
+      <PopoverContent
+        align="start"
+        className="max-h-(--available-height) w-72 max-w-(--available-width) overflow-y-auto p-0"
+      >
         <Command>
           <CommandInput placeholder={uiText('apply_a_brand_skill_e45a84a')} />
           <CommandList>

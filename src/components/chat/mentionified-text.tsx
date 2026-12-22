@@ -208,8 +208,23 @@ function MentionHoverBody({
     readMetaString(meta, 'recommendation') ??
     readMetaString(meta, 'performanceSummary') ??
     readMetaString(meta, 'relevanceToBrand') ??
-    readMetaString(meta, 'summary') ??
-    readMetaString(meta, 'captionPreview');
+    readMetaString(meta, 'captionPreview') ??
+    readMetaString(meta, 'summary');
+  const context =
+    reference.type === 'draft'
+      ? [
+          readMetaString(meta, 'dateLabel') ?? readMetaString(meta, 'dayId'),
+          readMetaString(meta, 'timeLabel'),
+          Array.isArray(meta.platforms)
+            ? meta.platforms.filter((p) => typeof p === 'string').join(', ')
+            : null,
+          readMetaString(meta, 'format'),
+          readMetaString(meta, 'status'),
+        ]
+      : reference.type === 'canvas_node'
+        ? [readMetaString(meta, 'nodeType'), readMetaString(meta, 'outputKind')]
+        : [];
+  const detail = context.filter(Boolean).join(' · ');
   const recommendation = readMetaString(meta, 'recommendation');
   const metricKey = readMetaString(meta, 'metricKey') ?? readMetaString(meta, 'metric');
   const metricLabel = readMetaString(meta, 'metricLabel');
@@ -300,6 +315,7 @@ function MentionHoverBody({
         </span>
       </div>
 
+      {detail && <p className="text-xs font-medium">{detail}</p>}
       {description ? (
         <p className="line-clamp-4 text-xs leading-relaxed text-muted-foreground">{description}</p>
       ) : null}
@@ -393,7 +409,7 @@ function MentionHoverBody({
   );
 }
 
-function InlineMention({
+export function InlineMention({
   reference,
   fallbackLabel,
   stills,
@@ -457,11 +473,12 @@ function InlineMention({
     <ChatPreview
       openDelay={160}
       closeDelay={100}
-      className="w-80"
+      className="w-80 max-w-[calc(100vw-1.5rem)] [overflow-wrap:anywhere]"
       trigger={
         <button
           type="button"
-          className="inline rounded-sm border-0 bg-transparent p-0 text-left align-baseline focus-visible:outline-2 focus-visible:outline-primary"
+          className="inline-flex min-w-0 max-w-full rounded-sm border-0 bg-transparent p-0 text-left align-baseline focus-visible:outline-2 focus-visible:outline-primary [&_.mention-inline]:max-w-full"
+          data-reference-id={reference.id}
           aria-label={`${translateControlLabel(typeLabel(reference.type), tUi)}: ${label}`}
         >
           {trigger}
@@ -523,13 +540,15 @@ export function MentionifiedText({
   const { tiles, recover } = useChatMediaTiles(brandId, libraryRefs, { enabled: near });
   const stills: ChipStills = brandId ? { tiles, recover } : null;
 
-  const byToken = React.useMemo(() => {
-    const map = new Map<string, AgentMentionReference>();
-    for (const ref of references ?? []) {
-      map.set(`@${ref.label.trim().replace(/\s+/g, ' ')}`, ref);
-    }
-    return map;
-  }, [references]);
+  // The text token is a label. Identically titled drafts and nodes retain their
+  // own IDs because the composer serializes references in document order.
+  const byToken = new Map<string, AgentMentionReference[]>();
+  for (const ref of references ?? []) {
+    const token = `@${ref.label.trim().replace(/\s+/g, ' ')}`;
+    const group = byToken.get(token);
+    if (group) group.push(ref);
+    else byToken.set(token, [ref]);
+  }
 
   const mentionSplitRe = React.useMemo(
     () => (references?.length ? buildMentionSplitRe(references) : null),
@@ -549,7 +568,8 @@ export function MentionifiedText({
 
         return part.split(mentionSplitRe).map((seg, mIdx) => {
           if (mIdx % 2 !== 1) return seg;
-          const ref = byToken.get(seg);
+          const group = byToken.get(seg);
+          const ref = group && group.length > 1 ? group.shift() : group?.[0];
           return (
             <InlineMention
               key={`u${urlIdx}m${mIdx}`}

@@ -9,12 +9,14 @@ import {
 import { useReactFlow, ViewportPortal } from '@xyflow/react';
 import { ImageIcon, Shapes, Type, Video } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Textarea } from '@/components/ui/textarea';
 import { useCreativeWorkspace } from './CreativeWorkspaceContext';
 
 // Preview nodes never enter the editor store, undo stack, realtime broadcasts or autosave.
 export function CreativeCanvasPreview({ roomId }: { roomId?: string }) {
+  const [compare, setCompare] = useState<string>();
+  const studio = useTranslations('studio');
   const workspace = useCreativeWorkspace();
   const t = useTranslations('organic');
   const { getNodes, setCenter, fitView, fitBounds } = useReactFlow();
@@ -104,6 +106,13 @@ export function CreativeCanvasPreview({ roomId }: { roomId?: string }) {
               (key) => typeof node.data?.[key] === 'string',
             ) ?? 'positivePrompt';
           const value = node.data?.[field];
+          const before = proposal.previous?.input.nodes.find((n) => n.ref === node.ref)?.data?.[
+            field
+          ];
+          const compareId = JSON.stringify([proposal.id, proposal.revision, node.ref]);
+          const canCompare =
+            typeof before === 'string' && typeof value === 'string' && before !== value;
+          const comparing = canCompare && compare === compareId;
           const Icon =
             node.type === 'nanoGen'
               ? ImageIcon
@@ -119,6 +128,7 @@ export function CreativeCanvasPreview({ roomId }: { roomId?: string }) {
             (isStudioNodeType(node.type) ? studioNodeDefinition(node.type).label : node.type);
           return (
             <div
+              data-reference-id={node.ref}
               key={node.ref + proposal.revision}
               className="nodrag nopan pointer-events-auto absolute w-[280px] rounded-xl border border-dashed border-primary/60 bg-background shadow-sm"
               style={{ left: point.x, top: point.y }}
@@ -127,7 +137,18 @@ export function CreativeCanvasPreview({ roomId }: { roomId?: string }) {
                 <Icon className="size-3.5" aria-hidden />
                 <span>{title}</span>
                 <strong className="truncate font-medium text-foreground">{node.ref}</strong>
-                <span className="ml-auto text-primary">{t('creativeProposed')}</span>
+                {canCompare ? (
+                  <button
+                    type="button"
+                    aria-pressed={comparing}
+                    className="ml-auto shrink-0 text-primary hover:underline"
+                    onClick={() => setCompare(comparing ? undefined : compareId)}
+                  >
+                    {studio(comparing ? 'close_compare_1a8f4c62' : 'compare_versions_4b7e0c92')}
+                  </button>
+                ) : (
+                  <span className="ml-auto text-primary">{t('creativeProposed')}</span>
+                )}
               </div>
               {preview.graph.edges.some((e) => e.target === node.ref) && (
                 <span className="absolute -left-1.5 top-[64px] size-3 rounded-full border-2 border-primary bg-background" />
@@ -152,23 +173,44 @@ export function CreativeCanvasPreview({ roomId }: { roomId?: string }) {
                   )}
                 </div>
               )}
-              {typeof value === 'string' && (
-                <Textarea
-                  className="nowheel h-[140px] min-h-[140px] overflow-y-auto resize-none rounded-xl border-0 bg-transparent p-4 text-sm leading-relaxed shadow-none"
-                  aria-label={node.ref}
-                  disabled={workspace.busy}
-                  defaultValue={value}
-                  onBlur={(event) => {
-                    const next = event.currentTarget.value;
-                    if (next !== value)
-                      void workspace.onRevise({
-                        ...proposal.input,
-                        nodes: proposal.input.nodes.map((item) =>
-                          item === node ? { ...node, data: { ...node.data, [field]: next } } : item,
-                        ),
-                      });
-                  }}
-                />
+              {comparing ? (
+                <div className="nowheel h-[140px] space-y-2 overflow-auto whitespace-pre-wrap p-3 text-xs [overflow-wrap:anywhere]">
+                  <p>
+                    <strong className="block">{studio('proposalChangeBefore')}</strong>
+                    {before}
+                  </p>
+                  <p>
+                    <strong className="block">{studio('proposalChangeAfter')}</strong>
+                    {value}
+                  </p>
+                </div>
+              ) : (
+                typeof value === 'string' && (
+                  <Textarea
+                    className="nowheel h-[140px] min-h-[140px] overflow-y-auto resize-none rounded-xl border-0 bg-transparent p-4 text-sm leading-relaxed shadow-none"
+                    aria-label={node.ref}
+                    disabled={workspace.busy}
+                    defaultValue={value}
+                    onDoubleClick={(e) => {
+                      if (canCompare && e.currentTarget.value === value) {
+                        e.stopPropagation();
+                        setCompare(compareId);
+                      }
+                    }}
+                    onBlur={(event) => {
+                      const next = event.currentTarget.value;
+                      if (next !== value)
+                        void workspace.onRevise({
+                          ...proposal.input,
+                          nodes: proposal.input.nodes.map((item) =>
+                            item === node
+                              ? { ...node, data: { ...node.data, [field]: next } }
+                              : item,
+                          ),
+                        });
+                    }}
+                  />
+                )
               )}
             </div>
           );

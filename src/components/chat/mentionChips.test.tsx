@@ -70,6 +70,22 @@ afterAll(() => {
 });
 
 describe('mention chips', () => {
+  it('matches equally titled Planner cards to the correct rows in transcript order', () => {
+    const refs = ['d1', 'd2'].map((id) => ({
+      id,
+      type: 'draft' as const,
+      source: 'organic' as const,
+      label: 'Launch',
+    }));
+    const { container } = render(
+      <MentionifiedText text="Compare @Launch with @Launch" references={refs} />,
+    );
+    expect(
+      [...container.querySelectorAll('[data-reference-id]')].map((node) =>
+        node.getAttribute('data-reference-id'),
+      ),
+    ).toEqual(['d1', 'd2']);
+  });
   beforeEach(() => {
     resetChatMediaSignCache();
     requestMock.mockClear();

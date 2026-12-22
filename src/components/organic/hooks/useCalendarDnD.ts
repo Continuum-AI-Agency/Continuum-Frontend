@@ -13,6 +13,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import type { OrganicPlatformKey } from '@/lib/organic/platforms';
 import { isPostPlatform, postFormatOptions, postPlatformLabel } from '@/lib/organic/postPlatforms';
 import { useCalendarStore } from '@/lib/organic/store';
+import { type ChatTarget, useChatDrag } from '../agent/useChatDrag';
 import {
   formatTimeLabel,
   makeCalendarDay,
@@ -200,11 +201,13 @@ export function useCalendarDnD(
   platformAccountIds: Partial<Record<OrganicPlatformKey, string>>,
   selectedIds: string[],
   rescheduler: UseRescheduleDraftResult,
+  chatTarget?: React.RefObject<ChatTarget | null>,
 ) {
   const uiText = useTranslations('organic');
 
   const { show } = useToast();
   const { addDraft } = useCalendarStore(useShallow((state) => ({ addDraft: state.addDraft })));
+  const { start, finish, cancel } = useChatDrag(chatTarget);
   const [activeDragDraft, setActiveDragDraft] = React.useState<OrganicCalendarDraft | null>(null);
 
   const draftsById = React.useMemo(() => {
@@ -231,15 +234,26 @@ export function useCalendarDnD(
     (event: DragStartEvent) => {
       const draftId = draggedDraftId(event.active);
       const draft = draftsById.get(draftId);
-      if (draft) setActiveDragDraft(draft);
+      if (draft) {
+        setActiveDragDraft(draft);
+        if (event.activatorEvent.type === 'pointerdown') start();
+      }
     },
-    [draftsById],
+    [draftsById, start],
   );
 
   const handleDragEnd = React.useCallback(
     (event: DragEndEvent) => {
       setActiveDragDraft(null);
       const { active, over, delta } = event;
+      const chat = finish();
+      if (chat && active.data.current?.type === 'draft') {
+        const id = draggedDraftId(active);
+        const ids = selectedIds.includes(id) ? selectedIds : [id];
+        const drafts = ids.flatMap((key) => draftsById.get(key) ?? []);
+        if (drafts.length) chat.attach({ kind: 'planner', drafts });
+        return;
+      }
       // Picked up and put down without moving: nothing to do. Without this a keyboard
       // Space, Space on an undated dock row dropped it on whichever cell was nearest.
       if (!over || (delta.x === 0 && delta.y === 0)) return;
@@ -296,7 +310,7 @@ export function useCalendarDnD(
         }
       }
     },
-    [daysById, draftsById, platformAccountIds, selectedIds, rescheduler, show, uiText],
+    [finish, daysById, draftsById, platformAccountIds, selectedIds, rescheduler, show, uiText],
   );
 
   const handleNativeDrop = React.useCallback(
@@ -377,6 +391,10 @@ export function useCalendarDnD(
   return {
     activeDragDraft,
     handleDragStart,
+    handleDragCancel: () => {
+      cancel();
+      setActiveDragDraft(null);
+    },
     handleDragEnd,
     handleNativeDrop,
   };

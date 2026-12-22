@@ -109,42 +109,54 @@ describe('PromptInput queued text', () => {
   });
 });
 
-describe('PromptInput dropped references', () => {
-  it('turns a dragged session item into a chip the turn carries as a reference', () => {
+describe('workspace reference cards', () => {
+  it('shows two distinct cards for same-name nodes, deduplicates repeated drops and keeps a KPI in the turn', () => {
     const onSubmit = mock();
-    render(<PromptInput attachments={attachmentController()} onSubmit={onSubmit} />);
-    const reference = {
-      id: 'draft-1',
-      type: 'draft' as const,
-      label: 'Summer launch',
-      source: 'organic' as const,
-      metadata: { draftId: 'draft-1' },
-    };
-    const payload = JSON.stringify({ key: 'draft:draft-1', ...reference, reference });
-    const dataTransfer = {
-      types: [MENTION_DRAG_TYPE],
-      files: [],
-      getData: (type: string) => (type === MENTION_DRAG_TYPE ? payload : ''),
-    };
-
-    const form = screen.getByRole('textbox').closest('form') as HTMLFormElement;
-    expect(fireEvent.dragOver(form, { dataTransfer })).toBe(false);
-    fireEvent.drop(form, { dataTransfer });
-    expect(screen.getByRole('textbox').textContent).toContain('Summer launch');
-
-    fireEvent.submit(form);
-    expect(onSubmit).toHaveBeenCalledTimes(1);
-    expect(onSubmit.mock.calls[0]?.[2]).toEqual([reference]);
-  });
-
-  it('ignores a malformed payload under the reference type', () => {
-    const onSubmit = mock();
-    render(<PromptInput attachments={attachmentController()} onSubmit={onSubmit} />);
-    const form = screen.getByRole('textbox').closest('form') as HTMLFormElement;
-    fireEvent.drop(form, {
-      dataTransfer: { types: [MENTION_DRAG_TYPE], files: [], getData: () => '{not json' },
-    });
-    expect(screen.getByRole('textbox').textContent).toBe('');
+    const refs = [
+      {
+        id: 'first',
+        type: 'canvas_node' as const,
+        label: 'Hero',
+        source: 'organic' as const,
+        metadata: { roomId: 'r', text: 'Blue' },
+      },
+      {
+        id: 'second',
+        type: 'canvas_node' as const,
+        label: 'Hero',
+        source: 'organic' as const,
+        metadata: { roomId: 'r', text: 'Green' },
+      },
+      {
+        id: 'reach',
+        type: 'kpi' as const,
+        label: 'Reach',
+        source: 'organic' as const,
+        metadata: { value: 52, metricKey: 'reach' },
+      },
+    ];
+    const queued = [...refs, refs[0]!].map((reference) => ({
+      key: reference.id,
+      ...reference,
+      reference,
+    }));
+    render(
+      <PromptInput
+        attachments={attachmentController()}
+        queuedMentionSuggestions={queued}
+        onSubmit={onSubmit}
+      />,
+    );
+    const editor = screen.getByRole('textbox');
+    expect(
+      [...editor.querySelectorAll('[data-reference-id]')].map((el) =>
+        el.getAttribute('data-reference-id'),
+      ),
+    ).toEqual(['first', 'second', 'reach']);
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.submit(editor.closest('form') as HTMLFormElement);
+    expect(onSubmit.mock.calls[0]?.[2]).toEqual(refs);
+    expect(editor.textContent).toBe('');
   });
 });
 
