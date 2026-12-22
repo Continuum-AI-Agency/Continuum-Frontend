@@ -5,1721 +5,2257 @@ import type { LiveCatalogIndexEntry } from './catalogIndex';
 export const LIVE_CATALOG_INDEX_DATA: Readonly<Record<string, LiveCatalogIndexEntry>> = {
   'home-setup': {
     size: 'M',
+    archetype: 'table',
   },
   'home-health': {
     size: 'M',
+    archetype: 'table',
   },
   'home-checklist': {
     size: 'L',
+    archetype: 'ranked_list',
   },
   'home-brief': {
     size: 'L',
+    archetype: 'narrative',
   },
   'home-goal': {
     size: 'M',
+    archetype: 'metric_hero',
   },
   'home-opportunities': {
     size: 'L',
+    archetype: 'ranked_list',
   },
   'home-pacing': {
     size: 'M',
+    archetype: 'gauge',
   },
   'home-overnight': {
     size: 'M',
+    archetype: 'feed',
   },
   'home-creative': {
     size: 'L',
+    archetype: 'media_grid',
   },
   'home-organic-week': {
     size: 'L',
+    archetype: 'kpi_strip',
   },
   'home-market': {
     size: 'M',
+    archetype: 'feed',
   },
   'opt-result': {
     size: 'L',
+    archetype: 'metric_hero',
   },
   'opt-decisions': {
     size: 'L',
+    archetype: 'ranked_list',
   },
   'opt-portfolios': {
     size: 'L',
+    archetype: 'table',
   },
   'opt-google-mix': {
     size: 'M',
+    archetype: 'breakdown',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'opt-google-auction': {
     size: 'L',
+    archetype: 'table',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'opt-google-terms': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'opt-google-quality': {
     size: 'M',
+    archetype: 'table',
   },
   'opt-google-pmax': {
     size: 'M',
+    archetype: 'kpi_strip',
   },
   'opt-google-signal': {
     size: 'S',
+    archetype: 'gauge',
   },
   'opt-meta-branches': {
     size: 'L',
+    archetype: 'comparison',
   },
   'opt-meta-headroom': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'opt-meta-events': {
     size: 'M',
+    archetype: 'table',
   },
   'opt-meta-structure': {
     size: 'L',
+    archetype: 'table',
   },
   'paid-meta-funnel': {
     size: 'L',
+    archetype: 'funnel',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'watchman-paid-alert': {
     size: 'M',
+    archetype: 'alert',
   },
   'actions-recommended': {
     size: 'L',
+    archetype: 'feed',
   },
   'paid-result-hero': {
     size: 'M',
+    archetype: 'metric_hero',
   },
   'paid-cost-per-result': {
     size: 'S',
+    archetype: 'metric_hero',
   },
   'paid-platforms-overview': {
     size: 'L',
+    archetype: 'table',
   },
   'paid-channels-glance': {
     size: 'L',
+    archetype: 'table',
   },
   'paid-platform-comparison': {
     size: 'M',
+    archetype: 'comparison',
   },
   'paid-spend-share': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'paid-results-by-kind': {
     size: 'M',
+    archetype: 'table',
   },
   'paid-account-kpis': {
     size: 'XL',
+    archetype: 'kpi_strip',
   },
   'paid-period-compare': {
     size: 'M',
+    archetype: 'comparison',
   },
   'paid-decisions-waiting': {
     size: 'S',
+    archetype: 'metric_hero',
   },
   'paid-account-coverage': {
     size: 'M',
+    archetype: 'table',
   },
   'paid-account-read': {
     size: 'L',
+    archetype: 'ranked_list',
   },
   'paid-account-read-narrative': {
     size: 'L',
+    archetype: 'narrative',
   },
   'paid-account-guard': {
     size: 'M',
+    archetype: 'alert',
   },
   'paid-account-starved': {
     size: 'M',
+    archetype: 'table',
   },
   'paid-account-read-status': {
     size: 'L',
+    archetype: 'kpi_strip',
   },
   'paid-recoverable-money': {
     size: 'M',
+    archetype: 'metric_hero',
   },
   'paid-impact-by-class': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'paid-delivery-collapse': {
     size: 'M',
+    archetype: 'alert',
   },
   'paid-dead-tail': {
     size: 'M',
+    archetype: 'alert',
   },
   'paid-detector-card': {
     size: 'M',
+    archetype: 'alert',
   },
   'paid-portfolio-lanes': {
     size: 'L',
+    archetype: 'table',
   },
   'paid-autopilot-state': {
     size: 'M',
+    archetype: 'table',
   },
   'paid-pending-moves': {
     size: 'S',
+    archetype: 'alert',
   },
   'paid-optimizer-coverage': {
     size: 'L',
+    archetype: 'kpi_strip',
   },
   'paid-portfolio-budgets': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'paid-next-cycles': {
     size: 'M',
+    archetype: 'calendar',
   },
   'paid-portfolio-health': {
     size: 'M',
+    archetype: 'alert',
   },
   'paid-family-ceilings': {
     size: 'M',
+    archetype: 'table',
   },
   'paid-portfolio-hero': {
     size: 'L',
+    archetype: 'metric_hero',
   },
   'paid-goal-vs-cpr': {
     size: 'M',
+    archetype: 'gauge',
   },
   'paid-portfolio-kpis': {
     size: 'XL',
+    archetype: 'kpi_strip',
   },
   'paid-portfolio-period-compare': {
     size: 'M',
+    archetype: 'comparison',
   },
   'paid-portfolio-by-platform': {
     size: 'M',
+    archetype: 'table',
   },
   'paid-attribution-status': {
     size: 'M',
+    archetype: 'table',
   },
   'paid-attribution-fallback': {
     size: 'S',
+    archetype: 'alert',
   },
   'paid-portfolio-brief': {
     size: 'L',
+    archetype: 'narrative',
   },
   'paid-brief-candidates': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'paid-portfolio-growth': {
     size: 'L',
+    archetype: 'kpi_strip',
   },
   'paid-reallocation-flow': {
     size: 'L',
+    archetype: 'table',
   },
   'paid-before-after': {
     size: 'L',
+    archetype: 'kpi_strip',
   },
   'paid-run-confidence': {
     size: 'S',
+    archetype: 'gauge',
   },
   'paid-signal-readiness': {
     size: 'M',
+    archetype: 'alert',
   },
   'paid-portfolio-status': {
     size: 'M',
+    archetype: 'kpi_strip',
   },
   'paid-held-changes': {
     size: 'M',
+    archetype: 'table',
   },
   'paid-apply-failures': {
     size: 'M',
+    archetype: 'alert',
   },
   'paid-cycle-history': {
     size: 'L',
+    archetype: 'timeseries',
   },
   'paid-flight-pacing': {
     size: 'M',
+    archetype: 'gauge',
   },
   'paid-pacing-plan-stale': {
     size: 'S',
+    archetype: 'alert',
   },
   'paid-flight-forecast': {
     size: 'M',
+    archetype: 'kpi_strip',
   },
   'paid-cpa-trend': {
     size: 'L',
+    archetype: 'timeseries',
   },
   'paid-conversions-trend': {
     size: 'M',
+    archetype: 'timeseries',
   },
   'paid-spend-trend': {
     size: 'M',
+    archetype: 'timeseries',
   },
   'paid-timeline': {
     size: 'M',
+    archetype: 'feed',
   },
   'paid-platform-caps': {
     size: 'M',
+    archetype: 'table',
   },
   'paid-portfolio-adsets': {
     size: 'M',
+    archetype: 'table',
   },
   'paid-adhoc-suggestions': {
     size: 'M',
+    archetype: 'feed',
   },
   'paid-decision-outcomes': {
     size: 'L',
+    archetype: 'table',
   },
   'paid-decision-verdicts': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'paid-cross-platform-moves': {
     size: 'M',
+    archetype: 'table',
   },
   'paid-decisions-queue': {
     size: 'L',
+    archetype: 'ranked_list',
   },
   'paid-decision-card': {
     size: 'M',
+    archetype: 'alert',
   },
   'paid-recommendation-mix': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'paid-fatigue-watch': {
     size: 'M',
+    archetype: 'alert',
   },
   'paid-creative-decay': {
     size: 'M',
+    archetype: 'alert',
   },
   'paid-creative-winners': {
     size: 'M',
+    archetype: 'alert',
   },
   'paid-delivery-watch': {
     size: 'M',
+    archetype: 'alert',
   },
   'paid-dead-spend': {
     size: 'M',
+    archetype: 'alert',
   },
   'paid-tracking-gap': {
     size: 'S',
+    archetype: 'alert',
   },
   'paid-guardrail-binding': {
     size: 'S',
+    archetype: 'alert',
   },
   'paid-renewal-tasks': {
     size: 'M',
+    archetype: 'table',
   },
   'paid-activity-feed': {
     size: 'L',
+    archetype: 'feed',
   },
   'paid-budget-changes': {
     size: 'L',
+    archetype: 'table',
   },
   'paid-activity-by-actor': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'paid-action-outcomes': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'paid-failed-writes': {
     size: 'M',
+    archetype: 'alert',
   },
   'paid-optimizer-log': {
     size: 'M',
+    archetype: 'feed',
   },
   'paid-optimizer-errors': {
     size: 'M',
+    archetype: 'alert',
   },
   'paid-spend-by-objective': {
     size: 'L',
+    archetype: 'timeseries',
   },
   'paid-spend-objective-mix': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'paid-daily-spend': {
     size: 'M',
+    archetype: 'metric_hero',
   },
   'paid-budget-pacing': {
     size: 'L',
+    archetype: 'table',
   },
   'paid-spend-forecast': {
     size: 'M',
+    archetype: 'metric_hero',
   },
   'paid-pacing-alert': {
     size: 'M',
+    archetype: 'alert',
   },
   'paid-pacing-diagnostic': {
     size: 'L',
+    archetype: 'table',
   },
   'paid-pacing-health': {
     size: 'S',
+    archetype: 'gauge',
   },
   'paid-frequency-saturation': {
     size: 'M',
+    archetype: 'alert',
   },
   'paid-cross-platform-spend': {
     size: 'L',
+    archetype: 'timeseries',
     months: true,
   },
   'paid-decision-approve': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'paid-portfolio-settings': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'paid-autonomy-dial': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'paid-run-cycle': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'paid-attribution-source': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'paid-attribution-sync': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'paid-renewal-task-close': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'paid-portfolio-archive': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'paid-top-campaigns': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-costly-campaigns': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-top-adsets': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-adsets-by-campaign': {
     size: 'L',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-top-ads': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-low-ctr-ads': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-campaign-detail': {
     size: 'L',
+    archetype: 'kpi_strip',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-campaign-trend': {
     size: 'L',
+    archetype: 'timeseries',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-campaign-table': {
     size: 'L',
+    archetype: 'table',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-adset-table': {
     size: 'L',
+    archetype: 'table',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-ad-table': {
     size: 'L',
+    archetype: 'table',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-ad-video-retention': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-campaign-frequency': {
     size: 'L',
+    archetype: 'table',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-campaign-results-mix': {
     size: 'L',
+    archetype: 'table',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-spend-by-campaign': {
     size: 'M',
+    archetype: 'breakdown',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-metric-trend': {
     size: 'L',
+    archetype: 'timeseries',
     windows: ['last_3d', 'last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-entity-period-compare': {
     size: 'L',
+    archetype: 'table',
     windows: ['last_3d', 'last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-meta-account-kpis': {
     size: 'L',
+    archetype: 'kpi_strip',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-accounts-summary': {
     size: 'L',
+    archetype: 'table',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-campaign-hierarchy': {
     size: 'L',
+    archetype: 'table',
   },
   'paid-adset-hierarchy': {
     size: 'L',
+    archetype: 'table',
   },
   'paid-ad-hierarchy': {
     size: 'M',
+    archetype: 'table',
   },
   'paid-campaign-statuses': {
     size: 'S',
+    archetype: 'breakdown',
   },
   'paid-objective-mix': {
     size: 'S',
+    archetype: 'breakdown',
   },
   'paid-audience-list': {
     size: 'M',
+    archetype: 'table',
   },
   'paid-saved-audiences': {
     size: 'M',
+    archetype: 'table',
   },
   'paid-audience-age': {
     size: 'M',
+    archetype: 'breakdown',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'paid-audience-gender': {
     size: 'M',
+    archetype: 'breakdown',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'paid-audience-region': {
     size: 'M',
+    archetype: 'breakdown',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'paid-audience-country': {
     size: 'M',
+    archetype: 'breakdown',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'paid-audience-device': {
     size: 'M',
+    archetype: 'breakdown',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'paid-audience-device-platform': {
     size: 'M',
+    archetype: 'breakdown',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'paid-placement-mix': {
     size: 'M',
+    archetype: 'breakdown',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'paid-publisher-mix': {
     size: 'M',
+    archetype: 'breakdown',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'paid-audience-segment-table': {
     size: 'L',
+    archetype: 'table',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'paid-segment-cost-per-result': {
     size: 'L',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'paid-cheapest-placements': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'paid-audience-age-ctr': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'paid-audience-gender-trend': {
     size: 'L',
+    archetype: 'timeseries',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'paid-adset-targeting': {
     size: 'M',
+    archetype: 'table',
   },
   'paid-organic-vs-paid-age': {
     size: 'L',
+    archetype: 'comparison',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'paid-google-top-campaigns': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-google-costly-campaigns': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-google-top-ad-groups': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-google-top-ads': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-google-keywords': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-google-search-terms': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-google-wasted-terms': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-google-quality': {
     size: 'L',
+    archetype: 'table',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-google-quality-score': {
     size: 'S',
+    archetype: 'gauge',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-google-low-quality': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-google-campaign': {
     size: 'L',
+    archetype: 'kpi_strip',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-google-campaign-trend': {
     size: 'L',
+    archetype: 'timeseries',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-google-period-compare': {
     size: 'L',
+    archetype: 'comparison',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-google-account-kpis': {
     size: 'L',
+    archetype: 'kpi_strip',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-creative-winrates': {
     size: 'L',
+    archetype: 'table',
   },
   'paid-winning-angles': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'creative-scale-pause': {
     size: 'L',
+    archetype: 'media_grid',
   },
   'creative-angle-winners': {
     size: 'XL',
+    archetype: 'media_grid',
   },
   'paid-creative-standing': {
     size: 'L',
+    archetype: 'media_grid',
   },
   'paid-creative-verdicts': {
     size: 'S',
+    archetype: 'breakdown',
   },
   'paid-ad-angles': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'paid-ad-hooks': {
     size: 'L',
+    archetype: 'table',
   },
   'paid-audience-proposals': {
     size: 'M',
+    archetype: 'feed',
   },
   'paid-creative-jobs': {
     size: 'M',
+    archetype: 'feed',
   },
   'paid-creative-retention': {
     size: 'L',
+    archetype: 'ranked_list',
   },
   'paid-cross-platform-totals': {
     size: 'M',
+    archetype: 'comparison',
   },
   'paid-spend-guardrails': {
     size: 'S',
+    archetype: 'kpi_strip',
   },
   'paid-meta-rules': {
     size: 'M',
+    archetype: 'table',
   },
   'paid-naming-schema': {
     size: 'S',
+    archetype: 'table',
   },
   'paid-naming-funnel-mix': {
     size: 'M',
+    archetype: 'breakdown',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-rule-approvals': {
     size: 'M',
+    archetype: 'table',
   },
   'paid-write-audit': {
     size: 'M',
+    archetype: 'feed',
   },
   'paid-change-history': {
     size: 'M',
+    archetype: 'feed',
     windows: ['last_3d', 'last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-campaign-draft': {
     size: 'L',
+    archetype: 'executable_form',
   },
   'paid-adset-draft': {
     size: 'L',
+    archetype: 'executable_form',
   },
   'paid-ad-draft': {
     size: 'L',
+    archetype: 'executable_form',
   },
   'paid-entity-budget': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'paid-entity-pause': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'paid-entity-activate': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'paid-ad-copy': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'paid-duplicate': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'paid-lookalike': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'paid-website-audience': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'paid-customer-list': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'paid-audience-delete': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'paid-offline-conversions': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'paid-meta-rule-create': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'paid-spend-guardrails-edit': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'paid-naming-schema-edit': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'paid-rule-approval-decide': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'paid-google-budget': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'paid-google-status': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'paid-google-campaign-draft': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'paid-google-keywords-add': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'organic-kpi-strip': {
     size: 'L',
+    archetype: 'kpi_strip',
   },
   'organic-reach-hero': {
     size: 'S',
+    archetype: 'metric_hero',
   },
   'organic-views-hero': {
     size: 'S',
+    archetype: 'metric_hero',
   },
   'organic-new-followers-hero': {
     size: 'S',
+    archetype: 'metric_hero',
   },
   'organic-daily-trend': {
     size: 'L',
+    archetype: 'timeseries',
   },
   'organic-audience-funnel': {
     size: 'M',
+    archetype: 'funnel',
   },
   'organic-interactions-hero': {
     size: 'S',
+    archetype: 'metric_hero',
   },
   'organic-accounts-engaged-hero': {
     size: 'S',
+    archetype: 'metric_hero',
   },
   'organic-stories-views-hero': {
     size: 'S',
+    archetype: 'metric_hero',
   },
   'organic-day-over-day': {
     size: 'M',
+    archetype: 'comparison',
   },
   'organic-period-compare': {
     size: 'L',
+    archetype: 'comparison',
   },
   'organic-followers-trend': {
     size: 'M',
+    archetype: 'timeseries',
   },
   'organic-reach-source-trend': {
     size: 'M',
+    archetype: 'timeseries',
   },
   'organic-post-activity': {
     size: 'L',
+    archetype: 'table',
   },
   'organic-audience-age': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'organic-audience-gender': {
     size: 'S',
+    archetype: 'breakdown',
   },
   'organic-audience-country': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'organic-audience-city': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'organic-follower-split': {
     size: 'S',
+    archetype: 'breakdown',
   },
   'organic-format-mix': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'organic-format-table': {
     size: 'L',
+    archetype: 'table',
   },
   'organic-top-posts': {
     size: 'L',
+    archetype: 'media_grid',
   },
   'creative-hook-posts': {
     size: 'XL',
+    archetype: 'media_grid',
   },
   'organic-bottom-posts': {
     size: 'L',
+    archetype: 'media_grid',
   },
   'organic-top-reach-posts': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'organic-most-saved-posts': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'organic-most-shared-posts': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'organic-most-commented-posts': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'organic-post-detail': {
     size: 'M',
+    archetype: 'kpi_strip',
   },
   'organic-post-comments': {
     size: 'M',
+    archetype: 'feed',
   },
   'organic-reels-retention': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'organic-retention-gauge': {
     size: 'S',
+    archetype: 'gauge',
   },
   'organic-skip-rate-hero': {
     size: 'S',
+    archetype: 'metric_hero',
   },
   'organic-trial-reels': {
     size: 'M',
+    archetype: 'table',
   },
   'organic-recent-posts': {
     size: 'L',
+    archetype: 'media_grid',
   },
   'organic-posting-cadence': {
     size: 'S',
+    archetype: 'metric_hero',
   },
   'organic-last-post-alert': {
     size: 'S',
+    archetype: 'alert',
   },
   'organic-boosted-posts': {
     size: 'M',
+    archetype: 'feed',
   },
   'organic-platform-compare': {
     size: 'L',
+    archetype: 'comparison',
   },
   'organic-facebook-page': {
     size: 'L',
+    archetype: 'kpi_strip',
   },
   'organic-tiktok-account': {
     size: 'L',
+    archetype: 'kpi_strip',
   },
   'organic-youtube-channel': {
     size: 'L',
+    archetype: 'kpi_strip',
   },
   'organic-linkedin-page': {
     size: 'L',
+    archetype: 'kpi_strip',
   },
   'organic-week-posts': {
     size: 'L',
+    archetype: 'table',
   },
   'organic-account-lift': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'organic-post-of-week': {
     size: 'S',
+    archetype: 'metric_hero',
   },
   'organic-week-calendar': {
     size: 'L',
+    archetype: 'calendar',
   },
   'organic-cadence-gaps': {
     size: 'M',
+    archetype: 'table',
   },
   'organic-week-channel-mix': {
     size: 'S',
+    archetype: 'breakdown',
   },
   'planner-week': {
     size: 'L',
+    archetype: 'calendar',
   },
   'planner-month': {
     size: 'XL',
+    archetype: 'calendar',
   },
   'planner-unscheduled': {
     size: 'M',
+    archetype: 'table',
   },
   'planner-overdue': {
     size: 'M',
+    archetype: 'table',
   },
   'planner-status-mix': {
     size: 'S',
+    archetype: 'breakdown',
   },
   'low-schedule-alert': {
     size: 'S',
+    archetype: 'alert',
   },
   'draft-readiness': {
     size: 'L',
+    archetype: 'table',
   },
   'publishable-now': {
     size: 'M',
+    archetype: 'table',
   },
   'draft-blockers': {
     size: 'S',
+    archetype: 'breakdown',
   },
   'draft-blocked-alert': {
     size: 'S',
+    archetype: 'alert',
   },
   'publish-failed-alert': {
     size: 'S',
+    archetype: 'alert',
   },
   'published-via-continuum': {
     size: 'M',
+    archetype: 'feed',
   },
   'draft-detail': {
     size: 'L',
+    archetype: 'table',
   },
   'organic-review-queue': {
     size: 'M',
+    archetype: 'table',
   },
   'generation-jobs': {
     size: 'M',
+    archetype: 'kpi_strip',
   },
   'publish-accounts': {
     size: 'M',
+    archetype: 'table',
   },
   'organic-winners': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'organic-hook-performance': {
     size: 'L',
+    archetype: 'table',
   },
   'organic-winners-by-format': {
     size: 'S',
+    archetype: 'breakdown',
   },
   'organic-hook-leaderboard': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'organic-angle-leaderboard': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'creative-playbook-mix': {
     size: 'S',
+    archetype: 'breakdown',
   },
   'creative-insight-search': {
     size: 'M',
+    archetype: 'feed',
   },
   'brand-trends': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'trend-events': {
     size: 'M',
+    archetype: 'calendar',
   },
   'audience-questions': {
     size: 'M',
+    archetype: 'feed',
   },
   'trends-freshness': {
     size: 'S',
+    archetype: 'metric_hero',
   },
   'trends-ready-alert': {
     size: 'S',
+    archetype: 'alert',
   },
   'tiktok-hashtags': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'listening-feed': {
     size: 'M',
+    archetype: 'feed',
   },
   'listening-sentiment': {
     size: 'S',
+    archetype: 'breakdown',
   },
   'listening-platforms': {
     size: 'S',
+    archetype: 'breakdown',
   },
   'buy-intent-alert': {
     size: 'S',
+    archetype: 'alert',
   },
   'complaint-alert': {
     size: 'S',
+    archetype: 'alert',
   },
   'listening-keywords': {
     size: 'S',
+    archetype: 'table',
   },
   'competitors-tracked': {
     size: 'M',
+    archetype: 'table',
   },
   'competitors-recommended': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'competitor-organic-feed': {
     size: 'M',
+    archetype: 'feed',
   },
   'competitor-outliers': {
     size: 'L',
+    archetype: 'media_grid',
   },
   'competitor-moves': {
     size: 'L',
+    archetype: 'table',
   },
   'competitor-format-bets': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'competitor-hook-bets': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'competitor-ads': {
     size: 'M',
+    archetype: 'feed',
   },
   'inspiration-boards': {
     size: 'S',
+    archetype: 'table',
   },
   'organic-comment-rules': {
     size: 'M',
+    archetype: 'table',
   },
   'comment-rule-clicks': {
     size: 'S',
+    archetype: 'ranked_list',
   },
   'inbox-feed': {
     size: 'M',
+    archetype: 'feed',
   },
   'watchman-organic': {
     size: 'M',
+    archetype: 'table',
   },
   'watchman-tasks': {
     size: 'M',
+    archetype: 'table',
   },
   'watchman-reports': {
     size: 'M',
+    archetype: 'feed',
   },
   'watchman-budget': {
     size: 'S',
+    archetype: 'gauge',
   },
   'report-schedule': {
     size: 'S',
+    archetype: 'table',
   },
   'approve-draft': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'publish-now': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'reschedule-draft': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'delete-draft': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'edit-draft': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'compose-post': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'bulk-approve': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'week-plan': {
     size: 'L',
+    archetype: 'executable_form',
   },
   'trend-to-post': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'regenerate-trends': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'comment-rule-editor': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'comment-rules-kill': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'listening-keywords-edit': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'report-schedule-edit': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'send-pulse': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'watchman-task-editor': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'competitor-track': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'inbox-reply': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'winning-hooks': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'winning-angles': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'playbook-freshness': {
     size: 'S',
+    archetype: 'alert',
   },
   'playbook-insight-mix': {
     size: 'S',
+    archetype: 'breakdown',
   },
   'playbook-sources': {
     size: 'M',
+    archetype: 'kpi_strip',
   },
   'insight-search': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'paid-winrates-matrix': {
     size: 'L',
+    archetype: 'table',
   },
   'asset-type-winrates': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'funnel-winrates': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'winrate-verdicts': {
     size: 'S',
+    archetype: 'breakdown',
   },
   'iteration-briefs': {
     size: 'L',
+    archetype: 'feed',
   },
   'adset-clean-read': {
     size: 'L',
+    archetype: 'table',
   },
   'off-target-ads': {
     size: 'L',
+    archetype: 'table',
   },
   'vector-signals': {
     size: 'S',
+    archetype: 'alert',
   },
   'competitive-gaps': {
     size: 'L',
+    archetype: 'table',
   },
   'competitor-scaling-gaps': {
     size: 'S',
+    archetype: 'alert',
   },
   'creative-verdicts': {
     size: 'L',
+    archetype: 'table',
   },
   'fading-creative-alert': {
     size: 'S',
+    archetype: 'alert',
   },
   'creative-spend-summary': {
     size: 'M',
+    archetype: 'kpi_strip',
   },
   'hook-scorer': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'refresh-creative-strategy': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'library-recent': {
     size: 'L',
+    archetype: 'media_grid',
   },
   'ad-creative-library': {
     size: 'L',
+    archetype: 'media_grid',
   },
   'ai-generated-library': {
     size: 'L',
+    archetype: 'media_grid',
   },
   'video-library': {
     size: 'L',
+    archetype: 'media_grid',
   },
   'approved-creative-shelf': {
     size: 'M',
+    archetype: 'media_grid',
   },
   'library-review-queue': {
     size: 'M',
+    archetype: 'table',
   },
   'library-semantic-search': {
     size: 'L',
+    archetype: 'media_grid',
   },
   'creative-dna': {
     size: 'L',
+    archetype: 'kpi_strip',
   },
   'creative-dna-deployments': {
     size: 'L',
+    archetype: 'table',
   },
   'asset-versions': {
     size: 'M',
+    archetype: 'table',
   },
   'asset-comments': {
     size: 'M',
+    archetype: 'feed',
   },
   'asset-ad-analysis': {
     size: 'M',
+    archetype: 'table',
   },
   'share-links': {
     size: 'S',
+    archetype: 'table',
   },
   'review-decision': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'leave-feedback': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'upload-link': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'capture-url': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'elements-roster': {
     size: 'M',
+    archetype: 'table',
   },
   'element-coverage-gap': {
     size: 'S',
+    archetype: 'alert',
   },
   'element-detail': {
     size: 'M',
+    archetype: 'table',
   },
   'element-create': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'element-pin-reference': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'element-delete': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'headless-concepts': {
     size: 'L',
+    archetype: 'table',
   },
   'hook-bank': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'headless-stills-create': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'canvas-rooms': {
     size: 'S',
+    archetype: 'table',
   },
   'saved-workflows': {
     size: 'M',
+    archetype: 'table',
   },
   'canvas-snapshot': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'canvas-issues': {
     size: 'S',
+    archetype: 'alert',
   },
   'canvas-run': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'planner-drafts-for-delivery': {
     size: 'M',
+    archetype: 'table',
   },
   'deliver-to-planner': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'swap-ad-creative': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'pipeline-catalog': {
     size: 'M',
+    archetype: 'table',
   },
   'pipeline-invoke': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'video-projects': {
     size: 'M',
+    archetype: 'table',
   },
   'video-quick-edit': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'video-export': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'unsplash-picker': {
     size: 'L',
+    archetype: 'media_grid',
   },
   'plan-and-credits': {
     size: 'M',
+    archetype: 'kpi_strip',
   },
   'generation-capacity': {
     size: 'S',
+    archetype: 'metric_hero',
   },
   'credit-runway': {
     size: 'S',
+    archetype: 'alert',
   },
   'spend-statement': {
     size: 'L',
+    archetype: 'table',
   },
   'credit-spend-summary': {
     size: 'M',
+    archetype: 'kpi_strip',
   },
   'model-price-sheet': {
     size: 'L',
+    archetype: 'table',
   },
   'plan-upsell': {
     size: 'M',
+    archetype: 'table',
   },
   'creative-plus-access': {
     size: 'S',
+    archetype: 'alert',
   },
   'top-up': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'overage-toggle': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'billing-portal': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'connected-platforms': {
     size: 'L',
+    archetype: 'table',
   },
   'integration-health': {
     size: 'M',
+    archetype: 'table',
   },
   'reauth-needed': {
     size: 'S',
+    archetype: 'alert',
   },
   'connect-a-platform': {
     size: 'M',
+    archetype: 'table',
   },
   'account-topology': {
     size: 'L',
+    archetype: 'table',
   },
   'ad-accounts': {
     size: 'M',
+    archetype: 'table',
   },
   'unusable-ad-accounts': {
     size: 'S',
+    archetype: 'alert',
   },
   'accounts-list': {
     size: 'M',
+    archetype: 'table',
   },
   'my-brands': {
     size: 'M',
+    archetype: 'table',
   },
   'connection-sharing': {
     size: 'M',
+    archetype: 'table',
   },
   'slack-connection': {
     size: 'S',
+    archetype: 'alert',
   },
   'slack-rooms': {
     size: 'M',
+    archetype: 'table',
   },
   'chat-identities': {
     size: 'S',
+    archetype: 'table',
   },
   'drive-app-tokens': {
     size: 'S',
+    archetype: 'table',
   },
   'ai-connectors': {
     size: 'M',
+    archetype: 'table',
   },
   'mcp-activity': {
     size: 'L',
+    archetype: 'feed',
   },
   'mcp-errors': {
     size: 'M',
+    archetype: 'feed',
   },
   'assign-accounts': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'connect-platform-link': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'disconnect-platform': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'share-login': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'revoke-ai-connector': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'slack-install': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'team-roster': {
     size: 'M',
+    archetype: 'table',
   },
   'report-recipients': {
     size: 'S',
+    archetype: 'table',
   },
   'brand-settings': {
     size: 'S',
+    archetype: 'table',
   },
   'meta-writes-guard': {
     size: 'S',
+    archetype: 'alert',
   },
   projects: {
     size: 'M',
+    archetype: 'table',
   },
   'onboarding-progress': {
     size: 'M',
+    archetype: 'table',
   },
   'brand-analysis-status': {
     size: 'S',
+    archetype: 'alert',
   },
   'invite-teammate': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'change-role': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'remove-member': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'brand-settings-edit': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'report-recipient-toggle': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'complete-onboarding': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'strategic-deepen': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'starter-kit': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'brand-intel-scorecard': {
     size: 'L',
+    archetype: 'kpi_strip',
   },
   'intel-coverage': {
     size: 'M',
+    archetype: 'table',
   },
   'competitor-identities': {
     size: 'M',
+    archetype: 'table',
   },
   'knowledge-base-inventory': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'brand-visual-assets': {
     size: 'S',
+    archetype: 'table',
   },
   'brand-book-trust': {
     size: 'S',
+    archetype: 'alert',
   },
   'brand-dna-card': {
     size: 'L',
+    archetype: 'narrative',
   },
   'brand-voice': {
     size: 'M',
+    archetype: 'table',
   },
   'brand-pillars': {
     size: 'S',
+    archetype: 'table',
   },
   'brand-palette': {
     size: 'S',
+    archetype: 'table',
   },
   'brand-guidelines': {
     size: 'L',
+    archetype: 'narrative',
   },
   'logo-rules': {
     size: 'S',
+    archetype: 'table',
   },
   'typography-rules': {
     size: 'S',
+    archetype: 'table',
   },
   'knowledge-search': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'brand-documents': {
     size: 'M',
+    archetype: 'table',
   },
   'add-knowledge': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'regenerate-guidelines': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'copy-voice-check': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'goal-targets': {
     size: 'M',
+    archetype: 'table',
   },
   'set-goal-target': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'notification-inbox': {
     size: 'M',
+    archetype: 'feed',
   },
   'unread-notifications': {
     size: 'S',
+    archetype: 'metric_hero',
   },
   'notification-prefs': {
     size: 'M',
+    archetype: 'table',
   },
   'optimizer-slack-alerts': {
     size: 'S',
+    archetype: 'alert',
   },
   'notification-prefs-edit': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'mark-notifications-read': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'campaign-goals': {
     size: 'M',
+    archetype: 'table',
   },
   'goal-create': {
     size: 'M',
+    archetype: 'executable_form',
   },
   'pulse-schedule-edit': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'send-pulse-now': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'weekly-client-reports': {
     size: 'M',
+    archetype: 'table',
   },
   'weekly-targets': {
     size: 'S',
+    archetype: 'executable_form',
   },
   'automations-list': {
     size: 'M',
+    archetype: 'table',
   },
   'automation-templates': {
     size: 'M',
+    archetype: 'table',
   },
   'automation-capabilities': {
     size: 'M',
+    archetype: 'table',
   },
   'agent-skills': {
     size: 'M',
+    archetype: 'table',
   },
   'saved-prompts': {
     size: 'S',
+    archetype: 'table',
   },
   'in-flight-jobs': {
     size: 'S',
+    archetype: 'table',
   },
   'context-questions': {
     size: 'L',
+    archetype: 'questionnaire',
   },
   'paid-money-flow': {
     size: 'L',
+    archetype: 'sankey',
   },
   'paid-scenario': {
     size: 'L',
+    archetype: 'scenario',
   },
   'paid-cost-watch': {
     size: 'M',
+    archetype: 'timeseries',
   },
   'creative-wall': {
     size: 'XL',
+    archetype: 'media_grid',
   },
   'creative-life': {
     size: 'L',
+    archetype: 'ranked_list',
   },
   'creative-retention': {
     size: 'L',
+    archetype: 'retention',
   },
   'competitor-angle-map': {
     size: 'XL',
+    archetype: 'bubble_map',
   },
   'competitor-opportunities': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'competitor-wall': {
     size: 'XL',
+    archetype: 'media_grid',
   },
   'competitor-new-ads-alert': {
     size: 'S',
+    archetype: 'alert',
   },
   'organic-week-board': {
     size: 'XL',
+    archetype: 'board',
   },
   'organic-week-readiness': {
     size: 'M',
+    archetype: 'kpi_strip',
   },
   'context-knowledge-map': {
     size: 'XL',
+    archetype: 'board',
   },
   'funnel-to-sale': {
     size: 'L',
+    archetype: 'funnel',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'call-question': {
     size: 'M',
+    archetype: 'narrative',
   },
   'campaign-board': {
     size: 'XL',
+    archetype: 'board',
   },
   'trend-radar': {
     size: 'L',
+    archetype: 'ranked_list',
   },
   'listening-live': {
     size: 'L',
+    archetype: 'feed',
   },
   'paid-linkedin-account-kpis': {
     size: 'L',
+    archetype: 'kpi_strip',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-linkedin-period-compare': {
     size: 'M',
+    archetype: 'comparison',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-linkedin-spend-trend': {
     size: 'L',
+    archetype: 'timeseries',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-linkedin-cpa-trend': {
     size: 'L',
+    archetype: 'timeseries',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-linkedin-top-campaigns': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-linkedin-top-creatives': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_7d', 'last_14d', 'last_30d'],
     months: true,
   },
   'paid-tiktok-account-kpis': {
     size: 'L',
+    archetype: 'kpi_strip',
     windows: ['last_3d', 'last_7d', 'last_14d'],
   },
   'paid-tiktok-period-compare': {
     size: 'M',
+    archetype: 'comparison',
     windows: ['last_3d', 'last_7d'],
   },
   'paid-tiktok-spend-trend': {
     size: 'L',
+    archetype: 'timeseries',
     windows: ['last_3d', 'last_7d', 'last_14d'],
   },
   'paid-tiktok-cpa-trend': {
     size: 'L',
+    archetype: 'timeseries',
     windows: ['last_3d', 'last_7d', 'last_14d'],
   },
   'paid-tiktok-top-campaigns': {
     size: 'M',
+    archetype: 'ranked_list',
     windows: ['last_3d', 'last_7d', 'last_14d'],
   },
   'paid-tiktok-campaign-status': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'paid-openai-account-review': {
     size: 'S',
+    archetype: 'alert',
   },
   'paid-openai-campaign-status': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'paid-openai-campaigns': {
     size: 'L',
+    archetype: 'table',
   },
   'paid-openai-delivery-kpis': {
     size: 'L',
+    archetype: 'kpi_strip',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'paid-openai-clicks-trend': {
     size: 'L',
+    archetype: 'timeseries',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'paid-spend-share-all-platforms': {
     size: 'M',
+    archetype: 'breakdown',
     windows: ['last_7d', 'last_14d', 'last_30d'],
   },
   'forge-renders-by-status': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'forge-recent-renders': {
     size: 'L',
+    archetype: 'media_grid',
   },
   'forge-renders-by-template': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'forge-meta-delivery': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'forge-uploads': {
     size: 'L',
+    archetype: 'table',
   },
   'cad-model-entities': {
     size: 'M',
+    archetype: 'breakdown',
   },
   'tracking-capi-setup': {
     size: 'S',
+    archetype: 'alert',
   },
   'tracking-capi-deliveries': {
     size: 'L',
+    archetype: 'kpi_strip',
   },
   'tracking-capi-delivery-feed': {
     size: 'M',
+    archetype: 'feed',
   },
   'tracking-capi-sources': {
     size: 'L',
+    archetype: 'table',
   },
   'goal-progress': {
     size: 'M',
+    archetype: 'gauge',
   },
   'goal-period-history': {
     size: 'L',
+    archetype: 'table',
   },
   'goals-at-risk': {
     size: 'M',
+    archetype: 'ranked_list',
   },
   'composed-view': {
     size: 'L',
+    archetype: 'narrative',
   },
 };
