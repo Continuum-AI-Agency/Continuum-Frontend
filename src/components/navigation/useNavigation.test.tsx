@@ -26,11 +26,9 @@ for (const locale of ['en', 'pt-BR', 'es'] as const) {
       });
       expect(result.current.labelForHref('/dashboard', 'fallback')).toBe(messages.navHome);
       expect(result.current.labelForHref('/forge', 'fallback')).toBe('Forge');
-      expect(
-        result.current.items
-          .find((item) => item.href === '/scale')
-          ?.items?.find((item) => item.href === '/scale?tab=jaina')?.label,
-      ).toBe('Jaina');
+      expect(result.current.items.find((item) => item.href === '/jaina')?.label).toBe(
+        messages.navJaina,
+      );
       expect(result.current.groups.map((group) => group.label)).toEqual([
         null,
         'Organic +',
@@ -42,7 +40,7 @@ for (const locale of ['en', 'pt-BR', 'es'] as const) {
       );
       expect(result.current.getSuggestions('/organic').map((item) => item.href)).toEqual([
         '/organic?tab=planner',
-        '/organic?tab=agent',
+        '/jaina',
         '/organic?tab=metrics',
       ]);
     });

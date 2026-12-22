@@ -17,6 +17,9 @@ export type BrandAccess = {
   legacyTier: number;
 };
 
+/** The products that each open Jaina: one plan is enough (its other skills say what they need). */
+export const JAINA_PRODUCTS: readonly ProductCode[] = ['paid_media', 'organic_agent'];
+
 // Which product each gated page needs, and what a brand without it sees. Pure, so every branch
 // — live or not — is decided (and unit-tested) here. The Frontend gate is a courtesy: the
 // Backend refuses the same brands with 402 `product_required`.
@@ -27,10 +30,14 @@ export type GatedSurface =
   | 'scale'
   | 'approvals'
   | 'campaign-canvas'
-  | 'forge';
+  | 'forge'
+  | 'jaina';
 
 type SurfaceRule = {
+  /** The product the page needs; Billing highlights it for a brand without it. */
   product: ProductCode;
+  /** Any of these opens the page instead (Jaina: either plan). `product` stays the one offered. */
+  anyOf?: readonly ProductCode[];
   /** The page, so a brand sent to Billing from it is offered the way back after buying. */
   path: string;
   // Today's tier rule for this page; `null` = the page had no gate before billing. billing-cutover:
@@ -82,6 +89,15 @@ const SURFACES: Record<GatedSurface, SurfaceRule> = {
       description: 'Forge is available on Tier 3. Please contact an Administrator.',
     },
     keepsTierForGrandfathered: true,
+  },
+  // One Jaina for both plans (owner, 2026-12-20): either opens the page, and each skill the brand
+  // lacks is answered inside it with the plan that adds it. A brand with neither is offered
+  // Performance Plus, the plan Jaina was sold with.
+  jaina: {
+    product: 'paid_media',
+    anyOf: JAINA_PRODUCTS,
+    path: '/jaina',
+    legacy: null,
   },
 };
 
@@ -157,9 +173,10 @@ export function decideProductGate(
   surface: GatedSurface,
   access: Pick<BrandAccess, 'billingLive' | 'products' | 'legacyTier' | 'entitlements'>,
 ): ProductGateDecision {
-  const { product, path, legacy, keepsTierForGrandfathered } = SURFACES[surface];
+  const { product, anyOf, path, legacy, keepsTierForGrandfathered } = SURFACES[surface];
   if (access.billingLive) {
-    if (!access.products.includes(product)) {
+    const opens = anyOf ?? [product];
+    if (!opens.some((code) => access.products.includes(code))) {
       return { kind: 'billing', href: billingHref(product, path) };
     }
     const tierStillGates =
@@ -181,6 +198,31 @@ export function lockedProducts(
 ): ProductCode[] {
   if (!access.billingLive) return [];
   return SIDEBAR_PRODUCTS.filter((product) => !access.products.includes(product));
+}
+
+/**
+ * Whether a sidebar entry carries a lock: an entry one product opens is locked without it; one any
+ * of several opens (Jaina) only when the brand has none of them.
+ */
+export function isEntryLocked(
+  entry: { product?: ProductCode; anyOfProducts?: readonly ProductCode[] },
+  locked: readonly ProductCode[],
+): boolean {
+  if (entry.anyOfProducts?.length)
+    return entry.anyOfProducts.every((code) => locked.includes(code));
+  return entry.product ? locked.includes(entry.product) : false;
+}
+
+/** Jaina's skills by plan: what the brand can ask about, and what each missing plan would add. */
+export function jainaPlansOf(access: Pick<BrandAccess, 'billingLive' | 'products'>): {
+  paid: boolean;
+  organic: boolean;
+} {
+  if (!access.billingLive) return { paid: true, organic: true };
+  return {
+    paid: access.products.includes('paid_media'),
+    organic: access.products.includes('organic_agent'),
+  };
 }
 
 /**

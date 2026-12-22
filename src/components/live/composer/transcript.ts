@@ -1,24 +1,23 @@
-// How one Live chat holds two agents' transcripts.
+// How the Live chat holds Jaina's transcript.
 //
-// The Live session is ONE id. Jaina and the Organic agent each keep their own conversation under
-// that same id (jaina.jaina_conversation_sessions and organic.organic_chat_sessions), so the
-// Sessions list, the session's modules and "open it again" all key on the one id. On screen the
-// chat keeps its own ordered lines; the k-th turn sent to an agent is answered by whatever that
-// agent's transcript holds after its k-th user message — each agent's hook stays the one owner of
-// its own messages, and nothing here re-folds a stream.
+// One conversation = one thread id. Jaina answers every turn through one stream (the facade sends
+// it to the paid runtime, the organic one or both, contracts `jaina-turn.ts`), so the AI SDK's
+// messages are the one transcript: the k-th turn on screen is answered by whatever follows the
+// k-th user message. The chat keeps its own ordered lines (turns and the Recipe's notes) on top of
+// that; nothing here re-folds a stream.
 
 import {
   JAINA_UI_DATA_PART,
+  type JainaLeg,
   type LiveCanvasReceipt,
   type LiveChatReference,
   type LiveLocalized,
   type LiveModule,
   type LiveNowResponse,
-  type LiveRoutedAgent,
-  type LiveRouteResponse,
   type LiveSelection,
   liveCanvasReceiptSchema,
 } from '@continuum/contracts';
+import { type JainaTurnFacts, jainaTurnFactsOf, lastLegOf } from '@/lib/jaina/turnParts';
 
 export type ChatTurn = {
   kind: 'turn';
@@ -30,16 +29,10 @@ export type ChatTurn = {
   scope?: string;
   /** Ads the person attached (dragged in or "Ask Jaina"), told to the agent as typed fields. */
   references?: LiveChatReference[];
-  /** Null while routing or while the person picks between the two chips. */
-  agent: LiveRoutedAgent | null;
-  /** The router's answer; null while it runs or when the person picked the agent. */
-  routing: LiveRouteResponse | null;
-  /** The person chose the agent (an `ask` chip or a switch) instead of the router. */
-  picked: boolean;
-  status: 'routing' | 'asking' | 'sent' | 'failed';
+  status: 'sent' | 'failed';
   error?: string;
-  /** This turn is the n-th (0-based) user message in its agent's transcript. */
-  agentIndex: number;
+  /** This turn is the n-th (0-based) user message in Jaina's transcript. */
+  index: number;
   /** The canvas the turn's answer lands on: the one on screen when it was sent (null is Now). */
   canvasId?: string | null;
   /** The canvas on screen was locked, so the answer went to Now instead. */
@@ -52,7 +45,7 @@ export type ChatTurn = {
   before?: LiveNowResponse;
   /** The person took the whole turn back. */
   undone?: boolean;
-  /** Put back from the agents' history after a reload: its canvas as it was is not known. */
+  /** Put back from the thread's history after a reload: its canvas as it was is not known. */
   restored?: boolean;
   /** What the turn put on the canvas, frozen once the next Jaina turn is sent. */
   moduleIds?: readonly string[];
@@ -85,16 +78,12 @@ export type TurnAnswer = {
    * of the page's first load.
    */
   executionPlans?: ExecutionPlanPart[];
+  /** What the facade said about the turn: its route, its legs, a plan it needs, organic cards. */
+  facts?: JainaTurnFacts;
 };
 
 type MessageLike = { role: string };
 type JainaMessageLike = MessageLike & { parts: ReadonlyArray<unknown>; metadata?: unknown };
-type OrganicMessageLike = MessageLike & {
-  content: string;
-  toolCalls?: ReadonlyArray<{ toolName: string; result?: unknown }>;
-  error?: string;
-  id: string;
-};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -199,7 +188,7 @@ function placedModuleOf(part: unknown): string {
     : '';
 }
 
-/** Jaina's answer to the `index`-th turn sent to it, or null before its user message lands. */
+/** Jaina's answer to the `index`-th turn, or null before its user message lands. */
 export function jainaAnswer(
   messages: readonly JainaMessageLike[],
   index: number,
@@ -214,6 +203,9 @@ export function jainaAnswer(
   // A reloaded report answer carries its prose in the report, not as streamed text.
   const text =
     parts.map(jainaPartText).join('').trim() || parts.map(reportSummaryOf).find(Boolean) || '';
+  const facts = jainaTurnFactsOf(parts);
+  const said =
+    facts.route || facts.legs.length > 0 || facts.plans.length > 0 || facts.organic.length > 0;
   return {
     text,
     tools: unique(parts.map(jainaPartTool)),
@@ -223,60 +215,27 @@ export function jainaAnswer(
     ...(canvas ? { canvas } : {}),
     ...(placed.length > 0 ? { placed } : {}),
     ...(executionPlans.length > 0 ? { executionPlans } : {}),
+    ...(said ? { facts } : {}),
   };
 }
 
-/** The Organic agent's answer to the `index`-th turn sent to it. */
-export function organicAnswer(
-  messages: readonly OrganicMessageLike[],
-  index: number,
-  streamingMessageId: string | null,
-): TurnAnswer | null {
-  const slice = answerSlice(messages, index, () => false);
-  if (!slice) return null;
-  const error = slice.find((message) => message.error)?.error;
-  return {
-    text: slice
-      .map((message) => message.content)
-      .join('\n\n')
-      .trim(),
-    tools: unique(
-      slice.flatMap((message) => (message.toolCalls ?? []).map((call) => call.toolName)),
-    ),
-    ...(slice.some((message) => message.id === streamingMessageId)
-      ? {
-          pending: unique(
-            slice
-              .filter((message) => message.id === streamingMessageId)
-              .flatMap((message) =>
-                (message.toolCalls ?? [])
-                  .filter((call) => call.result === undefined)
-                  .map((call) => call.toolName),
-              ),
-          ),
-        }
-      : {}),
-    streaming: slice.some((message) => message.id === streamingMessageId),
-    ...(error ? { error } : {}),
-  };
-}
-
-/** The agent the next follow-up continues with: the last turn that reached one. */
-export function lastAgentOf(lines: readonly ChatLine[]): LiveRoutedAgent | undefined {
-  for (let i = lines.length - 1; i >= 0; i -= 1) {
-    const line = lines[i];
-    if (line?.kind === 'turn' && line.agent && line.status === 'sent') return line.agent;
+/**
+ * The leg the next follow-up continues with (the request's `lastLeg`): read off the last answer
+ * the transcript holds, so a reload knows it as well as the live chat does.
+ */
+export function lastLegOfTranscript(messages: readonly JainaMessageLike[]): JainaLeg | undefined {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const message = messages[i];
+    if (!message || message.role !== 'assistant') continue;
+    const leg = lastLegOf(jainaTurnFactsOf(message.parts));
+    if (leg) return leg;
   }
   return undefined;
 }
 
-/** How many turns an agent's transcript already holds — the index the next turn will answer at. */
+/** How many turns the transcript already holds — the index the next turn will answer at. */
 export function jainaTurnCount(messages: readonly JainaMessageLike[]): number {
   return messages.filter((message) => message.role === 'user' && !isSilent(message)).length;
-}
-
-export function organicTurnCount(messages: readonly OrganicMessageLike[]): number {
-  return messages.filter((message) => message.role === 'user').length;
 }
 
 type ModuleLike = Pick<
@@ -288,7 +247,7 @@ const readOf = (module: ModuleLike): string =>
   JSON.stringify([module.type, module.params, module.envelope]);
 
 /**
- * The modules a Jaina turn of this session changed on the canvas, in canvas order: every live
+ * The modules a turn of this conversation changed on the canvas, in canvas order: every live
  * module that was not there when the turn was sent, and every one it wrote since (placed again,
  * folded into, transformed or re-read). A module counts when this session wrote it or Jaina was
  * its last writer — a read of Jaina's folds into a module another conversation placed. A row the
@@ -304,6 +263,7 @@ export function turnModuleIds(
   return modules
     .filter((module) => {
       if (module.state === 'removed') return false;
+      // The organic runtime writes `origin: 'organic'` under the same thread: still this turn's.
       const ours = module.sessionRef?.sessionId === sessionId || module.origin === 'jaina';
       if (!ours) return false;
       const was = held.get(module.id);

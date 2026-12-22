@@ -134,7 +134,7 @@ type Surface = { name: string; path: string; states: readonly VisualState[] };
 const SURFACES: readonly Surface[] = [
   { name: 'Optimizer', path: '/scale?tab=performance', states: ['loaded', 'empty', 'error'] },
   { name: GOOGLE_SURFACE, path: '/scale?tab=performance&platform=google_ads', states: ['loaded'] },
-  { name: 'Jaina', path: '/scale?tab=jaina', states: ['loaded', 'empty', 'error'] },
+  { name: 'Jaina', path: '/jaina', states: ['loaded', 'empty', 'error'] },
   { name: 'Campaigns', path: '/scale?tab=campaigns', states: ['loaded'] },
   { name: 'Dashboard', path: '/scale?tab=dashboard', states: ['loaded'] },
   { name: 'Approvals', path: '/scale/approvals', states: ['loaded', 'empty', 'error'] },

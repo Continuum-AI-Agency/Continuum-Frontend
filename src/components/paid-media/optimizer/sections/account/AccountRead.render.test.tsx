@@ -252,8 +252,8 @@ describe('AccountRead — the way into Jaina', () => {
   it('links to Jaina with a prompt that names the title and the portfolio', () => {
     const { getByTestId } = view([stamped]);
     const href = getByTestId('account-card-jaina').getAttribute('href') ?? '';
-    expect(href.startsWith('/scale?tab=jaina&prompt=')).toBe(true);
-    const prompt = decodeURIComponent(href.slice('/scale?tab=jaina&prompt='.length));
+    expect(href.startsWith('/jaina?prompt=')).toBe(true);
+    const prompt = decodeURIComponent(href.slice('/jaina?prompt='.length));
     expect(prompt).toContain('ITESO // AGOSTO - RTG: $101 MXN por lead');
     expect(prompt).toContain('FORMULARIOS // TODOS');
     expect(getByTestId('account-card-jaina').textContent).toContain('Ask Jaina');

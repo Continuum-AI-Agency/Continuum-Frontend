@@ -89,7 +89,7 @@ async function selectBrand(brandId: string): Promise<void> {
 }
 
 async function startFreshConversation(page: Page): Promise<void> {
-  await page.goto('/scale?tab=jaina', { waitUntil: 'domcontentloaded' });
+  await page.goto('/jaina', { waitUntil: 'domcontentloaded' });
   const composer = page.getByRole('textbox', { name: 'Message Jaina' });
   await expect(composer).toBeVisible({ timeout: 240_000 });
   // The panel restores the newest thread on mount; a "new" clicked before that lands is undone.

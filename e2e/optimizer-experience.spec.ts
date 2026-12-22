@@ -1607,7 +1607,7 @@ test.describe('Paid Media Optimizer — live experience', () => {
       // The typed question deep-links into Jaina with the portfolio as context. The
       // navigation is caught before it reaches the app: nothing is asked of Jaina.
       let asked: string | null = null;
-      await page.route('**/scale?tab=jaina*', async (route) => {
+      await page.route('**/jaina?*', async (route) => {
         asked = route.request().url();
         await route.fulfill({
           status: 200,

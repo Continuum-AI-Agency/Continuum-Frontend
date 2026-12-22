@@ -57,7 +57,6 @@ import {
   Radio,
   RefreshCw,
   Sparkles,
-  Sprout,
   Trash2,
   User,
   Wand2,
@@ -102,9 +101,10 @@ import { AddedByAgent, ModuleHistory } from './ModuleHistory';
 import { COARSE_TAP } from './touchTarget';
 import { switchesWindow, WindowChips } from './WindowChips';
 
+// One Jaina (2026-12-20): a module the organic runtime placed is shown as Jaina's.
 const ORIGIN_ICON: Record<LiveOrigin, ComponentType<{ className?: string }>> = {
   jaina: Sparkles,
-  organic: Sprout,
+  organic: Sparkles,
   mcp: Bot,
   watchman: Eye,
   context: BookOpen,
@@ -208,11 +208,18 @@ function StatusBadge({ module }: { module: LiveModule }) {
  */
 const LEGACY_EMIT_REASON = /^(.+?) (leyó|read) \S[\s\S]*? (en este turno|this turn):/;
 
+/** The Organic agent is Jaina now (2026-12-20): a stored reason naming it is shown as hers. */
+const ORGANIC_AGENT_NAME = /^(el agente org[aá]nico|the organic agent)$/i;
+
 export function whyChip(reason: string): string {
   const legacy = LEGACY_EMIT_REASON.exec(reason);
   if (!legacy) return reason;
   const named = legacy[1] ?? '';
-  const who = /^(El|The) /.test(named) ? named[0]?.toLowerCase() + named.slice(1) : named;
+  const who = ORGANIC_AGENT_NAME.test(named)
+    ? 'Jaina'
+    : /^(El|The) /.test(named)
+      ? named[0]?.toLowerCase() + named.slice(1)
+      : named;
   return legacy[2] === 'leyó'
     ? `Por tu conversación con ${who}`
     : `From your conversation with ${who}`;

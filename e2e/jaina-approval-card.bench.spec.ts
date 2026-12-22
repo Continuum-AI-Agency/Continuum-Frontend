@@ -12,7 +12,7 @@ import { mintSessionWithPassword } from './support/auth';
 // ---------------------------------------------------------------------------
 // jaina:approval:card:e2e:bench — the tool-approval card's before → after table.
 //
-// A real Chrome, driving the REAL /scale?tab=jaina chat surface as a REAL
+// A real Chrome, driving the REAL /jaina chat surface as a REAL
 // authenticated local fixture member, with ONE thing faked: the chat-stream route is answered by
 // `page.route` with an AI SDK UI message stream (SSE, protocol v1) this file builds out of the
 // SDK's own chunk schema and SSE transform. No Backend is spawned; `NEXT_PUBLIC_API_URL` points at
@@ -763,7 +763,7 @@ test.describe('jaina tool approval card', () => {
   test('renders the preview as a before → after table and denies it', async () => {
     test.setTimeout(240_000);
 
-    await page.goto('/scale?tab=jaina', { waitUntil: 'domcontentloaded' });
+    await page.goto('/jaina', { waitUntil: 'domcontentloaded' });
 
     const composer = page.getByRole('textbox', { name: 'Message Jaina' });
     await expect(composer).toBeVisible({ timeout: 180_000 });
@@ -891,7 +891,7 @@ test.describe('jaina tool approval card', () => {
   test('renders the live creative × angle × audience report with evidence and preview', async () => {
     // `requestLog` spans the serial suite, so this test grades only the requests it caused.
     const logStart = requestLog.length;
-    await page.goto('/scale?tab=jaina', { waitUntil: 'domcontentloaded' });
+    await page.goto('/jaina', { waitUntil: 'domcontentloaded' });
     const composer = page.getByRole('textbox', { name: 'Message Jaina' });
     await expect(composer).toBeVisible({ timeout: 180_000 });
     await composer.fill(LIVE_PROMPT);
@@ -1009,7 +1009,7 @@ test.describe('jaina tool approval card', () => {
   });
 
   test('keeps a streamed metric block rendered after an empty final checkpoint shell', async () => {
-    await page.goto('/scale?tab=jaina', { waitUntil: 'domcontentloaded' });
+    await page.goto('/jaina', { waitUntil: 'domcontentloaded' });
     const composer = page.getByRole('textbox', { name: 'Message Jaina' });
     await expect(composer).toBeVisible({ timeout: 180_000 });
     await composer.fill(FINAL_SHELL_PROMPT);
@@ -1083,7 +1083,7 @@ test.describe('jaina tool approval card', () => {
     );
 
     try {
-      await scrollPage.goto('/scale?tab=jaina', { waitUntil: 'domcontentloaded' });
+      await scrollPage.goto('/jaina', { waitUntil: 'domcontentloaded' });
       const composer = scrollPage.getByRole('textbox', { name: 'Message Jaina' });
       await expect(composer).toBeVisible({ timeout: 180_000 });
       await composer.fill(SCROLL_PROMPT);

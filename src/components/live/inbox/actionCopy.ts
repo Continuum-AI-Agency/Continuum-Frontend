@@ -44,7 +44,7 @@ const ES: ActionFlowCopy = {
   refusedBecause: (code) => `motivo: ${code}`,
   agent: {
     jaina: 'Jaina',
-    organic: 'Agente orgánico',
+    organic: 'Jaina',
     mcp: 'Claude (MCP)',
     optimizer: 'Optimizer',
     watchman: 'Scout',
@@ -77,7 +77,7 @@ const EN: ActionFlowCopy = {
   refusedBecause: (code) => `reason: ${code}`,
   agent: {
     jaina: 'Jaina',
-    organic: 'Organic agent',
+    organic: 'Jaina',
     mcp: 'Claude (MCP)',
     optimizer: 'Optimizer',
     watchman: 'Scout',

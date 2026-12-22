@@ -505,7 +505,8 @@ describe('the Live tools are mounted on the page', () => {
     expect(screen.getByTestId('live-chat-form')).toBeTruthy();
     expect(screen.getByTestId('live-now-brief')).toBeTruthy();
 
-    // Point at a ready ranked row (F05), ask about it: the scope is asked for, then the router.
+    // Point at a ready ranked row (F05), ask about it: the scope is asked for, then the turn goes
+    // straight to Jaina's one stream (no router call before it: one Jaina, 2026-12-20).
     const mark = view.container.querySelector<HTMLElement>(
       '[data-archetype="ranked_list"][data-envelope="ready"] [data-live-select]',
     );
@@ -521,8 +522,8 @@ describe('the Live tools are mounted on the page', () => {
     await act(async () => {
       fireEvent.submit(field.querySelector('form') as HTMLFormElement);
     });
-    await waitFor(() => expect(calls).toContain('POST /api/live/route'));
-    expect(calls).toContain('POST /api/live/ask/scope');
+    await waitFor(() => expect(calls).toContain('POST /api/live/ask/scope'));
+    expect(calls).not.toContain('POST /api/live/route');
     const turn = await screen.findByTestId('live-chat-turn');
     expect(turn.textContent).toContain('¿Por qué está arriba?');
     expect(within(turn).getByTestId('live-chat-selection')).toBeTruthy();

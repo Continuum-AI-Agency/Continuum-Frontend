@@ -740,8 +740,8 @@ describe('PortfolioHero — the blocks, in the redesign’s order, from each rea
     expect(button.disabled).toBe(false);
     fireEvent.submit(form);
     expect(asks.length).toBe(1);
-    expect(asks[0]?.startsWith('/scale?tab=jaina&prompt=')).toBe(true);
-    const prompt = decodeURIComponent(asks[0]?.slice('/scale?tab=jaina&prompt='.length) ?? '');
+    expect(asks[0]?.startsWith('/jaina?prompt=')).toBe(true);
+    const prompt = decodeURIComponent(asks[0]?.slice('/jaina?prompt='.length) ?? '');
     expect(prompt).toBe(
       'For the optimizer portfolio "Lead forms portfolio" (objective: Lead): What if I pause Ad set A?',
     );

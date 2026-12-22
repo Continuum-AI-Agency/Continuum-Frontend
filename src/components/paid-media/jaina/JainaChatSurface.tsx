@@ -3463,7 +3463,7 @@ export function JainaChatSurface({
                       <PaymentRequiredNotice
                         body={paymentRequired}
                         className="mx-auto my-3 w-full max-w-3xl"
-                        from={`/scale?tab=jaina`}
+                        from="/scale"
                       />
                     ) : null}
 

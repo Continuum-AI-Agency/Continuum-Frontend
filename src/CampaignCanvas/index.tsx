@@ -52,9 +52,9 @@ function useBarClearance(bar: React.RefObject<HTMLDivElement | null>): number | 
   return clearance;
 }
 
-/** Where "Back to chat" leads: the thread that opened this canvas, else the Jaina tab. */
+/** Where "Back to chat" leads: the thread that opened this canvas, else Jaina's page. */
 export const jainaThreadHref = (sessionId: string | null): string =>
-  sessionId ? `/scale?tab=jaina&sessionId=${encodeURIComponent(sessionId)}` : '/scale?tab=jaina';
+  sessionId ? `/jaina?sessionId=${encodeURIComponent(sessionId)}` : '/jaina';
 
 const CampaignFlowCanvasPage = ({
   requestedScaffoldId = null,

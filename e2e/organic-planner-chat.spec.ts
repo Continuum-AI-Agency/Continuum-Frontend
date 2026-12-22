@@ -527,7 +527,7 @@ test.describe('organic planner + agent chat', () => {
   });
 
   test('#177 a question and its answer are told apart at a glance', async () => {
-    await page.goto('/organic?tab=agent', { waitUntil: 'domcontentloaded' });
+    await page.goto('/organic?panes=chat', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Agent', exact: true }).click({ timeout: 60_000 });
 
     await expect(page.locator('[data-slot="message-scroller-viewport"]')).toBeVisible({

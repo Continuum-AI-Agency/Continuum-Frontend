@@ -384,7 +384,7 @@ describe('audience expansion hand-off', () => {
     expect(prompt).toContain('Frequency 5.4');
     expect(prompt).toContain('three buckets');
     expect(prompt).toContain('estimated size');
-    expect(jainaPromptHref('a b')).toBe('/scale?tab=jaina&prompt=a%20b');
+    expect(jainaPromptHref('a b')).toBe('/jaina?prompt=a%20b');
   });
 });
 

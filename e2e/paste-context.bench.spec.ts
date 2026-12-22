@@ -400,7 +400,7 @@ test('pasted text reaches the Organic and Canvas agents whole', async ({ page, c
   const organicEditor = page.getByRole('textbox', { name: 'Message the organic agent' });
 
   const organicChip = await step('Organic: the paste lands as a pasted-text chip', async () => {
-    await page.goto(`${APP}/organic?tab=agent&sessionId=${SESSION_ID}`, NAV);
+    await page.goto(`${APP}/organic?sessionId=${SESSION_ID}`, NAV);
     await expect(page.getByText('Ready when you are.')).toBeVisible({ timeout: 180_000 });
     await paste(organicEditor, ORGANIC_BRIEF);
     await expect(page.getByText('pasted-text.txt').first()).toBeVisible();

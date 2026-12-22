@@ -155,7 +155,7 @@ const SURFACES: readonly Surface[] = [
       `/scale?tab=performance&optimizerView=portfolios&portfolio=${portfolioId ?? 'none'}`,
     brand: 'optimizer',
   },
-  { name: 'Jaina', path: () => '/scale?tab=jaina', brand: 'seeded' },
+  { name: 'Jaina', path: () => '/jaina', brand: 'seeded' },
   { name: 'Campaigns', path: () => '/scale?tab=campaigns', brand: 'seeded' },
   { name: 'Dashboard', path: () => '/scale?tab=dashboard', brand: 'seeded' },
   { name: 'Home', path: () => '/dashboard?view=overview', brand: 'seeded' },

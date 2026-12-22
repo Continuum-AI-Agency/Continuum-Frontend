@@ -432,7 +432,7 @@ test.describe('organic planner status + agent chat speakers', () => {
   });
 
   test('#177 a question and its answer are told apart at a glance', async () => {
-    await page.goto('/organic?tab=agent', { waitUntil: 'domcontentloaded' });
+    await page.goto('/organic?panes=chat', { waitUntil: 'domcontentloaded' });
     // 90s, matching every other wait in this file: on a cold dev server the agent
     // panel's lazy chunk compiles on first request, and 60s was the one budget in
     // the file too small for that.
@@ -571,7 +571,7 @@ test.describe('organic planner status + agent chat speakers', () => {
         })
         .throwOnError();
 
-      await page.goto('/organic?tab=agent', { waitUntil: 'domcontentloaded' });
+      await page.goto('/organic?panes=chat', { waitUntil: 'domcontentloaded' });
       await page.getByRole('button', { name: 'Agent', exact: true }).click({ timeout: 90_000 });
       const editor = page.getByRole('textbox', { name: 'Message the organic agent' });
       await editor.click();

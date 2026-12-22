@@ -28,6 +28,7 @@ export function isProtectedRoute(pathname: string): boolean {
     pathname.startsWith('/dashboard') ||
     pathname.startsWith('/organic') ||
     pathname.startsWith('/scale') ||
+    pathname.startsWith('/jaina') ||
     pathname.startsWith('/paid-media') ||
     pathname.startsWith('/ai-studio') ||
     pathname.startsWith('/open') ||
