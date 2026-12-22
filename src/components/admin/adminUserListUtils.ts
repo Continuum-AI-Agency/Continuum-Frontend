@@ -311,7 +311,7 @@ export function auditActorLabel(actor: AuditActor, t?: Translator): string {
 // Workflow transfer ---------------------------------------------------------
 
 // Airtable #277. The transfer picker enumerated all 321 brands alphabetically —
-// "Aaron Test Brand, AgeGateway, ALA Applied Technologies…" — most of which have
+// "Marca de Prueba A, MarcaSalvia, Marca Cian…" — most of which have
 // never had a Creative Studio, so the destination list was mostly noise.
 // `workflowCount` already rides on every `list_brands` row, so narrowing the list
 // is a filter over what we already fetched, not a second round trip. The synthetic

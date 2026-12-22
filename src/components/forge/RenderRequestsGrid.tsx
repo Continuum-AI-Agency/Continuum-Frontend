@@ -2716,7 +2716,7 @@ export function RenderRequestsGrid({
         queryKey: templateJobsKey(brandId, contract.template.key),
         exact: true,
       });
-    // Failed with no task: the render API never took it (UTEC 09-29: a 503 on row 18 of 24).
+    // Failed with no task: the render API never took it (UDEMO 09-29: a 503 on row 18 of 24).
     const unsent = firedRows.filter(({ job }) => job.status === 'failed' && !job.taskUid);
     if (unsent.length)
       toast.error(

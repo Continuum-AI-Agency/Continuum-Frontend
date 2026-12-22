@@ -95,7 +95,7 @@ function counts(
 }
 
 /** The drifted ad sets a roster_drift_detected row carries, as "name (id)" lines. Names,
- *  not just ids: an operator cannot act on "120251303880680236". */
+ *  not just ids: an operator cannot act on "700000000000001031". */
 function driftedAdsets(fields: Fields): string[] {
   const raw = fields.adsets;
   if (!Array.isArray(raw)) return [];

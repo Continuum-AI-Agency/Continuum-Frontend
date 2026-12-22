@@ -32,7 +32,7 @@ type EvidenceTooltipProps = {
   evidenceRefs?: string[] | null;
 };
 
-// An entity label that is only its id ("account-521903353286118"): the Backend falls back to it.
+// An entity label that is only its id ("account-700000000001009"): the Backend falls back to it.
 const ENTITY_ID_SHAPE = /^(?:act_|(?:account|campaign|adset|ad|creative)[-_])?\d{6,}$/i;
 
 const formatPeriod = (period: BlockProvenance['period']): string | null => {

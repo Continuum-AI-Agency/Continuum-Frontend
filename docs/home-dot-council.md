@@ -47,7 +47,7 @@ Round 3 staging: `/tmp/continuum-home-draft/council-20261119T203157Z-127d0759/`.
 
 The current reviewed captures and checks are recorded in `round-3-reviewed/`. Earlier failed attempts and `round-3-proof/` are retained; they are not substituted for the final reviewed candidate.
 
-The Chrome checker uses authenticated Easy Fit Meta data, verifies membership, pins only its own session, and asserts session revocation, pin removal and unchanged global brand preference. It checks four dot inspectors at desktop 1600×1500 and phone 390×844, both themes, keyboard focus/arrows/hold/Escape, reduced motion, no page overflow and minimum tile-control sizes. Phone checks additionally dispatch actual CDP touch events under Chrome touch emulation. Accessibility-tree snapshots record semantic labels and states; they do not claim screen-reader qualification.
+The Chrome checker uses authenticated Marca Uno Meta data, verifies membership, pins only its own session, and asserts session revocation, pin removal and unchanged global brand preference. It checks four dot inspectors at desktop 1600×1500 and phone 390×844, both themes, keyboard focus/arrows/hold/Escape, reduced motion, no page overflow and minimum tile-control sizes. Phone checks additionally dispatch actual CDP touch events under Chrome touch emulation. Accessibility-tree snapshots record semantic labels and states; they do not claim screen-reader qualification.
 
 Frontend and scoped bench typechecks pass. The final focused run passed **215 tests across 15 named files**, with no failures or React act warnings. It covers ready/loading/missing/error, adapters, interactions, normal presentation and business guards. Biome checked 48 touched files; root and Frontend whitespace checks passed.
 

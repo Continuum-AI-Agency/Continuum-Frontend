@@ -3,7 +3,7 @@
 // Two passes, in order of confidence: a substring hit, then a subsequence hit so
 // abbreviations work ("pdopt" finds "Paid Optimization"). Case and punctuation
 // are stripped first, which is what makes "leg-press" match "Leg Press" and
-// "vivo47" match "VIVO 47".
+// "agenciademo" match "AGENCIA DEMO".
 //
 // This is a PREDICATE, not a ranker -- callers keep their own sort order (most
 // lists here are already ordered by recency, which is a better default than a

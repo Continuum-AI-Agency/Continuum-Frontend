@@ -84,7 +84,7 @@ type AdAccountSelectorProps = {
 
 /**
  * The brand's name as the chip shows it. `brand_profiles.brand_name` is the only name a brand
- * has, and some carry a tagline after it ("Easy Fit – La manera de hacer ejercicio…"); the
+ * has, and some carry a tagline after it ("Marca Uno – La manera de hacer ejercicio…"); the
  * chip keeps the part before the first dash or bar separator. The full name stays in the
  * chip's tooltip.
  */

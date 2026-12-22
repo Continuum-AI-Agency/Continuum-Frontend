@@ -1,6 +1,6 @@
 // The Branches view's figures (Meta twin of the campaign mix): each branch's share of the spend
 // against its share of the results, and its cost per result against the goal. A branch sums
-// every campaign that names it (Easy Fit's CAÑADAS is its MENSAJES and its FORMULARIO
+// every campaign that names it (Marca Uno's CAÑADAS is its MENSAJES and its FORMULARIO
 // campaigns). When the names do not show one campaign per branch, the same rows are the
 // campaigns themselves. Headroom reads the same rows for its CPM scatter, so the two views
 // cannot disagree about a branch.

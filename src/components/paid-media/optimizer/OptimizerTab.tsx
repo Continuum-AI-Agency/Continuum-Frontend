@@ -341,7 +341,7 @@ export function OptimizerTab({
     googlePortfolios.length > 0 ? 'google_ads' : tiktokPortfolios.length > 0 ? 'tiktok_ads' : null;
 
   // A selected account with no portfolio of its own, on a brand whose portfolios are on Google
-  // or TikTok (Easy Fit), opens on that platform's tab — once, so a person who then picks Meta
+  // or TikTok (Marca Uno), opens on that platform's tab — once, so a person who then picks Meta
   // or All stays there.
   const landedOnPlatform = useRef(false);
   const accountIsEmpty = portfoliosQuery.hasAnswer && portfolios.length === 0;
@@ -563,7 +563,7 @@ export function OptimizerTab({
     );
   }
 
-  // The Easy Fit dashboard exists only on the Easy Fit brands; a `dashboard` link opened on any
+  // The Marca Uno dashboard exists only on the Marca Uno brands; a `dashboard` link opened on any
   // other brand lands on the Overview instead of an empty tab.
   const showsDashboard = isEasyfitBrand(brandId);
   const activeView = view === 'dashboard' && !showsDashboard ? 'overview' : view;

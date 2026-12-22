@@ -158,7 +158,7 @@ export function useGoogleCampaigns(
 }
 
 /** google_signals (E2): the engine's platform reads over Google's own 30 complete days. Ask for
- *  the blocks a view needs: Vivo 47's search terms alone are ~27k rows. Cached 12h per person. */
+ *  the blocks a view needs: Agencia Demo's search terms alone are ~27k rows. Cached 12h per person. */
 export function useGoogleSignals(
   args: GoogleReadTarget & { blocks: readonly GoogleSignalBlock[] },
 ): UseQueryResult<GoogleSignalsRead> {

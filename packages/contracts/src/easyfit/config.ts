@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Pilot configuration for the Easy Fit "Altas" module.
+ * Pilot configuration for the Marca Uno "Altas" module.
  *
  * The three schemas mirror the reference package's `config/piloto.json`,
  * `config/ofertas.json` and `config/sucursales.json` key for key (Spanish
@@ -124,7 +124,7 @@ export const easyfitPilotoConfigSchema = z
     costo_alta_historico_propuesta: z.record(yearMonthSchema, z.number()).optional(),
     /**
      * Meta ad ids carry a per-account suffix. `docs/02` names "0434" as the
-     * unconnected account and the pipeline recognised "0236" as the Easyfit
+     * unconnected account and the pipeline recognised "0236" as the Marcauno
      * account's ads that are missing from the catalog ("Easyfit no mapeado").
      */
     sufijos_cuenta_anuncio: z

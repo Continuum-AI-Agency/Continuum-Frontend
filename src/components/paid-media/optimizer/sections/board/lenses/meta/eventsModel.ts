@@ -3,7 +3,7 @@
 // only a purchase carries a value (the purchase value the pixel or WhatsApp reports), so the one
 // valued event is read across the whole account over the last 30 days: how many there were,
 // what they were worth, what each cost and the ROAS that leaves. Its worth is the average, the
-// value over the count: Easy Fit books each tour at $500, but one of CAÑADAS' 46 purchases came
+// value over the count: Marca Uno books each tour at $500, but one of CAÑADAS' 46 purchases came
 // in without a value, so a purchase is worth $497.70 on the account, and that is what ROAS uses.
 //
 // A portfolio whose ad sets left Meta (Tours Programados lost its three on Oct 15) or whose
