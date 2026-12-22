@@ -21,6 +21,8 @@ export type LiveContextValue = {
   /** No Backend behind the page (the gallery, a preview): pieces that would read on their own
    *  (suggestions, the filter) draw only what the cache already holds and never fetch. */
   offline?: boolean;
+  /** The signed-in person: a module they place on Now lands in their layer (drawn there at once). */
+  readerId?: string | null;
   onOpenSession?: (ref: LiveSessionRef) => void;
 };
 

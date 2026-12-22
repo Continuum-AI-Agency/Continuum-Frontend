@@ -15,7 +15,7 @@
 import { type LiveModule, liveModuleLayerOf } from '@continuum/contracts';
 import { LayoutGrid } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { type ReactNode, Suspense, useMemo, useState } from 'react';
+import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { comparePairing, useComparePairing } from '@/components/live/share/pairing';
 import { cn } from '@/lib/utils';
 import { FormsProvider } from '../forms/FormsProvider';
@@ -142,6 +142,39 @@ export function LiveCanvasView({
   );
 }
 
+/**
+ * The modules as the layout sees them: one reading again (pending: a refresh, a window switch, the
+ * read that reconciles a canvas painted from the browser) is laid out with the last answer it drew,
+ * so its cell keeps the size and the place that answer gave it and nothing on the canvas jumps.
+ * The frame still draws the module as it is (its body holds the last read, archetypes/heldRead).
+ */
+export function layoutModulesOf(
+  modules: readonly LiveModule[],
+  lastReady: ReadonlyMap<string, LiveModule>,
+): LiveModule[] {
+  return modules.map((module) => {
+    if (module.envelope.status !== 'pending') return module;
+    const last = lastReady.get(module.id);
+    return last && last.type === module.type && last.envelope.status === 'ready'
+      ? { ...module, envelope: last.envelope }
+      : module;
+  });
+}
+
+function useLayoutModules(modules: readonly LiveModule[]): LiveModule[] {
+  const lastReady = useRef(new Map<string, LiveModule>());
+  // Read during render, written after commit (as ArchetypeBody holds its last read).
+  const layout = useMemo(() => layoutModulesOf(modules, lastReady.current), [modules]);
+  useEffect(() => {
+    const held = lastReady.current;
+    const present = new Set(modules.map((module) => module.id));
+    for (const id of held.keys()) if (!present.has(id)) held.delete(id);
+    for (const module of modules)
+      if (module.envelope.status === 'ready') held.set(module.id, module);
+  }, [modules]);
+  return layout;
+}
+
 /** One stream of modules drawn on the open canvas; `after` follows it in the same scroller. */
 function CanvasLayer({
   modules,
@@ -165,13 +198,14 @@ function CanvasLayer({
       ),
     [pairing],
   );
+  const forLayout = useLayoutModules(laidOut);
   // A paired original keeps the width its pair needs: its content alone would size it smaller.
   const stream = useMemo(
     () =>
-      solveLiveStream(laidOut, order, (module) =>
+      solveLiveStream(forLayout, order, (module) =>
         pairing.pairOf(module.id) ? null : contentSizeOf(module),
       ),
-    [laidOut, order, pairing],
+    [forLayout, order, pairing],
   );
   // Forms avoid repeats in the order a person reads the canvas: headline, then newest first.
   const readingOrder = useMemo(() => {
