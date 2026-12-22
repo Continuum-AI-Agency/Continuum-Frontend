@@ -38,6 +38,7 @@ import {
   dropOrphanToolChunks,
   type OrphanToolChunk,
 } from '@/lib/jaina/orphanToolChunks';
+import { startLiveChatTurn, tapLiveChatStream } from '@/lib/liveVitals';
 
 const STREAM_PATH = '/api/agents/jaina/chat/stream';
 
@@ -67,8 +68,19 @@ class JainaChatTransport extends DefaultChatTransport<JainaUIMessage> {
   }
 
   override async sendMessages(options: SendOptions): Promise<ReadableStream<UIMessageChunk>> {
-    const stream = await super.sendMessages(options);
-    return dropOrphanToolChunks(stream, continuedToolCallIds(options.messages), reportOrphan);
+    // In Live, the turn is timed against the 6 s rule (src/lib/liveVitals/chatTiming.ts).
+    const timing = startLiveChatTurn('jaina');
+    try {
+      const stream = dropOrphanToolChunks(
+        await super.sendMessages(options),
+        continuedToolCallIds(options.messages),
+        reportOrphan,
+      );
+      return timing ? tapLiveChatStream(stream, timing) : stream;
+    } catch (error) {
+      timing?.complete('error');
+      throw error;
+    }
   }
 
   override async reconnectToStream(

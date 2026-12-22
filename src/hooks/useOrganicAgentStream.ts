@@ -17,6 +17,7 @@ import {
 import type { AgentChatInput, ResumableRun } from '@/components/organic/agent/types';
 import type { PanelAction } from '@/components/organic/agent/useOrganicAgentReducer';
 import { useAgentRunStore } from '@/lib/agents/runStore';
+import { startLiveChatTurn } from '@/lib/liveVitals';
 import { confirmOrganicRunCancellation } from '@/lib/organic/agent-cancellation';
 import { invalidateMessageCache } from '@/lib/organic/agent-sessions';
 import { readNdjsonStream } from '@/lib/streaming/readNdjsonStream';
@@ -225,6 +226,10 @@ export function useOrganicAgentStream(
       }
 
       const controller = new AbortController();
+      // In Live, a new chat turn is timed against the 6 s rule (src/lib/liveVitals/chatTiming.ts);
+      // a re-attach is not: its turn started earlier.
+      const timing = mode === 'chat' && !resume ? startLiveChatTurn('organic') : null;
+      let turnEnd: 'done' | 'error' | 'cancelled' | null = null;
       if (mode === 'chat') {
         abortRef.current = controller;
       } else {
@@ -430,8 +435,11 @@ export function useOrganicAgentStream(
         }
 
         recordFrame(event);
+        if (type === 'response.output_text.delta') timing?.content();
         if (applyOrganicFrame(event, dispatch, mode, frameHandlers)) {
           terminal = true;
+          turnEnd ??=
+            type === 'response.done' ? 'done' : type?.includes('cancel') ? 'cancelled' : 'error';
         }
       };
 
@@ -584,6 +592,7 @@ export function useOrganicAgentStream(
         }
         return { error: message };
       } finally {
+        timing?.complete(turnEnd ?? (controller.signal.aborted ? 'cancelled' : 'closed'));
         clearIdleWatchdog();
         settleTerminalRun();
         if (mode === 'chat') {

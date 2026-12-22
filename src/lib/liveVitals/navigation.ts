@@ -62,3 +62,12 @@ export function canvasReadyRating(ms: number): LiveVitalRating {
   if (ms <= CANVAS_READY_POOR_MS) return 'needs-improvement';
   return 'poor';
 }
+
+/** The owner's rule for every Live response (2026-12-20): ready within 6 s; half of it is good. */
+export const LIVE_RESPONSE_BUDGET_MS = 6_000;
+
+export function liveResponseRating(ms: number): LiveVitalRating {
+  if (ms <= LIVE_RESPONSE_BUDGET_MS / 2) return 'good';
+  if (ms <= LIVE_RESPONSE_BUDGET_MS) return 'needs-improvement';
+  return 'poor';
+}
