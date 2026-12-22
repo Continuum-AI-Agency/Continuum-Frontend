@@ -187,8 +187,9 @@ const idle = (fn: () => void) => {
 };
 
 /**
- * Keeps this brand's Live queries in the store as they change (a read, a realtime fold, an op's
- * answer), one debounced write per query. Returns the unsubscribe.
+ * Keeps this brand's Live queries in the store: what they hold when called (the server's first
+ * read included) and every change after (a read, a realtime fold, an op's answer), one debounced
+ * write per query. Returns the unsubscribe.
  */
 export function persistLiveQueries(
   queryClient: QueryClient,
@@ -214,9 +215,7 @@ export function persistLiveQueries(
       .then(() => options.onWritten?.(part.part))
       .catch(() => undefined);
   };
-  const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-    if (event.type !== 'updated' || event.action.type !== 'success') return;
-    const key = event.query.queryKey;
+  const schedule = (key: QueryKey) => {
     if (key[1] !== brandId) return;
     const part = persistedPartOf(key);
     if (!part) return;
@@ -230,6 +229,17 @@ export function persistLiveQueries(
         idle(() => write(key, part));
       }, delay),
     );
+  };
+  const cache = queryClient.getQueryCache();
+  // What the page already holds: a first visit's Now comes from the server as the query's initial
+  // data, which no fetch follows while it is fresh, so no success event would ever keep it.
+  for (const query of cache.findAll({ queryKey: liveQueryKeys.all(brandId) })) {
+    if (query.state.data !== undefined) schedule(query.queryKey);
+  }
+  const unsubscribe = cache.subscribe((event) => {
+    const added = event.type === 'added' && event.query.state.data !== undefined;
+    const answered = event.type === 'updated' && event.action.type === 'success';
+    if (added || answered) schedule(event.query.queryKey);
   });
   return () => {
     unsubscribe();

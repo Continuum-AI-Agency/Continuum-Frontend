@@ -179,6 +179,31 @@ describe('persistLiveQueries', () => {
     expect(store.map.get(nowKey)?.buster).toBe(livePersistBuster());
   });
 
+  it("keeps what the page already holds, a server read handed in as a query's initial data", async () => {
+    const store = mapStore();
+    const client = new QueryClient();
+    // A first visit: the Now read the server made, held fresh, so no fetch (and no success) follows.
+    client.getQueryCache().build(client, {
+      queryKey: liveQueryKeys.now(BRAND_ID),
+      initialData: board(),
+      initialDataUpdatedAt: Date.now(),
+    });
+    const written: string[] = [];
+    const stop = persistLiveQueries(client, store, USER, BRAND_ID, {
+      delayMs: 5,
+      onWritten: (part) => written.push(part),
+    });
+    // A board opened after: its query is added holding initial data too.
+    client.getQueryCache().build(client, {
+      queryKey: liveQueryKeys.canvas(BRAND_ID, SAVED),
+      initialData: nowCanvas([liveModule(3)], { id: SAVED, kind: 'saved', name: 'Board' }),
+    });
+    await sleep(30);
+    stop();
+    expect(written.sort()).toEqual([`canvas:${SAVED}`, 'now']);
+    expect(store.map.get(nowKey)?.data).toEqual(board());
+  });
+
   it("ignores another brand's boards and stops when unsubscribed", async () => {
     const store = mapStore();
     const client = new QueryClient();
