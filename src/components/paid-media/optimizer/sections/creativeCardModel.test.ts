@@ -108,14 +108,14 @@ describe('standingChart', () => {
   });
 });
 
-// Real rows from paid_media_get_ad_angles for Easy Fit (brand 6f597f42-…), ad set
-// 120252387195420236. The first three carry only the pre-migration keys; the provenance
+// Real rows from paid_media_get_ad_angles for Marca Uno (brand c1e00001-…), ad set
+// 700000000000001086. The first three carry only the pre-migration keys; the provenance
 // row is one below the classifier's bar (choice value_stack, confidence 0.5).
-const EASY_FIT_ADSET = '120252387195420236';
-const easyFitRows = [
+const MARCA_UNO_ADSET = '700000000000001086';
+const marcaUnoRows = [
   {
-    ad_id: '120252387195440236',
-    adset_id: EASY_FIT_ADSET,
+    ad_id: '700000000000001087',
+    adset_id: MARCA_UNO_ADSET,
     angle: 'value_stack',
     hook: 'Tu primer mes por solo $12',
     rationale: 'Low first-month price',
@@ -123,8 +123,8 @@ const easyFitRows = [
     analyzed_at: '2026-09-30T10:00:00Z',
   },
   {
-    ad_id: '120252387195460236',
-    adset_id: EASY_FIT_ADSET,
+    ad_id: '700000000000001089',
+    adset_id: MARCA_UNO_ADSET,
     angle: 'value_stack',
     hook: '50% de descuento en tu anualidad',
     rationale: null,
@@ -132,8 +132,8 @@ const easyFitRows = [
     analyzed_at: '2026-09-30T10:00:00Z',
   },
   {
-    ad_id: '120252387195450236',
-    adset_id: EASY_FIT_ADSET,
+    ad_id: '700000000000001088',
+    adset_id: MARCA_UNO_ADSET,
     angle: 'value_stack',
     hook: 'Entrena desde $249 en Ávila Camacho',
     rationale: null,
@@ -142,19 +142,19 @@ const easyFitRows = [
   },
 ];
 const fatigueRec = (over: Record<string, unknown> = {}) =>
-  ({ ad_id: null, adset_id: EASY_FIT_ADSET, seed: null, ...over }) as never;
+  ({ ad_id: null, adset_id: MARCA_UNO_ADSET, seed: null, ...over }) as never;
 
 describe('parseCardAdAngles', () => {
   it('reads rows with and without the closed-vocabulary keys, dropping malformed rows only', () => {
     const rows = parseCardAdAngles([
-      ...easyFitRows,
-      { ...easyFitRows[0], ad_id: 'x', angle_id: 'offer_discount' },
-      { ad_id: 42, adset_id: EASY_FIT_ADSET, angle: 'value_stack' },
+      ...marcaUnoRows,
+      { ...marcaUnoRows[0], ad_id: 'x', angle_id: 'offer_discount' },
+      { ad_id: 42, adset_id: MARCA_UNO_ADSET, angle: 'value_stack' },
     ]);
     expect(rows.map((r) => r.ad_id)).toEqual([
-      '120252387195440236',
-      '120252387195460236',
-      '120252387195450236',
+      '700000000000001087',
+      '700000000000001089',
+      '700000000000001088',
       'x',
     ]);
     expect(rows[0]?.angle_id ?? null).toBeNull();
@@ -167,7 +167,7 @@ describe('parseCardAdAngles', () => {
 });
 
 describe('resolveAdAngle — the resolution order', () => {
-  const row = easyFitRows[0] as never as CardAdAngle;
+  const row = marcaUnoRows[0] as never as CardAdAngle;
   it('1. a closed-vocabulary angle_id is confirmed', () => {
     expect(
       resolveAdAngle({ ...row, angle_id: 'offer_discount', angle_leaning: 'value_stack' }, null),
@@ -255,12 +255,12 @@ describe('angleChipText', () => {
 });
 
 describe('cardAngles', () => {
-  const ads = easyFitRows.map((r) => ad(r.ad_id));
+  const ads = marcaUnoRows.map((r) => ad(r.ad_id));
   it('matches the subject ad by ad_id and quotes its hook', () => {
     const view = cardAngles(
-      fatigueRec({ ad_id: '120252387195460236' }),
-      [ad('120252387195460236')],
-      easyFitRows as never,
+      fatigueRec({ ad_id: '700000000000001089' }),
+      [ad('700000000000001089')],
+      marcaUnoRows as never,
     );
     expect(view.dominant).toEqual({
       status: 'leaning',
@@ -272,15 +272,15 @@ describe('cardAngles', () => {
     expect(view.mixed).toBe(false);
   });
   it('with no subject ad, reads the ad set ads the card shows', () => {
-    const view = cardAngles(fatigueRec(), ads, easyFitRows as never);
-    expect([...view.perAd.keys()]).toEqual(easyFitRows.map((r) => r.ad_id));
+    const view = cardAngles(fatigueRec(), ads, marcaUnoRows as never);
+    expect([...view.perAd.keys()]).toEqual(marcaUnoRows.map((r) => r.ad_id));
     expect(view.hook).toBe('Tu primer mes por solo $12');
   });
   it('flags mixed angles and names the dominant one, confirmed before leaning on a tie', () => {
     const rows = [
-      { ...easyFitRows[0], angle_id: 'offer_discount' },
-      { ...easyFitRows[1], angle_id: 'offer_discount' },
-      { ...easyFitRows[2], angle_leaning: 'value_stack', angle_leaning_share: 0.5 },
+      { ...marcaUnoRows[0], angle_id: 'offer_discount' },
+      { ...marcaUnoRows[1], angle_id: 'offer_discount' },
+      { ...marcaUnoRows[2], angle_leaning: 'value_stack', angle_leaning_share: 0.5 },
     ];
     const view = cardAngles(fatigueRec(), ads, rows as never);
     expect(view.mixed).toBe(true);
@@ -289,7 +289,7 @@ describe('cardAngles', () => {
       label: 'Discount offer',
       id: 'offer_discount',
     });
-    expect(view.perAd.get('120252387195450236')).toEqual({
+    expect(view.perAd.get('700000000000001088')).toEqual({
       status: 'leaning',
       label: 'Everything you get',
       share: 0.5,
@@ -318,7 +318,7 @@ describe('cardAngles', () => {
     expect(cardAngles(fatigueRec(), ads, []).hook).toBeNull();
   });
   it('matches the subject id even before the ads have loaded', () => {
-    const view = cardAngles(fatigueRec({ ad_id: '120252387195450236' }), [], easyFitRows as never);
+    const view = cardAngles(fatigueRec({ ad_id: '700000000000001088' }), [], marcaUnoRows as never);
     expect(view.hook).toBe('Entrena desde $249 en Ávila Camacho');
   });
 });

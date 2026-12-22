@@ -1,13 +1,13 @@
-// optimizer_list_portfolios rows read from prod on 2026-11-03 (read-only): Easy Fit's Meta brand
+// optimizer_list_portfolios rows read from prod on 2026-11-03 (read-only): Marca Uno's Meta brand
 // (an autopilot portfolio with 9 pending recommendations and a recommend one with none) and
-// Pink Elephant (a Google portfolio where every write is off: the client applies the changes).
+// Marca Rosa (a Google portfolio where every write is off: the client applies the changes).
 // The raw rows parse through the Optimizer's own schema, as useOptimizerPortfolios does.
 import { type PortfolioListItem, PortfolioListItemSchema } from '@continuum/contracts';
 
-export const EASY_FIT_META_BRAND_ID = '148583e0-5538-462b-8d3a-acd25b80344e';
-export const PINK_ELEPHANT_BRAND_ID = '8e5b7185-e43f-4150-b763-b86c4f5297a0';
+export const MARCA_UNO_META_BRAND_ID = '00000000-0000-4000-8000-0000000c1e02';
+export const MARCA_ROSA_BRAND_ID = '00000000-0000-4000-8000-0000000c1e06';
 
-const EASY_FIT_RAW = [
+const MARCA_UNO_RAW = [
   {
     id: '94ca5d79-77cd-4973-9d9d-4ae55ccd7ec4',
     mode: 'balanced',
@@ -24,7 +24,7 @@ const EASY_FIT_RAW = [
     daily_total: 2795,
     period_start: null,
     roster_state: 'present',
-    ad_account_id: 'act_521903353286118',
+    ad_account_id: 'act_700000000001009',
     budget_source: 'observed',
     period_budget: null,
     target_metric: null,
@@ -80,7 +80,7 @@ const EASY_FIT_RAW = [
     daily_total: 3000,
     period_start: '2026-11-01',
     roster_state: 'partial',
-    ad_account_id: 'act_521903353286118',
+    ad_account_id: 'act_700000000001009',
     budget_source: 'fixed',
     period_budget: 90000,
     target_metric: null,
@@ -122,7 +122,7 @@ const EASY_FIT_RAW = [
   },
 ];
 
-const PINK_ELEPHANT_RAW = [
+const MARCA_ROSA_RAW = [
   {
     id: 'e4db2796-0cc9-4582-9c1d-b9a60ec2f3ed',
     mode: 'balanced',
@@ -139,7 +139,7 @@ const PINK_ELEPHANT_RAW = [
     daily_total: 100,
     period_start: null,
     roster_state: 'present',
-    ad_account_id: '6619636193',
+    ad_account_id: '7000001005',
     budget_source: 'observed',
     period_budget: null,
     target_metric: null,
@@ -186,8 +186,8 @@ const PINK_ELEPHANT_RAW = [
 const parse = (rows: unknown[]): PortfolioListItem[] =>
   rows.map((row) => PortfolioListItemSchema.parse(row));
 
-export const EASY_FIT_PORTFOLIOS = parse(EASY_FIT_RAW);
-export const PINK_ELEPHANT_PORTFOLIOS = parse(PINK_ELEPHANT_RAW);
+export const MARCA_UNO_PORTFOLIOS = parse(MARCA_UNO_RAW);
+export const MARCA_ROSA_PORTFOLIOS = parse(MARCA_ROSA_RAW);
 
 /** One portfolio with other values, parsed the same way. */
 export function portfolioWith(

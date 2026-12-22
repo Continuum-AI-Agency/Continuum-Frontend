@@ -37,9 +37,9 @@ test.use({ channel: 'chrome' });
 
 const { serviceRoleKey } = loadProdSupabaseEnv();
 
-/** BENCH_ACCOUNTS.easyfitVivo47 — a client brand with a live Meta account. Deny-only here. */
-const CLIENT_BRAND_ID = '148583e0-5538-462b-8d3a-acd25b80344e';
-const CLIENT_OWNER_EMAIL = 'mercadotecniavivo@gmail.com';
+/** BENCH_ACCOUNTS.marcaunoAgenciaDemo — a client brand with a live Meta account. Deny-only here. */
+const CLIENT_BRAND_ID = (process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02');
+const CLIENT_OWNER_EMAIL = (process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test');
 
 const BACKEND_PORT = Number(process.env.SCALE_CAMPAIGNS_BENCH_BACKEND_PORT ?? 4423);
 const OPERATOR_TOOLS = ['pause_meta_entity', 'activate_meta_entity'];

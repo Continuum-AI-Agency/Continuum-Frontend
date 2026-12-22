@@ -51,7 +51,7 @@ import {
 //
 // Source media: existing bench-brand speech reels, read-only (downloaded, then dropped as
 // new files). A cut counts a line once however many takes say it, so the footage has to
-// hold 30 s of DIFFERENT lines: the six Vivo 47 testimonial reels do (~31–35 s, measured
+// hold 30 s of DIFFERENT lines: the six Agencia Demo testimonial reels do (~31–35 s, measured
 // with the real STT); no single bench video does, and the lipstick/silver set holds ~24 s.
 // Footage, plural, is the product's input anyway. Writes, only under BENCH_SINK=library:
 // the Library assets the drop registers, the projects the draft makes (the blank one + its
@@ -80,7 +80,7 @@ const KEPT_BUCKET = process.env.AI_STUDIO_BUCKET ?? 'brand-profile-assets';
 const OWNER_EMAIL = BRIEF_ONLY
   ? 'local@continuum.test'
   : (readBackendEnv('CONTINUUM_BENCH_OWNER_EMAIL') ?? 'bench@trycontinuum.ai');
-/** Six first-person Vivo 47 gym testimonials (Spanish), ~20 s each, each with its own lines. */
+/** Six first-person Agencia Demo gym testimonials (Spanish), ~20 s each, each with its own lines. */
 const SOURCE_ASSET_IDS = (
   process.env.FIRST_CUT_SOURCE_ASSETS ??
   [

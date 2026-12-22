@@ -51,7 +51,7 @@ process.env.PLAYWRIGHT_BASE_URL = APP;
 
 const STAFF_EMAIL = readBackendEnv('CANVAS_BENCH_OWNER_EMAIL') ?? 'duane@continuumai.agency';
 /** A paid-media brand with live Meta spend that the staff account belongs to. */
-const BRAND_ID = process.env.CLIENT_REPORTS_BRAND_ID ?? '46f0deba-013f-4bd9-a70e-2526677a831d';
+const BRAND_ID = process.env.CLIENT_REPORTS_BRAND_ID ?? '00000000-0000-4000-8000-0000000c1e09';
 
 const TEXT = {
   generate: 'Generate this week',

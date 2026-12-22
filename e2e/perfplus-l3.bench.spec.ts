@@ -10,7 +10,7 @@ import { benchBrowserChannel, loadProdSupabaseEnv, PROD_SUPABASE_URL } from './s
 // ---------------------------------------------------------------------------
 // perfplus:l3:ui:bench — P2.2, the screen hop of the data-truth lane.
 //
-// A real Chrome drives the real Frontend as the Easy Fit owner against production Supabase and
+// A real Chrome drives the real Frontend as the Marca Uno owner against production Supabase and
 // the Backend the Frontend `.env` names. On the Optimizer Overview, the Portfolios list, one
 // Portfolio page, the Scale Dashboard (/scale?tab=dashboard) and the Home paid view
 // (/dashboard?view=paid) it reads every `[data-figure]` node — raw value, currency, window and
@@ -38,11 +38,11 @@ test.use(benchBrowserChannel());
 
 const { serviceRoleKey, publishableKey } = loadProdSupabaseEnv();
 
-const OWNER_EMAIL = 'mercadotecniavivo@gmail.com';
-const EASYFIT_BRAND_ID = '148583e0-5538-462b-8d3a-acd25b80344e';
-/** The Easy Fit row that owns the Optimizer portfolios on act_521903353286118. */
-const OPTIMIZER_BRAND_ID = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
-const AD_ACCOUNT_ID = '521903353286118';
+const OWNER_EMAIL = (process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test');
+const MARCAUNO_BRAND_ID = (process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02');
+/** The Marca Uno row that owns the Optimizer portfolios on act_700000000001009. */
+const OPTIMIZER_BRAND_ID = (process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01');
+const AD_ACCOUNT_ID = (process.env.E2E_LIVE_META_ACCOUNT_A ?? '700000000001009');
 const ACCOUNT_CURRENCY = 'MXN';
 const MONEY_PCT = 1;
 const RATE_PP = 0.5;
@@ -1073,7 +1073,7 @@ test.describe('Performance+ L3 — every figure on screen against its payload an
   });
 
   test.afterAll(async () => {
-    if (originalBrand && originalBrand !== EASYFIT_BRAND_ID) await selectBrand(originalBrand);
+    if (originalBrand && originalBrand !== MARCAUNO_BRAND_ID) await selectBrand(originalBrand);
     printEnvelopeOnce();
   });
 
@@ -1091,7 +1091,7 @@ test.describe('Performance+ L3 — every figure on screen against its payload an
         await optimizerSurfaces(context);
       });
       await test.step('Dashboard', async () => {
-        await selectBrand(EASYFIT_BRAND_ID);
+        await selectBrand(MARCAUNO_BRAND_ID);
         await dashboardSurface(context);
       });
       await test.step('Home paid view', async () => {

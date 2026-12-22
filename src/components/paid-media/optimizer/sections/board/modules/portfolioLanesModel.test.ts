@@ -18,13 +18,13 @@ import recorded from './resultTrend.fixture.json';
 // optimizer_list_portfolios and optimizer_get_cpa_series as they answered on Nov 2, 2026.
 const parse = (list: unknown[]): PortfolioListItem[] =>
   list.map((row) => PortfolioListItemSchema.parse(row));
-const easyFitMeta = parse(rows.easyFitMeta);
-const easyFitGoogle = parse(rows.easyFitGoogle);
+const marcaUnoMeta = parse(rows.marcaUnoMeta);
+const marcaUnoGoogle = parse(rows.marcaUnoGoogle);
 const byName = (list: PortfolioListItem[], name: string) =>
   list.find((portfolio) => portfolio.name === name) as PortfolioListItem;
 
 type RecordedSeries = Record<string, { points: EfficiencySeriesPoint[] }>;
-const series = recorded.easyFitMetaSeries as unknown as RecordedSeries;
+const series = recorded.marcaUnoMetaSeries as unknown as RecordedSeries;
 const NOW = Date.parse('2026-11-02T18:00:00Z');
 
 function figureOf(portfolio: PortfolioListItem, live: boolean) {
@@ -33,8 +33,8 @@ function figureOf(portfolio: PortfolioListItem, live: boolean) {
 }
 
 describe('a lane’s status', () => {
-  it('reads Easy Fit Meta as it stood: one above its goal, one lost, one without a goal', () => {
-    const lanes = easyFitMeta.map((portfolio) =>
+  it('reads Marca Uno Meta as it stood: one above its goal, one lost, one without a goal', () => {
+    const lanes = marcaUnoMeta.map((portfolio) =>
       portfolioLane(
         portfolio,
         figureOf(portfolio, portfolio.name !== 'Tours Programados - Octubre'),
@@ -59,7 +59,7 @@ describe('a lane’s status', () => {
   });
 
   it('dates a figure that is the last cycle’s, not live', () => {
-    const tours = byName(easyFitMeta, 'Tours Programados - Octubre');
+    const tours = byName(marcaUnoMeta, 'Tours Programados - Octubre');
     const lane = portfolioLane(tours, figureOf(tours, false), 'MXN');
     expect(lane.asOf).toBe('as of Oct 14 · 19 days old');
     expect(lane.goal).toBe(296);
@@ -79,18 +79,18 @@ describe('a lane’s status', () => {
   });
 
   it('plans a Google portfolio at what the last cycle conserved, not the stored total', () => {
-    const leads = byName(easyFitGoogle, 'Leads // Google Ads only');
+    const leads = byName(marcaUnoGoogle, 'Leads // Google Ads only');
     const lane = portfolioLane(leads, null, null);
     // daily_total 1,870 kept two paused campaigns; every cycle conserved 670.
     expect(lane.dailyBudget).toBe(670);
     expect(lane.goal).toBe(99);
     expect(lane.currency).toBe('MXN');
-    expect(laneGoal(byName(easyFitGoogle, 'Test — Google Ads (Easy Fit)'))).toBeNull();
+    expect(laneGoal(byName(marcaUnoGoogle, 'Test — Google Ads (Marca Uno)'))).toBeNull();
   });
 });
 
 describe('sorting the lanes', () => {
-  const lanes = easyFitMeta.map((portfolio) =>
+  const lanes = marcaUnoMeta.map((portfolio) =>
     portfolioLane(portfolio, figureOf(portfolio, true), 'MXN'),
   );
   const names = (sorted: ReturnType<typeof sortLanes>) => sorted.map((lane) => lane.portfolio.name);

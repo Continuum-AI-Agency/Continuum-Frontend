@@ -53,7 +53,7 @@ export function minorToMajor(minor: number, currency: string | null): number {
   }
 }
 
-/** "customers/5251780631/campaignBudgets/…" → "5251780631": the customer a Google write landed
+/** "customers/7000001004/campaignBudgets/…" → "7000001004": the customer a Google write landed
  *  on, as its applier's receipt names it. */
 function receiptAccountId(row: OptimizerActionFeedRow): string | null {
   const names = row.receipt?.['resourceNames'];
@@ -69,7 +69,7 @@ function receiptAccountId(row: OptimizerActionFeedRow): string | null {
  * The currency one action's amounts are in: its own portfolio's, else its own ad account's —
  * never the account the page has selected. The feed is brand-wide and a brand runs portfolios
  * on several accounts, so one page-level code stripped every row whenever the selected account
- * recorded none (Easy Fit's and Vivo Center's do not) and mislabelled rows from another account.
+ * recorded none (Marca Uno's and Agencia Centro's do not) and mislabelled rows from another account.
  *
  * The portfolio's code is the one stamped at creation. An account's is the account list's, or
  * the one stamped on any portfolio on that account (a Google asset row carries none). A write

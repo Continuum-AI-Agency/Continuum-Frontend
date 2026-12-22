@@ -110,7 +110,7 @@ export function TermsLensView({
 }) {
   const read = state.status === 'ready' ? state.data.read : null;
   const cards = state.status === 'ready' ? state.data.cards : null;
-  // Vivo 47's terms are ~27k rows: the buckets are read once per answer, never per render.
+  // Agencia Demo's terms are ~27k rows: the buckets are read once per answer, never per render.
   const model = useMemo(
     () =>
       read

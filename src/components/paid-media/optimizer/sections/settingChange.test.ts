@@ -66,7 +66,7 @@ describe('settingValue', () => {
   });
 
   it('reads platform:account as the platform name and the account', () => {
-    expect(settingValue('google_ads:5251780631')).toBe('Google 5251780631');
+    expect(settingValue('google_ads:7000001004')).toBe('Google 7000001004');
     expect(settingValue('12:30')).toBe('12:30');
   });
 

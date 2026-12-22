@@ -130,16 +130,16 @@ describe('cardActionLabel', () => {
 describe('cardActionTitle', () => {
   it('names the platform and the exact entity', () => {
     expect(cardActionTitle(write(PAUSE_GOOGLE_CAMPAIGN))).toBe(
-      'Pause the campaign "VIVO 47-EKATAR" on Google',
+      'Pause the campaign "AGENCIA DEMO-EKATAR" on Google',
     );
     expect(cardActionTitle(write(RAISE_GOOGLE_BUDGET))).toBe(
-      'Change the campaign budget of "VIVO 47-EKATAR" on Google',
+      'Change the campaign budget of "AGENCIA DEMO-EKATAR" on Google',
     );
     expect(cardActionTitle(write(LOWER_GOOGLE_TCPA))).toBe(
-      'Change the bid target (tCPA) of "VIVO 47-EKATAR" on Google',
+      'Change the bid target (tCPA) of "AGENCIA DEMO-EKATAR" on Google',
     );
     expect(cardActionTitle(write(ADD_GOOGLE_NEGATIVES))).toBe(
-      'Add 3 negatives to the campaign "VIVO 47-EKATAR" on Google',
+      'Add 3 negatives to the campaign "AGENCIA DEMO-EKATAR" on Google',
     );
     expect(cardActionTitle(write(ADD_GOOGLE_KEYWORD))).toBe(
       'Add "24 hour gym guadalajara" as an exact keyword in the ad group "Locations" on Google',
@@ -581,7 +581,7 @@ describe('localized platform actions preserve wire data', () => {
         locale === 'en' ? '1,473.75' : locale === 'pt-BR' ? '1.473,75' : '1473,75',
       );
       const original = JSON.stringify(RAISE_GOOGLE_BUDGET);
-      expect(cardActionTitle(write(RAISE_GOOGLE_BUDGET), t, locale)).toContain('VIVO');
+      expect(cardActionTitle(write(RAISE_GOOGLE_BUDGET), t, locale)).toContain('AGENCIA');
       expect(JSON.stringify(RAISE_GOOGLE_BUDGET)).toBe(original);
       expect(JSON.stringify(response)).toBe(before);
       const metaBound = previewVerdict(

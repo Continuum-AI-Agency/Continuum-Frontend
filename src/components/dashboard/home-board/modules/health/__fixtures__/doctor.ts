@@ -1,4 +1,4 @@
-// Shaped on prod, 2026-11-03 (read-only probe). Easy Fit's Google customer 5251780631 is watched by
+// Shaped on prod, 2026-11-03 (read-only probe). Marca Uno's Google customer 7000001004 is watched by
 // the portfolio "Leads // Google Ads only" (b9cebbcf); its platform cards carry a
 // google_delivery_issue with SERVING_STATUS_SUSPENDED (account_wide false on Nov 3 — the fixture
 // below makes it account-wide, the case the account check reads). Its Meta account's daily read
@@ -21,7 +21,7 @@ export const GOOGLE_PORTFOLIO: DoctorPortfolio = {
   name: 'Leads // Google Ads only',
   status: 'active',
   apply_mode: 'recommend',
-  ad_account_id: '5251780631',
+  ad_account_id: '7000001004',
   platforms: ['google_ads'],
 };
 
@@ -30,7 +30,7 @@ export const META_PORTFOLIO: DoctorPortfolio = {
   name: 'Conversaciones Whatsapp',
   status: 'active',
   apply_mode: 'autopilot',
-  ad_account_id: 'act_521903353286118',
+  ad_account_id: 'act_700000000001009',
   platforms: ['meta'],
 };
 
@@ -49,7 +49,7 @@ export function candidate(overrides: Record<string, unknown>): AccountCandidate 
 export const SUSPENDED_CARD = candidate({
   platform_card: {
     variant: 'google_delivery_issue',
-    campaign_name: 'Search | Octubre | Easy Fit',
+    campaign_name: 'Search | Octubre | Marca Uno',
     reasons: ['SERVING_STATUS_SUSPENDED'],
     dark_days: 8,
     dark_since: '2026-10-26',
@@ -64,7 +64,7 @@ export const SUSPENDED_CARD = candidate({
 export const ONE_DARK_CAMPAIGN = candidate({
   platform_card: {
     variant: 'google_delivery_issue',
-    campaign_name: 'Search | Octubre | Easy Fit',
+    campaign_name: 'Search | Octubre | Marca Uno',
     reasons: ['SERVING_STATUS_SUSPENDED'],
     dark_days: 8,
     dark_since: '2026-10-26',
@@ -82,7 +82,7 @@ export const MEASUREMENT_GUARD = candidate({
   impact_per_day: 0,
   impact_basis: '2 campaigns record no conversion event',
   title: {
-    entity: 'Easy Fit',
+    entity: 'Marca Uno',
     figure: 2,
     unit: 'campañas sin eventos registrados',
     comparator: 'de 5 activas',

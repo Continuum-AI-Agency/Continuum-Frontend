@@ -115,7 +115,7 @@ function listValue(value: string): string | null {
   }
 }
 
-/** 'google_ads:5251780631' → 'Google 5251780631'; null when the prefix is not a platform. */
+/** 'google_ads:7000001004' → 'Google 7000001004'; null when the prefix is not a platform. */
 function accountValue(value: string): string | null {
   const separator = value.indexOf(':');
   if (separator <= 0) return null;

@@ -46,7 +46,7 @@ import {
 // detector of docs/perfplus-design-intent.md ("Lo que el detector marca como fallo sin juez")
 // run over every Performance+ surface.
 //
-// A real Chrome drives the real Frontend as the Easy Fit owner, against production Supabase
+// A real Chrome drives the real Frontend as the Marca Uno owner, against production Supabase
 // and the Backend the Frontend `.env` names. The surface list is the L1 lane's
 // (perfplus-l1.bench.spec.ts): the Optimizer (Overview, every tab its tablist exposes, the
 // first portfolio's detail and its Manage / Activity sections, and the Google tab of every
@@ -70,9 +70,9 @@ import {
 // ── READ ONLY ── Nothing here approves, applies, pauses, converts, reverts, creates or saves.
 // The only clicks are `role="tab"` triggers and a portfolio row (a URL push); the only hovers
 // and focuses are the first tooltip triggers of each page. The only writes are the bench
-// user's active-brand preference (pinned to Easy Fit, restored at the end) and the bench
+// user's active-brand preference (pinned to Marca Uno, restored at the end) and the bench
 // session's own brand pin (brand_profiles.user_session_brands) — the rows the in-app brand
-// switcher writes. The session is signed out at the end, which deletes its pin; Vivo 47 is
+// switcher writes. The session is signed out at the end, which deletes its pin; Agencia Demo is
 // only ever viewed.
 //
 // ── ONE TEST, MANY STEPS ── as in the L1 lane: one test with a step per audit and SOFT
@@ -85,21 +85,21 @@ test.use(benchBrowserChannel());
 
 const { serviceRoleKey, publishableKey } = loadProdSupabaseEnv();
 
-const OWNER_EMAIL = 'mercadotecniavivo@gmail.com';
-/** Easy Fit, the agency row — the campaign's seeded brand (00-context.md, "Auth para tests"). */
-const EASYFIT_BRAND_ID = '148583e0-5538-462b-8d3a-acd25b80344e';
-/** The other Easy Fit row: it owns the active portfolios on the same ad account, where the
+const OWNER_EMAIL = (process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test');
+/** Marca Uno, the agency row — the campaign's seeded brand (00-context.md, "Auth para tests"). */
+const MARCAUNO_BRAND_ID = (process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02');
+/** The other Marca Uno row: it owns the active portfolios on the same ad account, where the
  *  agency row owned none on 2026-10-05. The Optimizer tablist only renders when the account
  *  carries a portfolio, so the Optimizer step runs on the first candidate that does. */
-const EASYFIT_LEDGER_BRAND_ID = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
-const OPTIMIZER_BRAND_CANDIDATES = [EASYFIT_BRAND_ID, EASYFIT_LEDGER_BRAND_ID] as const;
-/** The Optimizer's Google tab (G2), on the brands that hold Google portfolios: Easy Fit's row
+const MARCAUNO_LEDGER_BRAND_ID = (process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01');
+const OPTIMIZER_BRAND_CANDIDATES = [MARCAUNO_BRAND_ID, MARCAUNO_LEDGER_BRAND_ID] as const;
+/** The Optimizer's Google tab (G2), on the brands that hold Google portfolios: Marca Uno's row
  *  with the two Google portfolios (its Meta account has none, so it lands on this tab by
- *  itself), and Vivo 47 — Meta and Google both, READ-ONLY: it is viewed, never written. */
+ *  itself), and Agencia Demo — Meta and Google both, READ-ONLY: it is viewed, never written. */
 const GOOGLE_SURFACE = 'Optimizer/Google';
 const GOOGLE_TAB_BRANDS = [
-  { name: 'Easy Fit', brandId: EASYFIT_LEDGER_BRAND_ID },
-  { name: 'Vivo 47', brandId: '61b80f51-709a-4408-9f11-04142a286baa' },
+  { name: 'Marca Uno', brandId: MARCAUNO_LEDGER_BRAND_ID },
+  { name: 'Agencia Demo', brandId: (process.env.E2E_LIVE_BRAND_B ?? '00000000-0000-4000-8000-0000000c1e03') },
 ] as const;
 
 const VIEWPORTS = [
@@ -223,7 +223,7 @@ let storageState: PlaywrightStorageState;
 let memberToken: string;
 let memberId: string;
 let originalBrand: string | null = null;
-let optimizerBrand: string = EASYFIT_BRAND_ID;
+let optimizerBrand: string = MARCAUNO_BRAND_ID;
 
 /** The envelope is printed ONCE, from afterAll — after the session cleanup it grades, whether
  *  the test completed or was aborted. The factory runner reads the last `{...counts...}` line. */
@@ -293,7 +293,7 @@ async function resolveOptimizerBrand(): Promise<string> {
   notes.push(
     `Optimizer brand: no candidate owns a portfolio (${seen.join(', ')}) — tabs will be unexercised`,
   );
-  return EASYFIT_BRAND_ID;
+  return MARCAUNO_BRAND_ID;
 }
 
 /** Pins the brand the pages will render, the way the in-app brand switcher does: the account's
@@ -314,11 +314,11 @@ async function selectBrand(brandId: string): Promise<void> {
 
 /** Runs `run` with `brandId` pinned, and the lane's seeded brand pinned back after it. */
 async function withBrand(brandId: string, run: () => Promise<void>): Promise<void> {
-  if (brandId !== EASYFIT_BRAND_ID) await selectBrand(brandId);
+  if (brandId !== MARCAUNO_BRAND_ID) await selectBrand(brandId);
   try {
     await run();
   } finally {
-    if (brandId !== EASYFIT_BRAND_ID) await selectBrand(EASYFIT_BRAND_ID);
+    if (brandId !== MARCAUNO_BRAND_ID) await selectBrand(MARCAUNO_BRAND_ID);
   }
 }
 
@@ -756,7 +756,7 @@ async function themedContext(
   return context;
 }
 
-test.describe('Performance+ L1V — every surface × viewport × theme × state, Easy Fit owner', () => {
+test.describe('Performance+ L1V — every surface × viewport × theme × state, Marca Uno owner', () => {
   test.beforeAll(async () => {
     const session = await mintSessionBundleForEmail(OWNER_EMAIL);
     memberToken = session.accessToken;
@@ -770,7 +770,7 @@ test.describe('Performance+ L1V — every surface × viewport × theme × state,
       .maybeSingle();
     originalBrand = (data as { active_brand_id?: string } | null)?.active_brand_id ?? null;
     optimizerBrand = await resolveOptimizerBrand();
-    await selectBrand(EASYFIT_BRAND_ID);
+    await selectBrand(MARCAUNO_BRAND_ID);
     notes.push(
       axeScriptPath
         ? `contrast: axe-core at ${axeScriptPath}`

@@ -118,7 +118,7 @@ const PLAN: PaidScaffoldPlan = paidScaffoldPlanSchema.parse({
         targeting_summary: '1 city · 22-45 · all genders · 1 custom audience',
         reach: null,
       },
-      promoted_object: { page_id: '102030405060708' },
+      promoted_object: { page_id: '700000000001001' },
     },
   ],
   ads: [

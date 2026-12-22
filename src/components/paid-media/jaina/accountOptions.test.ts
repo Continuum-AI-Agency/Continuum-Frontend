@@ -6,16 +6,16 @@ import {
   jainaTurnAccounts,
 } from './accountOptions';
 
-const META: JainaAccountOption = { id: 'act_1', label: 'Easy Fit', platform: 'meta' };
-const META_2: JainaAccountOption = { id: 'act_2', label: 'Easy Fit 2', platform: 'meta' };
+const META: JainaAccountOption = { id: 'act_1', label: 'Marca Uno', platform: 'meta' };
+const META_2: JainaAccountOption = { id: 'act_2', label: 'Marca Uno 2', platform: 'meta' };
 const GOOGLE: JainaAccountOption = {
-  id: '5251780631',
-  label: 'Easy Fit 2026',
+  id: '7000001004',
+  label: 'Marca Uno 2026',
   platform: 'google_ads',
 };
 const TIKTOK: JainaAccountOption = {
   id: '7301234567890123456',
-  label: 'Easy Fit TikTok',
+  label: 'Marca Uno TikTok',
   platform: 'tiktok_ads',
 };
 const OPTIONS = [META, META_2, GOOGLE];
@@ -36,14 +36,14 @@ describe('jainaAccountOptions', () => {
     const options = jainaAccountOptions('act_1', {
       facebook: {
         accounts: [
-          account({ externalAccountId: 'act_1', name: 'Easy Fit', type: 'meta_ad_account' }),
+          account({ externalAccountId: 'act_1', name: 'Marca Uno', type: 'meta_ad_account' }),
         ],
       },
       googleAds: {
         accounts: [
           account({
-            externalAccountId: '525-178-0631',
-            name: 'Easy Fit 2026',
+            externalAccountId: '700-000-1004',
+            name: 'Marca Uno 2026',
             type: 'google_ads_account',
           }),
         ],
@@ -52,12 +52,12 @@ describe('jainaAccountOptions', () => {
         accounts: [
           account({
             externalAccountId: '7301234567890123456',
-            name: 'Easy Fit TikTok',
+            name: 'Marca Uno TikTok',
             type: 'tiktok_advertiser',
           }),
           account({
             externalAccountId: '7301234567890123456',
-            name: 'Easy Fit TikTok (again)',
+            name: 'Marca Uno TikTok (again)',
             type: 'tiktok_advertiser',
           }),
         ],
@@ -65,17 +65,17 @@ describe('jainaAccountOptions', () => {
     });
     expect(options.map((option) => [option.platform, option.id])).toEqual([
       ['meta', 'act_1'],
-      ['google_ads', '525-178-0631'],
+      ['google_ads', '700-000-1004'],
       ['tiktok_ads', '7301234567890123456'],
     ]);
-    expect(options[2]?.label).toBe('Easy Fit TikTok');
+    expect(options[2]?.label).toBe('Marca Uno TikTok');
   });
 
   it('never offers an organic TikTok profile as an ad account', () => {
     const options = jainaAccountOptions(null, {
       tiktokAds: {
         accounts: [
-          account({ externalAccountId: 'creator_1', name: '@easyfit', type: 'tiktok_account' }),
+          account({ externalAccountId: 'creator_1', name: '@marcauno', type: 'tiktok_account' }),
         ],
       },
     });
@@ -90,8 +90,8 @@ describe('jainaTurnAccounts', () => {
   });
 
   it("says a Google account's platform even when it is the only one selected", () => {
-    expect(jainaTurnAccounts(OPTIONS, ['5251780631'])).toEqual([
-      { platform: 'google_ads', accountId: '5251780631' },
+    expect(jainaTurnAccounts(OPTIONS, ['7000001004'])).toEqual([
+      { platform: 'google_ads', accountId: '7000001004' },
     ]);
   });
 
@@ -126,32 +126,32 @@ describe('jainaAccountForPlatform', () => {
   });
 });
 
-// PP-DT-C-ad-account-names-indistinguishable: Easy Fit's picker offered "Easy fit (Read-Only)"
-// twice and "Easy Fit (Read-Only)" once, with nothing to tell act_1296885445611472,
-// act_1474284901098956 and act_1472300554278005 apart.
+// PP-DT-C-ad-account-names-indistinguishable: Marca Uno's picker offered "Marca uno (Read-Only)"
+// twice and "Marca Uno (Read-Only)" once, with nothing to tell act_7000000000001008,
+// act_7000000000001012 and act_7000000000001011 apart.
 describe('jainaAccountOptions — accounts that share a name', () => {
   it('tell same-named accounts apart by the end of their id, and leave unique names alone', () => {
-    const options = jainaAccountOptions('act_521903353286118', {
+    const options = jainaAccountOptions('act_700000000001009', {
       facebook: {
         accounts: [
           account({
-            externalAccountId: 'act_521903353286118',
-            name: 'Easyfit',
+            externalAccountId: 'act_700000000001009',
+            name: 'Marcauno',
             type: 'meta_ad_account',
           }),
           account({
-            externalAccountId: 'act_1296885445611472',
-            name: 'Easy fit (Read-Only)',
+            externalAccountId: 'act_7000000000001008',
+            name: 'Marca uno (Read-Only)',
             type: 'meta_ad_account',
           }),
           account({
-            externalAccountId: 'act_1474284901098956',
-            name: 'Easy fit (Read-Only)',
+            externalAccountId: 'act_7000000000001012',
+            name: 'Marca uno (Read-Only)',
             type: 'meta_ad_account',
           }),
           account({
-            externalAccountId: 'act_1472300554278005',
-            name: 'Easy Fit (Read-Only)',
+            externalAccountId: 'act_7000000000001011',
+            name: 'Marca Uno (Read-Only)',
             type: 'meta_ad_account',
           }),
         ],
@@ -159,9 +159,9 @@ describe('jainaAccountOptions — accounts that share a name', () => {
     });
     const labels = options.map((option) => option.label);
     expect(new Set(labels).size).toBe(labels.length);
-    expect(labels).toContain('Easyfit');
-    expect(labels).toContain('Easy fit (Read-Only) · …1472');
-    expect(labels).toContain('Easy fit (Read-Only) · …8956');
-    expect(labels).toContain('Easy Fit (Read-Only) · …8005');
+    expect(labels).toContain('Marcauno');
+    expect(labels).toContain('Marca uno (Read-Only) · …1008');
+    expect(labels).toContain('Marca uno (Read-Only) · …1012');
+    expect(labels).toContain('Marca Uno (Read-Only) · …1011');
   });
 });

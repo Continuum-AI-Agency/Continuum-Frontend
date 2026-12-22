@@ -5,7 +5,7 @@ import { deriveDashboardSetup } from '@/components/dashboard/first-run/setupStat
 import { render } from '@/i18n/__tests__/render';
 import { HomePresentationContext } from '../../HomePresentationContext';
 import type { HomeReadLoad } from '../../homeRead';
-import { EASY_FIT_GOOGLE, EASY_FIT_META, homeCtx } from '../pacing/__fixtures__/ctx';
+import { MARCA_UNO_GOOGLE, MARCA_UNO_META, homeCtx } from '../pacing/__fixtures__/ctx';
 import {
   GOOGLE_PORTFOLIO,
   META_PORTFOLIO,
@@ -42,7 +42,7 @@ const { default: HealthTile } = await import('./Tile');
 
 const tile: HomeBoardTile = { id: 'health', size: 'm', urgency: 3, score: 90, why: null };
 const ctx = homeCtx({
-  adAccounts: [EASY_FIT_META, EASY_FIT_GOOGLE],
+  adAccounts: [MARCA_UNO_META, MARCA_UNO_GOOGLE],
   setup: deriveDashboardSetup({
     hasConnectedProviders: true,
     hasAssignedAccounts: true,
@@ -59,8 +59,8 @@ const ctx = homeCtx({
 const SUSPENDED: Omit<DoctorReads, 'retry'> = {
   portfolios: { status: 'ready', rows: [META_PORTFOLIO, GOOGLE_PORTFOLIO] },
   accountReads: [
-    { account: EASY_FIT_META, status: 'success', data: READ_NO_GUARDS },
-    { account: EASY_FIT_GOOGLE, status: 'success', data: READ_NO_GUARDS },
+    { account: MARCA_UNO_META, status: 'success', data: READ_NO_GUARDS },
+    { account: MARCA_UNO_GOOGLE, status: 'success', data: READ_NO_GUARDS },
   ],
   googleCards: { status: 'ready', cards: [SUSPENDED_CARD] },
 };
@@ -123,8 +123,8 @@ describe('HealthTile', () => {
     reads = {
       portfolios: { status: 'error' },
       accountReads: [
-        { account: EASY_FIT_META, status: 'error', data: undefined },
-        { account: EASY_FIT_GOOGLE, status: 'error', data: undefined },
+        { account: MARCA_UNO_META, status: 'error', data: undefined },
+        { account: MARCA_UNO_GOOGLE, status: 'error', data: undefined },
       ],
       googleCards: { status: 'error' },
     };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { HomeHygieneCheck } from '@continuum/contracts';
 import { deriveDashboardSetup } from '@/components/dashboard/first-run/setupState';
-import { EASY_FIT_GOOGLE, EASY_FIT_META } from '../pacing/__fixtures__/ctx';
+import { MARCA_UNO_GOOGLE, MARCA_UNO_META } from '../pacing/__fixtures__/ctx';
 import {
   GOOGLE_PORTFOLIO,
   META_PORTFOLIO,
@@ -22,10 +22,10 @@ function inputs(overrides: Partial<DoctorInputs> = {}): DoctorInputs {
   return {
     issues: [],
     portfolios: { status: 'ready', rows: [META_PORTFOLIO, GOOGLE_PORTFOLIO] },
-    adAccounts: [EASY_FIT_META, EASY_FIT_GOOGLE],
+    adAccounts: [MARCA_UNO_META, MARCA_UNO_GOOGLE],
     accountReads: [
-      { account: EASY_FIT_META, status: 'success', data: READ_NO_GUARDS },
-      { account: EASY_FIT_GOOGLE, status: 'success', data: READ_NO_GUARDS },
+      { account: MARCA_UNO_META, status: 'success', data: READ_NO_GUARDS },
+      { account: MARCA_UNO_GOOGLE, status: 'success', data: READ_NO_GUARDS },
     ],
     googleCards: { status: 'ready', cards: [] },
     setup: SETUP_NO_BOOK,
@@ -66,9 +66,9 @@ describe('doctorView', () => {
     const view = ready(
       doctorView(inputs({ googleCards: { status: 'ready', cards: [SUSPENDED_CARD] } })),
     );
-    const google = view.checks.find((check) => check.id === `delivery:${EASY_FIT_GOOGLE.id}`);
+    const google = view.checks.find((check) => check.id === `delivery:${MARCA_UNO_GOOGLE.id}`);
     expect(google?.status).toBe('fail');
-    expect(google?.label).toBe('Easy Fit Google: Google suspended this account’s campaigns');
+    expect(google?.label).toBe('Marca Uno Google: Google suspended this account’s campaigns');
     expect(google?.detail).toContain('No ad shown since Oct 26 (8 days)');
     expect(google?.fix).toEqual({
       label: 'Open in Google Ads',
@@ -81,7 +81,7 @@ describe('doctorView', () => {
     const view = ready(
       doctorView(inputs({ googleCards: { status: 'ready', cards: [ONE_DARK_CAMPAIGN] } })),
     );
-    expect(view.checks.find((check) => check.id === `delivery:${EASY_FIT_GOOGLE.id}`)?.status).toBe(
+    expect(view.checks.find((check) => check.id === `delivery:${MARCA_UNO_GOOGLE.id}`)?.status).toBe(
       'pass',
     );
   });
@@ -90,7 +90,7 @@ describe('doctorView', () => {
     const view = ready(
       doctorView(inputs({ portfolios: { status: 'ready', rows: [META_PORTFOLIO] } })),
     );
-    const google = view.checks.find((check) => check.id === `delivery:${EASY_FIT_GOOGLE.id}`);
+    const google = view.checks.find((check) => check.id === `delivery:${MARCA_UNO_GOOGLE.id}`);
     expect(google?.status).toBe('unreadable');
     expect(google?.detail).toContain('No Optimizer portfolio watches');
   });
@@ -100,18 +100,18 @@ describe('doctorView', () => {
       doctorView(
         inputs({
           accountReads: [
-            { account: EASY_FIT_META, status: 'success', data: READ_WITH_GUARD },
-            { account: EASY_FIT_GOOGLE, status: 'success', data: READ_NO_GUARDS },
+            { account: MARCA_UNO_META, status: 'success', data: READ_WITH_GUARD },
+            { account: MARCA_UNO_GOOGLE, status: 'success', data: READ_NO_GUARDS },
           ],
         }),
       ),
     );
     const guard = view.checks.find((check) => check.id.startsWith('guard:'));
     expect(guard?.status).toBe('fail');
-    expect(guard?.label).toBe('Easy Fit: The figures cannot be trusted');
-    expect(guard?.detail).toBe('Easy Fit: 2 campañas sin eventos registrados, de 5 activas');
-    expect(guard?.fix?.href).toBe('/scale?tab=performance&adAccountId=act_521903353286118');
-    expect(view.checks.some((check) => check.id === `measurement:${EASY_FIT_META.id}`)).toBe(false);
+    expect(guard?.label).toBe('Marca Uno: The figures cannot be trusted');
+    expect(guard?.detail).toBe('Marca Uno: 2 campañas sin eventos registrados, de 5 activas');
+    expect(guard?.fix?.href).toBe('/scale?tab=performance&adAccountId=act_700000000001009');
+    expect(view.checks.some((check) => check.id === `measurement:${MARCA_UNO_META.id}`)).toBe(false);
   });
 
   it('cannot read measurement for an account with no daily read stored', () => {
@@ -119,14 +119,14 @@ describe('doctorView', () => {
       doctorView(
         inputs({
           accountReads: [
-            { account: EASY_FIT_META, status: 'success', data: null },
-            { account: EASY_FIT_GOOGLE, status: 'success', data: READ_NO_GUARDS },
+            { account: MARCA_UNO_META, status: 'success', data: null },
+            { account: MARCA_UNO_GOOGLE, status: 'success', data: READ_NO_GUARDS },
           ],
         }),
       ),
     );
     expect(
-      view.checks.find((check) => check.id === `measurement:${EASY_FIT_META.id}`)?.status,
+      view.checks.find((check) => check.id === `measurement:${MARCA_UNO_META.id}`)?.status,
     ).toBe('unreadable');
     expect(view.total).toBe(6);
   });
@@ -147,7 +147,7 @@ describe('doctorView', () => {
     const issue = view.checks.find((check) => check.id.startsWith('issue:'));
     expect(issue?.status).toBe('fail');
     expect(issue?.label).toBe('Conversaciones Whatsapp has read no new data for 4 days');
-    expect(issue?.fix?.href).toBe('/scale?tab=performance&adAccountId=act_521903353286118');
+    expect(issue?.fix?.href).toBe('/scale?tab=performance&adAccountId=act_700000000001009');
     expect(view.checks.some((check) => check.id === 'portfolios')).toBe(false);
   });
 
@@ -156,7 +156,7 @@ describe('doctorView', () => {
     expect(
       doctorView(
         inputs({
-          accountReads: [{ account: EASY_FIT_META, status: 'pending', data: undefined }],
+          accountReads: [{ account: MARCA_UNO_META, status: 'pending', data: undefined }],
         }),
       ).state,
     ).toBe('loading');
@@ -167,8 +167,8 @@ describe('doctorView', () => {
       inputs({
         portfolios: { status: 'error' },
         accountReads: [
-          { account: EASY_FIT_META, status: 'error', data: undefined },
-          { account: EASY_FIT_GOOGLE, status: 'error', data: undefined },
+          { account: MARCA_UNO_META, status: 'error', data: undefined },
+          { account: MARCA_UNO_GOOGLE, status: 'error', data: undefined },
         ],
         googleCards: { status: 'error' },
       }),
@@ -178,7 +178,7 @@ describe('doctorView', () => {
 
   it('marks a read that failed alone as not readable, and keeps the rest', () => {
     const view = ready(doctorView(inputs({ googleCards: { status: 'error' } })));
-    const google = view.checks.find((check) => check.id === `delivery:${EASY_FIT_GOOGLE.id}`);
+    const google = view.checks.find((check) => check.id === `delivery:${MARCA_UNO_GOOGLE.id}`);
     expect(google?.status).toBe('unreadable');
     expect(google?.detail).toContain('could not be read');
   });

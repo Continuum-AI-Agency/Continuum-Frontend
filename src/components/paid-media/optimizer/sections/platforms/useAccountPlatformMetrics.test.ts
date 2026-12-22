@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { EASY_FIT_MP1 } from './__fixtures__/accountPlatformMetrics';
+import { MARCA_UNO_MP1 } from './__fixtures__/accountPlatformMetrics';
 import { isMissingRpcError, MissingRpcError } from './multiplatformRead';
 import { fetchAccountPlatformMetrics, metricsStateOf } from './useAccountPlatformMetrics';
 
@@ -16,7 +16,7 @@ function client(answer: { data: unknown; error: unknown }) {
 
 describe('fetchAccountPlatformMetrics', () => {
   it('calls the producer with the brand and window and parses the frame', async () => {
-    const fake = client({ data: EASY_FIT_MP1, error: null });
+    const fake = client({ data: MARCA_UNO_MP1, error: null });
     const metrics = await fetchAccountPlatformMetrics('brand-1', 'd7', fake);
     expect(fake.calls).toEqual([
       {
@@ -42,8 +42,8 @@ describe('fetchAccountPlatformMetrics', () => {
 
   it('refuses a frame the contract refuses', async () => {
     const broken = {
-      ...EASY_FIT_MP1,
-      totals_by_platform: EASY_FIT_MP1.totals_by_platform.slice(1),
+      ...MARCA_UNO_MP1,
+      totals_by_platform: MARCA_UNO_MP1.totals_by_platform.slice(1),
     };
     await expect(
       fetchAccountPlatformMetrics('b', 'd7', client({ data: broken, error: null })),
@@ -63,7 +63,7 @@ describe('metricsStateOf', () => {
       status: 'error',
       message: 'boom',
     });
-    expect(metricsStateOf({ data: EASY_FIT_MP1, error: null, isError: false }).status).toBe(
+    expect(metricsStateOf({ data: MARCA_UNO_MP1, error: null, isError: false }).status).toBe(
       'ready',
     );
   });

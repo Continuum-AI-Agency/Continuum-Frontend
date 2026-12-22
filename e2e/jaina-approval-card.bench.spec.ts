@@ -84,7 +84,7 @@ const APPROVAL = {
   },
   expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
   preview: {
-    subject: 'Ad set 120210000000000000 · EASYFIT // Prospecting',
+    subject: 'Ad set 120210000000000000 · MARCAUNO // Prospecting',
     rows: [
       { field: 'daily_budget', before: 40, after: 50, changePct: 25, unit: 'USD' },
       { field: 'status', before: 'ACTIVE', after: 'PAUSED' },

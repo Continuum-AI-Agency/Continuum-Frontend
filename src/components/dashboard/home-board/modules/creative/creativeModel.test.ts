@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
-  EASY_FIT_ACCOUNT,
-  EASY_FIT_REPORT,
+  MARCA_UNO_ACCOUNT,
+  MARCA_UNO_REPORT,
   GOOGLE_ACCOUNT,
   SECOND_USD_ACCOUNT,
 } from './__fixtures__/creativeReport';
@@ -18,7 +18,7 @@ import {
 
 const read = (overrides: Partial<CreativeRead> = {}): CreativeRead => ({
   status: 'ready',
-  report: EASY_FIT_REPORT,
+  report: MARCA_UNO_REPORT,
   isLoading: false,
   isError: false,
   ...overrides,
@@ -46,16 +46,16 @@ describe('standingOfVerdict — the stored verdict, said honestly', () => {
 
 describe('verdictCurrency — one currency or no cost figure', () => {
   it('is the Meta accounts’ one shared currency', () => {
-    expect(verdictCurrency([EASY_FIT_ACCOUNT, GOOGLE_ACCOUNT])).toBe('MXN');
+    expect(verdictCurrency([MARCA_UNO_ACCOUNT, GOOGLE_ACCOUNT])).toBe('MXN');
   });
 
   it('is null when the brand’s Meta accounts hold two currencies (verdicts carry no account)', () => {
-    expect(verdictCurrency([EASY_FIT_ACCOUNT, SECOND_USD_ACCOUNT])).toBeNull();
+    expect(verdictCurrency([MARCA_UNO_ACCOUNT, SECOND_USD_ACCOUNT])).toBeNull();
   });
 
   it('is null when a Meta account has no stored currency', () => {
     expect(
-      verdictCurrency([EASY_FIT_ACCOUNT, { ...SECOND_USD_ACCOUNT, currency: null }]),
+      verdictCurrency([MARCA_UNO_ACCOUNT, { ...SECOND_USD_ACCOUNT, currency: null }]),
     ).toBeNull();
   });
 
@@ -66,13 +66,13 @@ describe('verdictCurrency — one currency or no cost figure', () => {
 
 describe('creativeTileState', () => {
   it('is loading only while the read is on its way', () => {
-    expect(creativeTileState(read({ isLoading: true, report: null }), [EASY_FIT_ACCOUNT])).toEqual({
+    expect(creativeTileState(read({ isLoading: true, report: null }), [MARCA_UNO_ACCOUNT])).toEqual({
       state: 'loading',
     });
   });
 
   it('is an error when the read failed and nothing is stored', () => {
-    expect(creativeTileState(read({ isError: true, report: null }), [EASY_FIT_ACCOUNT]).state).toBe(
+    expect(creativeTileState(read({ isError: true, report: null }), [MARCA_UNO_ACCOUNT]).state).toBe(
       'error',
     );
   });
@@ -86,57 +86,57 @@ describe('creativeTileState', () => {
 
   it('is missing when no report row exists yet', () => {
     expect(
-      creativeTileState(read({ status: 'assembling', report: null }), [EASY_FIT_ACCOUNT]),
+      creativeTileState(read({ status: 'assembling', report: null }), [MARCA_UNO_ACCOUNT]),
     ).toEqual({ state: 'missing', sentence: CREATIVE_MISSING.noReport });
   });
 
   it('is missing when the read found no labeled ad', () => {
-    expect(creativeTileState(read({ status: 'empty', report: null }), [EASY_FIT_ACCOUNT])).toEqual({
+    expect(creativeTileState(read({ status: 'empty', report: null }), [MARCA_UNO_ACCOUNT])).toEqual({
       state: 'missing',
       sentence: CREATIVE_MISSING.noLabeledAds,
     });
     expect(
-      creativeTileState(read({ report: { ...EASY_FIT_REPORT, verdicts: [] } }), [EASY_FIT_ACCOUNT]),
+      creativeTileState(read({ report: { ...MARCA_UNO_REPORT, verdicts: [] } }), [MARCA_UNO_ACCOUNT]),
     ).toEqual({ state: 'missing', sentence: CREATIVE_MISSING.noLabeledAds });
   });
 
   it('is missing when the last assembly failed before storing a report', () => {
-    expect(creativeTileState(read({ status: 'error', report: null }), [EASY_FIT_ACCOUNT])).toEqual({
+    expect(creativeTileState(read({ status: 'error', report: null }), [MARCA_UNO_ACCOUNT])).toEqual({
       state: 'missing',
       sentence: CREATIVE_MISSING.assemblyFailed,
     });
   });
 
   it('is missing when a stored report does not parse', () => {
-    expect(creativeTileState(read({ status: 'ready', report: null }), [EASY_FIT_ACCOUNT])).toEqual({
+    expect(creativeTileState(read({ status: 'ready', report: null }), [MARCA_UNO_ACCOUNT])).toEqual({
       state: 'missing',
       sentence: CREATIVE_MISSING.unreadable,
     });
   });
 
   it('still shows a stored report when its latest refresh failed, and says so', () => {
-    const spotlight = readyOf(creativeTileState(read({ status: 'error' }), [EASY_FIT_ACCOUNT]));
+    const spotlight = readyOf(creativeTileState(read({ status: 'error' }), [MARCA_UNO_ACCOUNT]));
     expect(spotlight.refreshFailed).toBe(true);
     expect(spotlight.total).toBe(6);
   });
 });
 
 describe('the spotlight', () => {
-  const spotlight = readyOf(creativeTileState(read(), [EASY_FIT_ACCOUNT, GOOGLE_ACCOUNT]));
+  const spotlight = readyOf(creativeTileState(read(), [MARCA_UNO_ACCOUNT, GOOGLE_ACCOUNT]));
 
   it('headlines the number of ads the report judged — jsonb_array_length(report->verdicts)', () => {
-    expect(spotlight.total).toBe(EASY_FIT_REPORT.verdicts.length);
+    expect(spotlight.total).toBe(MARCA_UNO_REPORT.verdicts.length);
     expect(spotlight.counts).toEqual({ winning: 2, losing: 1, iterate: 2, early: 1 });
   });
 
   it('orders winners first, then the ads to cut, rework, and the too-early ones; by spend within', () => {
     expect(spotlight.cards.map((card) => card.adId)).toEqual([
-      '120252021696220236',
-      '120252021628830236',
-      '120252022440000236',
-      '120252021900140236',
-      '120252021900130236',
-      '120252021900150236',
+      '700000000000001051',
+      '700000000000001050',
+      '700000000000001057',
+      '700000000000001055',
+      '700000000000001054',
+      '700000000000001056',
     ]);
   });
 
@@ -147,7 +147,7 @@ describe('the spotlight', () => {
   });
 
   it('draws no money figure when the Meta accounts hold two currencies, only the ratio', () => {
-    const mixed = readyOf(creativeTileState(read(), [EASY_FIT_ACCOUNT, SECOND_USD_ACCOUNT]));
+    const mixed = readyOf(creativeTileState(read(), [MARCA_UNO_ACCOUNT, SECOND_USD_ACCOUNT]));
     expect(mixed.currency).toBeNull();
     for (const card of mixed.cards) expect(card.cost).toBeNull();
     expect(mixed.cards[0].vsCohort).toBe('0.80× cohort median');
@@ -155,28 +155,28 @@ describe('the spotlight', () => {
 
   it('keeps only stored http(s) thumbnails and permalinks', () => {
     const byId = new Map(spotlight.cards.map((card) => [card.adId, card]));
-    expect(byId.get('120252022440000236')?.thumbnailUrl).toStartWith('https://scontent');
-    expect(byId.get('120252021628830236')?.thumbnailUrl).toBeNull();
-    expect(byId.get('120252021628830236')?.permalinkUrl).toBeNull();
-    expect(byId.get('120252021900140236')?.thumbnailUrl).toBeNull();
+    expect(byId.get('700000000000001057')?.thumbnailUrl).toStartWith('https://scontent');
+    expect(byId.get('700000000000001050')?.thumbnailUrl).toBeNull();
+    expect(byId.get('700000000000001050')?.permalinkUrl).toBeNull();
+    expect(byId.get('700000000000001055')?.thumbnailUrl).toBeNull();
   });
 
   it('shows the stored reason and the stored brief title as written', () => {
-    const iterate = spotlight.cards.find((card) => card.adId === '120252021900130236');
+    const iterate = spotlight.cards.find((card) => card.adId === '700000000000001054');
     expect(iterate?.reason).toContain('worth a new angle');
     expect(iterate?.briefTitle).toBe('Low-Barrier Enrollment Offer for Gym Sign-ups');
   });
 
   it('carries the synopsis themes and the reporting account', () => {
     expect(spotlight.themes).toHaveLength(2);
-    expect(spotlight.adAccountName).toBe('Easy Fit');
+    expect(spotlight.adAccountName).toBe('Marca Uno');
   });
 
   it('lists the ads that need a new creative — underperforming and iterate — by spend', () => {
     expect(needsNewCreative(spotlight).map((card) => card.adId)).toEqual([
-      '120252022440000236',
-      '120252021900140236',
-      '120252021900130236',
+      '700000000000001057',
+      '700000000000001055',
+      '700000000000001054',
     ]);
   });
 

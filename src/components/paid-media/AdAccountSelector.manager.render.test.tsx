@@ -7,7 +7,7 @@ import { AdAccountSelector } from './AdAccountSelector';
 
 // PP-DT-E-home-setup-mode-mcc-mismatch, the Scale half (deep test 2026-10-31, lane E, low). The
 // picker's Google list also reads the brand's integration summary, whose googleAds bucket carries
-// The Sound Vault's Google Ads manager (status "manager"): the picker offered "Cont Sandbox" as
+// Marca Sonido's Google Ads manager (status "manager"): the picker offered "Cont Sandbox" as
 // an ad account and auto-selected it. A manager runs no campaigns, so it is never offered.
 
 const manager = {
@@ -27,8 +27,8 @@ const client = {
   ...manager,
   assignmentId: 'a-2',
   integrationAccountId: 'i-2',
-  name: 'Easy Fit',
-  externalAccountId: '5251780631',
+  name: 'Marca Uno',
+  externalAccountId: '7000001004',
   status: null,
 };
 
@@ -88,7 +88,7 @@ describe('AdAccountSelector on Google Ads', () => {
         selectedAccountId={null}
       />,
     );
-    await waitFor(() => expect(onSelect).toHaveBeenCalledWith('5251780631'));
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith('7000001004'));
     expect(onSelect).not.toHaveBeenCalledWith('4990471415');
     fireEvent.click(await findByRole('combobox'));
     expect(queryByText('Cont Sandbox')).toBeNull();

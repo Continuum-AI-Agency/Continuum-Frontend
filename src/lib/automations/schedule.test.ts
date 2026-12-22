@@ -67,7 +67,7 @@ describe('describeSchedule', () => {
   });
 });
 
-// Brand Settings saves only a zone this accepts: El Quinto Elemento (Alcaldía de Cali) sat on the
+// Brand Settings saves only a zone this accepts: Marca Oliva (Alcaldía de Cali) sat on the
 // 'UTC' default with no way to pick America/Bogota.
 describe('isValidTimezone', () => {
   it('accepts IANA zones and UTC, refuses anything else', () => {

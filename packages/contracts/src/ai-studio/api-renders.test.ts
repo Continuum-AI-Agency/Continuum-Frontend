@@ -84,7 +84,7 @@ describe('API render contracts', () => {
   it('drafts from a file without a brief but refuses an empty source', () => {
     const base = {
       brandId: '00000000-0000-4000-8000-000000000001',
-      templateKey: 'vivo-hero',
+      templateKey: 'agencia-hero',
       contractHash: 'contract-1',
       prompt: '',
       autoCount: true,
@@ -108,7 +108,7 @@ describe('API render contracts', () => {
       );
     const base = {
       brandId: '00000000-0000-4000-8000-000000000001',
-      templateKey: 'vivo-hero',
+      templateKey: 'agencia-hero',
       contractHash: 'contract-1',
       prompt: '',
     };
@@ -136,7 +136,7 @@ describe('API render contracts', () => {
   it('accepts stable public aliases and version-pinned image inputs', () => {
     const request = apiRenderPreflightRequestSchema.parse({
       brandId: '00000000-0000-4000-8000-000000000001',
-      templateKey: 'vivo-hero',
+      templateKey: 'agencia-hero',
       contractHash: 'contract-1',
       variables: {
         hero_image: {
@@ -160,8 +160,8 @@ describe('API render contracts', () => {
   it('refuses physical render field names in the public contract', () => {
     const result = apiRenderTemplateContractSchema.safeParse({
       template: {
-        key: 'vivo-hero',
-        name: 'Vivo Hero',
+        key: 'agencia-hero',
+        name: 'Agencia Hero',
         bindingId: '5f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f',
         environment: 'Parsed_app',
         contractVersion: '1',
@@ -200,8 +200,8 @@ describe('API render contracts', () => {
   it('reads a variable from a server too old to mark reserved as caller-supplied', () => {
     const contract = apiRenderTemplateContractSchema.parse({
       template: {
-        key: 'vivo-hero',
-        name: 'Vivo Hero',
+        key: 'agencia-hero',
+        name: 'Agencia Hero',
         bindingId: '5f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f',
         environment: 'Parsed_app',
         contractVersion: '1',
@@ -236,8 +236,8 @@ describe('API render contracts', () => {
       confirmationHash: 'a'.repeat(64),
       expiresAt: '2026-08-24T10:00:00.000Z',
       template: {
-        key: 'vivo-hero',
-        name: 'Vivo Hero',
+        key: 'agencia-hero',
+        name: 'Agencia Hero',
         bindingId: '5f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f',
         environment: 'Parsed_app',
         contractVersion: '1',
@@ -275,8 +275,8 @@ describe('API render contracts', () => {
       confirmationHash: 'a'.repeat(64),
       expiresAt: '2026-08-24T10:00:00.000Z',
       template: {
-        key: 'vivo-hero',
-        name: 'Vivo Hero',
+        key: 'agencia-hero',
+        name: 'Agencia Hero',
         bindingId: '5f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f',
         environment: 'Parsed_app',
         contractVersion: '1',
@@ -335,8 +335,8 @@ describe('API render contracts', () => {
       confirmationHash: 'a'.repeat(64),
       expiresAt: '2026-08-24T10:00:00.000Z',
       template: {
-        key: 'vivo-hero',
-        name: 'Vivo Hero',
+        key: 'agencia-hero',
+        name: 'Agencia Hero',
         bindingId: '5f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f',
         environment: 'Parsed_app',
         contractVersion: '1',
@@ -455,7 +455,7 @@ describe('API render contracts', () => {
     });
     const request = (count: number) => ({
       brandId: '00000000-0000-4000-8000-000000000001',
-      templateKey: 'vivo-hero',
+      templateKey: 'agencia-hero',
       contractHash: 'contract-1',
       variables: { gallery: Array.from({ length: count }, (_, index) => pin(index)) },
     });
@@ -955,7 +955,7 @@ describe('approval destinations and the package summary', () => {
   const summary = {
     packageId: PACKAGE,
     destinations: [
-      { id: DESTINATION, platform: 'whatsapp', name: 'Vivo approvals', activeApprovers: 0 },
+      { id: DESTINATION, platform: 'whatsapp', name: 'Agencia approvals', activeApprovers: 0 },
     ],
     warning: 'Nobody can approve yet.',
   };

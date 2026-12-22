@@ -135,7 +135,7 @@ describe('flashPrompts + assignFlashPorts', () => {
       why: 'wins at $29 vs $164',
       cta: 'Sign up',
       sourceAdName: 'V3',
-      brandName: 'Vivo',
+      brandName: 'Agencia',
     };
     const a = flashPrompts({ ...base, variant: 0 });
     const b = flashPrompts({ ...base, variant: 1 });

@@ -7,7 +7,7 @@ import {
   PortfolioMetricsSchema,
 } from '@continuum/contracts';
 import { resultKinds } from '../../account/overviewModel';
-import recordedGoogle from '../../platforms/__fixtures__/google-vivo47-paid-media-metrics.json';
+import recordedGoogle from '../../platforms/__fixtures__/google-agenciademo-paid-media-metrics.json';
 import {
   buildGoogleOverview,
   GoogleAccountOverviewSchema,
@@ -42,12 +42,12 @@ const TOURS = 'ec956b3d-c9b1-48ea-b55b-bda303e68f79';
 const LEADS_GOOGLE_ONLY = '94ca5d79-77cd-4973-9d9d-4ae55ccd7ec4';
 
 type RecordedSeries = Record<string, { name: string; points: EfficiencySeriesPoint[] }>;
-const metaSeries = recorded.easyFitMetaSeries as unknown as RecordedSeries;
+const metaSeries = recorded.marcaUnoMetaSeries as unknown as RecordedSeries;
 const seriesOf = (id: string): EfficiencySeriesPoint[] => {
   const entry = Object.entries(metaSeries).find(([key]) => key === id);
   return entry ? entry[1].points : [];
 };
-const easyFitMeta: PortfolioListItem[] = portfolioRows.easyFitMeta.map((row) =>
+const marcaUnoMeta: PortfolioListItem[] = portfolioRows.marcaUnoMeta.map((row) =>
   PortfolioListItemSchema.parse(row),
 );
 
@@ -79,30 +79,30 @@ describe('the Meta trend, from the portfolios’ cycle series', () => {
 });
 
 describe('the Google trend, from the account’s daily rows', () => {
-  const easyFit = recorded.google.easyFit5251780631Leads;
+  const marcaUno = recorded.google.marcaUnoGoogleLeads;
 
   it('reads the 36 days that close 30 seven-day windows', () => {
     expect(trendReadWindow('2026-11-01')).toEqual({ since: '2026-09-27', until: '2026-11-01' });
   });
 
   it('counts a day with no row as nothing delivered, so the dark week is a gap', () => {
-    const trend = trendFromDaily(easyFit.trends, easyFit.range);
+    const trend = trendFromDaily(marcaUno.trends, marcaUno.range);
     expect(trend).toHaveLength(30);
     expect(trend[0]?.day).toBe('2026-10-03');
-    // Easy Fit Google served nothing from Oct 26 (Google: SERVING_STATUS_SUSPENDED).
+    // Marca Uno Google served nothing from Oct 26 (Google: SERVING_STATUS_SUSPENDED).
     expect(trend.at(-1)).toEqual({ day: '2026-11-01', value: null });
     expect(trend.find((point) => point.day === '2026-10-31')?.value).toBeCloseTo(29.09, 2);
   });
 
   it('makes every window a gap when the day’s count is not defined', () => {
-    const rows = easyFit.trends.map((row) => ({ ...row, conversions: null }));
-    expect(trendFromDaily(rows, easyFit.range).every((point) => point.value == null)).toBe(true);
+    const rows = marcaUno.trends.map((row) => ({ ...row, conversions: null }));
+    expect(trendFromDaily(rows, marcaUno.range).every((point) => point.value == null)).toBe(true);
   });
 });
 
-/** The reading's result as the reading gives it for Easy Fit Meta on Nov 2: the producer's
+/** The reading's result as the reading gives it for Marca Uno Meta on Nov 2: the producer's
  *  count, which the hero must not print, and the label, goal and kind it must keep. */
-const EASY_FIT_META_READING: AdAccountResult = {
+const MARCA_UNO_META_READING: AdAccountResult = {
   label: 'conversaciones',
   count: 999,
   platformReported: null,
@@ -129,10 +129,10 @@ function liveFigures(portfolios: PortfolioListItem[]): Map<string, PortfolioFigu
 
 describe('the result that counts: the portfolios’ own figure', () => {
   it('prints the counted kind’s portfolio figure, with the reading’s label, goal and kind', () => {
-    const figures = liveFigures(easyFitMeta);
+    const figures = liveFigures(marcaUnoMeta);
     const result = resultFromPortfolios({
-      kinds: resultKinds(easyFitMeta, figures),
-      reading: EASY_FIT_META_READING,
+      kinds: resultKinds(marcaUnoMeta, figures),
+      reading: MARCA_UNO_META_READING,
       currency: 'MXN',
     });
     expect(result?.source).toBe('portfolios');
@@ -148,12 +148,12 @@ describe('the result that counts: the portfolios’ own figure', () => {
     expect(ring?.whole).toBeCloseTo(24_543.57 / 45, 2);
   });
 
-  // Easy Fit on Sep 27, as the proposal quotes it (the Overview's own test rows): two lead
+  // Marca Uno on Sep 27, as the proposal quotes it (the Overview's own test rows): two lead
   // portfolios, FORMULARIOS $2,161 for 56 and Prueba $730 for 22.
   it('sums spend and results across the kind’s portfolios, then divides', () => {
     const row = (id: string, name: string) =>
       PortfolioListItemSchema.parse({
-        ...portfolioRows.easyFitMeta[0],
+        ...portfolioRows.marcaUnoMeta[0],
         id,
         name,
         objective: 'lead',
@@ -178,7 +178,7 @@ describe('the result that counts: the portfolios’ own figure', () => {
     ] as [string, PortfolioFigure][]);
     const result = resultFromPortfolios({
       kinds: resultKinds([formularios, prueba], figures),
-      reading: { ...EASY_FIT_META_READING, label: 'leads', kind: 'leads', goal: 35 },
+      reading: { ...MARCA_UNO_META_READING, label: 'leads', kind: 'leads', goal: 35 },
       currency: 'MXN',
     });
     expect(result?.count).toBe(78);
@@ -187,16 +187,16 @@ describe('the result that counts: the portfolios’ own figure', () => {
     expect(result?.costPerResult).toBeCloseTo(2891 / 78, 6);
   });
 
-  // Easy Fit Google, Oct 25–31: "Leads // Google Ads only" $29.09 for 1 lead (the metrics read
+  // Marca Uno Google, Oct 25–31: "Leads // Google Ads only" $29.09 for 1 lead (the metrics read
   // the lane prints); the Test portfolio never cycled, so it has no figure and adds nothing.
   it('leaves out a portfolio of the kind that never cycled', () => {
-    const easyFitGoogle = portfolioRows.easyFitGoogle.map((row) =>
+    const marcaUnoGoogle = portfolioRows.marcaUnoGoogle.map((row) =>
       PortfolioListItemSchema.parse(row),
     );
     const metricsOf = (id: string) =>
       PortfolioMetricsSchema.parse((recordedMetrics as Record<string, unknown>)[id]);
     const figures = new Map(
-      easyFitGoogle.flatMap((portfolio) => {
+      marcaUnoGoogle.flatMap((portfolio) => {
         const figure = portfolioFigureFromReads({
           portfolio,
           snapshots: null,
@@ -211,8 +211,8 @@ describe('the result that counts: the portfolios’ own figure', () => {
     );
     expect([...figures.keys()]).toEqual(['b9cebbcf-2832-440a-b326-3af20c19be37']);
     const result = resultFromPortfolios({
-      kinds: resultKinds(easyFitGoogle, figures),
-      reading: { ...EASY_FIT_META_READING, label: 'leads', kind: 'leads', goal: 99 },
+      kinds: resultKinds(marcaUnoGoogle, figures),
+      reading: { ...MARCA_UNO_META_READING, label: 'leads', kind: 'leads', goal: 99 },
       currency: 'MXN',
     });
     expect(result?.count).toBe(1);
@@ -221,21 +221,21 @@ describe('the result that counts: the portfolios’ own figure', () => {
   });
 
   it('counts nothing when no portfolio of the reading’s kind has a figure', () => {
-    const figures = liveFigures(easyFitMeta);
+    const figures = liveFigures(marcaUnoMeta);
     expect(
       resultFromPortfolios({
-        kinds: resultKinds(easyFitMeta, figures),
-        reading: { ...EASY_FIT_META_READING, kind: 'app_installs' },
+        kinds: resultKinds(marcaUnoMeta, figures),
+        reading: { ...MARCA_UNO_META_READING, kind: 'app_installs' },
         currency: 'MXN',
       }),
     ).toBeNull();
   });
 
   it('dates a window when a figure in it is the last cycle’s', () => {
-    const tours = easyFitMeta.find((portfolio) => portfolio.id === TOURS) as PortfolioListItem;
+    const tours = marcaUnoMeta.find((portfolio) => portfolio.id === TOURS) as PortfolioListItem;
     const cycle = seriesWindowFigures(seriesOf(TOURS));
     const stale = portfolioFigure({ portfolio: tours, live: null, snapshot: cycle, now: NOW });
-    const live = liveFigures(easyFitMeta).get(CONVERSACIONES) as PortfolioFigure;
+    const live = liveFigures(marcaUnoMeta).get(CONVERSACIONES) as PortfolioFigure;
     expect(portfolioWindowLabel([live])).toBe('Last 7 days');
     expect(portfolioWindowLabel([live, stale as PortfolioFigure])).toBe(
       'Last 7 days · as of Oct 14 · 19 days old',
@@ -244,7 +244,7 @@ describe('the result that counts: the portfolios’ own figure', () => {
 });
 
 describe('the result that counts: the exceptions', () => {
-  // Vivo 47's V1 card of Nov 2: 592 real leads and sales against 4,051 Google conversions.
+  // Agencia Demo's V1 card of Nov 2: 592 real leads and sales against 4,051 Google conversions.
   const V1: AdAccountResult = {
     label: 'leads y ventas reales',
     count: 592,
@@ -297,7 +297,7 @@ describe('the result that counts: the exceptions', () => {
     );
   });
 
-  // Easy Fit Google, Oct 25–31: $29.09 for 1 lead against the $99 goal.
+  // Marca Uno Google, Oct 25–31: $29.09 for 1 lead against the $99 goal.
   it('rings against the goal only when the spend buys one result at it', () => {
     const week = {
       words: { one: 'leads', many: 'leads' },

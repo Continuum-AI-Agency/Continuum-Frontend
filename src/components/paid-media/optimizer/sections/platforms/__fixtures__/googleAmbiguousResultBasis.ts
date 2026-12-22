@@ -1,6 +1,6 @@
-import recorded from './google-vivo47-paid-media-metrics.json';
+import recorded from './google-agenciademo-paid-media-metrics.json';
 
-// Vivo 47's recorded read, carried through the exact transforms the paid-media-metrics google
+// Agencia Demo's recorded read, carried through the exact transforms the paid-media-metrics google
 // handler (supabase/functions/paid-media-metrics/google/handler.ts) applies when the account's
 // conversion goals name no single business result (`result_basis.unambiguous === false`):
 // account_overview nulls `metrics.cpa`, `comparison.cpa` and each trend's conversions/cpa;
@@ -57,7 +57,7 @@ export const ambiguousTopCampaigns = {
 };
 
 /** The same read from an edge that counts each business result apart (`metrics.byResult`, Ramiro
- *  2026-10-28): Vivo 47's first Search campaign also counts 2 sign-ups (EKATAR's GA4
+ *  2026-10-28): Agencia Demo's first Search campaign also counts 2 sign-ups (EKATAR's GA4
  *  file_download), so with no portfolio goal there is no single result to count. */
 const BY_RESULT: Readonly<Record<string, { leads: number; purchases: number; signups: number }>> = {
   '20775796216': { leads: 26, purchases: 0, signups: 2 },

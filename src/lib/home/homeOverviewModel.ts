@@ -231,7 +231,7 @@ const spentIn = (overview: PaidAccountOverview): boolean =>
 /**
  * The accounts in scope summed per currency: money is never added across currencies. The Home
  * leads with the currency its spending accounts report in, then the one most accounts do, then the
- * first it read — never with a currency of idle accounts (Easy Fit's six read-only USD accounts
+ * first it read — never with a currency of idle accounts (Marca Uno's six read-only USD accounts
  * beside its live MXN one).
  */
 export function totalsByCurrency(

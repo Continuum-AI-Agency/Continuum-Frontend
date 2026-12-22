@@ -8,7 +8,7 @@ describe('flashPipelineCandidate', () => {
       brandProfileId: '5f4d2b3a-9d2e-4a1b-8c7d-2e1f0a9b8c7d',
       withReference: true,
       ratio: '9:16',
-      brandName: 'Vivo',
+      brandName: 'Agencia',
     });
     const parsed = pipelinePublicationRequestSchema.parse(candidate);
     expect(parsed.nodes).toHaveLength(1);

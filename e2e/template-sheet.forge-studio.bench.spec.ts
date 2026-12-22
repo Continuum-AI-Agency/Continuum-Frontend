@@ -608,7 +608,7 @@ test.describe('Forge Studio — template sheet', () => {
 
 // LIVE: the local backend against production data. The fixtures above prove the view; this proves
 // StarCraft's REAL shared grant opens with its REAL contract, and that another tenant's templates
-// (Vivo47's Parsed_app 463, the carrousel, the Inyogo upload) are nowhere on the page.
+// (AgenciaDemo's Parsed_app 463, the carrousel, the Inyogo upload) are nowhere on the page.
 test.describe('Forge Studio — shared templates, LIVE', () => {
   test.skip(!LIVE, 'runs with FORGE_STUDIO_LIVE=1 against a local backend');
 
@@ -636,7 +636,7 @@ test.describe('Forge Studio — shared templates, LIVE', () => {
     const name = 'StarCraft API Render Proof Collected';
     const card = page.getByRole('button', { name: `Open ${name}`, exact: true });
     await expect(card).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByRole('button', { name: /vivo47|carrouselle|inyogo/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /agenciademo|carrouselle|inyogo/i })).toHaveCount(0);
 
     const title = page.getByRole('heading', { level: 2, name, exact: true });
     await expect(async () => {

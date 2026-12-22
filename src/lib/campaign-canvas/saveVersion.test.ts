@@ -58,7 +58,7 @@ const SOURCE_ROWS: Record<string, PaidScaffoldNodeRow> = {
 
 const hydration: CanvasHydration = {
   scaffoldId: 'scaffold-1',
-  scaffoldName: 'Easy Fit | Summer',
+  scaffoldName: 'Marca Uno | Summer',
   versionId: BASE_VERSION,
   version: 2,
   lifecycle: 'proposed',
@@ -107,7 +107,7 @@ const graph = (overrides: { budgetAmount?: number; broad?: boolean; cards?: numb
       'c',
       'campaign',
       {
-        label: 'Easy Fit | Summer',
+        label: 'Marca Uno | Summer',
         objective: 'OUTCOME_SALES',
         buyingType: 'AUCTION',
         specialAdCategories: [],
@@ -148,7 +148,7 @@ const graph = (overrides: { budgetAmount?: number; broad?: boolean; cards?: numb
         headline: 'Summer leggings',
         description: '',
         callToAction: 'SHOP_NOW',
-        linkUrl: 'https://easyfit.example/summer',
+        linkUrl: 'https://marcauno.example/summer',
       },
       'row-ad',
     ),
@@ -160,7 +160,7 @@ const graph = (overrides: { budgetAmount?: number; broad?: boolean; cards?: numb
           mediaId: ASSET_A,
           kind: 'image',
           headline: 'Black',
-          linkUrl: 'https://easyfit.example/black',
+          linkUrl: 'https://marcauno.example/black',
         },
         { mediaId: ASSET_B, kind: 'image', headline: '', linkUrl: '' },
       ].slice(0, overrides.cards ?? 2),
@@ -257,11 +257,11 @@ describe('buildScaffoldSaveRequest', () => {
       headline: 'Summer leggings',
       description: null,
       call_to_action_type: 'SHOP_NOW',
-      link: 'https://easyfit.example/summer',
+      link: 'https://marcauno.example/summer',
       creative: {
         format: 'carousel',
         cards: [
-          { asset_id: ASSET_A, headline: 'Black', link: 'https://easyfit.example/black' },
+          { asset_id: ASSET_A, headline: 'Black', link: 'https://marcauno.example/black' },
           { asset_id: ASSET_B, headline: null, link: null },
         ],
       },
@@ -343,13 +343,13 @@ describe('buildScaffoldSaveRequest', () => {
     if (ad) (ad.data as { linkUrl?: string }).linkUrl = 'javascript:alert(1)';
     const creative = nodes.find((entry) => entry.id === 'cr');
     const cards = (creative?.data as { cards?: { linkUrl?: string }[] }).cards ?? [];
-    if (cards[1]) cards[1].linkUrl = 'easyfit.mx/no-scheme';
+    if (cards[1]) cards[1].linkUrl = 'marcauno.example/no-scheme';
     const issues = refusal(() => buildScaffoldSaveRequest({ nodes, edges, hydration })).issues;
     expect(issues).toContain(
       'Try-on reel: destination URL "javascript:alert(1)" is not an http(s) link.',
     );
     expect(issues).toContain(
-      'Carousel: card 2 link "easyfit.mx/no-scheme" is not an http(s) link.',
+      'Carousel: card 2 link "marcauno.example/no-scheme" is not an http(s) link.',
     );
   });
 
@@ -544,7 +544,7 @@ describe('buildScaffoldSaveRequest — budget mode, bid, schedule, event, URL ta
     const { nodes, edges } = graph();
     Object.assign(dataOf(nodes, 'c'), { budgetMode: 'cbo', campaignBudgetAmount: null });
     expect(refusal(() => build(nodes, edges)).issues).toContain(
-      'Easy Fit | Summer: uses campaign budget (CBO) and needs campaign_daily_budget_minor_units',
+      'Marca Uno | Summer: uses campaign budget (CBO) and needs campaign_daily_budget_minor_units',
     );
   });
 });

@@ -4,7 +4,7 @@ import { getOptimizationMetricDefinition } from '@continuum/contracts';
 import { adsetTableRows, scoredEvents } from './adsetTableRows';
 import { readBody } from './news/realBodies.fixture';
 
-// Regression: on the live FORMULARIOS // TODOS portfolio (Easy Fit, 2026-10-12) the table read
+// Regression: on the live FORMULARIOS // TODOS portfolio (Marca Uno, 2026-10-12) the table read
 // "—" leads on every row beside a measured CPL, while the hero said 59 leads. The leads came
 // from the account snapshot read, which lists ACTIVE ad sets only — the portfolio's ad sets
 // were not in it, so no row joined. The count now comes from the engine interval the cost

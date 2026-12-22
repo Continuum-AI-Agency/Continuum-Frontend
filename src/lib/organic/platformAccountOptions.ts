@@ -50,7 +50,7 @@ type DeriveInput = {
 
 // A summary bucket can hold assets that cannot receive a post (Facebook and LinkedIn share theirs
 // with the platform's ad accounts). Only these asset types can — the same ones the Backend token
-// resolvers sign with. Pink Elephant, 2026-10-14: "Moisés Avendaño" (an ad account) sorted ahead
+// resolvers sign with. Marca Rosa, 2026-10-14: "Persona Tres" (an ad account) sorted ahead
 // of the brand's Page and became the Facebook default. LinkedIn posts as a company Page or as the
 // connecting member's own profile, so it takes both.
 const LINKEDIN_MEMBER_ASSET_TYPE = 'linkedin_member';

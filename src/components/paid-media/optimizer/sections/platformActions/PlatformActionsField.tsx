@@ -10,7 +10,7 @@ import { useUiErrorSentence } from '@/i18n/errors';
 // portfolio until they are enabled there.
 //
 // An EMPTY list is an operator's decision, not a client's: it is how a read-only account is
-// held (Vivo 47's Google account, 20261014220000, decision 14). So a row stored empty shows
+// held (Agencia Demo's Google account, 20261014220000, decision 14). So a row stored empty shows
 // locked, and the control never saves an empty list itself. The write switch (apply_enabled)
 // stays the gate either way; the set RPC itself accepts any member's list.
 

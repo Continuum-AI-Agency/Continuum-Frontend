@@ -239,7 +239,7 @@ test('admin header spans the panel and the directory fits above the fold', async
 //
 // #276 can only be settled with COMPUTED WIDTHS: `truncate` keeps the full string in
 // textContent and clips it in pixels, so any DOM-text assertion passes while the user
-// still reads `eviechamps123's Brand — eviechamps123@…`. Every label element here is
+// still reads `usuario123's Brand — usuario123@…`. Every label element here is
 // therefore measured (`scrollWidth <= clientWidth`), in a real Chromium, on the real
 // /admin page, against a real `list_brands` response from the real edge function.
 //
@@ -259,8 +259,8 @@ const PICKER_MARKER = `bench-picker-${crypto.randomUUID().slice(0, 8)}`;
 
 // The brand the #278 reporter searched for, named EXACTLY as production stores it. The
 // four queries below are the record's own DoD.
-const VIVO_BRAND_NAME = 'VIVO 47 Center';
-const VIVO_QUERIES = ['VIVO 47 center', 'vivo47', 'Vivo 47', '47 center'];
+const AGENCIA_BRAND_NAME = 'AGENCIA DEMO Center';
+const AGENCIA_QUERIES = ['AGENCIA DEMO center', 'agenciademo', 'Agencia Demo', 'demo center'];
 
 // Enough same-token brands that the matches cannot fit the list's max height, so
 // "scrolls to every match" is a measurement and not an assumption.
@@ -292,11 +292,11 @@ async function createLocalAdminUser(supabase: SupabaseClient, email: string): Pr
  */
 async function purgeSeededBrands(supabase: SupabaseClient): Promise<void> {
   // Two selects rather than one `.or(...)`: a PostgREST `or` value containing spaces has
-  // to be quoted, and an unquoted "VIVO 47 Center" silently matches nothing — which is
+  // to be quoted, and an unquoted "AGENCIA DEMO Center" silently matches nothing — which is
   // how fifteen seeded brands survived a run that reported a clean teardown.
   const brands = supabase.schema('brand_profiles').from('brand_profiles');
   const [exact, prefixed] = await Promise.all([
-    brands.select('id').eq('brand_name', VIVO_BRAND_NAME),
+    brands.select('id').eq('brand_name', AGENCIA_BRAND_NAME),
     brands.select('id').like('brand_name', 'bench-picker-%'),
   ]);
   const ids = [...(exact.data ?? []), ...(prefixed.data ?? [])].map(
@@ -387,15 +387,15 @@ test('admin brand picker shows every match in full and scrolls to the rest', asy
     // One round trip: fifteen sequential inserts against the local stack under load are
     // slower than the whole browser half of this test.
     const names = [
-      VIVO_BRAND_NAME,
-      `${PICKER_MARKER} eviechamps123's Brand`,
+      AGENCIA_BRAND_NAME,
+      `${PICKER_MARKER} usuario123's Brand`,
       ...Array.from(
         { length: FILLER_BRAND_COUNT },
         (_unused, index) => `${PICKER_MARKER} Centro Comercial ${index}`,
       ),
     ];
     // Self-healing: a run killed by a timeout leaves its rows behind, and a leftover
-    // "VIVO 47 Center" would make the #278 assertion count two of the same brand.
+    // "AGENCIA DEMO Center" would make the #278 assertion count two of the same brand.
     await purgeSeededBrands(supabase);
 
     const { data: seeded, error: seedError } = await supabase
@@ -424,7 +424,7 @@ test('admin brand picker shows every match in full and scrolls to the rest', asy
         // NOT `options.first()`: the picker always renders the synthetic "Global workflow
         // library" row, so one visible option is exactly what a failed fetch looks like.
         // Wait for a real seeded brand instead.
-        await expect(options.filter({ hasText: VIVO_BRAND_NAME }).first()).toBeVisible({
+        await expect(options.filter({ hasText: AGENCIA_BRAND_NAME }).first()).toBeVisible({
           timeout: 20_000,
         });
         break;
@@ -434,10 +434,10 @@ test('admin brand picker shows every match in full and scrolls to the rest', asy
     }
 
     // ---- #278: the four DoD queries against the real picker ------------------
-    for (const query of VIVO_QUERIES) {
+    for (const query of AGENCIA_QUERIES) {
       await searchBox.fill(query);
-      const match = options.filter({ hasText: VIVO_BRAND_NAME });
-      await expect(match.first(), `#278: "${query}" must find ${VIVO_BRAND_NAME}`).toBeVisible();
+      const match = options.filter({ hasText: AGENCIA_BRAND_NAME });
+      await expect(match.first(), `#278: "${query}" must find ${AGENCIA_BRAND_NAME}`).toBeVisible();
       await expect(page.getByText('No brands found.')).toBeHidden();
     }
 
@@ -471,7 +471,7 @@ test('admin brand picker shows every match in full and scrolls to the rest', asy
       const line = document.createElement('span');
       line.style.cssText =
         'display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
-      line.textContent = "eviechamps123's Brand — eviechamps123@extremely-long-provider.test";
+      line.textContent = "usuario123's Brand — usuario123@extremely-long-provider.test";
       probe.appendChild(line);
       document.body.appendChild(probe);
     });
@@ -503,7 +503,7 @@ test('admin brand picker shows every match in full and scrolls to the rest', asy
     ).toEqual([]);
 
     console.log(
-      `[brand-picker] ${rowCount} matches rendered · list ${metrics.scrollHeight}px in a ${metrics.clientHeight}px viewport · 0 clipped labels · ${VIVO_QUERIES.length}/${VIVO_QUERIES.length} #278 queries found "${VIVO_BRAND_NAME}"`,
+      `[brand-picker] ${rowCount} matches rendered · list ${metrics.scrollHeight}px in a ${metrics.clientHeight}px viewport · 0 clipped labels · ${AGENCIA_QUERIES.length}/${AGENCIA_QUERIES.length} #278 queries found "${AGENCIA_BRAND_NAME}"`,
     );
   } finally {
     if (seededBrandIds.length > 0) await purgeSeededBrands(supabase);

@@ -24,16 +24,16 @@ import {
 // READ ONLY: navigation, tab switches and opening a post's quick look; nothing publishes,
 // deletes, signs a new render or saves.
 
-const VIVO_OWNER = 'mercadotecniavivo@gmail.com';
+const AGENCIA_OWNER = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
 const DUANE = 'duane@continuumai.agency';
-const HOME_VIVO47 = '6a49e1a8-0ee8-4101-bed7-1bdc8fd5e088';
+const HOME_AGENCIADEMO = process.env.E2E_LIVE_BRAND_B_ALT ?? '00000000-0000-4000-8000-0000000c1e04';
 const SUPABASE_BRAND = '0f4a3c4b-03e4-4ed4-8805-5516ba199ec1';
 /** fce7e8f8 (the 10-27 room) is deleted and 99c6ecf0's room row now belongs to another brand;
- *  Workspace 2 is Home | Vivo47's one live room, with 4-up generator nodes. */
+ *  Workspace 2 is Home | AgenciaDemo's one live room, with 4-up generator nodes. */
 const ROOM_4UP = 'a44dc306-1748-4b46-94a4-7525341f0f48';
-/** The saved veo-3.1 nodes: the room row is Easy Fit 2026's, its session row Home | Vivo47's. */
+/** The saved veo-3.1 nodes: the room row is Marca Uno 2026's, its session row Home | AgenciaDemo's. */
 const ROOM_VEO = 'f30e0294-bf9e-41c6-bb54-5d9ad58b4e18';
-const EASYFIT_2026 = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
+const MARCAUNO_2026 = process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01';
 
 test('laneE:rerun-1027 — the hops production stalled on', async ({ browser }) => {
   test.setTimeout(2_400_000);
@@ -42,14 +42,14 @@ test('laneE:rerun-1027 — the hops production stalled on', async ({ browser }) 
   const obs = new Observations('rerun-1027');
   try {
     // 1. Brand Spy — Facebook organic feed, paid cards.
-    const vivo = await identityFor(VIVO_OWNER);
+    const agencia = await identityFor(AGENCIA_OWNER);
     for (const cell of [
       { viewport: { width: 1440, height: 900 }, theme: 'light' as const },
       { viewport: { width: 390, height: 844 }, theme: 'dark' as const },
     ]) {
       const name = `spy@${cell.viewport.width}-${cell.theme}`;
       progress(`rerun ${name}`);
-      const opened = await openAs(browser, vivo, HOME_VIVO47, cell.viewport, cell.theme);
+      const opened = await openAs(browser, agencia, HOME_AGENCIADEMO, cell.viewport, cell.theme);
       const { page } = opened;
       try {
         await page.goto('/competitor-spy', { waitUntil: 'domcontentloaded' });
@@ -211,12 +211,18 @@ test('laneE:rerun-1027 — the hops production stalled on', async ({ browser }) 
 
     // 3. Studio canvas rooms: the 4-up re-sign room and the saved Veo node.
     for (const room of [
-      { key: '4up', id: ROOM_4UP, brand: HOME_VIVO47, nodes: 16 },
-      { key: 'veo', id: ROOM_VEO, brand: EASYFIT_2026, nodes: 46 },
+      { key: '4up', id: ROOM_4UP, brand: HOME_AGENCIADEMO, nodes: 16 },
+      { key: 'veo', id: ROOM_VEO, brand: MARCAUNO_2026, nodes: 46 },
     ]) {
       const name = `studio-${room.key}@1440-light`;
       progress(`rerun ${name}`);
-      const opened = await openAs(browser, vivo, room.brand, { width: 1440, height: 900 }, 'light');
+      const opened = await openAs(
+        browser,
+        agencia,
+        room.brand,
+        { width: 1440, height: 900 },
+        'light',
+      );
       const { page } = opened;
       const signs: string[] = [];
       page.on('response', async (response: Response) => {
@@ -298,7 +304,13 @@ test('laneE:rerun-1027 — the hops production stalled on', async ({ browser }) 
     {
       const name = 'library@390-dark';
       progress(`rerun ${name}`);
-      const opened = await openAs(browser, vivo, HOME_VIVO47, { width: 390, height: 844 }, 'dark');
+      const opened = await openAs(
+        browser,
+        agencia,
+        HOME_AGENCIADEMO,
+        { width: 390, height: 844 },
+        'dark',
+      );
       const { page } = opened;
       try {
         const t0 = Date.now();

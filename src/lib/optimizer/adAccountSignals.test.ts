@@ -9,7 +9,7 @@ import {
   PortfolioListItemSchema,
   readAdAccount,
 } from '@continuum/contracts';
-import vivoRecorded from '@/components/paid-media/optimizer/sections/platforms/__fixtures__/google-vivo47-paid-media-metrics.json';
+import agenciaRecorded from '@/components/paid-media/optimizer/sections/platforms/__fixtures__/google-agenciademo-paid-media-metrics.json';
 import {
   adAccountSignalsFrom,
   figureIn,
@@ -29,7 +29,7 @@ import {
 // optimizer_get_account_platform_metrics('d7'). Trimmed to what the mappers read (checklists
 // emptied, negative lists cut to one term), every figure as production returned it.
 const REAL = {
-  vivo: [
+  agencia: [
     {
       id: 'platform_signal:0451585f-471c-4930-a88b-',
       detector: 'post_click',
@@ -41,14 +41,14 @@ const REAL = {
       evidence: { rule: 'acct_quality_score_by_service', severity: 'medium' },
       platform_card: {
         bars: [
-          { label: 'Vivo 47', share: 0.72, value: 14441.76, flagged: true, target_share: null },
+          { label: 'Agencia Demo', share: 0.72, value: 14441.76, flagged: true, target_share: null },
           { label: 'Acuática', share: 0.28, value: 5501.49, flagged: true, target_share: null },
         ],
         idea: 'quality_score_by_service',
         unit: 'money',
         facts: [
           {
-            label: 'Vivo 47',
+            label: 'Agencia Demo',
             value: '"Entrenamiento funcional" QS 1, "Gym cerca de mi" QS 2 · $14,442 MXN',
           },
           { label: 'Acuática', value: '"Clases de natación cerca de mi" QS 2 · $5,501 MXN' },
@@ -89,7 +89,7 @@ const REAL = {
             label: 'Not cost per lead',
             value: '85% of the conversions Google reports are visits or attention events',
           },
-          { label: 'Brand terms (inferred)', value: 'vivo 47, vivo47' },
+          { label: 'Brand terms (inferred)', value: 'agencia demo, agenciademo' },
         ],
         blocked: null,
         variant: 'google_account_finding',
@@ -108,26 +108,26 @@ const REAL = {
       impact_per_day: 0,
       impact_class: 'deferred',
       impact_basis:
-        '"www.vivo47.com.mx - GA4 (web) consulta_membresias", "www.vivo47.com.mx - GA4 (web) contacto" are leads that are not primary, while Google bids toward "Lead formulario web". All 5 conversion actions carry the same value, so Google cannot te',
+        '"www.demo.example - GA4 (web) consulta_membresias", "www.demo.example - GA4 (web) contacto" are leads that are not primary, while Google bids toward "Lead formulario web". All 5 conversion actions carry the same value, so Google cannot te',
       evidence: { rule: 'acct_conversion_value_map', severity: 'medium' },
       platform_card: {
         bars: [
           {
-            label: 'www.vivo47.com.mx - GA4 (web) user_engagement',
+            label: 'www.demo.example - GA4 (web) user_engagement',
             share: 0.85,
             value: 3469.78,
             flagged: true,
             target_share: null,
           },
           {
-            label: 'www.vivo47.com.mx - GA4 (web) consulta_membresias',
+            label: 'www.demo.example - GA4 (web) consulta_membresias',
             share: 0.12,
             value: 494.93,
             flagged: true,
             target_share: null,
           },
           {
-            label: 'www.vivo47.com.mx - GA4 (web) contacto',
+            label: 'www.demo.example - GA4 (web) contacto',
             share: 0.01,
             value: 48.62,
             flagged: true,
@@ -153,14 +153,14 @@ const REAL = {
         facts: [
           { label: 'Primary today', value: 'Lead formulario web' },
           {
-            label: 'www.vivo47.com.mx - GA4 (web) user_engagement',
+            label: 'www.demo.example - GA4 (web) user_engagement',
             value: '3470 · secondary · value 1',
           },
           {
-            label: 'www.vivo47.com.mx - GA4 (web) consulta_membresias',
+            label: 'www.demo.example - GA4 (web) consulta_membresias',
             value: '495 · secondary · value 1',
           },
-          { label: 'www.vivo47.com.mx - GA4 (web) contacto', value: '49 · secondary · value 1' },
+          { label: 'www.demo.example - GA4 (web) contacto', value: '49 · secondary · value 1' },
           { label: 'Lead formulario web', value: '45 · primary · value 1' },
           { label: '(Evento de Google Analytics file_download)', value: '3 · secondary · value 1' },
         ],
@@ -202,7 +202,7 @@ const REAL = {
       impact_per_day: 0,
       impact_class: 'deferred',
       impact_basis:
-        '85% of the 4051 conversions Google reports are visits or attention events ("www.vivo47.com.mx - GA4 (web) user_engagement") marked primary. Only 592 are leads or sales. Google bids toward what is primary, so it is buying visits. Our own rea',
+        '85% of the 4051 conversions Google reports are visits or attention events ("www.demo.example - GA4 (web) user_engagement") marked primary. Only 592 are leads or sales. Google bids toward what is primary, so it is buying visits. Our own rea',
       evidence: { rule: 'acct_inflated_primary_conversion', severity: 'high' },
       platform_card: {
         bars: [
@@ -247,7 +247,7 @@ const REAL = {
       impact_per_day: 0,
       impact_class: 'deferred',
       impact_basis:
-        "VIVO 47-EKATAR loses 75% of its impressions to budget, but the account's primary conversion counts visits: a bigger budget today buys more visits, not more leads. The raise waits until the conversion is fixed.",
+        "AGENCIA DEMO-EKATAR loses 75% of its impressions to budget, but the account's primary conversion counts visits: a bigger budget today buys more visits, not more leads. The raise waits until the conversion is fixed.",
       evidence: { rule: 'acct_capped_budget_locked', severity: 'medium' },
       platform_card: {
         bars: [
@@ -267,12 +267,12 @@ const REAL = {
         headline: '75% lost to budget — raise only after fixing the conversion',
         checklist: [],
         window_days: 30,
-        campaign_name: 'VIVO 47-EKATAR',
+        campaign_name: 'AGENCIA DEMO-EKATAR',
         recommend_only: false,
       },
     },
   ],
-  easyfitG: [
+  marcaunoG: [
     {
       id: 'platform_signal:09956f3b-b340-4714-9c0d-',
       detector: 'dead_tail',
@@ -322,7 +322,7 @@ const REAL = {
       impact_per_day: 0,
       impact_class: 'deferred',
       impact_basis:
-        'Search | Octubre | Easy Fit is ELIGIBLE with $350 MXN/day of budget and showed no ad for 7 days. Google says: SERVING_STATUS_SUSPENDED. Fix it in Google Ads; nothing here changes it.',
+        'Search | Octubre | Marca Uno is ELIGIBLE with $350 MXN/day of budget and showed no ad for 7 days. Google says: SERVING_STATUS_SUSPENDED. Fix it in Google Ads; nothing here changes it.',
       evidence: { rule: 'G12', severity: 'high' },
       platform_card: {
         reasons: ['SERVING_STATUS_SUSPENDED'],
@@ -331,7 +331,7 @@ const REAL = {
         dark_days: 7,
         dark_since: '2026-10-26',
         account_wide: false,
-        campaign_name: 'Search | Octubre | Easy Fit',
+        campaign_name: 'Search | Octubre | Marca Uno',
         budget_per_day: 350,
         disapproved_ads: 0,
       },
@@ -485,13 +485,13 @@ const REAL = {
       impact_per_day: 0,
       impact_class: 'deferred',
       impact_basis:
-        'PMax | Octubre | Easy Fit | Leads in PMax | Octubre | Easy Fit | Leads has AVERAGE ad strength and is missing 2 portrait marketing images, 1 youtube video (vertical), 1 youtube video (square).',
+        'PMax | Octubre | Marca Uno | Leads in PMax | Octubre | Marca Uno | Leads has AVERAGE ad strength and is missing 2 portrait marketing images, 1 youtube video (vertical), 1 youtube video (square).',
       evidence: { rule: 'G18_pmax_coverage', severity: 'low' },
       platform_card: {
         variant: 'google_pmax_asset_group',
         asset_groups: [
           {
-            name: 'PMax | Octubre | Easy Fit | Leads',
+            name: 'PMax | Octubre | Marca Uno | Leads',
             missing: [
               '2 portrait marketing images',
               '1 youtube video (vertical)',
@@ -500,7 +500,7 @@ const REAL = {
             ad_strength: 'AVERAGE',
           },
         ],
-        campaign_name: 'PMax | Octubre | Easy Fit | Leads',
+        campaign_name: 'PMax | Octubre | Marca Uno | Leads',
       },
     },
   ],
@@ -543,7 +543,7 @@ const REAL = {
         best_assets: [],
         window_days: 30,
         ad_group_name: 'ISO/IEC 22301: Business Continuity',
-        campaign_name: 'Cursos-pink-elephant-2025',
+        campaign_name: 'Cursos-marca-rosa-2025',
       },
     },
     {
@@ -659,7 +659,7 @@ const REAL = {
       portfolio_ids: ['e4db2796-0cc9-4582-9c1d-b9a60ec2f3ed'],
       impact_per_day: 0,
       impact_class: 'deferred',
-      impact_basis: 'Cursos-pink-elephant-2025 has no results in the last 7 days to price.',
+      impact_basis: 'Cursos-marca-rosa-2025 has no results in the last 7 days to price.',
       evidence: { rule: 'G03', severity: 'low' },
       platform_card: {
         variant: 'google_budget_limited',
@@ -667,7 +667,7 @@ const REAL = {
         projection: null,
         days_limited: null,
         result_label: 'purchases',
-        campaign_name: 'Cursos-pink-elephant-2025',
+        campaign_name: 'Cursos-marca-rosa-2025',
         budget_per_day: 200,
         cost_per_result: null,
         proposed_budget_per_day: null,
@@ -762,11 +762,11 @@ const REAL = {
     },
   ],
   portfolios: {
-    vivo: [
+    agencia: [
       {
         id: 'e642c737-ddde-4622-af8f-4b5622da98d0',
-        name: 'Test 1 — Google Ads (Vivo 47)',
-        ad_account_id: '3710693645',
+        name: 'Test 1 — Google Ads (Agencia Demo)',
+        ad_account_id: '7000001002',
         objective: 'lead',
         level: 'campaign',
         mode: 'balanced',
@@ -794,11 +794,11 @@ const REAL = {
         target_metric: null,
       },
     ],
-    easyfitG: [
+    marcaunoG: [
       {
         id: 'b9cebbcf-2832-440a-b326-3af20c19be37',
         name: 'Leads // Google Ads only',
-        ad_account_id: '5251780631',
+        ad_account_id: '7000001004',
         objective: 'lead',
         level: 'campaign',
         mode: 'efficiency',
@@ -827,8 +827,8 @@ const REAL = {
       },
       {
         id: '5aaf5931-7407-4940-aab6-52e914bced45',
-        name: 'Test — Google Ads (Easy Fit)',
-        ad_account_id: '5251780631',
+        name: 'Test — Google Ads (Marca Uno)',
+        ad_account_id: '7000001004',
         objective: 'lead',
         level: 'campaign',
         mode: 'balanced',
@@ -860,7 +860,7 @@ const REAL = {
       {
         id: 'e4db2796-0cc9-4582-9c1d-b9a60ec2f3ed',
         name: 'Evento Webinar 29 Octubre',
-        ad_account_id: '6619636193',
+        ad_account_id: '7000001005',
         objective: 'purchase',
         level: 'campaign',
         mode: 'balanced',
@@ -888,11 +888,11 @@ const REAL = {
         target_metric: null,
       },
     ],
-    easyfitM: [
+    marcaunoM: [
       {
         id: '94ca5d79-77cd-4973-9d9d-4ae55ccd7ec4',
         name: 'Leads // Google Ads only',
-        ad_account_id: 'act_521903353286118',
+        ad_account_id: 'act_700000000001009',
         objective: 'lead',
         level: 'adset',
         mode: 'balanced',
@@ -922,7 +922,7 @@ const REAL = {
       {
         id: '0fd6f383-6a70-4ce1-baf8-c869bc5d4aec',
         name: 'Conversaciones Whatsapp',
-        ad_account_id: 'act_521903353286118',
+        ad_account_id: 'act_700000000001009',
         objective: 'conversations',
         level: 'adset',
         mode: 'efficiency',
@@ -952,7 +952,7 @@ const REAL = {
       {
         id: 'ec956b3d-c9b1-48ea-b55b-bda303e68f79',
         name: 'Tours Programados - Octubre',
-        ad_account_id: 'act_521903353286118',
+        ad_account_id: 'act_700000000001009',
         objective: 'purchase',
         level: 'adset',
         mode: 'balanced',
@@ -982,10 +982,10 @@ const REAL = {
     ],
   },
   metrics: {
-    easyfitG: {
+    marcaunoG: {
       window: { label: 'd7', since: '2026-10-25', until: '2026-10-31', ends_yesterday: false },
       read_at: '2026-11-02T19:43:05.779080Z',
-      brand_id: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
+      brand_id: '00000000-0000-4000-8000-0000000c1e01',
       autopilot: { on: 0, total: 2 },
       portfolios: { counted: 0, excluded: [] },
       prior_window: {
@@ -1013,15 +1013,15 @@ const REAL = {
         {
           spend: null,
           accounts: [
-            { currency: 'USD', ingested: false, account_id: '1230084535936402' },
-            { currency: 'USD', ingested: false, account_id: '1277692437548208' },
-            { currency: 'USD', ingested: false, account_id: '1317403313414407' },
-            { currency: 'USD', ingested: false, account_id: '1472300554278005' },
-            { currency: 'MXN', ingested: false, account_id: '1474284901098956' },
-            { currency: 'MXN', ingested: false, account_id: '521903353286118' },
-            { currency: 'USD', ingested: false, account_id: '719747577886315' },
-            { currency: 'MXN', ingested: false, account_id: '788361201542233' },
-            { currency: 'USD', ingested: false, account_id: '905635138680924' },
+            { currency: 'USD', ingested: false, account_id: '7000000000001005' },
+            { currency: 'USD', ingested: false, account_id: '7000000000001007' },
+            { currency: 'USD', ingested: false, account_id: '7000000000001009' },
+            { currency: 'USD', ingested: false, account_id: '7000000000001011' },
+            { currency: 'MXN', ingested: false, account_id: '7000000000001012' },
+            { currency: 'MXN', ingested: false, account_id: '700000000001009' },
+            { currency: 'USD', ingested: false, account_id: '700000000001010' },
+            { currency: 'MXN', ingested: false, account_id: '700000000001011' },
+            { currency: 'USD', ingested: false, account_id: '700000000001012' },
           ],
           coverage: 'portfolios',
           currency: null,
@@ -1035,7 +1035,7 @@ const REAL = {
         },
         {
           spend: 29.094547,
-          accounts: [{ currency: 'MXN', ingested: true, account_id: '5251780631' }],
+          accounts: [{ currency: 'MXN', ingested: true, account_id: '7000001004' }],
           coverage: 'account',
           currency: 'MXN',
           platform: 'google_ads',
@@ -1070,10 +1070,10 @@ const REAL = {
         },
       ],
     },
-    easyfitM: {
+    marcaunoM: {
       window: { label: 'd7', since: '2026-10-26', until: '2026-11-01', ends_yesterday: false },
       read_at: '2026-11-02T19:43:09.786494Z',
-      brand_id: '148583e0-5538-462b-8d3a-acd25b80344e',
+      brand_id: '00000000-0000-4000-8000-0000000c1e02',
       autopilot: { on: 2, total: 3 },
       portfolios: {
         counted: 2,
@@ -1112,10 +1112,10 @@ const REAL = {
         {
           spend: 24543.57,
           accounts: [
-            { currency: 'USD', ingested: false, account_id: '1296885445611472' },
-            { currency: 'USD', ingested: false, account_id: '1472300554278005' },
-            { currency: 'MXN', ingested: false, account_id: '1474284901098956' },
-            { currency: 'MXN', ingested: true, account_id: '521903353286118' },
+            { currency: 'USD', ingested: false, account_id: '7000000000001008' },
+            { currency: 'USD', ingested: false, account_id: '7000000000001011' },
+            { currency: 'MXN', ingested: false, account_id: '7000000000001012' },
+            { currency: 'MXN', ingested: true, account_id: '700000000001009' },
           ],
           coverage: 'portfolios',
           currency: 'MXN',
@@ -1146,7 +1146,7 @@ const REAL = {
         },
         {
           spend: 0,
-          accounts: [{ currency: 'MXN', ingested: true, account_id: '5251780631' }],
+          accounts: [{ currency: 'MXN', ingested: true, account_id: '7000001004' }],
           coverage: 'account',
           currency: 'MXN',
           platform: 'google_ads',
@@ -1209,10 +1209,10 @@ const portfolios = (rows: readonly unknown[]): PortfolioListItem[] =>
   rows.map((row) => PortfolioListItemSchema.parse(row));
 const idsOf = (rows: readonly PortfolioListItem[]) => new Set(rows.map((row) => row.id));
 
-const VIVO_PORTFOLIOS = portfolios(REAL.portfolios.vivo);
-const EASYFIT_GOOGLE_PORTFOLIOS = portfolios(REAL.portfolios.easyfitG);
+const AGENCIA_PORTFOLIOS = portfolios(REAL.portfolios.agencia);
+const MARCAUNO_GOOGLE_PORTFOLIOS = portfolios(REAL.portfolios.marcaunoG);
 const PINK_PORTFOLIOS = portfolios(REAL.portfolios.pink);
-const EASYFIT_META_PORTFOLIOS = portfolios(REAL.portfolios.easyfitM);
+const MARCAUNO_META_PORTFOLIOS = portfolios(REAL.portfolios.marcaunoM);
 
 describe('figureIn', () => {
   it('reads the first figure of a producer-worded value', () => {
@@ -1226,7 +1226,7 @@ describe('figureIn', () => {
 
 describe('portfolioSignalOf', () => {
   it('reads the plan every screen prints, the roster and the result kind', () => {
-    const [leads, conversations, tours] = EASYFIT_META_PORTFOLIOS.map((row) =>
+    const [leads, conversations, tours] = MARCAUNO_META_PORTFOLIOS.map((row) =>
       portfolioSignalOf(row, 'meta'),
     );
     // budget_source observed: the plan is what the last cycle conserved, not daily_total.
@@ -1254,7 +1254,7 @@ describe('portfolioSignalOf', () => {
       false,
     );
     expect(
-      portfolioSignalOf(EASYFIT_GOOGLE_PORTFOLIOS[0] as PortfolioListItem, 'google_ads'),
+      portfolioSignalOf(MARCAUNO_GOOGLE_PORTFOLIOS[0] as PortfolioListItem, 'google_ads'),
     ).toMatchObject({ dailyBudget: 670, goal: 99, pendingRecommendations: 12 });
   });
 });
@@ -1262,22 +1262,22 @@ describe('portfolioSignalOf', () => {
 describe('portfoliosOfAccount', () => {
   it('keeps a Meta account its own portfolios', () => {
     expect(
-      portfoliosOfAccount(EASYFIT_META_PORTFOLIOS, 'meta', 'act_521903353286118'),
+      portfoliosOfAccount(MARCAUNO_META_PORTFOLIOS, 'meta', 'act_700000000001009'),
     ).toHaveLength(3);
-    expect(portfoliosOfAccount(EASYFIT_META_PORTFOLIOS, 'meta', '521903353286118')).toHaveLength(3);
+    expect(portfoliosOfAccount(MARCAUNO_META_PORTFOLIOS, 'meta', '700000000001009')).toHaveLength(3);
     expect(
-      portfoliosOfAccount(EASYFIT_META_PORTFOLIOS, 'meta', 'act_1296885445611472'),
+      portfoliosOfAccount(MARCAUNO_META_PORTFOLIOS, 'meta', 'act_7000000000001008'),
     ).toHaveLength(0);
-    expect(portfoliosOfAccount(EASYFIT_META_PORTFOLIOS, 'google_ads', '5251780631')).toHaveLength(
+    expect(portfoliosOfAccount(MARCAUNO_META_PORTFOLIOS, 'google_ads', '7000001004')).toHaveLength(
       0,
     );
   });
 
   it('keeps every Google portfolio but one anchored to another customer', () => {
-    expect(portfoliosOfAccount(EASYFIT_GOOGLE_PORTFOLIOS, 'google_ads', '5251780631')).toHaveLength(
+    expect(portfoliosOfAccount(MARCAUNO_GOOGLE_PORTFOLIOS, 'google_ads', '7000001004')).toHaveLength(
       2,
     );
-    expect(portfoliosOfAccount(EASYFIT_GOOGLE_PORTFOLIOS, 'google_ads', '3710693645')).toHaveLength(
+    expect(portfoliosOfAccount(MARCAUNO_GOOGLE_PORTFOLIOS, 'google_ads', '7000001002')).toHaveLength(
       0,
     );
   });
@@ -1288,27 +1288,27 @@ describe('googleAccountOf', () => {
     const accounts = [
       {
         platform: 'meta_ads',
-        account_id: 'act_521903353286118',
-        name: 'Easyfit',
+        account_id: 'act_700000000001009',
+        name: 'Marcauno',
         status: null,
         currency: 'MXN',
       },
       {
         platform: 'google_ads',
-        account_id: '5251780631',
-        name: 'Easy Fit 2026',
+        account_id: '7000001004',
+        name: 'Marca Uno 2026',
         status: null,
         currency: null,
       },
     ];
-    expect(googleAccountOf(accounts)?.account_id).toBe('5251780631');
+    expect(googleAccountOf(accounts)?.account_id).toBe('7000001004');
     expect(googleAccountOf(accounts.slice(0, 1))).toBeNull();
   });
 });
 
 describe('googleFindingsFrom', () => {
-  it("takes Vivo 47's figures as the cards computed them", () => {
-    const findings = googleFindingsFrom(cards(REAL.vivo), idsOf(VIVO_PORTFOLIOS));
+  it("takes Agencia Demo's figures as the cards computed them", () => {
+    const findings = googleFindingsFrom(cards(REAL.agencia), idsOf(AGENCIA_PORTFOLIOS));
     expect(findings.inflated).toEqual({
       reported: 4051,
       attention: 3461,
@@ -1324,7 +1324,7 @@ describe('googleFindingsFrom', () => {
       nonBrandSpend: 11607.94,
     });
     expect(findings.budgetLost).toEqual([
-      { rule: 'V3', campaign: 'VIVO 47-EKATAR', lostToBudget: 0.75, budgetPerDay: 1179 },
+      { rule: 'V3', campaign: 'AGENCIA DEMO-EKATAR', lostToBudget: 0.75, budgetPerDay: 1179 },
     ]);
     expect(findings.lowQuality).toEqual({ spend: 19943.25, services: 2, keywordSpendShare: 0.6 });
     expect(findings.valueMap).toEqual({ actions: 5, flatValue: 1 });
@@ -1342,10 +1342,10 @@ describe('googleFindingsFrom', () => {
     expect(findings.cards.map((card) => card.rule)).toEqual(['V5', 'V2', 'E3', 'G12', 'V1', 'V3']);
   });
 
-  it("takes Easy Fit's suspension, its dark days and its competitor spend", () => {
-    const findings = googleFindingsFrom(cards(REAL.easyfitG), idsOf(EASYFIT_GOOGLE_PORTFOLIOS));
+  it("takes Marca Uno's suspension, its dark days and its competitor spend", () => {
+    const findings = googleFindingsFrom(cards(REAL.marcaunoG), idsOf(MARCAUNO_GOOGLE_PORTFOLIOS));
     expect(findings.delivery[0]).toMatchObject({
-      campaign: 'Search | Octubre | Easy Fit',
+      campaign: 'Search | Octubre | Marca Uno',
       suspended: true,
       darkDays: 7,
       darkSince: '2026-10-26',
@@ -1355,10 +1355,10 @@ describe('googleFindingsFrom', () => {
     expect(findings.competitorTerms?.spend).toBe(2150);
     expect(findings.lowQuality?.keywordSpendShare).toBe(0.29);
     expect(findings.valueMap).toEqual({ actions: 6, flatValue: 1 });
-    expect(findings.pmaxAssets).toEqual(['PMax | Octubre | Easy Fit | Leads']);
+    expect(findings.pmaxAssets).toEqual(['PMax | Octubre | Marca Uno | Leads']);
   });
 
-  it("takes Pink Elephant's funnel, off-intent terms, budget limits and winning ad", () => {
+  it("takes Marca Rosa's funnel, off-intent terms, budget limits and winning ad", () => {
     const findings = googleFindingsFrom(cards(REAL.pink), idsOf(PINK_PORTFOLIOS));
     expect(findings.leadToSale).toEqual({ leads: 11, sales: 1, salesValue: 737, roas: 0.08 });
     expect(findings.intentTerms).toMatchObject({ spend: 797, terms: 63, share: 0.21 });
@@ -1368,7 +1368,7 @@ describe('googleFindingsFrom', () => {
     });
     expect(findings.budgetLost.map((row) => [row.rule, row.campaign])).toEqual([
       ['G03', 'Eventos 2026'],
-      ['G03', 'Cursos-pink-elephant-2025'],
+      ['G03', 'Cursos-marca-rosa-2025'],
     ]);
     expect(findings.adWinner).toMatchObject({
       winner: 'Curso ISO 22301 Fundamentos',
@@ -1378,7 +1378,7 @@ describe('googleFindingsFrom', () => {
   });
 
   it("leaves out the cards of another account's portfolios", () => {
-    const findings = googleFindingsFrom(cards(REAL.vivo), new Set(['another-portfolio']));
+    const findings = googleFindingsFrom(cards(REAL.agencia), new Set(['another-portfolio']));
     expect(findings.cards).toHaveLength(0);
     expect(findings.inflated).toBeNull();
   });
@@ -1389,7 +1389,7 @@ describe('googleFindingsFrom', () => {
 });
 
 describe('metaFindingsFrom', () => {
-  it("reads Easy Fit Meta's idle portfolio from the account read", () => {
+  it("reads Marca Uno Meta's idle portfolio from the account read", () => {
     const findings = metaFindingsFrom({ candidates: cards(REAL.metaRead), guards: [] });
     expect(findings.deliveryCollapse).toEqual([
       {
@@ -1406,46 +1406,46 @@ describe('metaFindingsFrom', () => {
 describe('windowSignalFrom', () => {
   it("is the account's own when it is the one account the producer ingested", () => {
     const google = windowSignalFrom(
-      AccountPlatformMetricsSchema.parse(REAL.metrics.easyfitG),
+      AccountPlatformMetricsSchema.parse(REAL.metrics.marcaunoG),
       'google_ads',
-      '5251780631',
+      '7000001004',
     );
     expect(google.window).toMatchObject({ days: 7, spend: 29.094547 });
     expect(google.window?.kinds[0]).toMatchObject({ kind: 'leads', results: 1 });
     const meta = windowSignalFrom(
-      AccountPlatformMetricsSchema.parse(REAL.metrics.easyfitM),
+      AccountPlatformMetricsSchema.parse(REAL.metrics.marcaunoM),
       'meta',
-      'act_521903353286118',
+      'act_700000000001009',
     );
     expect(meta.window?.kinds.find((kind) => kind.kind === 'conversations')?.results).toBe(462);
   });
 
   it('says why when the producer cannot separate the account', () => {
     const other = windowSignalFrom(
-      AccountPlatformMetricsSchema.parse(REAL.metrics.easyfitM),
+      AccountPlatformMetricsSchema.parse(REAL.metrics.marcaunoM),
       'meta',
-      'act_1296885445611472',
+      'act_7000000000001008',
     );
     expect(other.window).toBeNull();
     expect(other.why).toBe(
-      'El Optimizer mide otra cuenta de esta plataforma (521903353286118), no esta.',
+      'El Optimizer mide otra cuenta de esta plataforma (700000000001009), no esta.',
     );
     const unread = windowSignalFrom(
-      AccountPlatformMetricsSchema.parse(REAL.metrics.easyfitG),
+      AccountPlatformMetricsSchema.parse(REAL.metrics.marcaunoG),
       'meta',
-      'act_521903353286118',
+      'act_700000000001009',
     );
     expect(unread.why).toContain('todavía no mide');
   });
 });
 
 describe('googleCampaignsFrom', () => {
-  it("folds Vivo 47's recorded top_campaigns into campaigns with their types", () => {
-    const read = GoogleTopCampaignsSchema.parse({ ...vivoRecorded.top_campaigns, currency: 'MXN' });
+  it("folds Agencia Demo's recorded top_campaigns into campaigns with their types", () => {
+    const read = GoogleTopCampaignsSchema.parse({ ...agenciaRecorded.top_campaigns, currency: 'MXN' });
     const signal = googleCampaignsFrom(read, 'leads');
     expect(signal.windowDays).toBe(30);
     expect(signal.campaigns[0]).toMatchObject({
-      name: 'VIVO 47-EKATAR',
+      name: 'AGENCIA DEMO-EKATAR',
       type: 'search',
       spend: 36997.0645,
       results: 26.0088,
@@ -1458,7 +1458,7 @@ describe('googleCampaignsFrom', () => {
 });
 
 describe('metaCampaignsFrom', () => {
-  // Easy Fit's branch campaigns as Meta reported them on 2026-10-31 (spend, impressions and
+  // Marca Uno's branch campaigns as Meta reported them on 2026-10-31 (spend, impressions and
   // conversations), one ad set each.
   const branch = (
     campaignName: string,
@@ -1500,9 +1500,9 @@ describe('metaCampaignsFrom', () => {
     const reading = readAdAccount(
       adAccountSignalsFrom({
         platform: 'meta',
-        accountId: 'act_521903353286118',
+        accountId: 'act_700000000001009',
         currency: 'MXN',
-        portfolios: EASYFIT_META_PORTFOLIOS,
+        portfolios: MARCAUNO_META_PORTFOLIOS,
         approvalRequired: false,
         metaRead: null,
         metaSnapshots: [
@@ -1523,35 +1523,35 @@ describe('metaCampaignsFrom', () => {
 
 describe('adAccountSignalsFrom → readAdAccount on the real rows', () => {
   it('reads the four real accounts with portfolios into their modes', () => {
-    const vivo = readAdAccount(
+    const agencia = readAdAccount(
       adAccountSignalsFrom({
         platform: 'google_ads',
-        accountId: '3710693645',
+        accountId: '7000001002',
         currency: 'MXN',
-        portfolios: VIVO_PORTFOLIOS,
+        portfolios: AGENCIA_PORTFOLIOS,
         approvalRequired: false,
-        googleCards: cards(REAL.vivo),
+        googleCards: cards(REAL.agencia),
       }),
     );
-    expect(vivo.mode).toBe('fix');
-    expect(vivo.result.count).toBe(592);
-    const easyFit = readAdAccount(
+    expect(agencia.mode).toBe('fix');
+    expect(agencia.result.count).toBe(592);
+    const marcaUno = readAdAccount(
       adAccountSignalsFrom({
         platform: 'google_ads',
-        accountId: '5251780631',
+        accountId: '7000001004',
         currency: 'MXN',
-        portfolios: EASYFIT_GOOGLE_PORTFOLIOS,
+        portfolios: MARCAUNO_GOOGLE_PORTFOLIOS,
         approvalRequired: false,
-        googleCards: cards(REAL.easyfitG),
-        metrics: AccountPlatformMetricsSchema.parse(REAL.metrics.easyfitG),
+        googleCards: cards(REAL.marcaunoG),
+        metrics: AccountPlatformMetricsSchema.parse(REAL.metrics.marcaunoG),
       }),
     );
-    expect(easyFit.mode).toBe('fix');
-    expect(easyFit.board[0]?.module).toBe('auction');
+    expect(marcaUno.mode).toBe('fix');
+    expect(marcaUno.board[0]?.module).toBe('auction');
     const pink = readAdAccount(
       adAccountSignalsFrom({
         platform: 'google_ads',
-        accountId: '6619636193',
+        accountId: '7000001005',
         currency: 'MXN',
         portfolios: PINK_PORTFOLIOS,
         approvalRequired: false,
@@ -1562,12 +1562,12 @@ describe('adAccountSignalsFrom → readAdAccount on the real rows', () => {
     const meta = readAdAccount(
       adAccountSignalsFrom({
         platform: 'meta',
-        accountId: 'act_521903353286118',
+        accountId: 'act_700000000001009',
         currency: 'MXN',
-        portfolios: EASYFIT_META_PORTFOLIOS,
+        portfolios: MARCAUNO_META_PORTFOLIOS,
         approvalRequired: false,
         metaRead: { candidates: cards(REAL.metaRead), guards: [] },
-        metrics: AccountPlatformMetricsSchema.parse(REAL.metrics.easyfitM),
+        metrics: AccountPlatformMetricsSchema.parse(REAL.metrics.marcaunoM),
       }),
     );
     expect(meta.mode).toBe('operate');
@@ -1575,20 +1575,20 @@ describe('adAccountSignalsFrom → readAdAccount on the real rows', () => {
   });
 
   it('reads an account with no portfolio as setting up, and says the window is not measured', () => {
-    const tangassi = readAdAccount(
+    const marcaazul = readAdAccount(
       adAccountSignalsFrom({
         platform: 'google_ads',
-        accountId: '9343596627',
+        accountId: '7000001006',
         currency: 'MXN',
         portfolios: [],
         approvalRequired: false,
         googleCards: [],
-        metrics: AccountPlatformMetricsSchema.parse(REAL.metrics.easyfitM),
+        metrics: AccountPlatformMetricsSchema.parse(REAL.metrics.marcaunoM),
       }),
     );
-    expect(tangassi.mode).toBe('setup');
-    expect(tangassi.missing?.[0]).toBe(
-      'El Optimizer mide otra cuenta de esta plataforma (5251780631), no esta.',
+    expect(marcaazul.mode).toBe('setup');
+    expect(marcaazul.missing?.[0]).toBe(
+      'El Optimizer mide otra cuenta de esta plataforma (7000001004), no esta.',
     );
   });
 });
@@ -1640,12 +1640,12 @@ type SpanishCard = {
 };
 
 const SPANISH: Record<string, SpanishCard> = {
-  'vivo:quality_score_by_service': {
+  'agencia:quality_score_by_service': {
     reason:
       '8 palabras clave con QS 3 o menos gastaron $19,943 MXN (60% del gasto en palabras clave) en 2 servicios, y todas llevan a la misma página. Un QS bajo sube el precio de cada clic; una página y un grupo de anuncios por servicio lo mejoran.',
     headline: '8 palabras clave con QS 3 o menos: $19,943 MXN, 60% del gasto en palabras clave',
   },
-  'vivo:brand_vs_nonbrand': {
+  'agencia:brand_vs_nonbrand': {
     reason:
       '51% del gasto en términos de búsqueda ($11,937 MXN) paga búsquedas de gente que escribió la marca, dentro de 2 campañas que también tienen que conseguir clientes nuevos. Las búsquedas de marca le quitan presupuesto a la captación de clientes nuevos.',
     headline: '51% del gasto en términos de búsqueda va a búsquedas de la marca',
@@ -1657,18 +1657,18 @@ const SPANISH: Record<string, SpanishCard> = {
     },
     bars: { Brand: 'Marca', 'Non-brand': 'No marca' },
   },
-  'vivo:conversion_value_map': {
+  'agencia:conversion_value_map': {
     // Over 240 characters: the card keeps a reason cut before "Las 5 acciones…", and the
     // headline still says it.
     reason:
-      '"www.vivo47.com.mx - GA4 (web) consulta_membresias", "www.vivo47.com.mx - GA4 (web) contacto" son acciones de lead que no son principales, mientras Google puja por "Lead formulario web". Las 5 acciones de conversión tienen el mismo valor, así que Google no distingue un contacto de un clic en el mapa.',
+      '"www.demo.example - GA4 (web) consulta_membresias", "www.demo.example - GA4 (web) contacto" son acciones de lead que no son principales, mientras Google puja por "Lead formulario web". Las 5 acciones de conversión tienen el mismo valor, así que Google no distingue un contacto de un clic en el mapa.',
     headline:
       '2 acciones de lead no son principales y las 5 acciones de conversión tienen el mismo valor',
     facts: { 'Primary today': 'Principales hoy' },
   },
-  'vivo:inflated_primary_conversion': {
+  'agencia:inflated_primary_conversion': {
     reason:
-      '85% de las 4051 conversiones que Google reporta son visitas o eventos de interacción de una acción marcada como principal ("www.vivo47.com.mx - GA4 (web) user_engagement"). Solo 592 son leads o ventas. Google puja por lo que está marcado como principal, así que está comprando visitas. Nuestras lecturas ya excluyen estos eventos, pero la puja de Google no.',
+      '85% de las 4051 conversiones que Google reporta son visitas o eventos de interacción de una acción marcada como principal ("www.demo.example - GA4 (web) user_engagement"). Solo 592 son leads o ventas. Google puja por lo que está marcado como principal, así que está comprando visitas. Nuestras lecturas ya excluyen estos eventos, pero la puja de Google no.',
     headline: 'La mayor parte de lo que Google cuenta como conversión es una visita',
     facts: {
       'Conversions Google reports': 'Conversiones que Google reporta',
@@ -1682,11 +1682,11 @@ const SPANISH: Record<string, SpanishCard> = {
       'Leads and sales': 'Leads y ventas',
     },
   },
-  'vivo:capped_budget_locked': {
+  'agencia:capped_budget_locked': {
     reason:
-      'VIVO 47-EKATAR pierde 75% de sus impresiones por presupuesto, pero la conversión principal de la cuenta registra visitas: más presupuesto hoy compra más visitas, no más leads. El aumento espera a que se corrija la conversión.',
+      'AGENCIA DEMO-EKATAR pierde 75% de sus impresiones por presupuesto, pero la conversión principal de la cuenta registra visitas: más presupuesto hoy compra más visitas, no más leads. El aumento espera a que se corrija la conversión.',
     headline:
-      'VIVO 47-EKATAR: 75% de las impresiones perdidas por presupuesto, con una conversión principal que registra visitas',
+      'AGENCIA DEMO-EKATAR: 75% de las impresiones perdidas por presupuesto, con una conversión principal que registra visitas',
     facts: {
       'Lost to budget': 'Perdido por presupuesto',
       Budget: 'Presupuesto',
@@ -1694,19 +1694,19 @@ const SPANISH: Record<string, SpanishCard> = {
     },
     bars: { Shown: 'Mostradas', 'Lost to budget': 'Perdidas por presupuesto' },
   },
-  'easyfitG:competitor_terms': {
+  'marcaunoG:competitor_terms': {
     reason:
       'Las búsquedas de otras marcas (smart fit, station 24, anytime fitness, planet fitness, total fitness, sports world, golds gym) gastaron $2,150 MXN sin ninguna conversión: quien busca a un competidor rara vez cambia por un anuncio.',
     headline: 'Búsquedas de competidores: $2,150 MXN y 0 conversiones',
     facts: COMPETITOR_FACTS_ES,
   },
-  'easyfitG:conversion_value_map': {
+  'marcaunoG:conversion_value_map': {
     reason:
       'Las 6 acciones de conversión tienen el mismo valor, así que Google no distingue un contacto de un clic en el mapa.',
     headline: 'Las 6 acciones de conversión tienen el mismo valor',
     facts: { 'Primary today': 'Principales hoy' },
   },
-  'easyfitG:continuity_calendar': {
+  'marcaunoG:continuity_calendar': {
     reason:
       'La cuenta no mostró anuncios durante 11 días después de haber empezado a mostrarlos (2026-10-15 → 2026-10-19, 2026-10-26 → 2026-10-31). Al promedio de sus días con anuncios, son unas 409.4 conversiones perdidas. Ninguna alerta avisó mientras ocurría.',
     headline: '11 días sin anuncios: 2026-10-15 → 2026-10-19, 2026-10-26 → 2026-10-31',
@@ -1718,7 +1718,7 @@ const SPANISH: Record<string, SpanishCard> = {
       'Still dark since': 'Sigue sin anuncios desde',
     },
   },
-  'easyfitG:quality_score_by_service': {
+  'marcaunoG:quality_score_by_service': {
     reason:
       '11 palabras clave con QS 3 o menos gastaron $4,323 MXN (29% del gasto en palabras clave) en 2 servicios. Un QS bajo sube el precio de cada clic; una página y un grupo de anuncios por servicio lo mejoran.',
     headline: '11 palabras clave con QS 3 o menos: $4,323 MXN, 29% del gasto en palabras clave',
@@ -1796,8 +1796,8 @@ function themesInSpanish(
 }
 
 const ACCOUNTS_ES = [
-  ['vivo', REAL.vivo, VIVO_PORTFOLIOS],
-  ['easyfitG', REAL.easyfitG, EASYFIT_GOOGLE_PORTFOLIOS],
+  ['agencia', REAL.agencia, AGENCIA_PORTFOLIOS],
+  ['marcaunoG', REAL.marcaunoG, MARCAUNO_GOOGLE_PORTFOLIOS],
   ['pink', REAL.pink, PINK_PORTFOLIOS],
 ] as const;
 
@@ -1810,7 +1810,7 @@ function finding(
   return accountCandidateSchema.parse({
     id: `platform_signal:${rule}`,
     detector: 'creative_supply',
-    portfolio_ids: [VIVO_PORTFOLIOS[0]?.id],
+    portfolio_ids: [AGENCIA_PORTFOLIOS[0]?.id],
     impact_per_day: 0,
     impact_class: 'deferred',
     impact_basis: body.reason.slice(0, 240),
@@ -1843,7 +1843,7 @@ describe('the same cards in Spanish (decision 3)', () => {
   it('reads the value map from the headline when the reason is cut before it', () => {
     // A longer list of action names pushes "Las 5 acciones…" past the 240 characters the card
     // keeps; the headline still says it.
-    const cut = inSpanish('vivo', REAL.vivo).map((candidate) =>
+    const cut = inSpanish('agencia', REAL.agencia).map((candidate) =>
       candidate.platform_card?.variant === 'google_account_finding' &&
       candidate.platform_card.idea === 'conversion_value_map'
         ? { ...candidate, impact_basis: candidate.impact_basis.slice(0, 180) }
@@ -1855,7 +1855,7 @@ describe('the same cards in Spanish (decision 3)', () => {
         candidate.platform_card.idea === 'conversion_value_map',
     );
     expect(valueMap?.impact_basis).not.toContain('acciones de conversión tienen el mismo valor');
-    expect(googleFindingsFrom(cut, idsOf(VIVO_PORTFOLIOS)).valueMap).toEqual({
+    expect(googleFindingsFrom(cut, idsOf(AGENCIA_PORTFOLIOS)).valueMap).toEqual({
       actions: 5,
       flatValue: 1,
     });
@@ -1863,7 +1863,7 @@ describe('the same cards in Spanish (decision 3)', () => {
 
   it('reads a dark run still going in either language', () => {
     const still = (label: string) =>
-      cards(REAL.easyfitG).map((candidate) => {
+      cards(REAL.marcaunoG).map((candidate) => {
         const card = candidate.platform_card;
         if (card?.variant !== 'google_account_finding' || card.idea !== 'continuity_calendar')
           return candidate;
@@ -1873,7 +1873,7 @@ describe('the same cards in Spanish (decision 3)', () => {
         return { ...candidate, platform_card: { ...card, facts } };
       });
     for (const label of ['Still dark since', 'Sigue sin anuncios desde']) {
-      expect(googleFindingsFrom(still(label), idsOf(EASYFIT_GOOGLE_PORTFOLIOS)).darkRun).toEqual({
+      expect(googleFindingsFrom(still(label), idsOf(MARCAUNO_GOOGLE_PORTFOLIOS)).darkRun).toEqual({
         darkDays: 11,
         ongoing: true,
         latestSince: '2026-10-26',
@@ -1881,7 +1881,7 @@ describe('the same cards in Spanish (decision 3)', () => {
     }
   });
 
-  it('reads a Performance Max to rescue in either language (Vivo 47, 2026-10-31)', () => {
+  it('reads a Performance Max to rescue in either language (Agencia Demo, 2026-10-31)', () => {
     const english = finding('pmax_rescue_or_pause', 'acct_pmax_rescue_or_pause', {
       reason:
         'SALES-PMAX-OCTUBRE costs $3,283 MXN per conversion against a target of $400 MXN; its asset groups rate AVERAGE and it loses 78% to rank. Rebuild its assets, or pause it and move its $450 MXN a day.',
@@ -1908,7 +1908,7 @@ describe('the same cards in Spanish (decision 3)', () => {
       ],
     });
     const read = (candidate: AccountCandidate) =>
-      googleFindingsFrom([candidate], idsOf(VIVO_PORTFOLIOS)).pmaxRescue;
+      googleFindingsFrom([candidate], idsOf(AGENCIA_PORTFOLIOS)).pmaxRescue;
     expect(read(english)).toEqual([
       { campaign: 'SALES-PMAX-OCTUBRE', costPerResult: 3283, target: 400, rankLost: 0.78 },
     ]);
@@ -1938,7 +1938,7 @@ describe('the same cards in Spanish (decision 3)', () => {
           portfolios,
           approvalRequired: false,
           googleCards: rows,
-          metrics: AccountPlatformMetricsSchema.parse(REAL.metrics.easyfitG),
+          metrics: AccountPlatformMetricsSchema.parse(REAL.metrics.marcaunoG),
         }),
       );
     for (const [account, rows, owned] of ACCOUNTS_ES) {

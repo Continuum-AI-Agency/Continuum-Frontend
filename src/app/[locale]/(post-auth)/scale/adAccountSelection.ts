@@ -2,7 +2,7 @@
 //
 // The server seed (resolveInitialMetaAdAccountId) takes the first ASSIGNED account, and
 // plugin_mcp.list_brand_ad_accounts orders by name — so a brand whose portfolios live on
-// "VIVO47 MKT" reopened on "Berna Pavón New" every reload and read "No portfolios on this
+// "AGENCIADEMO MKT" reopened on "Persona Dos New" every reload and read "No portfolios on this
 // ad account". The order here is: the person's own saved choice, then the account that
 // holds the brand's active portfolios (the one spending most through them first), then
 // the first candidate.

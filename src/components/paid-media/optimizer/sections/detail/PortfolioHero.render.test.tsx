@@ -251,7 +251,7 @@ describe('the day’s news is one row, highest impact on the left', () => {
     cta: { kind: 'queue_row' as const, target_id: id },
   });
 
-  /** Easy Fit, FORMULARIOS // TODOS, 2026-09-22: a pause hero, a second pause, a budget move. */
+  /** Marca Uno, FORMULARIOS // TODOS, 2026-09-22: a pause hero, a second pause, a budget move. */
   const threeCards = () =>
     view({
       brief: {

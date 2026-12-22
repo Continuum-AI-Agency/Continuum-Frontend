@@ -423,9 +423,9 @@ describe('AccountRead — platform-specific cards', () => {
     );
     expect(chips).toEqual(['google_ads']);
     expect(card.textContent).toContain('Budget');
-    expect(card.textContent).toContain('VIVO 47-EKATAR loses 28% of impressions to budget');
+    expect(card.textContent).toContain('AGENCIA DEMO-EKATAR loses 28% of impressions to budget');
     expect(getByTestId('account-card-action')).toBeTruthy();
-    expect(getByTestId('account-card-jaina').getAttribute('href')).toContain('VIVO%2047-EKATAR');
+    expect(getByTestId('account-card-jaina').getAttribute('href')).toContain('AGENCIA%20DEMO-EKATAR');
   });
 
   it('renders every variant from its row', () => {

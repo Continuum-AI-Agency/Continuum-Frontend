@@ -141,12 +141,12 @@ function signals(
 ): GoogleSignalsRead {
   return {
     scope: 'google_signals',
-    accountId: '3710693645',
+    accountId: '7000001002',
     timezone: 'America/Mexico_City',
     fetched_at: '2026-10-28T06:00:00Z',
     blocks,
     signals: {
-      account_id: '3710693645',
+      account_id: '7000001002',
       currency: 'MXN',
       window: { since: '2026-09-28', until: '2026-10-27' },
       google,

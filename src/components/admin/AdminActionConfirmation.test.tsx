@@ -44,7 +44,7 @@ describe('AdminActionConfirmation', () => {
       <AdminActionConfirmation
         open
         onOpenChange={openChange}
-        title="Set Easy Fit to Contract?"
+        title="Set Marca Uno to Contract?"
         description="Every product on, billed off Stripe."
         confirmLabel="Set Contract"
         onConfirm={confirm}

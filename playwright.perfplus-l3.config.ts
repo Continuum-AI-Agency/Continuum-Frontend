@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 import { benchBrowserChannel, loadProdSupabaseEnv } from './e2e/support/prodEnv';
 
 // The Performance+ campaign's data-truth lane on the screen (`perfplus:l3:ui:bench`, P2.2):
-// every figure the Optimizer, the Dashboard and the Home paid view print for Easy Fit, graded
+// every figure the Optimizer, the Dashboard and the Home paid view print for Marca Uno, graded
 // against the payload the page fetched and against the Meta truth fixture. Same harness as
 // playwright.perfplus.config.ts — prod Supabase pinned before the dev server spawns, one
 // headless browser, its own port and dist dir — on port 3114 (in the Backend CORS allowlist).

@@ -206,9 +206,9 @@ mock.module('@/hooks/useBrandIntegrations', () => ({
         accounts: [
           {
             integrationAccountId: 'google-1',
-            externalAccountId: '6619636193',
+            externalAccountId: '7000001005',
             alias: null,
-            name: '6619636193',
+            name: '7000001005',
             type: 'ads_customer',
           },
         ],
@@ -717,22 +717,22 @@ describe('JainaChatSurface integration', () => {
       expect((screen.getByTestId('prompt-submit') as HTMLButtonElement).disabled).toBe(false),
     );
     fireEvent.click(screen.getByRole('button', { name: /accounts: 1 of \d included/ }));
-    fireEvent.click(screen.getByRole('checkbox', { name: /661.*963.*6193/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /700.*000.*1005/ }));
     fireEvent.click(screen.getByTestId('prompt-submit'));
     await waitFor(() => expect(sendTurnMock).toHaveBeenCalledTimes(1));
     expect(sendTurnMock.mock.calls[0]?.[0]).toMatchObject({
       adAccountId: 'act-1',
-      adAccountIds: ['act-1', '6619636193'],
+      adAccountIds: ['act-1', '7000001005'],
       accounts: [
         { platform: 'meta', accountId: 'act-1' },
-        { platform: 'google_ads', accountId: '6619636193' },
+        { platform: 'google_ads', accountId: '7000001005' },
       ],
     });
   });
 
   it('sends a Google-only primary selection as Google Ads', async () => {
     global.fetch = emptyHistoryFetch();
-    render(React.cloneElement(surface, { adAccountId: '6619636193' }), {
+    render(React.cloneElement(surface, { adAccountId: '7000001005' }), {
       wrapper: withQueryClient,
     });
     await waitFor(() =>
@@ -741,8 +741,8 @@ describe('JainaChatSurface integration', () => {
     fireEvent.click(screen.getByTestId('prompt-submit'));
     await waitFor(() => expect(sendTurnMock).toHaveBeenCalledTimes(1));
     expect(sendTurnMock.mock.calls[0]?.[0]).toMatchObject({
-      adAccountId: '6619636193',
-      accounts: [{ platform: 'google_ads', accountId: '6619636193' }],
+      adAccountId: '7000001005',
+      accounts: [{ platform: 'google_ads', accountId: '7000001005' }],
     });
   });
 

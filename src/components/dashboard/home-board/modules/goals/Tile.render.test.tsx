@@ -175,7 +175,7 @@ function contextFor(input: {
   const reading = readBrand(signals);
   return {
     brandId: BRAND_ID,
-    brandName: 'Easy Fit',
+    brandName: 'Marca Uno',
     userId: 'user-1',
     adAccounts: input.accounts,
     organicAccounts: [],
@@ -360,7 +360,7 @@ describe('the Goal tile, when the read fails', () => {
     const home = render(<GoalsTile ctx={contextFor({ accounts: [GOOGLE_ACCOUNT] })} tile={TILE} />);
 
     await waitFor(() =>
-      expect(home.getByText('Google Ads could not be read for Pink Elephant')).toBeTruthy(),
+      expect(home.getByText('Google Ads could not be read for Marca Rosa')).toBeTruthy(),
     );
     expect(tileState(home)).toBe('error');
     expect(home.queryByRole('button', { name: 'Retry' })).toBeNull();

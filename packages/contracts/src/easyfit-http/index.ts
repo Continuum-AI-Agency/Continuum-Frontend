@@ -3,7 +3,7 @@ import { easyfitPilotConfigSchema } from '../easyfit/config';
 import { easyfitDashboardPayloadSchema, easyfitSourceSchema } from '../easyfit/dashboard-payload';
 
 /**
- * HTTP envelopes of the Easy Fit "Dashboard" tab (Backend `/easyfit/*`).
+ * HTTP envelopes of the Marca Uno "Dashboard" tab (Backend `/easyfit/*`).
  * The payload and the config are the engine's own schemas; this file only adds what the
  * HTTP layer knows and the engine does not: where each source's data ends and which are late.
  */

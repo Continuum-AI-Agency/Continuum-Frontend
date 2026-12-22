@@ -183,7 +183,7 @@ writeFileSync(resolve(probe, '.artifact-staging'), 'storage admission evidence\n
 const admission = JSON.stringify({
   owner: 'Claighmor / Continuum',
   runId,
-  brandId: '148583e0-5538-462b-8d3a-acd25b80344e',
+  brandId: (process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02'),
   budgetMiB: 2048,
 });
 const probePath = resolve(probe, 'admission.json');

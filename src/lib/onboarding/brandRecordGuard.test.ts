@@ -37,13 +37,13 @@ describe('adoptBrandRecord', () => {
 
   it("keeps a provisioned brand's name and settings instead of the minted default", () => {
     const adopted = adoptBrandRecord(minted, {
-      brand_name: 'Trading Hearts — Pilot Sandbox',
+      brand_name: 'Marca Coral — Pilot Sandbox',
       logo_path: 'logos/th.png',
       completed_at: null,
       email_report_opt_in: false,
     });
     expect(minted.brand.name).toBe("duane's Brand");
-    expect(adopted.brand.name).toBe('Trading Hearts — Pilot Sandbox');
+    expect(adopted.brand.name).toBe('Marca Coral — Pilot Sandbox');
     expect(adopted.brand.logoPath).toBe('logos/th.png');
     expect(adopted.emailReportOptIn).toBe(false);
     expect(adopted.completedAt).toBeNull();

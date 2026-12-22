@@ -1,10 +1,10 @@
 {
   "_source": {
     "kind": "REAL",
-    "note": "Real Google Ads API v25 rows for Vivo 47 (customer 3710693645), run through the paid-media-metrics google handler's own compute (toRankableCampaign, rankEntities, aggregateTotals, summarizeMetrics). No figure is hand-written.",
-    "recording": "packages/optimization-engine/tests/fixtures/multiplatform/google-vivo47-campaigns30d.json",
+    "note": "Real Google Ads API v25 rows for Agencia Demo (customer 7000001002), run through the paid-media-metrics google handler's own compute (toRankableCampaign, rankEntities, aggregateTotals, summarizeMetrics). No figure is hand-written.",
+    "recording": "packages/optimization-engine/tests/fixtures/multiplatform/google-agenciademo-campaigns30d.json",
     "recordedAt": "2026-10-01T23:30:49.313Z",
-    "customerId": "3710693645",
+    "customerId": "7000001002",
     "currency": "MXN"
   },
   "account_overview": {
@@ -76,15 +76,15 @@
     "rows": [
       {
         "id": "20775796216",
-        "name": "VIVO 47-EKATAR",
+        "name": "AGENCIA DEMO-EKATAR",
         "level": "campaign",
         "hierarchy": {
           "campaign": {
             "id": "20775796216",
-            "name": "VIVO 47-EKATAR"
+            "name": "AGENCIA DEMO-EKATAR"
           }
         },
-        "path_label": "VIVO 47-EKATAR",
+        "path_label": "AGENCIA DEMO-EKATAR",
         "labels": {
           "channel_type": "SEARCH"
         },
@@ -204,15 +204,15 @@
       },
       {
         "id": "22364972636",
-        "name": "Remarketing Gourmetería | Vivo 47 | 2025",
+        "name": "Remarketing Gourmetería | Agencia Demo | 2025",
         "level": "campaign",
         "hierarchy": {
           "campaign": {
             "id": "22364972636",
-            "name": "Remarketing Gourmetería | Vivo 47 | 2025"
+            "name": "Remarketing Gourmetería | Agencia Demo | 2025"
           }
         },
-        "path_label": "Remarketing Gourmetería | Vivo 47 | 2025",
+        "path_label": "Remarketing Gourmetería | Agencia Demo | 2025",
         "labels": {
           "channel_type": "DISPLAY"
         },
@@ -236,15 +236,15 @@
       },
       {
         "id": "22706302206",
-        "name": "DP | VIVO 47 | Socios",
+        "name": "DP | AGENCIA DEMO | Socios",
         "level": "campaign",
         "hierarchy": {
           "campaign": {
             "id": "22706302206",
-            "name": "DP | VIVO 47 | Socios"
+            "name": "DP | AGENCIA DEMO | Socios"
           }
         },
-        "path_label": "DP | VIVO 47 | Socios",
+        "path_label": "DP | AGENCIA DEMO | Socios",
         "labels": {
           "channel_type": "DISPLAY"
         },
@@ -268,15 +268,15 @@
       },
       {
         "id": "22404522468",
-        "name": "Remarketing Valle Real | Vivo 47 | 2025",
+        "name": "Remarketing Valle Real | Agencia Demo | 2025",
         "level": "campaign",
         "hierarchy": {
           "campaign": {
             "id": "22404522468",
-            "name": "Remarketing Valle Real | Vivo 47 | 2025"
+            "name": "Remarketing Valle Real | Agencia Demo | 2025"
           }
         },
-        "path_label": "Remarketing Valle Real | Vivo 47 | 2025",
+        "path_label": "Remarketing Valle Real | Agencia Demo | 2025",
         "labels": {
           "channel_type": "DISPLAY"
         },

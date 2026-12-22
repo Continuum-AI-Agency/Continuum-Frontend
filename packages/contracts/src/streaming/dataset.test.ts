@@ -10,7 +10,7 @@ import {
 const baseHeader = {
   dataset_id: "ds_spend_acct_30d",
   metric_keys: ["spend", "impressions"],
-  entity: { type: "account", id: "act_123", label: "Easy Fit" },
+  entity: { type: "account", id: "act_123", label: "Marca Uno" },
   period: { since: "2026-05-11", until: "2026-06-10" },
   currency: { code: "MXN", symbol: "$" },
   source: { tool: "get_trend_metrics", cache_key: "abc", fetched_at: "2026-06-10T00:00:00Z" },

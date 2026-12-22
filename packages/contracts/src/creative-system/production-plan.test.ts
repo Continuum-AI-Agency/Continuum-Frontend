@@ -28,7 +28,7 @@ test('UGC plan requires ordered physical actions and an honest continuity frame'
   const plan = {
     kind: 'ugc-video' as const,
     shots: [1, 2].map((index) => ({
-      index, location: 'Vivo47 weight area', action, composition, references,
+      index, location: 'AgenciaDemo weight area', action, composition, references,
       sound: { speech: null, ambience: 'Quiet gym room tone', foley: ['Dumbbell touches the mat'], unwantedSounds: ['Unscripted voice'] },
     })),
     finish: {

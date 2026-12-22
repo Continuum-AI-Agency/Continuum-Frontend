@@ -10,7 +10,7 @@ import {
 } from './marksModel';
 
 describe('a cost against its goal', () => {
-  // Easy Fit, Oct 31: Conversaciones Whatsapp at $41.20 against $45; Tours booked at $418.74
+  // Marca Uno, Oct 31: Conversaciones Whatsapp at $41.20 against $45; Tours booked at $418.74
   // against $296 (the adaptive page's real reads).
   it('reads the side, the distance and the words', () => {
     expect(goalSide(41.2, 45)).toBe('below');
@@ -47,7 +47,7 @@ describe('the bullet scale', () => {
     expect(scale.clipped).toBe(false);
   });
 
-  // Vivo 47's PMax, Oct 31: $3,283 per conversion against a $400 target.
+  // Agencia Demo's PMax, Oct 31: $3,283 per conversion against a $400 target.
   it('caps the track at three goals and pins a runaway value at its end', () => {
     const scale = bulletScale(3283, 400);
     expect(scale.max).toBe(1200);

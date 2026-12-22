@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { type AdNamingSchemaConfig, audienceFromAdName } from './adNaming';
 import { buildCreativeRequestBrief } from '../creative-strategy/paid';
 
-// The real EasyFit convention: `CAÑADAS // 50% ANUALIDAD // AGOSTO`.
+// The real MarcaUno convention: `CAÑADAS // 50% ANUALIDAD // AGOSTO`.
 const schema: AdNamingSchemaConfig = {
   id: '11111111-2222-4333-8444-555555555555',
   brand_id: '11111111-2222-4333-8444-666666666666',

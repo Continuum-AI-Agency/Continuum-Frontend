@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
-// APP-SWEEP-budget-pacing-500-on-meta-refusal: Pink Elephant's paid dashboard got a 500 from
+// APP-SWEEP-budget-pacing-500-on-meta-refusal: Marca Rosa's paid dashboard got a 500 from
 // this route when Meta refused the ad account's read ("(#200) … ads_management or ads_read
 // permission"). The edge answered 403 with errorCode PERMISSIONS_MISSING; the route threw both
 // away and called it a server failure. A refusal keeps its status and its typed code.

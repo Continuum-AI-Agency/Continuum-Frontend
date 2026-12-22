@@ -7,7 +7,7 @@ import {
   homeOvernightLogReadSchema,
 } from './overnightLog';
 
-const BRAND = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
+const BRAND = '00000000-0000-4000-8000-0000000c1e01';
 const PORTFOLIO = 'a7000000-0000-4000-8000-000000000001';
 
 const failedEntry = {
@@ -21,7 +21,7 @@ const failedEntry = {
   outcome: 'failed',
   outcomeReason: 'RESOURCE_EXHAUSTED: quota exceeded for the customer',
   portfolioId: PORTFOLIO,
-  portfolioName: 'Easy Fit',
+  portfolioName: 'Marca Uno',
   platform: 'google_ads',
   actor: 'human',
   change: { fromMinor: 80000, toMinor: 90000, currency: 'MXN', fromStatus: null, toStatus: null },

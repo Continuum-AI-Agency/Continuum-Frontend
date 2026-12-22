@@ -36,7 +36,7 @@ Gates: G1 PASS, G2 PASS, unanimous. All three judges supplied evidence for every
 
 - No gate split or criterion spread reached two points, so no score replacement was required.
 - The Tracer said touch was not demonstrated. Both phone entries in `compressed/browser-checks.json` explicitly contain `emulatedTouch: true, physicalDevice: false`. Touch emulation is recorded proof; native-device and screen-reader qualification remain UNRUN. The unsupported broader touch finding is excluded; the median score is unchanged.
-- Brief/Market/Setup/Checklist not being selected in this Easy Fit board is a live-coverage gap, not a failure to render the selected seven modules. Selection rules must remain intact.
+- Brief/Market/Setup/Checklist not being selected in this Marca Uno board is a live-coverage gap, not a failure to render the selected seven modules. Selection rules must remain intact.
 - Header controls are already visually 28px high, with measured 44px hit areas. Residual whitespace should not be described as an uncompressed 44px tile header.
 
 ## Validation and source custody

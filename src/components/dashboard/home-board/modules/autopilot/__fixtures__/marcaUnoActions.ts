@@ -1,4 +1,4 @@
-// optimizer_list_actions rows for Easy Fit's Meta brand. The two autopilot budget writes of
+// optimizer_list_actions rows for Marca Uno's Meta brand. The two autopilot budget writes of
 // 2026-11-03 05:06, the 2026-11-02 write and the two 2026-11-01 setting changes are prod rows read
 // on 2026-11-03 (read-only). The Meta write with an empty receipt, the Google budget write and
 // the system decision copy the shapes prod carries for those kinds (a Google receipt is
@@ -8,7 +8,7 @@ import type { OptimizerActionFeedRow } from '@/components/paid-media/optimizer/u
 /** The instant the tests read "now" at: 15 h after the night's cycle. */
 export const OVERNIGHT_NOW = new Date('2026-11-03T20:00:00.000Z');
 
-export const EASY_FIT_ACTIONS: OptimizerActionFeedRow[] = [
+export const MARCA_UNO_ACTIONS: OptimizerActionFeedRow[] = [
   {
     id: 'df088128-ecf8-4c37-ab45-d39fdc1cc7e3',
     ts: '2026-11-03T05:06:56.02843+00:00',
@@ -16,7 +16,7 @@ export const EASY_FIT_ACTIONS: OptimizerActionFeedRow[] = [
     op: 'budget',
     portfolio_id: '0fd6f383-6a70-4ce1-baf8-c869bc5d4aec',
     portfolio_name: 'Conversaciones Whatsapp',
-    entity_id: '120252387183480236',
+    entity_id: '700000000000001082',
     before: {
       minor: 21979,
     },
@@ -33,7 +33,7 @@ export const EASY_FIT_ACTIONS: OptimizerActionFeedRow[] = [
     reverted_by: null,
     receipt: {
       success: true,
-      entityId: '120252387183480236',
+      entityId: '700000000000001082',
       fbtraceId: 'GK+wrLGTUlM',
       verification: {
         state: 'verified',
@@ -51,7 +51,7 @@ export const EASY_FIT_ACTIONS: OptimizerActionFeedRow[] = [
     op: 'budget',
     portfolio_id: '0fd6f383-6a70-4ce1-baf8-c869bc5d4aec',
     portfolio_name: 'Conversaciones Whatsapp',
-    entity_id: '120252387195420236',
+    entity_id: '700000000000001086',
     before: {
       minor: 49944,
     },
@@ -68,7 +68,7 @@ export const EASY_FIT_ACTIONS: OptimizerActionFeedRow[] = [
     reverted_by: null,
     receipt: {
       success: true,
-      entityId: '120252387195420236',
+      entityId: '700000000000001086',
       fbtraceId: 'FnRoSzmMXiU',
       verification: {
         state: 'verified',
@@ -86,7 +86,7 @@ export const EASY_FIT_ACTIONS: OptimizerActionFeedRow[] = [
     op: 'budget',
     portfolio_id: '0fd6f383-6a70-4ce1-baf8-c869bc5d4aec',
     portfolio_name: 'Conversaciones Whatsapp',
-    entity_id: '120252387298200236',
+    entity_id: '700000000000001092',
     before: {
       minor: 63903,
     },
@@ -112,7 +112,7 @@ export const EASY_FIT_ACTIONS: OptimizerActionFeedRow[] = [
     op: 'decision',
     portfolio_id: '0fd6f383-6a70-4ce1-baf8-c869bc5d4aec',
     portfolio_name: 'Conversaciones Whatsapp',
-    entity_id: '120252366741610236',
+    entity_id: '700000000000001062',
     before: {
       status: 'pending',
     },
@@ -156,7 +156,7 @@ export const EASY_FIT_ACTIONS: OptimizerActionFeedRow[] = [
     receipt: {
       platform: 'google_ads',
       requestId: 'BazCWFaa8WNphefUXzUlDg',
-      resourceNames: ['customers/5251780631/campaignBudgets/12677560956'],
+      resourceNames: ['customers/7000001004/campaignBudgets/12677560956'],
     },
     move_id: null,
     leg: null,
@@ -169,7 +169,7 @@ export const EASY_FIT_ACTIONS: OptimizerActionFeedRow[] = [
     op: 'budget',
     portfolio_id: '0fd6f383-6a70-4ce1-baf8-c869bc5d4aec',
     portfolio_name: 'Conversaciones Whatsapp',
-    entity_id: '120252366741610236',
+    entity_id: '700000000000001062',
     before: {
       minor: 43077,
     },
@@ -186,7 +186,7 @@ export const EASY_FIT_ACTIONS: OptimizerActionFeedRow[] = [
     reverted_by: null,
     receipt: {
       success: true,
-      entityId: '120252366741610236',
+      entityId: '700000000000001062',
       fbtraceId: 'GzhuvzgTErv',
       verification: {
         state: 'verified',
@@ -252,4 +252,4 @@ export const EASY_FIT_ACTIONS: OptimizerActionFeedRow[] = [
 ];
 
 /** The rows inside the 24 h before OVERNIGHT_NOW. */
-export const EASY_FIT_ACTIONS_IN_WINDOW = 5;
+export const MARCA_UNO_ACTIONS_IN_WINDOW = 5;

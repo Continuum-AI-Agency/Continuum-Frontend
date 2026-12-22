@@ -1,4 +1,4 @@
-// The client checklist (recommend mode: the client applies the changes, as at Pink Elephant).
+// The client checklist (recommend mode: the client applies the changes, as at Marca Rosa).
 // Read-only: the pending recommendations of every portfolio where Continuum writes nothing (active,
 // not observing, every platform's writes off), as items the team can export or send. The count is
 // optimizer_list_portfolios' pending_recommendations over those portfolios; the items are each

@@ -29,7 +29,7 @@ describe('fetchPortfolioMembers', () => {
           data: [
             {
               platform: 'google_ads',
-              account_id: '5251780631',
+              account_id: '7000001004',
               entity_id: '20553834868',
               level: 'campaign',
               name: 'Campaña Pasarela de pago',
@@ -44,7 +44,7 @@ describe('fetchPortfolioMembers', () => {
     expect(await fetchPortfolioMembers(PORTFOLIO, rpc)).toEqual([
       {
         platform: 'google_ads',
-        accountId: '5251780631',
+        accountId: '7000001004',
         entityId: '20553834868',
         level: 'campaign',
         name: 'Campaña Pasarela de pago',
@@ -76,7 +76,7 @@ describe('saveGoogleMembers', () => {
     await saveGoogleMembers(
       PORTFOLIO,
       {
-        accountId: '5251780631',
+        accountId: '7000001004',
         add: [
           { id: 'a', name: 'A' },
           { id: 'b', name: 'B' },
@@ -91,14 +91,14 @@ describe('saveGoogleMembers', () => {
       p_members: [
         {
           platform: 'google_ads',
-          account_id: '5251780631',
+          account_id: '7000001004',
           entity_id: 'a',
           level: 'campaign',
           name: 'A',
         },
         {
           platform: 'google_ads',
-          account_id: '5251780631',
+          account_id: '7000001004',
           entity_id: 'b',
           level: 'campaign',
           name: 'B',
@@ -127,7 +127,7 @@ describe('saveGoogleMembers', () => {
     await expect(
       saveGoogleMembers(
         PORTFOLIO,
-        { accountId: '5251780631', add: [{ id: 'a', name: 'A' }], remove: ['c'] },
+        { accountId: '7000001004', add: [{ id: 'a', name: 'A' }], remove: ['c'] },
         rpc,
       ),
     ).rejects.toThrow('is already in portfolio x');

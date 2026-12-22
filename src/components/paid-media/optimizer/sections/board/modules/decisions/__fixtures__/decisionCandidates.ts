@@ -1,6 +1,6 @@
 // Candidates as the Decisions module receives them, with the figures of the live reads of
-// 2026-10-31 (scratchpad real-reads.md): Vivo 47's six P8 cards, Easy Fit's suspended Google
-// account (G12), Easy Fit's Meta branches, Pink Elephant's client checklist. The P8 headlines
+// 2026-10-31 (scratchpad real-reads.md): Agencia Demo's six P8 cards, Marca Uno's suspended Google
+// account (G12), Marca Uno's Meta branches, Marca Rosa's client checklist. The P8 headlines
 // are the design's Spanish wording of those cards. Each one is parsed through the contract, so a
 // candidate the producer could not emit fails at import, not inside an assertion.
 
@@ -28,8 +28,8 @@ const platformSignal = (
     ...over,
   });
 
-/** Vivo 47 · 85% of the 3,857 conversions Google reports are user_engagement visits. */
-export const VIVO_INFLATED_CONVERSION = platformSignal('a1a1a1a1-0000-4000-8000-000000000001', {
+/** Agencia Demo · 85% of the 3,857 conversions Google reports are user_engagement visits. */
+export const AGENCIA_INFLATED_CONVERSION = platformSignal('a1a1a1a1-0000-4000-8000-000000000001', {
   detector: 'optimization_event',
   evidence: { rule: 'acct_inflated_primary_conversion', severity: 'high' },
   platform_card: {
@@ -65,8 +65,8 @@ export const VIVO_INFLATED_CONVERSION = platformSignal('a1a1a1a1-0000-4000-8000-
   },
 });
 
-/** Vivo 47 · EKATAR loses 74% of impressions to budget; the raise waits for the fix. */
-export const VIVO_CAPPED_BUDGET = platformSignal('a1a1a1a1-0000-4000-8000-000000000006', {
+/** Agencia Demo · EKATAR loses 74% of impressions to budget; the raise waits for the fix. */
+export const AGENCIA_CAPPED_BUDGET = platformSignal('a1a1a1a1-0000-4000-8000-000000000006', {
   detector: 'scale_readiness',
   evidence: { rule: 'acct_capped_budget_locked', severity: 'medium' },
   platform_card: {
@@ -74,7 +74,7 @@ export const VIVO_CAPPED_BUDGET = platformSignal('a1a1a1a1-0000-4000-8000-000000
     idea: 'capped_budget_locked',
     headline:
       '74% de las impresiones se pierden por presupuesto: subir solo después de corregir la conversión',
-    campaign_name: 'VIVO 47-EKATAR',
+    campaign_name: 'AGENCIA DEMO-EKATAR',
     currency: 'MXN',
     window_days: 30,
     recommend_only: false,
@@ -95,8 +95,8 @@ export const VIVO_CAPPED_BUDGET = platformSignal('a1a1a1a1-0000-4000-8000-000000
   },
 });
 
-/** Vivo 47 · 54% of the search-term spend buys people who already searched for the brand. */
-export const VIVO_BRAND_TERMS = platformSignal('a1a1a1a1-0000-4000-8000-000000000003', {
+/** Agencia Demo · 54% of the search-term spend buys people who already searched for the brand. */
+export const AGENCIA_BRAND_TERMS = platformSignal('a1a1a1a1-0000-4000-8000-000000000003', {
   detector: 'funnel_coverage',
   evidence: { rule: 'acct_brand_vs_nonbrand', severity: 'medium' },
   platform_card: {
@@ -120,15 +120,15 @@ export const VIVO_BRAND_TERMS = platformSignal('a1a1a1a1-0000-4000-8000-00000000
   },
 });
 
-/** Easy Fit Google · every campaign dark for 5 days: billing, one cause for the account. */
-export const EASYFIT_SUSPENDED = platformSignal('b2b2b2b2-0000-4000-8000-000000000012', {
+/** Marca Uno Google · every campaign dark for 5 days: billing, one cause for the account. */
+export const MARCAUNO_SUSPENDED = platformSignal('b2b2b2b2-0000-4000-8000-000000000012', {
   detector: 'delivery_collapse',
   evidence: { rule: 'G12', severity: 'high' },
   impact_basis:
     'This account has 2 campaigns that should be serving, with 670.00 MXN/day of budget, and none showed an ad in the last 5 days. Google says: SERVING_STATUS_SUSPENDED, BUDGET_CONSTRAINED. One cause for the w',
   platform_card: {
     variant: 'google_delivery_issue',
-    campaign_name: 'Search | Octubre | Easy Fit',
+    campaign_name: 'Search | Octubre | Marca Uno',
     reasons: ['SERVING_STATUS_SUSPENDED', 'BUDGET_CONSTRAINED'],
     dark_days: 5,
     currency: 'MXN',
@@ -138,15 +138,15 @@ export const EASYFIT_SUSPENDED = platformSignal('b2b2b2b2-0000-4000-8000-0000000
   },
 });
 
-/** Vivo 47 · G03 with the engine's write: EKATAR 1,179 → 1,473.75 MXN/day. */
-export const VIVO_BUDGET_WRITE = platformSignal('099715be-19c7-4c04-9cac-1e416391498a', {
+/** Agencia Demo · G03 with the engine's write: EKATAR 1,179 → 1,473.75 MXN/day. */
+export const AGENCIA_BUDGET_WRITE = platformSignal('099715be-19c7-4c04-9cac-1e416391498a', {
   detector: 'scale_readiness',
   evidence: { rule: 'G03', severity: 'medium' },
   impact_basis:
-    'VIVO 47-EKATAR loses 28% of impressions to budget with results at 772.98 MXN, 14% under target. Raise to 1473.75 MXN/day.',
+    'AGENCIA DEMO-EKATAR loses 28% of impressions to budget with results at 772.98 MXN, 14% under target. Raise to 1473.75 MXN/day.',
   platform_card: {
     variant: 'google_budget_limited',
-    campaign_name: 'VIVO 47-EKATAR',
+    campaign_name: 'AGENCIA DEMO-EKATAR',
     budget_lost_impression_share: 0.2802764224591953,
     days_limited: null,
     currency: 'MXN',
@@ -164,22 +164,22 @@ export const VIVO_BUDGET_WRITE = platformSignal('099715be-19c7-4c04-9cac-1e41639
   },
 });
 
-/** Vivo 47 · G05: two search terms over the target with no conversion, with the write. */
-export const VIVO_NEGATIVES_WRITE = platformSignal('655b7c7e-0027-4036-8f21-970ef088a470', {
+/** Agencia Demo · G05: two search terms over the target with no conversion, with the write. */
+export const AGENCIA_NEGATIVES_WRITE = platformSignal('655b7c7e-0027-4036-8f21-970ef088a470', {
   detector: 'dead_tail',
   evidence: { rule: 'G05', severity: 'medium' },
   impact_per_day: 72.4,
   impact_class: 'recoverable',
   impact_basis:
-    '2 search terms in VIVO 47-EKATAR each cost more than the 900.00 MXN target in 30 days with no conversions, 2171.87 MXN together. Add them as exact negatives.',
+    '2 search terms in AGENCIA DEMO-EKATAR each cost more than the 900.00 MXN target in 30 days with no conversions, 2171.87 MXN together. Add them as exact negatives.',
   platform_card: {
     variant: 'google_negative_terms',
-    campaign_name: 'VIVO 47-EKATAR',
+    campaign_name: 'AGENCIA DEMO-EKATAR',
     currency: 'MXN',
     window_days: 30,
     terms: [
-      { term: 'vivo 47 la estancia', spend: 965.53, clicks: 38, conversions: 0 },
-      { term: 'vivo 47 center', spend: 1206.34, clicks: 36, conversions: 0 },
+      { term: 'agencia demo la estancia', spend: 965.53, clicks: 38, conversions: 0 },
+      { term: 'agencia demo center', spend: 1206.34, clicks: 36, conversions: 0 },
     ],
     savings_per_day: 72.4,
     match_type: 'EXACT',
@@ -192,7 +192,7 @@ export const VIVO_NEGATIVES_WRITE = platformSignal('655b7c7e-0027-4036-8f21-970e
   },
 });
 
-/** Pink Elephant · the client applied 2 of the 3 agreed changes (change history, 15 Oct). */
+/** Marca Rosa · the client applied 2 of the 3 agreed changes (change history, 15 Oct). */
 export const PINK_CHECKLIST = platformSignal('c3c3c3c3-0000-4000-8000-000000000011', {
   detector: 'structure_consolidation',
   evidence: { rule: 'acct_client_executes_checklist', severity: 'medium' },
@@ -218,7 +218,7 @@ export const PINK_CHECKLIST = platformSignal('c3c3c3c3-0000-4000-8000-0000000000
   },
 });
 
-/** Pink Elephant · 65 terms with no intent to buy, $805 MXN, as negative lists by theme. */
+/** Marca Rosa · 65 terms with no intent to buy, $805 MXN, as negative lists by theme. */
 export const PINK_INTENT_NEGATIVES = platformSignal('c3c3c3c3-0000-4000-8000-000000000013', {
   detector: 'dead_tail',
   evidence: { rule: 'acct_intent_negatives', severity: 'medium' },
@@ -247,8 +247,8 @@ export const PINK_INTENT_NEGATIVES = platformSignal('c3c3c3c3-0000-4000-8000-000
 
 export const META_PORTFOLIO_ID = '0fd6f383-0000-4000-8000-000000000001';
 
-/** Easy Fit Meta · ITESO at $557.41 a tour, ALEIRA at $330.71: move $150/day. */
-export const EASYFIT_BRANCH_MOVE = parse({
+/** Marca Uno Meta · ITESO at $557.41 a tour, ALEIRA at $330.71: move $150/day. */
+export const MARCAUNO_BRANCH_MOVE = parse({
   id: 'portfolio_reallocation:iteso>aleira',
   detector: 'portfolio_reallocation',
   portfolio_ids: [META_PORTFOLIO_ID],
@@ -276,9 +276,9 @@ export const EASYFIT_BRANCH_MOVE = parse({
   cta: { kind: 'portfolio', target_id: META_PORTFOLIO_ID },
 });
 
-/** Easy Fit Meta · the read's auction finding, as the live read stamped it. */
-export const EASYFIT_AUCTION = parse({
-  id: 'auction_pressure:act_521903353286118',
+/** Marca Uno Meta · the read's auction finding, as the live read stamped it. */
+export const MARCAUNO_AUCTION = parse({
+  id: 'auction_pressure:act_700000000001009',
   detector: 'auction_pressure',
   portfolio_ids: [],
   impact_per_day: 233,
@@ -307,7 +307,7 @@ export const EASYFIT_AUCTION = parse({
 
 /** A Meta guard, shaped like the producer's: the counted conversions cannot be trusted. */
 export const META_MEASUREMENT_GUARD = parse({
-  id: 'measurement_integrity:act_521903353286118',
+  id: 'measurement_integrity:act_700000000001009',
   detector: 'measurement_integrity',
   portfolio_ids: [],
   impact_per_day: 0,

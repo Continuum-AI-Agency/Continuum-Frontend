@@ -1,6 +1,6 @@
-// Parser tests against the real CBA Board export shape.
+// Parser tests against the real Marca Junta export shape.
 //
-// The fixtures below are verbatim excerpts from `~/Downloads/CBA Board Design System`
+// The fixtures below are verbatim excerpts from `~/Downloads/Marca Junta Design System`
 // rather than invented ones, because the whole claim this module makes is "the real
 // format parses deterministically" — a fixture I designed to parse would prove only
 // that I can write a regex that matches my own string.
@@ -304,7 +304,7 @@ describe('parseDesignSystemExport', () => {
       '<!-- @dsCard group="UI Kit — Linkedin" name="LinkedIn · Feed" -->',
     ],
     ['ui_kits/email/index.html', '<!-- @dsCard group="UI Kit — Email" name="Mailing" -->'],
-    ['README.md', '# CBA Board\n\nNunca usar gradientes.'],
+    ['README.md', '# Marca Junta\n\nNunca usar gradientes.'],
     ['SKILL.md', '---\nname: cba-board-design\n---\n'],
   ]);
   const parsed = parseDesignSystemExport(files);
@@ -426,11 +426,11 @@ describe('projectSectionsToBrandTokens', () => {
   it('narrows a system down to the primitive every generator already reads', () => {
     const tokens = resolveTokens(parseCssTokens(CBA_CSS, 'x.css'));
     const projected = projectSectionsToBrandTokens({
-      brandName: 'CBA Board',
+      brandName: 'Marca Junta',
       tokens,
       fontFamilies: ['Poppins', 'JetBrains Mono'],
     });
-    expect(projected.brand_name).toBe('CBA Board');
+    expect(projected.brand_name).toBe('Marca Junta');
     // Roles come from token names, not source order.
     expect(projected.colors.find((c) => c.role === 'accent')?.value).toBe('#ffaa1c');
     expect(projected.typography[0]).toEqual({ family: 'Poppins', role: 'display' });

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
-import type { PortfolioListItem } from '@continuum/contracts';
+import { EASYFIT_BRAND_IDS, EASYFIT_DATASET_BRAND_ID, type PortfolioListItem } from '@continuum/contracts';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 
@@ -348,7 +348,7 @@ describe('OptimizerTab — the Google tab (G2)', () => {
   const GOOGLE_ONLY = {
     ...PORTFOLIO,
     id: '7a7a7a7a-0000-4000-8000-0000000000e3',
-    ad_account_id: '5251780631',
+    ad_account_id: '7000001004',
     platforms: ['google_ads'],
   } as PortfolioListItem;
 
@@ -376,7 +376,7 @@ describe('OptimizerTab — the Google tab (G2)', () => {
   });
 });
 
-// The page gate (G2): Easy Fit has no Meta portfolio and two Google ones. The selected Meta
+// The page gate (G2): Marca Uno has no Meta portfolio and two Google ones. The selected Meta
 // account's empty list used to stop the page at "No portfolios on this ad account", so the
 // Google tab, where its portfolios live, could not be reached.
 describe('OptimizerTab — a brand whose portfolios are on another platform', () => {
@@ -385,19 +385,19 @@ describe('OptimizerTab — a brand whose portfolios are on another platform', ()
       ...PORTFOLIO,
       id,
       name: `Google ${id}`,
-      ad_account_id: '5251780631',
+      ad_account_id: '7000001004',
       platforms: ['google_ads'],
       ...over,
     }) as PortfolioListItem;
-  const EASY_FIT_G1 = google('aaaaaaaa-0000-4000-8000-000000000001', {
+  const MARCA_UNO_G1 = google('aaaaaaaa-0000-4000-8000-000000000001', {
     pending_recommendations: 2,
   });
-  const EASY_FIT_G2 = google('aaaaaaaa-0000-4000-8000-000000000002');
+  const MARCA_UNO_G2 = google('aaaaaaaa-0000-4000-8000-000000000002');
 
-  it("opens Easy Fit's shape on the Google tab, not the other-account notice", () => {
+  it("opens Marca Uno's shape on the Google tab, not the other-account notice", () => {
     portfolios = { isLoading: false, isError: false, hasAnswer: true, data: [] };
-    elsewhere = [EASY_FIT_G1, EASY_FIT_G2];
-    onPlatform = { google_ads: [EASY_FIT_G1, EASY_FIT_G2], tiktok_ads: [] };
+    elsewhere = [MARCA_UNO_G1, MARCA_UNO_G2];
+    onPlatform = { google_ads: [MARCA_UNO_G1, MARCA_UNO_G2], tiktok_ads: [] };
     renderTab();
     expect(screen.getByTestId('overview-section')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'No portfolios on this ad account' })).toBeNull();
@@ -408,7 +408,7 @@ describe('OptimizerTab — a brand whose portfolios are on another platform', ()
 
   it('lands once: a person who then picks Meta stays on Meta, and a Google link is left alone', () => {
     portfolios = { isLoading: false, isError: false, hasAnswer: true, data: [] };
-    onPlatform = { google_ads: [EASY_FIT_G1], tiktok_ads: [] };
+    onPlatform = { google_ads: [MARCA_UNO_G1], tiktok_ads: [] };
     const { rerender } = renderTab();
     platformTab = 'meta';
     rerender(<OptimizerTab adAccountId="act_1" brandId="brand-1" platform="meta" />);
@@ -450,18 +450,18 @@ describe('OptimizerTab — a brand whose portfolios are on another platform', ()
       platforms: ['meta', 'google_ads'],
     } as PortfolioListItem;
     portfolios = { isLoading: false, isError: false, hasAnswer: true, data: [mixed] };
-    onPlatform = { google_ads: [mixed, EASY_FIT_G1], tiktok_ads: [] };
+    onPlatform = { google_ads: [mixed, MARCA_UNO_G1], tiktok_ads: [] };
     view = 'actions';
     renderTab();
     const queued = (actionsProps?.portfolios as PortfolioListItem[]).map((p) => p.id);
-    expect(queued).toEqual([mixed.id, EASY_FIT_G1.id]);
+    expect(queued).toEqual([mixed.id, MARCA_UNO_G1.id]);
     // 1 on the account's portfolio + 2 on the Google one: what the Actions tab renders.
     expect(screen.getByRole('tab', { name: /Actions/ }).textContent).toBe('Actions3');
   });
 
-  // voltaic-salad 4.3: Easy Fit's account switcher lists only Meta accounts, so the Portfolios
+  // voltaic-salad 4.3: Marca Uno's account switcher lists only Meta accounts, so the Portfolios
   // view, narrowed to the selected Meta account, never listed its Google-only portfolios
-  // (5aaf5931 "Test — Google Ads (Easy Fit)") on any account the person could pick.
+  // (5aaf5931 "Test — Google Ads (Marca Uno)") on any account the person could pick.
   it("lists the brand's Google-only portfolios in Portfolios beside the account's own, each once", () => {
     const mixed = { ...PORTFOLIO, platforms: ['meta', 'google_ads'] } as PortfolioListItem;
     const otherMetaAccount = {
@@ -471,25 +471,25 @@ describe('OptimizerTab — a brand whose portfolios are on another platform', ()
       platforms: ['meta'],
     } as PortfolioListItem;
     portfolios = { isLoading: false, isError: false, hasAnswer: true, data: [mixed] };
-    elsewhere = [otherMetaAccount, EASY_FIT_G1];
-    onPlatform = { google_ads: [mixed, EASY_FIT_G1], tiktok_ads: [] };
+    elsewhere = [otherMetaAccount, MARCA_UNO_G1];
+    onPlatform = { google_ads: [mixed, MARCA_UNO_G1], tiktok_ads: [] };
     view = 'portfolios';
     platformTab = 'google_ads';
     renderTab();
     const listed = (portfoliosProps?.portfolios as PortfolioListItem[]).map((p) => p.id);
-    expect(listed).toEqual([mixed.id, EASY_FIT_G1.id]);
+    expect(listed).toEqual([mixed.id, MARCA_UNO_G1.id]);
   });
 });
 
-// PP-DT-E-meta-tab-connected-on-google-account (deep test 2026-10-31, lane E): Pink Elephant has a
+// PP-DT-E-meta-tab-connected-on-google-account (deep test 2026-10-31, lane E): Marca Rosa has a
 // Google Ads account and no Meta ad account. Opened on its Google account, the switch read "Meta"
 // as connected — the selected account was taken for a Meta one — while TikTok said Connect.
 describe('OptimizerTab on a brand whose selected account is a Google one', () => {
   it('reads Meta as not connected, Google as connected', () => {
     assignedAccounts = [
-      { platform: 'google_ads', account_id: '6619636193', name: 'Pink Elephant' },
+      { platform: 'google_ads', account_id: '7000001005', name: 'Marca Rosa' },
     ];
-    render(<OptimizerTab adAccountId="6619636193" brandId="brand-1" platform="google-ads" />);
+    render(<OptimizerTab adAccountId="7000001005" brandId="brand-1" platform="google-ads" />);
     const meta = screen.getByTestId('platform-tab-meta');
     expect(meta.getAttribute('data-connected')).toBe('false');
     expect(meta.textContent).toContain('Connect');
@@ -504,15 +504,15 @@ describe('OptimizerTab on a brand whose selected account is a Google one', () =>
   });
 });
 
-// PP-DT-E-google-only-lands-on-blank-all (deep test 2026-10-31, lane E): opened on Pink Elephant's
+// PP-DT-E-google-only-lands-on-blank-all (deep test 2026-10-31, lane E): opened on Marca Rosa's
 // Google account, the Optimizer landed on "All", whose managed rows are Meta's: a greyed headline
 // over an empty page until the person found the Google tab.
 describe('OptimizerTab opened on a Google account', () => {
   it('lands on the Google tab instead of an empty All', () => {
     assignedAccounts = [
-      { platform: 'google_ads', account_id: '6619636193', name: 'Pink Elephant' },
+      { platform: 'google_ads', account_id: '7000001005', name: 'Marca Rosa' },
     ];
-    render(<OptimizerTab adAccountId="6619636193" brandId="brand-1" platform="google-ads" />);
+    render(<OptimizerTab adAccountId="7000001005" brandId="brand-1" platform="google-ads" />);
     expect(setPlatform).toHaveBeenCalledWith('google_ads');
   });
 
@@ -522,18 +522,21 @@ describe('OptimizerTab opened on a Google account', () => {
   });
 });
 
-// The Easy Fit sign-ups dashboard is one client's module: the tab exists only on the two Easy Fit
+// The Marca Uno sign-ups dashboard is one client's module: the tab exists only on the two Marca Uno
 // brands (both read the one dataset), and a `dashboard` link opened on any other brand lands on
 // the Overview, never a blank tab.
 describe('OptimizerTab Dashboard tab gating', () => {
-  const EASYFIT_2026 = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
-  const EASYFIT_VIVO47_AGENCY = '148583e0-5538-462b-8d3a-acd25b80344e';
+  // The gate still reads the two ids from the contract (see brands.ts); the test takes them from
+  // there so this public file never repeats them.
+  const MARCAUNO_2026 = EASYFIT_DATASET_BRAND_ID;
+  const MARCAUNO_AGENCIADEMO_AGENCY =
+    EASYFIT_BRAND_IDS.find((id) => id !== EASYFIT_DATASET_BRAND_ID) ?? '';
   const renderFor = (brandId: string) =>
     render(<OptimizerTab adAccountId="act_1" brandId={brandId} platform="meta" />);
 
   it.each([
-    ['Easy Fit 2026', EASYFIT_2026],
-    ['Easyfit (Vivo47 agency)', EASYFIT_VIVO47_AGENCY],
+    ['Marca Uno 2026', MARCAUNO_2026],
+    ['Marcauno (AgenciaDemo agency)', MARCAUNO_AGENCIADEMO_AGENCY],
   ])('offers the Dashboard tab on %s and renders it when selected', (_name, brandId) => {
     view = 'dashboard';
     renderFor(brandId);

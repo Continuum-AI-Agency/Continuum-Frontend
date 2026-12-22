@@ -13,7 +13,7 @@ const meta = {
   connected: true,
   coverage: 'portfolios',
   currency: 'MXN',
-  accounts: [{ account_id: '521903353286118', currency: 'MXN', ingested: true }],
+  accounts: [{ account_id: '700000000001009', currency: 'MXN', ingested: true }],
   spend: 23911,
   share_of_spend: 0.6809,
   prior_spend: 22000,
@@ -44,7 +44,7 @@ const google = {
   connected: true,
   coverage: 'account',
   currency: 'MXN',
-  accounts: [{ account_id: '3710693645', currency: 'MXN', ingested: true }],
+  accounts: [{ account_id: '7000001002', currency: 'MXN', ingested: true }],
   spend: 11200,
   share_of_spend: 0.3191,
   prior_spend: null,
@@ -77,7 +77,7 @@ const tiktok = {
 };
 
 const metrics: AccountPlatformMetrics = {
-  brand_id: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
+  brand_id: '00000000-0000-4000-8000-0000000c1e01',
   window,
   prior_window: priorWindow,
   spend_by_currency: [{ currency: 'MXN', spend: 35111 }],

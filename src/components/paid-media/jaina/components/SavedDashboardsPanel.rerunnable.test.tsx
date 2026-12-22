@@ -66,7 +66,7 @@ const insights = {
 };
 
 const base = {
-  brand_id: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
+  brand_id: '00000000-0000-4000-8000-0000000c1e01',
   ad_account_id: 'act_1',
   source_title: null,
   source_prompt: null,
@@ -97,7 +97,7 @@ const withSpec = {
         reason: null,
         spec: {
           tool: 'get_meta_overview_summary',
-          entity: { id: 'act_521903353286118', level: 'account', name: 'account-521903353286118' },
+          entity: { id: 'act_700000000001009', level: 'account', name: 'account-700000000001009' },
           metrics: ['Spend'],
           range: { kind: 'custom', from: '2026-09-13', to: '2026-09-19' },
           derived: null,
@@ -109,7 +109,7 @@ const withSpec = {
         reason: null,
         spec: {
           tool: 'get_paid_creative_intel',
-          entity: { id: 'act_521903353286118', level: 'account', name: 'act_521903353286118' },
+          entity: { id: 'act_700000000001009', level: 'account', name: 'act_700000000001009' },
           metrics: [],
           range: { kind: 'preset', preset: 'd30' },
           derived: 'severity',

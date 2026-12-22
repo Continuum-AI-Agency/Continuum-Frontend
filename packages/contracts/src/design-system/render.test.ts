@@ -8,7 +8,7 @@ import {
 
 const snapshot = (over: Partial<DesignSystemSnapshot> = {}): DesignSystemSnapshot =>
   designSystemSnapshotSchema.parse({
-    brandName: 'CBA Board',
+    brandName: 'Marca Junta',
     sourceKind: 'ds_export',
     rigor: {
       tier: 'guided',

@@ -8,7 +8,7 @@ import {
   adLibraryPagesRequestSchema,
 } from './adLibraryWorker';
 
-const target = { pageId: '189799134443528', country: 'MX', limit: 50 };
+const target = { pageId: '700000000001006', country: 'MX', limit: 50 };
 
 describe('adLibraryAdsRequestSchema', () => {
   it('accepts a batch up to the cap and refuses one past it', () => {

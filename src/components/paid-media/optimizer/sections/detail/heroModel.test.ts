@@ -295,7 +295,7 @@ describe('buildHeroView', () => {
 });
 
 describe('a stored brief is read against the run it came from', () => {
-  /** Easy Fit, FORMULARIOS // TODOS, 2026-09-22 — the stored brief verbatim on the parts
+  /** Marca Uno, FORMULARIOS // TODOS, 2026-09-22 — the stored brief verbatim on the parts
    *  that matter: a Backend from before `pacingVerdict` wrote the fallback row through as a
    *  verdict, and the model wrote the words it was given. */
   const storedWithInventedVerdict = {
@@ -492,7 +492,7 @@ describe('ctaForCandidate', () => {
     ).toEqual({ kind: 'manage', rowKey: null, label: 'Open Manage' });
   });
 
-  // Easy Fit's "Conversaciones Whatsapp": the third "Open the creative recommendation" opened
+  // Marca Uno's "Conversaciones Whatsapp": the third "Open the creative recommendation" opened
   // "Pause this ad · CAÑADAS" — pause_ad lives in the creative module (a creative losing the
   // auction), so the button promised a creative card and landed on a pause.
   it('names a creative-module ad pause as the pause it opens', () => {
@@ -519,7 +519,7 @@ describe('ctaForCandidate', () => {
   });
 });
 
-// G8 deep test, F16. Easy Fit's Google portfolio at the 14-day range: the page's By platform
+// G8 deep test, F16. Marca Uno's Google portfolio at the 14-day range: the page's By platform
 // read said $4,332 MXN / 176 leads while the hero said "0 leads in 14 days, no spend. Blocked:
 // zero delivery". The hero priced its recap — the Meta account snapshots summed over the Meta
 // roster, both empty for a portfolio of Google campaigns — because the figure from the metrics
@@ -529,9 +529,9 @@ describe('F16 — a Google portfolio’s hero reads every platform for the range
   const TODAY = '2026-10-22';
   const NOW = Date.parse('2026-10-22T15:00:00Z');
   const lead = getOptimizationMetricDefinition('lead');
-  const easyFitGoogle = {
-    id: 'f16-easy-fit-google',
-    name: 'Easy Fit — Google',
+  const marcaUnoGoogle = {
+    id: 'f16-marca-uno-google',
+    name: 'Marca Uno — Google',
     objective: 'lead',
     target_metric: null,
     cpa_target: 35,
@@ -542,7 +542,7 @@ describe('F16 — a Google portfolio’s hero reads every platform for the range
     period_start: null,
     period_end: null,
   } as unknown as PortfolioListItem;
-  const metaOnly = { ...easyFitGoogle, id: 'f16-meta', platforms: ['meta'] } as PortfolioListItem;
+  const metaOnly = { ...marcaUnoGoogle, id: 'f16-meta', platforms: ['meta'] } as PortfolioListItem;
   const cycle = {
     portfolio: null,
     latest_run: { id: 'run-f16', cycle_ts: '2026-10-22T06:00:00Z' } as never,
@@ -571,7 +571,7 @@ describe('F16 — a Google portfolio’s hero reads every platform for the range
   function hero(
     spec: RangeSpec,
     metrics: PortfolioMetricsState,
-    portfolio: PortfolioListItem = easyFitGoogle,
+    portfolio: PortfolioListItem = marcaUnoGoogle,
   ) {
     const range = resolveRange(spec, portfolio, TODAY);
     const window = heroMetricsWindow(range);
@@ -640,14 +640,14 @@ describe('F16 — a Google portfolio’s hero reads every platform for the range
   });
 
   it('the page state G8 saw: the Meta recap alone is what said "no spend" and "zero delivery"', () => {
-    const range = resolveRange(d14, easyFitGoogle, TODAY);
+    const range = resolveRange(d14, marcaUnoGoogle, TODAY);
     const view = buildHeroView({
       report: cycle,
       recap: buildRecap({ snapshots: [], enrolledIds: [], range, metric: lead, target: 35 }),
       flightPacing: null,
       metric: lead,
       currency: 'MXN',
-      portfolio: easyFitGoogle,
+      portfolio: marcaUnoGoogle,
       target: 35,
       window: range.window,
       firstCycle: false,
@@ -655,7 +655,7 @@ describe('F16 — a Google portfolio’s hero reads every platform for the range
     const headline = buildPortfolioHeadline({
       view,
       report: cycle,
-      portfolio: easyFitGoogle,
+      portfolio: marcaUnoGoogle,
       metric: lead,
       currency: 'MXN',
       mismatch: null,
@@ -706,11 +706,11 @@ describe('F16 — a Google portfolio’s hero reads every platform for the range
 
   it('the 14-day read failed, is not deployed, or there is no cycle yet: not available, never a zero', () => {
     const cases: Array<[PortfolioMetricsState, PortfolioListItem]> = [
-      [{ status: 'error' }, easyFitGoogle],
-      [{ status: 'unavailable' }, easyFitGoogle],
+      [{ status: 'error' }, marcaUnoGoogle],
+      [{ status: 'unavailable' }, marcaUnoGoogle],
       [
         ready(googleRead14()),
-        { ...easyFitGoogle, last_actual_cycle_at: null } as PortfolioListItem,
+        { ...marcaUnoGoogle, last_actual_cycle_at: null } as PortfolioListItem,
       ],
     ];
     for (const [metrics, portfolio] of cases) {
@@ -758,7 +758,7 @@ describe('F16 — a stored calm hero never speaks over the headline figure', () 
     apply_mode: 'recommend',
     daily_total: 1629,
     currency: 'MXN',
-    ad_account_id: '3710693645',
+    ad_account_id: '7000001002',
     last_actual_cycle_at: '2026-10-28T16:43:58.608Z',
     period_start: null,
     period_end: null,
@@ -963,7 +963,7 @@ describe('heroMetricsWindow', () => {
   });
 });
 
-// PP-DT-E-portfolio-p8-findings-labelled-creative (deep test 2026-10-31). Vivo 47's Google
+// PP-DT-E-portfolio-p8-findings-labelled-creative (deep test 2026-10-31). Agencia Demo's Google
 // portfolio e642c737 listed its P8 account findings (acct_quality_score_by_service,
 // acct_brand_vs_nonbrand) as "CREATIVE · Creative on 20775796216" with "Open the creative
 // recommendation": the fallback hero turned every kind it did not name into a creative candidate.

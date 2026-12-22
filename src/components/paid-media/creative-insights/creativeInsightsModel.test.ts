@@ -325,7 +325,7 @@ describe('composeAngleRead', () => {
     );
   });
 
-  it('says only where the spend sits when nothing competed (the Easy Fit shape)', () => {
+  it('says only where the spend sits when nothing competed (the Marca Uno shape)', () => {
     const rows = accountRows().map((r) =>
       r.angleId === 'offer_discount'
         ? { ...r, comparedAds: 0, adsetsCompared: 0, adsetsLosing: 0, winRate: null, ads: 22 }

@@ -118,27 +118,27 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { RAISE_GOOGLE_BUDGET } from '../../platformCards/__fixtures__/platformCardActions';
 import type { BoardContext, BoardPlatform } from '../types';
 import {
-  EASYFIT_AUCTION,
-  EASYFIT_BRANCH_MOVE,
-  EASYFIT_SUSPENDED,
+  MARCAUNO_AUCTION,
+  MARCAUNO_BRANCH_MOVE,
+  MARCAUNO_SUSPENDED,
   GOOGLE_PORTFOLIO_ID,
   META_MEASUREMENT_GUARD,
   PINK_CHECKLIST,
   PINK_INTENT_NEGATIVES,
-  VIVO_BRAND_TERMS,
-  VIVO_BUDGET_WRITE,
-  VIVO_INFLATED_CONVERSION,
-  VIVO_NEGATIVES_WRITE,
+  AGENCIA_BRAND_TERMS,
+  AGENCIA_BUDGET_WRITE,
+  AGENCIA_INFLATED_CONVERSION,
+  AGENCIA_NEGATIVES_WRITE,
 } from './decisions/__fixtures__/decisionCandidates';
 import { NOTHING_TO_APPLY_REASON, READ_FINDING_DISMISS_REASON } from './decisions/decisionControl';
 
 const { default: DecisionsStack } = await import('./DecisionsStack');
 
-/** Vivo 47's Google portfolio, as optimizer_list_portfolios lists it. */
+/** Agencia Demo's Google portfolio, as optimizer_list_portfolios lists it. */
 const TEST_1 = PortfolioListItemSchema.parse({
   id: GOOGLE_PORTFOLIO_ID,
-  name: 'Test 1 — Google Ads (Vivo 47)',
-  ad_account_id: '3710693645',
+  name: 'Test 1 — Google Ads (Agencia Demo)',
+  ad_account_id: '7000001002',
   objective: 'lead',
   level: 'campaign',
   mode: 'efficiency',
@@ -152,12 +152,12 @@ const TEST_1 = PortfolioListItemSchema.parse({
   platforms: ['google_ads'],
 });
 
-const VIVO_CARDS: AccountCandidate[] = [
-  VIVO_BUDGET_WRITE,
-  VIVO_NEGATIVES_WRITE,
-  EASYFIT_SUSPENDED,
-  VIVO_INFLATED_CONVERSION,
-  VIVO_BRAND_TERMS,
+const AGENCIA_CARDS: AccountCandidate[] = [
+  AGENCIA_BUDGET_WRITE,
+  AGENCIA_NEGATIVES_WRITE,
+  MARCAUNO_SUSPENDED,
+  AGENCIA_INFLATED_CONVERSION,
+  AGENCIA_BRAND_TERMS,
 ];
 
 const calls = { actions: 0, created: 0, selected: [] as string[] };
@@ -172,9 +172,9 @@ function renderStack({
   size?: BoardModuleSize;
 } = {}) {
   const ctx: BoardContext = {
-    brandId: 'brand-vivo',
+    brandId: 'brand-agencia',
     platform,
-    adAccountId: platform === 'meta' ? 'act_521903353286118' : null,
+    adAccountId: platform === 'meta' ? 'act_700000000001009' : null,
     currency: 'MXN',
     portfolios: platform === 'google_ads' ? [TEST_1] : [],
     reading: {
@@ -245,7 +245,7 @@ afterEach(cleanup);
 
 describe('DecisionsStack · Google, you approve', () => {
   it('stacks the cards in impact order under the filters and their counts', () => {
-    platformCards = { status: 'ready', cards: VIVO_CARDS };
+    platformCards = { status: 'ready', cards: AGENCIA_CARDS };
     renderStack();
     expect(screen.getByTestId('board-module-decisions-reason').textContent).toBe(
       '6 decisiones esperan.',
@@ -254,7 +254,7 @@ describe('DecisionsStack · Google, you approve', () => {
     expect(titles()).toEqual([
       'No campaign in the account has served for 5 days: one cause for the whole account',
       'La mayor parte de lo que Google llama conversión es una visita',
-      '2 search terms in VIVO 47-EKATAR spent $2,172 MXN in 30 days without a conversion',
+      '2 search terms in AGENCIA DEMO-EKATAR spent $2,172 MXN in 30 days without a conversion',
     ]);
     expect(screen.getByTestId('decisions-show-more').textContent).toBe('Show 2 more');
     expect(screen.getByRole('button', { name: 'All, 5' }).getAttribute('aria-pressed')).toBe(
@@ -267,7 +267,7 @@ describe('DecisionsStack · Google, you approve', () => {
     expect(screen.getByTestId('decisions-list').getAttribute('data-filter')).toBe('grow');
     expect(titles()).toEqual([
       'El 54% del gasto compra gente que ya te buscaba',
-      'VIVO 47-EKATAR loses 28% of impressions to budget with leads at $773 MXN',
+      'AGENCIA DEMO-EKATAR loses 28% of impressions to budget with leads at $773 MXN',
     ]);
     expect(
       screen.getAllByTestId('decision-card').every((card) => card.dataset.group === 'grow'),
@@ -275,18 +275,18 @@ describe('DecisionsStack · Google, you approve', () => {
   });
 
   it('draws the evidence bars from the card and its price as the impact', () => {
-    platformCards = { status: 'ready', cards: [VIVO_NEGATIVES_WRITE] };
+    platformCards = { status: 'ready', cards: [AGENCIA_NEGATIVES_WRITE] };
     renderStack();
     const card = screen.getByTestId('decision-card');
     expect(within(card).getByTestId('decision-impact').textContent).toBe('$72.40 MXN/day');
     const bars = within(card).getAllByTestId('decision-bar');
     expect(bars.map((bar) => bar.dataset.tone)).toEqual(['above', 'above']);
-    expect(bars[0]?.textContent).toContain('"vivo 47 center"');
+    expect(bars[0]?.textContent).toContain('"agencia demo center"');
     expect(bars[0]?.textContent).toContain('$1,206 MXN');
   });
 
   it('opens the approval with the exact write, asking the platform first', async () => {
-    platformCards = { status: 'ready', cards: [VIVO_BUDGET_WRITE] };
+    platformCards = { status: 'ready', cards: [AGENCIA_BUDGET_WRITE] };
     renderStack();
     fireEvent.click(screen.getByTestId('decision-approve'));
     await screen.findByTestId('platform-card-action-preview');
@@ -302,7 +302,7 @@ describe('DecisionsStack · Google, you approve', () => {
   });
 
   it('says Applied beside the Undo once the write lands, and offers it no second time', async () => {
-    platformCards = { status: 'ready', cards: [VIVO_BUDGET_WRITE] };
+    platformCards = { status: 'ready', cards: [AGENCIA_BUDGET_WRITE] };
     renderStack();
     expect(screen.getByTestId('decision-dismiss')).toBeTruthy();
     fireEvent.click(screen.getByTestId('decision-approve'));
@@ -323,7 +323,7 @@ describe('DecisionsStack · Google, you approve', () => {
   });
 
   it('dismisses a card by recording its recommendation as rejected', () => {
-    platformCards = { status: 'ready', cards: [VIVO_NEGATIVES_WRITE] };
+    platformCards = { status: 'ready', cards: [AGENCIA_NEGATIVES_WRITE] };
     renderStack();
     fireEvent.click(screen.getByTestId('decision-dismiss'));
     expect(statusSent).toEqual([
@@ -333,16 +333,16 @@ describe('DecisionsStack · Google, you approve', () => {
   });
 
   it("names the card's portfolio and opens it", () => {
-    platformCards = { status: 'ready', cards: [VIVO_BUDGET_WRITE] };
+    platformCards = { status: 'ready', cards: [AGENCIA_BUDGET_WRITE] };
     renderStack();
     const link = screen.getByTestId('decision-portfolio');
-    expect(link.textContent).toBe('Test 1 — Google Ads (Vivo 47)');
+    expect(link.textContent).toBe('Test 1 — Google Ads (Agencia Demo)');
     fireEvent.click(link);
     expect(calls.selected).toEqual([GOOGLE_PORTFOLIO_ID]);
   });
 
   it('shows the rest of the stack on request, and reviews all in Actions', () => {
-    platformCards = { status: 'ready', cards: VIVO_CARDS };
+    platformCards = { status: 'ready', cards: AGENCIA_CARDS };
     renderStack();
     fireEvent.click(screen.getByTestId('decisions-show-more'));
     expect(titles()).toHaveLength(5);
@@ -356,7 +356,7 @@ describe('DecisionsStack · Meta, autopilot', () => {
     accountRead = {
       data: {
         read: {
-          candidates: [EASYFIT_AUCTION, EASYFIT_BRANCH_MOVE],
+          candidates: [MARCAUNO_AUCTION, MARCAUNO_BRANCH_MOVE],
           guards: [META_MEASUREMENT_GUARD],
           ceiling_defaults: {},
           currency: 'MXN',
@@ -423,7 +423,7 @@ describe('DecisionsStack · the other modes', () => {
   });
 
   it('opens the steps of a fix and locks the write that waits for it', () => {
-    platformCards = { status: 'ready', cards: [VIVO_BUDGET_WRITE, VIVO_INFLATED_CONVERSION] };
+    platformCards = { status: 'ready', cards: [AGENCIA_BUDGET_WRITE, AGENCIA_INFLATED_CONVERSION] };
     renderStack({ mode: 'fix' });
     const fix = cardTitled('La mayor parte de lo que Google llama conversión es una visita');
     expect(within(fix).queryByTestId('decision-steps')).toBeNull();
@@ -474,7 +474,7 @@ describe('DecisionsStack · the other modes', () => {
 
 describe('DecisionsStack · size and state', () => {
   it('shows the count, the split by tier and the top card at size s', () => {
-    platformCards = { status: 'ready', cards: VIVO_CARDS };
+    platformCards = { status: 'ready', cards: AGENCIA_CARDS };
     renderStack({ size: 's' });
     expect(screen.getByTestId('decisions-count').textContent).toBe('5');
     expect(screen.getByTestId('decisions-summary').textContent).toContain(

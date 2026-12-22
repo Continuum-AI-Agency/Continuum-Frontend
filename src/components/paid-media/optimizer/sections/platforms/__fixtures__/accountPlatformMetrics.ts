@@ -1,4 +1,4 @@
-// The MP1 frame for Easy Fit, week of 21–27 September, as frontend.html §2 quotes it: Meta's
+// The MP1 frame for Marca Uno, week of 21–27 September, as frontend.html §2 quotes it: Meta's
 // figures are the real ones, Google's and TikTok's the illustrative ones. Built through the
 // contract's own schema, so a fixture the producer could never emit fails here first.
 
@@ -35,7 +35,7 @@ export const META_TOTALS: PlatformTotals = {
   connected: true,
   coverage: 'portfolios',
   currency: 'MXN',
-  accounts: [{ account_id: 'act_521903353286118', currency: 'MXN', ingested: true }],
+  accounts: [{ account_id: 'act_700000000001009', currency: 'MXN', ingested: true }],
   spend: 23911,
   share_of_spend: 0.6225,
   prior_spend: 22000,
@@ -74,7 +74,7 @@ export const GOOGLE_TOTALS: PlatformTotals = {
   connected: true,
   coverage: 'account',
   currency: 'MXN',
-  accounts: [{ account_id: '5251780631', currency: 'MXN', ingested: true }],
+  accounts: [{ account_id: '7000001004', currency: 'MXN', ingested: true }],
   spend: 11200,
   share_of_spend: 0.2916,
   prior_spend: null,
@@ -193,7 +193,7 @@ export function buildMetrics(
   return AccountPlatformMetricsSchema.parse(frame);
 }
 
-export const EASY_FIT_MP1 = buildMetrics([META_TOTALS, GOOGLE_TOTALS, TIKTOK_TOTALS]);
+export const MARCA_UNO_MP1 = buildMetrics([META_TOTALS, GOOGLE_TOTALS, TIKTOK_TOTALS]);
 
 /** Meta alone: Google and TikTok not connected, still in the frame with null figures. */
 export const META_ONLY = buildMetrics([{ ...META_TOTALS, share_of_spend: 1 }]);

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
-import { PORTFOLIOS, TOP_CAMPAIGNS } from './__fixtures__/easyFitMeta';
+import { PORTFOLIOS, TOP_CAMPAIGNS } from './__fixtures__/marcaUnoMeta';
 import { BranchesView } from './BranchesLens';
 import { buildMix } from './branchesModel';
 import { rankRowOf } from './metaLensModel';
@@ -11,7 +11,7 @@ afterEach(cleanup);
 const mix = buildMix(TOP_CAMPAIGNS.map(rankRowOf), PORTFOLIOS, 'MXN');
 if (!mix) throw new Error('expected a mix');
 
-describe('BranchesView at m (Easy Fit, Oct 3 – Nov 2)', () => {
+describe('BranchesView at m (Marca Uno, Oct 3 – Nov 2)', () => {
   it('draws one row per branch, cheapest first, with its cost against the Tours goal', () => {
     render(<BranchesView currency="MXN" model={mix} size="m" />);
     const rows = screen.getAllByTestId('board-module-branches-row');

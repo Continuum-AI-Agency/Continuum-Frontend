@@ -3,7 +3,7 @@ import { benchBrowserChannel, loadProdSupabaseEnv } from './e2e/support/prodEnv'
 
 // The Performance+ deep-test campaign's UI lane (`perfplus:ui:bench`, docs/perfplus-campaign
 // P1.2): every Performance+ surface opened with the L1 invariants attached
-// (e2e/support/l1Invariants.ts), as the Easy Fit owner, against PRODUCTION Supabase and the
+// (e2e/support/l1Invariants.ts), as the Marca Uno owner, against PRODUCTION Supabase and the
 // Backend the Frontend `.env` points at (NEXT_PUBLIC_API_URL — the local :4000 in the campaign
 // worktree).
 //

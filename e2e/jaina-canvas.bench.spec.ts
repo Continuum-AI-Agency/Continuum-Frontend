@@ -73,16 +73,17 @@ const BENCH_OWNER_USER_ID =
   process.env.CONTINUUM_TEST_OWNER_USER_ID ?? '305ee8b3-12c8-4c5e-b364-97c21be8425c';
 
 /**
- * BENCH_ACCOUNTS.easyfitVivo47 — a real client brand, READ-ONLY by contract.
+ * BENCH_ACCOUNTS.marcaunoAgenciaDemo — a real client brand, READ-ONLY by contract.
  *
  * The propose hop runs here and nowhere else for one reason: the bench brand has NO
  * linked ad account, so `POST /api/agents/jaina/chat/stream` answers 409
  * NoLinkedAdAccount before any turn starts. This brand already owns three proposed
  * scaffolds, so the canvas has something real to load and propose FROM.
  */
-const CLIENT_BRAND_ID = '148583e0-5538-462b-8d3a-acd25b80344e';
-const CLIENT_OWNER_EMAIL = 'mercadotecniavivo@gmail.com';
-const CLIENT_AD_ACCOUNT_ID = 'act_521903353286118';
+const CLIENT_BRAND_ID =
+  process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02';
+const CLIENT_OWNER_EMAIL = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
+const CLIENT_AD_ACCOUNT_ID = `act_${process.env.E2E_LIVE_META_ACCOUNT_A ?? '700000000001009'}`;
 /**
  * Names a scaffold that really belongs to this brand's live ad account.
  *
@@ -92,7 +93,7 @@ const CLIENT_AD_ACCOUNT_ID = 'act_521903353286118';
  * chat an account the brand does not own, and the turn dies on a 403 that looks like a
  * canvas bug.
  */
-const CLIENT_SCAFFOLD_NAME_FRAGMENT = 'EASYFIT //';
+const CLIENT_SCAFFOLD_NAME_FRAGMENT = process.env.E2E_LIVE_SCAFFOLD_SEARCH ?? 'MARCAUNO //';
 
 const BENCH_TAG = 'bench:';
 const RUN_ID = randomUUID().slice(0, 8);
@@ -101,7 +102,7 @@ const AUDIENCE_NAME = `${BENCH_TAG}canvas-audience ${RUN_ID}`;
 const SAVE_SCAFFOLD_NAME = `${BENCH_TAG}canvas-save ${RUN_ID}`;
 /**
  * The save → deploy hop runs on the ARMED SANDBOX, never a client: StarCraft's sandbox account
- * resolves a single Page (the deploy gate's own precondition — Easy Fit has several and the gate
+ * resolves a single Page (the deploy gate's own precondition — Marca Uno has several and the gate
  * refuses there by name), and it is the account the Backend deploy bench already drives. The
  * gate is still only ever DENIED here.
  */
@@ -109,7 +110,7 @@ const SANDBOX_AD_ACCOUNT_ID = 'act_1246951350890277';
 const SANDBOX_OWNER_EMAIL = 'duane@continuumai.agency';
 
 const EDITED_COPY = `Canvas-edited copy ${RUN_ID}: stretch that moves with you.`;
-const EDITED_LINK = 'https://easyfit.mx/bench-canvas';
+const EDITED_LINK = 'https://marcauno.example/bench-canvas';
 
 /** The slice of `manifest.plan` the save hop reads back. */
 type PaidPlanTruth = {
@@ -780,7 +781,7 @@ async function seedSaveScaffold(userId: string): Promise<SaveSeed> {
       creative: {
         message: 'Bench copy before the canvas edit.',
         headline: 'Bench headline',
-        link: 'https://easyfit.mx/',
+        link: 'https://marcauno.example/',
         call_to_action_type: 'LEARN_MORE',
       },
     },

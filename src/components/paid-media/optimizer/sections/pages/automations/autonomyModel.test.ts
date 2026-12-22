@@ -28,7 +28,7 @@ const row = (over: Partial<PortfolioListItem> = {}): Row => ({
   ...over,
 });
 
-// Easy Fit's Conversaciones Whatsapp, as optimizer_list_portfolios returned it on Oct 31.
+// Marca Uno's Conversaciones Whatsapp, as optimizer_list_portfolios returned it on Oct 31.
 const ARMED = { max_change_pct_per_cycle: 0.2, max_daily_apply_minor: 130_000 };
 
 describe('levelOf', () => {

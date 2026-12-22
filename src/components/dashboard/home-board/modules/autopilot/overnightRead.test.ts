@@ -141,7 +141,7 @@ describe('capItemLine', () => {
       capItemLine({
         id: 'c',
         at: '2026-11-04T07:00:05.002Z',
-        portfolioId: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
+        portfolioId: '00000000-0000-4000-8000-0000000c1e01',
         platform: 'meta',
         entityId: 'as1',
         entityName: 'Retargeting',
@@ -157,7 +157,7 @@ describe('capItemLine', () => {
       capItemLine({
         id: 'c',
         at: '2026-11-04T07:00:05.002Z',
-        portfolioId: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
+        portfolioId: '00000000-0000-4000-8000-0000000c1e01',
         platform: 'meta',
         entityId: 'as1',
         entityName: null,
