@@ -128,7 +128,7 @@ describe('placeholderTitler', () => {
     ({ title, platforms }) as unknown as OrganicCalendarDraft;
 
   it('names an untouched quick-create title after the platform the post is on now', () => {
-    // Stored in English as "New Instagram post", then moved to LinkedIn (Chris Coneo, Dec 10).
+    // Stored in English as "New Instagram post", then moved to LinkedIn (a client draft, Dec 10).
     expect(spanish(titled('New Instagram post', ['linkedin']))).toBe(
       'Nueva publicación para LinkedIn',
     );
@@ -138,7 +138,7 @@ describe('placeholderTitler', () => {
     expect(spanish(titled('New Instagram post', ['instagram', 'facebook']))).toBe(
       'Nueva publicación',
     );
-    // Untitled rows come back from persistence as the English "Saved draft" (Chris Coneo, Dec 11).
+    // Untitled rows come back from persistence as the English "Saved draft" (a client draft, Dec 11).
     expect(spanish(titled('Saved draft', ['tiktok']))).toBe('Nueva publicación para TikTok');
   });
 

@@ -1175,7 +1175,7 @@ describe('OrganicDraftPreview — the publish plan', () => {
     rerender(preview({ ...picked, updatedAt: 'T1' }));
     await waitFor(() => expect(reads()).toHaveLength(2));
     await waitFor(() =>
-      expect(container.querySelector('[data-review-account]')?.textContent).toBe('@pinkelephant'),
+      expect(container.querySelector('[data-review-account]')?.textContent).toBe('@marcarosa'),
     );
     expect(container.querySelector('[data-readiness-fix="account"]')).toBeNull();
   });

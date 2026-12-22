@@ -75,7 +75,7 @@ export const PAINT_STILL_SEGMENT: RenderTraceSegment = {
     { stage: 'upload', startMs: 1800, durMs: 300, critical: true, output: 'jpg' },
   ],
   inputs: [
-    { ref: 'key:kit:utec-276', kind: 'kit', bytes: 3_400_000, cache: 'hit', tier: 'mem', ms: 2 },
+    { ref: 'key:kit:udemo-276', kind: 'kit', bytes: 3_400_000, cache: 'hit', tier: 'mem', ms: 2 },
     { ref: H('e'), kind: 'image', bytes: 820_000, cache: 'miss', tier: 'none', ms: 300, costMs: 300 },
   ],
   detail: 'summary',
