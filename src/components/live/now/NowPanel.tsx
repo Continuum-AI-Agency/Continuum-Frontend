@@ -23,6 +23,7 @@
 
 import {
   LIVE_COMPOSED_VIEW_TYPE,
+  LIVE_DEFAULT_NOW_TYPES,
   type LiveArchetype,
   type LiveModule,
   type LiveNowResponse,
@@ -30,16 +31,93 @@ import {
 import { useTranslations } from 'next-intl';
 import { type ReactNode, Suspense, use, useDeferredValue, useMemo } from 'react';
 import { useLiveCanvas } from '@/lib/live/api';
+import { liveCatalogArchetype, liveCatalogSize } from '@/lib/live/catalogIndex';
 import { useLiveCanvasReady } from '@/lib/liveVitals';
 import { archetypesLoaded, preloadArchetypes } from '../archetypes/registry';
 import { candidatesFor, shapeOfModule } from '../forms/choose';
+import { contentSizeOf } from '../forms/size';
+import { LiveGrid } from '../layout/LiveGrid';
+import { solveLiveStream } from '../layout/solver';
 import { LiveContextProvider, useLiveContext } from '../shell/LiveContext';
 import { useRefreshOnLiveRefusal } from '../shell/useRefreshOnLiveRefusal';
 import { LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { canvasPartsToLoad, LiveCanvasView } from './LiveCanvasView';
 import { useNowStaysCurrent } from './useNowStaysCurrent';
 
-export function NowSkeleton() {
+const SKELETON_AT = '1970-01-01T00:00:00.000Z';
+
+/**
+ * The canvas a fresh Now opens on (LIVE_DEFAULT_NOW_TYPES, the Backend's seeds, in order), as
+ * pending modules at the size and archetype their catalog entries give them: laid out by the
+ * canvas's own solver and grid, so its cells are the cells the seeds land in.
+ */
+export function seededNowSkeleton(): { modules: LiveModule[]; order: string[] } {
+  const modules: LiveModule[] = [];
+  LIVE_DEFAULT_NOW_TYPES.forEach((type, index) => {
+    const size = liveCatalogSize(type);
+    const archetype = liveCatalogArchetype(type);
+    if (!size || !archetype) return;
+    modules.push({
+      id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+      brandId: '00000000-0000-4000-8000-000000000000',
+      canvasId: null,
+      type,
+      archetype,
+      title: type,
+      reason: '',
+      origin: 'system',
+      sessionRef: null,
+      params: {},
+      spec: { tool: type, args: {} },
+      envelope: { status: 'pending', source: { surface: 'http' } },
+      zone: 'focus',
+      size,
+      pinned: false,
+      locked: false,
+      state: 'active',
+      turn: 0,
+      createdAt: SKELETON_AT,
+      updatedAt: SKELETON_AT,
+      seq: 0,
+    });
+  });
+  return { modules, order: modules.map((module) => module.id) };
+}
+
+const SEEDED = seededNowSkeleton();
+
+/**
+ * Shimmer cells where these modules' cells are: the canvas's own solver and grid lay them out, so
+ * when the canvas draws, every module lands in the cell its placeholder held.
+ */
+export function CanvasSkeleton({
+  modules,
+  order,
+  kind,
+}: {
+  modules: readonly LiveModule[];
+  order: readonly string[];
+  kind: 'seeded' | 'canvas';
+}) {
+  const stream = useMemo(() => solveLiveStream(modules, order, contentSizeOf), [modules, order]);
+  return (
+    <LiveLoading className="h-full" data-testid="live-now-skeleton" data-skeleton={kind}>
+      <LiveGrid
+        stream={stream}
+        modules={modules}
+        scroll
+        renderModule={() => <LiveShimmer className="h-full min-h-36 w-full" />}
+      />
+    </LiveLoading>
+  );
+}
+
+/**
+ * What the canvas shows before its first read lands. Now draws its seeds' cells (above); an opened
+ * saved canvas, whose modules the page cannot know yet, draws the generic shape.
+ */
+export function NowSkeleton({ seeded = false }: { seeded?: boolean }) {
+  if (seeded) return <CanvasSkeleton kind="seeded" modules={SEEDED.modules} order={SEEDED.order} />;
   return (
     <LiveLoading
       className="grid grid-cols-1 gap-4 p-4 lg:grid-cols-12"
@@ -148,7 +226,8 @@ export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
   // Speed in the field: the time until every module on screen at first paint has its answer.
   useLiveCanvasReady(data?.modules);
 
-  if (query.isPending) return <NowSkeleton />;
+  const seeded = context.canvasId === null;
+  if (query.isPending) return <NowSkeleton seeded={seeded} />;
   if (query.isError) {
     // A refusal (Live is off for the brand) never retries: the page re-renders once instead.
     return (
@@ -163,11 +242,14 @@ export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
   }
 
   // The query answered a moment ago and its deferred draw is on its way.
-  if (!data) return <NowSkeleton />;
+  if (!data) return <NowSkeleton seeded={seeded} />;
   const { canvas, modules } = data;
   return (
     <LiveContextProvider value={value}>
-      <Suspense fallback={<NowSkeleton />}>
+      {/* While the renderers load, the canvas's own cells hold their place. */}
+      <Suspense
+        fallback={<CanvasSkeleton kind="canvas" modules={modules} order={canvas.moduleIds} />}
+      >
         <RenderersReady modules={modules}>
           <LiveCanvasView lede layered scroll={scroll} modules={modules} order={canvas.moduleIds} />
         </RenderersReady>

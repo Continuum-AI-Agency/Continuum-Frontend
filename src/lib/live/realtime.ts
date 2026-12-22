@@ -45,6 +45,7 @@ import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { type PostgresChangeMeta, subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { foldCanvasIntoCache, foldModulesIntoCache } from './api';
 import { isCanvasQueryKey, liveQueryKeys, missingModuleIds, removeModule } from './cache';
+import { setLiveRealtimeJoined } from './realtimeJoined';
 import { createServedModuleReads, type ServeLiveModules } from './realtime.served';
 
 /** `served`: the module was asked of the Backend's serve step; it lands when that read answers. */
@@ -402,12 +403,19 @@ export function useLiveRealtime(brandId: string, enabled = true): void {
     const unsubscribe = subscribeToRowBroadcasts({
       topic: liveTopicOf(brandId),
       bindings: [{ event: '*', onRow: tail.onRow }],
-      onStatus: tail.onStatus,
-      onSubscribed: tail.onSubscribed,
+      onStatus: (status) => {
+        if (DROPPED_STATUSES.has(status)) setLiveRealtimeJoined(brandId, false);
+        tail.onStatus(status);
+      },
+      onSubscribed: () => {
+        setLiveRealtimeJoined(brandId, true);
+        return tail.onSubscribed();
+      },
     });
     return () => {
       unsubscribe();
       tail.dispose();
+      setLiveRealtimeJoined(brandId, false);
     };
   }, [brandId, enabled, queryClient]);
 }
