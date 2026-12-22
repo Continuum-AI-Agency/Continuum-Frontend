@@ -13,7 +13,7 @@ import { auditCopy } from './support/tiktokCopyAudit';
 // 04-visual-and-platforms.md#tiktok-ads): while TikTok Ads is unbuilt, the product must be
 // honest about it everywhere TikTok is named.
 //
-// A real Chrome drives the real Frontend as the Easy Fit owner against production Supabase and
+// A real Chrome drives the real Frontend as the Marca Uno owner against production Supabase and
 // the Backend the Frontend `.env` names. On every surface it collects each block of text that
 // names TikTok (the sentence, tile, tab or row the mention sits in) and grades:
 //
@@ -38,7 +38,7 @@ import { auditCopy } from './support/tiktokCopyAudit';
 //
 // ── READ ONLY ── Nothing here connects, approves, applies or saves. The clicks are tab
 // triggers and combobox openers. The single write is the bench user's active-brand preference
-// (pinned to Easy Fit, restored at the end) — the same row the in-app brand switcher writes.
+// (pinned to Marca Uno, restored at the end) — the same row the in-app brand switcher writes.
 //
 // ── ONE TEST, MANY STEPS ── Soft assertions, one Recorder envelope, every grade named by
 // surface. A failed grade is a FINDING for the campaign ledger, never something to loosen here.
@@ -53,14 +53,14 @@ test.use(benchBrowserChannel());
 
 const { serviceRoleKey, publishableKey } = loadProdSupabaseEnv();
 
-const OWNER_EMAIL = 'mercadotecniavivo@gmail.com';
-/** Easy Fit, the agency row — the campaign's seeded brand (00-context.md, "Auth para tests"). */
-const EASYFIT_BRAND_ID = '148583e0-5538-462b-8d3a-acd25b80344e';
-/** The other Easy Fit row, which owns the active portfolios on the same ad account. The
+const OWNER_EMAIL = (process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test');
+/** Marca Uno, the agency row — the campaign's seeded brand (00-context.md, "Auth para tests"). */
+const MARCAUNO_BRAND_ID = (process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02');
+/** The other Marca Uno row, which owns the active portfolios on the same ad account. The
  *  Optimizer's platform tab row only renders when the brand carries a portfolio, so the TikTok
  *  tab is opened on the first candidate that does (perfplus-l1.bench.spec.ts does the same). */
-const EASYFIT_LEDGER_BRAND_ID = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
-const OPTIMIZER_BRAND_CANDIDATES = [EASYFIT_BRAND_ID, EASYFIT_LEDGER_BRAND_ID] as const;
+const MARCAUNO_LEDGER_BRAND_ID = (process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01');
+const OPTIMIZER_BRAND_CANDIDATES = [MARCAUNO_BRAND_ID, MARCAUNO_LEDGER_BRAND_ID] as const;
 
 const VIEWPORT = { width: 1280, height: 900 } as const;
 const SHOTS_DIR = resolve(__dirname, '__screenshots__/perfplus-tiktok-honesty');
@@ -244,7 +244,7 @@ let storageState: PlaywrightStorageState;
 let memberToken: string;
 let memberId: string;
 let originalBrand: string | null = null;
-let optimizerBrand: string = EASYFIT_BRAND_ID;
+let optimizerBrand: string = MARCAUNO_BRAND_ID;
 
 function memberClient(): SupabaseClient {
   return createClient(PROD_SUPABASE_URL, publishableKey, {
@@ -288,7 +288,7 @@ async function resolveOptimizerBrand(): Promise<string> {
   notes.push(
     `Optimizer brand: no candidate owns a portfolio (${seen.join(', ')}) — the platform tab row will not render`,
   );
-  return EASYFIT_BRAND_ID;
+  return MARCAUNO_BRAND_ID;
 }
 
 /** Pins the brand the pages render, the way the in-app brand switcher does, and reads it back
@@ -732,11 +732,11 @@ test.describe('perfplus:tiktok:honesty:ui:bench', () => {
       .maybeSingle();
     originalBrand = (data as { active_brand_id?: string } | null)?.active_brand_id ?? null;
     optimizerBrand = await resolveOptimizerBrand();
-    await selectBrand(EASYFIT_BRAND_ID);
+    await selectBrand(MARCAUNO_BRAND_ID);
   });
 
   test.afterAll(async () => {
-    if (originalBrand && originalBrand !== EASYFIT_BRAND_ID) await selectBrand(originalBrand);
+    if (originalBrand && originalBrand !== MARCAUNO_BRAND_ID) await selectBrand(originalBrand);
     printEnvelopeOnce();
   });
 
@@ -748,12 +748,12 @@ test.describe('perfplus:tiktok:honesty:ui:bench', () => {
     });
     try {
       await test.step('Optimizer TikTok tab', async () => {
-        if (optimizerBrand !== EASYFIT_BRAND_ID) await selectBrand(optimizerBrand);
+        if (optimizerBrand !== MARCAUNO_BRAND_ID) await selectBrand(optimizerBrand);
         try {
           await auditOptimizerTikTokTab(context);
           await auditOptimizerAllTab(context);
         } finally {
-          if (optimizerBrand !== EASYFIT_BRAND_ID) await selectBrand(EASYFIT_BRAND_ID);
+          if (optimizerBrand !== MARCAUNO_BRAND_ID) await selectBrand(MARCAUNO_BRAND_ID);
         }
       });
       await test.step('Dashboard', () => auditDashboard(context));

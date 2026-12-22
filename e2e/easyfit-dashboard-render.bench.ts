@@ -1,5 +1,5 @@
 /**
- * End-to-end bench of the Easy Fit Dashboard as a person sees it: a real session in a real browser
+ * End-to-end bench of the Marca Uno Dashboard as a person sees it: a real session in a real browser
  * on a deployed Frontend, the real Backend answering, and the published payload rendered.
  *
  * Asserts the rendered page, not the API alone: the route answered 200 to a request the Frontend
@@ -8,17 +8,17 @@
  *
  * Writes nothing but a per-session brand pin; the session is the caller's own (BENCH_EMAIL).
  * Env: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY,
- *      BENCH_EMAIL, optional EASYFIT_BENCH_HOST (default app.beta.trycontinuum.ai),
- *      optional EASYFIT_BENCH_BRANDS, optional PLAYWRIGHT_EXECUTABLE.
+ *      BENCH_EMAIL, optional MARCAUNO_BENCH_HOST (default app.beta.trycontinuum.ai),
+ *      optional MARCAUNO_BENCH_BRANDS, optional PLAYWRIGHT_EXECUTABLE.
  */
 import { chromium } from 'playwright';
 import { mintSessionBundleForEmail, pinSessionBrand } from './support/auth';
 import { createBenchRecorder } from './support/benchRecorder';
 
-const HOST = process.env.EASYFIT_BENCH_HOST ?? 'app.beta.trycontinuum.ai';
+const HOST = process.env.MARCAUNO_BENCH_HOST ?? 'app.beta.trycontinuum.ai';
 const BRANDS = (
-  process.env.EASYFIT_BENCH_BRANDS ??
-  '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64,148583e0-5538-462b-8d3a-acd25b80344e'
+  process.env.MARCAUNO_BENCH_BRANDS ??
+  '00000000-0000-4000-8000-0000000c1e01,00000000-0000-4000-8000-0000000c1e02'
 ).split(',');
 const SETTLE_MS = 25_000;
 

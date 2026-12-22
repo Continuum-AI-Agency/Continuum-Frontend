@@ -37,9 +37,9 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 
 loadProdSupabaseEnv();
 
-const OWNER_EMAIL = 'mercadotecniavivo@gmail.com';
-const AGENCY_BRAND_ID = '148583e0-5538-462b-8d3a-acd25b80344e';
-const ACCOUNT_ID = '521903353286118';
+const OWNER_EMAIL = (process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test');
+const AGENCY_BRAND_ID = (process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02');
+const ACCOUNT_ID = (process.env.E2E_LIVE_META_ACCOUNT_A ?? '700000000001009');
 const PORTFOLIO_NAME = 'Reporte Agosto - Citas y Mensajes';
 const SHOTS_DIR = resolve(process.cwd(), 'e2e/.artifacts/optimizer-rebalance');
 

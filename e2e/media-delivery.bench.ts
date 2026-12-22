@@ -2,7 +2,7 @@
  * media:delivery:bench — what each page downloads in images and video, and whether it needed to.
  *
  * Real Chrome at DPR 2, signed in as duane@continuumai.agency on real data — StarCraft (the Forge
- * bench brand) and La Chica de la IA (a live organic brand) — against a bench-owned Backend (hosted
+ * bench brand) and Creadora Demo (a live organic brand) — against a bench-owned Backend (hosted
  * Supabase, workers off) and its own Next app. Nothing is written except the session's brand pin.
  *
  * Every case loads a page in a fresh browser cache, waits for the network to go quiet, then reads
@@ -83,7 +83,7 @@ type Case = {
 };
 
 const STARCRAFT = BRAND_ID; // the Forge bench brand
-const LA_CHICA = '46f0deba-013f-4bd9-a70e-2526677a831d'; // live organic brand: posts, drafts, library
+const LA_CHICA = '00000000-0000-4000-8000-0000000c1e09'; // live organic brand: posts, drafts, library
 
 const clickTab = (name: RegExp) => async (page: Page) => {
   await page.getByRole('tab', { name }).first().click({ timeout: 60_000 });

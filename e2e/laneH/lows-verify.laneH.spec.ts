@@ -7,12 +7,12 @@ import { resolveAxeScript } from '../support/visualInvariants';
 //   · PP-DT-E-scale-header-phone-overlap: on a brand with no ad account assigned the Scale header's
 //     picker is its recovery state. At 390 nothing in it may sit on the module switch (every tab
 //     takes its own tap), and a read that answered with no account offers Connect, not Retry.
-//     No brand these identities open is in that state today (Diésel, the one with no account, has
-//     no paid plan and is sent to billing), so Pink Elephant is opened with the brand's assigned
+//     No brand these identities open is in that state today (MarcaJade, the one with no account, has
+//     no paid plan and is sent to billing), so Marca Rosa is opened with the brand's assigned
 //     account list (plugin_mcp.list_brand_ad_accounts, a browser read) answered empty in the
 //     browser: the page, the header and the picker are the real ones; the one hop not exercised is
 //     a brand whose database row has no account.
-//   · PP-DT-E-optimizer-meta-reads-on-google-account: Pink Elephant and Tangassi (Funeraria en San
+//   · PP-DT-E-optimizer-meta-reads-on-google-account: Marca Rosa and MarcaAzul (Funeraria en San
 //     Luis Potosí) have Google accounts only. Scale on them posts nothing to the Meta reader with a
 //     Google customer id, answers no 404, and never says "No active ad sets found".
 //   · PP-DT-E-canvas-map-node-contrast: the campaign canvas Map's node header labels pass axe
@@ -20,10 +20,10 @@ import { resolveAxeScript } from '../support/visualInvariants';
 // READ ONLY through lane E's harness: pages are opened and read, nothing is pressed but the views.
 
 const RAMI = 'ramibuisel@gmail.com';
-const VIVO_OWNER = 'mercadotecniavivo@gmail.com';
-const PINK = '8e5b7185-e43f-4150-b763-b86c4f5297a0';
-const TANGASSI = '9f7e830f-6445-4bba-b199-a2db07fa184a';
-const EASYFIT_2026 = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
+const AGENCIA_OWNER = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
+const PINK = process.env.E2E_LIVE_BRAND_C ?? '00000000-0000-4000-8000-0000000c1e06';
+const MARCAAZUL = process.env.E2E_LIVE_BRAND_D ?? '00000000-0000-4000-8000-0000000c1e07';
+const MARCAUNO_2026 = process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01';
 const SCAFFOLD = 'deab38f1-577c-45bd-b3d9-448f0544ea32';
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -69,7 +69,7 @@ test('laneH:lows — the Scale header on a phone, Meta reads on Google accounts,
 }) => {
   test.setTimeout(1_800_000);
   const rami = await identityFor(RAMI);
-  const vivo = await identityFor(VIVO_OWNER);
+  const agencia = await identityFor(AGENCIA_OWNER);
   const results: Record<string, unknown>[] = [];
   const failures: string[] = [];
   const parts = (process.env.LANE_H_PARTS ?? 'header,reads,map').split(',');
@@ -126,7 +126,7 @@ test('laneH:lows — the Scale header on a phone, Meta reads on Google accounts,
     for (const [key, brand] of parts.includes('reads')
       ? ([
           ['pink', PINK],
-          ['tangassi', TANGASSI],
+          ['marcaazul', MARCAAZUL],
         ] as const)
       : []) {
       const cell = `${key}-meta-reads@1440`;
@@ -173,7 +173,13 @@ test('laneH:lows — the Scale header on a phone, Meta reads on Google accounts,
     const axe = resolveAxeScript();
     for (const theme of parts.includes('map') ? (['light', 'dark'] as const) : []) {
       const cell = `canvas-map-headers@1440-${theme}`;
-      const opened = await openAs(browser, vivo, EASYFIT_2026, { width: 1440, height: 900 }, theme);
+      const opened = await openAs(
+        browser,
+        agencia,
+        MARCAUNO_2026,
+        { width: 1440, height: 900 },
+        theme,
+      );
       try {
         await opened.page.goto(`/scale/campaign-canvas?scaffold=${SCAFFOLD}`, {
           waitUntil: 'domcontentloaded',

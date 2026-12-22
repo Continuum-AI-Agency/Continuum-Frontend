@@ -14,7 +14,7 @@ import { benchBrowserChannel, loadProdSupabaseEnv, PROD_SUPABASE_URL } from './s
 // jaina:corpus:screenshots — the 20 depth-corpus answers, as the reader sees them (jaina-prism
 // Phase 3 gate: "screenshots of the 20 corpus answers", for Ramiro's review, decision 17).
 //
-// A real Chrome drives the real /scale?tab=jaina chat as the Easy Fit owner against the Backend
+// A real Chrome drives the real /scale?tab=jaina chat as the Marca Uno owner against the Backend
 // the config names, asks each depth-corpus question in a fresh conversation, and captures the
 // finished report at 1280px. A turn that stops on the business-result survey is answered the way
 // a person answers it — "conversaciones" / "conversations", the controlled benchmark's result
@@ -31,8 +31,9 @@ import { benchBrowserChannel, loadProdSupabaseEnv, PROD_SUPABASE_URL } from './s
 test.use(benchBrowserChannel());
 loadProdSupabaseEnv();
 
-const OWNER_EMAIL = 'mercadotecniavivo@gmail.com';
-const EASYFIT_BRAND_ID = '148583e0-5538-462b-8d3a-acd25b80344e';
+const OWNER_EMAIL = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
+const MARCAUNO_BRAND_ID =
+  process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02';
 const API_URL = process.env.JAINA_CORPUS_SHOTS_API_URL ?? 'http://localhost:4002';
 const CORPUS = resolve(
   process.env.JAINA_CORPUS_PATH ??
@@ -225,7 +226,7 @@ test.describe('Jaina — the 20 depth-corpus answers, as the reader sees them', 
       .eq('user_id', memberId)
       .maybeSingle();
     originalBrand = (data as { active_brand_id?: string } | null)?.active_brand_id ?? null;
-    await selectBrand(EASYFIT_BRAND_ID);
+    await selectBrand(MARCAUNO_BRAND_ID);
     notes.push(`backend ${API_URL} · corpus ${CORPUS}`);
   });
 
@@ -241,7 +242,7 @@ test.describe('Jaina — the 20 depth-corpus answers, as the reader sees them', 
       ).catch(() => ({ status: 'error' }));
       notes.push(`cleanup: DELETE conversation ${sessionId} → ${response.status}`);
     }
-    if (originalBrand && originalBrand !== EASYFIT_BRAND_ID) await selectBrand(originalBrand);
+    if (originalBrand && originalBrand !== MARCAUNO_BRAND_ID) await selectBrand(originalBrand);
     // The client session this worker minted ends with it (sign out what a bench creates).
     const revoked = await revokeBenchSession(storageState, memberToken).catch((error: unknown) => ({
       sessionId: '?',

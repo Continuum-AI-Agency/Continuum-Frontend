@@ -119,6 +119,31 @@ already reachable).
    `Continuum-Frontend/.env` (the dev server reads it; export them for the
    Playwright process too if you run specs against a remote target).
 
+4. **Live-account env — required ONLY for benches that sign in as a real member
+   and open real brands.** This repo is public, so the account and brands are
+   configuration, never source. Without these the benches fall back to neutral
+   placeholders (`owner@example.test`, `00000000-0000-4000-8000-0000000c1eNN`)
+   that match nothing:
+   - `E2E_LIVE_OWNER_EMAIL` — the bench member who signs in.
+   - `E2E_LIVE_BRAND_A`, `E2E_LIVE_BRAND_A_AGENCY` — the paid brand with the
+     sign-ups dashboard, and the agency brand that reads the same dataset.
+   - `E2E_LIVE_BRAND_B`, `E2E_LIVE_BRAND_B_ALT`, `E2E_LIVE_BRAND_B_CENTER` — the
+     agency's own brands (Meta and Google).
+   - `E2E_LIVE_BRAND_C`, `E2E_LIVE_BRAND_D`, `E2E_LIVE_BRAND_E` — the
+     recommend-mode client, the Google-only client and the Forge sheet client.
+   - `E2E_LIVE_META_ACCOUNT_A`, `E2E_LIVE_META_ACCOUNT_A_ALT`, `E2E_LIVE_META_ACCOUNT_CBO`
+     — Meta ad account ids, digits only (the specs add `act_` where they need it).
+   - `E2E_LIVE_GOOGLE_ACCOUNT_A` … `E2E_LIVE_GOOGLE_ACCOUNT_D` — Google Ads customer
+     ids, digits only, in the order `optimizer-reading.bench.ts` reads them.
+   - `FORGE_EDITOR_ASSET_TITLE` — the `ilike` pattern `forge-template-editor.bench.ts`
+     uses to find its source asset when `FORGE_EDITOR_ASSET_ID` is not set.
+   - The Forge odds-sheet benches read `FORGE_ODDS_SHEET_*` and
+     `ODDS_SHEET_TEXT_LIMIT_*` (formerly named after the client).
+
+   The values live with the team's bench secrets, not here. Specs that assert copy
+   or campaign names from a specific client were neutralized too; point them at
+   an approved test brand before trusting a live run.
+
 ## The local-stack lane (`support/localBackend.ts`)
 
 A spec that renders brand data drives **three** processes: the browser, the Next app,

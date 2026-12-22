@@ -18,8 +18,8 @@ import {
 //   · the platform switch with each platform's logo (FE e9c14672, 10-31) and the four tabs on
 //     every brand (b5100b29): connection read per brand from its granted accounts, a muted logo
 //     and "· Connect" on a platform the brand lacks, the row fitting a phone, keyboard reach;
-//   · the P8 Google account findings (deployed 10-29) on the Google tab of Vivo 47, Easy Fit 2026
-//     and Pink Elephant: one card per persisted finding, the card's figures = the stored payload,
+//   · the P8 Google account findings (deployed 10-29) on the Google tab of Agencia Demo, Marca Uno 2026
+//     and Marca Rosa: one card per persisted finding, the card's figures = the stored payload,
 //     Pink (the client executes) recommend-only with no write control;
 // at 390 / 1024 / 1440 × light / dark with the geometric detector.
 // READ ONLY: the only clicks are tabs (a URL push); no Approve, Apply, Dismiss, Run now or Connect.
@@ -29,38 +29,38 @@ const admin = createClient(PROD_SUPABASE_URL, serviceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-const VIVO_OWNER = 'mercadotecniavivo@gmail.com';
+const AGENCIA_OWNER = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
 const RAMIRO_BENCH = 'ramibuisel@gmail.com';
 
 const CASES = [
   {
-    key: 'easyfit2026',
-    email: VIVO_OWNER,
-    brandId: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
+    key: 'marcauno2026',
+    email: AGENCIA_OWNER,
+    brandId: process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01',
     google: true,
   },
   {
-    key: 'vivo47',
-    email: VIVO_OWNER,
-    brandId: '61b80f51-709a-4408-9f11-04142a286baa',
+    key: 'agenciademo',
+    email: AGENCIA_OWNER,
+    brandId: process.env.E2E_LIVE_BRAND_B ?? '00000000-0000-4000-8000-0000000c1e03',
     google: true,
   },
   {
     key: 'pink',
     email: RAMIRO_BENCH,
-    brandId: '8e5b7185-e43f-4150-b763-b86c4f5297a0',
+    brandId: process.env.E2E_LIVE_BRAND_C ?? '00000000-0000-4000-8000-0000000c1e06',
     google: true,
   },
   {
-    key: 'tangassi',
+    key: 'marcaazul',
     email: RAMIRO_BENCH,
-    brandId: '9f7e830f-6445-4bba-b199-a2db07fa184a',
+    brandId: process.env.E2E_LIVE_BRAND_D ?? '00000000-0000-4000-8000-0000000c1e07',
     google: true,
   },
   {
     key: 'setup-soundvault',
     email: RAMIRO_BENCH,
-    brandId: '65de7c08-53f6-418c-8907-ffce63624961',
+    brandId: '00000000-0000-4000-8000-0000000c1e0a',
     google: false,
   },
 ] as const;

@@ -41,7 +41,7 @@ import {
 // ---------------------------------------------------------------------------
 // perfplus:crawler:bench — the Performance+ campaign's seeded chaos crawler (P2.1).
 //
-// A real Chrome drives the real Frontend as the Easy Fit owner against production Supabase and
+// A real Chrome drives the real Frontend as the Marca Uno owner against production Supabase and
 // the Backend the Frontend `.env` names. For each surface, N seeded traversals: pick a visible
 // interactive element weighted by novelty (signatures never acted on first), act on it (click,
 // type a short seeded string, choose an option, press Escape), wait for settle, read the L1
@@ -80,13 +80,13 @@ test.use(benchBrowserChannel());
 
 const { serviceRoleKey, publishableKey } = loadProdSupabaseEnv();
 
-const OWNER_EMAIL = 'mercadotecniavivo@gmail.com';
-/** Easy Fit, the agency row — the campaign's seeded brand (00-context.md, "Auth para tests"). */
-const EASYFIT_BRAND_ID = '148583e0-5538-462b-8d3a-acd25b80344e';
-/** The other Easy Fit row: it owns the active portfolios on the same ad account. The
+const OWNER_EMAIL = (process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test');
+/** Marca Uno, the agency row — the campaign's seeded brand (00-context.md, "Auth para tests"). */
+const MARCAUNO_BRAND_ID = (process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02');
+/** The other Marca Uno row: it owns the active portfolios on the same ad account. The
  *  Optimizer surfaces render on the first candidate that owns a portfolio. */
-const EASYFIT_LEDGER_BRAND_ID = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
-const OPTIMIZER_BRAND_CANDIDATES = [EASYFIT_BRAND_ID, EASYFIT_LEDGER_BRAND_ID] as const;
+const MARCAUNO_LEDGER_BRAND_ID = (process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01');
+const OPTIMIZER_BRAND_CANDIDATES = [MARCAUNO_BRAND_ID, MARCAUNO_LEDGER_BRAND_ID] as const;
 
 const SEED = Number.parseInt(process.env.PERFPLUS_CRAWL_SEED ?? '20261009', 10);
 const RUNS = Number.parseInt(process.env.PERFPLUS_CRAWL_RUNS ?? '25', 10);
@@ -215,7 +215,7 @@ let storageState: PlaywrightStorageState;
 let memberToken: string;
 let memberId: string;
 let originalBrand: string | null = null;
-let optimizerBrand: string = EASYFIT_BRAND_ID;
+let optimizerBrand: string = MARCAUNO_BRAND_ID;
 let currentBrand: string | null = null;
 let fatal: string | null = null;
 
@@ -309,7 +309,7 @@ async function resolveOptimizerBrand(): Promise<string> {
   notes.push(
     `Optimizer brand: no candidate owns a portfolio (${seen.join(', ')}) — the portfolio page is unexercised`,
   );
-  return EASYFIT_BRAND_ID;
+  return MARCAUNO_BRAND_ID;
 }
 
 /** Pins the brand the pages will render, the way the in-app brand switcher does, read back
@@ -877,7 +877,7 @@ function surfacesToRun(): Surface[] {
   return hits;
 }
 
-test.describe('Performance+ P2.1 — seeded chaos crawler over every surface, Easy Fit owner', () => {
+test.describe('Performance+ P2.1 — seeded chaos crawler over every surface, Marca Uno owner', () => {
   test.beforeAll(async () => {
     const session = await mintSessionBundleForEmail(OWNER_EMAIL);
     memberToken = session.accessToken;
@@ -945,7 +945,7 @@ test.describe('Performance+ P2.1 — seeded chaos crawler over every surface, Ea
         continue;
       }
       await test.step(surface.name, async () => {
-        await selectBrand(surface.brand === 'optimizer' ? optimizerBrand : EASYFIT_BRAND_ID);
+        await selectBrand(surface.brand === 'optimizer' ? optimizerBrand : MARCAUNO_BRAND_ID);
         const startedAt = Date.now();
         const runs = ONLY_RUN !== null ? [ONLY_RUN] : Array.from({ length: RUNS }, (_, i) => i + 1);
         for (const run of runs) {

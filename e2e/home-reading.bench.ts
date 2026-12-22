@@ -51,7 +51,7 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 //   2. The first module follows the mode (fix → Account health, approve → Opportunities, …).
 //   3. Every issue names a portfolio of its own brand.
 //   4. Every acting portfolio with something waiting shows up as an opportunity.
-//   5. A brand whose Brand Book names its call to action gets a business model (Easy Fit's
+//   5. A brand whose Brand Book names its call to action gets a business model (Marca Uno's
 //      "Schedule a … facility tour" reads as a business that books leads).
 // And every board to the rules readHomeBoard promises (e2e/support/homeBoardCoverage.ts):
 //   6. The board opens with the mode's tile (setup→setup, fix→health, operate→goals,
@@ -70,8 +70,8 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 // whether X's source holds data, mirroring the tile's own `ready` (the pure tile models are
 // imported: pacingView, checklistViewOf, buildOrganicWeek, competitorMovesOf) and prints
 // tile → brands showing it → brands with data → %. A tile promised on some board with ZERO
-// brands holding data is a named WARN, never silent. It also prints Easy Fit, Easy Fit Meta and
-// Pink Elephant tile by tile, and one real brand per mode as `E2E_BRANDS=…` for
+// brands holding data is a named WARN, never silent. It also prints Marca Uno, Marca Uno Meta and
+// Marca Rosa tile by tile, and one real brand per mode as `E2E_BRANDS=…` for
 // home-board.bench.spec.ts.
 //
 // It reads only (SELECTs and read RPCs, service role). Un-exercised by design:
@@ -88,11 +88,11 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 // Set HOME_READING_OUT=<file> to keep every reading and board as JSON.
 // ---------------------------------------------------------------------------
 
-const EASYFIT_BRAND_ID = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
-/** Pink Elephant: one recommend portfolio, Google writes off — the client executes. */
-const PINK_BRAND_ID = '8e5b7185-e43f-4150-b763-b86c4f5297a0';
-/** Easy Fit's second brand, the one with the running Meta plan (full id looked up by prefix). */
-const EASYFIT_META_PREFIX = '148583e0';
+const MARCAUNO_BRAND_ID = process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01';
+/** Marca Rosa: one recommend portfolio, Google writes off — the client executes. */
+const PINK_BRAND_ID = process.env.E2E_LIVE_BRAND_C ?? '00000000-0000-4000-8000-0000000c1e06';
+/** Marca Uno's second brand, the one with the running Meta plan (full id looked up by prefix). */
+const MARCAUNO_META_PREFIX = 'c1e00002';
 const CONCURRENCY = 6;
 
 const { serviceRoleKey } = loadProdSupabaseEnv();
@@ -314,8 +314,8 @@ async function checkBoards(reads: Read[]) {
   );
 
   const named = [
-    reads.find((read) => read.brandId === EASYFIT_BRAND_ID),
-    reads.find((read) => read.brandId.startsWith(EASYFIT_META_PREFIX)),
+    reads.find((read) => read.brandId === MARCAUNO_BRAND_ID),
+    reads.find((read) => read.brandId.startsWith(MARCAUNO_META_PREFIX)),
     reads.find((read) => read.brandId === PINK_BRAND_ID),
   ];
   for (const read of named) {
@@ -337,9 +337,9 @@ async function checkBoards(reads: Read[]) {
     );
   }
   for (const [name, read] of [
-    ['Easy Fit', named[0]],
-    ['Easy Fit Meta', named[1]],
-    ['Pink Elephant', named[2]],
+    ['Marca Uno', named[0]],
+    ['Marca Uno Meta', named[1]],
+    ['Marca Rosa', named[2]],
   ] as const) {
     if (!read)
       recorder.record(`named brand ${name} is read`, 'FAIL', 'not among the active brands');
@@ -564,16 +564,16 @@ async function main() {
   );
   const pink = reads.find((read) => read.brandId === PINK_BRAND_ID);
   recorder.record(
-    'a brand Continuum cannot write for reads as Continuum recommends (Pink Elephant)',
+    'a brand Continuum cannot write for reads as Continuum recommends (Marca Rosa)',
     misread.length === 0 && pink?.reading.mode === 'recommend' ? 'PASS' : 'FAIL',
     `${clientExecutes.length} such brands (${clientExecutes.map((read) => read.name).join(', ')}); Pink reads ${pink?.reading.mode ?? 'nothing'} — "${pink?.reading.modeReason ?? ''}"${misread.length ? `; misread: ${misread.map((read) => `${read.name} ${read.reading.mode}`).join(', ')}` : ''}`,
   );
 
-  const easyFit = reads.find((read) => read.brandId === EASYFIT_BRAND_ID);
+  const marcaUno = reads.find((read) => read.brandId === MARCAUNO_BRAND_ID);
   recorder.record(
-    "Easy Fit's Brand Book reads as a business that books leads",
-    easyFit?.reading.businessModel === 'leads' ? 'PASS' : 'FAIL',
-    `read ${easyFit?.reading.businessModel ?? 'nothing'}`,
+    "Marca Uno's Brand Book reads as a business that books leads",
+    marcaUno?.reading.businessModel === 'leads' ? 'PASS' : 'FAIL',
+    `read ${marcaUno?.reading.businessModel ?? 'nothing'}`,
   );
 
   const withBook = reads.filter((read) => bookBy.get(read.brandId)?.business);

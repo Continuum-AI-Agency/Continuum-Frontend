@@ -9,11 +9,11 @@
       "toolCallId": "capture_call_2",
       "toolName": "change_meta_placements",
       "partId": "live-change:capture_appr_2",
-      "subject": "New PAUSED ad set with new placements, copied from ad set 120252366801240236 — the source keeps running",
+      "subject": "New PAUSED ad set with new placements, copied from ad set 700000000000001063 — the source keeps running",
       "currency": "MXN",
       "nodes": [
         {
-          "id": "120250871917580236",
+          "id": "700000000000001018",
           "parentId": null,
           "level": "campaign",
           "name": "ITESO // MENSAJES // AGOSTO 2026",
@@ -24,8 +24,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252366808240236",
-          "parentId": "120250871917580236",
+          "id": "700000000000001073",
+          "parentId": "700000000000001018",
           "level": "adset",
           "name": "ITESO // AGOSTO - BAU - Mensajes",
           "status": "PAUSED",
@@ -35,8 +35,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252692064980236",
-          "parentId": "120252366808240236",
+          "id": "700000000000001105",
+          "parentId": "700000000000001073",
           "level": "ad",
           "name": "ITESO // $31 PRIMER MES // SEPTIEMBRE - Copy",
           "status": "ADSET_PAUSED",
@@ -46,8 +46,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252692064970236",
-          "parentId": "120252366808240236",
+          "id": "700000000000001104",
+          "parentId": "700000000000001073",
           "level": "ad",
           "name": "ITESO // DAY PASS // SEPTIEMBRE - Copy",
           "status": "ADSET_PAUSED",
@@ -57,8 +57,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252692064990236",
-          "parentId": "120252366808240236",
+          "id": "700000000000001106",
+          "parentId": "700000000000001073",
           "level": "ad",
           "name": "ITESO // ANUALIDAD + 2 MESES // SEPTIEMBRE - Copy",
           "status": "PAUSED",
@@ -68,8 +68,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252366808230236",
-          "parentId": "120252366808240236",
+          "id": "700000000000001072",
+          "parentId": "700000000000001073",
           "level": "ad",
           "name": "ITESO // PRIMER MES $12 (2) // AGOSTO - Copy",
           "status": "PAUSED",
@@ -79,8 +79,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252366808220236",
-          "parentId": "120252366808240236",
+          "id": "700000000000001071",
+          "parentId": "700000000000001073",
           "level": "ad",
           "name": "ITESO // DAYPASS // AGOSTO - Copy",
           "status": "PAUSED",
@@ -90,8 +90,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252366808250236",
-          "parentId": "120252366808240236",
+          "id": "700000000000001074",
+          "parentId": "700000000000001073",
           "level": "ad",
           "name": "ITESO // 50% ANUALIDAD (3) // AGOSTO - Copy",
           "status": "PAUSED",
@@ -101,8 +101,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252366808210236",
-          "parentId": "120252366808240236",
+          "id": "700000000000001070",
+          "parentId": "700000000000001073",
           "level": "ad",
           "name": "ITESO // PRIMER MES $12 (3) // AGOSTO - Copy",
           "status": "PAUSED",
@@ -112,8 +112,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252366808170236",
-          "parentId": "120252366808240236",
+          "id": "700000000000001069",
+          "parentId": "700000000000001073",
           "level": "ad",
           "name": "ITESO // 50% ANUALIDAD (2) // AGOSTO - Copia - Copy",
           "status": "PAUSED",
@@ -123,8 +123,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252366801240236",
-          "parentId": "120250871917580236",
+          "id": "700000000000001063",
+          "parentId": "700000000000001018",
           "level": "adset",
           "name": "ITESO // OCTUBRE - LKL - Mensajes",
           "status": "ACTIVE",
@@ -134,8 +134,8 @@
           "basedOnId": null
         },
         {
-          "id": "120253515913260236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001172",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // 1 IMAGEN $31 PRIMER MES // OCTUBRE",
           "status": "ACTIVE",
@@ -145,8 +145,8 @@
           "basedOnId": null
         },
         {
-          "id": "120253515913240236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001171",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // $31 PRIMER MES // SEPTIEMBRE - Copy",
           "status": "ACTIVE",
@@ -156,8 +156,8 @@
           "basedOnId": null
         },
         {
-          "id": "120253515913100236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001163",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // 50% ANUALIDAD (2) // AGOSTO - Copia - Copy",
           "status": "PAUSED",
@@ -167,8 +167,8 @@
           "basedOnId": null
         },
         {
-          "id": "120253515913180236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001170",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // DAY PASS // SEPTIEMBRE - Copy",
           "status": "PAUSED",
@@ -178,8 +178,8 @@
           "basedOnId": null
         },
         {
-          "id": "120253515913140236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001167",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // PRIMER MES $12 (3) // AGOSTO - Copy",
           "status": "PAUSED",
@@ -189,8 +189,8 @@
           "basedOnId": null
         },
         {
-          "id": "120253515913120236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001165",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // DAYPASS // AGOSTO - Copy",
           "status": "PAUSED",
@@ -200,8 +200,8 @@
           "basedOnId": null
         },
         {
-          "id": "120253515913070236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001162",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // ANUALIDAD + 2 MESES // SEPTIEMBRE - Copy",
           "status": "PAUSED",
@@ -211,8 +211,8 @@
           "basedOnId": null
         },
         {
-          "id": "120253515913160236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001169",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // ANUALIDAD + 2 MESES // SEPTIEMBRE - Copy",
           "status": "PAUSED",
@@ -222,8 +222,8 @@
           "basedOnId": null
         },
         {
-          "id": "120253515913110236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001164",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // PRIMER MES $12 (2) // AGOSTO - Copy",
           "status": "PAUSED",
@@ -233,8 +233,8 @@
           "basedOnId": null
         },
         {
-          "id": "120253515913130236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001166",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // $99 PRIMER MES // SEPTIEMBRE - Copy",
           "status": "PAUSED",
@@ -244,8 +244,8 @@
           "basedOnId": null
         },
         {
-          "id": "120253515913150236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001168",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // 50% ANUALIDAD (3) // AGOSTO - Copy",
           "status": "PAUSED",
@@ -255,8 +255,8 @@
           "basedOnId": null
         },
         {
-          "id": "120253419626600236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001149",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // 1 IMAGEN $31 PRIMER MES // OCTUBRE",
           "status": "ACTIVE",
@@ -266,8 +266,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252692064940236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001101",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // DAY PASS // SEPTIEMBRE - Copy",
           "status": "ACTIVE",
@@ -277,8 +277,8 @@
           "basedOnId": null
         },
         {
-          "id": "120253419592350236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001147",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // 1 VIDEO $31 PRIMER MES // OCTUBRE",
           "status": "ACTIVE",
@@ -288,8 +288,8 @@
           "basedOnId": null
         },
         {
-          "id": "120253419619640236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001148",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // 2 VIDEO $31 PRIMER MES // OCTUBRE",
           "status": "ACTIVE",
@@ -299,8 +299,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252692064950236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001102",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // $31 PRIMER MES // SEPTIEMBRE - Copy",
           "status": "ACTIVE",
@@ -310,8 +310,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252692064960236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001103",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // ANUALIDAD + 2 MESES // SEPTIEMBRE - Copy",
           "status": "PAUSED",
@@ -321,8 +321,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252366801290236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001068",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // 50% ANUALIDAD (3) // AGOSTO - Copy",
           "status": "PAUSED",
@@ -332,8 +332,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252366801280236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001067",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // DAYPASS // AGOSTO - Copy",
           "status": "PAUSED",
@@ -343,8 +343,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252366801270236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001066",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // PRIMER MES $12 (3) // AGOSTO - Copy",
           "status": "PAUSED",
@@ -354,8 +354,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252366801260236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001065",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // 50% ANUALIDAD (2) // AGOSTO - Copia - Copy",
           "status": "PAUSED",
@@ -365,8 +365,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252366801250236",
-          "parentId": "120252366801240236",
+          "id": "700000000000001064",
+          "parentId": "700000000000001063",
           "level": "ad",
           "name": "ITESO // PRIMER MES $12 (2) // AGOSTO - Copy",
           "status": "PAUSED",
@@ -377,7 +377,7 @@
         },
         {
           "id": "new:1",
-          "parentId": "120250871917580236",
+          "parentId": "700000000000001018",
           "level": "adset",
           "name": "ITESO // OCTUBRE - LKL - Mensajes (copy)",
           "status": null,
@@ -390,7 +390,7 @@
               "after": "instagram reels"
             }
           ],
-          "basedOnId": "120252366801240236"
+          "basedOnId": "700000000000001063"
         },
         {
           "id": "new:2",
@@ -401,7 +401,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120253515913260236"
+          "basedOnId": "700000000000001172"
         },
         {
           "id": "new:3",
@@ -412,7 +412,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120253515913240236"
+          "basedOnId": "700000000000001171"
         },
         {
           "id": "new:4",
@@ -423,7 +423,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120253515913100236"
+          "basedOnId": "700000000000001163"
         },
         {
           "id": "new:5",
@@ -434,7 +434,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120253515913180236"
+          "basedOnId": "700000000000001170"
         },
         {
           "id": "new:6",
@@ -445,7 +445,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120253515913140236"
+          "basedOnId": "700000000000001167"
         },
         {
           "id": "new:7",
@@ -456,7 +456,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120253515913120236"
+          "basedOnId": "700000000000001165"
         },
         {
           "id": "new:8",
@@ -467,7 +467,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120253515913070236"
+          "basedOnId": "700000000000001162"
         },
         {
           "id": "new:9",
@@ -478,7 +478,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120253515913160236"
+          "basedOnId": "700000000000001169"
         },
         {
           "id": "new:10",
@@ -489,7 +489,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120253515913110236"
+          "basedOnId": "700000000000001164"
         },
         {
           "id": "new:11",
@@ -500,7 +500,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120253515913130236"
+          "basedOnId": "700000000000001166"
         },
         {
           "id": "new:12",
@@ -511,7 +511,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120253515913150236"
+          "basedOnId": "700000000000001168"
         },
         {
           "id": "new:13",
@@ -522,7 +522,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120253419626600236"
+          "basedOnId": "700000000000001149"
         },
         {
           "id": "new:14",
@@ -533,7 +533,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120252692064940236"
+          "basedOnId": "700000000000001101"
         },
         {
           "id": "new:15",
@@ -544,7 +544,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120253419592350236"
+          "basedOnId": "700000000000001147"
         },
         {
           "id": "new:16",
@@ -555,7 +555,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120253419619640236"
+          "basedOnId": "700000000000001148"
         },
         {
           "id": "new:17",
@@ -566,7 +566,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120252692064950236"
+          "basedOnId": "700000000000001102"
         },
         {
           "id": "new:18",
@@ -577,7 +577,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120252692064960236"
+          "basedOnId": "700000000000001103"
         },
         {
           "id": "new:19",
@@ -588,7 +588,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120252366801290236"
+          "basedOnId": "700000000000001068"
         },
         {
           "id": "new:20",
@@ -599,7 +599,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120252366801280236"
+          "basedOnId": "700000000000001067"
         },
         {
           "id": "new:21",
@@ -610,7 +610,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120252366801270236"
+          "basedOnId": "700000000000001066"
         },
         {
           "id": "new:22",
@@ -621,7 +621,7 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120252366801260236"
+          "basedOnId": "700000000000001065"
         },
         {
           "id": "new:23",
@@ -632,11 +632,11 @@
           "dailyBudgetMinor": null,
           "mark": "added",
           "changes": [],
-          "basedOnId": "120252366801250236"
+          "basedOnId": "700000000000001064"
         },
         {
-          "id": "120252366741610236",
-          "parentId": "120250871917580236",
+          "id": "700000000000001062",
+          "parentId": "700000000000001018",
           "level": "adset",
           "name": "ITESO // OCTUBRE - BROAD - Mensajes",
           "status": "ACTIVE",
@@ -646,8 +646,8 @@
           "basedOnId": null
         },
         {
-          "id": "120253419519360236",
-          "parentId": "120252366741610236",
+          "id": "700000000000001146",
+          "parentId": "700000000000001062",
           "level": "ad",
           "name": "ITESO // IMAGEN 1 $31 PRIMER MES // OCTUBRE - Copia",
           "status": "ACTIVE",
@@ -657,8 +657,8 @@
           "basedOnId": null
         },
         {
-          "id": "120253419461180236",
-          "parentId": "120252366741610236",
+          "id": "700000000000001144",
+          "parentId": "700000000000001062",
           "level": "ad",
           "name": "ITESO // VIDEO 2 $31 PRIMER MES // OCTUBRE",
           "status": "ACTIVE",
@@ -668,8 +668,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252657010500236",
-          "parentId": "120252366741610236",
+          "id": "700000000000001100",
+          "parentId": "700000000000001062",
           "level": "ad",
           "name": "ITESO // DAY PASS // OCTUBRE",
           "status": "ACTIVE",
@@ -679,8 +679,8 @@
           "basedOnId": null
         },
         {
-          "id": "120253419512830236",
-          "parentId": "120252366741610236",
+          "id": "700000000000001145",
+          "parentId": "700000000000001062",
           "level": "ad",
           "name": "ITESO // VIDEO 1 $31 PRIMER MES // OCTUBRE",
           "status": "ACTIVE",
@@ -690,8 +690,8 @@
           "basedOnId": null
         },
         {
-          "id": "120252657010480236",
-          "parentId": "120252366741610236",
+          "id": "700000000000001099",
+          "parentId": "700000000000001062",
           "level": "ad",
           "name": "ITESO // $31 PRIMER MES // SEPTIEMBRE",
           "status": "ACTIVE",
@@ -719,11 +719,11 @@
         "toolCallId": "capture_call_2",
         "toolName": "change_meta_placements",
         "partId": "live-change:capture_appr_2",
-        "subject": "New PAUSED ad set with new placements, copied from ad set 120252366801240236 — the source keeps running",
+        "subject": "New PAUSED ad set with new placements, copied from ad set 700000000000001063 — the source keeps running",
         "currency": "MXN",
         "nodes": [
           {
-            "id": "120250871917580236",
+            "id": "700000000000001018",
             "parentId": null,
             "level": "campaign",
             "name": "ITESO // MENSAJES // AGOSTO 2026",
@@ -734,8 +734,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252366808240236",
-            "parentId": "120250871917580236",
+            "id": "700000000000001073",
+            "parentId": "700000000000001018",
             "level": "adset",
             "name": "ITESO // AGOSTO - BAU - Mensajes",
             "status": "PAUSED",
@@ -745,8 +745,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252692064980236",
-            "parentId": "120252366808240236",
+            "id": "700000000000001105",
+            "parentId": "700000000000001073",
             "level": "ad",
             "name": "ITESO // $31 PRIMER MES // SEPTIEMBRE - Copy",
             "status": "ADSET_PAUSED",
@@ -756,8 +756,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252692064970236",
-            "parentId": "120252366808240236",
+            "id": "700000000000001104",
+            "parentId": "700000000000001073",
             "level": "ad",
             "name": "ITESO // DAY PASS // SEPTIEMBRE - Copy",
             "status": "ADSET_PAUSED",
@@ -767,8 +767,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252692064990236",
-            "parentId": "120252366808240236",
+            "id": "700000000000001106",
+            "parentId": "700000000000001073",
             "level": "ad",
             "name": "ITESO // ANUALIDAD + 2 MESES // SEPTIEMBRE - Copy",
             "status": "PAUSED",
@@ -778,8 +778,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252366808230236",
-            "parentId": "120252366808240236",
+            "id": "700000000000001072",
+            "parentId": "700000000000001073",
             "level": "ad",
             "name": "ITESO // PRIMER MES $12 (2) // AGOSTO - Copy",
             "status": "PAUSED",
@@ -789,8 +789,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252366808220236",
-            "parentId": "120252366808240236",
+            "id": "700000000000001071",
+            "parentId": "700000000000001073",
             "level": "ad",
             "name": "ITESO // DAYPASS // AGOSTO - Copy",
             "status": "PAUSED",
@@ -800,8 +800,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252366808250236",
-            "parentId": "120252366808240236",
+            "id": "700000000000001074",
+            "parentId": "700000000000001073",
             "level": "ad",
             "name": "ITESO // 50% ANUALIDAD (3) // AGOSTO - Copy",
             "status": "PAUSED",
@@ -811,8 +811,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252366808210236",
-            "parentId": "120252366808240236",
+            "id": "700000000000001070",
+            "parentId": "700000000000001073",
             "level": "ad",
             "name": "ITESO // PRIMER MES $12 (3) // AGOSTO - Copy",
             "status": "PAUSED",
@@ -822,8 +822,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252366808170236",
-            "parentId": "120252366808240236",
+            "id": "700000000000001069",
+            "parentId": "700000000000001073",
             "level": "ad",
             "name": "ITESO // 50% ANUALIDAD (2) // AGOSTO - Copia - Copy",
             "status": "PAUSED",
@@ -833,8 +833,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252366801240236",
-            "parentId": "120250871917580236",
+            "id": "700000000000001063",
+            "parentId": "700000000000001018",
             "level": "adset",
             "name": "ITESO // OCTUBRE - LKL - Mensajes",
             "status": "ACTIVE",
@@ -844,8 +844,8 @@
             "basedOnId": null
           },
           {
-            "id": "120253515913260236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001172",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // 1 IMAGEN $31 PRIMER MES // OCTUBRE",
             "status": "ACTIVE",
@@ -855,8 +855,8 @@
             "basedOnId": null
           },
           {
-            "id": "120253515913240236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001171",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // $31 PRIMER MES // SEPTIEMBRE - Copy",
             "status": "ACTIVE",
@@ -866,8 +866,8 @@
             "basedOnId": null
           },
           {
-            "id": "120253515913100236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001163",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // 50% ANUALIDAD (2) // AGOSTO - Copia - Copy",
             "status": "PAUSED",
@@ -877,8 +877,8 @@
             "basedOnId": null
           },
           {
-            "id": "120253515913180236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001170",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // DAY PASS // SEPTIEMBRE - Copy",
             "status": "PAUSED",
@@ -888,8 +888,8 @@
             "basedOnId": null
           },
           {
-            "id": "120253515913140236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001167",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // PRIMER MES $12 (3) // AGOSTO - Copy",
             "status": "PAUSED",
@@ -899,8 +899,8 @@
             "basedOnId": null
           },
           {
-            "id": "120253515913120236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001165",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // DAYPASS // AGOSTO - Copy",
             "status": "PAUSED",
@@ -910,8 +910,8 @@
             "basedOnId": null
           },
           {
-            "id": "120253515913070236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001162",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // ANUALIDAD + 2 MESES // SEPTIEMBRE - Copy",
             "status": "PAUSED",
@@ -921,8 +921,8 @@
             "basedOnId": null
           },
           {
-            "id": "120253515913160236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001169",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // ANUALIDAD + 2 MESES // SEPTIEMBRE - Copy",
             "status": "PAUSED",
@@ -932,8 +932,8 @@
             "basedOnId": null
           },
           {
-            "id": "120253515913110236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001164",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // PRIMER MES $12 (2) // AGOSTO - Copy",
             "status": "PAUSED",
@@ -943,8 +943,8 @@
             "basedOnId": null
           },
           {
-            "id": "120253515913130236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001166",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // $99 PRIMER MES // SEPTIEMBRE - Copy",
             "status": "PAUSED",
@@ -954,8 +954,8 @@
             "basedOnId": null
           },
           {
-            "id": "120253515913150236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001168",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // 50% ANUALIDAD (3) // AGOSTO - Copy",
             "status": "PAUSED",
@@ -965,8 +965,8 @@
             "basedOnId": null
           },
           {
-            "id": "120253419626600236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001149",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // 1 IMAGEN $31 PRIMER MES // OCTUBRE",
             "status": "ACTIVE",
@@ -976,8 +976,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252692064940236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001101",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // DAY PASS // SEPTIEMBRE - Copy",
             "status": "ACTIVE",
@@ -987,8 +987,8 @@
             "basedOnId": null
           },
           {
-            "id": "120253419592350236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001147",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // 1 VIDEO $31 PRIMER MES // OCTUBRE",
             "status": "ACTIVE",
@@ -998,8 +998,8 @@
             "basedOnId": null
           },
           {
-            "id": "120253419619640236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001148",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // 2 VIDEO $31 PRIMER MES // OCTUBRE",
             "status": "ACTIVE",
@@ -1009,8 +1009,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252692064950236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001102",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // $31 PRIMER MES // SEPTIEMBRE - Copy",
             "status": "ACTIVE",
@@ -1020,8 +1020,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252692064960236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001103",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // ANUALIDAD + 2 MESES // SEPTIEMBRE - Copy",
             "status": "PAUSED",
@@ -1031,8 +1031,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252366801290236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001068",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // 50% ANUALIDAD (3) // AGOSTO - Copy",
             "status": "PAUSED",
@@ -1042,8 +1042,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252366801280236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001067",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // DAYPASS // AGOSTO - Copy",
             "status": "PAUSED",
@@ -1053,8 +1053,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252366801270236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001066",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // PRIMER MES $12 (3) // AGOSTO - Copy",
             "status": "PAUSED",
@@ -1064,8 +1064,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252366801260236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001065",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // 50% ANUALIDAD (2) // AGOSTO - Copia - Copy",
             "status": "PAUSED",
@@ -1075,8 +1075,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252366801250236",
-            "parentId": "120252366801240236",
+            "id": "700000000000001064",
+            "parentId": "700000000000001063",
             "level": "ad",
             "name": "ITESO // PRIMER MES $12 (2) // AGOSTO - Copy",
             "status": "PAUSED",
@@ -1087,7 +1087,7 @@
           },
           {
             "id": "new:1",
-            "parentId": "120250871917580236",
+            "parentId": "700000000000001018",
             "level": "adset",
             "name": "ITESO // OCTUBRE - LKL - Mensajes (copy)",
             "status": null,
@@ -1100,7 +1100,7 @@
                 "after": "instagram reels"
               }
             ],
-            "basedOnId": "120252366801240236"
+            "basedOnId": "700000000000001063"
           },
           {
             "id": "new:2",
@@ -1111,7 +1111,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120253515913260236"
+            "basedOnId": "700000000000001172"
           },
           {
             "id": "new:3",
@@ -1122,7 +1122,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120253515913240236"
+            "basedOnId": "700000000000001171"
           },
           {
             "id": "new:4",
@@ -1133,7 +1133,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120253515913100236"
+            "basedOnId": "700000000000001163"
           },
           {
             "id": "new:5",
@@ -1144,7 +1144,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120253515913180236"
+            "basedOnId": "700000000000001170"
           },
           {
             "id": "new:6",
@@ -1155,7 +1155,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120253515913140236"
+            "basedOnId": "700000000000001167"
           },
           {
             "id": "new:7",
@@ -1166,7 +1166,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120253515913120236"
+            "basedOnId": "700000000000001165"
           },
           {
             "id": "new:8",
@@ -1177,7 +1177,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120253515913070236"
+            "basedOnId": "700000000000001162"
           },
           {
             "id": "new:9",
@@ -1188,7 +1188,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120253515913160236"
+            "basedOnId": "700000000000001169"
           },
           {
             "id": "new:10",
@@ -1199,7 +1199,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120253515913110236"
+            "basedOnId": "700000000000001164"
           },
           {
             "id": "new:11",
@@ -1210,7 +1210,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120253515913130236"
+            "basedOnId": "700000000000001166"
           },
           {
             "id": "new:12",
@@ -1221,7 +1221,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120253515913150236"
+            "basedOnId": "700000000000001168"
           },
           {
             "id": "new:13",
@@ -1232,7 +1232,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120253419626600236"
+            "basedOnId": "700000000000001149"
           },
           {
             "id": "new:14",
@@ -1243,7 +1243,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120252692064940236"
+            "basedOnId": "700000000000001101"
           },
           {
             "id": "new:15",
@@ -1254,7 +1254,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120253419592350236"
+            "basedOnId": "700000000000001147"
           },
           {
             "id": "new:16",
@@ -1265,7 +1265,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120253419619640236"
+            "basedOnId": "700000000000001148"
           },
           {
             "id": "new:17",
@@ -1276,7 +1276,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120252692064950236"
+            "basedOnId": "700000000000001102"
           },
           {
             "id": "new:18",
@@ -1287,7 +1287,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120252692064960236"
+            "basedOnId": "700000000000001103"
           },
           {
             "id": "new:19",
@@ -1298,7 +1298,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120252366801290236"
+            "basedOnId": "700000000000001068"
           },
           {
             "id": "new:20",
@@ -1309,7 +1309,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120252366801280236"
+            "basedOnId": "700000000000001067"
           },
           {
             "id": "new:21",
@@ -1320,7 +1320,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120252366801270236"
+            "basedOnId": "700000000000001066"
           },
           {
             "id": "new:22",
@@ -1331,7 +1331,7 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120252366801260236"
+            "basedOnId": "700000000000001065"
           },
           {
             "id": "new:23",
@@ -1342,11 +1342,11 @@
             "dailyBudgetMinor": null,
             "mark": "added",
             "changes": [],
-            "basedOnId": "120252366801250236"
+            "basedOnId": "700000000000001064"
           },
           {
-            "id": "120252366741610236",
-            "parentId": "120250871917580236",
+            "id": "700000000000001062",
+            "parentId": "700000000000001018",
             "level": "adset",
             "name": "ITESO // OCTUBRE - BROAD - Mensajes",
             "status": "ACTIVE",
@@ -1356,8 +1356,8 @@
             "basedOnId": null
           },
           {
-            "id": "120253419519360236",
-            "parentId": "120252366741610236",
+            "id": "700000000000001146",
+            "parentId": "700000000000001062",
             "level": "ad",
             "name": "ITESO // IMAGEN 1 $31 PRIMER MES // OCTUBRE - Copia",
             "status": "ACTIVE",
@@ -1367,8 +1367,8 @@
             "basedOnId": null
           },
           {
-            "id": "120253419461180236",
-            "parentId": "120252366741610236",
+            "id": "700000000000001144",
+            "parentId": "700000000000001062",
             "level": "ad",
             "name": "ITESO // VIDEO 2 $31 PRIMER MES // OCTUBRE",
             "status": "ACTIVE",
@@ -1378,8 +1378,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252657010500236",
-            "parentId": "120252366741610236",
+            "id": "700000000000001100",
+            "parentId": "700000000000001062",
             "level": "ad",
             "name": "ITESO // DAY PASS // OCTUBRE",
             "status": "ACTIVE",
@@ -1389,8 +1389,8 @@
             "basedOnId": null
           },
           {
-            "id": "120253419512830236",
-            "parentId": "120252366741610236",
+            "id": "700000000000001145",
+            "parentId": "700000000000001062",
             "level": "ad",
             "name": "ITESO // VIDEO 1 $31 PRIMER MES // OCTUBRE",
             "status": "ACTIVE",
@@ -1400,8 +1400,8 @@
             "basedOnId": null
           },
           {
-            "id": "120252657010480236",
-            "parentId": "120252366741610236",
+            "id": "700000000000001099",
+            "parentId": "700000000000001062",
             "level": "ad",
             "name": "ITESO // $31 PRIMER MES // SEPTIEMBRE",
             "status": "ACTIVE",

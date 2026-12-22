@@ -2,7 +2,7 @@
   "capturedAt": "2026-10-31T13:50:23.258Z",
   "source": "live-read+local-postgres",
   "sourceCampaign": {
-    "id": "120253141147440236",
+    "id": "700000000000001125",
     "name": "AV CAMACHO // TOURS // OCTUBRE 2026 // CONTINUUM - Copy"
   },
   "toolResult": {
@@ -12,7 +12,7 @@
     "version": 1,
     "content_hash": "46735b3abc1e604411d2f5414eb7c9fbfe599bd42990daa3031923a4c981a552",
     "source": {
-      "id": "120253141147440236",
+      "id": "700000000000001125",
       "name": "AV CAMACHO // TOURS // OCTUBRE 2026 // CONTINUUM - Copy"
     },
     "changed": [
@@ -80,7 +80,7 @@
     "added_ad_sets": [
       {
         "name": "Test Advantage+ audience on",
-        "based_on": "120253141147530236",
+        "based_on": "700000000000001128",
         "changed": [
           {
             "field": "Advantage+ audience",
@@ -91,7 +91,7 @@
       },
       {
         "name": "Test Reels only",
-        "based_on": "120253141147530236",
+        "based_on": "700000000000001128",
         "changed": [
           {
             "field": "Placements",
@@ -140,8 +140,8 @@
       "data": {
         "scaffoldId": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
         "parentScaffoldId": "f44ad7f4-7913-4949-9589-c2152826793c",
-        "brandId": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
-        "adAccountId": "act_521903353286118",
+        "brandId": "00000000-0000-4000-8000-0000000c1e01",
+        "adAccountId": "act_700000000001009",
         "version": 1,
         "contentHash": "46735b3abc1e604411d2f5414eb7c9fbfe599bd42990daa3031923a4c981a552",
         "name": "AV CAMACHO // TOURS // OCTUBRE 2026 // CONTINUUM - Copy · test copy",
@@ -187,7 +187,7 @@
               "ordinal": 0,
               "name": "AV CAMACHO // AGOSTO // 1 - BAU",
               "product_key": "copy",
-              "angle_key": "copy:120253141147530236",
+              "angle_key": "copy:700000000000001128",
               "concept_key": null,
               "payload": {
                 "objective": "OUTCOME_SALES",
@@ -248,8 +248,8 @@
                   "geo_locations": {
                     "places": [
                       {
-                        "key": "119210151756178",
-                        "name": "Easy fit by vivo 47 - Avila Camacho",
+                        "key": "700000000001002",
+                        "name": "Marca uno by agencia demo - Avila Camacho",
                         "distance_unit": "mile",
                         "latitude": 20.702245700667,
                         "longitude": -103.358896439,
@@ -279,9 +279,9 @@
                   "user_age_unknown": true
                 },
                 "promoted_object": {
-                  "pixel_id": "1087133760442134",
+                  "pixel_id": "7000000000001002",
                   "custom_event_type": "PURCHASE",
-                  "page_id": "466871776703772",
+                  "page_id": "700000000001008",
                   "smart_pse_enabled": false,
                   "whatsapp_phone_number": "5213351221283"
                 },
@@ -306,7 +306,7 @@
               "ordinal": 1,
               "name": "AV CAMACHO // AGOSTO // 2 - LKL 5%",
               "product_key": "copy",
-              "angle_key": "copy:120253141147280236",
+              "angle_key": "copy:700000000000001122",
               "concept_key": null,
               "payload": {
                 "objective": "OUTCOME_SALES",
@@ -324,12 +324,12 @@
                   ],
                   "custom_audiences": [
                     {
-                      "id": "120241765412040236",
-                      "name": "Similar (3%) - EASY FIT INSCRITOS 2025 BASE COMPLETA"
+                      "id": "700000000000001002",
+                      "name": "Similar (3%) - MARCA UNO INSCRITOS 2025 BASE COMPLETA"
                     },
                     {
-                      "id": "120251704016050236",
-                      "name": "Lookalike (5%) - EASY FIT INSCRITOS 2025 BASE COMPLETA"
+                      "id": "700000000000001043",
+                      "name": "Lookalike (5%) - MARCA UNO INSCRITOS 2025 BASE COMPLETA"
                     }
                   ],
                   "flexible_spec": [
@@ -377,8 +377,8 @@
                   "geo_locations": {
                     "places": [
                       {
-                        "key": "119210151756178",
-                        "name": "Easy fit by vivo 47 - Avila Camacho",
+                        "key": "700000000001002",
+                        "name": "Marca uno by agencia demo - Avila Camacho",
                         "distance_unit": "mile",
                         "latitude": 20.702245700667,
                         "longitude": -103.358896439,
@@ -408,9 +408,9 @@
                   "user_age_unknown": true
                 },
                 "promoted_object": {
-                  "pixel_id": "1087133760442134",
+                  "pixel_id": "7000000000001002",
                   "custom_event_type": "PURCHASE",
-                  "page_id": "466871776703772",
+                  "page_id": "700000000001008",
                   "smart_pse_enabled": false,
                   "whatsapp_phone_number": "5213351221283"
                 },
@@ -435,7 +435,7 @@
               "ordinal": 2,
               "name": "AV CAMACHO // AGOSTO // 3 - BROAD",
               "product_key": "copy",
-              "angle_key": "copy:120253141147200236",
+              "angle_key": "copy:700000000000001120",
               "concept_key": null,
               "payload": {
                 "objective": "OUTCOME_SALES",
@@ -454,8 +454,8 @@
                   "geo_locations": {
                     "places": [
                       {
-                        "key": "119210151756178",
-                        "name": "Easy fit by vivo 47 - Avila Camacho",
+                        "key": "700000000001002",
+                        "name": "Marca uno by agencia demo - Avila Camacho",
                         "distance_unit": "mile",
                         "latitude": 20.702245700667,
                         "longitude": -103.358896439,
@@ -485,9 +485,9 @@
                   "user_age_unknown": true
                 },
                 "promoted_object": {
-                  "pixel_id": "1087133760442134",
+                  "pixel_id": "7000000000001002",
                   "custom_event_type": "PURCHASE",
-                  "page_id": "466871776703772",
+                  "page_id": "700000000001008",
                   "smart_pse_enabled": false,
                   "whatsapp_phone_number": "5213351221283"
                 },
@@ -573,8 +573,8 @@
                   "geo_locations": {
                     "places": [
                       {
-                        "key": "119210151756178",
-                        "name": "Easy fit by vivo 47 - Avila Camacho",
+                        "key": "700000000001002",
+                        "name": "Marca uno by agencia demo - Avila Camacho",
                         "distance_unit": "mile",
                         "latitude": 20.702245700667,
                         "longitude": -103.358896439,
@@ -604,9 +604,9 @@
                   "user_age_unknown": true
                 },
                 "promoted_object": {
-                  "pixel_id": "1087133760442134",
+                  "pixel_id": "7000000000001002",
                   "custom_event_type": "PURCHASE",
-                  "page_id": "466871776703772",
+                  "page_id": "700000000001008",
                   "smart_pse_enabled": false,
                   "whatsapp_phone_number": "5213351221283"
                 },
@@ -692,8 +692,8 @@
                   "geo_locations": {
                     "places": [
                       {
-                        "key": "119210151756178",
-                        "name": "Easy fit by vivo 47 - Avila Camacho",
+                        "key": "700000000001002",
+                        "name": "Marca uno by agencia demo - Avila Camacho",
                         "distance_unit": "mile",
                         "latitude": 20.702245700667,
                         "longitude": -103.358896439,
@@ -729,9 +729,9 @@
                   ]
                 },
                 "promoted_object": {
-                  "pixel_id": "1087133760442134",
+                  "pixel_id": "7000000000001002",
                   "custom_event_type": "PURCHASE",
-                  "page_id": "466871776703772",
+                  "page_id": "700000000001008",
                   "smart_pse_enabled": false,
                   "whatsapp_phone_number": "5213351221283"
                 },
@@ -756,10 +756,10 @@
               "ordinal": 0,
               "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 3",
               "product_key": "copy",
-              "angle_key": "copy:120253141147530236",
-              "concept_key": "copy:120253141147350236",
+              "angle_key": "copy:700000000000001128",
+              "concept_key": "copy:700000000000001123",
               "payload": {
-                "source_creative_id": "1570696627663351"
+                "source_creative_id": "7000000000001013"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -779,10 +779,10 @@
               "ordinal": 1,
               "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 3",
               "product_key": "copy",
-              "angle_key": "copy:120253141147530236",
-              "concept_key": "copy:120253141147360236",
+              "angle_key": "copy:700000000000001128",
+              "concept_key": "copy:700000000000001124",
               "payload": {
-                "source_creative_id": "2699387723854766"
+                "source_creative_id": "7000000000001022"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -802,10 +802,10 @@
               "ordinal": 0,
               "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 4",
               "product_key": "copy",
-              "angle_key": "copy:120253141147280236",
-              "concept_key": "copy:120253141147470236",
+              "angle_key": "copy:700000000000001122",
+              "concept_key": "copy:700000000000001127",
               "payload": {
-                "source_creative_id": "950088574352258"
+                "source_creative_id": "700000000001014"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -825,10 +825,10 @@
               "ordinal": 1,
               "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 4",
               "product_key": "copy",
-              "angle_key": "copy:120253141147280236",
-              "concept_key": "copy:120253141147180236",
+              "angle_key": "copy:700000000000001122",
+              "concept_key": "copy:700000000000001119",
               "payload": {
-                "source_creative_id": "4172308736402112"
+                "source_creative_id": "7000000000001024"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -848,10 +848,10 @@
               "ordinal": 0,
               "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 4",
               "product_key": "copy",
-              "angle_key": "copy:120253141147200236",
-              "concept_key": "copy:120253141147460236",
+              "angle_key": "copy:700000000000001120",
+              "concept_key": "copy:700000000000001126",
               "payload": {
-                "source_creative_id": "1128470219710804"
+                "source_creative_id": "7000000000001003"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -871,10 +871,10 @@
               "ordinal": 1,
               "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 4",
               "product_key": "copy",
-              "angle_key": "copy:120253141147200236",
-              "concept_key": "copy:120253141147170236",
+              "angle_key": "copy:700000000000001120",
+              "concept_key": "copy:700000000000001118",
               "payload": {
-                "source_creative_id": "1609777237359089"
+                "source_creative_id": "7000000000001014"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -897,7 +897,7 @@
               "angle_key": "new:c0/a3",
               "concept_key": "new:c0/a3/ad0",
               "payload": {
-                "source_creative_id": "1570696627663351"
+                "source_creative_id": "7000000000001013"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -920,7 +920,7 @@
               "angle_key": "new:c0/a3",
               "concept_key": "new:c0/a3/ad1",
               "payload": {
-                "source_creative_id": "2699387723854766"
+                "source_creative_id": "7000000000001022"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -943,7 +943,7 @@
               "angle_key": "new:c0/a4",
               "concept_key": "new:c0/a4/ad0",
               "payload": {
-                "source_creative_id": "1570696627663351"
+                "source_creative_id": "7000000000001013"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -966,7 +966,7 @@
               "angle_key": "new:c0/a4",
               "concept_key": "new:c0/a4/ad1",
               "payload": {
-                "source_creative_id": "2699387723854766"
+                "source_creative_id": "7000000000001022"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -1000,15 +1000,15 @@
               "expected_conversions_per_day": null,
               "audience": {
                 "kind": "copied",
-                "source_adset_id": "120253141147530236",
+                "source_adset_id": "700000000000001128",
                 "source_adset_name": "AV CAMACHO // AGOSTO // 1 - BAU",
                 "targeting_summary": "1 pinned location · 18-65+ · all genders · 9 interests and behaviours",
                 "reach": null
               },
               "promoted_object": {
-                "pixel_id": "1087133760442134",
+                "pixel_id": "7000000000001002",
                 "custom_event_type": "PURCHASE",
-                "page_id": "466871776703772",
+                "page_id": "700000000001008",
                 "smart_pse_enabled": "false",
                 "whatsapp_phone_number": "5213351221283"
               },
@@ -1033,15 +1033,15 @@
               "expected_conversions_per_day": null,
               "audience": {
                 "kind": "copied",
-                "source_adset_id": "120253141147280236",
+                "source_adset_id": "700000000000001122",
                 "source_adset_name": "AV CAMACHO // AGOSTO // 2 - LKL 5%",
                 "targeting_summary": "1 pinned location · 18-65+ · all genders · 2 custom audiences · 9 interests and behaviours",
                 "reach": null
               },
               "promoted_object": {
-                "pixel_id": "1087133760442134",
+                "pixel_id": "7000000000001002",
                 "custom_event_type": "PURCHASE",
-                "page_id": "466871776703772",
+                "page_id": "700000000001008",
                 "smart_pse_enabled": "false",
                 "whatsapp_phone_number": "5213351221283"
               },
@@ -1066,15 +1066,15 @@
               "expected_conversions_per_day": null,
               "audience": {
                 "kind": "copied",
-                "source_adset_id": "120253141147200236",
+                "source_adset_id": "700000000000001120",
                 "source_adset_name": "AV CAMACHO // AGOSTO // 3 - BROAD",
                 "targeting_summary": "1 pinned location · 18-65+ · all genders",
                 "reach": null
               },
               "promoted_object": {
-                "pixel_id": "1087133760442134",
+                "pixel_id": "7000000000001002",
                 "custom_event_type": "PURCHASE",
-                "page_id": "466871776703772",
+                "page_id": "700000000001008",
                 "smart_pse_enabled": "false",
                 "whatsapp_phone_number": "5213351221283"
               },
@@ -1099,15 +1099,15 @@
               "expected_conversions_per_day": null,
               "audience": {
                 "kind": "copied",
-                "source_adset_id": "120253141147530236",
+                "source_adset_id": "700000000000001128",
                 "source_adset_name": "AV CAMACHO // AGOSTO // 1 - BAU",
                 "targeting_summary": "1 pinned location · 18-65+ · all genders · 9 interests and behaviours",
                 "reach": null
               },
               "promoted_object": {
-                "pixel_id": "1087133760442134",
+                "pixel_id": "7000000000001002",
                 "custom_event_type": "PURCHASE",
-                "page_id": "466871776703772",
+                "page_id": "700000000001008",
                 "smart_pse_enabled": "false",
                 "whatsapp_phone_number": "5213351221283"
               },
@@ -1132,15 +1132,15 @@
               "expected_conversions_per_day": null,
               "audience": {
                 "kind": "copied",
-                "source_adset_id": "120253141147530236",
+                "source_adset_id": "700000000000001128",
                 "source_adset_name": "AV CAMACHO // AGOSTO // 1 - BAU",
                 "targeting_summary": "1 pinned location · 18-65+ · all genders · 9 interests and behaviours",
                 "reach": null
               },
               "promoted_object": {
-                "pixel_id": "1087133760442134",
+                "pixel_id": "7000000000001002",
                 "custom_event_type": "PURCHASE",
-                "page_id": "466871776703772",
+                "page_id": "700000000001008",
                 "smart_pse_enabled": "false",
                 "whatsapp_phone_number": "5213351221283"
               },
@@ -1158,7 +1158,7 @@
               "path_key": "c0/a0/ad0",
               "adset_path_key": "c0/a0",
               "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 3",
-              "angle_key": "copy:120253141147530236",
+              "angle_key": "copy:700000000000001128",
               "creative": null,
               "url_tags": null
             },
@@ -1166,7 +1166,7 @@
               "path_key": "c0/a0/ad1",
               "adset_path_key": "c0/a0",
               "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 3",
-              "angle_key": "copy:120253141147530236",
+              "angle_key": "copy:700000000000001128",
               "creative": null,
               "url_tags": null
             },
@@ -1174,7 +1174,7 @@
               "path_key": "c0/a1/ad0",
               "adset_path_key": "c0/a1",
               "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 4",
-              "angle_key": "copy:120253141147280236",
+              "angle_key": "copy:700000000000001122",
               "creative": null,
               "url_tags": null
             },
@@ -1182,7 +1182,7 @@
               "path_key": "c0/a1/ad1",
               "adset_path_key": "c0/a1",
               "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 4",
-              "angle_key": "copy:120253141147280236",
+              "angle_key": "copy:700000000000001122",
               "creative": null,
               "url_tags": null
             },
@@ -1190,7 +1190,7 @@
               "path_key": "c0/a2/ad0",
               "adset_path_key": "c0/a2",
               "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 4",
-              "angle_key": "copy:120253141147200236",
+              "angle_key": "copy:700000000000001120",
               "creative": null,
               "url_tags": null
             },
@@ -1198,7 +1198,7 @@
               "path_key": "c0/a2/ad1",
               "adset_path_key": "c0/a2",
               "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 4",
-              "angle_key": "copy:120253141147200236",
+              "angle_key": "copy:700000000000001120",
               "creative": null,
               "url_tags": null
             },
@@ -1359,7 +1359,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a0/ad0",
-              "claim": "Runs the source ad's own creative (Meta creative 1570696627663351); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 7000000000001013); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -1367,7 +1367,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a0/ad1",
-              "claim": "Runs the source ad's own creative (Meta creative 2699387723854766); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 7000000000001022); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -1375,7 +1375,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a1/ad0",
-              "claim": "Runs the source ad's own creative (Meta creative 950088574352258); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 700000000001014); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -1383,7 +1383,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a1/ad1",
-              "claim": "Runs the source ad's own creative (Meta creative 4172308736402112); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 7000000000001024); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -1391,7 +1391,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a2/ad0",
-              "claim": "Runs the source ad's own creative (Meta creative 1128470219710804); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 7000000000001003); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -1399,7 +1399,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a2/ad1",
-              "claim": "Runs the source ad's own creative (Meta creative 1609777237359089); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 7000000000001014); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -1407,7 +1407,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a3/ad0",
-              "claim": "Runs the source ad's own creative (Meta creative 1570696627663351); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 7000000000001013); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -1415,7 +1415,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a3/ad1",
-              "claim": "Runs the source ad's own creative (Meta creative 2699387723854766); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 7000000000001022); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -1423,7 +1423,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a4/ad0",
-              "claim": "Runs the source ad's own creative (Meta creative 1570696627663351); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 7000000000001013); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -1431,7 +1431,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a4/ad1",
-              "claim": "Runs the source ad's own creative (Meta creative 2699387723854766); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 7000000000001022); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -1549,7 +1549,7 @@
             "level": "adset",
             "name": "AV CAMACHO // AGOSTO // 1 - BAU",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147530236",
+            "audience_key": "copied:700000000000001128",
             "creative_key": null,
             "fields": [
               {
@@ -1573,7 +1573,7 @@
               {
                 "key": "pixel_id",
                 "label": "Pixel",
-                "value": "1087133760442134",
+                "value": "7000000000001002",
                 "provenance": "jaina_filled"
               },
               {
@@ -1614,7 +1614,7 @@
             "level": "adset",
             "name": "AV CAMACHO // AGOSTO // 2 - LKL 5%",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147280236",
+            "audience_key": "copied:700000000000001122",
             "creative_key": null,
             "fields": [
               {
@@ -1638,7 +1638,7 @@
               {
                 "key": "pixel_id",
                 "label": "Pixel",
-                "value": "1087133760442134",
+                "value": "7000000000001002",
                 "provenance": "jaina_filled"
               },
               {
@@ -1679,7 +1679,7 @@
             "level": "adset",
             "name": "AV CAMACHO // AGOSTO // 3 - BROAD",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147200236",
+            "audience_key": "copied:700000000000001120",
             "creative_key": null,
             "fields": [
               {
@@ -1703,7 +1703,7 @@
               {
                 "key": "pixel_id",
                 "label": "Pixel",
-                "value": "1087133760442134",
+                "value": "7000000000001002",
                 "provenance": "jaina_filled"
               },
               {
@@ -1744,7 +1744,7 @@
             "level": "adset",
             "name": "Test Advantage+ audience on",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147530236",
+            "audience_key": "copied:700000000000001128",
             "creative_key": null,
             "fields": [
               {
@@ -1768,7 +1768,7 @@
               {
                 "key": "pixel_id",
                 "label": "Pixel",
-                "value": "1087133760442134",
+                "value": "7000000000001002",
                 "provenance": "jaina_filled"
               },
               {
@@ -1809,7 +1809,7 @@
             "level": "adset",
             "name": "Test Reels only",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147530236",
+            "audience_key": "copied:700000000000001128",
             "creative_key": null,
             "fields": [
               {
@@ -1833,7 +1833,7 @@
               {
                 "key": "pixel_id",
                 "label": "Pixel",
-                "value": "1087133760442134",
+                "value": "7000000000001002",
                 "provenance": "jaina_filled"
               },
               {
@@ -1874,13 +1874,13 @@
             "level": "ad",
             "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 3",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147530236",
-            "creative_key": "copy:120253141147350236",
+            "audience_key": "copied:700000000000001128",
+            "creative_key": "copy:700000000000001123",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 1570696627663351",
+                "value": "The source ad's creative · 7000000000001013",
                 "provenance": "jaina_filled"
               }
             ]
@@ -1891,13 +1891,13 @@
             "level": "ad",
             "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 3",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147530236",
-            "creative_key": "copy:120253141147360236",
+            "audience_key": "copied:700000000000001128",
+            "creative_key": "copy:700000000000001124",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 2699387723854766",
+                "value": "The source ad's creative · 7000000000001022",
                 "provenance": "jaina_filled"
               }
             ]
@@ -1908,13 +1908,13 @@
             "level": "ad",
             "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 4",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147280236",
-            "creative_key": "copy:120253141147470236",
+            "audience_key": "copied:700000000000001122",
+            "creative_key": "copy:700000000000001127",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 950088574352258",
+                "value": "The source ad's creative · 700000000001014",
                 "provenance": "jaina_filled"
               }
             ]
@@ -1925,13 +1925,13 @@
             "level": "ad",
             "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 4",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147280236",
-            "creative_key": "copy:120253141147180236",
+            "audience_key": "copied:700000000000001122",
+            "creative_key": "copy:700000000000001119",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 4172308736402112",
+                "value": "The source ad's creative · 7000000000001024",
                 "provenance": "jaina_filled"
               }
             ]
@@ -1942,13 +1942,13 @@
             "level": "ad",
             "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 4",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147200236",
-            "creative_key": "copy:120253141147460236",
+            "audience_key": "copied:700000000000001120",
+            "creative_key": "copy:700000000000001126",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 1128470219710804",
+                "value": "The source ad's creative · 7000000000001003",
                 "provenance": "jaina_filled"
               }
             ]
@@ -1959,13 +1959,13 @@
             "level": "ad",
             "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 4",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147200236",
-            "creative_key": "copy:120253141147170236",
+            "audience_key": "copied:700000000000001120",
+            "creative_key": "copy:700000000000001118",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 1609777237359089",
+                "value": "The source ad's creative · 7000000000001014",
                 "provenance": "jaina_filled"
               }
             ]
@@ -1976,13 +1976,13 @@
             "level": "ad",
             "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 3",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147530236",
+            "audience_key": "copied:700000000000001128",
             "creative_key": "new:c0/a3/ad0",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 1570696627663351",
+                "value": "The source ad's creative · 7000000000001013",
                 "provenance": "jaina_filled"
               }
             ]
@@ -1993,13 +1993,13 @@
             "level": "ad",
             "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 3",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147530236",
+            "audience_key": "copied:700000000000001128",
             "creative_key": "new:c0/a3/ad1",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 2699387723854766",
+                "value": "The source ad's creative · 7000000000001022",
                 "provenance": "jaina_filled"
               }
             ]
@@ -2010,13 +2010,13 @@
             "level": "ad",
             "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 3",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147530236",
+            "audience_key": "copied:700000000000001128",
             "creative_key": "new:c0/a4/ad0",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 1570696627663351",
+                "value": "The source ad's creative · 7000000000001013",
                 "provenance": "jaina_filled"
               }
             ]
@@ -2027,13 +2027,13 @@
             "level": "ad",
             "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 3",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147530236",
+            "audience_key": "copied:700000000000001128",
             "creative_key": "new:c0/a4/ad1",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 2699387723854766",
+                "value": "The source ad's creative · 7000000000001022",
                 "provenance": "jaina_filled"
               }
             ]
@@ -2043,7 +2043,7 @@
         "diff": {
           "source": {
             "kind": "campaign",
-            "id": "120253141147440236",
+            "id": "700000000000001125",
             "name": "AV CAMACHO // TOURS // OCTUBRE 2026 // CONTINUUM - Copy"
           },
           "entries": [
@@ -2332,8 +2332,8 @@
       "data": {
         "scaffoldId": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
         "parentScaffoldId": "f44ad7f4-7913-4949-9589-c2152826793c",
-        "brandId": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
-        "adAccountId": "act_521903353286118",
+        "brandId": "00000000-0000-4000-8000-0000000c1e01",
+        "adAccountId": "act_700000000001009",
         "version": 1,
         "contentHash": "46735b3abc1e604411d2f5414eb7c9fbfe599bd42990daa3031923a4c981a552",
         "name": "AV CAMACHO // TOURS // OCTUBRE 2026 // CONTINUUM - Copy · test copy",
@@ -2379,7 +2379,7 @@
               "ordinal": 0,
               "name": "AV CAMACHO // AGOSTO // 1 - BAU",
               "product_key": "copy",
-              "angle_key": "copy:120253141147530236",
+              "angle_key": "copy:700000000000001128",
               "concept_key": null,
               "payload": {
                 "objective": "OUTCOME_SALES",
@@ -2440,8 +2440,8 @@
                   "geo_locations": {
                     "places": [
                       {
-                        "key": "119210151756178",
-                        "name": "Easy fit by vivo 47 - Avila Camacho",
+                        "key": "700000000001002",
+                        "name": "Marca uno by agencia demo - Avila Camacho",
                         "distance_unit": "mile",
                         "latitude": 20.702245700667,
                         "longitude": -103.358896439,
@@ -2471,9 +2471,9 @@
                   "user_age_unknown": true
                 },
                 "promoted_object": {
-                  "pixel_id": "1087133760442134",
+                  "pixel_id": "7000000000001002",
                   "custom_event_type": "PURCHASE",
-                  "page_id": "466871776703772",
+                  "page_id": "700000000001008",
                   "smart_pse_enabled": false,
                   "whatsapp_phone_number": "5213351221283"
                 },
@@ -2498,7 +2498,7 @@
               "ordinal": 1,
               "name": "AV CAMACHO // AGOSTO // 2 - LKL 5%",
               "product_key": "copy",
-              "angle_key": "copy:120253141147280236",
+              "angle_key": "copy:700000000000001122",
               "concept_key": null,
               "payload": {
                 "objective": "OUTCOME_SALES",
@@ -2516,12 +2516,12 @@
                   ],
                   "custom_audiences": [
                     {
-                      "id": "120241765412040236",
-                      "name": "Similar (3%) - EASY FIT INSCRITOS 2025 BASE COMPLETA"
+                      "id": "700000000000001002",
+                      "name": "Similar (3%) - MARCA UNO INSCRITOS 2025 BASE COMPLETA"
                     },
                     {
-                      "id": "120251704016050236",
-                      "name": "Lookalike (5%) - EASY FIT INSCRITOS 2025 BASE COMPLETA"
+                      "id": "700000000000001043",
+                      "name": "Lookalike (5%) - MARCA UNO INSCRITOS 2025 BASE COMPLETA"
                     }
                   ],
                   "flexible_spec": [
@@ -2569,8 +2569,8 @@
                   "geo_locations": {
                     "places": [
                       {
-                        "key": "119210151756178",
-                        "name": "Easy fit by vivo 47 - Avila Camacho",
+                        "key": "700000000001002",
+                        "name": "Marca uno by agencia demo - Avila Camacho",
                         "distance_unit": "mile",
                         "latitude": 20.702245700667,
                         "longitude": -103.358896439,
@@ -2600,9 +2600,9 @@
                   "user_age_unknown": true
                 },
                 "promoted_object": {
-                  "pixel_id": "1087133760442134",
+                  "pixel_id": "7000000000001002",
                   "custom_event_type": "PURCHASE",
-                  "page_id": "466871776703772",
+                  "page_id": "700000000001008",
                   "smart_pse_enabled": false,
                   "whatsapp_phone_number": "5213351221283"
                 },
@@ -2627,7 +2627,7 @@
               "ordinal": 2,
               "name": "AV CAMACHO // AGOSTO // 3 - BROAD",
               "product_key": "copy",
-              "angle_key": "copy:120253141147200236",
+              "angle_key": "copy:700000000000001120",
               "concept_key": null,
               "payload": {
                 "objective": "OUTCOME_SALES",
@@ -2646,8 +2646,8 @@
                   "geo_locations": {
                     "places": [
                       {
-                        "key": "119210151756178",
-                        "name": "Easy fit by vivo 47 - Avila Camacho",
+                        "key": "700000000001002",
+                        "name": "Marca uno by agencia demo - Avila Camacho",
                         "distance_unit": "mile",
                         "latitude": 20.702245700667,
                         "longitude": -103.358896439,
@@ -2677,9 +2677,9 @@
                   "user_age_unknown": true
                 },
                 "promoted_object": {
-                  "pixel_id": "1087133760442134",
+                  "pixel_id": "7000000000001002",
                   "custom_event_type": "PURCHASE",
-                  "page_id": "466871776703772",
+                  "page_id": "700000000001008",
                   "smart_pse_enabled": false,
                   "whatsapp_phone_number": "5213351221283"
                 },
@@ -2765,8 +2765,8 @@
                   "geo_locations": {
                     "places": [
                       {
-                        "key": "119210151756178",
-                        "name": "Easy fit by vivo 47 - Avila Camacho",
+                        "key": "700000000001002",
+                        "name": "Marca uno by agencia demo - Avila Camacho",
                         "distance_unit": "mile",
                         "latitude": 20.702245700667,
                         "longitude": -103.358896439,
@@ -2796,9 +2796,9 @@
                   "user_age_unknown": true
                 },
                 "promoted_object": {
-                  "pixel_id": "1087133760442134",
+                  "pixel_id": "7000000000001002",
                   "custom_event_type": "PURCHASE",
-                  "page_id": "466871776703772",
+                  "page_id": "700000000001008",
                   "smart_pse_enabled": false,
                   "whatsapp_phone_number": "5213351221283"
                 },
@@ -2884,8 +2884,8 @@
                   "geo_locations": {
                     "places": [
                       {
-                        "key": "119210151756178",
-                        "name": "Easy fit by vivo 47 - Avila Camacho",
+                        "key": "700000000001002",
+                        "name": "Marca uno by agencia demo - Avila Camacho",
                         "distance_unit": "mile",
                         "latitude": 20.702245700667,
                         "longitude": -103.358896439,
@@ -2921,9 +2921,9 @@
                   ]
                 },
                 "promoted_object": {
-                  "pixel_id": "1087133760442134",
+                  "pixel_id": "7000000000001002",
                   "custom_event_type": "PURCHASE",
-                  "page_id": "466871776703772",
+                  "page_id": "700000000001008",
                   "smart_pse_enabled": false,
                   "whatsapp_phone_number": "5213351221283"
                 },
@@ -2948,10 +2948,10 @@
               "ordinal": 0,
               "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 3",
               "product_key": "copy",
-              "angle_key": "copy:120253141147530236",
-              "concept_key": "copy:120253141147350236",
+              "angle_key": "copy:700000000000001128",
+              "concept_key": "copy:700000000000001123",
               "payload": {
-                "source_creative_id": "1570696627663351"
+                "source_creative_id": "7000000000001013"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -2971,10 +2971,10 @@
               "ordinal": 1,
               "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 3",
               "product_key": "copy",
-              "angle_key": "copy:120253141147530236",
-              "concept_key": "copy:120253141147360236",
+              "angle_key": "copy:700000000000001128",
+              "concept_key": "copy:700000000000001124",
               "payload": {
-                "source_creative_id": "2699387723854766"
+                "source_creative_id": "7000000000001022"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -2994,10 +2994,10 @@
               "ordinal": 0,
               "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 4",
               "product_key": "copy",
-              "angle_key": "copy:120253141147280236",
-              "concept_key": "copy:120253141147470236",
+              "angle_key": "copy:700000000000001122",
+              "concept_key": "copy:700000000000001127",
               "payload": {
-                "source_creative_id": "950088574352258"
+                "source_creative_id": "700000000001014"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -3017,10 +3017,10 @@
               "ordinal": 1,
               "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 4",
               "product_key": "copy",
-              "angle_key": "copy:120253141147280236",
-              "concept_key": "copy:120253141147180236",
+              "angle_key": "copy:700000000000001122",
+              "concept_key": "copy:700000000000001119",
               "payload": {
-                "source_creative_id": "4172308736402112"
+                "source_creative_id": "7000000000001024"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -3040,10 +3040,10 @@
               "ordinal": 0,
               "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 4",
               "product_key": "copy",
-              "angle_key": "copy:120253141147200236",
-              "concept_key": "copy:120253141147460236",
+              "angle_key": "copy:700000000000001120",
+              "concept_key": "copy:700000000000001126",
               "payload": {
-                "source_creative_id": "1128470219710804"
+                "source_creative_id": "7000000000001003"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -3063,10 +3063,10 @@
               "ordinal": 1,
               "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 4",
               "product_key": "copy",
-              "angle_key": "copy:120253141147200236",
-              "concept_key": "copy:120253141147170236",
+              "angle_key": "copy:700000000000001120",
+              "concept_key": "copy:700000000000001118",
               "payload": {
-                "source_creative_id": "1609777237359089"
+                "source_creative_id": "7000000000001014"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -3089,7 +3089,7 @@
               "angle_key": "new:c0/a3",
               "concept_key": "new:c0/a3/ad0",
               "payload": {
-                "source_creative_id": "1570696627663351"
+                "source_creative_id": "7000000000001013"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -3112,7 +3112,7 @@
               "angle_key": "new:c0/a3",
               "concept_key": "new:c0/a3/ad1",
               "payload": {
-                "source_creative_id": "2699387723854766"
+                "source_creative_id": "7000000000001022"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -3135,7 +3135,7 @@
               "angle_key": "new:c0/a4",
               "concept_key": "new:c0/a4/ad0",
               "payload": {
-                "source_creative_id": "1570696627663351"
+                "source_creative_id": "7000000000001013"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -3158,7 +3158,7 @@
               "angle_key": "new:c0/a4",
               "concept_key": "new:c0/a4/ad1",
               "payload": {
-                "source_creative_id": "2699387723854766"
+                "source_creative_id": "7000000000001022"
               },
               "budget_mode": null,
               "campaign_daily_budget_minor_units": null,
@@ -3192,15 +3192,15 @@
               "expected_conversions_per_day": null,
               "audience": {
                 "kind": "copied",
-                "source_adset_id": "120253141147530236",
+                "source_adset_id": "700000000000001128",
                 "source_adset_name": "AV CAMACHO // AGOSTO // 1 - BAU",
                 "targeting_summary": "1 pinned location · 18-65+ · all genders · 9 interests and behaviours",
                 "reach": null
               },
               "promoted_object": {
-                "pixel_id": "1087133760442134",
+                "pixel_id": "7000000000001002",
                 "custom_event_type": "PURCHASE",
-                "page_id": "466871776703772",
+                "page_id": "700000000001008",
                 "smart_pse_enabled": "false",
                 "whatsapp_phone_number": "5213351221283"
               },
@@ -3225,15 +3225,15 @@
               "expected_conversions_per_day": null,
               "audience": {
                 "kind": "copied",
-                "source_adset_id": "120253141147280236",
+                "source_adset_id": "700000000000001122",
                 "source_adset_name": "AV CAMACHO // AGOSTO // 2 - LKL 5%",
                 "targeting_summary": "1 pinned location · 18-65+ · all genders · 2 custom audiences · 9 interests and behaviours",
                 "reach": null
               },
               "promoted_object": {
-                "pixel_id": "1087133760442134",
+                "pixel_id": "7000000000001002",
                 "custom_event_type": "PURCHASE",
-                "page_id": "466871776703772",
+                "page_id": "700000000001008",
                 "smart_pse_enabled": "false",
                 "whatsapp_phone_number": "5213351221283"
               },
@@ -3258,15 +3258,15 @@
               "expected_conversions_per_day": null,
               "audience": {
                 "kind": "copied",
-                "source_adset_id": "120253141147200236",
+                "source_adset_id": "700000000000001120",
                 "source_adset_name": "AV CAMACHO // AGOSTO // 3 - BROAD",
                 "targeting_summary": "1 pinned location · 18-65+ · all genders",
                 "reach": null
               },
               "promoted_object": {
-                "pixel_id": "1087133760442134",
+                "pixel_id": "7000000000001002",
                 "custom_event_type": "PURCHASE",
-                "page_id": "466871776703772",
+                "page_id": "700000000001008",
                 "smart_pse_enabled": "false",
                 "whatsapp_phone_number": "5213351221283"
               },
@@ -3291,15 +3291,15 @@
               "expected_conversions_per_day": null,
               "audience": {
                 "kind": "copied",
-                "source_adset_id": "120253141147530236",
+                "source_adset_id": "700000000000001128",
                 "source_adset_name": "AV CAMACHO // AGOSTO // 1 - BAU",
                 "targeting_summary": "1 pinned location · 18-65+ · all genders · 9 interests and behaviours",
                 "reach": null
               },
               "promoted_object": {
-                "pixel_id": "1087133760442134",
+                "pixel_id": "7000000000001002",
                 "custom_event_type": "PURCHASE",
-                "page_id": "466871776703772",
+                "page_id": "700000000001008",
                 "smart_pse_enabled": "false",
                 "whatsapp_phone_number": "5213351221283"
               },
@@ -3324,15 +3324,15 @@
               "expected_conversions_per_day": null,
               "audience": {
                 "kind": "copied",
-                "source_adset_id": "120253141147530236",
+                "source_adset_id": "700000000000001128",
                 "source_adset_name": "AV CAMACHO // AGOSTO // 1 - BAU",
                 "targeting_summary": "1 pinned location · 18-65+ · all genders · 9 interests and behaviours",
                 "reach": null
               },
               "promoted_object": {
-                "pixel_id": "1087133760442134",
+                "pixel_id": "7000000000001002",
                 "custom_event_type": "PURCHASE",
-                "page_id": "466871776703772",
+                "page_id": "700000000001008",
                 "smart_pse_enabled": "false",
                 "whatsapp_phone_number": "5213351221283"
               },
@@ -3350,7 +3350,7 @@
               "path_key": "c0/a0/ad0",
               "adset_path_key": "c0/a0",
               "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 3",
-              "angle_key": "copy:120253141147530236",
+              "angle_key": "copy:700000000000001128",
               "creative": null,
               "url_tags": null
             },
@@ -3358,7 +3358,7 @@
               "path_key": "c0/a0/ad1",
               "adset_path_key": "c0/a0",
               "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 3",
-              "angle_key": "copy:120253141147530236",
+              "angle_key": "copy:700000000000001128",
               "creative": null,
               "url_tags": null
             },
@@ -3366,7 +3366,7 @@
               "path_key": "c0/a1/ad0",
               "adset_path_key": "c0/a1",
               "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 4",
-              "angle_key": "copy:120253141147280236",
+              "angle_key": "copy:700000000000001122",
               "creative": null,
               "url_tags": null
             },
@@ -3374,7 +3374,7 @@
               "path_key": "c0/a1/ad1",
               "adset_path_key": "c0/a1",
               "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 4",
-              "angle_key": "copy:120253141147280236",
+              "angle_key": "copy:700000000000001122",
               "creative": null,
               "url_tags": null
             },
@@ -3382,7 +3382,7 @@
               "path_key": "c0/a2/ad0",
               "adset_path_key": "c0/a2",
               "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 4",
-              "angle_key": "copy:120253141147200236",
+              "angle_key": "copy:700000000000001120",
               "creative": null,
               "url_tags": null
             },
@@ -3390,7 +3390,7 @@
               "path_key": "c0/a2/ad1",
               "adset_path_key": "c0/a2",
               "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 4",
-              "angle_key": "copy:120253141147200236",
+              "angle_key": "copy:700000000000001120",
               "creative": null,
               "url_tags": null
             },
@@ -3551,7 +3551,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a0/ad0",
-              "claim": "Runs the source ad's own creative (Meta creative 1570696627663351); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 7000000000001013); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -3559,7 +3559,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a0/ad1",
-              "claim": "Runs the source ad's own creative (Meta creative 2699387723854766); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 7000000000001022); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -3567,7 +3567,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a1/ad0",
-              "claim": "Runs the source ad's own creative (Meta creative 950088574352258); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 700000000001014); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -3575,7 +3575,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a1/ad1",
-              "claim": "Runs the source ad's own creative (Meta creative 4172308736402112); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 7000000000001024); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -3583,7 +3583,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a2/ad0",
-              "claim": "Runs the source ad's own creative (Meta creative 1128470219710804); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 7000000000001003); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -3591,7 +3591,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a2/ad1",
-              "claim": "Runs the source ad's own creative (Meta creative 1609777237359089); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 7000000000001014); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -3599,7 +3599,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a3/ad0",
-              "claim": "Runs the source ad's own creative (Meta creative 1570696627663351); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 7000000000001013); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -3607,7 +3607,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a3/ad1",
-              "claim": "Runs the source ad's own creative (Meta creative 2699387723854766); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 7000000000001022); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -3615,7 +3615,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a4/ad0",
-              "claim": "Runs the source ad's own creative (Meta creative 1570696627663351); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 7000000000001013); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -3623,7 +3623,7 @@
             {
               "decision": "creative",
               "path_key": "c0/a4/ad1",
-              "claim": "Runs the source ad's own creative (Meta creative 2699387723854766); nothing is uploaded",
+              "claim": "Runs the source ad's own creative (Meta creative 7000000000001022); nothing is uploaded",
               "metrics": [],
               "provenance": "server",
               "author_id": null
@@ -3742,7 +3742,7 @@
             "level": "adset",
             "name": "AV CAMACHO // AGOSTO // 1 - BAU",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147530236",
+            "audience_key": "copied:700000000000001128",
             "creative_key": null,
             "fields": [
               {
@@ -3766,7 +3766,7 @@
               {
                 "key": "pixel_id",
                 "label": "Pixel",
-                "value": "1087133760442134",
+                "value": "7000000000001002",
                 "provenance": "jaina_filled"
               },
               {
@@ -3807,7 +3807,7 @@
             "level": "adset",
             "name": "AV CAMACHO // AGOSTO // 2 - LKL 5%",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147280236",
+            "audience_key": "copied:700000000000001122",
             "creative_key": null,
             "fields": [
               {
@@ -3831,7 +3831,7 @@
               {
                 "key": "pixel_id",
                 "label": "Pixel",
-                "value": "1087133760442134",
+                "value": "7000000000001002",
                 "provenance": "jaina_filled"
               },
               {
@@ -3872,7 +3872,7 @@
             "level": "adset",
             "name": "AV CAMACHO // AGOSTO // 3 - BROAD",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147200236",
+            "audience_key": "copied:700000000000001120",
             "creative_key": null,
             "fields": [
               {
@@ -3896,7 +3896,7 @@
               {
                 "key": "pixel_id",
                 "label": "Pixel",
-                "value": "1087133760442134",
+                "value": "7000000000001002",
                 "provenance": "jaina_filled"
               },
               {
@@ -3937,7 +3937,7 @@
             "level": "adset",
             "name": "Test Advantage+ audience on",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147530236",
+            "audience_key": "copied:700000000000001128",
             "creative_key": null,
             "fields": [
               {
@@ -3961,7 +3961,7 @@
               {
                 "key": "pixel_id",
                 "label": "Pixel",
-                "value": "1087133760442134",
+                "value": "7000000000001002",
                 "provenance": "jaina_filled"
               },
               {
@@ -4002,7 +4002,7 @@
             "level": "adset",
             "name": "Test Reels only",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147530236",
+            "audience_key": "copied:700000000000001128",
             "creative_key": null,
             "fields": [
               {
@@ -4026,7 +4026,7 @@
               {
                 "key": "pixel_id",
                 "label": "Pixel",
-                "value": "1087133760442134",
+                "value": "7000000000001002",
                 "provenance": "jaina_filled"
               },
               {
@@ -4067,13 +4067,13 @@
             "level": "ad",
             "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 3",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147530236",
-            "creative_key": "copy:120253141147350236",
+            "audience_key": "copied:700000000000001128",
+            "creative_key": "copy:700000000000001123",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 1570696627663351",
+                "value": "The source ad's creative · 7000000000001013",
                 "provenance": "jaina_filled"
               }
             ]
@@ -4084,13 +4084,13 @@
             "level": "ad",
             "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 3",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147530236",
-            "creative_key": "copy:120253141147360236",
+            "audience_key": "copied:700000000000001128",
+            "creative_key": "copy:700000000000001124",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 2699387723854766",
+                "value": "The source ad's creative · 7000000000001022",
                 "provenance": "jaina_filled"
               }
             ]
@@ -4101,13 +4101,13 @@
             "level": "ad",
             "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 4",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147280236",
-            "creative_key": "copy:120253141147470236",
+            "audience_key": "copied:700000000000001122",
+            "creative_key": "copy:700000000000001127",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 950088574352258",
+                "value": "The source ad's creative · 700000000001014",
                 "provenance": "jaina_filled"
               }
             ]
@@ -4118,13 +4118,13 @@
             "level": "ad",
             "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 4",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147280236",
-            "creative_key": "copy:120253141147180236",
+            "audience_key": "copied:700000000000001122",
+            "creative_key": "copy:700000000000001119",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 4172308736402112",
+                "value": "The source ad's creative · 7000000000001024",
                 "provenance": "jaina_filled"
               }
             ]
@@ -4135,13 +4135,13 @@
             "level": "ad",
             "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 4",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147200236",
-            "creative_key": "copy:120253141147460236",
+            "audience_key": "copied:700000000000001120",
+            "creative_key": "copy:700000000000001126",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 1128470219710804",
+                "value": "The source ad's creative · 7000000000001003",
                 "provenance": "jaina_filled"
               }
             ]
@@ -4152,13 +4152,13 @@
             "level": "ad",
             "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 4",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147200236",
-            "creative_key": "copy:120253141147170236",
+            "audience_key": "copied:700000000000001120",
+            "creative_key": "copy:700000000000001118",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 1609777237359089",
+                "value": "The source ad's creative · 7000000000001014",
                 "provenance": "jaina_filled"
               }
             ]
@@ -4169,13 +4169,13 @@
             "level": "ad",
             "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 3",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147530236",
+            "audience_key": "copied:700000000000001128",
             "creative_key": "new:c0/a3/ad0",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 1570696627663351",
+                "value": "The source ad's creative · 7000000000001013",
                 "provenance": "jaina_filled"
               }
             ]
@@ -4186,13 +4186,13 @@
             "level": "ad",
             "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 3",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147530236",
+            "audience_key": "copied:700000000000001128",
             "creative_key": "new:c0/a3/ad1",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 2699387723854766",
+                "value": "The source ad's creative · 7000000000001022",
                 "provenance": "jaina_filled"
               }
             ]
@@ -4203,13 +4203,13 @@
             "level": "ad",
             "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 3",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147530236",
+            "audience_key": "copied:700000000000001128",
             "creative_key": "new:c0/a4/ad0",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 1570696627663351",
+                "value": "The source ad's creative · 7000000000001013",
                 "provenance": "jaina_filled"
               }
             ]
@@ -4220,13 +4220,13 @@
             "level": "ad",
             "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 3",
             "funnel_stage": "prospecting",
-            "audience_key": "copied:120253141147530236",
+            "audience_key": "copied:700000000000001128",
             "creative_key": "new:c0/a4/ad1",
             "fields": [
               {
                 "key": "creative",
                 "label": "Creative",
-                "value": "The source ad's creative · 2699387723854766",
+                "value": "The source ad's creative · 7000000000001022",
                 "provenance": "jaina_filled"
               }
             ]
@@ -4236,7 +4236,7 @@
         "diff": {
           "source": {
             "kind": "campaign",
-            "id": "120253141147440236",
+            "id": "700000000000001125",
             "name": "AV CAMACHO // TOURS // OCTUBRE 2026 // CONTINUUM - Copy"
           },
           "entries": [
@@ -4515,7 +4515,7 @@
     {
       "id": "4d6d918d-fc6c-4862-99c4-33f15bc93018",
       "version_id": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
-      "brand_id": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
+      "brand_id": "00000000-0000-4000-8000-0000000c1e01",
       "parent_id": null,
       "level": "campaign",
       "ordinal": 0,
@@ -4558,14 +4558,14 @@
     {
       "id": "2b75e02f-51af-4902-b6f4-995accf560ca",
       "version_id": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
-      "brand_id": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
+      "brand_id": "00000000-0000-4000-8000-0000000c1e01",
       "parent_id": "4d6d918d-fc6c-4862-99c4-33f15bc93018",
       "level": "adset",
       "ordinal": 0,
       "path_key": "c0/a0",
       "name": "AV CAMACHO // AGOSTO // 1 - BAU",
       "product_key": "copy",
-      "angle_key": "copy:120253141147530236",
+      "angle_key": "copy:700000000000001128",
       "concept_key": null,
       "payload": {
         "objective": "OUTCOME_SALES",
@@ -4624,8 +4624,8 @@
           "geo_locations": {
             "places": [
               {
-                "key": "119210151756178",
-                "name": "Easy fit by vivo 47 - Avila Camacho",
+                "key": "700000000001002",
+                "name": "Marca uno by agencia demo - Avila Camacho",
                 "radius": 3,
                 "country": "MX",
                 "latitude": 20.702245700667,
@@ -4656,8 +4656,8 @@
         },
         "funnel_stage": "prospecting",
         "promoted_object": {
-          "page_id": "466871776703772",
-          "pixel_id": "1087133760442134",
+          "page_id": "700000000001008",
+          "pixel_id": "7000000000001002",
           "custom_event_type": "PURCHASE",
           "smart_pse_enabled": false,
           "whatsapp_phone_number": "5213351221283"
@@ -4696,17 +4696,17 @@
     {
       "id": "d16bb79c-8d9d-43c6-9a28-05ca9c4fc79f",
       "version_id": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
-      "brand_id": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
+      "brand_id": "00000000-0000-4000-8000-0000000c1e01",
       "parent_id": "2b75e02f-51af-4902-b6f4-995accf560ca",
       "level": "ad",
       "ordinal": 0,
       "path_key": "c0/a0/ad0",
       "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 3",
       "product_key": "copy",
-      "angle_key": "copy:120253141147530236",
-      "concept_key": "copy:120253141147350236",
+      "angle_key": "copy:700000000000001128",
+      "concept_key": "copy:700000000000001123",
       "payload": {
-        "source_creative_id": "1570696627663351"
+        "source_creative_id": "7000000000001013"
       },
       "created_status": "PAUSED",
       "status": "pending",
@@ -4720,7 +4720,7 @@
       "updated_at": "2026-10-31T10:50:23.008216-03:00",
       "inherit_parent_id": "2b75e02f-51af-4902-b6f4-995accf560ca",
       "inherit_product_key": "copy",
-      "inherit_angle_key": "copy:120253141147530236",
+      "inherit_angle_key": "copy:700000000000001128",
       "creative_asset_id": null,
       "creative_media": null,
       "daily_budget_minor_units": null,
@@ -4739,17 +4739,17 @@
     {
       "id": "0f0af8d4-5d0e-4866-afbb-1eaf28bee7d8",
       "version_id": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
-      "brand_id": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
+      "brand_id": "00000000-0000-4000-8000-0000000c1e01",
       "parent_id": "2b75e02f-51af-4902-b6f4-995accf560ca",
       "level": "ad",
       "ordinal": 1,
       "path_key": "c0/a0/ad1",
       "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 3",
       "product_key": "copy",
-      "angle_key": "copy:120253141147530236",
-      "concept_key": "copy:120253141147360236",
+      "angle_key": "copy:700000000000001128",
+      "concept_key": "copy:700000000000001124",
       "payload": {
-        "source_creative_id": "2699387723854766"
+        "source_creative_id": "7000000000001022"
       },
       "created_status": "PAUSED",
       "status": "pending",
@@ -4763,7 +4763,7 @@
       "updated_at": "2026-10-31T10:50:23.008216-03:00",
       "inherit_parent_id": "2b75e02f-51af-4902-b6f4-995accf560ca",
       "inherit_product_key": "copy",
-      "inherit_angle_key": "copy:120253141147530236",
+      "inherit_angle_key": "copy:700000000000001128",
       "creative_asset_id": null,
       "creative_media": null,
       "daily_budget_minor_units": null,
@@ -4782,14 +4782,14 @@
     {
       "id": "59c99c89-8776-4300-bf25-eca812356390",
       "version_id": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
-      "brand_id": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
+      "brand_id": "00000000-0000-4000-8000-0000000c1e01",
       "parent_id": "4d6d918d-fc6c-4862-99c4-33f15bc93018",
       "level": "adset",
       "ordinal": 1,
       "path_key": "c0/a1",
       "name": "AV CAMACHO // AGOSTO // 2 - LKL 5%",
       "product_key": "copy",
-      "angle_key": "copy:120253141147280236",
+      "angle_key": "copy:700000000000001122",
       "concept_key": null,
       "payload": {
         "objective": "OUTCOME_SALES",
@@ -4848,8 +4848,8 @@
           "geo_locations": {
             "places": [
               {
-                "key": "119210151756178",
-                "name": "Easy fit by vivo 47 - Avila Camacho",
+                "key": "700000000001002",
+                "name": "Marca uno by agencia demo - Avila Camacho",
                 "radius": 3,
                 "country": "MX",
                 "latitude": 20.702245700667,
@@ -4867,12 +4867,12 @@
           },
           "custom_audiences": [
             {
-              "id": "120241765412040236",
-              "name": "Similar (3%) - EASY FIT INSCRITOS 2025 BASE COMPLETA"
+              "id": "700000000000001002",
+              "name": "Similar (3%) - MARCA UNO INSCRITOS 2025 BASE COMPLETA"
             },
             {
-              "id": "120251704016050236",
-              "name": "Lookalike (5%) - EASY FIT INSCRITOS 2025 BASE COMPLETA"
+              "id": "700000000000001043",
+              "name": "Lookalike (5%) - MARCA UNO INSCRITOS 2025 BASE COMPLETA"
             }
           ],
           "user_age_unknown": true,
@@ -4890,8 +4890,8 @@
         },
         "funnel_stage": "prospecting",
         "promoted_object": {
-          "page_id": "466871776703772",
-          "pixel_id": "1087133760442134",
+          "page_id": "700000000001008",
+          "pixel_id": "7000000000001002",
           "custom_event_type": "PURCHASE",
           "smart_pse_enabled": false,
           "whatsapp_phone_number": "5213351221283"
@@ -4930,17 +4930,17 @@
     {
       "id": "1afdaf87-62cf-44cb-8241-6b3e3c148170",
       "version_id": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
-      "brand_id": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
+      "brand_id": "00000000-0000-4000-8000-0000000c1e01",
       "parent_id": "59c99c89-8776-4300-bf25-eca812356390",
       "level": "ad",
       "ordinal": 0,
       "path_key": "c0/a1/ad0",
       "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 4",
       "product_key": "copy",
-      "angle_key": "copy:120253141147280236",
-      "concept_key": "copy:120253141147470236",
+      "angle_key": "copy:700000000000001122",
+      "concept_key": "copy:700000000000001127",
       "payload": {
-        "source_creative_id": "950088574352258"
+        "source_creative_id": "700000000001014"
       },
       "created_status": "PAUSED",
       "status": "pending",
@@ -4954,7 +4954,7 @@
       "updated_at": "2026-10-31T10:50:23.008216-03:00",
       "inherit_parent_id": "59c99c89-8776-4300-bf25-eca812356390",
       "inherit_product_key": "copy",
-      "inherit_angle_key": "copy:120253141147280236",
+      "inherit_angle_key": "copy:700000000000001122",
       "creative_asset_id": null,
       "creative_media": null,
       "daily_budget_minor_units": null,
@@ -4973,17 +4973,17 @@
     {
       "id": "8d640155-8eb2-43ec-9010-c237d5071267",
       "version_id": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
-      "brand_id": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
+      "brand_id": "00000000-0000-4000-8000-0000000c1e01",
       "parent_id": "59c99c89-8776-4300-bf25-eca812356390",
       "level": "ad",
       "ordinal": 1,
       "path_key": "c0/a1/ad1",
       "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 4",
       "product_key": "copy",
-      "angle_key": "copy:120253141147280236",
-      "concept_key": "copy:120253141147180236",
+      "angle_key": "copy:700000000000001122",
+      "concept_key": "copy:700000000000001119",
       "payload": {
-        "source_creative_id": "4172308736402112"
+        "source_creative_id": "7000000000001024"
       },
       "created_status": "PAUSED",
       "status": "pending",
@@ -4997,7 +4997,7 @@
       "updated_at": "2026-10-31T10:50:23.008216-03:00",
       "inherit_parent_id": "59c99c89-8776-4300-bf25-eca812356390",
       "inherit_product_key": "copy",
-      "inherit_angle_key": "copy:120253141147280236",
+      "inherit_angle_key": "copy:700000000000001122",
       "creative_asset_id": null,
       "creative_media": null,
       "daily_budget_minor_units": null,
@@ -5016,14 +5016,14 @@
     {
       "id": "2d2e7b22-6bf8-497e-becd-6bde128edd88",
       "version_id": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
-      "brand_id": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
+      "brand_id": "00000000-0000-4000-8000-0000000c1e01",
       "parent_id": "4d6d918d-fc6c-4862-99c4-33f15bc93018",
       "level": "adset",
       "ordinal": 2,
       "path_key": "c0/a2",
       "name": "AV CAMACHO // AGOSTO // 3 - BROAD",
       "product_key": "copy",
-      "angle_key": "copy:120253141147200236",
+      "angle_key": "copy:700000000000001120",
       "concept_key": null,
       "payload": {
         "objective": "OUTCOME_SALES",
@@ -5040,8 +5040,8 @@
           "geo_locations": {
             "places": [
               {
-                "key": "119210151756178",
-                "name": "Easy fit by vivo 47 - Avila Camacho",
+                "key": "700000000001002",
+                "name": "Marca uno by agencia demo - Avila Camacho",
                 "radius": 3,
                 "country": "MX",
                 "latitude": 20.702245700667,
@@ -5072,8 +5072,8 @@
         },
         "funnel_stage": "prospecting",
         "promoted_object": {
-          "page_id": "466871776703772",
-          "pixel_id": "1087133760442134",
+          "page_id": "700000000001008",
+          "pixel_id": "7000000000001002",
           "custom_event_type": "PURCHASE",
           "smart_pse_enabled": false,
           "whatsapp_phone_number": "5213351221283"
@@ -5112,17 +5112,17 @@
     {
       "id": "eddbc81d-d3e7-497d-a41d-ff51db2c36ab",
       "version_id": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
-      "brand_id": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
+      "brand_id": "00000000-0000-4000-8000-0000000c1e01",
       "parent_id": "2d2e7b22-6bf8-497e-becd-6bde128edd88",
       "level": "ad",
       "ordinal": 0,
       "path_key": "c0/a2/ad0",
       "name": "CAMACHO // $31 PRIMER MES // SEPTIEMBRE - Copy 4",
       "product_key": "copy",
-      "angle_key": "copy:120253141147200236",
-      "concept_key": "copy:120253141147460236",
+      "angle_key": "copy:700000000000001120",
+      "concept_key": "copy:700000000000001126",
       "payload": {
-        "source_creative_id": "1128470219710804"
+        "source_creative_id": "7000000000001003"
       },
       "created_status": "PAUSED",
       "status": "pending",
@@ -5136,7 +5136,7 @@
       "updated_at": "2026-10-31T10:50:23.008216-03:00",
       "inherit_parent_id": "2d2e7b22-6bf8-497e-becd-6bde128edd88",
       "inherit_product_key": "copy",
-      "inherit_angle_key": "copy:120253141147200236",
+      "inherit_angle_key": "copy:700000000000001120",
       "creative_asset_id": null,
       "creative_media": null,
       "daily_budget_minor_units": null,
@@ -5155,17 +5155,17 @@
     {
       "id": "d0f58872-a87f-4d6d-b9ce-def490f155bf",
       "version_id": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
-      "brand_id": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
+      "brand_id": "00000000-0000-4000-8000-0000000c1e01",
       "parent_id": "2d2e7b22-6bf8-497e-becd-6bde128edd88",
       "level": "ad",
       "ordinal": 1,
       "path_key": "c0/a2/ad1",
       "name": "CAMACHO // DAY PASS // SEPTIEMBRE - Copy 4",
       "product_key": "copy",
-      "angle_key": "copy:120253141147200236",
-      "concept_key": "copy:120253141147170236",
+      "angle_key": "copy:700000000000001120",
+      "concept_key": "copy:700000000000001118",
       "payload": {
-        "source_creative_id": "1609777237359089"
+        "source_creative_id": "7000000000001014"
       },
       "created_status": "PAUSED",
       "status": "pending",
@@ -5179,7 +5179,7 @@
       "updated_at": "2026-10-31T10:50:23.008216-03:00",
       "inherit_parent_id": "2d2e7b22-6bf8-497e-becd-6bde128edd88",
       "inherit_product_key": "copy",
-      "inherit_angle_key": "copy:120253141147200236",
+      "inherit_angle_key": "copy:700000000000001120",
       "creative_asset_id": null,
       "creative_media": null,
       "daily_budget_minor_units": null,
@@ -5198,7 +5198,7 @@
     {
       "id": "302c8e1b-d87e-4666-8038-31f6ca7a934d",
       "version_id": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
-      "brand_id": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
+      "brand_id": "00000000-0000-4000-8000-0000000c1e01",
       "parent_id": "4d6d918d-fc6c-4862-99c4-33f15bc93018",
       "level": "adset",
       "ordinal": 3,
@@ -5264,8 +5264,8 @@
           "geo_locations": {
             "places": [
               {
-                "key": "119210151756178",
-                "name": "Easy fit by vivo 47 - Avila Camacho",
+                "key": "700000000001002",
+                "name": "Marca uno by agencia demo - Avila Camacho",
                 "radius": 3,
                 "country": "MX",
                 "latitude": 20.702245700667,
@@ -5296,8 +5296,8 @@
         },
         "funnel_stage": "prospecting",
         "promoted_object": {
-          "page_id": "466871776703772",
-          "pixel_id": "1087133760442134",
+          "page_id": "700000000001008",
+          "pixel_id": "7000000000001002",
           "custom_event_type": "PURCHASE",
           "smart_pse_enabled": false,
           "whatsapp_phone_number": "5213351221283"
@@ -5336,7 +5336,7 @@
     {
       "id": "3f32761c-ac18-4943-8311-98ef9523372c",
       "version_id": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
-      "brand_id": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
+      "brand_id": "00000000-0000-4000-8000-0000000c1e01",
       "parent_id": "302c8e1b-d87e-4666-8038-31f6ca7a934d",
       "level": "ad",
       "ordinal": 0,
@@ -5346,7 +5346,7 @@
       "angle_key": "new:c0/a3",
       "concept_key": "new:c0/a3/ad0",
       "payload": {
-        "source_creative_id": "1570696627663351"
+        "source_creative_id": "7000000000001013"
       },
       "created_status": "PAUSED",
       "status": "pending",
@@ -5379,7 +5379,7 @@
     {
       "id": "be9918dd-f39a-4c88-b9ec-a28993baf251",
       "version_id": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
-      "brand_id": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
+      "brand_id": "00000000-0000-4000-8000-0000000c1e01",
       "parent_id": "302c8e1b-d87e-4666-8038-31f6ca7a934d",
       "level": "ad",
       "ordinal": 1,
@@ -5389,7 +5389,7 @@
       "angle_key": "new:c0/a3",
       "concept_key": "new:c0/a3/ad1",
       "payload": {
-        "source_creative_id": "2699387723854766"
+        "source_creative_id": "7000000000001022"
       },
       "created_status": "PAUSED",
       "status": "pending",
@@ -5422,7 +5422,7 @@
     {
       "id": "bdb79a17-cee8-465e-b612-6bc004f2be10",
       "version_id": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
-      "brand_id": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
+      "brand_id": "00000000-0000-4000-8000-0000000c1e01",
       "parent_id": "4d6d918d-fc6c-4862-99c4-33f15bc93018",
       "level": "adset",
       "ordinal": 4,
@@ -5488,8 +5488,8 @@
           "geo_locations": {
             "places": [
               {
-                "key": "119210151756178",
-                "name": "Easy fit by vivo 47 - Avila Camacho",
+                "key": "700000000001002",
+                "name": "Marca uno by agencia demo - Avila Camacho",
                 "radius": 3,
                 "country": "MX",
                 "latitude": 20.702245700667,
@@ -5526,8 +5526,8 @@
         },
         "funnel_stage": "prospecting",
         "promoted_object": {
-          "page_id": "466871776703772",
-          "pixel_id": "1087133760442134",
+          "page_id": "700000000001008",
+          "pixel_id": "7000000000001002",
           "custom_event_type": "PURCHASE",
           "smart_pse_enabled": false,
           "whatsapp_phone_number": "5213351221283"
@@ -5566,7 +5566,7 @@
     {
       "id": "ae8aec3a-c8c0-4fa6-8f85-8bb8854db4d0",
       "version_id": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
-      "brand_id": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
+      "brand_id": "00000000-0000-4000-8000-0000000c1e01",
       "parent_id": "bdb79a17-cee8-465e-b612-6bc004f2be10",
       "level": "ad",
       "ordinal": 0,
@@ -5576,7 +5576,7 @@
       "angle_key": "new:c0/a4",
       "concept_key": "new:c0/a4/ad0",
       "payload": {
-        "source_creative_id": "1570696627663351"
+        "source_creative_id": "7000000000001013"
       },
       "created_status": "PAUSED",
       "status": "pending",
@@ -5609,7 +5609,7 @@
     {
       "id": "1617c042-869f-4bba-b287-169fa985a5e8",
       "version_id": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
-      "brand_id": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
+      "brand_id": "00000000-0000-4000-8000-0000000c1e01",
       "parent_id": "bdb79a17-cee8-465e-b612-6bc004f2be10",
       "level": "ad",
       "ordinal": 1,
@@ -5619,7 +5619,7 @@
       "angle_key": "new:c0/a4",
       "concept_key": "new:c0/a4/ad1",
       "payload": {
-        "source_creative_id": "2699387723854766"
+        "source_creative_id": "7000000000001022"
       },
       "created_status": "PAUSED",
       "status": "pending",
@@ -5653,7 +5653,7 @@
   "version": {
     "id": "db82fda1-bb7e-40cb-af5e-f56b9c4ff86a",
     "scaffold_id": "f44ad7f4-7913-4949-9589-c2152826793c",
-    "brand_id": "6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64",
+    "brand_id": "00000000-0000-4000-8000-0000000c1e01",
     "version": 1,
     "content_hash": "46735b3abc1e604411d2f5414eb7c9fbfe599bd42990daa3031923a4c981a552",
     "lifecycle": "proposed",
@@ -5666,7 +5666,7 @@
             "creative": null,
             "path_key": "c0/a0/ad0",
             "url_tags": null,
-            "angle_key": "copy:120253141147530236",
+            "angle_key": "copy:700000000000001128",
             "adset_path_key": "c0/a0"
           },
           {
@@ -5674,7 +5674,7 @@
             "creative": null,
             "path_key": "c0/a0/ad1",
             "url_tags": null,
-            "angle_key": "copy:120253141147530236",
+            "angle_key": "copy:700000000000001128",
             "adset_path_key": "c0/a0"
           },
           {
@@ -5682,7 +5682,7 @@
             "creative": null,
             "path_key": "c0/a1/ad0",
             "url_tags": null,
-            "angle_key": "copy:120253141147280236",
+            "angle_key": "copy:700000000000001122",
             "adset_path_key": "c0/a1"
           },
           {
@@ -5690,7 +5690,7 @@
             "creative": null,
             "path_key": "c0/a1/ad1",
             "url_tags": null,
-            "angle_key": "copy:120253141147280236",
+            "angle_key": "copy:700000000000001122",
             "adset_path_key": "c0/a1"
           },
           {
@@ -5698,7 +5698,7 @@
             "creative": null,
             "path_key": "c0/a2/ad0",
             "url_tags": null,
-            "angle_key": "copy:120253141147200236",
+            "angle_key": "copy:700000000000001120",
             "adset_path_key": "c0/a2"
           },
           {
@@ -5706,7 +5706,7 @@
             "creative": null,
             "path_key": "c0/a2/ad1",
             "url_tags": null,
-            "angle_key": "copy:120253141147200236",
+            "angle_key": "copy:700000000000001120",
             "adset_path_key": "c0/a2"
           },
           {
@@ -5753,7 +5753,7 @@
             "audience": {
               "kind": "copied",
               "reach": null,
-              "source_adset_id": "120253141147530236",
+              "source_adset_id": "700000000000001128",
               "source_adset_name": "AV CAMACHO // AGOSTO // 1 - BAU",
               "targeting_summary": "1 pinned location · 18-65+ · all genders · 9 interests and behaviours"
             },
@@ -5763,8 +5763,8 @@
             "billing_event": "IMPRESSIONS",
             "budget_source": "derived",
             "promoted_object": {
-              "page_id": "466871776703772",
-              "pixel_id": "1087133760442134",
+              "page_id": "700000000001008",
+              "pixel_id": "7000000000001002",
               "custom_event_type": "PURCHASE",
               "smart_pse_enabled": "false",
               "whatsapp_phone_number": "5213351221283"
@@ -5786,7 +5786,7 @@
             "audience": {
               "kind": "copied",
               "reach": null,
-              "source_adset_id": "120253141147280236",
+              "source_adset_id": "700000000000001122",
               "source_adset_name": "AV CAMACHO // AGOSTO // 2 - LKL 5%",
               "targeting_summary": "1 pinned location · 18-65+ · all genders · 2 custom audiences · 9 interests and behaviours"
             },
@@ -5796,8 +5796,8 @@
             "billing_event": "IMPRESSIONS",
             "budget_source": "derived",
             "promoted_object": {
-              "page_id": "466871776703772",
-              "pixel_id": "1087133760442134",
+              "page_id": "700000000001008",
+              "pixel_id": "7000000000001002",
               "custom_event_type": "PURCHASE",
               "smart_pse_enabled": "false",
               "whatsapp_phone_number": "5213351221283"
@@ -5819,7 +5819,7 @@
             "audience": {
               "kind": "copied",
               "reach": null,
-              "source_adset_id": "120253141147200236",
+              "source_adset_id": "700000000000001120",
               "source_adset_name": "AV CAMACHO // AGOSTO // 3 - BROAD",
               "targeting_summary": "1 pinned location · 18-65+ · all genders"
             },
@@ -5829,8 +5829,8 @@
             "billing_event": "IMPRESSIONS",
             "budget_source": "derived",
             "promoted_object": {
-              "page_id": "466871776703772",
-              "pixel_id": "1087133760442134",
+              "page_id": "700000000001008",
+              "pixel_id": "7000000000001002",
               "custom_event_type": "PURCHASE",
               "smart_pse_enabled": "false",
               "whatsapp_phone_number": "5213351221283"
@@ -5852,7 +5852,7 @@
             "audience": {
               "kind": "copied",
               "reach": null,
-              "source_adset_id": "120253141147530236",
+              "source_adset_id": "700000000000001128",
               "source_adset_name": "AV CAMACHO // AGOSTO // 1 - BAU",
               "targeting_summary": "1 pinned location · 18-65+ · all genders · 9 interests and behaviours"
             },
@@ -5862,8 +5862,8 @@
             "billing_event": "IMPRESSIONS",
             "budget_source": "derived",
             "promoted_object": {
-              "page_id": "466871776703772",
-              "pixel_id": "1087133760442134",
+              "page_id": "700000000001008",
+              "pixel_id": "7000000000001002",
               "custom_event_type": "PURCHASE",
               "smart_pse_enabled": "false",
               "whatsapp_phone_number": "5213351221283"
@@ -5885,7 +5885,7 @@
             "audience": {
               "kind": "copied",
               "reach": null,
-              "source_adset_id": "120253141147530236",
+              "source_adset_id": "700000000000001128",
               "source_adset_name": "AV CAMACHO // AGOSTO // 1 - BAU",
               "targeting_summary": "1 pinned location · 18-65+ · all genders · 9 interests and behaviours"
             },
@@ -5895,8 +5895,8 @@
             "billing_event": "IMPRESSIONS",
             "budget_source": "derived",
             "promoted_object": {
-              "page_id": "466871776703772",
-              "pixel_id": "1087133760442134",
+              "page_id": "700000000001008",
+              "pixel_id": "7000000000001002",
               "custom_event_type": "PURCHASE",
               "smart_pse_enabled": "false",
               "whatsapp_phone_number": "5213351221283"
@@ -6033,7 +6033,7 @@
             "provenance": "server"
           },
           {
-            "claim": "Runs the source ad's own creative (Meta creative 1570696627663351); nothing is uploaded",
+            "claim": "Runs the source ad's own creative (Meta creative 7000000000001013); nothing is uploaded",
             "metrics": [],
             "decision": "creative",
             "path_key": "c0/a0/ad0",
@@ -6041,7 +6041,7 @@
             "provenance": "server"
           },
           {
-            "claim": "Runs the source ad's own creative (Meta creative 2699387723854766); nothing is uploaded",
+            "claim": "Runs the source ad's own creative (Meta creative 7000000000001022); nothing is uploaded",
             "metrics": [],
             "decision": "creative",
             "path_key": "c0/a0/ad1",
@@ -6049,7 +6049,7 @@
             "provenance": "server"
           },
           {
-            "claim": "Runs the source ad's own creative (Meta creative 950088574352258); nothing is uploaded",
+            "claim": "Runs the source ad's own creative (Meta creative 700000000001014); nothing is uploaded",
             "metrics": [],
             "decision": "creative",
             "path_key": "c0/a1/ad0",
@@ -6057,7 +6057,7 @@
             "provenance": "server"
           },
           {
-            "claim": "Runs the source ad's own creative (Meta creative 4172308736402112); nothing is uploaded",
+            "claim": "Runs the source ad's own creative (Meta creative 7000000000001024); nothing is uploaded",
             "metrics": [],
             "decision": "creative",
             "path_key": "c0/a1/ad1",
@@ -6065,7 +6065,7 @@
             "provenance": "server"
           },
           {
-            "claim": "Runs the source ad's own creative (Meta creative 1128470219710804); nothing is uploaded",
+            "claim": "Runs the source ad's own creative (Meta creative 7000000000001003); nothing is uploaded",
             "metrics": [],
             "decision": "creative",
             "path_key": "c0/a2/ad0",
@@ -6073,7 +6073,7 @@
             "provenance": "server"
           },
           {
-            "claim": "Runs the source ad's own creative (Meta creative 1609777237359089); nothing is uploaded",
+            "claim": "Runs the source ad's own creative (Meta creative 7000000000001014); nothing is uploaded",
             "metrics": [],
             "decision": "creative",
             "path_key": "c0/a2/ad1",
@@ -6081,7 +6081,7 @@
             "provenance": "server"
           },
           {
-            "claim": "Runs the source ad's own creative (Meta creative 1570696627663351); nothing is uploaded",
+            "claim": "Runs the source ad's own creative (Meta creative 7000000000001013); nothing is uploaded",
             "metrics": [],
             "decision": "creative",
             "path_key": "c0/a3/ad0",
@@ -6089,7 +6089,7 @@
             "provenance": "server"
           },
           {
-            "claim": "Runs the source ad's own creative (Meta creative 2699387723854766); nothing is uploaded",
+            "claim": "Runs the source ad's own creative (Meta creative 7000000000001022); nothing is uploaded",
             "metrics": [],
             "decision": "creative",
             "path_key": "c0/a3/ad1",
@@ -6097,7 +6097,7 @@
             "provenance": "server"
           },
           {
-            "claim": "Runs the source ad's own creative (Meta creative 1570696627663351); nothing is uploaded",
+            "claim": "Runs the source ad's own creative (Meta creative 7000000000001013); nothing is uploaded",
             "metrics": [],
             "decision": "creative",
             "path_key": "c0/a4/ad0",
@@ -6105,7 +6105,7 @@
             "provenance": "server"
           },
           {
-            "claim": "Runs the source ad's own creative (Meta creative 2699387723854766); nothing is uploaded",
+            "claim": "Runs the source ad's own creative (Meta creative 7000000000001022); nothing is uploaded",
             "metrics": [],
             "decision": "creative",
             "path_key": "c0/a4/ad1",
@@ -6256,8 +6256,8 @@
               "geo_locations": {
                 "places": [
                   {
-                    "key": "119210151756178",
-                    "name": "Easy fit by vivo 47 - Avila Camacho",
+                    "key": "700000000001002",
+                    "name": "Marca uno by agencia demo - Avila Camacho",
                     "radius": 3,
                     "country": "MX",
                     "latitude": 20.702245700667,
@@ -6288,8 +6288,8 @@
             },
             "funnel_stage": "prospecting",
             "promoted_object": {
-              "page_id": "466871776703772",
-              "pixel_id": "1087133760442134",
+              "page_id": "700000000001008",
+              "pixel_id": "7000000000001002",
               "custom_event_type": "PURCHASE",
               "smart_pse_enabled": false,
               "whatsapp_phone_number": "5213351221283"
@@ -6301,7 +6301,7 @@
           "path_key": "c0/a0",
           "pixel_id": null,
           "url_tags": null,
-          "angle_key": "copy:120253141147530236",
+          "angle_key": "copy:700000000000001128",
           "roas_floor": null,
           "start_time": null,
           "budget_mode": null,
@@ -6375,8 +6375,8 @@
               "geo_locations": {
                 "places": [
                   {
-                    "key": "119210151756178",
-                    "name": "Easy fit by vivo 47 - Avila Camacho",
+                    "key": "700000000001002",
+                    "name": "Marca uno by agencia demo - Avila Camacho",
                     "radius": 3,
                     "country": "MX",
                     "latitude": 20.702245700667,
@@ -6394,12 +6394,12 @@
               },
               "custom_audiences": [
                 {
-                  "id": "120241765412040236",
-                  "name": "Similar (3%) - EASY FIT INSCRITOS 2025 BASE COMPLETA"
+                  "id": "700000000000001002",
+                  "name": "Similar (3%) - MARCA UNO INSCRITOS 2025 BASE COMPLETA"
                 },
                 {
-                  "id": "120251704016050236",
-                  "name": "Lookalike (5%) - EASY FIT INSCRITOS 2025 BASE COMPLETA"
+                  "id": "700000000000001043",
+                  "name": "Lookalike (5%) - MARCA UNO INSCRITOS 2025 BASE COMPLETA"
                 }
               ],
               "user_age_unknown": true,
@@ -6417,8 +6417,8 @@
             },
             "funnel_stage": "prospecting",
             "promoted_object": {
-              "page_id": "466871776703772",
-              "pixel_id": "1087133760442134",
+              "page_id": "700000000001008",
+              "pixel_id": "7000000000001002",
               "custom_event_type": "PURCHASE",
               "smart_pse_enabled": false,
               "whatsapp_phone_number": "5213351221283"
@@ -6430,7 +6430,7 @@
           "path_key": "c0/a1",
           "pixel_id": null,
           "url_tags": null,
-          "angle_key": "copy:120253141147280236",
+          "angle_key": "copy:700000000000001122",
           "roas_floor": null,
           "start_time": null,
           "budget_mode": null,
@@ -6462,8 +6462,8 @@
               "geo_locations": {
                 "places": [
                   {
-                    "key": "119210151756178",
-                    "name": "Easy fit by vivo 47 - Avila Camacho",
+                    "key": "700000000001002",
+                    "name": "Marca uno by agencia demo - Avila Camacho",
                     "radius": 3,
                     "country": "MX",
                     "latitude": 20.702245700667,
@@ -6494,8 +6494,8 @@
             },
             "funnel_stage": "prospecting",
             "promoted_object": {
-              "page_id": "466871776703772",
-              "pixel_id": "1087133760442134",
+              "page_id": "700000000001008",
+              "pixel_id": "7000000000001002",
               "custom_event_type": "PURCHASE",
               "smart_pse_enabled": false,
               "whatsapp_phone_number": "5213351221283"
@@ -6507,7 +6507,7 @@
           "path_key": "c0/a2",
           "pixel_id": null,
           "url_tags": null,
-          "angle_key": "copy:120253141147200236",
+          "angle_key": "copy:700000000000001120",
           "roas_floor": null,
           "start_time": null,
           "budget_mode": null,
@@ -6581,8 +6581,8 @@
               "geo_locations": {
                 "places": [
                   {
-                    "key": "119210151756178",
-                    "name": "Easy fit by vivo 47 - Avila Camacho",
+                    "key": "700000000001002",
+                    "name": "Marca uno by agencia demo - Avila Camacho",
                     "radius": 3,
                     "country": "MX",
                     "latitude": 20.702245700667,
@@ -6613,8 +6613,8 @@
             },
             "funnel_stage": "prospecting",
             "promoted_object": {
-              "page_id": "466871776703772",
-              "pixel_id": "1087133760442134",
+              "page_id": "700000000001008",
+              "pixel_id": "7000000000001002",
               "custom_event_type": "PURCHASE",
               "smart_pse_enabled": false,
               "whatsapp_phone_number": "5213351221283"
@@ -6700,8 +6700,8 @@
               "geo_locations": {
                 "places": [
                   {
-                    "key": "119210151756178",
-                    "name": "Easy fit by vivo 47 - Avila Camacho",
+                    "key": "700000000001002",
+                    "name": "Marca uno by agencia demo - Avila Camacho",
                     "radius": 3,
                     "country": "MX",
                     "latitude": 20.702245700667,
@@ -6738,8 +6738,8 @@
             },
             "funnel_stage": "prospecting",
             "promoted_object": {
-              "page_id": "466871776703772",
-              "pixel_id": "1087133760442134",
+              "page_id": "700000000001008",
+              "pixel_id": "7000000000001002",
               "custom_event_type": "PURCHASE",
               "smart_pse_enabled": false,
               "whatsapp_phone_number": "5213351221283"
@@ -6769,17 +6769,17 @@
           "level": "ad",
           "ordinal": 0,
           "payload": {
-            "source_creative_id": "1570696627663351"
+            "source_creative_id": "7000000000001013"
           },
           "end_time": null,
           "path_key": "c0/a0/ad0",
           "pixel_id": null,
           "url_tags": null,
-          "angle_key": "copy:120253141147530236",
+          "angle_key": "copy:700000000000001128",
           "roas_floor": null,
           "start_time": null,
           "budget_mode": null,
-          "concept_key": "copy:120253141147350236",
+          "concept_key": "copy:700000000000001123",
           "product_key": "copy",
           "bid_strategy": null,
           "parent_path_key": "c0/a0",
@@ -6792,17 +6792,17 @@
           "level": "ad",
           "ordinal": 1,
           "payload": {
-            "source_creative_id": "2699387723854766"
+            "source_creative_id": "7000000000001022"
           },
           "end_time": null,
           "path_key": "c0/a0/ad1",
           "pixel_id": null,
           "url_tags": null,
-          "angle_key": "copy:120253141147530236",
+          "angle_key": "copy:700000000000001128",
           "roas_floor": null,
           "start_time": null,
           "budget_mode": null,
-          "concept_key": "copy:120253141147360236",
+          "concept_key": "copy:700000000000001124",
           "product_key": "copy",
           "bid_strategy": null,
           "parent_path_key": "c0/a0",
@@ -6815,17 +6815,17 @@
           "level": "ad",
           "ordinal": 0,
           "payload": {
-            "source_creative_id": "950088574352258"
+            "source_creative_id": "700000000001014"
           },
           "end_time": null,
           "path_key": "c0/a1/ad0",
           "pixel_id": null,
           "url_tags": null,
-          "angle_key": "copy:120253141147280236",
+          "angle_key": "copy:700000000000001122",
           "roas_floor": null,
           "start_time": null,
           "budget_mode": null,
-          "concept_key": "copy:120253141147470236",
+          "concept_key": "copy:700000000000001127",
           "product_key": "copy",
           "bid_strategy": null,
           "parent_path_key": "c0/a1",
@@ -6838,17 +6838,17 @@
           "level": "ad",
           "ordinal": 1,
           "payload": {
-            "source_creative_id": "4172308736402112"
+            "source_creative_id": "7000000000001024"
           },
           "end_time": null,
           "path_key": "c0/a1/ad1",
           "pixel_id": null,
           "url_tags": null,
-          "angle_key": "copy:120253141147280236",
+          "angle_key": "copy:700000000000001122",
           "roas_floor": null,
           "start_time": null,
           "budget_mode": null,
-          "concept_key": "copy:120253141147180236",
+          "concept_key": "copy:700000000000001119",
           "product_key": "copy",
           "bid_strategy": null,
           "parent_path_key": "c0/a1",
@@ -6861,17 +6861,17 @@
           "level": "ad",
           "ordinal": 0,
           "payload": {
-            "source_creative_id": "1128470219710804"
+            "source_creative_id": "7000000000001003"
           },
           "end_time": null,
           "path_key": "c0/a2/ad0",
           "pixel_id": null,
           "url_tags": null,
-          "angle_key": "copy:120253141147200236",
+          "angle_key": "copy:700000000000001120",
           "roas_floor": null,
           "start_time": null,
           "budget_mode": null,
-          "concept_key": "copy:120253141147460236",
+          "concept_key": "copy:700000000000001126",
           "product_key": "copy",
           "bid_strategy": null,
           "parent_path_key": "c0/a2",
@@ -6884,17 +6884,17 @@
           "level": "ad",
           "ordinal": 1,
           "payload": {
-            "source_creative_id": "1609777237359089"
+            "source_creative_id": "7000000000001014"
           },
           "end_time": null,
           "path_key": "c0/a2/ad1",
           "pixel_id": null,
           "url_tags": null,
-          "angle_key": "copy:120253141147200236",
+          "angle_key": "copy:700000000000001120",
           "roas_floor": null,
           "start_time": null,
           "budget_mode": null,
-          "concept_key": "copy:120253141147170236",
+          "concept_key": "copy:700000000000001118",
           "product_key": "copy",
           "bid_strategy": null,
           "parent_path_key": "c0/a2",
@@ -6907,7 +6907,7 @@
           "level": "ad",
           "ordinal": 0,
           "payload": {
-            "source_creative_id": "1570696627663351"
+            "source_creative_id": "7000000000001013"
           },
           "end_time": null,
           "path_key": "c0/a3/ad0",
@@ -6930,7 +6930,7 @@
           "level": "ad",
           "ordinal": 1,
           "payload": {
-            "source_creative_id": "2699387723854766"
+            "source_creative_id": "7000000000001022"
           },
           "end_time": null,
           "path_key": "c0/a3/ad1",
@@ -6953,7 +6953,7 @@
           "level": "ad",
           "ordinal": 0,
           "payload": {
-            "source_creative_id": "1570696627663351"
+            "source_creative_id": "7000000000001013"
           },
           "end_time": null,
           "path_key": "c0/a4/ad0",
@@ -6976,7 +6976,7 @@
           "level": "ad",
           "ordinal": 1,
           "payload": {
-            "source_creative_id": "2699387723854766"
+            "source_creative_id": "7000000000001022"
           },
           "end_time": null,
           "path_key": "c0/a4/ad1",
@@ -6998,7 +6998,7 @@
       "duplicate": {
         "diff": {
           "source": {
-            "id": "120253141147440236",
+            "id": "700000000000001125",
             "kind": "campaign",
             "name": "AV CAMACHO // TOURS // OCTUBRE 2026 // CONTINUUM - Copy"
           },
@@ -7270,7 +7270,7 @@
           ]
         },
         "source": {
-          "id": "120253141147440236",
+          "id": "700000000000001125",
           "kind": "campaign",
           "name": "AV CAMACHO // TOURS // OCTUBRE 2026 // CONTINUUM - Copy"
         }

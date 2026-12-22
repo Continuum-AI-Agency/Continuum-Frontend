@@ -72,7 +72,7 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 // data: every brand the member can open is read the way the Home's server loader reads it
 // (get_brand_integration_summary as the member, optimizer_list_portfolios, the Brand Book's
 // business section, saved goals, the approval flag → brandSignals mappers → contracts readBrand
-// → readHomeBoard). Easy Fit's Meta brand and Pink Elephant are always benched; every other mode
+// → readHomeBoard). Marca Uno's Meta brand and Marca Rosa are always benched; every other mode
 // takes the member brand in that mode with the fewest ad accounts (the cheapest live reads). A
 // mode no member brand reads as is a named WARN. A tile whose figure no chosen brand holds adds
 // the cheapest member brand that does, and the run ends with one `coverage` line per tile: a tile
@@ -144,9 +144,9 @@ const { serviceRoleKey, publishableKey } = loadProdSupabaseEnv();
 // Runner-only configuration; the app's gate is NODE_ENV plus its URL parameter.
 const DRAFT_BENCH = process.env.HOME_DRAFT_BENCH === '1';
 const MEMBER_EMAIL = 'ramibuisel@gmail.com';
-const EASYFIT_META_BRAND_ID = '148583e0-5538-462b-8d3a-acd25b80344e';
-const EASYFIT_BRAND_ID = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
-const PINK_BRAND_ID = '8e5b7185-e43f-4150-b763-b86c4f5297a0';
+const MARCAUNO_META_BRAND_ID = (process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02');
+const MARCAUNO_BRAND_ID = (process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01');
+const PINK_BRAND_ID = (process.env.E2E_LIVE_BRAND_C ?? '00000000-0000-4000-8000-0000000c1e06');
 const MODES: HomeMode[] = ['operate', 'fix', 'recommend', 'approve', 'setup'];
 /** The viewer's zone, pinned so the browser and the bench agree on "this month" and "this week". */
 const VIEWER_TIME_ZONE = 'America/Mexico_City';
@@ -476,20 +476,20 @@ async function chooseBrands(userId: string): Promise<BrandFacts[]> {
     .eq('user_id', userId);
   if (error) throw new Error(`permissions: ${error.message}`);
   const ids = [...new Set((perms ?? []).map((row) => row.brand_profile_id as string))];
-  if (DRAFT_BENCH && !ids.includes(EASYFIT_META_BRAND_ID)) {
-    throw new Error('Bench member does not have access to Easy Fit Meta');
+  if (DRAFT_BENCH && !ids.includes(MARCAUNO_META_BRAND_ID)) {
+    throw new Error('Bench member does not have access to Marca Uno Meta');
   }
   const { data: brands, error: brandsError } = await admin
     .schema('brand_profiles')
     .from('brand_profiles')
     .select('id, brand_name')
-    .in('id', DRAFT_BENCH ? [EASYFIT_META_BRAND_ID] : ids)
+    .in('id', DRAFT_BENCH ? [MARCAUNO_META_BRAND_ID] : ids)
     .eq('active', true);
   if (brandsError) throw new Error(`brands: ${brandsError.message}`);
   if (DRAFT_BENCH) {
-    const brand = (brands ?? []).find((row) => row.id === EASYFIT_META_BRAND_ID);
-    if (!brand) throw new Error('Easy Fit Meta is not an active member brand');
-    return [await readBrandFacts(brand.id, brand.brand_name ?? 'Easy Fit Meta')];
+    const brand = (brands ?? []).find((row) => row.id === MARCAUNO_META_BRAND_ID);
+    if (!brand) throw new Error('Marca Uno Meta is not an active member brand');
+    return [await readBrandFacts(brand.id, brand.brand_name ?? 'Marca Uno Meta')];
   }
   const all: BrandFacts[] = [];
   for (const brand of (brands ?? []) as { id: string; brand_name: string | null }[]) {
@@ -510,7 +510,7 @@ async function chooseBrands(userId: string): Promise<BrandFacts[]> {
 
   const chosen: BrandFacts[] = [];
   for (const [id, expected] of [
-    [EASYFIT_META_BRAND_ID, 'operate'],
+    [MARCAUNO_META_BRAND_ID, 'operate'],
     [PINK_BRAND_ID, 'recommend'],
   ] as const) {
     const facts = all.find((candidate) => candidate.brandId === id);
@@ -1821,7 +1821,7 @@ type WidenedCase = {
 const WIDENED_CASES: WidenedCase[] = [
   {
     key: 'overnight-7-days',
-    brandId: EASYFIT_META_BRAND_ID,
+    brandId: MARCAUNO_META_BRAND_ID,
     tile: 'autopilot',
     read: 'overnightLog',
     widen: (url) => url.searchParams.set('hours', '168'),
@@ -1833,7 +1833,7 @@ const WIDENED_CASES: WidenedCase[] = [
   },
   {
     key: 'opportunities-in-leads',
-    brandId: EASYFIT_BRAND_ID,
+    brandId: MARCAUNO_BRAND_ID,
     tile: 'opps',
     read: 'opportunities',
     widen: (url) => url.searchParams.set(HOME_READ_GOAL_PARAM, 'leads'),
@@ -2735,7 +2735,7 @@ test('the adaptive Home on one brand per mode: order, figures, sheets, pins, the
   }
   if (DRAFT_BENCH)
     notes.push(
-      'UN-EXERCISED: other brands/modes, widened windows, Jaina composer; this run is Easy Fit Meta only.',
+      'UN-EXERCISED: other brands/modes, widened windows, Jaina composer; this run is Marca Uno Meta only.',
     );
   for (const widened of DRAFT_BENCH ? [] : WIDENED_CASES) {
     await test.step(`widened: ${widened.key}`, () => benchWidened(browser, widened));

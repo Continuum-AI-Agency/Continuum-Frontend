@@ -84,7 +84,7 @@ import { loadProdSupabaseEnv } from './support/prodEnv';
 const { serviceRoleKey } = loadProdSupabaseEnv();
 
 /**
- * BENCH_ACCOUNTS.easyfitVivo47 — a real client brand, READ-ONLY by contract.
+ * BENCH_ACCOUNTS.marcaunoAgenciaDemo — a real client brand, READ-ONLY by contract.
  *
  * The same identity `jaina:uistream:e2e:bench` drives, for the same reason
  * `jaina:canvas:e2e:bench` gives: the dedicated bench brand has NO linked ad account, so
@@ -92,9 +92,9 @@ const { serviceRoleKey } = loadProdSupabaseEnv();
  * restated here rather than imported because AGENTS.md §5 forbids a Frontend file importing
  * Backend source (`scripts/_bench/accounts.ts` is where they are canonical).
  */
-const OWNER_EMAIL = 'mercadotecniavivo@gmail.com';
-const BRAND_ID = '148583e0-5538-462b-8d3a-acd25b80344e';
-const AD_ACCOUNT_ID = 'act_521903353286118';
+const OWNER_EMAIL = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
+const BRAND_ID = process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02';
+const AD_ACCOUNT_ID = `act_${process.env.E2E_LIVE_META_ACCOUNT_A ?? '700000000001009'}`;
 
 /** The greeting `jaina:uistream:e2e:bench` uses. This bench grades RENDER SHAPES, not analysis. */
 const PROMPT = 'Reply with a one sentence greeting and nothing else.';

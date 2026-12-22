@@ -1,10 +1,10 @@
 /**
  * Capture REAL Backend payloads for the FE canvas e2e bench — READ-ONLY everywhere.
  *
- *  (a) paid.live_change_preview: the production emitter + resolver over a real Easy Fit campaign
+ *  (a) paid.live_change_preview: the production emitter + resolver over a real Marca Uno campaign
  *      (the same walk as jaina:live-change:bench), every Graph call a GET.
  *  (b) a duplicate scaffold proposal (copy + 2 test ad sets): the production
- *      paid_scaffold_propose_duplicate tool body over a real Easy Fit campaign, its rows saved
+ *      paid_scaffold_propose_duplicate tool body over a real Marca Uno campaign, its rows saved
  *      on a THROWAWAY LOCAL Postgres 16 (never the hosted project), the gateway refusing any
  *      non-GET, the structure HTML upload stubbed.
  *
@@ -51,13 +51,13 @@ const { createPaidScaffoldProposeDuplicateTool } = await imp(
 );
 const { startLocalScaffoldDb } = await imp('scripts/jaina-scaffold-p5/localScaffoldDb.ts');
 
-const ACCOUNT = PAUSED_VERIFICATION_ACCOUNTS.easyFit as {
+const ACCOUNT = PAUSED_VERIFICATION_ACCOUNTS.marcaUno as {
   adAccountId: string;
   brandId: string;
   label: string;
 };
 const GRAPH = `https://graph.facebook.com/${META_MARKETING_API_VERSION}`;
-const SOURCE_CAMPAIGN = process.argv[3] ?? '120253141147440236';
+const SOURCE_CAMPAIGN = process.argv[3] ?? '700000000000001125';
 const BENCH_ACTOR = '6d77f933-3eaf-4050-9aba-12d119413297';
 
 let gets = 0;

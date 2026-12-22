@@ -28,13 +28,13 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 
 loadProdSupabaseEnv();
 
-const OWNER_EMAIL = 'mercadotecniavivo@gmail.com';
+const OWNER_EMAIL = (process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test');
 // The portfolio from the original report, and the only kind that can prove anything here:
 // the hero chart needs at least two cycles with a NON-ZERO conversion count, or
 // buildCpaHeroPoints yields fewer than two points and renders ChartEmpty. Several accounts
 // have long cycle histories and zero conversions — they draw no line to hover.
-const BENCH_BRAND_ID = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
-const ACCOUNT_ID = '521903353286118';
+const BENCH_BRAND_ID = (process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01');
+const ACCOUNT_ID = (process.env.E2E_LIVE_META_ACCOUNT_A ?? '700000000001009');
 const PORTFOLIO_NAME = 'ALEIRA / FORMULARIOS';
 const SHOTS_DIR = resolve(process.cwd(), 'e2e/.artifacts/optimizer-tooltip-theme');
 

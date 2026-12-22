@@ -1,6 +1,6 @@
 // The four node-only rules and the payload rule of `paid:parity:e2e:bench`, pinned on
 // fixtures shaped like the figures the five Performance+ surfaces actually render (captured
-// from the Easy Fit agency brand, account 521903353286118, a MXN account whose row carries
+// from the Marca Uno agency brand, account 700000000001009, a MXN account whose row carries
 // no currency code — so `none` is the common case here, not the edge).
 //
 // Run: cd Continuum-Frontend && bun test e2e/paid-parity.model.test.ts

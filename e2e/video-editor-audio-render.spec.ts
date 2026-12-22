@@ -520,7 +520,7 @@ const SERVER_EXPORT = process.env.AUDIO_RENDER_SERVER_EXPORT?.replace(/\/+$/, ''
 const BRAND = process.env.CONTINUUM_TEST_BRAND_ID ?? 'b411bba9-d09c-4892-9b86-5ff340ce64e5';
 const BUCKET = process.env.AI_STUDIO_BUCKET ?? 'brand-profile-assets';
 const BACKEND_DIR = resolve(process.cwd(), '../Continuum-Backend');
-/** "Solicita tu Day Pass en Vivo 4047" (6.6 s) — the picture only; its own audio is off. */
+/** "Solicita tu Day Pass en Agencia Demo 4047" (6.6 s) — the picture only; its own audio is off. */
 const PICTURE_ASSET_ID = 'd0cae5f0-d938-4825-952b-f1d24cef0069';
 const TONE_SEC = 8;
 const TONE_RATE = 48_000;

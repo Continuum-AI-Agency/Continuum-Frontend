@@ -39,8 +39,8 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 //      rows, not from the mapped signals.
 //   3. The spine (result, decisions, portfolios) is always on the board.
 //   4. Every slot's reason names a figure present in the reading's inputs.
-//   5. The five accounts the design was read on land where it says: Vivo 47 Google fix, Easy Fit
-//      Google fix while Google suspends it, Pink Elephant recommend, Tangassi setup, Easy Fit
+//   5. The five accounts the design was read on land where it says: Agencia Demo Google fix, Marca Uno
+//      Google fix while Google suspends it, Marca Rosa recommend, MarcaAzul setup, Marca Uno
 //      Meta Autopilot. When live data moved one of them, the bench says what moved.
 //
 // It reads only, through the service role; nothing is written, no session is minted.
@@ -325,10 +325,10 @@ const EXPECTED: {
   still: (read: Read) => { holds: boolean; said: string };
 }[] = [
   {
-    label: 'Vivo 47 Google',
-    brand: '61b80f51-709a-4408-9f11-04142a286baa',
+    label: 'Agencia Demo Google',
+    brand: (process.env.E2E_LIVE_BRAND_B ?? '00000000-0000-4000-8000-0000000c1e03'),
     platform: 'google_ads',
-    account: '3710693645',
+    account: (process.env.E2E_LIVE_GOOGLE_ACCOUNT_B ?? '7000001002'),
     mode: 'fix',
     still: (read) => {
       const v1 = read.signals.findings?.inflated;
@@ -341,10 +341,10 @@ const EXPECTED: {
     },
   },
   {
-    label: 'Easy Fit Google (5251780631)',
-    brand: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
+    label: 'Marca Uno Google (7000001004)',
+    brand: (process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01'),
     platform: 'google_ads',
-    account: '5251780631',
+    account: (process.env.E2E_LIVE_GOOGLE_ACCOUNT_A ?? '7000001004'),
     mode: 'fix',
     still: (read) => {
       const suspended = read.signals.findings?.delivery.filter((card) => card.suspended) ?? [];
@@ -357,10 +357,10 @@ const EXPECTED: {
     },
   },
   {
-    label: 'Pink Elephant Google',
-    brand: '8e5b7185-e43f-4150-b763-b86c4f5297a0',
+    label: 'Marca Rosa Google',
+    brand: (process.env.E2E_LIVE_BRAND_C ?? '00000000-0000-4000-8000-0000000c1e06'),
     platform: 'google_ads',
-    account: '6619636193',
+    account: (process.env.E2E_LIVE_GOOGLE_ACCOUNT_C ?? '7000001005'),
     mode: 'recommend',
     still: (read) => {
       const writable = read.signals.portfolios.filter((portfolio) => portfolio.canWrite);
@@ -371,10 +371,10 @@ const EXPECTED: {
     },
   },
   {
-    label: 'Tangassi Google',
-    brand: '9f7e830f-6445-4bba-b199-a2db07fa184a',
+    label: 'MarcaAzul Google',
+    brand: (process.env.E2E_LIVE_BRAND_D ?? '00000000-0000-4000-8000-0000000c1e07'),
     platform: 'google_ads',
-    account: '9343596627',
+    account: (process.env.E2E_LIVE_GOOGLE_ACCOUNT_D ?? '7000001006'),
     mode: 'setup',
     still: (read) => ({
       holds: read.signals.portfolios.length === 0,
@@ -382,10 +382,10 @@ const EXPECTED: {
     }),
   },
   {
-    label: 'Easy Fit Meta (act_521903353286118)',
-    brand: '148583e0-5538-462b-8d3a-acd25b80344e',
+    label: 'Marca Uno Meta (act_700000000001009)',
+    brand: (process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02'),
     platform: 'meta',
-    account: 'act_521903353286118',
+    account: `act_${process.env.E2E_LIVE_META_ACCOUNT_A ?? '700000000001009'}`,
     mode: 'operate',
     still: (read) => {
       const autopilot = read.signals.portfolios.filter(

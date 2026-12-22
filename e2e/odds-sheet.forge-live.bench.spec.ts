@@ -8,7 +8,7 @@ import { STARCRAFT_BRAND_ID } from './support/forge-studio-fixtures';
 import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 
 // ---------------------------------------------------------------------------
-// forge:caliente:ui:bench — the owner's Caliente Fecha 10 workbook through the Render tab, in a
+// forge:odds-sheet:ui:bench — the owner's MarcaVerde Fecha 10 workbook through the Render tab, in a
 // real Chrome, as bench@trycontinuum.ai in StarCraft, against Inyogo's Card B (207) and Card A
 // (331) assigned to StarCraft. Real backend, production Supabase; nothing is rendered.
 //
@@ -16,24 +16,24 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 // (week 2) last week's mapping applies → Import 9 rows (they land selected) → the AI button makes
 // one edit → ⌘Z takes it back, ⇧⌘Z puts it back → Render opens the confirmation. Every click is
 // counted and every step timed; the run fails on a wrong value, never on a slow one, and writes
-// what it measured to FORGE_CALIENTE_OUT. Run week 1 then week 2:
-//   FORGE_CALIENTE_WEEK=1 FORGE_CALIENTE_API_URL=http://127.0.0.1:4811 bun run forge:caliente:ui:bench
-//   FORGE_CALIENTE_WEEK=2 … bun run forge:caliente:ui:bench
+// what it measured to FORGE_ODDS_SHEET_OUT. Run week 1 then week 2:
+//   FORGE_ODDS_SHEET_WEEK=1 FORGE_ODDS_SHEET_API_URL=http://127.0.0.1:4811 bun run forge:odds-sheet:ui:bench
+//   FORGE_ODDS_SHEET_WEEK=2 … bun run forge:odds-sheet:ui:bench
 // ---------------------------------------------------------------------------
 
 const { publishableKey, serviceRoleKey } = loadProdSupabaseEnv();
-const API_URL = process.env.FORGE_CALIENTE_API_URL ?? 'http://localhost:4000';
-const WEEK = process.env.FORGE_CALIENTE_WEEK === '2' ? 2 : 1;
-const RUN_ID = process.env.FORGE_CALIENTE_RUN_ID ?? String(Date.now());
+const API_URL = process.env.FORGE_ODDS_SHEET_API_URL ?? 'http://localhost:4000';
+const WEEK = process.env.FORGE_ODDS_SHEET_WEEK === '2' ? 2 : 1;
+const RUN_ID = process.env.FORGE_ODDS_SHEET_RUN_ID ?? String(Date.now());
 // Playwright loads specs as CommonJS; the script runs from the Frontend root.
 const HERE = resolve(process.cwd(), 'e2e');
 const OUT = resolve(
-  process.env.FORGE_CALIENTE_OUT ??
-    resolve(HERE, `../test-results/forge-caliente-week${WEEK}-${RUN_ID}.json`),
+  process.env.FORGE_ODDS_SHEET_OUT ??
+    resolve(HERE, `../test-results/forge-odds-sheet-week${WEEK}-${RUN_ID}.json`),
 );
 const WORKBOOK = resolve(
   HERE,
-  '../packages/contracts/src/ai-studio/fixtures/caliente/cuotas-fecha-10.xlsx',
+  '../packages/contracts/src/ai-studio/fixtures/odds-sheet/cuotas-fecha-10.xlsx',
 );
 const RUN_STARTED = new Date().toISOString();
 
@@ -43,7 +43,7 @@ const CARDS = [
     key: '207',
     qrKey: 'template_field_10',
     bindingId: '80cc4f63-c3c3-4063-a2e1-9ddb3a777c6c',
-    template: 'Caliente Card B Halftime',
+    template: 'MarcaVerde Card B Halftime',
     sheet: 'Card B',
     headerRow: '3',
     firstRow: 'Alianza Atletico vs Comerciantes Unidos',
@@ -78,7 +78,7 @@ const PIXEL_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
 );
-const KITS_DIR = resolve(HERE, `../test-results/caliente-kits-${RUN_ID}`);
+const KITS_DIR = resolve(HERE, `../test-results/odds-sheet-kits-${RUN_ID}`);
 const CARD_A_TEAMS = [
   'Alianza Atletico',
   'Comerciantes Unidos',
@@ -112,12 +112,12 @@ const countDocuments = async () => {
     .from('brand_documents')
     .select('id', { count: 'exact', head: true })
     .eq('brand_id', STARCRAFT_BRAND_ID);
-  if (error) throw new Error(`[caliente-bench] document count failed: ${error.message}`);
+  if (error) throw new Error(`[odds-sheet-bench] document count failed: ${error.message}`);
   return count ?? 0;
 };
 
 async function api(path: string, init: { method?: string; body?: unknown } = {}) {
-  if (!session) throw new Error('[caliente-bench] no session');
+  if (!session) throw new Error('[odds-sheet-bench] no session');
   const response = await fetch(`${API_URL}${path}`, {
     method: init.method ?? 'GET',
     // A JSON content type with no body is a 400 on Fastify: only a request with a body says it.
@@ -128,7 +128,7 @@ async function api(path: string, init: { method?: string; body?: unknown } = {})
     ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
   });
   if (!response.ok)
-    throw new Error(`[caliente-bench] ${init.method ?? 'GET'} ${path} → ${response.status}`);
+    throw new Error(`[odds-sheet-bench] ${init.method ?? 'GET'} ${path} → ${response.status}`);
   return response.status === 204 ? null : response.json();
 }
 
@@ -153,14 +153,14 @@ async function pinSessionToStarCraft(accessToken: string) {
     },
     { onConflict: 'user_id,session_id' },
   );
-  if (error) throw new Error(`[caliente-bench] session brand pin failed: ${error.message}`);
+  if (error) throw new Error(`[odds-sheet-bench] session brand pin failed: ${error.message}`);
   const { data } = await member.schema('brand_profiles').rpc('resolve_active_brand_for_session');
   if (data !== STARCRAFT_BRAND_ID)
-    throw new Error(`[caliente-bench] session resolves to ${String(data)}, not StarCraft`);
+    throw new Error(`[odds-sheet-bench] session resolves to ${String(data)}, not StarCraft`);
 }
 
 async function openRenderTab(browser: Browser): Promise<Page> {
-  if (!session) throw new Error('[caliente-bench] no session');
+  if (!session) throw new Error('[odds-sheet-bench] no session');
   const context = await browser.newContext({
     storageState: session.state,
     viewport: { width: 1600, height: 1000 },
@@ -210,7 +210,7 @@ async function savedHolding(templateKey: string, key: string, value: string) {
     .select('rows')
     .eq('brand_id', STARCRAFT_BRAND_ID)
     .eq('template_key', templateKey)
-    .eq('name', `Bench · Caliente ${RUN_ID}`)
+    .eq('name', `Bench · MarcaVerde ${RUN_ID}`)
     .maybeSingle();
   const rows = (data?.rows ?? []) as Array<{ overrides?: Record<string, unknown> }>;
   return rows.filter((row) => row.overrides?.[key] === value).length;
@@ -246,7 +246,7 @@ test.beforeAll(async () => {
     .limit(1);
   const qr = images?.[0]?.id as string | undefined;
   if (!qr)
-    throw new Error('[caliente-bench] StarCraft holds no Library image to stand in for the QR');
+    throw new Error('[odds-sheet-bench] StarCraft holds no Library image to stand in for the QR');
   for (const card of CARDS) {
     const contract = (await api(
       `/api/ai-studio/renders/templates/${card.key}/contract?brandId=${STARCRAFT_BRAND_ID}&bindingId=${card.bindingId}`,
@@ -256,7 +256,7 @@ test.beforeAll(async () => {
       body: {
         brandId: STARCRAFT_BRAND_ID,
         bindingId: card.bindingId,
-        name: `Bench · Caliente ${RUN_ID}`,
+        name: `Bench · MarcaVerde ${RUN_ID}`,
         ...(card.card === 'B' ? { description: CARD_B_RULES } : {}),
         templateKey: card.key,
         contractHash: contract.template.contractHash,
@@ -493,7 +493,7 @@ test.afterAll(async () => {
   measured.kitsCleaned = (kits ?? []).length;
   mkdirSync(dirname(OUT), { recursive: true });
   writeFileSync(OUT, JSON.stringify(measured, null, 2));
-  console.log(`[caliente-bench] ${JSON.stringify(measured)}`);
+  console.log(`[odds-sheet-bench] ${JSON.stringify(measured)}`);
   expect(documentsAfter).toBe(documentsBefore);
   expect(measured.renderJobsDuringRun).toBe(0);
 });
