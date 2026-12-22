@@ -104,3 +104,43 @@ export function patchModuleLocally(
   modules[index] = { ...held, ...patch };
   return { ...response, modules };
 }
+
+/** A module moved in the canvas order (an op `move`): its place from 0; past the end is last. */
+export function moveModuleLocally(
+  response: LiveNowResponse,
+  moduleId: string,
+  position: number,
+): LiveNowResponse {
+  const order = response.canvas.moduleIds;
+  if (!order.includes(moduleId)) return response;
+  const rest = order.filter((id) => id !== moduleId);
+  const at = Math.max(0, Math.min(rest.length, position));
+  if (order[at] === moduleId) return response;
+  return {
+    ...response,
+    canvas: { ...response.canvas, moduleIds: [...rest.slice(0, at), moduleId, ...rest.slice(at)] },
+  };
+}
+
+/**
+ * A module placed before the Backend answers, where the Backend will put it: in its layer, right
+ * under that layer's headline (the first of the layer's modules in the canvas order), or last
+ * when the layer is empty (each layer reads its own part of the order). Its frame is drawn pending at once, at the size its catalog gives it.
+ */
+export function placeModuleLocally(response: LiveNowResponse, module: LiveModule): LiveNowResponse {
+  if (response.modules.some((held) => held.id === module.id)) return response;
+  const layer = module.layer ?? 'base';
+  const inLayer = new Set(
+    response.modules.filter((held) => (held.layer ?? 'base') === layer).map((held) => held.id),
+  );
+  const order = response.canvas.moduleIds;
+  const head = order.findIndex((id) => inLayer.has(id));
+  const moduleIds =
+    head < 0
+      ? [...order, module.id]
+      : [...order.slice(0, head + 1), module.id, ...order.slice(head + 1)];
+  return {
+    canvas: { ...response.canvas, moduleIds },
+    modules: [...response.modules, module],
+  };
+}
