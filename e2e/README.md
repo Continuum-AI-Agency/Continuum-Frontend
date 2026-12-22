@@ -131,14 +131,26 @@ already reachable).
      agency's own brands (Meta and Google).
    - `E2E_LIVE_BRAND_C`, `E2E_LIVE_BRAND_D`, `E2E_LIVE_BRAND_E` — the
      recommend-mode client, the Google-only client and the Forge sheet client.
+   - `E2E_LIVE_BRAND_F` — the live organic brand (posts, drafts, library);
+     `E2E_LIVE_BRAND_G` — the brand whose only assignment is a Google Ads manager.
+   - `E2E_LIVE_BRAND_A_MEMBER_EMAIL` — the second member of brand A that
+     `beta-review-fixes.bench.spec.ts` reads (never moves).
+   - `E2E_LIVE_SCAFFOLD_LABEL`, `E2E_LIVE_SCAFFOLD_SEARCH` — the text the canvas
+     scaffold picker shows for brand A's scaffold, and what the canvas bench types
+     to find it.
    - `E2E_LIVE_META_ACCOUNT_A`, `E2E_LIVE_META_ACCOUNT_A_ALT`, `E2E_LIVE_META_ACCOUNT_CBO`
      — Meta ad account ids, digits only (the specs add `act_` where they need it).
    - `E2E_LIVE_GOOGLE_ACCOUNT_A` … `E2E_LIVE_GOOGLE_ACCOUNT_D` — Google Ads customer
      ids, digits only, in the order `optimizer-reading.bench.ts` reads them.
    - `FORGE_EDITOR_ASSET_TITLE` — the `ilike` pattern `forge-template-editor.bench.ts`
      uses to find its source asset when `FORGE_EDITOR_ASSET_ID` is not set.
-   - The Forge odds-sheet benches read `FORGE_ODDS_SHEET_*` and
+   - The Forge odds-sheet benches read `FORGE_ODDS_SHEET_*` (including
+     `FORGE_ODDS_SHEET_CARD_B_TEMPLATE`, the Card B template title) and
      `ODDS_SHEET_TEXT_LIMIT_*` (formerly named after the client).
+   - The client-module benches keep their own names until the module is renamed
+     with the Backend: `EASYFIT_LEDGER_BRAND_ID` (shared with the Backend's
+     `optimizer:e2e:bench`) and `EASYFIT_BENCH_HOST` / `EASYFIT_BENCH_BRANDS`.
+     Their defaults come from `@continuum/contracts`.
 
    The values live with the team's bench secrets, not here. Specs that assert copy
    or campaign names from a specific client were neutralized too; point them at

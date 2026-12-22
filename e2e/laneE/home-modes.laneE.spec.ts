@@ -50,9 +50,9 @@ const CASES = [
   // assigned — the reading must come from the Brand Book. (agenciademo's Brand, the first
   // pick, is soft-deleted: active=false.)
   {
-    key: 'setup-soundvault',
+    key: 'setup-brand-g',
     email: PINK_MEMBER,
-    brandId: '00000000-0000-4000-8000-0000000c1e0a',
+    brandId: process.env.E2E_LIVE_BRAND_G ?? '00000000-0000-4000-8000-0000000c1e0a',
     mode: 'setup',
   },
   {

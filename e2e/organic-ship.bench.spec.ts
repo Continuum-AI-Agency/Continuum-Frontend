@@ -57,7 +57,7 @@ const BACKEND_PORT = Number(process.env.BENCH_BACKEND_PORT ?? 4423);
 const BENCH_BRAND = 'b411bba9-d09c-4892-9b86-5ff340ce64e5';
 const BENCH_EMAIL = readBackendEnv('CONTINUUM_BENCH_OWNER_EMAIL') ?? 'bench@trycontinuum.ai';
 // Read-only: the owner's own brand with Instagram, a Page and a Meta ad account.
-const ALL_VIEW_BRAND = '00000000-0000-4000-8000-0000000c1e09';
+const ALL_VIEW_BRAND = process.env.E2E_LIVE_BRAND_F ?? '00000000-0000-4000-8000-0000000c1e09';
 const OWNER_EMAIL = 'duane@continuumai.agency';
 
 const RUN_ID = `${Date.now()}`;

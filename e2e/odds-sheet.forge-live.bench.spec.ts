@@ -43,7 +43,7 @@ const CARDS = [
     key: '207',
     qrKey: 'template_field_10',
     bindingId: '80cc4f63-c3c3-4063-a2e1-9ddb3a777c6c',
-    template: 'MarcaVerde Card B Halftime',
+    template: process.env.FORGE_ODDS_SHEET_CARD_B_TEMPLATE ?? 'MarcaVerde Card B Halftime',
     sheet: 'Card B',
     headerRow: '3',
     firstRow: 'Alianza Atletico vs Comerciantes Unidos',

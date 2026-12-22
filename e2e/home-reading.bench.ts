@@ -91,8 +91,10 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 const MARCAUNO_BRAND_ID = process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01';
 /** Marca Rosa: one recommend portfolio, Google writes off — the client executes. */
 const PINK_BRAND_ID = process.env.E2E_LIVE_BRAND_C ?? '00000000-0000-4000-8000-0000000c1e06';
-/** Marca Uno's second brand, the one with the running Meta plan (full id looked up by prefix). */
-const MARCAUNO_META_PREFIX = 'c1e00002';
+/** Marca Uno's second brand, the one with the running Meta plan (matched on its id prefix). */
+const MARCAUNO_META_PREFIX = (
+  process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02'
+).slice(0, 8);
 const CONCURRENCY = 6;
 
 const { serviceRoleKey } = loadProdSupabaseEnv();

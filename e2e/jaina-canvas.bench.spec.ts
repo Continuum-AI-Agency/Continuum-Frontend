@@ -93,7 +93,7 @@ const CLIENT_AD_ACCOUNT_ID = `act_${process.env.E2E_LIVE_META_ACCOUNT_A ?? '7000
  * chat an account the brand does not own, and the turn dies on a 403 that looks like a
  * canvas bug.
  */
-const CLIENT_SCAFFOLD_NAME_FRAGMENT = 'MARCAUNO //';
+const CLIENT_SCAFFOLD_NAME_FRAGMENT = process.env.E2E_LIVE_SCAFFOLD_SEARCH ?? 'MARCAUNO //';
 
 const BENCH_TAG = 'bench:';
 const RUN_ID = randomUUID().slice(0, 8);

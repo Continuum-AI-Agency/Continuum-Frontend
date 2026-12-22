@@ -10,7 +10,8 @@
  *
  * Every frame is then passed through the production UI chunk adapter, so the fixture is the
  * part the Frontend receives. Run from Continuum-Backend:
- *   bun --no-env-file --env-file=.env <this file> <out-dir>
+ *   bun --no-env-file --env-file=.env <this file> <out-dir> <source-campaign-id>
+ * The source campaign is the real Meta campaign to read; the default below is a placeholder.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -51,7 +52,7 @@ const { createPaidScaffoldProposeDuplicateTool } = await imp(
 );
 const { startLocalScaffoldDb } = await imp('scripts/jaina-scaffold-p5/localScaffoldDb.ts');
 
-const ACCOUNT = PAUSED_VERIFICATION_ACCOUNTS.marcaUno as {
+const ACCOUNT = PAUSED_VERIFICATION_ACCOUNTS.easyFit as {
   adAccountId: string;
   brandId: string;
   label: string;

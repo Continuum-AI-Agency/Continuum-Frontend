@@ -12,8 +12,8 @@ import { resolveAxeScript } from '../support/visualInvariants';
 //     account list (plugin_mcp.list_brand_ad_accounts, a browser read) answered empty in the
 //     browser: the page, the header and the picker are the real ones; the one hop not exercised is
 //     a brand whose database row has no account.
-//   · PP-DT-E-optimizer-meta-reads-on-google-account: Marca Rosa and MarcaAzul (Funeraria en San
-//     Luis Potosí) have Google accounts only. Scale on them posts nothing to the Meta reader with a
+//   · PP-DT-E-optimizer-meta-reads-on-google-account: Marca Rosa and MarcaAzul have Google accounts
+//     only. Scale on them posts nothing to the Meta reader with a
 //     Google customer id, answers no 404, and never says "No active ad sets found".
 //   · PP-DT-E-canvas-map-node-contrast: the campaign canvas Map's node header labels pass axe
 //     color-contrast in light and in dark.

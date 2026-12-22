@@ -14,9 +14,9 @@ import { identityFor, openAs, outPath, revokeAll, settle } from '../laneE/suppor
 
 const AGENCIA_OWNER = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
 /** Marca Sonido is Ramiro's own brand; this identity is a member (lane E's home-modes). */
-const SOUND_VAULT_MEMBER = 'ramibuisel@gmail.com';
+const BRAND_G_MEMBER = 'ramibuisel@gmail.com';
 const MARCAUNO_2026 = process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01';
-const SOUND_VAULT = '00000000-0000-4000-8000-0000000c1e0a';
+const BRAND_G = process.env.E2E_LIVE_BRAND_G ?? '00000000-0000-4000-8000-0000000c1e0a';
 /** "MARCA UNO // TEST AUDIENCIAS // MENSAJES" on Marca Uno 2026, proposed 2026-10-31. */
 const SCAFFOLD = 'deab38f1-577c-45bd-b3d9-448f0544ea32';
 
@@ -72,7 +72,9 @@ test('laneK:verify — the sidebar hover, the canvas picker and the setup checkl
       waitUntil: 'domcontentloaded',
     });
     const value = page.locator('[data-testid="canvas-scaffold-picker"] [data-slot="select-value"]');
-    await expect(value).toContainText('MARCA UNO', { timeout: 120_000 });
+    await expect(value).toContainText(process.env.E2E_LIVE_SCAFFOLD_LABEL ?? 'MARCA UNO', {
+      timeout: 120_000,
+    });
     const box = await value.evaluate((element) => {
       const style = getComputedStyle(element);
       return {
@@ -92,8 +94,8 @@ test('laneK:verify — the sidebar hover, the canvas picker and the setup checkl
     await canvas.close();
   }
 
-  const owner = await identityFor(SOUND_VAULT_MEMBER);
-  const setup = await openAs(browser, owner, SOUND_VAULT, { width: 1440, height: 900 }, 'light');
+  const owner = await identityFor(BRAND_G_MEMBER);
+  const setup = await openAs(browser, owner, BRAND_G, { width: 1440, height: 900 }, 'light');
   try {
     const { page } = setup;
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });

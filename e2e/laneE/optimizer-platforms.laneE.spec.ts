@@ -58,9 +58,9 @@ const CASES = [
     google: true,
   },
   {
-    key: 'setup-soundvault',
+    key: 'setup-brand-g',
     email: RAMIRO_BENCH,
-    brandId: '00000000-0000-4000-8000-0000000c1e0a',
+    brandId: process.env.E2E_LIVE_BRAND_G ?? '00000000-0000-4000-8000-0000000c1e0a',
     google: false,
   },
 ] as const;

@@ -10,7 +10,7 @@ import { identityFor, openAs, revokeAll, writeJson } from '../laneE/support';
 // READ ONLY through lane E's harness: a page is opened and a platform switch pressed.
 
 const RAMI = 'ramibuisel@gmail.com';
-const SOUND_VAULT = '00000000-0000-4000-8000-0000000c1e0a';
+const BRAND_G = process.env.E2E_LIVE_BRAND_G ?? '00000000-0000-4000-8000-0000000c1e0a';
 const MCC = '4990471415';
 
 test('laneH:mcc — a Google Ads manager is never one of the brand’s ad accounts in Scale', async ({
@@ -25,13 +25,7 @@ test('laneH:mcc — a Google Ads manager is never one of the brand’s ad accoun
     if (!ok) failures.push(`${name}: ${JSON.stringify(detail).slice(0, 400)}`);
   };
   try {
-    const opened = await openAs(
-      browser,
-      identity,
-      SOUND_VAULT,
-      { width: 1440, height: 900 },
-      'light',
-    );
+    const opened = await openAs(browser, identity, BRAND_G, { width: 1440, height: 900 }, 'light');
     const mccReads: string[] = [];
     opened.page.on('request', (request) => {
       const url = request.url();

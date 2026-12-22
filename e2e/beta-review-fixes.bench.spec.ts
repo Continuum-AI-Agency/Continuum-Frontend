@@ -84,7 +84,7 @@ const recorder = createBenchRecorder(BENCH, notes);
 const SHOTS_DIR = resolve(__dirname, '__screenshots__/beta-review-fixes');
 
 const AGENCIA_EMAIL = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
-const MARCAUNO_EMAIL = 'mkt@marcauno.example';
+const MARCAUNO_EMAIL = process.env.E2E_LIVE_BRAND_A_MEMBER_EMAIL ?? 'mkt@marcauno.example';
 /** The agency "Marca Uno" row: the clarification and the failed run were both asked here. */
 const MARCAUNO_AGENCY_BRAND_ID =
   process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02';
