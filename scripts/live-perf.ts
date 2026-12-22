@@ -11,6 +11,8 @@
  *                      entry settled (frames before it are the page booting, not the animation)
  *   refresh long tasks tasks over 50 ms in the 2 s after every module is re-read at once
  *   refresh drops      frames longer than 1.5 x 16.7 ms in those 2 s (a refresh snaps, so ~0)
+ *   canvas ready       ms from navigation to the field mark `live-canvas-ready` (src/lib/liveVitals:
+ *                      every module on screen has its answer): the owner's 6 s rule for a canvas
  *   chip INP           the longest event duration of one window-chip click (Event Timing API)
  *   JS heap            used JS heap after a forced GC, the canvas at rest
  *
@@ -63,6 +65,7 @@ const BUDGETS = {
   htmlMs: { max: null, label: 'reported (dev server response)' },
   firstCellMs: { max: null, label: 'reported' },
   firstFullPaintMs: { max: 1000, label: '< 1 s (owner: under 1 s)' },
+  canvasReadyMs: { max: 6000, label: '< 6 s (owner: every Live response, 2026-12-20)' },
   bootScripts: { max: null, label: 'reported (script files fetched before the full paint)' },
   bootScriptKb: { max: null, label: 'reported (their decoded size, KB)' },
   entrySettledMs: { max: null, label: 'reported (full paint + the 1.7 s entry window)' },
@@ -194,6 +197,10 @@ async function measureOnce(boardUrl: string): Promise<RunResult> {
     await page.waitForTimeout(ENTRY_TAIL_MS + 300);
     const entry = await readPerf(page);
     const entryEnd = firstFullPaint + ENTRY_TAIL_MS;
+    // The mark the field reports (useLiveCanvasReady); missing means it never fired: NaN fails.
+    const canvasReady = await page.evaluate(
+      () => performance.getEntriesByName('live-canvas-ready', 'mark')[0]?.startTime ?? Number.NaN,
+    );
     const load = tasksIn(entry.longTasks, 0, entryEnd);
     // The entry starts with the first module on screen; frames before it are the page booting.
     const firstCell = entry.firstCell ?? firstFullPaint;
@@ -282,6 +289,7 @@ async function measureOnce(boardUrl: string): Promise<RunResult> {
       htmlMs: Math.round(htmlMs),
       firstCellMs: Math.round(firstCell),
       firstFullPaintMs: Math.round(firstFullPaint),
+      canvasReadyMs: Math.round(canvasReady),
       bootScripts: boot.count,
       bootScriptKb: boot.kb,
       entrySettledMs: Math.round(entryEnd),

@@ -145,8 +145,12 @@ export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
     [context, canvasLocked, canvasTurn, shownCanvasId],
   );
 
-  // Speed in the field: the time until every module on screen at first paint has its answer.
-  useLiveCanvasReady(data?.modules);
+  // Speed in the field: the time until every module on screen at first paint has its answer, for
+  // the visit's first canvas and for every canvas opened after it.
+  useLiveCanvasReady(data?.modules, {
+    target: context.canvasId ?? 'now',
+    shown: data ? (data.canvas.kind === 'now' ? 'now' : data.canvas.id) : undefined,
+  });
 
   if (query.isPending) return <NowSkeleton />;
   if (query.isError) {
