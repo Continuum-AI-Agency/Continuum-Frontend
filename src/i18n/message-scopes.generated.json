@@ -61,6 +61,9 @@
         "validationRequired",
         "validationUnknownFields",
         "validationUrl"
+      ],
+      "organic": [
+        "retention"
       ]
     },
     "app/[locale]/(post-auth)/admin/layout.tsx": {
@@ -3662,7 +3665,8 @@
       ],
       "organic": [
         "metricEngagements",
-        "metricImpressions"
+        "metricImpressions",
+        "retention"
       ],
       "scale": [
         "ad_account_access_granted_c398870",
@@ -6951,7 +6955,8 @@
       ],
       "organic": [
         "metricEngagements",
-        "metricImpressions"
+        "metricImpressions",
+        "retention"
       ],
       "scale": [
         "ad_account_access_granted_c398870",
@@ -11059,7 +11064,8 @@
       ],
       "organic": [
         "metricEngagements",
-        "metricImpressions"
+        "metricImpressions",
+        "retention"
       ],
       "scale": [
         "ad_account_access_granted_c398870",
@@ -14360,7 +14366,8 @@
       ],
       "organic": [
         "metricEngagements",
-        "metricImpressions"
+        "metricImpressions",
+        "retention"
       ],
       "scale": [
         "ad_account_access_granted_c398870",
@@ -18150,7 +18157,8 @@
       ],
       "organic": [
         "metricEngagements",
-        "metricImpressions"
+        "metricImpressions",
+        "retention"
       ],
       "scale": [
         "ad_account_access_granted_c398870",
@@ -28245,7 +28253,8 @@
       ],
       "organic": [
         "metricEngagements",
-        "metricImpressions"
+        "metricImpressions",
+        "retention"
       ],
       "scale": [
         "ad_account_access_granted_c398870",
@@ -31986,7 +31995,8 @@
       ],
       "organic": [
         "metricEngagements",
-        "metricImpressions"
+        "metricImpressions",
+        "retention"
       ],
       "scale": [
         "ad_account_access_granted_c398870",
@@ -35275,7 +35285,8 @@
       ],
       "organic": [
         "metricEngagements",
-        "metricImpressions"
+        "metricImpressions",
+        "retention"
       ],
       "scale": [
         "ad_account_access_granted_c398870",
@@ -42331,7 +42342,8 @@
       ],
       "organic": [
         "metricEngagements",
-        "metricImpressions"
+        "metricImpressions",
+        "retention"
       ],
       "scale": [
         "ad_account_access_granted_c398870",
@@ -46466,7 +46478,8 @@
       ],
       "organic": [
         "metricEngagements",
-        "metricImpressions"
+        "metricImpressions",
+        "retention"
       ],
       "scale": [
         "ad_account_access_granted_c398870",
@@ -59268,7 +59281,8 @@
       ],
       "organic": [
         "metricEngagements",
-        "metricImpressions"
+        "metricImpressions",
+        "retention"
       ],
       "scale": [
         "accent_font_2b05cd8",
@@ -72375,7 +72389,8 @@
       ],
       "organic": [
         "metricEngagements",
-        "metricImpressions"
+        "metricImpressions",
+        "retention"
       ],
       "scale": [
         "ad_account_access_granted_c398870",
@@ -76798,7 +76813,8 @@
       ],
       "organic": [
         "metricEngagements",
-        "metricImpressions"
+        "metricImpressions",
+        "retention"
       ],
       "scale": [
         "ad_account_access_granted_c398870",
@@ -81285,6 +81301,7 @@
       "organic": [
         "metricEngagements",
         "metricImpressions",
+        "retention",
         "try_again_d8b8392"
       ],
       "scale": [
@@ -82919,6 +82936,9 @@
         "resolve_comment_4ea5c8c9",
         "timeline_starts_at_3579fbaa",
         "value0_fps_starts_value1_value2_2c11bb3f"
+      ],
+      "organic": [
+        "retention"
       ],
       "public": [
         "liveHandoffSignedInAs",
