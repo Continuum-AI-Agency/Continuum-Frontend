@@ -1105,7 +1105,7 @@ describe('PortfolioListItemSchema — the staleness read (migration 202609232020
   // The three production portfolios the live bench named on 2026-09-23. Undeclared, z.object
   // stripped every one of these keys and the screen read "active · next cycle tomorrow".
   test('the three live dead-on-Meta shapes survive the parse with their staleness intact', () => {
-    const daniel = PortfolioListItemSchema.parse({
+    const personaUno = PortfolioListItemSchema.parse({
       ...baseRow,
       name: 'Persona Uno - Todas las campañas',
       adset_count: 2,
@@ -1115,9 +1115,9 @@ describe('PortfolioListItemSchema — the staleness read (migration 202609232020
       roster_absent_since: '2026-07-24T06:00:00Z',
       roster_missing_count: 2,
     });
-    expect(daniel.stale_for_days).toBe(61);
-    expect(daniel.roster_state).toBe('absent');
-    expect(daniel.roster_missing_count).toBe(2);
+    expect(personaUno.stale_for_days).toBe(61);
+    expect(personaUno.roster_state).toBe('absent');
+    expect(personaUno.roster_missing_count).toBe(2);
     const citas = PortfolioListItemSchema.parse({
       ...baseRow,
       last_actual_cycle_at: '2026-08-05T06:00:00Z',

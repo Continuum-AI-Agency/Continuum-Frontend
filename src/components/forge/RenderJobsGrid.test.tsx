@@ -41,7 +41,7 @@ const BASE: ApiRenderJob = {
   updatedAt: ago(0),
   label: null,
   batchId: BATCH,
-  createdByEmail: 'michelle@example.com',
+  createdByEmail: 'creator@example.com',
   renderRequestId: null,
   renderSetId: null,
   renderSetRowId: null,
@@ -352,7 +352,7 @@ describe('RenderJobsGrid', () => {
     expect(batch.getByText('Campaign set')).toBeTruthy();
     expect(batch.getByText('1 render · 0 files')).toBeTruthy();
     expect(batch.getByText('finished')).toBeTruthy();
-    expect(batch.getByText('michelle@example.com')).toBeTruthy();
+    expect(batch.getByText('creator@example.com')).toBeTruthy();
     expect(screen.getByText(/1 batch • 1 render loaded/)).toBeTruthy();
     expect(screen.queryByText('Spain')).toBeNull();
 

@@ -57,7 +57,7 @@ describe('groupJobsIntoBatches', () => {
   test('counts statuses and the files a zip would hold; the author is whoever is known', () => {
     const [batch] = groupJobsIntoBatches([
       job({ batchId: BATCH_A, outputs: [file('a.jpg'), file('b.jpg')] }),
-      job({ batchId: BATCH_A, status: 'rendering', createdByEmail: 'michelle@example.com' }),
+      job({ batchId: BATCH_A, status: 'rendering', createdByEmail: 'creator@example.com' }),
       job({ batchId: BATCH_A, status: 'queued' }),
       job({ batchId: BATCH_A, status: 'failed', outputs: [file('partial.jpg')] }),
     ]);
@@ -66,7 +66,7 @@ describe('groupJobsIntoBatches', () => {
       inFlight: 2,
       failed: 1,
       files: 2,
-      createdByEmail: 'michelle@example.com',
+      createdByEmail: 'creator@example.com',
     });
   });
 

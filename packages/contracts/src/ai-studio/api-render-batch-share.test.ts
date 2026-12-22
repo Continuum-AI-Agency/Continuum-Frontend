@@ -36,10 +36,10 @@ test('a job carries its batch and author', () => {
   const parsed = apiRenderJobSchema.parse({
     ...job,
     batchId: BATCH,
-    createdByEmail: 'michelle@example.com',
+    createdByEmail: 'creator@example.com',
   });
   expect(parsed.batchId).toBe(BATCH);
-  expect(parsed.createdByEmail).toBe('michelle@example.com');
+  expect(parsed.createdByEmail).toBe('creator@example.com');
   expect(apiRenderJobSchema.safeParse({ ...job, batchId: 'not-a-uuid' }).success).toBe(false);
 });
 

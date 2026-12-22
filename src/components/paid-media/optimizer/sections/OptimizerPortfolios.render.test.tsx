@@ -363,7 +363,7 @@ describe('OptimizerPortfolios', () => {
 // The three production portfolios the live bench (stale:portfolios:live) named on 2026-09-23.
 // Days, last cycle, roster state and counts are the real figures; roster_absent_since is a
 // fixture value. Noon UTC so the "since" day reads the same in any test timezone.
-const DANIEL_OVER = {
+const PERSONA_UNO_OVER = {
   adset_count: 2,
   last_actual_cycle_at: '2026-07-23T12:00:00Z',
   stale_for_days: 61,
@@ -434,7 +434,7 @@ describe('OptimizerPortfolios — a portfolio dead on Meta reads stale', () => {
     const { getByRole } = renderList({
       portfolios: [
         portfolio({ id: 'p1', name: 'Citas Agosto - check leads', ...CITAS_OVER }),
-        portfolio({ id: 'p2', name: 'Persona Uno', ...DANIEL_OVER }),
+        portfolio({ id: 'p2', name: 'Persona Uno', ...PERSONA_UNO_OVER }),
         portfolio({ id: 'p3', name: 'Reporte Agosto - Citas y Mensajes', ...REPORTE_OVER }),
       ],
     });
@@ -445,11 +445,11 @@ describe('OptimizerPortfolios — a portfolio dead on Meta reads stale', () => {
     expect(citas.querySelector('[data-testid="roster-chip"]')?.textContent).toBe(
       'roster gone since Aug 6 · 12 of 12 ad sets',
     );
-    const daniel = getByRole('button', { name: 'Open Persona Uno' });
-    expect(daniel.querySelector('[data-testid="stale-chip"]')?.textContent).toBe(
+    const personaUno = getByRole('button', { name: 'Open Persona Uno' });
+    expect(personaUno.querySelector('[data-testid="stale-chip"]')?.textContent).toBe(
       'last cycle 61 days ago',
     );
-    expect(daniel.querySelector('[data-testid="roster-chip"]')?.textContent).toBe(
+    expect(personaUno.querySelector('[data-testid="roster-chip"]')?.textContent).toBe(
       'roster gone since Jul 24 · 2 of 2 ad sets',
     );
     const reporte = getByRole('button', { name: 'Open Reporte Agosto - Citas y Mensajes' });
