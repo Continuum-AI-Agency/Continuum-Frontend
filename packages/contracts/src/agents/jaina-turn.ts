@@ -172,6 +172,25 @@ export function pinnedJainaLeg(request: JainaTurnRequest): JainaLeg | null {
 
 const localizedSchema = z.object({ es: z.string(), en: z.string() });
 
+/**
+ * A module the facade places for the turn before any runtime answers (speed plan S2): the card's
+ * own recipe when the ask came from an app card, else the account KPIs prior. Its data arrives as
+ * an ordinary `data-jaina-report-block` (a `live_module` block) once read.
+ */
+export const jainaPlacedModuleSchema = z.object({
+  type: z.string().min(1),
+  /** `card`: the recipe of the app card the ask came from; `prior`: the account KPIs prior. */
+  from: z.enum(['card', 'prior']),
+});
+export type JainaPlacedModule = z.infer<typeof jainaPlacedModuleSchema>;
+
+/**
+ * The text part id of the turn's lead (speed plan S3): one bold sentence the facade writes from
+ * the placed modules' figures, money-guarded, as the message's FIRST text part, before any leg's
+ * text. Absent when no lead could be written from figures; the legs' text then opens the answer.
+ */
+export const JAINA_LEAD_TEXT_PART_ID = 'lead';
+
 /** `data-jaina-route`, id `route`: the first part of every turn. */
 export const jainaRoutePartSchema = z.object({
   threadId: z.string().min(1),
@@ -194,6 +213,8 @@ export const jainaRoutePartSchema = z.object({
     )
     .max(16)
     .optional(),
+  /** The modules the facade is placing for this turn, in order (speed plan S2). */
+  placed: z.array(jainaPlacedModuleSchema).max(4).optional(),
 });
 export type JainaRoutePart = z.infer<typeof jainaRoutePartSchema>;
 

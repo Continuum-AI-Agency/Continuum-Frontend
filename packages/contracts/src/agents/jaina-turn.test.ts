@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { jainaChatContextSchema } from './jaina-chat';
 import {
+  JAINA_LEAD_TEXT_PART_ID,
   JAINA_LEG_PLAN,
   jainaLegPartSchema,
   jainaPlanRequiredPartSchema,
@@ -108,6 +109,24 @@ describe('stream parts', () => {
     expect(plan.action.href).toBe('/settings?section=billing&need=organic_agent');
   });
 
+  test('the route part carries the modules the facade places (speed S2)', () => {
+    const route = jainaRoutePartSchema.parse({
+      threadId: 't1',
+      mode: 'paid',
+      legs: ['paid'],
+      gated: [],
+      reason: { es: 'Pregunta de pauta.', en: 'A paid question.' },
+      confidence: 0.9,
+      classifierMs: 0.3,
+      placed: [{ type: 'paid-meta-account-kpis', from: 'prior' }],
+    });
+    expect(route.placed?.[0]?.from).toBe('prior');
+    expect(JAINA_LEAD_TEXT_PART_ID).toBe('lead');
+    expect(() =>
+      jainaRoutePartSchema.parse({ ...route, placed: [{ type: 'x', from: 'guess' }] }),
+    ).toThrow();
+  });
+
   test('thread paths are encoded', () => {
     expect(jainaThreadMessagesPath('mcp_a/b')).toBe('/api/jaina/chat/threads/mcp_a%2Fb/messages');
   });
@@ -119,6 +138,20 @@ describe('jainaChatContextSchema.threadCarryover', () => {
     expect(jainaChatContextSchema.safeParse({ ...base, threadCarryover: 'x' }).success).toBe(true);
     expect(
       jainaChatContextSchema.safeParse({ ...base, threadCarryover: 'x'.repeat(4001) }).success,
+    ).toBe(false);
+  });
+});
+
+describe('jainaChatContextSchema.lead', () => {
+  test('carries the modules the facade already placed, at most four', () => {
+    const base = { adAccountId: 'act_1', brandId: BRAND };
+    const placed = { type: 'paid-meta-account-kpis', params: { range: 'last_7d' } };
+    expect(jainaChatContextSchema.safeParse({ ...base, lead: { placed: [placed] } }).success).toBe(
+      true,
+    );
+    expect(
+      jainaChatContextSchema.safeParse({ ...base, lead: { placed: Array(5).fill(placed) } })
+        .success,
     ).toBe(false);
   });
 });
