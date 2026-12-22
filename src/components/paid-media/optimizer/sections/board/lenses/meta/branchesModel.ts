@@ -12,6 +12,7 @@ import {
   type PortfolioListItem,
 } from '@continuum/contracts';
 import { formatCurrency } from '@/components/paid-media/optimizer/format';
+import type { ScaleCopy } from '../../boardText';
 import { groupByBranch } from './branchName';
 import {
   type AccountResult,
@@ -26,6 +27,7 @@ import {
   formatShare,
   type MetaRankRow,
   type MetaResultKind,
+  resultWordsIn,
   totalsOf,
 } from './metaLensModel';
 
@@ -250,6 +252,7 @@ export function foldTail(model: MixModel, max: number): MixRow[] {
 export function mixHeadline(
   model: MixModel,
   currency: string | null,
+  uiText: ScaleCopy,
 ): { figure: string; caption: string } {
   const noun = model.by === 'branch' ? 'branch' : 'campaign';
   if (model.result && model.best?.costPerResult != null) {
@@ -259,11 +262,14 @@ export function mixHeadline(
         worst != null
           ? formatMoneyRange(model.best.costPerResult, worst, currency)
           : formatCurrency(model.best.costPerResult, currency),
-      caption: `Cost per ${model.result.en.one} by ${noun}`,
+      caption: uiText('boardCostPerResultBy', {
+        result: resultWordsIn(model.result.kind, uiText).one,
+        by: noun,
+      }),
     };
   }
   return {
     figure: formatCurrency(model.totals.spend, currency),
-    caption: `Spend in ${model.campaignCount} ${model.campaignCount === 1 ? 'campaign' : 'campaigns'}`,
+    caption: uiText('boardSpendInCampaigns', { count: model.campaignCount }),
   };
 }

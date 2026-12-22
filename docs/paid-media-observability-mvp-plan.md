@@ -2,6 +2,8 @@
 
 Reference implementation guide: `docs/paid-media-observability-module.md`
 
+> **Historical.** The DCO timeline this plan builds on (`timeline_ad_blocks`, `fetch-timeline-blocks`, `/api/paid-media/timeline`) was retired 2026-12-17; the dashboard reads live reporting data only.
+
 ## Goal
 Deliver an observability-first paid media dashboard/timeline MVP that keeps current data contracts intact while improving clarity, filtering, and operational triage.
 

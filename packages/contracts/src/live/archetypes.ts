@@ -18,6 +18,7 @@
 // sends) live in ops.ts and stay flat; nothing here is handed to Gemini as a tool schema.
 
 import { z } from 'zod';
+import { liveProjectionSchema } from './projection';
 
 export const liveArchetypeSchema = z.enum([
   'metric_hero',
@@ -200,6 +201,28 @@ export const liveTimeseriesPointSchema = z.object({
 });
 export type LiveTimeseriesPoint = z.infer<typeof liveTimeseriesPointSchema>;
 
+/**
+ * One out-of-normal point on a timeseries (stage 6, "anomalies"): the Backend marks a daily point
+ * that sits far from what the days before it make usual (rolling median + MAD, weekday habit taken
+ * out). `reason` says it in both languages; `good` is whether the move is good for the brand (CPA
+ * up = false; spend = null). A `level_shift` marks the day a sustained move started.
+ */
+export const liveAnomalySchema = z.object({
+  /** The point's `t`, as in the series. */
+  t: z.string().min(1),
+  value: z.number(),
+  direction: z.enum(['up', 'down']),
+  severity: z.enum(['low', 'medium', 'high']),
+  reason: z.object({ es: z.string().min(1), en: z.string().min(1) }),
+  /** The series key the point belongs to (absent when the chart has one series). */
+  series: z.string().min(1).optional(),
+  kind: z.enum(['spike', 'dip', 'level_shift']).optional(),
+  /** What the history made usual for this point, in the chart's unit. */
+  expected: z.number().optional(),
+  good: z.boolean().nullable().optional(),
+});
+export type LiveAnomaly = z.infer<typeof liveAnomalySchema>;
+
 export const timeseriesDataSchema = z.object({
   unit: liveUnitSchema,
   currency: z.string().length(3).optional(),
@@ -219,6 +242,10 @@ export const timeseriesDataSchema = z.object({
   summary: liveFigureSchema.optional(),
   /** V2: dated events and thresholds drawn on the chart (the event_marks overlay). */
   eventMarks: liveEventMarksSchema.optional(),
+  /** Stage 6: out-of-normal points the chart marks. Optional; absent on reads not annotated. */
+  anomalies: z.array(liveAnomalySchema).max(50).optional(),
+  /** Stage 6.7: the week ahead on a single-series daily trend (projection.ts), or why there is none. */
+  projection: liveProjectionSchema.optional(),
 });
 export type TimeseriesData = z.infer<typeof timeseriesDataSchema>;
 
@@ -404,6 +431,8 @@ export const liveMediaItemSchema = z.object({
   badge: liveBadgeSchema.optional(),
   entity: liveEntitySchema.optional(),
   action: liveActionSchema.optional(),
+  /** The `groups` key this item sits under, when the grid is grouped. */
+  group: z.string().optional(),
 });
 export type LiveMediaItem = z.infer<typeof liveMediaItemSchema>;
 
@@ -412,6 +441,21 @@ export const mediaGridDataSchema = z.object({
   /** What the grid is ordered by ("Best cost per result first"). */
   orderedBy: z.string().optional(),
   more: z.number().int().nonnegative().optional(),
+  /**
+   * Sections the grid is drawn in, in this order ("Escalar" / "Apagar"): each item names its
+   * section with `group`. A group with no item is still drawn, saying it is empty.
+   */
+  groups: z
+    .array(
+      z.object({
+        key: z.string().min(1),
+        label: z.string().min(1),
+        tone: liveToneSchema,
+        /** Said when the group has no item ("Nada para apagar"). */
+        empty: z.string().optional(),
+      }),
+    )
+    .optional(),
 });
 export type MediaGridData = z.infer<typeof mediaGridDataSchema>;
 

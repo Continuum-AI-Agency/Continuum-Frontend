@@ -3,7 +3,8 @@
 import { isDocumentLayoutMimeType } from '@continuum/contracts';
 import { AlertCircle, Check, FileText, Loader2, RefreshCw, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { ChatMediaThumb } from '@/components/chat/media/ChatMedia';
+import { ChatPreview, DocumentPreviewCard } from '@/components/chat/ChatPreview';
+import { ChatMediaThumb, MediaPreviewCard } from '@/components/chat/media/ChatMedia';
 import { mediaFromAttachment } from '@/components/chat/media/media';
 import { useOpenDocumentInspector } from '@/components/documents/inspector/DocumentInspectorProvider';
 import {
@@ -38,6 +39,12 @@ export type Attachment = {
   versionId?: string;
   /** Set for kind === 'document'. The agent resolves chunks from this server-side. */
   documentId?: string;
+  /**
+   * The composer scope a one-off document was uploaded under. The Backend resolves a turn's
+   * documents by the scope sent with it, so a document from another conversation would reach the
+   * model as nothing; the composer re-uploads it under the current scope instead.
+   */
+  uploadScope?: string;
   retention?: 'permanent' | 'ephemeral';
   expiresAt?: string;
   name: string;
@@ -82,6 +89,8 @@ export function Attachments({ files, onRemove, onRetry }: AttachmentsProps) {
         const media = mediaFromAttachment(file);
         // An error chip shows the error glyph, never a half-uploaded preview.
         const thumb = media && media.kind !== 'file' && file.status !== 'error' ? media : null;
+        const status = translateControlLabel(statusText(file, tUi), tUi);
+        const detail = [file.size, status].filter(Boolean).join(' · ');
 
         return (
           <AttachmentChip
@@ -91,6 +100,25 @@ export function Attachments({ files, onRemove, onRetry }: AttachmentsProps) {
             aria-invalid={file.status === 'error'}
             className="max-w-64"
           >
+            <ChatPreview
+              trigger={
+                <AttachmentTrigger
+                  aria-label={tUi('m_2a7e06aec8', { v0: file.name })}
+                  className="rounded-[inherit] focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              }
+            >
+              {thumb ? (
+                <MediaPreviewCard media={thumb} detail={detail} />
+              ) : (
+                <DocumentPreviewCard
+                  name={file.name}
+                  mediaType={file.type}
+                  status={detail}
+                  excerpt={file.kind === 'inline-text' ? file.text : undefined}
+                />
+              )}
+            </ChatPreview>
             <AttachmentMedia variant={thumb ? 'image' : 'icon'}>
               {thumb ? (
                 <ChatMediaThumb media={thumb} className="rounded-none" />
@@ -100,9 +128,7 @@ export function Attachments({ files, onRemove, onRetry }: AttachmentsProps) {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>{file.name}</AttachmentTitle>
-              <AttachmentDescription>
-                {translateControlLabel(statusText(file, tUi), tUi)}
-              </AttachmentDescription>
+              <AttachmentDescription>{status}</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               {file.status === 'error' && onRetry ? (
@@ -171,31 +197,42 @@ export function SentDocumentAttachments({
 
   return (
     <AttachmentGroup>
-      {documents.map((document) => (
-        <AttachmentChip key={document.documentId} size="xs" className="max-w-56">
-          <AttachmentMedia>
-            <FileText aria-hidden="true" />
-          </AttachmentMedia>
-          {openInspector && isDocumentLayoutMimeType(document.mediaType) ? (
-            <AttachmentTrigger
-              aria-label={uiText('inspectorOpenNamed', { name: document.name ?? '' })}
-              className="rounded-[inherit] focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={() =>
-                openInspector({
-                  documentId: document.documentId,
-                  name: document.name ?? uiText('document_d6bd8c0'),
-                })
+      {documents.map((document) => {
+        const name = document.name ?? uiText('document_d6bd8c0');
+        const status = translateControlLabel(sentDocumentText(document, uiText, uiLocale), uiText);
+        const inspectable = Boolean(openInspector) && isDocumentLayoutMimeType(document.mediaType);
+        return (
+          <AttachmentChip key={document.documentId} size="xs" className="max-w-56">
+            <AttachmentMedia>
+              <FileText aria-hidden="true" />
+            </AttachmentMedia>
+            {/* Every sent document previews; one with a layout also opens the inspector. */}
+            <ChatPreview
+              trigger={
+                <AttachmentTrigger
+                  aria-label={
+                    inspectable
+                      ? uiText('inspectorOpenNamed', { name: document.name ?? '' })
+                      : uiText('m_2a7e06aec8', { v0: name })
+                  }
+                  className="rounded-[inherit] focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={
+                    inspectable && openInspector
+                      ? () => openInspector({ documentId: document.documentId, name })
+                      : undefined
+                  }
+                />
               }
-            />
-          ) : null}
-          <AttachmentContent>
-            <AttachmentTitle>{document.name ?? uiText('document_d6bd8c0')}</AttachmentTitle>
-            <AttachmentDescription>
-              {translateControlLabel(sentDocumentText(document, uiText, uiLocale), uiText)}
-            </AttachmentDescription>
-          </AttachmentContent>
-        </AttachmentChip>
-      ))}
+            >
+              <DocumentPreviewCard name={name} mediaType={document.mediaType} status={status} />
+            </ChatPreview>
+            <AttachmentContent>
+              <AttachmentTitle>{name}</AttachmentTitle>
+              <AttachmentDescription>{status}</AttachmentDescription>
+            </AttachmentContent>
+          </AttachmentChip>
+        );
+      })}
     </AttachmentGroup>
   );
 }

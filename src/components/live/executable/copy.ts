@@ -48,7 +48,6 @@ export type ExecutableCopy = {
   receiptTitle: string;
   doneAt: (time: string) => string;
   operation: (id: string) => string;
-  undoUnavailable: string;
   on: string;
   off: string;
   choose: string;
@@ -93,7 +92,6 @@ const ES: ExecutableCopy = {
   receiptTitle: 'Hecho',
   doneAt: (time) => `Aplicado ${time}`,
   operation: (id) => `Operación ${id}`,
-  undoUnavailable: 'Este cambio no se puede deshacer desde aquí.',
   on: 'Sí',
   off: 'No',
   choose: 'Elige…',
@@ -137,7 +135,6 @@ const EN: ExecutableCopy = {
   receiptTitle: 'Done',
   doneAt: (time) => `Applied ${time}`,
   operation: (id) => `Operation ${id}`,
-  undoUnavailable: 'This change cannot be undone from here.',
   on: 'On',
   off: 'Off',
   choose: 'Choose…',

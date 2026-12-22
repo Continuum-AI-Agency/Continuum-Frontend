@@ -13,11 +13,17 @@ export const creativeOperationErrorCodeSchema = z.enum([
   'unsupported_file',
   'file_too_large',
   'share_forbidden',
+  // A public share link refusing a passcode after too many wrong tries (429).
+  'share_passcode_locked',
   'entitlement_required',
   'provider_unavailable',
   'rate_limited',
   'invalid_configuration',
   'invalid_request',
+  // An AI fill named a field with no prompt, or a people field (which no model may fill).
+  'field_not_fillable',
+  // An AI fill asked for more model calls than the brand has left today.
+  'fill_budget_exhausted',
   'operation_failed',
 ]);
 export type CreativeOperationErrorCode = z.infer<typeof creativeOperationErrorCodeSchema>;
@@ -51,7 +57,7 @@ export const registerGeneratedAssetOperationSchema = z
     bucket: z.string().min(1).max(100),
     storagePath: z.string().min(1).max(1024),
     fileName: z.string().min(1).max(255),
-    mimeType: z.string().regex(/^(image|video|audio)\//),
+    mimeType: z.string().regex(/^[\w.+-]+\/[\w.+-]+$/),
     width: z.number().int().positive().nullable().optional(),
     height: z.number().int().positive().nullable().optional(),
     durationMs: z.number().int().nonnegative().nullable().optional(),
@@ -82,7 +88,9 @@ export const registerGeneratedAssetOperationSchema = z
     idempotencyKey: z.string().min(1).max(200),
   })
   .strict()
-  .superRefine(({ kind, mimeType }, ctx) => {
+  .superRefine(({ kind, mimeType, source }, ctx) => {
+    // MCP registers uploaded documents in place; generated `file` remains legacy audio.
+    if (kind === 'file' && source === 'upload' && !/^(image|video)\//.test(mimeType)) return;
     const expected = kind === 'file' ? 'audio/' : `${kind}/`;
     if (!mimeType.startsWith(expected)) {
       ctx.addIssue({ code: 'custom', path: ['mimeType'], message: `expected ${expected} media` });

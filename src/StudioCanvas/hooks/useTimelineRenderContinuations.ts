@@ -6,20 +6,16 @@ import {
   type CanvasRenderContinuationClaimResponse,
   type CanvasRenderContinuationFinishRequest,
   type CanvasRenderContinuationFinishResponse,
-  type CanvasRenderContinuationRenewRequest,
-  type CanvasRenderContinuationRenewResponse,
   canvasRenderContinuationSchema,
 } from '@continuum/contracts';
 import { useEffect, useRef, useState } from 'react';
 import {
   claimCanvasRenderContinuation,
   finishCanvasRenderContinuation,
-  renewCanvasRenderContinuation,
 } from '@/lib/api/canvasRender.client';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { StudioNode } from '../types';
-import { executeWorkflow } from '../utils/executeWorkflow';
-import { useWorkflowExecution } from './useWorkflowExecution';
+import { useCanvasRun } from './useCanvasRun';
 
 type PendingContinuation = {
   nodeId: string;
@@ -48,75 +44,62 @@ type ResumeContinuationDependencies = {
   claim(
     request: CanvasRenderContinuationClaimRequest,
   ): Promise<CanvasRenderContinuationClaimResponse>;
-  executeTarget(nodeId: string): Promise<void>;
+  /** Queue a server run of these nodes: false when another run already holds the room. */
+  runOnServer(nodeIds: string[]): Promise<boolean>;
   finish(
     request: CanvasRenderContinuationFinishRequest,
   ): Promise<CanvasRenderContinuationFinishResponse>;
-  renew(
-    request: CanvasRenderContinuationRenewRequest,
-  ): Promise<CanvasRenderContinuationRenewResponse>;
 };
 
+/**
+ * Hand a finished timeline render's downstream leaves to the server, once.
+ *
+ * The claim keeps two open tabs from queuing the same leaves twice. Once the run is queued its
+ * row is the durable record, so the handoff is done; a run that cannot start yet (another run
+ * holds the room) leaves the claim to lapse and a later pass picks it up again.
+ */
 export async function resumeTimelineRenderContinuation(
   request: CanvasRenderContinuationClaimRequest,
   dependencies: ResumeContinuationDependencies,
 ): Promise<boolean> {
-  let claimToken: string | undefined;
-  let completedLeafIds: string[] = [];
-  let renewalTimer: ReturnType<typeof setInterval> | undefined;
+  const claim = await dependencies.claim(request);
+  if (!claim.claimed) return false;
+  if (!claim.claimToken) throw new Error('Continuation claim did not return a lease token');
+  const claimToken = claim.claimToken;
+  const remaining = claim.downstreamLeafIds.filter((id) => !claim.completedLeafIds.includes(id));
+
+  let queued: boolean;
   try {
-    const claim = await dependencies.claim(request);
-    if (!claim.claimed) return false;
-    if (!claim.claimToken) throw new Error('Continuation claim did not return a lease token');
-    claimToken = claim.claimToken;
-    completedLeafIds = [...claim.completedLeafIds];
-    const leaseRequest = () => ({
-      ...request,
-      claimToken: claim.claimToken as string,
-      completedLeafIds,
-    });
-    renewalTimer = setInterval(() => {
-      void dependencies.renew(leaseRequest()).catch(() => undefined);
-    }, 20_000);
-
-    for (const targetNodeId of claim.downstreamLeafIds) {
-      if (completedLeafIds.includes(targetNodeId)) continue;
-      await dependencies.executeTarget(targetNodeId);
-      completedLeafIds = [...completedLeafIds, targetNodeId];
-      await dependencies.renew(leaseRequest());
-    }
-
-    await dependencies.finish({
-      ...request,
-      claimToken,
-      completedLeafIds,
-      status: 'done',
-    });
-    return true;
+    queued = remaining.length === 0 || (await dependencies.runOnServer(remaining));
   } catch (cause) {
-    const error = cause instanceof Error ? cause : new Error('Downstream workflow failed');
-    if (claimToken) {
-      await dependencies
-        .finish({
-          ...request,
-          claimToken,
-          completedLeafIds,
-          status: 'error',
-          error: error.message,
-        })
-        .catch(() => undefined);
-    }
+    const error = cause instanceof Error ? cause : new Error('Downstream run failed to start');
+    await dependencies
+      .finish({
+        ...request,
+        claimToken,
+        completedLeafIds: claim.completedLeafIds,
+        status: 'error',
+        error: error.message,
+      })
+      .catch(() => undefined);
     throw error;
-  } finally {
-    if (renewalTimer) clearInterval(renewalTimer);
   }
+  if (!queued) return false;
+
+  await dependencies.finish({
+    ...request,
+    claimToken,
+    completedLeafIds: claim.downstreamLeafIds,
+    status: 'done',
+  });
+  return true;
 }
 
 export function useTimelineRenderContinuations(
   brandProfileId: string | undefined,
   roomId: string | undefined,
 ): void {
-  const controls = useWorkflowExecution();
+  const { start } = useCanvasRun();
   const nodes = useStudioStore((state) => state.nodes) as StudioNode[];
   const attemptedRef = useRef(new Set<string>());
   const runningRef = useRef(false);
@@ -147,7 +130,7 @@ export function useTimelineRenderContinuations(
 
     void (async () => {
       try {
-        await resumeTimelineRenderContinuation(
+        const handed = await resumeTimelineRenderContinuation(
           {
             jobId: next.continuation.jobId,
             brandProfileId,
@@ -158,28 +141,18 @@ export function useTimelineRenderContinuations(
           {
             claim: claimCanvasRenderContinuation,
             finish: finishCanvasRenderContinuation,
-            renew: renewCanvasRenderContinuation,
-            executeTarget: async (targetNodeId) => {
-              await executeWorkflow(controls, {
-                targetNodeId,
-                clearDownstream: false,
-                brandId: brandProfileId,
-                roomId,
-              });
-
-              const target = (useStudioStore.getState().nodes as StudioNode[]).find(
-                (node) => node.id === targetNodeId,
-              );
-              if (!target || target.data.error || target.data.isComplete !== true) {
-                throw new Error(
-                  typeof target?.data.error === 'string'
-                    ? target.data.error
-                    : `Downstream node ${targetNodeId} did not complete`,
-                );
-              }
+            runOnServer: async (nodeIds) => {
+              const response = await start({ nodeIds });
+              if (!response) throw new Error('The downstream run could not start');
+              return response.status !== 'already_running';
             },
           },
         );
+        // Not handed over yet: it is pending again only once nobody holds its claim.
+        if (!handed) {
+          attemptedRef.current.delete(key);
+          retry = true;
+        }
       } catch {
         attemptedRef.current.delete(key);
         retry = true;
@@ -193,5 +166,5 @@ export function useTimelineRenderContinuations(
         );
       }
     })();
-  }, [brandProfileId, controls, pending, roomId]);
+  }, [brandProfileId, start, pending, roomId]);
 }

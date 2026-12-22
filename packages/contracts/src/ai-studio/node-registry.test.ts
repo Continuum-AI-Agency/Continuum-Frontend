@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
 import {
+  BRAND_SCOPE_SIGNATURE_TYPES,
   NANO_GEN_SIGNATURE_FIELDS,
   STUDIO_MEDIA_NODE_TYPES,
   STUDIO_NODE_CATEGORY_ORDER,
@@ -72,11 +73,14 @@ describe('derived sets', () => {
       'fastCut',
       'frameExtract',
       'hyperframesAgent',
+      'instagramPull',
       'layerEditor',
       'lipSync',
       'nanoGen',
       'omniGen',
+      'sequence',
       'timelineEditor',
+      'unsplashSearch',
       'veoDirector',
       'veoFast',
       'videoGen',
@@ -88,6 +92,7 @@ describe('derived sets', () => {
       'action',
       'apiRender',
       'batch',
+      'direction',
       'export',
       'extendVideo',
       'fastCut',
@@ -95,14 +100,18 @@ describe('derived sets', () => {
       // canvasRunRequests' copy left them out, so an MCP run summary never mentioned them.
       'frameExtract',
       'hyperframesAgent',
+      'instagramPull',
       'layerEditor',
       'lipSync',
       'nanoGen',
       'omniGen',
+      'pipeline',
       'plannerDraft',
       'router',
+      'sequence',
       'string',
       'timelineEditor',
+      'unsplashSearch',
       'veoDirector',
       'veoFast',
       'videoDecode',
@@ -164,7 +173,11 @@ describe('generation signature recipes', () => {
       expect(studioNodeDefinition(type).signatureFields).toEqual(VIDEO_GENERATOR_SIGNATURE_FIELDS);
     }
     expect(studioNodeDefinition('action').signatureFields).toEqual(['actionId', 'config']);
-    expect(studioNodeDefinition('lipSync').signatureFields).toEqual(['model', 'resolution', 'turnSpeakers']);
+    expect(studioNodeDefinition('lipSync').signatureFields).toEqual([
+      'model',
+      'resolution',
+      'turnSpeakers',
+    ]);
     const tracked = STUDIO_NODE_TYPES.filter(
       (type: StudioNodeType) => studioNodeDefinition(type).signatureFields !== undefined,
     );
@@ -180,6 +193,24 @@ describe('generation signature recipes', () => {
   });
 });
 
+describe('brand-scope signature segment', () => {
+  // The video generators sign their brand scope as an optional trailing segment, never as a
+  // recipe member: a new member would re-key every saved clip. nanoGen already signs it
+  // positionally, so a second segment there would re-key every saved image instead.
+  it('covers the video generators and Omni, never nanoGen', () => {
+    expect([...BRAND_SCOPE_SIGNATURE_TYPES]).toEqual(['videoGen', 'veoDirector', 'veoFast', 'omniGen']);
+    expect(BRAND_SCOPE_SIGNATURE_TYPES).not.toContain('nanoGen' as never);
+  });
+
+  it('leaves every positional recipe without brandBookPieces except nanoGen', () => {
+    for (const type of BRAND_SCOPE_SIGNATURE_TYPES) {
+      expect(studioNodeDefinition(type).signatureFields ?? [], type).not.toContain('brandBookPieces');
+    }
+    expect(studioNodeDefinition('omniGen').signatureFields).toBeUndefined();
+    expect(NANO_GEN_SIGNATURE_FIELDS.at(-1)).toBe('brandBookPieces');
+  });
+});
+
 describe('fastCut', () => {
   it('is a runnable video node that makes media and is never a handoff', () => {
     const definition = studioNodeDefinition('fastCut');
@@ -188,5 +219,12 @@ describe('fastCut', () => {
     expect(STUDIO_RUNNABLE_NODE_TYPES.has('fastCut')).toBe(true);
     expect(STUDIO_MEDIA_NODE_TYPES.has('fastCut')).toBe(true);
     expect(definition.signatureFields).toEqual(['pacing', 'rung', 'bars', 'transients']);
+  });
+});
+
+describe('note vocabulary', () => {
+  it('names the field the Canvas renders, so an agent writes what a person sees', () => {
+    expect(studioNodeDefinition('note').purpose).toContain('`data.content`');
+    expect(studioNodeDefinition('note').signatureFields).toBeUndefined();
   });
 });

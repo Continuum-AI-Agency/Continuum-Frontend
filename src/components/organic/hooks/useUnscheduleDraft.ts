@@ -1,187 +1,166 @@
 'use client';
+
+import {
+  PUBLISH_PLATFORM_LABELS,
+  type UnscheduleDraftGroupResponse,
+  unscheduleDraftGroupResponseSchema,
+} from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
-import { useUiErrorMessage } from '@/i18n/errors';
-import { ApiError } from '@/lib/api/errors';
-
-/**
- * Moves a draft back to 'draft' server-side, cancelling a pending scheduled publish.
- *
- * The planner card used to do this with a local Zustand flip. That was actively dangerous, not
- * merely cosmetic: the card would render "Draft" while the server row stayed 'scheduled', so the
- * scheduled-publish poller went right on publishing a post the user believed they had pulled.
- * Un-scheduling has to reach the server or it has not happened.
- *
- * A card is a GROUP — one row per platform — so every scheduled member row moves, not just the
- * card's own: the poller publishes rows, and one left 'scheduled' still goes out.
- */
-
-import { PUBLISH_PLATFORM_LABELS } from '@continuum/contracts';
 import * as React from 'react';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 import { useToast } from '@/components/ui/ToastProvider';
-import { getApiBaseUrl } from '@/lib/api/config';
-import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
+import { request } from '@/lib/api/http';
 import { groupMemberDrafts } from '@/lib/organic/groupDraft';
-import { isPostPlatform } from '@/lib/organic/postPlatforms';
-import { inferPublishPlatform } from '@/lib/organic/publish-utils';
+import { isOrganicPlatformKey } from '@/lib/organic/platforms';
 import { useCalendarStore } from '@/lib/organic/store';
 
-/** Why a PATCH did not land: the sentence to show, and the HTTP status (0 when none came back). */
-export type DraftPatchFailure = { message: string; status: number };
+type Translator = ReturnType<typeof useTranslations<'organic'>>;
+type CancellationResult = UnscheduleDraftGroupResponse['results'][number];
+type Summary = { complete: boolean; retryable: boolean; description: string };
 
-/** PATCH one row's status. Null when it landed, else why not. */
-export async function patchDraftStatus(
-  backendDraftId: string,
-  status: 'draft' | 'scheduled',
-  headers: Record<string, string>,
-  formatError?: (error: unknown) => string,
-): Promise<DraftPatchFailure | null> {
-  try {
-    const response = await fetch(
-      `${getApiBaseUrl()}/api/organic/calendar/drafts/${backendDraftId}`,
-      {
-        method: 'PATCH',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status }),
-      },
-    );
-    if (response.ok) return null;
-    const payload = (await response.json().catch(() => ({}))) as {
-      message?: string;
-      code?: string;
-      error?: string;
-    };
-    // A known code is worded in the reader's language; otherwise the Backend's own sentence is
-    // shown whole, and only a bare status gets the generic copy.
-    const message = formatError
-      ? formatError(new ApiError(payload.message ?? '', response.status, payload.code, payload))
-      : (payload.message ?? `The server refused the change (${response.status}).`);
-    return { message, status: response.status };
-  } catch {
-    return { message: formatError?.(new Error('Network error')) ?? 'Network error.', status: 0 };
-  }
+// Calendar cards, the preview and bulk approval can issue competing commands on one group.
+// A cancellation supersedes an older approval, including the gap between its member PATCHes.
+const scheduling = new Map<string, symbol>();
+const cancelling = new Map<string, Promise<Summary>>();
+const operationKey = (card: OrganicCalendarDraft) => card.groupId ?? card.backendDraftId ?? card.id;
+
+export function beginSchedule(card: OrganicCalendarDraft) {
+  const key = operationKey(card);
+  if (cancelling.has(key) || scheduling.has(key)) return null;
+  const token = Symbol();
+  scheduling.set(key, token);
+  const active = () => scheduling.get(key) === token;
+  return {
+    active,
+    finish: () => {
+      if (active()) scheduling.delete(key);
+    },
+  };
 }
 
-export function platformLabel(draft: OrganicCalendarDraft): string {
-  const platform = inferPublishPlatform(draft);
-  return isPostPlatform(platform) ? PUBLISH_PLATFORM_LABELS[platform] : 'Post';
+function reconcile(
+  card: OrganicCalendarDraft,
+  results: CancellationResult[],
+  text: Translator,
+): Summary {
+  const state = useCalendarStore.getState();
+  const byId = new Map(results.map((row) => [row.draftId, row]));
+  if (byId.size !== results.length || !byId.size) throw new Error('Invalid cancellation response');
+  const known = new Map<string, OrganicCalendarDraft>();
+  for (const member of groupMemberDrafts(card)) {
+    if (member.backendDraftId) known.set(member.backendDraftId, member);
+  }
+  const missing = [...known].filter(([id]) => !byId.has(id));
+  const descriptions = results.map((row) => {
+    const platform =
+      row.platform && isOrganicPlatformKey(row.platform)
+        ? PUBLISH_PLATFORM_LABELS[row.platform]
+        : text('post_a555462');
+    return text('cancelDestinationResult', { platform, outcome: row.outcome });
+  });
+  for (const [, member] of missing) {
+    const platform = member.platforms[0];
+    descriptions.push(
+      text('cancelDestinationResult', {
+        platform: platform ? PUBLISH_PLATFORM_LABELS[platform] : text('post_a555462'),
+        outcome: 'failed',
+      }),
+    );
+  }
+
+  // A group can span days. Resolve by the backend row id, then let the store mirror its
+  // member metadata. A browser-only placement id is never an authority for the outcome.
+  for (const day of state.days) {
+    for (const slot of day.slots) {
+      for (const member of groupMemberDrafts(slot)) {
+        const id = member.backendDraftId;
+        if (!id || !(known.has(id) || (card.groupId && slot.groupId === card.groupId))) continue;
+        const row = byId.get(id);
+        if (!row || row.outcome === 'failed' || row.outcome === 'publishing') continue;
+        state.updateDraft(member.id, (current) => {
+          if (current.backendDraftId !== id || current.status === 'published') return current;
+          if (row.outcome === 'published') return { ...current, status: 'published' };
+          if (
+            row.outcome === 'already_unscheduled' &&
+            current.status !== 'scheduled' &&
+            current.status !== 'failed'
+          )
+            return current;
+          return { ...current, status: 'draft', needsScheduleTime: true, publishError: undefined };
+        });
+      }
+    }
+  }
+  const retryable = missing.length > 0 || results.some((row) => row.outcome === 'failed');
+  const complete =
+    !retryable &&
+    results.every((row) => row.outcome === 'cancelled' || row.outcome === 'already_unscheduled');
+  if (retryable) descriptions.push(text('cancelUnconfirmed'));
+  else if (complete) descriptions.push(text('scheduleTimeRequired'));
+  return { complete, retryable, description: descriptions.join(' ') };
 }
 
-/** Put an unscheduled row back on the poller: the PATCH route schedules only approved rows. */
-async function rearm(backendDraftId: string, headers: Record<string, string>): Promise<boolean> {
-  try {
-    const approve = await fetch(
-      `${getApiBaseUrl()}/api/organic/calendar/drafts/${backendDraftId}/approve`,
-      { method: 'POST', headers },
-    );
-    return approve.ok && (await patchDraftStatus(backendDraftId, 'scheduled', headers)) === null;
-  } catch {
-    return false;
+export function cancelDraftGroup(card: OrganicCalendarDraft, text: Translator): Promise<Summary> {
+  const key = operationKey(card);
+  scheduling.delete(key);
+  const pending = cancelling.get(key);
+  if (pending) return pending;
+  const id =
+    card.backendDraftId ??
+    card.groupMembers?.find((member) => member.backendDraftId)?.backendDraftId;
+  if (!id) {
+    useCalendarStore.getState().requestCalendarRefetch();
+    return Promise.resolve({
+      complete: false,
+      retryable: false,
+      description: text('cancelUnconfirmed'),
+    });
   }
+  const task = request<UnscheduleDraftGroupResponse>({
+    path: `/api/organic/calendar/drafts/${encodeURIComponent(id)}/unschedule`,
+    method: 'POST',
+    body: {},
+    schema: unscheduleDraftGroupResponseSchema,
+  })
+    .then((response) => reconcile(card, response.results, text))
+    .catch(() => ({ complete: false, retryable: true, description: text('cancelUnconfirmed') }))
+    .finally(() => {
+      cancelling.delete(key);
+      useCalendarStore.getState().requestCalendarRefetch();
+    });
+  cancelling.set(key, task);
+  return task;
 }
 
 export type UseUnscheduleDraftResult = {
-  /** Returns true once every scheduled member of the card is back to 'draft' server-side. */
   unschedule: (draft: OrganicCalendarDraft) => Promise<boolean>;
   isUnscheduling: boolean;
 };
 
 export function useUnscheduleDraft(): UseUnscheduleDraftResult {
   const uiText = useTranslations('organic');
-  const formatUiError = useUiErrorMessage();
-  const updateDraft = useCalendarStore((state) => state.updateDraft);
   const { show } = useToast();
   const [isUnscheduling, setIsUnscheduling] = React.useState(false);
-
   const unschedule = React.useCallback(
-    async (card: OrganicCalendarDraft): Promise<boolean> => {
-      // No server row yet means nothing is scheduled to cancel; the local flip is the whole truth.
-      if (!card.backendDraftId) {
-        updateDraft(card.id, (d) => ({ ...d, status: 'draft' as const }));
-        return true;
-      }
-
-      // The card's own row moves whatever its status, as it always did (a failed post goes back
-      // to draft too); a sibling moves when it is 'scheduled', the status the poller publishes.
-      // A published row is done and never reverts.
-      const targets = groupMemberDrafts(card).filter(
-        (member) =>
-          member.backendDraftId &&
-          member.status !== 'published' &&
-          (member === card || member.status === 'scheduled'),
-      );
-      if (targets.length === 0) {
-        show({
-          title: uiText('already_published_5df8fe6'),
-          description: uiText('a_published_post_cannot_move_back_to_draft_3116d9e'),
-          variant: 'error',
-        });
-        return false;
-      }
-
+    async function cancel(card: OrganicCalendarDraft): Promise<boolean> {
       setIsUnscheduling(true);
       try {
-        const token = await getBrowserAccessToken();
-        const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-        const moved: OrganicCalendarDraft[] = [];
-        for (const member of targets) {
-          const failure = await patchDraftStatus(
-            member.backendDraftId as string,
-            'draft',
-            headers,
-            formatUiError,
-          );
-          if (failure) {
-            // All or nothing: the scheduled rows already pulled go back on the schedule, so the
-            // card still reads as the one scheduled post it is.
-            const stranded: OrganicCalendarDraft[] = [];
-            for (const done of moved) {
-              if (done.status !== 'scheduled') continue;
-              if (!(await rearm(done.backendDraftId as string, headers))) stranded.push(done);
-            }
-            for (const done of stranded) {
-              updateDraft(done.id, (d) => ({ ...d, status: 'draft' as const }));
-            }
-            // A 404 is a row someone deleted: nothing is left to publish, so "still scheduled"
-            // would be false. Say so, and where to look.
-            const gone = failure.status === 404;
-            show({
-              title: uiText(gone ? 'postDeletedTitle' : 'could_not_move_back_to_draft_4f447ea'),
-              description: [
-                gone
-                  ? uiText('draftDeletedDescription', { platform: platformLabel(member) })
-                  : `${platformLabel(member)}: ${failure.message}`,
-                gone ? '' : uiText('postStillScheduled'),
-                stranded.length > 0
-                  ? uiText('postStrandedUnscheduled', {
-                      platforms: stranded.map(platformLabel).join(', '),
-                    })
-                  : '',
-              ]
-                .filter(Boolean)
-                .join(' '),
-              variant: 'error',
-            });
-            return false;
-          }
-          moved.push(member);
-        }
-
-        for (const member of targets) {
-          updateDraft(member.id, (d) => ({ ...d, status: 'draft' as const }));
-        }
+        const summary = await cancelDraftGroup(card, uiText);
         show({
-          title: uiText('moved_back_to_draft_f7a819a'),
-          description: uiText('this_post_will_no_longer_publish_automaticall_8acd452'),
-          variant: 'success',
+          title: uiText(summary.complete ? 'scheduleCancelled' : 'scheduleReview'),
+          description: summary.description,
+          variant: summary.complete ? 'success' : 'warning',
+          durationMs: summary.complete ? 6000 : 12000,
+          action: summary.retryable
+            ? { label: uiText('retryCancellation'), onClick: () => cancel(card) }
+            : undefined,
         });
-        return true;
+        return summary.complete;
       } finally {
         setIsUnscheduling(false);
       }
     },
-    [show, updateDraft, uiText, formatUiError],
+    [show, uiText],
   );
-
   return { unschedule, isUnscheduling };
 }

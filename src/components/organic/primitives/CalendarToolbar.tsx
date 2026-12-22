@@ -258,8 +258,7 @@ export function CalendarToolbar(props: CalendarToolbarProps) {
   // draftsCount already counts placeholder slots, so an empty calendar is the whole
   // condition for the planning note.
   const showPlanningNote = !isGenerating && draftsCount === 0;
-  const scopeLabel =
-    viewMode === 'week' ? 'This week' : viewMode === 'month' ? 'This month' : 'Visible range';
+  const scopeLabel = uiText('plannerScopeLabel', { view: viewMode });
 
   if (compact) {
     return (

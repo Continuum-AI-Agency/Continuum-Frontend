@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import type { UiLocale } from '@/i18n/config';
+import { destinationKey, selectDestination } from '@/lib/organic/calendarDestinations';
 import { weekdayLabels } from '@/lib/organic/calendarLabels';
 import { postPlatformLabel } from '@/lib/organic/postPlatforms';
 import { cn } from '@/lib/utils';
@@ -105,7 +106,11 @@ function DraftRowContent({ draft, dayId, platforms }: Omit<DraftRowProps, 'onSel
 
 function DatedDraftButton({ draft, dayId, platforms, onSelect }: DraftRowProps) {
   return (
-    <button type="button" className={ROW_BUTTON_CLASS} onClick={() => onSelect(draft.id)}>
+    <button
+      type="button"
+      className={ROW_BUTTON_CLASS}
+      onClick={() => selectDestination(draft, onSelect)}
+    >
       <DraftRowContent draft={draft} dayId={dayId} platforms={platforms} />
     </button>
   );
@@ -116,7 +121,10 @@ function DatedDraftButton({ draft, dayId, platforms, onSelect }: DraftRowProps) 
 // The handle sits on the row's own button, so the row is one tab stop; the button already
 // is a button, so the handle's role and tabIndex are left off.
 function UndatedDraftButton({ draft, dayId, platforms, onSelect }: DraftRowProps) {
-  const { setNodeRef, listeners, attributes, isDragging, style } = useDraftDragHandle(draft.id);
+  const { setNodeRef, listeners, attributes, isDragging, style } = useDraftDragHandle(
+    draft.id,
+    destinationKey(draft),
+  );
   const { role: _role, tabIndex: _tabIndex, ...dragAttributes } = attributes;
   return (
     <button
@@ -130,7 +138,7 @@ function UndatedDraftButton({ draft, dayId, platforms, onSelect }: DraftRowProps
       data-dragging={isDragging || undefined}
       onClick={() => {
         // A drag ends in a click on the row it started from; that is a move, not an open.
-        if (!isDragging) onSelect(draft.id);
+        if (!isDragging) selectDestination(draft, onSelect);
       }}
     >
       <DraftRowContent draft={draft} dayId={dayId} platforms={platforms} />
@@ -206,7 +214,7 @@ const AttentionGroup = React.memo(function AttentionGroup({
       <ul aria-label={group.label} className="px-1">
         {group.items.map((item) => (
           <AttentionRow
-            key={item.draft.id}
+            key={destinationKey(item.draft)}
             draft={item.draft}
             dayId={item.dayId}
             groupKey={group.key}

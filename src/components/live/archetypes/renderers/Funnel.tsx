@@ -5,7 +5,8 @@
 // volume is lost (the read's `leakKey`) is named in words and marked.
 
 import { TrendingDown } from 'lucide-react';
-import { funnelStageElement, SelectableRow } from '@/components/live/ask';
+import { funnelStageElement } from '@/components/live/ask/elements';
+import { SelectableRow } from '@/components/live/ask/Selectable';
 import { cn } from '@/lib/utils';
 import { useArchetypeCopy, useArchetypeLocale } from '../copy';
 import { barPercent, maxMeasured } from '../format';
@@ -42,7 +43,7 @@ export function FunnelView({ module, data, size }: ArchetypeViewProps<'funnel'>)
                 <p
                   className={cn(
                     'flex items-center gap-1 pl-2 text-xs tabular-nums',
-                    leak ? 'font-medium text-red-700 dark:text-red-300' : 'text-muted-foreground',
+                    leak ? 'font-medium text-destructive-ink' : 'text-muted-foreground',
                   )}
                 >
                   {leak ? (

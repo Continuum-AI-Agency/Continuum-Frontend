@@ -82,13 +82,17 @@ describe('handleAuthCallbackRequest impersonation', () => {
     expect(marker?.path).toBe('/');
   });
 
-  it('does not set impersonation cookie for normal callbacks', async () => {
+  it('expires any earlier impersonation marker on a normal sign-in', async () => {
     const response = await handleAuthCallbackRequest(
       createRequest('https://app.trycontinuum.ai/auth/callback?code=test-code&next=/dashboard'),
     );
 
     expect(response.status).toBe(200);
-    expect(response.cookies.get('is_impersonating')).toBeUndefined();
+    expect(response.cookies.get('is_impersonating')).toMatchObject({
+      value: '',
+      path: '/',
+      expires: new Date(0),
+    });
   });
 
   it('falls back to dashboard when next points outside the app', async () => {

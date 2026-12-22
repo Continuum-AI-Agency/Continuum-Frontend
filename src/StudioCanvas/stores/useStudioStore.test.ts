@@ -8,6 +8,7 @@ import {
 } from '@continuum/contracts';
 import type { Connection, Edge } from '@xyflow/react';
 import type { StudioNode } from '../types';
+import { validateConnection } from '../utils/isValidConnection';
 import { useStudioStore } from './useStudioStore';
 
 describe('useStudioStore', () => {
@@ -515,7 +516,7 @@ describe('normalizeEdges legacy handle remapping', () => {
     useStudioStore.setState({ nodes: [], edges: [] });
   });
 
-  it('remaps legacy "text" targetHandle to "prompt" on nanoGen and keeps the edge', () => {
+  it('refuses a legacy "text" targetHandle on nanoGen — contracts has no such input', () => {
     const nodes: StudioNode[] = [
       { id: 'str1', position: { x: 0, y: 0 }, data: {}, type: 'string' },
       { id: 'nano1', position: { x: 0, y: 0 }, data: {}, type: 'nanoGen' },
@@ -534,12 +535,10 @@ describe('normalizeEdges legacy handle remapping', () => {
       },
     ]);
 
-    const edges = useStudioStore.getState().edges;
-    expect(edges).toHaveLength(1);
-    expect(edges[0].targetHandle).toBe('prompt');
+    expect(useStudioStore.getState().edges).toHaveLength(0);
   });
 
-  it('remaps legacy "text" targetHandle to "prompt-in" on videoGen and keeps the edge', () => {
+  it('refuses a legacy "text" targetHandle on videoGen — contracts has no such input', () => {
     const nodes: StudioNode[] = [
       { id: 'str1', position: { x: 0, y: 0 }, data: { model: 'veo-3.1-fast' }, type: 'string' },
       { id: 'vid1', position: { x: 0, y: 0 }, data: { model: 'veo-3.1-fast' }, type: 'videoGen' },
@@ -557,12 +556,10 @@ describe('normalizeEdges legacy handle remapping', () => {
       },
     ]);
 
-    const edges = useStudioStore.getState().edges;
-    expect(edges).toHaveLength(1);
-    expect(edges[0].targetHandle).toBe('prompt-in');
+    expect(useStudioStore.getState().edges).toHaveLength(0);
   });
 
-  it('remaps legacy "prompt" targetHandle to "prompt-in" on videoGen', () => {
+  it('re-seats a "prompt" edge on videoGen onto the "prompt-in" dot the node draws', () => {
     const nodes: StudioNode[] = [
       { id: 'str1', position: { x: 0, y: 0 }, data: {}, type: 'string' },
       { id: 'vid1', position: { x: 0, y: 0 }, data: { model: 'veo-3.1' }, type: 'videoGen' },
@@ -585,7 +582,7 @@ describe('normalizeEdges legacy handle remapping', () => {
     expect(edges[0].targetHandle).toBe('prompt-in');
   });
 
-  it('remaps legacy "ref-image" targetHandle to "ref-images" on videoGen', () => {
+  it('re-seats a "ref-image" edge on veo-3.1 onto the "ref-images" dot the node draws', () => {
     const nodes: StudioNode[] = [
       { id: 'img1', position: { x: 0, y: 0 }, data: {}, type: 'image' },
       { id: 'vid1', position: { x: 0, y: 0 }, data: { model: 'veo-3.1' }, type: 'videoGen' },
@@ -770,22 +767,11 @@ describe('video reference mode edge normalization', () => {
     ]);
   };
 
-  it('remaps a legacy frame-0 handle onto first-frame', () => {
+  it('refuses a legacy frame-N handle — contracts has no such input', () => {
     seed({ model: 'veo-3.1-fast', referenceMode: 'frames' });
     setEdge('frame-0');
 
-    const edges = useStudioStore.getState().edges;
-    expect(edges).toHaveLength(1);
-    expect(edges[0].targetHandle).toBe('first-frame');
-  });
-
-  it('remaps any higher legacy frame-N handle onto last-frame', () => {
-    seed({ model: 'veo-3.1-fast', referenceMode: 'frames' });
-    setEdge('frame-3');
-
-    const edges = useStudioStore.getState().edges;
-    expect(edges).toHaveLength(1);
-    expect(edges[0].targetHandle).toBe('last-frame');
+    expect(useStudioStore.getState().edges).toHaveLength(0);
   });
 
   it('keeps a first-frame edge on a frames-mode veo-3.1 node', () => {
@@ -889,9 +875,8 @@ describe('rendered image-reference handle survives normalization', () => {
 });
 
 // ---------------------------------------------------------------------------
-// apiRender variable handles — the vocabulary is an async template contract, so
-// at hydration the allowed set is UNKNOWN, not empty. These pin both halves: the
-// edge survives while the contract is unknowable, and faces the set once it isn't.
+// apiRender variable handles — the vocabulary is the template contract stamped on the
+// node. Without it contracts (and so the server) knows no variable-* input.
 // ---------------------------------------------------------------------------
 describe('normalizeEdges apiRender dynamic variable handles', () => {
   beforeEach(() => {
@@ -916,12 +901,10 @@ describe('normalizeEdges apiRender dynamic variable handles', () => {
     type: 'dataType',
   });
 
-  it('keeps a saved variable-* edge while the template contract is not loaded yet', () => {
-    // Exactly what a saved room hands hydration: no contract, no templateKey.
+  it('refuses a variable-* edge while the node carries no template contract', () => {
     const edges = hydrate({ label: 'API Render', variables: {} }, [wire('variable-image')]);
 
-    expect(edges).toHaveLength(1);
-    expect(edges[0].targetHandle).toBe('variable-image');
+    expect(edges).toHaveLength(0);
   });
 
   it('drops a variable-* edge once the contract is loaded and does not name it', () => {
@@ -937,6 +920,81 @@ describe('normalizeEdges apiRender dynamic variable handles', () => {
 
     expect(edges).toHaveLength(1);
     expect(edges[0].targetHandle).toBe('variable-hero_image');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The server's arbiter. The Backend judges every canvas edge with the contracts'
+// validateConnection (validateWorkflowGraph → validateGraphConnections), so the canvas
+// may refuse an edge on handle grounds only when that check does.
+// ---------------------------------------------------------------------------
+describe('normalizeEdges agrees with the contracts handle check', () => {
+  const HANDLE_REFUSALS = ['source_has_no_output', 'unknown_source_port', 'unknown_target_port'];
+  const nodes: StudioNode[] = [
+    { id: 'str', position: { x: 0, y: 0 }, data: {}, type: 'string' },
+    { id: 'img', position: { x: 0, y: 0 }, data: {}, type: 'image' },
+    { id: 'note', position: { x: 0, y: 0 }, data: {}, type: 'note' },
+    { id: 'nano', position: { x: 0, y: 0 }, data: {}, type: 'nanoGen' },
+    { id: 'cut', position: { x: 0, y: 0 }, data: {}, type: 'timelineEditor' },
+    { id: 'api', position: { x: 0, y: 0 }, data: {}, type: 'apiRender' },
+  ];
+  const edge = (
+    id: string,
+    source: string,
+    sourceHandle: string,
+    target: string,
+    targetHandle: string,
+  ): Edge => ({
+    id,
+    source,
+    sourceHandle,
+    target,
+    targetHandle,
+  });
+  const cases: Edge[] = [
+    edge('ok-prompt', 'str', 'text', 'nano', 'prompt'),
+    edge('ok-ref', 'img', 'image', 'nano', 'ref-image'),
+    edge('clip-slot', 'img', 'image', 'cut', 'clip-slot-1'),
+    edge('note-has-no-output', 'note', 'text', 'nano', 'prompt'),
+    edge('bad-source', 'str', 'image', 'nano', 'prompt'),
+    edge('bad-target', 'str', 'text', 'nano', 'nope'),
+    edge('legacy-text', 'str', 'text', 'nano', 'text'),
+    edge('api-without-contract', 'img', 'image', 'api', 'variable-hero'),
+  ];
+
+  beforeEach(() => {
+    useStudioStore.setState({ nodes, edges: [], deletedEdgeIds: [] });
+  });
+
+  for (const candidate of cases) {
+    const verdict = validateConnection(candidate, [], nodes);
+    const refused = HANDLE_REFUSALS.includes(verdict.code);
+    it(`${refused ? 'drops' : 'keeps'} ${candidate.id} (${verdict.code})`, () => {
+      useStudioStore.getState().setEdges([candidate]);
+      expect(useStudioStore.getState().edges.map((kept) => kept.id)).toEqual(
+        refused ? [] : [candidate.id],
+      );
+    });
+  }
+
+  it('names the refused edge in a console warning', () => {
+    const warnings: unknown[][] = [];
+    const original = console.warn;
+    console.warn = (...args: unknown[]) => warnings.push(args);
+    try {
+      useStudioStore.getState().setEdges([edge('e-refused', 'str', 'text', 'nano', 'nope')]);
+    } finally {
+      console.warn = original;
+    }
+    expect(warnings.some((args) => String(args[0]).includes('e-refused'))).toBe(true);
+  });
+
+  // A refusal is the canvas declining to draw an edge, not the person deleting it: the
+  // save sends deleted_edge_ids as tombstones, so one there would delete it for everyone.
+  it('never records a refused edge as deleted', () => {
+    useStudioStore.getState().setEdges(cases);
+    useStudioStore.getState().setNodes(nodes);
+    expect(useStudioStore.getState().getDeletedEdgeIds()).toEqual([]);
   });
 });
 
@@ -998,5 +1056,170 @@ describe('duplicateNode carries the inputs', () => {
     const intoOriginal = useStudioStore.getState().edges.filter((edge) => edge.target === 'stack');
     expect(intoOriginal).toHaveLength(1);
     expect(intoOriginal[0].source).toBe('src-a');
+  });
+});
+
+describe('normalizeEdges scales with the edge count', () => {
+  // 10,000 limited ref-image edges across 5,000 nanoGen targets. The old pass re-counted
+  // every accepted edge for each new one (O(E²), ~seconds here); a per-handle tally is
+  // linear and lands in milliseconds.
+  it('normalizes 10,000 pooled edges in well under a second', () => {
+    const nodes: StudioNode[] = [{ id: 'img', position: { x: 0, y: 0 }, data: {}, type: 'image' }];
+    const edges: Edge[] = [];
+    for (let i = 0; i < 5000; i++) {
+      nodes.push({ id: `nano${i}`, position: { x: 0, y: 0 }, data: {}, type: 'nanoGen' });
+      for (let j = 0; j < 2; j++) {
+        edges.push({
+          id: `e${i}-${j}`,
+          source: 'img',
+          sourceHandle: 'image',
+          target: `nano${i}`,
+          targetHandle: 'ref-image',
+        });
+      }
+    }
+    useStudioStore.setState({ nodes, edges: [] });
+
+    const started = performance.now();
+    useStudioStore.getState().setEdges(edges);
+    const elapsed = performance.now() - started;
+
+    expect(useStudioStore.getState().edges).toHaveLength(10_000);
+    expect(elapsed).toBeLessThan(300);
+  });
+
+  it('still caps a pooled handle at its limit', () => {
+    const nodes: StudioNode[] = [
+      { id: 'nano', position: { x: 0, y: 0 }, data: {}, type: 'nanoGen' },
+      { id: 'img', position: { x: 0, y: 0 }, data: {}, type: 'image' },
+    ];
+    const edges: Edge[] = Array.from({ length: 20 }, (_, i) => ({
+      id: `e${i}`,
+      source: 'img',
+      sourceHandle: 'image',
+      target: 'nano',
+      targetHandle: i % 2 === 0 ? 'ref-image' : 'ref-images',
+    }));
+    useStudioStore.setState({ nodes, edges: [] });
+    useStudioStore.getState().setEdges(edges);
+    expect(useStudioStore.getState().edges).toHaveLength(14);
+  });
+});
+
+describe('an agent turn undoes as one step', () => {
+  const node = (id: string): StudioNode => ({
+    id,
+    position: { x: 0, y: 0 },
+    data: { label: id },
+    type: 'default',
+  });
+
+  beforeEach(() => {
+    useStudioStore.setState({
+      nodes: [node('before')],
+      edges: [],
+      history: { past: [], future: [] },
+      undoGroup: null,
+    });
+  });
+
+  // What the composer does per patch frame: record the group, then apply the graph.
+  const applyAgentPatch = (nodes: StudioNode[]) => {
+    const store = useStudioStore.getState();
+    store.recordUndoGroup();
+    store.setNodes(nodes);
+  };
+
+  it('restores the pre-turn graph in one undo, however many patches the turn streamed', () => {
+    useStudioStore.getState().beginUndoGroup();
+    applyAgentPatch([node('before'), node('a')]);
+    applyAgentPatch([node('before'), node('a'), node('b')]);
+    applyAgentPatch([node('b')]);
+
+    expect(useStudioStore.getState().history.past).toHaveLength(1);
+    useStudioStore.getState().undo();
+    expect(useStudioStore.getState().nodes.map((n) => n.id)).toEqual(['before']);
+  });
+
+  it('keeps the graph from before the turn even when Realtime applied an edit first', () => {
+    useStudioStore.getState().beginUndoGroup();
+    // The row broadcast can beat the stream's patch frame; neither may move the checkpoint.
+    useStudioStore.getState().setNodes([node('before'), node('a')]);
+    applyAgentPatch([node('before'), node('a')]);
+
+    useStudioStore.getState().undo();
+    expect(useStudioStore.getState().nodes.map((n) => n.id)).toEqual(['before']);
+  });
+
+  it('adds no history for a turn that changed nothing', () => {
+    useStudioStore.getState().beginUndoGroup();
+    expect(useStudioStore.getState().history.past).toHaveLength(0);
+  });
+
+  it('opens a fresh group per turn, so two turns are two steps', () => {
+    useStudioStore.getState().beginUndoGroup();
+    applyAgentPatch([node('a')]);
+    useStudioStore.getState().beginUndoGroup();
+    applyAgentPatch([node('b')]);
+
+    useStudioStore.getState().undo();
+    expect(useStudioStore.getState().nodes.map((n) => n.id)).toEqual(['a']);
+    useStudioStore.getState().undo();
+    expect(useStudioStore.getState().nodes.map((n) => n.id)).toEqual(['before']);
+  });
+
+  it('records nothing outside a turn', () => {
+    applyAgentPatch([node('a')]);
+    expect(useStudioStore.getState().history.past).toHaveLength(0);
+  });
+});
+
+describe('undo and redo round-trip (plan 037)', () => {
+  const node = (id: string, label = id): StudioNode => ({
+    id,
+    position: { x: 0, y: 0 },
+    data: { label },
+    type: 'default',
+  });
+
+  beforeEach(() => {
+    useStudioStore.setState({
+      nodes: [],
+      edges: [],
+      history: { past: [], future: [] },
+      undoGroup: null,
+    });
+  });
+
+  const edit = (apply: () => void) => {
+    useStudioStore.getState().takeSnapshot();
+    apply();
+  };
+
+  it('undo restores the snapshot before an edit and redo re-applies it', () => {
+    edit(() => useStudioStore.getState().setNodes([node('a')]));
+    edit(() => useStudioStore.getState().updateNodeData('a', { label: 'changed' }));
+    const changed = useStudioStore.getState().nodes;
+
+    useStudioStore.getState().undo();
+    expect(useStudioStore.getState().nodes).toEqual([node('a')]);
+    useStudioStore.getState().redo();
+    expect(useStudioStore.getState().nodes).toEqual(changed);
+  });
+
+  it('undo with no history and redo with no future change nothing', () => {
+    useStudioStore.setState({ nodes: [node('a')] });
+    const before = useStudioStore.getState().nodes;
+    useStudioStore.getState().undo();
+    useStudioStore.getState().redo();
+    expect(useStudioStore.getState().nodes).toBe(before);
+  });
+
+  it('a new edit after an undo clears the redo stack', () => {
+    edit(() => useStudioStore.getState().setNodes([node('a')]));
+    useStudioStore.getState().undo();
+    expect(useStudioStore.getState().history.future).toHaveLength(1);
+    edit(() => useStudioStore.getState().setNodes([node('b')]));
+    expect(useStudioStore.getState().history.future).toHaveLength(0);
   });
 });

@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 
-// `executeWorkflow` reaches the network and the whole graph; the node's contract here is
-// which CONTROLS it offers, so the run is stubbed at the module boundary.
-const executeWorkflowMock = mock(() => Promise.resolve(undefined as unknown));
-mock.module('../utils/executeWorkflow', () => ({ executeWorkflow: executeWorkflowMock }));
+// The server run reaches the network; the node's contract here is which CONTROLS it
+// offers and which node a press runs, so the run is stubbed at the module boundary. The
+// copy is taken BEFORE the mock: bun re-points an imported namespace at the mock.
+const startRunMock = mock(async (_options: { nodeIds?: string[] }) => null);
+const actualRunHooks = { ...(await import('../hooks/useCanvasRun')) };
+mock.module('../hooks/useCanvasRun', () => ({
+  ...actualRunHooks,
+  useCanvasRun: () => ({ run: null, start: startRunMock, cancel: async () => {} }),
+}));
 
 import { ReactFlowProvider } from '@xyflow/react';
 import {
@@ -21,10 +26,17 @@ const NODE_ID = 'frames-1';
 
 const updateNodeData = mock();
 
-function renderNode(data: Partial<FrameExtractNodeData> = {}) {
+function renderNode(data: Partial<FrameExtractNodeData> = {}, { wired = false } = {}) {
+  const clipEdge = { id: 'clip-edge', source: 'clip', target: NODE_ID, targetHandle: 'video' };
   return render(
     <ToastProvider>
-      <ReactFlowProvider>
+      <ReactFlowProvider
+        initialNodes={[
+          { id: 'clip', position: { x: 0, y: 0 }, data: {} },
+          { id: NODE_ID, position: { x: 0, y: 0 }, data: {} },
+        ]}
+        initialEdges={wired ? [clipEdge] : []}
+      >
         <FrameExtractBlock
           id={NODE_ID}
           type="frameExtract"
@@ -48,10 +60,16 @@ describe('FrameExtractBlock', () => {
   beforeEach(() => {
     useStudioStore.setState({ nodes: [], edges: [], brandId: 'brand-1', updateNodeData });
     updateNodeData.mockClear();
-    executeWorkflowMock.mockClear();
+    startRunMock.mockClear();
   });
 
-  afterEach(cleanup);
+  // The store is one module for the whole bun process: hand the real action back, or
+  // every later test file writes node data into this mock.
+  const realUpdateNodeData = useStudioStore.getState().updateNodeData;
+  afterEach(() => {
+    cleanup();
+    useStudioStore.setState({ updateNodeData: realUpdateNodeData });
+  });
 
   it('draws a video input and an image output', () => {
     const { container } = renderNode();
@@ -69,6 +87,14 @@ describe('FrameExtractBlock', () => {
     renderNode();
     expect(screen.getByText('Connect a video')).toBeDefined();
     expect(screen.getByRole('button', { name: /Extract/ }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('runs exactly this node on the server when Extract is pressed', () => {
+    renderNode({}, { wired: true });
+
+    fireEvent.click(screen.getByRole('button', { name: /Extract/ }));
+
+    expect(startRunMock).toHaveBeenCalledWith({ nodeIds: [NODE_ID] });
   });
 
   // The gate #292 is about, on the node that already gets it right: `Sec` is meaningless

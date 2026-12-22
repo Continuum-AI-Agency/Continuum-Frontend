@@ -25,7 +25,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { memo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   ContextMenu,
@@ -53,6 +53,7 @@ import {
 } from '@/components/video-studio/motion/TransitionSeam';
 import { VIDEO_STUDIO_ASSET_DRAG_TYPE } from '@/components/video-studio/types';
 import { cn } from '@/lib/utils';
+import { frameSample } from '../../../utils/frameSample';
 import { orderedVideoClips } from '../editorProjectV2AssemblyModel';
 import { snapSec } from '../snapping';
 import { TIMELINE_SHORTCUT_KEYS as KEYS, type TimelineShortcut } from '../useTimelineKeymap';
@@ -263,18 +264,42 @@ export const EditTimeline = memo(function EditTimeline({
     setDrag(next);
   };
 
-  const timeAt = (clientX: number): number => {
-    const left = lanesRef.current?.getBoundingClientRect().left ?? 0;
-    return Math.max(0, (clientX - left) / pxPerSec);
-  };
+  const timeAt = useCallback(
+    (clientX: number): number => {
+      const left = lanesRef.current?.getBoundingClientRect().left ?? 0;
+      return Math.max(0, (clientX - left) / pxPerSec);
+    },
+    [pxPerSec],
+  );
   const laneAt = (clientX: number, clientY: number): string | undefined =>
     document
       .elementsFromPoint(clientX, clientY)
       .map((element) => (element as HTMLElement).closest?.('[data-lane-id]'))
       .find(Boolean)
       ?.getAttribute('data-lane-id') ?? undefined;
-  const snap = (sec: number, exclude: readonly string[]): number =>
-    snapping ? snapSec(sec, snapTimes(project, store.getSec(), exclude), pxPerSec) : sec;
+  const snap = useCallback(
+    (sec: number, exclude: readonly string[]): number =>
+      snapping ? snapSec(sec, snapTimes(project, store.getSec(), exclude), pxPerSec) : sec,
+    [project, store, snapping, pxPerSec],
+  );
+
+  // Keep the initial click immediate. During capture do one layout read,
+  // snap calculation and decoder seek for the most recent pointer sample.
+  const scrub = useMemo(
+    () => frameSample<number>((clientX) => onSeek(snap(timeAt(clientX), []))),
+    [onSeek, snap, timeAt],
+  );
+  useEffect(() => scrub.cancel, [scrub]);
+  useEffect(() => () => store.setScrubbing(false), [store]);
+  const cancelDrag = (event: React.PointerEvent) => {
+    const current = dragRef.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    if (current.mode === 'scrub') {
+      scrub.cancel();
+      store.setScrubbing(false);
+    }
+    setDragState(null);
+  };
 
   const beginClip = (
     event: React.PointerEvent,
@@ -320,7 +345,7 @@ export const EditTimeline = memo(function EditTimeline({
     const current = dragRef.current;
     if (!current || event.pointerId !== current.pointerId) return;
     if (current.mode === 'scrub') {
-      onSeek(snap(timeAt(event.clientX), []));
+      scrub.push(event.clientX);
       return;
     }
     if (current.mode === 'marquee') {
@@ -362,7 +387,11 @@ export const EditTimeline = memo(function EditTimeline({
     if (!current || event.pointerId !== current.pointerId) return;
     setDragState(null);
     lanesRef.current?.releasePointerCapture(event.pointerId);
-    if (current.mode === 'scrub') return;
+    if (current.mode === 'scrub') {
+      scrub.flush();
+      store.setScrubbing(false);
+      return;
+    }
     if (current.mode === 'marquee') {
       const width = Math.abs(current.x1 - current.x0);
       const height = Math.abs(current.y1 - current.y0);
@@ -446,37 +475,40 @@ export const EditTimeline = memo(function EditTimeline({
       <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border/60 px-2 py-1.5">
         <ShortcutTooltip label={translateUi('split_at_playhead_c4a4b9c3')} shortcut="split">
           <Button
-            size="icon"
+            size="sm"
             variant="ghost"
-            className="size-7"
+            className="h-7 gap-1 px-2 text-xs max-xl:size-7 max-xl:p-0"
             aria-label={translateUi('split_at_playhead_c4a4b9c3')}
             onClick={() => onShortcut('split')}
           >
             <Scissors className="size-3.5" />
+            <span className="max-xl:sr-only">{translateUi('split_32afaa78')}</span>
           </Button>
         </ShortcutTooltip>
         <ShortcutTooltip label={translateUi('duplicate_02cdaabf')} shortcut="duplicate">
           <Button
-            size="icon"
+            size="sm"
             variant="ghost"
-            className="size-7"
+            className="h-7 gap-1 px-2 text-xs max-xl:size-7 max-xl:p-0"
             aria-label={translateUi('duplicate_selection_907adf3e')}
             disabled={selection.length === 0}
             onClick={() => onShortcut('duplicate')}
           >
             <Copy className="size-3.5" />
+            <span className="max-xl:sr-only">{translateUi('duplicate_02cdaabf')}</span>
           </Button>
         </ShortcutTooltip>
         <ShortcutTooltip label={translateUi('ripple_delete_c897c443')} shortcut="rippleDelete">
           <Button
-            size="icon"
+            size="sm"
             variant="ghost"
-            className="size-7"
+            className="h-7 gap-1 px-2 text-xs max-xl:size-7 max-xl:p-0"
             aria-label={translateUi('ripple_delete_selection_8af78f4f')}
             disabled={selection.length === 0}
             onClick={() => onShortcut('rippleDelete')}
           >
             <Trash2 className="size-3.5" />
+            <span className="max-xl:sr-only">{translateUi('ripple_delete_c897c443')}</span>
           </Button>
         </ShortcutTooltip>
         <ShortcutTooltip
@@ -485,14 +517,15 @@ export const EditTimeline = memo(function EditTimeline({
           }
         >
           <Button
-            size="icon"
+            size="sm"
             variant={snapping ? 'secondary' : 'ghost'}
-            className="size-7"
+            className="h-7 gap-1 px-2 text-xs max-xl:size-7 max-xl:p-0"
             aria-label={translateUi('toggle_snapping_13c56171')}
             aria-pressed={snapping}
             onClick={() => setSnapping((value) => !value)}
           >
             <Magnet className="size-3.5" />
+            <span className="max-xl:sr-only">{translateUi('snap_98df9a59')}</span>
           </Button>
         </ShortcutTooltip>
         <DropdownMenu>
@@ -582,6 +615,7 @@ export const EditTimeline = memo(function EditTimeline({
                 if (event.button !== 0 || !event.currentTarget.contains(event.target as Node))
                   return;
                 lanesRef.current?.setPointerCapture(event.pointerId);
+                store.setScrubbing(true);
                 setDragState({ mode: 'scrub', pointerId: event.pointerId });
                 onSeek(snap(timeAt(event.clientX), []));
               }}
@@ -720,7 +754,8 @@ export const EditTimeline = memo(function EditTimeline({
               }}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
-              onPointerCancel={() => setDragState(null)}
+              onPointerCancel={cancelDrag}
+              onLostPointerCapture={cancelDrag}
             >
               {lanes.length === 0 ? (
                 <div className="flex h-40 items-center justify-center text-xs text-muted-foreground">

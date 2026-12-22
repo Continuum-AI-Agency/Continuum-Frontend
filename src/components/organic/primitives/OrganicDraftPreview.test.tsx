@@ -88,6 +88,7 @@ const httpRequest = mock((opts: HttpOptions) => {
 mock.module('@/lib/api/http', () => ({ request: httpRequest, http: { request: httpRequest } }));
 
 const publishMock = mock();
+let publishOutcomeUnknown = false;
 mock.module('@/components/organic/hooks/usePublishDraft', () => ({
   usePublishDraft: mock(() => ({
     publish: publishMock,
@@ -95,6 +96,7 @@ mock.module('@/components/organic/hooks/usePublishDraft', () => ({
     stage: null,
     pollingAttempt: 0,
     tokenExpired: false,
+    outcomeUnknown: publishOutcomeUnknown,
   })),
 }));
 
@@ -550,11 +552,11 @@ describe('OrganicDraftPreview — media state', () => {
     // The media zone is live without an edit mode: the storyboard and its next step show.
     expect(screen.getAllByText('Blueprint ready').length).toBeGreaterThan(0);
     expect(screen.getByAltText('Test post — storyboard frame 1')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Generate final media' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create in Canvas' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Use your own creative' })).toBeTruthy();
   });
 
-  it('offers Generate media and Enrich in the empty media zone after a text preview revision', () => {
+  it('offers only Create in Canvas in the empty media zone after a text preview revision', () => {
     render(
       <OrganicDraftPreview
         draft={baseDraft({
@@ -564,14 +566,14 @@ describe('OrganicDraftPreview — media state', () => {
         brandProfileId="brand-1"
       />,
     );
-    expect(screen.getByRole('button', { name: 'Generate media' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Enrich (sketch first)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create in Canvas' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Enrich (sketch first)' })).toBeNull();
   });
 
   it('offers no stage actions in the empty media zone for a draft without a persisted backend id', () => {
     render(<OrganicDraftPreview draft={baseDraft()} brandProfileId="brand-1" />);
     expect(screen.getByTestId('drop-zone')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Generate media' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create in Canvas' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Enrich (sketch first)' })).toBeNull();
   });
 
@@ -916,18 +918,94 @@ describe('OrganicDraftPreview — readiness and the primary action', () => {
     expect(menuProps.onMoveBackToDraft).toBeDefined();
   });
 
+  it('shows the previous time as informational and requires a new one after cancellation', () => {
+    const onApprove = mock();
+    render(
+      <OrganicDraftPreview
+        draft={baseDraft({ needsScheduleTime: true, publishingAssets: [image()] })}
+        brandProfileId="brand-1"
+        onApprove={onApprove}
+      />,
+    );
+    expect(screen.getByText(/Choose a new time and approve the post again/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Approve & schedule/ }));
+    expect(onApprove).not.toHaveBeenCalled();
+  });
+  it('offers cancellation for a failed publish so it cannot resume on reconnect', () => {
+    render(
+      <OrganicDraftPreview
+        draft={baseDraft({ status: 'failed', publishError: 'expired' })}
+        brandProfileId="brand-1"
+      />,
+    );
+    expect(menuProps.onMoveBackToDraft).toBeDefined();
+  });
   // Gating #12: a published post offers neither approve nor publish.
   it('shows a published post as published, with nothing to approve or publish', () => {
     const { container } = render(
       <OrganicDraftPreview
-        draft={baseDraft({ status: 'published', publishingAssets: [image()] })}
+        draft={baseDraft({
+          status: 'published',
+          platform_post_id: 'ig-post-1',
+          publishingAssets: [image()],
+        })}
         brandProfileId="brand-1"
         onApprove={mock()}
       />,
     );
-    expect(container.querySelector('[data-review-status="published"]')).toBeTruthy();
+    const status = container.querySelector('[data-review-status="published"]');
+    expect(status?.textContent).toContain('Published to Instagram');
+    expect(screen.getByRole('link', { name: 'View on Instagram' }).getAttribute('href')).toBe(
+      'https://www.instagram.com/p/ig-post-1/',
+    );
     expect(screen.queryByRole('button', { name: /Approve/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Publish now' })).toBeNull();
+  });
+
+  // `published` with no provider post id is the publisher's claim before (or without) the
+  // platform's receipt. It is never shown as delivered, and Publish now stays away so the
+  // customer is not invited to post it twice.
+  it('shows a published row with no provider post id as sent, not confirmed', () => {
+    const { container } = render(
+      <OrganicDraftPreview
+        draft={baseDraft({
+          status: 'published',
+          platform_post_id: null,
+          publishingAssets: [image()],
+        })}
+        brandProfileId="brand-1"
+        onApprove={mock()}
+      />,
+    );
+    expect(container.querySelector('[data-review-status="published"]')).toBeNull();
+    const status = container.querySelector('[data-review-status="unconfirmed"]');
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.textContent).toContain('Sent, not confirmed');
+    expect(status?.textContent).toContain(
+      'Instagram has not confirmed the post yet. Do not publish it again',
+    );
+    expect(screen.queryByRole('link', { name: /View on/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Publish now' })).toBeNull();
+  });
+
+  // The toast fades; an outcome nobody could confirm stays in the review footer.
+  it('keeps an unknown publish outcome in view until the next attempt', () => {
+    publishOutcomeUnknown = true;
+    try {
+      const { container } = render(
+        <OrganicDraftPreview
+          draft={baseDraft({ publishingAssets: [image()] })}
+          brandProfileId="brand-1"
+          onApprove={mock()}
+        />,
+      );
+      const alert = container.querySelector('[data-review-alert="publish-outcome-unknown"]');
+      expect(alert?.getAttribute('role')).toBe('status');
+      expect(alert?.textContent).toContain('Publishing status unknown');
+      expect(alert?.textContent).toContain('Check the post before publishing again.');
+    } finally {
+      publishOutcomeUnknown = false;
+    }
   });
 
   // Gating #11: Publish now is the gated secondary, never an ungated menu item. It stays in view
@@ -1006,6 +1084,33 @@ describe('OrganicDraftPreview — the publish plan', () => {
     wire: null,
   });
 
+  it('shows TikTok caption and account-day warnings even with publish options closed', async () => {
+    dryRunResponse = {
+      ...dryRun([account], 'acct-1'),
+      warnings: [
+        { reason: 'tiktok_repeated_video', fix: 'media', message: 'video' },
+        { reason: 'tiktok_same_account_day', fix: 'options', message: 'duplicate' },
+      ],
+    };
+    const { container } = render(
+      <OrganicDraftPreview
+        draft={baseDraft({
+          backendDraftId: 'be-tt-advice',
+          targetAccountId: 'acct-1',
+          platforms: ['tiktok'],
+          format: 'Reel',
+          captionPreview: 'WhatsApp +57 311 222 3333',
+        })}
+      />,
+    );
+    await waitFor(() =>
+      expect(container.querySelectorAll('[data-tiktok-warning]')).toHaveLength(3),
+    );
+    expect(container.textContent).toContain('already posted');
+    expect(container.textContent).toContain('another post');
+    expect(container.textContent).toContain('phone numbers');
+  });
+
   // Gating #10: the account is known before the click, not discovered by a failed publish.
   it('names the real account handle the post goes out as', async () => {
     dryRunResponse = dryRun([account], 'acct-1');
@@ -1039,6 +1144,40 @@ describe('OrganicDraftPreview — the publish plan', () => {
     );
     await waitFor(() => expect(screen.getByText('No account connected')).toBeTruthy());
     expect(container.querySelector('[data-readiness-fix="account"]')).toBeTruthy();
+  });
+
+  it('checks the new account only after the optimistic selection has been saved', async () => {
+    const draft = baseDraft({
+      backendDraftId: 'be-pending-pick',
+      targetAccountId: 'foreign',
+      publishingAssets: [image()],
+    });
+    const preview = (row: OrganicCalendarDraft) => (
+      <OrganicDraftPreview draft={row} brandProfileId="brand-1" onApprove={mock()} />
+    );
+    const reads = () =>
+      httpCalls.filter((call) => call.path.includes('/be-pending-pick/publish-plan'));
+    dryRunResponse = dryRun([account], 'foreign');
+    const { container, rerender } = render(preview(draft));
+    await waitFor(() =>
+      expect(container.querySelector('[data-readiness-fix="account"]')).toBeTruthy(),
+    );
+
+    const picked = { ...draft, targetAccountId: account.id };
+    calendarStoreState.pendingDraftEdits = { [draft.id]: { fields: ['account'] } };
+    try {
+      rerender(preview(picked));
+      expect(reads()).toHaveLength(1);
+    } finally {
+      calendarStoreState.pendingDraftEdits = {};
+    }
+    dryRunResponse = dryRun([account], account.id);
+    rerender(preview({ ...picked, updatedAt: 'T1' }));
+    await waitFor(() => expect(reads()).toHaveLength(2));
+    await waitFor(() =>
+      expect(container.querySelector('[data-review-account]')?.textContent).toBe('@pinkelephant'),
+    );
+    expect(container.querySelector('[data-readiness-fix="account"]')).toBeNull();
   });
 
   it('asks again on return from connecting an account, and the blocker clears', async () => {
@@ -1380,6 +1519,17 @@ describe('OrganicDraftPreview — multi-platform frame selector', () => {
     cleanup();
     resetEditingDraftId();
     (calendarStoreState.updateDraft as ReturnType<typeof mock>).mockClear();
+  });
+
+  it('opens the requested destination and follows another click on the same group', () => {
+    const draft = multiPlatformDraft();
+    const { rerender } = render(
+      <OrganicDraftPreview draft={draft} frameRequest={{ platform: 'linkedin' }} />,
+    );
+    expect(screen.getByLabelText('Edit LinkedIn post copy')).toBeTruthy();
+    rerender(<OrganicDraftPreview draft={draft} frameRequest={{ platform: 'instagram' }} />);
+    expect(screen.getByLabelText('Edit Instagram caption')).toBeTruthy();
+    expect(calendarStoreState.updateDraft as ReturnType<typeof mock>).not.toHaveBeenCalled();
   });
 
   it('renders no frame switcher for a single-platform draft', () => {

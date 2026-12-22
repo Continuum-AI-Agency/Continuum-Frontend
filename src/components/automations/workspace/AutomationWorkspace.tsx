@@ -6,6 +6,7 @@ import {
   type AutomationWorkflowDefinition,
   type AutomationWorkflowNode,
   type AutomationWorkflowValidation,
+  requiresOrganicCanvasReview,
   type TestAutomationWorkflowResponse,
   validateAutomationWorkflow,
 } from '@continuum/contracts';
@@ -1413,6 +1414,10 @@ function Workspace({ automation: initialAutomation }: { automation: Automation }
                       inspector={
                         <WorkflowInspector
                           selected={selected}
+                          organicReview={requiresOrganicCanvasReview(
+                            automation.agent,
+                            definition?.nodes ?? [],
+                          )}
                           brandId={automation.brandId}
                           locked={locked}
                           validation={validation}

@@ -1,6 +1,13 @@
 import { DESIGN_SECTIONS } from '../design-system/sections';
 import { ACTION_DEFS, ACTION_IDS, type ActionDef, type ActionId } from './action-registry';
 import { BATCH_COMBINE_MODES, BATCH_ITEM_KINDS } from './batch-node';
+import {
+  DIRECTION_MAX_SHOT_SEC,
+  DIRECTION_MAX_SHOTS,
+  DIRECTION_MAX_TOTAL_SEC,
+  DIRECTION_MIN_SHOT_SEC,
+  DIRECTION_OUTPUT_FPS,
+} from './direction';
 import { designRefModeSchema } from './design-grounding';
 import { IMAGE_EXPORT_FORMATS, VIDEO_EXPORT_FORMATS } from './export-formats';
 import {
@@ -10,6 +17,7 @@ import {
   PICKABLE_IMAGE_GENERATOR_MODELS,
   supportsImageSize,
 } from './image-size';
+import { isModelSelectable } from './model-catalog';
 import { STUDIO_NODE_REGISTRY } from './node-registry';
 import { SHADER_PRESET_IDS } from './shader-stack';
 import { workflowEditOpSchema } from './workflow-builder';
@@ -19,13 +27,17 @@ import {
   getAllowedSourceHandles,
   getAllowedTargetHandles,
   getTargetHandleConnectionLimit,
+  getVideoGeneratorDurations,
   getVideoGeneratorReferenceModes,
+  getVideoGeneratorResolutions,
   getVideoGeneratorTargetHandles,
   STUDIO_NODE_TYPES,
   type StudioNodeType,
   type TimelineItemSpec,
   VIDEO_GENERATOR_MODEL_LABELS,
   VIDEO_GENERATOR_MODELS,
+  VIDEO_MODEL_INFO,
+  type VideoGeneratorModel,
 } from './workflow-graph';
 import { AGENT_FIELD_WHITELIST } from './workflow-projection';
 
@@ -70,6 +82,13 @@ const formatHandle = (type: StudioNodeType, handle: string): string => {
 export const ELEMENT_NODE_ELEMENT_ID_HINT =
   'a saved element id from the list_elements tool — never invent one';
 
+/** "model a|b; model c|d" over every video model a person can pick. */
+function describePerVideoModel(valuesOf: (model: VideoGeneratorModel) => string): string {
+  return VIDEO_GENERATOR_MODELS.filter((model) => isModelSelectable(VIDEO_MODEL_INFO[model].status))
+    .map((model) => `${model} ${valuesOf(model)}`)
+    .join('; ');
+}
+
 const CONFIG_FIELD_HINTS: Record<string, string> = {
   imageSize: `${IMAGE_SIZES.join('|')} — MODEL-DEPENDENT, see below`,
   aspectRatio: '16:9, 9:16, 1:1, …',
@@ -77,9 +96,8 @@ const CONFIG_FIELD_HINTS: Record<string, string> = {
   // render to 8 seconds. Wire ANYTHING into a Veo node's ref-image or first/last-frame
   // handle and 4 and 6 stop being legal — the request is refused at the schema, not
   // silently rounded. 4 and 6 are for a prompt-only clip.
-  durationSeconds:
-    '4|6|8 — Veo: 8 ONLY once a reference image or a first/last frame is wired; 4|6 are prompt-only',
-  resolution: '720p|1080p',
+  durationSeconds: `MODEL-DEPENDENT: ${describePerVideoModel((model) => getVideoGeneratorDurations(model).join('|'))}. Omni 30 is one 15 s generation extended twice. Veo: 8 ONLY once a reference image or a first/last frame is wired, or above 720p; 4|6 are prompt-only at 720p`,
+  resolution: `MODEL-DEPENDENT: ${describePerVideoModel((model) => getVideoGeneratorResolutions(model).join('|').replace('4k', '4K'))}`,
   outputFormat: 'mp4',
   items: 'READ-ONLY here — place clips with the set_timeline op, never update_node',
   referenceMode:
@@ -96,6 +114,8 @@ const CONFIG_FIELD_HINTS: Record<string, string> = {
   'designRef.mode': designRefModeSchema.options.join('|'),
   'export.format': `${IMAGE_EXPORT_FORMATS.join('|')} for a still, ${VIDEO_EXPORT_FORMATS.join('|')} for a clip — ids are case-exact`,
   'element.elementId': ELEMENT_NODE_ELEMENT_ID_HINT,
+  'direction.sequence': `[{id, durationSec, prompt} | {id, durationSec, assetId, inSec?}] in play order — ids ${'`'}a-z0-9-${'`'} and unique, durationSec ${DIRECTION_MIN_SHOT_SEC}–${DIRECTION_MAX_SHOT_SEC} (cut on a ${DIRECTION_OUTPUT_FPS} fps grid), ≤${DIRECTION_MAX_SHOTS} shots and ≤${DIRECTION_MAX_TOTAL_SEC} s in all. Write the WHOLE array; an invalid one is refused naming the shot. A generated shot cannot outrun its wired generator's longest render (Veo 8 s, Omni 30 s). Optional per shot: transition {type: crossDissolve|fade|dipWhite, durationSec ≤ half of each shot it joins} INTO it; crossDissolve overlaps and shortens the cut`,
+  'sequence.sequenceDurationSec': 'READ-ONLY — the length the last run cut',
 };
 
 const formatConfigField = (type: StudioNodeType, field: string): string => {
@@ -226,8 +246,15 @@ const RETIRED_IMAGE_GENERATOR_MODELS = IMAGE_GENERATOR_MODELS.filter(
   (model) => !PICKABLE_IMAGE_GENERATOR_MODELS.includes(model),
 );
 
+// The canvas greys these out (VIDEO_MODEL_INFO); the agent is held to the same list.
+const isPickableVideoModel = (model: (typeof VIDEO_GENERATOR_MODELS)[number]) =>
+  isModelSelectable(VIDEO_MODEL_INFO[model].status);
+const UNAVAILABLE_VIDEO_GENERATOR_MODELS = VIDEO_GENERATOR_MODELS.filter(
+  (model) => !isPickableVideoModel(model),
+);
+
 function describeVideoModels(): string {
-  const rows = VIDEO_GENERATOR_MODELS.flatMap((model) => {
+  const rows = VIDEO_GENERATOR_MODELS.filter(isPickableVideoModel).flatMap((model) => {
     const modes = getVideoGeneratorReferenceModes(model);
     return modes.map((mode) => {
       const handles = getVideoGeneratorTargetHandles(model, mode);
@@ -247,6 +274,11 @@ function describeVideoModels(): string {
     'pixverse-v6 are the mirror image: they REQUIRE a reference image and will not render',
     'from a prompt alone:',
     ...rows,
+    ...(UNAVAILABLE_VIDEO_GENERATOR_MODELS.length > 0
+      ? [
+          `Unavailable right now, do NOT pick: ${UNAVAILABLE_VIDEO_GENERATOR_MODELS.join(', ')}. A saved node may still carry one; it will not render until the model returns.`,
+        ]
+      : []),
     '',
     `IMAGE GENERATOR MODELS — the ONLY values a nanoGen \`data.model\` accepts: ${PICKABLE_IMAGE_GENERATOR_MODELS.join(', ')}.`,
     ...(RETIRED_IMAGE_GENERATOR_MODELS.length > 0

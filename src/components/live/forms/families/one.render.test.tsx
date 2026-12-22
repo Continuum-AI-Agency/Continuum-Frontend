@@ -172,4 +172,20 @@ describe('trio and figure-grid', () => {
     draws('trio', figures(3));
     draws('figure-grid', figures(6));
   });
+  it('writes a verdict change in the ink step, which holds 4.5:1 on the light card', () => {
+    const shape = figures(3);
+    shape.figures[0] = {
+      ...shape.figures[0],
+      delta: { value: 12, kind: 'percent', direction: 'up', good: true },
+    } as LiveFigure;
+    const { Chart } = form('trio');
+    const { container } = render(<Chart locale="es" shape={shape} size="L" />);
+    const inks = [...container.querySelectorAll<HTMLElement>('span[style]')]
+      .map((span) => span.style.color)
+      .filter(Boolean);
+    expect(inks).toContain('var(--live-good-ink, var(--success-ink))');
+    expect(inks).toContain('var(--live-bad-ink, var(--destructive-ink))');
+    expect(inks).not.toContain('var(--live-good, var(--success))');
+    expect(inks).not.toContain('var(--live-bad, var(--destructive))');
+  });
 });

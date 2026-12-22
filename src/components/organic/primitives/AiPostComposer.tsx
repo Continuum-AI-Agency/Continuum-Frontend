@@ -1,25 +1,18 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useTranslations } from 'next-intl';
-import { useUiErrorMessage } from '@/i18n/errors';
+import { useLocale, useTranslations } from 'next-intl';
 
-// Calendar "Create with AI" composer — the one-shot "very light harness".
-// Collects a direction plus predetermined evidence (selected metrics, insights,
-// winning angles), optionally tags library creatives (>=2 ⇒ carousel) and
-// trends, then runs ONE synchronous schema-direct generation pass on the
-// Backend. The persisted text-checkpoint draft comes back in the response and
-// surfaces on the calendar via the existing realtime refetch.
+// The composer collects a brief. Only the reviewed Canvas proposal can start a run.
 
 import {
-  creativeRefFromAsset,
   type MediaAsset,
-  type OneShotPostResponse,
   type OrganicPostFormat,
   organicPostFormatEnum,
   PUBLISH_PLATFORM_LABELS,
   PUBLISH_PLATFORM_ORDER,
   type PublishPlatform,
+  resolvePlannerTimeZone,
 } from '@continuum/contracts';
 import { ImageOff, Images, Loader2, Play, Sparkles } from 'lucide-react';
 import * as React from 'react';
@@ -38,17 +31,18 @@ import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { sanitizeCreativeAssetUrl } from '@/lib/creative-assets/assetUrl';
 import { useStudioLibraryBrowser } from '@/lib/creative-assets/useStudioLibraryBrowser';
-import { createOneShotPost } from '@/lib/organic/oneShotPost';
+import { formatPlanInstant } from '@/lib/organic/planSlots';
 import { platformVerdicts } from '@/lib/organic/platformSelection';
 import { postFormatOptions } from '@/lib/organic/postPlatforms';
 import { defaultPublishAccount } from '@/lib/organic/publish-utils';
 import { organicPublishFormatLabel } from '@/lib/organic/publishPresentation';
 import { accountName, findAccount, usePublishAccounts } from '@/lib/organic/publishTargets';
 import type { Trend } from '@/lib/organic/trends';
+import { timezoneLabel } from '@/lib/time/timezoneLabel';
 import { cn } from '@/lib/utils';
-import { useDraftMembership } from '../hooks/useFanOutDraft';
+import { useCreativeWorkspace } from '../CreativeWorkspaceContext';
+import { handOffCreativeBrief } from '../hooks/useAiStudioHandoff';
 import { PlatformSelector } from './PlatformSelector';
-import type { OrganicCalendarDraft } from './types';
 import { useOneShotEvidence } from './useOneShotEvidence';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -163,10 +157,10 @@ export function AiPostComposer({
   brandProfileId,
   platform,
   scheduledAt,
+  timeZone,
   trends,
   platformAccountIds,
   initialTrendIds,
-  onCreated,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -174,13 +168,19 @@ export function AiPostComposer({
   /** The platform the composer opens on; more can be ticked. */
   platform: PublishPlatform;
   scheduledAt: string;
+  /** The brand's IANA zone: the date is shown and briefed as the brand reads it. */
+  timeZone?: string;
   trends: Trend[];
   platformAccountIds?: Record<string, string>;
   initialTrendIds?: string[];
-  onCreated?: (response: OneShotPostResponse) => void;
 }) {
-  const formatUiError = useUiErrorMessage();
+  const workspace = useCreativeWorkspace();
   const uiText = useTranslations('organic');
+  const uiLocale = useLocale();
+  const when = uiText('weekChoice.composerWhen', {
+    when: formatPlanInstant(scheduledAt, uiLocale, timeZone),
+    zone: timezoneLabel(resolvePlannerTimeZone(timeZone), uiLocale),
+  });
   const [angle, setAngle] = React.useState('');
   const [guidance, setGuidance] = React.useState('');
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
@@ -197,16 +197,7 @@ export function AiPostComposer({
   // The post is written for the first platform; the rest join its group once it exists.
   const [platforms, setPlatforms] = React.useState<PublishPlatform[]>([platform]);
   const sourcePlatform = platforms[0] ?? platform;
-  const [submitting, setSubmitting] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
   const accounts = usePublishAccounts(brandProfileId);
-  const { setPlatforms: joinPlatforms } = useDraftMembership();
-  // Synchronous re-entrancy latch (blocks a double-click before `submitting` state
-  // commits) + a stable per-composition idempotency key so a retry replays the
-  // same in-flight generation server-side instead of minting a second draft.
-  const dispatchInFlightRef = React.useRef(false);
-  const idempotencyKeyRef = React.useRef<string | null>(null);
-
   const { assets, loading, hasMore, loadMore } = useStudioLibraryBrowser(brandProfileId);
   const evidence = useOneShotEvidence({
     brandId: brandProfileId,
@@ -227,10 +218,6 @@ export function AiPostComposer({
       setSelectedMetricRefs([]);
       setSelectedInsightRefs([]);
       setSelectedAngleRefs([]);
-      setError(null);
-      setSubmitting(false);
-      dispatchInFlightRef.current = false;
-      idempotencyKeyRef.current = null;
     }
   }, [open, platform]);
 
@@ -262,58 +249,29 @@ export function AiPostComposer({
       findAccount(accounts, platformAccountIds?.[p]) ?? defaultPublishAccount(accounts, p);
     return { platform: p, account: account ? accountName(account) : null, id: account?.id };
   });
-  // The rows the post fans out to post as the accounts named above, not the server's pick.
-  const destinationIds = Object.fromEntries(
-    destinations.flatMap((d) => (d.id ? [[d.platform, d.id]] : [])),
-  );
-
-  const handleSubmit = async () => {
-    if (!hasDirection || dispatchInFlightRef.current) return;
-    dispatchInFlightRef.current = true;
-    if (!idempotencyKeyRef.current) idempotencyKeyRef.current = crypto.randomUUID();
-    setSubmitting(true);
-    setError(null);
-    try {
-      const byId = new Map(assets.map((a) => [a.id, a]));
-      const libraryCreativeRefs = selectedIds
-        .map((id) => byId.get(id))
-        .filter((a): a is MediaAsset => !!a)
-        .map(creativeRefFromAsset);
-
-      const response = await createOneShotPost({
-        brandId: brandProfileId,
-        platform: sourcePlatform,
-        scheduledAt,
-        direction: angle.trim() ? angle.trim() : null,
-        format: isCarousel ? 'carousel' : format,
-        metrics: evidence.metrics.filter((m) => selectedMetricRefs.includes(m.refId)),
-        insights: evidence.insights.filter((i) => selectedInsightRefs.includes(i.refId)),
-        angles: evidence.angles.filter((a) => selectedAngleRefs.includes(a.refId)),
-        libraryCreativeRefs,
-        trendIds: selectedTrendIds,
-        guidancePrompt: guidance.trim() ? guidance.trim() : null,
-        idempotencyKey: idempotencyKeyRef.current,
-        platformAccountIds,
-      });
-      idempotencyKeyRef.current = null;
-      onCreated?.(response);
-      onOpenChange(false);
-      // The post exists either way; a platform that fails to join is toasted by the hook and
-      // can be ticked again from the post's platform menu.
-      if (platforms.length > 1) {
-        const created = {
-          id: response.draftId,
-          backendDraftId: response.draftId,
-          platforms: [sourcePlatform],
-        } as OrganicCalendarDraft;
-        await joinPlatforms(created, platforms, destinationIds);
-      }
-    } catch (err) {
-      setError(formatUiError(err));
-    } finally {
-      dispatchInFlightRef.current = false;
-      setSubmitting(false);
-    }
+  const handleSubmit = () => {
+    if (!hasDirection || !destinations.length) return;
+    const brief = [
+      uiText('creativeHandoff.briefIntro', { count: destinations.length }),
+      angle.trim(),
+      guidance.trim(),
+      when,
+      isCarousel ? 'carousel' : format,
+      ...destinations.map((d) => [d.platform, d.account, d.id].filter(Boolean).join(' · ')),
+      ...selectedIds,
+      ...selectedTrendIds,
+      ...evidence.metrics
+        .filter((m) => selectedMetricRefs.includes(m.refId))
+        .map((m) => [m.label, m.value, m.unit].filter((x) => x != null).join(' ')),
+      ...evidence.insights
+        .filter((i) => selectedInsightRefs.includes(i.refId))
+        .map((i) => i.summary),
+      ...evidence.angles.filter((a) => selectedAngleRefs.includes(a.refId)).map((a) => a.angle),
+    ]
+      .filter(Boolean)
+      .join('\n');
+    handOffCreativeBrief(brief, workspace, (href) => window.location.assign(href));
+    onOpenChange(false);
   };
 
   return (
@@ -327,6 +285,9 @@ export function AiPostComposer({
           <DialogDescription>
             {uiText('give_the_agent_a_direction_or_pick_a_winning__cf535b1')}
           </DialogDescription>
+          <p className="text-xs text-muted-foreground" data-testid="ai-composer-when">
+            {when}
+          </p>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -389,7 +350,7 @@ export function AiPostComposer({
                 selected={platforms}
                 verdicts={verdicts}
                 onToggle={togglePlatform}
-                disabledReason={submitting ? 'Generating…' : null}
+                disabledReason={null}
               />
             </div>
             <ul className="flex flex-wrap justify-end gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
@@ -424,7 +385,7 @@ export function AiPostComposer({
                 <ToggleGroupItem
                   key={organicPublishFormatLabel(option, uiText)}
                   value={option.toLowerCase()}
-                  disabled={isCarousel || submitting}
+                  disabled={isCarousel}
                 >
                   {organicPublishFormatLabel(option, uiText)}
                 </ToggleGroupItem>
@@ -501,31 +462,20 @@ export function AiPostComposer({
               onToggle={toggleTrend}
             />
           )}
-
-          {error && <p className="text-sm text-destructive">{error}</p>}
         </div>
 
         <DialogFooter>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => onOpenChange(false)}
-            disabled={submitting}
-          >
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             {uiText('cancel_19766ed')}
           </Button>
           <Button
             type="button"
             onClick={handleSubmit}
-            disabled={!hasDirection || submitting}
+            disabled={!hasDirection || !platforms.length}
             className="gap-1.5"
           >
-            {submitting ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <Sparkles className="size-4" />
-            )}
-            {submitting ? uiText('generating_d20a447') : uiText('create_post_bcf1bfc')}
+            <Sparkles className="size-4" />
+            {uiText('creativeHandoff.action')}
           </Button>
         </DialogFooter>
       </DialogContent>

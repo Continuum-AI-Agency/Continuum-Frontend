@@ -6,6 +6,8 @@ import { z } from 'zod';
 // structuredContent, never the agent's reasoning payload). The Backend validates
 // exactly what it emits against this schema.
 
+export const MCP_STATUS_HOLD_MAX_SECONDS = 45;
+
 export const mcpWorkflowTargetSchema = z.enum(['library', 'canvas']);
 export type McpWorkflowTarget = z.infer<typeof mcpWorkflowTargetSchema>;
 
@@ -78,7 +80,16 @@ export type CanvasRunOutputKind = z.infer<typeof canvasRunOutputKindSchema>;
 export const canvasRunResultSchema = z
   .object({
     executed_node_ids: z.array(z.string()),
-    outputs: z.array(z.object({ node_id: z.string(), kind: canvasRunOutputKindSchema }).strict()),
+    outputs: z.array(
+      z
+        .object({
+          node_id: z.string(),
+          kind: canvasRunOutputKindSchema,
+          model: z.string().optional(),
+          seed: z.number().int().optional(),
+        })
+        .strict(),
+    ),
     failed: z.array(z.object({ node_id: z.string(), error: z.string() }).strict()).optional(),
   })
   .strict();

@@ -13,10 +13,11 @@ import {
   shown,
   useHistoryKeys,
 } from './shared';
+import type { VisualDiff } from './visual';
 
 type FilePath = { path?: string };
-/** forge-store's compare of two versions (`GET …/diff`). */
-export type ForgeDiff = {
+/** forge-store's compare of two versions (`GET …/diff`), with its visual part. */
+export type ForgeDiff = VisualDiff & {
   // forge-store lists files by kind of change; older answers sent one flat list.
   files:
     | FilePath[]
@@ -47,6 +48,7 @@ export function useForgeDiff(scope: HistoryScope, from: string | null, to: strin
       readForgeHistory<ForgeDiff>(scope.brandId, scope.assetId, 'diff', {
         from: from ?? '',
         to: to ?? '',
+        preview: 'inline',
       }),
     enabled: Boolean(from && to),
     staleTime: Number.POSITIVE_INFINITY,
@@ -200,7 +202,7 @@ export function PartName({ part }: { part: ForgeChange }) {
 export function ChangeList({ changes }: { changes: ForgeChange[] }) {
   const byComp = new Map<string, ForgeChange[]>();
   for (const change of changes) {
-    const comp = change.comp ?? '';
+    const comp = change.paths?.length ? change.paths.join(' · ') : (change.comp ?? '');
     byComp.set(comp, [...(byComp.get(comp) ?? []), change]);
   }
   if (!changes.length) return null;

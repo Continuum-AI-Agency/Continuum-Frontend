@@ -6,10 +6,6 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Suggestion } from '@/components/ai-elements/suggestion';
-import {
-  type AgentDataScopeOption,
-  AgentDataScopePicker,
-} from '@/components/chat/AgentDataScopePicker';
 import { ChatProvenanceBanner } from '@/components/chat/AgentInitiatorPill';
 import {
   buildAgentAttachmentContext,
@@ -25,7 +21,7 @@ import { useChatAttachments } from '@/components/chat/useChatAttachments';
 import { useEarlierHistory } from '@/components/chat/useEarlierHistory';
 import { DocumentInspectorProvider } from '@/components/documents/inspector/DocumentInspectorProvider';
 import { useCalendarRunStream } from '@/components/organic/hooks/useCalendarRunStream';
-import { useGenerateDraftMedia } from '@/components/organic/hooks/useGenerateDraftMedia';
+import { useOrganicAccountScope } from '@/components/organic/hooks/useOrganicAccountScope';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useOrganicAgentStream } from '@/hooks/useOrganicAgentStream';
@@ -86,15 +82,19 @@ import { useBrandSkills } from '@/lib/organic/skills';
 import { useCalendarStore } from '@/lib/organic/store';
 import { useStudioStore } from '@/StudioCanvas/stores/useStudioStore';
 import type { StudioNode } from '@/StudioCanvas/types';
+import { useCreativeWorkspace } from '../CreativeWorkspaceContext';
 import { DisabledControl } from '../DisabledControl';
 import { describeComposerBlock } from '../disabledReasons';
 import type { OrganicCalendarDraft } from '../primitives/types';
+import { CreativeProposalCard } from '../proposals/CreativeProposalCard';
 import { AgentWorkingIndicator } from './AgentWorkingIndicator';
+import { CanvasDirection } from './CanvasDirection';
 import { buildCanvasReference, getCanvasPreview } from './canvasMentions';
 import { resolveConceptPreviewUrls } from './conceptPreview';
 import { DraftTrayPreview } from './DraftTrayPreview';
 import { deriveOrganicAnchors } from './deriveOrganicAnchors';
 import { MessageRowBoundary } from './MessageRowBoundary';
+import { OrganicAccountScopeControls } from './OrganicAccountScope';
 import {
   NO_ACTIVE_STAGES,
   OrganicMessageRow,
@@ -105,7 +105,6 @@ import {
 import { OrganicSessionSidebar } from './OrganicSessionSidebar';
 import { PromptPickerButton } from './PromptPickerButton';
 import { type RestoredSession, restoreSessionFromMessages } from './restoreSession';
-import { retryJobInPlace } from './retryJobInPlace';
 import { SkillPickerButton } from './SkillPickerButton';
 import { organicSessionContent } from './sessionContent';
 import { ToolApprovalCard } from './ToolApprovalCard';
@@ -133,33 +132,9 @@ const SIGNALS_QUESTIONS_FOLDER_KEY = 'folder:Signals:Questions';
 type OrganicAgentPanelProps = {
   brandId: string;
   platformAccountIds: Record<string, string>;
-  platformAccountOptions?: Record<string, Array<{ id: string; label: string }>>;
   mentionContext?: OrganicAgentMentionContext;
   initialSessionId?: string | null;
 };
-
-export function scopeOrganicPlatformAccounts(
-  platformAccountIds: Record<string, string>,
-  selectedPlatforms: string[],
-): Record<string, string> {
-  const selected = new Set(selectedPlatforms);
-  return Object.fromEntries(
-    Object.entries(platformAccountIds).filter(([platform]) => selected.has(platform)),
-  );
-}
-
-export function buildOrganicScopeOptions(
-  platformAccountIds: Record<string, string>,
-  platformAccountOptions: Record<string, Array<{ id: string; label: string }>> = {},
-): AgentDataScopeOption[] {
-  return Object.entries(platformAccountIds).map(([platform, accountId]) => ({
-    id: platform,
-    label: `${organicPlatformLabel(platform)} · ${
-      platformAccountOptions[platform]?.find((option) => option.id === accountId)?.label ??
-      accountId
-    }`,
-  }));
-}
 
 export type OrganicAgentMentionContext = {
   generationId?: string;
@@ -196,13 +171,6 @@ export type OrganicAgentMentionContext = {
     text_excerpt: string | null;
   }>;
 };
-
-const STARTER_PROMPTS = [
-  "Plan this week's posts",
-  'Run an AEO snapshot',
-  'Show me trending topics',
-  'Draft an Instagram reel',
-];
 
 // Lane-neutral on purpose. The old example ("Plan me 3 posts this week on the beauty trend")
 // was an EXECUTE-lane instruction in English shown to every brand, which primed generation
@@ -342,7 +310,6 @@ function canvasNodeToMentionSuggestion(node: StudioNode): AgentMentionSuggestion
 export function OrganicAgentPanel({
   brandId,
   platformAccountIds,
-  platformAccountOptions = {},
   mentionContext,
   initialSessionId,
 }: OrganicAgentPanelProps) {
@@ -404,17 +371,11 @@ export function OrganicAgentPanel({
     },
   ];
 
-  const [selectedAccountPlatforms, setSelectedAccountPlatforms] = useState(() =>
-    Object.keys(platformAccountIds),
-  );
-  const scopedPlatformAccountIds = useMemo(
-    () => scopeOrganicPlatformAccounts(platformAccountIds, selectedAccountPlatforms),
-    [platformAccountIds, selectedAccountPlatforms],
-  );
-  const accountScopeOptions = useMemo(
-    () => buildOrganicScopeOptions(platformAccountIds, platformAccountOptions),
-    [platformAccountIds, platformAccountOptions],
-  );
+  // Contexto and Publicar en, resolved against this brand's publish accounts. Every turn sends
+  // both; a context change never moves a destination.
+  const accountScope = useOrganicAccountScope(brandId, platformAccountIds);
+  const accountScopeRequest = accountScope.request;
+  const researchAccountIds = accountScopeRequest.platformAccountIds as Record<string, string>;
   const [state, dispatch] = useReducer(panelReducer, undefined, initialPanelState);
   const { show } = useToast();
   const { attachRun } = useCalendarRunStream();
@@ -456,57 +417,50 @@ export function OrganicAgentPanel({
   const backlogDrafts = useCalendarStore((s) => s.backlogDrafts);
   const selectedDraftId = useCalendarStore((s) => s.selectedDraftId);
   const selectedTrendIds = useCalendarStore((s) => s.selectedTrendIds);
-  const canvasNodes = useStudioStore((s) => s.nodes);
-  // Chat-side approve-through: the same Stage-2 (expandDrafts) / Stage-3
-  // (generateDraftMedia) client fns the planner uses, keyed onto the planner
-  // store's feId when the row is hydrated there (optimistic patches then land on
-  // the visible card); the backend draft id is a safe no-op fallback otherwise.
-  const { generateDraftMedia, expandDrafts } = useGenerateDraftMedia();
-  const resolveCalendarFeId = useCallback((backendDraftId: string): string => {
-    for (const day of useCalendarStore.getState().days) {
-      const hit = day.slots.find(
-        (slot) => slot.backendDraftId === backendDraftId || slot.id === backendDraftId,
-      );
-      if (hit) return hit.id;
-    }
-    return backendDraftId;
+  // A node drag changes positions every frame. Mention data changes only with the node's content.
+  const selectMentions = useMemo(() => {
+    const cache = new WeakMap<
+      StudioNode['data'],
+      { id: string; type: StudioNode['type']; suggestion: AgentMentionSuggestion }
+    >();
+    return (state: ReturnType<typeof useStudioStore.getState>) =>
+      state.nodes.map((node) => {
+        const previous = cache.get(node.data);
+        if (previous && previous.id === node.id && previous.type === node.type)
+          return previous.suggestion;
+        const suggestion = canvasNodeToMentionSuggestion(node);
+        cache.set(node.data, { id: node.id, type: node.type, suggestion });
+        return suggestion;
+      });
   }, []);
+  const canvasSuggestions = useStudioStore(useShallow(selectMentions));
+  const creative = useCreativeWorkspace();
   const handleEnrichDraftFromChat = useCallback(
     (draftId: string) => {
-      void expandDrafts(brandId, [{ feId: resolveCalendarFeId(draftId), backendDraftId: draftId }]);
+      const brief = uiText('creativeDraftBlueprint', { draftId });
+      if (creative) creative.requestCreative(brief);
+      else setQueuedPromptText(brief);
     },
-    [brandId, expandDrafts, resolveCalendarFeId],
+    [creative, uiText],
   );
   const handleGenerateMediaFromChat = useCallback(
-    (draftId: string, format: string, previewRevision: string) => {
-      void generateDraftMedia(brandId, [
-        {
-          feId: resolveCalendarFeId(draftId),
-          backendDraftId: draftId,
-          format: format || 'post',
-          previewRevision,
-        },
-      ]);
+    (draftId: string, format: string) => {
+      const brief = uiText('creativeDraftBrief', { draftId, format: format || 'post' });
+      if (creative) creative.requestCreative(brief);
+      else setQueuedPromptText(brief);
     },
-    [brandId, generateDraftMedia, resolveCalendarFeId],
+    [creative, uiText],
   );
-  /** Retry (failed job) and Recreate draft (missing draft) — see retryJobInPlace. */
   const handleRetryJobFromChat = useCallback(
     (jobId: string) => {
-      void retryJobInPlace({
-        jobId,
-        brandId,
-        state: { jobs: state.jobs, pipeline: state.pipeline },
-        dispatch,
-        notifyFailure: (message) =>
-          show({
-            title: uiText('could_not_retry_that_generation_a9adf46'),
-            description: message,
-            variant: 'error',
-          }),
-      });
+      const draftId = state.pipeline[jobId]?.draftId ?? state.jobs[jobId]?.draftId;
+      const brief = draftId
+        ? uiText('creativeDraftBlueprint', { draftId })
+        : uiText('creativeRetry', { jobId });
+      if (creative) creative.requestCreative(brief);
+      else setQueuedPromptText(brief);
     },
-    [brandId, show, state.jobs, state.pipeline, uiText],
+    [creative, state.jobs, state.pipeline, uiText],
   );
 
   const {
@@ -561,6 +515,21 @@ export function OrganicAgentPanel({
     updateSessionTags,
   } = useOrganicSessions(brandId, user?.id ?? null, initialSessionId);
 
+  const { bindSession, refresh, prepareTurn, brief, setBrief } = creative ?? {};
+  useEffect(() => {
+    if (activeSessionId) bindSession?.(activeSessionId);
+  }, [activeSessionId, bindSession]);
+  useEffect(() => {
+    if (brief) {
+      setQueuedPromptText(brief);
+      setBrief?.('');
+    }
+  }, [brief, setBrief]);
+  const wasStreaming = useRef(false);
+  useEffect(() => {
+    if (wasStreaming.current && !isStreaming) void refresh?.();
+    wasStreaming.current = isStreaming;
+  }, [isStreaming, refresh]);
   const attachments = useChatAttachments({ brandId, sessionId: activeSessionId });
 
   // Provenance header: an AI-initiated session links back to the run that started it.
@@ -574,8 +543,12 @@ export function OrganicAgentPanel({
     [state.messages, state.pipeline, uiText],
   );
   const sessionContent = useMemo(
-    () => organicSessionContent(state.pipeline, state.jobs),
-    [state.pipeline, state.jobs],
+    () =>
+      organicSessionContent(state.pipeline, state.jobs, {
+        group: uiText('this_session_6da6530'),
+        draft: (details) => uiText('sessionDraftChipLabel', { details: details || 'none' }),
+      }),
+    [state.pipeline, state.jobs, uiText],
   );
 
   // A restored page carries more than messages: the cards and bulk runs it replays have to reach
@@ -791,7 +764,7 @@ export function OrganicAgentPanel({
       if (isSessionStreaming(sessionId)(useAgentRunStore.getState())) return;
       if (
         typeof window !== 'undefined' &&
-        !window.confirm('Delete this conversation? This cannot be undone.')
+        !window.confirm(uiText('delete_this_conversation_this_cannot_be_undon_3b1a3c1'))
       ) {
         return;
       }
@@ -800,17 +773,17 @@ export function OrganicAgentPanel({
         await deleteSession(sessionId);
       } catch {
         if (typeof window !== 'undefined')
-          window.alert('Could not delete the conversation. Please try again.');
+          window.alert(uiText('could_not_delete_the_conversation_please_try_4f3baca'));
         return;
       }
       // If the open conversation was removed, reset to a fresh empty session.
       if (wasActive) handleNewSession();
     },
-    [state.sessionId, activeSessionId, deleteSession, handleNewSession],
+    [state.sessionId, activeSessionId, deleteSession, handleNewSession, uiText],
   );
 
   const handleSubmit = useCallback(
-    (
+    async (
       value: string,
       submittedAttachments: Attachment[] = [],
       references: AgentMentionReference[] = [],
@@ -822,6 +795,10 @@ export function OrganicAgentPanel({
         isStreaming || isSessionStreaming(currentSessionId ?? '')(useAgentRunStore.getState());
       if (!value.trim() || !currentSessionId || sessionBusy) return;
 
+      if (prepareTurn && !(await prepareTurn(currentSessionId))) {
+        setQueuedPromptText(value);
+        return;
+      }
       const content = value.trim();
       const messageId = crypto.randomUUID();
       const attachmentContext = buildAgentAttachmentContext(submittedAttachments, 'organic');
@@ -865,7 +842,7 @@ export function OrganicAgentPanel({
         weekStart: currentWeekStartIso(),
         timezone: resolveTimezone(),
         locale: resolveLocale(),
-        platformAccountIds: scopedPlatformAccountIds,
+        accountScope: accountScopeRequest,
         images,
         documents,
         // Scopes which ephemeral documents this turn may resolve. Derived from the
@@ -877,9 +854,10 @@ export function OrganicAgentPanel({
     },
     [
       state.sessionId,
+      prepareTurn,
       isStreaming,
       brandId,
-      scopedPlatformAccountIds,
+      accountScopeRequest,
       start,
       activeSessionId,
       debouncedRefreshSessions,
@@ -904,12 +882,15 @@ export function OrganicAgentPanel({
         });
       }
 
-      const decisionContent =
-        decision.decision === 'approve'
-          ? decision.itemId
-            ? 'Create copy draft'
-            : 'Create copy drafts'
-          : 'Dismiss plan';
+      // Shown as the reader's own chat turn; the decision itself rides on `planApproval`.
+      const decisionContent = uiText('planDecisionMessage', {
+        decision:
+          decision.decision === 'approve'
+            ? decision.itemId
+              ? 'approve_one'
+              : 'approve_all'
+            : 'dismiss',
+      });
 
       // Returned so the card that asked can stop waiting once the decision is answered.
       return startControl({
@@ -925,7 +906,7 @@ export function OrganicAgentPanel({
         ],
         weekStart: currentWeekStartIso(),
         timezone: resolveTimezone(),
-        platformAccountIds: scopedPlatformAccountIds,
+        accountScope: accountScopeRequest,
       }).then(({ error }) => {
         // `startControl` resolves with the error rather than rejecting, so a refusal
         // arrives here, never in a `.catch`.
@@ -952,7 +933,7 @@ export function OrganicAgentPanel({
     [
       state.sessionId,
       brandId,
-      scopedPlatformAccountIds,
+      accountScopeRequest,
       startControl,
       activeSessionId,
       debouncedRefreshSessions,
@@ -982,7 +963,7 @@ export function OrganicAgentPanel({
         approvals: [{ id: approval.approvalId, approved }],
         weekStart: currentWeekStartIso(),
         timezone: resolveTimezone(),
-        platformAccountIds: scopedPlatformAccountIds,
+        accountScope: accountScopeRequest,
       }).then(({ error }) => {
         // `start` resolves with the error rather than rejecting. Every turn names a fresh
         // run, so a failed turn that never named one never reached the agent; one that did
@@ -1015,7 +996,7 @@ export function OrganicAgentPanel({
       state.sessionId,
       isStreaming,
       brandId,
-      scopedPlatformAccountIds,
+      accountScopeRequest,
       start,
       activeSessionId,
       debouncedRefreshSessions,
@@ -1073,7 +1054,7 @@ export function OrganicAgentPanel({
         references,
         weekStart: currentWeekStartIso(),
         timezone: resolveTimezone(),
-        platformAccountIds: scopedPlatformAccountIds,
+        accountScope: accountScopeRequest,
       })
         .then(() => debouncedRefreshSessions())
         .catch(() => {});
@@ -1084,7 +1065,7 @@ export function OrganicAgentPanel({
       state.messages,
       isStreaming,
       brandId,
-      scopedPlatformAccountIds,
+      accountScopeRequest,
       start,
       reattach,
       activeSessionId,
@@ -1260,7 +1241,6 @@ export function OrganicAgentPanel({
       ),
     );
 
-    const canvasSuggestions = canvasNodes.map(canvasNodeToMentionSuggestion);
     const brandSkillSuggestions = brandSkills.map((s) => skillToMentionSuggestion(s, 'Skills'));
     const librarySkillSuggestions = brandSkillTemplates.map((s) =>
       skillToMentionSuggestion(s, 'Library'),
@@ -1311,7 +1291,7 @@ export function OrganicAgentPanel({
   }, [
     backlogDrafts,
     calendarDays,
-    canvasNodes,
+    canvasSuggestions,
     brandSkills,
     brandSkillTemplates,
     mentionContext,
@@ -1390,7 +1370,7 @@ export function OrganicAgentPanel({
         ? primaryInsightsAccount.platform
         : null;
 
-    const postCacheKey = `${brandId}:${JSON.stringify(scopedPlatformAccountIds)}:${organicPostRange.start}:${organicPostRange.end}`;
+    const postCacheKey = `${brandId}:${JSON.stringify(researchAccountIds)}:${organicPostRange.start}:${organicPostRange.end}`;
     let postCache: { key: string; loadedAt: number; suggestions: AgentMentionSuggestion[] } | null =
       null;
     let postRequest: Promise<AgentMentionSuggestion[]> | null = null;
@@ -1401,7 +1381,7 @@ export function OrganicAgentPanel({
       if (postRequest) return postRequest;
       postRequest = fetchOrganicPostMentionSuggestions({
         brandId,
-        accountIds: scopedPlatformAccountIds,
+        accountIds: researchAccountIds,
         ...organicPostRange,
       })
         .then((suggestions) => {
@@ -1684,7 +1664,7 @@ export function OrganicAgentPanel({
     brandId,
     organicPostRange,
     primaryInsightsAccount,
-    scopedPlatformAccountIds,
+    researchAccountIds,
     uiText,
   ]);
 
@@ -1809,15 +1789,16 @@ export function OrganicAgentPanel({
                 </p>
                 <DisabledControl hint={composerHint}>
                   <div className="flex flex-wrap justify-center gap-1.5">
-                    {STARTER_PROMPTS.map((s, index) => (
+                    {/* The starter is sent as written, so the chat shows it in the reader's language. */}
+                    {STARTER_PROMPT_LABELS.map((labelKey) => (
                       <Suggestion
-                        key={s}
-                        suggestion={s}
+                        key={labelKey}
+                        suggestion={uiText(labelKey)}
                         disabled={inputDisabled}
                         onClick={(text) => handleSubmit(text)}
                         className="h-auto px-3 py-1 text-sm font-normal text-muted-foreground"
                       >
-                        {uiText(STARTER_PROMPT_LABELS[index])}
+                        {uiText(labelKey)}
                       </Suggestion>
                     ))}
                   </div>
@@ -1848,6 +1829,17 @@ export function OrganicAgentPanel({
                     </MessageRowBoundary>
                   );
                 })}
+                {creative?.proposal && creative.sessionId === activeSessionId && (
+                  <CreativeProposalCard
+                    brandId={brandId}
+                    proposal={creative.proposal}
+                    busy={creative.busy || composerBusy}
+                    onDecision={creative.onDecision}
+                    onRevise={creative.onRevise}
+                    onFocus={creative.onFocus}
+                    selectedTargets={creative.handoffTargets}
+                  />
+                )}
                 {state.pendingToolApprovals.length > 0 && (
                   <div className="flex gap-3 overflow-x-auto pb-1 pl-1">
                     {state.pendingToolApprovals.map((approval) => (
@@ -1914,13 +1906,22 @@ export function OrganicAgentPanel({
                 </div>
               </div>
             ) : null}
+            {creative?.roomId &&
+              creative.sessionId === activeSessionId &&
+              creative.selectionCount > 0 && (
+                <CanvasDirection
+                  count={creative.selectionCount}
+                  disabled={inputDisabled || composerBusy}
+                  onChoose={setQueuedPromptText}
+                />
+              )}
             <PromptInput
               onSubmit={(value, submitted, references) =>
                 handleSubmit(value, submitted, references)
               }
               attachments={attachments}
               inlinePastedText
-              attachmentOnlyPrompt="Use the attached media as context for this organic task."
+              attachmentOnlyPrompt={uiText('use_the_attached_media_as_context_for_this_or_0d6b64e')}
               disabled={inputDisabled}
               isStreaming={composerBusy}
               onStop={handleStop}
@@ -1950,13 +1951,7 @@ export function OrganicAgentPanel({
               onMentionPlatformChange={setMentionPlatform}
               actions={
                 <>
-                  <AgentDataScopePicker
-                    label={uiText('organic_accounts_7d57a82')}
-                    options={accountScopeOptions}
-                    selectedIds={selectedAccountPlatforms}
-                    onChange={setSelectedAccountPlatforms}
-                    disabled={inputDisabled}
-                  />
+                  <OrganicAccountScopeControls scope={accountScope} disabled={inputDisabled} />
                   <SessionContentTray
                     items={sessionContent}
                     onInsert={(item) =>

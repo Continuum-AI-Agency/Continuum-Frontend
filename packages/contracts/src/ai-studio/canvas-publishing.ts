@@ -22,6 +22,24 @@ export const canvasPublishingSlotSchema = z
   .strict();
 export type CanvasPublishingSlot = z.infer<typeof canvasPublishingSlotSchema>;
 
+export const organicCanvasScheduleRequestSchema = z
+  .object({
+    expectedUpdatedAt: z.string().min(1),
+    scheduledAt: z.string().datetime({ offset: true }),
+    confirmationHash: z.string().min(1),
+    accountId: z.string().optional(),
+  })
+  .strict();
+export type OrganicCanvasScheduleRequest = z.infer<typeof organicCanvasScheduleRequestSchema>;
+
+export const organicCanvasScheduleReceiptSchema = z
+  .object({
+    draftId: z.string().uuid(),
+    scheduledAt: z.string().datetime({ offset: true }),
+    status: z.literal('scheduled'),
+  })
+  .strict();
+
 export const organicCanvasTargetStatusSchema = z.enum([
   'draft',
   'placeholder',
@@ -227,6 +245,61 @@ export const paidCanvasTargetSearchResponseSchema = z
   .strict();
 export type PaidCanvasTargetSearchResponse = z.infer<typeof paidCanvasTargetSearchResponseSchema>;
 
+const paidAdIdentitySchema = z
+  .object({
+    brandId: z.string().uuid(),
+    adAccountId: z.string().regex(/^(?:act_)?[0-9]+$/),
+    campaignId: z.string().regex(/^[0-9]+$/),
+    adsetId: z.string().regex(/^[0-9]+$/),
+    asset: canvasPublishingAssetSchema,
+    name: z.string().trim().min(1).max(400),
+    primaryText: z.string().trim().min(1).max(2200),
+    linkUrl: z
+      .string()
+      .url()
+      .regex(/^https?:\/\//i)
+      .optional(),
+    leadFormId: z
+      .string()
+      .regex(/^[0-9]+$/)
+      .optional(),
+  })
+  .strict();
+
+export const paidCanvasAdCreateRequestSchema = z.discriminatedUnion('mode', [
+  paidAdIdentitySchema.extend({ mode: z.literal('preview') }),
+  paidAdIdentitySchema.extend({ mode: z.literal('confirm'), confirmToken: z.string().min(1) }),
+]);
+export type PaidCanvasAdCreateRequest = z.infer<typeof paidCanvasAdCreateRequestSchema>;
+
+export const paidCanvasAdCreateResponseSchema = z.discriminatedUnion('mode', [
+  z
+    .object({
+      mode: z.literal('preview'),
+      confirmToken: z.string().min(1),
+      expiresAt: z.string().datetime(),
+      pageId: z.string().min(1),
+      instagramId: z.string().nullable(),
+      destination: z.string().min(1),
+      versionId: z.string().uuid(),
+      requiresApproval: z.boolean(),
+    })
+    .strict(),
+  z
+    .object({
+      mode: z.literal('confirm'),
+      status: z.literal('PAUSED'),
+      adId: z.string().min(1),
+      creativeId: z.string().min(1),
+      appliedAt: z.string().datetime(),
+      operationId: z.string().min(1),
+      replayed: z.boolean(),
+    })
+    .strict(),
+  z.object({ mode: z.literal('indeterminate'), operationId: z.string().min(1) }).strict(),
+]);
+export type PaidCanvasAdCreateResponse = z.infer<typeof paidCanvasAdCreateResponseSchema>;
+
 const paidReplacementIdentitySchema = z
   .object({
     brandId: z.string().uuid(),
@@ -252,6 +325,7 @@ export type PaidCanvasCreativeReplacementRequest = z.infer<
 >;
 
 export const paidCanvasCreativeReplacementResponseSchema = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('indeterminate'), operationId: z.string().min(1) }).strict(),
   z
     .object({
       mode: z.literal('preview'),
@@ -259,6 +333,7 @@ export const paidCanvasCreativeReplacementResponseSchema = z.discriminatedUnion(
       expiresAt: z.string(),
       adId: z.string(),
       currentCreativeId: z.string(),
+      active: z.boolean().optional(),
       format: canvasPublishingFormatSchema,
       assetIds: z.array(z.string().uuid()),
       requiresApproval: z.boolean(),
@@ -267,6 +342,7 @@ export const paidCanvasCreativeReplacementResponseSchema = z.discriminatedUnion(
   z
     .object({
       mode: z.literal('confirm'),
+      operationId: z.string().min(1).optional(),
       replacementId: z.string().uuid(),
       adId: z.string(),
       previousCreativeId: z.string(),
@@ -366,6 +442,8 @@ export const studioDeliverPreviewSchema = z
     requestedChange: z.string().min(1),
     externalRisk: studioDeliverRiskSchema,
     restorable: z.boolean(),
+    active: z.boolean().optional(),
+    requiresApproval: z.boolean().optional(),
     /** sha256 of the canonical delivery request — the confirm token is bound to it. */
     previewHash: z.string().min(1),
     confirmToken: z.string().min(1),
@@ -404,7 +482,13 @@ export const organicCanvasPublishIntentSchema = z.object({
   warnings: z.array(z.object({ reason: z.string(), message: z.string() })),
   platform: z.string(),
   format: z.string(),
-  account: z.object({ id: z.string().nullable(), source: z.string() }),
+  account: z.object({
+    id: z.string().nullable(),
+    source: z.string(),
+    handle: z.string().nullish(),
+    displayName: z.string().nullish(),
+    avatarUrl: z.string().nullish(),
+  }),
   caption: z.object({
     present: z.boolean(),
     length: z.number().int().nonnegative(),

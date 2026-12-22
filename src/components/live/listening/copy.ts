@@ -119,7 +119,7 @@ const ES: Copy = {
   failed: 'No se pudo leer la escucha.',
   notEnabled: 'Live todavía no está activo para esta marca.',
   retry: 'Reintentar',
-  platforms: PLATFORMS,
+  platforms: { ...PLATFORMS, news: 'Noticias' },
 };
 
 const EN: Copy = {

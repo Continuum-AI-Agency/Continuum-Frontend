@@ -1,10 +1,11 @@
 'use client';
 
-import { timelineRenderFingerprint } from '@continuum/contracts';
+import { type CanvasRenderCompleteRequest, timelineRenderFingerprint } from '@continuum/contracts';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useMemo, useMemo as useUiConfigMemo } from 'react';
 import { completeCanvasRender } from '@/lib/api/canvasRender.client';
 import { useCanvasRuntime } from '../../contexts/CanvasRuntimeContext';
+import { useNodeNeighborhood } from '../../stores/studioSelectors';
 import { useStudioStore } from '../../stores/useStudioStore';
 import type { StudioNode, TimelineEditorNodeData, TimelineItem, TimelineTrack } from '../../types';
 import type { NodeOutput } from '../../types/execution';
@@ -140,6 +141,105 @@ export function patchNodeDocument(
   writer.triggerSave();
 }
 
+type PersistedRender = Awaited<ReturnType<typeof persistTimelineRender>>;
+
+/**
+ * The completion a finished browser render reports. It names the Library version the upload
+ * registered (`versionId`), so the server pins the node to THIS render's object after checking
+ * it belongs to the asset and the brand, never to whatever the asset's head is by then.
+ */
+export function renderCompleteRequest(input: {
+  brandProfileId: string;
+  roomId: string;
+  nodeId: string;
+  context: Pick<TimelineRenderCompletionContext, 'jobId' | 'inputFingerprint' | 'result'>;
+  persisted: PersistedRender;
+  mimeType: string;
+}): CanvasRenderCompleteRequest {
+  const { context, persisted } = input;
+  return {
+    jobId: context.jobId,
+    brandProfileId: input.brandProfileId,
+    roomId: input.roomId,
+    nodeId: input.nodeId,
+    inputFingerprint: context.inputFingerprint,
+    output: {
+      assetId: persisted.assetId,
+      versionId: persisted.versionId,
+      bucket: persisted.bucket,
+      storagePath: persisted.storagePath,
+      signedUrl: persisted.signedUrl,
+      mimeType: input.mimeType || 'video/mp4',
+      durationSec: context.result.durationSec,
+      width: context.result.width,
+      height: context.result.height,
+    },
+  };
+}
+
+/**
+ * What a finished browser render writes on its Video Editor node. Only a committed render
+ * becomes the node's output (`renderOutputAsset*`), the exact version Planner places. A stale or
+ * orphaned render is safe in the Library but was made from a timeline that is no longer this
+ * one, so it is named as `unappliedRenderAssetId` and never replaces the output a review saw.
+ */
+export function renderCompletionPatch(input: {
+  outcome: 'committed' | 'stale' | 'missing';
+  downstreamLeafIds: string[];
+  jobId: string;
+  persisted: PersistedRender;
+  request: TimelineEditorNodeData['agentRenderRequest'];
+}): Partial<StudioNode['data']> {
+  const { outcome, persisted, request, jobId } = input;
+  const committed = outcome === 'committed';
+  const reason =
+    outcome === 'stale'
+      ? 'Timeline changed while this render was running.'
+      : 'The Video Editor node was removed before the render finished.';
+  return {
+    ...(committed
+      ? {
+          committed: true,
+          generatedVideo: persisted.signedUrl,
+          generatedVideoUrl: persisted.signedUrl,
+          generatedVideoStoragePath: persisted.storagePath,
+          generatedVideoBucket: persisted.bucket,
+          renderOutputAssetId: persisted.assetId,
+          renderOutputAssetVersionId: persisted.versionId,
+          unappliedRenderAssetId: undefined,
+          lastRenderJobId: jobId,
+          renderContinuation: {
+            jobId,
+            status: input.downstreamLeafIds.length > 0 ? 'pending' : 'done',
+            downstreamLeafIds: input.downstreamLeafIds,
+          },
+          isComplete: true,
+          awaitingInput: false,
+          error: undefined,
+        }
+      : {
+          committed: false,
+          unappliedRenderAssetId: persisted.assetId,
+          error:
+            outcome === 'stale'
+              ? 'Timeline changed while this render was running. The clip is in your Library — render again to apply it here.'
+              : 'The Video Editor node was removed before the render finished. The clip is in your Library.',
+        }),
+    ...(request
+      ? {
+          agentRenderRequest: {
+            ...request,
+            jobId,
+            status: committed ? ('completed' as const) : ('stale' as const),
+            error: committed ? undefined : reason,
+          },
+        }
+      : {}),
+    isExecuting: false,
+    progress: 1,
+  } as Partial<StudioNode['data']>;
+}
+
 export function useCanvasTimelineAdapter(nodeId: string): TimelineEditorAdapter {
   const CANVAS_RENDER_SINKS = useLocalCanvasRenderSinksMessages();
 
@@ -147,8 +247,7 @@ export function useCanvasTimelineAdapter(nodeId: string): TimelineEditorAdapter 
 
   const translateUi = useUiTranslations('studio');
 
-  const nodes = useStudioStore((state) => state.nodes) as StudioNode[];
-  const edges = useStudioStore((state) => state.edges);
+  const { nodes, edges } = useNodeNeighborhood(nodeId);
   const brandId = useStudioStore((state) => state.brandId);
   const updateNode = useStudioStore((state) => state.updateNode);
   const triggerSave = useStudioStore((state) => state.triggerSave);
@@ -364,23 +463,14 @@ export function useCanvasTimelineAdapter(nodeId: string): TimelineEditorAdapter 
         nodeId,
       });
       const response = await completeCanvasRender(
-        {
-          jobId: context.jobId,
+        renderCompleteRequest({
           brandProfileId: runtime.brandProfileId,
           roomId: runtime.roomId,
           nodeId,
-          inputFingerprint: context.inputFingerprint,
-          output: {
-            assetId: persisted.assetId,
-            bucket: persisted.bucket,
-            storagePath: persisted.storagePath,
-            signedUrl: persisted.signedUrl,
-            mimeType: blob.type || 'video/mp4',
-            durationSec: context.result.durationSec,
-            width: context.result.width,
-            height: context.result.height,
-          },
-        },
+          context,
+          persisted,
+          mimeType: blob.type,
+        }),
         context.signal,
       );
 
@@ -393,59 +483,16 @@ export function useCanvasTimelineAdapter(nodeId: string): TimelineEditorAdapter 
         const currentNode = (currentState.nodes as StudioNode[]).find((node) => node.id === nodeId);
         const request = (currentNode?.data as TimelineEditorNodeData | undefined)
           ?.agentRenderRequest;
-        currentState.updateNodeData(nodeId, {
-          ...(response.outcome === 'committed'
-            ? {
-                committed: true,
-                generatedVideo: persisted.signedUrl,
-                generatedVideoUrl: persisted.signedUrl,
-                generatedVideoStoragePath: persisted.storagePath,
-                generatedVideoBucket: persisted.bucket,
-                renderOutputAssetId: persisted.assetId,
-                renderOutputAssetVersionId: persisted.versionId,
-                lastRenderJobId: context.jobId,
-                renderContinuation: {
-                  jobId: context.jobId,
-                  status: response.downstreamLeafIds.length > 0 ? 'pending' : 'done',
-                  downstreamLeafIds: response.downstreamLeafIds,
-                },
-                isComplete: true,
-                awaitingInput: false,
-                error: undefined,
-              }
-            : {
-                // The clip exists — persistTimelineRender already put a real
-                // media.assets row in the Library — it just could not be applied to
-                // the node. Carrying the asset id (without generatedVideo, which
-                // would read as a successful render) is what lets the node say where
-                // the output went instead of sitting there paused and mute (#253).
-                committed: false,
-                renderOutputAssetId: persisted.assetId,
-                renderOutputAssetVersionId: persisted.versionId,
-                error:
-                  response.outcome === 'stale'
-                    ? 'Timeline changed while this render was running. The clip is in your Library — render again to apply it here.'
-                    : 'The Video Editor node was removed before the render finished. The clip is in your Library.',
-              }),
-          ...(request
-            ? {
-                agentRenderRequest: {
-                  ...request,
-                  jobId: context.jobId,
-                  status:
-                    response.outcome === 'committed' ? ('completed' as const) : ('stale' as const),
-                  error:
-                    response.outcome === 'committed'
-                      ? undefined
-                      : response.outcome === 'stale'
-                        ? 'Timeline changed while this render was running.'
-                        : 'The Video Editor node was removed before the render finished.',
-                },
-              }
-            : {}),
-          isExecuting: false,
-          progress: 1,
-        } as Partial<StudioNode['data']>);
+        currentState.updateNodeData(
+          nodeId,
+          renderCompletionPatch({
+            outcome: response.outcome,
+            downstreamLeafIds: response.downstreamLeafIds,
+            jobId: context.jobId,
+            persisted,
+            request,
+          }),
+        );
         currentState.triggerSave();
       }
 

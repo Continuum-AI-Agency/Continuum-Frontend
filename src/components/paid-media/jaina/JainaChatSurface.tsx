@@ -91,6 +91,7 @@ import { ChatTranscript } from '@/components/chat/ChatTranscript';
 import { useCollapsibleConversations } from '@/components/chat/collapsibleConversations';
 import { PromptInput } from '@/components/chat/prompt-input';
 import { SessionContentTray } from '@/components/chat/SessionContentTray';
+import { chatScopeKey } from '@/components/chat/sessionScope';
 import { useChatAttachments } from '@/components/chat/useChatAttachments';
 import { prependUnseen, useEarlierHistory } from '@/components/chat/useEarlierHistory';
 import type { ToolApprovalDecision } from '@/components/paid-media/jaina/components/JainaToolApprovalCard';
@@ -1192,6 +1193,13 @@ export function JainaChatSurface({
   // first load opens the latest conversation only if the reader has chosen none by the time it
   // lands; otherwise it would put the old chat back over the one they just started.
   const conversationChoiceRef = React.useRef(0);
+  // The pick whose history load drives the switching indicator: an older pick that answers late
+  // neither shows its conversation nor clears the indicator of the newer one.
+  const switchingChoiceRef = React.useRef(0);
+  // The ad account on screen, read when a history load answers: a load for the account the reader
+  // left must not open its conversation under the new one.
+  const adAccountIdRef = React.useRef(adAccountId);
+  adAccountIdRef.current = adAccountId;
   const activeResponseIdRef = React.useRef<string | null>(null);
   const activeRunIdRef = React.useRef<string | undefined>(undefined);
   const streamBusyRef = React.useRef(false);
@@ -1672,6 +1680,8 @@ export function JainaChatSurface({
 
   const { hasEarlier, isLoadingEarlier, loadEarlier, setEarlierCursor } =
     useEarlierHistory<JainaUIMessage>({
+      // A page answers for the conversation it was asked for, never the one switched to since.
+      scopeKey: chatScopeKey({ brandId: brandProfileId, accountId: adAccountId, sessionId }),
       fetchPage: React.useCallback(
         async (cursor: string) => {
           const payload = await fetchConversationHistory(sessionId, cursor);
@@ -1714,10 +1724,16 @@ export function JainaChatSurface({
       if (!adAccountId) return;
 
       conversationChoiceRef.current += 1;
+      const choice = conversationChoiceRef.current;
+      switchingChoiceRef.current = choice;
+      const accountAtStart = adAccountId;
+      // Two quick picks race: the last one wins, whichever answers first.
+      const stillChosen = () =>
+        conversationChoiceRef.current === choice && adAccountIdRef.current === accountAtStart;
       setIsConversationSwitching(true);
       try {
         const payload = await fetchConversationHistory(targetSessionId);
-        if (!payload) return;
+        if (!payload || !stillChosen()) return;
 
         processedToolResultIdsRef.current.clear();
         processedCanvasEnvelopeKeysRef.current.clear();
@@ -1741,7 +1757,7 @@ export function JainaChatSurface({
         setEarlierCursor(payload.nextCursor ?? null);
         setShaderState(payload.uiMessages.length > 0 ? 'hidden' : 'visible');
       } catch (error) {
-        if (!options?.silent) {
+        if (!options?.silent && stillChosen()) {
           const message = formatUiError(error);
           show({
             title: uiText('history_unavailable_cf319f4'),
@@ -1750,7 +1766,7 @@ export function JainaChatSurface({
           });
         }
       } finally {
-        setIsConversationSwitching(false);
+        if (switchingChoiceRef.current === choice) setIsConversationSwitching(false);
       }
     },
     [

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  API_RENDER_ADVISORIES_V2_PROFILE,
   API_RENDER_DESTINATIONS_ROUTE,
   API_RENDER_DRAFT_DOCUMENTS_MAX,
   API_RENDER_DRAFT_MEDIA_MAX,
@@ -28,13 +29,56 @@ import {
   encodeSettingsSchema,
   expandLinkedValues,
   mergeEncodeSettings,
+  renderProfileIncludes,
+  renderProfileOf,
   WATERMARK_LOGO_VARIABLE_KEY,
 } from './api-renders';
+import {
+  createForgeRenderSetRequestSchema,
+  forgeRenderSetSchema,
+  forgeRenderSetSettingsSchema,
+} from './forge-render-sets';
 import {
   getAllowedTargetHandles,
   getTargetHandleConnectionLimit,
   isValidConnection,
 } from './workflow-graph';
+
+describe('which response profile an Accept header asks for', () => {
+  it.each([
+    [undefined, 'legacy'],
+    ['', 'legacy'],
+    ['application/json', 'legacy'],
+    ['*/*', 'legacy'],
+    ['application/json; profile="render-advisories-v3"', 'legacy'],
+    ['application/json; profile="render-font-override-v1"', 'font-override-v1'],
+    ['application/json; profile="render-advisories-v1"', 'advisories-v1'],
+    ['application/json; profile="render-advisories-v2"', 'advisories-v2'],
+    // The highest profile named wins, whatever the order.
+    [
+      'application/json; profile="render-advisories-v1", application/json; profile="render-advisories-v2"',
+      'advisories-v2',
+    ],
+  ] as const)('%p is %p', (accept, profile) => {
+    expect(renderProfileOf(accept)).toBe(profile);
+  });
+
+  it('names its constants the way the server matches them', () => {
+    expect(API_RENDER_ADVISORIES_V2_PROFILE).toBe('render-advisories-v2');
+    expect(renderProfileOf(`application/json; profile="${API_RENDER_ADVISORIES_V2_PROFILE}"`)).toBe(
+      'advisories-v2',
+    );
+  });
+
+  it('each profile includes every lower one, and nothing higher', () => {
+    expect(renderProfileIncludes('advisories-v2', 'advisories-v1')).toBe(true);
+    expect(renderProfileIncludes('advisories-v2', 'font-override-v1')).toBe(true);
+    expect(renderProfileIncludes('advisories-v1', 'font-override-v1')).toBe(true);
+    expect(renderProfileIncludes('font-override-v1', 'legacy')).toBe(true);
+    expect(renderProfileIncludes('advisories-v1', 'advisories-v2')).toBe(false);
+    expect(renderProfileIncludes('legacy', 'font-override-v1')).toBe(false);
+  });
+});
 
 describe('API render contracts', () => {
   it('drafts from a file without a brief but refuses an empty source', () => {
@@ -259,7 +303,7 @@ describe('API render contracts', () => {
     const batch = {
       ...batchBase,
       batchId: '00000000-0000-4000-8000-000000000001',
-      records: [{ label: 'FC Cajamarca vs. UTC', inputKeys: ['draw_bet'], engine: 'fleet' }],
+      records: [{ label: 'Home vs. Away', inputKeys: ['draw_bet'], engine: 'fleet' }],
     };
     for (const engine of ['fleet', 'paint', 'micro', 'web']) {
       expect(
@@ -565,12 +609,23 @@ describe('render-anyway overrides', () => {
 
 describe('delivery targets', () => {
   it('pins explicit micro-only fallback behavior through batch preflight', () => {
-    expect(apiRenderBatchPreflightRequestSchema.parse(batch({
-      records: [record()], renderer: 'experimental', microFallbackPolicy: 'fail',
-    })).microFallbackPolicy).toBe('fail');
-    expect(apiRenderBatchPreflightRequestSchema.safeParse(batch({
-      records: [record()], microFallbackPolicy: 'fail',
-    })).success).toBe(false);
+    expect(
+      apiRenderBatchPreflightRequestSchema.parse(
+        batch({
+          records: [record()],
+          renderer: 'experimental',
+          microFallbackPolicy: 'fail',
+        }),
+      ).microFallbackPolicy,
+    ).toBe('fail');
+    expect(
+      apiRenderBatchPreflightRequestSchema.safeParse(
+        batch({
+          records: [record()],
+          microFallbackPolicy: 'fail',
+        }),
+      ).success,
+    ).toBe(false);
   });
 
   it('still reads a pre-union create target and fills its defaults', () => {
@@ -678,6 +733,14 @@ describe('Forge Studio seams', () => {
       apiRenderTemplateSummarySchema.parse({ ...summary, displayName: 'StarCraft Promo' })
         .displayName,
     ).toBe('StarCraft Promo');
+  });
+
+  it('a template the fleet could not describe keeps its marker; a described one has none', () => {
+    const marked = apiRenderTemplateSummarySchema.parse({ ...summary, unavailable: true });
+    expect(marked.unavailable).toBe(true);
+    expect(apiRenderTemplateSummarySchema.parse(summary)).not.toHaveProperty('unavailable');
+    const described = { ...summary, unavailable: false };
+    expect(apiRenderTemplateSummarySchema.safeParse(described).success).toBe(false);
   });
 
   it('an output may carry its own layout, in the same shape as the contract layout', () => {
@@ -1039,8 +1102,9 @@ describe('linked fields take their value from their source', () => {
     const [problem] = expandLinkedValues([headline, front], { headline: 'ONE LINE' }).problems;
     expect(problem?.overridable).toBe(true);
     const gap = field('gap', { key: 'headline', line: 3 });
-    expect(expandLinkedValues([headline, gap], { headline: 'A\nB' }).problems[0]?.overridable)
-      .toBeUndefined();
+    expect(
+      expandLinkedValues([headline, gap], { headline: 'A\nB' }).problems[0]?.overridable,
+    ).toBeUndefined();
   });
 
   it('with the override, joins extra lines onto the last layer and leaves missing ones empty', () => {
@@ -1055,7 +1119,9 @@ describe('linked fields take their value from their source', () => {
     });
     // A template that links wrongly is still refused: the override is about the text, not the file.
     const gap = field('gap', { key: 'headline', line: 3 });
-    expect(expandLinkedValues([headline, gap], { headline: 'A' }, lenient).problems).toHaveLength(1);
+    expect(expandLinkedValues([headline, gap], { headline: 'A' }, lenient).problems).toHaveLength(
+      1,
+    );
   });
 });
 
@@ -1097,5 +1163,355 @@ describe('what a render fills each field with', () => {
       headline: 'TRAIN HARD',
       front: 'FEEL STRONG',
     });
+  });
+});
+
+// A newer Backend may add keys, codes and severities before this client ships. Responses drop
+// what they do not know instead of failing the screen; requests still refuse it, because a
+// rolled-back Backend must 400 a field it cannot honour rather than silently ignore it.
+describe('responses read a newer server; requests stay strict', () => {
+  const summary = {
+    key: '133',
+    name: 'Hero',
+    bindingId: '5f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f',
+    environment: 'Parsed_app',
+    contractVersion: '1',
+    contractHash: 'hash',
+    contractSource: 'template_forge' as const,
+    outputKinds: ['image' as const],
+    variableCount: 1,
+    previewUrl: null,
+    updatedAt: null,
+  };
+
+  it('strips an unknown key from a job and from what it nests', () => {
+    const parsed = apiRenderJobSchema.parse({
+      id: '00000000-0000-4000-8000-000000000010',
+      brandId: BRAND,
+      templateKey: '133',
+      templateName: 'Hero',
+      contractHash: 'hash',
+      taskUid: null,
+      status: 'finished',
+      outputs: [
+        {
+          id: 'o1',
+          kind: 'image',
+          fileName: 'hero.jpg',
+          mimeType: 'image/jpeg',
+          url: 'https://example.com/hero.jpg',
+          width: 1080,
+          height: 1080,
+          rowIndex: 3,
+        },
+      ],
+      delivery: [],
+      error: null,
+      createdAt: '2026-09-14T00:00:00.000Z',
+      updatedAt: '2026-09-14T00:00:00.000Z',
+      warnings: [{ code: 'NEW_WARNING', message: 'Something new', source: 'v2' }],
+      fit: {
+        slots: [{ key: 'logo', state: 'unknown', unknownReason: 'new_reason', why: 'x' }],
+        escalate: true,
+        why: 'x',
+      },
+      judge: {
+        state: 'fail',
+        verdict: {
+          overall: 'fail',
+          confidence: 0.9,
+          findings: [{ kind: 'new_kind', layerHint: 'Logo', severity: 'high' }],
+        },
+      },
+      somethingNew: true,
+    });
+    expect(parsed).not.toHaveProperty('somethingNew');
+    expect(parsed.outputs[0]).not.toHaveProperty('rowIndex');
+    expect(parsed.warnings).toEqual([{ code: 'NEW_WARNING', message: 'Something new' }]);
+    expect(parsed.fit?.slots[0]?.unknownReason).toBeNull();
+    expect(parsed.judge?.verdict?.findings[0]?.kind).toBe('new_kind');
+  });
+
+  it('reads an unknown guardrail code, and an unknown severity as not checked', () => {
+    const parsed = apiRenderPreflightResponseSchema.parse({
+      confirmationToken: 'token',
+      confirmationHash: 'a'.repeat(64),
+      expiresAt: '2026-08-24T10:00:00.000Z',
+      template: { ...summary, somethingNew: 1 },
+      target: null,
+      inputKeys: [],
+      effects: 'none',
+      guardrails: [{ code: 'NEW_CODE', severity: 'advisory', message: 'New check' }],
+    });
+    expect(parsed.guardrails).toEqual([
+      { code: 'NEW_CODE', severity: 'unknown', message: 'New check' },
+    ]);
+    expect(parsed.template).not.toHaveProperty('somethingNew');
+  });
+
+  it('reads an unknown readiness severity as not checked', () => {
+    const parsed = apiRenderBatchPreflightResponseSchema.parse({
+      batchId: '00000000-0000-4000-8000-000000000011',
+      confirmationToken: 'token',
+      confirmationHash: 'a'.repeat(64),
+      expiresAt: '2026-08-24T10:00:00.000Z',
+      template: summary,
+      target: null,
+      records: [{ label: 'Row 1', inputKeys: [], somethingNew: 0 }],
+      readiness: {
+        state: 'READY',
+        totalRows: 1,
+        readyRows: 1,
+        blockedRows: 0,
+        unknownRows: 0,
+        findings: [{ code: 'NEW', severity: 'info', message: 'm', rowIndexes: [0] }],
+      },
+      effects: 'none',
+    });
+    expect(parsed.readiness.findings[0]?.severity).toBe('unknown');
+    expect(parsed.records[0]).not.toHaveProperty('somethingNew');
+  });
+
+  describe('a render-advisories-v2 batch preflight', () => {
+    const v1 = {
+      batchId: '00000000-0000-4000-8000-000000000011',
+      confirmationToken: 'token',
+      confirmationHash: 'a'.repeat(64),
+      expiresAt: '2026-08-24T10:00:00.000Z',
+      template: summary,
+      target: null,
+      records: [
+        { label: 'Row 1', inputKeys: ['headline'], engine: 'fleet' },
+        { label: 'Row 2', inputKeys: ['headline'], engine: 'fleet' },
+      ],
+      readiness: {
+        state: 'READY',
+        totalRows: 2,
+        readyRows: 2,
+        blockedRows: 0,
+        unknownRows: 0,
+        findings: [],
+      },
+      effects: 'none',
+      approval: null,
+    };
+    const block = {
+      code: 'BRAND_COLOR_OUTSIDE_PALETTE',
+      severity: 'block',
+      message: 'Off palette',
+      variableKey: 'bg',
+    };
+    const v2 = {
+      ...v1,
+      records: [
+        { ...v1.records[0], rowIndex: 0, status: 'ready' },
+        { ...v1.records[1], rowIndex: 1, status: 'blocked', blocks: [block] },
+        { label: 'Row 3', inputKeys: [], engine: 'fleet', rowIndex: 2, status: 'not_checked' },
+      ],
+      readiness: {
+        state: 'BLOCKED',
+        totalRows: 3,
+        readyRows: 1,
+        blockedRows: 1,
+        unknownRows: 1,
+        findings: [
+          { ...block, rowIndexes: [1] },
+          { code: 'ROW_NOT_CHECKED', severity: 'unknown', message: 'Not checked', rowIndexes: [2] },
+        ],
+      },
+    };
+
+    it('reads each record by its row, status and blocks', () => {
+      const parsed = apiRenderBatchPreflightResponseSchema.parse(v2);
+      expect(parsed.records.map(({ rowIndex, status }) => [rowIndex, status])).toEqual([
+        [0, 'ready'],
+        [1, 'blocked'],
+        [2, 'not_checked'],
+      ]);
+      expect(parsed.records[1]?.blocks).toEqual([block]);
+      expect(parsed.records[0]).not.toHaveProperty('blocks');
+      expect(parsed.readiness).toEqual(v2.readiness);
+    });
+
+    it('reads a v1 body exactly as before: no v2 field appears', () => {
+      const parsed = apiRenderBatchPreflightResponseSchema.parse(v1);
+      expect(parsed.records).toEqual(v1.records);
+      expect(parsed.readiness).toEqual(v1.readiness);
+      for (const record of parsed.records) {
+        expect(Object.keys(record).sort()).toEqual(['engine', 'inputKeys', 'label']);
+      }
+    });
+
+    it('still reads a v2 body with a key or status this build does not know', () => {
+      const parsed = apiRenderBatchPreflightResponseSchema.parse({
+        ...v2,
+        records: [
+          { ...v2.records[0], somethingNew: true },
+          { ...v2.records[1], status: 'deferred' },
+          v2.records[2],
+        ],
+        somethingNew: { nested: 1 },
+      });
+      expect(parsed).not.toHaveProperty('somethingNew');
+      expect(parsed.records[0]).not.toHaveProperty('somethingNew');
+      expect(parsed.records[1]?.status).toBe('not_checked');
+    });
+  });
+
+  it('still refuses an unknown key on both preflight requests', () => {
+    const single = {
+      brandId: BRAND,
+      templateKey: '133',
+      contractHash: 'hash',
+      variables: {},
+    };
+    expect(apiRenderPreflightRequestSchema.safeParse(single).success).toBe(true);
+    expect(apiRenderPreflightRequestSchema.safeParse({ ...single, lenient: true }).success).toBe(
+      false,
+    );
+    expect(
+      apiRenderBatchPreflightRequestSchema.safeParse(batch({ records: [record()] })).success,
+    ).toBe(true);
+    expect(
+      apiRenderBatchPreflightRequestSchema.safeParse(batch({ records: [record({ rowIndex: 0 })] }))
+        .success,
+    ).toBe(false);
+  });
+});
+
+// Values a caller reads and later sends back keep what this build cannot name, so a save never
+// drops a newer server's key. The requests that send them back still refuse it.
+describe('round-tripped values keep unknown keys on read; requests still refuse them', () => {
+  const ASSET = '00000000-0000-4000-8000-000000000004';
+  const ROW = '00000000-0000-4000-8000-000000000020';
+  const pin = { assetId: ASSET, crop: 'square' };
+  const delivery = { ...replaceTarget, placement: 'reels' };
+  const encode = { default: { fps: 25, tone: 'hdr', audio: { channels: 2, loudness: -14 } } };
+  const template = {
+    key: '133',
+    name: 'Hero',
+    bindingId: '5f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f',
+    environment: 'Parsed_app',
+    contractVersion: '1',
+    contractHash: 'hash',
+    contractSource: 'template_forge' as const,
+    outputKinds: ['video' as const],
+    variableCount: 1,
+    previewUrl: null,
+    updatedAt: null,
+  };
+  const row = {
+    id: ROW,
+    parentId: null,
+    label: 'Hero',
+    overrides: { image: pin, gallery: [pin] },
+    evidence: { headline: { kind: 'media', assetId: ASSET, score: 0.9 } },
+    encode,
+    clearedEncodeKeys: { default: ['fps'], scope: 'all' },
+    delivery,
+    pinnedBy: 'agent',
+  };
+
+  it('a preflight keeps them on watermarkLogo and renderInput', () => {
+    const parsed = apiRenderPreflightResponseSchema.parse({
+      confirmationToken: 'token',
+      confirmationHash: 'a'.repeat(64),
+      expiresAt: '2026-08-24T10:00:00.000Z',
+      template,
+      target: null,
+      inputKeys: ['watermark_logo'],
+      effects: 'none',
+      watermarkLogo: pin,
+      renderInput: { image: pin },
+    });
+    expect(parsed.watermarkLogo).toEqual(pin);
+    expect(parsed.renderInput).toEqual({ image: pin });
+  });
+
+  it('a job keeps them on renderInput and deliveryTarget', () => {
+    const parsed = apiRenderJobSchema.parse({
+      id: '00000000-0000-4000-8000-000000000010',
+      brandId: BRAND,
+      templateKey: '133',
+      templateName: 'Hero',
+      contractHash: 'hash',
+      taskUid: null,
+      status: 'finished',
+      outputs: [],
+      delivery: [],
+      error: null,
+      createdAt: '2026-09-14T00:00:00.000Z',
+      updatedAt: '2026-09-14T00:00:00.000Z',
+      renderInput: { gallery: [pin] },
+      deliveryTarget: delivery,
+    });
+    expect(parsed.renderInput).toEqual({ gallery: [pin] });
+    expect(parsed.deliveryTarget).toEqual(delivery);
+  });
+
+  it('a template contract keeps them on every encode block', () => {
+    const parsed = apiRenderTemplateContractSchema.parse({
+      template,
+      variables: [],
+      outputs: [{ id: 'square', label: 'Square', ratio: '1:1', encode: encode.default }],
+      encode: { stored: encode, defaults: { mp4: encode.default, mov: { fps: 25 } } },
+    });
+    expect(parsed.outputs[0]?.encode).toEqual(encode.default);
+    expect(parsed.encode?.stored).toEqual(encode);
+    expect(parsed.encode?.defaults.mp4).toEqual(encode.default);
+  });
+
+  it('a render set keeps them on its rows, its settings and everything a row carries', () => {
+    const newerTarget = { ...createTarget, placement: 'reels' };
+    const parsed = forgeRenderSetSchema.parse({
+      id: '00000000-0000-4000-8000-000000000021',
+      brandId: BRAND,
+      bindingId: '5f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f',
+      name: 'Set',
+      templateKey: '133',
+      contractHash: 'hash',
+      revision: 1,
+      rows: [row],
+      settings: { metaTarget: newerTarget, final: true, somethingNew: 1 },
+      createdAt: '2026-09-14T00:00:00.000Z',
+      updatedAt: '2026-09-14T00:00:00.000Z',
+    });
+    expect(parsed.rows[0]).toMatchObject(row);
+    expect(parsed.settings).toMatchObject({ metaTarget: newerTarget, somethingNew: 1 });
+    expect(forgeRenderSetSettingsSchema.safeParse({ metaTarget: newerTarget }).success).toBe(false);
+    expect(forgeRenderSetSettingsSchema.safeParse({ somethingNew: 1 }).success).toBe(false);
+  });
+
+  it('the requests that send them back refuse each one', () => {
+    const preflight = { brandId: BRAND, templateKey: '133', contractHash: 'hash', variables: {} };
+    expect(apiRenderPreflightRequestSchema.safeParse(preflight).success).toBe(true);
+    // A create target, so the only thing wrong with it is the extra key: a replace without
+    // exactly one outputId is refused for that reason alone.
+    expect(
+      apiRenderPreflightRequestSchema.safeParse({ ...preflight, delivery: createTarget }).success,
+    ).toBe(true);
+    const createDelivery = { ...createTarget, placement: 'reels' };
+    for (const extra of [{ variables: { image: pin } }, { delivery: createDelivery }, { encode }]) {
+      expect(apiRenderPreflightRequestSchema.safeParse({ ...preflight, ...extra }).success).toBe(
+        false,
+      );
+    }
+    const set = {
+      brandId: BRAND,
+      bindingId: '5f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f',
+      name: 'Set',
+      templateKey: '133',
+      contractHash: 'hash',
+    };
+    const plainRow = { id: ROW, parentId: null, label: 'Hero' };
+    expect(createForgeRenderSetRequestSchema.safeParse({ ...set, rows: [plainRow] }).success).toBe(
+      true,
+    );
+    for (const key of Object.keys(row).filter((k) => !(k in plainRow))) {
+      const bad = { ...plainRow, [key]: row[key as keyof typeof row] };
+      expect(createForgeRenderSetRequestSchema.safeParse({ ...set, rows: [bad] }).success).toBe(
+        false,
+      );
+    }
   });
 });

@@ -10,6 +10,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
+import dashboardEn from '../../../../messages/dashboard/en.json';
+import dashboardEs from '../../../../messages/dashboard/es.json';
 import {
   editAnswer,
   KNOWLEDGE_BRAND_ID,
@@ -73,7 +75,11 @@ function Providers({ locale, children }: { locale: string; children: ReactNode }
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={client}>
-      <NextIntlClientProvider locale={locale} messages={{}} timeZone="UTC">
+      <NextIntlClientProvider
+        locale={locale}
+        messages={{ dashboard: locale === 'en' ? dashboardEn : dashboardEs }}
+        timeZone="UTC"
+      >
         {children}
       </NextIntlClientProvider>
     </QueryClientProvider>

@@ -107,4 +107,78 @@ describe('PaidPublisherBlock confirm', () => {
     await waitFor(() => expect(replacePaid).toHaveBeenCalledTimes(2));
     expect(replacePaid.mock.calls[1]?.[0].mode).toBe('confirm');
   });
+
+  it('preserves the pending approval across a premature confirmation', async () => {
+    render(
+      <ToastProvider>
+        <ReactFlowProvider>
+          <LivePublisher />
+        </ReactFlowProvider>
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Preview replacement/ }));
+    const confirm = await screen.findByRole('button', { name: /Confirm replacement/ });
+    replacePaid.mockRejectedValueOnce(new Error('APPROVAL_REQUIRED'));
+    fireEvent.click(confirm);
+    await waitFor(() => expect(confirm.textContent).not.toContain('Working'));
+    expect(confirm.textContent).toContain('Confirm replacement');
+    fireEvent.click(confirm);
+    await waitFor(() => expect(replacePaid).toHaveBeenCalledTimes(3));
+    expect(replacePaid.mock.calls[2]?.[0]).toMatchObject({
+      mode: 'confirm',
+      confirmToken: 'tok-1',
+    });
+    expect(JSON.stringify(useStudioStore.getState().nodes)).not.toContain('tok-1');
+  });
+
+  it('re-previews edited copy and confirms only the chosen version as PAUSED', async () => {
+    const create = mock(async (input: { mode: 'preview' | 'confirm' }) =>
+      input.mode === 'preview'
+        ? {
+            mode: 'preview',
+            versionId: 'version-1',
+            confirmToken: 'review',
+            pageId: 'page-1',
+            instagramId: null,
+            destination: 'WEBSITE',
+            requiresApproval: false,
+          }
+        : {
+            mode: 'confirm',
+            adId: 'paused-1',
+            creativeId: 'creative-1',
+            operationId: 'op-1',
+            appliedAt: '2026-12-16T00:00:00.000Z',
+            status: 'PAUSED',
+          },
+    );
+    publishingApi.createPausedAd = create as never;
+    render(
+      <ToastProvider>
+        <ReactFlowProvider>
+          <LivePublisher />
+        </ReactFlowProvider>
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'New paused ad' }));
+    fireEvent.change(await screen.findByLabelText('Ad name'), { target: { value: 'Product' } });
+    fireEvent.change(screen.getByLabelText('Primary text'), { target: { value: 'First copy' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview paused ad' }));
+    await screen.findByRole('button', { name: 'Create paused ad' });
+    expect(JSON.stringify(useStudioStore.getState().nodes)).not.toContain('confirmToken');
+    fireEvent.change(screen.getByLabelText('Primary text'), { target: { value: 'Edited copy' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview paused ad' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Create paused ad' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('publisher-handoff-state').textContent).toContain('paused-1'),
+    );
+    expect(create.mock.calls.map(([call]) => call.mode)).toEqual(['preview', 'preview', 'confirm']);
+    expect(create.mock.calls[2]?.[0]).toMatchObject({
+      adsetId: 'as_1',
+      primaryText: 'Edited copy',
+      asset: { assetId: 'asset-1', versionId: 'version-1' },
+      confirmToken: 'review',
+    });
+    expect(replacePaid).not.toHaveBeenCalled();
+  });
 });

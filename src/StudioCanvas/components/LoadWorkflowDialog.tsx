@@ -29,11 +29,11 @@ import {
 import type { AiStudioWorkflow } from '@/lib/schemas/aiStudio';
 import type { WorkflowLibraryItem } from '@/lib/schemas/workflowLibrary';
 import { useApplyWorkflow } from '../hooks/useApplyWorkflow';
+import { useSavedWorkflows } from '../hooks/useSavedWorkflows';
 import {
   filterWorkflowsByQuery,
   partitionSavedWorkflows,
   sortPremades,
-  sortWorkflowsByRecency,
 } from '../utils/workflowList';
 
 const WORKFLOW_VISIBLE_ROWS = 6;
@@ -541,9 +541,6 @@ export function LoadWorkflowDialog({
   const applyWorkflowToCanvas = useApplyWorkflow();
   const { show } = useToast();
   const [internalOpen, setInternalOpen] = React.useState(false);
-  const [workflows, setWorkflows] = React.useState<AiStudioWorkflow[]>([]);
-  const [isLoading, setIsLoading] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState('');
   // Pre-mades first: someone opening this without having saved anything should land on the
   // tab that has something in it, not on their own empty shelf.
@@ -561,31 +558,21 @@ export function LoadWorkflowDialog({
     [onOpenChange, open],
   );
 
-  const fetchWorkflows = React.useCallback(async () => {
-    if (!brandProfileId) {
-      setWorkflows([]);
-      return;
-    }
-
-    setIsLoading(true);
-    setError(null);
-    try {
-      const result = await listAiStudioWorkflowsAction(brandProfileId);
-      setWorkflows(sortWorkflowsByRecency(result));
-    } catch (err) {
+  const {
+    workflows,
+    isLoading,
+    error,
+    refresh: fetchWorkflows,
+  } = useSavedWorkflows({
+    brandProfileId,
+    isOpen,
+    load: listAiStudioWorkflowsAction,
+    onError: (err) => {
       const message = uiErrorText(err);
-      setError(message);
       show({ title: translateUi('load_failed_d352597f'), description: message, variant: 'error' });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [brandProfileId, show, translateUi, uiErrorText]);
-
-  React.useEffect(() => {
-    if (isOpen) {
-      void fetchWorkflows();
-    }
-  }, [fetchWorkflows, isOpen]);
+      return message;
+    },
+  });
 
   // A published pipeline leaves the saved list — see partitionSavedWorkflows for why showing
   // it twice makes the third tab meaningless.

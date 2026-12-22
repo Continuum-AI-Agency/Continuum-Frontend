@@ -24,7 +24,7 @@ import { buildPlannerDraftDeepLink } from './agent/presentAgentMessage';
  * notification, another route) it falls back to the deep link, which is the only
  * thing that can work from outside.
  */
-export type OpenPlannerDraft = (draftId: string | null) => void;
+export type OpenPlannerDraft = (draftId: string | null, day?: string) => void;
 
 /** `null` opens the planner itself: the card's draft no longer exists to select. */
 const PLANNER_ONLY_LINK = '/organic?tab=planner';
@@ -38,12 +38,14 @@ export function useOpenPlannerDraft(): OpenPlannerDraft {
   const router = useRouter();
 
   return React.useCallback(
-    (draftId: string | null) => {
+    (draftId: string | null, day?: string) => {
       if (provided) {
-        provided(draftId);
+        if (day) provided(draftId, day);
+        else provided(draftId);
         return;
       }
-      router.push(draftId ? buildPlannerDraftDeepLink(draftId) : PLANNER_ONLY_LINK);
+      const href = draftId ? buildPlannerDraftDeepLink(draftId) : PLANNER_ONLY_LINK;
+      router.push(day ? href + '&weekStartId=' + encodeURIComponent(day) : href);
     },
     [provided, router],
   );
@@ -54,14 +56,16 @@ export function useOpenPlannerDraft(): OpenPlannerDraft {
  * only the tabs component owns.
  */
 export function useWorkspaceOpenPlannerDraft(showPlanner: () => void): OpenPlannerDraft {
+  const setFocusedDayId = useCalendarStore((state) => state.setFocusedDayId);
   const setSelectedDraftId = useCalendarStore((state) => state.setSelectedDraftId);
 
   return React.useCallback(
-    (draftId: string | null) => {
+    (draftId: string | null, day?: string) => {
+      if (day) setFocusedDayId(day);
       setSelectedDraftId(draftId);
       showPlanner();
       writePlannerUrlState({ tab: 'planner', draftId });
     },
-    [setSelectedDraftId, showPlanner],
+    [setFocusedDayId, setSelectedDraftId, showPlanner],
   );
 }

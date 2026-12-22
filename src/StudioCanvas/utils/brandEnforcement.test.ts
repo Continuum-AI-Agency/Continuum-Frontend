@@ -19,11 +19,11 @@ import {
 } from './brandEnforcement';
 
 describe('effective / enforced helpers', () => {
-  it('treats undefined as the light canvas book: colors, type, logo (default-on)', () => {
-    expect(effectiveBrandBookPieces(undefined)).toEqual(['colors', 'typography', 'logo']);
+  it('treats undefined as the light canvas book: colors, imagery (default-on)', () => {
+    expect(effectiveBrandBookPieces(undefined)).toEqual(['colors', 'imagery']);
     expect(isBrandEnforced(undefined)).toBe(true);
     expect(isEntireBookEnforced(undefined)).toBe(false);
-    expect(isPieceEnforced(undefined, 'logo')).toBe(true);
+    expect(isPieceEnforced(undefined, 'logo')).toBe(false);
     expect(isPieceEnforced(undefined, 'voice')).toBe(false);
   });
 
@@ -80,8 +80,8 @@ describe('toggleBrandPiece', () => {
   });
 
   it('toggles a piece against the light default, not the full book', () => {
-    expect(toggleBrandPiece(undefined, 'voice')).toEqual(['colors', 'typography', 'voice', 'logo']);
-    expect(toggleBrandPiece(undefined, 'logo')).toEqual(['colors', 'typography']);
+    expect(toggleBrandPiece(undefined, 'voice')).toEqual(['colors', 'voice', 'imagery']);
+    expect(toggleBrandPiece(undefined, 'logo')).toEqual(['colors', 'imagery', 'logo']);
   });
 
   it('unchecking one piece from full drops to the other six', () => {
@@ -91,7 +91,14 @@ describe('toggleBrandPiece', () => {
   });
 
   it('re-adding the last piece normalizes back to full', () => {
-    const six: BrandBookPieceKind[] = ['colors', 'typography', 'voice', 'imagery', 'personality', 'audience'];
+    const six: BrandBookPieceKind[] = [
+      'colors',
+      'typography',
+      'voice',
+      'imagery',
+      'personality',
+      'audience',
+    ];
     expect(toggleBrandPiece(six, 'logo')).toEqual(['full']);
   });
 
@@ -151,19 +158,27 @@ describe('brandBookMode', () => {
     expect(brandBookMode(['colors', 'voice'])).toBe('custom');
   });
 
-  it('reads an explicit colors/type/logo pick as Light, in any order', () => {
-    expect(brandBookMode(['logo', 'colors', 'typography'])).toBe('light');
+  it('reads an explicit colors/imagery pick as Light, in any order', () => {
+    expect(brandBookMode(['imagery', 'colors'])).toBe('light');
   });
 
   it('reads every concrete piece as Full', () => {
     expect(
-      brandBookMode(['colors', 'typography', 'voice', 'imagery', 'personality', 'audience', 'logo']),
+      brandBookMode([
+        'colors',
+        'typography',
+        'voice',
+        'imagery',
+        'personality',
+        'audience',
+        'logo',
+      ]),
     ).toBe('full');
   });
 
   it('labels and details each mode', () => {
     expect(brandBookModeLabel(undefined)).toBe('Light');
-    expect(brandBookModeDetail(undefined)).toBe('colors, type, logo');
+    expect(brandBookModeDetail(undefined)).toBe('colors, imagery');
     expect(brandBookModeLabel(['full'])).toBe('Full');
     expect(brandBookModeDetail(['full'])).toBe('the whole brand book');
     expect(brandBookModeLabel([])).toBe('Off');

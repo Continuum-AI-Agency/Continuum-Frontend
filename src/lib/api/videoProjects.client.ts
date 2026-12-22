@@ -1,16 +1,16 @@
 import {
   type ClientRenderJob,
+  clientRenderMutationResponseSchema,
   type EditorAgentTurnRequest,
   type EditorAgentTurnResponse,
-  clientRenderMutationResponseSchema,
   type EditorCommandBatch,
   type EditorGenerationBatch,
   type EditorGenerationKind,
   type EditorProductionSummary,
   type EditorProjectBinding,
   type EditorProjectV2,
-  editorGenerationBatchResponseSchema,
   editorAgentTurnResponseSchema,
+  editorGenerationBatchResponseSchema,
   editorProductionSummarySchema,
   editorProjectResponseSchema,
   listEditorGenerationJobsResponseSchema,
@@ -27,11 +27,13 @@ const base = (projectId?: string): string =>
 export async function resolveVideoProject(input: {
   brandId: string;
   binding: EditorProjectBinding;
+  intent?: 'prepare';
 }): Promise<string | null> {
   const query = new URLSearchParams({
     brandId: input.brandId,
     bindingType: input.binding.bindingType,
     externalId: input.binding.externalId,
+    ...(input.intent ? { intent: input.intent } : {}),
   });
   const response = await http.request<{ projectId: string | null }>({
     path: `${base()}/resolve?${query}`,

@@ -24,11 +24,14 @@ export function OmniGenSection({
   return (
     <>
       <InspectorSection title={translateUi('model_5e2c614c')}>
-        <InspectorNote>{translateUi('gemini_omni_1_2_flash_this_node_runs_one_mode_c19bf40')}</InspectorNote>
+        <InspectorNote>
+          {translateUi('gemini_omni_1_2_flash_this_node_runs_one_mode_c19bf40')}
+        </InspectorNote>
       </InspectorSection>
 
       <InspectorSection title={translateUi('output_b2439bcb')}>
         <OptionRow
+          field="aspectRatio"
           label={translateUi('aspect_ratio_d7ad336f')}
           value={data.aspectRatio ?? '16:9'}
           options={[
@@ -45,6 +48,7 @@ export function OmniGenSection({
         {/* Deliberately NOT locked with the chain the way the ratio is: raising the
             resolution on an edit turn is how you take a draft up to a delivery master. */}
         <OptionRow
+          field="resolution"
           label={translateUi('resolution_d4055faf')}
           value={data.resolution ?? '720p'}
           options={[

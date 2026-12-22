@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
-import { ChatMediaCarousel, ChatMediaThumb } from './ChatMedia';
+import { ChatMediaCarousel, ChatMediaGrid, ChatMediaThumb, MediaPreviewCard } from './ChatMedia';
 import type { ChatMedia } from './media';
 
 // embla (the carousel engine) reaches for observers happy-dom does not expose. Inert
@@ -26,6 +26,43 @@ const imageMedia = (url: string): ChatMedia => ({
   url,
   kind: 'image',
   name: 'Winning creative',
+});
+
+describe('MediaPreviewCard', () => {
+  afterEach(cleanup);
+
+  it('shows the existing thumbnail and safe destination without fetching the full image', () => {
+    const media = {
+      ...imageMedia('https://cdn.test/full.jpg'),
+      thumbnailUrl: 'https://cdn.test/thumb.jpg',
+      permalink: 'https://www.example.com/post/1',
+    };
+    const { container, getByRole, getByText } = render(<MediaPreviewCard media={media} />);
+    expect(getByRole('img').getAttribute('src')).toBe(media.thumbnailUrl);
+    expect(getByText('example.com')).toBeTruthy();
+    expect(getByRole('link').getAttribute('href')).toBe(media.permalink);
+    expect(container.innerHTML).not.toContain(media.url);
+  });
+
+  it('keeps video previews still even on pointer entry and handles absent covers without loading a clip', () => {
+    const media: ChatMedia = {
+      id: 'video',
+      kind: 'video',
+      name: 'Intro',
+      url: 'https://cdn.test/clip.mp4',
+      thumbnailUrl: 'https://cdn.test/poster.jpg',
+      permalink: 'javascript:unsafe()',
+    };
+    const { container, getByRole, rerender } = render(<MediaPreviewCard media={media} />);
+    const poster = getByRole('img');
+    expect(poster.getAttribute('src')).toBe(media.thumbnailUrl);
+    fireEvent.pointerEnter(poster, { pointerType: 'mouse' });
+    expect(container.querySelector('video,a')).toBeNull();
+    expect(container.innerHTML).not.toContain(media.url);
+    rerender(<MediaPreviewCard media={{ ...media, thumbnailUrl: undefined }} />);
+    expect(container.querySelector('img,video')).toBeNull();
+    expect(container.textContent).toContain('Intro');
+  });
 });
 
 describe('ChatMediaThumb error fallback', () => {
@@ -282,5 +319,88 @@ describe('ChatMediaCarousel', () => {
   it('renders nothing for an empty list rather than an empty frame', () => {
     const { container } = render(<ChatMediaCarousel items={[]} />);
     expect(container.firstChild).toBeNull();
+  });
+});
+
+describe('ChatMediaGrid', () => {
+  afterEach(cleanup);
+
+  it('previews the same still on hover and waits for click to mount the full image', async () => {
+    const media = {
+      ...imageMedia('https://cdn.test/full.png'),
+      thumbnailUrl: 'https://cdn.test/cover.png',
+    };
+    const { getByRole, findByTestId, findByRole } = render(
+      <ChatMediaGrid items={[media]} lightboxTitle="Attachments" />,
+    );
+    const trigger = getByRole('button', { name: media.name });
+    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' });
+    fireEvent.mouseEnter(trigger);
+    const preview = await findByTestId('chat-preview-media');
+    expect(preview.querySelector('img')?.getAttribute('src')).toBe(media.thumbnailUrl);
+    expect(document.querySelector('img[src="https://cdn.test/full.png"]')).toBeNull();
+    fireEvent.click(trigger);
+    const viewer = await findByRole('dialog');
+    expect(trigger.hasAttribute('aria-describedby')).toBe(false);
+    expect(viewer.querySelector('img')?.getAttribute('src')).toBe(media.url);
+  });
+
+  it('keeps full images behind thumbnails, falls back once and shares recovery with the viewer', async () => {
+    const media = {
+      ...imageMedia('https://cdn.test/full.png'),
+      thumbnailUrl: 'https://cdn.test/small.png',
+    };
+    const recover = mock();
+    const { container, rerender } = render(
+      <ChatMediaGrid items={[media]} lightboxTitle="Attachments" onRecoverItem={recover} />,
+    );
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(media.thumbnailUrl);
+    fireEvent.error(container.querySelector('img')!);
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(media.url);
+    expect(recover).not.toHaveBeenCalled();
+    fireEvent.click(container.querySelector('button')!);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.error(dialog.querySelector('img')!);
+    expect(recover).toHaveBeenCalledWith(media);
+    fireEvent.error(container.querySelector('img')!);
+    expect(container.querySelector('img')).toBeNull();
+    expect(recover).toHaveBeenCalledTimes(1);
+    rerender(
+      <ChatMediaGrid
+        items={[{ ...media, url: 'https://cdn.test/fresh.png' }]}
+        lightboxTitle="Attachments"
+        onRecoverItem={recover}
+      />,
+    );
+    await waitFor(() =>
+      expect(dialog.querySelector('img')?.getAttribute('src')).toBe('https://cdn.test/fresh.png'),
+    );
+  });
+
+  it('opens directly on touch and navigates usable takes with arrows, keeping external actions separate', async () => {
+    const items = [
+      { ...imageMedia('https://cdn.test/a.png'), permalink: 'javascript:example()' },
+      { ...imageMedia('https://cdn.test/doc.pdf'), kind: 'file' as const, id: 'doc' },
+      {
+        ...imageMedia('https://cdn.test/b.png'),
+        name: 'Take 2',
+        id: 'b',
+        permalink: 'https://instagram.com/p/two/',
+      },
+    ];
+    const { container } = render(<ChatMediaGrid items={items} lightboxTitle="Attachments" />);
+    expect(container.querySelectorAll('a')).toHaveLength(1);
+    const trigger = container.querySelector('button')!;
+    fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByRole('link')).toBeNull();
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' });
+    expect(dialog.querySelector('img')?.getAttribute('src')).toBe(items[2]!.url);
+    expect(within(dialog).getByRole('link').getAttribute('href')).toBe(items[2]!.permalink);
+    fireEvent.keyDown(dialog, { key: 'ArrowLeft' });
+    expect(dialog.querySelector('img')?.getAttribute('src')).toBe(items[0]!.url);
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

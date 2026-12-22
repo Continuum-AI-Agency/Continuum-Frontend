@@ -43,6 +43,7 @@ function SheetContent({
   showCloseButton = true,
   showOverlay = false,
   overlayClassName,
+  keepMounted = false,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: 'top' | 'right' | 'bottom' | 'left';
@@ -51,10 +52,12 @@ function SheetContent({
   // base-nova renders one unconditionally. tests/ui/sheet.test.tsx guards this.
   showOverlay?: boolean;
   overlayClassName?: string;
+  // Keeps the content mounted while closed, for a sheet holding live work (a streaming chat).
+  keepMounted?: boolean;
 }) {
   const uiText = useTranslations('common');
   return (
-    <SheetPortal>
+    <SheetPortal keepMounted={keepMounted}>
       {showOverlay && <SheetOverlay className={overlayClassName} />}
       <SheetPrimitive.Popup
         data-slot="sheet-content"

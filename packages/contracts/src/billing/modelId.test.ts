@@ -127,6 +127,8 @@ describe('allBillingModelIds', () => {
     // Unsized models contribute exactly one bare id.
     expect(ids).toContain('nano-banana');
     expect(ids).toContain('flux-2-max');
+    expect(ids).toContain('gemini-3.8-flash-tts');
+    expect(ids).toContain('lyria-3.5');
 
     // veo-3.1-lite is 720p/1080p only — no 2k/4k rows should exist to price.
     expect(ids).not.toContain('veo-3.1-lite@4k');

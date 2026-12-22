@@ -85,7 +85,7 @@ export function OfflineSalesUpload({
             </p>
           )}
           {preview.rejected.slice(0, REJECTIONS_SHOWN).map((r) => (
-            <p key={r.line} className="text-amber-800 dark:text-amber-300">
+            <p key={r.line} className="text-warning">
               {copy.rejectedLine(r.line, r.reason)}
             </p>
           ))}
@@ -116,11 +116,7 @@ export function OfflineSalesUpload({
           {upload.isPending ? copy.uploading : copy.upload}
         </Button>
         {upload.isSuccess ? (
-          <p
-            className="text-xs text-emerald-700 dark:text-emerald-300"
-            role="status"
-            data-testid="offline-sales-done"
-          >
+          <p className="text-xs text-success-ink" role="status" data-testid="offline-sales-done">
             {copy.done(
               upload.data.accepted,
               upload.data.replaced,

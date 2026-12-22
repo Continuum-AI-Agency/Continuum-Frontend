@@ -1,27 +1,15 @@
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
+  useNodeConnections,
 } from '@xyflow/react';
-import {
-  CheckCircle2,
-  Copy,
-  Loader2,
-  RotateCw,
-  Trash2,
-  Unlink,
-  Upload,
-  Video,
-  XCircle,
-} from 'lucide-react';
+import { Copy, Trash2, Unlink, Upload, Video } from 'lucide-react';
 import { useLocale as useDropLocale, useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
 import { useCallback, useRef, useState } from 'react';
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
-import { Button } from '@/components/ui/button';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -47,13 +35,16 @@ import { CREATIVE_ASSET_DRAG_TYPE } from '@/lib/creative-assets/drag';
 import { cn } from '@/lib/utils';
 import { useNodeSelection } from '../contexts/PresenceContext';
 import { useSnapToVideoAspect } from '../hooks/useSnapToVideoAspect';
+import { useNodeHasEdges } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { VideoNodeData } from '../types';
 import { resolveCreativeAssetDrop } from '../utils/resolveCreativeAssetDrop';
 import { stageAndUploadReferenceFile, uploadReferenceFile } from '../utils/uploadReferenceFile';
 import { MediaTrimStrip } from './media/MediaTrimStrip';
 import { CLEARED_TRIM } from './media/mediaTrim';
-import { referenceStatusBadge } from './referenceStatusBadge';
+import { PortHandle } from './PortHandle';
+import { ReferenceCaption } from './ReferenceCaption';
+import { VideoEditMenuItem } from './timeline/VideoEditMenuItem';
 
 // Mirrors the sizing this node has always used for a dropped clip.
 const VIDEO_REFERENCE_NODE_BOUNDS = { minWidth: 160, minHeight: 160, fallbackWidth: 192 };
@@ -77,19 +68,19 @@ export function VideoReferenceNode({
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const detachNodeConnections = useStudioStore((state) => state.detachNodeConnections);
-  const getConnectedEdges = useStudioStore((state) => state.getConnectedEdges);
+  const hasEdges = useNodeHasEdges(id);
   const brandId = useStudioStore((state) => state.brandId);
-  const edges = useEdges();
   const [preview, setPreview] = useState<string | undefined>(data.video);
   const videoRef = useRef<HTMLVideoElement>(null);
   const { show } = useToast();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
-  const refBadge = referenceStatusBadge(data.referenceStatus, translateUi);
 
   // Calculate connection counts for tooltips
-  const videoConnections = edges.filter(
-    (edge) => edge.source === id && edge.sourceHandle === 'video',
-  ).length;
+  const videoConnections = useNodeConnections({
+    id,
+    handleType: 'source',
+    handleId: 'video',
+  }).length;
 
   // Detection and snapping are shared with the generator nodes (the four of them
   // never re-snapped at all until this hook existed). A reference node has no
@@ -318,6 +309,11 @@ export function VideoReferenceNode({
                 lineClassName="border-brand-primary/60"
                 handleClassName="h-3 w-3 bg-brand-primary border-2 border-background rounded-full"
               />
+              <ReferenceCaption
+                fileName={data.fileName}
+                referenceStatus={data.referenceStatus}
+                onRetry={handleRetryUpload}
+              />
               <CanvasNode
                 handles={{ target: false, source: false }}
                 selected={selected}
@@ -328,45 +324,6 @@ export function VideoReferenceNode({
                     click that opens the file picker survives — React Flow only swallows the
                     click when the pointer actually moved. */}
                 <NodeContent className="relative flex-1 min-h-0 p-0 bg-muted/30 group/preview">
-                  {refBadge && refBadge.tone !== 'error' && (
-                    <div
-                      className={cn(
-                        'absolute left-2 top-2 z-20 flex items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-medium shadow-sm',
-                        refBadge.tone === 'processing' && 'bg-blue-500/90 text-white',
-                        refBadge.tone === 'ready' && 'bg-emerald-500/90 text-white',
-                      )}
-                    >
-                      {refBadge.tone === 'processing' && (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      )}
-                      {refBadge.tone === 'ready' && <CheckCircle2 className="h-3 w-3" />}
-                      {refBadge.label}
-                    </div>
-                  )}
-                  {refBadge && refBadge.tone === 'error' && (
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <div className="absolute left-2 top-2 z-20 flex cursor-help items-center gap-1 rounded-full bg-red-500/90 px-2 py-0.5 text-2xs font-medium text-white shadow-sm">
-                            <XCircle className="h-3 w-3" />
-                            {refBadge.label}
-                          </div>
-                        }
-                      />
-                      <TooltipContent className="flex max-w-[220px] flex-col items-start gap-1.5">
-                        <p className="text-xs">{translateUi('upload_failed_try_again_eb575f9b')}</p>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          className="h-6 px-2 text-xs"
-                          onMouseDown={(event) => event.stopPropagation()}
-                          onClick={handleRetryUpload}
-                        >
-                          <RotateCw className="mr-1 h-3 w-3" /> {translateUi('retry_942087cc')}
-                        </Button>
-                      </TooltipContent>
-                    </Tooltip>
-                  )}
                   <label
                     htmlFor={`video-file-${id}`}
                     className="absolute right-2 top-2 z-20 cursor-pointer rounded bg-background/90 p-1 text-muted-foreground opacity-0 shadow-sm transition-opacity hover:text-foreground group-hover/preview:opacity-100 focus-visible:opacity-100"
@@ -417,23 +374,16 @@ export function VideoReferenceNode({
                   />
 
                   {/* Outside the upload label, so a drag on a trim handle never opens the file picker. */}
-                  {(preview || data.fileName) && (
+                  {preview && (
                     <div className="absolute inset-x-0 bottom-0 z-10">
-                      {preview && (
-                        <MediaTrimStrip
-                          nodeId={id}
-                          src={preview}
-                          mediaRef={videoRef}
-                          trimStartMs={data.trimStartMs}
-                          trimEndMs={data.trimEndMs}
-                          atOutPoint="loop"
-                        />
-                      )}
-                      {data.fileName && (
-                        <div className="px-2 py-1 bg-surface/90 backdrop-blur border-t border-subtle text-3xs text-secondary truncate">
-                          {data.fileName}
-                        </div>
-                      )}
+                      <MediaTrimStrip
+                        nodeId={id}
+                        src={preview}
+                        mediaRef={videoRef}
+                        trimStartMs={data.trimStartMs}
+                        trimEndMs={data.trimEndMs}
+                        atOutPoint="loop"
+                      />
                     </div>
                   )}
                 </NodeContent>
@@ -442,12 +392,12 @@ export function VideoReferenceNode({
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <Handle
+                    <PortHandle
                       type="source"
                       position={Position.Right}
                       id="video"
                       style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-video)' }}
-                      className="studio-handle !w-4 !h-4 !border-2 shadow-sm !-right-2 transition-transform hover:scale-125 top-1/2"
+                      className="!w-4 !h-4 !border-2 shadow-sm !-right-2 transition-transform hover:scale-125 top-1/2"
                     />
                   }
                 />
@@ -461,17 +411,15 @@ export function VideoReferenceNode({
             </div>
           }
         />
-        <ContextMenuContent className="w-52">
+        <ContextMenuContent className="w-64">
           <ContextMenuLabel>{translateUi('video_reference_01388507')}</ContextMenuLabel>
+          {preview && <VideoEditMenuItem nodeId={id} />}
           <ContextMenuSeparator />
           <ContextMenuItem onClick={() => duplicateNode(id)}>
             <Copy className="mr-2 h-4 w-4" /> {translateUi('duplicate_02cdaabf')}{' '}
             <ContextMenuShortcut>⌘D</ContextMenuShortcut>
           </ContextMenuItem>
-          <ContextMenuItem
-            disabled={getConnectedEdges(id).length === 0}
-            onClick={() => detachNodeConnections(id)}
-          >
+          <ContextMenuItem disabled={!hasEdges} onClick={() => detachNodeConnections(id)}>
             <Unlink className="mr-2 h-4 w-4" /> {translateUi('detach_connections_ea1e2b08')}
           </ContextMenuItem>
           <ContextMenuItem

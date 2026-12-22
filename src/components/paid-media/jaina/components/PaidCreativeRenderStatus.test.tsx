@@ -1,6 +1,20 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, jest, mock } from 'bun:test';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
+
+import { ApiError } from '@/lib/api/errors';
+import type { RowBroadcastSubscription } from '@/lib/supabase/realtime';
+
+let subscription: RowBroadcastSubscription;
+mock.module('@/lib/client-render/ClientRenderProvider', () => ({
+  useClientRenderQueueIfMounted: () => ({ viewerId: 'operator' }),
+}));
+mock.module('@/lib/supabase/realtime', () => ({
+  subscribeToRowBroadcasts: (sub: RowBroadcastSubscription) => {
+    subscription = sub;
+    return () => {};
+  },
+}));
 
 const getJobMock = mock(() => Promise.resolve({ job: {} as never }));
 
@@ -44,8 +58,97 @@ describe('PaidCreativeRenderStatus', () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     global.fetch = originalFetch;
     cleanup();
+  });
+
+  it.each([403, 404])('stops on %d until manual retry', async (status) => {
+    jest.useFakeTimers();
+    getJobMock
+      .mockRejectedValueOnce(new ApiError('unavailable', status))
+      .mockResolvedValue({ job: job('ready') });
+    render(<PaidCreativeRenderStatus render={renderHandle} />);
+    await act(async () => {});
+    for (let i = 0; i < 10; i++) {
+      await act(async () => {
+        jest.advanceTimersByTime(3_000);
+      });
+    }
+    expect(getJobMock).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    });
+    expect(getJobMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('reads once in 30 quiet subscribed seconds, falls back on disconnect and stops at completion', async () => {
+    jest.useFakeTimers();
+    getJobMock.mockResolvedValue({ job: job('ready') });
+    render(<PaidCreativeRenderStatus render={renderHandle} />);
+    await act(async () => {});
+    expect(subscription.topic).toBe('client_render_jobs:operator');
+    const join = async () =>
+      act(async () => {
+        subscription.onStatus?.('SUBSCRIBED');
+        await subscription.onSubscribed?.();
+      });
+    await join();
+    getJobMock.mockClear();
+    for (let i = 0; i < 10; i++) {
+      await act(async () => {
+        jest.advanceTimersByTime(3_000);
+      });
+    }
+    expect(getJobMock).toHaveBeenCalledTimes(1);
+    const send = (id: string, state: string) =>
+      act(async () => {
+        for (const binding of subscription.bindings) {
+          if (binding.event === 'UPDATE' || binding.event === '*') {
+            binding.onRow({ id, state }, { eventType: 'UPDATE', old: {} });
+          }
+        }
+      });
+    await send('other', 'completed');
+    await send(renderHandle.render_job_id, 'ready');
+    expect(getJobMock).toHaveBeenCalledTimes(1);
+    await act(async () => subscription.onStatus?.('CLOSED'));
+    await act(async () => {
+      jest.advanceTimersByTime(3_000);
+    });
+    expect(getJobMock).toHaveBeenCalledTimes(2);
+    await join();
+    expect(getJobMock).toHaveBeenCalledTimes(3);
+    getJobMock.mockResolvedValue({ job: job('completed') });
+    await send(renderHandle.render_job_id, 'completed');
+    await act(async () => {
+      jest.advanceTimersByTime(300_000);
+    });
+    await join();
+    expect(getJobMock).toHaveBeenCalledTimes(4);
+    expect(screen.getByRole('status').textContent).toContain('Completed');
+  });
+
+  it('backs off transient failures and resumes fallback after recovery', async () => {
+    jest.useFakeTimers();
+    getJobMock
+      .mockRejectedValueOnce(new ApiError('busy', 503))
+      .mockRejectedValueOnce(new ApiError('busy', 503))
+      .mockResolvedValue({ job: job('ready') });
+    render(<PaidCreativeRenderStatus render={renderHandle} />);
+    await act(async () => {});
+    const tick = () =>
+      act(async () => {
+        jest.advanceTimersByTime(3_000);
+      });
+    await tick();
+    await tick();
+    expect(getJobMock).toHaveBeenCalledTimes(2);
+    await tick();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await tick();
+    expect(getJobMock).toHaveBeenCalledTimes(4);
   });
 
   it('shows queued while ready and bounded rendering progress while active', async () => {

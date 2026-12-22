@@ -1,18 +1,15 @@
 'use client';
-
 import {
   type BulkContentPlan,
-  type CalendarPlanDecision,
-  type CalendarPlanDecisionResponse,
   type CalendarPlanProposeRequest,
-  calendarPlanDecisionResponseSchema,
-  calendarPlanProposeResponseSchema,
+  PUBLISH_PLATFORM_LABELS,
+  type PublishPlatform,
 } from '@continuum/contracts';
-import { useTranslations } from 'next-intl';
-import { useCallback, useState } from 'react';
-import { useToast } from '@/components/ui/ToastProvider';
-import { useUiErrorMessage } from '@/i18n/errors';
-import { http } from '@/lib/api/http';
+import { useLocale, useTranslations } from 'next-intl';
+import { useCallback } from 'react';
+import { formatPlanInstant } from '@/lib/organic/planSlots';
+import { useCreativeWorkspace } from '../CreativeWorkspaceContext';
+import { handOffCreativeBrief } from '../hooks/useAiStudioHandoff';
 
 export type CalendarPlanState =
   | { phase: 'idle' }
@@ -20,72 +17,58 @@ export type CalendarPlanState =
   | { phase: 'proposed'; plan: BulkContentPlan }
   | { phase: 'approved'; plan: BulkContentPlan; runId: string };
 
+export type PlanBriefContext = {
+  intro: string;
+  /** "Week of 22 – 28 Dec, times in Bogotá (GMT-5)" in the UI language. */
+  weekLine: string;
+  locale: string;
+  timeZone: string;
+  /** Account id → "@handle". The brief names accounts the way the person sees them. */
+  accountLabels: Readonly<Record<string, string>>;
+};
+
 /**
- * The calendar's plan → human approval → generate flow. Propose enqueues nothing;
- * only an approve mints the run BulkRunPanel then follows.
+ * The chat brief for a confirmed plan: one line per slot with its local date and time in the
+ * brand's zone, the platform and the account by name. No ids and no UTC instants, so the
+ * person reads exactly what they chose and can edit it before the agent proposes.
  */
+export function composePlanBrief(
+  { placements }: CalendarPlanProposeRequest,
+  context: PlanBriefContext,
+): string {
+  const lines = placements.map(({ scheduledAt, platform, accountId, format }) =>
+    [
+      formatPlanInstant(scheduledAt, context.locale, context.timeZone),
+      [
+        PUBLISH_PLATFORM_LABELS[platform as PublishPlatform] ?? platform,
+        accountId ? context.accountLabels[accountId] : null,
+      ]
+        .filter(Boolean)
+        .join(' '),
+      format,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  );
+  return [context.intro, context.weekLine, ...lines].join('\n');
+}
+
 export function useCalendarPlan() {
-  const uiText = useTranslations('organic');
-  const formatUiError = useUiErrorMessage();
-  const [state, setState] = useState<CalendarPlanState>({ phase: 'idle' });
-  const { show } = useToast();
-
-  const fail = useCallback(
-    (title: string, error: unknown) => {
-      setState({ phase: 'idle' });
-      show({
-        title,
-        description: formatUiError(error),
-        variant: 'error',
-      });
+  const workspace = useCreativeWorkspace();
+  const t = useTranslations('organic');
+  const locale = useLocale();
+  return useCallback(
+    (request: CalendarPlanProposeRequest, context: Omit<PlanBriefContext, 'intro' | 'locale'>) => {
+      handOffCreativeBrief(
+        composePlanBrief(request, {
+          ...context,
+          locale,
+          intro: t('creativeHandoff.briefIntro', { count: request.placements.length }),
+        }),
+        workspace,
+        (href) => window.location.assign(href),
+      );
     },
-    [show, formatUiError],
+    [workspace, t, locale],
   );
-
-  const propose = useCallback(
-    async (request: CalendarPlanProposeRequest) => {
-      setState({ phase: 'proposing' });
-      try {
-        const plan = await http.request<BulkContentPlan>({
-          path: '/api/organic/agent/plans/from-placements',
-          method: 'POST',
-          body: request,
-          schema: calendarPlanProposeResponseSchema,
-        });
-        setState({ phase: 'proposed', plan });
-      } catch (error) {
-        fail(uiText('could_not_propose_a_plan_12dbe53'), error);
-      }
-    },
-    [fail, uiText],
-  );
-
-  const decide = useCallback(
-    async (decision: CalendarPlanDecision) => {
-      if (state.phase !== 'proposed') return;
-      const { plan } = state;
-      try {
-        const result = await http.request<CalendarPlanDecisionResponse>({
-          path: `/api/organic/agent/plans/${plan.planId}/${decision}`,
-          method: 'POST',
-          body: { decision },
-          schema: calendarPlanDecisionResponseSchema,
-        });
-        if (decision === 'reject') {
-          setState({ phase: 'idle' });
-          return;
-        }
-        if (!result.runId) throw new Error('Approval did not start a generation run.');
-        setState({ phase: 'approved', plan, runId: result.runId });
-      } catch (error) {
-        fail(
-          decision === 'approve' ? 'Could not approve the plan' : 'Could not reject the plan',
-          error,
-        );
-      }
-    },
-    [state, fail],
-  );
-
-  return { state, propose, decide };
 }

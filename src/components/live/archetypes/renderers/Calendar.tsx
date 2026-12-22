@@ -6,6 +6,7 @@
 
 import type { CalendarData, LiveCalendarEvent } from '@continuum/contracts';
 import { cn } from '@/lib/utils';
+import { LiveEmpty } from '../../states/LiveStates';
 import { type ArchetypeLocale, useArchetypeCopy, useArchetypeLocale } from '../copy';
 import { dayToDate, formatLiveDate } from '../format';
 import { ActionButton, ArchetypeRoot, MoreLine, platformLabel, TONE_FILL } from '../primitives';
@@ -94,15 +95,17 @@ function Agenda({
   const hiddenEvents = withEvents
     .slice(limit)
     .reduce((sum, day) => sum + (byDay.get(day)?.length ?? 0), 0);
-  if (withEvents.length === 0)
-    return <p className="text-muted-foreground text-xs">{copy.noEvents}</p>;
+  if (withEvents.length === 0) return <LiveEmpty inline message={copy.noEvents} />;
   return (
     <div className="flex flex-col gap-2.5">
       <ol className="flex flex-col gap-2.5">
         {shownDays.map((day) => (
           // A narrow card puts the day over its events, and keeps each event to its time and
           // title: the channel, status and action come back when there is room for them.
-          <li className="flex min-w-0 flex-col gap-1 @xs/archetype:flex-row @xs/archetype:gap-3" key={day}>
+          <li
+            className="flex min-w-0 flex-col gap-1 @xs/archetype:flex-row @xs/archetype:gap-3"
+            key={day}
+          >
             <time
               className="shrink-0 text-muted-foreground text-xs @xs/archetype:w-20"
               dateTime={day}

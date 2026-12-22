@@ -1,17 +1,13 @@
-import {
-  type ActionId,
-  createNodeData,
-  isStudioNodeType,
-  type StudioNodeType,
-} from '@continuum/contracts';
+import { isStudioNodeType, type StudioNodeType } from '@continuum/contracts';
 import { Edge as AiElementsEdge } from '@/components/ai-elements/edge';
-import { withLibraryStatus } from '../library/withLibraryStatus';
 import { ApiRenderBlock } from '../nodes/ApiRenderBlock';
 import { AudioNode } from '../nodes/AudioNode';
 import { ActionNode } from '../nodes/action/ActionNode';
 import { BatchNode } from '../nodes/batch/BatchNode';
 import { DesignRefNode } from '../nodes/DesignRefNode';
 import { DocumentNode } from '../nodes/DocumentNode';
+import { DirectionCard, DirectionNode } from '../nodes/direction/DirectionNode';
+import { SequenceNode } from '../nodes/direction/SequenceNode';
 import { ElementNode } from '../nodes/ElementNode';
 import { ExtendVideoBlock } from '../nodes/ExtendVideoBlock';
 import { ExportNode } from '../nodes/export/ExportNode';
@@ -27,17 +23,16 @@ import { OmniGenBlock } from '../nodes/OmniGenBlock';
 import { OrganicPublishBlock } from '../nodes/OrganicPublishBlock';
 import { PlannerDraftBlock } from '../nodes/PlannerDraftBlock';
 import { PaidPublisherBlock } from '../nodes/PublishingBlock';
+import { PipelineNode } from '../nodes/pipeline/PipelineNode';
 import { RouterNode } from '../nodes/RouterNode';
 import { StringNode } from '../nodes/StringNode';
+import { InstagramPullNode } from '../nodes/source/InstagramPullNode';
+import { UnsplashSearchNode } from '../nodes/source/UnsplashSearchNode';
 import { TimelineEditorBlock } from '../nodes/TimelineEditorBlock';
 import { VideoDecoderBlock } from '../nodes/VideoDecoderBlock';
 import { VideoGenBlock } from '../nodes/VideoGenBlock';
 import { VideoReferenceNode } from '../nodes/VideoReferenceNode';
-import {
-  DEFAULT_VIDEO_GENERATOR_MODEL,
-  getVideoGeneratorReferenceMode,
-  type VideoGeneratorModel,
-} from '../utils/videoModel';
+import { withNodeShell } from './NodeShell';
 
 // Typed on the contracts registry's `StudioNodeType`, NOT on the palette catalog's own
 // hand-rolled union: the registry is what decides which node types exist, and taking the
@@ -85,172 +80,58 @@ export const NODE_TYPES = new Set<StudioNodeType>([
   // this file exists to catch.
   'element',
   'designRef',
+  // Re-runnable sources and the published-pipeline box: each run fills them on the server.
+  'unsplashSearch',
+  'instagramPull',
+  'pipeline',
+  // Plan 079: the cut as JSON, and the node that makes it.
+  'direction',
+  'sequence',
 ]);
 
 export const isStudioCanvasNodeType = (value: string): value is StudioNodeType =>
   isStudioNodeType(value) && NODE_TYPES.has(value);
 
-export const createNodeConfig = (
-  type: StudioNodeType,
-  options?: { model?: VideoGeneratorModel; actionId?: ActionId },
-): { data: Record<string, unknown>; style?: Record<string, number> } => {
-  // One factory for the node defaults (@continuum/contracts) — the canvas, the
-  // edge-drop menu and the agent write path must create the SAME node. It also sizes
-  // the node to its aspect ratio, so a 1:1 generation is not born in a 16:9 box.
-  if (type === 'nanoGen') {
-    return createNodeData('nanoGen');
-  }
-
-  if (type === 'videoGen' || type === 'veoDirector' || type === 'veoFast') {
-    const model =
-      options?.model ??
-      (type === 'veoDirector'
-        ? 'veo-3.1'
-        : type === 'veoFast'
-          ? 'veo-3.1-fast'
-          : DEFAULT_VIDEO_GENERATOR_MODEL);
-    return createNodeData(type, {
-      model,
-      referenceMode: getVideoGeneratorReferenceMode(model),
-    });
-  }
-
-  if (type === 'extendVideo') {
-    return {
-      data: { prompt: '' },
-      style: { width: 360, height: 200 },
-    };
-  }
-
-  if (type === 'timelineEditor') {
-    return {
-      data: {
-        items: [],
-        outputFormat: 'mp4',
-        videoCodec: 'avc',
-        audioCodec: 'aac',
-        committed: false,
-      },
-      style: { width: 320, height: 260 },
-    };
-  }
-
-  if (type === 'hyperframesAgent' || type === 'fastCut') {
-    return createNodeData(type);
-  }
-
-  if (type === 'string') {
-    return { data: { value: '' } };
-  }
-
-  if (
-    type === 'plannerDraft' ||
-    type === 'organicPublish' ||
-    type === 'paidPublisher' ||
-    type === 'apiRender'
-  ) {
-    return createNodeData(type);
-  }
-
-  if (type === 'note') {
-    return {
-      data: { content: '' },
-      style: { width: 260, height: 160 },
-    };
-  }
-
-  if (type === 'videoDecode') {
-    return { data: { value: '' }, style: { width: 360, height: 320 } };
-  }
-
-  if (type === 'frameExtract') {
-    return createNodeData('frameExtract');
-  }
-
-  // An action is born with NO op unless one is asked for: contracts gives an
-  // `actionId: null` node no handles and refuses every connection, which is the honest
-  // state for "you have not chosen what this does yet". Every palette row IS an op, so it
-  // passes one — and the node arrives with that op's handles. Its `config` stays `{}`:
-  // `parseActionConfig` merges the op's schema defaults over what is stored, so the
-  // defaults live in one place instead of being copied into every new node.
-  if (type === 'action') {
-    return createNodeData('action', options?.actionId ? { actionId: options.actionId } : {});
-  }
-
-  if (
-    type === 'router' ||
-    type === 'element' ||
-    type === 'designRef' ||
-    type === 'batch' ||
-    type === 'layerEditor' ||
-    type === 'lipSync'
-  ) {
-    return createNodeData(type);
-  }
-
-  if (type === 'omniGen') {
-    return createNodeData('omniGen');
-  }
-
-  if (type === 'image') {
-    return {
-      data: { image: undefined, aspectRatio: '1:1' },
-      style: { width: 192, height: 192 },
-    };
-  }
-
-  if (type === 'audio') {
-    return {
-      data: { audio: undefined },
-      style: { width: 192, height: 100 },
-    };
-  }
-
-  if (type === 'document') {
-    return {
-      data: { documents: [] },
-      style: { width: 200, height: 200 },
-    };
-  }
-
-  return {
-    data: { video: undefined },
-    style: { width: 192, height: 192 },
-  };
-};
-
-// Nodes that can hold Library media draw the Library strip (status, version, comments,
-// drift, revision) under themselves — see library/withLibraryStatus.
+// Every node type is framed by the one NodeShell (status rail, run cost, output versions,
+// typed handles, the zoomed-out card). `library` adds the Library strip (status, version,
+// comments, drift, revision) under nodes that can hold Library media. The shell memoizes:
+// on a large canvas a node must re-render for its own changes only, never because React
+// Flow re-rendered its wrapper.
 export const nodeTypes = {
-  nanoGen: withLibraryStatus(ImageGenBlock),
-  videoGen: withLibraryStatus(VideoGenBlock),
-  veoDirector: withLibraryStatus(VideoGenBlock),
-  veoFast: withLibraryStatus(VideoGenBlock),
-  omniGen: withLibraryStatus(OmniGenBlock),
-  lipSync: withLibraryStatus(LipSyncBlock),
-  extendVideo: withLibraryStatus(ExtendVideoBlock),
-  hyperframesAgent: withLibraryStatus(HyperframesAgentBlock),
-  timelineEditor: TimelineEditorBlock,
-  fastCut: withLibraryStatus(FastCutNode),
-  plannerDraft: PlannerDraftBlock,
-  organicPublish: OrganicPublishBlock,
-  paidPublisher: PaidPublisherBlock,
-  apiRender: ApiRenderBlock,
-  string: StringNode,
-  note: NoteNode,
-  image: withLibraryStatus(ImageNode),
-  audio: withLibraryStatus(AudioNode),
-  document: withLibraryStatus(DocumentNode),
-  video: withLibraryStatus(VideoReferenceNode),
-  videoDecode: VideoDecoderBlock,
-  frameExtract: FrameExtractBlock,
-  action: withLibraryStatus(ActionNode),
-  designRef: DesignRefNode,
-  element: ElementNode,
-  export: ExportNode,
-  router: RouterNode,
-  batch: BatchNode,
-  layerEditor: withLibraryStatus(LayerEditorBlock),
+  nanoGen: withNodeShell(ImageGenBlock, { library: true }),
+  videoGen: withNodeShell(VideoGenBlock, { library: true }),
+  veoDirector: withNodeShell(VideoGenBlock, { library: true }),
+  veoFast: withNodeShell(VideoGenBlock, { library: true }),
+  lipSync: withNodeShell(LipSyncBlock, { library: true }),
+  omniGen: withNodeShell(OmniGenBlock, { library: true }),
+  extendVideo: withNodeShell(ExtendVideoBlock, { library: true }),
+  hyperframesAgent: withNodeShell(HyperframesAgentBlock, { library: true }),
+  timelineEditor: withNodeShell(TimelineEditorBlock),
+  fastCut: withNodeShell(FastCutNode, { library: true }),
+  plannerDraft: withNodeShell(PlannerDraftBlock),
+  organicPublish: withNodeShell(OrganicPublishBlock),
+  paidPublisher: withNodeShell(PaidPublisherBlock),
+  apiRender: withNodeShell(ApiRenderBlock),
+  string: withNodeShell(StringNode),
+  note: withNodeShell(NoteNode),
+  image: withNodeShell(ImageNode, { library: true }),
+  audio: withNodeShell(AudioNode, { library: true }),
+  document: withNodeShell(DocumentNode, { library: true }),
+  video: withNodeShell(VideoReferenceNode, { library: true }),
+  videoDecode: withNodeShell(VideoDecoderBlock),
+  frameExtract: withNodeShell(FrameExtractBlock),
+  action: withNodeShell(ActionNode, { library: true }),
+  designRef: withNodeShell(DesignRefNode),
+  element: withNodeShell(ElementNode),
+  export: withNodeShell(ExportNode),
+  router: withNodeShell(RouterNode),
+  batch: withNodeShell(BatchNode),
+  layerEditor: withNodeShell(LayerEditorBlock, { library: true }),
+  unsplashSearch: withNodeShell(UnsplashSearchNode, { library: true }),
+  instagramPull: withNodeShell(InstagramPullNode, { library: true }),
+  pipeline: withNodeShell(PipelineNode),
+  direction: withNodeShell(DirectionNode, { card: DirectionCard }),
+  sequence: withNodeShell(SequenceNode, { library: true }),
 };
 
 export const edgeTypes = {

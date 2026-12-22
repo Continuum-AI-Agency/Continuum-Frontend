@@ -7,7 +7,10 @@ const UUID_PATTERN =
 // the session is created, while the Backend overwrites lastMessagePreview with the newest
 // turn. Reading the latter first made every row's title the user's question until the answer
 // arrived and then the answer's first sentence — a chat list that renamed itself.
-export function toShortSessionTitle(session: OrganicSession): string {
+export function toShortSessionTitle(
+  session: OrganicSession,
+  untitled = 'New conversation',
+): string {
   const source =
     session.title?.trim() || session.preview?.trim() || session.lastMessagePreview?.trim() || '';
   const compact = source
@@ -15,20 +18,24 @@ export function toShortSessionTitle(session: OrganicSession): string {
     .replace(/[*_`#>]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!compact) return 'New conversation';
+  if (!compact) return untitled;
 
   const sentence = compact.split(/(?<=[.!?])\s/u, 1)[0]?.replace(/[.!?]+$/u, '') ?? compact;
   const words = sentence.split(' ').slice(0, 8);
   const shortened = words.join(' ').slice(0, 64).trim();
-  return shortened || 'New conversation';
+  return shortened || untitled;
 }
 
-export function presentSessionTitles(sessions: readonly OrganicSession[]): Map<string, string> {
+/** `untitled` names a session with nothing to title it by, in the reader's language. */
+export function presentSessionTitles(
+  sessions: readonly OrganicSession[],
+  untitled?: string,
+): Map<string, string> {
   const counts = new Map<string, number>();
   const titles = new Map<string, string>();
 
   for (const session of sessions) {
-    const title = toShortSessionTitle(session);
+    const title = toShortSessionTitle(session, untitled);
     const key = title.toLocaleLowerCase();
     const occurrence = (counts.get(key) ?? 0) + 1;
     counts.set(key, occurrence);

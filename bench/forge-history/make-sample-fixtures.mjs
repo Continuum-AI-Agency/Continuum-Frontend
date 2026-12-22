@@ -28,7 +28,7 @@ add('S1', 'linear', s1.id, {
   'GET upstream': notFork(s1.id),
   // forge-store's diff: semantic carries comps/slots (no ops list), ops is the opsets on the path,
   // files is an object of added/removed/changed lists.
-  [`GET diff?from=${c1[0]}&to=${c1[4]}`]: ok({
+  [`GET diff?from=${c1[0]}&preview=inline&to=${c1[4]}`]: ok({
     templateId: s1.id, from: { id: c1[0] }, to: { id: c1[4] },
     files: { added: [], removed: [], changed: [{ path: 'template.aep' }], renamed: [], copied: [], unchanged: [] },
     semantic: { comps: { added: [], removed: [], changed: [s1.comp] }, slots: { added: [], removed: [], renamed: [] } },

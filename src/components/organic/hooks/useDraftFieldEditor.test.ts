@@ -295,6 +295,65 @@ describe('editField', () => {
     });
   });
 
+  it('a newly saved time clears the cancellation guard only for unpublished members', async () => {
+    const target = draft({
+      needsScheduleTime: true,
+      groupMembers: [
+        { backendDraftId: 'srv-1', platform: 'instagram', status: 'draft', accountId: null },
+        {
+          backendDraftId: 'srv-tt',
+          platform: 'tiktok',
+          status: 'published',
+          accountId: null,
+          draft: draft({ id: 'local-1::tiktok', backendDraftId: 'srv-tt', status: 'published' }),
+        },
+      ],
+    });
+    seed(target);
+    const { result } = renderHook(() => useDraftFieldEditor(target));
+    await act(async () => {
+      await result.current.editField({ dayId: '2030-08-06', timeOfDay: '13:00' }, ['schedule'], {
+        timeLabel: '1:00 PM',
+      });
+    });
+    expect(requestCalls.map((call) => call.path)).toEqual([
+      '/api/organic/calendar/drafts/srv-1/fields',
+    ]);
+    expect(storedDraft()?.needsScheduleTime).toBe(false);
+  });
+  it('does not restore a cancelled timestamp when part of a new time edit fails', async () => {
+    requestImpl = async (call) => {
+      if (call.path.includes('srv-tt')) throw new ApiError('boom', 500);
+      return { updated_at: 'T-new' };
+    };
+    const target = draft({
+      needsScheduleTime: true,
+      timeLabel: '5:00 PM',
+      groupMembers: [
+        { backendDraftId: 'srv-1', platform: 'instagram', status: 'draft', accountId: null },
+        {
+          backendDraftId: 'srv-tt',
+          platform: 'tiktok',
+          status: 'draft',
+          accountId: null,
+          draft: draft({
+            id: 'local-1::tiktok',
+            backendDraftId: 'srv-tt',
+            needsScheduleTime: true,
+          }),
+        },
+      ],
+    });
+    seed(target);
+    const { result } = renderHook(() => useDraftFieldEditor(target));
+    await act(async () => {
+      await result.current.editField({ dayId: '2030-08-06', timeOfDay: '13:00' }, ['schedule'], {
+        timeLabel: '1:00 PM',
+      });
+    });
+    expect(requestCalls.map((call) => call.body?.timeOfDay)).toEqual(['13:00', '13:00']);
+    expect(storedDraft()?.needsScheduleTime).toBe(true);
+  });
   it('puts the moved rows back when one member cannot move, so the platforms never split', async () => {
     requestImpl = async (call) => {
       if (call.path.includes('srv-tt')) throw new ApiError('boom', 500);

@@ -50,25 +50,20 @@ export function prefetchMetricsDashboard(params: {
     range: { preset: rangePreset as OrganicAnalyticsRequest['range']['preset'] },
   };
 
-  // Prefetch KPIs
-  const kpiKey = buildKey(brandId, integrationAccountId, platform, rangePreset, 'kpis');
-  if (!cache.has(kpiKey) || isStale(cache.get(kpiKey)!)) {
-    cache.set(kpiKey, {
-      promise: fetchOrganicAnalytics({ ...base, scope: 'kpis' }),
-      timestamp: Date.now(),
+  const prefetch = (scope: 'kpis' | 'demographics') => {
+    const key = buildKey(brandId, integrationAccountId, platform, rangePreset, scope);
+    const current = cache.get(key);
+    if (current && !isStale(current)) return;
+    const promise = fetchOrganicAnalytics({ ...base, scope });
+    cache.set(key, { promise, timestamp: Date.now() });
+    // No consumer may have mounted yet. The next visit can retry a failed preload.
+    void promise.catch(() => {
+      if (cache.get(key)?.promise === promise) cache.delete(key);
     });
-  }
+  };
 
-  // Prefetch demographics (Instagram only)
-  if (platform === 'instagram') {
-    const demoKey = buildKey(brandId, integrationAccountId, platform, rangePreset, 'demographics');
-    if (!cache.has(demoKey) || isStale(cache.get(demoKey)!)) {
-      cache.set(demoKey, {
-        promise: fetchOrganicAnalytics({ ...base, scope: 'demographics' }),
-        timestamp: Date.now(),
-      });
-    }
-  }
+  prefetch('kpis');
+  if (platform === 'instagram') prefetch('demographics');
 }
 
 /**

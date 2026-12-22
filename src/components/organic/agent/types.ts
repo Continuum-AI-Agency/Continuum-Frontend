@@ -10,6 +10,7 @@ import type {
   HeadlessBatchQuote,
   MediaCostPlan,
   MediaSearchResultsFrame,
+  OrganicAccountScope,
   OrganicPostCardData,
   OrganicTrendChartData,
   PipelineQuality,
@@ -262,7 +263,10 @@ export type AgentChatInput = {
   approvals?: Array<{ id: string; approved: boolean; reason?: string }>;
   weekStart?: string;
   timezone?: string;
-  platformAccountIds?: Record<string, string>;
+  // Contexto (read for analysis) and Publicar en (the only accounts a post may go to), with
+  // the labels the agent names them by. Always sent; `postingAccountIds: {}` means none chosen,
+  // and the Backend then refuses to place or publish rather than guess a destination.
+  accountScope: OrganicAccountScope;
   // Composer attachments, already uploaded and signed. The backend folds them into the same image
   // path as @-mentioned library media. IMAGES ONLY — a document here would be dropped by
   // composerImagesToResolved, which is the bug this split exists to prevent.
@@ -276,4 +280,6 @@ export type AgentChatInput = {
   // The reader's own BCP-47 locale, so the agent answers and drafts in the language they are
   // actually working in rather than defaulting to English.
   locale?: string;
+  // Asked from the Live chat: the canvas on screen, where the modules its reads back land.
+  live?: { canvasId: string | null };
 };

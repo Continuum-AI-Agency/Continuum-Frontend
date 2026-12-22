@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  canvasRenderCompleteRequestSchema,
   canvasRenderContinuationClaimRequestSchema,
   canvasRenderContinuationClaimResponseSchema,
   canvasRenderContinuationSchema,
@@ -101,5 +102,41 @@ describe('canvas render continuation lease contracts', () => {
         attempt: 1,
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('canvas render completion output', () => {
+  const completion = (output: Record<string, unknown>) => ({
+    jobId: 'ab71d94a-b25b-4917-a28e-6780eb427355',
+    brandProfileId: '5b90a36d-445c-4138-90ce-64f2550dfd72',
+    roomId: '43b352da-68c5-44c4-b0b9-9286230a1cae',
+    nodeId: 'editor',
+    inputFingerprint: 'fingerprint',
+    output: {
+      assetId: '0c1d2e3f-4a5b-4c6d-8e7f-8091a2b3c4d5',
+      bucket: 'media-library',
+      storagePath: 'brand/asset/render.mp4',
+      signedUrl: 'https://cdn.example.com/render.mp4',
+      durationSec: 6,
+      width: 1080,
+      height: 1920,
+      ...output,
+    },
+  });
+
+  it('carries the concrete version the render registered', () => {
+    const versionId = 'd1e2f3a4-b5c6-4d7e-8f90-a1b2c3d4e5f6';
+    const parsed = canvasRenderCompleteRequestSchema.parse(completion({ versionId }));
+    expect(parsed.output.versionId).toBe(versionId);
+  });
+
+  it('refuses a version id that is not a uuid', () => {
+    expect(
+      canvasRenderCompleteRequestSchema.safeParse(completion({ versionId: 'head' })).success,
+    ).toBe(false);
+  });
+
+  it('still reads a completion from a client built before the field', () => {
+    expect(canvasRenderCompleteRequestSchema.parse(completion({})).output.versionId).toBeUndefined();
   });
 });

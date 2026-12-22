@@ -62,11 +62,12 @@ export function usePlannerDateAnchors({
   initialWeekStart,
   persistedWeekStartId,
   now,
-}: ResolvePlannerInitialDatesInput): PlannerDateAnchors {
+  focusedDayId,
+}: ResolvePlannerInitialDatesInput & { focusedDayId?: string | null }): PlannerDateAnchors {
   const initialDatesRef = React.useRef<PlannerInitialDates | null>(null);
   if (!initialDatesRef.current) {
     initialDatesRef.current = resolvePlannerInitialDates({
-      initialWeekStart,
+      initialWeekStart: focusedDayId ?? initialWeekStart,
       persistedWeekStartId,
       now,
     });
@@ -93,6 +94,20 @@ export function usePlannerDateAnchors({
     setWeekStart(dates.weekStart);
     setMonthAnchorDate(dates.monthAnchorDate);
   }, [initialWeekStart]);
+
+  // The same Planner stays mounted behind Canvas. A date picked in chat can be
+  // outside the current week or month. Clearing focus must leave navigation alone.
+  React.useEffect(() => {
+    const date = parsePlannerCalendarDate(focusedDayId);
+    if (!date) return;
+    const monday = startOfWeek(date);
+    setWeekStart((current) => (current.getTime() === monday.getTime() ? current : monday));
+    setMonthAnchorDate((current) =>
+      current.getFullYear() === date.getFullYear() && current.getMonth() === date.getMonth()
+        ? current
+        : date,
+    );
+  }, [focusedDayId]);
 
   return { weekStart, monthAnchorDate, setWeekStart, setMonthAnchorDate };
 }

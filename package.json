@@ -19,6 +19,7 @@
     "typecheck:build": "GOMEMLIMIT=${GOMEMLIMIT:-7000MiB} node scripts/slotted.mjs tsc:Continuum-Frontend tsc --noEmit --pretty false --project ${NEXT_TSCONFIG_PATH:-tsconfig.build.json}",
     "bundle:check": "node scripts/check-vercel-bundle-budget.mjs",
     "shader:check": "vgpu check packages/contracts/src/ai-studio/hyperframes-runtime/shader-stack.wgsl --require-validation",
+    "canvas:perf:bench": "strobe bench bench/canvas-perf/canvas-perf.bench.ts --base a9cf34be8 --head HEAD --max-time 45m",
     "bundle:e2e:bench": "playwright test --config playwright.bundle.config.ts",
     "test:vercel": "bun test scripts/check-vercel-bundle-budget.test.ts scripts/vercel-ignore-build.test.ts src/lib/theme/themeDom.test.ts",
     "vercel:runtime:bench": "playwright test --config playwright.vercel.config.ts",
@@ -69,6 +70,7 @@
     "jaina:approval:card:e2e:bench": "playwright test --config playwright.jaina-approval-card.config.ts --workers=1",
     "jaina:transcript:scroll:e2e:bench": "playwright test --config playwright.jaina-transcript-scroll.config.ts --workers=1",
     "jaina:report:export:e2e:bench": "playwright test --config playwright.jaina-report-export.config.ts --workers=1",
+    "drive:import:e2e:bench": "playwright test --config playwright.drive-import.config.ts --workers=1",
     "jaina:weekly-report:render:bench": "playwright test --config playwright.jaina-weekly-report.config.ts --workers=1",
     "jaina:answer-formats:e2e:bench": "playwright test --config playwright.jaina-answer-formats.config.ts --workers=1",
     "jaina:structure:visual:bench": "playwright test --config=playwright.browser-render.config.ts e2e/jaina-structure-visual.bench.spec.ts --workers=1",
@@ -131,6 +133,7 @@
     "burnin:type:bench": "bun run e2e/burn-in-type-fallback.bench.ts",
     "prompts:e2e:bench": "set -a; . ./.env.local; set +a; playwright test e2e/prompt-library.spec.ts --workers=1",
     "agent:runs:bench": "set -a; . ./.env.local; set +a; bun run e2e/agent-runs.bench.ts",
+    "organic:v2:workspace:e2e:bench": "playwright test -c playwright.organic-v2.config.ts",
     "ai-studio:image:bench": "set -a; . ./.env.local; set +a; bun run e2e/ai-studio-image.bench.ts",
     "ai-studio:sniper:e2e:bench": "set -a; . ./.env.local; set +a; bun run e2e/ai-studio-image.bench.ts",
     "jaina:runs:bench": "set -a; . ./.env.local; set +a; bun run e2e/jaina-runs.bench.ts",
@@ -187,7 +190,14 @@
     "i18n:check": "node scripts/i18n/check.mjs",
     "i18n:sync": "node scripts/i18n/scopes.mjs --write",
     "planner:drafts-reach:e2e:bench": "bun --no-env-file --env-file=../Continuum-Backend/.env e2e/planner-drafts-reach.bench.ts",
-    "api:reachability:fe:bench": "bun --no-env-file e2e/api-reachability.bench.ts"
+    "api:reachability:fe:bench": "bun --no-env-file e2e/api-reachability.bench.ts",
+    "live:gallery:shots": "playwright test --config e2e/live-visual/playwright.config.ts e2e/live-visual/gallery.visual.spec.ts",
+    "live:a11y": "playwright test --config e2e/live-visual/playwright.config.ts e2e/live-visual/gallery.a11y.spec.ts",
+    "live:topbar:check": "playwright test --config e2e/live-topbar/playwright.config.ts",
+    "live:execute:check": "playwright test --config e2e/live-execute/playwright.config.ts",
+    "live:i18n:check": "bun scripts/live-i18n-check.ts",
+    "live:perf": "bun scripts/live-perf.ts",
+    "live:gate": "bun scripts/live-gate.ts"
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.109",
@@ -196,6 +206,7 @@
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@googleworkspace/drive-picker-react": "^0.2.0",
     "@heroicons/react": "^2.2.0",
     "@hookform/resolvers": "^5.2.2",
     "@hyperframes/player": "0.8.75",
@@ -301,6 +312,7 @@
     "zustand": "^5.0.11"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.61.1",
     "@tailwindcss/postcss": "^4.2.1",
     "@testing-library/dom": "^10.4.1",

@@ -21,6 +21,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
+import dashboardEn from '../../../../messages/dashboard/en.json';
+import dashboardEs from '../../../../messages/dashboard/es.json';
 import recordedJson from './__fixtures__/suggest.recorded.json';
 import type * as SuggestModule from './index';
 
@@ -103,11 +105,25 @@ afterEach(() => {
   answers.health = HEALTH;
 });
 
+/** The classes a node paints at rest: no hover, focus or coarse-pointer variant. */
+const atRest = (node: Element) =>
+  [...node.classList].filter((c) => !/^(hover|focus|focus-visible|pointer-coarse):/.test(c));
+/** A border or a filled background at rest: the box the open canvas has no place for. */
+const boxed = (node: Element) =>
+  atRest(node).filter(
+    (c) =>
+      /^(border|divide|shadow|ring(?!-))/.test(c) || (/^bg-/.test(c) && c !== 'bg-transparent'),
+  );
+
 function Providers({ locale = 'es', children }: { locale?: string; children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={client}>
-      <NextIntlClientProvider locale={locale} messages={{}} timeZone="UTC">
+      <NextIntlClientProvider
+        locale={locale}
+        messages={{ dashboard: locale === 'en' ? dashboardEn : dashboardEs }}
+        timeZone="UTC"
+      >
         {children}
       </NextIntlClientProvider>
     </QueryClientProvider>
@@ -199,7 +215,7 @@ describe('SinceLastVisit', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.textContent).toBe('Sin cambios desde tu última visita.');
     expect(screen.getByTestId('since-last-visit-unread').textContent).toContain(
-      'las alertas de Watchman',
+      'las alertas de Scout',
     );
   });
 
@@ -221,6 +237,33 @@ describe('SinceLastVisit', () => {
     expect(opened).toEqual(['integration-health']);
   });
 
+  it('sits on the canvas with no border or box, its lines lit only on hover and focus', async () => {
+    render(
+      <Providers>
+        <Suggest.SinceLastVisit brandId={BRAND} onOpen={() => undefined} />
+      </Providers>,
+    );
+    const strip = await screen.findByTestId('since-last-visit');
+    await waitFor(() => expect(strip.getAttribute('data-state')).toBe('ready'));
+    for (const node of [strip, ...strip.querySelectorAll('*')]) expect(boxed(node)).toEqual([]);
+    const buttons = strip.querySelectorAll('button');
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const button of buttons) {
+      expect(button.classList.contains('hover:bg-[var(--live-surface)]')).toBe(true);
+    }
+  });
+
+  it('reads with the shared Live loading state, not a skeleton of its own', async () => {
+    render(
+      <Providers>
+        <Suggest.SinceLastVisit brandId={BRAND} />
+      </Providers>,
+    );
+    const strip = screen.getByTestId('since-last-visit');
+    expect(strip.getAttribute('data-state')).toBe('loading');
+    expect(strip.querySelector('[data-live-state="loading"]')).not.toBeNull();
+  });
+
   it('offers a retry when the summary cannot be read', async () => {
     answers.summary = 'fail';
     render(
@@ -236,6 +279,10 @@ describe('SinceLastVisit', () => {
       },
     );
     expect(within(screen.getByTestId('since-last-visit')).getByText('Reintentar')).toBeTruthy();
+    // The shared error state, not a box of the strip's own.
+    expect(
+      screen.getByTestId('since-last-visit').querySelector('[data-live-state="error"]'),
+    ).not.toBeNull();
   });
 });
 
@@ -252,6 +299,28 @@ describe('SuggestedQuestions', () => {
       expect(cards[index]?.textContent).toContain(question.question.es);
       expect(cards[index]?.textContent).toContain(question.because.es);
     });
+  });
+
+  it('draws each question as an open line: no border or box at rest, the soft surface on hover and focus', async () => {
+    render(
+      <Providers>
+        <Suggest.SuggestedQuestions brandId={BRAND} onAsk={() => undefined} />
+      </Providers>,
+    );
+    const lines = await screen.findAllByTestId('suggested-question');
+    for (const line of lines) {
+      let node: Element | null = line;
+      while (node && node.getAttribute('data-testid') !== 'suggested-questions') {
+        expect(boxed(node)).toEqual([]);
+        node = node.parentElement;
+      }
+      expect(line.classList.contains('hover:bg-[var(--live-surface)]')).toBe(true);
+      expect(line.classList.contains('focus-visible:bg-[var(--live-surface)]')).toBe(true);
+      expect(line.classList.contains('pointer-coarse:min-h-[44px]')).toBe(true);
+      // Icon, question, and one line of why.
+      expect(line.querySelector('svg')).not.toBeNull();
+      expect(line.lastElementChild?.classList.contains('truncate')).toBe(true);
+    }
   });
 
   it('asks the question it was tapped on, with the module it arms', async () => {

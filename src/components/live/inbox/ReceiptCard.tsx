@@ -4,14 +4,19 @@
 // receipt, a link to the Session it came from, and Revert — which files the inverse as a NEW
 // proposal in the inbox rather than writing anything here.
 
-import type { LiveActionsAccess, LiveInboxAction, LiveSessionRef } from '@continuum/contracts';
+import {
+  type LiveActionsAccess,
+  type LiveInboxAction,
+  type LiveSessionRef,
+  liveActionChangesOf,
+  liveActionRevertabilityOf,
+} from '@continuum/contracts';
 import { MessagesSquareIcon, Undo2Icon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
-import { DiffTable } from './ActionCard';
+import { ActionAudit, ActionChanges, ActionRevert } from './ActionPreview';
 import { useInboxCopy, useInboxLocale } from './copy';
-import { diffLines } from './format';
 
 const STATUS_VARIANT = {
   executed: 'success',
@@ -42,9 +47,9 @@ export function ReceiptCard({
   const copy = useInboxCopy();
   const locale = useInboxLocale();
   const receipt = action.receipt;
-  const lines = receipt
-    ? diffLines(receipt.before, receipt.after)
-    : diffLines(action.before, action.after);
+  const changes = receipt
+    ? liveActionChangesOf(receipt.before, receipt.after)
+    : liveActionChangesOf(action.before, action.after);
   const who =
     action.decidedBy && action.decidedBy === currentUserId
       ? copy.you
@@ -70,7 +75,7 @@ export function ReceiptCard({
         {copy.platform(action.target.platform)} · {copy.level(action.target.level)} ·{' '}
         <span className="text-foreground/80">{action.target.name}</span>
       </p>
-      <DiffTable lines={lines} testId="inbox-receipt-diff" />
+      <ActionChanges changes={changes} testId="inbox-receipt-diff" rowTestId="inbox-diff-row" />
       {receipt ? (
         <p className="text-xs text-foreground/80" data-testid="inbox-receipt-summary">
           {receipt.summary}
@@ -83,6 +88,10 @@ export function ReceiptCard({
           ) : null}
         </p>
       ) : null}
+      {action.status === 'executed' || action.status === 'reverted' ? (
+        <ActionRevert revert={liveActionRevertabilityOf(action)} />
+      ) : null}
+      <ActionAudit entries={action.audit} />
       {action.note ? (
         <p className="text-xs text-muted-foreground" data-testid="inbox-receipt-note">
           <span className="font-medium text-foreground/80">{copy.note}: </span>

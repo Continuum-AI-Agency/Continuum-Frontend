@@ -11,8 +11,8 @@ import {
   getVideoGeneratorReferenceMode,
   type VideoGeneratorModel,
 } from '../utils/videoModel';
+import { createNodeConfig } from '../utils/createNodeConfig';
 import {
-  createNodeConfig,
   edgeTypes,
   isStudioCanvasNodeType,
   NODE_TYPES,

@@ -4,7 +4,7 @@
 // and the locked upsell card. The Backend is replaced at creativesApi; every payload is an invented
 // shape fixture (./__fixtures__/creatives.ts) parsed by its contracts schema first.
 
-import { afterAll, afterEach, beforeAll, describe, expect, it, spyOn } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, it, mock, spyOn } from 'bun:test';
 import {
   type CreativePiece,
   creativeRenewalResponseSchema,
@@ -16,7 +16,10 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { LiveSelectionProvider } from '@/components/live/ask';
+import dashboardEn from '../../../../messages/dashboard/en.json';
+import dashboardEs from '../../../../messages/dashboard/es.json';
 import { LiveModuleBody } from '../now/LiveModuleBody';
+import { moduleBodyPartsToLoad } from '../now/moduleBodies';
 import {
   lifeOf,
   moduleFor,
@@ -32,6 +35,12 @@ import { hasCreativesBody } from './LiveCreativesBody';
 import { packWall, spanOf } from './pack';
 import { UpsellCard } from './UpsellCard';
 
+const push = mock((_path: string) => {});
+mock.module('next/navigation', () => ({
+  useRouter: () => ({ push }),
+  usePathname: () => '/dashboard',
+  useSearchParams: () => new URLSearchParams(),
+}));
 afterEach(cleanup);
 
 // happy-dom has no layout: the wall's scroll box reports the size it gets on the canvas (the
@@ -61,7 +70,12 @@ afterAll(() => {
 function Providers({ children, locale = 'es' }: { children: ReactNode; locale?: 'es' | 'en' }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
-    <NextIntlClientProvider locale={locale} messages={{}} timeZone="UTC" onError={() => {}}>
+    <NextIntlClientProvider
+      locale={locale}
+      messages={{ dashboard: locale === 'en' ? dashboardEn : dashboardEs }}
+      timeZone="UTC"
+      onError={() => {}}
+    >
       <QueryClientProvider client={client}>
         <LiveSelectionProvider locale="es">{children}</LiveSelectionProvider>
       </QueryClientProvider>
@@ -201,6 +215,22 @@ describe('CreativeWall', () => {
     expect(view.getAllByText('Costo por conversación').length).toBeGreaterThan(0);
     expect(view.getByText('Promedio del muro: Costo por conversación')).toBeTruthy();
     expect(view.getByTestId('creative-verdict').textContent).toContain('el promedio');
+    const lookup = spyOn(creativesApi, 'canvasSource').mockResolvedValue({
+      adId: pieceOf(1).adId,
+      target: null,
+      source: {
+        nodeId: 'original',
+        roomId: crypto.randomUUID(),
+        versionId: crypto.randomUUID(),
+        assetId: crypto.randomUUID(),
+        kind: 'image',
+      },
+    });
+    fireEvent.click(view.getByTestId('creative-canvas'));
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    expect(lookup).toHaveBeenCalledWith(SYNTHETIC_BRAND, pieceOf(1).adId, pieceOf(1).adAccountId);
+    expect(push.mock.calls[0]?.[0]).toContain('focusNodeId=original');
+    lookup.mockRestore();
     fireEvent.click(ask);
     await waitFor(() => expect(ask.getAttribute('aria-pressed')).toBe('true'));
     wall.mockRestore();
@@ -348,6 +378,10 @@ describe('hasCreativesBody', () => {
 // The frame's body router (now/LiveModuleBody) is what LiveModuleFrame draws on /dashboard: these
 // prove the wall, the life bars and the upsell are reached through it, not only mounted directly.
 describe('LiveModuleBody mounts the creative canvas', () => {
+  // The creative body is a chunk of its own; the Now canvas loads it before its first draw.
+  beforeAll(() =>
+    Promise.all(moduleBodyPartsToLoad([moduleFor('creative-wall')]).map((part) => part.preload())),
+  );
   const NEEDS_PLAN = moduleFor('listening-feed', {
     envelope: {
       status: 'missing',
@@ -387,6 +421,31 @@ describe('LiveModuleBody mounts the creative canvas', () => {
     expect(bars).toHaveLength(2);
     // Least life first.
     expect(bars[0]?.getAttribute('data-zone')).toBe('yellow');
+    wall.mockRestore();
+  });
+
+  it('the creative-life module reads, and finds nothing, with the shared Live states', async () => {
+    let answer: (value: ReturnType<typeof creativeWallResponseSchema.parse>) => void = () => {};
+    const wall = spyOn(creativesApi, 'wall').mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const view = render(
+      <Providers>
+        <LiveModuleBody module={moduleFor('creative-life')} brandId={SYNTHETIC_BRAND} />
+      </Providers>,
+    );
+    await waitFor(() =>
+      expect(view.getByTestId('creative-life-loading').getAttribute('data-live-state')).toBe(
+        'loading',
+      ),
+    );
+    expect(view.container.querySelector('[data-slot="skeleton"]:not(i)')).toBeNull();
+    answer(creativeWallResponseSchema.parse(wallPage([], 0, 0)));
+    await waitFor(() =>
+      expect(view.getByTestId('creative-life-empty').getAttribute('data-live-state')).toBe('empty'),
+    );
     wall.mockRestore();
   });
 

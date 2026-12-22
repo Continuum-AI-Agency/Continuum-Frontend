@@ -1,5 +1,5 @@
 import type React from 'react';
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 
 type PresenceUser = {
   user_id: string;
@@ -42,37 +42,35 @@ export function PresenceProvider({
   status: string;
   isLoading: boolean;
 }) {
-  return (
-    <PresenceContext.Provider
-      value={{
-        onlineUsers,
-        currentUserId,
-        remoteCursors,
-        updateCursor,
-        updatePresence,
-        status,
-        isLoading,
-      }}
-    >
-      {children}
-    </PresenceContext.Provider>
+  // A fresh object per render would re-render every consumer — each canvas node reads
+  // presence — whenever the canvas shell renders, even with nothing about presence changed.
+  const value = useMemo(
+    () => ({
+      onlineUsers,
+      currentUserId,
+      remoteCursors,
+      updateCursor,
+      updatePresence,
+      status,
+      isLoading,
+    }),
+    [onlineUsers, currentUserId, remoteCursors, updateCursor, updatePresence, status, isLoading],
   );
+  return <PresenceContext.Provider value={value}>{children}</PresenceContext.Provider>;
 }
 
+const NO_PRESENCE: PresenceContextValue = {
+  onlineUsers: [],
+  currentUserId: undefined,
+  remoteCursors: {},
+  updateCursor: () => {},
+  updatePresence: () => {},
+  status: 'INITIALIZING',
+  isLoading: true,
+};
+
 export function usePresence() {
-  const context = useContext(PresenceContext);
-  if (!context) {
-    return {
-      onlineUsers: [],
-      currentUserId: undefined,
-      remoteCursors: {},
-      updateCursor: () => {},
-      updatePresence: () => {},
-      status: 'INITIALIZING',
-      isLoading: true,
-    };
-  }
-  return context;
+  return useContext(PresenceContext) ?? NO_PRESENCE;
 }
 
 export function useNodeSelection(nodeId: string) {

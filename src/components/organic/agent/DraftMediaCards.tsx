@@ -27,6 +27,8 @@ const SKIP_KEYS = {
   not_found: 'skipNotFound',
   published: 'skipPublished',
   video: 'skipVideo',
+  too_many_scenes: 'skipTooManyScenes',
+  exact_brand: 'skipExactBrand',
   already_has_media: 'skipAlreadyHasMedia',
   user_supplied: 'skipUserSupplied',
   in_progress: 'skipInProgress',
@@ -38,28 +40,29 @@ const STATE_KEYS = {
   previewing: 'statePreviewing',
   generating: 'stateGenerating',
   ready: 'stateReady',
+  submitted: 'stateSubmitted',
+  preview_ready: 'statePreviewReady',
   failed: 'stateFailed',
 } as const satisfies Record<DraftMediaProgressItem['state'], string>;
 
 /**
- * The one approval generate_draft_media asks for: which drafts get images, how many each, and
- * what that costs per draft and in all. The card IS the gate for the spend; a typed "yes" never
- * is. Without a readable quote, or with nothing on it to make, it fails closed: only Deny.
+ * A generate_draft_media request kept on a saved session: which drafts it asked images for and
+ * what that would have cost. The tool is retired (media comes only from a visible Canvas
+ * proposal), so the card never approves a spend: it points to the Canvas path and offers Deny.
  */
 export function DraftMediaApprovalCard({
   quote,
   costPlan = null,
-  onApproveAction,
   onDenyAction,
   disabled,
 }: {
   quote: DraftMediaQuote | null;
   costPlan?: MediaCostPlan | null;
-  onApproveAction: () => void;
   onDenyAction: () => void;
   disabled?: boolean;
 }) {
   const uiText = useTranslations('organic.chatMedia');
+  const handoffText = useTranslations('organic.creativeHandoff');
   const uiLocale = useLocale();
   const titleId = useId();
   const payable = quote !== null && quote.items.length > 0;
@@ -131,9 +134,9 @@ export function DraftMediaApprovalCard({
                 ))}
               </div>
             ) : null}
-            {payable ? (
-              <p className="text-2xs text-muted-foreground">{uiText('nothingSpentYet')}</p>
-            ) : null}
+            <p data-field="canvas-path" className="text-2xs text-muted-foreground">
+              {handoffText('actionHint')}
+            </p>
           </>
         ) : (
           <p
@@ -155,23 +158,6 @@ export function DraftMediaApprovalCard({
           <X className="h-3 w-3" />
           {uiText('deny')}
         </AgentButton>
-        {payable ? (
-          <AgentButton
-            variant="primary"
-            disabled={disabled}
-            onClick={onApproveAction}
-            className="h-7 min-h-0 gap-1 px-2.5 text-xs"
-          >
-            <Check className="h-3 w-3" />
-            {uiText('approve')}
-            <span className="sr-only">
-              {uiText('approveDescription', {
-                count: quote.items.length,
-                amount: usd(quote.costPlan.billedCapUsd, uiLocale),
-              })}
-            </span>
-          </AgentButton>
-        ) : null}
       </CardFooter>
     </AgentDecisionCard>
   );

@@ -6,7 +6,7 @@
 // drafted, generated or published until a person approves it there.
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { inboxQueryKeys } from '@/components/live/inbox';
+import { inboxQueryKeys } from '@/components/live/inbox/api';
 import { request } from '@/lib/api/http';
 import {
   LIVE_TRENDS_HTTP_PATHS,

@@ -3,7 +3,7 @@ import { useLocale, useTranslations } from 'next-intl';
 
 // A date-range picker over PLAIN ISO dates (YYYY-MM-DD), not Date objects.
 //
-// The repo had this pattern inlined in PaidMediaDashboard and again in TimelineContainer,
+// The repo had this pattern inlined in PaidMediaDashboard and again in the DCO timeline (retired),
 // both times as a raw Popover + <Calendar mode="range"> with their own Date<->string
 // plumbing. This is that pattern extracted once. It speaks ISO date strings on purpose: the
 // values it edits are calendar dates that get stored in `date` columns and compared as

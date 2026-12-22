@@ -14,16 +14,16 @@
 // generated approximation presented as the brand's own palette card is a lie the user
 // cannot see through. The upgrade path for the HTML ones is a HyperFrames render.
 //
-// Generation runs through `executeGeneration` directly rather than the graph executor:
+// The specimen comes from one direct image call (`generateImage`), never a canvas run:
 // a designRef is not `runnable`, and filling its own specimen is a node-local action, not
-// a step in a canvas run.
+// a step in a run.
 //
 // WHAT IT PROMISES (Airtable #289). A Design Reference INFORMS the generation it is wired
 // into and the critique of the result; it does not constrain either. A palette reference
 // on a generator that came back black-and-white was read as a broken promise, because
-// nothing on the node said which of the two it was. So the node states it, and
-// `executeWorkflow` holds the other half of the same rule: a designRef never makes a run
-// fail for want of what it did not have.
+// nothing on the node said which of the two it was. So the node states it, and the server
+// run holds the other half of the same rule: a designRef never makes a run fail for want
+// of what it did not have.
 
 import {
   DESIGN_REF_IMAGE_OUTPUT_HANDLE,
@@ -37,7 +37,7 @@ import {
   designSectionTokenSummary,
   pickSectionExemplar,
 } from '@continuum/contracts';
-import { Handle, type NodeProps, Position, type Node as ReactFlowNode } from '@xyflow/react';
+import { type NodeProps, Position, type Node as ReactFlowNode } from '@xyflow/react';
 import { Gem, Loader2, Sparkles } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
@@ -48,10 +48,11 @@ import { useUiErrorMessage } from '@/i18n/errors';
 import { useBrandDesignSections } from '@/lib/brands/useBrandDesignSections.client';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
 import { useStudioStore } from '../stores/useStudioStore';
 import { toBackendPayload } from '../utils/buildNodePayload';
+import { generateImage } from '../utils/nodeAssist';
 import { NodeOverlayNote, NodeTitleBar } from './NodeChrome';
+import { PortHandle } from './PortHandle';
 
 const SPECIMEN_BUCKET = 'brand-docs';
 const SPECIMEN_SIGNED_URL_TTL_SECONDS = 60 * 60 * 8;
@@ -90,7 +91,6 @@ export function DesignRefNode({ id, data, selected }: NodeProps<ReactFlowNode<De
   const updateNodeData = useStudioStore((state) => state.updateNodeData);
   const brandId = useStudioStore((state) => state.brandId);
   const { sections, snapshot, designSystemId, isLoading } = useBrandDesignSections(brandId);
-  const { executeGeneration } = useWorkflowExecution();
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -141,8 +141,7 @@ export function DesignRefNode({ id, data, selected }: NodeProps<ReactFlowNode<De
     setIsGenerating(true);
     setError(null);
     try {
-      const result = await executeGeneration(
-        id,
+      const result = await generateImage(
         toBackendPayload({
           brandId,
           model: 'gemini-3.1-flash-image',
@@ -157,26 +156,24 @@ export function DesignRefNode({ id, data, selected }: NodeProps<ReactFlowNode<De
         }),
       );
 
-      const output = result.output;
-      const item = output?.type === 'image' ? output : undefined;
-      const url = item?.url ?? (item?.base64 ? `data:${item.mimeType};base64,${item.base64}` : '');
-      if (!result.success || !url) {
-        setError(result.error ?? translateUi('the_specimen_did_not_come_back_1621cdba'));
+      if (!result.ok) {
+        // A billing refusal also has its own Buy credits toast; the node says why.
+        setError(result.error || translateUi('the_specimen_did_not_come_back_1621cdba'));
         return;
       }
 
       updateNodeData(id, {
-        specimenUrl: url,
-        specimenMimeType: item?.mimeType ?? 'image/png',
+        specimenUrl: result.url,
+        specimenMimeType: result.mimeType,
         specimenSource: 'generated',
-        ...(item?.assetId ? { specimenAssetId: item.assetId } : {}),
+        ...(result.assetId ? { specimenAssetId: result.assetId } : {}),
       });
     } catch (caught) {
       setError(uiErrorText(caught));
     } finally {
       setIsGenerating(false);
     }
-  }, [brandId, executeGeneration, id, section, snapshot, updateNodeData, uiErrorText, translateUi]);
+  }, [brandId, id, section, snapshot, updateNodeData, uiErrorText, translateUi]);
 
   const provenance =
     data.specimenSource === 'exemplar'
@@ -338,7 +335,7 @@ export function DesignRefNode({ id, data, selected }: NodeProps<ReactFlowNode<De
         ) : null}
       </CanvasNode>
 
-      <Handle
+      <PortHandle
         type="source"
         position={Position.Right}
         id={DESIGN_REF_IMAGE_OUTPUT_HANDLE}
@@ -346,9 +343,9 @@ export function DesignRefNode({ id, data, selected }: NodeProps<ReactFlowNode<De
           top: '38%',
           ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)',
         }}
-        className="studio-handle !size-3"
+        className="!size-3"
       />
-      <Handle
+      <PortHandle
         type="source"
         position={Position.Right}
         id={DESIGN_REF_TEXT_OUTPUT_HANDLE}
@@ -356,7 +353,7 @@ export function DesignRefNode({ id, data, selected }: NodeProps<ReactFlowNode<De
           top: '62%',
           ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-text)',
         }}
-        className="studio-handle !size-3"
+        className="!size-3"
       />
     </div>
   );

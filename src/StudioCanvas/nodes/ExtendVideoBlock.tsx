@@ -1,10 +1,4 @@
-import {
-  Handle,
-  type NodeProps,
-  NodeResizer,
-  Position,
-  type Node as ReactFlowNode,
-} from '@xyflow/react';
+import { type NodeProps, NodeResizer, Position, type Node as ReactFlowNode } from '@xyflow/react';
 import { Copy, Download, Play, Trash2, Video } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
@@ -27,12 +21,13 @@ import { cn } from '@/lib/utils';
 import { GenerationPulseLoader } from '../components/GenerationPulseLoader';
 import { NodeVideoPreview } from '../components/NodeVideoPreview';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useCanvasRun } from '../hooks/useCanvasRun';
 import { useSnapToVideoAspect } from '../hooks/useSnapToVideoAspect';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { ExtendVideoNodeData } from '../types';
 import { downloadAsset } from '../utils/downloadAsset';
-import { executeWorkflow } from '../utils/executeWorkflow';
+import { PortHandle } from './PortHandle';
+import { PipelinePortSubmenu } from './pipeline/PipelinePortMenu';
 
 // Mirrors the NodeResizer minimums below: a snap under them would produce a style
 // the node cannot actually render at, which is the ratio-lying bug this guards.
@@ -49,14 +44,13 @@ export function ExtendVideoBlock({
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
-  const brandId = useStudioStore((state) => state.brandId);
-  const executionControls = useWorkflowExecution();
+  const { start } = useCanvasRun();
   const { show } = useToast();
 
   const handleRun = useCallback(async () => {
     console.info('[studio] run extend video node', { nodeId: id });
-    await executeWorkflow(executionControls, { targetNodeId: id, clearDownstream: false, brandId });
-  }, [executionControls, id, brandId]);
+    await start({ nodeIds: [id] });
+  }, [start, id]);
 
   const displayVideo = (data.generatedVideo as string | Blob | undefined) ?? data.generatedVideoUrl;
 
@@ -175,11 +169,11 @@ export function ExtendVideoBlock({
                   className="relative flex flex-col items-center group/handle"
                   style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-video)' }}
                 >
-                  <Handle
+                  <PortHandle
                     type="target"
                     position={Position.Left}
                     id="video"
-                    className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125 pointer-events-auto"
+                    className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125 pointer-events-auto"
                   />
                   <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                     {translateUi('video_input_4116f980')}
@@ -190,11 +184,11 @@ export function ExtendVideoBlock({
                   className="relative flex flex-col items-center group/handle"
                   style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-text)' }}
                 >
-                  <Handle
+                  <PortHandle
                     type="target"
                     position={Position.Left}
                     id="prompt"
-                    className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125 pointer-events-auto"
+                    className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125 pointer-events-auto"
                   />
                   <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                     {translateUi('prompt_optional_f2087c97')}
@@ -209,11 +203,11 @@ export function ExtendVideoBlock({
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <Handle
+                      <PortHandle
                         type="source"
                         position={Position.Right}
                         id="video"
-                        className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125 pointer-events-auto"
+                        className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125 pointer-events-auto"
                       />
                     }
                   />
@@ -256,6 +250,7 @@ export function ExtendVideoBlock({
             <Trash2 className="mr-2 h-4 w-4" /> {translateUi('delete_e2d0a549')}{' '}
             <ContextMenuShortcut>⌫</ContextMenuShortcut>
           </ContextMenuItem>
+          <PipelinePortSubmenu nodeId={id} />
         </ContextMenuContent>
       </ContextMenu>
     </TooltipProvider>

@@ -18,15 +18,25 @@ import {
 import { cn } from '@/lib/utils';
 import { useDebouncedSave } from '../hooks/useDebouncedSave';
 import { useStudioStore } from '../stores/useStudioStore';
+import {
+  enterNote,
+  leaveNote,
+  NOTE_SYNC_START,
+  receiveNoteData,
+  typeNote,
+} from '../utils/noteContent';
 
 export interface NoteNodeData extends Record<string, unknown> {
   content: string;
+  /** Older plain-text notes, shown escaped until the note is next typed in. */
+  text?: string;
   label?: string;
 }
 
 // Note nodes are standalone canvas annotations — no handles, not wired into
 // the data-flow graph. Rich text is handled via contentEditable with execCommand
-// bold toggle (⌘B / Ctrl+B). Content persists in node.data.content as HTML.
+// bold toggle (⌘B / Ctrl+B). Content persists in node.data.content as HTML, reduced
+// to inert formatting tags both when it is shown and when it is stored.
 export function NoteNode({ id, data, selected }: NodeProps<ReactFlowNode<NoteNodeData>>) {
   const translateUi = useUiTranslations('studio');
 
@@ -37,22 +47,43 @@ export function NoteNode({ id, data, selected }: NodeProps<ReactFlowNode<NoteNod
   const editorRef = useRef<HTMLDivElement>(null);
   const isComposing = useRef(false);
 
-  // Seed the DOM with persisted HTML on mount only. We do NOT re-apply on every
-  // render to avoid clobbering the user's cursor position mid-edit. The initial
-  // value is captured via a ref so we can safely omit data.content from deps.
-  const initialContentRef = useRef((data.content as string) || '');
-  useEffect(() => {
-    if (!editorRef.current) return;
-    if (editorRef.current.innerHTML !== initialContentRef.current) {
-      editorRef.current.innerHTML = initialContentRef.current;
-    }
+  // The DOM is written only when the content really changed elsewhere (an agent edit, another
+  // tab), never on this note's own echo, and never while the person is editing it: rewriting
+  // innerHTML would throw the caret away and lose what they are typing.
+  const syncRef = useRef(NOTE_SYNC_START);
+  const editingRef = useRef(false);
+  const show = useCallback((html: string | undefined) => {
+    if (html !== undefined && editorRef.current) editorRef.current.innerHTML = html;
   }, []);
+  useEffect(() => {
+    const next = receiveNoteData(syncRef.current, data, editingRef.current || isComposing.current);
+    syncRef.current = next.sync;
+    show(next.apply);
+  }, [data, show]);
 
   const handleInput = useCallback(() => {
     if (!editorRef.current || isComposing.current) return;
-    updateNodeData(id, { content: editorRef.current.innerHTML });
+    const typed = typeNote(syncRef.current, editorRef.current.innerHTML);
+    syncRef.current = typed.sync;
+    updateNodeData(id, { content: typed.content });
     debouncedSave();
   }, [id, updateNodeData, debouncedSave]);
+
+  const handleFocus = useCallback(() => {
+    editingRef.current = true;
+    syncRef.current = enterNote(syncRef.current);
+  }, []);
+
+  const handleBlur = useCallback(() => {
+    editingRef.current = false;
+    const next = leaveNote(syncRef.current);
+    syncRef.current = next.sync;
+    show(next.apply);
+    if (next.reassert !== undefined) {
+      updateNodeData(id, { content: next.reassert });
+      debouncedSave();
+    }
+  }, [show, id, updateNodeData, debouncedSave]);
 
   const handleCompositionStart = useCallback(() => {
     isComposing.current = true;
@@ -114,6 +145,8 @@ export function NoteNode({ id, data, selected }: NodeProps<ReactFlowNode<NoteNod
                   contentEditable
                   suppressContentEditableWarning
                   onInput={handleInput}
+                  onFocus={handleFocus}
+                  onBlur={handleBlur}
                   onKeyDown={handleKeyDown}
                   onPaste={handlePaste}
                   onCompositionStart={handleCompositionStart}
@@ -125,6 +158,7 @@ export function NoteNode({ id, data, selected }: NodeProps<ReactFlowNode<NoteNod
                     'empty:before:text-muted-foreground/50 empty:before:pointer-events-none',
                   )}
                   data-placeholder="Write a note…"
+                  data-testid="studio-note-editor"
                 />
                 <div className="shrink-0 border-t border-amber-300/40 bg-amber-100/60 dark:bg-amber-900/20 px-3 py-1">
                   <span className="text-2xs text-amber-700/70 dark:text-amber-400/70 select-none">

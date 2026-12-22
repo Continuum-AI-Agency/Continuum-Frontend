@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'bun:test';
 import type { LiveModule } from '@continuum/contracts';
-import { currentWindow, switchesWindow, windowsOf } from './WindowChips';
+import { currentWindow, monthsOf, switchesWindow, windowsOf } from './WindowChips';
 
 const module = (
   type: string,
@@ -37,5 +37,21 @@ describe('window chips', () => {
     // A custom span or no window at all lights no chip.
     expect(currentWindow(module('paid-top-ads', { range: '2026-11-01..2026-11-30' }))).toBeNull();
     expect(currentWindow(module('paid-top-ads'))).toBeNull();
+  });
+});
+
+describe('monthsOf', () => {
+  it('offers this month and last month on a module that reads calendar days', () => {
+    expect(monthsOf({ type: 'paid-top-campaigns' }, '2026-12-11')).toEqual([
+      { window: 'this_month', since: '2026-12-01', until: '2026-12-10' },
+      { window: 'last_month', since: '2026-11-01', until: '2026-11-30' },
+    ]);
+  });
+
+  it('leaves this month out on the first day, and offers nothing on a module without dates', () => {
+    expect(monthsOf({ type: 'paid-top-campaigns' }, '2026-12-01').map((m) => m.window)).toEqual([
+      'last_month',
+    ]);
+    expect(monthsOf({ type: 'home-brief' }, '2026-12-11')).toEqual([]);
   });
 });

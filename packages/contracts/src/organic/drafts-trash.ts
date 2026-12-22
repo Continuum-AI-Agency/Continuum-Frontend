@@ -3,7 +3,7 @@ import { z } from 'zod';
 /**
  * Planner draft Trash: a deleted draft is set aside (organic_calendar_drafts.deleted_at),
  * hidden from every planner, MCP and publish read, and purged for good 30 days later by a
- * daily cron. Restore clears only the trash stamp, so the draft comes back exactly as it was.
+ * daily cron. Restore never restarts publication. An approved or scheduled post returns as a draft.
  *
  * "Clear drafts" trashes DRAFTS only: unpublished rows whose status is draft, placeholder or
  * failed. Approved and scheduled posts are not drafts, and published posts are never trashed.

@@ -11,7 +11,7 @@ import {
   type MediaAsset,
   type PinnedRenderAsset,
 } from '@continuum/contracts';
-import { Handle, Position } from '@xyflow/react';
+import { Position } from '@xyflow/react';
 import { Check, ImageIcon, Library, Lock, Video, X } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
+import { PortHandle } from '../PortHandle';
 import { apiRenderVariableLabel } from './resolveApiRenderVariables';
 
 /**
@@ -296,7 +297,7 @@ function LockedDesignKitField({ variable }: { variable: ApiRenderVariable }) {
  */
 function VariableHandle({ variable }: { variable: ApiRenderVariable }) {
   return (
-    <Handle
+    <PortHandle
       type="target"
       id={apiRenderVariableHandleId(variable.key)}
       position={Position.Left}

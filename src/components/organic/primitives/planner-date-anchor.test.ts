@@ -18,6 +18,19 @@ describe('resolvePlannerInitialDates', () => {
 
   afterEach(cleanup);
 
+  it('follows the day picked in chat across a month boundary without losing it on blur', () => {
+    const { result, rerender } = renderHook(
+      ({ day }: { day: string | null }) =>
+        usePlannerDateAnchors({ initialWeekStart: '2027-01-10', focusedDayId: day }),
+      { initialProps: { day: null as string | null } },
+    );
+    rerender({ day: '2027-02-03' });
+    expect(formatDayId(result.current.weekStart)).toBe('2027-02-01');
+    expect(formatDayId(result.current.monthAnchorDate)).toBe('2027-02-03');
+    rerender({ day: null });
+    expect(formatDayId(result.current.weekStart)).toBe('2027-02-01');
+  });
+
   it('opens the current month while preserving a persisted weekly cursor', () => {
     const dates = resolvePlannerInitialDates({
       persistedWeekStartId: '2026-06-15T12:00:00',

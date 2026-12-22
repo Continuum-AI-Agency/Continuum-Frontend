@@ -1,13 +1,7 @@
 'use client';
 
 import { DRAFT_INPUT_HANDLE, type PublishEvent } from '@continuum/contracts';
-import {
-  Handle,
-  type NodeProps,
-  NodeResizer,
-  Position,
-  type Node as ReactFlowNode,
-} from '@xyflow/react';
+import { type NodeProps, NodeResizer, Position, type Node as ReactFlowNode } from '@xyflow/react';
 import { CalendarClock, Copy, Send, Share2, Trash2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
@@ -34,10 +28,12 @@ import { postPlatformLabel } from '@/lib/organic/postPlatforms';
 import { describePublishError, parseSSE, publishPlatformLabel } from '@/lib/organic/publish-utils';
 import { cn } from '@/lib/utils';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useNodeNeighborhood } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { OrganicPublishNodeData, PlannerDraftNodeData, StudioNode } from '../types';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { NodeBadge, NodeTitleBar } from './NodeChrome';
+import { PortHandle } from './PortHandle';
 import {
   fetchOrganicPublishIntent,
   type OrganicPublishIntent,
@@ -103,18 +99,21 @@ export function OrganicPublishBlock({
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
   const { show } = useToast();
-  const nodes = useStudioStore((state) => state.nodes) as StudioNode[];
-  const edges = useStudioStore((state) => state.edges);
+  const { nodes, edges } = useNodeNeighborhood(id);
   const brandId = useStudioStore((state) => state.brandId);
 
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState<string | null>(null);
   // The intent hash lives in component state, never on node data: canvas persistence
   // strips long opaque strings, and a confirmation must not outlive the session anyway.
-  const [pending, setPending] = useState<OrganicPublishIntent | null>(null);
+  const [review, setPending] = useState<{ key: string; intent: OrganicPublishIntent } | null>(null);
 
   const draft = useMemo(() => upstreamDraft({ nodeId: id, nodes, edges }), [edges, id, nodes]);
   const schedule = data.schedule ?? 'now';
+  const reviewKey = JSON.stringify([brandId, draft?.draftId, draft?.accountId, schedule]);
+  const pending = review?.key === reviewKey ? review.intent : null;
+  const scheduledAt = pending?.scheduled_at;
+  const futureTime = !!scheduledAt && Date.parse(scheduledAt) > Date.now();
 
   const patchData = useCallback(
     (patch: Partial<OrganicPublishNodeData>) => {
@@ -142,11 +141,11 @@ export function OrganicPublishBlock({
         });
         return;
       }
-      setPending(intent);
+      setPending({ key: reviewKey, intent });
     } finally {
       setBusy(false);
     }
-  }, [draft, patchData, show, translateUi]);
+  }, [draft, patchData, show, translateUi, reviewKey]);
 
   const confirmPublish = useCallback(async () => {
     const intent = pending;
@@ -166,6 +165,7 @@ export function OrganicPublishBlock({
       const stream = await publishOrganicDraft({ draftId: draft.draftId, body });
       if (!stream) throw new Error('Empty response from the publisher.');
 
+      let completed = false;
       for await (const { event, data: raw } of parseSSE(stream)) {
         let parsed: PublishEvent;
         try {
@@ -176,6 +176,7 @@ export function OrganicPublishBlock({
         if (event === 'processing') {
           setStage((parsed as { stage?: string }).stage ?? 'processing');
         } else if (event === 'published') {
+          completed = true;
           const published = parsed as Extract<PublishEvent, { type: 'published' }>;
           patchData({
             publishedAt: new Date().toISOString(),
@@ -190,6 +191,7 @@ export function OrganicPublishBlock({
             variant: 'success',
           });
         } else if (event === 'failed') {
+          completed = true;
           const failed = parsed as Extract<PublishEvent, { type: 'failed' }>;
           const message = describePublishError(
             failed.code,
@@ -205,6 +207,7 @@ export function OrganicPublishBlock({
           });
         }
       }
+      if (!completed) throw new Error(translateUi('publishing_failed_check_the_post_th_389f8146'));
     } catch (cause) {
       // NEVER auto-retry: a network error says nothing about whether the post went out.
       const message =
@@ -224,10 +227,23 @@ export function OrganicPublishBlock({
   }, [brandId, draft, patchData, pending, show, translateUi, publishText]);
 
   const armSchedule = useCallback(async () => {
-    if (!draft) return;
+    setPending(null);
+    if (
+      !draft ||
+      !pending?.intent_hash ||
+      !pending.expected_updated_at ||
+      !scheduledAt ||
+      !futureTime
+    )
+      return;
     setBusy(true);
     try {
-      await scheduleOrganicDraft(draft.draftId);
+      await scheduleOrganicDraft(draft.draftId, {
+        scheduledAt,
+        expectedUpdatedAt: pending.expected_updated_at,
+        confirmationHash: pending.intent_hash,
+        ...(pending.account.id ? { accountId: pending.account.id } : {}),
+      });
       patchData({ publishedAt: undefined, error: undefined });
       show({
         title: translateUi('scheduled_4724f344'),
@@ -245,7 +261,7 @@ export function OrganicPublishBlock({
     } finally {
       setBusy(false);
     }
-  }, [draft, patchData, show, translateUi, uiErrorText]);
+  }, [draft, patchData, show, translateUi, uiErrorText, pending, scheduledAt, futureTime]);
 
   const blockedReason = !draft
     ? translateUi('publishDraftRequired')
@@ -318,7 +334,7 @@ export function OrganicPublishBlock({
           <Button
             className="nodrag mt-auto h-8 w-full text-xs"
             disabled={busy || Boolean(blockedReason)}
-            onClick={schedule === 'now' ? askToPublish : armSchedule}
+            onClick={askToPublish}
           >
             {schedule === 'now' ? (
               <Send className="mr-1.5" />
@@ -353,11 +369,11 @@ export function OrganicPublishBlock({
       </CanvasNode>
 
       <div className="absolute -left-2 top-1/2" title={translateUi('planner_draft_32cbb428')}>
-        <Handle
+        <PortHandle
           type="target"
           position={Position.Left}
           id={DRAFT_INPUT_HANDLE}
-          className="studio-handle !h-4 !w-4 !border-2"
+          className="!h-4 !w-4 !border-2"
         />
       </div>
 
@@ -365,24 +381,36 @@ export function OrganicPublishBlock({
         <AlertDialogContent className="nodrag">
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {translateUi('publish_to_b7a69104')}{' '}
+              {schedule === 'now'
+                ? translateUi('publish_to_b7a69104')
+                : translateUi('schedule_f4830a1d')}{' '}
               {publishPlatformLabel(pending?.platform as never)}?
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pending?.publishable === false
                 ? translateUi('this_post_is_not_ready_to_publish_y_be146908')
-                : translateUi('this_posts_publicly_right_away_and__f08bd5d6')}
+                : schedule === 'scheduled'
+                  ? scheduledAt && futureTime
+                    ? `${translateUi('the_planner_will_publish_this_at_it_4dc2012f')} ${new Date(scheduledAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'long' })}`
+                    : translateUi('publishFutureTimeRequired')
+                  : translateUi('this_posts_publicly_right_away_and__f08bd5d6')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {pending ? <PublishIntentSummary intent={pending as PublishIntentSummaryData} /> : null}
           <AlertDialogFooter>
             <AlertDialogCancel>{translateUi('cancel_19766ed6')}</AlertDialogCancel>
             <AlertDialogAction
-              disabled={!pending?.publishable || !pending?.intent_hash}
-              onClick={confirmPublish}
+              disabled={
+                !pending?.publishable ||
+                !pending?.intent_hash ||
+                (schedule === 'scheduled' && (!pending.expected_updated_at || !futureTime))
+              }
+              onClick={schedule === 'now' ? confirmPublish : armSchedule}
             >
               {' '}
-              {translateUi('publish_859390eb')}
+              {schedule === 'now'
+                ? translateUi('publish_859390eb')
+                : translateUi('schedule_f4830a1d')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

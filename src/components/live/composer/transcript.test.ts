@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test';
 import { parseAskDetail, parseRecipeLine } from './events';
 import {
   type ChatLine,
-  canvasBaseline,
   jainaAnswer,
   jainaTurnCount,
   lastAgentOf,
@@ -40,6 +39,7 @@ describe('jainaAnswer', () => {
     expect(jainaAnswer(jainaMessages, 1, { busy: true, isLastTurn: true })).toEqual({
       text: '',
       tools: [],
+      pending: [],
       streaming: true,
     });
     expect(jainaAnswer(jainaMessages, 2, { busy: false, isLastTurn: true })).toBeNull();
@@ -62,9 +62,24 @@ describe('organicAnswer', () => {
     expect(organicAnswer(messages, 1, 'a2')).toEqual({
       text: '',
       tools: [],
+      pending: [],
       streaming: true,
       error: 'boom',
     });
+  });
+
+  it('a tool with no result yet is pending while its message streams', () => {
+    const running = [
+      { id: 'u1', role: 'user', content: 'q1' },
+      {
+        id: 'a1',
+        role: 'assistant',
+        content: '',
+        toolCalls: [{ toolName: 'getTopPosts', result: {} }, { toolName: 'getAccountMetrics' }],
+      },
+    ];
+    expect(organicAnswer(running, 0, 'a1')?.pending).toEqual(['getAccountMetrics']);
+    expect(organicAnswer(running, 0, null)?.pending).toBeUndefined();
     expect(organicTurnCount(messages)).toBe(2);
   });
 });
@@ -129,37 +144,71 @@ describe('turnModuleIds', () => {
     seq: number,
     sessionId: string | null,
     origin: 'jaina' | 'mcp' | 'system' = sessionId ? 'jaina' : 'system',
-  ) => ({
-    id,
-    seq,
-    origin,
-    state: 'active' as const,
-    sessionRef: sessionId ? { agent: 'jaina' as const, sessionId } : null,
-    spec: { tool: 't', args: {} },
-  });
+    extra: { turn?: number; params?: Record<string, string> } = {},
+  ) =>
+    ({
+      id,
+      seq,
+      origin,
+      type: 'paid-top-campaigns',
+      params: extra.params ?? {},
+      envelope: { status: 'missing', reasonCode: 'no_integration', source: { surface: 'mcp' } },
+      turn: extra.turn ?? 1,
+      state: 'active' as const,
+      sessionRef: sessionId ? { agent: 'jaina' as const, sessionId } : null,
+      spec: { tool: 't', args: {} },
+    }) as never;
 
   it("names what the session's turn placed and what it updated, never another conversation's", () => {
-    const baseline = canvasBaseline([
+    const before = [
       mod('untouched', 3, 's1'),
       mod('updated', 1, 's1'),
       mod('folded', 7, 'claude', 'mcp'),
       mod('claude', 2, 'claude', 'mcp'),
-    ]);
+      mod('aged', 4, 's1'),
+    ];
     const now = [
       mod('untouched', 3, 's1'),
-      mod('updated', 2, 's1'),
+      mod('updated', 2, 's1', 'jaina', { turn: 2 }),
       // A Jaina read folded into a module a Claude conversation had placed: Jaina wrote it last.
-      mod('folded', 8, 'claude', 'jaina'),
+      mod('folded', 8, 'claude', 'jaina', { params: { range: 'last_14d' } }),
       mod('new', 1, 's1'),
       mod('claude', 3, 'claude', 'mcp'),
       mod('other', 1, 's2', 'mcp'),
       mod('agentless', 1, null),
+      // The layout rewrote it (a new turn aged it): the same turn, the same read.
+      mod('aged', 9, 's1'),
     ];
-    expect(turnModuleIds(now, 's1', baseline)).toEqual(['updated', 'folded', 'new']);
+    expect(turnModuleIds(now, 's1', before)).toEqual(['updated', 'folded', 'new']);
   });
 
   it('drops a removed module', () => {
-    const removed = { ...mod('gone', 1, 's1'), state: 'removed' as const };
-    expect(turnModuleIds([removed], 's1', {})).toEqual([]);
+    const removed = { ...(mod('gone', 1, 's1') as object), state: 'removed' as const } as never;
+    expect(turnModuleIds([removed], 's1', [])).toEqual([]);
+  });
+});
+
+describe('jainaAnswer — a reloaded report answer', () => {
+  it('reads its prose from the report when no text streamed', () => {
+    const messages = [
+      { role: 'user', parts: [{ type: 'text', text: 'q' }] },
+      {
+        role: 'assistant',
+        parts: [
+          { type: 'data-jaina-report-meta', data: { executive_summary: 'Gastamos 1,200 MXN.' } },
+          {
+            type: 'data-jaina-report-block',
+            data: {
+              category: 'live_module',
+              canvas_module_id: '00000000-0000-4000-8000-0000000000a1',
+            },
+          },
+        ],
+      },
+    ];
+    expect(jainaAnswer(messages, 0, { busy: false, isLastTurn: true })).toMatchObject({
+      text: 'Gastamos 1,200 MXN.',
+      placed: ['00000000-0000-4000-8000-0000000000a1'],
+    });
   });
 });

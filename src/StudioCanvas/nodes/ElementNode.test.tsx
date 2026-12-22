@@ -255,6 +255,27 @@ describe('ElementNode', () => {
     expect(picker.closest('.nodrag')).toBeTruthy();
   });
 
+  it('falls back to the stamped name and category while the Element list loads', async () => {
+    requestMock.mockImplementation(() => new Promise(() => {}));
+
+    const { container } = renderNode({
+      elementId: 'element-1',
+      elementName: 'Spin cycle',
+      elementCategory: 'animation',
+    });
+
+    expect(await screen.findByText('Animation')).toBeTruthy();
+    // The stamped category decides the placement, so the handle an agent wired stays put.
+    expect(container.querySelector('.react-flow__handle')?.getAttribute('data-handleid')).toBe(
+      'video',
+    );
+    cleanup();
+
+    renderNode({ elementId: 'element-1', elementName: 'Aria', elementCategory: 'character' });
+    expect((await screen.findAllByText('Aria')).length).toBeGreaterThan(0);
+    expect(screen.getByText('Character')).toBeTruthy();
+  });
+
   it('shows the category on a resolved Element', async () => {
     requestMock.mockResolvedValue({
       elements: [buildElement({ category: 'character', members: [{ assetId: 'm', position: 0 }] })],

@@ -174,7 +174,9 @@ const STRATEGY: LiveCatalogEntry[] = [
     type: 'winrate-verdicts',
     product: 'creative',
     archetype: 'breakdown',
-    title: ['Qué escalar y qué apagar', 'Scale, iterate or kill'],
+    // It counts creative categories, never names an ad: "Qué escalar y qué apagar" is
+    // creative-scale-pause, which shows the ads themselves.
+    title: ['Categorías por veredicto', 'Categories by verdict'],
     question: [
       '¿Cuántas categorías escalar, iterar o apagar?',
       'How many categories to scale, iterate or kill?',
@@ -812,7 +814,7 @@ const STUDIO: LiveCatalogEntry[] = [
     size: 'M',
     kind: 'executable',
     source: mcp('studio_workflow', 'get'),
-    params: ['roomId'],
+    params: ['roomId', 'nodeIds'],
     requires: { plan: 'organic_plus' },
     executable: {
       tool: 'studio_workflow',
@@ -821,7 +823,9 @@ const STUDIO: LiveCatalogEntry[] = [
       writesPlatform: false,
       fields: [
         field('room_id', t('Espacio', 'Workspace'), 'select', true),
-        field('node_ids', t('Generadores', 'Generators'), 'entity', false),
+        field('base_revision', t('Versión', 'Revision'), 'select', true),
+        field('node_ids', t('Pasos', 'Steps'), 'entity', true),
+        field('max_usd', t('Tope (USD)', 'Cap (USD)'), 'currency', true, { min: 0.01 }),
       ],
     },
   }),

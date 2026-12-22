@@ -121,8 +121,12 @@ export default async function RootLayout({
             its static shell to CLIENT_HOOK_DYNAMIC. A `<Suspense>` boundary here does not clear it
             (measured). Neither reports anything before hydration anyway, so gate them on mount. */}
         <ClientOnly>
-          <Analytics />
-          <SpeedInsights />
+          {process.env.NODE_ENV === 'production' && (
+            <>
+              <Analytics />
+              <SpeedInsights />
+            </>
+          )}
           <RouteTimings />
         </ClientOnly>
       </body>

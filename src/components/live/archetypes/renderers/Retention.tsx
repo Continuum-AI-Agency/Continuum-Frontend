@@ -13,8 +13,9 @@ import {
   type RetentionData,
 } from '@continuum/contracts';
 import { Film } from 'lucide-react';
-import { SelectableMark } from '@/components/live/ask';
+import { SelectableMark } from '@/components/live/ask/Selectable';
 import { cn } from '@/lib/utils';
+import { LiveEmpty } from '../../states/LiveStates';
 import { useArchetypeCopy } from '../copy';
 import { ArchetypeRoot, Caption, FigureValue } from '../primitives';
 import type { ArchetypeViewProps } from '../types';
@@ -68,12 +69,18 @@ export function RetentionView({ module, data, size }: ArchetypeViewProps<'retent
       <div
         className={cn(
           'flex min-w-0 gap-3',
-          showVideo ? '@md/archetype:flex-row flex-col' : 'flex-col',
+          // A short, narrow piece (an M cell) has no height for the poster above the figures:
+          // they sit beside it, so the quartiles still show without scrolling the card. In a
+          // piece the poster is never taller than the piece leaves after the frame and the
+          // quartile row (its width alone would push them out of the cell).
+          showVideo
+            ? '@md/archetype:flex-row [@container_piece_(max-width:30rem)_and_(max-height:22rem)]:flex-row flex-col'
+            : 'flex-col',
         )}
       >
         {showVideo ? (
           <figure
-            className="relative aspect-video w-full shrink-0 overflow-hidden rounded-md bg-muted @md/archetype:w-3/5"
+            className="relative aspect-video w-full shrink-0 overflow-hidden rounded-md bg-muted [@container_piece_(min-height:1px)]:max-h-[clamp(5rem,calc(100cqh-8.5rem),16rem)] @md/archetype:w-3/5 [@container_piece_(max-width:30rem)_and_(max-height:22rem)]:w-1/2 [@container_piece_(max-width:30rem)_and_(max-height:22rem)]:self-start"
             data-testid="live-retention-video"
           >
             {data.video.posterUrl ? (
@@ -189,9 +196,7 @@ export function RetentionView({ module, data, size }: ArchetypeViewProps<'retent
           ))}
         </ol>
       ) : (
-        <p className="text-muted-foreground text-xs leading-snug" data-not-measured="">
-          {data.note ?? copy.noQuartiles}
-        </p>
+        <LiveEmpty data-not-measured="" inline message={data.note ?? copy.noQuartiles} />
       )}
       {data.points.length > 0 && data.note ? <Caption>{data.note}</Caption> : null}
     </ArchetypeRoot>

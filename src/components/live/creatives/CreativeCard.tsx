@@ -7,11 +7,11 @@
 // composer asks about this ad and nothing else.
 
 import type { CreativePiece, LiveModule, LiveSelectionElement } from '@continuum/contracts';
-import { ExternalLink, MessageCircleQuestion } from 'lucide-react';
+import { ExternalLink, MessageCircleQuestion, Sparkles } from 'lucide-react';
 import { FigureValue, TONE_TEXT } from '@/components/live/archetypes/primitives';
 import { RetentionView } from '@/components/live/archetypes/renderers/Retention';
-import { SelectableMark } from '@/components/live/ask';
 import { useLiveSelectionContext } from '@/components/live/ask/context';
+import { SelectableMark } from '@/components/live/ask/Selectable';
 import {
   Sheet,
   SheetContent,
@@ -20,9 +20,12 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
+import { askJainaAbout } from '../composer/references';
 import { useCreativeMedia, useCreativeRetention } from './api';
 import { type CreativesLocale, useCreativesCopy } from './copy';
 import { LifeBar } from './LifeBar';
+import { LiveAdCanvasButton } from './LiveAdCanvasButton';
+import { pieceReference } from './reference';
 
 /** The selection a piece stands for: the ad, by name, with its spend as drawn. */
 export function pieceElement(piece: CreativePiece): LiveSelectionElement {
@@ -60,7 +63,13 @@ export function CreativeCard({
         data-testid="creative-card"
       >
         {piece ? (
-          <CardBody piece={piece} module={module} brandId={brandId} locale={locale} />
+          <CardBody
+            piece={piece}
+            module={module}
+            brandId={brandId}
+            locale={locale}
+            onClose={onClose}
+          />
         ) : null}
       </SheetContent>
     </Sheet>
@@ -72,11 +81,13 @@ function CardBody({
   module,
   brandId,
   locale,
+  onClose,
 }: {
   piece: CreativePiece;
   module: LiveModule;
   brandId: string;
   locale: CreativesLocale;
+  onClose(): void;
 }) {
   const copy = useCreativesCopy();
   const canAsk = useLiveSelectionContext() !== null;
@@ -85,6 +96,16 @@ function CardBody({
   const retention = useCreativeRetention(brandId, piece.adId, locale, video);
   const source = media.data?.mediaUrl ?? null;
   const { performance } = piece;
+  const verdict =
+    performance.tone === 'good'
+      ? copy.better
+      : performance.tone === 'bad'
+        ? copy.worse
+        : performance.ratio === null
+          ? copy.noMeasure
+          : copy.aboutAverage;
+  const ratio = ratioText(performance.ratio);
+  const comparison = [verdict, ratio && copy.vsAverage(ratio)].filter(Boolean).join(' · ');
   const metrics = [
     piece.spend,
     piece.impressions,
@@ -131,6 +152,18 @@ function CardBody({
             {copy.askAbout}
           </SelectableMark>
         ) : null}
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs font-medium hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-primary"
+          data-testid="creative-ask-jaina"
+          onClick={() => {
+            askJainaAbout(pieceReference(brandId, piece));
+            onClose();
+          }}
+        >
+          <Sparkles className="size-3.5 text-primary" aria-hidden />
+          {copy.askJaina}
+        </button>
         {piece.permalinkUrl ? (
           <a
             href={piece.permalinkUrl}
@@ -144,6 +177,13 @@ function CardBody({
         ) : null}
       </div>
 
+      {canAsk && (
+        <LiveAdCanvasButton
+          piece={piece}
+          brandId={brandId}
+          verdict={`${performance.value.label} · ${comparison}`}
+        />
+      )}
       <section className="flex flex-col gap-2" aria-label={copy.performance}>
         <h4 className="text-xs font-medium text-muted-foreground">{copy.performance}</h4>
         <div className="flex items-baseline justify-between gap-2">
@@ -158,16 +198,7 @@ function CardBody({
           className={cn('text-xs font-medium', TONE_TEXT[performance.tone])}
           data-testid="creative-verdict"
         >
-          {performance.tone === 'good'
-            ? copy.better
-            : performance.tone === 'bad'
-              ? copy.worse
-              : performance.ratio === null
-                ? copy.noMeasure
-                : copy.aboutAverage}
-          {ratioText(performance.ratio)
-            ? ` · ${copy.vsAverage(ratioText(performance.ratio) as string)}`
-            : ''}
+          {comparison}
         </p>
       </section>
 

@@ -1,15 +1,31 @@
-import { ELEVENLABS_MAX_SPEAKERS, ELEVENLABS_MAX_TURNS } from '../elevenlabs/index';
 import { z } from 'zod';
-import { actionDef, actionInputPort, actionOutputModality, isActionId } from './action-registry';
+import { ELEVENLABS_MAX_SPEAKERS, ELEVENLABS_MAX_TURNS } from '../elevenlabs/index';
 import {
+  cutLayoutSchema,
   cutPacingSchema,
   cutRungSchema,
-  cutLayoutSchema,
   cutTransientKindSchema,
   DEFAULT_CUT_TRANSIENTS,
 } from '../headless-content/cutEdit';
+import { actionDef, actionInputPort, actionOutputModality, isActionId } from './action-registry';
 import { API_RENDER_MEDIA_LIST_MAX } from './api-renders';
 import { type BatchItemKind, batchItemType, MAX_BATCH_ITEMS } from './batch-node';
+import {
+  DEFAULT_DIRECTION_SEQUENCE,
+  DIRECTION_MAX_SHOTS,
+  DIRECTION_OUTPUT_HANDLE,
+  DIRECTION_SEQUENCE_KEY,
+  DIRECTION_SHOTS_OUTPUT_HANDLE,
+  directionShotRenderSeconds,
+  generatedShots,
+  parseDirectionSequence,
+  SEQUENCE_AUDIO_INPUT_HANDLE,
+  SEQUENCE_CLIP_AUDIO_MODES,
+  SEQUENCE_CLIPS_INPUT_HANDLE,
+  SEQUENCE_DIRECTION_INPUT_HANDLE,
+  SEQUENCE_VIDEO_OUTPUT_HANDLE,
+  sequenceSoundSettingsSchema,
+} from './direction';
 import {
   coerceImageSize,
   DEFAULT_IMAGE_GENERATOR_MODEL,
@@ -30,7 +46,15 @@ import {
   OMNI_GENERATOR_NODE_BOUNDS,
   VIDEO_GENERATOR_NODE_BOUNDS,
 } from './node-sizing';
-import { OMNI_GEN_BACKEND_MODEL } from './omni-gen';
+import { OMNI_GEN_BACKEND_MODEL, OMNI_MAX_REFERENCE_IMAGES } from './omni-gen';
+import {
+  pipelineInputHandle,
+  pipelineNodePort,
+  pipelineOutputHandle,
+  pipelineOutputModality,
+  readPipelineNodeData,
+} from './pipeline-node';
+import { SOURCE_NODE_DEFAULT_COUNT, SOURCE_NODE_IMAGE_OUTPUT_HANDLE } from './source-nodes';
 
 // Canonical AI Studio canvas graph rules — node-type vocabulary, handle
 // compatibility, connection limits, and media↔handle compatibility. Ported from
@@ -76,6 +100,14 @@ export const STUDIO_NODE_TYPES = [
   'designRef',
   // A beat-cut montage of the media wired into it, cut to a music bed (cutPlan.ts).
   'fastCut',
+  // Re-runnable sources: fresh Unsplash results or Instagram posts on every run (source-nodes.ts).
+  'unsplashSearch',
+  'instagramPull',
+  // A published pipeline, pinned to a revision, as one collapsed box (pipeline-node.ts).
+  'pipeline',
+  // Direction: the cut as an editable JSON sequence, and the node that makes it (direction.ts).
+  'direction',
+  'sequence',
 ] as const;
 
 export type StudioNodeType = (typeof STUDIO_NODE_TYPES)[number];
@@ -133,6 +165,8 @@ export const studioPortDataTypeSchema = z.enum([
   'audio',
   'document',
   'media',
+  // A direction's sequence: wires only from a direction into a sequence (or a pipeline port).
+  'direction',
 ]);
 export type StudioPortDataType = z.infer<typeof studioPortDataTypeSchema>;
 
@@ -345,14 +379,28 @@ const canonicalVideoResolution = (value: unknown): string =>
 /** The duration ladder is Veo's own: fal models take 3-15s, and Omni picks its own length. */
 const isVeoModel = (model: VideoGeneratorModel): boolean => model.startsWith('veo-');
 
-/** Veo 3.1, Veo 3.1 Fast and Omni reach 4K; every other model on the roster tops out at 1080p. */
+/**
+ * Veo 3.1 and Omni reach 4K; every other model on the roster tops out at 1080p. Veo 3.1 Fast
+ * is one of those: its Vertex GA model (veo-3.1-fast-generate-001) outputs 720p and 1080p only.
+ */
 export function getVideoGeneratorResolutions(
   model: VideoGeneratorModel,
 ): readonly ('720p' | '1080p' | '4k')[] {
-  return model === 'veo-3.1' || model === 'veo-3.1-fast' || model === 'gemini-omni-flash'
+  return model === 'veo-3.1' || model === 'gemini-omni-flash'
     ? ['720p', '1080p', '4k']
     : ['720p', '1080p'];
 }
+
+/**
+ * Omni's clip lengths on a server run. Omni 1.2 renders up to 15 s in one generation and
+ * reaches 30 s by extending its own take (3–10 s a turn, 30 s in all), so 30 s is one
+ * generation followed by extend turns (ai.google.dev/gemini-api/docs/omni).
+ */
+export const OMNI_VIDEO_DURATIONS = [4, 6, 8, 15, 30] as const;
+
+/** The clip lengths a model renders: Veo's 4/6/8 ladder, or Omni's longer one. */
+export const getVideoGeneratorDurations = (model: VideoGeneratorModel): readonly number[] =>
+  model === 'gemini-omni-flash' ? OMNI_VIDEO_DURATIONS : VIDEO_GENERATOR_DURATIONS;
 
 export const videoResolutionRequiresEightSeconds = (
   model: VideoGeneratorModel,
@@ -496,6 +544,7 @@ const VIDEO_OUTPUT_NODE_TYPES = new Set([
   'extendVideo',
   'timelineEditor',
   'fastCut',
+  'sequence',
 ]);
 
 /** Can this node's output be applied as the post's image creative? */
@@ -620,7 +669,7 @@ export function getVideoGeneratorImageLimit(
   hasReferenceVideo: boolean,
 ): number | undefined {
   if (model === 'veo-3.1' || model === 'veo-3.1-fast') return 3;
-  if (model === 'gemini-omni-flash') return 6;
+  if (model === 'gemini-omni-flash') return OMNI_MAX_REFERENCE_IMAGES;
   if (model === 'kling-omni') return hasReferenceVideo ? 4 : 7;
   if (model === 'pixverse-v6') return 1;
   if (model === 'seedance-2.0') return 9;
@@ -698,6 +747,7 @@ const isVideoProducingSource = (node: GraphNodeLike, sourceHandle?: string | nul
   node.type === 'extendVideo' ||
   node.type === 'timelineEditor' ||
   node.type === 'fastCut' ||
+  node.type === 'sequence' ||
   node.type === 'hyperframesAgent' ||
   node.type === 'omniGen' ||
   node.type === 'lipSync' ||
@@ -716,6 +766,26 @@ const isTextProducingSource = (node: GraphNodeLike, sourceHandle?: string | null
   node.type === 'string' ||
   node.type === 'videoDecode' ||
   sourceModality(node, sourceHandle) === 'text';
+
+/** A direction's `direction` output: the sequence itself, which only a sequence (or a pipeline port) takes. */
+const carriesDirection = (node: GraphNodeLike, sourceHandle?: string | null): boolean =>
+  node.type === 'direction' && sourceHandle === DIRECTION_OUTPUT_HANDLE;
+
+/** What a pipeline input port of this kind takes: its own modality; `media` takes a still or a clip. */
+const pipelinePortAccepts = (
+  kind: StudioPortDataType,
+  source: GraphNodeLike,
+  sourceHandle: string | null,
+): boolean => {
+  if (kind === 'text') return isTextProducingSource(source, sourceHandle);
+  if (kind === 'image') return isImageProducingSource(source, sourceHandle);
+  if (kind === 'video') return isVideoProducingSource(source, sourceHandle);
+  if (kind === 'audio' || kind === 'document') return source.type === kind;
+  if (kind === 'direction') return carriesDirection(source, sourceHandle);
+  return (
+    isImageProducingSource(source, sourceHandle) || isVideoProducingSource(source, sourceHandle)
+  );
+};
 
 // Timeline Editor (timelineEditor) input pool: a single multi-connection target
 // handle `media-in` that accepts many video-producing sources, images, and
@@ -782,7 +852,10 @@ export const fastCutNodeDataSchema = z.object({
   /** Steady's rung, or stutter's base rung (cutPlan.ts). */
   rung: cutRungSchema.optional(),
   bars: z.number().int().min(2).max(16).default(4),
-  transients: z.array(cutTransientKindSchema).max(4).default([...DEFAULT_CUT_TRANSIENTS]),
+  transients: z
+    .array(cutTransientKindSchema)
+    .max(4)
+    .default([...DEFAULT_CUT_TRANSIENTS]),
   /** `collage`: the cuts pile up as tiles on one canvas instead of each filling the frame. */
   layout: cutLayoutSchema.default('cut'),
   durationSec: z.number().positive().optional(),
@@ -906,7 +979,16 @@ function sourceModality(
       if (sourceHandle === ELEMENT_IMAGE_OUTPUT_HANDLE) return 'image';
       return node.data?.useIntent === 'motion' ? 'video' : 'image';
     case 'layerEditor':
+    case 'unsplashSearch':
+    case 'instagramPull':
       return 'image';
+    case 'pipeline':
+      return pipelineOutputModality(node.data, sourceHandle);
+    case 'direction':
+      // `shots` is a text collection (one prompt per generated shot); `direction` is no modality.
+      return sourceHandle === DIRECTION_OUTPUT_HANDLE ? undefined : 'text';
+    case 'sequence':
+      return 'video';
     case 'designRef':
       // Two outputs, two modalities. With no handle named there is nothing to tell them
       // apart, so we refuse rather than guess — guessing 'image' is how a token summary
@@ -1173,6 +1255,10 @@ export const getAllowedSourceHandles = (node: GraphNodeLike): string[] => {
       return ['video'];
     case 'fastCut':
       return [FAST_CUT_VIDEO_OUTPUT_HANDLE];
+    case 'direction':
+      return [DIRECTION_SHOTS_OUTPUT_HANDLE, DIRECTION_OUTPUT_HANDLE];
+    case 'sequence':
+      return [SEQUENCE_VIDEO_OUTPUT_HANDLE];
     case 'omniGen':
     case 'lipSync':
       return ['video'];
@@ -1211,6 +1297,13 @@ export const getAllowedSourceHandles = (node: GraphNodeLike): string[] => {
         : [ELEMENT_IMAGE_OUTPUT_HANDLE];
     case 'designRef':
       return [DESIGN_REF_IMAGE_OUTPUT_HANDLE, DESIGN_REF_TEXT_OUTPUT_HANDLE];
+    case 'unsplashSearch':
+    case 'instagramPull':
+      return [SOURCE_NODE_IMAGE_OUTPUT_HANDLE];
+    case 'pipeline':
+      return (readPipelineNodeData(node.data)?.outputs ?? []).map((port) =>
+        pipelineOutputHandle(port.id),
+      );
     // `export` is terminal and `note` is an annotation — neither produces anything.
     case 'export':
     case 'note':
@@ -1230,6 +1323,12 @@ export const getAllowedTargetHandles = (node: GraphNodeLike): string[] => {
       return [TIMELINE_MEDIA_INPUT_HANDLE];
     case 'fastCut':
       return [FAST_CUT_MEDIA_INPUT_HANDLE, FAST_CUT_AUDIO_INPUT_HANDLE];
+    case 'sequence':
+      return [
+        SEQUENCE_DIRECTION_INPUT_HANDLE,
+        SEQUENCE_CLIPS_INPUT_HANDLE,
+        SEQUENCE_AUDIO_INPUT_HANDLE,
+      ];
     case 'hyperframesAgent':
       return [HYPERFRAMES_PROMPT_INPUT_HANDLE, ...HYPERFRAMES_MEDIA_INPUT_HANDLES];
     case 'plannerDraft':
@@ -1262,13 +1361,20 @@ export const getAllowedTargetHandles = (node: GraphNodeLike): string[] => {
       return [LAYER_EDITOR_IMAGE_INPUT_HANDLE];
     // Sources and annotations: `element` and `designRef` emit a saved reference, `note`
     // is for the human reading the canvas.
+    case 'pipeline':
+      return (readPipelineNodeData(node.data)?.inputs ?? []).map((port) =>
+        pipelineInputHandle(port.id),
+      );
     case 'element':
     case 'designRef':
     case 'note':
+    case 'direction':
     case 'image':
     case 'video':
     case 'audio':
     case 'document':
+    case 'unsplashSearch':
+    case 'instagramPull':
       return [];
     default:
       return isVideoGeneratorNode(node)
@@ -1299,6 +1405,11 @@ export function getTargetHandleConnectionLimit(
     return TIMELINE_MEDIA_POOL_LIMIT;
   if (node.type === 'fastCut' && targetHandle === FAST_CUT_MEDIA_INPUT_HANDLE)
     return FAST_CUT_MEDIA_POOL_LIMIT;
+  // One direction per cut; one clip per shot at most.
+  if (node.type === 'sequence' && targetHandle === SEQUENCE_DIRECTION_INPUT_HANDLE) return 1;
+  if (node.type === 'sequence' && targetHandle === SEQUENCE_AUDIO_INPUT_HANDLE) return 1;
+  if (node.type === 'sequence' && targetHandle === SEQUENCE_CLIPS_INPUT_HANDLE)
+    return DIRECTION_MAX_SHOTS;
   // One bed: the cuts sit on its grid.
   if (node.type === 'fastCut' && targetHandle === FAST_CUT_AUDIO_INPUT_HANDLE) return 1;
   if (node.type === 'hyperframesAgent' && targetHandle === HYPERFRAMES_PROMPT_INPUT_HANDLE)
@@ -1327,12 +1438,15 @@ export function getTargetHandleConnectionLimit(
     if (variable)
       return variable.kind === 'image' || variable.kind === 'video' ? API_RENDER_MEDIA_LIST_MAX : 1;
   }
-  if (node.type === 'omniGen' && isImageReferenceHandle(targetHandle)) return 3;
+  if (node.type === 'omniGen' && isImageReferenceHandle(targetHandle))
+    return OMNI_MAX_REFERENCE_IMAGES;
   // One clip to edit or extend. Omni takes exactly one input video per turn.
   if (node.type === 'omniGen' && targetHandle === VIDEO_REFERENCE_VIDEO_HANDLE) return 1;
   // One face per speaker, one audio file per line; lines play in wiring order.
-  if (node.type === 'lipSync' && targetHandle === LIP_SYNC_FACES_HANDLE) return ELEVENLABS_MAX_SPEAKERS;
-  if (node.type === 'lipSync' && targetHandle === LIP_SYNC_LINES_HANDLE) return ELEVENLABS_MAX_TURNS;
+  if (node.type === 'lipSync' && targetHandle === LIP_SYNC_FACES_HANDLE)
+    return ELEVENLABS_MAX_SPEAKERS;
+  if (node.type === 'lipSync' && targetHandle === LIP_SYNC_LINES_HANDLE)
+    return ELEVENLABS_MAX_TURNS;
   // The op's own port declares its cap: one clip for a speed change, twenty for a stitch.
   if (node.type === 'action') {
     return actionInputPort(node.data?.actionId, targetHandle)?.max;
@@ -1343,6 +1457,8 @@ export function getTargetHandleConnectionLimit(
     return EXPORT_MEDIA_POOL_LIMIT;
   if (node.type === 'layerEditor' && targetHandle === LAYER_EDITOR_IMAGE_INPUT_HANDLE)
     return LAYER_EDITOR_LAYER_LIMIT;
+  // A pipeline input port takes one value, the way `pipeline_invoke` takes one per port.
+  if (node.type === 'pipeline' && pipelineNodePort(node.data, targetHandle, 'input')) return 1;
 
   if (!isVideoGeneratorNode(node)) return undefined;
 
@@ -1387,6 +1503,13 @@ function isConnectionCompatible(
   // A batch or router that has not been stamped yet still knows what it carries if something
   // is wired into it. Resolved once, here, so every predicate below sees the same lock.
   const sourceNode = withResolvedSourceLock(rawSource, edges, nodes);
+  // The sequence itself is not text, media or a prompt: it goes into a sequence or a pipeline port.
+  if (
+    carriesDirection(sourceNode, sourceHandle) &&
+    targetNode.type !== 'sequence' &&
+    targetNode.type !== 'pipeline'
+  )
+    return false;
 
   if (
     isTextProducingSource(sourceNode, sourceHandle) &&
@@ -1430,6 +1553,16 @@ function isConnectionCompatible(
     } else if (targetHandle === FAST_CUT_MEDIA_INPUT_HANDLE) {
       const kind = timelineMediaKind(sourceNode, sourceHandle);
       if (kind !== 'video' && kind !== 'image') return false;
+    } else {
+      return false;
+    }
+  } else if (targetNode.type === 'sequence') {
+    if (targetHandle === SEQUENCE_DIRECTION_INPUT_HANDLE) {
+      if (!carriesDirection(sourceNode, sourceHandle)) return false;
+    } else if (targetHandle === SEQUENCE_CLIPS_INPUT_HANDLE) {
+      if (!isVideoProducingSource(sourceNode, sourceHandle)) return false;
+    } else if (targetHandle === SEQUENCE_AUDIO_INPUT_HANDLE) {
+      if (sourceNode.type !== 'audio') return false;
     } else {
       return false;
     }
@@ -1538,6 +1671,9 @@ function isConnectionCompatible(
     } else {
       return false;
     }
+  } else if (targetNode.type === 'pipeline') {
+    const port = pipelineNodePort(targetNode.data, targetHandle, 'input');
+    if (!port || !pipelinePortAccepts(port.kind, sourceNode, sourceHandle)) return false;
   } else if (targetNode.type === 'omniGen') {
     if (targetHandle === 'prompt' || targetHandle === 'prompt-in') {
       if (!isTextProducingSource(sourceNode, sourceHandle)) return false;
@@ -1626,22 +1762,37 @@ const portName = (handle: string): string =>
   PORT_LABELS[handle] ??
   handle.replace(/[-_]+/g, ' ').replace(/\b\w/g, (character) => character.toUpperCase());
 
-// `node` is optional so the existing handle-only callers are unchanged; it is what lets
-// an `action` / `router` / `batch` port report the modality it actually carries instead of
-// falling through to 'text'.
-const portDataType = (handle: string, node?: GraphNodeLike): StudioPortDataType => {
-  if (node) {
+const portDataType = (
+  handle: string,
+  node: GraphNodeLike,
+  direction: StudioPortDirection,
+): StudioPortDataType => {
+  if (node.type === 'pipeline') {
+    const port = pipelineNodePort(node.data, handle, direction);
+    if (port) return port.kind;
+  }
+  if (node.type === 'router') return declaredModality(node.data?.lockedType) ?? 'media';
+  if (direction === 'output') {
+    if (node.type === 'direction' && handle === DIRECTION_OUTPUT_HANDLE) return 'direction';
+    if (node.type === 'nanoGen') return 'image';
     const emitted = sourceModality(node, handle);
     if (emitted) return emitted;
+    if (handle === 'collection') return 'media';
+  } else {
+    if (node.type === 'sequence') {
+      if (handle === SEQUENCE_DIRECTION_INPUT_HANDLE) return 'direction';
+      if (handle === SEQUENCE_CLIPS_INPUT_HANDLE) return 'video';
+      if (handle === SEQUENCE_AUDIO_INPUT_HANDLE) return 'audio';
+    }
+    if (node.type === 'lipSync') {
+      if (handle === LIP_SYNC_FACES_HANDLE) return 'image';
+      if (handle === LIP_SYNC_LINES_HANDLE) return 'audio';
+    }
     if (node.type === 'action') {
       const port = actionInputPort(node.data?.actionId, handle);
       if (port) return port.modality;
     }
-    // A batch takes text, images or videos on one handle. 'media' is the existing value
-    // for "more than one kind"; StudioPortDataType is deliberately NOT widened, because
-    // collection-ness is a runtime output shape rather than a port type.
     if (node.type === 'batch' && handle === BATCH_ITEMS_INPUT_HANDLE) return 'media';
-    if (node.type === 'router') return 'media';
   }
   const mediaKind = mediaKindForHandle(handle);
   if (mediaKind) return mediaKind;
@@ -1667,6 +1818,10 @@ const isRequiredInputPort = (node: GraphNodeLike, handle: string): boolean => {
   if (node.type === 'batch') return handle === BATCH_ITEMS_INPUT_HANDLE;
   if (node.type === 'export') return handle === EXPORT_MEDIA_INPUT_HANDLE;
   if (node.type === 'layerEditor') return handle === LAYER_EDITOR_IMAGE_INPUT_HANDLE;
+  // A cut needs its direction; clips are optional when every shot is a Library clip.
+  if (node.type === 'sequence') return handle === SEQUENCE_DIRECTION_INPUT_HANDLE;
+  if (node.type === 'pipeline')
+    return pipelineNodePort(node.data, handle, 'input')?.required ?? false;
   return false;
 };
 
@@ -1693,9 +1848,12 @@ export function getStudioPortMetadata(
 
     return {
       id: handle,
-      name: portName(handle),
+      name:
+        (node.type === 'pipeline'
+          ? pipelineNodePort(node.data, handle, direction)?.label
+          : undefined) ?? portName(handle),
       direction,
-      dataType: portDataType(handle, node),
+      dataType: portDataType(handle, node, direction),
       required: direction === 'input' && isRequiredInputPort(node, handle),
       connectionCount,
       ...(maxConnections === undefined ? {} : { maxConnections }),
@@ -1838,6 +1996,126 @@ export function validateConnection(
   }
 
   return validationResult(connection, 'valid', 'Connection is valid.');
+}
+
+/**
+ * Node ids that sit on a directed cycle together, as one strongly-connected-component id
+ * per node (iterative Tarjan, O(N+E)). An edge a→b closes a loop exactly when a and b
+ * share a component: a path b→…→a exists, and a simple path ending at a never uses a→b.
+ */
+function componentByNode(edges: GraphEdgeLike[]): Map<string, number> {
+  const outgoing = new Map<string, string[]>();
+  for (const edge of edges) {
+    const targets = outgoing.get(edge.source);
+    if (targets) targets.push(edge.target);
+    else outgoing.set(edge.source, [edge.target]);
+  }
+  const index = new Map<string, number>();
+  const low = new Map<string, number>();
+  const component = new Map<string, number>();
+  const stack: string[] = [];
+  const onStack = new Set<string>();
+  let nextIndex = 0;
+  let nextComponent = 0;
+
+  for (const root of outgoing.keys()) {
+    if (index.has(root)) continue;
+    const frames: Array<{ id: string; next: number }> = [{ id: root, next: 0 }];
+    index.set(root, nextIndex);
+    low.set(root, nextIndex++);
+    stack.push(root);
+    onStack.add(root);
+    while (frames.length > 0) {
+      const frame = frames[frames.length - 1];
+      const targets = outgoing.get(frame.id) ?? [];
+      if (frame.next < targets.length) {
+        const target = targets[frame.next++];
+        if (!index.has(target)) {
+          index.set(target, nextIndex);
+          low.set(target, nextIndex++);
+          stack.push(target);
+          onStack.add(target);
+          frames.push({ id: target, next: 0 });
+        } else if (onStack.has(target)) {
+          low.set(frame.id, Math.min(low.get(frame.id) ?? 0, index.get(target) ?? 0));
+        }
+        continue;
+      }
+      frames.pop();
+      const parent = frames[frames.length - 1];
+      if (parent) low.set(parent.id, Math.min(low.get(parent.id) ?? 0, low.get(frame.id) ?? 0));
+      if (low.get(frame.id) === index.get(frame.id)) {
+        let member: string | undefined;
+        do {
+          member = stack.pop();
+          if (member === undefined) break;
+          onStack.delete(member);
+          component.set(member, nextComponent);
+        } while (member !== frame.id);
+        nextComponent++;
+      }
+    }
+  }
+  return component;
+}
+
+// Only these read past the target's own inputs (lock resolution walks upstream), so an
+// edge touching one is checked against the whole graph instead of its neighbourhood.
+const needsWholeGraph = (node: GraphNodeLike): boolean =>
+  node.type === 'router' || node.type === 'batch';
+
+/**
+ * `validateConnection` for every edge already on the canvas, each judged against all the
+ * OTHER edges — the same answers as calling it per edge, in O(N+E) for ordinary edges
+ * instead of O(E·(N+E)). Every per-edge check except the loop check reads only the edges
+ * into the target, so that is all an ordinary edge is handed; loops come from one
+ * component pass.
+ *
+ * Edges whose endpoints are missing come back as `missing_node`, as before.
+ */
+export function validateGraphConnections(
+  edges: GraphEdgeLike[],
+  nodes: GraphNodeLike[],
+): ConnectionValidationResult[] {
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const incoming = new Map<string, GraphEdgeLike[]>();
+  for (const edge of edges) {
+    const into = incoming.get(edge.target);
+    if (into) into.push(edge);
+    else incoming.set(edge.target, [edge]);
+  }
+  const component = componentByNode(edges);
+
+  return edges.map((edge) => {
+    const source = nodeById.get(edge.source);
+    const target = nodeById.get(edge.target);
+    const wholeGraph = !source || !target || needsWholeGraph(source) || needsWholeGraph(target);
+    const others = wholeGraph
+      ? edges.filter((other) => other !== edge)
+      : (incoming.get(edge.target) ?? []).filter((other) => other !== edge);
+    const result = validateConnection(
+      edge,
+      others,
+      wholeGraph || !source || !target ? nodes : [source, target],
+    );
+    if (wholeGraph) return result;
+    // The neighbourhood cannot see a loop that runs through the rest of the graph, so the
+    // component pass answers it, in the same precedence slot validateConnection gives it.
+    const precedesLoopCheck =
+      result.code === 'missing_node' ||
+      result.code === 'self_connection' ||
+      result.code === 'duplicate_connection' ||
+      result.code === 'cycle';
+    const closesLoop = component.get(edge.source) === component.get(edge.target);
+    if (!precedesLoopCheck && closesLoop) {
+      return validationResult(
+        edge,
+        'cycle',
+        'This connection would create a loop in the workflow.',
+      );
+    }
+    return result;
+  });
 }
 
 export function isValidConnection(
@@ -2125,6 +2403,27 @@ function baseNodeData(type: StudioNodeType): NodeCreationResult {
       };
     case 'designRef':
       return { data: { section: null, mode: 'both' }, style: { width: 240, height: 200 } };
+    case 'unsplashSearch':
+      return {
+        data: { query: '', count: SOURCE_NODE_DEFAULT_COUNT },
+        style: { width: 280, height: 260 },
+      };
+    case 'instagramPull':
+      return {
+        data: { handle: '', count: SOURCE_NODE_DEFAULT_COUNT },
+        style: { width: 280, height: 260 },
+      };
+    case 'direction':
+      return {
+        data: { [DIRECTION_SEQUENCE_KEY]: DEFAULT_DIRECTION_SEQUENCE.map((shot) => ({ ...shot })) },
+        style: { width: 420, height: 220 },
+      };
+    case 'sequence':
+      return { data: {}, style: { width: 320, height: 260 } };
+    case 'pipeline':
+      // Born unpinned: the palette's Templates section is what places a pipeline, with the
+      // revision and ports of the row it was picked from. An unpinned one has no handles.
+      return { data: { collapsed: true }, style: { width: 280, height: 180 } };
   }
 }
 
@@ -2374,6 +2673,38 @@ function coerceFastCutConfig(patch: Record<string, unknown>): NodeConfigCoercion
   return { data: next, changes };
 }
 
+/**
+ * A sequence that fails the contract is refused whole, every problem named by shot and field:
+ * half a cut is not a cut, and keeping the node's previous sequence is what "nothing written" means.
+ */
+function coerceDirectionConfig(patch: Record<string, unknown>): NodeConfigCoercion {
+  if (!(DIRECTION_SEQUENCE_KEY in patch)) return { data: patch, changes: [] };
+  const parsed = parseDirectionSequence(patch[DIRECTION_SEQUENCE_KEY]);
+  if (parsed.ok)
+    return { data: { ...patch, [DIRECTION_SEQUENCE_KEY]: parsed.sequence }, changes: [] };
+  const { [DIRECTION_SEQUENCE_KEY]: _refused, ...rest } = patch;
+  return {
+    data: rest,
+    changes: parsed.problems.map((problem) => `direction sequence refused — ${problem}`),
+  };
+}
+
+/** A sequence's sound settings are refused one by one, like a direction's sequence. */
+function coerceSequenceConfig(patch: Record<string, unknown>): NodeConfigCoercion {
+  const data = { ...patch };
+  const changes: string[] = [];
+  const refuse = (key: string, why: string) => {
+    changes.push(`${key} ${JSON.stringify(data[key])} refused: ${why}`);
+    delete data[key];
+  };
+  const { musicGainDb, clipAudio } = sequenceSoundSettingsSchema.shape;
+  if ('musicGainDb' in data && !musicGainDb.safeParse(data.musicGainDb).success)
+    refuse('musicGainDb', 'a level in dB from -40 to 6');
+  if ('clipAudio' in data && !clipAudio.safeParse(data.clipAudio).success)
+    refuse('clipAudio', SEQUENCE_CLIP_AUDIO_MODES.join(' or '));
+  return { data, changes };
+}
+
 export function coerceNodeConfig(
   type: StudioNodeType,
   patch: Record<string, unknown>,
@@ -2382,6 +2713,8 @@ export function coerceNodeConfig(
   if (isVideoGeneratorNodeType(type)) return coerceVideoGeneratorConfig(type, patch, current);
   if (type === 'action') return coerceActionConfig(patch, current);
   if (type === 'fastCut') return coerceFastCutConfig(patch);
+  if (type === 'direction') return coerceDirectionConfig(patch);
+  if (type === 'sequence') return coerceSequenceConfig(patch);
   if (type !== 'nanoGen') return { data: patch, changes: [] };
 
   const changes: string[] = [];
@@ -2474,4 +2807,72 @@ export function nodeStyleFor(
   const aspectRatio = typeof data.aspectRatio === 'string' ? data.aspectRatio : '16:9';
   const { width, height } = generatorNodeStyle(aspectRatio, bounds);
   return { width, height };
+}
+
+// ---------------------------------------------------------------------------
+// Direction: the shot-vs-model length rule (plan 079)
+// ---------------------------------------------------------------------------
+
+export interface DirectionLengthProblem {
+  /** The generator fanned out over the direction's shots. */
+  readonly nodeId: string;
+  readonly directionId: string;
+  /** The shot that cannot be rendered; absent when the direction has no generated shot at all. */
+  readonly shotId?: string;
+  /** Quoted to the caller as it stands. */
+  readonly reason: string;
+}
+
+/** The lengths a node renders at, or undefined for a node with no length ladder. */
+const renderLadderOf = (node: GraphNodeLike): readonly number[] | undefined => {
+  if (isVideoGeneratorNodeType(node.type))
+    return getVideoGeneratorDurations(resolveVideoGeneratorModel(node));
+  if (node.type === 'omniGen') return OMNI_VIDEO_DURATIONS;
+  return undefined;
+};
+
+/**
+ * Every generator wired to a direction's `shots` that cannot make its clips: a direction with no
+ * generated shot gives it nothing to generate, and a shot longer than the model's longest render
+ * cannot be covered (each shot renders at the shortest length that covers it, then is trimmed).
+ * The same rule at write time (workflow-builder), in pipeline_check and in the run plan.
+ */
+export function directionLengthProblems(
+  nodes: readonly GraphNodeLike[],
+  edges: readonly GraphEdgeLike[],
+): DirectionLengthProblem[] {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const problems: DirectionLengthProblem[] = [];
+  for (const edge of edges) {
+    const direction = byId.get(edge.source);
+    const target = byId.get(edge.target);
+    if (direction?.type !== 'direction' || !target) continue;
+    if ((edge.sourceHandle ?? DIRECTION_SHOTS_OUTPUT_HANDLE) !== DIRECTION_SHOTS_OUTPUT_HANDLE)
+      continue;
+    const parsed = parseDirectionSequence(direction.data?.[DIRECTION_SEQUENCE_KEY]);
+    if (!parsed.ok) continue;
+    const shots = generatedShots(parsed.sequence);
+    const named = `${target.type} "${target.id}"`;
+    if (shots.length === 0) {
+      problems.push({
+        nodeId: target.id,
+        directionId: direction.id,
+        reason: `${named} takes its prompts from direction "${direction.id}", which has no generated shot (every shot cuts a Library clip), so it has nothing to generate.`,
+      });
+      continue;
+    }
+    const ladder = renderLadderOf(target);
+    if (!ladder) continue;
+    const longest = Math.max(...ladder);
+    for (const shot of shots) {
+      if (directionShotRenderSeconds(shot.durationSec, ladder) !== undefined) continue;
+      problems.push({
+        nodeId: target.id,
+        directionId: direction.id,
+        shotId: shot.id,
+        reason: `shot "${shot.id}" of direction "${direction.id}" runs ${shot.durationSec} s, but ${named} renders at most ${longest} s. Shorten the shot or generate it on a model that renders longer (Omni reaches 30 s).`,
+      });
+    }
+  }
+  return problems;
 }

@@ -74,6 +74,11 @@ function historyClient() {
   // A compare whose still is being made, and one whose stills are in.
   client.setQueryData(key('diff', 'v1', 'v2'), { ...trees, visual: null });
   client.setQueryData(key('diff', 'v1', 'v3'), { ...trees, visual: { from: {}, to: {} } });
+  client.setQueryData(key('diff', 'v1', 'v4'), {
+    ...trees,
+    visual: null,
+    stills: { from: { state: 'refused' }, to: { state: 'pending' } },
+  });
   return client;
 }
 const invalidated = (client: Client) =>

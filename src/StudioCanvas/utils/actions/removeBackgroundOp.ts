@@ -47,8 +47,8 @@ const REQUEST_TIMEOUT_MS = 50 * 60 * 1_000;
 
 /**
  * Reads `data:`-prefixed SSE lines off the response body and yields each parsed
- * frame. Hand-rolled for the same reason `useWorkflowExecution` hand-rolls one:
- * `EventSource` cannot send an Authorization header or a POST body.
+ * frame. Hand-rolled because `EventSource` cannot send an Authorization header or a
+ * POST body.
  */
 async function* readEvents(
   response: Response,

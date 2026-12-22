@@ -8,6 +8,7 @@ import { Plug } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
+import { useOptionalLiveContext } from '../shell/LiveContext';
 import { useConnectionHealth } from './api';
 import { INTEGRATIONS_HREF } from './ConnectionLights';
 import { useSuggestCopy, useSuggestLocale } from './copy';
@@ -28,7 +29,10 @@ export function ModuleConnectionNotice({
 }: ModuleConnectionNoticeProps) {
   const copy = useSuggestCopy();
   const locale = useSuggestLocale();
-  const health = useConnectionHealth(brandId);
+  // A frame drawn outside the Live page (offline, e.g. Jaina's page) reads nothing on its own; it
+  // shows a notice only when the page already holds the health answer.
+  const offline = useOptionalLiveContext()?.offline === true;
+  const health = useConnectionHealth(brandId, !offline);
   const affected = health.data?.affectedModules.find((entry) => entry.moduleId === module.id);
   if (!health.data || !affected) return null;
   const light = health.data.lights.find((entry) => entry.platform === affected.platform);
@@ -39,7 +43,7 @@ export function ModuleConnectionNotice({
   return (
     <div
       className={cn(
-        'flex min-w-0 items-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/5 py-0.5 pr-0.5 pl-2 text-xs',
+        'flex min-w-0 items-center gap-1.5 rounded-md border border-warning/30 bg-warning/5 py-0.5 pr-0.5 pl-2 text-xs',
         className,
       )}
       role="status"
@@ -48,7 +52,7 @@ export function ModuleConnectionNotice({
       data-status={affected.status}
       title={expired ? copy.noticeExpired(platform) : copy.noticeDisconnected(platform)}
     >
-      <Plug className="size-3.5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+      <Plug className="size-3.5 shrink-0 text-warning" aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate text-foreground/90">
         {expired ? copy.noticeExpiredShort(platform) : copy.noticeDisconnectedShort(platform)}
       </span>

@@ -5,6 +5,7 @@ import { cleanup, fireEvent } from '@testing-library/react';
 import { type ComponentType, useMemo } from 'react';
 import { ChatTranscript } from '@/components/chat/ChatTranscript';
 import { render, renderHook } from '@/i18n/__tests__/render';
+import { collectResults } from './OrganicResultCard';
 
 Object.assign(global.window, {
   SyntaxError: globalThis.SyntaxError,
@@ -123,9 +124,242 @@ function measureRowRendersPerDelta(Row: ComponentType<RowProps>): number[] {
 afterAll(() => mock.restore());
 
 describe('OrganicMessageRow render cost', () => {
+  it('reads a result once across 12 streaming text deltas', () => {
+    const initial = seedState();
+    const last = initial.messages.at(-1)!;
+    const read = mock(() => ({ kind: 'metrics', metrics: [{ key: 'views', value: 227 }] }));
+    const event = {
+      toolName: 'getAccountAnalytics',
+      toolCallId: 'insights',
+      args: {},
+      ok: true,
+      result: {
+        get presentation() {
+          return read();
+        },
+      },
+    };
+    let state: PanelState = { ...initial, messages: [{ ...last, toolCalls: [event] }] };
+    const view = render(<Transcript state={state} Row={OrganicMessageRow} />);
+    expect(view.getByText('227')).toBeTruthy();
+    for (let i = 0; i < 12; i++) {
+      state = panelReducer(state, { type: 'STREAM_DELTA', delta: ' token' });
+      view.rerender(<Transcript state={state} Row={OrganicMessageRow} />);
+    }
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+  it('matches only the producing tool and exact ref, including out-of-order frames', () => {
+    const item = (draftId: string) => ({
+      ref: { type: 'draft' as const, draftId },
+      kind: 'image' as const,
+    });
+    const strip = (toolCallId: string) => ({
+      type: 'media_strip' as const,
+      data: { toolCallId, toolName: 'listDrafts', items: [item('a'), item('b')], total: 4 },
+    });
+    const calls = [
+      {
+        toolCallId: 'week',
+        toolName: 'listDrafts',
+        args: {},
+        ok: true,
+        result: { presentation: { kind: 'planner', posts: [{ id: 'a', mediaKey: 'draft:a' }] } },
+      },
+    ];
+    expect(collectResults(calls, undefined).results.get('week')?.media.size).toBe(0);
+    const { results, remaining } = collectResults(calls, [strip('other'), strip('week')]);
+    expect(results.get('week')?.media.get('draft:a')).toEqual(item('a'));
+    expect(remaining).toEqual([
+      strip('other'),
+      { type: 'media_strip', data: { ...strip('week').data, items: [item('b')], total: 3 } },
+    ]);
+  });
+  it('shows attributed evidence, keeps true zeroes and distinguishes ratios from percentage points', () => {
+    const state = seedState();
+    const event = {
+      toolName: 'listCompetitorInstagramPosts',
+      toolCallId: 'evidence',
+      args: {},
+      ok: true,
+      result: {
+        presentation: {
+          kind: 'competitor',
+          posts: Array.from({ length: 4 }, (_, i) => ({
+            id: String(i),
+            platform: 'instagram',
+            account: '@atelier',
+            caption: 'Detail ' + i,
+            permalink: 'https://www.instagram.com/p/sample' + i + '/',
+            metrics: [
+              { key: 'views', value: 0 },
+              { key: 'save_rate', value: 0.02, unit: 'ratio' },
+              { key: 'hook_rate', value: 12, unit: 'percent' },
+            ],
+          })),
+        },
+      },
+    };
+    const result = render(
+      <Transcript
+        state={{ ...state, messages: [{ ...state.messages[1]!, toolCalls: [event] }] }}
+        Row={OrganicMessageRow}
+      />,
+    );
+    expect(result.getByText('Competitor posts')).toBeTruthy();
+    for (const text of ['@atelier', '0', '2%', '12%'])
+      expect(result.getAllByText(text)).toHaveLength(3);
+    expect(result.queryByText('Detail 3')).toBeNull();
+    expect(result.getAllByRole('link', { name: 'View post' })[1]?.getAttribute('href')).toBe(
+      'https://www.instagram.com/p/sample1/',
+    );
+    fireEvent.click(result.getByText('Show 1 more'));
+    expect(result.getByText('Detail 3')).toBeTruthy();
+    fireEvent.click(result.getByText('Show less'));
+    expect(result.queryByText('Detail 3')).toBeNull();
+  });
+
+  it('filters the timeline by calendar day, including multiple posts, then restores undated drafts', () => {
+    const state = seedState();
+    const event = {
+      toolName: 'listDrafts',
+      toolCallId: 'week',
+      args: {},
+      ok: true,
+      result: {
+        presentation: {
+          kind: 'planner',
+          posts: [
+            { id: 'undated', caption: 'Unscheduled', status: 'draft' },
+            { id: 'morning', at: '2027-01-02T08:00:00Z', caption: 'Studio' },
+            { id: 'midnight', at: '2027-01-03T01:30:00+02:00', caption: 'Details' },
+            { id: 'next', at: '2027-01-04', caption: 'Lookbook' },
+          ],
+        },
+      },
+    };
+    const open = mock((_id: string | null, _day?: string) => {});
+    const result = render(
+      <OpenPlannerDraftProvider value={open}>
+        <Transcript
+          state={{ ...state, messages: [{ ...state.messages[1]!, toolCalls: [event] }] }}
+          Row={OrganicMessageRow}
+        />
+      </OpenPlannerDraftProvider>,
+    );
+    const day = result.getByRole('button', { name: /Jan.*2.*2 posts/ });
+    fireEvent.click(day);
+    fireEvent.click(result.getByText('Open Planner'));
+    expect(open).toHaveBeenCalledWith(null, '2027-01-02');
+    expect(day.getAttribute('aria-pressed')).toBe('true');
+    expect(result.getByText('Studio')).toBeTruthy();
+    expect(result.getByText('Details')).toBeTruthy();
+    expect(result.queryByText('Lookbook')).toBeNull();
+    fireEvent.click(result.getByText('All posts'));
+    expect(result.getByText('Lookbook')).toBeTruthy();
+    fireEvent.click(result.getByText('Show 1 more'));
+    expect(result.getByText('Unscheduled')).toBeTruthy();
+  });
+
+  it('opens the exact scheduled draft and keeps untrusted or failed result cards inert', () => {
+    const open = mock((_id: string | null) => {});
+    const state = seedState();
+    const event = {
+      toolName: 'listDrafts',
+      toolCallId: 'week',
+      args: {},
+      ok: true,
+      result: {
+        presentation: {
+          kind: 'planner',
+          posts: [
+            {
+              id: 'draft-44',
+              platform: 'instagram',
+              caption: 'Cuff detail',
+              status: 'scheduled',
+              at: '2027-01-05T15:00:00Z',
+            },
+          ],
+        },
+      },
+    };
+    const view = (call: typeof event) => (
+      <OpenPlannerDraftProvider value={open}>
+        <Transcript
+          state={{ ...state, messages: [{ ...state.messages[1]!, toolCalls: [call] }] }}
+          Row={OrganicMessageRow}
+        />
+      </OpenPlannerDraftProvider>
+    );
+    const result = render(view(event));
+    fireEvent.click(result.getByText('Cuff detail'));
+    expect(open).toHaveBeenCalledWith('draft-44');
+    expect(result.getByText('Scheduled')).toBeTruthy();
+    result.rerender(view({ ...event, ok: false }));
+    expect(result.queryByText('Cuff detail')).toBeNull();
+    result.rerender(
+      view({
+        ...event,
+        result: {
+          presentation: {
+            ...event.result.presentation,
+            posts: [{ ...event.result.presentation.posts[0]!, id: '<invalid>' }],
+          },
+        },
+      }),
+    );
+    expect(result.queryByText('Cuff detail')).toBeNull();
+  });
+
   afterEach(() => {
     cleanup();
     rendersById.clear();
+  });
+
+  it('shows Canvas coverage and distinct post, trend and trial evidence in the transcript', () => {
+    const state = seedState();
+    const item = (kind: string, source: string, label: string, refId: string) => ({
+      kind,
+      source,
+      label,
+      refId,
+      capturedAt: '2026-12-20T12:00:00Z',
+    });
+    const items = [
+      item('top_post', 'getTopPosts', 'Duplicate trial', 'trial'),
+      item('own_post_result', 'publishedPostAttribution', '42 saves', 'post'),
+      item('trend', 'listTrends', 'Denim repairs', 'trend'),
+      item('trial_result', 'trialLedger', 'Winner, 42% hook rate', 'trial'),
+    ];
+    const evidence = (brandId: string) => ({
+      toolCallId: 'evidence',
+      toolName: 'gatherAngleEvidence',
+      args: {},
+      result: { status: 'success', data: { brandId, windowDays: 7, items } },
+    });
+    const room = {
+      toolCallId: 'canvas',
+      toolName: 'readCreativeRoom',
+      args: {},
+      result: { roomId: 'room', total: 50, nodes: [{ selected: true }, { selected: false }] },
+    };
+    const message = state.messages[1]!;
+    const view = (calls: NonNullable<typeof message.toolCalls>) => (
+      <Transcript
+        state={{ ...state, messages: [{ ...message, toolCalls: calls }] }}
+        Row={OrganicMessageRow}
+      />
+    );
+    const { getByText, queryByText, rerender } = render(view([room, evidence('brand-1')]));
+    expect(getByText('2 of 50 nodes in context')).toBeTruthy();
+    expect(getByText('1 selected on Canvas')).toBeTruthy();
+    for (const label of ['42 saves', 'Denim repairs', 'Winner, 42% hook rate']) {
+      expect(getByText(label)).toBeTruthy();
+    }
+    expect(queryByText('Duplicate trial')).toBeNull();
+    rerender(view([{ ...room, ok: false }, evidence('brand-2')]));
+    expect(queryByText('Denim repairs')).toBeNull();
+    expect(queryByText('2 of 50 nodes in context')).toBeNull();
   });
 
   it('re-renders only the streaming row on a text delta', () => {

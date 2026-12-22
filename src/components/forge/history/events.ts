@@ -65,10 +65,13 @@ export function refreshForEvents(
   );
   for (const action of reads) void queryClient.invalidateQueries({ queryKey: key(action) });
   // forge-store records a still without an event, so each answer is the moment to ask again.
-  void queryClient.invalidateQueries({
-    queryKey: key('diff'),
-    predicate: (query) => stillPending(query.state.data as Parameters<typeof stillPending>[0]),
-  });
+  void queryClient.invalidateQueries(
+    {
+      queryKey: key('diff'),
+      predicate: (query) => stillPending(query.state.data as Parameters<typeof stillPending>[0]),
+    },
+    { cancelRefetch: false },
+  );
 }
 
 const pauseFor = (ms: number, signal: AbortSignal) =>

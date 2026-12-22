@@ -51,7 +51,9 @@ mock.module('@/lib/supabase/realtime', () => ({ subscribeToRowBroadcasts }));
 // slack on either side of every checkpoint.
 mock.module('@/components/documents/useDocuments', () => ({ STALE_PROCESSING_MS: 900 }));
 
-const { MAX_ATTACHMENT_BYTES, useChatAttachments } = await import('./useChatAttachments');
+const { MAX_ATTACHMENT_BYTES, staleScopedDocuments, useChatAttachments } = await import(
+  './useChatAttachments'
+);
 
 function makeFile(name: string, type: string, size: number): File {
   const file = new File(['x'], name, { type });
@@ -297,5 +299,62 @@ describe('useChatAttachments', () => {
 
     expect(result.current.files[0]?.status).toBe('error');
     expect(uploadMediaAsset).not.toHaveBeenCalled();
+  });
+
+  it('clears every chip when the brand changes, so no file crosses into another brand', async () => {
+    const { result, rerender } = renderHook(
+      ({ brandId }: { brandId: string }) => useChatAttachments({ brandId, sessionId: 'session-1' }),
+      { wrapper: withToast, initialProps: { brandId: 'brand-1' } },
+    );
+
+    act(() => {
+      result.current.add([makeFile('shot.png', 'image/png', 10)]);
+    });
+    await waitFor(() => expect(result.current.files[0]?.status).toBe('ready'));
+
+    rerender({ brandId: 'brand-2' });
+
+    await waitFor(() => expect(result.current.files).toHaveLength(0));
+    expect(uploadMediaAsset).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-uploads a one-off document under the conversation switched to', async () => {
+    const { result, rerender } = renderHook(
+      ({ sessionId }: { sessionId: string }) =>
+        useChatAttachments({ brandId: 'brand-1', sessionId }),
+      { wrapper: withToast, initialProps: { sessionId: 'session-1' } },
+    );
+
+    act(() => {
+      result.current.add([makeFile('brief.pdf', 'application/pdf', 10)]);
+    });
+    await waitFor(() => expect(result.current.files[0]?.status).toBe('indexing'));
+    expect(result.current.files[0]?.uploadScope).toBe('session-1');
+
+    rerender({ sessionId: 'session-2' });
+
+    await waitFor(() => expect(uploadEphemeralChatDocument).toHaveBeenCalledTimes(2));
+    expect(uploadEphemeralChatDocument.mock.calls[1]?.[0]).toMatchObject({ scopeKey: 'session-2' });
+    await waitFor(() => expect(result.current.files[0]?.uploadScope).toBe('session-2'));
+    expect(result.current.files).toHaveLength(1);
+  });
+});
+
+describe('staleScopedDocuments', () => {
+  const doc = (over: Record<string, unknown>) =>
+    ({ id: 'd', kind: 'document', name: 'a.pdf', ...over }) as Parameters<
+      typeof staleScopedDocuments
+    >[0][number];
+
+  it('names only documents uploaded under another scope and not already going up', () => {
+    const files = [
+      doc({ id: 'old', uploadScope: 'session-1', status: 'indexing' }),
+      doc({ id: 'here', uploadScope: 'session-2', status: 'ready' }),
+      doc({ id: 'going', uploadScope: 'session-1', status: 'uploading' }),
+      doc({ id: 'never', status: 'error' }),
+      { id: 'media', kind: 'media', name: 'a.png', status: 'ready' } as const,
+    ];
+
+    expect(staleScopedDocuments(files, 'session-2').map((file) => file.id)).toEqual(['old']);
   });
 });

@@ -91,7 +91,10 @@ export function OrganicSessionSidebar({
   // While a facet is set the server owns the list; otherwise the parent's live
   // list (with streaming markers) keeps rendering.
   const visibleSessions = search.isActive ? search.results : sessions;
-  const sessionTitles = useMemo(() => presentSessionTitles(visibleSessions), [visibleSessions]);
+  const sessionTitles = useMemo(
+    () => presentSessionTitles(visibleSessions, uiText('new_conversation_396c946')),
+    [visibleSessions, uiText],
+  );
   const availableTags = useMemo(() => collectSessionTags(sessions), [sessions]);
 
   const tagsFor = (session: OrganicSession): string[] =>

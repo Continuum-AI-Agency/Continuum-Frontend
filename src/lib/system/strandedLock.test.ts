@@ -37,6 +37,13 @@ describe('releaseStrandedLocks — a modal lock left behind with nothing open', 
     expect(releaseStrandedLocks(document)).toEqual(['body pointer-events']);
   });
 
+  it('leaves the inert a component holds on purpose (a closed drawer marked data-keep-inert)', () => {
+    document.body.innerHTML =
+      '<main id="app" inert><aside id="drawer" inert data-keep-inert>Chat</aside></main>';
+    expect(releaseStrandedLocks(document)).toEqual(['inert on main#app']);
+    expect(document.getElementById('drawer')?.hasAttribute('inert')).toBe(true);
+  });
+
   it('does nothing on a healthy page', () => {
     document.body.innerHTML = '<main><button>Ask</button></main>';
     expect(releaseStrandedLocks(document)).toEqual([]);

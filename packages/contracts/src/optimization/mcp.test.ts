@@ -45,7 +45,7 @@ describe('OptimizerManageActionSchema — the money-write whitelist', () => {
 });
 
 describe('OptimizerQueryActionSchema — the read whitelist', () => {
-  test('carries exactly the 11 read actions', () => {
+  test('carries exactly the 12 read actions', () => {
     expect([...OptimizerQueryActionSchema.options].sort()).toEqual([
       'adsets',
       'angle_matrix',
@@ -58,8 +58,9 @@ describe('OptimizerQueryActionSchema — the read whitelist', () => {
       'renewal_tasks',
       'status',
       'suggestions',
+      'weekly_report',
     ]);
-    expect(OptimizerQueryActionSchema.options).toHaveLength(11);
+    expect(OptimizerQueryActionSchema.options).toHaveLength(12);
   });
 
   test('rejects an undefined read action', () => {

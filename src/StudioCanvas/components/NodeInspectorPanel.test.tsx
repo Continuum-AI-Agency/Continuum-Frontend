@@ -100,7 +100,7 @@ describe('NodeInspectorPanel', () => {
 
   afterEach(() => {
     cleanup();
-    useStudioStore.setState({ nodes: [] });
+    useStudioStore.setState({ nodes: [], edges: [] });
   });
 
   it('renders nothing while no node is selected', () => {
@@ -280,6 +280,33 @@ describe('NodeInspectorPanel', () => {
     expect(screen.queryByRole('button', { name: '1080p' })).toBeNull();
     expect(screen.getByText('Video Generator')).toBeTruthy();
     expect(screen.getByText('Image Generator')).toBeTruthy();
+  });
+
+  it('identifies an action’s connected and open inputs, output and run target', () => {
+    const run = mock(() => {});
+    seed(
+      { id: 'bed', type: 'action', data: { actionId: 'video.audioBed', config: {} } },
+      { id: 'clip', type: 'video', selected: false },
+    );
+    useStudioStore.setState({
+      edges: [
+        { id: 'v', source: 'clip', target: 'bed', sourceHandle: 'video', targetHandle: 'in' },
+      ],
+    });
+    render(<NodeInspectorPanel onRunSelection={run} />);
+    expect(screen.getByText('Video · Input').parentElement?.textContent).toContain('1 of 1');
+    expect(screen.getByText('Audio · Input').parentElement?.textContent).toContain('0 of 1');
+    expect(screen.getByText('Video · Output')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Run Audio Bed' }));
+    expect(run).toHaveBeenCalledWith(['bed']);
+  });
+
+  it('runs the selected image generator from the inspector', () => {
+    const run = mock(() => {});
+    seed({ id: 'i1', type: 'nanoGen', data: { model: 'nano-banana-2' } });
+    render(<NodeInspectorPanel onRunSelection={run} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Generate image' }));
+    expect(run).toHaveBeenCalledWith(['i1']);
   });
 
   it('fires the bulk actions with the selected ids', () => {

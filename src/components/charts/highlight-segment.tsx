@@ -54,7 +54,7 @@ export function HighlightSegment({
         stroke={stroke}
         strokeLinecap="round"
         strokeWidth={strokeWidth}
-        transition={{ duration: 0.4, ease: 'easeInOut' }}
+        transition={{ duration: 0.3, ease: 'easeInOut' }}
       />
     </>
   );

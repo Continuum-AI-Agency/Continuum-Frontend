@@ -103,7 +103,7 @@ function SpendLine({ series, columns }: { series: SpendSeries; columns: number }
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         initial={reduce ? false : { clipPath: 'inset(0 100% 0 0)' }}
-        transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
       >
         <svg className="h-full w-full" preserveAspectRatio="none" viewBox="0 0 100 100">
           <title>{uiText('spend_per_day_59b8da8')}</title>

@@ -29,6 +29,7 @@ import type { DesignSystemSnapshot } from '../design-system/manifest';
 import { renderDesignSystemBlock } from '../design-system/render';
 import type { DesignExemplar } from '../design-system/sections';
 import { type DesignSection, designSectionSchema } from '../design-system/sections';
+import { type BrandBookPieceKind, isCanvasLight } from './brand-enforcement';
 import type { GraphEdgeLike, GraphNodeLike, StudioNodeType } from './workflow-graph';
 
 /* -------------------------------------------------------------------------- */
@@ -280,6 +281,17 @@ export function resolveAmbientDesignSections(
 
   const drop = new Set(suppressed);
   return ambient.filter((section) => !drop.has(section));
+}
+
+// Apply the same defaults on the chip, in prompt enrichment and on the worker.
+// A user-selected book must not be narrowed by an implicit section filter.
+export function canvasVisualSections(
+  type: string | undefined,
+  pieces: readonly BrandBookPieceKind[] | undefined,
+): DesignSection[] | undefined {
+  if (pieces?.length === 0) return [];
+  if (pieces && !isCanvasLight(pieces)) return undefined;
+  return resolveAmbientDesignSections(type, undefined)?.filter((section) => section !== 'logo');
 }
 
 /* -------------------------------------------------------------------------- */

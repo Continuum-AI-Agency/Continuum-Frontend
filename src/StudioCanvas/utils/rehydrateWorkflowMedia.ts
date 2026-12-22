@@ -30,18 +30,6 @@ function normalizeHttpUrl(value: unknown): string | undefined {
   return normalized && HTTP_URL_PATTERN.test(normalized) ? normalized : undefined;
 }
 
-export function hasHydratableMediaReference(node: StudioNode): boolean {
-  if (node.type !== 'image' && node.type !== 'video') return false;
-  const data = node.data as Record<string, unknown>;
-  const currentValue = normalizeString(data[node.type]);
-  if (currentValue && parseDataUrl(currentValue)) return false;
-  return Boolean(
-    normalizeString(data.sourcePath) ||
-      normalizeHttpUrl(data.sourceUrl) ||
-      normalizeHttpUrl(currentValue),
-  );
-}
-
 function buildRemotePayload(
   sourcePath: string | undefined,
   sourceUrl: string | undefined,

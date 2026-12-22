@@ -2,15 +2,18 @@
 // to the archetype's own renderer and back. Drawn through ArchetypeBody with recorded payloads,
 // the way the canvas draws it.
 
-import { afterEach, describe, expect, it } from 'bun:test';
+import { afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { moduleOf, RECORDED } from '../archetypes/__fixtures__';
 import { ArchetypeBody } from '../archetypes/ArchetypeBody';
+import { preloadArchetypes } from '../archetypes/registry';
 import { LiveSelectionProvider } from '../ask/LiveSelectionProvider';
 import { FormsProvider } from './FormsProvider';
 
+// Data views load by archetype (archetypes/registry.tsx): load them so a flip draws at once.
+beforeAll(() => preloadArchetypes());
 afterEach(cleanup);
 
 function Provider({ locale, children }: { locale: string; children: ReactNode }) {

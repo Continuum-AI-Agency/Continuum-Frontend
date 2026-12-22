@@ -1,11 +1,10 @@
 import { LIP_SYNC_FACES_HANDLE, LIP_SYNC_LINES_HANDLE } from '@continuum/contracts';
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
+  useNodeConnections,
 } from '@xyflow/react';
 import { AudioLines, Loader2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
@@ -14,38 +13,90 @@ import { useCallback } from 'react';
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
 import { Button } from '@/components/ui/button';
 import { NodeVideoPreview } from '../components/NodeVideoPreview';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
+import { useCanvasRuntime } from '../contexts/CanvasRuntimeContext';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { LipSyncNodeData } from '../types';
-import { executeWorkflow } from '../utils/executeWorkflow';
+import { computeGenerationSignature } from '../utils/generationSignature';
 import { SPEAKER_LABELS, speakerForLine } from '../utils/lipSyncRequest';
+import { runLipSyncNode } from '../utils/runLipSyncNode';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { NodeOverlayNote, NodeTitleBar } from './NodeChrome';
 import { NodeDownloadButton } from './NodeDownloadButton';
+import { PortHandle } from './PortHandle';
 
 const RESOLUTIONS = ['480p', '720p', '1080p'] as const;
 
 export function LipSyncBlock({ id, data, selected }: NodeProps<ReactFlowNode<LipSyncNodeData>>) {
   const translateUi = useUiTranslations('studio');
-  const edges = useEdges();
-  const executionControls = useWorkflowExecution();
+  const incoming = useNodeConnections({ handleType: 'target' });
+  const runtime = useCanvasRuntime();
   const updateNodeData = useStudioStore((state) => state.updateNodeData);
   const brandId = useStudioStore((state) => state.brandId);
   const roomId = useStudioStore((state) => state.activeRoomId);
 
-  const incoming = edges.filter((edge) => edge.target === id);
   const faceCount = incoming.filter((edge) => edge.targetHandle === LIP_SYNC_FACES_HANDLE).length;
   const lineCount = incoming.filter((edge) => edge.targetHandle === LIP_SYNC_LINES_HANDLE).length;
   const video = (data.generatedVideo as string | undefined) ?? data.generatedVideoUrl;
 
   const run = useCallback(async () => {
-    await executeWorkflow(executionControls, {
-      targetNodeId: id,
-      clearDownstream: false,
+    // Separate BYOK job: ordinary Canvas runs never authorize ElevenLabs charges.
+    if (!brandId || !roomId || !runtime || !(await runtime.flushSaveChecked?.())) return;
+    const current = () => {
+      const state = useStudioStore.getState();
+      if (state.brandId !== brandId || state.activeRoomId !== roomId) return;
+      return state.nodes.find((node) => node.id === id && node.type === 'lipSync');
+    };
+    const node = current();
+    if (!node || node.data.isExecuting) return;
+    const { nodes, edges, triggerSave } = useStudioStore.getState();
+    const nodeById = new Map(nodes.map((n) => [n.id, n]));
+    const generationSignature = computeGenerationSignature(node, edges, nodeById);
+    updateNodeData(id, { isExecuting: true, error: undefined, uiFailure: undefined });
+    const result = await runLipSyncNode({
       brandId,
-      roomId,
+      node,
+      edges,
+      nodeById,
+      resolvedOutputs: new Map(),
+      onJob: (jobId, inputHash) => {
+        if (!current()) return;
+        updateNodeData(id, {
+          lipSyncPendingJobId: jobId ?? undefined,
+          lipSyncPendingInputHash: inputHash,
+        });
+        triggerSave();
+      },
+      onProgress: (completed, total) => {
+        if (current()) updateNodeData(id, { lipSyncProgress: { completed, total } });
+      },
     });
-  }, [brandId, executionControls, id, roomId]);
+    const latest = current();
+    if (!latest) return;
+    const state = useStudioStore.getState();
+    const done = { isExecuting: false, lipSyncProgress: undefined };
+    if (!result.ok) {
+      updateNodeData(id, { ...done, error: result.error, uiFailure: result.uiFailure });
+    } else if (
+      computeGenerationSignature(
+        latest,
+        state.edges,
+        new Map(state.nodes.map((n) => [n.id, n])),
+      ) !== generationSignature
+    ) {
+      updateNodeData(id, { ...done, error: translateUi('canvasEditorStaleOutput') });
+    } else {
+      updateNodeData(id, {
+        ...done,
+        generatedVideo: result.output.url,
+        generatedVideoUrl: result.output.url,
+        generatedVideoStoragePath: result.output.storagePath,
+        generatedVideoBucket: result.output.storageBucket,
+        renderOutputAssetId: result.output.assetId,
+        generationSignature,
+      });
+    }
+    triggerSave();
+  }, [brandId, id, roomId, runtime, updateNodeData, translateUi]);
 
   const setSpeaker = (line: number, speaker: number) => {
     const next = Array.from({ length: lineCount }, (_, index) =>
@@ -157,7 +208,7 @@ export function LipSyncBlock({ id, data, selected }: NodeProps<ReactFlowNode<Lip
           ) : null}
         </NodeContent>
       </CanvasNode>
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id={LIP_SYNC_FACES_HANDLE}
@@ -165,7 +216,7 @@ export function LipSyncBlock({ id, data, selected }: NodeProps<ReactFlowNode<Lip
         className="studio-handle !size-3"
         style={{ top: '35%', ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)' }}
       />
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id={LIP_SYNC_LINES_HANDLE}
@@ -173,7 +224,7 @@ export function LipSyncBlock({ id, data, selected }: NodeProps<ReactFlowNode<Lip
         className="studio-handle !size-3"
         style={{ top: '65%', ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-audio)' }}
       />
-      <Handle
+      <PortHandle
         type="source"
         position={Position.Right}
         id="video"

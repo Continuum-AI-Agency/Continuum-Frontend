@@ -234,7 +234,7 @@ export function GuardrailChecklist({ checks }: { checks: readonly GuardrailCheck
             data-state={check.state}
             initial={reduce ? false : { opacity: 0, y: 4 }}
             key={check.id}
-            transition={{ duration: 0.35, ease: EASE_OUT, delay: 0.15 + index * 0.05 }}
+            transition={{ duration: 0.3, ease: EASE_OUT, delay: 0.15 + index * 0.05 }}
           >
             <Icon
               aria-hidden="true"

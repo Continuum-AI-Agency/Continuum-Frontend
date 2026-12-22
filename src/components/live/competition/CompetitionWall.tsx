@@ -5,7 +5,8 @@
 // angle; a banner when a competitor launched something new. Every figure and label arrives from the
 // Backend (`CompetitionWallResponse`); an empty brand says so and offers to track a competitor.
 
-import { ImageOff, Megaphone, Play, Sparkles, Trophy } from 'lucide-react';
+import type { LiveChatReference } from '@continuum/contracts';
+import { ImageOff, Megaphone, MessageCircleQuestion, Play, Sparkles, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -16,10 +17,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Link } from '@/i18n/navigation';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
+import { askJainaAbout, referenceDragProps } from '../composer/references';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { type CompetitionFilters, useCompetitionWall } from './api';
 import type { CompetitionWallAd, CompetitionWallOwnAd, CompetitionWallResponse } from './contract';
 import { useCompetitionCopy, useCompetitionLocale } from './copy';
@@ -47,6 +49,7 @@ function Preview({
           // biome-ignore lint/a11y/useMediaCaption: a muted preview of a competitor's own ad, no audio track to caption
           <video
             className="size-full object-cover"
+            draggable={false}
             muted
             onError={() => setFailed(true)}
             playsInline
@@ -58,6 +61,7 @@ function Preview({
           <img
             alt={alt}
             className="size-full object-cover"
+            draggable={false}
             loading="lazy"
             onError={() => setFailed(true)}
             src={url}
@@ -81,19 +85,86 @@ function Preview({
   );
 }
 
+const httpUrl = (value: string | null): string | null =>
+  value && /^https?:\/\//i.test(value) ? value : null;
+
+/** A competitor's ad as the typed reference the Live chat hands Jaina. */
+export function competitorAdReference(brandId: string, ad: CompetitionWallAd): LiveChatReference {
+  return {
+    kind: 'competitor_ad',
+    brandId,
+    id: ad.id,
+    competitor: ad.competitor,
+    hook: ad.hook,
+    body: ad.body,
+    cta: ad.cta,
+    format: ad.format?.label ?? null,
+    angle: ad.angle?.label ?? null,
+    daysActive: ad.daysActive,
+    probableWinner: ad.probableWinner,
+    mediaType: ad.mediaType,
+    adLibraryUrl: httpUrl(ad.adLibraryUrl),
+    thumbnailUrl: ad.creativeUrl,
+  };
+}
+
+/** One of the brand's own ads as the typed reference the Live chat hands Jaina. */
+export function ownAdReference(brandId: string, ad: CompetitionWallOwnAd): LiveChatReference {
+  return {
+    kind: 'own_ad',
+    brandId,
+    id: ad.id,
+    name: ad.name,
+    format: ad.format?.label ?? null,
+    angle: ad.angle?.label ?? null,
+    verdict: ad.verdict,
+    figure:
+      ad.spend.value === null
+        ? null
+        : `${ad.spend.label}: ${formatSpend(ad.spend.value, ad.spend.currency)}`,
+    permalinkUrl: httpUrl(ad.permalinkUrl),
+    thumbnailUrl: ad.thumbnailUrl,
+  };
+}
+
+/** "Ask Jaina": the button path of dragging a card into the chat. */
+function AskJainaButton({ reference, label }: { reference: LiveChatReference; label: string }) {
+  const copy = useCompetitionCopy();
+  return (
+    <Button
+      className="h-7 justify-start gap-1 self-start px-1.5 text-xs"
+      data-testid="competition-ask-jaina"
+      onClick={() => askJainaAbout(reference)}
+      size="sm"
+      title={copy.askJainaHint}
+      variant="ghost"
+    >
+      <MessageCircleQuestion aria-hidden="true" className="size-3.5" />
+      {copy.askJaina}
+      <span className="sr-only">: {label}</span>
+    </Button>
+  );
+}
+
 export function CompetitorAdCard({
   ad,
   winnerMinDays,
+  brandId,
 }: {
   ad: CompetitionWallAd;
   winnerMinDays: number;
+  /** With it, the card drags into the Live chat and offers "Ask Jaina". */
+  brandId?: string;
 }) {
   const copy = useCompetitionCopy();
   const text = ad.hook ?? ad.body;
+  const reference = brandId ? competitorAdReference(brandId, ad) : null;
   return (
     <li
+      {...(reference ? referenceDragProps(reference) : {})}
       className={cn(
         'flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-2',
+        reference && 'cursor-grab active:cursor-grabbing',
         ad.probableWinner ? 'border-primary/60 ring-1 ring-primary/30' : 'border-border/70',
       )}
       data-testid="competition-ad"
@@ -137,15 +208,21 @@ export function CompetitorAdCard({
       >
         {copy.openAdLibrary}
       </a>
+      {reference ? <AskJainaButton label={ad.competitor} reference={reference} /> : null}
     </li>
   );
 }
 
-export function OwnAdCard({ ad }: { ad: CompetitionWallOwnAd }) {
+export function OwnAdCard({ ad, brandId }: { ad: CompetitionWallOwnAd; brandId?: string }) {
   const copy = useCompetitionCopy();
+  const reference = brandId ? ownAdReference(brandId, ad) : null;
   return (
     <li
-      className="flex min-w-0 gap-2 rounded-lg border border-border/70 bg-card p-2"
+      {...(reference ? referenceDragProps(reference) : {})}
+      className={cn(
+        'flex min-w-0 gap-2 rounded-lg border border-border/70 bg-card p-2',
+        reference && 'cursor-grab active:cursor-grabbing',
+      )}
       data-testid="competition-own-ad"
       data-ad-id={ad.id}
     >
@@ -172,6 +249,7 @@ export function OwnAdCard({ ad }: { ad: CompetitionWallOwnAd }) {
             {copy.open}
           </a>
         ) : null}
+        {reference ? <AskJainaButton label={ad.name} reference={reference} /> : null}
       </div>
     </li>
   );
@@ -232,23 +310,23 @@ function FilterSelect({
 function EmptyState({ title, body, track }: { title: string; body: string; track: boolean }) {
   const copy = useCompetitionCopy();
   return (
-    <div
-      className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border/80 px-4 py-10 text-center"
+    <LiveEmpty
+      action={
+        track ? (
+          <Link
+            className={buttonVariants()}
+            data-testid="competition-track"
+            href={TRACK_COMPETITOR_HREF}
+          >
+            {copy.track}
+          </Link>
+        ) : undefined
+      }
       data-testid="competition-empty"
-    >
-      <Megaphone aria-hidden="true" className="size-6 text-muted-foreground" />
-      <p className="font-medium text-sm">{title}</p>
-      <p className="max-w-sm text-muted-foreground text-sm">{body}</p>
-      {track ? (
-        <Link
-          className={buttonVariants()}
-          data-testid="competition-track"
-          href={TRACK_COMPETITOR_HREF}
-        >
-          {copy.track}
-        </Link>
-      ) : null}
-    </div>
+      icon={<Megaphone />}
+      message={body}
+      title={title}
+    />
   );
 }
 
@@ -355,7 +433,12 @@ export function CompetitionWallView({
             </header>
             <ul className="grid grid-cols-2 gap-2 md:grid-cols-3" data-testid="competition-ads">
               {wall.ads.map((ad) => (
-                <CompetitorAdCard ad={ad} key={ad.id} winnerMinDays={wall.winnerMinDays} />
+                <CompetitorAdCard
+                  ad={ad}
+                  brandId={wall.brandId}
+                  key={ad.id}
+                  winnerMinDays={wall.winnerMinDays}
+                />
               ))}
             </ul>
           </section>
@@ -371,7 +454,7 @@ export function CompetitionWallView({
             ) : (
               <ul className="flex flex-col gap-2" data-testid="competition-own-ads">
                 {wall.own.map((ad) => (
-                  <OwnAdCard ad={ad} key={ad.id} />
+                  <OwnAdCard ad={ad} brandId={wall.brandId} key={ad.id} />
                 ))}
               </ul>
             )}
@@ -398,37 +481,24 @@ export function CompetitionWall({
   if (wall.isError) {
     const notEnabled = wall.error instanceof ApiError && wall.error.status === 403;
     return (
-      <div
-        className="flex flex-col items-center gap-3 py-8 text-center"
+      <LiveError
         data-testid="competition-error"
-      >
-        <p className="text-muted-foreground text-sm">
-          {notEnabled ? copy.notEnabled : copy.failed}
-        </p>
-        {notEnabled ? null : (
-          <Button onClick={() => wall.refetch()} size="sm" variant="outline">
-            {copy.retry}
-          </Button>
-        )}
-      </div>
+        onRetry={notEnabled ? undefined : () => void wall.refetch()}
+        reason={notEnabled ? copy.notEnabled : copy.failed}
+        retryLabel={copy.retry}
+      />
     );
   }
   if (!wall.data) {
     return (
-      <div
-        aria-busy="true"
-        aria-label={copy.loading}
-        role="status"
-        className="flex flex-col gap-3"
-        data-testid="competition-loading"
-      >
-        <Skeleton className="h-9 w-full" />
+      <LiveLoading data-testid="competition-loading" label={copy.loading}>
+        <LiveShimmer className="h-9 w-full" />
         <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
           {[0, 1, 2].map((slot) => (
-            <Skeleton className="aspect-[4/5] w-full" key={slot} />
+            <LiveShimmer className="aspect-[4/5] w-full" key={slot} />
           ))}
         </div>
-      </div>
+      </LiveLoading>
     );
   }
   return <CompetitionWallView filters={filters} onFilters={setFilters} wall={wall.data} />;

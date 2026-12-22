@@ -123,15 +123,25 @@ describe('DraftMediaApprovalCard', () => {
     expect(container.querySelector('[data-field="skipped"]')?.textContent).toContain(
       'Reel del barista: a video, made separately',
     );
-    expect(container.textContent).toContain('Nothing is spent until you approve.');
+    expect(container.textContent).toContain('Draft a Canvas proposal in the Organic chat.');
     expect(container.textContent).not.toMatch(UUID);
   });
 
-  it('approves and denies through the card buttons', () => {
-    const { getByRole, onApprove, onDeny } = renderCard(quote);
-    fireEvent.click(getByRole('button', { name: /^Make the images/ }));
-    expect(onApprove).toHaveBeenCalledTimes(1);
+  // generate_draft_media is retired: media comes only from a visible Canvas proposal. A saved
+  // session can still hold its card, so it shows what was asked and can only be declined.
+  it('never offers Approve for the retired tool, even with a readable quote', () => {
+    const { getByRole, queryByRole, onApprove, onDeny } = renderCard(quote);
+    expect(queryByRole('button', { name: /^Make the images/ })).toBeNull();
     fireEvent.click(getByRole('button', { name: 'Not now' }));
+    expect(onDeny).toHaveBeenCalledTimes(1);
+    expect(onApprove).not.toHaveBeenCalled();
+  });
+
+  it('declines only once, however often Deny is pressed', () => {
+    const { getByRole, onDeny } = renderCard(quote);
+    const deny = getByRole('button', { name: 'Not now' });
+    fireEvent.click(deny);
+    fireEvent.click(deny);
     expect(onDeny).toHaveBeenCalledTimes(1);
   });
 
@@ -173,10 +183,10 @@ describe('DraftMediaApprovalCard', () => {
       </NextIntlClientProvider>,
     );
     expect(view.getByRole('group', { name: 'Imágenes para 2 borradores' })).toBeTruthy();
-    expect(view.getByRole('button', { name: /^Crear las imágenes/ })).toBeTruthy();
+    expect(view.queryByRole('button', { name: /^Crear las imágenes/ })).toBeNull();
     expect(view.container.textContent).toContain('Carrusel · 3 imágenes');
     expect(view.container.textContent).toContain('es un video, se crea aparte');
-    expect(view.container.textContent).toContain('No se gasta nada hasta que apruebes.');
+    expect(view.container.textContent).toContain('Prepara una propuesta de Canvas');
   });
 });
 

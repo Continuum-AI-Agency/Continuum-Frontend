@@ -36,9 +36,20 @@ type ReadInput = Omit<LiveCatalogEntry, 'product' | 'requires' | 'kind' | 'sourc
 /** Every module also takes `locale` (es | en): the language its labels are written in. */
 const withLocale = (params: string[]): string[] => [...params, 'locale'];
 
+/**
+ * An analytics_query read takes a calendar window as well as a preset: `since`/`until`
+ * (YYYY-MM-DD, inclusive) beside `range`, so a module reads exactly the days an answer states
+ * (Jaina, 2026-12-09: a module on "last 7 days" beside prose about Monday to Sunday read as a
+ * contradiction). A `range` chip still wins when a person switches the window on the canvas.
+ */
+const withCalendarWindow = (params: string[], source: LiveCatalogEntry['source']): string[] =>
+  source.tool === 'analytics_query' && params.includes('range') && !params.includes('since')
+    ? params.flatMap((param) => (param === 'range' ? ['range', 'since', 'until'] : [param]))
+    : params;
+
 const entry = ({ integration, kind, params, ...rest }: ReadInput): LiveCatalogEntry => ({
   ...rest,
-  params: withLocale(params),
+  params: withLocale(withCalendarWindow(params, rest.source)),
   product: 'performance',
   kind: kind ?? 'read',
   requires: integration ? { plan: PLAN, integration } : { plan: PLAN },
@@ -85,6 +96,15 @@ const OPTIMIZATION_GOALS = [
   opt('REACH', 'Alcance', 'Reach'),
   opt('THRUPLAY', 'ThruPlay', 'ThruPlay'),
   opt('POST_ENGAGEMENT', 'Interacción', 'Post engagement'),
+];
+
+/** Where an ad set sends people (paid_manage create_adset `destination.type`). */
+const AD_SET_DESTINATIONS = [
+  opt('WHATSAPP', 'WhatsApp', 'WhatsApp'),
+  opt('MESSENGER', 'Messenger', 'Messenger'),
+  opt('INSTAGRAM_DIRECT', 'Instagram Direct', 'Instagram Direct'),
+  opt('WEBSITE', 'Sitio web', 'Website'),
+  opt('ON_AD', 'Formulario en el anuncio', 'Instant form on the ad'),
 ];
 
 const MEDIA_HELP = t(
@@ -405,6 +425,20 @@ const META_ENTITIES: LiveCatalogEntry[] = [
     params: ['adAccountId', 'range'],
     integration: META,
   }),
+  // The whole answer in one table when a question is about the brand, not one platform: a row per ad
+  // account that spent, each priced on its own result (never one kind summed with another).
+  entry({
+    type: 'paid-accounts-summary',
+    archetype: 'table',
+    title: t('Resumen por cuenta', 'Summary by account'),
+    question: t(
+      '¿Cuánto gastó y qué consiguió cada cuenta de Meta y Google, a qué costo y cómo cambió?',
+      'What did each Meta and Google account spend and get, at what cost, and how did it change?',
+    ),
+    size: 'L',
+    source: mcp('analytics_query', 'overview'),
+    params: ['range'],
+  }),
   entry({
     type: 'paid-campaign-hierarchy',
     archetype: 'table',
@@ -540,7 +574,7 @@ const AUDIENCES: LiveCatalogEntry[] = [
   ),
   breakdown(
     'paid-audience-device-platform',
-    t('Móvil vs escritorio', 'Mobile vs desktop'),
+    t('Gasto: móvil vs escritorio', 'Spend: mobile vs desktop'),
     t(
       '¿Cuánto se gasta en móvil y cuánto en escritorio?',
       'How much is spent on mobile vs desktop?',
@@ -548,7 +582,7 @@ const AUDIENCES: LiveCatalogEntry[] = [
   ),
   breakdown(
     'paid-placement-mix',
-    t('Ubicaciones', 'Placement mix'),
+    t('Gasto por ubicación', 'Spend by placement'),
     t(
       '¿Feed, Reels o Stories: dónde se va el gasto?',
       'Feed, Reels or Stories: where does spend go?',
@@ -556,14 +590,30 @@ const AUDIENCES: LiveCatalogEntry[] = [
   ),
   breakdown(
     'paid-publisher-mix',
-    t('Facebook vs Instagram', 'Facebook vs Instagram'),
+    t('Gasto: Facebook vs Instagram', 'Spend: Facebook vs Instagram'),
     t('¿Cuánto se gasta en cada plataforma de Meta?', 'How much goes to each Meta platform?'),
   ),
   entry({
     type: 'paid-audience-segment-table',
     archetype: 'table',
     title: t('Segmentos de público', 'Audience segments'),
-    question: t('¿Gasto, CTR, CPC y CPM por segmento?', 'Spend, CTR, CPC and CPM by segment?'),
+    question: t(
+      '¿Gasto, resultados, costo por resultado, CTR, CPC y CPM por segmento?',
+      'Spend, results, cost per result, CTR, CPC and CPM by segment?',
+    ),
+    size: 'L',
+    source: mcp('audience_query', 'breakdown'),
+    params: [...BREAKDOWN_PARAMS, 'dimension'],
+    integration: META,
+  }),
+  entry({
+    type: 'paid-segment-cost-per-result',
+    archetype: 'ranked_list',
+    title: t('Costo por resultado por segmento', 'Cost per result by segment'),
+    question: t(
+      '¿Qué ubicación, edad, género, región o dispositivo consigue resultados más baratos?',
+      'Which placement, age, gender, region or device brings the cheapest results?',
+    ),
     size: 'L',
     source: mcp('audience_query', 'breakdown'),
     params: [...BREAKDOWN_PARAMS, 'dimension'],
@@ -791,6 +841,19 @@ const GOOGLE_READS: LiveCatalogEntry[] = [
     params: ['customerId', 'range'],
     integration: GOOGLE,
   }),
+  entry({
+    type: 'paid-google-account-kpis',
+    archetype: 'kpi_strip',
+    title: t('Cuenta de Google de un vistazo', 'Google account at a glance'),
+    question: t(
+      '¿Cuánto gastó la cuenta de Google, qué consiguió y cómo cambió frente al periodo anterior?',
+      'What did the Google account spend and get, and how did it change against the period before?',
+    ),
+    size: 'L',
+    source: mcp('analytics_query', 'overview'),
+    params: ['customerId', 'range'],
+    integration: GOOGLE,
+  }),
 ];
 
 // --- 4. Creative and Optimizer reads (RPC) --------------------------------------------------
@@ -819,6 +882,32 @@ const CREATIVE_READS: LiveCatalogEntry[] = [
     ),
     size: 'M',
     source: rpc('paid_media_get_adset_creative_winrates'),
+    params: ['window'],
+    integration: META,
+  }),
+  entry({
+    type: 'creative-scale-pause',
+    archetype: 'media_grid',
+    title: t('Qué escalar y qué apagar', 'What to scale and what to pause'),
+    question: t(
+      '¿Qué anuncios conviene escalar y cuáles apagar?',
+      'Which ads should we scale, and which should we pause?',
+    ),
+    size: 'L',
+    source: rpc('paid_media_get_adset_creative_standing'),
+    params: ['window'],
+    integration: META,
+  }),
+  entry({
+    type: 'creative-angle-winners',
+    archetype: 'media_grid',
+    title: t('Qué ángulo gana', 'Which angle wins'),
+    question: t(
+      '¿Qué ángulos tienen los anuncios que ganan, y cuáles son esos anuncios?',
+      'Which angles do the winning ads use, and which ads are they?',
+    ),
+    size: 'XL',
+    source: rpc('paid_media_get_adset_creative_standing'),
     params: ['window'],
     integration: META,
   }),
@@ -1080,6 +1169,39 @@ const EXECUTABLES: LiveCatalogEntry[] = [
       field('adset.optimization_goal', t('Optimizar para', 'Optimize for'), 'select', true, {
         options: OPTIMIZATION_GOALS,
       }),
+      // Conversations need a messaging destination, leads an instant form: the form starts from the
+      // campaign's own ad sets (where they already send people), and the person can change it.
+      field('adset.destination.type', t('Destino', 'Destination'), 'select', false, {
+        options: AD_SET_DESTINATIONS,
+        help: t(
+          'Adónde lleva el anuncio. Conversaciones necesita WhatsApp, Messenger o Instagram Direct.',
+          'Where the ad sends people. Conversations need WhatsApp, Messenger or Instagram Direct.',
+        ),
+      }),
+      field(
+        'adset.destination.whatsapp_phone_number',
+        t('Número de WhatsApp', 'WhatsApp number'),
+        'text',
+        false,
+        {
+          help: t(
+            'Solo con destino WhatsApp, en formato internacional (+52…).',
+            'Only for a WhatsApp destination, in international format (+52…).',
+          ),
+        },
+      ),
+      field(
+        'adset.destination.page_id',
+        t('Página de Facebook (id)', 'Facebook Page (id)'),
+        'text',
+        false,
+        {
+          help: t(
+            'La página que responde los mensajes; se toma de los conjuntos de la campaña.',
+            'The Page that answers the messages; taken from the campaign’s ad sets.',
+          ),
+        },
+      ),
       field('adset.daily_budget', t('Presupuesto diario', 'Daily budget'), 'currency', false, {
         min: 0,
         help: BUDGET_HELP,

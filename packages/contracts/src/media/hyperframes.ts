@@ -117,6 +117,7 @@ export const hyperframesStructureSchema = z.object({
       kind: z.enum(['text', 'media', 'color', 'boolean']),
       value: z.string(),
       attribute: z.string().optional(),
+      /** `data-hf-copy`; on a color/boolean field, the binding key elements share. */
       copyKind: z.string().nullable().optional(),
       /** Direct text-node ordinal for mixed content; stable while inline structure is unchanged. */
       runIndex: z.number().int().nonnegative().optional(),

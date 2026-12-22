@@ -27,6 +27,11 @@ import type {
 } from '../primitives/types';
 import type { UseRescheduleDraftResult } from './useRescheduleDraft';
 
+export function draggedDraftId(active: DragStartEvent['active']): string {
+  const id = active.data?.current?.draftId;
+  return typeof id === 'string' ? id : String(active.id);
+}
+
 export function parsePlannerCellId(
   id: string,
 ): { dayId: string; platform?: OrganicPlatformTag } | null {
@@ -224,7 +229,7 @@ export function useCalendarDnD(
 
   const handleDragStart = React.useCallback(
     (event: DragStartEvent) => {
-      const draftId = event.active.id as string;
+      const draftId = draggedDraftId(event.active);
       const draft = draftsById.get(draftId);
       if (draft) setActiveDragDraft(draft);
     },
@@ -239,7 +244,7 @@ export function useCalendarDnD(
       // Space, Space on an undated dock row dropped it on whichever cell was nearest.
       if (!over || (delta.x === 0 && delta.y === 0)) return;
 
-      const draftId = active.id as string;
+      const draftId = draggedDraftId(active);
       const overId = String(over.id);
       const activeData = active.data.current as {
         type?: string;

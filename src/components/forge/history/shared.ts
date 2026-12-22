@@ -25,6 +25,7 @@ export type ForgeProposal = {
  * property it touched, and the values before and after as a person reads them.
  */
 export type ForgeChange = {
+  paths?: string[];
   op?: string;
   target?: string;
   comp?: string;
@@ -89,7 +90,7 @@ export const forgeHistoryGraph = (brandId: string, assetId: string) => ({
 });
 
 // Reads keyed by two version ids: a version never changes, so neither does their compare.
-const SETTLED_PAIRS = new Set(['diff', 'part-names', 'search-diff']);
+const SETTLED_PAIRS = new Set(['diff', 'part-names']);
 
 /**
  * The template's History query keys, and a refresh after a write: it reads again what the open

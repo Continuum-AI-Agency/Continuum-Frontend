@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
+import { releaseStrandedLocks } from '@/lib/system/strandedLock';
 import {
   CHAT_WIDTH_DEFAULT,
   CHAT_WIDTH_KEY,
@@ -30,6 +31,16 @@ beforeEach(() => window.localStorage.removeItem(CHAT_WIDTH_KEY));
 afterEach(cleanup);
 
 describe('ChatDrawer', () => {
+  it("stays inert while closed, even after the app's stranded-lock guard sweeps the page", () => {
+    // The guard (StrandedLockGuard, mounted by the root layout) lifts any inert it finds with no
+    // dialog open. It used to lift the closed drawer's own inert before React hydrated it: the
+    // drawer then stayed reachable and hydration logged an attribute mismatch.
+    renderDrawer(false);
+    expect(drawer().hasAttribute('inert')).toBe(true);
+    releaseStrandedLocks(document);
+    expect(drawer().hasAttribute('inert')).toBe(true);
+  });
+
   it('opens at 440 px with a focusable separator that says its range', () => {
     renderDrawer();
     expect(drawer().getAttribute('data-width')).toBe(String(CHAT_WIDTH_DEFAULT));

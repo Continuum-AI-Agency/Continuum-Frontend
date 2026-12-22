@@ -1,0 +1,71 @@
+{
+    "template": {
+        "url": "https://storage.test/sign/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222/2d-techdemos.zip",
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "unityVersion": "6000.3.3f1",
+    "output": {
+        "id": "Arena/Main Camera-2",
+        "scenePath": "Assets/Scenes/Arena.unity",
+        "cameraPath": "Rig/Main Camera",
+        "width": 640,
+        "height": 480,
+        "frameStart": 0,
+        "frameEnd": 0,
+        "fps": 30,
+        "mediaType": "image"
+    },
+    "values": [
+        {
+            "key": "hero.tint",
+            "target": {
+                "scene": "Assets/Scenes/Arena.unity",
+                "object": "Hero",
+                "component": "UnityEngine.SpriteRenderer",
+                "propertyPath": "m_Color",
+                "materialProperty": null,
+                "materialIndex": null,
+                "fileId": "6024432824983170829",
+                "prefabInstance": null
+            },
+            "kind": "color",
+            "value": "#00FF00"
+        },
+        {
+            "key": "arena.rock.sprite",
+            "target": {
+                "scene": "Assets/Scenes/Arena.unity",
+                "object": "Rock",
+                "component": "UnityEngine.SpriteRenderer",
+                "propertyPath": "m_Sprite",
+                "materialProperty": null,
+                "materialIndex": null,
+                "fileId": "6024432824983170829",
+                "prefabInstance": null
+            },
+            "kind": "image",
+            "value": "Assets/Art/rock_2.png"
+        },
+        {
+            "key": "arena.sign.sprite",
+            "target": {
+                "scene": "Assets/Scenes/Arena.unity",
+                "object": "Sign",
+                "component": "UnityEngine.SpriteRenderer",
+                "propertyPath": "m_Sprite",
+                "materialProperty": null,
+                "materialIndex": null,
+                "fileId": "6024432824983170829",
+                "prefabInstance": null
+            },
+            "kind": "image",
+            "assetUrl": "https://storage.test/sign/11111111-1111-4111-8111-111111111111/44444444-4444-4444-8444-444444444444/logo.png",
+            "fileName": "0_arena_sign_sprite.png"
+        }
+    ],
+    "upload": {
+        "putUrl": "https://storage.test/upload/11111111-1111-4111-8111-111111111111/scene-renders/66666666-6666-4666-8666-666666666666/arena_main_camera_2_66666666.png?token=t",
+        "contentType": "image/png"
+    },
+    "deadline": 1795004100
+}

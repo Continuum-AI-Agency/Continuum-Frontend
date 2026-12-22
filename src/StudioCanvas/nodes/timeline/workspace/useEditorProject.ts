@@ -86,22 +86,41 @@ export function useEditorProject(projectId: string) {
   );
 
   useEffect(() => {
-    void refresh().catch((error) =>
-      show({
-        title: translateUi('could_not_open_the_video_project_09f342ef'),
-        description: errorText(error, 'Project loading failed.'),
-        variant: 'error',
-      }),
-    );
-    return subscribeToRowBroadcasts({
+    let active = true;
+    let started = false;
+    const pending = new Set<number>();
+    // A warm shared channel calls onSubscribed synchronously. Begin the
+    // initial snapshot after subscribing so it already covers that handshake.
+    queueMicrotask(() => {
+      if (!active) return;
+      started = true;
+      void refresh().catch((error) => {
+        if (active)
+          show({
+            title: translateUi('could_not_open_the_video_project_09f342ef'),
+            description: errorText(error, 'Project loading failed.'),
+            variant: 'error',
+          });
+      });
+    });
+    const unsubscribe = subscribeToRowBroadcasts({
       topic: `editor_projects:${projectId}`,
       bindings: [
         {
           event: 'UPDATE',
           onRow: (row) => {
             const revision = typeof row.revision === 'number' ? row.revision : null;
-            if (revision === null || revision <= (projectRef.current?.revision ?? -1)) return;
-            void refresh().catch(() => undefined);
+            if (
+              !active ||
+              revision === null ||
+              revision <= (projectRef.current?.revision ?? -1) ||
+              pending.has(revision)
+            )
+              return;
+            pending.add(revision);
+            void refresh()
+              .catch(() => undefined)
+              .finally(() => pending.delete(revision));
             if (!ownRevisions.current.has(revision)) {
               void announceExternal(revision).catch(() => undefined);
             }
@@ -109,8 +128,14 @@ export function useEditorProject(projectId: string) {
         },
       ],
       // Anything committed between the first fetch and the channel going live.
-      onSubscribed: () => void refresh().catch(() => undefined),
+      onSubscribed: () => {
+        if (active && started) void refresh().catch(() => undefined);
+      },
     });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [announceExternal, projectId, refresh, show, translateUi]);
 
   const commit = useCallback(

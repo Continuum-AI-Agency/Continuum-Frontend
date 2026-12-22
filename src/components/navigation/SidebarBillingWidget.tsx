@@ -15,7 +15,8 @@ import { cn } from '@/lib/utils';
 // previews the breakdown. Collapsed, only the icon shows, with the same preview. The preview is
 // supplementary: everything in it is on the Billing page, which the link opens.
 
-function accessibleName(
+/** The billing row's name for assistive tech (and the benches): plan, credits, a failed payment. */
+export function billingAccessibleName(
   view: SidebarBillingView,
   t: ReturnType<typeof useTranslations<'navigation'>>,
 ): string {
@@ -54,7 +55,7 @@ export function SidebarBillingWidget({
   const warn = (view.kind === 'metered' && view.low) || paymentFailed;
   const Icon = view.kind === 'metered' ? Coins : view.kind === 'managed' ? Building2 : CircleDashed;
   const rowProps = {
-    'aria-label': accessibleName(view, t),
+    'aria-label': billingAccessibleName(view, t),
     'data-testid': 'sidebar-billing',
     'data-kind': view.kind,
     'data-low': warn || undefined,
@@ -183,7 +184,8 @@ function PreviewRow({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-function BillingPreview({ view, topUp }: { view: SidebarBillingView; topUp: boolean }) {
+/** The plan and credits breakdown: this widget's preview, and the profile menu's Plan y créditos. */
+export function BillingPreview({ view, topUp }: { view: SidebarBillingView; topUp: boolean }) {
   const uiText = useTranslations('navigation');
   if (view.kind === 'managed') {
     return (

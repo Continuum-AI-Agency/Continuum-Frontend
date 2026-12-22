@@ -69,7 +69,7 @@ const conflict = {
   display: { base: 'Hola', ours: 'Buenas', theirs: 'Adiós' },
 };
 // The compare's pair in the search test: v1 → v2, with a visual part so the visual compare shows.
-const COMPARED = `diff?from=${id(1)}&to=${id(2)}`;
+const COMPARED = `diff?from=${id(1)}&to=${id(2)}&preview=inline`;
 const READS: Record<string, unknown> = {
   'graph?limit=200': { versions },
   branches: {
@@ -115,7 +115,7 @@ const READS: Record<string, unknown> = {
       },
     ],
   },
-  [`diff?from=${id(2)}&to=${id(3)}`]: { files: [], changes: [titular] },
+  [`diff?from=${id(2)}&to=${id(3)}&preview=inline`]: { files: [], changes: [titular] },
 };
 
 type Sent = {
@@ -298,7 +298,7 @@ test('search finds versions by layer and opens what one changed', async () => {
   });
   fireEvent.click(search.getByRole('button', { name: 'Search' }));
   await waitFor(() => expect(search.getByText(/Layer: Titular/)).toBeTruthy());
-  fireEvent.click(search.getByRole('button', { name: 'Open' }));
+  fireEvent.click(search.getByRole('button', { name: /^Open New headline / }));
   await waitFor(() => expect(search.getByText(/Hola → Adiós/)).toBeTruthy());
   expect(search.getByText('Source Text')).toBeTruthy();
 });
@@ -471,7 +471,7 @@ test('search results leave the visual compare on the two versions the compare pi
   fireEvent.click(search.getByRole('button', { name: 'Search' }));
   await waitFor(() => expect(search.getByText(/Layer: Titular/)).toBeTruthy());
   expect(shown()).toBe('https://stills.example/1.png');
-  fireEvent.click(search.getByRole('button', { name: 'Open' }));
+  fireEvent.click(search.getByRole('button', { name: /^Open New headline / }));
   await waitFor(() => expect(search.getByText(/Hola → Adiós/)).toBeTruthy());
   expect(shown()).toBe('https://stills.example/1.png');
 });

@@ -26,7 +26,7 @@ import * as React from 'react';
 import { CampaignCreativeActionsProvider } from '@/CampaignCanvas/components/CampaignCreativeActions';
 import { useDeployRequest } from '@/CampaignCanvas/hooks/useDeployRequest';
 import { useCampaignStore } from '@/CampaignCanvas/stores/useCampaignStore';
-import { type AdAccount, AdAccountSelector } from '@/components/paid-media/AdAccountSelector';
+import { AdAccountSelector } from '@/components/paid-media/AdAccountSelector';
 import { CampaignsTabSkeleton } from '@/components/paid-media/campaigns/CampaignsTabSkeleton';
 import { usePrefetchScaleCampaigns } from '@/components/paid-media/campaigns/usePrefetchScaleCampaigns';
 import { SavedDashboardsPanel } from '@/components/paid-media/jaina/components/SavedDashboardsPanel';
@@ -194,7 +194,8 @@ const CreativeInsightsPage = dynamic(
 // legacy CampaignPerformanceTab component is preserved on disk (see risks note
 // for where it should be re-surfaced) but is no longer wired into this slot.
 const OptimizerTab = dynamic(
-  () => import('@/components/paid-media/optimizer/OptimizerTab').then((mod) => mod.OptimizerTab),
+  () =>
+    import('@/components/paid-media/optimizer/NamedOptimizerTab').then((mod) => mod.NamedOptimizerTab),
   { ssr: false, loading: () => <OptimizerSurfaceSkeleton /> },
 );
 
@@ -228,7 +229,6 @@ type PaidMediaClientPageProps = {
   brandProfileId: string;
   brandName: string;
   brandLogoUrl?: string | null;
-  initialAccounts?: AdAccount[];
   initialAdAccountId?: string | null;
   deploymentEnvironment?: AutomationDeploymentEnvironment;
 };
@@ -246,7 +246,6 @@ export default function PaidMediaClientPage({
   brandProfileId,
   brandName,
   brandLogoUrl = null,
-  initialAccounts,
   initialAdAccountId,
   deploymentEnvironment = 'production',
 }: PaidMediaClientPageProps) {
@@ -861,7 +860,6 @@ export default function PaidMediaClientPage({
               selectedAccountId={selectedAdAccount}
               onSelect={handleUserSelectAdAccount}
               onAutoSelect={handleAutoSelectAdAccount}
-              initialTimelineAccounts={initialAccounts}
               assignedAccountIds={assignedAccountIds}
               knownAccounts={knownAccounts}
               preferredAccountId={preferredAccountId}
@@ -933,11 +931,11 @@ export default function PaidMediaClientPage({
                 value="performance"
                 className={SCALE_TAB_CLASS}
                 onMouseEnter={() => {
-                  void import('@/components/paid-media/optimizer/OptimizerTab');
+                  void import('@/components/paid-media/optimizer/NamedOptimizerTab');
                   prefetchOptimizerOverview();
                 }}
                 onFocus={() => {
-                  void import('@/components/paid-media/optimizer/OptimizerTab');
+                  void import('@/components/paid-media/optimizer/NamedOptimizerTab');
                   prefetchOptimizerOverview();
                 }}
               >

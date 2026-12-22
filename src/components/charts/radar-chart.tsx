@@ -6,6 +6,7 @@ import { scaleLinear } from '@visx/scale';
 import type { Transition } from 'motion/react';
 import { type ReactNode, useCallback, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { DEFAULT_ANIMATION_DURATION_MS } from './animation';
 import {
   defaultRadarColors,
   type RadarContextValue,
@@ -192,7 +193,7 @@ export function RadarChart({
   margin = 60,
   innerRadiusRatio = 0,
   animate = true,
-  enterDurationMs = 1100,
+  enterDurationMs = DEFAULT_ANIMATION_DURATION_MS,
   staggerScale = 1,
   enterTransition,
   motionReplayKey = '',

@@ -1,15 +1,15 @@
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
+  useNodeConnections,
 } from '@xyflow/react';
 import { Copy, Sparkles, Trash2, Unlink, Wand2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useStoreWithEqualityFn } from 'zustand/traditional';
 import {
   Node as CanvasNode,
   NodeContent,
@@ -27,20 +27,22 @@ import {
   ContextMenuShortcut,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu';
-import { Textarea } from '@/components/ui/textarea';
+import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { useBrandSkills } from '@/lib/organic/skills';
 import { cn } from '@/lib/utils';
 import { GroundingChip } from '../components/GroundingChip';
+import { ReferenceTextarea } from '../components/ReferenceTextarea';
 import { useNodeSelection } from '../contexts/PresenceContext';
 import { useDebouncedSave } from '../hooks/useDebouncedSave';
 import { useNodeTitler } from '../hooks/useNodeTitler';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
+import { selectNodeNeighborhood, useNodeHasEdges } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { StringNodeData } from '../types';
-import { resolveInheritedGrounding } from '../utils/buildNodePayload';
-import { executeWorkflow } from '../utils/executeWorkflow';
+import { buildEnrichPayload, resolveInheritedGrounding } from '../utils/buildNodePayload';
+import { enrichPrompt } from '../utils/nodeAssist';
 import { workflowNodeError } from '../utils/workflowUiFailure';
+import { PortHandle } from './PortHandle';
 
 export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<StringNodeData>>) {
   const uiErrorText = useUiErrorMessage();
@@ -51,25 +53,28 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const detachNodeConnections = useStudioStore((state) => state.detachNodeConnections);
-  const getConnectedEdges = useStudioStore((state) => state.getConnectedEdges);
+  const hasEdges = useNodeHasEdges(id);
   const brandId = useStudioStore((state) => state.brandId);
-  const edges = useEdges();
-  const executionControls = useWorkflowExecution();
+  const { show } = useToast();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
   const debouncedSave = useDebouncedSave();
   const { isTitling } = useNodeTitler({ id, value: data.value, isExecuting: !!data.isExecuting });
 
-  const connectedEdge = edges.find((e) => e.source === id);
-  const incomingEdges = edges.filter((e) => e.target === id);
-  const hasInputs = incomingEdges.length > 0;
+  const [connectedEdge] = useNodeConnections({ id, handleType: 'source' });
+  const hasInputs = useNodeConnections({ id, handleType: 'target' }).length > 0;
 
   // Grounding the Enrich button will apply, inherited from the downstream
   // generator (fallback: default-ON brand book). Surfaces that "tele-fill" is
-  // brand-guarded + skill-aware right next to the button.
-  const nodes = useStudioStore((state) => state.nodes);
-  const inheritedGrounding = useMemo(
-    () => resolveInheritedGrounding(id, nodes, edges),
-    [id, nodes, edges],
+  // brand-guarded + skill-aware right next to the button. Two hops of the store graph
+  // reach the generator and the design references wired into it; compared by value, so
+  // the generator's own progress writes do not re-render this text box.
+  const inheritedGrounding = useStoreWithEqualityFn(
+    useStudioStore,
+    (state) => {
+      const local = selectNodeNeighborhood(state, id, 2);
+      return resolveInheritedGrounding(id, local.nodes, local.edges);
+    },
+    (left, right) => JSON.stringify(left) === JSON.stringify(right),
   );
 
   const context = useMemo(() => {
@@ -112,10 +117,6 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
     },
     [id, updateNodeData, debouncedSave],
   );
-  const handleChange = useCallback(
-    (e: React.ChangeEvent<HTMLTextAreaElement>) => commitDraft(e.target.value),
-    [commitDraft],
-  );
   const { all: brandSkills } = useBrandSkills(brandId);
   const slashOptions = useSkillSlashOptions(brandId ? brandSkills : undefined);
   const slash = useSlashTextarea(slashOptions, commitDraft);
@@ -134,6 +135,8 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
     }
   }, [draft, data.value, id, updateNodeData, debouncedSave]);
 
+  // A node-local assist, not a run: it rewrites this box's own text from what is wired into
+  // it now. Upstream nodes are read as they stand; nothing executes.
   const handleEnrich = useCallback(
     async (e?: React.MouseEvent) => {
       if (e) {
@@ -141,30 +144,38 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
         e.stopPropagation();
       }
 
-      if (data.isExecuting) return;
+      if (data.isExecuting || !brandId) return;
+      const { nodes, edges } = useStudioStore.getState();
+      const node = nodes.find((candidate) => candidate.id === id);
+      if (!node) return;
 
       // Clear the previous attempt's message so a retry does not look like it
       // failed again with a stale error.
-      updateNodeData(id, { error: undefined });
-
-      try {
-        await executeWorkflow(executionControls, {
-          targetNodeId: id,
-          clearDownstream: false,
-          brandId,
-        });
-      } catch (err) {
-        // A throw here never reached the user — the console was the only report.
-        const message = uiErrorText(err);
+      updateNodeData(id, { error: undefined, isExecuting: true, isComplete: false });
+      const fail = (message: string, billingRefused = false) => {
         updateNodeData(id, { isExecuting: false, error: message });
-        executionControls.show?.({
+        if (billingRefused) return;
+        show({
           title: translateUi('enrich_prompt_failed_7c9fc9b4'),
           description: message,
           variant: 'error',
         });
+      };
+
+      try {
+        const payload = await buildEnrichPayload(node, new Map(), nodes, edges, brandId, {
+          ignoreLiteralMode: true,
+        });
+        if (!payload) return fail(translateUi('enrich_prompt_failed_7c9fc9b4'));
+        const result = await enrichPrompt(payload, (text) => updateNodeData(id, { value: text }));
+        if (!result.ok) return fail(result.error, result.billingRefused);
+        updateNodeData(id, { isExecuting: false, isComplete: true });
+        debouncedSave();
+      } catch (err) {
+        fail(uiErrorText(err));
       }
     },
-    [id, executionControls, data.isExecuting, brandId, updateNodeData, uiErrorText, translateUi],
+    [id, data.isExecuting, brandId, updateNodeData, debouncedSave, show, uiErrorText, translateUi],
   );
 
   return (
@@ -217,11 +228,12 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
               </NodeHeader>
 
               <NodeContent className="relative flex-1 flex flex-col min-h-0 overflow-hidden p-0 bg-muted/20">
-                <Textarea
+                <ReferenceTextarea
+                  nodeId={id}
                   ref={slash.ref}
                   data-testid="studio-string-node-textarea"
                   value={draft}
-                  onChange={handleChange}
+                  onValueChange={commitDraft}
                   onSelect={slash.onSelect}
                   onFocus={handleFocus}
                   onBlur={() => {
@@ -233,7 +245,11 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
                     slash.onKeyDown(event);
                   }}
                   className="nodrag text-xs text-foreground placeholder:text-muted-foreground/70 flex-1 w-full resize-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 rounded-none bg-transparent p-3 pr-8 overflow-y-auto whitespace-pre-wrap break-words block h-full min-h-[100px]"
-                  placeholder={translateUi('enter_prompt_or_instructions_type_f_06731f71')}
+                  placeholder={
+                    translateUi('enter_prompt_or_instructions_type_f_06731f71') +
+                    ' · ' +
+                    translateUi('wireMentionHint')
+                  }
                 />
 
                 {data.error ? (
@@ -280,43 +296,43 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
 
             <div className="absolute -left-2 top-8 flex flex-col gap-3 z-10">
               <div className="relative group/handle">
-                <Handle
+                <PortHandle
                   type="target"
                   position={Position.Left}
                   id="image"
                   style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)' }}
-                  className="studio-handle !w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
+                  className="!w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
                 />
               </div>
               <div className="relative group/handle">
-                <Handle
+                <PortHandle
                   type="target"
                   position={Position.Left}
                   id="audio"
                   style={{
                     ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-audio, #10b981)',
                   }}
-                  className="studio-handle !w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
+                  className="!w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
                 />
               </div>
               <div className="relative group/handle">
-                <Handle
+                <PortHandle
                   type="target"
                   position={Position.Left}
                   id="video"
                   style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-video)' }}
-                  className="studio-handle !w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
+                  className="!w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
                 />
               </div>
               <div className="relative group/handle">
-                <Handle
+                <PortHandle
                   type="target"
                   position={Position.Left}
                   id="document"
                   style={{
                     ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-document, #f59e0b)',
                   }}
-                  className="studio-handle !w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
+                  className="!w-3 !h-3 !border-2 shadow-sm transition-transform hover:scale-125"
                 />
               </div>
             </div>
@@ -325,12 +341,12 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
               className="absolute -right-2 top-1/2 -translate-y-1/2 flex flex-col items-center group/handle pointer-events-none"
               style={{ ['--edge-color' as keyof React.CSSProperties]: context.edgeColor }}
             >
-              <Handle
+              <PortHandle
                 type="source"
                 position={Position.Right}
                 id="text"
                 className={cn(
-                  'studio-handle !w-4 !h-4 !border-2 shadow-sm transition-all duration-300 hover:scale-125 pointer-events-auto',
+                  '!w-4 !h-4 !border-2 shadow-sm transition-all duration-300 hover:scale-125 pointer-events-auto',
                 )}
               />
             </div>
@@ -348,10 +364,7 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
           <Copy className="mr-2 h-4 w-4" /> {translateUi('duplicate_02cdaabf')}{' '}
           <ContextMenuShortcut>⌘D</ContextMenuShortcut>
         </ContextMenuItem>
-        <ContextMenuItem
-          disabled={getConnectedEdges(id).length === 0}
-          onClick={() => detachNodeConnections(id)}
-        >
+        <ContextMenuItem disabled={!hasEdges} onClick={() => detachNodeConnections(id)}>
           <Unlink className="mr-2 h-4 w-4" /> {translateUi('detach_connections_ea1e2b08')}
         </ContextMenuItem>
         <ContextMenuSeparator />

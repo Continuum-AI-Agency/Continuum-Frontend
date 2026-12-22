@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
@@ -7,6 +8,7 @@ import { type ParsedRunEvent, useRunEventStream } from '@/hooks/useRunEventStrea
 import { useCalendarStore } from '@/lib/organic/store';
 
 export function useCalendarRunStream() {
+  const uiText = useTranslations('organic');
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const progressRef = useRef({ completed: 0, total: 0 });
 
@@ -123,12 +125,13 @@ export function useCalendarRunStream() {
             updateDraft(placementId, (dr) => ({
               ...dr,
               status: 'failed',
-              generationError: (d.error as string | undefined) ?? 'Generation failed',
+              generationError:
+                (d.error as string | undefined) ?? uiText('generation_failed_7825756'),
             }));
             upsertGeneration({
               jobId: placementId,
               status: 'failed',
-              error: (d.error as string | undefined) ?? 'Generation failed',
+              error: (d.error as string | undefined) ?? uiText('generation_failed_7825756'),
             });
           }
           break;
@@ -176,7 +179,7 @@ export function useCalendarRunStream() {
 
         case 'error': {
           setGridStatus('error');
-          setGridError((d.message as string | undefined) ?? 'Generation failed');
+          setGridError((d.message as string | undefined) ?? uiText('generation_failed_7825756'));
           break;
         }
       }
@@ -189,6 +192,7 @@ export function useCalendarRunStream() {
       updateDraft,
       upsertGeneration,
       requestCalendarRefetch,
+      uiText,
     ],
   );
 
@@ -203,9 +207,9 @@ export function useCalendarRunStream() {
       requestCalendarRefetch();
     } else if (streamStatus === 'failed' || streamStatus === 'timed_out') {
       setGridStatus('error');
-      setGridError('Generation run did not complete');
+      setGridError(uiText('generation_run_did_not_complete_3f439c5'));
     }
-  }, [streamStatus, setGridStatus, setGridJobId, setGridError, requestCalendarRefetch]);
+  }, [streamStatus, setGridStatus, setGridJobId, setGridError, requestCalendarRefetch, uiText]);
 
   const attachRun = useCallback(
     (runId: string) => {

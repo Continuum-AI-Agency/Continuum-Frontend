@@ -6,10 +6,22 @@
 // prose takes less room, and the trailing columns step out as the table narrows (the first ones
 // name the row, the rest add to it). Anything still too wide scrolls sideways inside the module,
 // never the page.
+//
+// A long read opened in full ("Show all", or "View data" on a big export) draws only the rows in
+// view: past VIRTUALIZE_AFTER rows the body becomes a window over the sorted rows inside a scroll
+// area with a sticky header, with spacer rows standing in for the rest. The table keeps its full
+// row count for screen readers (aria-rowcount / aria-rowindex), sorting reorders the whole read,
+// and a row that receives focus is scrolled into view, so the next one is drawn as Tab reaches it.
 
 import type { LiveModule, LiveTableCell, LiveTableColumn, TableData } from '@continuum/contracts';
+import {
+  measureElement,
+  observeElementRect,
+  type Rect,
+  useVirtualizer,
+} from '@tanstack/react-virtual';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, type Ref, type RefObject, useMemo, useRef, useState } from 'react';
 import { tableRowElement, useSelectable } from '@/components/live/ask';
 import {
   Table,
@@ -20,6 +32,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
+import { LiveEmpty } from '../../states';
 import { useArchetypeCopy, useArchetypeLocale } from '../copy';
 import { formatLiveDate } from '../format';
 import {
@@ -33,6 +46,14 @@ import {
 import type { ArchetypeSize, ArchetypeViewProps } from '../types';
 
 const TABLE_ROWS: Record<ArchetypeSize, number> = { S: 4, M: 6, L: 10, XL: 20 };
+/** Past this many rows on screen, the body draws only the rows in view. */
+export const VIRTUALIZE_AFTER = 60;
+/** A one-line row's height before it is measured (py-1.5 around an xs line). */
+const ROW_ESTIMATE_PX = 33;
+/** Rows drawn beyond each edge of the view, so a fast scroll or Tab never meets a blank. */
+const OVERSCAN_ROWS = 8;
+/** The scroll area's height (max-h-96), for a window drawn before the area has been laid out. */
+const WINDOW_FALLBACK: Rect = { width: 0, height: 384 };
 
 /**
  * Which columns a narrow table keeps, by position: two always, a third from 14rem, a fourth from
@@ -109,15 +130,20 @@ function nextSort(current: Sort, key: string, kind: LiveTableColumn['kind']): So
   return null;
 }
 
+/** Where a drawn row sits in the whole read, when the body is a window over it. */
+type Windowed = { index: number; measure: Ref<HTMLTableRowElement> };
+
 function SelectableTableRow({
   module,
   row,
   columns,
+  windowed,
   children,
 }: {
   module: LiveModule;
   row: Row;
   columns: TableData['columns'];
+  windowed?: Windowed;
   children: ReactNode;
 }) {
   const selectable = useSelectable({
@@ -126,7 +152,18 @@ function SelectableTableRow({
     semantics: 'row',
   });
   return (
-    <TableRow data-row-key={row.key} {...selectable}>
+    <TableRow
+      data-row-key={row.key}
+      {...selectable}
+      {...(windowed
+        ? {
+            // Header is row 1.
+            'aria-rowindex': windowed.index + 2,
+            'data-index': windowed.index,
+            ref: windowed.measure,
+          }
+        : {})}
+    >
       {children}
     </TableRow>
   );
@@ -152,8 +189,14 @@ function Cell({ cell, column }: { cell: LiveTableCell | undefined; column: LiveT
       return cell.entity ? <EntityLabel entity={cell.entity} stacked /> : null;
     default:
       // Prose cells (a decision's "why") hold one line; the whole sentence is the tooltip.
+      // A word with no spaces (an account handle) breaks too, or it widens its column until the
+      // table runs past the card and the last column is cut.
       return cell.text ? (
-        <span className="line-clamp-1" data-table-text="" title={cell.text}>
+        <span
+          className="line-clamp-1 [overflow-wrap:anywhere]"
+          data-table-text=""
+          title={cell.text}
+        >
           {cell.text}
         </span>
       ) : null;
@@ -173,15 +216,54 @@ export function TableView({ module, data, size }: ArchetypeViewProps<'table'>) {
   const shown = sorted.slice(0, limit);
   const hiddenHere = sorted.length - shown.length;
   const hasActions = data.rows.some((row) => row.action);
+  const windowed = shown.length > VIRTUALIZE_AFTER;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const drawRow = (row: Row, position?: Windowed) => (
+    <SelectableTableRow
+      columns={data.columns}
+      key={row.key}
+      module={module}
+      row={row}
+      {...(position ? { windowed: position } : {})}
+    >
+      {data.columns.map((column, index) => (
+        <TableCell
+          className={cn(
+            'max-w-64 px-1 py-1.5 align-top',
+            // Prose wraps to its two-line clamp instead of running off a narrow card.
+            column.kind === 'text' && 'min-w-24 whitespace-normal @sm/archetype:min-w-36',
+            // A name wraps inside its column (two lines at most) instead of pushing
+            // into the next one.
+            column.kind === 'entity' && 'min-w-28 whitespace-normal',
+            column.align === 'end' && 'text-right',
+            tableColumnFitWith(index, hasActions),
+          )}
+          data-column-index={index}
+          key={column.key}
+        >
+          <Cell cell={row.cells[column.key]} column={column} />
+        </TableCell>
+      ))}
+      {hasActions ? (
+        <TableCell className="px-1 py-1 text-right">
+          {row.action ? <ActionButton action={row.action} module={module} variant="ghost" /> : null}
+        </TableCell>
+      ) : null}
+    </SelectableTableRow>
+  );
   return (
     <ArchetypeRoot archetype="table" size={size}>
       {data.rows.length === 0 ? (
-        <p className="text-muted-foreground text-xs">{copy.noRows}</p>
+        <LiveEmpty inline message={copy.noRows} />
       ) : (
-        <div className="-mx-1 overflow-x-auto">
-          <Table className="text-xs">
-            <TableHeader>
-              <TableRow>
+        <div
+          className={cn('-mx-1 overflow-x-auto', windowed && 'max-h-96 overflow-y-auto')}
+          data-table-windowed={windowed ? '' : undefined}
+          ref={scrollRef}
+        >
+          <Table className="text-xs" {...(windowed ? { 'aria-rowcount': shown.length + 1 } : {})}>
+            <TableHeader className={cn(windowed && 'sticky top-0 z-10 bg-background')}>
+              <TableRow {...(windowed ? { 'aria-rowindex': 1 } : {})}>
                 {data.columns.map((column, index) => {
                   const active = sort?.key === column.key ? sort.direction : null;
                   const Icon =
@@ -221,41 +303,20 @@ export function TableView({ module, data, size }: ArchetypeViewProps<'table'>) {
                     </TableHead>
                   );
                 })}
-                {hasActions ? <TableHead className="h-8 px-1" /> : null}
+                {hasActions ? (
+                  // The column holds buttons, not a sortable figure: its name is for screen
+                  // readers, so the header is never an empty cell.
+                  <TableHead className="h-8 px-1">
+                    <span className="sr-only">{copy.actions}</span>
+                  </TableHead>
+                ) : null}
               </TableRow>
             </TableHeader>
-            <TableBody>
-              {shown.map((row) => (
-                <SelectableTableRow columns={data.columns} key={row.key} module={module} row={row}>
-                  {data.columns.map((column, index) => (
-                    <TableCell
-                      className={cn(
-                        'max-w-64 px-1 py-1.5 align-top',
-                        // Prose wraps to its two-line clamp instead of running off a narrow card.
-                        column.kind === 'text' &&
-                          'min-w-24 whitespace-normal @sm/archetype:min-w-36',
-                        // A name wraps inside its column (two lines at most) instead of pushing
-                        // into the next one.
-                        column.kind === 'entity' && 'min-w-28 whitespace-normal',
-                        column.align === 'end' && 'text-right',
-                        tableColumnFitWith(index, hasActions),
-                      )}
-                      data-column-index={index}
-                      key={column.key}
-                    >
-                      <Cell cell={row.cells[column.key]} column={column} />
-                    </TableCell>
-                  ))}
-                  {hasActions ? (
-                    <TableCell className="px-1 py-1 text-right">
-                      {row.action ? (
-                        <ActionButton action={row.action} module={module} variant="ghost" />
-                      ) : null}
-                    </TableCell>
-                  ) : null}
-                </SelectableTableRow>
-              ))}
-            </TableBody>
+            {windowed ? (
+              <WindowedBody rows={shown} scrollRef={scrollRef} renderRow={drawRow} />
+            ) : (
+              <TableBody>{shown.map((row) => drawRow(row))}</TableBody>
+            )}
           </Table>
         </div>
       )}
@@ -272,5 +333,57 @@ export function TableView({ module, data, size }: ArchetypeViewProps<'table'>) {
         ) : null}
       </div>
     </ArchetypeRoot>
+  );
+}
+
+/** The height of the rows not drawn. Empty and never focusable, so assistive tech skips it. */
+function Spacer({ height }: { height: number }) {
+  // biome-ignore lint/a11y/noAriaHiddenOnFocusable: a spacer row has no content and no tabIndex.
+  return <tr aria-hidden="true" data-table-spacer="" style={{ height }} />;
+}
+
+/**
+ * The body as a window over `rows`: the rows in view (and a few either side) between two spacer
+ * rows that hold the height of the rest, so the scrollbar and the sticky header behave as if every
+ * row were drawn. Rows are measured once drawn (a wrapped name makes a row taller).
+ */
+function WindowedBody({
+  rows,
+  scrollRef,
+  renderRow,
+}: {
+  rows: readonly Row[];
+  scrollRef: RefObject<HTMLDivElement | null>;
+  renderRow: (row: Row, windowed: Windowed) => ReactNode;
+}) {
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => ROW_ESTIMATE_PX,
+    getItemKey: (index) => rows[index]?.key ?? index,
+    overscan: OVERSCAN_ROWS,
+    initialRect: WINDOW_FALLBACK,
+    // An area not laid out yet (first paint, a card's data view still hidden, print) measures
+    // zero tall, and so do its rows: it draws a full window at the estimated row height instead
+    // of an empty body, or every row, until it has real heights.
+    observeElementRect: (instance, onRect) =>
+      observeElementRect(instance, (rect) => onRect(rect.height > 0 ? rect : WINDOW_FALLBACK)),
+    measureElement: (element, entry, instance) =>
+      measureElement(element, entry, instance) || ROW_ESTIMATE_PX,
+  });
+  const items = virtualizer.getVirtualItems();
+  const before = items[0]?.start ?? 0;
+  const after = virtualizer.getTotalSize() - (items.at(-1)?.end ?? 0);
+  return (
+    <TableBody>
+      {before > 0 ? <Spacer height={before} /> : null}
+      {items.map((item) => {
+        const row = rows[item.index];
+        return row
+          ? renderRow(row, { index: item.index, measure: virtualizer.measureElement })
+          : null;
+      })}
+      {after > 0 ? <Spacer height={after} /> : null}
+    </TableBody>
   );
 }

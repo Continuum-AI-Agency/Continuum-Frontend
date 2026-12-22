@@ -1,6 +1,7 @@
 import type { MediaSearchResultsFrame, OrganicGenerationSummary } from '@continuum/contracts';
 import { prependUnseen } from '@/components/chat/useEarlierHistory';
 import type { AgentMentionMetadata } from '@/lib/agent-references';
+import { AGENT_NOTICE_TEXT } from './agentNotices';
 import type { ParsedPipelineStage, ParsedPlanStatus } from './streamEventParser';
 import type {
   AgentJobState,
@@ -163,7 +164,7 @@ export function upsertUiCard(cards: readonly UiCard[], card: UiCard): UiCard[] {
   return at === -1 ? [...cards, card] : cards.map((c, i) => (i === at ? card : c));
 }
 
-export const EMPTY_TURN_MESSAGE = 'The agent stopped without replying. Retry to ask again.';
+export const EMPTY_TURN_MESSAGE = AGENT_NOTICE_TEXT.empty_turn;
 
 function isEmptyAssistantTurn(message: ConversationMessage): boolean {
   return (
@@ -627,16 +628,20 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
     case 'DISCARD_MESSAGE':
       return { ...state, messages: state.messages.filter((m) => m.id !== action.messageId) };
 
-    case 'STREAM_DELTA':
+    case 'STREAM_DELTA': {
       if (!state.streamingMessageId) return state;
-      return {
-        ...state,
-        // Activity resumed, so any transient reconnecting status is over.
-        streamRetrying: null,
-        messages: state.messages.map((m) =>
-          m.id === state.streamingMessageId ? { ...m, content: m.content + action.delta } : m,
-        ),
-      };
+      // A live answer normally occupies the tail. A resumed answer may be earlier.
+      const last = state.messages.length - 1;
+      const index =
+        state.messages[last]?.id === state.streamingMessageId
+          ? last
+          : state.messages.findIndex((message) => message.id === state.streamingMessageId);
+      const target = state.messages[index];
+      if (!target) return state;
+      const messages = state.messages.slice();
+      messages[index] = { ...target, content: target.content + action.delta };
+      return { ...state, streamRetrying: null, messages };
+    }
 
     case 'STREAM_TOOL_CALL':
       if (!state.streamingMessageId) return state;
@@ -894,8 +899,7 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
     // (Realtime or the recovery poll) still overrides via the incoming-terminal guards.
     case 'STREAM_STALLED': {
       const stallError = {
-        message:
-          'Timed out waiting for progress. If the job is still running, this will update when it reports back.',
+        message: AGENT_NOTICE_TEXT.stalled,
       };
       let changed = false;
       const jobs: Record<string, AgentJobState> = {};

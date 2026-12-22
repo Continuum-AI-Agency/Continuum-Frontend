@@ -6,6 +6,7 @@ import {
   type AgentRunEventDto,
   type AgentRunStatus,
   isTerminalAgentRunStatus,
+  organicAccountScopeSchema,
   runStatusFromFrameType,
 } from '@continuum/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -80,6 +81,36 @@ export function toAgentRunEvent(frame: Record<string, unknown>): AgentRunEventDt
   };
 }
 
+/**
+ * The chat POST body. The account scope is parsed through the shared schema and spread as its
+ * top-level keys (`platformAccountIds`, `postingAccountIds`, `accountLabels`), so a turn can never
+ * leave without `postingAccountIds` — `{}` is "no destination", which the Backend refuses to place.
+ */
+export function buildOrganicChatBody(input: AgentChatInput) {
+  // References travel once, top-level. The backend reads body.references first (see
+  // organic/agent/src/runtime/server.ts), so duplicate copies under context/message_metadata
+  // were dead weight.
+  return {
+    brandId: input.brandId,
+    sessionId: input.sessionId,
+    messages: input.messages,
+    references: input.references,
+    approvals: input.approvals,
+    weekStart: input.weekStart,
+    timezone: input.timezone,
+    ...organicAccountScopeSchema.parse(input.accountScope),
+    images: input.images,
+    documents: input.documents,
+    documentScopeKey: input.documentScopeKey,
+    locale: input.locale,
+    live: input.live,
+  };
+}
+
+/** A turn is either sent (a POST carrying its whole input) or re-attached (nothing re-sent). */
+type StreamTurn = { send: AgentChatInput } | { resume: ResumableRun };
+type StreamTarget = { brandId: string; sessionId: string };
+
 type OrganicAgentStreamOptions = {
   onRunStarted?: (runId: string) => void;
   onCalendarDraftSignal?: (event: Record<string, unknown>) => void;
@@ -92,6 +123,7 @@ export function useOrganicAgentStream(
   opts?: OrganicAgentStreamOptions,
 ) {
   const [isStreaming, setIsStreaming] = useState(false);
+  const flushTextRef = useRef<((deliver?: boolean) => void) | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const readerRef = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null);
   const controlAbortRefs = useRef<Set<AbortController>>(new Set());
@@ -113,7 +145,10 @@ export function useOrganicAgentStream(
    * The app-level store keeps tailing the durable log over Realtime, so a closed reader
    * (an unmount, a navigation) loses nothing.
    */
-  const detach = useCallback(() => {
+  const releaseReader = useCallback((deliver: boolean) => {
+    // A replacement turn may already own the panel. The previous run still owns its log.
+    flushTextRef.current?.(deliver);
+    flushTextRef.current = null;
     abortRef.current?.abort();
     readerRef.current?.cancel().catch(() => {});
     abortRef.current = null;
@@ -123,6 +158,8 @@ export function useOrganicAgentStream(
     runIdRef.current = null;
     setLiveRunId(null);
   }, []);
+
+  const detach = useCallback(() => releaseReader(true), [releaseReader]);
 
   /**
    * Actually STOP the run — what the user means by pressing stop. Aborting the local reader
@@ -149,8 +186,8 @@ export function useOrganicAgentStream(
         },
         isCurrent: (cancelledRunId) => runIdRef.current === cancelledRunId,
         reconcileCurrent: () => {
-          dispatch({ type: 'STREAM_COMPLETE', cancelled: true });
           detach();
+          dispatch({ type: 'STREAM_COMPLETE', cancelled: true });
         },
       });
     },
@@ -162,23 +199,24 @@ export function useOrganicAgentStream(
   // navigating away silently killed a turn mid-sentence.
   useEffect(
     () => () => {
-      detach();
+      releaseReader(false);
       for (const controller of controlAbortRefs.current) controller.abort();
       controlAbortRefs.current.clear();
     },
-    [detach],
+    [releaseReader],
   );
 
   const runStream = useCallback(
     async (
-      input: AgentChatInput,
+      input: StreamTarget,
       mode: StreamMode,
-      resume?: ResumableRun,
+      turn: StreamTurn,
     ): Promise<{ error?: string }> => {
+      const resume = 'resume' in turn ? turn.resume : undefined;
+      const sent = 'send' in turn ? turn.send : null;
       if (mode === 'chat') {
         // Detach any previous view; do not cancel the run behind it.
-        detach();
-        runIdRef.current = null;
+        releaseReader(false);
         setIsStreaming(true);
         // The cached first page of this transcript predates the turn about to run. A remount
         // that reads it (the panel's error boundary, a navigation back) would restore the
@@ -207,6 +245,43 @@ export function useOrganicAgentStream(
       // then still finishes the turn, so a later `completed` has to be allowed to win.
       let terminalStatus: AgentRunStatus | null = null;
 
+      // Paint the first token immediately. Thereafter one paint carries all adjacent
+      // deltas, but every original envelope remains available for replay and dedupe.
+      let startedText = false;
+      let pendingText = '';
+      let pendingLog: AgentRunEventDto[] = [];
+      let paint: number | undefined;
+      let fallback: ReturnType<typeof setTimeout> | undefined;
+      const flushText = (deliver = true) => {
+        if (paint !== undefined) cancelAnimationFrame(paint);
+        if (fallback !== undefined) clearTimeout(fallback);
+        paint = fallback = undefined;
+        const delta = pendingText;
+        pendingText = '';
+        if (chatRunId && pendingLog.length) {
+          const events = pendingLog;
+          pendingLog = [];
+          useAgentRunStore.getState().appendEvents(chatRunId, events);
+        }
+        if (delta && deliver && abortRef.current === controller) {
+          startedText = true;
+          dispatch({ type: 'STREAM_DELTA', delta });
+        }
+      };
+      const queueText = (action: PanelAction) => {
+        if (action.type !== 'STREAM_DELTA') return;
+        pendingText += action.delta;
+        if ((!startedText && pendingText) || pendingLog.length >= 256) {
+          flushText();
+        } else if (fallback === undefined) {
+          // A hidden tab can suspend animation frames indefinitely.
+          if (typeof requestAnimationFrame === 'function')
+            paint = requestAnimationFrame(() => flushText());
+          fallback = setTimeout(flushText, 80);
+        }
+      };
+      if (mode === 'chat') flushTextRef.current = flushText;
+
       /**
        * Idle watchdog. `composerBusy` is `isStreaming || viewedSessionStreaming`, and BOTH
        * halves hang on a terminal frame that a stalled backend never sends: the local flag
@@ -227,6 +302,7 @@ export function useOrganicAgentStream(
       };
       const settleIdleRun = () => {
         if (terminal || controller.signal.aborted) return;
+        flushText();
         idleTimedOut = true;
         const store = useAgentRunStore.getState();
         const record = chatRunId ? store.runs[chatRunId] : undefined;
@@ -293,6 +369,15 @@ export function useOrganicAgentStream(
         armIdleWatchdog();
         if (type !== AGENT_CHAT_STARTED && type !== AGENT_RUN_QUEUED) receivedAnyFrame = true;
 
+        if (mode === 'chat' && type === 'response.output_text.delta') {
+          const logged = chatRunId && toAgentRunEvent(event);
+          if (logged) pendingLog.push(logged);
+          applyOrganicFrame(event, queueText, mode);
+          return;
+        }
+        // A card, tool, retry or terminal action must never overtake preceding text.
+        flushText();
+
         // The seq-0 frame that names the durable run this stream is a view of. Registering
         // it in the app-level store is what lets the run outlive this component: the store
         // tails it over Realtime from here on, so unmounting the panel (or navigating away
@@ -305,7 +390,7 @@ export function useOrganicAgentStream(
           const sessionIdFromEvent =
             typeof data?.sessionId === 'string' ? data.sessionId : input.sessionId;
           // The server stored the question before starting the run; the bubble becomes that row.
-          const sentUserMessage = input.messages.findLast((m) => m.role === 'user');
+          const sentUserMessage = sent?.messages.findLast((m) => m.role === 'user');
           if (mode === 'chat' && typeof data?.userMessageId === 'string' && sentUserMessage) {
             dispatch({
               type: 'ADOPT_USER_MESSAGE_ID',
@@ -315,8 +400,10 @@ export function useOrganicAgentStream(
           }
           if (runIdFromEvent) {
             chatRunId = runIdFromEvent;
-            runIdRef.current = runIdFromEvent;
-            setLiveRunId(runIdFromEvent);
+            if (mode === 'chat') {
+              runIdRef.current = runIdFromEvent;
+              setLiveRunId(runIdFromEvent);
+            }
             useAgentRunStore.getState().upsertRun({
               runId: runIdFromEvent,
               agent: 'organic',
@@ -354,6 +441,7 @@ export function useOrganicAgentStream(
         await readNdjsonStream({
           reader,
           onLine: (line) => {
+            if (controller.signal.aborted) return;
             let event: Record<string, unknown>;
             try {
               event = JSON.parse(line) as Record<string, unknown>;
@@ -371,11 +459,11 @@ export function useOrganicAgentStream(
 
             dispatchParsed(event);
           },
-        });
+        }).finally(flushText);
       };
 
       /** Send the turn and fold its live stream until it ends or drops. */
-      const openTurn = async (): Promise<void> => {
+      const openTurn = async (body: AgentChatInput): Promise<void> => {
         // Proxied through the Next.js route at /api/organic/agent/chat
         // (mirrors the Jaina chat-stream pattern). The proxy attaches the
         // Supabase access token server-side from the request cookie and
@@ -387,26 +475,11 @@ export function useOrganicAgentStream(
             'Content-Type': 'application/json',
             Accept: 'application/x-ndjson',
           },
-          // References travel once, top-level. The backend reads body.references
-          // first (see organic/agent/src/runtime/server.ts), so the previous
-          // duplicate copies under context/message_metadata were dead weight.
-          body: JSON.stringify({
-            brandId: input.brandId,
-            sessionId: input.sessionId,
-            messages: input.messages,
-            references: input.references,
-            approvals: input.approvals,
-            weekStart: input.weekStart,
-            timezone: input.timezone,
-            platformAccountIds: input.platformAccountIds,
-            images: input.images,
-            documents: input.documents,
-            documentScopeKey: input.documentScopeKey,
-            locale: input.locale,
-          }),
+          body: JSON.stringify(buildOrganicChatBody(body)),
           signal: controller.signal,
         });
 
+        if (controller.signal.aborted) return;
         if (!response.ok || !response.body) {
           const detail = await response.text().catch(() => 'Failed to start stream.');
           throw new Error(detail || 'Failed to start stream.');
@@ -430,7 +503,7 @@ export function useOrganicAgentStream(
       armIdleWatchdog();
 
       try {
-        if (!resume) await openTurn();
+        if (sent) await openTurn(sent);
 
         // Stream closed or broke mid-turn, or this is a re-attach. Until a terminal frame
         // arrives, replay the run's durable log from the last seq this view folded.
@@ -472,6 +545,7 @@ export function useOrganicAgentStream(
               signal: controller.signal,
             });
 
+            if (controller.signal.aborted) break;
             if (resumeResponse.status === 403 || resumeResponse.status === 404) {
               // Not a blip: this run cannot be read back (an older deployment without
               // chat-run persistence, or not this user's run). Polling would never end.
@@ -523,8 +597,12 @@ export function useOrganicAgentStream(
           // The watchdog is the exception: it aborts precisely BECAUSE the turn will never
           // end on its own, so its abort must settle the transcript rather than leave the
           // assistant bubble rendering as streaming forever.
-          if (!controller.signal.aborted || idleTimedOut) dispatch({ type: 'STREAM_COMPLETE' });
-          setIsStreaming(false);
+          if (abortRef.current === controller) {
+            flushTextRef.current = null;
+            readerRef.current = null;
+            if (!controller.signal.aborted || idleTimedOut) dispatch({ type: 'STREAM_COMPLETE' });
+            setIsStreaming(false);
+          }
         } else {
           controlAbortRefs.current.delete(controller);
         }
@@ -535,23 +613,24 @@ export function useOrganicAgentStream(
     // Match original hook contract: opts is captured by closure rather than
     // listed as a dep so consumers don't have to memoize the options object.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dispatch, detach],
+    [dispatch, releaseReader],
   );
 
-  const start = useCallback((input: AgentChatInput) => runStream(input, 'chat'), [runStream]);
+  const start = useCallback(
+    (input: AgentChatInput) => runStream(input, 'chat', { send: input }),
+    [runStream],
+  );
   // Pick a run back up after its connection was lost. Only the run's identity is needed: the
   // turn was already sent, and nothing is re-sent.
   const reattach = useCallback(
     (target: { brandId: string; sessionId: string; run: ResumableRun }) =>
-      runStream(
-        { brandId: target.brandId, sessionId: target.sessionId, messages: [] },
-        'chat',
-        target.run,
-      ),
+      runStream({ brandId: target.brandId, sessionId: target.sessionId }, 'chat', {
+        resume: target.run,
+      }),
     [runStream],
   );
   const startControl = useCallback(
-    (input: AgentChatInput) => runStream(input, 'control'),
+    (input: AgentChatInput) => runStream(input, 'control', { send: input }),
     [runStream],
   );
 

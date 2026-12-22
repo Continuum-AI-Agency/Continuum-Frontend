@@ -1,3 +1,4 @@
+import { plannerDayIdInZone, plannerTimeOfDayInZone } from '@continuum/contracts';
 import { useDroppable } from '@dnd-kit/core';
 import { GalleryHorizontalEnd, Plus } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -9,6 +10,7 @@ import { isCarouselMediaType } from '@/lib/organic/carousel';
 import { postPlatformLabel } from '@/lib/organic/postPlatforms';
 import { useCalendarStore } from '@/lib/organic/store';
 import { cn } from '@/lib/utils';
+import { useCreativeWorkspace } from '../CreativeWorkspaceContext';
 import { AddPostContextMenu } from './AddPostContextMenu';
 import { AddPostMenu } from './AddPostMenu';
 import { formatWallClockLabel, parseTimeLabelToMinutes } from './calendar-utils';
@@ -235,6 +237,7 @@ export const PlannerCell = React.memo(function PlannerCell({
           !compact && !isComingSoon && 'max-h-[clamp(180px,32dvh,460px)] overflow-y-auto pr-1',
         )}
       >
+        <TentativeSlots dayId={dayId} platform={platform.key} />
         {timelineItems.map(({ kind, item }) =>
           kind === 'draft' ? (
             <DraggableDraftCard
@@ -331,3 +334,31 @@ export const PlannerCell = React.memo(function PlannerCell({
     </AddPostContextMenu>
   );
 });
+
+function TentativeSlots({ dayId, platform }: { dayId: string; platform: string }) {
+  const workspace = useCreativeWorkspace();
+  const zone = useCalendarStore((state) => state.accountContext?.timeZone) ?? 'UTC';
+  const t = useTranslations('organic');
+  const proposal = workspace?.proposal;
+  if (!proposal || !['proposed', 'running', 'applying'].includes(proposal.status)) return null;
+  return proposal.input.placements
+    .filter(
+      (slot) => slot.platform === platform && plannerDayIdInZone(slot.scheduledAt, zone) === dayId,
+    )
+    .map((slot) => (
+      <Button
+        key={[slot.ref, slot.accountId, slot.scheduledAt].join('/')}
+        variant="outline"
+        size="sm"
+        className="h-auto max-w-full flex-col items-start gap-1 border-dashed p-2 text-left"
+        onClick={() => workspace?.onFocus(slot.ref)}
+      >
+        <span>
+          {t('creativeTentative')} · {plannerTimeOfDayInZone(slot.scheduledAt, zone)}
+        </span>
+        <span className="line-clamp-2 whitespace-normal text-xs text-muted-foreground">
+          {slot.caption}
+        </span>
+      </Button>
+    ));
+}

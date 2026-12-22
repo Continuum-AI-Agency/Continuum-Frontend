@@ -32,7 +32,7 @@ import {
   VIDEO_GENERATOR_NODE_BOUNDS,
 } from '@continuum/contracts';
 import { buildLibraryCanvasTemplate } from '../src/lib/library/canvasTemplates';
-import { getDefaultNodeData } from '../src/StudioCanvas/hooks/useEdgeDropNode';
+import { createNodeConfig } from '../src/StudioCanvas/utils/createNodeConfig';
 
 const checks: Array<{ name: string; ok: boolean; detail: string }> = [];
 const check = (name: string, ok: boolean, detail: string) => {
@@ -90,9 +90,10 @@ check(
 // ── 2. the six size sites agree ────────────────────────────────────────────────
 // Each site is exercised through the function the app actually calls.
 
-// getDefaultNodeData IS the edge-drop menu's factory, imported and run for real.
+// A wire dropped on empty canvas opens the Add palette, and the palette creates every node
+// through createNodeConfig — imported and run for real.
 const edgeDropStyle = (() => {
-  const built = getDefaultNodeData('videoGen');
+  const built = createNodeConfig('videoGen');
   return { width: Number(built.style?.width ?? 0), height: Number(built.style?.height ?? 0) };
 })();
 check(

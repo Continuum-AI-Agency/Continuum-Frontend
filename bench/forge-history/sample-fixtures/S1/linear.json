@@ -84,7 +84,7 @@
         ]
       }
     },
-    "GET diff?from=01a261de-dc71-7441-baba-322eaff917f6&to=01a261de-e406-76b8-92a3-dc26ba152063": {
+    "GET diff?from=01a261de-dc71-7441-baba-322eaff917f6&preview=inline&to=01a261de-e406-76b8-92a3-dc26ba152063": {
       "status": 200,
       "body": {
         "schema": "forge-api/v1",

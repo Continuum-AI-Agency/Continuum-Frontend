@@ -47,13 +47,13 @@ describe('BlueprintStoryboard', () => {
 
   it('the primary CTA generates final media when generation is available', () => {
     const { onGenerate } = setup({ canGenerate: true });
-    fireEvent.click(screen.getByRole('button', { name: 'Generate final media' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create in Canvas' }));
     expect(onGenerate).toHaveBeenCalledTimes(1);
   });
 
   it('disables the primary CTA and shows a hint until setup finishes', () => {
     const { onGenerate } = setup({ canGenerate: false });
-    const cta = screen.getByRole('button', { name: 'Generate final media' });
+    const cta = screen.getByRole('button', { name: 'Create in Canvas' });
     expect((cta as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(cta);
     expect(onGenerate).not.toHaveBeenCalled();

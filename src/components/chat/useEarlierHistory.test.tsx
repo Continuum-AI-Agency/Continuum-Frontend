@@ -118,6 +118,117 @@ describe('useEarlierHistory', () => {
   });
 });
 
+type ScopedProps = { scopeKey: string };
+
+function renderScoped(
+  fetchPage: (cursor: string) => Promise<EarlierPage<Item> | null>,
+  applied: Item[][],
+  scopeKey: string,
+) {
+  return renderHook(
+    ({ scopeKey: scope }: ScopedProps) =>
+      useEarlierHistory<Item>({
+        fetchPage,
+        applyPage: (items) => {
+          applied.push(items);
+        },
+        scopeKey: scope,
+      }),
+    { initialProps: { scopeKey } },
+  );
+}
+
+function deferredPage() {
+  let release: (page: EarlierPage<Item>) => void = () => {};
+  const fetchPage = mock(
+    () =>
+      new Promise<EarlierPage<Item>>((resolve) => {
+        release = resolve;
+      }),
+  );
+  return { fetchPage, release: (page: EarlierPage<Item>) => release(page) };
+}
+
+describe('useEarlierHistory across conversations', () => {
+  it('drops a page that answers after the conversation changed, and its cursor', async () => {
+    const applied: Item[][] = [];
+    const { fetchPage, release } = deferredPage();
+    const { result, rerender } = renderScoped(fetchPage, applied, 'session-a');
+
+    act(() => result.current.setEarlierCursor('a-cursor'));
+    act(() => {
+      void result.current.loadEarlier();
+    });
+    rerender({ scopeKey: 'session-b' });
+    await act(async () => {
+      release({ items: [{ id: 'from-a' }], nextCursor: 'a-older' });
+    });
+
+    expect(applied).toEqual([]);
+    expect(result.current.hasEarlier).toBe(false);
+    expect(result.current.isLoadingEarlier).toBe(false);
+  });
+
+  it('keeps the cursor seeded in the same render as the switch', () => {
+    const applied: Item[][] = [];
+    const { fetchPage } = deferredPage();
+    let scope = 'session-a';
+    const { result, rerender } = renderHook(() => {
+      const history = useEarlierHistory<Item>({
+        fetchPage,
+        applyPage: (items) => {
+          applied.push(items);
+        },
+        scopeKey: scope,
+      });
+      return history;
+    });
+
+    act(() => result.current.setEarlierCursor('a-cursor'));
+    act(() => {
+      scope = 'session-b';
+      result.current.setEarlierCursor('b-cursor');
+    });
+    rerender();
+
+    expect(result.current.hasEarlier).toBe(true);
+  });
+
+  it('discards a page in flight when the cursor is re-seeded for a reloaded conversation', async () => {
+    const applied: Item[][] = [];
+    const { fetchPage, release } = deferredPage();
+    const { result } = renderScoped(fetchPage, applied, 'session-a');
+
+    act(() => result.current.setEarlierCursor('first'));
+    act(() => {
+      void result.current.loadEarlier();
+    });
+    act(() => result.current.setEarlierCursor('reloaded'));
+    await act(async () => {
+      release({ items: [{ id: 'stale' }], nextCursor: null });
+    });
+
+    expect(applied).toEqual([]);
+    expect(result.current.hasEarlier).toBe(true);
+  });
+
+  it('fetches once when the sentinel fires twice in the same tick', async () => {
+    const { fetchPage, release } = deferredPage();
+    const { result } = renderScoped(fetchPage, [], 'session-a');
+
+    act(() => result.current.setEarlierCursor('first'));
+    act(() => {
+      void result.current.loadEarlier();
+      void result.current.loadEarlier();
+    });
+
+    expect(fetchPage).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      release({ items: [], nextCursor: null });
+    });
+  });
+});
+
 describe('prependUnseen', () => {
   it('splices older items above the current ones', () => {
     expect(prependUnseen([{ id: 'c' }], [{ id: 'a' }, { id: 'b' }])).toEqual([

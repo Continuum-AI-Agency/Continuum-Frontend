@@ -4,7 +4,7 @@
 // or mixed units draw nothing.
 
 import { describe, expect, it } from 'bun:test';
-import type { LiveFigure } from '@continuum/contracts';
+import type { LiveFigure, LiveProjection } from '@continuum/contracts';
 import { RECORDED } from '../archetypes/__fixtures__';
 import { metricOf, rankedItems, shapeOf } from './shape';
 
@@ -166,5 +166,49 @@ describe('items shapes', () => {
       expect(shape.items.map((item) => item.label)).toEqual(['North', 'South']);
       expect(shape.items[0]?.extra.map((extra) => extra.label)).toEqual(['Cost per result']);
     }
+  });
+});
+
+describe('metricOf — honest colour', () => {
+  it('spend is neither good nor bad; a cost per result is low-is-good; results are high-is-good', () => {
+    expect(metricOf({ label: 'Inversión', unit: 'currency', currency: 'MXN' }).neutral).toBe(true);
+    expect(metricOf({ label: 'Spend', unit: 'currency' }).neutral).toBe(true);
+    const cost = metricOf({ label: 'Costo por resultado', unit: 'currency' });
+    expect(cost.lowIsGood).toBe(true);
+    expect(cost.neutral).toBeUndefined();
+    expect(metricOf({ label: 'Resultados', unit: 'count' }).neutral).toBeUndefined();
+  });
+});
+
+describe('partColor', () => {
+  it('draws a platform in its own colour and anything else by its place', async () => {
+    const { partColor } = await import('./svg');
+    expect(partColor(1, 'Meta')).toBe('var(--platform-meta)');
+    expect(partColor(0, 'Google Ads')).toBe('var(--platform-google)');
+    expect(partColor(0, 'Instagram')).toBe(partColor(0));
+  });
+});
+
+describe('shapeOf · timeseries projection', () => {
+  const points = ['2026-01-01', '2026-01-02', '2026-01-03'].map((t, i) => ({ t, value: 10 + i }));
+  const base = {
+    unit: 'count',
+    granularity: 'day',
+    series: [{ key: 'leads', label: 'Leads', points }],
+  };
+  const skipped: LiveProjection = {
+    status: 'skipped',
+    reason: 'short_history',
+    detail: { es: 'Pocos días.', en: 'Few days.' },
+  };
+
+  it('keeps the projection the payload carries', () => {
+    const shape = shapeOf('timeseries', { ...base, projection: skipped });
+    expect(shape?.kind === 'series' ? shape.projection : undefined).toEqual(skipped);
+  });
+
+  it('leaves it out when the payload has none', () => {
+    const shape = shapeOf('timeseries', base);
+    expect(shape?.kind === 'series' && 'projection' in shape).toBe(false);
   });
 });

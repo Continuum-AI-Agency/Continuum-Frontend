@@ -1,10 +1,9 @@
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
+  useNodeConnections,
 } from '@xyflow/react';
 import { AudioLines, Copy, Pause, Play, Trash2, Unlink, Volume2 } from 'lucide-react';
 import { useLocale as useDropLocale, useTranslations as useUiTranslations } from 'next-intl';
@@ -36,6 +35,7 @@ import { resolveDroppedBase64 } from '@/lib/ai-studio/referenceDropClient';
 import { CREATIVE_ASSET_DRAG_TYPE } from '@/lib/creative-assets/drag';
 import { cn } from '@/lib/utils';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useNodeHasEdges } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { AudioNodeData } from '../types';
 import { resolveCreativeAssetDrop } from '../utils/resolveCreativeAssetDrop';
@@ -43,6 +43,8 @@ import { stageAndUploadReferenceFile } from '../utils/uploadReferenceFile';
 import { ElevenLabsSpeechDialog } from './ElevenLabsSpeechDialog';
 import { MediaTrimStrip } from './media/MediaTrimStrip';
 import { CLEARED_TRIM } from './media/mediaTrim';
+import { PortHandle } from './PortHandle';
+import { VideoEditMenuItem } from './timeline/VideoEditMenuItem';
 
 const RF_DRAG_MIME = 'application/reactflow-node-data';
 const TEXT_MIME = 'text/plain';
@@ -60,8 +62,7 @@ export function AudioNode({ id, data, selected }: NodeProps<ReactFlowNode<AudioN
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const detachNodeConnections = useStudioStore((state) => state.detachNodeConnections);
-  const getConnectedEdges = useStudioStore((state) => state.getConnectedEdges);
-  const edges = useEdges();
+  const hasEdges = useNodeHasEdges(id);
   const [audioSrc, setAudioSrc] = useState<string | undefined>(data.audio);
   const { show } = useToast();
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -69,9 +70,11 @@ export function AudioNode({ id, data, selected }: NodeProps<ReactFlowNode<AudioN
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
   const [speechOpen, setSpeechOpen] = useState(false);
 
-  const audioConnections = edges.filter(
-    (edge) => edge.source === id && edge.sourceHandle === 'audio',
-  ).length;
+  const audioConnections = useNodeConnections({
+    id,
+    handleType: 'source',
+    handleId: 'audio',
+  }).length;
 
   useEffect(() => {
     if (data.audio) {
@@ -373,14 +376,14 @@ export function AudioNode({ id, data, selected }: NodeProps<ReactFlowNode<AudioN
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <Handle
+                    <PortHandle
                       type="source"
                       position={Position.Right}
                       id="audio"
                       style={{
                         ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-audio, #10b981)',
                       }}
-                      className="studio-handle !w-4 !h-4 !border-2 shadow-sm !-right-2 transition-transform hover:scale-125 top-1/2"
+                      className="!w-4 !h-4 !border-2 shadow-sm !-right-2 transition-transform hover:scale-125 top-1/2"
                     />
                   }
                 />
@@ -394,8 +397,9 @@ export function AudioNode({ id, data, selected }: NodeProps<ReactFlowNode<AudioN
             </div>
           }
         />
-        <ContextMenuContent className="w-52">
+        <ContextMenuContent className="w-64">
           <ContextMenuLabel>{translateUi('audio_reference_7cc3183d')}</ContextMenuLabel>
+          {audioSrc && <VideoEditMenuItem nodeId={id} />}
           <ContextMenuSeparator />
           <ContextMenuItem onClick={() => setSpeechOpen(true)}>
             <AudioLines className="mr-2 h-4 w-4" /> {translateUi('speak_with_elevenlabs_010c91b7')}
@@ -404,10 +408,7 @@ export function AudioNode({ id, data, selected }: NodeProps<ReactFlowNode<AudioN
             <Copy className="mr-2 h-4 w-4" /> {translateUi('duplicate_02cdaabf')}{' '}
             <ContextMenuShortcut>⌘D</ContextMenuShortcut>
           </ContextMenuItem>
-          <ContextMenuItem
-            disabled={getConnectedEdges(id).length === 0}
-            onClick={() => detachNodeConnections(id)}
-          >
+          <ContextMenuItem disabled={!hasEdges} onClick={() => detachNodeConnections(id)}>
             <Unlink className="mr-2 h-4 w-4" /> {translateUi('detach_connections_ea1e2b08')}
           </ContextMenuItem>
           <ContextMenuItem

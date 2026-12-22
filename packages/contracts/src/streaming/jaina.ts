@@ -151,6 +151,10 @@ export type JainaForwardableType =
   | 'paid.campaign_structure'
   // The live campaign a pending edit touches, for the companion canvas (read-only).
   | 'paid.live_change_preview'
+  // Continuum Live — Ejecutar: the execution plan Jaina proposes, drawn as a chat card with
+  // "Aprobar y ejecutar" / "Mandar a Ejecutar" / "Editar" (live/executions.ts,
+  // liveExecutionPlanFrameSchema).
+  | 'live.execution_plan'
   // The scaffold planner's one question for the missing budget / objective / audience /
   // creatives (P5), asked from inside the propose tool, so it travels as a tool event.
   | 'response.clarification_request'

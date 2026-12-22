@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup } from '@testing-library/react';
 import * as React from 'react';
-import { DestructiveConfirmationProvider } from '@/components/organic/primitives/DestructiveConfirmation';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import { renderHook } from '@/i18n/__tests__/render';
+import { CreativeWorkspaceProvider, useCreativeWorkspace } from '../CreativeWorkspaceContext';
 import { useDraftEnrichmentLadder } from './useDraftEnrichmentLadder';
 
 // happy-dom does not expose SyntaxError on its window object, which crashes
@@ -50,20 +50,21 @@ const makeDraft = (over: Partial<OrganicCalendarDraft> = {}): OrganicCalendarDra
     ...over,
   }) as unknown as OrganicCalendarDraft;
 
+let pending = '';
+function WatchBrief() {
+  pending = useCreativeWorkspace()?.brief ?? '';
+  return null;
+}
 const wrapper = ({ children }: { children: React.ReactNode }) =>
-  React.createElement(ToastProvider, null, children);
-
-// The rewrite confirmation is answered through the REAL provider, not a module mock:
-// mock.module is process-wide in bun and would leak into every sibling spec.
-const confirmingWrapper = ({ children }: { children: React.ReactNode }) =>
   React.createElement(
     ToastProvider,
     null,
-    React.createElement(DestructiveConfirmationProvider, null, children),
+    React.createElement(
+      CreativeWorkspaceProvider,
+      { brandId: BRAND_ID },
+      React.createElement(React.Fragment, null, children, React.createElement(WatchBrief)),
+    ),
   );
-
-// Takes the full props object: a `= BRAND_ID` default would still apply when a test
-// passes `undefined` explicitly, quietly defeating the no-brand case.
 const ladderFor = (
   draft: OrganicCalendarDraft,
   props: { brandProfileId?: string } = { brandProfileId: BRAND_ID },
@@ -77,24 +78,17 @@ const ladderFor = (
     { wrapper },
   ).result.current;
 
-// `run()` is fire-and-forget, and the request it starts first resolves a token.
-// getBrowserAccessToken finds no Supabase session here, and it retries once after a 300ms
-// delay before giving up — so a single macrotask yield returns before the fetch is even
-// attempted, and every assertion on `calls` saw an empty array.
-const TOKEN_RETRY_GRACE_MS = 400;
-
 const settle = async (dispatch: () => void) => {
   await act(async () => {
     dispatch();
-    await new Promise((resolve) => setTimeout(resolve, TOKEN_RETRY_GRACE_MS));
   });
 };
-
 const stateOf = (draft: OrganicCalendarDraft, step: 'copy' | 'blueprint' | 'media') =>
   ladderFor(draft).steps.find((entry) => entry.id === step)?.state;
 
 beforeEach(() => {
   calls = [];
+  pending = '';
   respond = () => okResponse();
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     calls.push({ url: String(input), body: JSON.parse(String(init?.body ?? '{}')) });
@@ -133,7 +127,7 @@ describe('useDraftEnrichmentLadder stage derivation', () => {
 
     expect(stateOf(draft, 'blueprint')).toBe('done');
     expect(stateOf(draft, 'media')).toBe('current');
-    expect(ladderFor(draft).actionLabel).toBe('Realize media');
+    expect(ladderFor(draft).actionLabel).toBe('Create in Canvas');
   });
 
   it('shows Media running while realizing', () => {
@@ -172,27 +166,21 @@ describe('useDraftEnrichmentLadder backendDraftId race', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('posts to the generate-copy route once a backendDraftId exists', async () => {
-    const ladder = ladderFor(makeDraft({ backendDraftId: 'be-1' }));
-
-    expect(ladder.disabledReason).toBeNull();
-    await settle(() => ladder.run());
-
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).toContain('/api/organic/agent/drafts/be-1/generate-copy');
-    expect(calls[0].body).toEqual({ brandId: BRAND_ID });
+  it('prepares editable copy and blueprint requests without starting work', async () => {
+    const copy = ladderFor(makeDraft({ backendDraftId: 'be-1' }));
+    await settle(() => copy.run());
+    expect(pending).toContain('Write copy for draft be-1');
+    expect(calls).toHaveLength(0);
+  });
+  it('prepares an editable Canvas blueprint without starting work', async () => {
+    const blueprint = ladderFor(
+      makeDraft({ backendDraftId: 'be-2', hasCopy: true, mediaStage: 'text_only' }),
+    );
+    await settle(() => blueprint.run());
+    expect(pending).toContain('Canvas proposal for draft be-2');
+    expect(calls).toHaveLength(0);
   });
 
-  it('posts to the build-blueprint route for a stranded draft', async () => {
-    respond = () => okResponse('build_blueprint');
-    const ladder = ladderFor(makeDraft({ hasCopy: true, mediaStage: 'text_only' }));
-
-    await settle(() => ladder.run());
-
-    expect(calls[0].url).toContain('/api/organic/agent/drafts/be-1/build-blueprint');
-  });
-
-  // The Media rung goes through useGenerateDraftMedia, which owns its own id guard.
   it('does not call the ladder routes for the Media rung', async () => {
     const ladder = ladderFor(makeDraft({ hasCopy: true, mediaStage: 'storyboard_ready' }));
 
@@ -232,67 +220,12 @@ describe('useDraftEnrichmentLadder rewrite', () => {
     );
   });
 
-  it('sends the destructive regenerate flag', async () => {
-    const ladder = ladderFor(makeDraft({ hasCopy: true, mediaStage: 'text_only' }));
-
+  it('offers a non-destructive rewrite brief instead of replacing a caption', async () => {
+    const ladder = ladderFor(
+      makeDraft({ backendDraftId: 'be-1', hasCopy: true, mediaStage: 'text_only' }),
+    );
     await settle(() => ladder.rewriteCopy());
-
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).toContain('/generate-copy');
-    expect(calls[0].body).toEqual({ brandId: BRAND_ID, regenerate: true });
-  });
-
-  // A rewrite discards the caption and hashtags that are already there. It used to fire on
-  // a single click with nothing asked.
-  describe('confirmation', () => {
-    const renderWithConfirmation = () => {
-      const draft = makeDraft({ hasCopy: true, mediaStage: 'text_only' });
-      return renderHook(
-        () =>
-          useDraftEnrichmentLadder(draft, {
-            brandProfileId: BRAND_ID,
-            onMediaStep: onMediaStepMock,
-          }),
-        { wrapper: confirmingWrapper },
-      );
-    };
-
-    it('asks before rewriting, and does not enqueue until answered', async () => {
-      const { result } = renderWithConfirmation();
-
-      await settle(() => result.current.rewriteCopy());
-
-      expect(calls).toHaveLength(0);
-      expect(screen.getByText('Rewrite the copy?')).toBeTruthy();
-    });
-
-    it('no-ops when the confirmation is declined', async () => {
-      const { result } = renderWithConfirmation();
-      await settle(() => result.current.rewriteCopy());
-
-      await settle(() => fireEvent.click(screen.getByText('Cancel')));
-
-      expect(calls).toHaveLength(0);
-    });
-
-    it('enqueues the destructive rewrite once confirmed', async () => {
-      const { result } = renderWithConfirmation();
-      await settle(() => result.current.rewriteCopy());
-
-      await settle(() => fireEvent.click(screen.getByText('Rewrite copy')));
-
-      expect(calls).toHaveLength(1);
-      expect(calls[0].body).toEqual({ brandId: BRAND_ID, regenerate: true });
-    });
-  });
-
-  it('does not throw when the Backend rejects the enqueue', async () => {
-    respond = () =>
-      new Response(JSON.stringify({ code: 'already_has_copy', message: 'nope' }), { status: 409 });
-    const ladder = ladderFor(makeDraft({ hasCopy: false }));
-
-    await settle(() => ladder.run());
-
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(0);
+    expect(pending).toContain('Suggest revised copy');
   });
 });

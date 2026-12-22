@@ -1,11 +1,10 @@
 'use client';
 
 import {
-  DEFAULT_REEL_VIDEO_BATCH_MAX,
   matchPublishFormat,
-  type OneShotPostResponse,
   PUBLISH_PLATFORM_LABELS,
   PUBLISH_PLATFORM_ORDER,
+  type PublishAccountCandidate,
   type PublishPlatform,
   plannerDayIdInZone,
   resolvePlannerTimeZone,
@@ -17,10 +16,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import * as React from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import {
-  isReelFormat,
-  useGenerateDraftMedia,
-} from '@/components/organic/hooks/useGenerateDraftMedia';
+import { useGenerateDraftMedia } from '@/components/organic/hooks/useGenerateDraftMedia';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -36,13 +32,18 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { Link } from '@/i18n/navigation';
 import { useBrandInsightsRefresh } from '@/lib/brand-insights/useBrandInsightsRefresh';
 import { brandStorageKeyAiStudioLastDraft } from '@/lib/organic/ai-studio-bridge';
+import {
+  defaultDraftTitleKind,
+  isBlankManualDraft,
+} from '@/lib/organic/calendar-draft-persistence';
 import type { CalendarPostAccountsByPlatform } from '@/lib/organic/calendar-posts';
+import { calendarDestinations } from '@/lib/organic/calendarDestinations';
 import { draftCopyGap, evaluateDraftReadiness } from '@/lib/organic/draftReadiness';
 import { restoreDrafts } from '@/lib/organic/drafts-trash';
 import { findDraftInDays } from '@/lib/organic/groupDraft';
-import { mapOneShotPostResponseToCalendarDraft } from '@/lib/organic/mapPlacementToDraft';
 import { writePlannerUrlState } from '@/lib/organic/plannerUrlState';
 import type { OrganicPlatformKey } from '@/lib/organic/platforms';
+import { nextPostingInstant, planAnchorDay, planPlaceholdersFrom } from '@/lib/organic/planSlots';
 import { isPostPlatform } from '@/lib/organic/postPlatforms';
 import { defaultPublishAccount } from '@/lib/organic/publish-utils';
 import { usePublishAccounts } from '@/lib/organic/publishTargets';
@@ -52,15 +53,15 @@ import type { Trend } from '@/lib/organic/trends';
 import { getLocalStorageJSON, removeLocalStorage, setLocalStorageJSON } from '@/lib/storage';
 import { timezoneLabel } from '@/lib/time/timezoneLabel';
 import { cn } from '@/lib/utils';
-import { buildCalendarPlanRequest } from '../calendar-plan/buildCalendarPlanRequest';
-import { CalendarPlanCard } from '../calendar-plan/CalendarPlanCard';
-import { useCalendarPlan } from '../calendar-plan/useCalendarPlan';
-import { useAiStudioHandoff } from '../hooks/useAiStudioHandoff';
+import { useAiStudioApplyOnReturn, useCreativeHandoff } from '../hooks/useAiStudioHandoff';
 import { useApproveScheduleDraft } from '../hooks/useApproveScheduleDraft';
 import { useAttachCreative } from '../hooks/useAttachCreative';
 import { useCalendarDnD } from '../hooks/useCalendarDnD';
 import { useCalendarDraftPersistence } from '../hooks/useCalendarDraftPersistence';
-import { useCalendarPostedContent } from '../hooks/useCalendarPostedContent';
+import {
+  POSTED_CONTENT_LOAD_ERROR,
+  useCalendarPostedContent,
+} from '../hooks/useCalendarPostedContent';
 import { useCalendarRealtimeSync } from '../hooks/useCalendarRealtimeSync';
 import {
   findSelectionFocusTarget,
@@ -73,6 +74,7 @@ import {
 import { canDeletePublishedPost, useDeletePublishedPost } from '../hooks/useDeletePublishedPost';
 import { useDraftGeneration } from '../hooks/useDraftGeneration';
 import { useRescheduleDraft } from '../hooks/useRescheduleDraft';
+import { useUnscheduleDraft } from '../hooks/useUnscheduleDraft';
 import { AiPostComposer } from './AiPostComposer';
 import { AiStudioHandoffProvider } from './AiStudioHandoffContext';
 import { BulkActionToolbar } from './BulkActionToolbar';
@@ -118,7 +120,6 @@ import type {
   OrganicCalendarPostedContent,
   OrganicCreationStep,
   OrganicEditorSlide,
-  OrganicPlatformTag,
   OrganicTrendType,
 } from './types';
 
@@ -137,6 +138,11 @@ const OrganicListView = dynamic(() => import('./OrganicListView').then((m) => m.
 // pass worth having.
 const OrganicTrendsDrawer = dynamic(
   () => import('./OrganicTrendsDrawer').then((m) => m.OrganicTrendsDrawer),
+  { ssr: false },
+);
+// Gesture-gated: the week choice renders only after "Generate plan" is pressed.
+const CalendarPlanDialog = dynamic(
+  () => import('../calendar-plan/CalendarPlanDialog').then((m) => m.CalendarPlanDialog),
   { ssr: false },
 );
 // Gesture-gated too: a preview renders only once a post is selected. Warmed on idle below,
@@ -220,6 +226,15 @@ function formatPostedWhen(
   return `${day} · ${post.timeLabel}`;
 }
 
+/** The first platform, in the contracts order, with an account that can take a post now. */
+function firstConnectedPlatform(
+  accounts: readonly PublishAccountCandidate[],
+): PublishPlatform | undefined {
+  return PUBLISH_PLATFORM_ORDER.find((platform) =>
+    accounts.some((account) => account.platform === platform && !account.needsReauth),
+  );
+}
+
 export function OrganicCalendarWorkspaceClient(props: OrganicCalendarWorkspaceClientProps) {
   return (
     <DraftDeletionConfirmationProvider>
@@ -281,6 +296,7 @@ function OrganicCalendarWorkspaceInner({
     gridError,
     dateRange,
     setDateRange,
+    focusedDayId,
     setFocusedDayId,
     editingDraftId,
     beginEditingDraft,
@@ -311,6 +327,7 @@ function OrganicCalendarWorkspaceInner({
       gridError: state.gridError,
       dateRange: state.dateRange,
       setDateRange: state.setDateRange,
+      focusedDayId: state.focusedDayId,
       setFocusedDayId: state.setFocusedDayId,
       editingDraftId: state.editingDraftId,
       beginEditingDraft: state.beginEditingDraft,
@@ -347,6 +364,58 @@ function OrganicCalendarWorkspaceInner({
     setAccountContext,
   ]);
 
+  const { weekStart, setWeekStart, monthAnchorDate, setMonthAnchorDate } = usePlannerDateAnchors({
+    focusedDayId,
+    initialWeekStart: initialWeekStart ?? undefined,
+    persistedWeekStartId,
+    now: new Date(
+      `${plannerDayIdInZone(new Date().toISOString(), brandTimeZone) ?? formatDayId(new Date())}T12:00:00`,
+    ),
+  });
+  const postedContentAccounts = React.useMemo<CalendarPostAccountsByPlatform>(
+    () => ({
+      instagram: postedContentAccountsByPlatform?.instagram ?? [],
+      facebook: postedContentAccountsByPlatform?.facebook ?? [],
+      tiktok: postedContentAccountsByPlatform?.tiktok ?? [],
+      youtube: postedContentAccountsByPlatform?.youtube ?? [],
+      linkedin: postedContentAccountsByPlatform?.linkedin ?? [],
+    }),
+    [postedContentAccountsByPlatform],
+  );
+
+  const {
+    posts: loadedPosts,
+    isLoading: isLoadingPostedContent,
+    isFetchingExternal: isFetchingPostedContent,
+    error: postedContentError,
+    retry: retryPostedContent,
+    fetchExternalPosts,
+  } = useCalendarPostedContent({
+    brandProfileId,
+    viewMode,
+    listDays: calendarDays,
+    dateRange,
+    weekStart,
+    monthAnchorDate,
+    accountsByPlatform: postedContentAccounts,
+  });
+
+  const {
+    days: destinationDays,
+    postedContent,
+    reconciledCards,
+  } = React.useMemo(
+    () =>
+      calendarDestinations(
+        calendarDays,
+        loadedPosts,
+        uiText('plannerNewPost'),
+        uiText('plannerContentIdea'),
+        postedContentAccounts,
+        uiText('creativeUntitledPost'),
+      ),
+    [calendarDays, loadedPosts, postedContentAccounts, uiText],
+  );
   // Dismissing the preview has to take `?draftId=` with it. While the param survived, the
   // deep-link watcher below re-selected the draft on the very next render — which is why
   // the panel could not be closed by the X, the chevron, or Escape.
@@ -366,7 +435,7 @@ function OrganicCalendarWorkspaceInner({
     collapsePreview,
     expandPreview,
     isAutoSelectSuppressed,
-  } = useCalendarSelection(calendarDays, { onDismiss: forgetDeepLinkedDraft });
+  } = useCalendarSelection(destinationDays, { onDismiss: forgetDeepLinkedDraft });
   const router = useRouter();
   const [selectedPost, setSelectedPost] = React.useState<{
     post: OrganicCalendarPostedContent;
@@ -410,8 +479,13 @@ function OrganicCalendarWorkspaceInner({
     [clearAll, rememberOpener],
   );
   // Stable, because every memoised chip and cell receives them.
+  const [frameRequest, setFrameRequest] = React.useState<{
+    id: string;
+    platform?: OrganicPlatformKey;
+  } | null>(null);
   const handleSelectDraft = React.useCallback(
-    (id: string) => {
+    (id: string, platform?: OrganicPlatformKey) => {
+      setFrameRequest({ id, platform });
       rememberOpener();
       handleSelect(id, false);
     },
@@ -522,13 +596,6 @@ function OrganicCalendarWorkspaceInner({
     return Array.from(deduped.values());
   }, [trendTypes, trends]);
 
-  const { weekStart, setWeekStart, monthAnchorDate, setMonthAnchorDate } = usePlannerDateAnchors({
-    initialWeekStart: initialWeekStart ?? undefined,
-    persistedWeekStartId,
-    now: new Date(
-      `${plannerDayIdInZone(new Date().toISOString(), brandTimeZone) ?? formatDayId(new Date())}T12:00:00`,
-    ),
-  });
   const [trendsDrawerOpen, setTrendsDrawerOpen] = React.useState(false);
 
   // The URL seeds the view mode once, on mount. Guarded by a ref rather than an empty
@@ -611,21 +678,6 @@ function OrganicCalendarWorkspaceInner({
     updateDraftById,
     platformAccountIds: draftAccountIds,
     timeZone: brandTimeZone,
-    onScheduleFloored: (title, scheduledIso) =>
-      show({
-        title: uiText('that_time_has_passed_36d6575'),
-        description: uiText('title_was_scheduled_for_movedto_instead_so_it_8ef9d2c', {
-          title: title.trim() || uiText('this_post_6b8b299'),
-          movedTo: new Date(scheduledIso).toLocaleString(uiLocale, {
-            weekday: 'short',
-            month: 'short',
-            day: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-          }),
-        }),
-        variant: 'warning',
-      }),
   });
 
   refetchAfterRestoreRef.current = refetchCalendarDrafts;
@@ -643,6 +695,8 @@ function OrganicCalendarWorkspaceInner({
       setIsRetryingDrafts(false);
     }
   }, [refetchCalendarDrafts]);
+
+  refetchAfterRestoreRef.current = refetchCalendarDrafts;
 
   // Server-authoritative freshness: subscribe to Realtime draft writes for this
   // brand so out-of-band agent drafts (chat tools, Stage-2 blueprint worker) hit
@@ -670,32 +724,6 @@ function OrganicCalendarWorkspaceInner({
     }, 150);
     return () => clearTimeout(timer);
   }, [calendarRefetchNonce, refetchCalendarDrafts]);
-
-  const postedContentAccounts = React.useMemo<CalendarPostAccountsByPlatform>(
-    () => ({
-      instagram: postedContentAccountsByPlatform?.instagram ?? [],
-      facebook: postedContentAccountsByPlatform?.facebook ?? [],
-      tiktok: postedContentAccountsByPlatform?.tiktok ?? [],
-      youtube: postedContentAccountsByPlatform?.youtube ?? [],
-      linkedin: postedContentAccountsByPlatform?.linkedin ?? [],
-    }),
-    [postedContentAccountsByPlatform],
-  );
-
-  const {
-    posts: postedContent,
-    isLoading: isLoadingPostedContent,
-    isFetchingExternal: isFetchingPostedContent,
-    error: postedContentError,
-    retry: retryPostedContent,
-    fetchExternalPosts,
-  } = useCalendarPostedContent({
-    brandProfileId,
-    viewMode,
-    weekStart,
-    monthAnchorDate,
-    accountsByPlatform: postedContentAccounts,
-  });
 
   React.useEffect(() => {
     setPersistedWeekStartId(weekStartId);
@@ -788,11 +816,19 @@ function OrganicCalendarWorkspaceInner({
   // the banner and the toolbar's counts honest while a lens is on.
   const showPlanned = useCalendarStore((state) => state.showPlanned);
   const gridDays = React.useMemo(() => {
-    const titleOf = placeholderTitler({
+    const localTitle = placeholderTitler({
       newPost: uiText('newPost'),
       newPlatformPost: (platform) => uiText('newPlatformPost', { platform }),
     });
-    const localizedDays = calendarDays.map((day) =>
+    // A default title reads in the viewer's language and for the post's platforms now, in
+    // whatever language it was created; a title someone typed is shown as typed.
+    const titleOf = (draft: OrganicCalendarDraft) => {
+      const kind = defaultDraftTitleKind(draft.title);
+      if (kind === 'idea') return uiText('contentIdea');
+      if (kind === 'post') return localTitle({ ...draft, title: uiText('newPost') });
+      return draft.title;
+    };
+    const localizedDays = destinationDays.map((day) =>
       localizeCalendarDay(day, uiLocale, uiText('unscheduled_42eee02'), titleOf),
     );
     if (isViewCleared) return localizedDays.map((day) => ({ ...day, slots: [] }));
@@ -801,7 +837,7 @@ function OrganicCalendarWorkspaceInner({
       ...day,
       slots: day.slots.filter((slot) => !slot.contentPlanId),
     }));
-  }, [calendarDays, isViewCleared, showPlanned, uiLocale, uiText]);
+  }, [destinationDays, isViewCleared, showPlanned, uiLocale, uiText]);
   // A published draft and its platform post are one post on the grid, counted once.
   const gridPostedContent = React.useMemo(
     () => postsNotOnCalendar(postedContent, gridDays),
@@ -815,33 +851,19 @@ function OrganicCalendarWorkspaceInner({
     [gridDays, weekStart, uiLocale],
   );
 
-  // Generate proposes a plan for the visible week; nothing is generated until the plan
-  // card is approved, and the run then reports through BulkRunPanel under the toolbar.
-  // The button waits for the drafts fetch: before hydration the week is a one-day scaffold
-  // and a click proposed two slots for a week that holds a sketched placeholder.
-  const calendarPlan = useCalendarPlan();
-  const proposeCalendarPlan = calendarPlan.propose;
-  const handleGeneratePlan = React.useCallback(() => {
-    if (!brandProfileId) return;
-    void proposeCalendarPlan(
-      buildCalendarPlanRequest({
-        brandId: brandProfileId,
-        weekStart,
-        weekDays: visibleWeekDays,
-        activePlatforms,
-        accountIds: draftAccountIds,
-        selectedTrendIds,
-      }),
-    );
-  }, [
-    activePlatforms,
-    brandProfileId,
-    draftAccountIds,
-    proposeCalendarPlan,
-    selectedTrendIds,
-    visibleWeekDays,
-    weekStart,
-  ]);
+  // "Generate plan" first asks which week and which connected accounts, then hands the agent
+  // an editable chat brief. The week opens on what the user is looking at, never one already over.
+  const [planDialogOpen, setPlanDialogOpen] = React.useState(false);
+  const planAnchorDayId = planAnchorDay({
+    focusedDayId,
+    viewMode,
+    weekStartId,
+    monthFirstDayId: formatDayId(
+      new Date(monthAnchorDate.getFullYear(), monthAnchorDate.getMonth(), 1),
+    ),
+  });
+  const planPlaceholders = React.useMemo(() => planPlaceholdersFrom(calendarDays), [calendarDays]);
+  const handleGeneratePlan = React.useCallback(() => setPlanDialogOpen(true), []);
 
   // List VIEW MODEL: the loaded set narrowed to the custom timeframe (null = all).
   // Undated drafts (the "unscheduled" sentinel) bypass the date filter so they are
@@ -889,8 +911,10 @@ function OrganicCalendarWorkspaceInner({
 
   const selectedDraft = React.useMemo(() => {
     if (!selectedId) return null;
-    return drafts.find((draft) => draft.id === selectedId) ?? null;
-  }, [drafts, selectedId]);
+    return (
+      reconciledCards.get(selectedId) ?? drafts.find((draft) => draft.id === selectedId) ?? null
+    );
+  }, [drafts, selectedId, reconciledCards]);
 
   // The panel's mount is driven by selection INTENT, not by the resolved draft
   // object. `drafts` is rebuilt from scratch on every autosave/refetch/realtime
@@ -1093,8 +1117,8 @@ function OrganicCalendarWorkspaceInner({
   // Rows represent either a creation channel or a platform with content worth viewing.
   // Unsupported empty platforms stay out of the matrix so the week remains scan-friendly.
   const plannerPlatforms = React.useMemo(
-    () => buildPlannerPlatforms(activePlatforms, calendarDays, postedContent),
-    [activePlatforms, calendarDays, postedContent],
+    () => buildPlannerPlatforms(activePlatforms, destinationDays, postedContent),
+    [activePlatforms, destinationDays, postedContent],
   );
 
   const schedulableChannels = React.useMemo(
@@ -1144,6 +1168,7 @@ function OrganicCalendarWorkspaceInner({
     }) => {
       const selectedPlatform =
         (isPostPlatform(context?.platform) && context?.platform) ||
+        firstConnectedPlatform(publishAccounts) ||
         activePlatforms.find(isPostPlatform) ||
         'instagram';
 
@@ -1198,7 +1223,15 @@ function OrganicCalendarWorkspaceInner({
       handleSelect(draftId, false);
       return draftId;
     },
-    [activePlatforms, addDraft, draftAccountIds, handleSelect, resolveDefaultCreateDayId, uiText],
+    [
+      activePlatforms,
+      addDraft,
+      draftAccountIds,
+      handleSelect,
+      publishAccounts,
+      resolveDefaultCreateDayId,
+      uiText,
+    ],
   );
 
   // "Create with AI" composer (direction + tagged creatives + trends → durable job).
@@ -1221,11 +1254,16 @@ function OrganicCalendarWorkspaceInner({
       // AI mode opens the composer and tasks a durable single-post agent; manual
       // mode seeds an editable draft from scratch.
       if (mode === 'ai') {
-        const platform = (isPostPlatform(context?.platform) && context?.platform) || 'instagram';
-        const dayId = (context?.dayId ?? resolveDefaultCreateDayId()).slice(0, 10);
-        const scheduledAt = /^\d{4}-\d{2}-\d{2}$/.test(dayId)
-          ? `${dayId}T12:00:00.000Z`
-          : new Date().toISOString();
+        const platform =
+          (isPostPlatform(context?.platform) && context?.platform) ||
+          firstConnectedPlatform(publishAccounts) ||
+          activePlatforms.find(isPostPlatform) ||
+          'instagram';
+        // The day's posting time in the BRAND's zone. `${dayId}T12:00Z` read as 7:00 in Bogotá.
+        const scheduledAt = nextPostingInstant(
+          (context?.dayId ?? resolveDefaultCreateDayId()).slice(0, 10),
+          { nowMs: Date.now(), timeZone: plannerTimeZone },
+        );
         setAiComposer({
           platform: platform as OrganicPlatformKey,
           scheduledAt,
@@ -1242,7 +1280,13 @@ function OrganicCalendarWorkspaceInner({
         format: context?.format,
       });
     },
-    [createQuickDraft, resolveDefaultCreateDayId],
+    [
+      activePlatforms,
+      createQuickDraft,
+      plannerTimeZone,
+      publishAccounts,
+      resolveDefaultCreateDayId,
+    ],
   );
 
   // Month and list menus name the platform `platformKey`; the create flow calls it `platform`.
@@ -1272,20 +1316,6 @@ function OrganicCalendarWorkspaceInner({
   const handleDeleteDraftRequest = React.useCallback(
     (id: string) => requestDraftDeletion([id], bulkDeleteDrafts),
     [bulkDeleteDrafts, requestDraftDeletion],
-  );
-
-  const handleOneShotCreated = React.useCallback(
-    (response: OneShotPostResponse) => {
-      const created = mapOneShotPostResponseToCalendarDraft(response);
-      if (!created) {
-        void refetchCalendarDrafts();
-        return;
-      }
-
-      addDraft(created.dayId, created.draft);
-      handleSelect(created.draft.id, false);
-    },
-    [addDraft, handleSelect, refetchCalendarDrafts],
   );
 
   // One-click "Generate from this trend": open the composer pre-seeded with the
@@ -1320,24 +1350,27 @@ function OrganicCalendarWorkspaceInner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const { handleOpenDraftInAiStudio } = useAiStudioHandoff({
+  useAiStudioApplyOnReturn({
     brandProfileId,
-    weekStartId,
-    selectedDraft,
     updateDraftById,
     setSelectedDraftId,
     isCalendarHydrated,
   });
 
-  // The AI Studio context's value: every draft card reads it, so it must not change per edit.
-  const handleOpenDraftInStudio = React.useCallback(
+  // Every creative action on a draft (open in the studio, enrich, generate media) asks the
+  // Organic chat for a Canvas proposal about that draft; nothing generates from here.
+  const { requestCreativeFor } = useCreativeHandoff({ brandName });
+
+  // The handoff context's value: every draft card reads it, so it must not change per edit.
+  const handleRequestDraftCreative = React.useCallback(
     (draftId: string) => {
       const found = findLoadedDraft(draftId);
-      if (found) handleOpenDraftInAiStudio(found);
+      if (found) requestCreativeFor([found]);
     },
-    [handleOpenDraftInAiStudio],
+    [requestCreativeFor],
   );
 
+  const { unschedule } = useUnscheduleDraft();
   const { approveAndSchedule } = useApproveScheduleDraft();
 
   const handleBulkApprove = React.useCallback(() => {
@@ -1382,49 +1415,8 @@ function OrganicCalendarWorkspaceInner({
     [rescheduleMany, selectedIds, clearAll],
   );
 
-  // Bulk "Generate media" — opt-in Step-3 realization for image/carousel/reel
-  // drafts. Reel and image batches both flow through this single hook so the
-  // in-flight feed registers a backendJobId and server-side cancel works.
-  const {
-    generateDraftMedia,
-    isGenerating: isGeneratingMedia,
-    expandDrafts,
-    stitchDraftReel,
-    stitchingDraftIds,
-  } = useGenerateDraftMedia();
-
-  // Per-card stage CTAs: "Enrich" (Stage-2 blueprint sketch) on a text-only
-  // card, "Generate final media" (Stage-3 realize, format-routed) on a
-  // storyboard-ready card. Both need the persisted backend row.
-  const handleEnrichDraft = React.useCallback(
-    (draftId: string) => {
-      const draft = findLoadedDraft(draftId);
-      if (!brandProfileId || !draft?.backendDraftId) return;
-      void expandDrafts(brandProfileId, [{ feId: draft.id, backendDraftId: draft.backendDraftId }]);
-    },
-    [brandProfileId, expandDrafts],
-  );
-
-  const handleRealizeDraft = React.useCallback(
-    (draftId: string) => {
-      const draft = findLoadedDraft(draftId);
-      if (draft?.mediaSuggestion?.reel?.composition) {
-        handleOpenDraftInAiStudio(draft);
-        return;
-      }
-      const previewRevision = draft?.mediaSuggestion?.previewRevision;
-      if (!brandProfileId || !draft?.backendDraftId || !previewRevision) return;
-      void generateDraftMedia(brandProfileId, [
-        {
-          feId: draft.id,
-          backendDraftId: draft.backendDraftId,
-          format: draft.format ?? '',
-          previewRevision,
-        },
-      ]);
-    },
-    [brandProfileId, generateDraftMedia, handleOpenDraftInAiStudio],
-  );
+  // The render inbox claims a reel whose composition already exists; it generates nothing.
+  const { stitchDraftReel, stitchingDraftIds } = useGenerateDraftMedia();
 
   const handleStitchDraft = React.useCallback(
     (draftId: string) => {
@@ -1448,91 +1440,22 @@ function OrganicCalendarWorkspaceInner({
     [brandProfileId, stitchDraftReel],
   );
 
-  // Selected reel drafts that carry a persisted storyboard and have not yet been
-  // prepared as editable compositions — the eligible set for the gated batch.
-  const reelTargets = React.useMemo(() => {
+  // Bulk "Generate media" asks for ONE Canvas proposal covering the selected drafts that
+  // still have no media of their own (not ready, not user-supplied).
+  const creativeTargets = React.useMemo(() => {
     const selected = new Set(selectedIds);
-    return drafts
-      .filter((d) => selected.has(d.id))
-      .filter((d) => {
-        const reel = d.mediaSuggestion?.reel;
-        const hasStoryboard = Array.isArray(reel?.scenes) && reel.scenes.length > 0;
-        return (
-          isReelFormat(d.format ?? '') &&
-          hasStoryboard &&
-          reel?.generated !== true &&
-          !reel?.composition &&
-          Boolean(d.backendDraftId)
-        );
-      })
-      .filter((d) => Boolean(d.mediaSuggestion?.previewRevision))
-      .map((d) => ({
-        id: d.id,
-        backendDraftId: d.backendDraftId as string,
-        previewRevision: d.mediaSuggestion?.previewRevision as string,
-      }));
+    return drafts.filter((d) => {
+      if (!selected.has(d.id) || !d.backendDraftId) return false;
+      const ms = d.mediaSuggestion?.mediaStatus;
+      return !ms || ms === 'pending' || ms === 'generating';
+    });
   }, [drafts, selectedIds]);
 
-  const confirmReelBatch = React.useCallback(
-    (selected: number) => {
-      const count = Math.min(selected, DEFAULT_REEL_VIDEO_BATCH_MAX);
-      return (
-        typeof window === 'undefined' ||
-        window.confirm(
-          uiText('reelBatchConfirmation', {
-            count,
-            clips: count * 4,
-            hasOverflow: selected > count ? 'yes' : 'no',
-            selected,
-            maximum: DEFAULT_REEL_VIDEO_BATCH_MAX,
-          }),
-        )
-      );
-    },
-    [uiText],
-  );
-
-  const handleGenerateReels = React.useCallback(() => {
-    if (!brandProfileId || !reelTargets.length || !confirmReelBatch(reelTargets.length)) return;
-    void generateDraftMedia(
-      brandProfileId,
-      reelTargets.map((t) => ({
-        feId: t.id,
-        backendDraftId: t.backendDraftId,
-        format: 'reel',
-        previewRevision: t.previewRevision,
-      })),
-    );
-  }, [brandProfileId, reelTargets, generateDraftMedia, confirmReelBatch]);
-
-  const mediaGenerationTargets = React.useMemo(() => {
-    const selected = new Set(selectedIds);
-    return drafts
-      .filter(
-        (d) =>
-          selected.has(d.id) &&
-          Boolean(d.backendDraftId) &&
-          Boolean(d.mediaSuggestion?.previewRevision),
-      )
-      .filter((d) => {
-        // Only include drafts pending media generation (not already ready or user-supplied).
-        const ms = d.mediaSuggestion?.mediaStatus;
-        return !ms || ms === 'pending' || ms === 'generating';
-      })
-      .map((d) => ({
-        feId: d.id,
-        backendDraftId: d.backendDraftId as string,
-        format: d.format ?? '',
-        previewRevision: d.mediaSuggestion?.previewRevision as string,
-      }));
-  }, [drafts, selectedIds]);
-
-  const handleBulkGenerateMedia = React.useCallback(() => {
-    if (!brandProfileId || mediaGenerationTargets.length === 0) return;
-    const videoCount = mediaGenerationTargets.filter((d) => isReelFormat(d.format)).length;
-    if (videoCount > DEFAULT_REEL_VIDEO_BATCH_MAX && !confirmReelBatch(videoCount)) return;
-    void generateDraftMedia(brandProfileId, mediaGenerationTargets);
-  }, [brandProfileId, mediaGenerationTargets, generateDraftMedia, confirmReelBatch]);
+  const handleBulkRequestCreative = React.useCallback(() => {
+    if (creativeTargets.length === 0) return;
+    requestCreativeFor(creativeTargets);
+    clearAll();
+  }, [clearAll, creativeTargets, requestCreativeFor]);
 
   // Bulk "Attach creative…" — open a library picker once, apply the selection to
   // all selected drafts. The picker's onAttach gives us a resolved PublishingAsset[]
@@ -1623,13 +1546,13 @@ function OrganicCalendarWorkspaceInner({
         {
           todayId: brandTodayId,
           attentionDays: gridDays,
-          allDays: calendarDays,
+          allDays: destinationDays,
           postedContent,
           platforms: plannerPlatforms,
         },
         uiText,
       ),
-    [brandTodayId, calendarDays, gridDays, plannerPlatforms, postedContent, uiText],
+    [brandTodayId, destinationDays, gridDays, plannerPlatforms, postedContent, uiText],
   );
 
   // Hiding is reversible and the toast is where that promise is kept.
@@ -1677,7 +1600,9 @@ function OrganicCalendarWorkspaceInner({
     handleGoDraft();
   }, [closePreview, handleGoDraft]);
 
-  const previewLabel = previewPost ? 'Published post preview' : 'Draft preview';
+  const previewLabel = previewPost
+    ? uiText('published_post_preview_67bae87')
+    : uiText('draft_preview_91b829a');
   const previewWhen =
     previewDraft?.dateLabel || (previewPost ? formatPostedWhen(previewPost.post, uiLocale) : '');
   const previewContent = isPreviewOpen ? (
@@ -1725,11 +1650,19 @@ function OrganicCalendarWorkspaceInner({
             type="button"
             size="xs"
             variant="outline"
+            // Keeping a post nobody has written yet keeps it as an idea for that day: an
+            // explicit placeholder, saved as such, never a blank "New Instagram post".
             onClick={() =>
-              updateDraftById(previewDraft.id, (draft) => ({
-                ...draft,
-                untouchedQuickDraft: undefined,
-              }))
+              updateDraftById(previewDraft.id, (draft) =>
+                isBlankManualDraft(draft)
+                  ? {
+                      ...draft,
+                      untouchedQuickDraft: undefined,
+                      status: 'placeholder',
+                      title: uiText('contentIdea'),
+                    }
+                  : { ...draft, untouchedQuickDraft: undefined },
+              )
             }
           >
             {uiText('save_post_idea_80dcded')}
@@ -1760,6 +1693,7 @@ function OrganicCalendarWorkspaceInner({
         ) : previewDraft ? (
           <OrganicDraftPreview
             draft={previewDraft}
+            frameRequest={frameRequest?.id === previewDraft.id ? frameRequest : null}
             brandName={brandName}
             brandProfileId={brandProfileId}
             brandTimeZone={brandTimeZone}
@@ -1809,7 +1743,7 @@ function OrganicCalendarWorkspaceInner({
   const showDock = viewMode !== 'month';
 
   return (
-    <AiStudioHandoffProvider onOpen={brandProfileId ? handleOpenDraftInStudio : null}>
+    <AiStudioHandoffProvider onOpen={brandProfileId ? handleRequestDraftCreative : null}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: planner root is a keyboard-shortcut surface for the whole grid (delete/select), not a single control */}
       <div
         ref={plannerRootRef}
@@ -1867,7 +1801,7 @@ function OrganicCalendarWorkspaceInner({
                     onGeneratePlan={
                       brandProfileId && isCalendarHydrated ? handleGeneratePlan : undefined
                     }
-                    isProposingPlan={calendarPlan.state.phase === 'proposing'}
+                    isProposingPlan={false}
                     onOpenTrends={() => setTrendsDrawerOpen(true)}
                     onCreatePost={(options) =>
                       handleGoDraft({
@@ -1922,13 +1856,6 @@ function OrganicCalendarWorkspaceInner({
                       </Button>
                     </div>
                   ) : null}
-                  {brandProfileId ? (
-                    <CalendarPlanCard
-                      state={calendarPlan.state}
-                      brandId={brandProfileId}
-                      onDecide={calendarPlan.decide}
-                    />
-                  ) : null}
                 </div>
 
                 {/* One local Suspense boundary and one keyed crossfade with NO exit.
@@ -1974,15 +1901,19 @@ function OrganicCalendarWorkspaceInner({
                             onToday={handleToday}
                             onNextWeek={handleNextWeek}
                             isLoadingPostedContent={isLoadingPostedContent}
-                            postedContentError={postedContentError}
+                            postedContentError={
+                              postedContentError === POSTED_CONTENT_LOAD_ERROR
+                                ? uiText('unable_to_load_posted_content_acce70c')
+                                : postedContentError
+                            }
                             onRetryPostedContent={retryPostedContent}
                             onCreatePost={handleGoDraft}
                             onSelectDraft={handleSelectDraft}
                             onToggleSelection={handleToggleDraftSelection}
                             onRegenerate={handleRegenerate}
                             onClearFailure={handleClearFailure}
-                            onEnrich={handleEnrichDraft}
-                            onRealize={handleRealizeDraft}
+                            onEnrich={handleRequestDraftCreative}
+                            onRealize={handleRequestDraftCreative}
                             onStitch={handleStitchDraft}
                             onNativeDrop={handleNativeDrop}
                             onSelectPost={handleSelectPost}
@@ -2008,12 +1939,17 @@ function OrganicCalendarWorkspaceInner({
                           onNextMonth={handleNextMonth}
                           onToday={handleMonthToday}
                           onRegenerate={handleRegenerate}
+                          onCancelSchedule={unschedule}
                           onDeleteDraft={handleDeleteDraftRequest}
                           brandName={brandName}
                         />
                       ) : (
                         <OrganicListView
                           days={listDays}
+                          postedContent={postedContent}
+                          selectedPostId={selectedPostId}
+                          onSelectPost={handleSelectPost}
+                          brandName={brandName}
                           platforms={plannerPlatforms}
                           selectedDraftId={selectedId}
                           selectedDraftIds={selectedIds}
@@ -2067,12 +2003,24 @@ function OrganicCalendarWorkspaceInner({
                     brandProfileId={brandProfileId}
                     platform={aiComposer.platform}
                     scheduledAt={aiComposer.scheduledAt}
+                    timeZone={plannerTimeZone}
                     trends={resolvedTrends}
                     platformAccountIds={draftAccountIds}
                     initialTrendIds={aiComposer.seedTrendIds}
-                    onCreated={handleOneShotCreated}
                   />
                 )}
+                {brandProfileId && planDialogOpen ? (
+                  <CalendarPlanDialog
+                    open
+                    onOpenChange={setPlanDialogOpen}
+                    brandId={brandProfileId}
+                    timeZone={plannerTimeZone}
+                    anchorDayId={planAnchorDayId}
+                    plannerAccountIds={draftAccountIds}
+                    placeholders={planPlaceholders}
+                    selectedTrendIds={selectedTrendIds}
+                  />
+                ) : null}
               </section>
             }
           />
@@ -2099,18 +2047,12 @@ function OrganicCalendarWorkspaceInner({
           onDelete={handleBulkDelete}
           onMove={handleBulkMove}
           onApprove={handleBulkApprove}
-          reelCount={reelTargets.length}
-          onGenerateReels={brandProfileId ? handleGenerateReels : undefined}
-          isGeneratingReels={isGeneratingMedia}
           onAttachCreative={
             brandProfileId && attachTargetDraftIds.length > 0 ? handleBulkAttachCreative : undefined
           }
           onGenerateMedia={
-            brandProfileId && mediaGenerationTargets.length > 0
-              ? handleBulkGenerateMedia
-              : undefined
+            brandProfileId && creativeTargets.length > 0 ? handleBulkRequestCreative : undefined
           }
-          isGeneratingMedia={isGeneratingMedia}
         />
         {/* Bulk attach creative — one picker selection applied to all selected drafts. */}
         {brandProfileId && (

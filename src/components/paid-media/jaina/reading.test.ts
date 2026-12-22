@@ -3,6 +3,7 @@ import {
   explicitSeverity,
   fallsAreGood,
   JAINA_ANSWER_PROSE,
+  JAINA_BODY_PROSE,
   JAINA_EVIDENCE_PROSE,
   JAINA_TABLE,
   JAINA_TYPE,
@@ -157,8 +158,8 @@ describe("JAINA_ANSWER_PROSE — the answer is not 'nobody judged this'", () => 
   it('sets the answer in reading ink at the answer step of the scale', () => {
     expect(JAINA_ANSWER_PROSE).toContain('text-foreground');
     expect(JAINA_ANSWER_PROSE).toContain(JAINA_TYPE.answer);
-    expect(JAINA_ANSWER_PROSE).toContain('text-xl');
-    expect(JAINA_ANSWER_PROSE).toContain('font-medium');
+    expect(JAINA_ANSWER_PROSE).toContain('text-[17px]');
+    expect(JAINA_ANSWER_PROSE).toContain('font-semibold');
     // The regression it exists to prevent: the report path set the executive summary in
     // muted ink, which by this module's own law means nobody judged it.
     expect(JAINA_ANSWER_PROSE).not.toContain('text-muted-foreground');
@@ -174,9 +175,24 @@ describe("JAINA_ANSWER_PROSE — the answer is not 'nobody judged this'", () => 
   });
 });
 
+describe('JAINA_BODY_PROSE — everything after the lead sentence, and a plain chat turn', () => {
+  it('is body size in reading ink, never the lead step', () => {
+    expect(JAINA_BODY_PROSE).toContain(JAINA_TYPE.body);
+    expect(JAINA_BODY_PROSE).toContain('text-foreground');
+    expect(JAINA_BODY_PROSE).not.toContain('text-[17px]');
+    expect(JAINA_BODY_PROSE).not.toContain('font-semibold');
+    expect(JAINA_BODY_PROSE).not.toContain('text-muted-foreground');
+  });
+
+  it('drops a markdown table to table size with tabular digits', () => {
+    expect(JAINA_BODY_PROSE).toContain('[&_table]:text-sm');
+    expect(JAINA_BODY_PROSE).toContain('tabular-nums');
+  });
+});
+
 describe('JAINA_TYPE — one scale, five sizes, nothing under 12px', () => {
-  it('pins each step: answer 20/500, figure 16 mono/600, body 15, table 14, label 12/600 caps', () => {
-    expect(JAINA_TYPE.answer).toBe('text-xl font-medium leading-snug text-foreground');
+  it('pins each step: answer 17/600, figure 16 mono/600, body 15, table 14, label 12/600 caps', () => {
+    expect(JAINA_TYPE.answer).toBe('text-[17px] font-semibold leading-snug text-foreground');
     expect(JAINA_TYPE.figure).toBe('font-mono text-base font-semibold tabular-nums');
     expect(JAINA_TYPE.body).toBe('text-md leading-6');
     expect(JAINA_TYPE.table).toBe('text-sm');

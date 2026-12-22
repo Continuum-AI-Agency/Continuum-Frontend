@@ -1,5 +1,6 @@
 'use client';
 
+import type { VideoEditorOpOutput } from '@continuum/contracts';
 import {
   type EditorGenerationKind,
   type EditorTake,
@@ -8,7 +9,7 @@ import {
 } from '@continuum/contracts';
 import { ArrowLeft, Check, ImageIcon, Loader2, Scissors, Sparkles, Waves } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,11 +27,14 @@ import { listAssetVersions } from '@/lib/library/versions';
 import { cn } from '@/lib/utils';
 import type { TimelineInputSource } from '../../types';
 import { buildBeatMarkers } from '../../utils/audio/beatAnalysis';
-import { EditorAgentPanel } from './EditorAgentPanel';
 import { EditorProjectV2Assembly } from './EditorProjectV2Assembly';
 import { type EditorCommandDraft, exactVersionPreviewUrl } from './editorProjectV2AssemblyModel';
 import { EditWorkspace } from './workspace/EditWorkspace';
 import { type EditorProjectController, useEditorProject } from './workspace/useEditorProject';
+
+const EditorAgentPanel = lazy(async () => ({
+  default: (await import('./EditorAgentPanel')).EditorAgentPanel,
+}));
 
 const STAGES = [
   { id: 'style', label: 'Style' },
@@ -113,11 +117,17 @@ export function VideoStudioWorkspace({
   brandId,
   origin,
   view,
+  inPane = false,
+  onClose,
+  onUseOutput,
 }: {
   projectId: string;
   brandId: string;
   origin: 'canvas' | 'library';
   view?: 'assembly' | 'motion';
+  inPane?: boolean;
+  onClose?: () => void;
+  onUseOutput?: (status: VideoEditorOpOutput<'export_status'>) => Promise<void>;
 }) {
   const translateUi = useUiTranslations('studio');
 
@@ -131,6 +141,11 @@ export function VideoStudioWorkspace({
       <div className="flex h-[var(--app-content-h)] items-center justify-center text-xs text-muted-foreground">
         <Loader2 className="mr-2 size-4 animate-spin" />{' '}
         {translateUi('opening_the_editor_cc472a43')}
+        {onClose ? (
+          <Button variant="ghost" onClick={onClose}>
+            {translateUi('canvas_3824a9f4')}
+          </Button>
+        ) : null}
       </div>
     );
   }
@@ -138,35 +153,44 @@ export function VideoStudioWorkspace({
   const productionAvailable = project.production.shots.length > 0 || view === 'motion';
   return mode === 'production' && productionAvailable ? (
     <ProductionStages
+      inPane={inPane}
       controller={loaded}
       brandId={brandId}
       origin={origin}
       view={view}
+      onClose={onClose}
       onOpenEdit={() => setMode('edit')}
     />
   ) : (
     <EditWorkspace
+      inPane={inPane}
       controller={loaded}
       brandId={brandId}
       origin={origin}
       productionAvailable={productionAvailable}
+      onClose={onClose}
+      onUseOutput={onUseOutput}
       onOpenProduction={() => setMode('production')}
     />
   );
 }
 
 function ProductionStages({
+  inPane,
   controller,
   brandId,
   origin,
   view,
   onOpenEdit,
+  onClose,
 }: {
   controller: LoadedController;
+  inPane: boolean;
   brandId: string;
   origin: 'canvas' | 'library';
   view?: 'assembly' | 'motion';
   onOpenEdit: () => void;
+  onClose?: () => void;
 }) {
   const uiErrorText = useUiErrorMessage();
 
@@ -432,7 +456,7 @@ function ProductionStages({
 
   return (
     <div className="flex h-[var(--app-content-h)] min-h-[600px] w-full flex-col overflow-hidden bg-background">
-      <header className="flex flex-row items-center justify-between border-b border-border/60 px-5 py-4 text-left">
+      <header className="flex flex-row flex-wrap items-center justify-between gap-1 border-b border-border/60 px-5 py-4 text-left">
         <div>
           <h1 className="text-sm font-semibold tracking-tight">{project.title}</h1>
           <p className="text-xs text-muted-foreground">
@@ -444,24 +468,32 @@ function ProductionStages({
           <Button variant="outline" size="sm" className="gap-1.5" onClick={onOpenEdit}>
             <Scissors className="size-3.5" /> {translateUi('edit_464c4ffd')}
           </Button>
-          <Button
-            size="sm"
-            variant={agentOpen ? 'secondary' : 'outline'}
-            onClick={() => setAgentOpen((open) => !open)}
-            aria-expanded={agentOpen}
-            aria-controls="video-editor-agent"
-          >
-            <Sparkles className="size-3.5" /> {translateUi('agent_11b39c93')}
-          </Button>
-          <Link
-            href={origin === 'library' ? '/library' : '/ai-studio'}
-            className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'gap-1.5')}
-          >
-            <ArrowLeft className="size-3.5" /> {translateUi('back_to_cd9182ce')}{' '}
-            {origin === 'library'
-              ? translateUi('library_dc20b3d5')
-              : translateUi('canvas_3824a9f4')}
-          </Link>
+          {!inPane && (
+            <Button
+              size="sm"
+              variant={agentOpen ? 'secondary' : 'outline'}
+              onClick={() => setAgentOpen((open) => !open)}
+              aria-expanded={agentOpen}
+              aria-controls="video-editor-agent"
+            >
+              <Sparkles className="size-3.5" /> {translateUi('agent_11b39c93')}
+            </Button>
+          )}
+          {onClose ? (
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              <ArrowLeft className="size-3.5" /> {translateUi('canvas_3824a9f4')}
+            </Button>
+          ) : (
+            <Link
+              href={origin === 'library' ? '/library' : '/ai-studio'}
+              className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'gap-1.5')}
+            >
+              <ArrowLeft className="size-3.5" /> {translateUi('back_to_cd9182ce')}{' '}
+              {origin === 'library'
+                ? translateUi('library_dc20b3d5')
+                : translateUi('canvas_3824a9f4')}
+            </Link>
+          )}
         </div>
       </header>
 
@@ -824,14 +856,16 @@ function ProductionStages({
             />
           ) : null}
         </main>
-        {agentOpen ? (
+        {!inPane && agentOpen ? (
           <div id="video-editor-agent" className="h-72 shrink-0 md:h-auto">
-            <EditorAgentPanel
-              projectId={projectId}
-              onApplied={async () => {
-                await refresh();
-              }}
-            />
+            <Suspense fallback={<Loader2 className="size-4 animate-spin" />}>
+              <EditorAgentPanel
+                projectId={projectId}
+                onApplied={async () => {
+                  await refresh();
+                }}
+              />
+            </Suspense>
           </div>
         ) : null}
       </div>

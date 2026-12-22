@@ -2794,86 +2794,6 @@ export type Database = {
         }
         Relationships: []
       }
-      pinterest_ad_accounts: {
-        Row: {
-          ad_account_id: string
-          brand_integration_id: string
-          country: string | null
-          created_at: string
-          currency: string | null
-          id: string
-          name: string | null
-          owner_username: string | null
-          raw_profile: NonNullable<Json>
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          ad_account_id: string
-          brand_integration_id: string
-          country?: string | null
-          created_at?: string
-          currency?: string | null
-          id?: string
-          name?: string | null
-          owner_username?: string | null
-          raw_profile?: NonNullable<Json>
-          updated_at?: string
-        }
-        Update: {
-          ad_account_id?: string
-          brand_integration_id?: string
-          country?: string | null
-          created_at?: string
-          currency?: string | null
-          id?: string
-          name?: string | null
-          owner_username?: string | null
-          raw_profile?: NonNullable<Json>
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      pinterest_boards: {
-        Row: {
-          board_id: string
-          brand_integration_id: string
-          created_at: string
-          id: string
-          image_url: string | null
-          name: string | null
-          owner_username: string | null
-          privacy: string | null
-          raw_profile: NonNullable<Json>
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          board_id: string
-          brand_integration_id: string
-          created_at?: string
-          id?: string
-          image_url?: string | null
-          name?: string | null
-          owner_username?: string | null
-          privacy?: string | null
-          raw_profile?: NonNullable<Json>
-          updated_at?: string
-        }
-        Update: {
-          board_id?: string
-          brand_integration_id?: string
-          created_at?: string
-          id?: string
-          image_url?: string | null
-          name?: string | null
-          owner_username?: string | null
-          privacy?: string | null
-          raw_profile?: NonNullable<Json>
-          updated_at?: string
-        }
-        Relationships: []
-      }
       tiktok_advertisers: {
         Row: {
           advertiser_id: string
@@ -3166,37 +3086,6 @@ export type Database = {
           email?: string
           is_admin?: boolean
           name?: string | null
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      agent_sessions: {
-        Row: {
-          app_name: string
-          created_at: string
-          events: NonNullable<Json>
-          session_id: string
-          state: NonNullable<Json>
-          updated_at: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          app_name: string
-          created_at?: string
-          events?: NonNullable<Json>
-          session_id: string
-          state?: NonNullable<Json>
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          app_name?: string
-          created_at?: string
-          events?: NonNullable<Json>
-          session_id?: string
-          state?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -8510,6 +8399,78 @@ export type Database = {
           },
         ]
       }
+      integration_connect_attempts: {
+        Row: {
+          brand_id: string | null
+          error_reason: string | null
+          finished_at: string | null
+          id: string
+          integration_id: string | null
+          mode: string | null
+          outcome: string | null
+          provider: string
+          started_at: string
+          state_hash: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id?: string | null
+          error_reason?: string | null
+          finished_at?: string | null
+          id?: string
+          integration_id?: string | null
+          mode?: string | null
+          outcome?: string | null
+          provider: string
+          started_at?: string
+          state_hash: string
+          user_id?: string | null
+        }
+        Update: {
+          brand_id?: string | null
+          error_reason?: string | null
+          finished_at?: string | null
+          id?: string
+          integration_id?: string | null
+          mode?: string | null
+          outcome?: string | null
+          provider?: string
+          started_at?: string
+          state_hash?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "integration_connect_attempts_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_account_directory"
+            referencedColumns: ["brand_id"]
+          },
+          {
+            foreignKeyName: "integration_connect_attempts_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "integration_connect_attempts_integration_id_fkey"
+            columns: ["integration_id"]
+            isOneToOne: false
+            referencedRelation: "brand_account_directory"
+            referencedColumns: ["provider_integration_id"]
+          },
+          {
+            foreignKeyName: "integration_connect_attempts_integration_id_fkey"
+            columns: ["integration_id"]
+            isOneToOne: false
+            referencedRelation: "user_integrations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invites: {
         Row: {
           accepted_at: string | null
@@ -9296,6 +9257,201 @@ export type Database = {
           },
         ]
       }
+      ops_signal_deliveries: {
+        Row: {
+          attempt: number
+          candidate_id: string | null
+          created: boolean | null
+          error: string | null
+          finished_at: string | null
+          id: string
+          idempotency_key: string
+          mapping: string | null
+          outcome: string | null
+          phase: string
+          reconcile: boolean
+          request: NonNullable<Json>
+          response: Json | null
+          signal_id: string
+          started_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt: number
+          candidate_id?: string | null
+          created?: boolean | null
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          idempotency_key: string
+          mapping?: string | null
+          outcome?: string | null
+          phase: string
+          reconcile?: boolean
+          request: NonNullable<Json>
+          response?: Json | null
+          signal_id: string
+          started_at?: string
+        }
+        Update: {
+          attempt?: number
+          candidate_id?: string | null
+          created?: boolean | null
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          idempotency_key?: string
+          mapping?: string | null
+          outcome?: string | null
+          phase?: string
+          reconcile?: boolean
+          request?: NonNullable<Json>
+          response?: Json | null
+          signal_id?: string
+          started_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ops_signal_deliveries_signal_id_fkey"
+            columns: ["signal_id"]
+            isOneToOne: false
+            referencedRelation: "ops_signals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ops_signal_runs: {
+        Row: {
+          counts: Json | null
+          finished_at: string | null
+          id: string
+          lease_expires_at: string
+          outcome: string
+          owner: string
+          scan: Json | null
+          started_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          counts?: Json | null
+          finished_at?: string | null
+          id?: string
+          lease_expires_at: string
+          outcome?: string
+          owner: string
+          scan?: Json | null
+          started_at?: string
+        }
+        Update: {
+          counts?: Json | null
+          finished_at?: string | null
+          id?: string
+          lease_expires_at?: string
+          outcome?: string
+          owner?: string
+          scan?: Json | null
+          started_at?: string
+        }
+        Relationships: []
+      }
+      ops_signals: {
+        Row: {
+          brand_id: string
+          cp_error: string | null
+          cp_mapping: string | null
+          cp_open_candidate_id: string | null
+          cp_resolved_candidate_id: string | null
+          created_at: string
+          delivery_lease_owner: string | null
+          delivery_lease_until: string | null
+          detected_at: string
+          evidence_url: string
+          first_seen_at: string
+          hold_reason: string | null
+          id: string
+          open_delivery: string
+          previous_episode_id: string | null
+          resolve_delivery: string | null
+          resolve_reason: string | null
+          resolved_at: string | null
+          signal_type: string
+          status: string
+          updated_at: string
+          value: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id: string
+          cp_error?: string | null
+          cp_mapping?: string | null
+          cp_open_candidate_id?: string | null
+          cp_resolved_candidate_id?: string | null
+          created_at?: string
+          delivery_lease_owner?: string | null
+          delivery_lease_until?: string | null
+          detected_at?: string
+          evidence_url: string
+          first_seen_at?: string
+          hold_reason?: string | null
+          id?: string
+          open_delivery?: string
+          previous_episode_id?: string | null
+          resolve_delivery?: string | null
+          resolve_reason?: string | null
+          resolved_at?: string | null
+          signal_type: string
+          status?: string
+          updated_at?: string
+          value?: NonNullable<Json>
+        }
+        Update: {
+          brand_id?: string
+          cp_error?: string | null
+          cp_mapping?: string | null
+          cp_open_candidate_id?: string | null
+          cp_resolved_candidate_id?: string | null
+          created_at?: string
+          delivery_lease_owner?: string | null
+          delivery_lease_until?: string | null
+          detected_at?: string
+          evidence_url?: string
+          first_seen_at?: string
+          hold_reason?: string | null
+          id?: string
+          open_delivery?: string
+          previous_episode_id?: string | null
+          resolve_delivery?: string | null
+          resolve_reason?: string | null
+          resolved_at?: string | null
+          signal_type?: string
+          status?: string
+          updated_at?: string
+          value?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ops_signals_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_account_directory"
+            referencedColumns: ["brand_id"]
+          },
+          {
+            foreignKeyName: "ops_signals_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ops_signals_previous_episode_id_fkey"
+            columns: ["previous_episode_id"]
+            isOneToOne: false
+            referencedRelation: "ops_signals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organic_warm_failures: {
         Row: {
           brand_id: string
@@ -9436,150 +9592,6 @@ export type Database = {
           },
           {
             foreignKeyName: "paid_media_campaign_indexes_brand_id_fkey"
-            columns: ["brand_id"]
-            isOneToOne: false
-            referencedRelation: "brand_profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      paid_media_campaign_insights: {
-        Row: {
-          ad_account_id: string
-          brand_id: string
-          campaign_id: string | null
-          campaign_name: string | null
-          created_at: string
-          evidence: NonNullable<Json>
-          fingerprint: string | null
-          id: string
-          primary_metric: string
-          recommendation: string | null
-          scope: string
-          severity: string
-          snapshot_id: string
-          source: string
-          status: string
-          summary: string
-          title: string
-        }
-        ComputedFields: never
-        Insert: {
-          ad_account_id: string
-          brand_id: string
-          campaign_id?: string | null
-          campaign_name?: string | null
-          created_at?: string
-          evidence: NonNullable<Json>
-          fingerprint?: never
-          id?: string
-          primary_metric: string
-          recommendation?: string | null
-          scope: string
-          severity: string
-          snapshot_id: string
-          source: string
-          status: string
-          summary: string
-          title: string
-        }
-        Update: {
-          ad_account_id?: string
-          brand_id?: string
-          campaign_id?: string | null
-          campaign_name?: string | null
-          created_at?: string
-          evidence?: NonNullable<Json>
-          fingerprint?: never
-          id?: string
-          primary_metric?: string
-          recommendation?: string | null
-          scope?: string
-          severity?: string
-          snapshot_id?: string
-          source?: string
-          status?: string
-          summary?: string
-          title?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "paid_media_campaign_insights_brand_id_fkey"
-            columns: ["brand_id"]
-            isOneToOne: false
-            referencedRelation: "brand_account_directory"
-            referencedColumns: ["brand_id"]
-          },
-          {
-            foreignKeyName: "paid_media_campaign_insights_brand_id_fkey"
-            columns: ["brand_id"]
-            isOneToOne: false
-            referencedRelation: "brand_profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "paid_media_campaign_insights_snapshot_id_fkey"
-            columns: ["snapshot_id"]
-            isOneToOne: false
-            referencedRelation: "paid_media_insight_snapshots"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      paid_media_insight_snapshots: {
-        Row: {
-          ad_account_id: string
-          brand_id: string
-          computed_at: string
-          computed_by: string | null
-          id: string
-          insight_count: number
-          peer_set_size: number
-          platform: string
-          range_preset: string
-          range_since: string | null
-          range_until: string | null
-          source: string
-        }
-        ComputedFields: never
-        Insert: {
-          ad_account_id: string
-          brand_id: string
-          computed_at?: string
-          computed_by?: string | null
-          id?: string
-          insight_count: number
-          peer_set_size: number
-          platform?: string
-          range_preset: string
-          range_since?: string | null
-          range_until?: string | null
-          source?: string
-        }
-        Update: {
-          ad_account_id?: string
-          brand_id?: string
-          computed_at?: string
-          computed_by?: string | null
-          id?: string
-          insight_count?: number
-          peer_set_size?: number
-          platform?: string
-          range_preset?: string
-          range_since?: string | null
-          range_until?: string | null
-          source?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "paid_media_insight_snapshots_brand_id_fkey"
-            columns: ["brand_id"]
-            isOneToOne: false
-            referencedRelation: "brand_account_directory"
-            referencedColumns: ["brand_id"]
-          },
-          {
-            foreignKeyName: "paid_media_insight_snapshots_brand_id_fkey"
             columns: ["brand_id"]
             isOneToOne: false
             referencedRelation: "brand_profiles"
@@ -12799,37 +12811,6 @@ export type Database = {
           },
         ]
       }
-      organic_whatsapp_brands: {
-        Row: {
-          brand_id: string | null
-          created_at: string | null
-          display_name: string | null
-          id: string | null
-          updated_at: string | null
-          user_id: string | null
-          wa_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          brand_id?: string | null
-          created_at?: string | null
-          display_name?: string | null
-          id?: string | null
-          updated_at?: string | null
-          user_id?: string | null
-          wa_id?: string | null
-        }
-        Update: {
-          brand_id?: string | null
-          created_at?: string | null
-          display_name?: string | null
-          id?: string | null
-          updated_at?: string | null
-          user_id?: string | null
-          wa_id?: string | null
-        }
-        Relationships: []
-      }
       paid_media_ad_objects: {
         Row: {
           brand_id: string | null
@@ -13028,94 +13009,6 @@ export type Database = {
           },
           {
             foreignKeyName: "paid_media_product_ad_activity_product_id_fkey"
-            columns: ["product_id"]
-            isOneToOne: false
-            referencedRelation: "paid_media_catalog_products"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      paid_media_product_catalog_links: {
-        Row: {
-          active_from: string | null
-          active_to: string | null
-          ad_object_id: string | null
-          brand_id: string | null
-          catalog_id: string | null
-          created_at: string | null
-          first_seen_at: string | null
-          id: string | null
-          is_active: boolean | null
-          last_seen_at: string | null
-          product_id: string | null
-          source: string | null
-          sync_job_id: string | null
-          updated_at: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          active_from?: string | null
-          active_to?: string | null
-          ad_object_id?: string | null
-          brand_id?: string | null
-          catalog_id?: string | null
-          created_at?: string | null
-          first_seen_at?: string | null
-          id?: string | null
-          is_active?: boolean | null
-          last_seen_at?: string | null
-          product_id?: string | null
-          source?: string | null
-          sync_job_id?: string | null
-          updated_at?: string | null
-        }
-        Update: {
-          active_from?: string | null
-          active_to?: string | null
-          ad_object_id?: string | null
-          brand_id?: string | null
-          catalog_id?: string | null
-          created_at?: string | null
-          first_seen_at?: string | null
-          id?: string | null
-          is_active?: boolean | null
-          last_seen_at?: string | null
-          product_id?: string | null
-          source?: string | null
-          sync_job_id?: string | null
-          updated_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "paid_media_product_catalog_links_ad_object_id_fkey"
-            columns: ["ad_object_id"]
-            isOneToOne: false
-            referencedRelation: "paid_media_ad_objects"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "paid_media_product_catalog_links_brand_id_fkey"
-            columns: ["brand_id"]
-            isOneToOne: false
-            referencedRelation: "brand_account_directory"
-            referencedColumns: ["brand_id"]
-          },
-          {
-            foreignKeyName: "paid_media_product_catalog_links_brand_id_fkey"
-            columns: ["brand_id"]
-            isOneToOne: false
-            referencedRelation: "brand_profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "paid_media_product_catalog_links_catalog_id_fkey"
-            columns: ["catalog_id"]
-            isOneToOne: false
-            referencedRelation: "paid_media_product_catalogs"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "paid_media_product_catalog_links_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "paid_media_catalog_products"
@@ -14243,48 +14136,11 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      get_latest_paid_media_insights: {
-        Args: { p_ad_account_id: string; p_brand_id: string; p_limit?: number }
-        Returns: {
-          ad_account_id: string
-          brand_id: string
-          campaign_id: string | null
-          campaign_name: string | null
-          created_at: string
-          evidence: NonNullable<Json>
-          fingerprint: string | null
-          id: string
-          primary_metric: string
-          recommendation: string | null
-          scope: string
-          severity: string
-          snapshot_id: string
-          source: string
-          status: string
-          summary: string
-          title: string
-        }[]
-        SetofOptions: {
-          from: "*"
-          to: "paid_media_campaign_insights"
-          isOneToOne: false
-          isSetofReturn: true
-        }
-      }
       get_media_insight_streak: {
         Args: {
           p_account_id: string
           p_brand_id: string
           p_channel?: string
-          p_fingerprint: string
-          p_lookback_days?: number
-        }
-        Returns: number
-      }
-      get_paid_media_insight_streak: {
-        Args: {
-          p_ad_account_id: string
-          p_brand_id: string
           p_fingerprint: string
           p_lookback_days?: number
         }
@@ -14461,6 +14317,65 @@ export type Database = {
           p_version_id: string
         }
         Returns: Json
+      }
+      ops_signals_brands: {
+        Args: { p_brand_ids: string[] }
+        Returns: {
+          active: boolean
+          brand_id: string
+          brand_name: string
+          created_at: string
+          internal: boolean
+        }[]
+      }
+      ops_signals_claim_delivery: {
+        Args: { p_lease_seconds?: number; p_owner: string; p_signal_id: string }
+        Returns: {
+          brand_id: string
+          cp_error: string | null
+          cp_mapping: string | null
+          cp_open_candidate_id: string | null
+          cp_resolved_candidate_id: string | null
+          created_at: string
+          delivery_lease_owner: string | null
+          delivery_lease_until: string | null
+          detected_at: string
+          evidence_url: string
+          first_seen_at: string
+          hold_reason: string | null
+          id: string
+          open_delivery: string
+          previous_episode_id: string | null
+          resolve_delivery: string | null
+          resolve_reason: string | null
+          resolved_at: string | null
+          signal_type: string
+          status: string
+          updated_at: string
+          value: NonNullable<Json>
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "ops_signals"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      ops_signals_claim_run: {
+        Args: {
+          p_lease_seconds?: number
+          p_min_interval_seconds?: number
+          p_owner: string
+        }
+        Returns: string
+      }
+      ops_signals_scan: {
+        Args: { p_brand_id?: string; p_now?: string; p_signal: string }
+        Returns: {
+          brand_id: string
+          brand_name: string
+          value: Json
+        }[]
       }
       publish_automation_workflow: {
         Args: {
@@ -17221,39 +17136,6 @@ export type Database = {
           },
         ]
       }
-      google_ad_account_access: {
-        Row: {
-          account_id: string | null
-          created_at: string | null
-          google_ads_id: string | null
-          id: string
-          updated_at: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          account_id?: string | null
-          created_at?: string | null
-          google_ads_id?: string | null
-          id?: string
-          updated_at?: string | null
-        }
-        Update: {
-          account_id?: string | null
-          created_at?: string | null
-          google_ads_id?: string | null
-          id?: string
-          updated_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "google_ad_account_access_account_id_fkey"
-            columns: ["account_id"]
-            isOneToOne: false
-            referencedRelation: "google_ad_accounts"
-            referencedColumns: ["account_id"]
-          },
-        ]
-      }
       google_ad_accounts: {
         Row: {
           account_id: string
@@ -17542,61 +17424,6 @@ export type Database = {
         }
         Relationships: []
       }
-      youtube_channel_access: {
-        Row: {
-          channel_id: string | null
-          created_at: string | null
-          id: string
-          updated_at: string | null
-          youtube_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          channel_id?: string | null
-          created_at?: string | null
-          id?: string
-          updated_at?: string | null
-          youtube_id?: string | null
-        }
-        Update: {
-          channel_id?: string | null
-          created_at?: string | null
-          id?: string
-          updated_at?: string | null
-          youtube_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "youtube_channel_access_channel_id_fkey"
-            columns: ["channel_id"]
-            isOneToOne: false
-            referencedRelation: "youtube_channels"
-            referencedColumns: ["channel_id"]
-          },
-        ]
-      }
-      youtube_channels: {
-        Row: {
-          channel_id: string
-          created_at: string | null
-          title: string | null
-          updated_at: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          channel_id: string
-          created_at?: string | null
-          title?: string | null
-          updated_at?: string | null
-        }
-        Update: {
-          channel_id?: string
-          created_at?: string | null
-          title?: string | null
-          updated_at?: string | null
-        }
-        Relationships: []
-      }
     }
     Views: {
       AntonidasDeepResearch: {
@@ -17749,52 +17576,6 @@ export type Database = {
         }
         Relationships: []
       }
-      brand_insights: {
-        Row: {
-          country: string | null
-          country_code: string | null
-          created_at: string | null
-          embedding: string | null
-          id: string | null
-          instagram_business_account_id: string | null
-          is_latest: boolean | null
-          questions_by_niche: Json | null
-          trends_and_events: Json | null
-          updated_at: string | null
-          version: number | null
-          week_start_date: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          country?: string | null
-          country_code?: string | null
-          created_at?: string | null
-          embedding?: string | null
-          id?: string | null
-          instagram_business_account_id?: string | null
-          is_latest?: boolean | null
-          questions_by_niche?: Json | null
-          trends_and_events?: Json | null
-          updated_at?: string | null
-          version?: number | null
-          week_start_date?: string | null
-        }
-        Update: {
-          country?: string | null
-          country_code?: string | null
-          created_at?: string | null
-          embedding?: string | null
-          id?: string | null
-          instagram_business_account_id?: string | null
-          is_latest?: boolean | null
-          questions_by_niche?: Json | null
-          trends_and_events?: Json | null
-          updated_at?: string | null
-          version?: number | null
-          week_start_date?: string | null
-        }
-        Relationships: []
-      }
       vw_meta_ad_accounts_with_access: {
         Row: {
           ad_account_id: string | null
@@ -17856,34 +17637,6 @@ export type Database = {
         Returns: Json
       }
       find_auth_user_id: { Args: { p_email: string }; Returns: string }
-      upsert_meta_ad_account_access_from_stg: {
-        Args: { p_dry_run?: boolean; p_oid: string }
-        Returns: Json
-      }
-      upsert_meta_ad_accounts_from_stg: {
-        Args: { p_dry_run?: boolean; p_oid: string }
-        Returns: Json
-      }
-      upsert_meta_ads_from_stg: {
-        Args: { p_dry_run?: boolean; p_oid: string }
-        Returns: Json
-      }
-      upsert_meta_businesses_from_stg: {
-        Args: { p_dry_run?: boolean; p_oid: string }
-        Returns: Json
-      }
-      upsert_meta_instagram_accounts_from_stg: {
-        Args: { p_dry_run?: boolean; p_oid: string }
-        Returns: Json
-      }
-      upsert_meta_pages_from_stg: {
-        Args: { p_dry_run?: boolean; p_oid: string }
-        Returns: Json
-      }
-      upsert_users_from_stg: {
-        Args: { p_dry_run?: boolean; p_oid: string }
-        Returns: Json
-      }
     }
     Enums: {
       [_ in never]: never
@@ -29021,6 +28774,85 @@ export type Database = {
         }
         Relationships: []
       }
+      creative_proposals: {
+        Row: {
+          brand_id: string
+          created_at: string
+          decisions: NonNullable<Json>
+          id: string
+          proposal: NonNullable<Json>
+          revision: number
+          room_id: string
+          session_id: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id: string
+          created_at?: string
+          decisions?: NonNullable<Json>
+          id: string
+          proposal: NonNullable<Json>
+          revision: number
+          room_id: string
+          session_id: string
+          status: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          brand_id?: string
+          created_at?: string
+          decisions?: NonNullable<Json>
+          id?: string
+          proposal?: NonNullable<Json>
+          revision?: number
+          room_id?: string
+          session_id?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creative_proposals_brand_id_user_id_session_id_fkey"
+            columns: ["brand_id", "user_id", "session_id"]
+            isOneToOne: false
+            referencedRelation: "creative_workspaces"
+            referencedColumns: ["brand_id", "user_id", "session_id"]
+          },
+        ]
+      }
+      creative_workspaces: {
+        Row: {
+          brand_id: string
+          room_id: string
+          selection: string[]
+          session_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id: string
+          room_id: string
+          selection?: string[]
+          session_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          brand_id?: string
+          room_id?: string
+          selection?: string[]
+          session_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       autopilot_settings: {
         Row: {
           accounts: NonNullable<Json>
@@ -29113,6 +28945,46 @@ export type Database = {
           run_id?: string
           window_end?: string
           window_start?: string
+        }
+        Relationships: []
+      }
+      draft_action_history: {
+        Row: {
+          action: string
+          actor_id: string | null
+          brand_id: string
+          draft_id: string
+          id: number
+          occurred_at: string
+          platform: string | null
+          platform_account_id: string | null
+          previous_scheduled_date: string | null
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          brand_id: string
+          draft_id: string
+          id?: never
+          occurred_at?: string
+          platform?: string | null
+          platform_account_id?: string | null
+          previous_scheduled_date?: string | null
+          source: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          brand_id?: string
+          draft_id?: string
+          id?: never
+          occurred_at?: string
+          platform?: string | null
+          platform_account_id?: string | null
+          previous_scheduled_date?: string | null
+          source?: string
         }
         Relationships: []
       }
@@ -29456,6 +29328,7 @@ export type Database = {
           brand_id: string
           created_at: string
           duration_ms: number | null
+          efficiency: Json | null
           finish_reason: string | null
           id: string
           input_tokens: number | null
@@ -29478,6 +29351,7 @@ export type Database = {
           brand_id: string
           created_at?: string
           duration_ms?: number | null
+          efficiency?: Json | null
           finish_reason?: string | null
           id?: string
           input_tokens?: number | null
@@ -29499,6 +29373,7 @@ export type Database = {
           brand_id?: string
           created_at?: string
           duration_ms?: number | null
+          efficiency?: Json | null
           finish_reason?: string | null
           id?: string
           input_tokens?: number | null
@@ -29528,6 +29403,7 @@ export type Database = {
           created_at: string
           deleted_at: string | null
           deleted_by: string | null
+          draft_action: Json | null
           group_id: string | null
           id: string
           instagram_post_id: string | null
@@ -29557,6 +29433,7 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           deleted_by?: string | null
+          draft_action?: Json | null
           group_id?: string | null
           id?: string
           instagram_post_id?: string | null
@@ -29585,6 +29462,7 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           deleted_by?: string | null
+          draft_action?: Json | null
           group_id?: string | null
           id?: string
           instagram_post_id?: string | null
@@ -30032,37 +29910,6 @@ export type Database = {
           status?: string
           summary?: Json | null
           user_id?: string | null
-        }
-        Relationships: []
-      }
-      organic_whatsapp_brands: {
-        Row: {
-          brand_id: string
-          created_at: string
-          display_name: string | null
-          id: string
-          updated_at: string
-          user_id: string
-          wa_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          brand_id: string
-          created_at?: string
-          display_name?: string | null
-          id?: string
-          updated_at?: string
-          user_id: string
-          wa_id: string
-        }
-        Update: {
-          brand_id?: string
-          created_at?: string
-          display_name?: string | null
-          id?: string
-          updated_at?: string
-          user_id?: string
-          wa_id?: string
         }
         Relationships: []
       }
@@ -30618,6 +30465,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cancel_draft_schedule: {
+        Args: {
+          p_brand_id: string
+          p_draft_id: string
+          p_group: boolean
+          p_source: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       cancel_post_generation_job: {
         Args: { p_job_id: string }
         Returns: {
@@ -31814,80 +31671,6 @@ export type Database = {
           },
           {
             foreignKeyName: "paid_media_product_ad_activity_product_id_fkey"
-            columns: ["product_id"]
-            isOneToOne: false
-            referencedRelation: "paid_media_catalog_products"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      paid_media_product_catalog_links: {
-        Row: {
-          active_from: string | null
-          active_to: string | null
-          ad_object_id: string
-          brand_id: string
-          catalog_id: string
-          created_at: string
-          first_seen_at: string | null
-          id: string
-          is_active: boolean
-          last_seen_at: string | null
-          product_id: string
-          source: string | null
-          sync_job_id: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          active_from?: string | null
-          active_to?: string | null
-          ad_object_id: string
-          brand_id: string
-          catalog_id: string
-          created_at?: string
-          first_seen_at?: string | null
-          id?: string
-          is_active?: boolean
-          last_seen_at?: string | null
-          product_id: string
-          source?: string | null
-          sync_job_id?: string | null
-          updated_at?: string
-        }
-        Update: {
-          active_from?: string | null
-          active_to?: string | null
-          ad_object_id?: string
-          brand_id?: string
-          catalog_id?: string
-          created_at?: string
-          first_seen_at?: string | null
-          id?: string
-          is_active?: boolean
-          last_seen_at?: string | null
-          product_id?: string
-          source?: string | null
-          sync_job_id?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "paid_media_product_catalog_links_ad_object_id_fkey"
-            columns: ["ad_object_id"]
-            isOneToOne: false
-            referencedRelation: "paid_media_ad_objects"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "paid_media_product_catalog_links_catalog_id_fkey"
-            columns: ["catalog_id"]
-            isOneToOne: false
-            referencedRelation: "paid_media_product_catalogs"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "paid_media_product_catalog_links_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "paid_media_catalog_products"
@@ -34071,43 +33854,6 @@ export type Database = {
         }
         Relationships: []
       }
-      AntonidasContent: {
-        Row: {
-          created_at: string
-          detailed_templates: Json | null
-          id: number
-          instagram_business_account_id: string | null
-          platform_account_id: string | null
-          share_id: string | null
-          title: string
-          user_id: string | null
-          weekly_grid: Json | null
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          detailed_templates?: Json | null
-          id?: number
-          instagram_business_account_id?: string | null
-          platform_account_id?: string | null
-          share_id?: string | null
-          title?: string
-          user_id?: string | null
-          weekly_grid?: Json | null
-        }
-        Update: {
-          created_at?: string
-          detailed_templates?: Json | null
-          id?: number
-          instagram_business_account_id?: string | null
-          platform_account_id?: string | null
-          share_id?: string | null
-          title?: string
-          user_id?: string | null
-          weekly_grid?: Json | null
-        }
-        Relationships: []
-      }
       AntonidasDeepResearch: {
         Row: {
           ad_account_id: string | null
@@ -34139,148 +33885,6 @@ export type Database = {
           id?: number
           platform?: string | null
           platform_account_id?: string | null
-        }
-        Relationships: []
-      }
-      AntonidasDeepResearch_Error: {
-        Row: {
-          ad_account_id: string | null
-          content: string | null
-          created_at: string
-          id: number
-          platform: string | null
-          platform_account_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          ad_account_id?: string | null
-          content?: string | null
-          created_at?: string
-          id?: number
-          platform?: string | null
-          platform_account_id?: string | null
-        }
-        Update: {
-          ad_account_id?: string | null
-          content?: string | null
-          created_at?: string
-          id?: number
-          platform?: string | null
-          platform_account_id?: string | null
-        }
-        Relationships: []
-      }
-      AntonidasDocuments: {
-        Row: {
-          ad_account_id: string | null
-          content: string | null
-          created_at: string
-          embedding: string | null
-          embedding_large: string | null
-          file_name: string | null
-          file_type: string | null
-          id: number
-          platform: string | null
-          platform_account_id: string | null
-          user_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          ad_account_id?: string | null
-          content?: string | null
-          created_at?: string
-          embedding?: string | null
-          embedding_large?: string | null
-          file_name?: string | null
-          file_type?: string | null
-          id?: number
-          platform?: string | null
-          platform_account_id?: string | null
-          user_id?: string | null
-        }
-        Update: {
-          ad_account_id?: string | null
-          content?: string | null
-          created_at?: string
-          embedding?: string | null
-          embedding_large?: string | null
-          file_name?: string | null
-          file_type?: string | null
-          id?: number
-          platform?: string | null
-          platform_account_id?: string | null
-          user_id?: string | null
-        }
-        Relationships: []
-      }
-      AntonidasImagePrompts: {
-        Row: {
-          ad_account_id: string
-          base_prompt: string
-          created_at: string
-          description: string | null
-          goal: string
-          id: number
-          input_guide: string | null
-          key: string
-          label: string
-          params_model: string
-          params_quality: string
-          params_size: string
-        }
-        ComputedFields: never
-        Insert: {
-          ad_account_id: string
-          base_prompt: string
-          created_at?: string
-          description?: string | null
-          goal: string
-          id?: number
-          input_guide?: string | null
-          key: string
-          label: string
-          params_model?: string
-          params_quality?: string
-          params_size?: string
-        }
-        Update: {
-          ad_account_id?: string
-          base_prompt?: string
-          created_at?: string
-          description?: string | null
-          goal?: string
-          id?: number
-          input_guide?: string | null
-          key?: string
-          label?: string
-          params_model?: string
-          params_quality?: string
-          params_size?: string
-        }
-        Relationships: []
-      }
-      AntonidasMockAccounts: {
-        Row: {
-          account_id: string
-          created_at: string | null
-          id: number
-          name: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          account_id: string
-          created_at?: string | null
-          id?: number
-          name: string
-          user_id: string
-        }
-        Update: {
-          account_id?: string
-          created_at?: string | null
-          id?: number
-          name?: string
-          user_id?: string
         }
         Relationships: []
       }
@@ -34406,144 +34010,6 @@ export type Database = {
           strategic_user_edited?: boolean | null
           swot_analysis?: Json | null
           version?: number | null
-        }
-        Relationships: []
-      }
-      AntonidasVideoPrompts: {
-        Row: {
-          ad_account_id: string
-          created_at: string
-          id: number
-          key: string
-          label: string
-          text: string
-        }
-        ComputedFields: never
-        Insert: {
-          ad_account_id: string
-          created_at?: string
-          id?: number
-          key: string
-          label: string
-          text: string
-        }
-        Update: {
-          ad_account_id?: string
-          created_at?: string
-          id?: number
-          key?: string
-          label?: string
-          text?: string
-        }
-        Relationships: []
-      }
-      assistants: {
-        Row: {
-          assistant_type: string
-          chat_enabled: boolean | null
-          connected_account_id: string | null
-          created_at: string
-          id: string
-          is_approved: boolean
-          openai_assistant_id: string | null
-          openai_assistant_name: string | null
-          openai_thread_id: string | null
-          openai_vector_store_id: string | null
-          updated_at: string | null
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          assistant_type?: string
-          chat_enabled?: boolean | null
-          connected_account_id?: string | null
-          created_at?: string
-          id?: string
-          is_approved?: boolean
-          openai_assistant_id?: string | null
-          openai_assistant_name?: string | null
-          openai_thread_id?: string | null
-          openai_vector_store_id?: string | null
-          updated_at?: string | null
-          user_id: string
-        }
-        Update: {
-          assistant_type?: string
-          chat_enabled?: boolean | null
-          connected_account_id?: string | null
-          created_at?: string
-          id?: string
-          is_approved?: boolean
-          openai_assistant_id?: string | null
-          openai_assistant_name?: string | null
-          openai_thread_id?: string | null
-          openai_vector_store_id?: string | null
-          updated_at?: string | null
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "assistants_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fk_assistants_connected_account"
-            columns: ["connected_account_id"]
-            isOneToOne: true
-            referencedRelation: "connected_accounts"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      brand_insights: {
-        Row: {
-          country: string | null
-          country_code: string | null
-          created_at: string | null
-          embedding: string | null
-          id: string
-          is_latest: boolean
-          platform_account_id: string
-          questions_by_niche: Json | null
-          selected_social_platforms: string[] | null
-          trends_and_events: Json | null
-          updated_at: string | null
-          version: number
-          week_start_date: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          country?: string | null
-          country_code?: string | null
-          created_at?: string | null
-          embedding?: string | null
-          id?: string
-          is_latest?: boolean
-          platform_account_id: string
-          questions_by_niche?: Json | null
-          selected_social_platforms?: string[] | null
-          trends_and_events?: Json | null
-          updated_at?: string | null
-          version?: number
-          week_start_date?: string | null
-        }
-        Update: {
-          country?: string | null
-          country_code?: string | null
-          created_at?: string | null
-          embedding?: string | null
-          id?: string
-          is_latest?: boolean
-          platform_account_id?: string
-          questions_by_niche?: Json | null
-          selected_social_platforms?: string[] | null
-          trends_and_events?: Json | null
-          updated_at?: string | null
-          version?: number
-          week_start_date?: string | null
         }
         Relationships: []
       }
@@ -34776,76 +34242,6 @@ export type Database = {
           },
         ]
       }
-      campaign_drafts: {
-        Row: {
-          ad_account_id: string
-          campaign_name: string | null
-          created_at: string
-          draft_data: NonNullable<Json>
-          id: string
-          updated_at: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          ad_account_id: string
-          campaign_name?: string | null
-          created_at?: string
-          draft_data: NonNullable<Json>
-          id?: string
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          ad_account_id?: string
-          campaign_name?: string | null
-          created_at?: string
-          draft_data?: NonNullable<Json>
-          id?: string
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      client_submissions: {
-        Row: {
-          error_message: string | null
-          form_data: NonNullable<Json>
-          report_openai_file_id: string | null
-          status: string
-          submission_id: string
-          submitted_at: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          error_message?: string | null
-          form_data: NonNullable<Json>
-          report_openai_file_id?: string | null
-          status?: string
-          submission_id?: string
-          submitted_at?: string
-          user_id: string
-        }
-        Update: {
-          error_message?: string | null
-          form_data?: NonNullable<Json>
-          report_openai_file_id?: string | null
-          status?: string
-          submission_id?: string
-          submitted_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "client_submissions_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       competitors: {
         Row: {
           biography: string | null
@@ -34942,52 +34338,6 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      content_grid_versions: {
-        Row: {
-          content_grid_id: string | null
-          created_at: string
-          grid_data: NonNullable<Json>
-          grid_id: string | null
-          id: string
-          notes: string | null
-          version_number: number
-        }
-        ComputedFields: never
-        Insert: {
-          content_grid_id?: string | null
-          created_at?: string
-          grid_data: NonNullable<Json>
-          grid_id?: string | null
-          id?: string
-          notes?: string | null
-          version_number: number
-        }
-        Update: {
-          content_grid_id?: string | null
-          created_at?: string
-          grid_data?: NonNullable<Json>
-          grid_id?: string | null
-          id?: string
-          notes?: string | null
-          version_number?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "content_grid_versions_content_grid_id_fkey"
-            columns: ["content_grid_id"]
-            isOneToOne: false
-            referencedRelation: "generated_content_grids"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "content_grid_versions_grid_id_fkey"
-            columns: ["grid_id"]
-            isOneToOne: false
-            referencedRelation: "generated_content_grids"
             referencedColumns: ["id"]
           },
         ]
@@ -35791,184 +35141,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      generated_content_grids: {
-        Row: {
-          assistant_entry_id: string | null
-          connected_account_id: string | null
-          created_at: string
-          generated_content_data: NonNullable<Json>
-          generation_timestamp: string
-          id: string
-          is_positive_feedback: boolean | null
-          openai_assistant_id_ref: string
-          openai_thread_id: string
-          original_prompt_data: Json | null
-          status: string | null
-          title: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          assistant_entry_id?: string | null
-          connected_account_id?: string | null
-          created_at?: string
-          generated_content_data: NonNullable<Json>
-          generation_timestamp?: string
-          id?: string
-          is_positive_feedback?: boolean | null
-          openai_assistant_id_ref: string
-          openai_thread_id: string
-          original_prompt_data?: Json | null
-          status?: string | null
-          title: string
-          updated_at?: string
-        }
-        Update: {
-          assistant_entry_id?: string | null
-          connected_account_id?: string | null
-          created_at?: string
-          generated_content_data?: NonNullable<Json>
-          generation_timestamp?: string
-          id?: string
-          is_positive_feedback?: boolean | null
-          openai_assistant_id_ref?: string
-          openai_thread_id?: string
-          original_prompt_data?: Json | null
-          status?: string | null
-          title?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fk_generated_content_grids_assistants"
-            columns: ["assistant_entry_id"]
-            isOneToOne: false
-            referencedRelation: "assistants"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "generated_content_grids_connected_account_id_fkey"
-            columns: ["connected_account_id"]
-            isOneToOne: false
-            referencedRelation: "connected_accounts"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      generation_jobs: {
-        Row: {
-          account_id: string
-          aspect_ratio: string | null
-          created_at: string
-          error_message: string | null
-          final_asset_url: string | null
-          id: string
-          output_path: string
-          prompt: string | null
-          status: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          account_id: string
-          aspect_ratio?: string | null
-          created_at?: string
-          error_message?: string | null
-          final_asset_url?: string | null
-          id?: string
-          output_path: string
-          prompt?: string | null
-          status?: string
-          user_id: string
-        }
-        Update: {
-          account_id?: string
-          aspect_ratio?: string | null
-          created_at?: string
-          error_message?: string | null
-          final_asset_url?: string | null
-          id?: string
-          output_path?: string
-          prompt?: string | null
-          status?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      impersonation_logs: {
-        Row: {
-          admin_user_id: string
-          created_at: string
-          ended_at: string | null
-          id: string
-          impersonated_user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          admin_user_id: string
-          created_at?: string
-          ended_at?: string | null
-          id?: string
-          impersonated_user_id: string
-        }
-        Update: {
-          admin_user_id?: string
-          created_at?: string
-          ended_at?: string | null
-          id?: string
-          impersonated_user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "impersonation_logs_admin_user_id_fkey"
-            columns: ["admin_user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "impersonation_logs_impersonated_user_id_fkey"
-            columns: ["impersonated_user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      JainaDocuments: {
-        Row: {
-          ad_account_id: string
-          content: string | null
-          created_at: string
-          embedding: string | null
-          file_name: string
-          file_path: string
-          file_type: string | null
-          id: number
-        }
-        ComputedFields: never
-        Insert: {
-          ad_account_id: string
-          content?: string | null
-          created_at?: string
-          embedding?: string | null
-          file_name: string
-          file_path: string
-          file_type?: string | null
-          id?: number
-        }
-        Update: {
-          ad_account_id?: string
-          content?: string | null
-          created_at?: string
-          embedding?: string | null
-          file_name?: string
-          file_path?: string
-          file_type?: string | null
-          id?: number
-        }
-        Relationships: []
       }
       live_actions: {
         Row: {
@@ -37280,25 +36452,6 @@ export type Database = {
         }
         Relationships: []
       }
-      mock_connected_accounts: {
-        Row: {
-          created_at: string
-          data: NonNullable<Json>
-          id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          data: NonNullable<Json>
-          id?: string
-        }
-        Update: {
-          created_at?: string
-          data?: NonNullable<Json>
-          id?: string
-        }
-        Relationships: []
-      }
       news_renders: {
         Row: {
           created_at: string
@@ -37443,46 +36596,6 @@ export type Database = {
         }
         Relationships: []
       }
-      platform_connections: {
-        Row: {
-          access_token: string | null
-          account_id: string | null
-          account_name: string | null
-          created_at: string
-          id: number
-          is_connected: boolean
-          platform_id: string
-          platform_name: string | null
-          raw_data: Json | null
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          access_token?: string | null
-          account_id?: string | null
-          account_name?: string | null
-          created_at?: string
-          id?: number
-          is_connected?: boolean
-          platform_id: string
-          platform_name?: string | null
-          raw_data?: Json | null
-          user_id: string
-        }
-        Update: {
-          access_token?: string | null
-          account_id?: string | null
-          account_name?: string | null
-          created_at?: string
-          id?: number
-          is_connected?: boolean
-          platform_id?: string
-          platform_name?: string | null
-          raw_data?: Json | null
-          user_id?: string
-        }
-        Relationships: []
-      }
       profiles: {
         Row: {
           created_at: string
@@ -37599,13 +36712,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "reports_scheduled_report_id_fkey"
-            columns: ["scheduled_report_id"]
-            isOneToOne: false
-            referencedRelation: "scheduled_reports"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "reports_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
@@ -37668,164 +36774,6 @@ export type Database = {
           upstream_result?: Json | null
         }
         Relationships: []
-      }
-      scheduled_reports: {
-        Row: {
-          client_id: string
-          client_name: string
-          created_at: string | null
-          id: string
-          last_execution: string | null
-          next_execution: string | null
-          platform_main_account: string
-          platform_type: string
-          report_bulk_data: Json | null
-          report_name: string
-          report_type: string
-          status: Database["public"]["Enums"]["scheduled_report_status"]
-          updated_at: string | null
-          user_id: string
-          variable_analyze: string[]
-        }
-        ComputedFields: never
-        Insert: {
-          client_id: string
-          client_name: string
-          created_at?: string | null
-          id?: string
-          last_execution?: string | null
-          next_execution?: string | null
-          platform_main_account: string
-          platform_type: string
-          report_bulk_data?: Json | null
-          report_name: string
-          report_type: string
-          status?: Database["public"]["Enums"]["scheduled_report_status"]
-          updated_at?: string | null
-          user_id: string
-          variable_analyze: string[]
-        }
-        Update: {
-          client_id?: string
-          client_name?: string
-          created_at?: string | null
-          id?: string
-          last_execution?: string | null
-          next_execution?: string | null
-          platform_main_account?: string
-          platform_type?: string
-          report_bulk_data?: Json | null
-          report_name?: string
-          report_type?: string
-          status?: Database["public"]["Enums"]["scheduled_report_status"]
-          updated_at?: string | null
-          user_id?: string
-          variable_analyze?: string[]
-        }
-        Relationships: [
-          {
-            foreignKeyName: "scheduled_reports_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      ScheduledPosts: {
-        Row: {
-          created_at: string | null
-          encrypted_refresh_token: string
-          error_message: string | null
-          id: string
-          post_content: NonNullable<Json>
-          posted_at: string | null
-          scheduled_for: string
-          status: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string | null
-          encrypted_refresh_token: string
-          error_message?: string | null
-          id?: string
-          post_content: NonNullable<Json>
-          posted_at?: string | null
-          scheduled_for: string
-          status?: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string | null
-          encrypted_refresh_token?: string
-          error_message?: string | null
-          id?: string
-          post_content?: NonNullable<Json>
-          posted_at?: string | null
-          scheduled_for?: string
-          status?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      schedules: {
-        Row: {
-          created_at: string | null
-          day_type: string
-          departure_time: string
-          destination: string
-          id: string
-          origin: string
-          verified_at: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string | null
-          day_type: string
-          departure_time: string
-          destination: string
-          id?: string
-          origin: string
-          verified_at?: string | null
-        }
-        Update: {
-          created_at?: string | null
-          day_type?: string
-          departure_time?: string
-          destination?: string
-          id?: string
-          origin?: string
-          verified_at?: string | null
-        }
-        Relationships: []
-      }
-      user_competitors: {
-        Row: {
-          created_at: string | null
-          ig_user_id: string
-          platform_account_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string | null
-          ig_user_id: string
-          platform_account_id: string
-        }
-        Update: {
-          created_at?: string | null
-          ig_user_id?: string
-          platform_account_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "user_competitors_ig_user_id_fkey"
-            columns: ["ig_user_id"]
-            isOneToOne: false
-            referencedRelation: "competitors"
-            referencedColumns: ["ig_user_id"]
-          },
-        ]
       }
       watchman_paid_alerts: {
         Row: {
@@ -38430,22 +37378,6 @@ export type Database = {
         }
         Returns: Json
       }
-      get_all_assistants_with_user_email: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          connected_account_id: string
-          created_at: string
-          id: string
-          is_approved: boolean
-          openai_assistant_id: string
-          openai_assistant_name: string
-          openai_thread_id: string
-          openai_vector_store_id: string
-          updated_at: string
-          user_email: string
-          user_id: string
-        }[]
-      }
       get_generation_stats: {
         Args: { p_generation_id: string }
         Returns: {
@@ -38465,19 +37397,6 @@ export type Database = {
       get_meta_access_token: {
         Args: { p_ad_account_id: string }
         Returns: string
-      }
-      get_next_version_number: { Args: { grid_id: string }; Returns: number }
-      get_uid_by_ad_account_id: {
-        Args: { ad_account_id_to_check: string }
-        Returns: string
-      }
-      get_uid_by_organic_account_id: {
-        Args: { p_account_id: string }
-        Returns: string
-      }
-      impersonate_user: {
-        Args: { admin_id: string; target_id: string }
-        Returns: Json
       }
       invoke_live_daily_suggestions: {
         Args: Record<PropertyKey, never>
@@ -38741,35 +37660,6 @@ export type Database = {
           title: string
         }[]
       }
-      match_jaina_documents:
-        | {
-            Args: {
-              p_ad_account_id: string
-              p_match_count: number
-              p_match_threshold: number
-              p_query_embedding: string
-            }
-            Returns: {
-              content: string
-              file_name: string
-              id: number
-              similarity: number
-            }[]
-          }
-        | {
-            Args: {
-              p_ad_account_id: string
-              p_match_count: number
-              p_match_threshold: number
-              p_query_embeddings: string[]
-            }
-            Returns: {
-              content: string
-              file_name: string
-              id: number
-              similarity: number
-            }[]
-          }
       match_strategic_analysis_embeddings: {
         Args: {
           filter_brand_id: string
@@ -40150,10 +39040,6 @@ export type Database = {
           window_jobs: number
         }[]
       }
-      process_scheduled_reports: {
-        Args: Record<PropertyKey, never>
-        Returns: Json
-      }
       readiness_key_agreement_probe: {
         Args: { p_since?: string }
         Returns: number
@@ -40249,15 +39135,6 @@ export type Database = {
       }
       show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
-      trigger_due_posts_publication: {
-        Args: Record<PropertyKey, never>
-        Returns: undefined
-      }
-      trigger_scheduled_reports: {
-        Args: Record<PropertyKey, never>
-        Returns: Json
-      }
-      upsert_stg_mongo_users_batch: { Args: { p_rows: Json }; Returns: Json }
       watchman_paid_request_optimizer_suggestion: {
         Args: { p_category: string; p_portfolio_id: string; p_rule_id: string }
         Returns: Json

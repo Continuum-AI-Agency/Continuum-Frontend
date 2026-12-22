@@ -112,6 +112,21 @@ export function buildMessageScopes(projectDirectory) {
     };
     const constants = new Map();
     const moduleNamespaces = new Set();
+    function includeNamespace(name) {
+      if (typeof name !== 'string') return;
+      const [namespace, ...path] = name.split('.');
+      if (!namespaces.includes(namespace)) return;
+      moduleNamespaces.add(namespace);
+      if (!path.length) return;
+      // Nested translators can use a computed key, e.g. a pane name from a map.
+      // Ship just that subtree to the client that imports it.
+      const prefix = `${path.join('.')}.`;
+      for (const [key, catalogs] of keyNamespaces) {
+        if (!key.startsWith(prefix) || !catalogs.includes(namespace)) continue;
+        if (!result.keys.has(namespace)) result.keys.set(namespace, new Set());
+        result.keys.get(namespace).add(key);
+      }
+    }
     const translationFactories = new Set(['useTranslations', 'getTranslations']);
     const translators = new Set(['t', 'uiText', 'translate', 'translateUi', 'tUi']);
     for (const node of ast.program.body)
@@ -140,11 +155,11 @@ export function buildMessageScopes(projectDirectory) {
               ? argument.properties.find((property) => property.key?.name === 'namespace')?.value
                   ?.value
               : undefined;
-        if (namespaces.includes(namespace)) moduleNamespaces.add(namespace);
+        includeNamespace(namespace);
       }
       if (node.type === 'TSTypeQuery' && translationFactories.has(node.exprName?.name)) {
         const namespace = node.typeParameters?.params[0]?.literal?.value;
-        if (namespaces.includes(namespace)) moduleNamespaces.add(namespace);
+        includeNamespace(namespace);
       }
     });
     const runtimeExports = ast.program.body.filter(

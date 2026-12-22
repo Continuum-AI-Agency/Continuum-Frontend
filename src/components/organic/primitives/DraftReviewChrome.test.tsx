@@ -266,6 +266,15 @@ describe('ReviewIdentityRow', () => {
     TIMEOUT_MS,
   );
 
+  it('offers retry instead of reconnecting a stamped account after a failed read', () => {
+    const retry = mock(() => {});
+    renderRow({ platform: 'tiktok', accounts: [], selectedAccountId: 'acct-tt', retryAccounts: retry });
+    expect(screen.getByRole('heading').textContent).toContain('Could not load accounts');
+    expect(screen.queryByRole('link', { name: 'Connect' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
   it(
     'never reads "No account connected" while the accounts are still loading',
     () => {

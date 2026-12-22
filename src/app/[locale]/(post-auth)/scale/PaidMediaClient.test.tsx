@@ -198,7 +198,6 @@ describe('PaidMediaClientPage brand context', () => {
       <PaidMediaClientPage
         brandProfileId="brand-a"
         brandName="Brand A"
-        initialAccounts={[{ id: 'account-a', name: 'Account A' }]}
         initialAdAccountId="account-a"
       />,
     );
@@ -217,7 +216,6 @@ describe('PaidMediaClientPage brand context', () => {
       <PaidMediaClientPage
         brandProfileId="brand-b"
         brandName="Brand B"
-        initialAccounts={[{ id: 'account-b', name: 'Account B' }]}
         initialAdAccountId="account-b"
       />,
     );
@@ -270,7 +268,6 @@ describe('PaidMediaClientPage brand context', () => {
       <PaidMediaClientPage
         brandProfileId="brand-a"
         brandName="Brand A"
-        initialAccounts={[{ id: 'act_assigned_1', name: 'Assigned One' }]}
         initialAdAccountId="act_assigned_1"
       />,
     );
@@ -297,7 +294,6 @@ describe('PaidMediaClientPage brand context', () => {
       <PaidMediaClientPage
         brandProfileId="brand-a"
         brandName="Brand A"
-        initialAccounts={[{ id: 'act_reachable', name: 'Reachable' }]}
         initialAdAccountId="act_reachable"
       />,
     );
@@ -318,7 +314,6 @@ describe('PaidMediaClientPage brand context', () => {
         <PaidMediaClientPage
           brandProfileId="brand-vivo"
           brandName="Home | Vivo47"
-          initialAccounts={[]}
           initialAdAccountId={BERNA}
         />,
       );
@@ -390,7 +385,6 @@ describe('PaidMediaClientPage brand context', () => {
       <PaidMediaClientPage
         brandProfileId="brand-a"
         brandName="Brand A"
-        initialAccounts={[{ id: 'account-a', name: 'Account A' }]}
         initialAdAccountId="account-a"
       />,
     );
@@ -406,7 +400,6 @@ describe('PaidMediaClientPage brand context', () => {
         <PaidMediaClientPage
           brandProfileId="brand-a"
           brandName="Brand A"
-          initialAccounts={[{ id: 'act_1', name: 'Account One' }]}
           initialAdAccountId="act_1"
         />,
       );
@@ -425,7 +418,6 @@ describe('PaidMediaClientPage brand context', () => {
         <PaidMediaClientPage
           brandProfileId="brand-a"
           brandName="Brand A"
-          initialAccounts={[{ id: 'act_1', name: 'Account One' }]}
           initialAdAccountId="act_1"
         />,
       );
@@ -450,7 +442,6 @@ describe('PaidMediaClientPage brand context', () => {
         <PaidMediaClientPage
           brandProfileId="brand-a"
           brandName="Brand A"
-          initialAccounts={[{ id: 'act_1', name: 'Account One' }]}
           initialAdAccountId="act_1"
         />,
       );
@@ -475,7 +466,6 @@ describe('PaidMediaClientPage brand context', () => {
           brandProfileId="brand-a"
           brandName="Brand A"
           brandLogoUrl="https://example.com/logo.png"
-          initialAccounts={[{ id: 'act_1', name: 'Account One' }]}
           initialAdAccountId="act_1"
         />,
       );
@@ -495,7 +485,6 @@ describe('PaidMediaClientPage brand context', () => {
         <PaidMediaClientPage
           brandProfileId="brand-a"
           brandName="Brand A"
-          initialAccounts={[{ id: 'act_1', name: 'Account One' }]}
           initialAdAccountId="act_1"
         />,
       );
@@ -514,7 +503,6 @@ describe('PaidMediaClientPage brand context', () => {
         <PaidMediaClientPage
           brandProfileId="brand-a"
           brandName="Brand A"
-          initialAccounts={[{ id: 'act_1', name: 'Account One' }]}
           initialAdAccountId="act_1"
         />,
       );

@@ -5,10 +5,13 @@
 
 import type { PortfolioListItem } from '@continuum/contracts';
 import { getOptimizationMetricDefinition } from '@continuum/contracts';
+import type { useTranslations } from 'next-intl';
 import { pendingWorkCount } from '../../../reportModel';
 import { resultWords, sortPortfolioRows } from '../../account/overviewModel';
 import { figureAsOfText, type PortfolioFigure } from '../../portfolioFigure';
 import { portfolioPlanPerDay } from '../../portfolioPlan';
+
+type ScaleCopy = ReturnType<typeof useTranslations<'scale'>>;
 
 export type LaneStatus = 'on-track' | 'above-goal' | 'no-goal' | 'lost-ad-sets' | 'unread';
 
@@ -65,6 +68,7 @@ export function portfolioLane(
   portfolio: PortfolioListItem,
   figure: PortfolioFigure | null,
   fallbackCurrency: string | null,
+  uiTranslate?: ScaleCopy,
 ): PortfolioLane {
   const metric = getOptimizationMetricDefinition(portfolio.target_metric ?? portfolio.objective);
   const goal = figure?.target ?? laneGoal(portfolio);
@@ -77,9 +81,9 @@ export function portfolioLane(
     vsGoalPct: figure?.vsTargetPct ?? null,
     dailyBudget: portfolioPlanPerDay(portfolio),
     pending: pendingWorkCount(portfolio),
-    words: resultWords(metric.kpiField, metric.resultLabel),
+    words: resultWords(metric.kpiField, metric.resultLabel, uiTranslate),
     currency: figure?.currency ?? portfolio.currency ?? fallbackCurrency,
-    asOf: figureAsOfText(figure),
+    asOf: figureAsOfText(figure, uiTranslate),
   };
 }
 

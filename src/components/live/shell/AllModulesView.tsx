@@ -10,6 +10,7 @@ import {
   type LiveCatalogEntry,
   type LiveLocale,
   type LiveProduct,
+  liveCatalogOffers,
   liveText,
 } from '@continuum/contracts';
 import { ArrowLeft, Check, Plus, Search } from 'lucide-react';
@@ -22,6 +23,7 @@ import { useToastContext } from '@/components/ui/ToastProvider';
 import { Link } from '@/i18n/navigation';
 import { useLiveOp } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
+import { LiveEmpty } from '../states';
 
 const PRODUCT_ORDER: readonly LiveProduct[] = [
   'live',
@@ -63,6 +65,19 @@ export function groupCatalog(
   })).filter((group) => group.entries.length > 0);
 }
 
+/** The module a place answered with: the touched module comes first in the op's answer. */
+export function placedModuleIdOf(
+  modules: readonly { id: string; type: string }[],
+  type: string,
+): string | null {
+  return modules.find((module) => module.type === type)?.id ?? null;
+}
+
+/** Now, opened on one module (LiveShell scrolls to it and flashes it); Now alone without an id. */
+export function nowLinkOf(moduleId: string): string {
+  return moduleId ? `/dashboard?module=${encodeURIComponent(moduleId)}` : '/dashboard';
+}
+
 function EntryCard({
   entry,
   locale,
@@ -75,7 +90,10 @@ function EntryCard({
   const t = useTranslations('dashboard');
   const toast = useToastContext();
   const op = useLiveOp(brandId);
-  const [added, setAdded] = useState(false);
+  // The module the add placed. Now draws a person's own modules under the shared base ("Tus
+  // preguntas"), often dozens of modules down, so "Added" alone read as nothing having happened:
+  // the card links to the module on Now, which scrolls to it and flashes it (LiveShell ?module=).
+  const [addedId, setAddedId] = useState<string | null>(null);
   const requirement = entry.requires?.integration ?? entry.requires?.plan;
   return (
     <li
@@ -92,23 +110,35 @@ function EntryCard({
             {liveText(entry.question, locale)}
           </p>
         </div>
-        <Button
-          size="xs"
-          variant={added ? 'ghost' : 'outline'}
-          disabled={added || op.isPending}
-          onClick={() =>
-            op.mutate(
-              { canvasId: null, op: { op: 'place', module: { type: entry.type } } },
-              {
-                onSuccess: () => setAdded(true),
-                onError: () => toast?.show({ title: t('live_module_failed'), variant: 'error' }),
-              },
-            )
-          }
-        >
-          {added ? <Check /> : <Plus />}
-          {added ? t('live_all_added') : t('live_all_add')}
-        </Button>
+        {addedId !== null ? (
+          <Link
+            href={nowLinkOf(addedId)}
+            className={cn(buttonVariants({ variant: 'ghost', size: 'xs' }), 'shrink-0')}
+            data-testid="live-catalog-see-on-now"
+          >
+            <Check />
+            {t('live_all_added')}
+          </Link>
+        ) : (
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={op.isPending}
+            onClick={() =>
+              op.mutate(
+                { canvasId: null, op: { op: 'place', module: { type: entry.type } } },
+                {
+                  onSuccess: (response) =>
+                    setAddedId(placedModuleIdOf(response.modules, entry.type) ?? ''),
+                  onError: () => toast?.show({ title: t('live_module_failed'), variant: 'error' }),
+                },
+              )
+            }
+          >
+            <Plus />
+            {t('live_all_add')}
+          </Button>
+        )}
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
         <Badge variant="muted" className="h-4 px-1.5 text-[10px]">
@@ -132,7 +162,10 @@ export function AllModulesView({ brandId }: { brandId: string }) {
   const t = useTranslations('dashboard');
   const locale = catalogLocale(useLocale());
   const [query, setQuery] = useState('');
-  const groups = useMemo(() => groupCatalog(LIVE_CATALOG, query, locale), [query, locale]);
+  const groups = useMemo(
+    () => groupCatalog(LIVE_CATALOG.filter(liveCatalogOffers), query, locale),
+    [query, locale],
+  );
   const total = groups.reduce((sum, group) => sum + group.entries.length, 0);
 
   return (
@@ -166,7 +199,7 @@ export function AllModulesView({ brandId }: { brandId: string }) {
         </p>
       </div>
       {groups.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('live_all_empty')}</p>
+        <LiveEmpty className="text-sm" inline message={t('live_all_empty')} />
       ) : null}
       {groups.map((group) => (
         <section

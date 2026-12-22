@@ -23,7 +23,6 @@ export const videoModelHasSoundSwitch = (model: string): boolean => model.starts
 
 export {
   DEFAULT_VIDEO_GENERATOR_MODEL,
-  getVideoGeneratorBackendModel,
   getVideoGeneratorImageLimit,
   getVideoGeneratorImageReferenceHandle,
   getVideoGeneratorProvider,
@@ -33,9 +32,7 @@ export {
   isVideoGeneratorNodeType,
   resolveVideoGeneratorModel,
   resolveVideoGeneratorReferenceMode,
-  supportsVideoGeneratorFrameInputs,
   supportsVideoGeneratorReferenceImages,
-  supportsVideoGeneratorReferenceVideo,
   VIDEO_FRAME_HANDLES,
   VIDEO_GENERATOR_MODEL_GROUPS,
   VIDEO_GENERATOR_MODEL_LABELS,

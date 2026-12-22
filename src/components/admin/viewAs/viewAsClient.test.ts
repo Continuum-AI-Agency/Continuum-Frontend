@@ -77,18 +77,16 @@ describe('listViewAsBrands', () => {
 });
 
 describe('requestImpersonationLink', () => {
-  it('always sends the trimmed reason with the target', async () => {
+  it('asks for a link with only the target, no reason', async () => {
     const { client, bodies } = edge(() => ({
       data: { signInLink: 'https://auth.example.test/link' },
       error: null,
     }));
-    expect(
-      await requestImpersonationLink(client, { targetUserId: 'u1', reason: ' Ticket 9 ' }),
-    ).toEqual({
+    expect(await requestImpersonationLink(client, { targetUserId: 'u1' })).toEqual({
       ok: true,
       link: 'https://auth.example.test/link',
     });
-    expect(bodies[0]?.body).toEqual({ target_id: 'u1', reason: 'Ticket 9' });
+    expect(bodies[0]).toEqual({ name: 'impersonate-user', body: { target_id: 'u1' } });
   });
 });
 

@@ -23,6 +23,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils';
 import { PlatformCardActionControl } from '../../../platformCards/PlatformCardActionControl';
 import type { CardWrite, PlatformCardAction } from '../../../platformCards/platformCardActionModel';
+import { useBoardText } from '../../boardText';
 import { type DecisionControl, type DismissControl, QUEUED_NOTE } from './decisionControl';
 
 export type DismissState = 'idle' | 'pending' | 'failed' | 'done';
@@ -186,6 +187,7 @@ export function DecisionControlView({
   onCreatePortfolio: () => void;
 }) {
   const uiText = useTranslations('scale');
+  const word = useBoardText();
   switch (control.kind) {
     case 'approve':
       return (
@@ -198,7 +200,7 @@ export function DecisionControlView({
       );
     case 'queued':
       return (
-        <WithReason reason={QUEUED_NOTE}>
+        <WithReason reason={word(QUEUED_NOTE)}>
           <Badge data-testid="decision-queued" variant="success">
             <ClockIcon aria-hidden="true" />
             {uiText('queued_661ff40')}
@@ -219,7 +221,7 @@ export function DecisionControlView({
             variant={variant}
           >
             <WrenchIcon aria-hidden="true" />
-            {control.label}
+            {word(control.label)}
           </Button>
         );
       }
@@ -232,7 +234,7 @@ export function DecisionControlView({
           target="_blank"
         >
           <WrenchIcon aria-hidden="true" />
-          {control.label}
+          {word(control.label)}
           <ExternalLinkIcon aria-hidden="true" />
         </a>
       );
@@ -250,16 +252,16 @@ export function DecisionControlView({
       return (
         <DisabledControl
           icon={<LockIcon aria-hidden="true" />}
-          label={control.label}
-          reason={control.reason}
+          label={word(control.label)}
+          reason={word(control.reason)}
           testId="decision-locked"
         />
       );
     case 'unavailable':
       return (
         <DisabledControl
-          label={control.label}
-          reason={control.reason}
+          label={word(control.label)}
+          reason={word(control.reason)}
           testId="decision-unavailable"
         />
       );
@@ -276,11 +278,12 @@ export function DismissView({
   onDismiss: (recommendationId: string) => void;
 }) {
   const uiText = useTranslations('scale');
+  const word = useBoardText();
   if (control.kind === 'unavailable') {
     return (
       <DisabledControl
         label={uiText('dismiss_48845bf')}
-        reason={control.reason}
+        reason={word(control.reason)}
         testId="decision-dismiss"
       />
     );

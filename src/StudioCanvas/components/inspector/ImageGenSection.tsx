@@ -53,6 +53,7 @@ export function ImageGenSection({
     <>
       <InspectorSection title={translateUi('model_5e2c614c')}>
         <OptionRow<ImageGeneratorModel>
+          field="model"
           label={translateUi('generator_1ade60ab')}
           value={model}
           options={imageModelOptions(undefined, model).map((option) => ({
@@ -68,6 +69,7 @@ export function ImageGenSection({
       <InspectorSection title={translateUi('output_b2439bcb')}>
         {supportsImageSize(model) ? (
           <OptionRow<ImageSize>
+            field="imageSize"
             label={translateUi('size_1af85190')}
             value={data.imageSize}
             options={sizes.map((value) => ({ value, label: value }))}
@@ -79,6 +81,7 @@ export function ImageGenSection({
           </InspectorNote>
         )}
         <OptionRow
+          field="aspectRatio"
           label={translateUi('aspect_ratio_d7ad336f')}
           value={data.aspectRatio || '16:9'}
           options={imageAspectRatiosFor(model).map((value) => ({ value, label: value }))}

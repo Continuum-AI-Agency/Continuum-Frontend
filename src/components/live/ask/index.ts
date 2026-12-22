@@ -27,6 +27,7 @@ export {
   useSelectTimeseriesPoint,
 } from './Selectable';
 export {
+  askAboutModule,
   askEventDetail,
   buildSelection,
   LIVE_ASK_EVENT,

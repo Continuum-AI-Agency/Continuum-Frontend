@@ -13,6 +13,7 @@
 import type { BoardModuleSize } from '@continuum/contracts';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { useBoardText } from './boardText';
 import { BOARD_SIZE_CLASS } from './types';
 
 export type ModuleFrameState = 'ready' | 'loading' | 'missing' | 'error';
@@ -32,7 +33,7 @@ export type ModuleFrameProps = {
 };
 
 export function ModuleFrame({
-  title,
+  title: name,
   size,
   testId,
   reason,
@@ -41,6 +42,7 @@ export function ModuleFrame({
   state = 'ready',
   children,
 }: ModuleFrameProps) {
+  const title = useBoardText()(name);
   return (
     <section
       aria-label={title}

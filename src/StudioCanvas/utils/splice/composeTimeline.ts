@@ -27,9 +27,11 @@ import { type CaptionCue, type CaptionWord, groupWordsIntoCues } from './caption
 import { appendOverlapTransition, type CrossDissolveClip } from './crossDissolve';
 import { drawActiveCaption } from './drawCaptions';
 import { drawEffectFrame } from './frameDraw';
+import { createOverlayReader } from './overlayFrames';
 import { atDecodableTime, isRetimed, retimedClock } from './sourceClock';
 import type { SpliceProgress, SpliceResult } from './spliceClips';
 import { resolveTimelineAudioEnvelope } from './timelineAudioEnvelope';
+import { type TimelineVideoEncoding, timelineVideoEncoding } from './timelineVideoSource';
 
 // Timeline renderer for the Video Editor (timelineEditor) node. Sibling to
 // spliceClips concatenates video clips; this higher-level renderer composes an
@@ -160,6 +162,7 @@ export type ComposeTimelineOptions = {
 type OverlayFrame = { image: CanvasImageSource; width: number; height: number };
 type PreparedOverlay = {
   kind: 'video' | 'image';
+  reader?: ReturnType<typeof createOverlayReader>;
   frameAt: (sourceSec: number) => Promise<OverlayFrame | null>;
   startSec: number;
   outputDurationSec: number;
@@ -261,6 +264,8 @@ function disposeInput(input: MbInput): void {
 async function prepareOverlays(
   mb: MediabunnyModule,
   overlays: TimelineOverlayRenderItem[],
+  snapshot: boolean,
+  signal?: AbortSignal,
 ): Promise<PreparedOverlay[]> {
   const prepared: PreparedOverlay[] = [];
   for (const overlay of overlays) {
@@ -316,12 +321,21 @@ async function prepareOverlays(
     // transparent cutout composited this way would paint a black rectangle. Harmless
     // for an opaque overlay, whose every pixel is already alpha 255.
     // Pinned by `matte:alpha:bench`, which decodes the same clip both ways.
-    const sink = new mb.CanvasSink(track, { alpha: true });
     const firstFrameSec = await track.getFirstTimestamp();
+    const reader = snapshot
+      ? undefined
+      : createOverlayReader(
+          (start) => new mb.CanvasSink(track, { alpha: true, poolSize: 2 }).canvases(start),
+          signal,
+        );
     prepared.push({
       kind: 'video',
+      reader,
       frameAt: async (sourceSec) => {
-        const wrapped = await sink.getCanvas(atDecodableTime(sourceSec, firstFrameSec));
+        const time = atDecodableTime(sourceSec, firstFrameSec);
+        const wrapped = reader
+          ? await reader.frameAt(time)
+          : await new mb.CanvasSink(track, { alpha: true }).getCanvas(time);
         return wrapped ? { image: wrapped.canvas, width, height } : null;
       },
       startSec: overlay.startSec,
@@ -350,7 +364,10 @@ async function drawPreparedOverlays(
 ): Promise<void> {
   for (const overlay of overlays) {
     const local = sec - overlay.startSec;
-    if (local < 0 || local >= overlay.outputDurationSec) continue;
+    if (local < 0 || local >= overlay.outputDurationSec) {
+      if (overlay.reader?.active) await overlay.reader.close();
+      continue;
+    }
     const frame = await overlay.frameAt(
       overlay.kind === 'video' ? overlay.sourceStartSec + local * overlay.speed : 0,
     );
@@ -380,13 +397,15 @@ function disposeGroup(group: PreparedGroup): void {
 async function prepareGroup(
   mb: MediabunnyModule,
   spec: TimelineNestedRenderGroup,
+  snapshot: boolean,
+  signal?: AbortSignal,
 ): Promise<PreparedGroup> {
   const canvas = new OffscreenCanvas(spec.width, spec.height);
   const context = canvas.getContext('2d');
   if (!context) throw new Error(`Nested group "${spec.itemId}": no 2D canvas.`);
   const group: PreparedGroup = { spec, canvas, context, overlays: [] };
   try {
-    group.overlays.push(...(await prepareOverlays(mb, spec.overlays)));
+    group.overlays.push(...(await prepareOverlays(mb, spec.overlays, snapshot, signal)));
     return group;
   } catch (error) {
     disposeGroup(group);
@@ -405,7 +424,12 @@ async function drawPreparedGroups(
   for (const group of groups) {
     const { spec, canvas, context: childContext } = group;
     const local = sec - spec.startSec;
-    if (local < 0 || local >= spec.durationSec) continue;
+    if (local < 0 || local >= spec.durationSec) {
+      for (const overlay of group.overlays) {
+        if (overlay.reader?.active) await overlay.reader.close();
+      }
+      continue;
+    }
     const childSec = nestedChildTimeSec(
       {
         timelineStartSec: spec.startSec,
@@ -460,6 +484,7 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
   let targetHeight = 0;
   let cancelOutput: (() => Promise<void>) | undefined;
   let outputFinalized = false;
+  let videoEncoding: TimelineVideoEncoding | undefined;
 
   try {
     for (let i = 0; i < items.length; i += 1) {
@@ -554,10 +579,17 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
       target: new mb.BufferTarget(),
     });
     cancelOutput = () => output.cancel();
-    const videoSource = new mb.CanvasSource(offscreen, {
-      codec: options.videoCodec ?? 'avc',
-      bitrate: options.videoBitrate ?? DEFAULT_VIDEO_BITRATE,
-    });
+    // Limited-range BT.709 4:2:0, converted on the GPU: the browser's own RGB conversion is full range.
+    videoEncoding = timelineVideoEncoding(
+      mb,
+      {
+        codec: options.videoCodec ?? 'avc',
+        bitrate: options.videoBitrate ?? DEFAULT_VIDEO_BITRATE,
+      },
+      targetWidth,
+      targetHeight,
+    );
+    const videoSource = new mb.CanvasSource(offscreen, videoEncoding.config);
     output.addVideoTrack(videoSource, {
       ...(options.frameRate !== undefined ? { frameRate: options.frameRate } : {}),
     });
@@ -580,9 +612,19 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
     // Overlay layers: opened once, then drawn over each base frame at the right
     // source time via a per-frame callback threaded into the append helpers.
     if (options.overlays && options.overlays.length > 0) {
-      preparedOverlays.push(...(await prepareOverlays(mb, options.overlays)));
+      preparedOverlays.push(
+        ...(await prepareOverlays(
+          mb,
+          options.overlays,
+          options.frameTimeSec !== undefined,
+          signal,
+        )),
+      );
     }
-    for (const group of options.groups ?? []) preparedGroups.push(await prepareGroup(mb, group));
+    for (const group of options.groups ?? [])
+      preparedGroups.push(
+        await prepareGroup(mb, group, options.frameTimeSec !== undefined, signal),
+      );
     for (const bed of options.frameTimeSec === undefined ? (options.audioTracks ?? []) : []) {
       const input = new mb.Input({
         source: new mb.BlobSource(bed.blob),
@@ -791,6 +833,12 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
       });
     }
 
+    for (const overlay of [
+      ...preparedOverlays,
+      ...preparedGroups.flatMap((group) => group.overlays),
+    ]) {
+      if (overlay.reader?.active) await overlay.reader.close();
+    }
     if (options.frameTimeSec !== undefined) {
       const blob = await offscreen.convertToBlob({ type: 'image/png' });
       return {
@@ -885,6 +933,7 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
     if (cancelOutput && !outputFinalized) {
       await cancelOutput().catch(() => undefined);
     }
+    videoEncoding?.dispose();
     for (const item of prepared) {
       if (item.kind === 'video') {
         disposeInput(item.input);
@@ -896,9 +945,13 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
         }
       }
     }
-    for (const overlay of preparedOverlays) {
-      overlay.dispose();
+    for (const overlay of [
+      ...preparedOverlays,
+      ...preparedGroups.flatMap((group) => group.overlays),
+    ]) {
+      if (overlay.reader?.active) await overlay.reader.close().catch(() => undefined);
     }
+    for (const overlay of preparedOverlays) overlay.dispose();
     for (const group of preparedGroups) disposeGroup(group);
     for (const audio of preparedAudio) {
       disposeInput(audio.input);

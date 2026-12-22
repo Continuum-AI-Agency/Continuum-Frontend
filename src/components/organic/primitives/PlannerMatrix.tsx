@@ -56,19 +56,6 @@ const sameDrafts = (a: readonly OrganicCalendarDraft[], b: readonly OrganicCalen
   a.length === b.length && a.every((draft, index) => draft === b[index]);
 
 /**
- * The one row a card is filed under: the first of its platforms in the order the rows are
- * shown. A post going to three platforms is one card, never three copies of it (C7); its
- * other platforms read on the card. A platformless draft goes under Instagram.
- */
-function cardRow(draft: OrganicCalendarDraft, rowOrder: readonly string[]): string {
-  return (
-    rowOrder.find((row) => draft.platforms.includes(row as OrganicPlatformTag)) ??
-    draft.platforms[0] ??
-    'instagram'
-  );
-}
-
-/**
  * Each `day::platform` cell's drafts, by time. A cell holding the same draft objects as in
  * `previous` keeps its previous array: every cell is memoised on it, and a fresh array per
  * cell made one caption keystroke re-render all 35 of them. Empty cells are left out.
@@ -76,12 +63,11 @@ function cardRow(draft: OrganicCalendarDraft, rowOrder: readonly string[]): stri
 export function groupDraftsByCell(
   days: readonly OrganicCalendarDay[],
   previous: ReadonlyMap<string, OrganicCalendarDraft[]> = new Map(),
-  rowOrder: readonly string[] = [],
 ): Map<string, OrganicCalendarDraft[]> {
   const map = new Map<string, OrganicCalendarDraft[]>();
   for (const day of days) {
     for (const draft of day.slots) {
-      const key = `${day.id}::${cardRow(draft, rowOrder)}`;
+      const key = `${day.id}::${draft.platforms[0] ?? 'instagram'}`;
       const cell = map.get(key);
       if (cell) cell.push(draft);
       else map.set(key, [draft]);
@@ -96,12 +82,6 @@ export function groupDraftsByCell(
     if (prior && sameDrafts(prior, cell)) map.set(key, prior);
   }
   return map;
-}
-
-// A platform earns a row as soon as it has a draft or a published post, even when the
-// brand has no publishing connection for it. That row can only ever read, so it says so.
-function readOnlyPlatformNotice(platformLabel: string): string {
-  return `${platformLabel} is not connected for publishing, so nothing can be scheduled here. Posts already live on ${platformLabel} still appear in this row.`;
 }
 
 const DayHeader = React.memo(function DayHeader({
@@ -120,7 +100,9 @@ const DayHeader = React.memo(function DayHeader({
   const locale = usePlannerLocale();
   const isDayId = /^\d{4}-\d{2}-\d{2}$/.test(dayId);
   // From the id, not the label: a Spanish label is "23 nov", so its last word is the month.
-  const dayNumber = isDayId ? String(Number(dayId.slice(8))) : (dateLabel.split(' ').at(-1) ?? dateLabel);
+  const dayNumber = isDayId
+    ? String(Number(dayId.slice(8)))
+    : (dateLabel.split(' ').at(-1) ?? dateLabel);
   const weekday = isDayId ? formatCalendarDate(dayId, locale, { weekday: 'short' }) : label;
 
   return (
@@ -175,6 +157,10 @@ export function PlannerMatrix({
   onSelectPost,
 }: PlannerMatrixProps) {
   const uiText = useTranslations('organic');
+  // A platform earns a row as soon as it has a draft or a published post, even when the
+  // brand has no publishing connection for it. That row can only ever read, so it says so.
+  const readOnlyPlatformNotice = (platformLabel: string) =>
+    uiText('is_not_connected_for_publishing_so_nothing_ca_4f354b6', { platform: platformLabel });
   const gridStatus = useCalendarStore((state) => state.gridStatus);
   const gridProgress = useCalendarStore((state) => state.gridProgress);
 
@@ -194,10 +180,9 @@ export function PlannerMatrix({
   const committedDraftsByCellRef = React.useRef<ReadonlyMap<string, OrganicCalendarDraft[]>>(
     new Map(),
   );
-  const rowOrderKey = visiblePlatforms.map((platform) => platform.key).join(',');
   const draftsByCell = React.useMemo(
-    () => groupDraftsByCell(days, committedDraftsByCellRef.current, rowOrderKey.split(',')),
-    [days, rowOrderKey],
+    () => groupDraftsByCell(days, committedDraftsByCellRef.current),
+    [days],
   );
   React.useEffect(() => {
     committedDraftsByCellRef.current = draftsByCell;

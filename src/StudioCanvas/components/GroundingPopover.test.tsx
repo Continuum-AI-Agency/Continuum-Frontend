@@ -363,7 +363,7 @@ describe('GroundingPopover — inspector sections', () => {
     renderInspector({ skillIds: ['a', 'b'] });
 
     expect(screen.getByRole('button', { name: /Brand book/ }).textContent).toContain(
-      'Light · colors, type, logo',
+      'Light · colors, imagery',
     );
     expect(screen.getByRole('button', { name: /Design system/ }).textContent).toContain('all on');
     expect(screen.getByRole('button', { name: /Skills/ }).textContent).toContain('2 on');

@@ -33,6 +33,23 @@ describe('AiStudioRoomPicker', () => {
     expect(screen.getByRole('option', { name: 'Ad concepts' })).toBeTruthy();
   });
 
+  test('a review requires a real room and hides transient pipeline rooms', () => {
+    render(
+      <AiStudioRoomPicker
+        required
+        brandId={BRAND_ID}
+        value={null}
+        disabled={false}
+        onChange={mock()}
+        useSource={stubSource({ items: [...rooms, { id: 'temp', name: 'pipeline:queue:run' }] })}
+      />,
+    );
+    openSelect('AI Studio workspace');
+    expect(screen.queryByRole('option', { name: 'No workspace' })).toBeNull();
+    expect(screen.queryByRole('option', { name: 'pipeline:queue:run' })).toBeNull();
+    expect(screen.getByRole('option', { name: 'Main Workspace' })).toBeTruthy();
+  });
+
   test('writes the room id, and null for no workspace', () => {
     const onChange = mock();
     const { rerender } = render(

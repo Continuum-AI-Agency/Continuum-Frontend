@@ -119,7 +119,11 @@ mock.module('./DraftHoverCardContent', () => ({
 
 import { DRAFT_STATUS_PRESENTATION } from './draft-card-styles';
 import { OrganicListView } from './OrganicListView';
-import type { OrganicCalendarDay, OrganicCalendarDraft } from './types';
+import type {
+  OrganicCalendarDay,
+  OrganicCalendarDraft,
+  OrganicCalendarPostedContent,
+} from './types';
 
 function makeDraft(overrides: Partial<OrganicCalendarDraft> = {}): OrganicCalendarDraft {
   return {
@@ -153,6 +157,8 @@ const NOOP = () => undefined;
 
 function renderList(options: {
   days?: OrganicCalendarDay[];
+  postedContent?: OrganicCalendarPostedContent[];
+  onSelectPost?: (post: OrganicCalendarPostedContent, metricsHref: string | null) => void;
   backlogDrafts?: OrganicCalendarDraft[];
   selectedDraftId?: string | null;
   selectedDraftIds?: string[];
@@ -162,6 +168,8 @@ function renderList(options: {
   return render(
     <OrganicListView
       days={options.days ?? []}
+      postedContent={options.postedContent}
+      onSelectPost={options.onSelectPost}
       platforms={[]}
       selectedDraftId={options.selectedDraftId ?? null}
       selectedDraftIds={options.selectedDraftIds ?? []}
@@ -184,6 +192,31 @@ describe('OrganicListView', () => {
 
   // #227: `flex-1` alone leaves min-height:auto, the root grows to its intrinsic
   // content height, and the viewport never overflows — the list simply cannot scroll.
+  it('opens a published post and preserves its metrics destination', () => {
+    const onSelectPost = mock();
+    const post: OrganicCalendarPostedContent = {
+      id: 'published:facebook:post-1',
+      source: 'published_posts',
+      platform: 'facebook',
+      timestamp: '2026-07-25T10:00:00Z',
+      dayId: '2026-07-25',
+      timeLabel: '10:00 AM',
+      integrationAccountId: 'fb-acct',
+      externalPostId: 'post-1',
+      mediaType: 'POST',
+      title: 'Coffee launch',
+    };
+    const { container } = renderList({ postedContent: [post], onSelectPost });
+    const row = container.querySelector<HTMLButtonElement>('[data-post-id]');
+    expect(row?.textContent).toContain('Coffee launch');
+    if (!row) throw new Error('Published row missing');
+    fireEvent.click(row);
+    expect(onSelectPost).toHaveBeenCalledWith(
+      post,
+      '?tab=metrics&platform=facebook&accountId=fb-acct&postId=post-1',
+    );
+  });
+
   it('bounds the scroll container so the viewport can overflow', () => {
     renderList({ days: [makeDay([makeDraft()])] });
     const scrollArea = screen.getByTestId('list-scroll-area');
@@ -283,7 +316,7 @@ describe('OrganicListView', () => {
 
   // #225 (off-screen card): `side="right"` on a full-width row flipped to `left`
   // and landed off the viewport, and the primitive's baked-in w-80 made the
-  // collision box 48px wider than the 272px card the user actually sees.
+  // collision box wider than the card the user actually sees.
   it('anchors the hover preview on the shift-correctable axis at the card width', () => {
     renderList({ days: [makeDay([makeDraft()])] });
 
@@ -291,7 +324,7 @@ describe('OrganicListView', () => {
     expect(content.getAttribute('data-side')).toBe('bottom');
     expect(content.getAttribute('data-align')).toBe('start');
     expect(content.getAttribute('data-collision-padding')).toBe('12');
-    expect(content.className).toContain('w-[208px]');
+    expect(content.className).toContain('w-fit');
     expect(content.className).not.toContain('w-80');
   });
 
@@ -352,7 +385,7 @@ describe('OrganicListView', () => {
     const scheduled = makeDraft({ status: 'scheduled', backendDraftId: 'srv-1' });
     renderList({ days: [makeDay([scheduled])] });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Cancel schedule' })[0]);
 
     expect(unschedule).toHaveBeenCalledTimes(1);
     expect(unschedule.mock.calls[0]?.[0]).toMatchObject({ id: 'draft-1', backendDraftId: 'srv-1' });

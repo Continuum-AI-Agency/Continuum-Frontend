@@ -508,15 +508,21 @@ test.describe('billing:gates:fe:bench', () => {
         await expect(page.locator('a[data-locked="true"]')).toHaveCount(0);
       });
 
-      await step('(e) the sidebar shows its 22,000 credits, metered — not "Managed"', async () => {
-        const widget = page.getByTestId('sidebar-billing');
-        await expect(widget).toHaveAccessibleName(
-          'Billing: Canvas credits, 22,000 credits remaining',
-          { timeout: 60_000 },
-        );
-        await expect(widget).toHaveAttribute('data-kind', 'metered');
-        await shoot(page, 'grandfathered-sidebar', [DESKTOP]);
-      });
+      await step(
+        '(e) Plan y créditos shows its 22,000 credits, metered — not "Managed"',
+        async () => {
+          // The plan and credits moved from the rail's widget to the avatar's profile menu.
+          await page.getByTestId('profile-menu-trigger').first().click();
+          const widget = page.getByTestId('profile-billing');
+          await expect(widget).toHaveAccessibleName(
+            'Billing: Canvas credits, 22,000 credits remaining',
+            { timeout: 60_000 },
+          );
+          await expect(widget).toHaveAttribute('data-kind', 'metered');
+          await shoot(page, 'grandfathered-sidebar', [DESKTOP]);
+          await page.keyboard.press('Escape');
+        },
+      );
 
       await step('(e) /forge gives the tier-3 toast and returns to the dashboard', async () => {
         await page.goto('/forge');
@@ -733,9 +739,11 @@ test.describe('billing:gates:fe:bench', () => {
           notifications.getByRole('button', { name: 'Back to where you were' }),
         ).toHaveCount(0);
         await page.waitForURL((url) => !url.searchParams.has('checkout'), { timeout: 30_000 });
-        await expect(page.getByTestId('sidebar-billing')).toContainText('1,000 credits', {
+        await page.getByTestId('profile-menu-trigger').first().click();
+        await expect(page.getByTestId('profile-billing')).toHaveAccessibleName(/1,000 credits/, {
           timeout: 60_000,
         });
+        await page.keyboard.press('Escape');
         await expect(node).toBeVisible({ timeout: 120_000 });
         await shoot(page, 'refusal-credits-added', [DESKTOP]);
       });

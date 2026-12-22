@@ -51,6 +51,20 @@ export function formatAttachmentSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/**
+ * One-off documents uploaded under a scope other than `scopeKey` and not already going up again:
+ * the Backend would not resolve them for a turn sent under `scopeKey`.
+ */
+export function staleScopedDocuments(files: readonly Attachment[], scopeKey: string): Attachment[] {
+  return files.filter(
+    (file) =>
+      file.kind === 'document' &&
+      file.uploadScope !== undefined &&
+      file.uploadScope !== scopeKey &&
+      file.status !== 'uploading',
+  );
+}
+
 export function useChatAttachments({
   brandId,
   sessionId,
@@ -71,6 +85,9 @@ export function useChatAttachments({
   const fallbackScopeRef = useRef<string>('');
   if (!fallbackScopeRef.current) fallbackScopeRef.current = `composer:${crypto.randomUUID()}`;
   const scopeKey = sessionId ?? fallbackScopeRef.current;
+  // Read when an upload answers: the scope may have moved on while the bytes were in flight.
+  const scopeKeyRef = useRef(scopeKey);
+  scopeKeyRef.current = scopeKey;
 
   const patch = useCallback((id: string, next: Partial<Attachment>) => {
     setFiles((previous) => previous.map((file) => (file.id === id ? { ...file, ...next } : file)));
@@ -103,19 +120,27 @@ export function useChatAttachments({
   );
 
   const uploadDocument = useCallback(
-    async (id: string, file: File) => {
+    async (id: string, file: File): Promise<void> => {
       if (!brandId) {
         patch(id, { status: 'error', error: tUi('m_1a2a61a123') });
         return;
       }
+      const uploadScope = scopeKeyRef.current;
       try {
-        const result = await uploadEphemeralChatDocument({ brandId, file, scopeKey });
+        const result = await uploadEphemeralChatDocument({ brandId, file, scopeKey: uploadScope });
+        // Uploaded for a conversation the reader has since left: scope it to the one on screen.
+        // The first copy is not deleted; a one-off document expires on its own.
+        if (scopeKeyRef.current !== uploadScope) {
+          await uploadDocument(id, file);
+          return;
+        }
         indexingHeartbeatRef.current[result.documentId] = Date.now();
         // Uploaded, but NOT yet usable — ingest runs in the background. The chip stays
         // in a blocking state until the row reaches a terminal step.
         patch(id, {
           status: 'indexing',
           documentId: result.documentId,
+          uploadScope,
           storagePath: result.storagePath,
           retention: 'ephemeral',
           expiresAt: result.expiresAt,
@@ -128,7 +153,7 @@ export function useChatAttachments({
         });
       }
     },
-    [brandId, patch, scopeKey, tUi, getUiErrorMessage],
+    [brandId, patch, tUi, getUiErrorMessage],
   );
 
   const upload = useCallback(
@@ -348,6 +373,33 @@ export function useChatAttachments({
     }, delay);
     return () => clearTimeout(timeout);
   }, [heartbeatVersion, indexingKey, indexingIds]);
+
+  // A chip belongs to the brand it was uploaded to: its asset lives in that brand's Library, and
+  // sending it with another brand's turn would hand that brand a file it cannot see. A brand
+  // switch clears the composer; the uploaded assets stay in their own Library.
+  //
+  // Same brand, another conversation: a one-off document is resolved by the scope it was
+  // uploaded under, so each one from the previous scope goes up again under this one. One effect
+  // for both, so a brand switch that also changes the session never re-uploads the old brand's
+  // documents into the new brand.
+  const filesRef = useRef(files);
+  filesRef.current = files;
+  const brandRef = useRef(brandId);
+  useEffect(() => {
+    if (brandRef.current !== brandId) {
+      brandRef.current = brandId;
+      setFiles([]);
+      return;
+    }
+    for (const file of staleScopedDocuments(filesRef.current, scopeKey)) {
+      if (!file.file) {
+        patch(file.id, { status: 'error', error: tUi('upload_failed_6efc5d2') });
+        continue;
+      }
+      patch(file.id, { status: 'uploading', documentId: undefined, error: undefined });
+      void uploadDocument(file.id, file.file);
+    }
+  }, [brandId, scopeKey, patch, tUi, uploadDocument]);
 
   const remove = useCallback((id: string) => {
     setFiles((previous) => previous.filter((file) => file.id !== id));

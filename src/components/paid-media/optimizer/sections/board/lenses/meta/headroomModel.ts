@@ -6,6 +6,7 @@
 
 import { metaHeadroomEmptySentence, metaHeadroomSentence } from '@continuum/contracts';
 import { formatCurrency } from '@/components/paid-media/optimizer/format';
+import type { ScaleCopy } from '../../boardText';
 import { MIN_CALLABLE_RESULTS, type MixModel, type MixRow } from './branchesModel';
 import { formatMoneyRange } from './metaLensModel';
 
@@ -82,15 +83,18 @@ export function headroomHeadline(
   model: HeadroomModel,
   mix: MixModel,
   currency: string | null,
+  uiText: ScaleCopy,
 ): { figure: string; caption: string } | null {
   if (!model.cpmRange) return null;
   const noun = mix.by === 'branch' ? 'branch' : 'campaign';
   const { lo, hi } = model.cpmRange;
   return {
     figure: lo === hi ? formatCurrency(lo, currency) : formatMoneyRange(lo, hi, currency),
-    caption: model.cheapest
-      ? `CPM by ${noun} · ${model.cheapest.label} is the cheapest to reach`
-      : `CPM by ${noun}`,
+    caption: uiText('boardCpmBy', {
+      by: noun,
+      hasCheapest: model.cheapest ? 'yes' : 'no',
+      cheapest: model.cheapest?.label ?? '',
+    }),
   };
 }
 

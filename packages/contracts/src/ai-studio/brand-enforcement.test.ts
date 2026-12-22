@@ -6,6 +6,7 @@ import {
   brandEnforcementSchema,
   DEFAULT_BRAND_BOOK_PIECES,
   expandBrandBookPieces,
+  pixelLogoGuard,
   renderForcedBrandBlock,
 } from './brand-enforcement';
 
@@ -128,9 +129,14 @@ describe('renderForcedBrandBlock', () => {
     expect(block).not.toContain('Inter');
   });
 
-  it('renders every piece for full and reports wantsLogo when a logo path exists', () => {
-    const { block, wantsLogo } = renderForcedBrandBlock(makeTokens(), ['full']);
-    expect(wantsLogo).toBe(true);
+  it('renders every piece for full and keeps the mark out of the pixels', () => {
+    const { block, wantsLogo, renderedPieces } = renderForcedBrandBlock(makeTokens(), ['full']);
+    // A model that draws pixels redraws or invents a mark; the exact logo is a Library layer.
+    expect(wantsLogo).toBe(false);
+    expect(block).toContain(pixelLogoGuard(true));
+    expect(block).not.toContain('include the brand logo');
+    expect(block.trimEnd().split('\n').at(-2)).toBe(pixelLogoGuard(true));
+    expect(renderedPieces.at(-1)).toBe('logo');
     for (const marker of [
       'Colors',
       'Typography',
@@ -144,10 +150,22 @@ describe('renderForcedBrandBlock', () => {
     }
   });
 
-  it('does not want the logo when it is tagged but no logo path exists', () => {
-    const { block, wantsLogo } = renderForcedBrandBlock(makeTokens({ logo: null }), ['logo']);
-    expect(wantsLogo).toBe(false);
-    expect(block).toBe('');
+  it('forbids an invented mark when the logo is tagged but the brand has none', () => {
+    for (const tokens of ['described', 'light'] as const) {
+      const { block, wantsLogo } = renderForcedBrandBlock(makeTokens({ logo: null }), ['logo'], {
+        tokens,
+      });
+      expect(wantsLogo).toBe(false);
+      expect(block).toContain(pixelLogoGuard(false));
+      expect(block).not.toContain('clean area');
+    }
+  });
+
+  it('says nothing about a logo when the logo is not tagged', () => {
+    const { block } = renderForcedBrandBlock(makeTokens(), ['colors', 'imagery'], {
+      tokens: 'light',
+    });
+    expect(block).not.toContain('Logo');
   });
 
   it('returns an empty block when tagged pieces carry no data', () => {
@@ -155,6 +173,63 @@ describe('renderForcedBrandBlock', () => {
     const { block, wantsLogo } = renderForcedBrandBlock(bare, ['colors', 'voice', 'imagery']);
     expect(block).toBe('');
     expect(wantsLogo).toBe(false);
+  });
+});
+
+// HyperFrames writes HTML: a hex is a CSS value it sets, and a family name is a font stack it
+// declares. It never receives the palette swatch image, so the described block above left a
+// brand without an uploaded design system with no colour and no typeface at all (the
+// hyperframes:brand bench, 2026-11-10). The literal rendering is for that surface only.
+describe('renderForcedBrandBlock — literal tokens (HTML composition)', () => {
+  it('states every brand hex with its role', () => {
+    const { block } = renderForcedBrandBlock(makeTokens(), ['colors'], { tokens: 'literal' });
+    expect(block).toContain('#0a1f44 (primary, Navy)');
+    expect(block).toContain('#f5a623 (accent)');
+    expect(block).not.toContain('palette swatch');
+  });
+
+  it('names every family with its role and note', () => {
+    const { block } = renderForcedBrandBlock(makeTokens(), ['typography'], { tokens: 'literal' });
+    expect(block).toContain('"Söhne" (display — Semibold for headlines)');
+    expect(block).toContain('"Inter" (body)');
+  });
+
+  it('places the real logo file only for HTML', () => {
+    const html = renderForcedBrandBlock(makeTokens(), ['logo'], { tokens: 'literal' });
+    expect(html.wantsLogo).toBe(true);
+    expect(html.block).toContain('Logo: include the brand logo');
+    expect(html.block).not.toContain(pixelLogoGuard(true));
+    const none = renderForcedBrandBlock(makeTokens({ logo: null }), ['logo'], { tokens: 'literal' });
+    expect(none).toEqual({ block: '', wantsLogo: false, renderedPieces: [] });
+  });
+
+  // A family the page cannot load falls back silently to the next font in the stack.
+  it('never lets another named font stand in for an approved family', () => {
+    const { block } = renderForcedBrandBlock(makeTokens(), ['typography'], { tokens: 'literal' });
+    expect(block).toContain('first in the CSS font stacks');
+    expect(block).toContain('never substitute another named font');
+  });
+
+  it('still says the values are styling, never copy', () => {
+    const { block } = renderForcedBrandBlock(makeTokens(), ['full'], { tokens: 'literal' });
+    expect(block).toContain('NEVER text to render');
+    expect(block).toContain('CSS');
+  });
+
+  it('narrowing still narrows', () => {
+    const { block, renderedPieces } = renderForcedBrandBlock(makeTokens(), ['colors'], {
+      tokens: 'literal',
+    });
+    expect(renderedPieces).toEqual(['colors']);
+    expect(block).not.toContain('Typography');
+  });
+
+  it('leaves the described default untouched for every other consumer', () => {
+    const described = renderForcedBrandBlock(makeTokens(), ['full']);
+    expect(renderForcedBrandBlock(makeTokens(), ['full'], { tokens: 'described' })).toEqual(
+      described,
+    );
+    expect(described.block).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 });
 

@@ -48,11 +48,17 @@ export const contextApi = {
       path: `${liveHttpPath('contextQuestions')}${query({ brandId, locale })}`,
       schema: liveContextQuestionsResponseSchema,
     }),
-  answer: (brandId: string, questionKey: string, answer: string, locale: ContextLocale) =>
+  answer: (
+    brandId: string,
+    questionKey: string,
+    answer: string,
+    locale: ContextLocale,
+    skip = false,
+  ) =>
     request<LiveContextAnswerResponse>({
       path: liveHttpPath('contextAnswers'),
       method: 'POST',
-      body: { brandId, questionKey, answer, locale },
+      body: { brandId, questionKey, answer, locale, ...(skip ? { skip: true } : {}) },
       schema: liveContextAnswerResponseSchema,
     }),
   facts: (brandId: string, scope: FactScope) =>
@@ -109,8 +115,8 @@ export function useLearnedFacts(brandId: string, scope: FactScope, enabled: bool
 export function useAnswerContextQuestion(brandId: string, locale: ContextLocale) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { questionKey: string; answer: string }) =>
-      contextApi.answer(brandId, input.questionKey, input.answer, locale),
+    mutationFn: (input: { questionKey: string; answer: string; skip?: boolean }) =>
+      contextApi.answer(brandId, input.questionKey, input.answer, locale, input.skip),
     onSuccess: (data) => {
       queryClient.setQueryData<LiveContextMeterResponse>(contextQueryKeys.meter(brandId, locale), {
         meter: data.meter,

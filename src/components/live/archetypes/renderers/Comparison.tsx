@@ -7,11 +7,8 @@
 // to, marks every cell past it (with words, not colour alone), and lists the window's events.
 
 import { Trophy } from 'lucide-react';
-import {
-  comparisonFigureElement,
-  comparisonSubjectElement,
-  SelectableMark,
-} from '@/components/live/ask';
+import { comparisonFigureElement, comparisonSubjectElement } from '@/components/live/ask/elements';
+import { SelectableMark } from '@/components/live/ask/Selectable';
 import { cn } from '@/lib/utils';
 import { useArchetypeCopy } from '../copy';
 import {
@@ -65,7 +62,7 @@ export function ComparisonView({ module, data, size }: ArchetypeViewProps<'compa
                     <span className="truncate">{subject.label}</span>
                     {data.winnerKey === subject.key ? (
                       <span
-                        className="inline-flex items-center gap-0.5 text-emerald-700 text-xs dark:text-emerald-300"
+                        className="inline-flex items-center gap-0.5 text-success-ink text-xs"
                         data-winner=""
                       >
                         <Trophy aria-hidden="true" className="size-3" />
@@ -154,9 +151,7 @@ export function ComparisonView({ module, data, size }: ArchetypeViewProps<'compa
               />
               <span className="truncate">{subject.label}</span>
               {data.winnerKey === subject.key ? (
-                <span className="text-emerald-700 text-xs dark:text-emerald-300">
-                  {copy.winner}
-                </span>
+                <span className="text-success-ink text-xs">{copy.winner}</span>
               ) : null}
             </div>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1">

@@ -9,7 +9,8 @@ import { useTranslations } from 'next-intl';
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Image from 'next/image';
-import type * as React from 'react';
+import { type ReactNode, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -34,6 +35,7 @@ export function MediaLightbox({
   index,
   onIndexChange,
   actions,
+  onMediaError,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -41,69 +43,130 @@ export function MediaLightbox({
   items: LightboxItem[];
   index: number;
   onIndexChange: (index: number) => void;
-  actions?: React.ReactNode;
+  actions?: ReactNode;
+  onMediaError?: (index: number) => void;
 }) {
   const uiText = useTranslations('common');
   const current = items[index];
+  const [failedUrl, setFailedUrl] = useState<string>();
   const hasMultiple = items.length > 1;
   const canPrev = index > 0;
   const canNext = index < items.length - 1;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl gap-3">
-        <DialogHeader>
+      <DialogContent
+        className="gap-3 sm:max-w-2xl"
+        onKeyDown={(event) => {
+          if (
+            !hasMultiple ||
+            event.defaultPrevented ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey
+          )
+            return;
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+          if (
+            (event.target as HTMLElement).closest(
+              'input,textarea,select,video,[contenteditable=true],[role="slider"],[data-media-player]',
+            )
+          )
+            return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (event.key === 'ArrowLeft' && canPrev) onIndexChange(index - 1);
+          if (event.key === 'ArrowRight' && canNext) onIndexChange(index + 1);
+        }}
+      >
+        <DialogHeader className="pr-8">
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{current?.caption ?? ''}</DialogDescription>
+          <DialogDescription className="break-words" aria-live="polite">
+            {hasMultiple ? (
+              <span className="mr-2 tabular-nums">
+                {index + 1} / {items.length}
+              </span>
+            ) : null}
+            <span>{current?.caption ?? ''}</span>
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="relative flex items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted/30">
-          {current?.isVideo ? (
-            <Video
-              key={current.url}
-              src={current.url}
-              ariaLabel={current.caption}
-              className="aspect-auto! h-auto max-h-[65vh] w-full max-w-full rounded-lg border-0 [&_video]:h-auto [&_video]:max-h-[65vh] [&_video]:w-full [&_video]:object-contain"
-            />
+        <div
+          className="relative flex items-center justify-center overflow-hidden rounded-lg bg-foreground/[.035]"
+          onErrorCapture={
+            onMediaError
+              ? (event) => {
+                  if (
+                    !current ||
+                    failedUrl === current.url ||
+                    !(event.target instanceof Element && event.target.matches('img,video'))
+                  )
+                    return;
+                  setFailedUrl(current.url);
+                  onMediaError(index);
+                }
+              : undefined
+          }
+        >
+          {onMediaError && current && failedUrl === current.url ? (
+            <p role="status" className="py-16 text-sm text-muted-foreground">
+              {uiText('m_ef58fee8c7')}
+            </p>
+          ) : current?.isVideo ? (
+            <div data-media-player="" className="w-full">
+              <Video
+                key={current.url}
+                src={current.url}
+                ariaLabel={current.caption}
+                className="aspect-auto! h-auto max-h-[65vh] w-full max-w-full rounded-lg border-0 [&_video]:h-auto [&_video]:max-h-[65vh] [&_video]:w-full [&_video]:object-contain"
+              />
+            </div>
           ) : current ? (
-            <div className="relative flex h-[65vh] w-full items-center justify-center">
+            <div className="relative flex w-full items-center justify-center">
               <Image
+                key={current.url}
                 src={current.url}
                 alt={current.caption}
-                fill
+                width={640}
+                height={640}
                 unoptimized
                 sizes="(max-width: 768px) 100vw, 640px"
-                className="object-contain"
+                className="h-auto max-h-[65vh] w-full object-contain"
               />
             </div>
           ) : null}
 
           {hasMultiple && (
             <>
-              <button
+              <Button
+                variant="secondary"
+                size="icon-lg"
                 type="button"
                 onClick={() => onIndexChange(index - 1)}
                 disabled={!canPrev}
                 aria-label={uiText('previous_creative_2d9bd6b')}
                 className={cn(
-                  'absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white transition-opacity hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-popover shadow-sm',
                   !canPrev && 'pointer-events-none opacity-30',
                 )}
               >
                 <ChevronLeft className="h-5 w-5" />
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="secondary"
+                size="icon-lg"
                 type="button"
                 onClick={() => onIndexChange(index + 1)}
                 disabled={!canNext}
                 aria-label={uiText('next_creative_3678f74')}
                 className={cn(
-                  'absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white transition-opacity hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-popover shadow-sm',
                   !canNext && 'pointer-events-none opacity-30',
                 )}
               >
                 <ChevronRight className="h-5 w-5" />
-              </button>
+              </Button>
             </>
           )}
         </div>

@@ -86,6 +86,21 @@ function fixture() {
 }
 
 describe('source-derived client catalog boundaries', () => {
+  it('keeps nested dynamic pane labels on their client without sending adjacent messages', () => {
+    const root = fixture();
+    writeFileSync(
+      path.join(root, 'messages/organic/en.json'),
+      JSON.stringify({ panes: { chat: 'Chat', canvas: 'Canvas' }, privateAction: 'Server' }),
+    );
+    writeFileSync(
+      path.join(root, 'src/Shell.tsx'),
+      "'use client'; const t=useTranslations('organic.panes'); export default function Shell({pane}){return <p>{t(pane)}</p>}",
+    );
+    expect(buildMessageScopes(root).scopes['app/[locale]/layout.tsx'].organic).toEqual([
+      'panes.canvas',
+      'panes.chat',
+    ]);
+  });
   it('keeps shell and loading messages eager while feature messages follow the lazy code boundary', () => {
     const root = fixture();
     const result = buildMessageScopes(root);

@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
-import { act, waitFor } from '@testing-library/react';
+import { act, renderHook as renderHookRaw, waitFor } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { createElement, type ReactNode } from 'react';
 import { renderHook } from '@/i18n/__tests__/render';
-
 import { createCalendarStoreStub } from '@/lib/organic/testing/calendarStoreStub';
+import esOrganic from '../../../../messages/organic/es.json';
 
 const showMock = vi.fn();
 const updateDraftMock = vi.fn();
@@ -118,9 +120,16 @@ function bulkItems(fetchMock: { mock: { calls: unknown[][] } }) {
     .items;
 }
 
-const published = (id: string, platform: string, postId: string) => ({
+const accountOf = (platform: string) => (ACCOUNTS[platform] ?? ACCOUNTS.instagram).id;
+
+const published = (
+  id: string,
+  platform: string,
+  postId: string,
+  accountId = accountOf(platform),
+) => ({
   event: 'published',
-  data: { id, type: 'published', platform, postId, format: 'POST', accountId: 'acct' },
+  data: { id, type: 'published', platform, postId, format: 'POST', accountId },
 });
 
 function complete(results: Array<Record<string, unknown>>) {
@@ -139,13 +148,13 @@ function complete(results: Array<Record<string, unknown>>) {
   };
 }
 
-const ok = (id: string, platform: string, postId: string) => ({
+const ok = (id: string, platform: string, postId: string, accountId = accountOf(platform)) => ({
   id,
   status: 'published',
   postId,
   platform,
   format: 'POST',
-  accountId: 'acct',
+  accountId,
 });
 
 const streamOf = (frames: Array<{ event: string; data: unknown }>) => () => ({
@@ -333,7 +342,7 @@ describe('usePublishDraft', () => {
     const toast = showMock.mock.calls.at(-1)?.[0];
     expect(toast.title).toBe('Partly published');
     expect(toast.description).toBe(
-      'Published to Instagram (@acme_a), Facebook (@acme_fb); LinkedIn (@acme_li) failed: The platform is temporarily rate-limiting requests. Wait a few minutes and try again.',
+      'Published to Instagram (@acme_a), Facebook (@acme_fb); LinkedIn (@acme_li) failed: The platform is limiting requests. Wait a few minutes, then publish again.',
     );
     expect(result.current.error).toContain('LinkedIn (@acme_li) failed');
   });
@@ -373,8 +382,201 @@ describe('usePublishDraft', () => {
       updateDraftMock.mock.calls.map(([id, updater]) => [id, updater({})] as const),
     );
     expect(patches.get('placement-1::facebook')).toEqual({ publishError: reason });
-    expect(showMock.mock.calls.at(-1)?.[0].description).toContain(
-      `Facebook (@acme_fb) failed: ${reason}`,
+    // The reason is read, never repeated: the toast names the fix in the customer's words.
+    const description = showMock.mock.calls.at(-1)?.[0].description as string;
+    expect(description).toContain(
+      'Facebook (@acme_fb) failed: Instagram permission missing. Reconnect with Facebook and accept all permissions.',
+    );
+    expect(description).not.toContain('pages_manage_posts');
+    expect(description).not.toContain('#200');
+  });
+
+  // A receipt without the provider's post id is no proof of delivery: the card must not turn
+  // green and the toast must not say "Published".
+  it('reports a published event without a post id as sent, not confirmed', async () => {
+    vi.stubGlobal(
+      'fetch',
+      routedFetch(
+        streamOf([
+          published('draft-instagram', 'instagram', ''),
+          complete([ok('draft-instagram', 'instagram', '')]),
+        ]),
+      ),
+    );
+
+    const { result } = renderHook(() => usePublishDraft());
+    await act(async () => {
+      await result.current.publish(draft);
+    });
+
+    const [[, updater]] = updateDraftMock.mock.calls;
+    expect(updater({})).toEqual({
+      status: 'published',
+      platform_post_id: null,
+      instagram_post_id: null,
+    });
+    const toast = showMock.mock.calls.at(-1)?.[0];
+    expect(toast.title).toBe('Sent, not confirmed');
+    expect(toast.variant).toBe('warning');
+    expect(toast.description).toBe(
+      'Instagram (@acme_a): sent, waiting for the platform to confirm.',
+    );
+  });
+
+  // The publisher posts to the row's stamp; a receipt naming another account means what went
+  // out is not what was reviewed. It is never presented as this draft's delivery.
+  it('refuses a receipt from a different account than the one reviewed', async () => {
+    vi.stubGlobal(
+      'fetch',
+      routedFetch(
+        streamOf([
+          published('draft-instagram', 'instagram', 'ig-post-9', 'acct-someone-else'),
+          complete([ok('draft-instagram', 'instagram', 'ig-post-9', 'acct-someone-else')]),
+        ]),
+      ),
+    );
+
+    const { result } = renderHook(() => usePublishDraft());
+    await act(async () => {
+      await result.current.publish(draft);
+    });
+
+    const [[, updater]] = updateDraftMock.mock.calls;
+    expect(updater({})).toMatchObject({ status: 'published', platform_post_id: null });
+    const toast = showMock.mock.calls.at(-1)?.[0];
+    expect(toast.title).toBe('Sent, not confirmed');
+    expect(toast.variant).toBe('warning');
+    expect(toast.description).toContain(
+      'Instagram (@acme_a) reported a different account than the one you reviewed',
+    );
+    expect(result.current.error).toContain('different account');
+  });
+
+  // Another request holds the claim: the post is on its way or out. Not a failure, and not a
+  // receipt either; the existing id (if any) is kept, never cleared.
+  it('reads already_published as sent, not confirmed, and keeps an existing post id', async () => {
+    vi.stubGlobal(
+      'fetch',
+      routedFetch(
+        streamOf([
+          {
+            event: 'failed',
+            data: {
+              id: 'draft-instagram',
+              type: 'failed',
+              error: 'Draft draft-instagram is already published',
+              code: 'already_published',
+            },
+          },
+          complete([
+            {
+              id: 'draft-instagram',
+              status: 'failed',
+              platform: 'instagram',
+              error: 'Draft draft-instagram is already published',
+              code: 'already_published',
+            },
+          ]),
+        ]),
+      ),
+    );
+
+    const { result } = renderHook(() => usePublishDraft());
+    await act(async () => {
+      await result.current.publish(draft);
+    });
+
+    const [[, updater]] = updateDraftMock.mock.calls;
+    expect(updater({ platform_post_id: 'ig-existing' })).toEqual({
+      status: 'published',
+      platform_post_id: 'ig-existing',
+    });
+    const toast = showMock.mock.calls.at(-1)?.[0];
+    expect(toast.title).toBe('Sent, not confirmed');
+    expect(toast.description).not.toContain('failed');
+    expect(toast.description).not.toContain('already published');
+  });
+
+  // The alcaldía publishes in Spanish: every outcome reads in the customer's language with the
+  // network, the account and the next step, never the platform's own message.
+  it('reports a mixed outcome in Spanish with the account and a safe next step', async () => {
+    vi.stubGlobal(
+      'fetch',
+      routedFetch(
+        streamOf([
+          complete([
+            ok('draft-instagram', 'instagram', 'p1'),
+            ok('draft-facebook', 'facebook', ''),
+            {
+              id: 'draft-linkedin',
+              status: 'failed',
+              platform: 'linkedin',
+              error: '{"serviceErrorCode":65600,"message":"Invalid access token"}',
+              code: 'token_expired',
+            },
+          ]),
+        ]),
+      ),
+    );
+    const spanish = ({ children }: { children: ReactNode }) =>
+      createElement(
+        NextIntlClientProvider,
+        { locale: 'es', timeZone: 'America/Bogota', messages: { organic: esOrganic } },
+        children,
+      );
+
+    const { result } = renderHookRaw(() => usePublishDraft(), { wrapper: spanish });
+    await act(async () => {
+      await result.current.publish(group());
+    });
+
+    const toast = showMock.mock.calls.at(-1)?.[0];
+    expect(toast.title).toBe('Publicado parcialmente');
+    expect(toast.variant).toBe('warning');
+    expect(toast.description).toBe(
+      'Publicado en Instagram (@acme_a); Facebook (@acme_fb): enviado, falta la confirmación de la plataforma; Falló LinkedIn (@acme_li): La conexión expiró. Vuelve a conectar la cuenta y publica de nuevo.',
+    );
+    expect(toast.description).not.toContain('65600');
+  });
+
+  it('flags an expired connection from the code alone', async () => {
+    vi.stubGlobal(
+      'fetch',
+      routedFetch(
+        streamOf([
+          {
+            event: 'failed',
+            data: {
+              id: 'draft-instagram',
+              type: 'failed',
+              error: 'OAuth 190',
+              code: 'token_expired',
+            },
+          },
+          complete([
+            {
+              id: 'draft-instagram',
+              status: 'failed',
+              platform: 'instagram',
+              error: 'OAuth 190',
+              code: 'token_expired',
+            },
+          ]),
+        ]),
+      ),
+    );
+
+    const { result } = renderHook(() => usePublishDraft());
+    await act(async () => {
+      await result.current.publish(draft);
+    });
+
+    expect(result.current.tokenExpired).toBe(true);
+    const toast = showMock.mock.calls.at(-1)?.[0];
+    expect(toast.title).toBe('Publishing failed');
+    expect(toast.variant).toBe('error');
+    expect(toast.description).toBe(
+      'Instagram (@acme_a) failed: Connection expired. Reconnect the account, then publish again.',
     );
   });
 
@@ -389,6 +591,10 @@ describe('usePublishDraft', () => {
     });
 
     expect(showMock.mock.calls.at(-1)?.[0].title).toBe('Publishing status unknown');
+    expect(result.current.outcomeUnknown).toBe(true);
+    expect(result.current.error).toBe(
+      'The connection closed before every platform reported back. Check the post before publishing again.',
+    );
   });
 
   // THE regression lock. On 2026-07-14 one click on Publish put three identical posts on
@@ -410,7 +616,9 @@ describe('usePublishDraft', () => {
 
     expect(bulkCalls(fetchMock)).toHaveLength(1);
     expect(result.current.isPublishing).toBe(false);
-    expect(result.current.error).toBeTruthy();
+    // A lost response says nothing about delivery: the outcome is unknown, not "failed".
+    expect(result.current.outcomeUnknown).toBe(true);
+    expect(showMock.mock.calls.at(-1)?.[0].title).toBe('Publishing status unknown');
   }, 15000);
 
   it('retries only when the user explicitly asks', async () => {
@@ -428,6 +636,43 @@ describe('usePublishDraft', () => {
     });
 
     await waitFor(() => expect(bulkCalls(fetchMock)).toHaveLength(2));
+  });
+
+  // The deliberate retry is safe because it redeems the same confirmation and the backend's
+  // claim answers a second request for a live row with already_published, never a second post.
+  it('retries with the same confirmation hash and clears the unknown outcome', async () => {
+    let attempt = 0;
+    const fetchMock = routedFetch(() => {
+      attempt += 1;
+      return attempt === 1
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : Promise.resolve(
+            streamOf([
+              published('draft-instagram', 'instagram', 'ig-post-1'),
+              complete([ok('draft-instagram', 'instagram', 'ig-post-1')]),
+            ])(),
+          );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { result } = renderHook(() => usePublishDraft());
+    await act(async () => {
+      await result.current.publish(draft);
+    });
+    expect(result.current.outcomeUnknown).toBe(true);
+
+    await act(async () => {
+      result.current.retryPublish();
+    });
+    await waitFor(() => expect(result.current.outcomeUnknown).toBe(false));
+
+    const hashes = bulkCalls(fetchMock).map(
+      ([, init]) =>
+        (JSON.parse(init.body) as { items: Array<{ confirmationHash: string }> }).items[0]
+          .confirmationHash,
+    );
+    expect(hashes).toEqual(['sha256:draft-instagram', 'sha256:draft-instagram']);
+    expect(showMock.mock.calls.at(-1)?.[0].title).toBe('Published');
   });
 
   describe('group publish (C1)', () => {

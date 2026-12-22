@@ -173,7 +173,6 @@ These components fetch data in `useEffect` on mount, causing render → empty st
 
 | Component | Line | Fix |
 |-----------|------|-----|
-| `AdAccountSelector.tsx:67` | POST to `/api/paid-media/timeline/accounts` | Pass as RSC prop |
 | `PaidMediaDashboard.tsx:267-273` | `loadCampaigns` + `loadCampaignIndexes` on mount | Server-side initial data + React Query for updates |
 | `BrandIntegrationsCard.tsx:109` | Integration queries in useEffect | React Query with proper suspense |
 

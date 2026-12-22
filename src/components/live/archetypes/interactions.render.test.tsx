@@ -3,13 +3,12 @@
 // states. Driven by envelopes recorded from real beta-brand reads (__fixtures__/recorded.json); the
 // one exception is the questionnaire's wording, which carries no figure.
 
-import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
+import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import { LIVE_ARCHETYPES_LIST, type LiveModule } from '@continuum/contracts';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentType, ReactNode } from 'react';
 import { moduleOf, pendingModuleOf, RECORDED, type RecordedEntry } from './__fixtures__';
-import { measureChartContainers } from './__fixtures__/measuredChart';
 import type * as ArchetypesModule from './index';
 
 mock.module('../executable', () => ({
@@ -19,13 +18,11 @@ mock.module('../executable', () => ({
 }));
 
 let Archetypes: typeof ArchetypesModule;
-let restoreMeasure: (() => void) | null = null;
 beforeAll(async () => {
-  restoreMeasure = measureChartContainers();
   Archetypes = await import('./index');
+  await Archetypes.preloadArchetypes();
 });
 afterEach(cleanup);
-afterAll(() => restoreMeasure?.());
 
 function Provider({ locale = 'en', children }: { locale?: string; children: ReactNode }) {
   return (
@@ -295,11 +292,11 @@ describe('gallery', () => {
       ) as HTMLElement;
       expect(within(cell).queryByText('No data in this window.')).toBeNull();
     }
-    // The gallery's chart is laid out, not an empty 0×0 surface.
+    // The gallery's chart draws its lines.
     const chartCell = container.querySelector(
       '[data-gallery-archetype="timeseries"]',
     ) as HTMLElement;
-    expect(chartCell.querySelectorAll('path.recharts-line-curve').length).toBeGreaterThan(0);
+    expect(chartCell.querySelectorAll('[data-form-series] polyline').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Pending' }));
     for (const archetype of new Set(modules.map((m) => m.archetype))) {
       const cell = container.querySelector(

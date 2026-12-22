@@ -10,6 +10,8 @@ type Props = {
   message?: string;
   platform?: string;
   retryAfter?: number;
+  /** Shown as a Retry action once any rate-limit countdown has run out. */
+  onRetry?: () => void;
 };
 
 type ErrorConfig = {
@@ -137,6 +139,7 @@ export function IntegrationErrorBanner({
   message,
   platform = 'meta',
   retryAfter,
+  onRetry,
 }: Props) {
   const tUi = useTranslations('common');
 
@@ -168,6 +171,15 @@ export function IntegrationErrorBanner({
           <span className="ml-1 tabular-nums">
             {tUi('integrationRetry', { seconds: secondsLeft })}
           </span>
+        )}
+        {onRetry && !(errorCode === 'RATE_LIMITED' && secondsLeft > 0) && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="ml-2 font-medium underline whitespace-nowrap"
+          >
+            {tUi('retry')}
+          </button>
         )}
         {config.ctaLabel && config.ctaHref && (
           <a

@@ -3,6 +3,7 @@
 import {
   type AdaptCaptionResponse,
   adaptCaptionResponseSchema,
+  captionLooksPromotional,
   type MediaAsset,
   PUBLISH_PLATFORM_LABELS,
   type PublishFormat,
@@ -27,9 +28,7 @@ import {
   ChevronRight,
   Info,
   Library,
-  Loader2,
   Maximize2,
-  PencilRuler,
   Replace,
   Send,
   Trash2,
@@ -45,7 +44,6 @@ import {
 } from '@/components/organic/hooks/useDraftMediaPlacement';
 import { useDraftWithFreshMedia } from '@/components/organic/hooks/useDraftWithFreshMedia';
 import { useDraftMembership } from '@/components/organic/hooks/useFanOutDraft';
-import { useGenerateDraftMedia } from '@/components/organic/hooks/useGenerateDraftMedia';
 import { usePublishDraft } from '@/components/organic/hooks/usePublishDraft';
 import { usePublishPlan } from '@/components/organic/hooks/usePublishPlan';
 import {
@@ -59,13 +57,13 @@ import { useUiErrorMessage } from '@/i18n/errors';
 import { ApiError } from '@/lib/api/errors';
 import { request } from '@/lib/api/http';
 import { uploadDraftCreatives } from '@/lib/creative-assets/uploadDraftCreative';
-import { aiStudioHandoffIssue } from '@/lib/organic/ai-studio-bridge';
 import { evaluateDraftReadiness } from '@/lib/organic/draftReadiness';
 import { groupMemberDrafts, isGroup, resolveFrameDraft } from '@/lib/organic/groupDraft';
 import { platformVerdicts } from '@/lib/organic/platformSelection';
 import type { OrganicPlatformKey } from '@/lib/organic/platforms';
 import { isPostPlatform, POST_PLATFORMS, type PostFormatOption } from '@/lib/organic/postPlatforms';
 import { inferPublishPlatform, publishPlatformLabel } from '@/lib/organic/publish-utils';
+import { readPublishDelivery } from '@/lib/organic/publishFailure';
 import { withPickedFormat } from '@/lib/organic/publishPlan';
 import { localizePublishNotice } from '@/lib/organic/publishPresentation';
 import {
@@ -77,6 +75,7 @@ import { formatScheduleWithZone } from '@/lib/organic/scheduleLabel';
 import { useCalendarStore } from '@/lib/organic/store';
 import { cn } from '@/lib/utils';
 import { resolveDraftHook } from '@/lib/virality/draftHook';
+import { isDraftReadyForCreative, useCreativeHandoff } from '../hooks/useAiStudioHandoff';
 import { useDraftEnrichmentLadder } from '../hooks/useDraftEnrichmentLadder';
 import {
   scheduleFieldPatch,
@@ -84,7 +83,6 @@ import {
   useDraftFieldPersistence,
 } from '../hooks/useDraftFieldEditor';
 import { useUnscheduleDraft } from '../hooks/useUnscheduleDraft';
-import { useOpenDraftInAiStudio } from './AiStudioHandoffContext';
 import { BlueprintStoryboard, resolveStoryboardFrames } from './BlueprintStoryboard';
 import { CarouselSlideStrip } from './CarouselSlideStrip';
 import { type DraftMediaKind, resolveDraftMedia } from './DraftCardMedia';
@@ -114,7 +112,6 @@ import { type DropZoneFallbackAction, PreviewMediaDropZone } from './PreviewMedi
 import { PublishFailureNotice } from './PublishFailureNotice';
 import { SocialPostFrame } from './SocialPostFrame';
 import {
-  frameDayLabel,
   frameFormatLabel,
   type LoadedMediaSize,
   loadedMediaSize,
@@ -124,6 +121,7 @@ import {
 import type { OrganicCalendarDraft } from './types';
 
 interface OrganicDraftPreviewProps {
+  frameRequest?: { platform?: OrganicPlatformKey } | null;
   draft: OrganicCalendarDraft;
   brandName?: string;
   brandProfileId?: string;
@@ -503,12 +501,8 @@ function InteractiveCarouselMediaArea({
   onSelectSlide,
   onStepSlide,
   placement,
-  onGenerate,
-  canGenerate,
-  isGenerating,
-  onEnrich,
-  canEnrich,
-  isEnriching,
+  onCreate,
+  canCreate,
   onEnlargeFrame,
   onEnlargeSlide,
   overlayChrome,
@@ -523,12 +517,8 @@ function InteractiveCarouselMediaArea({
   onFilesChosen?: (files: File[]) => void;
   isUploading?: boolean;
   placement?: ReturnType<typeof useDraftMediaPlacement>;
-  onGenerate: () => void;
-  canGenerate: boolean;
-  isGenerating: boolean;
-  onEnrich?: () => void;
-  canEnrich?: boolean;
-  isEnriching?: boolean;
+  onCreate: () => void;
+  canCreate: boolean;
   onEnlargeFrame: (index: number) => void;
 }) {
   const uiText = useTranslations('organic');
@@ -569,30 +559,17 @@ function InteractiveCarouselMediaArea({
         ? 'fallback'
         : 'idle';
 
-  // The empty slot offers the agent path first: headless realize, plus the
-  // text-stage blueprint sketch when the draft has no storyboard yet. Library
-  // and upload halves stay below as the manual alternatives.
+  // The empty slot offers the agent path first: a Canvas proposal drafted in the Organic
+  // chat, never a hidden generation. Library and upload halves stay below as the manual
+  // alternatives.
   const fallbackActions: DropZoneFallbackAction[] = [];
-  if (canGenerate) {
+  if (canCreate && !showStoryboard) {
     fallbackActions.push({
-      key: 'generate',
-      label: uiText('generate_media_279349a'),
-      busyLabel: uiText('generating_media_progress'),
-      title: uiText('let_the_agent_realize_final_media_for_this_dr_57bdea7'),
+      key: 'create',
+      label: uiText('creativeHandoff.action'),
+      title: uiText('creativeHandoff.actionHint'),
       icon: <Wand2 className="h-4 w-4" />,
-      busy: isGenerating,
-      onSelect: onGenerate,
-    });
-  }
-  if (canEnrich && onEnrich) {
-    fallbackActions.push({
-      key: 'enrich',
-      label: uiText('enrich_sketch_first_96d7f36'),
-      busyLabel: uiText('sketchingBlueprint'),
-      title: uiText('sketch_a_low_cost_blueprint_first_then_approv_d1d4a58'),
-      icon: <PencilRuler className="h-4 w-4" />,
-      busy: isEnriching,
-      onSelect: onEnrich,
+      onSelect: onCreate,
     });
   }
 
@@ -631,9 +608,9 @@ function InteractiveCarouselMediaArea({
         <BlueprintStoryboard
           frames={storyboardFrames}
           alt={alt}
-          canGenerate={canGenerate}
-          isGenerating={isGenerating}
-          onGenerate={onGenerate}
+          canGenerate={canCreate}
+          isGenerating={false}
+          onGenerate={onCreate}
           onUseOwn={onActivate}
           onEnlargeFrame={onEnlargeFrame}
         />
@@ -873,6 +850,7 @@ function HashtagTiers({
 
 export function OrganicDraftPreview({
   draft: storedDraft,
+  frameRequest,
   brandName,
   brandProfileId,
   onApprove,
@@ -895,8 +873,11 @@ export function OrganicDraftPreview({
   );
   // Which platform's frame we are LOOKING at — a view concern, never a property of the post.
   const [previewFramePlatform, setPreviewFramePlatform] = React.useState<OrganicPlatformKey | null>(
-    null,
+    frameRequest?.platform ?? null,
   );
+  React.useEffect(() => {
+    setPreviewFramePlatform(frameRequest?.platform ?? null);
+  }, [frameRequest]);
   const framePlatform =
     previewFramePlatform && selectedPlatforms.includes(previewFramePlatform)
       ? previewFramePlatform
@@ -919,7 +900,7 @@ export function OrganicDraftPreview({
   const editingDraftId = useCalendarStore((state) => state.editingDraftId);
   const setEditingDraftId = useCalendarStore((state) => state.setEditingDraftId);
   const { requestDraftDeletion } = useDraftDeletionConfirmation();
-  const openInStudio = useOpenDraftInAiStudio();
+  const { requestCreativeFor } = useCreativeHandoff({ brandName });
   const draftForPreview = useDraftWithFreshMedia(draft, brandProfileId);
   const isHyperframeFormat = draft.format.toLowerCase() === 'hyperframe';
   const creativeDirection = resolveCreativeDirection(draft);
@@ -936,6 +917,8 @@ export function OrganicDraftPreview({
     plan,
     verdict,
     accounts: planAccounts,
+    anotherTikTokPost,
+    repeatedTikTokVideo,
   } = usePublishPlan(draftForPreview, isPostPlatform(framePlatform) ? framePlatform : null);
   // A rendered hyperframe is an ordinary video once its MP4 exists; until then only its
   // composition can be shown.
@@ -1073,11 +1056,6 @@ export function OrganicDraftPreview({
     index: number;
   } | null>(null);
 
-  // Manual drafts construct from scratch (upload + Library, no headless gen).
-  const isManual = draft.origin === 'manual';
-
-  const { generateDraftMedia, isGenerating, expandDrafts, isExpanding } = useGenerateDraftMedia();
-
   const dndSensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -1089,7 +1067,7 @@ export function OrganicDraftPreview({
 
   // Un-scheduling has to reach the server or it has not happened: the poller goes on
   // publishing a post whose card says "Draft". Shared with the calendar card's menu.
-  const { unschedule } = useUnscheduleDraft();
+  const { unschedule, isUnscheduling } = useUnscheduleDraft();
 
   // Ticking a platform creates its row at once and unticking deletes it: the selection IS the
   // group's rows on the server, never a browser-only list a refetch could drop (K1).
@@ -1199,7 +1177,8 @@ export function OrganicDraftPreview({
     [fieldEditor],
   );
 
-  const { publish, isPublishing, stage, pollingAttempt, tokenExpired } = usePublishDraft();
+  const { publish, isPublishing, stage, pollingAttempt, tokenExpired, outcomeUnknown } =
+    usePublishDraft();
 
   // The frame's caption on every other row, each saved against its own row's token. Explicit:
   // otherwise a caption only reaches a row that has none of its own (`groupRowsToFill`).
@@ -1307,6 +1286,17 @@ export function OrganicDraftPreview({
   const isMultiPlatform = selectedPlatforms.length > 1;
   const isPublished = draft.status === 'published';
   const isScheduled = draft.status === 'scheduled';
+  const groupRows = groupMemberDrafts(storedDraft);
+  const canCancel = groupRows.some(
+    (member) =>
+      member.status === 'scheduled' ||
+      member.status === 'failed' ||
+      (member.status === 'draft' && member.publishError),
+  );
+  const needsTime = groupRows.some(
+    (member) => member.status !== 'published' && member.needsScheduleTime,
+  );
+  const cancelLabel = uiText(isGroup(storedDraft) ? 'cancelGroupAction' : 'cancelScheduleAction');
   const isStreaming = draft.status === 'streaming';
   const editable = !isPublished && !isStreaming;
 
@@ -1338,7 +1328,7 @@ export function OrganicDraftPreview({
   const [isApproving, setIsApproving] = React.useState(false);
   const approvingRef = React.useRef(false);
   const handleApprove = React.useCallback(async () => {
-    if (!onApprove || approvingRef.current) return;
+    if (!onApprove || approvingRef.current || needsTime || isUnscheduling) return;
     approvingRef.current = true;
     setIsApproving(true);
     try {
@@ -1349,16 +1339,17 @@ export function OrganicDraftPreview({
       approvingRef.current = false;
       setIsApproving(false);
     }
-  }, [flushPendingEdits, onApprove, storedDraft.id]);
+  }, [flushPendingEdits, isUnscheduling, needsTime, onApprove, storedDraft.id]);
 
   // Gate on "is there a publisher for this draft's platform", not on Instagram specifically.
   const publishPlatform = inferPublishPlatform(draft);
   // Only platforms whose post id alone forms a public URL declare `permalink`; the rest get
   // no link rather than a broken one.
-  const publishedPostId = draft.platform_post_id ?? draft.instagram_post_id;
+  // `published` without the provider's post id is a claim, not a receipt (see readPublishDelivery).
+  const delivery = readPublishDelivery(draft);
   const permalink =
-    publishPlatform && publishedPostId
-      ? POST_PLATFORMS[publishPlatform].permalink?.(publishedPostId)
+    publishPlatform && delivery.state === 'verified'
+      ? POST_PLATFORMS[publishPlatform].permalink?.(delivery.postId)
       : undefined;
   const canPublish = publishPlatform != null && editable;
 
@@ -1410,33 +1401,11 @@ export function OrganicDraftPreview({
     [brandProfileId, handleAttachAssets],
   );
 
-  const handleGenerateMedia = React.useCallback(() => {
-    // Requires a persisted backend draft; the realize stream keys updates off feId.
-    const previewRevision = draft.mediaSuggestion?.previewRevision;
-    if (!brandProfileId || !draft.backendDraftId || !previewRevision) return;
-    void generateDraftMedia(brandProfileId, [
-      {
-        feId: draft.id,
-        backendDraftId: draft.backendDraftId,
-        format: draft.format,
-        previewRevision,
-      },
-    ]);
-  }, [
-    brandProfileId,
-    draft.id,
-    draft.backendDraftId,
-    draft.format,
-    draft.mediaSuggestion?.previewRevision,
-    generateDraftMedia,
-  ]);
-
-  // Stage-2 "Enrich (sketch first)": queue a durable blueprint sketch instead of
-  // jumping straight to final pixels. Text-stage secondary action only.
-  const handleEnrichMedia = React.useCallback(() => {
-    if (!brandProfileId || !draft.backendDraftId) return;
-    void expandDrafts(brandProfileId, [{ feId: draft.id, backendDraftId: draft.backendDraftId }]);
-  }, [brandProfileId, draft.id, draft.backendDraftId, expandDrafts]);
+  // Every creative action here asks the Organic chat for a Canvas proposal about this
+  // post: the card row carries the group's platforms and accounts the brief names.
+  const handleRequestCreative = React.useCallback(() => {
+    requestCreativeFor([storedDraft]);
+  }, [requestCreativeFor, storedDraft]);
 
   const handleDelete = React.useCallback(() => {
     requestDraftDeletion([storedDraft.id], bulkDeleteDrafts);
@@ -1445,27 +1414,23 @@ export function OrganicDraftPreview({
   const mediaStatusVariant = resolveMediaStatusVariant(draft);
   const mediaIsPending = mediaStatusVariant === 'pending';
   const mediaIsUserSupplied = draft.mediaSuggestion?.mediaStatus === 'user_supplied';
-  // Generation requires a persisted backend draft id (autosave assigns one within
-  // ~500ms); manual drafts never headless-generate.
-  const canGenerate =
+  // A proposal places its result back onto the persisted row, so it waits for the
+  // autosave's backend id (~500ms) and for any copy still streaming in.
+  const canCreate =
     mediaIsPending &&
     !mediaIsUserSupplied &&
-    !isManual &&
     !!draft.backendDraftId &&
-    !!draft.mediaSuggestion?.previewRevision;
-  // Enrich is the text-stage sibling of Generate: once a storyboard exists the
-  // BlueprintStoryboard + realize flow is the approval surface instead.
-  const canEnrich = canGenerate && resolveDraftMediaStage(draft) === 'text_only';
+    isDraftReadyForCreative(storedDraft);
 
-  // The Media rung delegates to the existing Stage-3 paths: headless realize when the
-  // draft can generate, the library picker otherwise (manual drafts never headless-gen).
+  // The Media rung asks for a Canvas proposal when the slot can take one, and opens the
+  // library picker otherwise.
   const handleMediaStep = React.useCallback(() => {
-    if (canGenerate) {
-      handleGenerateMedia();
+    if (canCreate) {
+      handleRequestCreative();
       return;
     }
     openMediaPicker();
-  }, [canGenerate, handleGenerateMedia, openMediaPicker]);
+  }, [canCreate, handleRequestCreative, openMediaPicker]);
 
   const ladder = useDraftEnrichmentLadder(draft, { brandProfileId, onMediaStep: handleMediaStep });
 
@@ -1495,11 +1460,6 @@ export function OrganicDraftPreview({
           setMediaSelectOpen(open);
         }}
         onAttachAssets={handleAttachAssets}
-        // Generate lives in the media zone below and in the ⋯ menu; a third copy in the
-        // picker was one of the six ways to reach it.
-        onGenerate={handleGenerateMedia}
-        canGenerate={false}
-        isGenerating={isGenerating}
         anchor={anchor}
       />
     ) : null;
@@ -1518,12 +1478,8 @@ export function OrganicDraftPreview({
       onSelectSlide={selectSlide}
       onStepSlide={stepSlide}
       placement={placement}
-      onGenerate={handleGenerateMedia}
-      canGenerate={canGenerate}
-      isGenerating={isGenerating}
-      onEnrich={handleEnrichMedia}
-      canEnrich={canEnrich}
-      isEnriching={isExpanding}
+      onCreate={handleRequestCreative}
+      canCreate={canCreate}
       onEnlargeFrame={(index) => setLightbox({ kind: 'blueprint', index })}
       onEnlargeSlide={(index) => setLightbox({ kind: 'slide', index })}
       overlayChrome={overlayChrome}
@@ -1691,7 +1647,7 @@ export function OrganicDraftPreview({
   // view switch — it never changes which platforms the post goes out on.
   const platformSwitch = (legend: string) =>
     selectedPlatforms.length > 1 ? (
-      <fieldset className="flex items-center gap-1.5 border-0 p-0">
+      <fieldset className="flex min-w-0 flex-wrap items-center gap-1.5 border-0 p-0">
         <legend className="float-left mr-1.5 text-2xs uppercase tracking-wide text-muted-foreground">
           {legend}
         </legend>
@@ -1729,9 +1685,11 @@ export function OrganicDraftPreview({
         });
   // Who the frame's row posts as: its own stamp, resolved against the platform's candidates.
   // Known before any dry run answers, and never the brand name (A4).
-  const { accounts: publishAccounts, isLoading: accountsLoading } = usePublishAccountsState(
-    brandProfileId ?? null,
-  );
+  const {
+    accounts: publishAccounts,
+    isLoading: accountsLoading,
+    retryAccounts,
+  } = usePublishAccountsState(brandProfileId ?? null);
   const frameAccounts = React.useMemo(() => {
     const listed = accountsForPlatform(publishAccounts, framePlatform);
     return listed.length > 0 ? listed : (planAccounts ?? []);
@@ -1741,7 +1699,11 @@ export function OrganicDraftPreview({
   const frameAccountName =
     frameAccount?.handle?.replace(/^@/, '') ||
     frameAccount?.displayName ||
-    uiText('publishNoAccount');
+    (accountsLoading
+      ? uiText('loading_account_e180208')
+      : retryAccounts && !frameAccounts.length
+        ? uiText('accountsLoadError')
+        : uiText('publishNoAccount'));
   const handleSelectAccount = React.useCallback(
     (accountId: string) => {
       void fieldEditor.editField({ accountId }, ['account'], { targetAccountId: accountId });
@@ -1788,18 +1750,20 @@ export function OrganicDraftPreview({
           return;
       }
     },
-    [brandProfileId, isHyperframeFormat],
+    [brandProfileId, isHyperframeFormat, uiText],
   );
 
   const reelComposition = draft.mediaSuggestion?.reel;
   const menu = (
     <PostCommandMenu
       onOpenInStudio={
-        openInStudio
+        brandProfileId
           ? {
-              label: uiText('open_in_ai_studio_2de2e41'),
-              onSelect: () => openInStudio(draft.id),
-              disabledReason: aiStudioHandoffIssue(draft),
+              label: uiText('creativeHandoff.action'),
+              onSelect: handleRequestCreative,
+              disabledReason: isDraftReadyForCreative(storedDraft)
+                ? null
+                : uiText('creativeHandoff.waitForDraft'),
             }
           : undefined
       }
@@ -1826,8 +1790,9 @@ export function OrganicDraftPreview({
       onEditCreativeDirection={() => setCreativeOpen(true)}
       onEditHashtags={() => setHashtagsOpen(true)}
       onDuplicate={(targetDayId) => duplicateDraft(storedDraft.id, targetDayId)}
+      moveBackLabel={cancelLabel}
       onMoveBackToDraft={
-        isScheduled
+        canCancel && !isUnscheduling
           ? () => {
               void unschedule(storedDraft);
             }
@@ -1851,10 +1816,14 @@ export function OrganicDraftPreview({
   const primaryAction =
     onApprove && editable && !isScheduled
       ? {
-          label: whenLabel ? `${approveVerb} · ${whenLabel}` : approveVerb,
+          label: whenLabel && !needsTime ? `${approveVerb} · ${whenLabel}` : approveVerb,
           busyLabel: uiText('approving'),
           busy: isApproving,
-          disabledReason: actionBlockedReason,
+          disabledReason: needsTime
+            ? uiText('scheduleTimeRequired')
+            : isUnscheduling
+              ? uiText('scheduleChangePending')
+              : actionBlockedReason,
           onClick: () => void handleApprove(),
         }
       : null;
@@ -1878,7 +1847,7 @@ export function OrganicDraftPreview({
       }
     : null;
   const footerNote =
-    !editable || isScheduled ? null : isUploading ? (
+    !editable || isScheduled || needsTime ? null : isUploading ? (
       <p data-footer-reason className="text-xs text-muted-foreground">
         {uiText('uploading_your_media_f8efe09')}
       </p>
@@ -1889,31 +1858,66 @@ export function OrganicDraftPreview({
         onFix={handleFix}
       />
     );
-  const footerStatus = isPublished ? (
-    <p data-review-status="published" className="flex items-center gap-2 text-sm">
-      <span className="font-medium text-emerald-700 dark:text-emerald-400">
-        {uiText('published_2ef42ec')}
-      </span>
-      {permalink && publishPlatform && (
-        <a
-          href={permalink}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-primary underline underline-offset-2"
+  const footerStatus =
+    isPublished && delivery.state === 'unconfirmed' ? (
+      <div data-review-status="unconfirmed" role="status" className="space-y-0.5 text-sm">
+        <p className="font-medium text-amber-700 dark:text-amber-300">
+          {uiText('deliveryUnconfirmedLabel')}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {uiText('deliveryUnconfirmedNext', { platform: publishPlatformLabel(publishPlatform) })}
+        </p>
+      </div>
+    ) : isPublished ? (
+      <p data-review-status="published" className="flex items-center gap-2 text-sm">
+        <span className="font-medium text-emerald-700 dark:text-emerald-400">
+          {publishPlatform
+            ? uiText('publishedToAccounts', { accounts: publishPlatformLabel(publishPlatform) })
+            : uiText('published_2ef42ec')}
+        </span>
+        {permalink && publishPlatform && (
+          <a
+            href={permalink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary underline underline-offset-2"
+          >
+            {uiText.rich('sentence_703a7e065a66', {
+              v0: () => publishPlatformLabel(publishPlatform),
+            })}
+          </a>
+        )}
+      </p>
+    ) : isScheduled ? (
+      <div
+        data-review-status="scheduled"
+        className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium"
+      >
+        {uiText.rich('sentence_5cc48de6ec40', { v0: () => (whenLabel ? ` · ${whenLabel}` : '') })}
+        <button
+          type="button"
+          disabled={isUnscheduling}
+          onClick={() => void unschedule(storedDraft)}
+          className="rounded px-2 py-1 text-xs font-medium underline underline-offset-2 hover:bg-muted disabled:opacity-60"
         >
-          {uiText.rich('sentence_703a7e065a66', {
-            v0: () => publishPlatformLabel(publishPlatform),
-          })}
-        </a>
-      )}
-    </p>
-  ) : isScheduled ? (
-    <p data-review-status="scheduled" className="text-sm font-medium">
-      {uiText.rich('sentence_5cc48de6ec40', { v0: () => (whenLabel ? ` · ${whenLabel}` : '') })}
-    </p>
-  ) : null;
+          {cancelLabel}
+        </button>
+      </div>
+    ) : null;
   const footerAlert = (
     <>
+      {outcomeUnknown && !isPublished && (
+        <div
+          role="status"
+          data-review-alert="publish-outcome-unknown"
+          className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300"
+        >
+          <p className="font-medium">{uiText('publishing_status_unknown_f6ccb78')}</p>
+          <p className="text-xs">
+            {uiText('the_connection_closed_before_every_platform_r_bbe0320')}
+          </p>
+        </div>
+      )}
       {tokenExpired && (
         <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
           {uiText('platformTokenExpired', { platform: publishPlatformLabel(publishPlatform) })}{' '}
@@ -1983,13 +1987,23 @@ export function OrganicDraftPreview({
   // Mounted whenever there is a plan, empty or not: a live region that arrives with its first
   // notice is not announced. Out of the layout while empty.
   const planCover = plan?.cover;
+  const tikTokWarnings =
+    plan?.platform === 'tiktok' && !isPublished
+      ? [
+          ...(captionLooksPromotional(plan.caption.text ?? '')
+            ? ['promotionalCaptionWarning' as const]
+            : []),
+          ...(repeatedTikTokVideo ? ['tikTokRepeatedVideo' as const] : []),
+          ...(anotherTikTokPost ? ['tikTokSameAccountDay' as const] : []),
+        ]
+      : [];
   const planNotices = plan ? (
     <div
       data-plan-notices=""
       aria-live="polite"
       className={cn(
         'flex shrink-0 flex-col gap-1',
-        plan.notices.length === 0 && !planCover && 'sr-only',
+        plan.notices.length === 0 && !planCover && !tikTokWarnings.length && 'sr-only',
       )}
     >
       {planCover && (
@@ -2005,6 +2019,15 @@ export function OrganicDraftPreview({
           })}
         </p>
       )}
+      {tikTokWarnings.map((key) => (
+        <p
+          key={key}
+          data-tiktok-warning={key}
+          className="rounded-lg bg-warning/10 px-3 py-1.5 text-xs text-foreground"
+        >
+          {uiText(key)}
+        </p>
+      ))}
       {plan.notices.map((notice) => (
         <p
           key={`${notice.code}:${notice.message}`}
@@ -2074,15 +2097,12 @@ export function OrganicDraftPreview({
               </div>
             ) : null}
             <p className="text-xs text-muted-foreground">
-              {draftStatusPresentation(draft.status, uiText).label} ·{' '}
-              {deriveMediaStageLabel(resolveDraftMediaStage(draft), uiText)}
+              {delivery.state === 'unconfirmed'
+                ? uiText('deliveryUnconfirmedLabel')
+                : draftStatusPresentation(draft.status, uiText).label}{' '}
+              · {deriveMediaStageLabel(resolveDraftMediaStage(draft), uiText)}
             </p>
-            <MediaEnrichmentSummary
-              draft={draft}
-              onReuseLibrary={() => setMediaSelectOpen(true)}
-              onRealize={handleGenerateMedia}
-              canRealize={false}
-            />
+            <MediaEnrichmentSummary draft={draft} onReuseLibrary={() => setMediaSelectOpen(true)} />
             {draftHook && brandProfileId ? (
               <div className="flex items-center gap-2 rounded-lg border border-border/60 px-3 py-2">
                 <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -2264,7 +2284,13 @@ export function OrganicDraftPreview({
             fieldEditor.savingFields.has('account') ? uiText('saving_23e3929') : null
           }
           accountsLoading={accountsLoading && frameAccounts.length === 0}
-          summary={[formatLabel, whenLabel ?? uiText('notScheduled')].join(' · ')}
+          retryAccounts={retryAccounts}
+          summary={[
+            formatLabel,
+            draft.needsScheduleTime && whenLabel
+              ? uiText('schedulePreviousTime', { time: whenLabel })
+              : (whenLabel ?? uiText('notScheduled')),
+          ].join(' · ')}
           menu={menu}
           onClose={onClose}
         />

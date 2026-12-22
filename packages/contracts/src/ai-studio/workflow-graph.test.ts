@@ -13,6 +13,7 @@ import {
   FAST_CUT_MEDIA_INPUT_HANDLE,
   FAST_CUT_MEDIA_POOL_LIMIT,
   fastCutNodeDataSchema,
+  type GraphEdgeLike,
   getAllowedSourceHandles,
   getAllowedTargetHandles,
   getImageVariationHandleId,
@@ -103,10 +104,13 @@ describe('node type enum + schema', () => {
       'element',
       'designRef',
       'fastCut',
+      'unsplashSearch',
+      'instagramPull',
+      'pipeline',
     ]) {
       expect(STUDIO_NODE_TYPES).toContain(type);
     }
-    expect(STUDIO_NODE_TYPES).toHaveLength(29);
+    expect(STUDIO_NODE_TYPES).toHaveLength(34);
   });
 
   it('rejects an unknown node type', () => {
@@ -1343,7 +1347,18 @@ describe('Canvas V3 handles', () => {
       getTargetHandleConnectionLimit(node('a', 'action', { actionId: 'video.stitch' }), 'in', []),
     ).toBe(20);
     expect(getTargetHandleConnectionLimit(node('r', 'router'), 'in', [])).toBe(1);
-    expect(getTargetHandleConnectionLimit(node('b', 'batch'), 'items', [])).toBe(100);
+    expect(getTargetHandleConnectionLimit(node('b', 'batch'), 'items', [])).toBe(500);
+  });
+
+  it('keeps input types separate from the result type across canvas and MCP', () => {
+    const types = (n: ReturnType<typeof node>, side: 'input' | 'output') =>
+      getStudioPortMetadata(n, side).map((port) => port.dataType);
+    const exposure = node('a', 'action', { actionId: 'video.longExposure' });
+    expect(types(exposure, 'input')).toEqual(['video']);
+    expect(types(exposure, 'output')).toEqual(['image']);
+    expect(types(node('l', 'lipSync'), 'input')).toEqual(['image', 'audio']);
+    expect(types(node('n', 'nanoGen'), 'output')).toEqual(['image', 'image', 'image', 'image']);
+    expect(types(node('b', 'batch', { itemType: 'image' }), 'input')).toEqual(['media']);
   });
 
   it('reports the modality a data-driven port actually carries', () => {
@@ -1613,11 +1628,19 @@ describe('fastCut', () => {
   it('takes exactly one audio node as its bed', () => {
     expect(into('audio1', 'audio', 'audio-in')).toBe(true);
     expect(into('video1', 'video', 'audio-in')).toBe(false);
-    const bed = [{ id: 'b', source: 'audio2', target: 'cut1', sourceHandle: 'audio', targetHandle: 'audio-in' }];
+    const bed = [
+      {
+        id: 'b',
+        source: 'audio2',
+        target: 'cut1',
+        sourceHandle: 'audio',
+        targetHandle: 'audio-in',
+      },
+    ];
     expect(into('audio1', 'audio', 'audio-in', bed as never)).toBe(false);
   });
 
-  it('caps the pool at the planner\'s 24 sources', () => {
+  it("caps the pool at the planner's 24 sources", () => {
     expect(getTargetHandleConnectionLimit(node('c', 'fastCut'), 'media-in', [])).toBe(
       FAST_CUT_MEDIA_POOL_LIMIT,
     );
@@ -1662,5 +1685,103 @@ describe('fastCut', () => {
     expect(data).toEqual({ bars: 8, transients: ['flash'] });
     expect(changes).toHaveLength(2);
     expect(coerceNodeConfig('fastCut', { pacing: 'stutter', rung: 0.8 }).changes).toEqual([]);
+  });
+});
+
+describe('direction and sequence (plan 079)', () => {
+  const ASSET = '11111111-1111-4111-8111-111111111111';
+  const direction = { id: 'dir', type: 'direction', data: createNodeData('direction').data };
+  const sequence = { id: 'seq', type: 'sequence', data: createNodeData('sequence').data };
+  const veo = { id: 'gen', type: 'videoGen', data: { model: 'veo-3.1-fast' } };
+  const nodes = [direction, sequence, veo];
+  const check = (
+    source: string,
+    sourceHandle: string,
+    target: string,
+    targetHandle: string,
+    edges: GraphEdgeLike[] = [],
+  ) => validateConnection({ source, sourceHandle, target, targetHandle }, edges, nodes);
+
+  it('handles: direction emits shots + direction, sequence takes direction-in + clips-in', () => {
+    expect(getAllowedSourceHandles(direction)).toEqual(['shots', 'direction']);
+    expect(getAllowedTargetHandles(direction)).toEqual([]);
+    expect(getAllowedTargetHandles(sequence)).toEqual(['direction-in', 'clips-in', 'audio-in']);
+    expect(getAllowedSourceHandles(sequence)).toEqual(['video']);
+  });
+
+  it('shots is a text collection a generator prompt takes', () => {
+    expect(check('dir', 'shots', 'gen', 'prompt').valid).toBe(true);
+    expect(check('dir', 'shots', 'seq', 'clips-in').valid).toBe(false);
+  });
+
+  it('the sequence itself wires only into direction-in, once', () => {
+    expect(check('dir', 'direction', 'seq', 'direction-in').valid).toBe(true);
+    expect(check('dir', 'direction', 'gen', 'prompt').valid).toBe(false);
+    expect(check('dir', 'shots', 'seq', 'direction-in').valid).toBe(false);
+    const wired = [
+      { source: 'dir', sourceHandle: 'direction', target: 'seq', targetHandle: 'direction-in' },
+    ];
+    const second = { id: 'dir2', type: 'direction', data: direction.data };
+    expect(
+      validateConnection(
+        { source: 'dir2', sourceHandle: 'direction', target: 'seq', targetHandle: 'direction-in' },
+        wired,
+        [...nodes, second],
+      ).valid,
+    ).toBe(false);
+  });
+
+  it('clips-in takes generated video', () => {
+    expect(check('gen', 'video', 'seq', 'clips-in').valid).toBe(true);
+  });
+
+  it('a sequence refuses sound settings it cannot use, keeping the rest', () => {
+    const coerced = coerceNodeConfig('sequence', { musicGainDb: 20, clipAudio: 'mute' });
+    expect(coerced.data).toEqual({ clipAudio: 'mute' });
+    expect(coerced.changes[0]).toContain('musicGainDb 20 refused');
+  });
+
+  it('a sequence takes one audio node as its music bed', () => {
+    const bed = { id: 'bed', type: 'audio', position: { x: 0, y: 0 }, data: {} };
+    const result = validateConnection(
+      { source: 'bed', sourceHandle: 'audio', target: 'seq', targetHandle: 'audio-in' },
+      [],
+      [bed, sequence] as never,
+    );
+    expect(result.valid).toBe(true);
+    expect(check('gen', 'video', 'seq', 'audio-in').valid).toBe(false);
+  });
+
+  it('port metadata: direction data type, direction-in required', () => {
+    const inputs = getStudioPortMetadata(sequence, 'input');
+    expect(
+      inputs.map((port) => [port.id, port.dataType, port.required, port.maxConnections]),
+    ).toEqual([
+      ['direction-in', 'direction', true, 1],
+      ['clips-in', 'video', false, 60],
+      ['audio-in', 'audio', false, 1],
+    ]);
+    const outputs = getStudioPortMetadata(direction, 'output');
+    expect(outputs.map((port) => [port.id, port.dataType])).toEqual([
+      ['shots', 'text'],
+      ['direction', 'direction'],
+    ]);
+  });
+
+  it('a new direction is born valid; an invalid sequence is refused whole, named by shot', () => {
+    expect(Array.isArray(direction.data.sequence)).toBe(true);
+    const coerced = coerceNodeConfig('direction', {
+      sequence: [
+        { id: 'a', durationSec: 1, prompt: 'x', assetId: ASSET },
+        { id: 'a', durationSec: 1, prompt: 'y' },
+      ],
+    });
+    expect('sequence' in coerced.data).toBe(false);
+    expect(coerced.changes[0]).toContain('shot "a" · assetId');
+    const ok = coerceNodeConfig('direction', {
+      sequence: [{ id: 'b', durationSec: 2, assetId: ASSET }],
+    });
+    expect(ok.changes).toEqual([]);
+    expect(ok.data.sequence).toEqual([{ id: 'b', durationSec: 2, assetId: ASSET }]);
   });
 });

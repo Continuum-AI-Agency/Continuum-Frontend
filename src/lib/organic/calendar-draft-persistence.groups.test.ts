@@ -7,7 +7,10 @@ import {
   publishPlanDraftFromRow,
   resolvePublishPlan,
 } from '@continuum/contracts';
-import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
+import type {
+  OrganicCalendarDraft,
+  OrganicCalendarPostedContent,
+} from '@/components/organic/primitives/types';
 import {
   buildPersistedDraftPayload,
   collapseDraftGroups,
@@ -22,7 +25,9 @@ import {
   isGroup,
   resolveFrameDraft,
 } from '@/lib/organic/groupDraft';
+import { unpublishedMembers } from '@/lib/organic/publish-utils';
 import { publishPlanDraftFromCalendarDraft } from '@/lib/organic/publishPlan';
+import { calendarDestinations, destinationKey, selectDestination } from './calendarDestinations';
 
 const DAY = {
   id: '2026-10-20',
@@ -289,6 +294,208 @@ describe('cardCaption', () => {
     expect(cardCaption(card, 'instagram')).toBe('IG caption the user typed');
     expect(cardCaption(card, 'tiktok')).toBe(
       planCaption(resolveFrameDraft(card, 'tiktok'), 'tiktok'),
+    );
+  });
+});
+
+describe('planner calendar destinations', () => {
+  const post: OrganicCalendarPostedContent = {
+    id: 'published:instagram:42',
+    source: 'published_posts',
+    platform: 'instagram',
+    draftId: 'be-ig',
+    externalPostId: '42',
+    dayId: DAY.id,
+    timestamp: '2026-10-20T16:01:00Z',
+    timeLabel: '4:01 PM',
+    title: 'New Instagram post',
+    caption: 'Morning light',
+  };
+  const project = (card: OrganicCalendarDraft, posts: OrganicCalendarPostedContent[] = []) =>
+    calendarDestinations(
+      [{ ...DAY, slots: [card] }],
+      posts,
+      'Nueva publicación',
+      'Idea de contenido',
+    );
+
+  it('files one entry per destination while edits still open the shared group on that frame', () => {
+    const card = cardOf([igRow(), { ...ttRow(), status: 'scheduled' }]);
+    const slots = project(card).days[0].slots;
+    expect(
+      slots.map(({ platforms, status, targetAccountId }) => [platforms, status, targetAccountId]),
+    ).toEqual([
+      [['instagram'], 'draft', 'acct-instagram'],
+      [['tiktok'], 'scheduled', 'acct-tiktok'],
+    ]);
+    expect(slots[1].captionPreview).toBe('TikTok caption');
+    expect(new Set(slots.map(destinationKey)).size).toBe(2);
+    let selection: unknown[] = [];
+    selectDestination(slots[1], (...args) => {
+      selection = args;
+    });
+    expect(selection).toEqual([card.id, 'tiktok']);
+    expect(slots[1]).toHaveProperty('sourceCard', card);
+    expect(card.groupMembers).toHaveLength(2);
+  });
+
+  it('reconciles stale Saved draft only with an authoritative receipt for that row and destination', () => {
+    const card = cardOf([igRow(), ttRow()]);
+    const receipt = { ...post, integrationAccountId: 'acct-instagram' };
+    expect(project(card, [receipt]).days[0].slots.map((slot) => slot.platforms)).toEqual([
+      ['tiktok'],
+    ]);
+    expect(
+      project(card, [{ ...receipt, integrationAccountId: 'another' }]).days[0].slots,
+    ).toHaveLength(2);
+    expect(project(card, [{ ...receipt, source: 'external' }]).days[0].slots).toHaveLength(2);
+    expect(project(card, [post]).days[0].slots).toHaveLength(2);
+    expect(project(card, [{ ...receipt, draftId: 'other-draft' }]).days[0].slots).toHaveLength(2);
+    expect(
+      project({ ...card, publishError: 'Needs attention' }, [receipt]).days[0].slots,
+    ).toHaveLength(2);
+    for (const status of ['scheduled', 'failed']) {
+      expect(project(cardOf([{ ...igRow(), status }]), [receipt]).days[0].slots).toHaveLength(1);
+    }
+  });
+
+  it('a retry from either remaining destination cannot resend the row with a receipt', () => {
+    const card = cardOf([igRow(), ttRow()]);
+    for (const platform of ['instagram', 'tiktok'] as const) {
+      const id = platform === 'instagram' ? 'be-ig' : 'be-tt';
+      const result = project(card, [
+        { ...post, platform, draftId: id, integrationAccountId: `acct-${platform}` },
+      ]);
+      const reconciled = result.reconciledCards.get(card.id);
+      if (!reconciled) throw new Error('Missing group for preview');
+      expect(result.days[0].slots[0]).toHaveProperty('sourceCard', reconciled);
+      expect(unpublishedMembers(reconciled).map((member) => member.backendDraftId)).toEqual([
+        platform === 'instagram' ? 'be-tt' : 'be-ig',
+      ]);
+      expect(unpublishedMembers(card)).toHaveLength(2);
+    }
+  });
+
+  it('resolves provider IDs only against an unambiguous account on the right platform', () => {
+    const card = cardOf([igRow()]);
+    const account = {
+      integrationAccountId: 'acct-instagram',
+      externalAccountId: 'provider-id',
+      name: 'Café',
+    };
+    const rows = [{ ...DAY, slots: [card] }];
+    const receipts = [{ ...post, integrationAccountId: 'provider-id' }];
+    const resolved = calendarDestinations(rows, receipts, '', '', { instagram: [account] });
+    expect(resolved.days[0].slots).toHaveLength(0);
+    expect(resolved.postedContent[0].integrationAccountId).toBe('acct-instagram');
+    expect(resolved.postedContent[0].accountLabel).toBe('Café');
+    expect(
+      calendarDestinations(
+        rows,
+        [{ ...post, title: 'Published post', caption: '' }],
+        '',
+        '',
+        undefined,
+        'Sin título',
+      ).postedContent[0].title,
+    ).toBe('Sin título');
+    expect(
+      calendarDestinations(rows, receipts, '', '', { facebook: [account] }).days[0].slots,
+    ).toHaveLength(1);
+    expect(
+      calendarDestinations(rows, receipts, '', '', {
+        instagram: [account, { ...account, integrationAccountId: 'another' }],
+      }).days[0].slots,
+    ).toHaveLength(1);
+  });
+
+  it('keeps the link across a fully published group and leaves unrelated receipts alone', () => {
+    const card = cardOf([
+      { ...igRow(), status: 'published' },
+      { ...ttRow(), status: 'published' },
+    ]);
+    const result = project(card, [
+      { ...post, integrationAccountId: 'acct-instagram' },
+      {
+        ...post,
+        id: 'published:tiktok:2',
+        externalPostId: '2',
+        draftId: 'be-tt',
+        platform: 'tiktok',
+        integrationAccountId: 'acct-tiktok',
+      },
+      {
+        ...post,
+        id: 'published:instagram:3',
+        externalPostId: '3',
+        integrationAccountId: 'another',
+      },
+      {
+        ...post,
+        id: 'published:instagram:4',
+        externalPostId: '4',
+        draftId: 'unrelated',
+        integrationAccountId: 'acct-instagram',
+      },
+    ]);
+    expect(result.days[0].slots).toHaveLength(0);
+    const [ig, tt, otherAccount, otherDraft] = result.postedContent;
+    expect(ig.linkedGroup?.platforms).toEqual(['instagram', 'tiktok']);
+    expect(tt.linkedGroup).toEqual(ig.linkedGroup);
+    expect(otherAccount.linkedGroup).toBeUndefined();
+    expect(otherDraft.linkedGroup).toBeUndefined();
+  });
+
+  it('replaces only a confirmed published destination, even across midnight', () => {
+    const card = cardOf([
+      { ...igRow(), status: 'published' },
+      { ...ttRow(), status: 'failed' },
+    ]);
+    const result = project(card, [{ ...post, dayId: '2026-10-21' }]);
+    expect(result.days[0].slots.map((slot) => [slot.platforms, slot.status])).toEqual([
+      [['tiktok'], 'failed'],
+    ]);
+    expect(result.postedContent).toMatchObject([{ dayId: '2026-10-21', title: 'Morning light' }]);
+    expect(project(card).days[0].slots).toHaveLength(2);
+    expect(project(card, [{ ...post, platform: 'facebook' }]).days[0].slots).toHaveLength(2);
+    expect(project(card, [{ ...post, draftId: 'unrelated' }]).days[0].slots).toHaveLength(2);
+  });
+
+  it('falls back to the published platform ID and preserves a pending sibling and unrelated posts', () => {
+    const rows = [igRow(), { ...ttRow(), status: 'published', platform_post_id: 'tt-1' }];
+    const card = cardOf(rows);
+    const result = project(card, [
+      post,
+      {
+        ...post,
+        source: 'external',
+        id: 'external:tiktok:tt-1',
+        platform: 'tiktok',
+        draftId: undefined,
+        externalPostId: 'tt-1',
+      },
+    ]);
+    expect(result.days[0].slots.map((slot) => slot.platforms)).toEqual([['instagram']]);
+    expect(result.postedContent).toHaveLength(2);
+    expect(project(card, [{ ...post, externalPostId: 'tt-1' }]).days[0].slots).toHaveLength(2);
+  });
+
+  it('uses copy or a localized placeholder only for a generated title', () => {
+    const card = {
+      ...cardOf([igRow()]),
+      title: 'New Instagram post',
+      platforms: ['linkedin'] as OrganicCalendarDraft['platforms'],
+      groupMembers: undefined,
+    };
+    expect(project(card).days[0].slots[0].title).toBe('IG caption the user typed');
+    expect(project({ ...card, title: 'Saved draft' }).days[0].slots[0].title).toBe(
+      'IG caption the user typed',
+    );
+    expect(project({ ...card, captionPreview: '', creativeIdea: '' }).days[0].slots[0].title).toBe(
+      'Nueva publicación',
+    );
+    expect(project({ ...card, title: 'New Instagram post guide' }).days[0].slots[0].title).toBe(
+      'New Instagram post guide',
     );
   });
 });

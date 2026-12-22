@@ -20,11 +20,8 @@ import {
   buildPostMetricSeries,
   countNumericSeriesPoints,
   POST_COMPARISON_UNLOCK_DAYS,
-  POST_HISTORY_ACCOUNT_STANDIN_COPY,
-  POST_HISTORY_EMPTY_COPY,
   POST_HISTORY_TRACKED_DAYS,
   type PostMetricKey,
-  postHistoryProgressCopy,
   postPeriodComparisons,
 } from '../organic-metrics-utils';
 import { getCardMetricSet, resolveCardMediaKind } from './cardMetricSet';

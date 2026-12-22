@@ -12,6 +12,7 @@ import type {
   CanvasPublishingFormat,
   CanvasPublishingSlot,
   CanvasRenderContinuation,
+  CanvasRunCost,
   CanvasTimelineRenderRequest,
   FastCutNodeData as ContractFastCutNodeData,
   HyperframesAgentNodeData as ContractHyperframesAgentNodeData,
@@ -21,6 +22,8 @@ import type {
   ImageBackgroundMode,
   ImageGeneratorModel,
   ImageSize,
+  SequenceRunData,
+  SequenceSoundSettings,
   ImageThinkingLevel,
   ShaderStackV1,
   StudioEmittedModality,
@@ -37,7 +40,7 @@ import type {
   OnNodesChange,
 } from '@xyflow/react';
 import type { CaptionStyle } from '@/lib/clips/clipCaptionStyle';
-import type { BatchRunRecord } from '../utils/batch/generationFanout';
+import type { BatchRunRecord } from '../utils/batch/matrix';
 import type { BlendMode, ClipEffectSpec } from '../utils/render/effectSpec';
 import type { ClipTransition } from '../utils/render/transitions';
 import type { CaptionCue, CaptionWord } from '../utils/splice/captionCues';
@@ -57,6 +60,7 @@ export type {
   OnConnect,
   OnEdgesChange,
   OnNodesChange,
+  SequenceRunData,
 };
 
 export type DataType = 'string' | 'image' | 'video' | 'audio' | 'document' | 'trigger';
@@ -69,6 +73,10 @@ export interface ConnectorData {
 export interface BaseNodeData extends Record<string, unknown> {
   label?: string;
   isExecuting?: boolean;
+  // While a server run holds the node: waiting its turn, or running now (serverRunProgress).
+  runPhase?: 'queued' | 'running';
+  // The node's own share of the last server run's cost, once that run settled it.
+  runCost?: CanvasRunCost | null;
   isComplete?: boolean;
   error?: string;
   // The Backend's classification of `error`, when it sent one. Drives the node's
@@ -523,7 +531,13 @@ export interface TimelineEditorNodeData extends BaseNodeData {
   generatedVideoStoragePath?: string;
   generatedVideoBucket?: string;
   renderOutputAssetId?: string;
+  /** The exact Library version the committed render registered; never the asset's head. */
   renderOutputAssetVersionId?: string;
+  /**
+   * A render that finished after the timeline changed (or the node left): safe in the Library,
+   * named here, never promoted to `renderOutputAsset*`.
+   */
+  unappliedRenderAssetId?: string;
   /** Durable handoff from the Canvas agent to the browser-only renderer. */
   agentRenderRequest?: CanvasTimelineRenderRequest;
   unsupportedReason?: string;
@@ -583,6 +597,9 @@ export interface PublisherNodeData extends BaseNodeData {
   appliedCreativeId?: string;
   previousCreativeId?: string;
   replacementId?: string;
+  paidReceipt?:
+    | { operationId: string; status: 'PAUSED'; adId: string; creativeId: string; appliedAt: string }
+    | { operationId: string; status: 'indeterminate' };
   publishedAt?: string;
 }
 
@@ -806,6 +823,27 @@ export interface BatchNodeData extends BaseNodeData {
   splitSeparator?: string;
 }
 
+/** The cut as editable JSON: an ordered list of shots, each with its exact duration (plan 079).
+ *  `sequence` is whatever was stored; the node validates it with the contracts schema. */
+export interface DirectionNodeData extends BaseNodeData {
+  sequence: unknown;
+}
+
+/** Splices the clips of its wired direction, in direction order. The run writes
+ *  `resolvedShots` (storage coordinates) and `musicAssetId`; the re-sign pass fills
+ *  `resolvedShotUrls`. The sound settings are the node's own; absent reads as the defaults. */
+export interface SequenceNodeData
+  extends BaseNodeData,
+    Partial<SequenceRunData>,
+    Partial<SequenceSoundSettings> {
+  /** Signed clip URL per shot id. Runtime only: expires, stripped on save. */
+  resolvedShotUrls?: Record<string, string>;
+  generatedVideo?: string | Blob;
+  generatedVideoUrl?: string;
+  generatedVideoStoragePath?: string;
+  generatedVideoBucket?: string;
+}
+
 /** Identity pass-through. The fan-out is many edges off one output, not many handles. */
 export interface RouterNodeData extends BaseNodeData {
   /** Stamped from contracts' `routerLockedType` on first connect; pins the modality. */
@@ -948,6 +986,8 @@ export type StudioNodeData =
   | StringNodeData
   | ActionNodeData
   | BatchNodeData
+  | DirectionNodeData
+  | SequenceNodeData
   | RouterNodeData
   | ExportNodeData
   | ElementNodeData

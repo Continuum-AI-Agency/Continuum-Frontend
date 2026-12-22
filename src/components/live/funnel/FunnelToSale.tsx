@@ -8,7 +8,7 @@
 
 import { LIVE_FUNNEL_TO_SALE_TYPE, type LiveModule } from '@continuum/contracts';
 import { useState } from 'react';
-import { ArchetypeBody } from '@/components/live/archetypes';
+import { ArchetypeBody } from '@/components/live/archetypes/ArchetypeBody';
 import { Button } from '@/components/ui/button';
 import { useFunnelCopy } from './copy';
 import { OfflineSalesUpload } from './OfflineSalesUpload';

@@ -1,0 +1,5 @@
+{
+  "username": "render@example.test",
+  "password": "a pass \"word\" with $(spaces) and `ticks`",
+  "serial": "SC-ABCD-1234-EFGH-5678-IJKL"
+}

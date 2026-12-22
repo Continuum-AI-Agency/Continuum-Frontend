@@ -16,14 +16,10 @@ import {
   variationIndexFromHandle,
 } from '@continuum/contracts';
 import {
-  Handle,
-  type HandleProps,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
-  useNodeId,
   useUpdateNodeInternals,
 } from '@xyflow/react';
 import { Copy, Download, Image, Play, Trash2, TriangleAlert } from 'lucide-react';
@@ -61,9 +57,8 @@ import { useBrandDirectionPieces } from '@/lib/brands/useBrandDirectionPieces.cl
 import { cn } from '@/lib/utils';
 import { GenerationPulseLoader } from '../components/GenerationPulseLoader';
 import { GroundingChip } from '../components/GroundingChip';
-import { NodeStatus } from '../components/NodeStatus';
 import { useNodeSelection } from '../contexts/PresenceContext';
-import { useWorkflowExecution } from '../hooks/useWorkflowExecution';
+import { useCanvasRun } from '../hooks/useCanvasRun';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { NanoGenNodeData, StudioNode } from '../types';
 import {
@@ -77,11 +72,13 @@ import {
   toggleSkillId,
 } from '../utils/brandEnforcement';
 import { downloadAsset } from '../utils/downloadAsset';
-import { executeWorkflow } from '../utils/executeWorkflow';
 import { generationErrorCopy } from '../utils/generationErrorCopy';
 import { resignCanvasNodes } from '../utils/resignCanvasNodes';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { BatchMatrixButton } from './batch/BatchMatrixButton';
+import { PortHandle } from './PortHandle';
+import { PipelinePortSubmenu } from './pipeline/PipelinePortMenu';
+import { VideoEditMenuItem } from './timeline/VideoEditMenuItem';
 
 // One or a full quadrant. Anything between would leave the 2x2 grid ragged and
 // buys nothing: the ceiling is IMAGE_VARIATION_LIMIT either way.
@@ -98,31 +95,6 @@ type VariationCount = (typeof VARIATION_COUNTS)[number];
  */
 const sessionUnavailableModels = new Set<string>();
 
-const LimitedHandle = ({
-  maxConnections,
-  isConnectable,
-  ...props
-}: HandleProps & { maxConnections?: number }) => {
-  const edges = useEdges();
-  const nodeId = useNodeId();
-  const handleId = props.id ?? null;
-
-  const connectionCount = edges.filter((edge) => {
-    if (!nodeId) return false;
-
-    if (props.type === 'target') {
-      return edge.target === nodeId && (edge.targetHandle ?? null) === handleId;
-    }
-
-    return edge.source === nodeId && (edge.sourceHandle ?? null) === handleId;
-  }).length;
-
-  const withinLimit = !maxConnections || connectionCount < maxConnections;
-  const baseConnectable = isConnectable ?? true;
-
-  return <Handle {...props} isConnectable={baseConnectable && withinLimit} />;
-};
-
 export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<NanoGenNodeData>>) {
   const translateUi = useUiTranslations('studio');
 
@@ -132,9 +104,8 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const brandId = useStudioStore((state) => state.brandId);
   const setEdges = useStudioStore((state) => state.setEdges);
-  const currentEdges = useStudioStore((state) => state.edges);
   const updateNodeInternals = useUpdateNodeInternals();
-  const executionControls = useWorkflowExecution();
+  const { start } = useCanvasRun();
   const { show } = useToast();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
 
@@ -304,6 +275,7 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
       // and say how many went, so the deletion is the user's news rather than a
       // surprise the next time they run the graph.
       if (count < previousCount) {
+        const currentEdges = useStudioStore.getState().edges;
         const survivingEdges = currentEdges.filter(
           (edge) => edge.source !== id || variationIndexFromHandle(edge.sourceHandle) < count,
         );
@@ -329,7 +301,6 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
       updateNodeInternals(id);
     },
     [
-      currentEdges,
       data.variationCount,
       id,
       setEdges,
@@ -344,8 +315,8 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
 
   const handleRun = useCallback(async () => {
     console.info('[studio] run image node', { nodeId: id });
-    await executeWorkflow(executionControls, { targetNodeId: id, clearDownstream: false, brandId });
-  }, [executionControls, id, brandId]);
+    await start({ nodeIds: [id] });
+  }, [start, id]);
 
   // A failed run leaves the node with no preview at all (the run clears it before
   // regenerating), so the failure is the ONLY thing left to show — and it stays
@@ -466,10 +437,6 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
           >
-            {/* Legible at any zoom, and it survives the toast: a run that failed is not
-                the same as a node nobody has run yet. */}
-            <NodeStatus status={errorCopy ? 'error' : 'idle'} errorMessage={generationError} />
-
             {/* Inside the card's top-left, not straddling its border: `-top-3` against a
                 24px chip put exactly half of it outside the node (Airtable #229). */}
             <div className="absolute left-2 top-2 z-10" data-testid="studio-grounding-chip">
@@ -679,11 +646,11 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
             >
               {outputHandleIds.map((handleId, index) => (
                 <div key={handleId} className="relative pointer-events-auto group/handle">
-                  <Handle
+                  <PortHandle
                     type="source"
                     position={Position.Right}
                     id={handleId}
-                    className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                    className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                   />
                   {outputHandleIds.length > 1 ? (
                     <span className="studio-handle-pill absolute right-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
@@ -700,12 +667,13 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
                 className="relative pointer-events-auto group/handle"
                 style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-text)' }}
               >
-                <LimitedHandle
+                <PortHandle
+                  nodeId={id}
                   type="target"
                   position={Position.Left}
                   id="prompt"
                   maxConnections={1}
-                  className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                  className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                 />
                 <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                   {translateUi('prompt_5c391238')}
@@ -716,12 +684,13 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
                 className="relative pointer-events-auto group/handle"
                 style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-text)' }}
               >
-                <LimitedHandle
+                <PortHandle
+                  nodeId={id}
                   type="target"
                   position={Position.Left}
                   id="negative"
                   maxConnections={1}
-                  className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                  className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                 />
                 <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                   {translateUi('negative_prompt_e2203ddc')}
@@ -732,12 +701,13 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
                 className="relative pointer-events-auto group/handle"
                 style={{ ['--edge-color' as keyof React.CSSProperties]: 'var(--edge-image)' }}
               >
-                <LimitedHandle
+                <PortHandle
+                  nodeId={id}
                   type="target"
                   position={Position.Left}
                   id="ref-image"
                   maxConnections={refImageLimit}
-                  className="studio-handle !w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
+                  className="!w-4 !h-4 !border-2 shadow-sm transition-transform hover:scale-125"
                 />
                 <span className="studio-handle-pill absolute left-6 top-1/2 -translate-y-1/2 px-2 py-1 text-2xs font-medium shadow-md transition-opacity whitespace-nowrap z-50 pointer-events-none opacity-0 group-hover/handle:opacity-100">
                   {translateUi('ref_image_d2845994')}
@@ -756,7 +726,7 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
           </div>
         }
       />
-      <ContextMenuContent className="w-56">
+      <ContextMenuContent className="w-64">
         {/* The group is load-bearing, not decoration: Base UI's GroupLabel reads a
             MenuGroupContext and THROWS without one, so a bare label took the whole
             right-click menu down the moment it opened — the picker below was
@@ -764,6 +734,7 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
             durable fix belongs in components/ui/context-menu.tsx. */}
         <ContextMenuGroup>
           <ContextMenuLabel>{translateUi('image_generator_bd309b57')}</ContextMenuLabel>
+          {previewImage && <VideoEditMenuItem nodeId={id} />}
           <ContextMenuSub>
             <ContextMenuSubTrigger>{translateUi('model_5e2c614c')}</ContextMenuSubTrigger>
             <ContextMenuSubContent className="w-60">
@@ -785,11 +756,12 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
             </ContextMenuSubContent>
           </ContextMenuSub>
           {supportsImageSize(model) && (
-            <ContextMenuSub>
-              <ContextMenuSubTrigger>{translateUi('size_1af85190')}</ContextMenuSubTrigger>
-              <ContextMenuSubContent className="w-36">
+            <ContextMenuGroup>
+              <ContextMenuLabel>{translateUi('size_1af85190')}</ContextMenuLabel>
+              <div className="grid grid-cols-3 gap-1">
                 {sizeOptions.map((value) => (
                   <ContextMenuCheckboxItem
+                    className="text-xs data-checked:bg-accent data-checked:font-medium"
                     key={value}
                     checked={currentImageSize === value}
                     onClick={() => handleImageSizeChange(value)}
@@ -797,14 +769,15 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
                     {value}
                   </ContextMenuCheckboxItem>
                 ))}
-              </ContextMenuSubContent>
-            </ContextMenuSub>
+              </div>
+            </ContextMenuGroup>
           )}
-          <ContextMenuSub>
-            <ContextMenuSubTrigger>{translateUi('aspect_ratio_556f85ef')}</ContextMenuSubTrigger>
-            <ContextMenuSubContent className="w-36">
+          <ContextMenuGroup>
+            <ContextMenuLabel>{translateUi('aspect_ratio_556f85ef')}</ContextMenuLabel>
+            <div className="grid grid-cols-3 gap-1">
               {imageAspectRatiosFor(model).map((value) => (
                 <ContextMenuCheckboxItem
+                  className="text-xs data-checked:bg-accent data-checked:font-medium"
                   key={value}
                   checked={(data.aspectRatio || '16:9') === value}
                   onClick={() => handleAspectRatioChange(value)}
@@ -812,8 +785,8 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
                   {value}
                 </ContextMenuCheckboxItem>
               ))}
-            </ContextMenuSubContent>
-          </ContextMenuSub>
+            </div>
+          </ContextMenuGroup>
         </ContextMenuGroup>
         <ContextMenuSeparator />
         <ContextMenuItem onClick={handleRun}>
@@ -835,6 +808,7 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
           <Trash2 className="mr-2 h-4 w-4" /> {translateUi('delete_e2d0a549')}{' '}
           <ContextMenuShortcut>⌫</ContextMenuShortcut>
         </ContextMenuItem>
+        <PipelinePortSubmenu nodeId={id} />
       </ContextMenuContent>
     </ContextMenu>
   );

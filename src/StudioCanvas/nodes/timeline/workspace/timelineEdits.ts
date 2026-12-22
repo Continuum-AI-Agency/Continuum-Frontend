@@ -421,31 +421,27 @@ export function placeAssetEdit(
   return { label, forward };
 }
 
-/**
- * The `add_clip` calls that lay a canvas node's wired videos down as the starting cut, in
- * wiring order, or none once the edit holds anything. Each lands at the running end of the
- * ones before it, past the last clip's midpoint, so the magnetic main track appends; a
- * length the pool does not know sends the rest to add_clip's 86 400 s ceiling, which appends
- * too.
- */
+// One revision-checked batch so two tabs opening a blank project cannot append the cut twice.
 export function canvasStartingCut(
   project: EditorProjectV2,
   pool: readonly VideoEditorPoolAsset[],
-): Array<{ assetId: string; versionId?: string; atSec: number }> {
-  if (project.production.shots.length > 0) return [];
-  if (project.tracks.some((track) => track.clips.length > 0)) return [];
-  let endSec = 0;
-  return pool
-    .filter((asset) => asset.origin === 'graph' && asset.kind === 'video')
-    .map((asset) => {
-      const atSec = endSec;
-      endSec = Math.min(86_400, endSec + (asset.durationSec ?? 86_400));
-      return {
-        assetId: asset.assetId,
-        ...(asset.versionId ? { versionId: asset.versionId } : {}),
-        atSec,
-      };
-    });
+): TimelineEdit | null {
+  if (project.production.shots.length || project.tracks.some((track) => track.clips.length)) {
+    return null;
+  }
+  const videos = pool.filter((asset) => asset.origin === 'graph' && asset.kind === 'video');
+  if (!videos.length) return null;
+  const main = mainVideoTrack(project);
+  const trackId = main?.id ?? newId();
+  const forward: EditorCommandDraft[] = main ? [] : [addTrackDraft(project, 'video', trackId)];
+  let start = 0;
+  for (const asset of videos) {
+    const duration = Math.max(MIN_ASSEMBLY_CLIP_SEC, asset.durationSec ?? DEFAULT_STILL_SEC);
+    const clip = clipForAsset(asset, start, duration);
+    forward.push({ commandType: 'upsert_clip', trackId, clip });
+    start += duration;
+  }
+  return { label: 'Canvas', forward };
 }
 
 // ── Moving ────────────────────────────────────────────────────────────────────────────

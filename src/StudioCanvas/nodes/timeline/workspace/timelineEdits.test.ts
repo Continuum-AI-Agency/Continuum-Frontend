@@ -534,11 +534,13 @@ test('canvas starting cut lays wired videos down in order, once, and only on an 
     noLength,
     wired(video('c', 5)),
   ];
-  expect(canvasStartingCut(blank(), pool)).toEqual([
-    { assetId: 'a', versionId: 'a-v1', atSec: 0 },
-    { assetId: 'b', versionId: 'b-v1', atSec: 8 },
-    { assetId: 'c', versionId: 'c-v1', atSec: 86_400 },
-  ]);
-  const edited = commit(blank(), placeAssetEdit(blank(), video('x', 4), { atSec: 0 }));
-  expect(canvasStartingCut(edited, pool)).toEqual([]);
+  const cut = canvasStartingCut(blank(), pool);
+  expect(cut).not.toBeNull();
+  if (!cut) return;
+  const project = commit(blank(), cut);
+  const clips = mainVideoTrack(project)?.clips ?? [];
+  expect(clips.map((clip) => clip.name)).toEqual(['a', 'b', 'c']);
+  expect(clips.map((clip) => clip.timelineStartSec)[1]).toBe(8);
+  expect(canvasStartingCut(project, pool)).toBeNull();
+  expect(canvasStartingCut(blank(), [])).toBeNull();
 });

@@ -1,9 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactElement, ReactNode } from 'react';
 import { englishMessages, render as renderInDom } from '@/i18n/__tests__/render';
+import { calendarDestinations } from '@/lib/organic/calendarDestinations';
 import { createCalendarStoreStub } from '@/lib/organic/testing/calendarStoreStub';
 
 // The cards name their posting account through React Query; no brand is set, so it stays idle.
@@ -163,6 +164,7 @@ function renderMonth(
     onSelectPost?: (post: OrganicCalendarPostedContent, metricsHref: string | null) => void;
     onToggleSelection?: (id: string) => void;
     onToday?: () => void;
+    onCancelSchedule?: (draft: OrganicCalendarDraft) => void;
     postedContent?: OrganicCalendarPostedContent[];
     brandName?: string;
     selectedPostId?: string | null;
@@ -187,6 +189,7 @@ function renderMonth(
       onPreviousMonth={NOOP}
       onNextMonth={NOOP}
       onToday={overrides.onToday ?? NOOP}
+      onCancelSchedule={overrides.onCancelSchedule}
     />,
   );
 }
@@ -233,6 +236,14 @@ describe('OrganicMonthlyCalendar drag and drop', () => {
     delete storeState.duplicateDraft;
   });
 
+  it('cancels the whole scheduled group from either network chip', () => {
+    const onCancelSchedule = mock();
+    const card = draft({ platforms: ['instagram', 'tiktok'] });
+    const projected = calendarDestinations(days([card]), [], 'New post', 'Idea');
+    renderMonth({ slots: projected.days[0].slots, onCancelSchedule });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Cancel schedule for all networks' })[1]);
+    expect(onCancelSchedule).toHaveBeenCalledWith(card);
+  });
   it('selects the draft on a plain click', () => {
     const onSelectDraft = mock((_id: string) => undefined);
     renderMonth({ onSelectDraft });
@@ -289,6 +300,7 @@ describe('OrganicMonthlyCalendar status signal', () => {
   it('names the status in the chip title alongside the post title', () => {
     renderMonth();
     expect(chip().getAttribute('title')).toBe('Scheduled · Launch teaser');
+    expect(chip().textContent).toContain('9:00 AM');
   });
 
   it('announces the status next to the title, not just as a colour', () => {
@@ -381,6 +393,93 @@ describe('OrganicMonthlyCalendar day access', () => {
     );
   });
 
+  it('merges live posts and drafts chronologically, including network, type and state', () => {
+    renderMonth({
+      slots: [
+        draft({ id: 'later', title: 'Evening', timeLabel: '7:00 PM' }),
+        draft({ id: 'early', title: 'First', timeLabel: '8:00 AM', format: 'Story' }),
+        draft({ id: 'last', title: 'Last', timeLabel: '9:00 PM', status: 'failed' }),
+      ],
+      postedContent: [
+        {
+          id: 'midday',
+          source: 'external',
+          platform: 'linkedin',
+          timestamp: '2026-08-03T12:00:00Z',
+          dayId: DAY_ID,
+          timeLabel: '12:00 PM',
+          title: 'Lunch',
+          mediaType: 'CAROUSEL_ALBUM',
+        },
+      ],
+    });
+    const trigger = screen.getByRole('button', { name: `Show all 4 posts for ${DAY_ID}` });
+    expect(trigger.textContent).toBe('+1 more');
+    fireEvent.click(trigger);
+    const panel = screen.getByRole('dialog');
+    const rows = Array.from(panel.querySelectorAll('[data-day-entry]'), (row) => row.textContent);
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toMatch(/First.*Instagram.*Story.*Scheduled/);
+    expect(rows[1]).toMatch(/Lunch.*LinkedIn.*Carousel.*Published/);
+    expect(rows[2]).toContain('Evening');
+    expect(rows[3]).toMatch(/Last.*Failed/);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('distinguishes two linked posts and an independent post even when time and title match', () => {
+    const paired = (id: string, status: 'published' | 'scheduled') =>
+      draft({
+        id,
+        backendDraftId: id,
+        groupId: id,
+        status,
+        platforms: ['instagram', 'facebook'],
+        groupMembers: [
+          { platform: 'instagram', backendDraftId: id, accountId: 'ig-account', status },
+          {
+            platform: 'facebook',
+            backendDraftId: `${id}-fb`,
+            accountId: 'fb-account',
+            status: 'scheduled',
+            draft: draft({ platforms: ['facebook'] }),
+          },
+        ],
+      });
+    const same = draft({ id: 'standalone' });
+    const projected = calendarDestinations(
+      days([paired('first', 'published'), paired('second', 'scheduled'), same]),
+      [
+        {
+          id: 'receipt',
+          source: 'published_posts',
+          platform: 'instagram',
+          draftId: 'first',
+          integrationAccountId: 'ig-account',
+          dayId: DAY_ID,
+          timestamp: '2026-08-03T12:00:00Z',
+          timeLabel: same.timeLabel,
+          title: same.title,
+        },
+      ],
+      'New post',
+      'Content idea',
+    );
+    renderMonth({ slots: projected.days[0].slots, postedContent: projected.postedContent });
+    fireEvent.click(screen.getByRole('button', { name: `Show all 5 posts for ${DAY_ID}` }));
+    const rows = Array.from(
+      screen.getByRole('dialog').querySelectorAll('[data-day-entry]'),
+      (row) => row.textContent ?? '',
+    );
+    expect(rows).toHaveLength(5);
+    expect(rows.filter((row) => row.includes('Linked post 1'))).toHaveLength(2);
+    expect(rows.filter((row) => row.includes('Linked post 2'))).toHaveLength(2);
+    expect(rows.find((row) => row.includes('Published'))).toMatch(
+      /Linked post 1.*Instagram.*Facebook/,
+    );
+    expect(rows.filter((row) => !row.includes('Linked post'))).toHaveLength(1);
+  });
+
   it('opens every hidden draft and selects one for review', () => {
     const onSelectDraft = mock((_id: string) => undefined);
     renderMonth({
@@ -388,9 +487,9 @@ describe('OrganicMonthlyCalendar day access', () => {
       onSelectDraft,
     });
     fireEvent.click(screen.getByRole('button', { name: `Show all 7 posts for ${DAY_ID}` }));
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    const panel = within(screen.getByRole('dialog'));
     for (let i = 0; i < 7; i++) {
-      expect(screen.getByRole('button', { name: new RegExp(`Post ${i}`) })).toBeTruthy();
+      expect(panel.getByRole('button', { name: new RegExp(`Post ${i}`) })).toBeTruthy();
     }
     fireEvent.click(screen.getByRole('button', { name: /Post 6/ }));
     expect(onSelectDraft).toHaveBeenCalledWith('draft-6');
@@ -532,6 +631,22 @@ describe('OrganicMonthlyCalendar selection', () => {
       `planner-cell::${DAY_ID}`,
       `planner-cell::${OTHER_DAY_ID}`,
     ]);
+  });
+
+  it('opens each projected chip on its own frame of the shared editor', () => {
+    const onSelectDraft = mock();
+    const card = draft({
+      id: 'group',
+      platforms: ['instagram', 'facebook'],
+      title: 'New Instagram post',
+      captionPreview: 'Coffee',
+    });
+    const projected = calendarDestinations(days([card]), [], 'New post', 'Content idea');
+    renderMonth({ slots: projected.days[0].slots, onSelectDraft });
+    const chips = screen.getAllByTitle('Scheduled · Coffee');
+    expect(chips).toHaveLength(2);
+    fireEvent.click(chips[1]);
+    expect(onSelectDraft).toHaveBeenCalledWith('group', 'facebook');
   });
 
   it('carries the card contract on a grouped chip, with every platform it goes to', () => {

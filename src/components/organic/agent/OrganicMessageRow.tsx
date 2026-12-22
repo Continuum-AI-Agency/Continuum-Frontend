@@ -1,6 +1,10 @@
 'use client';
 
-import type { MediaSearchResultsFrame } from '@continuum/contracts';
+import {
+  type MediaSearchResultsFrame,
+  stripChatActions,
+  stripProseMarks,
+} from '@continuum/contracts';
 import { ArrowRight, RefreshCw } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
@@ -15,19 +19,21 @@ import { mediaFromPersistedAttachments } from '@/components/chat/media/media';
 import { MentionifiedText } from '@/components/chat/mentionified-text';
 import { AgentButton } from '@/components/shared/agent-cards/agentCardKit';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
-import { friendlyStreamError } from '@/lib/organic/streamErrorMessage';
 import { useOpenPlannerDraft } from '../openPlannerDraft';
 import { ActiveStagesPanel } from './ActiveStagesPanel';
 import { AeoSnapshotCard } from './AeoSnapshotCard';
 import { AgentWorkingIndicator } from './AgentWorkingIndicator';
+import { presentAgentError } from './agentNotices';
 import { BulkPlanCard } from './BulkPlanCard';
 import { BulkRunPanel } from './BulkRunPanel';
 import { ConceptPlan } from './ConceptPlan';
+import { CreativeContextCard } from './CreativeContextCard';
 import { DraftMediaProgressCard } from './DraftMediaCards';
 import { milestonesForMessage } from './deriveOrganicAnchors';
 import { HeadlessBatchCard } from './HeadlessBatchCard';
 import { MediaLibrarySearchResults } from './MediaLibrarySearchResults';
 import { MessageActions } from './MessageActions';
+import { collectResults, OrganicResultCard } from './OrganicResultCard';
 import { OrganicThinkingPanel } from './OrganicThinkingPanel';
 import { ToolCallPipelineCards } from './PipelinePlacementGrid';
 import { presentAgentMessage } from './presentAgentMessage';
@@ -44,6 +50,9 @@ import type {
 } from './types';
 import { useAssetMediaRecovery } from './useAssetMediaRecovery';
 import type { BulkRunRef } from './useOrganicAgentReducer';
+
+/** A reply written for the Live chat (marks, action lines) read as plain prose on this page. */
+const plainChatGrammar = (content: string): string => stripChatActions(stripProseMarks(content));
 
 // Wide children a markdown answer can legitimately contain — a code block, a data table —
 // scroll inside their own box. Anything else and the bubble either clips the answer or the
@@ -234,6 +243,10 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
     [msg.id, msg.metadata?.attachments, resolve],
   );
   const openPlannerDraft = useOpenPlannerDraft();
+  const { results, remaining } = useMemo(
+    () => collectResults(msg.role === 'assistant' ? msg.toolCalls : undefined, msg.uiCards),
+    [msg.role, msg.toolCalls, msg.uiCards],
+  );
 
   return (
     <>
@@ -244,7 +257,7 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
           {msg.role === 'assistant' ? (
             msg.content ? (
               <SafeMarkdown
-                content={presentAgentMessage(msg.content, uiText)}
+                content={presentAgentMessage(plainChatGrammar(msg.content), uiText)}
                 className={ASSISTANT_MARKDOWN_CLASS}
                 mode={isStreamingRow ? 'streaming' : 'static'}
                 isAnimating={isStreamingRow}
@@ -270,6 +283,17 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
             </>
           )}
           <OrganicThinkingPanel toolCalls={msg.toolCalls ?? []} isStreaming={isStreamingRow} />
+          {msg.role === 'assistant' && msg.toolCalls?.length ? (
+            <CreativeContextCard brandId={brandId} toolCalls={msg.toolCalls} />
+          ) : null}
+          {Array.from(results, ([id, result]) => (
+            <OrganicResultCard
+              key={id}
+              {...result}
+              brandId={brandId}
+              openDraft={openPlannerDraft}
+            />
+          ))}
           <ToolCallPipelineCards
             toolCalls={msg.toolCalls ?? []}
             cardsByToolCallId={pipelineCardsByToolCallId}
@@ -291,10 +315,10 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
               ))}
             </div>
           )}
-          {msg.uiCards && msg.uiCards.length > 0 && (
+          {remaining && remaining.length > 0 && (
             <div className="space-y-2">
               <AnimatePresence initial={false}>
-                {msg.uiCards.map((card, i) => {
+                {remaining.map((card, i) => {
                   const ease = [0.16, 1, 0.3, 1] as [number, number, number, number];
                   if (card.type === 'trend_chart') {
                     return (
@@ -474,7 +498,7 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
           {msg.role === 'assistant' && msg.error && !autoRetryPending ? (
             <div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
               <span className="min-w-0 text-sm text-destructive">
-                {friendlyStreamError(msg.error, uiText)}
+                {presentAgentError(msg.error, uiText)}
               </span>
               {/* A reply to an approval has no prompt of its own: a retry would re-send the one before. */}
               {msg.approvalReply ? null : (
@@ -498,7 +522,7 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
           ) : null}
         </div>
       </ChatMessage>
-      {milestonesForMessage(msg, pipeline).map((milestone) => (
+      {milestonesForMessage(msg, pipeline, uiText).map((milestone) => (
         <ChatMarker key={milestone.id} id={milestone.id} kind="milestone" label={milestone.label} />
       ))}
     </>

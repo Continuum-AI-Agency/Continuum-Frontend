@@ -19,21 +19,11 @@ export type AssignedAdAccount = {
   platform: string;
 };
 
+/** The Meta ad account a page opens on: the brand's first ASSIGNED Meta account, never a
+ *  Google one (Meta-only surfaces). Null when none is assigned or the lookup failed; the
+ *  account picker then auto-selects from what the brand can reach. */
 export function resolveInitialMetaAdAccountId(
-  timelineAccounts: ReadonlyArray<{ id: string }>,
   assignedAccounts: readonly AssignedAdAccount[],
 ): string | null {
-  if (assignedAccounts.length === 0) return timelineAccounts[0]?.id ?? null;
-
-  const assignedMetaAccountIds = assignedAccounts
-    .filter((account) => account.platform === 'meta_ads')
-    .map((account) => account.accountId);
-  if (assignedMetaAccountIds.length === 0) return null;
-
-  const assignedSet = new Set(assignedMetaAccountIds.map(bareAccountId));
-  return (
-    timelineAccounts.find((account) => assignedSet.has(bareAccountId(account.id)))?.id ??
-    assignedMetaAccountIds[0] ??
-    null
-  );
+  return assignedAccounts.find((account) => account.platform === 'meta_ads')?.accountId ?? null;
 }

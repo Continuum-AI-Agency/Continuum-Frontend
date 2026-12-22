@@ -21,17 +21,20 @@ export {
   CUT_RUNGS_SEC,
   type CutLayout,
   type CutPacing,
+  type CutReference,
   type CutRungSec,
   type CutTransientKind,
-  cutPacingSchema,
-  cutRungSchema,
   cutLayoutSchema,
+  cutPacingSchema,
+  cutReferenceSchema,
+  cutRungSchema,
   cutTransientKindSchema,
   DEFAULT_COLLAGE_ACCENT,
   DEFAULT_CUT_TRANSIENTS,
   type HeadlessEdit,
   headlessEditSchema,
   MAX_COLLAGE_TILES,
+  MAX_REFERENCE_SHOTS,
 } from './cutEdit';
 
 /** A source that shows the product or the presenter; absent is b-roll. */
@@ -83,6 +86,16 @@ export const cutPlanInputSchema = z
      * set big on the burst beats, one per beat. Absent or empty: no type.
      */
     tokens: z.array(z.string().trim().min(1).max(CUT_TYPE_TOKEN_CHARS)).max(6).optional(),
+    /**
+     * A reference's cuts on this grid (fastcutMontage.ts referenceRhythm), in order: each holds
+     * `ticks` and shows `sourceId`. It replaces the pacing and the round robin and sets the
+     * montage's length; `bars` then only sizes the bed.
+     */
+    rhythm: z
+      .array(z.object({ ticks: z.number().int().positive(), sourceId: z.string().min(1) }).strict())
+      .min(1)
+      .max(720)
+      .optional(),
   })
   .strict();
 export type CutPlanInput = z.infer<typeof cutPlanInputSchema>;
@@ -187,7 +200,19 @@ export function fastCutFps(pacing: CutPacing, rung?: CutRungSec): 30 | 60 {
 }
 
 /** A run of whole ticks, or a burst of sub-tick stutters of exactly round(rung × fps) frames. */
-type Slot = { from: number; to: number; rung: CutRungSec; stutter: boolean };
+type Slot = {
+  from: number;
+  to: number;
+  rung: CutRungSec;
+  stutter: boolean;
+  /** A rhythm's cut shows this source. */
+  sourceId?: string;
+};
+
+/** The ladder rung a cut of this length reads as: the longest at or under it. */
+const rungOf = (seconds: number): CutRungSec =>
+  CUT_RUNGS_SEC.find((value) => value <= seconds + EPSILON) ??
+  CUT_RUNGS_SEC[CUT_RUNGS_SEC.length - 1]!;
 
 /**
  * Stutter's bursts in beats, escalating: one beat for the first, growing to a whole bar for the
@@ -221,9 +246,12 @@ function gridOf(tick: number): z.infer<typeof cutGridSchema> {
  * rung of 0.4 s or longer, or on the drop.
  */
 export function planCuts(input: CutPlanInput): CutPlan {
-  const { beat, bars, pacing, rung, sources, transients } = input;
-  const fps = fastCutFps(pacing, rung);
-  const totalTicks = bars * TICKS_PER_BAR;
+  const { beat, bars, pacing, rung, sources, transients, rhythm } = input;
+  // A rhythm's cuts are half beats or longer: 30 fps draws them.
+  const fps = rhythm ? 30 : fastCutFps(pacing, rung);
+  const totalTicks = rhythm
+    ? rhythm.reduce((sum, cut) => sum + cut.ticks, 0)
+    : bars * TICKS_PER_BAR;
   const frameAt = (tick: number) =>
     Math.round((tick * beat.periodSec * fps) / CUT_TICKS_PER_BEAT + EPSILON);
   const ticksOf = (value: CutRungSec) => (value * CUT_TICKS_PER_BEAT) / beat.periodSec;
@@ -289,7 +317,20 @@ export function planCuts(input: CutPlanInput): CutPlan {
   const bursts: Array<{ from: number; to: number }> = [];
   let dropTick: number | null = null;
 
-  if (pacing === 'steady') fill(0, totalTicks, rung ?? 0.4);
+  if (rhythm) {
+    let at = 0;
+    for (const cut of rhythm) {
+      const seconds = (cut.ticks * beat.periodSec) / CUT_TICKS_PER_BEAT;
+      slots.push({
+        from: at,
+        to: at + cut.ticks,
+        rung: rungOf(seconds),
+        stutter: false,
+        sourceId: cut.sourceId,
+      });
+      at += cut.ticks;
+    }
+  } else if (pacing === 'steady') fill(0, totalTicks, rung ?? 0.4);
   else if (pacing === 'stutter') {
     const { base, burst } = stutterRungs(rung);
     const beats = stutterBurstBeats(Math.floor(bars / 2));
@@ -383,6 +424,7 @@ export function planCuts(input: CutPlanInput): CutPlan {
         cut.frame === dropFrame ||
         (cut.rung >= STILL_RUNG_SEC - EPSILON && cut.frames / fps >= STILL_MIN_SEC - EPSILON),
       fast: cut.rung <= FAST_RUNG_SEC + EPSILON,
+      ...(cut.slot.sourceId ? { sourceId: cut.slot.sourceId } : {}),
     })),
     sources,
     fps,
@@ -504,6 +546,8 @@ function assignFootage(
     still: boolean;
     /** A rung of 0.2 s or faster (see FAST_RUNG_SEC). */
     fast: boolean;
+    /** A rhythm's cut: this source first, at its next in-point. */
+    sourceId?: string;
   }>,
   sources: readonly FootageSource[],
   fps: number,
@@ -558,9 +602,17 @@ function assignFootage(
   return placed.map((cut) => {
     const seconds = cut.frames / fps;
     let chosen: { index: number; inSec: number } | null = null;
+    // A rhythm's cut shows its own source; one too short to hold it falls to the round robin.
+    const pinned = sources.findIndex((source) => source.id === cut.sourceId);
+    for (const strict of pinned < 0 ? [] : [true, false]) {
+      const at: number | null = chosen
+        ? null
+        : inPoint(sources[pinned]!, seconds, strict, cut.still);
+      if (at !== null) chosen = { index: pinned, inSec: at };
+    }
     // A reuse's in-point jump outranks the preference: featured, then b-roll, strictly first.
     const passes = cut.fast && featuring ? [true, false] : [null];
-    for (const strict of [true, false]) {
+    for (const strict of chosen ? [] : [true, false]) {
       for (const featured of passes)
         for (let offset = 0; offset < sources.length && !chosen; offset++) {
           const index = (turn + offset) % sources.length;

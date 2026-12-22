@@ -5,6 +5,8 @@ import { placeOverlayItem } from './multiTrack';
 import {
   applyDocumentPatch,
   patchNodeDocument,
+  renderCompleteRequest,
+  renderCompletionPatch,
   type TimelineCanvasWriter,
 } from './useCanvasTimelineAdapter';
 import { normalizeOrder, placeItem, toggleMarkerTime } from './useTimelineEditorModel';
@@ -181,5 +183,122 @@ describe('patchNodeDocument', () => {
     expect(host.data().items.map((entry) => entry.id)).toEqual(['a', 'b', 'c']);
     expect(host.takeSnapshot).toHaveBeenCalledTimes(2);
     expect(host.triggerSave).toHaveBeenCalledTimes(2);
+  });
+});
+
+// Planner places the node's `renderOutputAsset*` version. A render the timeline outran (stale)
+// or whose node was deleted (missing) must never become that output, or a review would send a
+// cut nobody approved; it stays reachable in the Library as `unappliedRenderAssetId`.
+describe('renderCompletionPatch', () => {
+  const persisted = {
+    assetId: 'asset-new',
+    versionId: 'version-new',
+    bucket: 'media',
+    storagePath: 'brand/clip.mp4',
+    signedUrl: 'https://example.test/clip.mp4',
+  };
+  const earlier = {
+    ...committedData(),
+    renderOutputAssetId: 'asset-approved',
+    renderOutputAssetVersionId: 'version-approved',
+  } as TimelineEditorNodeData;
+  const apply = (outcome: 'committed' | 'stale' | 'missing') =>
+    ({
+      ...earlier,
+      ...renderCompletionPatch({
+        outcome,
+        downstreamLeafIds: ['planner'],
+        jobId: 'job-2',
+        persisted,
+        request: undefined,
+      }),
+    }) as TimelineEditorNodeData;
+
+  it('a committed render becomes the exact output version and clears an unapplied one', () => {
+    const node = apply('committed');
+    expect([node.renderOutputAssetId, node.renderOutputAssetVersionId]).toEqual([
+      'asset-new',
+      'version-new',
+    ]);
+    expect(node.committed).toBe(true);
+    expect(node.unappliedRenderAssetId).toBeUndefined();
+    expect(node.renderContinuation).toMatchObject({ jobId: 'job-2', status: 'pending' });
+  });
+
+  it.each([
+    'stale',
+    'missing',
+  ] as const)('a %s render keeps the earlier output and names the new clip separately', (outcome) => {
+    const node = apply(outcome);
+    expect([node.renderOutputAssetId, node.renderOutputAssetVersionId]).toEqual([
+      'asset-approved',
+      'version-approved',
+    ]);
+    expect(node.committed).toBe(false);
+    expect(node.unappliedRenderAssetId).toBe('asset-new');
+    expect(node.error).toContain('in your Library');
+  });
+
+  it('settles the agent request with the render job', () => {
+    const request = {
+      requestId: 'req-1',
+      status: 'accepted',
+      requestedFingerprint: 'fp',
+    } as unknown as TimelineEditorNodeData['agentRenderRequest'];
+    const stale = renderCompletionPatch({
+      outcome: 'stale',
+      downstreamLeafIds: [],
+      jobId: 'job-3',
+      persisted,
+      request,
+    }) as TimelineEditorNodeData;
+    expect(stale.agentRenderRequest).toMatchObject({
+      status: 'stale',
+      jobId: 'job-3',
+      error: 'Timeline changed while this render was running.',
+    });
+  });
+});
+
+describe('renderCompleteRequest', () => {
+  const persisted = {
+    assetId: '44444444-4444-4444-8444-444444444444',
+    versionId: '99999999-9999-4999-8999-999999999991',
+    bucket: 'media-library',
+    storagePath: 'brand/asset/render.mp4',
+    signedUrl: 'https://example.test/render.mp4',
+  };
+  const build = (mimeType: string) =>
+    renderCompleteRequest({
+      brandProfileId: '22222222-2222-4222-8222-222222222222',
+      roomId: '33333333-3333-4333-8333-333333333333',
+      nodeId: 'editor',
+      context: {
+        jobId: '11111111-1111-4111-8111-111111111111',
+        inputFingerprint: 'fp',
+        result: { durationSec: 8, width: 1080, height: 1920 },
+      },
+      persisted,
+      mimeType,
+    });
+
+  it('reports the exact version the upload registered for this render', () => {
+    const request = build('video/webm');
+    expect(request.output).toEqual({
+      assetId: persisted.assetId,
+      versionId: persisted.versionId,
+      bucket: 'media-library',
+      storagePath: 'brand/asset/render.mp4',
+      signedUrl: 'https://example.test/render.mp4',
+      mimeType: 'video/webm',
+      durationSec: 8,
+      width: 1080,
+      height: 1920,
+    });
+    expect(request.inputFingerprint).toBe('fp');
+  });
+
+  it('falls back to mp4 when the blob names no type', () => {
+    expect(build('').output.mimeType).toBe('video/mp4');
   });
 });

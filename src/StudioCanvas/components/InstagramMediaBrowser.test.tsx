@@ -25,11 +25,6 @@ global.cancelAnimationFrame = (id: number) => window.clearTimeout(id);
 (global as { MutationObserver?: unknown }).MutationObserver = window.MutationObserver;
 (global as { NodeFilter?: unknown }).NodeFilter = window.NodeFilter;
 
-// Panel needs ReactFlow store context; render it as a plain container in tests.
-mock.module('@xyflow/react', () => ({
-  Panel: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
-
 const fetchMock = mock(
   async (): Promise<InstagramTopMediaResponse> => ({
     account: { username: 'nasa', name: 'NASA', followersCount: 1 },
@@ -62,7 +57,7 @@ const carouselResponse: InstagramTopMediaResponse = {
 };
 
 const renderBrowser = (onPlace = mock((_items: UnfurlMediaItem[]) => {})) => {
-  render(<InstagramMediaBrowser brandProfileId="b-1" onPlace={onPlace} onClose={mock(() => {})} />);
+  render(<InstagramMediaBrowser brandProfileId="b-1" onPlace={onPlace} />);
   return { onPlace };
 };
 

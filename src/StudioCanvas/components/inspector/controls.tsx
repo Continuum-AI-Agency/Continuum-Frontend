@@ -6,8 +6,35 @@
 // trip. A visible chip row is one click, and it says what the current value IS
 // without being opened.
 
-import type { ReactNode } from 'react';
+import { useTranslations as useUiTranslations } from 'next-intl';
+import { createContext, type ReactNode, useContext, useId } from 'react';
 import { cn } from '@/lib/utils';
+import { ReferenceTextarea } from '../ReferenceTextarea';
+
+/**
+ * The fields whose value differs across the nodes a bulk inspector is editing. A control
+ * bound to one of them (its `field`) shows "Mixed" and no current value; choosing a value
+ * writes it to every node.
+ */
+const MixedFieldsContext = createContext<ReadonlySet<string>>(new Set());
+export const MixedFieldsProvider = MixedFieldsContext.Provider;
+
+const useIsMixed = (field: string | undefined): boolean => {
+  const mixed = useContext(MixedFieldsContext);
+  return field !== undefined && mixed.has(field);
+};
+
+function MixedBadge() {
+  const translateUi = useUiTranslations('studio');
+  return (
+    <span
+      data-testid="mixed-value"
+      className="rounded-sm bg-muted px-1 text-[0.6rem] font-medium uppercase tracking-wide text-muted-foreground"
+    >
+      {translateUi('mixed_7b1d2f0e')}
+    </span>
+  );
+}
 
 export function InspectorSection({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -37,20 +64,27 @@ export function OptionRow<T extends string>({
   value,
   options,
   onChange,
+  field,
 }: {
   label: string;
   value: T | undefined;
   options: readonly InspectorOption<T>[];
   onChange: (value: T) => void;
+  /** The data field this row edits; names it for the bulk inspector's Mixed state. */
+  field?: string;
 }) {
+  const mixed = useIsMixed(field);
   if (options.length === 0) return null;
 
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        {label}
+        {mixed ? <MixedBadge /> : null}
+      </span>
       <div className="flex flex-wrap gap-1">
         {options.map((option) => {
-          const active = option.value === value;
+          const active = !mixed && option.value === value;
           return (
             <button
               key={option.value}
@@ -81,24 +115,37 @@ export function OptionRow<T extends string>({
 }
 
 export function InspectorTextarea({
+  nodeId,
   label,
   value,
   placeholder,
   onChange,
+  field,
 }: {
   label: string;
   value: string;
   placeholder?: string;
+  nodeId?: string;
   onChange: (value: string) => void;
+  /** The data field this edits; names it for the bulk inspector's Mixed state. */
+  field?: string;
 }) {
+  const translateUi = useUiTranslations('studio');
+  const mixed = useIsMixed(field);
+  const id = useId();
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <textarea
+    <label htmlFor={id} className="flex flex-col gap-1">
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        {label}
+        {mixed ? <MixedBadge /> : null}
+      </span>
+      <ReferenceTextarea
+        id={id}
+        nodeId={nodeId}
         className="nodrag nowheel min-h-16 resize-y rounded-md border border-input bg-transparent px-2 py-1.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
-        value={value}
-        placeholder={placeholder}
-        onChange={(event) => onChange(event.target.value)}
+        value={mixed ? '' : value}
+        placeholder={mixed ? translateUi('mixed_7b1d2f0e') : placeholder}
+        onValueChange={onChange}
       />
     </label>
   );

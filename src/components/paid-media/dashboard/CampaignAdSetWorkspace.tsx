@@ -69,7 +69,6 @@ import {
 } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
-import { useTimelineBlocks } from '@/hooks/timeline/useTimelineBlocks';
 import { useDCOActionLogs } from '@/hooks/useDCOActionLogs';
 import type { UiLocale } from '@/i18n/config';
 import { useUiErrorMessage } from '@/i18n/errors';
@@ -154,7 +153,6 @@ type AdSetAdsLoadState = {
 type AdSetLoadState = {
   status: 'idle' | 'loading' | 'success' | 'error';
   adSets: ScopedAdSet[];
-  source?: 'live' | 'timeline';
   errorMessage?: string;
   errorCode?: IntegrationErrorCode;
   retryAfter?: number;
@@ -600,20 +598,12 @@ export function buildAggregatedMetricsContext(
   };
 }
 
-function getDcoManagedCampaignIds(
-  timelineCampaigns: Array<{ id: string; ad_sets?: Array<{ ads?: unknown[] }> }>,
-): string[] {
-  const explicitManagedIds = timelineCampaigns
-    .filter((campaign) =>
-      campaign.ad_sets?.some((adSet) => Array.isArray(adSet.ads) && adSet.ads.length > 0),
-    )
-    .map((campaign) => campaign.id);
-
-  if (explicitManagedIds.length > 0) {
-    return explicitManagedIds;
-  }
-
-  return Array.from(new Set(timelineCampaigns.map((campaign) => campaign.id)));
+/**
+ * Only a campaign that has never been read loads on its own. A failed read waits for the
+ * banner's Retry: recording the error recreates the loader, so retrying here would loop.
+ */
+export function shouldAutoLoadAdSets(state: { status: AdSetLoadState['status'] } | undefined) {
+  return state === undefined || state.status === 'idle';
 }
 
 async function mapWithConcurrency<T, U>(
@@ -783,22 +773,6 @@ export function CampaignAdSetWorkspace({
   const segmentLabelSingular = uiText('dashboardSegmentSingular', { platform: segmentKind });
   const creativeLabelSingular = uiText('dashboardCreativeSingular', { platform: segmentKind });
 
-  const startDateIso = React.useMemo(() => `${timeWindow.since}T00:00:00.000Z`, [timeWindow.since]);
-  const endDateIso = React.useMemo(() => `${timeWindow.until}T23:59:59.999Z`, [timeWindow.until]);
-
-  const { campaigns: timelineCampaigns } = useTimelineBlocks({
-    brandId,
-    accountId,
-    startDate: startDateIso,
-    endDate: endDateIso,
-    resolution,
-  });
-
-  const dcoManagedCampaignIds = React.useMemo(
-    () => getDcoManagedCampaignIds(timelineCampaigns),
-    [timelineCampaigns],
-  );
-
   const {
     logs: actionLogs,
     setFilters: setActionLogFilters,
@@ -830,39 +804,16 @@ export function CampaignAdSetWorkspace({
     });
   }, [accountId, isMeta, setActionLogFilters]);
 
-  const timelineFallbackByCampaign = React.useMemo(() => {
-    return timelineCampaigns.reduce<Record<string, ScopedAdSet[]>>((acc, campaign) => {
-      const fallback = (campaign.ad_sets ?? [])
-        .filter((adSet) => Boolean(adSet.id))
-        .map((adSet) => ({
-          id: adSet.id!,
-          name: adSet.name ?? adSet.id!,
-          status: 'UNKNOWN',
-          campaignId: campaign.id,
-          campaignName: campaign.name ?? campaign.id,
-        }));
-
-      acc[campaign.id] = fallback;
-      return acc;
-    }, {});
-  }, [timelineCampaigns]);
-
   const eligibleCampaigns = React.useMemo(() => {
-    const managedSet = new Set(dcoManagedCampaignIds);
-
     return [...campaigns]
-      .filter((campaign) => {
-        if (activeOnly && !isActiveStatus(campaign.status)) return false;
-        if (resolution === 'hourly' && !managedSet.has(campaign.id)) return false;
-        return true;
-      })
+      .filter((campaign) => !activeOnly || isActiveStatus(campaign.status))
       .sort((left, right) => {
         const leftActive = isActiveStatus(left.status) ? 0 : 1;
         const rightActive = isActiveStatus(right.status) ? 0 : 1;
         if (leftActive !== rightActive) return leftActive - rightActive;
         return (right.metrics?.spend ?? 0) - (left.metrics?.spend ?? 0);
       });
-  }, [activeOnly, campaigns, dcoManagedCampaignIds, resolution]);
+  }, [activeOnly, campaigns]);
 
   const filteredCampaigns = React.useMemo(() => {
     const normalized = campaignQuery.trim().toLowerCase();
@@ -1154,24 +1105,16 @@ export function CampaignAdSetWorkspace({
       if (!supportsNestedPaidSurfaces) {
         setAdSetsByCampaign((prev) => ({
           ...prev,
-          [campaign.id]: { status: 'success', adSets: [], source: undefined },
+          [campaign.id]: { status: 'success', adSets: [] },
         }));
         return;
       }
 
-      const existing = adSetsByCampaign[campaign.id];
-      if (existing?.status === 'loading' || existing?.status === 'success') {
-        return;
-      }
+      if (!shouldAutoLoadAdSets(adSetsByCampaign[campaign.id])) return;
 
-      const fallbackAdSets = timelineFallbackByCampaign[campaign.id] ?? [];
       setAdSetsByCampaign((prev) => ({
         ...prev,
-        [campaign.id]: {
-          status: 'loading',
-          adSets: fallbackAdSets,
-          source: fallbackAdSets.length > 0 ? 'timeline' : undefined,
-        },
+        [campaign.id]: { status: 'loading', adSets: [] },
       }));
 
       try {
@@ -1210,24 +1153,22 @@ export function CampaignAdSetWorkspace({
           status: adSet.status ?? 'UNKNOWN',
         }));
 
-        const baseAdSets = rawAdSets.length > 0 ? rawAdSets : fallbackAdSets;
         if (isLinkedIn) {
           setAdSetsByCampaign((prev) => ({
             ...prev,
             [campaign.id]: {
               status: 'success',
-              adSets: baseAdSets.map((adSet) => ({
+              adSets: rawAdSets.map((adSet) => ({
                 ...adSet,
                 campaignId: campaign.id,
                 campaignName: campaign.name,
               })),
-              source: rawAdSets.length > 0 ? 'live' : 'timeline',
             },
           }));
           return;
         }
 
-        const enriched = await mapWithConcurrency(baseAdSets, 5, async (adSet) => {
+        const enriched = await mapWithConcurrency(rawAdSets, 5, async (adSet) => {
           try {
             const response = await fetch('/api/paid-metrics', {
               method: 'POST',
@@ -1275,26 +1216,18 @@ export function CampaignAdSetWorkspace({
 
         setAdSetsByCampaign((prev) => ({
           ...prev,
-          [campaign.id]: {
-            status: 'success',
-            adSets: enriched,
-            source: rawAdSets.length > 0 ? 'live' : 'timeline',
-          },
+          [campaign.id]: { status: 'success', adSets: enriched },
         }));
       } catch (error) {
         console.error('[paid-dashboard] Failed to load ad sets', error);
-        const fallback = timelineFallbackByCampaign[campaign.id] ?? [];
-        const errorCode = (error as { errorCode?: IntegrationErrorCode }).errorCode;
-        const retryAfter = (error as { retryAfter?: number }).retryAfter;
         setAdSetsByCampaign((prev) => ({
           ...prev,
           [campaign.id]: {
-            status: fallback.length > 0 ? 'success' : 'error',
-            adSets: fallback,
-            source: fallback.length > 0 ? 'timeline' : undefined,
-            errorMessage: fallback.length > 0 ? undefined : fetchErrorRef.current(error),
-            errorCode: fallback.length > 0 ? undefined : errorCode,
-            retryAfter: fallback.length > 0 ? undefined : retryAfter,
+            status: 'error',
+            adSets: [],
+            errorMessage: fetchErrorRef.current(error),
+            errorCode: (error as { errorCode?: IntegrationErrorCode }).errorCode,
+            retryAfter: (error as { retryAfter?: number }).retryAfter,
           },
         }));
       }
@@ -1307,7 +1240,6 @@ export function CampaignAdSetWorkspace({
       metricsRange,
       platform,
       supportsNestedPaidSurfaces,
-      timelineFallbackByCampaign,
     ],
   );
 
@@ -1823,6 +1755,16 @@ export function CampaignAdSetWorkspace({
       errorCode: s!.errorCode,
       retryAfter: s!.retryAfter,
     }));
+
+  const retryFailedAdSets = React.useCallback(() => {
+    setAdSetsByCampaign((prev) => {
+      const next = { ...prev };
+      for (const campaignId of scopedCampaignIds) {
+        if (next[campaignId]?.status === 'error') delete next[campaignId];
+      }
+      return next;
+    });
+  }, [scopedCampaignIds]);
 
   const scopeRailItems = React.useMemo(() => {
     const indexItems = filteredIndexCards.map((entry) => ({
@@ -2930,6 +2872,7 @@ export function CampaignAdSetWorkspace({
                       message={adSetErrors[0]?.message}
                       platform={platform}
                       retryAfter={adSetErrors[0]?.retryAfter}
+                      onRetry={retryFailedAdSets}
                     />
                   ) : null}
 
