@@ -438,7 +438,7 @@ test.describe('jaina transcript scroll', () => {
     await stubStream(page, SHORT_PROMPT, await shortStreamChunks(), 40);
 
     try {
-      await page.goto('/scale?tab=jaina', { waitUntil: 'domcontentloaded' });
+      await page.goto('/jaina', { waitUntil: 'domcontentloaded' });
       const composer = page.getByRole('textbox', { name: 'Message Jaina' });
       await expect(composer).toBeVisible({ timeout: 180_000 });
       await composer.fill(SHORT_PROMPT);
@@ -504,7 +504,7 @@ test.describe('jaina transcript scroll', () => {
     const streamingId = messageIdFor(`run_long_${RUN_ID}`);
 
     try {
-      await page.goto('/scale?tab=jaina', { waitUntil: 'domcontentloaded' });
+      await page.goto('/jaina', { waitUntil: 'domcontentloaded' });
       const composer = page.getByRole('textbox', { name: 'Message Jaina' });
       await expect(composer).toBeVisible({ timeout: 180_000 });
       for (const [index, turn] of earlierTurns.entries()) {
@@ -564,7 +564,7 @@ test.describe('jaina transcript scroll', () => {
     await stubStream(page, LONG_PROMPT, await longStreamChunks(), 80);
 
     try {
-      await page.goto('/scale?tab=jaina', { waitUntil: 'domcontentloaded' });
+      await page.goto('/jaina', { waitUntil: 'domcontentloaded' });
       const composer = page.getByRole('textbox', { name: 'Message Jaina' });
       await expect(composer).toBeVisible({ timeout: 180_000 });
       await composer.fill(LONG_PROMPT);

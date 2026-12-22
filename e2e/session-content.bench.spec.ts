@@ -408,7 +408,7 @@ test('organic session tray: list, drag to the composer, the agent follows the po
   const editor = page.getByRole('textbox', { name: 'Message the organic agent' });
 
   const listed = await step('the Session tray lists the draft the session generated', async () => {
-    await page.goto(`${APP}/organic?tab=agent&sessionId=${SESSION_ID}`, NAV);
+    await page.goto(`${APP}/organic?sessionId=${SESSION_ID}`, NAV);
     await expect(page.getByText('Your Instagram post is drafted.')).toBeVisible({
       timeout: 180_000,
     });

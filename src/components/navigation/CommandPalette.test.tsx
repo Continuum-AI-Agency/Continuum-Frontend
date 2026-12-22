@@ -113,7 +113,9 @@ describe('CommandPalette contextual suggestions', () => {
 
     expect(container.textContent).toContain('Suggested for this page');
     expect(container.textContent).toContain('Create reel plan');
-    expect(container.textContent).not.toContain('Ask Jaina');
+    // One Jaina for paid and organic: the Organic page asks her too.
+    expect(container.textContent).toContain('Ask Jaina');
+    expect(container.textContent).not.toContain('Organic Agent');
   });
 
   it("navigates to a suggestion's deep link when selected", async () => {
@@ -124,7 +126,7 @@ describe('CommandPalette contextual suggestions', () => {
       fireEvent.click(buttonByText(container, 'Ask Jaina'));
     });
 
-    expect(pushMock).toHaveBeenCalledWith('/scale?tab=jaina');
+    expect(pushMock).toHaveBeenCalledWith('/jaina');
   });
 
   it('omits the suggestions group on a route with no curated actions', () => {

@@ -1,10 +1,12 @@
 'use client';
 
-// The Sessions tab: every conversation that fed the canvas — Live's own chat (Jaina and the
-// Organic agent under one id), the in-app agents, and Claude through the Continuum MCP — newest
-// activity first, each session once. Opening one shows the modules it placed on Now (filtered from
-// the same Now query, so they stay live), and lets the person carry on: a Jaina or Organic session
-// continues in Live's chat, a Claude one continues in Claude.
+// The Sessions tab: every conversation that fed the canvas — Live's own chat (Jaina, whose paid and
+// organic runtimes write under one id), the in-app agents, and Claude through the Continuum MCP —
+// newest activity first, each session once. Opening one shows the modules it placed on Now
+// (filtered from the same Now query, so they stay live), and lets the person carry on: a Jaina
+// session continues in Live's chat or on Jaina's page, a Claude one continues in Claude.
+//
+// One Jaina (2026-12-20): a stored `organic` agent is a record of which runtime ran, shown as Jaina.
 //
 // Where it was saved (demo 2026-12-14): each row says which canvases the conversation's answers
 // went to (Now, where a person's own questions sit in "Tus preguntas", or a saved board), and a
@@ -21,7 +23,6 @@ import {
   MessagesSquare,
   Radio,
   Sparkles,
-  Sprout,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ComponentType } from 'react';
@@ -40,17 +41,22 @@ import { LiveCanvasView } from '../now/LiveCanvasView';
 import { useLiveContext } from '../shell/LiveContext';
 import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 
-const AGENT_ICON: Record<LiveAgent, ComponentType<{ className?: string }>> = {
+/** Who a session is shown as: both runtimes of the Live chat are Jaina. */
+const SHOWN_AS: Record<LiveAgent, 'jaina' | 'mcp'> = {
+  jaina: 'jaina',
+  organic: 'jaina',
+  mcp: 'mcp',
+};
+
+const SHOWN_ICON: Record<'jaina' | 'mcp', ComponentType<{ className?: string }>> = {
   jaina: Sparkles,
-  organic: Sprout,
   mcp: Bot,
 };
 
-const AGENT_ORIGIN: Record<LiveAgent, 'jaina' | 'organic' | 'mcp'> = {
-  jaina: 'jaina',
-  organic: 'organic',
-  mcp: 'mcp',
-};
+/** The names a session is shown with, each once (Jaina's two runtimes are one name). */
+function shownAgentsOf(session: LiveSession): Array<'jaina' | 'mcp'> {
+  return [...new Set(agentsOf(session).map((agent) => SHOWN_AS[agent]))];
+}
 
 const STATUS_VARIANT = { running: 'teal', idle: 'muted', done: 'secondary' } as const;
 
@@ -88,7 +94,7 @@ export function unifySessions(sessions: readonly LiveSession[]): LiveSession[] {
 }
 
 function AgentIcons({ session, className }: { session: LiveSession; className?: string }) {
-  const agents = agentsOf(session);
+  const agents = shownAgentsOf(session);
   return (
     <span
       className={cn(
@@ -100,7 +106,7 @@ function AgentIcons({ session, className }: { session: LiveSession; className?: 
       data-agents={agents.join(' ')}
     >
       {agents.map((agent) => {
-        const Icon = AGENT_ICON[agent];
+        const Icon = SHOWN_ICON[agent];
         return <Icon key={agent} className="size-3.5" aria-hidden="true" />;
       })}
     </span>
@@ -141,8 +147,8 @@ export function SavedIn({ session, className }: { session: LiveSession; classNam
   );
 }
 
-function agentLabel(session: LiveSession, labelOf: (agent: LiveAgent) => string): string {
-  return agentsOf(session).map(labelOf).join(' + ');
+function agentLabel(session: LiveSession, labelOf: (agent: 'jaina' | 'mcp') => string): string {
+  return shownAgentsOf(session).map(labelOf).join(' + ');
 }
 
 export function SessionRow({
@@ -183,7 +189,7 @@ export function SessionRow({
           <SavedIn session={session} className="mt-0.5" />
         </span>
         <span className="hidden shrink-0 flex-col items-end gap-0.5 text-[11px] text-muted-foreground tabular-nums sm:flex">
-          <span>{agentLabel(session, (agent) => t(`live_origin_${AGENT_ORIGIN[agent]}`))}</span>
+          <span>{agentLabel(session, (agent) => t(`live_origin_${agent}`))}</span>
           <span>{when}</span>
         </span>
         <span
@@ -251,14 +257,15 @@ function SessionActions({
           <MessagesSquare className="size-3.5" />
           {t('live_sessions_continue')}
         </Button>
+        {/* Live's chat draws no organic card (a post, a plan): Jaina's page shows the whole thread. */}
         {agents.includes('organic') ? (
           <Link
-            href={`/organic?tab=agent&sessionId=${encodeURIComponent(session.id)}`}
+            href={`/jaina?sessionId=${encodeURIComponent(session.id)}`}
             className={buttonVariants({ size: 'sm', variant: 'ghost' })}
-            data-testid="live-session-open-organic"
+            data-testid="live-session-open-jaina"
           >
-            <Sprout className="size-3.5" />
-            {t('live_sessions_open_organic')}
+            <Sparkles className="size-3.5" />
+            {t('live_sessions_open_jaina')}
           </Link>
         ) : null}
       </div>
@@ -358,7 +365,7 @@ export function SessionDetail({
               {session.title || t('live_sessions_untitled')}
             </h2>
             <p className="text-xs text-muted-foreground tabular-nums">
-              {agentLabel(session, (agent) => t(`live_origin_${AGENT_ORIGIN[agent]}`))} ·{' '}
+              {agentLabel(session, (agent) => t(`live_origin_${agent}`))} ·{' '}
               {t(`live_sessions_status_${session.status}`)} ·{' '}
               {relativeTime(session.lastActivityAt, locale)} ·{' '}
               {t('live_sessions_modules', { count: session.moduleCount })}

@@ -189,7 +189,7 @@ describe('AdaptiveBoard — Ask Jaina', () => {
     );
     const link = getByTestId('board-asks').querySelector('a');
     expect(link?.textContent).toBe('¿Cuántos?');
-    expect(link?.getAttribute('href')).toStartWith('/scale?tab=jaina&platform=google_ads&new=1');
+    expect(link?.getAttribute('href')).toStartWith('/jaina?platform=google_ads&new=1');
   });
 });
 

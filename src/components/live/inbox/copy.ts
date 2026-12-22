@@ -184,7 +184,7 @@ const ES: InboxCopy = {
   },
   agent: {
     jaina: 'Jaina',
-    organic: 'Agente orgánico',
+    organic: 'Jaina',
     mcp: 'Claude',
     optimizer: 'Optimizer',
     watchman: 'Scout',
@@ -299,7 +299,7 @@ const EN: InboxCopy = {
   },
   agent: {
     jaina: 'Jaina',
-    organic: 'Organic agent',
+    organic: 'Jaina',
     mcp: 'Claude',
     optimizer: 'Optimizer',
     watchman: 'Scout',

@@ -10,7 +10,9 @@ import {
   creditsHref,
   decideProductGate,
   type GatedSurface,
+  isEntryLocked,
   isPaidBrand,
+  jainaPlansOf,
   lockedProducts,
   onboardingNeedsPlan,
   safeReturnPath,
@@ -216,6 +218,59 @@ describe('decideProductGate — billing NOT live (PGRST106): exactly the tier ga
     for (const tier of [0, 1, 2, 3]) {
       expect(Object.values(decide(notLive(tier))).some((d) => d.kind === 'billing')).toBe(false);
     }
+  });
+});
+
+describe('decideProductGate — Jaina opens with either plan (owner, 2026-12-20)', () => {
+  test('an Organic Plus brand, a Performance Plus brand and a brand with both all open /jaina', () => {
+    expect(decideProductGate('jaina', live(['organic_agent', 'studio']))).toEqual({
+      kind: 'allow',
+    });
+    expect(decideProductGate('jaina', live(['paid_media']))).toEqual({ kind: 'allow' });
+    expect(decideProductGate('jaina', live(['organic_agent', 'paid_media']))).toEqual({
+      kind: 'allow',
+    });
+  });
+
+  test('a brand with neither plan is offered Performance Plus, with the way back to Jaina', () => {
+    expect(decideProductGate('jaina', live(['studio', 'trends']))).toEqual({
+      kind: 'billing',
+      href: '/settings?section=billing&need=paid_media&from=%2Fjaina',
+    });
+  });
+
+  test('billing not live: Jaina had no tier gate of its own, so every tier opens it', () => {
+    for (const tier of [0, 1, 3]) {
+      expect(decideProductGate('jaina', notLive(tier))).toEqual({ kind: 'allow' });
+    }
+  });
+});
+
+describe('jainaPlansOf (the skills Jaina offers on her page)', () => {
+  test('names the plans the brand holds; a brand billing does not cover holds both', () => {
+    expect(jainaPlansOf(live(['organic_agent']))).toEqual({ paid: false, organic: true });
+    expect(jainaPlansOf(live(['paid_media']))).toEqual({ paid: true, organic: false });
+    expect(jainaPlansOf(live(['paid_media', 'organic_agent']))).toEqual({
+      paid: true,
+      organic: true,
+    });
+    expect(jainaPlansOf(notLive(0))).toEqual({ paid: true, organic: true });
+  });
+});
+
+describe('isEntryLocked (sidebar)', () => {
+  test('an entry one product opens is locked without it', () => {
+    expect(isEntryLocked({ product: 'paid_media' }, ['paid_media'])).toBe(true);
+    expect(isEntryLocked({ product: 'paid_media' }, ['studio'])).toBe(false);
+    expect(isEntryLocked({}, ['paid_media'])).toBe(false);
+  });
+
+  test('Jaina is locked only when the brand has neither plan', () => {
+    const jaina = { anyOfProducts: ['paid_media', 'organic_agent'] as ProductCode[] };
+    expect(isEntryLocked(jaina, ['paid_media'])).toBe(false);
+    expect(isEntryLocked(jaina, ['organic_agent'])).toBe(false);
+    expect(isEntryLocked(jaina, ['paid_media', 'organic_agent'])).toBe(true);
+    expect(isEntryLocked(jaina, [])).toBe(false);
   });
 });
 

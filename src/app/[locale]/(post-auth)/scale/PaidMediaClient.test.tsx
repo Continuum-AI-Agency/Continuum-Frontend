@@ -394,7 +394,7 @@ describe('PaidMediaClientPage brand context', () => {
   });
 
   describe('the one-bar shell', () => {
-    it('drops the Scale title and offers Optimizer, Campaigns and Jaina, never Dashboard', async () => {
+    it('drops the Scale title and offers Optimizer and Campaigns; Jaina has her own page, Dashboard none', async () => {
       searchParamsValue = '';
       render(
         <PaidMediaClientPage
@@ -409,7 +409,7 @@ describe('PaidMediaClientPage brand context', () => {
       const triggers = ['Optimizer', 'Campaigns', 'Jaina', 'Dashboard'].map(
         (label) => screen.queryAllByRole('button', { name: label }).length,
       );
-      expect(triggers).toEqual([1, 1, 1, 0]);
+      expect(triggers).toEqual([1, 1, 0, 0]);
     });
 
     it('sizes the bar against its own width so a narrow bar shows the tabs as marks, never clipped', async () => {
@@ -424,7 +424,7 @@ describe('PaidMediaClientPage brand context', () => {
 
       const bar = await screen.findByTestId('scale-header-bar');
       expect(bar.parentElement?.className).toContain('@container/scale-bar');
-      for (const label of ['Optimizer', 'Campaigns', 'Jaina']) {
+      for (const label of ['Optimizer', 'Campaigns']) {
         const tab = screen.getByRole('button', { name: label });
         const name = [...tab.querySelectorAll('span')].find((span) => span.textContent === label);
         // Narrow: the name is for assistive tech only and the mark stands in; wide: the name.
@@ -446,7 +446,7 @@ describe('PaidMediaClientPage brand context', () => {
         />,
       );
       await screen.findByTestId('scale-header-bar');
-      for (const label of ['Optimizer', 'Campaigns', 'Jaina']) {
+      for (const label of ['Optimizer', 'Campaigns']) {
         expect(screen.getByRole('button', { name: label }).className).toContain(
           'text-muted-foreground',
         );

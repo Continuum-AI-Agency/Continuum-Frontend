@@ -756,7 +756,7 @@ describe('OptimizerOverview — the Jaina band follows the platform tab', () => 
     const { band, labels, hrefs } = bandOn('tab=performance');
     expect(labels).toContain('Which platform buys leads cheapest?');
     expect(band.getAttribute('data-platform')).toBeNull();
-    for (const href of hrefs) expect(href).toStartWith('/scale?tab=jaina&new=1&prompt=');
+    for (const href of hrefs) expect(href).toStartWith('/jaina?new=1&prompt=');
   });
 
   it("keeps today's account questions on Meta, carrying meta", () => {
@@ -768,8 +768,7 @@ describe('OptimizerOverview — the Jaina band follows the platform tab', () => 
       "Where's the budget?",
       'Summary for the client',
     ]);
-    for (const href of hrefs)
-      expect(href).toStartWith('/scale?tab=jaina&platform=meta&new=1&prompt=');
+    for (const href of hrefs) expect(href).toStartWith('/jaina?platform=meta&new=1&prompt=');
   });
 
   it("asks Google's questions on the Google tab, carrying google_ads", () => {
@@ -784,7 +783,7 @@ describe('OptimizerOverview — the Jaina band follows the platform tab', () => 
       'What changed this week, and did it help?',
     ]);
     for (const href of hrefs) {
-      expect(href).toStartWith('/scale?tab=jaina&platform=google_ads&new=1&prompt=');
+      expect(href).toStartWith('/jaina?platform=google_ads&new=1&prompt=');
       expect(decodeURIComponent(href.split('prompt=')[1] ?? '')).toContain('Google Ads account');
     }
   });
@@ -795,7 +794,7 @@ describe('OptimizerOverview — the Jaina band follows the platform tab', () => 
     expect(labels[0]).toBe('Which video is fatiguing?');
     expect(labels).toHaveLength(4);
     for (const href of hrefs) {
-      expect(href).toStartWith('/scale?tab=jaina&platform=tiktok_ads&new=1&prompt=');
+      expect(href).toStartWith('/jaina?platform=tiktok_ads&new=1&prompt=');
       expect(decodeURIComponent(href.split('prompt=')[1] ?? '')).toContain('TikTok Ads account');
     }
   });
@@ -817,7 +816,7 @@ describe('OptimizerOverview — the weekly report', () => {
     const { getByRole } = mount();
     const link = getByRole('link', { name: /weekly report/i });
     const href = link.getAttribute('href') ?? '';
-    expect(href.startsWith('/scale?tab=jaina&prompt=')).toBe(true);
+    expect(href.startsWith('/jaina?prompt=')).toBe(true);
     const prompt = decodeURIComponent(href.split('prompt=')[1] ?? '');
     expect(prompt).toStartWith('Weekly report for the ad account "act_easyfit"');
     expect(prompt).toContain('Period A');
@@ -1969,7 +1968,7 @@ describe('OptimizerOverview — the adaptive board (O01) on Meta and Google', ()
       'Summary for the client',
     ]);
     for (const link of links) {
-      expect(link.getAttribute('href')).toStartWith('/scale?tab=jaina&platform=meta&new=1&prompt=');
+      expect(link.getAttribute('href')).toStartWith('/jaina?platform=meta&new=1&prompt=');
     }
   });
 
@@ -2033,7 +2032,7 @@ describe('OptimizerOverview — the adaptive board (O01) on Meta and Google', ()
     expect(googleAsked).toHaveLength(0);
     const links = [...getByTestId('board-asks').querySelectorAll('a')];
     expect(links[0]?.textContent).toBe('Which search terms bring leads?');
-    expect(links[0]?.getAttribute('href')).toStartWith('/scale?tab=jaina&platform=google_ads');
+    expect(links[0]?.getAttribute('href')).toStartWith('/jaina?platform=google_ads');
   });
 
   it('keeps one choice for both tabs', () => {

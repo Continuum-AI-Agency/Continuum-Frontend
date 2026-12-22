@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { parseAskDetail, parseRecipeLine } from './events';
-import {
-  type ChatLine,
-  jainaAnswer,
-  jainaTurnCount,
-  lastAgentOf,
-  organicAnswer,
-  organicTurnCount,
-  turnModuleIds,
-} from './transcript';
+import { jainaAnswer, jainaTurnCount, lastLegOfTranscript, turnModuleIds } from './transcript';
 
 const jainaMessages = [
   { role: 'user', parts: [{ type: 'text', text: 'q1' }] },
@@ -46,74 +38,102 @@ describe('jainaAnswer', () => {
   });
 });
 
-describe('organicAnswer', () => {
-  const messages = [
-    { id: 'u1', role: 'user', content: 'q1' },
-    { id: 'a1', role: 'assistant', content: 'answer', toolCalls: [{ toolName: 'getTopPosts' }] },
-    { id: 'u2', role: 'user', content: 'q2' },
-    { id: 'a2', role: 'assistant', content: '', error: 'boom' },
-  ];
-  it('slices per user turn and carries tools, streaming and errors', () => {
-    expect(organicAnswer(messages, 0, null)).toEqual({
-      text: 'answer',
-      tools: ['getTopPosts'],
-      streaming: false,
-    });
-    expect(organicAnswer(messages, 1, 'a2')).toEqual({
-      text: '',
-      tools: [],
-      pending: [],
-      streaming: true,
-      error: 'boom',
-    });
-  });
+const route = (legs: string[], mode = legs.length === 2 ? 'mixed' : (legs[0] ?? 'gated')) => ({
+  type: 'data-jaina-route',
+  id: 'route',
+  data: {
+    threadId: 't1',
+    mode,
+    legs,
+    gated: legs.length === 0 ? ['organic'] : [],
+    reason: { es: 'r', en: 'r' },
+    confidence: 1,
+    classifierMs: 0,
+  },
+});
+const legPart = (leg: string, status: string, position: string | null = null) => ({
+  type: 'data-jaina-leg',
+  id: `leg:${leg}`,
+  data: { leg, status, sessionId: 't1', position },
+});
 
-  it('a tool with no result yet is pending while its message streams', () => {
-    const running = [
-      { id: 'u1', role: 'user', content: 'q1' },
+describe("jainaAnswer — the facade's parts", () => {
+  it('carries what the facade said about the turn: its route, its legs, a plan, organic cards', () => {
+    const messages = [
+      { role: 'user', parts: [{ type: 'text', text: 'q' }] },
       {
-        id: 'a1',
         role: 'assistant',
-        content: '',
-        toolCalls: [{ toolName: 'getTopPosts', result: {} }, { toolName: 'getAccountMetrics' }],
+        parts: [
+          route(['paid', 'organic']),
+          legPart('paid', 'running', 'lead'),
+          { type: 'text', text: 'a' },
+          legPart('paid', 'done', 'lead'),
+          legPart('organic', 'failed', 'append'),
+          {
+            type: 'data-jaina-organic',
+            id: 'organic:e1',
+            data: { type: 'ui.plan_card', data: { planId: 'p' } },
+          },
+        ],
       },
     ];
-    expect(organicAnswer(running, 0, 'a1')?.pending).toEqual(['getAccountMetrics']);
-    expect(organicAnswer(running, 0, null)?.pending).toBeUndefined();
-    expect(organicTurnCount(messages)).toBe(2);
+    const answer = jainaAnswer(messages, 0, { busy: false, isLastTurn: true });
+    expect(answer?.text).toBe('a');
+    expect(answer?.facts?.route?.legs).toEqual(['paid', 'organic']);
+    // A leg part replaced in place: the latest status of each leg.
+    expect(answer?.facts?.legs.map((leg) => [leg.leg, leg.status])).toEqual([
+      ['paid', 'done'],
+      ['organic', 'failed'],
+    ]);
+    expect(answer?.facts?.organic.map((frame) => [frame.partId, frame.type])).toEqual([
+      ['organic:e1', 'ui.plan_card'],
+    ]);
+  });
+
+  it('has no facts for an answer the facade did not write (a paid reload)', () => {
+    const answer = jainaAnswer(jainaMessages, 0, { busy: false, isLastTurn: false });
+    expect(answer?.facts).toBeUndefined();
   });
 });
 
-describe('lastAgentOf', () => {
-  it('is the last turn that reached an agent', () => {
-    const turn = (agent: 'jaina' | 'organic' | null, status: 'sent' | 'failed' | 'asking') => ({
-      kind: 'turn' as const,
-      id: `${agent}-${status}`,
-      text: 'x',
-      agent,
-      routing: null,
-      picked: false,
-      status,
-      agentIndex: 0,
-    });
-    const lines: ChatLine[] = [
-      turn('jaina', 'sent'),
-      turn('organic', 'failed'),
-      turn(null, 'asking'),
-    ];
-    expect(lastAgentOf(lines)).toBe('jaina');
-    expect(lastAgentOf([])).toBeUndefined();
+describe('lastLegOfTranscript', () => {
+  it('is the leg that led the last answer, read off the transcript', () => {
+    expect(
+      lastLegOfTranscript([
+        { role: 'user', parts: [{ type: 'text', text: 'q1' }] },
+        { role: 'assistant', parts: [route(['organic']), legPart('organic', 'done')] },
+        { role: 'user', parts: [{ type: 'text', text: 'q2' }] },
+        {
+          role: 'assistant',
+          parts: [
+            route(['paid', 'organic']),
+            legPart('organic', 'done', 'append'),
+            legPart('paid', 'done', 'lead'),
+          ],
+        },
+      ]),
+    ).toBe('paid');
+  });
+
+  it('skips answers with no facade part, and is undefined for a new conversation', () => {
+    expect(
+      lastLegOfTranscript([
+        { role: 'assistant', parts: [route(['organic']), legPart('organic', 'done')] },
+        { role: 'assistant', parts: [{ type: 'text', text: 'paid reload' }] },
+      ]),
+    ).toBe('organic');
+    expect(lastLegOfTranscript([])).toBeUndefined();
   });
 });
 
 describe('event details', () => {
   const selection = {
-    brandId: '00000000-0000-4000-8000-200000000002',
+    brandId: '00000000-0000-4000-8000-00000000b001',
     moduleId: 'm',
     type: 'paid-top-campaigns',
     title: 'Campañas principales',
     params: {},
-    elements: [{ kind: 'row', label: 'NORTE // FEBRERO 2026' }],
+    elements: [{ kind: 'row', label: 'Campaign A' }],
     surface: 'web',
   };
   it('takes the typed text, else the selection question, and refuses a bad selection', () => {
@@ -195,7 +215,7 @@ describe('jainaAnswer — a reloaded report answer', () => {
       {
         role: 'assistant',
         parts: [
-          { type: 'data-jaina-report-meta', data: { executive_summary: 'Gastamos 1,200 MXN.' } },
+          { type: 'data-jaina-report-meta', data: { executive_summary: 'Gastamos lo previsto.' } },
           {
             type: 'data-jaina-report-block',
             data: {
@@ -207,7 +227,7 @@ describe('jainaAnswer — a reloaded report answer', () => {
       },
     ];
     expect(jainaAnswer(messages, 0, { busy: false, isLastTurn: true })).toMatchObject({
-      text: 'Gastamos 1,200 MXN.',
+      text: 'Gastamos lo previsto.',
       placed: ['00000000-0000-4000-8000-0000000000a1'],
     });
   });

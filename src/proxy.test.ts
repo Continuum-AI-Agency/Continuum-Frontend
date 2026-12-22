@@ -54,6 +54,13 @@ describe('proxy matcher', () => {
       ).toBe('/library?assetId=asset-1&view=review');
   });
 
+  it("sends a signed-out visitor of Jaina's page to login with the thread kept", () => {
+    expect(isProtectedRoute('/jaina')).toBe(true);
+    expect(authRedirectTarget({ pathname: '/es/jaina', search: '?sessionId=thread-1' })).toBe(
+      '/jaina?sessionId=thread-1',
+    );
+  });
+
   it('preserves the complete Planner handoff through login', () => {
     expect(isProtectedRoute('/open/planner')).toBe(true);
     expect(

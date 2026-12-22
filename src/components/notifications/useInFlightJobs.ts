@@ -177,7 +177,7 @@ function fromReportJob(job: ReportJob, t: Translator): InFlightJob {
     active: isReportActive(job.status),
     diagnostic: null,
     error: job.status === 'failed' ? t('reportFailed') : null,
-    href: '/scale?tab=jaina',
+    href: '/jaina',
     canCancel: false,
     canRetry: false,
     canDownload: job.status === 'done',

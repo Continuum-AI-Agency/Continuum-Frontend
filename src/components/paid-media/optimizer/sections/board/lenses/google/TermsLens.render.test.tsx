@@ -199,7 +199,7 @@ describe('TermsLensView at m and l', () => {
       'gratis (free and downloads, aggregated)$354 MXN · 0 conv.',
     );
     const href = screen.getByTestId('terms-ask-jaina').getAttribute('href') ?? '';
-    expect(href.startsWith('/scale?tab=jaina&platform=google_ads&new=1&prompt=')).toBe(true);
+    expect(href.startsWith('/jaina?platform=google_ads&new=1&prompt=')).toBe(true);
     expect(decodeURIComponent(href)).toContain('"cursos para salir con trabajo"');
     fireEvent.click(wrong);
     expect(screen.queryByTestId('terms-selected')).toBeNull();

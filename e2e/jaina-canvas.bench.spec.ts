@@ -1454,7 +1454,7 @@ test.describe('campaign flow canvas', () => {
 
     try {
       // ---- 1. the plain ask proposes ------------------------------------------------------
-      await page.goto('/scale?tab=jaina', { waitUntil: 'domcontentloaded' });
+      await page.goto('/jaina', { waitUntil: 'domcontentloaded' });
       const composer = page.getByRole('textbox', { name: 'Message Jaina' });
       await expect(composer).toBeVisible({ timeout: 240_000 });
       // The panel restores the newest thread on mount, and a "new" clicked before that lands is
@@ -1658,9 +1658,9 @@ test.describe('campaign flow canvas', () => {
       const minimize = page.getByRole('button', { name: 'Minimize chat' });
       if (await minimize.count()) await minimize.click();
       const back = shown('[data-testid="canvas-back-to-chat"]');
-      await expect(back).toHaveAttribute('href', `/scale?tab=jaina&sessionId=${threadSessionId}`);
+      await expect(back).toHaveAttribute('href', `/jaina?sessionId=${threadSessionId}`);
       await back.click();
-      await page.waitForURL(/\/scale\?tab=jaina&sessionId=/, { timeout: 60_000 });
+      await page.waitForURL(/\/jaina\?sessionId=/, { timeout: 60_000 });
       const cardAgain = shown(
         `[data-testid="paid-scaffold-card"][data-scaffold-version="${v1}"]`,
       ).first();

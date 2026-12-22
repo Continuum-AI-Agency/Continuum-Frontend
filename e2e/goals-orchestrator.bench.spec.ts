@@ -118,7 +118,7 @@ function rows(value: unknown): DbRecord[] {
 }
 
 async function createGoalThroughJaina(page: Page): Promise<string> {
-  await page.goto('/scale?tab=jaina');
+  await page.goto('/jaina');
   await expect(page.getByLabel('Jaina workspace view')).toBeVisible();
   await page.getByRole('radio', { name: 'Goals' }).click();
   await page.getByRole('button', { name: 'New', exact: true }).click();

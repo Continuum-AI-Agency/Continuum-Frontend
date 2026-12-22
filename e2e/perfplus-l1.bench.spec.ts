@@ -33,7 +33,7 @@ import { benchBrowserChannel, loadProdSupabaseEnv, PROD_SUPABASE_URL } from './s
 //
 // Surfaces: /scale?tab=performance (the Optimizer: Overview, then every tab its tablist
 // exposes — Automations, Portfolios, Actions, Activity — then the first portfolio's detail and
-// its Manage/Activity sections), /scale?tab=jaina, /scale?tab=campaigns, /scale?tab=dashboard,
+// its Manage/Activity sections), /jaina, /scale?tab=campaigns, /scale?tab=dashboard,
 // /scale/approvals, /scale/campaign-canvas, /dashboard?view=overview.
 //
 // ── READ ONLY ── Nothing here approves, applies, pauses, converts, reverts, creates or saves.
@@ -81,7 +81,7 @@ type Surface = { name: string; path: string };
 
 const SURFACES: readonly Surface[] = [
   { name: 'Optimizer', path: '/scale?tab=performance' },
-  { name: 'Jaina', path: '/scale?tab=jaina' },
+  { name: 'Jaina', path: '/jaina' },
   { name: 'Campaigns', path: '/scale?tab=campaigns' },
   { name: 'Dashboard', path: '/scale?tab=dashboard' },
   { name: 'Approvals', path: '/scale/approvals' },

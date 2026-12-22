@@ -52,6 +52,8 @@ export type AppNavigationItem = {
   // The billing product the destination needs. A brand without it sees a lock on
   // the entry, but the link still goes to the page — which sends it to Billing.
   product?: ProductCode;
+  // Any one of these opens the destination (Jaina: either plan). Locked only without all of them.
+  anyOfProducts?: readonly ProductCode[];
 };
 
 export type AppNavigationGroup = {
@@ -61,17 +63,10 @@ export type AppNavigationGroup = {
 
 // Sub-routes for the Organic section. Shown as flat nested items under the
 // "Organic" section header (Hessian-style), and reused as the parent's items
-// for breadcrumb resolution. Labels are area-qualified so "Organic Agent" and
-// "Organic Analytics" never collide with a Performance + label when read outside
-// their section header (breadcrumb, command palette, tooltip).
+// for breadcrumb resolution. Labels are area-qualified so "Organic Analytics" never
+// collides with a Performance + label when read outside its section header (breadcrumb,
+// command palette, tooltip). The Organic agent is Jaina now (one entry, below).
 const ORGANIC_ITEMS: AppNavigationItem[] = [
-  {
-    label: 'Organic Agent',
-    href: '/organic?tab=agent',
-    icon: Bot,
-    accentColor: 'text-emerald-500',
-    product: 'organic_agent',
-  },
   {
     label: 'Organic Analytics',
     href: '/organic?tab=metrics',
@@ -94,7 +89,7 @@ const ORGANIC_ITEMS: AppNavigationItem[] = [
   },
 ];
 
-// Sub-routes for Performance +, in the order a person works: the Optimizer first, then Jaina.
+// Sub-routes for Performance +, in the order a person works. Jaina has her own entry (below).
 // "Dashboards" (/scale?tab=dashboard) is unfinished and stays out of the sidebar until it ships;
 // the route still works for a direct link. Under the "Performance +" header the names need no
 // area prefix, and none of them collides with an Organic + label.
@@ -103,13 +98,6 @@ const SCALE_ITEMS: AppNavigationItem[] = [
     label: 'Optimizer',
     href: '/scale?tab=performance',
     icon: Gauge,
-    accentColor: 'text-amber-500',
-    product: 'paid_media',
-  },
-  {
-    label: 'Jaina',
-    href: '/scale?tab=jaina',
-    icon: Bot,
     accentColor: 'text-amber-500',
     product: 'paid_media',
   },
@@ -127,6 +115,15 @@ const SCALE_ITEMS: AppNavigationItem[] = [
 export const APP_HEADER_MODULE_SLOT_ID = 'app-header-module-slot';
 
 const HOME: AppNavigationItem = { label: 'Home', href: '/dashboard', icon: Home };
+// One Jaina for paid and organic (owner, 2026-12-20): her own page, opened by either plan. It
+// sits outside the product sections because it belongs to both.
+const JAINA: AppNavigationItem = {
+  label: 'Jaina',
+  href: '/jaina',
+  icon: Bot,
+  accentColor: 'text-violet-500',
+  anyOfProducts: ['paid_media', 'organic_agent'],
+};
 // The same /dashboard, named for what it renders: a brand in the Live beta lands on Live there,
 // every other brand on the classic Home. The Backend's allowlist decides which; the post-auth layout
 // reads its answer and the nav swaps this entry in only when it says Live is on (`withLanding`).
@@ -218,7 +215,7 @@ const FORGE: AppNavigationItem = {
 // the ads themselves, which feed briefs and angles. It informs paid decisions too, so if it
 // reads better under Performance + it is a one-line move.
 export const APP_NAVIGATION_GROUPS: AppNavigationGroup[] = [
-  { label: null, items: [HOME, AUTOMATIONS, WATCHES] },
+  { label: null, items: [HOME, JAINA, AUTOMATIONS, WATCHES] },
   { label: 'Organic +', items: ORGANIC_ITEMS },
   { label: 'Performance +', items: SCALE_ITEMS },
   { label: 'Creative +', items: [CANVAS, LIBRARY, BRAND_SPY, FORGE] },
@@ -228,6 +225,7 @@ export const APP_NAVIGATION_GROUPS: AppNavigationGroup[] = [
 // palette). Parent areas only — sub-routes are reached from the sidebar.
 export const APP_NAVIGATION: AppNavigationItem[] = [
   HOME,
+  JAINA,
   CANVAS,
   AUTOMATIONS,
   WATCHES,
@@ -329,16 +327,16 @@ const CONTEXTUAL_SUGGESTIONS: Record<string, CommandSuggestion[]> = {
     { label: 'Analyze ROAS drop', href: '/scale?tab=dashboard', icon: Activity },
   ],
   '/goals': [
-    { label: 'Ask Jaina', href: '/scale?tab=jaina', icon: Bot },
+    { label: 'Ask Jaina', href: '/jaina', icon: Bot },
     { label: 'Open media Library', href: '/library', icon: Images },
   ],
   '/organic': [
     { label: 'Create reel plan', href: '/organic?tab=planner', icon: CalendarDays },
-    { label: 'Ask the Organic Agent', href: '/organic?tab=agent', icon: Bot },
+    { label: 'Ask Jaina', href: '/jaina', icon: Bot },
     { label: 'Review Organic Analytics', href: '/organic?tab=metrics', icon: ChartColumn },
   ],
   '/scale': [
-    { label: 'Ask Jaina', href: '/scale?tab=jaina', icon: Bot },
+    { label: 'Ask Jaina', href: '/jaina', icon: Bot },
     { label: 'Analyze ROAS drop', href: '/scale?tab=dashboard', icon: Activity },
     { label: 'Optimize campaigns', href: '/scale?tab=performance', icon: Gauge },
   ],

@@ -852,7 +852,7 @@ test('stage A — the live agent stream raises the approveDraft card; Approve an
         { timeout: 180_000 },
       ),
     );
-    await page.goto(`${APP}/organic?tab=agent&sessionId=${SESSION_ID}`, NAV);
+    await page.goto(`${APP}/organic?sessionId=${SESSION_ID}`, NAV);
     await page.getByRole('button', { name: 'Agent', exact: true }).click({ timeout: 120_000 });
     await expect(panel.getByRole('textbox', { name: 'Message the organic agent' })).toBeVisible({
       timeout: 180_000,

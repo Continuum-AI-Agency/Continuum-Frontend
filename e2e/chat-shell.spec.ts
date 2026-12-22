@@ -263,7 +263,7 @@ function seedRows() {
 // Navigates to the agent panel and fails loudly if the minted session was not accepted — a silent
 // bounce to /login would otherwise surface as an unrelated "element not found".
 async function openAgentPanel(page: Page) {
-  await page.goto('/organic?tab=agent', { waitUntil: 'domcontentloaded' });
+  await page.goto('/organic?panes=chat', { waitUntil: 'domcontentloaded' });
   await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
 
   // Click through rather than trusting the query param: the panel is lazily mounted and only the

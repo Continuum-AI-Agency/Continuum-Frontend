@@ -93,6 +93,12 @@ export const jainaChatContextSchema = z
      * brand, so naming another brand's canvas buys nothing.
      */
     live: jainaLiveContextSchema.optional(),
+    /**
+     * The other runtime's last turns in this same thread, compacted by the Jaina facade
+     * (`App/Agents/jaina`), so a follow-up that crosses from posts to campaigns keeps its
+     * context. Read as part of the conversation summary; never shown, never persisted.
+     */
+    threadCarryover: z.string().max(4000).optional(),
   })
   .superRefine((value, ctx) => {
     // TikTok is a paid platform Jaina has no data for yet: the Backend states it to the model

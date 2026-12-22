@@ -2546,7 +2546,7 @@ async function benchBrand(
       // before the click; a read-only GET, not graded. That rebuild can reload the open board,
       // so the suggestion is waited for after it.
       await context.request
-        .get(new URL('/scale?tab=jaina', page.url()).href, { timeout: 300_000 })
+        .get(new URL('/jaina', page.url()).href, { timeout: 300_000 })
         .catch(() => undefined);
       const suggestions = page.getByTestId('home-ask-suggestion');
       // The Ask bar is lazy; after a reload it may not have mounted yet.

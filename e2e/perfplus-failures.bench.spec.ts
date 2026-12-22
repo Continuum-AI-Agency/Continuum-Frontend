@@ -725,7 +725,7 @@ const SURFACES: readonly Surface[] = [
     optimizer: true,
   },
   { name: 'Actions', path: '/scale?tab=performance&optimizerView=actions', optimizer: true },
-  { name: 'Jaina', path: '/scale?tab=jaina', optimizer: false },
+  { name: 'Jaina', path: '/jaina', optimizer: false },
   { name: 'Campaigns', path: '/scale?tab=campaigns', optimizer: false },
   { name: 'Dashboard', path: '/scale?tab=dashboard', optimizer: false },
   { name: 'Approvals', path: '/scale/approvals', optimizer: false },
