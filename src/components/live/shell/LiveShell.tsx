@@ -71,7 +71,10 @@ import { useToastContext } from '@/components/ui/ToastProvider';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useLiveCanvas, useLiveCanvases, useLiveOp } from '@/lib/live/api';
 import { liveQueryKeys } from '@/lib/live/cache';
+import { loadLiveCatalogTitles } from '@/lib/live/catalogIndex';
 import { useLiveRealtime } from '@/lib/live/realtime';
+import { type LiveServerReads, primeLiveServerReads } from '@/lib/live/serverRead';
+import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
 import { LiveCanvasBackdrop } from '../backdrop/LiveCanvasBackdrop';
 import {
@@ -93,6 +96,7 @@ import { LIVE_CANVAS_BACKDROP_HOST, LIVE_STAGE_FRAME } from './frame';
 import { LiveContextProvider, useLiveContext } from './LiveContext';
 import { LiveCanvasLanguage, useLiveCanvasLocale } from './LiveLocaleProvider';
 import { useLiveActions } from './useLiveActions';
+import { useLivePersistence } from './useLivePersistence';
 import { useRefreshOnLiveRefusal } from './useRefreshOnLiveRefusal';
 import { useStartFresh } from './useStartFresh';
 import { useTurnUndo } from './useTurnUndo';
@@ -121,6 +125,11 @@ export type LiveShellProps = {
   /** The Meta ad account Jaina answers about from the chat; null makes a paid turn say so. */
   adAccountId: string | null;
   initialNow?: LiveNowResponse | null;
+  /**
+   * Board reads the server started for this page and did not wait for (it streamed the shell
+   * first): the canvas and tab queries take them instead of asking again after hydration.
+   */
+  serverReads?: LiveServerReads;
   initialTab?: LiveTab;
   initialCanvasId?: string | null;
   initialSessionId?: string | null;
@@ -270,10 +279,16 @@ export function LiveShell({
   userId,
   adAccountId,
   initialNow,
+  serverReads,
   initialTab = 'now',
   initialCanvasId = null,
   initialSessionId = null,
 }: LiveShellProps) {
+  // Before any query below mounts: their first fetch takes the server's reads (browser only).
+  useState(() => {
+    if (serverReads) primeLiveServerReads(brandId, serverReads);
+    return null;
+  });
   const t = useTranslations('dashboard');
   const locale = useLocale().startsWith('es') ? 'es' : 'en';
   // What lands on the canvas is in the brand's language, whatever the page is in (2026-12-16).
@@ -329,6 +344,13 @@ export function LiveShell({
     return () => window.removeEventListener(LIVE_OPEN_EXECUTE_EVENT, open);
   }, []);
   const clearExecuteFocus = useCallback(() => setExecuteFocus(null), []);
+  // The last canvas and tab row this browser saw paint at once; the reads reconcile them.
+  useLivePersistence({ brandId, userId, canvasId });
+  // A module placed from the page names its stand-in frame with the catalog's title (api.ts).
+  const idle = useAfterIdle();
+  useEffect(() => {
+    if (idle) void loadLiveCatalogTitles().catch(() => undefined);
+  }, [idle]);
   const canvases = useLiveCanvases(brandId);
   // Mounted on every tab, so a refusal heard here reaches the server even off the Now tab.
   useRefreshOnLiveRefusal(canvases.error);
@@ -457,6 +479,7 @@ export function LiveShell({
       value={{
         brandId,
         canvasId,
+        readerId: userId,
         // NowPanel re-provides the lock from the canvas it read; this covers what sits outside it.
         canvasLocked: openCanvasRow?.locked ?? false,
         onOpenSession: openSession,

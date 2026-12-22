@@ -12,6 +12,7 @@ import {
   verifyEmailCodeAction,
 } from '@/lib/auth/actions';
 import type { EmailCodeInput, MagicLinkInput, PasswordSignInInput } from '@/lib/auth/schemas';
+import { clearPersistedLive } from '@/lib/live/persist';
 import { buildOAuthStartUrl } from '@/lib/oauth';
 import { openCenteredPopup, waitForPopupMessage } from '@/lib/popup';
 import { purgeStorageForLogout } from '@/lib/storage/brandScopedStorage';
@@ -47,6 +48,10 @@ export function useAuth(options?: UseAuthOptions) {
     } catch {}
     try {
       purgeStorageForLogout();
+    } catch {}
+    try {
+      // The Live canvases kept in IndexedDB and their cookie hint.
+      clearPersistedLive();
     } catch {}
 
     return new Promise((resolve) => {

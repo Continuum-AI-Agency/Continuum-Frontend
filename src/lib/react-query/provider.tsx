@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { createSessionLossGuard } from '@/lib/auth/sessionLoss';
 import { onBrandChange } from '@/lib/brands/brand-switch';
+import { clearPersistedLive, dropPersistedLiveExcept, livePersistStore } from '@/lib/live/persist';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { setSignedUrlCacheOwner } from '@/StudioCanvas/utils/signedUrlCache';
 import { retryUnlessTimeout } from './retry';
@@ -37,7 +38,10 @@ export function ReactQueryProvider({ children }: { children: React.ReactNode }) 
         // No session WITH an error is a refresh that could not reach the server: unknown.
         return error ? undefined : data.session;
       },
-      clearClientData: () => queryClient.clear(),
+      clearClientData: () => {
+        queryClient.clear();
+        clearPersistedLive();
+      },
       leave: (href) => window.location.assign(href),
       currentPath: () => `${window.location.pathname}${window.location.search}`,
     });
@@ -47,6 +51,8 @@ export function ReactQueryProvider({ children }: { children: React.ReactNode }) 
     } = supabase.auth.onAuthStateChange((event, session) => {
       // The canvas keeps signed URLs across reloads for this person only.
       setSignedUrlCacheOwner(session?.user.id ?? null);
+      // The Live canvases this browser keeps are this person's only (src/lib/live/persist.ts).
+      if (session) void dropPersistedLiveExcept(livePersistStore(), session.user.id);
       if (event === 'SIGNED_OUT' || (!session && event === 'TOKEN_REFRESHED')) {
         sessionLoss.onSignedOut();
       }
