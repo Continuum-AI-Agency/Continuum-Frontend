@@ -276,8 +276,9 @@ describe('OptimizerTab second bar', () => {
 
     fireEvent.click(screen.getByTestId('overview-review-pending'));
     expect(setView).toHaveBeenCalledWith('actions');
-    expect(screen.getByTestId('overview-weekly-report').getAttribute('href')).toContain(
-      'tab=jaina',
+    // Jaina has her own page since the Jaina merge: /jaina?prompt=…, no longer /scale?tab=jaina.
+    expect(screen.getByTestId('overview-weekly-report').getAttribute('href')).toMatch(
+      /^\/jaina\?prompt=/,
     );
     expect(screen.getByRole('button', { name: 'New portfolio' })).toBeTruthy();
   });
