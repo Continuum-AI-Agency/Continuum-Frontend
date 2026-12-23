@@ -472,6 +472,7 @@
   "cost_not_recorded_5aa5a2ef": "Costo sin registrar",
   "could_not_add_the_clips_wired_on_th_51bd513b": "No se pudieron agregar los clips conectados en el lienzo",
   "could_not_add_value0_1e1a11d7": "No se pudo agregar {value0}",
+  "this_video_has_no_saved_version_or__639af8cc": "Este video aún no tiene una versión guardada ni duración.",
   "could_not_approve_for_auto_ads_562c6616": "No se pudo aprobar para anuncios automáticos:",
   "could_not_change_the_default_611dc0a5": "No se pudo cambiar el valor predeterminado:",
   "could_not_draft_the_guide_8fbd3a35": "No se pudo crear el borrador de la guía",

@@ -344,7 +344,7 @@ export function EditWorkspace({
           if (onMain) {
             show({
               title: translateUi('could_not_add_value0_1e1a11d7', { value0: String(asset.title) }),
-              description: 'This video has no saved version or length yet.',
+              description: translateUi('this_video_has_no_saved_version_or__639af8cc'),
               variant: 'error',
             });
             return;
