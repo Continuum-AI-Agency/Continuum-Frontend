@@ -1233,6 +1233,7 @@ describe('CreativeProposalCard review notes', () => {
 });
 
 describe('CreativeProposalCard failure and recovery', () => {
+  afterEach(cleanup);
   it('localizes a recorded approval failure and warns against approving again', () => {
     const { container } = renderCard(
       proposalFixture({
@@ -1290,6 +1291,7 @@ describe('CreativeProposalCard failure and recovery', () => {
 });
 
 describe('WorkspaceNotice', () => {
+  afterEach(cleanup);
   const notice = (locale: string, messages: Record<string, unknown>, node: ReactNode) =>
     render(
       <NextIntlClientProvider
