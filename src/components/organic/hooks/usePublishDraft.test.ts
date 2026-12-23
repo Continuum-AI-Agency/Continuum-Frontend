@@ -534,7 +534,7 @@ describe('usePublishDraft', () => {
     expect(toast.title).toBe('Publicado parcialmente');
     expect(toast.variant).toBe('warning');
     expect(toast.description).toBe(
-      'Publicado en Instagram (@acme_a); Facebook (@acme_fb): enviado, falta la confirmación de la plataforma; Falló LinkedIn (@acme_li): La conexión expiró. Vuelve a conectar la cuenta y publica de nuevo.',
+      'Publicado en Instagram (@acme_a); Facebook (@acme_fb): enviado, falta la confirmación de la plataforma; Falló LinkedIn (@acme_li): La conexión expiró. Vuelve a conectar la cuenta para recuperar el acceso.',
     );
     expect(toast.description).not.toContain('65600');
   });
@@ -576,7 +576,7 @@ describe('usePublishDraft', () => {
     expect(toast.title).toBe('Publishing failed');
     expect(toast.variant).toBe('error');
     expect(toast.description).toBe(
-      'Instagram (@acme_a) failed: Connection expired. Reconnect the account, then publish again.',
+      'Instagram (@acme_a) failed: Connection expired. Reconnect the account to restore access.',
     );
   });
 
