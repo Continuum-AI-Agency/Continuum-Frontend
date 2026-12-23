@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useLocale, useTranslations } from 'next-intl';
+import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { DocumentCategorySelect } from './DocumentCategorySelect';
 import { DocumentPreviewCard } from './DocumentPreviewCard';
@@ -26,6 +27,7 @@ import {
   describeStep,
   documentCategoryOf,
   formatBytes,
+  ingestPercent,
   isArchived,
   isEphemeral,
   kindLabel,
@@ -178,10 +180,7 @@ export function DocumentRow({
   else if (doc.size) codeParts.push(formatBytes(doc.size, uiLocale));
 
   const uploadedLabel = uploadedOn(doc.createdAt, uiLocale);
-  const subtitle =
-    label.tone === 'progress' && typeof doc.progressPercent === 'number'
-      ? `${label.text}`
-      : label.text;
+  const subtitle = label.text;
 
   const statusIcon =
     label.tone === 'success' ? CheckCircle2 : label.tone === 'error' ? AlertCircle : Loader2;
@@ -197,7 +196,7 @@ export function DocumentRow({
       transition={ROW_TRANSITION}
       aria-busy={label.tone === 'progress' ? true : undefined}
       className={cn(
-        'group flex min-h-12 items-center justify-between gap-3 border-b border-border/70 py-2.5 last:border-0',
+        'group relative flex min-h-12 items-center justify-between gap-3 border-b border-border/70 py-2.5 last:border-0',
         // Opacity on the wrapper so the name, meta and preview fade together.
         isArchived(doc) && 'opacity-60',
       )}
@@ -242,20 +241,18 @@ export function DocumentRow({
                 </>
               ) : null}
             </span>
-            {label.tone === 'progress' && typeof doc.progressPercent === 'number' ? (
-              <span
-                aria-hidden
-                className="mt-1 block h-[2px] w-full overflow-hidden rounded-full bg-muted"
-              >
-                <span
-                  className="block h-full rounded-full bg-emerald-500/60 transition-[width]"
-                  style={{ width: `${Math.max(2, doc.progressPercent)}%` }}
-                />
-              </span>
-            ) : null}
           </span>
         </button>
       </DocumentPreviewCard>
+      {/* The ingest bar rides the row's bottom edge, outside the button (a progressbar is not
+          phrasing content), and replaces the border only while the document is processing. */}
+      {label.tone === 'progress' ? (
+        <Progress
+          value={ingestPercent(doc)}
+          aria-label={label.text}
+          className="absolute inset-x-0 -bottom-px h-0.5 rounded-none bg-transparent [&_[data-slot=progress-indicator]]:bg-emerald-500/70"
+        />
+      ) : null}
       <div className="flex shrink-0 items-center gap-1.5">
         {/* Category tag — always visible so brand_guidelines can be set/seen at a glance */}
         {onCategoryChange ? (

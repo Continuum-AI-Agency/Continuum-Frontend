@@ -8,6 +8,9 @@ import { z } from 'zod';
 import { liveSelectionSchema } from './ask';
 import { type LiveLocalized, liveLocaleSchema, liveLocalizedSchema } from './catalog';
 
+// A creative attached to a turn (the competitor wall, the brand's own ads) rides with it.
+export * from './reference';
+
 export const LIVE_ROUTE_PATH = '/api/live/route';
 
 /** The two agents the one chat box routes between. */

@@ -17,6 +17,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import commonEn from '../../../../messages/common/en.json';
 import commonEs from '../../../../messages/common/es.json';
+import dashboardEn from '../../../../messages/dashboard/en.json';
+import dashboardEs from '../../../../messages/dashboard/es.json';
 import { BACKTEST, CALL, CALL_PLAIN, HANDOFF, PORTFOLIO, RULE } from './__fixtures__/shapes';
 import type * as AgencyModule from './index';
 
@@ -42,7 +44,11 @@ function Providers({ children, locale = 'es' }: { children: ReactNode; locale?: 
     <QueryClientProvider client={client}>
       <NextIntlClientProvider
         locale={locale}
-        messages={{ common: locale === 'es' ? commonEs : commonEn }}
+        messages={
+          locale === 'es'
+            ? { common: commonEs, dashboard: dashboardEs }
+            : { common: commonEn, dashboard: dashboardEn }
+        }
         timeZone="UTC"
       >
         {children}

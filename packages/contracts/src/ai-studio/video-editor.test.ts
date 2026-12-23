@@ -207,9 +207,24 @@ describe('op vocabulary', () => {
   test('project ops refuse input without a projectId; brand ops take none', () => {
     for (const name of VIDEO_EDITOR_OP_NAMES) {
       const spec = VIDEO_EDITOR_OPS[name];
-      const bare = spec.input.safeParse({}).success;
-      expect(bare).toBe(spec.scope === 'brand');
+      const shape = (spec.input as unknown as { shape: Record<string, unknown> }).shape;
+      expect('projectId' in shape).toBe(spec.scope === 'project');
+      if (spec.scope === 'project') expect(spec.input.safeParse({}).success).toBe(false);
     }
+  });
+
+  test('create_project is a brand op that needs editor rights and Library video ids', () => {
+    const spec = VIDEO_EDITOR_OPS.create_project;
+    expect(spec).toMatchObject({ scope: 'brand', access: 'operate', commits: true });
+    const assetId = '00000000-0000-4000-8000-000000000001';
+    expect(spec.input.parse({ assetIds: [assetId], title: ' Founder story ' })).toEqual({
+      assetIds: [assetId],
+      title: 'Founder story',
+    });
+    expect(spec.input.safeParse({ assetIds: [] }).success).toBe(false);
+    expect(spec.input.safeParse({ assetIds: ['not-a-uuid'] }).success).toBe(false);
+    expect(spec.input.safeParse({ assetIds: [assetId], projectId: assetId }).success).toBe(false);
+    expect(spec.input.safeParse({ assetIds: [assetId], preset: 'reels' }).success).toBe(true);
   });
 
   test('apply_commands carries each command through unvalidated for the reducer to judge', () => {

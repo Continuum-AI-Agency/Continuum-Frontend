@@ -37,7 +37,8 @@ const MONEY_COPY: Record<'es' | 'en', MoneyCopy> = {
     dragHint: 'Flechas para mover, Enter para confirmar, Esc para cancelar.',
     saving: 'Guardando…',
     moved: (value) => `Alerta movida a ${value}.`,
-    waiting: (value) => `El cambio a ${value} espera en la Bandeja a que un operador o admin lo apruebe.`,
+    waiting: (value) =>
+      `El cambio a ${value} espera en la Bandeja a que un operador o admin lo apruebe.`,
     dragFailed: 'No se pudo mover la alerta.',
   },
   en: {
@@ -57,7 +58,8 @@ const MONEY_COPY: Record<'es' | 'en', MoneyCopy> = {
     dragHint: 'Arrow keys to move, Enter to confirm, Esc to cancel.',
     saving: 'Saving…',
     moved: (value) => `Alert moved to ${value}.`,
-    waiting: (value) => `The move to ${value} waits in the Inbox for an operator or admin to approve it.`,
+    waiting: (value) =>
+      `The move to ${value} waits in the Inbox for an operator or admin to approve it.`,
     dragFailed: 'The alert could not be moved.',
   },
 };

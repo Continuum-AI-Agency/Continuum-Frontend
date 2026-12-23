@@ -89,23 +89,60 @@ function Providers({ children, canvasTurn }: { children: ReactNode; canvasTurn?:
   );
 }
 
-describe('LiveModuleFrame — the Recipe lives in the "…" menu', () => {
-  it('the card carries no Recipe; the question is the title tooltip and the menu edits it above Adjust', async () => {
+describe('LiveModuleFrame — the Recipe lives behind "Cambiar esto"', () => {
+  it('reads no Recipe on mount; reaching for the card reads it once', async () => {
+    render(
+      <Providers>
+        <LiveModuleFrame module={MODULE} state="active" />
+      </Providers>,
+    );
+    const recipeReads = () => sent.filter((call) => call.path.includes('/recipe')).length;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(recipeReads()).toBe(0);
+    expect(screen.getByTestId('live-module-title').getAttribute('title')).not.toContain(
+      RECIPE.question.es,
+    );
+    fireEvent.pointerEnter(screen.getByTestId('live-module'));
+    await waitFor(() =>
+      expect(screen.getByTestId('live-module-title').getAttribute('title')).toContain(
+        RECIPE.question.es,
+      ),
+    );
+    fireEvent.pointerEnter(screen.getByTestId('live-module'));
+    fireEvent.click(screen.getByTestId('live-module-change'));
+    await screen.findByTestId('recipe-question');
+    expect(recipeReads()).toBe(1);
+  });
+
+  it('opening "Cambiar esto" without a hover (touch) still reads the Recipe', async () => {
+    render(
+      <Providers>
+        <LiveModuleFrame module={MODULE} state="active" />
+      </Providers>,
+    );
+    fireEvent.click(screen.getByTestId('live-module-change'));
+    const adjust = await screen.findByTestId('live-module-change-content');
+    expect((await within(adjust).findByTestId('recipe-question')).textContent).toContain(
+      RECIPE.question.es,
+    );
+  });
+
+  it('the card carries no Recipe; the question is the title tooltip and "Cambiar esto" edits it above Adjust', async () => {
     render(
       <Providers>
         <LiveModuleFrame module={MODULE} state="active" />
       </Providers>,
     );
     const title = screen.getByTestId('live-module-title');
+    fireEvent.pointerEnter(screen.getByTestId('live-module'));
     await waitFor(() => expect(title.getAttribute('title')).toContain(RECIPE.question.es));
     // Nothing on the card reads as a question or a filter bar.
     const body = screen.getByTestId('live-module-body');
     expect(within(body).queryByTestId('recipe-bar')).toBeNull();
     expect(body.textContent).not.toContain(RECIPE.question.es);
 
-    fireEvent.click(screen.getByTestId('live-module-menu'));
-    const menu = await screen.findByTestId('live-module-menu-content');
-    const adjust = within(menu).getByTestId('live-module-adjust');
+    fireEvent.click(screen.getByTestId('live-module-change'));
+    const adjust = await screen.findByTestId('live-module-change-content');
     // The question first, still editable; then "Adjust" over the chips.
     const question = await within(adjust).findByTestId('recipe-question');
     expect(question.textContent).toContain(RECIPE.question.es);
@@ -122,21 +159,20 @@ describe('LiveModuleFrame — the Recipe lives in the "…" menu', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
-  it('picking an alternative from the menu still changes the module', async () => {
+  it('picking an alternative still changes the module', async () => {
     render(
       <Providers>
         <LiveModuleFrame module={MODULE} state="active" />
       </Providers>,
     );
+    fireEvent.pointerEnter(screen.getByTestId('live-module'));
     await waitFor(() =>
       expect(screen.getByTestId('live-module-title').getAttribute('title')).toContain(
         RECIPE.question.es,
       ),
     );
-    fireEvent.click(screen.getByTestId('live-module-menu'));
-    const adjust = within(await screen.findByTestId('live-module-menu-content')).getByTestId(
-      'live-module-adjust',
-    );
+    fireEvent.click(screen.getByTestId('live-module-change'));
+    const adjust = await screen.findByTestId('live-module-change-content');
     const [chip] = within(adjust).getAllByTestId('recipe-chip');
     if (!chip) throw new Error('no chip in the menu');
     fireEvent.click(chip);
@@ -148,7 +184,7 @@ describe('LiveModuleFrame — the Recipe lives in the "…" menu', () => {
         true,
       ),
     );
-    // The change landed where the person made it: the notice and its undo are in the menu.
+    // The change landed where the person made it: the notice and its undo are beside it.
     await waitFor(() => expect(within(adjust).getByTestId('recipe-notice')).toBeTruthy());
   });
 });
@@ -196,7 +232,10 @@ describe('LiveModuleFrame — a card holds no prose besides its why chip', () =>
     render(
       <Providers canvasTurn={3}>
         <LiveModuleFrame
-          module={moduleOf(missing, { turn: 3, spec: { tool: 'x', args: {}, morphedFrom: 'Otra' } })}
+          module={moduleOf(missing, {
+            turn: 3,
+            spec: { tool: 'x', args: {}, morphedFrom: 'Otra' },
+          })}
           state="aging"
         />
       </Providers>,
@@ -225,7 +264,7 @@ describe('LiveModuleFrame — a card holds no prose besides its why chip', () =>
   });
 });
 
-describe('LiveModuleFrame — the latest question wears the purple border', () => {
+describe('LiveModuleFrame — the latest question wears the violet mark', () => {
   it('marks a module an agent turn wrote on the canvas turn, and nothing else', () => {
     const agentWrote = { ...MODULE, origin: 'jaina' as const, turn: 7 };
     const { rerender } = render(
@@ -235,7 +274,9 @@ describe('LiveModuleFrame — the latest question wears the purple border', () =
     );
     const card = () => screen.getByTestId('live-module');
     expect(card().getAttribute('data-touched')).toBe('true');
-    expect(card().className).toContain('border-primary');
+    // The open canvas has no border: a violet dot before the title marks the latest answer.
+    expect(screen.getByTestId('live-module-latest-dot')).toBeTruthy();
+    expect(screen.getByTestId('live-module-reason').className).toContain('var(--live-primary)');
     expect(card().textContent).toContain('Cambió con la última consulta');
 
     // An older turn's module, a seed and the person's own module stay plain.
@@ -250,6 +291,154 @@ describe('LiveModuleFrame — the latest question wears the purple border', () =
         </Providers>,
       );
       expect(card().getAttribute('data-touched')).toBeNull();
+      expect(screen.queryByTestId('live-module-latest-dot')).toBeNull();
+    }
+  });
+});
+
+describe('LiveModuleFrame — the body that overflows its cell', () => {
+  it('is a focusable, named region only while its content is taller than the cell', async () => {
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight');
+    const client = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
+    const Observer = globalThis.ResizeObserver;
+    try {
+      // As a browser does, the observer reports each element once it is laid out.
+      globalThis.ResizeObserver = class {
+        constructor(private readonly report: ResizeObserverCallback) {}
+        observe() {
+          queueMicrotask(() => this.report([], this as unknown as ResizeObserver));
+        }
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
+      Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
+        configurable: true,
+        get: () => 900,
+      });
+      Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+        configurable: true,
+        get: () => 200,
+      });
+      render(
+        <Providers>
+          <LiveModuleFrame module={MODULE} state="active" />
+        </Providers>,
+      );
+      const body = screen.getByTestId('live-module-body');
+      await waitFor(() => expect(body.getAttribute('tabindex')).toBe('0'));
+      expect(body.getAttribute('role')).toBe('region');
+      expect(body.getAttribute('aria-label')).toContain(MODULE.title);
+    } finally {
+      globalThis.ResizeObserver = Observer;
+      // The real getters live further up the prototype chain: restore or drop the stand-ins.
+      if (height) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', height);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight');
+      if (client) Object.defineProperty(HTMLElement.prototype, 'clientHeight', client);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight');
+    }
+  });
+
+  it('stays out of the tab order when it fits', () => {
+    render(
+      <Providers>
+        <LiveModuleFrame module={MODULE} state="active" />
+      </Providers>,
+    );
+    const body = screen.getByTestId('live-module-body');
+    expect(body.getAttribute('tabindex')).toBeNull();
+    expect(body.getAttribute('role')).toBeNull();
+  });
+});
+
+describe('LiveModuleFrame — drawn without the Live page (LiveFrameHarness)', () => {
+  it('draws the real frame read-only and reads nothing on its own', async () => {
+    const { LiveFrameHarness } = await import('../shell/LiveFrameHarness');
+    render(
+      <NextIntlClientProvider locale="es" timeZone="UTC" messages={messages}>
+        <LiveFrameHarness>
+          <LiveModuleFrame module={MODULE} state="active" />
+        </LiveFrameHarness>
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByTestId('live-module-title').textContent).toBe(MODULE.title);
+    expect(sent).toEqual([]);
+    fireEvent.click(screen.getByTestId('live-module-menu'));
+    const menu = await screen.findByTestId('live-module-menu-content');
+    // The harness canvas is locked: pin and remove are not offered as writes.
+    const remove = within(menu)
+      .getByText(/Quitar|Eliminar|Remove/i)
+      .closest('button');
+    expect(remove?.hasAttribute('disabled')).toBe(true);
+  });
+});
+
+describe('LiveModuleFrame — a finger-sized target on a touch screen', () => {
+  it('the window chips and the size buttons carry the 44px coarse-pointer target', async () => {
+    const { COARSE_TAP, COARSE_TAP_IN_ROW } = await import('./touchTarget');
+    const { WindowChips } = await import('./WindowChips');
+    const has = (node: Element, classes: string) =>
+      classes.split(' ').every((c) => node.classList.contains(c));
+    render(
+      <Providers>
+        <LiveModuleFrame module={MODULE} state="active" />
+        <WindowChips module={{ ...MODULE, type: 'paid-top-ads', params: {} }} />
+      </Providers>,
+    );
+    const chips = screen.getAllByTestId('live-window-chip');
+    expect(chips.length).toBeGreaterThan(0);
+    for (const chip of chips) expect(has(chip, COARSE_TAP_IN_ROW)).toBe(true);
+
+    fireEvent.click(screen.getByTestId('live-module-menu'));
+    const menu = await screen.findByTestId('live-module-menu-content');
+    const sizes = [...menu.querySelectorAll('fieldset button')];
+    expect(sizes.map((button) => button.textContent)).toEqual(['S', 'M', 'L', 'XL']);
+    for (const size of sizes) expect(has(size, COARSE_TAP)).toBe(true);
+  });
+
+  it('a touch card puts the window chips beside its title only when five finger-sized chips fit', () => {
+    // On a phone (390 px, a 361 px card) the five chips, the origin chip, "Cambiar esto" and "…"
+    // sat in the header row: 362 px of controls, the card overflowed and the title shrank to 0 px.
+    // Where hovering is possible the actions float over the header and 24rem stays; on a touch
+    // screen the chips join the title only from 36rem and sit under it below that.
+    const has = (node: Element, classes: string) =>
+      classes.split(' ').every((c) => node.classList.contains(c));
+    render(
+      <Providers>
+        <LiveModuleFrame module={{ ...MODULE, type: 'paid-top-ads', params: {} }} state="active" />
+      </Providers>,
+    );
+    const groups = screen.getAllByTestId('live-window-chips');
+    expect(groups).toHaveLength(2);
+    const [inHeader, underTitle] = groups as [HTMLElement, HTMLElement];
+    expect(inHeader.closest('[data-testid="live-module-actions"]')).not.toBeNull();
+    expect(
+      has(
+        inHeader,
+        'hidden [@media(hover:hover)]:@[24rem]:inline-flex [@media(hover:none)]:@[36rem]:inline-flex',
+      ),
+    ).toBe(true);
+    expect(inHeader.classList.contains('@[24rem]:inline-flex')).toBe(false);
+    const row = underTitle.parentElement as HTMLElement;
+    expect(
+      has(row, 'flex [@media(hover:hover)]:@[24rem]:hidden [@media(hover:none)]:@[36rem]:hidden'),
+    ).toBe(true);
+    expect(row.classList.contains('@[24rem]:hidden')).toBe(false);
+  });
+
+  it('"send" on a module with no Recipe carries the 44px coarse-pointer target', async () => {
+    const { COARSE_TAP } = await import('./touchTarget');
+    const { ChangeThis } = await import('./ChangeThis');
+    render(
+      <Providers>
+        <ChangeThis module={MODULE} recipe="none" />
+      </Providers>,
+    );
+    fireEvent.click(screen.getByTestId('live-module-change'));
+    const change = await screen.findByTestId('live-module-change-content');
+    const send = change.querySelector('button[type="submit"]');
+    expect(send).not.toBeNull();
+    for (const node of [send as Element, screen.getByTestId('live-module-change-input')]) {
+      expect(COARSE_TAP.split(' ').every((c) => node.classList.contains(c))).toBe(true);
     }
   });
 });

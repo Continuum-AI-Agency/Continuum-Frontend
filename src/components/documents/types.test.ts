@@ -7,6 +7,7 @@ import {
   filterDocumentsByCategory,
   filterDocumentsByScope,
   formatRetentionCountdown,
+  ingestPercent,
   isArchived,
   isEphemeral,
   isExpired,
@@ -172,5 +173,39 @@ describe('isArchived / isEphemeral', () => {
     expect(isEphemeral(d)).toBe(true);
     expect(isArchived(makeDoc())).toBe(false);
     expect(isEphemeral(makeDoc())).toBe(false);
+  });
+});
+
+describe('ingestPercent', () => {
+  const at = (patch: Partial<DocumentView>): DocumentView => ({
+    id: 'd',
+    name: 'd.pdf',
+    source: 'upload',
+    createdAt: '2026-12-15T00:00:00.000Z',
+    status: 'processing',
+    ...patch,
+  });
+
+  it('only moves forward across the steps, though each step restarts at 0', () => {
+    const sequence = [
+      at({ progressStep: 'uploading', progressPercent: 100 }),
+      at({ progressStep: 'extracting', progressPercent: 0 }),
+      at({ progressStep: 'extracting', progressPercent: 80 }),
+      at({ progressStep: 'chunking', progressPercent: 0 }),
+      at({ progressStep: 'embedding', progressPercent: 0 }),
+      at({ progressStep: 'embedding', progressPercent: 99 }),
+      at({ status: 'ready', progressStep: 'ready' }),
+    ].map(ingestPercent);
+    expect(sequence).toEqual([10, 10, 50, 60, 65, 99, 100]);
+  });
+
+  it('never reads 100 while still processing, and clamps a stray percent', () => {
+    expect(ingestPercent(at({ progressStep: 'embedding', progressPercent: 100 }))).toBe(99);
+    expect(ingestPercent(at({ progressStep: 'extracting', progressPercent: 250 }))).toBe(60);
+    expect(ingestPercent(at({}))).toBe(5);
+  });
+
+  it('a failed document fills the bar (its tone says it failed)', () => {
+    expect(ingestPercent(at({ status: 'error', progressStep: 'error' }))).toBe(100);
   });
 });

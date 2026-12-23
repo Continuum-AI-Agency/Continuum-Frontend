@@ -11,14 +11,13 @@
 //   - a table's header and cells at one position hide together as the table narrows, the first two
 //     always stay, and headers wrap instead of pushing the last column out of the card.
 
-import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
+import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanup, render } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentType, ReactNode } from 'react';
 import { moduleOf, recordedOf } from './__fixtures__';
-import { measureChartContainers } from './__fixtures__/measuredChart';
 import type { ArchetypeBodyProps } from './ArchetypeBody';
 import type { fitClass as FitClass } from './fit';
 import type { kpiFitColumns as KpiFitColumns } from './renderers/KpiStrip';
@@ -43,15 +42,13 @@ let ArchetypeBody: ComponentType<ArchetypeBodyProps>;
 let tableColumnFit: typeof TableColumnFit;
 let tableColumnFitWith: typeof TableColumnFitWith;
 let kpiFitColumns: typeof KpiFitColumns;
-let restoreMeasure: (() => void) | null = null;
 beforeAll(async () => {
-  restoreMeasure = measureChartContainers();
   ({ ArchetypeBody } = await import('./ArchetypeBody'));
+  await (await import('./registry')).preloadArchetypes();
   ({ tableColumnFit, tableColumnFitWith } = await import('./renderers/Table'));
   ({ kpiFitColumns } = await import('./renderers/KpiStrip'));
 }, COLD_IMPORT_TIMEOUT_MS);
 afterEach(cleanup);
-afterAll(() => restoreMeasure?.());
 
 function Provider({ children }: { children: ReactNode }) {
   return (

@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { changedKeys, forgeRenderPreviewRequestSchema } from './forge-render-preview';
+import {
+  changedKeys,
+  forgeRenderLiveRequestSchema,
+  forgeRenderPreviewRequestSchema,
+  forgeRenderSketchRequestSchema,
+} from './forge-render-preview';
 
 const VARIABLES = [
   { key: 'headline', kind: 'text', reserved: false },
@@ -74,5 +79,19 @@ describe('forgeRenderPreviewRequestSchema', () => {
     expect(forgeRenderPreviewRequestSchema.safeParse({ ...request, atSec: -1 }).success).toBe(
       false,
     );
+  });
+  test('the binding a key belongs to may be named on every preview; omitted, nothing changes', () => {
+    const { backdrop: _, ...sketch } = request;
+    const { values: __, backdrop: ___, ...live } = request;
+    const named = { bindingId: OTHER_PIN };
+    expect(forgeRenderPreviewRequestSchema.parse({ ...request, ...named }).bindingId).toBe(
+      OTHER_PIN,
+    );
+    expect(forgeRenderSketchRequestSchema.parse({ ...sketch, ...named }).bindingId).toBe(OTHER_PIN);
+    expect(forgeRenderLiveRequestSchema.parse({ ...live, ...named }).bindingId).toBe(OTHER_PIN);
+    expect(forgeRenderPreviewRequestSchema.parse(request)).not.toHaveProperty('bindingId');
+    expect(
+      forgeRenderPreviewRequestSchema.safeParse({ ...request, bindingId: 'Parsed_app' }).success,
+    ).toBe(false);
   });
 });

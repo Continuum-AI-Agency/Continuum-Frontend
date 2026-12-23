@@ -2,7 +2,10 @@
 // actually draws. Synthetic series only: generic labels, made-up values.
 
 import { afterEach, describe, expect, it } from 'bun:test';
-import { cleanup, render } from '@testing-library/react';
+import type { LiveProjection } from '@continuum/contracts';
+import { cleanup, fireEvent, render } from '@testing-library/react';
+import { hasReducedMotionListener, prefersReducedMotion } from 'motion-dom';
+import { ChartMotionKey, resetChartMotion } from '../motion';
 import type { SeriesShape, VisualMetric } from '../shape';
 import type { AnyFormSpec } from '../types';
 import { TIME_FORMS } from './time';
@@ -29,7 +32,7 @@ function days(count: number, start = '2026-01-05'): { t: string; value: number }
 
 function series(
   count: number,
-  options: Partial<Pick<SeriesShape, 'metric' | 'granularity' | 'events'>> & {
+  options: Partial<Pick<SeriesShape, 'metric' | 'granularity' | 'events' | 'anomalies'>> & {
     lines?: number;
     start?: string;
   } = {},
@@ -48,6 +51,7 @@ function series(
       })),
     })),
     events: options.events ?? [],
+    anomalies: options.anomalies ?? [],
   };
 }
 
@@ -178,5 +182,211 @@ describe('time forms: draw', () => {
     const Chart = form('month-pace').Chart;
     const { container } = render(<Chart locale="en" shape={series(27)} size="L" />);
     expect(container.querySelector('[data-form-projection]')).not.toBeNull();
+  });
+});
+
+describe('time forms: the reference line', () => {
+  const withReference = (shape: SeriesShape, value: number): SeriesShape => ({
+    ...shape,
+    reference: { label: 'Target CPA', value, unit: 'currency', currency: 'USD' },
+  });
+
+  for (const [id, lines] of [
+    ['multi-line', 2],
+    ['area-peak', 1],
+    ['daily-columns', 1],
+    ['band', 1],
+  ] as const) {
+    it(`${id} draws the reference inside the chart and names it`, () => {
+      const Chart = form(id).Chart;
+      // Far above every point: the scale must reach it, or the line would sit outside the drawing.
+      const shape = withReference(series(30, { lines }), 900);
+      const { container } = render(<Chart locale="en" shape={shape} size="L" />);
+      const reference = container.querySelector('[data-form-reference]');
+      expect(reference?.getAttribute('data-form-reference')).toBe('900');
+      const line = reference?.querySelector('line');
+      const y = Number(line?.getAttribute('y1'));
+      const height = Number(
+        container.querySelector('svg')?.getAttribute('viewBox')?.split(' ')[3] ?? Number.NaN,
+      );
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(y).toBeLessThanOrEqual(height);
+      expect(reference?.textContent).toContain('Target CPA');
+    });
+  }
+
+  it('draws nothing without a reference, or with an unmeasured one', () => {
+    const Chart = form('area-peak').Chart;
+    const plain = render(<Chart locale="en" shape={series(30)} size="L" />);
+    expect(plain.container.querySelector('[data-form-reference]')).toBeNull();
+    cleanup();
+    const unmeasured: SeriesShape = {
+      ...series(30),
+      reference: { label: 'Target', value: null, unit: 'count' },
+    };
+    const none = render(<Chart locale="en" shape={unmeasured} size="L" />);
+    expect(none.container.querySelector('[data-form-reference]')).toBeNull();
+  });
+});
+
+describe('time forms: anomalies and long series', () => {
+  const anomaly = {
+    t: '',
+    value: 0,
+    direction: 'up' as const,
+    severity: 'high' as const,
+    reason: { es: 'Muy por encima de lo usual', en: 'Far above the usual' },
+    good: false,
+  };
+
+  it('rings an out-of-normal point in its verdict colour and names the reason in the readout', () => {
+    for (const id of ['area-peak', 'band', 'multi-line']) {
+      const shape = series(12, { lines: id === 'multi-line' ? 2 : 1 });
+      const point = shape.series[0]?.points[9];
+      if (!point || point.value == null) throw new Error('no point');
+      const drawn = { ...shape, anomalies: [{ ...anomaly, t: point.t, value: point.value }] };
+      const Chart = form(id).Chart;
+      const { container } = render(<Chart locale="en" shape={drawn} size="L" />);
+      const ring = container.querySelector(`[data-form-anomaly="${point.t}"]`);
+      expect(ring?.getAttribute('data-anomaly-good')).toBe('false');
+      expect(ring?.getAttribute('stroke')).toContain('--live-bad');
+      fireEvent.focus(container.querySelector('[data-form-slot="9"]') as Element);
+      expect(container.querySelector('[data-form-read="anomaly"]')?.textContent).toBe(
+        'Far above the usual',
+      );
+      cleanup();
+    }
+  });
+
+  it('reads a very long series through one slot the arrows walk, and draws it on a canvas', () => {
+    const Chart = form('area-peak').Chart;
+    const { container } = render(<Chart locale="en" shape={series(2500)} size="L" />);
+    expect(container.querySelector('[data-form-canvas] canvas')).not.toBeNull();
+    const slots = container.querySelectorAll('[data-form-slot]');
+    expect(slots.length).toBe(1);
+    const slot = slots[0] as Element;
+    fireEvent.focus(slot);
+    const first = slot.getAttribute('data-form-item');
+    fireEvent.keyDown(slot, { key: 'ArrowRight' });
+    expect(slot.getAttribute('data-form-item')).not.toBe(first);
+    fireEvent.keyDown(slot, { key: 'End' });
+    expect(slot.getAttribute('data-form-item')).toBe(series(2500).series[0]?.points[2499]?.t ?? '');
+  });
+
+  it('keeps the week calendar to about a year of days', () => {
+    expect(form('week-heat').fits(series(60))).toBe(true);
+    expect(form('week-heat').fits(series(800))).toBe(false);
+    expect(form('weekday-rose').fits(series(800))).toBe(true);
+  });
+});
+
+describe('time forms: projection (stage 6.7)', () => {
+  // 21 days from 2026-01-05; the projection covers the 7 days after 2026-01-25.
+  const ready: LiveProjection = {
+    status: 'ready',
+    method: 'damped_trend',
+    horizon: 7,
+    level: 0.8,
+    basis: 21,
+    weekly: false,
+    points: days(7, '2026-01-26').map((point, i) => ({
+      t: point.t,
+      value: 130,
+      low: 110 - i,
+      high: 150 + i,
+    })),
+    margin: { absolute: 26, percent: 0.2 },
+  };
+  const skipped: LiveProjection = {
+    status: 'skipped',
+    reason: 'too_noisy',
+    detail: { es: 'La banda sería demasiado ancha.', en: 'The band would be too wide.' },
+  };
+  const projected = (projection: LiveProjection): SeriesShape => ({
+    ...series(21),
+    projection,
+  });
+  const xsOf = (element: Element | null | undefined) =>
+    (element?.getAttribute('points') ?? '').split(' ').map((p) => Number(p.split(',')[0]));
+
+  afterEach(resetChartMotion);
+
+  for (const id of ['area-peak', 'band']) {
+    it(`${id} draws the band, the dashed line and its margin after the last actual day`, () => {
+      const Chart = form(id).Chart;
+      const { container } = render(<Chart locale="es" shape={projected(ready)} size="L" />);
+      const layer = container.querySelector('[data-trend-projection]');
+      expect(layer?.querySelector('[data-projection-band]')).not.toBeNull();
+      const line = layer?.querySelector('[data-projection-line]');
+      expect(line?.getAttribute('stroke-dasharray')).toBe('5 4');
+      // Anchored on the last measured day, then the 7 projected days.
+      const xs = xsOf(line);
+      expect(xs).toHaveLength(8);
+      const actualXs = [...container.querySelectorAll('[data-form-series] polyline')].flatMap(
+        (polyline) => xsOf(polyline),
+      );
+      const lastActual = Math.max(...actualXs);
+      expect(xs[0]).toBe(lastActual);
+      for (const x of xs.slice(1)) expect(x).toBeGreaterThan(lastActual);
+      expect(layer?.textContent).toContain('Proyección ±20%');
+      expect(layer?.getAttribute('pointer-events')).toBe('none');
+    });
+
+    it(`${id}: a skipped projection draws nothing and says why`, () => {
+      const Chart = form(id).Chart;
+      const { container } = render(<Chart locale="en" shape={projected(skipped)} size="L" />);
+      expect(container.querySelector('[data-trend-projection]')).toBeNull();
+      const desc = container.querySelector('desc[data-projection-skipped]');
+      expect(desc?.getAttribute('data-projection-skipped')).toBe('too_noisy');
+      expect(desc?.textContent).toBe('The band would be too wide.');
+    });
+  }
+
+  it('keeps the band and drops the words at the small size', () => {
+    const Chart = form('area-peak').Chart;
+    const { container } = render(<Chart locale="es" shape={projected(ready)} size="S" />);
+    expect(container.querySelector('[data-projection-band]')).not.toBeNull();
+    expect(container.querySelector('[data-trend-projection]')?.textContent).toBe('');
+  });
+
+  it('draws nothing for a projection of another series', () => {
+    const Chart = form('area-peak').Chart;
+    const other = { ...ready, series: 'elsewhere' };
+    const { container } = render(<Chart locale="es" shape={projected(other)} size="L" />);
+    expect(container.querySelector('[data-trend-projection]')).toBeNull();
+  });
+
+  it('fades in after the line draws on load; a refresh and reduced motion show it at once', () => {
+    const Chart = form('area-peak').Chart;
+    const drawOnce = () =>
+      render(
+        <ChartMotionKey value="module-p:area-peak">
+          <Chart locale="es" shape={projected(ready)} size="L" />
+        </ChartMotionKey>,
+      );
+    const first = drawOnce();
+    const fade = first.container.querySelector('[data-form-motion="fade-after-draw"]');
+    expect(fade?.querySelector('[data-trend-projection]')).not.toBeNull();
+    // It waits for the line: the line draws first, the band follows.
+    expect(fade?.getAttribute('opacity')).toBe('0');
+    first.unmount();
+    const refresh = drawOnce();
+    expect(refresh.container.querySelector('[data-form-motion="fade-after-draw"]')).toBeNull();
+    expect(refresh.container.querySelector('[data-trend-projection]')).not.toBeNull();
+    refresh.unmount();
+    resetChartMotion();
+
+    const saved = prefersReducedMotion.current;
+    const listening = hasReducedMotionListener.current;
+    hasReducedMotionListener.current = true;
+    prefersReducedMotion.current = true;
+    try {
+      const reduced = drawOnce();
+      expect(reduced.container.querySelector('[data-form-motion]')).toBeNull();
+      expect(reduced.container.querySelector('[data-trend-projection]')).not.toBeNull();
+    } finally {
+      prefersReducedMotion.current = saved;
+      hasReducedMotionListener.current = listening;
+    }
   });
 });

@@ -77,7 +77,7 @@ function Bar({
       >
         <div
           className={cn(
-            'h-full rounded-full transition-[width] duration-500',
+            'h-full rounded-full transition-[width] duration-300',
             tone === 'time' ? 'bg-muted-foreground/50' : 'bg-primary',
           )}
           style={{ width: `${clamped}%` }}

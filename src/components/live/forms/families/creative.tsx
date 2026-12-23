@@ -4,6 +4,8 @@
 import { useId } from 'react';
 import { cn } from '@/lib/utils';
 import type { ArchetypeLocale } from '../../archetypes/copy';
+import { LiveThumbnail } from '../../media/LiveThumbnail';
+import { prefer } from '../prefers';
 import { type ItemsShape, meanOf, measuredItems, rankedItems, type VisualItem } from '../shape';
 import { Chart, clip, fmt, INK, Label, n1, pctDiff, VIEW_W } from '../svg';
 import { type AnyFormSpec, defineForm, type FormChartProps, type FormReading, say } from '../types';
@@ -48,46 +50,60 @@ function GalleryChart({ shape, locale }: FormChartProps<'items'>) {
   const items: Measured[] = measuredItems(shape).slice(0, GALLERY_MAX);
   const mean = meanOf(measuredItems(shape).map((item) => item.value));
   return (
-    <div
-      aria-label={shape.metric.label}
-      className="grid grid-cols-3 gap-2"
-      data-testid="live-form-chart"
-      role="img"
-    >
-      {items.map((item) => {
-        const good = beatsMean(shape, item.value, mean);
-        return (
-          <div
-            className="relative grid aspect-[4/5] max-w-full place-items-center overflow-hidden rounded-lg bg-muted"
-            data-form-item={item.key}
-            key={item.key}
-            title={item.label}
-          >
-            {item.thumbnailUrl ? (
-              // biome-ignore lint/performance/noImgElement: platform thumbnails are signed, unoptimisable URLs
-              <img
-                alt=""
+    // A tile needs about 4rem for its figure: a narrow card shows fewer tiles (the rest are in
+    // "Ver datos") instead of cutting every figure.
+    <div className="@container/gallery h-full min-h-20">
+      <div
+        aria-label={shape.metric.label}
+        // One row of tiles that takes the slot's height (a card's chart slot has one), so the tiles
+        // never push the take and "Ver datos" out of the cell, at any width.
+        className="grid h-full min-h-20 auto-cols-[minmax(0,1fr)] grid-flow-col gap-2"
+        data-testid="live-form-chart"
+        role="img"
+      >
+        {items.map((item, index) => {
+          const good = beatsMean(shape, item.value, mean);
+          return (
+            <div
+              className={cn(
+                'relative grid min-h-0 max-w-full place-items-center overflow-hidden rounded-lg bg-muted',
+                index === 3 && 'hidden @[17.5rem]/gallery:grid',
+                index === 4 && 'hidden @[22rem]/gallery:grid',
+                index >= 5 && 'hidden @[26.5rem]/gallery:grid',
+              )}
+              data-form-item={item.key}
+              key={item.key}
+              title={item.label}
+            >
+              <LiveThumbnail
                 className="absolute inset-0 size-full object-cover"
-                loading="lazy"
+                fallback={
+                  // The name sits above the figure's chip, never under it: two lines at most,
+                  // broken inside a name with no spaces, ended with an ellipsis.
+                  <span
+                    className="absolute inset-x-1.5 top-1.5 bottom-7 flex items-center justify-center"
+                    data-form-tile-name=""
+                  >
+                    <span className="line-clamp-2 text-center text-muted-foreground text-xs leading-snug [overflow-wrap:anywhere]">
+                      {item.label}
+                    </span>
+                  </span>
+                }
                 src={item.thumbnailUrl}
               />
-            ) : (
-              <span className="line-clamp-3 px-2 text-center text-muted-foreground text-xs">
-                {item.label}
+              <span
+                className={cn(
+                  'absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded-md bg-card px-1.5 py-px font-mono font-semibold text-xs tabular-nums',
+                  good ? 'text-success-ink' : 'text-destructive-ink',
+                )}
+                data-form-tone={good ? 'good' : 'bad'}
+              >
+                {fmt(shape.metric, item.value, locale)}
               </span>
-            )}
-            <span
-              className={cn(
-                'absolute bottom-1.5 left-1.5 rounded-md bg-card px-1.5 py-px font-mono font-semibold text-xs tabular-nums',
-                good ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300',
-              )}
-              data-form-tone={good ? 'good' : 'bad'}
-            >
-              {fmt(shape.metric, item.value, locale)}
-            </span>
-          </div>
-        );
-      })}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -97,6 +113,7 @@ const gallery = defineForm({
   kind: 'items' as const,
   family: 'creative',
   rank: 110,
+  prefers: (shape) => prefer(4, Math.min(withThumbs(shape).length, GALLERY_MAX) * 2, 'x'),
   fits: (shape) => withThumbs(shape).length >= 3,
   Chart: GalleryChart,
   read: bestRead,
@@ -206,6 +223,7 @@ const mosaic = defineForm({
   kind: 'items' as const,
   family: 'creative',
   rank: 30,
+  prefers: () => prefer(4, 6, 'both', true),
   fits: (shape) =>
     shape.metric.additive &&
     withThumbs(shape).length >= 3 &&

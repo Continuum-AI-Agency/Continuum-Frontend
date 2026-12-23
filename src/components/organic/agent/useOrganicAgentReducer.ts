@@ -1,6 +1,7 @@
 import type { MediaSearchResultsFrame, OrganicGenerationSummary } from '@continuum/contracts';
 import { prependUnseen } from '@/components/chat/useEarlierHistory';
 import type { AgentMentionMetadata } from '@/lib/agent-references';
+import { AGENT_NOTICE_TEXT } from './agentNotices';
 import type { ParsedPipelineStage, ParsedPlanStatus } from './streamEventParser';
 import type {
   AgentJobState,
@@ -163,7 +164,7 @@ export function upsertUiCard(cards: readonly UiCard[], card: UiCard): UiCard[] {
   return at === -1 ? [...cards, card] : cards.map((c, i) => (i === at ? card : c));
 }
 
-export const EMPTY_TURN_MESSAGE = 'The agent stopped without replying. Retry to ask again.';
+export const EMPTY_TURN_MESSAGE = AGENT_NOTICE_TEXT.empty_turn;
 
 function isEmptyAssistantTurn(message: ConversationMessage): boolean {
   return (
@@ -894,8 +895,7 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
     // (Realtime or the recovery poll) still overrides via the incoming-terminal guards.
     case 'STREAM_STALLED': {
       const stallError = {
-        message:
-          'Timed out waiting for progress. If the job is still running, this will update when it reports back.',
+        message: AGENT_NOTICE_TEXT.stalled,
       };
       let changed = false;
       const jobs: Record<string, AgentJobState> = {};

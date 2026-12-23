@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
-import type * as React from 'react';
 import { render } from '@/i18n/__tests__/render';
 import type { BrandIntegrationSummary } from '@/lib/integrations/brandProfile';
 
@@ -43,28 +42,14 @@ mock.module('@/components/integrations/AssignmentsDialog', () => ({
     ) : null,
 }));
 
-mock.module('@/components/shadcn-studio/card/integration-switcher', () => ({
-  IntegrationSwitcher: ({
-    tabBarTrailing,
-    integrations: tabs,
-    data,
-  }: {
-    tabBarTrailing?: React.ReactNode;
-    integrations: Array<{ id: string; name: string }>;
-    data: Record<string, Array<{ title: string }>>;
-  }) => (
-    <section aria-label="assigned brand integrations">
-      {tabBarTrailing}
-      <div>{data.facebook?.[0]?.title}</div>
-      {tabs.map((tab) => (
-        <ul key={tab.id} aria-label={tab.name}>
-          {data[tab.id]?.map((item) => (
-            <li key={item.title}>{item.title}</li>
-          ))}
-        </ul>
-      ))}
-    </section>
-  ),
+let lights: Array<{ platform: string; status: string }> | null = null;
+mock.module('@/components/live/suggest/connectionHealth', () => ({
+  useConnectionHealth: () => ({ data: lights ? { lights, affectedModules: [] } : undefined }),
+}));
+
+let salesSources: unknown[] | undefined = [];
+mock.module('@tanstack/react-query', () => ({
+  useQuery: () => ({ data: salesSources, isError: false }),
 }));
 
 import { BrandIntegrationsSwitcher } from './BrandIntegrationsSwitcher';
@@ -95,62 +80,62 @@ describe('BrandIntegrationsSwitcher', () => {
     cleanup();
     activeBrandId = 'brand-1';
     integrations = createSummary();
+    lights = null;
+    salesSources = [];
     refreshMock.mockClear();
   });
 
-  it('opens the assignment dialog directly from the assigned integrations view', () => {
+  it('opens the assignment dialog directly from the connections board', () => {
     render(<BrandIntegrationsSwitcher initialSummary={integrations} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Assign accounts' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose accounts' }));
 
     const dialog = screen.getByRole('dialog');
     expect(dialog.getAttribute('data-brand-id')).toBe('brand-1');
     expect(dialog.getAttribute('data-assigned-ids')).toBe('asset-1');
-    expect(screen.queryByText('Manage brand integrations')).toBeNull();
   });
 
-  it('lists a LinkedIn ad account under LinkedIn Ads, apart from the LinkedIn Pages', () => {
-    const linkedinAccount = (id: string, name: string, type: string) => ({
-      assignmentId: `assignment-${id}`,
-      integrationAccountId: id,
-      name,
-      alias: null,
-      externalAccountId: id,
-      status: 'active',
-      linkedAt: null,
-      providerIntegrationId: 'integration-li',
-      type,
-      settings: null,
-      ownerUserId: null,
-    });
-    integrations = {
-      linkedin: {
-        accounts: [
-          linkedinAccount('li-page', 'Acme Page', 'linkedin_organization'),
-          linkedinAccount('li-ads', 'Acme Ads', 'linkedin_ad_account'),
-        ],
-      },
-    } as BrandIntegrationSummary;
+  it('shows each platform with its state, its accounts and one fix', () => {
     render(<BrandIntegrationsSwitcher initialSummary={integrations} />);
 
-    const linkedin = screen.getByRole('list', { name: 'LinkedIn' });
-    const linkedinAds = screen.getByRole('list', { name: 'LinkedIn Ads' });
-    expect(Array.from(linkedin.querySelectorAll('li'), (li) => li.textContent)).toEqual([
-      'Acme Page',
-    ]);
-    expect(Array.from(linkedinAds.querySelectorAll('li'), (li) => li.textContent)).toEqual([
-      'Acme Ads',
-    ]);
+    const meta = screen.getByTestId('connection-row-metaAds');
+    expect(meta.getAttribute('data-status')).toBe('connected');
+    expect(meta.textContent).toContain('Meta Ads');
+    expect(meta.textContent).toContain('Connected');
+    expect(meta.querySelector('button')).toBeNull();
+
+    const instagram = screen.getByTestId('connection-row-instagram');
+    expect(instagram.getAttribute('data-status')).toBe('off');
+    expect(instagram.textContent).toContain('No account chosen for this brand');
+    expect(instagram.textContent).toContain("This brand has no Instagram connected");
+    fireEvent.click(screen.getByRole('button', { name: 'Connect · Instagram' }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
-  it('shows the empty state with an assign CTA when no accounts are tagged', () => {
+  it('turns an expired permission into a reconnect and sends sales setup to the conversions tab', () => {
+    lights = [{ platform: 'meta_ads', status: 'token_expired' }];
+    render(<BrandIntegrationsSwitcher initialSummary={integrations} />);
+
+    const meta = screen.getByTestId('connection-row-metaAds');
+    expect(meta.getAttribute('data-status')).toBe('attention');
+    expect(meta.textContent).toContain('The Meta Ads permission expired');
+    expect(screen.getByRole('button', { name: 'Reconnect · Meta Ads' })).toBeTruthy();
+
+    const crm = screen.getByRole('link', { name: 'Set up · CRM or sales sheet' });
+    expect(crm.getAttribute('href')).toContain('/scale?tab=conversions');
+  });
+
+  it('shows every core platform unconnected when no accounts are tagged', () => {
     integrations = undefined;
     render(<BrandIntegrationsSwitcher initialSummary={undefined} />);
 
-    expect(screen.getByText('No integrations assigned')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Assign accounts' })).toBeTruthy();
+    expect(screen.getByTestId('connections-board-counts').textContent).toBe(
+      '0 connected · 7 not connected',
+    );
+    expect(screen.getByRole('button', { name: 'Choose accounts' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
   it('warns that the caller’s Meta connection is not shared and opens the assign flow', () => {
     integrations = undefined;
     render(

@@ -6,7 +6,8 @@
 // (solid), the projection (dashed) and its band. Moving a slider re-projects in the browser with
 // projectLinearScenario — the same function the Backend projects with — by scaling the payload's
 // own projected points by the projected-to-today ratio, so the shape stays the read's and only the
-// level moves. Until a slider moves, every number on screen is one the payload carried.
+// level moves. Until a slider moves, every number on screen is one the payload carried. The chart
+// is the forms' TrendPlot; a moved slider re-projects it (the person's change, so its lines glide).
 
 import {
   type LiveScenarioSlider,
@@ -15,22 +16,15 @@ import {
 } from '@continuum/contracts';
 import { RotateCcw } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
-import { Area, CartesianGrid, ComposedChart, Line, XAxis, YAxis } from 'recharts';
 import { Button } from '@/components/ui/button';
-import {
-  type ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from '@/components/ui/chart';
-import { cn } from '@/lib/utils';
+import { ChartMotionKey } from '../../forms/motion';
+import { FittedSlot } from '../../forms/slot';
+import { TrendPlot } from '../../forms/trend';
 import { useArchetypeCopy, useArchetypeLocale } from '../copy';
 import { fitClass } from '../fit';
-import { formatAxisValue, formatInUnit, formatTick } from '../format';
+import { formatInUnit } from '../format';
 import { ArchetypeRoot, Caption, FigureValue, seriesColor } from '../primitives';
-import type { ArchetypeSize, ArchetypeViewProps } from '../types';
-
-const CHART_HEIGHT: Record<ArchetypeSize, string> = { S: 'h-0', M: 'h-36', L: 'h-52', XL: 'h-60' };
+import type { ArchetypeViewProps } from '../types';
 
 type Row = {
   t: string;
@@ -146,7 +140,7 @@ function SliderRow({
   );
 }
 
-export function ScenarioView({ data, size }: ArchetypeViewProps<'scenario'>) {
+export function ScenarioView({ module, data, size }: ArchetypeViewProps<'scenario'>) {
   const copy = useArchetypeCopy();
   const locale = useArchetypeLocale();
   const initial = useMemo(
@@ -168,12 +162,6 @@ export function ScenarioView({ data, size }: ArchetypeViewProps<'scenario'>) {
   );
   const currency = data.currency ?? data.models[0]?.currency;
   const measured = rows.some((row) => row.observed != null || row.projected != null);
-  const config = {
-    observed: { label: data.observed.label, color: seriesColor(0) },
-    projected: { label: data.projected.label, color: seriesColor(1) },
-    band: { label: copy.range, color: seriesColor(1) },
-  } satisfies ChartConfig;
-  const fmt = (value: number) => formatInUnit(value, data.unit, data.currency, locale);
 
   return (
     <ArchetypeRoot archetype="scenario" size={size}>
@@ -193,87 +181,42 @@ export function ScenarioView({ data, size }: ArchetypeViewProps<'scenario'>) {
         </dl>
       ) : null}
       {size !== 'S' && measured ? (
-        <ChartContainer
-          aria-hidden="true"
-          className={cn('aspect-auto w-full', CHART_HEIGHT[size], fitClass.chart)}
-          config={config}
-          data-testid="live-scenario-chart"
-        >
-          <ComposedChart data={rows} margin={{ left: 0, right: 8, top: 6, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="2 4" vertical={false} />
-            <XAxis
-              axisLine={false}
-              dataKey="t"
-              minTickGap={24}
-              tickFormatter={(t: string) => formatTick(t, data.granularity, locale)}
-              tickLine={false}
-              tickMargin={6}
-            />
-            <YAxis
-              axisLine={false}
-              tickFormatter={(value: number) =>
-                formatAxisValue(value, data.unit, data.currency, locale)
-              }
-              tickLine={false}
-              width={56}
-            />
-            <ChartTooltip
-              content={
-                <ChartTooltipContent
-                  formatter={(value, name) => (
-                    <span className="flex w-full justify-between gap-3">
-                      <span className="text-muted-foreground">
-                        {config[name as keyof typeof config]?.label ?? name}
-                      </span>
-                      <span className="font-medium tabular-nums">
-                        {Array.isArray(value)
-                          ? `${fmt(Number(value[0]))} – ${fmt(Number(value[1]))}`
-                          : typeof value === 'number'
-                            ? fmt(value)
-                            : copy.notMeasuredShort}
-                      </span>
-                    </span>
-                  )}
-                  labelFormatter={(_, payload) => {
-                    const t = payload?.[0]?.payload?.t;
-                    return typeof t === 'string' ? formatTick(t, data.granularity, locale) : null;
-                  }}
-                />
-              }
-            />
-            <Area
-              connectNulls={false}
-              dataKey="band"
-              fill="var(--color-band)"
-              fillOpacity={0.14}
-              isAnimationActive={false}
-              name="band"
-              stroke="none"
-              type="monotone"
-            />
-            <Line
-              connectNulls={false}
-              dataKey="observed"
-              dot={false}
-              isAnimationActive={false}
-              name="observed"
-              stroke="var(--color-observed)"
-              strokeWidth={2}
-              type="monotone"
-            />
-            <Line
-              connectNulls={false}
-              dataKey="projected"
-              dot={false}
-              isAnimationActive={false}
-              name="projected"
-              stroke="var(--color-projected)"
-              strokeDasharray="5 4"
-              strokeWidth={2}
-              type="monotone"
-            />
-          </ComposedChart>
-        </ChartContainer>
+        <div aria-hidden="true" className={fitClass.chart} data-testid="live-scenario-chart">
+          <FittedSlot className="h-full">
+            <ChartMotionKey value={`${module.id}:scenario`}>
+              <TrendPlot
+                band={{
+                  low: rows.map((row) => row.band?.[0] ?? null),
+                  high: rows.map((row) => row.band?.[1] ?? null),
+                  color: seriesColor(1),
+                }}
+                decorative
+                granularity={data.granularity}
+                instants={rows.map((row) => row.t)}
+                label={copy.range}
+                lines={[
+                  {
+                    key: 'observed',
+                    label: data.observed.label,
+                    values: rows.map((row) => row.observed),
+                    color: seriesColor(0),
+                  },
+                  {
+                    key: 'projected',
+                    label: data.projected.label,
+                    values: rows.map((row) => row.projected),
+                    color: seriesColor(1),
+                    dash: [5, 4],
+                  },
+                ]}
+                locale={locale}
+                size={size}
+                unit={data.unit}
+                {...(data.currency ? { currency: data.currency } : {})}
+              />
+            </ChartMotionKey>
+          </FittedSlot>
+        </div>
       ) : null}
       <div className="flex flex-col gap-2.5" data-testid="live-scenario-sliders">
         {data.sliders.map((slider) => (

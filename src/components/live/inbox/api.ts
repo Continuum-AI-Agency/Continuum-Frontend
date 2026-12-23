@@ -3,8 +3,9 @@
 // Continuum Live inbox — reads and decisions over the Backend /api/live/actions routes.
 //
 // Every call goes through src/lib/api/http.ts (bearer attached there) and parses the answer against
-// the contracts schema. The pending view re-reads every source on the Backend (Optimizer, Watchman,
-// organic drafts, executable previews); the counter reads the store only. Changes broadcast on the
+// the contracts schema. The list and the counter read the store only; ./sync.ts asks the Backend to
+// re-read every source (Optimizer, Watchman, organic drafts, executable previews) when the pending
+// view opens. Changes broadcast on the
 // brand's `live:<brandId>` topic with `record._table = 'live_actions'`, which invalidates both.
 
 import {
@@ -28,15 +29,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { request } from '@/lib/api/http';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
+import { inboxQueryKeys } from './keys';
+import { useInboxSync } from './sync';
 
 const withQuery = (path: string, params: Record<string, string>) =>
   `${path}?${new URLSearchParams(params).toString()}`;
 
-export const inboxQueryKeys = {
-  all: (brandId: string) => ['live', 'inbox', brandId] as const,
-  list: (brandId: string, view: LiveActionsView) => ['live', 'inbox', brandId, view] as const,
-  count: (brandId: string) => ['live', 'inbox', brandId, 'count'] as const,
-};
+export { inboxQueryKeys };
 
 /** The pre-launch review a write ran before it was sent: what was reviewed and the note that let reds through. */
 export type ProposalReview = { target: PrelaunchTarget; exceptionNote: string | null };
@@ -101,6 +100,7 @@ export const inboxApi = {
 };
 
 export function useInboxList(brandId: string, view: LiveActionsView, enabled: boolean) {
+  useInboxSync(brandId, enabled && view === 'pending');
   return useQuery({
     queryKey: inboxQueryKeys.list(brandId, view),
     queryFn: () => inboxApi.list(brandId, view),

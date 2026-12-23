@@ -154,7 +154,7 @@ function ToolEntryLine({ entry, isStreaming }: { entry: ResolvedToolEntry; isStr
       description={description || undefined}
     >
       <figure
-        className="m-0 block text-2xs text-muted-foreground"
+        className="m-0 block text-xs text-muted-foreground"
         aria-label={uiText('jainaTechnicalTool')}
       >
         <code>{entry.name}</code>

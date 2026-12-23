@@ -2,9 +2,9 @@
 
 import { Check, Clock, Loader2, Minus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { friendlyStreamError } from '@/lib/organic/streamErrorMessage';
 import { localizeOrganicAgentLabel } from '@/lib/ui/organicLifecycleLabels';
 import { cn } from '@/lib/utils';
+import { presentAgentError } from './agentNotices';
 import type { CheckpointState } from './types';
 
 // What the row's status badge cannot say in two words. The three-step ladder is the same
@@ -121,7 +121,7 @@ export function StatusDetail({
 
       {error && (
         <p className="text-2xs leading-relaxed text-destructive/85 text-pretty">
-          {friendlyStreamError(error, uiText)}
+          {presentAgentError(error, uiText)}
         </p>
       )}
 

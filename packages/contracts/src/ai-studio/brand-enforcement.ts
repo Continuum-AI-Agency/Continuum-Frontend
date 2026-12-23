@@ -113,6 +113,36 @@ function renderTypography(tokens: BrandMdTokens): string | null {
   return `Typography: ${described.join('; ')}.`;
 }
 
+/*
+ * The two lines above withhold the values because an IMAGE model renders them as text. An
+ * HTML composition (HyperFrames) is the opposite case: a hex is a CSS value it sets and a
+ * family is a font stack it declares, and it never receives the swatch image — so for that
+ * surface the values themselves are the direction, and withholding them leaves it brand-blind.
+ */
+function renderLiteralColors(tokens: BrandMdTokens): string | null {
+  if (tokens.colors.length === 0) return null;
+  const values = tokens.colors
+    .map((color) => {
+      const qualifier = [color.role, color.name]
+        .filter((part): part is string => !!part)
+        .join(', ');
+      return qualifier ? `${color.value} (${qualifier})` : color.value;
+    })
+    .join('; ');
+  return `Colors: use ONLY these values in the CSS: ${values}.`;
+}
+
+function renderLiteralTypography(tokens: BrandMdTokens): string | null {
+  if (tokens.typography.length === 0) return null;
+  const families = tokens.typography
+    .map((font) => {
+      const qualifier = [font.role, font.note].filter((part): part is string => !!part).join(' — ');
+      return qualifier ? `"${font.family}" (${qualifier})` : `"${font.family}"`;
+    })
+    .join('; ');
+  return `Typography: set these families in the CSS font stacks: ${families}.`;
+}
+
 function renderVoice(tokens: BrandMdTokens): string | null {
   const voice = tokens.voice;
   if (!voice) return null;
@@ -174,6 +204,23 @@ const PIECE_RENDERERS: Record<
   logo: renderLogo,
 };
 
+const LITERAL_PIECE_RENDERERS: typeof PIECE_RENDERERS = {
+  ...PIECE_RENDERERS,
+  colors: renderLiteralColors,
+  typography: renderLiteralTypography,
+};
+
+/**
+ * How the visual tokens are written. `described` (the default) withholds hex values and
+ * family names for surfaces whose model draws pixels — the palette travels as a swatch image.
+ * `literal` states them, for a surface that authors HTML/CSS and can set them exactly.
+ */
+export type BrandTokenRendering = 'described' | 'literal';
+
+export interface ForcedBrandBlockOptions {
+  tokens?: BrandTokenRendering;
+}
+
 export interface ForcedBrandBlock {
   // The authoritative "<brand_book>…</brand_book>" prompt block for the tagged
   // pieces, or "" when no tagged piece carries any data.
@@ -194,13 +241,16 @@ export interface ForcedBrandBlock {
 export function renderForcedBrandBlock(
   tokens: BrandMdTokens,
   pieces: BrandBookPieceKind[],
+  options: ForcedBrandBlockOptions = {},
 ): ForcedBrandBlock {
+  const literal = options.tokens === 'literal';
+  const renderers = literal ? LITERAL_PIECE_RENDERERS : PIECE_RENDERERS;
   const concrete = expandBrandBookPieces(pieces);
   const renderedPieces: Exclude<BrandBookPieceKind, 'full'>[] = [];
   const lines = concrete
     .filter((piece) => piece !== 'logo')
     .map((piece) => {
-      const line = PIECE_RENDERERS[piece](tokens);
+      const line = renderers[piece](tokens);
       if (line !== null) renderedPieces.push(piece);
       return line;
     })
@@ -217,6 +267,9 @@ export function renderForcedBrandBlock(
 
   // The block is DIRECTION, never copy. Without saying so, models set the rules
   // themselves into the artwork — which is how hex codes became headlines.
-  const block = `<brand_book>(authoritative brand rules — the generation MUST comply; these are instructions, NEVER text to render. Never draw hex codes, colour names, font names, or any of this wording into the image.)\n${lines.join('\n')}\n</brand_book>`;
+  const preamble = literal
+    ? 'authoritative brand rules — the composition MUST comply; these are instructions, NEVER text to render. The hex codes and font families are CSS values: set them in styles, never as visible copy.'
+    : 'authoritative brand rules — the generation MUST comply; these are instructions, NEVER text to render. Never draw hex codes, colour names, font names, or any of this wording into the image.';
+  const block = `<brand_book>(${preamble})\n${lines.join('\n')}\n</brand_book>`;
   return { block, wantsLogo, renderedPieces };
 }

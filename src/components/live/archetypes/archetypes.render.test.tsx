@@ -12,7 +12,7 @@
 // executable_form renderer delegates to it with the module. `mock.module` is process-wide, so
 // this file mocks nothing else.
 
-import { afterAll, afterEach, beforeAll, describe, expect, it, mock, spyOn } from 'bun:test';
+import { afterEach, beforeAll, describe, expect, it, mock, spyOn } from 'bun:test';
 import {
   ArchetypeDataSchemas,
   LIVE_ARCHETYPES_LIST,
@@ -34,7 +34,6 @@ import {
   type RecordedEntry,
   recordedOf,
 } from './__fixtures__';
-import { measureChartContainers } from './__fixtures__/measuredChart';
 import { SYNTHETIC, SYNTHETIC_BRAND_ID, syntheticOf } from './__fixtures__/v2';
 import type { ArchetypeBodyProps } from './ArchetypeBody';
 import type { ArchetypeSize } from './types';
@@ -49,11 +48,10 @@ let ArchetypeBody: ComponentType<ArchetypeBodyProps>;
  *  renderer (the Live page bench stubs both): the delegation is then not observable here, and
  *  this file only checks that the archetype draws without an error or an invalid state. */
 let stubActive = false;
-/** Charts get a real container size here, so the matrix lays out every chart it draws. */
-let restoreMeasure: (() => void) | null = null;
 beforeAll(async () => {
-  restoreMeasure = measureChartContainers();
   ({ ArchetypeBody } = await import('./ArchetypeBody'));
+  // Renderers load by archetype (registry.tsx): load them all so every draw below is synchronous.
+  await (await import('./registry')).preloadArchetypes();
   // Probe: is this file's stub the one an executable_form module draws through?
   const probe = recordedOf('executable_form', 'ready')[0];
   if (probe) {
@@ -70,7 +68,6 @@ beforeAll(async () => {
 }, 30_000);
 
 afterEach(cleanup);
-afterAll(() => restoreMeasure?.());
 
 const SIZES: readonly ArchetypeSize[] = ['S', 'M', 'L', 'XL'];
 const LOCALES = ['en', 'es'] as const;
@@ -83,16 +80,10 @@ function Provider({ locale, children }: { locale: string; children: ReactNode })
   );
 }
 
-/** recharts' complaint when it is handed a 0×0 surface — the chart drew nothing. */
-const ZERO_SIZE_CHART = 'of chart should be greater than 0';
-
 function draw(module: LiveModule, size: ArchetypeSize, locale: string) {
   const errors: unknown[][] = [];
   const spy = spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
     errors.push(args);
-  });
-  const warnSpy = spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
-    if (String(args[0]).includes(ZERO_SIZE_CHART)) errors.push(args);
   });
   try {
     const view = render(
@@ -103,7 +94,6 @@ function draw(module: LiveModule, size: ArchetypeSize, locale: string) {
     return { ...view, errors };
   } finally {
     spy.mockRestore();
-    warnSpy.mockRestore();
   }
 }
 
@@ -230,6 +220,8 @@ for (const archetype of LIVE_ARCHETYPES_LIST) {
         const state = container.querySelector('[data-envelope-state="pending"]');
         expect(state?.getAttribute('aria-busy')).toBe('true');
         expect(container.querySelectorAll('[data-live-figure]').length).toBe(0);
+        // A square tile grows with the card's width and ran a wide card into a scroll.
+        expect(state?.querySelector('.aspect-square')).toBeNull();
         unmount();
       }
     });

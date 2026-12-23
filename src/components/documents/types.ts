@@ -89,6 +89,29 @@ export function describeStep(doc: DocumentView, t?: Translator, locale = 'en'): 
   }
 }
 
+/**
+ * One 0–100 figure for the whole ingest, so a bar only ever moves forward. embed_document reports
+ * a percent per step (it restarts at 0 for each), so each step owns a slice: extracting is the slow
+ * part for PDFs and decks, embedding for long text.
+ */
+const INGEST_SLICES = {
+  uploading: [0, 10],
+  extracting: [10, 60],
+  chunking: [60, 65],
+  embedding: [65, 99],
+} as const;
+
+export function ingestPercent(doc: DocumentView): number {
+  if (doc.status === 'ready' || doc.progressStep === 'ready') return 100;
+  if (doc.status === 'error' || doc.progressStep === 'error') return 100;
+  const step = doc.progressStep;
+  if (!step || !(step in INGEST_SLICES)) return 5;
+  const [from, to] = INGEST_SLICES[step as keyof typeof INGEST_SLICES];
+  const within = typeof doc.progressPercent === 'number' ? doc.progressPercent : 0;
+  const clamped = Math.min(100, Math.max(0, within));
+  return Math.round(from + ((to - from) * clamped) / 100);
+}
+
 export function describeError(
   code?: DocumentErrorCode,
   message?: string,

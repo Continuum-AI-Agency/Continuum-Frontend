@@ -75,16 +75,19 @@ export function useCalendarPlan() {
           setState({ phase: 'idle' });
           return;
         }
-        if (!result.runId) throw new Error('Approval did not start a generation run.');
+        if (!result.runId)
+          throw new Error(uiText('approval_did_not_start_a_generation_run_b908e1a'));
         setState({ phase: 'approved', plan, runId: result.runId });
       } catch (error) {
         fail(
-          decision === 'approve' ? 'Could not approve the plan' : 'Could not reject the plan',
+          decision === 'approve'
+            ? uiText('could_not_approve_the_plan_8ebcc24')
+            : uiText('could_not_reject_the_plan_5c89842'),
           error,
         );
       }
     },
-    [state, fail],
+    [state, fail, uiText],
   );
 
   return { state, propose, decide };

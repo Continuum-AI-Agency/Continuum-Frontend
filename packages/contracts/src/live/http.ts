@@ -7,7 +7,7 @@
 
 import { z } from 'zod';
 import { liveInboxActionSchema } from './actions';
-import { liveCanvasSchema } from './canvas';
+import { liveBoardVisibilitySchema, liveCanvasSchema } from './canvas';
 import { contextMeterSchema, contextQuestionSchema, learnedFactSchema } from './facts';
 import { liveModuleSchema } from './module';
 import { liveSessionSchema } from './sessions';
@@ -30,7 +30,10 @@ export const LIVE_HTTP_PATHS = {
   ops: '/api/live/ops',
   /** POST {brandId} → LiveModuleResponse. `:id` is the module id. */
   refreshModule: '/api/live/modules/:id/refresh',
-  /** GET ?brandId= → LiveCanvasesResponse; POST LiveSaveCanvasRequest → LiveCanvasResponse. */
+  /**
+   * GET ?brandId= → LiveCanvasesResponse (the rail: archived boards left out; `&archived=1` lists
+   * only the Archivo's); POST LiveSaveCanvasRequest → LiveCanvasResponse.
+   */
   canvases: '/api/live/canvases',
   /**
    * GET ?brandId= → LiveNowResponse (that canvas and its modules);
@@ -40,10 +43,18 @@ export const LIVE_HTTP_PATHS = {
   canvas: '/api/live/canvases/:id',
   /** POST {brandId, locked} → LiveCanvasResponse. */
   canvasLock: '/api/live/canvases/:id/lock',
+  /**
+   * POST LiveCanvasOpRequest → LiveCanvasResponse: one canvas op (`set_board_visibility`,
+   * `set_archived`). The maker of the board, or an admin / the owner, switches who sees it;
+   * anyone who may change the board archives or restores it. Now answers 409 to both.
+   */
+  canvasOps: '/api/live/canvas-ops',
   /** GET ?brandId= → LiveSessionsResponse. */
   sessions: '/api/live/sessions',
   /** GET ?brandId= → LiveOpsResponse: the modules on Now that session produced. `:id` is the session id. */
   sessionModules: '/api/live/sessions/:id/modules',
+  /** POST LiveSessionArchiveRequest → LiveSessionArchiveResponse: the reader's own Archivo. */
+  sessionArchive: '/api/live/sessions/:id/archive',
   /** GET ?brandId= → LiveContextMeterResponse. */
   contextMeter: '/api/live/context/meter',
   /** GET ?brandId=&locale= → LiveContextQuestionsResponse. */
@@ -90,7 +101,8 @@ export const LIVE_HTTP_PATHS = {
   snapshotPublic: '/api/live/public/snapshots/:id',
   /** share.ts — PATCH LiveVisibilityUpdateRequest → LiveModuleResponse. */
   moduleVisibility: '/api/live/modules/:id/visibility',
-  /** share.ts — PATCH LiveVisibilityUpdateRequest → LiveCanvasResponse. */
+  /** share.ts — PATCH LiveVisibilityUpdateRequest → LiveCanvasResponse (the retired agency /
+   *  client mark; it changes nothing — who sees a board is the `set_board_visibility` op). */
   canvasVisibility: '/api/live/canvases/:id/visibility',
   /** scenario.ts — POST ScenarioInput → ScenarioResult. */
   scenario: '/api/live/scenario',
@@ -142,6 +154,8 @@ export const liveSaveCanvasRequestSchema = z.object({
   brandId: brandIdSchema,
   name: z.string().trim().min(1).max(120),
   locked: z.boolean(),
+  /** Who sees the new board; absent is `private` (LIVE_DEFAULT_BOARD_VISIBILITY). */
+  boardVisibility: liveBoardVisibilitySchema.optional(),
 });
 export type LiveSaveCanvasRequest = z.infer<typeof liveSaveCanvasRequestSchema>;
 
@@ -154,6 +168,33 @@ export type LiveRenameCanvasRequest = z.infer<typeof liveRenameCanvasRequestSche
 export const liveDeleteCanvasResponseSchema = z.object({ deleted: z.literal(true) });
 export type LiveDeleteCanvasResponse = z.infer<typeof liveDeleteCanvasResponseSchema>;
 
+/**
+ * The ops a canvas itself takes (its modules' ops are ops.ts). One for now:
+ *   set_board_visibility — who sees a saved board: `private` (its maker) or `account` (the brand).
+ */
+export const liveCanvasOpSchema = z.discriminatedUnion('op', [
+  z.object({
+    op: z.literal('set_board_visibility'),
+    canvasId: z.string().uuid(),
+    boardVisibility: liveBoardVisibilitySchema,
+  }),
+  /** Moves a saved board to the Archivo (`true`) or back to the rail (`false`). Never deletes. */
+  z.object({
+    op: z.literal('set_archived'),
+    canvasId: z.string().uuid(),
+    archived: z.boolean(),
+  }),
+]);
+export type LiveCanvasOp = z.infer<typeof liveCanvasOpSchema>;
+export type LiveCanvasOpKind = LiveCanvasOp['op'];
+
+/** POST LIVE_HTTP_PATHS.canvasOps. */
+export const liveCanvasOpRequestSchema = z.object({
+  brandId: brandIdSchema,
+  op: liveCanvasOpSchema,
+});
+export type LiveCanvasOpRequest = z.infer<typeof liveCanvasOpRequestSchema>;
+
 export const liveCanvasLockRequestSchema = z.object({
   brandId: brandIdSchema,
   locked: z.boolean(),
@@ -161,6 +202,19 @@ export const liveCanvasLockRequestSchema = z.object({
 export type LiveCanvasLockRequest = z.infer<typeof liveCanvasLockRequestSchema>;
 
 export const liveSessionsResponseSchema = z.object({ sessions: z.array(liveSessionSchema) });
+
+/** POST LIVE_HTTP_PATHS.sessionArchive: moves a conversation to the reader's Archivo or back. */
+export const liveSessionArchiveRequestSchema = z.object({
+  brandId: brandIdSchema,
+  archived: z.boolean(),
+});
+export type LiveSessionArchiveRequest = z.infer<typeof liveSessionArchiveRequestSchema>;
+
+export const liveSessionArchiveResponseSchema = z.object({
+  sessionId: z.string().min(1),
+  archivedAt: z.string().nullable(),
+});
+export type LiveSessionArchiveResponse = z.infer<typeof liveSessionArchiveResponseSchema>;
 export type LiveSessionsResponse = z.infer<typeof liveSessionsResponseSchema>;
 
 export const liveContextMeterResponseSchema = z.object({ meter: contextMeterSchema });
@@ -178,6 +232,11 @@ export const liveContextAnswerRequestSchema = z.object({
   /** The chosen option or the free text, in the user's words. */
   answer: z.string().trim().min(1).max(2000),
   locale: z.enum(['es', 'en']),
+  /**
+   * The person said it does not matter for the brand ("No es importante"): the question closes and
+   * counts as met, and the fact says so instead of filling the template with `answer`.
+   */
+  skip: z.boolean().optional(),
 });
 export type LiveContextAnswerRequest = z.infer<typeof liveContextAnswerRequestSchema>;
 

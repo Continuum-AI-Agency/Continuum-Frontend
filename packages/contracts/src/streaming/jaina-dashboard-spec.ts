@@ -131,6 +131,7 @@ const NOT_A_FETCH: Partial<Record<BlockCategory, string>> = {
   data_scope: 'the scope frame is composed from the other blocks, not fetched',
   survey: 'a survey is a question to the reader, not a fetch',
   answer_template: 'a templated answer is composed from every read of its turn, not one fetch',
+  live_module: 'a Live module re-reads through its own Live spec, not a Jaina fetch',
 };
 
 const DERIVED_BY_CATEGORY: Record<BlockCategory, DashboardDerived | null> = {
@@ -146,6 +147,7 @@ const DERIVED_BY_CATEGORY: Record<BlockCategory, DashboardDerived | null> = {
   data_scope: null,
   survey: null,
   answer_template: null,
+  live_module: null,
 };
 
 const ACCOUNT_LABEL = /^(?:act_|account-)(\d+)$/i;

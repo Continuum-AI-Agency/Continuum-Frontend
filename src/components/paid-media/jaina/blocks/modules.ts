@@ -51,8 +51,9 @@ export const FLATTEN_NESTED_MODULE =
   '[&_[data-jaina-module=block]]:rounded-none [&_[data-jaina-module=block]]:bg-transparent [&_[data-jaina-module=block]]:p-0';
 
 /**
- * The answer's lead sentence: the `answer` step of the scale (`JAINA_TYPE.answer`, 20px) at
+ * The answer's lead sentence: the `answer` step of the scale (`JAINA_TYPE.answer`, 17px) at
  * semibold, so the one sentence that answers the question outweighs every module under it.
- * Layered over `JAINA_ANSWER_PROSE` with `cn`, which resolves the weight.
+ * Layered over `JAINA_ANSWER_PROSE` with `cn`, and only ever on the FIRST sentence
+ * (`splitLeadSentence`): the sentences after it are body.
  */
 export const JAINA_LEAD = 'font-semibold tracking-[-0.01em]';

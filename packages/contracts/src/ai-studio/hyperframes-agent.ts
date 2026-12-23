@@ -100,7 +100,7 @@ export const hyperframesStoryPlanRequestSchema = z
     brandId: z.string().uuid(),
     prompt: z.string().trim().min(1).max(20_000),
     assets: z.array(hyperframesAgentAssetRefSchema).max(HYPERFRAMES_AGENT_MEDIA_LIMIT).default([]),
-    energy: hyperframesEnergySchema,
+    energy: hyperframesEnergySchema.default('balanced'),
     aspectRatio: hyperframesAspectRatioSchema,
     durationSeconds: z.number().int().min(5).max(90),
     angle: hyperframesStoryAngleSchema.optional(),

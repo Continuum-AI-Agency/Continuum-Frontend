@@ -1,10 +1,15 @@
 'use client';
 
 // The name dialog a canvas is saved or renamed through, and "Guardar este lienzo" — the header
-// menu's way to save the canvas being viewed as a named copy (optionally locked), which then opens.
+// menu's way to save the canvas being viewed as a named copy, which then opens. It may be locked
+// on save ("Bloqueado": a lock, as its tab wears).
+// A new board is private (only its maker sees it) unless the person picks "Toda la cuenta" while
+// saving; a client-role reader is not offered the choice (BoardPrivacy.tsx).
 
+import { LIVE_DEFAULT_BOARD_VISIBILITY, type LiveBoardVisibility } from '@continuum/contracts';
+import { Lock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -19,6 +24,8 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useSaveLiveCanvas } from '@/lib/live/api';
+import { UseCasePicker } from '../usecases/UseCasePicker';
+import { BoardPrivacyChoice, useIsClientReader } from './BoardPrivacy';
 
 export type CanvasNameDialogProps = {
   open: boolean;
@@ -27,8 +34,12 @@ export type CanvasNameDialogProps = {
   description?: string;
   initialName: string;
   withLock: boolean;
+  /** Offer "Privado / Toda la cuenta" (a new board); absent, the dialog only names. */
+  withPrivacy?: boolean;
   pending: boolean;
-  onSubmit: (name: string, locked: boolean) => void;
+  onSubmit: (name: string, locked: boolean, boardVisibility: LiveBoardVisibility) => void;
+  /** Drawn above the name field (the panel picker's use cases). */
+  lead?: ReactNode;
 };
 
 export function CanvasNameDialog({
@@ -38,21 +49,27 @@ export function CanvasNameDialog({
   description,
   initialName,
   withLock,
+  withPrivacy = false,
   pending,
   onSubmit,
+  lead,
 }: CanvasNameDialogProps) {
   const t = useTranslations('dashboard');
   const [name, setName] = useState(initialName);
   const [locked, setLocked] = useState(false);
+  const [boardVisibility, setBoardVisibility] = useState<LiveBoardVisibility>(
+    LIVE_DEFAULT_BOARD_VISIBILITY,
+  );
   useEffect(() => {
     if (!open) return;
     setName(initialName);
     setLocked(false);
+    setBoardVisibility(LIVE_DEFAULT_BOARD_VISIBILITY);
   }, [open, initialName]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const trimmed = name.trim();
-    if (trimmed) onSubmit(trimmed, locked);
+    if (trimmed) onSubmit(trimmed, locked, boardVisibility);
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -62,6 +79,7 @@ export function CanvasNameDialog({
             <DialogTitle>{title}</DialogTitle>
             {description ? <DialogDescription>{description}</DialogDescription> : null}
           </DialogHeader>
+          {lead}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="live-canvas-name">{t('live_canvases_name')}</Label>
             <Input
@@ -80,9 +98,17 @@ export function CanvasNameDialog({
                 htmlFor="live-canvas-lock"
                 className="text-sm font-normal leading-snug text-muted-foreground"
               >
+                <Lock
+                  className="size-3.5 shrink-0 text-[var(--live-primary)]"
+                  aria-hidden="true"
+                  data-testid="live-canvas-freeze-glyph"
+                />
                 {t('live_canvases_lock_on_save')}
               </Label>
             </div>
+          ) : null}
+          {withPrivacy ? (
+            <BoardPrivacyChoice value={boardVisibility} onChange={setBoardVisibility} />
           ) : null}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
@@ -98,21 +124,28 @@ export function CanvasNameDialog({
   );
 }
 
-/** "Guardar este lienzo": names the canvas being viewed, saves it, and opens the saved copy. */
+/**
+ * "Guardar este lienzo": names the canvas being viewed, saves it, and opens the saved copy. As the
+ * "Nuevo panel" picker it first offers the use-case panels (../usecases): picking one opens it,
+ * making it when the brand has none yet. `withUseCases={false}` keeps it a plain save.
+ */
 export function SaveCanvasDialog({
   brandId,
   open,
   onOpenChange,
   onSaved,
+  withUseCases = true,
 }: {
   brandId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: (canvasId: string) => void;
+  withUseCases?: boolean;
 }) {
   const t = useTranslations('dashboard');
   const toast = useToastContext();
   const save = useSaveLiveCanvas(brandId);
+  const client = useIsClientReader(brandId);
   return (
     <CanvasNameDialog
       open={open}
@@ -121,10 +154,29 @@ export function SaveCanvasDialog({
       description={t('live_canvases_save_body')}
       initialName=""
       withLock
+      withPrivacy={!client}
       pending={save.isPending}
-      onSubmit={(name, locked) =>
+      lead={
+        withUseCases && !client ? (
+          <>
+            <UseCasePicker
+              brandId={brandId}
+              onOpened={(canvasId) => {
+                onOpenChange(false);
+                onSaved(canvasId);
+              }}
+            />
+            <div className="flex items-center gap-3 text-[11px] uppercase tracking-wide text-muted-foreground">
+              <span className="h-px flex-1 bg-border" />
+              {t('live_usecases_or_save')}
+              <span className="h-px flex-1 bg-border" />
+            </div>
+          </>
+        ) : null
+      }
+      onSubmit={(name, locked, boardVisibility) =>
         save.mutate(
-          { name, locked },
+          { name, locked, boardVisibility },
           {
             onSuccess: (response) => {
               onOpenChange(false);

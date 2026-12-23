@@ -147,7 +147,7 @@ export function HeadroomView({
         right: plot.width - plot.right,
       });
   const unit = currencyColumnSuffix(currency);
-  const headline = headroomHeadline(model, mix, currency);
+  const headline = headroomHeadline(model, mix, currency, uiText);
   const called = new Set([model.cheapest?.key, model.best?.key].filter(Boolean));
   const referenceName = mix.reference?.kind === 'average' ? 'average' : 'goal';
 
@@ -301,7 +301,7 @@ export function HeadroomView({
                 initial={reduce ? false : { r: 0, opacity: 0 }}
                 stroke="var(--card)"
                 strokeWidth={2}
-                transition={{ duration: 0.45, delay: index * 0.06, ease: ENTER_EASE }}
+                transition={{ duration: 0.3, delay: index * 0.06, ease: ENTER_EASE }}
               />
             </g>
           ))}

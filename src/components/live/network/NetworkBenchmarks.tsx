@@ -23,7 +23,7 @@ import {
 import { ShieldAlert } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Select,
@@ -32,10 +32,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
 import { formatInUnit } from '../archetypes/format';
+import { LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { useNetworkBenchmarks, useSetNetworkIndustry } from './api';
 import { type NetworkCopy, type NetworkLocale, useNetworkCopy, useNetworkLocale } from './copy';
 
@@ -86,7 +86,7 @@ export function BandBar({
       role="img"
     >
       <div
-        className="absolute inset-y-0 rounded-full bg-sky-500/40"
+        className="absolute inset-y-0 rounded-full bg-primary/30"
         data-testid="network-band-range"
         style={{ left, width }}
       />
@@ -260,23 +260,17 @@ export function NetworkBenchmarks({ brandId, className }: NetworkBenchmarksProps
         </div>
 
         {query.isPending ? (
-          <div
-            aria-busy="true"
-            aria-label={copy.loading}
-            className="flex flex-col gap-2"
-            role="status"
-          >
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-          </div>
+          <LiveLoading className="gap-2" label={copy.loading}>
+            <LiveShimmer className="h-16 w-full" />
+            <LiveShimmer className="h-16 w-full" />
+            <LiveShimmer className="h-16 w-full" />
+          </LiveLoading>
         ) : query.isError ? (
-          <div className="flex flex-wrap items-center gap-3 text-sm" role="alert">
-            <span>{errorWords(query.error, copy)}</span>
-            <Button onClick={() => void query.refetch()} size="sm" variant="outline">
-              {copy.retry}
-            </Button>
-          </div>
+          <LiveError
+            onRetry={() => void query.refetch()}
+            reason={errorWords(query.error, copy)}
+            retryLabel={copy.retry}
+          />
         ) : answer ? (
           <ul className="flex min-w-0 flex-col gap-2">
             {answer.metrics.map((row) => (

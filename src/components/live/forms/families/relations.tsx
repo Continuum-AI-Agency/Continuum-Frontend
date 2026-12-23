@@ -5,6 +5,7 @@
 import type { LiveFigure } from '@continuum/contracts';
 import type { ArchetypeLocale } from '../../archetypes/copy';
 import { formatFigureValue } from '../../archetypes/format';
+import { prefer } from '../prefers';
 import {
   type ItemsShape,
   meanOf,
@@ -13,7 +14,17 @@ import {
   type SeriesShape,
   type StagesShape,
 } from '../shape';
-import { Chart, fmt, INK, Label, n1, VIEW_W } from '../svg';
+import {
+  Chart,
+  fitHeight,
+  fmt,
+  INK,
+  Label,
+  n1,
+  TINT_UNDER_TEXT,
+  useChartBox,
+  VIEW_W,
+} from '../svg';
 import { type AnyFormSpec, defineForm, type FormChartProps, say } from '../types';
 
 const isNum = (value: number | null | undefined): value is number =>
@@ -57,8 +68,11 @@ function placed(shape: ItemsShape): { points: Placed[]; xFigure: LiveFigure | un
 }
 
 function QuadrantChart({ shape, locale }: FormChartProps<'items'>) {
+  const box = useChartBox();
+  const W = box.w;
   const { points, xFigure } = placed(shape);
-  const height = 214;
+  // As tall as the slot allows, so its lowest points and their labels stay inside the card.
+  const height = fitHeight(box, 214, 150, 300);
   const pad = 28;
   // The plot starts under a band that holds the "scale" note, so no point label can sit on it.
   const band = 24;
@@ -68,7 +82,7 @@ function QuadrantChart({ shape, locale }: FormChartProps<'items'>) {
   const [yMin, yMax] = [Math.min(...ys), Math.max(...ys)];
   const ySpan = yMax - yMin || 1;
   const xSpan = xMax - xMin || 1;
-  const x = (value: number) => pad + ((value - xMin) / xSpan) * (VIEW_W - pad - 12);
+  const x = (value: number) => pad + ((value - xMin) / xSpan) * (W - pad - 12);
   // The better value sits on top: low on top for a cost, high on top otherwise.
   const y = (value: number) => {
     const t = (value - yMin) / ySpan;
@@ -85,22 +99,22 @@ function QuadrantChart({ shape, locale }: FormChartProps<'items'>) {
   const mean = meanOf(ys);
   const better = (value: number) => (shape.metric.lowIsGood ? value <= mean : value >= mean);
   return (
-    <Chart height={height} label={say(locale, 'Cuadrante', 'Quadrant')}>
+    <Chart width={W} height={height} label={say(locale, 'Cuadrante', 'Quadrant')}>
       <rect
         fill={INK.good}
         fillOpacity={0.07}
         height={n1(Math.max(ay - band + 10, 0))}
-        width={n1(VIEW_W - pad - 12)}
+        width={n1(W - pad - 12)}
         x={pad}
         y={band - 10}
       />
-      <line stroke={INK.line} x1={pad} x2={VIEW_W - 12} y1={n1(ay)} y2={n1(ay)} />
+      <line stroke={INK.line} x1={pad} x2={W - 12} y1={n1(ay)} y2={n1(ay)} />
       <line stroke={INK.line} x1={n1(ax)} x2={n1(ax)} y1={band - 10} y2={height - pad + 4} />
-      <Label anchor="end" x={VIEW_W - 12} y={10}>
+      <Label anchor="end" x={W - 12} y={10}>
         {say(locale, '↑ escalar · ↓ revisar', '↑ scale · ↓ review')}
       </Label>
       {points.map((p) => {
-        const color = better(p.y) ? INK.good : INK.bad;
+        const color = shape.metric.neutral ? INK.accent : better(p.y) ? INK.good : INK.bad;
         return (
           <circle
             cx={n1(x(p.x))}
@@ -117,7 +131,7 @@ function QuadrantChart({ shape, locale }: FormChartProps<'items'>) {
       {points
         .filter((p) => p.key === best || p.key === worst)
         .map((p) => {
-          const right = x(p.x) > VIEW_W / 2;
+          const right = x(p.x) > W / 2;
           return (
             <Label
               anchor={right ? 'end' : 'start'}
@@ -134,7 +148,7 @@ function QuadrantChart({ shape, locale }: FormChartProps<'items'>) {
       <Label max={22} x={pad} y={height - 8}>
         {`${say(locale, 'menos', 'less')} ${xFigure?.label ?? ''}`.trim()}
       </Label>
-      <Label anchor="end" x={VIEW_W - 12} y={height - 8}>
+      <Label anchor="end" x={W - 12} y={height - 8}>
         {`${say(locale, 'más', 'more')} →`}
       </Label>
     </Chart>
@@ -146,6 +160,7 @@ const quadrant = defineForm({
   kind: 'items' as const,
   family: 'relations',
   rank: 60,
+  prefers: () => prefer(4, 6, 'both', true),
   fits: (shape) => measuredItems(shape).length >= 3 && extraIndex(shape) >= 0,
   Chart: QuadrantChart,
   read: (shape, locale) => {
@@ -266,6 +281,7 @@ const scatter = defineForm({
   kind: 'series' as const,
   family: 'relations',
   rank: 50,
+  prefers: () => prefer(4, 6, 'both', true),
   fits: (shape) => shape.series.length === 2 && pairs(shape).length >= 8,
   Chart: ScatterChart,
   read: (shape, locale) => {
@@ -357,6 +373,8 @@ function FunnelChart({ shape, locale }: FormChartProps<'stages'>) {
                   ? INK.accent
                   : 'color-mix(in srgb, var(--live-series-1) 16%, transparent)'
               }
+              // The last stage stands out by a stronger tint, and its words keep the card's ink.
+              fillOpacity={index === last ? TINT_UNDER_TEXT : undefined}
               height={rowH - 8}
               rx={6}
               width={n1(w)}
@@ -366,7 +384,7 @@ function FunnelChart({ shape, locale }: FormChartProps<'stages'>) {
             <Label
               anchor="middle"
               max={Math.max(8, Math.floor(w / 6.5))}
-              tone={index === last ? 'inverse' : 'value'}
+              tone="value"
               x={(VIEW_W - 48) / 2}
               y={y + 21}
             >
@@ -389,6 +407,7 @@ const funnel = defineForm({
   kind: 'stages' as const,
   family: 'relations',
   rank: 100,
+  prefers: () => prefer(4, 6, 'x'),
   fits: fitsFunnel,
   Chart: FunnelChart,
   read: (shape, locale) => {
@@ -439,7 +458,7 @@ function FunnelStepsChart({ shape, locale }: FormChartProps<'stages'>) {
         const rate = conv[index];
         return (
           <g data-form-item={stage.key} key={stage.key}>
-            <Label max={15} tone="text" x={0} y={y + 15}>
+            <Label fit={labelW - 8} tone="text" x={0} y={y + 15}>
               {stage.label}
             </Label>
             {rate != null ? (
@@ -470,6 +489,7 @@ const funnelSteps = defineForm({
   kind: 'stages' as const,
   family: 'relations',
   rank: 90,
+  prefers: (shape) => prefer(4, Math.min(shape.stages.length, 6) * 2, 'x'),
   fits: fitsFunnel,
   Chart: FunnelStepsChart,
   read: (shape, locale) => {

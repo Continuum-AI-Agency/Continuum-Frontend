@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import type { LiveFigure } from '@continuum/contracts';
 import { cleanup, render } from '@testing-library/react';
 import { type ItemsShape, metricOf, type VisualItem } from '../shape';
-import { textWidth } from '../svg';
+import { clipNames, clipToWidth, textWidth } from '../svg';
 import type { AnyFormSpec } from '../types';
 import { RANK_FORMS } from './rank';
 
@@ -225,5 +225,40 @@ describe('ranking forms', () => {
     );
     expect(name?.className).toContain('[overflow-wrap:anywhere]');
     expect(name?.parentElement?.className).toContain('overflow-hidden');
+  });
+
+  it('cuts a name by the room it takes, so capitals never reach the bars', () => {
+    const capitals = clipToWidth('NORTHWOOD // MESSAGES // NOVEMBER', 114);
+    const lower = clipToWidth('northwood // messages // november', 114);
+    expect(capitals.endsWith('…')).toBe(true);
+    expect(capitals.length).toBeLessThan(lower.length);
+    expect(clipToWidth('Group a', 114)).toBe('Group a');
+  });
+
+  it('tells apart names that start alike, and leaves the rest cut at the end', () => {
+    const names = clipNames(
+      [
+        'NORTHWOOD // NOV26 - BROAD 18-44 - Messages',
+        'NORTHWOOD // NOV26 - LKL - Messages',
+        'EASTSIDE // NOV26 - BAU - Messages',
+      ],
+      114,
+    );
+    expect(new Set(names).size).toBe(3);
+    expect(names[0]).toMatch(/^NORTH.*…BROAD/);
+    expect(names[1]).toMatch(/^NORTH.*…LKL/);
+    expect(names[2]?.endsWith('…')).toBe(true);
+    // The same name twice stays the same name.
+    expect(new Set(clipNames(['NORTHWOOD // NOV26 - A', 'NORTHWOOD // NOV26 - A'], 60)).size).toBe(
+      1,
+    );
+  });
+
+  it('keeps the whole name of a cut label one hover away', () => {
+    const long = 'NORTHWOOD // MESSAGES // NOVEMBER';
+    const Bars = form('sorted-bars').Chart;
+    const shape = shapeOf([item('a', cost(10), [], { label: long }), item('b', cost(20))]);
+    const { container } = render(<Bars locale="es" shape={shape} size="M" />);
+    expect(container.querySelector('[data-form-item="a"] title')?.textContent).toBe(long);
   });
 });

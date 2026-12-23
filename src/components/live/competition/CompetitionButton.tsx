@@ -5,6 +5,8 @@
 // asks the Backend to record each competitor's launches as events, so they also show on the Live
 // charts' marks. When Live is not enabled for the brand the wall's read answers 403 and the button
 // draws no dot.
+// The sheet is not modal: an ad dragged out of it lands in the Live chat beside the canvas, and an
+// ad sent with "Ask Jaina" closes it so the chat that received the ad is in view.
 
 import { MegaphoneIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -16,6 +18,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
+import { LIVE_REFERENCE_EVENT } from '../composer/references';
 import { useCompetitionWall, useRecordLaunches } from './api';
 import { CompetitionWall } from './CompetitionWall';
 import { useCompetitionCopy, useCompetitionLocale } from './copy';
@@ -44,8 +47,15 @@ export function CompetitionSheet({
     mutate();
   }, [open, mutate]);
 
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return;
+    const close = () => onOpenChange(false);
+    window.addEventListener(LIVE_REFERENCE_EVENT, close);
+    return () => window.removeEventListener(LIVE_REFERENCE_EVENT, close);
+  }, [open, onOpenChange]);
+
   return (
-    <Sheet onOpenChange={onOpenChange} open={open}>
+    <Sheet modal={false} onOpenChange={onOpenChange} open={open}>
       <SheetContent
         className="w-full gap-0 data-[side=right]:sm:max-w-5xl"
         data-testid="competition-sheet"

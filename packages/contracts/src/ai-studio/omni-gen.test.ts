@@ -165,3 +165,48 @@ describe('omniGen graph registration', () => {
     expect(created.data.resolution).toBe('720p');
   });
 });
+
+describe('omniGenRequestSchema Elements and length', () => {
+  const generate = { brandId: 'b', turn: 'generate', prompt: 'p' } as const;
+  const image = { data: 'aGk=', mimeType: 'image/png' };
+
+  it('takes up to three Elements and references together, and refuses a fourth', () => {
+    expect(
+      omniGenRequestSchema.safeParse({ ...generate, elementIds: ['e1', 'e2', 'e3'] }).success,
+    ).toBe(true);
+    const over = omniGenRequestSchema.safeParse({
+      ...generate,
+      elementIds: ['e1', 'e2'],
+      references: [image, image],
+    });
+    expect(over.success).toBe(false);
+    expect(over.error?.issues[0]?.path).toEqual(['elementIds']);
+  });
+
+  it('keeps the older four-to-six reference requests that carry no Elements', () => {
+    expect(
+      omniGenRequestSchema.safeParse({ ...generate, references: [image, image, image, image] })
+        .success,
+    ).toBe(true);
+  });
+
+  it('takes a whole-second length from 3 to 8', () => {
+    expect(omniGenRequestSchema.safeParse({ ...generate, durationSeconds: 6 }).success).toBe(true);
+    expect(omniGenRequestSchema.safeParse({ ...generate, durationSeconds: 10 }).success).toBe(
+      false,
+    );
+    expect(omniGenRequestSchema.safeParse({ ...generate, durationSeconds: 4.5 }).success).toBe(
+      false,
+    );
+  });
+
+  it('refuses Elements or a length on an edit or extend turn rather than dropping them', () => {
+    const edit = { brandId: 'b', turn: 'edit', prompt: 'p', previousInteractionId: 'i1' } as const;
+    expect(omniGenRequestSchema.safeParse(edit).success).toBe(true);
+    for (const extra of [{ elementIds: ['e1'] }, { durationSeconds: 6 }]) {
+      const refused = omniGenRequestSchema.safeParse({ ...edit, ...extra });
+      expect(refused.success).toBe(false);
+      expect(refused.error?.issues[0]?.path).toEqual(['turn']);
+    }
+  });
+});

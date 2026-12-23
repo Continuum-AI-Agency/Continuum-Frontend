@@ -102,8 +102,8 @@ function fixture(): BrainDoc {
 // Save what the editor would save, then read it back the way the Backend does.
 function saved(doc: BrainDoc) {
   const markdown = writeBrainDoc(doc);
-  expect(canSaveBrandMd(markdown)).toBe(true);
   const parsed = parseBrandMd(markdown);
+  expect(canSaveBrandMd(parsed)).toBe(true);
   if (!parsed.tokens) throw new Error('saved brand.md lost its front matter');
   return { markdown, tokens: parsed.tokens, body: parsed.body };
 }
@@ -216,10 +216,13 @@ describe('audience and visual identity', () => {
 
   it('persists logo and generation defaults without changing unrelated brand tokens', () => {
     const original = fixture();
-    const next = saved(withGenerationPreferences(
-      withLogoTreatment(original, 'logo'),
-      { number_slides: true, avoid_colors: ['#ff0000'], additional_guidance: 'Use natural light.' },
-    ));
+    const next = saved(
+      withGenerationPreferences(withLogoTreatment(original, 'logo'), {
+        number_slides: true,
+        avoid_colors: ['#ff0000'],
+        additional_guidance: 'Use natural light.',
+      }),
+    );
     expect(next.tokens.logo?.treatment_default).toBe('logo');
     expect(next.tokens.generation).toMatchObject({
       number_slides: true,

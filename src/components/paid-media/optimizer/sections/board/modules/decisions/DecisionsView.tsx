@@ -12,6 +12,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { useBoardText } from '../../boardText';
 import { DecisionCardView } from './DecisionCard';
 import type { DismissState } from './DecisionControls';
 import { type ControlContext, controlOf, dismissOf } from './decisionControl';
@@ -72,10 +73,11 @@ function CardSlot({ card, props }: { card: DecisionCard; props: DecisionsViewPro
 /** Size s: the count, the split by tier as one thin bar, and the card that leads. */
 function DecisionsSummary(props: DecisionsViewProps) {
   const uiText = useTranslations('scale');
+  const word = useBoardText();
   const { cards } = props;
   const tiers = tierCounts(cards);
   const split = TIERS.filter((tier) => tiers[tier] > 0)
-    .map((tier) => `${tiers[tier]} ${DECISION_TIER_LABEL[tier].toLowerCase()}`)
+    .map((tier) => `${tiers[tier]} ${word(DECISION_TIER_LABEL[tier]).toLowerCase()}`)
     .join(' · ');
   const top = cards[0];
   return (
@@ -117,6 +119,7 @@ function DecisionsSummary(props: DecisionsViewProps) {
 /** Sizes m, l and w: the filters and the stack. */
 function DecisionsStackList(props: DecisionsViewProps) {
   const uiText = useTranslations('scale');
+  const word = useBoardText();
   const reduce = useReducedMotion();
   const [filter, setFilter] = useState<DecisionFilter>('all');
   const [expanded, setExpanded] = useState(false);
@@ -144,14 +147,14 @@ function DecisionsStackList(props: DecisionsViewProps) {
       >
         {DECISION_FILTERS.map((option) => (
           <ToggleGroupItem
-            aria-label={`${DECISION_FILTER_LABEL[option]}, ${counts[option]}`}
+            aria-label={`${word(DECISION_FILTER_LABEL[option])}, ${counts[option]}`}
             className="h-7 gap-1.5 px-2 text-xs"
             data-testid={`decisions-filter-${option}`}
             disabled={option !== 'all' && counts[option] === 0}
             key={option}
             value={option}
           >
-            {DECISION_FILTER_LABEL[option]}
+            {word(DECISION_FILTER_LABEL[option])}
             <span className="font-mono text-muted-foreground tabular-nums">{counts[option]}</span>
           </ToggleGroupItem>
         ))}

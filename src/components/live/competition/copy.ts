@@ -35,6 +35,9 @@ type Copy = {
   probableWinnerHint: (winnerDays: number) => string;
   isNew: string;
   openAdLibrary: string;
+  /** Sends the ad to the Live chat as a reference (the keyboard path of dragging it there). */
+  askJaina: string;
+  askJainaHint: string;
   open: string;
   noPreview: string;
   noCopy: string;
@@ -86,7 +89,9 @@ const ES: Copy = {
   probableWinnerHint: (winnerDays) =>
     `Lleva ${winnerDays}+ días activo: un anunciante sigue pagando por lo que funciona.`,
   isNew: 'Nuevo',
-  openAdLibrary: 'Ver en Ad Library',
+  openAdLibrary: 'Ver en la Biblioteca de anuncios',
+  askJaina: 'Preguntar a Jaina',
+  askJainaHint: 'Arrastrá el anuncio al chat, o usá este botón, para preguntar sobre él',
   open: 'Abrir',
   noPreview: 'Sin vista previa',
   noCopy: 'Sin texto',
@@ -139,6 +144,8 @@ const EN: Copy = {
     `Running ${winnerDays}+ days: an advertiser keeps paying for what works.`,
   isNew: 'New',
   openAdLibrary: 'Open in Ad Library',
+  askJaina: 'Ask Jaina',
+  askJainaHint: 'Drag the ad into the chat, or use this button, to ask about it',
   open: 'Open',
   noPreview: 'No preview',
   noCopy: 'No copy',

@@ -8,9 +8,12 @@
 // functions the realtime subscriber uses, so an op's answer and its broadcast land as one change.
 
 import {
+  LIVE_DEFAULT_BOARD_VISIBILITY,
   LIVE_OP_VERSION,
+  type LiveBoardVisibility,
   type LiveCanvas,
   type LiveCanvasesResponse,
+  type LiveCanvasOpRequest,
   type LiveCanvasResponse,
   type LiveContextAnswerResponse,
   type LiveLocale,
@@ -83,11 +86,27 @@ export const liveApi = {
       body: { brandId },
       schema: liveModuleResponseSchema,
     }),
-  saveCanvas: (brandId: string, name: string, locked: boolean) =>
+  saveCanvas: (
+    brandId: string,
+    name: string,
+    locked: boolean,
+    boardVisibility: LiveBoardVisibility = LIVE_DEFAULT_BOARD_VISIBILITY,
+  ) =>
     request<LiveCanvasResponse>({
       path: liveHttpPath('canvases'),
       method: 'POST',
-      body: { brandId, name, locked },
+      body: { brandId, name, locked, boardVisibility },
+      schema: liveCanvasResponseSchema,
+    }),
+  /** Who sees a saved board: its maker only (`private`) or the whole account. */
+  setBoardVisibility: (brandId: string, canvasId: string, boardVisibility: LiveBoardVisibility) =>
+    request<LiveCanvasResponse>({
+      path: liveHttpPath('canvasOps'),
+      method: 'POST',
+      body: {
+        brandId,
+        op: { op: 'set_board_visibility', canvasId, boardVisibility },
+      } satisfies LiveCanvasOpRequest,
       schema: liveCanvasResponseSchema,
     }),
   setCanvasLock: (brandId: string, canvasId: string, locked: boolean) =>
@@ -133,6 +152,7 @@ export function useLiveCanvas(
   brandId: string,
   canvasId: string | null,
   initialNow?: LiveNowResponse | null,
+  enabled = true,
 ) {
   return useQuery({
     queryKey: canvasId ? liveQueryKeys.canvas(brandId, canvasId) : liveQueryKeys.now(brandId),
@@ -141,6 +161,7 @@ export function useLiveCanvas(
       ? { initialData: initialNow, initialDataUpdatedAt: Date.now() }
       : {}),
     staleTime: 30_000,
+    enabled,
     retry: noRetryOnRefusal,
   });
 }
@@ -263,8 +284,15 @@ export function useRefreshLiveModule(brandId: string) {
 export function useSaveLiveCanvas(brandId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ name, locked }: { name: string; locked: boolean }) =>
-      liveApi.saveCanvas(brandId, name, locked),
+    mutationFn: ({
+      name,
+      locked,
+      boardVisibility,
+    }: {
+      name: string;
+      locked: boolean;
+      boardVisibility?: LiveBoardVisibility;
+    }) => liveApi.saveCanvas(brandId, name, locked, boardVisibility),
     onSuccess: (response) => {
       foldCanvasIntoCache(queryClient, brandId, response.canvas);
       void queryClient.invalidateQueries({ queryKey: liveQueryKeys.canvases(brandId) });
@@ -277,6 +305,21 @@ export function useSetLiveCanvasLock(brandId: string) {
   return useMutation({
     mutationFn: ({ canvasId, locked }: { canvasId: string; locked: boolean }) =>
       liveApi.setCanvasLock(brandId, canvasId, locked),
+    onSuccess: (response) => foldCanvasIntoCache(queryClient, brandId, response.canvas),
+  });
+}
+
+/** Switches who sees a saved board; the answer lands in the rail and the open board at once. */
+export function useSetLiveBoardVisibility(brandId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      canvasId,
+      boardVisibility,
+    }: {
+      canvasId: string;
+      boardVisibility: LiveBoardVisibility;
+    }) => liveApi.setBoardVisibility(brandId, canvasId, boardVisibility),
     onSuccess: (response) => foldCanvasIntoCache(queryClient, brandId, response.canvas),
   });
 }

@@ -81,7 +81,7 @@ function XAxisLabel({
         className={cn('whitespace-nowrap text-chart-label text-xs')}
         style={{
           opacity,
-          transition: 'opacity 0.4s ease-in-out',
+          transition: 'opacity 0.3s ease-in-out',
         }}
       >
         {label}

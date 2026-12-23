@@ -28,6 +28,10 @@ export type CallLiveCopy = {
   micUnsupported: string;
   micNote: string;
   micDenied: string;
+  micNoDevice: string;
+  micUnavailable: string;
+  indicatorOpen: string;
+  listeningShort: string;
   hearing: string;
   paste: string;
   pastePlaceholder: string;
@@ -69,6 +73,11 @@ const ES: CallLiveCopy = {
   micNote:
     'El micrófono escucha a quien está frente a esta computadora. Si el cliente habla por la llamada, activa el altavoz o pega su parte.',
   micDenied: 'El navegador no dio permiso para usar el micrófono.',
+  micNoDevice: 'No encontramos un micrófono en esta computadora.',
+  micUnavailable:
+    'El reconocimiento de voz de este navegador no responde (funciona en Chrome o Edge, con internet). Pega el texto de la llamada mientras tanto.',
+  indicatorOpen: 'Abrir la llamada en vivo',
+  listeningShort: 'Escuchando',
   hearing: 'Escuchando…',
   paste: 'Pegar lo que se va diciendo',
   pastePlaceholder: 'Cliente: ¿Cuánto gastamos esta semana?',
@@ -110,6 +119,11 @@ const EN: CallLiveCopy = {
   micNote:
     'The microphone hears whoever is at this computer. If the client speaks through the call, turn the speaker on or paste their part.',
   micDenied: 'The browser did not allow the microphone.',
+  micNoDevice: 'We could not find a microphone on this computer.',
+  micUnavailable:
+    "This browser's speech recognition is not responding (it works in Chrome or Edge, online). Paste the call's text in the meantime.",
+  indicatorOpen: 'Open the live call',
+  listeningShort: 'Listening',
   hearing: 'Listening…',
   paste: 'Paste what is being said',
   pastePlaceholder: 'Client: How much did we spend this week?',

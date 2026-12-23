@@ -132,6 +132,21 @@ export const LIVE_PERFORMANCE_CORE_CATALOG: readonly LiveCatalogEntry[] = [
     requires: PLUS,
   },
   {
+    type: 'paid-channels-glance',
+    product: 'performance',
+    archetype: 'table',
+    title: { es: 'Canales de un vistazo', en: 'Channels at a glance' },
+    question: {
+      es: '¿Cómo va cada canal pago conectado?',
+      en: 'How is each connected paid channel doing?',
+    },
+    size: 'L',
+    kind: 'read',
+    source: APM,
+    params: ['window'],
+    requires: PLUS,
+  },
+  {
     type: 'paid-platform-comparison',
     morphsFrom: [
       'paid-result-hero',

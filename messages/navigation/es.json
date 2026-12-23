@@ -98,5 +98,14 @@
   "settings_74a883a": "Configuración",
   "actions_ff8059d": "Acciones",
   "upgradeRequiredFallback": "un plan superior",
-  "lockedItemLabel": "{label} (requiere {plan})"
+  "lockedItemLabel": "{label} (requiere {plan})",
+  "profile_menu": "Tu perfil",
+  "profile_whats_new": "Novedades",
+  "profile_whats_new_unread": "Hay novedades",
+  "profile_language": "Idioma",
+  "profile_agency": "Agencia",
+  "profile_billing": "Plan y créditos",
+  "profile_sign_out": "Salir",
+  "forge_renders_ready": "{label}: {count, plural, one {# render listo} other {# renders listos}}",
+  "profile_billing_top_up": "Cargar créditos"
 }

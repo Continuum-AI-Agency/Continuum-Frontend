@@ -20,7 +20,8 @@ import {
 } from '@/components/ui/dialog';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
-import { ArchetypeBody } from '../archetypes';
+import { ArchetypeBody } from '../archetypes/ArchetypeBody';
+import { liveErrorText } from '../errorCopy';
 import { type RemakeSource, useConfirmRemake, useInspection, useStartInspection } from './api';
 import type { RemakeInspectionResponse } from './contract';
 import { type RemakeLocale, useRemakeCopy, useRemakeLocale } from './copy';
@@ -58,9 +59,6 @@ export function displayModule(
     seq: 0,
   };
 }
-
-const messageOf = (error: unknown, fallback: string) =>
-  error instanceof ApiError ? error.message : fallback;
 
 function Notice({
   tone,
@@ -283,7 +281,7 @@ export function RemakeDialog({
         ? answer.reason
         : failure instanceof ApiError && failure.status === 404
           ? copy.expired
-          : messageOf(failure, copy.requestFailed);
+          : liveErrorText(failure, locale, copy.requestFailed);
     body = (
       <>
         <Notice testId="remake-failed" title={copy.failedTitle} tone="warning">
@@ -301,7 +299,7 @@ export function RemakeDialog({
       <RemakeReadyView
         brandId={brandId}
         confirming={confirm.isPending}
-        error={confirm.error ? messageOf(confirm.error, copy.requestFailed) : null}
+        error={confirm.error ? liveErrorText(confirm.error, locale, copy.requestFailed) : null}
         onCancel={() => onOpenChange(false)}
         onConfirm={() => {
           const credits = answer.cost.credits ?? 0;

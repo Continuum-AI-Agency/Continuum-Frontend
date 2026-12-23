@@ -1,0 +1,875 @@
+// Continuum Live — Ejecutar / Execute. Byte-identical in both contracts copies.
+//
+// A person asks (in the Live chat, or from Claude through live_manage) to implement something:
+// "subí el presupuesto de Leads a $1.200", "pausá los anuncios cansados", "programá el carrusel el
+// jueves". Jaina turns it into ONE Execution: a plan of steps, each with the exact before → after,
+// the preflight checks (naming, budget, pixel/events, UTMs, dates), the credits it costs, the
+// expected impact and who must approve. The chat card offers "Aprobar y ejecutar", "Mandar a
+// Ejecutar" (kept in the tab for later review) and "Editar"; the tab lists every Execution.
+//
+// Every step runs through ONE executor per kind (platform change, Forge render, organic
+// draft/schedule, human task). An executor never opens a new way to write: a platform change is
+// paid_manage's own preview → confirm token, a Forge render is the Live Forge lane's inbox
+// Action, an organic step is content_create's approve/publish. Adding a kind is adding one
+// executor and one entry in EXECUTOR_KINDS.
+//
+// Statuses: draft (borrador) → pending_approval (pendiente de aprobación) → scheduled (programado)
+// → running (ejecutando) → done (hecho) | failed (falló) | undone (deshecho); a done Execution is
+// then measured at 7 and 14 days ("¿Funcionó?"). Executing is idempotent (a status moves by
+// compare-and-set, so a double click executes once), every step is logged (who asked, who
+// approved, what changed), a done step is undoable where its executor supports it, and a failed
+// step says why and can be retried. Executing charges credits: estimated before, charged per step
+// on success, never on a failed one.
+//
+// Optimizer automatic changes stay automatic (they never wait for an approval here); they appear
+// in the tab as read-only executed items, like the Recommended actions already decided.
+//
+// Storage: public.live_executions, public.live_execution_steps, public.live_execution_events
+// (migration 20261215130000_live_executions.sql). Backend-only tables: the Frontend reads them
+// through /api/live/execute/executions.
+
+import { z } from 'zod';
+import { billedCreditsForBaseCost } from '../billing/usage';
+import { liveLocalizedSchema } from './catalog';
+import { liveSessionRefSchema } from './module';
+
+const uuid = z.string().uuid();
+/** A date-time any `Date.parse` reads (the person's own offset kept). */
+const isoInstant = z
+  .string()
+  .min(1)
+  .refine((value) => !Number.isNaN(Date.parse(value)), 'not a date');
+
+// ── Vocabularies ─────────────────────────────────────────────────────────────────────────────
+
+export const EXECUTION_STATUSES = [
+  'draft',
+  'pending_approval',
+  'scheduled',
+  'running',
+  'done',
+  'failed',
+  'undone',
+] as const;
+export const executionStatusSchema = z.enum(EXECUTION_STATUSES);
+export type ExecutionStatus = z.infer<typeof executionStatusSchema>;
+
+/** The tab's words for each status (the owner's names: borrador, pendiente de aprobación…). */
+export const EXECUTION_STATUS_LABELS: Readonly<
+  Record<ExecutionStatus, { es: string; en: string }>
+> = {
+  draft: { es: 'Borrador', en: 'Draft' },
+  pending_approval: { es: 'Pendiente de aprobación', en: 'Pending approval' },
+  scheduled: { es: 'Programado', en: 'Scheduled' },
+  running: { es: 'Ejecutando', en: 'Running' },
+  done: { es: 'Hecho', en: 'Done' },
+  failed: { es: 'Falló', en: 'Failed' },
+  undone: { es: 'Deshecho', en: 'Undone' },
+};
+
+/** The statuses the tab lists as still moving (everything else is history). */
+export const EXECUTION_ACTIVE_STATUSES: readonly ExecutionStatus[] = [
+  'draft',
+  'pending_approval',
+  'scheduled',
+  'running',
+];
+
+/** Which status may follow which. Anything else is refused (409 invalid_transition). */
+export const EXECUTION_TRANSITIONS: Readonly<Record<ExecutionStatus, readonly ExecutionStatus[]>> =
+  {
+    draft: ['pending_approval', 'draft'],
+    pending_approval: ['scheduled', 'draft'],
+    scheduled: ['running'],
+    running: ['done', 'failed', 'running'],
+    // A failed step can be retried: the Execution runs again.
+    failed: ['running', 'undone'],
+    done: ['undone'],
+    undone: [],
+  };
+
+export function canMoveExecution(from: ExecutionStatus, to: ExecutionStatus): boolean {
+  return EXECUTION_TRANSITIONS[from].includes(to);
+}
+
+export const EXECUTION_STEP_STATUSES = [
+  'pending',
+  'running',
+  /** A human task handed to its owner, waiting for them to mark it done. */
+  'waiting',
+  'done',
+  'failed',
+  'skipped',
+  'undone',
+] as const;
+export const executionStepStatusSchema = z.enum(EXECUTION_STEP_STATUSES);
+export type ExecutionStepStatus = z.infer<typeof executionStepStatusSchema>;
+
+export const EXECUTOR_KINDS = ['platform_change', 'forge_render', 'organic', 'human_task'] as const;
+export const executorKindSchema = z.enum(EXECUTOR_KINDS);
+export type ExecutorKind = z.infer<typeof executorKindSchema>;
+
+/** Where an Execution came from. `optimizer` and `recommended_actions` items are read-only here. */
+export const EXECUTION_SOURCES = [
+  'live_chat',
+  'mcp',
+  'recommended_actions',
+  'optimizer',
+  'manual',
+] as const;
+export const executionSourceSchema = z.enum(EXECUTION_SOURCES);
+export type ExecutionSource = z.infer<typeof executionSourceSchema>;
+
+/**
+ * What the Execution is for, so the tab can group it: a change, a launch (full preflight, every
+ * red blocks), a task of the weekly plan, or something the client still owes ("qué falta del
+ * cliente": a human task on the client's side, listed as a blocker until it is done).
+ */
+export const EXECUTION_CATEGORIES = ['change', 'launch', 'weekly_task', 'client_blocker'] as const;
+export const executionCategorySchema = z.enum(EXECUTION_CATEGORIES);
+export type ExecutionCategory = z.infer<typeof executionCategorySchema>;
+
+// ── Credits ──────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * What executing one step of each kind costs, in USD before the meter's markup: the price row
+ * `live-execute:<kind>` in billing.model_pricing (provider_call), set by the same migration.
+ * A Forge render's own renders and an organic image bill through their own tools as always; this
+ * is the execution's fee only. A human task costs nothing.
+ */
+export const EXECUTION_STEP_BASE_USD: Readonly<Record<ExecutorKind, number>> = {
+  platform_change: 0.04,
+  forge_render: 0.02,
+  organic: 0.02,
+  human_task: 0,
+};
+
+/** The billing.model_pricing key a step of this kind is metered under. */
+export const executionPricingModelId = (kind: ExecutorKind): string => `live-execute:${kind}`;
+
+/** The whole credits one step of `kind` draws (1 credit = US$0.01, markup included). */
+export function executionStepCredits(kind: ExecutorKind): number {
+  const base = EXECUTION_STEP_BASE_USD[kind];
+  return base > 0 ? billedCreditsForBaseCost(base) : 0;
+}
+
+export const executionCreditsSchema = z.object({
+  perStep: z.array(
+    z.object({ stepId: z.string().min(1), kind: executorKindSchema, credits: z.number().int() }),
+  ),
+  /** Credits the whole plan draws when every step succeeds. */
+  total: z.number().int().nonnegative(),
+  /** The brand's credits now; null when billing could not be read. */
+  balance: z.number().nullable(),
+  billingLive: z.boolean(),
+  /** A brand on a contract is not metered: nothing is drawn. */
+  unmetered: z.boolean(),
+  /** False → executing is refused until credits are added; null when the balance is unknown. */
+  affordable: z.boolean().nullable(),
+  /** Credits actually charged so far (steps done). */
+  charged: z.number().int().nonnegative(),
+});
+export type ExecutionCredits = z.infer<typeof executionCreditsSchema>;
+
+// ── Diff, checks, approval, impact ───────────────────────────────────────────────────────────
+
+const scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+
+/** One exact line of a step's change: the field, what it is now, what it becomes. */
+export const executionDiffRowSchema = z.object({
+  field: z.string().min(1),
+  label: z.string().min(1),
+  before: scalar,
+  after: scalar,
+});
+export type ExecutionDiffRow = z.infer<typeof executionDiffRowSchema>;
+
+/** The object a step lands on. `platform` is `continuum` for a Live-internal change. */
+export const executionTargetSchema = z.object({
+  platform: z.string().min(1),
+  level: z.string().min(1),
+  id: z.string().min(1),
+  name: z.string().min(1),
+  /** A Live module the step writes into, when it does (a locked module is never touched). */
+  moduleId: uuid.optional(),
+});
+export type ExecutionTarget = z.infer<typeof executionTargetSchema>;
+
+export const executionDiffSchema = z.object({
+  target: executionTargetSchema.nullable(),
+  rows: z.array(executionDiffRowSchema),
+});
+export type ExecutionDiff = z.infer<typeof executionDiffSchema>;
+
+export const EXECUTION_CHECK_KEYS = [
+  'naming',
+  'budget',
+  'pixel',
+  'utm',
+  'dates',
+  'voice',
+  'format',
+  'module_lock',
+  'access',
+  'credits',
+] as const;
+export const executionCheckKeySchema = z.enum(EXECUTION_CHECK_KEYS);
+export type ExecutionCheckKey = z.infer<typeof executionCheckKeySchema>;
+
+/** `skipped` = the check does not apply or could not run: never green. A red blocks approval. */
+export const executionCheckSchema = z.object({
+  key: executionCheckKeySchema,
+  status: z.enum(['green', 'yellow', 'red', 'skipped']),
+  reason: liveLocalizedSchema,
+  /** The step it judged; null for a check of the whole plan (credits). */
+  stepId: z.string().nullable(),
+});
+export type ExecutionCheck = z.infer<typeof executionCheckSchema>;
+
+/** Who must approve. Today any member of the brand may (owner decision 2026-12-15). */
+export const executionApprovalSchema = z.object({
+  rule: z.literal('any_member'),
+  /** Reasons the plan carries for a careful look (paid_manage's own admin reasons, reds). */
+  reasons: z.array(z.string()),
+  approvedBy: uuid.nullable(),
+  approvedByName: z.string().nullable().optional(),
+  approvedAt: z.string().nullable(),
+  note: z.string().nullable(),
+  /** The note that let the reds through, when there were reds. */
+  exceptionNote: z.string().nullable(),
+});
+export type ExecutionApproval = z.infer<typeof executionApprovalSchema>;
+
+export const executionImpactSchema = z.object({
+  /** The proposer's sentence about the expected effect (never a figure invented here). */
+  text: z.string().min(1).max(600),
+  /** The metric the 7/14-day measurement reads (cost_per_result, spend, results…). */
+  metric: z.string().min(1).max(60).nullable(),
+  /** Which way is better for that metric. */
+  better: z.enum(['up', 'down']).nullable(),
+});
+export type ExecutionImpact = z.infer<typeof executionImpactSchema>;
+
+// ── Step params, one shape per executor kind ─────────────────────────────────────────────────
+
+/** A paid write through paid_manage's own preview → confirm (never a new write path). */
+export const platformChangeParamsSchema = z.object({
+  kind: z.literal('platform_change'),
+  /** The paid_manage write action (update_entity, duplicate, create_campaign, …). */
+  write: z.string().min(1).max(60),
+  /** That action's params WITHOUT mode / confirm_token (the executor sets them). */
+  params: z.record(z.string(), z.unknown()),
+});
+
+/** The Live Forge lane: the inbox Action forge_render_propose filed; executing approves it. */
+export const forgeRenderParamsSchema = z.object({
+  kind: z.literal('forge_render'),
+  actionId: uuid,
+});
+
+/** content_create on an existing draft: approve (a dated draft is scheduled by it) or publish. */
+export const organicParamsSchema = z.object({
+  kind: z.literal('organic'),
+  draftId: uuid,
+  publish: z.boolean().default(false),
+  accountId: z.string().min(1).optional(),
+});
+
+/** A task for a person: done when its owner marks it done. */
+export const humanTaskParamsSchema = z.object({
+  kind: z.literal('human_task'),
+  owner: z.object({
+    userId: uuid.nullable(),
+    name: z.string().min(1).max(120),
+    /** `client` → listed under "qué falta del cliente". */
+    side: z.enum(['team', 'client']),
+  }),
+  dueAt: z.string().min(1),
+  instructions: z.string().min(1).max(2000),
+});
+
+export const executionStepParamsSchema = z.discriminatedUnion('kind', [
+  platformChangeParamsSchema,
+  forgeRenderParamsSchema,
+  organicParamsSchema,
+  humanTaskParamsSchema,
+]);
+export type ExecutionStepParams = z.infer<typeof executionStepParamsSchema>;
+export type PlatformChangeParams = z.infer<typeof platformChangeParamsSchema>;
+export type ForgeRenderParams = z.infer<typeof forgeRenderParamsSchema>;
+export type OrganicParams = z.infer<typeof organicParamsSchema>;
+export type HumanTaskParams = z.infer<typeof humanTaskParamsSchema>;
+
+/** A step as the proposer states it, before the plan is checked. */
+export const executionStepDraftSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  params: executionStepParamsSchema,
+});
+export type ExecutionStepDraft = z.infer<typeof executionStepDraftSchema>;
+
+// ── Step, measurement, Execution ─────────────────────────────────────────────────────────────
+
+export const executionStepResultSchema = z.object({
+  summary: z.string().min(1),
+  /** The platform's (or the source's) id for the write. */
+  platformRef: z.string().nullable(),
+  at: z.string(),
+});
+export type ExecutionStepResult = z.infer<typeof executionStepResultSchema>;
+
+export const executionStepErrorSchema = z.object({
+  code: z.string().min(1),
+  message: z.string().min(1),
+  at: z.string(),
+});
+export type ExecutionStepError = z.infer<typeof executionStepErrorSchema>;
+
+export const executionStepSchema = z.object({
+  id: uuid,
+  position: z.number().int().nonnegative(),
+  kind: executorKindSchema,
+  title: z.string().min(1),
+  params: executionStepParamsSchema,
+  status: executionStepStatusSchema,
+  diff: executionDiffSchema,
+  checks: z.array(executionCheckSchema),
+  credits: z.number().int().nonnegative(),
+  /** Whether a done step can be undone, and why not when it cannot. */
+  undo: z.object({ available: z.boolean(), reason: z.string().nullable() }),
+  result: executionStepResultSchema.nullable(),
+  error: executionStepErrorSchema.nullable(),
+  attempts: z.number().int().nonnegative(),
+  /** Who marked a human task done. */
+  completedBy: uuid.nullable(),
+  startedAt: z.string().nullable(),
+  finishedAt: z.string().nullable(),
+});
+export type ExecutionStep = z.infer<typeof executionStepSchema>;
+
+export const EXECUTION_MEASURE_HORIZONS = [7, 14] as const;
+
+export const executionMeasurementSchema = z.object({
+  horizonDays: z.union([z.literal(7), z.literal(14)]),
+  dueAt: z.string(),
+  measuredAt: z.string().nullable(),
+  verdict: z.enum(['worked', 'did_not_work', 'inconclusive']).nullable(),
+  metric: z.string().nullable(),
+  before: z.number().nullable(),
+  after: z.number().nullable(),
+  note: z.string().nullable(),
+});
+export type ExecutionMeasurement = z.infer<typeof executionMeasurementSchema>;
+
+export const executionActorSchema = z.object({
+  agent: z.enum(['jaina', 'mcp', 'user', 'optimizer', 'system']),
+  userId: uuid.nullable(),
+});
+export type ExecutionActor = z.infer<typeof executionActorSchema>;
+
+export const executionSchema = z.object({
+  id: uuid,
+  brandId: uuid,
+  title: z.string().min(1),
+  summary: z.string().nullable(),
+  source: executionSourceSchema,
+  category: executionCategorySchema,
+  status: executionStatusSchema,
+  steps: z.array(executionStepSchema),
+  /** Every step's checks plus the plan's own (credits). */
+  checks: z.array(executionCheckSchema),
+  credits: executionCreditsSchema,
+  approval: executionApprovalSchema,
+  expectedImpact: executionImpactSchema.nullable(),
+  requestedBy: executionActorSchema,
+  sessionRef: liveSessionRefSchema.nullable(),
+  /** When it runs; null = as soon as it is approved. */
+  scheduledFor: z.string().nullable(),
+  measurements: z.array(executionMeasurementSchema),
+  /** An Optimizer change or a decided Recommended action: shown, never run from here. */
+  readOnly: z.boolean(),
+  /** The row a read-only item mirrors. */
+  sourceRef: z
+    .object({ kind: z.enum(['live_action', 'optimizer_action']), id: z.string().min(1) })
+    .nullable(),
+  executedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type Execution = z.infer<typeof executionSchema>;
+
+export const EXECUTION_EVENT_KINDS = [
+  'proposed',
+  'edited',
+  'submitted',
+  'approved',
+  'scheduled',
+  'started',
+  'step_started',
+  'step_done',
+  'step_waiting',
+  'step_completed',
+  'step_failed',
+  'step_retried',
+  'dry_run',
+  'charged',
+  'finished',
+  'undone',
+  'undo_failed',
+  'measured',
+] as const;
+export const executionEventKindSchema = z.enum(EXECUTION_EVENT_KINDS);
+export type ExecutionEventKind = z.infer<typeof executionEventKindSchema>;
+
+/** One line of the log: appended, never rewritten. */
+export const executionEventSchema = z.object({
+  id: uuid,
+  executionId: uuid,
+  stepId: uuid.nullable(),
+  kind: executionEventKindSchema,
+  actor: executionActorSchema,
+  /** One line: what happened ("paid_manage update_entity · daily_budget 800 → 1200"). */
+  detail: z.string().nullable(),
+  data: z.record(z.string(), z.unknown()),
+  at: z.string(),
+});
+export type ExecutionEvent = z.infer<typeof executionEventSchema>;
+
+// ── Proposal (chat, MCP, manual) ─────────────────────────────────────────────────────────────
+
+export const EXECUTION_MAX_STEPS = 12;
+
+export const executionProposalSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  summary: z.string().trim().max(2000).optional(),
+  source: executionSourceSchema.default('manual'),
+  category: executionCategorySchema.default('change'),
+  steps: z.array(executionStepDraftSchema).min(1).max(EXECUTION_MAX_STEPS),
+  scheduledFor: isoInstant.optional(),
+  expectedImpact: executionImpactSchema.optional(),
+  sessionRef: liveSessionRefSchema.optional(),
+  /** The click's own key: the same key files the same Execution once. */
+  idempotencyKey: z.string().trim().min(8).max(120).optional(),
+});
+export type ExecutionProposal = z.input<typeof executionProposalSchema>;
+export type ExecutionProposalParsed = z.infer<typeof executionProposalSchema>;
+
+// ── HTTP ─────────────────────────────────────────────────────────────────────────────────────
+
+export const LIVE_EXECUTIONS_HTTP_PATHS = {
+  /** GET ?brandId=&view=active|history|week|blockers → ExecutionListResponse. POST → create. */
+  list: '/api/live/execute/executions',
+  /** GET ?brandId= → ExecutionResponse (with its events). PATCH ExecutionEditRequest. */
+  one: '/api/live/execute/executions/:id',
+  /** POST {brandId} → ExecutionResponse: draft → pending_approval. */
+  submit: '/api/live/execute/executions/:id/submit',
+  /** POST ExecutionApproveRequest → ExecutionResponse ("Aprobar" or "Aprobar y ejecutar"). */
+  approve: '/api/live/execute/executions/:id/approve',
+  /** POST ExecutionRunRequest → ExecutionResponse (dryRun: previews only, writes nothing). */
+  execute: '/api/live/execute/executions/:id/execute',
+  /** POST ExecutionRunRequest → ExecutionResponse: runs one failed step again. */
+  retry: '/api/live/execute/executions/:id/steps/:stepId/retry',
+  /** POST {brandId, note?} → ExecutionResponse: a human task's owner marks it done. */
+  complete: '/api/live/execute/executions/:id/steps/:stepId/complete',
+  /** POST ExecutionUndoRequest → ExecutionResponse. */
+  undo: '/api/live/execute/executions/:id/undo',
+  /** POST {brandId} → ExecutionResponse: takes every measurement that is due now. */
+  measure: '/api/live/execute/executions/:id/measure',
+} as const;
+export type LiveExecutionsHttpPathName = keyof typeof LIVE_EXECUTIONS_HTTP_PATHS;
+
+export function liveExecutionsHttpPath(
+  name: LiveExecutionsHttpPathName,
+  id?: string,
+  stepId?: string,
+): string {
+  let path: string = LIVE_EXECUTIONS_HTTP_PATHS[name];
+  if (id !== undefined) path = path.replace(':id', encodeURIComponent(id));
+  if (stepId !== undefined) path = path.replace(':stepId', encodeURIComponent(stepId));
+  return path;
+}
+
+export const executionListViewSchema = z.enum(['active', 'history', 'week', 'blockers']);
+export type ExecutionListView = z.infer<typeof executionListViewSchema>;
+
+/** The caller's standing: any member of the brand approves (one rule, App/live/execute). */
+export const executionAccessSchema = z.object({
+  canApprove: z.boolean(),
+  canPropose: z.boolean(),
+});
+export type ExecutionAccess = z.infer<typeof executionAccessSchema>;
+
+export const executionListResponseSchema = z.object({
+  view: executionListViewSchema,
+  executions: z.array(executionSchema),
+  access: executionAccessSchema,
+  /** Counts per status over this brand's own Executions (read-only mirrors excluded). */
+  counts: z.record(z.string(), z.number().int().nonnegative()),
+  /** Mirrors that could not be read (the Optimizer's log, the inbox), and why. */
+  unavailable: z.array(z.object({ source: executionSourceSchema, reason: z.string() })),
+});
+export type ExecutionListResponse = z.infer<typeof executionListResponseSchema>;
+
+export const executionCreateRequestSchema = z.object({
+  brandId: uuid,
+  proposal: executionProposalSchema,
+  /** "Mandar a Ejecutar" → true (pending_approval); "Editar" keeps a draft → false. */
+  submit: z.boolean().default(true),
+});
+export type ExecutionCreateRequest = z.input<typeof executionCreateRequestSchema>;
+
+export const executionEditRequestSchema = z.object({
+  brandId: uuid,
+  title: z.string().trim().min(1).max(200).optional(),
+  summary: z.string().trim().max(2000).optional(),
+  steps: z.array(executionStepDraftSchema).min(1).max(EXECUTION_MAX_STEPS).optional(),
+  scheduledFor: isoInstant.nullable().optional(),
+  expectedImpact: executionImpactSchema.nullable().optional(),
+});
+export type ExecutionEditRequest = z.input<typeof executionEditRequestSchema>;
+
+export const executionBrandRequestSchema = z.object({ brandId: uuid });
+export type ExecutionBrandRequest = z.infer<typeof executionBrandRequestSchema>;
+
+export const executionApproveRequestSchema = z.object({
+  brandId: uuid,
+  note: z.string().trim().max(1000).optional(),
+  /** Required when the plan holds a red check: why it goes ahead anyway. */
+  exceptionNote: z.string().trim().min(10).max(1000).optional(),
+  /** "Aprobar y ejecutar": run it now (unless it is scheduled for later). */
+  execute: z.boolean().default(false),
+  idempotencyKey: z.string().trim().min(8).max(120).optional(),
+});
+export type ExecutionApproveRequest = z.input<typeof executionApproveRequestSchema>;
+
+export const executionRunRequestSchema = z.object({
+  brandId: uuid,
+  /** Previews every step and writes nothing (no confirm, no charge). */
+  dryRun: z.boolean().default(false),
+  idempotencyKey: z.string().trim().min(8).max(120).optional(),
+});
+export type ExecutionRunRequest = z.input<typeof executionRunRequestSchema>;
+
+export const executionCompleteRequestSchema = z.object({
+  brandId: uuid,
+  note: z.string().trim().max(1000).optional(),
+});
+export type ExecutionCompleteRequest = z.input<typeof executionCompleteRequestSchema>;
+
+export const executionUndoRequestSchema = z.object({
+  brandId: uuid,
+  /** Undo only these done steps; absent = every undoable done step, last first. */
+  stepIds: z.array(uuid).min(1).max(EXECUTION_MAX_STEPS).optional(),
+});
+export type ExecutionUndoRequest = z.input<typeof executionUndoRequestSchema>;
+
+export const executionResponseSchema = z.object({
+  execution: executionSchema,
+  events: z.array(executionEventSchema),
+  access: executionAccessSchema,
+});
+export type ExecutionResponse = z.infer<typeof executionResponseSchema>;
+
+// ── The chat card (Jaina / Live stream frame) ────────────────────────────────────────────────
+
+/** The frame Jaina emits when it proposes an Execution; the Live chat draws it as a card. */
+export const LIVE_EXECUTION_PLAN_FRAME_TYPE = 'live.execution_plan' as const;
+
+export const EXECUTION_CARD_ACTIONS = ['approve_and_execute', 'send_to_execute', 'edit'] as const;
+export const executionCardActionSchema = z.enum(EXECUTION_CARD_ACTIONS);
+export type ExecutionCardAction = z.infer<typeof executionCardActionSchema>;
+
+export const liveExecutionPlanFrameSchema = z.object({
+  /** One part per Execution: a re-plan replaces the card it corrects. */
+  partId: z.string().min(1),
+  execution: executionSchema,
+  actions: z.array(executionCardActionSchema),
+  access: executionAccessSchema,
+});
+export type LiveExecutionPlanFrame = z.infer<typeof liveExecutionPlanFrameSchema>;
+
+// ── Pure helpers ─────────────────────────────────────────────────────────────────────────────
+
+/** Whether the plan holds a red check (approval then needs an exception note). */
+export function executionHasRed(execution: Pick<Execution, 'checks'>): boolean {
+  return execution.checks.some((check) => check.status === 'red');
+}
+
+/** What the steps leave the Execution as once a run ends. */
+export function executionStatusAfterRun(
+  steps: readonly Pick<ExecutionStep, 'status'>[],
+): 'done' | 'failed' | 'running' {
+  if (steps.some((step) => step.status === 'failed')) return 'failed';
+  if (steps.some((step) => step.status === 'waiting' || step.status === 'pending'))
+    return 'running';
+  return 'done';
+}
+
+/** The 7- and 14-day measurements an Execution finished at `executedAt` will take. */
+export function executionMeasurementsFrom(executedAt: string): ExecutionMeasurement[] {
+  const start = Date.parse(executedAt);
+  return EXECUTION_MEASURE_HORIZONS.map((horizonDays) => ({
+    horizonDays,
+    dueAt: new Date(start + horizonDays * 86_400_000).toISOString(),
+    measuredAt: null,
+    verdict: null,
+    metric: null,
+    before: null,
+    after: null,
+    note: null,
+  }));
+}
+
+/** The verdict of one measurement: a move under 5% either way is inconclusive. */
+export function executionVerdictOf(input: {
+  before: number | null;
+  after: number | null;
+  better: 'up' | 'down' | null;
+}): ExecutionMeasurement['verdict'] {
+  const { before, after, better } = input;
+  if (before === null || after === null || better === null || before === 0) return 'inconclusive';
+  const change = (after - before) / Math.abs(before);
+  if (Math.abs(change) < 0.05) return 'inconclusive';
+  const improved = better === 'up' ? change > 0 : change < 0;
+  return improved ? 'worked' : 'did_not_work';
+}
+
+// ── Rows (public.live_executions / _steps / _events) ─────────────────────────────────────────
+
+export const liveExecutionRowSchema = z.object({
+  id: z.string(),
+  brand_id: z.string(),
+  status: z.string(),
+  source: z.string(),
+  category: z.string(),
+  title: z.string(),
+  idempotency_key: z.string().nullable(),
+  requested_by: z.string().nullable(),
+  approved_by: z.string().nullable(),
+  approved_at: z.string().nullable(),
+  scheduled_for: z.string().nullable(),
+  executed_at: z.string().nullable(),
+  next_measure_at: z.string().nullable(),
+  session_agent: z.string().nullable(),
+  session_id: z.string().nullable(),
+  body: z.unknown(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type LiveExecutionRow = z.infer<typeof liveExecutionRowSchema>;
+
+/** What `body` holds: every Execution field the columns do not (steps live in their own rows). */
+export const liveExecutionBodySchema = executionSchema.pick({
+  summary: true,
+  checks: true,
+  credits: true,
+  approval: true,
+  expectedImpact: true,
+  requestedBy: true,
+  measurements: true,
+});
+export type LiveExecutionBody = z.infer<typeof liveExecutionBodySchema>;
+
+export const liveExecutionStepRowSchema = z.object({
+  id: z.string(),
+  execution_id: z.string(),
+  brand_id: z.string(),
+  position: z.union([z.number(), z.string()]),
+  kind: z.string(),
+  status: z.string(),
+  attempts: z.union([z.number(), z.string()]),
+  body: z.unknown(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type LiveExecutionStepRow = z.infer<typeof liveExecutionStepRowSchema>;
+
+export const liveExecutionStepBodySchema = executionStepSchema.pick({
+  title: true,
+  params: true,
+  diff: true,
+  checks: true,
+  credits: true,
+  undo: true,
+  result: true,
+  error: true,
+  completedBy: true,
+  startedAt: true,
+  finishedAt: true,
+});
+export type LiveExecutionStepBody = z.infer<typeof liveExecutionStepBodySchema>;
+
+export const liveExecutionEventRowSchema = z.object({
+  id: z.string(),
+  execution_id: z.string(),
+  brand_id: z.string(),
+  step_id: z.string().nullable(),
+  kind: z.string(),
+  actor_agent: z.string(),
+  actor_id: z.string().nullable(),
+  detail: z.string().nullable(),
+  data: z.unknown(),
+  created_at: z.string(),
+});
+export type LiveExecutionEventRow = z.infer<typeof liveExecutionEventRowSchema>;
+
+/** The next measurement still to take, as the column the ticker reads. */
+export function nextMeasureAt(measurements: readonly ExecutionMeasurement[]): string | null {
+  return measurements.find((m) => m.measuredAt === null)?.dueAt ?? null;
+}
+
+export function liveExecutionToRow(
+  execution: Execution,
+  idempotencyKey: string | null,
+): LiveExecutionRow {
+  const body: LiveExecutionBody = {
+    summary: execution.summary,
+    checks: execution.checks,
+    credits: execution.credits,
+    approval: execution.approval,
+    expectedImpact: execution.expectedImpact,
+    requestedBy: execution.requestedBy,
+    measurements: execution.measurements,
+  };
+  return {
+    id: execution.id,
+    brand_id: execution.brandId,
+    status: execution.status,
+    source: execution.source,
+    category: execution.category,
+    title: execution.title,
+    idempotency_key: idempotencyKey,
+    requested_by: execution.requestedBy.userId,
+    approved_by: execution.approval.approvedBy,
+    approved_at: execution.approval.approvedAt,
+    scheduled_for: execution.scheduledFor,
+    executed_at: execution.executedAt,
+    next_measure_at: nextMeasureAt(execution.measurements),
+    session_agent: execution.sessionRef?.agent ?? null,
+    session_id: execution.sessionRef?.sessionId ?? null,
+    body,
+    created_at: execution.createdAt,
+    updated_at: execution.updatedAt,
+  };
+}
+
+export function liveExecutionStepToRow(
+  step: ExecutionStep,
+  execution: Pick<Execution, 'id' | 'brandId'>,
+  stamps: { createdAt: string; updatedAt: string },
+): LiveExecutionStepRow {
+  const body: LiveExecutionStepBody = {
+    title: step.title,
+    params: step.params,
+    diff: step.diff,
+    checks: step.checks,
+    credits: step.credits,
+    undo: step.undo,
+    result: step.result,
+    error: step.error,
+    completedBy: step.completedBy,
+    startedAt: step.startedAt,
+    finishedAt: step.finishedAt,
+  };
+  return {
+    id: step.id,
+    execution_id: execution.id,
+    brand_id: execution.brandId,
+    position: step.position,
+    kind: step.kind,
+    status: step.status,
+    attempts: step.attempts,
+    body,
+    created_at: stamps.createdAt,
+    updated_at: stamps.updatedAt,
+  };
+}
+
+type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
+const firstIssue = (error: z.ZodError, fallback: string) => error.issues[0]?.message ?? fallback;
+
+export function liveExecutionStepFromRow(raw: unknown): Parsed<ExecutionStep> {
+  const row = liveExecutionStepRowSchema.safeParse(raw);
+  if (!row.success) return { ok: false, error: firstIssue(row.error, 'invalid step row') };
+  const body = liveExecutionStepBodySchema.safeParse(row.data.body);
+  if (!body.success) return { ok: false, error: firstIssue(body.error, 'invalid step body') };
+  const step = executionStepSchema.safeParse({
+    ...body.data,
+    id: row.data.id,
+    position: Number(row.data.position),
+    kind: row.data.kind,
+    status: row.data.status,
+    attempts: Number(row.data.attempts),
+  });
+  return step.success
+    ? { ok: true, value: step.data }
+    : { ok: false, error: firstIssue(step.error, 'invalid step') };
+}
+
+export function liveExecutionFromRows(
+  raw: unknown,
+  steps: readonly ExecutionStep[],
+): Parsed<Execution> {
+  const row = liveExecutionRowSchema.safeParse(raw);
+  if (!row.success) return { ok: false, error: firstIssue(row.error, 'invalid execution row') };
+  const body = liveExecutionBodySchema.safeParse(row.data.body);
+  if (!body.success) return { ok: false, error: firstIssue(body.error, 'invalid execution body') };
+  const r = row.data;
+  const execution = executionSchema.safeParse({
+    ...body.data,
+    id: r.id,
+    brandId: r.brand_id,
+    title: r.title,
+    source: r.source,
+    category: r.category,
+    status: r.status,
+    steps: [...steps].sort((a, b) => a.position - b.position),
+    sessionRef:
+      r.session_agent && r.session_id ? { agent: r.session_agent, sessionId: r.session_id } : null,
+    scheduledFor: r.scheduled_for,
+    readOnly: false,
+    sourceRef: null,
+    executedAt: r.executed_at,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  });
+  return execution.success
+    ? { ok: true, value: execution.data }
+    : { ok: false, error: firstIssue(execution.error, 'invalid execution') };
+}
+
+export function liveExecutionEventToRow(
+  event: ExecutionEvent,
+  brandId: string,
+): LiveExecutionEventRow {
+  return {
+    id: event.id,
+    execution_id: event.executionId,
+    brand_id: brandId,
+    step_id: event.stepId,
+    kind: event.kind,
+    actor_agent: event.actor.agent,
+    actor_id: event.actor.userId,
+    detail: event.detail,
+    data: event.data,
+    created_at: event.at,
+  };
+}
+
+export function liveExecutionEventFromRow(raw: unknown): Parsed<ExecutionEvent> {
+  const row = liveExecutionEventRowSchema.safeParse(raw);
+  if (!row.success) return { ok: false, error: firstIssue(row.error, 'invalid event row') };
+  const r = row.data;
+  const event = executionEventSchema.safeParse({
+    id: r.id,
+    executionId: r.execution_id,
+    stepId: r.step_id,
+    kind: r.kind,
+    actor: { agent: r.actor_agent, userId: r.actor_id },
+    detail: r.detail,
+    data: r.data ?? {},
+    at: r.created_at,
+  });
+  return event.success
+    ? { ok: true, value: event.data }
+    : { ok: false, error: firstIssue(event.error, 'invalid event') };
+}

@@ -9,8 +9,9 @@
 import type { ContextMeter, ContextMeterCriterion, ContextQuestion } from '@continuum/contracts';
 import { ArrowUpRight } from 'lucide-react';
 import { useCallback, useState } from 'react';
-import { KnowledgeMap, knowledgeCopy } from '@/components/live/knowledge';
-import { Button } from '@/components/ui/button';
+import { knowledgeCopy } from '@/components/live/knowledge/copy';
+import { KnowledgeMap } from '@/components/live/knowledge/KnowledgeMap';
+
 import { Progress } from '@/components/ui/progress';
 import {
   Sheet,
@@ -19,10 +20,10 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Link } from '@/i18n/navigation';
 import { ApiError } from '@/lib/api/errors';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { type FactScope, useContextQuestions } from './api';
 import { useContextCopy, useContextLocale } from './copy';
 import { FactList } from './FactList';
@@ -131,25 +132,21 @@ function CompleteTab({ brandId, active }: { brandId: string; active: boolean }) 
 
   if (questions.isPending) {
     return (
-      <div className="flex flex-col gap-3" aria-busy="true">
-        <p className="text-sm text-muted-foreground">{copy.loading}</p>
-        <Skeleton className="h-28 w-full" />
-        <Skeleton className="h-28 w-full" />
-      </div>
+      <LiveLoading label={copy.loading} line={copy.loading}>
+        <LiveShimmer className="h-28 w-full" />
+        <LiveShimmer className="h-28 w-full" />
+      </LiveLoading>
     );
   }
   if (questions.isError) {
     const notEnabled =
       questions.error instanceof ApiError && questions.error.code === 'live_not_enabled';
     return (
-      <div className="flex flex-col items-start gap-2 py-6 text-sm">
-        <p className="text-muted-foreground">{notEnabled ? copy.notEnabled : copy.failed}</p>
-        {!notEnabled && (
-          <Button size="sm" variant="outline" onClick={() => void questions.refetch()}>
-            {copy.retry}
-          </Button>
-        )}
-      </div>
+      <LiveError
+        onRetry={notEnabled ? undefined : () => void questions.refetch()}
+        reason={notEnabled ? copy.notEnabled : copy.failed}
+        retryLabel={copy.retry}
+      />
     );
   }
 
@@ -169,10 +166,7 @@ function CompleteTab({ brandId, active }: { brandId: string; active: boolean }) 
         </p>
       )}
       {questions.data.questions.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center">
-          <p className="text-sm font-medium text-foreground">{copy.allAnswered}</p>
-          <p className="text-xs text-muted-foreground">{copy.allAnsweredBody}</p>
-        </div>
+        <LiveEmpty message={copy.allAnsweredBody} title={copy.allAnswered} />
       ) : (
         <OneQuestionAtATime
           brandId={brandId}

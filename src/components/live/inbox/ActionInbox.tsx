@@ -6,6 +6,9 @@
 // to the agent. Bulk approval runs each change on its own and says which ones failed. A role that
 // cannot approve reads the same inbox with no controls. F15 Recibos — every decided change with its
 // before and after, who decided it and when, the Session it came from, and Revert.
+//
+// Reading, a failed read and an empty tab are the shared Live states (states/): one look for the
+// same situation everywhere in Live.
 
 import type { LiveActionOutcome, LiveActionsView, LiveSessionRef } from '@continuum/contracts';
 import { InboxIcon } from 'lucide-react';
@@ -22,6 +25,8 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api/errors';
+import { useLiveErrorText } from '../errorCopy';
+import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { ActionCard, prelaunchTargetOfAction } from './ActionCard';
 import {
   useApproveAction,
@@ -47,11 +52,26 @@ export type ActionInboxProps = {
 
 const isNotEnabled = (error: unknown) => error instanceof ApiError && error.status === 403;
 
-function StateLine({ children, testId }: { children: React.ReactNode; testId?: string }) {
+/** Reading a tab: the shape of two cards, and the line that says what is being read. */
+function InboxLoading({ label }: { label: string }) {
   return (
-    <p className="py-6 text-center text-sm text-muted-foreground" data-testid={testId}>
-      {children}
-    </p>
+    <LiveLoading className="py-4" data-testid="inbox-loading" label={label} line={label}>
+      <LiveShimmer className="h-20" />
+      <LiveShimmer className="h-20" />
+    </LiveLoading>
+  );
+}
+
+/** A tab that could not be read: why, and a retry unless Live is not on for the brand. */
+function InboxError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const copy = useInboxCopy();
+  const off = isNotEnabled(error);
+  return (
+    <LiveError
+      data-testid="inbox-error"
+      reason={off ? copy.notEnabled : copy.failed}
+      {...(off ? {} : { onRetry, retryLabel: copy.retry })}
+    />
   );
 }
 
@@ -59,6 +79,7 @@ type Busy = { id: string; kind: 'approve' | 'reject' } | null;
 
 function PendingTab({ brandId, open }: { brandId: string; open: boolean }) {
   const copy = useInboxCopy();
+  const errorText = useLiveErrorText();
   const list = useInboxList(brandId, 'pending', open);
   const approve = useApproveAction(brandId);
   const reject = useRejectAction(brandId);
@@ -84,18 +105,8 @@ function PendingTab({ brandId, open }: { brandId: string; open: boolean }) {
     [data],
   );
 
-  if (list.isLoading) return <StateLine testId="inbox-loading">{copy.loading}</StateLine>;
-  if (list.error)
-    return (
-      <div className="py-6 text-center text-sm text-muted-foreground" data-testid="inbox-error">
-        <p>{isNotEnabled(list.error) ? copy.notEnabled : copy.failed}</p>
-        {isNotEnabled(list.error) ? null : (
-          <Button size="sm" variant="outline" className="mt-2" onClick={() => list.refetch()}>
-            {copy.retry}
-          </Button>
-        )}
-      </div>
-    );
+  if (list.isLoading) return <InboxLoading label={copy.loading} />;
+  if (list.error) return <InboxError error={list.error} onRetry={() => void list.refetch()} />;
   if (!data) return null;
 
   const record = (outcome: LiveActionOutcome) =>
@@ -116,7 +127,7 @@ function PendingTab({ brandId, open }: { brandId: string; open: boolean }) {
     } catch (error) {
       setProblems((held) => ({
         ...held,
-        [id]: error instanceof Error ? error.message : copy.failed,
+        [id]: errorText(error, copy.failed),
       }));
     } finally {
       setBusy(null);
@@ -227,7 +238,9 @@ function PendingTab({ brandId, open }: { brandId: string; open: boolean }) {
         </div>
       ) : null}
 
-      {groups.length === 0 ? <StateLine testId="inbox-empty">{copy.emptyPending}</StateLine> : null}
+      {groups.length === 0 ? (
+        <LiveEmpty data-testid="inbox-empty" icon={<InboxIcon />} message={copy.emptyPending} />
+      ) : null}
 
       {groups.map((group) => (
         <section
@@ -304,21 +317,23 @@ function ReceiptsTab({
   onReverted: () => void;
 }) {
   const copy = useInboxCopy();
+  const errorText = useLiveErrorText();
   const list = useInboxList(brandId, 'history', open);
   const revert = useRevertAction(brandId);
   const [reverting, setReverting] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
-  if (list.isLoading) return <StateLine testId="inbox-loading">{copy.loading}</StateLine>;
-  if (list.error)
-    return (
-      <StateLine testId="inbox-error">
-        {isNotEnabled(list.error) ? copy.notEnabled : copy.failed}
-      </StateLine>
-    );
+  if (list.isLoading) return <InboxLoading label={copy.loading} />;
+  if (list.error) return <InboxError error={list.error} onRetry={() => void list.refetch()} />;
   const data = list.data;
   if (!data || data.actions.length === 0)
-    return <StateLine testId="inbox-receipts-empty">{copy.emptyReceipts}</StateLine>;
+    return (
+      <LiveEmpty
+        data-testid="inbox-receipts-empty"
+        icon={<InboxIcon />}
+        message={copy.emptyReceipts}
+      />
+    );
 
   return (
     <div className="space-y-2">
@@ -343,7 +358,7 @@ function ReceiptsTab({
                 await revert.mutateAsync(action.id);
                 onReverted();
               } catch (error) {
-                setProblem(error instanceof Error ? error.message : copy.failed);
+                setProblem(errorText(error, copy.failed));
               } finally {
                 setReverting(null);
               }

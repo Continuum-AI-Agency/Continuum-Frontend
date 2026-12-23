@@ -10,10 +10,10 @@
 // Escape cancels).
 //
 // Geometry is read from the drawn chart, never re-derived: each threshold line carries its value
-// (`y`) and its pixel row (`y1`), and the plot's clip rectangle gives its bottom, which is 0 on a
-// chart whose values are all ≥ 0 (recharts' number axis starts at 0). Value and pixel are then
-// proportional, so a pixel row converts to a value with the line's own pair. A chart with negative
-// values has no such zero and offers no handle.
+// (`data-threshold-value`) and its row (`y1`), and the plot (forms/trend.tsx) names its top and
+// bottom (`data-plot-top`, `data-plot-bottom`); its value axis starts at 0 on a chart whose values
+// are all ≥ 0. Value and row are then proportional, so a row converts to a value with the line's
+// own pair. A chart with negative values has no such zero and offers no handle.
 
 import type { LiveLocalized, LiveThresholdMark, TimeseriesData } from '@continuum/contracts';
 import { GripHorizontal } from 'lucide-react';
@@ -35,7 +35,7 @@ import { TONE_STROKE } from '../archetypes/primitives';
 import { thresholdsInUnit } from '../archetypes/renderers/EventMarks';
 import { TimeseriesView } from '../archetypes/renderers/Timeseries';
 import type { ArchetypeViewProps } from '../archetypes/types';
-import { LIVE_RECIPE_CHAT_EVENT, type RecipeChatNote } from '../recipe/RecipeBar';
+import { LIVE_RECIPE_CHAT_EVENT, type RecipeChatNote } from '../recipe/chatNote';
 import { useDragThreshold } from './api';
 import { useMoneyCopy } from './copy';
 
@@ -53,8 +53,6 @@ export type ChartGeometry = {
   plotBottom: number;
   lines: DrawnLine[];
 };
-
-const THRESHOLD_DASH = '6 3';
 
 /** The value at an SVG row, from one drawn line and the plot's zero at the bottom. */
 export function valueAtRow(row: number, line: DrawnLine, plotBottom: number): number {
@@ -79,24 +77,23 @@ export function snapThreshold(value: number, step: number): number {
   return Math.max(step, Number(snapped.toFixed(6)));
 }
 
-/** Reads the drawn chart under `root`: null until recharts has laid it out. */
+/** Reads the drawn chart under `root`: null until the plot is drawn. */
 export function readChartGeometry(root: HTMLElement): ChartGeometry | null {
-  const svg = root.querySelector<SVGSVGElement>('svg.recharts-surface');
-  const clip = svg?.querySelector('clipPath rect');
-  if (!svg || !clip) return null;
-  const plotTop = Number(clip.getAttribute('y'));
-  const plotBottom = plotTop + Number(clip.getAttribute('height'));
+  const plot = root.querySelector<SVGGElement>('[data-testid="live-trend-plot"]');
+  const svg = plot?.ownerSVGElement;
+  if (!plot || !svg) return null;
+  const plotTop = Number(plot.getAttribute('data-plot-top'));
+  const plotBottom = Number(plot.getAttribute('data-plot-bottom'));
   if (!Number.isFinite(plotTop) || !(plotBottom > plotTop)) return null;
   const lines: DrawnLine[] = [];
-  for (const line of svg.querySelectorAll('line.recharts-reference-line-line')) {
-    if (line.getAttribute('stroke-dasharray') !== THRESHOLD_DASH) continue;
-    const value = Number(line.getAttribute('y'));
+  for (const line of plot.querySelectorAll('line[data-threshold-value]')) {
+    const value = Number(line.getAttribute('data-threshold-value'));
     const y = Number(line.getAttribute('y1'));
     if (Number.isFinite(value) && Number.isFinite(y)) lines.push({ value, y });
   }
   const svgBox = svg.getBoundingClientRect();
   const rootBox = root.getBoundingClientRect();
-  const height = Number(svg.getAttribute('height')) || svgBox.height;
+  const height = Number(svg.getAttribute('viewBox')?.split(' ')[3]) || svgBox.height;
   const scale = svgBox.height > 0 && height > 0 ? svgBox.height / height : 1;
   return { offsetTop: svgBox.top - rootBox.top, scale, plotTop, plotBottom, lines };
 }
@@ -144,13 +141,13 @@ export function ThresholdTimeseries({ module, data, size }: ArchetypeViewProps<'
   useEffect(() => {
     const node = root.current;
     if (!node || typeof MutationObserver === 'undefined') return;
-    // recharts lays the chart out after its container is measured: re-read when it does.
+    // The plot redraws when its slot is measured or resized: re-read when it does.
     const observer = new MutationObserver(() => measure());
     observer.observe(node, {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ['y1', 'height', 'width'],
+      attributeFilter: ['y1', 'viewBox', 'data-plot-bottom'],
     });
     window.addEventListener('resize', measure);
     return () => {

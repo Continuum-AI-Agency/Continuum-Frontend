@@ -256,7 +256,7 @@ export const STUDIO_NODE_REGISTRY = {
     category: 'video',
     provider: 'continuum',
     purpose:
-      'beat-cut montage — wire clips and stills (or Elements) into its `media-in` pool and ONE music bed into `audio-in`; it measures the bed\'s beat grid and cuts the footage on it at a pacing preset (steady, build, stutter, drop-hit), down to 0.05 s cuts. Renders a 1080×1920 master and registers the delivery copy',
+      "beat-cut montage — wire clips and stills (or Elements) into its `media-in` pool and ONE music bed into `audio-in`; it measures the bed's beat grid and cuts the footage on it at a pacing preset (steady, build, stutter, drop-hit), down to 0.05 s cuts. Renders a 1080×1920 master and registers the delivery copy",
     runnable: true,
     producesMedia: true,
     signatureFields: FAST_CUT_SIGNATURE_FIELDS,

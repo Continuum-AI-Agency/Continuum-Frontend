@@ -1420,3 +1420,13 @@ describe('recommendation basis and what-to-watch slots (PP-L4 ending/justificati
     expect(WHAT_TO_WATCH_BLOCK_ID).toBe('what_to_watch');
   });
 });
+
+describe('localized numeric precision', () => {
+  it('retains serialized array precision and ignores ISO dates', () => {
+    expect(numberTokensInText('[1,2.5]')).toEqual([
+      [{ value: 1, decimals: 0 }],
+      [{ value: 2.5, decimals: 1 }],
+    ]);
+    expect(numberTokensInText('2026-11-12')).toEqual([]);
+  });
+});

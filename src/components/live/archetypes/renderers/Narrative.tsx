@@ -3,12 +3,17 @@
 // narrative — Jaina's prose with the figures it cites listed beside it, so every number in the
 // sentences can be checked against the read that produced it. Paragraphs are a small Markdown
 // subset (bold, italic, code, links); anything else reads as plain text. A citation marker ("[2]")
-// that points at a listed figure draws as a superscript matching that figure's number. A small
+// that points at a listed figure draws as a superscript matching that figure's number. A cited
+// figure reads as its value with the reference after it ("1,240¹"): a marker standing alone where
+// the value belongs ("reached [1] this month") is given the figure's value, so a sentence never
+// reads as a bare footnote number (the brief, now/BriefHeadline, follows the same rule). A small
 // module shows the first paragraph and lets the reader open the rest.
 
+import type { LiveFigure } from '@continuum/contracts';
 import { Quote } from 'lucide-react';
 import { Fragment, type ReactNode, useState } from 'react';
-import { useArchetypeCopy } from '../copy';
+import { type ArchetypeLocale, useArchetypeCopy, useArchetypeLocale } from '../copy';
+import { formatFigureValue } from '../format';
 import { ArchetypeRoot, Caption, DeltaChip, FigureValue } from '../primitives';
 import type { ArchetypeViewProps } from '../types';
 
@@ -27,6 +32,24 @@ export function citesFigures(paragraphs: readonly string[], figureCount: number)
     })
   );
 }
+
+/** A marker with no value written before it: at the start, or after a space or punctuation. */
+const BARE_MARKER = /(?<![\p{L}\p{N}%×)\]])\[(\d{1,2})\](?!\()/gu;
+
+/** Each bare marker given its figure's value before it, so the reference follows a number. */
+export function withCitedValues(
+  text: string,
+  figures: readonly LiveFigure[],
+  locale: ArchetypeLocale,
+): string {
+  return text.replace(BARE_MARKER, (marker, n: string) => {
+    const figure = figures[Number(n) - 1];
+    return figure ? `${formatFigureValue(figure, locale)}${marker}` : marker;
+  });
+}
+
+/** The text with its citation markers taken out (a title line carries no footnotes). */
+export const withoutCitationMarkers = (text: string) => text.replace(/\[\d{1,2}\]/g, '').trim();
 
 /** A paragraph's inline Markdown as React nodes; unknown syntax stays text. */
 export function renderInline(text: string, citations = false): ReactNode[] {
@@ -76,15 +99,20 @@ export function renderInline(text: string, citations = false): ReactNode[] {
 
 export function NarrativeView({ data, size }: ArchetypeViewProps<'narrative'>) {
   const copy = useArchetypeCopy();
+  const locale = useArchetypeLocale();
   const [open, setOpen] = useState(false);
   const clamp = size === 'S' || (size === 'M' && data.paragraphs.length > 2);
-  const paragraphs = clamp && !open ? data.paragraphs.slice(0, 1) : data.paragraphs;
   const figures = data.figures ?? [];
   const cited = citesFigures(data.paragraphs, figures.length);
+  const valued = (text: string) => (cited ? withCitedValues(text, figures, locale) : text);
+  const shown = clamp && !open ? data.paragraphs.slice(0, 1) : data.paragraphs;
+  const paragraphs = shown.map(valued);
+  const headline =
+    data.headline && cited ? withoutCitationMarkers(valued(data.headline)) : data.headline;
   return (
     <ArchetypeRoot archetype="narrative" size={size}>
-      {data.headline ? (
-        <p className="font-semibold leading-snug @md/archetype:text-base">{data.headline}</p>
+      {headline ? (
+        <p className="font-semibold leading-snug @md/archetype:text-base">{headline}</p>
       ) : null}
       <div className="flex min-w-0 flex-col gap-2 leading-relaxed @2xl/archetype:max-w-prose">
         {paragraphs.map((paragraph, index) => (

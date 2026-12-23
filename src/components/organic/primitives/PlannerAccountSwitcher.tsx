@@ -50,7 +50,7 @@ export function PlannerAccountSwitcher() {
             accounts={options}
             selectedAccountId={current?.id ?? null}
             onSelect={(accountId) => saveDefault(platform, accountId)}
-            groupLabel={`New ${label} posts go to`}
+            groupLabel={uiText('new_posts_go_to_b0c29dc', { platform: label })}
             trigger={
               <Button
                 variant="outline"

@@ -1,5 +1,7 @@
 // The Live pages own their scroll (as the Home did): the app shell gives each a fixed-height
 // content box. Plain constants, importable from server and client components alike.
+import type { LiveBackdrop } from '../backdrop/liveBackdrop';
+
 export const LIVE_PAGE_FRAME =
   'h-[var(--app-content-h)] min-h-[var(--workspace-min-height,600px)] w-full min-w-0 overflow-y-auto overscroll-contain bg-background';
 export const LIVE_PAGE_INNER = 'mx-auto w-full max-w-[1680px] px-[var(--card-pad)] pt-5';
@@ -9,6 +11,33 @@ export const LIVE_PAGE_INNER = 'mx-auto w-full max-w-[1680px] px-[var(--card-pad
  */
 export const LIVE_STAGE_FRAME =
   'h-[var(--app-content-h)] min-h-[var(--workspace-min-height,600px)] w-full min-w-0 overflow-y-auto overscroll-contain bg-background md:overflow-hidden';
-/** The demo's dotted canvas (`--dot`): a 20px grid of primary-tinted dots. */
-export const LIVE_CANVAS_DOTS =
-  'bg-[radial-gradient(color-mix(in_oklab,var(--color-primary)_13%,transparent)_1px,transparent_1.3px)] bg-[length:20px_20px]';
+/**
+ * The Live canvas backdrop, one of four the person picks in the header "⋯" menu
+ * (backdrop/liveBackdrop.ts). It is a layer of its own behind the canvas content: the host
+ * isolates a stacking context so the layer sits above the canvas colour and below everything else.
+ * Each backdrop's classes key on the layer's `data-live-backdrop`, so the boot script can switch
+ * it before first paint without React. Grain and stars are static tiles from
+ * scripts/live/backdrop-assets.mjs used as masks, painted in a token colour; a mask image is only
+ * fetched when its backdrop is the chosen one.
+ */
+export const LIVE_CANVAS_BACKDROP_HOST = 'isolate';
+export const LIVE_BACKDROP_CLASSES: Readonly<Record<LiveBackdrop, string>> = {
+  /** Liso: the canvas colour alone. */
+  plain: '',
+  /** Puntos finos: a 28px grid of 0.8px violet dots at 9%. */
+  dots: 'data-[live-backdrop=dots]:bg-[radial-gradient(color-mix(in_oklab,var(--live-primary)_9%,transparent)_0.8px,transparent_1.1px)] data-[live-backdrop=dots]:bg-[length:28px_28px]',
+  /** Grano fino: an almost invisible ink grain. */
+  grain:
+    'data-[live-backdrop=grain]:bg-[var(--live-ink)] data-[live-backdrop=grain]:[mask-image:url(/live/backdrop/grain.svg)] data-[live-backdrop=grain]:[mask-size:110px_110px] data-[live-backdrop=grain]:opacity-[0.05] dark:data-[live-backdrop=grain]:opacity-[0.035]',
+  /**
+   * Estrellas: violet stardust and sparkles (1180px tile, ::before) over sparse constellations
+   * (1630px tile, ::after); two sizes so no grid ever shows. The tiles carry the light-theme
+   * strength; dark paints them through a thinner violet (1/1.7 and 1/2, the tiles' boosts).
+   */
+  stars:
+    "data-[live-backdrop=stars]:before:absolute data-[live-backdrop=stars]:before:inset-0 data-[live-backdrop=stars]:before:content-[''] data-[live-backdrop=stars]:before:bg-[var(--live-primary)] data-[live-backdrop=stars]:before:[mask-image:url(/live/backdrop/stardust.svg)] data-[live-backdrop=stars]:before:[mask-size:1180px_1180px] dark:data-[live-backdrop=stars]:before:bg-[color-mix(in_oklab,var(--live-primary)_59%,transparent)] data-[live-backdrop=stars]:after:absolute data-[live-backdrop=stars]:after:inset-0 data-[live-backdrop=stars]:after:content-[''] data-[live-backdrop=stars]:after:bg-[var(--live-primary)] data-[live-backdrop=stars]:after:[mask-image:url(/live/backdrop/constellations.svg)] data-[live-backdrop=stars]:after:[mask-size:1630px_1630px] dark:data-[live-backdrop=stars]:after:bg-[color-mix(in_oklab,var(--live-primary)_50%,transparent)]",
+};
+export const LIVE_BACKDROP_LAYER = [
+  'pointer-events-none absolute inset-0 -z-10',
+  ...Object.values(LIVE_BACKDROP_CLASSES),
+].join(' ');

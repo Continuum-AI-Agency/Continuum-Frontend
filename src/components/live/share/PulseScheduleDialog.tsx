@@ -162,7 +162,8 @@ export function PulseScheduleDialog({
               value={cadence}
               onValueChange={(value) => {
                 const next: string = value;
-                if (next === 'weekly' || next === 'biweekly' || next === 'monthly') setCadence(next);
+                if (next === 'weekly' || next === 'biweekly' || next === 'monthly')
+                  setCadence(next);
               }}
             >
               <ToggleGroupItem value="weekly">{copy.pulseWeekly}</ToggleGroupItem>
@@ -247,7 +248,7 @@ export function PulseScheduleDialog({
               id={ids.emails}
               value={emails}
               onChange={(event) => setEmails(event.target.value)}
-              placeholder="cliente@empresa.com"
+              placeholder={copy.pulseExternalPlaceholder}
             />
             <p className="text-[11px] text-muted-foreground">{copy.pulseExternalHint}</p>
           </div>
