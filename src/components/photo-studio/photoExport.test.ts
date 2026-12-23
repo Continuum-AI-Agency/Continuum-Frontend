@@ -4,7 +4,7 @@ import * as assetUpload from '@/lib/library/uploadMediaAsset';
 import * as versionUpload from '@/lib/library/versions';
 import * as libraryContext from '@/StudioCanvas/library/libraryContextStore';
 import { encodePhoto, savePhotoToLibrary, UnsupportedFormatError } from './photoExport';
-import { ASSET, BRAND, photoProject, VERSION } from './photoTestSupport';
+import { ASSET, BRAND, photoProject, VERSION } from './photoTestSupport.testing';
 
 const OUTPUT_ASSET = '44444444-4444-4444-8444-444444444444';
 const FIRST = '55555555-5555-4555-8555-555555555555';

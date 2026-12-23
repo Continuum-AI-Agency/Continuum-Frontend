@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { PhotoProjectError } from '@/lib/api/photoProjects.client';
 import type { PhotoProject } from './photoProject';
 import { createPhotoSaveQueue, type PhotoSaveChange, type PhotoSaveState } from './photoSaveQueue';
-import { photoProject } from './photoTestSupport';
+import { photoProject } from './photoTestSupport.testing';
 
 function setup() {
   const calls: {

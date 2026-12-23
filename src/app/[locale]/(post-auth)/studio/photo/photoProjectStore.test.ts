@@ -9,7 +9,7 @@ import {
   photoRow,
   photoSource,
   VERSION,
-} from '@/components/photo-studio/photoTestSupport';
+} from '@/components/photo-studio/photoTestSupport.testing';
 import {
   createPhotoProject,
   loadPhotoProject,

@@ -6,7 +6,7 @@ import * as layerAssets from '@/StudioCanvas/utils/layers/layerAssets';
 import { PhotoProjectWorkspace } from './PhotoProjectWorkspace';
 import * as photoExport from './photoExport';
 import type { PhotoProject } from './photoProject';
-import { BRAND, PROJECT, photoProject, renderPhotoUi } from './photoTestSupport';
+import { BRAND, PROJECT, photoProject, renderPhotoUi } from './photoTestSupport.testing';
 
 const OUTPUT = {
   assetId: '44444444-4444-4444-8444-444444444444',

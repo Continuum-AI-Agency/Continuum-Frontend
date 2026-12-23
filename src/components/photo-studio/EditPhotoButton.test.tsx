@@ -14,7 +14,7 @@ import {
   PROJECT,
   renderPhotoUi,
   VERSION,
-} from './photoTestSupport';
+} from './photoTestSupport.testing';
 
 const push = mock((_href: string) => undefined);
 const router = spyOn(navigation, 'useRouter').mockReturnValue({ push } as unknown as ReturnType<

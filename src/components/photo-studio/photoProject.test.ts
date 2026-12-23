@@ -7,7 +7,7 @@ import {
   sameContent,
   updatedPhotoWorkflow,
 } from './photoProject';
-import { ASSET, PATH, photoProject, photoRow, VERSION } from './photoTestSupport';
+import { ASSET, PATH, photoProject, photoRow, VERSION } from './photoTestSupport.testing';
 
 const OUTPUT = {
   assetId: '44444444-4444-4444-8444-444444444444',
