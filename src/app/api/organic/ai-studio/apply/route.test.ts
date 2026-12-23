@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { attachStoredOrganicCreativeRequestSchema } from '@continuum/contracts';
 
 mock.module('@/lib/supabase/server', () => ({
   createSupabaseServerClient: (...args: unknown[]) =>
@@ -28,19 +31,10 @@ mock.module('@/lib/api/http.server', () => ({
   request: async () => undefined,
 }));
 
-mock.module('@/lib/supabase/admin', () => ({
-  createSupabaseAdminClient: (...args: unknown[]) =>
-    (
-      globalThis as { __testCreateSupabaseAdminClient?: (...params: unknown[]) => unknown }
-    ).__testCreateSupabaseAdminClient?.(...args),
-}));
-
 import { ApiError } from '@/lib/api/errors';
 import { POST } from './route';
 
 const BRAND_ID = '33333333-3333-4333-8333-333333333333';
-const REGISTERED_ASSET_ID = '55555555-5555-4555-8555-555555555555';
-const REGISTERED_VERSION_ID = '66666666-6666-4666-8666-666666666666';
 const DRAFT_UPDATED_AT = '2026-09-09T11:59:00.000Z';
 
 function applyRequest(overrides: Record<string, unknown> = {}): Request {
@@ -69,56 +63,33 @@ function applyRequest(overrides: Record<string, unknown> = {}): Request {
   });
 }
 
-/** A signed-in user with brand access, a working bucket, and a registrable library. */
-function seedApplyClients(): void {
-  (
-    globalThis as { __testCreateSupabaseAdminClient?: (...params: unknown[]) => unknown }
-  ).__testCreateSupabaseAdminClient = () => ({
-    schema: (schema: string) => ({
-      rpc: async () => ({
-        data: {
-          assetId: REGISTERED_ASSET_ID,
-          versionId: REGISTERED_VERSION_ID,
-          lineageCount: 0,
-          status: 'created',
-        },
-        error: null,
-      }),
-      from: (table: string) => {
-        const query = {
-          select: () => query,
-          eq: () => query,
-          is: () => query,
-          single: async () =>
-            schema === 'organic' && table === 'organic_calendar_drafts'
-              ? { data: { updated_at: DRAFT_UPDATED_AT }, error: null }
-              : { data: { id: 'asset-1' }, error: null },
-        };
-        return query;
-      },
-    }),
-  });
+const uploadMock = mock(async () => ({ error: null }));
+const signMock = mock(async () => ({
+  data: { signedUrl: 'https://signed.example.com/file.png' },
+  error: null,
+}));
 
+/** A signed-in brand member. Everything the route reads goes through this one client. */
+function seedApplyClient(): void {
+  const query = {
+    select: () => query,
+    eq: () => query,
+    is: () => query,
+    single: async () => ({ data: { updated_at: DRAFT_UPDATED_AT }, error: null }),
+  };
   (
     globalThis as { __testCreateSupabaseServerClient?: (...params: unknown[]) => unknown }
-  ).__testCreateSupabaseServerClient = mock().mockResolvedValue({
-    auth: { getClaims: mock().mockResolvedValue({ data: { claims: { sub: 'user-1' } }, error: null }) },
-    schema: mock().mockReturnValue({ rpc: mock().mockResolvedValue({ data: true, error: null }) }),
-    storage: {
-      from: mock().mockReturnValue({
-        upload: mock().mockResolvedValue({ error: null }),
-        createSignedUrl: mock().mockResolvedValue({
-          data: { signedUrl: 'https://signed.example.com/file.png' },
-          error: null,
-        }),
-      }),
-    },
+  ).__testCreateSupabaseServerClient = async () => ({
+    auth: { getClaims: async () => ({ data: { claims: { sub: 'user-1' } }, error: null }) },
+    schema: () => ({ rpc: async () => ({ data: true, error: null }), from: () => query }),
+    storage: { from: () => ({ upload: uploadMock, createSignedUrl: signMock }) },
   });
 }
 
 describe('POST /api/organic/ai-studio/apply', () => {
   beforeEach(() => {
-    mock.restore();
+    uploadMock.mockClear();
+    signMock.mockClear();
     funnelCalls.length = 0;
     funnelError = null;
   });
@@ -129,11 +100,6 @@ describe('POST /api/organic/ai-studio/apply', () => {
         __testCreateSupabaseServerClient?: (...params: unknown[]) => unknown;
       }
     ).__testCreateSupabaseServerClient = undefined;
-    (
-      globalThis as {
-        __testCreateSupabaseAdminClient?: (...params: unknown[]) => unknown;
-      }
-    ).__testCreateSupabaseAdminClient = undefined;
   });
 
   it('returns 400 for invalid payload', async () => {
@@ -148,124 +114,44 @@ describe('POST /api/organic/ai-studio/apply', () => {
     expect(response.status).toBe(400);
   });
 
-  it('persists assets and returns normalized apply payload', async () => {
-    const uploadMock = mock().mockResolvedValue({ error: null });
-    const createSignedUrlMock = mock().mockResolvedValue({
-      data: { signedUrl: 'https://signed.example.com/file.png' },
-      error: null,
-    });
-    const rpcMock = mock().mockResolvedValue({ data: true, error: null });
-    const getClaimsMock = mock().mockResolvedValue({ data: { claims: { sub: 'user-1' } }, error: null });
-    // Registration now goes through media.library_execute_operation, so what this
-    // captures is the Creative Operations payload rather than a raw assets row.
-    const registerOperations: Array<Record<string, unknown>> = [];
-
-    (
-      globalThis as {
-        __testCreateSupabaseAdminClient?: (...params: unknown[]) => unknown;
-      }
-    ).__testCreateSupabaseAdminClient = () => ({
-      schema: (schema: string) => ({
-        rpc: async (_action: string, args: { p_payload: Record<string, unknown> }) => {
-          registerOperations.push(args.p_payload);
-          return {
-            data: {
-              assetId: '55555555-5555-4555-8555-555555555555',
-              versionId: '66666666-6666-4666-8666-666666666666',
-              lineageCount: 0,
-              status: 'created',
-            },
-            error: null,
-          };
-        },
-        from: (table: string) => {
-          let action: 'select' | 'insert' | 'update' = 'select';
-          const query = {
-            select: () => query,
-            insert: (row: Record<string, unknown>) => {
-              action = 'insert';
-              insertedMediaRows.push(row);
-              return query;
-            },
-            update: () => {
-              action = 'update';
-              return query;
-            },
-            eq: () => query,
-            is: () => query,
-            single: async () =>
-              schema === 'organic' && table === 'organic_calendar_drafts'
-                ? { data: { updated_at: '2026-09-09T11:59:00.000Z' }, error: null }
-                : { data: { id: 'asset-1' }, error: null },
-            then: (resolve: (value: { data?: unknown; error: null }) => unknown) =>
-              Promise.resolve(
-                action === 'insert' || action === 'update'
-                  ? { data: null, error: null }
-                  : { data: [], error: null },
-              ).then(resolve),
-          };
-          return query;
-        },
-      }),
-    });
-
-    (
-      globalThis as {
-        __testCreateSupabaseServerClient?: (...params: unknown[]) => unknown;
-      }
-    ).__testCreateSupabaseServerClient = mock().mockResolvedValue({
-      auth: { getClaims: getClaimsMock },
-      schema: mock().mockReturnValue({ rpc: rpcMock }),
-      storage: {
-        from: mock().mockReturnValue({
-          upload: uploadMock,
-          createSignedUrl: createSignedUrlMock,
-        }),
-      },
-    });
-
+  it('stores the creative and hands its coordinates to the Backend', async () => {
+    seedApplyClient();
     const response = await POST(applyRequest());
 
     expect(response.status).toBe(200);
     expect(uploadMock).toHaveBeenCalledTimes(1);
-    expect(createSignedUrlMock).toHaveBeenCalledTimes(1);
-    // Registration reached Creative Operations with the real byte count, and did so
-    // as a register_generated_asset operation rather than a direct table write.
-    expect(registerOperations).toHaveLength(1);
-    expect(registerOperations[0]?.action).toBe('register_generated_asset');
-    expect(registerOperations[0]?.sizeBytes).toBe(68);
-    expect(registerOperations[0]?.actor).toBe('user-1');
-    expect(registerOperations[0]?.idempotencyKey).toMatch(/^generated:[0-9a-f]{64}$/);
     const payload = await response.json();
     expect(payload.schemaVersion).toBe('planner_ai_apply_v1');
     expect(payload.assets[0].storageUrl).toBe('https://signed.example.com/file.png');
 
-    // The load-bearing assertion: the durable write went through the planner funnel,
-    // carrying the CAS token the route had just read and the LIBRARY ids the funnel
-    // needs. A raw UPDATE here is the bug this route was rewritten to remove.
+    // The durable write is the Backend's: it registers the asset and compares updated_at.
     expect(funnelCalls).toHaveLength(1);
-    expect(funnelCalls[0]?.path).toBe('/api/ai-studio/publishing/organic/drafts/draft-1/creative');
-    expect(funnelCalls[0]?.method).toBe('POST');
-    expect(funnelCalls[0]?.body).toEqual({
-      brandId: '33333333-3333-4333-8333-333333333333',
-      expectedUpdatedAt: '2026-09-09T11:59:00.000Z',
-      format: 'image',
-      assets: [
-        {
-          assetId: '55555555-5555-4555-8555-555555555555',
-          versionId: '66666666-6666-4666-8666-666666666666',
-          kind: 'image',
-          order: 0,
-        },
-      ],
+    expect(funnelCalls[0]?.path).toBe(
+      '/api/ai-studio/publishing/organic/drafts/draft-1/stored-creative',
+    );
+    const body = attachStoredOrganicCreativeRequestSchema.parse(funnelCalls[0]?.body);
+    expect(body).toMatchObject({ brandId: BRAND_ID, expectedUpdatedAt: DRAFT_UPDATED_AT });
+    expect(body.creatives).toHaveLength(1);
+    expect(body.creatives[0]).toMatchObject({
+      kind: 'image',
+      mimeType: 'image/png',
+      sizeBytes: 68,
     });
+    expect(body.creatives[0]?.storagePath).toStartWith(`${BRAND_ID}/organic-planner/draft-1/`);
+  });
+
+  // Production had this route down for every client: Vercel holds no service key, by design.
+  it('never reaches for the service-role key', () => {
+    const source = readFileSync(join(import.meta.dir, 'route.ts'), 'utf8');
+    expect(source).not.toContain('@/lib/supabase/admin');
+    expect(source).not.toContain('SUPABASE_SERVICE_ROLE_KEY');
   });
 
   // A concurrent writer beat this apply to the row. That is the whole point of taking a
   // CAS token, and the user has to be told — the old raw UPDATE reported 200 and quietly
   // overwrote whatever had landed in between.
   it('passes the funnel refusal through instead of reporting a write that lost', async () => {
-    seedApplyClients();
+    seedApplyClient();
     funnelError = new ApiError(
       'The planner refused this write (rejected); re-read the draft and try again.',
       409,
@@ -280,14 +166,14 @@ describe('POST /api/organic/ai-studio/apply', () => {
   });
 
   it('rejects a stale handoff before uploading an asset', async () => {
-    seedApplyClients();
+    seedApplyClient();
     const response = await POST(applyRequest({ expectedUpdatedAt: '2026-09-08T00:00:00.000Z' }));
     expect(response.status).toBe(409);
     expect(funnelCalls).toHaveLength(0);
   });
 
   it('refuses an arbitrary URL before the server fetches it', async () => {
-    seedApplyClients();
+    seedApplyClient();
     const originalFetch = global.fetch;
     const unsafeFetch = mock(async () => new Response('private'));
     global.fetch = unsafeFetch as unknown as typeof fetch;
@@ -312,7 +198,7 @@ describe('POST /api/organic/ai-studio/apply', () => {
   });
 
   it('refuses a storage URL from another brand and bounds allowed downloads', async () => {
-    seedApplyClients();
+    seedApplyClient();
     const originalUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const originalFetch = global.fetch;
     const sourceFetch = mock(
@@ -361,7 +247,7 @@ describe('POST /api/organic/ai-studio/apply', () => {
   });
 
   it('reports a format the assets would change as 422, not as success', async () => {
-    seedApplyClients();
+    seedApplyClient();
     funnelError = new ApiError(
       'draft already carries image creative',
       422,
