@@ -7,7 +7,7 @@ import { createCalendarStoreStub } from '@/lib/organic/testing/calendarStoreStub
 import esOrganic from '../../../../messages/organic/es.json';
 
 const showMock = vi.fn();
-const updateDraftMock = vi.fn();
+const updateDraftMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/auth/getBrowserAccessToken', () => ({
   getBrowserAccessToken: async () => 'test-token',
