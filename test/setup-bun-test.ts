@@ -8,34 +8,10 @@
 // to get any test to run at all.
 //
 // Keep in sync with root `test/setup-bun-test.ts`; the root file is the source.
-import { setSystemTime, vi } from 'bun:test';
 
-type EnvSnapshot = Record<string, string | undefined>;
-type GlobalSnapshot = Record<PropertyKey, PropertyDescriptor | undefined>;
-
-type BunTestCompat = typeof vi & {
-  advanceTimersByTime?: (ms: number) => void;
-  advanceTimersByTimeAsync?: (ms: number) => Promise<void>;
-  hoisted?: <T>(factory: () => T) => T;
-  importActual?: <T>(specifier: string) => Promise<T>;
-  importMock?: <T>(specifier: string) => Promise<T>;
-  mocked?: <T>(item: T) => T;
-  resetModules?: () => void;
-  runAllTimers?: () => void;
-  runAllTimersAsync?: () => Promise<void>;
-  runOnlyPendingTimers?: () => void;
-  runOnlyPendingTimersAsync?: () => Promise<void>;
-  setSystemTime?: typeof setSystemTime;
-  stubGlobal?: (key: string, value: unknown) => void;
-  stubEnv?: (key: string, value: string) => void;
-  unstubAllGlobals?: () => void;
-  unstubAllEnvs?: () => void;
-};
-
-const compat = vi as BunTestCompat;
-const originalMock = compat.mock.bind(compat);
-const envSnapshot: EnvSnapshot = {};
-const globalSnapshot: GlobalSnapshot = {};
+// Preloaded by every bunfig.toml in the monorepo. Bun 1.5 implements the Vitest surface
+// natively (vi.hoisted, importOriginal, the async fake timers, stubEnv/stubGlobal), so this
+// file no longer patches `vi`: it only keeps unit tests away from shared infrastructure.
 
 // ---------------------------------------------------------------------------
 // Hermetic unit tests
@@ -54,6 +30,15 @@ const globalSnapshot: GlobalSnapshot = {};
 const SHARED_INFRA_ENV = [
   'APP_CACHE_REDIS_URL',
   'APP_CACHE_REDIS_TOKEN',
+  'APP_CACHE_REDIS_TCP_URL',
+  'CHAT_CACHE_REDIS_URL',
+  // Jaina's cross-run tool cache (core/upstashRedis.ts). A spec that drove the real
+  // get_key_metrics body from Continuum-Backend/ (where bun auto-loads .env) wrote its
+  // stub row into the shared cache on its first run and read it back on every later one,
+  // so the mocked SDK client was never called again — green from the root, red from
+  // the Backend directory, for a product that had not changed.
+  'JAINA_REDIS_REST_URL',
+  'JAINA_REDIS_REST_TOKEN',
   'MCP_REDIS_URL',
   'MCP_REDIS_TOKEN',
   'UPSTASH_REDIS_REST_URL',
@@ -86,114 +71,3 @@ if (process.env.ALLOW_TEST_NETWORK_CACHE !== '1') {
 // The watchdog therefore lives OUTSIDE the process: scripts/test-isolated.mjs
 // (`bun run test:mcp`) runs one bun process per spec file and SIGKILLs a hung one,
 // reporting it as TIMEOUT. That is the only layer whose clock a spec cannot freeze.
-
-compat.mock = ((specifier: string, factory?: unknown) => {
-  if (typeof factory !== 'function') {
-    return originalMock(specifier, factory as never);
-  }
-
-  const importOriginal = async <T>() => import(specifier) as Promise<T>;
-  return originalMock(specifier, () =>
-    (factory as (importOriginal: typeof importOriginal) => unknown)(importOriginal),
-  );
-}) as typeof vi.mock;
-
-compat.hoisted ??= <T>(factory: () => T): T => factory();
-compat.importActual ??= async <T>(specifier: string): Promise<T> => import(specifier) as Promise<T>;
-compat.importMock ??= async <T>(specifier: string): Promise<T> => import(specifier) as Promise<T>;
-// vitest's vi.mocked is a type-level helper that returns its argument unchanged at
-// runtime; the value is already a Bun mock (created via vi.fn / vi.mock), so identity
-// passthrough exposes the .mockImplementation/.mockResolvedValue methods callers use.
-compat.mocked ??= <T>(item: T): T => item;
-compat.resetModules ??= () => {
-  // Bun does not currently expose a module-cache reset hook.
-};
-compat.setSystemTime ??= setSystemTime;
-// Bun (through 1.3.x) implements the SYNCHRONOUS fake-timer API — useFakeTimers,
-// advanceTimersByTime, runOnlyPendingTimers, runAllTimers — but none of the async
-// variants. Build those on the natives: advance the FAKE clock, then let the promise
-// chains the fired callbacks started settle.
-//
-// Never await a real setTimeout here. useFakeTimers() replaces setTimeout, so a
-// fallback that sleeps on it deadlocks the moment a test fakes the clock — the whole
-// file hangs before a single test reports.
-//
-// Where no native exists, fail loudly: a silent no-op makes TTL/expiry tests pass
-// without ever advancing the clock.
-const failLoudTimerShim = (name: string) => () => {
-  throw new Error(
-    `vi.${name} is not implemented by this Bun version and the compat shim refuses to fake it; ` +
-      'restructure the test with vi.setSystemTime or upgrade Bun',
-  );
-};
-
-// A timer callback may await (a mocked fetch, a Redis get). Draining a bounded number
-// of microtask turns lets those chains resolve before the assertion runs.
-const MICROTASK_DRAIN_TURNS = 16;
-const drainMicrotasks = async (): Promise<void> => {
-  for (let turn = 0; turn < MICROTASK_DRAIN_TURNS; turn += 1) {
-    await Promise.resolve();
-  }
-};
-
-compat.advanceTimersByTime ??= failLoudTimerShim('advanceTimersByTime');
-compat.runAllTimers ??= failLoudTimerShim('runAllTimers');
-compat.runOnlyPendingTimers ??= failLoudTimerShim('runOnlyPendingTimers');
-
-// Drain BEFORE advancing as well as after. The code under test is usually async, so
-// its setTimeout may not be armed yet at the moment the test advances the clock —
-// advancing first would step over a timer that gets scheduled a microtask later and
-// then never fires. This is what vitest's async timer helpers do, and what makes them
-// usable against real async code.
-compat.advanceTimersByTimeAsync ??= async (ms: number) => {
-  await drainMicrotasks();
-  compat.advanceTimersByTime?.(ms);
-  await drainMicrotasks();
-};
-compat.runAllTimersAsync ??= async () => {
-  await drainMicrotasks();
-  compat.runAllTimers?.();
-  await drainMicrotasks();
-};
-compat.runOnlyPendingTimersAsync ??= async () => {
-  await drainMicrotasks();
-  compat.runOnlyPendingTimers?.();
-  await drainMicrotasks();
-};
-compat.stubGlobal ??= (key: string, value: unknown) => {
-  if (!(key in globalSnapshot)) {
-    globalSnapshot[key] = Object.getOwnPropertyDescriptor(globalThis, key);
-  }
-  Object.defineProperty(globalThis, key, {
-    configurable: true,
-    writable: true,
-    value,
-  });
-};
-compat.unstubAllGlobals ??= () => {
-  for (const key of Reflect.ownKeys(globalSnapshot)) {
-    const descriptor = globalSnapshot[key];
-    if (descriptor) {
-      Object.defineProperty(globalThis, key, descriptor);
-    } else {
-      delete (globalThis as Record<PropertyKey, unknown>)[key];
-    }
-    delete globalSnapshot[key];
-  }
-};
-compat.stubEnv ??= (key: string, value: string) => {
-  if (!(key in envSnapshot)) {
-    envSnapshot[key] = process.env[key];
-  }
-  process.env[key] = value;
-};
-compat.unstubAllEnvs ??= () => {
-  for (const [key, value] of Object.entries(envSnapshot)) {
-    if (value === undefined) {
-      delete process.env[key];
-    } else {
-      process.env[key] = value;
-    }
-    delete envSnapshot[key];
-  }
-};
