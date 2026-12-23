@@ -1,92 +1,23 @@
-import { claimsIdentityOf } from '@/lib/auth/claims';
 import {
   attachOrganicCanvasCreativeResponseSchema,
-  type CanvasPublishingAsset,
-  type CanvasPublishingFormat,
-  registerGeneratedAssetResponseSchema,
+  type StoredOrganicCreative,
 } from '@continuum/contracts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
-
 import { ApiError } from '@/lib/api/errors';
 import { httpServer } from '@/lib/api/http.server';
+import { claimsIdentityOf } from '@/lib/auth/claims';
 import { getCreativeAssetsBucket, resolveStoragePath } from '@/lib/creative-assets/config';
 import {
   plannerAiStudioApplyRequestSchema,
   plannerAiStudioApplyResponseSchema,
 } from '@/lib/organic/ai-studio-bridge';
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { type AppliedMediaAssetInput, buildApplyRegisterOperation } from './registerOperation';
 
 const SIGNED_URL_TTL_SECONDS = 60 * 60 * 24 * 7;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 const SOURCE_TIMEOUT_MS = 15_000;
-// Register a generated creative as a durable media.assets row so it is
-// searchable by the Organic agent in future sessions.
-//
-// Goes through Creative Operations rather than inserting the row directly: the RPC
-// mints the asset head, its version and lineage edges in one transaction, dedupes on
-// the idempotency key, and hands back the id — so the old `created_at desc limit 1`
-// re-read of the row we had just written, and its race, are gone.
-async function registerAiCreativeAsMediaAsset(
-  params: AppliedMediaAssetInput,
-): Promise<{ assetId: string; versionId: string } | null> {
-  const admin = createSupabaseAdminClient();
-
-  // "media" schema is not in generated types yet; cast to untyped base client.
-  const mediaAdmin = (admin as unknown as SupabaseClient).schema('media');
-  const operation = buildApplyRegisterOperation(params);
-
-  const { data, error } = await mediaAdmin.rpc('library_execute_operation', {
-    p_action: operation.action,
-    p_payload: { ...operation, actor: params.userId },
-  });
-
-  const parsed = registerGeneratedAssetResponseSchema.safeParse(data);
-  if (error || !parsed.success) {
-    // Non-fatal to the apply itself — the creative is already stored and already on
-    // the draft. Logged with the full storage coordinates plus the idempotency key so
-    // the object can be registered after the fact instead of being stranded.
-    console.error('[apply] media asset registration failed', {
-      brandId: params.brandProfileId,
-      bucket: params.bucket,
-      storagePath: params.storagePath,
-      fileName: params.fileName,
-      mimeType: params.mimeType,
-      kind: params.kind,
-      idempotencyKey: operation.idempotencyKey,
-      error: error?.message ?? parsed.error?.message,
-    });
-    return null;
-  }
-
-  // Enqueue vision analysis. Tier-gated inside the edge function itself.
-  const assetId = parsed.data.assetId;
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !serviceKey) return { assetId, versionId: parsed.data.versionId };
-  fetch(`${supabaseUrl}/functions/v1/analyze_media`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${serviceKey}`,
-    },
-    body: JSON.stringify({
-      brandId: params.brandProfileId,
-      assetId,
-      storagePath: params.storagePath,
-      bucket: params.bucket,
-      mimeType: params.mimeType,
-      fileName: params.fileName,
-    }),
-  }).catch((err) => {
-    console.warn('[apply] analyze_media enqueue failed', { assetId, error: String(err) });
-  });
-
-  return { assetId, versionId: parsed.data.versionId };
-}
 
 function resolveAssetMimeType(kind: 'image' | 'video', provided?: string | null): string {
   const normalized = typeof provided === 'string' ? provided.trim().toLowerCase() : '';
@@ -261,7 +192,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const organic = (createSupabaseAdminClient() as unknown as SupabaseClient).schema('organic');
+    // The signed-in user's own client: row security already lets a brand member read the draft,
+    // and Vercel holds no service key, by design.
+    const organic = (supabase as unknown as SupabaseClient).schema('organic');
     const { data: draftRow, error: draftError } = await organic
       .from('organic_calendar_drafts')
       .select('updated_at')
@@ -288,7 +221,7 @@ export async function POST(request: Request) {
     const bucket = getCreativeAssetsBucket();
     const timestamp = Date.now();
     const persistedAssets = [];
-    const libraryAssets: CanvasPublishingAsset[] = [];
+    const creatives: StoredOrganicCreative[] = [];
 
     for (let index = 0; index < payload.assets.length; index += 1) {
       const asset = payload.assets[index];
@@ -341,66 +274,25 @@ export async function POST(request: Request) {
         generationContext: asset.generationContext,
       });
 
-      // Register the AI-generated creative in the media library. This USED to be
-      // fire-and-forget, on the grounds that the draft write did not depend on it.
-      // It does now: the durable write goes through the Backend's planner funnel,
-      // which takes library asset ids, so an unregistered creative has nothing to
-      // attach. Awaiting it also means a registration failure surfaces as a failed
-      // apply the user can retry, instead of a warning in a log nobody reads.
-      const registered = await registerAiCreativeAsMediaAsset({
-        brandProfileId: payload.brandProfileId,
-        userId: user.id,
-        draftId: payload.draftId,
+      creatives.push({
+        kind: asset.kind,
         bucket,
         storagePath,
         fileName,
-        mimeType: source.mimeType,
-        kind: asset.kind,
+        // The Library stores the bare type; an upstream header can carry parameters.
+        mimeType: source.mimeType.split(';')[0].trim(),
         sizeBytes: source.bytes.byteLength,
-        width: asset.width,
-        height: asset.height,
-      });
-      if (!registered) {
-        throw new Error(
-          `Could not register ${asset.role} in the media library; the creative is stored at ${storagePath} and the apply can be retried.`,
-        );
-      }
-      libraryAssets.push({
-        assetId: registered.assetId,
-        versionId: registered.versionId,
-        kind: asset.kind,
-        order: index,
+        ...(asset.width ? { width: asset.width } : {}),
+        ...(asset.height ? { height: asset.height } : {}),
       });
     }
 
-    // Durably write the applied creative onto the draft, through the SAME funnel every
-    // other planner write uses: `applyPlannerFieldEdit` → `plugin_mcp.planner_apply_draft_patches`.
-    //
-    // This route used to do its own raw service-role UPDATE with no compare-and-set and its
-    // own private copy of the content_json mapping. Two mappings drift, and a write with no
-    // CAS loses races silently: the generation path's own merge could land between this
-    // route's read and its write and quietly revert a creative the user had just applied —
-    // which is how a draft ended up carrying five carousel slides while still labelled Reel.
-    // The funnel has the CAS token, the operation ledger, and one mapping.
-    // What the applied media IS, measured from the media. The seed's `postType` is the
-    // format the draft carried BEFORE the user edited anything, and sending that is how a
-    // set of five images arrived declared as a reel.
-    const canvasFormat: CanvasPublishingFormat =
-      libraryAssets.length > 1
-        ? 'carousel'
-        : libraryAssets[0]?.kind === 'video'
-          ? 'video'
-          : 'image';
-
+    // The Backend registers the stored creative in the Library and writes the draft through
+    // the planner's own funnel, which compares `updated_at` again and keeps one mapping.
     await httpServer.request({
-      path: `/api/ai-studio/publishing/organic/drafts/${payload.draftId}/creative`,
+      path: `/api/ai-studio/publishing/organic/drafts/${payload.draftId}/stored-creative`,
       method: 'POST',
-      body: {
-        brandId: payload.brandProfileId,
-        expectedUpdatedAt,
-        format: canvasFormat,
-        assets: libraryAssets,
-      },
+      body: { brandId: payload.brandProfileId, expectedUpdatedAt, creatives },
       schema: attachOrganicCanvasCreativeResponseSchema,
     });
 

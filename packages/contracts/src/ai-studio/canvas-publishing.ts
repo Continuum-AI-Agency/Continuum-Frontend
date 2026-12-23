@@ -131,6 +131,37 @@ export type AttachOrganicCanvasCreativeResponse = z.infer<
 >;
 
 /**
+ * Creative the browser session already uploaded into the brand's own folder, to be
+ * registered in the Library and attached to a Planner draft in one Backend step. The
+ * web app holds no service key, so it can store the bytes but cannot mint the asset.
+ */
+export const storedOrganicCreativeSchema = z
+  .object({
+    kind: z.enum(['image', 'video']),
+    bucket: z.string().min(1),
+    storagePath: z.string().min(1),
+    fileName: z.string().min(1),
+    mimeType: z.string().min(1),
+    sizeBytes: z.number().int().positive(),
+    width: z.number().int().positive().optional(),
+    height: z.number().int().positive().optional(),
+  })
+  .strict();
+export type StoredOrganicCreative = z.infer<typeof storedOrganicCreativeSchema>;
+
+export const attachStoredOrganicCreativeRequestSchema = z
+  .object({
+    brandId: z.string().uuid(),
+    expectedUpdatedAt: z.string().min(1),
+    /** In publishing order. The format is read off this list, never off the draft's old label. */
+    creatives: z.array(storedOrganicCreativeSchema).min(1).max(20),
+  })
+  .strict();
+export type AttachStoredOrganicCreativeRequest = z.infer<
+  typeof attachStoredOrganicCreativeRequestSchema
+>;
+
+/**
  * One canvas write against the organic Planner: create a draft, or edit the one it is
  * bound to. `draftId` absent means CREATE, and a create needs the two things a planner
  * row cannot be born without — a platform and the day it sits on.
