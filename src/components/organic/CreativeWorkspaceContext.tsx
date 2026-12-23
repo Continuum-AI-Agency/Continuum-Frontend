@@ -1,13 +1,11 @@
 'use client';
 import {
-  CREATIVE_WORKSPACE_ROUTE,
   type CreativeDecision,
   type CreativeProposal,
   type CreativeWorkspaceError,
   type CreativeWorkspaceRequest,
   creativeWorkspaceError,
   creativeWorkspaceErrorFrom,
-  creativeWorkspaceResponseSchema,
 } from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
 import {
@@ -22,10 +20,10 @@ import {
 } from 'react';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ApiError, isFetchFailure } from '@/lib/api/errors';
-import { request } from '@/lib/api/http';
 import { isRequestTimeout } from '@/lib/api/timeout';
 import { useCalendarStore } from '@/lib/organic/store';
 import type { ChatTarget } from './agent/useChatDrag';
+import type { CreativeWorkspaceResponse } from './creativeWorkspaceRequest';
 import type { CreativeHandoffTarget } from './hooks/useAiStudioHandoff';
 
 type Surface = 'chat' | 'canvas' | 'planner';
@@ -60,13 +58,17 @@ export function workspaceFailureOf(error: unknown, mayHaveStarted = false): Crea
   if (isFetchFailure(error)) return creativeWorkspaceError('network');
   return creativeWorkspaceError('unknown');
 }
-const send = (body: CreativeWorkspaceRequest) =>
-  request<ReturnType<typeof creativeWorkspaceResponseSchema.parse>>({
-    path: `${CREATIVE_WORKSPACE_ROUTE}?comparison=1`,
-    method: 'POST',
-    schema: creativeWorkspaceResponseSchema,
-    body,
-  });
+type RequestModule = typeof import('./creativeWorkspaceRequest');
+let requestModule: RequestModule | null = null;
+const loadRequest = async (): Promise<RequestModule> => {
+  requestModule ??= await import('./creativeWorkspaceRequest');
+  return requestModule;
+};
+// Once loaded, a step is sent in the same tick it is taken, as before the split.
+const send = (body: CreativeWorkspaceRequest): Promise<CreativeWorkspaceResponse> =>
+  requestModule
+    ? requestModule.sendCreativeWorkspace(body)
+    : loadRequest().then((module) => module.sendCreativeWorkspace(body));
 function useWorkspaceState(brandId: string) {
   const t = useTranslations('organic');
   const { show } = useToast();
@@ -476,6 +478,10 @@ export function CreativeWorkspaceProvider({
 }
 function BrandWorkspace({ brandId, children }: { brandId: string; children: ReactNode }) {
   const value = useWorkspaceState(brandId);
+  // Off the first load, but fetched once the page is up so the first proposal step never waits.
+  useEffect(() => {
+    void loadRequest();
+  }, []);
   return <Workspace.Provider value={value}>{children}</Workspace.Provider>;
 }
 export const useCreativeWorkspace = () => useContext(Workspace);

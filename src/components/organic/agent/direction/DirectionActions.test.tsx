@@ -12,9 +12,9 @@ import type { OrganicCalendarDraft } from '../../primitives/types';
 import { proposalFixture } from '../../proposals/proposalFixture';
 import { DirectionActions } from './DirectionActions';
 import packet from './DirectionActions.messages.json';
+import { clearDirectionDrop, directionDropAt } from './directionDrop';
 import { linkedElements } from './directionReferences';
 import { cleanRule, preferenceKey, readMemory } from './preferenceMemory';
-import { clearDirectionDrop, directionDropAt } from './useDirectionDom';
 
 const onPrepare = mock((_text: string, _refs?: AgentMentionSuggestion[]) => {});
 const onPreferences = mock((_rules: string[]) => {});

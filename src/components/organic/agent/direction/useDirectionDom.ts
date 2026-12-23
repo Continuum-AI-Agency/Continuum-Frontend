@@ -3,6 +3,7 @@ import { type RefObject, useEffect, useRef } from 'react';
 import { MENTION_DRAG_TYPE } from '@/components/chat/SessionContentTray';
 import { type AgentMentionSuggestion, agentMentionReferenceSchema } from '@/lib/agent-references';
 import type { ChatSelection, ChatTarget } from '../useChatDrag';
+import { markDirectionDrop, registerDirectionDrop } from './directionDrop';
 import {
   ASSISTANT_MESSAGE,
   asElement,
@@ -19,7 +20,6 @@ import {
 } from './directionReferences';
 
 const LINKED = 'data-direction-linked';
-const DROP = 'data-direction-drop';
 const PLANNER = '[data-tour-id="organic-list-content"]';
 
 type DirectionHandlers = {
@@ -27,35 +27,23 @@ type DirectionHandlers = {
   proposal: CreativeProposal | null;
   onDirect: (source: DirectionSource, target: DirectionTarget) => void;
 };
-type PointerHost = {
-  origin: 'canvas' | 'planner' | null;
-  handlers: RefObject<DirectionHandlers>;
-};
-
-let pointerHost: PointerHost | null = null;
-let marked: HTMLElement | null = null;
-
-function markDrop(element: HTMLElement | null): void {
-  if (marked === element) return;
-  marked?.removeAttribute(DROP);
-  element?.setAttribute(DROP, '');
-  marked = element;
-}
+type DragOrigin = 'canvas' | 'planner' | null;
 
 /**
- * Where a React Flow or dnd-kit pointer drag would direct the agent. `useChatDrag` asks this when
- * the pointer is outside the chat, and then undoes the move as it does for a drop on the chat.
- * Canvas drags answer only over a post and Planner drags only over the Canvas, so moving a node
- * or rescheduling a post inside its own surface is never taken over.
+ * The pointer drop `directionDropAt` reports while the chat is open. Canvas drags answer only over
+ * a post and Planner drags only over the Canvas, so moving a node or rescheduling a post inside
+ * its own surface is never taken over.
  */
-export function directionDropAt(event: { clientX: number; clientY: number }): ChatTarget | null {
-  const host = pointerHost;
-  const handlers = host?.handlers.current;
+function pointerDropAt(
+  origin: DragOrigin,
+  handlers: DirectionHandlers,
+  event: { clientX: number; clientY: number },
+): ChatTarget | null {
   let found: DirectionTarget | null = null;
-  if (host?.origin && handlers && !handlers.disabled) {
+  if (origin && !handlers.disabled) {
     for (const element of document.elementsFromPoint(event.clientX, event.clientY)) {
       const onCanvas = Boolean(element.closest('.react-flow'));
-      if (host.origin === 'canvas') {
+      if (origin === 'canvas') {
         if (onCanvas) break;
         const target = targetOf(asElement(element));
         if (!target?.reference || kindOf(target.reference) !== 'post') continue;
@@ -69,8 +57,7 @@ export function directionDropAt(event: { clientX: number; clientY: number }): Ch
       break;
     }
   }
-  markDrop(found?.element ?? null);
-  if (!found || !handlers) return null;
+  if (!found) return null;
   const target = found;
   return {
     panel: target.element,
@@ -86,10 +73,6 @@ export function directionDropAt(event: { clientX: number; clientY: number }): Ch
         target,
       ),
   };
-}
-
-export function clearDirectionDrop(): void {
-  markDrop(null);
 }
 
 /** Puts pinnable references on a native drag. For sources outside chat, such as metric cards. */
@@ -146,8 +129,10 @@ export function useDirectionDom(
   useEffect(() => {
     const control = new AbortController();
     const { signal } = control;
-    const host: PointerHost = { origin: null, handlers: latest };
-    pointerHost = host;
+    let origin: DragOrigin = null;
+    const unregister = registerDirectionDrop((point) =>
+      pointerDropAt(origin, latest.current, point),
+    );
     let hovered: HTMLElement | null = null;
     let linked: HTMLElement[] = [];
     let flight: DirectionSource | null = null;
@@ -168,14 +153,14 @@ export function useDirectionDom(
       link(asElement(event.target)?.closest<HTMLElement>(LINKABLE) ?? null);
     const land = () => {
       flight = null;
-      markDrop(null);
+      markDirectionDrop(null);
     };
 
     const onPointerDown = (event: PointerEvent) => {
       const from = asElement(event.target);
-      if (from?.closest('.react-flow__node')) host.origin = 'canvas';
-      else if (from?.closest('[data-draft-id], [data-dock-draft-id]')) host.origin = 'planner';
-      else host.origin = null;
+      if (from?.closest('.react-flow__node')) origin = 'canvas';
+      else if (from?.closest('[data-draft-id], [data-dock-draft-id]')) origin = 'planner';
+      else origin = null;
     };
     const onDragStart = (event: DragEvent) => {
       const { dataTransfer } = event;
@@ -204,7 +189,7 @@ export function useDirectionDom(
     const onDragOver = (event: DragEvent) => {
       const target = targetUnder(event);
       const open = target && !latest.current.disabled;
-      markDrop(open ? target.element : null);
+      markDirectionDrop(open ? target.element : null);
       if (!target) return;
       // The Canvas would otherwise read a chat passage as a broken asset.
       event.stopPropagation();
@@ -234,7 +219,7 @@ export function useDirectionDom(
       control.abort();
       link(null);
       land();
-      if (pointerHost === host) pointerHost = null;
+      unregister();
     };
   }, [panel]);
 }

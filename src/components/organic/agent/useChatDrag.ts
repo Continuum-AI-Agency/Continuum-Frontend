@@ -1,7 +1,7 @@
 import { type RefObject, useCallback, useEffect, useRef } from 'react';
 import type { StudioNode } from '@/StudioCanvas/types';
 import type { OrganicCalendarDraft } from '../primitives/types';
-import { clearDirectionDrop, directionDropAt } from './direction/useDirectionDom';
+import { clearDirectionDrop, directionDropAt } from './direction/directionDrop';
 
 export type ChatSelection =
   | { kind: 'canvas'; nodes: StudioNode[]; roomId?: string }
