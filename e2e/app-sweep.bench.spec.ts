@@ -54,11 +54,11 @@ test.use(benchBrowserChannel());
 const { serviceRoleKey } = loadProdSupabaseEnv();
 
 const SWEEP_EMAIL = process.env.SWEEP_EMAIL?.trim() || 'ramibuisel@gmail.com';
-/** Easy Fit's ledger brand (Meta and Google, the active portfolios) and Pink Elephant (the
+/** Marca Uno's ledger brand (Meta and Google, the active portfolios) and Marca Rosa (the
  *  client executes; Google-heavy). Override with a comma-separated SWEEP_BRAND_IDS. */
 const DEFAULT_BRANDS = [
-  '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
-  '8e5b7185-e43f-4150-b763-b86c4f5297a0',
+  process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01',
+  process.env.E2E_LIVE_BRAND_C ?? '00000000-0000-4000-8000-0000000c1e06',
 ] as const;
 const BRAND_IDS = (process.env.SWEEP_BRAND_IDS?.split(',') ?? [...DEFAULT_BRANDS])
   .map((id) => id.trim())
@@ -87,7 +87,7 @@ const ROUTES: readonly Route[] = [
   { name: 'Scale Performance', path: '/scale?tab=performance' },
   { name: 'Scale Portfolios', path: '/scale?tab=performance&optimizerView=portfolios' },
   { name: 'Scale Actions', path: '/scale?tab=performance&optimizerView=actions' },
-  { name: 'Scale Jaina', path: '/scale?tab=jaina' },
+  { name: 'Jaina', path: '/jaina' },
   { name: 'Scale Campaigns', path: '/scale?tab=campaigns' },
   { name: 'Scale Dashboard', path: '/scale?tab=dashboard' },
   { name: 'Approvals', path: '/scale/approvals' },
@@ -97,7 +97,6 @@ const ROUTES: readonly Route[] = [
   { name: 'Organic', path: '/organic' },
   { name: 'Organic Planner', path: '/organic?tab=planner' },
   { name: 'Organic Metrics', path: '/organic?tab=metrics' },
-  { name: 'Organic Agent', path: '/organic?tab=agent' },
   { name: 'Organic Rules', path: '/organic?tab=rules' },
   { name: 'AI Studio', path: '/ai-studio' },
   { name: 'Forge', path: '/forge' },

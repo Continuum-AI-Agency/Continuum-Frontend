@@ -143,7 +143,7 @@ describe('point text', () => {
   });
 
   test('measures and plants with pair kerning, as After Effects draws', () => {
-    // The UTEC speaker renders: every `To`/`Te`/`Va` name sat its kern wider when glyphs were
+    // The UDEMO speaker renders: every `To`/`Te`/`Va` name sat its kern wider when glyphs were
     // planted at unkerned advances, the way py_aep's `outline_runs` still draws.
     const layer = laid('AV', { box: null });
     expect(lines(layer)[0]?.width).toBe(11);

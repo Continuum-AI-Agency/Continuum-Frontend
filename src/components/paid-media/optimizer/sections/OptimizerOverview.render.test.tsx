@@ -10,7 +10,7 @@ import { cleanup, fireEvent, within } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 import type { PlatformCardsState } from '../useOptimizerData';
 import type { PortfolioMetricsState } from './detail/usePortfolioMetrics';
-import recordedGoogle from './platforms/__fixtures__/google-vivo47-paid-media-metrics.json';
+import recordedGoogle from './platforms/__fixtures__/google-agenciademo-paid-media-metrics.json';
 import type { AccountPlatformMetricsState } from './platforms/useAccountPlatformMetrics';
 import type { GoogleAdsOverviewState } from './platforms/useGoogleAdsOverview';
 import type { TikTokAdsOverviewState } from './platforms/useTikTokAdsOverview';
@@ -51,8 +51,8 @@ let adAccounts: {
 }[] = [
   {
     platform: 'meta_ads',
-    account_id: 'act_easyfit',
-    name: 'Easy Fit',
+    account_id: 'act_marcauno',
+    name: 'Marca Uno',
     status: 'active',
     currency: 'MXN',
   },
@@ -76,7 +76,7 @@ mock.module('./platforms/useAccountPlatformMetrics', () => ({
   ...realMetrics,
   useAccountPlatformMetrics: () => metricsState,
 }));
-const { EASY_FIT_MP1, META_ONLY } = await import('./platforms/__fixtures__/accountPlatformMetrics');
+const { MARCA_UNO_MP1, META_ONLY } = await import('./platforms/__fixtures__/accountPlatformMetrics');
 
 // Each portfolio's member platforms, read as the detail's By platform reads them. The RPC is
 // not deployed yet, so every portfolio starts 'unavailable' and keeps the managed platform.
@@ -311,7 +311,7 @@ function point(overrides: Partial<EfficiencySeriesPoint> = {}): EfficiencySeries
   };
 }
 
-// Easy Fit on 27 September, as the proposal quotes it.
+// Marca Uno on 27 September, as the proposal quotes it.
 const MENSAJES = portfolio({
   id: 'mensajes',
   name: 'MENSAJES // TODOS',
@@ -345,8 +345,8 @@ const TOURS = portfolio({
   daily_total: 750,
   adset_count: 12,
 });
-const EASY_FIT = [MENSAJES, FORMULARIOS, PRUEBA, TOURS];
-const EASY_FIT_SERIES: EfficiencySeriesPoint[][] = [
+const MARCA_UNO = [MENSAJES, FORMULARIOS, PRUEBA, TOURS];
+const MARCA_UNO_SERIES: EfficiencySeriesPoint[][] = [
   [point({ spend_d7: 20_612, conv_d7: 516, spend_d14: 42_744, conv_d14: 1_051 })],
   [point({ spend_d7: 2_161, conv_d7: 56, spend_d14: 5_570, conv_d14: 114 })],
   [point({ spend_d7: 730, conv_d7: 22, spend_d14: 1_230, conv_d14: 44 })],
@@ -387,7 +387,7 @@ function twentyMinutesAgo(): string {
 }
 
 function mount(
-  portfolios: PortfolioListItem[] = EASY_FIT,
+  portfolios: PortfolioListItem[] = MARCA_UNO,
   pendingCount = 4,
   chromeInShell?: boolean,
 ) {
@@ -398,7 +398,7 @@ function mount(
   const onPrefetch = mock((_id: string) => {});
   const utils = render(
     <OptimizerOverview
-      adAccountId="act_easyfit"
+      adAccountId="act_marcauno"
       brandId="b1"
       chromeInShell={chromeInShell}
       currency="MXN"
@@ -423,8 +423,8 @@ afterEach(() => {
   adAccounts = [
     {
       platform: 'meta_ads',
-      account_id: 'act_easyfit',
-      name: 'Easy Fit',
+      account_id: 'act_marcauno',
+      name: 'Marca Uno',
       status: 'active',
       currency: 'MXN',
     },
@@ -443,10 +443,10 @@ afterEach(() => {
   brandRows = [];
   platformCardsState = { status: 'ready', cards: [] };
   approvalMaps = { families: {}, insights: {} };
-  efficiency = { series: EASY_FIT_SERIES, pending: false, failed: 0, retryFailed };
+  efficiency = { series: MARCA_UNO_SERIES, pending: false, failed: 0, retryFailed };
   cleanup();
 });
-efficiency = { series: EASY_FIT_SERIES, pending: false, failed: 0, retryFailed };
+efficiency = { series: MARCA_UNO_SERIES, pending: false, failed: 0, retryFailed };
 
 describe('OptimizerOverview — the order above the fold', () => {
   it('renders the sentence, the sub-line, the Jaina band, the tiles, the cards, then the rows', () => {
@@ -540,7 +540,7 @@ describe('OptimizerOverview — the sentence, from typed fields', () => {
 
   it('refuses to print a partial sum as the account when a portfolio could not be read', () => {
     efficiency = {
-      series: [[], ...EASY_FIT_SERIES.slice(1)],
+      series: [[], ...MARCA_UNO_SERIES.slice(1)],
       pending: false,
       failed: 1,
       retryFailed,
@@ -558,11 +558,11 @@ describe('OptimizerOverview — the sentence, from typed fields', () => {
   });
 
   it('counts a single decision and none at all in their own words', () => {
-    expect(mount(EASY_FIT, 1).getByTestId('overview-decisions').textContent).toBe(
+    expect(mount(MARCA_UNO, 1).getByTestId('overview-decisions').textContent).toBe(
       '1 decision waiting.',
     );
     cleanup();
-    expect(mount(EASY_FIT, 0).getByTestId('overview-decisions').textContent).toBe(
+    expect(mount(MARCA_UNO, 0).getByTestId('overview-decisions').textContent).toBe(
       'No decisions waiting.',
     );
   });
@@ -571,7 +571,7 @@ describe('OptimizerOverview — the sentence, from typed fields', () => {
 describe('OptimizerOverview — the tiles', () => {
   const tiles = (root: HTMLElement) => [...root.querySelectorAll('[data-testid^="tile-"]')];
 
-  it('renders spend, one tile per result kind, decisions and autopilot — six for Easy Fit', () => {
+  it('renders spend, one tile per result kind, decisions and autopilot — six for Marca Uno', () => {
     const { getByTestId } = mount();
     const ids = tiles(getByTestId('account-tiles')).map((tile) => tile.getAttribute('data-testid'));
     expect(ids).toEqual([
@@ -586,7 +586,7 @@ describe('OptimizerOverview — the tiles', () => {
 
   it('renders four when the account buys one thing', () => {
     efficiency = {
-      series: [EASY_FIT_SERIES[1] as EfficiencySeriesPoint[]],
+      series: [MARCA_UNO_SERIES[1] as EfficiencySeriesPoint[]],
       pending: false,
       failed: 0,
       retryFailed,
@@ -605,9 +605,9 @@ describe('OptimizerOverview — the tiles', () => {
     ];
     efficiency = {
       series: [
-        EASY_FIT_SERIES[0] as EfficiencySeriesPoint[],
-        EASY_FIT_SERIES[1] as EfficiencySeriesPoint[],
-        EASY_FIT_SERIES[3] as EfficiencySeriesPoint[],
+        MARCA_UNO_SERIES[0] as EfficiencySeriesPoint[],
+        MARCA_UNO_SERIES[1] as EfficiencySeriesPoint[],
+        MARCA_UNO_SERIES[3] as EfficiencySeriesPoint[],
         [point({ spend_d7: 300, conv_d7: 100, spend_d14: 600, conv_d14: 200 })],
         [point({ spend_d7: 200, conv_d7: 10, spend_d14: 400, conv_d14: 20 })],
       ],
@@ -663,7 +663,7 @@ describe('OptimizerOverview — the tiles', () => {
 
   it("shows 'no target' in the neutral state when the portfolio has no target", () => {
     efficiency = {
-      series: [EASY_FIT_SERIES[2] as EfficiencySeriesPoint[]],
+      series: [MARCA_UNO_SERIES[2] as EfficiencySeriesPoint[]],
       pending: false,
       failed: 0,
       retryFailed,
@@ -700,16 +700,16 @@ describe('the tile words', () => {
 
   it('writes the second line of a kind tile from its figures', () => {
     const windows = new Map(
-      EASY_FIT.map((row, index) => [row.id, portfolioWindow(row, EASY_FIT_SERIES[index] ?? [])]),
+      MARCA_UNO.map((row, index) => [row.id, portfolioWindow(row, MARCA_UNO_SERIES[index] ?? [])]),
     );
-    const [conversations, leads, purchases] = resultKinds(EASY_FIT, windows as never);
+    const [conversations, leads, purchases] = resultKinds(MARCA_UNO, windows as never);
     expect(kindTileSub(conversations as never, 'MXN')).toBe('$39.95 MXN each · target $30.00 MXN');
     expect(kindTileSub(leads as never, 'MXN')).toContain('target $25.00 MXN–$35.00 MXN');
     expect(kindTileSub(purchases as never, 'MXN')).toBe('$408 MXN no results');
   });
 
   it('writes the second line of the autopilot tile', () => {
-    expect(autopilotTileSub(autopilotSummary(EASY_FIT))).toBe('Prueba recommends, does not apply');
+    expect(autopilotTileSub(autopilotSummary(MARCA_UNO))).toBe('Prueba recommends, does not apply');
     expect(autopilotTileSub(autopilotSummary([MENSAJES, FORMULARIOS]))).toBe(
       'all apply on their own',
     );
@@ -756,7 +756,7 @@ describe('OptimizerOverview — the Jaina band follows the platform tab', () => 
     const { band, labels, hrefs } = bandOn('tab=performance');
     expect(labels).toContain('Which platform buys leads cheapest?');
     expect(band.getAttribute('data-platform')).toBeNull();
-    for (const href of hrefs) expect(href).toStartWith('/scale?tab=jaina&new=1&prompt=');
+    for (const href of hrefs) expect(href).toStartWith('/jaina?new=1&prompt=');
   });
 
   it("keeps today's account questions on Meta, carrying meta", () => {
@@ -768,8 +768,7 @@ describe('OptimizerOverview — the Jaina band follows the platform tab', () => 
       "Where's the budget?",
       'Summary for the client',
     ]);
-    for (const href of hrefs)
-      expect(href).toStartWith('/scale?tab=jaina&platform=meta&new=1&prompt=');
+    for (const href of hrefs) expect(href).toStartWith('/jaina?platform=meta&new=1&prompt=');
   });
 
   it("asks Google's questions on the Google tab, carrying google_ads", () => {
@@ -784,18 +783,18 @@ describe('OptimizerOverview — the Jaina band follows the platform tab', () => 
       'What changed this week, and did it help?',
     ]);
     for (const href of hrefs) {
-      expect(href).toStartWith('/scale?tab=jaina&platform=google_ads&new=1&prompt=');
+      expect(href).toStartWith('/jaina?platform=google_ads&new=1&prompt=');
       expect(decodeURIComponent(href.split('prompt=')[1] ?? '')).toContain('Google Ads account');
     }
   });
 
   it("asks TikTok's questions on the TikTok tab, carrying tiktok_ads", () => {
-    metricsState = { status: 'ready', metrics: EASY_FIT_MP1 };
+    metricsState = { status: 'ready', metrics: MARCA_UNO_MP1 };
     const { labels, hrefs } = bandOn('platform=tiktok_ads');
     expect(labels[0]).toBe('Which video is fatiguing?');
     expect(labels).toHaveLength(4);
     for (const href of hrefs) {
-      expect(href).toStartWith('/scale?tab=jaina&platform=tiktok_ads&new=1&prompt=');
+      expect(href).toStartWith('/jaina?platform=tiktok_ads&new=1&prompt=');
       expect(decodeURIComponent(href.split('prompt=')[1] ?? '')).toContain('TikTok Ads account');
     }
   });
@@ -817,9 +816,9 @@ describe('OptimizerOverview — the weekly report', () => {
     const { getByRole } = mount();
     const link = getByRole('link', { name: /weekly report/i });
     const href = link.getAttribute('href') ?? '';
-    expect(href.startsWith('/scale?tab=jaina&prompt=')).toBe(true);
+    expect(href.startsWith('/jaina?prompt=')).toBe(true);
     const prompt = decodeURIComponent(href.split('prompt=')[1] ?? '');
-    expect(prompt).toStartWith('Weekly report for the ad account "act_easyfit"');
+    expect(prompt).toStartWith('Weekly report for the ad account "act_marcauno"');
     expect(prompt).toContain('Period A');
     expect(prompt).toContain('Period B');
   });
@@ -835,7 +834,7 @@ describe('OptimizerOverview — the weekly report', () => {
         onOpenActivity={() => {}}
         onSelectPortfolio={() => {}}
         pendingCount={0}
-        portfolios={EASY_FIT}
+        portfolios={MARCA_UNO}
       />,
     );
     expect(queryByRole('link', { name: /weekly report/i })).toBeNull();
@@ -1005,7 +1004,7 @@ describe('OptimizerOverview — the header', () => {
   });
 
   it('leaves the platform tabs and the toolbar to the shell when it draws them', () => {
-    const { getByTestId, queryByTestId, queryByRole } = mount(EASY_FIT, 4, true);
+    const { getByTestId, queryByTestId, queryByRole } = mount(MARCA_UNO, 4, true);
     expect(queryByTestId('platform-tabs')).toBeNull();
     expect(queryByTestId('overview-weekly-report')).toBeNull();
     expect(queryByRole('button', { name: 'New portfolio' })).toBeNull();
@@ -1016,15 +1015,15 @@ describe('OptimizerOverview — the header', () => {
   });
 });
 
-// Vivo 47's recorded Google Ads read, as the Google tab's own test builds it.
-const VIVO_47 = {
+// Agencia Demo's recorded Google Ads read, as the Google tab's own test builds it.
+const AGENCIA_DEMO = {
   platform: 'google_ads',
-  account_id: '3710693645',
-  name: 'Vivo 47',
+  account_id: '7000001002',
+  name: 'Agencia Demo',
   status: null,
   currency: 'MXN',
 };
-const VIVO_47_OVERVIEW = buildGoogleOverview(
+const AGENCIA_DEMO_OVERVIEW = buildGoogleOverview(
   GoogleAccountOverviewSchema.parse(recordedGoogle.account_overview),
   GoogleTopCampaignsSchema.parse(recordedGoogle.top_campaigns),
 );
@@ -1034,8 +1033,8 @@ const grantGoogle = () => {
     ...adAccounts,
     {
       platform: 'google_ads',
-      account_id: '3710693645',
-      name: 'Vivo 47',
+      account_id: '7000001002',
+      name: 'Agencia Demo',
       status: null,
       currency: 'MXN',
     },
@@ -1108,7 +1107,7 @@ describe('OptimizerOverview — the platform tabs', () => {
   it('shows a brand with Google connected its Google read on the tab, and no Connect', () => {
     viewToday();
     grantGoogle();
-    googleState = { status: 'ready', account: VIVO_47, overview: VIVO_47_OVERVIEW };
+    googleState = { status: 'ready', account: AGENCIA_DEMO, overview: AGENCIA_DEMO_OVERVIEW };
     navigation.params = new URLSearchParams('tab=performance&platform=google_ads');
     const { getByTestId, queryByTestId } = mount();
     expect(getByTestId('google-headline').textContent).toStartWith('Google spent $55,205 MXN');
@@ -1130,8 +1129,8 @@ describe('OptimizerOverview — the platform tabs', () => {
       ...adAccounts,
       {
         platform: 'google_ads',
-        account_id: '3710693645',
-        name: 'Vivo 47',
+        account_id: '7000001002',
+        name: 'Agencia Demo',
         status: null,
         currency: 'MXN',
       },
@@ -1219,7 +1218,7 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
   };
 
   it('leads All with the producer: the account across platforms, its tiles, no Meta-only sum', () => {
-    metricsState = { status: 'ready', metrics: EASY_FIT_MP1 };
+    metricsState = { status: 'ready', metrics: MARCA_UNO_MP1 };
     const { getByTestId, queryByTestId } = mount();
     const headline = getByTestId('overview-headline');
     expect(headline.getAttribute('data-source')).toBe('account-platform-metrics');
@@ -1237,7 +1236,7 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
   });
 
   it('marks TikTok connected when the producer reads it, and keeps Connect on what it does not', () => {
-    metricsState = { status: 'ready', metrics: EASY_FIT_MP1 };
+    metricsState = { status: 'ready', metrics: MARCA_UNO_MP1 };
     const first = mount();
     expect(first.getByTestId('platform-tab-tiktok_ads').getAttribute('data-connected')).toBe(
       'true',
@@ -1292,7 +1291,7 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
       {
         platform: 'google_ads',
         account_id: '123',
-        name: 'Easy Fit Google',
+        name: 'Marca Uno Google',
         status: 'active',
         currency: 'MXN',
       },
@@ -1357,7 +1356,7 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
     const first = mount();
     expect(first.queryByTestId('portfolio-rows')).toBeNull();
     cleanup();
-    efficiency = { series: EASY_FIT_SERIES, pending: false, failed: 0, retryFailed };
+    efficiency = { series: MARCA_UNO_SERIES, pending: false, failed: 0, retryFailed };
     expect(mount().getByTestId('portfolio-rows')).toBeTruthy();
   });
 
@@ -1425,7 +1424,7 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
 
   it("keeps Meta's tab exactly today's O1, whatever the producer says", () => {
     const before = metaO1();
-    metricsState = { status: 'ready', metrics: EASY_FIT_MP1 };
+    metricsState = { status: 'ready', metrics: MARCA_UNO_MP1 };
     const after = metaO1();
     expect(after).toEqual(before);
     metricsState = { status: 'loading' };
@@ -1439,7 +1438,7 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
   it("leads Google's tab with its producer row, then the split by campaign type", () => {
     viewToday();
     navigation.params = new URLSearchParams('tab=performance&platform=google_ads');
-    metricsState = { status: 'ready', metrics: EASY_FIT_MP1 };
+    metricsState = { status: 'ready', metrics: MARCA_UNO_MP1 };
     const { getByTestId, queryByTestId } = mount();
     expect(getByTestId('platform-headline').textContent).toStartWith('Google spent $11,200 MXN');
     expect(getByTestId('platform-tiles-google_ads').textContent).toContain('118');
@@ -1450,7 +1449,7 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
   it("reads Google's split by campaign type over the producer's own window", () => {
     viewToday();
     navigation.params = new URLSearchParams('tab=performance&platform=google_ads');
-    metricsState = { status: 'ready', metrics: EASY_FIT_MP1 };
+    metricsState = { status: 'ready', metrics: MARCA_UNO_MP1 };
     mount();
     expect(googleAsked.at(-1)?.[1]).toEqual({ since: '2026-09-21', until: '2026-09-27' });
   });
@@ -1459,12 +1458,12 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
     viewToday();
     grantGoogle();
     navigation.params = new URLSearchParams('tab=performance&platform=google_ads');
-    googleState = { status: 'ready', account: VIVO_47, overview: VIVO_47_OVERVIEW };
+    googleState = { status: 'ready', account: AGENCIA_DEMO, overview: AGENCIA_DEMO_OVERVIEW };
     metricsState = {
       status: 'ready',
       metrics: {
-        ...EASY_FIT_MP1,
-        totals_by_platform: EASY_FIT_MP1.totals_by_platform.map((row) =>
+        ...MARCA_UNO_MP1,
+        totals_by_platform: MARCA_UNO_MP1.totals_by_platform.map((row) =>
           row.platform === 'google_ads'
             ? {
                 ...row,
@@ -1504,7 +1503,7 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
 
   it("shows TikTok's tiles when the producer reads it, and Connect when it does not", () => {
     navigation.params = new URLSearchParams('tab=performance&platform=tiktok_ads');
-    metricsState = { status: 'ready', metrics: EASY_FIT_MP1 };
+    metricsState = { status: 'ready', metrics: MARCA_UNO_MP1 };
     const connected = mount();
     expect(connected.getByTestId('platform-headline').textContent).toStartWith(
       'TikTok spent $3,300 MXN',
@@ -1525,7 +1524,7 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
 describe('OptimizerOverview — the TikTok tab reads its snapshots (feature 06)', () => {
   it("reads the producer's TikTok advertiser and shows its spend, results, cost and top ad groups", () => {
     navigation.params = new URLSearchParams('tab=performance&platform=tiktok_ads');
-    metricsState = { status: 'ready', metrics: EASY_FIT_MP1 };
+    metricsState = { status: 'ready', metrics: MARCA_UNO_MP1 };
     tiktokState = {
       status: 'ready',
       overview: buildTikTokOverview(
@@ -1554,7 +1553,7 @@ describe('OptimizerOverview — the TikTok tab reads its snapshots (feature 06)'
 
 describe('OptimizerOverview — the platforms side by side (feature 23)', () => {
   it('shows the comparison row under the All tiles, from the producer', () => {
-    metricsState = { status: 'ready', metrics: EASY_FIT_MP1 };
+    metricsState = { status: 'ready', metrics: MARCA_UNO_MP1 };
     const { getByTestId } = mount();
     const row = getByTestId('platform-comparison');
     expect(follows(getByTestId('account-tiles'), row)).toBe(true);
@@ -1569,13 +1568,13 @@ describe('OptimizerOverview — the platforms side by side (feature 23)', () => 
     expect(fallback.queryByTestId('platform-comparison')).toBeNull();
     fallback.unmount();
     navigation.params = new URLSearchParams('tab=performance&platform=meta');
-    metricsState = { status: 'ready', metrics: EASY_FIT_MP1 };
+    metricsState = { status: 'ready', metrics: MARCA_UNO_MP1 };
     const meta = mount();
     expect(meta.queryByTestId('platform-comparison')).toBeNull();
   });
 
   it('stays hidden once the viewer hides it', () => {
-    metricsState = { status: 'ready', metrics: EASY_FIT_MP1 };
+    metricsState = { status: 'ready', metrics: MARCA_UNO_MP1 };
     const first = mount();
     fireEvent.click(first.getByTestId('comparison-toggle'));
     first.unmount();
@@ -1621,7 +1620,7 @@ describe('OptimizerOverview — each row names its member platforms (feature 07)
 
 // G2 (google-ads plan): the Google tab gets the Meta tab's structure under its read — cards with
 // their controls, the links to Actions and Activity, the portfolio rows — of the brand's Google
-// portfolios, whichever ad account the page has selected (the mounts select Easy Fit's Meta one).
+// portfolios, whichever ad account the page has selected (the mounts select Marca Uno's Meta one).
 describe('OptimizerOverview — the Google tab (G2)', () => {
   const benchDocument = AccountReadEnvelopeSchema.parse(
     JSON.parse(
@@ -1644,19 +1643,19 @@ describe('OptimizerOverview — the Google tab (G2)', () => {
     card_action: card.card_action ? { ...card.card_action, apply_enabled: false } : null,
   });
 
-  // Easy Fit's Google-only portfolio sits on its Google customer; the mixed one on its Meta
+  // Marca Uno's Google-only portfolio sits on its Google customer; the mixed one on its Meta
   // account. Both are Google's; the Meta-only one is not.
   const GOOGLE_ONLY = portfolio({
     id: '7a7a7a7a-0000-4000-8000-0000000000e3',
     name: 'Google // Leads',
-    ad_account_id: '5251780631',
+    ad_account_id: '7000001004',
     adset_count: 2,
     platforms: ['google_ads'],
   });
   const MIXED = portfolio({
     id: '7a7a7a7a-0000-4000-8000-0000000000e4',
     name: 'Leads // Meta + Google',
-    ad_account_id: 'act_easyfit',
+    ad_account_id: 'act_marcauno',
     adset_count: 5,
     platforms: ['meta', 'google_ads'],
   });
@@ -1667,7 +1666,7 @@ describe('OptimizerOverview — the Google tab (G2)', () => {
     viewToday();
     grantGoogle();
     navigation.params = new URLSearchParams('tab=performance&platform=google_ads');
-    googleState = { status: 'ready', account: VIVO_47, overview: VIVO_47_OVERVIEW };
+    googleState = { status: 'ready', account: AGENCIA_DEMO, overview: AGENCIA_DEMO_OVERVIEW };
     efficiency = { series: [], pending: false, failed: 0, retryFailed };
   };
   const rowIds = (root: HTMLElement) =>
@@ -1699,7 +1698,7 @@ describe('OptimizerOverview — the Google tab (G2)', () => {
     expect(onSelect).toHaveBeenCalledWith(GOOGLE_ONLY.id);
   });
 
-  // The parity bench's google.currency FAIL: Easy Fit's Google customer is granted with no
+  // The parity bench's google.currency FAIL: Marca Uno's Google customer is granted with no
   // currency in its asset row, so a row read from the account list printed "99.00" bare.
   it("prints a Google row's money in its portfolio's currency, which the account list lacks", () => {
     onGoogleTab();
@@ -1719,8 +1718,8 @@ describe('OptimizerOverview — the Google tab (G2)', () => {
   it("falls back to the brand's granted Google accounts when the server sends no platforms", () => {
     onGoogleTab();
     brandRows = [
-      portfolio({ id: 'on-google', name: 'Vivo 47 // Google', ad_account_id: '3710693645' }),
-      portfolio({ id: 'on-meta', name: 'Meta row', ad_account_id: 'act_easyfit' }),
+      portfolio({ id: 'on-google', name: 'Agencia Demo // Google', ad_account_id: '7000001002' }),
+      portfolio({ id: 'on-meta', name: 'Meta row', ad_account_id: 'act_marcauno' }),
       portfolio({ id: 'not-granted', name: 'Elsewhere', ad_account_id: '9999999999' }),
     ];
     const { getByTestId } = mount();
@@ -1827,7 +1826,7 @@ describe('OptimizerOverview — the Google tab (G2)', () => {
     expect(rowIds(getByTestId('portfolio-rows'))).toEqual([GOOGLE_ONLY.id]);
   });
 
-  // Easy Fit's b9cebbcf read "no cycle yet" with dashes beside 218 real leads: the efficiency
+  // Marca Uno's b9cebbcf read "no cycle yet" with dashes beside 218 real leads: the efficiency
   // series sums Meta ad-set snapshots, which a Google portfolio never writes.
   it("quotes a Google row's 7 days from its metrics read, in that read's currency", () => {
     onGoogleTab();
@@ -1868,7 +1867,7 @@ describe('OptimizerOverview — the Google tab (G2)', () => {
     const readLoading = mount();
     expect(below(readLoading)).toEqual([]);
     readLoading.unmount();
-    googleState = { status: 'ready', account: VIVO_47, overview: VIVO_47_OVERVIEW };
+    googleState = { status: 'ready', account: AGENCIA_DEMO, overview: AGENCIA_DEMO_OVERVIEW };
     expect(below(mount())).toEqual(['overview-links', 'portfolio-rows']);
   });
 
@@ -1923,7 +1922,7 @@ describe('OptimizerOverview — the adaptive board (O01) on Meta and Google', ()
   const GOOGLE_LEADS = portfolio({
     id: '7a7a7a7a-0000-4000-8000-0000000000f1',
     name: 'Google // Leads',
-    ad_account_id: '3710693645',
+    ad_account_id: '7000001002',
     adset_count: 2,
     platforms: ['google_ads'],
   });
@@ -1947,12 +1946,12 @@ describe('OptimizerOverview — the adaptive board (O01) on Meta and Google', ()
     }
     // Every module is handed the account, its currency and its portfolios.
     expect((await findByTestId('stub-result')).textContent).toBe(
-      'meta · act_easyfit · MXN · MENSAJES // TODOS, FORMULARIOS // TODOS, Prueba, Septiembre - Tours Programados',
+      'meta · act_marcauno · MXN · MENSAJES // TODOS, FORMULARIOS // TODOS, Prueba, Septiembre - Tours Programados',
     );
     expect(readingAsked.at(-1)).toMatchObject({
       brandId: 'b1',
       platform: 'meta',
-      adAccountId: 'act_easyfit',
+      adAccountId: 'act_marcauno',
       currency: 'MXN',
     });
   });
@@ -1969,7 +1968,7 @@ describe('OptimizerOverview — the adaptive board (O01) on Meta and Google', ()
       'Summary for the client',
     ]);
     for (const link of links) {
-      expect(link.getAttribute('href')).toStartWith('/scale?tab=jaina&platform=meta&new=1&prompt=');
+      expect(link.getAttribute('href')).toStartWith('/jaina?platform=meta&new=1&prompt=');
     }
   });
 
@@ -2014,7 +2013,7 @@ describe('OptimizerOverview — the adaptive board (O01) on Meta and Google', ()
 
   it("opens Google's connected tab on the board, with the brand's Google portfolios", async () => {
     grantGoogle();
-    googleState = { status: 'ready', account: VIVO_47, overview: VIVO_47_OVERVIEW };
+    googleState = { status: 'ready', account: AGENCIA_DEMO, overview: AGENCIA_DEMO_OVERVIEW };
     brandRows = [{ ...MENSAJES, platforms: ['meta'] }, GOOGLE_LEADS];
     navigation.params = new URLSearchParams('tab=performance&platform=google_ads');
     const { getByTestId, queryByTestId, findByTestId } = mount();
@@ -2033,13 +2032,13 @@ describe('OptimizerOverview — the adaptive board (O01) on Meta and Google', ()
     expect(googleAsked).toHaveLength(0);
     const links = [...getByTestId('board-asks').querySelectorAll('a')];
     expect(links[0]?.textContent).toBe('Which search terms bring leads?');
-    expect(links[0]?.getAttribute('href')).toStartWith('/scale?tab=jaina&platform=google_ads');
+    expect(links[0]?.getAttribute('href')).toStartWith('/jaina?platform=google_ads');
   });
 
   it('keeps one choice for both tabs', () => {
     viewToday();
     grantGoogle();
-    googleState = { status: 'ready', account: VIVO_47, overview: VIVO_47_OVERVIEW };
+    googleState = { status: 'ready', account: AGENCIA_DEMO, overview: AGENCIA_DEMO_OVERVIEW };
     for (const platform of ['meta', 'google_ads']) {
       navigation.params = new URLSearchParams(`tab=performance&platform=${platform}`);
       const { queryByTestId, getByTestId, unmount } = mount();

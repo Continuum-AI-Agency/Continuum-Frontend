@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 // A null currency renders the bare figure — never "$", never USD.
 //
-// The optimizer-status body for Easy Fit's MXN portfolios carried
+// The optimizer-status body for Marca Uno's MXN portfolios carried
 // `hero_brief.brief.growth.currency: null`. `formatCurrency` already prints a bare figure for
 // that (format.ts), but a single `currency ?? 'USD'` at a call site relabels pesos as dollars
 // on a card a client reads, and nothing fails loudly when it happens. So the rule is asserted

@@ -3,8 +3,8 @@
  * canvas:e2e:bench — the campaign canvas (design C) end to end on REAL Backend payloads, read-only.
  *
  *   1. CAPTURE (live). Runs `capture-be-payloads.ts` inside the Backend checkout: the production
- *      live-change emitter + resolver over a real Easy Fit campaign (every Graph call a GET), and
- *      the production `paid_scaffold_propose_duplicate` tool copying a real Easy Fit campaign with
+ *      live-change emitter + resolver over a real Marca Uno campaign (every Graph call a GET), and
+ *      the production `paid_scaffold_propose_duplicate` tool copying a real Marca Uno campaign with
  *      two test ad sets, its rows saved on a throwaway LOCAL Postgres (never the hosted project).
  *      Every frame goes through the production UI chunk adapter, so what this bench reads is the
  *      part the Frontend receives. Without a Backend checkout (or with `--fixtures`) it reads the
@@ -339,7 +339,7 @@ const googlePreview = (channel: 'SEARCH' | 'PERFORMANCE_MAX'): LiveChangePreview
       id: 'g-c1',
       parentId: null,
       level: 'campaign',
-      name: pmax ? 'Easy Fit · PMax · Membresías' : 'Easy Fit · Search · Marca',
+      name: pmax ? 'Marca Uno · PMax · Membresías' : 'Marca Uno · Search · Marca',
       status: 'ENABLED',
       dailyBudgetMinor: 60000,
       mark: 'changed',
@@ -619,7 +619,7 @@ const main = async () => {
   const copy = readJson<DuplicateCapture>(path.join(source.dir, 'duplicate-test-adsets.json'));
   note(
     source.live
-      ? `every Backend hop LIVE this run: Easy Fit read at ${live['raise-budget']?.capturedAt}, copy proposed at ${copy.capturedAt}.`
+      ? `every Backend hop LIVE this run: Marca Uno read at ${live['raise-budget']?.capturedAt}, copy proposed at ${copy.capturedAt}.`
       : 'every Backend hop from the SAVED capture in ./fixtures (see above for why).',
   );
 

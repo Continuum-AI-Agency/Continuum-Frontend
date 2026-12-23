@@ -29,7 +29,7 @@ const WHATSAPP_ROOM: RenderApprovalDestination = {
   id: '77777777-7777-4777-8777-777777777772',
   platform: 'whatsapp',
   role: 'client',
-  name: 'Vivo47 approvals',
+  name: 'AgenciaDemo approvals',
   activeApprovers: 0,
   requestedApprovers: 0,
 };
@@ -110,7 +110,7 @@ test('lists each room with its platform and approver count, and selects several'
   picked.length = 0;
   renderField();
   const slack = await screen.findByRole('checkbox', { name: /#client-review/ });
-  const whatsapp = roomBox(/Vivo47 approvals/);
+  const whatsapp = roomBox(/AgenciaDemo approvals/);
   expect(fetchApprovalDestinations).toHaveBeenCalledWith(BRAND);
   expect(screen.getAllByLabelText('Slack')).toHaveLength(1);
   expect(screen.getAllByLabelText('WhatsApp')).toHaveLength(1);
@@ -122,10 +122,10 @@ test('lists each room with its platform and approver count, and selects several'
   expect(screen.queryAllByRole('status')).toHaveLength(0);
 
   // A room nobody can approve in still receives the package: a warning, never a refusal.
-  clickRoom('Vivo47 approvals');
+  clickRoom('AgenciaDemo approvals');
   expect(picked).toEqual([[SLACK_ROOM.id], [SLACK_ROOM.id, WHATSAPP_ROOM.id]]);
   expect(screen.getByRole('status').textContent).toContain(
-    'Nobody can approve in Vivo47 approvals',
+    'Nobody can approve in AgenciaDemo approvals',
   );
 
   clickRoom('#client-review');
@@ -145,15 +145,15 @@ test('a brand with no rooms is told its ads are approved in Forge, and where roo
 test('Manage approvers opens that room’s approver panel and closes it again', async () => {
   renderField();
   const manage = await screen.findByRole('button', {
-    name: 'Manage approvers for Vivo47 approvals',
+    name: 'Manage approvers for AgenciaDemo approvals',
   });
   fireEvent.click(manage);
-  expect(await screen.findByRole('group', { name: 'Approvers for Vivo47 approvals' })).toBeTruthy();
+  expect(await screen.findByRole('group', { name: 'Approvers for AgenciaDemo approvals' })).toBeTruthy();
   await waitFor(() => expect(fetchDestinationApprovers).toHaveBeenCalledWith(WHATSAPP_ROOM.id));
   expect(manage.getAttribute('aria-expanded')).toBe('true');
 
   fireEvent.click(manage);
-  expect(screen.queryAllByRole('group', { name: 'Approvers for Vivo47 approvals' })).toHaveLength(
+  expect(screen.queryAllByRole('group', { name: 'Approvers for AgenciaDemo approvals' })).toHaveLength(
     0,
   );
 });
@@ -162,7 +162,7 @@ test('pre-selects the rooms this brand last asked in', async () => {
   picked.length = 0;
   defaultDestinationIds = [WHATSAPP_ROOM.id];
   renderField();
-  const whatsapp = await screen.findByRole('checkbox', { name: /Vivo47 approvals/ });
+  const whatsapp = await screen.findByRole('checkbox', { name: /AgenciaDemo approvals/ });
   await waitFor(() => expect(isChecked(whatsapp)).toBe(true));
   expect(isChecked(roomBox(/#client-review/))).toBe(false);
 });
@@ -171,10 +171,10 @@ test('clearing every room stays cleared — the default does not argue back', as
   picked.length = 0;
   defaultDestinationIds = [WHATSAPP_ROOM.id];
   renderField();
-  const whatsapp = await screen.findByRole('checkbox', { name: /Vivo47 approvals/ });
+  const whatsapp = await screen.findByRole('checkbox', { name: /AgenciaDemo approvals/ });
   await waitFor(() => expect(isChecked(whatsapp)).toBe(true));
 
-  clickRoom('Vivo47 approvals');
+  clickRoom('AgenciaDemo approvals');
   await waitFor(() => expect(isChecked(whatsapp)).toBe(false));
   // A re-seed here would silently put the render back into a room the person just took it out of.
   expect(picked.at(-1)).toEqual([]);

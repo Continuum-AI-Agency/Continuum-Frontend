@@ -277,7 +277,7 @@ export function deriveOrganicMediaStage(
  * The stage a reader should show: the stamped column, unless the draft already carries the
  * final media the stamp predates. A Library attach or a content_json edit that wrote
  * publishingAssets without restamping left drafts reading "text only" with their image on
- * board (Neurosensory 2026-12-04: six attached images the planner and agent called missing).
+ * board (MarcaVino 2026-12-04: six attached images the planner and agent called missing).
  * A null stamp (a row older than the column) derives.
  */
 export function resolveOrganicMediaStage(

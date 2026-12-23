@@ -22,7 +22,7 @@ const campaignRef = {
   level: 'campaign',
   nativeLevel: 'campaign',
   id: '22000000001',
-  accountId: '3710693645',
+  accountId: '7000001002',
 };
 
 const snapshot = {
@@ -30,7 +30,7 @@ const snapshot = {
   level: 'campaign',
   native_level: 'campaign',
   id: '22000000001',
-  accountId: '3710693645',
+  accountId: '7000001002',
   name: 'Search Marca+Genérico',
   automation: 'manual',
   budget: {

@@ -23,7 +23,7 @@ const g12 = (over: Record<string, unknown> = {}): AccountCandidate =>
     cta: { kind: 'portfolio', target_id: 'b9cebbcf-2832-440a-b326-3af20c19be37' },
     platform_card: {
       variant: 'google_delivery_issue',
-      campaign_name: 'Search | Octubre | Easy Fit',
+      campaign_name: 'Search | Octubre | Marca Uno',
       reasons: ['SERVING_STATUS_SUSPENDED', 'BUDGET_CONSTRAINED'],
       dark_days: 5,
       dark_since: '2026-10-26',

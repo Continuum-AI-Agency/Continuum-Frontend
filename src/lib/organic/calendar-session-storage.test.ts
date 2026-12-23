@@ -47,7 +47,7 @@ describe('createCalendarSessionStorage', () => {
     expect(items.get('k')).toBe(value);
   });
 
-  // La Chica de la IA, Dec 18: 420 drafts overran the quota and every planner update threw.
+  // Creadora Demo, Dec 18: 420 drafts overran the quota and every planner update threw.
   it('keeps only unsaved drafts when the browser refuses the whole state', () => {
     const { storage, items } = quotaStorage(400);
 

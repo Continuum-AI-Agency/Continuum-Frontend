@@ -3,7 +3,7 @@
  *
  * A brand made outside onboarding (staff `admin_manage brand_create`, the admin panel, SQL)
  * has a row but no onboarding state for its creator. Loading it used to mint a blank state
- * ("<handle>'s Brand", email reports on) and write that over the row: the Trading Hearts
+ * ("<handle>'s Brand", email reports on) and write that over the row: the Marca Coral
  * sandbox became "duane's Brand" on 2026-11-19.
  *
  * Real path: the production `ensureOnboardingState` against prod Supabase, signed in as the

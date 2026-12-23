@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, mock } from 'bun:test';
 // the web app to the brand the agent is working on before showing the connect buttons,
 // or an agency with several brands connects/assigns on whichever brand was last open.
 
-const BRAND = 'd0028c83-1e1a-467e-bc81-36e72fb98f10';
-const OTHER = '877bee6d-7ffc-40ef-9f73-5a254f30e6be';
+const BRAND = '00000000-0000-4000-8000-0000000c1e0c';
+const OTHER = '00000000-0000-4000-8000-0000000c1e0d';
 
 class Redirect extends Error {}
 class NotFound extends Error {}

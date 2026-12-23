@@ -20,7 +20,7 @@ const { brandId, structures } = window.__structureVisual;
 
 function Bench() {
   return (
-    <JainaBrandScopeProvider adAccountId="act_521903353286118" brandId={brandId}>
+    <JainaBrandScopeProvider adAccountId="act_700000000001009" brandId={brandId}>
       <ScaffoldThreadContext.Provider value={{ sessionId: 'visual-bench' }}>
         {/* The chat answer column: full width on a phone, capped on a desktop. */}
         <main className="mx-auto w-full max-w-3xl px-4 py-6">

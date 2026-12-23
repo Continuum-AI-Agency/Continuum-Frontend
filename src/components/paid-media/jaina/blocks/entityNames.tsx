@@ -1,6 +1,6 @@
 'use client';
 
-// Names, never ids. "Key Metrics — account-521903353286118" shipped to a real customer
+// Names, never ids. "Key Metrics — account-700000000001009" shipped to a real customer
 // because the Backend titles a composed block with the dataset's entity label and falls
 // back to its id when the read carried no label (`autoCompose.ts defaultTitle`). The same
 // report usually KNOWS the name: an actions row names the entity it moves, a table row

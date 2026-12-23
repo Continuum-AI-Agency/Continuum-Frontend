@@ -417,7 +417,7 @@ describe('mapPersistedRowToCalendarEntry — generated drafts (content_json shap
   });
 
   it('files an agent post at 6 PM in the brand zone on that day, not the UTC day', () => {
-    // Gallery House: an MCP draft for 6 PM Dec 8 Mexico City is 00:00Z Dec 9, and the
+    // Marca Topacio: an MCP draft for 6 PM Dec 8 Mexico City is 00:00Z Dec 9, and the
     // backend stamped content_json.schedule.dayId with that UTC day.
     const row: PersistedOrganicDraftRow = {
       id: 'agent-6pm',

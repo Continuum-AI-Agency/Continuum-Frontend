@@ -204,7 +204,7 @@ const PROD_VIEW = forgeLineageViewSchema.parse({
       tool: 'intake',
       reason: 'intake',
       gitOp: 'commit',
-      input: { filename: 'utec-spaced-typography-254.zip' },
+      input: { filename: 'udemo-spaced-typography-254.zip' },
       checkout: { blob: UPLOAD, path: null },
     },
   ],
@@ -229,7 +229,7 @@ describe('forgeCheckpointsOf', () => {
         facet: null,
         why: null,
         ops: null,
-        file: 'utec-spaced-typography-254.zip',
+        file: 'udemo-spaced-typography-254.zip',
         blob: UPLOAD,
         refs: ['Continuum_app/277@published'],
         tags: {},
@@ -277,11 +277,11 @@ describe('forgeTemplateRefs', () => {
   it('keeps a branch on its own checkpoint, drops another template’s tag on the same bytes', () => {
     const view = forgeLineageViewSchema.parse({
       ...PROD_VIEW,
-      refs: { ...PROD_VIEW.refs, 'Continuum_app/999@published': UPLOAD, 'utec/9:16/base': UPLOAD },
+      refs: { ...PROD_VIEW.refs, 'Continuum_app/999@published': UPLOAD, 'udemo/9:16/base': UPLOAD },
     });
     expect(forgeTemplateRefs(view, { workspace: 'Continuum_app', templateKey: '277' })).toEqual({
       'Continuum_app/277@published': UPLOAD,
-      'utec/9:16/base': UPLOAD,
+      'udemo/9:16/base': UPLOAD,
     });
   });
 

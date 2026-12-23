@@ -170,7 +170,7 @@ export const JUDGEMENT_RULE: Record<Judgement, string> = {
 /**
  * The type scale of a finished answer. Five sizes, and the smallest is 12px.
  *
- * Measured on the 2026-09-27 EasyFit weekly summary before this existed: nine sizes on one
+ * Measured on the 2026-09-27 MarcaUno weekly summary before this existed: nine sizes on one
  * screen — the sentence at 15px, tiles at 17px mono, sub-labels at 10 and 11px, template
  * tables at 12px. Four sizes inside a single block is not hierarchy, it is noise, and the
  * two smallest were below what the design system calls legible. Each block and template

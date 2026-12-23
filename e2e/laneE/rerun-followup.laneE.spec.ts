@@ -12,8 +12,9 @@ import { audit, identityFor, Observations, openAs, revokeAll, settle, shot } fro
 
 const DUANE = 'duane@continuumai.agency';
 const SUPABASE_BRAND = '0f4a3c4b-03e4-4ed4-8805-5516ba199ec1';
-const VIVO_OWNER = 'mercadotecniavivo@gmail.com';
-const EASYFIT_AGENCY = '148583e0-5538-462b-8d3a-acd25b80344e';
+const AGENCIA_OWNER = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
+const MARCAUNO_AGENCY =
+  process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02';
 const JAINA_SESSION = 'jaina_history_53f6b6db35a24f469032a925d9f206ef';
 
 test('laneE:rerun-followup — Delete from Facebook / Publish now located, a Jaina answer rendered', async ({
@@ -104,17 +105,17 @@ test('laneE:rerun-followup — Delete from Facebook / Publish now located, a Jai
       }
     }
 
-    const vivo = await identityFor(VIVO_OWNER);
+    const agencia = await identityFor(AGENCIA_OWNER);
     for (const cell of [
       { viewport: { width: 1440, height: 900 }, theme: 'light' as const },
       { viewport: { width: 390, height: 844 }, theme: 'dark' as const },
     ]) {
       const name = `jaina-answer@${cell.viewport.width}-${cell.theme}`;
-      const opened = await openAs(browser, vivo, EASYFIT_AGENCY, cell.viewport, cell.theme);
+      const opened = await openAs(browser, agencia, MARCAUNO_AGENCY, cell.viewport, cell.theme);
       const { page } = opened;
       try {
         await page.goto(
-          `/scale?tab=jaina&sessionId=${JAINA_SESSION}&adAccountId=act_521903353286118`,
+          `/scale?tab=jaina&sessionId=${JAINA_SESSION}&adAccountId=act_${process.env.E2E_LIVE_META_ACCOUNT_A ?? '700000000001009'}`,
           { waitUntil: 'domcontentloaded' },
         );
         await page

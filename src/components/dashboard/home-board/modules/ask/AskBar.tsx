@@ -2,7 +2,7 @@
 
 // H14 Ask Home: a question bar above the tiles, with three or four questions read from the Home's
 // reading. Asking opens Jaina with the question written in her composer (the same deep link the
-// Optimizer's "Ask Jaina" chips use: /scale?tab=jaina&new=1&prompt=…); Jaina pre-fills it and
+// Optimizer's "Ask Jaina" chips use: /jaina?new=1&prompt=…); Jaina pre-fills it and
 // waits for the person to send it. Nothing is asked, and no model runs, from the Home.
 
 import { ArrowRightIcon, SparklesIcon } from 'lucide-react';

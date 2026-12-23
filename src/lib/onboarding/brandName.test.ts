@@ -30,11 +30,11 @@ describe('brandSegmentOfTitle', () => {
   it('keeps the brand and drops the tagline', () => {
     const cases: Array<[string, string]> = [
       ['Continuum — Build continuity. Scale personalization.', 'Continuum'],
-      ['Auditionify — Talent is everywhere. Opportunity should not be hidden.', 'Auditionify'],
-      ['Teramot · Make AI Understand Your Business', 'Teramot'],
-      ['Avalancha Ventures – Financiamiento de capital emprendedor', 'Avalancha Ventures'],
+      ['MarcaPerla — Talent is everywhere. Opportunity should not be hidden.', 'MarcaPerla'],
+      ['MarcaPlata · Un lema de ejemplo', 'MarcaPlata'],
+      ['Marca Bronce – Un lema de ejemplo', 'Marca Bronce'],
       ['Redis - Real-time data for agents & apps', 'Redis'],
-      ['Litebox | Your go-to-market engineering team', 'Litebox'],
+      ['MarcaCobre | Your go-to-market engineering team', 'MarcaCobre'],
     ];
     for (const [title, expected] of cases) expect(brandSegmentOfTitle(title)).toBe(expected);
   });
@@ -42,24 +42,24 @@ describe('brandSegmentOfTitle', () => {
   it('keeps the brand when the title puts it AFTER the separator', () => {
     const cases: Array<[string, string]> = [
       ['Makeup, Skincare, Fragrance, Hair & Beauty Products | Sephora', 'Sephora'],
-      ['Agencia de Marketing Digital CDMX | Munnin Lab', 'Munnin Lab'],
+      ['Agencia de ejemplo CDMX | Marca Ambar', 'Marca Ambar'],
       ['technical apparel + athletic shoes | lululemon', 'lululemon'],
-      ['Funeraria en San Luis Potosí · Tangassi · El homenaje a la vida', 'Tangassi'],
+      ['Servicios de ejemplo · MarcaAzul · Un lema de ejemplo', 'MarcaAzul'],
     ];
     for (const [title, expected] of cases) expect(brandSegmentOfTitle(title)).toBe(expected);
   });
 
   it('skips generic page labels rather than returning them as the brand', () => {
-    expect(brandSegmentOfTitle('Inicio | UTEC')).toBe('UTEC');
-    expect(brandSegmentOfTitle('Inicio - Luxdey Lighting Academy')).toBe('Luxdey Lighting Academy');
-    expect(brandSegmentOfTitle('Home | Vivo47')).toBe('Vivo47');
-    expect(brandSegmentOfTitle('Home - xales')).toBe('xales');
+    expect(brandSegmentOfTitle('Inicio | UDEMO')).toBe('UDEMO');
+    expect(brandSegmentOfTitle('Inicio - Marca Grana Academy')).toBe('Marca Grana Academy');
+    expect(brandSegmentOfTitle('Home | AgenciaDemo')).toBe('AgenciaDemo');
+    expect(brandSegmentOfTitle('Home - marcamalva')).toBe('marcamalva');
   });
 
   it('leaves a title with no separator alone', () => {
     expect(brandSegmentOfTitle('Starbucks Coffee Company')).toBe('Starbucks Coffee Company');
-    expect(brandSegmentOfTitle('Tienda Online de Bocamasarte')).toBe(
-      'Tienda Online de Bocamasarte',
+    expect(brandSegmentOfTitle('Tienda Online de MarcaMenta')).toBe(
+      'Tienda Online de MarcaMenta',
     );
   });
 

@@ -3,7 +3,7 @@ import { stripPaceClaim } from './paceClaim';
 
 describe('stripPaceClaim', () => {
   it('removes the clause the live brief joined to a measured reading with an "and"', () => {
-    // Easy Fit, FORMULARIOS // TODOS, 2026-09-22 — verbatim. No flight is declared on the
+    // Marca Uno, FORMULARIOS // TODOS, 2026-09-22 — verbatim. No flight is declared on the
     // portfolio, so "on track" was the fallback row wearing a verdict's word.
     const live =
       'Over the last 14 days, the portfolio spent 3594.41 to acquire 78 leads at a cost of 46.08 per lead, which is above the 35 target, and is on track.';

@@ -5,13 +5,13 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 import type { BoardContext } from '../../types';
 import {
-  EASY_FIT_META_ACCOUNT,
-  EASY_FIT_META_BRAND,
+  MARCA_UNO_META_ACCOUNT,
+  MARCA_UNO_META_BRAND,
   PORTFOLIOS,
   ROSTERS,
   TOP_ADSETS,
   TOP_CAMPAIGNS,
-} from './__fixtures__/easyFitMeta';
+} from './__fixtures__/marcaUnoMeta';
 import { type MetaRankRow, rankRowOf } from './metaLensModel';
 import type { MetaReadState } from './metaReads';
 
@@ -42,8 +42,8 @@ mock.module('../../../../useOptimizerData', () => ({
     data: [
       {
         platform: 'meta_ads',
-        account_id: EASY_FIT_META_ACCOUNT,
-        name: 'Easy Fit',
+        account_id: MARCA_UNO_META_ACCOUNT,
+        name: 'Marca Uno',
         status: 'active',
         currency: 'MXN',
       },
@@ -64,9 +64,9 @@ afterEach(() => {
 });
 
 const ctx: BoardContext = {
-  brandId: EASY_FIT_META_BRAND,
+  brandId: MARCA_UNO_META_BRAND,
   platform: 'meta',
-  adAccountId: EASY_FIT_META_ACCOUNT,
+  adAccountId: MARCA_UNO_META_ACCOUNT,
   currency: 'MXN',
   portfolios: PORTFOLIOS,
   reading: readAdAccount({
@@ -99,7 +99,7 @@ describe('the Meta views in their frames', () => {
     );
     expect(screen.getByTestId('board-module-branches-loading')).toBeTruthy();
     expect(frame.getAttribute('data-module-state')).toBe('loading');
-    expect(asked).toContain(`top_campaigns:${EASY_FIT_META_ACCOUNT}`);
+    expect(asked).toContain(`top_campaigns:${MARCA_UNO_META_ACCOUNT}`);
   });
 
   it('say the read failed and ask again', () => {
@@ -169,7 +169,7 @@ describe('the Meta views in their frames', () => {
     const root = screen
       .getAllByTestId('board-module-structure-node')
       .find((node) => node.getAttribute('data-level') === 'root');
-    expect(root?.getAttribute('aria-label')).toBe('Easy Fit');
+    expect(root?.getAttribute('aria-label')).toBe('Marca Uno');
     expect(screen.getByTestId('board-module-structure-takeaway').textContent).toContain(
       'Los portafolios manejan el 80% del gasto de 30 días',
     );

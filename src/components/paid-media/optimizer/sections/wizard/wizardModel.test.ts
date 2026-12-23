@@ -249,7 +249,7 @@ describe('a custom conversion, named at creation', () => {
   });
 });
 
-/** The shape optimizer-suggest returns for Easy Fit: Meta ad sets and Google campaigns that
+/** The shape optimizer-suggest returns for Marca Uno: Meta ad sets and Google campaigns that
  *  all buy leads, in one currency. */
 const crossPlatform: PortfolioSuggestion = {
   objective: 'lead',
@@ -260,11 +260,11 @@ const crossPlatform: PortfolioSuggestion = {
   cpa_target: 40,
   adset_ids: ['as-1', 'as-2'],
   members: [
-    { platform: 'meta', account_id: 'act_521903353286118', entity_id: 'as-1', level: 'adset' },
-    { platform: 'meta', account_id: 'act_521903353286118', entity_id: 'as-2', level: 'adset' },
+    { platform: 'meta', account_id: 'act_700000000001009', entity_id: 'as-1', level: 'adset' },
+    { platform: 'meta', account_id: 'act_700000000001009', entity_id: 'as-2', level: 'adset' },
     {
       platform: 'google_ads',
-      account_id: '5251780631',
+      account_id: '7000001004',
       entity_id: 'g-1',
       level: 'campaign',
       name: 'Search · Leads GDL',
@@ -273,7 +273,7 @@ const crossPlatform: PortfolioSuggestion = {
   by_platform: [
     {
       platform: 'meta',
-      account_id: 'act_521903353286118',
+      account_id: 'act_700000000001009',
       members: 2,
       daily_total: 1600,
       spend14: 4200,
@@ -281,7 +281,7 @@ const crossPlatform: PortfolioSuggestion = {
     },
     {
       platform: 'google_ads',
-      account_id: '5251780631',
+      account_id: '7000001004',
       members: 1,
       daily_total: 500,
       spend14: 1400,
@@ -298,7 +298,7 @@ describe('a cross-platform suggestion', () => {
     const draft = draftFromSuggestion(crossPlatform);
     expect(draft.adsetIds).toEqual(['as-1', 'as-2']);
     expect(draft.proposedMembers.map((m) => m.entity_id)).toEqual(['g-1']);
-    expect(draft.memberKeys).toEqual(['google_ads:5251780631:g-1']);
+    expect(draft.memberKeys).toEqual(['google_ads:7000001004:g-1']);
   });
 
   it('leaves a Meta-only suggestion with no other-platform members', () => {
@@ -321,7 +321,7 @@ describe('a cross-platform suggestion', () => {
   it('groups proposed members by account and keys them per platform', () => {
     const groups = membersByAccount(draftFromSuggestion(crossPlatform).proposedMembers);
     expect(groups.map((g) => [g.platform, g.accountId, g.members.length])).toEqual([
-      ['google_ads', '5251780631', 1],
+      ['google_ads', '7000001004', 1],
     ]);
     expect(memberKey({ platform: 'meta', account_id: 'a', entity_id: '1' })).not.toBe(
       memberKey({ platform: 'google_ads', account_id: 'a', entity_id: '1' }),
@@ -345,7 +345,7 @@ describe('enrolling the members a cross-platform suggestion proposed', () => {
     expect(memberPayload(selectedMembers(draft))).toEqual([
       {
         platform: 'google_ads',
-        account_id: '5251780631',
+        account_id: '7000001004',
         entity_id: 'g-1',
         level: 'campaign',
         name: 'Search · Leads GDL',
@@ -361,7 +361,7 @@ describe('enrolling the members a cross-platform suggestion proposed', () => {
     expect(
       stepIssues({ ...draft, memberKeys: [] }, 'assets', { selectedBudgetSum: 0, blockedCount: 0 }),
     ).toEqual(['Select at least one ad set or campaign.']);
-    expect(platformHost(draft)).toEqual({ platform: 'google_ads', account_id: '5251780631' });
+    expect(platformHost(draft)).toEqual({ platform: 'google_ads', account_id: '7000001004' });
     expect(platformHost(draftFromSuggestion(crossPlatform))).toBeNull();
   });
 
@@ -398,16 +398,16 @@ describe('enrolling the members a cross-platform suggestion proposed', () => {
   });
 });
 
-// Vivo 47's from-scratch list: two Google campaigns in MXN, one in another account in USD.
+// Agencia Demo's from-scratch list: two Google campaigns in MXN, one in another account in USD.
 const CANDIDATES: PlatformCandidateAccount[] = [
   {
     platform: 'google_ads',
-    account_id: '3710693645',
+    account_id: '7000001002',
     currency: 'MXN',
     candidates: [
       {
         entity_id: '20775796216',
-        name: 'VIVO 47-EKATAR',
+        name: 'AGENCIA DEMO-EKATAR',
         objectives: ['lead'],
         daily_budget: 1179,
         spend14: 15287,
@@ -464,7 +464,7 @@ describe('a portfolio from scratch on any platform', () => {
     };
     expect(platformHost(draft)).toEqual({
       platform: 'google_ads',
-      account_id: '3710693645',
+      account_id: '7000001002',
     });
     expect(selectedMembersBudget(draft)).toBe(1629);
     expect(stepIssues(draft, 'assets', ctx)).toEqual([]);
@@ -510,7 +510,7 @@ describe('platformAccountNotes', () => {
     by_platform: [
       {
         platform: 'google_ads',
-        account_id: '3710693645',
+        account_id: '7000001002',
         members: 2,
         daily_total: 1629,
         spend14: 15287,
@@ -527,7 +527,7 @@ describe('platformAccountNotes', () => {
         [
           {
             platform: 'google_ads',
-            account_id: '3710693645',
+            account_id: '7000001002',
             currency: 'MXN',
             status: 'no_shared_objective',
           },
@@ -554,7 +554,7 @@ describe('platformAccountNotes', () => {
         'MXN',
       ),
     ).toEqual([
-      'Google Ads account 3710693645 buys different results than this Meta account, so it has a suggestion of its own.',
+      'Google Ads account 7000001002 buys different results than this Meta account, so it has a suggestion of its own.',
       'Google Ads account 999 bills in USD and this Meta account in MXN, and a portfolio holds one currency, so its campaigns are under Start from scratch.',
       'Google Ads account 5 could not be read just now, so its campaigns are missing here.',
     ]);

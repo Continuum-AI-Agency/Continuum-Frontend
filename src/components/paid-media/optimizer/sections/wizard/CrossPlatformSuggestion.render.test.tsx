@@ -67,8 +67,8 @@ mock.module('../SuggestionExplorer', () => ({
 
 const { PortfolioWizard } = await import('./PortfolioWizard');
 
-const META = 'act_521903353286118';
-const GOOGLE = '5251780631';
+const META = 'act_700000000001009';
+const GOOGLE = '7000001004';
 
 const metaOnly: PortfolioSuggestion = {
   objective: 'lead',
@@ -152,7 +152,7 @@ const renderWizard = (suggestions: PortfolioSuggestion[]) =>
   render(
     <PortfolioWizard
       adAccountId={META}
-      brandId="6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64"
+      brandId="00000000-0000-4000-8000-0000000c1e01"
       currency="MXN"
       snapshots={[]}
       snapshotsError={false}

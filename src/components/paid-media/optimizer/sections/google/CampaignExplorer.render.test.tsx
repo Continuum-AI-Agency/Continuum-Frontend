@@ -46,7 +46,7 @@ describe('CampaignExplorer', () => {
     const first = rows[0] as HTMLElement;
     expect(first.getAttribute('data-campaign-id')).toBe(EKATAR);
     expect([...first.querySelectorAll('td')].map((cell) => cell.textContent)).toEqual([
-      'VIVO 47-EKATARSearch · Active',
+      'AGENCIA DEMO-EKATARSearch · Active',
       '$36,997',
       '26',
       '$1,422',

@@ -10,7 +10,7 @@ afterEach(cleanup);
 
 /**
  * The fixture is the Backend's own output: `buildAnswerTemplateBlock` with the
- * spend_results_balance template over the real Easy Fit month read (default narration). Four
+ * spend_results_balance template over the real Marca Uno month read (default narration). Four
  * MENSAJES campaigns compared on conversations; SEDE C brings the most for its share, SEDE D
  * the least.
  */

@@ -31,14 +31,14 @@ const portfolio = (overrides: Partial<HomePortfolioSignal> = {}): HomePortfolioS
 const ids = (reading: ReturnType<typeof readBrand>) => reading.modules.map((module) => module.id);
 
 describe('readBusinessModel — what onboarding learned about the business', () => {
-  it("reads Easy Fit's calls to action as a business that books leads", () => {
+  it("reads Marca Uno's calls to action as a business that books leads", () => {
     expect(
       readBusinessModel({
         calls: [
           'Claim your free family day pass',
           'Schedule a comfortable 15-minute facility tour',
         ],
-        descriptions: ['Easy Fit provides comfortable neighborhood spaces to exercise.'],
+        descriptions: ['Marca Uno provides comfortable neighborhood spaces to exercise.'],
       }),
     ).toBe('leads');
   });
@@ -70,11 +70,11 @@ describe('readBusinessModel — what onboarding learned about the business', () 
   // Descriptions as production Brand Books wrote them, most with no call to action at all.
   it.each([
     ['Dickies provides work pants and apparel that survive abrasive daily wear', 'store'],
-    ['Flatstation is the specialty coffee brand delivering freshly roasted 400g bags', 'store'],
-    ['Vivo47 is the family fitness club combining boutique studios, pools and coworking', 'leads'],
+    ['MarcaTurquesa is the specialty coffee brand delivering freshly roasted 400g bags', 'store'],
+    ['AgenciaDemo is the family fitness club combining boutique studios, pools and coworking', 'leads'],
     ['Hotel Casa Chu is an adults-only boutique wellness hotel offering 7 unique suites', 'leads'],
-    ['Tangassi ofrece planes de previsión y servicios funerarios que congelan costos', 'leads'],
-    ['Cuidándote con Sentido ofrece enfermería certificada respaldada por médicos', 'leads'],
+    ['MarcaAzul ofrece planes de previsión y servicios funerarios que congelan costos', 'leads'],
+    ['Marca Demo ofrece enfermería certificada respaldada por médicos', 'leads'],
   ] as const)('reads "%s" as %s', (description, model) => {
     expect(readBusinessModel({ calls: [], descriptions: [description] })).toBe(model);
   });
@@ -172,7 +172,7 @@ describe('readBrand — the mode', () => {
 });
 
 // PP-DT-E-home-approve-client-executes (deep test 2026-10-31; product default taken that day):
-// Pink Elephant's one portfolio recommends with its Google writes off — the client executes — and
+// Marca Rosa's one portfolio recommends with its Google writes off — the client executes — and
 // the Home read "You approve — 1 portfolio proposes changes for your OK", an OK that applies
 // nothing. When Continuum cannot write for the brand, the Home reads it as Continuum recommends.
 describe('readBrand — a brand Continuum cannot write for', () => {

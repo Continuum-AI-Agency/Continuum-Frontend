@@ -15,15 +15,15 @@ import { render } from '@/i18n/__tests__/render';
 import type { HomeReadLoad } from '../../homeRead';
 import { homeContext, tileOf } from '../opps/__fixtures__/homeContext';
 import {
-  EASY_FIT_META_BRAND_ID,
-  EASY_FIT_PORTFOLIOS,
-  PINK_ELEPHANT_PORTFOLIOS,
+  MARCA_UNO_META_BRAND_ID,
+  MARCA_UNO_PORTFOLIOS,
+  MARCA_ROSA_PORTFOLIOS,
 } from '../opps/__fixtures__/portfolios';
 import {
-  EASY_FIT_ACTIONS,
-  EASY_FIT_ACTIONS_IN_WINDOW,
+  MARCA_UNO_ACTIONS,
+  MARCA_UNO_ACTIONS_IN_WINDOW,
   OVERNIGHT_NOW,
-} from './__fixtures__/easyFitActions';
+} from './__fixtures__/marcaUnoActions';
 
 // `mock.module` replaces a module for the whole process, so this file runs on its own; every mock
 // spreads the real module.
@@ -35,7 +35,7 @@ type PortfoliosRead = {
 let portfoliosRead: PortfoliosRead = {
   hasAnswer: true,
   isError: false,
-  brandPortfolios: EASY_FIT_PORTFOLIOS,
+  brandPortfolios: MARCA_UNO_PORTFOLIOS,
 };
 type ActionsRead = {
   data: OptimizerActionFeedRow[];
@@ -45,7 +45,7 @@ type ActionsRead = {
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
 };
-const readyActions = (data = EASY_FIT_ACTIONS): ActionsRead => ({
+const readyActions = (data = MARCA_UNO_ACTIONS): ActionsRead => ({
   data,
   isSuccess: true,
   isError: false,
@@ -84,7 +84,7 @@ beforeAll(() => setSystemTime(OVERNIGHT_NOW));
 afterAll(() => setSystemTime());
 afterEach(() => {
   cleanup();
-  portfoliosRead = { hasAnswer: true, isError: false, brandPortfolios: EASY_FIT_PORTFOLIOS };
+  portfoliosRead = { hasAnswer: true, isError: false, brandPortfolios: MARCA_UNO_PORTFOLIOS };
   actionsRead = readyActions();
   fetchNextPage.mockClear();
   refetchActions.mockClear();
@@ -93,14 +93,14 @@ afterEach(() => {
 });
 
 const frame = () => screen.getByTestId('home-tile-autopilot');
-const ctx = homeContext(EASY_FIT_META_BRAND_ID, 'operate');
+const ctx = homeContext(MARCA_UNO_META_BRAND_ID, 'operate');
 
 describe('Overnight tile', () => {
   it('headlines the actions of the last 24 h with their raw count', () => {
     render(<AutopilotTile ctx={ctx} tile={tileOf('autopilot', 'l')} />);
     expect(frame().getAttribute('data-module-state')).toBe('ready');
     const headline = screen.getByTestId('home-tile-autopilot-headline');
-    expect(headline.getAttribute('data-value')).toBe(String(EASY_FIT_ACTIONS_IN_WINDOW));
+    expect(headline.getAttribute('data-value')).toBe(String(MARCA_UNO_ACTIONS_IN_WINDOW));
     expect(frame().textContent).toContain('4 writes · 1 decision');
     expect(actionWindows.every((days) => days === 7)).toBe(true);
   });
@@ -116,7 +116,7 @@ describe('Overnight tile', () => {
   });
 
   it('pages back while every loaded row is still inside the 24 h, and holds the figure', () => {
-    actionsRead = { ...readyActions(EASY_FIT_ACTIONS.slice(0, 3)), hasNextPage: true };
+    actionsRead = { ...readyActions(MARCA_UNO_ACTIONS.slice(0, 3)), hasNextPage: true };
     render(<AutopilotTile ctx={ctx} tile={tileOf('autopilot')} />);
     expect(fetchNextPage).toHaveBeenCalled();
     expect(frame().getAttribute('data-module-state')).toBe('loading');
@@ -124,14 +124,14 @@ describe('Overnight tile', () => {
   });
 
   it('is ready at zero when nothing ran in the last 24 h', () => {
-    actionsRead = readyActions(EASY_FIT_ACTIONS.slice(EASY_FIT_ACTIONS_IN_WINDOW));
+    actionsRead = readyActions(MARCA_UNO_ACTIONS.slice(MARCA_UNO_ACTIONS_IN_WINDOW));
     render(<AutopilotTile ctx={ctx} tile={tileOf('autopilot')} />);
     expect(screen.getByTestId('home-tile-autopilot-headline').getAttribute('data-value')).toBe('0');
     expect(frame().textContent).toContain('Nothing ran in the last 24 h.');
   });
 
   it('is missing when no portfolio acts, saying so in one sentence', () => {
-    portfoliosRead = { ...portfoliosRead, brandPortfolios: PINK_ELEPHANT_PORTFOLIOS };
+    portfoliosRead = { ...portfoliosRead, brandPortfolios: MARCA_ROSA_PORTFOLIOS };
     render(<AutopilotTile ctx={ctx} tile={tileOf('autopilot')} />);
     expect(frame().getAttribute('data-module-state')).toBe('missing');
     expect(screen.getByTestId('home-tile-missing').textContent).toBe(OVERNIGHT_MISSING);
@@ -153,7 +153,7 @@ describe('Overnight expanded', () => {
     fireEvent.click(screen.getByTestId('home-tile-autopilot-open'));
     const sheet = await screen.findByTestId('home-overnight-module');
     expect(within(sheet).getAllByTestId('home-overnight-row')).toHaveLength(
-      EASY_FIT_ACTIONS_IN_WINDOW,
+      MARCA_UNO_ACTIONS_IN_WINDOW,
     );
     expect(sheet.textContent?.split(OUTCOME_NOTE)).toHaveLength(2);
     const runs = within(sheet).getAllByTestId('home-overnight-run');
@@ -253,7 +253,7 @@ describe('Overnight tile with the Backend read', () => {
   it('counts what the read counted, with each outcome and the cap, and a failure reads failed', () => {
     logLoad = ready;
     render(
-      <AutopilotTile ctx={homeContext(EASY_FIT_META_BRAND_ID)} tile={tileOf('autopilot', 'l')} />,
+      <AutopilotTile ctx={homeContext(MARCA_UNO_META_BRAND_ID)} tile={tileOf('autopilot', 'l')} />,
     );
     const headline = screen.getByTestId('home-tile-autopilot-headline');
     expect(headline.getAttribute('data-value')).toBe('4');
@@ -270,7 +270,7 @@ describe('Overnight tile with the Backend read', () => {
   it('opens the cap’s moves and drops the pending note', () => {
     logLoad = ready;
     render(
-      <AutopilotTile ctx={homeContext(EASY_FIT_META_BRAND_ID)} tile={tileOf('autopilot', 'l')} />,
+      <AutopilotTile ctx={homeContext(MARCA_UNO_META_BRAND_ID)} tile={tileOf('autopilot', 'l')} />,
     );
     fireEvent.click(screen.getByTestId('home-tile-autopilot-open'));
     expect(screen.getByTestId('home-overnight-cap-item').textContent).toContain(
@@ -285,7 +285,7 @@ describe('Overnight tile with the Backend read', () => {
       missing: { reason: 'no_data', detail: 'The Optimizer recorded no action.' },
     };
     render(
-      <AutopilotTile ctx={homeContext(EASY_FIT_META_BRAND_ID)} tile={tileOf('autopilot', 'l')} />,
+      <AutopilotTile ctx={homeContext(MARCA_UNO_META_BRAND_ID)} tile={tileOf('autopilot', 'l')} />,
     );
     expect(screen.getByTestId('home-tile-autopilot-headline').getAttribute('data-value')).toBe('0');
     expect(screen.getByTestId('home-tile-autopilot-summary').textContent).toBe(
@@ -296,7 +296,7 @@ describe('Overnight tile with the Backend read', () => {
   it('without the read it counts the feed and keeps saying outcomes are pending, never an error', () => {
     logLoad = { status: 'unavailable' };
     render(
-      <AutopilotTile ctx={homeContext(EASY_FIT_META_BRAND_ID)} tile={tileOf('autopilot', 'l')} />,
+      <AutopilotTile ctx={homeContext(MARCA_UNO_META_BRAND_ID)} tile={tileOf('autopilot', 'l')} />,
     );
     expect(screen.getByTestId('home-tile-autopilot').getAttribute('data-module-state')).toBe(
       'ready',

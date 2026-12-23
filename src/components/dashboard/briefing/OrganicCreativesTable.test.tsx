@@ -4,7 +4,7 @@ import { render } from '@/i18n/__tests__/render';
 
 // APP-SWEEP-organic-top-creatives-skeleton-forever: a brand with no Instagram or YouTube
 // account left the Home's organic "Top creatives" table on its loading skeleton for good
-// (24 loading markers after 45 s on Easy Fit), because "no account" kept the posts state idle
+// (24 loading markers after 45 s on Marca Uno), because "no account" kept the posts state idle
 // and idle rendered as loading. With no account there is nothing to load: the table says
 // which connection it needs.
 const fetchOrganicAnalytics = mock(async () => ({ posts: [] }));

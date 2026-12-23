@@ -3,11 +3,11 @@ import type { RecommendationRow } from '@continuum/contracts';
 import { cleanup } from '@testing-library/react';
 import { moveRec } from '@/components/paid-media/optimizer/sections/crossPlatformMove/moveFixtures';
 import { render } from '@/i18n/__tests__/render';
-import { EASY_FIT_SIZED_AND_UNSIZED } from '../checklist/__fixtures__/recommendations';
-import { EASY_FIT_PORTFOLIOS } from './__fixtures__/portfolios';
+import { MARCA_UNO_SIZED_AND_UNSIZED } from '../checklist/__fixtures__/recommendations';
+import { MARCA_UNO_PORTFOLIOS } from './__fixtures__/portfolios';
 
 const realOptimizer = await import('@/components/paid-media/optimizer/useOptimizerData');
-const portfolio = EASY_FIT_PORTFOLIOS[0];
+const portfolio = MARCA_UNO_PORTFOLIOS[0];
 if (!portfolio) throw new Error('Missing queue test portfolio');
 let performance = {
   isSuccess: true,
@@ -86,12 +86,12 @@ describe('Read-only opportunity inspection', () => {
       ...performance,
       isSuccess: true,
       isError: false,
-      data: { ...performance.data, recommendations: EASY_FIT_SIZED_AND_UNSIZED },
+      data: { ...performance.data, recommendations: MARCA_UNO_SIZED_AND_UNSIZED },
     };
     const screen = render(<ReadOnlyQueue brandId="test-brand" portfolio={portfolio} />);
     const details = screen.container.querySelectorAll('details[data-home-queue-key]');
     expect(details.length).toBeGreaterThan(0);
-    const reason = EASY_FIT_SIZED_AND_UNSIZED[0]?.reason;
+    const reason = MARCA_UNO_SIZED_AND_UNSIZED[0]?.reason;
     expect(reason).toBeTruthy();
     expect(screen.container.textContent).toContain(reason as string);
     expect(

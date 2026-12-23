@@ -302,7 +302,7 @@ export function pacingVerdict(pacing: CycleRunPacing | null | undefined): BriefG
  * The stored brief with the verdict the latest run supports, in place of the one it carried.
  *
  * The brief was written from a packet, and a packet from a Backend older than
- * `pacingVerdict` carried the engine's fallback row as a plain `on_track` — Easy Fit's
+ * `pacingVerdict` carried the engine's fallback row as a plain `on_track` — Marca Uno's
  * FORMULARIOS // TODOS reads "above the 35 target, and is on track" on a portfolio with no
  * flight at all. The run row on the report is the same fact the Backend reads, so the
  * Frontend reads it too, and when it says there was no plan to be on or off, the brief's

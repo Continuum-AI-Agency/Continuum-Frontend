@@ -136,7 +136,7 @@ describe('the headline a queue row leads with', () => {
 });
 
 // The shapes below are PRODUCTION rows, copied verbatim from
-// `optimizer_get_portfolio_performance` on the Easy Fit account (2026-09-21, MXN), together
+// `optimizer_get_portfolio_performance` on the Marca Uno account (2026-09-21, MXN), together
 // with the headline `optimizer:queue:headline:bench` proved the engine now writes for each
 // one. A fixture invented here would agree with itself; these do not get that luxury —
 // the engine is a different package in a different repo and the only thing joining the two
@@ -384,7 +384,7 @@ describe('audience expansion hand-off', () => {
     expect(prompt).toContain('Frequency 5.4');
     expect(prompt).toContain('three buckets');
     expect(prompt).toContain('estimated size');
-    expect(jainaPromptHref('a b')).toBe('/scale?tab=jaina&prompt=a%20b');
+    expect(jainaPromptHref('a b')).toBe('/jaina?prompt=a%20b');
   });
 });
 

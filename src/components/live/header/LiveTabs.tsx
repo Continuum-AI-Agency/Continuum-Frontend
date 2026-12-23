@@ -80,6 +80,7 @@ import {
   TopbarMenuTrigger,
 } from './TopbarMenu';
 import { topbarTab } from './topbarStyles';
+import { useTabPrefetch } from './useTabPrefetch';
 
 const ShareDialogPart = lazyPart('ShareDialog', () =>
   import('@/components/live/share/ShareDialog').then((loaded) => loaded.ShareDialog),
@@ -457,6 +458,10 @@ export function LiveTabs({
   }, [phone, room, widths, tabs, extras, activeIndex]);
 
   const frozenLabel = t('live_canvases_locked');
+  const prefetch = useTabPrefetch();
+  // A board tab other than the open one reads ahead of its click (useTabPrefetch).
+  const prefetchOf = (tab: Tab, active: boolean) =>
+    tab.kind === 'panel' && !active ? prefetch(tab.id) : undefined;
   const openTab = useCallback(
     (tab: Tab) => (tab.kind === 'execute' ? onOpenExecute?.() : onOpenCanvas(tab.id)),
     [onOpenCanvas, onOpenExecute],
@@ -472,6 +477,7 @@ export function LiveTabs({
         role="tab"
         aria-selected={active}
         onClick={() => openTab(tab)}
+        {...prefetchOf(tab, active)}
         className={topbarTab(
           active,
           tab.kind === 'execute' && active
@@ -570,6 +576,7 @@ export function LiveTabs({
             key={tabKey(tab)}
             icon={tab.icon}
             onClick={() => openTab(tab)}
+            {...prefetchOf(tab, index === activeIndex)}
             aria-current={index === activeIndex ? 'page' : undefined}
             trail={
               index === activeIndex ? (
@@ -667,6 +674,7 @@ export function LiveTabs({
                         key={tabKey(tab)}
                         icon={tab.icon}
                         onClick={() => openTab(tab)}
+                        {...prefetchOf(tab, index === activeIndex)}
                         trail={
                           tab.locked ? <Lock aria-label={frozenLabel} role="img" /> : undefined
                         }

@@ -97,7 +97,7 @@ describe('BudgetMoveQueueRow', () => {
     expect(legs[1]?.textContent).toContain('1,000.00 MXN');
     expect(legs[1]?.textContent).toContain('957.68 MXN');
     // An entity the ref does not name prints its id.
-    expect(legs[3]?.textContent).toContain('120252366877000999');
+    expect(legs[3]?.textContent).toContain('700000000000001076');
     const pcts = legs.map((leg) => within(leg).getByTestId('move-leg-pct').textContent);
     expect(pcts).toEqual(['−4.23%', '−4.23%', '+25.00%', '+25.00%']);
     expect(screen.getByTestId('budget-move-sides').textContent).toContain(

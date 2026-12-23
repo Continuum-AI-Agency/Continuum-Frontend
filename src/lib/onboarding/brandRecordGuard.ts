@@ -67,7 +67,7 @@ export function adoptRowLogo(state: OnboardingState, rowLogoPath: string | null)
  * owner or admin may, not only the creator), so a load takes the row's name into the caller's
  * state. Before this, the creator's load wrote the name in their own state back over the row:
  * a brand created as "<handle>'s Brand" reverted every rename the next time its creator opened the
- * app (Easy Fit, 2026-12-17).
+ * app (Marca Uno, 2026-12-17).
  */
 export function adoptRowName(state: OnboardingState, rowName: string | null): OnboardingState {
   const name = rowName?.trim();

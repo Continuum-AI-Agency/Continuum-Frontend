@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
-const BRAND = 'f24075ca-ea03-49fd-b98d-71915c271506';
+const BRAND = '00000000-0000-4000-8000-0000000c1e0b';
 
 const SNAPSHOT = {
   rigor: 'strict',

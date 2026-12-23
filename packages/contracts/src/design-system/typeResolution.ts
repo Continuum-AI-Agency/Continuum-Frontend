@@ -358,7 +358,7 @@ const facesFrom = (
 
 /**
  * The brand's own rungs decide; the ads rung only FILLS what they leave empty. A brand book that
- * names a display face and no body (Easy Fit: Montserrat, secondary null) keeps its display face,
+ * names a display face and no body (Marca Uno: Montserrat, secondary null) keeps its display face,
  * labelled with its own rung, and takes the body face read off its ads.
  */
 const withAdsBody = (

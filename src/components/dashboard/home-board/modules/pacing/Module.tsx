@@ -5,7 +5,7 @@
 // ended — each linking to its account in the Optimizer, where the plan is changed.
 //
 // No daily spend line: the only cached per-cycle figure (the run history's actualSpendToDate) is
-// not monotonic in production — Easy Fit's flight read 3,161 MXN on Nov 2 and 1,541 MXN on Nov 3 —
+// not monotonic in production — Marca Uno's flight read 3,161 MXN on Nov 2 and 1,541 MXN on Nov 3 —
 // so a cumulative line drawn from it would show spend going backwards.
 
 import Link from 'next/link';

@@ -21,7 +21,7 @@ const row = (overrides: Partial<UserIntegrationAssetRow>): UserIntegrationAssetR
   ...overrides,
 });
 
-// Naty Axesorios: two live Meta logins, both synced the same Instagram account.
+// Tienda Demo: two live Meta logins, both synced the same Instagram account.
 const OLD_LOGIN = row({ id: 'ig-old', integration_id: 'login-old' });
 const NEW_LOGIN = row({
   id: 'ig-new',

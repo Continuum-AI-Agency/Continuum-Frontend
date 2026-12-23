@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { integrationErrorCodeOf } from './integrationErrorCode';
 
-// APP-SWEEP-paid-dashboard-raw-meta-error: Pink Elephant's paid dashboard printed Meta's own
+// APP-SWEEP-paid-dashboard-raw-meta-error: Marca Rosa's paid dashboard printed Meta's own
 // words — "(#200) Ad account owner has NOT grant ads_management or ads_read permission, refer
 // to https://developers.facebook.com/…" — because the reporting widget dropped the typed code
 // the edge sends beside the message. The code decides the sentence the person reads.

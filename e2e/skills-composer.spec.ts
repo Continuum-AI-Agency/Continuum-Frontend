@@ -94,7 +94,7 @@ test.afterAll(async () => {
 });
 
 async function openAgentPanel(page: Page) {
-  await page.goto('/organic?tab=agent', { waitUntil: 'domcontentloaded' });
+  await page.goto('/organic?panes=chat', { waitUntil: 'domcontentloaded' });
   await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Agent', exact: true }).click({ timeout: 60_000 });
   await expect(page.locator('[data-slot="message-scroller-viewport"]')).toBeVisible({

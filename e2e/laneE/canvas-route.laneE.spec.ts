@@ -32,10 +32,10 @@ const admin = createClient(PROD_SUPABASE_URL, serviceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-const VIVO_OWNER = 'mercadotecniavivo@gmail.com';
-const EASYFIT_2026 = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
-const VIVO_47 = '61b80f51-709a-4408-9f11-04142a286baa';
-/** "EASY FIT // TEST AUDIENCIAS // MENSAJES": 1 campaign, 4 ad sets, 4 ads, proposed 10-31. */
+const AGENCIA_OWNER = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
+const MARCAUNO_2026 = process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01';
+const AGENCIA_DEMO = process.env.E2E_LIVE_BRAND_B ?? '00000000-0000-4000-8000-0000000c1e03';
+/** "MARCA UNO // TEST AUDIENCIAS // MENSAJES": 1 campaign, 4 ad sets, 4 ads, proposed 10-31. */
 const SCAFFOLD = 'deab38f1-577c-45bd-b3d9-448f0544ea32';
 const BIG_ADSETS = 36;
 const BIG_ADS_PER_ADSET = 5;
@@ -189,14 +189,14 @@ test('laneE:canvas — real route: 390·1024·1440 × light·dark, keyboard, emp
   const notes: string[] = [];
   const recorder = createBenchRecorder('laneE:canvas', notes);
   const obs = new Observations('canvas');
-  const identity = await identityFor(VIVO_OWNER);
+  const identity = await identityFor(AGENCIA_OWNER);
   const nodes = await realNodes();
   obs.add({ scaffold: SCAFFOLD, realNodes: nodes.length });
   try {
     // 1. The real proposal, every cell.
     for (const { viewport, theme } of cells()) {
       const cell = `scaffold@${viewport.width}-${theme}`;
-      const opened = await openAs(browser, identity, EASYFIT_2026, viewport, theme);
+      const opened = await openAs(browser, identity, MARCAUNO_2026, viewport, theme);
       const { page } = opened;
       try {
         const t0 = Date.now();
@@ -365,13 +365,13 @@ test('laneE:canvas — real route: 390·1024·1440 × light·dark, keyboard, emp
       }
     }
 
-    // 2. Empty: Vivo 47 has no proposal.
+    // 2. Empty: Agencia Demo has no proposal.
     for (const { viewport, theme } of [
       { viewport: { width: 1440, height: 900 }, theme: 'light' as const },
       { viewport: { width: 390, height: 844 }, theme: 'dark' as const },
     ]) {
       const cell = `empty@${viewport.width}-${theme}`;
-      const opened = await openAs(browser, identity, VIVO_47, viewport, theme);
+      const opened = await openAs(browser, identity, AGENCIA_DEMO, viewport, theme);
       const { page } = opened;
       try {
         await page.goto('/scale/campaign-canvas', {
@@ -414,7 +414,7 @@ test('laneE:canvas — real route: 390·1024·1440 × light·dark, keyboard, emp
       const opened = await openAs(
         browser,
         identity,
-        EASYFIT_2026,
+        MARCAUNO_2026,
         { width: 1440, height: 900 },
         'light',
       );
@@ -449,7 +449,7 @@ test('laneE:canvas — real route: 390·1024·1440 × light·dark, keyboard, emp
       const opened = await openAs(
         browser,
         identity,
-        EASYFIT_2026,
+        MARCAUNO_2026,
         { width: 1440, height: 900 },
         'dark',
       );
@@ -498,7 +498,7 @@ test('laneE:canvas — real route: 390·1024·1440 × light·dark, keyboard, emp
       { viewport: { width: 390, height: 844 }, theme: 'light' as const },
     ]) {
       const cell = `big@${viewport.width}-${theme}`;
-      const opened = await openAs(browser, identity, EASYFIT_2026, viewport, theme);
+      const opened = await openAs(browser, identity, MARCAUNO_2026, viewport, theme);
       const { page } = opened;
       try {
         await page.route('**/rest/v1/paid_scaffold_nodes**', async (route: Route) => {

@@ -45,7 +45,7 @@ global.ResizeObserver = class ResizeObserver {
   disconnect() {}
 };
 
-const CHIP = { brandName: 'Diésel', brandLogoUrl: null, platforms: [] };
+const CHIP = { brandName: 'MarcaJade', brandLogoUrl: null, platforms: [] };
 
 beforeEach(() => {
   summary = answeredEmpty;

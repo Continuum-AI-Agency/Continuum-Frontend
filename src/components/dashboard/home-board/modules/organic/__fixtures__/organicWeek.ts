@@ -1,4 +1,4 @@
-// Pink Elephant's organic week as prod held it on Tuesday 2026-11-03: two posts out on
+// Marca Rosa's organic week as prod held it on Tuesday 2026-11-03: two posts out on
 // Instagram and LinkedIn that day, a calendar of drafts across the week, some approved and not
 // yet scheduled. Rows are shaped like GET /api/organic/calendar/drafts and the published posts
 // like POST /api/organic/calendar-posts; titles are shortened.

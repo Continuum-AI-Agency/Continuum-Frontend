@@ -29,6 +29,7 @@ import { fetchBrandInsights } from '@/lib/api/brandInsights.server.ts';
 import { decideProductGate } from '@/lib/billing/productAccess';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 import { fetchBrandIntegrationSummary } from '@/lib/integrations/brandProfile';
+import { legacyJainaHref } from '@/lib/jaina/legacyRedirect';
 import { ensureOnboardingState } from '@/lib/onboarding/storage';
 import { deriveMetricAccountsByPlatform } from '@/lib/organic/metricAccounts';
 import {
@@ -487,10 +488,14 @@ const VALID_VIEWS = ['week', 'month', 'list'] as const;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function OrganicPage({ searchParams }: OrganicPageProps) {
+  const resolvedSearchParams = (searchParams ? await searchParams : undefined) ?? {};
+  // The Organic agent is Jaina now: its tab (`tab=agent`) opens her page, with the thread. Before
+  // the gate, so a brand with only Performance Plus reaches Jaina instead of Billing.
+  const jainaHref = legacyJainaHref('/organic', resolvedSearchParams);
+  if (jainaHref) redirect(jainaHref);
   // Before the Suspense boundary, so a brand without Organic never sees the planner skeleton.
   const denied = await ProductGate('organic');
   if (denied) return denied;
-  const resolvedSearchParams = (searchParams ? await searchParams : undefined) ?? {};
   const initialSelectedDraftIdRaw = resolvedSearchParams.draftId;
   const initialWeekStartRaw = resolvedSearchParams.weekStartId ?? resolvedSearchParams.weekStart;
   const initialViewRaw = resolvedSearchParams.view;
@@ -519,7 +524,7 @@ export default async function OrganicPage({ searchParams }: OrganicPageProps) {
     typeof composePlatformRaw === 'string' && isPostPlatform(composePlatformRaw)
       ? composePlatformRaw
       : null;
-  // Agent deep link (completion toasts emit /organic?tab=agent&sessionId=...).
+  // The studio chat pane's thread (`/organic?sessionId=`); `tab=agent` links went to /jaina above.
   const agentSessionIdRaw = resolvedSearchParams.sessionId;
   const initialAgentSessionId =
     typeof agentSessionIdRaw === 'string' && agentSessionIdRaw.trim().length > 0

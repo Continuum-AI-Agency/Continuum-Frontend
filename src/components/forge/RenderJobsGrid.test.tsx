@@ -41,7 +41,7 @@ const BASE: ApiRenderJob = {
   updatedAt: ago(0),
   label: null,
   batchId: BATCH,
-  createdByEmail: 'michelle@example.com',
+  createdByEmail: 'creator@example.com',
   renderRequestId: null,
   renderSetId: null,
   renderSetRowId: null,
@@ -352,7 +352,7 @@ describe('RenderJobsGrid', () => {
     expect(batch.getByText('Campaign set')).toBeTruthy();
     expect(batch.getByText('1 render · 0 files')).toBeTruthy();
     expect(batch.getByText('finished')).toBeTruthy();
-    expect(batch.getByText('michelle@example.com')).toBeTruthy();
+    expect(batch.getByText('creator@example.com')).toBeTruthy();
     expect(screen.getByText(/1 batch • 1 render loaded/)).toBeTruthy();
     expect(screen.queryByText('Spain')).toBeNull();
 
@@ -849,8 +849,8 @@ describe('RenderJobsGrid', () => {
     const fileName = 'rendered_asset.jpg';
     const job: ApiRenderJob = {
       ...MADRID,
-      label: 'UTEC 4:5',
-      labelPath: ['UTEC 4:5'],
+      label: 'UDEMO 4:5',
+      labelPath: ['UDEMO 4:5'],
       outputs: [
         {
           ...MADRID.outputs[0]!,
@@ -876,7 +876,7 @@ describe('RenderJobsGrid', () => {
       expect((await findBatchRow()).querySelector('img')?.getAttribute('src')).toBe(still),
     );
     fireEvent.click(await findBatchRow());
-    const row = (await screen.findByText('UTEC 4:5')).closest('tr') as HTMLElement;
+    const row = (await screen.findByText('UDEMO 4:5')).closest('tr') as HTMLElement;
     await waitFor(() => expect(row.querySelector('img')?.getAttribute('src')).toBe(still));
     fireEvent.click(row);
     const preview = screen.getByRole('group', { name: 'Render preview' });
@@ -888,7 +888,7 @@ describe('RenderJobsGrid', () => {
   test('previews the Library asset when a 4:5 job lists a non-asset file first', async () => {
     const job: ApiRenderJob = {
       ...MADRID,
-      label: 'UTEC 4:5',
+      label: 'UDEMO 4:5',
       outputs: [
         {
           ...MADRID.outputs[0]!,
@@ -926,7 +926,7 @@ describe('RenderJobsGrid', () => {
       </QueryClientProvider>,
     );
     fireEvent.click(await findBatchRow());
-    const row = (await screen.findByText('UTEC 4:5')).closest('tr') as HTMLElement;
+    const row = (await screen.findByText('UDEMO 4:5')).closest('tr') as HTMLElement;
     await waitFor(() =>
       expect(row.querySelector('img')?.getAttribute('src')).toBe(
         stillOf(MADRID.outputs[0]!.assetId!),

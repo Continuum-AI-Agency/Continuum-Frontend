@@ -118,15 +118,15 @@ describe('the FORMULARIOS lead card, rendered from the real body', () => {
   });
 });
 
-// G8 F16, on screen: Easy Fit's Google portfolio at 14 days printed "0 leads in 14 days, no
+// G8 F16, on screen: Marca Uno's Google portfolio at 14 days printed "0 leads in 14 days, no
 // spend. Blocked: zero delivery" beside a By platform read of $4,332 MXN / 176 leads. The hero
 // now reads the metrics read at the range's window (Oct 8–21 here, before the Oct 25
 // suspension), and where no read covers the range it says so — never a zero.
 describe('F16 — the Google portfolio hero, rendered', () => {
   const lead = getOptimizationMetricDefinition('lead');
   const portfolio = {
-    id: 'f16-easy-fit-google',
-    name: 'Easy Fit — Google',
+    id: 'f16-marca-uno-google',
+    name: 'Marca Uno — Google',
     objective: 'lead',
     target_metric: null,
     cpa_target: 35,

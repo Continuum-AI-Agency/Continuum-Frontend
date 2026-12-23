@@ -3,8 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
-// PP-DT-E-home-setup-mode-mcc-mismatch, the Scale half (deep test 2026-10-31, lane E, low). The
-// Sound Vault's only assignment is a Google Ads manager (MCC "Cont Sandbox", 4990471415): it runs
+// PP-DT-E-home-setup-mode-mcc-mismatch, the Scale half (deep test 2026-10-31, lane E, low). A
+// client brand's only assignment is a Google Ads manager (MCC "Cont Sandbox", 4990471415): it runs
 // no campaigns and holds none. list_brand_ad_accounts returns it with status "manager", and Scale
 // and the Optimizer read that list as the brand's ad accounts: Scale opened Performance + on it and
 // the portfolio wizard offered it ("Cont Sandbox · Google ads · Manager", "No active ad sets found").
@@ -19,15 +19,15 @@ const MCC = {
 };
 const CLIENT = {
   platform: 'google_ads',
-  account_id: '5251780631',
-  name: 'Easy Fit',
+  account_id: '7000001004',
+  name: 'Marca Uno',
   status: null,
   currency: 'MXN',
 };
 const META = {
   platform: 'meta_ads',
-  account_id: 'act_521903353286118',
-  name: 'Easyfit',
+  account_id: 'act_700000000001009',
+  name: 'Marcauno',
   status: '1',
   currency: 'MXN',
 };

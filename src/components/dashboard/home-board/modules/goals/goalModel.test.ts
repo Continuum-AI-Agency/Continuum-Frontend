@@ -90,7 +90,7 @@ describe('goalFigure', () => {
 
   it('leads with the currency most spending accounts use, whatever order they were read in', () => {
     const mxnTwo: GoalAccountRead = {
-      account: { ...MXN_ACCOUNT, id: 'act_1003', name: 'Easy Fit MX 2' },
+      account: { ...MXN_ACCOUNT, id: 'act_1003', name: 'Marca Uno MX 2' },
       overview: MXN_OVERVIEW,
     };
     const figure = goalFigure(objective('spend'), [usd, mxn, mxnTwo]);

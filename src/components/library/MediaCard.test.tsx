@@ -113,7 +113,7 @@ describe('MediaCard HEVC warning', () => {
       videoCodec,
     });
 
-  // Easy Fit's PAUTA .mov files played in the editor and only failed at export.
+  // Marca Uno's PAUTA .mov files played in the editor and only failed at export.
   it('flags an HEVC video on the card, before anyone builds an export on it', () => {
     mount(<MediaCard brandId="brand-1" asset={video('HEVC')} />);
     expect(screen.getByText('HEVC').getAttribute('title')).toContain('H.264');

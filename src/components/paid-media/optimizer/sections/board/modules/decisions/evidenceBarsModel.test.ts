@@ -13,11 +13,11 @@ import {
 } from '../../../platformCards/__fixtures__/platformCards';
 import { platformCardOf } from '../../../platformCards/platformCardModel';
 import {
-  EASYFIT_AUCTION,
-  EASYFIT_BRANCH_MOVE,
-  VIVO_BUDGET_WRITE,
-  VIVO_INFLATED_CONVERSION,
-  VIVO_NEGATIVES_WRITE,
+  MARCAUNO_AUCTION,
+  MARCAUNO_BRANCH_MOVE,
+  AGENCIA_BUDGET_WRITE,
+  AGENCIA_INFLATED_CONVERSION,
+  AGENCIA_NEGATIVES_WRITE,
 } from './__fixtures__/decisionCandidates';
 import { costTone, type EvidenceBar, evidenceBarsOf, MAX_BARS } from './evidenceBarsModel';
 
@@ -50,7 +50,7 @@ const shape = (bars: EvidenceBar[]) =>
 
 describe('evidenceBarsOf: a read finding', () => {
   it('draws a move as the two costs it compares: the dear side above, the cheap side below', () => {
-    const bars = barsOf(EASYFIT_BRANCH_MOVE);
+    const bars = barsOf(MARCAUNO_BRANCH_MOVE);
     expect(shape(bars)).toEqual([
       { label: 'ITESO', value: '$557 MXN', tone: 'above' },
       { label: 'ALEIRA', value: '$331 MXN', tone: 'below' },
@@ -94,7 +94,7 @@ describe('evidenceBarsOf: a read finding', () => {
   });
 
   it('draws nothing for a trend, which is not entities side by side', () => {
-    expect(barsOf(EASYFIT_AUCTION)).toEqual([]);
+    expect(barsOf(MARCAUNO_AUCTION)).toEqual([]);
   });
 
   it('draws nothing without a chart', () => {
@@ -104,7 +104,7 @@ describe('evidenceBarsOf: a read finding', () => {
 
 describe('evidenceBarsOf: a platform card', () => {
   it("draws a P8 finding's own bars on the Overview's geometry, flagged above", () => {
-    const bars = barsOf(VIVO_INFLATED_CONVERSION);
+    const bars = barsOf(AGENCIA_INFLATED_CONVERSION);
     expect(shape(bars)).toEqual([
       { label: 'Visitas y atención', value: '3,285', tone: 'above' },
       { label: 'Leads y ventas', value: '572', tone: 'mid' },
@@ -114,16 +114,16 @@ describe('evidenceBarsOf: a platform card', () => {
   });
 
   it('draws a budget-limited campaign as the budget now against the one proposed', () => {
-    expect(shape(barsOf(VIVO_BUDGET_WRITE))).toEqual([
+    expect(shape(barsOf(AGENCIA_BUDGET_WRITE))).toEqual([
       { label: 'Budget now', value: '$1,179 MXN/day', tone: 'mid' },
       { label: 'Proposed', value: '$1,474 MXN/day', tone: 'below' },
     ]);
   });
 
   it('draws the search terms by spend, dearest first', () => {
-    expect(shape(barsOf(VIVO_NEGATIVES_WRITE))).toEqual([
-      { label: '"vivo 47 center"', value: '$1,206 MXN', tone: 'above' },
-      { label: '"vivo 47 la estancia"', value: '$966 MXN', tone: 'above' },
+    expect(shape(barsOf(AGENCIA_NEGATIVES_WRITE))).toEqual([
+      { label: '"agencia demo center"', value: '$1,206 MXN', tone: 'above' },
+      { label: '"agencia demo la estancia"', value: '$966 MXN', tone: 'above' },
     ]);
   });
 
@@ -158,7 +158,7 @@ describe('evidenceBarsOf: a platform card', () => {
   });
 
   it(`keeps at most ${MAX_BARS} rows`, () => {
-    const card = platformCardOf(VIVO_NEGATIVES_WRITE);
+    const card = platformCardOf(AGENCIA_NEGATIVES_WRITE);
     if (card?.variant !== 'google_negative_terms') throw new Error('expected the negatives card');
     const many = {
       ...card,

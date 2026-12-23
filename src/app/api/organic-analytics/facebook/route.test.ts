@@ -34,7 +34,7 @@ const request = () =>
   new Request('http://localhost/api/organic-analytics/facebook', {
     method: 'POST',
     body: JSON.stringify({
-      brandId: '148583e0-5538-462b-8d3a-acd25b80344e',
+      brandId: '00000000-0000-4000-8000-0000000c1e02',
       integrationAccountId: 'bcf74b3a-379f-44b2-8c32-56c0d429c600',
       range: { preset: 'last_30d' },
     }),

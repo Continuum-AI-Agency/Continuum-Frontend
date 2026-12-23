@@ -8,7 +8,7 @@ import {
 } from './publishingApi';
 
 // Only the network is stubbed: the real client builds the request and parses the answer.
-const BRAND_ID = '78a7a5fa-0000-4000-8000-000000000001';
+const BRAND_ID = '00000000-0000-4000-8000-0000000b0a01';
 const DRAFT_ID = 'd4c93d67-0000-4000-8000-000000000002';
 const OTHER_DRAFT_ID = '3e4b229f-0000-4000-8000-000000000003';
 

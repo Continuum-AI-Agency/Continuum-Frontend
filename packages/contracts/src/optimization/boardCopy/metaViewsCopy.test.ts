@@ -15,7 +15,7 @@ import {
   metaStructureSentence,
 } from './metaViewsCopy';
 
-// Figures from Easy Fit's Meta account, Oct 3 – Nov 2 2026, as the views print them.
+// Figures from Marca Uno's Meta account, Oct 3 – Nov 2 2026, as the views print them.
 
 describe('the Branches takeaway', () => {
   it('names the cheapest and the dearest branch against the goal', () => {

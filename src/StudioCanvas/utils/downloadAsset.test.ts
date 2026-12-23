@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { resolveDownloadUrl } from './downloadAsset';
 
-const BRAND = '6a49e1a8-0ee8-4101-bed7-1bdc8fd5e088';
+const BRAND = '00000000-0000-4000-8000-0000000c1e04';
 const PATH = `${BRAND}/canvas-creations/1536x2752/calm violet otter.jpg`;
 const ORIGIN = 'https://proj.supabase.co/storage/v1';
 

@@ -99,7 +99,7 @@ describe('deriveOrganicPlatformAccounts', () => {
       integrationSummary: {
         facebook: {
           accounts: [
-            // Sorts first by name, as it did for Pink Elephant.
+            // Sorts first by name, as it did for Marca Rosa.
             account({ integrationAccountId: 'fb-ads', name: 'Avendaño', type: 'meta_ad_account' }),
             account({ integrationAccountId: 'fb-page', name: 'Brand Page', type: 'meta_page' }),
           ],
@@ -120,7 +120,7 @@ describe('deriveOrganicPlatformAccounts', () => {
     expect(linkedin?.connected).toBe(false);
   });
 
-  // MindPraxis, 2026-11-25: a LinkedIn member posts to their own feed as well as their Pages.
+  // MarcaLila, 2026-11-25: a LinkedIn member posts to their own feed as well as their Pages.
   it('offers a linked LinkedIn personal profile next to the company Pages, marked as one', () => {
     const rows = deriveOrganicPlatformAccounts({
       integrationSummary: {
@@ -129,7 +129,7 @@ describe('deriveOrganicPlatformAccounts', () => {
             account({ integrationAccountId: 'li-ads', name: 'Ads', type: 'linkedin_ad_account' }),
             account({
               integrationAccountId: 'li-page',
-              name: 'MindPraxis',
+              name: 'MarcaLila',
               type: 'linkedin_organization',
             }),
             account({
@@ -145,7 +145,7 @@ describe('deriveOrganicPlatformAccounts', () => {
     const linkedin = rows.find((row) => row.platform === 'linkedin');
 
     expect(linkedin?.options).toEqual([
-      { id: 'li-page', label: 'MindPraxis' },
+      { id: 'li-page', label: 'MarcaLila' },
       { id: 'li-member', label: 'Ana Pérez', personalProfile: true },
     ]);
     // Two places to post is a choice, never a default.

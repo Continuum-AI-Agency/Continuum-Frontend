@@ -5,7 +5,7 @@ import {
   easyfitChipThresholdsSchema,
 } from '@continuum/contracts';
 
-// Pure rules of the Easy Fit dashboard (docs/02 and docs/05 of the module package): when a
+// Pure rules of the Marca Uno dashboard (docs/02 and docs/05 of the module package): when a
 // month counts as closed, which cost earns a green or red chip, and the "¿Llegamos a las
 // altas de Meta del mes?" simulator. No React here, so every rule is tested directly.
 

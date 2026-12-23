@@ -3,7 +3,7 @@ import type { CycleItemRow, ParsedCycleRunReport } from '@continuum/contracts';
 import { itemWritable, platformWritable, proposalsOnlyNote } from './platformWrites';
 import { buildActionQueue } from './sections/OptimizerActionsPortfolioGroup';
 
-// b9cebbcf ("Leads // Google Ads only", Easy Fit): once G5 reads Google's start dates its cycle
+// b9cebbcf ("Leads // Google Ads only", Marca Uno): once G5 reads Google's start dates its cycle
 // proposes moves between Google campaigns, while its Google writes stay switched off.
 const googleOff = { platform_writes: { google_ads: false } };
 const move = (adset_id: string, platform: string | null, change_abs: number): CycleItemRow =>

@@ -31,7 +31,7 @@ type BrandTransferComboboxProps = {
  *
  * Every line here used to be a single `truncate` span, which clipped exactly the two
  * things an admin picks a brand BY: the tail of the brand name and the owner's email
- * (`eviechamps123's Brand — eviechamps123@…`). Both the trigger and the rows now wrap
+ * (`usuario123's Brand — usuario123@…`). Both the trigger and the rows now wrap
  * onto as many lines as they need — an email is only useful in full — and the rows put
  * the owner on its own line so a long address never competes with the brand name for
  * the same 360px.
@@ -39,7 +39,7 @@ type BrandTransferComboboxProps = {
  * The matcher is deliberately absent: `<Command>` carries no `filter` and no
  * `shouldFilter={false}`, so cmdk's own command-score runs over each item's value
  * (`brand ownerEmail id`). It is fuzzy and order-preserving, which is what makes both
- * "vivo47" and "VIVO 47 center" find the same brand — do not replace it with a
+ * "agenciademo" and "AGENCIA DEMO center" find the same brand — do not replace it with a
  * hand-rolled normaliser.
  */
 export function BrandTransferCombobox({

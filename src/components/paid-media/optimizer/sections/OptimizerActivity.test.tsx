@@ -242,8 +242,8 @@ describe('OptimizerActivity — the timeline (G13)', () => {
     seedAccounts([
       {
         platform: 'meta_ads',
-        account_id: 'act_521903353286118',
-        name: 'Easy Fit',
+        account_id: 'act_700000000001009',
+        name: 'Marca Uno',
         status: null,
         currency: 'MXN',
       },
@@ -255,7 +255,7 @@ describe('OptimizerActivity — the timeline (G13)', () => {
         'activity-spend',
         'brand-1',
         'meta',
-        'act_521903353286118',
+        'act_700000000001009',
         complete[0]?.key,
         complete.at(-1)?.key,
       ],
@@ -278,12 +278,12 @@ describe('OptimizerActivity — the timeline (G13)', () => {
 
   it('lists a change made in Google Ads as the platform’s, and leaves Continuum’s own API writes out', () => {
     actions = [action()];
-    const customer = '5251780631';
+    const customer = '7000001004';
     seedAccounts([
       {
         platform: 'google_ads',
         account_id: customer,
-        name: 'Easy Fit',
+        name: 'Marca Uno',
         status: null,
         currency: 'MXN',
       },
@@ -304,7 +304,7 @@ describe('OptimizerActivity — the timeline (G13)', () => {
       at: at.toISOString(),
       resourceType: 'CAMPAIGN',
       operation: 'UPDATE',
-      campaignName: 'Search | Octubre | Easy Fit',
+      campaignName: 'Search | Octubre | Marca Uno',
       changedFields: ['status'],
       clientType,
       before: { status: 'ENABLED' },

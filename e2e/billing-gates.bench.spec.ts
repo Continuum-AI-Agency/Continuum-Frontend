@@ -68,11 +68,8 @@ const API_URL = process.env.BILLING_GATES_API_URL ?? 'http://localhost:4000';
 const REFUSAL_ROOM_ID = crypto.randomUUID();
 const REFUSAL_NODE_ID = 'refusal-image';
 const REFUSAL_PROMPT = 'A red bicycle leaning on a white wall';
-const PAID_MEDIA_LOCKS = [
-  'Forge (needs Performance Plus)',
-  'Jaina (needs Performance Plus)',
-  'Optimizer (needs Performance Plus)',
-];
+// Jaina opens with either plan (2026-12-20), so an Organic Plus brand sees her unlocked.
+const PAID_MEDIA_LOCKS = ['Forge (needs Performance Plus)', 'Optimizer (needs Performance Plus)'];
 
 const recorder = createBenchRecorder('billing:gates:fe:bench', [
   'unexercised hop: Stripe delivering webhooks to our URL — the real sandbox events are replayed through the locally served stripe-billing-webhook instead',
@@ -426,7 +423,7 @@ test.describe('billing:gates:fe:bench', () => {
           .locator('a[data-locked="true"]')
           .evaluateAll((links) => links.map((link) => link.getAttribute('aria-label')));
         expect(locked.sort()).toEqual(PAID_MEDIA_LOCKS);
-        for (const href of ['/ai-studio', '/organic?tab=agent', '/organic?tab=planner']) {
+        for (const href of ['/ai-studio', '/jaina', '/organic?tab=planner']) {
           await expect(page.locator(`a[href="${href}"]`).first()).not.toHaveAttribute(
             'data-locked',
             'true',

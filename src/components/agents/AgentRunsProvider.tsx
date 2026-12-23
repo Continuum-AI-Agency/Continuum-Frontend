@@ -54,8 +54,9 @@ function RunTail({ run }: { run: AgentRunDto }) {
   return <EventLogRunTail run={run} agent={agent} />;
 }
 
+// Both runtimes are Jaina on screen; the stored kind stays `organic` (a record of who ran it).
 const AGENT_LABEL: Record<AgentRunDto['agent'], string> = {
-  organic: 'Organic',
+  organic: 'Jaina',
   jaina: 'Jaina',
   hyperframes: 'HyperFrames',
   canvas: 'AI Studio',
@@ -63,8 +64,8 @@ const AGENT_LABEL: Record<AgentRunDto['agent'], string> = {
 
 /** Where a session lives, so a completion toast can take you back to it. */
 const SESSION_HREF: Record<AgentRunDto['agent'], (run: AgentRunDto) => string> = {
-  organic: (run) => `/organic?tab=agent&sessionId=${run.sessionId}`,
-  // A Jaina conversation lives under one ad account; the run names it, so View lands there.
+  // One Jaina page for both runtimes: the thread is the session either one ran under.
+  organic: (run) => jainaSessionHref(run.sessionId),
   jaina: (run) => jainaSessionHref(run.sessionId, run.adAccountId),
   hyperframes: () => '/ai-studio',
   // A composer run's sessionId IS its canvas room.

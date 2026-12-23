@@ -36,7 +36,7 @@ export const NORTH_STAR_VERBS = [
   { key: 'inspire', label: 'Open in Studio', icon: Sparkles, href: '/ai-studio' },
   { key: 'plan', label: 'Plan a post', icon: CalendarPlus, href: '/organic?tab=planner' },
   { key: 'launch', label: 'Launch a campaign', icon: Rocket, href: '/scale/campaign-canvas' },
-  { key: 'jaina', label: 'Ask Jaina', icon: MessageSquare, href: '/scale?tab=jaina' },
+  { key: 'jaina', label: 'Ask Jaina', icon: MessageSquare, href: '/jaina' },
 ] as const;
 
 type InsightActionExtras = {

@@ -88,14 +88,14 @@ export const responseFixture: EasyfitDashboardResponse = {
 /** config/piloto.json + config/ofertas.json + config/sucursales.json of the package, plus a plan. */
 export const configFixture: EasyfitPilotConfig = easyfitPilotConfigSchema.parse({
   piloto: {
-    brand_id: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
+    brand_id: '00000000-0000-4000-8000-0000000c1e01',
     zona_horaria: 'America/Mexico_City',
     moneda: 'MXN',
     fuente_altas: 'poliwin',
     sucursales: ['Aleira', 'Ávila Camacho', 'Cañadas', 'ITESO'],
     plataformas_con_gasto: [
-      { plataforma: 'meta', account_id: 'act_521903353286118', nombre: 'Easyfit' },
-      { plataforma: 'google_ads', account_id: '5251780631', nombre: 'Easy Fit 2026' },
+      { plataforma: 'meta', account_id: 'act_700000000001009', nombre: 'Easyfit' },
+      { plataforma: 'google_ads', account_id: '7000001004', nombre: 'Marca Uno 2026' },
     ],
     cuentas_meta_a_vigilar: [],
     piloto: {

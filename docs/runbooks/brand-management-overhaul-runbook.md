@@ -63,11 +63,11 @@ from brand_profiles.brand_integration_grants
 where revoked_at is null;
 -- expect ≥ 23
 
--- 3. Privalia MX. canonical brand resolves correctly
+-- 3. MarcaGris MX. canonical brand resolves correctly
 select * from brand_profiles.list_brand_integrations(
-  '923af852-ad6c-4ec4-aa11-94f25dafd00e'::uuid
+  '00000000-0000-4000-8000-0000000c1e40'::uuid
 );
--- expect 1 row for the Meta integration owned by rmantilla
+-- expect 1 row for the Meta integration owned by the client's ops lead
 
 -- 4. Trigger smoke test (run in a transaction, then rollback)
 begin;
@@ -84,7 +84,7 @@ begin;
     'runbook smoke test'
   from brand_profiles.permissions p
   cross join brand_profiles.integration_accounts_assets iaa
-  where p.user_id = (select id from auth.users where email = 'rmantilla@grupoaxo.com')
+  where p.user_id = (select id from auth.users where email = 'ops4@cliente.example')
     and p.role = 'owner'
   limit 1;
 
@@ -148,9 +148,9 @@ where g.id is null;
 
 ## Post-migration data ops (optional, see Phase 8 Section A)
 
-These are coordinated manual ops with rmantilla and Michelle, **not** part of the migration apply itself:
+These are coordinated manual ops with the client's ops lead and admin, **not** part of the migration apply itself:
 
-1. Add Michelle to canonical Privalia (`923af852-…`) as `admin` via the Phase 5 invite UI.
-2. Resolve three expired invites on `923af852-…` (`kpenar@grupoaxo.com`, `ktenar@grupoaxo.com`, `fllanosc@grupoaxo.com`).
-3. Soft-delete empty duplicates `7f2d71d0-…` and `db980fd2-…`.
-4. Decide with Michelle on `e2882b1a-…` (has Meta connection on personal email).
+1. Add the client's admin to canonical MarcaGris (`c1e00040-…`) as `admin` via the Phase 5 invite UI.
+2. Resolve three expired invites on `c1e00040-…` (`ops2@cliente.example`, `ops3@cliente.example`, `ops1@cliente.example`).
+3. Soft-delete empty duplicates `c1e00044-…` and `c1e00045-…`.
+4. Decide with the client admin on `c1e00043-…` (has Meta connection on personal email).

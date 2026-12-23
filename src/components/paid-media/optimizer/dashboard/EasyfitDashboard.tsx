@@ -1,6 +1,6 @@
 'use client';
 
-// The Easy Fit "Dashboard" tab of Performance+: the pilot's sign-ups against floor and goal,
+// The Marca Uno "Dashboard" tab of Performance+: the pilot's sign-ups against floor and goal,
 // then the cuts by campaign, offer, audience and branch (module package, docs/05). Pilot goals
 // sit on top, detail below; nine sections behind a hash-backed sub-tab bar. The payload is
 // read whole from GET /easyfit/dashboard; the pilot config (offers, plan) from

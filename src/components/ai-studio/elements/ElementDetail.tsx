@@ -57,7 +57,7 @@ import { HeadlessElementReview } from './HeadlessElementReview';
  *  Quoted so the wait is a stated cost rather than an unexplained hang. */
 
 /** A person's reference is the continuity sheet: three image calls, two of them in parallel.
- *  `elements:character-sheet:bench` timed 54.5 s and 64.9 s on the Easy Fit actresses (10-06). */
+ *  `elements:character-sheet:bench` timed 54.5 s and 64.9 s on the Marca Uno actresses (10-06). */
 
 /** A product's reference is the product continuity sheet: two image calls. */
 

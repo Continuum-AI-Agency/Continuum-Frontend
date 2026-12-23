@@ -10,15 +10,15 @@ const LOGIN_TITLE_PATTERN =
 const MAX_BRAND_NAME_LENGTH = 80;
 
 // A site <title> is usually "<brand> <sep> <tagline>", but plenty of real ones
-// invert it ("Home | Vivo47", "Makeup, Skincare, Fragrance … | Sephora"), so
+// invert it ("Home | AgenciaDemo", "Makeup, Skincare, Fragrance … | Sephora"), so
 // keeping the leading segment picks the wrong side about as often as the right
 // one. Splitting on spaced separators and keeping the SHORTEST segment gets the
 // brand token in both directions; generic page labels are dropped first so
-// "Inicio | UTEC" resolves to "UTEC" rather than "Inicio". Only SPACED
+// "Inicio | UDEMO" resolves to "UDEMO" rather than "Inicio". Only SPACED
 // separators count, which is what keeps "Coca-Cola" and "T-Mobile" intact.
 //
 // ponytail: shortest-segment heuristic. It picks the wrong side on the minority
-// of titles whose brand is not the shortest part ("Clínica Thea | Clínica
+// of titles whose brand is not the shortest part ("Clínica Demo | Clínica
 // Oculoplástica | Chile" -> "Chile"). Upgrade path is confirming the resolved
 // name in the onboarding UI rather than a smarter split.
 const TITLE_SEPARATOR = /\s+[|—–·]\s+|\s+-\s+/;

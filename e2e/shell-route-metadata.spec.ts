@@ -9,7 +9,8 @@ test('authenticated shell exposes route titles and header pills', async ({ brows
 
   try {
     for (const route of [
-      { path: '/organic?tab=agent', title: 'Organic | Continuum AI', pill: 'Organic' },
+      { path: '/organic?tab=planner', title: 'Organic | Continuum AI', pill: 'Organic' },
+      { path: '/jaina', title: 'Jaina | Continuum AI', pill: 'Jaina' },
       { path: '/competitor-spy', title: 'Brand Spy | Continuum AI', pill: 'Brand Spy' },
     ]) {
       await page.goto(route.path, { waitUntil: 'domcontentloaded' });

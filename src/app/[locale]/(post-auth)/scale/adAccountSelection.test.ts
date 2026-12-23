@@ -9,28 +9,28 @@ import {
   saveAdAccount,
 } from './adAccountSelection';
 
-// The production shape of brand Home | Vivo47 (61b80f51) on 2026-10-07: the RPC lists the
-// accounts by name, and both active portfolios live on VIVO47 MKT.
-const VIVO_ASSIGNED = [
-  { platform: 'google_ads', account_id: '3710693645', name: 'Vivo 47' },
-  { platform: 'meta_ads', account_id: 'act_1164707387246066', name: 'Berna Pavón New' },
-  { platform: 'meta_ads', account_id: 'act_941792232690867', name: 'Daniel Gutierrez Buendia' },
-  { platform: 'meta_ads', account_id: 'act_1779847382038564', name: 'VIVO47 MKT' },
+// The production shape of brand Home | AgenciaDemo (c1e00003) on 2026-10-07: the RPC lists the
+// accounts by name, and both active portfolios live on AGENCIADEMO MKT.
+const AGENCIA_ASSIGNED = [
+  { platform: 'google_ads', account_id: '7000001002', name: 'Agencia Demo' },
+  { platform: 'meta_ads', account_id: 'act_7000000000001004', name: 'Persona Dos New' },
+  { platform: 'meta_ads', account_id: 'act_700000000001013', name: 'Persona Uno' },
+  { platform: 'meta_ads', account_id: 'act_7000000000001017', name: 'AGENCIADEMO MKT' },
 ];
-const VIVO_PORTFOLIOS = [
-  { ad_account_id: 'act_1779847382038564', status: 'active', daily_total: 900 },
-  { ad_account_id: 'act_1779847382038564', status: 'active', daily_total: 967.74 },
+const AGENCIA_PORTFOLIOS = [
+  { ad_account_id: 'act_7000000000001017', status: 'active', daily_total: 900 },
+  { ad_account_id: 'act_7000000000001017', status: 'active', daily_total: 967.74 },
 ];
 
 describe('assignedAccountsForPlatform', () => {
   it('keeps only the platform asked for, named, in the RPC spelling', () => {
-    expect(assignedAccountsForPlatform(VIVO_ASSIGNED, 'meta')).toEqual([
-      { id: 'act_1164707387246066', name: 'Berna Pavón New' },
-      { id: 'act_941792232690867', name: 'Daniel Gutierrez Buendia' },
-      { id: 'act_1779847382038564', name: 'VIVO47 MKT' },
+    expect(assignedAccountsForPlatform(AGENCIA_ASSIGNED, 'meta')).toEqual([
+      { id: 'act_7000000000001004', name: 'Persona Dos New' },
+      { id: 'act_700000000001013', name: 'Persona Uno' },
+      { id: 'act_7000000000001017', name: 'AGENCIADEMO MKT' },
     ]);
-    expect(assignedAccountsForPlatform(VIVO_ASSIGNED, 'google-ads')).toEqual([
-      { id: '3710693645', name: 'Vivo 47' },
+    expect(assignedAccountsForPlatform(AGENCIA_ASSIGNED, 'google-ads')).toEqual([
+      { id: '7000001002', name: 'Agencia Demo' },
     ]);
   });
 
@@ -41,7 +41,7 @@ describe('assignedAccountsForPlatform', () => {
         'meta',
       ),
     ).toEqual([{ id: 'act_1', name: 'act_1' }]);
-    expect(assignedAccountsForPlatform(VIVO_ASSIGNED, 'linkedin')).toEqual([]);
+    expect(assignedAccountsForPlatform(AGENCIA_ASSIGNED, 'linkedin')).toEqual([]);
   });
 });
 
@@ -70,12 +70,12 @@ describe('rankPortfolioAccounts', () => {
 });
 
 describe('chooseDefaultAdAccount', () => {
-  const candidates = assignedAccountsForPlatform(VIVO_ASSIGNED, 'meta');
-  const portfolioAccountRank = rankPortfolioAccounts(VIVO_PORTFOLIOS);
+  const candidates = assignedAccountsForPlatform(AGENCIA_ASSIGNED, 'meta');
+  const portfolioAccountRank = rankPortfolioAccounts(AGENCIA_PORTFOLIOS);
 
-  it('opens Vivo47 on the account holding its portfolios, not the alphabetical first', () => {
+  it('opens AgenciaDemo on the account holding its portfolios, not the alphabetical first', () => {
     expect(chooseDefaultAdAccount({ candidates, savedAccountId: null, portfolioAccountRank })).toBe(
-      'act_1779847382038564',
+      'act_7000000000001017',
     );
   });
 
@@ -83,22 +83,22 @@ describe('chooseDefaultAdAccount', () => {
     expect(
       chooseDefaultAdAccount({
         candidates,
-        savedAccountId: '941792232690867',
+        savedAccountId: '700000000001013',
         portfolioAccountRank,
       }),
-    ).toBe('act_941792232690867');
+    ).toBe('act_700000000001013');
   });
 
   it('ignores a saved choice that is no longer assigned', () => {
     expect(
       chooseDefaultAdAccount({ candidates, savedAccountId: 'act_gone', portfolioAccountRank }),
-    ).toBe('act_1779847382038564');
+    ).toBe('act_7000000000001017');
   });
 
   it('skips a portfolio account that is not a candidate and falls back to the first', () => {
     expect(
       chooseDefaultAdAccount({ candidates, savedAccountId: null, portfolioAccountRank: ['other'] }),
-    ).toBe('act_1164707387246066');
+    ).toBe('act_7000000000001004');
     expect(
       chooseDefaultAdAccount({ candidates: [], savedAccountId: 'x', portfolioAccountRank }),
     ).toBeNull();

@@ -195,7 +195,7 @@ function namesFromRosters(rosters: { data: unknown }[]): ActionEntityNames {
  * mentions (`enrolledAdsetsQuery` — the same key and staleTime the portfolio detail, its hover
  * prefetch, the Actions groups and the manage panel read, so a roster already loaded costs
  * nothing). It used to only observe that cache, and an operator who opened Activity first read
- * "Daily budget 120252366915460236" on every row. A brand holds a handful of portfolios, so
+ * "Daily budget 700000000000001078" on every row. A brand holds a handful of portfolios, so
  * one small roster read each is the price of a feed people can read. Until a roster lands — or
  * when it never does, or the ad set has since left the portfolio — the id stays an id.
  */

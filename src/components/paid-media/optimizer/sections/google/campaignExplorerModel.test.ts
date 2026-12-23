@@ -41,10 +41,10 @@ describe('goalBand: the portfolio CPA goal, never Google target CPA', () => {
 
   it('reads "no target" for a portfolio with no goal, or one priced in another currency', () => {
     expect(goalBand(120, 10, { ...SEARCH_GOAL, goal: null }, 'MXN').reason).toBe(
-      'Vivo 47 // Search leads has no CPA goal',
+      'Agencia Demo // Search leads has no CPA goal',
     );
     expect(goalBand(120, 10, { ...SEARCH_GOAL, currency: 'USD' }, 'MXN').reason).toBe(
-      "Vivo 47 // Search leads's goal is in USD; the account bills in MXN",
+      "Agencia Demo // Search leads's goal is in USD; the account bills in MXN",
     );
   });
 
@@ -91,13 +91,13 @@ describe('campaignViews', () => {
   it('prices each campaign of the read against its goal, by spend', () => {
     const views = campaignViews(WITH_E1, GOALS, 'MXN');
     expect(views.map((view) => [view.name, view.typeLabel, view.band.label])).toEqual([
-      ['VIVO 47-EKATAR', 'Search', '58% over goal'],
+      ['AGENCIA DEMO-EKATAR', 'Search', '58% over goal'],
       ['Display', 'Display', NO_TARGET],
       ['Gourmetería', 'Search', '11% under goal'],
       ['Valle Real-Search', 'Search', '47% over goal'],
-      ['Remarketing Gourmetería | Vivo 47 | 2025', 'Display', NO_TARGET],
-      ['DP | VIVO 47 | Socios', 'Display', NO_TARGET],
-      ['Remarketing Valle Real | Vivo 47 | 2025', 'Display', NO_TARGET],
+      ['Remarketing Gourmetería | Agencia Demo | 2025', 'Display', NO_TARGET],
+      ['DP | AGENCIA DEMO | Socios', 'Display', NO_TARGET],
+      ['Remarketing Valle Real | Agencia Demo | 2025', 'Display', NO_TARGET],
     ]);
     const ekatar = views[0];
     expect(ekatar?.budgetLost).toEqual({ value: 0.28, reason: null });
@@ -199,7 +199,7 @@ describe('portfolioCampaignViews', () => {
           name: 'Valle Real-Search',
           channelType: 'SEARCH',
         },
-        { platform: 'google_ads', entityId: EKATAR, name: 'VIVO 47-EKATAR', channelType: 'SEARCH' },
+        { platform: 'google_ads', entityId: EKATAR, name: 'AGENCIA DEMO-EKATAR', channelType: 'SEARCH' },
         { platform: 'google_ads', entityId: '999', name: 'Brand', channelType: 'SEARCH' },
       ],
       read: WITH_E1,
@@ -216,7 +216,7 @@ describe('portfolioCampaignViews', () => {
         row.targetAfter,
       ]),
     ).toEqual([
-      ['VIVO 47-EKATAR', 1179, null, 1200, 1080],
+      ['AGENCIA DEMO-EKATAR', 1179, null, 1200, 1080],
       ['Valle Real-Search', 120, 150, null, null],
       ['Brand', null, null, null, null],
     ]);

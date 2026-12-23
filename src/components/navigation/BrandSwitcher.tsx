@@ -41,7 +41,7 @@ export function brandMonogram(name: string): string {
  * ellipsis, and a chevron.
  */
 /**
- * The bar's brand name: the part before a tagline ("Easy Fit – La manera de…" → "Easy Fit"). The
+ * The bar's brand name: the part before a tagline ("Marca Uno – La manera de…" → "Marca Uno"). The
  * full name stays in the trigger's title and in the brand menu.
  */
 export function shortBrandName(name: string): string {

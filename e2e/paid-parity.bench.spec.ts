@@ -53,7 +53,7 @@ import { benchBrowserChannel, PROD_SUPABASE_URL } from './support/prodEnv';
 // producer's Google row (optimizer_get_account_platform_metrics), Google's own read by campaign
 // type (paid-media-metrics `account_overview` / `top_campaigns`), Google's cards
 // (optimizer_get_platform_cards) and the brand's Google portfolio rows (optimizer_list_portfolios
-// + each row's optimizer_get_portfolio_metrics d7). The Google pass runs on Easy Fit's Google row, whose
+// + each row's optimizer_get_portfolio_metrics d7). The Google pass runs on Marca Uno's Google row, whose
 // selected Meta account holds no portfolio, so it also proves the Overview LANDS on Google.
 //
 // Masked snapshots: after a surface's parity is green, a full-page screenshot with every
@@ -81,24 +81,24 @@ test.use(benchBrowserChannel());
 
 const { serviceRoleKey } = pinProdSupabase();
 
-// The same verified production pair optimizer:e2e:bench browses: an "Easy Fit" brand row
+// The same verified production pair optimizer:e2e:bench browses: an "Marca Uno" brand row
 // owns the live portfolios; the bench user is its member. A mismatched (brand, member) pair
 // reads an EMPTY world and grades nothing — and the Optimizer shell then lands on onboarding,
 // with no tab bar and no tiles, so every locator below reads as "missing".
 //
-// Easy Fit has TWO brand profiles on the same Meta account (Backend scripts/_bench/accounts.ts:
-// `easyfitVivo47` and `easyFit`) and the portfolios have already moved between them once
-// (2026-10-09: the agency row 148583e0 owned none, 6f597f42 owned all four). Since both own
+// Marca Uno has TWO brand profiles on the same Meta account (Backend scripts/_bench/accounts.ts:
+// `marcaunoAgenciaDemo` and `marcaUno`) and the portfolios have already moved between them once
+// (2026-10-09: the agency row c1e00002 owned none, c1e00001 owned all four). Since both own
 // enrolled portfolios, the bench reads ONE declared row (PARITY_BRAND_ID, env
-// EASYFIT_LEDGER_BRAND_ID, default 6f597f42) and checks the premise on it alone.
-const OWNER_EMAIL = 'mercadotecniavivo@gmail.com';
-const EASY_FIT_BRAND_IDS = [PARITY_BRAND_ID] as const;
+// MARCAUNO_LEDGER_BRAND_ID, default c1e00001) and checks the premise on it alone.
+const OWNER_EMAIL = (process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test');
+const MARCA_UNO_BRAND_IDS = [PARITY_BRAND_ID] as const;
 /** Owns the live portfolios and their ad sets. */
-const PORTFOLIO_ACCOUNT_ID = '521903353286118';
-/** Easy Fit's row with the two Google portfolios (b9cebbcf, 5aaf5931) on Google 5251780631; its
+const PORTFOLIO_ACCOUNT_ID = (process.env.E2E_LIVE_META_ACCOUNT_A ?? '700000000001009');
+/** Marca Uno's row with the two Google portfolios (b9cebbcf, 5aaf5931) on Google 7000001004; its
  *  Meta account holds none. Declared apart from PARITY_BRAND_ID so the Meta surfaces can be
  *  pointed at whichever row owns the Meta portfolios without moving the Google pass. */
-const GOOGLE_PARITY_BRAND_ID = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
+const GOOGLE_PARITY_BRAND_ID = (process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01');
 
 const STREAM_DAYS = 14;
 const DELIVERY_WINDOW_DAYS = 7;
@@ -1164,12 +1164,12 @@ async function readActiveBrandPreference(): Promise<string | null> {
   return (data as { active_brand_id?: string } | null)?.active_brand_id ?? null;
 }
 
-/** The Easy Fit brand row that owns ENROLLED portfolios on the pinned account today, and
+/** The Marca Uno brand row that owns ENROLLED portfolios on the pinned account today, and
  *  that the bench user is a member of — the two facts the whole bench stands on. Resolved
  *  through the same RPC the page calls, so the bench pins the world the screen will read. */
 async function resolvePortfolioBrand(): Promise<string> {
   const seen: string[] = [];
-  for (const brandId of EASY_FIT_BRAND_IDS) {
+  for (const brandId of MARCA_UNO_BRAND_IDS) {
     const { data: membership, error: memberError } = await admin
       .schema('brand_profiles')
       .from('permissions')
@@ -1191,7 +1191,7 @@ async function resolvePortfolioBrand(): Promise<string> {
     if (member && enrolled.length > 0) return brandId;
   }
   throw new Error(
-    `PREMISE DRIFT: no Easy Fit brand both owns enrolled portfolios on ${PORTFOLIO_ACCOUNT_ID} ` +
+    `PREMISE DRIFT: no Marca Uno brand both owns enrolled portfolios on ${PORTFOLIO_ACCOUNT_ID} ` +
       `and has ${OWNER_EMAIL} as a member. Read: ${seen.join(' | ')}`,
   );
 }
@@ -1215,7 +1215,7 @@ async function pinBrand(brandId: string): Promise<void> {
   await pinSessionBrand(benchAccessToken, brandId);
 }
 
-/** The Meta surfaces render the declared Easy Fit row that owns enrolled portfolios on the
+/** The Meta surfaces render the declared Marca Uno row that owns enrolled portfolios on the
  *  pinned account; when none does, each Meta surface FAILS on the premise by name — the
  *  Google pass, on its own brand, still runs. */
 async function useMetaBrand(): Promise<void> {

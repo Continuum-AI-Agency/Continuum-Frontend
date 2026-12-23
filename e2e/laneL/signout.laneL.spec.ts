@@ -26,8 +26,8 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from '../support/prodEnv';
 //   4. B is revoked here with its own token (local), and its refresh is refused.
 // Sign out of all devices itself is proven by unit tests only (src/lib/auth/actions.sign-out).
 
-const VIVO_OWNER = 'mercadotecniavivo@gmail.com';
-const EASYFIT_2026 = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
+const AGENCIA_OWNER = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
+const MARCAUNO_2026 = process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01';
 const OUT = process.env.LANE_L_OUT ?? resolve(__dirname, '../../test-results/laneL');
 
 type Minted = {
@@ -77,7 +77,7 @@ async function probeRefresh(refreshToken: string) {
 }
 
 async function mint(label: Minted['label']): Promise<Minted> {
-  const bundle = await mintSessionBundleForEmail(VIVO_OWNER);
+  const bundle = await mintSessionBundleForEmail(AGENCIA_OWNER);
   const { sessionId } = sessionClaimsOf(bundle.accessToken);
   const pair = await sessionPair(bundle.state);
   const session: Minted = {
@@ -182,7 +182,7 @@ test('laneL:signout — Sign out ends only this browser; a marked session gets n
   ) as { iat: number; exp: number };
   results.minted = { A: short(a.sessionId), B: short(b.sessionId), jwtLifetimeSeconds: exp - iat };
   preference = { userId: a.userId, before: await readPreference(a.userId) };
-  await pinSessionBrand(a.accessToken, EASYFIT_2026);
+  await pinSessionBrand(a.accessToken, MARCAUNO_2026);
 
   const context = await browser.newContext({
     storageState: a.state,

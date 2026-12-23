@@ -2,7 +2,7 @@
  * media:delivery:bench — what each page downloads in images and video, and whether it needed to.
  *
  * Real Chrome at DPR 2, signed in as duane@continuumai.agency on real data — StarCraft (the Forge
- * bench brand) and La Chica de la IA (a live organic brand) — against a bench-owned Backend (hosted
+ * bench brand) and Creadora Demo (a live organic brand) — against a bench-owned Backend (hosted
  * Supabase, workers off) and its own Next app. Nothing is written except the session's brand pin.
  *
  * Every case loads a page in a fresh browser cache, waits for the network to go quiet, then reads
@@ -44,7 +44,8 @@ const APP_PORT = Number(process.env.MEDIA_BENCH_APP_PORT ?? 3147);
 const BACKEND_PORT = Number(process.env.MEDIA_BENCH_BACKEND_PORT ?? 4447);
 const FRONTEND_DIR = process.cwd();
 const OUT_ROOT =
-  process.env.MEDIA_BENCH_OUT ?? path.resolve(FRONTEND_DIR, '../artifacts/hillclimb/media-delivery');
+  process.env.MEDIA_BENCH_OUT ??
+  path.resolve(FRONTEND_DIR, '../artifacts/hillclimb/media-delivery');
 const VIEWPORT = { width: 1440, height: 900 };
 const DPR = 2;
 // Chrome's native lazy-load distance on a fast connection: an image this far out may load early.
@@ -53,8 +54,16 @@ const QUIET_MS = 2_500;
 const SETTLE_TIMEOUT_MS = 45_000;
 const SPLIT_SEED = 20261105;
 const THROTTLE = {
-  fast4g: { latency: 60, downloadThroughput: (9_000_000 / 8) * 0.9, uploadThroughput: (1_500_000 / 8) * 0.9 },
-  slow4g: { latency: 150, downloadThroughput: (1_600_000 / 8) * 0.9, uploadThroughput: (750_000 / 8) * 0.9 },
+  fast4g: {
+    latency: 60,
+    downloadThroughput: (9_000_000 / 8) * 0.9,
+    uploadThroughput: (1_500_000 / 8) * 0.9,
+  },
+  slow4g: {
+    latency: 150,
+    downloadThroughput: (1_600_000 / 8) * 0.9,
+    uploadThroughput: (750_000 / 8) * 0.9,
+  },
 } as const;
 
 const args = process.argv.slice(2);
@@ -83,7 +92,8 @@ type Case = {
 };
 
 const STARCRAFT = BRAND_ID; // the Forge bench brand
-const LA_CHICA = '46f0deba-013f-4bd9-a70e-2526677a831d'; // live organic brand: posts, drafts, library
+// Live organic brand: posts, drafts, library.
+const ORGANIC_BRAND = process.env.E2E_LIVE_BRAND_F ?? '00000000-0000-4000-8000-0000000c1e09';
 
 const clickTab = (name: RegExp) => async (page: Page) => {
   await page.getByRole('tab', { name }).first().click({ timeout: 60_000 });
@@ -113,24 +123,29 @@ async function buildCases(): Promise<Case[]> {
     { id: 'forge-ledger', brand: STARCRAFT, path: '/forge', act: clickTab(/^Render ledger/) },
     {
       id: 'lc-organic-posts',
-      brand: LA_CHICA,
+      brand: ORGANIC_BRAND,
       path: '/organic?tab=metrics',
       act: async (page) => {
-        await page.getByText('Post performance', { exact: true }).first().click({ timeout: 60_000 });
+        await page
+          .getByText('Post performance', { exact: true })
+          .first()
+          .click({ timeout: 60_000 });
       },
       ready: (page) =>
         page.waitForFunction(
-          () => document.querySelectorAll('video, img[src*="cdninstagram"], img[src*="fbcdn"]').length > 0,
+          () =>
+            document.querySelectorAll('video, img[src*="cdninstagram"], img[src*="fbcdn"]').length >
+            0,
           null,
           { timeout: 90_000 },
         ),
     },
-    { id: 'lc-organic-explore', brand: LA_CHICA, path: '/organic?tab=explore' },
-    { id: 'lc-library-grid', brand: LA_CHICA, path: '/library' },
-    { id: 'lc-library-images', brand: LA_CHICA, path: '/library?mediaType=image' },
-    { id: 'lc-library-videos', brand: LA_CHICA, path: '/library?mediaType=video' },
-    { id: 'lc-competitor-spy', brand: LA_CHICA, path: '/competitor-spy' },
-    { id: 'lc-ai-studio', brand: LA_CHICA, path: '/ai-studio' },
+    { id: 'lc-organic-explore', brand: ORGANIC_BRAND, path: '/organic?tab=explore' },
+    { id: 'lc-library-grid', brand: ORGANIC_BRAND, path: '/library' },
+    { id: 'lc-library-images', brand: ORGANIC_BRAND, path: '/library?mediaType=image' },
+    { id: 'lc-library-videos', brand: ORGANIC_BRAND, path: '/library?mediaType=video' },
+    { id: 'lc-competitor-spy', brand: ORGANIC_BRAND, path: '/competitor-spy' },
+    { id: 'lc-ai-studio', brand: ORGANIC_BRAND, path: '/ai-studio' },
   ];
   if (image)
     cases.push({ id: 'sc-library-image', brand: STARCRAFT, path: `/library?assetId=${image}` });
@@ -179,7 +194,8 @@ function recordNetwork(cdp: CDPSession) {
   const reqs = new Map<string, Req>();
   cdp.on('Network.requestWillBeSent', (event) => {
     const existing = reqs.get(event.requestId);
-    if (existing) existing.url = event.request.url; // a redirect keeps its request id
+    if (existing)
+      existing.url = event.request.url; // a redirect keeps its request id
     else
       reqs.set(event.requestId, {
         url: event.request.url,
@@ -197,7 +213,9 @@ function recordNetwork(cdp: CDPSession) {
     req.type = event.type ?? req.type;
     if (event.response.fromDiskCache || event.response.fromServiceWorker) req.cached = true;
     const headers = event.response.headers as Record<string, string>;
-    req.cacheControl = Object.entries(headers).find(([k]) => k.toLowerCase() === 'cache-control')?.[1];
+    req.cacheControl = Object.entries(headers).find(
+      ([k]) => k.toLowerCase() === 'cache-control',
+    )?.[1];
   });
   cdp.on('Network.requestServedFromCache', (event) => {
     const req = reqs.get(event.requestId);
@@ -245,7 +263,12 @@ async function settle(reqs: Map<string, Req>) {
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   const recent = [...reqs.values()].filter((r) => Date.now() - r.start < QUIET_MS * 2);
-  console.log(`  · settle timed out; recent: ${recent.map((r) => shortUrl(r.url)).slice(0, 5).join(' ')}`);
+  console.log(
+    `  · settle timed out; recent: ${recent
+      .map((r) => shortUrl(r.url))
+      .slice(0, 5)
+      .join(' ')}`,
+  );
   return SETTLE_TIMEOUT_MS;
 }
 
@@ -264,7 +287,10 @@ const keyOf = (url: string) => {
   }
 };
 // Storage URLs carry a token; the evidence keeps the path, never the token.
-const shortUrl = (url: string) => keyOf(url).replace(/^https?:\/\/[^/]+/, '').slice(-110);
+const shortUrl = (url: string) =>
+  keyOf(url)
+    .replace(/^https?:\/\/[^/]+/, '')
+    .slice(-110);
 
 // ── DOM ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -401,12 +427,15 @@ async function readSpeed(page: Page, from: number) {
     const vw = window.innerWidth;
     const onScreen = (el: Element) => {
       const r = el.getBoundingClientRect();
-      return r.width > 1 && r.height > 1 && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
+      return (
+        r.width > 1 && r.height > 1 && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw
+      );
     };
     const abs = (src: string) => (src ? new URL(src, location.href).href : '');
     const shown = new Set<string>();
     for (const img of document.images)
-      if (img.complete && img.naturalWidth > 0 && onScreen(img)) shown.add(abs(img.currentSrc || img.src));
+      if (img.complete && img.naturalWidth > 0 && onScreen(img))
+        shown.add(abs(img.currentSrc || img.src));
     for (const video of document.querySelectorAll('video'))
       if (video.poster && onScreen(video)) shown.add(abs(video.poster));
     for (const el of document.querySelectorAll('body *')) {
@@ -424,7 +453,9 @@ async function readSpeed(page: Page, from: number) {
         lastStart = entry.startTime;
       }
     const lcp = (window as unknown as { __lcp?: number }).__lcp;
-    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    const nav = performance.getEntriesByType('navigation')[0] as
+      | PerformanceNavigationTiming
+      | undefined;
     return {
       // Where the time went before any still: the server's first byte, and the document parsed.
       ttfbMs: nav ? Math.round(nav.responseStart) : null,
@@ -598,7 +629,14 @@ async function measure(page: Page, cdp: CDPSession, kase: Case, withDom: boolean
     });
   }
   for (const img of dom.images) {
-    if (img.src && img.complete && img.nw === 0 && img.loading !== 'icon' && !img.hidden && img.near)
+    if (
+      img.src &&
+      img.complete &&
+      img.nw === 0 &&
+      img.loading !== 'icon' &&
+      !img.hidden &&
+      img.near
+    )
       visit.broken.push({ url: shortUrl(img.src), why: 'shown image failed to decode' });
   }
   return visit;
@@ -623,10 +661,7 @@ function grade(first: Visit, revisit: Visit): Claim[] {
   const firstMedia = first.imageBytes + first.videoBytes;
   const revisitMedia = revisit.imageBytes + revisit.videoBytes;
   const list = <T>(xs: T[], fmt: (x: T) => string) =>
-    xs
-      .slice(0, 6)
-      .map(fmt)
-      .join(' · ') + (xs.length > 6 ? ` · +${xs.length - 6} more` : '');
+    xs.slice(0, 6).map(fmt).join(' · ') + (xs.length > 6 ? ` · +${xs.length - 6} more` : '');
   return [
     {
       id: 'C1',
@@ -705,20 +740,25 @@ function killGroup(child: ChildProcess) {
 }
 
 async function startApp(backendUrl: string): Promise<() => void> {
-  if (await answers(APP)) throw new Error(`${APP} already answers; set MEDIA_BENCH_APP to reuse it`);
+  if (await answers(APP))
+    throw new Error(`${APP} already answers; set MEDIA_BENCH_APP to reuse it`);
   const prod = Boolean(process.env.MEDIA_BENCH_PROD);
-  const child = spawn('bun', prod ? ['x', 'next', 'start', '-p', String(APP_PORT)] : ['run', 'dev'], {
-    cwd: FRONTEND_DIR,
-    detached: true,
-    env: {
-      ...process.env,
-      PORT: String(APP_PORT),
-      NEXT_DIST_DIR: prod ? '.next/media-delivery-prod' : '.next/media-delivery-bench',
-      NEXT_PUBLIC_API_URL: backendUrl,
-      API_URL: backendUrl,
+  const child = spawn(
+    'bun',
+    prod ? ['x', 'next', 'start', '-p', String(APP_PORT)] : ['run', 'dev'],
+    {
+      cwd: FRONTEND_DIR,
+      detached: true,
+      env: {
+        ...process.env,
+        PORT: String(APP_PORT),
+        NEXT_DIST_DIR: prod ? '.next/media-delivery-prod' : '.next/media-delivery-bench',
+        NEXT_PUBLIC_API_URL: backendUrl,
+        API_URL: backendUrl,
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
     },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  );
   const tail: string[] = [];
   const logFile = process.env.MEDIA_BENCH_APP_LOG;
   const keep = (chunk: Buffer) => {
@@ -804,7 +844,9 @@ async function main() {
   }
   if (flag('serve')) {
     console.log(`· serving; reuse with MEDIA_BENCH_APP=${APP}`);
-    await new Promise(() => {});
+    // Bun 1.5 exits (code 13) on a top-level await nothing can settle; the timer keeps the
+    // loop alive until SIGINT/SIGTERM stop the servers above.
+    await new Promise<never>(() => setInterval(() => {}, 1 << 30));
   }
 
   const label = option('label') ?? `run-${Date.now()}`;
@@ -838,7 +880,9 @@ async function main() {
         await pinSession(session.accessToken, kase.brand);
         await page
           .goto(`${APP}${kase.path}`, { waitUntil: 'domcontentloaded', timeout: 240_000 })
-          .catch((error: Error) => console.log(`· warm ${kase.id}: ${error.message.slice(0, 120)}`));
+          .catch((error: Error) =>
+            console.log(`· warm ${kase.id}: ${error.message.slice(0, 120)}`),
+          );
         await page.waitForLoadState('networkidle', { timeout: 30_000 }).catch(() => {});
       }
       await context.close();
@@ -869,7 +913,9 @@ async function main() {
           claims = grade(first, revisit);
         } catch (error) {
           // Infra, not a score: a case that cannot load is excluded and said so.
-          console.log(`✗ INFRA ${kase.id} #${repeat + 1}: ${(error as Error).message.slice(0, 200)}`);
+          console.log(
+            `✗ INFRA ${kase.id} #${repeat + 1}: ${(error as Error).message.slice(0, 200)}`,
+          );
           await context.close();
           continue;
         }

@@ -24,10 +24,10 @@ afterEach(() => {
   freshUrlById = {};
 });
 
-// Easy Fit (brand 6f597f42-…), ad set 120252387195420236: three price offers, each labelled
+// Marca Uno (brand c1e00001-…), ad set 700000000000001086: three price offers, each labelled
 // value_stack by the coarse hookArchetype — the real rows paid_media_get_ad_angles returns.
-const BRAND = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
-const ADSET = '120252387195420236';
+const BRAND = '00000000-0000-4000-8000-0000000c1e01';
+const ADSET = '700000000000001086';
 const row = (ad_id: string, hook: string, over: Partial<CardAdAngle> = {}): CardAdAngle => ({
   ad_id,
   adset_id: ADSET,
@@ -38,12 +38,12 @@ const row = (ad_id: string, hook: string, over: Partial<CardAdAngle> = {}): Card
   analyzed_at: '2026-09-30T10:00:00Z',
   ...over,
 });
-const easyFit = [
-  row('120252387195440236', 'Tu primer mes por solo $12'),
-  row('120252387195460236', '50% de descuento en tu anualidad'),
-  row('120252387195450236', 'Entrena desde $249 en Ávila Camacho'),
+const marcaUno = [
+  row('700000000000001087', 'Tu primer mes por solo $12'),
+  row('700000000000001089', '50% de descuento en tu anualidad'),
+  row('700000000000001088', 'Entrena desde $249 en Ávila Camacho'),
 ];
-const ads = easyFit.map((r) => ({
+const ads = marcaUno.map((r) => ({
   id: r.ad_id,
   name: `Ad ${r.ad_id.slice(-4)}`,
   status: 'ACTIVE',
@@ -125,7 +125,7 @@ function renderCard(rows: CardAdAngle[] | null, props: Record<string, unknown> =
 
 describe('CreativeRecommendationCard — layout A', () => {
   it('reads as two tiles: what is wearing out, and what to make', () => {
-    renderCard(easyFit);
+    renderCard(marcaUno);
     const problem = screen.getByTestId('creative-card-problem');
     const prescription = screen.getByTestId('creative-card-prescription');
     expect(within(problem).getByText('What’s wearing out')).toBeTruthy();
@@ -137,7 +137,7 @@ describe('CreativeRecommendationCard — layout A', () => {
   });
 
   it('labels the angle as the communication angle, never as a bare word', () => {
-    renderCard(easyFit);
+    renderCard(marcaUno);
     const angleRow = screen.getByTestId('angle-row');
     expect(within(angleRow).getByText('Angle')).toBeTruthy();
     const chip = within(angleRow).getByTestId('angle-chip');
@@ -148,7 +148,7 @@ describe('CreativeRecommendationCard — layout A', () => {
   });
 
   it('draws a confirmed angle as a solid chip and keeps it on the right', () => {
-    renderCard(easyFit.map((r) => ({ ...r, angle_id: 'offer_discount' })));
+    renderCard(marcaUno.map((r) => ({ ...r, angle_id: 'offer_discount' })));
     const chip = within(screen.getByTestId('angle-row')).getByTestId('angle-chip');
     expect(chip.textContent).toBe('Discount offer');
     expect(chip.getAttribute('aria-label')).toBe('Communication angle: Discount offer');
@@ -162,7 +162,7 @@ describe('CreativeRecommendationCard — layout A', () => {
 
   it('draws a leaning dashed, with its share and an unconfirmed explanation', () => {
     renderCard(
-      easyFit.map((r) => ({ ...r, angle_leaning: 'value_stack', angle_leaning_share: 0.5 })),
+      marcaUno.map((r) => ({ ...r, angle_leaning: 'value_stack', angle_leaning_share: 0.5 })),
     );
     const chip = within(screen.getByTestId('angle-row')).getByTestId('angle-chip');
     expect(chip.textContent).toBe('Leaning: Everything you get · 50%');
@@ -180,9 +180,9 @@ describe('CreativeRecommendationCard — layout A', () => {
 
   it('shows each ad its own angle when the shown ads disagree', () => {
     renderCard([
-      { ...easyFit[0], angle_id: 'offer_discount' },
-      { ...easyFit[1], angle_id: 'offer_discount' },
-      easyFit[2],
+      { ...marcaUno[0], angle_id: 'offer_discount' },
+      { ...marcaUno[1], angle_id: 'offer_discount' },
+      marcaUno[2],
     ] as CardAdAngle[]);
     const problem = screen.getByTestId('creative-card-problem');
     const chips = within(problem).getAllByTestId('angle-chip');
@@ -193,12 +193,12 @@ describe('CreativeRecommendationCard — layout A', () => {
   });
 
   it('quotes the subject ad’s hook', () => {
-    renderCard(easyFit, { rec: { ...(fatigueRec as object), ad_id: '120252387195460236' } });
+    renderCard(marcaUno, { rec: { ...(fatigueRec as object), ad_id: '700000000000001089' } });
     expect(screen.getByTestId('angle-hook').textContent).toBe('“50% de descuento en tu anualidad”');
   });
 
   it('draws the CTR windows to scale and flags the worn-out one against the 14-day level', () => {
-    renderCard(easyFit);
+    renderCard(marcaUno);
     const bars = screen.getByTestId('wear-out-bars');
     const rows = within(bars).getAllByRole('listitem');
     expect(rows.map((li) => li.firstElementChild?.textContent)).toEqual([
@@ -220,11 +220,11 @@ describe('CreativeRecommendationCard — layout A', () => {
   });
 
   it('a subject ad with no image asks for a fresh one and shows a placeholder meanwhile', () => {
-    renderCard(easyFit, { rec: { ...(fatigueRec as object), ad_id: '120252387195460236' } });
+    renderCard(marcaUno, { rec: { ...(fatigueRec as object), ad_id: '700000000000001089' } });
     const problem = screen.getByTestId('creative-card-problem');
     expect(within(problem).getByTestId('subject-ad-placeholder')).toBeTruthy();
     expect(within(problem).queryByRole('img')).toBeNull();
-    expect(recovered).toEqual(['120252387195460236']);
+    expect(recovered).toEqual(['700000000000001089']);
   });
 
   it('an expired subject thumbnail recovers through the preview endpoint, never showing alt text', () => {
@@ -232,19 +232,19 @@ describe('CreativeRecommendationCard — layout A', () => {
       ...ad,
       creative: { imageUrl: `https://cdn.meta.test/${ad.id}-expired.jpg` },
     }));
-    const { container, rerenderCard } = renderCard(easyFit, {
+    const { container, rerenderCard } = renderCard(marcaUno, {
       ads: expired,
-      rec: { ...(fatigueRec as object), ad_id: '120252387195440236' },
+      rec: { ...(fatigueRec as object), ad_id: '700000000000001087' },
     });
     const thumb = () =>
       container.querySelector('[data-testid="creative-card-problem"] img') as HTMLImageElement;
     expect(thumb().getAttribute('alt')).toBe('');
     expect(recovered).toEqual([]);
     fireEvent.error(thumb());
-    expect(recovered).toEqual(['120252387195440236']);
+    expect(recovered).toEqual(['700000000000001087']);
     expect(screen.getByTestId('subject-ad-placeholder')).toBeTruthy();
     expect(thumb()).toBeNull();
-    freshUrlById = { '120252387195440236': 'https://cdn.meta.test/fresh.jpg' };
+    freshUrlById = { '700000000000001087': 'https://cdn.meta.test/fresh.jpg' };
     rerenderCard();
     expect(thumb().src).toBe('https://cdn.meta.test/fresh.jpg');
     expect(screen.queryByTestId('subject-ad-placeholder')).toBeNull();
@@ -270,7 +270,7 @@ describe('CreativeRecommendationCard — the Meta fatigue card', () => {
     }) as never;
 
   it('states the fatigue as the TikTok card does, under the Meta mark', () => {
-    renderCard(easyFit, {
+    renderCard(marcaUno, {
       rec: withEvidence({ platformCard: metaFatigue }),
     });
     const problem = screen.getByTestId('creative-card-problem');
@@ -289,9 +289,9 @@ describe('CreativeRecommendationCard — the Meta fatigue card', () => {
   });
 
   it('renders the card it always rendered when the row carries no platform card', () => {
-    const without = renderCard(easyFit).container.innerHTML;
+    const without = renderCard(marcaUno).container.innerHTML;
     cleanup();
-    const malformed = renderCard(easyFit, {
+    const malformed = renderCard(marcaUno, {
       rec: withEvidence({ platformCard: { variant: 'meta_creative_fatigue' } }),
     }).container.innerHTML;
     expect(malformed).toBe(without);

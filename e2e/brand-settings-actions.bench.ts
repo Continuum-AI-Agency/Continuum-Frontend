@@ -3,7 +3,7 @@
  * brand:settings:bench — the Brand Settings Server Actions against the hosted Supabase, as
  * the people who press Save.
  *
- * El Quinto Elemento (2026-11-27) found their brand on UTC with nowhere to change it. Brand
+ * Marca Oliva (2026-11-27) found their brand on UTC with nowhere to change it. Brand
  * Settings now saves the zone and the content language through `updateBrandTimezoneAction` and
  * `updateBrandContentLanguageAction`. This runs those exact functions with real sessions, so
  * the row-level policy decides, and reads the stored row back:

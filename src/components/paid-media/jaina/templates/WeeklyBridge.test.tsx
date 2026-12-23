@@ -10,7 +10,7 @@ import TemplateBlock, { TemplateExecutive, TemplateJustification } from './Templ
 afterEach(cleanup);
 
 /**
- * The fixture is the Backend's own output: `buildAnswerTemplateBlock` over the real Easy Fit
+ * The fixture is the Backend's own output: `buildAnswerTemplateBlock` over the real Marca Uno
  * last_7d and last_14d campaign reads (default narration). The week before (2026-09-11 → 17)
  * had 401 conversations, this week (2026-09-18 → 24) 503; the four MENSAJES steps are
  * +44, +28, +25, +5.

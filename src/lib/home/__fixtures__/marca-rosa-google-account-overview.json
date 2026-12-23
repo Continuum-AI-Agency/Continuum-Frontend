@@ -1,8 +1,8 @@
 {
   "_source": {
     "kind": "REAL",
-    "note": "The deployed paid-media-reporting edge, account_overview for Pink Elephant's Google Ads customer, one read per business result (leads, purchases) over 7 complete days, recorded 2026-10-31. No figure is hand-written; the per-day GA4 keys are dropped.",
-    "customerId": "6619636193",
+    "note": "The deployed paid-media-reporting edge, account_overview for Marca Rosa's Google Ads customer, one read per business result (leads, purchases) over 7 complete days, recorded 2026-10-31. No figure is hand-written; the per-day GA4 keys are dropped.",
+    "customerId": "7000001005",
     "recordedAt": "2026-11-01T02:42:37.231Z",
     "range": {
       "preset": "custom",

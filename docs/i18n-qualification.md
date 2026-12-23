@@ -23,6 +23,6 @@ The last benchmark admission reported 49 GiB free against the 50 GiB floor. Spac
 
 ## Source and evidence
 
-Candidate Frontend source fingerprint: `9f4e9b8cb7d93965942b06c2db104238707409e690a53140b37f53eb8c1f0ba0`. The pre-migration source archive SHA-256 is `3f52234b063d0861e604218331faef6a10059a934d043e566ae15c7f872e1656`, GCS generation `1794418018853693`. Existing uncommitted work was preserved.
+Candidate Frontend source fingerprint: `9f4e9b8cb7d93965942b06c2db104238707409e690a53140b37f53eb8c1f0ba0`. The pre-migration source archive SHA-256 is `3f52234b063d0861e604218331faef6a10059a934d043e566ae15c7f872e1656`, GCS generation `7000000000001018`. Existing uncommitted work was preserved.
 
 Evidence: `gs://continuum-production-477821-creative-benchmarks/i18n/20261111-app-i18n/source-validation-20261111T2200Z/`. The qualification JSON, evidence archive, file manifest and verified upload receipts retain passing, failed and unrun checks separately. Implementation guidance: [i18n.md](i18n.md).

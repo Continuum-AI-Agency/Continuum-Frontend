@@ -50,7 +50,7 @@ export function createRng(seed: number): Rng {
 /** Short, harmless strings the crawler types: no SQL, no HTML, no currency — a value a real
  *  user could leave in a draft field. Seeded so a replay types the same thing. */
 export const TYPED_WORDS: readonly string[] = [
-  'easy fit',
+  'marca uno',
   'q4 plan',
   'leads',
   '2026-10',

@@ -5,14 +5,14 @@ import {
   PORTFOLIO_IDS,
   PORTFOLIOS,
   TOP_CAMPAIGNS,
-} from './__fixtures__/easyFitMeta';
+} from './__fixtures__/marcaUnoMeta';
 import { scaleEn } from './__fixtures__/scaleEn';
 import { buildEvents, flagText } from './eventsModel';
 import { rankRowOf } from './metaLensModel';
 
 const campaigns = TOP_CAMPAIGNS.map(rankRowOf);
 
-describe('buildEvents on Easy Fit (Oct 3 – Nov 2)', () => {
+describe('buildEvents on Marca Uno (Oct 3 – Nov 2)', () => {
   const model = buildEvents(PORTFOLIOS, campaigns, 'MXN');
 
   it('names what each portfolio optimizes for, the valued event first', () => {

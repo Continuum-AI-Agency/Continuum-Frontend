@@ -1,24 +1,33 @@
 // One way into Jaina with a question already written. Contextual entry points (an
 // Optimizer row, a portfolio card, a saved dashboard's refresh) all build the same href,
-// and the Jaina tab reads the `prompt` param on open.
+// and the Jaina page (/jaina, one Jaina for paid and organic) reads the `prompt` param on open.
 //
 // A question asked from one platform's view (the Optimizer's Google or TikTok tab) carries that
 // platform as `platform`, so the turn is scoped to it. The param sits before `prompt`, which
 // stays last: the prompt is the long, encoded part, and readers split on it.
 //
-// A prepared question (an Ask-Jaina chip) is a fresh ask, so it carries `new=1`: the Jaina tab
+// A prepared question (an Ask-Jaina chip) is a fresh ask, so it carries `new=1`: the Jaina page
 // opens a new conversation for it instead of appending it to the most recent one.
+//
+// The old homes (/scale?tab=jaina, /organic?tab=agent) redirect here server-side
+// (`legacyJainaHref`), so a link already sent keeps working.
 
 import { type PlatformId, PlatformIdSchema } from '@continuum/contracts';
+
+/** Jaina's own page. */
+export const JAINA_PATH = '/jaina';
 
 export function jainaPromptHref(
   prompt: string,
   platform?: PlatformId | null,
   options: { newConversation?: boolean } = {},
 ): string {
-  const scope = platform ? `&platform=${platform}` : '';
-  const fresh = options.newConversation ? '&new=1' : '';
-  return `/scale?tab=jaina${scope}${fresh}&prompt=${encodeURIComponent(prompt)}`;
+  const params = [
+    platform ? `platform=${platform}` : '',
+    options.newConversation ? 'new=1' : '',
+    `prompt=${encodeURIComponent(prompt)}`,
+  ].filter(Boolean);
+  return `${JAINA_PATH}?${params.join('&')}`;
 }
 
 /** `?new=1` on the Jaina tab: the deep link asks for a new conversation. */
@@ -48,15 +57,13 @@ export function jainaOpeningSessionId(input: {
 }
 
 /**
- * The link to one Jaina conversation. A conversation belongs to ONE ad account, and the Jaina
- * tab reads history for the account it has selected — which, unasked, is the brand's default
- * (the first portfolio holder). Without the account in the link a "View" from a run toast opened
- * the default account's Jaina instead of the conversation it named.
+ * The link to one Jaina conversation (a thread both runtimes write under). The account a paid
+ * conversation was about rides along, so the page keeps asking about the same one.
  */
 export function jainaSessionHref(sessionId: string, adAccountId?: string | null): string {
-  const params = new URLSearchParams({ tab: 'jaina', sessionId });
+  const params = new URLSearchParams({ sessionId });
   if (adAccountId) params.set('adAccountId', adAccountId);
-  return `/scale?${params.toString()}`;
+  return `${JAINA_PATH}?${params.toString()}`;
 }
 
 /** `?adAccountId=` on /scale: the account a deep link pins, or null. */

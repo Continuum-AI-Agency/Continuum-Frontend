@@ -53,16 +53,16 @@ const window7 = (spend: number, kind: string, results: number, costPerResult: nu
   kinds: [{ kind, results, spend, costPerResult, priorResults: null, priorCostPerResult: null }],
 });
 
-/** Vivo 47 · Google 3710693645: the primary conversion counts GA4 user_engagement. */
-const VIVO: AdAccountSignals = {
+/** Agencia Demo · Google 7000001002: the primary conversion counts GA4 user_engagement. */
+const AGENCIA: AdAccountSignals = {
   platform: 'google_ads',
-  accountId: '3710693645',
+  accountId: '7000001002',
   currency: 'MXN',
   approvalRequired: false,
   portfolios: [
     portfolio({
       id: 'e642c737',
-      name: 'Test 1 — Google Ads (Vivo 47)',
+      name: 'Test 1 — Google Ads (Agencia Demo)',
       canWrite: false,
       pendingRecommendations: 6,
       dailyBudget: 1179,
@@ -90,7 +90,7 @@ const VIVO: AdAccountSignals = {
     },
     brandTerms: { share: 0.51, brandSpend: 11937.38, nonBrandSpend: 11607.94 },
     budgetLost: [
-      { rule: 'V3', campaign: 'VIVO 47-EKATAR', lostToBudget: 0.75, budgetPerDay: 1179 },
+      { rule: 'V3', campaign: 'AGENCIA DEMO-EKATAR', lostToBudget: 0.75, budgetPerDay: 1179 },
     ],
     lowQuality: { spend: 19943.25, services: 2, keywordSpendShare: 0.6 },
     valueMap: { actions: 5, flatValue: 1 },
@@ -109,10 +109,10 @@ const VIVO: AdAccountSignals = {
   window: window7(7622.354543, 'leads', 10, 762.2354543),
 };
 
-/** Easy Fit · Google 5251780631: Google suspended Search | Octubre | Easy Fit. */
-const EASYFIT_GOOGLE: AdAccountSignals = {
+/** Marca Uno · Google 7000001004: Google suspended Search | Octubre | Marca Uno. */
+const MARCAUNO_GOOGLE: AdAccountSignals = {
   platform: 'google_ads',
-  accountId: '5251780631',
+  accountId: '7000001004',
   currency: 'MXN',
   approvalRequired: false,
   portfolios: [
@@ -128,7 +128,7 @@ const EASYFIT_GOOGLE: AdAccountSignals = {
     }),
     portfolio({
       id: '5aaf5931',
-      name: 'Test — Google Ads (Easy Fit)',
+      name: 'Test — Google Ads (Marca Uno)',
       canWrite: false,
       dailyBudget: 0,
       objective: 'lead',
@@ -139,7 +139,7 @@ const EASYFIT_GOOGLE: AdAccountSignals = {
   findings: findings({
     delivery: [
       {
-        campaign: 'Search | Octubre | Easy Fit',
+        campaign: 'Search | Octubre | Marca Uno',
         accountWide: false,
         suspended: true,
         darkDays: 7,
@@ -152,15 +152,15 @@ const EASYFIT_GOOGLE: AdAccountSignals = {
     valueMap: { actions: 6, flatValue: 1 },
     competitorTerms: { spend: 2150, competitors: ['smart fit', 'station 24'] },
     lowQuality: { spend: 4323.32, services: 2, keywordSpendShare: 0.29 },
-    pmaxAssets: ['PMax | Octubre | Easy Fit | Leads'],
+    pmaxAssets: ['PMax | Octubre | Marca Uno | Leads'],
   }),
   window: window7(29.094547, 'leads', 1, 29.094547),
 };
 
-/** Pink Elephant · Google 6619636193: the client applies every change. */
+/** Marca Rosa · Google 7000001005: the client applies every change. */
 const PINK: AdAccountSignals = {
   platform: 'google_ads',
-  accountId: '6619636193',
+  accountId: '7000001005',
   currency: 'MXN',
   approvalRequired: false,
   portfolios: [
@@ -184,13 +184,13 @@ const PINK: AdAccountSignals = {
       { rule: 'G03', campaign: 'Eventos 2026', lostToBudget: 0.3418, budgetPerDay: 100 },
       {
         rule: 'G03',
-        campaign: 'Cursos-pink-elephant-2025',
+        campaign: 'Cursos-marca-rosa-2025',
         lostToBudget: 0.2042,
         budgetPerDay: 200,
       },
     ],
     adWinner: {
-      campaign: 'Cursos-pink-elephant-2025',
+      campaign: 'Cursos-marca-rosa-2025',
       winner: 'Curso ISO 22301 Fundamentos',
       winnerCostPerResult: 87.53,
       comparator: 'Norma ISO 22301 Certificación',
@@ -200,10 +200,10 @@ const PINK: AdAccountSignals = {
   window: window7(631.564892, 'purchases', 0, null),
 };
 
-/** Tangassi · Google 9343596627: connected, no portfolio. */
-const TANGASSI: AdAccountSignals = {
+/** MarcaAzul · Google 7000001006: connected, no portfolio. */
+const MARCAAZUL: AdAccountSignals = {
   platform: 'google_ads',
-  accountId: '9343596627',
+  accountId: '7000001006',
   currency: 'MXN',
   approvalRequired: false,
   portfolios: [],
@@ -211,10 +211,10 @@ const TANGASSI: AdAccountSignals = {
   window: null,
 };
 
-/** Easy Fit · Meta act_521903353286118: Conversaciones Whatsapp on autopilot. */
-const EASYFIT_META: AdAccountSignals = {
+/** Marca Uno · Meta act_700000000001009: Conversaciones Whatsapp on autopilot. */
+const MARCAUNO_META: AdAccountSignals = {
   platform: 'meta',
-  accountId: 'act_521903353286118',
+  accountId: 'act_700000000001009',
   currency: 'MXN',
   approvalRequired: false,
   portfolios: [
@@ -269,8 +269,8 @@ const slot = (reading: AdAccountReading, module: string) =>
   reading.board.find((entry) => entry.module === module);
 
 describe('readAdAccount — the five real accounts', () => {
-  it('Vivo 47 opens with the conversion signal and counts the real results', () => {
-    const reading = readAdAccount(VIVO);
+  it('Agencia Demo opens with the conversion signal and counts the real results', () => {
+    const reading = readAdAccount(AGENCIA);
     expect(reading.mode).toBe('fix');
     expect(reading.modeLabel).toBe('Fix first');
     expect(reading.modeReason).toContain('85%');
@@ -284,7 +284,7 @@ describe('readAdAccount — the five real accounts', () => {
       source: 'inflated_conversion',
     });
     expect(slot(reading, 'auction')?.reason).toBe(
-      'VIVO 47-EKATAR pierde 75% de sus impresiones por presupuesto, y la subida espera a que se corrija la conversión.',
+      'AGENCIA DEMO-EKATAR pierde 75% de sus impresiones por presupuesto, y la subida espera a que se corrija la conversión.',
     );
     expect(slot(reading, 'terms')?.reason).toContain('51%');
     expect(slot(reading, 'quality')?.reason).toContain('60%');
@@ -293,16 +293,16 @@ describe('readAdAccount — the five real accounts', () => {
     expect(reading.notices?.[0]?.share).toBeLessThan(0.5);
     expect(reading.asks).toEqual([
       '¿Cuántos leads reales llevo este mes?',
-      '¿Por qué no subimos el presupuesto de VIVO 47-EKATAR?',
+      '¿Por qué no subimos el presupuesto de AGENCIA DEMO-EKATAR?',
       '¿Qué páginas subirían el Quality Score?',
     ]);
   });
 
-  it('Easy Fit Google opens with the suspension, the dark-days lens first', () => {
-    const reading = readAdAccount(EASYFIT_GOOGLE);
+  it('Marca Uno Google opens with the suspension, the dark-days lens first', () => {
+    const reading = readAdAccount(MARCAUNO_GOOGLE);
     expect(reading.mode).toBe('fix');
     expect(reading.modeReason).toBe(
-      'Google suspendió Search | Octubre | Easy Fit: no muestra anuncios desde el 26 oct (7 días), con $350 MXN al día, 99% de lo que mueve la cuenta al día.',
+      'Google suspendió Search | Octubre | Marca Uno: no muestra anuncios desde el 26 oct (7 días), con $350 MXN al día, 99% de lo que mueve la cuenta al día.',
     );
     expect(reading.board[0]).toMatchObject({ module: 'auction', size: 'l', score: 100 });
     expect(reading.result).toMatchObject({ count: 1, goal: 99, source: 'producer', windowDays: 7 });
@@ -312,7 +312,7 @@ describe('readAdAccount — the five real accounts', () => {
     expect(reading.asks[0]).toBe('¿Por qué no hay anuncios desde el 26 oct?');
   });
 
-  it('Pink Elephant reads as Continuum recommends, the client checklist first', () => {
+  it('Marca Rosa reads as Continuum recommends, the client checklist first', () => {
     const reading = readAdAccount(PINK);
     expect(reading.mode).toBe('recommend');
     expect(reading.modeReason).toContain('el cliente');
@@ -330,8 +330,8 @@ describe('readAdAccount — the five real accounts', () => {
     expect(reading.asks[0]).toBe('¿Qué le mando al cliente esta semana?');
   });
 
-  it('Tangassi is setting up: the first portfolio leads, the detectors wait for a cycle', () => {
-    const reading = readAdAccount(TANGASSI);
+  it('MarcaAzul is setting up: the first portfolio leads, the detectors wait for a cycle', () => {
+    const reading = readAdAccount(MARCAAZUL);
     expect(reading.mode).toBe('setup');
     expect(reading.board[0]).toMatchObject({ module: 'portfolios', size: 'w' });
     expect(modules(reading)).toEqual(['portfolios', 'result', 'decisions']);
@@ -343,8 +343,8 @@ describe('readAdAccount — the five real accounts', () => {
     expect(reading.asks[0]).toBe('¿Qué meta le pongo al primer portafolio?');
   });
 
-  it('Easy Fit Meta stays on Autopilot: Tours and the idle portfolio are notices', () => {
-    const reading = readAdAccount(EASYFIT_META);
+  it('Marca Uno Meta stays on Autopilot: Tours and the idle portfolio are notices', () => {
+    const reading = readAdAccount(MARCAUNO_META);
     expect(reading.mode).toBe('operate');
     expect(reading.modeLabel).toBe('Autopilot');
     expect(reading.modeReason).toContain('Conversaciones Whatsapp opera en autopilot');
@@ -365,7 +365,7 @@ describe('readAdAccount — the rules', () => {
   it('a problem under half of what the account moves is a notice and the mode stays', () => {
     // The same suspended campaign on an account spending 1,000 a day: 350 / 1,350 = 26%.
     const reading = readAdAccount({
-      ...EASYFIT_GOOGLE,
+      ...MARCAUNO_GOOGLE,
       window: window7(7000, 'leads', 70, 100),
     });
     expect(reading.mode).toBe('recommend');
@@ -375,12 +375,12 @@ describe('readAdAccount — the rules', () => {
 
   it('an account-wide dark card puts the board in Fix first whatever it spent', () => {
     const reading = readAdAccount({
-      ...EASYFIT_GOOGLE,
+      ...MARCAUNO_GOOGLE,
       window: window7(7000, 'leads', 70, 100),
       findings: findings({
         delivery: [
           {
-            campaign: 'Search | Octubre | Easy Fit',
+            campaign: 'Search | Octubre | Marca Uno',
             accountWide: true,
             suspended: true,
             darkDays: 5,
@@ -399,15 +399,15 @@ describe('readAdAccount — the rules', () => {
 
   it('a dark run still going opens the board; one that ended only fills the calendar', () => {
     const going = readAdAccount({
-      ...TANGASSI,
-      portfolios: EASYFIT_GOOGLE.portfolios,
+      ...MARCAAZUL,
+      portfolios: MARCAUNO_GOOGLE.portfolios,
       findings: findings({ darkRun: { darkDays: 3, ongoing: true, latestSince: '2026-10-30' } }),
     });
     expect(going.mode).toBe('fix');
     expect(going.board[0]?.module).toBe('auction');
     const ended = readAdAccount({
-      ...TANGASSI,
-      portfolios: EASYFIT_GOOGLE.portfolios,
+      ...MARCAAZUL,
+      portfolios: MARCAUNO_GOOGLE.portfolios,
       findings: findings({ darkRun: { darkDays: 11, ongoing: false, latestSince: '2026-10-26' } }),
     });
     expect(ended.mode).toBe('recommend');
@@ -419,7 +419,7 @@ describe('readAdAccount — the rules', () => {
   it("without the producer's spend, a problem is measured against the other portfolios' plans", () => {
     // Leads // Google Ads only plans 2,795 a day by its own card and delivers nothing; the other
     // two plan 3,460: 2,795 / 6,255 = 45%, a notice.
-    const reading = readAdAccount({ ...EASYFIT_META, window: null });
+    const reading = readAdAccount({ ...MARCAUNO_META, window: null });
     expect(reading.mode).toBe('operate');
     expect(reading.notices?.[0]?.share).toBeCloseTo(2795 / (2795 + 3460), 5);
     expect(reading.notices?.[0]?.reason).toContain('45% de lo que la cuenta planea mover al día');
@@ -427,7 +427,7 @@ describe('readAdAccount — the rules', () => {
 
   it('a portfolio that lost its campaigns opens the board only when it carries half or more', () => {
     const heavy = readAdAccount({
-      ...EASYFIT_META,
+      ...MARCAUNO_META,
       findings: findings({}),
       window: window7(2100, 'conversations', 40, 52.5),
     });
@@ -438,22 +438,22 @@ describe('readAdAccount — the rules', () => {
   });
 
   it('modes: approval chain, writable without autopilot, observe only', () => {
-    const writable = EASYFIT_META.portfolios.slice(0, 1);
+    const writable = MARCAUNO_META.portfolios.slice(0, 1);
     expect(
-      readAdAccount({ ...EASYFIT_META, findings: findings({}), approvalRequired: true }).mode,
+      readAdAccount({ ...MARCAUNO_META, findings: findings({}), approvalRequired: true }).mode,
     ).toBe('approve');
     expect(
-      readAdAccount({ ...EASYFIT_META, portfolios: writable, findings: findings({}) }).mode,
+      readAdAccount({ ...MARCAUNO_META, portfolios: writable, findings: findings({}) }).mode,
     ).toBe('approve');
     const observing = readAdAccount({
-      ...EASYFIT_META,
+      ...MARCAUNO_META,
       findings: findings({}),
       portfolios: [portfolio({ applyMode: 'observe', name: 'Solo mira' })],
     });
     expect(observing.mode).toBe('recommend');
     expect(observing.modeReason).toContain('solo observa');
     const paused = readAdAccount({
-      ...EASYFIT_META,
+      ...MARCAUNO_META,
       findings: findings({}),
       portfolios: [
         portfolio({
@@ -468,7 +468,7 @@ describe('readAdAccount — the rules', () => {
   });
 
   it('sizes by score: the top slot l, the next two m, the rest s, portfolios always w', () => {
-    for (const signals of [VIVO, EASYFIT_GOOGLE, PINK, TANGASSI, EASYFIT_META]) {
+    for (const signals of [AGENCIA, MARCAUNO_GOOGLE, PINK, MARCAAZUL, MARCAUNO_META]) {
       const reading = readAdAccount(signals);
       const scores = reading.board.map((entry) => entry.score);
       expect(scores).toEqual([...scores].sort((a, b) => b - a));
@@ -482,7 +482,7 @@ describe('readAdAccount — the rules', () => {
   });
 
   it('keeps the spine, names a figure in every reason and asks three questions', () => {
-    for (const signals of [VIVO, EASYFIT_GOOGLE, PINK, TANGASSI, EASYFIT_META]) {
+    for (const signals of [AGENCIA, MARCAUNO_GOOGLE, PINK, MARCAAZUL, MARCAUNO_META]) {
       const reading = readAdAccount(signals);
       expect(modules(reading)).toEqual(
         expect.arrayContaining(['result', 'decisions', 'portfolios']),
@@ -506,7 +506,7 @@ describe('readAdAccount — the rules', () => {
         campaigns: [
           campaign({
             id: 'a',
-            name: 'VIVO 47-EKATAR',
+            name: 'AGENCIA DEMO-EKATAR',
             spend: 35606.55,
             results: 570,
             lostToRank: 0.12,
@@ -526,7 +526,7 @@ describe('readAdAccount — the rules', () => {
       'Search lleva 83% del gasto y 100% de los leads, en 1 campaña.',
     );
     expect(slot(reading, 'auction')?.reason).toBe(
-      'VIVO 47-EKATAR pierde 12% de sus impresiones por ranking.',
+      'AGENCIA DEMO-EKATAR pierde 12% de sus impresiones por ranking.',
     );
     expect(reading.hidden.find((entry) => entry.module === 'pmax')?.reason).toContain('17%');
     const one = readAdAccount({
@@ -545,7 +545,7 @@ describe('readAdAccount — the rules', () => {
       ['OCTUBRE // ALEIRA // MENSAJES', 17527.54, 403819, 53],
     ] as const;
     const reading = readAdAccount({
-      ...EASYFIT_META,
+      ...MARCAUNO_META,
       findings: findings({}),
       campaigns: {
         windowDays: 7,
@@ -573,7 +573,7 @@ describe('readAdAccount — the rules', () => {
 
   it('says what it could not read', () => {
     const reading = readAdAccount({
-      ...VIVO,
+      ...AGENCIA,
       findings: null,
       missing: [{ input: 'cards', reason: 'No se leyeron las tarjetas: la lectura falló.' }],
     });

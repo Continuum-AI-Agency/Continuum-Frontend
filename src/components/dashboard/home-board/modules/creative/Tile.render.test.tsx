@@ -8,8 +8,8 @@ import { render } from '@/i18n/__tests__/render';
 import type { HomeReadLoad } from '../../homeRead';
 import { TWO_WINNERS } from '../flywheel/__fixtures__/organicWinners';
 import {
-  EASY_FIT_ACCOUNT,
-  EASY_FIT_REPORT,
+  MARCA_UNO_ACCOUNT,
+  MARCA_UNO_REPORT,
   SECOND_USD_ACCOUNT,
 } from './__fixtures__/creativeReport';
 import { creativeTile, homeContext } from './__fixtures__/homeContext';
@@ -19,7 +19,7 @@ import { creativeTile, homeContext } from './__fixtures__/homeContext';
 type ReportRead = PaidCreativeReadState & { isLoading: boolean; isError: boolean };
 let reportRead: ReportRead = {
   status: 'ready',
-  report: EASY_FIT_REPORT,
+  report: MARCA_UNO_REPORT,
   refreshedAt: null,
   isLoading: false,
   isError: false,
@@ -62,7 +62,7 @@ afterEach(() => {
   cleanup();
   reportRead = {
     status: 'ready',
-    report: EASY_FIT_REPORT,
+    report: MARCA_UNO_REPORT,
     refreshedAt: null,
     isLoading: false,
     isError: false,
@@ -74,7 +74,7 @@ afterEach(() => {
 
 const frame = () => screen.getByTestId('home-tile-creative');
 
-function readySpotlight(accounts = [EASY_FIT_ACCOUNT]) {
+function readySpotlight(accounts = [MARCA_UNO_ACCOUNT]) {
   const view = creativeTileState({ ...reportRead }, accounts);
   if (view.state !== 'ready') throw new Error('fixture is not ready');
   return view.spotlight;
@@ -94,7 +94,7 @@ describe('Creative tile', () => {
   it('draws only stored thumbnails, and a neutral placeholder where none is stored', () => {
     render(<CreativeTile ctx={homeContext()} tile={creativeTile('l')} />);
     const images = within(frame()).getAllByTestId('creative-thumb') as HTMLImageElement[];
-    const stored = new Set(EASY_FIT_REPORT.verdicts.map((verdict) => verdict.thumbnailUrl));
+    const stored = new Set(MARCA_UNO_REPORT.verdicts.map((verdict) => verdict.thumbnailUrl));
     for (const image of images) expect(stored.has(image.getAttribute('src'))).toBe(true);
     expect(within(frame()).getAllByTestId('creative-thumb-placeholder').length).toBeGreaterThan(0);
   });
@@ -186,8 +186,8 @@ describe('Creative module', () => {
   it('never prints a money figure when the Meta accounts hold two currencies', () => {
     render(
       <CreativeModule
-        ctx={homeContext({ adAccounts: [EASY_FIT_ACCOUNT, SECOND_USD_ACCOUNT] })}
-        spotlight={readySpotlight([EASY_FIT_ACCOUNT, SECOND_USD_ACCOUNT])}
+        ctx={homeContext({ adAccounts: [MARCA_UNO_ACCOUNT, SECOND_USD_ACCOUNT] })}
+        spotlight={readySpotlight([MARCA_UNO_ACCOUNT, SECOND_USD_ACCOUNT])}
       />,
     );
     const module = screen.getByTestId('creative-module');
@@ -314,7 +314,7 @@ describe('Creative tile with the Spotlight read', () => {
     generatedAt: '2026-11-04T12:00:00Z',
     data: SPOTLIGHT,
   };
-  const ctx = homeContext({ adAccounts: [EASY_FIT_ACCOUNT] });
+  const ctx = homeContext({ adAccounts: [MARCA_UNO_ACCOUNT] });
 
   it('adds what is fading to the tile, and the report keeps its headline', () => {
     spotlightLoad = ready;

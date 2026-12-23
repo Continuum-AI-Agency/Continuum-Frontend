@@ -70,7 +70,7 @@ const APP_PORT = Number(process.env.ORGANIC_AGENT_CHAT_APP_PORT ?? 3144);
 const APP = `http://127.0.0.1:${APP_PORT}`;
 const BACKEND_PORT = Number(process.env.BENCH_BACKEND_PORT ?? 4424);
 
-// The bench login and its Vivo47-mirror brand: the only brand this bench writes to.
+// The bench login and its AgenciaDemo-mirror brand: the only brand this bench writes to.
 const BENCH_BRAND = 'b411bba9-d09c-4892-9b86-5ff340ce64e5';
 const BENCH_EMAIL = readBackendEnv('CONTINUUM_BENCH_OWNER_EMAIL') ?? 'bench@trycontinuum.ai';
 
@@ -852,7 +852,7 @@ test('stage A — the live agent stream raises the approveDraft card; Approve an
         { timeout: 180_000 },
       ),
     );
-    await page.goto(`${APP}/organic?tab=agent&sessionId=${SESSION_ID}`, NAV);
+    await page.goto(`${APP}/organic?sessionId=${SESSION_ID}`, NAV);
     await page.getByRole('button', { name: 'Agent', exact: true }).click({ timeout: 120_000 });
     await expect(panel.getByRole('textbox', { name: 'Message the organic agent' })).toBeVisible({
       timeout: 180_000,

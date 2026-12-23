@@ -8,7 +8,7 @@ mock.module('../ApplyModePill', () => ({ ApplyModePill: () => null }));
 import type { PortfolioListItem } from '@continuum/contracts';
 import { PortfolioRowCard } from './PortfolioRowCard';
 
-// PP-DT-B-portfolio-plan-counts-paused-campaigns: the Google tab's row for Easy Fit's Google
+// PP-DT-B-portfolio-plan-counts-paused-campaigns: the Google tab's row for Marca Uno's Google
 // portfolio read "$1,870 MXN/day" — two PAUSED/ENDED campaigns' budgets the engine never moves.
 
 afterEach(cleanup);
@@ -16,7 +16,7 @@ afterEach(cleanup);
 const b9cebbcf = {
   id: 'b9cebbcf-2832-440a-b326-3af20c19be37',
   name: 'Leads // Google Ads only',
-  ad_account_id: '5251780631',
+  ad_account_id: '7000001004',
   objective: 'lead',
   level: 'campaign',
   mode: 'efficiency',

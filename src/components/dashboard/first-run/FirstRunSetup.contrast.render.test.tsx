@@ -14,7 +14,7 @@ Object.assign(global.window, {
 import { FirstRunSetup } from './FirstRunSetup';
 import { deriveDashboardSetup } from './setupState';
 
-// PP-DT-H-first-run-checklist-contrast (deep test 2026-10-31, lane H): once The Sound Vault's setup
+// PP-DT-H-first-run-checklist-contrast (deep test 2026-10-31, lane H): once Marca Sonido's setup
 // checklist rendered, its small muted text measured 4.03:1 at 1440 light — muted-foreground at 80%
 // (`text-muted-foreground/80`, `opacity-80`) on the page. AA needs 4.5:1 at that size; the ink
 // tokens meet it at full strength. Every text on the first-run surface is checked: its colour token

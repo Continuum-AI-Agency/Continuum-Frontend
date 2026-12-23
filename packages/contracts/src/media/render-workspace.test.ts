@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { renderWorkspaceLabel, renderWorkspaceSchema } from './render-workspace';
 
 const base = {
   id: '11111111-1111-4111-8111-111111111111',
   picinst: 'Continuum_app',
   environmentKey: 'prod',
-  clientKey: 'vivo47',
+  clientKey: 'agenciademo',
   isDefault: true,
 };
 

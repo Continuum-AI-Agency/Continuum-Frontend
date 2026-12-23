@@ -1,7 +1,7 @@
-// Easy Fit's Meta account act_521903353286118 (MXN), read live on 2026-11-02 through the
+// Marca Uno's Meta account act_700000000001009 (MXN), read live on 2026-11-02 through the
 // Continuum MCP: analytics_query top_campaigns / top_adsets / top_ads (paid-media-reporting/
 // metrics, the edge fetchPaidRanking calls, last_30d = Oct 3 – Nov 2) and optimizer_query
-// portfolios / adsets for brand 148583e0.
+// portfolios / adsets for brand c1e00002.
 //
 // The MCP prints metrics in snake_case and caps a ranking at ten rows; the edge sends camelCase
 // (meta/compute.ts mapMetaEntityRowToMetrics) and up to fifty, so the rows are spelled here as
@@ -19,8 +19,8 @@ import {
   paidRankedEntitySchema,
 } from '@continuum/contracts';
 
-export const EASY_FIT_META_ACCOUNT = 'act_521903353286118';
-export const EASY_FIT_META_BRAND = '148583e0-5538-462b-8d3a-acd25b80344e';
+export const MARCA_UNO_META_ACCOUNT = 'act_700000000001009';
+export const MARCA_UNO_META_BRAND = '00000000-0000-4000-8000-0000000c1e02';
 
 type Metrics = {
   spend: number;
@@ -86,17 +86,17 @@ const m = (
 });
 
 export const CAMPAIGN = {
-  canadas: { id: '120250871735930236', name: 'CAÑADAS // MENSAJES //Octubre  2026' },
-  aleira: { id: '120250870388300236', name: 'OCTUBRE// ALEIRA // MENSAJES //  2026' },
-  camacho: { id: '120250871609960236', name: 'AV CAMACHO // MENSAJES // AGOSTO 2026' },
-  iteso: { id: '120250871917580236', name: 'ITESO // MENSAJES // AGOSTO 2026' },
-  easy: { id: '120253159392820236', name: 'OCTUBRE// EASY// MENSAJES' },
-  canadasForm: { id: '120250872485040236', name: 'CAÑADAS // FORMULARIO // AGOSTO 2026' },
-  itesoForm: { id: '120250872653610236', name: 'ITESO // FORMULARIO // AGOSTO 2026' },
-  camachoForm: { id: '120250872422840236', name: 'AV CAMACHO // FORMULARIO // AGOSTO 2026' },
-  aleiraForm: { id: '120250872006340236', name: 'ALEIRA // FORMULARIO // AGOSTO 2026' },
+  canadas: { id: '700000000000001013', name: 'CAÑADAS // MENSAJES //Octubre  2026' },
+  aleira: { id: '700000000000001006', name: 'OCTUBRE// ALEIRA // MENSAJES //  2026' },
+  camacho: { id: '700000000000001010', name: 'AV CAMACHO // MENSAJES // AGOSTO 2026' },
+  iteso: { id: '700000000000001018', name: 'ITESO // MENSAJES // AGOSTO 2026' },
+  easy: { id: '700000000000001131', name: 'OCTUBRE// EASY// MENSAJES' },
+  canadasForm: { id: '700000000000001022', name: 'CAÑADAS // FORMULARIO // AGOSTO 2026' },
+  itesoForm: { id: '700000000000001023', name: 'ITESO // FORMULARIO // AGOSTO 2026' },
+  camachoForm: { id: '700000000000001021', name: 'AV CAMACHO // FORMULARIO // AGOSTO 2026' },
+  aleiraForm: { id: '700000000000001019', name: 'ALEIRA // FORMULARIO // AGOSTO 2026' },
   itesoTours: {
-    id: '120253141147230236',
+    id: '700000000000001121',
     name: 'ITESO // TOURS // OCTUBRE 2026 // CONTINUUM - Copy',
   },
 } as const;
@@ -176,19 +176,19 @@ export const CAMPAIGN_CONVERSATIONS: Record<string, { conversations: number; lea
 };
 
 export const ADSET = {
-  aleiraBau: { id: '120252387298200236', name: 'ALEIRA // AGOSTO - BAU - Mensajes' },
-  aleiraLkl: { id: '120252387327740236', name: 'ALEIRA // AGOSTO - LKL - Mensajes' },
-  canadasLkl: { id: '120252366915460236', name: 'CAÑADAS // AGOSTO - LKL - Mensajes' },
-  camachoLkl: { id: '120252387195420236', name: 'AV CAMACHO // AGOSTO - LKL - Mensajes' },
-  itesoBroad: { id: '120252366741610236', name: 'ITESO // OCTUBRE - BROAD - Mensajes' },
-  itesoLkl: { id: '120252366801240236', name: 'ITESO // OCTUBRE - LKL - Mensajes' },
-  canadasBroad: { id: '120252366934240236', name: 'CAÑADAS // AGOSTO - BROAD - Mensajes' },
-  camachoBroad: { id: '120252387183480236', name: 'AV CAMACHO // AGOSTO - Broad - Mensajes' },
-  easyBroad: { id: '120253159557750236', name: 'EASY/BROAD/OCTUBRE' },
-  easyGeo: { id: '120253159699820236', name: 'CONJUNTO GEO' },
-  easyBau: { id: '120253159392710236', name: 'EASY /BAU/ OCTUBRE' },
-  camachoBau: { id: '120252387201880236', name: 'AV CAMACHO // AGOSTO - BAU - Mensajes' },
-  leadsAnnual: { id: '120241771550480236', name: 'EST // ANUALIDAD DESDE $399 AL MES (1-9)' },
+  aleiraBau: { id: '700000000000001092', name: 'ALEIRA // AGOSTO - BAU - Mensajes' },
+  aleiraLkl: { id: '700000000000001097', name: 'ALEIRA // AGOSTO - LKL - Mensajes' },
+  canadasLkl: { id: '700000000000001078', name: 'CAÑADAS // AGOSTO - LKL - Mensajes' },
+  camachoLkl: { id: '700000000000001086', name: 'AV CAMACHO // AGOSTO - LKL - Mensajes' },
+  itesoBroad: { id: '700000000000001062', name: 'ITESO // OCTUBRE - BROAD - Mensajes' },
+  itesoLkl: { id: '700000000000001063', name: 'ITESO // OCTUBRE - LKL - Mensajes' },
+  canadasBroad: { id: '700000000000001080', name: 'CAÑADAS // AGOSTO - BROAD - Mensajes' },
+  camachoBroad: { id: '700000000000001082', name: 'AV CAMACHO // AGOSTO - Broad - Mensajes' },
+  easyBroad: { id: '700000000000001134', name: 'EASY/BROAD/OCTUBRE' },
+  easyGeo: { id: '700000000000001137', name: 'CONJUNTO GEO' },
+  easyBau: { id: '700000000000001129', name: 'EASY /BAU/ OCTUBRE' },
+  camachoBau: { id: '700000000000001091', name: 'AV CAMACHO // AGOSTO - BAU - Mensajes' },
+  leadsAnnual: { id: '700000000000001003', name: 'EST // ANUALIDAD DESDE $399 AL MES (1-9)' },
 } as const;
 
 /** top_adsets by spend: 10 of the 38 ad sets that spent. */
@@ -265,68 +265,68 @@ const ad = (id: string, name: string, adset: Ref): { campaign: Ref; adset: Ref; 
 export const ALEIRA_ADS: PaidRankedEntity[] = [
   ranked(
     'ad',
-    ad('120253434535240236', 'OCTUBRE//ALEIRA // 1 VIDEO $31', ADSET.aleiraBau),
+    ad('700000000000001159', 'OCTUBRE//ALEIRA // 1 VIDEO $31', ADSET.aleiraBau),
     m(6000.36, 166404, 1262, 9, 4500, 0.75, 666.7067, 0.7584, 4.7546, 36.059),
     1,
   ),
   ranked(
     'ad',
-    ad('120252693820890236', 'OCT//ALEIRA // $31 PRIMER MES //', ADSET.aleiraBau),
+    ad('700000000000001116', 'OCT//ALEIRA // $31 PRIMER MES //', ADSET.aleiraBau),
     m(5534.95, 115051, 1022, 18, 9000, 1.626, 307.4972, 0.8883, 5.4158, 48.1087),
     2,
   ),
   ranked(
     'ad',
-    ad('120253434546930236', 'OCTUBRE//ALEIRA // 1 IMAGEN $31', ADSET.aleiraBau),
+    ad('700000000000001161', 'OCTUBRE//ALEIRA // 1 IMAGEN $31', ADSET.aleiraBau),
     m(5425.14, 125900, 1158, 19, 9500, 1.7511, 285.5337, 0.9198, 4.6849, 43.0909),
     3,
   ),
   ranked(
     'ad',
-    ad('120253176556400236', 'OCTUBRE//ALEIRA // PRIMER MES $31 - Copia', ADSET.aleiraLkl),
+    ad('700000000000001142', 'OCTUBRE//ALEIRA // PRIMER MES $31 - Copia', ADSET.aleiraLkl),
     m(485.51, 6976, 66, 0, 0, 0, 0, 0.9461, 7.3562, 69.5972),
     4,
   ),
   ranked(
     'ad',
-    ad('120253434541840236', 'OCTUBRE//ALEIRA // 2 VIDEO $31', ADSET.aleiraBau),
+    ad('700000000000001160', 'OCTUBRE//ALEIRA // 2 VIDEO $31', ADSET.aleiraBau),
     m(438.36, 5764, 87, 1, 500, 1.1406, 438.36, 1.5094, 5.0386, 76.0514),
     5,
   ),
   ranked(
     'ad',
-    ad('120253176556370236', 'OCT//ALEIRA // $31 PRIMER MES // - Copia', ADSET.aleiraLkl),
+    ad('700000000000001140', 'OCT//ALEIRA // $31 PRIMER MES // - Copia', ADSET.aleiraLkl),
     m(346.51, 6725, 48, 3, 1500, 4.3289, 115.5033, 0.7138, 7.219, 51.5257),
     6,
   ),
   ranked(
     'ad',
-    ad('120252387303100236', 'OCTUBRE//ALEIRA // PRIMER MES $31', ADSET.aleiraBau),
+    ad('700000000000001093', 'OCTUBRE//ALEIRA // PRIMER MES $31', ADSET.aleiraBau),
     m(226.48, 2646, 37, 0, 0, 0, 0, 1.3983, 6.1211, 85.5933),
     7,
   ),
   ranked(
     'ad',
-    ad('120252387303110236', 'OCTUBRE//ALEIRA // DAYPASS //', ADSET.aleiraBau),
+    ad('700000000000001094', 'OCTUBRE//ALEIRA // DAYPASS //', ADSET.aleiraBau),
     m(60.97, 980, 10, 0, 0, 0, 0, 1.0204, 6.097, 62.2143),
     8,
   ),
   ranked(
     'ad',
-    ad('120252693820900236', 'OCTUBRE//ALEIRA // DAY PASS //', ADSET.aleiraBau),
+    ad('700000000000001117', 'OCTUBRE//ALEIRA // DAY PASS //', ADSET.aleiraBau),
     m(30.93, 613, 2, 1, 500, 16.1655, 30.93, 0.3263, 15.465, 50.4568),
     9,
   ),
   ranked(
     'ad',
-    ad('120253176556380236', 'OCTUBRE//ALEIRA // DAY PASS // - Copia', ADSET.aleiraLkl),
+    ad('700000000000001141', 'OCTUBRE//ALEIRA // DAY PASS // - Copia', ADSET.aleiraLkl),
     m(10.56, 215, 1, 0, 0, 0, 0, 0.4651, 10.56, 49.1163),
     10,
   ),
 ];
 
 const PORTFOLIO_COMMON = {
-  ad_account_id: EASY_FIT_META_ACCOUNT,
+  ad_account_id: MARCA_UNO_META_ACCOUNT,
   level: 'adset',
   budget_source: 'fixed',
   lookback_window: 'd14',

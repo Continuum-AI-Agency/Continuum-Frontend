@@ -128,7 +128,7 @@ if (ads.length > 0) {
   check(
     'no ads row renders as an unformatted customer id',
     labels.every((label) => !/^\d{10}$/.test(label)),
-    'the assignment dialog used to print 9891045148',
+    'the assignment dialog used to print 7000001007',
   );
   check(
     'every unnamed ads row renders its formatted customer id',
@@ -140,7 +140,7 @@ if (ads.length > 0) {
       });
       return label === formatGoogleCustomerId(row.external_account_id ?? '');
     }),
-    'e.g. 989-104-5148',
+    'e.g. 700-000-1007',
   );
   check(
     'every label is non-empty and distinguishing',

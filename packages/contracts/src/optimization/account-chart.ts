@@ -269,7 +269,7 @@ export const CHART_SHAPES: readonly AccountChartShape[] = [
 // the chart argues the CARD'S argument, and that is the gap this section closes. A card
 // leading with "57% below the median rate" beside a drawing of spend over time is two true
 // statements that do not meet: the reader is handed a figure and a picture and left to work
-// out that they are about different quantities. Measured on the live Easy Fit account,
+// out that they are about different quantities. Measured on the live Marca Uno account,
 // `dead_tail` ships exactly that — it leads with 69.75 a day buying nothing and draws an
 // interval of 188.19 to 376.38 against a target of 35, three different quantities in one card.
 //

@@ -31,9 +31,9 @@ mock.module('./registry', () => ({
   ),
 }));
 
-// Vivo 47's Google reading as the adaptive page wrote it on Oct 31 (data.js): Fix first, the
+// Agencia Demo's Google reading as the adaptive page wrote it on Oct 31 (data.js): Fix first, the
 // conversion signal first, 572 real leads against 3,857 Google conversions.
-const VIVO_47: AdAccountReading = {
+const AGENCIA_DEMO: AdAccountReading = {
   platform: 'google_ads',
   mode: 'fix',
   modeLabel: 'Fix first',
@@ -64,7 +64,7 @@ const VIVO_47: AdAccountReading = {
   notices: [],
 };
 
-let reading: AdAccountReading | null = VIVO_47;
+let reading: AdAccountReading | null = AGENCIA_DEMO;
 let readingLoading = false;
 const realReading = await import('./useAdAccountReading');
 mock.module('./useAdAccountReading', () => ({
@@ -79,7 +79,7 @@ const { BOARD_LAYOUT_KEY } = await import('./boardLayout');
 afterEach(() => {
   cleanup();
   throwing = null;
-  reading = VIVO_47;
+  reading = AGENCIA_DEMO;
   readingLoading = false;
   window.localStorage.clear();
 });
@@ -104,7 +104,7 @@ const slotOrder = (root: HTMLElement) =>
 
 describe('AdaptiveBoard — the header', () => {
   it('says the mode, why, and the result that counts', () => {
-    const { getByTestId } = render(<AdaptiveBoard ctx={{ ...BASE, reading: VIVO_47 }} />);
+    const { getByTestId } = render(<AdaptiveBoard ctx={{ ...BASE, reading: AGENCIA_DEMO }} />);
     expect(getByTestId('board-mode').getAttribute('data-mode')).toBe('fix');
     expect(getByTestId('board-mode-label').textContent).toBe('Fix first');
     expect(getByTestId('board-mode-reason').textContent).toStartWith('El 85% de lo que Google');
@@ -112,7 +112,7 @@ describe('AdaptiveBoard — the header', () => {
   });
 
   it('adds the goal to the chip when the reading has one', () => {
-    const withGoal = { ...VIVO_47, result: { ...VIVO_47.result, count: null, goal: 99 } };
+    const withGoal = { ...AGENCIA_DEMO, result: { ...AGENCIA_DEMO.result, count: null, goal: 99 } };
     const { getByTestId } = render(<AdaptiveBoard ctx={{ ...BASE, reading: withGoal }} />);
     expect(getByTestId('board-result-chip').textContent).toBe('leads reales · goal $99.00 MXN');
   });
@@ -121,7 +121,7 @@ describe('AdaptiveBoard — the header', () => {
 describe('AdaptiveBoard — the modules', () => {
   it('lays the modules out in the reading’s order, each at its size', async () => {
     const { getByTestId, findByTestId } = render(
-      <AdaptiveBoard ctx={{ ...BASE, reading: VIVO_47 }} />,
+      <AdaptiveBoard ctx={{ ...BASE, reading: AGENCIA_DEMO }} />,
     );
     const board = getByTestId('adaptive-board');
     expect(board.getAttribute('data-board-order')).toBe(
@@ -136,7 +136,7 @@ describe('AdaptiveBoard — the modules', () => {
   });
 
   it('holds every slot’s skeleton while the reading is gathered', () => {
-    const { getByTestId } = render(<AdaptiveBoard ctx={{ ...BASE, reading: VIVO_47 }} loading />);
+    const { getByTestId } = render(<AdaptiveBoard ctx={{ ...BASE, reading: AGENCIA_DEMO }} loading />);
     const board = getByTestId('adaptive-board');
     expect(board.getAttribute('data-loading')).toBe('true');
     expect(board.querySelectorAll('[data-module-state="loading"]')).toHaveLength(5);
@@ -147,7 +147,7 @@ describe('AdaptiveBoard — the modules', () => {
     const errors = console.error;
     console.error = () => {};
     try {
-      const { findByTestId } = render(<AdaptiveBoard ctx={{ ...BASE, reading: VIVO_47 }} />);
+      const { findByTestId } = render(<AdaptiveBoard ctx={{ ...BASE, reading: AGENCIA_DEMO }} />);
       const failed = await findByTestId('board-module-quality');
       expect(failed.getAttribute('data-module-state')).toBe('error');
       expect(failed.textContent).toContain('This view could not be drawn.');
@@ -161,7 +161,7 @@ describe('AdaptiveBoard — the modules', () => {
 
   it('says the problems under the Fix-first line without changing the mode', () => {
     const withNotice: AdAccountReading = {
-      ...VIVO_47,
+      ...AGENCIA_DEMO,
       mode: 'operate',
       modeLabel: 'Autopilot',
       notices: [
@@ -184,12 +184,12 @@ describe('AdaptiveBoard — Ask Jaina', () => {
     const { getByTestId } = render(
       <AdaptiveBoard
         asks={[{ key: 'a', label: '¿Cuántos?', prompt: '¿Cuántos?' }]}
-        ctx={{ ...BASE, reading: VIVO_47 }}
+        ctx={{ ...BASE, reading: AGENCIA_DEMO }}
       />,
     );
     const link = getByTestId('board-asks').querySelector('a');
     expect(link?.textContent).toBe('¿Cuántos?');
-    expect(link?.getAttribute('href')).toStartWith('/scale?tab=jaina&platform=google_ads&new=1');
+    expect(link?.getAttribute('href')).toStartWith('/jaina?platform=google_ads&new=1');
   });
 });
 
@@ -204,11 +204,11 @@ describe('BoardSwitch — Adaptive · Today', () => {
     expect(queryByTestId('today-layout')).toBeNull();
     expect(getByTestId('board-layout-adaptive').getAttribute('aria-pressed')).toBe('true');
     const labels = [...getByTestId('board-asks').querySelectorAll('a')].map((a) => a.textContent);
-    expect(labels).toEqual(VIVO_47.asks);
+    expect(labels).toEqual(AGENCIA_DEMO.asks);
   });
 
   it('keeps the tab’s own questions when the reading asks none', () => {
-    reading = { ...VIVO_47, asks: [] };
+    reading = { ...AGENCIA_DEMO, asks: [] };
     const { getByTestId } = render(<BoardSwitch asks={TAB_ASKS} base={BASE} today={today} />);
     expect(getByTestId('board-asks').querySelector('a')?.textContent).toBe(
       'Which search terms bring leads?',

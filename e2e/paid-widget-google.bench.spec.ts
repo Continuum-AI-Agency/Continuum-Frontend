@@ -19,7 +19,7 @@ import { benchBrowserChannel, loadProdSupabaseEnv, PROD_SUPABASE_URL } from './s
 // 502 that as "Invalid response format from backend".
 //
 //   1. Premise, discovered at run time (never hard-coded): each known Google account
-//      (Vivo 47 3710693645, Easy Fit 2026 5251780631, plus any on the member's active brand) is
+//      (Agencia Demo 7000001002, Marca Uno 2026 7000001004, plus any on the member's active brand) is
 //      read through /api/paid-metrics at account scope. Every read must be 200; an ambiguous
 //      one must carry cpa null and keep result_basis.
 //   2. The widget reads campaign scope, and the basis is per campaign, so the ambiguous
@@ -50,9 +50,9 @@ const OUT_DIR = resolve(
   process.env.PAID_WIDGET_E2E_OUT_DIR ?? resolve(__dirname, '../test-results/paid-widget-google'),
 );
 
-const MEMBER_EMAIL = 'mercadotecniavivo@gmail.com';
-/** Vivo 47 holds Google 3710693645; the member's active brand is read at run time. */
-const VIVO47_BRAND_ID = '61b80f51-709a-4408-9f11-04142a286baa';
+const MEMBER_EMAIL = (process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test');
+/** Agencia Demo holds Google 7000001002; the member's active brand is read at run time. */
+const AGENCIADEMO_BRAND_ID = (process.env.E2E_LIVE_BRAND_B ?? '00000000-0000-4000-8000-0000000c1e03');
 const NO_SINGLE_RESULT = 'No single result defined';
 /** Campaign-scope probes per account: each is one live Google read through the edge. */
 const CAMPAIGN_PROBE_CAP = 18;
@@ -206,7 +206,7 @@ test.describe('paid widget — Google ambiguous result basis, live', () => {
       notes.push(`session renders brand ${activeBrand}`);
 
       const accounts: GoogleAccount[] = [];
-      for (const brandId of new Set([activeBrand as string, VIVO47_BRAND_ID])) {
+      for (const brandId of new Set([activeBrand as string, AGENCIADEMO_BRAND_ID])) {
         for (const account of await googleAccountsOf(brandId)) {
           if (!accounts.some((known) => known.accountId === account.accountId)) {
             accounts.push(account);

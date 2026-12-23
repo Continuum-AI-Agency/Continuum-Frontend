@@ -28,7 +28,7 @@ describe('briefEntries', () => {
     );
     expect(entries.map((entry) => entry.adAccountId)).toEqual([META_ACCOUNT.id, GOOGLE_ACCOUNT.id]);
     expect(entries[0]).toMatchObject({
-      accountName: 'Easy Fit Meta',
+      accountName: 'Marca Uno Meta',
       platform: 'meta',
       day: '2026-11-03',
       narrative: META_NARRATIVE,
@@ -43,7 +43,7 @@ describe('briefEntries', () => {
         ready(GOOGLE_ACCOUNT, GOOGLE_READ_STALE),
         ready({ ...GOOGLE_ACCOUNT, name: 'Duplicate' }, GOOGLE_READ_TODAY),
         ready(META_ACCOUNT, META_READ_TODAY),
-        ready({ ...META_ACCOUNT, id: '521903353286118' }, META_READ_TODAY),
+        ready({ ...META_ACCOUNT, id: '700000000001009' }, META_READ_TODAY),
       ],
       BRIEF_TODAY,
     );

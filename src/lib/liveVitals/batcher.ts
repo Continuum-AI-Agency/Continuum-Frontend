@@ -10,6 +10,9 @@ import type { LiveVital, LiveVitalsBatch, LiveVitalsContext } from './types';
 export const LIVE_VITALS_MAX_PER_BATCH = 12;
 export const LIVE_VITALS_FLUSH_DELAY_MS = 5_000;
 
+/** The Core Web Vitals web-vitals reports more than once as they change. */
+const REPORTED_AGAIN: ReadonlySet<string> = new Set(['LCP', 'INP', 'CLS', 'FCP', 'TTFB']);
+
 export type VitalsBatcherOptions = {
   /** Sends one batch; returns false when the browser refused to queue it. */
   send: (batch: LiveVitalsBatch) => boolean;
@@ -62,7 +65,11 @@ export function createVitalsBatcher(options: VitalsBatcherOptions): VitalsBatche
 
   return {
     add(metric) {
-      queue = [...queue.filter((queued) => queued.name !== metric.name), metric];
+      // A web vital re-reported (CLS, INP grow) replaces its queued value; every other metric is
+      // its own sample (two tab switches, two chat turns), so it queues beside the last one.
+      queue = REPORTED_AGAIN.has(metric.name)
+        ? [...queue.filter((queued) => queued.name !== metric.name), metric]
+        : [...queue, metric];
       if (queue.length >= maxPerBatch) {
         flush();
         return;

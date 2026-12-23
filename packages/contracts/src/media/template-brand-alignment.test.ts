@@ -37,7 +37,7 @@ const face = (
   familyKey: family.toLowerCase().replace(/[^a-z0-9]/g, ''),
   licenceScope: 'brand',
   brandId: '00000000-0000-4000-8000-000000000001',
-  brandName: 'Easy Fit',
+  brandName: 'Marca Uno',
   postScriptName,
   winRegistryName: null,
   weight,

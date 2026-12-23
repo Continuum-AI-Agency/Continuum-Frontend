@@ -2,7 +2,7 @@
 
 This document tracks every SQL migration required for the brand and user management overhaul. Each entry lists what the migration does, why it is needed, dependency order, and what to verify before applying.
 
-The implementation plan that drives these migrations lives at `.claude/plans/we-need-to-look-shiny-clarke.md`. The user-facing motivation is Michelle's Privalia demo failure where invited teammates could not see Meta/Instagram permissions because OAuth tokens were user-scoped, not brand-scoped.
+The implementation plan that drives these migrations lives at `.claude/plans/we-need-to-look-shiny-clarke.md`. The user-facing motivation is a client admin's MarcaGris demo failure where invited teammates could not see Meta/Instagram permissions because OAuth tokens were user-scoped, not brand-scoped.
 
 ## Apply order
 
@@ -39,7 +39,7 @@ Run migrations in the order listed. Each section identifies the file path under 
 - **Backfill**: every distinct `(brand_profile_id, integration_id)` already present in `brand_profile_integration_accounts` becomes an active grant with `granted_by` set to the integration owner. `ON CONFLICT DO NOTHING` makes this idempotent.
 - **Verification block**: raises an exception at the end of the migration if backfill row count is less than the BPIA distinct count — fails the migration loudly rather than silently regressing UI visibility.
 
-**Why it's needed.** The single highest-impact root cause of Michelle's bug. Today, OAuth tokens live in `user_integrations` keyed by `user_id` and an RLS of `auth.uid() = user_id`. A teammate invited to Privalia has a `permissions` row but no path to read tokens connected by another user. This table introduces explicit connection-level brand access.
+**Why it's needed.** The single highest-impact root cause of the client admin's bug. Today, OAuth tokens live in `user_integrations` keyed by `user_id` and an RLS of `auth.uid() = user_id`. A teammate invited to MarcaGris has a `permissions` row but no path to read tokens connected by another user. This table introduces explicit connection-level brand access.
 
 **Verification before applying.**
 - Postgres version ≥ 15 (required for `ON CONFLICT (cols) WHERE …` against a partial unique index). Supabase default satisfies this.

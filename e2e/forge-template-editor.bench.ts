@@ -152,7 +152,7 @@ async function findSource(): Promise<string> {
     .select('id,title')
     .eq('brand_id', BRAND)
     .is('deleted_at', null)
-    .ilike('title', '%vivo%');
+    .ilike('title', process.env.FORGE_EDITOR_ASSET_TITLE ?? '%agencia%');
   assert.ifError(assets.error);
   const exact = (assets.data ?? []).filter(
     (item) =>
@@ -161,7 +161,7 @@ async function findSource(): Promise<string> {
   assert.equal(
     exact.length,
     1,
-    'Set FORGE_EDITOR_ASSET_ID to the exact owner-requested Vivo template 1.1 square; no substitute is allowed',
+    'Set FORGE_EDITOR_ASSET_ID to the exact owner-requested AgenciaDemo template 1.1 square; no substitute is allowed',
   );
   return exact[0]!.id;
 }
@@ -1113,7 +1113,7 @@ try {
   assert.equal(train.size + test.size, 24);
   const assetId = await findSource();
   const baseline = await sourceSnapshot(assetId);
-  assert.equal(baseline.source.parse_state, 'parsed', 'Exact Vivo source must be parsed');
+  assert.equal(baseline.source.parse_state, 'parsed', 'Exact AgenciaDemo source must be parsed');
   assert.notEqual(
     baseline.asset.origin_ref?.kind,
     'template_variant',

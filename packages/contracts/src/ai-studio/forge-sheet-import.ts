@@ -319,7 +319,7 @@ const tokensOf = (value: string): string[] => foldName(value).split(' ').filter(
 /**
  * Which sheet a template reads: the one whose headers a saved mapping named, else the one whose
  * headers and name share the most words with the template's fields and name ("Card B" for
- * "Caliente Card B Halftime" — single letters count). A sheet with no data rows never wins.
+ * "MarcaVerde Card B Halftime" — single letters count). A sheet with no data rows never wins.
  */
 export function pickSheet(
   sheets: Array<{ name: string; table: SheetTable }>,

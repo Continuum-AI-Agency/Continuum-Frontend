@@ -5,7 +5,7 @@
 // identity: next-intl hands back a new `t` whenever the provider re-renders (a Server Action
 // that refreshes the auth cookie re-renders the route), and when `t` was an effect dependency
 // the panel re-fetched every ~2 s and blanked its rows behind "Loading workflows..." (Dec 20,
-// La Chica de la IA: 46 list calls in 2 minutes). A refresh keeps the rows already on screen,
+// Creadora Demo: 46 list calls in 2 minutes). A refresh keeps the rows already on screen,
 // and a reply for a brand the panel has left is dropped.
 
 import React from 'react';

@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 import { benchBrowserChannel, loadProdSupabaseEnv } from './e2e/support/prodEnv';
 
 // Jaina's asked-for answer formats in the real chat (`jaina:answer-formats:e2e:bench`): the
-// steps block and the two-sided comparison, asked in Spanish on Easy Fit, rendered by this
+// steps block and the two-sided comparison, asked in Spanish on Marca Uno, rendered by this
 // Frontend against a Backend that is ALREADY RUNNING (default http://localhost:4002 — this
 // config never starts or restarts one). Prod Supabase is pinned before the dev server spawns;
 // port 3112 is in the Backend CORS allowlist (3113–3116 are taken by other benches; 3117 is not allowlisted).

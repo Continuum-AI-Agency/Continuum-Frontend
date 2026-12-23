@@ -17,7 +17,7 @@ const handoff = {
   kind: 'audience_proposal',
   recommendation_id: REC,
   proposal_id: PROPOSAL,
-  adset_id: '120252387327740236',
+  adset_id: '700000000000001097',
   adset_name: 'ALEIRA // AGOSTO - LKL - Mensajes',
   reused: false,
   built_at: '2026-09-29T19:08:58Z',
@@ -25,8 +25,8 @@ const handoff = {
 const suggestion: AdhocSuggestionRow = {
   id: '1f2426b1-36b7-4921-a222-54559979434d',
   portfolio_id: '3c1d992e-e0f8-453c-b743-7eb8ad686a7a',
-  brand_id: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
-  ad_account_id: 'act_521903353286118',
+  brand_id: '00000000-0000-4000-8000-0000000c1e01',
+  ad_account_id: 'act_700000000001009',
   category: 'audience',
   utc_day: '2026-09-29',
   status: 'adopted',
@@ -38,7 +38,7 @@ const suggestion: AdhocSuggestionRow = {
     category: 'audience',
     headline: 'Reduce spend on high-cost audiences',
     why: 'ALEIRA // AGOSTO - LKL - Mensajes buys results at 68.96 against a target of 30.',
-    adset_id: '120252387327740236',
+    adset_id: '700000000000001097',
     adset_name: 'ALEIRA // AGOSTO - LKL - Mensajes',
     impact_per_day: 78.09,
     impact_unit: 'currency',
@@ -64,10 +64,10 @@ const zodDump =
 const failedProposal = {
   id: PROPOSAL,
   portfolio_id: '3c1d992e-e0f8-453c-b743-7eb8ad686a7a',
-  brand_id: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
-  ad_account_id: 'act_521903353286118',
+  brand_id: '00000000-0000-4000-8000-0000000c1e01',
+  ad_account_id: 'act_700000000001009',
   campaign_id: null,
-  adset_id: '120252387327740236',
+  adset_id: '700000000000001097',
   trigger: 'F3_audience_exhausted',
   kind: 'audience_expand',
   recommendation_id: REC,
@@ -94,7 +94,7 @@ const failedProposal = {
 } as never;
 const rec = {
   id: REC,
-  adset_id: '120252387327740236',
+  adset_id: '700000000000001097',
   adset_name: 'ALEIRA // AGOSTO - LKL - Mensajes',
   ad_id: null,
   kind: 'audience_expand',
@@ -127,8 +127,8 @@ const panelFor = (proposals: unknown[], recRow: unknown = rec) => {
   return (
     <AskedProposalPanel
       actions={actions}
-      adAccountId="act_521903353286118"
-      brandId="6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64"
+      adAccountId="act_700000000001009"
+      brandId="00000000-0000-4000-8000-0000000c1e01"
       busy={idle}
       cboPreviewByCampaign={new Map()}
       currency="MXN"

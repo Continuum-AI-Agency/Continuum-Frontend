@@ -8,7 +8,7 @@ import { PublishProvenanceSection } from './PublishProvenanceSection';
 // What matters here: the copy is honest about what stripping does not do, the switch only
 // ever shows the server's value, and a non-owner cannot flip it.
 
-const BRAND = '6a49e1a8-0ee8-4101-bed7-1bdc8fd5e088';
+const BRAND = '00000000-0000-4000-8000-0000000c1e04';
 const realFetch = globalThis.fetch;
 
 afterEach(() => {

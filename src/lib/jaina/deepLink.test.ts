@@ -9,17 +9,17 @@ import {
 } from './deepLink';
 
 describe('jainaPromptHref', () => {
-  it('opens the Jaina tab with the prompt encoded and last', () => {
+  it('opens the Jaina page with the prompt encoded and last', () => {
     expect(jainaPromptHref('Where is the budget?')).toBe(
-      '/scale?tab=jaina&prompt=Where%20is%20the%20budget%3F',
+      '/jaina?prompt=Where%20is%20the%20budget%3F',
     );
   });
 
   it('carries the platform a question was asked from, before the prompt', () => {
     expect(jainaPromptHref('Q & A', 'google_ads')).toBe(
-      '/scale?tab=jaina&platform=google_ads&prompt=Q%20%26%20A',
+      '/jaina?platform=google_ads&prompt=Q%20%26%20A',
     );
-    expect(jainaPromptHref('Q', null)).toBe('/scale?tab=jaina&prompt=Q');
+    expect(jainaPromptHref('Q', null)).toBe('/jaina?prompt=Q');
   });
 });
 
@@ -44,11 +44,9 @@ describe('jainaPlatformParam', () => {
 describe('a new conversation', () => {
   it('carries `new=1` before the prompt when the question opens its own conversation', () => {
     expect(jainaPromptHref('Q', 'google_ads', { newConversation: true })).toBe(
-      '/scale?tab=jaina&platform=google_ads&new=1&prompt=Q',
+      '/jaina?platform=google_ads&new=1&prompt=Q',
     );
-    expect(jainaPromptHref('Q', null, { newConversation: true })).toBe(
-      '/scale?tab=jaina&new=1&prompt=Q',
-    );
+    expect(jainaPromptHref('Q', null, { newConversation: true })).toBe('/jaina?new=1&prompt=Q');
   });
 
   it('leaves the param off by default, so other entry points keep the latest conversation', () => {
@@ -99,12 +97,10 @@ describe('jainaOpeningSessionId — which conversation the Jaina tab opens on', 
 
 describe('jainaSessionHref', () => {
   it('pins the conversation and, when known, its ad account', () => {
-    expect(jainaSessionHref('jaina_session_c41d')).toBe(
-      '/scale?tab=jaina&sessionId=jaina_session_c41d',
-    );
+    expect(jainaSessionHref('jaina_session_c41d')).toBe('/jaina?sessionId=jaina_session_c41d');
     const href = jainaSessionHref('jaina_session_c41d', 'act_1234567890');
     const params = new URL(href, 'https://app.example').searchParams;
-    expect(params.get('tab')).toBe('jaina');
+    expect(href.startsWith('/jaina?')).toBe(true);
     expect(params.get('sessionId')).toBe('jaina_session_c41d');
     expect(jainaAdAccountParam(params.get('adAccountId'))).toBe('act_1234567890');
   });

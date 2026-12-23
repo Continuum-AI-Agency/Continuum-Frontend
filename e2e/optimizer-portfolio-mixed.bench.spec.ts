@@ -33,17 +33,17 @@ import { managementSql, PROD_SUPABASE_URL } from './support/prodEnv';
 // a client's portfolio) and a PAUSED Search campaign no portfolio holds. A VIDEO and a DISPLAY
 // campaign, when the account has one free, prove the refusals.
 //
-// Identity (decisions.md, 2026-10-14 exception): Easy Fit's browser benches sign in as the
+// Identity (decisions.md, 2026-10-14 exception): Marca Uno's browser benches sign in as the
 // existing client user, add no permissions row, and delete what they create when the run ends —
 // here the portfolio and its rows by id, the GoTrue session (revokeBenchSession) and the brand
 // preference as it was found (restoreBrandPreference).
 // ---------------------------------------------------------------------------
 
 const BENCH = 'optimizer:multiplatform:portfolio:e2e:bench';
-const OWNER_EMAIL = 'mercadotecniavivo@gmail.com';
-/** Easy Fit's brand row that holds its Google account (the Google tab's brand). */
-const BRAND_ID = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
-const GOOGLE_ACCOUNT = '5251780631';
+const OWNER_EMAIL = (process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test');
+/** Marca Uno's brand row that holds its Google account (the Google tab's brand). */
+const BRAND_ID = (process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01');
+const GOOGLE_ACCOUNT = (process.env.E2E_LIVE_GOOGLE_ACCOUNT_A ?? '7000001004');
 const RUN = Date.now().toString(36);
 const NAME = `bench: G3 mixed ${RUN}`;
 // Under test-results (gitignored): the shots show a client's account.

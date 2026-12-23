@@ -48,7 +48,7 @@ describe('readQueuedMove', () => {
     const move = readQueuedMove(moveRec());
     expect(move?.legs[0]?.entityName).toBe('EF | Leads | Broad MX');
     expect(move?.legs[3]?.entityName).toBeNull();
-    expect(move?.legs[3]?.entityId).toBe('120252366877000999');
+    expect(move?.legs[3]?.entityId).toBe('700000000000001076');
     expect(move?.legs[0]?.beforeMinor).toBe(40_000);
     expect(move?.legs[0]?.afterMinor).toBe(38_307);
   });
@@ -88,7 +88,7 @@ describe('readQueuedMove', () => {
       legs: [
         leg(ref('google_ads', '22000000001', 'PMax · Branches'), 50_000, 45_000),
         leg(ref('tiktok_ads', '201'), 40_000, 36_000),
-        leg(ref('meta', '120252366877000236'), 30_000, 39_000),
+        leg(ref('meta', '700000000000001075'), 30_000, 39_000),
       ],
     };
     const move = readQueuedMove(moveRec({ action }));

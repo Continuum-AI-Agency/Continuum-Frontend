@@ -10,9 +10,9 @@ import { HomePresentationContext } from '../../HomePresentationContext';
 import type { HomeReadLoad } from '../../homeRead';
 import { homeContext, tileOf } from './__fixtures__/homeContext';
 import {
-  EASY_FIT_META_BRAND_ID,
-  EASY_FIT_PORTFOLIOS,
-  PINK_ELEPHANT_PORTFOLIOS,
+  MARCA_UNO_META_BRAND_ID,
+  MARCA_UNO_PORTFOLIOS,
+  MARCA_ROSA_PORTFOLIOS,
   portfolioWith,
 } from './__fixtures__/portfolios';
 
@@ -26,7 +26,7 @@ type PortfoliosRead = {
 let portfoliosRead: PortfoliosRead = {
   hasAnswer: true,
   isError: false,
-  brandPortfolios: EASY_FIT_PORTFOLIOS,
+  brandPortfolios: MARCA_UNO_PORTFOLIOS,
 };
 const refetch = mock(() => Promise.resolve());
 const platformCardReads: string[] = [];
@@ -73,14 +73,14 @@ const { OPPS_MISSING, OPPS_GOAL_UNITS_NOTE } = await import('./oppsModel');
 
 afterEach(() => {
   cleanup();
-  portfoliosRead = { hasAnswer: true, isError: false, brandPortfolios: EASY_FIT_PORTFOLIOS };
+  portfoliosRead = { hasAnswer: true, isError: false, brandPortfolios: MARCA_UNO_PORTFOLIOS };
   stack = { status: 'unavailable' };
   refetch.mockClear();
   platformCardReads.length = 0;
 });
 
 const frame = () => screen.getByTestId('home-tile-opps');
-const ctx = homeContext(EASY_FIT_META_BRAND_ID);
+const ctx = homeContext(MARCA_UNO_META_BRAND_ID);
 
 describe('Opportunities tile', () => {
   it('keeps draft inspection in its sheet rather than linking to business controls', () => {
@@ -116,7 +116,7 @@ describe('Opportunities tile', () => {
   it('keeps the old Home touch-target rule: padded links in a column that keeps them apart', () => {
     portfoliosRead = {
       ...portfoliosRead,
-      brandPortfolios: [...EASY_FIT_PORTFOLIOS, ...PINK_ELEPHANT_PORTFOLIOS],
+      brandPortfolios: [...MARCA_UNO_PORTFOLIOS, ...MARCA_ROSA_PORTFOLIOS],
     };
     render(<OppsTile ctx={ctx} tile={tileOf('opps', 'l')} />);
     const list = screen.getByTestId('home-tile-opps-portfolios');
@@ -131,7 +131,7 @@ describe('Opportunities tile', () => {
 
   it("links to the Optimizer's decisions instead of a verb no write backs", () => {
     render(
-      <OppsTile ctx={homeContext(EASY_FIT_META_BRAND_ID, 'recommend')} tile={tileOf('opps')} />,
+      <OppsTile ctx={homeContext(MARCA_UNO_META_BRAND_ID, 'recommend')} tile={tileOf('opps')} />,
     );
     const review = screen.getByTestId('home-tile-opps-review');
     expect(review.getAttribute('href')).toBe('/scale?tab=performance&optimizerView=actions');
@@ -147,7 +147,7 @@ describe('Opportunities tile', () => {
   it('is ready at zero when the active portfolios have nothing waiting', () => {
     portfoliosRead = {
       ...portfoliosRead,
-      brandPortfolios: [EASY_FIT_PORTFOLIOS[0] as PortfolioListItem],
+      brandPortfolios: [MARCA_UNO_PORTFOLIOS[0] as PortfolioListItem],
     };
     render(<OppsTile ctx={ctx} tile={tileOf('opps')} />);
     expect(screen.getByTestId('home-tile-opps-headline').getAttribute('data-value')).toBe('0');
@@ -158,7 +158,7 @@ describe('Opportunities tile', () => {
     portfoliosRead = {
       ...portfoliosRead,
       brandPortfolios: [
-        portfolioWith(EASY_FIT_PORTFOLIOS[1] as PortfolioListItem, { status: 'archived' }),
+        portfolioWith(MARCA_UNO_PORTFOLIOS[1] as PortfolioListItem, { status: 'archived' }),
       ],
     };
     render(<OppsTile ctx={ctx} tile={tileOf('opps')} />);
@@ -196,7 +196,7 @@ describe('Opportunities expanded', () => {
     );
     const queue = await screen.findByTestId('optimizer-queue');
     expect(queue.getAttribute('data-portfolio')).toBe('0fd6f383-6a70-4ce1-baf8-c869bc5d4aec');
-    expect(queue.getAttribute('data-account')).toBe('521903353286118');
+    expect(queue.getAttribute('data-account')).toBe('700000000001009');
     // A Meta portfolio reads no Google or TikTok cards.
     expect(platformCardReads).toEqual([]);
   });
@@ -204,7 +204,7 @@ describe('Opportunities expanded', () => {
   it("reads a Google portfolio's cards, and only one portfolio's queue at a time", async () => {
     portfoliosRead = {
       ...portfoliosRead,
-      brandPortfolios: [...EASY_FIT_PORTFOLIOS, ...PINK_ELEPHANT_PORTFOLIOS],
+      brandPortfolios: [...MARCA_UNO_PORTFOLIOS, ...MARCA_ROSA_PORTFOLIOS],
     };
     render(<OppsTile ctx={ctx} tile={tileOf('opps', 'l')} />);
     fireEvent.click(screen.getByTestId('home-tile-opps-open'));
@@ -223,7 +223,7 @@ describe('Opportunities tile with the Backend read', () => {
     id: 'platform_signal:1',
     origin: 'account_read',
     detector: 'dead_tail',
-    adAccountId: '5251780631',
+    adAccountId: '7000001004',
     portfolioIds: [],
     label: 'Spending on nothing',
     basis: '"gimnasios" spent $275 MXN with no conversions.',

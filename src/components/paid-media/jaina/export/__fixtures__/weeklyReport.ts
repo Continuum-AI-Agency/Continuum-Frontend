@@ -108,8 +108,8 @@ const WEEKLY_REPORT_BLOCK = {
   fallback_from: null,
   weekly_report: {
     header: {
-      brand_name: 'Easy Fit',
-      ad_account_id: 'act_521903353286118',
+      brand_name: 'Marca Uno',
+      ad_account_id: 'act_700000000001009',
       timezone: 'America/Mexico_City',
       currency: 'MXN',
       period_a: PERIOD_A,
@@ -222,7 +222,7 @@ const WEEKLY_REPORT_BLOCK = {
         portfolio_id: 'pf_leads',
         what: 'Pause the lead ad set pulling the cost up.',
         where: {
-          entity_id: '120214001122330',
+          entity_id: '700000000001003',
           entity_name: 'SEDE 2 // LEADS // SEP',
           level: 'adset',
         },
@@ -243,7 +243,7 @@ const WEEKLY_REPORT_BLOCK = {
         recommendation_id: 'rec_02',
         portfolio_id: 'pf_messages',
         what: 'Raise the budget of the cheapest conversation ad set.',
-        where: { entity_id: '120214009988770', entity_name: 'MENSAJES // TODOS', level: 'adset' },
+        where: { entity_id: '700000000001005', entity_name: 'MENSAJES // TODOS', level: 'adset' },
         why: {
           text: 'It bought conversations at {rec2_cpc}.',
           figure_ids: ['rec2_cpc'],
@@ -262,7 +262,7 @@ const WEEKLY_REPORT_BLOCK = {
         portfolio_id: 'pf_messages',
         what: 'Refresh the creative on the tours ad.',
         where: {
-          entity_id: '120214005544332',
+          entity_id: '700000000001004',
           entity_name: 'Septiembre - Tours Programados',
           level: 'ad',
         },

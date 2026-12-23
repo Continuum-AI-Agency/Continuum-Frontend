@@ -13,7 +13,7 @@ let objectives: string[] = [];
 const portfolio = (objective: string, index: number) => ({
   id: `7a7a7a7a-0000-4000-8000-00000000000${index}`,
   name: `Google ${index}`,
-  ad_account_id: '5251780631',
+  ad_account_id: '7000001004',
   objective,
   level: 'campaign',
   mode: 'balanced',
@@ -33,8 +33,8 @@ const rpc = async (fn: string) => {
     data: [
       {
         platform: 'google_ads',
-        account_id: '5251780631',
-        name: 'Easy Fit G',
+        account_id: '7000001004',
+        name: 'Marca Uno G',
         status: null,
         currency: 'MXN',
       },

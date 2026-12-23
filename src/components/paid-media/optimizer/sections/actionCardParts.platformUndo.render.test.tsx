@@ -44,7 +44,7 @@ const row = (over: Record<string, unknown>) =>
     family: 'money',
     op: 'budget',
     portfolio_id: PORTFOLIO,
-    portfolio_name: 'Test — Google Ads (Easy Fit)',
+    portfolio_name: 'Test — Google Ads (Marca Uno)',
     entity_id: '20249528111',
     before: { minor: 80000 },
     after: { minor: 80100 },
@@ -58,7 +58,7 @@ function mount(value: unknown) {
   const ui = (next: unknown) => (
     <QueryClientProvider client={client}>
       <ActionRevertControl
-        brandId="6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64"
+        brandId="00000000-0000-4000-8000-0000000c1e01"
         currency="MXN"
         row={next as never}
       />

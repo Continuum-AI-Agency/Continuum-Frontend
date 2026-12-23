@@ -1,4 +1,4 @@
-/** Real saved Caliente rows -> text fields -> batch preflight -> review; never confirms. */
+/** Real saved MarcaVerde rows -> text fields -> batch preflight -> review; never confirms. */
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
@@ -7,15 +7,15 @@ import { chromium, type Locator, type Page } from 'playwright';
 import { mintSessionBundleForEmail, pinSessionBrand, revokeBenchSession } from './support/auth';
 import { createBenchRecorder } from './support/benchRecorder';
 
-const baseUrl = process.env.CALIENTE_TEXT_LIMIT_BASE_URL;
-const output = process.env.CALIENTE_TEXT_LIMIT_OUT;
+const baseUrl = process.env.ODDS_SHEET_TEXT_LIMIT_BASE_URL;
+const output = process.env.ODDS_SHEET_TEXT_LIMIT_OUT;
 const supabaseUrl = process.env.SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 assert(
   baseUrl && output && supabaseUrl && serviceKey,
   'Set the app URL, output path and production Supabase env',
 );
-const brandId = '86b2149a-3275-41b2-9d82-770d6854210d';
+const brandId = process.env.E2E_LIVE_BRAND_E ?? '00000000-0000-4000-8000-0000000c1e08';
 const setId = '27f643c3-fd5d-43d5-aacb-07525596ca0c';
 const names = ['FC Cajamarca vs. UTC', 'Alianza Atlético vs. Deportivo Garcilaso'];
 process.env.PLAYWRIGHT_BASE_URL = baseUrl;
@@ -40,7 +40,7 @@ const report: Record<string, unknown> = {
   setId,
   revision: saved.data.revision,
 };
-const rec = createBenchRecorder('forge:caliente:text-limits', [
+const rec = createBenchRecorder('forge:odds-sheet:text-limits', [
   'Real saved client rows and deployed batch preflight; render confirmation is not exercised.',
 ]);
 let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;

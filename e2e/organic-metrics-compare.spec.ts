@@ -3,8 +3,8 @@ import { mintSessionForEmail } from './support/auth';
 
 // Headless browser inspection of Organic Metrics → Compare.
 //
-// Target brand (default): La Chica de la IA under duane@continuumai.agency
-// (IG lachicadelaia + YouTube Michelle Shocron). Active brand is pinned via
+// Target brand (default): Creadora Demo under duane@continuumai.agency
+// (IG creadorademo + YouTube Persona Cinco). Active brand is pinned via
 // user_brand_preferences before the run when SUPABASE_SERVICE_ROLE_KEY is set.
 //
 // Prerequisites (see e2e/README.md):
@@ -20,7 +20,7 @@ import { mintSessionForEmail } from './support/auth';
 const SCREENSHOT_DIR = process.env.ORGANIC_METRICS_BENCH_SCREENSHOT_DIR;
 const OWNER_EMAIL = process.env.ORGANIC_METRICS_BENCH_EMAIL?.trim() || 'duane@continuumai.agency';
 const BRAND_ID =
-  process.env.ORGANIC_METRICS_BENCH_BRAND_ID?.trim() || '46f0deba-013f-4bd9-a70e-2526677a831d'; // La Chica de la IA
+  process.env.ORGANIC_METRICS_BENCH_BRAND_ID?.trim() || '00000000-0000-4000-8000-0000000c1e09'; // Creadora Demo
 const OWNER_USER_ID =
   process.env.ORGANIC_METRICS_BENCH_USER_ID?.trim() || 'bc29b6ab-8711-4a5e-9deb-a3182844b16c';
 
@@ -86,7 +86,7 @@ async function openMetricsCompare(page: Page) {
 }
 
 test.describe('organic metrics compare (headless)', () => {
-  test('La Chica de la IA — selector + Decompose/Blend/Both', async ({ browser }) => {
+  test('Creadora Demo — selector + Decompose/Blend/Both', async ({ browser }) => {
     await pinActiveBrand();
     const storageState = await mintSessionForEmail(OWNER_EMAIL);
     const context = await browser.newContext({ storageState });

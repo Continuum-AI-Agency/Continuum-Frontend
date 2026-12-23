@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
-  EASY_FIT_FLIGHT,
-  EASY_FIT_RUN,
+  MARCA_UNO_FLIGHT,
+  MARCA_UNO_RUN,
   FIXED_RUN,
   NO_FLIGHT,
   OCTOBER_FLIGHT,
@@ -12,8 +12,8 @@ import {
 import { PACING_MISSING, type PacingRunRead, pacingView } from './pacingModel';
 
 const ACCOUNTS = [
-  { id: 'act_521903353286118', name: 'Easy Fit', currency: 'MXN', platform: 'meta' as const },
-  { id: 'act_2870759213321514', name: 'Mensajes', currency: 'MXN', platform: 'meta' as const },
+  { id: 'act_700000000001009', name: 'Marca Uno', currency: 'MXN', platform: 'meta' as const },
+  { id: 'act_7000000000001023', name: 'Mensajes', currency: 'MXN', platform: 'meta' as const },
 ];
 
 function runs(entries: [string, PacingRunRead][]): Map<string, PacingRunRead> {
@@ -23,8 +23,8 @@ function runs(entries: [string, PacingRunRead][]): Map<string, PacingRunRead> {
 describe('pacingView', () => {
   it('reads spent against the plan and what the plan expected by the cycle it was read on', () => {
     const view = pacingView({
-      portfolios: { status: 'ready', rows: [EASY_FIT_FLIGHT, NO_FLIGHT] },
-      runs: runs([[EASY_FIT_FLIGHT.id, ready(EASY_FIT_RUN)]]),
+      portfolios: { status: 'ready', rows: [MARCA_UNO_FLIGHT, NO_FLIGHT] },
+      runs: runs([[MARCA_UNO_FLIGHT.id, ready(MARCA_UNO_RUN)]]),
       accounts: ACCOUNTS,
       today: '2026-11-03',
     });
@@ -56,16 +56,16 @@ describe('pacingView', () => {
   });
 
   it('keeps currencies apart and leads with the one most plans are in', () => {
-    const second = { ...EASY_FIT_FLIGHT, id: 'p-2', name: 'Second MXN', period_budget: 30_000 };
+    const second = { ...MARCA_UNO_FLIGHT, id: 'p-2', name: 'Second MXN', period_budget: 30_000 };
     const view = pacingView({
-      portfolios: { status: 'ready', rows: [USD_FLIGHT, EASY_FIT_FLIGHT, second] },
+      portfolios: { status: 'ready', rows: [USD_FLIGHT, MARCA_UNO_FLIGHT, second] },
       runs: runs([
         [USD_FLIGHT.id, ready(USD_RUN)],
-        [EASY_FIT_FLIGHT.id, ready(EASY_FIT_RUN)],
+        [MARCA_UNO_FLIGHT.id, ready(MARCA_UNO_RUN)],
         [
           'p-2',
           ready({
-            ...EASY_FIT_RUN,
+            ...MARCA_UNO_RUN,
             planVersion: '2026-11-01..2026-11-30@30000',
             periodBudget: 30_000,
             actualSpendToDate: 1000,
@@ -95,7 +95,7 @@ describe('pacingView', () => {
         [
           live.id,
           ready({
-            ...EASY_FIT_RUN,
+            ...MARCA_UNO_RUN,
             planVersion: '2026-11-01..2026-11-30@7064',
             periodBudget: 7064,
           }),
@@ -110,9 +110,9 @@ describe('pacingView', () => {
 
   it('expects nothing on day one: the gap has no percent', () => {
     const view = pacingView({
-      portfolios: { status: 'ready', rows: [EASY_FIT_FLIGHT] },
+      portfolios: { status: 'ready', rows: [MARCA_UNO_FLIGHT] },
       runs: runs([
-        [EASY_FIT_FLIGHT.id, ready({ ...EASY_FIT_RUN, dayIndex: 1, actualSpendToDate: 0 })],
+        [MARCA_UNO_FLIGHT.id, ready({ ...MARCA_UNO_RUN, dayIndex: 1, actualSpendToDate: 0 })],
       ]),
       accounts: ACCOUNTS,
       today: '2026-11-01',
@@ -131,8 +131,8 @@ describe('pacingView', () => {
       period_end: '2026-12-31',
     };
     const view = pacingView({
-      portfolios: { status: 'ready', rows: [EASY_FIT_FLIGHT, OCTOBER_FLIGHT, december] },
-      runs: runs([[EASY_FIT_FLIGHT.id, ready(EASY_FIT_RUN)]]),
+      portfolios: { status: 'ready', rows: [MARCA_UNO_FLIGHT, OCTOBER_FLIGHT, december] },
+      runs: runs([[MARCA_UNO_FLIGHT.id, ready(MARCA_UNO_RUN)]]),
       accounts: ACCOUNTS,
       today: '2026-11-03',
     });
@@ -157,12 +157,12 @@ describe('pacingView', () => {
   });
 
   it('never reads the flat fallback or a verdict about an earlier plan as spend', () => {
-    const rebased = { ...EASY_FIT_FLIGHT, period_budget: 80_000 };
+    const rebased = { ...MARCA_UNO_FLIGHT, period_budget: 80_000 };
     const view = pacingView({
-      portfolios: { status: 'ready', rows: [EASY_FIT_FLIGHT, { ...rebased, id: 'rebased' }] },
+      portfolios: { status: 'ready', rows: [MARCA_UNO_FLIGHT, { ...rebased, id: 'rebased' }] },
       runs: runs([
-        [EASY_FIT_FLIGHT.id, ready(FIXED_RUN)],
-        ['rebased', ready(EASY_FIT_RUN)],
+        [MARCA_UNO_FLIGHT.id, ready(FIXED_RUN)],
+        ['rebased', ready(MARCA_UNO_RUN)],
       ]),
       accounts: ACCOUNTS,
       today: '2026-11-03',
@@ -172,9 +172,9 @@ describe('pacingView', () => {
 
   it('shows the read flights when another flight is still unpaced', () => {
     const view = pacingView({
-      portfolios: { status: 'ready', rows: [EASY_FIT_FLIGHT, { ...USD_FLIGHT, currency: 'MXN' }] },
+      portfolios: { status: 'ready', rows: [MARCA_UNO_FLIGHT, { ...USD_FLIGHT, currency: 'MXN' }] },
       runs: runs([
-        [EASY_FIT_FLIGHT.id, ready(EASY_FIT_RUN)],
+        [MARCA_UNO_FLIGHT.id, ready(MARCA_UNO_RUN)],
         [USD_FLIGHT.id, ready(null)],
       ]),
       accounts: ACCOUNTS,
@@ -198,8 +198,8 @@ describe('pacingView', () => {
     ).toBe('loading');
     expect(
       pacingView({
-        portfolios: { status: 'ready', rows: [EASY_FIT_FLIGHT] },
-        runs: runs([[EASY_FIT_FLIGHT.id, { status: 'pending' }]]),
+        portfolios: { status: 'ready', rows: [MARCA_UNO_FLIGHT] },
+        runs: runs([[MARCA_UNO_FLIGHT.id, { status: 'pending' }]]),
         accounts: ACCOUNTS,
         today: '2026-11-03',
       }).state,
@@ -217,8 +217,8 @@ describe('pacingView', () => {
     ).toBe('error');
     expect(
       pacingView({
-        portfolios: { status: 'ready', rows: [EASY_FIT_FLIGHT] },
-        runs: runs([[EASY_FIT_FLIGHT.id, { status: 'error' }]]),
+        portfolios: { status: 'ready', rows: [MARCA_UNO_FLIGHT] },
+        runs: runs([[MARCA_UNO_FLIGHT.id, { status: 'error' }]]),
         accounts: ACCOUNTS,
         today: '2026-11-03',
       }).state,
@@ -227,8 +227,8 @@ describe('pacingView', () => {
 
   it('leaves archived portfolios out', () => {
     const view = pacingView({
-      portfolios: { status: 'ready', rows: [{ ...EASY_FIT_FLIGHT, status: 'archived' }] },
-      runs: runs([[EASY_FIT_FLIGHT.id, ready(EASY_FIT_RUN)]]),
+      portfolios: { status: 'ready', rows: [{ ...MARCA_UNO_FLIGHT, status: 'archived' }] },
+      runs: runs([[MARCA_UNO_FLIGHT.id, ready(MARCA_UNO_RUN)]]),
       accounts: ACCOUNTS,
       today: '2026-11-03',
     });
