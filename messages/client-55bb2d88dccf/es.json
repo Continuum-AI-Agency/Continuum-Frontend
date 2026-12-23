@@ -3380,13 +3380,6 @@
         "wait": "Espera a que termine y luego continúa."
       }
     },
-    "directionUxCanvasBrief": "Propón un creativo nuevo en el Canvas basado en {source}. Muéstrame el plan y su costo antes de ejecutar nada.",
-    "directionUxCreativeBrief": "Propón una versión nueva de “{target}” que use {source}. Conserva el original y muéstrame el plan y su costo antes de ejecutar nada.",
-    "directionUxCreativePostBrief": "Propón usar {source} como creativo de la publicación “{target}”. Conserva su cuenta, fecha y hora, y muéstrame el cambio antes de guardarlo.",
-    "directionUxMetricCreativeBrief": "Propón una versión nueva de “{target}” para mejorar {source}. Conserva el original, explica por qué ayudaría y muéstrame el plan y su costo antes de ejecutar nada.",
-    "directionUxMetricPostBrief": "Sugiere cómo cambiar la publicación “{target}” para mejorar {source}. Muéstrame el cambio antes de guardarlo.",
-    "directionUxPostBrief": "Sugiere cómo usar {source} en la publicación “{target}”. Muéstrame el cambio antes de guardarlo.",
-    "directionUxPostPostBrief": "Compara {source} con “{target}” y sugiere qué debería tomar “{target}”. Conserva su cuenta, fecha y hora, y muéstrame el cambio antes de guardarlo.",
     "hookRate": "Tasa de retención inicial",
     "metricEngagements": "Interacciones",
     "metricImpressions": "Impresiones",
