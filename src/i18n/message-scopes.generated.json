@@ -61,9 +61,6 @@
         "validationRequired",
         "validationUnknownFields",
         "validationUrl"
-      ],
-      "organic": [
-        "retention"
       ]
     },
     "app/[locale]/(post-auth)/admin/layout.tsx": {
@@ -82936,9 +82933,6 @@
         "resolve_comment_4ea5c8c9",
         "timeline_starts_at_3579fbaa",
         "value0_fps_starts_value1_value2_2c11bb3f"
-      ],
-      "organic": [
-        "retention"
       ],
       "public": [
         "liveHandoffSignedInAs",

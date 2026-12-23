@@ -12,7 +12,7 @@ import {
   verifyEmailCodeAction,
 } from '@/lib/auth/actions';
 import type { EmailCodeInput, MagicLinkInput, PasswordSignInInput } from '@/lib/auth/schemas';
-import { clearPersistedLive } from '@/lib/live/persist';
+import { clearPersistedLive } from '@/lib/live/persistStore';
 import { buildOAuthStartUrl } from '@/lib/oauth';
 import { openCenteredPopup, waitForPopupMessage } from '@/lib/popup';
 import { purgeStorageForLogout } from '@/lib/storage/brandScopedStorage';

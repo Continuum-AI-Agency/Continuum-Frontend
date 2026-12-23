@@ -28,8 +28,17 @@ import {
 } from '@continuum/contracts';
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { liveQueryKeys } from './cache';
-import { forgetAllLiveBrands } from './canvasHint';
 import { LIVE_CATALOG_INDEX_DATA } from './catalogIndex.generated';
+import type { LivePersistedEntry, LivePersistStore } from './persistStore';
+
+// The store itself lives apart, free of the contracts schemas: sign-out (useAuth, on /login) clears
+// it, and importing it from here put every Live schema in the login bundle.
+export {
+  clearPersistedLive,
+  type LivePersistedEntry,
+  type LivePersistStore,
+  livePersistStore,
+} from './persistStore';
 
 /** Entries older than this are dropped unread (TanStack's persister default). */
 export const LIVE_PERSIST_MAX_AGE_MS = 24 * 60 * 60_000;
@@ -37,21 +46,6 @@ export const LIVE_PERSIST_MAX_AGE_MS = 24 * 60 * 60_000;
 export const LIVE_PERSIST_WRITE_DELAY_MS = 1_000;
 /** Bump when what an entry holds changes shape outside the contracts schema. */
 const PERSIST_SCHEMA = 1;
-
-export type LivePersistedEntry = {
-  buster: string;
-  savedAt: number;
-  data: unknown;
-};
-
-/** The few calls the persister makes of its store (IndexedDB in the browser, a map in tests). */
-export type LivePersistStore = {
-  get(key: string): Promise<LivePersistedEntry | undefined>;
-  set(key: string, entry: LivePersistedEntry): Promise<void>;
-  delete(key: string): Promise<void>;
-  keys(): Promise<string[]>;
-  clear(): Promise<void>;
-};
 
 /** FNV-1a, 32 bits: a short, stable fingerprint of the slim catalog. */
 function fingerprint(text: string): string {
@@ -263,83 +257,4 @@ export async function dropPersistedLiveExcept(
   } catch {
     // Nothing kept to drop.
   }
-}
-
-// ---------------------------------------------------------------------------------------------
-// IndexedDB.
-
-const DB_NAME = 'continuum-live';
-const STORE_NAME = 'canvases';
-
-const NO_STORE: LivePersistStore = {
-  get: async () => undefined,
-  set: async () => undefined,
-  delete: async () => undefined,
-  keys: async () => [],
-  clear: async () => undefined,
-};
-
-function requestOf<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-let opening: Promise<IDBDatabase> | null = null;
-function openDatabase(): Promise<IDBDatabase> {
-  opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
-    request.onupgradeneeded = () => {
-      if (!request.result.objectStoreNames.contains(STORE_NAME)) {
-        request.result.createObjectStore(STORE_NAME);
-      }
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new Error('blocked'));
-  }).catch((error: unknown) => {
-    opening = null;
-    throw error;
-  });
-  return opening;
-}
-
-async function inStore<T>(
-  mode: IDBTransactionMode,
-  run: (store: IDBObjectStore) => IDBRequest<T>,
-): Promise<T> {
-  const db = await openDatabase();
-  return requestOf(run(db.transaction(STORE_NAME, mode).objectStore(STORE_NAME)));
-}
-
-const indexedDbStore: LivePersistStore = {
-  get: (key) =>
-    inStore('readonly', (store) => store.get(key) as IDBRequest<LivePersistedEntry | undefined>),
-  set: async (key, entry) => {
-    await inStore('readwrite', (store) => store.put(entry, key));
-  },
-  delete: async (key) => {
-    await inStore('readwrite', (store) => store.delete(key));
-  },
-  keys: async () =>
-    (await inStore('readonly', (store) => store.getAllKeys())).filter(
-      (key): key is string => typeof key === 'string',
-    ),
-  clear: async () => {
-    await inStore('readwrite', (store) => store.clear());
-  },
-};
-
-/** The browser's store, or one that keeps nothing where IndexedDB is missing. */
-export function livePersistStore(): LivePersistStore {
-  return typeof indexedDB === 'undefined' ? NO_STORE : indexedDbStore;
-}
-
-/** Sign-out or a lost session: nothing of any brand stays in this browser. */
-export function clearPersistedLive(): void {
-  forgetAllLiveBrands();
-  void livePersistStore()
-    .clear()
-    .catch(() => undefined);
 }
