@@ -2,10 +2,5 @@
 import { createIcon } from '../createIcon';
 
 export const WifiLow = /* @__PURE__ */ createIcon('wifi-low', [
-  [
-    'path',
-    {
-      d: 'M12 20H12.01M8.5 16.4288C9.43464 15.5127 10.6912 14.9995 12 14.9995C13.3088 14.9995 14.5654 15.5127 15.5 16.4288',
-    },
-  ],
+  ['path', { d: 'M12 20h.01M8.5 16.429a5 5 0 0 1 7 0' }],
 ]);

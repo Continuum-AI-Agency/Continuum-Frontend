@@ -2,5 +2,5 @@
 import { createIcon } from '../createIcon';
 
 export const TrendingUp = /* @__PURE__ */ createIcon('trending-up', [
-  ['path', { d: 'M22 13V7H16M22 7L13.5 15.5L8.5 10.5L2 17' }],
+  ['path', { d: 'M22 13V7h-6m6 0-8.5 8.5-5-5L2 17' }],
 ]);

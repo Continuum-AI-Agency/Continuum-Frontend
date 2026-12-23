@@ -2,10 +2,5 @@
 import { createIcon } from '../createIcon';
 
 export const ChartLine = /* @__PURE__ */ createIcon('chart-line', [
-  [
-    'path',
-    {
-      d: 'M3 3V19C3 19.5304 3.21071 20.0391 3.58579 20.4142C3.96086 20.7893 4.46957 21 5 21H21M19 9L14 14L10 10L7 13',
-    },
-  ],
+  ['path', { d: 'M3 3v16a2 2 0 0 0 2 2h16M19 9l-5 5-4-4-3 3' }],
 ]);

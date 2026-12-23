@@ -2,5 +2,5 @@
 import { createIcon } from '../createIcon';
 
 export const Code = /* @__PURE__ */ createIcon('code', [
-  ['path', { d: 'M16 18L22 12L16 6M8 6L2 12L8 18' }],
+  ['path', { d: 'm16 18 6-6-6-6M8 6l-6 6 6 6' }],
 ]);

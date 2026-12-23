@@ -2,5 +2,5 @@
 import { createIcon } from '../createIcon';
 
 export const SlidersVertical = /* @__PURE__ */ createIcon('sliders-vertical', [
-  ['path', { d: 'M10 8H14M12 21V12M12 8V3M17 16H21M19 12V3M19 21V16M3 14H7M5 10V3M5 21V14' }],
+  ['path', { d: 'M10 8h4m-2 13v-9m0-4V3m5 13h4m-2-4V3m0 18v-5M3 14h4m-2-4V3m0 18v-7' }],
 ]);

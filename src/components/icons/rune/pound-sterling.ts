@@ -2,5 +2,5 @@
 import { createIcon } from '../createIcon';
 
 export const PoundSterling = /* @__PURE__ */ createIcon('pound-sterling', [
-  ['path', { d: 'M18 7.00024C18 1.66724 10 1.66724 10 7.00024V21M6 21H18M6 13H16' }],
+  ['path', { d: 'M18 7c0-5.333-8-5.333-8 0v14m-4 0h12M6 13h10' }],
 ]);

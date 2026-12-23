@@ -2,10 +2,5 @@
 import { createIcon } from '../createIcon';
 
 export const CornerDownRight = /* @__PURE__ */ createIcon('corner-down-right', [
-  [
-    'path',
-    {
-      d: 'M15 20L20 15L15 10M20 15H8C6.93913 15 5.92172 14.5786 5.17157 13.8284C4.42143 13.0783 4 12.0609 4 11V4',
-    },
-  ],
+  ['path', { d: 'm15 20 5-5-5-5m5 5H8a4 4 0 0 1-4-4V4' }],
 ]);

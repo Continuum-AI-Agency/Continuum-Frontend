@@ -2,10 +2,5 @@
 import { createIcon } from '../createIcon';
 
 export const ChartBar = /* @__PURE__ */ createIcon('chart-bar', [
-  [
-    'path',
-    {
-      d: 'M3 3V19C3 19.5304 3.21071 20.0391 3.58579 20.4142C3.96086 20.7893 4.46957 21 5 21H21M7 16H15M7 11H19M7 6H10',
-    },
-  ],
+  ['path', { d: 'M3 3v16a2 2 0 0 0 2 2h16M7 16h8m-8-5h12M7 6h3' }],
 ]);

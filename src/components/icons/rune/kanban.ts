@@ -2,5 +2,5 @@
 import { createIcon } from '../createIcon';
 
 export const Kanban = /* @__PURE__ */ createIcon('kanban', [
-  ['path', { d: 'M5 3V17M12 3V11M19 3V21' }],
+  ['path', { d: 'M5 3v14m7-14v8m7-8v18' }],
 ]);

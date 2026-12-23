@@ -2,5 +2,5 @@
 import { createIcon } from '../createIcon';
 
 export const ChevronLeft = /* @__PURE__ */ createIcon('chevron-left', [
-  ['path', { d: 'M15 18L9 12L15 6' }],
+  ['path', { d: 'm15 18-6-6 6-6' }],
 ]);

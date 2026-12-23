@@ -2,5 +2,5 @@
 import { createIcon } from '../createIcon';
 
 export const ListFilter = /* @__PURE__ */ createIcon('list-filter', [
-  ['path', { d: 'M2 5H22M6 12H18M9 19H15' }],
+  ['path', { d: 'M2 5h20M6 12h12m-9 7h6' }],
 ]);

@@ -2,11 +2,11 @@
 import { createIcon } from '../createIcon';
 
 export const BookBookmark = /* @__PURE__ */ createIcon('book-bookmark', [
-  ['path', { d: 'M10 2V10L13 7L16 10V2' }],
+  ['path', { d: 'M10 2v8l3-3 3 3V2' }],
   [
     'path',
     {
-      d: 'M4 19.5V4.5C4 3.11929 5.11929 2 6.5 2H19V22H6.5C5.11929 22 4 20.8807 4 19.5ZM4 19.5C4 18.1193 5.11929 17 6.5 17H19',
+      d: 'M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19v20H6.5A2.5 2.5 0 0 1 4 19.5Zm0 0A2.5 2.5 0 0 1 6.5 17H19',
     },
   ],
 ]);

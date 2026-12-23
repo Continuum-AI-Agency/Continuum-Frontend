@@ -2,5 +2,5 @@
 import { createIcon } from '../createIcon';
 
 export const Terminal = /* @__PURE__ */ createIcon('terminal', [
-  ['path', { d: 'M12 19H20M4 17L10 11L4 5' }],
+  ['path', { d: 'M12 19h8M4 17l6-6-6-6' }],
 ]);

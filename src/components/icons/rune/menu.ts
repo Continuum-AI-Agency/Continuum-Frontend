@@ -2,5 +2,5 @@
 import { createIcon } from '../createIcon';
 
 export const Menu = /* @__PURE__ */ createIcon('menu', [
-  ['path', { d: 'M4 5H20M4 12H20M4 19H20' }],
+  ['path', { d: 'M4 5h16M4 12h16M4 19h16' }],
 ]);

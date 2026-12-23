@@ -2,10 +2,5 @@
 import { createIcon } from '../createIcon';
 
 export const GitCommitHorizontal = /* @__PURE__ */ createIcon('git-commit-horizontal', [
-  [
-    'path',
-    {
-      d: 'M15 12C15 13.6569 13.6569 15 12 15C10.3431 15 9 13.6569 9 12M15 12C15 10.3431 13.6569 9 12 9C10.3431 9 9 10.3431 9 12M15 12H21M9 12H3',
-    },
-  ],
+  ['path', { d: 'M15 12a3 3 0 1 1-6 0m6 0a3 3 0 1 0-6 0m6 0h6M9 12H3' }],
 ]);

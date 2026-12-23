@@ -2,5 +2,5 @@
 import { createIcon } from '../createIcon';
 
 export const ArrowUpDown = /* @__PURE__ */ createIcon('arrow-up-down', [
-  ['path', { d: 'M13 16L17 20L21 16M17 20V4M11 8L7 4L3 8M7 4V20' }],
+  ['path', { d: 'm13 16 4 4 4-4m-4 4V4m-6 4L7 4 3 8m4-4v16' }],
 ]);

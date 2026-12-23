@@ -13,6 +13,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { optimize } from 'svgo';
 
 const require = createRequire(path.join(process.cwd(), 'package.json'));
 // The package exports no ./package.json, so it is found through its main entry (dist/index.js).
@@ -99,8 +100,23 @@ function simplify(nodes, viewBox) {
   });
 }
 
+// Rune ships Figma's export: absolute cubic curves to five decimals, about three times the bytes of
+// the same outline as arcs and relative commands. Every route pays for the glyphs it renders, so
+// the path data is minified here. The stroke attributes tell svgo to keep zero-length dots.
+const PATH_PRECISION = 3;
+function minifyPath(d) {
+  const { data } = optimize(
+    `<svg xmlns="http://www.w3.org/2000/svg"><path stroke="#000" stroke-linecap="round" d="${d}"/></svg>`,
+    { plugins: [{ name: 'convertPathData', params: { floatPrecision: PATH_PRECISION } }] },
+  );
+  const minified = data.match(/ d="([^"]*)"/)?.[1];
+  if (!minified) throw new Error(`svgo dropped the path ${d}`);
+  return minified;
+}
+
 function liftRootStroke(node, insideDefs = false) {
   const attrs = { ...node.attrs };
+  if (attrs.d) attrs.d = minifyPath(attrs.d);
   if (SHAPES.has(node.tag) && !insideDefs) {
     for (const [key, rootValue] of Object.entries(ROOT_STROKE)) {
       if (attrs[key] === rootValue) delete attrs[key];

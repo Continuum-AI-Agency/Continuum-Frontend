@@ -2,8 +2,5 @@
 import { createIcon } from '../createIcon';
 
 export const UnfoldVertical = /* @__PURE__ */ createIcon('unfold-vertical', [
-  [
-    'path',
-    { d: 'M12 22V16M9 19L12 22L15 19M12 8V2M9 5L12 2L15 5M4 12H2M10 12H8M16 12H14M22 12H20' },
-  ],
+  ['path', { d: 'M12 22v-6m-3 3 3 3 3-3M12 8V2M9 5l3-3 3 3M4 12H2m8 0H8m8 0h-2m8 0h-2' }],
 ]);

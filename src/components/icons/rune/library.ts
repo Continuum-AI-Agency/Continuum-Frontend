@@ -14,7 +14,7 @@ export const Library = /* @__PURE__ */ createIcon('library', [
       strokeLinejoin: 'miter',
     },
   ],
-  ['path', { d: 'M2.75 7.25H4.75M2.75 16.75H4.75', strokeLinejoin: 'miter' }],
+  ['path', { d: 'M2.75 7.25h2m-2 9.5h2', strokeLinejoin: 'miter' }],
   [
     'rect',
     {
@@ -27,7 +27,7 @@ export const Library = /* @__PURE__ */ createIcon('library', [
       strokeLinejoin: 'miter',
     },
   ],
-  ['path', { d: 'M9.25 7.25H11.25M9.25 16.75H11.25', strokeLinejoin: 'miter' }],
+  ['path', { d: 'M9.25 7.25h2m-2 9.5h2', strokeLinejoin: 'miter' }],
   [
     'g',
     { transform: 'rotate(-10 17.96 12)' },
@@ -44,7 +44,7 @@ export const Library = /* @__PURE__ */ createIcon('library', [
           strokeLinejoin: 'miter',
         },
       ],
-      ['path', { d: 'M16.96 7.25H18.96M16.96 16.75H18.96', strokeLinejoin: 'miter' }],
+      ['path', { d: 'M16.96 7.25h2m-2 9.5h2', strokeLinejoin: 'miter' }],
     ],
   ],
 ]);

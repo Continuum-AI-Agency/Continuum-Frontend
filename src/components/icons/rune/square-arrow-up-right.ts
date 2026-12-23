@@ -5,7 +5,7 @@ export const SquareArrowUpRight = /* @__PURE__ */ createIcon('square-arrow-up-ri
   [
     'path',
     {
-      d: 'M16 16V8H8M16 8L8 16M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3Z',
+      d: 'M16 16V8H8m8 0-8 8M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z',
     },
   ],
 ]);

@@ -2,5 +2,5 @@
 import { createIcon } from '../createIcon';
 
 export const Move = /* @__PURE__ */ createIcon('move', [
-  ['path', { d: 'M12 2V22M15 5L12 2L9 5M9 19L12 22L15 19M19 15L22 12L19 9M22 12H2M5 15L2 12L5 9' }],
+  ['path', { d: 'M12 2v20m3-17-3-3-3 3m0 14 3 3 3-3m4-4 3-3-3-3m3 3H2m3 3-3-3 3-3' }],
 ]);
