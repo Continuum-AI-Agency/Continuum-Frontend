@@ -39,6 +39,8 @@ import {
   type Frame,
 } from '../../utils/layers/frameModel';
 import { type AlignEdge, BLEND_MODES, type LayerMove } from '../../utils/layers/layerOps';
+import { LayerDetailControls } from './LayerDetailControls';
+import { LayerToneControls } from './LayerToneControls';
 
 // The frame Select stores "WxH" but its menu shows the preset names — give the trigger
 // the same names (D-06). A custom size falls back to its raw "WxH", which is honest.
@@ -381,6 +383,14 @@ function LayerInspectorImpl({
               </Button>
             </div>
           </section>
+
+          <LayerToneControls layer={layer} onChange={onLayerChange} onCommit={onLayerCommit} />
+          <LayerDetailControls
+            key={layer.id}
+            layer={layer}
+            onChange={onLayerChange}
+            onCommit={onLayerCommit}
+          />
 
           <section className="flex flex-col gap-2">
             <h3 className="text-3xs font-medium uppercase tracking-wide text-muted-foreground">

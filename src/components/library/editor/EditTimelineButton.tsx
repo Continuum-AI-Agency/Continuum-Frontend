@@ -8,6 +8,7 @@ import { editorCommandBatchSchema, type MediaAsset } from '@continuum/contracts'
 import { Loader2, Plus, Scissors } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useState } from 'react';
+import { EditPhotoButton } from '@/components/photo-studio/EditPhotoButton';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
@@ -166,6 +167,7 @@ export function EditTimelineButton({ brandId, asset, onAssetChanged }: EditTimel
 
   return (
     <>
+      <EditPhotoButton brandId={brandId} asset={asset} />
       <Button
         type="button"
         variant="outline"

@@ -39,6 +39,8 @@ export type TimelineWorkerItem = {
   itemId: string;
   kind: 'video' | 'image';
   blob: Blob;
+  /** Authored output start, on every item or on none; see TimelineRenderItem. */
+  startSec?: number;
   trimStartSec?: number;
   trimEndSec?: number;
   durationSec?: number;

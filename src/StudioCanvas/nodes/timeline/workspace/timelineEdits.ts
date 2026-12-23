@@ -1,12 +1,15 @@
 // The Edit-mode timeline's edits as pure functions: project in, command drafts out.
 //
-// The main video track is MAGNETIC. The compositor (executors/timelineEditor.ts, the
-// same code Render runs as timeline-editor.js) renders the lowest-order enabled video
-// track as a canonical sequence — clips packed end to end from zero — and every other
-// video track as a free layer above it; it also requires the project to end where that
-// sequence ends. So every edit that touches the main track re-packs it (a delete there
-// is always a ripple), and `finalizeEdit` trims whatever would hang past its end.
-// Anything else would commit a revision that cannot export.
+// The main video track (the lowest enabled one) is the picture sequence; every other lane is
+// a free layer over it. Two modes decide what an edit on the main track does to its neighbours:
+//
+// - magnetic: clips close up behind the edit and the other lanes follow the picture. A gap
+//   someone authored in free mode keeps its length and its place in the sequence.
+// - free: only the clips being edited change. They land at their authored time, or in the
+//   nearest slot that holds them, and leave a gap where they were.
+//
+// Either way main-track clips never overlap except across a transition, joined pairs meet
+// exactly, and a locked clip never moves: `primarySegments` and the reducer require it.
 
 import {
   applyEditorCommandBatch,
@@ -22,23 +25,31 @@ import {
 } from '@continuum/contracts';
 import {
   type EditorCommandDraft,
+  joinOverlapSec,
   MIN_ASSEMBLY_CLIP_SEC,
-  moveCommands,
   orderedVideoClips,
+  positionedVideoClips,
 } from '../editorProjectV2AssemblyModel';
 
+/** Whether an edit on the main track closes up behind itself or leaves every other clip alone. */
+export type TimelineMode = 'magnetic' | 'free';
 export type TimelineEdit = { label: string; forward: EditorCommandDraft[] };
 /**
  * An edit, or how to build one. Builders run when the edit is applied, against the project
  * the previous edit left — an edit computed from what the page showed a moment ago would
- * silently undo whatever landed in between.
+ * silently undo whatever landed in between. The workspace passes the timeline mode too.
  */
-export type EditBuild = TimelineEdit | null | ((current: EditorProjectV2) => TimelineEdit | null);
+export type EditBuild =
+  | TimelineEdit
+  | null
+  | ((current: EditorProjectV2, mode?: TimelineMode) => TimelineEdit | null);
 export type ClipRef = { track: EditorTrack; clip: EditorClip };
 type VideoTrack = Extract<EditorTrack, { kind: 'video' }>;
 export type LaneKind = 'video' | 'overlay' | 'text' | 'caption' | 'audio' | 'nested_sequence';
 
 const EPSILON = 0.001;
+/** Below this two times are the same number; the reducer's own tolerance is EPSILON. */
+const FLOAT_NOISE = 1e-9;
 const DEFAULT_STILL_SEC = 3;
 const LANE_ORDER: Record<LaneKind, number> = {
   nested_sequence: 0,
@@ -74,6 +85,8 @@ const onFrame = (project: EditorProjectV2, sec: number): number => {
   const fps = project.frameRate.numerator / project.frameRate.denominator;
   return Math.round(sec * fps) / fps;
 };
+const halfFrame = (project: EditorProjectV2): number =>
+  project.frameRate.denominator / project.frameRate.numerator / 2 + FLOAT_NOISE;
 const newId = (): string => crypto.randomUUID();
 
 /**
@@ -139,67 +152,174 @@ export function simulate(
   } as Parameters<typeof applyEditorCommandBatch>[1]);
 }
 
-/**
- * Re-pack the main track in `order`. Transitions whose clips stop being neighbours are
- * dropped first — the reducer refuses a transition between clips that are not adjacent.
- */
-function repackMain(
-  transitions: EditorProjectV2['transitions'],
+const spanOf = (clip: EditorClip): Span => ({
+  startSec: clip.timelineStartSec,
+  endSec: clipEnd(clip),
+});
+
+const removeTransitionDraft = (transitionId: string): EditorCommandDraft => ({
+  commandType: 'remove_transition',
+  transitionId,
+});
+
+/** Moves for the clips whose start changes. Refuses the whole edit when a locked one would. */
+function startMoves(
   trackId: string,
-  order: EditorVideoClip[],
-) {
-  const position = new Map(order.map((clip, index) => [clip.id, index] as const));
-  const [stale, kept] = transitions.reduce<
-    [EditorProjectV2['transitions'], EditorProjectV2['transitions']]
-  >(
-    ([drop, keep], transition) => {
-      const from = position.get(transition.fromClipId);
-      const to = position.get(transition.toClipId);
-      const adjacent =
-        transition.trackId === trackId && from !== undefined && to !== undefined && to === from + 1;
-      return adjacent || transition.trackId !== trackId
-        ? [drop, [...keep, transition]]
-        : [[...drop, transition], keep];
-    },
-    [[], []],
-  );
-  return [
-    ...stale.map((transition) => ({
-      commandType: 'remove_transition' as const,
-      transitionId: transition.id,
-    })),
-    ...moveCommands(trackId, order, kept),
-  ] satisfies EditorCommandDraft[];
+  clips: readonly EditorVideoClip[],
+  starts: readonly number[],
+): EditorCommandDraft[] {
+  return clips.flatMap((clip, index): EditorCommandDraft[] => {
+    const timelineStartSec = starts[index];
+    const shift = Math.abs(timelineStartSec - clip.timelineStartSec);
+    if (shift <= (clip.locked ? EPSILON : FLOAT_NOISE)) return [];
+    if (clip.locked) {
+      throw new Error(`"${clip.name ?? clip.id}" is locked and this edit would move it.`);
+    }
+    return [
+      {
+        commandType: 'move_clip',
+        clipId: clip.id,
+        fromTrackId: trackId,
+        toTrackId: trackId,
+        timelineStartSec,
+      },
+    ];
+  });
 }
 
-/** Clips on the non-main lanes may not hang past the main sequence: export refuses it. */
-export function finalizeEdit(project: EditorProjectV2, edit: TimelineEdit): TimelineEdit {
-  const next = simulate(project, edit.forward);
-  const main = mainVideoTrack(next);
-  const end = mainEndSec(next);
-  if (!main || end <= 0) return edit;
-  const fit: EditorCommandDraft[] = next.tracks
-    .filter((track) => track.id !== main.id && isLaneKind(track.kind))
-    .flatMap((track) =>
-      track.clips.flatMap((clip): EditorCommandDraft[] => {
-        if (clipEnd(clip) <= end + EPSILON) return [];
-        if (clip.timelineStartSec >= end - MIN_ASSEMBLY_CLIP_SEC) {
-          return [{ commandType: 'remove_clip', trackId: track.id, clipId: clip.id }];
-        }
-        return [
-          {
-            commandType: 'trim_clip',
-            trackId: track.id,
-            clipId: clip.id,
-            durationSec: end - clip.timelineStartSec,
-          },
-        ];
-      }),
+/** The empty time in front of each main-track clip, as authored. */
+function authoredGaps(project: EditorProjectV2): Map<string, number> {
+  const gaps = new Map<string, number>();
+  let endSec = 0;
+  let previousId: string | undefined;
+  for (const clip of orderedVideoClips(mainVideoTrack(project))) {
+    const gapSec =
+      clip.timelineStartSec -
+      (endSec - (joinOverlapSec(project.transitions, previousId, clip.id) ?? 0));
+    gaps.set(clip.id, gapSec > EPSILON ? gapSec : 0);
+    endSec = clipEnd(clip);
+    previousId = clip.id;
+  }
+  return gaps;
+}
+
+export const mainHasGap = (project: EditorProjectV2): boolean =>
+  [...authoredGaps(project).values()].some((gapSec) => gapSec > 0);
+
+/**
+ * Close the main track up in `order`, each clip carrying the start it has now. Authored gaps
+ * keep their place in the sequence: a clip that leaves hands its leading gap to the next one,
+ * and one that arrives (`placedId`) sits against the clip before it. Transitions whose clips
+ * stop being neighbours are dropped first — the reducer refuses a transition between clips
+ * that are not adjacent.
+ */
+function repackMain(
+  project: EditorProjectV2,
+  trackId: string,
+  order: EditorVideoClip[],
+  {
+    transitions = project.transitions,
+    placedId,
+  }: { transitions?: EditorProjectV2['transitions']; placedId?: string } = {},
+): EditorCommandDraft[] {
+  const position = new Map(order.map((clip, index) => [clip.id, index] as const));
+  const isStale = (transition: EditorProjectV2['transitions'][number]) => {
+    if (transition.trackId !== trackId) return false;
+    const from = position.get(transition.fromClipId);
+    return from === undefined || position.get(transition.toClipId) !== from + 1;
+  };
+  const kept = transitions.filter((transition) => !isStale(transition));
+
+  const authored = authoredGaps(project);
+  const sameOrder =
+    authored.size === order.length &&
+    [...authored.keys()].every((id, index) => order[index].id === id);
+  const gaps = new Map<string, number>();
+  let carriedSec = 0;
+  for (const [id, gapSec] of authored) {
+    carriedSec += gapSec;
+    if (!position.has(id) || (id === placedId && !sameOrder)) continue;
+    gaps.set(id, carriedSec);
+    carriedSec = 0;
+  }
+  let gapSoFar = 0;
+  const starts = positionedVideoClips(order, kept).map((clip) => {
+    gapSoFar += gaps.get(clip.id) ?? 0;
+    return clip.timelineStartSec + gapSoFar;
+  });
+  return [
+    ...transitions.filter(isStale).map((transition) => removeTransitionDraft(transition.id)),
+    ...startMoves(trackId, order, starts),
+  ];
+}
+
+/**
+ * The shift nearest `desiredSec` that drops `members`, moved as one unit, clear of every
+ * obstacle and no earlier than `floorSec`. Within half a frame of an edge it lands on the
+ * edge, so clips that look joined are joined.
+ */
+function nearestFreeShift(
+  project: EditorProjectV2,
+  members: readonly Span[],
+  obstacles: readonly Span[],
+  desiredSec: number,
+  floorSec: number,
+): number {
+  const unit = mergeSpeech([...members], 0);
+  const taken = mergeSpeech([...obstacles], 0);
+  const fits = (shift: number) =>
+    shift >= floorSec - FLOAT_NOISE &&
+    unit.every((member) =>
+      taken.every(
+        (span) =>
+          member.startSec + shift >= span.endSec - EPSILON ||
+          member.endSec + shift <= span.startSec + EPSILON,
+      ),
     );
-  if (fit.length === 0) return edit;
-  const forward = [...edit.forward, ...fit];
-  simulate(project, forward);
-  return { ...edit, forward };
+  const contact = [
+    floorSec,
+    ...unit.flatMap((member) =>
+      taken.flatMap((span) => [span.endSec - member.startSec, span.startSec - member.endSec]),
+    ),
+  ]
+    .toSorted((left, right) => Math.abs(left - desiredSec) - Math.abs(right - desiredSec))
+    .find(fits);
+  // Past the last obstacle there is always room, so `contact` exists.
+  if (contact === undefined) return Math.max(floorSec, desiredSec);
+  if (Math.abs(contact - desiredSec) <= halfFrame(project)) return contact;
+  return fits(desiredSec) ? desiredSec : contact;
+}
+
+/** Where a clip dropped at `atSec` on the main track lands in free mode. */
+function freeMainStart(
+  project: EditorProjectV2,
+  main: VideoTrack | undefined,
+  atSec: number,
+  durationSec: number,
+  excludeId?: string,
+): number {
+  const obstacles = (main?.clips ?? []).filter((clip) => clip.id !== excludeId).map(spanOf);
+  return nearestFreeShift(project, [{ startSec: 0, endSec: durationSec }], obstacles, atSec, 0);
+}
+
+/** Transitions that join a clip that is moving to one that is not: they part, so they go. */
+const partedTransitions = (
+  project: EditorProjectV2,
+  movingIds: ReadonlySet<string>,
+): EditorCommandDraft[] =>
+  project.transitions
+    .filter(
+      (transition) => movingIds.has(transition.fromClipId) !== movingIds.has(transition.toClipId),
+    )
+    .map((transition) => removeTransitionDraft(transition.id));
+
+/**
+ * The last check before an edit is sent: the reducer accepts it whole. Other lanes keep their
+ * authored length even past the picture; the export holds the background under them.
+ */
+export function finalizeEdit(project: EditorProjectV2, edit: TimelineEdit): TimelineEdit {
+  simulate(project, edit.forward);
+  return edit;
 }
 
 type Span = { startSec: number; endSec: number };
@@ -225,7 +345,7 @@ function followMainTrack(
     track.id === main?.id || track.locked || !isLaneKind(track.kind)
       ? []
       : track.clips.flatMap((clip): EditorCommandDraft[] => {
-          if (skip.has(clip.id)) return [];
+          if (skip.has(clip.id) || clip.locked) return [];
           const at = clip.timelineStartSec;
           const shifted =
             at -
@@ -372,7 +492,7 @@ function clipForAsset(
   } satisfies EditorVideoClip;
 }
 
-/** Where a clip dropped at `atSec` goes in the packed main sequence. */
+/** Where a clip dropped at `atSec` goes in the magnetic main sequence. */
 function mainInsertIndex(clips: readonly EditorVideoClip[], atSec: number): number {
   const index = clips.findIndex((clip) => atSec < clip.timelineStartSec + clip.durationSec / 2);
   return index < 0 ? clips.length : index;
@@ -380,19 +500,21 @@ function mainInsertIndex(clips: readonly EditorVideoClip[], atSec: number): numb
 
 /**
  * Place an asset at a time. `trackId` is the lane it was dropped on; a lane of the wrong
- * kind (a still dropped on V1) falls back to the first lane that can hold it.
+ * kind (a still dropped on V1) falls back to the first lane that can hold it. In free mode it
+ * starts where it was dropped, or in the nearest slot on the main track that holds it.
  */
 export function placeAssetEdit(
   project: EditorProjectV2,
   asset: VideoEditorPoolAsset,
   input: { atSec: number; trackId?: string; durationSec?: number },
+  mode: TimelineMode = 'magnetic',
 ): TimelineEdit {
   const kind = laneKindForAsset(asset);
   const durationSec = Math.max(
     MIN_ASSEMBLY_CLIP_SEC,
     input.durationSec ?? asset.durationSec ?? DEFAULT_STILL_SEC,
   );
-  const atSec = Math.max(0, input.atSec);
+  const atSec = Math.max(0, mode === 'free' ? onFrame(project, input.atSec) : input.atSec);
   const dropped = project.tracks.find((track) => track.id === input.trackId);
   const main = mainVideoTrack(project);
   const target =
@@ -408,14 +530,20 @@ export function placeAssetEdit(
     forward.push(add);
     trackId = (add as Extract<EditorCommandDraft, { commandType: 'add_track' }>).track.id;
   }
-  const clip = clipForAsset(asset, atSec, durationSec);
+  const onMain = kind === 'video' && (!target || target.id === main?.id);
+  const startSec =
+    onMain && mode === 'free' ? freeMainStart(project, main, atSec, durationSec) : atSec;
+  const clip = clipForAsset(asset, startSec, durationSec);
   const label = `Add ${asset.title}`;
-  if (kind === 'video' && (!target || target.id === main?.id)) {
+  if (onMain && mode === 'magnetic') {
     const current = orderedVideoClips(main);
     const order = [...current];
     order.splice(mainInsertIndex(current, atSec), 0, clip as EditorVideoClip);
     forward.push({ commandType: 'upsert_clip', trackId, clip });
-    return { label, forward: [...forward, ...repackMain(project.transitions, trackId, order)] };
+    return {
+      label,
+      forward: [...forward, ...repackMain(project, trackId, order, { placedId: clip.id })],
+    };
   }
   forward.push({ commandType: 'upsert_clip', trackId, clip });
   return { label, forward };
@@ -447,103 +575,165 @@ export function canvasStartingCut(
 // ── Moving ────────────────────────────────────────────────────────────────────────────
 
 /**
- * Move one clip to `startSec` on `toTrackId` — the lane-crossing drag. Onto or within the
- * main track the drop time picks a slot and the sequence re-packs; elsewhere it is free.
+ * Move one clip to `startSec` on `toTrackId` — the lane-crossing drag. Magnetic: onto or
+ * within the main track the drop time picks a slot and the sequence closes up. Free: the clip
+ * starts at the drop time, or in the nearest slot that holds it, and nothing else moves.
  */
 export function moveClipEdit(
   project: EditorProjectV2,
   clipId: string,
   toTrackId: string,
   startSec: number,
+  mode: TimelineMode = 'magnetic',
 ): TimelineEdit | null {
   const found = findClip(project, clipId);
   const target = project.tracks.find((track) => track.id === toTrackId);
-  if (!found || !target || target.kind !== found.clip.kind || target.locked || found.track.locked) {
+  if (
+    !found ||
+    !target ||
+    target.kind !== found.clip.kind ||
+    target.locked ||
+    found.track.locked ||
+    found.clip.locked
+  ) {
     return null;
   }
+  const label = 'Move clip';
   const main = mainVideoTrack(project);
   const at = Math.max(0, onFrame(project, startSec));
-  const forward: EditorCommandDraft[] = [];
   const fromMain = found.track.id === main?.id;
   const toMain = target.id === main?.id;
-  if (!fromMain && !toMain) {
-    return {
-      label: 'Move clip',
-      forward: [
-        {
-          commandType: 'move_clip',
-          clipId,
-          fromTrackId: found.track.id,
-          toTrackId,
-          timelineStartSec: at,
-        },
-      ],
-    };
-  }
-  if (found.track.id !== toTrackId) {
-    forward.push({
-      commandType: 'move_clip',
-      clipId,
-      fromTrackId: found.track.id,
-      toTrackId,
-      timelineStartSec: at,
-    });
+  const changesLane = found.track.id !== toTrackId;
+  const moveTo = (timelineStartSec: number): EditorCommandDraft => ({
+    commandType: 'move_clip',
+    clipId,
+    fromTrackId: found.track.id,
+    toTrackId,
+    timelineStartSec,
+  });
+  if (mode === 'free' || (!fromMain && !toMain)) {
+    const landing =
+      mode === 'free' && toMain
+        ? freeMainStart(project, main, at, found.clip.durationSec, clipId)
+        : at;
+    if (!changesLane && Math.abs(landing - found.clip.timelineStartSec) <= FLOAT_NOISE) return null;
+    // Changing lanes drops the clip's transitions in the reducer already.
+    const parted = changesLane ? [] : partedTransitions(project, new Set([clipId]));
+    return { label, forward: [...parted, moveTo(landing)] };
   }
   // A clip that changes lanes loses its transitions; the rest of the main track keeps its own.
   const transitions = project.transitions.filter(
     (transition) =>
-      found.track.id === toTrackId ||
-      (transition.fromClipId !== clipId && transition.toClipId !== clipId),
+      !changesLane || (transition.fromClipId !== clipId && transition.toClipId !== clipId),
   );
   const mainTrack = main as VideoTrack;
-  const others = orderedVideoClips(mainTrack).filter((clip) => clip.id !== clipId);
-  const order = toMain
-    ? (() => {
-        const next = [...others];
-        next.splice(mainInsertIndex(others, at), 0, found.clip as EditorVideoClip);
-        return next;
-      })()
-    : others;
-  return {
-    label: 'Move clip',
-    forward: [...forward, ...repackMain(transitions, mainTrack.id, order)],
-  };
+  const order = orderedVideoClips(mainTrack).filter((clip) => clip.id !== clipId);
+  if (toMain) {
+    const moving = found.clip as EditorVideoClip;
+    order.splice(
+      mainInsertIndex(order, at),
+      0,
+      changesLane ? { ...moving, timelineStartSec: at } : moving,
+    );
+  }
+  const forward = [
+    ...(changesLane ? [moveTo(at)] : []),
+    ...repackMain(project, mainTrack.id, order, { transitions, placedId: clipId }),
+  ];
+  return forward.length > 0 ? { label, forward } : null;
 }
 
-/** Shift several clips by the same time on their own lanes (a multi-select drag). */
+/**
+ * Shift several clips by the same time on their own lanes (a multi-select drag). Magnetic
+ * leaves the main track's clips out; free moves them too, the whole group landing together
+ * in the nearest place where its main-track clips fit.
+ */
 export function nudgeClipsEdit(
   project: EditorProjectV2,
   clipIds: readonly string[],
   deltaSec: number,
+  mode: TimelineMode = 'magnetic',
 ): TimelineEdit | null {
   const main = mainVideoTrack(project);
   const refs = clipIds
     .map((id) => findClip(project, id))
     .filter((ref): ref is ClipRef =>
-      Boolean(ref && !ref.track.locked && ref.track.id !== main?.id),
+      Boolean(
+        ref &&
+          !ref.track.locked &&
+          !ref.clip.locked &&
+          (mode === 'free' || ref.track.id !== main?.id),
+      ),
     );
   if (refs.length === 0 || Math.abs(deltaSec) < EPSILON) return null;
-  const shift = Math.max(
-    onFrame(project, deltaSec),
-    -Math.min(...refs.map((ref) => ref.clip.timelineStartSec)),
-  );
+  const moving = new Set(refs.map((ref) => ref.clip.id));
+  const floorSec = -Math.min(...refs.map((ref) => ref.clip.timelineStartSec));
+  const onMain = refs.filter((ref) => ref.track.id === main?.id);
+  const desiredSec = Math.max(onFrame(project, deltaSec), floorSec);
+  const shift =
+    onMain.length > 0
+      ? nearestFreeShift(
+          project,
+          onMain.map((ref) => spanOf(ref.clip)),
+          (main?.clips ?? []).filter((clip) => !moving.has(clip.id)).map(spanOf),
+          desiredSec,
+          floorSec,
+        )
+      : desiredSec;
+  if (Math.abs(shift) <= FLOAT_NOISE) return null;
   return {
     label: `Move ${refs.length} clips`,
-    forward: refs.map((ref) => ({
-      commandType: 'move_clip' as const,
-      clipId: ref.clip.id,
-      fromTrackId: ref.track.id,
-      toTrackId: ref.track.id,
-      timelineStartSec: ref.clip.timelineStartSec + shift,
-    })),
+    forward: [
+      ...partedTransitions(project, moving),
+      ...refs.map((ref) => ({
+        commandType: 'move_clip' as const,
+        clipId: ref.clip.id,
+        fromTrackId: ref.track.id,
+        toTrackId: ref.track.id,
+        timelineStartSec: Math.max(0, ref.clip.timelineStartSec + shift),
+      })),
+    ],
   };
+}
+
+/** Where a move edit puts a clip, for drawing the drag where it will land. */
+export function landingSec(edit: TimelineEdit | null, clipId: string): number | undefined {
+  const move = edit?.forward.findLast(
+    (draft) => draft.commandType === 'move_clip' && draft.clipId === clipId,
+  );
+  return move?.commandType === 'move_clip' ? move.timelineStartSec : undefined;
 }
 
 // ── Trimming, splitting, deleting ─────────────────────────────────────────────────────
 
 /**
+ * How far each edge of a main-track clip may go in free mode: up to its neighbours, and never
+ * so far in that it passes the clip it is crossfaded with on the other side.
+ */
+function freeTrimLimits(project: EditorProjectV2, main: VideoTrack, clipId: string) {
+  const order = orderedVideoClips(main);
+  const index = order.findIndex((clip) => clip.id === clipId);
+  const previous = order[index - 1];
+  const next = order[index + 1];
+  const overlapsPrevious = (joinOverlapSec(project.transitions, previous?.id, clipId) ?? 0) > 0;
+  const overlapsNext =
+    next !== undefined && (joinOverlapSec(project.transitions, clipId, next.id) ?? 0) > 0;
+  return {
+    start: {
+      min: previous ? clipEnd(previous) : 0,
+      max: overlapsNext ? next.timelineStartSec : Number.POSITIVE_INFINITY,
+    },
+    end: {
+      min: overlapsPrevious ? clipEnd(previous) : 0,
+      max: next ? next.timelineStartSec : Number.POSITIVE_INFINITY,
+    },
+  };
+}
+
+/**
  * Drag a clip edge to `toSec`. A media clip cannot start before its source or (when the
- * source length is known) run past it; with no known length the end only shrinks.
+ * source length is known) run past it; with no known length the end only shrinks. In free
+ * mode the opposite edge stays put and the drag stops at the neighbouring clip.
  */
 export function trimEdit(
   project: EditorProjectV2,
@@ -551,10 +741,14 @@ export function trimEdit(
   edge: 'start' | 'end',
   toSec: number,
   sourceDurationSec?: number,
+  mode: TimelineMode = 'magnetic',
 ): TimelineEdit | null {
   const found = findClip(project, clipId);
   if (!found || found.track.locked || found.clip.locked) return null;
   const { clip, track } = found;
+  const main = mainVideoTrack(project);
+  const limits =
+    mode === 'free' && main && track.id === main.id ? freeTrimLimits(project, main, clipId) : null;
   const rate = rateOf(clip);
   const sourceIn = 'sourceInSec' in clip ? (clip.sourceInSec ?? 0) : 0;
   const hasMedia =
@@ -572,10 +766,18 @@ export function trimEdit(
   let draft: EditorCommandDraft;
   if (edge === 'start') {
     const earliest = hasMedia ? start - sourceIn / rate : 0;
-    const nextStart = Math.max(
-      Math.max(0, Math.ceil(earliest * fps) / fps),
+    let nextStart = Math.max(
+      Math.max(0, Math.ceil(earliest * fps - 1e-9) / fps),
       Math.min(toSec, Math.floor((end - minimumSec) * fps + 1e-9) / fps),
     );
+    if (limits) {
+      // Already against (or crossfaded into) the clip before it: there is nowhere to extend to.
+      if (nextStart < start && limits.start.min > start - EPSILON) return null;
+      nextStart = Math.min(Math.max(nextStart, limits.start.min), limits.start.max);
+      const touches = nextStart - limits.start.min <= halfFrame(project);
+      if (touches && limits.start.min >= earliest) nextStart = limits.start.min;
+      if (end - nextStart < MIN_ASSEMBLY_CLIP_SEC) return null;
+    }
     if (Math.abs(nextStart - start) < EPSILON) return null;
     draft = {
       commandType: 'trim_clip',
@@ -593,10 +795,17 @@ export function trimEdit(
       : sourceDuration
         ? start + (sourceDuration - sourceIn) / rate
         : end;
-    const nextEnd = Math.min(
+    let nextEnd = Math.min(
       Math.floor(latest * fps + 1e-9) / fps,
       Math.max(toSec, Math.ceil((start + minimumSec) * fps - 1e-9) / fps),
     );
+    if (limits) {
+      if (nextEnd > end && limits.end.max < end + EPSILON) return null;
+      nextEnd = Math.max(Math.min(nextEnd, limits.end.max), limits.end.min);
+      const touches = limits.end.max - nextEnd <= halfFrame(project);
+      if (touches && limits.end.max <= latest + FLOAT_NOISE) nextEnd = limits.end.max;
+      if (nextEnd - start < MIN_ASSEMBLY_CLIP_SEC) return null;
+    }
     if (Math.abs(nextEnd - end) < EPSILON) return null;
     draft = {
       commandType: 'trim_clip',
@@ -607,14 +816,29 @@ export function trimEdit(
       ...('sourceInSec' in clip ? { sourceInSec: sourceIn } : {}),
     };
   }
+  if (limits) {
+    // The edge that moved leaves the clip it was joined to.
+    const parted = project.transitions.filter((transition) =>
+      edge === 'start' ? transition.toClipId === clipId : transition.fromClipId === clipId,
+    );
+    return {
+      label: 'Trim clip',
+      forward: [...parted.map((transition) => removeTransitionDraft(transition.id)), draft],
+    };
+  }
   const forward: EditorCommandDraft[] = [draft];
-  const main = mainVideoTrack(project);
   if (main && track.id === main.id) {
     const trim = draft as Extract<EditorCommandDraft, { commandType: 'trim_clip' }>;
     const order = orderedVideoClips(main).map((candidate) =>
-      candidate.id === clipId ? { ...candidate, durationSec: trim.durationSec } : candidate,
+      candidate.id === clipId
+        ? {
+            ...candidate,
+            durationSec: trim.durationSec,
+            timelineStartSec: trim.timelineStartSec ?? start,
+          }
+        : candidate,
     );
-    forward.push(...repackMain(project.transitions, main.id, order));
+    forward.push(...repackMain(project, main.id, order));
     // The main clip keeps its start; what changed is how much picture it holds.
     const lost = clip.durationSec - trim.durationSec;
     const edgeSec = edge === 'start' ? start : end;
@@ -643,6 +867,7 @@ const clipsUnder = (project: EditorProjectV2, atSec: number, clipIds: readonly s
   );
   const inside = all.filter(
     ({ clip }) =>
+      !clip.locked &&
       atSec > clip.timelineStartSec + MIN_ASSEMBLY_CLIP_SEC &&
       atSec < clipEnd(clip) - MIN_ASSEMBLY_CLIP_SEC,
   );
@@ -677,6 +902,7 @@ export function trimToPlayheadEdit(
   clipIds: readonly string[],
   edge: 'start' | 'end',
   atSec: number,
+  mode: TimelineMode = 'magnetic',
 ): TimelineEdit | null {
   const targets = clipsUnder(project, atSec, clipIds);
   if (targets.length === 0) return null;
@@ -684,7 +910,7 @@ export function trimToPlayheadEdit(
   let current = project;
   const forward: EditorCommandDraft[] = [];
   for (const { clip } of targets) {
-    const step = trimEdit(current, clip.id, edge, atSec);
+    const step = trimEdit(current, clip.id, edge, atSec, undefined, mode);
     if (!step) continue;
     forward.push(...step.forward);
     current = simulate(current, step.forward);
@@ -695,13 +921,15 @@ export function trimToPlayheadEdit(
 }
 
 /**
- * Delete clips. The main track always closes the gap; with `ripple` every other lane
- * does too — each later clip slides left by what was removed before it on its lane.
+ * Delete clips. Magnetic: the main track always closes the gap; with `ripple` every other
+ * lane does too — each later clip slides left by what was removed before it on its lane.
+ * Free: a plain delete lifts the clips out and nothing else moves; `ripple` still closes up.
  */
 export function deleteClipsEdit(
   project: EditorProjectV2,
   clipIds: readonly string[],
   ripple: boolean,
+  mode: TimelineMode = 'magnetic',
 ): TimelineEdit | null {
   const refs = clipIds
     .map((id) => findClip(project, id))
@@ -713,6 +941,8 @@ export function deleteClipsEdit(
     trackId: ref.track.id,
     clipId: ref.clip.id,
   }));
+  const label = `${ripple ? 'Ripple delete' : 'Delete'} ${refs.length === 1 ? 'clip' : `${refs.length} clips`}`;
+  if (mode === 'free' && !ripple) return { label, forward };
   const main = mainVideoTrack(project);
   const removedMain = main
     ? orderedVideoClips(main)
@@ -725,7 +955,7 @@ export function deleteClipsEdit(
     );
     const order = orderedVideoClips(main).filter((clip) => !removing.has(clip.id));
     forward.push(
-      ...repackMain(transitions, main.id, order).map((command) =>
+      ...repackMain(project, main.id, order, { transitions }).map((command) =>
         command.commandType === 'move_clip' ? { ...command, preserveParentMotion: true } : command,
       ),
     );
@@ -745,7 +975,7 @@ export function deleteClipsEdit(
       0,
     );
     for (const clip of track.clips) {
-      if (removing.has(clip.id)) continue;
+      if (removing.has(clip.id) || clip.locked) continue;
       const shift = measureBefore(removed, clip.timelineStartSec);
       if (shift > EPSILON) {
         forward.push({
@@ -759,51 +989,85 @@ export function deleteClipsEdit(
       }
     }
   }
-  return {
-    label: `${ripple ? 'Ripple delete' : 'Delete'} ${refs.length === 1 ? 'clip' : `${refs.length} clips`}`,
-    forward,
-  };
+  return { label, forward };
 }
 
 // ── Copy, paste, duplicate ────────────────────────────────────────────────────────────
 
-/** Paste copied clips with their relative timing kept, the earliest landing at `atSec`. */
+/**
+ * Paste copied clips with their relative timing kept, the earliest landing at `atSec`. In
+ * free mode the group stays one unit: its main-track clips take the nearest place they fit
+ * and the rest keep their distance from them.
+ */
 export function pasteClipsEdit(
   project: EditorProjectV2,
   copied: readonly ClipRef[],
   atSec: number,
   label = 'Paste',
+  mode: TimelineMode = 'magnetic',
 ): TimelineEdit | null {
   if (copied.length === 0) return null;
   const earliest = Math.min(...copied.map((ref) => ref.clip.timelineStartSec));
   let current = project;
   const forward: EditorCommandDraft[] = [];
+  const add = (drafts: EditorCommandDraft[]) => {
+    forward.push(...drafts);
+    current = simulate(current, drafts);
+  };
+  const placed: { trackId: string; clip: EditorClip }[] = [];
   for (const ref of [...copied].sort(
     (left, right) => left.clip.timelineStartSec - right.clip.timelineStartSec,
   )) {
     const lane =
       current.tracks.find((track) => track.id === ref.track.id && !track.locked) ??
       laneTracks(current).find((track) => track.kind === ref.clip.kind && !track.locked);
-    const startSec = Math.max(0, atSec + ref.clip.timelineStartSec - earliest);
-    const clip = { ...ref.clip, id: newId(), timelineStartSec: startSec } as EditorClip;
+    const trackId = lane?.id ?? `${ref.clip.kind}-${newId().slice(0, 8)}`;
+    const addTrack = lane ? [] : [addTrackDraft(current, ref.clip.kind as LaneKind, trackId)];
+    // A copy is new work: it never arrives locked.
+    const clip = { ...ref.clip, id: newId(), locked: false } as EditorClip;
+    if (mode === 'free') {
+      if (addTrack.length > 0) add(addTrack);
+      placed.push({ trackId, clip });
+      continue;
+    }
+    clip.timelineStartSec = Math.max(0, atSec + ref.clip.timelineStartSec - earliest);
     const main = mainVideoTrack(current);
-    const step: EditorCommandDraft[] = [];
-    let trackId = lane?.id;
-    if (!trackId) {
-      const add = addTrackDraft(current, ref.clip.kind as LaneKind);
-      step.push(add);
-      trackId = (add as Extract<EditorCommandDraft, { commandType: 'add_track' }>).track.id;
-    }
-    step.push({ commandType: 'upsert_clip', trackId, clip });
+    const step: EditorCommandDraft[] = [...addTrack, { commandType: 'upsert_clip', trackId, clip }];
     if (main && trackId === main.id) {
-      const others = orderedVideoClips(main);
-      const order = [...others];
-      order.splice(mainInsertIndex(others, startSec), 0, clip as EditorVideoClip);
-      step.push(...repackMain(current.transitions, trackId, order));
+      const order = orderedVideoClips(main);
+      order.splice(mainInsertIndex(order, clip.timelineStartSec), 0, clip as EditorVideoClip);
+      step.push(...repackMain(current, trackId, order, { placedId: clip.id }));
     }
-    forward.push(...step);
-    current = simulate(current, step);
+    add(step);
   }
+  if (mode === 'magnetic') return { label, forward };
+
+  const main = mainVideoTrack(current);
+  const onMain = placed.filter((entry) => entry.trackId === main?.id);
+  // Copies do not bring their transition along, so a crossfaded pair pastes end to end.
+  let mainEnd = 0;
+  for (const { clip } of onMain) {
+    clip.timelineStartSec = Math.max(clip.timelineStartSec, mainEnd);
+    mainEnd = clipEnd(clip);
+  }
+  const desiredSec = Math.max(0, onFrame(project, atSec)) - earliest;
+  const shift =
+    onMain.length > 0
+      ? nearestFreeShift(
+          project,
+          onMain.map(({ clip }) => spanOf(clip)),
+          (main?.clips ?? []).map(spanOf),
+          desiredSec,
+          -earliest,
+        )
+      : desiredSec;
+  forward.push(
+    ...placed.map(({ trackId, clip }) => ({
+      commandType: 'upsert_clip' as const,
+      trackId,
+      clip: { ...clip, timelineStartSec: Math.max(0, clip.timelineStartSec + shift) },
+    })),
+  );
   return { label, forward };
 }
 
@@ -811,13 +1075,14 @@ export function pasteClipsEdit(
 export function duplicateClipsEdit(
   project: EditorProjectV2,
   clipIds: readonly string[],
+  mode: TimelineMode = 'magnetic',
 ): TimelineEdit | null {
   const refs = clipIds
     .map((id) => findClip(project, id))
     .filter((ref): ref is ClipRef => Boolean(ref));
   if (refs.length === 0) return null;
   const end = Math.max(...refs.map((ref) => clipEnd(ref.clip)));
-  return pasteClipsEdit(project, refs, end, 'Duplicate');
+  return pasteClipsEdit(project, refs, end, 'Duplicate', mode);
 }
 
 // ── Snapping and markers ──────────────────────────────────────────────────────────────
@@ -896,19 +1161,26 @@ export function trackStateEdit(
   return forward.length > 0 ? { label: `Update ${track.name}`, forward } : null;
 }
 
-export const removeTrackEdit = (track: EditorTrack): TimelineEdit => ({
-  label: `Delete ${track.name}`,
-  forward: [{ commandType: 'remove_track', trackId: track.id, deleteClips: true }],
-});
+export function removeTrackEdit(track: EditorTrack): TimelineEdit {
+  // The reducer checks the track's lock but would delete a locked clip with its track.
+  const locked = track.clips.find((clip) => clip.locked);
+  if (locked) throw new Error(`"${locked.name ?? locked.id}" on ${track.name} is locked.`);
+  return {
+    label: `Delete ${track.name}`,
+    forward: [{ commandType: 'remove_track', trackId: track.id, deleteClips: true }],
+  };
+}
 
 /**
- * Replace a clip with an edited copy (inspector changes). A main-track clip whose
- * duration changed — a new constant speed — re-packs the sequence behind it.
+ * Replace a clip with an edited copy (inspector changes). When a main-track clip's length
+ * changed — a new constant speed — magnetic closes the sequence up behind it. Free leaves the
+ * others where they are, so a clip that would run into the next one is refused.
  */
 export function replaceClipEdit(
   project: EditorProjectV2,
   clip: EditorClip,
   label = 'Edit clip',
+  mode: TimelineMode = 'magnetic',
 ): TimelineEdit | null {
   const found = findClip(project, clip.id);
   if (!found || found.track.locked || found.clip.locked) return null;
@@ -917,14 +1189,59 @@ export function replaceClipEdit(
   ];
   const main = mainVideoTrack(project);
   if (
-    main &&
-    found.track.id === main.id &&
-    Math.abs(clip.durationSec - found.clip.durationSec) > EPSILON
+    !main ||
+    found.track.id !== main.id ||
+    Math.abs(clip.durationSec - found.clip.durationSec) <= EPSILON
   ) {
-    const order = orderedVideoClips(main).map((candidate) =>
-      candidate.id === clip.id ? (clip as EditorVideoClip) : candidate,
-    );
-    forward.push(...repackMain(project.transitions, main.id, order));
+    return { label, forward };
   }
+  if (mode === 'free') {
+    const { max } = freeTrimLimits(project, main, clip.id).end;
+    if (clipEnd(clip) > max + EPSILON) {
+      throw new Error('The clip would run into the next one. Move that clip first.');
+    }
+    const parted = project.transitions.filter((transition) => transition.fromClipId === clip.id);
+    forward.unshift(...parted.map((transition) => removeTransitionDraft(transition.id)));
+    return { label, forward };
+  }
+  const order = orderedVideoClips(main).map((candidate) =>
+    candidate.id === clip.id ? (clip as EditorVideoClip) : candidate,
+  );
+  forward.push(...repackMain(project, main.id, order));
   return { label, forward };
+}
+
+/**
+ * Settle the main track after its transitions change to `transitions`. `change` holds the
+ * transition commands themselves. Magnetic closes the sequence up; free moves only what the
+ * joins require: a joined clip meets the one before it, and any other stays unless pushed.
+ */
+export function retimeTransitionsEdit(
+  project: EditorProjectV2,
+  label: string,
+  change: EditorCommandDraft[],
+  transitions: EditorProjectV2['transitions'],
+  mode: TimelineMode = 'magnetic',
+): TimelineEdit | null {
+  const main = mainVideoTrack(project);
+  if (!main) return null;
+  const order = orderedVideoClips(main);
+  const gaps = authoredGaps(project);
+  if (transitions.some((transition) => (gaps.get(transition.toClipId) ?? 0) > 0)) {
+    throw new Error('Close the gap between these clips to add a transition.');
+  }
+  if (mode === 'magnetic') {
+    return { label, forward: [...change, ...repackMain(project, main.id, order, { transitions })] };
+  }
+  let endSec = 0;
+  let previousId: string | undefined;
+  const starts = order.map((clip) => {
+    const overlapSec = joinOverlapSec(transitions, previousId, clip.id);
+    const startSec =
+      overlapSec === null ? Math.max(clip.timelineStartSec, endSec) : endSec - overlapSec;
+    endSec = startSec + clip.durationSec;
+    previousId = clip.id;
+    return startSec;
+  });
+  return { label, forward: [...change, ...startMoves(main.id, order, starts)] };
 }

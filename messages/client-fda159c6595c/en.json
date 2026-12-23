@@ -323,6 +323,9 @@
   "navigation": {
     "search": "Search"
   },
+  "photo": {
+    "loading": "Loading photo"
+  },
   "settings": {
     "billingContractReason": "Contract brands are billed through their agreement and never metered.",
     "billingIncludedCredits": "{count, number} Canvas credits included every month",

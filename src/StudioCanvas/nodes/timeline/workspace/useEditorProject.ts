@@ -185,20 +185,20 @@ export function useEditorProject(projectId: string) {
   // three dropped files place three clips instead of racing on one stale revision.
   const queue = useRef<Promise<void>>(Promise.resolve());
 
-  /** A timeline edit: fitted to the main track, committed, and pushed on the undo stack. */
+  /** A timeline edit: checked, committed, and pushed on the undo stack. True once it landed. */
   const apply = useCallback(
     (build: EditBuild) => {
-      const run = async () => {
+      const run = async (): Promise<boolean> => {
         const current = projectRef.current;
-        if (!current) return;
+        if (!current) return false;
         let label = translateUi('edit_464c4ffd');
         try {
           const edit = typeof build === 'function' ? build(current) : build;
-          if (!edit) return;
+          if (!edit) return false;
           label = edit.label;
-          const fitted = finalizeEdit(current, edit);
-          const next = await commit(fitted.forward, fitted.label);
-          if (!next) return;
+          const { forward } = finalizeEdit(current, edit);
+          const next = await commit(forward, label);
+          if (!next) return false;
           setUndoStack((stack) => [
             ...stack,
             {
@@ -209,6 +209,7 @@ export function useEditorProject(projectId: string) {
             },
           ]);
           setRedoStack([]);
+          return true;
         } catch (error) {
           show({
             title: translateUi('value0_failed_afc83119', { value0: String(label) }),
@@ -216,10 +217,11 @@ export function useEditorProject(projectId: string) {
             variant: 'error',
           });
           await refresh().catch(() => undefined);
+          return false;
         }
       };
       const next = queue.current.then(run);
-      queue.current = next;
+      queue.current = next.then(() => undefined);
       return next;
     },
     [commit, refresh, show, translateUi],

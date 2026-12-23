@@ -9,6 +9,7 @@ import library from '../../messages/library/en.json';
 import navigation from '../../messages/navigation/en.json';
 import onboarding from '../../messages/onboarding/en.json';
 import organic from '../../messages/organic/en.json';
+import photo from '../../messages/photo/en.json';
 import publicMessages from '../../messages/public/en.json';
 import scale from '../../messages/scale/en.json';
 import settings from '../../messages/settings/en.json';
@@ -29,6 +30,7 @@ declare module 'next-intl' {
       library: typeof library;
       forge: typeof forge;
       studio: typeof studio;
+      photo: typeof photo;
       automations: typeof automations;
       admin: typeof admin;
       dashboard: typeof dashboard;

@@ -32,6 +32,9 @@ export type SpliceResult = {
   durationSec: number;
   width: number;
   height: number;
+  /** How a timeline render handed its frames to the encoder: `rgb` means the browser picked the
+   *  colour range instead of the promised limited-range rec709, for the given reason. */
+  color?: { path: 'limited-bt709' | 'rgb'; reason?: string };
 };
 
 const DEFAULT_VIDEO_BITRATE = 6_000_000;

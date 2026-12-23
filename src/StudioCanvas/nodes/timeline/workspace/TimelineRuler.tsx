@@ -22,6 +22,8 @@ const labelStepSec = (pxPerSec: number): number =>
  */
 export function TimelineRuler({
   totalSec,
+  fromSec,
+  toSec,
   pxPerSec,
   markers,
   onPointerDown,
@@ -29,6 +31,8 @@ export function TimelineRuler({
   onAddMarker,
 }: {
   totalSec: number;
+  fromSec: number;
+  toSec: number;
   pxPerSec: number;
   markers: readonly EditorMarker[];
   onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => void;
@@ -38,12 +42,15 @@ export function TimelineRuler({
   const translateUi = useUiTranslations('studio');
 
   const step = labelStepSec(pxPerSec);
+  const first = Math.floor(fromSec / step);
+  const last = Math.floor(Math.min(totalSec, toSec) / step);
   const labels = Array.from(
-    { length: Math.floor(totalSec / step) + 1 },
-    (_, index) => index * step,
+    { length: Math.max(0, last - first + 1) },
+    (_, index) => (first + index) * step,
   );
-  const beats = markers.filter((marker) => marker.kind === 'beat');
-  const cues = markers.filter((marker) => marker.kind !== 'beat');
+  const visible = markers.filter((m) => m.timeSec >= fromSec && m.timeSec <= toSec);
+  const beats = visible.filter((marker) => marker.kind === 'beat');
+  const cues = visible.filter((marker) => marker.kind !== 'beat');
   return (
     <ContextMenu>
       <ContextMenuTrigger
@@ -86,7 +93,7 @@ export function TimelineRuler({
       <ContextMenuContent className="w-56">
         <ContextMenuItem onClick={onDetectBeats}>
           <Waves />{' '}
-          {beats.length > 0
+          {markers.some((marker) => marker.kind === 'beat')
             ? translateUi('re_detect_beats_5c975ad1')
             : translateUi('detect_beats_a8d9bcb5')}
         </ContextMenuItem>

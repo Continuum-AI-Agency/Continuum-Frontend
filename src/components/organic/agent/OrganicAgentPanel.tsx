@@ -544,6 +544,11 @@ export function OrganicAgentPanel({
     if (text) setQueuedPromptText(text);
     if (refs?.length) setQueuedMentionSuggestions((existing) => [...existing, ...refs]);
   }, []);
+  const preparingTurn = useRef(false);
+  // The answer's first words should not wait for the renderer's own download.
+  useEffect(() => {
+    void import('@/components/ui/SafeMarkdown').catch(() => undefined);
+  }, []);
   const refreshDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const {
@@ -847,11 +852,11 @@ export function OrganicAgentPanel({
       const sessionBusy =
         isStreaming || isSessionStreaming(currentSessionId ?? '')(useAgentRunStore.getState());
       if (!value.trim() || !currentSessionId || sessionBusy) return false;
-
-      if (prepareTurn && !(await prepareTurn(currentSessionId))) {
+      if (preparingTurn.current) {
         setQueuedPromptText(value);
         return false;
       }
+
       const content = value.trim();
       const messageId = crypto.randomUUID();
       const attachmentContext = buildAgentAttachmentContext(submittedAttachments, 'organic');
@@ -875,7 +880,23 @@ export function OrganicAgentPanel({
             }
           : undefined;
 
+      // Shown before the canvas is saved: a save takes a round trip or more, and until then the
+      // composer was empty and the transcript unchanged.
       dispatch({ type: 'SUBMIT_USER_MESSAGE', content, messageId, metadata });
+      if (prepareTurn) {
+        preparingTurn.current = true;
+        let ready = false;
+        try {
+          ready = await prepareTurn(currentSessionId);
+        } finally {
+          preparingTurn.current = false;
+          if (!ready) {
+            dispatch({ type: 'WITHDRAW_USER_MESSAGE', messageId });
+            setQueuedPromptText(value);
+          }
+        }
+        if (!ready) return false;
+      }
 
       // Pasted text rides the wire message only, as Jaina's wireQuery does: the transcript
       // keeps what the user typed, the model reads the whole paste instead of chunks.
@@ -1980,7 +2001,13 @@ export function OrganicAgentPanel({
                   variant="pinned"
                   // response.retrying: subtle text swap on the existing indicator — the
                   // Backend is retrying a transient hiccup, the turn is still going.
-                  label={state.streamRetrying ? uiText('hit_a_snag_retrying_1f6b9fa') : undefined}
+                  label={
+                    state.streamRetrying
+                      ? uiText('hit_a_snag_retrying_1f6b9fa')
+                      : state.queuedAheadOf
+                        ? uiText('agentQueued', { count: state.queuedAheadOf })
+                        : undefined
+                  }
                 />
               ) : null}
             </AnimatePresence>

@@ -270,12 +270,13 @@ describe('lanes', () => {
     project = commit(project, moveClipEdit(project, a.id, 'v2', 1));
     expect(mainClips(project)).toEqual([['b', 0, 3]]);
     expect(findClip(project, a.id)?.track.id).toBe('v2');
-    // On V2 it hung past V1's 3 s end, so it was fitted to it — export needs that.
-    expect(findClip(project, a.id)?.clip.durationSec).toBe(2);
+    // It runs past V1's 3 s end and keeps its length: the export holds the background there.
+    expect(findClip(project, a.id)?.clip.durationSec).toBe(3);
+    expect(project.durationSec).toBe(4);
     project = commit(project, moveClipEdit(project, a.id, mainVideoTrack(project)?.id ?? '', 2));
     expect(mainClips(project)).toEqual([
       ['b', 0, 3],
-      ['a', 3, 2],
+      ['a', 3, 3],
     ]);
     expect(laneTracks(project).map((track) => track.id)).toEqual([
       'v2',
@@ -283,7 +284,7 @@ describe('lanes', () => {
     ]);
   });
 
-  test('stills become layers, audio past the main end is trimmed to it', () => {
+  test('stills become layers, and audio past the main end keeps its length', () => {
     let project = commit(blank(), placeAssetEdit(blank(), video('a', 3), { atSec: 0 }));
     project = commit(
       project,
@@ -301,11 +302,12 @@ describe('lanes', () => {
     );
     const kinds = laneTracks(project).map((track) => [track.kind, track.clips[0]?.durationSec]);
     expect(kinds).toEqual([
-      ['overlay', 2],
+      ['overlay', 3],
       ['video', 3],
-      ['audio', 3],
+      ['audio', 30],
     ]);
-    expect(project.durationSec).toBe(mainEndSec(project));
+    expect(mainEndSec(project)).toBe(3);
+    expect(project.durationSec).toBe(30);
   });
 
   test('duplicate lands right after the original', () => {

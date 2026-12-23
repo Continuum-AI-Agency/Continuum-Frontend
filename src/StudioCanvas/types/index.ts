@@ -22,9 +22,9 @@ import type {
   ImageBackgroundMode,
   ImageGeneratorModel,
   ImageSize,
+  ImageThinkingLevel,
   SequenceRunData,
   SequenceSoundSettings,
-  ImageThinkingLevel,
   ShaderStackV1,
   StudioEmittedModality,
   VideoGeneratorModel,
@@ -892,6 +892,25 @@ export interface DesignRefNodeData extends BaseNodeData {
 }
 
 /**
+ * Reversible tone for one photo layer, applied to its source pixels before shader effects.
+ *
+ * Its own field, not `ClipEffectSpec.adjustments`: those are CSS filter values for clips,
+ * with no highlights or shadows. A value at 0 is left out, and a layer with every value at 0
+ * has no `tone` at all. The curve is defined in `utils/layers/layerTone.ts`.
+ */
+export interface LayerTone {
+  version: 1;
+  /** Stops of light, -2..2. */
+  exposure?: number;
+  /** -1..1, around mid grey. */
+  contrast?: number;
+  /** -1..1. Negative darkens the bright end. */
+  highlights?: number;
+  /** -1..1. Positive lifts the dark end. */
+  shadows?: number;
+}
+
+/**
  * One placed still in the Layer Editor document.
  *
  * This schema is the BINDING amendment from `docs/research/aep-interop.md` §4.3 and
@@ -960,6 +979,9 @@ export interface LayerEditorLayer {
   blendMode: BlendMode;
   /** Curated per-layer effects, rendered by the shared vgpu preview/export path. */
   effects?: ClipEffectSpec;
+  /** Absent means the photo is untouched. Never moves `anchor` or the source size. */
+  tone?: LayerTone;
+  details?: import('@continuum/contracts').LayerDetails;
   visible: boolean;
   locked: boolean;
 }

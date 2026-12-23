@@ -816,6 +816,19 @@
   "navigation": {
     "search": "Buscar"
   },
+  "photo": {
+    "conflictDescription": "Esta foto se cambió en otra pestaña o la cambió otra persona. Carga esa versión, o conserva la tuya y reemplázala.",
+    "editPhoto": "Editar foto",
+    "format": "Formato de archivo",
+    "loading": "Cargando la foto",
+    "missingPixels": "No se pudo leer la imagen de: {layers}. Oculta o reemplaza la capa y exporta de nuevo.",
+    "missingSource": "No se encontró una versión guardada en la Biblioteca para: {layers}. Quita la capa o vuelve a agregar la imagen desde la Biblioteca.",
+    "notFound": "Este proyecto de foto no está disponible.",
+    "openFailed": "No se pudo abrir el editor de fotos",
+    "requestFailed": "La solicitud no se completó. Intenta de nuevo.",
+    "signInAgain": "Tu sesión terminó. Inicia sesión de nuevo para continuar.",
+    "unsupportedFormat": "Este navegador no puede exportar ese formato. Elige PNG o JPEG."
+  },
   "settings": {
     "billingContractReason": "Las marcas con contrato se facturan según su acuerdo, sin cobro por uso.",
     "billingIncludedCredits": "{count, number} créditos de Canvas incluidos al mes",

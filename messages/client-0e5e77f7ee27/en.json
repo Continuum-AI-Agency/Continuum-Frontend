@@ -816,6 +816,19 @@
   "navigation": {
     "search": "Search"
   },
+  "photo": {
+    "conflictDescription": "This photo was changed in another tab or by someone else. Load that version, or keep yours and replace it.",
+    "editPhoto": "Edit photo",
+    "format": "File format",
+    "loading": "Loading photo",
+    "missingPixels": "Could not read the image for: {layers}. Hide or replace the layer, then export again.",
+    "missingSource": "No stored Library version was found for: {layers}. Remove the layer, or add the image again from the Library.",
+    "notFound": "This photo project is not available.",
+    "openFailed": "Could not open the photo editor",
+    "requestFailed": "The request did not go through. Try again.",
+    "signInAgain": "Your session ended. Sign in again to continue.",
+    "unsupportedFormat": "This browser cannot export that format. Choose PNG or JPEG."
+  },
   "settings": {
     "billingContractReason": "Contract brands are billed through their agreement and never metered.",
     "billingIncludedCredits": "{count, number} Canvas credits included every month",

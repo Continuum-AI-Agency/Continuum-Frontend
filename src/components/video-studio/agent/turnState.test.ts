@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import type { VideoEditorAgentFrame } from '@continuum/contracts';
-import { applyFrame, type Turn, withMentionContext } from './turnState';
+import { parseOrganicStreamEvent } from '@/components/organic/agent/streamEventParser';
+import { reviewFixture } from './reviewFixture';
+import { applyFrame, previewReview, type Turn, withMentionContext } from './turnState';
 
 const envelope = (seq: number) => ({ eventId: `e${seq}`, seq, ts: '2026-09-29T00:00:00.000Z' });
 const fold = (frames: VideoEditorAgentFrame[]): Turn =>
@@ -16,6 +18,29 @@ const fold = (frames: VideoEditorAgentFrame[]): Turn =>
   });
 
 describe('applyFrame', () => {
+  it('previews exactly one sealed batch without marking it saved or accepting drift', () => {
+    const { project, result, review } = reviewFixture();
+    const turn = fold([{ ...envelope(1), type: 'edit_review', data: { review } }]);
+    expect(turn.committed).toBe(false);
+    expect(turn.review).toEqual(review);
+    expect(parseOrganicStreamEvent({ type: 'ui.video_review', data: review })).toEqual({
+      kind: 'uiCard',
+      card: { type: 'video_review', data: review },
+    });
+    expect(
+      parseOrganicStreamEvent({ type: 'ui.video_review', data: { ...review, baseRevision: 42 } })
+        .kind,
+    ).not.toBe('uiCard');
+    expect(previewReview(project, review).markers).toEqual(result.markers);
+    expect(project.markers).toHaveLength(0);
+    expect(() => previewReview(result, review)).toThrow();
+    expect(() =>
+      previewReview(project, { ...review, expiresAt: '2000-01-01T00:00:00.000Z' }),
+    ).toThrow('expired');
+    expect(() => previewReview(project, { ...review, resultFingerprint: 'other' })).toThrow(
+      'mismatch',
+    );
+  });
   it('folds a committing turn into chips, text and a done status', () => {
     const turn = fold([
       { ...envelope(0), type: 'turn_start', data: { turnId: 't', baseRevision: 3 } },

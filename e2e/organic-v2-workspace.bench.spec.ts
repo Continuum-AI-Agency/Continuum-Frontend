@@ -9,6 +9,8 @@
 // State is graded from the tables the app reads. Runbook, fences and the SKIP list:
 // docs/organic-v2-browser-validation.md.
 
+import { createServer, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import {
   type Browser,
@@ -74,7 +76,9 @@ const STEPS = [
   'calendar: Bogotá week, accounts, existing draft, hover',
   'video editor opens in Spanish with local media',
   'session recovery after reload',
+  'chat: the message shows before the canvas saves, waits, answers, and a failed save gives it back',
 ];
+const CHAT_URL = /\/api\/organic\/agent\/chat(?:\?|$)/;
 
 let db: SupabaseClient;
 let identity: RunIdentity;
@@ -301,7 +305,14 @@ test.describe
         await page.goto('/organic');
         await expect(page.locator('html')).toHaveAttribute('lang', 'es');
         await expect(page.locator('html')).not.toHaveClass(/(^|\s)dark(\s|$)/);
-        await page.getByRole('button', { name: es('auth.m_b04e3410b5'), exact: true }).click();
+        // A press before the cold dev page hydrates is lost, so press until the field opens.
+        await expect(async () => {
+          if ((await page.locator('#password').count()) === 0)
+            await page
+              .getByRole('button', { name: es('auth.m_b04e3410b5'), exact: true })
+              .click({ timeout: 5_000 });
+          await expect(page.locator('#password')).toBeVisible({ timeout: 5_000 });
+        }).toPass({ timeout: 180_000 });
         await page.locator('#email').fill(identity.email);
         await page.locator('#password').fill(seeded.password);
         await page.getByRole('button', { name: es('auth.m_ada2e9e96f'), exact: true }).click();
@@ -351,6 +362,121 @@ test.describe
         await page.hover(`.react-flow__node[data-id="img_producto"]`);
         await diag.capture(node(canvasPane(page), 'img_producto'), 'canvas-node-hover');
         await diag.capture(panes(page), 'pane-toggles-es');
+      });
+    });
+
+    // Runs early, while the session is empty. The turn's frames are scripted (no model hop); the
+    // canvas save, the composer and everything that paints the turn are the app's own.
+    test(STEPS[12] ?? '', async () => {
+      await step(STEPS[12] ?? '', async () => {
+        const chat = chatPane(page);
+        const editor = chat.locator('form [data-slot="input-group-control"]').first();
+        const send = chat.locator('form button[type="submit"]');
+        const saved = Promise.withResolvers<void>();
+        const started = Promise.withResolvers<void>();
+        const answered = Promise.withResolvers<void>();
+        let binding: 'hold' | 'fail' | 'pass' = 'hold';
+        let bindSeen = false;
+        let chatPosts = 0;
+
+        const line = (res: ServerResponse, frame: unknown) => res.write(`${JSON.stringify(frame)}\n`);
+        const agent = createServer(async (_req, res) => {
+          const runId = `run_${RUN_ID}`;
+          res.writeHead(200, { 'content-type': 'application/x-ndjson' });
+          line(res, { type: 'agent.run_queued', data: { runId, sessionId, aheadOf: 1 } });
+          await started.promise;
+          line(res, { type: 'agent.chat_started', seq: 0, data: { runId, sessionId } });
+          const call = { toolCallId: 'c1', toolName: 'getBrandIntegrationSummary' };
+          line(res, { type: 'tool.call', seq: 1, data: { ...call, args: {} } });
+          await answered.promise;
+          line(res, { type: 'tool.result', seq: 2, data: { ...call, ok: true, result: { status: 'success' } } });
+          line(res, { type: 'response.output_text.delta', seq: 3, data: { delta: 'Respuesta del bench.' } });
+          line(res, { type: 'response.done', seq: 4, data: {} });
+          res.end();
+        });
+        await new Promise<void>((resolve) => agent.listen(0, '127.0.0.1', resolve));
+        const port = (agent.address() as AddressInfo).port;
+
+        await page.route(CHAT_URL, async (route) => {
+          chatPosts += 1;
+          await route.continue({ url: `http://127.0.0.1:${port}/chat` });
+        });
+        await page.route(WORKSPACE_URL, async (route) => {
+          if (!(route.request().postData() ?? '').includes('"operation":"bind"') || binding === 'pass')
+            return route.fallback();
+          bindSeen = true;
+          if (binding === 'fail') return route.fulfill({ status: 503, json: { error: 'bench' } });
+          await saved.promise;
+          return route.fallback();
+        });
+
+        try {
+          // A new selection makes the next turn save the canvas context first.
+          await node(canvasPane(page), 'img_producto').click();
+          await editor.click();
+          await page.keyboard.type('¿Qué cuentas tengo conectadas?');
+          await send.click();
+          const mine = chat.getByText('¿Qué cuentas tengo conectadas?', { exact: true });
+          await expect.poll(() => bindSeen).toBe(true);
+          await expect(mine).toBeVisible({ timeout: 2_000 });
+          expect(chatPosts, 'the save is still open, so nothing was sent').toBe(0);
+          await diag.capture(chat, 'chat-shown-before-save');
+
+          saved.resolve();
+          await expect(chat.getByText('En espera: 1 mensaje por delante…')).toBeVisible();
+          started.resolve();
+          await expect(chat.getByText(es('organic.tool_getBrandIntegrationSummary')).first()).toBeVisible();
+          await expect(chat.getByText('En espera: 1 mensaje por delante…')).toHaveCount(0);
+          await diag.capture(chat, 'chat-tool-named');
+          answered.resolve();
+          await expect(chat.getByText('Respuesta del bench.')).toBeVisible();
+          expect(chatPosts).toBe(1);
+
+          binding = 'fail';
+          diag.expect(WORKSPACE_URL, 503, 'canvas save refused before a turn');
+          const mark = diag.mark();
+          bindSeen = false;
+          // A different selection, or the canvas context is already saved and nothing can fail.
+          await canvasPane(page).locator('.react-flow__controls-fitview').click();
+          const pickOther = () => nodes(canvasPane(page)).evaluateAll((all) => {
+            for (const el of all) {
+              const box = el.getBoundingClientRect();
+              const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+              const top = document.elementFromPoint(at.x, at.y)?.closest('.react-flow__node');
+              if (top === el && el.getAttribute('data-id') !== 'img_producto') return at;
+            }
+            return null;
+          });
+          await expect(async () => {
+            const at = await pickOther();
+            if (!at) throw new Error('no second canvas node is on screen to select');
+            await page.mouse.click(at.x, at.y);
+            await expect(node(canvasPane(page), 'img_producto')).not.toHaveClass(/selected/, {
+              timeout: 2_000,
+            });
+          }).toPass({ timeout: 30_000 });
+          await editor.click();
+          await page.keyboard.type('Este texto debe volver');
+          await send.click();
+          await expect.poll(() => bindSeen).toBe(true);
+          await expect(editor).toContainText('Este texto debe volver');
+          await expect(chat.getByText('Este texto debe volver', { exact: true })).toHaveCount(1);
+          expect(chatPosts, 'a refused save sends nothing').toBe(1);
+          await diag.capture(chat, 'chat-text-returned');
+          diag.waiveSince(
+            mark,
+            (issue) => issue.kind === 'console-error' && /503|sync/i.test(issue.detail),
+            'canvas save refused before a turn',
+          );
+        } finally {
+          binding = 'pass';
+          saved.resolve();
+          started.resolve();
+          answered.resolve();
+          await page.unroute(CHAT_URL);
+          await page.unroute(WORKSPACE_URL);
+          agent.close();
+        }
       });
     });
 

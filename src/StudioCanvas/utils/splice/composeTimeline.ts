@@ -22,15 +22,24 @@ import {
 } from '../render/transitions';
 import { calibratedAacConfig, trimAacPadding } from './aacTiming';
 import { appendRange, appendStill, loadMediabunny, throwIfAborted } from './appendRange';
-import { type AudioPlanItem, feedMixdown, mixdownTimelineAudio } from './audioMix';
-import { type CaptionCue, type CaptionWord, groupWordsIntoCues } from './captionCues';
+import type { AudioPlanItem, AudioSourceLease } from './audioMix';
+import {
+  type CaptionCue,
+  type CaptionWord,
+  findActiveCues,
+  groupWordsIntoCues,
+} from './captionCues';
 import { appendOverlapTransition, type CrossDissolveClip } from './crossDissolve';
 import { drawActiveCaption } from './drawCaptions';
 import { drawEffectFrame } from './frameDraw';
+import { tickGraceSec } from './frameGrid';
 import { createOverlayReader } from './overlayFrames';
+import { assertGpuLayersCanRender, layersNeedingWebGpu } from './renderLanes';
 import { atDecodableTime, isRetimed, retimedClock } from './sourceClock';
 import type { SpliceProgress, SpliceResult } from './spliceClips';
 import { resolveTimelineAudioEnvelope } from './timelineAudioEnvelope';
+import { feedTimelineAudio } from './timelineAudioWindows';
+import { absolutePlacements, scheduleTimeline, snapshotRun } from './timelineSchedule';
 import { type TimelineVideoEncoding, timelineVideoEncoding } from './timelineVideoSource';
 
 // Timeline renderer for the Video Editor (timelineEditor) node. Sibling to
@@ -45,6 +54,8 @@ const TARGET_CHANNEL_COUNT = 2;
 const DEFAULT_VIDEO_BITRATE = 6_000_000;
 const DEFAULT_AUDIO_BITRATE = 192_000;
 const DEFAULT_STILL_DURATION_SEC = 3;
+/** How far a file may end before its clip does: the last frame holds that long, in silence. */
+const SOURCE_SHORTFALL_TOLERANCE_SEC = 0.1;
 
 export type TimelineRenderItem = {
   itemId: string;
@@ -52,7 +63,12 @@ export type TimelineRenderItem = {
   blob: Blob;
   trimStartSec?: number;
   trimEndSec?: number;
-  // Image stills only: how long the frame holds (seconds). Defaults to 3s.
+  // Where the item starts on the output. Set on every item or on none: with it each item sits
+  // at its authored time for its authored `durationSec` and the items must tile the timeline (a
+  // gap is a background still); without it items are packed end to end.
+  startSec?: number;
+  // How long an image still holds (seconds, defaults to 3s), and the authored length of a
+  // retimed clip or of any item with a `startSec`.
   durationSec?: number;
   muteAudio?: boolean;
   // Per-clip audio gain (1 = unchanged) and manual audio fades, applied in the
@@ -162,13 +178,15 @@ export type ComposeTimelineOptions = {
 type OverlayFrame = { image: CanvasImageSource; width: number; height: number };
 type PreparedOverlay = {
   kind: 'video' | 'image';
-  reader?: ReturnType<typeof createOverlayReader>;
   frameAt: (sourceSec: number) => Promise<OverlayFrame | null>;
+  /** Close what `frameAt` opened. A later `frameAt` opens it again. */
+  release: () => Promise<void>;
+  onScreen: boolean;
   startSec: number;
   outputDurationSec: number;
   sourceStartSec: number;
   // Audio decode source (video overlays) + its mix settings; null/silent for images.
-  audioInput: MbInput | null;
+  audioSource: AudioSourceLease | null;
   sourceEndSec: number;
   muteAudio: boolean;
   volume: number;
@@ -176,11 +194,11 @@ type PreparedOverlay = {
   audioFadeOutSec: number;
   speed: number;
   effects?: ClipEffectSpec;
-  dispose: () => void;
 };
 
 type PreparedGroup = {
   spec: TimelineNestedRenderGroup;
+  /** Sized to the group only while it is on screen. */
   canvas: OffscreenCanvas;
   context: OffscreenCanvasRenderingContext2D;
   overlays: PreparedOverlay[];
@@ -190,7 +208,7 @@ type MediabunnyModule = Awaited<ReturnType<typeof loadMediabunny>>;
 type MbInput = InstanceType<MediabunnyModule['Input']>;
 
 export type PreparedTimelineAudio = {
-  input: MbInput;
+  input: AudioPlanItem['input'];
   sourceStartSec: number;
   sourceEndSec: number;
   speed: number;
@@ -234,8 +252,8 @@ type PreparedItem = {
 } & (
   | {
       kind: 'video';
-      input: MbInput;
-      range: { startSec: number; endSec: number; durationSec: number };
+      source: AudioSourceLease;
+      range: { startSec: number; endSec: number; durationSec: number; decodableEndSec?: number };
       // Output seconds this clip occupies after speed (range.durationSec / speed).
       outputDurationSec: number;
       muteAudio: boolean;
@@ -243,7 +261,7 @@ type PreparedItem = {
       // Present only when the clip is reversed or speed-ramped.
       clock?: EditorClipTiming;
     }
-  | { kind: 'image'; bitmap: ImageBitmap; durationSec: number; effects?: ClipEffectSpec }
+  | { kind: 'image'; still: StillLease; durationSec: number; effects?: ClipEffectSpec }
 );
 
 type CompositeOverlays = (
@@ -251,37 +269,103 @@ type CompositeOverlays = (
   outputTimestampSec: number,
 ) => Promise<void>;
 
-function disposeInput(input: MbInput): void {
-  try {
-    (input as unknown as { dispose?: () => void }).dispose?.();
-  } catch {
-    // noop
-  }
+type StillLease = {
+  open: () => Promise<ImageBitmap>;
+  release: () => void;
+};
+
+/**
+ * Every source and decoded still of one render. A lease opens its media on first use and again
+ * after a release, so media off screen can be let go; `releaseAll` closes whatever is still open,
+ * however far the render got.
+ */
+function mediaLeases(mb: MediabunnyModule) {
+  const releases: (() => void)[] = [];
+  const quietly = (close: () => void) => {
+    try {
+      close();
+    } catch {
+      // Already closed.
+    }
+  };
+  return {
+    source(blob: Blob): AudioSourceLease {
+      let input: MbInput | undefined;
+      const release = () => {
+        const open = input;
+        input = undefined;
+        if (open) quietly(() => open.dispose());
+      };
+      releases.push(release);
+      return {
+        open: () => {
+          input ??= new mb.Input({ source: new mb.BlobSource(blob), formats: mb.ALL_FORMATS });
+          return input;
+        },
+        release,
+      };
+    },
+    still(blob: Blob): StillLease {
+      let bitmap: ImageBitmap | undefined;
+      const release = () => {
+        const open = bitmap;
+        bitmap = undefined;
+        if (open) quietly(() => open.close());
+      };
+      releases.push(release);
+      return {
+        open: async () => {
+          bitmap ??= await createImageBitmap(blob);
+          return bitmap;
+        },
+        release,
+      };
+    },
+    releaseAll: () => {
+      for (const release of releases) release();
+    },
+  };
+}
+type MediaLeases = ReturnType<typeof mediaLeases>;
+
+/** A still's size. Decoding it up front fails a bad image before the render, not in the middle. */
+async function measureStill(still: StillLease): Promise<{ width: number; height: number }> {
+  const { width, height } = await still.open();
+  still.release();
+  return { width, height };
 }
 
 // Open each overlay's source and expose a frame accessor keyed by source time,
 // so the compositor can draw the right overlay frame onto any base frame.
 async function prepareOverlays(
   mb: MediabunnyModule,
+  media: MediaLeases,
   overlays: TimelineOverlayRenderItem[],
   snapshot: boolean,
   signal?: AbortSignal,
 ): Promise<PreparedOverlay[]> {
   const prepared: PreparedOverlay[] = [];
   for (const overlay of overlays) {
+    throwIfAborted(signal);
     if (overlay.kind === 'image') {
-      const bitmap = await createImageBitmap(overlay.blob);
+      const still = media.still(overlay.blob);
+      await measureStill(still);
       const durationSec =
         overlay.durationSec && overlay.durationSec > 0
           ? overlay.durationSec
           : DEFAULT_STILL_DURATION_SEC;
       prepared.push({
         kind: 'image',
-        frameAt: async () => ({ image: bitmap, width: bitmap.width, height: bitmap.height }),
+        frameAt: async () => {
+          const bitmap = await still.open();
+          return { image: bitmap, width: bitmap.width, height: bitmap.height };
+        },
+        release: async () => still.release(),
+        onScreen: false,
         startSec: overlay.startSec,
         outputDurationSec: durationSec,
         sourceStartSec: 0,
-        audioInput: null,
+        audioSource: null,
         sourceEndSec: durationSec,
         muteAudio: true,
         volume: 0,
@@ -289,23 +373,14 @@ async function prepareOverlays(
         audioFadeOutSec: 0,
         speed: 1,
         effects: overlay.effects,
-        dispose: () => {
-          try {
-            bitmap.close();
-          } catch {
-            // noop
-          }
-        },
       });
       continue;
     }
-    const input = new mb.Input({
-      source: new mb.BlobSource(overlay.blob),
-      formats: mb.ALL_FORMATS,
-    });
+    const source = media.source(overlay.blob);
+    const input = source.open();
     const track = await input.getPrimaryVideoTrack();
     if (!track) {
-      disposeInput(input);
+      source.release();
       continue;
     }
     const width = await track.getCodedWidth();
@@ -322,26 +397,41 @@ async function prepareOverlays(
     // for an opaque overlay, whose every pixel is already alpha 255.
     // Pinned by `matte:alpha:bench`, which decodes the same clip both ways.
     const firstFrameSec = await track.getFirstTimestamp();
+    // The lease may have reopened the source since, so ask it for the track each time.
+    const openSink = async (options: { poolSize?: number } = {}) => {
+      const current = await source.open().getPrimaryVideoTrack();
+      if (!current) throw new Error(`Overlay "${overlay.itemId}": no video track found`);
+      return new mb.CanvasSink(current, { alpha: true, ...options });
+    };
     const reader = snapshot
       ? undefined
-      : createOverlayReader(
-          (start) => new mb.CanvasSink(track, { alpha: true, poolSize: 2 }).canvases(start),
-          signal,
-        );
+      : createOverlayReader(async function* (start) {
+          yield* (await openSink({ poolSize: 2 })).canvases(start);
+        }, signal);
     prepared.push({
       kind: 'video',
-      reader,
       frameAt: async (sourceSec) => {
         const time = atDecodableTime(sourceSec, firstFrameSec);
         const wrapped = reader
           ? await reader.frameAt(time)
-          : await new mb.CanvasSink(track, { alpha: true }).getCanvas(time);
+          : await (await openSink()).getCanvas(time);
         return wrapped ? { image: wrapped.canvas, width, height } : null;
       },
+      release: async () => {
+        try {
+          await reader?.close();
+        } finally {
+          source.release();
+        }
+      },
+      onScreen: false,
       startSec: overlay.startSec,
-      outputDurationSec: Math.max(0.1, overlay.durationSec ?? (trimEnd - trimStart) / speed),
+      outputDurationSec:
+        overlay.durationSec && overlay.durationSec > 0
+          ? overlay.durationSec
+          : Math.max(0.1, (trimEnd - trimStart) / speed),
       sourceStartSec: trimStart,
-      audioInput: input,
+      audioSource: source,
       sourceEndSec: trimEnd,
       muteAudio: Boolean(overlay.muteAudio),
       volume: typeof overlay.volume === 'number' && overlay.volume >= 0 ? overlay.volume : 1,
@@ -349,10 +439,17 @@ async function prepareOverlays(
       audioFadeOutSec: Math.max(0, overlay.audioFadeOutSec ?? 0),
       speed,
       effects: overlay.effects,
-      dispose: () => disposeInput(input),
     });
   }
   return prepared;
+}
+
+async function releaseOverlays(overlays: PreparedOverlay[]): Promise<void> {
+  for (const overlay of overlays) {
+    if (!overlay.onScreen) continue;
+    overlay.onScreen = false;
+    await overlay.release();
+  }
 }
 
 async function drawPreparedOverlays(
@@ -361,13 +458,16 @@ async function drawPreparedOverlays(
   sec: number,
   width: number,
   height: number,
+  graceSec: number,
 ): Promise<void> {
   for (const overlay of overlays) {
-    const local = sec - overlay.startSec;
-    if (local < 0 || local >= overlay.outputDurationSec) {
-      if (overlay.reader?.active) await overlay.reader.close();
+    const untilSec = sec + graceSec - overlay.startSec;
+    if (untilSec < 0 || untilSec >= overlay.outputDurationSec) {
+      await releaseOverlays([overlay]);
       continue;
     }
+    overlay.onScreen = true;
+    const local = Math.max(0, sec - overlay.startSec);
     const frame = await overlay.frameAt(
       overlay.kind === 'video' ? overlay.sourceStartSec + local * overlay.speed : 0,
     );
@@ -388,29 +488,25 @@ async function drawPreparedOverlays(
   }
 }
 
-function disposeGroup(group: PreparedGroup): void {
-  for (const overlay of group.overlays) overlay.dispose();
+async function releaseGroup(group: PreparedGroup): Promise<void> {
+  if (group.canvas.width === 0) return;
   group.canvas.width = 0;
   group.canvas.height = 0;
+  await releaseOverlays(group.overlays);
 }
 
 async function prepareGroup(
   mb: MediabunnyModule,
+  media: MediaLeases,
   spec: TimelineNestedRenderGroup,
   snapshot: boolean,
   signal?: AbortSignal,
 ): Promise<PreparedGroup> {
-  const canvas = new OffscreenCanvas(spec.width, spec.height);
+  const canvas = new OffscreenCanvas(0, 0);
   const context = canvas.getContext('2d');
   if (!context) throw new Error(`Nested group "${spec.itemId}": no 2D canvas.`);
-  const group: PreparedGroup = { spec, canvas, context, overlays: [] };
-  try {
-    group.overlays.push(...(await prepareOverlays(mb, spec.overlays, snapshot, signal)));
-    return group;
-  } catch (error) {
-    disposeGroup(group);
-    throw error;
-  }
+  const overlays = await prepareOverlays(mb, media, spec.overlays, snapshot, signal);
+  return { spec, canvas, context, overlays };
 }
 
 async function drawPreparedGroups(
@@ -420,16 +516,20 @@ async function drawPreparedGroups(
   width: number,
   height: number,
   captionStyle: CaptionStyle | undefined,
+  graceSec: number,
 ): Promise<void> {
   for (const group of groups) {
     const { spec, canvas, context: childContext } = group;
-    const local = sec - spec.startSec;
-    if (local < 0 || local >= spec.durationSec) {
-      for (const overlay of group.overlays) {
-        if (overlay.reader?.active) await overlay.reader.close();
-      }
+    const untilSec = sec + graceSec - spec.startSec;
+    if (untilSec < 0 || untilSec >= spec.durationSec) {
+      await releaseGroup(group);
       continue;
     }
+    if (canvas.width === 0) {
+      canvas.width = spec.width;
+      canvas.height = spec.height;
+    }
+    const local = Math.max(0, sec - spec.startSec);
     const childSec = nestedChildTimeSec(
       {
         timelineStartSec: spec.startSec,
@@ -437,13 +537,20 @@ async function drawPreparedGroups(
         playbackRate: spec.playbackRate,
       },
       spec.childDurationSec,
-      sec,
+      Math.max(sec, spec.startSec),
     );
+    const childGraceSec = graceSec * spec.playbackRate;
     childContext.clearRect(0, 0, spec.width, spec.height);
-    await drawPreparedOverlays(childContext, group.overlays, childSec, spec.width, spec.height);
-    for (const cue of spec.captionCues)
-      if (childSec >= cue.startSec && childSec < cue.endSec)
-        drawActiveCaption(childContext, cue, childSec, spec.width, spec.height, captionStyle);
+    await drawPreparedOverlays(
+      childContext,
+      group.overlays,
+      childSec,
+      spec.width,
+      spec.height,
+      childGraceSec,
+    );
+    for (const cue of findActiveCues(spec.captionCues, childSec, childGraceSec))
+      drawActiveCaption(childContext, cue, childSec, spec.width, spec.height, captionStyle);
     await drawEffectFrame(
       context,
       canvas,
@@ -460,13 +567,38 @@ async function drawPreparedGroups(
 }
 
 export async function composeTimeline(options: ComposeTimelineOptions): Promise<SpliceResult> {
-  const { items, signal } = options;
-  if (items.length < 1) {
+  if (options.items.length < 1) {
     throw new Error('Timeline requires at least one item');
   }
+  return renderTimeline(await loadMediabunny(), options);
+}
 
-  const mb = await loadMediabunny();
+/** Authored placements when the items carry start times, or undefined to pack them. */
+function authoredPlacements(items: TimelineRenderItem[]) {
+  const placed = items.filter((item) => item.startSec !== undefined).length;
+  if (placed === 0) return undefined;
+  if (placed !== items.length)
+    throw new Error('Either every timeline item has a start time or none does.');
+  return absolutePlacements(
+    items.map((item, index) => ({
+      itemId: item.itemId,
+      startSec: item.startSec ?? 0,
+      durationSec: item.durationSec ?? 0,
+      overlapInSec: index === 0 ? 0 : overlapInSecFor(item.transition),
+    })),
+  );
+}
+
+/** `composeTimeline` on a given Mediabunny. */
+export async function renderTimeline(
+  mb: MediabunnyModule,
+  options: ComposeTimelineOptions,
+): Promise<SpliceResult> {
+  const { items, signal } = options;
   throwIfAborted(signal);
+  // Anything this render cannot do is refused before a single source is opened.
+  const authored = authoredPlacements(items);
+  await assertGpuLayersCanRender(layersNeedingWebGpu(options));
 
   // Auto-caption cues (words are already output-time; group into rolling lines).
   const captionCues: CaptionCue[] | undefined = options.captionCues?.length
@@ -476,6 +608,7 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
       : undefined;
   const captionStyle = options.captionStyle;
 
+  const media = mediaLeases(mb);
   const prepared: PreparedItem[] = [];
   const preparedOverlays: PreparedOverlay[] = [];
   const preparedGroups: PreparedGroup[] = [];
@@ -488,6 +621,7 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
 
   try {
     for (let i = 0; i < items.length; i += 1) {
+      throwIfAborted(signal);
       const item = items[i];
       // Color-ramp transitions (fade / dip to white) are single-clip: this clip's
       // head fade comes from its own transition, its tail from the next clip's.
@@ -495,16 +629,17 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
       const tailFade = tailFadeFor(items[i + 1]?.transition);
 
       if (item.kind === 'image') {
-        const bitmap = await createImageBitmap(item.blob);
+        const still = media.still(item.blob);
+        const size = await measureStill(still);
         const durationSec =
           item.durationSec && item.durationSec > 0 ? item.durationSec : DEFAULT_STILL_DURATION_SEC;
         if (targetWidth === 0) {
-          targetWidth = bitmap.width;
-          targetHeight = bitmap.height;
+          targetWidth = size.width;
+          targetHeight = size.height;
         }
         prepared.push({
           kind: 'image',
-          bitmap,
+          still,
           durationSec,
           effects: item.effects,
           headFade,
@@ -513,7 +648,8 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
         continue;
       }
 
-      const input = new mb.Input({ source: new mb.BlobSource(item.blob), formats: mb.ALL_FORMATS });
+      const source = media.source(item.blob);
+      const input = source.open();
       const videoTrack = await input.getPrimaryVideoTrack();
       if (!videoTrack) {
         throw new Error(`Item ${i + 1}: no video track found`);
@@ -529,13 +665,27 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
       const trimEnd =
         item.trimEndSec !== undefined ? Math.min(item.trimEndSec, fullDuration) : fullDuration;
       const retimed = isRetimed(item);
+      const speed = speedFor(item.effects);
+      // An authored clip keeps its length and rate whatever the file holds, so a short file
+      // never moves the clips after it.
+      const authoredEnd =
+        authored && !retimed
+          ? trimStart + (item.durationSec ?? 0) * speed
+          : authored
+            ? (item.trimEndSec ?? trimEnd)
+            : trimEnd;
+      const missingSec = (authoredEnd - trimEnd) / (retimed ? 1 : speed);
+      if (missingSec > SOURCE_SHORTFALL_TOLERANCE_SEC) {
+        throw new Error(
+          `Clip "${item.itemId}" needs its source up to ${authoredEnd.toFixed(3)}s, but the file ends at ${fullDuration.toFixed(3)}s.`,
+        );
+      }
       // A frozen clip reaches one source second: its span is empty but it still has a length.
       if (retimed ? trimEnd < trimStart : trimEnd <= trimStart) {
         throw new Error(`Item ${i + 1}: trim range produces zero duration`);
       }
-      const speed = speedFor(item.effects);
       const outputDurationSec =
-        retimed && item.durationSec && item.durationSec > 0
+        (retimed || authored) && item.durationSec && item.durationSec > 0
           ? item.durationSec
           : (trimEnd - trimStart) / speed;
       const clock = retimedClock(item, { startSec: trimStart }, outputDurationSec, speed);
@@ -544,8 +694,13 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
       }
       prepared.push({
         kind: 'video',
-        input,
-        range: { startSec: trimStart, endSec: trimEnd, durationSec: trimEnd - trimStart },
+        source,
+        range: {
+          startSec: trimStart,
+          endSec: authoredEnd,
+          durationSec: authoredEnd - trimStart,
+          ...(authored ? { decodableEndSec: trimEnd } : {}),
+        },
         outputDurationSec,
         muteAudio: Boolean(item.muteAudio),
         effects: item.effects,
@@ -615,6 +770,7 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
       preparedOverlays.push(
         ...(await prepareOverlays(
           mb,
+          media,
           options.overlays,
           options.frameTimeSec !== undefined,
           signal,
@@ -623,27 +779,21 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
     }
     for (const group of options.groups ?? [])
       preparedGroups.push(
-        await prepareGroup(mb, group, options.frameTimeSec !== undefined, signal),
+        await prepareGroup(mb, media, group, options.frameTimeSec !== undefined, signal),
       );
     for (const bed of options.frameTimeSec === undefined ? (options.audioTracks ?? []) : []) {
-      const input = new mb.Input({
-        source: new mb.BlobSource(bed.blob),
-        formats: mb.ALL_FORMATS,
-      });
+      throwIfAborted(signal);
+      const source = media.source(bed.blob);
+      const input = source.open();
       const track = await input.getPrimaryAudioTrack();
-      if (!track) {
-        disposeInput(input);
-        throw new Error(`Audio item ${bed.itemId}: no audio track found`);
-      }
+      if (!track) throw new Error(`Audio item ${bed.itemId}: no audio track found`);
       const fullDuration = await input.computeDuration();
       const sourceStartSec = Math.max(0, bed.trimStartSec ?? 0);
       const sourceEndSec = Math.min(fullDuration, bed.trimEndSec ?? fullDuration);
-      if (sourceEndSec <= sourceStartSec) {
-        disposeInput(input);
+      if (sourceEndSec <= sourceStartSec)
         throw new Error(`Audio item ${bed.itemId}: trim range produces zero duration`);
-      }
       preparedAudio.push({
-        input,
+        input: source,
         sourceStartSec,
         sourceEndSec,
         speed: typeof bed.speed === 'number' && bed.speed > 0 ? bed.speed : 1,
@@ -659,6 +809,7 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
           : {}),
       });
     }
+    const graceSec = options.frameRate === undefined ? 0 : tickGraceSec(options.frameRate);
     const compositeOverlays: CompositeOverlays | undefined =
       preparedOverlays.length === 0 && preparedGroups.length === 0
         ? undefined
@@ -669,6 +820,7 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
               outputTimestampSec,
               targetWidth,
               targetHeight,
+              graceSec,
             );
             await drawPreparedGroups(
               overlayCtx,
@@ -677,29 +829,32 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
               targetWidth,
               targetHeight,
               captionStyle,
+              graceSec,
             );
           };
 
-    // Cross-dissolves overlap adjacent clips, so output placement (and the total)
-    // come from the shared placement math the editor layout also uses.
-    const { placements, totalSec: totalDuration } = computeOutputPlacements(
-      prepared.map((item, index) => ({
-        outputDurationSec: item.kind === 'image' ? item.durationSec : item.outputDurationSec,
-        crossDissolveInSec: overlapInSecFor(items[index].transition),
-      })),
-    );
+    // Authored start times win. Without them clips pack end to end, pulled left by their
+    // cross-dissolves, through the placement math the older editor layout also uses.
+    const { placements, totalSec: totalDuration } =
+      authored ??
+      computeOutputPlacements(
+        prepared.map((item, index) => ({
+          outputDurationSec: item.kind === 'image' ? item.durationSec : item.outputDurationSec,
+          crossDissolveInSec: overlapInSecFor(items[index].transition),
+        })),
+      );
 
-    const toCrossClip = (item: PreparedItem): CrossDissolveClip =>
+    const toCrossClip = async (item: PreparedItem): Promise<CrossDissolveClip> =>
       item.kind === 'image'
         ? {
             kind: 'image',
-            bitmap: item.bitmap,
+            bitmap: await item.still.open(),
             durationSec: item.durationSec,
             effects: item.effects,
           }
         : {
             kind: 'video',
-            input: item.input,
+            input: item.source.open(),
             range: item.range,
             speed: item.range.durationSec / item.outputDurationSec,
             outputDurationSec: item.outputDurationSec,
@@ -716,129 +871,105 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
     ) {
       throw new Error('Snapshot time must be within the composed timeline.');
     }
-    let processedDuration = 0;
+    const runs = scheduleTimeline(placements, options.frameRate);
+    const snapshot =
+      options.frameTimeSec !== undefined && options.frameRate !== undefined
+        ? snapshotRun(runs, options.frameTimeSec)
+        : undefined;
+    const drawn = snapshot ? [snapshot] : runs;
+    if (options.frameTimeSec !== undefined && options.frameRate !== undefined && !snapshot)
+      throw new Error('The composed timeline is shorter than one frame.');
+    const reportProgress = (outputSec: number, processedClips: number, cap = 1) => {
+      const progress = totalDuration > 0 ? outputSec / totalDuration : 0;
+      options.onProgress?.({
+        progress: Math.min(cap, progress),
+        processedClips,
+        totalClips: prepared.length,
+      });
+    };
 
-    for (let i = 0; i < prepared.length; i += 1) {
-      const item = prepared[i];
-      const place = placements[i];
-      const soloDuration = Math.max(0, place.soloEndSec - place.soloStartSec);
-      const onRangeProgress = (processedSecInItem: number) => {
-        const progress =
-          totalDuration > 0 ? (processedDuration + processedSecInItem) / totalDuration : 0;
-        options.onProgress?.({
-          progress: Math.min(0.99, progress),
-          processedClips: i,
-          totalClips: prepared.length,
-        });
+    let releasedItems = 0;
+    /** Let go of the main-track media before item `index`: runs only move forward. */
+    const releaseItemsBefore = (index: number) => {
+      for (; releasedItems < index; releasedItems += 1) {
+        const item = prepared[releasedItems];
+        (item.kind === 'image' ? item.still : item.source).release();
+      }
+    };
+    for (const [runIndex, run] of drawn.entries()) {
+      const { index, ticks } = run;
+      const item = prepared[index];
+      const place = placements[index];
+      const shared = {
+        mb,
+        ctx,
+        videoSource,
+        targetWidth,
+        targetHeight,
+        backgroundColor: options.backgroundColor,
+        ticks,
+        frameTimeSec: options.frameTimeSec,
+        compositeOverlays,
+        cues: captionCues,
+        captionStyle,
+        signal,
       };
-
-      // Solo segment: the part of this clip not consumed by a cross-dissolve.
-      if (soloDuration > 0) {
+      if (run.kind === 'overlap') {
+        await appendOverlapTransition({
+          ...shared,
+          // The overlap between two clips is driven by the incoming one's transition.
+          type: items[index + 1]?.transition?.type ?? 'crossDissolve',
+          outgoing: await toCrossClip(item),
+          incoming: await toCrossClip(prepared[index + 1]),
+          overlapOutputSec: place.outOverlapSec,
+          outputStart: run.startSec,
+        });
+      } else {
+        // The part of this clip that plays alone.
+        const solo = {
+          ...shared,
+          audioSource,
+          clipDurationSec: place.outputDurationSec,
+          cumulativeOffset: run.startSec,
+          effects: item.effects,
+          headFade: item.headFade,
+          tailFade: item.tailFade,
+          skipAudio: true,
+          onRangeProgress: (processedSec: number) =>
+            reportProgress(run.startSec + processedSec, index, 0.99),
+        };
+        const durationSec = run.endSec - run.startSec;
         if (item.kind === 'image') {
-          await appendStill({
-            mb,
-            bitmap: item.bitmap,
-            durationSec: soloDuration,
-            ctx,
-            videoSource,
-            audioSource,
-            targetWidth,
-            targetHeight,
-            backgroundColor: options.backgroundColor,
-            cumulativeOffset: place.soloStartSec,
-            frameTimeSec: options.frameTimeSec,
-            effects: item.effects,
-            headFade: item.headFade,
-            tailFade: item.tailFade,
-            compositeOverlays,
-            cues: captionCues,
-            captionStyle,
-            skipAudio: true,
-            signal,
-            onRangeProgress,
-          });
+          await appendStill({ ...solo, bitmap: await item.still.open(), durationSec });
         } else {
           const speed = item.range.durationSec / item.outputDurationSec;
-          const srcStart = item.range.startSec + place.inOverlapSec * speed;
-          const srcEnd = item.range.endSec - place.outOverlapSec * speed;
+          const startSec = item.range.startSec + place.inOverlapSec * speed;
+          const endSec = item.range.endSec - place.outOverlapSec * speed;
           await appendRange({
-            mb,
-            input: item.input,
-            // A retimed clip keeps its whole source span: the clock, not the range, picks
-            // frames, and the overlaps are carved out of its OUTPUT time below.
-            range: item.clock
-              ? item.range
-              : { startSec: srcStart, endSec: srcEnd, durationSec: srcEnd - srcStart },
+            ...solo,
+            input: item.source.open(),
+            muteAudio: item.muteAudio,
+            // On the grid, or with its own source clock, the clip keeps its whole source range:
+            // the ticks or the clock pick the frames. Otherwise the range is the solo part.
+            range:
+              ticks || item.clock
+                ? item.range
+                : { startSec, endSec, durationSec: endSec - startSec },
             ...(item.clock
               ? {
-                  retime: {
-                    clock: item.clock,
-                    localStartSec: place.inOverlapSec,
-                    durationSec: soloDuration,
-                  },
+                  retime: { clock: item.clock, localStartSec: place.inOverlapSec, durationSec },
                 }
               : {}),
-            ctx,
-            videoSource,
-            audioSource,
-            targetWidth,
-            targetHeight,
-            backgroundColor: options.backgroundColor,
-            cumulativeOffset: place.soloStartSec,
-            frameTimeSec: options.frameTimeSec,
-            muteAudio: item.muteAudio,
-            frameRate: options.frameRate,
-            effects: item.effects,
-            headFade: item.headFade,
-            tailFade: item.tailFade,
-            compositeOverlays,
-            cues: captionCues,
-            captionStyle,
-            skipAudio: true,
-            signal,
-            onRangeProgress,
           });
         }
       }
-      processedDuration += soloDuration;
-
-      // Cross-dissolve overlap with the next clip (blends both onto the seam).
-      if (place.outOverlapSec > 0 && i + 1 < prepared.length) {
-        await appendOverlapTransition({
-          mb,
-          ctx,
-          videoSource,
-          targetWidth,
-          targetHeight,
-          backgroundColor: options.backgroundColor,
-          // The overlap between clip i and i+1 is driven by i+1's incoming transition.
-          type: items[i + 1]?.transition?.type ?? 'crossDissolve',
-          outgoing: toCrossClip(item),
-          incoming: toCrossClip(prepared[i + 1]),
-          overlapOutputSec: place.outOverlapSec,
-          outputStart: place.soloEndSec,
-          frameTimeSec: options.frameTimeSec,
-          compositeOverlays,
-          cues: captionCues,
-          captionStyle,
-          signal,
-        });
-        processedDuration += place.outOverlapSec;
-      }
-
-      options.onProgress?.({
-        progress: totalDuration > 0 ? processedDuration / totalDuration : 0,
-        processedClips: i + 1,
-        totalClips: prepared.length,
-      });
+      releaseItemsBefore(drawn[runIndex + 1]?.index ?? prepared.length);
+      const clipDone = drawn[runIndex + 1]?.index !== index;
+      reportProgress(run.endSec, clipDone ? index + 1 : index);
     }
 
-    for (const overlay of [
-      ...preparedOverlays,
-      ...preparedGroups.flatMap((group) => group.overlays),
-    ]) {
-      if (overlay.reader?.active) await overlay.reader.close();
-    }
+    await releaseOverlays(preparedOverlays);
+    for (const group of preparedGroups) await releaseGroup(group);
     if (options.frameTimeSec !== undefined) {
       const blob = await offscreen.convertToBlob({ type: 'image/png' });
       return {
@@ -850,8 +981,8 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
       };
     }
 
-    // Audio: one PCM mixdown for the whole timeline. Base video clips build the
-    // plan here; overlay + bed tracks add themselves in later waves. Cross-dissolve
+    // Audio: one PCM mix for the whole timeline, a window at a time. Base video clips build the
+    // plan here; overlay and bed tracks add themselves below. Cross-dissolve
     // overlaps sum via complementary fade envelopes (= a crossfade); color-ramp
     // transitions (fade/dip) fade audio to silence over the same window. Always fed
     // (a silent master when nothing has audio) so the audio track spans the video.
@@ -870,7 +1001,7 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
         transitionFadeOutSec: Math.max(place.outOverlapSec, item.tailFade?.durationSec ?? 0),
       });
       audioPlan.push({
-        input: item.input,
+        input: item.source,
         sourceStartSec: item.range.startSec,
         sourceEndSec: item.range.endSec,
         speed: item.range.durationSec / item.outputDurationSec,
@@ -883,9 +1014,9 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
     }
     // Overlay-track audio floats on top at each overlay's absolute startSec.
     for (const overlay of preparedOverlays) {
-      if (!overlay.audioInput || overlay.muteAudio) continue;
+      if (!overlay.audioSource || overlay.muteAudio) continue;
       audioPlan.push({
-        input: overlay.audioInput,
+        input: overlay.audioSource,
         sourceStartSec: overlay.sourceStartSec,
         sourceEndSec: overlay.sourceEndSec,
         speed: overlay.speed,
@@ -896,8 +1027,7 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
       });
     }
     audioPlan.push(...buildAudioBedPlanItems(preparedAudio));
-    const audioMaster = await mixdownTimelineAudio(mb, audioPlan, totalDuration, signal);
-    await feedMixdown(mb, audioSource, audioMaster, signal);
+    await feedTimelineAudio(mb, audioSource, audioPlan, totalDuration, signal);
     throwIfAborted(signal);
 
     await output.finalize();
@@ -928,33 +1058,19 @@ export async function composeTimeline(options: ComposeTimelineOptions): Promise<
       durationSec: totalDuration,
       width: targetWidth,
       height: targetHeight,
+      color: {
+        path: videoEncoding.path,
+        ...(videoEncoding.reason ? { reason: videoEncoding.reason } : {}),
+      },
     };
   } finally {
     if (cancelOutput && !outputFinalized) {
       await cancelOutput().catch(() => undefined);
     }
     videoEncoding?.dispose();
-    for (const item of prepared) {
-      if (item.kind === 'video') {
-        disposeInput(item.input);
-      } else {
-        try {
-          item.bitmap.close();
-        } catch {
-          // noop
-        }
-      }
-    }
-    for (const overlay of [
-      ...preparedOverlays,
-      ...preparedGroups.flatMap((group) => group.overlays),
-    ]) {
-      if (overlay.reader?.active) await overlay.reader.close().catch(() => undefined);
-    }
-    for (const overlay of preparedOverlays) overlay.dispose();
-    for (const group of preparedGroups) disposeGroup(group);
-    for (const audio of preparedAudio) {
-      disposeInput(audio.input);
-    }
+    // Decoders close before the sources they read.
+    for (const overlay of preparedOverlays) await releaseOverlays([overlay]).catch(() => undefined);
+    for (const group of preparedGroups) await releaseGroup(group).catch(() => undefined);
+    media.releaseAll();
   }
 }

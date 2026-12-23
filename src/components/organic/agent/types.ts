@@ -17,6 +17,7 @@ import type {
   PipelineStage,
   PlanItem,
   ProposedPlan,
+  VideoEditorReview,
 } from '@continuum/contracts';
 import { pipelineStageEnum } from '@continuum/contracts';
 import type { AgentMentionMetadata, AgentMentionReference } from '@/lib/agent-references';
@@ -88,6 +89,7 @@ export type UiCard =
   | { type: 'plan_card'; data: UiPlanCard }
   | { type: 'bulk_plan_card'; data: BulkContentPlan }
   | { type: 'media_strip'; data: ChatMediaStripData }
+  | { type: 'video_review'; data: VideoEditorReview }
   | { type: 'skill_proposal'; data: SkillProposalCardData }
   | { type: 'aeo_snapshot'; data: UiAeoSnapshotCard }
   | { type: 'agent_delegated'; data: AgentDelegatedFrameData }
