@@ -5,7 +5,7 @@ import { renderHook } from '@/i18n/__tests__/render';
 import { createCalendarStoreStub } from '@/lib/organic/testing/calendarStoreStub';
 
 const showMock = vi.fn();
-const updateDraftMock = vi.fn();
+const updateDraftMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/auth/getBrowserAccessToken', () => ({
   getBrowserAccessToken: async () => 'test-token',

@@ -804,7 +804,9 @@ async function main() {
   }
   if (flag('serve')) {
     console.log(`· serving; reuse with MEDIA_BENCH_APP=${APP}`);
-    await new Promise(() => {});
+    // Bun 1.5 exits (code 13) on a top-level await nothing can settle; the timer keeps the
+    // loop alive until SIGINT/SIGTERM stop the servers above.
+    await new Promise<never>(() => setInterval(() => {}, 1 << 30));
   }
 
   const label = option('label') ?? `run-${Date.now()}`;
