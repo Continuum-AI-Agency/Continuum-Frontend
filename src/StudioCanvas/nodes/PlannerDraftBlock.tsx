@@ -30,6 +30,7 @@ import type { PlannerDraftNodeData, StudioNode } from '../types';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { NodeBadge, NodeTitleBar } from './NodeChrome';
 import { PortHandle } from './PortHandle';
+import { draftScheduleForSave, nodeDayId } from './publish/draftSchedule';
 import { describeDraftWriteError } from './publish/draftWriteErrors';
 import { PlannerDraftBrowser } from './publish/PlannerDraftBrowser';
 import { publishingApi } from './publish/publishingApi';
@@ -51,13 +52,6 @@ const randomSlot = (order: number) => ({
   id: crypto.randomUUID?.() ?? `asset-${Date.now()}-${order}`,
   order,
 });
-
-const todayDayId = (): string => {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
-};
 
 export function mediaInputHandles(
   data: PlannerDraftNodeData,
@@ -214,9 +208,7 @@ export function PlannerDraftBlock({
           : { platformAccountId: data.platformAccountId }),
         ...(caption.trim() ? { caption: caption.trim() } : {}),
         format,
-        ...(data.targetDraftId ? {} : { dayId: data.dayId ?? todayDayId() }),
-        ...(data.dayId && data.targetDraftId ? { dayId: data.dayId } : {}),
-        ...(data.timeOfDay ? { timeOfDay: data.timeOfDay } : {}),
+        ...draftScheduleForSave(data),
         ...(assets.length > 0 ? { assets } : {}),
         ...(data.targetUpdatedAt ? { expectedUpdatedAt: data.targetUpdatedAt } : {}),
         clientKey: `canvas:${id}`,
@@ -235,7 +227,7 @@ export function PlannerDraftBlock({
         variant: 'success',
       });
     } catch (cause) {
-      const message = describeDraftWriteError(cause);
+      const message = describeDraftWriteError(cause, translateUi);
       patchData({ error: message });
       show({
         title: translateUi('could_not_save_the_draft_a710bce6'),
@@ -392,7 +384,7 @@ export function PlannerDraftBlock({
                 <Input
                   type="date"
                   className="nodrag h-8 text-xs"
-                  value={data.dayId ?? todayDayId()}
+                  value={nodeDayId(data)}
                   onChange={(event) => patchData({ dayId: event.target.value })}
                   aria-label={translateUi('scheduled_day_39bd64a6')}
                 />
