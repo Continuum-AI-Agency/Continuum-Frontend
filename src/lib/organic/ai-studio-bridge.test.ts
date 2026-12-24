@@ -97,8 +97,41 @@ describe('ai-studio-bridge', () => {
       'one platform',
     );
     expect(aiStudioHandoffIssue({ ...draft, platforms: ['youtube'] })).toBe(
-      'AI Studio opens Instagram, LinkedIn and TikTok posts only. Edit this YouTube post here in the Calendar.',
+      'AI Studio opens Instagram, Facebook, LinkedIn and TikTok posts only. Edit this YouTube post here in the Calendar.',
     );
+  });
+
+  it('opens every Facebook format in AI Studio and round-trips it as Facebook', () => {
+    for (const [format, postType] of [
+      ['Post', 'post'],
+      ['Reel', 'reel'],
+      ['Carousel', 'carousel'],
+    ] as const) {
+      expect(
+        aiStudioHandoffIssue({
+          status: 'draft',
+          platforms: ['facebook'],
+          format,
+          backendDraftId: 'server-1',
+          updatedAt: '2026-12-22T23:59:55.028+00:00',
+        }),
+      ).toBeNull();
+      const apply = plannerAiStudioApplyRequestSchema.parse({
+        schemaVersion: 'planner_ai_apply_v1',
+        draftId: 'draft-1',
+        brandProfileId: 'brand-1',
+        expectedUpdatedAt: '2026-12-22T23:59:55.028+00:00',
+        postType,
+        platform: 'facebook',
+        overwrite: true,
+        contentPatch: {},
+        assets: [{ role: 'primary', kind: 'image', sourceUrl: 'https://example.com/a.png' }],
+      });
+      expect(apply.platform).toBe('facebook');
+      expect(resolveWorkflowConceptSpec({ platform: 'facebook', postType })).toEqual(
+        resolveWorkflowConceptSpec({ platform: 'instagram', postType }),
+      );
+    }
   });
 
   it('explains a LinkedIn Reel instead of calling it "not supported", and names the way out', () => {

@@ -54,6 +54,25 @@ describe('coerceNodeConfig — the agent write-time guard', () => {
     expect(result.changes).toEqual([]);
   });
 
+  // A canvas agent wrote `dayId: "today"` on a planner node. Nothing refused it, so every Save
+  // from that node failed the write contract with no field named.
+  it('drops a planner day or time the Planner cannot read, and says so', () => {
+    const result = coerceNodeConfig('plannerDraft', {
+      caption: 'copy',
+      dayId: 'today',
+      timeOfDay: '9 AM',
+    });
+
+    expect(result.data).toEqual({ caption: 'copy' });
+    expect(result.changes.join(' ')).toContain('"today"');
+    expect(result.changes.join(' ')).toContain('"9 AM"');
+  });
+
+  it('keeps a planner day and time in the wire format', () => {
+    const patch = { dayId: '2026-12-23', timeOfDay: '09:00' };
+    expect(coerceNodeConfig('plannerDraft', patch)).toEqual({ data: patch, changes: [] });
+  });
+
   it('leaves node types with no config guard alone', () => {
     const patch = { value: 'x' };
     expect(coerceNodeConfig('string', patch).data).toBe(patch);

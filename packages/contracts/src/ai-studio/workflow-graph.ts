@@ -7,6 +7,7 @@ import {
   cutTransientKindSchema,
   DEFAULT_CUT_TRANSIENTS,
 } from '../headless-content/cutEdit';
+import { plannerDayIdSchema, plannerTimeOfDaySchema } from '../organic/planner-schedule';
 import { actionDef, actionInputPort, actionOutputModality, isActionId } from './action-registry';
 import { API_RENDER_MEDIA_LIST_MAX } from './api-renders';
 import { type BatchItemKind, batchItemType, MAX_BATCH_ITEMS } from './batch-node';
@@ -2394,6 +2395,25 @@ function coerceFastCutConfig(patch: Record<string, unknown>): NodeConfigCoercion
   return { data: next, changes };
 }
 
+/**
+ * A planner draft's day and time are refused unless the Planner can read them. An agent wrote
+ * `dayId: "today"`; it was stored as is, and every Save from the node then failed the write
+ * contract. Dropping it leaves the node on its own default, the current day.
+ */
+function coercePlannerDraftConfig(patch: Record<string, unknown>): NodeConfigCoercion {
+  const data = { ...patch };
+  const changes: string[] = [];
+  for (const [key, schema, expected] of [
+    ['dayId', plannerDayIdSchema, 'a calendar day as YYYY-MM-DD'],
+    ['timeOfDay', plannerTimeOfDaySchema, 'a 24-hour time as HH:mm'],
+  ] as const) {
+    if (data[key] === undefined || schema.safeParse(data[key]).success) continue;
+    changes.push(`${key} ${JSON.stringify(data[key])} dropped: it must be ${expected}`);
+    delete data[key];
+  }
+  return { data, changes };
+}
+
 export function coerceNodeConfig(
   type: StudioNodeType,
   patch: Record<string, unknown>,
@@ -2402,6 +2422,7 @@ export function coerceNodeConfig(
   if (isVideoGeneratorNodeType(type)) return coerceVideoGeneratorConfig(type, patch, current);
   if (type === 'action') return coerceActionConfig(patch, current);
   if (type === 'fastCut') return coerceFastCutConfig(patch);
+  if (type === 'plannerDraft') return coercePlannerDraftConfig(patch);
   if (type !== 'nanoGen') return { data: patch, changes: [] };
 
   const changes: string[] = [];
