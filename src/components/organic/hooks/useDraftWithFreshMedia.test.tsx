@@ -174,4 +174,66 @@ describe('useDraftWithFreshMedia', () => {
     await waitFor(() => expect(screen.getByTestId('empty')).toBeTruthy());
     expect(signPosts()).toBe(0);
   });
+
+  // The preview panel is one mounted component reused across posts. The re-signed URL used to
+  // sit in state with no record of which media it belonged to, so every post opened after one
+  // with a single image showed that image until the page was reloaded.
+  describe('when the surface moves to another draft', () => {
+    function MediaConsumer({ draft }: { draft: OrganicCalendarDraft }) {
+      const { mediaSuggestion } = useDraftWithFreshMedia(draft, 'brand-1');
+      return (
+        <span data-testid="media">
+          {JSON.stringify([
+            mediaSuggestion?.assetUrl ?? null,
+            mediaSuggestion?.reel?.signedUrl ?? null,
+            mediaSuggestion?.hyperframe?.mp4Url ?? null,
+            mediaSuggestion?.hyperframe?.coverImageUrl ?? null,
+          ])}
+        </span>
+      );
+    }
+    const FRESH = 'https://signed.example.com/fresh.png';
+    const withSuggestion = (
+      id: string,
+      mediaSuggestion: Record<string, unknown>,
+    ): OrganicCalendarDraft =>
+      draftWithDurablePair({
+        id,
+        publishingAssets: undefined,
+        mediaSuggestion: mediaSuggestion as OrganicCalendarDraft['mediaSuggestion'],
+      });
+    const shown = () => JSON.parse(screen.getByTestId('media').textContent ?? '[]');
+
+    it.each([
+      [
+        'single image',
+        { bucket: 'brand-profile-assets', url: 'organic/brand/a.png' },
+        { prompt: 'an image nobody has generated yet' },
+      ],
+      [
+        'reel',
+        { reel: { generated: true, bucket: 'brand-profile-assets', url: 'organic/brand/a.mp4' } },
+        { reel: { generated: false } },
+      ],
+      [
+        'hyperframe film',
+        {
+          hyperframe: {
+            mp4Bucket: 'brand-profile-assets',
+            mp4Path: 'organic/brand/a.mp4',
+            bucket: 'brand-profile-assets',
+            coverPath: 'organic/brand/a.jpg',
+          },
+        },
+        { hyperframe: { durationSeconds: 8 } },
+      ],
+    ])('never lends its %s to a post without media', async (_name, withMedia, withoutMedia) => {
+      const view = render(<MediaConsumer draft={withSuggestion('has-media', withMedia)} />);
+      await waitFor(() => expect(shown()).toContain(FRESH));
+
+      view.rerender(<MediaConsumer draft={withSuggestion('no-media', withoutMedia)} />);
+
+      expect(shown()).toEqual([null, null, null, null]);
+    });
+  });
 });

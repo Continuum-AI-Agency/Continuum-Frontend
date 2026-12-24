@@ -1,3 +1,4 @@
+import { plannerDayIdSchema, plannerTimeOfDaySchema } from '../organic/planner-schedule';
 import { z } from 'zod';
 import { actionOutputModality } from './action-registry';
 import { pinFromNode, resolveApiRenderVariations } from './api-render-variables';
@@ -137,6 +138,24 @@ export function canvasPublishingAssets(args: {
   });
 }
 
+/**
+ * The schedule a Planner node sends with a save. A new draft goes on the node's day, or on
+ * `today` when the node holds none the Planner can read (an agent once wrote "today"). A draft
+ * picked from the Planner keeps its own: the node hides its date fields once a draft is bound, so
+ * a day left on the node is not one the user chose for it, and sending it would move the post.
+ */
+export function plannerDraftSchedule(
+  data: { targetDraftId?: unknown; dayId?: unknown; timeOfDay?: unknown },
+  today: string,
+): { dayId?: string; timeOfDay?: string } {
+  if (data.targetDraftId) return {};
+  const timeOfDay = plannerTimeOfDaySchema.safeParse(data.timeOfDay).data;
+  return {
+    dayId: plannerDayIdSchema.safeParse(data.dayId).data ?? today,
+    ...(timeOfDay ? { timeOfDay } : {}),
+  };
+}
+
 export function plannerDraftRequest(args: {
   brandId: string;
   nodeId: string;
@@ -180,8 +199,7 @@ export function plannerDraftRequest(args: {
       : { platform: data.platform, platformAccountId: data.platformAccountId }),
     ...(typeof caption === 'string' ? { caption: caption.trim() } : {}),
     format: data.format ?? 'image',
-    dayId: data.dayId ?? (data.targetDraftId ? undefined : args.dayId),
-    timeOfDay: data.timeOfDay,
+    ...plannerDraftSchedule(data, args.dayId),
     ...(assets.length ? { assets } : {}),
     clientKey: args.clientKey,
   });
