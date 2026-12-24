@@ -107,6 +107,15 @@ describe('useAiStudioHandoff — carousel handoff', () => {
     });
   });
 
+  it('hands a Facebook post over as Facebook, never as Instagram', async () => {
+    window.localStorage.clear();
+    renderHandoff(agentCarouselDraft({ id: 'draft-fb', platforms: ['facebook'], format: 'Post' }));
+
+    await waitFor(() => {
+      expect(readPersistedHandoff('draft-fb').platform).toBe('facebook');
+    });
+  });
+
   it('leaves a single-image post at one output and no per-slide direction', async () => {
     window.localStorage.clear();
     renderHandoff(

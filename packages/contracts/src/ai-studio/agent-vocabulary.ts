@@ -107,6 +107,8 @@ const CONFIG_FIELD_HINTS: Record<string, string> = {
   'designRef.mode': designRefModeSchema.options.join('|'),
   'export.format': `${IMAGE_EXPORT_FORMATS.join('|')} for a still, ${VIDEO_EXPORT_FORMATS.join('|')} for a clip — ids are case-exact`,
   'element.elementId': ELEMENT_NODE_ELEMENT_ID_HINT,
+  'plannerDraft.dayId': 'YYYY-MM-DD, never a word like "today" — leave it out for today',
+  'plannerDraft.timeOfDay': 'HH:mm, 24-hour',
 };
 
 const formatConfigField = (type: StudioNodeType, field: string): string => {

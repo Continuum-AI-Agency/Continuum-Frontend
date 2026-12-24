@@ -65,7 +65,21 @@ const TEXT_TITLE = 'PLSTUDIO TikTok copy — text-only handoff';
 const TEXT_CAPTION = 'Original TikTok caption';
 const CAROUSEL_SLIDES = 3;
 
+// The three Planner ↔ Canvas failures reported together on Facebook drafts (2026-12-23).
+const FACEBOOK_CLIENT_KEY = `${BENCH_CLIENT_KEY_PREFIX}facebook`;
+const FACEBOOK_TITLE = 'PLSTUDIO Facebook — opens in AI Studio like Instagram';
+const NO_MEDIA_CLIENT_KEY = `${BENCH_CLIENT_KEY_PREFIX}no-media`;
+const NO_MEDIA_TITLE = 'PLSTUDIO No media — must never borrow the last image';
+const SAVE_CLIENT_KEY = `${BENCH_CLIENT_KEY_PREFIX}canvas-save`;
+const SAVE_TITLE = 'PLSTUDIO Canvas save — an image reaches an existing Facebook draft';
+const SAVED_CAPTION = 'PLSTUDIO caption saved from the Canvas';
+const PLANNER_NODE_ID = 'plstudio-planner-draft';
+const LIBRARY_NODE_ID = 'plstudio-library-image';
+const LIBRARY_ASSET_ID = 'bbbbbbbb-0000-4000-8000-00000000cf01';
+const LIBRARY_BUCKET = 'media-library';
+
 const BASE_IMAGE_PATH = `${BRAND_ID}/planner-studio-handoff-bench/base.png`;
+const LIBRARY_IMAGE_PATH = `${BRAND_ID}/planner-studio-handoff-bench/library.png`;
 const slidePath = (index: number) => `${BRAND_ID}/planner-studio-handoff-bench/slide-${index}.png`;
 
 // The node the user must land on, mirroring seedStarterFlow's deterministic ids.
@@ -254,6 +268,151 @@ function textOnlyDraftRow() {
   };
 }
 
+// A Facebook draft in the shape production stores: durable bucket+path pairs and no signed URL,
+// so every surface has to re-sign the image before it can show it.
+function facebookDraftRow(params: {
+  clientKey: string;
+  title: string;
+  offsetDays: number;
+  imagePath?: string;
+}) {
+  const dayId = dayIdOffsetFromToday(params.offsetDays);
+  const caption = `${params.title} (caption)`;
+  return {
+    brand_id: BRAND_ID,
+    user_id: OWNER_ID,
+    platform: 'facebook',
+    platform_account_id: 'unassigned',
+    status: 'draft',
+    scheduled_date: `${dayId}T12:00:00.000Z`,
+    client_key: params.clientKey,
+    media_stage: params.imagePath ? 'realized' : 'storyboard_ready',
+    slot_data: {
+      placementId: params.clientKey,
+      dayId,
+      weekStart: dayId,
+      timeLabel: '12:00 PM',
+      platform: 'facebook',
+      trendId: null,
+      title: params.title,
+      caption,
+    },
+    content_json: {
+      content: { type: 'post', format: 'Single image post' },
+      copy: { caption, hashtags: { high: [], medium: [], low: [] }, claims: [] },
+      publishingAssets: params.imagePath
+        ? [
+            {
+              role: 'primary',
+              kind: 'image',
+              storagePath: params.imagePath,
+              storageUrl: '',
+              bucket: BUCKET,
+              mimeType: 'image/png',
+            },
+          ]
+        : [],
+      creative: {
+        mediaSuggestion: {
+          kind: 'image',
+          prompt: 'An image direction.',
+          ...(params.imagePath ? { bucket: BUCKET, url: params.imagePath } : {}),
+        },
+      },
+      quality: { passed: true },
+    },
+  };
+}
+
+async function readDraft(supabase: SupabaseClient, clientKey: string) {
+  const { data } = await supabase
+    .schema('organic')
+    .from('organic_calendar_drafts')
+    .select('id, updated_at, scheduled_date, platform, content_json')
+    .eq('brand_id', BRAND_ID)
+    .eq('client_key', clientKey)
+    .single()
+    .throwOnError();
+  return data as {
+    id: string;
+    updated_at: string;
+    scheduled_date: string;
+    platform: string;
+    content_json: Record<string, unknown> & { copy?: { caption?: string } };
+  };
+}
+
+async function seedLibraryImage(supabase: SupabaseClient): Promise<string> {
+  await supabase.storage
+    .from(LIBRARY_BUCKET)
+    .upload(LIBRARY_IMAGE_PATH, onePixelPng(), { contentType: 'image/png', upsert: true });
+  const media = supabase.schema('media');
+  const image = {
+    brand_id: BRAND_ID,
+    bucket: LIBRARY_BUCKET,
+    storage_path: LIBRARY_IMAGE_PATH,
+    file_name: 'plstudio-library.png',
+    mime_type: 'image/png',
+  };
+  await media
+    .from('assets')
+    .upsert(
+      {
+        id: LIBRARY_ASSET_ID,
+        ...image,
+        kind: 'image',
+        width: 1080,
+        height: 1080,
+        source: 'canvas',
+        status: 'ready',
+        tags: ['e2e-bench'],
+      },
+      { onConflict: 'id' },
+    )
+    .throwOnError();
+  const existing = await media
+    .from('asset_versions')
+    .select('id')
+    .eq('asset_id', LIBRARY_ASSET_ID)
+    .limit(1)
+    .throwOnError();
+  let versionId = (existing.data as { id: string }[] | null)?.[0]?.id;
+  if (!versionId) {
+    const created = await media
+      .from('asset_versions')
+      .insert({ ...image, asset_id: LIBRARY_ASSET_ID, version_number: 1 })
+      .select('id')
+      .single()
+      .throwOnError();
+    versionId = (created.data as { id: string }).id;
+  }
+  await media
+    .from('assets')
+    .update({ head_version_id: versionId })
+    .eq('id', LIBRARY_ASSET_ID)
+    .throwOnError();
+  return versionId;
+}
+
+// /organic and /ai-studio are gated by plan. Returns the products this run added, so cleanup
+// takes back exactly those and leaves any the local stack already had.
+async function grantBenchProducts(supabase: SupabaseClient): Promise<string[]> {
+  const products = supabase.schema('billing').from('brand_products');
+  const { data } = await products
+    .upsert(
+      ['studio', 'organic_agent'].map((product) => ({
+        brand_id: BRAND_ID,
+        product,
+        source: 'admin',
+        active: true,
+      })),
+      { onConflict: 'brand_id,product', ignoreDuplicates: true },
+    )
+    .select('product')
+    .throwOnError();
+  return ((data ?? []) as { product: string }[]).map((row) => row.product);
+}
+
 async function setActiveBrand(supabase: SupabaseClient, activeBrandId: string): Promise<void> {
   await supabase
     .schema('brand_profiles')
@@ -400,8 +559,8 @@ async function readCanvas(
   return { nodes: row?.nodes ?? [], edges: row?.edges ?? [] };
 }
 
-// The affordance itself: select the draft, then press the preview panel's own
-// "Open in AI Studio" — the exact button in the #195 and #256 screenshots.
+// The affordance itself: select the draft, then choose "Open in AI Studio" from the preview
+// panel's own "Post actions" menu (it was a button in the #195 and #256 screenshots).
 //
 // Selection goes through `?tab=planner&draftId=`, the product's own deep-link
 // (agent JobGrid → "View draft"), rather than the list view. The list toggle is a
@@ -420,11 +579,16 @@ async function openDraftInAiStudio(page: Page, clientKey: string): Promise<void>
     timeout: 180_000,
   });
 
-  const openButton = page.getByRole('button', { name: 'Open in AI Studio', exact: true }).first();
-  await expect(openButton).toBeEnabled({ timeout: 60_000 });
-  await openButton.click();
+  await page
+    .getByRole('complementary', { name: 'Draft preview' })
+    .getByRole('button', { name: 'Post actions', exact: true })
+    .click();
+  const openItem = page.getByRole('menuitem', { name: /^Open in AI Studio/ });
+  await expect(openItem).toBeEnabled({ timeout: 60_000 });
+  await openItem.click();
 
-  await expect(page).toHaveURL(/\/ai-studio/, { timeout: 60_000 });
+  // The first trip waits for `next dev` to compile the canvas route.
+  await expect(page).toHaveURL(/\/ai-studio/, { timeout: 180_000 });
   await expect(page.locator('.react-flow__node').first()).toBeVisible({ timeout: 120_000 });
 }
 
@@ -456,6 +620,7 @@ test.describe.configure({ mode: 'serial' });
 test.describe('planner → AI Studio handoff (#307)', () => {
   let roomId = '';
   let previousActiveBrandId: string | null = null;
+  let grantedProducts: string[] = [];
   let primaryUrl = '';
   let slideUrls: string[] = [];
   let backend: LocalBackend | null = null;
@@ -481,6 +646,7 @@ test.describe('planner → AI Studio handoff (#307)', () => {
       (previous as { active_brand_id?: string } | null)?.active_brand_id ?? null;
 
     await repairOnboarding(supabase);
+    grantedProducts = await grantBenchProducts(supabase);
     await setActiveBrand(supabase, BRAND_ID);
 
     primaryUrl = await uploadBaseImage(supabase, BASE_IMAGE_PATH);
@@ -517,6 +683,14 @@ test.describe('planner → AI Studio handoff (#307)', () => {
           slideUrls,
         }),
         textOnlyDraftRow(),
+        facebookDraftRow({
+          clientKey: FACEBOOK_CLIENT_KEY,
+          title: FACEBOOK_TITLE,
+          offsetDays: 0,
+          imagePath: BASE_IMAGE_PATH,
+        }),
+        facebookDraftRow({ clientKey: NO_MEDIA_CLIENT_KEY, title: NO_MEDIA_TITLE, offsetDays: 0 }),
+        facebookDraftRow({ clientKey: SAVE_CLIENT_KEY, title: SAVE_TITLE, offsetDays: 3 }),
       ])
       .throwOnError();
 
@@ -537,6 +711,8 @@ test.describe('planner → AI Studio handoff (#307)', () => {
         BASE_IMAGE_PATH,
         ...Array.from({ length: CAROUSEL_SLIDES }, (_, i) => slidePath(i)),
       ]);
+    await supabase.schema('media').from('assets').delete().eq('id', LIBRARY_ASSET_ID);
+    await supabase.storage.from(LIBRARY_BUCKET).remove([LIBRARY_IMAGE_PATH]);
     if (roomId) {
       await supabase
         .schema('brand_profiles')
@@ -544,6 +720,14 @@ test.describe('planner → AI Studio handoff (#307)', () => {
         .delete()
         .eq('brand_profile_id', BRAND_ID)
         .eq('room_id', roomId);
+    }
+    if (grantedProducts.length > 0) {
+      await supabase
+        .schema('billing')
+        .from('brand_products')
+        .delete()
+        .eq('brand_id', BRAND_ID)
+        .in('product', grantedProducts);
     }
     if (previousActiveBrandId) await setActiveBrand(supabase, previousActiveBrandId);
     await backend?.stop();
@@ -725,5 +909,120 @@ test.describe('planner → AI Studio handoff (#307)', () => {
     expect((data?.content_json as { copy?: { caption?: string } } | null)?.copy?.caption).toBe(
       'Edited TikTok caption from AI Studio',
     );
+  });
+
+  test('a Facebook post opens in AI Studio with its image as the base', async ({ page }) => {
+    test.setTimeout(300_000);
+    await openDraftInAiStudio(page, FACEBOOK_CLIENT_KEY);
+    const generatorId = postGeneratorId(FACEBOOK_CLIENT_KEY);
+    const canvas = await waitForSeededCanvas(admin(), roomId, generatorId);
+    expect(canvas.nodes.map((node) => node.id)).toContain(`organic-seed-text-${FACEBOOK_CLIENT_KEY}`);
+    const generator = canvas.nodes.find((node) => node.id === generatorId);
+    expect(generator?.data?.generatedImageStoragePath).toBe(BASE_IMAGE_PATH);
+    // The room is full by now, so this also proves the camera goes to the post.
+    await expect(canvasNode(page, generatorId)).toBeInViewport({ timeout: 60_000 });
+  });
+
+  test('moving to a post without media never shows the previous post’s image', async ({ page }) => {
+    test.setTimeout(300_000);
+    await page.goto('/organic?tab=planner', { waitUntil: 'domcontentloaded' });
+    const preview = page.getByRole('complementary', { name: 'Draft preview' });
+    // A click that lands while the calendar is still hydrating selects nothing, so it is retried.
+    const select = async (title: string) => {
+      const chip = page.getByRole('button', { name: title, exact: false }).first();
+      await expect(chip).toBeVisible({ timeout: 180_000 });
+      await expect(async () => {
+        await chip.click({ timeout: 5_000 });
+        await expect(preview.getByText(`${title} (caption)`).first()).toBeVisible({
+          timeout: 5_000,
+        });
+      }).toPass({ timeout: 90_000 });
+    };
+    await select(FACEBOOK_TITLE);
+    const staleImage = preview.locator('img[src*="base.png"]');
+    await expect(staleImage.first()).toBeVisible({ timeout: 60_000 });
+
+    // The same page, no reload: a reload is what used to clear the wrong image.
+    await select(NO_MEDIA_TITLE);
+    await expect(staleImage).toHaveCount(0);
+  });
+
+  // The stored node is the reported one: an agent wrote the word "today" as its day.
+  test('a Canvas image saves into an existing Facebook draft and leaves its day alone', async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    const supabase = admin();
+    const versionId = await seedLibraryImage(supabase);
+    const before = await readDraft(supabase, SAVE_CLIENT_KEY);
+    await supabase
+      .schema('brand_profiles')
+      .from('canvas_sessions')
+      .update({
+        nodes: [
+          {
+            id: LIBRARY_NODE_ID,
+            type: 'image',
+            position: { x: 0, y: 0 },
+            style: { width: 300, height: 300 },
+            data: {
+              assetId: LIBRARY_ASSET_ID,
+              assetVersionId: versionId,
+              bucket: LIBRARY_BUCKET,
+              storagePath: LIBRARY_IMAGE_PATH,
+            },
+          },
+          {
+            id: PLANNER_NODE_ID,
+            type: 'plannerDraft',
+            position: { x: 420, y: 0 },
+            style: { width: 360, height: 520 },
+            data: {
+              mode: 'create',
+              format: 'image',
+              platform: 'facebook',
+              dayId: 'today',
+              caption: SAVED_CAPTION,
+              targetDraftId: before.id,
+              targetUpdatedAt: before.updated_at,
+              targetTitle: SAVE_TITLE,
+            },
+          },
+        ],
+        edges: [
+          {
+            id: 'plstudio-save-edge',
+            source: LIBRARY_NODE_ID,
+            sourceHandle: 'image',
+            target: PLANNER_NODE_ID,
+            targetHandle: 'image-in',
+            type: 'dataType',
+            data: { dataType: 'image' },
+          },
+        ],
+      })
+      .eq('brand_profile_id', BRAND_ID)
+      .eq('room_id', roomId)
+      .throwOnError();
+
+    await page.goto('/ai-studio', { waitUntil: 'domcontentloaded' });
+    const node = canvasNode(page, PLANNER_NODE_ID);
+    await expect(node).toBeVisible({ timeout: 180_000 });
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (candidate) =>
+          candidate.url().includes('/publishing/organic/drafts') &&
+          candidate.request().method() === 'POST',
+        { timeout: 60_000 },
+      ),
+      node.getByRole('button', { name: 'Save to Planner' }).click(),
+    ]);
+    expect(response.status(), await response.text()).toBe(200);
+
+    const after = await readDraft(supabase, SAVE_CLIENT_KEY);
+    expect(after.content_json.copy?.caption).toBe(SAVED_CAPTION);
+    expect(JSON.stringify(after.content_json)).toContain(LIBRARY_ASSET_ID);
+    expect(after.scheduled_date).toBe(before.scheduled_date);
+    expect(after.platform).toBe('facebook');
   });
 });

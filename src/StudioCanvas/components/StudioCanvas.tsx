@@ -61,6 +61,7 @@ import { buildReferenceNodes, type ReferenceMediaItem } from '../utils/buildRefe
 import { computeReadyNodeIds, computeStyledEdges } from '../utils/edgeStyling';
 import { executeWorkflow } from '../utils/executeWorkflow';
 import { STUDIO_FIT_VIEW_OPTIONS } from '../utils/fitViewOptions';
+import { isRectInView } from '../utils/isRectInView';
 import { arrivalFrameKey } from '../utils/frameArrival';
 import { inlineReferenceImageNodes } from '../utils/inlineReferenceImageNodes';
 import { isValidConnection } from '../utils/isValidConnection';
@@ -147,7 +148,7 @@ function Flow({
   const lastMousePositionRef = useRef({ x: 240, y: 180 });
   const contextMenuAnchorRef = useRef<{ x: number; y: number } | null>(null);
 
-  const { screenToFlowPosition, fitView, setCenter, zoomIn, zoomOut } = useReactFlow();
+  const { screenToFlowPosition, fitView, getViewport, setCenter, zoomIn, zoomOut } = useReactFlow();
   const [canvasReady, setCanvasReady] = useState(false);
 
   useEffect(() => {
@@ -186,15 +187,20 @@ function Flow({
     const target = nodes.find((node) => node.id === targetNodeId);
     if (!target) return;
     focusedNodeRef.current = targetNodeId;
-    if (target.type === 'string') {
+    if (target.type === 'string' || !focusNodeId) {
       // React Flow's initial whole-room fit can finish after this effect. Wait
-      // for that camera move, then center the off-screen, unmeasured text node.
+      // for that camera move, then center the off-screen, unmeasured node. That fit
+      // stops at the minimum zoom, so on a busy canvas it leaves the seed outside.
       const width = typeof target.style?.width === 'number' ? target.style.width : 420;
       const height = typeof target.style?.height === 'number' ? target.style.height : 240;
       setNodes(nodes.map((node) => ({ ...node, selected: node.id === targetNodeId })));
       void (async () => {
         await fitView({ ...STUDIO_FIT_VIEW_OPTIONS, duration: 0 });
         if (focusedNodeRef.current !== targetNodeId) return;
+        const pane = reactFlowWrapper.current?.getBoundingClientRect();
+        const rect = { ...target.position, width, height };
+        // Already framed next to the user's own work: a closer look would push that out.
+        if (target.type !== 'string' && pane && isRectInView(rect, getViewport(), pane)) return;
         await setCenter(target.position.x + width / 2, target.position.y + height / 2, {
           zoom: 0.8,
           duration: 0,
@@ -203,12 +209,11 @@ function Flow({
       return;
     }
     setNodes(nodes.map((node) => ({ ...node, selected: node.id === targetNodeId })));
-    if (!focusNodeId) return;
     requestAnimationFrame(() => {
       if (focusedNodeRef.current !== targetNodeId) return;
       void fitView({ nodes: [target], padding: 0.65, duration: 300 });
     });
-  }, [canvasReady, fitView, focusNodeId, setCenter, targetNodeId, isLoading, nodes, setNodes]);
+  }, [canvasReady, fitView, focusNodeId, getViewport, setCenter, targetNodeId, isLoading, nodes, setNodes]);
 
   // Co-play: the agent works while the user watches. An agent write appends BELOW
   // everything already on the canvas, so on a room that is not empty it lands off

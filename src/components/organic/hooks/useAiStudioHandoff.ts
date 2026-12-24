@@ -146,11 +146,11 @@ export function useAiStudioHandoff({
       const prompts = deriveAiStudioPrompts(draft);
       const postType = normalizeDraftPostType(draft.format);
       const platform =
-        draft.platforms[0] === 'linkedin'
-          ? 'linkedin'
-          : draft.platforms[0] === 'tiktok'
-            ? 'tiktok'
-            : 'instagram';
+        draft.platforms[0] === 'facebook' ||
+        draft.platforms[0] === 'linkedin' ||
+        draft.platforms[0] === 'tiktok'
+          ? draft.platforms[0]
+          : 'instagram';
       const workflowConcept = resolveWorkflowConcept({ platform, postType });
       const slides =
         postType === 'carousel'

@@ -76,6 +76,34 @@ test('Planner reads the selected render pin and the wired caption', () => {
     }),
   ).toThrow('connected caption');
 });
+test('a save never carries a day the Planner cannot read, nor moves a draft it already placed', () => {
+  const save = (data: Record<string, unknown>) =>
+    plannerDraftRequest({
+      brandId,
+      nodeId: 'draft',
+      data: { caption: 'copy', ...data },
+      nodes: [],
+      edges: [],
+      clientKey: 'test',
+      dayId: '2026-10-02',
+    });
+  const bound = save({
+    targetDraftId: asset,
+    targetUpdatedAt: '2026-10-01T00:00:00Z',
+    dayId: 'today',
+    timeOfDay: '09:00',
+  });
+  expect(bound.draftId).toBe(asset);
+  expect(bound.dayId).toBeUndefined();
+  expect(bound.timeOfDay).toBeUndefined();
+  const fresh = { platform: 'facebook', dayId: 'today', timeOfDay: '9 AM' };
+  expect(save(fresh).dayId).toBe('2026-10-02');
+  expect(save(fresh).timeOfDay).toBeUndefined();
+  expect(save({ ...fresh, dayId: '2026-10-05', timeOfDay: '18:30' })).toMatchObject({
+    dayId: '2026-10-05',
+    timeOfDay: '18:30',
+  });
+});
 test('carousel ordering follows slots and refuses incomplete or unversioned inputs', () => {
   const data = {
     format: 'carousel',
