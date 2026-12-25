@@ -5,6 +5,7 @@ import { ProductGate } from '@/components/billing/ProductGate';
 import { ForgeSourceHandoff } from '@/components/forge/ForgeSourceHandoff';
 import { ForgeTabs } from '@/components/forge/ForgeTabs';
 import { MetaWritesSwitch } from '@/components/forge/MetaWritesSwitch';
+import { Link } from '@/i18n/navigation';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -40,6 +41,8 @@ export default async function ForgePage() {
     .maybeSingle();
   const role = permissions.find((entry) => entry.brand_profile_id === activeBrandId)?.role ?? null;
 
+  const managesWorkspace = role === 'owner' || role === 'admin';
+
   return (
     // The app content pane's own height, not a column: the gallery and the render grid want every
     // pixel of width, and each tab scrolls inside it so the tab strip stays put.
@@ -49,11 +52,21 @@ export default async function ForgePage() {
           <h1 className="text-2xl font-semibold tracking-tight">{translateUi('forge_8899ecd1')}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{translateUi('pageIntroduction')}</p>
         </div>
-        <MetaWritesSwitch
-          brandId={activeBrandId}
-          allowed={brandRow?.meta_writes_allowed === true}
-          canEdit={role === 'owner' || role === 'admin'}
-        />
+        <div className="flex flex-wrap items-center gap-4">
+          {managesWorkspace && (
+            <Link
+              href="/settings?section=general#workspace-members"
+              className="text-sm underline underline-offset-4"
+            >
+              {translateUi('workspaceMembers')}
+            </Link>
+          )}
+          <MetaWritesSwitch
+            brandId={activeBrandId}
+            allowed={brandRow?.meta_writes_allowed === true}
+            canEdit={managesWorkspace}
+          />
+        </div>
       </header>
       <Suspense fallback={null}>
         <ForgeSourceHandoff brandId={activeBrandId} />

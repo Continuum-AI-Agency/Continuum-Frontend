@@ -33,6 +33,7 @@ import {
   type HistoryScope,
   short,
   shown,
+  useHistoryAccess,
   useHistoryKeys,
   who,
 } from './shared';
@@ -107,21 +108,26 @@ export function HistoryOps({
   ready,
   versions,
 }: HistoryScope & { ready: boolean; versions: ForgeGraphVersion[] }) {
+  const { canEdit } = useHistoryAccess();
   const translateUi = useUiTranslations('forge');
   const scope = { brandId, assetId };
   const named = { scope, ready, versions };
   return (
     <>
-      <HistoryFold label={translateUi('copy_a_change_onto_a_branch_bee67d07')}>
-        <WithRefNames {...named}>
-          {(refs) => <CherryPick scope={scope} versions={versions} {...refs} />}
-        </WithRefNames>
-      </HistoryFold>
-      <HistoryFold label={translateUi('work_put_aside_26b2fcf5')}>
-        <WithRefNames {...named}>
-          {(refs) => <Stashes scope={scope} ready={ready} versions={versions} {...refs} />}
-        </WithRefNames>
-      </HistoryFold>
+      {canEdit && (
+        <>
+          <HistoryFold label={translateUi('copy_a_change_onto_a_branch_bee67d07')}>
+            <WithRefNames {...named}>
+              {(refs) => <CherryPick scope={scope} versions={versions} {...refs} />}
+            </WithRefNames>
+          </HistoryFold>
+          <HistoryFold label={translateUi('work_put_aside_26b2fcf5')}>
+            <WithRefNames {...named}>
+              {(refs) => <Stashes scope={scope} ready={ready} versions={versions} {...refs} />}
+            </WithRefNames>
+          </HistoryFold>
+        </>
+      )}
       <HistoryFold label={translateUi('where_each_branch_moved_8a0b1d06')}>
         <WithRefNames {...named}>
           {({ nameOf }) => <RefLog scope={scope} ready={ready} nameOf={nameOf} />}
@@ -741,6 +747,7 @@ function ReflogRow({
   head: string | null;
   nameOf: (ref: string) => string;
 }) {
+  const { canEdit } = useHistoryAccess();
   const translateUi = useUiTranslations('forge');
   const { refresh } = useHistoryKeys(scope);
   const undo = useMutation({
@@ -788,7 +795,7 @@ function ReflogRow({
         <span className="ml-auto text-muted-foreground text-xs">
           {who(entry.by)} · {when(entry.at)}
         </span>
-        {entry.from ? (
+        {canEdit && entry.from ? (
           <Button
             size="sm"
             variant="outline"

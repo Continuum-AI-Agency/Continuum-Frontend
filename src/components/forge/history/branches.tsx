@@ -21,6 +21,7 @@ import {
   type HistoryScope,
   rowControl,
   short,
+  useHistoryAccess,
   useHistoryKeys,
 } from './shared';
 
@@ -257,6 +258,7 @@ export function BranchList({
   view: HistoryView | null;
   onView: (view: HistoryView | null) => void;
 }) {
+  const { canEdit } = useHistoryAccess();
   const translateUi = useUiTranslations('forge');
   const { refresh } = useHistoryKeys({ brandId, assetId });
   const branches = useForgeBranches({ brandId, assetId }, ready);
@@ -353,7 +355,7 @@ export function BranchList({
                 { ref: `draft.${row.branch.id}`, name: row.branch.name, head },
                 row.branch.id,
               )}
-              {publishedHead ? (
+              {canEdit && publishedHead ? (
                 <>
                   <Button
                     {...control(row.branch.id, 'update')}
@@ -393,15 +395,17 @@ export function BranchList({
                   </Button>
                 </>
               ) : null}
-              <Button
-                {...control(row.branch.id, 'archive')}
-                size="sm"
-                variant="ghost"
-                onClick={() => archive.mutate(row)}
-                disabled={archive.isPending}
-              >
-                {translateUi('archive_66f4804e')}
-              </Button>
+              {canEdit && (
+                <Button
+                  {...control(row.branch.id, 'archive')}
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => archive.mutate(row)}
+                  disabled={archive.isPending}
+                >
+                  {translateUi('archive_66f4804e')}
+                </Button>
+              )}
               <RowDetails
                 label={translateUi('details_45989de4')}
                 nameId={`${rowId}-${row.branch.id}-name`}
@@ -433,41 +437,43 @@ export function BranchList({
           onRetry={() => archive.variables && archive.mutate(archive.variables)}
         />
       ) : null}
-      <form
-        className="flex flex-wrap items-center gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          create.mutate();
-        }}
-      >
-        <Input
-          ref={nameInput}
-          inputSize="sm"
-          className="w-48"
-          aria-label={translateUi('new_branch_name_514cee61')}
-          placeholder={translateUi('new_branch_name_514cee61')}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <label className="flex items-center gap-1 text-xs">
-          {translateUi('from_21819769')}
-          <select
-            className="rounded-md border bg-background px-2 py-1 text-xs"
-            value={from}
-            onChange={(event) => setFrom(event.target.value)}
-          >
-            <option value={PUBLISHED}>{publishedName}</option>
-            {versions.map((v) => (
-              <option key={v.id} value={v.id}>
-                {short(v.id)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Button size="sm" type="submit" disabled={!name.trim() || create.isPending}>
-          {translateUi('create_branch_f102a103')}
-        </Button>
-      </form>
+      {canEdit && (
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            create.mutate();
+          }}
+        >
+          <Input
+            ref={nameInput}
+            inputSize="sm"
+            className="w-48"
+            aria-label={translateUi('new_branch_name_514cee61')}
+            placeholder={translateUi('new_branch_name_514cee61')}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <label className="flex items-center gap-1 text-xs">
+            {translateUi('from_21819769')}
+            <select
+              className="rounded-md border bg-background px-2 py-1 text-xs"
+              value={from}
+              onChange={(event) => setFrom(event.target.value)}
+            >
+              <option value={PUBLISHED}>{publishedName}</option>
+              {versions.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {short(v.id)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button size="sm" type="submit" disabled={!name.trim() || create.isPending}>
+            {translateUi('create_branch_f102a103')}
+          </Button>
+        </form>
+      )}
       {create.error ? (
         <Refusal
           error={create.error}

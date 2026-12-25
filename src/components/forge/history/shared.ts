@@ -1,7 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useRef } from 'react';
 import { readForgeHistory } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS, forgeQueryKeys } from '../queryKeys';
+
+export type HistoryAccess = 'owner' | 'admin' | 'editor' | 'commenter' | 'viewer';
+export const HistoryAccessContext = createContext<HistoryAccess>('viewer');
+
+export function useHistoryAccess() {
+  const access = useContext(HistoryAccessContext);
+  const canRelease = access === 'owner' || access === 'admin';
+  const canEdit = canRelease || access === 'editor';
+  return { access, canRelease, canEdit, canComment: canEdit || access === 'commenter' };
+}
 
 /** One version in forge-store's graph (`GET …/graph`), newest first. */
 export type ForgeGraphVersion = {
@@ -81,9 +91,14 @@ const SETTLED_NO = new Set([
 export const forgeHistoryGraph = (brandId: string, assetId: string) => ({
   queryKey: forgeQueryKeys.forgeHistory(brandId, assetId, 'graph'),
   queryFn: () =>
-    readForgeHistory<{ versions: ForgeGraphVersion[] }>(brandId, assetId, 'graph', {
-      limit: '200',
-    }),
+    readForgeHistory<{ versions: ForgeGraphVersion[]; access?: HistoryAccess }>(
+      brandId,
+      assetId,
+      'graph',
+      {
+        limit: '200',
+      },
+    ),
   staleTime: FORGE_STALE_MS.active,
   retry: (failures: number, error: Error) => failures < 1 && !SETTLED_NO.has(error.message),
 });

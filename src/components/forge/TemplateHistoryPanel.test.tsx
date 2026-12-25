@@ -51,9 +51,9 @@ const versions: ForgeGraphVersion[] = [
   },
 ];
 
-function mount() {
+function mount(access: 'owner' | 'admin' | 'editor' | 'commenter' | 'viewer' = 'owner') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(key('graph'), { versions });
+  client.setQueryData(key('graph'), { versions, access });
   client.setQueryData(key('proposals'), {
     proposals: [
       {
@@ -80,6 +80,31 @@ function mount() {
   );
   openSections();
 }
+
+test('viewers can compare and inspect proposals without write controls', () => {
+  mount('viewer');
+  expect(screen.getByText('Pick two versions to compare.')).toBeTruthy();
+  expect(screen.getByText('Bigger headline')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Merge / })).toBeNull();
+  expect(screen.queryByText('Take the update')).toBeNull();
+  expect(screen.queryByLabelText('Write a comment')).toBeNull();
+  expect(screen.getByText('Viewer · Read only')).toBeTruthy();
+});
+
+test('commenters can write feedback without merging', () => {
+  mount('commenter');
+  expect(screen.getByLabelText('Write a comment')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Merge / })).toBeNull();
+  expect(screen.getByText('Commenter · View and comment')).toBeTruthy();
+});
+
+test('editors can merge but cannot enable automatic pulls', () => {
+  mount('editor');
+  expect(
+    screen.getByRole('button', { name: 'Merge Bigger headline draft.x → published' }),
+  ).toBeTruthy();
+  expect(document.querySelector<HTMLOptionElement>('option[value="auto"]')?.disabled).toBe(true);
+});
 
 test('the graph shows each version with its refs, and a merge as one', () => {
   mount();

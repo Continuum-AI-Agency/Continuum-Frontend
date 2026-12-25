@@ -12,6 +12,7 @@ import { ChangeList, changesOf, mergeBaseIn } from './changes';
 import { CoreHistory } from './core';
 import { ConflictPicker } from './merge-revert';
 import { ProposalList } from './proposals';
+import { HistoryAccessContext } from './shared';
 
 afterEach(cleanup);
 
@@ -102,14 +103,16 @@ test('the newest version says what it changed and offers to undo it', () => {
   ]);
   render(
     <QueryClientProvider client={client}>
-      <CoreHistory
-        brandId={brandId}
-        assetId={assetId}
-        versions={[
-          { id: 'v2', parent: 'v1', merge: null, by: 'ana', at, refs: ['published'] },
-          { id: 'v1', parent: null, merge: null, by: 'ana', at, refs: [] },
-        ]}
-      />
+      <HistoryAccessContext.Provider value="editor">
+        <CoreHistory
+          brandId={brandId}
+          assetId={assetId}
+          versions={[
+            { id: 'v2', parent: 'v1', merge: null, by: 'ana', at, refs: ['published'] },
+            { id: 'v1', parent: null, merge: null, by: 'ana', at, refs: [] },
+          ]}
+        />
+      </HistoryAccessContext.Provider>
     </QueryClientProvider>,
   );
   expect(screen.getByText('Titular').closest('li')?.textContent).toBe(

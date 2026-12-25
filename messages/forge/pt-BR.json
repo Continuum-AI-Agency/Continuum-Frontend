@@ -1,4 +1,6 @@
 {
+  "templateAccess": "{access, select, owner {Proprietário · Gerencie membros, lançamentos e ramificações protegidas} admin {Administrador · Gerencie membros e lançamentos} editor {Editor · Edite, revise e mescle} commenter {Comentarista · Veja e comente} other {Leitor · Somente leitura}}",
+  "workspaceMembers": "Membros e convites",
   "1_other_variant_da69703f": "1 outra variante",
   "a_client_channel_gets_a_post_only_a_bfea5f73": "Um canal de cliente só recebe a publicação após a renderização passar na verificação.",
   "a_draft_is_already_running_0e3244ee": "Já há um rascunho em andamento",

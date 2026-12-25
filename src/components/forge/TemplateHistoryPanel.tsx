@@ -14,7 +14,7 @@ import { HistoryOps } from './history/ops';
 import { ProposalList } from './history/proposals';
 import { ProtectionPanel } from './history/protection';
 import { ReleaseList } from './history/release';
-import { type ForgeGraphVersion, forgeHistoryGraph } from './history/shared';
+import { type ForgeGraphVersion, forgeHistoryGraph, HistoryAccessContext } from './history/shared';
 
 export { ConflictPicker } from './history/merge-revert';
 export {
@@ -55,67 +55,94 @@ export function TemplateHistoryPanel({ brandId, assetId }: { brandId: string; as
       </p>
     );
   }
+  const access = graph.data?.access ?? 'viewer';
   return (
-    <div className="flex flex-col gap-4">
-      <UpstreamInbox brandId={brandId} assetId={assetId} ready={fork} />
-      <HistoryFold label={translateUi('fork_and_upstream_dc4d856a')}>
-        <ForkPanel brandId={brandId} assetId={assetId} ready={fork} versions={versions ?? []} />
-      </HistoryFold>
-      <HistoryFold label={translateUi('branches_2eee037c')}>
-        <BranchList
-          brandId={brandId}
-          assetId={assetId}
-          ready={ready}
-          versions={versions ?? []}
-          view={view}
-          onView={setView}
-        />
-      </HistoryFold>
-      <HistoryFold label={translateUi('versions_f89ea270')}>
-        <CoreHistory
-          brandId={brandId}
-          assetId={assetId}
-          versions={viewed ? versions?.filter((v) => viewed.has(v.id)) : versions}
-        />
-      </HistoryFold>
-      <HistoryFold label={translateUi('releases_1a6f7cae')}>
-        <ReleaseList brandId={brandId} assetId={assetId} ready={ready} versions={versions ?? []} />
-      </HistoryFold>
-      <HistoryOps brandId={brandId} assetId={assetId} ready={ready} versions={versions ?? []} />
-      <HistoryFold label={translateUi('who_changed_what_92f4a9cd')}>
-        <BlameView brandId={brandId} assetId={assetId} ready={ready} versions={versions ?? []} />
-      </HistoryFold>
-      <HistoryFold label={translateUi('comments_355f79f2')}>
-        <CommentList brandId={brandId} assetId={assetId} ready={ready} versions={versions ?? []} />
-      </HistoryFold>
-      {/* A change to a protected version goes through a proposal: Propose instead lands here. */}
-      <div ref={proposals} tabIndex={-1}>
-        <HistoryFold
-          label={translateUi('proposals_834cfc1e')}
-          open={proposalsOpen}
-          onOpenChange={setProposalsOpen}
-        >
-          <ProposalList
+    <HistoryAccessContext.Provider value={access}>
+      <div className="flex flex-col gap-4" key={access}>
+        {ready && (
+          <p className="text-muted-foreground text-sm">
+            {translateUi('templateAccess', { access })}
+          </p>
+        )}
+        {['owner', 'admin', 'editor'].includes(access) && (
+          <>
+            <UpstreamInbox brandId={brandId} assetId={assetId} ready={fork} />
+            <HistoryFold label={translateUi('fork_and_upstream_dc4d856a')}>
+              <ForkPanel
+                brandId={brandId}
+                assetId={assetId}
+                ready={fork}
+                versions={versions ?? []}
+              />
+            </HistoryFold>
+          </>
+        )}
+        <HistoryFold label={translateUi('branches_2eee037c')}>
+          <BranchList
+            brandId={brandId}
+            assetId={assetId}
+            ready={ready}
+            versions={versions ?? []}
+            view={view}
+            onView={setView}
+          />
+        </HistoryFold>
+        <HistoryFold label={translateUi('versions_f89ea270')}>
+          <CoreHistory
+            brandId={brandId}
+            assetId={assetId}
+            versions={viewed ? versions?.filter((v) => viewed.has(v.id)) : versions}
+          />
+        </HistoryFold>
+        <HistoryFold label={translateUi('releases_1a6f7cae')}>
+          <ReleaseList
             brandId={brandId}
             assetId={assetId}
             ready={ready}
             versions={versions ?? []}
           />
         </HistoryFold>
+        <HistoryOps brandId={brandId} assetId={assetId} ready={ready} versions={versions ?? []} />
+        <HistoryFold label={translateUi('who_changed_what_92f4a9cd')}>
+          <BlameView brandId={brandId} assetId={assetId} ready={ready} versions={versions ?? []} />
+        </HistoryFold>
+        <HistoryFold label={translateUi('comments_355f79f2')}>
+          <CommentList
+            brandId={brandId}
+            assetId={assetId}
+            ready={ready}
+            versions={versions ?? []}
+          />
+        </HistoryFold>
+        {/* A change to a protected version goes through a proposal: Propose instead lands here. */}
+        <div ref={proposals} tabIndex={-1}>
+          <HistoryFold
+            label={translateUi('proposals_834cfc1e')}
+            open={proposalsOpen}
+            onOpenChange={setProposalsOpen}
+          >
+            <ProposalList
+              brandId={brandId}
+              assetId={assetId}
+              ready={ready}
+              versions={versions ?? []}
+            />
+          </HistoryFold>
+        </div>
+        <HistoryFold label={translateUi('protection_0e97ad02')}>
+          <ProtectionPanel
+            brandId={brandId}
+            assetId={assetId}
+            ready={ready}
+            onPropose={() => {
+              setProposalsOpen(true);
+              proposals.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+              proposals.current?.focus();
+            }}
+          />
+        </HistoryFold>
       </div>
-      <HistoryFold label={translateUi('protection_0e97ad02')}>
-        <ProtectionPanel
-          brandId={brandId}
-          assetId={assetId}
-          ready={ready}
-          onPropose={() => {
-            setProposalsOpen(true);
-            proposals.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-            proposals.current?.focus();
-          }}
-        />
-      </HistoryFold>
-    </div>
+    </HistoryAccessContext.Provider>
   );
 }
 

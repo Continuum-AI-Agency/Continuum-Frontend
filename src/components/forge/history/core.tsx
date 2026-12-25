@@ -1,13 +1,13 @@
 'use client';
 
-// Family "core" (L01-L04, L09): the version graph, what its newest and published versions changed,
-// and the compare between two picked versions.
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { ChangeList, diffChanges, filePaths, useForgeDiff } from './changes';
 import { RevertVersion } from './merge-revert';
 import { Refusal } from './refusals';
+// Family "core" (L01-L04, L09): the version graph, what its newest and published versions changed,
+// and the compare between two picked versions.
 import {
   ask,
   FOCUS_RING,
@@ -17,6 +17,7 @@ import {
   short,
   useFocusOn,
   useFocusRequest,
+  useHistoryAccess,
   who,
 } from './shared';
 import { VisualCompare } from './visual';
@@ -80,6 +81,7 @@ function VersionList({
   picked: string[];
   onPick: (update: (now: string[]) => string[]) => void;
 }) {
+  const { canEdit } = useHistoryAccess();
   const translateUi = useUiTranslations('forge');
   return (
     <div className="flex flex-col gap-1">
@@ -109,13 +111,15 @@ function VersionList({
             {v.parent && (v.refs.includes(PUBLISHED) || (index === 0 && v.refs.length > 0)) ? (
               <>
                 <VersionChanges scope={{ brandId, assetId }} version={v} />
-                <RevertVersion
-                  brandId={brandId}
-                  assetId={assetId}
-                  branchRef={v.refs.includes(PUBLISHED) ? PUBLISHED : (v.refs[0] as string)}
-                  head={v.id}
-                  to={v.parent}
-                />
+                {canEdit && (
+                  <RevertVersion
+                    brandId={brandId}
+                    assetId={assetId}
+                    branchRef={v.refs.includes(PUBLISHED) ? PUBLISHED : (v.refs[0] as string)}
+                    head={v.id}
+                    to={v.parent}
+                  />
+                )}
               </>
             ) : null}
           </li>

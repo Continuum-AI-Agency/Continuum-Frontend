@@ -147,7 +147,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           />
         </SettingsSection>
         <SettingsSection title={tUi('m_1cb449c112')} description={tUi('m_944da61507')}>
-          <BrandMembersSection brandId={activeBrandId} members={members} canEdit={canEdit} />
+          <div id="workspace-members" className="scroll-mt-20">
+            <BrandMembersSection brandId={activeBrandId} members={members} canEdit={canEdit} />
+          </div>
           <RoleCapabilityLegend />
         </SettingsSection>
         <SettingsSection title={tUi('m_b1730daf81')} description={tUi('m_7343c12bb1')}>
