@@ -5,6 +5,9 @@
   "buildCommand": "bun run build",
   "devCommand": "bun run dev",
   "outputDirectory": ".next",
+  "functions": {
+    "src/app/api/library/search/route.ts": { "supportsCancellation": true }
+  },
   "ignoreCommand": "bun scripts/vercel-ignore-build.mjs",
   "git": {
     "deploymentEnabled": {

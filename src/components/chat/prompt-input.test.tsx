@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { render } from '@/i18n/__tests__/render';
+import type { AgentMentionProvider, AgentMentionSuggestion } from '@/lib/agent-references';
 import { PromptInput } from './prompt-input';
 import { MENTION_DRAG_TYPE } from './SessionContentTray';
 import type { ChatAttachmentsController } from './useChatAttachments';
@@ -196,5 +197,99 @@ describe('PromptInput dropped references', () => {
       dataTransfer: { types: [MENTION_DRAG_TYPE], files: [], getData: () => '{not json' },
     });
     expect(screen.getByRole('textbox').textContent).toBe('');
+  });
+});
+
+describe('PromptInput mention search', () => {
+  type Search = { query: string; signal: AbortSignal | undefined };
+  const folder: AgentMentionSuggestion = {
+    key: 'folder:media',
+    label: 'Media library',
+    type: 'media_asset',
+    source: 'organic',
+    childrenLabel: 'Your files',
+    isFolder: true,
+  };
+
+  /** Types like a person: one input and one keyup per character, with no pause between them. */
+  function type(editor: HTMLElement, text: string) {
+    for (let end = 1; end <= text.length; end += 1) {
+      editor.textContent = text.slice(0, end);
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      fireEvent.input(editor);
+      fireEvent.keyUp(editor, { key: text[end - 1] });
+    }
+  }
+
+  function renderSearching(answer: (search: Search) => Promise<AgentMentionSuggestion[]>) {
+    const searches: Search[] = [];
+    const opened: string[] = [];
+    const provider: AgentMentionProvider = {
+      getSuggestions: ({ query, signal }) => {
+        const search = { query, signal };
+        searches.push(search);
+        return answer(search);
+      },
+      getChildSuggestions: (parent, query) => {
+        opened.push(`${parent.key}:${query}`);
+        return [];
+      },
+    };
+    render(<PromptInput mentionProvider={provider} onSubmit={mock()} />);
+    return { editor: screen.getByRole('textbox'), searches, opened };
+  }
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 450));
+
+  it('opens on @ at once, then searches one time for a word typed in one go', async () => {
+    const { editor, searches } = renderSearching(async () => [folder]);
+    type(editor, '@');
+    expect(searches.map((search) => search.query)).toEqual(['']);
+
+    type(editor, '@summer_shoot');
+    await settle();
+    expect(searches.map((search) => search.query)).toEqual(['', 'summer_shoot']);
+  });
+
+  it('does not search again for a key or a click that leaves the word as it was', async () => {
+    const { editor, searches } = renderSearching(async () => [folder]);
+    type(editor, '@hero');
+    await settle();
+    const before = searches.length;
+    fireEvent.keyUp(editor, { key: 'ArrowDown' });
+    fireEvent.keyUp(editor, { key: 'Shift' });
+    fireEvent.mouseUp(editor);
+    await settle();
+    expect(searches).toHaveLength(before);
+  });
+
+  it('cancels the search it no longer needs and never shows its late answer', async () => {
+    const answers = new Map<string, (items: AgentMentionSuggestion[]) => void>();
+    const { editor, searches } = renderSearching(
+      ({ query }) => new Promise((resolve) => answers.set(query, resolve)),
+    );
+    type(editor, '@her');
+    await settle();
+    type(editor, '@hero');
+    await settle();
+    const [her, hero] = ['her', 'hero'].map((word) => searches.find((s) => s.query === word));
+    expect(her?.signal?.aborted).toBe(true);
+    expect(hero?.signal?.aborted).toBe(false);
+
+    answers.get('hero')?.([{ ...folder, key: 'new', label: 'Hero packshot' }]);
+    answers.get('her')?.([{ ...folder, key: 'old', label: 'Herbs flatlay' }]);
+    await waitFor(() => expect(screen.getByText('Hero packshot')).toBeTruthy());
+    expect(screen.queryByText('Herbs flatlay')).toBeNull();
+  });
+
+  it('opens a folder at once: only typing waits', async () => {
+    const { editor, opened } = renderSearching(async () => [folder]);
+    type(editor, '@me');
+    fireEvent.click(await screen.findByText('Media library'));
+    expect(opened).toEqual(['folder:media:me']);
   });
 });

@@ -7,6 +7,7 @@ import { TEXT_EMBEDDING_DIM } from '@continuum/contracts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { embedSearchQuery } from '../embedQuery.server';
 
+type InvokeOptions = { body: unknown; timeout?: number; signal?: AbortSignal };
 type InvokeArgs = { name: string; body: unknown };
 
 function stubClient(result: { data?: unknown; error?: { message: string } | null } | 'throws'): {
@@ -62,5 +63,21 @@ describe('embedSearchQuery', () => {
     const bad = Array(TEXT_EMBEDDING_DIM).fill(0.1);
     bad[7] = 'nope';
     expect(await embedSearchQuery(stubClient({ data: { embedding: bad } }).client, 'q')).toBeNull();
+  });
+
+  it('bounds the call and lets the caller cancel it', async () => {
+    let seen: InvokeOptions | undefined;
+    const client = {
+      functions: {
+        invoke: async (_name: string, options: InvokeOptions) => {
+          seen = options;
+          return { data: { embedding: goodVector }, error: null };
+        },
+      },
+    } as unknown as SupabaseClient;
+    const { signal } = new AbortController();
+    await embedSearchQuery(client, 'olive oil', signal);
+    expect(seen?.timeout).toBe(8_000);
+    expect(seen?.signal).toBe(signal);
   });
 });
