@@ -1,3 +1,4 @@
+import { savedPublishOptions, toPublishPlatform } from '@continuum/contracts';
 import { resolveMediaKind } from '@/components/chat/media/media';
 import type { OrganicCalendarPostedContent } from '@/components/organic/primitives/types';
 import type { SignablePath } from '@/lib/media/signed-urls';
@@ -119,6 +120,10 @@ export function mapPublishedPost(
   const media = freshMedia ?? readMedia(row.media_urls) ?? readMedia(snapshot.mediaUrls);
   const { dayId, timeLabel } = mapTimestampToPostFields(timestamp, timeZone);
   const platform = normalizeCalendarPlatform(row.platform);
+  const musicPlatform = toPublishPlatform(platform);
+  const selectedMusic = musicPlatform
+    ? savedPublishOptions(snapshot.publishOptions, musicPlatform)?.audio
+    : undefined;
 
   return {
     id: `published:${platform}:${row.platform_post_id}`,
@@ -136,6 +141,7 @@ export function mapPublishedPost(
     mediaUrl: media?.url ?? null,
     thumbnailUrl: media?.kind === 'image' ? media.url : null,
     mediaKind: media?.kind,
+    ...(selectedMusic && media?.kind === 'video' ? { sourceVideoPreview: true } : {}),
   };
 }
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { MusicSummary } from '@/components/organic/publish-options/MusicSummary';
 import {
   HEADLESS_EFFECTS,
   type HeadlessEffect,
@@ -142,6 +143,14 @@ function SwipeCard({ item, effectName, autoFocus, onDecide, onRevise }: CardProp
         )}
       </div>
       {item.caption && <p className="line-clamp-3 text-sm">{item.caption}</p>}
+      {item.audio ? (
+        <div className="space-y-1">
+          <MusicSummary audio={item.audio} />
+          <p className="text-2xs text-muted-foreground">
+            This preview uses original audio. Selected music is added at publication.
+          </p>
+        </div>
+      ) : null}
     </motion.div>
   );
 }
@@ -257,7 +266,14 @@ export function ReviewQueue({ brandId }: { brandId: string }) {
     keyboardDecided.current = fromKeyboard;
     setRevising(false);
     try {
-      await decide({ draftId: item.draftId, decision });
+      if (decision.decision === 'approve' && item.audio && !item.expectedUpdatedAt) {
+        throw new Error('Reload this post before approving its music choice');
+      }
+      const checked =
+        decision.decision === 'approve' && item.expectedUpdatedAt
+          ? { ...decision, expectedUpdatedAt: item.expectedUpdatedAt }
+          : decision;
+      await decide({ draftId: item.draftId, decision: checked });
       setAnnouncement(`${DONE[decision.decision]}.`);
     } catch (cause) {
       setAnnouncement(

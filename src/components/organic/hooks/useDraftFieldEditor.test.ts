@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 import { CAPTION_MAX_ANY_PLATFORM } from '@continuum/contracts';
 import { act, renderHook, waitFor } from '@testing-library/react';
-
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
+
 import { ApiError } from '@/lib/api/errors';
 import type { DraftEditField, PendingDraftEdit } from '@/lib/organic/store';
 import { createCalendarStoreStub } from '@/lib/organic/testing/calendarStoreStub';
@@ -130,6 +130,44 @@ beforeEach(() => {
 });
 
 describe('editField', () => {
+  it('reconciles reapproval status and server-stamped music on the selected row', async () => {
+    const selection = {
+      provider: 'instagram' as const,
+      audioId: '123',
+      accountId: 'ig-1',
+      title: 'Song',
+      artist: null,
+      coverUrl: null,
+      previewUrl: null,
+      durationMs: null,
+      songVolume: 30,
+      videoVolume: 100,
+      unavailablePolicy: 'block' as const,
+    };
+    const stamped = {
+      ...selection,
+      selectedBy: '11111111-1111-4111-8111-111111111111',
+      selectedAt: '2026-11-10T12:00:00Z',
+    };
+    requestImpl = async () => ({
+      updated_at: '2030-08-02T00:00:00.000Z',
+      status: 'draft',
+      publishOptions: { instagram: { audio: stamped } },
+    });
+    const target = draft({ status: 'scheduled' });
+    seed(target);
+    const { result } = renderHook(() => useDraftFieldEditor(target));
+    await act(async () => {
+      await result.current.editField(
+        { publishOptions: { instagram: { audio: selection } } },
+        ['publishOptions'],
+        { publishOptions: { instagram: { audio: selection } } },
+      );
+    });
+    expect(storedDraft()?.status).toBe('draft');
+    expect(storedDraft()?.updatedAt).toBe('2030-08-02T00:00:00.000Z');
+    expect(storedDraft()?.publishOptions?.instagram?.audio).toEqual(stamped);
+  });
   it('writes the store optimistically before the PATCH resolves', async () => {
     let release: (() => void) | null = null;
     requestImpl = () =>
@@ -411,6 +449,33 @@ describe('editField', () => {
     expect(storeState.pendingDraftEdits['local-1']).toBeUndefined();
   });
 
+  it('keeps a field pending until both rapid saves have settled', async () => {
+    const releases: ((value: unknown) => void)[] = [];
+    requestImpl = () =>
+      new Promise((resolve) => {
+        releases.push(resolve);
+      });
+    const target = draft();
+    seed(target);
+    const { result } = renderHook(() => useDraftFieldEditor(target));
+    let first: Promise<boolean>;
+    let second: Promise<boolean>;
+    act(() => {
+      first = result.current.editField({ format: 'Carousel' }, ['format'], { format: 'Carousel' });
+      second = result.current.editField({ format: 'Reel' }, ['format'], { format: 'Reel' });
+    });
+    await act(async () => {
+      releases[0]?.({ updated_at: 'T1' });
+      await first;
+    });
+    expect(storeState.pendingDraftEdits['local-1']?.fields).toEqual(['format']);
+    await act(async () => {
+      releases[1]?.({ updated_at: 'T2' });
+      await second;
+    });
+    expect(storeState.pendingDraftEdits['local-1']).toBeUndefined();
+  });
+
   it('adopts the server updated_at so the next edit carries a fresh CAS token', async () => {
     requestImpl = async () => ({ updated_at: '2030-08-02T10:00:00.000Z' });
     const target = draft();
@@ -541,6 +606,23 @@ describe('queueFieldEdit', () => {
 
     expect(requestCalls[0]?.path).toContain('/srv-1/');
     expect(storedDraft()?.captionPreview).toBe('for one');
+  });
+
+  it('marks queued typing pending before its debounce sends the request', async () => {
+    const target = draft();
+    seed(target);
+    const { result } = renderHook(() => useDraftFieldEditor(target));
+    act(() =>
+      result.current.queueFieldEdit({ caption: 'Pending copy' }, ['caption'], {
+        captionPreview: 'Pending copy',
+      }),
+    );
+    expect(requestCalls).toHaveLength(0);
+    expect(storeState.pendingDraftEdits['local-1']?.fields).toEqual(['caption']);
+    await act(async () => {
+      await result.current.flush();
+    });
+    expect(storeState.pendingDraftEdits['local-1']).toBeUndefined();
   });
 
   it('flush() sends the coalesced edit immediately', async () => {
@@ -712,6 +794,140 @@ describe('queueFieldEdit', () => {
       fail(new ApiError('boom', 500));
     });
     await waitFor(() => expect(flushed).toBe(false));
+  });
+
+  it('retries a settled failed music save before a later approval flush can succeed', async () => {
+    const audio = {
+      provider: 'instagram' as const,
+      audioId: '123',
+      accountId: 'ig-1',
+      title: 'Song',
+      artist: null,
+      coverUrl: null,
+      previewUrl: null,
+      durationMs: null,
+      songVolume: 30,
+      videoVolume: 100,
+      unavailablePolicy: 'block' as const,
+    };
+    const target = draft();
+    seed(target);
+    requestImpl = async () => {
+      throw new ApiError('offline', 500);
+    };
+    const { result } = renderHook(() => useDraftFieldEditor(target));
+    act(() =>
+      result.current.queueFieldEdit(
+        { publishOptions: { instagram: { audio } } },
+        ['publishOptions'],
+        { publishOptions: { instagram: { audio } } },
+      ),
+    );
+    let saved = true;
+    await act(async () => {
+      saved = await result.current.flush();
+    });
+    expect(saved).toBe(false);
+    expect(storedDraft()?.publishOptions?.instagram?.audio?.songVolume).toBe(30);
+    expect(storeState.pendingDraftEdits['local-1']?.fields).toEqual(['publishOptions']);
+    await act(async () => {
+      saved = await result.current.flush();
+    });
+    expect(saved).toBe(false);
+    expect(requestCalls).toHaveLength(2);
+    requestImpl = async () => ({ updated_at: 'T1', status: 'draft' });
+    await act(async () => {
+      saved = await result.current.flush();
+    });
+    expect(saved).toBe(true);
+    expect(requestCalls).toHaveLength(3);
+    expect(requestCalls[2]?.body?.publishOptions).toEqual({ instagram: { audio } });
+    expect(result.current.saveError).toBeNull();
+  });
+
+  it('retries a settled failed music save when the preview unmounts', async () => {
+    const audio = {
+      provider: 'instagram' as const,
+      audioId: '123',
+      accountId: 'ig-1',
+      title: 'Song',
+      artist: null,
+      coverUrl: null,
+      previewUrl: null,
+      durationMs: null,
+      songVolume: 43,
+      videoVolume: 100,
+      unavailablePolicy: 'block' as const,
+    };
+    const target = draft();
+    seed(target);
+    requestImpl = async () => {
+      throw new ApiError('offline', 500);
+    };
+    const { result, unmount } = renderHook(() => useDraftFieldEditor(target));
+    act(() =>
+      result.current.queueFieldEdit(
+        { publishOptions: { instagram: { audio } } },
+        ['publishOptions'],
+        { publishOptions: { instagram: { audio } } },
+      ),
+    );
+    await waitFor(() => expect(result.current.saveError).not.toBeNull());
+    expect(requestCalls).toHaveLength(1);
+    expect(storeState.pendingDraftEdits['local-1']?.fields).toEqual(['publishOptions']);
+    requestImpl = async () => ({ updated_at: 'T1', status: 'draft' });
+    unmount();
+    await waitFor(() => expect(requestCalls).toHaveLength(2));
+    expect(requestCalls[1]?.body?.publishOptions).toEqual({ instagram: { audio } });
+    await waitFor(() => expect(storeState.pendingDraftEdits['local-1']).toBeUndefined());
+  });
+
+  it('keeps the newest music levels when editing after a failed save', async () => {
+    const audio = {
+      provider: 'instagram' as const,
+      audioId: '123',
+      accountId: 'ig-1',
+      title: 'Song',
+      artist: null,
+      coverUrl: null,
+      previewUrl: null,
+      durationMs: null,
+      songVolume: 30,
+      videoVolume: 100,
+      unavailablePolicy: 'block' as const,
+    };
+    const target = draft();
+    seed(target);
+    requestImpl = async () => {
+      throw new ApiError('offline', 500);
+    };
+    const { result } = renderHook(() => useDraftFieldEditor(target));
+    act(() =>
+      result.current.queueFieldEdit(
+        { publishOptions: { instagram: { audio } } },
+        ['publishOptions'],
+        { publishOptions: { instagram: { audio } } },
+      ),
+    );
+    await act(async () => {
+      await result.current.flush();
+    });
+    requestImpl = async () => ({ updated_at: 'T1' });
+    act(() =>
+      result.current.queueFieldEdit(
+        { publishOptions: { instagram: { audio: { ...audio, songVolume: 70 } } } },
+        ['publishOptions'],
+        { publishOptions: { instagram: { audio: { ...audio, songVolume: 70 } } } },
+      ),
+    );
+    await act(async () => {
+      await result.current.flush();
+    });
+    expect(requestCalls).toHaveLength(2);
+    expect(requestCalls[1]?.body?.publishOptions).toEqual({
+      instagram: { audio: { ...audio, songVolume: 70 } },
+    });
+    expect(storedDraft()?.publishOptions?.instagram?.audio?.songVolume).toBe(70);
   });
 
   it('merges different queued fields into one patch rather than dropping either', async () => {

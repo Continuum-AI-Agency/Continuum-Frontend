@@ -38,6 +38,18 @@ describe('review queue client', () => {
     );
   });
 
+  it('preserves the reviewed version when submitting music approval', async () => {
+    await decideReviewItem(BRAND, 'draft-1', {
+      decision: 'approve',
+      expectedUpdatedAt: '2026-11-10T12:00:00Z',
+    });
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: { decision: 'approve', expectedUpdatedAt: '2026-11-10T12:00:00Z' },
+      }),
+    );
+  });
+
   it('refuses a revision that names neither a change nor an effect before any request', () => {
     expect(() => decideReviewItem(BRAND, 'd', { decision: 'revise' })).toThrow();
     expect(requestMock).not.toHaveBeenCalled();

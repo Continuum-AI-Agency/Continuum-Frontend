@@ -53,7 +53,6 @@ import { useAttachCreative } from '../hooks/useAttachCreative';
 import { useCalendarDnD } from '../hooks/useCalendarDnD';
 import { useCalendarDraftPersistence } from '../hooks/useCalendarDraftPersistence';
 import { useCalendarPostedContent } from '../hooks/useCalendarPostedContent';
-import { canDeletePublishedPost, useDeletePublishedPost } from '../hooks/useDeletePublishedPost';
 import { useCalendarRealtimeSync } from '../hooks/useCalendarRealtimeSync';
 import {
   findSelectionFocusTarget,
@@ -63,7 +62,9 @@ import {
   type SelectionFocusTarget,
   useCalendarSelection,
 } from '../hooks/useCalendarSelection';
+import { canDeletePublishedPost, useDeletePublishedPost } from '../hooks/useDeletePublishedPost';
 import { useDraftGeneration } from '../hooks/useDraftGeneration';
+import { selectDraftById } from '../hooks/useDraftStoryboard';
 import { useRescheduleDraft } from '../hooks/useRescheduleDraft';
 import { AiPostComposer } from './AiPostComposer';
 import { AiStudioHandoffProvider } from './AiStudioHandoffContext';
@@ -778,8 +779,8 @@ function OrganicCalendarWorkspaceInner({
 
   const selectedDraft = React.useMemo(() => {
     if (!selectedId) return null;
-    return drafts.find((draft) => draft.id === selectedId) ?? null;
-  }, [drafts, selectedId]);
+    return selectDraftById(calendarDays, [], selectedId) ?? null;
+  }, [calendarDays, selectedId]);
 
   // The panel's mount is driven by selection INTENT, not by the resolved draft
   // object. `drafts` is rebuilt from scratch on every autosave/refetch/realtime
@@ -834,9 +835,19 @@ function OrganicCalendarWorkspaceInner({
   // Unified selection sync: prune stale selections and restore preferred
   // draft in a single pass to avoid cascading renders.
   React.useEffect(() => {
-    // Prune multi-selection IDs that no longer exist
-    const nextSelectedIds = selectedIds.filter((id) => allDraftIds.has(id));
-    if (nextSelectedIds.length !== selectedIds.length) {
+    // A member deep-link selects its containing card, even when a refetch changed that card.
+    const nextSelectedIds = [
+      ...new Set(
+        selectedIds.flatMap((id) => {
+          const card = selectDraftById(calendarDays, [], id);
+          return card ? [card.id] : [];
+        }),
+      ),
+    ];
+    if (
+      nextSelectedIds.length !== selectedIds.length ||
+      nextSelectedIds.some((id, index) => id !== selectedIds[index])
+    ) {
       setSelectedDraftIds(nextSelectedIds);
     }
 
@@ -852,7 +863,8 @@ function OrganicCalendarWorkspaceInner({
       // The same post under a new id: removing the card's own platform hands the card to
       // another member row, which the refetch maps under that row's id. Follow the row.
       const rowId = lastResolvedDraftRef.current?.backendDraftId;
-      const followed = rowId ? drafts.find((draft) => draft.backendDraftId === rowId) : undefined;
+      const followed =
+        selectDraftById(calendarDays, [], selectedId) ?? selectDraftById(calendarDays, [], rowId);
       if (followed) {
         if (editingDraftId === selectedId) beginEditingDraft(followed.id);
         else setSelectedDraftId(followed.id);
@@ -864,12 +876,9 @@ function OrganicCalendarWorkspaceInner({
         const preferredDraftId =
           initialSelectedDraftId ??
           (lastDraftKey ? getLocalStorageJSON<string | null>(lastDraftKey, null) : null);
-        if (
-          preferredDraftId &&
-          allDraftIds.has(preferredDraftId) &&
-          !isAutoSelectSuppressed(preferredDraftId)
-        ) {
-          setSelectedDraftId(preferredDraftId);
+        const preferredDraft = selectDraftById(calendarDays, [], preferredDraftId);
+        if (preferredDraft && !isAutoSelectSuppressed(preferredDraft.id)) {
+          setSelectedDraftId(preferredDraft.id);
           return;
         }
       }
@@ -883,18 +892,16 @@ function OrganicCalendarWorkspaceInner({
       const preferredDraftId =
         initialSelectedDraftId ??
         (lastDraftKey ? getLocalStorageJSON<string | null>(lastDraftKey, null) : null);
-      if (
-        preferredDraftId &&
-        allDraftIds.has(preferredDraftId) &&
-        !isAutoSelectSuppressed(preferredDraftId)
-      ) {
-        setSelectedDraftId(preferredDraftId);
+      const preferredDraft = selectDraftById(calendarDays, [], preferredDraftId);
+      if (preferredDraft && !isAutoSelectSuppressed(preferredDraft.id)) {
+        setSelectedDraftId(preferredDraft.id);
       }
     }
   }, [
     allDraftIds,
     beginEditingDraft,
     brandProfileId,
+    calendarDays,
     drafts,
     editingDraftId,
     initialSelectedDraftId,
@@ -913,7 +920,11 @@ function OrganicCalendarWorkspaceInner({
   // is none, so a draftId query-param change on a live planner would otherwise be
   // ignored. Watch the param directly and re-select once the target draft is loaded.
   const searchParams = useSearchParams();
-  const searchDraftId = searchParams?.get('draftId') ?? null;
+  const requestedDraftId = searchParams?.get('draftId') ?? null;
+  const searchDraftId = React.useMemo(
+    () => selectDraftById(calendarDays, [], requestedDraftId)?.id ?? null,
+    [calendarDays, requestedDraftId],
+  );
   // The param outlives the panel: closing or collapsing the preview must not be
   // undone on the very next render by this watcher re-selecting the same draft.
   React.useEffect(() => {

@@ -4,6 +4,7 @@
 // (swipe to approve or skip; describe a change or re-style it at $0).
 
 import { z } from 'zod';
+import { organicAudioSelectionSchema } from '../organic/music';
 import { publishPlatformSchema } from '../organic/publishing';
 import { reelTemplateIdSchema } from '../reels/templates';
 import { headlessConcept } from './concepts';
@@ -104,6 +105,8 @@ export const brandStyleDecisionRequestSchema = z
 /** A draft whose media is made (status draft, media realized) and that carries its blocks. */
 export const reviewQueueItemSchema = z
   .object({
+    expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
+    audio: organicAudioSelectionSchema.nullable().optional(),
     draftId: z.string().uuid(),
     brandId: z.string().uuid(),
     // Every publish platform: a hand-copied enum without 'x' dropped X drafts from the queue.
@@ -131,7 +134,13 @@ export const reviewQueueListResponseSchema = z
  *  same blocks; an effect alone re-styles the same takes at $0. */
 export const reviewDecisionSchema = z
   .discriminatedUnion('decision', [
-    z.object({ decision: z.literal('approve'), scheduledAt: z.string().optional() }).strict(),
+    z
+      .object({
+        decision: z.literal('approve'),
+        scheduledAt: z.string().optional(),
+        expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
+      })
+      .strict(),
     z.object({ decision: z.literal('skip') }).strict(),
     z
       .object({

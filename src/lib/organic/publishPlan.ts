@@ -74,9 +74,7 @@ function unsavedEdits(
           },
         }
       : {}),
-    ...(changed('publishOptions') && draft.publishOptions
-      ? { publishOptions: draft.publishOptions }
-      : {}),
+    ...(changed('publishOptions') ? { publishOptions: draft.publishOptions ?? {} } : {}),
   };
 }
 
@@ -97,6 +95,10 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 function mergeFragment(base: unknown, fragment: Record<string, unknown>): Record<string, unknown> {
   const merged: Record<string, unknown> = { ...(isObject(base) ? base : {}) };
   for (const [key, value] of Object.entries(fragment)) {
+    if (key === 'publishOptions') {
+      merged[key] = value;
+      continue;
+    }
     const current = merged[key];
     if (!isObject(current) || !isObject(value)) {
       merged[key] = value;

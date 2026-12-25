@@ -852,6 +852,7 @@ export function mapPersistedRowToCalendarEntry(
     hashtags: restoreHashtags(placementCopy.hashtags) ?? restoreHashtags(snapshot.hashtags),
     assetHints: restoreAssetHints(snapshot.assetHints),
     publishOptions: publishOptionsByPlatformSchema.safeParse(placement.publishOptions).data,
+    musicNeedsAttention: asRecord(placement.audioPublishReconciliation).required === true,
   };
 
   return {

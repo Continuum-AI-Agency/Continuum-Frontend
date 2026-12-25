@@ -18,7 +18,9 @@ import {
   assemblePlatformCaption,
   type HashtagTiers,
 } from '../media/instagram-caption';
+import { organicAudioSelectionSchema } from './music';
 import {
+  hasMalformedSavedAudio,
   matchPublishFormat,
   type PublishOptions,
   savedPublishOptions,
@@ -292,6 +294,7 @@ export const publishPlanSchema = z.object({
   /** Only a cover the platform actually receives; null means the platform picks the frame. */
   cover: publishPlanCoverSchema.nullable(),
   options: z.object({
+    audio: organicAudioSelectionSchema.nullable().default(null),
     firstComment: z.string().nullable(),
     trial: z.object({ graduationStrategy: z.enum(['MANUAL', 'SS_PERFORMANCE']) }).nullable(),
     shareToFeed: z.boolean().nullable(),
@@ -320,12 +323,14 @@ export const publishPlanSchema = z.object({
   /** Every way what goes out differs from what the user typed or attached. */
   notices: z.array(publishPlanNoticeSchema),
   /** Options asked for that the platform cannot honour for this format. They block. */
-  unsupportedOptions: z.array(z.enum(['firstComment', 'thumbnail', 'trial'])),
+  unsupportedOptions: z.array(z.enum(['firstComment', 'thumbnail', 'trial', 'audio'])),
+  audioIssue: z.enum(['invalid_audio', 'audio_account_mismatch']).nullable().optional(),
 });
 export type PublishPlan = z.infer<typeof publishPlanSchema>;
 
 export const publishPlanIssueSchema = z.object({
   reason: z.enum([
+    'invalid_audio',
     'unsupported_format',
     'media_missing',
     'hyperframe_mp4_not_ready',
@@ -942,8 +947,22 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
   }
 
   // ── options and cover ──
-  const options: PublishOptions | undefined =
-    input.publishOptions ?? savedPublishOptions(draft.savedPublishOptions, platform);
+  const savedOptions = savedPublishOptions(draft.savedPublishOptions, platform);
+  const options: PublishOptions | undefined = input.publishOptions
+    ? {
+        ...input.publishOptions,
+        ...(input.publishOptions.audio === undefined && savedOptions?.audio
+          ? { audio: savedOptions.audio }
+          : {}),
+      }
+    : savedOptions;
+  const audioIssue = hasMalformedSavedAudio(draft.savedPublishOptions, platform)
+    ? ('invalid_audio' as const)
+    : options?.audio &&
+        input.account.boundAccountId &&
+        options.audio.accountId !== input.account.boundAccountId
+      ? ('audio_account_mismatch' as const)
+      : null;
   const unsupportedOptions = unsupportedPublishOptions(platform, format, options);
   const isReel = verb === 'reel';
   const chosen = isReel ? options?.thumbnail : undefined;
@@ -1062,6 +1081,7 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
     mediaPending,
     cover,
     options: {
+      audio: options?.audio ?? null,
       firstComment: unsupportedOptions.includes('firstComment')
         ? null
         : (options?.firstComment ?? null),
@@ -1079,6 +1099,7 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
     },
     notices,
     unsupportedOptions,
+    audioIssue,
   };
 }
 
@@ -1103,6 +1124,15 @@ function unclampedCaptionLength(caption: PublishPlan['caption']): number {
 export function checkPublishability(plan: PublishPlan): PublishPlanVerdict {
   const blockers: PublishPlanIssue[] = [];
   const platform = label(plan.platform);
+  if (plan.audioIssue)
+    blockers.push({
+      reason: 'invalid_audio',
+      message:
+        plan.audioIssue === 'audio_account_mismatch'
+          ? 'The song was selected for another account — choose music for this account again'
+          : 'The saved music selection is invalid — remove it or choose the song again',
+      fix: 'options',
+    });
 
   if (!supportsFormat(plan.platform, plan.format)) {
     blockers.push({

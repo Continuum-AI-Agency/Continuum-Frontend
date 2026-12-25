@@ -9,7 +9,8 @@
  * never by its id: a UUID tells nobody where a public post is going.
  */
 
-import { PUBLISH_PLATFORM_LABELS, publishAccountLabel } from '@continuum/contracts';
+import { MusicSummary } from '../publish-options/MusicSummary';
+import { type OrganicAudioSelection, PUBLISH_PLATFORM_LABELS, publishAccountLabel } from '@continuum/contracts';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { isPostPlatform } from '@/lib/organic/postPlatforms';
 import { PlatformIcon } from './PlatformSelector';
@@ -34,6 +35,7 @@ export type PublishIntentSummaryData = {
   account: PublishIntentAccount;
   caption: { length: number; preview: string | null };
   media: { count: number; required: number };
+  audio?: OrganicAudioSelection | null;
 };
 
 /** How the confirm and the result toast name the account a member posts to. Never its id. */
@@ -83,6 +85,8 @@ export function PublishIntentSummary({ intent }: { intent: PublishIntentSummaryD
           </p>
         </div>
       ) : null}
+
+      {intent.audio ? <MusicSummary audio={intent.audio} /> : null}
 
       {intent.blockers.length > 0 ? (
         <ul className="space-y-1">

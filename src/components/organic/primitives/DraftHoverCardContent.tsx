@@ -1,5 +1,6 @@
 'use client';
 
+import { DraftMusicSummary } from '../publish-options/MusicSummary';
 import { postPlatformLabel } from '@/lib/organic/postPlatforms';
 import { DraftCardMedia, resolveDraftMedia } from './DraftCardMedia';
 import { draftStatusPresentation } from './draft-card-styles';
@@ -41,6 +42,7 @@ export function DraftHoverCardContent({ draft }: { draft: OrganicCalendarDraft }
         <p className="line-clamp-3 text-2xs leading-snug text-muted-foreground">
           {hasCaption ? draft.captionPreview : 'No caption yet'}
         </p>
+        <DraftMusicSummary draft={draft} />
         <p className="text-3xs font-medium uppercase tracking-wide text-muted-foreground/70">
           {draft.format} · {draft.dateLabel} · {draft.timeLabel}
         </p>

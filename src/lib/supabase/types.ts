@@ -25755,6 +25755,7 @@ export type Database = {
           platform_post_id: string | null
           post_type: string
           status: string
+          audio_metadata: Json | null
         }
         Insert: {
           attempted_at?: string
@@ -25773,6 +25774,7 @@ export type Database = {
           platform_post_id?: string | null
           post_type: string
           status: string
+          audio_metadata?: Json | null
         }
         Update: {
           attempted_at?: string
@@ -25791,6 +25793,7 @@ export type Database = {
           platform_post_id?: string | null
           post_type?: string
           status?: string
+          audio_metadata?: Json | null
         }
         Relationships: [
           {
@@ -25831,6 +25834,7 @@ export type Database = {
           published_at: string
           trial_graduation_strategy: string | null
           trial_verdict: Json | null
+          audio_metadata: Json | null
         }
         Insert: {
           angle_id?: string | null
@@ -25853,6 +25857,7 @@ export type Database = {
           published_at: string
           trial_graduation_strategy?: string | null
           trial_verdict?: Json | null
+          audio_metadata?: Json | null
         }
         Update: {
           angle_id?: string | null
@@ -25875,6 +25880,7 @@ export type Database = {
           published_at?: string
           trial_graduation_strategy?: string | null
           trial_verdict?: Json | null
+          audio_metadata?: Json | null
         }
         Relationships: [
           {
@@ -26429,6 +26435,30 @@ export type Database = {
           sample_count?: number
           sample_url?: string | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      music_settings: {
+        Row: {
+          brand_id: string
+          enabled: boolean
+          unavailable_policy: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          brand_id: string
+          enabled?: boolean
+          unavailable_policy?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          brand_id?: string
+          enabled?: boolean
+          unavailable_policy?: string
+          updated_at?: string
+          updated_by?: string | null
         }
         Relationships: []
       }

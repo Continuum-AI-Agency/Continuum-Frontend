@@ -1,12 +1,17 @@
 'use client';
 
-import { draftGroupApproveResponseSchema, PUBLISH_PLATFORM_LABELS } from '@continuum/contracts';
+import {
+  draftGroupApproveRequestSchema,
+  draftGroupApproveResponseSchema,
+  PUBLISH_PLATFORM_LABELS,
+} from '@continuum/contracts';
 import * as React from 'react';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 import { useToast } from '@/components/ui/ToastProvider';
 import { getApiBaseUrl } from '@/lib/api/config';
 import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
-import { unpublishedMembers } from '@/lib/organic/publish-utils';
+import { findDraftInDays } from '@/lib/organic/groupDraft';
+import { inferPublishPlatform, unpublishedMembers } from '@/lib/organic/publish-utils';
 import { accountName, findAccount, usePublishAccounts } from '@/lib/organic/publishTargets';
 import { useCalendarStore } from '@/lib/organic/store';
 import { patchDraftStatus, platformLabel } from './useUnscheduleDraft';
@@ -50,6 +55,7 @@ export type UseApproveScheduleDraftResult = {
 
 export function useApproveScheduleDraft(): UseApproveScheduleDraftResult {
   const updateDraft = useCalendarStore((state) => state.updateDraft);
+  const requestCalendarRefetch = useCalendarStore((state) => state.requestCalendarRefetch);
   const accounts = usePublishAccounts();
   const { show } = useToast();
   const [isApproving, setIsApproving] = React.useState(false);
@@ -64,6 +70,7 @@ export function useApproveScheduleDraft(): UseApproveScheduleDraftResult {
         notify({ title, description, variant: 'error' });
         return false;
       };
+      card = findDraftInDays(useCalendarStore.getState().days, card.id) ?? card;
       // A member already live is never re-scheduled: the route refuses it, and that refusal
       // would roll back the rest of the group.
       const members = unpublishedMembers(card);
@@ -73,6 +80,37 @@ export function useApproveScheduleDraft(): UseApproveScheduleDraftResult {
           'This draft has not been saved to the server yet — try again in a moment.',
         );
       }
+
+      const pendingEdits = useCalendarStore.getState().pendingDraftEdits;
+      if (members.some((member) => (pendingEdits[member.id]?.fields.length ?? 0) > 0)) {
+        return fail('Changes not saved', 'Wait for this post’s edits to save before approving.');
+      }
+
+      const expectedUpdatedAtById = Object.fromEntries(
+        members.flatMap((member) =>
+          member.backendDraftId && member.updatedAt
+            ? [[member.backendDraftId, member.updatedAt]]
+            : [],
+        ),
+      );
+      const hasMusic = members.some((member) => {
+        const platform = inferPublishPlatform(member);
+        return platform && member.publishOptions?.[platform]?.audio;
+      });
+      const binding = draftGroupApproveRequestSchema.safeParse({ expectedUpdatedAtById });
+      if (
+        !binding.success ||
+        (hasMusic && Object.keys(expectedUpdatedAtById).length !== members.length)
+      ) {
+        requestCalendarRefetch();
+        return fail(
+          'Approval blocked',
+          'Reload this post before approving its current music choices.',
+        );
+      }
+      const approveBody = Object.keys(expectedUpdatedAtById).length
+        ? JSON.stringify(binding.data)
+        : undefined;
 
       setIsApproving(true);
       try {
@@ -85,9 +123,16 @@ export function useApproveScheduleDraft(): UseApproveScheduleDraftResult {
         // that goes out on two of its three platforms is not the post the user approved.
         const approveResp = await fetch(
           `${apiBase}/api/organic/calendar/drafts/${card.backendDraftId}/group/approve`,
-          { method: 'POST', headers: authHeaders },
+          {
+            method: 'POST',
+            headers: approveBody
+              ? { ...authHeaders, 'Content-Type': 'application/json' }
+              : authHeaders,
+            ...(approveBody ? { body: approveBody } : {}),
+          },
         );
         if (!approveResp.ok) {
+          if (approveResp.status === 409) requestCalendarRefetch();
           const payload: unknown = await approveResp.json().catch(() => ({}));
           const group = draftGroupApproveResponseSchema.safeParse(payload).data;
           const blocked = group?.results.filter((result) => result.outcome === 'blocked') ?? [];
@@ -169,7 +214,7 @@ export function useApproveScheduleDraft(): UseApproveScheduleDraftResult {
         setIsApproving(false);
       }
     },
-    [accounts, show, updateDraft],
+    [accounts, show, updateDraft, requestCalendarRefetch],
   );
 
   return { approveAndSchedule, isApproving };

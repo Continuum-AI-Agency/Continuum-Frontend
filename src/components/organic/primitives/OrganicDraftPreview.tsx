@@ -1,5 +1,9 @@
 'use client';
 
+import { MusicPickerRow } from '@/components/organic/publish-options/MusicPickerRow';
+import { DraftMusicSummary } from '@/components/organic/publish-options/MusicSummary';
+import { withPlatformOptions } from '@/components/organic/publish-options/publishOptionsMap';
+import { audioAfterRetarget } from '@/lib/organic/music';
 import {
   type AdaptCaptionResponse,
   adaptCaptionResponseSchema,
@@ -1127,9 +1131,13 @@ export function OrganicDraftPreview({
   const [writtenOptions, setWrittenOptions] = React.useState<{
     draftId: string;
     map: PublishOptionsByPlatform;
+    sourceUpdatedAt: string | null;
   } | null>(null);
   const publishOptions =
-    writtenOptions?.draftId === draft.id ? writtenOptions.map : draft.publishOptions;
+    writtenOptions?.draftId === draft.id &&
+    writtenOptions.sourceUpdatedAt === (draft.updatedAt ?? null)
+      ? writtenOptions.map
+      : draft.publishOptions;
 
   // The whole per-platform map travels on every edit (see plannerDraftFieldPatchSchema).
   // A typed first comment coalesces; a discrete pick first flushes any pending typing, whose
@@ -1137,7 +1145,7 @@ export function OrganicDraftPreview({
   const handlePublishOptionsChange = React.useCallback<PublishOptionsChange>(
     (next, mode) => {
       const previous = publishOptions;
-      setWrittenOptions({ draftId: draft.id, map: next });
+      setWrittenOptions({ draftId: draft.id, map: next, sourceUpdatedAt: draft.updatedAt ?? null });
       const patch = { publishOptions: next };
       if (mode === 'typing') {
         fieldEditor.queueFieldEdit(patch, ['publishOptions'], { publishOptions: next });
@@ -1145,12 +1153,21 @@ export function OrganicDraftPreview({
       }
       void fieldEditor
         .flush()
-        .then(() => fieldEditor.editField(patch, ['publishOptions'], { publishOptions: next }))
+        .then((flushed) =>
+          flushed
+            ? fieldEditor.editField(patch, ['publishOptions'], { publishOptions: next })
+            : false,
+        )
         .then((saved) => {
-          if (!saved) setWrittenOptions({ draftId: draft.id, map: previous ?? {} });
+          if (!saved)
+            setWrittenOptions({
+              draftId: draft.id,
+              map: previous ?? {},
+              sourceUpdatedAt: draft.updatedAt ?? null,
+            });
         });
     },
-    [draft.id, fieldEditor, publishOptions],
+    [draft.id, draft.updatedAt, fieldEditor, publishOptions],
   );
 
   // Coalesced, not per-keystroke: a caption is typed, not picked.
@@ -1682,9 +1699,17 @@ export function OrganicDraftPreview({
     frameAccount?.handle?.replace(/^@/, '') || frameAccount?.displayName || 'No account chosen';
   const handleSelectAccount = React.useCallback(
     (accountId: string) => {
-      void fieldEditor.editField({ accountId }, ['account'], { targetAccountId: accountId });
+      setWrittenOptions(null);
+      void fieldEditor.editField({ accountId }, ['account'], {
+        targetAccountId: accountId,
+        publishOptions: audioAfterRetarget(publishOptions, {
+          platform: framePlatform,
+          format: draft.format,
+          accountId,
+        }),
+      });
     },
-    [fieldEditor],
+    [fieldEditor, publishOptions, framePlatform, draft.format],
   );
   // Publishing names every member's own account in its one confirm; nothing is overridden.
   const handlePublishNow = React.useCallback(async () => {
@@ -2108,6 +2133,39 @@ export function OrganicDraftPreview({
           />
         </div>
       )}
+
+      {framePlatform === 'instagram' || framePlatform === 'tiktok' ? (
+        <MusicPickerRow
+          key={`${draft.id}:${framePlatform}:${draft.targetAccountId ?? ''}`}
+          brandId={brandProfileId}
+          accountId={draft.targetAccountId}
+          platform={framePlatform}
+          format={publishFormat}
+          audio={publishOptions?.[framePlatform]?.audio}
+          disabled={!editable}
+          isSaving={fieldEditor.savingFields.has('publishOptions')}
+          needsAttention={draft.musicNeedsAttention}
+          invalidSelection={Boolean(plan?.audioIssue)}
+          onChange={(audio, mode) =>
+            handlePublishOptionsChange(
+              withPlatformOptions(publishOptions, framePlatform, {
+                ...publishOptions?.[framePlatform],
+                audio,
+              }),
+              mode,
+            )
+          }
+        />
+      ) : null}
+
+      {isMultiPlatform ? (
+        <section
+          className="border-t border-border py-2"
+          aria-label="Music across this post's platforms"
+        >
+          <DraftMusicSummary draft={withLiveFrame(storedDraft, draft)} />
+        </section>
+      ) : null}
 
       {slideStrip}
 

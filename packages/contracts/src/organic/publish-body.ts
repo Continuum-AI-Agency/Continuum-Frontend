@@ -15,6 +15,7 @@
 import { z } from 'zod';
 import { buildPlatformCaption, type HashtagTiers } from '../media/instagram-caption';
 import { trialGraduationStrategySchema } from '../trial-reels/index';
+import { organicAudioSelectionSchema } from './music';
 import { type PublishPlanDraft, type PublishPlanMedia, resolvePublishPlan } from './publish-plan';
 import {
   CAPTION_MAX_ANY_PLATFORM,
@@ -45,6 +46,7 @@ export const publishOptionsSchema = z
       ])
       .optional(),
     aiGenerated: z.boolean().optional(),
+    audio: organicAudioSelectionSchema.optional(),
     /**
      * Publish as an Instagram TRIAL reel: shown to non-followers only, then graduated to
      * followers by the owner in the app (MANUAL) or by Instagram on performance (SS_PERFORMANCE).
@@ -73,8 +75,17 @@ export function savedPublishOptions(
   saved: unknown,
   platform: PublishPlatform,
 ): PublishOptions | undefined {
-  const parsed = publishOptionsByPlatformSchema.safeParse(saved);
-  return parsed.success ? parsed.data[platform] : undefined;
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return undefined;
+  const block = (saved as Record<string, unknown>)[platform];
+  const parsed = publishOptionsSchema.safeParse(block);
+  return parsed.success ? parsed.data : undefined;
+}
+
+export function hasMalformedSavedAudio(saved: unknown, platform: PublishPlatform): boolean {
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return false;
+  const block = (saved as Record<string, unknown>)[platform];
+  if (!block || typeof block !== 'object' || Array.isArray(block)) return false;
+  return Object.hasOwn(block, 'audio') && !publishOptionsSchema.safeParse(block).success;
 }
 
 /**
@@ -86,9 +97,19 @@ export function unsupportedPublishOptions(
   platform: PublishPlatform,
   format: PublishFormat,
   options: PublishOptions | null | undefined,
-): Array<'firstComment' | 'thumbnail' | 'trial'> {
+): Array<'firstComment' | 'thumbnail' | 'trial' | 'audio'> {
   const can = PLATFORM_CAPABILITIES[platform].publishOptions;
-  const unsupported: Array<'firstComment' | 'thumbnail' | 'trial'> = [];
+  const unsupported: Array<'firstComment' | 'thumbnail' | 'trial' | 'audio'> = [];
+  if (
+    options?.audio &&
+    !(
+      format === 'REEL' &&
+      can.audio &&
+      ((platform === 'instagram' && options.audio.provider === 'instagram') ||
+        (platform === 'tiktok' && options.audio.provider === 'tiktok_cml'))
+    )
+  )
+    unsupported.push('audio');
   // Graph has no comment edge on a story.
   if (options?.firstComment && !(can.firstComment && format !== 'STORY')) {
     unsupported.push('firstComment');

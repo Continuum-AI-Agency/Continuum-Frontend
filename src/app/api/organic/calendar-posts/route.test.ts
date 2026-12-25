@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'bun:test';
+import { organicAudioSelectionSchema } from '@continuum/contracts';
+import { calendarPostedContentSchema } from '@/lib/organic/calendar-posts';
+import {
+  dedupePosts,
+  durableMedia,
+  mapAnalyticsPost,
+  mapPublishedPost,
+  readMedia,
+} from './postedContent';
 import { fetchPublishedPostPages } from './publishedPostPages';
-import { dedupePosts, durableMedia, mapAnalyticsPost, mapPublishedPost, readMedia } from './postedContent';
 
 const SIGNED = 'https://ref.supabase.co/storage/v1/object/sign';
 const PUBLIC = 'https://ref.supabase.co/storage/v1/object/public';
@@ -219,6 +227,19 @@ describe('durableMedia', () => {
 });
 
 describe('mapPublishedPost', () => {
+  const selectedMusic = organicAudioSelectionSchema.parse({
+    provider: 'instagram',
+    audioId: '123',
+    accountId: 'acct',
+    title: 'Selected song',
+    artist: null,
+    coverUrl: null,
+    previewUrl: null,
+    durationMs: 10000,
+    songVolume: 30,
+    videoVolume: 100,
+    unavailablePolicy: 'block',
+  });
   // Prod reel C: no content_snapshot, permalink null, media_urls {videoUrl} on a public URL.
   const reelRow = {
     brand_id: 'brand',
@@ -247,6 +268,42 @@ describe('mapPublishedPost', () => {
       mediaKind: 'video',
     });
     expect(post.permalink).toBeUndefined();
+  });
+
+  it('identifies original video when a music selection was saved, without asserting that music was attached', () => {
+    for (const unavailablePolicy of ['block', 'publish_without'] as const) {
+      const post = mapPublishedPost(
+        {
+          ...reelRow,
+          content_snapshot: {
+            publishOptions: {
+              instagram: {
+                audio: { ...selectedMusic, unavailablePolicy },
+              },
+            },
+          },
+        },
+        null,
+        'UTC',
+      );
+      expect(post.sourceVideoPreview).toBe(true);
+      expect(calendarPostedContentSchema.parse(post).sourceVideoPreview).toBe(true);
+      expect(post.mediaUrl).toBe(reelRow.media_urls.videoUrl);
+    }
+  });
+
+  it('does not mark remote analytics or source stills as video previews', () => {
+    expect(mapPublishedPost(reelRow, null, 'UTC').sourceVideoPreview).toBeUndefined();
+    expect(
+      mapPublishedPost(
+        {
+          ...reelRow,
+          content_snapshot: { publishOptions: { instagram: { audio: selectedMusic } } },
+        },
+        { kind: 'image', url: 'https://cdn/poster.jpg' },
+        'UTC',
+      ).sourceVideoPreview,
+    ).toBeUndefined();
   });
 
   it('prefers the freshly signed durable media over the publish-time URL', () => {
