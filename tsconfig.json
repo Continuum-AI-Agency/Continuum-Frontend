@@ -218,7 +218,9 @@
     ".next/client-reports-e2e/types/**/*.ts",
     ".next/client-reports-e2e/dev/types/**/*.ts",
     ".next/live-browser/types/**/*.ts",
-    ".next/live-browser/dev/types/**/*.ts"
+    ".next/live-browser/dev/types/**/*.ts",
+    ".next/live-gate/types/**/*.ts",
+    ".next/live-gate/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",
