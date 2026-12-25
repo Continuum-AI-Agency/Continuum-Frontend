@@ -1,6 +1,7 @@
 import { DESIGN_SECTIONS } from '../design-system/sections';
 import { ACTION_DEFS, ACTION_IDS, type ActionDef, type ActionId } from './action-registry';
 import { BATCH_COMBINE_MODES, BATCH_ITEM_KINDS } from './batch-node';
+import { designRefModeSchema } from './design-grounding';
 import {
   DIRECTION_MAX_SHOT_SEC,
   DIRECTION_MAX_SHOTS,
@@ -8,7 +9,6 @@ import {
   DIRECTION_MIN_SHOT_SEC,
   DIRECTION_OUTPUT_FPS,
 } from './direction';
-import { designRefModeSchema } from './design-grounding';
 import { IMAGE_EXPORT_FORMATS, VIDEO_EXPORT_FORMATS } from './export-formats';
 import {
   IMAGE_GENERATOR_MODELS,
@@ -114,10 +114,10 @@ const CONFIG_FIELD_HINTS: Record<string, string> = {
   'designRef.mode': designRefModeSchema.options.join('|'),
   'export.format': `${IMAGE_EXPORT_FORMATS.join('|')} for a still, ${VIDEO_EXPORT_FORMATS.join('|')} for a clip — ids are case-exact`,
   'element.elementId': ELEMENT_NODE_ELEMENT_ID_HINT,
-  'direction.sequence': `[{id, durationSec, prompt} | {id, durationSec, assetId, inSec?}] in play order — ids ${'`'}a-z0-9-${'`'} and unique, durationSec ${DIRECTION_MIN_SHOT_SEC}–${DIRECTION_MAX_SHOT_SEC} (cut on a ${DIRECTION_OUTPUT_FPS} fps grid), ≤${DIRECTION_MAX_SHOTS} shots and ≤${DIRECTION_MAX_TOTAL_SEC} s in all. Write the WHOLE array; an invalid one is refused naming the shot. A generated shot cannot outrun its wired generator's longest render (Veo 8 s, Omni 30 s). Optional per shot: transition {type: crossDissolve|fade|dipWhite, durationSec ≤ half of each shot it joins} INTO it; crossDissolve overlaps and shortens the cut`,
-  'sequence.sequenceDurationSec': 'READ-ONLY — the length the last run cut',
   'plannerDraft.dayId': 'YYYY-MM-DD, never a word like "today" — leave it out for today',
   'plannerDraft.timeOfDay': 'HH:mm, 24-hour',
+  'direction.sequence': `[{id, durationSec, prompt} | {id, durationSec, assetId, inSec?}] in play order — ids ${'`'}a-z0-9-${'`'} and unique, durationSec ${DIRECTION_MIN_SHOT_SEC}–${DIRECTION_MAX_SHOT_SEC} (cut on a ${DIRECTION_OUTPUT_FPS} fps grid), ≤${DIRECTION_MAX_SHOTS} shots and ≤${DIRECTION_MAX_TOTAL_SEC} s in all. Write the WHOLE array; an invalid one is refused naming the shot. A generated shot cannot outrun its wired generator's longest render (Veo 8 s, Omni 30 s). Optional per shot: transition {type: crossDissolve|fade|dipWhite, durationSec ≤ half of each shot it joins} INTO it; crossDissolve overlaps and shortens the cut`,
+  'sequence.sequenceDurationSec': 'READ-ONLY — the length the last run cut',
 };
 
 const formatConfigField = (type: StudioNodeType, field: string): string => {

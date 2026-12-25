@@ -2733,9 +2733,9 @@ export function coerceNodeConfig(
   if (isVideoGeneratorNodeType(type)) return coerceVideoGeneratorConfig(type, patch, current);
   if (type === 'action') return coerceActionConfig(patch, current);
   if (type === 'fastCut') return coerceFastCutConfig(patch);
+  if (type === 'plannerDraft') return coercePlannerDraftConfig(patch);
   if (type === 'direction') return coerceDirectionConfig(patch);
   if (type === 'sequence') return coerceSequenceConfig(patch);
-  if (type === 'plannerDraft') return coercePlannerDraftConfig(patch);
   if (type !== 'nanoGen') return { data: patch, changes: [] };
 
   const changes: string[] = [];
