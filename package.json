@@ -11,7 +11,7 @@
   },
   "scripts": {
     "dev": "bun run --bun next dev --turbopack",
-    "build": "bun run i18n:check && next typegen && bun run typecheck:build && next build && node scripts/compile-hints.mjs && bun run bundle:check",
+    "build": "node scripts/build.mjs",
     "start": "next start",
     "lint": "cd .. && bun run agent:check -- --scope Continuum-Frontend",
     "typecheck": "node scripts/slotted.mjs tsc:Continuum-Frontend bun check --no-script ${CI:+--force}",
@@ -20,7 +20,7 @@
     "bundle:check": "node scripts/check-vercel-bundle-budget.mjs",
     "shader:check": "vgpu check packages/contracts/src/ai-studio/hyperframes-runtime/shader-stack.wgsl --require-validation",
     "bundle:e2e:bench": "playwright test --config playwright.bundle.config.ts",
-    "test:vercel": "bun test scripts/check-vercel-bundle-budget.test.ts scripts/vercel-ignore-build.test.ts src/lib/theme/themeDom.test.ts",
+    "test:vercel": "bun test scripts/build.test.ts scripts/check-vercel-bundle-budget.test.ts scripts/vercel-ignore-build.test.ts src/lib/theme/themeDom.test.ts",
     "vercel:runtime:bench": "playwright test --config playwright.vercel.config.ts",
     "tests": "bun test --path-ignore-patterns '**/e2e/**' --parallel=4",
     "test": "bun run tests",
