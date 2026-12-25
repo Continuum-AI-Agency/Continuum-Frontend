@@ -5,9 +5,9 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { expandDesignArchives } from '@/components/forge/designArchive';
+import { isForgeDesignFile } from '@/components/forge/designFiles';
 import {
   FORGE_PROJECT_ACCEPT,
-  isForgeDesignFile,
   partitionForgeProjectFiles,
 } from '@/components/forge/ForgeProjectDrop';
 import { Button } from '@/components/ui/button';

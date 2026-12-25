@@ -11,12 +11,13 @@ type DesignImport = {
   brandId: string;
   assetId: string;
   name: string;
-  state: 'importing' | 'imported' | 'error';
+  state: 'offered' | 'importing' | 'imported' | 'error';
   result?: DesignImportResponse;
   error?: string;
 };
 
-/** Uploads finish before conversion. Keep that second step visible and retry its saved asset. */
+/** Uploads finish before conversion. Keep that second step visible and retry its saved asset. A design
+ * uploaded outside Templates is only `offer`ed: a forge run costs compute, so the user starts it. */
 export function useDesignTemplateImports(
   brandId: string,
   onImported: (result: DesignImportResponse) => Promise<void> | void,
@@ -57,17 +58,26 @@ export function useDesignTemplateImports(
     },
     [brandId, uiErrorText, translateUi],
   );
-  return { imports: items.filter((item) => item.brandId === brandId), start };
+  const offer = useCallback(
+    (name: string, assetId: string) =>
+      setItems((old) =>
+        old.some((entry) => entry.brandId === brandId && entry.assetId === assetId)
+          ? old
+          : [...old, { brandId, assetId, name, state: 'offered' }],
+      ),
+    [brandId],
+  );
+  return { imports: items.filter((item) => item.brandId === brandId), start, offer };
 }
 
 export function DesignTemplateImports({
   imports,
-  onRetry,
+  onStart,
   sourceIds = [],
   onOpen,
 }: {
   imports: DesignImport[];
-  onRetry: (name: string, assetId: string) => Promise<void>;
+  onStart: (name: string, assetId: string) => Promise<void>;
   sourceIds?: string[];
   onOpen?: (assetId: string) => void;
 }) {
@@ -92,19 +102,25 @@ export function DesignTemplateImports({
             >
               {item.state === 'error'
                 ? item.error
-                : item.state === 'importing'
-                  ? translateUi('making_your_template_4610bddc')
-                  : item.result?.parseState === 'failed'
-                    ? translateUi('the_template_was_created_but_could__ada17d65')
-                    : item.result?.parseState === 'pending'
-                      ? translateUi('reading_template_layers_e90bf666')
-                      : translateUi('template_imported_open_it_to_check__e5fbd6be')}
+                : item.state === 'offered'
+                  ? translateUi('design_can_become_template')
+                  : item.state === 'importing'
+                    ? translateUi('making_your_template_4610bddc')
+                    : item.result?.parseState === 'failed'
+                      ? translateUi('the_template_was_created_but_could__ada17d65')
+                      : item.result?.parseState === 'pending'
+                        ? translateUi('reading_template_layers_e90bf666')
+                        : translateUi('template_imported_open_it_to_check__e5fbd6be')}
             </p>
           </div>
           {item.state === 'error' ? (
-            <Button type="button" size="sm" onClick={() => void onRetry(item.name, item.assetId)}>
+            <Button type="button" size="sm" onClick={() => void onStart(item.name, item.assetId)}>
               {' '}
               {translateUi('retry_942087cc')} {item.name}
+            </Button>
+          ) : item.state === 'offered' ? (
+            <Button type="button" size="sm" onClick={() => void onStart(item.name, item.assetId)}>
+              {translateUi('make_a_template')}
             </Button>
           ) : null}
           {item.result && onOpen ? (
