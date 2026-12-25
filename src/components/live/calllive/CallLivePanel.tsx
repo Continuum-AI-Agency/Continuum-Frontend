@@ -12,8 +12,8 @@
 // when the canvas is opened for sharing, and the call (and its microphone) must keep going.
 
 import type { LiveCallStream } from '@continuum/contracts';
-import { Mic, MicOff, MonitorUp, Radio } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Mic, MicOff, MonitorUp, Radio } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

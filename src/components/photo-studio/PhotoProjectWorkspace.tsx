@@ -4,7 +4,7 @@
 // behind it where the result is exported. The export is always drawn from the document this page
 // holds, never kept from an earlier Compose, so a file can not be older than the layers.
 
-import { ArrowLeft, Download, FolderPlus, Loader2, SquarePen } from 'lucide-react';
+import { ArrowLeft, ArrowDownToLine, FolderPlus, Spinner, SquarePen } from '@/components/icons';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -74,7 +74,7 @@ export function PhotoProjectWorkspace({
   if (!loaded) {
     return (
       <div className="flex h-[var(--app-content-h)] items-center justify-center text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" aria-label={t('loading')} />
+        <Spinner className="size-4 animate-spin" aria-label={t('loading')} />
       </div>
     );
   }
@@ -266,7 +266,7 @@ function PhotoProjectEditor({ loaded, onReload }: { loaded: Loaded; onReload: ()
             {errorText(renderError)}
           </p>
         ) : (
-          <Loader2
+          <Spinner
             className="size-4 animate-spin text-muted-foreground"
             aria-label={t('rendering')}
           />
@@ -307,7 +307,7 @@ function PhotoProjectEditor({ loaded, onReload }: { loaded: Loaded; onReload: ()
           disabled={!rendered || busy !== null}
           onClick={() => rendered && void download(rendered.png)}
         >
-          <Download className="size-3.5" aria-hidden /> {t('download')}
+          <ArrowDownToLine className="size-3.5" aria-hidden /> {t('download')}
         </Button>
         <Button
           type="button"
@@ -316,7 +316,7 @@ function PhotoProjectEditor({ loaded, onReload }: { loaded: Loaded; onReload: ()
           onClick={() => rendered && void saveToLibrary(rendered.png)}
         >
           {busy === 'library' ? (
-            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            <Spinner className="size-3.5 animate-spin" aria-hidden />
           ) : (
             <FolderPlus className="size-3.5" aria-hidden />
           )}

@@ -3,7 +3,7 @@ import { SettingsSection } from '@/components/settings/shell/SettingsSection';
 import { DriveBrands } from './DriveBrands';
 import { DriveAppTokens, DriveCliDownloads } from './DriveSections';
 
-/** Everything Drive: rendered at /settings/drive and as the Settings → Drive section. */
+/** Everything Drive, at /settings/drive. #storage is the anchor the Library storage meter links to. */
 export function DriveSettings({ email }: { email: string }) {
   const tUi = useTranslations('settings');
 

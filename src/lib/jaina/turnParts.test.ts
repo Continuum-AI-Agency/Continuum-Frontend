@@ -36,7 +36,7 @@ const plan = (product: string, planName: string) => ({
     planName,
     locale: 'es',
     text: `Necesitas ${planName}.`,
-    action: { kind: 'subscribe', href: `/settings?section=billing&need=${product}` },
+    action: { kind: 'subscribe', href: `/settings/billing?need=${product}` },
   },
 });
 

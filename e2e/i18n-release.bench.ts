@@ -202,7 +202,7 @@ try {
   const { context } = await openContext(browser);
   const settings = await context.newPage();
   for (const locale of LOCALES) {
-    await settings.goto(`${ORIGIN}/settings?section=profile`, {
+    await settings.goto(`${ORIGIN}/settings/profile`, {
       waitUntil: 'domcontentloaded',
       timeout: 90_000,
     });

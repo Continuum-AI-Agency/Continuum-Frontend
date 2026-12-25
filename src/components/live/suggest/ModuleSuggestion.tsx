@@ -7,8 +7,8 @@
 // would ask are the tooltip.
 
 import type { LiveModuleSuggestion } from '@continuum/contracts';
-import { Lightbulb, X } from 'lucide-react';
 import { useState } from 'react';
+import { Lightbulb, X } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useModuleSuggestions } from './api';

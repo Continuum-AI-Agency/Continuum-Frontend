@@ -6,7 +6,7 @@
 // the page the person asked from as the way back. Never an error, never a raw 402.
 
 import type { JainaPlanRequiredPart } from '@continuum/contracts';
-import { Lock } from 'lucide-react';
+import { Lock } from '@/components/icons';
 import { buttonVariants } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
 import { billingHref } from '@/lib/billing/productAccess';

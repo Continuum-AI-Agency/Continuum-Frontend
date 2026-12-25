@@ -66,10 +66,7 @@ export function topUpReturnUrls(
     const url = new URL(href);
     url.hash = '';
     for (const key of CHECKOUT_RETURN_PARAMS) url.searchParams.delete(key);
-    for (const [key, value] of new URLSearchParams(returnQuery)) {
-      // The Settings section comes from the page itself; never pull the buyer onto Billing.
-      if (key !== 'section') url.searchParams.set(key, value);
-    }
+    for (const [key, value] of new URLSearchParams(returnQuery)) url.searchParams.set(key, value);
     return url.toString();
   };
   return { successUrl: build(query.success), cancelUrl: build(query.cancel) };

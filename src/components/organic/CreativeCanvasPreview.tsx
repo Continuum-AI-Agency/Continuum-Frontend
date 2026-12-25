@@ -7,9 +7,9 @@ import {
   studioNodeDefinition,
 } from '@continuum/contracts';
 import { useReactFlow, ViewportPortal } from '@xyflow/react';
-import { ImageIcon, Shapes, Type, Video } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
+import { Image, Shapes, Type, Video } from '@/components/icons';
 import { Textarea } from '@/components/ui/textarea';
 import { useCreativeWorkspace } from './CreativeWorkspaceContext';
 
@@ -115,7 +115,7 @@ export function CreativeCanvasPreview({ roomId }: { roomId?: string }) {
           const comparing = canCompare && compare === compareId;
           const Icon =
             node.type === 'nanoGen'
-              ? ImageIcon
+              ? Image
               : node.type === 'videoGen'
                 ? Video
                 : node.type === 'string'

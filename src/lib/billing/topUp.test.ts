@@ -20,13 +20,13 @@ describe('topUpReturnUrls', () => {
     expect(cancelUrl).toBe('https://app.trycontinuum.ai/studio?room=abc&checkout=cancel');
   });
 
-  test('on Billing it keeps the page section and from=, so Billing handles its own return', () => {
+  test('on Billing it keeps the page and its from=, so Billing handles its own return', () => {
     const { successUrl } = topUpReturnUrls(
-      'http://localhost:3000/settings?section=billing&from=%2Fstudio',
+      'http://localhost:3000/settings/billing?from=%2Fstudio',
       0,
     );
     expect(successUrl).toBe(
-      'http://localhost:3000/settings?section=billing&from=%2Fstudio&checkout=success&balance=0',
+      'http://localhost:3000/settings/billing?from=%2Fstudio&checkout=success&balance=0',
     );
   });
 
@@ -47,8 +47,8 @@ describe('withoutCheckoutReturn', () => {
       '?room=1',
     );
     expect(
-      withoutCheckoutReturn('section=billing&checkout=success&plan=paid_media&from=/x', ['from']),
-    ).toBe('?section=billing');
+      withoutCheckoutReturn('need=studio&checkout=success&plan=paid_media&from=/x', ['from']),
+    ).toBe('?need=studio');
   });
 });
 

@@ -11,23 +11,23 @@ import {
   type VideoEditorOpOutput,
   type VideoEditorPoolAsset,
 } from '@continuum/contracts';
+import { useTranslations as useUiTranslations } from 'next-intl';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
+  ArrowDownToLine,
   ArrowLeft,
   AudioLines,
   Captions,
   ChevronDown,
   Clapperboard,
   Command as CommandIcon,
-  Download,
   Music,
   Redo2,
   Sparkles,
   Undo2,
-  Waves,
-} from 'lucide-react';
-import { useTranslations as useUiTranslations } from 'next-intl';
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+  WavesHorizontal,
+} from '@/components/icons';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -1051,7 +1051,7 @@ export function EditWorkspace({
           className="h-7 gap-1 text-xs"
           onClick={() => void detectBeats()}
         >
-          <Waves className="size-3.5" /> {translateUi('beats_b886ee35')}
+          <WavesHorizontal className="size-3.5" /> {translateUi('beats_b886ee35')}
         </Button>
       </div>
     ),
@@ -1276,7 +1276,7 @@ export function EditWorkspace({
             disabled={!canExport}
             onClick={() => setExportOpen(true)}
           >
-            <Download className="size-3.5" /> {translateUi('export_36648955')}
+            <ArrowDownToLine className="size-3.5" /> {translateUi('export_36648955')}
           </Button>
         </div>
       </header>

@@ -13,17 +13,6 @@ import {
   publishAccountLabel,
   studioNodeDefinition,
 } from '@continuum/contracts';
-import {
-  Check,
-  Circle,
-  CircleDashed,
-  CircleX,
-  Crosshair,
-  Loader2,
-  Lock,
-  Trash2,
-  TriangleAlert,
-} from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import {
   type KeyboardEvent,
@@ -39,6 +28,17 @@ import {
   useState,
 } from 'react';
 import { MediaStrip } from '@/components/chat/media/MediaStrip';
+import {
+  Check,
+  Circle,
+  CircleDashed,
+  CircleX,
+  Crosshair,
+  Lock,
+  Spinner,
+  Trash2,
+  TriangleAlert,
+} from '@/components/icons';
 import { Pill, PillIndicator } from '@/components/kibo-ui/pill';
 import { AgentButton, AgentDecisionCard } from '@/components/shared/agent-cards/agentCardKit';
 import { Button } from '@/components/ui/button';
@@ -496,7 +496,7 @@ function CreativeProposalView({
                   data-field="auto-reprice"
                   className="flex min-w-0 flex-1 items-center gap-1.5 text-sm text-muted-foreground"
                 >
-                  <Loader2
+                  <Spinner
                     className="size-3.5 shrink-0 motion-safe:animate-spin"
                     aria-hidden="true"
                   />
@@ -785,7 +785,7 @@ function StepIcon({ state }: { state: ProgressStep['state'] }) {
   if (state === 'done') return <Check className={className} aria-hidden="true" />;
   if (state === 'failed') return <CircleX className={className} aria-hidden="true" />;
   if (state === 'active')
-    return <Loader2 className={cn(className, 'motion-safe:animate-spin')} aria-hidden="true" />;
+    return <Spinner className={cn(className, 'motion-safe:animate-spin')} aria-hidden="true" />;
   return <CircleDashed className={className} aria-hidden="true" />;
 }
 

@@ -36,16 +36,14 @@ export default function SettingsError({
   };
 
   return (
-    <div className="flex min-h-full flex-col items-center justify-center gap-4 p-6">
-      <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-        {tUi('m_8d886c0ba6')}
-      </h2>
-      <p className="max-w-md text-center text-sm text-zinc-500 dark:text-zinc-400">
-        {tUi('m_3fc05c9051')}
-      </p>
-      <Button onClick={retry} size="lg">
-        {tUi('m_042c862e44')}
-      </Button>
+    // Renders inside the settings frame: the nav stays, so the member can open another section.
+    <div
+      role="alert"
+      className="flex flex-col items-start gap-3 rounded-lg border border-border/70 bg-card p-6"
+    >
+      <h1 className="text-lg font-semibold text-foreground">{tUi('m_8d886c0ba6')}</h1>
+      <p className="max-w-md text-sm text-muted-foreground">{tUi('m_3fc05c9051')}</p>
+      <Button onClick={retry}>{tUi('m_042c862e44')}</Button>
     </div>
   );
 }

@@ -10,9 +10,15 @@
 // is only its fallback (a ZIP that turns out to be a plain archive).
 
 import type { MediaAsset, MediaAssetVersion } from '@continuum/contracts';
-import { Download, ExternalLink, FileIcon, ImagePlus, Loader2 } from 'lucide-react';
 import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
+import {
+  ArrowDownToLine,
+  File as FileIcon,
+  ImagePlus,
+  Spinner,
+  SquareArrowOutUpRight,
+} from '@/components/icons';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { downloadLibraryAsset } from '@/lib/library/assetDownload';
@@ -37,7 +43,7 @@ export function PdfPreview({ src, title }: { src: string; title: string }) {
           rel="noopener noreferrer"
           className={buttonVariants({ size: 'sm', variant: 'ghost' })}
         >
-          <ExternalLink className="size-4" /> {translateUi('open_pdf_5b103479')}
+          <SquareArrowOutUpRight className="size-4" /> {translateUi('open_pdf_5b103479')}
         </a>
       </div>
     </div>
@@ -191,7 +197,7 @@ export function FilePreviewStage({ brandId, asset, version, review, onPreviewCha
             disabled={uploadingPreview}
           >
             {uploadingPreview ? (
-              <Loader2 className="size-4 animate-spin" />
+              <Spinner className="size-4 animate-spin" />
             ) : (
               <ImagePlus className="size-4" />
             )}{' '}
@@ -200,9 +206,9 @@ export function FilePreviewStage({ brandId, asset, version, review, onPreviewCha
         )}
         <Button type="button" size="sm" onClick={() => void download()} disabled={downloading}>
           {downloading ? (
-            <Loader2 className="size-4 animate-spin" />
+            <Spinner className="size-4 animate-spin" />
           ) : (
-            <Download className="size-4" />
+            <ArrowDownToLine className="size-4" />
           )}{' '}
           {translateUi('download_d6eafe82')}
         </Button>

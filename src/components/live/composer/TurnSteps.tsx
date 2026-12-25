@@ -4,8 +4,8 @@
 // a check on each finished one and a spinner on what still runs. When the turn is done the steps
 // fold into one line ("Leyó 3 fuentes") that opens them again (owner, 2026-12-16).
 
-import { Check, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
+import { Check, ChevronRight } from '@/components/icons';
 import { cn } from '@/lib/utils';
 import { useChatCopy, useChatLocale } from './copy';
 import { turnSteps } from './steps';

@@ -1,9 +1,9 @@
 'use client';
 
 import type { CreativePiece } from '@continuum/contracts';
-import { Workflow } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { Workflow } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast-imperative';
 import { useRouter } from '@/i18n/navigation';

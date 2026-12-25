@@ -1,5 +1,5 @@
-import { CheckCircle2, Loader2, RotateCw, SquarePen } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { CircleCheck, RotateCw, Spinner, SquarePen } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import type { ImageNodeData, MediaAttribution } from '../types';
 import { referenceStatusBadge } from './referenceStatusBadge';
@@ -61,13 +61,13 @@ export function ReferenceCaption({
         )}
         {badge?.tone === 'ready' && (
           <span className="reference-detail inline-flex items-center gap-1">
-            <CheckCircle2 className="size-3 shrink-0 text-success" aria-hidden />
+            <CircleCheck className="size-3 shrink-0 text-success" aria-hidden />
             {badge.label}
           </span>
         )}
         {badge?.tone === 'processing' && (
           <span role="status" className="inline-flex items-center gap-1">
-            <Loader2 className="size-3 motion-safe:animate-spin" />
+            <Spinner className="size-3 motion-safe:animate-spin" />
             {badge.label}
           </span>
         )}

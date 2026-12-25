@@ -1,7 +1,7 @@
 'use client';
 
 import type { MediaAsset } from '@continuum/contracts';
-import { Layers, Loader2 } from 'lucide-react';
+import { Layers2, Spinner } from '@/components/icons';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -40,9 +40,9 @@ export function EditPhotoButton({ brandId, asset }: { brandId: string; asset: Me
       onClick={() => void open()}
     >
       {opening ? (
-        <Loader2 className="size-3.5 animate-spin" aria-hidden />
+        <Spinner className="size-3.5 animate-spin" aria-hidden />
       ) : (
-        <Layers className="size-3.5" aria-hidden />
+        <Layers2 className="size-3.5" aria-hidden />
       )}
       {t('editPhoto')}
     </Button>

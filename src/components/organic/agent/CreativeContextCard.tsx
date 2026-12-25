@@ -1,10 +1,10 @@
 'use client';
 
 import { angleEvidencePackSchema, creativeContextRoomSchema } from '@continuum/contracts';
-import { Focus, Layers, TrendingUp, Video } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { memo } from 'react';
 import { z } from 'zod';
+import { Focus, Layers2, TrendingUp, Video } from '@/components/icons';
 import { AgentReceipt } from '@/components/shared/agent-cards/agentCardKit';
 import type { ToolCallEvent } from './types';
 
@@ -32,7 +32,7 @@ export const CreativeContextCard = memo(function CreativeContextCard({
   const rows = [
     {
       label: t('creativePost'),
-      icon: Layers,
+      icon: Layers2,
       item: items.find(
         (item) =>
           (item.kind === 'own_post_result' || item.kind === 'top_post') &&

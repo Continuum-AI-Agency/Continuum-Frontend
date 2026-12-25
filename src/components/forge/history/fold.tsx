@@ -1,9 +1,9 @@
 'use client';
 
+import { type ReactNode, useId, useState } from 'react';
 // The History tab opens on the version graph alone. Every other section reads only once a person
 // opens it, so an operation sends the reads it needs, not the whole tab's.
-import { ChevronRight } from 'lucide-react';
-import { type ReactNode, useId, useState } from 'react';
+import { ChevronRight } from '@/components/icons';
 import { cn } from '@/lib/utils';
 import { rowControl } from './shared';
 

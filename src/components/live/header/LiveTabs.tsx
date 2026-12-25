@@ -20,6 +20,18 @@
 // one top bar instead of two (owner decision 2026-12-17). Without that slot it stands on its own.
 
 import { type LiveCanvas, liveCanvasIsArchived, liveUseCaseOf } from '@continuum/contracts';
+import { useTranslations } from 'next-intl';
+import {
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
 import {
   Archive,
   Check,
@@ -37,21 +49,10 @@ import {
   Pencil,
   Plus,
   Radio,
+  RotateCcwClock,
   Share2,
   Sprout,
-} from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import {
-  type ReactNode,
-  Suspense,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { createPortal } from 'react-dom';
+} from '@/components/icons';
 import { useShareCopy } from '@/components/live/share/copy';
 import { APP_HEADER_MODULE_SLOT_ID } from '@/components/navigation/routes';
 import { useToastContext } from '@/components/ui/ToastProvider';

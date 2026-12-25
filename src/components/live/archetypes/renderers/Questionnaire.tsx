@@ -6,8 +6,8 @@
 // one question at a time: the first one still unanswered.
 
 import type { LiveQuestion } from '@continuum/contracts';
-import { Check } from 'lucide-react';
 import { useId, useState } from 'react';
+import { Check } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';

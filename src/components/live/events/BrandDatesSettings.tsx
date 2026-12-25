@@ -8,8 +8,8 @@
 // dates and none of the controls.
 
 import { type LiveCountry, liveCountrySchema } from '@continuum/contracts';
-import { CalendarDays, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { CalendarDays, Trash2 } from '@/components/icons';
 import { formatLiveDate } from '@/components/live/archetypes/format';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

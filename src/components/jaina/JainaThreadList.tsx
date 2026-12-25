@@ -6,8 +6,8 @@
 
 import type { JainaThreadSummary } from '@continuum/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
 import { useLocale } from 'next-intl';
+import { Plus } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fetchJainaThreads } from '@/lib/jaina/threads';

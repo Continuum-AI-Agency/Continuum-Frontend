@@ -7,8 +7,8 @@
 // arrives from the Backend (`LiveListeningFeedResponse`); the colours are tokens, and the words
 // carry the meaning as well.
 
-import { ExternalLink, MessageSquareReply } from 'lucide-react';
 import { useId, useState } from 'react';
+import { MessageSquareReply, SquareArrowOutUpRight } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -166,7 +166,7 @@ export function ListeningItemCard({
             rel="noopener noreferrer"
             target="_blank"
           >
-            <ExternalLink aria-hidden="true" className="size-3" />
+            <SquareArrowOutUpRight aria-hidden="true" className="size-3" />
             {copy.open}
           </a>
         ) : null}

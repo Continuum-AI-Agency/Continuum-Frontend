@@ -2,17 +2,17 @@
 
 import {
   type CanvasPublishingFormat,
-  type PaidCanvasTarget,
   type PaidCanvasCreativeReplacementResponse,
+  type PaidCanvasTarget,
   PUBLISH_IMAGE_INPUT_HANDLE,
   PUBLISH_VIDEO_INPUT_HANDLE,
 } from '@continuum/contracts';
 import { type NodeProps, NodeResizer, Position, type Node as ReactFlowNode } from '@xyflow/react';
-import { Copy, Megaphone, Send, Trash2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState, useMemo as useUiConfigMemo } from 'react';
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
+import { Copy, Megaphone, Send, Trash2 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/ToastProvider';

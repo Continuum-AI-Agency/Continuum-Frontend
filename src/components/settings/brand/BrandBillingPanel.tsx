@@ -2,13 +2,13 @@
 
 import { productCodeSchema } from '@continuum/contracts';
 import { useMutation } from '@tanstack/react-query';
-import { CreditCard, TriangleAlert } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useRef, useState, useTransition } from 'react';
 import { switchActiveBrandAction } from '@/app/[locale]/(post-auth)/settings/actions';
 import { CheckoutReceiptDialog } from '@/components/billing/CheckoutReceiptDialog';
+import { CreditCard, TriangleAlert } from '@/components/icons';
 import { Pill, PillIndicator } from '@/components/kibo-ui/pill';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import { AutoBillingControl } from '@/components/settings/billing/AutoBillingControl';
@@ -47,7 +47,7 @@ import { cn } from '@/lib/utils';
 // Settings → Billing for the active brand. Only its owner sees plans, the card and invoices;
 // everyone else gets the locked state without a request (billing-api 403s them anyway).
 //
-// A gated page sends the user here as `?section=billing&need=<product>`; the plan that grants
+// A gated page sends the user here as `/settings/billing?need=<product>`; the plan that grants
 // that product is highlighted. The sidebar's credits widget links to `#credits`, which scrolls
 // the credit-pack section into view and briefly highlights it.
 //
@@ -400,8 +400,7 @@ function useBillingPortal(brandId: string) {
 
   const { show } = useToast();
   const portal = useMutation({
-    mutationFn: () =>
-      openBillingPortal(brandId, { returnUrl: billingReturnUrl('section=billing') }),
+    mutationFn: () => openBillingPortal(brandId, { returnUrl: billingReturnUrl('') }),
     onSuccess: (session) => window.location.assign(session.url),
     onError: (error) =>
       show({

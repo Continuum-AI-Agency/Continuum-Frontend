@@ -1,9 +1,9 @@
 'use client';
 
 import { type NodeProps, useStore } from '@xyflow/react';
-import { CircleHelp } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { memo } from 'react';
+import { CircleQuestionMark } from '@/components/icons';
 
 /**
  * What the canvas draws for a node whose type nothing registered: a saved graph from a newer
@@ -21,7 +21,7 @@ export const UnknownNode = memo(function UnknownNode({ id, selected }: NodeProps
         selected ? 'border-primary' : 'border-border'
       }`}
     >
-      <CircleHelp className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+      <CircleQuestionMark className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
       <div className="grid min-w-0 gap-0.5">
         <p className="text-sm font-medium">{translateUi('unknownNodeTitle')}</p>
         <p className="truncate font-mono text-xs text-muted-foreground" title={type}>

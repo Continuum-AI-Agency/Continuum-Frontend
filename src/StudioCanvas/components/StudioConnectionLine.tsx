@@ -6,9 +6,9 @@ import {
   useStore,
   useStoreApi,
 } from '@xyflow/react';
-import { Check, CircleSlash } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
+import { Check, CircleSlash } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { portKindKey, portTypeOf } from '../nodes/PortHandle';
 import type { WirePlan } from '../utils/selectionWires';

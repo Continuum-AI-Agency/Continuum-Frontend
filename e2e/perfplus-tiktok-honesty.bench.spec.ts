@@ -18,7 +18,7 @@ import { auditCopy } from './support/tiktokCopyAudit';
 // names TikTok (the sentence, tile, tab or row the mention sits in) and grades:
 //
 //   paid surfaces     /scale?tab=performance (the three-platform Overview: its TikTok tab and
-//                     its "All" tab), /scale?tab=dashboard, /settings?section=integrations:
+//                     its "All" tab), /scale?tab=dashboard, /settings/integrations:
 //                     the TikTok surface is the NAMED empty state (`tiktok-empty`, "TikTok Ads
 //                     isn't connected yet"), not one digit beside TikTok once date windows are
 //                     stripped, and no action that implies ads data exists (a Jaina prompt about
@@ -53,13 +53,15 @@ test.use(benchBrowserChannel());
 
 const { serviceRoleKey, publishableKey } = loadProdSupabaseEnv();
 
-const OWNER_EMAIL = (process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test');
+const OWNER_EMAIL = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
 /** Marca Uno, the agency row — the campaign's seeded brand (00-context.md, "Auth para tests"). */
-const MARCAUNO_BRAND_ID = (process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02');
+const MARCAUNO_BRAND_ID =
+  process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02';
 /** The other Marca Uno row, which owns the active portfolios on the same ad account. The
  *  Optimizer's platform tab row only renders when the brand carries a portfolio, so the TikTok
  *  tab is opened on the first candidate that does (perfplus-l1.bench.spec.ts does the same). */
-const MARCAUNO_LEDGER_BRAND_ID = (process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01');
+const MARCAUNO_LEDGER_BRAND_ID =
+  process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01';
 const OPTIMIZER_BRAND_CANDIDATES = [MARCAUNO_BRAND_ID, MARCAUNO_LEDGER_BRAND_ID] as const;
 
 const VIEWPORT = { width: 1280, height: 900 } as const;
@@ -600,7 +602,7 @@ async function auditDashboard(context: BrowserContext): Promise<void> {
 
 async function auditSettingsIntegrations(context: BrowserContext): Promise<void> {
   const surface = 'Settings/Integrations';
-  const page = await open(context, '/settings?section=integrations', surface);
+  const page = await open(context, '/settings/integrations', surface);
   try {
     const blocks = await tiktokBlocks(page);
     noteBlocks(surface, blocks);

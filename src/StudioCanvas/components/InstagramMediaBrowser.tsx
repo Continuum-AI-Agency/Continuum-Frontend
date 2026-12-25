@@ -10,9 +10,9 @@ import type {
   InstagramTopMediaResponse,
   UnfurlMediaItem,
 } from '@continuum/contracts';
-import { Loader2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Spinner } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -53,10 +53,7 @@ const formatCount = (value: number | null): string | null => {
 
 const normalizeHandle = (value: string): string => value.trim().replace(/^@+/, '');
 
-export function InstagramMediaBrowser({
-  brandProfileId,
-  onPlace,
-}: InstagramMediaBrowserProps) {
+export function InstagramMediaBrowser({ brandProfileId, onPlace }: InstagramMediaBrowserProps) {
   const translateUi = useUiTranslations('studio');
 
   const [username, setUsername] = useState('');
@@ -166,7 +163,7 @@ export function InstagramMediaBrowser({
         />
         <Button type="submit" disabled={status === 'loading' || !username.trim()}>
           {status === 'loading' ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Spinner className="h-4 w-4 animate-spin" />
           ) : (
             translateUi('search_49c266ba')
           )}

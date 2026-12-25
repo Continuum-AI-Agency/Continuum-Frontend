@@ -6,13 +6,13 @@ import {
   type OrganicChatPresentation,
   organicChatPresentationSchema,
 } from '@continuum/contracts';
-import { ArrowUpRight, ChevronDown, ChevronRight } from 'lucide-react';
 import { useFormatter, useTimeZone, useTranslations } from 'next-intl';
 import { memo, useMemo, useState } from 'react';
 import { ChatPreview } from '@/components/chat/ChatPreview';
 import { ChatMediaThumb } from '@/components/chat/media/ChatMedia';
 import { MediaStrip } from '@/components/chat/media/MediaStrip';
 import { mediaSource } from '@/components/chat/media/previewUrls';
+import { ArrowUpRight, ChevronDown, ChevronRight } from '@/components/icons';
 import { PlatformIcon } from '@/components/onboarding/PlatformIcons';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { useChatMediaTiles } from '@/lib/media/chatMediaRefs';

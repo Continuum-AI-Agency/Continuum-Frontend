@@ -8,9 +8,9 @@
 // still opens: it says its date and its source, and that it carries nothing more.
 
 import type { LiveEventMark } from '@continuum/contracts';
-import { Loader2, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { type IconComponent, Spinner } from '@/components/icons';
 import { formatLiveDate } from '@/components/live/archetypes/format';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -29,7 +29,7 @@ export type EventDetailPopoverProps = {
   /** What the person touches. Rendered inside the trigger button. */
   children: ReactNode;
   /** The mark's type icon, drawn in the detail header (the marks list already has it). */
-  icon?: LucideIcon;
+  icon?: IconComponent;
   className?: string;
 };
 
@@ -104,7 +104,7 @@ export function EventDetailPopover({
               gone ? undefined : (
                 <Button size="xs" variant="ghost" onClick={() => void detail.refetch()}>
                   {detail.isFetching ? (
-                    <Loader2 className="animate-spin" aria-hidden="true" />
+                    <Spinner className="animate-spin" aria-hidden="true" />
                   ) : null}
                   {copy.retry}
                 </Button>

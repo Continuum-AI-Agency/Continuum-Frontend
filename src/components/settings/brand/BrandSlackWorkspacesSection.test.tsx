@@ -83,7 +83,7 @@ describe('BrandSlackWorkspacesSection', () => {
     );
     expect(href.pathname).toBe('/api/chat/slack/install/start');
     expect(href.searchParams.get('brandId')).toBe(BRAND);
-    expect(href.searchParams.get('returnTo')).toBe('/settings?section=integrations');
+    expect(href.searchParams.get('returnTo')).toBe('/settings/integrations');
     // The revoked workspace gets the same install link as its way back.
     expect(getByRole('link', { name: 'Reinstall' }).getAttribute('href')).toBe(href.toString());
   });

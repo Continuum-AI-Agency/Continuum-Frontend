@@ -37,7 +37,7 @@ import { WeekPicker } from '../primitives/WeekPicker';
 import { buildCalendarPlanRequest, MAX_PLAN_PLACEMENTS } from './buildCalendarPlanRequest';
 import { useCalendarPlan } from './useCalendarPlan';
 
-const INTEGRATIONS_HREF = '/settings?section=integrations';
+const INTEGRATIONS_HREF = '/settings/integrations';
 
 export type CalendarPlanDialogProps = {
   open: boolean;

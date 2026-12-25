@@ -38,7 +38,7 @@ describe('proxy matcher', () => {
   it('still runs for app routes that need auth/session handling', () => {
     expect(proxyMatches('/dashboard')).toBe(true);
     expect(proxyMatches('/scale/campaign-canvas')).toBe(true);
-    expect(proxyMatches('/settings?section=integrations')).toBe(true);
+    expect(proxyMatches('/settings/integrations')).toBe(true);
     expect(proxyMatches('/open/planner?brandId=brand-1')).toBe(true);
     // only /share/<token> is public; lookalike prefixes keep session handling
     expect(proxyMatches('/shared-reports')).toBe(true);

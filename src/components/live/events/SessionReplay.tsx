@@ -9,21 +9,21 @@
 // in between.
 
 import { type LiveReplayStep, liveReplayCanvasAt } from '@continuum/contracts';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowRightLeft,
   CirclePlus,
   CircleX,
   Gavel,
-  type LucideIcon,
+  type IconComponent,
   Pause,
   Play,
   RefreshCw,
   SkipBack,
   SkipForward,
   Undo2,
-  Wand2,
-} from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+  WandSparkles,
+} from '@/components/icons';
 import { formatLiveDate } from '@/components/live/archetypes/format';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
@@ -32,11 +32,11 @@ import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveSt
 import { useSessionReplay } from './api';
 import { useEventsCopy, useEventsLocale } from './copy';
 
-const STEP_ICON: Record<LiveReplayStep['kind'], LucideIcon> = {
+const STEP_ICON: Record<LiveReplayStep['kind'], IconComponent> = {
   module_placed: CirclePlus,
   module_updated: RefreshCw,
   module_removed: CircleX,
-  recipe_changed: Wand2,
+  recipe_changed: WandSparkles,
   recipe_undone: Undo2,
   action_proposed: ArrowRightLeft,
   action_decided: Gavel,

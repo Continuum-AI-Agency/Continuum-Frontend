@@ -1,11 +1,11 @@
 'use client';
 
 import type { Skill } from '@continuum/contracts';
-import { Sparkles, Wand2 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { SkillConfigPreview } from '@/components/brand/GenerationConfigPreview';
+import { Sparkles, WandSparkles } from '@/components/icons';
 import {
   Command,
   CommandEmpty,
@@ -19,7 +19,7 @@ import { describeSkillForGeneration } from '@/lib/brands/generationConfigPresent
 
 // Authoring lives in Settings, not here — this popover applies skills. The same
 // deep-link backs the canvas grounding popover, so the two never drift.
-const SKILLS_SETTINGS_HREF = '/settings?section=skills';
+const SKILLS_SETTINGS_HREF = '/settings/skills';
 
 type Props = {
   skills: Skill[];
@@ -126,7 +126,7 @@ export function SkillPickerButton({
             onClick={() => setOpen(false)}
             className="inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
-            <Wand2 className="h-3 w-3" />
+            <WandSparkles className="h-3 w-3" />
             {uiText('manage_skills_f360071')}
           </Link>
         </div>

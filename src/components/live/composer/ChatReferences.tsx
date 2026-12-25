@@ -9,8 +9,8 @@ import {
   type LiveChatReference,
   liveReferenceTitle,
 } from '@continuum/contracts';
-import { Megaphone, Paperclip, X } from 'lucide-react';
 import { type DragEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { Megaphone, Paperclip, X } from '@/components/icons';
 import { cn } from '@/lib/utils';
 import type { ChatLocale } from './copy';
 import {

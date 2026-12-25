@@ -14,8 +14,8 @@ import {
   liveActionPreviewOf,
   type PrelaunchTarget,
 } from '@continuum/contracts';
-import { CheckIcon, ShieldAlertIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
+import { Check, ShieldAlert, X } from '@/components/icons';
 import {
   PrelaunchChecklist,
   type PrelaunchChecklistState,
@@ -114,7 +114,7 @@ export function ActionCard({
             </Badge>
             {action.requiresAdmin ? (
               <Badge variant="warning" className="gap-1">
-                <ShieldAlertIcon className="size-3" aria-hidden="true" />
+                <ShieldAlert className="size-3" aria-hidden="true" />
                 {copy.needsAdmin}
               </Badge>
             ) : null}
@@ -171,7 +171,7 @@ export function ActionCard({
               disabled={busy !== null}
               data-testid="inbox-action-reject"
             >
-              <XIcon className="size-3.5" />
+              <X className="size-3.5" />
               {busy === 'reject' ? copy.rejecting : copy.reject}
             </Button>
             <Button
@@ -180,7 +180,7 @@ export function ActionCard({
               disabled={busy !== null || reviewBlocked}
               data-testid="inbox-action-approve"
             >
-              <CheckIcon className="size-3.5" />
+              <Check className="size-3.5" />
               {busy === 'approve' ? copy.approving : copy.approve}
             </Button>
           </div>

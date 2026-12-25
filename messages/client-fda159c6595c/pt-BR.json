@@ -22,6 +22,7 @@
     "requestCancelled": "A solicitação foi cancelada.",
     "requestTimedOut": "Esta solicitação demorou demais. Tente novamente.",
     "resourceNotFound": "Este item não está mais disponível.",
+    "save": "Salvar",
     "saving": "Salvando…",
     "search": "Buscar",
     "serviceUnavailable": "O serviço está temporariamente indisponível. Tente novamente em instantes.",

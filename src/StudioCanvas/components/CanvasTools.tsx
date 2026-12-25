@@ -1,3 +1,6 @@
+import { useTranslations as useUiTranslations } from 'next-intl';
+import { memo } from 'react';
+import { Panel } from '@/components/ai-elements/panel';
 import {
   Hand,
   MousePointer2,
@@ -6,10 +9,7 @@ import {
   Plus,
   Scissors,
   WandSparkles,
-} from 'lucide-react';
-import { useTranslations as useUiTranslations } from 'next-intl';
-import { memo } from 'react';
-import { Panel } from '@/components/ai-elements/panel';
+} from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';

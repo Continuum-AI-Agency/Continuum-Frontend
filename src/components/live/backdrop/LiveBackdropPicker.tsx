@@ -5,9 +5,9 @@
 // checked and arrow keys move the choice; picking leaves the menu open so the canvas can be judged
 // behind it. The choice is theirs only, kept in this browser, and applies the moment it is made.
 
-import { Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type KeyboardEvent, useRef } from 'react';
+import { Check } from '@/components/icons';
 import { cn } from '@/lib/utils';
 import {
   chooseLiveBackdrop,

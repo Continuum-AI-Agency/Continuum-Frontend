@@ -9,9 +9,9 @@
 // with `read_only`; the dialog then says so and keeps its actions disabled.
 
 import type { LiveClientLink } from '@continuum/contracts';
-import { Check, Copy, Link2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
+import { Check, Copy, Link2 } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {

@@ -1,9 +1,9 @@
 'use client';
 
 import type { PipelineQuote } from '@continuum/contracts';
-import { CircleHelp } from 'lucide-react';
 import { useFormatter, useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback } from 'react';
+import { CircleQuestionMark } from '@/components/icons';
 import { useNodeTitles } from '../../hooks/useNodeTitles';
 
 /** Credits (1 = USD $0.01 billed) as the money a person reads. */
@@ -85,7 +85,7 @@ export function QuoteBreakdown({ quote }: { quote: PipelineQuote }) {
         <ul className="grid gap-1 text-xs" aria-label={translateUi('runPriceUnknown')}>
           {quote.unknown.map((entry) => (
             <li key={entry.node_id} className="flex gap-1.5 text-warning">
-              <CircleHelp className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              <CircleQuestionMark className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
               <span>
                 <span className="font-medium">{titleOf(entry.node_id)}</span>: {entry.reason}
               </span>

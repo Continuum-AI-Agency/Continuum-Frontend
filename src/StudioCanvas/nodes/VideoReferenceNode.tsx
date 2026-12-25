@@ -5,11 +5,11 @@ import {
   type Node as ReactFlowNode,
   useNodeConnections,
 } from '@xyflow/react';
-import { Copy, Trash2, Unlink, Upload, Video } from 'lucide-react';
 import { useLocale as useDropLocale, useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
 import { useCallback, useRef, useState } from 'react';
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
+import { ArrowUpFromLine, Copy, Trash2, Unlink, Video } from '@/components/icons';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -329,7 +329,7 @@ export function VideoReferenceNode({
                     className="absolute right-2 top-2 z-20 cursor-pointer rounded bg-background/90 p-1 text-muted-foreground opacity-0 shadow-sm transition-opacity hover:text-foreground group-hover/preview:opacity-100 focus-visible:opacity-100"
                     onMouseDown={(event) => event.stopPropagation()}
                   >
-                    <Upload className="h-3 w-3" />
+                    <ArrowUpFromLine className="h-3 w-3" />
                   </label>
                   <label
                     htmlFor={`video-file-${id}`}

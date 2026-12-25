@@ -1,8 +1,8 @@
 'use client';
 
-import { AtSign } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ComponentProps, lazy, Suspense, useState } from 'react';
+import { AtSign } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { mentionAt } from '../utils/referenceWiring';

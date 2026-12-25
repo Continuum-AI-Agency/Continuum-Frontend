@@ -4,9 +4,9 @@ import {
   CANVAS_RUN_CONFIRM_THRESHOLD_MINOR,
   type CanvasRunStartResponse,
 } from '@continuum/contracts';
-import { CircleAlert, ShieldCheck } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import { CircleAlert, ShieldCheck } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
