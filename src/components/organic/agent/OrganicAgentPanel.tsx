@@ -1415,7 +1415,7 @@ export function OrganicAgentPanel({
     };
 
     return {
-      getSuggestions: async ({ query }) => {
+      getSuggestions: async ({ query, signal }) => {
         if (!query) {
           return ROOT_MENTION_FOLDERS.map((folder) => ({
             key: folder.key,
@@ -1435,6 +1435,7 @@ export function OrganicAgentPanel({
           await Promise.all([
             fetchMediaMentionAssets({
               brandId,
+              signal,
               query,
               limit: 6,
               uiText: libraryTextRef.current,
@@ -1470,7 +1471,7 @@ export function OrganicAgentPanel({
           ...publishedPostSuggestions,
         ].filter((s) => matchesMentionQuery(query, [s.label, s.description, s.group, s.badge]));
       },
-      getChildSuggestions: async (parent, query) => {
+      getChildSuggestions: async (parent, query, signal) => {
         const catalog = await buildAllSuggestions();
 
         // ── Skills ──────────────────────────────────────────────────────────
@@ -1529,6 +1530,7 @@ export function OrganicAgentPanel({
           return query.trim().length >= 2
             ? fetchMediaMentionAssets({
                 brandId,
+                signal,
                 query,
                 limit: 12,
                 uiText: libraryTextRef.current,
@@ -1539,6 +1541,7 @@ export function OrganicAgentPanel({
         if (mediaFolder) {
           return fetchMediaMentionAssets({
             brandId,
+            signal,
             query,
             limit: 24,
             ...mediaFolder,
