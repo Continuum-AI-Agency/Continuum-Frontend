@@ -28816,6 +28816,48 @@ export type Database = {
         }
         Relationships: []
       }
+      content_trace_events: {
+        Row: {
+          brand_id: string
+          detail: Json
+          draft_id: string | null
+          id: number
+          kind: string
+          occurred_at: string
+          platform: string | null
+          publish_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id: string
+          detail?: Json
+          draft_id?: string | null
+          id?: never
+          kind: string
+          occurred_at?: string
+          platform?: string | null
+          publish_id?: string | null
+        }
+        Update: {
+          brand_id?: string
+          detail?: Json
+          draft_id?: string | null
+          id?: never
+          kind?: string
+          occurred_at?: string
+          platform?: string | null
+          publish_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_trace_events_draft_id_fkey"
+            columns: ["draft_id"]
+            isOneToOne: false
+            referencedRelation: "organic_calendar_drafts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       creative_proposals: {
         Row: {
           brand_id: string
