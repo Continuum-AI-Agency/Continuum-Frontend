@@ -1728,5 +1728,7 @@
   "trialGraduationStrategy": "{strategy, select, MANUAL {Yo lo comparto con mis seguidores} SS_PERFORMANCE {Instagram lo comparte si funciona bien} other {Automático}}",
   "check_your_inbox_4ee2c02": "Revisa tu bandeja de entrada",
   "just_messaged_you_ae3ddc3": "Te acabo de escribir",
-  "sessionDraftChipLabel": "{details, select, none {Borrador} other {Borrador de {details}}}"
+  "sessionDraftChipLabel": "{details, select, none {Borrador} other {Borrador de {details}}}",
+  "week_has_no_days_left_title": "No quedan días por planear en esta semana",
+  "week_has_no_days_left_description": "Pasa a una semana posterior y genera el plan ahí."
 }

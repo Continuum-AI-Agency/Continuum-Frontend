@@ -1240,5 +1240,8 @@
   "ad_import_28d8cc15": "Importação de anúncios",
   "hyperframe_955b29d6": "HyperFrame",
   "chat_upload_50a098f7": "Envio no chat",
-  "clip_82337888": "Clipe"
+  "clip_82337888": "Clipe",
+  "rename_asset": "Renomear",
+  "asset_name": "Nome do arquivo",
+  "rename_failed": "Não foi possível renomear o arquivo"
 }

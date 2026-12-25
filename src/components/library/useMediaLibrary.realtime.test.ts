@@ -86,4 +86,32 @@ describe('realtimeRowLeadsView', () => {
     expect(realtimeRowLeadsView(home, false, upload)).toBe(false);
     expect(realtimeRowLeadsView(home, false, { ...upload, status: 'ready' }, grid[0])).toBe(true);
   });
+
+  it('does not put an ad Brand Spy collected at the top unless Inspiration is asked for', () => {
+    const home = libraryBrowseQuerySchema.parse({
+      brandId: '4b1bb67e-5c2a-4c0f-9f26-3f9b2f9a9a10',
+      destination: 'home',
+      sort: 'updated_desc',
+    });
+    const ad: MediaAssetRow = {
+      ...baseRow,
+      id: 'competitor-ad',
+      source: 'inspiration',
+      origin_ref: { kind: 'inspiration', platform: 'meta' },
+    };
+
+    expect(realtimeRowLeadsView(home, false, ad, grid[0])).toBe(false);
+    expect(
+      realtimeRowLeadsView({ ...home, createdWith: ['inspiration'] }, false, ad, grid[0]),
+    ).toBe(true);
+    // A competitor post a person saved is theirs, and shows.
+    expect(
+      realtimeRowLeadsView(
+        home,
+        false,
+        { ...ad, origin_ref: { kind: 'competitor_organic' } },
+        grid[0],
+      ),
+    ).toBe(true);
+  });
 });

@@ -1728,5 +1728,7 @@
   "trialGraduationStrategy": "{strategy, select, MANUAL {Eu compartilho com meus seguidores} SS_PERFORMANCE {O Instagram compartilha se tiver bom desempenho} other {Automático}}",
   "check_your_inbox_4ee2c02": "Confira sua caixa de entrada",
   "just_messaged_you_ae3ddc3": "Acabei de te mandar mensagem",
-  "sessionDraftChipLabel": "{details, select, none {Rascunho} other {Rascunho de {details}}}"
+  "sessionDraftChipLabel": "{details, select, none {Rascunho} other {Rascunho de {details}}}",
+  "week_has_no_days_left_title": "Não há mais dias para planejar nesta semana",
+  "week_has_no_days_left_description": "Vá para uma semana posterior e gere o plano lá."
 }

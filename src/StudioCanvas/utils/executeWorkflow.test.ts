@@ -3324,14 +3324,23 @@ describe('an edge that exists is never reported as missing', () => {
         id: 'cutout',
         type: 'action',
         position: { x: 0, y: 0 },
-        data: { actionId: 'image.removeBackground', config: {} },
+        data: { actionId: 'image.removeBackground', config: { engine: 'matte' } },
       },
     ] as StudioNode[]);
     useStudioStore
       .getState()
       .setEdges([{ id: 'e1', source: 'source', target: 'cutout', targetHandle: 'in' }]);
 
-    await executeWorkflow(controls() as never, { targetNodeId: 'cutout' });
+    // The executor downloads the source before it runs the action; no test reaches the network.
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock(
+      async () => new Response(new Blob(['png'], { type: 'image/png' })),
+    ) as unknown as typeof fetch;
+    try {
+      await executeWorkflow(controls() as never, { targetNodeId: 'cutout' });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
 
     expect(runRemoveImageBackground).toHaveBeenCalledTimes(1);
     expect(nodeById('cutout')?.data.renderOutputAssetId).toBe('asset-cutout');

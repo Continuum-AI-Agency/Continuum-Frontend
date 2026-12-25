@@ -1,15 +1,16 @@
 import {
+  applyPlannerFutureFloor,
   bulkContentFormatEnum,
   type CalendarPlanPlacement,
   type CalendarPlanProposeRequest,
   calendarPlanProposeRequestSchema,
   organicGeneratablePlatformSchema,
+  plannerDayIdInZone,
+  plannerInstantFromDayTime,
 } from '@continuum/contracts';
 import type { OrganicPlatformKey } from '@/lib/organic/platforms';
-import { buildScheduledAt, formatDayId } from '../primitives/calendar-utils';
+import { formatDayId } from '../primitives/calendar-utils';
 import type { OrganicCalendarDay } from '../primitives/types';
-
-const DEFAULT_TIME_LABEL = '10:00 AM';
 
 type GeneratablePlatform = CalendarPlanPlacement['platform'];
 
@@ -29,6 +30,9 @@ export type BuildCalendarPlanRequestInput = {
   activePlatforms: OrganicPlatformKey[];
   accountIds: Partial<Record<string, string>>;
   selectedTrendIds: string[];
+  /** The brand's zone: the clock the calendar shows. Omitted, the browser's. */
+  timeZone?: string | null;
+  nowMs?: number;
 };
 
 type Slot = Omit<CalendarPlanPlacement, 'trendId'>;
@@ -38,14 +42,20 @@ function placeholderSlots(input: BuildCalendarPlanRequestInput): Slot[] {
     day.slots.flatMap((draft) => {
       const platform = draft.platforms[0];
       if (draft.status !== 'placeholder' || !platform || !isGeneratable(platform)) return [];
-      const scheduledAt = buildScheduledAt(day.id, draft.timeLabel || DEFAULT_TIME_LABEL);
-      if (!scheduledAt) return [];
+      const { timeZone, nowMs } = input;
+      const sketchedAt = plannerInstantFromDayTime({
+        dayId: day.id,
+        timeOfDay: draft.timeLabel || null,
+        timeZone,
+      });
+      if (!sketchedAt) return [];
+      const scheduledAt = applyPlannerFutureFloor(sketchedAt, { nowMs });
       return [
         {
           placementId: crypto.randomUUID(),
           platform,
           format: toFormat(draft.format),
-          dayId: day.id,
+          dayId: plannerDayIdInZone(scheduledAt, timeZone) ?? day.id,
           scheduledAt,
           accountId: input.accountIds[platform] ?? draft.targetAccountId ?? null,
         },
@@ -61,8 +71,9 @@ function gridSlots(input: BuildCalendarPlanRequestInput): Slot[] {
   const rows: GeneratablePlatform[] = platforms.length > 0 ? platforms : ['instagram'];
   return input.weekDays.flatMap((day) =>
     rows.flatMap((platform) => {
-      const scheduledAt = buildScheduledAt(day.id, DEFAULT_TIME_LABEL);
-      if (!scheduledAt) return [];
+      const scheduledAt = plannerInstantFromDayTime({ dayId: day.id, timeZone: input.timeZone });
+      // A day whose posting time has gone by gets no post: it would be born in the past.
+      if (!scheduledAt || Date.parse(scheduledAt) <= (input.nowMs ?? Date.now())) return [];
       return [
         {
           placementId: crypto.randomUUID(),
@@ -79,14 +90,15 @@ function gridSlots(input: BuildCalendarPlanRequestInput): Slot[] {
 /**
  * The slots the calendar's Generate button proposes for. Placeholders the user sketched
  * into the week win — each is their own "I want a post here". With none, one slot per
- * visible day per active platform at the planner's default posting time. Selected trends
- * are dealt round-robin across the slots.
+ * visible day still ahead per active platform, at the planner's default posting time. Selected
+ * trends are dealt round-robin across the slots. Null when the week has nothing left to plan.
  */
 export function buildCalendarPlanRequest(
   input: BuildCalendarPlanRequestInput,
-): CalendarPlanProposeRequest {
+): CalendarPlanProposeRequest | null {
   const placeholders = placeholderSlots(input);
   const slots = placeholders.length > 0 ? placeholders : gridSlots(input);
+  if (slots.length === 0) return null;
   const trendIds = input.selectedTrendIds;
   const placements = slots.map((slot, index) => ({
     ...slot,

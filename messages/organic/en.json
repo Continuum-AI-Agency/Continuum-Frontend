@@ -1728,5 +1728,7 @@
   "trialGraduationStrategy": "{strategy, select, MANUAL {I share it to followers myself} SS_PERFORMANCE {Instagram shares it if it performs} other {Automatic}}",
   "check_your_inbox_4ee2c02": "Check your inbox",
   "just_messaged_you_ae3ddc3": "Just messaged you",
-  "sessionDraftChipLabel": "{details, select, none {Draft} other {{details} draft}}"
+  "sessionDraftChipLabel": "{details, select, none {Draft} other {{details} draft}}",
+  "week_has_no_days_left_title": "No days left to plan this week",
+  "week_has_no_days_left_description": "Move to a later week and generate the plan there."
 }
