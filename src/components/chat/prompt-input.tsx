@@ -23,14 +23,18 @@ import { cn } from '@/lib/utils';
 import { type Attachment, Attachments } from './attachments';
 import { MentionPickerMenu, type MentionPlatformOption } from './mention-picker-menu';
 import type { MentionAnalyticsContext } from './mention-suggestion-hover';
+import { createMentionRecognizer, type MentionRecognizer, mentionTone } from './recognizeMentions';
 import { MENTION_DRAG_TYPE } from './SessionContentTray';
 import { SlashMenu, useSkillSlashOptions, useSlashMenu } from './slash-menu';
 import { SpeechInput } from './speech-input';
+import { TaggedDataPreview } from './tagged-data-preview';
 import { ACCEPTED_ATTACHMENT_TYPES, type ChatAttachmentsController } from './useChatAttachments';
 
 const URL_RE = /https?:\/\/[^\s<>"]+/g;
 const CHIP_ATTR = 'data-mention-chip';
 const CHIP_REF_ATTR = 'data-mention-ref-key';
+// One shared highlight for every composer on the page; each instance adds and removes its own ranges.
+const RECOGNIZED_HIGHLIGHT = 'mention-recognized';
 
 function extractLinkReferences(
   text: string,
@@ -112,6 +116,8 @@ type ActiveMention = {
 type TrackedReference = AgentMentionReference & {
   token: string;
   preview?: AgentMentionSuggestion['preview'];
+  /** What the picker knew about it, for the tagged-data preview. */
+  suggestion: AgentMentionSuggestion;
   /** Stable key tying the chip DOM node to this reference instance. */
   refKey: string;
 };
@@ -125,6 +131,19 @@ function appendTranscript(base: string, incoming: string): string {
 
 function newRefKey(): string {
   return `m_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function trackSuggestion(
+  suggestion: AgentMentionSuggestion,
+  reference: AgentMentionReference,
+): TrackedReference {
+  return {
+    ...reference,
+    token: createMentionToken(reference.label),
+    preview: suggestion.preview,
+    suggestion,
+    refKey: newRefKey(),
+  };
 }
 
 /**
@@ -313,6 +332,8 @@ function buildChipElement(tracked: TrackedReference): HTMLSpanElement {
   chip.setAttribute('contenteditable', 'false');
   chip.setAttribute('role', 'inline');
   chip.className = 'inline-mention-chip';
+  const tone = mentionTone(tracked.type, tracked.metadata);
+  if (tone) chip.setAttribute('data-mention-tone', tone);
   chip.title = `${tracked.type}: ${tracked.label}`;
 
   // Thumb
@@ -426,6 +447,77 @@ function insertTextAtSelection(root: HTMLElement, text: string): void {
   selection?.addRange(after);
 }
 
+type RecognizedInEditor = {
+  node: Text;
+  start: number;
+  end: number;
+  suggestion: AgentMentionSuggestion;
+  autoTag: boolean;
+};
+
+// ponytail: matched per text node, so a name the browser split across two nodes is not recognised.
+function recognizeInEditor(root: HTMLElement, recognize: MentionRecognizer): RecognizedInEditor[] {
+  const found: RecognizedInEditor[] = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    if (node.parentElement?.closest(`[${CHIP_ATTR}]`)) continue;
+    for (const match of recognize(node.data)) found.push({ node, ...match });
+  }
+  return found;
+}
+
+function sharedRecognizedHighlight(): Highlight | null {
+  if (typeof CSS === 'undefined' || !('highlights' in CSS) || typeof Highlight === 'undefined') {
+    return null;
+  }
+  const existing = CSS.highlights.get(RECOGNIZED_HIGHLIGHT);
+  if (existing) return existing;
+  const created = new Highlight();
+  CSS.highlights.set(RECOGNIZED_HIGHLIGHT, created);
+  return created;
+}
+
+/** The collapsed caret inside the editor's plain text, or null when it sits elsewhere. */
+function isText(node: Node | null | undefined): node is Text {
+  return node?.nodeType === Node.TEXT_NODE;
+}
+
+function caretTextPoint(root: HTMLElement): { node: Text; offset: number } | null {
+  const selection = window.getSelection();
+  if (!selection?.isCollapsed || selection.rangeCount === 0) return null;
+  const { anchorNode, anchorOffset } = selection;
+  if (!isText(anchorNode) || !root.contains(anchorNode)) return null;
+  if (anchorNode.parentElement?.closest(`[${CHIP_ATTR}]`)) return null;
+  return { node: anchorNode, offset: anchorOffset };
+}
+
+function placeCaret(node: Node, offset: number): void {
+  const range = document.createRange();
+  range.setStart(node, offset);
+  range.collapse(true);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+}
+
+/** Swaps a recognised name for a chip; the caret keeps its place in the text after it. */
+function replaceTextWithChip(
+  match: RecognizedInEditor,
+  tracked: TrackedReference,
+  caretOffset: number,
+): void {
+  const range = document.createRange();
+  range.setStart(match.node, match.start);
+  range.setEnd(match.node, match.end);
+  range.deleteContents();
+  const chip = buildChipElement(tracked);
+  range.insertNode(chip);
+  const next = chip.nextSibling;
+  const after = isText(next) ? next : document.createTextNode('\u00a0');
+  if (after !== next) chip.after(after);
+  placeCaret(after, Math.min(Math.max(caretOffset - match.end, 1), after.length));
+}
+
 export function PromptInput({
   onSubmit,
   attachments,
@@ -476,6 +568,15 @@ export function PromptInput({
   const editorRef = useRef<HTMLDivElement>(null);
   const prefersReducedMotion = useReducedMotion();
 
+  const [recognize, setRecognize] = React.useState<MentionRecognizer | null>(null);
+  const highlightRangesRef = useRef<Range[]>([]);
+  // The tag the last keystroke made from a typed name, which Escape turns back into text.
+  const lastAutoTagRef = useRef<{ refKey: string; text: string; suggestionKey: string } | null>(
+    null,
+  );
+  // Names the reader turned back into text keep being plain text for the rest of this draft.
+  const dismissedNamesRef = useRef<Set<string>>(new Set());
+
   const syncFromEditor = useCallback(() => {
     const root = editorRef.current;
     if (!root) return { text: '', references: [] as TrackedReference[] };
@@ -490,6 +591,104 @@ export function PromptInput({
     setIsEmpty(serialized.text.trim().length === 0 && serialized.references.length === 0);
     return serialized;
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setRecognize(null);
+    mentionProvider
+      ?.getRecognizable?.()
+      .then((catalog) => {
+        if (!cancelled) setRecognize(() => createMentionRecognizer(catalog));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [mentionProvider]);
+
+  const paintRecognized = useCallback(() => {
+    const highlight = sharedRecognizedHighlight();
+    if (!highlight) return;
+    for (const range of highlightRangesRef.current) highlight.delete(range);
+    const root = editorRef.current;
+    highlightRangesRef.current =
+      root && recognize
+        ? recognizeInEditor(root, recognize).map((match) => {
+            const range = document.createRange();
+            range.setStart(match.node, match.start);
+            range.setEnd(match.node, match.end);
+            return range;
+          })
+        : [];
+    for (const range of highlightRangesRef.current) highlight.add(range);
+  }, [recognize]);
+
+  useEffect(() => {
+    paintRecognized();
+    return () => {
+      const highlight = sharedRecognizedHighlight();
+      for (const range of highlightRangesRef.current) highlight?.delete(range);
+      highlightRangesRef.current = [];
+    };
+  }, [paintRecognized]);
+
+  const tagRecognized = useCallback(
+    (match: RecognizedInEditor, caretOffset: number): TrackedReference | null => {
+      const reference = match.suggestion.reference;
+      if (!reference) return null;
+      const tracked = trackSuggestion(match.suggestion, reference);
+      referencesRef.current.set(tracked.refKey, tracked);
+      replaceTextWithChip(match, tracked, caretOffset);
+      return tracked;
+    },
+    [],
+  );
+
+  // The moment a typed name ends, a uniquely named item becomes its tag, as the picker would make.
+  const autoTagTypedName = useCallback(() => {
+    const root = editorRef.current;
+    const caret = root ? caretTextPoint(root) : null;
+    if (!caret || !recognize) return;
+    const hit = recognize(caret.node.data).find(
+      (match) =>
+        match.autoTag &&
+        match.end === caret.offset - 1 &&
+        !dismissedNamesRef.current.has(match.suggestion.key),
+    );
+    if (!hit) return;
+    const text = caret.node.data.slice(hit.start, hit.end);
+    const tracked = tagRecognized({ node: caret.node, ...hit }, caret.offset);
+    if (tracked) {
+      lastAutoTagRef.current = { refKey: tracked.refKey, text, suggestionKey: hit.suggestion.key };
+    }
+  }, [recognize, tagRecognized]);
+
+  // Tab tags the recognised name just before the caret — the way to tag a highlighted metric.
+  const tagNameBeforeCaret = useCallback((): boolean => {
+    const root = editorRef.current;
+    const caret = root ? caretTextPoint(root) : null;
+    if (!caret || !recognize) return false;
+    const hit = recognize(caret.node.data).findLast(
+      (match) =>
+        match.end <= caret.offset && caret.node.data.slice(match.end, caret.offset).trim() === '',
+    );
+    return Boolean(hit && tagRecognized({ node: caret.node, ...hit }, caret.offset));
+  }, [recognize, tagRecognized]);
+
+  const revertAutoTag = useCallback(
+    (tag: { refKey: string; text: string; suggestionKey: string }): boolean => {
+      const chip = editorRef.current?.querySelector(`[${CHIP_REF_ATTR}="${tag.refKey}"]`);
+      if (!chip) return false;
+      const text = document.createTextNode(tag.text);
+      chip.replaceWith(text);
+      dismissedNamesRef.current.add(tag.suggestionKey);
+      const next = text.nextSibling;
+      if (isText(next) && next.length > 0) placeCaret(next, 1);
+      else placeCaret(text, text.length);
+      return true;
+    },
+    [],
+  );
 
   const slashOptions = useSkillSlashOptions(slashSkills);
   const slash = useSlashMenu(slashOptions, (option, query) => {
@@ -518,6 +717,11 @@ export function PromptInput({
     ],
   );
 
+  const taggedItems = useMemo(
+    () => [...new Map(references.map((ref) => [ref.suggestion.key, ref.suggestion])).values()],
+    [references],
+  );
+
   const handleSubmit = useCallback(
     (event?: React.FormEvent) => {
       event?.preventDefault();
@@ -537,19 +741,21 @@ export function PromptInput({
             : '');
       const linkReferences = extractLinkReferences(submittedValue, mentionSource);
       onSubmit(submittedValue, submittedAttachments, [
-        ...serialized.references.map(({ token: _t, preview, refKey: _k, ...reference }) => {
-          // Fold composer preview into metadata so history can render inline media
-          // thumbs + hover cards without a re-fetch.
-          if (!preview?.url) return reference;
-          return {
-            ...reference,
-            metadata: {
-              ...reference.metadata,
-              previewUrl: preview.url,
-              previewKind: preview.kind ?? reference.metadata?.kind ?? null,
-            },
-          };
-        }),
+        ...serialized.references.map(
+          ({ token: _t, preview, refKey: _k, suggestion: _s, ...reference }) => {
+            // Fold composer preview into metadata so history can render inline media
+            // thumbs + hover cards without a re-fetch.
+            if (!preview?.url) return reference;
+            return {
+              ...reference,
+              metadata: {
+                ...reference.metadata,
+                previewUrl: preview.url,
+                previewKind: preview.kind ?? reference.metadata?.kind ?? null,
+              },
+            };
+          },
+        ),
         ...linkReferences,
       ]);
       attachments?.clear();
@@ -560,7 +766,10 @@ export function PromptInput({
       setActiveMention(null);
       setMentionParentStack([]);
       setMentionSuggestions([]);
+      lastAutoTagRef.current = null;
+      dismissedNamesRef.current.clear();
       if (editorRef.current) editorRef.current.innerHTML = '';
+      paintRecognized();
     },
     [
       attachmentOnlyPrompt,
@@ -569,6 +778,7 @@ export function PromptInput({
       disabled,
       mentionSource,
       onSubmit,
+      paintRecognized,
       syncFromEditor,
     ],
   );
@@ -617,16 +827,8 @@ export function PromptInput({
   const insertTrackedMention = useCallback(
     (suggestion: AgentMentionSuggestion, replaceActive: boolean) => {
       if (!suggestion.reference || !editorRef.current) return;
-      const reference = suggestion.reference;
-      const token = createMentionToken(reference.label);
-      const refKey = newRefKey();
-      const tracked: TrackedReference = {
-        ...reference,
-        token,
-        preview: suggestion.preview,
-        refKey,
-      };
-      referencesRef.current.set(refKey, tracked);
+      const tracked = trackSuggestion(suggestion, suggestion.reference);
+      referencesRef.current.set(tracked.refKey, tracked);
 
       const active = replaceActive ? activeMention : null;
       insertChipAtSelection(editorRef.current, tracked, active?.start ?? null, active?.end ?? null);
@@ -697,6 +899,8 @@ export function PromptInput({
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
+      const lastAutoTag = lastAutoTagRef.current;
+      lastAutoTagRef.current = null;
       if (slash.onKeyDown(event)) return;
       if (activeMention && mentionSuggestions.length > 0) {
         if (event.key === 'ArrowDown') {
@@ -730,6 +934,19 @@ export function PromptInput({
         }
       }
 
+      if (event.key === 'Escape' && lastAutoTag && revertAutoTag(lastAutoTag)) {
+        event.preventDefault();
+        syncFromEditor();
+        paintRecognized();
+        return;
+      }
+      if (event.key === 'Tab' && !event.shiftKey && tagNameBeforeCaret()) {
+        event.preventDefault();
+        syncFromEditor();
+        paintRecognized();
+        return;
+      }
+
       if (event.key === 'Enter' && !event.shiftKey) {
         event.preventDefault();
         handleSubmit();
@@ -741,8 +958,12 @@ export function PromptInput({
       highlightedMentionIndex,
       mentionParent,
       mentionSuggestions,
+      paintRecognized,
+      revertAutoTag,
       selectMentionSuggestion,
       slash.onKeyDown,
+      syncFromEditor,
+      tagNameBeforeCaret,
     ],
   );
 
@@ -905,6 +1126,10 @@ export function PromptInput({
           ) : null}
         </AnimatePresence>
 
+        {variant === 'chat' && taggedItems.length > 0 ? (
+          <TaggedDataPreview items={taggedItems} analytics={mentionAnalytics} />
+        ) : null}
+
         <InputGroup
           className={cn(
             'border-border/70 bg-card/75 backdrop-blur-sm',
@@ -940,8 +1165,12 @@ export function PromptInput({
               )}
               contentEditable={!disabled}
               data-slot="input-group-control"
-              onInput={() => {
+              onInput={(event) => {
+                if ((event.nativeEvent as InputEvent).inputType === 'insertText') {
+                  autoTagTypedName();
+                }
                 refreshActiveMention();
+                paintRecognized();
               }}
               onFocus={() => onFocus?.()}
               onBlur={slash.close}

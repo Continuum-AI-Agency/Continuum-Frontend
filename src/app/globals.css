@@ -1659,6 +1659,47 @@ body {
   text-overflow: ellipsis;
 }
 
+/* A tag wears its platform's colour when it has one, else its kind's (recognizeMentions.mentionTone). */
+[data-mention-tone='meta'] {
+  --mention-tone: var(--platform-meta);
+}
+[data-mention-tone='google'] {
+  --mention-tone: var(--platform-google);
+}
+[data-mention-tone='tiktok'] {
+  --mention-tone: var(--platform-tiktok);
+}
+[data-mention-tone='metric'] {
+  --mention-tone: var(--chart-2);
+}
+[data-mention-tone='agent'] {
+  --mention-tone: var(--primary);
+}
+
+.inline-mention-chip[data-mention-tone] {
+  border-color: color-mix(in oklch, var(--mention-tone) 40%, transparent);
+  background: color-mix(in oklch, var(--mention-tone) 12%, var(--background));
+}
+
+.inline-mention-chip[data-mention-tone] .inline-mention-chip__thumb--icon {
+  background: color-mix(in oklch, var(--mention-tone) 28%, var(--background));
+}
+
+.mention-tone-dot {
+  height: 0.5rem;
+  width: 0.5rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: var(--mention-tone, var(--muted-foreground));
+}
+
+/* A typed name the composer recognises: Tab (or, for named items, finishing the word) tags it. */
+::highlight(mention-recognized) {
+  background-color: color-mix(in oklch, var(--primary) 14%, transparent);
+  text-decoration: underline dotted color-mix(in oklch, var(--primary) 70%, transparent);
+  text-underline-offset: 3px;
+}
+
 /* Chat history: underlined inline mentions (no highlight wash). Media gets a
    Grok-style inline thumb + label; hover cards provide richer previews. */
 .mention-inline {

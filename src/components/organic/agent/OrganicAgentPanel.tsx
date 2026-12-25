@@ -1410,6 +1410,18 @@ export function OrganicAgentPanel({
     };
 
     return {
+      // Names worth recognising while typing: the brand's own skills, documents, trends and
+      // events, plus metric words. Built from what the panel already holds — no media search.
+      getRecognizable: async () => {
+        const catalog = await buildAllSuggestions();
+        return [
+          ...catalog.brandSkillSuggestions,
+          ...catalog.docSuggestions,
+          ...catalog.trendSuggestions,
+          ...catalog.eventSuggestions,
+          ...metricCatalogToKpiSuggestions({ platform: analyticsPlatform }),
+        ];
+      },
       getSuggestions: async ({ query }) => {
         if (!query) {
           return ROOT_MENTION_FOLDERS.map((folder) => ({

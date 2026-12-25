@@ -118,6 +118,7 @@ import type {
   AgentMentionProvider,
   AgentMentionReference,
   AgentMentionSuggestion,
+  MentionDataPreview,
 } from '@/lib/agent-references';
 import { isSessionStreaming, useAgentRunStore } from '@/lib/agents/runStore';
 import { http } from '@/lib/api/http';
@@ -496,9 +497,34 @@ function createCampaignReference(
     metadata: {
       campaignId: campaign.id,
       adAccountId,
+      platform: 'meta',
       status: campaign.status,
       objective: campaign.objective,
     },
+  };
+}
+
+/** The campaign's figures as the picker loaded them, for the tagged-data preview. */
+function campaignDataPreview(
+  campaign: CampaignPerformanceRow,
+  uiTranslate?: ScaleCopy,
+  uiLocale: UiLocale = 'en',
+): MentionDataPreview | undefined {
+  const metrics = campaign.metrics;
+  if (!metrics) return undefined;
+  const change = (key: string) => campaign.comparison?.[key]?.percentageChange ?? null;
+  return {
+    window: uiTranslate ? uiTranslate('last_7_days_0603dec') : 'Last 7 days',
+    stats: [
+      {
+        label: uiTranslate ? uiTranslate('spend_85f3d55') : 'Spend',
+        value: `$${Math.round(metrics.spend).toLocaleString(uiLocale)}`,
+        change: change('spend'),
+      },
+      { label: 'ROAS', value: formatDecimal(metrics.roas, 2, uiLocale), change: change('roas') },
+      { label: 'CTR', value: `${formatDecimal(metrics.ctr, 2, uiLocale)}%`, change: change('ctr') },
+    ],
+    series: (campaign.trends ?? []).slice(-7).map((point) => point.spend ?? 0),
   };
 }
 
@@ -535,6 +561,9 @@ function createCampaignSuggestion(
         ? uiTranslate('optimizer_entityCampaign')
         : 'campaign',
     reference: createCampaignReference(campaign, adAccountId),
+    ...(options?.children
+      ? {}
+      : { dataPreview: campaignDataPreview(campaign, uiTranslate, uiLocale) }),
     ...(options?.children
       ? {
           childrenLabel: uiTranslate ? uiTranslate('jainaCampaignChooseAdset') : 'Choose an ad set',
@@ -1204,6 +1233,22 @@ export function JainaChatSurface({
 
   const campaignMentionProvider = React.useMemo<AgentMentionProvider>(
     () => ({
+      // The same cached campaign list the picker reads; the store only refetches once it is stale.
+      getRecognizable: async () => {
+        if (!adAccountId) return [];
+        const campaigns = await loadCampaignPerformance(
+          {
+            brandId: brandProfileId,
+            adAccountId,
+            platform: 'meta',
+            range: { preset: 'last_7d' },
+          },
+          { force: false },
+        ).catch(() => [] as CampaignPerformanceRow[]);
+        return campaigns.map((campaign) =>
+          createCampaignSuggestion(campaign, adAccountId, undefined, uiText, uiLocale),
+        );
+      },
       getSuggestions: async ({ query }) => {
         if (!adAccountId) return [];
         const campaigns = await loadCampaignPerformance(

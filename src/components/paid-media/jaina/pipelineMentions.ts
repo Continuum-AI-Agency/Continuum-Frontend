@@ -97,6 +97,16 @@ export function withPipelineMentions(
           ];
       return [...lead, ...rest];
     },
+    getRecognizable: async () => {
+      const [capabilities, rest] = await Promise.all([
+        readCatalog(),
+        base.getRecognizable?.() ?? Promise.resolve([]),
+      ]);
+      return [
+        ...capabilities.map((capability) => pipelineMentionSuggestion(capability, uiTranslate)),
+        ...rest,
+      ];
+    },
     getChildSuggestions: async (parent, query) => {
       if (parent.key === PIPELINES_MENTION_FOLDER_KEY)
         return matching(await readCatalog(), query, uiTranslate);

@@ -27,7 +27,11 @@ import { Badge } from '@/components/ui/badge';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { OPTIMIZATION_PACKS } from '@/lib/agent/kpi-mentions';
-import type { AgentMentionReference, AgentMentionSuggestion } from '@/lib/agent-references';
+import type {
+  AgentMentionReference,
+  AgentMentionSuggestion,
+  MentionDataPreview,
+} from '@/lib/agent-references';
 import { fetchOrganicAnalytics } from '@/lib/api/organicAnalytics.client';
 import { cn } from '@/lib/utils';
 
@@ -235,6 +239,40 @@ function MetricSeriesBlock({
           </p>
         )}
       </div>
+    </div>
+  );
+}
+
+function DataPreviewBlock({ preview }: { preview: MentionDataPreview }) {
+  return (
+    <div className="rounded-lg border border-border/60 bg-muted/30 p-2.5">
+      {preview.window ? (
+        <p className="mb-2 text-2xs text-muted-foreground">{preview.window}</p>
+      ) : null}
+      <dl className="grid grid-cols-3 gap-2">
+        {preview.stats.map((stat) => (
+          <div key={stat.label} className="min-w-0">
+            <dt className="truncate text-2xs text-muted-foreground">{stat.label}</dt>
+            <dd className="text-sm font-semibold tabular-nums leading-tight">{stat.value}</dd>
+            {stat.change != null ? (
+              <dd
+                className={cn(
+                  'text-2xs tabular-nums',
+                  stat.change >= 0
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400',
+                )}
+              >
+                {stat.change >= 0 ? '+' : ''}
+                {stat.change.toFixed(1)}%
+              </dd>
+            ) : null}
+          </div>
+        ))}
+      </dl>
+      {preview.series && preview.series.length > 0 ? (
+        <MiniBars values={preview.series} className="mt-2" />
+      ) : null}
     </div>
   );
 }
@@ -467,7 +505,7 @@ function GenericTextHover({
   );
 }
 
-function HoverBody({
+export function HoverBody({
   suggestion,
   analytics,
   open,
@@ -503,7 +541,9 @@ function HoverBody({
         </span>
       </div>
 
-      {type === 'creative_insight' && ref ? (
+      {suggestion.dataPreview ? (
+        <DataPreviewBlock preview={suggestion.dataPreview} />
+      ) : type === 'creative_insight' && ref ? (
         <CreativeInsightHover meta={meta} label={suggestion.label} />
       ) : isPack ? (
         <PackHover meta={meta} analytics={analytics} open={open} />

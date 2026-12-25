@@ -26,6 +26,15 @@ export type AgentMentionSuggestion = {
     kind?: 'image' | 'video' | 'canvas';
     label?: string;
   };
+  /** Figures the picker already holds for this item, shown when it is tagged. Never fetched for. */
+  dataPreview?: MentionDataPreview;
+};
+
+export type MentionDataPreview = {
+  /** The window the figures cover, already in the reader's language. */
+  window?: string;
+  stats: Array<{ label: string; value: string; change?: number | null }>;
+  series?: number[];
 };
 
 export type AgentMentionProvider = {
@@ -36,6 +45,11 @@ export type AgentMentionProvider = {
     parent: AgentMentionSuggestion,
     query: string,
   ) => AgentMentionSuggestion[] | Promise<AgentMentionSuggestion[]>;
+  /**
+   * The items the composer recognises by name as they are typed, without an `@`. Read once per
+   * provider from data the surface already loaded; it must never cost a platform call per keystroke.
+   */
+  getRecognizable?: () => Promise<AgentMentionSuggestion[]>;
 };
 
 export function createMentionToken(label: string): string {
