@@ -84,6 +84,9 @@ const nextConfig: NextConfig = {
   // Ours is the canonical hand-written guide; keep the generator out of it.
   agentRules: false,
   experimental: {
+    // Off on Vercel. A restored cache that a large change has made stale hung the compile until
+    // the 45 minute limit, twice; the same commit compiled cold in 60 s, half of a cached beta build.
+    turbopackFileSystemCacheForBuild: !process.env.VERCEL,
     serverActions: {
       bodySizeLimit: '25mb',
     },
