@@ -1,5 +1,5 @@
 'use client';
-import { type RefObject, useEffect } from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 import { z } from 'zod';
 import { useCreativeWorkspace } from '../CreativeWorkspaceContext';
 
@@ -12,6 +12,7 @@ const envelope = z.object({
   version: key.optional(),
   selected: z.array(key).max(32).optional(),
   focus: key.optional(),
+  review: z.string().uuid().optional(),
   ready: z.boolean().optional(),
 });
 
@@ -33,7 +34,9 @@ export function useProposalWindow(
     selection,
     selectionListener,
     onFocus,
+    finishReviewRequest,
   } = value ?? {};
+  const opened = useRef<string | undefined>(undefined);
   const version = proposal ? proposal.id + '/' + proposal.revision : undefined;
   const child = home === 'window';
   useEffect(() => {
@@ -54,7 +57,7 @@ export function useProposalWindow(
       if (!parsed.success || parsed.data.brandId !== brandId) return;
       const msg = parsed.data;
       if (!child && msg.ready) {
-        post({});
+        post({ focus: target?.ref, review: target?.review });
         return;
       }
       if (!msg.sessionId || !msg.roomId || roomId !== msg.roomId) return;
@@ -63,8 +66,20 @@ export function useProposalWindow(
         return;
       }
       if (sessionId !== msg.sessionId) return;
+      if (!child && msg.review && msg.version === version) finishReviewRequest?.(msg.review);
       if (!child && msg.selected) selection?.(msg.selected);
-      if (child && msg.focus && msg.focus !== target?.ref) onFocus?.(msg.focus);
+      if (
+        child &&
+        msg.focus &&
+        msg.review &&
+        msg.version === version &&
+        opened.current !== msg.review
+      ) {
+        opened.current = msg.review;
+        onFocus?.(msg.focus, true);
+        post({ review: msg.review });
+      } else if (child && msg.focus && !msg.review && msg.focus !== target?.ref)
+        onFocus?.(msg.focus);
       if (msg.version && msg.version !== version) void refresh?.();
     }
     window.addEventListener('message', receive);
@@ -72,7 +87,7 @@ export function useProposalWindow(
       selectionListener.current = (selected) => post({ selected });
       post({ ready: true });
       if (version) post({});
-    } else post({ focus: target?.ref });
+    } else post({ focus: target?.ref, review: target?.review });
     return () => {
       window.removeEventListener('message', receive);
       if (child) selectionListener.current = null;
@@ -89,6 +104,7 @@ export function useProposalWindow(
     selection,
     selectionListener,
     onFocus,
+    finishReviewRequest,
     popup,
   ]);
 }

@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Switch } from '@/components/ui/switch';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { ReducedPreviewNotice } from '@/components/video-studio/ReducedPreviewNotice';
 import type { LayerEditorLayer } from '../../types';
 import {
   compositeLayers,
@@ -53,6 +54,7 @@ import {
   type LayerMove,
   moveLayer,
   nudgeLayers,
+  patchLayer,
   removeLayers,
   reorderLayers,
   setLayer,
@@ -498,7 +500,7 @@ export function LayerEditorDialog({
     (patch: Partial<LayerEditorLayer>): LayerDoc => ({
       ...doc,
       layers: doc.layers.map((layer) =>
-        selectedIds.includes(layer.id) && !layer.locked ? { ...layer, ...patch } : layer,
+        selectedIds.includes(layer.id) && !layer.locked ? patchLayer(layer, patch) : layer,
       ),
     }),
     [doc, selectedIds],
@@ -669,6 +671,7 @@ export function LayerEditorDialog({
               <DialogDescription className="text-xs">
                 {translateUi('stack_place_and_blend_stills_into_o_6a8c9c4a')}
               </DialogDescription>
+              <ReducedPreviewNotice />
             </div>
             <div className="flex items-center gap-2">
               {/* A span, not a label: Base UI's Switch is a role="switch" button, not a

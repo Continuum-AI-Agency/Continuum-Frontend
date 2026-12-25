@@ -4,6 +4,7 @@ import type {
   VideoEditorOpName,
   VideoEditorPoolAsset,
 } from '@continuum/contracts';
+import { applyEditorCommandBatch, type VideoEditorReview } from '@continuum/contracts';
 import type { useTranslations } from 'next-intl';
 import type { UiLocale } from '@/i18n/config';
 import { formatDecimal } from '@/lib/format/decimal';
@@ -27,6 +28,7 @@ export type Turn = {
   error?: string;
   /** The revision the person was looking at — "Undo this turn" restores it. */
   baseRevision: number;
+  review?: VideoEditorReview;
   committed: boolean;
   undone: boolean;
 };
@@ -66,6 +68,13 @@ export const assetMention = (
   detail: translate ? translate('mediaKindLabel', { kind: asset.kind }) : asset.kind,
 });
 
+export function previewReview(project: EditorProjectV2, review: VideoEditorReview) {
+  if (Date.parse(review.expiresAt) <= Date.now()) throw new Error('Review expired');
+  const result = applyEditorCommandBatch(project, review.batch);
+  if (result.fingerprint !== review.resultFingerprint) throw new Error('Review result mismatch');
+  return result;
+}
+
 export function applyFrame(turn: Turn, frame: VideoEditorAgentFrame): Turn {
   switch (frame.type) {
     case 'text_delta':
@@ -84,6 +93,8 @@ export function applyFrame(turn: Turn, frame: VideoEditorAgentFrame): Turn {
             : chip,
         ),
       };
+    case 'edit_review':
+      return { ...turn, review: frame.data.review, baseRevision: frame.data.review.baseRevision };
     case 'project_revision':
       return { ...turn, committed: true };
     case 'done':

@@ -78,10 +78,12 @@ function findDraft(id: UniqueIdentifier): OrganicCalendarDraft | undefined {
 export function CalendarDndContext({
   children,
   onDragEnd,
+  onDragCancel,
   onDragStart,
   dragOverlay,
 }: {
   children: React.ReactNode;
+  onDragCancel?: () => void;
   onDragEnd: (event: DragEndEvent) => void;
   onDragStart?: (event: DragStartEvent) => void;
   dragOverlay?: React.ReactNode;
@@ -121,6 +123,7 @@ export function CalendarDndContext({
       collisionDetection={pointerFirstCollision}
       accessibility={accessibility}
       onDragEnd={onDragEnd}
+      onDragCancel={onDragCancel}
       onDragStart={onDragStart}
     >
       {children}

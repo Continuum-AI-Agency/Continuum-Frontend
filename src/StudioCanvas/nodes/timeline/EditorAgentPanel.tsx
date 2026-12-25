@@ -1,11 +1,13 @@
 'use client';
 
+import type { VideoEditorReview } from '@continuum/contracts';
 import { Send } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useState } from 'react';
 import { appendDictation, DictationButton } from '@/components/dictation/DictationButton';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { EditorReviewCard } from '@/components/video-studio/agent/EditorReviewCard';
 import { sendVideoProjectAgentTurn } from '@/lib/api/videoProjects.client';
 
 type Message = { role: 'user' | 'assistant'; content: string };
@@ -21,6 +23,7 @@ export function EditorAgentPanel({
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
+  const [review, setReview] = useState<VideoEditorReview>();
   const [sending, setSending] = useState(false);
   const send = async () => {
     const message = draft.trim();
@@ -28,11 +31,12 @@ export function EditorAgentPanel({
     const history = messages.slice(-10);
     setMessages((current) => [...current, { role: 'user', content: message }]);
     setDraft('');
+    setReview(undefined);
     setSending(true);
     try {
       const result = await sendVideoProjectAgentTurn(projectId, { message, history });
       setMessages((current) => [...current, { role: 'assistant', content: result.reply }]);
-      if (result.revisionBeforeEdits !== undefined) await onApplied(result.revisionBeforeEdits);
+      setReview(result.review);
     } catch (error) {
       setMessages((current) => [
         ...current,
@@ -53,9 +57,7 @@ export function EditorAgentPanel({
     >
       <div className="border-b border-border p-4">
         <h2 className="text-sm font-semibold">{translateUi('editor_agent_acb612aa')}</h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {translateUi('gemini_3_8_flash_edits_this_project_3ff2fe5f')}
-        </p>
+        <p className="mt-1 text-xs text-muted-foreground">{translateUi('editCompare')}</p>
       </div>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
         {messages.length === 0 ? (
@@ -71,6 +73,13 @@ export function EditorAgentPanel({
               {message.content}
             </p>
           ))
+        )}
+        {review && review.projectId === projectId && (
+          <EditorReviewCard
+            key={review.reviewId}
+            review={review}
+            onApplied={() => onApplied(review.baseRevision)}
+          />
         )}
         {sending ? (
           <p className="text-xs text-muted-foreground">

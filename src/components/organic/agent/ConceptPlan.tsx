@@ -13,8 +13,8 @@ import {
   PlanTitle,
   PlanTrigger,
 } from '@/components/ai-elements/plan';
+import { ChatPreview } from '@/components/chat/ChatPreview';
 import { AgentButton } from '@/components/shared/agent-cards/agentCardKit';
-import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import type { UiLocale } from '@/i18n/config';
 import { ConceptCard, formatDayLabel } from './ConceptCard';
 import { conceptFormatLabel } from './conceptLabels';
@@ -264,9 +264,12 @@ export function ConceptPlan({
               </span>
             ))}
             {evidence.length > 0 && (
-              <HoverCard closeDelay={80} openDelay={120}>
-                <HoverCardTrigger
-                  render={
+              <ChatPreview
+                className="w-96"
+                closeDelay={80}
+                openDelay={120}
+                side="bottom"
+                trigger={
                     <button
                       className="rounded-sm underline decoration-dotted underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       type="button"
@@ -274,9 +277,8 @@ export function ConceptPlan({
                       <span className="pr-1.5 text-muted-foreground/40">·</span>
                       {uiText('groundedSignals', { count: evidence.length })}
                     </button>
-                  }
-                />
-                <HoverCardContent align="start" className="w-96 p-3">
+                }
+              >
                   <p className="mb-2 text-2xs font-medium text-muted-foreground">
                     {uiText('what_this_plan_is_built_on_a2ba9b2')}
                   </p>
@@ -290,8 +292,7 @@ export function ConceptPlan({
                       </li>
                     ))}
                   </ul>
-                </HoverCardContent>
-              </HoverCard>
+              </ChatPreview>
             )}
           </div>
         </div>

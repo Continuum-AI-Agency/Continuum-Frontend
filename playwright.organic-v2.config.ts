@@ -32,6 +32,8 @@ export default defineConfig({
   expect: { timeout: 45_000 },
   use: {
     baseURL: FE_ORIGIN,
+    // A control that never answers fails its step here, not at the 15-minute test limit.
+    actionTimeout: 120_000,
     channel: 'chrome',
     headless: true,
     locale: 'es-CO',

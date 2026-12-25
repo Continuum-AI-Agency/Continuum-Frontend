@@ -22,6 +22,7 @@ import { volumeKeyframesOf } from '../../../utils/splice/timelineAudioEnvelope';
 import { ClipWaveform } from '../ClipWaveform';
 import { useClipMediaPreview } from '../useClipMediaPreview';
 import { TIMELINE_SHORTCUT_KEYS as KEYS } from '../useTimelineKeymap';
+import type { TimelineMode } from './timelineEdits';
 
 /** Each action names the clip it was opened on; the workspace widens it to the selection. */
 export type ClipMenuActions = MotionMenuActions & {
@@ -128,6 +129,7 @@ function VolumeLine({ clip }: { clip: Extract<EditorClip, { kind: 'audio' }> }) 
  */
 export function TimelineClipView({
   clip,
+  mode,
   isMain,
   leftPx,
   widthPx,
@@ -142,6 +144,7 @@ export function TimelineClipView({
   onContextMenu,
 }: {
   clip: EditorClip;
+  mode: TimelineMode;
   isMain: boolean;
   leftPx: number;
   widthPx: number;
@@ -319,12 +322,15 @@ export function TimelineClipView({
         <ContextMenuSeparator />
         <ContextMenuItem variant="destructive" onClick={() => actions.rippleDelete(clip.id)}>
           <Trash2 /> {translateUi('ripple_delete_c897c443')}{' '}
-          <ContextMenuShortcut>{KEYS.rippleDelete}</ContextMenuShortcut>
+          {mode === 'free' ? null : <ContextMenuShortcut>{KEYS.rippleDelete}</ContextMenuShortcut>}
         </ContextMenuItem>
-        {isMain ? null : (
+        {isMain && mode === 'magnetic' ? null : (
           <ContextMenuItem variant="destructive" onClick={() => actions.deleteLeaveGap(clip.id)}>
             {' '}
-            {translateUi('delete_leave_gap_51283952')}
+            {translateUi('delete_leave_gap_51283952')}{' '}
+            {mode === 'free' ? (
+              <ContextMenuShortcut>{KEYS.rippleDelete}</ContextMenuShortcut>
+            ) : null}
           </ContextMenuItem>
         )}
       </ContextMenuContent>

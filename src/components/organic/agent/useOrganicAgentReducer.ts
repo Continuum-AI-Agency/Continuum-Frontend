@@ -81,6 +81,7 @@ export type PanelAction =
     }
   | { type: 'BEGIN_STREAMING'; messageId: string }
   | { type: 'DISCARD_MESSAGE'; messageId: string }
+  | { type: 'WITHDRAW_USER_MESSAGE'; messageId: string }
   | { type: 'STREAM_DELTA'; delta: string }
   | { type: 'STREAM_TOOL_CALL'; event: ToolCallEvent }
   | {
@@ -614,19 +615,35 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
 
     case 'ADOPT_USER_MESSAGE_ID': {
       const { clientId, serverId } = action;
-      if (clientId === serverId || !state.messages.some((m) => m.id === clientId)) return state;
+      // The run's first frame: a queued turn is no longer waiting.
+      const running = state.queuedAheadOf === null ? state : { ...state, queuedAheadOf: null };
+      if (clientId === serverId || !state.messages.some((m) => m.id === clientId)) return running;
       // A history page that landed first already holds the server's copy: keep that one.
       if (state.messages.some((m) => m.id === serverId)) {
-        return { ...state, messages: state.messages.filter((m) => m.id !== clientId) };
+        return { ...running, messages: state.messages.filter((m) => m.id !== clientId) };
       }
       return {
-        ...state,
+        ...running,
         messages: state.messages.map((m) => (m.id === clientId ? { ...m, id: serverId } : m)),
       };
     }
 
     case 'DISCARD_MESSAGE':
       return { ...state, messages: state.messages.filter((m) => m.id !== action.messageId) };
+
+    // The turn was shown before the canvas was saved and never started: take back the message
+    // and the empty reply under it. After a session switch neither is here any more.
+    case 'WITHDRAW_USER_MESSAGE': {
+      const index = state.messages.findIndex((m) => m.id === action.messageId);
+      if (index < 0) return state;
+      const reply = state.messages[index + 1];
+      const opened = reply !== undefined && reply.id === state.streamingMessageId;
+      return {
+        ...state,
+        messages: state.messages.toSpliced(index, opened ? 2 : 1),
+        streamingMessageId: opened ? null : state.streamingMessageId,
+      };
+    }
 
     case 'STREAM_DELTA': {
       if (!state.streamingMessageId) return state;
@@ -640,7 +657,7 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
       if (!target) return state;
       const messages = state.messages.slice();
       messages[index] = { ...target, content: target.content + action.delta };
-      return { ...state, streamRetrying: null, messages };
+      return { ...state, queuedAheadOf: null, streamRetrying: null, messages };
     }
 
     case 'STREAM_TOOL_CALL':
@@ -648,6 +665,7 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
       return {
         ...state,
         // A tool call after response.retrying means the retried call is running again.
+        queuedAheadOf: null,
         streamRetrying: null,
         messages: state.messages.map((m) =>
           m.id === state.streamingMessageId

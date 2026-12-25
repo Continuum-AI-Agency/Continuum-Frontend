@@ -11,6 +11,7 @@ import { StageTextCanvas } from '@/components/video-studio/motion/StageTextCanva
 import { clipEffectSpecFromEditorClip } from '@/lib/client-render/executors/timelineEditor';
 import type { TimelineItem } from '../../../types';
 import { clipEffectsToCss } from '../../../utils/render/effectSpec';
+import { editorAudioTracks } from '../../../utils/splice/timelineAudioEnvelope';
 import { orderedVideoClips } from '../editorProjectV2AssemblyModel';
 import { nestedPreviewGroups } from '../nestedSequencePreview';
 import type { OverlayPreviewLayer } from '../overlayPreview';
@@ -169,6 +170,10 @@ export const EditStage = memo(function EditStage({
     },
     [byId, urls],
   );
+  const mainAudible = useMemo(
+    () => editorAudioTracks(project).some((track) => track.id === main?.id),
+    [project, main],
+  );
   const audioPreview = useEditorProjectV2AudioPreview({ project, layout, exactUrls: urls });
   const playback = usePlayheadPlayback({
     layout,
@@ -247,7 +252,7 @@ export const EditStage = memo(function EditStage({
             playheadSec: sec,
             overlayLayerFor: (clip, time, space) => layerFor(space, clip, urls.get(clip.id), time),
           })}
-          mediaMuted={audioPreview.active || !active?.audioEnabled || Boolean(main?.muted)}
+          mediaMuted={audioPreview.active || !active?.audioEnabled || !mainAudible}
           motionPath={
             <>
               <StageTextCanvas

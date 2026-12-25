@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { LayerEditorLayer } from '../../types';
-import { drawLayers } from './compositeLayers';
+import { compositeLayers, drawLayers } from './compositeLayers';
+import { asSource, FakeCanvas, fakePhoto, installFakeCanvas } from './testing/fakeCanvas';
 
 /**
  * A recording 2D context. The composite's whole contract is a SEQUENCE of context
@@ -203,5 +204,32 @@ describe('frame background', () => {
     // the canvas. Pinned so a future "helpful" fill here cannot silently make every blend
     // assertion in this file secretly an assertion about that colour.
     expect(calls.some((call) => call.startsWith('fillRect'))).toBe(false);
+  });
+});
+
+describe('compositeLayers', () => {
+  test('hands an untouched photo to the frame as it is, and spends nothing on a hidden one', async () => {
+    const restore = installFakeCanvas();
+    try {
+      const photo = fakePhoto(4, 2);
+      const size = { sourceWidth: 4, sourceHeight: 2 };
+      await compositeLayers({
+        frame: { width: 64, height: 64 },
+        layers: [
+          layer('shown', size),
+          layer('hidden', { ...size, visible: false, tone: { version: 1, exposure: 1 } }),
+        ],
+        images: new Map([
+          ['shown', asSource(photo)],
+          ['hidden', asSource(fakePhoto(4, 2))],
+        ]),
+      });
+      const frames = FakeCanvas.created.filter((canvas) => canvas.width === 64);
+      expect(frames).toHaveLength(1);
+      expect(frames[0].drawn).toEqual([photo]);
+      expect(FakeCanvas.created.reduce((sum, canvas) => sum + canvas.readPixels, 0)).toBe(0);
+    } finally {
+      restore();
+    }
   });
 });

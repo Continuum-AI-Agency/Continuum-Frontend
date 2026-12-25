@@ -6,9 +6,10 @@ import {
 } from '@continuum/contracts';
 import { PAST, proposalFixture, quoteFixture } from './proposalFixture';
 import {
-  stepFailure,
   allowedActions,
+  autoRepriceKey,
   canvasStage,
+  changeCount,
   costByRef,
   type DestinationLock,
   destinationCounts,
@@ -18,14 +19,17 @@ import {
   missingHandoffTargets,
   openReviewNotes,
   placementSplit,
+  priceChange,
   promptKeyOf,
   proposalGates,
   proposalProgress,
+  revisionChanges,
   sameInput,
   shortVersion,
   slotDestination,
   slotReceipt,
   slotStage,
+  stepFailure,
   toLocalInputValue,
   withNodePrompt,
   withoutPlacement,
@@ -233,6 +237,216 @@ describe('positional receipts', () => {
     ]);
     expect(progress.slots[0]?.stage).toBe('ready');
   });
+
+  it('follows a canvas-only run as its one Canvas step, done only once the receipt says so', () => {
+    const roomOnly = (overrides: Parameters<typeof proposalFixture>[0]) => {
+      const base = proposalFixture(overrides);
+      return { ...base, input: { ...base.input, placements: [] } };
+    };
+    const states = (proposal: ReturnType<typeof proposalFixture>) =>
+      proposalProgress(proposal).steps.map((step) => `${step.key}:${step.state}`);
+    expect(states(roomOnly({ status: 'applying' }))).toEqual(['canvas:active']);
+    expect(
+      states(roomOnly({ status: 'running', receipts: [{ status: 'queued', runId: 'r' }] })),
+    ).toEqual(['canvas:active']);
+    expect(
+      states(roomOnly({ status: 'running', receipts: [{ status: 'done', runId: 'r' }] })),
+    ).toEqual(['canvas:done']);
+    expect(
+      states(roomOnly({ status: 'failed', receipts: [{ status: 'queued', runId: 'r' }] })),
+    ).toEqual(['canvas:failed']);
+    expect(states(roomOnly({ status: 'failed' }))).toEqual(['canvas:failed']);
+  });
+});
+
+describe('automatic price refresh', () => {
+  const now = Date.parse('2026-12-19T12:00:00Z');
+  const expired = proposalFixture({ quote: quoteFixture({ expires_at: PAST }) });
+
+  it('names the clean saved revision whose price expired', () => {
+    expect(autoRepriceKey(expired, { now, clean: true })).toBe(`${expired.id}/${expired.revision}`);
+  });
+
+  it('never refreshes with local edits, a live or missing price, or after review', () => {
+    expect(autoRepriceKey(expired, { now, clean: false })).toBeNull();
+    expect(autoRepriceKey(proposalFixture(), { now, clean: true })).toBeNull();
+    expect(autoRepriceKey({ ...expired, quote: null }, { now, clean: true })).toBeNull();
+    for (const status of ['applying', 'running', 'placed', 'rejected', 'failed'] as const)
+      expect(autoRepriceKey({ ...expired, status }, { now, clean: true })).toBeNull();
+  });
+});
+
+describe('revision changes', () => {
+  const base = proposalFixture();
+  const slot = base.input.placements[0]!;
+  const earlier = (overrides: Partial<NonNullable<typeof base.previous>> = {}) => ({
+    revision: 1,
+    baseRevision: base.baseRevision,
+    input: base.input,
+    quote: base.quote,
+    ...overrides,
+  });
+  const changesOf = (overrides: Parameters<typeof proposalFixture>[0]) => {
+    const proposal = proposalFixture(overrides);
+    return revisionChanges(proposal, proposal.quote);
+  };
+
+  it('compares only against an older revision of the same proposal', () => {
+    expect(changesOf({})).toBeNull();
+    expect(changesOf({ previous: earlier({ revision: 2 }) })).toBeNull();
+    expect(changesOf({ previous: earlier({ revision: 3 }) })).toBeNull();
+  });
+
+  it('counts nothing when only the price expiry moved', () => {
+    const changes = changesOf({ previous: earlier({ quote: quoteFixture({ expires_at: PAST }) }) });
+    expect(changes && changeCount(changes)).toBe(0);
+    expect(priceChange(changes)).toBeNull();
+  });
+
+  it('reads a prompt, model, setting and input change on the same node', () => {
+    const changes = changesOf({
+      input: {
+        ...base.input,
+        nodes: [
+          { ref: 'brief', type: 'text', data: { text: 'Spring linen, warm light' } },
+          {
+            ref: 'hero',
+            type: 'imageGeneration',
+            data: {
+              model: 'nano-banana-4',
+              positivePrompt: 'A sunlit studio',
+              aspectRatio: '4:5',
+            },
+          },
+        ],
+        connections: [{ from_ref: 'brief', to_ref: 'hero', fromHandle: 'image', role: 'style' }],
+      },
+      previous: earlier(),
+    });
+    expect(changes?.nodes).toEqual([
+      {
+        kind: 'changed',
+        ref: 'hero',
+        type: 'imageGeneration',
+        fields: [
+          { field: 'prompt', before: 'A sunlit studio, linen shirt', after: 'A sunlit studio' },
+          { field: 'model', before: 'nano-banana-3', after: 'nano-banana-4' },
+          { field: 'setting', key: 'aspectRatio', before: null, after: '4:5' },
+          { field: 'inputs', before: 'brief (prompt)', after: 'brief:image (style)' },
+        ],
+      },
+    ]);
+  });
+
+  it('reads edits to existing nodes by their steps and reviewed summary', () => {
+    const edit = (count: number) => ({
+      kind: 'timeline' as const,
+      ref: 'reel',
+      operations: Array.from({ length: count }, (_, at) => ({ op: 'trim', at })),
+    });
+    const summary = (text: string) => [{ ref: 'reel', label: 'Reel', summary: text }];
+    const changes = changesOf({
+      input: { ...base.input, edits: [edit(3)] },
+      editReview: summary('Trim three clips'),
+      previous: earlier({
+        input: { ...base.input, edits: [edit(2)] },
+        editReview: summary('Trim two clips'),
+      }),
+    });
+    expect(changes?.nodes).toEqual([
+      {
+        kind: 'changed',
+        ref: 'reel',
+        type: 'timelineEditor',
+        fields: [
+          {
+            field: 'steps',
+            before: 2,
+            after: 3,
+            summaryBefore: 'Trim two clips',
+            summaryAfter: 'Trim three clips',
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('reads an edited post as one change, and a moved post as removed and added', () => {
+    const edited = changesOf({
+      input: {
+        ...base.input,
+        placements: [{ ...slot, caption: 'New words', scheduledAt: '2027-01-06T15:00:00.000Z' }],
+      },
+      previous: earlier(),
+    });
+    expect(edited?.slots).toEqual([
+      {
+        kind: 'changed',
+        placement: { ...slot, caption: 'New words', scheduledAt: '2027-01-06T15:00:00.000Z' },
+        fields: [
+          {
+            field: 'scheduledAt',
+            before: slot.scheduledAt,
+            after: '2027-01-06T15:00:00.000Z',
+          },
+          { field: 'caption', before: slot.caption, after: 'New words' },
+        ],
+      },
+    ]);
+    const moved = changesOf({
+      input: { ...base.input, placements: [{ ...slot, ref: 'brief', platform: 'facebook' }] },
+      previous: earlier(),
+    });
+    expect(moved?.slots.map((change) => change.kind)).toEqual(['added', 'removed']);
+  });
+
+  it('matches an existing Planner draft by its id even when its piece changed', () => {
+    const draft = { ...slot, draftId: '33333333-3333-4333-8333-333333333333' };
+    const moved = changesOf({
+      input: { ...base.input, placements: [{ ...draft, platform: 'facebook' }] },
+      previous: earlier({ input: { ...base.input, placements: [draft] } }),
+    });
+    expect(moved?.slots.map((change) => change.kind)).toEqual(['added', 'removed']);
+    const changes = changesOf({
+      input: { ...base.input, placements: [{ ...draft, ref: 'brief' }] },
+      previous: earlier({ input: { ...base.input, placements: [draft] } }),
+    });
+    expect(changes?.slots).toEqual([
+      {
+        kind: 'changed',
+        placement: { ...draft, ref: 'brief' },
+        fields: [{ field: 'ref', before: 'hero', after: 'brief' }],
+      },
+    ]);
+  });
+
+  it('reports the old and new price, and offers the earlier one only when an amount moved', () => {
+    const changes = changesOf({
+      quote: quoteFixture({ expected_minor: 55 }),
+      previous: earlier(),
+    });
+    expect(changes?.price).toEqual({
+      before: { expectedMinor: 40, worstCaseMinor: 120, unknown: 0 },
+      after: { expectedMinor: 55, worstCaseMinor: 120, unknown: 0 },
+    });
+    expect(priceChange(changes)?.before.expectedMinor).toBe(40);
+    const unpricedBefore = changesOf({ previous: earlier({ quote: null }) });
+    expect(unpricedBefore?.price?.before).toBeNull();
+    expect(priceChange(unpricedBefore)).toBeNull();
+    const withheld = proposalFixture({ previous: earlier() });
+    expect(revisionChanges(withheld, null)?.price?.after).toBeNull();
+  });
+
+  it('notes a new title and a newer Canvas base', () => {
+    const changes = changesOf({
+      baseRevision: 5,
+      input: { ...base.input, title: 'Summer drop hero' },
+      previous: earlier({ baseRevision: 4 }),
+    });
+    expect(changes?.title).toEqual({ before: 'Spring drop hero', after: 'Summer drop hero' });
+    expect(changes?.canvasMoved).toBe(true);
+    expect(changes && changeCount(changes)).toBe(2);
+  });
 });
 
 describe('time and version helpers', () => {
@@ -293,7 +507,12 @@ describe('openReviewNotes', () => {
       placements: [
         slot,
         { ...slot, platform: 'facebook', accountId: 'fb-account-1' },
-        { ...slot, ref: 'martes', caption: 'La primavera ya llegó.', scheduledAt: '2027-01-06T15:00:00.000Z' },
+        {
+          ...slot,
+          ref: 'martes',
+          caption: 'La primavera ya llegó.',
+          scheduledAt: '2027-01-06T15:00:00.000Z',
+        },
       ],
     },
     review: {
@@ -317,7 +536,11 @@ describe('openReviewNotes', () => {
       { kind: 'unsourcedPromo', ref: 'hero', slots: [0], text: '30% de descuento' },
       { kind: 'repeatedScene', ref: 'martes', slots: [] },
     ]);
-    const onlyHero = { ...week.input, placements: week.input.placements.slice(0, 2), nodes: base.input.nodes };
+    const onlyHero = {
+      ...week.input,
+      placements: week.input.placements.slice(0, 2),
+      nodes: base.input.nodes,
+    };
     expect(openReviewNotes(week, onlyHero).map((note) => note.kind)).toEqual(['unsourcedPromo']);
   });
 
@@ -371,7 +594,9 @@ describe('destinations', () => {
     isDefault: false,
     ...overrides,
   });
-  const studio = candidate('ig-1', 'studio', { aliases: [{ id: 'ig-1-twin', needsReauth: false }] });
+  const studio = candidate('ig-1', 'studio', {
+    aliases: [{ id: 'ig-1-twin', needsReauth: false }],
+  });
   const other = candidate('ig-2', 'other');
   const slot = { platform: 'instagram' as const, accountId: 'ig-1' };
 
@@ -473,8 +698,6 @@ describe('destinations', () => {
       ...input,
       placements: [{ ...input.placements[0]!, draftId: '33333333-3333-4333-8333-333333333333' }],
     };
-    expect(withPlacementAccount(existing, 0, 'ig-2').placements[0]?.accountId).toBe(
-      'ig-account-1',
-    );
+    expect(withPlacementAccount(existing, 0, 'ig-2').placements[0]?.accountId).toBe('ig-account-1');
   });
 });

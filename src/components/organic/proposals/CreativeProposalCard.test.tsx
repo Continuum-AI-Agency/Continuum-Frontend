@@ -14,13 +14,13 @@ import { type ReactNode, useState } from 'react';
 import { englishMessages } from '@/i18n/__tests__/render';
 import { type PublishAccount, publishAccountsKey } from '@/lib/organic/publishTargets';
 import { useCalendarStore } from '@/lib/organic/store';
+import organicEs from '../../../../messages/organic/es.json';
+import organicPt from '../../../../messages/organic/pt-BR.json';
 import {
   accountScopeStorageKey,
   resetAccountScopeStore,
   saveAccountScope,
 } from '../hooks/useOrganicAccountScope';
-import organicEs from '../../../../messages/organic/es.json';
-import organicPt from '../../../../messages/organic/pt-BR.json';
 import { CreativeProposalCard, WorkspaceNotice } from './CreativeProposalCard';
 import packet from './creativeProposal.messages.json';
 import { PAST, proposalFixture, quoteFixture } from './proposalFixture';
@@ -98,6 +98,7 @@ function renderCard(
       onRevise={onRevise}
       onDecision={onDecision}
       onFocus={onFocus}
+      onPrepare={() => {}}
       selectedTargets={selectedTargets}
     />
   );
@@ -115,6 +116,13 @@ function steps(container: HTMLElement) {
   return [...container.querySelectorAll<HTMLElement>('[data-step]')].map(
     (step) =>
       `${step.dataset.step}:${step.dataset.state}:${step.querySelector('[data-field="step-value"]')?.textContent}`,
+  );
+}
+
+// The visible state word of each progress step, in order.
+function stepStates(container: HTMLElement) {
+  return [...container.querySelectorAll<HTMLElement>('[data-field="step-state"]')].map(
+    (state) => state.textContent,
   );
 }
 
@@ -335,12 +343,39 @@ describe('CreativeProposalCard progress', () => {
     ]);
   });
 
-  it('keeps the Canvas status without three empty counters for a room-only proposal', () => {
+  it('shows a canvas-only run as its one Canvas step, without empty post counters', () => {
     const base = proposalFixture({ status: 'running', receipts: [{ status: 'saved' }] });
-    const { container } = renderCard({ ...base, input: { ...base.input, placements: [] } });
-    expect(steps(container)).toEqual([]);
+    const roomOnly = { ...base.input, placements: [] };
+    const { container, rerender } = renderCard({ ...base, input: roomOnly });
+    expect(steps(container)).toEqual(['canvas:done:Saved']);
+    expect(stepStates(container)).toEqual(['Done']);
     expect(container.querySelector('[data-field="status"]')?.textContent).toBe('Saved');
     expect(container.textContent).toContain('No calendar slots yet');
+    rerender({ ...base, input: roomOnly, receipts: [{ status: 'queued', runId: 'run-1' }] });
+    expect(steps(container)).toEqual(['canvas:active:Generating']);
+    expect(stepStates(container)).toEqual(['In progress']);
+    rerender({
+      ...base,
+      status: 'failed',
+      input: roomOnly,
+      receipts: [{ status: 'queued', runId: 'run-1' }],
+    });
+    expect(steps(container)).toEqual(['canvas:failed:Stopped']);
+    expect(stepStates(container)).toEqual(['Stopped here']);
+  });
+
+  it('names every step state in visible words, not color alone', () => {
+    const { container } = renderCard(
+      proposalFixture({ status: 'failed', receipts: [{ status: 'done', runId: 'run-1' }] }),
+    );
+    expect(stepStates(container)).toEqual(['Done', 'Stopped here', 'Not started', 'Not started']);
+    for (const state of container.querySelectorAll('[data-field="step-state"]'))
+      expect(state.className).not.toContain('sr-only');
+  });
+
+  it('shows no progress for a proposal rejected before anything ran', () => {
+    const { container } = renderCard(proposalFixture({ status: 'rejected' }));
+    expect(container.querySelector('[data-section="progress"]')).toBeNull();
   });
 });
 
@@ -434,13 +469,29 @@ describe('CreativeProposalCard', () => {
     expect(action('publish').disabled).toBe(true);
   });
 
+  it('offers only the missing node for review and keeps the saved batch read-only', () => {
+    const { action, getByRole, queryByRole, getByText, onDecision } = renderCard(
+      proposalFixture({
+        retryRefs: ['hero'],
+        receipts: [{ status: 'partial', runId: 'run-1' }],
+      }),
+    );
+    expect(getByText(/Completed pieces are saved/)).toBeDefined();
+    expect(queryByRole('textbox')).toBeNull();
+    fireEvent.click(action('run'));
+    const dialog = getByRole('alertdialog', { name: 'Run 1 node?' });
+    expect(onDecision).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Run' }));
+    expect(onDecision.mock.calls).toEqual([['run']]);
+  });
+
   it('asks before running, with the cost, and sends run only on confirm', () => {
     const { action, getByRole, queryByRole, onDecision } = renderCard();
     fireEvent.click(action('run'));
     const dialog = getByRole('alertdialog', { name: 'Run 2 nodes?' });
     expect(dialog.textContent?.match(/\$0\.40/g)).toHaveLength(1);
     expect(dialog.textContent?.match(/\$1\.20/g)).toHaveLength(1);
-    expect(dialog.textContent).toContain('Quote valid until');
+    expect(dialog.textContent).toContain('Prices can change');
     expect(onDecision).not.toHaveBeenCalled();
     const confirm = within(dialog).getByRole('button', { name: 'Run' });
     expect(dialog.querySelector('dl')?.textContent).toContain('Expected cost$0.40');
@@ -478,7 +529,7 @@ describe('CreativeProposalCard', () => {
     try {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Run' }));
       expect(onDecision).not.toHaveBeenCalled();
-      expect(action('run').disabled).toBe(true);
+      expect(getByRole('button', { name: 'Update price' })).toBeTruthy();
     } finally {
       Date.now = now;
     }
@@ -745,15 +796,27 @@ describe('CreativeProposalCard', () => {
     expect(onDecision).not.toHaveBeenCalled();
   });
 
+  it('shows one amount when retries cannot increase the cost', () => {
+    const { container } = renderCard(
+      proposalFixture({ quote: quoteFixture({ worst_case_minor: 40 }) }),
+    );
+    const cost = container.querySelector('[data-section="cost"]');
+    expect(cost?.textContent?.match(/\$0\.40/g)).toHaveLength(1);
+    expect(cost?.textContent).toContain('Your proposal stays saved.');
+  });
+
   it('fails closed without a price, or with an expired one', () => {
     const unpriced = renderCard(proposalFixture({ quote: null }));
-    expect(unpriced.action('run').disabled).toBe(true);
-    expect(unpriced.gate('run').textContent).toContain('Waiting for a price.');
+    expect(unpriced.action('run')).toBeNull();
+    expect(unpriced.getByRole('button', { name: 'Update price' })).toBeTruthy();
     expect(unpriced.container.querySelector('[data-field="unquoted"]')).toBeTruthy();
     expect(unpriced.container.querySelector('[data-field="node-cost"]')).toBeNull();
     cleanup();
     const expired = renderCard(proposalFixture({ quote: quoteFixture({ expires_at: PAST }) }));
-    expect(expired.action('run').disabled).toBe(true);
+    expect(expired.action('run')).toBeNull();
+    fireEvent.click(within(expired.container).getByRole('button', { name: 'Update price' }));
+    expect(expired.onRevise.mock.calls).toEqual([[proposalFixture().input]]);
+    expect(expired.onDecision).not.toHaveBeenCalled();
     expect(expired.container.querySelector('[data-field="expired"]')).toBeTruthy();
   });
 
@@ -815,7 +878,10 @@ describe('CreativeProposalCard destinations', () => {
   });
 
   it('locks placing until a destination is chosen when the network has several accounts', () => {
-    const running = proposalFixture({ status: 'running', receipts: [{ status: 'done' }, readySlot] });
+    const running = proposalFixture({
+      status: 'running',
+      receipts: [{ status: 'done' }, readySlot],
+    });
     const { action, gate } = renderCard(running, false, undefined, { posting: null });
     expect(action('place').disabled).toBe(true);
     expect(gate('place').textContent).toContain('Several accounts on one network');
@@ -864,6 +930,154 @@ describe('CreativeProposalCard destinations', () => {
     expect(onRevise).toHaveBeenCalledTimes(1);
     expect(onRevise.mock.calls[0]?.[0].placements[0]?.accountId).toBe(OTHER.id);
     expect(onDecision).not.toHaveBeenCalled();
+  });
+});
+
+describe('CreativeProposalCard revision changes', () => {
+  afterEach(() => cleanup());
+
+  // Revision 1 as it was saved: one prompt, one Instagram post, a cheaper price.
+  const earlier = (overrides: Partial<NonNullable<CreativeProposal['previous']>> = {}) => {
+    const base = proposalFixture();
+    return {
+      revision: 1,
+      baseRevision: base.baseRevision,
+      input: base.input,
+      quote: base.quote,
+      ...overrides,
+    };
+  };
+
+  it('restores the earlier proposal for editing without running it', () => {
+    const previous = earlier();
+    const { getByRole, onDecision, onRevise } = renderCard(
+      proposalFixture({ previous, input: { ...previous.input, title: 'Changed' } }),
+    );
+    fireEvent.click(getByRole('button', { name: 'Restore revision 1 as a draft' }));
+    expect(onDecision).not.toHaveBeenCalled();
+    expect(onRevise).not.toHaveBeenCalled();
+    fireEvent.click(getByRole('button', { name: 'Save revision' }));
+    expect(onRevise).toHaveBeenCalledWith(previous.input);
+  });
+
+  it('names what a saved revision changed and shows each old and new value exactly', () => {
+    const base = proposalFixture();
+    const [slot] = base.input.placements;
+    if (!slot) throw new Error('Missing placement in fixture');
+    const proposal = proposalFixture({
+      input: {
+        ...base.input,
+        nodes: base.input.nodes.map((node) =>
+          node.ref === 'hero'
+            ? { ...node, data: { ...node.data, positivePrompt: 'A sunlit studio, blue linen' } }
+            : node,
+        ),
+        placements: [{ ...slot, caption: 'Spring is finally here.' }],
+      },
+      quote: quoteFixture({ expected_minor: 55, worst_case_minor: 165 }),
+      previous: earlier(),
+    });
+    const { container } = renderCard(proposal);
+    const changes = container.querySelector('[data-section="changes"]') as HTMLElement;
+    expect(changes.querySelector('summary')?.textContent).toBe(
+      'Changes since revision 1price, 1 node, and 1 post',
+    );
+    const values = (selector: string) =>
+      [...changes.querySelectorAll<HTMLElement>(`${selector} [data-field="before-after"]`)].map(
+        (pair) =>
+          [
+            pair.querySelector('p')?.textContent,
+            pair.querySelector('[data-field="before"]')?.textContent,
+            pair.querySelector('[data-field="after"]')?.textContent,
+          ].join(' | '),
+      );
+    expect(values('[data-change="price"]')).toEqual([
+      'Price | $0.40 expected, up to $1.20 | $0.55 expected, up to $1.65',
+    ]);
+    expect(values('[data-change="node"][data-ref="hero"]')).toEqual([
+      'Prompt | A sunlit studio, linen shirt | A sunlit studio, blue linen',
+    ]);
+    expect(values('[data-change="slot"]')).toEqual([
+      'Caption | Spring is here. | Spring is finally here.',
+    ]);
+    expect(changes.querySelector('[data-change="slot"] p')?.textContent).toContain(
+      'Changed post: Instagram',
+    );
+  });
+
+  it('lists added and removed nodes and posts, and a new Canvas base', () => {
+    const base = proposalFixture();
+    const [slot] = base.input.placements;
+    if (!slot) throw new Error('Missing placement in fixture');
+    const proposal = proposalFixture({
+      baseRevision: 4,
+      input: {
+        ...base.input,
+        nodes: [
+          ...base.input.nodes,
+          { ref: 'teaser', type: 'videoGen', data: { prompt: 'Linen in the wind' } },
+        ],
+        connections: [...base.input.connections, { from_ref: 'hero', to_ref: 'teaser' }],
+        placements: [{ ...slot, ref: 'teaser', platform: 'facebook' }],
+      },
+      previous: earlier({ baseRevision: 3 }),
+    });
+    const { container } = renderCard(proposal);
+    const changes = container.querySelector('[data-section="changes"]') as HTMLElement;
+    const kinds = [...changes.querySelectorAll<HTMLElement>('[data-change]')].map((item) =>
+      [item.dataset.change, item.dataset.kind ?? ''].join(':'),
+    );
+    expect(kinds).toEqual(['canvas:', 'node:added', 'slot:added', 'slot:removed']);
+    expect(changes.querySelector('[data-change="node"] p')?.textContent).toBe(
+      'Added teaser · Video Generation',
+    );
+    expect(changes.textContent).toContain('Rebuilt on a newer Canvas save.');
+    expect(changes.textContent).toContain('Removed post: Instagram');
+  });
+
+  it('shows nothing when the earlier revision is not older, or nothing changed but the expiry', () => {
+    const stale = renderCard(proposalFixture({ previous: earlier({ revision: 2 }) }));
+    expect(stale.container.querySelector('[data-section="changes"]')).toBeNull();
+    cleanup();
+    const refreshed = renderCard(
+      proposalFixture({
+        previous: earlier({ quote: quoteFixture({ expires_at: PAST }) }),
+      }),
+    );
+    expect(refreshed.container.querySelector('[data-section="changes"]')).toBeNull();
+    expect(refreshed.container.querySelector('[data-field="cost-was"]')).toBeNull();
+  });
+
+  it('shows the earlier price beside the cost and again in the Run confirmation', () => {
+    const { container, action, getByRole, onDecision } = renderCard(
+      proposalFixture({
+        quote: quoteFixture({ expected_minor: 55, worst_case_minor: 120 }),
+        previous: earlier(),
+      }),
+    );
+    expect(container.querySelector('[data-field="cost-was"]')?.textContent).toBe(
+      'Revision 1: $0.40, up to $1.20',
+    );
+    fireEvent.click(action('run'));
+    const dialog = getByRole('alertdialog', { name: 'Run 2 nodes?' });
+    expect(dialog.querySelector('[data-field="confirm-price-changed"]')?.textContent).toBe(
+      'The price changed since revision 1. Check it before running.',
+    );
+    expect(dialog.querySelector('[data-field="confirm-was-expected"]')?.textContent).toBe(
+      'Was $0.40',
+    );
+    // The cap did not move, so it is not marked as changed.
+    expect(dialog.querySelector('[data-field="confirm-was-limit"]')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Run' }));
+    expect(onDecision.mock.calls).toEqual([['run']]);
+  });
+
+  it('keeps the Run confirmation plain when the price did not change', () => {
+    const { action, getByRole } = renderCard(proposalFixture({ previous: earlier() }));
+    fireEvent.click(action('run'));
+    const dialog = getByRole('alertdialog');
+    expect(dialog.querySelector('[data-field="confirm-price-changed"]')).toBeNull();
+    expect(dialog.querySelector('[data-field="confirm-was-expected"]')).toBeNull();
   });
 });
 
@@ -1019,6 +1233,7 @@ describe('CreativeProposalCard review notes', () => {
 });
 
 describe('CreativeProposalCard failure and recovery', () => {
+  afterEach(cleanup);
   it('localizes a recorded approval failure and warns against approving again', () => {
     const { container } = renderCard(
       proposalFixture({
@@ -1032,6 +1247,29 @@ describe('CreativeProposalCard failure and recovery', () => {
     expect(error.textContent).toContain('Check Canvas and Planner for finished work');
     expect(error.textContent).not.toContain('Approval interrupted.');
     expect(error.querySelector('[data-field="retry-unsafe"]')).not.toBeNull();
+  });
+
+  it('retries only the missing slots after an explicit confirmation', () => {
+    const base = proposalFixture();
+    const slot = base.input.placements[0]!;
+    const { container, getByRole, onDecision } = renderCard(
+      proposalFixture({
+        status: 'running',
+        input: { ...base.input, placements: [slot, { ...slot, caption: 'Second draft' }] },
+        error: CREATIVE_STEP_FAILURE_TEXT.placement_partial,
+        receipts: [
+          { status: 'done' },
+          { ...readySlot, status: 'placed', draftId: 'saved', revision: 'r1' },
+          readySlot,
+        ],
+      }),
+    );
+    expect(steps(container)).toContain('planner:failed:1 of 2');
+    fireEvent.click(getByRole('button', { name: 'Retry missing drafts' }));
+    const dialog = getByRole('alertdialog', { name: 'Retry 1 missing draft?' });
+    expect(onDecision).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retry missing drafts' }));
+    expect(onDecision.mock.calls).toEqual([['place']]);
   });
 
   it('names a partial placement while the saved drafts stay', () => {
@@ -1053,6 +1291,7 @@ describe('CreativeProposalCard failure and recovery', () => {
 });
 
 describe('WorkspaceNotice', () => {
+  afterEach(cleanup);
   const notice = (locale: string, messages: Record<string, unknown>, node: ReactNode) =>
     render(
       <NextIntlClientProvider
@@ -1099,7 +1338,9 @@ describe('WorkspaceNotice', () => {
     const es = notice(
       'es',
       { ...englishMessages, organic: organicEs },
-      <WorkspaceNotice notice={{ ...creativeWorkspaceError('insufficient_credits'), reloaded: false }} />,
+      <WorkspaceNotice
+        notice={{ ...creativeWorkspaceError('insufficient_credits'), reloaded: false }}
+      />,
     );
     expect(es.getByRole('alert').textContent).toContain(
       'No hay créditos suficientes para ejecutar esta propuesta.',

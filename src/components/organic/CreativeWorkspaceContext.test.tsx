@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import {
+  CREATIVE_WORKSPACE_ROUTE,
   type CreativeProposal,
   type CreativeWorkspaceRequest,
   creativeWorkspaceError,
@@ -11,7 +12,7 @@ import { ApiError, markFetchFailure } from '@/lib/api/errors';
 type Answer = { roomId: string | null; proposal: CreativeProposal | null };
 const sent: CreativeWorkspaceRequest[] = [];
 let answer: (body: CreativeWorkspaceRequest) => Promise<Answer>;
-const requestMock = mock(async ({ body }: { body: CreativeWorkspaceRequest }) => {
+const requestMock = mock(async ({ body }: { path: string; body: CreativeWorkspaceRequest }) => {
   sent.push(body);
   return answer(body);
 });
@@ -23,6 +24,7 @@ const { CreativeWorkspaceProvider, useCreativeWorkspace, workspaceFailureOf } = 
   './CreativeWorkspaceContext'
 );
 const { renderHook } = await import('@/i18n/__tests__/render');
+const { useProposalWindow } = await import('./workspace/useProposalWindow');
 const { proposalFixture } = await import('./proposals/proposalFixture');
 
 afterAll(() => mock.restore());
@@ -40,7 +42,10 @@ const BRAND = '66666666-6666-4666-8666-666666666666';
 const refused = (status: number, body: unknown) =>
   new ApiError('refused', status, undefined, body as Record<string, unknown>);
 
-async function mounted(first: CreativeProposal) {
+async function mounted(
+  first: CreativeProposal,
+  popup: { current: Window | null } = { current: null },
+) {
   let latest: CreativeProposal | null = first;
   const reads = (next: CreativeProposal | null) => {
     latest = next;
@@ -53,11 +58,17 @@ async function mounted(first: CreativeProposal) {
     body.operation === 'read' || body.operation === 'bind'
       ? { roomId: ROOM, proposal: latest }
       : decide(body);
-  const view = renderHook(() => useCreativeWorkspace(), {
-    wrapper: ({ children }: { children: ReactNode }) => (
-      <CreativeWorkspaceProvider brandId={BRAND}>{children}</CreativeWorkspaceProvider>
-    ),
-  });
+  const view = renderHook(
+    () => {
+      useProposalWindow(BRAND, 'pane', popup);
+      return useCreativeWorkspace();
+    },
+    {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <CreativeWorkspaceProvider brandId={BRAND}>{children}</CreativeWorkspaceProvider>
+      ),
+    },
+  );
   act(() => view.result.current?.bindSession(SESSION));
   await waitFor(() => expect(view.result.current?.proposal?.id).toBe(first.id));
   return {
@@ -87,6 +98,61 @@ describe('workspaceFailureOf', () => {
   });
 });
 
+describe('automatic proposal pricing', () => {
+  const expired = proposalFixture({
+    roomId: ROOM,
+    sessionId: SESSION,
+    quote: { ...proposalFixture().quote!, expires_at: '2020-01-01T00:00:00Z' },
+  });
+
+  it('revises the saved input once and never approves a changed price', async () => {
+    const ws = await mounted(expired);
+    const revised = {
+      ...expired,
+      revision: expired.revision + 1,
+      quote: { ...proposalFixture().quote!, expected_minor: 80 },
+    };
+    ws.fails(async () => ({ roomId: ROOM, proposal: revised }));
+    await act(async () => {
+      await Promise.all([
+        ws.workspace().onAutoReprice(expired),
+        ws.workspace().onAutoReprice(expired),
+      ]);
+    });
+    expect(ws.decisions()).toEqual([
+      {
+        operation: 'revise',
+        context: { brandId: BRAND, sessionId: SESSION, roomId: ROOM, selection: [] },
+        id: expired.id,
+        revision: expired.revision,
+        input: expired.input,
+      },
+    ]);
+    expect(requestMock.mock.calls.at(-1)?.[0].path).toBe(
+      `${CREATIVE_WORKSPACE_ROUTE}?comparison=1`,
+    );
+    expect(ws.workspace().proposal).toEqual(revised);
+    await act(() => ws.workspace().onAutoReprice(expired));
+    await act(() => ws.workspace().onAutoReprice(revised));
+    expect(ws.decisions()).toHaveLength(1);
+  });
+
+  it('keeps manual recovery after a price lookup fails, without repeated requests', async () => {
+    const ws = await mounted(expired);
+    ws.fails(async () => {
+      throw refused(409, creativeWorkspaceError('canvas_changed'));
+    });
+    await act(() => ws.workspace().onAutoReprice(expired));
+    expect(ws.workspace().notice?.error).toBe('canvas_changed');
+    expect(ws.workspace().notice?.unsavedInput).toBeUndefined();
+    act(() => ws.workspace().dismissNotice());
+    await act(() => ws.workspace().onAutoReprice(expired));
+    expect(ws.decisions()).toHaveLength(1);
+    await act(() => ws.workspace().onRevise(expired.input));
+    expect(ws.decisions()).toHaveLength(2);
+  });
+});
+
 describe('CreativeWorkspaceProvider failures', () => {
   it('a stale price reloads the latest revision, says so, and is not resent', async () => {
     const first = proposalFixture({ roomId: ROOM, sessionId: SESSION });
@@ -107,6 +173,92 @@ describe('CreativeWorkspaceProvider failures', () => {
     });
     expect(ws.workspace().busy).toBe(false);
     expect(show).not.toHaveBeenCalled();
+  });
+
+  it('keeps a refused quote locked across readback and dismissal until a new revision', async () => {
+    const first = proposalFixture({ roomId: ROOM, sessionId: SESSION });
+    const ws = await mounted(first);
+    ws.fails(async () => {
+      throw refused(409, creativeWorkspaceError('canvas_changed'));
+    });
+    await act(() => ws.workspace().onDecision('run'));
+    expect(ws.workspace().notice?.error).toBe('canvas_changed');
+    expect(ws.workspace().proposal?.quote).toBeNull();
+    act(() => ws.workspace().dismissNotice());
+    await act(async () => {
+      await ws.workspace().refresh();
+    });
+    expect(ws.workspace().proposal?.quote).toBeNull();
+    const revised = { ...first, revision: first.revision + 1 };
+    ws.fails(async () => ({ roomId: ROOM, proposal: revised }));
+    await act(() => ws.workspace().onRevise(first.input));
+    expect(ws.decisions().map((body) => body.operation)).toEqual(['decide', 'revise']);
+    expect(ws.workspace().proposal).toEqual(revised);
+  });
+
+  it('unlocks an explicitly verified unchanged price even if the server kept its revision', async () => {
+    const first = proposalFixture({ roomId: ROOM, sessionId: SESSION });
+    const ws = await mounted(first);
+    ws.fails(async () => {
+      throw refused(409, creativeWorkspaceError('price_changed'));
+    });
+    await act(() => ws.workspace().onDecision('run'));
+    expect(ws.workspace().proposal?.quote).toBeNull();
+    ws.fails(async () => ({ roomId: ROOM, proposal: first }));
+    await act(() => ws.workspace().onRevise(first.input));
+    expect(ws.workspace().proposal?.quote).toEqual(first.quote);
+    expect(ws.decisions().map((body) => body.operation)).toEqual(['decide', 'revise']);
+  });
+
+  it('handles a Planner review request once, scoped to the open proposal', async () => {
+    const first = proposalFixture({ roomId: ROOM, sessionId: SESSION });
+    const ws = await mounted(first);
+    act(() => ws.workspace().onFocus('hero', true));
+    const request = ws.workspace().target?.review;
+    expect(request).toBeTruthy();
+    act(() => ws.workspace().finishReviewRequest('unrelated'));
+    expect(ws.workspace().target?.review).toBe(request);
+    act(() => ws.workspace().finishReviewRequest(request!));
+    expect(ws.workspace().target).toBeNull();
+    expect(ws.decisions()).toHaveLength(0);
+    act(() => ws.workspace().onFocus('hero', true));
+    ws.fails(async () => ({ roomId: ROOM, proposal: { ...first, revision: first.revision + 1 } }));
+    await act(() => ws.workspace().onRevise(first.input));
+    expect(ws.workspace().target).toBeNull();
+  });
+
+  it('resends pending review to a ready popup and accepts only a matching acknowledgement', async () => {
+    const first = proposalFixture({ roomId: ROOM, sessionId: SESSION });
+    const postMessage = mock((_data: unknown, _origin: string) => {});
+    const source = { postMessage, closed: false } as unknown as Window;
+    const ws = await mounted(first, { current: source });
+    const receive = (fields: Record<string, unknown>) => {
+      const data = {
+        channel: 'organic-preview',
+        brandId: BRAND,
+        sessionId: SESSION,
+        roomId: ROOM,
+        ...fields,
+      };
+      act(() => {
+        window.dispatchEvent(
+          Object.assign(new window.Event('message'), {
+            source,
+            origin: window.location.origin,
+            data,
+          }),
+        );
+      });
+    };
+    act(() => ws.workspace().onFocus('hero', true));
+    const review = ws.workspace().target?.review;
+    postMessage.mockClear();
+    receive({ ready: true });
+    expect(postMessage.mock.calls.at(-1)?.[0]).toMatchObject({ focus: 'hero', review });
+    receive({ review, version: 'stale' });
+    expect(ws.workspace().target?.review).toBe(review);
+    receive({ review, version: first.id + '/' + first.revision });
+    expect(ws.workspace().target).toBeNull();
   });
 
   it('an approval whose answer was lost is reported as unknown, never resubmitted', async () => {

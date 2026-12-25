@@ -2,7 +2,8 @@ import type { Edge } from '@xyflow/react';
 import { useReactFlow } from '@xyflow/react';
 import { useLocale as useDropLocale, useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
+import { type ChatTarget, useChatDrag } from '@/components/organic/agent/useChatDrag';
 import { useToast } from '@/components/ui/ToastProvider';
 import { ELEMENT_DRAG_TYPE, parseElementDragPayload } from '@/lib/ai-studio/referenceDrop';
 import { CREATIVE_ASSET_DRAG_TYPE } from '@/lib/creative-assets/drag';
@@ -27,14 +28,14 @@ export type DropTransfer = Pick<DataTransfer, 'getData'>;
 // Everything the canvas accepts by drag: an Element, and a creative asset dragged in
 // from the Library, the sidebar or the desktop. Dropping an asset near a generator also wires it, which is why this
 // needs the graph and not just the pointer.
-export function useCanvasDnD() {
+export function useCanvasDnD(chatTarget?: React.RefObject<ChatTarget | null>) {
   const dropUiLocale = useDropLocale();
 
   const translateUi = useUiTranslations('studio');
 
   const { nodes, edges, setNodes, setEdges, takeSnapshot, triggerSave, defaultEdgeType } =
     useStudioStore();
-  const { screenToFlowPosition } = useReactFlow();
+  const { screenToFlowPosition, getViewport, setViewport } = useReactFlow();
   const { show } = useToast();
 
   const onDragOver = useCallback((event: React.DragEvent) => {
@@ -44,13 +45,72 @@ export function useCanvasDnD() {
     event.dataTransfer.dropEffect = STUDIO_ASSET_DROP_EFFECT;
   }, []);
 
+  const { start, finish, released } = useChatDrag(chatTarget);
+  type Canvas = ReturnType<typeof useStudioStore.getState>;
+  const origin = useRef<{
+    nodes: StudioNode[];
+    history: Canvas['history'];
+    viewport: ReturnType<typeof getViewport>;
+    snapshot: Canvas['history'];
+    roomId?: string;
+  } | null>(null);
   const onNodeDragStart = useCallback(() => {
+    const before = useStudioStore.getState();
     takeSnapshot();
-  }, [takeSnapshot]);
+    origin.current = {
+      nodes: before.nodes,
+      history: before.history,
+      viewport: getViewport(),
+      snapshot: useStudioStore.getState().history,
+      roomId: before.activeRoomId,
+    };
+    start();
+  }, [takeSnapshot, start, getViewport]);
 
-  const onNodeDragStop = useCallback(() => {
-    triggerSave();
-  }, [triggerSave]);
+  const onNodeDragStop = useCallback(
+    (_event?: unknown, node?: StudioNode | StudioNode[], moved?: StudioNode[]) => {
+      const before = origin.current;
+      origin.current = null;
+      const chat = finish();
+      if (!before) return;
+      if (!chat) {
+        triggerSave();
+        return;
+      }
+      const state = useStudioStore.getState();
+      if (before.roomId !== state.activeRoomId) return;
+      const dragged = Array.isArray(node) ? node : moved?.length ? moved : node ? [node] : [];
+      const ids = new Set(dragged.map((item) => item.id));
+      const positions = new Map(before.nodes.map((item) => [item.id, item.position]));
+      // Keep edits that arrived during the gesture. Undo only this move and its snapshot.
+      const restored = state.nodes.map((item) => {
+        const position = positions.get(item.id);
+        return position && (ids.has(item.id) || item.dragging)
+          ? { ...item, position, dragging: false }
+          : item;
+      });
+      useStudioStore.setState({
+        nodes: restored,
+        ...(state.history === before.snapshot ? { history: before.history } : {}),
+      });
+      void setViewport(before.viewport);
+      const selected = restored.filter((item) => ids.has(item.id));
+      if (selected.length) chat.attach({ kind: 'canvas', nodes: selected, roomId: before.roomId });
+    },
+    [finish, triggerSave, setViewport],
+  );
+
+  // A normal release runs collision resolution, which could displace unrelated nodes.
+  const onNodeChanges = useCallback<Canvas['onNodesChange']>(
+    (changes) => {
+      useStudioStore
+        .getState()
+        .onNodesChange(
+          released.current ? changes.filter((change) => change.type !== 'position') : changes,
+        );
+    },
+    [released],
+  );
 
   // Everything a drop can carry, read by MIME type. A palette pick hands in the same
   // payload a drag would have set, so a placed Element or Library asset is built — and
@@ -187,5 +247,5 @@ export function useCanvasDnD() {
     [placeDrop],
   );
 
-  return { onDragOver, onDrop, placeDrop, onNodeDragStart, onNodeDragStop };
+  return { onDragOver, onDrop, placeDrop, onNodeDragStart, onNodeDragStop, onNodeChanges };
 }

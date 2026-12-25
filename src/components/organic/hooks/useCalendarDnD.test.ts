@@ -349,3 +349,42 @@ describe('plannerCellKeyboardCoordinates', () => {
     expect(space.preventDefault).not.toHaveBeenCalled();
   });
 });
+
+it('attaches the selected drafts instead of moving the closest Planner cell', () => {
+  const attach = mock();
+  const panel = document.createElement('div');
+  panel.getBoundingClientRect = () => new DOMRect(40, 10, 220, 170);
+  const drafts = ['a', 'b', 'c'].map((id) => ({ id }) as OrganicCalendarDraft);
+  const move = mock(async () => {});
+  const { result } = renderHook(() =>
+    useCalendarDnD(
+      DAYS,
+      drafts,
+      {},
+      ['a', 'b'],
+      {
+        reschedule: move,
+        rescheduleMany: move,
+      },
+      { current: { panel, attach } },
+    ),
+  );
+  const event = {
+    active: { id: 'a', data: { current: { type: 'draft', draftId: 'a' } } },
+    activatorEvent: { type: 'pointerdown' },
+    over: { id: 'planner-cell::2026-08-10::instagram' },
+    delta: { x: 100, y: 34 },
+  } as unknown as DragEndEvent;
+  act(() => result.current.handleDragStart(event));
+  window.dispatchEvent(new window.MouseEvent('pointermove', { clientX: 60, clientY: 60 }));
+  expect(panel.hasAttribute('data-chat-drop')).toBe(true);
+  window.dispatchEvent(new window.MouseEvent('pointerup', { clientX: 60, clientY: 60 }));
+  act(() => result.current.handleDragEnd(event));
+  expect(attach.mock.calls).toEqual([[{ kind: 'planner', drafts: drafts.slice(0, 2) }]]);
+  expect(move).not.toHaveBeenCalled();
+  expect(panel.hasAttribute('data-chat-drop')).toBe(false);
+  act(() => result.current.handleDragStart(event));
+  act(() => result.current.handleDragCancel());
+  window.dispatchEvent(new window.MouseEvent('pointerup', { clientX: 60, clientY: 60 }));
+  expect(attach).toHaveBeenCalledTimes(1);
+});

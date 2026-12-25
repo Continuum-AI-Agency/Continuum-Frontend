@@ -24,11 +24,11 @@
     "proposalCostExpected": "Expected {amount}",
     "proposalCostWorstCase": "Up to {amount} if every retry runs",
     "proposalCostUnknown": "{count, plural, one {# cost} other {# costs}} can't be stated before running",
-    "proposalCostUnquoted": "Not priced yet. Running stays locked until there is a price.",
-    "proposalCostExpired": "This price expired. Save a revision to get a fresh one.",
+    "proposalCostUnquoted": "Update the price to review the cost. This won’t run the Canvas or publish anything.",
+    "proposalCostExpired": "This price expired. Update it to review the cost before running.",
     "proposalCostAssumptions": "What the price assumes",
     "proposalSlotsHeading": "Calendar slots",
-    "proposalSlotsEmpty": "No calendar slots yet. The canvas can run, but placing needs at least one slot.",
+    "proposalSlotsEmpty": "No calendar slots yet. Running creates content only. Nothing will be posted.",
     "proposalSlotSource": "From {ref}",
     "proposalSlotAccount": "Account {account}",
     "proposalSlotCaptionLabel": "Caption for the {platform} post at {time}",
@@ -54,6 +54,7 @@
     "proposalLockNeedsPlace": "Place on the calendar first.",
     "proposalLockEnded": "This proposal is closed.",
     "proposalActionRun": "Run",
+    "proposalRetryMissing": "Completed pieces are saved. This price covers only {count, plural, one {the unfinished piece} other {the # unfinished pieces}}.",
     "proposalActionPlace": "Place",
     "proposalActionSchedule": "Schedule",
     "proposalActionPublish": "Publish now",
@@ -94,7 +95,8 @@
     "proposalSlotChangeAccountShort": "Change",
     "proposalSlotIssue": "{reason, select, checking {Checking this {platform} account…} missing {No “Post to” account for {platform} yet. Choose one before placing.} ambiguous {{platform} has several accounts. Choose one in “Post to” before placing.} reconnect {Reconnect this {platform} account before placing.} changed {“Post to” for {platform} is now {chosen}. This post still goes to the account above; change one of them to continue.} rechoose {“Post to” for {platform} needs choosing again before placing.} gone {This {platform} account is no longer connected. Choose another before placing.} other {Check where this posts before placing.}}",
     "proposalDestinationCount": "{platform} {account} · {count, plural, one {# post} other {# posts}}",
-    "proposalLockDestination": "{lock, select, destinationChecking {Checking where these posts go…} destinationMissing {Choose an account in “Post to” first.} destinationNotReviewed {A destination changed. Review it before placing or publishing.} destinationReconnect {Reconnect the account first.} destinationAmbiguous {Several accounts on one network. Choose one in “Post to” first.} other {Check where these posts go first.}}"
+    "proposalLockDestination": "{lock, select, destinationChecking {Checking where these posts go…} destinationMissing {Choose an account in “Post to” first.} destinationNotReviewed {A destination changed. Review it before placing or publishing.} destinationReconnect {Reconnect the account first.} destinationAmbiguous {Several accounts on one network. Choose one in “Post to” first.} other {Check where these posts go first.}}",
+    "proposalRestoreDraft": "Restore revision {revision} as a draft"
   },
   "es": {
     "proposalEyebrow": "Propuesta creativa",
@@ -121,11 +123,11 @@
     "proposalCostExpected": "Previsto {amount}",
     "proposalCostWorstCase": "Hasta {amount} si se usan todos los reintentos",
     "proposalCostUnknown": "{count, plural, one {# costo no se puede} other {# costos no se pueden}} indicar antes de ejecutar",
-    "proposalCostUnquoted": "Aún sin precio. Ejecutar queda bloqueado hasta que haya un precio.",
-    "proposalCostExpired": "Este precio venció. Guarda una revisión para obtener uno nuevo.",
+    "proposalCostUnquoted": "Actualiza el precio para revisar el costo. Esto no ejecuta el Canvas ni publica nada.",
+    "proposalCostExpired": "Este precio venció. Actualízalo para revisar el costo antes de ejecutar.",
     "proposalCostAssumptions": "Lo que supone el precio",
     "proposalSlotsHeading": "Espacios del calendario",
-    "proposalSlotsEmpty": "Aún no hay espacios en el calendario. El lienzo puede ejecutarse, pero para colocar hace falta al menos uno.",
+    "proposalSlotsEmpty": "Aún no hay espacios en el calendario. Al ejecutar solo se crea contenido. No se publicará nada.",
     "proposalSlotSource": "De {ref}",
     "proposalSlotAccount": "Cuenta {account}",
     "proposalSlotCaptionLabel": "Texto de la publicación de {platform} a las {time}",
@@ -151,6 +153,7 @@
     "proposalLockNeedsPlace": "Primero colócalo en el calendario.",
     "proposalLockEnded": "Esta propuesta está cerrada.",
     "proposalActionRun": "Ejecutar",
+    "proposalRetryMissing": "Las piezas terminadas están guardadas. Este precio solo cubre {count, plural, one {la pieza pendiente} other {las # piezas pendientes}}.",
     "proposalActionPlace": "Colocar",
     "proposalActionSchedule": "Programar",
     "proposalActionPublish": "Publicar ahora",
@@ -191,7 +194,8 @@
     "proposalSlotChangeAccountShort": "Cambiar",
     "proposalSlotIssue": "{reason, select, checking {Revisando esta cuenta de {platform}…} missing {Aún no hay cuenta en “Publicar en” para {platform}. Elige una antes de colocar.} ambiguous {{platform} tiene varias cuentas. Elige una en “Publicar en” antes de colocar.} reconnect {Reconecta esta cuenta de {platform} antes de colocar.} changed {“Publicar en” para {platform} ahora es {chosen}. Esta publicación sigue yendo a la cuenta de arriba; cambia una de las dos para continuar.} rechoose {Vuelve a elegir “Publicar en” para {platform} antes de colocar.} gone {Esta cuenta de {platform} ya no está conectada. Elige otra antes de colocar.} other {Revisa dónde se publica antes de colocar.}}",
     "proposalDestinationCount": "{platform} {account} · {count, plural, one {# publicación} other {# publicaciones}}",
-    "proposalLockDestination": "{lock, select, destinationChecking {Revisando a dónde van estas publicaciones…} destinationMissing {Primero elige una cuenta en “Publicar en”.} destinationNotReviewed {Cambió un destino. Revísalo antes de colocar o publicar.} destinationReconnect {Primero reconecta la cuenta.} destinationAmbiguous {Hay varias cuentas en una red. Primero elige una en “Publicar en”.} other {Primero revisa a dónde van estas publicaciones.}}"
+    "proposalLockDestination": "{lock, select, destinationChecking {Revisando a dónde van estas publicaciones…} destinationMissing {Primero elige una cuenta en “Publicar en”.} destinationNotReviewed {Cambió un destino. Revísalo antes de colocar o publicar.} destinationReconnect {Primero reconecta la cuenta.} destinationAmbiguous {Hay varias cuentas en una red. Primero elige una en “Publicar en”.} other {Primero revisa a dónde van estas publicaciones.}}",
+    "proposalRestoreDraft": "Restaurar revisión {revision} como borrador"
   },
   "pt-BR": {
     "proposalEyebrow": "Proposta criativa",
@@ -218,11 +222,11 @@
     "proposalCostExpected": "Previsto {amount}",
     "proposalCostWorstCase": "Até {amount} se todas as novas tentativas rodarem",
     "proposalCostUnknown": "{count, plural, one {# custo não pode} other {# custos não podem}} ser informados antes de executar",
-    "proposalCostUnquoted": "Ainda sem preço. Executar fica bloqueado até haver um preço.",
-    "proposalCostExpired": "Este preço expirou. Salve uma revisão para obter um novo.",
+    "proposalCostUnquoted": "Atualize o preço para revisar o custo. Isso não executa o Canvas nem publica nada.",
+    "proposalCostExpired": "Este preço expirou. Atualize-o para revisar o custo antes de executar.",
     "proposalCostAssumptions": "O que o preço pressupõe",
     "proposalSlotsHeading": "Horários do calendário",
-    "proposalSlotsEmpty": "Ainda não há horários no calendário. O canvas pode rodar, mas para posicionar é preciso pelo menos um.",
+    "proposalSlotsEmpty": "Ainda não há horários no calendário. A execução só cria conteúdo. Nada será publicado.",
     "proposalSlotSource": "De {ref}",
     "proposalSlotAccount": "Conta {account}",
     "proposalSlotCaptionLabel": "Legenda do post no {platform} às {time}",
@@ -248,6 +252,7 @@
     "proposalLockNeedsPlace": "Posicione no calendário primeiro.",
     "proposalLockEnded": "Esta proposta está encerrada.",
     "proposalActionRun": "Executar",
+    "proposalRetryMissing": "As peças concluídas estão salvas. Este preço cobre apenas {count, plural, one {a peça pendente} other {as # peças pendentes}}.",
     "proposalActionPlace": "Posicionar",
     "proposalActionSchedule": "Agendar",
     "proposalActionPublish": "Publicar agora",
@@ -288,6 +293,7 @@
     "proposalSlotChangeAccountShort": "Trocar",
     "proposalSlotIssue": "{reason, select, checking {Verificando esta conta do {platform}…} missing {Ainda não há conta em “Publicar em” para {platform}. Escolha uma antes de posicionar.} ambiguous {{platform} tem várias contas. Escolha uma em “Publicar em” antes de posicionar.} reconnect {Reconecte esta conta do {platform} antes de posicionar.} changed {“Publicar em” para {platform} agora é {chosen}. Esta publicação ainda vai para a conta acima; troque uma das duas para continuar.} rechoose {Escolha de novo “Publicar em” para {platform} antes de posicionar.} gone {Esta conta do {platform} não está mais conectada. Escolha outra antes de posicionar.} other {Confira onde isto publica antes de posicionar.}}",
     "proposalDestinationCount": "{platform} {account} · {count, plural, one {# publicação} other {# publicações}}",
-    "proposalLockDestination": "{lock, select, destinationChecking {Verificando para onde vão estas publicações…} destinationMissing {Primeiro escolha uma conta em “Publicar em”.} destinationNotReviewed {Um destino mudou. Revise antes de posicionar ou publicar.} destinationReconnect {Primeiro reconecte a conta.} destinationAmbiguous {Há várias contas em uma rede. Primeiro escolha uma em “Publicar em”.} other {Primeiro confira para onde vão estas publicações.}}"
+    "proposalLockDestination": "{lock, select, destinationChecking {Verificando para onde vão estas publicações…} destinationMissing {Primeiro escolha uma conta em “Publicar em”.} destinationNotReviewed {Um destino mudou. Revise antes de posicionar ou publicar.} destinationReconnect {Primeiro reconecte a conta.} destinationAmbiguous {Há várias contas em uma rede. Primeiro escolha uma em “Publicar em”.} other {Primeiro confira para onde vão estas publicações.}}",
+    "proposalRestoreDraft": "Restaurar revisão {revision} como rascunho"
   }
 }

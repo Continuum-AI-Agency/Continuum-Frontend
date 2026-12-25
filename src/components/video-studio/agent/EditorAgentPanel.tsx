@@ -52,6 +52,7 @@ import { streamVideoEditorAgent } from '@/lib/api/videoEditorAgent.client';
 import { cn } from '@/lib/utils';
 import { hasFootage } from '../brief/briefGoals';
 import type { VideoStudioContext } from '../types';
+import { EditorReviewCard } from './EditorReviewCard';
 import { effectOptions } from './effectOptions';
 import {
   applyFrame,
@@ -123,7 +124,7 @@ function ToolChips({ tools }: { tools: ToolChip[] }) {
 }
 
 // The in-editor agent chat (right dock): a streaming turn per prompt whose edits are
-// committed revisions — the timeline refetches on every `project_revision` frame.
+// proposals. The timeline refetches after approval.
 export function EditorAgentPanel({
   studio,
   onRunningChange,
@@ -339,6 +340,20 @@ export function EditorAgentPanel({
                 <Message role="assistant">
                   <div className="flex flex-col gap-2 text-sm">
                     <ToolChips tools={turn.tools} />
+                    {turn.review && turn.status === 'done' ? (
+                      <EditorReviewCard
+                        key={turn.review.reviewId}
+                        review={turn.review}
+                        onApplied={() => {
+                          setTurns((all) =>
+                            all.map((item) =>
+                              item.id === turn.id ? { ...item, committed: true } : item,
+                            ),
+                          );
+                          return studio.refresh();
+                        }}
+                      />
+                    ) : null}
                     {turn.text ? (
                       <SafeMarkdown content={turn.text} isAnimating={turn.status === 'running'} />
                     ) : turn.status === 'running' ? (
@@ -362,7 +377,9 @@ export function EditorAgentPanel({
                         {turn.error}
                       </span>
                     ) : null}
-                    {turn === lastCommitted && turn.status !== 'running' ? (
+                    {turn === lastCommitted &&
+                    turn.status !== 'running' &&
+                    studio.project.revision === turn.baseRevision + 1 ? (
                       <Button
                         size="sm"
                         variant="outline"

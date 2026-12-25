@@ -7,6 +7,7 @@ import {
 } from '@continuum/contracts';
 import { ArrowRight, RefreshCw } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { AgentDelegatedCard } from '@/components/agents/AgentDelegatedCard';
@@ -26,6 +27,7 @@ import { AgentWorkingIndicator } from './AgentWorkingIndicator';
 import { presentAgentError } from './agentNotices';
 import { BulkPlanCard } from './BulkPlanCard';
 import { BulkRunPanel } from './BulkRunPanel';
+import { ClarificationChoices, clarificationQuestion } from './ClarificationChoices';
 import { ConceptPlan } from './ConceptPlan';
 import { CreativeContextCard } from './CreativeContextCard';
 import { DraftMediaProgressCard } from './DraftMediaCards';
@@ -50,9 +52,6 @@ import type {
 } from './types';
 import { useAssetMediaRecovery } from './useAssetMediaRecovery';
 import type { BulkRunRef } from './useOrganicAgentReducer';
-
-/** A reply written for the Live chat (marks, action lines) read as plain prose on this page. */
-const plainChatGrammar = (content: string): string => stripChatActions(stripProseMarks(content));
 
 // Wide children a markdown answer can legitimately contain — a code block, a data table —
 // scroll inside their own box. Anything else and the bubble either clips the answer or the
@@ -136,6 +135,8 @@ function cardKey(card: UiCard, index: number): string {
       return `trend_chart:${card.data.title || index}`;
     case 'media_strip':
       return `media_strip:${card.data.toolCallId}`;
+    case 'video_review':
+      return `video_review:${card.data.reviewId}`;
     case 'skill_proposal':
       return `skill_proposal:${card.data.proposalId}`;
     case 'aeo_snapshot':
@@ -178,6 +179,13 @@ export type OrganicMessageRowProps = {
   /** A turn is streaming somewhere in the session (disables retry/regenerate). */
   isStreaming: boolean;
   inputDisabled: boolean;
+  /**
+   * Sends a reply into this conversation. The panel passes it to the latest turn and to an
+   * earlier question the person already answered, so that answer can be changed.
+   */
+  onReply?: (reply: string) => Promise<void>;
+  /** The person's message right after this turn, when there is one: the answer to its question. */
+  previousAnswer?: string;
   pipeline: Record<string, PipelineCardState>;
   pipelineCardsByToolCallId: Map<string, PipelineCardState[]>;
   planItemStatus: Record<string, PlanItemStatus>;
@@ -220,6 +228,10 @@ export function rowRunState(
  * only the streaming row re-renders. Long threads stay cheap off-screen through the
  * `content-visibility: auto` every ChatMessage carries (MessageScrollerItem).
  */
+const EditorReviewCard = dynamic(() =>
+  import('@/components/video-studio/agent/EditorReviewCard').then((m) => m.EditorReviewCard),
+);
+
 export const OrganicMessageRow = memo(function OrganicMessageRow({
   msg,
   brandId,
@@ -228,6 +240,8 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
   autoRetryPending,
   isStreaming,
   inputDisabled,
+  onReply,
+  previousAnswer,
   pipeline,
   pipelineCardsByToolCallId,
   planItemStatus,
@@ -236,6 +250,20 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
   actions,
 }: OrganicMessageRowProps) {
   const uiText = useTranslations('organic');
+  const replyable = Boolean(onReply);
+  const clarification = useMemo(
+    () =>
+      replyable && !isStreamingRow && msg.role === 'assistant' && !msg.error && !msg.approvalReply
+        ? clarificationQuestion(msg.content)
+        : null,
+    [replyable, isStreamingRow, msg.role, msg.error, msg.approvalReply, msg.content],
+  );
+  const answered = Boolean(previousAnswer?.trim());
+  const canReply = replyable && !inputDisabled && !isStreaming;
+  // An unanswered question shows its choices only while a reply can be sent; an answered one
+  // keeps showing that answer, and offers the change once the conversation is free again.
+  const asking = clarification && (canReply || answered) ? clarification : null;
+  const answer = msg.role === 'assistant' ? stripChatActions(asking?.body ?? msg.content) : '';
   // Composer uploads persist a 1h signed URL with their asset id: a failed tile re-signs.
   const { recover: recoverAttachment, resolve } = useAssetMediaRecovery(brandId);
   const attachments = useMemo(
@@ -253,11 +281,16 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
       <ChatMessage id={msg.id} role={msg.role}>
         {/* Chrome's page translation swaps text nodes for its own; a reply still streaming
             would keep writing into the detached originals. Translated once it settles. */}
-        <div className="space-y-2" translate={isStreamingRow ? 'no' : undefined}>
+        <div
+          data-assistant-message={msg.role === 'assistant' && !isStreamingRow ? msg.id : undefined}
+          className="space-y-2"
+          translate={isStreamingRow ? 'no' : undefined}
+        >
           {msg.role === 'assistant' ? (
             msg.content ? (
               <SafeMarkdown
-                content={presentAgentMessage(plainChatGrammar(msg.content), uiText)}
+                variant="chat"
+                content={presentAgentMessage(answer, uiText)}
                 className={ASSISTANT_MARKDOWN_CLASS}
                 mode={isStreamingRow ? 'streaming' : 'static'}
                 isAnimating={isStreamingRow}
@@ -443,6 +476,9 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
                       />
                     );
                   }
+                  if (card.type === 'video_review') {
+                    return <EditorReviewCard key={cardKey(card, i)} review={card.data} />;
+                  }
                   if (card.type === 'skill_proposal') {
                     return (
                       <motion.div
@@ -514,11 +550,21 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
             </div>
           ) : null}
           {msg.role === 'assistant' && !msg.error && msg.content && !isStreamingRow ? (
-            <MessageActions
-              content={msg.content}
-              onRegenerate={msg.approvalReply ? undefined : () => actions.onRetryTurn(msg.id)}
-              disabled={isStreaming}
-            />
+            <>
+              {asking && onReply ? (
+                <ClarificationChoices
+                  clarification={asking}
+                  previousAnswer={previousAnswer}
+                  disabled={!canReply}
+                  onSend={onReply}
+                />
+              ) : null}
+              <MessageActions
+                content={stripProseMarks(stripChatActions(msg.content))}
+                onRegenerate={msg.approvalReply ? undefined : () => actions.onRetryTurn(msg.id)}
+                disabled={isStreaming}
+              />
+            </>
           ) : null}
         </div>
       </ChatMessage>

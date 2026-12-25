@@ -50,7 +50,7 @@ const AGENT_OPTIONS = [
 ];
 
 const SIDEBAR_BASE_CLASS =
-  '@container/agent-sidebar flex w-full shrink-0 flex-col border-b border-border/60 bg-background/60 backdrop-blur md:border-b-0 md:border-r';
+  '@container/agent-sidebar flex w-full shrink-0 flex-col border-b border-border/60 bg-background/60 backdrop-blur max-h-[clamp(3rem,100%_-_20rem,32%)] overflow-y-auto @min-[42rem]/organic-chat:max-h-none @min-[42rem]/organic-chat:border-b-0 @min-[42rem]/organic-chat:border-r';
 
 function formatSessionTime(value: string | null, locale: UiLocale, empty: string): string {
   if (!value) return empty;
@@ -108,7 +108,12 @@ export function OrganicSessionSidebar({
 
   if (isCollapsed && onToggleCollapsed) {
     return (
-      <aside className={cn(SIDEBAR_BASE_CLASS, 'md:w-14')}>
+      <aside
+        className={cn(
+          SIDEBAR_BASE_CLASS,
+          '@min-[42rem]/organic-chat:w-14 @max-[42rem]/organic-chat:[&>div]:flex-row',
+        )}
+      >
         <CollapsedConversationsRail
           onExpand={onToggleCollapsed}
           onNewSession={onNewSession}
@@ -122,7 +127,7 @@ export function OrganicSessionSidebar({
     <aside
       className={cn(
         SIDEBAR_BASE_CLASS,
-        'md:w-[var(--shell-secondary-w)] md:max-w-[22rem] md:min-w-[var(--shell-secondary-w-min)]',
+        '@min-[42rem]/organic-chat:w-[var(--shell-secondary-w)] @min-[42rem]/organic-chat:max-w-[22rem]',
       )}
     >
       <div className="flex items-center justify-between border-b border-border/60 px-3 py-2">
@@ -152,8 +157,8 @@ export function OrganicSessionSidebar({
           isSearching={search.isSearching}
         />
       ) : null}
-      <ScrollArea className="max-h-44 md:max-h-none md:flex-1 md:min-h-0">
-        <div className="flex gap-2 p-2 md:flex-col">
+      <ScrollArea className="shrink-0 @min-[42rem]/organic-chat:min-h-0 @min-[42rem]/organic-chat:flex-1">
+        <div className="flex flex-col gap-2 p-2">
           {isLoading && visibleSessions.length === 0 && !search.isActive ? (
             <p className="px-2 py-3 text-xs text-muted-foreground">
               {uiText('loading_conversations_1eec1df')}
@@ -186,7 +191,7 @@ export function OrganicSessionSidebar({
               <div
                 key={session.sessionId}
                 className={cn(
-                  'group/session relative flex min-w-[14rem] flex-col rounded-md border transition-colors md:min-w-0',
+                  'group/session relative flex min-w-0 flex-col rounded-md border transition-colors',
                   isActive
                     ? 'border-primary/70 bg-primary/10'
                     : 'border-border/60 bg-background/40 hover:border-border hover:bg-background/70',

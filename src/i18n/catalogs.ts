@@ -14,6 +14,7 @@ export const messageNamespaces = [
   'library',
   'forge',
   'studio',
+  'photo',
   'automations',
   'admin',
   'dashboard',
