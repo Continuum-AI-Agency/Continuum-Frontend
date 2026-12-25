@@ -14,6 +14,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useSwitchBrand } from '@/hooks/useSwitchBrand';
 import { getBrandMenuItemLabel } from '@/lib/brands/brand-switcher-utils';
+import { useBrandLogos } from '@/lib/brands/useBrandLogos.client';
 import { cn } from '@/lib/utils';
 
 /**
@@ -27,11 +28,12 @@ export function OnboardingBrandSwitcher({ currentBrandName }: { currentBrandName
     useActiveBrandContext();
   const switchBrand = useSwitchBrand();
   const [menuOpen, setMenuOpen] = React.useState(false);
+  const listedBrands = useBrandLogos(brandSummaries, menuOpen);
 
   // Shown whenever there is another brand to go to — the one being onboarded need not be listed.
   if (!brandSummaries.some((b) => b.id !== activeBrandId)) return null;
 
-  const activeBrand = brandSummaries.find((b) => b.id === activeBrandId);
+  const activeBrand = listedBrands.find((b) => b.id === activeBrandId);
   const activeBrandLabel = activeBrand
     ? getBrandMenuItemLabel(activeBrand)
     : currentBrandName?.trim() || tUi('m_26a9920e43');
@@ -77,7 +79,7 @@ export function OnboardingBrandSwitcher({ currentBrandName }: { currentBrandName
         </div>
 
         <ScrollArea className="max-h-[200px]">
-          {brandSummaries.map((brand) => {
+          {listedBrands.map((brand) => {
             const isActiveRow = brand.id === activeBrandId;
             const isRowSwitching = switchingToBrandId === brand.id;
             const label = getBrandMenuItemLabel(brand);

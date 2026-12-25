@@ -23,6 +23,7 @@ import {
   canAccessAutomations,
 } from '@/lib/automations/access';
 import { isAdminUser } from '@/lib/brands/brand-switcher-utils';
+import { useBrandLogos } from '@/lib/brands/useBrandLogos.client';
 import { getLocalStorageJSON, setLocalStorageJSON } from '@/lib/storage';
 import { brandStorageKeyRecentPages, migrateLegacyRecentPages } from '@/lib/storage-keys';
 import { useCommandPalette } from './CommandPaletteProvider';
@@ -64,6 +65,7 @@ export function CommandPalette({
   const { appearance, toggle } = useTheme();
   const { user, brandSummaries, activeBrandId, selectBrand, isSwitching, switchingToBrandId } =
     useActiveBrandContext();
+  const listedBrands = useBrandLogos(brandSummaries, open);
   const isAdmin = isAdminUser(user);
   const hasAutomationAccess = canAccessAutomations({
     isAdmin,
@@ -110,7 +112,7 @@ export function CommandPalette({
   const navigationItems = APP_NAVIGATION.filter(
     (item) => hasAutomationAccess || item.href !== '/automations',
   );
-  const switchableBrands = brandSummaries.filter((b) => b.id !== activeBrandId && !b.isPending);
+  const switchableBrands = listedBrands.filter((b) => b.id !== activeBrandId && !b.isPending);
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen} showCloseButton={false}>

@@ -3,8 +3,17 @@
 // (mirrors AdminUserList.test.tsx / OrganicWorkspaceTabs.test.tsx; the focused
 // agent-validate runner does not apply this preload, so run it in the batch).
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent } from '@testing-library/react';
-import { render } from '@/i18n/__tests__/render';
+import type { ReactElement, ReactNode } from 'react';
+import { render as renderWithI18n } from '@/i18n/__tests__/render';
+
+const render = (ui: ReactElement) =>
+  renderWithI18n(ui, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+    ),
+  });
 
 // Mutable route + navigation spy, controlled per test.
 let pathnameState = '/scale';
