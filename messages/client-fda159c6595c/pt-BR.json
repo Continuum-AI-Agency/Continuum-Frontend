@@ -323,6 +323,9 @@
   "navigation": {
     "search": "Buscar"
   },
+  "photo": {
+    "loading": "Carregando a foto"
+  },
   "settings": {
     "billingContractReason": "Marcas com contrato são cobradas conforme o acordo, sem cobrança por uso.",
     "billingIncludedCredits": "{count, number} créditos do Canvas incluídos por mês",

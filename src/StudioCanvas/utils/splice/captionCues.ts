@@ -260,6 +260,12 @@ export function findActiveCue(cues: CaptionCue[], outputTimeSec: number): Captio
   return findActiveCues(cues, outputTimeSec)[0] ?? null;
 }
 
-export function findActiveCues(cues: CaptionCue[], outputTimeSec: number): CaptionCue[] {
-  return cues.filter((cue) => outputTimeSec >= cue.startSec && outputTimeSec < cue.endSec);
+export function findActiveCues(
+  cues: CaptionCue[],
+  outputTimeSec: number,
+  /** How far before a cue's start a frame still counts as on it; see `tickGraceSec`. */
+  graceSec = 0,
+): CaptionCue[] {
+  const sec = outputTimeSec + graceSec;
+  return cues.filter((cue) => sec >= cue.startSec && sec < cue.endSec);
 }

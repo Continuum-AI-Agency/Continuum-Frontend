@@ -27,6 +27,7 @@ import {
   snapBounds,
   snapTargets,
 } from '../../utils/layers/layerSnap';
+import { hasLayerTone } from '../../utils/layers/layerTone';
 import {
   layerAtPoint,
   layerBounds,
@@ -39,6 +40,7 @@ import {
   unionBounds,
 } from '../../utils/layers/layerTransform';
 import { ShaderLayerImage } from './ShaderLayerImage';
+import { TonedLayerImage } from './TonedLayerImage';
 import { isTextEntryTarget } from './useLayerEditorKeymap';
 
 /**
@@ -781,8 +783,10 @@ export function LayerStage({
           {layers.map((layer) => {
             if (!layer.visible || !sources.has(layer.id)) return null;
             const drawn = sampledLayer(layer, motionTimeSec);
+            const LayerImage =
+              drawn.details || hasLayerTone(drawn) ? TonedLayerImage : ShaderLayerImage;
             return (
-              <ShaderLayerImage
+              <LayerImage
                 key={layer.id}
                 layer={drawn}
                 src={sources.get(layer.id) ?? ''}

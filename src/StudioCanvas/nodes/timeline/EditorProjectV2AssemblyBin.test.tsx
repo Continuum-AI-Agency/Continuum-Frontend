@@ -139,6 +139,6 @@ describe('Assembly media bin', () => {
 
   it('previews a deferred source shader on the durable project clip', () => {
     renderAssembly([], projectWithClip());
-    expect(screen.getByLabelText('GPU shader preview')).toBeDefined();
+    expect(screen.getByLabelText('Media effect preview').tagName).toBe('CANVAS');
   });
 });

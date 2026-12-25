@@ -30,6 +30,36 @@ const event: TimelinePreviewAudioEvent = {
 };
 
 describe('previewAudioSources', () => {
+  it('decodes only the current span at speed and clips a crossing buffer at the next window', () => {
+    const fast = { ...event, playbackRate: 2, sourceEndSec: 14 };
+    const plan = {
+      events: [
+        fast,
+        { ...event, id: 'later', sourceKey: 'later', outputStartSec: 7000, outputEndSec: 7006 },
+      ],
+      totalDurationSec: 7200,
+    };
+    const sources = previewAudioSources(plan, 5, 7);
+    expect(sources.size).toBe(1);
+    expect(sources.get(event.sourceKey)).toMatchObject({ startSec: 4, endSec: 8 });
+    const chunks = [{ buffer, timestampSec: 3, durationSec: 10 }];
+    const schedule = buildPreviewAudioSchedule({
+      plan,
+      decodedBySource: new Map([[event.sourceKey, { chunks }]]),
+      fromTimelineSec: 5,
+      untilTimelineSec: 7,
+      contextStartSec: 20,
+    });
+    expect(schedule).toHaveLength(1);
+    expect(schedule[0]).toMatchObject({ offsetSec: 1, sourceDurationSec: 4, whenSec: 20 });
+    expect(
+      volumeAutomation(
+        { ...fast, volumeKeyframes: [{ timeSec: 0, value: 1, interpolation: 'linear' }] },
+        5,
+        7,
+      ).at(-1)?.timelineSec,
+    ).toBe(7);
+  });
   it('decodes one span per source, covering every event that plays from it', () => {
     const split: TimelinePreviewAudioEvent = {
       ...event,

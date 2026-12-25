@@ -669,21 +669,25 @@ const assertCanonicalTransitionGeometry = (project: EditorProjectV2): void => {
     }
     incoming.set(transition.toClipId, transition);
   }
-  for (let index = 1; index < clips.length; index += 1) {
-    const previous = clips[index - 1];
+  for (let index = 0; index < clips.length; index += 1) {
     const clip = clips[index];
+    const previous = clips[index - 1];
     const transition = incoming.get(clip.id);
-    if (transition && transition.fromClipId !== previous.id) {
+    if (transition && transition.fromClipId !== previous?.id) {
       throw new EditorProjectConflictError(
         'Transition endpoints must be adjacent in timeline order.',
         'invalid_command',
       );
     }
+    if (!previous) continue;
+    incoming.delete(clip.id);
     const overlap =
       transition && EDITOR_OVERLAP_TRANSITION_TYPES.has(transition.transitionType)
         ? transition.durationSec
         : 0;
     const expectedStart = previous.timelineStartSec + previous.durationSec - overlap;
+    // Gaps are legal at ordinary cuts. Only joined clips need exact handles.
+    if (!transition && clip.timelineStartSec > expectedStart) continue;
     if (Math.abs(clip.timelineStartSec - expectedStart) > 0.001) {
       throw new EditorProjectConflictError(
         `Clip "${clip.id}" must start at ${expectedStart}s for canonical transition geometry.`,
@@ -691,20 +695,16 @@ const assertCanonicalTransitionGeometry = (project: EditorProjectV2): void => {
       );
     }
   }
-  for (const transition of project.transitions) {
-    if (!clips.some((clip) => clip.id === transition.toClipId)) {
-      throw new EditorProjectConflictError(
-        'Transitions cannot reference disabled or missing clips.',
-        'invalid_command',
-      );
-    }
-  }
-  const timelineEnd = clips.at(-1)
-    ? (clips.at(-1)?.timelineStartSec ?? 0) + (clips.at(-1)?.durationSec ?? 0)
-    : 0;
-  if (Math.abs(project.durationSec - timelineEnd) > 0.001) {
+  if (incoming.size > 0) {
     throw new EditorProjectConflictError(
-      `Project duration must match the canonical primary sequence duration ${timelineEnd}s.`,
+      'Transitions cannot reference disabled or missing clips.',
+      'invalid_command',
+    );
+  }
+  const timelineEnd = deriveTimelineDuration(project.tracks);
+  if (project.durationSec < timelineEnd - 0.001) {
+    throw new EditorProjectConflictError(
+      `Project duration must cover all tracks through ${timelineEnd}s.`,
       'invalid_command',
     );
   }
@@ -892,6 +892,87 @@ const applyTimelineCommand = (
             ),
           }) as typeof track,
       );
+    }
+    case 'switch_camera': {
+      const cameras = project.tracks
+        .filter((track) => track.kind === 'video' && track.enabled)
+        .sort((a, b) => a.order - b.order);
+      const { numerator, denominator } = project.frameRate;
+      const frame = Math.round((command.timeSec * numerator) / denominator);
+      const at = (frame * denominator) / numerator;
+      if (
+        cameras.length < 2 ||
+        cameras.length > 4 ||
+        !cameras.some((track) => track.id === command.trackId)
+      ) {
+        throw new EditorProjectConflictError(
+          'Choose one of two to four enabled cameras.',
+          'invalid_command',
+        );
+      }
+      // Keep the main picture under the cuts and its audio running without a splice.
+      const master = cameras[0];
+      const masterClips = master.clips.filter(
+        (clip) =>
+          clip.enabled &&
+          clip.timelineStartSec <= at &&
+          at < clip.timelineStartSec + clip.durationSec,
+      );
+      if (masterClips.length !== 1) {
+        throw new EditorProjectConflictError(
+          'Choose a point inside one master clip.',
+          'invalid_command',
+        );
+      }
+      let next = project;
+      for (const [index, camera] of cameras.slice(1).entries()) {
+        const track = requireEditableTrack(project, camera.id);
+        if (track.kind !== 'video')
+          throw new EditorProjectConflictError('Expected video.', 'invalid_command');
+        const covering = track.clips.filter(
+          (clip) => clip.timelineStartSec <= at && at < clip.timelineStartSec + clip.durationSec,
+        );
+        if (covering.length !== 1) {
+          throw new EditorProjectConflictError(
+            'All camera angles must cover the cut exactly once.',
+            'invalid_command',
+          );
+        }
+        const source = covering[0];
+        requireEditableClip(project, track.id, source.id);
+        if (
+          source.reverse ||
+          source.timeRemap?.length ||
+          source.parentClipId ||
+          source.parentMotionBinding
+        ) {
+          throw new EditorProjectConflictError(
+            'Use unparented, forward-playing camera angles.',
+            'invalid_command',
+          );
+        }
+        const enabled = track.id === command.trackId;
+        const offset = at - source.timelineStartSec;
+        const parts =
+          offset > 1e-6
+            ? splitClip(source, offset, `camera-${project.revision}-${frame}-${index}`)
+            : [source];
+        const clips = track.clips.flatMap((clip) =>
+          clip.id !== source.id
+            ? [clip]
+            : parts.map((part, i) => ({
+                ...part,
+                enabled: i === parts.length - 1 ? enabled : part.enabled,
+              })),
+        );
+        next = updateTrack(next, track.id, () => ({
+          ...track,
+          clips: clips as typeof track.clips,
+          muted: true,
+          solo: false,
+        }));
+      }
+      return next;
     }
     case 'split_clip': {
       requireEditableClip(project, command.trackId, command.clipId);
@@ -1194,29 +1275,52 @@ const applyTimelineCommand = (
       };
     }
     case 'precompose_clips': {
-      const selected: Array<{
-        trackId: string;
-        clip: Extract<EditorClip, { kind: 'overlay' | 'text' }>;
-      }> = [];
+      const removing = new Set(command.clipIds);
+      if (project.transitions.some((t) => removing.has(t.fromClipId) || removing.has(t.toClipId))) {
+        throw new EditorProjectConflictError(
+          'Remove transitions on these clips before nesting.',
+          'invalid_command',
+        );
+      }
+      const selected: EditorClip[] = [];
       for (const track of project.tracks) {
-        if (track.kind !== 'overlay' && track.kind !== 'text') continue;
         for (const clip of track.clips) {
-          if (!command.clipIds.includes(clip.id)) continue;
-          if (clip.kind !== 'overlay' && clip.kind !== 'text') {
+          const included = removing.has(clip.id);
+          if (clip.parentClipId && removing.has(clip.parentClipId) !== included) {
             throw new EditorProjectConflictError(
-              'Only overlay and text clips can be precomposed.',
+              'Select the parent and its children together.',
               'invalid_command',
             );
           }
-          if (clip.locked) {
-            throw new EditorProjectConflictError(`Clip "${clip.id}" is locked.`, 'invalid_command');
+          if (!included) continue;
+          requireEditableClip(project, track.id, clip.id);
+          if (clip.kind === 'nested_sequence' || clip.kind === 'effect') {
+            throw new EditorProjectConflictError(
+              'Groups and effect tracks cannot be nested.',
+              'invalid_command',
+            );
           }
-          selected.push({ trackId: track.id, clip });
+          if (clip.kind === 'caption' && project.exportSettings.captionMode !== 'burn_in') {
+            throw new EditorProjectConflictError(
+              'Only burn-in captions can be nested.',
+              'invalid_command',
+            );
+          }
+          if (
+            (clip.kind === 'video' || clip.kind === 'audio') &&
+            (clip.reverse || clip.timeRemap?.length)
+          ) {
+            throw new EditorProjectConflictError(
+              'Nested media must play forward at constant speed.',
+              'invalid_command',
+            );
+          }
+          selected.push(clip);
         }
       }
       if (selected.length !== command.clipIds.length) {
         throw new EditorProjectConflictError(
-          'Every precomposed clip must be an unlocked overlay or text clip.',
+          'Select distinct clips on this timeline.',
           'invalid_command',
         );
       }
@@ -1236,57 +1340,26 @@ const applyTimelineCommand = (
           'invalid_command',
         );
       }
-      const startSec = Math.min(...selected.map((entry) => entry.clip.timelineStartSec));
-      const endSec = Math.max(
-        ...selected.map((entry) => entry.clip.timelineStartSec + entry.clip.durationSec),
-      );
+      const startSec = Math.min(...selected.map((clip) => clip.timelineStartSec));
+      const endSec = Math.max(...selected.map((clip) => clip.timelineStartSec + clip.durationSec));
       const durationSec = Math.max(0.1, endSec - startSec);
-      const overlayClips = selected.flatMap(({ clip }) =>
-        clip.kind === 'overlay'
-          ? [{ ...clip, timelineStartSec: clip.timelineStartSec - startSec }]
-          : [],
-      );
-      const textClips = selected.flatMap(({ clip }) =>
-        clip.kind === 'text'
-          ? [{ ...clip, timelineStartSec: clip.timelineStartSec - startSec }]
-          : [],
-      );
-      const nestedTracks: EditorProjectV2['nestedSequences'][number]['tracks'] = [];
-      if (overlayClips.length) {
-        nestedTracks.push({
-          id: `${command.nestedSequenceId}:overlays`,
-          name: 'Overlays',
-          order: 0,
-          enabled: true,
-          locked: false,
-          muted: false,
-          solo: false,
-          kind: 'overlay',
-          clips: overlayClips,
-        });
-      }
-      if (textClips.length) {
-        nestedTracks.push({
-          id: `${command.nestedSequenceId}:text`,
-          name: 'Text',
-          order: nestedTracks.length,
-          enabled: true,
-          locked: false,
-          muted: false,
-          solo: false,
-          kind: 'text',
-          clips: textClips,
-        });
-      }
-      const removing = new Set(command.clipIds);
-      let tracks = project.tracks.map((track) =>
-        track.kind === 'overlay' || track.kind === 'text'
-          ? ({
-              ...track,
-              clips: track.clips.filter((clip) => !removing.has(clip.id)),
-            } as typeof track)
-          : track,
-      );
+      const primary = project.tracks
+        .filter((track) => track.kind === 'video' && track.enabled)
+        .sort((a, b) => a.order - b.order)[0];
+      const nestedTracks: EditorProjectV2['tracks'] = [];
+      let tracks = project.tracks.map((track) => {
+        const clips = track.clips
+          .filter((clip) => removing.has(clip.id))
+          .map((clip) => ({ ...clip, timelineStartSec: clip.timelineStartSec - startSec }));
+        if (!clips.length) return track;
+        // A camera moved without its master must not become a second audio source.
+        const muted = track.muted || (track.kind === 'video' && track !== primary);
+        nestedTracks.push({ ...track, muted, clips } as typeof track);
+        return {
+          ...track,
+          clips: track.clips.filter((clip) => !removing.has(clip.id)),
+        } as typeof track;
+      });
       const instanceTrack = tracks.find((track) => track.id === command.instanceTrackId);
       const instanceClip = {
         id: command.instanceClipId,

@@ -1537,3 +1537,30 @@ describe('a turn that ends with nothing to show', () => {
     );
   });
 });
+
+describe('a turn shown before the canvas is saved', () => {
+  const earlier = { id: 'old', role: 'user' as const, content: 'before' };
+  const shown = panelReducer(
+    { ...initialPanelState(), messages: [earlier] },
+    { type: 'SUBMIT_USER_MESSAGE', content: 'make three posts', messageId: 'user-1' },
+  );
+
+  it('takes back the message and the empty reply when the save fails', () => {
+    const after = panelReducer(shown, { type: 'WITHDRAW_USER_MESSAGE', messageId: 'user-1' });
+    expect(after.messages).toEqual([earlier]);
+    expect(after.streamingMessageId).toBeNull();
+  });
+
+  it('touches nothing once the reader has moved to another conversation', () => {
+    const elsewhere = panelReducer(shown, { type: 'SESSION_SWITCH', sessionId: 'b', messages: [] });
+    expect(panelReducer(elsewhere, { type: 'WITHDRAW_USER_MESSAGE', messageId: 'user-1' })).toBe(elsewhere);
+  });
+
+  it('stops saying it is queued as soon as its run starts', () => {
+    const queued = panelReducer(shown, { type: 'STREAM_QUEUED', aheadOf: 1 });
+    expect(queued.queuedAheadOf).toBe(1);
+    const started = panelReducer(queued, { type: 'ADOPT_USER_MESSAGE_ID', clientId: 'user-1', serverId: '101' });
+    expect(started.queuedAheadOf).toBeNull();
+    expect(panelReducer(queued, { type: 'STREAM_DELTA', delta: 'Hi' }).queuedAheadOf).toBeNull();
+  });
+});

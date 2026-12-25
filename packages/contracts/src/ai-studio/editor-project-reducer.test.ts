@@ -191,6 +191,58 @@ const videoClip = (input: {
   keyframes: [],
 });
 
+test('multicam switches preserve the master, source offsets and earlier cuts', () => {
+  const empty = createEditorProjectV2({
+    projectId: 'interview',
+    title: 'Concert',
+    width: 1920,
+    height: 1080,
+  });
+  const initial = applyEditorCommandBatch(
+    empty,
+    commandBatch(
+      empty,
+      ['a', 'b', 'c', 'd'].map((id, order) => ({
+        commandType: 'add_track' as const,
+        track: {
+          id,
+          name: id,
+          kind: 'video',
+          order,
+          clips: [videoClip({ id, timelineStartSec: 0, durationSec: 8, sourceInSec: order })],
+        },
+      })),
+    ),
+  );
+  function cut(project: typeof initial, trackId: string, timeSec: number) {
+    const draft = { commandType: 'switch_camera' as const, trackId, timeSec };
+    return applyEditorCommandBatch(project, command(project, draft));
+  }
+  const wide = cut(initial, 'a', 0);
+  const close = cut(wide, 'c', 2.001);
+  const back = cut(close, 'a', 5);
+  expect(back.tracks[0]).toEqual(initial.tracks[0]);
+  expect(
+    back.tracks[2]?.clips.map((clip) => [
+      clip.timelineStartSec,
+      clip.durationSec,
+      clip.enabled,
+      clip.kind === 'video' && clip.sourceInSec,
+    ]),
+  ).toEqual([
+    [0, 2, false, 2],
+    [2, 3, true, 4],
+    [5, 3, false, 7],
+  ]);
+  expect(back.durationSec).toBe(8);
+  expect(back.tracks.slice(1).every((t) => t.muted)).toBe(true);
+  expect(() => cut(back, 'missing', 2)).toThrow();
+  expect(() => cut(back, 'd', 8)).toThrow();
+  const locked = { ...wide, tracks: wide.tracks.map((t) => ({ ...t, locked: t.id === 'c' })) };
+  expect(() => cut(locked, 'c', 1)).toThrow('locked');
+  expect(wide.tracks[2]?.clips).toHaveLength(1);
+});
+
 const projectWithTimeline = (
   options: { trackLocked?: boolean; clipLocked?: boolean; playbackRate?: number } = {},
 ) => {
@@ -1010,6 +1062,47 @@ describe('editor project reducer', () => {
     );
     expect(transitioned.durationSec).toBe(7.5);
 
+    const withGap = applyEditorCommandBatch(
+      transitioned,
+      command(transitioned, {
+        commandType: 'upsert_clip',
+        trackId: 'video-main',
+        clip: videoClip({ id: 'after-gap', timelineStartSec: 9, durationSec: 1 }),
+      }),
+    );
+    expect(withGap.durationSec).toBe(10);
+    expect(withGap.transitions).toEqual(transitioned.transitions);
+
+    const withTail = applyEditorCommandBatch(
+      transitioned,
+      command(transitioned, {
+        commandType: 'add_track',
+        track: {
+          ...transitioned.tracks[0]!,
+          kind: 'video',
+          order: 1,
+          id: 'inset',
+          clips: [videoClip({ id: 'inset-video', timelineStartSec: 6, durationSec: 6 })],
+        },
+      }),
+    );
+    expect(withTail.durationSec).toBe(12);
+    expect(() =>
+      applyEditorCommandBatch(
+        withTail,
+        command(withTail, { commandType: 'set_project_metadata', durationSec: 7.5 }),
+      ),
+    ).toThrow('Project duration');
+    expect(() =>
+      applyEditorCommandBatch(
+        transitioned,
+        command(transitioned, {
+          commandType: 'upsert_transition',
+          transition: { ...transition, fromClipId: 'right', toClipId: 'left' },
+        }),
+      ),
+    ).toThrow('adjacent');
+
     expect(() =>
       applyEditorCommandBatch(
         transitioned,
@@ -1096,6 +1189,66 @@ describe('editor project reducer', () => {
       command(next, { commandType: 'remove_marker', markerId: 'beat-1' }),
     );
     expect(removed.markers).toEqual([]);
+  });
+
+  test('precompose keeps source clocks, media lanes and locks intact', () => {
+    const locked = projectWithTimeline({ trackLocked: true });
+    const group = {
+      commandType: 'precompose_clips' as const,
+      clipIds: ['clip-right'],
+      nestedSequenceId: 'sequence-interview',
+      instanceClipId: 'interview',
+      instanceTrackId: 'groups',
+      name: 'Interview',
+    };
+    expect(() => applyEditorCommandBatch(locked, command(locked, group))).toThrow('locked');
+    const joined = projectWithTimeline();
+    expect(() => applyEditorCommandBatch(joined, command(joined, group))).toThrow(/transition/i);
+    const project = applyEditorCommandBatch(
+      locked,
+      commandBatch(locked, [
+        { commandType: 'set_track_state', trackId: 'video-main', locked: false },
+        {
+          commandType: 'add_track',
+          track: {
+            id: 'dialogue',
+            name: 'Dialogue',
+            order: 1,
+            enabled: true,
+            muted: false,
+            locked: false,
+            solo: false,
+            kind: 'audio',
+            clips: [
+              {
+                id: 'voice',
+                kind: 'audio',
+                timelineStartSec: 5,
+                durationSec: 2,
+                sourceInSec: 7,
+                volume: 0.8,
+                source: { sourceType: 'library_asset', assetId: 'voice', renditionId: 'voice-v1' },
+              },
+            ],
+          },
+        },
+      ]),
+    );
+    const result = applyEditorCommandBatch(
+      project,
+      command(project, { ...group, clipIds: ['clip-right', 'voice'] }),
+    );
+    expect(result.tracks[0]?.clips.map((c) => c.id)).toEqual(['clip-left']);
+    expect(result.tracks[1]?.clips).toEqual([]);
+    expect(result.tracks[2]?.clips[0]).toMatchObject({
+      timelineStartSec: 4,
+      durationSec: 4,
+      audioEnabled: true,
+    });
+    expect(result.nestedSequences[0]?.tracks).toMatchObject([
+      { kind: 'video', clips: [{ id: 'clip-right', timelineStartSec: 0 }] },
+      { kind: 'audio', clips: [{ id: 'voice', timelineStartSec: 1, sourceInSec: 7, volume: 0.8 }] },
+    ]);
   });
 
   test('precompose_clips moves overlay clips into a nested sequence and leaves one instance', () => {

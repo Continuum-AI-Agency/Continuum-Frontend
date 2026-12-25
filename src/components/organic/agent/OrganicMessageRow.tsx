@@ -7,6 +7,7 @@ import {
 } from '@continuum/contracts';
 import { ArrowRight, RefreshCw } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { AgentDelegatedCard } from '@/components/agents/AgentDelegatedCard';
@@ -134,6 +135,8 @@ function cardKey(card: UiCard, index: number): string {
       return `trend_chart:${card.data.title || index}`;
     case 'media_strip':
       return `media_strip:${card.data.toolCallId}`;
+    case 'video_review':
+      return `video_review:${card.data.reviewId}`;
     case 'skill_proposal':
       return `skill_proposal:${card.data.proposalId}`;
     case 'aeo_snapshot':
@@ -225,6 +228,10 @@ export function rowRunState(
  * only the streaming row re-renders. Long threads stay cheap off-screen through the
  * `content-visibility: auto` every ChatMessage carries (MessageScrollerItem).
  */
+const EditorReviewCard = dynamic(() =>
+  import('@/components/video-studio/agent/EditorReviewCard').then((m) => m.EditorReviewCard),
+);
+
 export const OrganicMessageRow = memo(function OrganicMessageRow({
   msg,
   brandId,
@@ -468,6 +475,9 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
                         onOpenDraft={openPlannerDraft}
                       />
                     );
+                  }
+                  if (card.type === 'video_review') {
+                    return <EditorReviewCard key={cardKey(card, i)} review={card.data} />;
                   }
                   if (card.type === 'skill_proposal') {
                     return (

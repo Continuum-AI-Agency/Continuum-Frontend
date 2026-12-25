@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import {
   createEditorProjectV2,
   editorProjectV2Schema,
@@ -1590,5 +1590,277 @@ describe('a two-line hook_title in the export plan', () => {
     expect(heights[0]).not.toBeCloseTo(heights[1] ?? 0, 3);
     // Before the second line's delay only the first is live.
     expect(findActiveCues(plan.captionCues, 0.1).map((cue) => cue.id)).toEqual(['hook']);
+  });
+});
+
+describe('gaps, tails and refusals in the render plan', () => {
+  const painted: string[] = [];
+  const hadCanvas = 'OffscreenCanvas' in globalThis;
+  let fetched: string[] = [];
+  beforeEach(() => {
+    painted.length = 0;
+    fetched = [];
+    globalThis.fetch = (async (url: string | URL | Request) => {
+      fetched.push(String(url));
+      return new Response(new Blob(['media'], { type: 'video/mp4' }), { status: 200 });
+    }) as typeof fetch;
+    if (hadCanvas) return;
+    Object.assign(globalThis, {
+      OffscreenCanvas: class {
+        getContext() {
+          return {
+            set fillStyle(value: string) {
+              painted.push(value);
+            },
+            fillRect() {},
+          };
+        }
+        async convertToBlob() {
+          return new Blob(['png'], { type: 'image/png' });
+        }
+      },
+    });
+  });
+  afterEach(() => {
+    if (!hadCanvas) Reflect.deleteProperty(globalThis, 'OffscreenCanvas');
+  });
+
+  type Shot = { id: string; timelineStartSec: number; durationSec: number } & Record<
+    string,
+    unknown
+  >;
+  const shot = (
+    id: string,
+    timelineStartSec: number,
+    durationSec: number,
+    over: Record<string, unknown> = {},
+  ): Shot => ({
+    id,
+    kind: 'video',
+    timelineStartSec,
+    durationSec,
+    source: { sourceType: 'library_asset', assetId: 'asset', renditionId: 'v1' },
+    ...over,
+  });
+  const join = (fromClipId: string, toClipId: string, over: Record<string, unknown> = {}) => ({
+    id: `${fromClipId}-${toClipId}`,
+    trackId: 'main',
+    fromClipId,
+    toClipId,
+    transitionType: 'crossfade',
+    durationSec: 0.5,
+    ...over,
+  });
+  const lane = (id: string, order: number, clips: unknown[], kind = 'video') => ({
+    id,
+    name: id,
+    order,
+    kind,
+    clips,
+  });
+  const planOf = (input: {
+    main: Shot[];
+    durationSec: number;
+    transitions?: unknown[];
+    lanes?: unknown[];
+  }) => {
+    const created = createEditorProjectV2({
+      projectId: '00000000-0000-4000-8000-000000000888',
+      title: 'Gaps',
+      width: 1080,
+      height: 1920,
+      now: '2026-12-23T12:00:00.000Z',
+    });
+    const project = editorProjectV2Schema.parse({
+      ...created,
+      durationSec: input.durationSec,
+      tracks: [lane('main', 0, input.main), ...(input.lanes ?? [])],
+      transitions: input.transitions ?? [],
+    });
+    return buildTimelineEditorRenderPlan({
+      project,
+      jobInputs: project.tracks.flatMap((track) =>
+        track.clips.map((clip) => ({
+          sourceId: clip.id,
+          sourceAssetId: 'asset',
+          sourceRevision: 'v1',
+          storage: { bucket: 'media-library', path: 'brand/interview.mp4' },
+        })),
+      ),
+      signedUrls: new Map([
+        ['media-library\nbrand/interview.mp4', 'https://signed.example/interview.mp4'],
+      ]),
+      signal: new AbortController().signal,
+    });
+  };
+  const layout = (plan: Awaited<ReturnType<typeof planOf>>) =>
+    plan.items.map((item) => [item.itemId, item.kind, item.startSec, item.durationSec]);
+  const refuses = async (input: Parameters<typeof planOf>[0], message: string) => {
+    await expect(planOf(input)).rejects.toThrow(message);
+    expect(fetched).toEqual([]);
+  };
+
+  it('keeps every clip at its authored start with the canvas in the gaps', async () => {
+    const plan = await planOf({
+      main: [shot('a', 1, 2), shot('b', 3, 1), shot('c', 5.5, 2)],
+      durationSec: 9,
+    });
+    expect(layout(plan)).toEqual([
+      ['canvas-background:a', 'image', 0, 1],
+      ['a', 'video', 1, 2],
+      ['b', 'video', 3, 1],
+      ['canvas-background:c', 'image', 4, 1.5],
+      ['c', 'video', 5.5, 2],
+      ['canvas-background', 'image', 7.5, 1.5],
+    ]);
+    // One swatch serves every gap.
+    expect(painted).toHaveLength(1);
+  });
+
+  it('renders the canvas for the whole of an edit with nothing on the main track', async () => {
+    const plan = await planOf({ main: [], durationSec: 3 });
+    expect(layout(plan)).toEqual([['canvas-background', 'image', 0, 3]]);
+  });
+
+  it('leaves the hole a disabled clip makes', async () => {
+    const plan = await planOf({
+      main: [shot('a', 0, 2), shot('off', 2, 2, { enabled: false }), shot('c', 4, 1)],
+      durationSec: 5,
+    });
+    expect(layout(plan)).toEqual([
+      ['a', 'video', 0, 2],
+      ['canvas-background:c', 'image', 2, 2],
+      ['c', 'video', 4, 1],
+    ]);
+  });
+
+  it('keeps a crossfade beside a gap elsewhere', async () => {
+    const plan = await planOf({
+      main: [shot('a', 0, 2), shot('b', 1.5, 2), shot('c', 5, 1)],
+      durationSec: 6,
+      transitions: [join('a', 'b')],
+    });
+    expect(layout(plan)).toEqual([
+      ['a', 'video', 0, 2],
+      ['b', 'video', 1.5, 2],
+      ['canvas-background:c', 'image', 3.5, 1.5],
+      ['c', 'video', 5, 1],
+    ]);
+    expect(plan.items[1].transition).toEqual({ type: 'crossDissolve', durationSec: 0.5 });
+    expect(plan.items[3].transition).toBeUndefined();
+  });
+
+  it('refuses an overlap no transition explains', async () => {
+    await refuses(
+      { main: [shot('a', 0, 2), shot('b', 1.5, 2)], durationSec: 3.5 },
+      'Primary clip "b" starts at 1.5s; the canonical sequence requires 2s.',
+    );
+  });
+
+  it('refuses a transition stretched over a gap', async () => {
+    await refuses(
+      {
+        main: [shot('a', 0, 2), shot('b', 3, 2)],
+        durationSec: 5,
+        transitions: [join('a', 'b')],
+      },
+      'the canonical sequence requires 1.5s',
+    );
+  });
+
+  it('refuses a transition between clips that are not neighbours', async () => {
+    await refuses(
+      {
+        main: [shot('a', 0, 2), shot('b', 2, 2), shot('c', 4, 2)],
+        durationSec: 6,
+        transitions: [join('a', 'c')],
+      },
+      'Transition "a-c" joins "a" and "c", which are not neighbours on the main track.',
+    );
+  });
+
+  it('refuses a clip shorter than its two transitions', async () => {
+    await refuses(
+      {
+        main: [shot('a', 0, 2), shot('b', 1.5, 0.8), shot('c', 1.8, 2)],
+        durationSec: 3.8,
+        transitions: [join('a', 'b'), join('b', 'c')],
+      },
+      'Clip "b" is 0.8s long, shorter than its transitions (0.5s in, 0.5s out).',
+    );
+  });
+
+  it('refuses a transition above the main track', async () => {
+    await refuses(
+      {
+        main: [shot('a', 0, 4)],
+        lanes: [lane('above', 1, [shot('x', 0, 2), shot('y', 1.5, 2)])],
+        durationSec: 4,
+        transitions: [join('x', 'y', { trackId: 'above' })],
+      },
+      'Transition "x-y" is on a track above the main video track',
+    );
+  });
+
+  const effect = (effectType: string, effectId: string, enabled = true) => ({
+    id: `fx-${effectId}`,
+    effectType,
+    effectId,
+    enabled,
+  });
+
+  it('names an effect the export would silently leave out', async () => {
+    for (const unsupported of [
+      effect('stabilize', 'steady'),
+      effect('beauty', 'smooth-skin'),
+      effect('custom', 'hologram'),
+    ])
+      await refuses(
+        { main: [shot('a', 0, 2, { effects: [unsupported] })], durationSec: 2 },
+        `Clip "a" has effects this export cannot render: ${unsupported.effectId}.`,
+      );
+  });
+
+  it('still exports disabled effects and every look the renderer draws', async () => {
+    const plan = await planOf({
+      main: [
+        shot('a', 0, 2, {
+          effects: [
+            effect('stabilize', 'steady', false),
+            effect('custom', 'vignette'),
+            effect('color_adjustment', 'manual'),
+            effect('background_removal', 'green'),
+          ],
+        }),
+      ],
+      durationSec: 2,
+    });
+    expect(plan.items).toHaveLength(1);
+  });
+
+  it('refuses an effect track instead of exporting without it', async () => {
+    await refuses(
+      {
+        main: [shot('a', 0, 2)],
+        lanes: [
+          lane(
+            'fx',
+            1,
+            [
+              {
+                id: 'glow',
+                kind: 'effect',
+                timelineStartSec: 0,
+                durationSec: 1,
+                effect: effect('video_filter', 'vivid'),
+              },
+            ],
+            'effect',
+          ),
+        ],
+        durationSec: 2,
+      },
+      'Effect track "fx": effect tracks are not supported yet.',
+    );
   });
 });

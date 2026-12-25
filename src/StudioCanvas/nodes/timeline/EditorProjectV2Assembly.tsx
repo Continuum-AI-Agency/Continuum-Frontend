@@ -626,7 +626,9 @@ export function EditorProjectV2Assembly({
                     track.clips.some(
                       (clip) =>
                         clip.id === selectedMotionClipId &&
-                        (clip.kind === 'overlay' || clip.kind === 'text'),
+                        !track.locked &&
+                        !clip.locked &&
+                        (clip.kind === 'overlay' || clip.kind === 'text' || clip.kind === 'video'),
                     ),
                   )
                 }
