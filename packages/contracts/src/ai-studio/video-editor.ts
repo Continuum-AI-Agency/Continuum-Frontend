@@ -227,6 +227,16 @@ export const videoEditorCompactTrackSchema = z
   })
   .strict();
 
+/** A generation's price before it runs, as the meter will bill it. */
+const generationCostSchema = z
+  .object({
+    expected_usd: z.number().nonnegative(),
+    expected_credits: z.number().int().nonnegative(),
+    /** What could not be priced; a maxUsd cap refuses while any remain. */
+    unpriced: z.array(z.string()),
+  })
+  .strict();
+
 export const videoEditorPoolAssetSchema = z
   .object({
     assetId: z.string(),
@@ -238,6 +248,30 @@ export const videoEditorPoolAssetSchema = z
     height: z.number().int().positive().optional(),
     thumbnailUrl: z.string().optional(),
     origin: z.enum(['graph', 'project', 'generated']),
+  })
+  .strict();
+
+const generationStatusSchema = z
+  .object({
+    jobId: z.string(),
+    state: jobStateSchema,
+    asset: videoEditorPoolAssetSchema.optional(),
+    /** sha256 of the generated file, when the Library recorded one. */
+    sha256: z.string().optional(),
+    clipId: z.string().optional(),
+    commit: videoEditorCommitSchema.optional(),
+    error: z.string().optional(),
+    /** A failed generation a retry may fix (a timeout, an outage), not one that fails the same way. */
+    retryable: z.boolean().optional(),
+    /** What the generation was billed; a failed generation is never billed. */
+    charged: z
+      .object({
+        credits: z.number().int().nonnegative(),
+        billed_usd: z.number().nonnegative(),
+        generations: z.number().int().nonnegative(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type VideoEditorPoolAsset = z.infer<typeof videoEditorPoolAssetSchema>;
@@ -1011,7 +1045,11 @@ export const VIDEO_EDITOR_OPS = {
         progress: z.number().min(0).max(1).optional(),
         assetId: z.string().optional(),
         downloadUrl: z.string().optional(),
+        /** sha256 of the exported file, when the Library recorded one. */
+        sha256: z.string().optional(),
         error: z.string().optional(),
+        /** A failed export a retry may fix (a timeout, an outage), not one that fails the same way. */
+        retryable: z.boolean().optional(),
       })
       .strict(),
   },
@@ -1062,7 +1100,15 @@ export const VIDEO_EDITOR_OPS = {
         duck: z.boolean().default(true),
       })
       .strict(),
-    output: z.object({ jobId: z.string(), state: jobStateSchema }).strict(),
+    output: z
+      .object({
+        jobId: z.string(),
+        state: jobStateSchema,
+        /** The job an idempotent retry already started, returned instead of a new one. */
+        replayed: z.boolean().optional(),
+        cost: generationCostSchema.optional(),
+      })
+      .strict(),
   },
   generate_status: {
     group: 'sources',
@@ -1072,16 +1118,7 @@ export const VIDEO_EDITOR_OPS = {
     description:
       'Progress of a generation; when completed, the new asset and the clip it was placed as.',
     input: z.object({ ...projectRef, jobId: z.string() }).strict(),
-    output: z
-      .object({
-        jobId: z.string(),
-        state: jobStateSchema,
-        asset: videoEditorPoolAssetSchema.optional(),
-        clipId: z.string().optional(),
-        commit: videoEditorCommitSchema.optional(),
-        error: z.string().optional(),
-      })
-      .strict(),
+    output: generationStatusSchema,
   },
 } as const satisfies Record<string, OpSpec>;
 
