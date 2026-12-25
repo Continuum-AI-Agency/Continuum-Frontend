@@ -10,6 +10,7 @@ import React, {
   useTransition,
 } from 'react';
 import type { BrandPermission, BrandSummary } from '@/components/DashboardLayoutShell';
+import { confirmForgeExit } from '@/components/forge/useForgeExitGuard';
 import { type ToastOptions, useToastContext } from '@/components/ui/ToastProvider';
 import { useSession } from '@/hooks/useSession';
 import type { AuthIdentity } from '@/lib/auth/identity';
@@ -129,24 +130,27 @@ export function ActiveBrandProvider({
       if (nextBrandId === current) return;
       if (!known.some((brand) => brand.id === nextBrandId && !brand.isPending)) return;
 
-      setSelectedBrandId(nextBrandId);
-      const evt = { prevBrandId: current, nextBrandId, reason: 'cross-tab-sync' as const };
-      try {
-        storeRegistry.teardown(current, evt);
-      } catch {
-        /* swallowed by registry handlers */
-      }
-      try {
-        purgeAllForBrand(current);
-      } catch {
-        /* never block sync */
-      }
-      try {
-        storeRegistry.purge(current);
-      } catch {
-        /* swallowed by registry handlers */
-      }
-      r.refresh();
+      void confirmForgeExit().then((allowed) => {
+        if (!allowed) return;
+        setSelectedBrandId(nextBrandId);
+        const evt = { prevBrandId: current, nextBrandId, reason: 'cross-tab-sync' as const };
+        try {
+          storeRegistry.teardown(current, evt);
+        } catch {
+          /* swallowed by registry handlers */
+        }
+        try {
+          purgeAllForBrand(current);
+        } catch {
+          /* never block sync */
+        }
+        try {
+          storeRegistry.purge(current);
+        } catch {
+          /* swallowed by registry handlers */
+        }
+        r.refresh();
+      });
     };
     return () => {
       channelRef.current = null;
@@ -161,60 +165,72 @@ export function ActiveBrandProvider({
         switchRequestRef.current = requestId;
         setSwitchingToBrandId(brandId);
 
-        startTransition(async () => {
-          const {
-            activeBrandId: currentActive,
-            selectedBrandId: previous,
-            router: r,
-            showToast: st,
-          } = stateRef.current;
-          setSelectedBrandId(brandId);
-          try {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(
-                new CustomEvent('brand:switching', {
-                  detail: { prevBrandId: currentActive, nextBrandId: brandId },
-                }),
-              );
-            }
-            const switched = await switchBrand({
-              targetBrandId: brandId,
+        void confirmForgeExit().then((allowed) => {
+          if (switchRequestRef.current !== requestId) {
+            resolve({ switched: false, prevBrandId: stateRef.current.selectedBrandId });
+            return;
+          }
+          if (!allowed) {
+            setSwitchingToBrandId(null);
+            resolve({ switched: false, prevBrandId: stateRef.current.selectedBrandId });
+            return;
+          }
+
+          startTransition(async () => {
+            const {
               activeBrandId: currentActive,
-              refresh: () => r.refresh(),
-            });
+              selectedBrandId: previous,
+              router: r,
+              showToast: st,
+            } = stateRef.current;
+            setSelectedBrandId(brandId);
+            try {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(
+                  new CustomEvent('brand:switching', {
+                    detail: { prevBrandId: currentActive, nextBrandId: brandId },
+                  }),
+                );
+              }
+              const switched = await switchBrand({
+                targetBrandId: brandId,
+                activeBrandId: currentActive,
+                refresh: () => r.refresh(),
+              });
 
-            // A newer switch started — discard this result
-            if (switchRequestRef.current !== requestId) {
-              resolve({ switched: false, prevBrandId: previous });
+              // A newer switch started — discard this result
+              if (switchRequestRef.current !== requestId) {
+                resolve({ switched: false, prevBrandId: previous });
+                return;
+              }
+
+              if (!switched) {
+                setSelectedBrandId(previous);
+              } else {
+                try {
+                  channelRef.current?.postMessage({ type: 'brand-switched', brandId });
+                } catch {
+                  /* cross-tab notify is best-effort */
+                }
+              }
+              resolve({ switched, prevBrandId: previous });
               return;
-            }
-
-            if (!switched) {
-              setSelectedBrandId(previous);
-            } else {
-              try {
-                channelRef.current?.postMessage({ type: 'brand-switched', brandId });
-              } catch {
-                /* cross-tab notify is best-effort */
+            } catch (error) {
+              if (switchRequestRef.current === requestId) {
+                setSelectedBrandId(previous);
+                st({
+                  title: 'Switch failed',
+                  description: error instanceof Error ? error.message : 'Unable to switch brand.',
+                  variant: 'error',
+                });
+              }
+              resolve({ switched: false, prevBrandId: previous });
+            } finally {
+              if (switchRequestRef.current === requestId) {
+                setSwitchingToBrandId(null);
               }
             }
-            resolve({ switched, prevBrandId: previous });
-            return;
-          } catch (error) {
-            if (switchRequestRef.current === requestId) {
-              setSelectedBrandId(previous);
-              st({
-                title: 'Switch failed',
-                description: error instanceof Error ? error.message : 'Unable to switch brand.',
-                variant: 'error',
-              });
-            }
-            resolve({ switched: false, prevBrandId: previous });
-          } finally {
-            if (switchRequestRef.current === requestId) {
-              setSwitchingToBrandId(null);
-            }
-          }
+          });
         });
       }),
     [],

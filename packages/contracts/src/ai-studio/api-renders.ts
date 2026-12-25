@@ -1278,7 +1278,7 @@ export type ApiRenderCreateJobRequest = z.infer<typeof apiRenderCreateJobRequest
 export const apiRenderOutputSchema = z
   .object({
     id: z.string().min(1),
-    kind: z.enum(['image', 'video']),
+    kind: z.enum(['image', 'video', 'file']),
     fileName: z.string().min(1),
     mimeType: z.string().min(1),
     url: z.string().url(),
@@ -1390,6 +1390,8 @@ export const apiRenderJobSchema = z
      * Null for a job whose input was not recorded.
      */
     renderInput: apiRenderVariableMapSchema.nullable().default(null),
+    /** Explicit per-render consent to let the worker substitute missing fonts. */
+    acceptMissingFonts: z.boolean().optional(),
 
     /** Which environment this job was prepared against — the binding frozen into its token. */
     environment: z.string().nullable().default(null),

@@ -60,6 +60,8 @@ export * from './start-timecode';
 export * from './template-forge-lineage';
 export * from './template-forge-run';
 export * from './template-layer-edits';
+export * from './template-authoring';
+export * from './template-authoring-preparation';
 export * from './template-name';
 export * from './template-rebind';
 export * from './template-source';
@@ -73,3 +75,21 @@ export * from './unsplash';
 export * from './versions';
 export * from './workspace-template';
 export * from './zip-directory';
+export * from './template-authoring-writer';
+export * from './template-authoring-shape';
+export * from './template-authoring-artwork';
+export * from './template-authoring-group';
+export * from './template-authoring-group-transform';
+export * from './template-authoring-artboard';
+export * from './template-authoring-mask';
+export * from './template-authoring-timing';
+export * from './template-authoring-keyframes';
+
+export * from './template-authoring-dependency-relink';
+
+export * from './template-authoring-created-motion';
+
+export * from './template-package-fonts';
+
+export * from './presentation';
+export * from './forge-web-component';

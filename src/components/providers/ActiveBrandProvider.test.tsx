@@ -26,9 +26,12 @@ mock.module('@/components/ui/ToastProvider', () => ({
 
 // ─── Imports ──────────────────────────────────────────────────────────────────
 
-import { beforeEach, describe, expect, it } from 'bun:test';
-import { act, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
+import type { LayerDraftState } from '@/components/forge/layerDraft';
+import { useForgeExitGuard } from '@/components/forge/useForgeExitGuard';
+import type { SelectBrandResult } from './ActiveBrandProvider';
 import { ActiveBrandProvider, useActiveBrandContext } from './ActiveBrandProvider';
 
 // Inline to avoid importing DashboardLayoutShell, which has a circular import
@@ -57,7 +60,7 @@ const summaries: BrandSummary[] = [brandA, brandB];
 function TestConsumer({
   onSelectBrand,
 }: {
-  onSelectBrand?: (fn: (id: string) => Promise<void>) => void;
+  onSelectBrand?: (fn: (id: string) => Promise<SelectBrandResult>) => void;
 } = {}) {
   const { activeBrandId, selectBrand } = useActiveBrandContext();
 
@@ -68,12 +71,31 @@ function TestConsumer({
   return <span>{`active:${activeBrandId}`}</span>;
 }
 
+function GuardDraft() {
+  const guard = useForgeExitGuard();
+  const draft: LayerDraftState = {
+    dirty: true,
+    busy: false,
+    saveLabel: 'Save as a new variant',
+    save: async () => false,
+    discard: () => guard.onDraftChange(null),
+  };
+  return (
+    <>
+      <button type="button" onClick={() => guard.onDraftChange(draft)}>
+        Make Forge dirty
+      </button>
+      {guard.dialog}
+    </>
+  );
+}
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 type ProviderProps = { activeBrandId?: string; brandSummaries?: BrandSummary[] };
 
 function renderProvider(props: ProviderProps = {}) {
-  let selectBrandFn: (id: string) => Promise<void>;
+  let selectBrandFn: (id: string) => Promise<SelectBrandResult>;
 
   const utils = render(
     <ActiveBrandProvider
@@ -106,6 +128,10 @@ function readActiveBrand(container: HTMLElement): string {
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 describe('ActiveBrandProvider', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
   beforeEach(() => {
     mockSwitchActionThrows = false;
     mockSessionUser = null;
@@ -120,6 +146,35 @@ describe('ActiveBrandProvider', () => {
     const { container, selectBrand } = renderProvider({ activeBrandId: 'brand-a' });
     await selectBrand('brand-b');
     expect(readActiveBrand(container)).toBe('brand-b');
+  });
+
+  it('keeps the selected brand unchanged until the Forge guard allows a local switch', async () => {
+    let selectBrandFn: ((id: string) => Promise<SelectBrandResult>) | undefined;
+    const { container } = render(
+      <ActiveBrandProvider activeBrandId="brand-a" brandSummaries={summaries} user={null}>
+        <TestConsumer
+          onSelectBrand={(fn) => {
+            selectBrandFn = fn;
+          }}
+        />
+        <GuardDraft />
+      </ActiveBrandProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Make Forge dirty' }));
+    let switching!: Promise<SelectBrandResult>;
+    await act(async () => {
+      switching = selectBrandFn!('brand-b');
+      await Promise.resolve();
+    });
+    await screen.findByRole('alertdialog');
+    expect(readActiveBrand(container)).toBe('brand-a');
+    fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
+    let result: SelectBrandResult | undefined;
+    await act(async () => {
+      result = await switching;
+    });
+    expect(readActiveBrand(container)).toBe('brand-a');
+    expect(result).toEqual({ switched: false, prevBrandId: 'brand-a' });
   });
 
   it('reverts activeBrandId when the server action throws', async () => {
@@ -233,6 +288,27 @@ describe('ActiveBrandProvider', () => {
     });
     otherTab.close();
 
+    expect(readActiveBrand(container)).toBe('brand-a');
+  });
+
+  it('keeps the current brand when a cross-tab switch is declined in Forge', async () => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const { container } = render(
+      <ActiveBrandProvider activeBrandId="brand-a" brandSummaries={summaries} user={null}>
+        <TestConsumer />
+        <GuardDraft />
+      </ActiveBrandProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Make Forge dirty' }));
+    const otherTab = new BroadcastChannel('continuum:brand');
+    await act(async () => {
+      otherTab.postMessage({ type: 'brand-switched', brandId: 'brand-b' });
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(await screen.findByRole('alertdialog')).toBeTruthy();
+    expect(readActiveBrand(container)).toBe('brand-a');
+    fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
+    otherTab.close();
     expect(readActiveBrand(container)).toBe('brand-a');
   });
 });

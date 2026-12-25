@@ -120,6 +120,7 @@ export function TemplateGallery({
   onFiles,
   onFonts,
   onRejected,
+  onPresentationCreated,
 }: {
   brandId: string;
   brandName?: string;
@@ -135,6 +136,7 @@ export function TemplateGallery({
   onFiles: (files: File[]) => void;
   onFonts: (files: File[]) => Promise<void>;
   onRejected: (files: File[]) => void;
+  onPresentationCreated?: (assetId: string) => Promise<void>;
 }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -290,7 +292,7 @@ export function TemplateGallery({
       >
         {filter === 'shared' ? null : (
           <li className="min-w-0">
-            <ForgeProjectDrop onFiles={onFiles} onFonts={onFonts} onRejected={onRejected} />
+            <ForgeProjectDrop brandId={brandId} onPresentationCreated={onPresentationCreated} onFiles={onFiles} onFonts={onFonts} onRejected={onRejected} />
           </li>
         )}
         {visible.map((item) => (

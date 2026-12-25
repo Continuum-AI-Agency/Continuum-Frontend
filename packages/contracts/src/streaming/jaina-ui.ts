@@ -12,6 +12,7 @@
 
 import type { UIMessage } from 'ai';
 import type { AgentMentionMetadata } from './agent-references';
+import type { JainaHyperframeSet } from '../optimization/jaina-hyperframe';
 
 /** Metadata the Backend attaches to an assistant message. */
 export type JainaUIMessageMetadata = {
@@ -97,6 +98,8 @@ export type JainaUIDataTypes = {
    * screen draws. Canonical shape: `jainaOptimizerCardSchema` in ../optimization.
    */
   'jaina-optimizer-card': Record<string, unknown>;
+  /** Durable optimizer HyperFrame documents; consumers sign the stored bucket/path on read. */
+  'jaina-optimizer-hyperframe': JainaHyperframeSet;
 };
 
 /** Jaina's tools are discovered at run time, so they cross the wire as DYNAMIC tool parts. */
@@ -126,4 +129,5 @@ export const JAINA_UI_DATA_PART = {
   plan: 'data-jaina-plan',
   notice: 'data-jaina-notice',
   optimizerCard: 'data-jaina-optimizer-card',
+  optimizerHyperframe: 'data-jaina-optimizer-hyperframe',
 } as const satisfies Record<string, JainaUIDataPartType>;

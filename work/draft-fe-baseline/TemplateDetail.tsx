@@ -1,0 +1,1772 @@
+'use client';
+
+import {
+  type ApiRenderJob,
+  type FontInventoryRow,
+  publicationCompsOfParse,
+  readableLayerName,
+  type TemplateFontCandidatesResponse,
+  type TemplateFontPushResponse,
+  type TemplateFontReadiness,
+  type TemplateSourceSummary,
+  templateNameProblem,
+  UNTITLED_TEMPLATE_NAME,
+} from '@continuum/contracts';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  CalendarClock,
+  CircleDot,
+  History,
+  Layers,
+  Loader2,
+  Play,
+  RectangleHorizontal,
+  RefreshCw,
+  Rocket,
+  Send,
+  TestTube2,
+  Trash2,
+  Type,
+  Variable,
+  Wrench,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DraftWithAiButton } from '@/components/forge/AiVariationsDialog';
+import { type CheckRow, CheckTable, type CheckTick, TickBar } from '@/components/forge/CheckTable';
+import { FactList } from '@/components/forge/FactList';
+import {
+  type FontSubstitutionChoice,
+  FontSubstitutions,
+} from '@/components/forge/FontSubstitutions';
+import { ForgeRunProgress } from '@/components/forge/ForgeRunProgress';
+import { FormatPreview, previewFormats } from '@/components/forge/FormatPreview';
+import type { LayerDraftChange } from '@/components/forge/layerDraft';
+import { CommentCount, OpenInLibrary, useLibraryState } from '@/components/forge/libraryState';
+import { MappingQuestions } from '@/components/forge/MappingQuestions';
+import { OutputSettingsPanel } from '@/components/forge/OutputSettingsPanel';
+import { FORGE_STALE_MS, forgeQueryKeys } from '@/components/forge/queryKeys';
+import { RatioGlyph } from '@/components/forge/RatioGlyph';
+import type { ForgeRenderIntent } from '@/components/forge/RenderRequestsGrid';
+import { SourceRebindPanel } from '@/components/forge/SourceRebindPanel';
+import { TemplateActivity, templateEventsKey } from '@/components/forge/TemplateActivity';
+import { TemplateLayerEditor } from '@/components/forge/TemplateLayerEditor';
+import { TemplateMappingReviewPanel } from '@/components/forge/TemplateMappingReview';
+import { TemplateRenders } from '@/components/forge/TemplateRenders';
+import {
+  TEXT_REPAIR_FONT_MIME,
+  TemplateTextRepairCanvas,
+  type TextMove,
+  textMoveKey,
+} from '@/components/forge/TemplateTextRepairCanvas';
+import { useForgeRun } from '@/components/forge/useForgeRun';
+import { VariableEditor } from '@/components/forge/VariableEditor';
+import { VariantsPanel } from '@/components/forge/VariantsPanel';
+import { Pill } from '@/components/kibo-ui/pill';
+import { Panel } from '@/components/shared/Panel';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { toast } from '@/components/ui/toast-imperative';
+import { Video } from '@/components/ui/video';
+import {
+  advanceTemplateForgeBundle,
+  advanceTemplateForgeRun,
+  confirmTemplateRebind,
+  editableTemplateFonts,
+  type ForgeLadderAction,
+  fetchTemplateFontCandidates,
+  fetchTemplateFonts,
+  fetchTemplateForgeBundle,
+  fetchTemplateMappingReview,
+  fetchTemplateVariables,
+  healTemplateFonts,
+  previewTemplateRebind,
+  pushTemplateFonts,
+  repairTemplateText,
+  saveTemplateVariables,
+  sendTemplateToForge,
+  setTemplateFontAlias,
+  type TemplateSlotEdit,
+  type TemplateVariable,
+  uploadTemplateFontFiles,
+} from '@/lib/library/templateSources';
+import { uploadNewAssetVersion } from '@/lib/library/versions';
+import { formatRelativeTime } from '@/lib/time/relativeTime';
+import { apiRendersApi } from '@/StudioCanvas/nodes/api-render/apiRendersApi';
+import {
+  InlineRename,
+  sourceDisplayName,
+  TemplateStatusPill,
+  templateStatus,
+} from './TemplateCard';
+import {
+  TemplateMorph,
+  TemplateWireframe,
+  useLatestRenderFrame,
+  wireframeFrames,
+} from './TemplateWireframe';
+import { templateChecks } from './templateChecks';
+
+// One template, opened, read like a deployment: its picture beside the facts, then the checks it
+// has been through — each saying what it looks at and what it found, with the step to take on the
+// row that needs it — then everything you edit, one tab each. Technical identifiers live only in
+// the Details tab.
+
+/**
+ * Which rungs are reachable from where the run is standing.
+ *
+ * The forge advances itself to `draft_ready` and then stops, because everything past that point
+ * writes into a live workspace or spends a render. Those are a person's to take, which is why
+ * they are buttons and not a pipeline.
+ */
+function ladderFor(state: string | undefined): Array<{
+  action: ForgeLadderAction;
+  label: string;
+  Icon: typeof Send;
+  hint: string;
+}> {
+  switch (state) {
+    case 'draft_ready':
+      return [
+        {
+          action: 'smoke',
+          label: 'Test render',
+          Icon: TestTube2,
+          hint: 'Renders one watermarked frame to prove the wiring binds.',
+        },
+      ];
+    case 'review_ready':
+      return [
+        {
+          action: 'promote',
+          label: 'Publish',
+          Icon: Rocket,
+          hint: 'Publishes the template and grants this brand permission to render it.',
+        },
+      ];
+    // The stop every from-scratch build reaches: the table and the graph are built and the media
+    // variables have no picture yet. Nothing is broken, so the button says what to do next.
+    case 'needs_input':
+      return [
+        {
+          action: 'resume',
+          label: 'Build again',
+          Icon: RefreshCw,
+          hint: 'Re-runs the checks with what the variables say now.',
+        },
+      ];
+    case 'failed':
+      return [
+        {
+          action: 'resume',
+          label: 'Retry',
+          Icon: RefreshCw,
+          hint: 'Re-enters the run at the last state it can safely resume from.',
+        },
+      ];
+    default:
+      return [];
+  }
+}
+
+/**
+ * A starting point for the build name, or blank. The forge names a render table after it and
+ * refuses a name that does not fit, so a prefilled name it would refuse is worse than an empty
+ * field — the refusal would only arrive at submit.
+ */
+function buildNameSuggestion(source: TemplateSourceSummary): string {
+  const suggestion = sourceDisplayName(source);
+  return suggestion === UNTITLED_TEMPLATE_NAME || templateNameProblem(suggestion) ? '' : suggestion;
+}
+
+const formatDate = (value: string | null) =>
+  value ? new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '—';
+
+const JOB_TICK: Record<ApiRenderJob['status'], CheckTick> = {
+  finished: 'pass',
+  failed: 'fail',
+  submitting: 'todo',
+  queued: 'todo',
+  rendering: 'todo',
+};
+
+export function TemplateDetail({
+  brandId,
+  source,
+  onBack,
+  onRename,
+  onRemove,
+  onOpenRender,
+  onChanged,
+  onOpenVariant,
+  revisionFile,
+  onRevisionTaken,
+  onDraftChange,
+}: {
+  brandId: string;
+  source: TemplateSourceSummary;
+  onBack: () => void;
+  onRename: (title: string) => void;
+  onRemove?: () => void;
+  onOpenRender?: (intent: ForgeRenderIntent) => void;
+  /** Re-read the template list after something here changed what a card shows. */
+  onChanged: () => Promise<void>;
+  onOpenVariant?: (assetId: string) => void;
+  /** A dropped file to upload as this template's next source revision: opens on that tab. */
+  revisionFile?: File;
+  onRevisionTaken?: () => void;
+  onDraftChange?: LayerDraftChange;
+}) {
+  const { assetId, templateKey } = source;
+  const queryClient = useQueryClient();
+  const variablesKey = useMemo(
+    () => forgeQueryKeys.templateVariables(brandId, assetId, source.versionId),
+    [assetId, brandId, source.versionId],
+  );
+  const fontsKey = useMemo(
+    () => forgeQueryKeys.templateFonts(brandId, assetId, source.versionId),
+    [assetId, brandId, source.versionId],
+  );
+  const name = sourceDisplayName(source);
+  const { run, pushed, refresh: refreshRun } = useForgeRun(brandId, assetId);
+  const multiDelivery = publicationCompsOfParse(source.parse).length > 1;
+  const bundleKey = ['template-forge-bundle', brandId, assetId, source.versionId];
+  const { data: bundle, refetch: refreshBundle } = useQuery({
+    queryKey: bundleKey,
+    queryFn: () => fetchTemplateForgeBundle(brandId, assetId),
+    enabled: Boolean(source.forgeRunId && multiDelivery),
+    refetchInterval: (query) =>
+      query.state.data?.activation?.state === 'published' ? false : 5000,
+    retry: false,
+  });
+  const [bundleBusy, setBundleBusy] = useState<string | null>(null);
+  // The formats the file delivers — its parse's comps, else its ratio labels — and the one on screen.
+  const formats = useMemo(
+    () => previewFormats({ parse: source.parse, ratios: source.ratios }),
+    [source.parse, source.ratios],
+  );
+  const [formatId, setFormatId] = useState<string | undefined>(undefined);
+  const [editingText, setEditingText] = useState(false);
+  const [textMoves, setTextMoves] = useState<Record<string, TextMove>>({});
+  const [selectedTextKey, setSelectedTextKey] = useState<string | null>(null);
+  const [savedTextRepair, setSavedTextRepair] = useState<{
+    versionId: string;
+    error: string;
+  } | null>(null);
+  const [savedMediaRepair, setSavedMediaRepair] = useState<string | null>(null);
+  const [savingText, setSavingText] = useState(false);
+  // Read once: the dropped file is handed off moments after mount, and the tab must not follow it.
+  const [tab, setTab] = useState(revisionFile ? 'source' : 'variables');
+  const missingFootage = source.parse?.missingFootage ?? [];
+  // Open on a format that has something to show. A parse can list a precomp as a format (KAMAY's
+  // "Gradient Background 1" came first), and landing on its empty frame reads as a broken preview.
+  const boxedRatios = useMemo(
+    () =>
+      new Set(
+        wireframeFrames(source.parse)
+          .filter((frame) => frame.boxes.length > 0)
+          .map((frame) => frame.ratio),
+      ),
+    [source.parse],
+  );
+  const format =
+    formats.find((entry) => entry.id === formatId) ??
+    formats.find((entry) => entry.ratio && boxedRatios.has(entry.ratio)) ??
+    formats[0];
+  const rendered = useLatestRenderFrame(brandId, templateKey, formats, format?.id);
+  const { data: editableFonts = [] } = useQuery<FontInventoryRow[]>({
+    queryKey: ['template-editable-fonts', brandId],
+    queryFn: () => editableTemplateFonts(brandId),
+    enabled: editingText,
+  });
+  const textFrame =
+    wireframeFrames(source.parse).find((frame) => frame.comp === format?.comp?.name) ??
+    wireframeFrames(source.parse).find((frame) => frame.ratio === format?.ratio);
+  const editableTextBoxes =
+    textFrame?.boxes.filter((box) => box.kind === 'text' && box.instance) ?? [];
+  const selectedTextBox =
+    editableTextBoxes.find((box) => textMoveKey(box.instance!) === selectedTextKey) ??
+    editableTextBoxes[0];
+  const applyTextFont = (font: string) => {
+    const instance = selectedTextBox?.instance;
+    if (!instance) return;
+    const key = textMoveKey(instance);
+    setSelectedTextKey(key);
+    setTextMoves((previous) => {
+      const current = previous[key];
+      return {
+        ...previous,
+        [key]: {
+          compId: instance.compId,
+          layerId: instance.layerId,
+          dx: current?.dx ?? 0,
+          dy: current?.dy ?? 0,
+          dw: current?.dw ?? 0,
+          dh: current?.dh ?? 0,
+          ...(font ? { font } : {}),
+        },
+      };
+    });
+  };
+  const saveTextMoves = async () => {
+    const moves = Object.values(textMoves).filter(
+      (move) => move.dx !== 0 || move.dy !== 0 || move.dw || move.dh || move.font,
+    );
+    if (!moves.length || savingText) return;
+    setSavingText(true);
+    let uploaded = false;
+    let applied = false;
+    let savedVersionId = '';
+    try {
+      const repaired = await repairTemplateText(assetId, {
+        brandId,
+        expectedVersionId: source.versionId,
+        moves,
+      });
+      const bytes = Uint8Array.from(atob(repaired.inlineBase64), (char) => char.charCodeAt(0));
+      const file = new File([bytes], repaired.filename, {
+        type: repaired.filename.toLowerCase().endsWith('.zip')
+          ? 'application/zip'
+          : 'application/octet-stream',
+      });
+      const registered = await uploadNewAssetVersion({
+        brandId,
+        assetId,
+        baseVersionId: source.versionId,
+        file,
+        note: `Repaired ${moves.length} text layer${moves.length === 1 ? '' : 's'} in Forge`,
+      });
+      if (!registered.versionId) throw new Error('The Library did not return the repaired version');
+      uploaded = true;
+      savedVersionId = registered.versionId;
+      const inspected = await previewTemplateRebind({
+        brandId,
+        assetId,
+        versionId: registered.versionId,
+        expectedVersionId: source.versionId,
+      });
+      if (inspected.requiresReview || inspected.slots.some((slot) => slot.status === 'missing')) {
+        throw new Error('The new AEP needs a source revision review before it can be used.');
+      }
+      await confirmTemplateRebind({
+        brandId,
+        assetId,
+        versionId: registered.versionId,
+        expectedVersionId: source.versionId,
+        expectedChecksum: inspected.checksum,
+        acceptMissing: false,
+      });
+      applied = true;
+      setTextMoves({});
+      setEditingText(false);
+      setSavedTextRepair(null);
+      await onChanged();
+      toast.success(
+        'Text layout saved to a new AEP version. Build and test render it before publishing.',
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not save text layout';
+      if (applied) {
+        toast.error(`Text repair is applied, but the view did not refresh: ${message}`);
+      } else if (uploaded) {
+        setSavedTextRepair({ versionId: savedVersionId, error: message });
+        setEditingText(false);
+        setTextMoves({});
+        setTab('source');
+      } else {
+        toast.error(message);
+      }
+    } finally {
+      setSavingText(false);
+    }
+  };
+  const [variables, setVariables] = useState<TemplateVariable[]>([]);
+  const [savedDefaults, setSavedDefaults] = useState<Record<string, unknown>>({});
+  const [savedBindings, setSavedBindings] = useState<Record<string, TemplateSlotEdit['binding']>>(
+    {},
+  );
+  const [parseState, setParseState] = useState<string>(source.parseState);
+  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState<ForgeLadderAction | 'submit' | null>(null);
+  // THE BUILD NAME IS ASKED FOR, never inferred: the forge derives this template's render table
+  // from it (`tpl_<slug(name)>_root`, 40 characters, never truncated). The display name above is
+  // separate and can change any time; this one cannot.
+  const [templateName, setTemplateName] = useState(() => buildNameSuggestion(source));
+  const [fontReadiness, setFontReadiness] = useState<TemplateFontReadiness | null>(null);
+  const [fontCandidates, setFontCandidates] = useState<TemplateFontCandidatesResponse | null>(null);
+  const [fontCheckFailed, setFontCheckFailed] = useState(false);
+  const [fontPlan, setFontPlan] = useState<Extract<
+    TemplateFontPushResponse,
+    { fired: false }
+  > | null>(null);
+  const [fontResult, setFontResult] = useState<Extract<
+    TemplateFontPushResponse,
+    { fired: true }
+  > | null>(null);
+  const [fontBusy, setFontBusy] = useState(false);
+  const [fixing, setFixing] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
+  const [parseSlow, setParseSlow] = useState(false);
+  const activityTrigger = useRef<HTMLButtonElement>(null);
+  const fontInput = useRef<HTMLInputElement>(null);
+
+  const loadVariables = useCallback(async () => {
+    try {
+      const result = await queryClient.fetchQuery({
+        queryKey: variablesKey,
+        queryFn: () => fetchTemplateVariables(brandId, assetId),
+        staleTime: FORGE_STALE_MS.lists,
+      });
+      setVariables(result.variables);
+      setParseState(result.parseState);
+      // Saved defaults live on the edits, not on the variables — without this they never reappear.
+      setSavedDefaults(
+        Object.fromEntries(result.edits.map((edit) => [edit.slotKey, edit.defaultValue ?? null])),
+      );
+      setSavedBindings(
+        Object.fromEntries(result.edits.map((edit) => [edit.slotKey, edit.binding ?? null])),
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not read the variables');
+    }
+  }, [assetId, brandId, queryClient, variablesKey]);
+
+  useEffect(() => {
+    void loadVariables();
+  }, [loadVariables]);
+
+  const loadFonts = useCallback(
+    async (isCurrent: () => boolean = () => true) => {
+      setFontReadiness(null);
+      setFontCheckFailed(false);
+      try {
+        const readiness = await queryClient.fetchQuery({
+          queryKey: fontsKey,
+          queryFn: () => fetchTemplateFonts(brandId, assetId),
+          staleTime: FORGE_STALE_MS.lists,
+        });
+        if (isCurrent()) setFontReadiness(readiness);
+      } catch {
+        if (isCurrent()) setFontCheckFailed(true);
+      }
+    },
+    [assetId, brandId, fontsKey, queryClient],
+  );
+
+  // What we hold that could stand in for what is missing. Loaded alongside readiness rather than
+  // on demand, so the way forward is already on screen when the check goes red — a fix behind a
+  // button nobody presses is a fix nobody has.
+  const loadFontCandidates = useCallback(
+    async (isCurrent: () => boolean = () => true) => {
+      try {
+        const answer = await fetchTemplateFontCandidates(brandId, assetId);
+        if (isCurrent()) setFontCandidates(answer);
+      } catch {
+        // Silent: the substitution panel is the extra way out, never the reason the check fails.
+        if (isCurrent()) setFontCandidates(null);
+      }
+    },
+    [assetId, brandId],
+  );
+
+  useEffect(() => {
+    let current = true;
+    void loadFonts(() => current);
+    void loadFontCandidates(() => current);
+    return () => {
+      current = false;
+    };
+  }, [loadFontCandidates, loadFonts, source.parseState, source.updatedAt, source.versionId]);
+
+  const refreshEvents = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: templateEventsKey(brandId, assetId) }),
+    [assetId, brandId, queryClient],
+  );
+  const reloadFonts = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: fontsKey, exact: true });
+    await loadFonts();
+    await loadFontCandidates();
+  }, [fontsKey, loadFontCandidates, loadFonts, queryClient]);
+
+  // Nothing pushes a finished parse to this page, so one opened in the seconds between upload and
+  // parse said "Not opened yet" until reloaded while the build card moved on without it. Ask again
+  // while it is pending, for two minutes at most — past that the Activity log says why.
+  useEffect(() => {
+    if (parseState !== 'pending') return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      if (tries > 40) {
+        clearInterval(timer);
+        setParseSlow(true);
+        return;
+      }
+      void queryClient
+        .invalidateQueries({ queryKey: variablesKey, exact: true })
+        .then(loadVariables);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [loadVariables, parseState, queryClient, variablesKey]);
+
+  // The parse landed while this page was open: re-read everything that was read against the
+  // pending row. Once, whatever `onChanged`'s identity does between renders.
+  const openedPending = useRef(source.parseState === 'pending');
+  useEffect(() => {
+    if (!openedPending.current || parseState === 'pending') return;
+    openedPending.current = false;
+    void Promise.all([reloadFonts(), onChanged(), refreshEvents()]);
+  }, [onChanged, parseState, refreshEvents, reloadFonts]);
+
+  useEffect(() => {
+    if (run?.state) void refreshEvents();
+  }, [refreshEvents, run?.state]);
+
+  const onSave = async (edits: TemplateSlotEdit[]) => {
+    setSaving(true);
+    try {
+      await saveTemplateVariables(brandId, assetId, edits);
+      await queryClient.invalidateQueries({ queryKey: variablesKey, exact: true });
+      await queryClient.invalidateQueries({ queryKey: forgeQueryKeys.contracts(brandId) });
+      await loadVariables();
+      toast.success('Saved');
+      return true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not save');
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onSubmit = async () => {
+    const problem = templateNameProblem(templateName);
+    if (problem) {
+      toast.error(`Template name: ${problem}`);
+      return;
+    }
+    setBusy('submit');
+    try {
+      // No workspace argument: a build always goes to the brand's own space in the shared
+      // sub-app. Which one that is, is our deployment topology, not a question for the person
+      // naming a template.
+      await sendTemplateToForge(brandId, assetId, templateName.trim());
+      await Promise.all([onChanged(), refreshRun(), refreshBundle()]);
+      toast.success('Sent to the forge');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not start the run');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const onAdvance = async (action: ForgeLadderAction) => {
+    setBusy(action);
+    try {
+      await advanceTemplateForgeRun(brandId, assetId, action);
+      await Promise.all([refreshRun(), onChanged()]);
+      if (templateKey)
+        await queryClient.invalidateQueries({
+          queryKey: forgeQueryKeys.contract(brandId, null, templateKey),
+        });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : `Could not ${action}`);
+    } finally {
+      setBusy(null);
+      void refreshEvents();
+    }
+  };
+
+  const onBundleAdvance = async (
+    action: 'smoke' | 'promotion-plan' | 'approve' | 'resume',
+    options: { confirmation?: string; runId?: string } = {},
+  ) => {
+    setBundleBusy(action);
+    try {
+      await advanceTemplateForgeBundle(brandId, assetId, action, options);
+      await Promise.all([refreshBundle(), onChanged()]);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : `Could not ${action}`);
+    } finally {
+      setBundleBusy(null);
+    }
+  };
+
+  const heldFamilies =
+    fontReadiness?.fonts.filter((font) => font.held).map((font) => font.family) ?? [];
+
+  const reviewFontInstall = async () => {
+    setFontBusy(true);
+    setFontResult(null);
+    try {
+      const plan = await pushTemplateFonts(brandId, assetId, false, heldFamilies);
+      if (!plan.fired) setFontPlan(plan);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not review the font install');
+    } finally {
+      setFontBusy(false);
+    }
+  };
+
+  const installFonts = async () => {
+    setFontBusy(true);
+    try {
+      const result = await pushTemplateFonts(brandId, assetId, true, heldFamilies);
+      if (result.fired) setFontResult(result);
+      setFontPlan(null);
+      await queryClient.invalidateQueries({ queryKey: fontsKey, exact: true });
+      await loadFonts();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not install the fonts');
+    } finally {
+      setFontBusy(false);
+    }
+  };
+
+  // The template's recent renders, read through the SAME cached query the preview's
+  // `useLatestRenderFrame` owns (key, fetcher and freshness identical, only the selection differs),
+  // so the facts never cost a second jobs read. The list is one page, so no total is claimed.
+  const { data: recentJobs } = useQuery({
+    queryKey: ['forge-template-frame', brandId, templateKey],
+    queryFn: () => apiRendersApi.listJobs(brandId, 10, { templateKey: templateKey ?? '' }),
+    enabled: Boolean(templateKey),
+    staleTime: 60_000,
+    select: (response) => response.items.filter((job) => job.templateKey === templateKey),
+  });
+  const { data: publishedContract, isError: publishCheckFailed } = useQuery({
+    queryKey: forgeQueryKeys.contract(brandId, null, templateKey ?? ''),
+    queryFn: () => apiRendersApi.getContract(brandId, templateKey ?? ''),
+    enabled: Boolean(templateKey),
+    staleTime: 0,
+    refetchInterval: 60_000,
+    retry: false,
+  });
+  const publishVerification = publishedContract?.publishCheck ?? null;
+  const { data: mappingReview, isError: mappingCheckFailed } = useQuery({
+    queryKey: forgeQueryKeys.mappingReview(brandId, assetId, source.versionId, run?.state ?? null),
+    queryFn: () => fetchTemplateMappingReview(brandId, assetId),
+    enabled: Boolean(source.forgeRunId && parseState === 'parsed'),
+    staleTime: FORGE_STALE_MS.active,
+    retry: false,
+  });
+  // The template is a Library asset too: its thread and versions live there.
+  const library = useLibraryState(brandId, [assetId]).get(assetId);
+  const { data: setCount } = useQuery({
+    queryKey: forgeQueryKeys.renderSetList(brandId, templateKey ?? undefined),
+    queryFn: () => apiRendersApi.listRenderSets(brandId, templateKey ?? undefined),
+    enabled: Boolean(templateKey),
+    staleTime: FORGE_STALE_MS.lists,
+    select: (response) => response.items.length,
+  });
+
+  const nameProblem = templateNameProblem(templateName);
+  const status = templateStatus({
+    parseState: source.parseState,
+    forgeState: run?.state ?? source.forgeState,
+    templateKey,
+  });
+  const ratios = source.ratios;
+  const variableCount = variables.length || source.slotCount || 0;
+  const unassigned = variables.filter((variable) => variable.role === null).length;
+
+  const fontParseState = fontReadiness?.parseState ?? source.parseState;
+  const missingFonts = fontReadiness?.fonts.filter((font) => !font.held).length ?? 0;
+  const fontsFact =
+    fontParseState === 'pending'
+      ? 'Not known yet'
+      : fontParseState !== 'parsed'
+        ? 'Not known'
+        : fontCheckFailed
+          ? "Couldn't check"
+          : fontReadiness
+            ? `${fontReadiness.fonts.length}${missingFonts ? ` · ${missingFonts} missing` : ''}`
+            : '…';
+
+  const jobs = recentJobs ?? [];
+  const lastFinished = jobs.find((job) => job.status === 'finished');
+  const renderedJob = rendered
+    ? jobs.find((job) => job.outputs.some((output) => output.url === rendered.url))
+    : undefined;
+  const drawnRatios = new Set(wireframeFrames(source.parse).map((frame) => frame.ratio));
+
+  const ladder = ladderFor(run?.state);
+  const mappingBlocked =
+    mappingReview?.identityAvailable === true && mappingReview.state === 'needs_review';
+  const ladderButton = (action: ForgeLadderAction | undefined) => {
+    if (multiDelivery) return undefined;
+    const step = ladder.find((entry) => entry.action === action);
+    if (!step) return undefined;
+    const { Icon } = step;
+    return (
+      <Button
+        type="button"
+        size="xs"
+        variant="outline"
+        className="gap-1"
+        title={
+          action === 'promote' && mappingBlocked
+            ? 'Review unmatched After Effects layers before publishing.'
+            : step.hint
+        }
+        disabled={busy !== null || (action === 'promote' && mappingBlocked)}
+        onClick={() => void onAdvance(step.action)}
+      >
+        {busy === step.action ? (
+          <Loader2 className="size-3 animate-spin" aria-hidden />
+        ) : (
+          <Icon className="size-3" aria-hidden />
+        )}
+        {step.label}
+      </Button>
+    );
+  };
+
+  const addFontFiles = async (files: File[]) => {
+    if (!files.length) return;
+    setFontBusy(true);
+    try {
+      const { stored, refused } = await uploadTemplateFontFiles(brandId, files);
+      if (stored.length) toast.success(`Fonts added: ${stored.join(', ')}`);
+      if (refused.length) toast.error(`Fonts not added: ${refused.join('; ')}`);
+      // The file is read again with the faces just added, so its text is measured now rather
+      // than after someone finds a Fix button that nothing else is asking them to press.
+      if (stored.length) {
+        await healTemplateFonts(brandId, assetId).catch((error: unknown) =>
+          toast.error(
+            `Fonts are stored, but the file was not read again: ${error instanceof Error ? error.message : 'unknown error'}. Press Fix to retry.`,
+          ),
+        );
+        void refreshEvents();
+        await queryClient.invalidateQueries({ queryKey: ['template-editable-fonts', brandId] });
+      }
+      await Promise.all([reloadFonts(), onChanged()]);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not add font files');
+    } finally {
+      setFontBusy(false);
+    }
+  };
+
+  const applyFontSubstitutions = async (choices: FontSubstitutionChoice[]) => {
+    setFontBusy(true);
+    try {
+      // One at a time and in order: each call returns the readiness AFTER it, and a person
+      // clearing one substitution while setting another must see the end state, not a race.
+      for (const choice of choices) {
+        await setTemplateFontAlias(brandId, assetId, {
+          requestedFamily: choice.requestedFamily,
+          fontId: choice.fontId,
+          scope: 'template',
+        });
+      }
+      await Promise.all([reloadFonts(), onChanged()]);
+      void refreshEvents();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not use those fonts');
+    } finally {
+      setFontBusy(false);
+    }
+  };
+
+  const mappingNeeds =
+    run?.state === 'needs_input' ? (run.needs ?? []).filter((need) => need.kind === 'mapping') : [];
+  const otherNeeds = (run?.needs ?? []).filter((need) => need.kind !== 'mapping');
+  const retryableBuild =
+    run?.state === 'needs_input' &&
+    (run.needs ?? []).some((need) => need.kind === 'mapping' || need.kind === 'asset');
+  const fixable =
+    missingFonts > 0 ||
+    retryableBuild ||
+    parseState === 'failed' ||
+    (parseState === 'pending' && parseSlow);
+
+  // The problems every new upload hits, fixed without asking: faces from the package or Google
+  // Fonts, and a build re-planned against the columns it made for itself.
+  const onFix = async () => {
+    setFixing(true);
+    try {
+      // Always: besides finding missing faces, this reads the file again with every face the
+      // brand holds — the formats the forge now ships and text it can now measure.
+      const healed = await healTemplateFonts(brandId, assetId);
+      const found = [...healed.fromPackage, ...healed.fromGoogle];
+      if (found.length) toast.success(`Fonts found: ${found.join(', ')}`);
+      if (healed.stillMissing.length) {
+        toast.error(
+          `Still missing: ${healed.stillMissing.join(', ')}. Add the font files on the Fonts check.`,
+        );
+      }
+      await Promise.all([reloadFonts(), onChanged()]);
+      if (retryableBuild) {
+        await advanceTemplateForgeRun(brandId, assetId, 'resume');
+        await refreshRun();
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not fix this template');
+    } finally {
+      setFixing(false);
+      void refreshEvents();
+    }
+  };
+
+  const onAnswer = async (decisions: unknown) => {
+    setBusy('decisions');
+    try {
+      await advanceTemplateForgeRun(brandId, assetId, 'decisions', { decisions });
+      await Promise.all([refreshRun(), onChanged()]);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not apply the answers');
+    } finally {
+      setBusy(null);
+      void refreshEvents();
+    }
+  };
+
+  const fontsDetail =
+    (fontReadiness?.parseState === 'parsed' && fontReadiness.fonts.length > 0) || fontResult ? (
+      <div className="flex flex-col gap-2">
+        {fontReadiness?.fonts.length ? (
+          <ul className="flex flex-wrap gap-1" aria-label="Typefaces">
+            {fontReadiness.fonts.map((font) => (
+              <li key={font.family}>
+                <Pill
+                  variant={font.held ? 'success' : 'warning'}
+                  title={
+                    font.via === 'substitute'
+                      ? `Nobody holds ${font.family}. It will render with ${font.substitutedBy?.family ?? 'a face you accepted'}.`
+                      : font.held
+                        ? font.scope === 'house'
+                          ? 'From the shared font repository'
+                          : "In this brand's fonts"
+                        : "Not in the package, this brand's fonts, the shared repository or Google Fonts"
+                  }
+                >
+                  {/* A substitution never reads as a plain "uploaded". A green tick over a
+                      typeface somebody quietly swapped is the 2026-09-15 failure exactly. */}
+                  {font.family} ·{' '}
+                  {font.via === 'substitute'
+                    ? `${font.substitutedBy?.family ?? 'substituted'} (substituted)`
+                    : font.held
+                      ? 'uploaded'
+                      : 'not uploaded'}
+                </Pill>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <p className="text-muted-foreground">
+          Missing faces are looked for in the uploaded package, then on Google Fonts. Add the file
+          for any still missing, or substitute one you already hold. Installed means Forge linked it
+          to this promoted template after confirmation.
+        </p>
+        {/* Always mounted, not gated on `missingFonts`: once a face is substituted the count is
+            zero while the panel still offers "Add the real files", and a button wired to an
+            input that is no longer in the tree silently does nothing. */}
+        {missingFonts > 0 ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            className="w-fit"
+            disabled={fontBusy}
+            onClick={() => fontInput.current?.click()}
+          >
+            {fontBusy ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
+            Add font files
+          </Button>
+        ) : null}
+        {!editingText && fontCandidates && fontCandidates.missing.length > 0 ? (
+          <FontSubstitutions
+            candidates={fontCandidates}
+            busy={fontBusy}
+            onUpload={() => fontInput.current?.click()}
+            onApply={applyFontSubstitutions}
+          />
+        ) : null}
+        {templateKey && heldFamilies.length > 0 ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            className="w-fit"
+            disabled={fontBusy}
+            onClick={() => void reviewFontInstall()}
+          >
+            {fontBusy ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
+            Review font install
+          </Button>
+        ) : null}
+        {fontResult ? (
+          <div role="status" className="flex flex-col gap-1">
+            {fontResult.linked.length > 0 ? (
+              <p className="text-success">
+                Installed: {fontResult.linked.map((font) => font.postScriptName).join(', ')}
+              </p>
+            ) : null}
+            {fontResult.alreadyLinked.length > 0 ? (
+              <p className="text-muted-foreground">
+                Already installed:{' '}
+                {fontResult.alreadyLinked.map((font) => font.postScriptName).join(', ')}
+              </p>
+            ) : null}
+            {fontResult.refused.map((font) => (
+              <p key={font.filename} className="text-destructive">
+                Refused {font.filename}: {font.reason}
+              </p>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    ) : undefined;
+
+  const buildDetail = (
+    <div className="flex flex-col gap-3">
+      {!run || run.state === 'failed' || (multiDelivery && !bundle) ? (
+        <div className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              value={templateName}
+              onChange={(event) => setTemplateName(event.target.value)}
+              placeholder="Name this build"
+              aria-label="Template name"
+              aria-invalid={nameProblem !== null && templateName.length > 0}
+              inputSize="sm"
+              className="w-64"
+              disabled={busy !== null}
+            />
+            <Button
+              type="button"
+              size="sm"
+              className="gap-1.5"
+              disabled={
+                busy !== null ||
+                source.parseState !== 'parsed' ||
+                nameProblem !== null ||
+                missingFootage.length > 0
+              }
+              onClick={onSubmit}
+            >
+              {busy === 'submit' ? (
+                <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              ) : (
+                <Send className="size-3.5" aria-hidden />
+              )}
+              Build the template
+            </Button>
+          </div>
+          <p
+            className={
+              templateName.length > 0 && nameProblem ? 'text-destructive' : 'text-muted-foreground'
+            }
+          >
+            {templateName.length > 0 && nameProblem
+              ? nameProblem
+              : 'The build name is fixed once built. The name everyone sees can be changed anytime.'}
+          </p>
+        </div>
+      ) : null}
+      {bundle ? (
+        <div className="rounded-md border p-3 space-y-3">
+          <p className="font-medium">Delivery templates</p>
+          <p className="text-sm text-muted-foreground">
+            Each format has its own fields and render selection.
+          </p>
+          {bundle.children.map((child) => (
+            <div
+              key={child.runId}
+              className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm"
+            >
+              <span>{child.compName}</span>
+              <span className="text-muted-foreground">
+                {child.state.replaceAll('_', ' ')}
+                {child.smoke && typeof child.smoke === 'object' && 'state' in child.smoke
+                  ? ` · test ${String(child.smoke.state)}`
+                  : ''}
+              </span>
+              {child.smokeFiles?.map((url, index) => (
+                <a
+                  key={url}
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary underline"
+                >
+                  View test {index + 1}
+                </a>
+              ))}
+              {child.state === 'needs_input' || child.state === 'failed' ? (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  disabled={bundleBusy !== null}
+                  onClick={() => void onBundleAdvance('resume', { runId: child.runId })}
+                >
+                  Retry build
+                </Button>
+              ) : null}
+            </div>
+          ))}
+          <div className="flex gap-2">
+            {bundle.children.some((child) => child.state === 'draft_ready') ? (
+              <Button
+                type="button"
+                size="sm"
+                disabled={bundleBusy !== null}
+                onClick={() => void onBundleAdvance('smoke')}
+              >
+                Test all formats
+              </Button>
+            ) : null}
+            {bundle.children.every((child) => child.state === 'review_ready') &&
+            !bundle.approval ? (
+              <Button
+                type="button"
+                size="sm"
+                disabled={bundleBusy !== null}
+                onClick={() => void onBundleAdvance('promotion-plan')}
+              >
+                Review publication
+              </Button>
+            ) : null}
+            {bundle.approval && bundle.activation?.state !== 'published' ? (
+              <Button
+                type="button"
+                size="sm"
+                disabled={bundleBusy !== null}
+                onClick={() =>
+                  void onBundleAdvance('approve', { confirmation: bundle.approval?.confirmation })
+                }
+              >
+                Publish all formats
+              </Button>
+            ) : null}
+            {bundle.activation?.state === 'published' ? (
+              <span className="text-sm text-success">All formats published</span>
+            ) : null}
+          </div>
+        </div>
+      ) : !multiDelivery && run ? (
+        <ForgeRunProgress run={run} />
+      ) : null}
+      {!multiDelivery && mappingNeeds.length ? (
+        <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2">
+          <MappingQuestions
+            key={mappingNeeds.map((need) => need.id).join('|')}
+            needs={mappingNeeds}
+            busy={busy !== null}
+            onAnswer={onAnswer}
+          />
+        </div>
+      ) : null}
+      {!multiDelivery && otherNeeds.length ? (
+        <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2">
+          {/*
+            An `asset` need is where EVERY from-scratch build lands — the table is built, the
+            graph is built, and nobody has chosen the pictures yet. It is answered in the
+            Variables tab, then Build again.
+          */}
+          <ul className="flex flex-col gap-0.5 text-muted-foreground">
+            {otherNeeds.map((need) => (
+              <li key={need.id}>
+                {need.slot?.label ? readableLayerName(need.slot.label) : need.id}
+                {need.reason ? ` — ${need.reason}` : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+
+  const parseDetail = source.parseError ? (
+    <p className="text-destructive">{source.parseError}</p>
+  ) : parseState === 'pending' && parseSlow ? (
+    <p className="text-muted-foreground">
+      Opening the file is taking longer than it should. Activity below says what happened.
+    </p>
+  ) : undefined;
+  const detailOf: Record<string, CheckRow['detail']> = {
+    parse: parseDetail,
+    fonts: fontsDetail,
+    build: buildDetail,
+    publish: publishVerification ? (
+      <div className="flex flex-col gap-2">
+        {publishVerification.issues.length ? (
+          <ul className="list-disc pl-4">
+            {publishVerification.issues.map((issue) => (
+              <li key={issue}>{issue}</li>
+            ))}
+          </ul>
+        ) : (
+          <p>Worker graph and displayed contract agree.</p>
+        )}
+        {publishVerification.media.length ? (
+          <ul className="flex flex-col gap-1" aria-label="Media placement measurements">
+            {publishVerification.media.map((slot) => (
+              <li key={slot.key}>
+                {slot.label}:{' '}
+                {slot.box && slot.source
+                  ? `${slot.source[0]} × ${slot.source[1]} px source → ${Math.round(slot.box[2] - slot.box[0])} × ${Math.round(slot.box[3] - slot.box[1])} px box in ${slot.comp}`
+                  : 'placement or source size unmeasured'}
+                {slot.rigged ? ' · render-time rig' : ''}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    ) : undefined,
+  };
+  const checks: CheckRow[] = templateChecks({
+    parseState,
+    parseError: source.parseError ?? null,
+    variableCount,
+    formatCount: ratios.length,
+    fontReadiness,
+    fontCheckFailed,
+    run,
+    forgeState: source.forgeState,
+    templateKey,
+    publishVerification,
+    publishCheckFailed,
+    mappingReview,
+    mappingCheckFailed,
+  }).map((check) => ({
+    name: check.name,
+    what: check.what,
+    state: check.state,
+    result: check.result,
+    ticks: check.ticks,
+    chips: check.chips?.map((chip) => (
+      <Pill key={chip.label} variant={chip.tone}>
+        {chip.label}
+      </Pill>
+    )),
+    detail: detailOf[check.id],
+    action:
+      check.id === 'mapping' && mappingReview?.state === 'needs_review' ? (
+        <Button type="button" size="xs" variant="outline" onClick={() => setTab('mapping')}>
+          Review mapping
+        </Button>
+      ) : (
+        ladderButton(check.action)
+      ),
+  }));
+
+  const hasProblem = checks.some((check) => check.state === 'fail' || check.state === 'warn');
+  // Investigate used to open the first failing row, which was already open, so pressing it did
+  // nothing visible. Now it fixes what can be fixed, and otherwise opens the trail of what happened.
+  const footerAction = fixable ? (
+    <Button
+      type="button"
+      size="xs"
+      variant="outline"
+      className="gap-1"
+      title="Retries reading the file, finds missing fonts and packaged footage, and re-plans the build."
+      disabled={fixing || busy !== null}
+      onClick={() => void onFix()}
+    >
+      {fixing ? (
+        <Loader2 className="size-3 animate-spin" aria-hidden />
+      ) : (
+        <Wrench className="size-3" aria-hidden />
+      )}
+      Fix problems
+    </Button>
+  ) : hasProblem ? (
+    <Button
+      type="button"
+      size="xs"
+      variant="outline"
+      onClick={() => {
+        setActivityOpen(true);
+        activityTrigger.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        activityTrigger.current?.focus();
+      }}
+    >
+      Investigate
+    </Button>
+  ) : undefined;
+
+  return (
+    <div className="flex flex-col divide-y divide-border">
+      <header className="flex flex-wrap items-center justify-between gap-2 px-[var(--card-pad)] py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Button type="button" variant="ghost" size="sm" className="gap-1" onClick={onBack}>
+            <ArrowLeft className="size-3.5" aria-hidden />
+            Templates
+          </Button>
+          <h2 className="min-w-0 text-base font-semibold">
+            <InlineRename value={name} onRename={onRename} />
+          </h2>
+          <p className="truncate text-xs text-muted-foreground">
+            {/*
+              A card never says "published" off a forge run alone: the fleet can finish a job
+              against an unpromoted package and hand back a blank frame, which reads as success.
+              Only a template key means renderable.
+            */}
+            {templateKey
+              ? publishVerification?.state === 'pass'
+                ? 'Ready to render'
+                : 'Published · check layout'
+              : 'Not renderable yet'}
+            {run && !run.done && !pushed ? ' · live updates unavailable' : null}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-2 text-xs">
+            {library ? (
+              <>
+                <CommentCount count={library.commentCount} />
+                <span className="tabular-nums text-muted-foreground">
+                  {library.versionCount} {library.versionCount === 1 ? 'version' : 'versions'}
+                </span>
+              </>
+            ) : null}
+            <OpenInLibrary brandId={brandId} assetId={assetId} />
+          </span>
+          {onRemove ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="gap-1.5 text-destructive"
+              onClick={onRemove}
+            >
+              <Trash2 className="size-3.5" aria-hidden /> Remove
+            </Button>
+          ) : null}
+          <DraftWithAiButton templateKey={templateKey} onOpenRender={onOpenRender} />
+          {templateKey ? (
+            <Button
+              type="button"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => onOpenRender?.({ templateKey })}
+            >
+              <Play className="size-3.5" aria-hidden />
+              Render with this
+            </Button>
+          ) : null}
+        </div>
+      </header>
+
+      <input
+        ref={fontInput}
+        type="file"
+        multiple
+        accept=".ttf,.otf"
+        className="sr-only"
+        tabIndex={-1}
+        aria-label="Font files"
+        onChange={(event) => {
+          void addFontFiles(Array.from(event.target.files ?? []));
+          event.target.value = '';
+        }}
+      />
+      {/* The picture on the left; the facts and then the checks on the right, the way a deployment
+          reads. Stacked below lg. */}
+      <div className="grid divide-y divide-border lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:divide-x lg:divide-y-0">
+        {/* The preview: one format at a time at its true shape, the newest render's file for it
+            when there is one, else the drawing of its measured boxes — and the badge says which. */}
+        <div className="flex min-w-0 flex-col gap-2 p-[var(--card-pad)]">
+          <TemplateMorph id={assetId}>
+            {format ? (
+              <FormatPreview
+                label="Template preview"
+                formats={formats}
+                value={format.id}
+                onValueChange={setFormatId}
+                wellClassName="h-[min(60vh,40rem)]"
+                frame={(picked) => {
+                  if (editingText && source.parse)
+                    return {
+                      mode: 'estimate' as const,
+                      node: (
+                        <TemplateTextRepairCanvas
+                          parse={source.parse}
+                          ratio={picked.ratio}
+                          comp={picked.comp?.name ?? null}
+                          backgroundUrl={
+                            rendered?.kind === 'image' &&
+                            renderedJob?.templateSource?.versionId === source.versionId
+                              ? rendered.url
+                              : undefined
+                          }
+                          moves={textMoves}
+                          selectedKey={
+                            selectedTextBox?.instance
+                              ? textMoveKey(selectedTextBox.instance)
+                              : undefined
+                          }
+                          onSelect={setSelectedTextKey}
+                          availableFonts={editableFonts.flatMap((font) =>
+                            font.postScriptName ? [font.postScriptName] : [],
+                          )}
+                          onMove={(move) =>
+                            setTextMoves((previous) => ({
+                              ...previous,
+                              [textMoveKey(move)]: move,
+                            }))
+                          }
+                        />
+                      ),
+                      caption:
+                        'Drag text to move it, drag a corner to resize, or drop a font onto it. Arrow keys also work. Font appearance needs a test render after Save.',
+                    };
+                  const estimate =
+                    picked.ratio && drawnRatios.has(picked.ratio) ? (
+                      <TemplateWireframe
+                        brandId={brandId}
+                        templateKey={templateKey}
+                        parse={source.parse}
+                        ratio={picked.ratio}
+                        comp={picked.comp?.name}
+                        className="size-full bg-background"
+                      />
+                    ) : undefined;
+                  if (rendered && renderedJob) {
+                    return {
+                      mode: 'rendered',
+                      at: renderedJob.finishedAt ?? renderedJob.updatedAt,
+                      node:
+                        rendered.kind === 'video' ? (
+                          <Video
+                            src={rendered.url}
+                            ariaLabel={`${name} · ${picked.ratio ?? picked.label}`}
+                            muted
+                            className="aspect-auto! size-full rounded-none border-0"
+                            videoClassName="object-contain"
+                          />
+                        ) : (
+                          // biome-ignore lint/performance/noImgElement: a signed render URL, not a Next-optimisable asset
+                          <img
+                            src={rendered.url}
+                            alt={`${name} · ${picked.ratio ?? picked.label}`}
+                            className="size-full object-contain"
+                          />
+                        ),
+                      estimate,
+                      caption: rendered.fileName,
+                    };
+                  }
+                  return estimate ? { mode: 'estimate', node: estimate } : { mode: 'none' };
+                }}
+              />
+            ) : (
+              <div className="flex h-[min(60vh,40rem)] items-center justify-center bg-muted/40 text-xs text-muted-foreground">
+                No formats read from this file yet
+              </div>
+            )}
+          </TemplateMorph>
+          {missingFootage.length > 0 ? (
+            <section
+              className="rounded-md border border-destructive/50 p-3 text-xs"
+              aria-label="Missing media repair"
+            >
+              <p className="mb-2 font-semibold">
+                {missingFootage.length} missing media file{missingFootage.length === 1 ? '' : 's'} —
+                drop each replacement onto its named row.
+              </p>
+              <SourceRebindPanel
+                repairOnly
+                brandId={brandId}
+                assetId={assetId}
+                expectedVersionId={source.versionId}
+                aepName={source.parse?.filename}
+                missingFootage={missingFootage}
+                onNeedsReview={(versionId) => {
+                  setSavedMediaRepair(versionId);
+                  setTab('source');
+                }}
+                onConfirmed={async () => {
+                  await Promise.all([onChanged(), loadVariables()]);
+                  setSavedMediaRepair(null);
+                }}
+              />
+            </section>
+          ) : null}
+          {(source.family === 'after_effects' || source.family === 'after_effects_package') &&
+          source.parseState === 'parsed' ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {editingText ? (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={
+                      savingText ||
+                      !Object.values(textMoves).some(
+                        (move) => move.dx || move.dy || move.dw || move.dh || move.font,
+                      )
+                    }
+                    onClick={() => void saveTextMoves()}
+                  >
+                    {savingText ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
+                    Save text layout
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={savingText}
+                    onClick={() => {
+                      setEditingText(false);
+                      setTextMoves({});
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={
+                    Boolean(savedTextRepair) ||
+                    !wireframeFrames(source.parse).some((frame) =>
+                      frame.boxes.some((box) => box.kind === 'text' && box.instance),
+                    )
+                  }
+                  title="Move and resize measured text layers in the uploaded AEP"
+                  onClick={() => setEditingText(true)}
+                >
+                  Repair text
+                </Button>
+              )}
+            </div>
+          ) : null}
+          {editingText ? (
+            <div className="flex flex-col gap-2 text-xs">
+              <p className="text-muted-foreground">
+                Select text on the preview, then click a font here or drag it onto any text box.
+              </p>
+              {selectedTextBox ? (
+                <label className="flex items-center gap-2">
+                  <span className="min-w-32 truncate">{selectedTextBox.label}</span>
+                  <select
+                    className="min-w-0 flex-1 rounded border border-input bg-background p-1"
+                    aria-label={`Font for ${selectedTextBox.label}`}
+                    value={textMoves[textMoveKey(selectedTextBox.instance!)]?.font ?? ''}
+                    onChange={(event) => applyTextFont(event.currentTarget.value)}
+                  >
+                    <option value="">Keep current font</option>
+                    {editableFonts.map((font) => (
+                      <option key={font.id} value={font.postScriptName ?? ''}>
+                        {font.family} · {font.style}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              <fieldset
+                className="flex max-h-28 flex-wrap gap-1 overflow-y-auto rounded border border-dashed border-input p-2"
+                aria-label="Fonts available to drag onto text; drop font files here to add them"
+                onDragOver={(event) => {
+                  if (event.dataTransfer.types.includes('Files')) event.preventDefault();
+                }}
+                onDrop={(event) => {
+                  if (!event.dataTransfer.files.length) return;
+                  event.preventDefault();
+                  if (!fontBusy) void addFontFiles(Array.from(event.dataTransfer.files));
+                }}
+              >
+                {editableFonts.map((font) => (
+                  <button
+                    key={font.id}
+                    type="button"
+                    draggable
+                    className="cursor-grab rounded border border-input bg-background px-2 py-1 text-left hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:cursor-grabbing"
+                    title={`Drag onto text or click to apply to ${selectedTextBox?.label ?? 'selected text'}`}
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData(TEXT_REPAIR_FONT_MIME, font.postScriptName ?? '');
+                      event.dataTransfer.effectAllowed = 'copy';
+                    }}
+                    onClick={() => applyTextFont(font.postScriptName ?? '')}
+                  >
+                    {font.family} · {font.style}
+                  </button>
+                ))}
+                {editableFonts.length === 0 ? (
+                  <span className="text-muted-foreground">
+                    Drop .ttf or .otf files here, or use Add font files.
+                  </span>
+                ) : null}
+              </fieldset>
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                className="w-fit"
+                disabled={fontBusy}
+                onClick={() => fontInput.current?.click()}
+              >
+                Add font files
+              </Button>
+              {fontCandidates && fontCandidates.missing.length > 0 ? (
+                <FontSubstitutions
+                  candidates={fontCandidates}
+                  busy={fontBusy}
+                  onUpload={() => fontInput.current?.click()}
+                  onApply={applyFontSubstitutions}
+                />
+              ) : null}
+            </div>
+          ) : null}
+          {savedTextRepair ? (
+            <div
+              role="alert"
+              className="rounded border border-warning/40 bg-warning/10 p-3 text-xs"
+            >
+              <strong>Text repair saved, not applied yet.</strong> The active template still uses
+              the previous AEP.
+              <p className="mt-1">{savedTextRepair.error}</p>
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                className="mt-2"
+                onClick={() => setTab('source')}
+              >
+                Review saved version
+              </Button>
+            </div>
+          ) : null}
+          {!rendered && source.parse && drawnRatios.size > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              Quick layout check is ready from the uploaded template. The full test render verifies
+              motion and effects before publishing.
+            </p>
+          ) : null}
+        </div>
+
+        <div className="flex min-w-0 flex-col divide-y divide-border">
+          <FactList
+            className="p-[var(--card-pad)]"
+            facts={[
+              { icon: CircleDot, label: 'Status', value: <TemplateStatusPill status={status} /> },
+              {
+                icon: RectangleHorizontal,
+                label: 'Formats',
+                value: ratios.length ? (
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    {ratios.map((ratio) => (
+                      <span
+                        key={ratio}
+                        className="inline-flex items-center gap-1 font-mono tabular-nums"
+                      >
+                        <RatioGlyph ratio={ratio} className="text-muted-foreground" />
+                        {ratio}
+                      </span>
+                    ))}
+                  </span>
+                ) : (
+                  '—'
+                ),
+              },
+              {
+                icon: Variable,
+                label: 'Variables',
+                numeric: true,
+                value: unassigned ? `${variableCount} · ${unassigned} unassigned` : variableCount,
+              },
+              { icon: Type, label: 'Fonts', numeric: true, value: fontsFact, ruleBefore: true },
+              {
+                icon: History,
+                label: 'Last render',
+                value: jobs.length ? (
+                  <span className="flex items-center gap-2">
+                    <span className="font-mono tabular-nums">
+                      {lastFinished
+                        ? formatRelativeTime(lastFinished.finishedAt ?? lastFinished.updatedAt)
+                        : 'None finished'}
+                    </span>
+                    <TickBar ticks={jobs.map((job) => JOB_TICK[job.status]).reverse()} />
+                  </span>
+                ) : (
+                  'Never'
+                ),
+              },
+              { icon: Layers, label: 'Sets', numeric: true, value: setCount ?? '—' },
+              {
+                icon: CalendarClock,
+                label: 'Updated',
+                value: formatDate(source.updatedAt ?? source.createdAt),
+              },
+            ]}
+          />
+
+          <Panel title="Checks" bodyClassName="p-0">
+            <CheckTable rows={checks} action={footerAction} />
+            <div className="border-t border-border">
+              <TemplateActivity
+                ref={activityTrigger}
+                brandId={brandId}
+                assetId={assetId}
+                open={activityOpen}
+                onOpenChange={setActivityOpen}
+              />
+            </div>
+          </Panel>
+        </div>
+      </div>
+
+      {templateKey ? (
+        <TemplateRenders brandId={brandId} templateKey={templateKey} formats={formats} />
+      ) : null}
+
+      {/* Every panel stays mounted while hidden: switching tabs must never drop an unsaved edit. */}
+      <Tabs value={tab} onValueChange={setTab} className="gap-0">
+        <TabsList
+          variant="line"
+          className="h-9 w-full shrink-0 justify-start gap-3 overflow-x-auto rounded-none border-b border-border px-[var(--card-pad)]"
+        >
+          <TabsTrigger value="variables" className="flex-none px-0 text-xs">
+            Variables
+          </TabsTrigger>
+          <TabsTrigger value="layers" className="flex-none px-0 text-xs">
+            Layers
+          </TabsTrigger>
+          <TabsTrigger value="mapping" className="flex-none px-0 text-xs">
+            Mapping
+          </TabsTrigger>
+          {templateKey ? (
+            <TabsTrigger value="output" className="flex-none px-0 text-xs">
+              Output
+            </TabsTrigger>
+          ) : null}
+          <TabsTrigger value="source" className="flex-none px-0 text-xs">
+            Source revision
+          </TabsTrigger>
+          <TabsTrigger value="variants" className="flex-none px-0 text-xs">
+            Versions
+          </TabsTrigger>
+          <TabsTrigger value="details" className="flex-none px-0 text-xs">
+            Details
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="variables" keepMounted>
+          <VariableEditor
+            brandId={brandId}
+            variables={variables}
+            savedDefaults={savedDefaults}
+            savedBindings={savedBindings}
+            parseState={parseState}
+            saving={saving}
+            onSave={onSave}
+          />
+        </TabsContent>
+        <TabsContent value="layers" keepMounted className="space-y-6 p-[var(--card-pad)]">
+          <TemplateLayerEditor
+            key={`${assetId}:${source.versionId}`}
+            brandId={brandId}
+            assetId={assetId}
+            versionId={source.versionId}
+            name={source.displayName ?? 'Template'}
+            parse={source.parse}
+            active={tab === 'layers'}
+            onSaved={onChanged}
+            onOpenVariant={onOpenVariant}
+            onDraftChange={onDraftChange}
+          />
+        </TabsContent>
+        <TabsContent value="mapping" keepMounted className="p-[var(--card-pad)]">
+          <TemplateMappingReviewPanel review={mappingReview ?? null} />
+        </TabsContent>
+        {templateKey ? (
+          <TabsContent value="output" keepMounted className="p-[var(--card-pad)]">
+            {/* Renders nothing until the template's contract carries output settings. */}
+            {/* The server resolves which binding holds this key; the page never asks. */}
+            <OutputSettingsPanel brandId={brandId} templateKey={templateKey} bindingId={null} />
+          </TabsContent>
+        ) : null}
+        <TabsContent value="source" keepMounted className="p-[var(--card-pad)]">
+          <SourceRebindPanel
+            brandId={brandId}
+            assetId={assetId}
+            expectedVersionId={source.versionId}
+            suggestedVersionId={savedTextRepair?.versionId ?? savedMediaRepair ?? undefined}
+            aepName={source.parse?.filename}
+            missingFootage={missingFootage}
+            initialFile={revisionFile}
+            onInitialFileTaken={onRevisionTaken}
+            onConfirmed={async () => {
+              await Promise.all([onChanged(), loadVariables()]);
+              setSavedTextRepair(null);
+              setSavedMediaRepair(null);
+            }}
+          />
+        </TabsContent>
+        <TabsContent value="variants" keepMounted className="p-[var(--card-pad)]">
+          {/* The template as a git history: checkpoints, forks (sizes, languages, looks), tags, and
+              the live checkpoint every render uses. It replaced a History tab that drew only the
+              tree, which production returns empty. */}
+          <VariantsPanel
+            brandId={brandId}
+            assetId={assetId}
+            // Only when this template can actually be rendered from — a panel that offers to
+            // render a template with no key, or with nowhere to send the choice, would be the
+            // dangling affordance this whole hop exists to avoid.
+            {...(onOpenRender && templateKey
+              ? {
+                  onSelect: (ref: string | null) =>
+                    onOpenRender({ templateKey, ...(ref ? { templateRef: ref } : {}) }),
+                }
+              : {})}
+          />
+        </TabsContent>
+        <TabsContent value="details" keepMounted className="p-[var(--card-pad)]">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1.5 text-xs">
+            <dt className="text-muted-foreground">Template key</dt>
+            <dd className="break-all font-mono">{templateKey ?? '—'}</dd>
+            {/* Where the build actually RAN, read off the run. Not a choice and not a control:
+                the Details tab is operator plumbing, and a build has exactly one home. */}
+            <dt className="text-muted-foreground">Rendered in</dt>
+            <dd className="break-all font-mono">{run?.application ?? '—'}</dd>
+            <dt className="text-muted-foreground">Root table</dt>
+            <dd className="break-all font-mono">{run?.root_table ?? '—'}</dd>
+            <dt className="text-muted-foreground">Asset id</dt>
+            <dd className="break-all font-mono">{assetId}</dd>
+            <dt className="text-muted-foreground">Source file</dt>
+            <dd className="break-all font-mono">{source.parse?.filename ?? '—'}</dd>
+          </dl>
+        </TabsContent>
+      </Tabs>
+
+      <AlertDialog open={fontPlan !== null} onOpenChange={(open) => !open && setFontPlan(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Install fonts on this template?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Forge will privately upload, inspect, and link these files to the promoted template.
+              This changes the typefaces used by future renders.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <ul className="flex flex-col gap-1 text-xs">
+            {fontPlan?.files.map((file) => (
+              <li key={file.filename} className="break-all">
+                {file.filename} · {file.bytes.toLocaleString()} bytes
+              </li>
+            ))}
+          </ul>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={fontBusy}>Cancel</AlertDialogCancel>
+            <AlertDialogAction disabled={fontBusy} onClick={() => void installFonts()}>
+              Install fonts
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

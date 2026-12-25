@@ -1,12 +1,19 @@
 'use client';
 
-import { FORGE_PROJECT_FILE_MAX_MB, type TemplateSourceSummary } from '@continuum/contracts';
-import { FileUp } from 'lucide-react';
+import { FORGE_PROJECT_FILE_MAX_MB, LIBRARY_PRESENTATION_MAX_BYTES, type TemplateSourceSummary } from '@continuum/contracts';
+import { FileUp, FolderUp } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { NewPresentationButton } from '@/components/forge/presentations/NewPresentationButton';
 import { Button } from '@/components/ui/button';
+import { toast } from '@/components/ui/toast-imperative';
+import {
+  type FolderFile,
+  folderFilesFromDrop,
+  folderFilesFromInput,
+} from '@/lib/library/folderUpload';
 import { cn } from '@/lib/utils';
 
-export const FORGE_PROJECT_ACCEPT = '.aep,.aepx,.aet,.zip,.psd,.ai,.ttf,.otf';
+export const FORGE_PROJECT_ACCEPT = '.aep,.aepx,.aet,.zip,.psd,.ai,.pptx,.potx,.ttf,.otf';
 
 /** Layered Photoshop and Illustrator files the Forge turns into a template: every layer comes in,
  * text stays live. */
@@ -64,7 +71,8 @@ export function uploadRefusal(
 ): string | null {
   if (!error || !/exceeded the maximum allowed size|failed \(413\)/i.test(error)) return null;
   const megabytes = Math.max(1, Math.round(file.sizeBytes / (1024 * 1024)));
-  return `${file.name} is ${megabytes} MB, over the ${FORGE_PROJECT_FILE_MAX_MB} MB upload limit, so it was not uploaded. Ask an admin to raise the limit.`;
+  const limitMb = /\.(pptx|potx)$/i.test(file.name) ? LIBRARY_PRESENTATION_MAX_BYTES / (1024 * 1024) : FORGE_PROJECT_FILE_MAX_MB;
+  return `${file.name} is ${megabytes} MB, over the ${limitMb} MB upload limit, so it was not uploaded. Ask an admin to raise the limit.`;
 }
 
 /**
@@ -79,7 +87,7 @@ export function partitionForgeProjectFiles(files: File[]): {
   return files.reduce<{ accepted: File[]; fonts: File[]; rejected: File[] }>(
     (result, file) => {
       const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
-      if (['.aep', '.aepx', '.aet', '.zip', ...FORGE_DESIGN_EXTENSIONS].includes(extension))
+      if (['.aep', '.aepx', '.aet', '.zip', '.pptx', '.potx', ...FORGE_DESIGN_EXTENSIONS].includes(extension))
         result.accepted.push(file);
       else if (['.ttf', '.otf'].includes(extension)) result.fonts.push(file);
       else result.rejected.push(file);
@@ -93,15 +101,28 @@ export function ForgeProjectDrop({
   onFiles,
   onFonts,
   onRejected,
+  brandId,
+  onPresentationCreated,
 }: {
   onFiles: (files: File[]) => void;
   onFonts: (files: File[]) => Promise<void>;
   onRejected: (files: File[]) => void;
+  brandId?: string;
+  onPresentationCreated?: (assetId: string) => Promise<void>;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
+  const [packing, setPacking] = useState(false);
   const [dragDepth, setDragDepth] = useState(0);
   const choose = () => input.current?.click();
   const receive = async (files: File[]) => {
+    try {
+      const { expandDesignArchives } = await import('./designArchive');
+      files = await expandDesignArchives(files);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not open the ZIP');
+      return;
+    }
     const { accepted, fonts, rejected } = partitionForgeProjectFiles(files);
     if (rejected.length) onRejected(rejected);
     // Fonts before the package: it is parsed seconds after it lands, and that parse is what
@@ -109,9 +130,21 @@ export function ForgeProjectDrop({
     if (fonts.length) await onFonts(fonts);
     if (accepted.length) onFiles(accepted);
   };
+  const receiveFolder = async (entries: FolderFile[]) => {
+    if (!entries.length) return;
+    setPacking(true);
+    try {
+      const { packageProjectFolder } = await import('./projectFolder');
+      await receive([await packageProjectFolder(entries)]);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not prepare the folder');
+    } finally {
+      setPacking(false);
+    }
+  };
 
   return (
-    <>
+    <div className="flex h-full flex-col gap-2">
       <input
         ref={input}
         type="file"
@@ -125,14 +158,31 @@ export function ForgeProjectDrop({
           event.target.value = '';
         }}
       />
+      <input
+        ref={folderInput}
+        type="file"
+        multiple
+        {...{ webkitdirectory: '' }}
+        className="sr-only"
+        tabIndex={-1}
+        aria-label="Project folder"
+        disabled={packing}
+        onChange={(event) => {
+          void receiveFolder(
+            folderFilesFromInput(event.target.files ?? [], Number.POSITIVE_INFINITY),
+          );
+          event.target.value = '';
+        }}
+      />
       <Button
         type="button"
         variant="outline"
         className={cn(
-          'h-full min-h-40 w-full flex-col items-center justify-center gap-2 whitespace-normal rounded-xl border-dashed px-[var(--card-pad)] py-6 text-center',
+          'min-h-40 w-full flex-1 flex-col items-center justify-center gap-2 whitespace-normal rounded-lg border-dashed px-[var(--card-pad)] py-6 text-center',
           dragDepth > 0 && 'border-primary bg-primary/5',
         )}
         onClick={choose}
+        disabled={packing}
         onDragEnter={(event) => {
           event.preventDefault();
           setDragDepth((depth) => depth + 1);
@@ -142,22 +192,67 @@ export function ForgeProjectDrop({
           setDragDepth((depth) => Math.max(0, depth - 1));
         }}
         onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => {
+        onDrop={async (event) => {
           event.preventDefault();
           setDragDepth(0);
-          void receive(Array.from(event.dataTransfer.files));
+          if (packing) return;
+          // Snapshot before walking: the browser releases the drag data after this event.
+          const files = Array.from(event.dataTransfer.files);
+          try {
+            const entries = await folderFilesFromDrop(
+              event.dataTransfer.items,
+              Number.POSITIVE_INFINITY,
+            );
+            if (entries) await receiveFolder(entries);
+            else await receive(files);
+          } catch (error) {
+            toast.error(
+              error instanceof Error ? error.message : 'Could not read the dropped folder',
+            );
+          }
         }}
       >
         <span className="flex items-center gap-2 text-sm">
           <FileUp aria-hidden />
-          New template
+          {packing ? 'Preparing folder…' : 'New template'}
         </span>
         <span className="max-w-60 text-xs font-normal text-muted-foreground">
-          Drop an After Effects project (.aep, .aepx, .aet or .zip), a layered Photoshop (.psd) or
-          Illustrator (.ai) file, with its .ttf or .otf fonts if they came separately, or click to
-          choose.
+          Drop a PowerPoint deck or template, project folder, ZIP, After Effects project, layered Photoshop or Illustrator file,
+          or click to choose files.
         </span>
       </Button>
-    </>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={packing}
+        onClick={() => folderInput.current?.click()}
+      >
+        <FolderUp aria-hidden />
+        Upload folder
+      </Button>
+      {brandId && onPresentationCreated ? <NewPresentationButton brandId={brandId} onCreated={onPresentationCreated} /> : null}
+      <details className="text-xs text-muted-foreground">
+        <summary className="cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-ring">
+          How to prepare an After Effects template
+        </summary>
+        <ol className="mt-2 list-decimal space-y-1 pl-4">
+          <li>
+            Use File → Dependencies → Collect Files in After Effects to gather the project and
+            linked media.
+          </li>
+          <li>
+            Upload the collected folder or ZIP without moving or renaming its contents. Include
+            linked Illustrator/Photoshop files, images, video, audio and required .ttf/.otf fonts.
+          </li>
+          <li>
+            Use native AE text for editable copy and expose the intended controls in Essential
+            Properties.
+          </li>
+        </ol>
+      </details>
+      <p className="text-xs text-muted-foreground">
+        PowerPoint decks and templates up to {LIBRARY_PRESENTATION_MAX_BYTES / (1024 * 1024)} MB; other projects up to {FORGE_PROJECT_FILE_MAX_MB} MB. You can add font files separately.
+      </p>
+    </div>
   );
 }

@@ -27,6 +27,8 @@ export * from './invites/index';
 export * from './laya/index';
 export * from './mcp/index';
 export * from './media/index';
+export * from './media/template-authoring-group';
+export * from './media/template-authoring-group-transform';
 export * from './media-stream/index';
 export * from './onboarding/index';
 export * from './optimization/index';
@@ -45,3 +47,20 @@ export * from './trial-reels/index';
 export * from './virality/index';
 export * from './whats-new/index';
 export * from './hyperframes-aep/design-import';
+
+export * from './headless-content/optimizer';
+
+export * from './reels/presentation';
+
+export * from './reels/templates';
+export * from './media/template-authoring-artboard';
+export * from './media/template-authoring-mask';
+export * from './media/template-authoring-timing';
+export * from './media/template-authoring-keyframes';
+export * from './media/template-authoring-native-render';
+
+export * from './media/template-authoring-dependency-relink';
+
+export * from './media/template-authoring-created-motion';
+
+export * from './media/template-package-fonts';
