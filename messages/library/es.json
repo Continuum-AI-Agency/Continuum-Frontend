@@ -1242,5 +1242,8 @@
   "chat_upload_50a098f7": "Carga del chat",
   "clip_82337888": "Clip",
   "reviewVersionChanged": "La versión cambió. Vuelve a abrirla antes de pedir aprobación.",
-  "reviewHeadMoved": "La solicitud se aplicó a una versión más reciente. No se envió un aviso."
+  "reviewHeadMoved": "La solicitud se aplicó a una versión más reciente. No se envió un aviso.",
+  "rename_asset": "Cambiar nombre",
+  "asset_name": "Nombre del archivo",
+  "rename_failed": "No se pudo cambiar el nombre"
 }

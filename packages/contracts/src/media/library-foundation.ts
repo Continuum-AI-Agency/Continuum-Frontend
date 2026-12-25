@@ -208,6 +208,26 @@ export const setNotesResultSchema = z
   .strict();
 export type SetNotesResult = z.infer<typeof setNotesResultSchema>;
 
+/** The longest name an asset can be given, extension included. */
+export const MAX_ASSET_NAME_LENGTH = 255;
+
+// The name the Library shows (media.assets.title), and with it the file name a download carries,
+// which keeps its extension. Viewers are refused.
+export const renameAssetOperationSchema = z
+  .object({
+    action: z.literal('rename_asset'),
+    ...foundationCommandBase,
+    assetId: uuid(),
+    name: z.string().trim().min(1).max(MAX_ASSET_NAME_LENGTH),
+  })
+  .strict();
+export type RenameAssetOperation = z.infer<typeof renameAssetOperationSchema>;
+
+export const renameAssetResultSchema = z
+  .object({ assetId: uuid(), title: z.string().min(1), fileName: z.string().min(1) })
+  .strict();
+export type RenameAssetResult = z.infer<typeof renameAssetResultSchema>;
+
 export const libraryFoundationActionSchema = z.enum([
   'stack_assets',
   'restore_assets',
@@ -216,6 +236,7 @@ export const libraryFoundationActionSchema = z.enum([
   'set_review_state_labels',
   'register_forge_output',
   'set_notes',
+  'rename_asset',
 ]);
 export type LibraryFoundationAction = z.infer<typeof libraryFoundationActionSchema>;
 
@@ -227,5 +248,6 @@ export const libraryFoundationOperationSchema = z.discriminatedUnion('action', [
   setReviewStateLabelsOperationSchema,
   registerForgeOutputOperationSchema,
   setNotesOperationSchema,
+  renameAssetOperationSchema,
 ]);
 export type LibraryFoundationOperation = z.infer<typeof libraryFoundationOperationSchema>;

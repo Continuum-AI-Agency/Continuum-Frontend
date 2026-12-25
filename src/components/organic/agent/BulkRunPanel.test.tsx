@@ -58,6 +58,16 @@ const notMadeYet = (): HeadlessBatchStatus => {
   throw new Error('headless_batch_not_found');
 };
 
+// What the run's log holds before it ends.
+let slotEvents: ParsedRunEvent[] = [];
+const slotEvent = (seq: number, type: 'slot_completed' | 'slot_failed'): ParsedRunEvent => ({
+  seq,
+  eventId: `${RUN}:${seq}`,
+  type,
+  data: { event: { placement: { platform: { name: 'instagram' }, content: { format: 'post' } } } },
+  ts: RUN_COMPLETED_AT,
+});
+
 // What the batch route answers for the plan, one per lookup.
 let answers: Array<() => HeadlessBatchStatus> = [];
 const requestMock = mock(async (args: { path: string }) => {
@@ -82,6 +92,7 @@ mock.module('@/hooks/useRunEventStream', () => ({
     if (runId !== RUN) return realRunEvents.useRunEventStream(runId, onEvent);
     // biome-ignore lint/correctness/useHookAtTopLevel: the branch is fixed per runId.
     useEffect(() => {
+      for (const event of slotEvents) onEvent(event);
       onEvent({
         seq: 9,
         eventId: `${RUN}:9`,
@@ -122,6 +133,7 @@ const shownBatchIds = () =>
 
 afterEach(() => {
   cleanup();
+  slotEvents = [];
   client.clear();
   requestMock.mockClear();
 });
@@ -142,6 +154,18 @@ describe('BulkRunPanel', () => {
       `${HEADLESS_BATCH_STATUS_ROUTE}?${new URLSearchParams({ brandId: BRAND, planId: PLAN })}`,
     ]);
   }, 8_000);
+
+  it("counts the run's own posts when it made no generation jobs", async () => {
+    slotEvents = [slotEvent(1, 'slot_completed'), slotEvent(2, 'slot_failed')];
+    renderPanel(false);
+
+    const panel = await waitFor(() => {
+      const found = document.querySelector('[data-testid="bulk-run-panel"]');
+      expect(found?.textContent).toContain('2/2');
+      return found;
+    });
+    expect(panel?.querySelector<HTMLElement>('.bg-primary')?.style.width).toBe('100%');
+  });
 
   it('never looks for a batch when the plan gave the director no pieces', async () => {
     answers = [planBatch];

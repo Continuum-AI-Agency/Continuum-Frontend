@@ -309,6 +309,7 @@
     "open_ed077f3": "Abrir",
     "paste_a_figma_link_share_copy_link_105a652": "Pega un enlace de Figma (Compartir → Copiar enlace)",
     "paste_a_link_to_a_figma_design_file_or_frame_e0cb89f": "Pega un enlace a un archivo o fotograma de diseño de Figma.",
+    "rename_asset": "Cambiar nombre",
     "select_up_to_max_frames_284c387": "Selecciona hasta {max} fotogramas",
     "show_all_frames_in_this_file_22dce7e": "Mostrar todos los fotogramas de este archivo",
     "that_figma_copy_holds_no_layers_copy_a_frame__8fce72a": "Lo que copiaste en Figma no tiene capas. Copia un fotograma y pégalo.",
