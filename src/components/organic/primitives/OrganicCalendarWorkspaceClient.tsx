@@ -17,7 +17,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import * as React from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { useGenerateDraftMedia } from '@/components/organic/hooks/useGenerateDraftMedia';
+import { isReelFormat, useGenerateDraftMedia } from '@/components/organic/hooks/useGenerateDraftMedia';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -1434,11 +1434,10 @@ function OrganicCalendarWorkspaceInner({
     return drafts
       .filter((d) => selected.has(d.id))
       .filter((d) => {
-        const format = (d.format ?? '').toLowerCase();
         const reel = d.mediaSuggestion?.reel;
         const hasStoryboard = Array.isArray(reel?.scenes) && reel.scenes.length > 0;
         return (
-          (format === 'reel' || format === 'video') &&
+          isReelFormat(d.format ?? '') &&
           hasStoryboard &&
           reel?.generated !== true &&
           !reel?.composition &&

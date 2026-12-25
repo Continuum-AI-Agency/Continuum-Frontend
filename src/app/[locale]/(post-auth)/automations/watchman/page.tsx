@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { SentinelEpisodes } from '@/components/watchman/SentinelEpisodes';
 import { WatchmanOperator } from '@/components/watchman/WatchmanOperator';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 
@@ -23,6 +24,7 @@ export default async function WatchmanPage() {
           {uiText('the_brand_s_always_on_agent_what_it_may_do_on_ae852ae')}
         </p>
         <WatchmanOperator brandId={activeBrandId} />
+        <SentinelEpisodes brandId={activeBrandId} />
       </div>
     </main>
   );

@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  sentinelEpisodeListSchema,
+  sentinelEvaluationSchema,
   WATCHMAN_MANAGE_ROUTE,
   type WatchmanManageInput,
   watchmanPersonTaskViewSchema,
@@ -14,6 +16,7 @@ import { request } from '@/lib/api/http';
 
 // A brand admin's Watchman actions (plan 074 step 5). The Backend runs the same watchman_manage
 // handler the MCP does, so the page gets the same admin gate and validation. Anyone else: 403.
+// The sentinel_* reads are Continuum staff's only: a brand admin who is not staff gets 403 too.
 
 export async function manageWatchman<T>(
   brandId: string,
@@ -59,6 +62,15 @@ export const watchmanReads = {
       { action: 'wake_list', watchman_id: watchmanId },
       z.object({ wakes: z.array(watchmanWakeViewSchema) }),
     ),
+  sentinelEpisodes: (brandId: string) =>
+    manageWatchman(
+      brandId,
+      { action: 'sentinel_list', sentinel_filter: 'all' },
+      sentinelEpisodeListSchema,
+    ),
+  /** A read-only Sentinel run: what a live run would send now. Nothing is sent. */
+  sentinelEvaluate: (brandId: string) =>
+    manageWatchman(brandId, { action: 'sentinel_evaluate' }, sentinelEvaluationSchema),
 };
 
 export const watchmanQueryKeys = {

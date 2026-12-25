@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { SENTINEL_LIST_FILTERS } from './sentinel';
+
+export * from './sentinel';
 
 // Watchman wire contracts (plans/074). A Watchman is a database row; a wake is a
 // short job. Continuum decides WHEN (schedules, inbox, triage, wake rows) and
@@ -344,6 +347,26 @@ export const WATCHMAN_PERSON_ACTIONS = [
 ] as const;
 
 /**
+ * Continuum staff's actions (live `is_admin`, never a brand role): enroll a brand in a Watchman,
+ * and read or evaluate Sentinel's ops signals for the active brand. Internal ops data, so a
+ * brand admin who is not staff is refused.
+ */
+export const WATCHMAN_STAFF_ACTIONS = ['enroll', 'sentinel_list', 'sentinel_evaluate'] as const;
+export type WatchmanStaffAction = (typeof WATCHMAN_STAFF_ACTIONS)[number];
+
+/** enroll: a new Watchman for the active brand. It starts paused; configure {status} runs it. */
+export const watchmanEnrollInputSchema = z
+  .object({
+    kind: z.enum(WATCHMAN_KINDS),
+    name: z.string().trim().min(1).max(80),
+    timezone: z.string().min(1).max(64),
+    instructions: z.string().max(20_000).optional(),
+    home_destination_id: z.string().uuid().optional(),
+  })
+  .strict();
+export type WatchmanEnrollInput = z.infer<typeof watchmanEnrollInputSchema>;
+
+/**
  * watchman_manage actions. A person's actions resolve the Watchman from the active brand; the
  * bot's resolve it from the caller. task_list serves both (the model reads its tasks in its
  * prompt instead). context and turn_complete are the
@@ -351,6 +374,7 @@ export const WATCHMAN_PERSON_ACTIONS = [
  */
 export const WATCHMAN_ACTIONS = [
   ...WATCHMAN_PERSON_ACTIONS,
+  ...WATCHMAN_STAFF_ACTIONS,
   'context',
   'turn_complete',
   'proposal_done',
@@ -393,6 +417,10 @@ export const watchmanManageInputSchema = watchmanModelManageInputSchema
     /** proposal_decide: the admin's decision, and an optional note the Watchman reads. */
     decision: z.enum(['approve', 'reject']).optional(),
     note: z.string().max(1_000).optional(),
+    /** enroll (staff): the new Watchman. */
+    enroll: watchmanEnrollInputSchema.optional(),
+    /** sentinel_list (staff): which episodes (default open). */
+    sentinel_filter: z.enum(SENTINEL_LIST_FILTERS).optional(),
     /** proposal_done (the runtime's): how the approved call went. */
     outcome: z
       .object({ ok: z.boolean(), result: z.unknown().optional(), error: z.string().max(2_000).optional() })
@@ -409,8 +437,11 @@ export const WATCHMAN_MANAGE_ROUTE = '/api/watchman/manage';
 export const watchmanAppManageRequestSchema = z.object({
   brandId: z.string().uuid(),
   input: watchmanManageInputSchema.refine(
-    (input) => (WATCHMAN_PERSON_ACTIONS as readonly string[]).includes(input.action),
-    { message: "the app calls a person's actions only" },
+    (input) =>
+      ([...WATCHMAN_PERSON_ACTIONS, ...WATCHMAN_STAFF_ACTIONS] as readonly string[]).includes(
+        input.action,
+      ),
+    { message: "the app calls a person's or staff's actions only" },
   ),
 });
 export type WatchmanAppManageRequest = z.infer<typeof watchmanAppManageRequestSchema>;
