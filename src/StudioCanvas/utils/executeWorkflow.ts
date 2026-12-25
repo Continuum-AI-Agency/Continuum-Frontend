@@ -3552,6 +3552,7 @@ export async function executeWorkflow(
                 ],
                 config,
                 brand,
+                brandId: workflowBrandId,
                 signal: controller.signal,
               }),
             );
@@ -3601,6 +3602,7 @@ export async function executeWorkflow(
               inputs,
               config,
               brand,
+              brandId: workflowBrandId,
               signal: controller.signal,
             });
           }

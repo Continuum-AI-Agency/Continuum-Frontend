@@ -20,6 +20,7 @@ import type {
   LibraryPreviewFrame,
   MediaAsset,
   MediaComment,
+  RenameAssetResult,
 } from '@continuum/contracts';
 import {
   buildLibraryAssetHref,
@@ -31,7 +32,7 @@ import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ProvenancePanel } from '@/components/library/detail/ProvenancePanel';
 import { viewerFamily } from '@/components/library/viewers';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription } from '@/components/ui/dialog';
 import { buildCommentThreads, summarizeReactions } from '@/lib/library/comments';
 import { enrichOnOpen } from '@/lib/library/enrichment';
 import { useLibraryPlayback } from '@/lib/library/libraryPlayback';
@@ -43,6 +44,7 @@ import { EditTimelineButton } from '../editor/EditTimelineButton';
 import { LibraryMediaPickerDialog } from '../editor/LibraryMediaPickerDialog';
 import { AssetFieldsPanel } from '../fields/AssetFieldsPanel';
 import { AssetInfoPanel } from './AssetInfoPanel';
+import { AssetName } from './AssetName';
 import { formatTimecodeRange } from './annotationGeometry';
 import { fileExtension, formatBytes } from './assetFileMeta';
 import { AudioStage } from './audio/AudioStage';
@@ -182,6 +184,8 @@ export function AssetDetailModal({
   onPrev,
   onNext,
 }: AssetDetailModalProps) {
+  // The grid refetches after a rename; the open asset is a copy it handed over, so it is named here.
+  const [renamed, setRenamed] = useState<RenameAssetResult | null>(null);
   if (!asset) return null;
   // Keyed per asset so comments, selection, drafts, and the viewed version never
   // leak across assets.
@@ -189,7 +193,12 @@ export function AssetDetailModal({
     <AssetDetailDialog
       key={asset.id}
       brandId={brandId}
-      asset={asset}
+      asset={
+        renamed?.assetId === asset.id
+          ? { ...asset, title: renamed.title, fileName: renamed.fileName }
+          : asset
+      }
+      onRenamed={setRenamed}
       onClose={onClose}
       onAssetChanged={onAssetChanged}
       initialDeepLink={initialDeepLink}
@@ -204,6 +213,7 @@ export function AssetDetailModal({
 function AssetDetailDialog({
   brandId,
   asset,
+  onRenamed,
   onClose,
   onAssetChanged,
   initialDeepLink,
@@ -211,7 +221,10 @@ function AssetDetailDialog({
   onDeepLinkChange,
   onPrev,
   onNext,
-}: AssetDetailModalProps & { asset: MediaAsset }) {
+}: AssetDetailModalProps & {
+  asset: MediaAsset;
+  onRenamed: (renamed: RenameAssetResult) => void;
+}) {
   const calendarLocale = useUiLocale();
 
   const translateUi = useUiTranslations('library');
@@ -516,9 +529,13 @@ function AssetDetailDialog({
             </div>
           ) : null}
           <div className="min-w-0">
-            <DialogTitle className="truncate text-sm font-medium">
-              {asset.title ?? asset.fileName}
-            </DialogTitle>
+            <AssetName
+              asset={asset}
+              onRenamed={(renamed) => {
+                onRenamed(renamed);
+                onAssetChanged?.();
+              }}
+            />
             <DialogDescription className="truncate text-xs text-muted-foreground">
               {assetMetaLine(asset, calendarLocale)}
               {previewFrame !== 'native' && previewFrameSpec(previewFrame)

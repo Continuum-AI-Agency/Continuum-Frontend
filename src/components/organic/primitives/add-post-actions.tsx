@@ -1,4 +1,5 @@
 import { Clapperboard, GalleryHorizontalEnd, PencilLine, Sparkles } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
 import type { CreatePostOptions } from './planner-platforms';
 
@@ -8,8 +9,8 @@ import type { CreatePostOptions } from './planner-platforms';
 
 export type AddPostAction = {
   id: string;
-  label: string;
-  hint: string;
+  labelKey: 'add_post' | 'add_carousel' | 'add_reel' | 'add_with_ai';
+  hintKey: 'add_post_hint' | 'add_carousel_hint' | 'add_reel_hint' | 'add_with_ai_hint';
   Icon: typeof PencilLine;
   options: Pick<CreatePostOptions, 'status' | 'mode' | 'format'>;
 };
@@ -17,22 +18,22 @@ export type AddPostAction = {
 export const MANUAL_ADD_POST_ACTIONS: ReadonlyArray<AddPostAction> = [
   {
     id: 'manual-post',
-    label: 'New post',
-    hint: 'Single image or text',
+    labelKey: 'add_post',
+    hintKey: 'add_post_hint',
     Icon: PencilLine,
     options: { status: 'draft', mode: 'manual', format: 'Post' },
   },
   {
     id: 'manual-carousel',
-    label: 'New carousel',
-    hint: 'Multi-slide gallery',
+    labelKey: 'add_carousel',
+    hintKey: 'add_carousel_hint',
     Icon: GalleryHorizontalEnd,
     options: { status: 'draft', mode: 'manual', format: 'Carousel' },
   },
   {
     id: 'manual-reel',
-    label: 'New reel',
-    hint: 'Short-form video',
+    labelKey: 'add_reel',
+    hintKey: 'add_reel_hint',
     Icon: Clapperboard,
     options: { status: 'draft', mode: 'manual', format: 'Reel' },
   },
@@ -42,19 +43,20 @@ export const MANUAL_ADD_POST_ACTIONS: ReadonlyArray<AddPostAction> = [
 // platform, which submits to POST /api/organic/agent/posts/one-shot.
 export const AI_ONE_SHOT_ACTION: AddPostAction = {
   id: 'ai-one-shot',
-  label: 'AI one-shot post',
-  hint: 'Let the agent draft it',
+  labelKey: 'add_with_ai',
+  hintKey: 'add_with_ai_hint',
   Icon: Sparkles,
   options: { status: 'placeholder', mode: 'ai' },
 };
 
 export function AddPostActionBody({ action }: { action: AddPostAction }) {
+  const uiText = useTranslations('organic');
   return (
     <div className="flex items-center gap-2">
       <action.Icon className="size-4 shrink-0" />
       <div className="flex flex-col">
-        <span className="text-sm font-medium">{action.label}</span>
-        <span className="text-xs text-muted-foreground">{action.hint}</span>
+        <span className="text-sm font-medium">{uiText(action.labelKey)}</span>
+        <span className="text-xs text-muted-foreground">{uiText(action.hintKey)}</span>
       </div>
     </div>
   );

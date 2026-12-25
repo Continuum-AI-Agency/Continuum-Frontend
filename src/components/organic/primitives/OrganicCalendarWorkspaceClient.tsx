@@ -4,10 +4,12 @@ import {
   DEFAULT_REEL_VIDEO_BATCH_MAX,
   matchPublishFormat,
   type OneShotPostResponse,
+  PLANNER_PAST_GUARD_FLOOR_MS,
   PUBLISH_PLATFORM_LABELS,
   PUBLISH_PLATFORM_ORDER,
   type PublishPlatform,
   plannerDayIdInZone,
+  plannerDefaultInstant,
   resolvePlannerTimeZone,
 } from '@continuum/contracts';
 import { ChevronLeft, X } from 'lucide-react';
@@ -823,22 +825,33 @@ function OrganicCalendarWorkspaceInner({
   const proposeCalendarPlan = calendarPlan.propose;
   const handleGeneratePlan = React.useCallback(() => {
     if (!brandProfileId) return;
-    void proposeCalendarPlan(
-      buildCalendarPlanRequest({
-        brandId: brandProfileId,
-        weekStart,
-        weekDays: visibleWeekDays,
-        activePlatforms,
-        accountIds: draftAccountIds,
-        selectedTrendIds,
-      }),
-    );
+    const request = buildCalendarPlanRequest({
+      brandId: brandProfileId,
+      weekStart,
+      weekDays: visibleWeekDays,
+      activePlatforms,
+      accountIds: draftAccountIds,
+      selectedTrendIds,
+      timeZone: brandTimeZone,
+    });
+    if (!request) {
+      show({
+        title: uiText('week_has_no_days_left_title'),
+        description: uiText('week_has_no_days_left_description'),
+        variant: 'warning',
+      });
+      return;
+    }
+    void proposeCalendarPlan(request);
   }, [
     activePlatforms,
     brandProfileId,
+    brandTimeZone,
     draftAccountIds,
     proposeCalendarPlan,
     selectedTrendIds,
+    show,
+    uiText,
     visibleWeekDays,
     weekStart,
   ]);
@@ -1223,9 +1236,10 @@ function OrganicCalendarWorkspaceInner({
       if (mode === 'ai') {
         const platform = (isPostPlatform(context?.platform) && context?.platform) || 'instagram';
         const dayId = (context?.dayId ?? resolveDefaultCreateDayId()).slice(0, 10);
-        const scheduledAt = /^\d{4}-\d{2}-\d{2}$/.test(dayId)
-          ? `${dayId}T12:00:00.000Z`
-          : new Date().toISOString();
+        // The hour every other create lands on, on the brand's clock and never already past.
+        const scheduledAt =
+          plannerDefaultInstant(dayId, brandTimeZone) ??
+          new Date(Date.now() + PLANNER_PAST_GUARD_FLOOR_MS).toISOString();
         setAiComposer({
           platform: platform as OrganicPlatformKey,
           scheduledAt,
@@ -1242,7 +1256,7 @@ function OrganicCalendarWorkspaceInner({
         format: context?.format,
       });
     },
-    [createQuickDraft, resolveDefaultCreateDayId],
+    [brandTimeZone, createQuickDraft, resolveDefaultCreateDayId],
   );
 
   // Month and list menus name the platform `platformKey`; the create flow calls it `platform`.

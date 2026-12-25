@@ -1685,5 +1685,17 @@
     "missing": "Multimedia no disponible",
     "missingDescription": "No se pudo cargar la imagen de esta publicación.",
     "reattach": "Volver a adjuntar"
-  }
+  },
+  "add_post": "Nueva publicación",
+  "add_post_hint": "Una imagen o texto",
+  "add_carousel": "Nuevo carrusel",
+  "add_carousel_hint": "Galería de varias láminas",
+  "add_reel": "Nuevo reel",
+  "add_reel_hint": "Video corto",
+  "add_with_ai": "Publicación con IA",
+  "add_with_ai_hint": "El agente la redacta por ti",
+  "plan_approve_failed": "No se pudo aprobar el plan",
+  "plan_reject_failed": "No se pudo rechazar el plan",
+  "week_has_no_days_left_title": "No quedan días por planear en esta semana",
+  "week_has_no_days_left_description": "Pasa a una semana posterior y genera el plan ahí."
 }

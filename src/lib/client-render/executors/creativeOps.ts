@@ -34,6 +34,7 @@ export const executeCreativeOpsClientRender: ClientRenderExecutor = async (conte
   const output = await runRecipe({
     recipe,
     brand,
+    brandId,
     signal: context.signal,
     resolveAssetUrl: (assetId) => signMediaAsset({ brandId, assetId }),
     onStep: ({ index, total, label }) => {

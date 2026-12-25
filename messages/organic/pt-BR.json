@@ -1685,5 +1685,17 @@
     "missing": "Mídia indisponível",
     "missingDescription": "Não foi possível carregar a imagem desta publicação.",
     "reattach": "Anexar de novo"
-  }
+  },
+  "add_post": "Nova publicação",
+  "add_post_hint": "Uma imagem ou texto",
+  "add_carousel": "Novo carrossel",
+  "add_carousel_hint": "Galeria com vários slides",
+  "add_reel": "Novo reel",
+  "add_reel_hint": "Vídeo curto",
+  "add_with_ai": "Publicação com IA",
+  "add_with_ai_hint": "O agente escreve para você",
+  "plan_approve_failed": "Não foi possível aprovar o plano",
+  "plan_reject_failed": "Não foi possível rejeitar o plano",
+  "week_has_no_days_left_title": "Não há mais dias para planejar nesta semana",
+  "week_has_no_days_left_description": "Vá para uma semana posterior e gere o plano lá."
 }

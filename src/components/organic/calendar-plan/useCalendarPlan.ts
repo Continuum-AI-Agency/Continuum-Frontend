@@ -79,12 +79,12 @@ export function useCalendarPlan() {
         setState({ phase: 'approved', plan, runId: result.runId });
       } catch (error) {
         fail(
-          decision === 'approve' ? 'Could not approve the plan' : 'Could not reject the plan',
+          decision === 'approve' ? uiText('plan_approve_failed') : uiText('plan_reject_failed'),
           error,
         );
       }
     },
-    [state, fail],
+    [state, fail, uiText],
   );
 
   return { state, propose, decide };

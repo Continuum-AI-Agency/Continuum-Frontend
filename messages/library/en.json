@@ -1240,5 +1240,8 @@
   "ad_import_28d8cc15": "Ad import",
   "hyperframe_955b29d6": "HyperFrame",
   "chat_upload_50a098f7": "Chat upload",
-  "clip_82337888": "Clip"
+  "clip_82337888": "Clip",
+  "rename_asset": "Rename",
+  "asset_name": "File name",
+  "rename_failed": "Couldn't rename the file"
 }

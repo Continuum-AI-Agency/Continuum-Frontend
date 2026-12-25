@@ -129,9 +129,10 @@ export function BulkRunPanel({
   onOpenDraft?: (draftId: string) => void;
 }) {
   const uiText = useTranslations('organic');
-  // The run-event stream still drives the by-platform / by-format breakdowns (the
-  // summaries carry platform but not format), but the completion TALLY is derived
-  // from the real post_generation_jobs rows for this plan.
+  // The run-event stream drives the by-platform / by-format breakdowns (the summaries carry
+  // platform but not format). The completion tally comes from the plan's post_generation_jobs
+  // rows when it has them: a run that writes its drafts itself makes none, and only its stream
+  // knows what is done (case E13: a finished run of 21 posts read "0/21").
   const run = useBulkRunProgress(runId, total);
   const { summaries } = useGenerationSummaries(brandId);
   const batch = useBulkPlanBatch(brandId, run, expectsBatch);
@@ -141,22 +142,24 @@ export function BulkRunPanel({
     () => summaries.filter((s) => s.planId === planId),
     [summaries, planId],
   );
-  const completed = planSummaries.filter((s) => s.status === 'completed').length;
-  const failed = planSummaries.filter((s) => s.status === 'failed').length;
+  const byJobs = planSummaries.length > 0 && planSummaries.length >= run.completed + run.failed;
+  const completed = byJobs
+    ? planSummaries.filter((s) => s.status === 'completed').length
+    : run.completed;
+  const failed = byJobs ? planSummaries.filter((s) => s.status === 'failed').length : run.failed;
   const activeCount = planSummaries.filter(
     (s) => s.status === 'running' || s.status === 'queued',
   ).length;
   // Total = the real number of jobs created (so a partial dispatch or a deduped
   // re-click reports honestly), not run_started.totalPlacements. Before any job
   // row exists, fall back to the intended count so the bar isn't a transient 0/0.
-  const summaryTotal = planSummaries.length;
-  const displayTotal = summaryTotal > 0 ? summaryTotal : run.total;
+  const displayTotal = byJobs ? planSummaries.length : run.total;
   const done = completed + failed;
   const pct = displayTotal > 0 ? Math.round((done / displayTotal) * 100) : 0;
 
   // Terminal status from the jobs when they exist; otherwise trust the stream.
   const status: BulkRunStatus =
-    summaryTotal > 0 && activeCount === 0
+    byJobs && activeCount === 0
       ? failed > 0 && completed === 0
         ? 'failed'
         : 'completed'

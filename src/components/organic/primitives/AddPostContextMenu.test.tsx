@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { render } from '@/i18n/__tests__/render';
+import { NextIntlClientProvider } from 'next-intl';
+import { englishMessages, render } from '@/i18n/__tests__/render';
+import spanish from '../../../../messages/organic/es.json';
 
 // happy-dom does not expose SyntaxError on its window object, which causes
 // @testing-library/dom's querySelectorAll internals to crash. Polyfill it.
@@ -50,9 +52,25 @@ describe('AddPostContextMenu', () => {
     renderMenu();
 
     for (const action of [...MANUAL_ADD_POST_ACTIONS, AI_ONE_SHOT_ACTION]) {
-      expect(screen.getByText(action.label)).toBeTruthy();
+      expect(screen.getByText(englishMessages.organic[action.labelKey])).toBeTruthy();
     }
     expect(screen.getByText('Mon, Feb 23')).toBeTruthy();
+  });
+
+  it('speaks the profile language (E13)', () => {
+    render(
+      <NextIntlClientProvider locale="es" timeZone="UTC" messages={{ organic: spanish }}>
+        <AddPostContextMenu dayId="2026-02-23" onCreatePost={mock()}>
+          <div>cell surface</div>
+        </AddPostContextMenu>
+      </NextIntlClientProvider>,
+    );
+
+    for (const action of [...MANUAL_ADD_POST_ACTIONS, AI_ONE_SHOT_ACTION]) {
+      expect(screen.getByText(spanish[action.labelKey])).toBeTruthy();
+      expect(screen.getByText(spanish[action.hintKey])).toBeTruthy();
+      expect(screen.queryByText(englishMessages.organic[action.labelKey])).toBeNull();
+    }
   });
 
   it('labels the menu with the platform when the cell implies one', () => {

@@ -1685,5 +1685,17 @@
     "missing": "Media missing",
     "missingDescription": "This post's image couldn't be loaded.",
     "reattach": "Reattach"
-  }
+  },
+  "add_post": "New post",
+  "add_post_hint": "Single image or text",
+  "add_carousel": "New carousel",
+  "add_carousel_hint": "Multi-slide gallery",
+  "add_reel": "New reel",
+  "add_reel_hint": "Short-form video",
+  "add_with_ai": "AI one-shot post",
+  "add_with_ai_hint": "Let the agent draft it",
+  "plan_approve_failed": "Couldn't approve the plan",
+  "plan_reject_failed": "Couldn't reject the plan",
+  "week_has_no_days_left_title": "No days left to plan this week",
+  "week_has_no_days_left_description": "Move to a later week and generate the plan there."
 }
