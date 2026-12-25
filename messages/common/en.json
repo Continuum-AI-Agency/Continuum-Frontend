@@ -1416,5 +1416,11 @@
   "list_price_expected_for_one_pass_cap_cap_7529472": "List price {expected} for one pass, cap {cap}.",
   "creating_c79ed94": "Creating…",
   "a_project_already_has_that_name_5e57cb0": "A project already has that name",
-  "create_failed_3e05ffc": "Create failed"
+  "create_failed_3e05ffc": "Create failed",
+  "fixed_total_6f591fd": "Fixed total",
+  "fixed_1246fc9": "Fixed",
+  "percent_of_total_5892fce": "{percent}% of total",
+  "spent_679652f": "Spent",
+  "left_58eb903": "Left",
+  "over_357222b": "Over"
 }
