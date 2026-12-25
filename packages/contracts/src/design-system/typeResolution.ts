@@ -303,6 +303,17 @@ const facesFrom = (
 };
 
 /**
+ * Every family a brand's rungs name, in rung order — what a lane must find bytes FOR before it
+ * resolves, so it fetches the faces the brand declared and not every file it ever uploaded.
+ */
+export function declaredTypeFamilies(inputs: BrandTypeInputs): string[] {
+  const families = rungsOf(inputs).flatMap((rung) =>
+    rung.typography.map((token) => cleanFamily(token.family)),
+  );
+  return [...new Set(families.filter((family): family is string => family !== null))];
+}
+
+/**
  * The brand's own rungs decide; the ads rung only FILLS what they leave empty. A brand book that
  * names a display face and no body (Easy Fit: Montserrat, secondary null) keeps its display face,
  * labelled with its own rung, and takes the body face read off its ads.

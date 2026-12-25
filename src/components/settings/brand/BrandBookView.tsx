@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { NO_SPECIMEN_NOTE } from '@/components/brand/typefaceHonesty';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -171,21 +172,15 @@ function ColorPalette({ colors }: { colors: BrandColorToken[] }) {
   );
 }
 
-function TypeSpecimens({ fonts }: { fonts: BrandFontToken[] }) {
+// Names, never specimens: a browser holds none of a brand's faces, so `fontFamily` here drew
+// the app's own typeface under the brand's name (see `typefaceHonesty`).
+function TypefaceList({ fonts }: { fonts: BrandFontToken[] }) {
   return (
     <div className="flex flex-col gap-3">
       {fonts.map((font, i) => (
-        <div
-          key={`${font.family}-${i}`}
-          className="flex items-center gap-4 rounded-lg border px-4 py-3"
-        >
-          <span className="text-3xl leading-none" style={{ fontFamily: font.family }} aria-hidden>
-            Ag
-          </span>
+        <div key={`${font.family}-${i}`} className="rounded-lg border px-4 py-3">
           <div className="flex flex-col gap-0.5">
-            <span className="text-sm font-medium" style={{ fontFamily: font.family }}>
-              {font.family}
-            </span>
+            <span className="text-sm font-medium">{font.family}</span>
             <span className="text-xs text-muted-foreground">
               {font.role ? <span className="capitalize">{font.role}</span> : 'Typeface'}
               {font.note ? ` · ${font.note}` : ''}
@@ -235,7 +230,8 @@ function IdentityTab({
 
       {typography.length > 0 ? (
         <SectionCard icon={Type} title="Typography" description="Typefaces used on creative.">
-          <TypeSpecimens fonts={typography} />
+          <TypefaceList fonts={typography} />
+          <p className="mt-3 text-xs text-muted-foreground">{NO_SPECIMEN_NOTE}</p>
         </SectionCard>
       ) : null}
 
@@ -688,12 +684,7 @@ export function BrandBookView({
                   </div>
                 ) : null}
                 {primaryFont ? (
-                  <span
-                    className="text-sm text-muted-foreground"
-                    style={{ fontFamily: primaryFont }}
-                  >
-                    {primaryFont}
-                  </span>
+                  <span className="text-sm text-muted-foreground">{primaryFont}</span>
                 ) : null}
                 {brandBook.refreshed_at ? (
                   <span className="ml-auto text-xs text-muted-foreground">

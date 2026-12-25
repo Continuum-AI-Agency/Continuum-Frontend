@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  CAPTION_TYPE_FACES,
   reelAnalysisSchema,
   reelAnalysisWire,
   reelFaceFor,
@@ -123,6 +124,12 @@ describe('reel presentation', () => {
     expect(
       reelPresentationWire(reelPresentationSchema.parse({ ...base, beatSync: true })).beatSync,
     ).toBe(true);
+  });
+});
+
+describe('CAPTION_TYPE_FACES', () => {
+  test('holds only the faces both the browser workspace and Render ship', () => {
+    expect(CAPTION_TYPE_FACES).toEqual(['Anton', 'Inter', 'Montserrat', 'Cormorant Garamond']);
   });
 });
 

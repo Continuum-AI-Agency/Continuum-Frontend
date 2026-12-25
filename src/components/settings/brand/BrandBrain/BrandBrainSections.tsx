@@ -1,6 +1,10 @@
 'use client';
 
-import type { BrandColorToken, BrandFontToken } from '@continuum/contracts';
+import {
+  type BrandColorToken,
+  type BrandFontToken,
+  GOOGLE_STARTER_FONTS,
+} from '@continuum/contracts';
 import { Plus, X } from 'lucide-react';
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -453,6 +457,7 @@ function FontsField({
   disabled?: boolean;
 }) {
   const addId = useId();
+  const listId = useId();
   const [entry, setEntry] = useState('');
   const add = () => {
     const family = entry.trim();
@@ -478,6 +483,7 @@ function FontsField({
           <li key={`${index}-${font.family}`} className="flex items-center gap-2">
             <Input
               defaultValue={font.family}
+              list={listId}
               onBlur={(event) => commit(index, event.target.value)}
               aria-label={`${font.role ?? 'Font'} family`}
               maxLength={240}
@@ -499,6 +505,7 @@ function FontsField({
               event.preventDefault();
               add();
             }}
+            list={listId}
             aria-label="Add a font family"
             placeholder="Add a font family"
             maxLength={240}
@@ -516,6 +523,15 @@ function FontsField({
           </Button>
         </div>
       ) : null}
+      {/* The starter set every brand can render with; any other Google Font still works typed. */}
+      <datalist id={listId}>
+        {GOOGLE_STARTER_FONTS.map(({ family }) => (
+          <option key={family} value={family} />
+        ))}
+      </datalist>
+      <p className="text-xs text-muted-foreground">
+        Pick one of our starter fonts, type any Google Font, or upload your own in the Library.
+      </p>
     </div>
   );
 }

@@ -220,6 +220,16 @@ export const designSystemFontEmbedSchema = z
   .strict();
 /** What a caller hands us — `style` defaults, so it stays optional here. */
 export type DesignSystemFontEmbed = z.input<typeof designSystemFontEmbedSchema>;
+
+/**
+ * `GET /brand-knowledge/fonts/open-embeds`: the bytes a browser lane may draw a brand's faces in.
+ * Only openly licensed faces — the house tier and Google Fonts. A brand's own upload is licensed
+ * to the brand and never leaves the server, so a browser that needs one ends at a shipped face.
+ */
+export const openFontEmbedsResponseSchema = z
+  .object({ fontEmbeds: z.array(designSystemFontEmbedSchema) })
+  .strict();
+export type OpenFontEmbedsResponse = z.infer<typeof openFontEmbedsResponseSchema>;
 /** What survived validation, with the defaults filled in. */
 type ValidatedFontEmbed = z.output<typeof designSystemFontEmbedSchema>;
 

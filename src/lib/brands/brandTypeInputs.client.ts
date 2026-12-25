@@ -12,7 +12,12 @@
 // same null, because the chain treats them the same: step to the next rung. Raising here would
 // put a network blip in front of a render the fallback face could have finished.
 
-import type { BrandTypeInputs } from '@continuum/contracts';
+import {
+  type BrandTypeInputs,
+  type OpenFontEmbedsResponse,
+  openFontEmbedsResponseSchema,
+} from '@continuum/contracts';
+import { request } from '@/lib/api/http';
 import { fetchBrandKit } from './brandKit.client';
 import { fetchDesignSystem } from './designSystem.client';
 import { fetchBrandBookClient } from './useBrandBook.client';
@@ -27,12 +32,27 @@ const attempt = async <T>(read: () => Promise<T | null>): Promise<T | null> => {
 
 export async function loadBrandTypeInputs(brandId: string | undefined): Promise<BrandTypeInputs> {
   if (!brandId) return {};
-  const [designSystem, book, kit] = await Promise.all([
+  const [designSystem, book, kit, openFaces] = await Promise.all([
     attempt(async () => (await fetchDesignSystem(brandId)).design_system),
     attempt(() => fetchBrandBookClient(brandId)),
     attempt(() => fetchBrandKit(brandId)),
+    // The bytes the server lanes draw in, minus the brand's own uploads (licensed to the brand,
+    // never sent to a browser). PRESENT switches the resolver to its bytes rule; a failed read
+    // leaves it absent, which is the rule this lane had before.
+    attempt(async () => {
+      const response = await request<OpenFontEmbedsResponse>({
+        path: `/brand-knowledge/fonts/open-embeds?brand_id=${encodeURIComponent(brandId)}`,
+        schema: openFontEmbedsResponseSchema,
+      });
+      return response.fontEmbeds;
+    }),
   ]);
-  return { designSystem, brandMd: book?.brand_tokens ?? null, brandKit: kit };
+  return {
+    designSystem,
+    brandMd: book?.brand_tokens ?? null,
+    brandKit: kit,
+    ...(openFaces ? { fontEmbeds: openFaces } : {}),
+  };
 }
 
 export const brandTypeInputsQueryKey = (brandId?: string) =>

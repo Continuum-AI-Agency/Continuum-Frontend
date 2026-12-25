@@ -19,12 +19,15 @@ export interface FontNames {
    * registry under it; a family name is shared by every weight and collides there.
    */
   fullName: string | null;
+  /** OS/2 `usWeightClass` (100–900), or null when the file has no OS/2 table or an off-scale value. */
+  weight: number | null;
 }
 
 const TRUETYPE = 0x00010000;
 const TRUE_TAG = 0x74727565; // 'true' — legacy Apple TrueType
 const OTTO_TAG = 0x4f54544f; // 'OTTO' — CFF-flavoured OpenType
 const NAME_TAG = 0x6e616d65; // 'name'
+const OS2_TAG = 0x4f532f32; // 'OS/2'
 
 const WINDOWS = 3;
 const MAC = 1;
@@ -107,19 +110,28 @@ export function readFontNames(input: Uint8Array | ArrayBuffer): FontNames | null
   if (version !== TRUETYPE && version !== TRUE_TAG && version !== OTTO_TAG) return null;
 
   const numTables = view.getUint16(4);
+  let records: NameRecord[] | null = null;
+  let weight: number | null = null;
   for (let i = 0; i < numTables; i += 1) {
     const at = 12 + i * 16;
     if (at + 16 > bytes.length) return null;
-    if (view.getUint32(at) !== NAME_TAG) continue;
-    const nameOffset = view.getUint32(at + 8);
-    if (nameOffset + 6 > bytes.length) return null;
-    const records = readRecords(view, bytes, nameOffset);
-    return {
-      family: pick(records, 16) ?? pick(records, 1),
-      subfamily: pick(records, 17) ?? pick(records, 2),
-      postScriptName: pick(records, 6),
-      fullName: pick(records, 4),
-    };
+    const tableTag = view.getUint32(at);
+    const offset = view.getUint32(at + 8);
+    if (tableTag === OS2_TAG && offset + 6 <= bytes.length) {
+      const weightClass = view.getUint16(offset + 4);
+      weight =
+        weightClass >= 100 && weightClass <= 900 && weightClass % 100 === 0 ? weightClass : null;
+    }
+    if (tableTag !== NAME_TAG) continue;
+    if (offset + 6 > bytes.length) return null;
+    records = readRecords(view, bytes, offset);
   }
-  return null;
+  if (!records) return null;
+  return {
+    family: pick(records, 16) ?? pick(records, 1),
+    subfamily: pick(records, 17) ?? pick(records, 2),
+    postScriptName: pick(records, 6),
+    fullName: pick(records, 4),
+    weight,
+  };
 }

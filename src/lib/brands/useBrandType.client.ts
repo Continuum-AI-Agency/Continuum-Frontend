@@ -15,12 +15,13 @@
 import {
   type BrandTypeInputs,
   type DesignSystemSnapshot,
+  embedsFor,
   resolveBrandType,
 } from '@continuum/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
-import { ensureCaptionFonts } from '@/lib/clips/captionFonts';
+import { embedBrandFonts, ensureCaptionFonts } from '@/lib/clips/captionFonts';
 import { brandTypeInputsQueryKey, loadBrandTypeInputs } from './brandTypeInputs.client';
 
 export interface BrandTypeState {
@@ -50,17 +51,20 @@ export function useBrandType(brandId?: string): BrandTypeState {
   const family = resolveBrandType(inputs).display;
   const [readyFamily, setReadyFamily] = useState<string | null>(null);
 
+  const embeds = inputs.fontEmbeds;
   useEffect(() => {
     let cancelled = false;
-    // Settled either way. A brand's own family has no file behind it and never will register;
-    // waiting forever for that would leave the panel measuring nothing at all.
-    void ensureCaptionFonts([family]).finally(() => {
+    // The server's bytes for the family when it sent them, else the file we ship. Settled
+    // either way: a family with no file never registers, and waiting forever for that would
+    // leave the panel measuring nothing at all.
+    const own = embedsFor(embeds, family);
+    void (own.length ? embedBrandFonts(own) : ensureCaptionFonts([family])).finally(() => {
       if (!cancelled) setReadyFamily(family);
     });
     return () => {
       cancelled = true;
     };
-  }, [family]);
+  }, [family, embeds]);
 
   return {
     inputs,

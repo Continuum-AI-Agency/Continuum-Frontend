@@ -443,7 +443,8 @@ export async function uploadTemplateFontFiles(
     try {
       await uploadBrandFont({
         brandId,
-        family: names.postScriptName,
+        // The family a brand types; the store files the cut by the PostScript name it reads.
+        family: names.family ?? names.postScriptName,
         file,
         ...(/italic|oblique/i.test(names.subfamily ?? '') ? { style: 'italic' as const } : {}),
       });

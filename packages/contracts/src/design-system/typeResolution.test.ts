@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test';
 import type { DesignSystemSnapshot } from './manifest';
 import type { DesignToken } from './tokens';
 import {
+  declaredTypeFamilies,
   designSystemFontFamilies,
   hasAnyBrandShape,
   headlineWeights,
@@ -136,8 +137,10 @@ describe('resolveBrandType with bytes resolved (the server lanes)', () => {
       skipped: [{ source: 'brand-kit', family: 'Proxima Nova' }],
     });
     expect(
-      resolveBrandType({ brandMd: { colors: [], typography: [{ family: 'Inter' }] }, fontEmbeds: [] })
-        .source,
+      resolveBrandType({
+        brandMd: { colors: [], typography: [{ family: 'Inter' }] },
+        fontEmbeds: [],
+      }).source,
     ).toBe('brand-md');
   });
 
@@ -187,9 +190,10 @@ describe('resolveBrandType with bytes resolved (the server lanes)', () => {
 describe('headlineWeights', () => {
   it('defaults to 300/700 and moves each to the nearest weight an embed holds', () => {
     expect(headlineWeights({}, 'Poppins')).toEqual({ light: 300, bold: 700 });
-    expect(
-      headlineWeights({ fontEmbeds: [embed('Bebas Neue', 400)] }, 'Bebas Neue'),
-    ).toEqual({ light: 400, bold: 400 });
+    expect(headlineWeights({ fontEmbeds: [embed('Bebas Neue', 400)] }, 'Bebas Neue')).toEqual({
+      light: 400,
+      bold: 400,
+    });
     expect(
       headlineWeights({ fontEmbeds: [embed('Oswald', 300), embed('Oswald', 600)] }, 'oswald'),
     ).toEqual({ light: 300, bold: 600 });
@@ -200,6 +204,18 @@ describe('headlineWeights', () => {
       light: 300,
       bold: 700,
     });
+  });
+});
+
+describe('declaredTypeFamilies', () => {
+  it('names every family the rungs declare, once, in rung order', () => {
+    expect(
+      declaredTypeFamilies({
+        brandMd: { colors: [], typography: [{ family: 'ANTON', role: 'display' }] },
+        brandKit: { typography: { primary: 'Poppins', secondary: 'ANTON' } },
+      }),
+    ).toEqual(['ANTON', 'Poppins']);
+    expect(declaredTypeFamilies({})).toEqual([]);
   });
 });
 

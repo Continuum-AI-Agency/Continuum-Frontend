@@ -72,17 +72,19 @@ export function FontUploadReviewDialog({
   });
 
   // A filename is a guess, and packages ship hashed ones (`2f0cf17….ttf`). The file's own
-  // PostScript name is what a template asks for, and unique per face, so two weights of one
-  // family never land on the same stored object.
+  // family is what a brand types and every lane looks a face up by — `Poppins`, not
+  // `Poppins-Bold`. The store keeps two cuts apart by the PostScript name and weight it reads
+  // from the same file, which is also the name a template asks for.
   useEffect(() => {
     let current = true;
     void Promise.all(files.map(async (file) => readFontNames(await file.arrayBuffer()))).then(
       (names) => {
         if (!current) return;
         names.forEach((name, index) => {
-          if (!name?.postScriptName || getFieldState(`fonts.${index}.family`).isDirty) return;
-          setValue(`fonts.${index}.family`, name.postScriptName);
-          if (/italic|oblique/i.test(name.subfamily ?? ''))
+          const family = name?.family ?? name?.postScriptName;
+          if (!family || getFieldState(`fonts.${index}.family`).isDirty) return;
+          setValue(`fonts.${index}.family`, family);
+          if (/italic|oblique/i.test(name?.subfamily ?? ''))
             setValue(`fonts.${index}.style`, 'italic');
         });
       },

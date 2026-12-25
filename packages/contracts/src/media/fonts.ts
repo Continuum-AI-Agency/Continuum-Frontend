@@ -27,6 +27,43 @@ import { z } from 'zod';
 export const fontLicenceScopeSchema = z.enum(['brand', 'house']);
 export type FontLicenceScope = z.infer<typeof fontLicenceScopeSchema>;
 
+/**
+ * The starter set: SIL OFL Google Fonts every brand may pick and every lane can draw, seeded
+ * into the house tier by the Backend's `fonts:google:starter`. Spread across classes so a brand
+ * with no face of its own still has a near one. `weights` are cuts Google publishes for the
+ * family; the single-weight display faces publish only 400.
+ */
+export const GOOGLE_STARTER_FONTS: readonly { family: string; weights: readonly number[] }[] = [
+  { family: 'Inter', weights: [400, 700] },
+  { family: 'Roboto', weights: [400, 700] },
+  { family: 'Open Sans', weights: [400, 700] },
+  { family: 'Lato', weights: [400, 700] },
+  { family: 'Montserrat', weights: [400, 700] },
+  { family: 'Poppins', weights: [400, 700] },
+  { family: 'Raleway', weights: [400, 700] },
+  { family: 'Nunito', weights: [400, 700] },
+  { family: 'Work Sans', weights: [400, 700] },
+  { family: 'DM Sans', weights: [400, 700] },
+  { family: 'Manrope', weights: [400, 700] },
+  { family: 'Plus Jakarta Sans', weights: [400, 700] },
+  { family: 'Space Grotesk', weights: [400, 700] },
+  { family: 'Oswald', weights: [400, 700] },
+  { family: 'Bebas Neue', weights: [400] },
+  { family: 'Anton', weights: [400] },
+  { family: 'Archivo Black', weights: [400] },
+  { family: 'Playfair Display', weights: [400, 700] },
+  { family: 'Lora', weights: [400, 700] },
+  { family: 'Merriweather', weights: [400, 700] },
+  { family: 'Libre Baskerville', weights: [400, 700] },
+  { family: 'Cormorant Garamond', weights: [400, 700] },
+  { family: 'DM Serif Display', weights: [400] },
+  { family: 'Roboto Slab', weights: [400, 700] },
+  { family: 'JetBrains Mono', weights: [400, 700] },
+  { family: 'Caveat', weights: [400, 700] },
+  { family: 'Dancing Script', weights: [400, 700] },
+  { family: 'Pacifico', weights: [400] },
+];
+
 /** The four single-face formats the store accepts. `ttcf` collections are rejected upstream. */
 export const fontFormatSchema = z.enum(['otf', 'ttf', 'woff', 'woff2']);
 export type FontFormat = z.infer<typeof fontFormatSchema>;

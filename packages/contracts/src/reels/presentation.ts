@@ -3,6 +3,7 @@ import {
   type BrandTypeInputs,
   type FaceClass,
   resolveBrandType,
+  SHIPPED_TYPE_FACES,
 } from '../design-system/typeResolution';
 
 /** Agent-editable presentation intent. Source media stays pinned by the caller. */
@@ -36,6 +37,15 @@ export const reelFontFamilySchema = z.enum([
 ]);
 export type ReelFontFamily = z.infer<typeof reelFontFamilySchema>;
 
+/**
+ * The faces BOTH caption renderers hold: Render's libass set above and the browser workspace's
+ * `SHIPPED_TYPE_FACES`. An editor caption is previewed in one and burned in the other, so a face
+ * only one of them ships (JetBrains Mono, Allura, Caveat, DejaVu Sans) draws two different ways.
+ */
+export const CAPTION_TYPE_FACES: readonly string[] = SHIPPED_TYPE_FACES.filter((face) =>
+  (reelFontFamilySchema.options as readonly string[]).includes(face),
+);
+
 /** The shipped reel face nearest each class of face. There is no mono reel face: the neutral one. */
 const REEL_FACE_FOR_CLASS: Record<FaceClass, ReelFontFamily> = {
   'condensed-sans': 'Anton',
@@ -66,8 +76,8 @@ const CLASS_BY_NAME: readonly [RegExp, FaceClass][] = [
 
 /**
  * The reel face for a brand: its display face when Render ships it, else the shipped face of the
- * same class, and the brand face it stands in for. Pure; the reels lane does not read it yet
- * (the strict caption schema is a follow-up), so a substitution is visible before it is wired.
+ * same class, and the brand face it stands in for. Pure. The editor's brand captions (`brandLook`)
+ * read it for a brand face Render does not ship; the reels lane's strict schema does not yet.
  */
 export function reelFaceFor(brand: BrandTypeInputs): {
   family: ReelFontFamily;

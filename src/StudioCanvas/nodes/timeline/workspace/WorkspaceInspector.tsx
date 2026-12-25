@@ -6,6 +6,7 @@
 // text clips are edited natively. Every change leaves as a TimelineEdit via timelineEdits.
 
 import {
+  CAPTION_TYPE_FACES,
   type EditorAudioClip,
   type EditorCaptionClip,
   type EditorClip,
@@ -50,6 +51,7 @@ import { KeyframeLane } from '@/components/video-studio/motion/KeyframeLane';
 import { TextAnimationPicker } from '@/components/video-studio/motion/TextAnimationPicker';
 import type { RunVideoEditorOp } from '@/components/video-studio/types';
 import { clipEffectSpecFromEditorClip } from '@/lib/client-render/executors/timelineEditor';
+import { isRegistrableCaptionFont } from '@/lib/clips/captionFonts';
 import {
   type CaptionPresetId,
   isCaptionPresetId,
@@ -918,6 +920,7 @@ function TextClipInspector({
           <Input
             id={`${ids}-font`}
             value={font}
+            list={`${ids}-fonts`}
             className="h-8 text-xs"
             onChange={(event) => setFont(event.target.value)}
             onBlur={commitFont}
@@ -925,6 +928,17 @@ function TextClipInspector({
               if (event.key === 'Enter') commitFont();
             }}
           />
+          {/* The faces the workspace and the render both hold; anything else is free text. */}
+          <datalist id={`${ids}-fonts`}>
+            {CAPTION_TYPE_FACES.map((face) => (
+              <option key={face} value={face} />
+            ))}
+          </datalist>
+          {view.style.fontFamily && !isRegistrableCaptionFont(view.style.fontFamily) ? (
+            <p className="text-2xs text-muted-foreground">
+              We don't hold {view.style.fontFamily}, so this text draws in a fallback face.
+            </p>
+          ) : null}
         </div>
         <div className="grid grid-cols-2 gap-2">
           <NumberScrubField
