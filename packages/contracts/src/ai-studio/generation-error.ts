@@ -20,6 +20,10 @@ import { z } from 'zod';
  *
  * `credits_exhausted` / `product_required` are the billing refusal (`BillingPaymentRequired`)
  * arriving mid-stream: the allowance ran out between the route's pre-check and the provider call.
+ *
+ * `model_barred_for_brand` is the brand's own policy refusing the model: its provider may train
+ * on customer content and the brand bars such providers (see `training-policy.ts`). Never retried,
+ * never swapped for another model.
  */
 export const STUDIO_GENERATION_ERROR_CODES = [
   'image_blocked',
@@ -27,6 +31,7 @@ export const STUDIO_GENERATION_ERROR_CODES = [
   'model_unavailable',
   'credits_exhausted',
   'product_required',
+  'model_barred_for_brand',
 ] as const;
 
 export const studioGenerationErrorCodeSchema = z.enum(STUDIO_GENERATION_ERROR_CODES);

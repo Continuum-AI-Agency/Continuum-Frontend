@@ -49,6 +49,7 @@ import {
 } from '@/components/ui/empty';
 import { useToast } from '@/components/ui/ToastProvider';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { optionsForBrand, useTrainingProvidersBarred } from '@/lib/brands/trainingBar.client';
 import { useBrandDesignSections } from '@/lib/brands/useBrandDesignSections.client';
 import { cn } from '@/lib/utils';
 import { GenerationPulseLoader } from '../components/GenerationPulseLoader';
@@ -359,6 +360,11 @@ export function VideoGenBlock({
    * other section off as a side effect of touching one.
    */
   const { sections: designSections } = useBrandDesignSections(brandId);
+  const trainingProvidersBarred = useTrainingProvidersBarred(brandId);
+  const modelGroups = MODEL_GROUPS.map((group) => ({
+    ...group,
+    options: optionsForBrand(group.options, trainingProvidersBarred, model),
+  })).filter((group) => group.options.length > 0);
   const handleToggleDesignSection = useCallback(
     (section: DesignSection) => {
       const enabled = designSections.map((entry) => entry.section);
@@ -813,7 +819,7 @@ export function VideoGenBlock({
           <ContextMenuSub>
             <ContextMenuSubTrigger>{translateUi('model_5e2c614c')}</ContextMenuSubTrigger>
             <ContextMenuSubContent className="w-52">
-              {MODEL_GROUPS.map((group) => (
+              {modelGroups.map((group) => (
                 <Fragment key={group.provider}>
                   <ContextMenuLabel>{group.label}</ContextMenuLabel>
                   {/* The note column and the disabled state are the image picker's, not a

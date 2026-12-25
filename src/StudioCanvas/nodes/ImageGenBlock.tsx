@@ -55,6 +55,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { useToast } from '@/components/ui/ToastProvider';
+import { optionsForBrand, useTrainingProvidersBarred } from '@/lib/brands/trainingBar.client';
 import { useBrandDesignSections } from '@/lib/brands/useBrandDesignSections.client';
 import { useBrandDirectionPieces } from '@/lib/brands/useBrandDirectionPieces.client';
 import { cn } from '@/lib/utils';
@@ -241,6 +242,7 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
    * one-element selection the moment somebody switches one piece off.
    */
   const { pieces: authoredDirection } = useBrandDirectionPieces(brandId);
+  const trainingProvidersBarred = useTrainingProvidersBarred(brandId);
   const handleToggleDirectionPiece = useCallback(
     (piece: BrandDirectionPiece) => {
       const authored = authoredDirection.map((entry) => entry.piece);
@@ -426,7 +428,11 @@ export function ImageGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Na
   const sizeOptions = imageSizesForModel(model);
   const currentImageSize = coerceImageSize(model, data.imageSize);
   const modelLabel = imageModelLabel(model);
-  const modelOptions = imageModelOptions(sessionUnavailableModels, model);
+  const modelOptions = optionsForBrand(
+    imageModelOptions(sessionUnavailableModels, model),
+    trainingProvidersBarred,
+    model,
+  );
   // A model with no size parameter still renders at SOME size. Saying nothing let
   // users believe the node had chosen one; say the size it actually produces.
   const fixedPixels = FIXED_IMAGE_PIXELS[model];

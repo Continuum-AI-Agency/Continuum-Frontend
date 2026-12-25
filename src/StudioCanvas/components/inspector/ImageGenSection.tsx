@@ -15,6 +15,8 @@ import {
   supportsImageSize,
 } from '@continuum/contracts';
 import { useTranslations as useUiTranslations } from 'next-intl';
+import { optionsForBrand, useTrainingProvidersBarred } from '@/lib/brands/trainingBar.client';
+import { useStudioStore } from '../../stores/useStudioStore';
 import type { NanoGenNodeData } from '../../types';
 import { InspectorNote, InspectorSection, OptionRow } from './controls';
 
@@ -45,6 +47,9 @@ export function ImageGenSection({
 
   const model = isImageGeneratorModel(data.model) ? data.model : 'nano-banana-2-lite';
   const sizes = imageSizesForModel(model);
+  const trainingProvidersBarred = useTrainingProvidersBarred(
+    useStudioStore((state) => state.brandId),
+  );
 
   return (
     <>
@@ -52,7 +57,11 @@ export function ImageGenSection({
         <OptionRow<ImageGeneratorModel>
           label={translateUi('generator_1ade60ab')}
           value={model}
-          options={imageModelOptions(undefined, model).map((option) => ({
+          options={optionsForBrand(
+            imageModelOptions(undefined, model),
+            trainingProvidersBarred,
+            model,
+          ).map((option) => ({
             value: option.model,
             label: option.label,
             note: option.note,

@@ -56,6 +56,7 @@ export * from './render-output-format';
 export * from './shader-stack';
 export * from './slot-roles';
 export * from './timeline-authoring';
+export * from './training-policy';
 export * from './ugc-pipeline-template';
 export * from './ugc-workflow';
 export * from './video-editor';
