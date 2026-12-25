@@ -71,6 +71,7 @@ describe('AddPostContextMenu', () => {
       expect(screen.getByText(spanish[action.hintKey])).toBeTruthy();
       expect(screen.queryByText(englishMessages.organic[action.labelKey])).toBeNull();
     }
+    expect(screen.getByText('lun, 23 feb')).toBeTruthy();
   });
 
   it('labels the menu with the platform when the cell implies one', () => {
