@@ -10,6 +10,7 @@ import {
   templateLayerEditSchema,
   templateLayerPreviewResponseSchema,
 } from './template-layer-edits';
+import { templateAuthoringRustCompileProvenanceSchema } from './template-authoring-rust';
 import { rgbSchema } from './template-revisions';
 import {
   templateLayerPositionSourceSchema,
@@ -1224,6 +1225,8 @@ export const templateAuthoringArtifactProvenanceSchema = z
           .strict(),
       )
       .optional(),
+    /** Present only when the Rust transform compiler produced this derivative. */
+    rustCompile: templateAuthoringRustCompileProvenanceSchema.optional(),
   })
   .strict();
 export type TemplateAuthoringArtifactProvenance = z.infer<
@@ -1238,7 +1241,8 @@ export const templateAuthoringArtifactSchema = z
     sourceChecksum: z.string().regex(/^[a-f0-9]{64}$/i),
     commandDigest: z.string().regex(/^[a-f0-9]{64}$/i),
     packageChecksum: z.string().regex(/^[a-f0-9]{64}$/i),
-    purpose: z.enum(['workspace_seed', 'compiled_output']).default('compiled_output'),
+    /** `source_intake` holds exact original bytes for a compiler; it is never reviewed or saved. */
+    purpose: z.enum(['workspace_seed', 'compiled_output', 'source_intake']).default('compiled_output'),
     filename: z.string().min(1).max(255),
     sizeBytes: z.number().int().positive(),
     state: z.enum(['pending', 'reviewed', 'committing', 'prepared', 'committed', 'invalidated']),

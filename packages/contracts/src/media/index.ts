@@ -79,6 +79,7 @@ export * from './template-authoring-group-transform';
 export * from './template-authoring-keyframes';
 export * from './template-authoring-mask';
 export * from './template-authoring-preparation';
+export * from './template-authoring-rust';
 export * from './template-authoring-shape';
 export * from './template-authoring-timing';
 export * from './template-authoring-working-copy';
