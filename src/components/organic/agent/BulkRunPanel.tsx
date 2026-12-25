@@ -142,11 +142,13 @@ export function BulkRunPanel({
     () => summaries.filter((s) => s.planId === planId),
     [summaries, planId],
   );
-  const byJobs = planSummaries.length > 0 && planSummaries.length >= run.completed + run.failed;
-  const completed = byJobs
-    ? planSummaries.filter((s) => s.status === 'completed').length
-    : run.completed;
-  const failed = byJobs ? planSummaries.filter((s) => s.status === 'failed').length : run.failed;
+  const jobsCompleted = planSummaries.filter((s) => s.status === 'completed').length;
+  const jobsFailed = planSummaries.filter((s) => s.status === 'failed').length;
+  // A read of the rows taken before the stream's last events must not move the bar backwards.
+  const byJobs =
+    planSummaries.length > 0 && jobsCompleted + jobsFailed >= run.completed + run.failed;
+  const completed = byJobs ? jobsCompleted : run.completed;
+  const failed = byJobs ? jobsFailed : run.failed;
   const activeCount = planSummaries.filter(
     (s) => s.status === 'running' || s.status === 'queued',
   ).length;

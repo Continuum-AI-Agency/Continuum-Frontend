@@ -79,6 +79,7 @@ import { type PostCommentInput, useAssetComments } from './useAssetComments';
 import { useAssetTranscript } from './useAssetTranscript';
 import { useAssetVersions } from './useAssetVersions';
 import { useCommentReactions } from './useCommentReactions';
+import { useRenamedCopy } from './useRenamedCopy';
 import { useMarkAssetSeen } from './useMarkAssetSeen';
 import { useOpportunisticPoster } from './useOpportunisticPoster';
 import { VersionRail } from './VersionRail';
@@ -184,21 +185,16 @@ export function AssetDetailModal({
   onPrev,
   onNext,
 }: AssetDetailModalProps) {
-  // The grid refetches after a rename; the open asset is a copy it handed over, so it is named here.
-  const [renamed, setRenamed] = useState<RenameAssetResult | null>(null);
-  if (!asset) return null;
+  const [shown, onRenamed] = useRenamedCopy(asset);
+  if (!shown) return null;
   // Keyed per asset so comments, selection, drafts, and the viewed version never
   // leak across assets.
   return (
     <AssetDetailDialog
-      key={asset.id}
+      key={shown.id}
       brandId={brandId}
-      asset={
-        renamed?.assetId === asset.id
-          ? { ...asset, title: renamed.title, fileName: renamed.fileName }
-          : asset
-      }
-      onRenamed={setRenamed}
+      asset={shown}
+      onRenamed={onRenamed}
       onClose={onClose}
       onAssetChanged={onAssetChanged}
       initialDeepLink={initialDeepLink}

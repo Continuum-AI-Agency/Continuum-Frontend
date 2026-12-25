@@ -68,6 +68,9 @@ const slotEvent = (seq: number, type: 'slot_completed' | 'slot_failed'): ParsedR
   ts: RUN_COMPLETED_AT,
 });
 
+// The plan's job rows, as the summaries read them.
+let jobRows: Array<{ planId: string; status: string }> = [];
+
 // What the batch route answers for the plan, one per lookup.
 let answers: Array<() => HeadlessBatchStatus> = [];
 const requestMock = mock(async (args: { path: string }) => {
@@ -76,7 +79,7 @@ const requestMock = mock(async (args: { path: string }) => {
   }
   if (args.path.startsWith('/api/organic/agent/generations')) {
     return {
-      summaries: [],
+      summaries: jobRows,
       window: { windowMinutes: 60, made: 0, completed: 0, failed: 0, running: 0 },
     };
   }
@@ -134,6 +137,7 @@ const shownBatchIds = () =>
 afterEach(() => {
   cleanup();
   slotEvents = [];
+  jobRows = [];
   client.clear();
   requestMock.mockClear();
 });
@@ -165,6 +169,21 @@ describe('BulkRunPanel', () => {
       return found;
     });
     expect(panel?.querySelector<HTMLElement>('.bg-primary')?.style.width).toBe('100%');
+  });
+
+  it('never goes back when the job rows were read before the last posts finished', async () => {
+    slotEvents = [slotEvent(1, 'slot_completed')];
+    jobRows = [{ planId: PLAN, status: 'running' }];
+    renderPanel(false);
+
+    const text = () => document.querySelector('[data-testid="bulk-run-panel"]')?.textContent;
+    await waitFor(() =>
+      expect(
+        requestMock.mock.calls.some(([args]) => args.path.includes('/organic/agent/generations')),
+      ).toBe(true),
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(text()).toContain('1/2');
   });
 
   it('never looks for a batch when the plan gave the director no pieces', async () => {
