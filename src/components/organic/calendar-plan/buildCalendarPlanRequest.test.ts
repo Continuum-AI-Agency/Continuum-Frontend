@@ -140,4 +140,14 @@ describe('buildCalendarPlanRequest', () => {
     expect(placement?.dayId).toBe('2026-09-10');
     expect(Date.parse(placement?.scheduledAt ?? '')).toBeGreaterThan(nowMs);
   });
+
+  it('leaves out a sketched placeholder that would move past the week', () => {
+    // 23:58 on the week's Sunday in Bogotá: the next time still ahead is Monday's.
+    const late = {
+      ...grid,
+      weekDays: [day('2026-09-08', [draft({ status: 'placeholder', timeLabel: '2:30 PM' })])],
+      nowMs: Date.parse('2026-09-14T04:58:00Z'),
+    };
+    expect(build(late)).toBeNull();
+  });
 });

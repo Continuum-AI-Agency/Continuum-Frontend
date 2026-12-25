@@ -38,6 +38,10 @@ export type BuildCalendarPlanRequestInput = {
 type Slot = Omit<CalendarPlanPlacement, 'trendId'>;
 
 function placeholderSlots(input: BuildCalendarPlanRequestInput): Slot[] {
+  const { weekStart } = input;
+  const lastDayId = formatDayId(
+    new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 6),
+  );
   return input.weekDays.flatMap((day) =>
     day.slots.flatMap((draft) => {
       const platform = draft.platforms[0];
@@ -50,12 +54,15 @@ function placeholderSlots(input: BuildCalendarPlanRequestInput): Slot[] {
       });
       if (!sketchedAt) return [];
       const scheduledAt = applyPlannerFutureFloor(sketchedAt, { nowMs });
+      const dayId = plannerDayIdInZone(scheduledAt, timeZone) ?? day.id;
+      // Moved to the next time still ahead, it can land after the week: that is another plan.
+      if (dayId > lastDayId) return [];
       return [
         {
           placementId: crypto.randomUUID(),
           platform,
           format: toFormat(draft.format),
-          dayId: plannerDayIdInZone(scheduledAt, timeZone) ?? day.id,
+          dayId,
           scheduledAt,
           accountId: input.accountIds[platform] ?? draft.targetAccountId ?? null,
         },
