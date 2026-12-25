@@ -1,6 +1,7 @@
 // The profile menu on the rail's avatar: the mockup's rows (name, Novedades, Idioma, Agencia, Plan y
-// créditos, Salir), the light/dark switch on the name row, and Plan y créditos opening the plan and
-// credits breakdown the rail's widget used to preview, named as that widget was.
+// créditos, Vista, Salir), the light/dark switch on the name row, Plan y créditos opening the plan and
+// credits breakdown the rail's widget used to preview, named as that widget was, and Vista choosing
+// Live's agency or client view (it used to sit beside Live's Chat button).
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -43,7 +44,11 @@ const METERED: SidebarBillingView = {
   exhausted: false,
 };
 
-function Menu({ onToggleTheme = () => {}, onBilling = () => {} }) {
+function Menu({
+  onToggleTheme = () => {},
+  onBilling = () => {},
+  onAudience = (_audience: 'agency' | 'client') => {},
+}) {
   return (
     <NextIntlClientProvider locale="en" timeZone="UTC" messages={{ navigation, common }}>
       <ProfileMenuView
@@ -56,6 +61,8 @@ function Menu({ onToggleTheme = () => {}, onBilling = () => {} }) {
         onAgency={() => {}}
         billing={METERED}
         onBilling={onBilling}
+        audience="agency"
+        onAudience={onAudience}
         onSignOut={() => {}}
         appearance="light"
         onToggleTheme={onToggleTheme}
@@ -110,6 +117,7 @@ describe('ProfileMenuView', () => {
       `${navigation.profile_language}English`,
       navigation.profile_agency,
       navigation.profile_billing,
+      `${navigation.profile_view}${navigation.profile_view_agency}`,
       navigation.profile_sign_out,
     ]);
     expect(screen.getByTestId('profile-menu-name').textContent).toContain('Sam');
@@ -142,5 +150,19 @@ describe('ProfileMenuView', () => {
       fireEvent.click(screen.getByTestId('profile-billing-open'));
     });
     expect(opened).toBe(1);
+  });
+
+  it('chooses the agency or client view under Plan y créditos', async () => {
+    const chosen: string[] = [];
+    render(<Menu onAudience={(next) => chosen.push(next)} />);
+    const row = await screen.findByTestId('profile-view');
+    expect(row.textContent).toContain(navigation.profile_view_agency);
+    await act(async () => {
+      fireEvent.click(row);
+    });
+    await act(async () => {
+      fireEvent.click(await screen.findByTestId('profile-view-client'));
+    });
+    expect(chosen).toEqual(['client']);
   });
 });

@@ -65,7 +65,6 @@ import { useNavCopy } from '../canvases/navCopy';
 import { useCompetitionFreshCount } from '../competition/freshCount';
 import { useContextMeter } from '../context/api';
 import { useContextLocale } from '../context/copy';
-import { AudienceSwitch } from '../execute/AudienceSwitch';
 import type { Audience } from '../execute/model';
 import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { useScoutOvernight } from '../scout/api';
@@ -128,9 +127,8 @@ type LiveHeaderProps = {
   onChatOpenChange?: (open: boolean) => void;
   /** The view under the header: the canvas, Sessions or Ejecutar. */
   tab?: LiveTab;
-  /** Ejecutar's view (agency or client) and its switch. */
+  /** Ejecutar's view (agency or client); it is chosen in the profile menu's "Vista". */
   executeAudience?: Audience;
-  onExecuteAudienceChange?: (audience: Audience) => void;
   /** When Ejecutar's views were last read. */
   executeUpdatedAt?: number | null;
 };
@@ -347,7 +345,6 @@ export function LiveHeader({
   onChatOpenChange,
   tab = 'now',
   executeAudience = 'agency',
-  onExecuteAudienceChange,
   executeUpdatedAt = null,
 }: LiveHeaderProps) {
   const t = useTranslations('dashboard');
@@ -453,11 +450,7 @@ export function LiveHeader({
       {onReviewStudio && executeAudience !== 'client' ? (
         <StudioSwitch key={brandId} brandId={brandId} tab={tab} onReviewStudio={onReviewStudio} />
       ) : null}
-      {inExecute ? (
-        onExecuteAudienceChange ? (
-          <AudienceSwitch audience={executeAudience} onChange={onExecuteAudienceChange} />
-        ) : null
-      ) : (
+      {inExecute ? null : (
         <>
           {saved && !isClient ? <FatigueAction brandId={brandId} canvas={saved} /> : null}
           {idle ? (

@@ -3,15 +3,27 @@
 // The profile menu on the avatar at the bottom of the rail (owner-approved mockup, 2026-12-14):
 // who is signed in, then Novedades (a dot while something is new), Idioma (the whole app's
 // language, Live's included), Agencia (the agency sheet, for a brand with Live), Plan y créditos
-// (the plan and credits breakdown, Top up and Billing), and Salir. A sun/moon on the name row
+// (the plan and credits breakdown, Top up and Billing), Vista (agency or client view of Live's
+// Ejecutar, for a brand with Live; it used to sit beside Live's Chat button), and Salir. A sun/moon on the name row
 // switches light and dark. Novedades, the language and Agencia used to sit in
 // the top bars; the credits widget used to sit in the rail.
 
 import { useLocale, useTranslations } from 'next-intl';
-import { lazy, type ReactElement, Suspense, useState, useTransition } from 'react';
+import { lazy, type ReactElement, Suspense, useEffect, useState, useTransition } from 'react';
 import { useChangelog } from '@/components/changelog/useChangelog';
 import { WhatsNewPanel } from '@/components/changelog/WhatsNewPanel';
-import { Building2, CreditCard, Languages, LogOut, Moon, Sparkles, Sun } from '@/components/icons';
+import {
+  Building2,
+  CreditCard,
+  Eye,
+  Languages,
+  LogOut,
+  Moon,
+  Sparkles,
+  Sun,
+} from '@/components/icons';
+import { readAudience, subscribeAudience, writeAudience } from '@/components/live/execute/events';
+import type { Audience } from '@/components/live/execute/model';
 import {
   TopbarMenu,
   TopbarMenuContent,
@@ -76,6 +88,9 @@ export type ProfileMenuViewProps = {
   /** Set when Top up opens here (an owner, a low meter); otherwise Billing is the way. */
   onTopUp?: () => void;
   onBilling: () => void;
+  /** Absent: no Vista (a brand without Live). Live's Ejecutar follows the chosen view. */
+  audience?: Audience;
+  onAudience?: (audience: Audience) => void;
   onSignOut: () => void;
   signingOut?: boolean;
   /** The theme in use, and the switch to the other one. */
@@ -98,6 +113,8 @@ export function ProfileMenuView({
   billing,
   onTopUp,
   onBilling,
+  audience = 'agency',
+  onAudience,
   onSignOut,
   signingOut,
   appearance,
@@ -221,6 +238,30 @@ export function ProfileMenuView({
             {t('profile_billing')}
           </TopbarMenuItem>
         )}
+        {onAudience ? (
+          <TopbarSubmenu>
+            <TopbarSubmenuTrigger
+              icon={<Eye />}
+              trail={t(audience === 'client' ? 'profile_view_client' : 'profile_view_agency')}
+              data-testid="profile-view"
+            >
+              {t('profile_view')}
+            </TopbarSubmenuTrigger>
+            <TopbarSubmenuContent className="w-[200px]">
+              <TopbarMenuRadioGroup
+                value={audience}
+                onValueChange={(value) => onAudience(value === 'client' ? 'client' : 'agency')}
+              >
+                <TopbarMenuRadioItem value="agency" data-testid="profile-view-agency">
+                  {t('profile_view_agency')}
+                </TopbarMenuRadioItem>
+                <TopbarMenuRadioItem value="client" data-testid="profile-view-client">
+                  {t('profile_view_client')}
+                </TopbarMenuRadioItem>
+              </TopbarMenuRadioGroup>
+            </TopbarSubmenuContent>
+          </TopbarSubmenu>
+        ) : null}
         <TopbarMenuSeparator />
         <TopbarMenuItem
           icon={<LogOut />}
@@ -272,6 +313,12 @@ export function ProfileMenu({
   const [agencyOpen, setAgencyOpen] = useState(false);
   const [agencyMounted, setAgencyMounted] = useState(false);
   const [agencyTab, setAgencyTab] = useState('brands');
+  const [audience, setAudience] = useState<Audience>('agency');
+  useEffect(() => {
+    if (!hasLive) return;
+    setAudience(readAudience());
+    return subscribeAudience(setAudience);
+  }, [hasLive]);
 
   const chooseLocale = (next: UiLocale) => {
     if (next === locale || pending) return;
@@ -305,6 +352,8 @@ export function ProfileMenu({
                 setAgencyMounted(true);
                 setAgencyOpen(true);
               },
+              audience,
+              onAudience: writeAudience,
             }
           : {})}
         billing={billing}
