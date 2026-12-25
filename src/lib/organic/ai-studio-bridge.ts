@@ -13,7 +13,7 @@ export function brandStorageKeyAiStudioLastDraft(brandId: string): string {
 }
 
 export type OrganicPostType = 'post' | 'reel' | 'carousel';
-export type OrganicPlatformForStudio = 'instagram' | 'linkedin' | 'tiktok';
+export type OrganicPlatformForStudio = 'instagram' | 'facebook' | 'linkedin' | 'tiktok';
 export type OrganicWorkflowConcept =
   | 'ig_post_single_image'
   | 'ig_reel_single_video'
@@ -68,7 +68,7 @@ export const plannerAiStudioHandoffSchema = z.object({
   brandProfileId: z.string().min(1),
   sourceUpdatedAt: z.string().min(1),
   weekStartId: z.string().min(1),
-  platform: z.enum(['instagram', 'linkedin', 'tiktok']),
+  platform: z.enum(['instagram', 'facebook', 'linkedin', 'tiktok']),
   postType: z.enum(['post', 'reel', 'carousel']),
   workflowConcept: workflowConceptSchema.optional(),
   format: z.string().min(1),
@@ -107,7 +107,7 @@ export function aiStudioHandoffIssue(draft: {
   if (!draft.backendDraftId || !draft.updatedAt)
     return 'Save this draft before opening it in AI Studio.';
   const platform = draft.platforms[0];
-  if (platform === 'instagram') return null;
+  if (platform === 'instagram' || platform === 'facebook') return null;
   if (platform === 'linkedin') {
     const postType = normalizeDraftPostType(draft.format);
     if (postType === 'post') return null;
@@ -127,7 +127,7 @@ export function aiStudioHandoffIssue(draft: {
     return null;
   }
   const named = platform ? `${postPlatformLabel(platform)} post` : 'post';
-  return `AI Studio opens Instagram, LinkedIn and TikTok posts only. Edit this ${named} here in the Calendar.`;
+  return `AI Studio opens Instagram, Facebook, LinkedIn and TikTok posts only. Edit this ${named} here in the Calendar.`;
 }
 
 const applyAssetInputSchema = z.object({
@@ -160,7 +160,7 @@ export const plannerAiStudioApplyRequestSchema = z.object({
   brandProfileId: z.string().min(1),
   expectedUpdatedAt: z.string().min(1),
   postType: z.enum(['post', 'reel', 'carousel']),
-  platform: z.enum(['instagram', 'linkedin']),
+  platform: z.enum(['instagram', 'facebook', 'linkedin']),
   overwrite: z.literal(true),
   contentPatch: applyContentPatchSchema,
   assets: z.array(applyAssetInputSchema).min(1),
@@ -191,7 +191,7 @@ export const plannerAiStudioApplyResponseSchema = z.object({
   draftId: z.string().min(1),
   brandProfileId: z.string().min(1),
   postType: z.enum(['post', 'reel', 'carousel']),
-  platform: z.enum(['instagram', 'linkedin']),
+  platform: z.enum(['instagram', 'facebook', 'linkedin']),
   overwrite: z.literal(true),
   contentPatch: applyContentPatchSchema,
   assets: z.array(persistedAssetSchema).min(1),
@@ -417,6 +417,7 @@ export function resolveWorkflowConcept(input: {
   if (input.platform === 'linkedin') {
     return 'li_post_single_image';
   }
+  // Facebook takes the same three outputs as Instagram, so it shares the `ig_*` workflows.
   if (input.postType === 'reel') {
     return 'ig_reel_single_video';
   }

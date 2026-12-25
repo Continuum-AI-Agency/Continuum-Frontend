@@ -1,43 +1,64 @@
+import { ApiError } from '@/lib/api/errors';
+import type { WorkflowText } from '../../utils/workflowUiFailure';
+
 /**
- * Backend codes as sentences a human can act on.
+ * Backend codes as sentences a human can act on, in the user's language.
  *
  * The publishing routes answer `{ error: 'draft_changed' }`, and the node used to render
  * that string verbatim — so the user's feedback for a lost optimistic-concurrency race
  * was the literal text `draft_changed`, with no hint that re-picking the draft fixes it.
  */
-const DRAFT_WRITE_MESSAGES: Record<string, string> = {
-  draft_not_found: 'That draft no longer exists. Pick another one.',
-  draft_changed:
-    'This draft changed somewhere else since you picked it. Re-select it to pull in the latest version, then save again.',
-  draft_is_not_editable:
-    'This draft has already been published, so its content can no longer be edited.',
-  draft_format_mismatch:
-    'This draft expects a different post format. Switch the node format to match it, or pick another draft.',
-  draft_write_failed: 'The planner could not store this change. Try again in a moment.',
-  platform_required: 'Choose the platform and account this new draft posts to.',
-  day_required: 'Choose the day this new draft belongs on.',
-  invalid_target: 'That date is not a day the planner can place a draft on.',
-  forbidden: 'You do not have access to this brand.',
-  invalid_payload: 'Something in this draft is not valid yet — check the caption and schedule.',
+const DRAFT_WRITE_MESSAGES: Record<string, (t: WorkflowText) => string> = {
+  draft_not_found: (t) => t('draftWriteNotFound'),
+  draft_changed: (t) => t('draftWriteChanged'),
+  draft_is_not_editable: (t) => t('draftWriteNotEditable'),
+  draft_format_mismatch: (t) => t('draftWriteFormatMismatch'),
+  draft_write_failed: (t) => t('draftWriteFailed'),
+  platform_required: (t) => t('draftWritePlatform'),
+  account_not_candidate: (t) => t('draftWritePlatform'),
+  day_required: (t) => t('draftWriteDay'),
+  invalid_target: (t) => t('draftWriteDay'),
+  caption_too_long: (t) => t('draftWriteCaption'),
+  asset_unavailable: (t) => t('draftWriteMedia'),
+  forbidden: (t) => t('draftWriteForbidden'),
 };
 
-/** The `{ error: code }` body the publishing routes send, when there is one. */
-function codeFrom(cause: unknown): string | null {
-  if (!cause || typeof cause !== 'object') return null;
-  const body =
-    (cause as { body?: unknown; data?: unknown }).body ?? (cause as { data?: unknown }).data;
-  const fromBody = body && typeof body === 'object' ? (body as { error?: unknown }).error : null;
-  if (typeof fromBody === 'string') return fromBody;
-  const message = (cause as { message?: unknown }).message;
-  if (typeof message !== 'string') return null;
-  // `http.request` throws with the status line plus the raw body, so the code is in there.
-  const match = Object.keys(DRAFT_WRITE_MESSAGES).find((code) => message.includes(code));
-  return match ?? null;
+/** `invalid_payload` names the refused field in its `details`; the user is told which one. */
+const INVALID_FIELD_MESSAGES: Record<string, (t: WorkflowText) => string> = {
+  caption: (t) => t('draftWriteCaption'),
+  dayId: (t) => t('draftWriteDay'),
+  timeOfDay: (t) => t('draftWriteTime'),
+  assets: (t) => t('draftWriteMedia'),
+  format: (t) => t('draftWriteFormatMismatch'),
+  platform: (t) => t('draftWritePlatform'),
+  platformAccountId: (t) => t('draftWritePlatform'),
+};
+
+const BACKEND_CODE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/;
+
+function invalidFields(details: unknown): string[] {
+  if (!Array.isArray(details)) return [];
+  const fields = details.flatMap((issue: { path?: unknown } | null) => {
+    const field = Array.isArray(issue?.path) ? issue.path[0] : undefined;
+    return typeof field === 'string' ? [field] : [];
+  });
+  return [...new Set(fields)];
 }
 
-export function describeDraftWriteError(cause: unknown): string {
-  const code = codeFrom(cause);
-  if (code && DRAFT_WRITE_MESSAGES[code]) return DRAFT_WRITE_MESSAGES[code];
-  if (cause instanceof Error && cause.message) return cause.message;
-  return 'Could not save this draft. Try again.';
+export function describeDraftWriteError(cause: unknown, t: WorkflowText): string {
+  const payload = cause instanceof ApiError ? cause.payload : undefined;
+  const message = cause instanceof Error ? cause.message : '';
+  const code = typeof payload?.error === 'string' ? payload.error : message;
+
+  if (code === 'invalid_payload') {
+    const fields = invalidFields(payload?.details);
+    const known = fields.flatMap((field) => INVALID_FIELD_MESSAGES[field]?.(t) ?? []);
+    if (known.length > 0) return [...new Set(known)].join(' ');
+    return fields.length > 0
+      ? t('draftWriteField', { field: fields.join(', ') })
+      : t('draftWriteUnknown');
+  }
+  if (Object.hasOwn(DRAFT_WRITE_MESSAGES, code)) return DRAFT_WRITE_MESSAGES[code](t);
+  // A code nobody wrote a sentence for is still not something to show a person.
+  return message && !BACKEND_CODE.test(message) ? message : t('draftWriteUnknown');
 }

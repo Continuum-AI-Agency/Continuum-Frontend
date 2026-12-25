@@ -116,6 +116,8 @@ const CONFIG_FIELD_HINTS: Record<string, string> = {
   'element.elementId': ELEMENT_NODE_ELEMENT_ID_HINT,
   'direction.sequence': `[{id, durationSec, prompt} | {id, durationSec, assetId, inSec?}] in play order — ids ${'`'}a-z0-9-${'`'} and unique, durationSec ${DIRECTION_MIN_SHOT_SEC}–${DIRECTION_MAX_SHOT_SEC} (cut on a ${DIRECTION_OUTPUT_FPS} fps grid), ≤${DIRECTION_MAX_SHOTS} shots and ≤${DIRECTION_MAX_TOTAL_SEC} s in all. Write the WHOLE array; an invalid one is refused naming the shot. A generated shot cannot outrun its wired generator's longest render (Veo 8 s, Omni 30 s). Optional per shot: transition {type: crossDissolve|fade|dipWhite, durationSec ≤ half of each shot it joins} INTO it; crossDissolve overlaps and shortens the cut`,
   'sequence.sequenceDurationSec': 'READ-ONLY — the length the last run cut',
+  'plannerDraft.dayId': 'YYYY-MM-DD, never a word like "today" — leave it out for today',
+  'plannerDraft.timeOfDay': 'HH:mm, 24-hour',
 };
 
 const formatConfigField = (type: StudioNodeType, field: string): string => {

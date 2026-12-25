@@ -53,6 +53,12 @@ export type FreshDraftMediaState = {
 
 type SignLeg = 'publishing' | 'reel' | 'hyperframe' | 'singleImage';
 
+/**
+ * A minted URL together with the media it was minted for. The panel that renders this hook is
+ * reused across drafts, so a URL without its inputs would be shown on whichever draft came next.
+ */
+type SignedUrl = { inputs: string; url: string };
+
 /** `useDraftWithFreshMedia`, plus what a surface needs to judge a failed image load. */
 export function useDraftWithFreshMediaState(
   draft: OrganicCalendarDraft,
@@ -113,11 +119,12 @@ export function useDraftWithFreshMediaState(
   const reel = draft.mediaSuggestion?.reel;
   const reelBucket = reel?.generated === true && hasText(reel.url) ? (reel.bucket ?? null) : null;
   const reelPath = reel?.generated === true ? (reel.url ?? null) : null;
-  const [freshReelUrl, setFreshReelUrl] = React.useState<string | null>(null);
+  const [freshReel, setFreshReel] = React.useState<SignedUrl | null>(null);
   const reelInputs =
     resolvedBrandId && reelBucket && reelPath
       ? `${resolvedBrandId}|${reelBucket}:${reelPath}`
       : null;
+  const freshReelUrl = freshReel?.inputs === reelInputs ? freshReel.url : null;
 
   React.useEffect(() => {
     if (!resolvedBrandId || !reelBucket || !reelPath || !reelInputs) return;
@@ -128,7 +135,7 @@ export function useDraftWithFreshMediaState(
       path: reelPath,
     }).then((url) => {
       if (cancelled) return;
-      if (url) setFreshReelUrl(url);
+      if (url) setFreshReel({ inputs: reelInputs, url });
       markSettled('reel', reelInputs);
     });
     return () => {
@@ -143,15 +150,17 @@ export function useDraftWithFreshMediaState(
   const hfMp4Path = hasText(hyperframe?.mp4Path) ? (hyperframe?.mp4Path ?? null) : null;
   const hfCoverBucket = hasText(hyperframe?.coverPath) ? (hyperframe?.bucket ?? null) : null;
   const hfCoverPath = hasText(hyperframe?.coverPath) ? (hyperframe?.coverPath ?? null) : null;
-  const [freshHfMp4Url, setFreshHfMp4Url] = React.useState<string | null>(null);
-  const [freshHfCoverUrl, setFreshHfCoverUrl] = React.useState<string | null>(null);
+  const [freshHfMp4, setFreshHfMp4] = React.useState<SignedUrl | null>(null);
+  const [freshHfCover, setFreshHfCover] = React.useState<SignedUrl | null>(null);
   const hyperframeInputs =
     resolvedBrandId && ((hfMp4Bucket && hfMp4Path) || (hfCoverBucket && hfCoverPath))
       ? `${resolvedBrandId}|${hfMp4Bucket ?? ''}:${hfMp4Path ?? ''}|${hfCoverBucket ?? ''}:${hfCoverPath ?? ''}`
       : null;
+  const freshHfMp4Url = freshHfMp4?.inputs === hyperframeInputs ? freshHfMp4.url : null;
+  const freshHfCoverUrl = freshHfCover?.inputs === hyperframeInputs ? freshHfCover.url : null;
 
   React.useEffect(() => {
-    if (!resolvedBrandId) return;
+    if (!resolvedBrandId || !hyperframeInputs) return;
     let cancelled = false;
     void (async () => {
       if (hfMp4Bucket && hfMp4Path) {
@@ -160,7 +169,7 @@ export function useDraftWithFreshMediaState(
           bucket: hfMp4Bucket,
           path: hfMp4Path,
         });
-        if (!cancelled && url) setFreshHfMp4Url(url);
+        if (!cancelled && url) setFreshHfMp4({ inputs: hyperframeInputs, url });
       }
       if (hfCoverBucket && hfCoverPath) {
         const url = await signOrganicMediaAsset({
@@ -168,9 +177,9 @@ export function useDraftWithFreshMediaState(
           bucket: hfCoverBucket,
           path: hfCoverPath,
         });
-        if (!cancelled && url) setFreshHfCoverUrl(url);
+        if (!cancelled && url) setFreshHfCover({ inputs: hyperframeInputs, url });
       }
-      if (!cancelled && hyperframeInputs) markSettled('hyperframe', hyperframeInputs);
+      if (!cancelled) markSettled('hyperframe', hyperframeInputs);
     })();
     return () => {
       cancelled = true;
@@ -198,11 +207,13 @@ export function useDraftWithFreshMediaState(
       ? suggestionUrl
       : null;
   const singleImageBucket = singleImagePath ? suggestionBucket : null;
-  const [freshSingleImageUrl, setFreshSingleImageUrl] = React.useState<string | null>(null);
+  const [freshSingleImage, setFreshSingleImage] = React.useState<SignedUrl | null>(null);
   const singleImageInputs =
     resolvedBrandId && singleImageBucket && singleImagePath
       ? `${resolvedBrandId}|${singleImageBucket}:${singleImagePath}`
       : null;
+  const freshSingleImageUrl =
+    freshSingleImage?.inputs === singleImageInputs ? freshSingleImage.url : null;
 
   React.useEffect(() => {
     if (!resolvedBrandId || !singleImageBucket || !singleImagePath || !singleImageInputs) return;
@@ -213,7 +224,7 @@ export function useDraftWithFreshMediaState(
       path: singleImagePath,
     }).then((url) => {
       if (cancelled) return;
-      if (url) setFreshSingleImageUrl(url);
+      if (url) setFreshSingleImage({ inputs: singleImageInputs, url });
       markSettled('singleImage', singleImageInputs);
     });
     return () => {
@@ -224,8 +235,8 @@ export function useDraftWithFreshMediaState(
   const freshDraft = React.useMemo(() => {
     const freshPublishing = Object.keys(freshByPath).length > 0 && draft.publishingAssets;
     const freshHyperframe = (freshHfMp4Url || freshHfCoverUrl) && draft.mediaSuggestion?.hyperframe;
-    const freshSingleImage = freshSingleImageUrl && draft.mediaSuggestion;
-    if (!freshPublishing && !freshReelUrl && !freshHyperframe && !freshSingleImage) return draft;
+    const hasFreshSingleImage = freshSingleImageUrl && draft.mediaSuggestion;
+    if (!freshPublishing && !freshReelUrl && !freshHyperframe && !hasFreshSingleImage) return draft;
     const next: OrganicCalendarDraft = { ...draft };
     if (freshPublishing && draft.publishingAssets) {
       next.publishingAssets = draft.publishingAssets.map((asset) =>
@@ -234,10 +245,10 @@ export function useDraftWithFreshMediaState(
           : asset,
       );
     }
-    if ((freshReelUrl || freshHyperframe || freshSingleImage) && draft.mediaSuggestion) {
+    if ((freshReelUrl || freshHyperframe || hasFreshSingleImage) && draft.mediaSuggestion) {
       next.mediaSuggestion = {
         ...draft.mediaSuggestion,
-        ...(freshSingleImage
+        ...(hasFreshSingleImage
           ? { assetUrl: freshSingleImageUrl, signedUrl: freshSingleImageUrl }
           : {}),
         ...(freshReelUrl && draft.mediaSuggestion.reel
