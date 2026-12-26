@@ -43,7 +43,7 @@ export const CAD_RENDER_UNSUPPORTED =
 
 /**
  * Which drawing format the bytes are, or null. Never by name: a DWG opens with its release
- * (`AC1032`, `AC1.50`), a binary DXF with its sentinel, and an ASCII DXF with group 0 `SECTION`,
+ * (`AC1032`, `AC1.50`, `AC2.10`), a binary DXF with its sentinel, and an ASCII DXF with group 0 `SECTION`,
  * after any number of 999 comments. The parser decides the same way (`Dxf::recognizes`), so a file
  * let through here is one it opens.
  */
@@ -51,7 +51,7 @@ export function cadDrawingFormat(bytes: Uint8Array): 'dwg' | 'dxf' | null {
   // latin1, byte for byte: a comment in any code page must not stop the read.
   const latin1 = new TextDecoder('latin1');
   const head = latin1.decode(bytes.subarray(0, 22));
-  if (/^AC1[0.]/.test(head)) return 'dwg';
+  if (/^AC(?:10|1\.|2\.)/.test(head)) return 'dwg';
   if (head === 'AutoCAD Binary DXF\r\n\x1a\0') return 'dxf';
   let at = head.startsWith('\u00ef\u00bb\u00bf') ? 3 : 0;
   // A group is two lines, its code and its value. Only the start of a line is decoded: a file that
