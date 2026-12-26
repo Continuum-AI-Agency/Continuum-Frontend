@@ -1,9 +1,8 @@
+import { EDITOR_TICK_TOLERANCE, editorTickAt, editorTickGraceSec } from '@continuum/contracts';
+
 // The output frame grid. Frame n is shown at n / fps, and a stretch of the timeline owns the
 // ticks in [start, end). Every seam is one shared number, so neighbouring stretches can neither
 // both draw a tick nor leave one undrawn, whatever the clip lengths are.
-
-/** Slack, in ticks, for times the Backend stores with six decimals (10/3 s as 3.333333). */
-const TICK_TOLERANCE = 1e-3;
 
 /**
  * A run of output ticks and the local clock at the first of them. `from`..`to` (exclusive) is
@@ -21,15 +20,15 @@ export type TickRun = {
 
 // `+ 0` turns the -0 that rounding up a tiny negative gives into a plain 0.
 const firstTickFrom = (sec: number, fps: number): number =>
-  Math.ceil(sec * fps - TICK_TOLERANCE) + 0;
+  Math.ceil(sec * fps - EDITOR_TICK_TOLERANCE) + 0;
 
 export const tickSec = (tick: number, fps: number): number => tick / fps;
 
 /** The tick on screen at `sec`. */
-export const tickAt = (sec: number, fps: number): number => Math.floor(sec * fps + TICK_TOLERANCE);
+export const tickAt = editorTickAt;
 
 /** How early a tick may read a start time and still count as on it. */
-export const tickGraceSec = (fps: number): number => TICK_TOLERANCE / fps;
+export const tickGraceSec = editorTickGraceSec;
 
 /** Seconds from a run's first tick to `tick`. */
 export const stepSec = (run: TickRun, tick: number): number => (tick - run.first) * (1 / run.fps);
