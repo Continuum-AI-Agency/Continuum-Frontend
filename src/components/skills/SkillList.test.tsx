@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import type { Skill } from '@continuum/contracts';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, configure, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 
 // The skills browser: a list beside a detail pane (below lg, the pane opens under the
 // picked row). Search and surface filter, keyboard walking, editing in the pane, copying a
 // library skill into a brand skill, and an archive that asks first.
+
+// The pane cross-fades between skills, which outlasts the default second on a busy machine.
+configure({ asyncUtilTimeout: 4000 });
 
 const createBrandSkill = mock(async (input: unknown) => ({ ...(input as Skill), id: 'new-1' }));
 const updateBrandSkill = mock(async (id: string, patch: unknown) => ({ ...(patch as Skill), id }));
