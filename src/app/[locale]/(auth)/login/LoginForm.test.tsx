@@ -19,6 +19,7 @@ mock.module('@/hooks/useAuth', () => ({
 }));
 mock.module('posthog-js', () => ({ default: { capture: () => undefined } }));
 
+import authMessages from '../../../../../messages/auth/en.json';
 import { LoginForm } from './LoginForm';
 
 afterEach(() => {
@@ -26,6 +27,7 @@ afterEach(() => {
   sendMagicLink.mockClear();
   signInWithPassword.mockClear();
   isEmailSendHeld = false;
+  window.history.replaceState(null, '', '/login');
 });
 
 test('on-demand validation rejects invalid email and preserves the sent-link view', async () => {
@@ -87,4 +89,23 @@ test('an email-send hold disables sending and resending but not password sign-in
   expect(screen.getByRole('button', { name: 'Sign in', exact: true }).hasAttribute('disabled')).toBe(
     false,
   );
+});
+
+// The page is prerendered without its query string, so the form has to pick both values up itself.
+test('explains a failed sign-in link and keeps the destination it carried', async () => {
+  window.history.replaceState(null, '', '/login?error=link_used&redirectTo=%2Fjaina');
+  render(<LoginForm />);
+  const explanation = authMessages.linkUsed;
+  expect(screen.getByText(explanation)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Email address'), {
+    target: { value: 'local@continuum.test' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Send sign-in link' }));
+  await waitFor(() =>
+    expect(sendMagicLink).toHaveBeenCalledWith({
+      email: 'local@continuum.test',
+      redirectTo: '/jaina',
+    }),
+  );
+  expect(screen.queryByText(explanation)).toBeNull();
 });

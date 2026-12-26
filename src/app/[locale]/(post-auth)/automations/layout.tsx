@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import type { ReactNode } from 'react';
+import { type ReactNode, Suspense } from 'react';
 import { FeatureMessages } from '@/i18n/FeatureMessages';
 import {
   canAccessAutomations,
@@ -8,12 +8,9 @@ import {
 } from '@/lib/automations/access';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 import { isAdminUser } from '@/lib/brands/brand-switcher-utils';
+import AutomationsLoading from './loading';
 
-// TODO: Cache Components adoption. Refactor this route so this opt-out can be removed.
-// See: https://nextjs.org/docs/app/guides/migrating-to-cache-components
-export const instant = false;
-
-export default async function AutomationsLayout({ children }: { children: ReactNode }) {
+async function AutomationsGate({ children }: { children: ReactNode }) {
   const { user } = await getActiveBrandContext();
   const environment = resolveAutomationDeploymentEnvironment({
     nodeEnv: process.env.NODE_ENV,
@@ -25,9 +22,17 @@ export default async function AutomationsLayout({ children }: { children: ReactN
     redirect('/dashboard');
   }
 
+  return children;
+}
+
+// The gate waits on the session, so it sits inside the boundary: the section's frame paints on
+// click, and nothing below renders until access is known.
+export default function AutomationsLayout({ children }: { children: ReactNode }) {
   return (
     <FeatureMessages scope="app/[locale]/(post-auth)/automations/layout.tsx">
-      {children}
+      <Suspense fallback={<AutomationsLoading />}>
+        <AutomationsGate>{children}</AutomationsGate>
+      </Suspense>
     </FeatureMessages>
   );
 }

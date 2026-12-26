@@ -12,8 +12,8 @@ import { isOnboardingComplete } from '@/lib/onboarding/state';
 import { ensureOnboardingState } from '@/lib/onboarding/storage';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
-// TODO: Cache Components adoption. Refactor this route so this opt-out can be removed.
-// See: https://nextjs.org/docs/app/guides/migrating-to-cache-components
+// Blocks on purpose: this address usually answers with a redirect, and streaming a frame first
+// would turn that 307 into a page that redirects itself. See instantOptOuts.test.ts.
 export const instant = false;
 
 type OnboardingPageProps = {
