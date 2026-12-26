@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { decideLowCreditsNudge } from './lowCreditsNudge';
+import { decideLowCreditsNudge, isBillingPage } from './lowCreditsNudge';
 import type { MeteredSidebarBilling } from './sidebarBilling';
 
 const metered = (patch: Partial<MeteredSidebarBilling>): MeteredSidebarBilling => ({
@@ -26,6 +26,15 @@ const decide = (patch: Partial<Parameters<typeof decideLowCreditsNudge>[0]>) =>
     alreadyNudged: false,
     ...patch,
   });
+
+describe('isBillingPage', () => {
+  test('is /settings/billing and nothing else in Settings', () => {
+    expect(isBillingPage('/settings/billing')).toBe(true);
+    expect(isBillingPage('/settings/general')).toBe(false);
+    expect(isBillingPage('/settings/billing-old')).toBe(false);
+    expect(isBillingPage('/library')).toBe(false);
+  });
+});
 
 describe('decideLowCreditsNudge', () => {
   test('an owner running low is nudged once', () => {

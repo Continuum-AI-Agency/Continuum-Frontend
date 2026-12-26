@@ -188,7 +188,6 @@ function AppSidebarInner({
     brandId: activeBrandId,
     owner,
     pathname,
-    section: searchParams.get('section'),
     navigate: navigateAfterForgeExit,
   });
   const { setOpen: openPalette } = useCommandPalette();
