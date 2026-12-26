@@ -54,6 +54,8 @@ describe('partitionForgeProjectFiles', () => {
       file('Invitados.PSD'),
       file('travel.ai'),
       file('spot.blend'),
+      file('plan.dwg'),
+      file('Plan.DXF'),
       file('example.HTML'),
       file('scene.htm'),
       file('pitch.PPTX'),
@@ -72,6 +74,9 @@ describe('partitionForgeProjectFiles', () => {
       'travel.ai',
       // A Blender scene uploads like an .aep; the forge reads its fields.
       'spot.blend',
+      // So does a drawing; the Backend decides by its bytes whether it is one.
+      'plan.dwg',
+      'Plan.DXF',
       'example.HTML',
       'scene.htm',
       'pitch.PPTX',
@@ -132,6 +137,12 @@ describe('matchDroppedFile', () => {
     const match = matchDroppedFile('teaser.aep', 'b'.repeat(64), [promo, teaser]);
     expect(match.kind).toBe('named');
     expect(match.kind === 'named' ? match.source.displayName : null).toBe('Teaser');
+  });
+
+  it('a drawing keeps no revisions, so its name alone is a new template', () => {
+    const plan = { ...source({ filename: 'plan.dwg', sourceChecksum: sha }), family: 'autocad' as const };
+    expect(matchDroppedFile('plan.dwg', 'b'.repeat(64), [plan])).toEqual({ kind: 'new' });
+    expect(matchDroppedFile('plan.dwg', sha, [plan]).kind).toBe('same');
   });
 
   it('a source with no recorded checksum never matches on bytes, and an unknown file is new', () => {

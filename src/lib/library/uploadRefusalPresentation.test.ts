@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import { LIBRARY_PRESENTATION_MAX_BYTES, LIBRARY_UPLOAD_MAX_BYTES } from '@continuum/contracts';
+import {
+  LIBRARY_PRESENTATION_MAX_BYTES,
+  LIBRARY_PROJECT_FILE_MAX_BYTES,
+  LIBRARY_UPLOAD_MAX_BYTES,
+} from '@continuum/contracts';
 import { createTranslator } from 'next-intl';
 import es from '../../../messages/library/es.json';
 import pt from '../../../messages/library/pt-BR.json';
@@ -35,5 +39,12 @@ describe('localized upload admission presentation', () => {
       'es',
     );
     expect(message).toContain('plantillas de presentación deben tener 64 MB o menos');
+    const drawing = { name: 'plan.dwg', size: LIBRARY_PROJECT_FILE_MAX_BYTES + 1 };
+    expect(uploadRefusalPresentation(drawing, translate('es'), 'es')).toContain(
+      'los dibujos de AutoCAD deben tener 250 MB o menos',
+    );
+    expect(uploadRefusalPresentation(drawing, translate('pt-BR'), 'pt-BR')).toContain(
+      'desenhos do AutoCAD devem ter no máximo 250 MB',
+    );
   });
 });

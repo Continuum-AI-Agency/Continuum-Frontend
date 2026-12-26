@@ -21,7 +21,7 @@ import {
 import { cn } from '@/lib/utils';
 
 export const FORGE_PROJECT_ACCEPT =
-  '.aep,.aepx,.aet,.zip,.html,.htm,.psd,.ai,.blend,.pptx,.potx,.ttf,.otf';
+  '.aep,.aepx,.aet,.zip,.html,.htm,.psd,.ai,.blend,.dwg,.dxf,.pptx,.potx,.ttf,.otf';
 
 /** Layered Photoshop and Illustrator files the Forge turns into a template: every layer comes in,
  * text stays live. */
@@ -54,7 +54,8 @@ export type DroppedFileMatch =
 /**
  * A dropped file against the templates already here: the same bytes (open that one, upload
  * nothing), the same file name (a new revision, or a new template — the person says which), or new.
- * A source that recorded no checksum never matches on bytes.
+ * A source that recorded no checksum never matches on bytes. An AutoCAD drawing keeps no revisions,
+ * so its name alone never asks.
  */
 export function matchDroppedFile(
   fileName: string,
@@ -65,7 +66,9 @@ export function matchDroppedFile(
     ? sources.find((source) => source.sourceChecksum?.toLowerCase() === checksum.toLowerCase())
     : undefined;
   if (same) return { kind: 'same', source: same };
-  const named = sources.find((source) => source.parse?.filename === fileName);
+  const named = sources.find(
+    (source) => source.parse?.filename === fileName && source.family !== 'autocad',
+  );
   return named ? { kind: 'named', source: named } : { kind: 'new' };
 }
 
@@ -97,7 +100,7 @@ export function partitionForgeProjectFiles(files: File[]): {
   return files.reduce<{ accepted: File[]; fonts: File[]; rejected: File[] }>(
     (result, file) => {
       const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
-      // A .blend uploads like an .aep: the Library registers it and the forge parses it.
+      // A .blend or a drawing uploads like an .aep: the Library registers it, the forge parses it.
       if (
         [
           '.aep',
@@ -107,6 +110,8 @@ export function partitionForgeProjectFiles(files: File[]): {
           '.html',
           '.htm',
           '.blend',
+          '.dwg',
+          '.dxf',
           '.pptx',
           '.potx',
           ...FORGE_DESIGN_EXTENSIONS,

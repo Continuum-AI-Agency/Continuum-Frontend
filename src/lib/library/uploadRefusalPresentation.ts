@@ -23,7 +23,9 @@ export function uploadRefusalPresentation(
       ? 'storage'
       : family === 'presentation'
         ? 'presentation'
-        : 'project';
+        : family === 'autocad'
+          ? 'drawing'
+          : 'project';
   const max =
     (kind === 'storage'
       ? LIBRARY_UPLOAD_MAX_BYTES

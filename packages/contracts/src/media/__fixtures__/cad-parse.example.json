@@ -1,0 +1,225 @@
+{
+  "parser": "source-library@0.1.0",
+  "sourceFamily": "autocad",
+  "appVersion": "AC1032",
+  "comps": [],
+  "ratios": [],
+  "slots": [],
+  "fonts": [],
+  "fields": [
+    {
+      "key": "TITLE_BLOCK#2A1.PROJECT",
+      "name": "PROJECT",
+      "kind": "text",
+      "target": {
+        "file": null,
+        "node": "TITLE_BLOCK#2A1",
+        "property": "PROJECT"
+      },
+      "default": "Example house",
+      "exposed": false,
+      "origin": "marked",
+      "unit": null
+    },
+    {
+      "key": "TITLE_BLOCK#2A1.SCALE",
+      "name": "SCALE",
+      "kind": "text",
+      "target": {
+        "file": null,
+        "node": "TITLE_BLOCK#2A1",
+        "property": "SCALE"
+      },
+      "default": "1:50",
+      "exposed": false,
+      "origin": "marked",
+      "unit": null
+    },
+    {
+      "key": "MTEXT#3F0.text",
+      "name": "General notes",
+      "kind": "text",
+      "target": {
+        "file": null,
+        "node": "MTEXT#3F0",
+        "property": "text"
+      },
+      "default": "General notes\nAll dimensions in millimetres.",
+      "exposed": false,
+      "origin": "discovered",
+      "unit": null
+    },
+    {
+      "key": "TEXT#3F4.text",
+      "name": "",
+      "kind": "text",
+      "target": {
+        "file": null,
+        "node": "TEXT#3F4",
+        "property": "text"
+      },
+      "default": "\nKitchen",
+      "exposed": false,
+      "origin": "discovered",
+      "unit": null
+    },
+    {
+      "key": "Walls.visible",
+      "name": "Walls",
+      "kind": "boolean",
+      "target": {
+        "file": null,
+        "node": "Walls",
+        "property": "visible"
+      },
+      "default": true,
+      "exposed": false,
+      "origin": "discovered",
+      "unit": null
+    },
+    {
+      "key": "Furniture.visible",
+      "name": "Furniture",
+      "kind": "boolean",
+      "target": {
+        "file": null,
+        "node": "Furniture",
+        "property": "visible"
+      },
+      "default": false,
+      "exposed": false,
+      "origin": "discovered",
+      "unit": null
+    }
+  ],
+  "outputs": [
+    {
+      "id": "Model",
+      "label": "Model",
+      "file": null,
+      "node": "Model",
+      "path": null,
+      "width": null,
+      "height": null,
+      "ratio": null,
+      "mediaType": "geometry",
+      "frameStart": null,
+      "frameEnd": null,
+      "fps": null,
+      "engine": null
+    },
+    {
+      "id": "A-101 Ground floor",
+      "label": "A-101 Ground floor",
+      "file": null,
+      "node": "A-101 Ground floor",
+      "path": null,
+      "width": null,
+      "height": null,
+      "ratio": null,
+      "mediaType": "image",
+      "frameStart": null,
+      "frameEnd": null,
+      "fps": null,
+      "engine": null
+    },
+    {
+      "id": "A-102 First floor",
+      "label": "A-102 First floor",
+      "file": null,
+      "node": "A-102 First floor",
+      "path": null,
+      "width": null,
+      "height": null,
+      "ratio": null,
+      "mediaType": "image",
+      "frameStart": null,
+      "frameEnd": null,
+      "fps": null,
+      "engine": null
+    }
+  ],
+  "externals": [
+    {
+      "kind": "reference",
+      "node": "SITE",
+      "path": "..\\site\\site-plan.dwg"
+    },
+    {
+      "kind": "file",
+      "node": "Notes",
+      "path": "romans.shx"
+    }
+  ],
+  "drawing": {
+    "release": "AC1032",
+    "objects": 1200,
+    "objectsRead": 1188,
+    "objectsUnread": {
+      "ACDBASSOCNETWORK": 12
+    },
+    "entities": 900,
+    "types": {
+      "LINE": 700,
+      "INSERT": 40,
+      "ACDBASSOCNETWORK": 12
+    },
+    "layerCount": 2,
+    "layers": [
+      "Walls",
+      "Furniture"
+    ],
+    "blockCount": 9,
+    "insertCount": 40,
+    "layouts": [
+      {
+        "name": "Model",
+        "model": true,
+        "paper": "",
+        "paperMillimetres": [
+          0,
+          0
+        ],
+        "viewports": 0
+      },
+      {
+        "name": "A-101 Ground floor",
+        "model": false,
+        "paper": "ISO_A1_(841.00_x_594.00_MM)",
+        "paperMillimetres": [
+          841,
+          594
+        ],
+        "viewports": 2
+      },
+      {
+        "name": "A-102 First floor",
+        "model": false,
+        "paper": "ISO_A1_(841.00_x_594.00_MM)",
+        "paperMillimetres": [
+          841,
+          594
+        ],
+        "viewports": 1
+      }
+    ],
+    "units": "mm",
+    "extents": {
+      "min": [
+        0,
+        0,
+        null
+      ],
+      "max": [
+        24000,
+        18000,
+        0
+      ]
+    },
+    "created": "2026-02-03",
+    "updated": "2026-11-19"
+  },
+  "filename": "example-house.dwg",
+  "sizeBytes": 482113,
+  "checksum": "0000000000000000000000000000000000000000000000000000000000000000"
+}

@@ -200,6 +200,8 @@ describe('format parity widening (Wave 0)', () => {
     ['scene.usdz', 'model/vnd.usdz+zip', 'model_3d', 'file', 'model_viewer'],
     ['spot.blend', 'application/x-blender', 'blender', 'file', 'none'],
     ['Spot.BLEND', '', 'blender', 'file', 'none'],
+    ['plan.dwg', 'image/vnd.dwg', 'autocad', 'file', 'none'],
+    ['Plan.DXF', '', 'autocad', 'file', 'none'],
   ] as const)('%s (%s) is %s, kind %s, preview %s', (fileName, mimeType, family, kind, strategy) => {
     const format = classifyLibraryFile({ fileName, mimeType });
     if (!format.accepted) throw new Error(`expected ${fileName} to be accepted`);
@@ -243,7 +245,6 @@ describe('accept anything', () => {
   it.each([
     ['notes.txt', 'text/plain'],
     ['mail.eml', 'message/rfc822'],
-    ['plan.dwg', ''],
     ['README', ''],
     ['clip.r3d', 'application/octet-stream'],
   ] as const)('%s is a generic file in media-source, never drawn', (fileName, mimeType) => {

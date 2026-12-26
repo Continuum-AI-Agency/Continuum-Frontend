@@ -1131,7 +1131,7 @@
   "uploadWaitingNetwork": "Aguardando conexão…",
   "uploadSidecarFailed": "Não foi possível anexar a prévia complementar",
   "uploadFontRefusal": "{file} é uma fonte: as fontes ficam no armazenamento de fontes da marca, não na Biblioteca.",
-  "uploadSizeRefusal": "{file} tem {size} MB — {kind, select, presentation {templates de apresentação devem ter no máximo {max, number} MB} project {projetos e pacotes do After Effects devem ter no máximo {max, number} MB} other {os envios estão limitados a {max, number} MB no momento}}.",
+  "uploadSizeRefusal": "{file} tem {size} MB — {kind, select, presentation {templates de apresentação devem ter no máximo {max, number} MB} drawing {desenhos do AutoCAD devem ter no máximo {max, number} MB} project {projetos e pacotes do After Effects devem ter no máximo {max, number} MB} other {os envios estão limitados a {max, number} MB no momento}}.",
   "otherVersionComments": "{count, plural, one {# comentário} other {# comentários}} em {viewingHead, select, yes {versões anteriores} other {outras versões}}",
   "commentMarkerAt": "Comentário em {timecode}: {title}",
   "commentMarkerFrom": "Comentário de {timecode}: {title}",

@@ -233,6 +233,7 @@ export const templateSourceFamilySchema = z.enum([
   'presentation',
   'web_component',
   'unity',
+  'autocad',
 ]);
 export type TemplateSourceFamily = z.infer<typeof templateSourceFamilySchema>;
 
@@ -248,6 +249,7 @@ export const templateSourceKindSchema = z.enum([
   'presentation',
   'web_component',
   'unity',
+  'autocad',
   'other',
 ]);
 export type TemplateSourceKind = z.infer<typeof templateSourceKindSchema>;
@@ -264,6 +266,7 @@ export const TEMPLATE_SOURCE_KIND_LABELS: Record<TemplateSourceKind, string> = {
   presentation: 'Presentation',
   web_component: 'Web component',
   unity: 'Unity',
+  autocad: 'AutoCAD',
   other: 'Other',
 };
 
@@ -1065,6 +1068,7 @@ export const TEMPLATE_SOURCE_FAMILIES_FROM_LIBRARY_FORMAT: Record<string, Templa
   after_effects: 'after_effects',
   after_effects_package: 'after_effects_package',
   blender: 'blender',
+  autocad: 'autocad',
   hyperframes: 'hyperframes',
   html_bundle: 'hyperframes',
   web_component: 'web_component',

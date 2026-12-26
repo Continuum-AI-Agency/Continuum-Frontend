@@ -68,6 +68,7 @@ import { useForgeExitGuard } from './useForgeExitGuard';
 const loadTemplateView = {
   template: () => import('@/components/forge/TemplateDetail'),
   scene: () => import('@/components/forge/SceneTemplateDetail'),
+  drawing: () => import('@/components/forge/CadDrawingDetail'),
   webComponent: () => import('@/components/forge/WebComponentTemplateDetail'),
   shared: () => import('@/components/forge/SharedTemplateDetail'),
   native: () => import('@/components/forge/native/NativeHyperframesEditor'),
@@ -81,6 +82,10 @@ const TemplateDetail = dynamic(
 );
 const SceneTemplateDetail = dynamic(
   () => loadTemplateView.scene().then((module) => module.SceneTemplateDetail),
+  { loading: viewLoading },
+);
+const CadDrawingDetail = dynamic(
+  () => loadTemplateView.drawing().then((module) => module.CadDrawingDetail),
   { loading: viewLoading },
 );
 const WebComponentTemplateDetail = dynamic(
@@ -722,6 +727,15 @@ export function ForgeWorkbench({
       ) : current?.family === 'blender' ? (
         // A .blend is fields and cameras, not comps and slots: none of the After Effects sheet applies.
         <SceneTemplateDetail
+          key={current.assetId}
+          brandId={brandId}
+          source={current}
+          onBack={() => open(null)}
+          onRename={(title) => void rename(current.assetId, title)}
+          onRemove={() => setRemoving(current)}
+        />
+      ) : current?.family === 'autocad' ? (
+        <CadDrawingDetail
           key={current.assetId}
           brandId={brandId}
           source={current}

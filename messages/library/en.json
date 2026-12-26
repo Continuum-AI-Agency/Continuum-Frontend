@@ -1131,7 +1131,7 @@
   "uploadWaitingNetwork": "Waiting for network…",
   "uploadSidecarFailed": "Could not attach sidecar preview",
   "uploadFontRefusal": "{file} is a font — fonts are kept in the brand font store, not the Library.",
-  "uploadSizeRefusal": "{file} is {size} MB — {kind, select, presentation {presentation templates must be {max, number} MB or smaller} project {After Effects projects and packages must be {max, number} MB or smaller} other {uploads are capped at {max, number} MB right now}}.",
+  "uploadSizeRefusal": "{file} is {size} MB — {kind, select, presentation {presentation templates must be {max, number} MB or smaller} drawing {AutoCAD drawings must be {max, number} MB or smaller} project {After Effects projects and packages must be {max, number} MB or smaller} other {uploads are capped at {max, number} MB right now}}.",
   "otherVersionComments": "{count, plural, one {# comment} other {# comments}} on {viewingHead, select, yes {earlier versions} other {other versions}}",
   "commentMarkerAt": "Comment at {timecode}: {title}",
   "commentMarkerFrom": "Comment from {timecode}: {title}",

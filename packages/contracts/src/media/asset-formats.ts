@@ -15,6 +15,8 @@ export type LibraryFormatFamily =
   | 'model_3d'
   /** A Blender scene: a Forge template source, parsed by the forge's `blend-library`. */
   | 'blender'
+  /** An AutoCAD drawing: a template source the forge reads; nothing renders it yet. */
+  | 'autocad'
   | 'html_bundle'
   | 'hyperframes'
   /** A web component project (`forge-component.json` in a zip): a Forge template source. */
@@ -291,6 +293,14 @@ export const LIBRARY_FORMATS: readonly LibraryFormatDefinition[] = [
     previewStrategy: 'none',
   },
   {
+    // Browsers name a drawing `image/vnd.dwg`; it is a file no browser draws.
+    family: 'autocad',
+    extensions: ['dwg', 'dxf'],
+    mimeTypes: ['image/vnd.dwg', 'image/x-dwg', 'application/acad', 'image/vnd.dxf', 'image/x-dxf'],
+    originalKind: 'file',
+    previewStrategy: 'none',
+  },
+  {
     family: 'after_effects',
     extensions: ['aep', 'aepx', 'aet'],
     mimeTypes: ['application/vnd.adobe.aftereffects.project'],
@@ -410,6 +420,7 @@ const PROJECT_FILE_FAMILIES: readonly LibraryFormatFamily[] = [
   'after_effects',
   'after_effects_package',
   'blender',
+  'autocad',
   'hyperframes',
 ];
 
@@ -441,7 +452,9 @@ export function libraryUploadRefusal(file: {
     return `${file.fileName} is ${megabytes(size)} MB — presentation templates must be ${LIBRARY_PRESENTATION_MAX_BYTES / MB} MB or smaller.`;
   }
   if (PROJECT_FILE_FAMILIES.includes(format.family) && size > LIBRARY_PROJECT_FILE_MAX_BYTES) {
-    return `${file.fileName} is ${megabytes(size)} MB — After Effects projects and packages must be ${LIBRARY_PROJECT_FILE_MAX_BYTES / MB} MB or smaller.`;
+    const what =
+      format.family === 'autocad' ? 'AutoCAD drawings' : 'After Effects projects and packages';
+    return `${file.fileName} is ${megabytes(size)} MB — ${what} must be ${LIBRARY_PROJECT_FILE_MAX_BYTES / MB} MB or smaller.`;
   }
   return null;
 }
