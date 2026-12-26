@@ -71,3 +71,42 @@ if (process.env.ALLOW_TEST_NETWORK_CACHE !== '1') {
 // The watchdog therefore lives OUTSIDE the process: scripts/test-isolated.mjs
 // (`bun run test:mcp`) runs one bun process per spec file and SIGKILLs a hung one,
 // reporting it as TIMEOUT. That is the only layer whose clock a spec cannot freeze.
+
+// Nor may a unit test reach Supabase. A call no spec stubbed used to go to a closed port, where
+// postgrest-js retries for 7 s and bun kills the test at 5 s with nothing but "timed out"; on a
+// machine with a local stack it read that database instead. It now fails at once and says why.
+// A spec that stubs fetch or createClient never gets here, and one that serves its own fake
+// Supabase on a local port still reaches it. ALLOW_TEST_NETWORK_SUPABASE=1 opts a run in.
+const SUPABASE_PATH = /^\/(?:rest|auth|storage|functions|graphql)\/v1(?:\/|$)/;
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
+const originOf = (url: string | undefined) =>
+  url && URL.canParse(url) ? new URL(url).origin : null;
+// Read once: a spec may later point SUPABASE_URL at its own server.
+const configuredOrigins = new Set([
+  originOf(process.env.SUPABASE_URL),
+  originOf(process.env.NEXT_PUBLIC_SUPABASE_URL),
+]);
+const networkFetch = globalThis.fetch;
+
+const unstubbed = (url: URL) => {
+  const message = `unit test reached Supabase (${url.pathname}): stub this call`;
+  return Response.json({ message, error: message, code: 'unstubbed_supabase' }, { status: 500 });
+};
+
+const guardedFetch = (input: string | URL | Request, init?: RequestInit) => {
+  const href = input instanceof Request ? input.url : String(input);
+  const url = URL.canParse(href) ? new URL(href) : null;
+  if (!url || !SUPABASE_PATH.test(url.pathname) || process.env.ALLOW_TEST_NETWORK_SUPABASE === '1')
+    return networkFetch(input, init);
+  const maybeOwnServer =
+    LOOPBACK.has(url.hostname) &&
+    url.port !== '' &&
+    url.port !== '54321' &&
+    !configuredOrigins.has(url.origin);
+  if (!maybeOwnServer) return Promise.resolve(unstubbed(url));
+  return networkFetch(input, init).catch((error: { code?: string }) => {
+    if (error.code === 'ConnectionRefused') return unstubbed(url);
+    throw error;
+  });
+};
+globalThis.fetch = Object.assign(guardedFetch, { preconnect: networkFetch.preconnect });
