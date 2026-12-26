@@ -333,6 +333,9 @@ describe('libraryUploadRefusal (decided before any byte is sent)', () => {
         sizeBytes: LIBRARY_PROJECT_FILE_MAX_BYTES + MB,
       }),
     ).toBe('comp.aep is 251 MB — After Effects projects and packages must be 250 MB or smaller.');
+    expect(libraryUploadRefusal({ fileName: 'plan.dwg', sizeBytes: 251 * MB })).toBe(
+      'plan.dwg is 251 MB — AutoCAD drawings must be 250 MB or smaller.',
+    );
     expect(libraryUploadRefusal({ fileName: 'pkg.zip', sizeBytes: 300 * MB })).toContain(
       'must be 250 MB',
     );
