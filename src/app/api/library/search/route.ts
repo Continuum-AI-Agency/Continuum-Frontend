@@ -1,4 +1,3 @@
-import { claimsIdentityOf } from '@/lib/auth/claims';
 import type {
   MediaSearchMatchReason,
   MediaSearchResponse,
@@ -7,6 +6,7 @@ import type {
 import { mediaSearchRequestSchema } from '@continuum/contracts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
+import { claimsIdentityOf } from '@/lib/auth/claims';
 import { resolveFieldFilterAssetIds } from '@/lib/library/customFields.server';
 import { buildCarousel, carouselSignablePaths } from '@/lib/media/carousel';
 import { embedSearchQuery } from '@/lib/media/embedQuery.server';
@@ -237,11 +237,15 @@ async function runTextSearch(
     threshold: number;
     rpcFilters: MediaSearchRpcFilters;
     visualEmbedding?: number[];
+    signal: AbortSignal;
   },
 ): Promise<{ matches: RankedMatch[]; strategy: SearchStrategy }> {
-  const { brandId, query, limit, threshold, rpcFilters, visualEmbedding } = params;
+  const { brandId, query, limit, threshold, rpcFilters, visualEmbedding, signal } = params;
 
-  const embedding = await embedSearchQuery(supabase, query);
+  // Each step below is a heavy read, so a caller that has gone (the @ picker drops a search as
+  // the word changes) costs the step that is running and none after it.
+  const embedding = await embedSearchQuery(supabase, query, signal);
+  signal.throwIfAborted();
 
   const semantic: RankedMatch[] = [];
   if (embedding) {
@@ -264,6 +268,7 @@ async function runTextSearch(
   // The query embedded into the IMAGE space finds footage whose pixels match
   // even when nobody tagged or described it. Extra recall, never required.
   const visual: RankedMatch[] = [];
+  signal.throwIfAborted();
   if (visualEmbedding) {
     const { data, error } = await mediaSchema(supabase).rpc('match_similar_assets', {
       query_embedding: visualEmbedding,
@@ -300,6 +305,7 @@ async function runTextSearch(
     }
   }
 
+  signal.throwIfAborted();
   const { data, error } = await mediaSchema(supabase).rpc('search_assets_ranked', {
     filter_brand_id: brandId,
     q: query,
@@ -314,6 +320,7 @@ async function runTextSearch(
     matchedOn: lexicalReasons(match, query),
   }));
 
+  signal.throwIfAborted();
   const commentIds = await findCommentAssetIds(supabase, brandId, query, limit);
   const commentHits: RankedMatch[] =
     commentIds.length === 0
@@ -497,6 +504,7 @@ export async function POST(request: Request) {
             threshold: req.threshold,
             rpcFilters,
             visualEmbedding: req.visualEmbedding,
+            signal: request.signal,
           })
         : {
             matches: (
@@ -561,6 +569,8 @@ export async function POST(request: Request) {
     };
     return NextResponse.json(result);
   } catch (err) {
+    // Nobody is left to read an answer, and nothing went wrong.
+    if (request.signal.aborted) return new NextResponse(null, { status: 499 });
     console.error('[library/search] search failed', err);
     return NextResponse.json({ error: 'Search failed' }, { status: 500 });
   }

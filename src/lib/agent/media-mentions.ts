@@ -184,6 +184,7 @@ export type FetchMediaMentionAssetsInput = {
   limit?: number;
   referenceSource?: MentionSource;
   uiText?: MediaMentionText;
+  signal?: AbortSignal;
 };
 
 // Lists library assets as mention suggestions. A query runs semantic search
@@ -201,6 +202,7 @@ export async function fetchMediaMentionAssets(
     limit = 24,
     referenceSource = 'organic',
     uiText,
+    signal,
   } = input;
   const trimmed = (query ?? '').trim();
 
@@ -209,6 +211,7 @@ export async function fetchMediaMentionAssets(
     const response = await fetch('/api/library/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal,
       body: JSON.stringify({
         brandId,
         mode: 'text',
@@ -225,7 +228,7 @@ export async function fetchMediaMentionAssets(
   }
 
   const params = buildLibraryQuery({ brandId, source: source ?? 'all', collectionId, limit });
-  const response = await fetch(`/api/library/assets?${params.toString()}`);
+  const response = await fetch(`/api/library/assets?${params.toString()}`, { signal });
   if (!response.ok) return [];
   const payload = (await response.json()) as { items?: MediaAsset[] };
   const suggestions = (payload.items ?? []).map((asset) =>

@@ -29,12 +29,15 @@ export type AgentMentionSuggestion = {
 };
 
 export type AgentMentionProvider = {
+  /** `signal` aborts once the picker no longer needs the answer. */
   getSuggestions: (input: {
     query: string;
+    signal?: AbortSignal;
   }) => AgentMentionSuggestion[] | Promise<AgentMentionSuggestion[]>;
   getChildSuggestions?: (
     parent: AgentMentionSuggestion,
     query: string,
+    signal?: AbortSignal,
   ) => AgentMentionSuggestion[] | Promise<AgentMentionSuggestion[]>;
 };
 
