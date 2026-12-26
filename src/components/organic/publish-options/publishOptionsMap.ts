@@ -3,7 +3,6 @@ import type {
   PublishOptionsByPlatform,
   PublishPlatform,
 } from '@continuum/contracts';
-import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 import type { UiLocale } from '@/i18n/config';
 import { formatDecimal } from '@/lib/format/decimal';
 
@@ -24,19 +23,6 @@ export function withPlatformOptions(
   if (Object.keys(cleaned).length === 0) delete next[platform];
   else next[platform] = cleaned;
   return next;
-}
-
-/**
- * True when this draft will publish its GENERATED video — the headless reel or HyperFrame
- * record, not media a person attached. The Backend makes the final call from the library
- * row's `source` (mediaProvenance.ts); this is the part the browser can know without that
- * read, so the Publish tab can show the AI label as locked on where it certainly applies.
- */
-export function publishesGeneratedVideo(draft: OrganicCalendarDraft): boolean {
-  if ((draft.publishingAssets ?? []).some((asset) => asset.kind === 'video')) return false;
-  const suggestion = draft.mediaSuggestion;
-  if (!suggestion || suggestion.mediaStatus === 'user_supplied') return false;
-  return Boolean(suggestion.reel?.generated || suggestion.hyperframe);
 }
 
 export function formatOffset(offsetMs: number, locale: UiLocale = 'en'): string {

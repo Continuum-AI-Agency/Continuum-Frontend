@@ -3,8 +3,8 @@
 import { useLocale, useTranslations } from 'next-intl';
 
 // The planner's Publish tab: what one destination platform does with this post beyond the
-// caption — the account's first comment, the video cover, Instagram Reel placement, and TikTok's
-// AI-generated and promotional-content labels.
+// caption — the account's first comment, the video cover, Instagram Reel placement, the AI label
+// and TikTok's promotional-content label.
 // Every control is gated by PLATFORM_CAPABILITIES, the same table the publisher refuses on,
 // so the UI never offers an option the publish would reject.
 
@@ -15,6 +15,7 @@ import {
   type PublishOptions,
   type PublishOptionsByPlatform,
   type PublishPlatform,
+  supportsAiLabel,
 } from '@continuum/contracts';
 import * as React from 'react';
 import { ImageUp, Spinner } from '@/components/icons';
@@ -25,7 +26,7 @@ import { uploadDraftCreative } from '@/lib/creative-assets/uploadDraftCreative';
 import { POST_PLATFORMS } from '@/lib/organic/postPlatforms';
 import { cn } from '@/lib/utils';
 import { InstagramMusicPicker } from './InstagramMusicPicker';
-import { formatOffset, publishesGeneratedVideo, withPlatformOptions } from './publishOptionsMap';
+import { formatOffset, withPlatformOptions } from './publishOptionsMap';
 
 export type PublishOptionsChange = (
   next: PublishOptionsByPlatform,
@@ -38,6 +39,8 @@ type Props = {
   publishOptions: PublishOptionsByPlatform | undefined;
   platform: PublishPlatform;
   format: PublishFormat;
+  /** The publish plan found AI-generated media, so the label goes on whatever the user picks. */
+  mediaGenerated?: boolean;
   brandId?: string;
   disabled?: boolean;
   optionsSaving?: boolean;
@@ -79,6 +82,7 @@ export function PublishOptionsPanel({
   publishOptions,
   platform,
   format,
+  mediaGenerated = false,
   brandId,
   disabled: readOnly,
   optionsSaving,
@@ -216,9 +220,10 @@ export function PublishOptionsPanel({
         />
       ) : null}
 
-      {can.aiGeneratedLabel && isVideo ? (
+      {supportsAiLabel(platform, format) ? (
         <AiLabelToggle
-          generated={publishesGeneratedVideo(draft)}
+          platform={label}
+          generated={mediaGenerated}
           checked={saved.aiGenerated === true}
           disabled={disabled}
           onCheckedChange={(checked) =>
@@ -295,11 +300,13 @@ function TrialReelToggle({
 }
 
 function AiLabelToggle({
+  platform,
   generated,
   checked,
   disabled,
   onCheckedChange,
 }: {
+  platform: string;
   generated: boolean;
   checked: boolean;
   disabled?: boolean;
@@ -314,8 +321,8 @@ function AiLabelToggle({
       <div className="flex items-start justify-between gap-3">
         <p id={descriptionId} className="text-xs text-muted-foreground">
           {generated
-            ? uiText('this_video_came_out_of_a_generation_pipeline__b801b07')
-            : uiText('turn_on_if_this_video_was_made_with_ai_contin_32b4cbd')}
+            ? uiText('aiLabelAutomatic', { platform })
+            : uiText('aiLabelManual')}
         </p>
         <Switch
           aria-label={uiText('ai_generated_content_871cd7d')}

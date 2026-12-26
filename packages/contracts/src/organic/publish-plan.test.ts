@@ -902,7 +902,7 @@ describe('resolvePublishPlan — options', () => {
     expect(reel.options.tiktok?.privacyLevel).toBeNull();
   });
 
-  it('labels a TikTok reel AI-generated from provenance or a generated source, never on Instagram', () => {
+  it('labels a reel AI-generated from provenance or a generated source, and says where it cannot', () => {
     const attached = draft({ formats: ['reel'], publishingAssets: [video] });
     expect(plan(attached, 'tiktok', { mediaGenerated: true }).options.aiGenerated).toBe(true);
     expect(plan(attached, 'tiktok').options.aiGenerated).toBe(false);
@@ -925,7 +925,10 @@ describe('resolvePublishPlan — options', () => {
     expect(fromReel.media[0]?.source).toBe('reel');
     expect(fromReel.options.aiGenerated).toBe(true);
 
-    expect(plan(attached, 'instagram', { mediaGenerated: true }).options.aiGenerated).toBeNull();
+    expect(plan(attached, 'instagram', { mediaGenerated: true }).options.aiGenerated).toBe(true);
+    const unlabelled = plan(attached, 'linkedin', { mediaGenerated: true });
+    expect(unlabelled.options.aiGenerated).toBeNull();
+    expect(unlabelled.notices.map((notice) => notice.code)).toContain('ai_label_unavailable');
   });
 
   it('refuses a first comment on a story', () => {

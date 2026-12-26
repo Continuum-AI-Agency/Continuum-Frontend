@@ -6,6 +6,7 @@ import {
   Clapperboard,
   Copy,
   Ellipsis,
+  FileClock,
   Hash,
   Info,
   SlidersHorizontal,
@@ -62,6 +63,7 @@ export function PostCommandMenu({
   renderAction,
   onShowDetails,
   onPlatformOptions,
+  onShowHistory,
   onEditCreativeDirection,
   onEditHashtags,
   onDuplicate,
@@ -76,6 +78,8 @@ export function PostCommandMenu({
   renderAction?: PostMenuAction;
   onShowDetails: () => void;
   onPlatformOptions?: () => void;
+  /** What happened to the post, from its media to what was sent. */
+  onShowHistory?: () => void;
   onEditCreativeDirection: () => void;
   onEditHashtags: () => void;
   /** Clone this post onto another day. Same picker the calendar card uses. */
@@ -140,6 +144,12 @@ export function PostCommandMenu({
             <Info className={iconClass} />
             {uiText('details_45989de')}
           </DropdownMenuItem>
+          {onShowHistory && (
+            <DropdownMenuItem onSelect={onShowHistory}>
+              <FileClock className={iconClass} />
+              {uiText('postHistory')}
+            </DropdownMenuItem>
+          )}
         </DropdownMenuGroup>
 
         <DropdownMenuSeparator />
