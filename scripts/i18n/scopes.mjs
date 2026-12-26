@@ -279,6 +279,8 @@ export function buildMessageScopes(projectDirectory) {
     return result;
   }
   const scopes = {};
+  // The nearest layout above each provider that sends messages of its own: always mounted with it.
+  const parents = {};
   const lazyBoundaries = new Set();
   function collect(seeds, rootLazy = null) {
     const visited = new Set();
@@ -321,7 +323,10 @@ export function buildMessageScopes(projectDirectory) {
         if (nearest === provider) seeds.push(boundary);
       }
     }
-    scopes[path.relative(sourceRoot, provider)] = collect(seeds.map((file) => [file, false]));
+    const name = path.relative(sourceRoot, provider);
+    scopes[name] = collect(seeds.map((file) => [file, false]));
+    const parent = ancestors(provider).find((layout) => info(layout).provider);
+    parents[name] = parent ? path.relative(sourceRoot, parent) : null;
   }
   const lazyScopes = {};
   // Visiting a boundary can discover another lazy boundary; resolve each once.
@@ -331,6 +336,7 @@ export function buildMessageScopes(projectDirectory) {
   }
   return {
     scopes,
+    parents,
     lazyScopes: Object.fromEntries(
       Object.entries(lazyScopes).sort(([a], [b]) => a.localeCompare(b)),
     ),
