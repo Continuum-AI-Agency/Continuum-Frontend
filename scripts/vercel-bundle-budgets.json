@@ -31,12 +31,6 @@
       "baselineBytes": 2148896
     },
     {
-      "name": "settings knowledge route",
-      "source": "routeFirstLoad",
-      "route": "/settings/knowledge",
-      "baselineBytes": 2685482
-    },
-    {
       "name": "settings messaging route",
       "source": "routeFirstLoad",
       "route": "/settings/messaging",

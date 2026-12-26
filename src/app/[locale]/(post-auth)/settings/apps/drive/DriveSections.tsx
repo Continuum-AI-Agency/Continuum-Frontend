@@ -1,7 +1,7 @@
 'use client';
 import { useLocale, useTranslations } from 'next-intl';
 
-// The client islands of Settings → Drive. App tokens are read and changed through server
+// The client islands of the Drive cards in Settings → Connected apps. App tokens are read and changed through server
 // actions (./actions); the plaintext exists only in the create response and is shown once.
 
 import { type CreateAppTokenResponse, createAppTokenRequestSchema } from '@continuum/contracts';

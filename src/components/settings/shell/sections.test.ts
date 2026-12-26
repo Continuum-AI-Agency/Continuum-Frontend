@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test';
+import path from 'node:path';
+import { MOVED_SECTIONS, movedSectionRedirects } from './movedSections';
 import {
   ACCOUNT_SECTIONS,
   BRAND_SECTIONS,
+  isSectionKey,
   resolveSection,
   SECTION_KEYS,
   SETTINGS_SECTIONS,
@@ -21,10 +24,7 @@ describe('settings section registry', () => {
       'general',
       'members',
       'brand-intelligence',
-      'knowledge',
-      'projects',
       'skills',
-      'prompts',
       'integrations',
       'messaging',
       'billing',
@@ -33,15 +33,13 @@ describe('settings section registry', () => {
       'profile',
       'connections',
       'apps',
-      'notifications',
       'brands',
-      'drive',
     ]);
   });
 
   test('gives every section a URL of its own', () => {
     expect(settingsHref('members')).toBe('/settings/members');
-    expect(settingsHref('drive', 'storage')).toBe('/settings/drive#storage');
+    expect(settingsHref('apps', 'storage')).toBe('/settings/apps#storage');
   });
 });
 
@@ -60,27 +58,61 @@ describe('section copy', () => {
 
 describe('legacy ?section= values', () => {
   test('resolve current names to themselves', () => {
-    for (const key of SECTION_KEYS) expect(resolveSection(key)).toBe(key);
+    for (const key of SECTION_KEYS) expect(resolveSection(key)).toEqual({ section: key });
   });
 
   test('map renamed sections to where their content lives now', () => {
-    expect(resolveSection('activation')).toBe('setup');
-    expect(resolveSection('brand-book')).toBe('brand-intelligence');
-    expect(resolveSection('brand')).toBe('brand-intelligence');
-    expect(resolveSection('activity')).toBe('apps');
+    expect(resolveSection('activation')).toEqual({ section: 'setup' });
+    expect(resolveSection('brand-book')).toEqual({ section: 'brand-intelligence' });
+    expect(resolveSection('brand')).toEqual({ section: 'brand-intelligence' });
+    expect(resolveSection('activity')).toEqual({ section: 'apps' });
   });
 
   test('fall back to General for anything else', () => {
-    expect(resolveSection(undefined)).toBe('general');
-    expect(resolveSection('nope')).toBe('general');
-    expect(resolveSection(['knowledge', 'billing'])).toBe('knowledge');
+    expect(resolveSection(undefined)).toEqual({ section: 'general' });
+    expect(resolveSection('nope')).toEqual({ section: 'general' });
+    expect(resolveSection('constructor')).toEqual({ section: 'general' });
+    expect(resolveSection(['members', 'billing'])).toEqual({ section: 'members' });
+  });
+});
+
+describe('sections that joined another page', () => {
+  test('open the card that holds them now, from ?section= and from their old URL', () => {
+    expect(Object.keys(MOVED_SECTIONS)).toEqual([
+      'knowledge',
+      'projects',
+      'prompts',
+      'notifications',
+      'drive',
+    ]);
+    for (const [key, target] of Object.entries(MOVED_SECTIONS)) {
+      expect(isSectionKey(key)).toBe(false);
+      expect(isSectionKey(target.section)).toBe(true);
+      expect(resolveSection(key)).toEqual(target);
+      expect(movedSectionRedirects()).toContainEqual({
+        source: `/settings/${key}`,
+        destination: settingsHref(target.section, target.anchor),
+        permanent: false,
+      });
+    }
+  });
+
+  test('the page each one joined renders its anchor', async () => {
+    const pages = path.resolve(import.meta.dir, '../../../app/[locale]/(post-auth)/settings');
+    for (const { section, anchor } of Object.values(MOVED_SECTIONS)) {
+      let source = '';
+      for await (const file of new Bun.Glob('**/*.tsx').scan(path.join(pages, section))) {
+        source += await Bun.file(path.join(pages, section, file)).text();
+      }
+      expect(source).toContain(`id="${anchor}"`);
+    }
   });
 });
 
 describe('sectionFromPathname', () => {
   test('reads the section segment', () => {
     expect(sectionFromPathname('/settings/members')).toBe('members');
-    expect(sectionFromPathname('/settings/drive')).toBe('drive');
+    expect(sectionFromPathname('/settings/apps')).toBe('apps');
   });
 
   test('returns null outside a section', () => {

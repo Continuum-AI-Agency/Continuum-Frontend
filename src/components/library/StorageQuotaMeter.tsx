@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 // matching the Backend's ceiling, so the bar fills the moment an upload starts.
 
 /** Where the allowance is explained and how to raise it — see DriveBrands. */
-export const STORAGE_ALLOWANCE_HREF = '/settings/drive#storage';
+export const STORAGE_ALLOWANCE_HREF = '/settings/apps#storage';
 
 export function formatGb(bytes: number, locale: UiLocale = 'en'): string {
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }).format(Number((bytes / 1e9).toFixed(1)))} GB`;

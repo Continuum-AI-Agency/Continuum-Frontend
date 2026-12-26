@@ -1,7 +1,7 @@
 'use client';
 import { useTranslations } from 'next-intl';
 
-// Settings → Projects: the create-and-manage surface for the sub-brand context scope.
+// Settings → Members: the create-and-manage surface for the sub-brand context scope.
 //
 // Deliberately NOT a rollup dashboard — no pipeline counts, no asset counts, no document
 // list. Those need reads across five schemas and belong to the wave that adds them; this is

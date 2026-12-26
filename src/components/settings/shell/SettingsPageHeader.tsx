@@ -19,11 +19,13 @@ export function SettingsPageHeader({
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    if (!hasMountedOnce) {
-      hasMountedOnce = true;
-      return;
-    }
-    heading.current?.focus();
+    const arrived = hasMountedOnce;
+    hasMountedOnce = true;
+    // A link can name a card (`/settings/apps#drive`). The section streams in after the browser
+    // looked for that id, so scroll to it now, and keep the heading's focus from scrolling back.
+    const card = document.getElementById(window.location.hash.slice(1));
+    if (arrived) heading.current?.focus({ preventScroll: Boolean(card) });
+    card?.scrollIntoView();
   }, []);
 
   return (

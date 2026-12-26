@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { BrandMembersSection } from '@/components/settings/BrandMembersSection';
 import { BrandInvitesSection } from '@/components/settings/brand/BrandInvitesSection';
+import { LazyProjectsSettingsSection } from '@/components/settings/lazySections';
 import { RoleCapabilityLegend } from '@/components/settings/RoleCapabilityLegend';
 import { SettingsPage, sectionMetadata, withBrand } from '@/components/settings/shell/SettingsPage';
 import { SettingsSection } from '@/components/settings/shell/SettingsSection';
@@ -34,6 +35,9 @@ export default function MembersSettingsPage() {
           readOnly={readOnly}
         >
           <BrandInvitesSection invites={invites} canEdit={access.canEditBrand} />
+        </SettingsSection>
+        <SettingsSection id="projects" title={t('m_53e890d5f0')} description={t('m_62af1136e7')}>
+          <LazyProjectsSettingsSection brandId={brand.id} />
         </SettingsSection>
       </SettingsPage>
     );

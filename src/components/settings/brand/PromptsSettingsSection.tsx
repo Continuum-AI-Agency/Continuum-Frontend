@@ -1,7 +1,7 @@
 'use client';
 import { useTranslations } from 'next-intl';
 
-// The prompt browser for Settings → Prompts — the one place prompts are authored.
+// The prompt browser for Settings → Skills — the one place prompts are authored.
 // The composer only *applies* a prompt (picking one types its text into the box) and
 // deep-links here to manage them, exactly as skills do.
 

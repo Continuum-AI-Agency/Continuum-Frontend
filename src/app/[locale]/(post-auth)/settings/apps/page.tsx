@@ -5,11 +5,12 @@ import { SettingsPage, sectionMetadata } from '@/components/settings/shell/Setti
 import { SettingsSection } from '@/components/settings/shell/SettingsSection';
 import { GlossaryTooltip } from '@/components/shared/glossary';
 import { getSettingsContext } from '@/lib/settings/context.server';
+import { DriveSettings } from './drive/DriveSettings';
 
 export const generateMetadata = () => sectionMetadata('apps');
 
 export default async function ConnectedAppsSettingsPage() {
-  const t = await getTranslations('settings');
+  const [t, { email }] = await Promise.all([getTranslations('settings'), getSettingsContext()]);
   return (
     <SettingsPage section="apps">
       <SettingsSection
@@ -34,6 +35,7 @@ export default async function ConnectedAppsSettingsPage() {
       >
         <McpActivityTable />
       </SettingsSection>
+      <DriveSettings email={email || t('m_ba10ca9cf0')} />
     </SettingsPage>
   );
 }
