@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { type BrandDocumentRow, reconcileDocuments } from './documentRows';
+import { type BrandDocumentRow, reconcileDocuments, requireDocumentWrite } from './documentRows';
 import { readyIntakeDocuments } from './intake';
 import {
   createDefaultOnboardingState,
@@ -74,4 +74,21 @@ test('a document with no row is kept as it was', () => {
   const { documents, dirty } = reconcileDocuments([stateDoc('local')], []);
   expect(documents.map((doc) => doc.id)).toEqual(['local']);
   expect(dirty).toBe(false);
+});
+
+test('a renamed document keeps its new name on the next load', () => {
+  const { documents } = reconcileDocuments(
+    [stateDoc('brief')],
+    [row('brief', { display_name: 'Brief de marca' })],
+  );
+  expect(documents[0]).toMatchObject({ name: 'Brief de marca', displayName: 'Brief de marca' });
+});
+
+test('a document write that was refused, or reached no row, is an error', () => {
+  expect(() => requireDocumentWrite({ error: { message: 'permission denied' } })).toThrow(
+    'permission denied',
+  );
+  expect(() => requireDocumentWrite({ error: null, data: [] }, 'doc-1')).toThrow('doc-1');
+  expect(() => requireDocumentWrite({ error: null, data: [] })).not.toThrow();
+  expect(() => requireDocumentWrite({ error: null, data: [{ id: 'doc-1' }] }, 'doc-1')).not.toThrow();
 });

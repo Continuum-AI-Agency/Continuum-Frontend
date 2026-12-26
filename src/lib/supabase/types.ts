@@ -27398,6 +27398,7 @@ export type Database = {
         Args: { p_payload: Json }
         Returns: Json
       }
+      library_rename_asset: { Args: { p_payload: Json }; Returns: Json }
       library_reorder_asset_versions: {
         Args: { p_payload: Json }
         Returns: Json

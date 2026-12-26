@@ -20,6 +20,7 @@ import type {
   LibraryPreviewFrame,
   MediaAsset,
   MediaComment,
+  RenameAssetResult,
 } from '@continuum/contracts';
 import {
   buildLibraryAssetHref,
@@ -31,7 +32,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Columns2, Layers2 } from '@/components/icons';
 import { ProvenancePanel } from '@/components/library/detail/ProvenancePanel';
 import { viewerFamily } from '@/components/library/viewers';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription } from '@/components/ui/dialog';
 import { buildCommentThreads, summarizeReactions } from '@/lib/library/comments';
 import { enrichOnOpen } from '@/lib/library/enrichment';
 import { useLibraryPlayback } from '@/lib/library/libraryPlayback';
@@ -43,6 +44,7 @@ import { EditTimelineButton } from '../editor/EditTimelineButton';
 import { LibraryMediaPickerDialog } from '../editor/LibraryMediaPickerDialog';
 import { AssetFieldsPanel } from '../fields/AssetFieldsPanel';
 import { AssetInfoPanel } from './AssetInfoPanel';
+import { AssetName } from './AssetName';
 import { formatTimecodeRange } from './annotationGeometry';
 import { fileExtension, formatBytes } from './assetFileMeta';
 import { AudioStage } from './audio/AudioStage';
@@ -77,6 +79,7 @@ import { type PostCommentInput, useAssetComments } from './useAssetComments';
 import { useAssetTranscript } from './useAssetTranscript';
 import { useAssetVersions } from './useAssetVersions';
 import { useCommentReactions } from './useCommentReactions';
+import { useRenamedCopy } from './useRenamedCopy';
 import { useMarkAssetSeen } from './useMarkAssetSeen';
 import { useOpportunisticPoster } from './useOpportunisticPoster';
 import { VersionRail } from './VersionRail';
@@ -182,14 +185,16 @@ export function AssetDetailModal({
   onPrev,
   onNext,
 }: AssetDetailModalProps) {
-  if (!asset) return null;
+  const [shown, onRenamed] = useRenamedCopy(asset);
+  if (!shown) return null;
   // Keyed per asset so comments, selection, drafts, and the viewed version never
   // leak across assets.
   return (
     <AssetDetailDialog
-      key={asset.id}
+      key={shown.id}
       brandId={brandId}
-      asset={asset}
+      asset={shown}
+      onRenamed={onRenamed}
       onClose={onClose}
       onAssetChanged={onAssetChanged}
       initialDeepLink={initialDeepLink}
@@ -204,6 +209,7 @@ export function AssetDetailModal({
 function AssetDetailDialog({
   brandId,
   asset,
+  onRenamed,
   onClose,
   onAssetChanged,
   initialDeepLink,
@@ -211,7 +217,10 @@ function AssetDetailDialog({
   onDeepLinkChange,
   onPrev,
   onNext,
-}: AssetDetailModalProps & { asset: MediaAsset }) {
+}: AssetDetailModalProps & {
+  asset: MediaAsset;
+  onRenamed: (renamed: RenameAssetResult) => void;
+}) {
   const calendarLocale = useUiLocale();
 
   const translateUi = useUiTranslations('library');
@@ -516,9 +525,13 @@ function AssetDetailDialog({
             </div>
           ) : null}
           <div className="min-w-0">
-            <DialogTitle className="truncate text-sm font-medium">
-              {asset.title ?? asset.fileName}
-            </DialogTitle>
+            <AssetName
+              asset={asset}
+              onRenamed={(renamed) => {
+                onRenamed(renamed);
+                onAssetChanged?.();
+              }}
+            />
             <DialogDescription className="truncate text-xs text-muted-foreground">
               {assetMetaLine(asset, calendarLocale)}
               {previewFrame !== 'native' && previewFrameSpec(previewFrame)
