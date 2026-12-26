@@ -2,6 +2,7 @@ import {
   type EditorAudioFadeClock,
   type EditorClipTiming,
   type EditorTimeRemapPoint,
+  editorSpanShowsAt,
   type NumericKeyframe,
   nestedChildTimeSec,
 } from '@continuum/contracts';
@@ -21,6 +22,7 @@ import {
   tailFadeFor,
 } from '../render/transitions';
 import { calibratedAacConfig, trimAacPadding } from './aacTiming';
+import { absentSourceError, isAbsentSource } from './absentSources';
 import { appendRange, appendStill, loadMediabunny, throwIfAborted } from './appendRange';
 import type { AudioPlanItem, AudioSourceLease } from './audioMix';
 import {
@@ -328,6 +330,14 @@ function mediaLeases(mb: MediabunnyModule) {
 }
 type MediaLeases = ReturnType<typeof mediaLeases>;
 
+/** Stands where a frame request left a source out: it holds the clip's place and cannot be drawn. */
+const absentStill = (itemId: string): StillLease => ({
+  open: async () => {
+    throw absentSourceError(itemId);
+  },
+  release: () => {},
+});
+
 /** A still's size. Decoding it up front fails a bad image before the render, not in the middle. */
 async function measureStill(still: StillLease): Promise<{ width: number; height: number }> {
   const { width, height } = await still.open();
@@ -347,9 +357,10 @@ async function prepareOverlays(
   const prepared: PreparedOverlay[] = [];
   for (const overlay of overlays) {
     throwIfAborted(signal);
-    if (overlay.kind === 'image') {
-      const still = media.still(overlay.blob);
-      await measureStill(still);
+    const absent = snapshot && isAbsentSource(overlay.blob);
+    if (overlay.kind === 'image' || absent) {
+      const still = absent ? absentStill(overlay.itemId) : media.still(overlay.blob);
+      if (!absent) await measureStill(still);
       const durationSec =
         overlay.durationSec && overlay.durationSec > 0
           ? overlay.durationSec
@@ -461,8 +472,7 @@ async function drawPreparedOverlays(
   graceSec: number,
 ): Promise<void> {
   for (const overlay of overlays) {
-    const untilSec = sec + graceSec - overlay.startSec;
-    if (untilSec < 0 || untilSec >= overlay.outputDurationSec) {
+    if (!editorSpanShowsAt(overlay.startSec, overlay.outputDurationSec, sec, graceSec)) {
       await releaseOverlays([overlay]);
       continue;
     }
@@ -520,8 +530,7 @@ async function drawPreparedGroups(
 ): Promise<void> {
   for (const group of groups) {
     const { spec, canvas, context: childContext } = group;
-    const untilSec = sec + graceSec - spec.startSec;
-    if (untilSec < 0 || untilSec >= spec.durationSec) {
+    if (!editorSpanShowsAt(spec.startSec, spec.durationSec, sec, graceSec)) {
       await releaseGroup(group);
       continue;
     }
@@ -627,6 +636,18 @@ export async function renderTimeline(
       // head fade comes from its own transition, its tail from the next clip's.
       const headFade = headFadeFor(item.transition, i === 0);
       const tailFade = tailFadeFor(items[i + 1]?.transition);
+
+      if (options.frameTimeSec !== undefined && isAbsentSource(item.blob)) {
+        prepared.push({
+          kind: 'image',
+          still: absentStill(item.itemId),
+          durationSec: item.durationSec ?? 0,
+          effects: item.effects,
+          headFade,
+          tailFade,
+        });
+        continue;
+      }
 
       if (item.kind === 'image') {
         const still = media.still(item.blob);

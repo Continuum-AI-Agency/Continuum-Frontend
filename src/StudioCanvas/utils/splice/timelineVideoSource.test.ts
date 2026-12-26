@@ -12,6 +12,7 @@ import {
   i420Layout,
   LIMITED_BT709,
   limitedBt709,
+  rgbToI420,
   timelineVideoEncoding,
 } from './timelineVideoSource';
 
@@ -100,6 +101,81 @@ describe('i420Layout', () => {
   it('refuses dimensions I420 cannot carry', () => {
     expect(() => i420Layout(1081, 1920)).toThrow(/even/);
     expect(() => i420Layout(0, 2)).toThrow(/at least 2/);
+  });
+});
+
+describe('rgbToI420', () => {
+  /** What the shader is asked for: each pixel's Y, and Cb/Cr of each 2x2 block's mean colour. */
+  function expected(rgba: Uint8ClampedArray, width: number, height: number): Uint8Array {
+    const layout = i420Layout(width, height);
+    const [y, u, v] = layout.planes;
+    const out = new Uint8Array(layout.byteLength);
+    const at = (x: number, row: number) => rgba.subarray((row * width + x) * 4);
+    for (let row = 0; row < height; row++)
+      for (let x = 0; x < width; x++) {
+        const [r, g, b] = at(x, row);
+        out[y.offset + row * y.stride + x] = limitedBt709(r, g, b)[0];
+      }
+    for (let row = 0; row < height; row += 2)
+      for (let x = 0; x < width; x += 2) {
+        const mean = [0, 1, 2].map(
+          (c) =>
+            (at(x, row)[c] + at(x + 1, row)[c] + at(x, row + 1)[c] + at(x + 1, row + 1)[c]) / 4,
+        );
+        const [, cb, cr] = limitedBt709(mean[0], mean[1], mean[2]);
+        out[u.offset + (row / 2) * u.stride + x / 2] = cb;
+        out[v.offset + (row / 2) * v.stride + x / 2] = cr;
+      }
+    return out;
+  }
+
+  it('is the reference colour maths for every pixel and block, in the read-back layout', () => {
+    let seed = 7;
+    const next = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return (seed >> 8) & 255;
+    };
+    // Off the 8-pixel grid too, where the planes carry padding.
+    for (const [width, height] of [
+      [256, 128],
+      [642, 6],
+      [2, 2],
+    ]) {
+      const rgba = Uint8ClampedArray.from({ length: width * height * 4 }, (_, i) =>
+        i % 4 === 3 ? 255 : next(),
+      );
+      const layout = i420Layout(width, height);
+      const out = new Uint8Array(layout.byteLength);
+      rgbToI420(new Uint32Array(rgba.buffer), 'RGBA', layout, out);
+      expect(out).toEqual(expected(rgba, width, height));
+
+      const bgra = rgba.slice();
+      for (let i = 0; i < bgra.length; i += 4) [bgra[i], bgra[i + 2]] = [rgba[i + 2], rgba[i]];
+      const swapped = new Uint8Array(layout.byteLength);
+      rgbToI420(new Uint32Array(bgra.buffer), 'BGRA', layout, swapped);
+      expect(swapped).toEqual(out);
+    }
+  });
+
+  it('maps black, white and the primaries as the reference does', () => {
+    const layout = i420Layout(2, 2);
+    for (const [r, g, b] of [
+      [0, 0, 0],
+      [255, 255, 255],
+      [255, 0, 0],
+      [0, 255, 0],
+      [0, 0, 255],
+    ]) {
+      const out = new Uint8Array(layout.byteLength);
+      rgbToI420(
+        new Uint32Array(4).fill(((255 << 24) | (b << 16) | (g << 8) | r) >>> 0),
+        'RGBA',
+        layout,
+        out,
+      );
+      const [y, cb, cr] = limitedBt709(r, g, b);
+      expect(layout.planes.map((plane) => out[plane.offset])).toEqual([y, cb, cr]);
+    }
   });
 });
 
