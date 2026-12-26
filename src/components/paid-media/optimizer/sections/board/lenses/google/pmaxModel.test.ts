@@ -6,13 +6,13 @@ import {
   pmaxLensTakeaway,
 } from '@continuum/contracts';
 import {
-  easyFitPmaxRead,
+  marcaUnoPmaxRead,
   PINK_AD_WINNER,
   pinkCampaignsRead,
-  tangassiPmaxRead,
-  VIVO_PMAX_CARD,
-  VIVO_PMAX_CARD_ES,
-  vivoPmaxRead,
+  marcaAzulPmaxRead,
+  AGENCIA_PMAX_CARD,
+  AGENCIA_PMAX_CARD_ES,
+  agenciaPmaxRead,
 } from '../../../google/views/__fixtures__/lensReads';
 import {
   buildPmaxModel,
@@ -22,7 +22,7 @@ import {
   positionOf,
 } from './pmaxModel';
 
-const CARDS = [VIVO_PMAX_CARD, PINK_AD_WINNER].map((card) => PlatformCardSchema.parse(card));
+const CARDS = [AGENCIA_PMAX_CARD, PINK_AD_WINNER].map((card) => PlatformCardSchema.parse(card));
 
 function modelOf(raw: unknown, goal: number | null, cards: PlatformCard[] | null = CARDS) {
   return buildPmaxModel(GoogleSignalsReadSchema.parse(raw), cards, goal);
@@ -34,8 +34,8 @@ function pmaxOf(model: PmaxModel) {
 }
 
 describe('buildPmaxModel', () => {
-  it('Vivo 47: SALES-PMAX-OCTUBRE costs $3,283 per conversion, 8.2× its $400 goal (V4)', () => {
-    const model = pmaxOf(modelOf(vivoPmaxRead(), 400));
+  it('Agencia Demo: SALES-PMAX-OCTUBRE costs $3,283 per conversion, 8.2× its $400 goal (V4)', () => {
+    const model = pmaxOf(modelOf(agenciaPmaxRead(), 400));
     const [pmax] = model.campaigns;
     expect(pmax?.name).toBe('SALES-PMAX-OCTUBRE');
     expect(Math.round(pmax?.costPerConversion ?? 0)).toBe(3283);
@@ -51,8 +51,8 @@ describe('buildPmaxModel', () => {
   });
 
   it('matches the Spanish V4 card by idea and campaign, never by its words (decision 3)', () => {
-    const spanish = [PlatformCardSchema.parse(VIVO_PMAX_CARD_ES)];
-    const [pmax] = pmaxOf(modelOf(vivoPmaxRead(), 400, spanish)).campaigns;
+    const spanish = [PlatformCardSchema.parse(AGENCIA_PMAX_CARD_ES)];
+    const [pmax] = pmaxOf(modelOf(agenciaPmaxRead(), 400, spanish)).campaigns;
     expect(pmax?.finding?.headline).toBe(
       'SALES-PMAX-OCTUBRE: $3,283 MXN por conversión frente a un CPA objetivo de $400 MXN',
     );
@@ -61,23 +61,23 @@ describe('buildPmaxModel', () => {
   });
 
   it('names the campaign whose channels it reads next: the PMax that spent most', () => {
-    expect(leadPmaxCampaign(GoogleSignalsReadSchema.parse(easyFitPmaxRead()))).toEqual({
-      id: 'easy-fit-pmax',
+    expect(leadPmaxCampaign(GoogleSignalsReadSchema.parse(marcaUnoPmaxRead()))).toEqual({
+      id: 'marca-uno-pmax',
       window: { since: '2026-10-01', until: '2026-10-31' },
     });
     expect(leadPmaxCampaign(GoogleSignalsReadSchema.parse(pinkCampaignsRead()))).toBeNull();
   });
 
   it("reads the campaign's own target CPA before the portfolio goal, as the detector does", () => {
-    const model = pmaxOf(modelOf(vivoPmaxRead(400), 900));
+    const model = pmaxOf(modelOf(agenciaPmaxRead(400), 900));
     expect(model.campaigns[0]?.goal).toEqual({ value: 400, source: 'target_cpa' });
   });
 
-  it('Easy Fit: two Performance Max under the $99 goal, 38% of the spend, asset groups not read', () => {
-    const model = pmaxOf(modelOf(easyFitPmaxRead(), 99, []));
+  it('Marca Uno: two Performance Max under the $99 goal, 38% of the spend, asset groups not read', () => {
+    const model = pmaxOf(modelOf(marcaUnoPmaxRead(), 99, []));
     expect(model.campaigns.map((campaign) => campaign.name)).toEqual([
-      'Easy Fit',
-      'PMax | Octubre | Easy Fit | Leads',
+      'Marca Uno',
+      'PMax | Octubre | Marca Uno | Leads',
     ]);
     expect(model.campaigns.map((campaign) => campaign.costPerConversion?.toFixed(2))).toEqual([
       '30.99',
@@ -92,8 +92,8 @@ describe('buildPmaxModel', () => {
     expect(model.campaigns[0]?.finding).toBeNull();
   });
 
-  it('Tangassi: no goal to read it against, and 70% of the spend in Performance Max', () => {
-    const model = pmaxOf(modelOf(tangassiPmaxRead(), null, []));
+  it('MarcaAzul: no goal to read it against, and 70% of the spend in Performance Max', () => {
+    const model = pmaxOf(modelOf(marcaAzulPmaxRead(), null, []));
     expect(model.campaigns[0]).toMatchObject({
       name: 'Necesidades SLP',
       goal: null,
@@ -115,17 +115,17 @@ describe('buildPmaxModel', () => {
   });
 
   it('unread, failed and empty reads say what they are', () => {
-    expect(modelOf({ ...vivoPmaxRead(), signals: null, rejected: [] }, 400)).toEqual({
+    expect(modelOf({ ...agenciaPmaxRead(), signals: null, rejected: [] }, 400)).toEqual({
       kind: 'unread',
       reason: 'The Google read came back incomplete',
     });
-    const failed = vivoPmaxRead();
+    const failed = agenciaPmaxRead();
     if (failed.signals?.google) delete failed.signals.google.campaigns;
     expect(modelOf({ ...failed, skipped: { read_failed_campaign_window: 1 } }, 400)).toEqual({
       kind: 'unread',
       reason: "Google's campaign read failed",
     });
-    const idle = vivoPmaxRead();
+    const idle = agenciaPmaxRead();
     for (const campaign of idle.signals?.google?.campaigns ?? []) campaign.totals.spend = 0;
     expect(modelOf(idle, 400).kind).toBe('empty');
   });

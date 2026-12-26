@@ -55,8 +55,17 @@ export const AGENT_FIELD_WHITELIST: Record<StudioNodeType, string[]> = {
   // the agent gets ids from the `list_elements` tool. `elementName` is display-only
   // (a label fallback), carried so a projection reads as a name and not a bare uuid.
   element: ['elementId', 'elementName'],
+  // A source's settings; what its last run fetched rides on the node as `sourceRun`.
+  unsplashSearch: ['query', 'count', 'orientation'],
+  instagramPull: ['handle', 'count'],
+  // The pin and the ports it exposes; the pin is set by placing the template, not by edit.
+  pipeline: ['pipelineId', 'familyId', 'revision', 'name', 'inputs', 'outputs'],
   // The cut is the node's settings; `durationSec` is what the last run rendered, read-only.
   fastCut: ['pacing', 'rung', 'bars', 'transients', 'durationSec'],
+  // The whole cut, as the JSON an agent edits: the same array the canvas editor shows.
+  direction: ['sequence'],
+  // What the last run cut, read-only.
+  sequence: ['sequenceDurationSec'],
   videoDecode: ['value'],
   frameExtract: ['selector', 'timestampSec', 'outputWidth', 'quality'],
   nanoGen: ['model', 'positivePrompt', 'aspectRatio', 'imageSize'],
@@ -259,7 +268,7 @@ function isEmpty(value: unknown): boolean {
 
 const MAX_PROJECTED_TIMELINE_ITEMS = 40;
 
-// A batch is capped at 100 items and each one can carry a signed URL and storage
+// A batch is capped at MAX_BATCH_ITEMS items and each one can carry a signed URL and storage
 // coordinates. The agent needs to know WHAT is in the batch and HOW MANY — never the
 // bytes-level identity of every item.
 const MAX_PROJECTED_BATCH_ITEMS = 20;
@@ -406,6 +415,7 @@ const OUTPUT_VIDEO_TYPES = new Set([
   'extendVideo',
   'timelineEditor',
   'hyperframesAgent',
+  'sequence',
 ]);
 
 function attachmentFor(

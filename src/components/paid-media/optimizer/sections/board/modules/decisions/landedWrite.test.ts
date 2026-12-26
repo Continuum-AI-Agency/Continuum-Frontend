@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { landedWriteOf, type MutationRecord, revertedAuditOf, writeStands } from './landedWrite';
 
-/** Vivo 47's G03 recommendation: EKATAR 1,179 → 1,473.75 MXN/day. */
+/** Agencia Demo's G03 recommendation: EKATAR 1,179 → 1,473.75 MXN/day. */
 const REC = '099715be-19c7-4c04-9cac-1e416391498a';
 const AUDIT = '0f0f0f0f-0000-4000-8000-000000000001';
 

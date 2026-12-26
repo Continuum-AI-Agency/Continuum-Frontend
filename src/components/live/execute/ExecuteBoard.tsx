@@ -5,8 +5,8 @@
 // opens its detail; a pending one the client may approve says so, a done one can be undone.
 
 import type { Execution } from '@continuum/contracts';
-import { CalendarClock, ChevronDown, ListChecks, ListFilter, Undo2 } from 'lucide-react';
 import { type KeyboardEvent, type MouseEvent, useState } from 'react';
+import { CalendarClock, ChevronDown, ListChecks, ListFilter, Undo2 } from '@/components/icons';
 import { useExecuteCopy, useExecuteLocale } from './copy';
 import { dayTime, relativeDay, shortDay, signedPercent } from './format';
 import {

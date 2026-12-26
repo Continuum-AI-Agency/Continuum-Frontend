@@ -7,24 +7,24 @@ import { renderHook } from '@/i18n/__tests__/render';
 // PP-DT-E-optimizer-meta-reads-on-google-account (deep test 2026-10-31, lane E). Scale selects a
 // Google customer on its Google platform, and every Optimizer view under it posted that id to
 // paid-media-metrics as a META ad account (ad-set snapshots, campaign snapshots, the ad-set
-// inventory): two or three 404s on every Pink Elephant and Tangassi page. The brand's account
+// inventory): two or three 404s on every Marca Rosa and MarcaAzul page. The brand's account
 // list names each account's platform; an account it names on another platform is never posted to
 // the Meta reader, and a Meta account (or one the list does not name) is read as before.
 
-const GOOGLE = '6619636193';
-const META = 'act_1779847382038564';
+const GOOGLE = '7000001005';
+const META = 'act_7000000000001017';
 const UNLISTED = 'act_999';
-const BRAND = '8e5b7185-e43f-4150-b763-b86c4f5297a0';
+const BRAND = '00000000-0000-4000-8000-0000000c1e06';
 
 const ACCOUNTS = [
   {
     platform: 'google_ads',
     account_id: GOOGLE,
-    name: 'Pink Elephant',
+    name: 'Marca Rosa',
     status: null,
     currency: 'MXN',
   },
-  { platform: 'meta_ads', account_id: META, name: 'VIVO47 MKT', status: null, currency: 'MXN' },
+  { platform: 'meta_ads', account_id: META, name: 'AGENCIADEMO MKT', status: null, currency: 'MXN' },
 ];
 
 const invoke = mock(async (_name: string, _options: { body: Record<string, unknown> }) => ({

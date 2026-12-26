@@ -4,7 +4,7 @@
 // against its goal. A ring of the results against what the spend would buy at the goal (or, with
 // no goal, against what the platform reports), the cost per result on a bullet in the diverging
 // tone, the spend, and the 7-day cost per result over the last 30 days with the goal's line. When
-// the reading counts otherwise than the platform (Vivo 47: 592 real results against the 4,051
+// the reading counts otherwise than the platform (Agencia Demo: 592 real results against the 4,051
 // conversions Google reports), a switch shows the platform's number beside the counted one.
 //
 // The figure is the counted kind's portfolios' own figure, the one the lanes print beside it

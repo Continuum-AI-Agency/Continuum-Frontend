@@ -48,7 +48,10 @@ function canvas(n: number, name: string, extra: Partial<LiveCanvas> = {}): LiveC
 
 /** The starter panels the Backend gives every brand (frozen, no maker). */
 const starters = (locale: 'es' | 'en') => [
-  canvas(101, locale === 'es' ? 'Canales pagos' : 'Paid channels', { createdBy: null, locked: true }),
+  canvas(101, locale === 'es' ? 'Canales pagos' : 'Paid channels', {
+    createdBy: null,
+    locked: true,
+  }),
   canvas(102, locale === 'es' ? 'Orgánico' : 'Organic', { createdBy: null, locked: true }),
   canvas(103, locale === 'es' ? 'Creativos' : 'Creative', { createdBy: null, locked: true }),
 ];
@@ -114,7 +117,7 @@ export function nowResponse(canvasId: string | null, list: LiveCanvas[]): LiveNo
 /** A sample balance: 12,500 credits left of 20,000. */
 export const TOPBAR_BILLING: SidebarBillingView = {
   kind: 'metered',
-  href: '/settings?section=billing',
+  href: '/settings/billing',
   planLabel: 'Demo plan',
   remainingCredits: 12_500,
   includedRemainingCredits: 12_500,

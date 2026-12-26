@@ -6,17 +6,17 @@
 // recommendation as rejected. Copy reports what the clipboard did. A control with no wiring is
 // a disabled button that says why, on hover and on focus.
 
-import {
-  CheckIcon,
-  ClockIcon,
-  CopyIcon,
-  ExternalLinkIcon,
-  LockIcon,
-  PlusIcon,
-  WrenchIcon,
-} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  Check,
+  Clock,
+  Copy as CopyIcon,
+  Lock,
+  Plus,
+  SquareArrowOutUpRight,
+  Wrench,
+} from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -94,7 +94,7 @@ function ApproveControl({
     <>
       {applied ? (
         <Badge data-testid="decision-applied" variant="success">
-          <CheckIcon aria-hidden="true" />
+          <Check aria-hidden="true" />
           {uiText('applied_0c79a9c')}
         </Badge>
       ) : (
@@ -104,7 +104,7 @@ function ApproveControl({
           size="sm"
           type="button"
         >
-          <CheckIcon aria-hidden="true" />
+          <Check aria-hidden="true" />
           {uiText('approve_6007acb')}
         </Button>
       )}
@@ -155,7 +155,7 @@ function CopyListControl({ text }: { text: string }) {
       type="button"
       variant="outline"
     >
-      {state === 'copied' ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+      {state === 'copied' ? <Check aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
       {state === 'copied'
         ? uiText('copied_8d525e5')
         : state === 'failed'
@@ -202,7 +202,7 @@ export function DecisionControlView({
       return (
         <WithReason reason={word(QUEUED_NOTE)}>
           <Badge data-testid="decision-queued" variant="success">
-            <ClockIcon aria-hidden="true" />
+            <Clock aria-hidden="true" />
             {uiText('queued_661ff40')}
           </Badge>
         </WithReason>
@@ -220,7 +220,7 @@ export function DecisionControlView({
             type="button"
             variant={variant}
           >
-            <WrenchIcon aria-hidden="true" />
+            <Wrench aria-hidden="true" />
             {word(control.label)}
           </Button>
         );
@@ -233,9 +233,9 @@ export function DecisionControlView({
           rel="noopener noreferrer"
           target="_blank"
         >
-          <WrenchIcon aria-hidden="true" />
+          <Wrench aria-hidden="true" />
           {word(control.label)}
-          <ExternalLinkIcon aria-hidden="true" />
+          <SquareArrowOutUpRight aria-hidden="true" />
         </a>
       );
     }
@@ -244,14 +244,14 @@ export function DecisionControlView({
     case 'create':
       return (
         <Button data-testid="decision-create" onClick={onCreatePortfolio} size="sm" type="button">
-          <PlusIcon aria-hidden="true" />
+          <Plus aria-hidden="true" />
           {uiText('create_portfolio_a53487c')}
         </Button>
       );
     case 'locked':
       return (
         <DisabledControl
-          icon={<LockIcon aria-hidden="true" />}
+          icon={<Lock aria-hidden="true" />}
           label={word(control.label)}
           reason={word(control.reason)}
           testId="decision-locked"

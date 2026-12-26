@@ -14,7 +14,7 @@ describe('inferHomeObjectives', () => {
     ).toEqual(['purchase_value', 'purchases']);
   });
 
-  it("reads Easy Fit's week as purchases first, conversations second", () => {
+  it("reads Marca Uno's week as purchases first, conversations second", () => {
     const objectives = inferHomeObjectives({ purchases: 73, conversations: 525, leads: 40 });
     expect(objectives.map((o) => [o.metric, o.role])).toEqual([
       ['purchases', 'primary'],

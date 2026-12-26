@@ -3,19 +3,19 @@ import {
   type OrganicMediaStage,
   resolvePublishFormat,
 } from '@continuum/contracts';
-import {
-  AlertCircle,
-  ArrowRight,
-  CheckCircle2,
-  Circle,
-  Info,
-  Library,
-  RotateCcw,
-  Wand2,
-} from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
+import {
+  ArrowRight,
+  Circle,
+  CircleAlert,
+  CircleCheck,
+  Info,
+  Library,
+  RotateCcw,
+  WandSparkles,
+} from '@/components/icons';
 import type {
   DraftLadder,
   LadderStep,
@@ -147,11 +147,11 @@ function LadderStepNode({ step }: { step: LadderStep }) {
       )}
     >
       {step.state === 'done' ? (
-        <CheckCircle2 className="size-2.5" aria-hidden />
+        <CircleCheck className="size-2.5" aria-hidden />
       ) : step.state === 'running' ? (
         <span className="h-1 w-1 animate-pulse rounded-full bg-current" aria-hidden />
       ) : step.state === 'failed' ? (
-        <AlertCircle className="size-2.5" aria-hidden />
+        <CircleAlert className="size-2.5" aria-hidden />
       ) : (
         <Circle className="size-2.5" aria-hidden />
       )}
@@ -306,7 +306,7 @@ export function MediaEnrichmentSummary({
                 onClick={onRealize}
                 className="flex w-full items-center justify-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/20"
               >
-                <Wand2 className="h-3.5 w-3.5" />
+                <WandSparkles className="h-3.5 w-3.5" />
                 {uiText('realize_from_blueprint_2a006d4')}
               </button>
             )}

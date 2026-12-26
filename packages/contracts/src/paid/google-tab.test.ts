@@ -68,12 +68,12 @@ describe('GoogleSignalsReadSchema', () => {
     const parsed = GoogleSignalsReadSchema.parse({
       scope: 'google_signals',
       platform: 'google_ads',
-      accountId: '3710693645',
+      accountId: '7000001002',
       timezone: 'America/Mexico_City',
       fetched_at: '2026-10-28T18:00:00.000Z',
       blocks: ['bid_targets'],
       signals: {
-        account_id: '3710693645',
+        account_id: '7000001002',
         currency: 'MXN',
         window: range,
         google: {

@@ -80,7 +80,9 @@ g['ResizeObserver'] = class {
 const { ACTION_DEFS, ACTION_IDS } = await import('@continuum/contracts');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createElement } = await import('react');
-const { cleanup, render } = await import('@testing-library/react');
+const { cleanup, render } = await import(
+  '../src/components/library/__tests__/renderWithCreativeI18n'
+);
 const { ToastProvider } = await import('../src/components/ui/ToastProvider');
 const { ActionConfigFields } = await import('../src/StudioCanvas/nodes/action/ActionConfigFields');
 const { configFieldsFor } = await import('../src/StudioCanvas/utils/actions/actionConfig');
@@ -146,39 +148,81 @@ for (const actionId of ACTION_IDS) {
   numericTotal += numeric.length;
   colourTotal += colours.length;
 
-  // The panels that read brand data (the burn-in reads the brand book) go through
-  // React Query, so the real component needs a real client to mount at all.
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: 0 } },
-  });
-  const { container } = render(
-    createElement(
-      QueryClientProvider,
-      { client: queryClient },
-      createElement(
-        ToastProvider,
-        null,
-        createElement(ActionConfigFields, { nodeId: 'bench-node', actionId, config: {} }),
-      ),
-    ),
-  );
+  // A panel may draw only the knobs the current `mode` reads (`video.extractFrames` takes
+  // `count` when evenly spaced, `threshold` at cuts). So the op is drawn once per mode and
+  // the controls are pooled by label: a knob counts as drawn if ANY mode draws it, and a
+  // knob no mode draws is still a miss.
+  const modeField = fields.find((field) => field.kind === 'enum' && field.key === 'mode');
+  const configs =
+    modeField?.kind === 'enum' ? modeField.options.map((mode) => ({ mode })) : [{}];
 
-  // A user-facing number box. Base UI keeps a hidden one per scrub field for native
-  // form validation — that is not something anyone types into, so it does not count.
-  const visibleNumberBoxes = container.querySelectorAll(
-    'input[type="number"]:not([aria-hidden="true"])',
-  );
-  if (visibleNumberBoxes.length > 0) {
-    bareNumberBoxes.push(`${actionId} (${visibleNumberBoxes.length})`);
+  const visibleNumberBoxCount = { value: 0 };
+  const sliderByLabel = new Map<string, Element>();
+  const scrubByLabel = new Map<string, Element>();
+  const ranges: Element[] = [];
+  // Hand-written panels name their pickers their own way; for them a picker is the slot.
+  let mostPickersDrawn = 0;
+  const clearLabels = new Set<string>();
+  const colourControlSlots = new Map<string, string | null>();
+  const labelOf = (element: Element): string =>
+    element.querySelector('span, label')?.textContent?.trim() ?? element.textContent?.trim() ?? '';
+
+  for (const config of configs) {
+    // The panels that read brand data (the burn-in reads the brand book) go through
+    // React Query, so the real component needs a real client to mount at all.
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
+    const { container } = render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(
+          ToastProvider,
+          null,
+          createElement(ActionConfigFields, { nodeId: 'bench-node', actionId, config }),
+        ),
+      ),
+    );
+
+    // A user-facing number box. Base UI keeps a hidden one per scrub field for native
+    // form validation — that is not something anyone types into, so it does not count.
+    visibleNumberBoxCount.value += container.querySelectorAll(
+      'input[type="number"]:not([aria-hidden="true"])',
+    ).length;
+    for (const slider of container.querySelectorAll('[data-slot="slider-field"]')) {
+      sliderByLabel.set(labelOf(slider), slider);
+    }
+    for (const scrub of container.querySelectorAll('[data-slot="number-scrub-field"]')) {
+      scrubByLabel.set(labelOf(scrub), scrub);
+    }
+    ranges.push(...container.querySelectorAll('input[type="range"]'));
+    mostPickersDrawn = Math.max(
+      mostPickersDrawn,
+      container.querySelectorAll('[data-slot="color-field"]').length,
+    );
+    for (const clear of container.querySelectorAll('[aria-label^="Clear "]')) {
+      clearLabels.add(clear.getAttribute('aria-label') ?? '');
+    }
+    for (const field of colours) {
+      const control = container.querySelector(`[id="action-config-bench-node-${field.key}"]`);
+      if (control) colourControlSlots.set(field.key, control.getAttribute('data-slot'));
+      else if (!colourControlSlots.has(field.key)) colourControlSlots.set(field.key, null);
+    }
+    cleanup();
   }
 
-  const sliders = Array.from(container.querySelectorAll('[data-slot="slider-field"]'));
-  const scrubs = Array.from(container.querySelectorAll('[data-slot="number-scrub-field"]'));
+  if (visibleNumberBoxCount.value > 0) {
+    bareNumberBoxes.push(`${actionId} (${visibleNumberBoxCount.value})`);
+  }
+  const sliders = [...sliderByLabel.values()];
+  const scrubs = [...scrubByLabel.values()];
+  // Colours are matched by their field id, so a picker counts once whichever mode drew it.
+  const swatches = colours.filter((field) => colourControlSlots.get(field.key) === 'color-field');
+  const pickersDrawn = handWritten(actionId) ? mostPickersDrawn : swatches.length;
   sliderCount += sliders.length;
   scrubCount += scrubs.length;
-
-  const swatches = Array.from(container.querySelectorAll('[data-slot="color-field"]'));
-  colourCount += swatches.length;
+  colourCount += pickersDrawn;
 
   if (handWritten(actionId)) {
     handWrittenOps.push(actionId);
@@ -188,10 +232,9 @@ for (const actionId of ACTION_IDS) {
     if (numeric.length > 0 && sliders.length + scrubs.length === 0) {
       missingSliders.push(`${actionId}: hand-written panel drew no draggable control`);
     }
-    if (colours.length > 0 && swatches.length === 0) {
+    if (colours.length > 0 && pickersDrawn === 0) {
       typedColours.push(`${actionId}: hand-written panel drew no colour control`);
     }
-    cleanup();
     continue;
   }
 
@@ -209,7 +252,7 @@ for (const actionId of ACTION_IDS) {
   // Every slider carries the schema's own bounds, so the track spans the real range.
   for (const field of wantSliders) {
     if (field.kind !== 'number') continue;
-    const range = Array.from(container.querySelectorAll('input[type="range"]')).find(
+    const range = ranges.find(
       (input) =>
         input.getAttribute('min') === String(field.min) &&
         input.getAttribute('max') === String(field.max),
@@ -222,8 +265,7 @@ for (const actionId of ACTION_IDS) {
   // A nullable field must keep a way back to "no value", which a track cannot express.
   for (const field of numeric) {
     if (field.kind !== 'number' || !field.nullable) continue;
-    const clear = container.querySelector(`[aria-label="Clear ${field.label}"]`);
-    if (!clear) unreachableNulls.push(`${actionId}.${field.key}`);
+    if (!clearLabels.has(`Clear ${field.label}`)) unreachableNulls.push(`${actionId}.${field.key}`);
   }
 
   // One picker per colour...
@@ -235,20 +277,17 @@ for (const actionId of ACTION_IDS) {
   // input, so a count would call `video.split` a typed colour and go red on an op with no
   // colours in it at all.
   for (const field of colours) {
-    const control = container.querySelector(`[id="action-config-bench-node-${field.key}"]`);
-    if (control?.getAttribute('data-slot') !== 'color-field') {
-      typedColours.push(
-        `${actionId}.${field.key}: rendered <${control?.tagName.toLowerCase() ?? 'nothing'}>, not a picker`,
-      );
+    const slot = colourControlSlots.get(field.key) ?? null;
+    if (slot !== 'color-field') {
+      typedColours.push(`${actionId}.${field.key}: rendered ${slot ?? 'nothing'}, not a picker`);
     }
   }
   for (const field of colours) {
     if (!field.nullable) continue;
-    const clear = container.querySelector(`[aria-label="Clear ${field.label}"]`);
-    if (!clear) unreachableColourNulls.push(`${actionId}.${field.key}`);
+    if (!clearLabels.has(`Clear ${field.label}`)) {
+      unreachableColourNulls.push(`${actionId}.${field.key}`);
+    }
   }
-
-  cleanup();
 }
 
 check(

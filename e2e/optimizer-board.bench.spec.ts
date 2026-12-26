@@ -31,10 +31,10 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 // (magic link → verifyOtp → the @supabase/ssr cookie the app writes), against production
 // Supabase, the deployed edges and the deployed API. Every assertion is on RENDERED DOM:
 //
-//   · Easy Fit · Meta (act_521903353286118, the agency brand that holds its portfolios)
-//   · Easy Fit · Google (the client brand, whose Google portfolio is "Leads // Google Ads only")
-//   · Vivo 47 · Google
-//   · Pink Elephant · Google (the client applies every change)
+//   · Marca Uno · Meta (act_700000000001009, the agency brand that holds its portfolios)
+//   · Marca Uno · Google (the client brand, whose Google portfolio is "Leads // Google Ads only")
+//   · Agencia Demo · Google
+//   · Marca Rosa · Google (the client applies every change)
 //
 // What it proves, per account, with the board as a first-time viewer sees it (Adaptive):
 //   1. The tab opens on the board: its header names the mode, and its slots appear in the order
@@ -54,7 +54,7 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 // ---------------------------------------------------------------------------
 
 const { publishableKey } = loadProdSupabaseEnv();
-/** Admin on both Easy Fit rows and on Vivo 47, operator on Pink Elephant: the one member of all
+/** Admin on both Marca Uno rows and on Agencia Demo, operator on Marca Rosa: the one member of all
  *  four brands (Ramiro's bench identity, scripts/_bench/pausedWrites.ts BENCH_FALLBACK_EMAIL). */
 const MEMBER_EMAIL = 'ramibuisel@gmail.com';
 
@@ -69,30 +69,30 @@ type BoardAccount = {
 
 const ACCOUNTS: BoardAccount[] = [
   {
-    key: 'easyfit-meta',
-    label: 'Easy Fit · Meta',
-    brandId: '148583e0-5538-462b-8d3a-acd25b80344e',
+    key: 'marcauno-meta',
+    label: 'Marca Uno · Meta',
+    brandId: (process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02'),
     platform: 'meta',
-    adAccountId: 'act_521903353286118',
+    adAccountId: `act_${process.env.E2E_LIVE_META_ACCOUNT_A ?? '700000000001009'}`,
   },
   {
-    key: 'easyfit-google',
-    label: 'Easy Fit · Google',
-    brandId: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
+    key: 'marcauno-google',
+    label: 'Marca Uno · Google',
+    brandId: (process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01'),
     platform: 'google_ads',
     adAccountId: null,
   },
   {
-    key: 'vivo47-google',
-    label: 'Vivo 47 · Google',
-    brandId: '61b80f51-709a-4408-9f11-04142a286baa',
+    key: 'agenciademo-google',
+    label: 'Agencia Demo · Google',
+    brandId: (process.env.E2E_LIVE_BRAND_B ?? '00000000-0000-4000-8000-0000000c1e03'),
     platform: 'google_ads',
     adAccountId: null,
   },
   {
     key: 'pink-google',
-    label: 'Pink Elephant · Google',
-    brandId: '8e5b7185-e43f-4150-b763-b86c4f5297a0',
+    label: 'Marca Rosa · Google',
+    brandId: (process.env.E2E_LIVE_BRAND_C ?? '00000000-0000-4000-8000-0000000c1e06'),
     platform: 'google_ads',
     adAccountId: null,
   },

@@ -6,7 +6,7 @@ import {
   homeOrganicWeekReadSchema,
 } from './organicWeek';
 
-const BRAND = '6a49e1a8-0ee8-4101-bed7-1bdc8fd5e088';
+const BRAND = '00000000-0000-4000-8000-0000000c1e04';
 const WEEK = [
   '2026-11-02',
   '2026-11-03',
@@ -34,9 +34,9 @@ function sampleWeek(): HomeOrganicWeekData {
         index === 0
           ? [
               {
-                postId: '17914778196509375',
+                postId: '70000000000001003',
                 platform: 'instagram',
-                accountId: '17841402935871780',
+                accountId: '70000000000001001',
                 publishedAt: '2026-11-02T11:01:29.000Z',
                 day: date,
                 permalink: 'https://www.instagram.com/reel/abc/',
@@ -58,7 +58,7 @@ function sampleWeek(): HomeOrganicWeekData {
                 draftId: 'd1',
                 status: 'scheduled',
                 platform: 'instagram',
-                accountId: '17841402935871780',
+                accountId: '70000000000001001',
                 scheduledAt: '2026-11-05T11:00:00.000Z',
                 day: date,
                 format: 'Reel',
@@ -71,20 +71,20 @@ function sampleWeek(): HomeOrganicWeekData {
     accounts: [
       {
         platform: 'instagram',
-        accountId: '17841402935871780',
-        name: 'vivo47_oficial',
+        accountId: '70000000000001001',
+        name: 'agenciademo_oficial',
         published: 1,
         scheduled: 1,
         drafts: 0,
         baseline: { posts: 12, medianReach: 800 },
-        topPost: { postId: '17914778196509375', reach: 1200, reachLift: 1.5 },
+        topPost: { postId: '70000000000001003', reach: 1200, reachLift: 1.5 },
       },
     ],
     totals: { published: 1, scheduled: 1, drafts: 0, withReach: 1 },
     topPost: {
-      postId: '17914778196509375',
+      postId: '70000000000001003',
       platform: 'instagram',
-      accountId: '17841402935871780',
+      accountId: '70000000000001001',
       reach: 1200,
       reachLift: 1.5,
     },

@@ -129,7 +129,7 @@ describe('SlackDestinationPicker', () => {
     const connect = notConnected.getByRole('link', {
       name: 'Connect Slack to this brand in Settings',
     });
-    expect(connect.getAttribute('href')).toBe('/settings?section=integrations');
+    expect(connect.getAttribute('href')).toBe('/settings/integrations');
     expect(notConnected.queryByRole('button', { name: /Add a channel/ })).toBeNull();
     notConnected.unmount();
 
@@ -145,7 +145,7 @@ describe('SlackDestinationPicker', () => {
       notInstalled
         .getByRole('link', { name: 'Reinstall Slack for this brand in Settings' })
         .getAttribute('href'),
-    ).toBe('/settings?section=integrations');
+    ).toBe('/settings/integrations');
   });
 
   it("groups the brand's channels by workspace and adds the chosen one", async () => {

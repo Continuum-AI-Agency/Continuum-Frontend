@@ -9,21 +9,12 @@ import { formatDecimal } from '@/lib/format/decimal';
 type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  DownloadIcon,
-  Edit2Icon,
-  FileTextIcon,
-  Loader2Icon,
-  PlayIcon,
-  SaveIcon,
-  Trash2Icon,
-  XIcon,
-} from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import React from 'react';
 import { useCampaignStore } from '@/CampaignCanvas/stores/useCampaignStore';
+import { ArrowDownToLine, FileText, Pen, Play, Save, Spinner, Trash2, X } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useUiErrorMessage } from '@/i18n/errors';
@@ -91,6 +82,7 @@ import { ChatTranscript } from '@/components/chat/ChatTranscript';
 import { useCollapsibleConversations } from '@/components/chat/collapsibleConversations';
 import { PromptInput } from '@/components/chat/prompt-input';
 import { SessionContentTray } from '@/components/chat/SessionContentTray';
+import { chatScopeKey } from '@/components/chat/sessionScope';
 import { useChatAttachments } from '@/components/chat/useChatAttachments';
 import { prependUnseen, useEarlierHistory } from '@/components/chat/useEarlierHistory';
 import type { ToolApprovalDecision } from '@/components/paid-media/jaina/components/JainaToolApprovalCard';
@@ -1192,6 +1184,13 @@ export function JainaChatSurface({
   // first load opens the latest conversation only if the reader has chosen none by the time it
   // lands; otherwise it would put the old chat back over the one they just started.
   const conversationChoiceRef = React.useRef(0);
+  // The pick whose history load drives the switching indicator: an older pick that answers late
+  // neither shows its conversation nor clears the indicator of the newer one.
+  const switchingChoiceRef = React.useRef(0);
+  // The ad account on screen, read when a history load answers: a load for the account the reader
+  // left must not open its conversation under the new one.
+  const adAccountIdRef = React.useRef(adAccountId);
+  adAccountIdRef.current = adAccountId;
   const activeResponseIdRef = React.useRef<string | null>(null);
   const activeRunIdRef = React.useRef<string | undefined>(undefined);
   const streamBusyRef = React.useRef(false);
@@ -1672,6 +1671,8 @@ export function JainaChatSurface({
 
   const { hasEarlier, isLoadingEarlier, loadEarlier, setEarlierCursor } =
     useEarlierHistory<JainaUIMessage>({
+      // A page answers for the conversation it was asked for, never the one switched to since.
+      scopeKey: chatScopeKey({ brandId: brandProfileId, accountId: adAccountId, sessionId }),
       fetchPage: React.useCallback(
         async (cursor: string) => {
           const payload = await fetchConversationHistory(sessionId, cursor);
@@ -1714,10 +1715,16 @@ export function JainaChatSurface({
       if (!adAccountId) return;
 
       conversationChoiceRef.current += 1;
+      const choice = conversationChoiceRef.current;
+      switchingChoiceRef.current = choice;
+      const accountAtStart = adAccountId;
+      // Two quick picks race: the last one wins, whichever answers first.
+      const stillChosen = () =>
+        conversationChoiceRef.current === choice && adAccountIdRef.current === accountAtStart;
       setIsConversationSwitching(true);
       try {
         const payload = await fetchConversationHistory(targetSessionId);
-        if (!payload) return;
+        if (!payload || !stillChosen()) return;
 
         processedToolResultIdsRef.current.clear();
         processedCanvasEnvelopeKeysRef.current.clear();
@@ -1741,7 +1748,7 @@ export function JainaChatSurface({
         setEarlierCursor(payload.nextCursor ?? null);
         setShaderState(payload.uiMessages.length > 0 ? 'hidden' : 'visible');
       } catch (error) {
-        if (!options?.silent) {
+        if (!options?.silent && stillChosen()) {
           const message = formatUiError(error);
           show({
             title: uiText('history_unavailable_cf319f4'),
@@ -1750,7 +1757,7 @@ export function JainaChatSurface({
           });
         }
       } finally {
-        setIsConversationSwitching(false);
+        if (switchingChoiceRef.current === choice) setIsConversationSwitching(false);
       }
     },
     [
@@ -3342,10 +3349,10 @@ export function JainaChatSurface({
     reportArtifactJob?.status === 'pending' ||
     reportArtifactJob?.status === 'running' ||
     isReportArtifactDownloading
-      ? Loader2Icon
+      ? Spinner
       : reportArtifactJob?.status === 'done'
-        ? DownloadIcon
-        : FileTextIcon;
+        ? ArrowDownToLine
+        : FileText;
 
   if (!adAccountId) {
     return <JainaEmptyState adAccountId={null} brandId={brandProfileId} />;
@@ -3447,7 +3454,7 @@ export function JainaChatSurface({
                       <PaymentRequiredNotice
                         body={paymentRequired}
                         className="mx-auto my-3 w-full max-w-3xl"
-                        from={`/scale?tab=jaina`}
+                        from="/scale"
                       />
                     ) : null}
 
@@ -3581,7 +3588,7 @@ export function JainaChatSurface({
                                                 aria-label={uiText('save_queued_message_3d52a0d')}
                                                 onClick={handleQueueEditSave}
                                               >
-                                                <SaveIcon className="size-3.5" />
+                                                <Save className="size-3.5" />
                                               </QueueItemAction>
                                               <QueueItemAction
                                                 aria-label={uiText(
@@ -3589,7 +3596,7 @@ export function JainaChatSurface({
                                                 )}
                                                 onClick={handleQueueEditCancel}
                                               >
-                                                <XIcon className="size-3.5" />
+                                                <X className="size-3.5" />
                                               </QueueItemAction>
                                             </>
                                           ) : (
@@ -3616,20 +3623,20 @@ export function JainaChatSurface({
                                                     })();
                                                   }}
                                                 >
-                                                  <PlayIcon className="size-3.5" />
+                                                  <Play className="size-3.5" />
                                                 </QueueItemAction>
                                               ) : null}
                                               <QueueItemAction
                                                 aria-label={uiText('edit_queued_message_250ac6f')}
                                                 onClick={() => handleQueueEditStart(queuedMessage)}
                                               >
-                                                <Edit2Icon className="size-3.5" />
+                                                <Pen className="size-3.5" />
                                               </QueueItemAction>
                                               <QueueItemAction
                                                 aria-label={uiText('remove_queued_message_1c99e52')}
                                                 onClick={() => handleQueueRemove(queuedMessage.id)}
                                               >
-                                                <Trash2Icon className="size-3.5" />
+                                                <Trash2 className="size-3.5" />
                                               </QueueItemAction>
                                             </>
                                           )}

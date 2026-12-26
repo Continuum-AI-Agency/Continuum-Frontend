@@ -123,6 +123,7 @@ export function mapPublishedPost(
   return {
     id: `published:${platform}:${row.platform_post_id}`,
     source: 'published_posts',
+    draftId: row.draft_id ?? undefined,
     platform,
     integrationAccountId: row.platform_account_id,
     externalPostId: row.platform_post_id,

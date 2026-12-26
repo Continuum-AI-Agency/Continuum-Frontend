@@ -366,7 +366,7 @@ describe('budgetDisplay', () => {
     });
   });
 
-  // The Easy Fit shape from prod: every active campaign is ABO, the budgets sit on the ad sets
+  // The Marca Uno shape from prod: every active campaign is ABO, the budgets sit on the ad sets
   // (lifetime_budget "0" beside the daily one).
   it('sums the ACTIVE ad sets of an ABO campaign', () => {
     const adSets = [

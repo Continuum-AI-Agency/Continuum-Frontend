@@ -48,7 +48,7 @@ export const SnapshotDeliverySchema = z.object({
 });
 
 /** The engine's WindowMetrics with event counts relaxed to non-negative numbers — Google's
- *  data-driven attribution reports fractional conversions (Vivo 47: 144.5 in 30 days), and
+ *  data-driven attribution reports fractional conversions (Agencia Demo: 144.5 in 30 days), and
  *  rounding them here would invent or erase results. Spend is major units. */
 export const MultiPlatformWindowMetricsSchema = WindowMetricsSchema.extend({
   purchases: eventCount,

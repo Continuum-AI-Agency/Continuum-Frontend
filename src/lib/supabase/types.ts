@@ -27398,6 +27398,7 @@ export type Database = {
         Args: { p_payload: Json }
         Returns: Json
       }
+      library_rename_asset: { Args: { p_payload: Json }; Returns: Json }
       library_reorder_asset_versions: {
         Args: { p_payload: Json }
         Returns: Json
@@ -28611,6 +28612,48 @@ export type Database = {
   }
   organic: {
     Tables: {
+      agent_assignments: {
+        Row: {
+          brand_id: string
+          created_at: string
+          due_at: string
+          id: string
+          payload: Json
+          phase: string
+          request_id: string
+          revision: number
+          session_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          brand_id: string
+          created_at?: string
+          due_at?: string
+          id: string
+          payload: Json
+          phase: string
+          request_id: string
+          revision?: number
+          session_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          brand_id?: string
+          created_at?: string
+          due_at?: string
+          id?: string
+          payload?: Json
+          phase?: string
+          request_id?: string
+          revision?: number
+          session_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       aeo_opportunities: {
         Row: {
           brand_id: string
@@ -28774,6 +28817,127 @@ export type Database = {
         }
         Relationships: []
       }
+      content_trace_events: {
+        Row: {
+          brand_id: string
+          detail: Json
+          draft_id: string | null
+          id: number
+          kind: string
+          occurred_at: string
+          platform: string | null
+          publish_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id: string
+          detail?: Json
+          draft_id?: string | null
+          id?: never
+          kind: string
+          occurred_at?: string
+          platform?: string | null
+          publish_id?: string | null
+        }
+        Update: {
+          brand_id?: string
+          detail?: Json
+          draft_id?: string | null
+          id?: never
+          kind?: string
+          occurred_at?: string
+          platform?: string | null
+          publish_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_trace_events_draft_id_fkey"
+            columns: ["draft_id"]
+            isOneToOne: false
+            referencedRelation: "organic_calendar_drafts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      creative_proposals: {
+        Row: {
+          brand_id: string
+          created_at: string
+          decisions: NonNullable<Json>
+          id: string
+          proposal: NonNullable<Json>
+          revision: number
+          room_id: string
+          session_id: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id: string
+          created_at?: string
+          decisions?: NonNullable<Json>
+          id: string
+          proposal: NonNullable<Json>
+          revision: number
+          room_id: string
+          session_id: string
+          status: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          brand_id?: string
+          created_at?: string
+          decisions?: NonNullable<Json>
+          id?: string
+          proposal?: NonNullable<Json>
+          revision?: number
+          room_id?: string
+          session_id?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creative_proposals_brand_id_user_id_session_id_fkey"
+            columns: ["brand_id", "user_id", "session_id"]
+            isOneToOne: false
+            referencedRelation: "creative_workspaces"
+            referencedColumns: ["brand_id", "user_id", "session_id"]
+          },
+        ]
+      }
+      creative_workspaces: {
+        Row: {
+          brand_id: string
+          room_id: string
+          selection: string[]
+          session_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id: string
+          room_id: string
+          selection?: string[]
+          session_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          brand_id?: string
+          room_id?: string
+          selection?: string[]
+          session_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       autopilot_settings: {
         Row: {
           accounts: NonNullable<Json>
@@ -28866,6 +29030,46 @@ export type Database = {
           run_id?: string
           window_end?: string
           window_start?: string
+        }
+        Relationships: []
+      }
+      draft_action_history: {
+        Row: {
+          action: string
+          actor_id: string | null
+          brand_id: string
+          draft_id: string
+          id: number
+          occurred_at: string
+          platform: string | null
+          platform_account_id: string | null
+          previous_scheduled_date: string | null
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          brand_id: string
+          draft_id: string
+          id?: never
+          occurred_at?: string
+          platform?: string | null
+          platform_account_id?: string | null
+          previous_scheduled_date?: string | null
+          source: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          brand_id?: string
+          draft_id?: string
+          id?: never
+          occurred_at?: string
+          platform?: string | null
+          platform_account_id?: string | null
+          previous_scheduled_date?: string | null
+          source?: string
         }
         Relationships: []
       }
@@ -29209,6 +29413,7 @@ export type Database = {
           brand_id: string
           created_at: string
           duration_ms: number | null
+          efficiency: Json | null
           finish_reason: string | null
           id: string
           input_tokens: number | null
@@ -29231,6 +29436,7 @@ export type Database = {
           brand_id: string
           created_at?: string
           duration_ms?: number | null
+          efficiency?: Json | null
           finish_reason?: string | null
           id?: string
           input_tokens?: number | null
@@ -29252,6 +29458,7 @@ export type Database = {
           brand_id?: string
           created_at?: string
           duration_ms?: number | null
+          efficiency?: Json | null
           finish_reason?: string | null
           id?: string
           input_tokens?: number | null
@@ -29281,6 +29488,7 @@ export type Database = {
           created_at: string
           deleted_at: string | null
           deleted_by: string | null
+          draft_action: Json | null
           group_id: string | null
           id: string
           instagram_post_id: string | null
@@ -29310,6 +29518,7 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           deleted_by?: string | null
+          draft_action?: Json | null
           group_id?: string | null
           id?: string
           instagram_post_id?: string | null
@@ -29338,6 +29547,7 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           deleted_by?: string | null
+          draft_action?: Json | null
           group_id?: string | null
           id?: string
           instagram_post_id?: string | null
@@ -30340,6 +30550,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cancel_draft_schedule: {
+        Args: {
+          p_brand_id: string
+          p_draft_id: string
+          p_group: boolean
+          p_source: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       cancel_post_generation_job: {
         Args: { p_job_id: string }
         Returns: {

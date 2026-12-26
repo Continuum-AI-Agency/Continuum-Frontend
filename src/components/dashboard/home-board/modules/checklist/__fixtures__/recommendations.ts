@@ -1,13 +1,13 @@
 // optimizer_get_portfolio_performance recommendations, read from prod on 2026-11-03 (read-only):
-// Pink Elephant's nine pending Google findings (every write off: the client applies them), and two
-// of Easy Fit's Meta ones — a settings recommendation the engine sized in money per day and a
+// Marca Rosa's nine pending Google findings (every write off: the client applies them), and two
+// of Marca Uno's Meta ones — a settings recommendation the engine sized in money per day and a
 // delivery finding it did not size.
 import { type RecommendationRow, RecommendationRowSchema } from '@continuum/contracts';
 
 const parse = (rows: unknown[]): RecommendationRow[] =>
   rows.map((row) => RecommendationRowSchema.parse(row));
 
-export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
+export const MARCA_ROSA_RECOMMENDATIONS = parse([
   {
     id: '56db7013-6a6e-43b6-b40e-a537093fb33e',
     kind: 'platform_signal',
@@ -19,7 +19,7 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
         name: 'ISO/IEC 22301: Business Continuity',
         level: 'group',
         platform: 'google_ads',
-        accountId: '6619636193',
+        accountId: '7000001005',
         nativeLevel: 'ad_group',
       },
       platform: 'google_ads',
@@ -39,7 +39,7 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
         best_assets: [],
         window_days: 30,
         ad_group_name: 'ISO/IEC 22301: Business Continuity',
-        campaign_name: 'Cursos-pink-elephant-2025',
+        campaign_name: 'Cursos-marca-rosa-2025',
       },
     },
     ad_id: '752068308697',
@@ -63,7 +63,7 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
       name: 'ISO/IEC 22301: Business Continuity',
       level: 'group',
       platform: 'google_ads',
-      accountId: '6619636193',
+      accountId: '7000001005',
       nativeLevel: 'ad_group',
     },
     decided_via: 'human',
@@ -77,10 +77,10 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
       action: null,
       entity: {
         id: '22550284746',
-        name: 'Cursos-pink-elephant-2025',
+        name: 'Cursos-marca-rosa-2025',
         level: 'campaign',
         platform: 'google_ads',
-        accountId: '6619636193',
+        accountId: '7000001005',
         nativeLevel: 'campaign',
       },
       platform: 'google_ads',
@@ -145,10 +145,10 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
     decided_by: null,
     entity_ref: {
       id: '22550284746',
-      name: 'Cursos-pink-elephant-2025',
+      name: 'Cursos-marca-rosa-2025',
       level: 'campaign',
       platform: 'google_ads',
-      accountId: '6619636193',
+      accountId: '7000001005',
       nativeLevel: 'campaign',
     },
     decided_via: 'human',
@@ -162,10 +162,10 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
       action: null,
       entity: {
         id: '22550284746',
-        name: 'Cursos-pink-elephant-2025',
+        name: 'Cursos-marca-rosa-2025',
         level: 'campaign',
         platform: 'google_ads',
-        accountId: '6619636193',
+        accountId: '7000001005',
         nativeLevel: 'campaign',
       },
       platform: 'google_ads',
@@ -243,10 +243,10 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
     decided_by: null,
     entity_ref: {
       id: '22550284746',
-      name: 'Cursos-pink-elephant-2025',
+      name: 'Cursos-marca-rosa-2025',
       level: 'campaign',
       platform: 'google_ads',
-      accountId: '6619636193',
+      accountId: '7000001005',
       nativeLevel: 'campaign',
     },
     decided_via: 'human',
@@ -260,10 +260,10 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
       action: null,
       entity: {
         id: '22550284746',
-        name: 'Cursos-pink-elephant-2025',
+        name: 'Cursos-marca-rosa-2025',
         level: 'campaign',
         platform: 'google_ads',
-        accountId: '6619636193',
+        accountId: '7000001005',
         nativeLevel: 'campaign',
       },
       platform: 'google_ads',
@@ -373,10 +373,10 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
     decided_by: null,
     entity_ref: {
       id: '22550284746',
-      name: 'Cursos-pink-elephant-2025',
+      name: 'Cursos-marca-rosa-2025',
       level: 'campaign',
       platform: 'google_ads',
-      accountId: '6619636193',
+      accountId: '7000001005',
       nativeLevel: 'campaign',
     },
     decided_via: 'human',
@@ -390,10 +390,10 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
       action: null,
       entity: {
         id: '22550284746',
-        name: 'Cursos-pink-elephant-2025',
+        name: 'Cursos-marca-rosa-2025',
         level: 'campaign',
         platform: 'google_ads',
-        accountId: '6619636193',
+        accountId: '7000001005',
         nativeLevel: 'campaign',
       },
       platform: 'google_ads',
@@ -540,10 +540,10 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
     decided_by: null,
     entity_ref: {
       id: '22550284746',
-      name: 'Cursos-pink-elephant-2025',
+      name: 'Cursos-marca-rosa-2025',
       level: 'campaign',
       platform: 'google_ads',
-      accountId: '6619636193',
+      accountId: '7000001005',
       nativeLevel: 'campaign',
     },
     decided_via: 'human',
@@ -557,10 +557,10 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
       action: null,
       entity: {
         id: '22550284746',
-        name: 'Cursos-pink-elephant-2025',
+        name: 'Cursos-marca-rosa-2025',
         level: 'campaign',
         platform: 'google_ads',
-        accountId: '6619636193',
+        accountId: '7000001005',
         nativeLevel: 'campaign',
       },
       platform: 'google_ads',
@@ -661,10 +661,10 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
     decided_by: null,
     entity_ref: {
       id: '22550284746',
-      name: 'Cursos-pink-elephant-2025',
+      name: 'Cursos-marca-rosa-2025',
       level: 'campaign',
       platform: 'google_ads',
-      accountId: '6619636193',
+      accountId: '7000001005',
       nativeLevel: 'campaign',
     },
     decided_via: 'human',
@@ -678,10 +678,10 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
       action: null,
       entity: {
         id: '22550284746',
-        name: 'Cursos-pink-elephant-2025',
+        name: 'Cursos-marca-rosa-2025',
         level: 'campaign',
         platform: 'google_ads',
-        accountId: '6619636193',
+        accountId: '7000001005',
         nativeLevel: 'campaign',
       },
       platform: 'google_ads',
@@ -794,10 +794,10 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
     decided_by: null,
     entity_ref: {
       id: '22550284746',
-      name: 'Cursos-pink-elephant-2025',
+      name: 'Cursos-marca-rosa-2025',
       level: 'campaign',
       platform: 'google_ads',
-      accountId: '6619636193',
+      accountId: '7000001005',
       nativeLevel: 'campaign',
     },
     decided_via: 'human',
@@ -811,10 +811,10 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
       action: null,
       entity: {
         id: '22550284746',
-        name: 'Cursos-pink-elephant-2025',
+        name: 'Cursos-marca-rosa-2025',
         level: 'campaign',
         platform: 'google_ads',
-        accountId: '6619636193',
+        accountId: '7000001005',
         nativeLevel: 'campaign',
       },
       platform: 'google_ads',
@@ -825,7 +825,7 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
         projection: null,
         days_limited: null,
         result_label: 'purchases',
-        campaign_name: 'Cursos-pink-elephant-2025',
+        campaign_name: 'Cursos-marca-rosa-2025',
         budget_per_day: 200,
         cost_per_result: null,
         proposed_budget_per_day: null,
@@ -833,7 +833,7 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
       },
     },
     ad_id: 'budget',
-    reason: 'Cursos-pink-elephant-2025 has no results in the last 7 days to price.',
+    reason: 'Cursos-marca-rosa-2025 has no results in the last 7 days to price.',
     run_id: '4e6fb79f-754f-47f8-98c6-2abc47a86e3c',
     status: 'pending',
     move_id: null,
@@ -849,10 +849,10 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
     decided_by: null,
     entity_ref: {
       id: '22550284746',
-      name: 'Cursos-pink-elephant-2025',
+      name: 'Cursos-marca-rosa-2025',
       level: 'campaign',
       platform: 'google_ads',
-      accountId: '6619636193',
+      accountId: '7000001005',
       nativeLevel: 'campaign',
     },
     decided_via: 'human',
@@ -869,7 +869,7 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
         name: 'Eventos 2026',
         level: 'campaign',
         platform: 'google_ads',
-        accountId: '6619636193',
+        accountId: '7000001005',
         nativeLevel: 'campaign',
       },
       platform: 'google_ads',
@@ -907,7 +907,7 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
       name: 'Eventos 2026',
       level: 'campaign',
       platform: 'google_ads',
-      accountId: '6619636193',
+      accountId: '7000001005',
       nativeLevel: 'campaign',
     },
     decided_via: 'human',
@@ -915,7 +915,7 @@ export const PINK_ELEPHANT_RECOMMENDATIONS = parse([
   },
 ]);
 
-export const EASY_FIT_SIZED_AND_UNSIZED = parse([
+export const MARCA_UNO_SIZED_AND_UNSIZED = parse([
   {
     id: 'd51c7ae0-2344-4cde-87d4-69e6327ab141',
     kind: 'settings',
@@ -990,7 +990,7 @@ export const EASY_FIT_SIZED_AND_UNSIZED = parse([
     move_id: null,
     rule_id: null,
     trigger: 'D1_off_meta',
-    adset_id: '120252366741610236',
+    adset_id: '700000000000001062',
     evidence: {
       title: {
         unit: 'días fuera de ACTIVE en Meta',

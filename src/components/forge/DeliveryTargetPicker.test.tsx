@@ -421,7 +421,7 @@ describe('DeliveryTargetPicker', () => {
 
     expect(screen.getByText('No ad account connected')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open integrations' }).getAttribute('href')).toBe(
-      '/settings?section=integrations',
+      '/settings/integrations',
     );
     expect(screen.queryByRole('button', { name: /Replace an ad/ })).toBeNull();
     expect(searchPaidMock).not.toHaveBeenCalled();

@@ -12,7 +12,7 @@ import {
 import { getApiUrl } from './config';
 import { http } from './http';
 
-export const SLACK_SETTINGS_PATH = '/settings?section=integrations';
+export const SLACK_SETTINGS_PATH = '/settings/integrations';
 
 /**
  * The Backend URL that installs Continuum into a Slack workspace. Render it as a plain link:

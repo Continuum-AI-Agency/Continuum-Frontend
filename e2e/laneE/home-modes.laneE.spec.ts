@@ -28,8 +28,8 @@ import {
 
 // laneE:home — the adaptive Home (FE beta 7e87fc2d) on what its two benches do not drive:
 //   · a SETUP brand (nothing connected: the strip must sit above the setup checklist),
-//   · the only APPROVE brand in production (Pink Elephant, read-only, Google-only account),
-//   · two FIX brands (Easy Fit 2026 with 19 ad accounts, Vivo 47),
+//   · the only APPROVE brand in production (Marca Rosa, read-only, Google-only account),
+//   · two FIX brands (Marca Uno 2026 with 19 ad accounts, Agencia Demo),
 // at 390 / 1024 / 1440 in light and dark, with the geometric detector on every cell. The
 // expected reading is computed here with the same mappers and readBrand the server uses, from
 // service-role reads of the same rows — never from the page.
@@ -40,37 +40,37 @@ const admin = createClient(PROD_SUPABASE_URL, serviceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-const VIVO_OWNER = 'mercadotecniavivo@gmail.com';
-/** Pink Elephant's members are the client, two agency operators and Ramiro's fallback bench
+const AGENCIA_OWNER = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
+/** Marca Rosa's members are the client, two agency operators and Ramiro's fallback bench
  *  identity (scripts/_bench/pausedWrites.ts BENCH_FALLBACK_EMAIL, operator since 10-30). */
 const PINK_MEMBER = 'ramibuisel@gmail.com';
 
 const CASES = [
-  // The Sound Vault: Ramiro's own brand, onboarding completed (a Brand Book exists), nothing
-  // assigned — the reading must come from the Brand Book. (mercadotecniavivo's Brand, the first
+  // Marca Sonido: Ramiro's own brand, onboarding completed (a Brand Book exists), nothing
+  // assigned — the reading must come from the Brand Book. (agenciademo's Brand, the first
   // pick, is soft-deleted: active=false.)
   {
-    key: 'setup-soundvault',
+    key: 'setup-brand-g',
     email: PINK_MEMBER,
-    brandId: '65de7c08-53f6-418c-8907-ffce63624961',
+    brandId: process.env.E2E_LIVE_BRAND_G ?? '00000000-0000-4000-8000-0000000c1e0a',
     mode: 'setup',
   },
   {
     key: 'approve-pink',
     email: PINK_MEMBER,
-    brandId: '8e5b7185-e43f-4150-b763-b86c4f5297a0',
+    brandId: process.env.E2E_LIVE_BRAND_C ?? '00000000-0000-4000-8000-0000000c1e06',
     mode: 'approve',
   },
   {
-    key: 'fix-easyfit2026',
-    email: VIVO_OWNER,
-    brandId: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
+    key: 'fix-marcauno2026',
+    email: AGENCIA_OWNER,
+    brandId: process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01',
     mode: 'fix',
   },
   {
-    key: 'fix-vivo47',
-    email: VIVO_OWNER,
-    brandId: '61b80f51-709a-4408-9f11-04142a286baa',
+    key: 'fix-agenciademo',
+    email: AGENCIA_OWNER,
+    brandId: process.env.E2E_LIVE_BRAND_B ?? '00000000-0000-4000-8000-0000000c1e03',
     mode: 'fix',
   },
 ] as const;

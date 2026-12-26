@@ -4,9 +4,9 @@
 // the hook that decides which one shows (lib/campaign-canvas/canvasView.ts holds the rules)
 // and the one-time hint that explains an automatic switch.
 
-import { BookOpenText, Network, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
+import { BookOpenText, type IconComponent, Network, X } from '@/components/icons';
 import {
   CANVAS_VIEW_PHONE_MAX_WIDTH,
   type CanvasView,
@@ -145,7 +145,7 @@ export function CanvasViewHint({
 const OPTIONS = [
   { value: 'mapa', labelKey: 'map_be176b0', Icon: Network },
   { value: 'lectura', labelKey: 'canvasViewRead', Icon: BookOpenText },
-] as const satisfies readonly { value: CanvasView; labelKey: string; Icon: typeof Network }[];
+] as const satisfies readonly { value: CanvasView; labelKey: string; Icon: IconComponent }[];
 
 export function CanvasViewToggle({
   view,

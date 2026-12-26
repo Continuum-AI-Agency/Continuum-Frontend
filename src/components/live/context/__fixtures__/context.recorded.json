@@ -163,7 +163,7 @@
           "key": "readiness_item_onboarding",
           "label": "Onboarding terminado",
           "met": false,
-          "fix": "/settings?section=brand-intelligence"
+          "fix": "/settings/brand-intelligence"
         },
         {
           "key": "voice_profile",
@@ -427,7 +427,7 @@
           "key": "readiness_item_onboarding",
           "label": "Onboarding finished",
           "met": false,
-          "fix": "/settings?section=brand-intelligence"
+          "fix": "/settings/brand-intelligence"
         },
         {
           "key": "voice_profile",

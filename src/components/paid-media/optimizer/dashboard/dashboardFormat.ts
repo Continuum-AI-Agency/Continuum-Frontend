@@ -1,4 +1,4 @@
-// Number, money, percent and month formatting for the Easy Fit dashboard. Every formatter
+// Number, money, percent and month formatting for the Marca Uno dashboard. Every formatter
 // takes the dashboard locale (useDashboardLocale) so switching language changes separators
 // and month names in one move. Money is always MXN — the locale changes the digits'
 // grouping, never the currency.

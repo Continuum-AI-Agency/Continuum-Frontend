@@ -13,7 +13,10 @@ const figureText = (figure: LiveFigure): string | null => {
 const httpUrl = (value: string | null): string | null =>
   value && /^https?:\/\//i.test(value) ? value : null;
 
-export function pieceReference(brandId: string, piece: CreativePiece): LiveChatReference {
+export function pieceReference(
+  brandId: string,
+  piece: CreativePiece,
+): Extract<LiveChatReference, { kind: 'own_ad' }> {
   const figures = [piece.spend, piece.results, piece.costPerResult]
     .map(figureText)
     .filter((text): text is string => text !== null);

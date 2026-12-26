@@ -27,7 +27,7 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from './support/prodEnv';
 
 loadProdSupabaseEnv();
 
-const OWNER_EMAIL = 'mercadotecniavivo@gmail.com';
+const OWNER_EMAIL = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
 
 const admin = createClient(PROD_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY as string, {
   auth: { persistSession: false },

@@ -6,21 +6,24 @@ import type {
   BrandIntelligenceScore,
 } from '@continuum/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import dynamic from 'next/dynamic';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   Activity,
   BookOpen,
-  CheckCircle2,
+  CircleCheck,
   CircleDashed,
   Eye,
+  type IconComponent,
   Radar,
   RefreshCw,
   ShieldCheck,
   Users,
-} from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+} from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   getBrandIntelligenceOverview,
@@ -28,8 +31,23 @@ import {
 } from '@/lib/brands/brandIntelligence.client';
 import { cn } from '@/lib/utils';
 import { ActiveBrandLogo } from './ActiveBrandLogo';
-import { BrandDnaPanel, BrandReadinessPanel, BrandSourcesPanel } from './BrandBookView';
 import type { BrandBookGenerationPayload } from './brandBookGeneration';
+
+// The DNA, Readiness and Sources tabs render from the Brand Book view, which brings the brand.md
+// parser, editor and colour fields. The page opens on Overview, so those load when a member
+// heads for one of these tabs (pointer or focus on its trigger), not with the page.
+const loadBrandBookView = () => import('./BrandBookView');
+const panelLoading = () => <Skeleton className="h-64 w-full" />;
+const BrandDnaPanel = dynamic(() => loadBrandBookView().then((m) => m.BrandDnaPanel), {
+  loading: panelLoading,
+});
+const BrandReadinessPanel = dynamic(() => loadBrandBookView().then((m) => m.BrandReadinessPanel), {
+  loading: panelLoading,
+});
+const BrandSourcesPanel = dynamic(() => loadBrandBookView().then((m) => m.BrandSourcesPanel), {
+  loading: panelLoading,
+});
+const warmBrandBookView = () => void loadBrandBookView();
 
 const queryKey = (brandId: string) => ['brand-intelligence', brandId] as const;
 
@@ -51,7 +69,7 @@ function ScoreCard({
   score: BrandIntelligenceScore;
   label: string;
   explanation: string;
-  icon: typeof Activity;
+  icon: IconComponent;
 }) {
   const color = scoreBandColor(score.band);
   return (
@@ -84,7 +102,7 @@ function Lifecycle({ overview }: { overview: BrandIntelligenceOverview }) {
           className="flex items-center gap-2 rounded-lg border border-white/10 bg-black/20 px-3 py-2"
         >
           {status === 'ready' ? (
-            <CheckCircle2 className="size-3.5 text-emerald-400" />
+            <CircleCheck className="size-3.5 text-emerald-400" />
           ) : (
             <CircleDashed
               className={cn('size-3.5 text-muted-foreground', active && 'animate-spin')}
@@ -301,11 +319,25 @@ export function BrandIntelligenceWorkspace({
       <Tabs defaultValue="overview" className="gap-4">
         <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="overview">{tUi('m_0efc2e6be4')}</TabsTrigger>
-          <TabsTrigger value="dna">{tUi('m_087bbcc244')}</TabsTrigger>
+          <TabsTrigger value="dna" onPointerEnter={warmBrandBookView} onFocus={warmBrandBookView}>
+            {tUi('m_087bbcc244')}
+          </TabsTrigger>
           <TabsTrigger value="competition">{tUi('m_1917f4f0a4')}</TabsTrigger>
           <TabsTrigger value="visibility">{tUi('m_7d9ff4f0de')}</TabsTrigger>
-          <TabsTrigger value="readiness">{tUi('m_6dc1222c37')}</TabsTrigger>
-          <TabsTrigger value="sources">{tUi('m_2eb56be3c2')}</TabsTrigger>
+          <TabsTrigger
+            value="readiness"
+            onPointerEnter={warmBrandBookView}
+            onFocus={warmBrandBookView}
+          >
+            {tUi('m_6dc1222c37')}
+          </TabsTrigger>
+          <TabsTrigger
+            value="sources"
+            onPointerEnter={warmBrandBookView}
+            onFocus={warmBrandBookView}
+          >
+            {tUi('m_2eb56be3c2')}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="overview">
           <EvidenceOverview overview={overview} />

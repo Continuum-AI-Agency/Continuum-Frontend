@@ -108,16 +108,8 @@ export function useTimelineAudioPreview(input: {
       const request = ++requestRef.current;
       const engine = ensureEngine();
       if (!engine.isSupported()) return false;
-      setStatus('loading');
-      setError(undefined);
-      try {
-        const plan = await loadPlan();
-        const started = await engine.play(plan, fromTimelineSec);
-        if (request !== requestRef.current) return false;
-        setStatus(started ? 'playing' : 'idle');
-        return started;
-      } catch (cause) {
-        if (request !== requestRef.current) return false;
+      const failed = (cause: unknown) => {
+        if (request !== requestRef.current) return;
         const message = uiErrorText(cause);
         setStatus('failed');
         setError(message);
@@ -128,6 +120,17 @@ export function useTimelineAudioPreview(input: {
           }),
           variant: 'warning',
         });
+      };
+      setStatus('loading');
+      setError(undefined);
+      try {
+        const plan = await loadPlan();
+        const started = await engine.play(plan, fromTimelineSec, failed);
+        if (request !== requestRef.current) return false;
+        setStatus(started ? 'playing' : 'idle');
+        return started;
+      } catch (cause) {
+        failed(cause);
         return false;
       }
     },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { CAMPAIGN, PORTFOLIOS, TOP_CAMPAIGNS } from './__fixtures__/easyFitMeta';
+import { CAMPAIGN, PORTFOLIOS, TOP_CAMPAIGNS } from './__fixtures__/marcaUnoMeta';
 import { scaleEn } from './__fixtures__/scaleEn';
 import { buildMix } from './branchesModel';
 import { buildHeadroom, headroomHeadline, niceScale, placeScatterLabels } from './headroomModel';
@@ -13,7 +13,7 @@ function headroomOf(rows = campaigns) {
   return { mix, model: buildHeadroom(mix, 'MXN') };
 }
 
-describe('buildHeadroom on Easy Fit (Oct 3 – Nov 2)', () => {
+describe('buildHeadroom on Marca Uno (Oct 3 – Nov 2)', () => {
   const { mix, model } = headroomOf();
 
   it('places one point per branch at its CPM and its cost per purchase', () => {

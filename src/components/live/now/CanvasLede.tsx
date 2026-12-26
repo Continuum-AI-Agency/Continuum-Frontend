@@ -10,10 +10,10 @@
 // no Backend behind the page (`offline`: the gallery) nothing here fetches; it draws only what the
 // cache was seeded with.
 
-import { ListFilter } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { memo, useId, useState } from 'react';
+import { ListFilter } from '@/components/icons';
 import { LiveFilterBar } from '@/components/live/filters/LiveFilterBar';
 import { ScoutOvernight } from '@/components/live/scout/ScoutOvernight';
 import { SuggestionsStrip } from '@/components/live/suggestions/SuggestionsStrip';

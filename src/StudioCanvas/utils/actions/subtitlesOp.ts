@@ -26,6 +26,8 @@ import {
 
 export type SubtitlesActionArgs = {
   inputs: { handle: string; blob?: Blob }[];
+  /** The run's brand. Outside the canvas (a claimed render job) the store has none. */
+  brandId?: string;
   signal?: AbortSignal;
   onProgress?: (fraction: number) => void;
 };
@@ -108,7 +110,9 @@ export async function transcribeCaptionWords(
 ): Promise<CaptionWord[]> {
   const blob = args.inputs.find((input) => input.handle === 'in')?.blob;
   if (!blob) throw new Error('Connect a clip to the subtitles action first');
-  const brandId = (deps.resolveBrandId ?? (() => useStudioStore.getState().brandId))();
+  const brandId = (
+    deps.resolveBrandId ?? (() => args.brandId ?? useStudioStore.getState().brandId)
+  )();
   if (!brandId) throw new Error('Select a brand before running subtitles');
 
   const extractAudio = deps.extractAudio ?? extractAudioWav;

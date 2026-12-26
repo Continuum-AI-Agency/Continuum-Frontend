@@ -69,7 +69,7 @@ const DRAFT_ASSET_ID = 'c0ffee12-3456-4789-abcd-ef0123456789';
 const DRAFT_VERSION_ID = 'd1e2f3a4-b5c6-4d7e-8f90-a1b2c3d4e5f6';
 const SET_ID = '3c4d5e6f-7081-4923-8a4b-5c6d7e8f9012';
 const SLACK_DESTINATION_ID = '4d5e6f70-8192-4a34-9b5c-6d7e8f901234';
-const AD_ACCOUNT_ID = 'act_1029384756';
+const AD_ACCOUNT_ID = 'act_7000001001';
 
 const PROMO_TEMPLATE_KEY = 'sc_promo_v1';
 const ZERG_TEMPLATE_KEY = 'zerg_rush_teaser';

@@ -265,7 +265,7 @@ const LIVE_AD: AssetPerformance = {
       linkedAt: '2026-07-11T00:00:00Z',
       ad: {
         adId: 'ad_1',
-        adName: 'Vivo47 Video',
+        adName: 'AgenciaDemo Video',
         verdict: 'scale',
         verdictFlags: [],
         window: 'd30',

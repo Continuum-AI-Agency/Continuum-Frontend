@@ -4,6 +4,8 @@ import {
   libraryFoundationOperationSchema,
   registerForgeOutputOperationSchema,
   registerForgeOutputResultSchema,
+  renameAssetOperationSchema,
+  renameAssetResultSchema,
   requestCollectionReviewOperationSchema,
   requestCollectionReviewResultSchema,
   restoreAssetsOperationSchema,
@@ -249,7 +251,7 @@ describe('register_forge_output', () => {
 
 describe('libraryFoundationOperationSchema', () => {
   it('routes every foundation action by its literal', () => {
-    expect(libraryFoundationActionSchema.options).toHaveLength(7);
+    expect(libraryFoundationActionSchema.options).toHaveLength(8);
     const parsed = libraryFoundationOperationSchema.parse({
       action: 'restore_assets',
       ...base,
@@ -285,5 +287,23 @@ describe('set_notes', () => {
     );
     const { assetId: _assetId, ...withoutAsset } = op;
     expect(setNotesOperationSchema.safeParse(withoutAsset).success).toBe(false);
+  });
+});
+
+describe('rename_asset', () => {
+  const op = { action: 'rename_asset', ...base, assetId: A, name: 'Portada verano' } as const;
+
+  it('takes a trimmed name and answers with the shown name and the file name', () => {
+    expect(renameAssetOperationSchema.parse({ ...op, name: '  Portada verano ' })).toEqual(op);
+    expect(libraryFoundationOperationSchema.parse(op).action).toBe('rename_asset');
+    const result = { assetId: A, title: 'Portada verano', fileName: 'Portada verano.png' };
+    expect(renameAssetResultSchema.parse(result)).toEqual(result);
+  });
+
+  it('refuses a blank name and one over 255 characters', () => {
+    expect(renameAssetOperationSchema.safeParse({ ...op, name: '   ' }).success).toBe(false);
+    expect(renameAssetOperationSchema.safeParse({ ...op, name: 'x'.repeat(256) }).success).toBe(
+      false,
+    );
   });
 });

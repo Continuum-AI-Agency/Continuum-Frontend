@@ -1,15 +1,15 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import {
   CalendarPlus,
-  ExternalLink,
+  Ellipsis,
   MessageSquare,
   MessageSquarePlus,
-  MoreHorizontal,
   Rocket,
   Sparkles,
-} from 'lucide-react';
-import { useTranslations } from 'next-intl';
+  SquareArrowOutUpRight,
+} from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   ContextMenuItem,
@@ -36,7 +36,7 @@ export const NORTH_STAR_VERBS = [
   { key: 'inspire', label: 'Open in Studio', icon: Sparkles, href: '/ai-studio' },
   { key: 'plan', label: 'Plan a post', icon: CalendarPlus, href: '/organic?tab=planner' },
   { key: 'launch', label: 'Launch a campaign', icon: Rocket, href: '/scale/campaign-canvas' },
-  { key: 'jaina', label: 'Ask Jaina', icon: MessageSquare, href: '/scale?tab=jaina' },
+  { key: 'jaina', label: 'Ask Jaina', icon: MessageSquare, href: '/jaina' },
 ] as const;
 
 type InsightActionExtras = {
@@ -79,7 +79,7 @@ export function InsightContextActions({ permalink, agentSuggestion }: InsightAct
             className="gap-2 text-xs"
             onSelect={() => window.open(permalink, '_blank', 'noopener')}
           >
-            <ExternalLink className="size-3.5" />
+            <SquareArrowOutUpRight className="size-3.5" />
             {uiText('m_57a08f10df')}
           </ContextMenuItem>
         </>
@@ -102,7 +102,7 @@ export function InsightActionsDropdown({ permalink, agentSuggestion }: InsightAc
             aria-label={uiText('row_actions_67a1892')}
             className="size-7 text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 max-sm:opacity-100"
           >
-            <MoreHorizontal className="size-4" />
+            <Ellipsis className="size-4" />
           </Button>
         }
       />
@@ -136,7 +136,7 @@ export function InsightActionsDropdown({ permalink, agentSuggestion }: InsightAc
               className="gap-2 text-xs"
               onSelect={() => window.open(permalink, '_blank', 'noopener')}
             >
-              <ExternalLink className="size-3.5" />
+              <SquareArrowOutUpRight className="size-3.5" />
               {uiText('m_57a08f10df')}
             </DropdownMenuItem>
           </>

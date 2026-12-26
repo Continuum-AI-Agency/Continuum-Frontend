@@ -10,16 +10,16 @@ import { deriveDashboardSetup } from '@/components/dashboard/first-run/setupStat
 import type { HomeAdAccount } from '@/lib/home/homeAccounts';
 import type { HomeBoardContext } from '../../../types';
 
-export const EASY_FIT_META: HomeAdAccount = {
-  id: 'act_521903353286118',
-  name: 'Easy Fit',
+export const MARCA_UNO_META: HomeAdAccount = {
+  id: 'act_700000000001009',
+  name: 'Marca Uno',
   currency: 'MXN',
   platform: 'meta',
 };
 
-export const EASY_FIT_GOOGLE: HomeAdAccount = {
-  id: '5251780631',
-  name: 'Easy Fit Google',
+export const MARCA_UNO_GOOGLE: HomeAdAccount = {
+  id: '7000001004',
+  name: 'Marca Uno Google',
   currency: 'MXN',
   platform: 'google_ads',
 };
@@ -46,7 +46,7 @@ export function homeCtx(
     setup?: HomeBoardContext['setup'];
   } = {},
 ): HomeBoardContext {
-  const adAccounts = options.adAccounts ?? [EASY_FIT_META];
+  const adAccounts = options.adAccounts ?? [MARCA_UNO_META];
   const signals: HomeBrandSignals = {
     accounts: { ads: adAccounts.length, organic: 0 },
     savedGoal: null,
@@ -57,8 +57,8 @@ export function homeCtx(
   };
   const reading = readBrand(signals);
   return {
-    brandId: '148583e0-5538-462b-8d3a-acd25b80344e',
-    brandName: 'Easy Fit',
+    brandId: '00000000-0000-4000-8000-0000000c1e02',
+    brandName: 'Marca Uno',
     userId: 'user-1',
     adAccounts,
     organicAccounts: [],

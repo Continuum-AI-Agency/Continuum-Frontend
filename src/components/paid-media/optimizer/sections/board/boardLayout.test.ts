@@ -51,7 +51,7 @@ describe('the layout a viewer chose', () => {
 describe('the board’s questions for Jaina', () => {
   const tab = [{ key: 'search_terms', label: 'Which search terms bring leads?', prompt: 'For…' }];
 
-  // Easy Fit Meta's questions on the adaptive page (data.js), in the account's language.
+  // Marca Uno Meta's questions on the adaptive page (data.js), in the account's language.
   it('asks the reading’s questions as written, each its own prompt', () => {
     expect(boardAskEntries(['¿Qué sucursal me da los tours más baratos?', '  '], tab)).toEqual([
       {

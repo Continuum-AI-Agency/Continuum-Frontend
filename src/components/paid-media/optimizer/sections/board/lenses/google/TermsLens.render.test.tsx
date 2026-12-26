@@ -12,13 +12,13 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import type { ReactNode } from 'react';
 import { render } from '@/i18n/__tests__/render';
 import {
-  easyFitTermsRead,
+  marcaUnoTermsRead,
   PINK_COMPETITOR_CARD,
   PINK_COMPETITOR_CARD_ES,
   PINK_INTENT_CARD,
   PINK_INTENT_CARD_ES,
   pinkTermsRead,
-  vivoTermsRead,
+  agenciaTermsRead,
 } from '../../../google/views/__fixtures__/lensReads';
 
 // The browser client is the boundary: which account the lens finds, what it asks
@@ -30,15 +30,15 @@ const rpc = async (fn: string) => {
       data: [
         {
           platform: 'meta',
-          account_id: 'act_1779847382038564',
-          name: 'Vivo 47',
+          account_id: 'act_7000000000001017',
+          name: 'Agencia Demo',
           status: null,
           currency: 'MXN',
         },
         {
           platform: 'google_ads',
-          account_id: '3710693645',
-          name: 'VIVO 47',
+          account_id: '7000001002',
+          name: 'AGENCIA DEMO',
           status: null,
           currency: 'MXN',
         },
@@ -56,7 +56,7 @@ mock.module('@/lib/supabase/client', () => ({
     functions: {
       invoke: async (_name: string, options: { body: Record<string, unknown> }) => {
         sent.push(options.body);
-        return { data: vivoTermsRead(), error: null };
+        return { data: agenciaTermsRead(), error: null };
       },
     },
   }),
@@ -120,7 +120,7 @@ describe('TermsLensView at s', () => {
   for (const width of WIDTHS) {
     it(`at ${width}px: the one figure over a thin bar of the buckets, no treemap`, () => {
       atWidth(width);
-      const { container } = view('s', vivoTermsRead());
+      const { container } = view('s', agenciaTermsRead());
       const frame = screen.getByTestId('board-module-terms');
       expect(frame.dataset.size).toBe('s');
       expect(frame.dataset.moduleState).toBe('ready');
@@ -140,9 +140,9 @@ describe('TermsLensView at s', () => {
 
 describe('TermsLensView at m and l', () => {
   for (const width of WIDTHS) {
-    it(`Vivo 47 at ${width}px: the treemap by root, every bucket's share and money, the takeaway`, () => {
+    it(`Agencia Demo at ${width}px: the treemap by root, every bucket's share and money, the takeaway`, () => {
       atWidth(width);
-      const { container } = view('m', vivoTermsRead());
+      const { container } = view('m', agenciaTermsRead());
       const tiles = screen.getAllByTestId('terms-tile');
       expect(tiles.map((tile) => tile.dataset.bucket)).toEqual(['brand', 'rest', 'brand']);
       expect(tiles[0]?.style.backgroundColor).toBe('var(--board-search)');
@@ -199,7 +199,7 @@ describe('TermsLensView at m and l', () => {
       'gratis (free and downloads, aggregated)$354 MXN · 0 conv.',
     );
     const href = screen.getByTestId('terms-ask-jaina').getAttribute('href') ?? '';
-    expect(href.startsWith('/scale?tab=jaina&platform=google_ads&new=1&prompt=')).toBe(true);
+    expect(href.startsWith('/jaina?platform=google_ads&new=1&prompt=')).toBe(true);
     expect(decodeURIComponent(href)).toContain('"cursos para salir con trabajo"');
     fireEvent.click(wrong);
     expect(screen.queryByTestId('terms-selected')).toBeNull();
@@ -246,8 +246,8 @@ describe('TermsLensView at m and l', () => {
     expect(screen.getByTestId('terms-treemap').style.height).toBe('232px');
   });
 
-  it('Easy Fit: "smart fit" is a competitor at $248 with no conversion', () => {
-    view('m', easyFitTermsRead());
+  it('Marca Uno: "smart fit" is a competitor at $248 with no conversion', () => {
+    view('m', marcaUnoTermsRead());
     const competitor = screen
       .getAllByTestId('terms-legend-bucket')
       .find((row) => row.dataset.bucket === 'competitor');
@@ -278,11 +278,11 @@ describe('TermsLensView states', () => {
     );
     expect(moduleState()).toBe('missing');
     cleanup();
-    frame(ready({ ...vivoTermsRead(), signals: null, rejected: [] }));
+    frame(ready({ ...agenciaTermsRead(), signals: null, rejected: [] }));
     expect(text('terms-unread')).toBe('— The Google read came back incomplete');
     expect(moduleState()).toBe('missing');
     cleanup();
-    const idle = vivoTermsRead();
+    const idle = agenciaTermsRead();
     for (const term of idle.signals?.google?.search_terms ?? []) term.totals.spend = 0;
     frame(ready(idle));
     expect(text('terms-empty')).toBe("No search term spent in Google's last 30 complete days.");
@@ -303,7 +303,7 @@ describe('TermsLens', () => {
       currency: 'MXN',
     });
     const ctx = {
-      brandId: '61b80f51-0000-4000-8000-000000000000',
+      brandId: 'c1e00003-0000-4000-8000-000000000000',
       platform: 'google_ads' as const,
       adAccountId: null,
       currency: 'MXN',
@@ -322,7 +322,7 @@ describe('TermsLens', () => {
       platform: 'google-ads',
       scope: 'google_signals',
       brandId: ctx.brandId,
-      accountId: '3710693645',
+      accountId: '7000001002',
       blocks: ['profile', 'search_terms'],
     });
   });

@@ -52,11 +52,11 @@ export type DraftDragHandle = {
   style: React.CSSProperties;
 };
 
-export function useDraftDragHandle(draftId: string): DraftDragHandle {
+export function useDraftDragHandle(draftId: string, dragId = draftId): DraftDragHandle {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, isDragging } =
     useDraggable({
-      id: draftId,
-      data: { type: 'draft' },
+      id: dragId,
+      data: { type: 'draft', draftId },
     });
 
   return {

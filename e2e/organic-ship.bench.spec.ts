@@ -36,7 +36,7 @@ import { loadProdSupabaseEnv, readBackendEnv } from './support/prodEnv';
 //   · A ≥20-post brand's tiles. The only prod brand over the bar is a client's; the bench
 //     login's brand has 12 posts, so its tiles are graded as the early read they are.
 //     Bulk plans landing on the learned slots at ≥20 posts is organic:best-time:e2e:bench.
-//   · Non-zero paid spend: the only owned brand with an ad account (La Chica de la IA)
+//   · Non-zero paid spend: the only owned brand with an ad account (Creadora Demo)
 //     spent $0 in every cached window, so the spend equality is a real row matching 0.
 //
 // WHY IT STARTS ITS OWN NEXT SERVER: the registered script sources .env.local (the local
@@ -53,11 +53,11 @@ const APP_PORT = Number(process.env.ORGANIC_SHIP_APP_PORT ?? 3133);
 const APP = `http://127.0.0.1:${APP_PORT}`;
 const BACKEND_PORT = Number(process.env.BENCH_BACKEND_PORT ?? 4423);
 
-// The bench login and its Vivo47-mirror brand: the only brand this bench writes to.
+// The bench login and its AgenciaDemo-mirror brand: the only brand this bench writes to.
 const BENCH_BRAND = 'b411bba9-d09c-4892-9b86-5ff340ce64e5';
 const BENCH_EMAIL = readBackendEnv('CONTINUUM_BENCH_OWNER_EMAIL') ?? 'bench@trycontinuum.ai';
 // Read-only: the owner's own brand with Instagram, a Page and a Meta ad account.
-const ALL_VIEW_BRAND = '46f0deba-013f-4bd9-a70e-2526677a831d';
+const ALL_VIEW_BRAND = process.env.E2E_LIVE_BRAND_F ?? '00000000-0000-4000-8000-0000000c1e09';
 const OWNER_EMAIL = 'duane@continuumai.agency';
 
 const RUN_ID = `${Date.now()}`;

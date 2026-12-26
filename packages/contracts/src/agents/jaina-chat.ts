@@ -93,6 +93,30 @@ export const jainaChatContextSchema = z
      * brand, so naming another brand's canvas buys nothing.
      */
     live: jainaLiveContextSchema.optional(),
+    /**
+     * The other runtime's last turns in this same thread, compacted by the Jaina facade
+     * (`App/Agents/jaina`), so a follow-up that crosses from posts to campaigns keeps its
+     * context. Read as part of the conversation summary; never shown, never persisted.
+     */
+    threadCarryover: z.string().max(4000).optional(),
+    /**
+     * What the Jaina facade already shows above this turn's answer (speed plan S2/S3): the
+     * modules it placed for the turn, so the runtime does not place them again. Facade-only, like
+     * `threadCarryover`. The lead sentence itself is written while the turn runs; an in-process
+     * run reads it from the facade (`facadeLead.ts`) before it writes.
+     */
+    lead: z
+      .object({
+        placed: z
+          .array(
+            z.object({
+              type: z.string().min(1).max(120),
+              params: z.record(z.string(), z.unknown()),
+            }),
+          )
+          .max(4),
+      })
+      .optional(),
   })
   .superRefine((value, ctx) => {
     // TikTok is a paid platform Jaina has no data for yet: the Backend states it to the model

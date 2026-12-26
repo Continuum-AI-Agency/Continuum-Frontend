@@ -909,9 +909,9 @@ describe('stackParagraphs', () => {
   });
 });
 
-describe('a word never breaks mid-word (the Easy Fit stills: "descuent / o", "anualida / d")', () => {
+describe('a word never breaks mid-word (the Marca Uno stills: "descuent / o", "anualida / d")', () => {
   const FRAME = { width: 1080, height: 1350 };
-  // A face wider than the planner's estimate, as Easy Fit's was: bold 0.62 em a character.
+  // A face wider than the planner's estimate, as Marca Uno's was: bold 0.62 em a character.
   const wide: MeasureText = (text, style) =>
     text.length * style.sizePx * (style.weight === 'bold' ? 0.62 : 0.55);
   // The native-story edge column the run set them in: 0.3 of the width, centred story text.
@@ -943,14 +943,14 @@ describe('a word never breaks mid-word (the Easy Fit stills: "descuent / o", "an
   it.each([
     ['**50% de descuento**\n**en tu anualidad**', 0.9],
     ['**50% en tu anualidad**', 1.2],
-    ['**Tu primer mes**\nEmpieza hoy sin complicaciones ni pretextos en Easy Fit.', 1.2],
+    ['**Tu primer mes**\nEmpieza hoy sin complicaciones ni pretextos en Marca Uno.', 1.2],
   ])('%p at scale %p sets every word whole', (text, scale) => {
     expect(setWords(text, scale)).toEqual(wordsOf(text));
   });
 
   it('shrinks only the paragraph whose longest word overruns, and only as far as it must', () => {
     const [headline, subhead] = stackParagraphs({
-      text: '**Tu primer mes**\nEmpieza hoy sin complicaciones ni pretextos en Easy Fit.',
+      text: '**Tu primer mes**\nEmpieza hoy sin complicaciones ni pretextos en Marca Uno.',
       frame: FRAME,
       measureText: wide,
       settings: column(1.2),

@@ -1,6 +1,6 @@
 'use client';
 
-// Non-modal in-canvas Instagram media browser. Type a username, fetch the
+// Instagram media browser, the Add palette's Instagram section. Type a username, fetch the
 // account's top media (Graph business_discovery), browse posts/reels/carousels
 // 10 at a time, pick a post, then choose which slides to drop onto the canvas as
 // unattached reference nodes. Replaces the old paste-a-link modal.
@@ -10,15 +10,14 @@ import type {
   InstagramTopMediaResponse,
   UnfurlMediaItem,
 } from '@continuum/contracts';
-import { AtSign, Loader2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Spinner } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fetchInstagramTopMedia } from '@/lib/api/aiStudioInstagram.client';
 import { type InstagramLookupErrorKind, instagramLookupErrorKind } from '@/lib/api/errors';
-import { CanvasFloatingPanel } from './CanvasFloatingPanel';
 import { InstagramPostGrid } from './InstagramPostGrid';
 import { InstagramSlidePicker } from './InstagramSlidePicker';
 
@@ -29,7 +28,6 @@ type Status = 'idle' | 'loading' | 'loaded' | 'error';
 interface InstagramMediaBrowserProps {
   brandProfileId?: string;
   onPlace: (items: UnfurlMediaItem[]) => void;
-  onClose: () => void;
 }
 
 const ERROR_COPY: Record<InstagramLookupErrorKind, string> = {
@@ -55,11 +53,7 @@ const formatCount = (value: number | null): string | null => {
 
 const normalizeHandle = (value: string): string => value.trim().replace(/^@+/, '');
 
-export function InstagramMediaBrowser({
-  brandProfileId,
-  onPlace,
-  onClose,
-}: InstagramMediaBrowserProps) {
+export function InstagramMediaBrowser({ brandProfileId, onPlace }: InstagramMediaBrowserProps) {
   const translateUi = useUiTranslations('studio');
 
   const [username, setUsername] = useState('');
@@ -152,13 +146,7 @@ export function InstagramMediaBrowser({
   const followers = result ? formatCount(result.account.followersCount) : null;
 
   return (
-    <CanvasFloatingPanel
-      title={translateUi('import_from_instagram_ee939f89')}
-      icon={<AtSign className="size-4" aria-hidden />}
-      onClose={onClose}
-      className="mt-12"
-      bodyClassName="flex flex-col gap-3 p-4"
-    >
+    <div className="flex flex-col gap-3 p-3">
       <form
         className="flex gap-2"
         onSubmit={(event) => {
@@ -175,7 +163,7 @@ export function InstagramMediaBrowser({
         />
         <Button type="submit" disabled={status === 'loading' || !username.trim()}>
           {status === 'loading' ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Spinner className="h-4 w-4 animate-spin" />
           ) : (
             translateUi('search_49c266ba')
           )}
@@ -227,6 +215,6 @@ export function InstagramMediaBrowser({
           onAdd={handleAdd}
         />
       )}
-    </CanvasFloatingPanel>
+    </div>
   );
 }

@@ -8,11 +8,11 @@ import {
 
 describe('formatGoogleCustomerId', () => {
   it('groups a 10-digit customer id the way Google prints it', () => {
-    expect(formatGoogleCustomerId('9891045148')).toBe('989-104-5148');
+    expect(formatGoogleCustomerId('7000001007')).toBe('700-000-1007');
   });
 
   it('leaves an already-formatted id alone', () => {
-    expect(formatGoogleCustomerId('989-104-5148')).toBe('989-104-5148');
+    expect(formatGoogleCustomerId('700-000-1007')).toBe('700-000-1007');
   });
 
   it('returns anything that is not ten digits unchanged', () => {
@@ -22,11 +22,11 @@ describe('formatGoogleCustomerId', () => {
 
 describe('assetFallbackLabel', () => {
   it('formats an unnamed Google Ads customer id', () => {
-    expect(assetFallbackLabel('ads_customer', '9891045148')).toBe('989-104-5148');
+    expect(assetFallbackLabel('ads_customer', '7000001007')).toBe('700-000-1007');
   });
 
   it('covers the snapshot-table spelling of the same type', () => {
-    expect(assetFallbackLabel('google_ad_account', '9891045148')).toBe('989-104-5148');
+    expect(assetFallbackLabel('google_ad_account', '7000001007')).toBe('700-000-1007');
   });
 
   it('leaves a non-Ads identifier alone', () => {
@@ -49,21 +49,21 @@ describe('assetFallbackLabel', () => {
 describe('resolveAssetLabel', () => {
   it('prefers the real name when Google returned one', () => {
     expect(
-      resolveAssetLabel({ name: 'Munnin Lab', type: 'ads_customer', external_id: '9891045148' }),
-    ).toBe('Munnin Lab');
+      resolveAssetLabel({ name: 'Marca Ambar', type: 'ads_customer', external_id: '7000001007' }),
+    ).toBe('Marca Ambar');
   });
 
   // Every ads_customer row in production persists name: null because Google
   // refuses descriptive_name on an unapproved developer token.
   it('falls back for the null name Google Ads actually persists', () => {
-    expect(resolveAssetLabel({ name: null, type: 'ads_customer', external_id: '9891045148' })).toBe(
-      '989-104-5148',
+    expect(resolveAssetLabel({ name: null, type: 'ads_customer', external_id: '7000001007' })).toBe(
+      '700-000-1007',
     );
   });
 
   it('treats a whitespace-only name as missing', () => {
     expect(
-      resolveAssetLabel({ name: '   ', type: 'ads_customer', external_id: '9891045148' }),
-    ).toBe('989-104-5148');
+      resolveAssetLabel({ name: '   ', type: 'ads_customer', external_id: '7000001007' }),
+    ).toBe('700-000-1007');
   });
 });

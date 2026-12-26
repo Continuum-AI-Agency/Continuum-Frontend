@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { pipelineAgentGuideSchema, pipelineCapabilityV2Schema } from './pipeline-manifest';
+import { pipelineQuoteSchema } from './pipeline-quote';
 import { canvasPipelineMetadataSchema } from './workflow-fragment';
 import { studioEdgeSchema, studioNodeSchema } from './workflow-graph';
 
@@ -45,3 +46,44 @@ export type PipelinePublicationResponse = z.infer<typeof pipelinePublicationResp
 
 export const PIPELINE_GUIDE_DRAFT_ROUTE = '/api/ai-studio/pipeline-publications/guide';
 export const PIPELINE_PUBLICATIONS_ROUTE = '/api/ai-studio/pipeline-publications';
+
+/** The publish checks as a dry run: nothing is written, nothing is spent. */
+export const PIPELINE_CHECK_ROUTE = '/api/ai-studio/pipeline-publications/check';
+
+/** The seven static checks publish enforces, in the order they run. */
+export const PIPELINE_PUBLISH_CHECK_IDS = [
+  'runnable',
+  'inputs_unwired',
+  'declares_output',
+  'outputs_produced',
+  'outputs_terminal',
+  'acyclic',
+  'batch_bounded',
+] as const;
+
+export const pipelinePublishCheckSchema = z
+  .object({
+    check_id: z.enum(PIPELINE_PUBLISH_CHECK_IDS),
+    ok: z.boolean(),
+    /** Why it fails, in the sentence a person should read; absent when it passes. */
+    reason: z.string().optional(),
+    /** The canvas nodes a failure points at, so the author can find them; absent when none. */
+    node_ids: z.array(z.string().min(1)).optional(),
+  })
+  .strict();
+export type PipelinePublishCheck = z.infer<typeof pipelinePublishCheckSchema>;
+
+/** The verdict publish would reach on a candidate (the request is the candidate itself). */
+export const pipelineCheckResponseSchema = z
+  .object({
+    publishable: z.boolean(),
+    /** The first failing check's reason; absent when every check passes. */
+    blocked: z.string().optional(),
+    checks: z.array(pipelinePublishCheckSchema),
+    /** The app form and MCP entry publishing would create. */
+    capability: pipelineCapabilityV2Schema,
+    /** One run's price at the authored format; absent while a check fails. */
+    quote: pipelineQuoteSchema.optional(),
+  })
+  .strict();
+export type PipelineCheckResponse = z.infer<typeof pipelineCheckResponseSchema>;

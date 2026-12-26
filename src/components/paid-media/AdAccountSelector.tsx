@@ -1,10 +1,10 @@
 'use client';
 
-import { Check, ChevronDown, ChevronsUpDown, PlugZapIcon, RefreshCwIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { BrandAvatar } from '@/components/brand/BrandAvatar';
+import { Check, ChevronDown, ChevronsUpDown, PlugZap, RefreshCw } from '@/components/icons';
 import { PlatformIcon } from '@/components/paid-media/optimizer/sections/platforms/PlatformChip';
 import {
   type AdPlatform,
@@ -81,7 +81,7 @@ type AdAccountSelectorProps = {
 
 /**
  * The brand's name as the chip shows it. `brand_profiles.brand_name` is the only name a brand
- * has, and some carry a tagline after it ("Easy Fit – La manera de hacer ejercicio…"); the
+ * has, and some carry a tagline after it ("Marca Uno – La manera de hacer ejercicio…"); the
  * chip keeps the part before the first dash or bar separator. The full name stays in the
  * chip's tooltip.
  */
@@ -296,7 +296,7 @@ export function AdAccountSelector({
           )}
           title={chip ? uiText('connect_ad_account_05e148f') : undefined}
         >
-          <PlugZapIcon aria-hidden="true" className="h-3.5 w-3.5" />
+          <PlugZap aria-hidden="true" className="h-3.5 w-3.5" />
           {chip ? (
             <span className="sr-only @[30rem]/scale-bar:not-sr-only">
               {uiText('connect_ad_account_05e148f')}
@@ -314,7 +314,7 @@ export function AdAccountSelector({
             aria-label={uiText('retry_loading_ad_accounts_2bdc642')}
             onClick={handleRetry}
           >
-            <RefreshCwIcon aria-hidden="true" className="h-3.5 w-3.5" />
+            <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
           </Button>
         ) : null}
       </div>

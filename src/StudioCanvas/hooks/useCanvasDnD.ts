@@ -1,23 +1,16 @@
-import type { StudioNodeType } from '@continuum/contracts';
-import { createNodeData } from '@continuum/contracts';
 import type { Edge } from '@xyflow/react';
 import { useReactFlow } from '@xyflow/react';
 import { useLocale as useDropLocale, useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
-import { useCallback } from 'react';
-import { v4 as uuidv4 } from 'uuid';
+import { useCallback, useRef } from 'react';
+import { type ChatTarget, useChatDrag } from '@/components/organic/agent/useChatDrag';
 import { useToast } from '@/components/ui/ToastProvider';
-import {
-  defaultElementUseIntent,
-  type ElementCategory,
-  elementReferenceTypeForUse,
-} from '@/lib/ai-studio/elements';
 import { ELEMENT_DRAG_TYPE, parseElementDragPayload } from '@/lib/ai-studio/referenceDrop';
 import { CREATIVE_ASSET_DRAG_TYPE } from '@/lib/creative-assets/drag';
 import { STUDIO_ASSET_DROP_EFFECT } from '@/lib/creative-assets/studioAssetDrop';
-import { createNodeConfig, isStudioCanvasNodeType } from '../components/canvasNodeTypes';
 import { useStudioStore } from '../stores/useStudioStore';
-import type { CanvasDocument, StudioNode } from '../types';
+import type { StudioNode } from '../types';
+import { assetReferenceNode, elementReferenceNode } from '../utils/referenceNodes';
 import { resolveCanvasDropBase64 } from '../utils/resolveCanvasDropBase64';
 import { resolveCreativeAssetDrop } from '../utils/resolveCreativeAssetDrop';
 import {
@@ -29,18 +22,20 @@ import { buildBurnInOverlay } from './useEdgeDropNode';
 const RF_DRAG_MIME = 'application/reactflow-node-data';
 const TEXT_MIME = 'text/plain';
 
-// Everything the canvas accepts by drag: a node type dragged out of the add-node
-// catalog, and a creative asset dragged in from the Library, the sidebar or the
-// desktop. Dropping an asset near a generator also wires it, which is why this
+/** The one read a drop needs: a DataTransfer, or a palette pick shaped like one. */
+export type DropTransfer = Pick<DataTransfer, 'getData'>;
+
+// Everything the canvas accepts by drag: an Element, and a creative asset dragged in
+// from the Library, the sidebar or the desktop. Dropping an asset near a generator also wires it, which is why this
 // needs the graph and not just the pointer.
-export function useCanvasDnD() {
+export function useCanvasDnD(chatTarget?: React.RefObject<ChatTarget | null>) {
   const dropUiLocale = useDropLocale();
 
   const translateUi = useUiTranslations('studio');
 
   const { nodes, edges, setNodes, setEdges, takeSnapshot, triggerSave, defaultEdgeType } =
     useStudioStore();
-  const { screenToFlowPosition } = useReactFlow();
+  const { screenToFlowPosition, getViewport, setViewport } = useReactFlow();
   const { show } = useToast();
 
   const onDragOver = useCallback((event: React.DragEvent) => {
@@ -50,73 +45,95 @@ export function useCanvasDnD() {
     event.dataTransfer.dropEffect = STUDIO_ASSET_DROP_EFFECT;
   }, []);
 
+  const { start, finish, released } = useChatDrag(chatTarget);
+  type Canvas = ReturnType<typeof useStudioStore.getState>;
+  const origin = useRef<{
+    nodes: StudioNode[];
+    history: Canvas['history'];
+    viewport: ReturnType<typeof getViewport>;
+    snapshot: Canvas['history'];
+    roomId?: string;
+  } | null>(null);
   const onNodeDragStart = useCallback(() => {
+    const before = useStudioStore.getState();
     takeSnapshot();
-  }, [takeSnapshot]);
+    origin.current = {
+      nodes: before.nodes,
+      history: before.history,
+      viewport: getViewport(),
+      snapshot: useStudioStore.getState().history,
+      roomId: before.activeRoomId,
+    };
+    start();
+  }, [takeSnapshot, start, getViewport]);
 
-  const onNodeDragStop = useCallback(() => {
-    triggerSave();
-  }, [triggerSave]);
-
-  const onDrop = useCallback(
-    async (event: React.DragEvent) => {
-      event.preventDefault();
-      takeSnapshot();
-
-      const droppedType = event.dataTransfer.getData('application/reactflow');
-      const position = screenToFlowPosition({
-        x: event.clientX,
-        y: event.clientY,
-      });
-
-      if (isStudioCanvasNodeType(droppedType)) {
-        const canonicalType: StudioNodeType =
-          droppedType === 'veoDirector' || droppedType === 'veoFast' ? 'videoGen' : droppedType;
-        const { data, style } = createNodeConfig(canonicalType);
-        const newNode: StudioNode = {
-          id: uuidv4(),
-          type: canonicalType,
-          position,
-          data: data as StudioNode['data'],
-          style,
-        } as StudioNode;
-
-        setNodes(nodes.concat(newNode));
+  const onNodeDragStop = useCallback(
+    (_event?: unknown, node?: StudioNode | StudioNode[], moved?: StudioNode[]) => {
+      const before = origin.current;
+      origin.current = null;
+      const chat = finish();
+      if (!before) return;
+      if (!chat) {
         triggerSave();
         return;
       }
+      const state = useStudioStore.getState();
+      if (before.roomId !== state.activeRoomId) return;
+      const dragged = Array.isArray(node) ? node : moved?.length ? moved : node ? [node] : [];
+      const ids = new Set(dragged.map((item) => item.id));
+      const positions = new Map(before.nodes.map((item) => [item.id, item.position]));
+      // Keep edits that arrived during the gesture. Undo only this move and its snapshot.
+      const restored = state.nodes.map((item) => {
+        const position = positions.get(item.id);
+        return position && (ids.has(item.id) || item.dragging)
+          ? { ...item, position, dragging: false }
+          : item;
+      });
+      useStudioStore.setState({
+        nodes: restored,
+        ...(state.history === before.snapshot ? { history: before.history } : {}),
+      });
+      void setViewport(before.viewport);
+      const selected = restored.filter((item) => ids.has(item.id));
+      if (selected.length) chat.attach({ kind: 'canvas', nodes: selected, roomId: before.roomId });
+    },
+    [finish, triggerSave, setViewport],
+  );
+
+  // A normal release runs collision resolution, which could displace unrelated nodes.
+  const onNodeChanges = useCallback<Canvas['onNodesChange']>(
+    (changes) => {
+      useStudioStore
+        .getState()
+        .onNodesChange(
+          released.current ? changes.filter((change) => change.type !== 'position') : changes,
+        );
+    },
+    [released],
+  );
+
+  // Everything a drop can carry, read by MIME type. A palette pick hands in the same
+  // payload a drag would have set, so a placed Element or Library asset is built — and
+  // auto-wired to the generator under the point — exactly as if it had been dragged there.
+  const placeDrop = useCallback(
+    async (transfer: DropTransfer, point: { x: number; y: number }) => {
+      takeSnapshot();
+      const position = screenToFlowPosition(point);
 
       // An Element drops a NODE that points at the Element, not the reference image:
       // regenerating the reference then reaches every canvas already using it.
-      const elementPayload = parseElementDragPayload(event.dataTransfer.getData(ELEMENT_DRAG_TYPE));
+      const elementPayload = parseElementDragPayload(transfer.getData(ELEMENT_DRAG_TYPE));
       if (elementPayload) {
-        const { data, style } = createNodeData('element');
-        const category = elementPayload.category as ElementCategory;
-        const useIntent = defaultElementUseIntent(category);
-        const elementNode: StudioNode = {
-          id: uuidv4(),
-          type: 'element',
-          position,
-          data: {
-            ...data,
-            elementId: elementPayload.elementId,
-            elementName: elementPayload.name,
-            elementCategory: elementPayload.category,
-            previewUrl: elementPayload.previewUrl,
-            useIntent,
-            referenceType: elementReferenceTypeForUse(category, useIntent),
-          },
-          style,
-        } as StudioNode;
+        const elementNode = elementReferenceNode(elementPayload, position);
         setNodes(nodes.concat(elementNode));
         triggerSave();
         return;
       }
 
       const rawPayload =
-        event.dataTransfer.getData(CREATIVE_ASSET_DRAG_TYPE) ||
-        event.dataTransfer.getData(RF_DRAG_MIME) ||
-        event.dataTransfer.getData(TEXT_MIME);
+        transfer.getData(CREATIVE_ASSET_DRAG_TYPE) ||
+        transfer.getData(RF_DRAG_MIME) ||
+        transfer.getData(TEXT_MIME);
 
       if (!rawPayload) {
         return;
@@ -138,66 +155,9 @@ export function useCanvasDnD() {
       }
 
       const assetNodeType = resolved.nodeType;
-      let assetData = {};
-      let style = { width: 192, height: 192 };
+      const newNode = assetReferenceNode(resolved, position);
 
-      // Library drops keep both the asset and exact version so downstream work is
-      // reproducible instead of silently following a later Library head. A node that
-      // draws a Library rendition (PSD preview, MKV proxy) says which one.
-      const libraryRef = {
-        fileName: resolved.fileName,
-        assetId: resolved.assetId,
-        assetVersionId: resolved.assetVersionId,
-        sourcePath: resolved.sourcePath,
-        bucket: resolved.bucket,
-        sourceUrl: resolved.sourceUrl,
-        ...(resolved.renditionRole ? { renditionRole: resolved.renditionRole } : {}),
-      };
-      if (assetNodeType === 'image') {
-        assetData = { image: resolved.dataUrl, ...libraryRef };
-      } else if (assetNodeType === 'video') {
-        assetData = {
-          video: resolved.dataUrl,
-          ...libraryRef,
-          // Present only when the library row recorded one; duration-dependent ops
-          // fall back to probing the bytes when it is missing.
-          durationMs: resolved.durationMs,
-        };
-      } else if (assetNodeType === 'audio') {
-        assetData = { audio: resolved.dataUrl, ...libraryRef };
-        style = { width: 192, height: 100 };
-      } else if (assetNodeType === 'document') {
-        // Storage coordinates + Library identity, so the entry re-signs on reload
-        // (resignCanvasNodes) instead of living only as a data URL the save strips.
-        const droppedDocument: CanvasDocument = {
-          name: resolved.fileName || 'Document',
-          content: resolved.dataUrl,
-          type: resolved.mimeType === 'application/pdf' ? 'pdf' : 'txt',
-          assetId: resolved.assetId,
-          assetVersionId: resolved.assetVersionId,
-          bucket: resolved.bucket,
-          storagePath: resolved.sourcePath,
-          sourceUrl: resolved.sourceUrl,
-        };
-        assetData = { documents: [droppedDocument] };
-        style = { width: 200, height: 200 };
-      }
-
-      const newNode: StudioNode = {
-        id: uuidv4(),
-        type: assetNodeType,
-        position,
-        data: assetData as StudioNode['data'],
-        style,
-      } as StudioNode;
-
-      const dropTarget = resolveSidebarDropTarget(
-        event.clientX,
-        event.clientY,
-        assetNodeType,
-        nodes,
-        edges,
-      );
+      const dropTarget = resolveSidebarDropTarget(point.x, point.y, assetNodeType, nodes, edges);
 
       if (dropTarget) {
         const newEdge: Edge = {
@@ -225,7 +185,7 @@ export function useCanvasDnD() {
       // otherwise sit next to the clip doing nothing — the drop the user most obviously
       // meant is the one with no effect. OFFER the burn-in rather than performing it:
       // creating an action node unasked is worse than a toast the user can ignore.
-      const burnIn = resolveBurnInDropTarget(event.clientX, event.clientY, assetNodeType, nodes);
+      const burnIn = resolveBurnInDropTarget(point.x, point.y, assetNodeType, nodes);
       if (burnIn) {
         show({
           title: translateUi('burn_this_image_into_the_clip_9f103949'),
@@ -279,5 +239,13 @@ export function useCanvasDnD() {
     ],
   );
 
-  return { onDragOver, onDrop, onNodeDragStart, onNodeDragStop };
+  const onDrop = useCallback(
+    (event: React.DragEvent) => {
+      event.preventDefault();
+      return placeDrop(event.dataTransfer, { x: event.clientX, y: event.clientY });
+    },
+    [placeDrop],
+  );
+
+  return { onDragOver, onDrop, placeDrop, onNodeDragStart, onNodeDragStop, onNodeChanges };
 }

@@ -233,7 +233,7 @@ function pointLines(raw: string, kit: SceneTextKit, face: SceneGlyphKit): Line[]
  * Every glyph of every line, in font units, and where it is planted (`_runs` + `outline_runs`): one
  * run per line — a set text has one style — at the line's AE-exact x, the pen walking the same
  * per-character advances the line was measured with (pair kerning, tracking, scale). After Effects
- * draws the kerning — on the UTEC speaker renders every `To`/`Te`/`Va` name sat its kern wider
+ * draws the kerning — on the UDEMO speaker renders every `To`/`Te`/`Va` name sat its kern wider
  * without it — and walking the measured advances keeps the drawn line exactly its measured width.
  */
 function planted(lines: readonly Line[], kit: SceneTextKit, face: SceneGlyphKit) {

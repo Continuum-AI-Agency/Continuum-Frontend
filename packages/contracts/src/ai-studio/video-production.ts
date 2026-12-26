@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { databaseUuidSchema } from '../media/client-render';
+import { videoEditorReviewSchema } from '../streaming/video-editor';
 import {
   editorCaptionWordSchema,
   editorCommandBatchSchema,
@@ -202,6 +203,7 @@ export const editorAgentTurnResponseSchema = z
     projectRevision: z.number().int().nonnegative(),
     projectFingerprint: z.string().min(1),
     editsApplied: z.number().int().nonnegative(),
+    review: videoEditorReviewSchema.optional(),
     revisionBeforeEdits: z.number().int().nonnegative().optional(),
   })
   .strict();

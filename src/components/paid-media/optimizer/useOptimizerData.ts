@@ -383,7 +383,7 @@ async function fetchAdAccounts(brandId: string): Promise<AdAccount[]> {
   });
   if (error) throw new Error('list_brand_ad_accounts unreachable');
   // A Google Ads manager is listed beside the brand's accounts and is none of them: Scale opened
-  // The Sound Vault on its MCC and the portfolio wizard offered it
+  // Marca Sonido on its MCC and the portfolio wizard offered it
   // (PP-DT-E-home-setup-mode-mcc-mismatch). Every reader of this list gets ad accounts only.
   return z
     .array(AdAccountSchema)
@@ -1315,7 +1315,7 @@ export function useOptimizerAdAccounts(brandId: string) {
  * The account a Meta-only read (ad-set or campaign snapshots, the ad-set inventory) may post, or
  * null. paid-media-metrics reads whatever id it is handed as a Meta ad account, and Scale selects
  * a Google customer on its Google platform: every Optimizer view under it posted that id to the
- * Meta reader, two or three 404s on each Pink Elephant and Tangassi page
+ * Meta reader, two or three 404s on each Marca Rosa and MarcaAzul page
  * (PP-DT-E-optimizer-meta-reads-on-google-account). The brand's account list names each account's
  * platform, so an account it names on any other platform is never posted. An account it does not
  * name (one a portfolio still holds after it was unassigned) is read as before, and so is every

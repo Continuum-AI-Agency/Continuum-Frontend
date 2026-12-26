@@ -6,8 +6,8 @@
 // (src/lib/api/reachability/store.ts): it opens with one, clears when it closes, and a dismissal
 // holds for that episode id, which survives a relapse soon after recovery.
 
-import { X } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { X } from '@/components/icons';
 import { type ApiReachBeacon, apiReachBeacon } from '@/lib/api/reachability/beacon';
 import {
   type ApiReachabilityStore,

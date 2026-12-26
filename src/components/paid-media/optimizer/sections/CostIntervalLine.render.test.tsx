@@ -37,7 +37,7 @@ describe('CostIntervalLine', () => {
   });
 
   // PP-DT-E-google-portfolio-money-without-currency: Google's data-driven credit is fractional,
-  // and the line read "from 420.588645 events" on Easy Fit 2026's Google portfolio.
+  // and the line read "from 420.588645 events" on Marca Uno 2026's Google portfolio.
   it('rounds a fractional event count to one decimal', () => {
     const { container } = render(
       <CostIntervalLine

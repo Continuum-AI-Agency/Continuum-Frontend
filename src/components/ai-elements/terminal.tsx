@@ -1,7 +1,6 @@
 'use client';
 
 import Ansi from 'ansi-to-react';
-import { CheckIcon, CopyIcon, TerminalIcon, Trash2Icon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ComponentProps, HTMLAttributes } from 'react';
 import {
@@ -13,6 +12,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { Check, Copy, Terminal as TerminalIcon, Trash2 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -174,7 +174,7 @@ export const TerminalCopyButton = ({
     [],
   );
 
-  const Icon = isCopied ? CheckIcon : CopyIcon;
+  const Icon = isCopied ? Check : Copy;
 
   return (
     <Button
@@ -216,7 +216,7 @@ export const TerminalClearButton = ({
       variant="ghost"
       {...props}
     >
-      {children ?? <Trash2Icon size={14} />}
+      {children ?? <Trash2 size={14} />}
     </Button>
   );
 };

@@ -25,7 +25,7 @@ const recordedMetrics = (await import('./portfolioMetrics.fixture.json')).defaul
   string,
   unknown
 >;
-const metaSeries = recordedTrend.easyFitMetaSeries as unknown as RecordedSeries;
+const metaSeries = recordedTrend.marcaUnoMetaSeries as unknown as RecordedSeries;
 
 let efficiencySeries: EfficiencySeriesPoint[][] = [];
 let efficiencyPending = false;
@@ -108,8 +108,8 @@ afterEach(() => {
 });
 
 const parse = (rows: unknown[]) => rows.map((row) => PortfolioListItemSchema.parse(row));
-const EASY_FIT_META = parse(portfolioRows.easyFitMeta);
-const VIVO_47_GOOGLE = parse(portfolioRows.vivo47Google);
+const MARCA_UNO_META = parse(portfolioRows.marcaUnoMeta);
+const AGENCIA_DEMO_GOOGLE = parse(portfolioRows.agenciaDemoGoogle);
 
 /** The reading's output for an account, written as the seam type the hero renders from. Its own
  *  count is the producer's: the hero keeps its label, goal, kind and source, and prints the
@@ -161,7 +161,7 @@ function mountHero(
         ctx={{
           brandId: 'b1',
           platform,
-          adAccountId: platform === 'meta' ? 'act_521903353286118' : null,
+          adAccountId: platform === 'meta' ? 'act_700000000001009' : null,
           currency: 'MXN',
           portfolios,
           reading,
@@ -183,10 +183,10 @@ const textOf = (root: HTMLElement, key: string) =>
 const attr = (root: HTMLElement, name: string) =>
   root.querySelector(`[${name}]`)?.getAttribute(name);
 
-describe('ResultHero on Meta — Easy Fit, Nov 2', () => {
+describe('ResultHero on Meta — Marca Uno, Nov 2', () => {
   it('prints Conversaciones Whatsapp’s own figure, not the producer’s, with the reading’s goal', () => {
-    efficiencySeries = EASY_FIT_META.map((portfolio) => metaSeries[portfolio.id]?.points ?? []);
-    const { getByTestId, queryByTestId } = mountHero('meta', EASY_FIT_META, readingOf('meta'));
+    efficiencySeries = MARCA_UNO_META.map((portfolio) => metaSeries[portfolio.id]?.points ?? []);
+    const { getByTestId, queryByTestId } = mountHero('meta', MARCA_UNO_META, readingOf('meta'));
     const hero = getByTestId('board-module-result');
     expect(hero.getAttribute('data-module-state')).toBe('ready');
     expect(attr(hero, 'data-source')).toBe('portfolios');
@@ -225,23 +225,23 @@ describe('ResultHero on Meta — Easy Fit, Nov 2', () => {
 
   it('holds its frame until every figure has landed', () => {
     efficiencyPending = true;
-    const { getByTestId } = mountHero('meta', EASY_FIT_META, readingOf('meta'));
+    const { getByTestId } = mountHero('meta', MARCA_UNO_META, readingOf('meta'));
     expect(getByTestId('board-module-result').getAttribute('data-module-state')).toBe('loading');
   });
 });
 
-describe('ResultHero on Google — Vivo 47, Oct 26 – Nov 1', () => {
-  const vivo = recordedGoogle.vivo47;
+describe('ResultHero on Google — Agencia Demo, Oct 26 – Nov 1', () => {
+  const agencia = recordedGoogle.agenciademo;
   const overview = buildGoogleOverview(
-    GoogleAccountOverviewSchema.parse(vivo.account_overview),
-    GoogleTopCampaignsSchema.parse(vivo.top_campaigns),
+    GoogleAccountOverviewSchema.parse(agencia.account_overview),
+    GoogleTopCampaignsSchema.parse(agencia.top_campaigns),
   );
   const ready: GoogleAdsOverviewState = {
     status: 'ready',
     account: {
       platform: 'google_ads',
-      account_id: '3710693645',
-      name: 'Vivo 47',
+      account_id: '7000001002',
+      name: 'Agencia Demo',
       status: null,
       currency: 'MXN',
     },
@@ -258,8 +258,8 @@ describe('ResultHero on Google — Vivo 47, Oct 26 – Nov 1', () => {
       status: 'ready',
       metrics: PortfolioMetricsSchema.parse(recordedMetrics[TEST_1]),
     });
-    dailyRead = recordedTrend.google.vivo47_3710693645Leads as unknown as PaidAccountOverview;
-    const { getByTestId, findByTestId } = mountHero('google_ads', VIVO_47_GOOGLE, leadsReading());
+    dailyRead = recordedTrend.google.agenciademo_7000001002Leads as unknown as PaidAccountOverview;
+    const { getByTestId, findByTestId } = mountHero('google_ads', AGENCIA_DEMO_GOOGLE, leadsReading());
     const hero = getByTestId('board-module-result');
     expect(attr(hero, 'data-source')).toBe('portfolios');
     // $7,622.35 for 10 leads, Oct 26 – Nov 1, stored at cycle time: so dated.
@@ -275,7 +275,7 @@ describe('ResultHero on Google — Vivo 47, Oct 26 – Nov 1', () => {
       '7-day cost per result across the whole account · last 30 days',
     );
     expect(dailyAsked[0]).toMatchObject({
-      adAccountId: '3710693645',
+      adAccountId: '7000001002',
       resultBucket: 'leads',
       range: { preset: 'custom', since: '2026-09-27', until: '2026-11-01' },
     });
@@ -284,8 +284,8 @@ describe('ResultHero on Google — Vivo 47, Oct 26 – Nov 1', () => {
 
   it('falls back to Google’s own read of the account while no portfolio has a figure', async () => {
     googleState = ready;
-    dailyRead = recordedTrend.google.vivo47_3710693645Leads as unknown as PaidAccountOverview;
-    const { getByTestId, findByTestId } = mountHero('google_ads', VIVO_47_GOOGLE, leadsReading());
+    dailyRead = recordedTrend.google.agenciademo_7000001002Leads as unknown as PaidAccountOverview;
+    const { getByTestId, findByTestId } = mountHero('google_ads', AGENCIA_DEMO_GOOGLE, leadsReading());
     const hero = getByTestId('board-module-result');
     expect(attr(hero, 'data-source')).toBe('google');
     expect(raw(hero, 'board.result.count')).toBe('10');
@@ -297,7 +297,7 @@ describe('ResultHero on Google — Vivo 47, Oct 26 – Nov 1', () => {
 
   it('keeps the V1 real-result count, over its 30 days, with what Google reports behind the switch', async () => {
     googleState = ready;
-    dailyRead = recordedTrend.google.vivo47_3710693645Leads as unknown as PaidAccountOverview;
+    dailyRead = recordedTrend.google.agenciademo_7000001002Leads as unknown as PaidAccountOverview;
     memberStates.set(TEST_1, {
       status: 'ready',
       metrics: PortfolioMetricsSchema.parse(recordedMetrics[TEST_1]),
@@ -316,7 +316,7 @@ describe('ResultHero on Google — Vivo 47, Oct 26 – Nov 1', () => {
     });
     const { getByTestId, queryByTestId, findByTestId } = mountHero(
       'google_ads',
-      VIVO_47_GOOGLE,
+      AGENCIA_DEMO_GOOGLE,
       reading,
     );
     const hero = getByTestId('board-module-result');

@@ -10,6 +10,7 @@ import {
   liveEntryWindows,
 } from '@continuum/contracts';
 import {
+  liveCatalogArchetype,
   liveCatalogReadsMonths,
   liveCatalogSize,
   liveCatalogWindows,
@@ -27,6 +28,7 @@ describe('the slim Live catalog', () => {
   it('answers what the canvas asks the full catalog, for every type', () => {
     for (const entry of LIVE_CATALOG) {
       expect(liveCatalogSize(entry.type)).toBe(getLiveCatalogEntry(entry.type)?.size);
+      expect(liveCatalogArchetype(entry.type)).toBe(entry.archetype);
       expect(liveCatalogWindows(entry.type)).toEqual(liveEntryWindows(entry));
       expect(liveCatalogReadsMonths(entry.type)).toBe(liveEntryReadsMonths(entry));
     }
@@ -35,6 +37,7 @@ describe('the slim Live catalog', () => {
   it('knows nothing of a type outside the catalog', () => {
     for (const type of ['not-a-live-type', 'constructor', '__proto__']) {
       expect(liveCatalogSize(type)).toBeUndefined();
+      expect(liveCatalogArchetype(type)).toBeUndefined();
       expect(liveCatalogWindows(type)).toEqual([]);
       expect(liveCatalogReadsMonths(type)).toBe(false);
     }

@@ -3,98 +3,47 @@ import {
   type CalendarPlanPlacement,
   type CalendarPlanProposeRequest,
   calendarPlanProposeRequestSchema,
-  organicGeneratablePlatformSchema,
 } from '@continuum/contracts';
-import type { OrganicPlatformKey } from '@/lib/organic/platforms';
-import { buildScheduledAt, formatDayId } from '../primitives/calendar-utils';
-import type { OrganicCalendarDay } from '../primitives/types';
+import type { PlanSlot } from '@/lib/organic/planSlots';
 
-const DEFAULT_TIME_LABEL = '10:00 AM';
+/** The most placements one plan request may carry (`calendarPlanProposeRequestSchema`). */
+export const MAX_PLAN_PLACEMENTS = 120;
 
-type GeneratablePlatform = CalendarPlanPlacement['platform'];
-
-function isGeneratable(platform: string): platform is GeneratablePlatform {
-  return organicGeneratablePlatformSchema.safeParse(platform).success;
-}
-
-function toFormat(format: string): CalendarPlanPlacement['format'] {
+function toFormat(format: string | undefined): CalendarPlanPlacement['format'] {
+  if (!format) return undefined;
   const parsed = bulkContentFormatEnum.safeParse(format.toLowerCase());
   return parsed.success ? parsed.data : undefined;
 }
 
 export type BuildCalendarPlanRequestInput = {
   brandId: string;
-  weekStart: Date;
-  weekDays: OrganicCalendarDay[];
-  activePlatforms: OrganicPlatformKey[];
-  accountIds: Partial<Record<string, string>>;
-  selectedTrendIds: string[];
+  weekStartId: string;
+  /** The viable slots the user confirmed (`buildPlanSlots`), each on a connected account. */
+  slots: readonly PlanSlot[];
+  selectedTrendIds: readonly string[];
 };
 
-type Slot = Omit<CalendarPlanPlacement, 'trendId'>;
-
-function placeholderSlots(input: BuildCalendarPlanRequestInput): Slot[] {
-  return input.weekDays.flatMap((day) =>
-    day.slots.flatMap((draft) => {
-      const platform = draft.platforms[0];
-      if (draft.status !== 'placeholder' || !platform || !isGeneratable(platform)) return [];
-      const scheduledAt = buildScheduledAt(day.id, draft.timeLabel || DEFAULT_TIME_LABEL);
-      if (!scheduledAt) return [];
-      return [
-        {
-          placementId: crypto.randomUUID(),
-          platform,
-          format: toFormat(draft.format),
-          dayId: day.id,
-          scheduledAt,
-          accountId: input.accountIds[platform] ?? draft.targetAccountId ?? null,
-        },
-      ];
-    }),
-  );
-}
-
-function gridSlots(input: BuildCalendarPlanRequestInput): Slot[] {
-  const platforms = input.activePlatforms.filter(isGeneratable);
-  // Mirrors buildPlannerPlatforms: a planner with no connected platform still has an
-  // Instagram row, so Generate proposes for it too.
-  const rows: GeneratablePlatform[] = platforms.length > 0 ? platforms : ['instagram'];
-  return input.weekDays.flatMap((day) =>
-    rows.flatMap((platform) => {
-      const scheduledAt = buildScheduledAt(day.id, DEFAULT_TIME_LABEL);
-      if (!scheduledAt) return [];
-      return [
-        {
-          placementId: crypto.randomUUID(),
-          platform,
-          dayId: day.id,
-          scheduledAt,
-          accountId: input.accountIds[platform] ?? null,
-        },
-      ];
-    }),
-  );
-}
-
 /**
- * The slots the calendar's Generate button proposes for. Placeholders the user sketched
- * into the week win — each is their own "I want a post here". With none, one slot per
- * visible day per active platform at the planner's default posting time. Selected trends
- * are dealt round-robin across the slots.
+ * The plan request for the week and destinations the user chose. Selected trends are dealt
+ * round-robin across the slots. Every slot already names a connected account and a future
+ * instant in the brand's zone; nothing is added for a platform the brand has not connected.
  */
 export function buildCalendarPlanRequest(
   input: BuildCalendarPlanRequestInput,
 ): CalendarPlanProposeRequest {
-  const placeholders = placeholderSlots(input);
-  const slots = placeholders.length > 0 ? placeholders : gridSlots(input);
   const trendIds = input.selectedTrendIds;
-  const placements = slots.map((slot, index) => ({
-    ...slot,
+  const placements = input.slots.map((slot, index) => ({
+    placementId: slot.draftId ?? crypto.randomUUID(),
+    platform: slot.platform,
+    format: toFormat(slot.format),
+    dayId: slot.dayId,
+    scheduledAt: slot.scheduledAt,
+    accountId: slot.accountId,
     trendId: trendIds.length > 0 ? trendIds[index % trendIds.length] : null,
   }));
   return calendarPlanProposeRequestSchema.parse({
     brandId: input.brandId,
-    weekStart: formatDayId(input.weekStart),
+    weekStart: input.weekStartId,
     placements,
   });
 }

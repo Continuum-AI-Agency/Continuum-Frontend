@@ -13,8 +13,8 @@ import type {
   LiveSelectionElement,
   SankeyData,
 } from '@continuum/contracts';
-import { ArrowRight } from 'lucide-react';
 import { useMemo } from 'react';
+import { ArrowRight } from '@/components/icons';
 import { SelectableRow } from '@/components/live/ask';
 import { cn } from '@/lib/utils';
 import { FlowChart } from '../../forms/families/flow';

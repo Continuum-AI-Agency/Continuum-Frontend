@@ -1,5 +1,5 @@
 // Which branch (location) a campaign belongs to, on an account that runs one campaign per
-// branch. Easy Fit names them "OCTUBRE// ALEIRA // MENSAJES //  2026", "CAÑADAS // MENSAJES
+// branch. Marca Uno names them "OCTUBRE// ALEIRA // MENSAJES //  2026", "CAÑADAS // MENSAJES
 // //Octubre  2026" and "CAÑADAS // FORMULARIO // AGOSTO 2026": the branch is the one segment
 // that is neither a date (a month, a year) nor a word for what the campaign buys or how it is
 // built (MENSAJES, FORMULARIO, BAU, CONTINUUM…). The spacing and the month move around from
@@ -68,7 +68,7 @@ export type ParsedCampaignName = {
 /**
  * The branch of one campaign name: its first segment that is neither a date nor a kind word.
  * `constants` are folded segments every campaign on the account carries (a brand prefix such
- * as "EASYFIT // …"): they belong to the template, never to the branch.
+ * as "MARCAUNO // …"): they belong to the template, never to the branch.
  */
 export function parseCampaignName(
   name: string,

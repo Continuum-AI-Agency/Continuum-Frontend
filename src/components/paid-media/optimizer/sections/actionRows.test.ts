@@ -77,7 +77,7 @@ describe('readActionChange reads one row shape across four unit systems', () => 
           after: { value: after },
         }),
       );
-    // Vivo Center (d666c706), 2026-10-26: Activity read "100 → 79.82" with no currency.
+    // Agencia Centro (c1e00005), 2026-10-26: Activity read "100 → 79.82" with no currency.
     expect(setting('daily_total', '100', '79.82')).toEqual({
       label: 'Total daily budget',
       unit: 'money_major',
@@ -100,7 +100,7 @@ describe('readActionChange reads one row shape across four unit systems', () => 
           op: 'setting',
           portfolio_id: portfolioId,
           entity_id: 'member_moved',
-          before: { value: '120252387298200236' },
+          before: { value: '700000000000001092' },
           after: { value: '94ca5d79-77cd-4973-9d9d-4ae55ccd7ec4' },
         }),
       );
@@ -136,13 +136,13 @@ describe('readActionChange reads one row shape across four unit systems', () => 
         op: 'setting',
         entity_id: 'host_account',
         before: null,
-        after: { value: 'google_ads:3710693645' },
+        after: { value: 'google_ads:7000001002' },
       }),
     );
     expect([host.label, host.before, host.after]).toEqual([
       'Host account',
       null,
-      'Google 3710693645',
+      'Google 7000001002',
     ]);
     const autoApply = readActionChange(
       action({
@@ -378,8 +378,8 @@ describe("minorToMajor divides by the currency's own minor unit (ISO 4217)", () 
 });
 
 describe("actionCurrency reads the row's own portfolio or account, never the page's", () => {
-  const META = { account_id: 'act_521903353286118', currency: 'MXN' };
-  const stamped = { id: PORTFOLIO_ID, ad_account_id: '521903353286118', currency: 'usd' };
+  const META = { account_id: 'act_700000000001009', currency: 'MXN' };
+  const stamped = { id: PORTFOLIO_ID, ad_account_id: '700000000001009', currency: 'usd' };
   const unstamped = { ...stamped, currency: null };
 
   it("the portfolio's stamped code first, normalized", () => {

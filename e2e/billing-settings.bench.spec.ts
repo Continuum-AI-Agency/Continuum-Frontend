@@ -326,7 +326,7 @@ async function expectHoverOpensPreview(page: Page): Promise<void> {
   await closePreview(page);
 }
 
-const billingSettingsPath = '/settings?section=billing';
+const billingSettingsPath = '/settings/billing';
 const purchaseButtons = /^(Choose|Add|Remove) .*Plus$|^Buy credits$/;
 const autoBillingSwitch = (page: Page) =>
   page.getByRole('switch', { name: 'Auto-bill overage to card' });
@@ -1120,7 +1120,7 @@ test.describe('billing:settings:e2e:bench', () => {
           await expect(alert).toHaveText("That code isn't valid for this brand.");
           await redeemInBilling(CLIENT_PROMO_DEFAULT_CODE);
           await expect(alert).toHaveText('This code has already been used.');
-          expect(new URL(page.url()).pathname).toBe('/settings');
+          expect(new URL(page.url()).pathname).toBe('/settings/billing');
           mkdirSync(SCREENSHOT_DIR, { recursive: true });
           await credits.screenshot({
             path: path.join(SCREENSHOT_DIR, 'promo-code-used-1280x800.png'),

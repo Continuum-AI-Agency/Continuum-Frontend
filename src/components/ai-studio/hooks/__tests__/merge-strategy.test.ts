@@ -645,3 +645,110 @@ describe('mergeEdges', () => {
     expect(result[0].selected).toBe(true);
   });
 });
+
+describe('identity across an unchanged remote write', () => {
+  const local = {
+    id: 'n1',
+    type: 'nanoGen',
+    position: { x: 10, y: 20 },
+    measured: { width: 300, height: 200 },
+    selected: true,
+    data: { positivePrompt: 'a cat', inputs: [{ src: 'https://x/y.png' }] },
+  } as unknown as StudioNode;
+  const remoteCopy = () =>
+    JSON.parse(
+      JSON.stringify({ id: 'n1', type: 'nanoGen', position: { x: 10, y: 20 }, data: local.data }),
+    ) as StudioNode;
+
+  it('keeps the canvas own node object when the row says the same thing', () => {
+    const [merged] = mergeNodes([local], [remoteCopy()], []);
+    expect(merged).toBe(local);
+  });
+
+  it('hands over a new object when the row changed the node', () => {
+    const moved = { ...remoteCopy(), position: { x: 99, y: 20 } } as StudioNode;
+    const [merged] = mergeNodes([local], [moved], []);
+    expect(merged).not.toBe(local);
+    expect(merged.position).toEqual({ x: 99, y: 20 });
+    expect(merged.selected).toBe(true);
+  });
+
+  it('keeps an unchanged edge and replaces a changed one', () => {
+    const edge = { id: 'e1', source: 'a', target: 'b', targetHandle: 'prompt' } as Edge;
+    expect(mergeEdges([edge], [JSON.parse(JSON.stringify(edge))], [])[0]).toBe(edge);
+    expect(mergeEdges([edge], [{ ...edge, targetHandle: 'negative' }], [])[0]).not.toBe(edge);
+  });
+});
+
+describe('mergeNodes identity', () => {
+  const node = (data: Record<string, unknown>) =>
+    ({ id: 'n1', type: 'string', position: { x: 0, y: 0 }, data }) as StudioNode;
+
+  it('keeps the local object when a remote key is undefined and the local one is missing', () => {
+    const local = [node({ value: 'a', tags: ['x'] })];
+    const result = mergeNodes(local, [node({ value: 'a', tags: ['x'], extra: undefined })], []);
+    expect(result[0]).toBe(local[0]);
+  });
+
+  it('takes the remote node when it adds a key with a value', () => {
+    const local = [node({ value: 'a' })];
+    const result = mergeNodes(local, [node({ value: 'a', extra: 1 })], []);
+    expect(result[0]).not.toBe(local[0]);
+    expect(result[0].data).toEqual({ value: 'a', extra: 1 });
+  });
+
+  it('takes the remote node when an array grows', () => {
+    const local = [node({ tags: ['x'] })];
+    const result = mergeNodes(local, [node({ tags: ['x', 'y'] })], []);
+    expect(result[0]).not.toBe(local[0]);
+  });
+});
+
+describe('a remote write during a local drag', () => {
+  const node = (position: { x: number; y: number }, data: Record<string, unknown>) =>
+    ({ id: 'n1', type: 'string', position, data }) as StudioNode;
+
+  it('keeps the dragged node under the pointer and still merges the remote data', () => {
+    const local = [{ ...node({ x: 400, y: 300 }, { value: 'mine' }), dragging: true }];
+    const [merged] = mergeNodes(local, [node({ x: 0, y: 0 }, { value: 'theirs' })], []);
+    expect(merged.position).toEqual({ x: 400, y: 300 });
+    expect(merged.data.value).toBe('theirs');
+  });
+
+  it('takes the remote position once the node is no longer being dragged', () => {
+    const local = [{ ...node({ x: 400, y: 300 }, { value: 'mine' }), dragging: false }];
+    const [merged] = mergeNodes(local, [node({ x: 0, y: 0 }, { value: 'mine' })], []);
+    expect(merged.position).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe('Library stamps the row does not carry yet', () => {
+  // LibraryContextSync stamps these locally and lets them ride the next save, so a remote
+  // row (an agent, a peer) arrives without them. Dropping them made every such node a new
+  // object on every merge, and the sync then re-stamped it: two re-renders per node.
+  const stamped = {
+    id: 'n1',
+    type: 'image',
+    position: { x: 0, y: 0 },
+    data: {
+      assetId: 'a1',
+      libraryAckReviewStatus: 'approved',
+      libraryLineagePinnedFor: 'v1',
+    },
+  } as StudioNode;
+
+  it('keeps the local object when the row is the same node without the stamps', () => {
+    const remote = { ...stamped, data: { assetId: 'a1' } } as StudioNode;
+    expect(mergeNodes([stamped], [remote], [])[0]).toBe(stamped);
+  });
+
+  it('takes a stamp the row does carry', () => {
+    const remote = {
+      ...stamped,
+      data: { ...stamped.data, libraryAckReviewStatus: 'changes_requested' },
+    } as StudioNode;
+    expect(mergeNodes([stamped], [remote], [])[0].data.libraryAckReviewStatus).toBe(
+      'changes_requested',
+    );
+  });
+});

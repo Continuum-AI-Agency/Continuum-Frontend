@@ -29,4 +29,3 @@ export const organicSyncStatusRequestSchema = z.object({
   platform: organicSyncPlatformSchema,
 });
 export type OrganicSyncStatusRequest = z.infer<typeof organicSyncStatusRequestSchema>;
-

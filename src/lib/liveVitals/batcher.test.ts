@@ -79,6 +79,18 @@ describe('createVitalsBatcher', () => {
     ]);
   });
 
+  it('queues every Live timing as its own sample: two tab switches are two rows', () => {
+    const h = harness();
+    h.batcher.add({ name: 'live-tab-switch-ready', value: 400, rating: 'good', family: 'saved' });
+    h.batcher.add({ name: 'live-tab-switch-ready', value: 900, rating: 'good', family: 'now' });
+    h.batcher.add({ name: 'live-chat-complete', value: 7000, rating: 'poor', settled: false });
+    expect(h.batcher.pending().map((m) => [m.name, m.value])).toEqual([
+      ['live-tab-switch-ready', 400],
+      ['live-tab-switch-ready', 900],
+      ['live-chat-complete', 7000],
+    ]);
+  });
+
   it('flushes at once when the batch is full, and cancels the pending timer', () => {
     const h = harness({ max: 3 });
     h.batcher.add({ name: 'TTFB', value: 1, rating: 'good' });

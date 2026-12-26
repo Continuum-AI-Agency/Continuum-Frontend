@@ -109,17 +109,24 @@ export function LibraryContextSync() {
   }, [brandId, refresh]);
 
   // First sight of a node's asset: remember the decision it was linked under.
+  //
+  // One store write for the whole pass, and never a save of its own. These nodes mostly
+  // arrive from someone else (an agent build, a peer); asking for a save here made every
+  // remote revision answer with a local one, which then raced the writer's next revision
+  // on the CAS. The stamp rides the next save the user's own edits cause.
   useEffect(() => {
-    const { updateNodeData, triggerSave } = useStudioStore.getState();
+    const store = useStudioStore.getState();
     let stamped = false;
-    for (const node of nodes) {
+    const next = store.nodes.map((node) => {
       const ref = libraryNodeRef(node.data);
       const asset = ref ? assets[ref.assetId] : undefined;
-      if (!asset || text((node.data as Record<string, unknown>).libraryAckReviewStatus)) continue;
-      updateNodeData(node.id, { libraryAckReviewStatus: asset.reviewStatus });
+      if (!asset || text((node.data as Record<string, unknown>).libraryAckReviewStatus)) {
+        return node;
+      }
       stamped = true;
-    }
-    if (stamped) triggerSave();
+      return { ...node, data: { ...node.data, libraryAckReviewStatus: asset.reviewStatus } };
+    });
+    if (stamped) store.setNodes(next);
   }, [assets, nodes]);
 
   // Output version each node held when first seen; only a CHANGE is a fresh registration.
@@ -146,10 +153,12 @@ export function LibraryContextSync() {
         p_sources: sources,
         p_parameters: { roomId, nodeId: node.id },
       })
+        // Bookkeeping only (the lineage row is already written): it rides the next save
+        // rather than forcing one, for the same reason as the stamp above.
         .then(() => {
-          const { updateNodeData, triggerSave } = useStudioStore.getState();
-          updateNodeData(node.id, { libraryLineagePinnedFor: versionId });
-          triggerSave();
+          useStudioStore
+            .getState()
+            .updateNodeData(node.id, { libraryLineagePinnedFor: versionId });
         })
         .catch((error: unknown) => {
           console.warn('[canvas-library] pinned lineage not recorded', {

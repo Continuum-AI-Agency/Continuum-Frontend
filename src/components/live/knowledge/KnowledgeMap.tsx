@@ -12,8 +12,8 @@ import type {
   LiveKnowledgeItem,
   LiveKnowledgeStatus,
 } from '@continuum/contracts';
-import { Pencil, Upload } from 'lucide-react';
 import { useId, useState } from 'react';
+import { ArrowUpFromLine, Pencil } from '@/components/icons';
 import { useFunnelCopy } from '@/components/live/funnel/copy';
 import { OfflineSalesUpload } from '@/components/live/funnel/OfflineSalesUpload';
 import { Badge } from '@/components/ui/badge';
@@ -189,7 +189,7 @@ function SalesUploadToggle({ brandId }: { brandId: string }) {
       onClick={() => setOpen(true)}
       data-testid="knowledge-sales-upload-open"
     >
-      <Upload aria-hidden="true" />
+      <ArrowUpFromLine aria-hidden="true" />
       {copy.offerButton}
     </Button>
   );

@@ -12,6 +12,7 @@ import { type CaptionCue, findActiveCues } from './captionCues';
 import { drawActiveCaption } from './drawCaptions';
 import { drawFrameComposition } from './frameComposition';
 import { drawEffectFrame } from './frameDraw';
+import { localSecAt, type TickRun, tickGraceSec, tickSec } from './frameGrid';
 import { drawCanvasBackground } from './letterbox';
 import { atDecodableTime, framesAtSourceTimes, sourceSecAt } from './sourceClock';
 
@@ -251,7 +252,8 @@ export type CrossDissolveClip =
   | {
       kind: 'video';
       input: MbInput;
-      range: { startSec: number; endSec: number; durationSec: number };
+      /** `decodableEndSec`: where the file really ends; a request past it holds the last frame. */
+      range: { startSec: number; endSec: number; durationSec: number; decodableEndSec?: number };
       speed: number;
       outputDurationSec: number;
       muteAudio: boolean;
@@ -289,6 +291,20 @@ async function* overlapFrames(
   }
 }
 
+/** The source second for clip-local `localSec`, or for `plainSec` when the clip is not retimed. */
+function overlapSourceSec(
+  video: Extract<CrossDissolveClip, { kind: 'video' }>,
+  localSec: number,
+  plainSec: number,
+): number {
+  const { range, clock } = video;
+  const endSec = range.decodableEndSec;
+  if (clock) return sourceSecAt(clock, localSec, { ...range, endSec: endSec ?? range.endSec });
+  return endSec === undefined
+    ? plainSec
+    : Math.min(plainSec, Math.max(range.startSec, endSec - 0.001));
+}
+
 const clipOutputDuration = (clip: CrossDissolveClip): number =>
   clip.kind === 'video' ? clip.outputDurationSec : clip.durationSec;
 
@@ -304,6 +320,9 @@ export async function appendOverlapTransition(params: {
   incoming: CrossDissolveClip;
   overlapOutputSec: number;
   outputStart: number;
+  // Exactly these output ticks; their local clock is the time into the overlap. Without it the
+  // overlap runs at its own OVERLAP_FPS cadence from `outputStart`.
+  ticks?: TickRun;
   frameTimeSec?: number;
   compositeOverlays?: (
     ctx: OffscreenCanvasRenderingContext2D,
@@ -325,6 +344,7 @@ export async function appendOverlapTransition(params: {
     incoming,
     overlapOutputSec: overlap,
     outputStart,
+    ticks,
     compositeOverlays,
     cues,
     captionStyle,
@@ -332,25 +352,30 @@ export async function appendOverlapTransition(params: {
   } = params;
 
   const snapshotLocal =
-    params.frameTimeSec === undefined ? undefined : params.frameTimeSec - outputStart;
+    params.frameTimeSec === undefined || ticks ? undefined : params.frameTimeSec - outputStart;
   if (snapshotLocal !== undefined && (snapshotLocal < 0 || snapshotLocal >= overlap)) return;
 
   const outDuration = clipOutputDuration(outgoing);
   const inDuration = clipOutputDuration(incoming);
 
-  const frameDuration = 1 / OVERLAP_FPS;
-  const frameCount =
-    snapshotLocal === undefined ? Math.max(1, Math.round(overlap * OVERLAP_FPS)) : 1;
-  const localTime = (i: number) => snapshotLocal ?? i * frameDuration;
+  const frameDuration = 1 / (ticks?.fps ?? OVERLAP_FPS);
+  const frameCount = ticks
+    ? ticks.to - ticks.from
+    : snapshotLocal === undefined
+      ? Math.max(1, Math.round(overlap * OVERLAP_FPS))
+      : 1;
+  const localTime = (i: number) =>
+    snapshotLocal ?? (ticks ? localSecAt(ticks, ticks.from + i) : i * frameDuration);
+  const graceSec = ticks ? tickGraceSec(ticks.fps) : 0;
   const outFrames = overlapFrames(mb, outgoing, frameCount, (i, video) =>
-    video.clock
-      ? sourceSecAt(video.clock, outDuration - overlap + localTime(i), video.range)
-      : video.range.endSec - (overlap - localTime(i)) * video.speed,
+    overlapSourceSec(
+      video,
+      outDuration - overlap + localTime(i),
+      video.range.endSec - (overlap - localTime(i)) * video.speed,
+    ),
   );
   const inFrames = overlapFrames(mb, incoming, frameCount, (i, video) =>
-    video.clock
-      ? sourceSecAt(video.clock, localTime(i), video.range)
-      : video.range.startSec + localTime(i) * video.speed,
+    overlapSourceSec(video, localTime(i), video.range.startSec + localTime(i) * video.speed),
   );
 
   try {
@@ -367,8 +392,8 @@ export async function appendOverlapTransition(params: {
       const inT = inDuration > 0 ? u / inDuration : 0;
 
       const xform = overlapTransitionAt(type, t, targetWidth, targetHeight);
-      const outputTimestamp = outputStart + u;
-      const activeCues = cues?.length ? findActiveCues(cues, outputTimestamp) : [];
+      const outputTimestamp = ticks ? tickSec(ticks.from + frame, ticks.fps) : outputStart + u;
+      const activeCues = cues?.length ? findActiveCues(cues, outputTimestamp, graceSec) : [];
       await drawFrameComposition({
         drawBase: async () => {
           drawCanvasBackground(ctx, targetWidth, targetHeight, params.backgroundColor);
@@ -419,8 +444,8 @@ export async function appendOverlapTransition(params: {
             }
           : {}),
       });
-      if (snapshotLocal !== undefined) return;
-      await videoSource.add(outputStart + u, frameDuration);
+      if (params.frameTimeSec !== undefined) return;
+      await videoSource.add(outputTimestamp, frameDuration);
       params.onFrameProgress?.(u);
     }
   } finally {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it } from 'bun:test';
 import type { MediaAsset, MediaCollection } from '@continuum/contracts';
 import { createTranslator } from 'next-intl';
 import type { AgentMentionSuggestion } from '@/lib/agent-references';
@@ -7,6 +7,7 @@ import esMessages from '../../../messages/library/es.json';
 import ptMessages from '../../../messages/library/pt-BR.json';
 import {
   collectionToSuggestion,
+  fetchMediaMentionAssets,
   filterSuggestionsByQuery,
   MEDIA_COLLECTION_FOLDER_PREFIX,
   MEDIA_SOURCE_FOLDER_PREFIX,
@@ -209,4 +210,23 @@ describe('media mention UI language boundaries', () => {
       }
     });
   }
+});
+
+describe('fetchMediaMentionAssets', () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  it('hands the caller signal to the search and to the listing', async () => {
+    const signals: Array<AbortSignal | null | undefined> = [];
+    globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+      signals.push(init?.signal);
+      return Response.json({ items: [] });
+    }) as unknown as typeof fetch;
+    const { signal } = new AbortController();
+    await fetchMediaMentionAssets({ brandId: 'brand-1', query: 'hero', signal });
+    await fetchMediaMentionAssets({ brandId: 'brand-1', collectionId: 'col-1', signal });
+    expect(signals).toEqual([signal, signal]);
+  });
 });

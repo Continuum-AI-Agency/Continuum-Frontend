@@ -11,7 +11,7 @@ afterEach(cleanup);
 // display:-webkit-box, `flex` replaces it, so overflow hid the text and nothing ellipsized it. A
 // value that does not fit ends in an ellipsis: a block that truncates, and may shrink (min-w-0).
 describe('SelectTrigger — a value that does not fit', () => {
-  const NAME = 'EASY FIT // TEST AUDIENCIAS // MENSAJES';
+  const NAME = 'MARCA UNO // TEST AUDIENCIAS // MENSAJES';
 
   const parts = (container: HTMLElement) => {
     const value = container.querySelector('[data-slot="select-value"]');

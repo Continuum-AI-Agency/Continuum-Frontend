@@ -1,8 +1,9 @@
 'use client';
 
-import { AlertCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { DocumentIngestProgress } from '@/components/documents/DocumentIngestProgress';
+import type { DocumentView } from '@/components/documents/types';
+import { CircleAlert } from '@/components/icons';
 import { DocumentSourceIcon } from '@/components/onboarding/PlatformIcons';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -28,7 +29,6 @@ import {
 import { Progress } from '@/components/ui/progress';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
-import type { DocumentView } from '@/components/documents/types';
 import type { DriveFailure } from '@/lib/api/googleDrive';
 import { DRIVE_FAILURE_KEYS, DRIVE_STATUS_BADGES, DRIVE_STATUS_KEYS } from './driveImportCopy';
 import {
@@ -86,7 +86,7 @@ export function DriveImportDialog({
 
         {phase === 'failed' && failure ? (
           <Alert variant="destructive">
-            <AlertCircle />
+            <CircleAlert />
             <AlertTitle>{uiText('driveImportFailedTitle')}</AlertTitle>
             <AlertDescription>{uiText(DRIVE_FAILURE_KEYS[failure])}</AlertDescription>
           </Alert>

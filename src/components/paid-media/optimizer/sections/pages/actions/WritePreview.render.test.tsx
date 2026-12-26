@@ -8,19 +8,19 @@ import { guardrailChecks } from './writePreviewModel';
 
 afterEach(cleanup);
 
-// Easy Fit's "Leads // Google Ads only" move, as the cycle proposes it (G12's example).
+// Marca Uno's "Leads // Google Ads only" move, as the cycle proposes it (G12's example).
 const MOVES: BudgetWritePreviewProps['moves'] = [
   {
     key: 'budget:pmax',
     entityId: '22357506300',
-    name: 'PMax | Octubre | Easy Fit | Leads',
+    name: 'PMax | Octubre | Marca Uno | Leads',
     before: 320,
     after: 400,
   },
   {
     key: 'budget:search',
     entityId: '22357506301',
-    name: 'Search | Octubre | Easy Fit',
+    name: 'Search | Octubre | Marca Uno',
     before: 350,
     after: 270,
   },
@@ -63,13 +63,13 @@ describe('BudgetWritePreview', () => {
     preview();
     const bars = screen.getAllByTestId('write-bar');
     expect(bars.map((bar) => bar.textContent)).toEqual([
-      'PMax | Octubre | Easy Fit | Leads$320 MXN$400 MXN+25%',
-      'Search | Octubre | Easy Fit$350 MXN$270 MXN-23%',
+      'PMax | Octubre | Marca Uno | Leads$320 MXN$400 MXN+25%',
+      'Search | Octubre | Marca Uno$350 MXN$270 MXN-23%',
     ]);
     expect(bars.map((bar) => bar.getAttribute('data-direction'))).toEqual(['up', 'down']);
     // The raw id rides on hover; the name is what a person reads.
     expect(within(bars[0] as HTMLElement).getByTitle('22357506300').textContent).toBe(
-      'PMax | Octubre | Easy Fit | Leads',
+      'PMax | Octubre | Marca Uno | Leads',
     );
     // Two thin bars per entity, on one scale: 400 is the full length. The after bar grows out
     // of the before one, so its target length is read off the data, not mid-spring.

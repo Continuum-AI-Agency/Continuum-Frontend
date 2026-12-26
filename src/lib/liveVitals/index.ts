@@ -2,12 +2,24 @@
 // opens the visit and sends; the canvas calls useLiveCanvasReady with the modules it read.
 
 export { createVitalsBatcher, type VitalsBatcher } from './batcher';
-export { canvasReadyRating, livePageOf, navigationKindOf } from './navigation';
+export {
+  type LiveChatTurnTiming,
+  startLiveChatTurn,
+  tapLiveChatStream,
+} from './chatTiming';
+export {
+  canvasReadyRating,
+  LIVE_RESPONSE_BUDGET_MS,
+  livePageOf,
+  liveResponseRating,
+  navigationKindOf,
+} from './navigation';
 export { canvasSettled, type ReadinessModule, visibleModuleIds } from './readiness';
 export {
   endLiveVisit,
   ensureLiveVisit,
   flushLiveVitals,
+  flushLiveVitalsOnLeave,
   LIVE_CANVAS_READY_MARK,
   LIVE_VITALS_SAMPLE_RATE,
   listenToWebVitals,
@@ -16,4 +28,4 @@ export {
   setLiveVitalsToken,
 } from './reporter';
 export type { LiveNavigationKind, LiveVital, LiveVitalsBatch } from './types';
-export { useLiveCanvasReady } from './useLiveCanvasReady';
+export { type LiveCanvasView, useLiveCanvasReady } from './useLiveCanvasReady';

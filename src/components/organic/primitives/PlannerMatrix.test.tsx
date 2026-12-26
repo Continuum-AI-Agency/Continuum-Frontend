@@ -2,6 +2,7 @@ import { afterAll, afterEach, describe, expect, it, mock } from 'bun:test';
 import { cleanup } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { render } from '@/i18n/__tests__/render';
+import { calendarDestinations } from '@/lib/organic/calendarDestinations';
 import { createCalendarStoreStub } from '@/lib/organic/testing/calendarStoreStub';
 import type { PlannerPlatform } from './planner-platforms';
 import type {
@@ -259,20 +260,24 @@ describe('groupDraftsByCell', () => {
     expect(cells.has('2026-08-03::facebook')).toBe(false);
   });
 
-  // C7: a post going to three platforms used to show as three copies, one per row.
-  it('files a grouped card once, under the first of its platforms in the row order', () => {
+  it('files each projected destination once, including every network of a group', () => {
     const grouped = {
       ...draft('g'),
-      platforms: ['tiktok', 'facebook', 'linkedin'],
+      platforms: ['tiktok', 'facebook', 'linkedin', 'facebook'],
     } as OrganicCalendarDraft;
-    const cells = groupDraftsByCell([day('2026-08-03', [grouped])], new Map(), [
-      'instagram',
-      'facebook',
-      'linkedin',
-      'tiktok',
+    const { days } = calendarDestinations(
+      [day('2026-08-03', [grouped])],
+      [],
+      'New post',
+      'Content idea',
+    );
+    const cells = groupDraftsByCell(days);
+    expect([...cells.keys()]).toEqual([
+      '2026-08-03::tiktok',
+      '2026-08-03::facebook',
+      '2026-08-03::linkedin',
     ]);
-
-    expect([...cells.keys()]).toEqual(['2026-08-03::facebook']);
+    expect(cells.get('2026-08-03::facebook')).toHaveLength(1);
   });
 });
 

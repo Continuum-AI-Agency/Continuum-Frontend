@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { fontFamiliesFromProseTokens, parseTokensFromProse } from './prose-tokens';
 
 const GUIDELINE = `
-Manual de marca — CBA Board
+Manual de marca — Marca Junta
 
 ## Paleta
 Naranjo CBA — #FFAA1C

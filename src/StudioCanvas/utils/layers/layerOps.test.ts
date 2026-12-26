@@ -9,6 +9,7 @@ import {
   flipLayers,
   moveLayer,
   nudgeLayers,
+  patchLayer,
   removeLayers,
   reorderLayers,
 } from './layerOps';
@@ -211,5 +212,15 @@ describe('remove, duplicate and names', () => {
     expect([...duplicateNames(layers)]).toEqual(['Logo']);
     // and nothing renamed itself
     expect(layers.map((layer) => layer.name)).toEqual(['Logo', 'Logo', 'BG']);
+  });
+});
+
+describe('patchLayer', () => {
+  test('sets what the patch names, and an undefined value removes the key', () => {
+    const before = box('a', { tone: { version: 1, exposure: 1 } });
+    const after = patchLayer(before, { opacity: 0.5, tone: undefined });
+    expect(after).toEqual(box('a', { opacity: 0.5 }));
+    expect(Object.keys(after)).not.toContain('tone');
+    expect(before.tone).toEqual({ version: 1, exposure: 1 });
   });
 });

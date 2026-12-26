@@ -42,7 +42,7 @@ export interface PaidSetupInput {
 }
 
 // Connections and brand assignment both live on the same Settings surface.
-export const PAID_SETUP_CONNECT_HREF = '/settings?section=integrations';
+export const PAID_SETUP_CONNECT_HREF = '/settings/integrations';
 
 function providerLabel(platform: PaidMediaPlatform): string {
   if (platform === 'google-ads') return 'Google Ads';

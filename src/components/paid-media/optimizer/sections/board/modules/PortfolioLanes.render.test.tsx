@@ -21,7 +21,7 @@ const recordedMetrics = (await import('./portfolioMetrics.fixture.json')).defaul
   string,
   unknown
 >;
-const metaSeries = recordedTrend.easyFitMetaSeries as unknown as RecordedSeries;
+const metaSeries = recordedTrend.marcaUnoMetaSeries as unknown as RecordedSeries;
 
 let efficiencySeries: EfficiencySeriesPoint[][] = [];
 const realData = await import('../../../useOptimizerData');
@@ -73,8 +73,8 @@ afterEach(() => {
 });
 
 const parse = (rows: unknown[]) => rows.map((row) => PortfolioListItemSchema.parse(row));
-const EASY_FIT_META = parse(portfolioRows.easyFitMeta);
-const EASY_FIT_GOOGLE = parse(portfolioRows.easyFitGoogle);
+const MARCA_UNO_META = parse(portfolioRows.marcaUnoMeta);
+const MARCA_UNO_GOOGLE = parse(portfolioRows.marcaUnoGoogle);
 
 const READING: AdAccountReading = {
   platform: 'meta',
@@ -105,7 +105,7 @@ function mountLanes(platform: 'meta' | 'google_ads', portfolios: PortfolioListIt
       ctx={{
         brandId: 'b1',
         platform,
-        adAccountId: platform === 'meta' ? 'act_521903353286118' : null,
+        adAccountId: platform === 'meta' ? 'act_700000000001009' : null,
         currency: 'MXN',
         portfolios,
         reading: { ...READING, platform },
@@ -123,10 +123,10 @@ function mountLanes(platform: 'meta' | 'google_ads', portfolios: PortfolioListIt
 const laneNames = (root: HTMLElement) =>
   [...root.querySelectorAll('[data-testid="board-lane-name"]')].map((name) => name.textContent);
 
-describe('PortfolioLanes on Meta — Easy Fit, Nov 2', () => {
+describe('PortfolioLanes on Meta — Marca Uno, Nov 2', () => {
   it('draws one lane per portfolio, furthest over its goal first', () => {
-    efficiencySeries = EASY_FIT_META.map((portfolio) => metaSeries[portfolio.id]?.points ?? []);
-    const { getByTestId, getAllByTestId } = mountLanes('meta', EASY_FIT_META);
+    efficiencySeries = MARCA_UNO_META.map((portfolio) => metaSeries[portfolio.id]?.points ?? []);
+    const { getByTestId, getAllByTestId } = mountLanes('meta', MARCA_UNO_META);
     expect(getByTestId('board-module-portfolios').getAttribute('data-module-state')).toBe('ready');
     expect(laneNames(getByTestId('board-lanes'))).toEqual([
       'Conversaciones Whatsapp',
@@ -150,8 +150,8 @@ describe('PortfolioLanes on Meta — Easy Fit, Nov 2', () => {
   });
 
   it('re-sorts by budget and by decisions', () => {
-    efficiencySeries = EASY_FIT_META.map((portfolio) => metaSeries[portfolio.id]?.points ?? []);
-    const { getByTestId, getByRole } = mountLanes('meta', EASY_FIT_META);
+    efficiencySeries = MARCA_UNO_META.map((portfolio) => metaSeries[portfolio.id]?.points ?? []);
+    const { getByTestId, getByRole } = mountLanes('meta', MARCA_UNO_META);
     fireEvent.click(getByRole('button', { name: 'Budget' }));
     expect(laneNames(getByTestId('board-lanes'))).toEqual([
       'Conversaciones Whatsapp',
@@ -163,8 +163,8 @@ describe('PortfolioLanes on Meta — Easy Fit, Nov 2', () => {
   });
 
   it('opens the portfolio a lane is about', () => {
-    efficiencySeries = EASY_FIT_META.map((portfolio) => metaSeries[portfolio.id]?.points ?? []);
-    const { getByRole, onSelect } = mountLanes('meta', EASY_FIT_META);
+    efficiencySeries = MARCA_UNO_META.map((portfolio) => metaSeries[portfolio.id]?.points ?? []);
+    const { getByRole, onSelect } = mountLanes('meta', MARCA_UNO_META);
     fireEvent.click(getByRole('button', { name: /^Tours Programados - Octubre/ }));
     expect(onSelect).toHaveBeenCalledWith('ec956b3d-c9b1-48ea-b55b-bda303e68f79');
   });
@@ -179,13 +179,13 @@ describe('PortfolioLanes on Meta — Easy Fit, Nov 2', () => {
   });
 });
 
-describe('PortfolioLanes on Google — Easy Fit, Oct 25–31', () => {
+describe('PortfolioLanes on Google — Marca Uno, Oct 25–31', () => {
   it('prices a Google lane from its metrics read, against its own goal', () => {
-    for (const portfolio of EASY_FIT_GOOGLE) {
+    for (const portfolio of MARCA_UNO_GOOGLE) {
       const metrics: PortfolioMetrics = PortfolioMetricsSchema.parse(recordedMetrics[portfolio.id]);
       memberStates.set(portfolio.id, { status: 'ready', metrics });
     }
-    const { getAllByTestId } = mountLanes('google_ads', EASY_FIT_GOOGLE);
+    const { getAllByTestId } = mountLanes('google_ads', MARCA_UNO_GOOGLE);
     const [leads, test] = getAllByTestId('board-lane');
     // $29.09 for 1 lead against the $99 goal; stored at cycle time, so dated.
     expect(leads?.getAttribute('data-status')).toBe('on-track');
@@ -198,7 +198,7 @@ describe('PortfolioLanes on Google — Easy Fit, Oct 25–31', () => {
   });
 
   it('says a lane with a goal is not read yet while its metrics read is not deployed', () => {
-    const { getAllByTestId } = mountLanes('google_ads', EASY_FIT_GOOGLE);
+    const { getAllByTestId } = mountLanes('google_ads', MARCA_UNO_GOOGLE);
     const [leads] = getAllByTestId('board-lane');
     expect(leads?.getAttribute('data-status')).toBe('unread');
     expect(leads?.textContent).toContain('not read yet · goal $99.00 MXN');

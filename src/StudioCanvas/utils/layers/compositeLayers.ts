@@ -1,7 +1,9 @@
 import type { LayerEditorLayer } from '../../types';
-import { hasShaderStack, shaderStackFromClipEffects } from '../render/shaderStack';
 import type { Frame } from './frameModel';
+import { hasLayerTone } from './layerTone';
 import { applyLayerTransform } from './layerTransform';
+import { renderLayerPixels } from './renderLayerPixels';
+import { toneRenderer } from './toneRenderer';
 
 /**
  * The N-layer compositor.
@@ -115,26 +117,24 @@ export async function compositeLayers(input: CompositeLayersInput): Promise<Comp
     ctx.fillRect(0, 0, width, height);
   }
 
-  const prepared = new Map(input.images);
-  const rendered: ImageBitmap[] = [];
+  const missing: string[] = [];
   try {
+    // Draw in paint order and release each full-resolution intermediate before decoding the next.
     for (const layer of input.layers) {
-      const source = prepared.get(layer.id);
-      if (!source || !hasShaderStack(layer.effects)) continue;
-      const { renderShaderStackFrame } = await import(
-        '@continuum/contracts/ai-studio/hyperframes-runtime/renderShaderStack'
-      );
-      const bitmap = await renderShaderStackFrame({
-        source,
-        width: layer.sourceWidth,
-        height: layer.sourceHeight,
-        stack: shaderStackFromClipEffects(layer.effects),
-      });
-      prepared.set(layer.id, bitmap);
-      rendered.push(bitmap);
+      if (!layer.visible) continue;
+      const source = input.images.get(layer.id);
+      if (!source) {
+        missing.push(layer.id);
+        continue;
+      }
+      const pixels = await renderLayerPixels({ source, layer, quality: 'final' });
+      try {
+        drawLayers(ctx, [layer], new Map([[layer.id, pixels.image]]));
+      } finally {
+        pixels.release();
+      }
     }
 
-    const { missing } = drawLayers(ctx, input.layers, prepared);
     const blob = await canvas.convertToBlob({ type: 'image/png' });
     const base64 = await toBase64(blob);
     return {
@@ -146,7 +146,7 @@ export async function compositeLayers(input: CompositeLayersInput): Promise<Comp
       missing,
     };
   } finally {
-    for (const bitmap of rendered) bitmap.close();
+    if (input.layers.some(hasLayerTone)) toneRenderer.releaseSource();
   }
 }
 

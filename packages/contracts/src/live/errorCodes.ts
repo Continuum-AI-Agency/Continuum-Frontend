@@ -30,6 +30,8 @@ export const LIVE_ERROR_CODES = [
   'canvas_locked',
   'canvas_not_fixed',
   'canvas_not_found',
+  'canvas_quote_refused',
+  'canvas_run_refused',
   'card_follows_data',
   'card_not_found',
   'chunk_out_of_order',

@@ -4,15 +4,12 @@
 // brand reads, when data last arrived and, when something is wrong, the problem in plain words
 // with its one fix. Nothing moves at rest; violet marks only what is connected and the fix.
 
-import { FileSpreadsheet, TriangleAlert } from 'lucide-react';
 import { useFormatter } from 'next-intl';
+import { FileSpreadsheet, type IconComponent, TriangleAlert } from '@/components/icons';
+import { type IconComponent as BrandIconComponent, FacebookIcon } from '@/components/shared/icons';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
-import {
-  FacebookIcon,
-  type IconComponent,
-} from '@/components/shared/icons';
 import { PLATFORM_ICONS } from '../shell/platformIcons';
 import { type BoardFix, type BoardRow, type BoardRowId, boardCounts } from './connectionBoard';
 import { useBoardCopy } from './connectionBoardCopy';
@@ -22,7 +19,7 @@ export const SALES_SOURCES_HREF = '/scale?tab=conversions';
 
 const ACCOUNTS_SHOWN = 3;
 
-const ICON: Record<BoardRowId, IconComponent | typeof FileSpreadsheet> = {
+const ICON: Record<BoardRowId, IconComponent | BrandIconComponent> = {
   metaAds: PLATFORM_ICONS.facebook,
   facebookPage: FacebookIcon,
   instagram: PLATFORM_ICONS.instagram,

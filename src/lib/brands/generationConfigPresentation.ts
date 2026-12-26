@@ -162,7 +162,7 @@ function presentLogo(tokens: BrandMdTokens): BrandBookPiecePresentation | null {
   return {
     kind: 'logo',
     label: BRAND_BOOK_PIECE_LABELS.logo,
-    description: `Uses the brand logo as a reference · Treatment: ${tokens.logo?.treatment_default ?? 'palette-only'}`,
+    description: `Keeps image models from drawing a logo; place the exact mark as a Library layer · Treatment: ${tokens.logo?.treatment_default ?? 'palette-only'}`,
     preview: { kind: 'logo', storagePath },
   };
 }

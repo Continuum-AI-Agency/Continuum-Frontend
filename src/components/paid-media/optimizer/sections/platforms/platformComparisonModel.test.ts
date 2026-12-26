@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
   buildMetrics,
-  EASY_FIT_MP1,
+  MARCA_UNO_MP1,
   GOOGLE_TOTALS,
   META_ONLY,
   META_TOTALS,
@@ -13,7 +13,7 @@ import {
   type PlatformComparison,
 } from './platformComparisonModel';
 
-function comparison(frame = EASY_FIT_MP1): PlatformComparison {
+function comparison(frame = MARCA_UNO_MP1): PlatformComparison {
   const built = buildPlatformComparison(frame);
   if (!built) throw new Error('no comparison');
   return built;

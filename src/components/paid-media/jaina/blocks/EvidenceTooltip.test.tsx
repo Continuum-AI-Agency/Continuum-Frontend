@@ -52,7 +52,7 @@ describe('EvidenceTooltip', () => {
 });
 
 // gate-p3 follow-up 2: a screen reader announced each ⓘ beside a Spanish answer as "Verified data.
-// … Source: get_key_metrics. Entity: account-521903353286118. … ds_7854f4c5. ds_e940f907" (the
+// … Source: get_key_metrics. Entity: account-700000000001009. … ds_7854f4c5. ds_e940f907" (the
 // beta re-shots' visible text). The hover panel keeps the tool and ids for checking; what is read
 // on focus, every time, is the reader's.
 describe('EvidenceTooltip, as a screen reader says it', () => {
@@ -61,7 +61,7 @@ describe('EvidenceTooltip, as a screen reader says it', () => {
       source: 'computed' as const,
       tool: 'get_key_metrics',
       period: { since: '2026-10-06', until: '2026-10-19', requested_label: null },
-      entity_label: 'account-521903353286118',
+      entity_label: 'account-700000000001009',
       record_count: 14,
     },
     datasetId: 'ds_7854f4c5',
@@ -98,7 +98,7 @@ describe('EvidenceTooltip, as a screen reader says it', () => {
           <EvidenceTooltip {...props} />
         </AnswerLanguageProvider>,
       );
-      expect(describedText(name)).not.toMatch(/get_key_metrics|ds_|521903353286118/);
+      expect(describedText(name)).not.toMatch(/get_key_metrics|ds_|700000000001009/);
       cleanup();
     }
   });

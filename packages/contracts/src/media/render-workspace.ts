@@ -3,7 +3,7 @@
 // A brand is not limited to one. `media.render_workspace_bindings` is unique on
 // (brand_id, picinst, environment_key, client_key) and only the DEFAULT is unique per brand
 // (`render_workspace_binding_one_default_idx ... where is_default and enabled`) — so several
-// enabled bindings per brand is a supported, live shape, not a hypothetical: vivo47 renders into
+// enabled bindings per brand is a supported, live shape, not a hypothetical: agenciademo renders into
 // Continuum_app AND Parsed_app today.
 //
 // Everything that reads "the brand's workspace" therefore has to read "the one that was CHOSEN",

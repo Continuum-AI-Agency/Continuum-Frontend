@@ -9,8 +9,8 @@ import type {
   AutomationCheck,
   AutomationWatch,
 } from '@continuum/contracts/watchman';
-import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
+import { ArrowLeft } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';

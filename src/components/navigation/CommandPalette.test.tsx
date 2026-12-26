@@ -3,8 +3,17 @@
 // (mirrors AdminUserList.test.tsx / OrganicWorkspaceTabs.test.tsx; the focused
 // agent-validate runner does not apply this preload, so run it in the batch).
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent } from '@testing-library/react';
-import { render } from '@/i18n/__tests__/render';
+import type { ReactElement, ReactNode } from 'react';
+import { render as renderWithI18n } from '@/i18n/__tests__/render';
+
+const render = (ui: ReactElement) =>
+  renderWithI18n(ui, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+    ),
+  });
 
 // Mutable route + navigation spy, controlled per test.
 let pathnameState = '/scale';
@@ -113,7 +122,9 @@ describe('CommandPalette contextual suggestions', () => {
 
     expect(container.textContent).toContain('Suggested for this page');
     expect(container.textContent).toContain('Create reel plan');
-    expect(container.textContent).not.toContain('Ask Jaina');
+    // One Jaina for paid and organic: the Organic page asks her too.
+    expect(container.textContent).toContain('Ask Jaina');
+    expect(container.textContent).not.toContain('Organic Agent');
   });
 
   it("navigates to a suggestion's deep link when selected", async () => {
@@ -124,7 +135,7 @@ describe('CommandPalette contextual suggestions', () => {
       fireEvent.click(buttonByText(container, 'Ask Jaina'));
     });
 
-    expect(pushMock).toHaveBeenCalledWith('/scale?tab=jaina');
+    expect(pushMock).toHaveBeenCalledWith('/jaina');
   });
 
   it('omits the suggestions group on a route with no curated actions', () => {

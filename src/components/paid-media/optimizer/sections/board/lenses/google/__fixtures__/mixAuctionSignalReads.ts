@@ -1,9 +1,9 @@
 // Real reads for the G05 Mix, G06 Auction and G10 Signal tests.
 //
 // Cards: the platform_card of each pending recommendation exactly as optimizer_query pending_recs
-// returned it on 2026-11-02 (that day's cycles: Vivo 47 portfolio e642c737, Pink Elephant
-// e4db2796, Easy Fit b9cebbcf), wrapped the way optimizer_get_platform_cards serves it
-// (supabase/migrations/20261029170000_p8_google_account_detectors.sql). Easy Fit's account-wide
+// returned it on 2026-11-02 (that day's cycles: Agencia Demo portfolio e642c737, Marca Rosa
+// e4db2796, Marca Uno b9cebbcf), wrapped the way optimizer_get_platform_cards serves it
+// (supabase/migrations/20261029170000_p8_google_account_detectors.sql). Marca Uno's account-wide
 // G12 card is the 2026-10-31 one: the account was dark then (it showed $0.29 of ads on Nov 1, so
 // today's cycle wrote E1's calendar instead).
 //
@@ -26,9 +26,9 @@ import {
   PlatformCardSchema,
 } from '@continuum/contracts';
 
-export const VIVO_PORTFOLIO = 'e642c737-ddde-4622-af8f-4b5622da98d0';
+export const AGENCIA_PORTFOLIO = 'e642c737-ddde-4622-af8f-4b5622da98d0';
 export const PINK_PORTFOLIO = 'e4db2796-0cc9-4582-9c1d-b9a60ec2f3ed';
-export const EASYFIT_PORTFOLIO = 'b9cebbcf-2832-440a-b326-3af20c19be37';
+export const MARCAUNO_PORTFOLIO = 'b9cebbcf-2832-440a-b326-3af20c19be37';
 
 /** The detector optimizer_get_platform_cards files each rule under. */
 const DETECTOR: Record<string, string> = {
@@ -64,15 +64,15 @@ function candidate(args: {
   });
 }
 
-// ── Vivo 47 (3710693645) ─────────────────────────────────────────────────────────────────────
+// ── Agencia Demo (7000001002) ─────────────────────────────────────────────────────────────────────
 
-export const VIVO_INFLATED = candidate({
+export const AGENCIA_INFLATED = candidate({
   recommendation: 'ca0bc3b7-6acb-4217-bb7c-905343740145',
-  portfolio: VIVO_PORTFOLIO,
+  portfolio: AGENCIA_PORTFOLIO,
   rule: 'acct_inflated_primary_conversion',
   severity: 'high',
   reason:
-    '85% of the 4051 conversions Google reports are visits or attention events ("www.vivo47.com.mx - GA4 (web) user_engagement") marked primary. Only 592 are leads or sales. Google bids toward what is primary, so it is buying visits. Our own reads already leave these events out; Google\'s bidding does not.',
+    '85% of the 4051 conversions Google reports are visits or attention events ("www.demo.example - GA4 (web) user_engagement") marked primary. Only 592 are leads or sales. Google bids toward what is primary, so it is buying visits. Our own reads already leave these events out; Google\'s bidding does not.',
   card: {
     bars: [
       {
@@ -100,17 +100,17 @@ export const VIVO_INFLATED = candidate({
     checklist: [
       {
         label:
-          'Set "www.vivo47.com.mx - GA4 (web) user_engagement" to secondary in Google Ads: it counts a visit, not a contact',
+          'Set "www.demo.example - GA4 (web) user_engagement" to secondary in Google Ads: it counts a visit, not a contact',
         detail: null,
         status: null,
       },
       {
-        label: 'Make "www.vivo47.com.mx - GA4 (web) consulta_membresias" a primary conversion',
+        label: 'Make "www.demo.example - GA4 (web) consulta_membresias" a primary conversion',
         detail: '495 in the window',
         status: null,
       },
       {
-        label: 'Make "www.vivo47.com.mx - GA4 (web) contacto" a primary conversion',
+        label: 'Make "www.demo.example - GA4 (web) contacto" a primary conversion',
         detail: '49 in the window',
         status: null,
       },
@@ -126,31 +126,31 @@ export const VIVO_INFLATED = candidate({
   },
 });
 
-export const VIVO_VALUE_MAP = candidate({
+export const AGENCIA_VALUE_MAP = candidate({
   recommendation: '524e08a8-8e57-4fb0-88e0-15cbaee30d1d',
-  portfolio: VIVO_PORTFOLIO,
+  portfolio: AGENCIA_PORTFOLIO,
   rule: 'acct_conversion_value_map',
   severity: 'medium',
   reason:
-    '"www.vivo47.com.mx - GA4 (web) consulta_membresias", "www.vivo47.com.mx - GA4 (web) contacto" are leads that are not primary, while Google bids toward "Lead formulario web". All 5 conversion actions carry the same value, so Google cannot tell a contact from a map click.',
+    '"www.demo.example - GA4 (web) consulta_membresias", "www.demo.example - GA4 (web) contacto" are leads that are not primary, while Google bids toward "Lead formulario web". All 5 conversion actions carry the same value, so Google cannot tell a contact from a map click.',
   card: {
     bars: [
       {
-        label: 'www.vivo47.com.mx - GA4 (web) user_engagement',
+        label: 'www.demo.example - GA4 (web) user_engagement',
         share: 0.85,
         value: 3469.78,
         flagged: true,
         target_share: null,
       },
       {
-        label: 'www.vivo47.com.mx - GA4 (web) consulta_membresias',
+        label: 'www.demo.example - GA4 (web) consulta_membresias',
         share: 0.12,
         value: 494.93,
         flagged: true,
         target_share: null,
       },
       {
-        label: 'www.vivo47.com.mx - GA4 (web) contacto',
+        label: 'www.demo.example - GA4 (web) contacto',
         share: 0.01,
         value: 48.62,
         flagged: true,
@@ -170,14 +170,14 @@ export const VIVO_VALUE_MAP = candidate({
     facts: [
       { label: 'Primary today', value: 'Lead formulario web' },
       {
-        label: 'www.vivo47.com.mx - GA4 (web) user_engagement',
+        label: 'www.demo.example - GA4 (web) user_engagement',
         value: '3470 · secondary · value 1',
       },
       {
-        label: 'www.vivo47.com.mx - GA4 (web) consulta_membresias',
+        label: 'www.demo.example - GA4 (web) consulta_membresias',
         value: '495 · secondary · value 1',
       },
-      { label: 'www.vivo47.com.mx - GA4 (web) contacto', value: '49 · secondary · value 1' },
+      { label: 'www.demo.example - GA4 (web) contacto', value: '49 · secondary · value 1' },
       { label: 'Lead formulario web', value: '45 · primary · value 1' },
       {
         label: '(Evento de Google Analytics file_download)',
@@ -190,12 +190,12 @@ export const VIVO_VALUE_MAP = candidate({
     headline: 'Which conversion is worth what',
     checklist: [
       {
-        label: 'Make "www.vivo47.com.mx - GA4 (web) consulta_membresias" primary',
+        label: 'Make "www.demo.example - GA4 (web) consulta_membresias" primary',
         detail: null,
         status: null,
       },
       {
-        label: 'Make "www.vivo47.com.mx - GA4 (web) contacto" primary',
+        label: 'Make "www.demo.example - GA4 (web) contacto" primary',
         detail: null,
         status: null,
       },
@@ -216,13 +216,13 @@ export const VIVO_VALUE_MAP = candidate({
   },
 });
 
-export const VIVO_CAPPED = candidate({
+export const AGENCIA_CAPPED = candidate({
   recommendation: 'dc27018a-136d-4789-be10-f17343045d8d',
-  portfolio: VIVO_PORTFOLIO,
+  portfolio: AGENCIA_PORTFOLIO,
   rule: 'acct_capped_budget_locked',
   severity: 'medium',
   reason:
-    "VIVO 47-EKATAR loses 75% of its impressions to budget, but the account's primary conversion counts visits: a bigger budget today buys more visits, not more leads. The raise waits until the conversion is fixed.",
+    "AGENCIA DEMO-EKATAR loses 75% of its impressions to budget, but the account's primary conversion counts visits: a bigger budget today buys more visits, not more leads. The raise waits until the conversion is fixed.",
   card: {
     bars: [
       { label: 'Shown', share: 0.25, value: 0.25, flagged: false, target_share: null },
@@ -252,15 +252,15 @@ export const VIVO_CAPPED = candidate({
       },
     ],
     window_days: 30,
-    campaign_name: 'VIVO 47-EKATAR',
+    campaign_name: 'AGENCIA DEMO-EKATAR',
     recommend_only: false,
   },
 });
 
 /** One dark campaign (G12, not account-wide): its own card, never the account's calendar. */
-export const VIVO_GOURMETERIA_DARK = candidate({
+export const AGENCIA_GOURMETERIA_DARK = candidate({
   recommendation: 'aee6eff2-a229-4707-aaaf-7356d99e38b7',
-  portfolio: VIVO_PORTFOLIO,
+  portfolio: AGENCIA_PORTFOLIO,
   rule: 'G12',
   severity: 'high',
   reason:
@@ -278,9 +278,9 @@ export const VIVO_GOURMETERIA_DARK = candidate({
   },
 });
 
-export const VIVO_CARDS = [VIVO_GOURMETERIA_DARK, VIVO_VALUE_MAP, VIVO_INFLATED, VIVO_CAPPED];
+export const AGENCIA_CARDS = [AGENCIA_GOURMETERIA_DARK, AGENCIA_VALUE_MAP, AGENCIA_INFLATED, AGENCIA_CAPPED];
 
-// ── Pink Elephant (6619636193): the client executes ─────────────────────────────────────────
+// ── Marca Rosa (7000001005): the client executes ─────────────────────────────────────────
 
 export const PINK_FUNNEL = candidate({
   recommendation: '6f238110-bfd6-446c-9efe-1916984a804c',
@@ -330,7 +330,7 @@ export const PINK_FUNNEL = candidate({
 });
 
 /**
- * Pink's course lines as Ramiro measured them on 2026-10-29: ITSM 40%, COBIT · BRM · IA · eventos
+ * MarcaRosa's course lines as Ramiro measured them on 2026-10-29: ITSM 40%, COBIT · BRM · IA · eventos
  * 17%, ISO 44% of the spend, against the 40 / 20 / 40 agreed with the client. Every line sits
  * within the finding's tolerance, so the engine writes no P4 card for Pink today; this one carries
  * the measured shares in the P4 shape, with each line's spend derived from October's real
@@ -361,10 +361,10 @@ export const PINK_LINES = PlatformCardSchema.parse({
   blocked: null,
 });
 
-// ── Easy Fit (5251780631) ────────────────────────────────────────────────────────────────────
+// ── Marca Uno (7000001004) ────────────────────────────────────────────────────────────────────
 
 /** E1's bars: the account's spend per day from its first served day to Nov 1. */
-const EASYFIT_DAYS: readonly (readonly [string, number])[] = [
+const MARCAUNO_DAYS: readonly (readonly [string, number])[] = [
   ['10-08', 5099.6],
   ['10-09', 5098.98],
   ['10-10', 4719.24],
@@ -392,15 +392,15 @@ const EASYFIT_DAYS: readonly (readonly [string, number])[] = [
   ['11-01', 0.29],
 ];
 
-export const EASYFIT_CONTINUITY = candidate({
+export const MARCAUNO_CONTINUITY = candidate({
   recommendation: 'b86de5ca-2ff8-4972-914a-09ad49540fb4',
-  portfolio: EASYFIT_PORTFOLIO,
+  portfolio: MARCAUNO_PORTFOLIO,
   rule: 'acct_continuity_calendar',
   severity: 'medium',
   reason:
     'The account showed no ad on 11 days after it had started serving (2026-10-15 → 2026-10-19, 2026-10-26 → 2026-10-31). At its served-day average that is about 409.4 conversions lost. Nothing raised an alarm while it happened.',
   card: {
-    bars: EASYFIT_DAYS.map(([label, value]) => ({
+    bars: MARCAUNO_DAYS.map(([label, value]) => ({
       label,
       share: null,
       value,
@@ -438,9 +438,9 @@ export const EASYFIT_CONTINUITY = candidate({
   },
 });
 
-export const EASYFIT_VALUE_MAP = candidate({
+export const MARCAUNO_VALUE_MAP = candidate({
   recommendation: '5a20d848-c372-40bc-8b37-63e34b4229a9',
-  portfolio: EASYFIT_PORTFOLIO,
+  portfolio: MARCAUNO_PORTFOLIO,
   rule: 'acct_conversion_value_map',
   severity: 'medium',
   reason:
@@ -509,15 +509,15 @@ export const EASYFIT_VALUE_MAP = candidate({
 });
 
 /** 2026-10-31: every enabled campaign dark since Oct 26, Google suspended serving. */
-export const EASYFIT_SUSPENDED_1031 = candidate({
+export const MARCAUNO_SUSPENDED_1031 = candidate({
   recommendation: 'de541e8e',
-  portfolio: EASYFIT_PORTFOLIO,
+  portfolio: MARCAUNO_PORTFOLIO,
   rule: 'G12',
   severity: 'high',
   reason: 'This account has 2 campaigns that should be serving…',
   card: {
     variant: 'google_delivery_issue',
-    campaign_name: 'Search | Octubre | Easy Fit',
+    campaign_name: 'Search | Octubre | Marca Uno',
     reasons: ['SERVING_STATUS_SUSPENDED', 'BUDGET_CONSTRAINED'],
     dark_days: 5,
     dark_since: '2026-10-26',
@@ -528,7 +528,7 @@ export const EASYFIT_SUSPENDED_1031 = candidate({
   },
 });
 
-export const EASYFIT_CARDS = [EASYFIT_CONTINUITY, EASYFIT_VALUE_MAP];
+export const MARCAUNO_CARDS = [MARCAUNO_CONTINUITY, MARCAUNO_VALUE_MAP];
 
 // ── Campaign reads, 2026-10-01 → 2026-10-31 ──────────────────────────────────────────────────
 
@@ -571,19 +571,19 @@ function row(
   };
 }
 
-/** Easy Fit's five largest campaigns of October (of nine), leads counted. */
-export const EASYFIT_CAMPAIGNS: GoogleTopCampaigns = GoogleTopCampaignsSchema.parse({
+/** Marca Uno's five largest campaigns of October (of nine), leads counted. */
+export const MARCAUNO_CAMPAIGNS: GoogleTopCampaigns = GoogleTopCampaignsSchema.parse({
   rows: [
-    row('24274603133', 'Easy Fit | Search | Leads formulario', 'SEARCH', [6317.45, 14334, 722, 20]),
+    row('24274603133', 'Marca Uno | Search | Leads formulario', 'SEARCH', [6317.45, 14334, 722, 20]),
     row('ga-1-easy', 'GA 1 EASY', 'SEARCH', [6196.14, 34562, 984, 5.07]),
-    row('24298408295', 'Easy Fit', 'PERFORMANCE_MAX', [5577.88, 80493, 4756, 180]),
+    row('24298408295', 'Marca Uno', 'PERFORMANCE_MAX', [5577.88, 80493, 4756, 180]),
     row(
       '24321868026',
-      'PMax | Octubre | Easy Fit | Leads',
+      'PMax | Octubre | Marca Uno | Leads',
       'PERFORMANCE_MAX',
       [4720.67, 83423, 3223, 198.97],
     ),
-    row('24321097869', 'Search | Octubre | Easy Fit', 'SEARCH', [4086.75, 19252, 1334, 8]),
+    row('24321097869', 'Search | Octubre | Marca Uno', 'SEARCH', [4086.75, 19252, 1334, 8]),
   ],
   result_basis: BASIS('leads'),
   range: OCTOBER,
@@ -591,17 +591,17 @@ export const EASYFIT_CAMPAIGNS: GoogleTopCampaigns = GoogleTopCampaignsSchema.pa
 });
 
 /** The account read over the same five: 412 leads at $65 MXN. */
-export const EASYFIT_ACCOUNT: GoogleAccountOverview = GoogleAccountOverviewSchema.parse({
+export const MARCAUNO_ACCOUNT: GoogleAccountOverview = GoogleAccountOverviewSchema.parse({
   metrics: { spend: 26898.89, impressions: 232064, clicks: 11019, ctr: 4.75, cpa: 65.28 },
   result_basis: BASIS('leads'),
   range: OCTOBER,
   currency: 'MXN',
 });
 
-/** Vivo 47's two spending campaigns of October. The lead rule counted 0 at campaign level. */
-export const VIVO_CAMPAIGNS: GoogleTopCampaigns = GoogleTopCampaignsSchema.parse({
+/** Agencia Demo's two spending campaigns of October. The lead rule counted 0 at campaign level. */
+export const AGENCIA_CAMPAIGNS: GoogleTopCampaigns = GoogleTopCampaignsSchema.parse({
   rows: [
-    row('20775796216', 'VIVO 47-EKATAR', 'SEARCH', [35606.55, 151153, 4168, 0], {
+    row('20775796216', 'AGENCIA DEMO-EKATAR', 'SEARCH', [35606.55, 151153, 4168, 0], {
       budget_per_day: 1179,
       search_budget_lost_impression_share: 0.74,
     }),
@@ -615,7 +615,7 @@ export const VIVO_CAMPAIGNS: GoogleTopCampaigns = GoogleTopCampaignsSchema.parse
   currency: 'MXN',
 });
 
-export const VIVO_ACCOUNT: GoogleAccountOverview = GoogleAccountOverviewSchema.parse({
+export const AGENCIA_ACCOUNT: GoogleAccountOverview = GoogleAccountOverviewSchema.parse({
   metrics: { spend: 42796.38, impressions: 220506, clicks: 6882, ctr: 3.12, cpa: null },
   comparison: { spend: { current: 42796.38, previous: 58344.56 } },
   result_basis: BASIS('leads'),
@@ -623,11 +623,11 @@ export const VIVO_ACCOUNT: GoogleAccountOverview = GoogleAccountOverviewSchema.p
   currency: 'MXN',
 });
 
-/** Pink Elephant's three Search campaigns of October. Purchases per campaign were not in the
+/** Marca Rosa's three Search campaigns of October. Purchases per campaign were not in the
  *  notes, so conversions are null: the read counts no single result for them here. */
 export const PINK_CAMPAIGNS: GoogleTopCampaigns = GoogleTopCampaignsSchema.parse({
   rows: [
-    row('22550284746', 'Cursos-pink-elephant-2025', 'SEARCH', [5305, 21560, 1303, null], {
+    row('22550284746', 'Cursos-marca-rosa-2025', 'SEARCH', [5305, 21560, 1303, null], {
       budget_per_day: 200,
       search_budget_lost_impression_share: 0.16,
     }),
@@ -653,8 +653,8 @@ export const PINK_ACCOUNT: GoogleAccountOverview = GoogleAccountOverviewSchema.p
   currency: 'MXN',
 });
 
-/** Tangassi's two spending campaigns of October: 15 contacts, no portfolio. */
-export const TANGASSI_CAMPAIGNS: GoogleTopCampaigns = GoogleTopCampaignsSchema.parse({
+/** MarcaAzul's two spending campaigns of October: 15 contacts, no portfolio. */
+export const MARCAAZUL_CAMPAIGNS: GoogleTopCampaigns = GoogleTopCampaignsSchema.parse({
   rows: [
     row('necesidades-slp', 'Necesidades SLP', 'PERFORMANCE_MAX', [2653.56, 9673, 713, 8]),
     row('landing-goto', 'Landing-Goto', 'SEARCH', [1119.02, 1213, 176, 7]),
@@ -664,7 +664,7 @@ export const TANGASSI_CAMPAIGNS: GoogleTopCampaigns = GoogleTopCampaignsSchema.p
   currency: 'MXN',
 });
 
-export const TANGASSI_ACCOUNT: GoogleAccountOverview = GoogleAccountOverviewSchema.parse({
+export const MARCAAZUL_ACCOUNT: GoogleAccountOverview = GoogleAccountOverviewSchema.parse({
   metrics: { spend: 3772.59, impressions: 10886, clicks: 889, ctr: 8.17, cpa: 251.51 },
   comparison: { spend: { current: 3772.59, previous: 4408.49 } },
   result_basis: BASIS('leads'),
@@ -683,10 +683,10 @@ function inSpanish(english: AccountCandidate, reason: string, card: unknown): Ac
   });
 }
 
-const GA4 = 'www.vivo47.com.mx - GA4 (web)';
+const GA4 = 'www.demo.example - GA4 (web)';
 
-export const VIVO_INFLATED_ES = inSpanish(
-  VIVO_INFLATED,
+export const AGENCIA_INFLATED_ES = inSpanish(
+  AGENCIA_INFLATED,
   `85% de las 4051 conversiones que Google reporta son visitas o eventos de interacción de una acción marcada como principal ("${GA4} user_engagement"). Solo 592 son leads o ventas. Google puja por lo que está marcado como principal, así que está comprando visitas. Nuestras lecturas ya excluyen estos eventos, pero la puja de Google no.`,
   {
     bars: [
@@ -740,8 +740,8 @@ export const VIVO_INFLATED_ES = inSpanish(
   },
 );
 
-export const VIVO_VALUE_MAP_ES = inSpanish(
-  VIVO_VALUE_MAP,
+export const AGENCIA_VALUE_MAP_ES = inSpanish(
+  AGENCIA_VALUE_MAP,
   `"${GA4} consulta_membresias", "${GA4} contacto" son acciones de lead que no son principales, mientras Google puja por "Lead formulario web". Las 5 acciones de conversión tienen el mismo valor, así que Google no distingue un contacto de un clic en el mapa.`,
   {
     bars: [
@@ -806,9 +806,9 @@ export const VIVO_VALUE_MAP_ES = inSpanish(
   },
 );
 
-export const VIVO_CAPPED_ES = inSpanish(
-  VIVO_CAPPED,
-  'VIVO 47-EKATAR pierde 75% de sus impresiones por presupuesto, pero la conversión principal de la cuenta registra visitas: más presupuesto hoy compra más visitas, no más leads. El aumento espera a que se corrija la conversión.',
+export const AGENCIA_CAPPED_ES = inSpanish(
+  AGENCIA_CAPPED,
+  'AGENCIA DEMO-EKATAR pierde 75% de sus impresiones por presupuesto, pero la conversión principal de la cuenta registra visitas: más presupuesto hoy compra más visitas, no más leads. El aumento espera a que se corrija la conversión.',
   {
     bars: [
       { label: 'Mostradas', share: 0.25, value: 0.25, flagged: false, target_share: null },
@@ -831,7 +831,7 @@ export const VIVO_CAPPED_ES = inSpanish(
     variant: 'google_account_finding',
     currency: 'MXN',
     headline:
-      'VIVO 47-EKATAR: 75% de las impresiones perdidas por presupuesto, con una conversión principal que registra visitas',
+      'AGENCIA DEMO-EKATAR: 75% de las impresiones perdidas por presupuesto, con una conversión principal que registra visitas',
     checklist: [
       {
         label: 'Corrige primero la conversión principal (la tarjeta de la conversión inflada)',
@@ -846,16 +846,16 @@ export const VIVO_CAPPED_ES = inSpanish(
       },
     ],
     window_days: 30,
-    campaign_name: 'VIVO 47-EKATAR',
+    campaign_name: 'AGENCIA DEMO-EKATAR',
     recommend_only: false,
   },
 );
 
-export const VIVO_CARDS_ES = [
-  VIVO_GOURMETERIA_DARK,
-  VIVO_VALUE_MAP_ES,
-  VIVO_INFLATED_ES,
-  VIVO_CAPPED_ES,
+export const AGENCIA_CARDS_ES = [
+  AGENCIA_GOURMETERIA_DARK,
+  AGENCIA_VALUE_MAP_ES,
+  AGENCIA_INFLATED_ES,
+  AGENCIA_CAPPED_ES,
 ];
 
 export const PINK_FUNNEL_ES = inSpanish(
@@ -901,11 +901,11 @@ export const PINK_FUNNEL_ES = inSpanish(
   },
 );
 
-export const EASYFIT_CONTINUITY_ES = inSpanish(
-  EASYFIT_CONTINUITY,
+export const MARCAUNO_CONTINUITY_ES = inSpanish(
+  MARCAUNO_CONTINUITY,
   'La cuenta no mostró anuncios durante 11 días después de haber empezado a mostrarlos (2026-10-15 → 2026-10-19, 2026-10-26 → 2026-10-31). Al promedio de sus días con anuncios, son unas 409.4 conversiones perdidas. Ninguna alerta avisó mientras ocurría.',
   {
-    bars: EASYFIT_DAYS.map(([label, value]) => ({
+    bars: MARCAUNO_DAYS.map(([label, value]) => ({
       label,
       share: null,
       value,
@@ -943,7 +943,7 @@ export const EASYFIT_CONTINUITY_ES = inSpanish(
   },
 );
 
-const EASYFIT_ACTIONS: readonly (readonly [string, number, number])[] = [
+const MARCAUNO_ACTIONS: readonly (readonly [string, number, number])[] = [
   ['Local actions - Other engagements', 6881, 0.82],
   ['Local actions - Directions', 791, 0.09],
   ['Lead WhatsApp web', 410, 0.05],
@@ -952,11 +952,11 @@ const EASYFIT_ACTIONS: readonly (readonly [string, number, number])[] = [
   ['Lead formulario web', 21, 0],
 ];
 
-export const EASYFIT_VALUE_MAP_ES = inSpanish(
-  EASYFIT_VALUE_MAP,
+export const MARCAUNO_VALUE_MAP_ES = inSpanish(
+  MARCAUNO_VALUE_MAP,
   'Las 6 acciones de conversión tienen el mismo valor, así que Google no distingue un contacto de un clic en el mapa.',
   {
-    bars: EASYFIT_ACTIONS.map(([label, value, share]) => ({
+    bars: MARCAUNO_ACTIONS.map(([label, value, share]) => ({
       label,
       share,
       value,
@@ -966,9 +966,9 @@ export const EASYFIT_VALUE_MAP_ES = inSpanish(
     idea: 'conversion_value_map',
     unit: 'count',
     facts: [
-      { label: 'Principales hoy', value: EASYFIT_ACTIONS.map(([label]) => label).join(', ') },
+      { label: 'Principales hoy', value: MARCAUNO_ACTIONS.map(([label]) => label).join(', ') },
       // The producer states the first five actions; the sixth is in the bars only.
-      ...EASYFIT_ACTIONS.slice(0, 5).map(([label, value]) => ({
+      ...MARCAUNO_ACTIONS.slice(0, 5).map(([label, value]) => ({
         label,
         value: `${value} · principal · valor 1`,
       })),
@@ -997,4 +997,4 @@ export const EASYFIT_VALUE_MAP_ES = inSpanish(
   },
 );
 
-export const EASYFIT_CARDS_ES = [EASYFIT_CONTINUITY_ES, EASYFIT_VALUE_MAP_ES];
+export const MARCAUNO_CARDS_ES = [MARCAUNO_CONTINUITY_ES, MARCAUNO_VALUE_MAP_ES];

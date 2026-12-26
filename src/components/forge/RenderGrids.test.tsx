@@ -796,7 +796,7 @@ describe('RenderRequestsGrid', () => {
     expect(screen.getByText('0 of 1 row ready to render · 1 needs input')).toBeTruthy();
   });
 
-  // UTEC 2026-09-29: a switch read Off whether the file had the layer on or not, and said
+  // UDEMO 2026-09-29: a switch read Off whether the file had the layer on or not, and said
   // nothing about what Off meant. A layer switch says Shown/Hidden; any other checkbox On/Off.
   test('a layer switch says Shown or Hidden; another checkbox On or Off; unknown says As designed', async () => {
     contractOverrides = {
@@ -837,7 +837,7 @@ describe('RenderRequestsGrid', () => {
     expect(within(badge).getByText('As designed')).toBeTruthy();
   });
 
-  // UTEC 2026-09-29: the career switch was hidden from Render and found by SQL. A layer switch
+  // UDEMO 2026-09-29: the career switch was hidden from Render and found by SQL. A layer switch
   // no row can change is offered from Add, and one click makes it a column that starts as designed.
   test('a hidden layer switch requires a saved template revision instead of mutating published bytes', async () => {
     const carrera = variable({
@@ -2266,7 +2266,7 @@ describe('RenderRequestsGrid', () => {
     expect(screen.getByRole('button', { name: 'Render 2 rows · 4 files' })).toBeTruthy();
   });
 
-  // EasyFit 2026-09-30: one PSD, two artboards of one size stacked differently ("model in front" /
+  // MarcaUno 2026-09-30: one PSD, two artboards of one size stacked differently ("model in front" /
   // "headline in front"). A ratio chip alone would read "4:5 4:5"; each row picks its arrangement.
   test('arrangements of one size are told apart by name, and a row can pick one', async () => {
     contractOverrides = {

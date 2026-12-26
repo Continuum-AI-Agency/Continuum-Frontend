@@ -92,7 +92,7 @@ describe('a Google write on a platform card', () => {
     fireEvent.click(button);
     const dialog = await screen.findByTestId('platform-card-action-dialog');
     expect(within(dialog).getByRole('heading').textContent).toBe(
-      'Change the campaign budget of "VIVO 47-EKATAR" on Google',
+      'Change the campaign budget of "AGENCIA DEMO-EKATAR" on Google',
     );
     expect(within(dialog).getByTestId('platform-card-action-change').textContent).toBe(
       '$1,179.00 MXN/day → $1,473.75 MXN/day',
@@ -198,7 +198,7 @@ describe('the negatives card with the engine action', () => {
     fireEvent.click(screen.getByRole('button', { name: /add 2/i }));
     const dialog = await screen.findByTestId('platform-card-action-dialog');
     expect(within(dialog).getByRole('heading').textContent).toBe(
-      'Add 2 negatives to the campaign "VIVO 47-EKATAR" on Google',
+      'Add 2 negatives to the campaign "AGENCIA DEMO-EKATAR" on Google',
     );
     await within(dialog).findByTestId('platform-card-action-preview');
     const terms = (sent[0]?.actions[0] as { terms: { text: string }[] }).terms.map((t) => t.text);
@@ -323,7 +323,7 @@ describe('undoing an applied Google write', () => {
 
     const undoDialog = await screen.findByTestId('platform-card-action-dialog');
     expect(within(undoDialog).getByRole('heading').textContent).toBe(
-      'Undo: Change the campaign budget of "VIVO 47-EKATAR" on Google',
+      'Undo: Change the campaign budget of "AGENCIA DEMO-EKATAR" on Google',
     );
     const preview = await within(undoDialog).findByTestId('platform-card-undo-preview');
     expect(preview.textContent).toBe(

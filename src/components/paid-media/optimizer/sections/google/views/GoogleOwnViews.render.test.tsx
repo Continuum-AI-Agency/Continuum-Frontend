@@ -219,7 +219,7 @@ describe('SearchTermExplorerView', () => {
         '3 terms selected · $2,251 MXN',
       );
       const href = screen.getByTestId('search-terms-ask-jaina').getAttribute('href') ?? '';
-      expect(href.startsWith('/scale?tab=jaina&platform=google_ads&new=1&prompt=')).toBe(true);
+      expect(href.startsWith('/jaina?platform=google_ads&new=1&prompt=')).toBe(true);
       expect(decodeURIComponent(href)).toContain('"gimnasio cdmx", "gimnasios en polanco"');
       expectFitsNarrow(container);
     });
@@ -318,7 +318,7 @@ describe('GoogleOwnViews', () => {
   }
   const props = {
     brandId: 'brand-1',
-    customerId: '3710693645',
+    customerId: '7000001002',
     currency: 'MXN',
     window: { since: '2026-10-21', until: '2026-10-27' },
   };

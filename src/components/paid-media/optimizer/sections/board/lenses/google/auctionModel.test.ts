@@ -3,14 +3,14 @@ import type { AccountCandidate, PlatformCard } from '@continuum/contracts';
 import { NOT_IN_THIS_READ } from '../../../google/googleReads';
 import { platformCardOf } from '../../../platformCards/platformCardModel';
 import {
-  EASYFIT_CAMPAIGNS,
-  EASYFIT_CARDS,
-  EASYFIT_CARDS_ES,
-  EASYFIT_SUSPENDED_1031,
+  MARCAUNO_CAMPAIGNS,
+  MARCAUNO_CARDS,
+  MARCAUNO_CARDS_ES,
+  MARCAUNO_SUSPENDED_1031,
   PINK_CAMPAIGNS,
-  VIVO_CAMPAIGNS,
-  VIVO_CARDS,
-  VIVO_CARDS_ES,
+  AGENCIA_CAMPAIGNS,
+  AGENCIA_CARDS,
+  AGENCIA_CARDS_ES,
 } from './__fixtures__/mixAuctionSignalReads';
 import {
   auctionDarkTakeaway,
@@ -25,8 +25,8 @@ const cardsOf = (candidates: readonly AccountCandidate[]): PlatformCard[] =>
   candidates.flatMap((candidate) => platformCardOf(candidate) ?? []);
 
 describe('buildAuctionShares — what each Search campaign wins and loses', () => {
-  it('Vivo 47: EKATAR loses 74% to budget (V3) and its raise is locked; the PMax loses 78% to rank', () => {
-    const model = buildAuctionShares(VIVO_CAMPAIGNS, cardsOf(VIVO_CARDS));
+  it('Agencia Demo: EKATAR loses 74% to budget (V3) and its raise is locked; the PMax loses 78% to rank', () => {
+    const model = buildAuctionShares(AGENCIA_CAMPAIGNS, cardsOf(AGENCIA_CARDS));
     expect(
       model.rows.map((row) => [
         row.name,
@@ -37,22 +37,22 @@ describe('buildAuctionShares — what each Search campaign wins and loses', () =
         row.locked,
       ]),
     ).toEqual([
-      ['VIVO 47-EKATAR', 'search', 0.74, null, true, true],
+      ['AGENCIA DEMO-EKATAR', 'search', 0.74, null, true, true],
       ['SALES-PMAX-OCTUBRE', 'pmax', null, 0.78, false, false],
     ]);
     expect(model.rows[0]?.budgetPerDay).toBe(1179);
     expect(model.rows[0]?.missing).toBe('Google reported no impression share for this window');
-    expect(model.locked).toEqual(['VIVO 47-EKATAR']);
+    expect(model.locked).toEqual(['AGENCIA DEMO-EKATAR']);
     expect(auctionHeadline(model)).toMatchObject({ measure: 'budget', share: 0.74 });
     expect(auctionTakeaway(model)).toBe(
-      'VIVO 47-EKATAR pierde 74% de sus impresiones por presupuesto: subir el presupuesto espera la corrección de la conversión; SALES-PMAX-OCTUBRE pierde 78% por ranking, que el presupuesto no recupera.',
+      'AGENCIA DEMO-EKATAR pierde 74% de sus impresiones por presupuesto: subir el presupuesto espera la corrección de la conversión; SALES-PMAX-OCTUBRE pierde 78% por ranking, que el presupuesto no recupera.',
     );
   });
 
-  it('Pink Elephant: three Search campaigns under the V3 line, none locked', () => {
+  it('Marca Rosa: three Search campaigns under the V3 line, none locked', () => {
     const model = buildAuctionShares(PINK_CAMPAIGNS, []);
     expect(model.rows.map((row) => [row.name, row.budgetLost, row.v3])).toEqual([
-      ['Cursos-pink-elephant-2025', 0.16, false],
+      ['Cursos-marca-rosa-2025', 0.16, false],
       ['ITSM 2026', 0.21, false],
       ['Eventos 2026', 0.38, false],
     ]);
@@ -63,11 +63,11 @@ describe('buildAuctionShares — what each Search campaign wins and loses', () =
   });
 
   it('a read cached before Google carried impression share keeps Search with its reason and drops PMax', () => {
-    const model = buildAuctionShares(EASYFIT_CAMPAIGNS, []);
+    const model = buildAuctionShares(MARCAUNO_CAMPAIGNS, []);
     expect(model.rows.map((row) => row.name)).toEqual([
-      'Easy Fit | Search | Leads formulario',
+      'Marca Uno | Search | Leads formulario',
       'GA 1 EASY',
-      'Search | Octubre | Easy Fit',
+      'Search | Octubre | Marca Uno',
     ]);
     expect(model.rows.every((row) => row.missing === NOT_IN_THIS_READ)).toBe(true);
     expect(auctionHeadline(model)).toBeNull();
@@ -76,10 +76,10 @@ describe('buildAuctionShares — what each Search campaign wins and loses', () =
 });
 
 describe('buildAuctionDark — the account does not deliver', () => {
-  it('Easy Fit, Nov 2: E1 places every day from Oct 8 with its spend, 11 of them dark', () => {
+  it('Marca Uno, Nov 2: E1 places every day from Oct 8 with its spend, 11 of them dark', () => {
     const dark = buildAuctionDark(
-      EASYFIT_CARDS,
-      cardsOf(EASYFIT_CARDS),
+      MARCAUNO_CARDS,
+      cardsOf(MARCAUNO_CARDS),
       { since: '2026-10-03', until: '2026-11-01' },
       '2026-11-02',
     );
@@ -103,10 +103,10 @@ describe('buildAuctionDark — the account does not deliver', () => {
     );
   });
 
-  it('Easy Fit, Oct 31: Google suspended every campaign, dark since Oct 26 (5 days)', () => {
+  it('Marca Uno, Oct 31: Google suspended every campaign, dark since Oct 26 (5 days)', () => {
     const dark = buildAuctionDark(
-      [EASYFIT_SUSPENDED_1031],
-      cardsOf([EASYFIT_SUSPENDED_1031]),
+      [MARCAUNO_SUSPENDED_1031],
+      cardsOf([MARCAUNO_SUSPENDED_1031]),
       { since: '2026-10-01', until: '2026-10-30' },
       '2026-10-31',
     );
@@ -130,11 +130,11 @@ describe('buildAuctionDark — the account does not deliver', () => {
   });
 
   it('a G12 card written before it carried its first day says how long, with no calendar', () => {
-    const card = EASYFIT_SUSPENDED_1031.platform_card;
+    const card = MARCAUNO_SUSPENDED_1031.platform_card;
     if (card?.variant !== 'google_delivery_issue') throw new Error('not a delivery card');
     const { dark_since: _firstDay, ...undatedCard } = card;
     const dark = buildAuctionDark(
-      [{ ...EASYFIT_SUSPENDED_1031, platform_card: undatedCard }],
+      [{ ...MARCAUNO_SUSPENDED_1031, platform_card: undatedCard }],
       [],
       { since: '2026-10-01', until: '2026-10-30' },
       '2026-10-31',
@@ -150,8 +150,8 @@ describe('buildAuctionDark — the account does not deliver', () => {
   it('one dark campaign is its own card, never the account’s calendar', () => {
     expect(
       buildAuctionDark(
-        VIVO_CARDS,
-        cardsOf(VIVO_CARDS),
+        AGENCIA_CARDS,
+        cardsOf(AGENCIA_CARDS),
         { since: '2026-10-03', until: '2026-11-01' },
         '2026-11-02',
       ),
@@ -162,23 +162,23 @@ describe('buildAuctionDark — the account does not deliver', () => {
 // Decision 3: the engine rewrites every P8 word in Spanish. Live rows stay English until
 // deploy:optimizer; after it, the lens must read the same findings the same way.
 describe('the same findings after the engine writes them in Spanish', () => {
-  it('Easy Fit, E1 in Spanish: the same calendar and the same conversions lost', () => {
+  it('Marca Uno, E1 in Spanish: the same calendar and the same conversions lost', () => {
     const window = { since: '2026-10-03', until: '2026-11-01' };
     const spanish = buildAuctionDark(
-      EASYFIT_CARDS_ES,
-      cardsOf(EASYFIT_CARDS_ES),
+      MARCAUNO_CARDS_ES,
+      cardsOf(MARCAUNO_CARDS_ES),
       window,
       '2026-11-02',
     );
     expect(spanish).toEqual(
-      buildAuctionDark(EASYFIT_CARDS, cardsOf(EASYFIT_CARDS), window, '2026-11-02'),
+      buildAuctionDark(MARCAUNO_CARDS, cardsOf(MARCAUNO_CARDS), window, '2026-11-02'),
     );
     expect(spanish?.lostConversions).toBe(409.4);
   });
 
-  it('Vivo 47, V3 in Spanish: EKATAR’s raise is still locked', () => {
-    const model = buildAuctionShares(VIVO_CAMPAIGNS, cardsOf(VIVO_CARDS_ES));
-    expect(model.locked).toEqual(['VIVO 47-EKATAR']);
+  it('Agencia Demo, V3 in Spanish: EKATAR’s raise is still locked', () => {
+    const model = buildAuctionShares(AGENCIA_CAMPAIGNS, cardsOf(AGENCIA_CARDS_ES));
+    expect(model.locked).toEqual(['AGENCIA DEMO-EKATAR']);
     expect(model.rows[0]?.locked).toBe(true);
   });
 });

@@ -10,10 +10,13 @@ import {
   type VideoEditorPoolAsset,
   type VideoEditorQuickStart,
 } from '@continuum/contracts';
+import { useTranslations, useTranslations as useUiTranslations } from 'next-intl';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CircleDollarSign,
   Clapperboard,
   Film,
+  type IconComponent,
   ImagePlus,
   Images,
   Mic,
@@ -22,9 +25,7 @@ import {
   Rotate3d,
   TriangleAlert,
   WandSparkles,
-} from 'lucide-react';
-import { useTranslations, useTranslations as useUiTranslations } from 'next-intl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+} from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -70,7 +71,7 @@ import {
 } from './quickStarts';
 import { useQuickStartCards } from './useQuickStartCards';
 
-const CARD_ICON: Record<VideoEditorQuickStart, typeof ImagePlus> = {
+const CARD_ICON: Record<VideoEditorQuickStart, IconComponent> = {
   create_image: ImagePlus,
   restyle_image: Palette,
   edit_image: WandSparkles,

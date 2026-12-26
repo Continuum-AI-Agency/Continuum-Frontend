@@ -1,12 +1,19 @@
 import {
   type AttachOrganicCanvasCreativeRequest,
   attachOrganicCanvasCreativeResponseSchema,
+  type OrganicCanvasPublishIntent,
+  type OrganicCanvasScheduleRequest,
+  organicCanvasPublishIntentSchema,
+  organicCanvasScheduleReceiptSchema,
   type OrganicCanvasDraftWriteRequest,
   type OrganicCanvasDraftWriteResponse,
   type OrganicCanvasTargetSearchRequest,
   type OrganicCanvasTargetSearchResponse,
   organicCanvasDraftWriteResponseSchema,
   organicCanvasTargetSearchResponseSchema,
+  type PaidCanvasAdCreateRequest,
+  type PaidCanvasAdCreateResponse,
+  paidCanvasAdCreateResponseSchema,
   type PaidCanvasCreativeReplacementRequest,
   type PaidCanvasCreativeReplacementResponse,
   type PaidCanvasTargetSearchRequest,
@@ -32,18 +39,7 @@ const queryString = (input: Record<string, unknown>): string => {
  * the hash the backend binds a confirmation to. `intent_hash` is null when the draft is
  * not publishable — there is nothing legitimate to confirm.
  */
-export type OrganicPublishIntent = {
-  publishable: boolean;
-  blockers: { reason: string; message: string }[];
-  /** Non-blocking gaps the confirmation dialog shows alongside the blockers. */
-  warnings: { reason: string; message: string }[];
-  platform: string;
-  format: string;
-  account: { id: string | null; source: string };
-  caption: { present: boolean; length: number; preview: string | null };
-  media: { count: number; required: number; source: string };
-  intent_hash: string | null;
-};
+export type OrganicPublishIntent = OrganicCanvasPublishIntent;
 
 async function authHeaders(): Promise<Record<string, string>> {
   const token = await getBrowserAccessToken();
@@ -51,6 +47,11 @@ async function authHeaders(): Promise<Record<string, string>> {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
+}
+
+/** Approval is tied to this exact preview. Asking again would orphan the pending grant. */
+export function waitingForPaidApproval(error: unknown): boolean {
+  return error instanceof Error && error.message === 'APPROVAL_REQUIRED';
 }
 
 export const publishingApi = {
@@ -95,6 +96,14 @@ export const publishingApi = {
       schema: paidCanvasTargetSearchResponseSchema,
     });
   },
+  createPausedAd(input: PaidCanvasAdCreateRequest) {
+    return http.request<PaidCanvasAdCreateResponse>({
+      path: '/api/ai-studio/publishing/paid/ads',
+      method: 'POST',
+      body: input,
+      schema: paidCanvasAdCreateResponseSchema,
+    });
+  },
   replacePaid(input: PaidCanvasCreativeReplacementRequest) {
     return http.request<PaidCanvasCreativeReplacementResponse>({
       path: '/api/ai-studio/publishing/paid/replacements',
@@ -120,16 +129,12 @@ export async function fetchOrganicPublishIntent(
   accountId?: string | null,
 ): Promise<OrganicPublishIntent | null> {
   try {
-    const response = await fetch(
-      `${getApiBaseUrl()}/api/organic/calendar/drafts/${encodeURIComponent(draftId)}/publish-intent`,
-      {
-        method: 'POST',
-        headers: await authHeaders(),
-        body: JSON.stringify(accountId ? { accountId } : {}),
-      },
-    );
-    if (!response.ok) return null;
-    return (await response.json()) as OrganicPublishIntent;
+    return await http.request<OrganicPublishIntent>({
+      path: `/api/organic/calendar/drafts/${encodeURIComponent(draftId)}/publish-intent`,
+      method: 'POST',
+      body: accountId ? { accountId } : {},
+      schema: organicCanvasPublishIntentSchema,
+    });
   } catch {
     return null;
   }
@@ -171,22 +176,19 @@ export async function publishOrganicDraft(args: {
   return response.body;
 }
 
-/** Approve, then arm the poller. The exact pair the planner's own schedule action uses. */
-export async function scheduleOrganicDraft(draftId: string): Promise<void> {
-  const headers = await authHeaders();
-  const base = `${getApiBaseUrl()}/api/organic/calendar/drafts/${encodeURIComponent(draftId)}`;
-  const approve = await fetch(`${base}/approve`, { method: 'POST', headers, body: '{}' });
-  if (!approve.ok) {
-    const detail = (await approve.json().catch(() => null)) as { error?: string } | null;
-    // Already approved is not a failure — it is the state we were trying to reach.
-    if (detail?.error !== 'invalid_state') {
-      throw new Error(detail?.error ?? 'Could not approve this draft.');
-    }
+export async function scheduleOrganicDraft(
+  draftId: string,
+  body: OrganicCanvasScheduleRequest,
+): Promise<void> {
+  const receipt = await http.request<{ draftId: string; scheduledAt: string; status: 'scheduled' }>(
+    {
+      path: `/api/organic/calendar/drafts/${encodeURIComponent(draftId)}/schedule-confirmed`,
+      method: 'POST',
+      body,
+      schema: organicCanvasScheduleReceiptSchema,
+    },
+  );
+  if (receipt.draftId !== draftId || receipt.scheduledAt !== body.scheduledAt) {
+    throw new Error('The schedule receipt did not match the reviewed post.');
   }
-  const scheduled = await fetch(base, {
-    method: 'PATCH',
-    headers,
-    body: JSON.stringify({ status: 'scheduled' }),
-  });
-  if (!scheduled.ok) throw new Error('Could not schedule this draft.');
 }

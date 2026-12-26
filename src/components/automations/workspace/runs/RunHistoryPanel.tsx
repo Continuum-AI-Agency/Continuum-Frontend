@@ -15,8 +15,8 @@ import { useUiErrorMessage } from '@/i18n/errors';
 // the spec can drive the panel without a process-wide module mock.
 
 import type { AutomationRun } from '@continuum/contracts';
-import { ChevronDown, ChevronRight, History } from 'lucide-react';
 import { useState } from 'react';
+import { ChevronDown, ChevronRight, RotateCcwClock } from '@/components/icons';
 import { Pill, PillIndicator } from '@/components/kibo-ui/pill';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -165,7 +165,7 @@ export function RunHistoryPanel({
   return (
     <div className="flex h-full min-h-0 flex-col bg-card">
       <div className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
-        <History className="size-3.5 text-muted-foreground" aria-hidden="true" />
+        <RotateCcwClock className="size-3.5 text-muted-foreground" aria-hidden="true" />
         <div className="min-w-0">
           <h2 className="text-xs font-medium">{uiText('run_history_addf321')}</h2>
           <p className="truncate text-xs text-muted-foreground">
@@ -186,7 +186,7 @@ export function RunHistoryPanel({
           ) : ordered.length === 0 ? (
             <div className="flex min-h-48 flex-col items-center justify-center px-6 text-center">
               <span className="flex size-10 items-center justify-center rounded-md border bg-muted">
-                <History className="size-4 text-muted-foreground" aria-hidden="true" />
+                <RotateCcwClock className="size-4 text-muted-foreground" aria-hidden="true" />
               </span>
               <h3 className="mt-3 text-sm font-medium">{uiText('no_runs_yet_306b45d')}</h3>
               <p className="mt-1 max-w-56 text-xs leading-5 text-muted-foreground">

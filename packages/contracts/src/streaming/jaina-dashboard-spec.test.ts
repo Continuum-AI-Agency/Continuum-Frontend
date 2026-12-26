@@ -38,7 +38,7 @@ const weeklyGrid = block({
     source: 'computed',
     tool: 'get_meta_overview_summary',
     period: { since: '2026-09-13', until: '2026-09-19', requested_label: 'last_7d' },
-    entity_label: 'account-521903353286118',
+    entity_label: 'account-700000000001009',
   },
   dataset_id: 'ds_cf0840ff',
   metrics: [
@@ -55,13 +55,13 @@ const topAdsTable = block({
     source: 'computed',
     tool: 'get_top_ads',
     period: { since: '2026-08-20', until: '2026-09-18', requested_label: 'last_30d' },
-    entity_label: 'act_521903353286118',
+    entity_label: 'act_700000000001009',
   },
   dataset_id: 'ds_e24b33de',
   columns: [{ key: 'creative' }, { key: 'spend' }, { key: 'cost_per_messaging_conversation' }],
   rows: [{ creative: 'x', spend: 1, cost_per_messaging_conversation: 2 }],
   row_meta: [
-    { entity_id: '120252387327720236', entity_type: 'ad', ad_account_id: 'act_521903353286118' },
+    { entity_id: '700000000000001096', entity_type: 'ad', ad_account_id: 'act_700000000001009' },
   ],
 });
 
@@ -73,13 +73,13 @@ const angleChart = block({
     source: 'computed',
     tool: 'get_paid_creative_intel',
     period: { since: '', until: '', requested_label: 'd30' },
-    entity_label: 'Easyfit',
+    entity_label: 'Marcauno',
   },
   dataset_id: 'ds_638aef19',
   chart_config: { delivered_spend: { label: 'Delivered spend' } },
   category_key: 'angle',
   data: [{ angle: 'Low-barrier entry offer', delivered_spend: 7692.13 }],
-  data_meta: [{ account_name: 'Easyfit', ad_account_id: 'act_521903353286118' }],
+  data_meta: [{ account_name: 'Marcauno', ad_account_id: 'act_700000000001009' }],
 });
 
 const creativeActions = block({
@@ -89,7 +89,7 @@ const creativeActions = block({
     source: 'computed',
     tool: 'get_paid_creative_intel',
     period: { since: '', until: '', requested_label: 'd30' },
-    entity_label: 'act_521903353286118',
+    entity_label: 'act_700000000001009',
   },
   items: [{ item_type: 'action', title: 'Pause', summary: 'CPA 3.2x', severity: 'risk' }],
 });
@@ -167,7 +167,7 @@ describe('deriveDashboardSpec', () => {
       reason: null,
       spec: {
         tool: 'get_meta_overview_summary',
-        entity: { id: 'act_521903353286118', level: 'account', name: 'account-521903353286118' },
+        entity: { id: 'act_700000000001009', level: 'account', name: 'account-700000000001009' },
         metrics: ['Spend', 'Ctr', 'Roas'],
         range: { kind: 'custom', from: '2026-09-13', to: '2026-09-19' },
         derived: null,
@@ -178,7 +178,7 @@ describe('deriveDashboardSpec', () => {
   test('a table whose rows are ads is a query over the account, with its column keys', () => {
     expect(spec.blocks[3]?.spec).toEqual({
       tool: 'get_top_ads',
-      entity: { id: 'act_521903353286118', level: 'account', name: 'act_521903353286118' },
+      entity: { id: 'act_700000000001009', level: 'account', name: 'act_700000000001009' },
       metrics: ['creative', 'spend', 'cost_per_messaging_conversation'],
       range: { kind: 'custom', from: '2026-08-20', to: '2026-09-18' },
       derived: null,
@@ -188,7 +188,7 @@ describe('deriveDashboardSpec', () => {
   test('empty dates under a d30 label become the d30 preset; a named account resolves through data_meta', () => {
     expect(spec.blocks[4]?.spec).toEqual({
       tool: 'get_paid_creative_intel',
-      entity: { id: 'act_521903353286118', level: 'account', name: 'Easyfit' },
+      entity: { id: 'act_700000000001009', level: 'account', name: 'Marcauno' },
       metrics: ['delivered_spend'],
       range: { kind: 'preset', preset: 'd30' },
       derived: null,
@@ -227,13 +227,13 @@ describe('deriveDashboardSpec', () => {
           source: 'computed',
           tool: 'get_paid_creative_intel',
           period: { since: '', until: '', requested_label: 'd30' },
-          entity_label: 'Easyfit',
+          entity_label: 'Marcauno',
         },
         chart_config: { spend: {} },
         data_meta: null,
       }),
     ]).blocks;
-    expect(entry).toMatchObject({ spec: null, reason: 'entity "Easyfit" carries no id' });
+    expect(entry).toMatchObject({ spec: null, reason: 'entity "Marcauno" carries no id' });
   });
 
   test('a window with neither dates nor a trailing-day label is null and names the label', () => {
@@ -322,7 +322,7 @@ describe('deriveDashboardSpec', () => {
 describe('jainaDashboardSchema.spec', () => {
   const row = {
     id: '4bc1599a-e987-4d7a-aa90-acba967c6a09',
-    brand_id: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
+    brand_id: '00000000-0000-4000-8000-0000000c1e01',
     name: 'Key Metrics',
     blocks: [weeklyGrid],
     created_at: '2026-09-23T00:00:00Z',

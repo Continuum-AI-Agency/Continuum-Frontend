@@ -257,13 +257,13 @@ describe('DataTableBlock', () => {
             { key: 'headline', label: 'Headline', format: 'text', align: 'left' },
           ],
           rows: [{ entity: 'ITESO // TOURS // SEPTIEMBRE', headline: 'Move with confidence' }],
-          row_meta: [{ entity_id: '120243403769620322', entity_type: 'campaign' }],
+          row_meta: [{ entity_id: '700000000000001004', entity_type: 'campaign' }],
         }}
         isStreaming={false}
       />,
     );
 
-    expect(screen.getAllByText('120243403769620322')).toHaveLength(1);
+    expect(screen.getAllByText('700000000000001004')).toHaveLength(1);
     expect(screen.getByText('ITESO // TOURS // SEPTIEMBRE')).toBeDefined();
   });
 

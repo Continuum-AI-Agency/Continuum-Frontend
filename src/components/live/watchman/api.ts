@@ -2,9 +2,10 @@
 
 // Watchman paid — the overlay's reads and writes over the Backend /api/live/watchman routes.
 // Every call goes through src/lib/api/http.ts (bearer attached there) and parses the answer against
-// the contracts schema. While the overlay is open its reads refresh on an interval; the rule,
-// alert and pin tables also broadcast on `live:<brandId>` (record._table watchman_*), which the
-// Live realtime subscriber can fold by invalidating `watchmanQueryKeys.all(brandId)`.
+// the contracts schema. The rule, alert and pin tables broadcast on `live:<brandId>` (record._table
+// watchman_*), and the Live realtime subscriber re-reads `watchmanQueryKeys.all(brandId)` when one
+// lands. So while the overlay is open its reads poll on an interval only as the fallback: while the
+// brand's tail is not joined (before it joins, after a drop, a refused join).
 
 import {
   type LiveWatchAlertsResponse,
@@ -24,6 +25,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { request } from '@/lib/api/http';
+import { useLiveRealtimeJoined } from '@/lib/live/realtimeJoined';
 
 const withBrand = (path: string, brandId: string) =>
   `${path}?brandId=${encodeURIComponent(brandId)}`;
@@ -93,23 +95,31 @@ export const watchmanApi = {
     }),
 };
 
+/** The open overlay's poll: only while realtime cannot tell the page a row changed. */
+function useOpenRefresh(brandId: string, open: boolean): number | false {
+  const joined = useLiveRealtimeJoined(brandId);
+  return open && !joined ? OPEN_REFRESH_MS : false;
+}
+
 export function useWatchRules(brandId: string, open: boolean) {
+  const refetchInterval = useOpenRefresh(brandId, open);
   return useQuery({
     queryKey: watchmanQueryKeys.rules(brandId),
     queryFn: () => watchmanApi.rules(brandId),
     enabled: Boolean(brandId),
-    refetchInterval: open ? OPEN_REFRESH_MS : false,
+    refetchInterval,
     staleTime: 30_000,
     retry: 1,
   });
 }
 
 export function useWatchAlerts(brandId: string, open: boolean) {
+  const refetchInterval = useOpenRefresh(brandId, open);
   return useQuery({
     queryKey: watchmanQueryKeys.alerts(brandId),
     queryFn: () => watchmanApi.alerts(brandId),
     enabled: Boolean(brandId),
-    refetchInterval: open ? OPEN_REFRESH_MS : false,
+    refetchInterval,
     staleTime: 30_000,
     retry: 1,
   });

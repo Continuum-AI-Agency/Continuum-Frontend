@@ -15,7 +15,7 @@ const campaign = {
   level: 'campaign',
   nativeLevel: 'campaign',
   id: '20249528111',
-  accountId: '5251780631',
+  accountId: '7000001004',
 } as const;
 
 describe('ActionRevertRequestSchema — the browser names one applied write to undo', () => {
@@ -109,7 +109,7 @@ describe('ActionRevertResponseSchema', () => {
         revert_audit_id: null,
         kind: 'add_keyword',
         ref: { ...campaign, level: 'group', nativeLevel: 'ad_group', id: '1' },
-        restores: { removes: ['customers/5251780631/adGroupCriteria/1~2'] },
+        restores: { removes: ['customers/7000001004/adGroupCriteria/1~2'] },
       },
     });
     expect(parsed.result.kind).toBe('add_keyword');

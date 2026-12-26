@@ -10,11 +10,11 @@ import {
   MODEL_CATALOG,
 } from '@continuum/contracts';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Send, SlidersVertical, Square, TriangleAlert, Wand2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import React from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
+import { Send, SlidersVertical, Square, TriangleAlert, WandSparkles } from '@/components/icons';
 import { Pill } from '@/components/kibo-ui/pill';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -33,12 +33,12 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useValidationErrorMap } from '@/i18n/validation';
 import type { getAspectsForModel, getMediumForModel } from '@/lib/schemas/chatImageRequest';
 import { VEO_RESOLUTION_DURATION_NOTE } from '@/lib/schemas/chatImageRequest';
-import { chatImageCanvasModel, isSizedChatImageModel } from '@/lib/types/chatImage';
 import type {
   PromptTemplate,
   PromptTemplateCreateInput,
   PromptTemplateUpdateInput,
 } from '@/lib/schemas/promptTemplates';
+import { chatImageCanvasModel, isSizedChatImageModel } from '@/lib/types/chatImage';
 import { PromptTemplatePicker } from './PromptTemplatePicker';
 
 type ChatPanelModel = ChatPanelModelId;
@@ -308,7 +308,7 @@ export function ChatPanel({
                               : { fontFamily: brandFont }
                           }
                         >
-                          {isEnriching ? <div className="animate-spin">◌</div> : <Wand2 />}
+                          {isEnriching ? <div className="animate-spin">◌</div> : <WandSparkles />}
                         </Button>
                       }
                     />

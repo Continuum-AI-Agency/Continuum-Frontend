@@ -99,7 +99,7 @@ export const CONTINUITY_SHEET_GRIDS = {
     cellAspect: [3, 4],
     imageSize: '4K',
     // Framed wider than a passport photo: the model fills a tight portrait to the top edge, and a
-    // high ponytail at the border reads as a cropped head (Easy Fit, 2026-10-06).
+    // high ponytail at the border reads as a cropped head (Marca Uno, 2026-10-06).
     shot: 'portrait framed a little wider than a passport photo — head, neck, shoulders and upper chest — with a clear band of plain backdrop above the top of the hair, ponytail and hair accessories (about a fifth of the rectangle height) and at both sides of the head',
     cells: [
       {

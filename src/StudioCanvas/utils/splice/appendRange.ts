@@ -12,6 +12,7 @@ import { type CaptionCue, findActiveCues } from './captionCues';
 import { drawActiveCaption } from './drawCaptions';
 import { drawFrameComposition } from './frameComposition';
 import { drawClipFrame, drawFadeOverlay } from './frameDraw';
+import { localSecAt, stepSec, type TickRun, tickGraceSec, tickSec, ticksWithin } from './frameGrid';
 import {
   atDecodableTime,
   framesAtSourceTimes,
@@ -45,7 +46,9 @@ export function throwIfAborted(signal?: AbortSignal): void {
 export type AppendRangeParams = {
   mb: MediabunnyModule;
   input: MbInput;
-  range: { startSec: number; endSec: number; durationSec: number };
+  // With `ticks` this is the clip's WHOLE authored source range, and `decodableEndSec` where
+  // its file really ends: a request past it holds the last frame.
+  range: { startSec: number; endSec: number; durationSec: number; decodableEndSec?: number };
   ctx: OffscreenCanvasRenderingContext2D;
   videoSource: MbCanvasSource;
   audioSource: MbAudioSampleSource;
@@ -54,9 +57,12 @@ export type AppendRangeParams = {
   backgroundColor?: string;
   cumulativeOffset: number;
   muteAudio: boolean;
-  // When set, sample the source at every output tick, including the source
-  // frame covering the trim's start. Decoder timestamps must not skip output ticks.
-  frameRate?: number;
+  // When set, draw exactly these output ticks, sampling the source at each. Effects run on the
+  // clip's own clock (`clipDurationSec` long), so a clip cut into solo and overlap runs keeps
+  // one continuous motion. Without it the range follows the source's own cadence.
+  ticks?: TickRun;
+  clipDurationSec?: number;
+  // Draw the one frame at this output time (or the one tick of `ticks`) and encode nothing.
   frameTimeSec?: number;
   // Word-synced caption cues on the OUTPUT timeline (already re-mapped past removed
   // dead space). Omitted/null disables caption burn-in entirely (zero cost).
@@ -88,6 +94,67 @@ export type AppendRangeParams = {
   onRangeProgress?: (processedSecInRange: number) => void;
 };
 
+type SourceRange = AppendRangeParams['range'];
+type PlannedFrame = { sourceSec: number; localSec: number; outputSec: number; durationSec: number };
+
+/** One frame per output tick, on the clip's own clock. */
+function tickFrames(
+  run: TickRun,
+  range: SourceRange,
+  speed: number,
+  clock: EditorClipTiming | undefined,
+): PlannedFrame[] {
+  const endSec = range.decodableEndSec ?? range.endSec;
+  const lastSec = Math.max(range.startSec, endSec - 0.001);
+  return Array.from({ length: run.to - run.from }, (_, index) => {
+    const tick = run.from + index;
+    const localSec = localSecAt(run, tick);
+    return {
+      sourceSec: clock
+        ? sourceSecAt(clock, localSec, { startSec: range.startSec, endSec })
+        : Math.min(
+            range.startSec + run.localStartSec * speed + stepSec(run, tick) * speed,
+            lastSec,
+          ),
+      localSec,
+      outputSec: tickSec(tick, run.fps),
+      durationSec: 1 / run.fps,
+    };
+  });
+}
+
+/**
+ * The frames of a range with no output grid, or undefined to follow the source's own cadence.
+ * A retimed clip is always sampled at a cadence: its source time is not a ramp from the clip
+ * start, so there is no sequential decode to fall back on.
+ */
+function plannedFrames(
+  range: SourceRange,
+  speed: number,
+  retime: AppendRangeParams['retime'],
+  outputDurationSec: number,
+  offsetSec: number,
+  snapshotLocalSec: number | undefined,
+): PlannedFrame[] | undefined {
+  const sourceAt = (localSec: number) =>
+    retime
+      ? sourceSecAt(retime.clock, retime.localStartSec + localSec, range)
+      : range.startSec + localSec * speed;
+  const frameAt = (localSec: number, durationSec: number): PlannedFrame => ({
+    sourceSec: sourceAt(localSec),
+    localSec,
+    outputSec: offsetSec + localSec,
+    durationSec,
+  });
+  if (snapshotLocalSec !== undefined) return [frameAt(snapshotLocalSec, 0)];
+  if (!retime) return undefined;
+  const run = ticksWithin(0, outputDurationSec, RETIME_FALLBACK_FPS);
+  return Array.from({ length: run.to }, (_, tick) => {
+    const localSec = stepSec(run, tick);
+    return frameAt(localSec, Math.min(1 / run.fps, outputDurationSec - localSec));
+  });
+}
+
 export async function appendRange(params: AppendRangeParams): Promise<void> {
   const {
     mb,
@@ -100,7 +167,7 @@ export async function appendRange(params: AppendRangeParams): Promise<void> {
     targetHeight,
     cumulativeOffset,
     muteAudio,
-    frameRate,
+    ticks,
     cues,
     captionStyle,
     effects,
@@ -125,67 +192,40 @@ export async function appendRange(params: AppendRangeParams): Promise<void> {
   const sourceSpan = range.endSec - range.startSec;
   const outputDurationSec = retime ? retime.durationSec : sourceSpan / speed;
   const overlays = resolveTextOverlays(effects);
-  let nextCadenceFrame = 0;
-  if (frameRate !== undefined && (!Number.isFinite(frameRate) || frameRate <= 0))
-    throw new Error('Output frame rate must be finite and positive.');
-  // A retimed clip is always sampled per output tick: its source time is not a ramp from
-  // the clip start, so there is no sequential decode to fall back on.
-  const cadenceRate = frameRate ?? (retime ? RETIME_FALLBACK_FPS : undefined);
-
-  const canvasSink = new mb.CanvasSink(videoTrack);
   const firstFrameSec = await videoTrack.getFirstTimestamp();
   const snapshotLocal =
-    params.frameTimeSec === undefined ? undefined : params.frameTimeSec - cumulativeOffset;
+    params.frameTimeSec === undefined || ticks ? undefined : params.frameTimeSec - cumulativeOffset;
   if (snapshotLocal !== undefined && (snapshotLocal < 0 || snapshotLocal >= outputDurationSec))
     return;
-  const cadenceDuration = snapshotLocal === undefined && cadenceRate ? 1 / cadenceRate : undefined;
-  const sourceTimestamps = (): number[] => {
-    if (snapshotLocal !== undefined) return [range.startSec + snapshotLocal * speed];
-    const times: number[] = [];
-    if (cadenceDuration)
-      for (let frame = 0; frame * cadenceDuration < outputDurationSec - 1e-9; frame++)
-        times.push(range.startSec + frame * cadenceDuration * speed);
-    return times;
-  };
-  const retimedTimestamps = (clock: EditorClipTiming, localStartSec: number): number[] => {
-    const at = (localOut: number) => sourceSecAt(clock, localStartSec + localOut, range);
-    if (snapshotLocal !== undefined) return [at(snapshotLocal)];
-    const times: number[] = [];
-    for (let frame = 0; frame * (cadenceDuration ?? 1) < outputDurationSec - 1e-9; frame++)
-      times.push(at(frame * (cadenceDuration ?? 1)));
-    return times;
-  };
-  const requested = (
-    retime ? retimedTimestamps(retime.clock, retime.localStartSec) : sourceTimestamps()
-  ).map((sec) => atDecodableTime(sec, firstFrameSec));
-  const frames = retime
-    ? framesAtSourceTimes(canvasSink, requested)
-    : snapshotLocal !== undefined || cadenceDuration
-      ? canvasSink.canvasesAtTimestamps(requested)
-      : canvasSink.canvases(range.startSec, range.endSec);
+  const clipDurationSec = ticks ? (params.clipDurationSec ?? outputDurationSec) : outputDurationSec;
+  const planned = ticks
+    ? tickFrames(ticks, range, speed, retime?.clock)
+    : plannedFrames(range, speed, retime, outputDurationSec, cumulativeOffset, snapshotLocal);
+  const requested = planned?.map((frame) => atDecodableTime(frame.sourceSec, firstFrameSec));
+  // Forward playback needs one canvas for the whole range; a reverse buffers several frames.
+  const forward = !requested || requested.every((sec, i) => i === 0 || sec >= requested[i - 1]);
+  const canvasSink = new mb.CanvasSink(videoTrack, forward ? { poolSize: 1 } : {});
+  const frames = !requested
+    ? canvasSink.canvases(range.startSec, range.endSec)
+    : retime
+      ? framesAtSourceTimes(canvasSink, requested)
+      : canvasSink.canvasesAtTimestamps(requested);
+  const graceSec = ticks ? tickGraceSec(ticks.fps) : 0;
+  let index = 0;
   for await (const wrapped of frames) {
+    const plan = planned?.[index];
     if (!wrapped)
       throw new Error(
-        missingFrameMessage(
-          requested[nextCadenceFrame],
-          cumulativeOffset + (snapshotLocal ?? nextCadenceFrame * (cadenceDuration ?? 0)),
-          firstFrameSec,
-        ),
+        missingFrameMessage(requested?.[index], plan?.outputSec ?? cumulativeOffset, firstFrameSec),
       );
     throwIfAborted(signal);
-    const localOut =
-      snapshotLocal ??
-      (cadenceDuration
-        ? nextCadenceFrame * cadenceDuration
-        : (wrapped.timestamp - range.startSec) / speed);
-    if (localOut < 0 || localOut >= outputDurationSec - 1e-9) continue;
-    const outputDuration = cadenceDuration
-      ? Math.min(cadenceDuration, outputDurationSec - localOut)
-      : Math.max(wrapped.duration / speed, 1 / 240);
-    const outputTimestamp = cumulativeOffset + localOut;
-    const clipT = outputDurationSec > 0 ? localOut / outputDurationSec : 0;
-    const fade = transitionOverlayAt(localOut, outputDurationSec, headFade, tailFade);
-    const activeCues = cues?.length ? findActiveCues(cues, outputTimestamp) : [];
+    const localOut = plan?.localSec ?? (wrapped.timestamp - range.startSec) / speed;
+    if (!plan && (localOut < 0 || localOut >= outputDurationSec - 1e-9)) continue;
+    const outputDuration = plan?.durationSec ?? Math.max(wrapped.duration / speed, 1 / 240);
+    const outputTimestamp = plan?.outputSec ?? cumulativeOffset + localOut;
+    const clipT = clipDurationSec > 0 ? Math.min(1, localOut / clipDurationSec) : 0;
+    const fade = transitionOverlayAt(localOut, clipDurationSec, headFade, tailFade);
+    const activeCues = cues?.length ? findActiveCues(cues, outputTimestamp, graceSec) : [];
     await drawFrameComposition({
       drawBase: async () => {
         await drawClipFrame(
@@ -226,10 +266,12 @@ export async function appendRange(params: AppendRangeParams): Promise<void> {
           }
         : {}),
     });
-    if (snapshotLocal !== undefined) return;
+    if (params.frameTimeSec !== undefined) return;
     await videoSource.add(outputTimestamp, outputDuration);
-    params.onRangeProgress?.(localOut + outputDuration);
-    nextCadenceFrame += 1;
+    params.onRangeProgress?.(
+      ticks ? stepSec(ticks, ticks.from + index + 1) : localOut + outputDuration,
+    );
+    index += 1;
   }
   // The Video Editor mixdown owns all audio; skip inline audio entirely here.
   if (skipAudio) return;
@@ -283,6 +325,9 @@ export type AppendStillParams = {
   mb: MediabunnyModule;
   bitmap: ImageBitmap;
   durationSec: number;
+  // Exactly these output ticks, on the still's own clock; see AppendRangeParams.ticks.
+  ticks?: TickRun;
+  clipDurationSec?: number;
   frameTimeSec?: number;
   ctx: OffscreenCanvasRenderingContext2D;
   videoSource: MbCanvasSource;
@@ -307,7 +352,7 @@ export type AppendStillParams = {
   onRangeProgress?: (processedSecInRange: number) => void;
 };
 
-// Hold a still image for `durationSec`, emitting canvas frames at STILL_FPS. With
+// Hold a still image for `durationSec`, on the given ticks or else at STILL_FPS. With
 // no animated effect the frame is drawn once (avc encodes the repeats cheaply as
 // P-frames); a Ken Burns effect redraws each frame with the interpolated
 // transform. Audio is padded with matching silence so video/audio stay aligned.
@@ -333,7 +378,9 @@ export async function appendStill(params: AppendStillParams): Promise<void> {
   } = params;
 
   const snapshotLocal =
-    params.frameTimeSec === undefined ? undefined : params.frameTimeSec - cumulativeOffset;
+    params.frameTimeSec === undefined || params.ticks
+      ? undefined
+      : params.frameTimeSec - cumulativeOffset;
   if (snapshotLocal !== undefined && (snapshotLocal < 0 || snapshotLocal >= durationSec)) return;
   const hasCaptions = Boolean(cues && cues.length > 0);
   const overlays = resolveTextOverlays(effects);
@@ -365,17 +412,24 @@ export async function appendStill(params: AppendStillParams): Promise<void> {
   };
   if (!perFrame) await drawBase(0, 0);
 
-  const frameDuration = 1 / STILL_FPS;
-  let elapsed = snapshotLocal ?? 0;
-  while (elapsed < durationSec) {
+  // Counted, not summed: adding 1/30 over and over drifts and emits a frame too many.
+  const run = params.ticks ?? ticksWithin(0, durationSec, STILL_FPS);
+  const clipDurationSec = params.ticks ? (params.clipDurationSec ?? durationSec) : durationSec;
+  const graceSec = params.ticks ? tickGraceSec(run.fps) : 0;
+  const lastTick = snapshotLocal === undefined ? run.to : run.from + 1;
+  for (let tick = run.from; tick < lastTick; tick += 1) {
     throwIfAborted(signal);
-    const duration = Math.min(frameDuration, durationSec - elapsed);
-    const outputTimestamp = cumulativeOffset + elapsed;
-    const fade = transitionOverlayAt(elapsed, durationSec, headFade, tailFade);
-    const activeCues = hasCaptions && cues ? findActiveCues(cues, outputTimestamp) : [];
+    const elapsed = snapshotLocal ?? localSecAt(run, tick);
+    const duration = params.ticks ? 1 / run.fps : Math.min(1 / run.fps, durationSec - elapsed);
+    const outputTimestamp = params.ticks ? tickSec(tick, run.fps) : cumulativeOffset + elapsed;
+    const fade = transitionOverlayAt(elapsed, clipDurationSec, headFade, tailFade);
+    const activeCues = hasCaptions && cues ? findActiveCues(cues, outputTimestamp, graceSec) : [];
     await drawFrameComposition({
       drawBase: async () => {
-        if (perFrame) await drawBase(durationSec > 0 ? elapsed / durationSec : 0, elapsed);
+        if (perFrame) {
+          const t = clipDurationSec > 0 ? Math.min(1, elapsed / clipDurationSec) : 0;
+          await drawBase(t, elapsed);
+        }
       },
       ...(compositeOverlays ? { drawOverlays: () => compositeOverlays(ctx, outputTimestamp) } : {}),
       ...(fade
@@ -401,10 +455,9 @@ export async function appendStill(params: AppendStillParams): Promise<void> {
           }
         : {}),
     });
-    if (snapshotLocal !== undefined) return;
+    if (params.frameTimeSec !== undefined) return;
     await videoSource.add(outputTimestamp, duration);
-    elapsed += duration;
-    params.onRangeProgress?.(elapsed);
+    params.onRangeProgress?.(stepSec(run, tick + 1));
   }
 
   if (!skipAudio) await fillSilence(mb, audioSource, durationSec, cumulativeOffset, signal);

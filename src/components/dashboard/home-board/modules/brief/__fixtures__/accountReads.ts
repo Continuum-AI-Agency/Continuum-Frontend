@@ -1,5 +1,5 @@
 // optimizer_get_account_read envelopes shaped like production on 2026-11-03 (read-only probe):
-// Easy Fit's Meta account carries a model-written narrative, its Google customer the
+// Marca Uno's Meta account carries a model-written narrative, its Google customer the
 // deterministic one. The figures inside the narratives are the stored text, not ours.
 import type { AccountReadEnvelope } from '@/components/paid-media/optimizer/useOptimizerData';
 import type { HomeAdAccount } from '@/lib/home/homeAccounts';
@@ -7,21 +7,21 @@ import type { HomeAdAccount } from '@/lib/home/homeAccounts';
 export const BRIEF_TODAY = new Date('2026-11-03T15:00:00Z');
 
 export const META_ACCOUNT: HomeAdAccount = {
-  id: 'act_521903353286118',
-  name: 'Easy Fit Meta',
+  id: 'act_700000000001009',
+  name: 'Marca Uno Meta',
   currency: 'MXN',
   platform: 'meta',
 };
 
 export const GOOGLE_ACCOUNT: HomeAdAccount = {
-  id: '5251780631',
-  name: 'Easy Fit Google',
+  id: '7000001004',
+  name: 'Marca Uno Google',
   currency: 'MXN',
   platform: 'google_ads',
 };
 
 export const ORPHAN_ACCOUNT: HomeAdAccount = {
-  id: 'act_100200300',
+  id: 'act_000001002',
   name: 'Old account',
   currency: 'USD',
   platform: 'meta',

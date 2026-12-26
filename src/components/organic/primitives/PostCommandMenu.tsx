@@ -1,19 +1,20 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
+import * as React from 'react';
 import {
   Clapperboard,
   Copy,
+  Ellipsis,
+  FileClock,
   Hash,
   Info,
-  MoreHorizontal,
   SlidersHorizontal,
   Sparkles,
   Trash2,
   Undo2,
-  Wand2,
-} from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import * as React from 'react';
+  WandSparkles,
+} from '@/components/icons';
 
 import {
   DropdownMenu,
@@ -62,9 +63,11 @@ export function PostCommandMenu({
   renderAction,
   onShowDetails,
   onPlatformOptions,
+  onShowHistory,
   onEditCreativeDirection,
   onEditHashtags,
   onDuplicate,
+  moveBackLabel,
   onMoveBackToDraft,
   onDelete,
 }: {
@@ -75,11 +78,14 @@ export function PostCommandMenu({
   renderAction?: PostMenuAction;
   onShowDetails: () => void;
   onPlatformOptions?: () => void;
+  /** What happened to the post, from its media to what was sent. */
+  onShowHistory?: () => void;
   onEditCreativeDirection: () => void;
   onEditHashtags: () => void;
   /** Clone this post onto another day. Same picker the calendar card uses. */
   onDuplicate?: (dayId: string) => void;
-  /** Only offered while the post is scheduled. */
+  moveBackLabel?: string;
+  /** Cancels outstanding schedules and failed retries across the group. */
   onMoveBackToDraft?: () => void;
   onDelete: () => void;
 }) {
@@ -95,7 +101,7 @@ export function PostCommandMenu({
             aria-label={uiText('post_actions_fd24241')}
             className="relative flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring/50 before:absolute before:-inset-1.5 before:content-['']"
           >
-            <MoreHorizontal className="h-4 w-4" />
+            <Ellipsis className="h-4 w-4" />
           </button>
         }
       />
@@ -105,7 +111,7 @@ export function PostCommandMenu({
             <DropdownMenuGroup>
               <DropdownMenuLabel>{uiText('create_4759498')}</DropdownMenuLabel>
               {mediaAction && (
-                <ActionItem action={mediaAction} icon={<Wand2 className={iconClass} />} />
+                <ActionItem action={mediaAction} icon={<WandSparkles className={iconClass} />} />
               )}
               {renderAction && (
                 <ActionItem action={renderAction} icon={<Clapperboard className={iconClass} />} />
@@ -138,6 +144,12 @@ export function PostCommandMenu({
             <Info className={iconClass} />
             {uiText('details_45989de')}
           </DropdownMenuItem>
+          {onShowHistory && (
+            <DropdownMenuItem onSelect={onShowHistory}>
+              <FileClock className={iconClass} />
+              {uiText('postHistory')}
+            </DropdownMenuItem>
+          )}
         </DropdownMenuGroup>
 
         <DropdownMenuSeparator />
@@ -162,7 +174,7 @@ export function PostCommandMenu({
         {onMoveBackToDraft && (
           <DropdownMenuItem onSelect={onMoveBackToDraft}>
             <Undo2 className={iconClass} />
-            {uiText('move_back_to_draft_00ade9c')}
+            {moveBackLabel ?? uiText('move_back_to_draft_00ade9c')}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive">

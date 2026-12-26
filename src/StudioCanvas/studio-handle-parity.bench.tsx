@@ -28,7 +28,7 @@ import {
   variationIndexFromHandle,
 } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render } from '@/components/library/__tests__/renderWithCreativeI18n';
 import { ReactFlowProvider } from '@xyflow/react';
 import React from 'react';
 import { ToastProvider } from '@/components/ui/ToastProvider';

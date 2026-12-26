@@ -8,25 +8,26 @@ import {
   PLATFORM_EXPORT_PRESETS,
   type PlatformExportPresetId,
   TEXT_TEMPLATES,
+  type VideoEditorOpOutput,
   type VideoEditorPoolAsset,
 } from '@continuum/contracts';
+import { useTranslations as useUiTranslations } from 'next-intl';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
+  ArrowDownToLine,
   ArrowLeft,
   AudioLines,
   Captions,
   ChevronDown,
   Clapperboard,
   Command as CommandIcon,
-  Download,
   Music,
   Redo2,
   Sparkles,
   Undo2,
-  Waves,
-} from 'lucide-react';
-import { useTranslations as useUiTranslations } from 'next-intl';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+  WavesHorizontal,
+} from '@/components/icons';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -39,7 +40,6 @@ import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/components/ui/ToastProvider';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { EditorAgentPanel } from '@/components/video-studio/agent/EditorAgentPanel';
 import { BriefDialog, type BriefSeed } from '@/components/video-studio/brief/BriefDialog';
 import {
   briefOffered,
@@ -61,6 +61,8 @@ import {
   TRANSITION_LABELS,
   type TransitionInput,
 } from '@/components/video-studio/motion/TransitionSeam';
+import { MulticamPanel } from '@/components/video-studio/multicam/MulticamPanel';
+import { ReducedPreviewNotice } from '@/components/video-studio/ReducedPreviewNotice';
 import { GraphPoolPanel } from '@/components/video-studio/sources/GraphPoolPanel';
 import { QuickStartPanel } from '@/components/video-studio/sources/QuickStartPanel';
 import {
@@ -72,14 +74,16 @@ import { runVideoEditorOp } from '@/lib/api/videoEditorOps.client';
 import { cn } from '@/lib/utils';
 import { useStudioMetadata } from '@/StudioCanvas/hooks/useStudioMetadata';
 import type { TimelineInputSource } from '../../../types';
-import { orderedVideoClips } from '../editorProjectV2AssemblyModel';
+import { orderedVideoClips, precomposeClipsOperation } from '../editorProjectV2AssemblyModel';
 import { probeAudioDuration, probeVideoDuration } from '../mediaProbe';
 import { libraryVersionKey, useExactPreviewUrls } from '../useClipPreviewUrls';
 import {
+  editorDialogIsOpen,
   TIMELINE_SHORTCUT_KEYS,
   type TimelineShortcut,
   useTimelineKeymap,
 } from '../useTimelineKeymap';
+import { AudioMixer } from './AudioMixer';
 import { CommandPalette, type PaletteAction } from './CommandPalette';
 import { EditStage } from './EditStage';
 import { EditTimeline, type TimelineDrop } from './EditTimeline';
@@ -94,19 +98,23 @@ import {
   canvasStartingCut,
   deleteClipsEdit,
   duplicateClipsEdit,
+  type EditBuild,
   findClip,
   type LaneKind,
   laneKindForAsset,
+  mainHasGap,
   mainVideoTrack,
   pasteClipsEdit,
   placeAssetEdit,
   removeTrackEdit,
   replaceClipEdit,
   splitEdit,
+  type TimelineEdit,
   trackStateEdit,
   trimToPlayheadEdit,
 } from './timelineEdits';
 import type { EditorProjectController } from './useEditorProject';
+import { useTimelineMode } from './useTimelineMode';
 import { WorkspaceInspector } from './WorkspaceInspector';
 
 // Stable: the preview-URL hook re-runs whenever its pool changes identity.
@@ -116,7 +124,11 @@ const NO_POOL: TimelineInputSource[] = [];
 const Inspector = memo(WorkspaceInspector);
 const Media = memo(MediaPanel);
 const Palette = memo(CommandPalette);
-const AgentPanel = memo(EditorAgentPanel);
+const AgentPanel = lazy(async () => ({
+  default: memo(
+    (await import('@/components/video-studio/agent/EditorAgentPanel')).EditorAgentPanel,
+  ),
+}));
 const GraphPanel = memo(GraphPoolPanel);
 const GeneratePanel = memo(QuickStartPanel);
 const TextShelf = memo(TextTemplateShelf);
@@ -130,12 +142,6 @@ const acceptsDrag = (event: React.DragEvent) =>
 
 /** ⌘C copies clips only when clips are selected and no text is — text copy stays native. */
 const hasTextSelection = () => (window.getSelection()?.toString() ?? '').length > 0;
-
-/** Any open dialog — ⌘K, Export, a Library picker — outranks the Brief offering itself. */
-const aDialogIsOpen = () =>
-  document.querySelector(
-    '[data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"]',
-  ) !== null;
 
 /**
  * Edit mode: CapCut's layout over the durable project. Media | Graph | Generate on the
@@ -151,7 +157,10 @@ export function EditWorkspace({
   brandId,
   origin,
   productionAvailable,
+  inPane = false,
   onOpenProduction,
+  onClose,
+  onUseOutput,
 }: {
   controller: EditorProjectController & {
     project: NonNullable<EditorProjectController['project']>;
@@ -159,7 +168,10 @@ export function EditWorkspace({
   brandId: string;
   origin: 'canvas' | 'library';
   productionAvailable: boolean;
+  inPane?: boolean;
   onOpenProduction: () => void;
+  onClose?: () => void;
+  onUseOutput?: (status: VideoEditorOpOutput<'export_status'>) => Promise<void>;
 }) {
   const registryText = useStudioMetadata();
 
@@ -169,6 +181,7 @@ export function EditWorkspace({
   const { show } = useToast();
   const [store] = useState(createPlayheadStore);
   const settledSec = useSettledPlayhead(store);
+  const [mode, setMode] = useTimelineMode();
   const [selection, setSelection] = useState<string[]>([]);
   const [leftTab, setLeftTab] = useState('media');
   const [rightTab, setRightTab] = useState('inspector');
@@ -215,7 +228,7 @@ export function EditWorkspace({
     if (!assetId || !placesAsset(project, assetId)) return;
     offerFor.current = null;
     if (project.brief || briefOffered(project.projectId)) return;
-    if (agentRunning.current || aDialogIsOpen()) return;
+    if (agentRunning.current || editorDialogIsOpen()) return;
     rememberBriefOffered(project.projectId);
     openBrief();
   }, [openBrief, project]);
@@ -264,27 +277,43 @@ export function EditWorkspace({
   );
   const previewUrlFor = useCallback((clipId: string) => urls.get(clipId), [urls]);
 
-  // A file that had to upload first is placed here, on the project as it stands then.
+  // Placed here rather than by a server op: a file that had to upload first, on the project as
+  // it stands then, and anything `add_clip` would pack against its neighbours.
   const placeImported = useCallback(
-    (asset: VideoEditorPoolAsset, at?: { atSec?: number; trackId?: string; newTrack?: boolean }) =>
-      apply((current) => {
+    (
+      asset: VideoEditorPoolAsset,
+      at?: { atSec?: number; trackId?: string; newTrack?: boolean },
+      onPlaced?: (edit: TimelineEdit) => void,
+    ) => {
+      const build = (current: EditorProjectV2): TimelineEdit | null => {
         if (placesFirstFootage(current, asset)) offerFor.current = asset.assetId;
         const atSec = at?.atSec ?? store.getSec();
-        if (!at?.newTrack) return placeAssetEdit(current, asset, { atSec, trackId: at?.trackId });
+        if (!at?.newTrack) {
+          return placeAssetEdit(current, asset, { atSec, trackId: at?.trackId }, mode);
+        }
         const add = addTrackDraft(current, laneKindForAsset(asset));
         if (add.commandType !== 'add_track') return null;
         const placed = placeAssetEdit(
           { ...current, tracks: [...current.tracks, add.track] },
           asset,
           { atSec, trackId: add.track.id },
+          mode,
         );
         return { label: placed.label, forward: [add, ...placed.forward] };
-      }),
-    [apply, store],
+      };
+      return apply((current) => {
+        const edit = build(current);
+        if (edit) onPlaced?.(edit);
+        return edit;
+      });
+    },
+    [apply, mode, store],
   );
 
   // An asset already in the Library (the Media tab, the Graph pool, a drag) is placed by
   // the same `add_clip` op the agent and MCP use. One at a time: a multi-pick lands in order.
+  // That op packs the main track, so authored times (free mode, or a gap already there) are
+  // placed from here instead.
   const placements = useRef<Promise<void>>(Promise.resolve());
   const addAsset = useCallback(
     (
@@ -294,13 +323,40 @@ export function EditWorkspace({
       const place = async () => {
         const current = projectRef.current;
         const lane = current.tracks.find((track) => track.id === at?.trackId);
+        const kind = laneKindForAsset(asset);
+        const onMain =
+          kind === 'video' &&
+          !at?.newTrack &&
+          (lane?.kind !== 'video' || lane.id === mainVideoTrack(current)?.id);
+        if (mode === 'free' || (onMain && mainHasGap(current))) {
+          // An unpinned version cannot export, and a guessed length would be a wrong cut.
+          const pinned = Boolean(asset.versionId && (asset.durationSec || asset.kind === 'image'));
+          if (pinned) {
+            let placedId: string | undefined;
+            const landed = await placeImported(asset, at, (edit) => {
+              const upsert = edit.forward.find((draft) => draft.commandType === 'upsert_clip');
+              placedId = upsert?.clip.id;
+            });
+            if (landed && placedId) setSelection([placedId]);
+            else if (offerFor.current === asset.assetId) offerFor.current = null;
+            return;
+          }
+          if (onMain) {
+            show({
+              title: translateUi('could_not_add_value0_1e1a11d7', { value0: String(asset.title) }),
+              description: translateUi('this_video_has_no_saved_version_or__639af8cc'),
+              variant: 'error',
+            });
+            return;
+          }
+        }
         if (placesFirstFootage(current, asset)) offerFor.current = asset.assetId;
         try {
           const output = await runOp('add_clip', {
             assetId: asset.assetId,
             ...(asset.versionId ? { versionId: asset.versionId } : {}),
             atSec: Math.max(0, at?.atSec ?? store.getSec()),
-            ...(lane && lane.kind === laneKindForAsset(asset) ? { trackId: lane.id } : {}),
+            ...(lane && lane.kind === kind ? { trackId: lane.id } : {}),
             ...(at?.newTrack ? { newTrack: true } : {}),
           });
           setSelection([output.clipId]);
@@ -317,30 +373,44 @@ export function EditWorkspace({
       placements.current = next;
       return next;
     },
-    [runOp, show, store, translateUi],
+    [mode, placeImported, runOp, show, store, translateUi],
   );
 
   // The canvas node already counts what is wired into it ("4 inputs · 4 clips"), but those
   // clips sat only in the Graph tab, so an edit opened from the canvas read as empty and
   // people re-uploaded them (Airtable #405). An empty edit starts from them, once per open.
-  // ponytail: two tabs opening the same empty edit at once both lay them down; undo fixes it.
   const seededFromCanvas = useRef(false);
+  const workspaceOpen = useRef(false);
+  useEffect(() => {
+    workspaceOpen.current = true;
+    return () => {
+      workspaceOpen.current = false;
+    };
+  }, []);
   useEffect(() => {
     if (origin !== 'canvas' || seededFromCanvas.current) return;
     seededFromCanvas.current = true;
+    const initial = projectRef.current;
+    if (initial.production.shots.length || initial.tracks.some((track) => track.clips.length)) {
+      return;
+    }
     void (async () => {
       const { assets } = await runOp('get_pool', {});
-      for (const clip of canvasStartingCut(projectRef.current, assets)) {
-        await runOp('add_clip', clip);
-      }
-    })().catch((error) =>
+      if (!workspaceOpen.current) return;
+      await apply((current) =>
+        workspaceOpen.current && current.projectId === initial.projectId
+          ? canvasStartingCut(current, assets)
+          : null,
+      );
+    })().catch((error) => {
+      if (!workspaceOpen.current) return;
       show({
         title: translateUi('could_not_add_the_clips_wired_on_th_51bd513b'),
         description: errorText(error),
         variant: 'error',
-      }),
-    );
-  }, [origin, runOp, show, translateUi]);
+      });
+    });
+  }, [apply, origin, runOp, show, translateUi]);
 
   const importFiles = useCallback(
     (files: readonly File[], at?: { atSec: number; trackId?: string }) => {
@@ -485,9 +555,9 @@ export function EditWorkspace({
   const deleteClips = useCallback(
     (ids: readonly string[], ripple: boolean) => {
       setSelection([]);
-      void apply((current) => deleteClipsEdit(current, ids, ripple));
+      void apply((current) => deleteClipsEdit(current, ids, ripple, mode));
     },
-    [apply],
+    [apply, mode],
   );
 
   // Every action reads the playhead and selection when it runs, so none of these closures
@@ -505,11 +575,11 @@ export function EditWorkspace({
         void apply((current) => splitEdit(current, selectionRef.current, store.getSec())),
       trimStartToPlayhead: () =>
         void apply((current) =>
-          trimToPlayheadEdit(current, selectionRef.current, 'start', store.getSec()),
+          trimToPlayheadEdit(current, selectionRef.current, 'start', store.getSec(), mode),
         ),
       trimEndToPlayhead: () =>
         void apply((current) =>
-          trimToPlayheadEdit(current, selectionRef.current, 'end', store.getSec()),
+          trimToPlayheadEdit(current, selectionRef.current, 'end', store.getSec(), mode),
         ),
       rippleDelete: () => deleteClips(selectionRef.current, true),
       undo: () => void undo(),
@@ -522,20 +592,32 @@ export function EditWorkspace({
         return undefined;
       },
       paste: () =>
-        void apply((current) => pasteClipsEdit(current, clipboard.current, store.getSec())),
-      duplicate: () => void apply((current) => duplicateClipsEdit(current, selectionRef.current)),
+        void apply((current) =>
+          pasteClipsEdit(current, clipboard.current, store.getSec(), 'Paste', mode),
+        ),
+      duplicate: () =>
+        void apply((current) => duplicateClipsEdit(current, selectionRef.current, mode)),
       palette: () => setPaletteOpen(true),
       marker: () => void apply((current) => addMarkerEdit(current, store.getSec())),
       deselect: () => setSelection([]),
     }),
-    [apply, deleteClips, redo, store, undo],
+    [apply, deleteClips, mode, redo, store, undo],
+  );
+  // Backspace does what the mode's plain delete does; the Ripple delete button always ripples.
+  const keyHandlers = useMemo(
+    () => ({
+      ...shortcuts,
+      rippleDelete: () => deleteClips(selectionRef.current, mode === 'magnetic'),
+    }),
+    [deleteClips, mode, shortcuts],
   );
   useTimelineKeymap({
+    inPane,
     enabled: !paletteOpen && !exportOpen && !briefOpen,
     getPlayheadSec: store.getSec,
     totalSec: project.durationSec,
     onSeek: store.seek,
-    handlers: shortcuts,
+    handlers: keyHandlers,
   });
   const onShortcut = useCallback(
     (shortcut: TimelineShortcut) => void shortcuts[shortcut]?.(),
@@ -557,7 +639,7 @@ export function EditWorkspace({
         );
       },
       duplicate: (clipId: string) =>
-        void apply((current) => duplicateClipsEdit(current, targetsFor(clipId))),
+        void apply((current) => duplicateClipsEdit(current, targetsFor(clipId), mode)),
       toggleClipAudio: (clipId: string) =>
         void apply((current) => {
           const clip = findClip(current, clipId)?.clip;
@@ -585,6 +667,7 @@ export function EditWorkspace({
     cutPauses,
     deleteClips,
     detectBeats,
+    mode,
     runOp,
     runQuiet,
     store,
@@ -602,13 +685,21 @@ export function EditWorkspace({
     [apply],
   );
   const onRemoveTrack = useCallback(
-    (track: EditorTrack) => void apply(removeTrackEdit(track)),
+    (track: EditorTrack) =>
+      void apply((current) => {
+        const latest = current.tracks.find((candidate) => candidate.id === track.id);
+        return latest ? removeTrackEdit(latest) : null;
+      }),
     [apply],
   );
   const onDetectBeats = useCallback(() => void detectBeats(), [detectBeats]);
   const onAddMarker = useCallback(() => void shortcuts.marker?.(), [shortcuts]);
   const onDeselect = useCallback(() => setSelection([]), []);
-  const onEdit = apply;
+  const onEdit = useCallback(
+    (build: EditBuild) =>
+      void apply((current) => (typeof build === 'function' ? build(current, mode) : build)),
+    [apply, mode],
+  );
 
   const refreshProject = useCallback(async () => {
     await refresh();
@@ -683,9 +774,11 @@ export function EditWorkspace({
   const hasSelection = selection.length > 0;
   const selectedId = selection.length === 1 ? selection[0] : undefined;
   const selectedClip = selectedId ? findClip(project, selectedId)?.clip : undefined;
-  const transitionsFromSelected = orderedVideoClips(mainVideoTrack(project))
-    .slice(0, -1)
-    .some((clip) => clip.id === selectedId);
+  const transitionsFromSelected =
+    !mainHasGap(project) &&
+    orderedVideoClips(mainVideoTrack(project))
+      .slice(0, -1)
+      .some((clip) => clip.id === selectedId);
   const paletteGroups = useMemo((): Array<{ heading: string; actions: PaletteAction[] }> => {
     const key = TIMELINE_SHORTCUT_KEYS;
     const run = (shortcut: TimelineShortcut) => () => void shortcuts[shortcut]?.();
@@ -720,10 +813,21 @@ export function EditWorkspace({
           {
             id: 'ripple',
             label: translateUi('ripple_delete_selection_8af78f4f'),
-            shortcut: key.rippleDelete,
+            shortcut: mode === 'magnetic' ? key.rippleDelete : undefined,
             disabled: !hasSelection,
             run: run('rippleDelete'),
           },
+          ...(mode === 'free'
+            ? [
+                {
+                  id: 'lift',
+                  label: translateUi('delete_leave_gap_51283952'),
+                  shortcut: key.rippleDelete,
+                  disabled: !hasSelection,
+                  run: () => deleteClips(selectionRef.current, false),
+                },
+              ]
+            : []),
           {
             id: 'copy',
             label: translateUi('copy_selection_63a5c4dc'),
@@ -832,11 +936,15 @@ export function EditWorkspace({
             disabled: !canExport,
             run: () => setExportOpen(true),
           },
-          {
-            id: 'agent',
-            label: translateUi('ask_the_agent_1805e2f1'),
-            run: () => setRightTab('agent'),
-          },
+          ...(inPane
+            ? []
+            : [
+                {
+                  id: 'agent',
+                  label: translateUi('ask_the_agent_1805e2f1'),
+                  run: () => setRightTab('agent'),
+                },
+              ]),
           {
             id: 'generate',
             label: translateUi('generate_media_279349a3'),
@@ -862,8 +970,11 @@ export function EditWorkspace({
     clipActions,
     cutOnBeat,
     cutPauses,
+    deleteClips,
     detectBeats,
     hasSelection,
+    inPane,
+    mode,
     onAddTrack,
     onOpenProduction,
     onPlaceTemplate,
@@ -940,13 +1051,25 @@ export function EditWorkspace({
           className="h-7 gap-1 text-xs"
           onClick={() => void detectBeats()}
         >
-          <Waves className="size-3.5" /> {translateUi('beats_b886ee35')}
+          <WavesHorizontal className="size-3.5" /> {translateUi('beats_b886ee35')}
         </Button>
       </div>
     ),
     [autoCaptions, cutOnBeat, cutPauses, detectBeats, quickOp, runOp, store, translateUi],
   );
 
+  const inspector = (
+    <Inspector
+      project={project}
+      clipId={selectedId}
+      previewUrl={selectedId ? urls.get(selectedId) : undefined}
+      sourceDurationSec={selectedId ? sourceDurationFor(selectedId) : undefined}
+      onEdit={onEdit}
+      runOp={runOp}
+      store={store}
+      onDeselect={onDeselect}
+    />
+  );
   const key = TIMELINE_SHORTCUT_KEYS;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: drop anywhere to import; the Media tab's Import button is the keyboard path.
@@ -966,14 +1089,26 @@ export function EditWorkspace({
         importFiles([...event.dataTransfer.files]);
       }}
     >
-      <header className="flex shrink-0 items-center gap-2 border-b border-border/60 px-3 py-2">
-        <Link
-          href={origin === 'library' ? '/library' : '/ai-studio'}
-          className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-8')}
-          aria-label={translateUi('backToOrigin', { origin })}
-        >
-          <ArrowLeft className="size-4" />
-        </Link>
+      <header className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-border/60 px-3 py-2">
+        {onClose ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            onClick={onClose}
+            aria-label={translateUi('backToOrigin', { origin })}
+          >
+            <ArrowLeft className="size-4" />
+          </Button>
+        ) : (
+          <Link
+            href={origin === 'library' ? '/library' : '/ai-studio'}
+            className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-8')}
+            aria-label={translateUi('backToOrigin', { origin })}
+          >
+            <ArrowLeft className="size-4" />
+          </Link>
+        )}
         <div className="min-w-0">
           <h1 className="truncate text-sm font-semibold tracking-tight">{project.title}</h1>
           <p className="text-2xs text-muted-foreground" data-testid="project-revision">
@@ -1102,6 +1237,30 @@ export function EditWorkspace({
               <span className="ml-1 text-muted-foreground">{key.palette}</span>
             </TooltipContent>
           </Tooltip>
+          {selection.length > 0 &&
+            selection.length <= 32 &&
+            selection.every((id) => {
+              const ref = findClip(project, id);
+              return (
+                ref &&
+                !ref.track.locked &&
+                !ref.clip.locked &&
+                ref.clip.kind !== 'nested_sequence' &&
+                ref.clip.kind !== 'effect' &&
+                (ref.clip.kind !== 'caption' || project.exportSettings.captionMode === 'burn_in')
+              );
+            }) && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  onEdit((current) => precomposeClipsOperation(current, { clipIds: selection }))
+                }
+              >
+                {translateUi('precompose_e338d3be')}
+              </Button>
+            )}
+          <ReducedPreviewNotice />
           {blockers.length > 0 ? (
             <span
               className="max-w-56 truncate text-2xs text-muted-foreground"
@@ -1117,7 +1276,7 @@ export function EditWorkspace({
             disabled={!canExport}
             onClick={() => setExportOpen(true)}
           >
-            <Download className="size-3.5" /> {translateUi('export_36648955')}
+            <ArrowDownToLine className="size-3.5" /> {translateUi('export_36648955')}
           </Button>
         </div>
       </header>
@@ -1131,10 +1290,16 @@ export function EditWorkspace({
                 onValueChange={(value) => setLeftTab(String(value))}
                 className="flex h-full min-h-0 flex-col"
               >
-                <TabsList className="mx-2 mt-2 shrink-0">
+                <TabsList className="mx-2 mt-2 w-auto shrink-0 justify-start overflow-x-auto">
                   <TabsTrigger value="media">{translateUi('media_d357175c')}</TabsTrigger>
                   <TabsTrigger value="text">{translateUi('text_71988c4d')}</TabsTrigger>
-                  <TabsTrigger value="graph">{translateUi('graph_32ab018f')}</TabsTrigger>
+                  <TabsTrigger value="multicam">{translateUi('cameraTab')}</TabsTrigger>
+                  <TabsTrigger value="mix">{translateUi('mixerTab')}</TabsTrigger>
+                  <TabsTrigger value="graph">
+                    {origin === 'canvas'
+                      ? translateUi('canvas_3824a9f4')
+                      : translateUi('graph_32ab018f')}
+                  </TabsTrigger>
                   <TabsTrigger value="generate">{translateUi('generate_49e49bb4')}</TabsTrigger>
                 </TabsList>
                 {/* Kept mounted: a recording in progress lives here and survives a tab switch. */}
@@ -1153,6 +1318,12 @@ export function EditWorkspace({
                     aspect={project.canvas.width / project.canvas.height}
                     onPlace={onPlaceTemplate}
                   />
+                </TabsContent>
+                <TabsContent value="multicam" className="min-h-0 flex-1 overflow-y-auto">
+                  <MulticamPanel project={project} urls={urls} store={store} onEdit={onEdit} />
+                </TabsContent>
+                <TabsContent value="mix" className="min-h-0 flex-1 overflow-y-auto">
+                  <AudioMixer project={project} store={store} onEdit={onEdit} />
                 </TabsContent>
                 <TabsContent value="graph" className="min-h-0 flex-1 overflow-y-auto">
                   <GraphPanel studio={studio} />
@@ -1174,31 +1345,28 @@ export function EditWorkspace({
             </ResizablePanel>
             <ResizableHandle />
             <ResizablePanel id="studio-right" defaultSize="26%" minSize="16%" className="min-w-0">
-              <Tabs
-                value={rightTab}
-                onValueChange={(value) => setRightTab(String(value))}
-                className="flex h-full min-h-0 flex-col"
-              >
-                <TabsList className="mx-2 mt-2 shrink-0">
-                  <TabsTrigger value="inspector">{translateUi('inspector_da188e3b')}</TabsTrigger>
-                  <TabsTrigger value="agent">{translateUi('agent_11b39c93')}</TabsTrigger>
-                </TabsList>
-                <TabsContent value="inspector" className="min-h-0 flex-1 p-2">
-                  <Inspector
-                    project={project}
-                    clipId={selectedId}
-                    previewUrl={selectedId ? urls.get(selectedId) : undefined}
-                    sourceDurationSec={selectedId ? sourceDurationFor(selectedId) : undefined}
-                    onEdit={onEdit}
-                    runOp={runOp}
-                    store={store}
-                    onDeselect={onDeselect}
-                  />
-                </TabsContent>
-                <TabsContent value="agent" className="min-h-0 flex-1">
-                  <AgentPanel studio={studio} onRunningChange={onAgentRunning} />
-                </TabsContent>
-              </Tabs>
+              {inPane ? (
+                <div className="h-full min-h-0 p-2">{inspector}</div>
+              ) : (
+                <Tabs
+                  value={rightTab}
+                  onValueChange={(value) => setRightTab(String(value))}
+                  className="flex h-full min-h-0 flex-col"
+                >
+                  <TabsList className="mx-2 mt-2 shrink-0">
+                    <TabsTrigger value="inspector">{translateUi('inspector_da188e3b')}</TabsTrigger>
+                    <TabsTrigger value="agent">{translateUi('agent_11b39c93')}</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="inspector" className="min-h-0 flex-1 p-2">
+                    {inspector}
+                  </TabsContent>
+                  <TabsContent value="agent" className="min-h-0 flex-1">
+                    <Suspense fallback={<Spinner className="size-4" />}>
+                      <AgentPanel studio={studio} onRunningChange={onAgentRunning} />
+                    </Suspense>
+                  </TabsContent>
+                </Tabs>
+              )}
             </ResizablePanel>
           </ResizablePanelGroup>
         </ResizablePanel>
@@ -1206,6 +1374,8 @@ export function EditWorkspace({
         <ResizablePanel id="studio-timeline" defaultSize="38%" minSize="20%">
           <EditTimeline
             project={project}
+            mode={mode}
+            onModeChange={setMode}
             store={store}
             selection={selection}
             onSelectionChange={setSelection}
@@ -1226,7 +1396,12 @@ export function EditWorkspace({
         </ResizablePanel>
       </ResizablePanelGroup>
 
-      <ExportDialog studio={studio} open={exportOpen} onOpenChange={setExportOpen} />
+      <ExportDialog
+        studio={studio}
+        onUseOutput={onUseOutput}
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+      />
       <BriefDialog
         studio={studio}
         open={briefOpen}

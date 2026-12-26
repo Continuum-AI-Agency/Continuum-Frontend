@@ -96,7 +96,7 @@ describe('DraftHoverCardContent', () => {
     render(<DraftHoverCardContent draft={baseDraft()} />);
 
     const preview = screen.getByTestId('planner-draft-hover-preview');
-    expect(preview.className).toContain('w-[208px]');
+    expect(preview.className).toContain('max-w-[calc(100vw-2rem)]');
     expect(preview.querySelectorAll('button')).toHaveLength(0);
     expect(screen.getByText('Draft')).toBeTruthy();
     expect(screen.getByText('Instagram')).toBeTruthy();
@@ -115,5 +115,49 @@ describe('DraftHoverCardContent', () => {
   it('falls back to "No caption yet" for an empty caption', () => {
     render(<DraftHoverCardContent draft={baseDraft({ captionPreview: '   ' })} />);
     expect(screen.getByText('No caption yet')).toBeTruthy();
+  });
+
+  // Delivery feedback stays with the draft wherever it is previewed, hover or keyboard focus.
+  it('shows why the last publish failed and what to do, without the platform message', () => {
+    render(
+      <DraftHoverCardContent
+        draft={baseDraft({
+          status: 'scheduled',
+          publishError: '(#200) Requires pages_manage_posts permission',
+        })}
+      />,
+    );
+    const failure = screen.getByTestId('planner-draft-hover-publish-failure');
+    expect(failure.textContent).toContain('Instagram permission missing');
+    expect(failure.textContent).toContain('Reconnect with Facebook and accept all permissions.');
+    expect(failure.textContent).not.toContain('pages_manage_posts');
+    // The hover card stays non-interactive: the fix shortcut lives in the preview.
+    expect(
+      screen.getByTestId('planner-draft-hover-preview').querySelectorAll('a, button'),
+    ).toHaveLength(0);
+  });
+
+  it('labels a published row with no provider post id as sent, not confirmed', () => {
+    render(
+      <DraftHoverCardContent draft={baseDraft({ status: 'published', platform_post_id: null })} />,
+    );
+    expect(screen.getByText('Sent, not confirmed')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Instagram has not confirmed the post yet. Do not publish it again; refresh the planner in a few minutes to see the result.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('Published')).toBeNull();
+  });
+
+  it('labels a published row with its provider post id as published', () => {
+    render(
+      <DraftHoverCardContent
+        draft={baseDraft({ status: 'published', platform_post_id: 'ig-1' })}
+      />,
+    );
+    expect(screen.getByText('Published')).toBeTruthy();
+    expect(screen.queryByText('Sent, not confirmed')).toBeNull();
+    expect(screen.queryByTestId('planner-draft-hover-publish-failure')).toBeNull();
   });
 });

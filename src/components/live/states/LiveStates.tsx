@@ -10,9 +10,9 @@
 // The words come from the `live_states_*` messages (en, es, pt-BR); a caller that knows better
 // (the reason a read failed, the fix that cures it) passes its own and the default is never read.
 
-import { CircleDashed, History, Lock, RotateCw, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { HTMLAttributes, ReactNode } from 'react';
+import { CircleDashed, Lock, RotateCcwClock, RotateCw, TriangleAlert } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -253,7 +253,7 @@ export function LiveStale({
       data-live-state="stale"
       role="status"
     >
-      <History aria-hidden="true" className="size-3.5" />
+      <RotateCcwClock aria-hidden="true" className="size-3.5" />
       <span>
         {refreshing
           ? t('live_states_stale_refreshing', { time: asOf })

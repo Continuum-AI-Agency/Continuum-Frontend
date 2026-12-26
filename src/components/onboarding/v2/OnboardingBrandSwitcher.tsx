@@ -1,9 +1,9 @@
 'use client';
 
-import { AlertTriangle, ChevronsUpDown, Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import React from 'react';
 import { BrandAvatar } from '@/components/brand/BrandAvatar';
+import { ChevronsUpDown, Spinner, TriangleAlert } from '@/components/icons';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import {
   DropdownMenu,
@@ -14,6 +14,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useSwitchBrand } from '@/hooks/useSwitchBrand';
 import { getBrandMenuItemLabel } from '@/lib/brands/brand-switcher-utils';
+import { useBrandLogos } from '@/lib/brands/useBrandLogos.client';
 import { cn } from '@/lib/utils';
 
 /**
@@ -27,11 +28,12 @@ export function OnboardingBrandSwitcher({ currentBrandName }: { currentBrandName
     useActiveBrandContext();
   const switchBrand = useSwitchBrand();
   const [menuOpen, setMenuOpen] = React.useState(false);
+  const listedBrands = useBrandLogos(brandSummaries, menuOpen);
 
   // Shown whenever there is another brand to go to — the one being onboarded need not be listed.
   if (!brandSummaries.some((b) => b.id !== activeBrandId)) return null;
 
-  const activeBrand = brandSummaries.find((b) => b.id === activeBrandId);
+  const activeBrand = listedBrands.find((b) => b.id === activeBrandId);
   const activeBrandLabel = activeBrand
     ? getBrandMenuItemLabel(activeBrand)
     : currentBrandName?.trim() || tUi('m_26a9920e43');
@@ -46,7 +48,7 @@ export function OnboardingBrandSwitcher({ currentBrandName }: { currentBrandName
             className="flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-white px-3 py-1.5 text-sm font-medium text-[var(--sidebar-foreground)] shadow-sm transition-colors hover:bg-[color-mix(in_srgb,var(--ring)_8%,transparent)] disabled:opacity-60 dark:bg-card"
           >
             {isSwitching ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              <Spinner className="h-3.5 w-3.5 animate-spin" aria-hidden />
             ) : activeBrand ? (
               <BrandAvatar
                 name={activeBrandLabel}
@@ -77,7 +79,7 @@ export function OnboardingBrandSwitcher({ currentBrandName }: { currentBrandName
         </div>
 
         <ScrollArea className="max-h-[200px]">
-          {brandSummaries.map((brand) => {
+          {listedBrands.map((brand) => {
             const isActiveRow = brand.id === activeBrandId;
             const isRowSwitching = switchingToBrandId === brand.id;
             const label = getBrandMenuItemLabel(brand);
@@ -104,13 +106,13 @@ export function OnboardingBrandSwitcher({ currentBrandName }: { currentBrandName
                 </div>
                 <div className="flex items-center gap-1.5">
                   {!brand.completed && (
-                    <AlertTriangle
+                    <TriangleAlert
                       className="h-3.5 w-3.5 shrink-0 text-warning"
                       aria-label={tUi('m_c1c74b0f83')}
                     />
                   )}
                   {isRowSwitching ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                    <Spinner className="h-3.5 w-3.5 animate-spin" aria-hidden />
                   ) : isActiveRow ? (
                     <span className="inline-flex h-2 w-2 rounded-full bg-primary" aria-hidden />
                   ) : null}

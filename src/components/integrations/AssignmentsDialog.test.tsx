@@ -226,7 +226,7 @@ describe('AssignmentsDialog', () => {
     expect(bobCheckbox.getAttribute('aria-checked')).toBe('true');
   });
 
-  describe('an Instagram account reached through two Meta logins (Naty Axesorios)', () => {
+  describe('an Instagram account reached through two Meta logins (Tienda Demo)', () => {
     const viaOldLogin: UserIntegrationAssetRow = {
       id: 'ig-old-login',
       integration_id: 'meta-login-old',

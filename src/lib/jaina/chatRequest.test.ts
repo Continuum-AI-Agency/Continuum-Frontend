@@ -5,10 +5,10 @@ import { jainaChatRequestSchema as frontendMirrorSchema } from './schemas';
 describe('buildJainaChatStreamRequest', () => {
   it('preserves Google platform identity for a single or mixed selection', () => {
     for (const accounts of [
-      [{ platform: 'google_ads' as const, accountId: '6619636193' }],
+      [{ platform: 'google_ads' as const, accountId: '7000001005' }],
       [
         { platform: 'meta' as const, accountId: 'act_1' },
-        { platform: 'google_ads' as const, accountId: '6619636193' },
+        { platform: 'google_ads' as const, accountId: '7000001005' },
       ],
     ]) {
       const request = buildJainaChatStreamRequest(
@@ -159,7 +159,7 @@ describe('buildJainaChatStreamRequest', () => {
       const request = buildJainaChatStreamRequest(
         {
           query: 'Which search terms bring leads?',
-          adAccountId: '6619636193',
+          adAccountId: '7000001005',
           brandId: 'b',
           platform,
         },
@@ -167,9 +167,9 @@ describe('buildJainaChatStreamRequest', () => {
       );
       expect(request.context.dataScope).toEqual({
         schemaVersion: 1,
-        accounts: [{ platform: expected, accountId: '6619636193' }],
+        accounts: [{ platform: expected, accountId: '7000001005' }],
       });
-      expect(request.context.adAccountIds).toEqual(['6619636193']);
+      expect(request.context.adAccountIds).toEqual(['7000001005']);
     }
 
     const meta = buildJainaChatStreamRequest(
@@ -191,7 +191,7 @@ describe('buildJainaChatStreamRequest', () => {
   it('lets explicit accounts keep their own platforms over the stated one', () => {
     const accounts = [
       { platform: 'meta' as const, accountId: 'act_1' },
-      { platform: 'google_ads' as const, accountId: '6619636193' },
+      { platform: 'google_ads' as const, accountId: '7000001005' },
     ];
     const request = buildJainaChatStreamRequest(
       { query: 'Compare', adAccountId: 'act_1', accounts, platform: 'tiktok_ads', brandId: 'b' },

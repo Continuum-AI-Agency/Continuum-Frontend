@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { creativeWinRateDimensionSchema } from '../creative-strategy/paid';
 import {
+  type AgentTarget,
   agentTargetSchema,
   automationRecipientsSchema,
   automationScheduleSchema,
@@ -935,7 +936,7 @@ const studioActionNodeSchema = z
     type: z.literal('action.ai_studio_generate'),
     config: z
       .object({
-        /** `brand_profiles.canvas_rooms.id` the output is attributed to; null = none. */
+        /** Required review room for Organic proposals. Optional attribution for standalone generation. */
         roomId: z.string().min(1).nullable().default(null),
         generator: automationAiStudioGeneratorSchema.optional(),
         instructions: z.string().min(1).max(20_000),
@@ -1135,6 +1136,29 @@ export const automationWorkflowDefinitionSchema = z
   .strict();
 export type AutomationWorkflowDefinition = z.infer<typeof automationWorkflowDefinitionSchema>;
 
+// The owning automation may have no agent node. Mixed workflows also need review,
+// even when a branch routes around the Organic step on this particular run.
+export function requiresOrganicCanvasReview(
+  owner: AgentTarget | undefined,
+  nodes: readonly AutomationWorkflowNode[],
+): boolean {
+  return (
+    owner === 'organic' ||
+    nodes.some(
+      (node) =>
+        !node.disabled &&
+        (node.type === 'action.organic_publish' ||
+          node.type === 'action.planner_upsert' ||
+          (node.type === 'agent' &&
+            (node.config.agent === 'organic' ||
+              node.config.policy.capabilities.some((c) => c.startsWith('organic.')))) ||
+          (node.type === 'source' &&
+            (node.config.source === 'organic_analytics' || node.config.source === 'planner')) ||
+          (node.type === 'mcp.read' && node.config.toolName.startsWith('organic_'))),
+    )
+  );
+}
+
 export const automationValidationIssueSchema = z
   .object({
     severity: z.enum(['error', 'warning']),
@@ -1270,6 +1294,11 @@ export const automationActionReceiptSchema = z
     status: z.enum(['completed', 'failed']),
     summary: z.string().min(1).max(2_000),
     externalId: z.string().nullable().optional(),
+    /** Exact saved review destination. Never infer it from the current draft of an automation. */
+    organicReview: z
+      .object({ roomId: z.string().uuid(), sessionId: z.string().min(1).max(200) })
+      .strict()
+      .optional(),
   })
   .strict();
 export type AutomationActionReceipt = z.infer<typeof automationActionReceiptSchema>;

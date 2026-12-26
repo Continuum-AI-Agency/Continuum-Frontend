@@ -32,21 +32,21 @@ import { createBenchRecorder } from './support/benchRecorder';
 import { loadProdSupabaseEnv } from './support/prodEnv';
 
 const BENCH = 'optimizer:suggest:latency:bench';
-const MEMBER_EMAIL = process.env.SUGGEST_BENCH_EMAIL ?? 'mercadotecniavivo@gmail.com';
+const MEMBER_EMAIL = process.env.SUGGEST_BENCH_EMAIL ?? (process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test');
 const COLD_READS = Number(process.env.SUGGEST_BENCH_COLD_READS ?? 2);
 
 // Two answers the wizard has to render: an account whose ad sets are all CBO (the deep
-// test's 13 s read) and Easy Fit's Meta account, which also reads its Google account.
+// test's 13 s read) and Marca Uno's Meta account, which also reads its Google account.
 const ACCOUNTS = [
   {
     label: 'agency (all CBO)',
-    brandId: '148583e0-5538-462b-8d3a-acd25b80344e',
-    accountId: 'act_1296885445611472',
+    brandId: (process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02'),
+    accountId: `act_${process.env.E2E_LIVE_META_ACCOUNT_A_ALT ?? '7000000000001008'}`,
   },
   {
-    label: 'Easy Fit (Meta + Google)',
-    brandId: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
-    accountId: 'act_521903353286118',
+    label: 'Marca Uno (Meta + Google)',
+    brandId: (process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01'),
+    accountId: `act_${process.env.E2E_LIVE_META_ACCOUNT_A ?? '700000000001009'}`,
   },
 ];
 

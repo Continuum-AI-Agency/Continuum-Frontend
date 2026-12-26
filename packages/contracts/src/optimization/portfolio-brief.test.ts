@@ -174,7 +174,7 @@ describe('portfolio brief', () => {
 });
 
 // ── The calm hero tells the truth ───────────────────────────────────────────
-// Two real production bodies (anonymized): Easy Fit's MENSAJES // TODOS — 40.53 per
+// Two real production bodies (anonymized): Marca Uno's MENSAJES // TODOS — 40.53 per
 // conversation against a 30 target on 899 conversations, confidence high — and Tours — 0
 // conversations and 12 of 12 ad sets held for a different goal. Both shipped the headline
 // "Nothing worth changing today — the portfolio is on its plan.", which contradicts the

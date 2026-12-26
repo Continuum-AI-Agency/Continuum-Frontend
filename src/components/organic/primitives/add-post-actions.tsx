@@ -1,5 +1,11 @@
-import { Clapperboard, GalleryHorizontalEnd, PencilLine, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import {
+  Clapperboard,
+  GalleryHorizontalEnd,
+  type IconComponent,
+  PencilLine,
+  Sparkles,
+} from '@/components/icons';
 
 import type { CreatePostOptions } from './planner-platforms';
 
@@ -12,7 +18,7 @@ import type { CreatePostOptions } from './planner-platforms';
 export type AddPostAction = {
   id: string;
   copy: 'manual_post' | 'manual_carousel' | 'manual_reel' | 'ai_one_shot';
-  Icon: typeof PencilLine;
+  Icon: IconComponent;
   options: Pick<CreatePostOptions, 'status' | 'mode' | 'format'>;
 };
 

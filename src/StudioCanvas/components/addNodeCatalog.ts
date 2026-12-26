@@ -4,10 +4,8 @@
 //
 // Two axes, in this order: the registry's CATEGORY (Text / Image / Video / Audio /
 // Document / Action) is the group, and inside a group the rows run provider by provider.
-// The provider rides on the row as its `tag`; `sectionLayout` additionally derives ONE
-// nesting level per category for the hover tree — provider submenus where a category
-// spans more than one provider, family submenus for the op catalog — while a
-// single-provider category stays flat and SEARCH stays a flat ranked list either way.
+// The provider rides on the row as its `tag`. The Add palette renders one flat, searchable
+// list grouped by category; there is no hover tree to derive.
 
 import {
   ACTION_DEFS,
@@ -19,6 +17,8 @@ import {
   getVideoGeneratorProvider,
   STUDIO_NODE_CATEGORY_ORDER,
   STUDIO_NODE_REGISTRY,
+  STUDIO_NODE_TASK,
+  STUDIO_TASKS,
   type StudioNodeCategory,
   type StudioNodeProvider,
   type StudioNodeType,
@@ -80,6 +80,11 @@ export const STUDIO_CANVAS_NODE_TYPES = [
   'batch',
   'element',
   'designRef',
+  'unsplashSearch',
+  'instagramPull',
+  'pipeline',
+  'direction',
+  'sequence',
 ] as const satisfies readonly StudioNodeType[];
 
 export type StudioCanvasNodeType = (typeof STUDIO_CANVAS_NODE_TYPES)[number];
@@ -93,15 +98,14 @@ export type StudioCanvasNodeType = (typeof STUDIO_CANVAS_NODE_TYPES)[number];
 export const LEGACY_VIDEO_ALIAS_NODE_TYPES = ['veoDirector', 'veoFast'] as const;
 
 /**
- * Mountable types the palette holds back on purpose. EMPTY today, and kept as the one
- * declared home for that state: `action` used to sit here because an op-less action node
- * is born with no `actionId`, and contracts gives it no handles and refuses every
- * connection. It graduated as one row PER OP (the way `videoGen` is one row per model) —
- * see `actionOpRows` below — so there is nothing left to hold back. A type that mounts
- * but must not be offered belongs here with the reason, never silently missing from
- * `plainRows`; `addNodeCatalog.test.ts` proves every entry still mounts.
+ * Mountable types the palette holds back on purpose, each with its reason. A type that
+ * mounts but must not be offered belongs here, never silently missing from `plainRows`;
+ * `addNodeCatalog.test.ts` proves every entry still mounts.
+ *
+ * `pipeline`: a pipeline node IS its pin (pipeline id, revision, typed ports). An empty one
+ * has no handles and nothing to run, so it is placed from Templates, pinned, never from here.
  */
-export const PENDING_PALETTE_NODE_TYPES = [] as const;
+export const PENDING_PALETTE_NODE_TYPES = ['pipeline'] as const;
 
 /** A category is a menu group. */
 export type AddNodeGroup = StudioNodeCategory;
@@ -117,11 +121,6 @@ export type AddNodeRow = {
   model?: VideoGeneratorModel;
   /** Set on `action` rows: the op the created node is born configured for. */
   actionId?: ActionId;
-  /**
-   * Set on `action` rows: the op registry's menu grouping inside the family (`Colour`,
-   * `Transform`, …), read from `ACTION_DEFS` — the third hover level derives from it.
-   */
-  group?: string;
   /**
    * Set on `action` rows: what the op operates on. Contracts gives five pairs of ops the
    * SAME label — Blur, Colour Grade, Filter, Crop to Ratio, Pad to Ratio all exist once
@@ -234,7 +233,6 @@ const actionOpRows = (): readonly PlacedRow[] => {
         tag: PROVIDER_LABELS[definition.provider],
         actionId: def.id,
         family: def.family,
-        group: def.group,
         category: definition.category,
         provider: definition.provider,
         ...(def.comingSoon ? { comingSoon: def.comingSoon } : {}),
@@ -270,162 +268,20 @@ const plainRows = (): readonly PlacedRow[] =>
 // (Planner Draft, Organic Publish, …) that share the Action group.
 const ALL_ROWS: readonly PlacedRow[] = [...videoModelRows(), ...plainRows(), ...actionOpRows()];
 
-/** The Action category's utility split: builders vs. ship-it handoffs. */
-export type ActionUtilityGroup = 'tools' | 'implementation';
-
-/** The third hover level: one op-registry group (`Colour`, `Time`, …) inside a family.
- *  Keyed `family:group` because families share group names (image Colour / video Colour). */
-export type AddNodeOpGroup = {
-  key: string;
-  label: string;
-  rows: readonly AddNodeRow[];
-};
-
-/** A nested hover submenu inside a category — a provider's, an op family's, or an
- *  Action utility group's rows. */
-export type AddNodeSubGroup = {
-  key: StudioNodeProvider | ActionModality | ActionUtilityGroup;
-  label: string;
-  rows: readonly AddNodeRow[];
-  /** Present when a family spans more than one op-registry group: the ops nest once
-   *  more, per group, and `rows` is empty. A single-group family (Text) stays flat. */
-  subGroups?: readonly AddNodeOpGroup[];
-};
-
-const UTILITY_GROUP_ORDER: readonly ActionUtilityGroup[] = ['tools', 'implementation'];
-
-const UTILITY_GROUP_LABELS: Record<ActionUtilityGroup, string> = {
-  tools: 'Tools',
-  implementation: 'Implementation',
-};
-
-/**
- * The Action utilities' split, an FE presentation decision: builders that shape media in
- * the flow vs. handoffs that ship the result somewhere (API Render delivers into the
- * brand library, so it files under implementation). A handoff type missing here fails
- * the exactly-once catalog test rather than silently vanishing from the hover tree.
- */
-const ACTION_UTILITY_GROUP: Partial<Record<StudioCanvasNodeType, ActionUtilityGroup>> = {
-  batch: 'tools',
-  router: 'tools',
-  export: 'tools',
-  frameExtract: 'tools',
-  plannerDraft: 'implementation',
-  organicPublish: 'implementation',
-  paidPublisher: 'implementation',
-  apiRender: 'implementation',
-};
-
-/**
- * How the hover tree renders one category: `direct` rows first, then one submenu per
- * sub-group. Every section row appears exactly once across the two. Search mode ignores
- * this entirely — the ranked list stays flat, the tag already names the provider.
- */
-export type AddNodeSectionLayout = {
-  direct: readonly AddNodeRow[];
-  subGroups: readonly AddNodeSubGroup[];
-};
-
-/** The op catalog's reading order: stills, clips, text — mirrors ACTION_FAMILY_LABELS. */
-const FAMILY_ORDER: readonly ActionModality[] = ['image', 'video', 'text'];
-
-type SectionEntry = { row: AddNodeRow; provider: StudioNodeProvider };
-
-/**
- * Family nesting wins over provider nesting: the op catalog is all-Continuum today, so
- * the two never coexist — if a second op host ever lands, decide the combined shape then.
- */
-const layoutFor = (entries: readonly SectionEntry[]): AddNodeSectionLayout => {
-  const ops = entries.filter((entry) => entry.row.family !== undefined);
-  if (ops.length > 0) {
-    // A family spanning more than one registry group nests its ops once more, per group,
-    // in the registry's reading order. The registry's own "two hover levels, never
-    // three (#260)" ruling is explicitly superseded by the 2026-08 product request for
-    // per-group nesting; the single-group Text family stays flat.
-    const familySub = (family: ActionModality): AddNodeSubGroup => {
-      const rows = ops.filter((entry) => entry.row.family === family).map((entry) => entry.row);
-      const groups = ACTION_GROUP_ORDER.filter((group) => rows.some((row) => row.group === group));
-      if (groups.length <= 1) {
-        return { key: family, label: ACTION_FAMILY_LABELS[family], rows };
-      }
-      return {
-        key: family,
-        label: ACTION_FAMILY_LABELS[family],
-        rows: [],
-        subGroups: groups.map((group) => ({
-          key: `${family}:${group.toLowerCase()}`,
-          label: group,
-          rows: rows.filter((row) => row.group === group),
-        })),
-      };
-    };
-    const utilities = entries.filter((entry) => entry.row.family === undefined);
-    return {
-      direct: [],
-      subGroups: [
-        ...UTILITY_GROUP_ORDER.map(
-          (group): AddNodeSubGroup => ({
-            key: group,
-            label: UTILITY_GROUP_LABELS[group],
-            rows: utilities
-              .filter((entry) => ACTION_UTILITY_GROUP[entry.row.type] === group)
-              .map((entry) => entry.row),
-          }),
-        ),
-        ...FAMILY_ORDER.map(familySub),
-      ].filter((sub) => sub.rows.length > 0 || (sub.subGroups?.length ?? 0) > 0),
-    };
-  }
-
-  const providers = new Set(entries.map((entry) => entry.provider));
-  if (providers.size > 1) {
-    return {
-      direct: [],
-      subGroups: PROVIDER_ORDER.filter((provider) => providers.has(provider)).map((provider) => ({
-        key: provider,
-        label: PROVIDER_LABELS[provider],
-        rows: entries.filter((entry) => entry.provider === provider).map((entry) => entry.row),
-      })),
-    };
-  }
-
-  return { direct: entries.map((entry) => entry.row), subGroups: [] };
-};
-
-const buildSection = (
-  category: AddNodeGroup,
-): { section: AddNodeGroupSection; layout: AddNodeSectionLayout } => {
-  const entries: SectionEntry[] = PROVIDER_ORDER.flatMap((provider) =>
+const buildSection = (category: AddNodeGroup): AddNodeGroupSection => ({
+  group: category,
+  label: CATEGORY_LABELS[category],
+  rows: PROVIDER_ORDER.flatMap((provider) =>
     ALL_ROWS.filter((row) => row.category === category && row.provider === provider).map(
-      ({ category: _category, provider: rowProvider, ...row }) => ({ row, provider: rowProvider }),
+      ({ category: _category, provider: _provider, ...row }) => row,
     ),
-  );
-  return {
-    section: {
-      group: category,
-      label: CATEGORY_LABELS[category],
-      rows: entries.map((entry) => entry.row),
-    },
-    layout: layoutFor(entries),
-  };
-};
-
-const BUILT_SECTIONS = STUDIO_NODE_CATEGORY_ORDER.map(buildSection).filter(
-  (built) => built.section.rows.length > 0,
-);
+  ),
+});
 
 /** Categories in the order contracts publishes them; an empty one is not rendered. */
-export const ADD_NODE_GROUPS: readonly AddNodeGroupSection[] = BUILT_SECTIONS.map(
-  (built) => built.section,
-);
-
-const SECTION_LAYOUTS = new Map<AddNodeGroup, AddNodeSectionLayout>(
-  BUILT_SECTIONS.map((built) => [built.section.group, built.layout]),
-);
-
-/** The hover tree's shape for one category. Same row objects the section carries. */
-export const sectionLayout = (section: AddNodeGroupSection): AddNodeSectionLayout =>
-  SECTION_LAYOUTS.get(section.group) ?? { direct: section.rows, subGroups: [] };
+export const ADD_NODE_GROUPS: readonly AddNodeGroupSection[] = STUDIO_NODE_CATEGORY_ORDER.map(
+  buildSection,
+).filter((section) => section.rows.length > 0);
 
 export const ADD_NODE_GROUP_ORDER: readonly AddNodeGroup[] = ADD_NODE_GROUPS.map(
   (section) => section.group,
@@ -453,3 +309,13 @@ export const addNodeSearchValue = (section: AddNodeGroupSection, row: AddNodeRow
 /** Stable per-row key — a videoGen row exists once per model, an action once per op. */
 export const addNodeRowKey = (row: AddNodeRow): string =>
   row.model ? `${row.type}-${row.model}` : row.actionId ? `${row.type}-${row.actionId}` : row.type;
+
+// Keep registry categories on the rows so legacy searches still match.
+export const creativeGroups = STUDIO_TASKS.map((task) => ({
+  task,
+  entries: ADD_NODE_GROUPS.flatMap((section) =>
+    section.rows
+      .filter((row) => STUDIO_NODE_TASK[row.type] === task)
+      .map((row) => ({ section, row })),
+  ),
+}));

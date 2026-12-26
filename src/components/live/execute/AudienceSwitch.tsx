@@ -5,8 +5,8 @@
 // every Live page, so its words are the app's messages (not Ejecutar's copy, which is the tab
 // body's chunk).
 
-import { Building2, UserRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { Building2, UserRound } from '@/components/icons';
 import type { Audience } from './model';
 import { EX_SEG, exSegButton } from './styles';
 

@@ -646,7 +646,7 @@ describe('checkout return', () => {
   });
 
   test('anything else is not a checkout return', () => {
-    expect(parseCheckoutReturn(params('section=billing'))).toBeNull();
+    expect(parseCheckoutReturn(params('need=studio'))).toBeNull();
     expect(parseCheckoutReturn(params('checkout=success'))).toBeNull();
     expect(parseCheckoutReturn(params('checkout=success&plan=enterprise'))).toBeNull();
     expect(parseCheckoutReturn(params('checkout=success&balance=-1'))).toBeNull();
@@ -655,10 +655,8 @@ describe('checkout return', () => {
 
 describe('withCheckoutSessionId', () => {
   test('appends the template unencoded, after any query', () => {
-    expect(
-      withCheckoutSessionId('https://app.test/settings?section=billing&checkout=success'),
-    ).toBe(
-      'https://app.test/settings?section=billing&checkout=success&session_id={CHECKOUT_SESSION_ID}',
+    expect(withCheckoutSessionId('https://app.test/settings/billing?checkout=success')).toBe(
+      'https://app.test/settings/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}',
     );
     expect(withCheckoutSessionId('https://app.test/x')).toBe(
       'https://app.test/x?session_id={CHECKOUT_SESSION_ID}',

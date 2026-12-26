@@ -1123,7 +1123,7 @@ test.describe('onboarding brand reveal — honesty', () => {
       await context.addCookies(storageState.cookies);
       const page = await context.newPage();
       const openReadinessTab = async () => {
-        await page.goto('/settings?section=brand-intelligence', { waitUntil: 'domcontentloaded' });
+        await page.goto('/settings/brand-intelligence', { waitUntil: 'domcontentloaded' });
         // A click on the server-rendered tab before hydration is silently dropped.
         const tab = page.getByRole('tab', { name: 'Readiness' });
         await expect(async () => {

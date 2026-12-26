@@ -74,7 +74,7 @@ test.afterAll(async () => {
 });
 
 async function openAgentPanel(page: Page) {
-  await page.goto('/organic?tab=agent', { waitUntil: 'domcontentloaded' });
+  await page.goto('/organic?panes=chat', { waitUntil: 'domcontentloaded' });
   await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Agent', exact: true }).click({ timeout: 60_000 });
   await expect(page.locator('[data-slot="message-scroller-viewport"]')).toBeVisible({
@@ -93,7 +93,7 @@ test('a prompt authored in Settings persists, and picking it types its text into
   const page = await context.newPage();
 
   // ── 1. author it in Settings ────────────────────────────────────────────────
-  await page.goto('/settings?section=prompts', { waitUntil: 'domcontentloaded' });
+  await page.goto('/settings/prompts', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('button', { name: 'New prompt' })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'New prompt' }).click();
 
@@ -125,7 +125,7 @@ test('a prompt authored in Settings persists, and picking it types its text into
   await page.getByRole('button', { name: 'Insert a saved prompt' }).click();
 
   const manageLink = page.getByRole('link', { name: 'Manage prompts' });
-  await expect(manageLink).toHaveAttribute('href', '/settings?section=prompts');
+  await expect(manageLink).toHaveAttribute('href', '/settings/prompts');
 
   await page.getByRole('option', { name: new RegExp(PROMPT_NAME, 'i') }).click();
 

@@ -12,7 +12,7 @@ import {
   type LiveSelectionElement,
   type RetentionData,
 } from '@continuum/contracts';
-import { Film } from 'lucide-react';
+import { Film } from '@/components/icons';
 import { SelectableMark } from '@/components/live/ask/Selectable';
 import { cn } from '@/lib/utils';
 import { LiveEmpty } from '../../states/LiveStates';

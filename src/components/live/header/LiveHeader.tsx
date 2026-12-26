@@ -21,11 +21,14 @@
 // reaches for it (hover, focus or open); every sheet and dialog it opens is a chunk of its own.
 
 import { type LiveCanvas, type LiveNowResponse, liveCanvasIsFixed } from '@continuum/contracts';
+import { useLocale, useTranslations } from 'next-intl';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import {
   Archive,
   Calendar,
   Copy,
   Ear,
+  Ellipsis,
   Eye,
   FileDown,
   LayoutGrid,
@@ -33,7 +36,6 @@ import {
   LockOpen,
   Mail,
   MessageSquare,
-  MoreHorizontal,
   Paintbrush,
   Plug,
   Presentation,
@@ -42,15 +44,16 @@ import {
   TrendingUp,
   UserRoundCheck,
   UsersRound,
-} from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+} from '@/components/icons';
+import { CreativeTabs } from '@/components/navigation/CreativeTabs';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRouter } from '@/i18n/navigation';
+import { readStudioBookmark, studioHref } from '@/lib/ai-studio/workspaceSwitch';
 import { formatCredits } from '@/lib/billing/billingViewModel';
 import { creditsMeter, useShellBilling } from '@/lib/billing/shellBilling';
 import { openTopUp } from '@/lib/billing/topUp';
+import { useBrandRole } from '@/lib/library/useBrandRole';
 import { useLiveCanvas, useRenameLiveCanvas, useSetLiveCanvasLock } from '@/lib/live/api';
 import { isArchiveUnavailable, useSetLiveCanvasArchived } from '@/lib/live/archive';
 import { useAfterIdle } from '@/lib/live/useAfterIdle';
@@ -112,6 +115,7 @@ preloadWhenIdle(MENU_PARTS);
 export type LiveTab = 'now' | 'sessions' | 'execute';
 
 type LiveHeaderProps = {
+  onReviewStudio?: (roomId: string, nodeIds: string[]) => void;
   brandId: string;
   /** Who is looking: the queue marks their own proposals; the email report is theirs. */
   userId?: string | null;
@@ -297,7 +301,44 @@ function CreditsSection() {
   );
 }
 
+function StudioSwitch({
+  brandId,
+  tab,
+  onReviewStudio,
+}: Required<Pick<LiveHeaderProps, 'brandId' | 'tab' | 'onReviewStudio'>>) {
+  const role = useBrandRole(brandId);
+  const canRun = role === 'operator' || role === 'admin' || role === 'owner';
+  const t = useTranslations('dashboard');
+  const router = useRouter();
+  const [studio, setStudio] = useState<ReturnType<typeof readStudioBookmark>>();
+  useEffect(() => {
+    setStudio(readStudioBookmark(brandId));
+  }, [brandId]);
+  if (!canRun && role !== 'viewer') return null;
+  return (
+    <>
+      <CreativeTabs
+        active="live"
+        onSwitch={() => router.push(studioHref(readStudioBookmark(brandId)))}
+      />
+      {canRun && studio && tab === 'now' ? (
+        <button
+          type="button"
+          className="hidden rounded-md border px-2 py-1 text-xs hover:bg-muted lg:block"
+          onClick={() => {
+            const current = readStudioBookmark(brandId);
+            if (current) onReviewStudio(current.roomId, current.nodeIds);
+          }}
+        >
+          {t('live_review_studio')}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 export function LiveHeader({
+  onReviewStudio,
   brandId,
   userId,
   initialNow,
@@ -409,6 +450,9 @@ export function LiveHeader({
       data-testid="live-header-tools"
     >
       <h1 className="sr-only">{t('live_title')}</h1>
+      {onReviewStudio && executeAudience !== 'client' ? (
+        <StudioSwitch key={brandId} brandId={brandId} tab={tab} onReviewStudio={onReviewStudio} />
+      ) : null}
       {inExecute ? (
         onExecuteAudienceChange ? (
           <AudienceSwitch audience={executeAudience} onChange={onExecuteAudienceChange} />
@@ -461,7 +505,7 @@ export function LiveHeader({
           onFocus={reach}
           data-testid="live-header-menu"
         >
-          <MoreHorizontal aria-hidden="true" />
+          <Ellipsis aria-hidden="true" />
         </TopbarMenuTrigger>
         <TopbarMenuContent
           className="w-[314px] max-w-[calc(100vw-16px)]"

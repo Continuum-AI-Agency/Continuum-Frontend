@@ -32,16 +32,16 @@ import {
   liveActionPreviewOfExecutable,
   liveActionReceiptOfExecutable,
 } from '@continuum/contracts';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Check,
+  CirclePause,
   Inbox,
-  PauseCircle,
   RotateCcw,
   ShieldAlert,
   TriangleAlert,
-} from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+} from '@/components/icons';
 import {
   type ProposalReview,
   prelaunchOfAction,
@@ -216,7 +216,7 @@ export function ExecutableFormBody(props: BodyProps) {
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           {bornPaused(data) ? (
             <Badge variant="warning" data-testid="executable-paused-badge">
-              <PauseCircle className="size-3" aria-hidden />
+              <CirclePause className="size-3" aria-hidden />
               {copy.pausedBadge}
             </Badge>
           ) : data.writesPlatform ? (

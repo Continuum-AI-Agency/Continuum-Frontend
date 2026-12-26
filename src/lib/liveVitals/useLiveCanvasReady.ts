@@ -3,8 +3,14 @@
 // The canvas calls this with the modules it read (undefined while the read is in flight). On the
 // first render that has modules it notes which frames are on screen; once none of those is
 // `pending`, it records `live-canvas-ready` after the next paint. Once per Live visit.
+//
+// Every later canvas the visit opens (a saved tab, back to Now, back from another Live tab) is a
+// switch: timed from the moment it became the canvas asked for until the frames on screen have
+// their answers, and recorded as `live-tab-switch-ready` (the 6 s rule, 2026-12-20). `view` says
+// which canvas is asked for (`target`) and which one the data on screen belongs to (`shown`), so a
+// switch is not judged on the previous canvas's modules.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import {
   canvasSettled,
   type FrameRect,
@@ -12,7 +18,15 @@ import {
   visibleModuleIds,
   watchedModuleIds,
 } from './readiness';
-import { canvasReadyPending, ensureLiveVisit, reportCanvasReady } from './reporter';
+import {
+  canvasReadyPending,
+  ensureLiveVisit,
+  noteCanvasShown,
+  releaseCanvasShown,
+  reportCanvasReady,
+  reportTabSwitchReady,
+  tabSwitchPending,
+} from './reporter';
 
 /** The selector LiveModuleFrame renders (`data-testid="live-module"` + `data-module-id`). */
 const FRAME_SELECTOR = '[data-testid="live-module"][data-module-id]';
@@ -35,21 +49,53 @@ function afterPaint(fn: () => void): void {
   requestAnimationFrame(() => setTimeout(fn, 0));
 }
 
-export function useLiveCanvasReady(modules: readonly ReadinessModule[] | undefined): void {
-  const watched = useRef<Set<string> | null>(null);
+export type LiveCanvasView = {
+  /** The canvas asked for: `now` or a saved canvas's id. */
+  target: string;
+  /** The canvas the modules on screen belong to; undefined while nothing is read. */
+  shown: string | undefined;
+};
 
-  // The visit opens when the canvas mounts, not when its read lands: a soft visit counts from here.
-  useEffect(() => ensureLiveVisit(), []);
+export function useLiveCanvasReady(
+  modules: readonly ReadinessModule[] | undefined,
+  view?: LiveCanvasView,
+): void {
+  const watched = useRef<{ open: number; ids: Set<string> } | null>(null);
+  const open = useRef(0);
+  const target = view?.target ?? 'now';
+  const shown = view ? view.shown : target;
+
+  // The visit opens when the canvas mounts, not when its read lands: a soft visit counts from
+  // here. A layout effect, so a switch is timed from the commit that asked for it.
+  useLayoutEffect(() => {
+    ensureLiveVisit();
+    open.current = noteCanvasShown(target);
+    return () => releaseCanvasShown(target);
+  }, [target]);
 
   useEffect(() => {
-    if (!modules) return;
-    if (!canvasReadyPending()) return;
-    watched.current ??= watchedModuleIds(
-      visibleModuleIds(framesOnScreen(), { width: window.innerWidth, height: window.innerHeight }),
-      modules,
-    );
-    if (!canvasSettled(watched.current, modules)) return;
+    if (!modules || shown !== target) return;
+    const first = canvasReadyPending();
+    if (!first && !tabSwitchPending()) return;
+    if (watched.current?.open !== open.current)
+      watched.current = {
+        open: open.current,
+        ids: watchedModuleIds(
+          visibleModuleIds(framesOnScreen(), {
+            width: window.innerWidth,
+            height: window.innerHeight,
+          }),
+          modules,
+        ),
+      };
+    if (!canvasSettled(watched.current.ids, modules)) return;
     const count = modules.length;
-    afterPaint(() => reportCanvasReady(count));
-  }, [modules]);
+    const asked = open.current;
+    afterPaint(() => {
+      // A switch that came in before this paint is its own open; this one is not it.
+      if (asked !== open.current) return;
+      if (first) reportCanvasReady(count);
+      else reportTabSwitchReady();
+    });
+  }, [modules, shown, target]);
 }

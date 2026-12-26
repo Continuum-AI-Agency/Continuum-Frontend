@@ -63,16 +63,13 @@ const EMAILS = {
   grandfathered: `gates-grandfathered-${RUN_ID}@continuum.test`,
 };
 const FORGE_TIER_TOAST = 'Forge is available on Tier 3. Please contact an Administrator.';
-const BILLING_NEED_PAID_MEDIA = /\/settings\?section=billing&need=paid_media&from=%2F[\w%-]+$/;
+const BILLING_NEED_PAID_MEDIA = /\/settings\/billing\?need=paid_media&from=%2F[\w%-]+$/;
 const API_URL = process.env.BILLING_GATES_API_URL ?? 'http://localhost:4000';
 const REFUSAL_ROOM_ID = crypto.randomUUID();
 const REFUSAL_NODE_ID = 'refusal-image';
 const REFUSAL_PROMPT = 'A red bicycle leaning on a white wall';
-const PAID_MEDIA_LOCKS = [
-  'Forge (needs Performance Plus)',
-  'Jaina (needs Performance Plus)',
-  'Optimizer (needs Performance Plus)',
-];
+// Jaina opens with either plan (2026-12-20), so an Organic Plus brand sees her unlocked.
+const PAID_MEDIA_LOCKS = ['Forge (needs Performance Plus)', 'Optimizer (needs Performance Plus)'];
 
 const recorder = createBenchRecorder('billing:gates:fe:bench', [
   'unexercised hop: Stripe delivering webhooks to our URL — the real sandbox events are replayed through the locally served stripe-billing-webhook instead',
@@ -426,7 +423,7 @@ test.describe('billing:gates:fe:bench', () => {
           .locator('a[data-locked="true"]')
           .evaluateAll((links) => links.map((link) => link.getAttribute('aria-label')));
         expect(locked.sort()).toEqual(PAID_MEDIA_LOCKS);
-        for (const href of ['/ai-studio', '/organic?tab=agent', '/organic?tab=planner']) {
+        for (const href of ['/ai-studio', '/jaina', '/organic?tab=planner']) {
           await expect(page.locator(`a[href="${href}"]`).first()).not.toHaveAttribute(
             'data-locked',
             'true',
@@ -536,7 +533,7 @@ test.describe('billing:gates:fe:bench', () => {
       });
 
       await step('(e) Settings → Billing sells it credit packs (no plan needed)', async () => {
-        await page.goto('/settings?section=billing#credits');
+        await page.goto('/settings/billing#credits');
         const credits = page.locator('#credits');
         await expect(credits.getByRole('button', { name: 'Buy credits' })).toBeVisible({
           timeout: 120_000,

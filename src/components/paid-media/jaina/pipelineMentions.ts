@@ -97,10 +97,10 @@ export function withPipelineMentions(
           ];
       return [...lead, ...rest];
     },
-    getChildSuggestions: async (parent, query) => {
+    getChildSuggestions: async (parent, query, signal) => {
       if (parent.key === PIPELINES_MENTION_FOLDER_KEY)
         return matching(await readCatalog(), query, uiTranslate);
-      return (await base.getChildSuggestions?.(parent, query)) ?? [];
+      return (await base.getChildSuggestions?.(parent, query, signal)) ?? [];
     },
   };
 }

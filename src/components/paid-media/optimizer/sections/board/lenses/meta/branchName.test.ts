@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { CAMPAIGN, TOP_CAMPAIGNS } from './__fixtures__/easyFitMeta';
+import { CAMPAIGN, TOP_CAMPAIGNS } from './__fixtures__/marcaUnoMeta';
 import { foldName, groupByBranch, parseCampaignName } from './branchName';
 import { rankRowOf } from './metaLensModel';
 
 const campaigns = TOP_CAMPAIGNS.map(rankRowOf);
 
 describe('parseCampaignName', () => {
-  // Easy Fit's real names: the month moves, the spacing drifts, the kind sits anywhere.
+  // Marca Uno's real names: the month moves, the spacing drifts, the kind sits anywhere.
   it.each([
     [CAMPAIGN.aleira.name, 'ALEIRA'],
     [CAMPAIGN.canadas.name, 'CAÑADAS'],
@@ -39,7 +39,7 @@ describe('parseCampaignName', () => {
   });
 
   it('skips a segment every campaign carries', () => {
-    const parsed = parseCampaignName('EASYFIT // ALEIRA // MENSAJES', new Set(['EASYFIT']));
+    const parsed = parseCampaignName('MARCAUNO // ALEIRA // MENSAJES', new Set(['MARCAUNO']));
     expect(parsed.branch).toBe('ALEIRA');
   });
 
@@ -49,7 +49,7 @@ describe('parseCampaignName', () => {
 });
 
 describe('groupByBranch', () => {
-  it('groups Easy Fit by branch: every campaign that names one, the biggest spelling first', () => {
+  it('groups Marca Uno by branch: every campaign that names one, the biggest spelling first', () => {
     const grouping = groupByBranch(campaigns);
     if (grouping.by !== 'branch') throw new Error('expected branches');
     expect(grouping.groups.map((group) => [group.label, group.members.length])).toEqual([
@@ -88,8 +88,8 @@ describe('groupByBranch', () => {
 
   it('looks past a brand prefix every campaign shares', () => {
     const grouping = groupByBranch([
-      { name: 'EASYFIT // ALEIRA // MENSAJES', spend: 20 },
-      { name: 'EASYFIT // ITESO // MENSAJES', spend: 10 },
+      { name: 'MARCAUNO // ALEIRA // MENSAJES', spend: 20 },
+      { name: 'MARCAUNO // ITESO // MENSAJES', spend: 10 },
     ]);
     if (grouping.by !== 'branch') throw new Error('expected branches');
     expect(grouping.groups.map((group) => group.label)).toEqual(['ALEIRA', 'ITESO']);

@@ -59,7 +59,7 @@ describe('AskBar', () => {
     fireEvent.click(first);
     expect(pushed).toHaveLength(1);
     const href = pushed[0] ?? '';
-    expect(href.startsWith('/scale?tab=jaina')).toBe(true);
+    expect(href.startsWith('/jaina?')).toBe(true);
     expect(href).toContain('new=1');
     expect(promptOf(href)).toBe(first.textContent);
     expect(fetches).toBe(0);

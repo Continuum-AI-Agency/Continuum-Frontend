@@ -2,10 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from '@testing-library/react';
 import * as React from 'react';
-import type {
-  OrganicCalendarDay,
-  OrganicCalendarDraft,
-} from '@/components/organic/primitives/types';
+import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 import { renderHook } from '@/i18n/__tests__/render';
 import { publishAccountsKey } from '@/lib/organic/publishTargets';
 import { createCalendarStoreStub } from '@/lib/organic/testing/calendarStoreStub';
@@ -30,6 +27,7 @@ vi.mock('@/lib/organic/store', () =>
 );
 
 import { useApproveScheduleDraft } from './useApproveScheduleDraft';
+import { useUnscheduleDraft } from './useUnscheduleDraft';
 
 const API_BASE = 'https://api.trycontinuum.ai';
 
@@ -301,12 +299,20 @@ describe('useApproveScheduleDraft', () => {
     );
   });
 
-  it('says a post deleted before it could be scheduled will not publish', async () => {
+  it('does not assume a 404 means publication stopped, and offers to retry only cancellation', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(approved([['draft-1', 'instagram']]))
       .mockResolvedValueOnce(
         jsonResponse(404, { error: 'draft_not_found', message: 'Draft not found' }),
+      )
+      .mockResolvedValueOnce(Response.json({ error: 'not_found' }, { status: 404 }))
+      .mockResolvedValueOnce(
+        Response.json({
+          results: [
+            { draftId: 'draft-1', platform: 'instagram', accountId: null, outcome: 'cancelled' },
+          ],
+        }),
       );
     vi.stubGlobal('fetch', fetchMock);
 
@@ -315,16 +321,71 @@ describe('useApproveScheduleDraft', () => {
       await result.current.approveAndSchedule(draft);
     });
 
-    const shown = showMock.mock.calls.at(-1)?.[0] as { description: string };
-    expect(shown.description).toContain(
-      'Instagram: the post no longer exists, so it will not publish.',
-    );
-    expect(shown.description).not.toContain('no longer available');
+    const shown = showMock.mock.calls.at(-1)?.[0];
+    expect(shown.description).toContain('Instagram');
+    expect(shown.description).not.toMatch(/will not publish|will publish/i);
+    expect(shown.description).toContain('may still go live');
+    expect(shown.action.label).toBe('Retry cancellation');
+    await act(async () => {
+      await shown.action.onClick();
+    });
+    expect(fetchMock.mock.calls.map(([url]) => url.split('/').at(-1))).toEqual([
+      'approve',
+      'draft-1',
+      'unschedule',
+      'unschedule',
+    ]);
   });
 
   // A mid-loop failure used to leave the members before it scheduled: the poller then
   // published the post on some of its platforms while the user read "Scheduling failed".
-  it('returns already-scheduled members to draft and says nothing was scheduled when one fails', async () => {
+  it('will not schedule a cleared timestamp even when the old label remains visible', async () => {
+    const send = vi.fn();
+    vi.stubGlobal('fetch', send);
+    const { result } = render();
+    await act(async () => {
+      expect(
+        await result.current.approveAndSchedule({
+          ...(draft as object),
+          needsScheduleTime: true,
+        } as OrganicCalendarDraft),
+      ).toBe(false);
+    });
+    expect(send).not.toHaveBeenCalled();
+    expect(showMock.mock.calls[0][0].description).toContain('Choose a new time');
+  });
+  it('does not continue scheduling after a concurrent cancellation', async () => {
+    let finish: (reply: ReturnType<typeof approved>) => void = () => {};
+    const gate = new Promise<ReturnType<typeof approved>>((resolve) => {
+      finish = resolve;
+    });
+    const send = vi
+      .fn()
+      .mockReturnValueOnce(gate)
+      .mockResolvedValueOnce(
+        Response.json({
+          results: [
+            { draftId: 'draft-1', platform: 'instagram', accountId: null, outcome: 'cancelled' },
+          ],
+        }),
+      );
+    vi.stubGlobal('fetch', send);
+    const approval = render();
+    const cancel = renderHook(() => useUnscheduleDraft());
+    await act(async () => {
+      const pending = approval.result.current.approveAndSchedule(draft);
+      await Promise.resolve();
+      await cancel.result.current.unschedule(draft);
+      finish(approved([['draft-1', 'instagram']]));
+      expect(await pending).toBe(false);
+    });
+    expect(send.mock.calls.map(([url, init]) => [url, init.method])).toEqual([
+      [`${API_BASE}/api/organic/calendar/drafts/draft-1/group/approve`, 'POST'],
+      [`${API_BASE}/api/organic/calendar/drafts/draft-1/unschedule`, 'POST'],
+    ]);
+    expect(updateDraftMock).not.toHaveBeenCalled();
+  });
+  it('cancels the entire persisted group when a member fails to schedule', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
@@ -335,7 +396,19 @@ describe('useApproveScheduleDraft', () => {
       )
       .mockResolvedValueOnce(jsonResponse(200, { status: 'scheduled' }))
       .mockResolvedValueOnce(jsonResponse(422, { message: 'Draft must be approved' }))
-      .mockResolvedValueOnce(jsonResponse(200, { status: 'draft' }));
+      .mockResolvedValueOnce(
+        Response.json({
+          results: [
+            { draftId: 'draft-1', platform: 'instagram', accountId: null, outcome: 'cancelled' },
+            {
+              draftId: 'draft-2',
+              platform: 'tiktok',
+              accountId: null,
+              outcome: 'already_unscheduled',
+            },
+          ],
+        }),
+      );
     vi.stubGlobal('fetch', fetchMock);
 
     const { result } = render();
@@ -351,13 +424,13 @@ describe('useApproveScheduleDraft', () => {
       [`${API_BASE}/api/organic/calendar/drafts/draft-1/group/approve`, 'POST', null],
       [`${API_BASE}/api/organic/calendar/drafts/draft-1`, 'PATCH', '{"status":"scheduled"}'],
       [`${API_BASE}/api/organic/calendar/drafts/draft-2`, 'PATCH', '{"status":"scheduled"}'],
-      [`${API_BASE}/api/organic/calendar/drafts/draft-1`, 'PATCH', '{"status":"draft"}'],
+      [`${API_BASE}/api/organic/calendar/drafts/draft-1/unschedule`, 'POST', '{}'],
     ]);
     expect(updateDraftMock).not.toHaveBeenCalled();
     expect(showMock).toHaveBeenCalledTimes(1);
     expect(showMock.mock.calls[0][0]).toMatchObject({
       title: 'Scheduling failed',
-      description: 'Nothing was scheduled. TikTok: Draft must be approved',
+      description: expect.stringContaining('Instagram — cancelled'),
       variant: 'error',
     });
   });

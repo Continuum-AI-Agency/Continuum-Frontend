@@ -34,6 +34,7 @@ import {
   type PublishPlatform,
   publishFormatSchema,
   publishPlatformSchema,
+  supportsAiLabel,
   supportsFormat,
 } from './publishing';
 
@@ -45,6 +46,11 @@ export interface PublishPlanAsset {
   kind: 'image' | 'video';
   slideIndex: number | null;
   assetId: string | null;
+  /**
+   * The exact Library version this item is, when the writer pinned one (a placement, a canvas
+   * render). Null is a legacy, unpinned item: only then may a reader fall back to the head.
+   */
+  assetVersionId: string | null;
   bucket: string | null;
   storagePath: string | null;
   storageUrl: string | null;
@@ -223,6 +229,12 @@ export const publishPlanMediaSchema = z.object({
   kind: z.enum(['image', 'video']),
   source: publishPlanMediaSourceSchema,
   assetId: z.string().nullable(),
+  /**
+   * The exact Library version sent, carried from the draft's pinned `publishingAssets` item. The
+   * deployment ledger credits THIS version, never the head an upload made since. Null means the
+   * item was never pinned (legacy). Defaults to null so a plan serialized before the field parses.
+   */
+  assetVersionId: z.string().nullable().default(null),
   bucket: z.string().nullable(),
   /** A durable object path. Staging signs `bucket` + `storagePath`; it wins over `url`. */
   storagePath: z.string().nullable(),
@@ -271,6 +283,8 @@ export const publishPlanNoticeSchema = z.object({
     'aspect_out_of_range',
     'cover_platform_default',
     'platform_defaults',
+    'ai_label_added',
+    'ai_label_unavailable',
   ]),
   message: z.string(),
   target: z.enum(['caption', 'media', 'cover', 'options', 'account']),
@@ -309,7 +323,11 @@ export const publishPlanSchema = z.object({
     trial: z.object({ graduationStrategy: z.enum(['MANUAL', 'SS_PERFORMANCE']) }).nullable(),
     shareToFeed: z.boolean().nullable(),
     audio: instagramMusicSchema.optional(),
-    /** Null when the platform has no field for the label on this format. */
+    /**
+     * The native "AI-generated" label: on when any item the post publishes is generative, or when
+     * the user asked for it. Null when the platform has no field for it on this format, and on a
+     * text post, which publishes no media.
+     */
     aiGenerated: z.boolean().nullable(),
     altText: z.string().nullable(),
     youtube: z
@@ -332,6 +350,11 @@ export const publishPlanSchema = z.object({
       })
       .nullable(),
   }),
+  /**
+   * Whether any published item is generative: the Library's record when it was read, else what the
+   * plan's own media sources say. Defaults so a plan serialized before the field parses.
+   */
+  mediaGenerated: z.boolean().default(false),
   /** Every way what goes out differs from what the user typed or attached. */
   notices: z.array(publishPlanNoticeSchema),
   /** Options asked for that the platform cannot honour for this format. They block. */
@@ -479,6 +502,7 @@ function planAsset(raw: unknown): PublishPlanAsset | null {
     kind: a['kind'],
     slideIndex: num(a['slideIndex']),
     assetId: str(a['assetId']),
+    assetVersionId: str(a['assetVersionId']),
     bucket: str(a['bucket']),
     storagePath: str(a['storagePath']),
     storageUrl: str(a['storageUrl']),
@@ -641,6 +665,7 @@ function fromAsset(asset: PublishPlanAsset): PublishPlanMedia {
     kind: asset.kind,
     source: 'publishing_asset',
     assetId: asset.assetId,
+    assetVersionId: asset.assetVersionId,
     bucket: asset.bucket,
     storagePath: asset.storagePath,
     url: asset.storageUrl,
@@ -660,6 +685,7 @@ function bare(
     kind,
     source,
     assetId: null,
+    assetVersionId: null,
     bucket: null,
     storagePath: null,
     url: null,
@@ -1079,6 +1105,13 @@ function resolveFormat(
   }
 }
 
+/** What to tell the user when a post has generative media and its platform takes no label from us. */
+function aiLabelUnavailable(platform: PublishPlatform): string {
+  return platform === 'linkedin'
+    ? 'LinkedIn takes no AI label from other apps — it shows its own mark when the file carries content credentials'
+    : `${label(platform)} takes no AI label from other apps on this format — turn on its AI-generated label in the ${label(platform)} app after it posts`;
+}
+
 /** Exactly what `input.platform` will receive for `input.draft`. Pure. */
 export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
   const { draft, platform } = input;
@@ -1277,10 +1310,24 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
     input.mediaGenerated ??
     (draft.mediaSuggestion?.mediaStatus !== 'user_supplied' &&
       media.some((item) => generatedSources.has(item.source)));
-  const aiGenerated =
-    capability.publishOptions.aiGeneratedLabel && isReel
-      ? options?.aiGenerated === true || mediaGenerated
-      : null;
+  const needsAiLabel = verb !== 'text' && (options?.aiGenerated === true || mediaGenerated);
+  const canLabelAi = verb !== 'text' && supportsAiLabel(platform, format);
+  const aiGenerated = canLabelAi ? needsAiLabel : null;
+  if (needsAiLabel) {
+    notices.push(
+      canLabelAi
+        ? {
+            code: 'ai_label_added',
+            message: `${label(platform)} will show this post as AI-generated`,
+            target: 'options',
+          }
+        : {
+            code: 'ai_label_unavailable',
+            message: aiLabelUnavailable(platform),
+            target: 'options',
+          },
+    );
+  }
 
   const youtube =
     platform === 'youtube'
@@ -1357,6 +1404,7 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
       youtube,
       tiktok,
     },
+    mediaGenerated: verb !== 'text' && mediaGenerated,
     notices,
     unsupportedOptions,
     unresolvedFormat: unresolved,

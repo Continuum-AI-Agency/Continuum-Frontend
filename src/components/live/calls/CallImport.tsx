@@ -5,8 +5,8 @@
 // session. The answer is shown for review right here (CallReview).
 
 import type { LiveCallFormat, LiveCallSource } from '@continuum/contracts';
-import { Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { ArrowUpFromLine } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -142,7 +142,7 @@ export function CallImport({ brandId, onOpenSession, onShare, className }: CallI
           onClick={() => fileInput.current?.click()}
           data-testid="call-file-pick"
         >
-          <Upload aria-hidden="true" />
+          <ArrowUpFromLine aria-hidden="true" />
           {copy.upload}
         </Button>
         <span className="text-xs text-muted-foreground">

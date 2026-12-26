@@ -29,7 +29,7 @@ const { RemoveConnectionButton } = await import('./RemoveConnectionButton');
 
 const draft = (overrides: Partial<AffectedDraft>): AffectedDraft => ({
   id: 'draft',
-  brandId: 'brand-naty',
+  brandId: 'brand-tienda',
   platform: 'instagram',
   status: 'draft',
   scheduledDate: null,
@@ -41,16 +41,16 @@ const draft = (overrides: Partial<AffectedDraft>): AffectedDraft => ({
 const basePreview: DisconnectPreview = {
   integrationId: 'login-old',
   provider: 'meta',
-  label: 'meta — naty@example.com',
+  label: 'meta — tienda@example.com',
   accountCount: 3,
-  brands: [{ id: 'brand-naty', name: 'Naty Axesorios' }],
+  brands: [{ id: 'brand-tienda', name: 'Tienda Demo' }],
   queuedPostCount: 0,
   affectedDrafts: [],
   isDuplicateLogin: false,
 };
 
 async function openDialog() {
-  render(<RemoveConnectionButton integrationId="login-old" integrationLabel="Meta — naty" />);
+  render(<RemoveConnectionButton integrationId="login-old" integrationLabel="Meta — tienda" />);
   fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
   await screen.findByText(/accounts disappear from Continuum/);
 }
@@ -92,6 +92,7 @@ describe('RemoveConnectionButton', () => {
     expect(unlinked.textContent).toContain('Dec 20, 2026');
     expect(within(unlinked).getByText('Stays unlinked')).toBeTruthy();
     expect(drafts.textContent).toContain('1 re-links on its own to another login on the brand.');
+    expect(drafts.textContent).toContain('Relinking does not restart');
     expect(drafts.textContent).toContain('1 will have no account until you pick one.');
     expect(screen.getByText(/Another of your logins reaches the same accounts/)).toBeTruthy();
   });

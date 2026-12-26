@@ -45,8 +45,7 @@ function buildFallbackRedirect(origin: string, status: string, reason?: string |
   // Integrations now live inside Settings; the dedicated /integrations page is
   // gone. This fallback only fires when the OAuth popup has no opener to
   // postMessage back to.
-  const url = new URL('/settings', origin);
-  url.searchParams.set('section', 'integrations');
+  const url = new URL('/settings/integrations', origin);
   url.searchParams.set('status', status);
   if (reason) {
     url.searchParams.set('reason', reason);
@@ -151,9 +150,7 @@ export default function IntegrationCallbackPage() {
         )}
         <p>{message}</p>
         <p>{tUi('m_c01b6a1446')}</p>
-        {isSuccess ? null : (
-          <Link href="/settings?section=integrations">{tUi('m_a8c1255a61')}</Link>
-        )}
+        {isSuccess ? null : <Link href="/settings/integrations">{tUi('m_a8c1255a61')}</Link>}
       </div>
     </div>
   );

@@ -209,6 +209,19 @@ export function useEditorProjectV2AudioPreview(input: {
       const request = ++requestRef.current;
       const engine = ensureEngine();
       if (!engine.isSupported()) return false;
+      const failed = (cause: unknown) => {
+        if (request !== requestRef.current) return;
+        const message = uiErrorText(cause);
+        setStatus('failed');
+        setError(message);
+        show({
+          title: translateUi('audio_preview_unavailable_50b16803'),
+          description: translateUi('value0_video_playback_will_continue_3323155e', {
+            value0: String(message),
+          }),
+          variant: 'warning',
+        });
+      };
       setStatus('loading');
       setError(undefined);
       try {
@@ -223,22 +236,12 @@ export function useEditorProjectV2AudioPreview(input: {
           setStatus('idle');
           return false;
         }
-        const started = await engine.play(plan, fromTimelineSec);
+        const started = await engine.play(plan, fromTimelineSec, failed);
         if (request !== requestRef.current) return false;
         setStatus(started ? 'playing' : 'idle');
         return started;
       } catch (cause) {
-        if (request !== requestRef.current) return false;
-        const message = uiErrorText(cause);
-        setStatus('failed');
-        setError(message);
-        show({
-          title: translateUi('audio_preview_unavailable_50b16803'),
-          description: translateUi('value0_video_playback_will_continue_3323155e', {
-            value0: String(message),
-          }),
-          variant: 'warning',
-        });
+        failed(cause);
         return false;
       }
     },

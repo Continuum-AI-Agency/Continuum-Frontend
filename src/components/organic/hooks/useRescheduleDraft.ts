@@ -183,6 +183,7 @@ export function useRescheduleDraft(): UseRescheduleDraftResult {
               );
         if (!result.ok) {
           for (const done of isReschedulableDay(fromDayId) ? moved : []) {
+            if (done.member.needsScheduleTime || !done.updatedAt) continue;
             const back = scheduleFieldPatch(fromDayId, done.member.timeLabel);
             if (!back || !done.member.backendDraftId) continue;
             await persistDraftFields(
@@ -200,7 +201,12 @@ export function useRescheduleDraft(): UseRescheduleDraftResult {
         moved.push({ member, updatedAt: result.updatedAt });
       }
       for (const { member, updatedAt } of moved) {
-        if (updatedAt) updateDraft(member.id, (current) => ({ ...current, updatedAt }));
+        if (updatedAt)
+          updateDraft(member.id, (current) => ({
+            ...current,
+            updatedAt,
+            ...(movesDay && member.needsScheduleTime ? { needsScheduleTime: false } : {}),
+          }));
       }
       return true;
     },

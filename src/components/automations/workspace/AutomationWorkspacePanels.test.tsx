@@ -159,6 +159,36 @@ const renderInspector = ({
   );
 
 describe('WorkflowInspector run evidence', () => {
+  test('opens only the actual completed proposal in the saved Organic conversation', () => {
+    const roomId = '11111111-1111-4111-8111-111111111111';
+    const sessionId = 'automation:run:step';
+    const nodeType = 'action.ai_studio_generate';
+    const output = {
+      nodeId: 'step',
+      actionKind: nodeType,
+      status: 'completed',
+      effect: 'live',
+      summary: 'Review',
+      organicReview: { roomId, sessionId },
+    };
+    renderInspector({
+      nodeRuns: [
+        nodeRun({ id: 'first', nodeId: 'step', nodeType, status: 'completed', output }),
+        nodeRun({
+          id: 'test',
+          nodeId: 'step',
+          nodeType,
+          status: 'completed',
+          output: { ...output, effect: 'simulated' },
+        }),
+      ],
+    });
+    const link = screen.getByRole('link', { name: 'Review in Organic Studio' });
+    expect(link.getAttribute('href')).toContain(
+      '/organic?roomId=' + roomId + '&sessionId=' + encodeURIComponent(sessionId),
+    );
+  });
+
   test('renders the focused live run’s node attempts', () => {
     renderInspector({
       nodeRuns: [

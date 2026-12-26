@@ -395,7 +395,7 @@ test.describe('brand engine panels', () => {
     await context.addCookies(state.cookies);
     page = await context.newPage();
 
-    await page.goto('/settings?section=brand-intelligence', { waitUntil: 'domcontentloaded' });
+    await page.goto('/settings/brand-intelligence', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('brand-engine-panels')).toBeVisible({ timeout: 150_000 });
     // One shot per panel. The settings shell scrolls in its own container, so `fullPage`
     // captures only the viewport, and a single element shot of all five clips behind the

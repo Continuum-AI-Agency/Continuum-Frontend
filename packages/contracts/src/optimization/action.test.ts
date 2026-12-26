@@ -13,7 +13,7 @@ const googleCampaign: PlatformEntityRef = {
   level: 'campaign',
   nativeLevel: 'campaign',
   id: '22000000001',
-  accountId: '3710693645',
+  accountId: '7000001002',
   name: 'Search Marca+Genérico',
 };
 

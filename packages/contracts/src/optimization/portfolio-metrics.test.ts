@@ -128,7 +128,7 @@ describe('PortfolioMetricsSchema', () => {
     const ga4 = {
       kind: 'ga4',
       source_id: '0d9b296a-0000-4000-8000-000000000002',
-      label: 'GA4 · vivo47.mx',
+      label: 'GA4 · agencia.example',
       conversions: 70,
       conversion_value: null,
       coverage_pct: 0.92,

@@ -263,7 +263,7 @@ export function createCanvasComposerMentionProvider({
   };
 
   return {
-    getSuggestions: async ({ query }) => {
+    getSuggestions: async ({ query, signal }) => {
       if (!query.trim()) {
         return [
           folder(
@@ -303,6 +303,7 @@ export function createCanvasComposerMentionProvider({
       const [media, catalog] = await Promise.all([
         fetchAssets({
           brandId,
+          signal,
           query,
           limit: 8,
           referenceSource: 'canvas',
@@ -319,7 +320,7 @@ export function createCanvasComposerMentionProvider({
         ),
       ];
     },
-    getChildSuggestions: async (parent, query) => {
+    getChildSuggestions: async (parent, query, signal) => {
       if (parent.key === SKILLS_ROOT_KEY) {
         return [
           folder(
@@ -384,6 +385,7 @@ export function createCanvasComposerMentionProvider({
           ? (
               await fetchAssets({
                 brandId,
+                signal,
                 query,
                 limit: 12,
                 referenceSource: 'canvas',
@@ -399,6 +401,7 @@ export function createCanvasComposerMentionProvider({
       return (
         await fetchAssets({
           brandId,
+          signal,
           query,
           limit: 24,
           referenceSource: 'canvas',

@@ -3,9 +3,9 @@
 // The toolbar's entry to Trash and "Clear drafts". Both act on the server: Clear moves drafts to
 // Trash (restorable for 30 days), unlike "Clear view", which only hides cards.
 import type { TrashDraftsResponse } from '@continuum/contracts';
-import { ChevronDown, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
+import { ChevronDown, Trash2 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,

@@ -5,6 +5,7 @@ import {
   type OrganicMediaStage,
   organicUgcSpecSchema,
   PLANNER_DEFAULT_TIME_OF_DAY,
+  PUBLISH_PLATFORM_LABELS,
   PUBLISH_PLATFORM_ORDER,
   parsePlannerTimeOfDay,
   parseSiblingClientKey,
@@ -31,6 +32,71 @@ import { groupMemberDrafts } from '@/lib/organic/groupDraft';
 import type { OrganicPlatformKey } from '@/lib/organic/platforms';
 import { isOrganicPlatformKey } from '@/lib/organic/platforms';
 import { publishPlanSource } from '@/lib/organic/publishPlan';
+
+/**
+ * The titles quick-create gives a post before anyone names it, in every UI language
+ * (messages/organic `newPlatformPost`, `newPost`, `contentIdea`; a test keeps them in step).
+ * A row keeps the title in the language and platform it was created with, so a reader in
+ * another language, or after the platform changed, must still recognise it as a default.
+ */
+export const DEFAULT_TITLE_WORDS = [
+  { platformPost: 'New {platform} post', post: 'New post', idea: 'Content idea' },
+  { platformPost: 'Nueva publicación para {platform}', post: 'Nueva publicación', idea: 'Idea de contenido' },
+  { platformPost: 'Nova publicação para {platform}', post: 'Nova publicação', idea: 'Ideia de conteúdo' },
+] as const;
+
+// calendar-draft-persistence's own fallback for a row with no title anywhere.
+const UNTITLED_FALLBACK = 'Saved draft';
+
+export type DefaultTitleKind = 'post' | 'idea';
+
+/** Which default a title is ('post' for any "New … post", 'idea'), or null for a real title. */
+export function defaultDraftTitleKind(title: string): DefaultTitleKind | null {
+  const trimmed = title.trim();
+  if (trimmed === '' || trimmed === UNTITLED_FALLBACK) return 'post';
+  for (const words of DEFAULT_TITLE_WORDS) {
+    if (trimmed === words.idea) return 'idea';
+    if (trimmed === words.post) return 'post';
+    const [before, after] = words.platformPost.split('{platform}') as [string, string];
+    const platform = trimmed.slice(before.length, trimmed.length - after.length);
+    if (
+      trimmed.startsWith(before) &&
+      trimmed.endsWith(after) &&
+      trimmed.length > before.length + after.length &&
+      PUBLISH_PLATFORM_ORDER.some((key) => PUBLISH_PLATFORM_LABELS[key] === platform)
+    ) {
+      return 'post';
+    }
+  }
+  return null;
+}
+
+/**
+ * A manual post that holds nothing a person wrote or chose to keep: no row yet, a default
+ * title, and no copy, idea, brief, media or hashtags. Opening "New post" and walking away
+ * leaves exactly this, and saving it would put a blank "New Instagram post" on the calendar.
+ * A placeholder is an explicit "post here" and is never blank in this sense.
+ */
+export function isBlankManualDraft(draft: OrganicCalendarDraft): boolean {
+  if (draft.origin !== 'manual' || draft.backendDraftId) return false;
+  if (draft.status !== 'draft' && draft.status !== 'scheduled') return false;
+  if (defaultDraftTitleKind(draft.title) === null) return false;
+  const written = [
+    draft.captionPreview,
+    draft.summary,
+    draft.creativeIdea,
+    draft.brief,
+    draft.creativeDirectionPrompt,
+  ].some((text) => Boolean(text?.trim()));
+  const media =
+    draft.mediaCount > 0 ||
+    Boolean(draft.publishingAssets?.length) ||
+    Boolean(draft.mediaSuggestion?.assetUrl || draft.mediaSuggestion?.url);
+  const tags = Object.values(draft.hashtags ?? {}).some((value) =>
+    Array.isArray(value) ? value.length > 0 : Boolean(value),
+  );
+  return !written && !media && !tags;
+}
 
 type PersistedDraftStatus = 'draft' | 'scheduled' | 'published' | 'failed' | 'placeholder';
 
@@ -256,6 +322,7 @@ export type PersistedOrganicDraftRow = {
   scheduled_date: string | null;
   slot_data: unknown;
   platform_account_id: string | null;
+  platform_post_id?: string | null;
   instagram_post_id?: string | null;
   updated_at?: string | null;
   // Backend-generated drafts (createPost + bulk) carry the rich content here
@@ -826,6 +893,7 @@ export function mapPersistedRowToCalendarEntry(
       day.suggestedTimes[0] ??
       toPlannerTimeLabel(PLANNER_DEFAULT_TIME_OF_DAY),
     dateLabel: isUnscheduled ? '' : `${day.label}, ${day.dateLabel}`,
+    needsScheduleTime: !scheduledIso && status !== 'published',
     status,
     mediaStage: resolveMediaStage(row.media_stage, placement),
     // "Does a caption exist", not "does content_json exist". The old predicate was
@@ -864,6 +932,7 @@ export function mapPersistedRowToCalendarEntry(
     cta: readString(snapshot.cta) ?? undefined,
     generationError: readString(snapshot.generationError) ?? undefined,
     publishError: readString(placement.publishError) ?? undefined,
+    platform_post_id: readString(row.platform_post_id) ?? null,
     instagram_post_id:
       readString(snapshot.instagram_post_id) ?? readString(row.instagram_post_id) ?? null,
     creativeDirectionPrompt:

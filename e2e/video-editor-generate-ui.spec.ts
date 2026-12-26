@@ -84,7 +84,7 @@ const OWNER_EMAIL =
   LIBRARY_JOURNEY && !PROD
     ? 'local@continuum.test'
     : (readBackendEnv('CONTINUUM_BENCH_OWNER_EMAIL') ?? 'bench@trycontinuum.ai');
-/** "Solicita tu Day Pass en Vivo 4047" — a 6.6 s Vivo 47 clip on the bench brand, spoken. */
+/** "Solicita tu Day Pass en Agencia Demo 4047" — a 6.6 s Agencia Demo clip on the bench brand, spoken. */
 const SOURCE_ASSET_ID =
   process.env.VIDEO_GENERATE_SOURCE_ASSET ?? 'd0cae5f0-d938-4825-952b-f1d24cef0069';
 const VOICE_AT_SEC = 3;

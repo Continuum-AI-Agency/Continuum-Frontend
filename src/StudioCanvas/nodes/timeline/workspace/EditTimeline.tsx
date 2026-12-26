@@ -6,6 +6,8 @@ import {
   type VideoEditorPoolAsset,
   videoEditorPoolAssetSchema,
 } from '@continuum/contracts';
+import { useTranslations as useUiTranslations } from 'next-intl';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AudioLines,
   Captions,
@@ -13,19 +15,18 @@ import {
   Eye,
   EyeOff,
   Film,
+  type IconComponent,
   Image as ImageIcon,
   Lock,
+  LockOpen,
   Magnet,
   Plus,
   Scissors,
   Trash2,
   Type,
-  Unlock,
   Volume2,
-  VolumeX,
-} from 'lucide-react';
-import { useTranslations as useUiTranslations } from 'next-intl';
-import { memo, useRef, useState } from 'react';
+  VolumeOff,
+} from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   ContextMenu,
@@ -53,6 +54,7 @@ import {
 } from '@/components/video-studio/motion/TransitionSeam';
 import { VIDEO_STUDIO_ASSET_DRAG_TYPE } from '@/components/video-studio/types';
 import { cn } from '@/lib/utils';
+import { frameSample } from '../../../utils/frameSample';
 import { orderedVideoClips } from '../editorProjectV2AssemblyModel';
 import { snapSec } from '../snapping';
 import { TIMELINE_SHORTCUT_KEYS as KEYS, type TimelineShortcut } from '../useTimelineKeymap';
@@ -65,15 +67,46 @@ import {
   type EditBuild,
   findClip,
   type LaneKind,
+  landingSec,
   laneTracks,
+  mainHasGap,
   mainVideoTrack,
   moveClipEdit,
   nudgeClipsEdit,
   snapTimes,
+  type TimelineMode,
   trimEdit,
 } from './timelineEdits';
 
 const HEADER_PX = 132;
+
+// Keep one extra strip on each side. Clip views own preview leases, so unmounting
+// offscreen views also cancels queued reads and makes their cached frames evictable.
+const STRIP_PX = 512;
+function useTimelineWindow(pxPerSec: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [bounds, setBounds] = useState({ from: 0, to: 2048 });
+  useEffect(() => {
+    const scroller = ref.current;
+    if (!scroller) return;
+    const measure = () => {
+      const left = Math.max(0, scroller.scrollLeft);
+      const from = Math.max(0, Math.floor(left / STRIP_PX) - 1) * STRIP_PX;
+      const to = (Math.ceil((left + (scroller.clientWidth || 1024)) / STRIP_PX) + 1) * STRIP_PX;
+      setBounds((old) => (old.from === from && old.to === to ? old : { from, to }));
+    };
+    measure();
+    scroller.addEventListener('scroll', measure, { passive: true });
+    const observer =
+      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+    observer?.observe(scroller);
+    return () => {
+      observer?.disconnect();
+      scroller.removeEventListener('scroll', measure);
+    };
+  }, []);
+  return { ref, fromSec: bounds.from / pxPerSec, toSec: bounds.to / pxPerSec };
+}
 const LANE_PX: Record<string, number> = {
   nested_sequence: 44,
   video: 52,
@@ -127,7 +160,7 @@ type Drag =
     }
   | { mode: 'scrub'; pointerId: number };
 
-const TRACK_ICONS: Record<LaneKind, typeof Film> = {
+const TRACK_ICONS: Record<LaneKind, IconComponent> = {
   nested_sequence: Film,
   video: Film,
   overlay: ImageIcon,
@@ -193,6 +226,8 @@ export const trackIsMuted = (track: EditorTrack): boolean =>
  */
 export const EditTimeline = memo(function EditTimeline({
   project,
+  mode,
+  onModeChange,
   store,
   selection,
   onSelectionChange,
@@ -211,6 +246,8 @@ export const EditTimeline = memo(function EditTimeline({
   toolbarExtra,
 }: {
   project: EditorProjectV2;
+  mode: TimelineMode;
+  onModeChange: (mode: TimelineMode) => void;
   store: PlayheadStore;
   selection: readonly string[];
   onSelectionChange: (clipIds: string[]) => void;
@@ -234,28 +271,33 @@ export const EditTimeline = memo(function EditTimeline({
   const translateUi = useUiTranslations('studio');
 
   const [pxPerSec, setPxPerSec] = useState(60);
+  const { ref: scrollRef, fromSec, toSec } = useTimelineWindow(pxPerSec);
   const [snapping, setSnapping] = useState(true);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [dropHint, setDropHint] = useState<{ trackId?: string; atSec: number } | null>(null);
   const lanesRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
 
-  const lanes = laneTracks(project);
-  const main = mainVideoTrack(project);
-  const clipLayouts = new Map(
-    lanes.map((track) => [
-      track.id,
-      track.id === main?.id
-        ? { rows: new Map(track.clips.map((clip) => [clip.id, 0])), count: 1 }
-        : clipRows(track.clips),
-    ]),
-  );
+  const { lanes, main, clipLayouts, mainOrder, nextOnMain } = useMemo(() => {
+    const lanes = laneTracks(project);
+    const main = mainVideoTrack(project);
+    const clipLayouts = new Map(
+      lanes.map((track) => [
+        track.id,
+        track.id === main?.id
+          ? { rows: new Map(track.clips.map((clip) => [clip.id, 0])), count: 1 }
+          : clipRows(track.clips),
+      ]),
+    );
+    // `add_transition` packs the main track, which would close every authored gap.
+    const mainOrder = mainHasGap(project) ? [] : orderedVideoClips(main);
+    const nextOnMain = new Map(
+      mainOrder.slice(0, -1).map((clip, index) => [clip.id, mainOrder[index + 1]] as const),
+    );
+    return { lanes, main, clipLayouts, mainOrder, nextOnMain };
+  }, [project]);
   const laneHeight = (track: EditorTrack) =>
     LANE_PX[track.kind] * (clipLayouts.get(track.id)?.count ?? 1);
-  const mainOrder = orderedVideoClips(main);
-  const nextOnMain = new Map(
-    mainOrder.slice(0, -1).map((clip, index) => [clip.id, mainOrder[index + 1]] as const),
-  );
   const contentSec = project.durationSec + 12;
   const onSeek = store.seek;
   const setDragState = (next: Drag | null) => {
@@ -263,18 +305,42 @@ export const EditTimeline = memo(function EditTimeline({
     setDrag(next);
   };
 
-  const timeAt = (clientX: number): number => {
-    const left = lanesRef.current?.getBoundingClientRect().left ?? 0;
-    return Math.max(0, (clientX - left) / pxPerSec);
-  };
+  const timeAt = useCallback(
+    (clientX: number): number => {
+      const left = lanesRef.current?.getBoundingClientRect().left ?? 0;
+      return Math.max(0, (clientX - left) / pxPerSec);
+    },
+    [pxPerSec],
+  );
   const laneAt = (clientX: number, clientY: number): string | undefined =>
     document
       .elementsFromPoint(clientX, clientY)
       .map((element) => (element as HTMLElement).closest?.('[data-lane-id]'))
       .find(Boolean)
       ?.getAttribute('data-lane-id') ?? undefined;
-  const snap = (sec: number, exclude: readonly string[]): number =>
-    snapping ? snapSec(sec, snapTimes(project, store.getSec(), exclude), pxPerSec) : sec;
+  const snap = useCallback(
+    (sec: number, exclude: readonly string[]): number =>
+      snapping ? snapSec(sec, snapTimes(project, store.getSec(), exclude), pxPerSec) : sec,
+    [project, store, snapping, pxPerSec],
+  );
+
+  // Keep the initial click immediate. During capture do one layout read,
+  // snap calculation and decoder seek for the most recent pointer sample.
+  const scrub = useMemo(
+    () => frameSample<number>((clientX) => onSeek(snap(timeAt(clientX), []))),
+    [onSeek, snap, timeAt],
+  );
+  useEffect(() => scrub.cancel, [scrub]);
+  useEffect(() => () => store.setScrubbing(false), [store]);
+  const cancelDrag = (event: React.PointerEvent) => {
+    const current = dragRef.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    if (current.mode === 'scrub') {
+      scrub.cancel();
+      store.setScrubbing(false);
+    }
+    setDragState(null);
+  };
 
   const beginClip = (
     event: React.PointerEvent,
@@ -316,11 +382,25 @@ export const EditTimeline = memo(function EditTimeline({
     );
   };
 
+  /** A finished drag as an edit; free mode also asks it where the drag would land. */
+  const moveBuild = (move: Extract<Drag, { mode: 'move' }>) => {
+    const { clipId, targetTrackId, startSec, originSec } = move;
+    const ids = [...selection];
+    const group =
+      ids.length > 1 &&
+      ids.includes(clipId) &&
+      targetTrackId === findClip(project, clipId)?.track.id;
+    return (latest: EditorProjectV2) =>
+      group
+        ? nudgeClipsEdit(latest, ids, startSec - originSec, mode)
+        : moveClipEdit(latest, clipId, targetTrackId, startSec, mode);
+  };
+
   const onPointerMove = (event: React.PointerEvent) => {
     const current = dragRef.current;
     if (!current || event.pointerId !== current.pointerId) return;
     if (current.mode === 'scrub') {
-      onSeek(snap(timeAt(event.clientX), []));
+      scrub.push(event.clientX);
       return;
     }
     if (current.mode === 'marquee') {
@@ -332,7 +412,8 @@ export const EditTimeline = memo(function EditTimeline({
       return;
     }
     const found = findClip(project, current.clipId);
-    if (!found) return;
+    // A locked clip can be selected, never dragged.
+    if (!found || found.clip.locked || found.track.locked) return;
     const deltaSec = (event.clientX - current.startX) / pxPerSec;
     if (current.mode === 'move') {
       const moved = current.moved || Math.abs(event.clientX - current.startX) > DRAG_THRESHOLD_PX;
@@ -351,10 +432,35 @@ export const EditTimeline = memo(function EditTimeline({
         hoveredTrack && hoveredTrack.kind === found.clip.kind && !current.additive
           ? hoveredTrack.id
           : found.track.id;
-      setDragState({ ...current, moved, startSec, targetTrackId });
+      const landing =
+        mode === 'free'
+          ? (landingSec(
+              moveBuild({ ...current, startSec, targetTrackId })(project),
+              current.clipId,
+            ) ?? current.originSec)
+          : startSec;
+      setDragState({ ...current, moved, startSec: landing, targetTrackId });
       return;
     }
-    setDragState({ ...current, edgeSec: snap(current.originSec + deltaSec, [current.clipId]) });
+    const edgeSec = snap(current.originSec + deltaSec, [current.clipId]);
+    if (mode === 'magnetic') {
+      setDragState({ ...current, edgeSec });
+      return;
+    }
+    const edge = current.mode === 'trim-start' ? 'start' : 'end';
+    const trim = trimEdit(
+      project,
+      current.clipId,
+      edge,
+      edgeSec,
+      sourceDurationFor(current.clipId),
+      mode,
+    )?.forward.find((draft) => draft.commandType === 'trim_clip');
+    const start = trim?.timelineStartSec ?? found.clip.timelineStartSec;
+    setDragState({
+      ...current,
+      edgeSec: !trim ? current.originSec : edge === 'start' ? start : start + trim.durationSec,
+    });
   };
 
   const onPointerUp = (event: React.PointerEvent) => {
@@ -362,7 +468,11 @@ export const EditTimeline = memo(function EditTimeline({
     if (!current || event.pointerId !== current.pointerId) return;
     setDragState(null);
     lanesRef.current?.releasePointerCapture(event.pointerId);
-    if (current.mode === 'scrub') return;
+    if (current.mode === 'scrub') {
+      scrub.flush();
+      store.setScrubbing(false);
+      return;
+    }
     if (current.mode === 'marquee') {
       const width = Math.abs(current.x1 - current.x0);
       const height = Math.abs(current.y1 - current.y0);
@@ -399,19 +509,9 @@ export const EditTimeline = memo(function EditTimeline({
         }
         return;
       }
-      const found = findClip(project, current.clipId);
-      if (!found) return;
-      const group = selection.includes(current.clipId) && selection.length > 1;
-      const ids = [...selection];
-      const deltaSec = current.startSec - current.originSec;
-      const { clipId, targetTrackId, startSec } = current;
       // Built when applied, on whatever the previous edit left: gestures are deltas, so
       // one still saving never gets overwritten by this one.
-      onEdit(
-        group && targetTrackId === found.track.id
-          ? (latest) => nudgeClipsEdit(latest, ids, deltaSec)
-          : (latest) => moveClipEdit(latest, clipId, targetTrackId, startSec),
-      );
+      onEdit(moveBuild(current));
       return;
     }
     const edge = current.mode === 'trim-start' ? 'start' : 'end';
@@ -421,7 +521,14 @@ export const EditTimeline = memo(function EditTimeline({
       const clip = findClip(latest, clipId)?.clip;
       if (!clip) return null;
       const edgeNow = edge === 'start' ? clip.timelineStartSec : clipEnd(clip);
-      return trimEdit(latest, clipId, edge, edgeNow + (edgeSec - originSec), sourceDurationSec);
+      return trimEdit(
+        latest,
+        clipId,
+        edge,
+        edgeNow + (edgeSec - originSec),
+        sourceDurationSec,
+        mode,
+      );
     });
   };
 
@@ -446,37 +553,43 @@ export const EditTimeline = memo(function EditTimeline({
       <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border/60 px-2 py-1.5">
         <ShortcutTooltip label={translateUi('split_at_playhead_c4a4b9c3')} shortcut="split">
           <Button
-            size="icon"
+            size="sm"
             variant="ghost"
-            className="size-7"
+            className="h-7 gap-1 px-2 text-xs max-xl:size-7 max-xl:p-0"
             aria-label={translateUi('split_at_playhead_c4a4b9c3')}
             onClick={() => onShortcut('split')}
           >
             <Scissors className="size-3.5" />
+            <span className="max-xl:sr-only">{translateUi('split_32afaa78')}</span>
           </Button>
         </ShortcutTooltip>
         <ShortcutTooltip label={translateUi('duplicate_02cdaabf')} shortcut="duplicate">
           <Button
-            size="icon"
+            size="sm"
             variant="ghost"
-            className="size-7"
+            className="h-7 gap-1 px-2 text-xs max-xl:size-7 max-xl:p-0"
             aria-label={translateUi('duplicate_selection_907adf3e')}
             disabled={selection.length === 0}
             onClick={() => onShortcut('duplicate')}
           >
             <Copy className="size-3.5" />
+            <span className="max-xl:sr-only">{translateUi('duplicate_02cdaabf')}</span>
           </Button>
         </ShortcutTooltip>
-        <ShortcutTooltip label={translateUi('ripple_delete_c897c443')} shortcut="rippleDelete">
+        <ShortcutTooltip
+          label={translateUi('ripple_delete_c897c443')}
+          shortcut={mode === 'magnetic' ? 'rippleDelete' : undefined}
+        >
           <Button
-            size="icon"
+            size="sm"
             variant="ghost"
-            className="size-7"
+            className="h-7 gap-1 px-2 text-xs max-xl:size-7 max-xl:p-0"
             aria-label={translateUi('ripple_delete_selection_8af78f4f')}
             disabled={selection.length === 0}
             onClick={() => onShortcut('rippleDelete')}
           >
             <Trash2 className="size-3.5" />
+            <span className="max-xl:sr-only">{translateUi('ripple_delete_c897c443')}</span>
           </Button>
         </ShortcutTooltip>
         <ShortcutTooltip
@@ -485,16 +598,32 @@ export const EditTimeline = memo(function EditTimeline({
           }
         >
           <Button
-            size="icon"
+            size="sm"
             variant={snapping ? 'secondary' : 'ghost'}
-            className="size-7"
+            className="h-7 gap-1 px-2 text-xs max-xl:size-7 max-xl:p-0"
             aria-label={translateUi('toggle_snapping_13c56171')}
             aria-pressed={snapping}
             onClick={() => setSnapping((value) => !value)}
           >
             <Magnet className="size-3.5" />
+            <span className="max-xl:sr-only">{translateUi('snap_98df9a59')}</span>
           </Button>
         </ShortcutTooltip>
+        <div className="flex items-center rounded-md border border-border/60">
+          {(['magnetic', 'free'] as const).map((option) => (
+            <Button
+              key={option}
+              size="sm"
+              variant={mode === option ? 'secondary' : 'ghost'}
+              className="h-7 px-2 text-xs"
+              data-timeline-mode={option}
+              aria-pressed={mode === option}
+              onClick={() => onModeChange(option)}
+            >
+              {translateUi(option === 'magnetic' ? 'timelineMagnetic' : 'timelineFree')}
+            </Button>
+          ))}
+        </div>
         <DropdownMenu>
           <DropdownMenuTrigger
             render={<Button size="sm" variant="ghost" className="h-7 gap-1 text-xs" />}
@@ -534,6 +663,7 @@ export const EditTimeline = memo(function EditTimeline({
 
       {/* biome-ignore lint/a11y/noStaticElementInteractions: file drop target and zoom wheel; Import and the Media tab are the keyboard path. */}
       <div
+        ref={scrollRef}
         className="relative min-h-0 flex-1 overflow-auto"
         onWheel={(event) => {
           if (!event.ctrlKey && !event.metaKey) return;
@@ -574,6 +704,8 @@ export const EditTimeline = memo(function EditTimeline({
             />
             <TimelineRuler
               totalSec={contentSec}
+              fromSec={fromSec}
+              toSec={toSec}
               pxPerSec={pxPerSec}
               markers={project.markers}
               onDetectBeats={onDetectBeats}
@@ -582,6 +714,7 @@ export const EditTimeline = memo(function EditTimeline({
                 if (event.button !== 0 || !event.currentTarget.contains(event.target as Node))
                   return;
                 lanesRef.current?.setPointerCapture(event.pointerId);
+                store.setScrubbing(true);
                 setDragState({ mode: 'scrub', pointerId: event.pointerId });
                 onSeek(snap(timeAt(event.clientX), []));
               }}
@@ -626,7 +759,7 @@ export const EditTimeline = memo(function EditTimeline({
                         onClick={() => onTrackState(track, { muted: !trackIsMuted(track) })}
                       >
                         {trackIsMuted(track) ? (
-                          <VolumeX className="size-3" />
+                          <VolumeOff className="size-3" />
                         ) : (
                           <Volume2 className="size-3" />
                         )}
@@ -641,7 +774,11 @@ export const EditTimeline = memo(function EditTimeline({
                         className="text-muted-foreground hover:text-foreground"
                         onClick={() => onTrackState(track, { locked: !track.locked })}
                       >
-                        {track.locked ? <Lock className="size-3" /> : <Unlock className="size-3" />}
+                        {track.locked ? (
+                          <Lock className="size-3" />
+                        ) : (
+                          <LockOpen className="size-3" />
+                        )}
                       </button>
                     </ContextMenuTrigger>
                     <ContextMenuContent className="w-52">
@@ -656,7 +793,7 @@ export const EditTimeline = memo(function EditTimeline({
                       <ContextMenuItem
                         onClick={() => onTrackState(track, { muted: !trackIsMuted(track) })}
                       >
-                        {trackIsMuted(track) ? <Volume2 /> : <VolumeX />}{' '}
+                        {trackIsMuted(track) ? <Volume2 /> : <VolumeOff />}{' '}
                         {trackIsMuted(track)
                           ? translateUi('unmute_ce4ee4ef')
                           : translateUi('mute_8dd6857b')}
@@ -664,7 +801,7 @@ export const EditTimeline = memo(function EditTimeline({
                       <ContextMenuItem
                         onClick={() => onTrackState(track, { locked: !track.locked })}
                       >
-                        {track.locked ? <Unlock /> : <Lock />}{' '}
+                        {track.locked ? <LockOpen /> : <Lock />}{' '}
                         {track.locked
                           ? translateUi('unlock_4ac709aa')
                           : translateUi('lock_db44b8db')}
@@ -720,7 +857,8 @@ export const EditTimeline = memo(function EditTimeline({
               }}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
-              onPointerCancel={() => setDragState(null)}
+              onPointerCancel={cancelDrag}
+              onLostPointerCapture={cancelDrag}
             >
               {lanes.length === 0 ? (
                 <div className="flex h-40 items-center justify-center text-xs text-muted-foreground">
@@ -747,6 +885,8 @@ export const EditTimeline = memo(function EditTimeline({
                       drag.clipId === clip.id
                         ? drag
                         : null;
+                    if (!dragging && (clipEnd(clip) < fromSec || clip.timelineStartSec > toSec))
+                      return null;
                     const movingAway = dragging?.mode === 'move' && dragging.moved;
                     const start =
                       dragging?.mode === 'trim-start'
@@ -760,6 +900,7 @@ export const EditTimeline = memo(function EditTimeline({
                       <div key={clip.id} className={movingAway ? 'opacity-30' : undefined}>
                         <TimelineClipView
                           clip={clip}
+                          mode={mode}
                           topPx={
                             4 +
                             (clipLayouts.get(track.id)?.rows.get(clip.id) ?? 0) *
@@ -787,6 +928,7 @@ export const EditTimeline = memo(function EditTimeline({
                         return found ? (
                           <TimelineClipView
                             clip={found.clip}
+                            mode={mode}
                             topPx={
                               4 +
                               (clipLayouts.get(track.id)?.rows.get(found.clip.id) ?? 0) *
@@ -809,6 +951,8 @@ export const EditTimeline = memo(function EditTimeline({
                     ? mainOrder.slice(0, -1).map((clip, index) => {
                         const next = mainOrder[index + 1];
                         if (!next) return null;
+                        const seamSec = (clipEnd(clip) + next.timelineStartSec) / 2;
+                        if (seamSec < fromSec || seamSec > toSec) return null;
                         return (
                           <TransitionSeam
                             key={`${clip.id}:${next.id}`}
@@ -828,7 +972,7 @@ export const EditTimeline = memo(function EditTimeline({
                                 transition.toClipId === next.id,
                             )}
                             // A transition overlaps the two clips; its seam sits mid-overlap.
-                            leftPx={((clipEnd(clip) + next.timelineStartSec) / 2) * pxPerSec}
+                            leftPx={seamSec * pxPerSec}
                             onApply={onTransition}
                           />
                         );

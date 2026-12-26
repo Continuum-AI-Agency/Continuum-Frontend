@@ -7,26 +7,26 @@ import {
 } from '@continuum/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { defaultFilter } from 'cmdk';
-import {
-  Check,
-  ChevronDown,
-  Copy,
-  Download,
-  FolderOpen,
-  History,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Settings2,
-  Share2,
-  Text,
-  Trash2,
-} from 'lucide-react';
 import { useLocale, type useTranslations, useTranslations as useUiTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ActionMenuItems, type GridAction } from '@/components/forge/gridActions';
 import { NameDialog } from '@/components/forge/RenderSetMenu';
+import {
+  ArrowDownToLine,
+  Check,
+  ChevronDown,
+  Copy,
+  Ellipsis,
+  FolderOpen,
+  Pencil,
+  Plus,
+  RefreshCw,
+  RotateCcwClock,
+  Settings2,
+  Share2,
+  TextAlignStart,
+  Trash2,
+} from '@/components/icons';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -419,7 +419,7 @@ export function RenderSetTabs({
         {
           id: 'describe',
           label: translateUi('edit_description_3495f1b0'),
-          icon: Text,
+          icon: TextAlignStart,
           disabledReason: active ? null : 'Open the set first',
           run: () => setDescribing((current) => current + 1),
         },
@@ -432,7 +432,7 @@ export function RenderSetTabs({
         {
           id: 'download',
           label: translateUi('download_set_5bfdcac2'),
-          icon: Download,
+          icon: ArrowDownToLine,
           hint: 'One zip of every row’s newest render, with a manifest',
           run: () => void downloadRenderSet(brandId, set, translateUi),
         },
@@ -446,7 +446,7 @@ export function RenderSetTabs({
         {
           id: 'history',
           label: translateUi('version_history_ac3fc859'),
-          icon: History,
+          icon: RotateCcwClock,
           run: () => onHistory(set),
         },
         ...(set.contractHash === contractHash
@@ -650,7 +650,7 @@ export function RenderSetTabs({
                     })}
                     className="text-muted-foreground"
                   >
-                    <MoreHorizontal aria-hidden />
+                    <Ellipsis aria-hidden />
                   </Button>
                 }
               />
@@ -695,7 +695,8 @@ export function RenderSetTabs({
             className={delivery ? undefined : 'ml-auto'}
             onClick={() => confirmDiscard(onImportDraft)}
           >
-            <History data-icon="inline-start" /> {translateUi('import_browser_draft_0694875c')}
+            <RotateCcwClock data-icon="inline-start" />{' '}
+            {translateUi('import_browser_draft_0694875c')}
           </Button>
         ) : null}
       </div>

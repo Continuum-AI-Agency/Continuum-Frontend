@@ -12,10 +12,10 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { TriangleAlert } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
+import { TriangleAlert } from '@/components/icons';
 import { AssignmentsDialog } from '@/components/integrations/AssignmentsDialog';
 import { useConnectionHealth } from '@/components/live/suggest/connectionHealth';
 import type { PlatformKey } from '@/components/onboarding/platforms';

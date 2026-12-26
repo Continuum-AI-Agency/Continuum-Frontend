@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { calendarDestinations } from '@/lib/organic/calendarDestinations';
 import { UNSCHEDULED_DAY_ID } from './calendar-utils';
 import type { PlannerPlatform } from './planner-platforms';
 import {
@@ -57,6 +58,11 @@ const groupIds = (days: OrganicCalendarDay[], todayId = TODAY) =>
   }));
 
 describe('derivePlannerAttention', () => {
+  it('treats a cancelled timestamp as unscheduled even if the previous day has passed', () => {
+    expect(
+      groupIds([day('2026-10-16', [draft('cancelled', 'draft', { needsScheduleTime: true })])]),
+    ).toEqual([{ key: 'unscheduled', ids: ['cancelled'] }]);
+  });
   it('orders the groups Overdue, Failed, Needs media, Needs approval, Unscheduled', () => {
     const days = [
       day(UNSCHEDULED_DAY_ID, [draft('loose', 'draft')]),
@@ -283,12 +289,33 @@ describe('derivePlannerDock', () => {
     expect(result.openDays).toBe(21);
   });
 
-  it('counts a cross-posted draft once but closes every platform it goes to', () => {
-    const result = dock([
-      day('2026-10-18', [draft('both', 'scheduled', { platforms: ['instagram', 'facebook'] })]),
-    ]);
-    expect(lookaheadDay(result, '2026-10-18')?.planned).toBe(1);
-    expect(openKeys(result, '2026-10-18')).toEqual([]);
+  it('counts each destination once before and after publication', () => {
+    const group = draft('both', 'scheduled', {
+      title: 'Coffee',
+      platforms: ['instagram', 'facebook'],
+      backendDraftId: 'be',
+    });
+    const dayId = '2026-10-18';
+    for (const published of [false, true]) {
+      const projected = calendarDestinations(
+        [day(dayId, [published ? { ...group, status: 'published' } : group])],
+        published
+          ? [
+              {
+                ...post(dayId, 'facebook'),
+                source: 'published_posts',
+                title: 'Coffee',
+                draftId: 'be',
+              },
+            ]
+          : [],
+        'New post',
+        'Content idea',
+      );
+      const result = dock(projected.days, { postedContent: projected.postedContent });
+      expect(lookaheadDay(result, dayId)?.planned).toBe(2);
+      expect(openKeys(result, dayId)).toEqual([]);
+    }
   });
 
   it('files a platformless draft under Instagram, as the week grid does', () => {

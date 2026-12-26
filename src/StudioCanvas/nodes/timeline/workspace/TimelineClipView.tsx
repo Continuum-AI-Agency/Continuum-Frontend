@@ -1,8 +1,8 @@
 'use client';
 
 import { type EditorClip, sampleNumericTrack } from '@continuum/contracts';
-import { AudioLines, Copy, Scissors, Trash2, VolumeX, Waves } from 'lucide-react';
 import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
+import { AudioLines, Copy, Scissors, Trash2, VolumeOff, WavesHorizontal } from '@/components/icons';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -22,6 +22,7 @@ import { volumeKeyframesOf } from '../../../utils/splice/timelineAudioEnvelope';
 import { ClipWaveform } from '../ClipWaveform';
 import { useClipMediaPreview } from '../useClipMediaPreview';
 import { TIMELINE_SHORTCUT_KEYS as KEYS } from '../useTimelineKeymap';
+import type { TimelineMode } from './timelineEdits';
 
 /** Each action names the clip it was opened on; the workspace widens it to the selection. */
 export type ClipMenuActions = MotionMenuActions & {
@@ -128,6 +129,7 @@ function VolumeLine({ clip }: { clip: Extract<EditorClip, { kind: 'audio' }> }) 
  */
 export function TimelineClipView({
   clip,
+  mode,
   isMain,
   leftPx,
   widthPx,
@@ -142,6 +144,7 @@ export function TimelineClipView({
   onContextMenu,
 }: {
   clip: EditorClip;
+  mode: TimelineMode;
   isMain: boolean;
   leftPx: number;
   widthPx: number;
@@ -298,7 +301,7 @@ export function TimelineClipView({
         </ContextMenuItem>
         {isVideo ? (
           <ContextMenuItem onClick={() => actions.toggleClipAudio(clip.id)}>
-            <VolumeX />{' '}
+            <VolumeOff />{' '}
             {clip.kind === 'video' && clip.audioEnabled
               ? translateUi('mute_clip_audio_9fd36760')
               : translateUi('unmute_clip_audio_e5771f89')}
@@ -311,7 +314,7 @@ export function TimelineClipView({
               <AudioLines /> {translateUi('cut_pauses_in_this_clip_309eb87f')}
             </ContextMenuItem>
             <ContextMenuItem onClick={() => actions.detectBeats(clip.id)}>
-              <Waves /> {translateUi('detect_beats_from_this_clip_9d534871')}
+              <WavesHorizontal /> {translateUi('detect_beats_from_this_clip_9d534871')}
             </ContextMenuItem>
           </>
         ) : null}
@@ -319,12 +322,15 @@ export function TimelineClipView({
         <ContextMenuSeparator />
         <ContextMenuItem variant="destructive" onClick={() => actions.rippleDelete(clip.id)}>
           <Trash2 /> {translateUi('ripple_delete_c897c443')}{' '}
-          <ContextMenuShortcut>{KEYS.rippleDelete}</ContextMenuShortcut>
+          {mode === 'free' ? null : <ContextMenuShortcut>{KEYS.rippleDelete}</ContextMenuShortcut>}
         </ContextMenuItem>
-        {isMain ? null : (
+        {isMain && mode === 'magnetic' ? null : (
           <ContextMenuItem variant="destructive" onClick={() => actions.deleteLeaveGap(clip.id)}>
             {' '}
-            {translateUi('delete_leave_gap_51283952')}
+            {translateUi('delete_leave_gap_51283952')}{' '}
+            {mode === 'free' ? (
+              <ContextMenuShortcut>{KEYS.rippleDelete}</ContextMenuShortcut>
+            ) : null}
           </ContextMenuItem>
         )}
       </ContextMenuContent>

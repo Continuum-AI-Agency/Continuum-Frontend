@@ -792,7 +792,7 @@ export function snugMeasure(
 
 /**
  * The largest scale, up to `scale`, at which every word fits the measure whole. `breakLines`
- * splits a word wider than the measure mid-word, and the Easy Fit stills shipped "descuent / o"
+ * splits a word wider than the measure mid-word, and the Marca Uno stills shipped "descuent / o"
  * and "anualida / d": a paragraph shrinks instead, however narrow its column.
  */
 export function wordFitScale(

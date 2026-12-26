@@ -8,8 +8,8 @@
 // label and sentence arrives from the Backend (`LiveTrendsRadarResponse`); an empty radar says
 // exactly why.
 
-import { ArrowUpRight, ExternalLink, Sparkles, TrendingUp } from 'lucide-react';
 import { useState } from 'react';
+import { ArrowUpRight, Sparkles, SquareArrowOutUpRight, TrendingUp } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -244,7 +244,7 @@ function TrendRow({
             rel="noreferrer"
             target="_blank"
           >
-            <ExternalLink className="size-4" />
+            <SquareArrowOutUpRight className="size-4" />
           </a>
         ) : null}
         <Button

@@ -5,7 +5,7 @@
 // opens the inline edit. Automatic reads never ask: they re-read themselves.
 
 import type { LiveKnowledgeItem } from '@continuum/contracts';
-import { Clock } from 'lucide-react';
+import { Clock } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useConfirmKnowledge } from './api';

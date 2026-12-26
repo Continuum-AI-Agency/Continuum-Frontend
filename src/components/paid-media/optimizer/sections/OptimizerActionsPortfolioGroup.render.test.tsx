@@ -382,7 +382,7 @@ const renderGroup = (over: Partial<PortfolioListItem> = {}) =>
     <OptimizerActionsPortfolioGroup adAccountId="act_1" brandId="b1" portfolio={portfolio(over)} />,
   );
 
-// Easy Fit → Tours, 2026-09-28: an asked-for row's handoff opened this proposal, the worker
+// Marca Uno → Tours, 2026-09-28: an asked-for row's handoff opened this proposal, the worker
 // blocked it for want of creatives, and the next cycle superseded it — expiring the
 // recommendation, which therefore left the report. The row that opened it still says "Open
 // the audience proposal", and that press has to land here.
@@ -1884,7 +1884,7 @@ describe("a Google portfolio's pending platform card in its queue", () => {
         brandId="b1"
         platformCards={cards}
         portfolio={portfolio({
-          ad_account_id: '5251780631',
+          ad_account_id: '7000001004',
           pending_recommendations: 1,
           platforms: ['google_ads'],
         })}
@@ -1937,7 +1937,7 @@ describe("a portfolio's money is in the portfolio's own currency", () => {
     activeReport = rebalanceReport;
     activeAccountCurrency = null;
     const { container } = renderGroup({
-      ad_account_id: '5251780631',
+      ad_account_id: '7000001004',
       currency: 'MXN',
       platforms: ['google_ads'],
     });

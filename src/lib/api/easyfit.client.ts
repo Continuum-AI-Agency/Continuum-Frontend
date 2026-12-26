@@ -1,4 +1,4 @@
-// Browser client for the Easy Fit "Altas" module on the Backend (`/easyfit/*`). Every answer
+// Browser client for the Marca Uno "Altas" module on the Backend (`/easyfit/*`). Every answer
 // is parsed against its `@continuum/contracts` schema, so a shape drift fails here, at the
 // boundary, instead of as an undefined deep inside a chart.
 

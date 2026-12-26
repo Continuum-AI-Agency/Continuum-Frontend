@@ -2,8 +2,8 @@
 // cannot be represented by one primitive field route to a focused panel below.
 
 import type { ActionId, ShaderEffectV1, ShaderStackV1 } from '@continuum/contracts';
-import { X } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
+import { X } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { ColorField } from '@/components/ui/color-field';
 import { Input } from '@/components/ui/input';
@@ -217,6 +217,27 @@ function NumericField({
 const CONFIG_MODE_GATES: Partial<
   Record<ActionId, { discriminator: string; reads: Readonly<Record<string, readonly string[]>> }>
 > = {
+  'image.blur': {
+    discriminator: 'kind',
+    reads: {
+      gaussian: ['radiusPx'],
+      box: ['radiusPx'],
+      bokeh: ['radiusPx'],
+      motion: ['radiusPx', 'angleDeg'],
+      radial: ['radiusPx', 'centerX', 'centerY'],
+      bilateral: ['radiusPx', 'edgeThreshold'],
+      tiltShift: ['radiusPx', 'focusY', 'focusHeight'],
+      targetColor: ['radiusPx', 'color', 'tolerance', 'softness'],
+    },
+  },
+  'image.chromaKey': {
+    discriminator: 'mode',
+    reads: {
+      remove: ['color', 'tolerance', 'softness'],
+      isolate: ['color', 'tolerance', 'softness'],
+      replace: ['color', 'replacement', 'tolerance', 'softness'],
+    },
+  },
   'video.extractFrames': {
     discriminator: 'mode',
     reads: {
@@ -401,12 +422,6 @@ export function ActionConfigFields({
   // The op's defaults merged over what is stored, so an unconfigured node shows the
   // values the runner will actually use rather than empty controls.
   const current = parseActionConfig(actionId, config);
-  const metadata = useStudioMetadata();
-  const fields = fieldsForMode(actionId, configFieldsFor(actionId), current).map((field) => ({
-    ...field,
-    label: metadata(field.label),
-  }));
-
   const write = (key: string, value: unknown) => {
     patch(nodeId, 'action', { config: { ...current, [key]: value } });
   };
@@ -427,6 +442,27 @@ export function ActionConfigFields({
   if (actionId === 'image.shader' || actionId === 'video.shader') {
     return <ShaderActionConfig nodeId={nodeId} current={current} onWrite={write} />;
   }
+  return <ScalarActionFields nodeId={nodeId} actionId={actionId} current={current} write={write} />;
+}
+
+/** Shared by live nodes and action drafts. Draft edits must never patch a canvas node. */
+export function ScalarActionFields({
+  nodeId,
+  actionId,
+  current,
+  write,
+}: {
+  nodeId: string;
+  actionId: ActionId;
+  current: Record<string, unknown>;
+  write: (key: string, value: unknown) => void;
+}) {
+  const metadata = useStudioMetadata();
+  const fields = fieldsForMode(actionId, configFieldsFor(actionId), current).map((field) => ({
+    ...field,
+    label: metadata(field.label),
+  }));
+
   return (
     <div className="flex flex-col gap-3">
       {fields.map((field) => {

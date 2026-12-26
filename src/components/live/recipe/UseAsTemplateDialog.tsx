@@ -6,8 +6,8 @@
 // The dialog lists the target brands, takes a name, and then shows what landed and what is flagged.
 
 import type { LiveTemplateResponse } from '@continuum/contracts';
-import { CircleCheck, CircleDashed } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { CircleCheck, CircleDashed } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {

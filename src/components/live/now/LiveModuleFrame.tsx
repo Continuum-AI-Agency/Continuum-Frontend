@@ -46,22 +46,6 @@ import {
   type LiveSize,
   liveTouchedByLatestTurn,
 } from '@continuum/contracts';
-import {
-  BookOpen,
-  Bot,
-  Eye,
-  Lock,
-  LockOpen,
-  MoreHorizontal,
-  Pin,
-  Radio,
-  RefreshCw,
-  Sparkles,
-  Sprout,
-  Trash2,
-  User,
-  Wand2,
-} from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   type ComponentType,
@@ -73,6 +57,21 @@ import {
   useRef,
   useState,
 } from 'react';
+import {
+  BookOpen,
+  Bot,
+  Ellipsis,
+  Eye,
+  Lock,
+  LockOpen,
+  Pin,
+  Radio,
+  RefreshCw,
+  Sparkles,
+  Trash2,
+  User,
+  WandSparkles,
+} from '@/components/icons';
 import { readContextOf } from '@/components/live/archetypes/readContext';
 import { askAboutModule } from '@/components/live/ask/selection';
 import { FilterSkipMarker } from '@/components/live/filters/FilterSkipMarker';
@@ -102,9 +101,10 @@ import { AddedByAgent, ModuleHistory } from './ModuleHistory';
 import { COARSE_TAP } from './touchTarget';
 import { switchesWindow, WindowChips } from './WindowChips';
 
+// One Jaina (2026-12-20): a module the organic runtime placed is shown as Jaina's.
 const ORIGIN_ICON: Record<LiveOrigin, ComponentType<{ className?: string }>> = {
   jaina: Sparkles,
-  organic: Sprout,
+  organic: Sparkles,
   mcp: Bot,
   watchman: Eye,
   context: BookOpen,
@@ -208,11 +208,18 @@ function StatusBadge({ module }: { module: LiveModule }) {
  */
 const LEGACY_EMIT_REASON = /^(.+?) (leyó|read) \S[\s\S]*? (en este turno|this turn):/;
 
+/** The Organic agent is Jaina now (2026-12-20): a stored reason naming it is shown as hers. */
+const ORGANIC_AGENT_NAME = /^(el agente org[aá]nico|the organic agent)$/i;
+
 export function whyChip(reason: string): string {
   const legacy = LEGACY_EMIT_REASON.exec(reason);
   if (!legacy) return reason;
   const named = legacy[1] ?? '';
-  const who = /^(El|The) /.test(named) ? named[0]?.toLowerCase() + named.slice(1) : named;
+  const who = ORGANIC_AGENT_NAME.test(named)
+    ? 'Jaina'
+    : /^(El|The) /.test(named)
+      ? named[0]?.toLowerCase() + named.slice(1)
+      : named;
   return legacy[2] === 'leyó'
     ? `Por tu conversación con ${who}`
     : `From your conversation with ${who}`;
@@ -235,7 +242,7 @@ function MorphedBadge({ from }: { from: string }) {
       title={t('live_module_morphed_from', { title: from })}
       data-testid="live-module-morphed"
     >
-      <Wand2 className="size-3" aria-hidden="true" />
+      <WandSparkles className="size-3" aria-hidden="true" />
       {t('live_module_morphed')}
     </span>
   );
@@ -351,7 +358,7 @@ function ModuleMenu({ module }: { module: LiveModule }) {
           />
         }
       >
-        <MoreHorizontal className="size-4" />
+        <Ellipsis className="size-4" />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 p-1.5" data-testid="live-module-menu-content">
         <button

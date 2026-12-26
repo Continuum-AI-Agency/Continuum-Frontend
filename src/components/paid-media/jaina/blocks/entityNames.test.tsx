@@ -18,15 +18,15 @@ const block = (raw: Record<string, unknown>): CheckpointBlockV2 =>
 
 describe('idKey — what a raw id looks like', () => {
   it('reads every spelling of a Meta id down to its digits', () => {
-    expect(idKey('act_521903353286118')).toBe('521903353286118');
-    expect(idKey('account-521903353286118')).toBe('521903353286118');
+    expect(idKey('act_700000000001009')).toBe('700000000001009');
+    expect(idKey('account-700000000001009')).toBe('700000000001009');
     expect(idKey('campaign-120212345678901')).toBe('120212345678901');
     expect(idKey('adset_120212345678901')).toBe('120212345678901');
     expect(idKey('120212345678901')).toBe('120212345678901');
   });
 
   it('is not fooled by a name', () => {
-    expect(idKey('Easyfit')).toBeNull();
+    expect(idKey('Marcauno')).toBeNull();
     expect(idKey('CAÑADAS // MENSAJES // AGOSTO 2026')).toBeNull();
     expect(idKey('Copy 3')).toBeNull();
     expect(idKey('')).toBeNull();
@@ -83,18 +83,18 @@ describe('entityNamesOf — the names the report already knows', () => {
       block({
         block_id: 'kpis',
         category: 'metric_grid',
-        title: 'Key Metrics — account-521903353286118',
+        title: 'Key Metrics — account-700000000001009',
         provenance: {
           source: 'computed',
           tool: 'get_key_metrics',
           period: null,
-          entity_label: 'Easyfit',
+          entity_label: 'Marcauno',
           record_count: 4,
         },
         metrics: [],
       }),
     ]);
-    expect(names.get('521903353286118')).toBe('Easyfit');
+    expect(names.get('700000000001009')).toBe('Marcauno');
   });
 
   it('never records an id as a name', () => {
@@ -102,12 +102,12 @@ describe('entityNamesOf — the names the report already knows', () => {
       block({
         block_id: 'kpis',
         category: 'metric_grid',
-        title: 'Key Metrics — act_521903353286118',
+        title: 'Key Metrics — act_700000000001009',
         provenance: {
           source: 'computed',
           tool: null,
           period: null,
-          entity_label: 'act_521903353286118',
+          entity_label: 'act_700000000001009',
           record_count: 4,
         },
         metrics: [],
@@ -118,16 +118,16 @@ describe('entityNamesOf — the names the report already knows', () => {
 });
 
 describe('displayBlockTitle — names, never ids', () => {
-  const names = new Map([['521903353286118', 'Easyfit']]);
+  const names = new Map([['700000000001009', 'Marcauno']]);
 
   it('swaps a trailing id for the name when the report knows one', () => {
-    expect(displayBlockTitle('Key Metrics — account-521903353286118', names)).toBe(
-      'Key Metrics — Easyfit',
+    expect(displayBlockTitle('Key Metrics — account-700000000001009', names)).toBe(
+      'Key Metrics — Marcauno',
     );
-    expect(displayBlockTitle('Performance Trend — act_521903353286118', names)).toBe(
-      'Performance Trend — Easyfit',
+    expect(displayBlockTitle('Performance Trend — act_700000000001009', names)).toBe(
+      'Performance Trend — Marcauno',
     );
-    expect(displayBlockTitle('Top Results - 521903353286118', names)).toBe('Top Results — Easyfit');
+    expect(displayBlockTitle('Top Results - 700000000001009', names)).toBe('Top Results — Marcauno');
   });
 
   it('keeps an honest id when nobody named it, and a title with no id at all', () => {
@@ -137,11 +137,11 @@ describe('displayBlockTitle — names, never ids', () => {
     expect(displayBlockTitle('Rendimiento general de la cuenta', names)).toBe(
       'Rendimiento general de la cuenta',
     );
-    expect(displayBlockTitle('Spend — Easyfit', names)).toBe('Spend — Easyfit');
+    expect(displayBlockTitle('Spend — Marcauno', names)).toBe('Spend — Marcauno');
   });
 
   it('resolves a bare entity the same way', () => {
-    expect(displayEntity('act_521903353286118', names)).toBe('Easyfit');
+    expect(displayEntity('act_700000000001009', names)).toBe('Marcauno');
     expect(displayEntity('act_1', names)).toBe('act_1');
   });
 });
@@ -149,18 +149,18 @@ describe('displayBlockTitle — names, never ids', () => {
 describe('BlockHeading — the title every block draws', () => {
   it('prints the name from the report’s map and never the raw id', () => {
     render(
-      <EntityNamesProvider names={new Map([['521903353286118', 'Easyfit']])}>
-        <BlockHeading title="Key Metrics — account-521903353286118" />
+      <EntityNamesProvider names={new Map([['700000000001009', 'Marcauno']])}>
+        <BlockHeading title="Key Metrics — account-700000000001009" />
       </EntityNamesProvider>,
     );
-    expect(screen.getByRole('heading', { name: 'Key Metrics — Easyfit' })).toBeTruthy();
-    expect(screen.queryByText(/521903353286118/)).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Key Metrics — Marcauno' })).toBeTruthy();
+    expect(screen.queryByText(/700000000001009/)).toBeNull();
   });
 
   it('prints the title as given outside any report', () => {
-    render(<BlockHeading title="Key Metrics — account-521903353286118" />);
+    render(<BlockHeading title="Key Metrics — account-700000000001009" />);
     expect(
-      screen.getByRole('heading', { name: 'Key Metrics — account-521903353286118' }),
+      screen.getByRole('heading', { name: 'Key Metrics — account-700000000001009' }),
     ).toBeTruthy();
   });
 

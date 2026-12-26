@@ -9,7 +9,6 @@ import {
   type AdminTrialSetupRequest,
   adminTrialSetupRequestSchema,
 } from '@continuum/contracts';
-import { Loader2, RefreshCw, Undo2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
 import {
@@ -23,6 +22,7 @@ import {
 import { AdminActionConfirmation } from '@/components/admin/AdminActionConfirmation';
 import type { AdminBrandOption } from '@/components/admin/adminUserTypes';
 import { BrandTransferCombobox } from '@/components/admin/BrandTransferCombobox';
+import { RefreshCw, Spinner, Undo2 } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -342,7 +342,7 @@ export function ProgramsTab({ brands }: ProgramsTabProps) {
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={refresh} disabled={pending}>
-          {pending ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+          {pending ? <Spinner className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
           {uiText('programs_refresh')}
         </Button>
       </div>

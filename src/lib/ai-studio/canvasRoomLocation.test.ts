@@ -8,6 +8,10 @@ describe('canvasRoomHref', () => {
     );
   });
 
+  it('does not replay the camera bookmark in another room', () => {
+    expect(canvasRoomHref('roomId=old&resume=1', 'next')).toBe('?roomId=next');
+  });
+
   it('replaces a stale room instead of adding a second selector', () => {
     expect(canvasRoomHref('roomId=room-1&draftId=draft-1', 'room-2')).toBe(
       '?roomId=room-2&draftId=draft-1',

@@ -1,4 +1,4 @@
-// Every user-facing string of the Easy Fit dashboard, keyed by locale. Spanish is the
+// Every user-facing string of the Marca Uno dashboard, keyed by locale. Spanish is the
 // default (the prototype's copy); English is complete so switching is a one-line change in
 // useDashboardLocale. Finding titles and texts that arrive in the backend payload are NOT
 // here: they keep the language the payload carries.

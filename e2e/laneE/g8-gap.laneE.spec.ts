@@ -3,58 +3,58 @@ import { createBenchRecorder } from '../support/benchRecorder';
 import { audit, identityFor, Observations, openAs, revokeAll, settle, shot } from './support';
 
 // laneE:g8-gap — the G8 screen sweep's coverage gap (2026-10-27, g8-google.md §2b: the harness
-// killed the shell before Vivo 47's portfolio page at 1024/1440 and Vivo's Google tab, Actions
+// killed the shell before Agencia Demo's portfolio page at 1024/1440 and AgenciaDemo's Google tab, Actions
 // and Activity at 1440), plus the G8 screen findings shipped as fixed since (F16 honest Google
 // hero, F17 the test portfolio's reads, F2 no Approve on a Google pause), re-read on today's beta.
 // READ ONLY: navigation only — no Approve, Dismiss, Review moves or Run now.
 
-const VIVO_OWNER = 'mercadotecniavivo@gmail.com';
-const VIVO_47 = '61b80f51-709a-4408-9f11-04142a286baa';
-const EASYFIT_2026 = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
-const VIVO_GOOGLE_PORTFOLIO = 'e642c737-ddde-4622-af8f-4b5622da98d0';
-const EASYFIT_GOOGLE_PORTFOLIO = 'b9cebbcf-2832-440a-b326-3af20c19be37';
-const EASYFIT_TEST_PORTFOLIO = '5aaf5931-7407-4940-aab6-52e914bced45';
+const AGENCIA_OWNER = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
+const AGENCIA_DEMO = process.env.E2E_LIVE_BRAND_B ?? '00000000-0000-4000-8000-0000000c1e03';
+const MARCAUNO_2026 = process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01';
+const AGENCIA_GOOGLE_PORTFOLIO = 'e642c737-ddde-4622-af8f-4b5622da98d0';
+const MARCAUNO_GOOGLE_PORTFOLIO = 'b9cebbcf-2832-440a-b326-3af20c19be37';
+const MARCAUNO_TEST_PORTFOLIO = '5aaf5931-7407-4940-aab6-52e914bced45';
 
 const PAGES = [
   {
-    key: 'vivo-portfolio',
-    brand: VIVO_47,
-    path: `/scale?tab=performance&optimizerView=portfolios&portfolio=${VIVO_GOOGLE_PORTFOLIO}`,
+    key: 'agencia-portfolio',
+    brand: AGENCIA_DEMO,
+    path: `/scale?tab=performance&optimizerView=portfolios&portfolio=${AGENCIA_GOOGLE_PORTFOLIO}`,
     widths: [1024, 1440],
   },
   {
-    key: 'vivo-google',
-    brand: VIVO_47,
+    key: 'agencia-google',
+    brand: AGENCIA_DEMO,
     path: '/scale?tab=performance&optimizerView=overview&platform=google_ads',
     widths: [1440],
   },
   {
-    key: 'vivo-actions',
-    brand: VIVO_47,
+    key: 'agencia-actions',
+    brand: AGENCIA_DEMO,
     path: '/scale?tab=performance&optimizerView=actions',
     widths: [1440],
   },
   {
-    key: 'vivo-activity',
-    brand: VIVO_47,
+    key: 'agencia-activity',
+    brand: AGENCIA_DEMO,
     path: '/scale?tab=performance&optimizerView=logs',
     widths: [1440],
   },
   {
-    key: 'easyfit-google-portfolio',
-    brand: EASYFIT_2026,
-    path: `/scale?tab=performance&optimizerView=portfolios&portfolio=${EASYFIT_GOOGLE_PORTFOLIO}`,
+    key: 'marcauno-google-portfolio',
+    brand: MARCAUNO_2026,
+    path: `/scale?tab=performance&optimizerView=portfolios&portfolio=${MARCAUNO_GOOGLE_PORTFOLIO}`,
     widths: [1440],
   },
   {
-    key: 'easyfit-test-portfolio',
-    brand: EASYFIT_2026,
-    path: `/scale?tab=performance&optimizerView=portfolios&portfolio=${EASYFIT_TEST_PORTFOLIO}`,
+    key: 'marcauno-test-portfolio',
+    brand: MARCAUNO_2026,
+    path: `/scale?tab=performance&optimizerView=portfolios&portfolio=${MARCAUNO_TEST_PORTFOLIO}`,
     widths: [1440],
   },
   {
-    key: 'easyfit-actions',
-    brand: EASYFIT_2026,
+    key: 'marcauno-actions',
+    brand: MARCAUNO_2026,
     path: '/scale?tab=performance&optimizerView=actions',
     widths: [1440],
   },
@@ -66,11 +66,11 @@ test('laneE:g8-gap — the G8 sweep gap and its fixed findings', async ({ browse
   const recorder = createBenchRecorder('laneE:g8-gap', notes);
   const obs = new Observations('g8-gap');
   try {
-    const vivo = await identityFor(VIVO_OWNER);
+    const agencia = await identityFor(AGENCIA_OWNER);
     for (const item of PAGES) {
       for (const width of item.widths) {
         const name = `${item.key}@${width}-light`;
-        const opened = await openAs(browser, vivo, item.brand, { width, height: 900 }, 'light');
+        const opened = await openAs(browser, agencia, item.brand, { width, height: 900 }, 'light');
         const { page } = opened;
         try {
           const t0 = Date.now();
@@ -120,13 +120,13 @@ test('laneE:g8-gap — the G8 sweep gap and its fixed findings', async ({ browse
             shot: path,
           });
           recorder.record(`${name}: renders`, text.length > 200 ? 'PASS' : 'FAIL', `${ms} ms`);
-          if (item.key.includes('portfolio') && item.key !== 'easyfit-test-portfolio') {
+          if (item.key.includes('portfolio') && item.key !== 'marcauno-test-portfolio') {
             recorder.record(
               `${name}: F16 — the Google hero is not "no spend"`,
               facts.noSpendHero ? 'FAIL' : 'PASS',
             );
           }
-          if (item.key === 'easyfit-test-portfolio') {
+          if (item.key === 'marcauno-test-portfolio') {
             recorder.record(
               `${name}: F17 — the never-cycled test portfolio reads`,
               facts.serverDidNotAnswer.length === 0 ? 'PASS' : 'FAIL',

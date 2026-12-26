@@ -90,6 +90,8 @@ export interface RunActionArgs {
    * Every field is optional: a read that failed and a value that is absent are the same thing.
    */
   brand?: BrandTypeInputs | null;
+  /** The brand the run belongs to, for the ops that call the Backend for it. */
+  brandId?: string;
   signal?: AbortSignal;
   onProgress?: (fraction: number) => void;
 }

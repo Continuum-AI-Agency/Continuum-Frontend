@@ -4,14 +4,14 @@ import { cleanup, screen, waitFor } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 import { platformCardOf } from '../../../platformCards/platformCardModel';
 import {
-  EASYFIT_CARDS,
+  MARCAUNO_CARDS,
   PINK_FUNNEL,
   PINK_FUNNEL_ES,
-  VIVO_ACCOUNT,
-  VIVO_CAMPAIGNS,
-  VIVO_CARDS,
-  VIVO_CARDS_ES,
-  VIVO_PORTFOLIO,
+  AGENCIA_ACCOUNT,
+  AGENCIA_CAMPAIGNS,
+  AGENCIA_CARDS,
+  AGENCIA_CARDS_ES,
+  AGENCIA_PORTFOLIO,
 } from './__fixtures__/mixAuctionSignalReads';
 import {
   expectFitsAndThemes,
@@ -24,16 +24,16 @@ import {
 
 const served: Served = {
   account: {
-    account_id: '3710693645',
-    name: 'Vivo 47',
+    account_id: '7000001002',
+    name: 'Agencia Demo',
     currency: 'MXN',
     objective: 'lead',
     goal: null,
-    portfolioId: VIVO_PORTFOLIO,
+    portfolioId: AGENCIA_PORTFOLIO,
   },
-  cards: VIVO_CARDS,
-  overview: VIVO_ACCOUNT,
-  campaigns: VIVO_CAMPAIGNS,
+  cards: AGENCIA_CARDS,
+  overview: AGENCIA_ACCOUNT,
+  campaigns: AGENCIA_CAMPAIGNS,
   invoked: [],
 };
 mock.module('@/lib/supabase/client', () => ({
@@ -59,8 +59,8 @@ const texts = (testId: string) => screen.getAllByTestId(testId).map((node) => no
 const frameState = () =>
   screen.getByTestId('board-module-signal').getAttribute('data-module-state');
 
-describe('SignalLensView — Vivo 47: 85% of what Google counts are attention events', () => {
-  const state = stateOf(VIVO_CARDS);
+describe('SignalLensView — Agencia Demo: 85% of what Google counts are attention events', () => {
+  const state = stateOf(AGENCIA_CARDS);
 
   it('m: the whole bar with both costs, then the conversion actions compact', () => {
     const { container } = render(
@@ -119,7 +119,7 @@ describe('SignalLensView — Vivo 47: 85% of what Google counts are attention ev
   });
 });
 
-describe('SignalLensView — Pink Elephant: 1,608 clicks → 11 leads → 1 sale', () => {
+describe('SignalLensView — Marca Rosa: 1,608 clicks → 11 leads → 1 sale', () => {
   it('m: the three steps with their rates, the sale’s value and ROAS, and what is not measured', () => {
     const { container } = render(<SignalLensView size="m" state={stateOf([PINK_FUNNEL])} />);
     const steps = screen.getAllByTestId('signal-funnel-step');
@@ -150,9 +150,9 @@ describe('SignalLensView — Pink Elephant: 1,608 clicks → 11 leads → 1 sale
   });
 });
 
-describe('SignalLensView — Easy Fit: six actions, every one valued 1', () => {
+describe('SignalLensView — Marca Uno: six actions, every one valued 1', () => {
   it('s: the count of actions sharing one value, over the top three', () => {
-    render(<SignalLensView size="s" state={stateOf(EASYFIT_CARDS)} />);
+    render(<SignalLensView size="s" state={stateOf(MARCAUNO_CARDS)} />);
     expect(screen.getByTestId('signal-headline').textContent).toBe(
       'All 6conversion actions, every one valued 1',
     );
@@ -160,7 +160,7 @@ describe('SignalLensView — Easy Fit: six actions, every one valued 1', () => {
   });
 
   it('m: the takeaway counts them and says all six are primary', () => {
-    render(<SignalLensView size="m" state={stateOf(EASYFIT_CARDS)} />);
+    render(<SignalLensView size="m" state={stateOf(MARCAUNO_CARDS)} />);
     expect(screen.getAllByTestId('signal-action')).toHaveLength(6);
     expect(screen.getByTestId('signal-takeaway').textContent).toBe(
       'Las 6 acciones de conversión valen 1, y las 6 son principales.',
@@ -170,7 +170,7 @@ describe('SignalLensView — Easy Fit: six actions, every one valued 1', () => {
 
 describe('SignalLensView — the cards in Spanish, after the engine’s rewrite', () => {
   it('reads the same figures and keeps its chrome English', () => {
-    render(<SignalLensView size="l" state={stateOf([...VIVO_CARDS_ES, PINK_FUNNEL_ES])} />);
+    render(<SignalLensView size="l" state={stateOf([...AGENCIA_CARDS_ES, PINK_FUNNEL_ES])} />);
     expect(screen.getByTestId('signal-split-legend').textContent).toBe(
       'Visits and attention eventsLeads and sales',
     );

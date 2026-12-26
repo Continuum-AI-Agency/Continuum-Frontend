@@ -39,7 +39,7 @@ const MISSING_SPEC = {
 };
 
 const input = {
-  brand_id: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
+  brand_id: '00000000-0000-4000-8000-0000000c1e01',
   ad_account_id: 'act_1',
   name: 'Weekly',
   source_title: null,

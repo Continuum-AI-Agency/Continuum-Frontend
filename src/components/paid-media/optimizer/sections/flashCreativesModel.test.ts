@@ -41,7 +41,7 @@ describe('flash creatives model', () => {
       null,
       [ad('a', 'image')],
       'USD',
-      'Vivo',
+      'Agencia',
     );
     expect(brief.angle).toBe('Discount offer');
     expect(brief.audience).toBe('Prospecting · Broad');

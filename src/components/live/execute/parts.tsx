@@ -4,8 +4,16 @@
 // its credits, and the one runner every button goes through (it says what a refusal means).
 
 import type { Execution, ExecutionSource, ExecutionStatus } from '@continuum/contracts';
-import { Bot, Gauge, ListChecks, Lock, Sparkles, User } from 'lucide-react';
 import { useCallback, useState } from 'react';
+import {
+  Bot,
+  Gauge,
+  type IconComponent,
+  ListChecks,
+  Lock,
+  Sparkles,
+  User,
+} from '@/components/icons';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import {
   type ExecuteAction,
@@ -18,7 +26,7 @@ import { type ExecuteCopy, useExecuteCopy } from './copy';
 import { initialsOf, isInternal } from './model';
 import { EX_INTERNAL, EX_ORIGIN, exAvatar, exStatus, exWho, type StatusTone } from './styles';
 
-const ORIGIN_ICON: Record<ExecutionSource, typeof Bot> = {
+const ORIGIN_ICON: Record<ExecutionSource, IconComponent> = {
   live_chat: Bot,
   mcp: Sparkles,
   recommended_actions: ListChecks,

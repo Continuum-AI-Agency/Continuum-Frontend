@@ -14,8 +14,8 @@ import {
   chatPlatformLabel,
   stripProseMarks,
 } from '@continuum/contracts';
-import { AlertTriangle, ArrowUpRight, CalendarPlus, Check } from 'lucide-react';
 import { useState } from 'react';
+import { ArrowUpRight, CalendarPlus, Check, TriangleAlert } from '@/components/icons';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
 import { useChatCopy } from './copy';
@@ -89,7 +89,7 @@ export function ChatNotices({
           key={index}
           role="note"
         >
-          <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 text-warning" />
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 text-warning" />
           <span>
             {stripProseMarks(notice.text).replace(/`/g, '')}
             {notice.reconnect ? (

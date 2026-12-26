@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { DRAFT_INPUT_HANDLE } from '@continuum/contracts';
 import { ReactFlowProvider } from '@xyflow/react';
 import type { ComponentProps } from 'react';
-import { cleanup, render } from '@/components/library/__tests__/renderWithCreativeI18n';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+} from '@/components/library/__tests__/renderWithCreativeI18n';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import { useStudioStore } from '../stores/useStudioStore';
 import { OrganicPublishBlock } from './OrganicPublishBlock';
@@ -56,6 +62,84 @@ describe('PublisherBlock delivery-handoff state', () => {
     );
     expect(getByText('Wire a Planner Draft into this node.')).toBeTruthy();
     expect((getByRole('button', { name: /Post now/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('reviews the future time, account and caption before scheduling the saved revision', async () => {
+    const draftId = 'd4c93d67-0000-4000-8000-000000000002';
+    const scheduledAt = new Date(Date.now() + 86_400_000).toISOString();
+    const expectedUpdatedAt = new Date().toISOString();
+    const requests: { url: string; body: unknown }[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      requests.push({ url, body: JSON.parse(String(init?.body)) });
+      return Response.json(
+        url.endsWith('/publish-intent')
+          ? {
+              scheduled_at: scheduledAt,
+              expected_updated_at: expectedUpdatedAt,
+              intent_hash: 'reviewed',
+              caption: { present: true, length: 5, preview: 'Hello' },
+              media: { count: 1, required: 1, source: 'draft' },
+              publishable: true,
+              blockers: [],
+              warnings: [],
+              format: 'POST',
+              platform: 'instagram',
+              account: { id: 'ig-1', handle: 'sample', source: 'draft_column' },
+            }
+          : { draftId, scheduledAt, status: 'scheduled' },
+      );
+    }) as typeof fetch;
+    try {
+      useStudioStore.setState({
+        nodes: [
+          {
+            id: 'src',
+            type: 'plannerDraft',
+            position: { x: 0, y: 0 },
+            data: { targetDraftId: draftId, targetUpdatedAt: expectedUpdatedAt },
+          },
+          {
+            id: baseProps.id,
+            type: 'organicPublish',
+            position: { x: 0, y: 0 },
+            data: { schedule: 'scheduled' },
+          },
+        ] as unknown as ReturnType<typeof useStudioStore.getState>['nodes'],
+        edges: [
+          { id: 'wire', source: 'src', target: baseProps.id, targetHandle: DRAFT_INPUT_HANDLE },
+        ],
+      });
+      const view = renderNode(
+        <OrganicPublishBlock
+          {...baseProps}
+          type="organicPublish"
+          data={{ schedule: 'scheduled' }}
+        />,
+      );
+      fireEvent.click(view.getByRole('button', { name: 'Schedule' }));
+      const dialog = await view.findByRole('alertdialog');
+      expect(dialog.textContent).toContain('Hello');
+      expect(dialog.textContent).toContain('sample');
+      expect(requests).toHaveLength(1);
+      expect(requests[0]?.url).toContain('/publish-intent');
+      const confirm = Array.from(dialog.querySelectorAll('button')).find(
+        (el) => el.textContent?.trim() === 'Schedule',
+      );
+      if (!confirm) throw new Error('Missing schedule confirmation');
+      fireEvent.click(confirm);
+      await waitFor(() => expect(requests).toHaveLength(2));
+      expect(requests[1]?.url).toContain('/schedule-confirmed');
+      expect(requests[1]?.body).toEqual({
+        accountId: 'ig-1',
+        scheduledAt,
+        expectedUpdatedAt,
+        confirmationHash: 'reviewed',
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it('reports the live post once it is published', () => {

@@ -8,7 +8,7 @@
 // question, one line of why — that gains the soft surface only under the pointer or the focus.
 
 import type { LiveSuggestedQuestion } from '@continuum/contracts';
-import { MessageCircleQuestion } from 'lucide-react';
+import { MessageCircleQuestionMark } from '@/components/icons';
 import { cn } from '@/lib/utils';
 import { LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { useSuggestedQuestions } from './api';
@@ -79,7 +79,7 @@ export function SuggestedQuestions({ brandId, onAsk, className }: SuggestedQuest
               data-module={question.module?.type}
             >
               <span className="flex items-start gap-2 text-sm font-medium leading-snug text-[var(--live-ink)]">
-                <MessageCircleQuestion
+                <MessageCircleQuestionMark
                   className="mt-0.5 size-4 shrink-0 text-[var(--live-primary)]"
                   aria-hidden="true"
                 />

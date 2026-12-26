@@ -23,10 +23,10 @@ import {
   type Node as ReactFlowNode,
   useUpdateNodeInternals,
 } from '@xyflow/react';
-import { Check, ChevronsUpDown, Clapperboard } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
+import { Check, ChevronsUpDown, Clapperboard } from '@/components/icons';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -57,6 +57,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useNodeNeighborhood } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { ApiRenderNodeData, StudioNode } from '../types';
 import { apiRendersApi } from './api-render/apiRendersApi';
@@ -102,8 +103,7 @@ export function ApiRenderBlock({
   const translateUi = useUiTranslations('studio');
 
   const brandId = useStudioStore((state) => state.brandId);
-  const nodes = useStudioStore((state) => state.nodes) as StudioNode[];
-  const edges = useStudioStore((state) => state.edges);
+  const { nodes, edges } = useNodeNeighborhood(id);
   const updateNode = useStudioStore((state) => state.updateNode);
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
   const { show } = useToast();

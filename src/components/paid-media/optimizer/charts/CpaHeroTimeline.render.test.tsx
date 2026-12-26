@@ -75,7 +75,7 @@ describe('CpaHeroTimeline', () => {
     const event = {
       ts: '2026-06-22T00:00:00.000Z',
       kind: 'config' as const,
-      label: 'pause · 120250872653660236',
+      label: 'pause · 700000000000001024',
       count: 1,
     };
     const originalConsoleError = console.error;

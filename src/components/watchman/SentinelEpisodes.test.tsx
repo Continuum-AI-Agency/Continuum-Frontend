@@ -262,7 +262,7 @@ describe('SentinelEpisodes', () => {
           row.querySelector('[data-testid="sentinel-delivery"] svg')?.getAttribute('class') ?? '',
       );
     const shapes = icons.map((cls) =>
-      cls.split(' ').find((c) => c.startsWith('lucide-') && c !== 'lucide-icon'),
+      cls.split(' ').find((c) => /^(icon|lucide)-/.test(c) && c !== 'lucide-icon'),
     );
     expect(new Set(shapes).size).toBe(4);
   });

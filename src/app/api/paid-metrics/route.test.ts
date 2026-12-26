@@ -131,7 +131,7 @@ describe('POST /api/paid-metrics', () => {
     const response = await post({
       brandId: 'b1',
       platform: 'google-ads',
-      accountId: '3710693645',
+      accountId: '7000001002',
       campaignId: '2211',
       range: { preset: 'last_7d' },
     });

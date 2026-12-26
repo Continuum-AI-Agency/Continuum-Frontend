@@ -5,6 +5,7 @@ import type {
   TimelinePreviewAudioPlan,
 } from './timelineAudioPreviewPlan';
 
+const WINDOW_SEC = 5;
 const SCHEDULE_LEAD_SEC = 0.03;
 const EPSILON_SEC = 0.000_001;
 /** Spacing of the gain points a keyed volume is ramped through (linear between them). */
@@ -66,11 +67,12 @@ export function fadeOutGainAt(event: TimelinePreviewAudioEvent, timelineSec: num
 export function volumeAutomation(
   event: TimelinePreviewAudioEvent,
   fromTimelineSec: number,
+  untilTimelineSec = event.outputEndSec,
 ): { timelineSec: number; value: number }[] {
   const keys = event.volumeKeyframes;
   if (!keys?.length && !event.groupVolumeKeyframes?.length) return [];
   const start = Math.max(fromTimelineSec, event.outputStartSec);
-  const end = event.outputEndSec;
+  const end = Math.min(untilTimelineSec, event.outputEndSec);
   if (end <= start) return [];
   const times = new Set<number>([start, end]);
   for (let at = start + VOLUME_STEP_SEC; at < end; at += VOLUME_STEP_SEC) times.add(at);
@@ -95,16 +97,14 @@ export function buildPreviewAudioSchedule(input: {
   decodedBySource: ReadonlyMap<string, DecodedPreviewAudioAsset>;
   fromTimelineSec: number;
   contextStartSec: number;
+  untilTimelineSec?: number;
 }): ScheduledPreviewAudioChunk[] {
   const scheduled: ScheduledPreviewAudioChunk[] = [];
   const fromTimelineSec = Math.max(0, input.fromTimelineSec);
 
+  const until = input.untilTimelineSec ?? input.plan.totalDurationSec;
   for (const event of input.plan.events) {
-    if (
-      event.outputEndSec <= fromTimelineSec ||
-      event.outputStartSec >= input.plan.totalDurationSec
-    )
-      continue;
+    if (event.outputEndSec <= fromTimelineSec || event.outputStartSec >= until) continue;
     const decoded = input.decodedBySource.get(event.sourceKey);
     if (!decoded) continue;
 
@@ -119,7 +119,12 @@ export function buildPreviewAudioSchedule(input: {
         sourceAtActiveStart,
         event.sourceStartSec,
       );
-      const intersectionEndSec = Math.min(chunkEndSec, event.sourceEndSec);
+      const intersectionEndSec = Math.min(
+        chunkEndSec,
+        event.sourceEndSec,
+        event.sourceStartSec +
+          (Math.min(until, event.outputEndSec) - event.outputStartSec) * event.playbackRate,
+      );
       if (intersectionEndSec - intersectionStartSec <= EPSILON_SEC) continue;
 
       const timelineChunkStart =
@@ -150,12 +155,25 @@ export interface PreviewAudioSource {
 /** One decode per source, spanning every event of the plan that plays from it. */
 export function previewAudioSources(
   plan: TimelinePreviewAudioPlan,
+  from = 0,
+  until = plan.totalDurationSec,
 ): Map<string, PreviewAudioSource> {
   const sources = new Map<string, PreviewAudioSource>();
   for (const event of plan.events) {
+    if (event.outputEndSec <= from || event.outputStartSec >= until) continue;
     const known = sources.get(event.sourceKey);
-    const startSec = Math.min(known?.startSec ?? event.sourceStartSec, event.sourceStartSec);
-    const endSec = Math.max(known?.endSec ?? event.sourceEndSec, event.sourceEndSec);
+    const startSec = Math.min(
+      known?.startSec ?? Infinity,
+      event.sourceStartSec + Math.max(0, from - event.outputStartSec) * event.playbackRate,
+    );
+    const endSec = Math.max(
+      known?.endSec ?? 0,
+      Math.min(
+        event.sourceEndSec,
+        event.sourceStartSec + (until - event.outputStartSec) * event.playbackRate,
+      ),
+    );
+    if (endSec <= startSec) continue;
     const identity =
       typeof event.media === 'string'
         ? event.media
@@ -253,8 +271,8 @@ export class TimelineWebAudioPreviewEngine {
   private context: AudioContext | OfflineAudioContext | null;
   private masterGain: GainNode | null = null;
   private readonly decodedCache = new Map<string, Promise<DecodedPreviewAudioAsset>>();
-  private activeSources: AudioBufferSourceNode[] = [];
-  private activeGains: GainNode[] = [];
+  private readonly activeSources = new Set<AudioBufferSourceNode>();
+  private nextWindow?: ReturnType<typeof setTimeout>;
   private generation = 0;
   private playing = false;
   private timelineEpochSec = 0;
@@ -284,6 +302,7 @@ export class TimelineWebAudioPreviewEngine {
   }
 
   private stopSources(): void {
+    clearTimeout(this.nextWindow);
     for (const source of this.activeSources) {
       try {
         source.stop();
@@ -292,24 +311,27 @@ export class TimelineWebAudioPreviewEngine {
       }
       source.disconnect();
     }
-    this.activeSources = [];
-    for (const gain of this.activeGains) gain.disconnect();
-    this.activeGains = [];
+    this.activeSources.clear();
   }
 
-  // ponytail: one entry per URL and range for the engine's life (an editor session); evict
-  // least-recently-used if trimming a long session holds too much audio.
   private decode(source: PreviewAudioSource): Promise<DecodedPreviewAudioAsset> {
     const cached = this.decodedCache.get(source.cacheKey);
     if (cached) return cached;
     const pending = decodeAudioAsset(source);
     this.decodedCache.set(source.cacheKey, pending);
     // A failed read is not an answer: the next play asks again.
-    pending.catch(() => this.decodedCache.delete(source.cacheKey));
+    pending.catch(() => {
+      if (this.decodedCache.get(source.cacheKey) === pending)
+        this.decodedCache.delete(source.cacheKey);
+    });
     return pending;
   }
 
-  async play(plan: TimelinePreviewAudioPlan, fromTimelineSec: number): Promise<boolean> {
+  async play(
+    plan: TimelinePreviewAudioPlan,
+    fromTimelineSec: number,
+    onFailure?: (cause: unknown) => void,
+  ): Promise<boolean> {
     if (!this.isSupported()) return false;
     const generation = ++this.generation;
     this.stopSources();
@@ -318,34 +340,92 @@ export class TimelineWebAudioPreviewEngine {
     const context = this.ensureContext();
     if ('baseLatency' in context && context.state === 'suspended') await context.resume();
 
-    const decodedBySource = new Map<string, DecodedPreviewAudioAsset>();
-    const decoded = await Promise.all(
-      [...previewAudioSources(plan)].map(async ([sourceKey, source]) => ({
-        sourceKey,
-        asset: await this.decode(source),
-      })),
-    );
-    if (generation !== this.generation) return false;
-    for (const entry of decoded) decodedBySource.set(entry.sourceKey, entry.asset);
-    // Nothing on the timeline has an audio track: the picture plays without Web Audio.
-    if (decoded.every((entry) => entry.asset.chunks.length === 0)) return false;
+    const start = Math.max(0, Math.min(fromTimelineSec, plan.totalDurationSec));
+    if (generation !== this.generation || !plan.events.some((event) => event.outputEndSec > start))
+      return false;
+    // Offline rendering runs without timers. For realtime playback, prime only one window.
+    const realtime = 'baseLatency' in context;
+    const enqueue = async (from: number): Promise<boolean> => {
+      if (generation !== this.generation) return false;
+      const until = realtime
+        ? Math.min(from + WINDOW_SEC, plan.totalDurationSec)
+        : plan.totalDurationSec;
+      // Two simultaneous edits of the same source may be hours apart in source time.
+      const window = {
+        totalDurationSec: plan.totalDurationSec,
+        events: plan.events
+          .filter((event) => event.outputEndSec > from && event.outputStartSec < until)
+          .map((event) => ({ ...event, sourceKey: JSON.stringify([event.sourceKey, event.id]) })),
+      };
+      const sources = previewAudioSources(window, from, until);
+      const keep = new Set([...sources.values()].map((source) => source.cacheKey));
+      for (const key of this.decodedCache.keys()) if (!keep.has(key)) this.decodedCache.delete(key);
+      const decodedBySource = new Map<string, DecodedPreviewAudioAsset>();
+      await Promise.all(
+        [...sources].map(async ([key, source]) => {
+          decodedBySource.set(key, await this.decode(source));
+        }),
+      );
+      if (generation !== this.generation) return false;
+      if (from === start) {
+        if (
+          until === plan.totalDurationSec &&
+          ![...decodedBySource.values()].some((asset) => asset.chunks.length)
+        )
+          return false;
+        this.timelineEpochSec = start;
+        this.contextEpochSec =
+          context.currentTime +
+          (realtime ? Math.max(SCHEDULE_LEAD_SEC, context.baseLatency || 0) : 0);
+        this.totalDurationSec = plan.totalDurationSec;
+      }
+      const now = start + context.currentTime - this.contextEpochSec;
+      const safeFrom = Math.max(from, now);
+      const contextStartSec = this.contextEpochSec + (safeFrom - start);
+      this.schedule(context, window, decodedBySource, safeFrom, until, contextStartSec);
+      if (until < plan.totalDurationSec) {
+        const delay = Math.max(0, until - now - WINDOW_SEC / 2);
+        this.nextWindow = setTimeout(() => {
+          void enqueue(Math.max(until, this.currentTimelineTime() ?? until)).catch(
+            (cause: unknown) => {
+              if (generation !== this.generation) return;
+              this.stop();
+              onFailure?.(cause);
+            },
+          );
+        }, delay * 1000);
+      }
+      return true;
+    };
+    try {
+      const started = await enqueue(start);
+      if (generation !== this.generation) return false;
+      this.playing = started;
+      return started;
+    } catch (cause) {
+      if (generation === this.generation) this.stop();
+      throw cause;
+    }
+  }
 
-    const safeFrom = Math.max(0, Math.min(fromTimelineSec, plan.totalDurationSec));
-    const latencyLead =
-      'baseLatency' in context ? Math.max(SCHEDULE_LEAD_SEC, context.baseLatency || 0) : 0;
-    const contextStartSec = context.currentTime + latencyLead;
+  private schedule(
+    context: AudioContext | OfflineAudioContext,
+    plan: TimelinePreviewAudioPlan,
+    decodedBySource: ReadonlyMap<string, DecodedPreviewAudioAsset>,
+    safeFrom: number,
+    untilTimelineSec: number,
+    contextStartSec: number,
+  ) {
     const schedule = buildPreviewAudioSchedule({
       plan,
       decodedBySource,
       fromTimelineSec: safeFrom,
       contextStartSec,
+      untilTimelineSec,
     });
-    if (plan.events.length > 0 && schedule.length === 0) {
-      throw new Error('Timeline audio sources did not produce decodable preview samples.');
-    }
     const gainsByEvent = new Map<
       string,
-      { constant: GainNode; fadeIn: GainNode; fadeOut: GainNode }
+      { constant: GainNode; fadeIn: GainNode; fadeOut: GainNode; remaining: number }
     >();
 
     for (const scheduled of schedule) {
@@ -354,7 +434,7 @@ export class TimelineWebAudioPreviewEngine {
         const constant = context.createGain();
         const fadeIn = context.createGain();
         const fadeOut = context.createGain();
-        const automation = volumeAutomation(scheduled.event, safeFrom);
+        const automation = volumeAutomation(scheduled.event, safeFrom, untilTimelineSec);
         if (automation.length === 0) constant.gain.value = scheduled.event.gain;
         for (const [index, point] of automation.entries()) {
           const at = contextStartSec + Math.max(0, point.timelineSec - safeFrom);
@@ -378,9 +458,8 @@ export class TimelineWebAudioPreviewEngine {
           contextStartSec,
           edge: 'out',
         });
-        gains = { constant, fadeIn, fadeOut };
+        gains = { constant, fadeIn, fadeOut, remaining: 0 };
         gainsByEvent.set(scheduled.event.id, gains);
-        this.activeGains.push(constant, fadeIn, fadeOut);
       }
 
       const source = context.createBufferSource();
@@ -388,14 +467,19 @@ export class TimelineWebAudioPreviewEngine {
       source.playbackRate.value = scheduled.event.playbackRate;
       source.connect(gains.constant);
       source.start(scheduled.whenSec, scheduled.offsetSec, scheduled.sourceDurationSec);
-      this.activeSources.push(source);
+      this.activeSources.add(source);
+      const group = gains;
+      group.remaining++;
+      source.onended = () => {
+        this.activeSources.delete(source);
+        source.disconnect();
+        if (--group.remaining === 0) {
+          group.constant.disconnect();
+          group.fadeIn.disconnect();
+          group.fadeOut.disconnect();
+        }
+      };
     }
-
-    this.timelineEpochSec = safeFrom;
-    this.contextEpochSec = contextStartSec;
-    this.totalDurationSec = plan.totalDurationSec;
-    this.playing = true;
-    return true;
   }
 
   currentTimelineTime(): number | null {

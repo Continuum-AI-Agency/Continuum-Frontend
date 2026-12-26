@@ -3,7 +3,7 @@ import { cleanup, fireEvent, within } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 import {
   buildMetrics,
-  EASY_FIT_MP1,
+  MARCA_UNO_MP1,
   GOOGLE_TOTALS,
   META_ONLY,
   META_TOTALS,
@@ -27,7 +27,7 @@ function tile(container: HTMLElement, testId: string): string {
 describe('AllPlatformsHeadline', () => {
   it('says the account spend, the window and the decisions in one sentence', () => {
     const { getByTestId } = render(
-      <AllPlatformsHeadline metrics={EASY_FIT_MP1} pendingCount={6} />,
+      <AllPlatformsHeadline metrics={MARCA_UNO_MP1} pendingCount={6} />,
     );
     const headline = getByTestId('overview-headline');
     expect(headline.textContent).toBe(
@@ -44,7 +44,7 @@ describe('AllPlatformsHeadline', () => {
 
   it('moves a cost against the prior window on its tile, cheaper in green', () => {
     const { getByTestId } = render(
-      <AllPlatformsTiles metrics={EASY_FIT_MP1} pendingCount={6} onOpenActions={() => {}} />,
+      <AllPlatformsTiles metrics={MARCA_UNO_MP1} pendingCount={6} onOpenActions={() => {}} />,
     );
     const delta = getByTestId('tile-kind-conversations').querySelector(
       '[data-testid="cost-prior-delta"]',
@@ -88,7 +88,7 @@ describe('AllPlatformsHeadline', () => {
   });
 
   it('carries the window and the top-spend fact on the sub-line', () => {
-    const { container } = render(<AllPlatformsSubline metrics={EASY_FIT_MP1} />);
+    const { container } = render(<AllPlatformsSubline metrics={MARCA_UNO_MP1} />);
     expect(container.textContent).toContain('Meta takes 62% of the spend');
     expect(container.textContent).toContain('attribution: what each platform reports');
   });
@@ -98,7 +98,7 @@ describe('AllPlatformsTiles', () => {
   it('renders spend with shares, each kind, decisions and autopilot — six tiles', () => {
     const onOpenActions = mock(() => {});
     const { container, getByTestId } = render(
-      <AllPlatformsTiles metrics={EASY_FIT_MP1} pendingCount={6} onOpenActions={onOpenActions} />,
+      <AllPlatformsTiles metrics={MARCA_UNO_MP1} pendingCount={6} onOpenActions={onOpenActions} />,
     );
     const tiles = getByTestId('account-tiles');
     expect(tiles.getAttribute('data-source')).toBe('account-platform-metrics');
@@ -124,14 +124,14 @@ describe('AllPlatformsTiles', () => {
   it('counts the decisions from the actions queue the Review button opens, not the producer', () => {
     // The producer frame says 6; the portfolio list's pending work (what Review opens) says 19.
     const { container, getByTestId } = render(
-      <AllPlatformsTiles metrics={EASY_FIT_MP1} pendingCount={19} onOpenActions={() => {}} />,
+      <AllPlatformsTiles metrics={MARCA_UNO_MP1} pendingCount={19} onOpenActions={() => {}} />,
     );
     const figure = container.querySelector('[data-figure="tiles.decisions-waiting"]');
     expect(figure?.textContent).toBe('19');
     expect(figure?.getAttribute('data-figure-raw')).toBe('19');
     expect(getByTestId('tile-decisions').textContent).not.toContain('6');
     const { getByTestId: headline } = render(
-      <AllPlatformsHeadline metrics={EASY_FIT_MP1} pendingCount={19} />,
+      <AllPlatformsHeadline metrics={MARCA_UNO_MP1} pendingCount={19} />,
     );
     expect(headline('overview-decisions').querySelector('.font-mono')?.textContent).toBe('19');
   });
@@ -186,7 +186,7 @@ describe('AllPlatformsTiles — the per-platform second line (feature 04)', () =
 
   it('says a result tile has no target and keeps its per-platform line', () => {
     const { container } = render(
-      <AllPlatformsTiles metrics={EASY_FIT_MP1} pendingCount={6} onOpenActions={() => {}} />,
+      <AllPlatformsTiles metrics={MARCA_UNO_MP1} pendingCount={6} onOpenActions={() => {}} />,
     );
     // The O1 e2e grades exactly this: a result tile without "target <n>" reads neutral and
     // says "no target" or "no results".
@@ -205,7 +205,7 @@ describe('AllPlatformsTiles — the per-platform second line (feature 04)', () =
 
   it('splits a result bought on several platforms by platform, under the cost line', () => {
     const { container } = render(
-      <AllPlatformsTiles metrics={EASY_FIT_MP1} pendingCount={6} onOpenActions={() => {}} />,
+      <AllPlatformsTiles metrics={MARCA_UNO_MP1} pendingCount={6} onOpenActions={() => {}} />,
     );
     expect(breakdownOf(container, 'tile-kind-leads')).toBe(
       'Meta · 78 · Google · 118 · TikTok · 18',
@@ -214,7 +214,7 @@ describe('AllPlatformsTiles — the per-platform second line (feature 04)', () =
 
   it('omits the line when one platform alone bought the result', () => {
     const { container } = render(
-      <AllPlatformsTiles metrics={EASY_FIT_MP1} pendingCount={6} onOpenActions={() => {}} />,
+      <AllPlatformsTiles metrics={MARCA_UNO_MP1} pendingCount={6} onOpenActions={() => {}} />,
     );
     expect(breakdownOf(container, 'tile-kind-conversations')).toBeNull();
     expect(breakdownOf(container, 'tile-kind-purchases')).toBeNull();
@@ -225,7 +225,7 @@ describe('AllPlatformsTiles — the per-platform second line (feature 04)', () =
 describe('PlatformMetricsSection', () => {
   it("renders Google's own tiles from the same producer", () => {
     const { container, getByTestId } = render(
-      <PlatformMetricsSection metrics={EASY_FIT_MP1} platform="google_ads" />,
+      <PlatformMetricsSection metrics={MARCA_UNO_MP1} platform="google_ads" />,
     );
     expect(getByTestId('platform-headline').textContent).toBe(
       'Google spent $11,200 MXN in 7 days (29% of the account): 118 leads at $31.40 MXN.',
@@ -238,13 +238,13 @@ describe('PlatformMetricsSection', () => {
   });
 
   it("renders TikTok's tiles, and Meta's coverage as its portfolios", () => {
-    const tiktok = render(<PlatformMetricsSection metrics={EASY_FIT_MP1} platform="tiktok_ads" />);
+    const tiktok = render(<PlatformMetricsSection metrics={MARCA_UNO_MP1} platform="tiktok_ads" />);
     expect(tiktok.getByTestId('platform-headline').textContent).toContain(
       'TikTok spent $3,300 MXN',
     );
     expect(tile(tiktok.container, 'platform-tile-spend')).toContain('+10% on the period before');
     cleanup();
-    const meta = render(<PlatformMetricsSection metrics={EASY_FIT_MP1} platform="meta" />);
+    const meta = render(<PlatformMetricsSection metrics={MARCA_UNO_MP1} platform="meta" />);
     expect(meta.container.textContent).toContain('counts what its portfolios hold');
   });
 

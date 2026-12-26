@@ -10,9 +10,9 @@
 // posted besides the email.
 
 import type { LiveClient } from '@continuum/contracts';
-import { MailWarning, UserRound } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type FormEvent, useEffect, useId, useState } from 'react';
+import { MailWarning, UserRound } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {

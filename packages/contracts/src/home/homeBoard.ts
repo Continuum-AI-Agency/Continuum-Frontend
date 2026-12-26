@@ -96,7 +96,7 @@ const VERBS: Record<HomeMode, HomeBoardVerb> = {
 };
 
 /** The tile the mode opens with, when the brand has it. A recommend brand has a client checklist
- *  only where a client applies the changes (Pink Elephant); the rest open on their top score. */
+ *  only where a client applies the changes (Marca Rosa); the rest open on their top score. */
 const LEAD_BY_MODE: Record<HomeMode, HomeTileId> = {
   operate: 'goals',
   approve: 'opps',

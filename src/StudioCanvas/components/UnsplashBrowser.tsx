@@ -1,7 +1,8 @@
 'use client';
 
-// In-canvas Unsplash search. Type a term, browse results, click a photo to drop
-// it on the board as an unattached reference node.
+// Unsplash search, the Add palette's Unsplash section. Type a term, browse results, pick a
+// photo to drop it on the board as an unattached reference node. A term typed in the
+// palette before switching here is searched straight away.
 //
 // Two Unsplash obligations live in this component and must survive any redesign:
 //   - the grid HOTLINKS `thumbUrl` straight from the Unsplash CDN, because that
@@ -10,14 +11,13 @@
 //     Unsplash. Attribution is a requirement of the API licence, not a caption.
 
 import type { UnsplashOrientation, UnsplashPhoto } from '@continuum/contracts';
-import { Camera, Loader2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { useCallback, useRef, useState, useMemo as useUiConfigMemo } from 'react';
+import { useCallback, useEffect, useRef, useState, useMemo as useUiConfigMemo } from 'react';
+import { Spinner } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { searchUnsplash } from '@/lib/api/aiStudioUnsplash.client';
-import { CanvasFloatingPanel } from './CanvasFloatingPanel';
 
 const PER_PAGE = 24;
 
@@ -39,15 +39,20 @@ function useLocalOrientationsMessages() {
 interface UnsplashBrowserProps {
   brandProfileId?: string;
   onPick: (photo: UnsplashPhoto) => void;
-  onClose: () => void;
+  /** Searched on mount when present. */
+  initialQuery?: string;
 }
 
-export function UnsplashBrowser({ brandProfileId, onPick, onClose }: UnsplashBrowserProps) {
+export function UnsplashBrowser({
+  brandProfileId,
+  onPick,
+  initialQuery = '',
+}: UnsplashBrowserProps) {
   const ORIENTATIONS = useLocalOrientationsMessages();
 
   const translateUi = useUiTranslations('studio');
 
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [orientation, setOrientation] = useState<UnsplashOrientation | 'any'>('any');
   const [status, setStatus] = useState<Status>('idle');
   const [photos, setPhotos] = useState<UnsplashPhoto[]>([]);
@@ -98,6 +103,12 @@ export function UnsplashBrowser({ brandProfileId, onPick, onClose }: UnsplashBro
     [brandProfileId, translateUi],
   );
 
+  // Once, for the term carried over from the palette; later searches are the form's.
+  const initialQueryRef = useRef(initialQuery);
+  useEffect(() => {
+    if (initialQueryRef.current.trim()) void runSearch(initialQueryRef.current, 'any');
+  }, [runSearch]);
+
   const changeOrientation = useCallback(
     (next: UnsplashOrientation | 'any') => {
       setOrientation(next);
@@ -107,13 +118,7 @@ export function UnsplashBrowser({ brandProfileId, onPick, onClose }: UnsplashBro
   );
 
   return (
-    <CanvasFloatingPanel
-      title="Unsplash"
-      icon={<Camera className="size-4" aria-hidden />}
-      onClose={onClose}
-      className="mt-12 h-[560px]"
-      bodyClassName="flex flex-col gap-3 overflow-y-auto p-4"
-    >
+    <div className="flex flex-col gap-3 p-3">
       <form
         className="flex gap-2"
         onSubmit={(event) => {
@@ -130,7 +135,7 @@ export function UnsplashBrowser({ brandProfileId, onPick, onClose }: UnsplashBro
         />
         <Button type="submit" disabled={status === 'loading' || !query.trim()}>
           {status === 'loading' ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Spinner className="h-4 w-4 animate-spin" />
           ) : (
             translateUi('search_49c266ba')
           )}
@@ -226,6 +231,6 @@ export function UnsplashBrowser({ brandProfileId, onPick, onClose }: UnsplashBro
           ))}
         </div>
       )}
-    </CanvasFloatingPanel>
+    </div>
   );
 }

@@ -307,7 +307,7 @@ describe('RenderSetTabs', () => {
     });
   });
 
-  // UTEC 2026-09-29: 48 finished renders across a batch and its retry were packaged by a custom
+  // UDEMO 2026-09-29: 48 finished renders across a batch and its retry were packaged by a custom
   // script. The set's own menu hands over the one zip, manifest included.
   describe('Download set', () => {
     const toasts: string[] = [];

@@ -1,22 +1,28 @@
-import type { Metadata } from 'next';
-
-import { useTranslations } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
 import { NotificationPreferences } from '@/components/notifications/NotificationPreferences';
+import { OptimizerNotificationsSection } from '@/components/settings/account/OptimizerNotificationsSection';
+import { SettingsPage, sectionMetadata } from '@/components/settings/shell/SettingsPage';
+import { SettingsSection } from '@/components/settings/shell/SettingsSection';
+import { getSettingsContext } from '@/lib/settings/context.server';
 
-export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('settings');
-  return { title: t('metadataNotifications') };
-}
+export const generateMetadata = () => sectionMetadata('notifications');
 
-export default function NotificationSettingsPage() {
-  const tUi = useTranslations('settings');
-
+export default async function NotificationsSettingsPage() {
+  const [t, { brand }] = await Promise.all([getTranslations('settings'), getSettingsContext()]);
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
-      <h1 className="text-lg font-semibold">{tUi('m_753a22b2eb')}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{tUi('m_014e36fa40')}</p>
-      <NotificationPreferences />
-    </main>
+    <SettingsPage section="notifications">
+      <SettingsSection title={t('m_753a22b2eb')} description={t('m_014e36fa40')}>
+        <NotificationPreferences />
+      </SettingsSection>
+      {/* Yours, but per brand: whether Continuum messages you when it moves this brand's budgets. */}
+      {brand ? (
+        <SettingsSection
+          title={t('notificationsForBrand', { brand: brand.name })}
+          description={t('m_5723bb19c6')}
+        >
+          <OptimizerNotificationsSection brandId={brand.id} brandName={brand.name} />
+        </SettingsSection>
+      ) : null}
+    </SettingsPage>
   );
 }

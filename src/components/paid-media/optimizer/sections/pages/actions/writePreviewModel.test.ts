@@ -8,17 +8,17 @@ import {
   writeBars,
 } from './writePreviewModel';
 
-// The two budgets of Easy Fit's "Leads // Google Ads only" move (G12's example), and the
+// The two budgets of Marca Uno's "Leads // Google Ads only" move (G12's example), and the
 // guardrails "Conversaciones Whatsapp" runs autopilot under: 20% per cycle, 1,300 MXN a day.
 const PMAX = {
   key: 'budget:pmax',
   entityId: '22357506300',
-  name: 'PMax | Octubre | Easy Fit | Leads',
+  name: 'PMax | Octubre | Marca Uno | Leads',
 };
 const SEARCH = {
   key: 'budget:search',
   entityId: '22357506301',
-  name: 'Search | Octubre | Easy Fit',
+  name: 'Search | Octubre | Marca Uno',
 };
 
 describe('writeBars', () => {
@@ -29,8 +29,8 @@ describe('writeBars', () => {
       { ...SEARCH, before: 350, after: 270 },
     ]);
     expect(bars.map((bar) => [bar.name, bar.delta, bar.deltaPct, bar.direction])).toEqual([
-      ['PMax | Octubre | Easy Fit | Leads', 80, 25, 'up'],
-      ['Search | Octubre | Easy Fit', -80, -23, 'down'],
+      ['PMax | Octubre | Marca Uno | Leads', 80, 25, 'up'],
+      ['Search | Octubre | Marca Uno', -80, -23, 'down'],
       ['Display', 10, 10, 'up'],
     ]);
     // 400 is the largest figure drawn: it is the full bar, and everything else is read off it.

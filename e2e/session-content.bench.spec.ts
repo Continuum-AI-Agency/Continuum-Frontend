@@ -43,7 +43,7 @@ const BACKEND_PORT = Number(process.env.BENCH_BACKEND_PORT ?? 4424);
 // mintSessionBundleForEmail writes its cookies for this host.
 process.env.PLAYWRIGHT_BASE_URL = APP;
 
-// The bench login and its Vivo47-mirror brand: the only brand this bench writes to.
+// The bench login and its AgenciaDemo-mirror brand: the only brand this bench writes to.
 const BENCH_BRAND = 'b411bba9-d09c-4892-9b86-5ff340ce64e5';
 const BENCH_EMAIL = readBackendEnv('CONTINUUM_BENCH_OWNER_EMAIL') ?? 'bench@trycontinuum.ai';
 
@@ -408,7 +408,7 @@ test('organic session tray: list, drag to the composer, the agent follows the po
   const editor = page.getByRole('textbox', { name: 'Message the organic agent' });
 
   const listed = await step('the Session tray lists the draft the session generated', async () => {
-    await page.goto(`${APP}/organic?tab=agent&sessionId=${SESSION_ID}`, NAV);
+    await page.goto(`${APP}/organic?sessionId=${SESSION_ID}`, NAV);
     await expect(page.getByText('Your Instagram post is drafted.')).toBeVisible({
       timeout: 180_000,
     });

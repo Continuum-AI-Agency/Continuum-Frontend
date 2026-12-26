@@ -17,7 +17,7 @@ const figure = (over: Partial<HomeBriefFigure> = {}): HomeBriefFigure => ({
   field: 'impact_per_day',
   source: {
     kind: 'optimizer.account_daily_reads',
-    ref: '5251780631|platform_signal:8c5a',
+    ref: '7000001004|platform_signal:8c5a',
     since: '2026-11-04',
     until: '2026-11-04',
   },
@@ -93,7 +93,7 @@ describe('briefFigureWindow', () => {
 
 describe('briefFigureHref', () => {
   it('opens the account a stored read belongs to', () => {
-    expect(briefFigureHref(figure())).toBe('/scale?tab=performance&adAccountId=5251780631');
+    expect(briefFigureHref(figure())).toBe('/scale?tab=performance&adAccountId=7000001004');
   });
 
   it('opens the portfolio a brief belongs to', () => {

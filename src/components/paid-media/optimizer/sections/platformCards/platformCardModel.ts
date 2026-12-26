@@ -356,7 +356,7 @@ const GOOGLE_REASON_WORDS: Readonly<Record<string, string>> = {
   LEAD_FORM_EXTENSION_DISAPPROVED: 'the lead form was disapproved',
   LEAD_FORM_EXTENSION_UNDER_REVIEW: 'the lead form is under review',
   // campaign.serving_status when it is not SERVING (G12 quotes it as SERVING_STATUS_<status>):
-  // Easy Fit 2026 read ELIGIBLE with no reason while serving said SUSPENDED (billing).
+  // Marca Uno 2026 read ELIGIBLE with no reason while serving said SUSPENDED (billing).
   SERVING_STATUS_SUSPENDED: 'suspended',
   SERVING_STATUS_ENDED: 'its end date has passed',
   SERVING_STATUS_PENDING: 'not started yet',

@@ -6,9 +6,9 @@
 // ending or leaving the page clears it.
 
 import type { LiveLocale } from '@continuum/contracts';
-import { Loader2, Pause, Play, Volume2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import { Pause, Play, Spinner, Volume2 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { audioSourceOf, cueAt, useVoiceBrief, voiceFailureOf } from '@/lib/live/voice';
 import { cn } from '@/lib/utils';
@@ -101,7 +101,7 @@ export function BriefListenButton({ brandId, locale, className }: BriefListenBut
         data-state={loading ? 'loading' : playing ? 'playing' : 'idle'}
       >
         {loading ? (
-          <Loader2
+          <Spinner
             className="size-3.5 animate-spin motion-reduce:animate-none"
             aria-hidden="true"
           />

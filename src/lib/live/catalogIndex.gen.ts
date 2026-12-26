@@ -1,8 +1,9 @@
 // Writes the slim catalog the Live canvas ships to the browser (catalogIndex.generated.ts) and the
 // titles only the call panel reads (catalogTitles.generated.ts), derived from the full LIVE_CATALOG
 // in @continuum/contracts. The full catalog (~370 KB of source: prompts, sources, params of ~500
-// entries) then stays out of the client bundle; the canvas needs each type's size, its switchable
-// windows and whether it reads months, nothing else.
+// entries) then stays out of the client bundle; the canvas needs each type's size, its archetype
+// (where a module placed before the Backend answers is laid out), its switchable windows and
+// whether it reads months, nothing else.
 //
 // Run after the catalog changes: `bun src/lib/live/catalogIndex.gen.ts`, then Biome on the two
 // files. catalogIndex.test.ts fails while the generated files are behind the catalog.
@@ -21,6 +22,7 @@ export function indexEntryOf(entry: LiveCatalogEntry): LiveCatalogIndexEntry {
   const windows = liveEntryWindows(entry);
   return {
     size: entry.size,
+    archetype: entry.archetype,
     ...(windows.length > 0 ? { windows: [...windows] } : {}),
     ...(liveEntryReadsMonths(entry) ? { months: true as const } : {}),
   };

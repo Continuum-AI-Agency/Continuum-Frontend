@@ -37,7 +37,7 @@ const APP = `http://127.0.0.1:${APP_PORT}`;
 const BACKEND_PORT = Number(process.env.BENCH_BACKEND_PORT ?? 4425);
 process.env.PLAYWRIGHT_BASE_URL = APP;
 
-// The bench login and its Vivo47-mirror brand: the only brand this bench writes to.
+// The bench login and its AgenciaDemo-mirror brand: the only brand this bench writes to.
 const BENCH_BRAND = 'b411bba9-d09c-4892-9b86-5ff340ce64e5';
 const BENCH_EMAIL = readBackendEnv('CONTINUUM_BENCH_OWNER_EMAIL') ?? 'bench@trycontinuum.ai';
 
@@ -400,7 +400,7 @@ test('pasted text reaches the Organic and Canvas agents whole', async ({ page, c
   const organicEditor = page.getByRole('textbox', { name: 'Message the organic agent' });
 
   const organicChip = await step('Organic: the paste lands as a pasted-text chip', async () => {
-    await page.goto(`${APP}/organic?tab=agent&sessionId=${SESSION_ID}`, NAV);
+    await page.goto(`${APP}/organic?sessionId=${SESSION_ID}`, NAV);
     await expect(page.getByText('Ready when you are.')).toBeVisible({ timeout: 180_000 });
     await paste(organicEditor, ORGANIC_BRIEF);
     await expect(page.getByText('pasted-text.txt').first()).toBeVisible();

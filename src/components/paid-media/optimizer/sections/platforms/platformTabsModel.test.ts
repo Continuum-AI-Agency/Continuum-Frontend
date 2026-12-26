@@ -36,13 +36,13 @@ describe('parsePlatformTab', () => {
 
 describe('connectedPlatforms', () => {
   it('reads list_brand_ad_accounts spellings, and never connects TikTok', () => {
-    const accounts = [account('meta_ads', 'act_1'), account('google_ads', '3710693645')];
+    const accounts = [account('meta_ads', 'act_1'), account('google_ads', '7000001002')];
     expect(connectedPlatforms(accounts)).toEqual({
       meta: true,
       google_ads: true,
       tiktok_ads: false,
     });
-    expect(accountsOn(accounts, 'google_ads').map((a) => a.account_id)).toEqual(['3710693645']);
+    expect(accountsOn(accounts, 'google_ads').map((a) => a.account_id)).toEqual(['7000001002']);
     expect(connectedPlatforms([])).toEqual({ meta: false, google_ads: false, tiktok_ads: false });
   });
 });

@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 import {
   buildMetrics,
-  EASY_FIT_MP1,
+  MARCA_UNO_MP1,
   GOOGLE_TOTALS,
   META_ONLY,
   META_TOTALS,
@@ -30,7 +30,7 @@ const TWO_CURRENCIES = buildMetrics([
 
 describe('PlatformComparisonRow — the table', () => {
   it('shows one row per connected platform, Meta, Google, TikTok', () => {
-    const { getAllByTestId } = render(<PlatformComparisonRow metrics={EASY_FIT_MP1} />);
+    const { getAllByTestId } = render(<PlatformComparisonRow metrics={MARCA_UNO_MP1} />);
     expect(
       getAllByTestId('comparison-column').map((node) => node.getAttribute('data-platform')),
     ).toEqual(['meta', 'google_ads', 'tiktok_ads']);
@@ -38,7 +38,7 @@ describe('PlatformComparisonRow — the table', () => {
 
   it('is a plain table: one header row, the same four figures per platform, no card per column', () => {
     const { getAllByTestId, getByTestId } = render(
-      <PlatformComparisonRow metrics={EASY_FIT_MP1} />,
+      <PlatformComparisonRow metrics={MARCA_UNO_MP1} />,
     );
     const table = getByTestId('platform-comparison').querySelector('table');
     expect(
@@ -78,7 +78,7 @@ describe('PlatformComparisonRow — the table', () => {
 
   it('names the cheapest in a sentence and with a word in its column, not by colour', () => {
     const { getByTestId, getAllByTestId } = render(
-      <PlatformComparisonRow metrics={EASY_FIT_MP1} />,
+      <PlatformComparisonRow metrics={MARCA_UNO_MP1} />,
     );
     expect(getByTestId('comparison-sentence').textContent).toBe(
       'Google buys leads cheapest: $31.40 MXN per lead, against $41.30 MXN on Meta and $53.00 MXN on TikTok.',
@@ -111,7 +111,7 @@ describe('PlatformComparisonRow — the table', () => {
   });
 
   it('declares the basis of every share: the compared result kind, on the header and the node', () => {
-    const { getAllByTestId } = render(<PlatformComparisonRow metrics={EASY_FIT_MP1} />);
+    const { getAllByTestId } = render(<PlatformComparisonRow metrics={MARCA_UNO_MP1} />);
     for (const row of getAllByTestId('comparison-column')) {
       const node = row.querySelector('[data-figure$=".share"]');
       expect(node?.getAttribute('data-share-of')).toBe('leads');
@@ -119,7 +119,7 @@ describe('PlatformComparisonRow — the table', () => {
   });
 
   it('stamps each share node in percent points, the raw its "NN%" text is formatted from', () => {
-    const { getAllByTestId } = render(<PlatformComparisonRow metrics={EASY_FIT_MP1} />);
+    const { getAllByTestId } = render(<PlatformComparisonRow metrics={MARCA_UNO_MP1} />);
     const shares = getAllByTestId('comparison-column').map((row) =>
       row.querySelector('[data-figure$=".share"]'),
     );
@@ -134,7 +134,7 @@ describe('PlatformComparisonRow — the table', () => {
 
   it('totals the account in its one currency, named once in the column headers (M1)', () => {
     const { getByTestId, getAllByTestId, queryByTestId } = render(
-      <PlatformComparisonRow metrics={EASY_FIT_MP1} />,
+      <PlatformComparisonRow metrics={MARCA_UNO_MP1} />,
     );
     expect(getByTestId('comparison-totals').textContent).toBe(
       'All platforms: $38,411 MXN · 214 leads · $36.83 MXN per lead',
@@ -183,13 +183,13 @@ describe('PlatformComparisonRow — the table', () => {
 
 describe('PlatformComparisonRow — the toggle', () => {
   it('hides the row, remembers it for this viewer, and brings it back', () => {
-    const first = render(<PlatformComparisonRow metrics={EASY_FIT_MP1} />);
+    const first = render(<PlatformComparisonRow metrics={MARCA_UNO_MP1} />);
     fireEvent.click(first.getByTestId('comparison-toggle'));
     expect(first.queryByTestId('platform-comparison')).toBeNull();
     expect(window.localStorage.getItem(COMPARISON_PREFERENCE_KEY)).toBe('hidden');
     first.unmount();
 
-    const second = render(<PlatformComparisonRow metrics={EASY_FIT_MP1} />);
+    const second = render(<PlatformComparisonRow metrics={MARCA_UNO_MP1} />);
     expect(second.queryByTestId('platform-comparison')).toBeNull();
     expect(second.getByTestId('comparison-toggle').textContent).toBe('Show platforms side by side');
     fireEvent.click(second.getByTestId('comparison-toggle'));
@@ -207,7 +207,7 @@ describe('PlatformComparisonRow — the toggle', () => {
     });
     try {
       const { getByTestId, queryByTestId } = render(
-        <PlatformComparisonRow metrics={EASY_FIT_MP1} />,
+        <PlatformComparisonRow metrics={MARCA_UNO_MP1} />,
       );
       expect(getByTestId('platform-comparison')).toBeTruthy();
       act(() => fireEvent.click(getByTestId('comparison-toggle')));

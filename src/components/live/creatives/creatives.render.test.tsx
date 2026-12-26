@@ -4,7 +4,7 @@
 // and the locked upsell card. The Backend is replaced at creativesApi; every payload is an invented
 // shape fixture (./__fixtures__/creatives.ts) parsed by its contracts schema first.
 
-import { afterAll, afterEach, beforeAll, describe, expect, it, spyOn } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, it, mock, spyOn } from 'bun:test';
 import {
   type CreativePiece,
   creativeRenewalResponseSchema,
@@ -35,6 +35,12 @@ import { hasCreativesBody } from './LiveCreativesBody';
 import { packWall, spanOf } from './pack';
 import { UpsellCard } from './UpsellCard';
 
+const push = mock((_path: string) => {});
+mock.module('next/navigation', () => ({
+  useRouter: () => ({ push }),
+  usePathname: () => '/dashboard',
+  useSearchParams: () => new URLSearchParams(),
+}));
 afterEach(cleanup);
 
 // happy-dom has no layout: the wall's scroll box reports the size it gets on the canvas (the
@@ -209,6 +215,22 @@ describe('CreativeWall', () => {
     expect(view.getAllByText('Costo por conversación').length).toBeGreaterThan(0);
     expect(view.getByText('Promedio del muro: Costo por conversación')).toBeTruthy();
     expect(view.getByTestId('creative-verdict').textContent).toContain('el promedio');
+    const lookup = spyOn(creativesApi, 'canvasSource').mockResolvedValue({
+      adId: pieceOf(1).adId,
+      target: null,
+      source: {
+        nodeId: 'original',
+        roomId: crypto.randomUUID(),
+        versionId: crypto.randomUUID(),
+        assetId: crypto.randomUUID(),
+        kind: 'image',
+      },
+    });
+    fireEvent.click(view.getByTestId('creative-canvas'));
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    expect(lookup).toHaveBeenCalledWith(SYNTHETIC_BRAND, pieceOf(1).adId, pieceOf(1).adAccountId);
+    expect(push.mock.calls[0]?.[0]).toContain('focusNodeId=original');
+    lookup.mockRestore();
     fireEvent.click(ask);
     await waitFor(() => expect(ask.getAttribute('aria-pressed')).toBe('true'));
     wall.mockRestore();

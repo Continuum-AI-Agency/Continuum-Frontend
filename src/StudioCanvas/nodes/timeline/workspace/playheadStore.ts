@@ -16,6 +16,8 @@ export type PlaybackControls = {
 export function createPlayheadStore() {
   let sec = 0;
   let settled = 0;
+  let scrubbing = false;
+  let playing = false;
   let controls: PlaybackControls | null = null;
   const live = new Set<() => void>();
   const calm = new Set<() => void>();
@@ -25,21 +27,28 @@ export function createPlayheadStore() {
       listeners.delete(listener);
     };
   };
+  const settle = () => {
+    if (playing || scrubbing || settled === sec) return;
+    settled = sec;
+    for (const listener of calm) listener();
+  };
   return {
     getSec: () => sec,
     getSettled: () => settled,
     subscribeLive: subscriber(live),
     subscribeSettled: subscriber(calm),
     /** The stage reports the driver's state after every render. */
-    publish(next: number, playing: boolean) {
+    publish(next: number, isPlaying: boolean) {
+      playing = isPlaying;
       if (next !== sec) {
         sec = next;
         for (const listener of live) listener();
       }
-      if (!playing && settled !== sec) {
-        settled = sec;
-        for (const listener of calm) listener();
-      }
+      settle();
+    },
+    setScrubbing(active: boolean) {
+      scrubbing = active;
+      settle();
     },
     connect(next: PlaybackControls) {
       controls = next;

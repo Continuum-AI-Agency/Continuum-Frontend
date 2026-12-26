@@ -1,6 +1,5 @@
 import { routerLockedType } from '@continuum/contracts';
 import {
-  addEdge,
   applyEdgeChanges,
   applyNodeChanges,
   type Connection,
@@ -17,12 +16,7 @@ import { toast } from '@/components/ui/toast-imperative';
 import { registerBrandScopedStore } from '@/lib/brands/brand-switch';
 import type { StudioNode, StudioNodeData } from '../types';
 import { type EdgeSourceNode, resolveEdgeDataType } from '../utils/handleResolution';
-import {
-  getAllowedSourceHandles,
-  getAllowedTargetHandles,
-  getTargetHandleConnectionLimit,
-  validateConnection,
-} from '../utils/isValidConnection';
+import { getTargetHandleConnectionLimit, validateConnection } from '../utils/isValidConnection';
 import { remapNodeIdsInData } from '../utils/namespaceWorkflowSnapshot';
 import { resolveCollisions } from '../utils/nodeCollisions';
 import {
@@ -56,6 +50,7 @@ interface StudioState {
   onNodesChange: OnNodesChange<StudioNode>;
   onEdgesChange: OnEdgesChange;
   onConnect: OnConnect;
+  connectBatch: (connections: Connection[], reference?: StudioNode) => boolean;
   setNodes: (nodes: StudioNode[]) => void;
   setEdges: (edges: Edge[]) => void;
   updateNodeData: (id: string, data: Partial<StudioNode['data']>) => void;
@@ -83,6 +78,13 @@ interface StudioState {
     future: Array<{ nodes: StudioNode[]; edges: Edge[] }>;
   };
   takeSnapshot: () => void;
+  /**
+   * An agent turn undoes as ONE step: the graph as it stood when the turn began, held until
+   * the turn's first edit records it. Null outside a turn, and after it is recorded.
+   */
+  undoGroup: { nodes: StudioNode[]; edges: Edge[] } | null;
+  beginUndoGroup: () => void;
+  recordUndoGroup: () => void;
   undo: () => void;
   redo: () => void;
   resetForRoomSwitch: () => void;
@@ -132,35 +134,14 @@ const getEdgeStyle = (sourceHandle: string | null, sourceNode?: EdgeSourceNode) 
   };
 };
 
-// Legacy target-handle names that existed before the canonical handle vocabulary
-// was locked in @continuum/contracts. Remapped on load so stored workflows
-// survive across schema updates. Keys are the old handle name; values are
-// functions that return the canonical handle for a given node type, or null
-// when the handle genuinely has no mapping (edge should be dropped).
-const remapLegacyTargetHandle = (handle: string, targetNode: StudioNode): string | null => {
-  const targetNodeType = targetNode.type;
-
-  // 'text' was used as a target handle before the string-node vocabulary was
-  // locked. The canonical vocabulary is: nanoGen uses 'prompt', video generators
-  // use 'prompt-in'. There is no 'text' target on any current node type.
-  if (handle === 'text') {
-    if (targetNodeType === 'nanoGen') return 'prompt';
-    if (isVideoGeneratorNodeType(targetNodeType)) return 'prompt-in';
-    // extendVideo and string nodes don't accept 'text' as an input — drop.
-    return null;
-  }
-
-  // 'prompt' was used for video-generator prompt before 'prompt-in' was
-  // introduced as the canonical name.
-  if (handle === 'prompt' && isVideoGeneratorNodeType(targetNodeType)) {
-    return 'prompt-in';
-  }
-
-  // Single 'ref-image' was used before video generators standardised on
-  // 'ref-images' (plural). Remap to whichever id THIS node actually renders, not to
-  // the plural unconditionally: pixverse-v6 allows only the singular, so the blanket
-  // rewrite pushed its edges outside their own allowed set and dropped every one.
-  if (handle === 'ref-image' && isVideoGeneratorNodeType(targetNodeType)) {
+// Contracts accepts both spellings of a video generator's prompt and image-reference
+// ports, but the node draws one dot per port, so an edge on the other spelling is legal
+// and invisible. Only an edge the contracts check has ALREADY accepted is re-seated, onto
+// an id the same check accepts: this never decides whether an edge stays.
+const drawnTargetHandle = (handle: string, targetNode: StudioNode): string => {
+  if (!isVideoGeneratorNodeType(targetNode.type)) return handle;
+  if (handle === 'prompt') return 'prompt-in';
+  if (handle === 'ref-image') {
     return (
       getVideoGeneratorImageReferenceHandle(
         resolveVideoGeneratorModel(targetNode),
@@ -168,18 +149,26 @@ const remapLegacyTargetHandle = (handle: string, targetNode: StudioNode): string
       ) ?? handle
     );
   }
-
-  // 'frame-N' came from a per-slot frame strip that no longer exists. The payload
-  // builder used to prefer frame-0 as the first frame and the HIGHEST frame-N as the
-  // last, so that preference order is reproduced here rather than left to chance.
-  if (/^frame-\d+$/.test(handle) && isVideoGeneratorNodeType(targetNodeType)) {
-    return handle === 'frame-0' ? 'first-frame' : 'last-frame';
-  }
-
-  // 'input' was an early alias for the string node's image slot.
-  if (handle === 'input' && targetNodeType === 'string') return 'image';
-
   return handle;
+};
+
+// The verdicts of the contracts' validateConnection that are about the handles
+// themselves. The Backend runs that same function over every canvas edge
+// (validateWorkflowGraph → validateGraphConnections), so these are the only grounds on
+// which the canvas refuses a stored edge.
+const HANDLE_REFUSALS: ReadonlySet<string> = new Set([
+  'source_has_no_output',
+  'unknown_source_port',
+  'unknown_target_port',
+]);
+
+const handleRefusal = (edge: Edge, nodeById: Map<string, StudioNode>): string | null => {
+  const source = nodeById.get(edge.source);
+  const target = nodeById.get(edge.target);
+  if (!source || !target) return null;
+  // Judged against no other edges, so capacity, duplicates and loops cannot answer first.
+  const verdict = validateConnection(edge, [], [source, target]);
+  return HANDLE_REFUSALS.has(verdict.code) ? verdict.message : null;
 };
 
 // Edges with BOTH endpoints inside the selection. A dangling edge (one endpoint
@@ -218,65 +207,24 @@ const normalizeEdges = (edges: Edge[], nodes: StudioNode[]): Edge[] => {
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
 
   const normalizedCandidates = edges.flatMap((edge) => {
+    const refusal = handleRefusal(edge, nodeById);
+    if (refusal) {
+      console.warn(`[normalizeEdges] dropping edge ${edge.id}: ${refusal}`);
+      return [];
+    }
     const targetNode = nodeById.get(edge.target);
     if (!targetNode || !edge.targetHandle) return edge;
-
-    const remapped = remapLegacyTargetHandle(edge.targetHandle, targetNode);
-    if (remapped === null) {
-      console.warn(
-        `[normalizeEdges] dropping edge ${edge.id}: target handle '${edge.targetHandle}' has no canonical mapping for node type '${targetNode.type}'`,
-      );
-      return [];
-    }
-    const targetHandle = remapped;
-
-    const allowedTargets = getAllowedTargetHandles(targetNode);
-    // clip-<slotId> handles are genuinely dynamic (one per timeline clip slot) and
-    // migrateSplicer still reads them, so they cannot be enumerated. 'frame-N' used
-    // to ride this escape hatch too; it is now remapped above to the contract
-    // vocabulary, so it must face the allowed set like every other handle.
-    const isDynamicHandle = targetHandle.startsWith('clip-');
-    // An apiRender node's handle vocabulary IS its template contract, and the contract is
-    // fetched AFTER the node mounts. At hydration variableDefinitions is not there yet, so
-    // getAllowedTargetHandles honestly returns [] — 'unknown', not 'none' — and the saved
-    // variable-* edge was dropped before the node could ever prove it legal, then autosaved
-    // away. Hold such an edge only while the set is genuinely unknowable: once
-    // variableDefinitions is an array (even the empty one a brand switch leaves behind) the
-    // contract HAS spoken, and the handle faces the allowed set like every other.
-    const hasUnknowableApiRenderContract =
-      targetNode.type === 'apiRender' &&
-      targetHandle.startsWith('variable-') &&
-      !Array.isArray((targetNode.data as { variableDefinitions?: unknown })?.variableDefinitions);
-    const isValidTarget =
-      allowedTargets.includes(targetHandle) || isDynamicHandle || hasUnknowableApiRenderContract;
-
-    if (!isValidTarget) {
-      console.warn(
-        `[normalizeEdges] dropping edge ${edge.id}: target handle '${targetHandle}' is not in the allowed set [${allowedTargets.join(', ')}] for node type '${targetNode.type}'`,
-      );
-      return [];
-    }
-
-    const sourceNode = nodeById.get(edge.source);
-    if (edge.sourceHandle && sourceNode) {
-      const allowedSources = getAllowedSourceHandles(sourceNode);
-      if (allowedSources.length > 0 && !allowedSources.includes(edge.sourceHandle)) {
-        console.warn(
-          `[normalizeEdges] dropping edge ${edge.id}: source handle '${edge.sourceHandle}' is not in the allowed set [${allowedSources.join(', ')}] for node type '${sourceNode.type}'`,
-        );
-        return [];
-      }
-    }
-
-    if (targetHandle === edge.targetHandle) return edge;
-
-    return {
-      ...edge,
-      targetHandle,
-    };
+    const targetHandle = drawnTargetHandle(edge.targetHandle, targetNode);
+    return targetHandle === edge.targetHandle ? edge : { ...edge, targetHandle };
   });
 
+  // Accepted edges are tallied per target and per (target, pool) as they land, so the
+  // cap check is a map read instead of a rescan of everything accepted so far — the
+  // rescan made a 650-node agent build quadratic. The limit function only ever reads the
+  // target's own incoming edges, so it is handed that list, not the whole graph.
   const nextEdges: Edge[] = [];
+  const acceptedByTarget = new Map<string, Edge[]>();
+  const acceptedPerPool = new Map<string, number>();
 
   for (const edge of normalizedCandidates) {
     if (!edge.targetHandle) {
@@ -287,42 +235,23 @@ const normalizeEdges = (edges: Edge[], nodes: StudioNode[]): Edge[] => {
     const targetNode = nodeById.get(edge.target);
     if (!targetNode) continue;
 
-    const limit = getTargetHandleConnectionLimit(targetNode, edge.targetHandle, nextEdges);
-    if (limit === undefined) {
-      nextEdges.push(edge);
-      continue;
-    }
-
-    if (limit <= 0) {
-      continue;
-    }
-
-    const existingForHandle = nextEdges.filter(
-      (candidate) =>
-        candidate.target === edge.target && candidate.targetHandle === edge.targetHandle,
-    ).length;
-
-    const shouldCountAsImageReference =
-      edge.targetHandle === 'ref-image' || edge.targetHandle === 'ref-images';
-
-    if (shouldCountAsImageReference) {
-      const imageReferenceCount = nextEdges.filter(
-        (candidate) =>
-          candidate.target === edge.target &&
-          (candidate.targetHandle === 'ref-image' || candidate.targetHandle === 'ref-images'),
-      ).length;
-      if (imageReferenceCount >= limit) {
-        continue;
-      }
-      nextEdges.push(edge);
-      continue;
-    }
-
-    if (existingForHandle >= limit) {
-      continue;
+    const targetEdges = acceptedByTarget.get(edge.target) ?? [];
+    const limit = getTargetHandleConnectionLimit(targetNode, edge.targetHandle, targetEdges);
+    if (limit !== undefined) {
+      // ref-image and ref-images draw from one shared image-reference pool.
+      const pool =
+        edge.targetHandle === 'ref-image' || edge.targetHandle === 'ref-images'
+          ? 'ref-image*'
+          : edge.targetHandle;
+      const poolKey = `${edge.target}\u0000${pool}`;
+      const used = acceptedPerPool.get(poolKey) ?? 0;
+      if (used >= limit) continue;
+      acceptedPerPool.set(poolKey, used + 1);
     }
 
     nextEdges.push(edge);
+    targetEdges.push(edge);
+    acceptedByTarget.set(edge.target, targetEdges);
   }
 
   return nextEdges;
@@ -357,6 +286,11 @@ const stampRouterLocks = (nodes: StudioNode[], edges: Edge[]): StudioNode[] => {
   return stamped ? next : nodes;
 };
 
+// During a pure drag the topology, data and selection are unchanged. Share the
+// first snapshot across listeners without keeping a linked list of drag frames.
+const dragOrigins = new WeakMap<StudioNode[], StudioNode[]>();
+export const nodesBeforeDrag = (nodes: StudioNode[]) => dragOrigins.get(nodes) ?? nodes;
+
 export const useStudioStore = create<StudioState>((set, get) => ({
   nodes: [],
   edges: [],
@@ -375,6 +309,21 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   setActiveRoomId: (id: string | undefined) => set({ activeRoomId: id }),
 
   onNodesChange: (changes: NodeChange<StudioNode>[]) => {
+    if (!changes.length) return;
+    const change = changes[0];
+    if (changes.length === 1 && change?.type === 'position' && change.dragging === true) {
+      const { nodes } = get();
+      const index = nodes.findIndex((n) => n.id === change.id);
+      const node = nodes[index];
+      if (!node) return;
+      const position = change.position ?? node.position;
+      if (node.dragging && position.x === node.position.x && position.y === node.position.y) return;
+      const next = nodes.slice();
+      next[index] = { ...node, position, dragging: true };
+      dragOrigins.set(next, nodesBeforeDrag(nodes));
+      set({ nodes: next });
+      return;
+    }
     const deletedNodes = changes
       .filter((c) => c.type === 'remove')
       .map((c) => (c as { id: string }).id);
@@ -387,6 +336,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       const multipleMoving = positionChanges.length > 1;
       const hasDragEnd = positionChanges.some((c) => 'dragging' in c && c.dragging === false);
 
+      if (isDragging && positionChanges.length === changes.length)
+        dragOrigins.set(newNodes, nodesBeforeDrag(state.nodes));
       if (isDragging || multipleMoving || !hasDragEnd) {
         return {
           nodes: newNodes,
@@ -401,7 +352,11 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       const hasDimensions = newNodes.some((n) => n.measured?.width || n.width);
 
       return {
-        nodes: hasDimensions ? resolveCollisions(newNodes) : newNodes,
+        nodes: hasDimensions
+          ? resolveCollisions(newNodes, {
+              movedIds: new Set(positionChanges.map((change) => change.id)),
+            })
+          : newNodes,
         deletedNodeIds:
           deletedNodes.length > 0
             ? [...state.deletedNodeIds, ...deletedNodes]
@@ -424,41 +379,47 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     }));
   },
 
-  onConnect: (connection: Connection) => {
-    const normalized = normalizeFrameConnection(connection, get().nodes);
+  onConnect: (connection) => {
+    get().connectBatch([normalizeFrameConnection(connection, get().nodes)]);
+  },
 
-    const validation = validateConnection(normalized, get().edges, get().nodes);
-    if (!validation.valid) {
-      toast.error(validation.message);
-      return;
+  // Publish the nodes, edges and undo frame in a single store update. A failed
+  // validation cannot leave a stranded Library node or a partially wired batch.
+  connectBatch: (connections, reference) => {
+    const state = get();
+    if (!connections.length || (reference && state.nodes.some((n) => n.id === reference.id)))
+      return false;
+    const nodes = reference ? [...state.nodes, reference] : state.nodes;
+    const edges = [...state.edges];
+    for (const connection of connections) {
+      const validation = validateConnection(connection, edges, nodes);
+      if (!validation.valid) {
+        toast.error(validation.message);
+        return false;
+      }
+      const source = nodes.find((n) => n.id === connection.source);
+      edges.push({
+        ...connection,
+        id: `e-${connection.source}-${connection.target}-${crypto.randomUUID()}`,
+        type: 'dataType',
+        className: 'studio-edge studio-edge--connected',
+        style: getEdgeStyle(connection.sourceHandle, source),
+        data: {
+          dataType: resolveEdgeDataType(connection.sourceHandle, source),
+          pathType: state.defaultEdgeType,
+        },
+      });
     }
-
-    const edgeType = get().defaultEdgeType;
-    // The source node, not just its handle: an action and a router both name their
-    // output `out`, so the handle id alone cannot say what colour the edge is.
-    const sourceNode = get().nodes.find((node) => node.id === normalized.source);
-    const style = getEdgeStyle(normalized.sourceHandle, sourceNode);
-
-    const newEdge = {
-      ...normalized,
-      id: `e-${normalized.source}-${normalized.target}-${Date.now()}`,
-      type: 'dataType',
-      className: 'studio-edge studio-edge--connected',
-      style,
-      data: {
-        dataType: resolveEdgeDataType(normalized.sourceHandle, sourceNode),
-        pathType: edgeType,
+    set({
+      edges,
+      nodes: stampRouterLocks(nodes, edges),
+      history: {
+        past: [...state.history.past, { nodes: state.nodes, edges: state.edges }].slice(-50),
+        future: [],
       },
-    };
-
-    set((state) => {
-      const edges = addEdge(newEdge as Edge, state.edges);
-      return {
-        edges,
-        nodes: stampRouterLocks(state.nodes, edges),
-        saveTrigger: state.saveTrigger + 1,
-      };
+      saveTrigger: state.saveTrigger + 1,
     });
+    return true;
   },
 
   setNodes: (nodes: StudioNode[]) => {
@@ -624,6 +585,22 @@ export const useStudioStore = create<StudioState>((set, get) => ({
           past: newPast,
           future: [],
         },
+      };
+    });
+  },
+
+  undoGroup: null,
+
+  beginUndoGroup: () => {
+    set((state) => ({ undoGroup: { nodes: state.nodes, edges: state.edges } }));
+  },
+
+  recordUndoGroup: () => {
+    set((state) => {
+      if (!state.undoGroup) return state;
+      return {
+        undoGroup: null,
+        history: { past: [...state.history.past, state.undoGroup].slice(-50), future: [] },
       };
     });
   },
@@ -803,6 +780,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       clipboard: [],
       clipboardEdges: [],
       history: { past: [], future: [] },
+      undoGroup: null,
     }),
 
   resetForRoomSwitch: () =>
@@ -814,6 +792,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       clipboard: [],
       clipboardEdges: [],
       history: { past: [], future: [] },
+      undoGroup: null,
     }),
 }));
 

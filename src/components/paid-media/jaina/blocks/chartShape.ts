@@ -1,6 +1,6 @@
 // When a chart earns its space, and how tall it is when it does.
 //
-// A 380px chart for three numbers was the single largest element of the 2026-09-27 EasyFit
+// A 380px chart for three numbers was the single largest element of the 2026-09-27 MarcaUno
 // summary, and it said less than the three tiles would have. A chart shows a TREND or a
 // COMPARISON; with fewer points than a week and fewer entities than three there is neither,
 // and the block degrades to metric tiles — the same figures, read at a glance.

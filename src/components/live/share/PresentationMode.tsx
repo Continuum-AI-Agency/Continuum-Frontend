@@ -17,8 +17,8 @@
 //     leaves. One way of writing for everyone (owner decision): no expert / client wording.
 
 import type { LiveModule } from '@continuum/contracts';
-import { ChevronLeft, ChevronRight, Rows3, Square, X } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Rows3, Square, X } from '@/components/icons';
 import { ArchetypeBody } from '@/components/live/archetypes/ArchetypeBody';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';

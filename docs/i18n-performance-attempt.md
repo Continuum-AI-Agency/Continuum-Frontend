@@ -18,7 +18,7 @@ The Frontend build command now runs `next typegen` before its separate TypeScrip
 
 ## Inputs and remaining proof
 
-The prepared candidate source fingerprint is `0b9cbe928e0482411e9f83a3ecb337b7abc6a895033a119ae4be640a487b7860`. Its archive SHA-256 is `c3bde6f94a3e3529fb2e6e69778f819aff50e56f2d34e921899db768e828dd17`. The pre-i18n archive remains generation `1794418018853693`, SHA-256 `3f52234b063d0861e604218331faef6a10059a934d043e566ae15c7f872e1656`. Public assets were verified clean at the captured Frontend revision and have an exact file/hash manifest.
+The prepared candidate source fingerprint is `0b9cbe928e0482411e9f83a3ecb337b7abc6a895033a119ae4be640a487b7860`. Its archive SHA-256 is `c3bde6f94a3e3529fb2e6e69778f819aff50e56f2d34e921899db768e828dd17`. The pre-i18n archive remains generation `7000000000001018`, SHA-256 `3f52234b063d0861e604218331faef6a10059a934d043e566ae15c7f872e1656`. Public assets were verified clean at the captured Frontend revision and have an exact file/hash manifest.
 
 Remaining gates: qualified locked standalone dependencies, baseline/candidate production builds, actual shared-runtime and route payload sizes, and ten paired browser measurements through real authentication, stored data and Backend paths. Zero production browser cases and zero paired timing samples have run. The next step is an admitted local build or the approved bounded remote attempt; source analysis does not substitute for either.
 

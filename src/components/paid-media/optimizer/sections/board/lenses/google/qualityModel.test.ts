@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { GoogleKeywordQualityReadSchema, qualityLensTakeaway } from '@continuum/contracts';
 import { keywordQualityFixture } from '../../../google/views/__fixtures__/googleViews';
-import { easyFitKeywordQuality } from '../../../google/views/__fixtures__/lensReads';
+import { marcaUnoKeywordQuality } from '../../../google/views/__fixtures__/lensReads';
 import { buildQualityLens, type QualityLensModel } from './qualityModel';
 
 function readModel(model: QualityLensModel) {
@@ -12,10 +12,10 @@ function readModel(model: QualityLensModel) {
 const round = (value: number) => Math.round(value * 100) / 100;
 
 describe('buildQualityLens', () => {
-  const easyFit = GoogleKeywordQualityReadSchema.parse(easyFitKeywordQuality());
+  const marcaUno = GoogleKeywordQualityReadSchema.parse(marcaUnoKeywordQuality());
 
-  it('Easy Fit: 29% of the keyword spend ($4,323) sits at Quality Score ≤ 3', () => {
-    const model = readModel(buildQualityLens(easyFit));
+  it('Marca Uno: 29% of the keyword spend ($4,323) sits at Quality Score ≤ 3', () => {
+    const model = readModel(buildQualityLens(marcaUno));
     expect(round(model.keywordSpend)).toBe(14873.14);
     expect(round(model.low.spend)).toBe(4323.32);
     expect(Math.round(model.low.share * 100)).toBe(29);
@@ -23,14 +23,14 @@ describe('buildQualityLens', () => {
   });
 
   it("keeps the map's own spend per score, empty scores included", () => {
-    const model = readModel(buildQualityLens(easyFit));
+    const model = readModel(buildQualityLens(marcaUno));
     expect(model.histogram.map((bucket) => round(bucket.spend))).toEqual([
       45.41, 1287.63, 2990.28, 471.32, 612.47, 1340.42, 303.17, 1463.55, 1259.86, 1694.42,
     ]);
   });
 
   it('rates the low-score spend per component: the landing page and the expected CTR drag it', () => {
-    const model = readModel(buildQualityLens(easyFit));
+    const model = readModel(buildQualityLens(marcaUno));
     const landing = model.lowComponents.find((split) => split.component === 'landing_page');
     expect(round(landing?.rated ?? 0)).toBe(4139.93);
     expect(landing?.spend.BELOW_AVERAGE).toBe(landing?.rated);
@@ -41,7 +41,7 @@ describe('buildQualityLens', () => {
   });
 
   it('lists the low-score keywords that spent most, each with its three ratings', () => {
-    const model = readModel(buildQualityLens(easyFit));
+    const model = readModel(buildQualityLens(marcaUno));
     expect(model.lowest.map((keyword) => [keyword.keyword, keyword.score])).toEqual([
       ['entrenamiento funcional', 3],
       ['gym 24 horas', 2],

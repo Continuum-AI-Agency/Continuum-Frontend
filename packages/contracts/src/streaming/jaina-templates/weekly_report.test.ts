@@ -63,7 +63,7 @@ const payload = (overrides: Partial<AnswerTemplatePayload> = {}): AnswerTemplate
     figures,
     weekly_report: {
       header: {
-        brand_name: 'Easy Fit',
+        brand_name: 'Marca Uno',
         ad_account_id: 'act_1',
         timezone: 'America/Mexico_City',
         currency: 'MXN',

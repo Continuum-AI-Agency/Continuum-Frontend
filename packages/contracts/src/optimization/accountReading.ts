@@ -60,7 +60,7 @@ export type AdAccountResult = {
   label: string;
   /** Results counted in the window; null while unknown. */
   count: number | null;
-  /** What the platform reports when it differs from what counts (Vivo 47: 3,857 against 572). */
+  /** What the platform reports when it differs from what counts (Agencia Demo: 3,857 against 572). */
   platformReported: number | null;
   costPerResult: number | null;
   /** The portfolio goal for the cost per result; null when no portfolio sets one. */
@@ -124,7 +124,7 @@ export const adAccountPortfolioSignalSchema = z.object({
   name: z.string(),
   applyMode: z.enum(['observe', 'recommend', 'autopilot']),
   /** Continuum may write budgets on this platform (platform_writes). False when the client
-   *  applies the changes (Pink Elephant). */
+   *  applies the changes (Marca Rosa). */
   canWrite: z.boolean(),
   autopilotPaused: z.boolean(),
   pendingRecommendations: z.number().int().nonnegative(),

@@ -79,3 +79,54 @@ export const toolErrorSchema = z.object({
 export type AgentToolCallFrame = z.infer<typeof toolCallSchema>;
 export type AgentToolResultFrame = z.infer<typeof toolResultSchema>;
 export type AgentResponseErrorFrame = z.infer<typeof responseErrorSchema>;
+
+// The canvas agent panel (plan 073, 3f). The plan and the run request travel as the
+// `result` of their own tool's `tool.result` frame, so the composer union needs no new
+// frame type and a Frontend that predates them simply ignores the result.
+
+export const AGENT_PLAN_TOOL = 'plan_turn';
+export const AGENT_RUN_TOOL = 'run_nodes';
+
+export const agentPlanStepSchema = z.object({
+  action: z.enum(['add', 'change', 'run']),
+  label: z.string().trim().min(1).max(160),
+  /** Existing nodes the step touches; a step that adds nodes has none yet. */
+  nodeIds: z.array(z.string().min(1)).max(200).default([]),
+});
+
+export const agentTurnPlanSchema = z.object({
+  steps: z.array(agentPlanStepSchema).min(1).max(12),
+});
+
+/** Nodes the agent asks to run. The browser quotes them; the person's mode decides who says yes. */
+export const agentRunRequestSchema = z.object({
+  nodeIds: z.array(z.string().min(1)).min(1).max(200),
+});
+
+export type AgentPlanStep = z.infer<typeof agentPlanStepSchema>;
+export type AgentTurnPlan = z.infer<typeof agentTurnPlanSchema>;
+export type AgentRunRequest = z.infer<typeof agentRunRequestSchema>;
+
+/** Assist: every spend waits on the person. Auto: runs under the confirm threshold just go. */
+export const agentSpendModeSchema = z.enum(['assist', 'auto']);
+export type AgentSpendMode = z.infer<typeof agentSpendModeSchema>;
+
+// Presence: an agent claims the nodes it is working on before it edits them. The claim
+// lives on the server (canvas/presence.ts, read by the composer and MCP alike) and is
+// broadcast on the room's presence topic so every open canvas draws it.
+
+/** A claim lapses this long after the agent's last request. */
+export const CANVAS_PRESENCE_TTL_MS = 5 * 60_000;
+export const CANVAS_PRESENCE_EVENT = 'agent_presence';
+export const canvasPresenceTopic = (brandId: string, roomId: string): string =>
+  `canvas:presence:${brandId}:${roomId}`;
+
+export const canvasPresenceClaimSchema = z.object({
+  agentId: z.string().min(1),
+  label: z.string().min(1).max(80),
+  nodeIds: z.array(z.string().min(1)).max(500),
+  expiresAt: z.string().datetime(),
+  /** True on the final broadcast when the agent lets go before its claim lapses. */
+  released: z.boolean().optional(),
+});
+export type CanvasPresenceClaim = z.infer<typeof canvasPresenceClaimSchema>;

@@ -52,9 +52,9 @@ function mount() {
   return render(
     <QueryClientProvider client={client}>
       <GoogleTabSections
-        brandId="61b80f51-709a-4408-9f11-04142a286baa"
+        brandId="00000000-0000-4000-8000-0000000c1e03"
         currency="MXN"
-        customerId="3710693645"
+        customerId="7000001002"
       />
     </QueryClientProvider>,
   );
@@ -79,7 +79,7 @@ describe('GoogleTabSections', () => {
     mount();
     await waitFor(() => expect(screen.getByTestId('google-campaign-detail')).toBeTruthy());
     expect(
-      screen.getByText('VIVO 47-EKATAR', { selector: '[data-slot="sheet-title"]' }),
+      screen.getByText('AGENCIA DEMO-EKATAR', { selector: '[data-slot="sheet-title"]' }),
     ).toBeTruthy();
   });
 

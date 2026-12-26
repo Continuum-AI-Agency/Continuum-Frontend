@@ -5,8 +5,8 @@ import {
   stripChatActions,
   stripProseMarks,
 } from '@continuum/contracts';
-import { ArrowRight, RefreshCw } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { AgentDelegatedCard } from '@/components/agents/AgentDelegatedCard';
@@ -17,6 +17,7 @@ import { ChatMediaGrid } from '@/components/chat/media/ChatMedia';
 import { MediaStrip } from '@/components/chat/media/MediaStrip';
 import { mediaFromPersistedAttachments } from '@/components/chat/media/media';
 import { MentionifiedText } from '@/components/chat/mentionified-text';
+import { ArrowRight, RefreshCw } from '@/components/icons';
 import { AgentButton } from '@/components/shared/agent-cards/agentCardKit';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
 import { useOpenPlannerDraft } from '../openPlannerDraft';
@@ -26,12 +27,15 @@ import { AgentWorkingIndicator } from './AgentWorkingIndicator';
 import { presentAgentError } from './agentNotices';
 import { BulkPlanCard } from './BulkPlanCard';
 import { BulkRunPanel } from './BulkRunPanel';
+import { ClarificationChoices, clarificationQuestion } from './ClarificationChoices';
 import { ConceptPlan } from './ConceptPlan';
+import { CreativeContextCard } from './CreativeContextCard';
 import { DraftMediaProgressCard } from './DraftMediaCards';
 import { milestonesForMessage } from './deriveOrganicAnchors';
 import { HeadlessBatchCard } from './HeadlessBatchCard';
 import { MediaLibrarySearchResults } from './MediaLibrarySearchResults';
 import { MessageActions } from './MessageActions';
+import { collectResults, OrganicResultCard } from './OrganicResultCard';
 import { OrganicThinkingPanel } from './OrganicThinkingPanel';
 import { ToolCallPipelineCards } from './PipelinePlacementGrid';
 import { presentAgentMessage } from './presentAgentMessage';
@@ -48,9 +52,6 @@ import type {
 } from './types';
 import { useAssetMediaRecovery } from './useAssetMediaRecovery';
 import type { BulkRunRef } from './useOrganicAgentReducer';
-
-/** A reply written for the Live chat (marks, action lines) read as plain prose on this page. */
-const plainChatGrammar = (content: string): string => stripChatActions(stripProseMarks(content));
 
 // Wide children a markdown answer can legitimately contain — a code block, a data table —
 // scroll inside their own box. Anything else and the bubble either clips the answer or the
@@ -134,6 +135,8 @@ function cardKey(card: UiCard, index: number): string {
       return `trend_chart:${card.data.title || index}`;
     case 'media_strip':
       return `media_strip:${card.data.toolCallId}`;
+    case 'video_review':
+      return `video_review:${card.data.reviewId}`;
     case 'skill_proposal':
       return `skill_proposal:${card.data.proposalId}`;
     case 'aeo_snapshot':
@@ -176,6 +179,13 @@ export type OrganicMessageRowProps = {
   /** A turn is streaming somewhere in the session (disables retry/regenerate). */
   isStreaming: boolean;
   inputDisabled: boolean;
+  /**
+   * Sends a reply into this conversation. The panel passes it to the latest turn and to an
+   * earlier question the person already answered, so that answer can be changed.
+   */
+  onReply?: (reply: string) => Promise<void>;
+  /** The person's message right after this turn, when there is one: the answer to its question. */
+  previousAnswer?: string;
   pipeline: Record<string, PipelineCardState>;
   pipelineCardsByToolCallId: Map<string, PipelineCardState[]>;
   planItemStatus: Record<string, PlanItemStatus>;
@@ -218,6 +228,10 @@ export function rowRunState(
  * only the streaming row re-renders. Long threads stay cheap off-screen through the
  * `content-visibility: auto` every ChatMessage carries (MessageScrollerItem).
  */
+const EditorReviewCard = dynamic(() =>
+  import('@/components/video-studio/agent/EditorReviewCard').then((m) => m.EditorReviewCard),
+);
+
 export const OrganicMessageRow = memo(function OrganicMessageRow({
   msg,
   brandId,
@@ -226,6 +240,8 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
   autoRetryPending,
   isStreaming,
   inputDisabled,
+  onReply,
+  previousAnswer,
   pipeline,
   pipelineCardsByToolCallId,
   planItemStatus,
@@ -234,6 +250,20 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
   actions,
 }: OrganicMessageRowProps) {
   const uiText = useTranslations('organic');
+  const replyable = Boolean(onReply);
+  const clarification = useMemo(
+    () =>
+      replyable && !isStreamingRow && msg.role === 'assistant' && !msg.error && !msg.approvalReply
+        ? clarificationQuestion(msg.content)
+        : null,
+    [replyable, isStreamingRow, msg.role, msg.error, msg.approvalReply, msg.content],
+  );
+  const answered = Boolean(previousAnswer?.trim());
+  const canReply = replyable && !inputDisabled && !isStreaming;
+  // An unanswered question shows its choices only while a reply can be sent; an answered one
+  // keeps showing that answer, and offers the change once the conversation is free again.
+  const asking = clarification && (canReply || answered) ? clarification : null;
+  const answer = msg.role === 'assistant' ? stripChatActions(asking?.body ?? msg.content) : '';
   // Composer uploads persist a 1h signed URL with their asset id: a failed tile re-signs.
   const { recover: recoverAttachment, resolve } = useAssetMediaRecovery(brandId);
   const attachments = useMemo(
@@ -241,17 +271,26 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
     [msg.id, msg.metadata?.attachments, resolve],
   );
   const openPlannerDraft = useOpenPlannerDraft();
+  const { results, remaining } = useMemo(
+    () => collectResults(msg.role === 'assistant' ? msg.toolCalls : undefined, msg.uiCards),
+    [msg.role, msg.toolCalls, msg.uiCards],
+  );
 
   return (
     <>
       <ChatMessage id={msg.id} role={msg.role}>
         {/* Chrome's page translation swaps text nodes for its own; a reply still streaming
             would keep writing into the detached originals. Translated once it settles. */}
-        <div className="space-y-2" translate={isStreamingRow ? 'no' : undefined}>
+        <div
+          data-assistant-message={msg.role === 'assistant' && !isStreamingRow ? msg.id : undefined}
+          className="space-y-2"
+          translate={isStreamingRow ? 'no' : undefined}
+        >
           {msg.role === 'assistant' ? (
             msg.content ? (
               <SafeMarkdown
-                content={presentAgentMessage(plainChatGrammar(msg.content), uiText)}
+                variant="chat"
+                content={presentAgentMessage(answer, uiText)}
                 className={ASSISTANT_MARKDOWN_CLASS}
                 mode={isStreamingRow ? 'streaming' : 'static'}
                 isAnimating={isStreamingRow}
@@ -277,6 +316,17 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
             </>
           )}
           <OrganicThinkingPanel toolCalls={msg.toolCalls ?? []} isStreaming={isStreamingRow} />
+          {msg.role === 'assistant' && msg.toolCalls?.length ? (
+            <CreativeContextCard brandId={brandId} toolCalls={msg.toolCalls} />
+          ) : null}
+          {Array.from(results, ([id, result]) => (
+            <OrganicResultCard
+              key={id}
+              {...result}
+              brandId={brandId}
+              openDraft={openPlannerDraft}
+            />
+          ))}
           <ToolCallPipelineCards
             toolCalls={msg.toolCalls ?? []}
             cardsByToolCallId={pipelineCardsByToolCallId}
@@ -298,10 +348,10 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
               ))}
             </div>
           )}
-          {msg.uiCards && msg.uiCards.length > 0 && (
+          {remaining && remaining.length > 0 && (
             <div className="space-y-2">
               <AnimatePresence initial={false}>
-                {msg.uiCards.map((card, i) => {
+                {remaining.map((card, i) => {
                   const ease = [0.16, 1, 0.3, 1] as [number, number, number, number];
                   if (card.type === 'trend_chart') {
                     return (
@@ -426,6 +476,9 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
                       />
                     );
                   }
+                  if (card.type === 'video_review') {
+                    return <EditorReviewCard key={cardKey(card, i)} review={card.data} />;
+                  }
                   if (card.type === 'skill_proposal') {
                     return (
                       <motion.div
@@ -497,11 +550,21 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
             </div>
           ) : null}
           {msg.role === 'assistant' && !msg.error && msg.content && !isStreamingRow ? (
-            <MessageActions
-              content={msg.content}
-              onRegenerate={msg.approvalReply ? undefined : () => actions.onRetryTurn(msg.id)}
-              disabled={isStreaming}
-            />
+            <>
+              {asking && onReply ? (
+                <ClarificationChoices
+                  clarification={asking}
+                  previousAnswer={previousAnswer}
+                  disabled={!canReply}
+                  onSend={onReply}
+                />
+              ) : null}
+              <MessageActions
+                content={stripProseMarks(stripChatActions(msg.content))}
+                onRegenerate={msg.approvalReply ? undefined : () => actions.onRetryTurn(msg.id)}
+                disabled={isStreaming}
+              />
+            </>
           ) : null}
         </div>
       </ChatMessage>

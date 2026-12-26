@@ -4,8 +4,8 @@
 // when one fired in the last day. Pressing it opens Watchman's settings overlay. When Live is not
 // enabled for the brand the reads answer 403 and the button shows no count.
 
-import { EyeIcon } from 'lucide-react';
 import { useState } from 'react';
+import { Eye } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { useWatchAlerts, useWatchRules } from './api';
 import { useWatchmanCopy } from './copy';
@@ -32,7 +32,7 @@ export function WatchmanButton({ brandId }: { brandId: string }) {
         data-recent-alerts={recent}
       >
         <span className="relative inline-flex">
-          <EyeIcon className="size-4" />
+          <Eye className="size-4" />
           {recent > 0 ? (
             <span
               className="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-destructive"

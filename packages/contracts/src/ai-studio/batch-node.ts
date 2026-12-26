@@ -9,8 +9,10 @@ import { z } from 'zod';
 // `node.data.itemType` instead.
 
 /** The ceiling on one batch, and on a cross product. Enforced in contracts AND at run
- *  time: 100 generations is already a real spend, and a 40×40 cross is 1600. */
-export const MAX_BATCH_ITEMS = 100;
+ *  time. 500 holds the largest list an agent has built (323 prompts, built as loose pairs
+ *  before builds folded them into one batch); spend is bounded by the run's quote and its
+ *  max_usd, not by this cap. A 40×40 cross is 1600 and still stops here. */
+export const MAX_BATCH_ITEMS = 500;
 
 export const BATCH_ITEM_KINDS = ['text', 'image', 'video'] as const;
 export type BatchItemKind = (typeof BATCH_ITEM_KINDS)[number];

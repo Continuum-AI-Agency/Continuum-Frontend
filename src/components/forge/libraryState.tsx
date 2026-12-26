@@ -6,11 +6,11 @@ import {
   type MediaReviewStatus,
 } from '@continuum/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, Loader2, MessageSquare, MessagesSquare } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { type ReactNode, type SyntheticEvent, useEffect, useMemo, useState } from 'react';
 import { lookupLibraryAsset } from '@/components/forge/RenderRowsImport';
+import { MessageSquare, MessagesSquare, Spinner, SquareArrowOutUpRight } from '@/components/icons';
 import { Pill } from '@/components/kibo-ui/pill';
 import { buttonVariants } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast-imperative';
@@ -144,7 +144,8 @@ export function OpenInLibrary({ brandId, assetId }: { brandId: string; assetId: 
       href={libraryAssetHref(brandId, assetId)}
       className="inline-flex items-center gap-1 text-primary hover:underline"
     >
-      <ExternalLink className="size-3" aria-hidden /> {translateUi('open_in_library_c0a66bb6')}
+      <SquareArrowOutUpRight className="size-3" aria-hidden />{' '}
+      {translateUi('open_in_library_c0a66bb6')}
     </Link>
   );
 }
@@ -217,7 +218,7 @@ export function ReviewInForge({
         {children ?? (
           <>
             {open && isFetching ? (
-              <Loader2 className="size-3 animate-spin" aria-hidden />
+              <Spinner className="size-3 animate-spin" aria-hidden />
             ) : (
               <MessagesSquare className="size-3" aria-hidden />
             )}{' '}

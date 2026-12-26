@@ -20,6 +20,18 @@
 // one top bar instead of two (owner decision 2026-12-17). Without that slot it stands on its own.
 
 import { type LiveCanvas, liveCanvasIsArchived, liveUseCaseOf } from '@continuum/contracts';
+import { useTranslations } from 'next-intl';
+import {
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
 import {
   Archive,
   Check,
@@ -37,21 +49,10 @@ import {
   Pencil,
   Plus,
   Radio,
+  RotateCcwClock,
   Share2,
   Sprout,
-} from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import {
-  type ReactNode,
-  Suspense,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { createPortal } from 'react-dom';
+} from '@/components/icons';
 import { useShareCopy } from '@/components/live/share/copy';
 import { APP_HEADER_MODULE_SLOT_ID } from '@/components/navigation/routes';
 import { useToastContext } from '@/components/ui/ToastProvider';
@@ -80,6 +81,7 @@ import {
   TopbarMenuTrigger,
 } from './TopbarMenu';
 import { topbarTab } from './topbarStyles';
+import { useTabPrefetch } from './useTabPrefetch';
 
 const ShareDialogPart = lazyPart('ShareDialog', () =>
   import('@/components/live/share/ShareDialog').then((loaded) => loaded.ShareDialog),
@@ -457,6 +459,10 @@ export function LiveTabs({
   }, [phone, room, widths, tabs, extras, activeIndex]);
 
   const frozenLabel = t('live_canvases_locked');
+  const prefetch = useTabPrefetch();
+  // A board tab other than the open one reads ahead of its click (useTabPrefetch).
+  const prefetchOf = (tab: Tab, active: boolean) =>
+    tab.kind === 'panel' && !active ? prefetch(tab.id) : undefined;
   const openTab = useCallback(
     (tab: Tab) => (tab.kind === 'execute' ? onOpenExecute?.() : onOpenCanvas(tab.id)),
     [onOpenCanvas, onOpenExecute],
@@ -472,6 +478,7 @@ export function LiveTabs({
         role="tab"
         aria-selected={active}
         onClick={() => openTab(tab)}
+        {...prefetchOf(tab, active)}
         className={topbarTab(
           active,
           tab.kind === 'execute' && active
@@ -570,6 +577,7 @@ export function LiveTabs({
             key={tabKey(tab)}
             icon={tab.icon}
             onClick={() => openTab(tab)}
+            {...prefetchOf(tab, index === activeIndex)}
             aria-current={index === activeIndex ? 'page' : undefined}
             trail={
               index === activeIndex ? (
@@ -667,6 +675,7 @@ export function LiveTabs({
                         key={tabKey(tab)}
                         icon={tab.icon}
                         onClick={() => openTab(tab)}
+                        {...prefetchOf(tab, index === activeIndex)}
                         trail={
                           tab.locked ? <Lock aria-label={frozenLabel} role="img" /> : undefined
                         }

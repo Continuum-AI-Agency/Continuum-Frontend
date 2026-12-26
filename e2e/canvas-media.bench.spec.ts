@@ -13,7 +13,7 @@ import { mintSessionForEmail, type PlaywrightStorageState } from './support/auth
 import { loadProdSupabaseEnv, readBackendEnv } from './support/prodEnv';
 
 // ---------------------------------------------------------------------------
-// canvas-media:e2e:bench — the three things Vivo47 reported on 2026-09-23, end to end,
+// canvas-media:e2e:bench — the three things AgenciaDemo reported on 2026-09-23, end to end,
 // in a real Chromium and a real WebKit (the report came from Safari), as the bench login
 // against PRODUCTION Supabase and the production Backend.
 //

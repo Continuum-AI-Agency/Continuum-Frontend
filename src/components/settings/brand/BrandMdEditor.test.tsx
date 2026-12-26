@@ -81,7 +81,7 @@ describe('BrandMdEditor saves', () => {
 });
 
 // The Brand Brain's Voice lists, saved through the editor and read back the way Settings and
-// agents read them (brand 78a7a5fa reported "Voz → Hacer" and "Nunca digas" as unsaved).
+// agents read them (a client brand reported "Voz → Hacer" and "Nunca digas" as unsaved).
 const BRAIN_DOC = [
   '---',
   'schema_version: 1',

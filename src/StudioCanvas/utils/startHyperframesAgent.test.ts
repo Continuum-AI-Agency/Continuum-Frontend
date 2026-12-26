@@ -4,14 +4,11 @@ import {
   HYPERFRAMES_AUDIO_INPUT_HANDLE,
   HYPERFRAMES_IMAGE_INPUT_HANDLE,
   HYPERFRAMES_VIDEO_INPUT_HANDLE,
+  hyperframesStoryboardInputKey,
 } from '@continuum/contracts';
 import type { Edge } from '@xyflow/react';
 import type { StudioNode } from '../types';
-import {
-  hyperframesStoryboardInputKey,
-  inspectHyperframesInputs,
-  resolveHyperframesPrompt,
-} from './startHyperframesAgent';
+import { inspectHyperframesInputs, resolveHyperframesPrompt } from './startHyperframesAgent';
 
 const node = (id: string, type: string, data: Record<string, unknown>): StudioNode =>
   ({ id, type, position: { x: 0, y: 0 }, data }) as StudioNode;

@@ -39,13 +39,13 @@ describe('a Google Ads read is a platform read', () => {
     names.length = 0;
     await fetchPaidAccountOverview({
       brandId: 'b',
-      adAccountId: '6619636193',
+      adAccountId: '7000001005',
       platform: 'google-ads',
       range,
     });
     await fetchPaidRanking({
       brandId: 'b',
-      adAccountId: '6619636193',
+      adAccountId: '7000001005',
       platform: 'google-ads',
       scope: 'top_campaigns',
       kpi: 'conversions',
@@ -60,7 +60,7 @@ describe('a Google Ads read is a platform read', () => {
 
   it('names Google in the URL of the Google tab’s reads too', async () => {
     names.length = 0;
-    await invokeGoogleMetrics({ brandId: 'b', accountId: '6619636193', scope: 'account_overview' });
+    await invokeGoogleMetrics({ brandId: 'b', accountId: '7000001005', scope: 'account_overview' });
     expect(names).toEqual(['paid-media-metrics?platform=google-ads']);
     expect(boundOf(names[0] ?? '')).toBe(PLATFORM_READ_TIMEOUT_MS);
   });

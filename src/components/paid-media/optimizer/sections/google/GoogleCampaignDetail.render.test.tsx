@@ -68,7 +68,7 @@ describe('GoogleCampaignDetailBody', () => {
     );
     const jaina = view.getByTestId('google-campaign-ask-jaina').getAttribute('href') ?? '';
     expect(jaina).toContain('platform=google_ads');
-    expect(decodeURIComponent(jaina)).toContain('"VIVO 47-EKATAR", 2026-09-01 to 2026-09-30');
+    expect(decodeURIComponent(jaina)).toContain('"AGENCIA DEMO-EKATAR", 2026-09-01 to 2026-09-30');
   });
 
   it('shows "—" with its reason for each figure a pre-E1 read lacks, and a history that failed', () => {

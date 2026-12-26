@@ -24,7 +24,7 @@ import { benchBrowserChannel, loadProdSupabaseEnv, PROD_SUPABASE_URL } from './s
 // ---------------------------------------------------------------------------
 // jaina:answer-formats:e2e:bench — the asked-for answer format, end to end.
 //
-// A real Chrome drives the real /scale?tab=jaina chat as the Easy Fit owner, against production
+// A real Chrome drives the real /scale?tab=jaina chat as the Marca Uno owner, against production
 // Supabase and the Backend the config names (an already-running local one, default :4002). It
 // asks two real questions in Spanish, each in a fresh conversation:
 //
@@ -88,9 +88,10 @@ loadProdSupabaseEnv();
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY as string;
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY as string;
 
-const OWNER_EMAIL = 'mercadotecniavivo@gmail.com';
-const EASYFIT_BRAND_ID = '148583e0-5538-462b-8d3a-acd25b80344e';
-const AD_ACCOUNT_ID = '521903353286118';
+const OWNER_EMAIL = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
+const MARCAUNO_BRAND_ID =
+  process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02';
+const AD_ACCOUNT_ID = process.env.E2E_LIVE_META_ACCOUNT_A ?? '700000000001009';
 const ACCOUNT_CURRENCY = 'MXN';
 const API_URL = process.env.JAINA_ANSWER_FORMATS_API_URL ?? 'http://localhost:4002';
 const OUT_DIR = resolve(__dirname, '__screenshots__/jaina-answer-formats');
@@ -163,7 +164,7 @@ async function selectBrand(brandId: string): Promise<void> {
 /** Two active campaigns of the account, named by their first non-month "//" segment. */
 async function comparisonSides(): Promise<[string, string]> {
   const response = await fetch(
-    `${PROD_SUPABASE_URL}/functions/v1/fetch-meta-campaigns?brandId=${EASYFIT_BRAND_ID}&adAccountId=act_${AD_ACCOUNT_ID}`,
+    `${PROD_SUPABASE_URL}/functions/v1/fetch-meta-campaigns?brandId=${MARCAUNO_BRAND_ID}&adAccountId=act_${AD_ACCOUNT_ID}`,
     { headers: { Authorization: `Bearer ${memberToken}`, apikey: publishableKey } },
   );
   const body = obj(await response.json().catch(() => null));
@@ -492,7 +493,7 @@ async function shot(page: Page, name: string): Promise<string> {
 }
 
 async function startFreshConversation(page: Page): Promise<void> {
-  await page.goto('/scale?tab=jaina', { waitUntil: 'domcontentloaded' });
+  await page.goto('/jaina', { waitUntil: 'domcontentloaded' });
   const composer = page.getByRole('textbox', { name: 'Message Jaina' });
   await expect(composer).toBeVisible({ timeout: 240_000 });
   // The panel restores the newest thread on mount; a "new" clicked before that lands is undone.
@@ -1159,7 +1160,7 @@ async function runChartCase(
   try {
     await stubChartAnswer(page, entry.question, await fixtureAnswerSse(entry, runId), theme);
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('/scale?tab=jaina', { waitUntil: 'domcontentloaded' });
+    await page.goto('/jaina', { waitUntil: 'domcontentloaded' });
     const composer = page.getByRole('textbox', { name: 'Message Jaina' });
     await expect(composer).toBeVisible({ timeout: 240_000 });
     // The composer mounts read-only while the panel restores; typing before it is editable throws.
@@ -1335,7 +1336,7 @@ test.describe('Jaina — the asked-for answer format renders under the sentence'
     await deleteSessions().catch((error: unknown) =>
       notes.push(`cleanup failed: ${String(error)}`),
     );
-    if (originalBrand && originalBrand !== EASYFIT_BRAND_ID) await selectBrand(originalBrand);
+    if (originalBrand && originalBrand !== MARCAUNO_BRAND_ID) await selectBrand(originalBrand);
     // The client session the bench minted ends with it (sign out what a bench creates).
     if (memberToken) {
       const revoked = await revokeBenchSession(storageState, memberToken).catch(
@@ -1363,10 +1364,10 @@ test.describe('Jaina — the asked-for answer format renders under the sentence'
   const chartTest = chartCases.length > 0 ? test : test.skip;
 
   liveTest(
-    'steps and a two-entity comparison, asked in Spanish on Easy Fit',
+    'steps and a two-entity comparison, asked in Spanish on Marca Uno',
     async ({ browser }) => {
       test.setTimeout(38 * 60_000);
-      await selectBrand(EASYFIT_BRAND_ID);
+      await selectBrand(MARCAUNO_BRAND_ID);
       const [sideA, sideB] = await comparisonSides();
       const asks: Expected[] = [
         {
@@ -1409,7 +1410,7 @@ test.describe('Jaina — the asked-for answer format renders under the sentence'
         // Recharts' draw-in follows reduced motion: the screenshot is the finished chart.
         reducedMotion: 'reduce',
       });
-      await routeConversations(context, originalBrand ?? EASYFIT_BRAND_ID);
+      await routeConversations(context, originalBrand ?? MARCAUNO_BRAND_ID);
       try {
         for (const entry of chartCases) {
           for (const theme of THEMES) {

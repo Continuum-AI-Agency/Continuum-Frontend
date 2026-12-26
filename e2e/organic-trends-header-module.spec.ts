@@ -15,7 +15,7 @@ import { mintSessionForEmail } from './support/auth';
 const SCREENSHOT_DIR = process.env.ORGANIC_TRENDS_BENCH_SCREENSHOT_DIR;
 const OWNER_EMAIL = process.env.ORGANIC_METRICS_BENCH_EMAIL?.trim() || 'duane@continuumai.agency';
 const BRAND_ID =
-  process.env.ORGANIC_METRICS_BENCH_BRAND_ID?.trim() || '46f0deba-013f-4bd9-a70e-2526677a831d'; // La Chica de la IA
+  process.env.ORGANIC_METRICS_BENCH_BRAND_ID?.trim() || '00000000-0000-4000-8000-0000000c1e09'; // Creadora Demo
 const OWNER_USER_ID =
   process.env.ORGANIC_METRICS_BENCH_USER_ID?.trim() || 'bc29b6ab-8711-4a5e-9deb-a3182844b16c';
 

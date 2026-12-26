@@ -1,18 +1,26 @@
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
+  useNodeConnections,
 } from '@xyflow/react';
-import { Copy, FileText, Library, Loader2, Trash2, Unlink, Upload, X } from 'lucide-react';
 import { useLocale as useDropLocale, useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
 import { type DocumentView, describeError, describeStep } from '@/components/documents/types';
 import { useDocuments } from '@/components/documents/useDocuments';
+import {
+  ArrowUpFromLine,
+  Copy,
+  FileText,
+  Library,
+  Spinner,
+  Trash2,
+  Unlink,
+  X,
+} from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   ContextMenu,
@@ -42,9 +50,11 @@ import { isAcceptedDocumentMime } from '@/lib/documents/uploadLimits';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useNodeHasEdges } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { CanvasDocument, DocumentNodeData } from '../types';
 import { resolveCreativeAssetDrop } from '../utils/resolveCreativeAssetDrop';
+import { PortHandle } from './PortHandle';
 
 const RF_DRAG_MIME = 'application/reactflow-node-data';
 const TEXT_MIME = 'text/plain';
@@ -181,9 +191,8 @@ export function DocumentNode({ id, data, selected }: NodeProps<ReactFlowNode<Doc
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const detachNodeConnections = useStudioStore((state) => state.detachNodeConnections);
-  const getConnectedEdges = useStudioStore((state) => state.getConnectedEdges);
+  const hasEdges = useNodeHasEdges(id);
   const brandId = useStudioStore((state) => state.brandId);
-  const edges = useEdges();
   const { show } = useToast();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -193,9 +202,11 @@ export function DocumentNode({ id, data, selected }: NodeProps<ReactFlowNode<Doc
   const [uploadStates, setUploadStates] = useState<Map<string, DocUploadState>>(new Map());
 
   const documents = data.documents ?? [];
-  const docConnections = edges.filter(
-    (edge) => edge.source === id && edge.sourceHandle === 'document',
-  ).length;
+  const docConnections = useNodeConnections({
+    id,
+    handleType: 'source',
+    handleId: 'document',
+  }).length;
 
   // Realtime status subscription for all documents in this node that have a
   // sourceDocumentId — covers both local uploads (assigned after ingest returns)
@@ -544,7 +555,7 @@ export function DocumentNode({ id, data, selected }: NodeProps<ReactFlowNode<Doc
                     className="absolute right-8 top-2 z-20 cursor-pointer rounded bg-background/90 p-1 text-muted-foreground opacity-0 shadow-sm transition-opacity hover:text-foreground group-hover/preview:opacity-100"
                     onMouseDown={(event) => event.stopPropagation()}
                   >
-                    <Upload className="w-3 h-3" />
+                    <ArrowUpFromLine className="w-3 h-3" />
                   </Label>
 
                   <Button
@@ -577,7 +588,7 @@ export function DocumentNode({ id, data, selected }: NodeProps<ReactFlowNode<Doc
                           >
                             <div className="rounded bg-amber-500/10 p-1.5 text-amber-600">
                               {status === 'processing' ? (
-                                <Loader2 className="w-4 h-4 animate-spin" />
+                                <Spinner className="w-4 h-4 animate-spin" />
                               ) : (
                                 <FileText className="w-4 h-4" />
                               )}
@@ -656,7 +667,7 @@ export function DocumentNode({ id, data, selected }: NodeProps<ReactFlowNode<Doc
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <Handle
+                    <PortHandle
                       type="source"
                       position={Position.Right}
                       id="document"
@@ -664,7 +675,7 @@ export function DocumentNode({ id, data, selected }: NodeProps<ReactFlowNode<Doc
                         ['--edge-color' as keyof React.CSSProperties]:
                           'var(--edge-document, #f59e0b)',
                       }}
-                      className="studio-handle !w-4 !h-4 !border-2 shadow-sm !-right-2 transition-transform hover:scale-125 top-1/2"
+                      className="!w-4 !h-4 !border-2 shadow-sm !-right-2 transition-transform hover:scale-125 top-1/2"
                     />
                   }
                 />
@@ -685,10 +696,7 @@ export function DocumentNode({ id, data, selected }: NodeProps<ReactFlowNode<Doc
             <Copy className="mr-2 h-4 w-4" /> {translateUi('duplicate_02cdaabf')}{' '}
             <ContextMenuShortcut>⌘D</ContextMenuShortcut>
           </ContextMenuItem>
-          <ContextMenuItem
-            disabled={getConnectedEdges(id).length === 0}
-            onClick={() => detachNodeConnections(id)}
-          >
+          <ContextMenuItem disabled={!hasEdges} onClick={() => detachNodeConnections(id)}>
             <Unlink className="mr-2 h-4 w-4" /> {translateUi('detach_connections_ea1e2b08')}
           </ContextMenuItem>
           <ContextMenuItem

@@ -107,6 +107,21 @@ export function setLayer(
   return layers.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer));
 }
 
+/**
+ * A layer with `patch` applied. A key patched to `undefined` is REMOVED, so clearing an
+ * optional setting leaves the layer as if it had never been set.
+ */
+export function patchLayer(
+  layer: LayerEditorLayer,
+  patch: Partial<LayerEditorLayer>,
+): LayerEditorLayer {
+  const next: Partial<LayerEditorLayer> = { ...layer, ...patch };
+  for (const key of Object.keys(patch) as (keyof LayerEditorLayer)[]) {
+    if (patch[key] === undefined) delete next[key];
+  }
+  return next as LayerEditorLayer;
+}
+
 export function removeLayers(
   layers: readonly LayerEditorLayer[],
   ids: readonly string[],

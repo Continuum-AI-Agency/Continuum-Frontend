@@ -5,8 +5,8 @@
 // knowledge), after a confirmation that says so.
 
 import type { LearnedFact } from '@continuum/contracts';
-import { Pencil, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
+import { Pencil, Trash2 } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';

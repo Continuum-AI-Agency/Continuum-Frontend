@@ -1,3 +1,4 @@
+import { useLocale } from 'next-intl';
 import * as React from 'react';
 
 import {
@@ -46,11 +47,12 @@ export const AddPostContextMenu = React.memo(function AddPostContextMenu({
     [dayId, platformKey, onCreatePost],
   );
 
+  const locale = useLocale();
   const heading = React.useMemo(() => {
-    const day = makeCalendarDay(dayId);
+    const day = makeCalendarDay(dayId, locale);
     const dayLabel = day.label && day.dateLabel ? `${day.label}, ${day.dateLabel}` : dayId;
     return platformLabel ? `${dayLabel} · ${platformLabel}` : dayLabel;
-  }, [dayId, platformLabel]);
+  }, [dayId, locale, platformLabel]);
 
   return (
     <ContextMenu>

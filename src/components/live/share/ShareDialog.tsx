@@ -8,8 +8,8 @@
 // link draws every module as written, so the dialog asks for no audience and no explanation level.
 
 import type { LiveSnapshot } from '@continuum/contracts';
-import { Check, Copy, Link2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Check, Copy, Link2 } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {

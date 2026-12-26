@@ -7,8 +7,8 @@
 // Backend's owner gate answers everyone else with 403, shown as such rather than as an empty list.
 
 import type { AutomationDraft, AutomationWatch } from '@continuum/contracts/watchman';
-import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { Plus } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';

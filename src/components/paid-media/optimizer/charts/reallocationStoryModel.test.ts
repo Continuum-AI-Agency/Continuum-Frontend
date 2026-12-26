@@ -218,7 +218,7 @@ describe('buildReallocationStory on a zero-conversion ad set', () => {
 });
 
 describe('buildReallocationStory — a cycle that only cuts', () => {
-  // Easy Fit, Oct 2026: six pacing cuts and no raise read "Moving $0.00 MXN/day from 6 ad sets
+  // Marca Uno, Oct 2026: six pacing cuts and no raise read "Moving $0.00 MXN/day from 6 ad sets
   // back to the pool" — the total summed only the raises.
   it('moves the money the cuts free, not the raises that did not happen', () => {
     const story = buildReallocationStory({

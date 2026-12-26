@@ -7,7 +7,7 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from '../support/prodEnv';
 // laneH:cls — how far two pages jump while they load, measured where lane E measured them
 // (PP-DT-E-google-tab-load-shift, PP-DT-E-canvas-read-layout-shift), and what moved each time.
 //
-//   · Vivo 47's Google tab at 1024 and 1440: lane E read a CLS of 0.62–0.89 at 1440 and 3.9–15.8
+//   · Agencia Demo's Google tab at 1024 and 1440: lane E read a CLS of 0.62–0.89 at 1440 and 3.9–15.8
 //     at 1024 "while the tab streams in", and none once loaded. Read here twice: opened straight
 //     on the Google tab, and the way lane E reached it (the Overview first, then a click on Google).
 //   · The campaign canvas's Read on the real proposal at 1440 and 1024 (opened from the toggle) and
@@ -23,10 +23,10 @@ import { loadProdSupabaseEnv, PROD_SUPABASE_URL } from '../support/prodEnv';
 // Every entry is kept with the nodes it moved and by how much.
 // READ ONLY: pages are opened, a platform tab and the Map/Read toggle are pressed; nothing else.
 
-const VIVO_OWNER = 'mercadotecniavivo@gmail.com';
-const VIVO_47 = '61b80f51-709a-4408-9f11-04142a286baa';
-const EASYFIT_2026 = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
-/** "EASY FIT // TEST AUDIENCIAS // MENSAJES": 1 campaign, 4 ad sets, 4 ads. */
+const AGENCIA_OWNER = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
+const AGENCIA_DEMO = process.env.E2E_LIVE_BRAND_B ?? '00000000-0000-4000-8000-0000000c1e03';
+const MARCAUNO_2026 = process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01';
+/** "MARCA UNO // TEST AUDIENCIAS // MENSAJES": 1 campaign, 4 ad sets, 4 ads. */
 const SCAFFOLD = 'deab38f1-577c-45bd-b3d9-448f0544ea32';
 const BIG_ADSETS = 36;
 const BIG_ADS_PER_ADSET = 5;
@@ -271,15 +271,21 @@ test('laneH:cls — the Google tab and the canvas Read hold still while they loa
   browser,
 }) => {
   test.setTimeout(1_800_000);
-  const identity = await identityFor(VIVO_OWNER);
+  const identity = await identityFor(AGENCIA_OWNER);
   const big = bigAccount(await realNodes());
   const product: { name: string; cls: number; [key: string]: unknown }[] = [];
   const harness: Record<string, unknown>[] = [];
   try {
     for (const width of [1024, 1440]) {
       for (const via of ['direct', 'click'] as const) {
-        const name = `google-tab-vivo47@${width}-${via}`;
-        const opened = await openAs(browser, identity, VIVO_47, { width, height: 900 }, 'light');
+        const name = `google-tab-agenciademo@${width}-${via}`;
+        const opened = await openAs(
+          browser,
+          identity,
+          AGENCIA_DEMO,
+          { width, height: 900 },
+          'light',
+        );
         try {
           const { page } = opened;
           await logShifts(page);
@@ -317,7 +323,7 @@ test('laneH:cls — the Google tab and the canvas Read hold still while they loa
           if (via === 'click') {
             harness.push({
               name,
-              ...(await harnessShifts(page, 'Optimizer/Google/vivo47', width)),
+              ...(await harnessShifts(page, 'Optimizer/Google/agenciademo', width)),
             });
           }
         } finally {
@@ -332,7 +338,7 @@ test('laneH:cls — the Google tab and the canvas Read hold still while they loa
         const opened = await openAs(
           browser,
           identity,
-          EASYFIT_2026,
+          MARCAUNO_2026,
           { width, height: 900 },
           'light',
         );

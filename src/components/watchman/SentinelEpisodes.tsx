@@ -16,18 +16,18 @@ import type {
   SentinelSignalType,
 } from '@continuum/contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   ChevronDown,
   CircleCheck,
-  CircleHelp,
   CircleMinus,
   CirclePause,
+  CircleQuestionMark,
   CircleX,
   Clock,
-  type LucideIcon,
+  type IconComponent,
   TriangleAlert,
-} from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
+} from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -130,7 +130,7 @@ function deliveryLabel(
   uiText: AutomationsText,
   state: SentinelDeliveryState,
   holdReason: SentinelHoldReason | null,
-): { text: string; variant: BadgeVariant; Icon: LucideIcon } {
+): { text: string; variant: BadgeVariant; Icon: IconComponent } {
   switch (state) {
     case 'delivered':
       return {
@@ -152,7 +152,7 @@ function deliveryLabel(
       return {
         text: uiText('unconfirmed_reconciling_adfabbc'),
         variant: 'warning',
-        Icon: CircleHelp,
+        Icon: CircleQuestionMark,
       };
     case 'skipped':
       return {

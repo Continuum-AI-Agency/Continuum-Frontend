@@ -1,5 +1,6 @@
 import {
   type BrandBookPieceKind,
+  CANVAS_DEFAULT_BRAND_BOOK_PIECES,
   HYPERFRAMES_AGENT_MODEL,
   HYPERFRAMES_AUDIO_INPUT_HANDLE,
   HYPERFRAMES_IMAGE_INPUT_HANDLE,
@@ -9,31 +10,26 @@ import {
   type HyperframesAgentEvent,
   type HyperframesStoryAngle,
   hyperframesAgentEventSchema,
+  hyperframesStoryboardInputKey,
   type MotionTarget,
 } from '@continuum/contracts';
-import {
-  Handle,
-  type NodeProps,
-  NodeResizer,
-  Position,
-  type Node as ReactFlowNode,
-} from '@xyflow/react';
-import {
-  AlertTriangle,
-  Check,
-  Circle,
-  Download,
-  ExternalLink,
-  Film,
-  Play,
-  Share2,
-  Sparkles,
-} from 'lucide-react';
+import { type NodeProps, NodeResizer, Position, type Node as ReactFlowNode } from '@xyflow/react';
 import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
 import { appendDictation, DictationButton } from '@/components/dictation/DictationButton';
 import { forgeDeepLinkHref } from '@/components/forge/forgeDeepLink';
+import {
+  ArrowDownToLine,
+  Check,
+  Circle,
+  Film,
+  Play,
+  Share2,
+  Sparkles,
+  SquareArrowOutUpRight,
+  TriangleAlert,
+} from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -55,19 +51,21 @@ import { sendHyperframesToEditor } from '@/lib/hyperframes-agent/sendToEditor';
 import { createShareLink } from '@/lib/library/share';
 import { GroundingChip } from '../components/GroundingChip';
 import { NodeVideoPreview } from '../components/NodeVideoPreview';
+import { ReferenceTextarea } from '../components/ReferenceTextarea';
 import { useCanvasRuntime } from '../contexts/CanvasRuntimeContext';
 import { useSnapToVideoAspect } from '../hooks/useSnapToVideoAspect';
+import { useNodeNeighborhood } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { HyperframesAgentNodeData } from '../types';
 import { toggleBrandPiece, toggleSkillId } from '../utils/brandEnforcement';
 import {
-  hyperframesStoryboardInputKey,
   inspectHyperframesInputs,
   startHyperframesAgentNode,
 } from '../utils/startHyperframesAgent';
 import { workflowNodeError } from '../utils/workflowUiFailure';
 import { NodeBadge, NodeTitleBar } from './NodeChrome';
 import { NodeDownloadButton } from './NodeDownloadButton';
+import { PortHandle } from './PortHandle';
 
 const STATUS_KEYS = {
   queued: 'queued_661ff40a',
@@ -86,7 +84,7 @@ type StageState = 'pending' | 'active' | 'done' | 'failed';
 
 const stageIcon = (state: StageState) => {
   if (state === 'done') return <Check className="size-3" />;
-  if (state === 'failed') return <AlertTriangle className="size-3" />;
+  if (state === 'failed') return <TriangleAlert className="size-3" />;
   return <Circle className={state === 'active' ? 'size-3 fill-current' : 'size-3'} />;
 };
 
@@ -112,8 +110,7 @@ export function HyperframesAgentBlock({
   const runtime = useCanvasRuntime();
   const updateNodeData = useStudioStore((state) => state.updateNodeData);
   const triggerSave = useStudioStore((state) => state.triggerSave);
-  const nodes = useStudioStore((state) => state.nodes);
-  const edges = useStudioStore((state) => state.edges);
+  const { nodes, edges } = useNodeNeighborhood(id);
   const runRecord = useAgentRunStore((state) =>
     data.activeRunId ? state.runs[data.activeRunId] : undefined,
   );
@@ -461,7 +458,12 @@ export function HyperframesAgentBlock({
 
   const handleToggleBrandPiece = useCallback(
     (kind: BrandBookPieceKind) => {
-      updateNodeData(id, { brandBookPieces: toggleBrandPiece(data.brandBookPieces, kind) });
+      updateNodeData(id, {
+        brandBookPieces: toggleBrandPiece(
+          data.brandBookPieces ?? [...CANVAS_DEFAULT_BRAND_BOOK_PIECES],
+          kind,
+        ),
+      });
       triggerSave();
     },
     [data.brandBookPieces, id, triggerSave, updateNodeData],
@@ -497,7 +499,7 @@ export function HyperframesAgentBlock({
               nodeType="hyperframesAgent"
               brandId={runtime?.brandProfileId}
               skillIds={data.skillIds}
-              brandBookPieces={data.brandBookPieces}
+              brandBookPieces={data.brandBookPieces ?? [...CANVAS_DEFAULT_BRAND_BOOK_PIECES]}
               editable
               onToggleSkill={handleToggleSkill}
               onTogglePiece={handleToggleBrandPiece}
@@ -507,11 +509,12 @@ export function HyperframesAgentBlock({
           <NodeBadge>{displayedStatus}</NodeBadge>
         </NodeTitleBar>
         <NodeContent className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
-          <textarea
+          <ReferenceTextarea
+            nodeId={id}
             value={data.prompt}
-            onChange={(event) =>
+            onValueChange={(prompt) =>
               updateNodeData(id, {
-                prompt: event.target.value,
+                prompt,
                 status: data.status === 'completed' ? 'idle' : data.status,
               })
             }
@@ -1010,7 +1013,7 @@ export function HyperframesAgentBlock({
 
           {failure ? (
             <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
-              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
               <span>{failure}</span>
             </div>
           ) : null}
@@ -1038,7 +1041,7 @@ export function HyperframesAgentBlock({
               onClick={() => void exportProject()}
               disabled={exporting}
             >
-              <Download className="mr-2 h-3.5 w-3.5" />
+              <ArrowDownToLine className="mr-2 h-3.5 w-3.5" />
               {exporting
                 ? translateUi('exporting_project_bc51f607')
                 : translateUi('download_editable_project_zip_e6f11f77')}
@@ -1052,7 +1055,7 @@ export function HyperframesAgentBlock({
               onClick={() => void openEditor()}
               disabled={openingEditor}
             >
-              <ExternalLink className="mr-2 h-3.5 w-3.5" />
+              <SquareArrowOutUpRight className="mr-2 h-3.5 w-3.5" />
               {openingEditor
                 ? translateUi('opening_video_editor_a5d5df33')
                 : translateUi('send_to_video_editor_7231e444')}
@@ -1097,35 +1100,35 @@ export function HyperframesAgentBlock({
         </NodeContent>
       </CanvasNode>
 
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id={HYPERFRAMES_PROMPT_INPUT_HANDLE}
         style={{ top: '20%' }}
         className="!h-3 !w-3 !border-2 !border-background !bg-slate-400"
       />
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id={HYPERFRAMES_IMAGE_INPUT_HANDLE}
         style={{ top: '40%' }}
         className="!h-3 !w-3 !border-2 !border-background !bg-pink-500"
       />
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id={HYPERFRAMES_VIDEO_INPUT_HANDLE}
         style={{ top: '60%' }}
         className="!h-3 !w-3 !border-2 !border-background !bg-blue-500"
       />
-      <Handle
+      <PortHandle
         type="target"
         position={Position.Left}
         id={HYPERFRAMES_AUDIO_INPUT_HANDLE}
         style={{ top: '80%' }}
         className="!h-3 !w-3 !border-2 !border-background !bg-amber-500"
       />
-      <Handle
+      <PortHandle
         type="source"
         position={Position.Right}
         id={HYPERFRAMES_VIDEO_OUTPUT_HANDLE}

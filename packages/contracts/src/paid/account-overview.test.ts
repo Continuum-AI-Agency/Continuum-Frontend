@@ -6,7 +6,7 @@ import { paidAccountOverviewSchema } from './account-overview';
 // two producers now, Meta and Google. One envelope parses both, so the Frontend never casts one
 // platform's answer into the other's shape.
 
-/** The deployed edge's real answer for Pink Elephant's Google Ads customer (6619636193), counting
+/** The deployed edge's real answer for Marca Rosa's Google Ads customer (7000001005), counting
  *  leads over 2026-10-24..10-30, recorded 2026-10-31. Only the trends are cut to two days. */
 const googleLeads = {
   scope: 'account_overview',

@@ -13,7 +13,7 @@ import type {
   SpokenRuleActionKind,
   SpokenRuleCondition,
 } from '@continuum/contracts';
-import { ArrowDown, X } from 'lucide-react';
+import { ArrowDown, X } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {

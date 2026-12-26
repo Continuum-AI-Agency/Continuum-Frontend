@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { resolvePlannerHandoff } from './planner-handoff';
 
-const PABLO = 'd0028c83-1e1a-467e-bc81-36e72fb98f10';
-const CBA = '877bee6d-7ffc-40ef-9f73-5a254f30e6be';
+const PABLO = '00000000-0000-4000-8000-0000000c1e0c';
+const CBA = '00000000-0000-4000-8000-0000000c1e0d';
 const DRAFT = '6f2fc3e4-e65b-4ca0-a811-3df8258c1af3';
 
 describe('resolvePlannerHandoff', () => {

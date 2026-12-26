@@ -14,8 +14,8 @@ import {
   projectLinearScenario,
   type ScenarioData,
 } from '@continuum/contracts';
-import { RotateCcw } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
+import { RotateCcw } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { ChartMotionKey } from '../../forms/motion';
 import { FittedSlot } from '../../forms/slot';

@@ -8,7 +8,7 @@ import {
   ROSTERS,
   TOP_ADSETS,
   TOP_CAMPAIGNS,
-} from './__fixtures__/easyFitMeta';
+} from './__fixtures__/marcaUnoMeta';
 import { rankRowOf } from './metaLensModel';
 import { buildStructure, layoutIcicle, type StructureModel } from './structureModel';
 
@@ -23,13 +23,13 @@ function structureOf(withRosters = true): StructureModel {
     adsets,
     portfolios: PORTFOLIOS,
     rosters: withRosters ? rosters : null,
-    rootName: 'Easy Fit',
+    rootName: 'Marca Uno',
   });
   if (!model) throw new Error('expected a structure');
   return model;
 }
 
-describe('buildStructure on Easy Fit (Oct 3 – Nov 2)', () => {
+describe('buildStructure on Marca Uno (Oct 3 – Nov 2)', () => {
   const model = structureOf();
 
   it('hatches the Tours ad sets Meta stopped serving on Oct 14–15, and keeps their width', () => {
@@ -89,7 +89,7 @@ describe('buildStructure on Easy Fit (Oct 3 – Nov 2)', () => {
       adsetsRead: false,
       portfolios: PORTFOLIOS,
       rosters,
-      rootName: 'Easy Fit',
+      rootName: 'Marca Uno',
     });
     expect(unread?.children.get(CAMPAIGN.aleira.id)?.map((node) => node.name)).toEqual([
       'Ad sets not read',

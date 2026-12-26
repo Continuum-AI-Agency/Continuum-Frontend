@@ -111,8 +111,8 @@ mock.module('@/lib/library/renderApprovals', () => ({
 mock.module('@/lib/library/commentAuthors', () => ({
   fetchBrandAuthors: async () =>
     new Map([
-      [MEMBER, { name: null, email: 'ana@vivo47.com' }],
-      ['55555555-5555-4555-8555-555555555552', { name: null, email: 'leo@vivo47.com' }],
+      [MEMBER, { name: null, email: 'ana@agenciademo.example' }],
+      ['55555555-5555-4555-8555-555555555552', { name: null, email: 'leo@agenciademo.example' }],
     ]),
 }));
 mock.module('@/lib/supabase/client', () => ({
@@ -158,7 +158,7 @@ test('requested approvers lead, and one click activates them', async () => {
   // A brand member is named by their email once the member list loads.
   await waitFor(() =>
     expect(names(screen.getByRole('list', { name: 'Active approvers' }))).toEqual([
-      'ana@vivo47.com',
+      'ana@agenciademo.example',
     ]),
   );
   expect(names(screen.getByRole('list', { name: 'Revoked approvers' }))).toEqual([
@@ -172,7 +172,7 @@ test('requested approvers lead, and one click activates them', async () => {
   );
   expect(names(screen.getByRole('list', { name: 'Active approvers' }))).toEqual([
     'Marta (client) · U_CLIENT',
-    'ana@vivo47.com',
+    'ana@agenciademo.example',
   ]);
 });
 
@@ -203,7 +203,7 @@ test('adds a brand member by user id, or someone in Slack by id with a display n
   const add = screen.getByRole<HTMLButtonElement>('button', { name: 'Add approver' });
   expect(add.disabled).toBe(true);
 
-  await pickMember('leo@vivo47.com');
+  await pickMember('leo@agenciademo.example');
   fireEvent.click(add);
   await waitFor(() =>
     expect(addDestinationApprover).toHaveBeenCalledWith(ROOM.id, {
@@ -237,8 +237,8 @@ test('a refused change shows the backend’s reason', async () => {
   await screen.findByRole('list', { name: 'Active approvers' });
   fireEvent.click(screen.getByRole('combobox', { name: 'Brand member' }));
   // Ana already approves here, so she is not on offer — adding her again is not an add.
-  expect(screen.queryByRole('option', { name: /ana@vivo47.com/ })).toBeNull();
-  fireEvent.click(await screen.findByRole('option', { name: /leo@vivo47.com/ }));
+  expect(screen.queryByRole('option', { name: /ana@agenciademo.example/ })).toBeNull();
+  fireEvent.click(await screen.findByRole('option', { name: /leo@agenciademo.example/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Add approver' }));
   expect((await screen.findByRole('alert')).textContent).toBe(
     'That user is not a member of this brand.',

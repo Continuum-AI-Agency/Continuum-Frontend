@@ -11,6 +11,8 @@ const setNodes = mock((_nodes: StudioNode[]) => {});
 const setEdges = mock((_edges: unknown[]) => {});
 const triggerSave = mock(() => {});
 const fitView = mock(() => {});
+const setViewport = mock(() => {});
+const getViewport = () => ({ x: 12, y: 24, zoom: 1.3 });
 
 const FLOW_POSITION = { x: 420, y: 84 };
 const screenToFlowPosition = mock((_point: { x: number; y: number }) => FLOW_POSITION);
@@ -28,6 +30,8 @@ const store = {
 
 const useStudioStoreMock = () => store;
 useStudioStoreMock.getState = () => store;
+const restore = mock((_state: { nodes: StudioNode[] }) => {});
+useStudioStoreMock.setState = restore;
 
 type CreativeAssetDropResult = Awaited<
   ReturnType<typeof import('../utils/resolveCreativeAssetDrop').resolveCreativeAssetDrop>
@@ -66,7 +70,7 @@ const realResolveCreativeAssetDrop = await import('../utils/resolveCreativeAsset
 const realResolveSidebarDropTarget = await import('../utils/resolveSidebarDropTarget');
 
 mock.module('@xyflow/react', () => ({
-  useReactFlow: () => ({ screenToFlowPosition, fitView }),
+  useReactFlow: () => ({ screenToFlowPosition, fitView, getViewport, setViewport }),
 }));
 mock.module('@/components/ui/ToastProvider', () => ({
   useToast: () => ({ show }),
@@ -124,6 +128,7 @@ describe('useCanvasDnD', () => {
     setNodes.mockClear();
     setEdges.mockClear();
     triggerSave.mockClear();
+    setViewport.mockClear();
     screenToFlowPosition.mockClear();
     resolveCreativeAssetDrop.mockClear();
     resolveSidebarDropTarget.mockClear();
@@ -156,7 +161,37 @@ describe('useCanvasDnD', () => {
 
     act(() => result.current.onNodeDragStop());
     expect(triggerSave).toHaveBeenCalledTimes(1);
+    expect(setViewport).not.toHaveBeenCalled();
     expect(takeSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a group as references and restores positions without saving or losing edits', () => {
+    const panel = document.createElement('div');
+    panel.getBoundingClientRect = () => new DOMRect(200, 0, 300, 300);
+    const attach = mock();
+    const initial = ['a', 'b', 'c'].map(
+      (id, i) => ({ id, position: { x: i, y: 10 }, data: {}, type: 'text' }) as StudioNode,
+    );
+    store.nodes = initial;
+    const { result } = renderHook(() => useCanvasDnD({ current: { panel, attach } }));
+    act(() => result.current.onNodeDragStart());
+    store.nodes = initial.map((item) => ({
+      ...item,
+      data: { label: 'updated' },
+      position: { x: 120, y: 10 },
+    }));
+    window.dispatchEvent(new window.MouseEvent('pointerup', { clientX: 220, clientY: 10 }));
+    act(() => result.current.onNodeDragStop(undefined, store.nodes.slice(0, 2)));
+    expect(triggerSave).not.toHaveBeenCalled();
+    expect(setViewport).toHaveBeenCalledWith(getViewport());
+    expect(restore.mock.calls[0]?.[0].nodes.map((n) => n.position.x)).toEqual([0, 1, 120]);
+    expect(attach.mock.calls[0]?.[0]).toMatchObject({
+      kind: 'canvas',
+      nodes: [
+        { id: 'a', data: { label: 'updated' } },
+        { id: 'b', data: { label: 'updated' } },
+      ],
+    });
   });
 
   it('drops an Element as an element NODE bound to the Element id', async () => {
@@ -193,48 +228,33 @@ describe('useCanvasDnD', () => {
     expect(resolveCreativeAssetDrop).not.toHaveBeenCalled();
   });
 
-  it('appends a catalog node at the flow position the drop landed on', async () => {
+  it('places a palette pick through the same path a drop takes, at the point given', async () => {
     const { result } = renderHook(() => useCanvasDnD());
+    const payload = buildElementDragPayload({
+      elementId: 'element-2',
+      name: 'Bo',
+      category: 'product',
+    });
 
     await act(async () => {
-      await result.current.onDrop(
-        buildDragEvent({
-          data: { 'application/reactflow': 'nanoGen' },
-          clientX: 300,
-          clientY: 150,
-        }),
+      await result.current.placeDrop(
+        { getData: (mime: string) => (mime === ELEMENT_DRAG_TYPE ? payload : '') },
+        { x: 300, y: 150 },
       );
     });
 
     expect(takeSnapshot).toHaveBeenCalledTimes(1);
     expect(screenToFlowPosition).toHaveBeenCalledWith({ x: 300, y: 150 });
-    expect(setNodes).toHaveBeenCalledTimes(1);
-
-    const nodes = appendedNodes();
-    expect(nodes).toHaveLength(1);
-    expect(nodes[0].type).toBe('nanoGen');
-    expect(nodes[0].position).toEqual(FLOW_POSITION);
+    expect(appendedNodes()[0]).toMatchObject({ type: 'element', position: FLOW_POSITION });
     expect(triggerSave).toHaveBeenCalledTimes(1);
-    expect(setEdges).not.toHaveBeenCalled();
   });
 
-  it.each(['veoDirector', 'veoFast'])('canonicalizes %s to a videoGen node', async (dropped) => {
+  it('bails out when no payload it understands rides along', async () => {
     const { result } = renderHook(() => useCanvasDnD());
 
+    // The bare node-type MIME nothing ever set is no longer read at all.
     await act(async () => {
-      await result.current.onDrop(buildDragEvent({ data: { 'application/reactflow': dropped } }));
-    });
-
-    expect(appendedNodes()[0].type).toBe('videoGen');
-  });
-
-  it('falls through an unrecognized node type and bails out when no asset payload rides along', async () => {
-    const { result } = renderHook(() => useCanvasDnD());
-
-    await act(async () => {
-      await result.current.onDrop(
-        buildDragEvent({ data: { 'application/reactflow': 'notANodeType' } }),
-      );
+      await result.current.onDrop(buildDragEvent({ data: { 'application/reactflow': 'nanoGen' } }));
     });
 
     expect(setNodes).not.toHaveBeenCalled();
@@ -378,6 +398,7 @@ describe('useCanvasDnD burn-in offer', () => {
     setEdges.mockClear();
     takeSnapshot.mockClear();
     triggerSave.mockClear();
+    setViewport.mockClear();
   });
 
   afterEach(cleanup);

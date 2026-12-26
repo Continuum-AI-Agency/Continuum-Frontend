@@ -4,7 +4,7 @@ import { benchBrowserChannel, loadProdSupabaseEnv } from './e2e/support/prodEnv'
 // The Performance+ deep-test campaign's VISUAL lane (`perfplus:visual:bench`,
 // docs/perfplus-campaign P1.3): every Performance+ surface audited by the L1V geometric
 // detector (e2e/support/visualInvariants.ts) at 375 / 768 / 1280 / 1440, light and dark, in
-// its loaded, empty and error states, as the Easy Fit owner, against PRODUCTION Supabase and
+// its loaded, empty and error states, as the Marca Uno owner, against PRODUCTION Supabase and
 // the Backend the Frontend `.env` points at (the local :4000 in the campaign worktree).
 //
 // Its own harness, beside playwright.perfplus.config.ts (the L1 lane), because the campaign

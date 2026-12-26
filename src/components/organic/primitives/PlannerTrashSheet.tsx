@@ -2,9 +2,9 @@
 
 // The planner's Trash: drafts a person deleted, kept 30 days and restorable exactly as they were.
 import type { TrashedDraft } from '@continuum/contracts';
-import { RotateCcw } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import * as React from 'react';
+import { RotateCcw } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -74,7 +74,9 @@ export function PlannerTrashSheet({
   };
 
   const formatDay = (iso: string | null) =>
-    iso ? format.dateTime(new Date(iso), { month: 'short', day: 'numeric', year: 'numeric' }) : null;
+    iso
+      ? format.dateTime(new Date(iso), { month: 'short', day: 'numeric', year: 'numeric' })
+      : null;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

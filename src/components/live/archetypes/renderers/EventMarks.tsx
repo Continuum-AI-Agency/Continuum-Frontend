@@ -17,16 +17,16 @@ import type {
   LiveThresholdMark,
   LiveUnit,
 } from '@continuum/contracts';
+import type { ReactNode } from 'react';
 import {
   BadgeCheck,
   Bell,
   CalendarDays,
   Clapperboard,
-  type LucideIcon,
+  type IconComponent,
   MessageSquareText,
   Wallet,
-} from 'lucide-react';
-import type { ReactNode } from 'react';
+} from '@/components/icons';
 import { SelectableRow } from '@/components/live/ask/Selectable';
 import { EventDetailPopover } from '@/components/live/events/EventDetailPopover';
 import { cn } from '@/lib/utils';
@@ -35,7 +35,7 @@ import { useArchetypeCopy, useArchetypeLocale } from '../copy';
 import { formatLiveDate } from '../format';
 import { FigureValue, MoreLine, TONE_STROKE } from '../primitives';
 
-export const EVENT_ICON: Record<LiveEventType, LucideIcon> = {
+export const EVENT_ICON: Record<LiveEventType, IconComponent> = {
   budget_change: Wallet,
   creative_launch: Clapperboard,
   alert_fired: Bell,
@@ -135,7 +135,7 @@ function MarkDetail({
 }: {
   module: LiveModule;
   event: LiveEventMark;
-  icon: LucideIcon;
+  icon: IconComponent;
   children: ReactNode;
 }) {
   const interactive = useHasActionHandler();

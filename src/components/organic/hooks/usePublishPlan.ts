@@ -27,7 +27,15 @@ import { useCalendarStore } from '@/lib/organic/store';
 type AccountFacts = {
   accounts: PublishAccountCandidate[];
   boundAccountId: string | null;
+  anotherTikTokPost: boolean;
+  repeatedTikTokVideo: boolean;
+  /** The Library's verdict on whether the media is AI-generated, and the media it judged. */
+  generated: { media: string; verdict: boolean };
 };
+
+/** Which files a plan publishes, so a verdict is never applied to media swapped in since. */
+const mediaIdentity = (plan: PublishPlan): string =>
+  JSON.stringify(plan.media.map((item) => item.assetId ?? item.storagePath ?? item.url));
 
 // Reopening a post within a minute does not refetch who it posts as. Past that, or once the
 // row's stamp changes, it asks again: accounts get connected and reconnected elsewhere.
@@ -43,6 +51,8 @@ function cachedFacts(key: string): AccountFacts | undefined {
 }
 
 export type PublishPlanState = {
+  anotherTikTokPost?: boolean;
+  repeatedTikTokVideo?: boolean;
   plan: PublishPlan | null;
   verdict: PublishPlanVerdict | null;
   /** False until the dry run answered: an account blocker before then is not yet known. */
@@ -64,11 +74,25 @@ export function usePublishPlan(
   const picking = useCalendarStore((state) =>
     state.pendingDraftEdits[draft.id]?.fields.includes('account'),
   );
-  const key = rowKey && !picking ? `${rowKey}${draft.targetAccountId ?? ''}` : null;
+  // The same wait for media, whose AI verdict the server reads off the saved row. The accounts
+  // already loaded stay on screen meanwhile.
+  const placing = useCalendarStore((state) =>
+    state.pendingDraftEdits[draft.id]?.fields.includes('media'),
+  );
+  const content = JSON.stringify([
+    platform === 'tiktok' ? draft.dateLabel : null,
+    draft.publishingAssets?.map((a) => a.storagePath),
+    draft.mediaSuggestion?.assetUrl,
+  ]);
+  const accountKey = rowKey && !picking ? `${rowKey}${draft.targetAccountId ?? ''}:` : null;
+  const key = accountKey ? `${accountKey}${content}` : null;
   const [loaded, setLoaded] = React.useState<{ key: string; facts: AccountFacts } | null>(null);
   const [recheck, setRecheck] = React.useState(0);
   const cached = key ? cachedFacts(key) : undefined;
-  const facts = cached ?? (loaded && loaded.key === key ? loaded.facts : null);
+  const sameAnswer = platform === 'tiktok' ? loaded?.key === key : true;
+  const facts =
+    cached ??
+    (loaded && accountKey && loaded.key.startsWith(accountKey) && sameAnswer ? loaded.facts : null);
 
   // A new stamp makes every answer for the old one stale.
   React.useEffect(() => {
@@ -94,7 +118,7 @@ export function usePublishPlan(
   }, [key]);
 
   React.useEffect(() => {
-    if (!key || !backendId || !platform || cachedFacts(key)) return;
+    if (!key || placing || !backendId || !platform || cachedFacts(key)) return;
     const controller = new AbortController();
     http
       .request<PublishPlanDryRunResponse>({
@@ -104,7 +128,20 @@ export function usePublishPlan(
       })
       .then((response) => {
         if (controller.signal.aborted) return;
-        const next = { accounts: response.accounts, boundAccountId: response.boundAccountId };
+        const next = {
+          accounts: response.accounts,
+          boundAccountId: response.boundAccountId,
+          generated: {
+            media: mediaIdentity(response.plan),
+            verdict: response.plan.mediaGenerated,
+          },
+          repeatedTikTokVideo: response.warnings.some(
+            (issue) => issue.reason === 'tiktok_repeated_video',
+          ),
+          anotherTikTokPost: response.warnings.some(
+            (issue) => issue.reason === 'tiktok_same_account_day',
+          ),
+        };
         accountFactsCache.set(key, { facts: next, at: Date.now() });
         setLoaded({ key, facts: next });
       })
@@ -114,20 +151,26 @@ export function usePublishPlan(
         if (!controller.signal.aborted) console.warn('[publish-plan] dry run failed', error);
       });
     return () => controller.abort();
-  }, [key, backendId, platform, recheck]);
+  }, [key, placing, backendId, platform, recheck]);
 
   return React.useMemo(() => {
     if (!platform) return { plan: null, verdict: null, accountsLoaded: false, accounts: null };
-    const plan = resolvePublishPlan({
-      draft: publishPlanDraftFromCalendarDraft(draft),
-      platform,
-      account: {
-        boundAccountId: facts ? facts.boundAccountId : (draft.targetAccountId ?? null),
-        accounts: facts?.accounts ?? null,
-      },
-      publishOptions: null,
-      mediaGenerated: null,
-    });
+    const resolve = (mediaGenerated: boolean | null) =>
+      resolvePublishPlan({
+        draft: publishPlanDraftFromCalendarDraft(draft),
+        platform,
+        account: {
+          boundAccountId: facts ? facts.boundAccountId : (draft.targetAccountId ?? null),
+          accounts: facts?.accounts ?? null,
+        },
+        publishOptions: null,
+        mediaGenerated,
+      });
+    const unjudged = resolve(null);
+    const plan =
+      facts && facts.generated.media === mediaIdentity(unjudged)
+        ? resolve(facts.generated.verdict)
+        : unjudged;
     const originalVerdict = checkPublishability(plan);
     const verdict = {
       ...originalVerdict,
@@ -140,7 +183,15 @@ export function usePublishPlan(
         message: localizePublishIssue(issue, plan, uiText, uiLocale),
       })),
     };
-    if (facts) return { plan, verdict, accountsLoaded: true, accounts: facts.accounts };
+    if (facts)
+      return {
+        plan,
+        verdict,
+        accountsLoaded: true,
+        accounts: facts.accounts,
+        anotherTikTokPost: facts.anotherTikTokPost,
+        repeatedTikTokVideo: facts.repeatedTikTokVideo,
+      };
     const blockers = verdict.blockers.filter((issue) => issue.reason !== 'account_missing');
     return {
       plan,

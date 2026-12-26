@@ -2,6 +2,55 @@ import type StudioMessages from '../../../messages/studio/en.json';
 
 /** Only canonical registry display metadata belongs here. Never pass authored content or wire values. */
 export const STUDIO_METADATA_KEYS: Readonly<Record<string, keyof typeof StudioMessages>> = {
+  Engine: 'engine_8e75ebbd',
+  'nano-banana-3': 'nano_banana_3_ddfeb554',
+  matte: 'matte_b982e3a6',
+  Upscale: 'upscale_ddd081f5',
+  'Enlarges to 2K, 4K or 8K without changing the composition (Nano Banana 3).':
+    'enlarges_to_2k_4k_or_8k_without_ch_a0f8bb4b',
+  'AI Edit': 'ai_edit_1ddd1214',
+  '2K': '2k_b1bd7eac',
+  '4K': '4k_cc1e5d5a',
+  '8K': '8k_fa3a71cb',
+  'Split into Layers': 'split_into_layers_e430d8f2',
+  'Splits the image into 3–6 registered layers: a clean background plus transparent foreground elements.':
+    'splits_the_image_into_3_6_register_2c35a959',
+  'Layer Count': 'layer_count_aace512e',
+  'Layer Names': 'layer_names_2ed6b8a2',
+  Thinking: 'thinking_a20d12c5',
+  minimal: 'minimal_a703788f',
+  medium: 'medium_c082456a',
+  high: 'high_6ef7c9b1',
+  'Cut Out Objects': 'cut_out_objects_89381768',
+  'Isolates named objects onto transparent PNGs, one per object.':
+    'isolates_named_objects_onto_transp_b6fad962',
+  Targets: 'targets_27445f6a',
+  Placement: 'placement_4df99399',
+  in_place: 'in_place_1643b91e',
+  centered: 'centered_aeb554c2',
+  'Edit with Mask': 'edit_with_mask_b6989485',
+  'Changes only the white area of a mask; every other pixel is kept.':
+    'changes_only_the_white_area_of_a_m_bd007dcb',
+  Prompt: 'prompt_5c391238',
+  '1K': '1k_3e7e064e',
+  auto: 'auto_929260ad',
+  transparent: 'transparent_10e9f560',
+  opaque: 'opaque_6d229884',
+  'Layered SVG': 'layered_svg_773857f3',
+  'Rebuilds the image as an editable layered SVG with live text, plus a preview.':
+    'rebuilds_the_image_as_an_editable__e4fcffc3',
+  'Depth / Normals / Segments': 'depth_normals_segments_2fa4962a',
+  'Renders a pixel-aligned depth, surface-normal or instance-segmentation map.':
+    'renders_a_pixel_aligned_depth_surf_01a4bf47',
+  Map: 'map_be176b00',
+  depth: 'depth_ded32129',
+  normals: 'normals_d8a097f8',
+  instances: 'instances_20202235',
+  Focus: 'focus_9d3cab2b',
+  'The cut as JSON — shot order and exact durations': 'the_cut_as_json_shot_order_and_exa_a1e985c3',
+  Sequence: 'sequenceNodeTitle',
+  'Cut the shots of a Direction in order, each to its exact length':
+    'cut_the_shots_of_a_direction_in_or_c5504e89',
   'Colour Grade': 'colour_grade_4c8ac8f5',
   'Brightness, contrast, saturation and hue, applied to a still.':
     'brightness_contrast_saturation_and__e19e067d',
@@ -190,7 +239,7 @@ export const STUDIO_METADATA_KEYS: Readonly<Record<string, keyof typeof StudioMe
   'Burns an image into every frame at a corner.': 'burns_an_image_into_every_frame_at__b8c4d0fe',
   'End Seconds': 'end_seconds_a8b8fd76',
   Greenscreen: 'greenscreen_2e2d5d67',
-  'Keys a background colour out and replaces it with another clip or image.':
+  'Keys a background colour out of a clip and replaces it with the connected image.':
     'keys_a_background_colour_out_and_re_dd9d3764',
   'Cuts the subject out of every frame — no green screen needed.':
     'cuts_the_subject_out_of_every_frame_09fb4c5a',
@@ -301,6 +350,15 @@ export const STUDIO_METADATA_KEYS: Readonly<Record<string, keyof typeof StudioMe
   'One section of the brand design system, as a live reference':
     'one_section_of_the_brand_design_sys_a560dec3',
   'Layer Editor': 'layer_editor_328aef07',
+  'Unsplash Search': 'unsplash_search_de8993f2',
+  'Fresh Unsplash photos for a query on every run, credited and saved to the Library':
+    'fresh_unsplash_photos_for_a_query_o_00b6e66b',
+  'Instagram Pull': 'instagram_pull_46353622',
+  "An account's latest posts on every run, saved to the Library":
+    'an_account_s_latest_posts_on_every__f8d19913',
+  Pipeline: 'pipeline_37e1c775',
+  'A published pipeline as one box — pinned to a revision, run on the server':
+    'a_published_pipeline_as_one_box_pin_165b63ac',
   'Stack, place and blend stills into one composed image':
     'stack_place_and_blend_stills_into_o_9a2bda51',
   Video: 'video_d534be82',
@@ -346,7 +404,7 @@ export const STUDIO_METADATA_KEYS: Readonly<Record<string, keyof typeof StudioMe
   'Post a saved Planner draft now, or arm its schedule':
     'post_a_saved_planner_draft_now_or_a_bc78bfad',
   'Paid Ad': 'paid_ad_204bde5d',
-  'Replace creative on a paused or active Meta ad': 'replace_creative_on_a_paused_or_act_db719153',
+  'Create a paused Meta ad or replace creative on an existing ad': 'replace_creative_on_a_paused_or_act_db719153',
   'Forge Render': 'forge_render_9fca6bdd',
   'Discover a template, prepare variables, and render into the brand library — Meta delivery optional':
     'discover_a_template_prepare_variabl_9c21aecb',

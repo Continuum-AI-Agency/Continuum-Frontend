@@ -6,8 +6,8 @@
 // actions would still act on the head. The banner names the version, names what
 // a comment posted here pins to, and always offers the way back.
 
-import { History } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
+import { RotateCcwClock } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 
 export type ViewingVersionBannerProps = {
@@ -28,7 +28,7 @@ export function ViewingVersionBanner({
     headVersionNumber === null ? translateUi('latestVersionFallback') : `v${headVersionNumber}`;
   return (
     <div className="flex shrink-0 items-center gap-2 border-b border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-600 dark:text-amber-400">
-      <History className="size-3.5 shrink-0" />
+      <RotateCcwClock className="size-3.5 shrink-0" />
       <p className="min-w-0 flex-1">
         <span className="font-medium">
           {translateUi('viewing_v_0647e172')}

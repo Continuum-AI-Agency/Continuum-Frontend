@@ -125,7 +125,7 @@ describe('jainaAccountEntryPrompts', () => {
 
 describe('jainaTabEntryPrompts', () => {
   const account = {
-    accountLabel: 'act_easyfit',
+    accountLabel: 'act_marcauno',
     portfolios: [{ name: 'Leads MX', objective: 'lead' }],
     worstOverTarget: null,
     noResults: null,
@@ -164,7 +164,7 @@ describe('jainaTabEntryPrompts', () => {
     ]);
     for (const entry of entries) {
       expect(entry.prompt).toStartWith(
-        `For the Google Ads account of the brand behind "act_easyfit": ${entry.label.charAt(0).toLowerCase()}${entry.label.slice(1)}`,
+        `For the Google Ads account of the brand behind "act_marcauno": ${entry.label.charAt(0).toLowerCase()}${entry.label.slice(1)}`,
       );
     }
   });

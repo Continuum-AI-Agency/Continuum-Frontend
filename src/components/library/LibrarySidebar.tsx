@@ -11,6 +11,14 @@ import {
   type MediaReviewStatus,
   orderCollectionsTree,
 } from '@continuum/contracts';
+import { useTranslations as useUiTranslations } from 'next-intl';
+import {
+  type DragEvent,
+  type HTMLAttributes,
+  useCallback,
+  useState,
+  useMemo as useUiConfigMemo,
+} from 'react';
 import {
   BadgeCheck,
   Bookmark,
@@ -21,8 +29,9 @@ import {
   FolderOpen,
   FolderPlus,
   HardDrive,
-  ImageIcon,
-  Layers,
+  type IconComponent,
+  Image,
+  Layers2,
   LayoutGrid,
   LayoutTemplate,
   Link2,
@@ -37,15 +46,7 @@ import {
   UserLock,
   UsersRound,
   Workflow,
-} from 'lucide-react';
-import { useTranslations as useUiTranslations } from 'next-intl';
-import {
-  type DragEvent,
-  type HTMLAttributes,
-  useCallback,
-  useState,
-  useMemo as useUiConfigMemo,
-} from 'react';
+} from '@/components/icons';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { toast } from '@/components/ui/toast-imperative';
@@ -73,7 +74,7 @@ import { useLibraryLiveRefresh } from './useLibraryLiveRefresh';
 // product boards (canvas_outputs, forge_renders) that stay out of the sidebar.
 const SYSTEM_VIEW_PREFIX = 'view_';
 const COLLECTION_DRAG_TYPE = 'application/x-continuum-collection';
-const SYSTEM_VIEW_ICONS: Record<string, typeof Folder> = {
+const SYSTEM_VIEW_ICONS: Record<string, IconComponent> = {
   view_needs_my_review: Eye,
   view_assigned_to_me: UserCheck,
   view_approved: BadgeCheck,
@@ -108,13 +109,13 @@ function useLocalBrowseFoldersMessages() {
     const value: {
       value: LibraryBrowseDestination;
       label: string;
-      icon: typeof Folder;
+      icon: IconComponent;
     }[] = [
       { value: 'home', label: translateConfig('home_3a786953'), icon: LayoutGrid },
-      { value: 'images', label: translateConfig('images_be7e2f20'), icon: ImageIcon },
+      { value: 'images', label: translateConfig('images_be7e2f20'), icon: Image },
       { value: 'videos', label: translateConfig('videos_c9a96394'), icon: Film },
       { value: 'canvas', label: translateConfig('canvas_3824a9f4'), icon: Sparkles },
-      { value: 'elements', label: translateConfig('elements_e1ff7a90'), icon: Layers },
+      { value: 'elements', label: translateConfig('elements_e1ff7a90'), icon: Layers2 },
       { value: 'sources', label: translateConfig('source_files_fa125556'), icon: PackageOpen },
       { value: 'templates', label: translateConfig('templates_56b564b7'), icon: LayoutTemplate },
       { value: 'review', label: translateConfig('needs_review_07297fa9'), icon: ShieldAlert },
@@ -296,7 +297,7 @@ function BrowseRow({
 }: {
   selected: boolean;
   label: string;
-  icon: typeof Folder;
+  icon: IconComponent;
   onClick: () => void;
 }) {
   return (

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
 import type { PaidAccountOverview } from '@continuum/contracts';
-import pinkGoogle from './__fixtures__/pink-google-account-overview.json';
+import pinkGoogle from './__fixtures__/marca-rosa-google-account-overview.json';
 import {
   deltaPercent,
   googleOverviewForHome,
@@ -19,7 +19,7 @@ const chats = {
   role: 'secondary',
 } as const;
 
-const easyFit: PaidAccountOverview = {
+const marcaUno: PaidAccountOverview = {
   metrics: { spend: 23400, roas: 0, ctr: 1.2, purchases: 73, conversations: 525, leads: 40 },
   comparison: {
     spend: { current: 23400, previous: 20000, percentageChange: 17 },
@@ -50,7 +50,7 @@ describe('sumOverviews', () => {
   });
 
   it('adds accounts together and orders the daily series by date', () => {
-    const totals = sumOverviews([easyFit, olderEdge]);
+    const totals = sumOverviews([marcaUno, olderEdge]);
     expect(totals.current.purchases).toBe(78);
     expect(totals.current.spend).toBe(24400);
     expect(totals.series.purchases).toEqual([12, 10]);
@@ -58,15 +58,15 @@ describe('sumOverviews', () => {
   });
 
   it('drops the previous total when one account has no comparison for it', () => {
-    const totals = sumOverviews([easyFit, olderEdge]);
+    const totals = sumOverviews([marcaUno, olderEdge]);
     expect(totals.previous.conversations).toBeUndefined();
     expect(totals.previous.purchases).toBe(54);
   });
 });
 
 describe('objectiveFigure', () => {
-  it("prints Easy Fit's tours with their cost and change", () => {
-    const figure = objectiveFigure(tours, sumOverviews([easyFit]));
+  it("prints Marca Uno's tours with their cost and change", () => {
+    const figure = objectiveFigure(tours, sumOverviews([marcaUno]));
     expect(figure.available).toBe(true);
     expect(figure.value).toBe(73);
     expect(figure.deltaPct).toBeCloseTo(46, 0);
@@ -103,10 +103,10 @@ describe('helpers', () => {
 });
 
 // PP-DT-E-home-no-meta-account-error: the paid modules read Meta accounts only. A brand with none
-// (Pink Elephant, Tangassi — Google-only) is told to connect one; it never reads as a failed
+// (Marca Rosa, MarcaAzul — Google-only) is told to connect one; it never reads as a failed
 // load or as a week in which its campaigns brought nothing.
 // PP-DT-E-home-google-results-absent (deep test 2026-10-31, lane E): the Home read Meta accounts
-// only, so Pink Elephant — Google-only, ≈3,100 MXN a week — was told "Connect a Meta ad account".
+// only, so Marca Rosa — Google-only, ≈3,100 MXN a week — was told "Connect a Meta ad account".
 // Google counts ONE business result per read (its `resultBucket`) as `conversions`, so the Home
 // reads each Google account twice, once per result it counts, and puts both in its own words.
 describe('a Google account in the Home’s words', () => {
@@ -144,7 +144,7 @@ describe('a Google account in the Home’s words', () => {
   it('reports no conversations: a Google account takes no part in them, sum or comparison', () => {
     const google = googleOverviewForHome(pink);
     expect(sumOverviews([google]).current.conversations).toBeUndefined();
-    const mixed = sumOverviews([easyFit, google]);
+    const mixed = sumOverviews([marcaUno, google]);
     expect(mixed.current.conversations).toBe(525);
     expect(mixed.previous.conversations).toBe(600);
     expect(mixed.current.leads).toBe(42);
@@ -168,7 +168,7 @@ describe('money by currency', () => {
 
   it('never adds money across currencies', () => {
     const groups = totalsByCurrency([
-      { currency: 'MXN', overview: easyFit },
+      { currency: 'MXN', overview: marcaUno },
       { currency: 'USD', overview: usd },
     ]);
     expect(groups.map((group) => group.currency)).toEqual(['MXN', 'USD']);
@@ -178,7 +178,7 @@ describe('money by currency', () => {
 
   it('adds the accounts of one currency together', () => {
     const groups = totalsByCurrency([
-      { currency: 'MXN', overview: easyFit },
+      { currency: 'MXN', overview: marcaUno },
       { currency: 'MXN', overview: olderEdge },
     ]);
     expect(groups).toHaveLength(1);
@@ -189,13 +189,13 @@ describe('money by currency', () => {
   it('leads with the currency most accounts report in', () => {
     const groups = totalsByCurrency([
       { currency: 'USD', overview: usd },
-      { currency: 'MXN', overview: easyFit },
+      { currency: 'MXN', overview: marcaUno },
       { currency: 'MXN', overview: olderEdge },
     ]);
     expect(groups.map((group) => group.currency)).toEqual(['MXN', 'USD']);
   });
 
-  // Easy Fit (deep test 2026-10-31, lane K): one live MXN account and a Google customer beside six
+  // Marca Uno (deep test 2026-10-31, lane K): one live MXN account and a Google customer beside six
   // read-only USD accounts that spent nothing. A currency with more accounts but no spend never
   // leads; it is the MXN money the Home should open on.
   it('never leads with a currency whose accounts spent nothing in either week', () => {
@@ -208,7 +208,7 @@ describe('money by currency', () => {
       { currency: 'USD', overview: idle },
       { currency: 'USD', overview: idle },
       { currency: 'USD', overview: idle },
-      { currency: 'MXN', overview: easyFit },
+      { currency: 'MXN', overview: marcaUno },
       { currency: 'MXN', overview: { ...idle, currency: 'MXN' } },
     ]);
     expect(groups.map((group) => [group.currency, group.spending])).toEqual([
@@ -219,7 +219,7 @@ describe('money by currency', () => {
 
   it('counts results across currencies for the goal, and takes money from the lead currency only', () => {
     const groups = totalsByCurrency([
-      { currency: 'MXN', overview: easyFit },
+      { currency: 'MXN', overview: marcaUno },
       { currency: 'USD', overview: usd },
     ]);
     const results = resultTotalsAcross(groups);

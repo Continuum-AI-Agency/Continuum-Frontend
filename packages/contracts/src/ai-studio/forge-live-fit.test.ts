@@ -181,7 +181,7 @@ describe('what production templates carry', () => {
   });
 
   test('a cutout photo above the text does not cover it — a raster’s box is not its pixels', () => {
-    // Production 2026-09-29, UTEC Official Typography: the speaker cutout's box ran over the name
+    // Production 2026-09-29, UDEMO Official Typography: the speaker cutout's box ran over the name
     // while its pixels there were transparent; the judge passed it and so must this.
     const kit = card();
     const layers = [

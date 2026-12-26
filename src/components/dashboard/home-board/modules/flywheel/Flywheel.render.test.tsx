@@ -3,7 +3,7 @@ import type { OrganicWinners } from '@continuum/contracts';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { englishMessages, render } from '@/i18n/__tests__/render';
 import { HOME_DRAFT_READ_ONLY, HomePresentationContext } from '../../HomePresentationContext';
-import { EASY_FIT_ACCOUNT, EASY_FIT_REPORT } from '../creative/__fixtures__/creativeReport';
+import { MARCA_UNO_ACCOUNT, MARCA_UNO_REPORT } from '../creative/__fixtures__/creativeReport';
 import { NO_WINNERS, TWO_WINNERS } from './__fixtures__/organicWinners';
 
 // `mock.module` replaces a module for the whole process, so this file runs on its own; every mock
@@ -21,11 +21,11 @@ mock.module('@/hooks/useOrganicWinners', () => ({
   useOrganicWinners: () => ({ ...winners, refetch: refetchWinners }),
   usePromotionAdsets: () => ({
     data: {
-      adAccountId: 'act_521903353286118',
+      adAccountId: 'act_700000000001009',
       refused: null,
       adsets: [
         {
-          id: '120251135197790236',
+          id: '700000000000001025',
           name: 'BOF Cañadas',
           campaignName: 'Mensajes',
           status: 'ACTIVE',
@@ -43,8 +43,8 @@ const { creativeTileState, needsNewCreative } = await import('../creative/creati
 const { FLYWHEEL_SENTENCES } = await import('./flywheelModel');
 
 const view = creativeTileState(
-  { status: 'ready', report: EASY_FIT_REPORT, isLoading: false, isError: false },
-  [EASY_FIT_ACCOUNT],
+  { status: 'ready', report: MARCA_UNO_REPORT, isLoading: false, isError: false },
+  [MARCA_UNO_ACCOUNT],
 );
 if (view.state !== 'ready') throw new Error('fixture is not ready');
 const candidates = needsNewCreative(view.spotlight);
@@ -56,7 +56,7 @@ afterEach(() => {
   refetchWinners.mockClear();
 });
 
-const BRAND = '148583e0-5538-462b-8d3a-acd25b80344e';
+const BRAND = '00000000-0000-4000-8000-0000000c1e02';
 const lane = (name: RegExp) => fireEvent.click(screen.getByRole('tab', { name }));
 
 describe('Flywheel', () => {
@@ -114,11 +114,11 @@ describe('Flywheel', () => {
     expect(within(items[1]).queryByRole('button')).toBeNull();
 
     fireEvent.click(within(items[0]).getByRole('button', { name: 'Create paused' }));
-    fireEvent.change(screen.getByLabelText('Ad set'), { target: { value: '120251135197790236' } });
+    fireEvent.change(screen.getByLabelText('Ad set'), { target: { value: '700000000000001025' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create paused ad' }));
     expect(promote).toHaveBeenCalledWith({
       mediaId: '18000000000000001',
-      adsetId: '120251135197790236',
+      adsetId: '700000000000001025',
       makeVariations: false,
     });
   });

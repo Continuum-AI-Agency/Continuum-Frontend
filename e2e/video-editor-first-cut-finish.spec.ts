@@ -52,7 +52,7 @@ import {
 // against PRODUCTION Supabase, a local Backend from this tree (every worker off), a Next
 // dev server, and production Render for the exports.
 //
-//   the six Vivo 47 testimonial reels + two public-domain NASA b-roll clips (audio
+//   the six Agencia Demo testimonial reels + two public-domain NASA b-roll clips (audio
 //   stripped) are placed on a fresh project's timeline through add_clip → the top-bar
 //   "First cut" opens the Brief → its Finish switches (music, hook title, b-roll, brand
 //   captions) are on → 3 × 30 s hooks, everything left ticked (the b-roll has no speech,
@@ -113,7 +113,7 @@ const OWNER_EMAIL = LOCAL_EXPORT_ONLY
 const RENDER_URL =
   process.env.VIDEO_EDITOR_RENDER_URL ??
   'https://export-long---continuum-render-xhdlroxena-uw.a.run.app';
-/** Six first-person Vivo 47 gym testimonials (Spanish), read-only: ~31–35 s of distinct lines. */
+/** Six first-person Agencia Demo gym testimonials (Spanish), read-only: ~31–35 s of distinct lines. */
 const REEL_IDS = [
   '9d01883c-05ce-4465-aa4d-88a7a048bb4c',
   '9e5ea821-519d-4f98-bb3f-2b9d60cd658b',

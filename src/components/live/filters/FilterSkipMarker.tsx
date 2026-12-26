@@ -5,8 +5,8 @@
 // (lib/live/filters.ts) and never fetches; with no filter applied, or a module the filter reached,
 // it draws nothing. `partial` modules took some parts of the filter and say which they could not.
 
-import { FilterX } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { FunnelX } from '@/components/icons';
 import { useLiveFilterSkip } from '@/lib/live/filters';
 import { cn } from '@/lib/utils';
 
@@ -45,7 +45,7 @@ export function FilterSkipMarker({
       data-testid="live-filter-skip"
       data-partial={skip.partial}
     >
-      <FilterX className="mt-px size-3 shrink-0" aria-hidden="true" />
+      <FunnelX className="mt-px size-3 shrink-0" aria-hidden="true" />
       <span className="sr-only">
         {skip.partial ? t('live_filter_skip_partial') : t('live_filter_skip_none')}
       </span>

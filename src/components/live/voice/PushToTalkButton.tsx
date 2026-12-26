@@ -6,9 +6,9 @@
 // Enter held) all work; the pointer is captured so a release outside the button still ends it.
 
 import { LIVE_VOICE_LIMITS, type LiveLocale } from '@continuum/contracts';
-import { Loader2, Mic } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type KeyboardEvent, type PointerEvent, useCallback, useState } from 'react';
+import { Mic, Spinner } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { type LiveVoiceFailure, useTranscribeRecording, voiceFailureOf } from '@/lib/live/voice';
 import { cn } from '@/lib/utils';
@@ -148,7 +148,7 @@ export function PushToTalkButton({
           />
         ) : null}
         {busy ? (
-          <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          <Spinner className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
         ) : (
           <Mic className="relative size-4" aria-hidden="true" />
         )}

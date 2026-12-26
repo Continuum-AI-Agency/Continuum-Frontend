@@ -1,6 +1,6 @@
 {
- "_source": "Real reads, 2026-11-02 (as ramibuisel@gmail.com, session revoked): optimizer_get_cpa_series (p_limit 30) for the Easy Fit agency brand 148583e0 portfolios on act_521903353286118, and paid-media-reporting/metrics account_overview over 2026-09-27..2026-11-01 for the Google customers. Trends trimmed to date, spend and conversions.",
- "easyFitMetaSeries": {
+ "_source": "Real reads, 2026-11-02 (as ramibuisel@gmail.com, session revoked): optimizer_get_cpa_series (p_limit 30) for the Marca Uno agency brand c1e00002 portfolios on act_700000000001009, and paid-media-reporting/metrics account_overview over 2026-09-27..2026-11-01 for the Google customers. Trends trimmed to date, spend and conversions.",
+ "marcaUnoMetaSeries": {
   "94ca5d79-77cd-4973-9d9d-4ae55ccd7ec4": {
    "name": "Leads // Google Ads only",
    "points": [
@@ -388,7 +388,7 @@
   }
  },
  "google": {
-  "easyFit5251780631Leads": {
+  "marcaUnoGoogleLeads": {
    "range": {
     "since": "2026-09-27",
     "until": "2026-11-01"
@@ -476,7 +476,7 @@
     }
    ]
   },
-  "vivo47_3710693645Leads": {
+  "agenciademo_7000001002Leads": {
    "range": {
     "since": "2026-09-27",
     "until": "2026-11-01"
@@ -674,7 +674,7 @@
     }
    ]
   },
-  "pink6619636193Purchases": {
+  "marcarosa7000001005Purchases": {
    "range": {
     "since": "2026-09-27",
     "until": "2026-11-01"
@@ -847,7 +847,7 @@
     }
    ]
   },
-  "pink6619636193Leads": {
+  "marcarosa7000001005Leads": {
    "range": {
     "since": "2026-09-27",
     "until": "2026-11-01"

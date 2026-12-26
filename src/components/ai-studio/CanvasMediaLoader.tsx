@@ -1,8 +1,7 @@
 'use client';
-import { Image, Video, Wand2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
-
 import React from 'react';
+import { Image, Video, WandSparkles } from '@/components/icons';
 import { ErrorRetryState } from '@/components/shared/state';
 import { cn } from '@/lib/utils';
 
@@ -91,7 +90,7 @@ export function CanvasMediaLoader({
           </div>
 
           <div className="absolute bottom-[16%] left-1/2 flex w-32 -translate-x-1/2 items-center gap-2 rounded-lg border border-primary/25 bg-background/90 px-3 py-2 shadow-sm">
-            <Wand2 className="h-4 w-4 text-primary" />
+            <WandSparkles className="h-4 w-4 text-primary" />
             <span className="text-xs font-medium text-foreground">
               {translateUi('prompt_5c391238')}
             </span>
@@ -118,7 +117,7 @@ export function CanvasMediaLoader({
               style={{ animationDirection: 'reverse', animationDuration: '2.8s' }}
             />
             <div className="flex h-7 w-7 items-center justify-center rounded-full bg-background shadow-sm">
-              <Wand2 className="h-4 w-4 text-foreground" />
+              <WandSparkles className="h-4 w-4 text-foreground" />
             </div>
           </div>
         </div>

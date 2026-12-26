@@ -1328,6 +1328,14 @@ export const editorCommandSchema = z.discriminatedUnion('commandType', [
   z
     .object({
       ...editorCommandMetadataShape,
+      commandType: z.literal('switch_camera'),
+      trackId: editorIdSchema,
+      timeSec: secondsSchema,
+    })
+    .strict(),
+  z
+    .object({
+      ...editorCommandMetadataShape,
       commandType: z.literal('split_clip'),
       trackId: editorIdSchema,
       clipId: editorIdSchema,

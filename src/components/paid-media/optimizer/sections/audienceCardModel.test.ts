@@ -224,13 +224,13 @@ describe('audience card model — a full proposal', () => {
   });
 
   it('a radius around a place reads as the place, never as "Anywhere"', () => {
-    // Easy Fit's ALEIRA ad sets target 4 km around the gym (geo_locations.places), which the
+    // Marca Uno's ALEIRA ad sets target 4 km around the gym (geo_locations.places), which the
     // shared summary skips — the card said "Anywhere" on 2026-09-29.
     const aroundTheGym = {
       places: [
         {
-          key: '420172691413376',
-          name: 'Vivo 47 Easy Fit Plaza Aleira',
+          key: '700000000001007',
+          name: 'Agencia Demo Marca Uno Plaza Aleira',
           radius: 4,
           distance_unit: 'kilometer',
         },
@@ -245,7 +245,7 @@ describe('audience card model — a full proposal', () => {
       null,
     );
     const geoRow = comparison.rows.find((row) => row.label === 'Locations');
-    const around = { kind: 'text', text: '4 km around Vivo 47 Easy Fit Plaza Aleira' };
+    const around = { kind: 'text', text: '4 km around Agencia Demo Marca Uno Plaza Aleira' };
     expect(geoRow?.current).toEqual(around);
     expect(geoRow?.proposed).toEqual(around);
   });
@@ -437,7 +437,7 @@ describe('audience card model — a proposal with no previous_spec', () => {
   });
 });
 
-// A blocked proposal the next cycle superseded (Easy Fit → Tours, 2026-09-28: no_creatives,
+// A blocked proposal the next cycle superseded (Marca Uno → Tours, 2026-09-28: no_creatives,
 // proposal null, status superseded). The block is the one fact the row still holds.
 describe('audience card model — a blocked proposal', () => {
   const superseded = {

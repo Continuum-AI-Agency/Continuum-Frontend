@@ -7,8 +7,8 @@
 // change, a decided Recommended action) is shown, never run.
 
 import { type Execution, type ExecutionStep, executionHasRed } from '@continuum/contracts';
-import { Check, Play, RotateCcw, Undo2 } from 'lucide-react';
 import { useState } from 'react';
+import { Check, Play, RotateCcw, Undo2 } from '@/components/icons';
 import {
   Sheet,
   SheetContent,

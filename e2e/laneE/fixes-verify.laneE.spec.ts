@@ -7,13 +7,13 @@ import { identityFor, Observations, openAs, revokeAll, settle, shot } from './su
 // green. Every check reads the screen as a person sees it; nothing is written.
 //   · Home on Google-only Pink: no "Couldn't load … right now"; the Creative tile says it reads
 //     Meta ads and none is connected;
-//   · Scale on Google-only Pink and Tangassi: Performance + opens (no connect gate);
+//   · Scale on Google-only Pink and MarcaAzul: Performance + opens (no connect gate);
 //   · Scale on an ads-less brand with a Facebook Page: the gate asks to connect Meta Ads;
 //   · Canvas page: the bar fits a phone, never covers Read's budget band, comes first for Tab;
 //     an unknown ?scaffold= says the proposal is not on this brand;
 //   · Home cards: every Health and Opportunities link takes a tap 11.5 px above and below its
 //     centre line (the 24 px floor); the platform switch moves with the arrow keys.
-//   · P8 (deployed 10-29): every stored account finding renders on Vivo 47's and Pink's Google
+//   · P8 (deployed 10-29): every stored account finding renders on Agencia Demo's and MarcaRosa's Google
 //     tab, waited for as long as the tab reads (the first sweep's settle stopped at the
 //     skeletons while "Reading Google's campaign types…" still held the cards back);
 //   · Chrome's own accessible name of each platform tab (CDP), beside Playwright's.
@@ -21,20 +21,20 @@ import { identityFor, Observations, openAs, revokeAll, settle, shot } from './su
 // their unit anchors were red on the base. LANE_E_CASES=home,scale,gate,canvas,unknown,p8 runs
 // a subset.
 
-const VIVO_OWNER = 'mercadotecniavivo@gmail.com';
+const AGENCIA_OWNER = (process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test');
 const RAMIRO_BENCH = 'ramibuisel@gmail.com';
 const BENCH = 'bench@trycontinuum.ai';
-const PINK = '8e5b7185-e43f-4150-b763-b86c4f5297a0';
-const TANGASSI = '9f7e830f-6445-4bba-b199-a2db07fa184a';
+const PINK = (process.env.E2E_LIVE_BRAND_C ?? '00000000-0000-4000-8000-0000000c1e06');
+const MARCAAZUL = (process.env.E2E_LIVE_BRAND_D ?? '00000000-0000-4000-8000-0000000c1e07');
 const BENCH_BRAND = 'b411bba9-d09c-4892-9b86-5ff340ce64e5';
-const EASYFIT_2026 = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
+const MARCAUNO_2026 = (process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01');
 const SCAFFOLD = 'deab38f1-577c-45bd-b3d9-448f0544ea32';
-const VIVO_47 = '61b80f51-709a-4408-9f11-04142a286baa';
+const AGENCIA_DEMO = (process.env.E2E_LIVE_BRAND_B ?? '00000000-0000-4000-8000-0000000c1e03');
 const LABEL = process.env.LANE_E_LABEL ?? 'run';
 const CASES = (process.env.LANE_E_CASES ?? '').split(',').filter(Boolean);
 const runs = (key: string) => CASES.length === 0 || CASES.includes(key);
 /** The account findings stored for each brand on 10-31 (paid_media.optimizer_* P8 rows). */
-const STORED_P8 = { vivo47: 6, pink: 6 } as const;
+const STORED_P8 = { agenciademo: 6, pink: 6 } as const;
 const P8_WAIT_MS = 180_000;
 
 /** Chrome's own accessible name for each platform tab, read through CDP — what a screen reader
@@ -200,7 +200,7 @@ test('laneE:fixes — the fix branch, read as a person sees it', async ({ browse
       ? []
       : [
           { key: 'pink', id: PINK },
-          { key: 'tangassi', id: TANGASSI },
+          { key: 'marcaazul', id: MARCAAZUL },
         ]) {
       const name = `scale-${brand.key}@1440-light`;
       const opened = await openAs(browser, ramiro, brand.id, { width: 1440, height: 900 }, 'light');
@@ -209,7 +209,7 @@ test('laneE:fixes — the fix branch, read as a person sees it', async ({ browse
         // The Optimizer opens either on its tabs or, with no portfolio yet, on its onboarding —
         // both are Performance +; only the connect gate is not. Scale first renders, then moves
         // to the platform the brand has accounts on, so the end state is polled for (a first
-        // match of any of the three raced that move on Tangassi: a probe showed skeleton at 5.5 s
+        // match of any of the three raced that move on MarcaAzul: a probe showed skeleton at 5.5 s
         // and the onboarding at 8.5 s, never the gate).
         await opened.page
           .waitForFunction(
@@ -402,15 +402,15 @@ test('laneE:fixes — the fix branch, read as a person sees it', async ({ browse
       }
     }
 
-    // Canvas page and Vivo 47's Google tab.
-    const vivo = await identityFor(VIVO_OWNER);
+    // Canvas page and Agencia Demo's Google tab.
+    const agencia = await identityFor(AGENCIA_OWNER);
 
-    // P8 on Vivo 47's Google tab: a brand with Meta and Google, so no gate on any branch. At
+    // P8 on Agencia Demo's Google tab: a brand with Meta and Google, so no gate on any branch. At
     // 1024, where the first sweep measured a CLS of 12.7–15.8 in repeated 0.64 shifts — so the
     // page is also watched for 10 s once loaded: a load shifts once, a resize loop keeps going.
     if (runs('p8')) {
-      const name = 'p8-vivo47@1024-light';
-      const opened = await openAs(browser, vivo, VIVO_47, { width: 1024, height: 768 }, 'light');
+      const name = 'p8-agenciademo@1024-light';
+      const opened = await openAs(browser, agencia, AGENCIA_DEMO, { width: 1024, height: 768 }, 'light');
       try {
         await opened.page.goto(
           '/scale?tab=performance&optimizerView=overview&platform=google_ads',
@@ -424,7 +424,7 @@ test('laneE:fixes — the fix branch, read as a person sees it', async ({ browse
           .waitFor({ timeout: 90_000 })
           .catch(() => undefined);
         const chromeNames = await chromeTabNames(opened.page).catch(() => []);
-        const p8 = await waitForP8Cards(opened.page, STORED_P8.vivo47);
+        const p8 = await waitForP8Cards(opened.page, STORED_P8.agenciademo);
         const ideas = await opened.page
           .locator('[data-testid="account-finding"]')
           .evaluateAll((els) => els.map((el) => el.getAttribute('data-idea')));
@@ -466,8 +466,8 @@ test('laneE:fixes — the fix branch, read as a person sees it', async ({ browse
         );
         recorder.record(
           `${name}: every stored P8 account finding renders on the Google tab`,
-          p8.count >= STORED_P8.vivo47 ? 'PASS' : 'FAIL',
-          `${p8.count}/${STORED_P8.vivo47} cards [${ideas.join(', ')}]; first at ${p8.firstMs} ms, done at ${p8.doneMs} ms, still reading=${p8.reading}`,
+          p8.count >= STORED_P8.agenciademo ? 'PASS' : 'FAIL',
+          `${p8.count}/${STORED_P8.agenciademo} cards [${ideas.join(', ')}]; first at ${p8.firstMs} ms, done at ${p8.doneMs} ms, still reading=${p8.reading}`,
         );
         recorder.record(
           `${name}: no P8 account finding carries a write control`,
@@ -498,7 +498,7 @@ test('laneE:fixes — the fix branch, read as a person sees it', async ({ browse
           { viewport: { width: 1440, height: 900 }, theme: 'light' as const },
         ]) {
       const name = `canvas@${cell.viewport.width}-${cell.theme}`;
-      const opened = await openAs(browser, vivo, EASYFIT_2026, cell.viewport, cell.theme);
+      const opened = await openAs(browser, agencia, MARCAUNO_2026, cell.viewport, cell.theme);
       try {
         await opened.page.goto(`/scale/campaign-canvas?scaffold=${SCAFFOLD}`, {
           waitUntil: 'domcontentloaded',
@@ -566,8 +566,8 @@ test('laneE:fixes — the fix branch, read as a person sees it', async ({ browse
       const name = 'canvas-unknown@1440-light';
       const opened = await openAs(
         browser,
-        vivo,
-        EASYFIT_2026,
+        agencia,
+        MARCAUNO_2026,
         { width: 1440, height: 900 },
         'light',
       );

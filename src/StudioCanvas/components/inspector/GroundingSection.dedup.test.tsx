@@ -13,7 +13,7 @@ import { cleanup, render, waitFor } from '@/components/library/__tests__/renderW
 global.getComputedStyle = global.window.getComputedStyle.bind(global.window);
 (global as { MutationObserver?: unknown }).MutationObserver = window.MutationObserver;
 
-const BRAND = 'f24075ca-ea03-49fd-b98d-71915c271506';
+const BRAND = '00000000-0000-4000-8000-0000000c1e0b';
 
 const fetchBrandDirectionPieces = mock(async () => ({
   brandId: BRAND,

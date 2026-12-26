@@ -8,8 +8,8 @@
 // The sheet is not modal: an ad dragged out of it lands in the Live chat beside the canvas, and an
 // ad sent with "Ask Jaina" closes it so the chat that received the ad is in view.
 
-import { MegaphoneIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { Megaphone } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -63,7 +63,7 @@ export function CompetitionSheet({
       >
         <SheetHeader className="border-b border-border/60">
           <SheetTitle className="flex items-center gap-2">
-            <MegaphoneIcon className="size-4" />
+            <Megaphone className="size-4" />
             {copy.title}
           </SheetTitle>
           <SheetDescription>{copy.description}</SheetDescription>
@@ -94,7 +94,7 @@ export function CompetitionButton({ brandId }: { brandId: string }) {
         variant="outline"
       >
         <span className="relative inline-flex">
-          <MegaphoneIcon className="size-4" />
+          <Megaphone className="size-4" />
           {fresh > 0 ? (
             <span
               aria-hidden="true"

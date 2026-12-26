@@ -28,7 +28,8 @@ export function billingReturnUrl(query: string): string {
   const params = new URLSearchParams(query);
   const from = safeReturnPath(new URLSearchParams(window.location.search).get(FROM_PARAM));
   if (from) params.set(FROM_PARAM, from);
-  return `${window.location.origin}${window.location.pathname}?${params}`;
+  const search = params.toString();
+  return `${window.location.origin}${window.location.pathname}${search ? `?${search}` : ''}`;
 }
 
 function useBillingOverview(brandId: string, pollIntervalMs: number | false, enabled: boolean) {

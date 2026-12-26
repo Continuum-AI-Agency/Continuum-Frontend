@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
-import { PORTFOLIOS, TOP_CAMPAIGNS } from './__fixtures__/easyFitMeta';
+import { PORTFOLIOS, TOP_CAMPAIGNS } from './__fixtures__/marcaUnoMeta';
 import { buildMix } from './branchesModel';
 import { HeadroomView } from './HeadroomLens';
 import { buildHeadroom } from './headroomModel';
@@ -13,7 +13,7 @@ const mix = buildMix(TOP_CAMPAIGNS.map(rankRowOf), PORTFOLIOS, 'MXN');
 if (!mix) throw new Error('expected a mix');
 const model = buildHeadroom(mix, 'MXN');
 
-describe('HeadroomView at m (Easy Fit, Oct 3 – Nov 2)', () => {
+describe('HeadroomView at m (Marca Uno, Oct 3 – Nov 2)', () => {
   it('plots one labelled point per branch with the goal line', () => {
     const { container } = render(<HeadroomView currency="MXN" mix={mix} model={model} size="m" />);
     const points = screen.getAllByTestId('board-module-headroom-point');

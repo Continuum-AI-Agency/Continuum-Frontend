@@ -1,7 +1,7 @@
 // The claim this file exists to prove: collapsing a technique changes what you SEE and
-// nothing about what RUNS. `executeWorkflow` opens with `useStudioStore.getState()` and
-// scopes with `buildDependencyGraph`, so pinning those two against a real collapse is
-// the run-equivalence anchor — not a re-implementation of the executor's own walk.
+// nothing about what RUNS. A run is planned on the server from the saved room, which is
+// `useStudioStore.getState()`'s nodes and edges, so pinning those (and the dependency graph
+// built from them) against a real collapse is the run-equivalence anchor.
 
 import { beforeEach, describe, expect, it } from 'bun:test';
 import type { Edge } from '@xyflow/react';

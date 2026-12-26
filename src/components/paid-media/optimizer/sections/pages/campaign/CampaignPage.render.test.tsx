@@ -14,7 +14,7 @@ import { campaignViews, type HistoryRead } from '../../google/campaignExplorerMo
 
 // The edge is the boundary: every scope answers its fixture, and each ask is recorded. Shaped by
 // the contracts and parsed through them, so a payload the edge could not send fails here.
-// EKATAR's keywords and terms are the design page's Oct 31 reads (Vivo 47, 3710693645); their
+// EKATAR's keywords and terms are the design page's Oct 31 reads (Agencia Demo, 7000001002); their
 // spends and the days are test figures, never shown as a real account's.
 const WEEK = { since: '2026-10-20', until: '2026-10-26' };
 const DAILY = paidAccountOverviewSchema.parse({
@@ -38,12 +38,12 @@ const totals = (spend: number, conversions: number) => ({
 const signals = (google: Record<string, unknown>, blocks: string[]) =>
   GoogleSignalsReadSchema.parse({
     scope: 'google_signals',
-    accountId: '3710693645',
+    accountId: '7000001002',
     timezone: 'America/Mexico_City',
     fetched_at: '2026-11-01T06:00:00Z',
     blocks,
     signals: {
-      account_id: '3710693645',
+      account_id: '7000001002',
       currency: 'MXN',
       window: { since: '2026-10-01', until: '2026-10-30' },
       google,
@@ -75,7 +75,7 @@ const KEYWORDS = signals(
     keywords: [
       keyword('k1', 'entrenamiento funcional', 1, 2100),
       keyword('k2', 'gym cerca de mi', 2, 1800),
-      { ...keyword('k3', 'vivo 47 gratis', 5, 300), negative: true },
+      { ...keyword('k3', 'agencia demo gratis', 5, 300), negative: true },
     ],
   },
   ['keywords'],
@@ -83,9 +83,9 @@ const KEYWORDS = signals(
 const TERMS = signals(
   {
     search_terms: [
-      term('vivo 47', EKATAR, 5639, 651),
-      term('vivo 47 naciones unidas', EKATAR, 1554, 178),
-      term('vivo 47 valle real', EKATAR, 779, 132),
+      term('agencia demo', EKATAR, 5639, 651),
+      term('agencia demo naciones unidas', EKATAR, 1554, 178),
+      term('agencia demo valle real', EKATAR, 779, 132),
       term('another campaign term', 'other', 9000, 2),
     ],
   },
@@ -102,7 +102,7 @@ const QUALITY = GoogleKeywordQualityReadSchema.parse({
       criterion_id: 'k1',
       keyword: 'entrenamiento funcional',
       match_type: 'PHRASE',
-      campaign: 'VIVO 47-EKATAR',
+      campaign: 'AGENCIA DEMO-EKATAR',
       ad_group: 'Funcional',
       quality_score: 1,
       ad_relevance: 'BELOW_AVERAGE',
@@ -114,7 +114,7 @@ const QUALITY = GoogleKeywordQualityReadSchema.parse({
       criterion_id: 'k2',
       keyword: 'gym cerca de mi',
       match_type: 'PHRASE',
-      campaign: 'VIVO 47-EKATAR',
+      campaign: 'AGENCIA DEMO-EKATAR',
       ad_group: 'Gym',
       quality_score: 2,
       ad_relevance: 'AVERAGE',
@@ -227,7 +227,7 @@ afterEach(() => {
 });
 
 const READY: HistoryRead = { status: 'ready', history: HISTORY };
-const TARGET = { brandId: '61b80f51-709a-4408-9f11-04142a286baa', customerId: '3710693645' };
+const TARGET = { brandId: '00000000-0000-4000-8000-0000000c1e03', customerId: '7000001002' };
 
 function campaignOf(read: GoogleTopCampaigns = WITH_E1) {
   const found = campaignViews(read, GOALS, 'MXN').find((row) => row.id === EKATAR);
@@ -281,7 +281,7 @@ describe('the campaign page header', () => {
     expect(within(header).getByTestId('campaign-status').textContent).toBe('Active');
     expect(header.textContent).toContain('$1,179 MXN / day');
     expect(within(header).getByTestId('campaign-portfolio').textContent).toBe(
-      'Vivo 47 // Search leads',
+      'Agencia Demo // Search leads',
     );
     expect(header.textContent).toContain('58% over goal');
   });
@@ -356,7 +356,7 @@ describe('the campaign page in its sheet, with the brand Google customer', () =>
     sheet();
     await waitFor(() => expect(screen.getByTestId('campaign-trend')).toBeTruthy());
     expect(asked.find((ask) => ask.scope === 'campaign')).toMatchObject({
-      accountId: '3710693645',
+      accountId: '7000001002',
       campaignId: EKATAR,
       range: { preset: 'custom', since: '2026-10-20', until: '2026-10-26' },
     });
@@ -371,7 +371,7 @@ describe('the campaign page in its sheet, with the brand Google customer', () =>
     expect(rows).toContain('entrenamiento funcional · phrase$2,100 MXNQS 1 · 1 conv.');
     expect(rows).toContain('gym cerca de mi · phrase$1,800 MXNQS 2 · 1 conv.');
     // A negative keyword is not one the campaign buys.
-    expect(rows).not.toContain('vivo 47 gratis');
+    expect(rows).not.toContain('agencia demo gratis');
   });
 
   it("lists the campaign's own search terms and its Quality Score, each read once opened", async () => {
@@ -382,7 +382,7 @@ describe('the campaign page in its sheet, with the brand Google customer', () =>
     const terms = await screen.findByTestId('campaign-tab-terms');
     await waitFor(() => expect(within(terms).getByTestId('campaign-tab-rows')).toBeTruthy());
     const text = within(terms).getByTestId('campaign-tab-rows').textContent ?? '';
-    expect(text).toContain('vivo 47$5,639 MXN651 conv.');
+    expect(text).toContain('agencia demo$5,639 MXN651 conv.');
     expect(text).not.toContain('another campaign term');
 
     fireEvent.click(screen.getByRole('tab', { name: 'Quality Score' }));

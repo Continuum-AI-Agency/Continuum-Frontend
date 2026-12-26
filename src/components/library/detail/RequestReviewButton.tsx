@@ -5,9 +5,9 @@
 // drives the review-due sweep: reminders before it, escalation after.
 
 import type { MediaAsset } from '@continuum/contracts';
-import { Loader2Icon, UserRoundPlusIcon } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
+import { Spinner, UserRoundPlus } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -16,6 +16,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { Textarea } from '@/components/ui/textarea';
 import { useSession } from '@/hooks/useSession';
 import { useUiErrorMessage } from '@/i18n/errors';
+import { readCanvasLibraryContext } from '@/lib/creative-assets/canvasLibrarySource';
 import { requestAssetReviewOperation } from '@/lib/library/creativeOperations';
 import {
   fetchReviewPingTargets,
@@ -27,10 +28,15 @@ import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 export type RequestReviewButtonProps = {
   brandId: string;
-  asset: MediaAsset;
+  asset: Pick<MediaAsset, 'id' | 'title' | 'fileName'>;
+  expectedVersionId?: string;
 };
 
-export function RequestReviewButton({ brandId, asset }: RequestReviewButtonProps) {
+export function RequestReviewButton({
+  brandId,
+  asset,
+  expectedVersionId,
+}: RequestReviewButtonProps) {
   const uiErrorText = useUiErrorMessage();
 
   const translateUi = useUiTranslations('library');
@@ -76,7 +82,22 @@ export function RequestReviewButton({ brandId, asset }: RequestReviewButtonProps
     setSubmitting(true);
     try {
       const trimmedMessage = message.trim();
-      await requestAssetReviewOperation(createSupabaseBrowserClient(), {
+      const client = createSupabaseBrowserClient();
+      if (expectedVersionId) {
+        const { assets } = await readCanvasLibraryContext(client, {
+          brandId,
+          assetIds: [asset.id],
+        });
+        if (
+          !assets.some(
+            (a) => a.id === asset.id && !a.deletedAt && a.headVersionId === expectedVersionId,
+          )
+        ) {
+          toast.show({ title: translateUi('reviewVersionChanged'), variant: 'error' });
+          return;
+        }
+      }
+      const request = await requestAssetReviewOperation(client, {
         brandId,
         assetId: asset.id,
         reviewerUserIds: [...selectedIds],
@@ -84,6 +105,10 @@ export function RequestReviewButton({ brandId, asset }: RequestReviewButtonProps
         ...(dueAt ? { dueAt: new Date(dueAt).toISOString() } : {}),
         idempotencyKey: crypto.randomUUID(),
       });
+      if (expectedVersionId && request.versionId !== expectedVersionId) {
+        toast.show({ title: translateUi('reviewHeadMoved'), variant: 'error' });
+        return;
+      }
       const result = await sendReviewPing({
         brandId,
         assetId: asset.id,
@@ -122,7 +147,7 @@ export function RequestReviewButton({ brandId, asset }: RequestReviewButtonProps
       <PopoverTrigger
         render={
           <Button variant="outline" size="sm" className="gap-1.5">
-            <UserRoundPlusIcon className="size-3.5" /> {translateUi('request_review_8f47b4cd')}
+            <UserRoundPlus className="size-3.5" /> {translateUi('request_review_8f47b4cd')}
           </Button>
         }
       />
@@ -143,7 +168,7 @@ export function RequestReviewButton({ brandId, asset }: RequestReviewButtonProps
           </div>
         ) : visibleTargets === null ? (
           <div className="flex items-center justify-center py-6">
-            <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
+            <Spinner className="size-4 animate-spin text-muted-foreground" />
           </div>
         ) : visibleTargets.length === 0 ? (
           <p className="py-4 text-center text-xs text-muted-foreground">
@@ -199,7 +224,7 @@ export function RequestReviewButton({ brandId, asset }: RequestReviewButtonProps
               disabled={selectedIds.size === 0 || submitting}
               onClick={() => void handleSubmit()}
             >
-              {submitting && <Loader2Icon className="size-3.5 animate-spin" />}
+              {submitting && <Spinner className="size-3.5 animate-spin" />}
               {submitting ? translateUi('sending_b8ed5279') : translateUi('send_ping_d9e6bc8b')}
             </Button>
           </>

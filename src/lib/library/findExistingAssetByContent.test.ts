@@ -2,7 +2,7 @@ import { describe, expect, it, mock } from 'bun:test';
 import { findExistingAssetByContent } from './findExistingAssetByContent';
 import { computeChecksum, type SupabaseBrowserClient } from './uploadMediaAsset';
 
-const BRAND = '6a49e1a8-0ee8-4101-bed7-1bdc8fd5e088';
+const BRAND = '00000000-0000-4000-8000-0000000c1e04';
 const file = () => new File([new Uint8Array([7, 8, 9, 10])], 'image-nanoGen-1-3.jpg');
 
 function fakeClient(row: Record<string, unknown> | null) {

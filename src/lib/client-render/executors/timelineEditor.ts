@@ -28,7 +28,12 @@ import {
   type CaptionStyleOverride,
   DEFAULT_CAPTION_STYLE,
 } from '@/lib/clips/clipCaptionStyle';
-import { viewProjectForSequence } from '@/StudioCanvas/nodes/timeline/editorProjectV2AssemblyModel';
+import {
+  PRIMARY_SEGMENT_TOLERANCE_SEC,
+  type PrimarySegment,
+  primarySegments,
+  viewProjectForSequence,
+} from '@/StudioCanvas/nodes/timeline/editorProjectV2AssemblyModel';
 import { persistTimelineRender } from '@/StudioCanvas/utils/persistTimelineRender';
 import type {
   AnimatedLook,
@@ -37,7 +42,6 @@ import type {
   ClipPropertyStop,
 } from '@/StudioCanvas/utils/render/effectSpec';
 import type { ClipTransition } from '@/StudioCanvas/utils/render/transitions';
-import { overlapInSecFor } from '@/StudioCanvas/utils/render/transitions';
 import { type CaptionCue, wordsForCaptionText } from '@/StudioCanvas/utils/splice/captionCues';
 import type { TimelineNestedRenderGroup } from '@/StudioCanvas/utils/splice/composeTimeline';
 import {
@@ -728,6 +732,114 @@ export function assertSupportedTimelineEditorExport(project: EditorProjectV2): v
   }
 }
 
+const renderedVideoTracks = (project: EditorProjectV2) =>
+  project.tracks
+    .filter(isVideoTrack)
+    .filter((track) => track.enabled)
+    .sort((left, right) => left.order - right.order);
+
+/**
+ * The main track's segments, once every transition on it is one the export can draw: between
+ * two neighbouring clips, and no longer than the picture each of them has to give.
+ */
+function renderablePrimarySegments(project: EditorProjectV2): PrimarySegment[] {
+  if (project.durationSec <= 0) throw new Error('The timeline is empty.');
+  const videoTracks = renderedVideoTracks(project);
+  const segments = primarySegments(project);
+  const clips = segments.flatMap((segment) => (segment.kind === 'clip' ? [segment] : []));
+  const previousOf = new Map(
+    clips.map((segment, index) => [segment.clip.id, clips[index - 1]?.clip.id] as const),
+  );
+  for (const transition of project.transitions) {
+    if (!videoTracks.some((track) => track.id === transition.trackId)) continue;
+    if (transition.trackId !== videoTracks[0].id)
+      throw new Error(
+        `Transition "${transition.id}" is on a track above the main video track; only the main track can render transitions.`,
+      );
+    if (previousOf.get(transition.toClipId) !== transition.fromClipId)
+      throw new Error(
+        `Transition "${transition.id}" joins "${transition.fromClipId}" and "${transition.toClipId}", which are not neighbours on the main track.`,
+      );
+  }
+  for (const [index, { clip, overlapSec }] of clips.entries()) {
+    const overlapOutSec = clips[index + 1]?.overlapSec ?? 0;
+    if (overlapSec + overlapOutSec > clip.durationSec + PRIMARY_SEGMENT_TOLERANCE_SEC)
+      throw new Error(
+        `Clip "${clip.id}" is ${clip.durationSec}s long, shorter than its transitions (${overlapSec}s in, ${overlapOutSec}s out).`,
+      );
+  }
+  return segments;
+}
+
+/** Effect types a project can store that no part of the renderer draws or plays. */
+const UNRENDERED_EFFECT_TYPES = new Set(['stabilize', 'beauty', 'audio_filter', 'audio_cleanup']);
+const isUnrenderedEffect = (effect: EditorClipEffect): boolean =>
+  effect.enabled &&
+  (UNRENDERED_EFFECT_TYPES.has(effect.effectType) ||
+    (effect.effectType === 'custom' && !Object.hasOwn(LOOK_EFFECTS, effect.effectId)));
+
+/** Refuses what the lanes would otherwise export without: a silent drop changes the edit. */
+function assertRenderableLanes(project: EditorProjectV2): void {
+  const assertTracks = (tracks: ProjectTrack[], mainTrackId?: string, nestedId?: string) => {
+    for (const track of tracks) {
+      // Muting hides every lane but these two: a muted video track keeps its picture.
+      const hidden = track.muted && track.kind !== 'video' && track.kind !== 'nested_sequence';
+      if (!track.enabled || hidden) continue;
+      if (track.kind === 'effect' && track.clips.some((clip) => clip.enabled))
+        throw new Error(
+          nestedId
+            ? `Nested sequence "${nestedId}": effect tracks are not supported yet.`
+            : `Effect track "${track.id}": effect tracks are not supported yet.`,
+        );
+      for (const clip of track.clips) {
+        if (!clip.enabled) continue;
+        // Only the main video track has a source clock; a reversed or ramped clip anywhere else
+        // would silently export at plain speed, which is worse than saying so.
+        if (clip.kind === 'video' && track.id !== mainTrackId && editorClipIsRetimed(clip))
+          throw new Error(
+            `Clip "${clip.id}" is reversed or speed-ramped on a track above the main video track; only the main track can render that.`,
+          );
+        if (clip.kind === 'audio' && !clip.muted && !nestedId && editorClipIsRetimed(clip))
+          throw new Error(
+            `Audio clip "${clip.id}" is reversed or speed-ramped; only main-track video clips can render that.`,
+          );
+        const dropped = 'effects' in clip ? clip.effects.filter(isUnrenderedEffect) : [];
+        if (dropped.length > 0)
+          throw new Error(
+            `Clip "${clip.id}" has effects this export cannot render: ${dropped.map((effect) => effect.effectId).join(', ')}.`,
+          );
+      }
+    }
+  };
+  assertTracks(project.tracks, renderedVideoTracks(project)[0]?.id);
+  for (const track of project.tracks) {
+    if (track.kind !== 'nested_sequence' || !track.enabled) continue;
+    for (const instance of track.clips) {
+      if (!instance.enabled) continue;
+      const nested = resolveNestedSequence(project, instance);
+      if (!nested)
+        throw new Error(`Nested instance "${instance.id}" has no available local sequence.`);
+      if (nested.tracks.some((lane) => lane.kind === 'nested_sequence'))
+        throw new Error(
+          `Nested sequence "${nested.id}": another nested sequence is not supported.`,
+        );
+      if (nested.transitions.length)
+        throw new Error(`Nested sequence "${nested.id}": child transitions are not supported yet.`);
+      assertTracks(viewProjectForSequence(project, nested.id).tracks, undefined, nested.id);
+    }
+  }
+}
+
+/** One pixel of the authored canvas colour, which the compositor stretches over the frame. */
+async function backgroundStill(color: string): Promise<Blob> {
+  const canvas = new OffscreenCanvas(1, 1);
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Timeline background canvas unavailable.');
+  context.fillStyle = color;
+  context.fillRect(0, 0, 1, 1);
+  return canvas.convertToBlob({ type: 'image/png' });
+}
+
 export async function buildTimelineEditorRenderPlan(input: {
   project: EditorProjectV2;
   jobInputs: Array<{
@@ -740,6 +852,9 @@ export async function buildTimelineEditorRenderPlan(input: {
   signal: AbortSignal;
 }): Promise<RenderPlan> {
   assertSupportedTimelineEditorExport(input.project);
+  // Everything the renderer cannot draw is refused here, before the first download.
+  const segments = renderablePrimarySegments(input.project);
+  assertRenderableLanes(input.project);
   const inputByClip = new Map(input.jobInputs.map((entry) => [entry.sourceId, entry]));
   const allTracks = [
     ...input.project.tracks,
@@ -789,79 +904,56 @@ export async function buildTimelineEditorRenderPlan(input: {
   };
 
   // `muted` silences a video track; only `enabled` takes its picture away.
-  const videoTracks = input.project.tracks
-    .filter(isVideoTrack)
-    .filter((track) => track.enabled)
-    .sort((left, right) => left.order - right.order);
+  const videoTracks = renderedVideoTracks(input.project);
   const primary = videoTracks[0];
   const incomingTransitionByClip = new Map(
     input.project.transitions
       .filter((transition) => transition.trackId === primary?.id)
       .map((transition) => [transition.toClipId, transition] as const),
   );
-  const primaryClips = (primary?.clips ?? [])
-    .filter((clip) => clip.enabled)
-    .sort((left, right) => left.timelineStartSec - right.timelineStartSec);
-  let expectedStartSec = 0;
-  for (const [index, clip] of primaryClips.entries()) {
-    const transition = transitionFor(incomingTransitionByClip.get(clip.id));
-    if (index > 0) expectedStartSec -= overlapInSecFor(transition);
-    if (Math.abs(clip.timelineStartSec - expectedStartSec) > 0.001) {
-      throw new Error(
-        `Primary clip "${clip.id}" starts at ${clip.timelineStartSec}s; the canonical sequence requires ${expectedStartSec}s.`,
-      );
-    }
-    expectedStartSec += clip.durationSec;
-  }
-  // Longer lanes (an inset, a bed) may outlast the primary; a longer primary is an authoring error.
-  const tailSec = primaryClips.length > 0 ? input.project.durationSec - expectedStartSec : 0;
-  if (tailSec < -0.001) {
-    throw new Error(
-      `Project duration ${input.project.durationSec}s does not match the canonical sequence duration ${expectedStartSec}s.`,
-    );
-  }
   const audibleTracks = new Set(editorAudioTracks(input.project).map((track) => track.id));
+  let background: Promise<Blob> | undefined;
+  // Every segment keeps its authored start: a gap (before, between or after the clips, or the
+  // whole of an overlay-only edit) is a still of the canvas that lanes and captions run over.
   const items: TimelineWorkerItem[] = await Promise.all(
-    primaryClips.map(async (clip) => ({
-      itemId: clip.id,
-      kind: 'video' as const,
-      blob: await blobFor(clip.id),
-      // The source span the clip reaches. A plain clip's is sourceInSec .. + duration * rate; a
-      // reversed or speed-ramped one's is the lowest and highest second its curve touches.
-      trimStartSec: editorClipSourceSpan(clip).startSec,
-      trimEndSec: editorClipSourceSpan(clip).endSec,
-      ...(clip.timeRemap?.length ? { timeRemap: clip.timeRemap } : {}),
-      ...(clip.reverse && !clip.timeRemap?.length ? { reverse: true } : {}),
-      durationSec: clip.durationSec,
-      muteAudio: !clip.audioEnabled || !audibleTracks.has(primary!.id),
-      volume: clip.volume,
-      audioFadeClock: clip.audioFadeClock,
-      audioFadeInSec: clip.fadeInSec,
-      audioFadeOutSec: clip.fadeOutSec,
-      volumeKeyframes: volumeKeyframesOf(clip.keyframes),
-      keyframeOffsetSec: clip.keyframeOffsetSec,
-      effects: effectsFor(clip, input.project),
-      transition: transitionFor(incomingTransitionByClip.get(clip.id)),
-    })),
+    segments.map(async (segment, index): Promise<TimelineWorkerItem> => {
+      if (segment.kind === 'gap') {
+        const next = segments[index + 1];
+        background ??= backgroundStill(input.project.canvas.backgroundColor);
+        return {
+          itemId: next?.kind === 'clip' ? `canvas-background:${next.clip.id}` : 'canvas-background',
+          kind: 'image',
+          blob: await background,
+          startSec: segment.startSec,
+          durationSec: segment.durationSec,
+          muteAudio: true,
+        };
+      }
+      const { clip } = segment;
+      return {
+        itemId: clip.id,
+        kind: 'video',
+        blob: await blobFor(clip.id),
+        startSec: segment.startSec,
+        // The source span the clip reaches. A plain clip's is sourceInSec .. + duration * rate; a
+        // reversed or speed-ramped one's is the lowest and highest second its curve touches.
+        trimStartSec: editorClipSourceSpan(clip).startSec,
+        trimEndSec: editorClipSourceSpan(clip).endSec,
+        ...(clip.timeRemap?.length ? { timeRemap: clip.timeRemap } : {}),
+        ...(clip.reverse && !clip.timeRemap?.length ? { reverse: true } : {}),
+        durationSec: clip.durationSec,
+        muteAudio: !clip.audioEnabled || !primary || !audibleTracks.has(primary.id),
+        volume: clip.volume,
+        audioFadeClock: clip.audioFadeClock,
+        audioFadeInSec: clip.fadeInSec,
+        audioFadeOutSec: clip.fadeOutSec,
+        volumeKeyframes: volumeKeyframesOf(clip.keyframes),
+        keyframeOffsetSec: clip.keyframeOffsetSec,
+        effects: effectsFor(clip, input.project),
+        transition: transitionFor(incomingTransitionByClip.get(clip.id)),
+      };
+    }),
   );
-
-  if (items.length === 0 || tailSec > 0.001) {
-    if (input.project.durationSec <= 0) throw new Error('The timeline is empty.');
-    // Overlay-only edits, and the time longer lanes run past the primary, render over the
-    // authored canvas.
-    const canvas = new OffscreenCanvas(1, 1);
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('Timeline background canvas unavailable.');
-    context.fillStyle = input.project.canvas.backgroundColor;
-    context.fillRect(0, 0, 1, 1);
-    items.push({
-      itemId: 'canvas-background',
-      kind: 'image',
-      blob: await canvas.convertToBlob({ type: 'image/png' }),
-      durationSec: items.length === 0 ? input.project.durationSec : tailSec,
-      muteAudio: true,
-    });
-  }
 
   const overlayClips = [
     ...input.project.tracks
@@ -873,18 +965,6 @@ export async function buildTimelineEditorRenderPlan(input: {
       .flatMap((track) => track.clips.map((clip) => ({ ...clip, mediaKind: 'video' as const }))),
   ];
   const overlayFor = async (
-    clip: EditorOverlayClip | EditorVideoClip,
-    space: EditorProjectV2,
-  ): Promise<TimelineOverlayWorkerItem> => {
-    // Only the main video track has a source clock; a reversed or ramped clip anywhere else
-    // would silently export at plain speed, which is worse than saying so.
-    if (clip.kind === 'video' && editorClipIsRetimed(clip))
-      throw new Error(
-        `Clip "${clip.id}" is reversed or speed-ramped on a track above the main video track; only the main track can render that.`,
-      );
-    return overlayItemFor(clip, space);
-  };
-  const overlayItemFor = async (
     clip: EditorOverlayClip | EditorVideoClip,
     space: EditorProjectV2,
   ): Promise<TimelineOverlayWorkerItem> => ({
@@ -915,10 +995,6 @@ export async function buildTimelineEditorRenderPlan(input: {
       .flatMap((track) => track.clips)
       .filter((clip) => clip.enabled && !clip.muted)
       .map(async (clip) => {
-        if (editorClipIsRetimed(clip))
-          throw new Error(
-            `Audio clip "${clip.id}" is reversed or speed-ramped; only main-track video clips can render that.`,
-          );
         const volumeKeyframes = volumeKeyframesOf(clip.keyframes);
         return {
           itemId: clip.id,
@@ -985,25 +1061,8 @@ export async function buildTimelineEditorRenderPlan(input: {
     for (const instance of track.clips) {
       if (!instance.enabled) continue;
       const nested = resolveNestedSequence(input.project, instance);
-      if (!nested)
-        throw new Error(`Nested instance "${instance.id}" has no available local sequence.`);
-      if (nested.tracks.some((lane) => lane.kind === 'nested_sequence'))
-        throw new Error(
-          `Nested sequence "${nested.id}": another nested sequence is not supported.`,
-        );
+      if (!nested) continue;
       const child = viewProjectForSequence(input.project, nested.id);
-      if (nested.transitions.length)
-        throw new Error(`Nested sequence "${nested.id}": child transitions are not supported yet.`);
-      if (
-        child.tracks.some(
-          (lane) =>
-            lane.kind === 'effect' &&
-            lane.enabled &&
-            !lane.muted &&
-            lane.clips.some((clip) => clip.enabled),
-        )
-      )
-        throw new Error(`Nested sequence "${nested.id}": effect tracks are not supported yet.`);
       const visible = child.tracks
         .filter((lane) => lane.enabled && (lane.kind === 'video' || !lane.muted))
         .toSorted((left, right) => left.order - right.order);

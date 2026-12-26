@@ -126,8 +126,11 @@ export interface PublishOptionCapability {
   readonly thumbnailUrl: boolean;
   /** A chosen video cover by frame offset in ms. Video (REEL) posts only. */
   readonly thumbnailOffset: boolean;
-  /** A native "AI-generated" label on the post. Video (REEL) posts only. */
-  readonly aiGeneratedLabel: boolean;
+  /**
+   * The formats whose publish call has a documented field for a native "AI-generated" label.
+   * Empty where the platform has none: the publish plan then says so (`ai_label_unavailable`).
+   */
+  readonly aiGeneratedLabel: readonly PublishFormat[];
   /**
    * A native commercial-content disclosure for a brand promoting itself (TikTok's "Your brand",
    * shown as "Promotional content"). Every format.
@@ -159,12 +162,14 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishPlatform, PlatformCap
     // Instagram Content Publishing API.
     caption: { maxLength: 2200, maxHashtags: 30 },
     // POST /{ig-media-id}/comments (needs instagram_manage_comments); reel container
-    // `cover_url` / `thumb_offset`. Instagram has no API field for an AI label.
+    // `cover_url` / `thumb_offset`. `is_ai_generated` on the media container (every API version,
+    // since 2026-06-22) shows "AI info"; Graph refuses it on a carousel's CHILD containers, so a
+    // carousel sets it on the parent only.
     publishOptions: {
       firstComment: true,
       thumbnailUrl: true,
       thumbnailOffset: true,
-      aiGeneratedLabel: false,
+      aiGeneratedLabel: ['POST', 'REEL', 'CAROUSEL', 'STORY'],
       promotionalLabel: false,
       trialReel: true,
       shareToFeed: true,
@@ -179,12 +184,13 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishPlatform, PlatformCap
     // Facebook's message field is effectively unbounded at the post level (63,206).
     caption: { maxLength: 63206, maxHashtags: 30 },
     // POST /{post-id}/comments with the Page token. Reel covers are a separate upload
-    // (`/{video-id}/thumbnails`) that is not wired.
+    // (`/{video-id}/thumbnails`) that is not wired. `is_ai_generated` is a field of the reel's
+    // finish call and of a Page post EDIT, so a photo or album is labelled right after it posts.
     publishOptions: {
       firstComment: true,
       thumbnailUrl: false,
       thumbnailOffset: false,
-      aiGeneratedLabel: false,
+      aiGeneratedLabel: ['POST', 'REEL', 'CAROUSEL'],
       promotionalLabel: false,
       trialReel: false,
       shareToFeed: false,
@@ -199,11 +205,13 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishPlatform, PlatformCap
     mediaTransport: 'bytes',
     // LinkedIn ugcPost commentary.
     caption: { maxLength: 3000, maxHashtags: 30 },
+    // The Posts API has no AI field. LinkedIn shows its "CR" mark from C2PA credentials inside the
+    // uploaded file (docs/provenance/2026-12-17-measurement.md: our Gemini stills carry them).
     publishOptions: {
       firstComment: false,
       thumbnailUrl: false,
       thumbnailOffset: false,
-      aiGeneratedLabel: false,
+      aiGeneratedLabel: [],
       promotionalLabel: false,
       trialReel: false,
       shareToFeed: false,
@@ -223,11 +231,12 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishPlatform, PlatformCap
     // The video DESCRIPTION. The title is a separate, shorter field the publisher derives —
     // see `youtubePublisher.ts`. YouTube ignores tags past the first 15 in a description.
     caption: { maxLength: 5000, maxHashtags: 15 },
+    // `status.containsSyntheticMedia` on `videos.insert`.
     publishOptions: {
       firstComment: false,
       thumbnailUrl: false,
       thumbnailOffset: false,
-      aiGeneratedLabel: false,
+      aiGeneratedLabel: ['REEL'],
       promotionalLabel: false,
       trialReel: false,
       shareToFeed: false,
@@ -255,7 +264,7 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishPlatform, PlatformCap
       firstComment: false,
       thumbnailUrl: true,
       thumbnailOffset: true,
-      aiGeneratedLabel: true,
+      aiGeneratedLabel: ['REEL'],
       promotionalLabel: true,
       trialReel: false,
       shareToFeed: false,
@@ -274,11 +283,12 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishPlatform, PlatformCap
     // ponytail: plain-length check; X counts a link as 23 and CJK/emoji as 2, so weight it
     // (twitter-text) if real captions get clipped.
     caption: { maxLength: 280, maxHashtags: 3 },
+    // `made_with_ai` on POST /2/tweets: "the tweet contains AI-generated media".
     publishOptions: {
       firstComment: false,
       thumbnailUrl: false,
       thumbnailOffset: false,
-      aiGeneratedLabel: false,
+      aiGeneratedLabel: ['POST', 'REEL', 'CAROUSEL'],
       promotionalLabel: false,
       trialReel: false,
       shareToFeed: false,
@@ -301,6 +311,11 @@ export function mediaTransportFor(
 
 export function supportsFormat(platform: PublishPlatform, format: PublishFormat): boolean {
   return PLATFORM_CAPABILITIES[platform].formats[format];
+}
+
+/** Whether publishing `format` on `platform` can carry a native "AI-generated" label. */
+export function supportsAiLabel(platform: PublishPlatform, format: PublishFormat): boolean {
+  return PLATFORM_CAPABILITIES[platform].publishOptions.aiGeneratedLabel.includes(format);
 }
 
 export function carouselLimits(platform: PublishPlatform): {
@@ -347,12 +362,26 @@ export const firstCommentOutcomeSchema = z.discriminatedUnion('status', [
 ]);
 export type FirstCommentOutcome = z.infer<typeof firstCommentOutcomeSchema>;
 
+/**
+ * What became of the AI label on a post that needed one. `sent` went out with the publish call;
+ * `added` was set by an edit right after it (Facebook photos and albums). `failed` means the post
+ * is live WITHOUT its label, so a person must turn it on in the platform's own app.
+ */
+export const aiLabelOutcomeSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('sent') }),
+  z.object({ status: z.literal('added') }),
+  z.object({ status: z.literal('failed'), error: z.string() }),
+]);
+export type AiLabelOutcome = z.infer<typeof aiLabelOutcomeSchema>;
+
 export const publishResultSchema = z.object({
   postId: z.string(),
   format: publishFormatSchema,
   platform: publishPlatformSchema,
   accountId: z.string(),
   firstComment: firstCommentOutcomeSchema.optional(),
+  /** Absent when the post needed no AI label, or its platform has no field for one. */
+  aiLabel: aiLabelOutcomeSchema.optional(),
 });
 export type PublishResult = z.infer<typeof publishResultSchema>;
 
@@ -406,6 +435,7 @@ export const publishErrorCodeSchema = z.enum([
   'credits_exhausted',
   // A newer agent plan in the same chat replaced this unapproved draft (superseded_at); terminal.
   'superseded',
+  // A person moved this draft to Trash (deleted_at); it publishes again only once restored.
   'trashed',
   'unknown',
 ]);
@@ -448,6 +478,7 @@ export const publishEventSchema = z.discriminatedUnion('type', [
     format: publishFormatSchema,
     accountId: z.string(),
     firstComment: firstCommentOutcomeSchema.optional(),
+    aiLabel: aiLabelOutcomeSchema.optional(),
   }),
   z.object({
     type: z.literal('failed'),

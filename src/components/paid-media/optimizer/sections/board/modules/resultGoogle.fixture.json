@@ -4,7 +4,7 @@
   "since": "2026-10-26",
   "until": "2026-11-01"
  },
- "easyFit": {
+ "marcaUno": {
   "account_overview": {
    "scope": "account_overview",
    "currency": "MXN",
@@ -131,15 +131,15 @@
    "rows": [
     {
      "id": "24321868026",
-     "name": "PMax | Octubre | Easy Fit | Leads",
+     "name": "PMax | Octubre | Marca Uno | Leads",
      "level": "campaign",
      "hierarchy": {
       "campaign": {
        "id": "24321868026",
-       "name": "PMax | Octubre | Easy Fit | Leads"
+       "name": "PMax | Octubre | Marca Uno | Leads"
       }
      },
-     "path_label": "PMax | Octubre | Easy Fit | Leads",
+     "path_label": "PMax | Octubre | Marca Uno | Leads",
      "labels": {
       "channel_type": "PERFORMANCE_MAX"
      },
@@ -190,7 +190,7 @@
    }
   }
  },
- "vivo47": {
+ "agenciademo": {
   "account_overview": {
    "scope": "account_overview",
    "currency": "MXN",
@@ -383,15 +383,15 @@
    "rows": [
     {
      "id": "20775796216",
-     "name": "VIVO 47-EKATAR",
+     "name": "AGENCIA DEMO-EKATAR",
      "level": "campaign",
      "hierarchy": {
       "campaign": {
        "id": "20775796216",
-       "name": "VIVO 47-EKATAR"
+       "name": "AGENCIA DEMO-EKATAR"
       }
      },
-     "path_label": "VIVO 47-EKATAR",
+     "path_label": "AGENCIA DEMO-EKATAR",
      "labels": {
       "channel_type": "SEARCH"
      },
@@ -688,15 +688,15 @@
    "rows": [
     {
      "id": "22550284746",
-     "name": "Cursos-pink-elephant-2025",
+     "name": "Cursos-marca-rosa-2025",
      "level": "campaign",
      "hierarchy": {
       "campaign": {
        "id": "22550284746",
-       "name": "Cursos-pink-elephant-2025"
+       "name": "Cursos-marca-rosa-2025"
       }
      },
-     "path_label": "Cursos-pink-elephant-2025",
+     "path_label": "Cursos-marca-rosa-2025",
      "labels": {
       "channel_type": "SEARCH"
      },

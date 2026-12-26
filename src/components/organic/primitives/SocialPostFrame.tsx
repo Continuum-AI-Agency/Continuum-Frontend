@@ -19,22 +19,23 @@
  * only controls in the panel are real ones. A published post keeps the familiar look.
  */
 import type { PublishPlatform } from '@continuum/contracts';
+import { useTranslations } from 'next-intl';
+import * as React from 'react';
 import {
   Bookmark,
+  Ellipsis,
   Forward,
   Heart,
+  type IconComponent,
   MessageCircle,
   MessageSquare,
-  MoreHorizontal,
   Play,
-  Repeat2,
+  Repeat,
   Send,
   ThumbsDown,
   ThumbsUp,
   X,
-} from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import * as React from 'react';
+} from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { flattenHashtags } from '@/lib/organic/hashtags';
 import { POST_PLATFORMS } from '@/lib/organic/postPlatforms';
@@ -102,15 +103,15 @@ const CLAMP = { 2: 'line-clamp-2', 3: 'line-clamp-3', 5: 'line-clamp-5' } as con
 
 const noop = () => undefined;
 
-type RailIcon = typeof Heart;
+type RailIcon = IconComponent;
 // The right-hand action rail of each vertical surface, top to bottom. Decorative.
 const VERTICAL_RAIL: Record<PublishPlatform, readonly RailIcon[]> = {
   instagram: [Heart, MessageCircle, Send],
   facebook: [ThumbsUp, MessageCircle, Forward],
   youtube: [ThumbsUp, ThumbsDown, MessageSquare, Forward],
   tiktok: [Heart, MessageCircle, Bookmark, Forward],
-  linkedin: [ThumbsUp, MessageSquare, Repeat2, Send],
-  x: [MessageCircle, Repeat2, Heart, Bookmark],
+  linkedin: [ThumbsUp, MessageSquare, Repeat, Send],
+  x: [MessageCircle, Repeat, Heart, Bookmark],
 };
 
 // Full-screen frames: off-shape media letterboxes on black instead of being cropped.
@@ -380,7 +381,7 @@ function FeedFrame(props: SocialPreviewProps) {
           </span>
           <span className="min-w-0 truncate font-semibold">{displayName}</span>
           {decoration && (
-            <MoreHorizontal className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <Ellipsis className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden />
           )}
         </div>
         {media}
@@ -408,7 +409,7 @@ function FeedFrame(props: SocialPreviewProps) {
     ? ([
         [ThumbsUp, 'Like'],
         [MessageSquare, 'Comment'],
-        [Repeat2, 'Repost'],
+        [Repeat, 'Repost'],
         [Send, 'Send'],
       ] as const)
     : ([
@@ -443,7 +444,7 @@ function FeedFrame(props: SocialPreviewProps) {
           )}
         </div>
         {decoration && (
-          <MoreHorizontal className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <Ellipsis className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden />
         )}
       </div>
       <PostCaption

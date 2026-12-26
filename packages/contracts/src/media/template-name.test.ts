@@ -14,18 +14,18 @@ import {
 describe('templateKeyFromName', () => {
   it('collapses a readable name the way the forge does', () => {
     expect(templateKeyFromName('StarCraft: Remastered Hero')).toBe('starcraft_remastered_hero');
-    expect(templateKeyFromName('  Vivo47 EasyFit  ')).toBe('vivo47_easyfit');
+    expect(templateKeyFromName('  AgenciaDemo MarcaUno  ')).toBe('agenciademo_marcauno');
   });
 
   it('refuses the filename an AE project actually carries', () => {
     // `media.assets.file_name` is the designer's own filename (the uuid lives in storage_path),
     // and designers name files like this. It must NEVER be truncated to fit: a shortened key is
     // two templates sharing one root table, and the queue resolves the template FROM the table.
-    const real = 'Vivo47_EasyFit_1x1_9x16_16x9_v11_FINAL_APPROVED.aep';
+    const real = 'AgenciaDemo_MarcaUno_1x1_9x16_16x9_v11_FINAL_APPROVED.aep';
     expect(templateKeyFromName(real)).toBeNull();
     expect(templateNameProblem(real)).toMatch(/too long/);
     // and the same project, named deliberately, is fine
-    expect(templateKeyFromName('Vivo47 EasyFit')).toBe('vivo47_easyfit');
+    expect(templateKeyFromName('AgenciaDemo MarcaUno')).toBe('agenciademo_marcauno');
   });
 
   it('says what is wrong in words the form can render', () => {
@@ -44,10 +44,10 @@ describe('templateKeyFromName', () => {
 describe('templateKeyFor — the tenant prefix', () => {
   it('puts the brand in front, so two brands may share a name', () => {
     expect(templateKeyFor('Summer Sale', 'starcraft')).toBe('starcraft_summer_sale');
-    expect(templateKeyFor('Summer Sale', 'vivo47')).toBe('vivo47_summer_sale');
+    expect(templateKeyFor('Summer Sale', 'agenciademo')).toBe('agenciademo_summer_sale');
     // ...and those are different tables, which is the whole point
     expect(templateKeyFor('Summer Sale', 'starcraft')).not.toBe(
-      templateKeyFor('Summer Sale', 'vivo47'),
+      templateKeyFor('Summer Sale', 'agenciademo'),
     );
   });
 
@@ -109,7 +109,7 @@ describe('templateDisplayName', () => {
   });
 
   it('drops project extensions', () => {
-    expect(templateDisplayName('Vivo47_EasyFit.aep')).toBe('Vivo47 EasyFit');
+    expect(templateDisplayName('AgenciaDemo_MarcaUno.aep')).toBe('AgenciaDemo MarcaUno');
     expect(templateDisplayName('promo.AEPX')).toBe('Promo');
     expect(templateDisplayName('promo.aet')).toBe('Promo');
     expect(templateDisplayName('package.zip')).toBe('Package');

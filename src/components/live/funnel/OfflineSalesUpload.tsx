@@ -6,8 +6,8 @@
 // will be rejected before anything is sent; the Backend's answer is shown line by line.
 
 import { parseOfflineSalesCsv } from '@continuum/contracts';
-import { Upload } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
+import { ArrowUpFromLine } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -112,7 +112,7 @@ export function OfflineSalesUpload({
             )
           }
         >
-          <Upload aria-hidden="true" />
+          <ArrowUpFromLine aria-hidden="true" />
           {upload.isPending ? copy.uploading : copy.upload}
         </Button>
         {upload.isSuccess ? (

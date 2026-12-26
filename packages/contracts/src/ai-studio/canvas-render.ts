@@ -50,6 +50,13 @@ const renderOriginSchema = z.object({
 
 export const canvasRenderOutputSchema = z.object({
   assetId: z.string().uuid(),
+  /**
+   * The Library version the upload registered for THIS render. The server checks it is a version
+   * of `assetId` in the brand and is this exact stored object, then pins the node's output to it,
+   * never to the head. Optional only for a client built before the field: the server then finds
+   * the version by the concrete object (`bucket` + `storagePath`), still never the head.
+   */
+  versionId: z.string().uuid().optional(),
   bucket: z.string().min(1),
   storagePath: z.string().min(1),
   signedUrl: z.string().url(),

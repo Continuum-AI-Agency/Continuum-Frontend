@@ -1,5 +1,5 @@
-// An account picker can hold accounts with the same name: Easy Fit has "Easy fit (Read-Only)"
-// twice and "Easy Fit (Read-Only)" once. Labelled by name alone, a buyer cannot tell which one
+// An account picker can hold accounts with the same name: Marca Uno has "Marca uno (Read-Only)"
+// twice and "Marca Uno (Read-Only)" once. Labelled by name alone, a buyer cannot tell which one
 // they are filtering or including (PP-DT-C-ad-account-names-indistinguishable). A label another
 // account shares — case aside — carries the end of its account's id; a unique name is left alone.
 

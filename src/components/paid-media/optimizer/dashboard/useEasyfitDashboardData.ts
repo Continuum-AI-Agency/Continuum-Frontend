@@ -1,6 +1,6 @@
 'use client';
 
-// React Query reads and the one write of the Easy Fit dashboard. The payload is recomputed
+// React Query reads and the one write of the Marca Uno dashboard. The payload is recomputed
 // once a day (07:40 Mexico City), so a long freshness window is honest; the config is what
 // the edit panel writes, and a save replaces the cached copy with the server's answer.
 

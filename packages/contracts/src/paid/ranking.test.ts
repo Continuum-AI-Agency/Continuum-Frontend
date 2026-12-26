@@ -95,7 +95,7 @@ describe('paidRankingResponseSchema', () => {
 // PP-DT-E-home-google-results-absent (deep test 2026-10-31): the contract says it mirrors BOTH
 // producers, but every real Google ranked row failed it — `metrics.byResult` is an object, and
 // an ambiguous basis nulls conversions and their costs — so a Google ranking parsed to no rows.
-// The deployed edge's real top_campaigns rows for Pink Elephant (6619636193, 2026-10-24..10-30,
+// The deployed edge's real top_campaigns rows for Marca Rosa (7000001005, 2026-10-24..10-30,
 // recorded 2026-10-31); the campaign names are replaced.
 describe('paidRankedEntitySchema on Google rows', () => {
   const googleRow = {

@@ -10,6 +10,7 @@
 // shared Live states (states/), never a skeleton or a box of this strip's own.
 
 import type { LiveSuggestOpen, LiveSummaryLine, LiveSummaryLineKind } from '@continuum/contracts';
+import type { ComponentType } from 'react';
 import {
   BellRing,
   ChevronRight,
@@ -18,8 +19,7 @@ import {
   Plug,
   TrendingUp,
   Zap,
-} from 'lucide-react';
-import type { ComponentType } from 'react';
+} from '@/components/icons';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
 import { LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';

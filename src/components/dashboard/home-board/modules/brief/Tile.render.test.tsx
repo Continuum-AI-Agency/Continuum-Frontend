@@ -131,7 +131,7 @@ describe('BriefTile with the numbered brief', () => {
             field: 'impact_per_day',
             source: {
               kind: 'optimizer.account_daily_reads',
-              ref: '5251780631|platform_signal:8c5a',
+              ref: '7000001004|platform_signal:8c5a',
               since: '2026-11-04',
               until: '2026-11-04',
             },

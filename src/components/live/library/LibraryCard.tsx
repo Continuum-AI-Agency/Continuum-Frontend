@@ -4,7 +4,7 @@
 // it reads and whether the brand can read it now. "Configurar y agregar" opens the configuration.
 
 import type { LiveLibraryEntry, LiveLocale } from '@continuum/contracts';
-import { Plug, Plus, SlidersHorizontal } from 'lucide-react';
+import { Plug, Plus, SlidersHorizontal } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { platformName, say, useLibraryCopy } from './copy';
 import { LibraryPreview } from './LibraryPreview';
 
-export const INTEGRATIONS_HREF = '/settings?section=integrations';
+export const INTEGRATIONS_HREF = '/settings/integrations';
 
 /** The footprint a card previews at: wide modules are drawn at L so a card is not a sliver. */
 const previewSize = (entry: LiveLibraryEntry) => (entry.size === 'S' ? 'M' : 'L');
@@ -29,9 +29,7 @@ export function LibraryCard({
   const copy = useLibraryCopy();
   const title = say(entry.title, locale);
   const reads =
-    entry.needs.length === 0
-      ? copy.ownData
-      : copy.reads(entry.needs.map(platformName).join(' · '));
+    entry.needs.length === 0 ? copy.ownData : copy.reads(entry.needs.map(platformName).join(' · '));
   return (
     <li
       className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border/70 bg-card"

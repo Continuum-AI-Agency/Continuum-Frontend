@@ -7,13 +7,13 @@ import {
   termsLensTakeawayQuiet,
 } from '@continuum/contracts';
 import {
-  easyFitTermsRead,
+  marcaUnoTermsRead,
   PINK_COMPETITOR_CARD,
   PINK_COMPETITOR_CARD_ES,
   PINK_INTENT_CARD,
   PINK_INTENT_CARD_ES,
   pinkTermsRead,
-  vivoTermsRead,
+  agenciaTermsRead,
 } from '../../../google/views/__fixtures__/lensReads';
 import {
   buildTermsModel,
@@ -51,17 +51,17 @@ describe('the matching the detectors use', () => {
   });
 
   it('finds a phrase as whole words, or glued when it has five letters or more', () => {
-    expect(mentionsPhrase('vivo 47 naciones unidas', 'vivo 47')).toBe(true);
-    expect(mentionsPhrase('vivo47 valle real', 'vivo 47')).toBe(true);
-    expect(mentionsPhrase('vivosa gym', 'vivo')).toBe(false);
+    expect(mentionsPhrase('agencia demo naciones unidas', 'agencia demo')).toBe(true);
+    expect(mentionsPhrase('agenciademo valle real', 'agencia demo')).toBe(true);
+    expect(mentionsPhrase('demosa gym', 'demo')).toBe(false);
     expect(mentionsPhrase('smart fit precios', 'smart fit')).toBe(true);
     expect(mentionsPhrase('fit gym', '')).toBe(false);
   });
 });
 
 describe('buildTermsModel', () => {
-  it('Vivo 47: 54% of the term spend buys the brand, the bucket it leads with', () => {
-    const model = readModel(modelOf(vivoTermsRead()));
+  it('Agencia Demo: 54% of the term spend buys the brand, the bucket it leads with', () => {
+    const model = readModel(modelOf(agenciaTermsRead()));
     expect(round(model.total)).toBe(24718.49);
     expect(round(model.buckets.brand.spend)).toBe(13352.96);
     expect(Math.round(model.buckets.brand.share * 100)).toBe(54);
@@ -75,18 +75,18 @@ describe('buildTermsModel', () => {
     expect(model.buckets.wrong_intent.unknown).toBe(NO_INTENT_CARD);
   });
 
-  it('Vivo 47: the brand splits into roots, the smaller one folded into its bucket tile', () => {
-    const model = readModel(modelOf(vivoTermsRead()));
-    expect(model.buckets.brand.groups.map((group) => group.label)).toEqual(['vivo', 'vivo47']);
+  it('Agencia Demo: the brand splits into roots, the smaller one folded into its bucket tile', () => {
+    const model = readModel(modelOf(agenciaTermsRead()));
+    expect(model.buckets.brand.groups.map((group) => group.label)).toEqual(['agencia', 'agenciademo']);
     expect(model.tiles.map((tile) => [tile.label, tile.bucket])).toEqual([
-      ['vivo', 'brand'],
+      ['agencia', 'brand'],
       ['other', 'rest'],
       ['Brand · 1 more', 'brand'],
     ]);
     const folded = termsOfSelection(model, { bucket: 'brand', groupKey: null, folded: true });
-    expect(folded.map((term) => term.term)).toEqual(['vivo47']);
+    expect(folded.map((term) => term.term)).toEqual(['agenciademo']);
     const brand = termsOfSelection(model, { bucket: 'brand', groupKey: null, folded: false });
-    expect(brand.map((term) => term.term)[0]).toBe('vivo 47');
+    expect(brand.map((term) => term.term)[0]).toBe('agencia demo');
     expect(brand).toHaveLength(5);
   });
 
@@ -154,8 +154,8 @@ describe('buildTermsModel', () => {
     expect(model.buckets.wrong_intent.unknown).toBe(CARDS_UNREAD);
   });
 
-  it('Easy Fit: "smart fit" is a competitor search, $248 with no conversion', () => {
-    const model = readModel(modelOf(easyFitTermsRead()));
+  it('Marca Uno: "smart fit" is a competitor search, $248 with no conversion', () => {
+    const model = readModel(modelOf(marcaUnoTermsRead()));
     expect(model.buckets.competitor.spend).toBe(248);
     expect(model.buckets.competitor.conversions).toBe(0);
     expect(model.buckets.competitor.groups.map((group) => group.terms[0]?.term)).toEqual([
@@ -166,7 +166,7 @@ describe('buildTermsModel', () => {
   });
 
   it('without the profile, brand and competitor say the profile was not read', () => {
-    const raw = vivoTermsRead();
+    const raw = agenciaTermsRead();
     if (raw.signals?.google) delete raw.signals.google.profile;
     const model = readModel(modelOf(raw));
     expect(model.buckets.brand.unknown).toBe("the account profile wasn't read with the terms");
@@ -176,17 +176,17 @@ describe('buildTermsModel', () => {
   });
 
   it('unread and empty reads say what they are', () => {
-    expect(modelOf({ ...vivoTermsRead(), signals: null, rejected: ['window: invalid'] })).toEqual({
+    expect(modelOf({ ...agenciaTermsRead(), signals: null, rejected: ['window: invalid'] })).toEqual({
       kind: 'unread',
       reason: 'The Google read came back incomplete: window: invalid',
     });
-    const noTerms = vivoTermsRead();
+    const noTerms = agenciaTermsRead();
     if (noTerms.signals?.google) delete noTerms.signals.google.search_terms;
     expect(modelOf(noTerms)).toEqual({
       kind: 'unread',
       reason: 'Search terms were not read for this account',
     });
-    const idle = vivoTermsRead();
+    const idle = agenciaTermsRead();
     for (const term of idle.signals?.google?.search_terms ?? []) term.totals.spend = 0;
     expect(modelOf(idle).kind).toBe('empty');
   });

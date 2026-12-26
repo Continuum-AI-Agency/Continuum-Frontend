@@ -1,10 +1,9 @@
 'use client';
 
-import { History, Loader2, RefreshCw } from 'lucide-react';
-
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
 import { regenerateBrandGuidelineAction } from '@/app/[locale]/(post-auth)/settings/actions';
+import { RefreshCw, RotateCcwClock, Spinner } from '@/components/icons';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -75,7 +74,7 @@ export function RegenerateGuidelineButton({
       title={blockReason ?? tUi('m_68fe20d9d8')}
     >
       {pending ? (
-        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+        <Spinner className="mr-1.5 h-3.5 w-3.5 animate-spin" />
       ) : (
         <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
       )}
@@ -145,7 +144,7 @@ export function RestoreGuidelineVersionButton({
         disabled={pending}
         aria-label={tUi('guidelineRestoreTitle', { version: String(version) })}
       >
-        <History className="mr-1.5 h-3.5 w-3.5" />
+        <RotateCcwClock className="mr-1.5 h-3.5 w-3.5" />
         {tUi('guidelineRestore')}
       </Button>
       <AlertDialog open={open} onOpenChange={setOpen}>
@@ -171,7 +170,7 @@ export function RestoreGuidelineVersionButton({
               aria-busy={pending}
               onClick={handleConfirm}
             >
-              {pending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+              {pending ? <Spinner className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
               {tUi('guidelineRestoreConfirm', { version: String(version) })}
             </AlertDialogAction>
           </AlertDialogFooter>

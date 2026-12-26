@@ -1,5 +1,5 @@
 // Real-shaped inputs for the Lectura tests and the visual proof: the shape the Backend's
-// `jaina:live-change:bench` emits for a batch on an Easy Fit-like campaign (one pause, one
+// `jaina:live-change:bench` emits for a batch on an Marca Uno-like campaign (one pause, one
 // budget raise, one new paused copy), and a hand-drawn scaffold graph.
 
 import type { LiveChangeNode, LiveChangePreviewPayload } from '@continuum/contracts';

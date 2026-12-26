@@ -16,7 +16,7 @@ import {
   type LiveActionRevertability,
   type LiveActionSpendEffect,
 } from '@continuum/contracts';
-import { ArrowRightIcon, Undo2Icon } from 'lucide-react';
+import { ArrowRight, Undo2 } from '@/components/icons';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
 import { useActionFlowCopy } from './actionCopy';
 
@@ -47,7 +47,7 @@ export function ActionChanges({
                   {change.before}
                 </span>
               ) : null}
-              <ArrowRightIcon
+              <ArrowRight
                 className="mr-1.5 inline size-3 text-muted-foreground"
                 aria-hidden="true"
               />
@@ -91,7 +91,7 @@ export function ActionRevert({ revert }: { revert: LiveActionRevertability }) {
       data-testid="action-revert"
       data-revert={revert.status}
     >
-      <Undo2Icon className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
+      <Undo2 className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
       <span>
         {copy.revert[revert.status]}
         {revert.reason ? ` ${copy.revertWhyNot}: ${revert.reason}` : ''}

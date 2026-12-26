@@ -46,7 +46,7 @@ const node = (
 });
 
 const ROWS: PaidScaffoldNodeRow[] = [
-  node({ id: 'c', level: 'campaign', pathKey: 'c0', name: 'Easy Fit | Summer' }),
+  node({ id: 'c', level: 'campaign', pathKey: 'c0', name: 'Marca Uno | Summer' }),
   node({
     id: 'a1',
     parentId: 'c',
@@ -147,7 +147,7 @@ const PLAN: PaidScaffoldPlan = paidScaffoldPlanSchema.parse({
     basis: 'budget ÷ CPA',
   },
   optimizer_enrollment: {
-    portfolio: { new_name: 'Easy Fit | Summer' },
+    portfolio: { new_name: 'Marca Uno | Summer' },
     apply_mode: 'recommend',
     autopilot_scopes: {
       budget: false,
@@ -176,8 +176,8 @@ const DEPLOY_APPROVAL: JainaToolApprovalRequiredPayload = {
   input: { scaffold_version_id: VERSION, content_hash: HASH },
   expiresAt: '2099-01-01T00:00:00.000Z',
   preview: {
-    subject: 'Deploy paused · Easy Fit | Summer v2',
-    rows: [{ field: 'campaign · Easy Fit | Summer', before: null, after: 'PAUSED' }],
+    subject: 'Deploy paused · Marca Uno | Summer v2',
+    rows: [{ field: 'campaign · Marca Uno | Summer', before: null, after: 'PAUSED' }],
   },
 };
 
@@ -195,7 +195,7 @@ const renderCard = (
     rows = ROWS,
     plan = null as PaidScaffoldPlan | null,
     contentHash = null as string | null,
-    name = 'Easy Fit | Summer' as string | null,
+    name = 'Marca Uno | Summer' as string | null,
     adAccountId = null as string | null,
     lifecycle = 'proposed',
     currentVersionId = undefined as string | undefined,
@@ -292,7 +292,7 @@ describe('PaidScaffoldCard', () => {
           tool: 'paid_scaffold_deploy',
           input: { scaffold_version_id: VERSION, content_hash: HASH },
         },
-        text: 'Deploy paused: Easy Fit | Summer v2',
+        text: 'Deploy paused: Marca Uno | Summer v2',
       },
     ]);
   });
@@ -509,7 +509,7 @@ describe('PaidScaffoldCard', () => {
   it('draws the campaign in Read at chat size: each ad set with its budget, and the total', async () => {
     renderCard();
     const read = await screen.findByTestId('lectura-chat-card');
-    expect(read.textContent).toContain('Easy Fit | Summer');
+    expect(read.textContent).toContain('Marca Uno | Summer');
     const lines = [...read.querySelectorAll('[data-testid="lectura-chat-adsets"] li')].map(
       (line) => line.textContent,
     );
@@ -529,7 +529,7 @@ describe('PaidScaffoldCard — every field, with who supplied it', () => {
       id: 'c',
       level: 'campaign',
       pathKey: 'c0',
-      name: 'Easy Fit | Summer',
+      name: 'Marca Uno | Summer',
       payload: { objective: 'OUTCOME_SALES' },
       budgetMode: 'cbo',
       campaignDailyBudgetMinorUnits: 25_000,
@@ -571,7 +571,7 @@ describe('PaidScaffoldCard — every field, with who supplied it', () => {
       payload: {
         creative: {
           message: 'Stretch that moves with you.',
-          link_url: 'https://easyfit.example/summer',
+          link_url: 'https://marcauno.example/summer',
         },
       },
       urlTags: 'utm_source=meta&utm_medium=paid',
@@ -615,7 +615,7 @@ describe('PaidScaffoldCard — every field, with who supplied it', () => {
 
   it('shows the campaign: name, objective, budget mode and figure, bid', () => {
     renderCard({}, { rows: P5_ROWS, plan: P5_PLAN, contentHash: HASH });
-    expect(line('c0', 'name').textContent).toContain('Easy Fit | Summer');
+    expect(line('c0', 'name').textContent).toContain('Marca Uno | Summer');
     expect(pillOf(line('c0', 'name'))).toBe('You gave this');
     expect(line('c0', 'objective').textContent).toContain('Sales');
     expect(line('c0', 'budget_mode').textContent).toContain('Campaign budget (CBO)');
@@ -652,7 +652,7 @@ describe('PaidScaffoldCard — every field, with who supplied it', () => {
     expect(line('c0/a0/ad0', 'name').textContent).toContain('Try-on reel');
     expect(line('c0/a0/ad0', 'message').textContent).toContain('Stretch that moves with you.');
     expect(pillOf(line('c0/a0/ad0', 'message'))).toBe('Jaina filled this');
-    expect(line('c0/a0/ad0', 'link').textContent).toContain('https://easyfit.example/summer');
+    expect(line('c0/a0/ad0', 'link').textContent).toContain('https://marcauno.example/summer');
     expect(line('c0/a0/ad0', 'url_tags').textContent).toContain('utm_source=meta&utm_medium=paid');
     expect(pillOf(line('c0/a0/ad0', 'url_tags'))).toBe('You gave this');
     // Nothing attached, nothing recorded: an open question.
@@ -686,13 +686,13 @@ describe('PaidScaffoldCard — every field, with who supplied it', () => {
           version: 1,
           layout: 'diff',
           partId: 'campaign-structure:scaffold-1:diff',
-          title: 'Easy Fit | Summer',
+          title: 'Marca Uno | Summer',
           counts: { campaigns: 1, adSets: 2, ads: 2, userGave: 0, jainaFilled: 0, jainaAsks: 0 },
           nodes: [],
           truncated: false,
           html: null,
           diff: {
-            source: { kind: 'campaign', id: '120', name: 'Easy Fit | Spring' },
+            source: { kind: 'campaign', id: '120', name: 'Marca Uno | Spring' },
             entries: [
               {
                 path_key: 'c0/a0',

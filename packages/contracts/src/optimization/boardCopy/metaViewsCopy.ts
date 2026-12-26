@@ -8,7 +8,7 @@
 //    readAdAccount's reasons are.
 //  · The words a campaign name is read with: a month, a year, or a word for what the campaign
 //    buys or how it is built ("OCTUBRE// ALEIRA // MENSAJES //  2026" is the branch ALEIRA).
-//    Easy Fit writes them in Spanish; the English ones are here too, so an account that names its
+//    Marca Uno writes them in Spanish; the English ones are here too, so an account that names its
 //    campaigns in English reads the same way. Every token is folded: no accents, upper case.
 
 import { purchaseCopyWords } from '../purchaseWords';

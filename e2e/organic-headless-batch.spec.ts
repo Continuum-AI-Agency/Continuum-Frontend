@@ -347,7 +347,7 @@ function geometryShifts(before: RowBoxes[][], after: RowBoxes[][]): string[] {
 }
 
 async function openSession(page: Page, sessionId: string): Promise<void> {
-  await page.goto(`/organic?tab=agent&sessionId=${sessionId}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`/organic?sessionId=${sessionId}`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-tour-id="organic-agent-panel"]')).toBeVisible({
     timeout: 180_000,
   });

@@ -41,7 +41,7 @@ const montserrat: FontInventoryRow = {
   familyKey: 'montserrat',
   licenceScope: 'brand',
   brandId: BRAND,
-  brandName: 'Easy Fit',
+  brandName: 'Marca Uno',
   postScriptName: 'Montserrat-Bold',
   winRegistryName: null,
   weight: 700,

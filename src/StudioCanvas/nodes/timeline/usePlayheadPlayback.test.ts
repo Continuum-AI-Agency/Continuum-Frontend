@@ -458,6 +458,30 @@ describe('usePlayheadPlayback — the running loop follows edits made mid-playba
     globalThis.cancelAnimationFrame = originalCancelFrame;
   });
 
+  it('stops at the end when the audio clock is clamped to the duration', async () => {
+    const layout = layoutOf([clipOf({ id: 'a', startSec: 0, durationSec: 2 })]);
+    const mediaFor = mediaLookup({});
+    const { result } = renderHook(() =>
+      usePlayheadPlayback({
+        layout,
+        mediaFor,
+        audioPreview: {
+          enabled: true,
+          active: true,
+          status: 'playing',
+          play: async () => true,
+          currentTimelineTime: () => 2,
+          stop: () => {},
+          pause: () => 2,
+        },
+      }),
+    );
+    await act(async () => result.current.play());
+    stepFrame(2000);
+    expect(result.current.playheadSec).toBe(2);
+    expect(result.current.isPlaying).toBe(false);
+  });
+
   it('stops at the new total when a clip is trimmed while the preview is playing', () => {
     const mediaFor = mediaLookup({
       still: { kind: 'image', url: 'blob:still', trimStartSec: 0 },

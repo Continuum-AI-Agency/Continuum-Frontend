@@ -7,11 +7,11 @@
 // switches light and dark. Novedades, the language and Agencia used to sit in
 // the top bars; the credits widget used to sit in the rail.
 
-import { Building2, CreditCard, Languages, LogOut, Moon, Sparkles, Sun } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { lazy, type ReactElement, Suspense, useState, useTransition } from 'react';
 import { useChangelog } from '@/components/changelog/useChangelog';
 import { WhatsNewPanel } from '@/components/changelog/WhatsNewPanel';
+import { Building2, CreditCard, Languages, LogOut, Moon, Sparkles, Sun } from '@/components/icons';
 import {
   TopbarMenu,
   TopbarMenuContent,

@@ -27,6 +27,8 @@ export interface RunRecipeArgs {
   resolveAssetUrl: (assetId: string) => Promise<string | null>;
   /** Only `image.text` reads this; loading it is the caller's call. */
   brand?: BrandTypeInputs | null;
+  /** For the ops that call the Backend on the brand's behalf (captions). */
+  brandId?: string;
   signal?: AbortSignal;
   onStep?: (progress: { index: number; total: number; label: string }) => void;
 }
@@ -113,6 +115,7 @@ export async function runRecipe(args: RunRecipeArgs): Promise<NodeOutput> {
         inputs,
         config: step.config,
         brand: args.brand ?? null,
+        brandId: args.brandId,
         signal: args.signal,
       }),
     );

@@ -2,17 +2,9 @@
  * Canvas glue for the Export node: graph in, files out.
  *
  * `lib/export/transcode.ts` knows formats and bytes and nothing about the canvas. This
- * knows the canvas and nothing about encoders. The seam matters because there are TWO
- * callers with two different ideas of where the media is:
- *
- *   • a RUN — `executeWorkflow` holds live `NodeOutput`s in `resolvedOutputs`, including
- *     collections whose items are never persisted anywhere else;
- *   • the node's own Download button — no run in flight, so the only truth available is
- *     what the upstream nodes have MIRRORED into their node data (`generatedImage`,
- *     `generatedVideoUrl`, an `image` node's `image`, …).
- *
- * Both funnel into `runExport`, so a file downloaded from the button and a file written
- * by a run are produced by the same code.
+ * knows the canvas and nothing about encoders. The node's Download button reads what
+ * the upstream nodes have MIRRORED into their node data (`generatedImage`,
+ * `generatedVideoUrl`, an `image` node's `image`, …) and funnels it into `runExport`.
  */
 
 import { EXPORT_MEDIA_INPUT_HANDLE } from '@continuum/contracts';
@@ -29,7 +21,6 @@ import {
   type ZipEntry,
   zipBlobs,
 } from '@/lib/export/transcode';
-import type { NodeOutput } from '../../types/execution';
 import { downloadBlobAsset } from '../downloadAsset';
 
 /** One thing to write out. `ref` is a data URL, an http(s) URL, or bytes already in hand. */
@@ -59,34 +50,6 @@ const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 
 // ── Reading the graph ────────────────────────────────────────────────────────
-
-/**
- * Flatten live run outputs into export sources.
- *
- * A collection contributes one source per item — that is what makes "Download All"
- * land a ZIP rather than a single file. Text is dropped: contracts already refuses a
- * text edge into `media-in`, and there is no file to hand a user for a string.
- */
-export function exportSourcesFromOutputs(outputs: readonly NodeOutput[]): ExportSource[] {
-  const sources: ExportSource[] = [];
-  for (const output of outputs) {
-    if (!output) continue;
-    if (output.type === 'collection') {
-      sources.push(...exportSourcesFromOutputs(output.items));
-    } else if (output.type === 'images') {
-      for (const item of output.items) {
-        const ref = item.url ?? item.base64;
-        if (nonEmpty(ref)) sources.push({ kind: 'image', ref });
-      }
-    } else if (output.type === 'image') {
-      const ref = output.url ?? output.base64;
-      if (nonEmpty(ref)) sources.push({ kind: 'image', ref });
-    } else if (output.type === 'video') {
-      if (nonEmpty(output.url)) sources.push({ kind: 'video', ref: output.url });
-    }
-  }
-  return sources;
-}
 
 /**
  * What ONE upstream node currently holds, read from its node data.
@@ -213,7 +176,7 @@ export interface RunExportOptions {
   format: ExportFormatId;
   /** Basename without extension. Numbered when there is more than one file. */
   baseName?: string;
-  /** Set false to get the bytes back without touching the DOM (a run, or a test). */
+  /** Set false to get the bytes back without touching the DOM (a test). */
   download?: boolean;
 }
 

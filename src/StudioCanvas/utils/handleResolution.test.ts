@@ -89,6 +89,9 @@ describe('resolveEdgeDataType', () => {
       ['ref-video', 'video'],
       ['audio', 'audio'],
       ['document', 'document'],
+      // A Direction's two outputs: the sequence itself, and its prompts as text.
+      ['direction', 'direction'],
+      ['shots', 'text'],
       ['trigger', 'text'],
       ['media-in', 'text'],
       // 'video-in' (publisher sink handle) isn't a video/ref-video

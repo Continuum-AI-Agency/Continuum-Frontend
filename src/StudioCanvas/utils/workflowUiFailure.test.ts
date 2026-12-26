@@ -1,16 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { createTranslator } from 'next-intl';
-import { ApiError } from '@/lib/api/errors';
 import en from '../../../messages/studio/en.json';
 import es from '../../../messages/studio/es.json';
 import pt from '../../../messages/studio/pt-BR.json';
-import {
-  WorkflowUiError,
-  workflowFailure,
-  workflowFailureFromError,
-  workflowNodeError,
-  workflowUiText,
-} from './workflowUiFailure';
+import { workflowFailure, workflowNodeError, workflowUiText } from './workflowUiFailure';
 
 const translate = (locale: 'en' | 'pt-BR' | 'es') =>
   createTranslator({
@@ -70,21 +63,6 @@ describe('workflow UI failure presentation', () => {
         translate('es'),
       ),
     ).toBe('Conecta una imagen a "in"');
-  });
-  it('maps status and typed app errors without exposing provider messages', () => {
-    const diagnostic = 'private provider failure details';
-    expect(
-      workflowUiText(workflowFailureFromError(new Error(diagnostic)), translate('es')),
-    ).not.toContain(diagnostic);
-    expect(workflowFailureFromError(new ApiError(diagnostic, 401)).code).toBe(
-      'workflow_your_session_expired_sign_in_a_14f32048',
-    );
-    const typed = new WorkflowUiError(
-      diagnostic,
-      workflowFailure('workflow_missing_required_prompt_fd8a0824'),
-    );
-    expect(workflowFailureFromError(typed)).toBe(typed.uiFailure);
-    expect(typed.message).toBe(diagnostic);
   });
   it('retains canonical generation guidance and rejects unrecognized transient metadata', () => {
     const data = {

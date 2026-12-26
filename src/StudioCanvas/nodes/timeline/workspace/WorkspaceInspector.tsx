@@ -22,17 +22,6 @@ import {
   editorTextWithRetainedAnimation,
   resolveNestedSequence,
 } from '@continuum/contracts';
-import {
-  AlignCenter,
-  AlignLeft,
-  AlignRight,
-  Film,
-  Loader2,
-  Music,
-  Type,
-  Wand2,
-  X,
-} from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import {
   type ReactNode,
@@ -44,6 +33,17 @@ import {
   useState,
   useMemo as useUiConfigMemo,
 } from 'react';
+import {
+  Film,
+  Music,
+  Spinner,
+  TextAlignCenter,
+  TextAlignEnd,
+  TextAlignStart,
+  Type,
+  WandSparkles,
+  X,
+} from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { ColorField } from '@/components/ui/color-field';
 import { Input } from '@/components/ui/input';
@@ -101,14 +101,16 @@ import {
   findClip,
   mainVideoTrack,
   replaceClipEdit,
+  retimeTransitionsEdit,
   simulate,
   type TimelineEdit,
+  type TimelineMode,
   trimEdit,
 } from './timelineEdits';
 
 type VisualClip = EditorVideoClip | EditorOverlayClip;
 type CaptionTrack = Extract<EditorTrack, { kind: 'caption' }>;
-type Build = (project: EditorProjectV2) => TimelineEdit | null;
+type Build = (project: EditorProjectV2, mode?: TimelineMode) => TimelineEdit | null;
 type SectionProps<T extends EditorClip> = {
   project: EditorProjectV2;
   clip: T;
@@ -128,9 +130,9 @@ function useLocalAlignmentsMessages() {
   const translateConfig = useUiTranslations('studio');
   return useUiConfigMemo(() => {
     const value = [
-      { id: 'left', label: translateConfig('align_left_eac0f9c3'), Icon: AlignLeft },
-      { id: 'center', label: translateConfig('align_center_e55c7659'), Icon: AlignCenter },
-      { id: 'right', label: translateConfig('align_right_8f4f8efc'), Icon: AlignRight },
+      { id: 'left', label: translateConfig('align_left_eac0f9c3'), Icon: TextAlignStart },
+      { id: 'center', label: translateConfig('align_center_e55c7659'), Icon: TextAlignCenter },
+      { id: 'right', label: translateConfig('align_right_8f4f8efc'), Icon: TextAlignEnd },
     ] as const;
     return value;
   }, [translateConfig]);
@@ -176,6 +178,7 @@ function patchClipEdit(
   clipId: string,
   fields: Partial<EditorClip>,
   label: string,
+  mode?: TimelineMode,
 ): TimelineEdit | null {
   const found = findClip(project, clipId);
   if (!found) return null;
@@ -193,16 +196,20 @@ function patchClipEdit(
           !('textAnimationClock' in fields)
         ? editorTextWithRetainedAnimation(clip)
         : clip;
-  return replaceClipEdit(project, { ...retained, ...fields } as EditorClip, label);
+  return replaceClipEdit(project, { ...retained, ...fields } as EditorClip, label, mode);
 }
 
 /** Several pending edits as ONE revision, each built on the project the previous leaves. */
-function combineEdits(project: EditorProjectV2, builds: readonly Build[]): TimelineEdit | null {
+function combineEdits(
+  project: EditorProjectV2,
+  builds: readonly Build[],
+  mode?: TimelineMode,
+): TimelineEdit | null {
   let current = project;
   let label = '';
   const forward: EditorCommandDraft[] = [];
   for (const [index, build] of builds.entries()) {
-    const edit = build(current);
+    const edit = build(current, mode);
     if (!edit) continue;
     label ||= edit.label;
     forward.push(...edit.forward);
@@ -237,7 +244,7 @@ function useSettledEdits(onEdit: (build: EditBuild) => void) {
     const builds = [...jobs.current.values(), ...(extra ? [extra] : [])];
     jobs.current.clear();
     if (builds.length === 0) return;
-    onEditRef.current((current) => combineEdits(current, builds));
+    onEditRef.current((current, mode) => combineEdits(current, builds, mode));
   }, []);
   // Deselecting mid-drag keeps the change rather than dropping it.
   useEffect(() => () => run(), [run]);
@@ -275,11 +282,11 @@ function useClipDraft<T extends EditorClip>(
     (next: Partial<T>, label = 'Edit clip') => {
       fields.current = { ...fields.current, ...next };
       setDraft((current) => ({ ...current, ...next }));
-      schedule('clip', (latest) => {
+      schedule('clip', (latest, mode) => {
         const queued = fields.current;
         fields.current = {};
         return Object.keys(queued).length > 0
-          ? patchClipEdit(latest, clip.id, queued as Partial<EditorClip>, label)
+          ? patchClipEdit(latest, clip.id, queued as Partial<EditorClip>, label, mode)
           : null;
       });
     },
@@ -393,6 +400,7 @@ function trimFromSource(
   clipId: string,
   range: { startSec?: number; endSec?: number },
   sourceDurationSec?: number,
+  mode?: TimelineMode,
 ): TimelineEdit | null {
   const found = findClip(project, clipId);
   if (!found || !isVisual(found.clip)) return null;
@@ -403,7 +411,7 @@ function trimFromSource(
   const sourceSec = range.startSec ?? range.endSec;
   if (sourceSec === undefined) return null;
   const atSec = clip.timelineStartSec + (sourceSec - sourceIn) / rate;
-  return trimEdit(project, clipId, edge, atSec, sourceDurationSec);
+  return trimEdit(project, clipId, edge, atSec, sourceDurationSec, mode);
 }
 
 /** The transition INTO a main-track clip from the one before it; undefined removes it. */
@@ -411,6 +419,7 @@ function transitionEdit(
   project: EditorProjectV2,
   clipId: string,
   next: ClipTransition | undefined,
+  mode?: TimelineMode,
 ): TimelineEdit | null {
   const main = mainVideoTrack(project);
   const order = orderedVideoClips(main);
@@ -425,8 +434,13 @@ function transitionEdit(
   );
   if (!next) {
     if (!existing) return null;
-    const { label, forward } = removeTransitionOperation(project, existing.id);
-    return { label, forward };
+    return retimeTransitionsEdit(
+      project,
+      'Delete transition',
+      [{ commandType: 'remove_transition', transitionId: existing.id }],
+      project.transitions.filter((transition) => transition !== existing),
+      mode,
+    );
   }
   const kind = transitionKind(next);
   const operation = upsertTransitionOperation(project, {
@@ -436,22 +450,21 @@ function transitionEdit(
     transitionType: kind.transitionType,
     durationSec: next.durationSec,
   });
+  const upsert = operation.forward.find((draft) => draft.commandType === 'upsert_transition');
+  if (!upsert) return null;
   // The operation keeps the old direction/id; slides and wipes carry theirs in these.
-  return {
-    label: operation.label,
-    forward: operation.forward.map((draft) =>
-      draft.commandType === 'upsert_transition'
-        ? {
-            ...draft,
-            transition: {
-              ...draft.transition,
-              transitionId: kind.transitionId,
-              parameters: kind.parameters,
-            },
-          }
-        : draft,
-    ),
+  const transition = {
+    ...upsert.transition,
+    transitionId: kind.transitionId,
+    parameters: kind.parameters,
   };
+  return retimeTransitionsEdit(
+    project,
+    operation.label,
+    [{ ...upsert, transition }],
+    [...project.transitions.filter((candidate) => candidate.id !== transition.id), transition],
+    mode,
+  );
 }
 
 function VisualClipInspector({
@@ -515,14 +528,19 @@ function VisualClipInspector({
       motion: Boolean(queuedSpec.current?.motion) || 'kenBurns' in patchSpec,
     };
     setDraftSpec(next);
-    schedule('effects', (latest) => {
+    schedule('effects', (latest, mode) => {
       const queued = queuedSpec.current;
       queuedSpec.current = null;
       const found = findClip(latest, clip.id);
       if (!queued || !found || !isVisual(found.clip)) return null;
       const next = clipWithEffectSpec(found.clip, queued.spec, queued.motion);
       if (JSON.stringify(next) === JSON.stringify(found.clip)) return null;
-      return replaceClipEdit(latest, next, 'speed' in patchSpec ? 'Change speed' : 'Edit clip');
+      return replaceClipEdit(
+        latest,
+        next,
+        'speed' in patchSpec ? 'Change speed' : 'Edit clip',
+        mode,
+      );
     });
   };
 
@@ -538,15 +556,16 @@ function VisualClipInspector({
           sourceDurationSec={sourceDurationSec}
           label={clip.name ?? translateUi('clip_82337888')}
           onTrim={(range) =>
-            now((latest) => trimFromSource(latest, clip.id, range, sourceDurationSec))
+            now((latest, mode) => trimFromSource(latest, clip.id, range, sourceDurationSec, mode))
           }
           onSetStill={(sec) =>
-            now((latest) =>
+            now((latest, mode) =>
               patchClipEdit(
                 latest,
                 clip.id,
                 { durationSec: Math.max(MIN_ASSEMBLY_CLIP_SEC, sec) },
                 'Set duration',
+                mode,
               ),
             )
           }
@@ -583,7 +602,7 @@ function VisualClipInspector({
           onCommit={edits.flush}
           onSetTransition={(next) => {
             setDraftTransition({ value: next });
-            schedule('transition', (latest) => transitionEdit(latest, clip.id, next));
+            schedule('transition', (latest, mode) => transitionEdit(latest, clip.id, next, mode));
           }}
           onClose={onDeselect}
         />
@@ -1322,9 +1341,9 @@ function CaptionTrackInspector({
           onClick={() => void autoCaption()}
         >
           {captioning ? (
-            <Loader2 className="h-3 w-3 animate-spin" />
+            <Spinner className="h-3 w-3 animate-spin" />
           ) : (
-            <Wand2 className="h-3 w-3" />
+            <WandSparkles className="h-3 w-3" />
           )}
           {captioning
             ? translateUi('captioning_267eb75a')

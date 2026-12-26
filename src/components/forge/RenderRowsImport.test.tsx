@@ -300,7 +300,7 @@ describe('RenderRowsImport', () => {
     const { onImport } = renderImport();
     chooseFile(
       csv(
-        'Name,Hero\nA,https://drive.google.com/drive/folders/166l3B3BNd0FFBsbvLSpLmN7KAOF14S8Q\n',
+        'Name,Hero\nA,https://drive.google.com/drive/folders/DEMO_FOLDER_ID_0000000000000000\n',
       ),
     );
     await waitFor(() => expect(screen.getByText(/hold a Drive folder link/)).toBeTruthy());
@@ -397,20 +397,20 @@ const workbookFile = () =>
     [
       readFileSync(
         new URL(
-          '../../../packages/contracts/src/ai-studio/fixtures/caliente/cuotas-fecha-10.xlsx',
+          '../../../packages/contracts/src/ai-studio/fixtures/odds-sheet/cuotas-fecha-10.xlsx',
           import.meta.url,
         ),
       ),
     ],
-    'Cuotas_Caliente_Fecha_10_Liga_1.xlsx',
+    'Cuotas_MarcaVerde_Fecha_10_Liga_1.xlsx',
   );
 
 const CARD_B = {
   template: {
     key: '207',
     bindingId: '55555555-5555-4555-8555-555555555555',
-    name: 'Caliente Card B Halftime',
-    displayName: 'Caliente Card B Halftime',
+    name: 'MarcaVerde Card B Halftime',
+    displayName: 'MarcaVerde Card B Halftime',
     contractHash: 'hash-207',
   },
   outputs: [
@@ -470,7 +470,7 @@ const CARD_B_MAPPING: ForgeImportMapping = {
   kits: {},
 };
 
-describe('RenderRowsImport: the Caliente workbook', () => {
+describe('RenderRowsImport: the MarcaVerde workbook', () => {
   test('week one: reads every tab here, picks Card B, asks for a mapping, imports exact rows, saves it', async () => {
     const { columns, label, outputs, decimals, kits } = CARD_B_MAPPING;
     suggestRows.mockImplementationOnce(async () => ({

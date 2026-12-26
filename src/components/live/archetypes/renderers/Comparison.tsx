@@ -6,7 +6,7 @@
 // colour. V2: the optional event_marks overlay names a threshold beside the figure row it applies
 // to, marks every cell past it (with words, not colour alone), and lists the window's events.
 
-import { Trophy } from 'lucide-react';
+import { Trophy } from '@/components/icons';
 import { comparisonFigureElement, comparisonSubjectElement } from '@/components/live/ask/elements';
 import { SelectableMark } from '@/components/live/ask/Selectable';
 import { cn } from '@/lib/utils';

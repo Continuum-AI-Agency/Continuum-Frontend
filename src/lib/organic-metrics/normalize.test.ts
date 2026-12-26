@@ -6,7 +6,7 @@ describe('normalizeInstagramOrganicMetricsResponse', () => {
   it('preserves daily trends from backend organic metrics responses', () => {
     const normalized = normalizeInstagramOrganicMetricsResponse({
       platform: 'instagram',
-      accountId: '17841456625921306',
+      accountId: '70000000000001002',
       range: { preset: 'last_7d', since: '2026-06-05', until: '2026-06-12' },
       metrics: {
         newFollowers: 8,

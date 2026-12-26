@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'bun:test';
 import type { OptimizerActionFeedRow } from '@/components/paid-media/optimizer/useOptimizerData';
 import {
-  EASY_FIT_PORTFOLIOS,
-  PINK_ELEPHANT_PORTFOLIOS,
+  MARCA_UNO_PORTFOLIOS,
+  MARCA_ROSA_PORTFOLIOS,
   portfolioWith,
 } from '../opps/__fixtures__/portfolios';
 import {
-  EASY_FIT_ACTIONS,
-  EASY_FIT_ACTIONS_IN_WINDOW,
+  MARCA_UNO_ACTIONS,
+  MARCA_UNO_ACTIONS_IN_WINDOW,
   OVERNIGHT_NOW,
-} from './__fixtures__/easyFitActions';
+} from './__fixtures__/marcaUnoActions';
 import {
   actionsInWindow,
   hasActingPortfolio,
@@ -21,7 +21,7 @@ import {
 } from './overnightModel';
 
 const row = (id: string): OptimizerActionFeedRow => {
-  const found = EASY_FIT_ACTIONS.find((action) => action.id === id);
+  const found = MARCA_UNO_ACTIONS.find((action) => action.id === id);
   if (!found) throw new Error(`fixture lost ${id}`);
   return found;
 };
@@ -33,8 +33,8 @@ const SETTING = row('b2133f30-81a2-471d-b21c-b6e861dfe3c5');
 
 describe('the 24 h window', () => {
   it('keeps the actions of the last 24 h, newest first', () => {
-    const rows = actionsInWindow(EASY_FIT_ACTIONS, OVERNIGHT_NOW);
-    expect(rows).toHaveLength(EASY_FIT_ACTIONS_IN_WINDOW);
+    const rows = actionsInWindow(MARCA_UNO_ACTIONS, OVERNIGHT_NOW);
+    expect(rows).toHaveLength(MARCA_UNO_ACTIONS_IN_WINDOW);
     expect(rows.map((action) => action.ts)).toEqual(
       [...rows.map((action) => action.ts)].sort().reverse(),
     );
@@ -53,10 +53,10 @@ describe('the 24 h window', () => {
   });
 
   it('asks for an older page only while every loaded row is still inside the window', () => {
-    const inside = EASY_FIT_ACTIONS.slice(0, EASY_FIT_ACTIONS_IN_WINDOW);
+    const inside = MARCA_UNO_ACTIONS.slice(0, MARCA_UNO_ACTIONS_IN_WINDOW);
     expect(needsOlderPage(inside, OVERNIGHT_NOW, true)).toBe(true);
     expect(needsOlderPage(inside, OVERNIGHT_NOW, false)).toBe(false);
-    expect(needsOlderPage(EASY_FIT_ACTIONS, OVERNIGHT_NOW, true)).toBe(false);
+    expect(needsOlderPage(MARCA_UNO_ACTIONS, OVERNIGHT_NOW, true)).toBe(false);
     expect(needsOlderPage([], OVERNIGHT_NOW, true)).toBe(false);
   });
 });
@@ -100,7 +100,7 @@ describe('a write is applied only when its own row proves it', () => {
   });
 
   it('says applied for no row of the fixture without proof', () => {
-    const applied = EASY_FIT_ACTIONS.filter((action) => outcomeOf(action).kind === 'applied');
+    const applied = MARCA_UNO_ACTIONS.filter((action) => outcomeOf(action).kind === 'applied');
     for (const action of applied) {
       expect(action.receipt?.success).toBe(true);
       expect((action.receipt?.verification as { state?: string } | undefined)?.state).toBe(
@@ -117,8 +117,8 @@ describe('a write is applied only when its own row proves it', () => {
 describe('the rows the Overnight log draws', () => {
   it('names the change, the actor and the outcome in the currency of its portfolio', () => {
     const [first] = overnightRowsOf(
-      actionsInWindow(EASY_FIT_ACTIONS, OVERNIGHT_NOW),
-      EASY_FIT_PORTFOLIOS,
+      actionsInWindow(MARCA_UNO_ACTIONS, OVERNIGHT_NOW),
+      MARCA_UNO_PORTFOLIOS,
       [],
     );
     expect(first).toMatchObject({
@@ -140,8 +140,8 @@ describe('how each portfolio runs', () => {
   it('reads mode, pause and caps from the portfolio list, for active portfolios', () => {
     const runs = portfolioRunsOf(
       [
-        ...EASY_FIT_PORTFOLIOS,
-        portfolioWith(PINK_ELEPHANT_PORTFOLIOS[0] as never, { status: 'archived' }),
+        ...MARCA_UNO_PORTFOLIOS,
+        portfolioWith(MARCA_ROSA_PORTFOLIOS[0] as never, { status: 'archived' }),
       ],
       [],
     );
@@ -168,21 +168,21 @@ describe('how each portfolio runs', () => {
   });
 
   it('says when every write is off, and when autopilot is paused', () => {
-    const [pink] = portfolioRunsOf(PINK_ELEPHANT_PORTFOLIOS, []);
+    const [pink] = portfolioRunsOf(MARCA_ROSA_PORTFOLIOS, []);
     expect(pink?.writesOff).toBe(true);
     const [paused] = portfolioRunsOf(
-      [portfolioWith(EASY_FIT_PORTFOLIOS[1] as never, { autopilot_paused: true })],
+      [portfolioWith(MARCA_UNO_PORTFOLIOS[1] as never, { autopilot_paused: true })],
       [],
     );
     expect(paused?.paused).toBe(true);
   });
 
   it('acts only where a portfolio is active, not observing, and may write', () => {
-    expect(hasActingPortfolio(EASY_FIT_PORTFOLIOS)).toBe(true);
-    expect(hasActingPortfolio(PINK_ELEPHANT_PORTFOLIOS)).toBe(false);
+    expect(hasActingPortfolio(MARCA_UNO_PORTFOLIOS)).toBe(true);
+    expect(hasActingPortfolio(MARCA_ROSA_PORTFOLIOS)).toBe(false);
     expect(
       hasActingPortfolio(
-        EASY_FIT_PORTFOLIOS.map((portfolio) => portfolioWith(portfolio, { apply_mode: 'observe' })),
+        MARCA_UNO_PORTFOLIOS.map((portfolio) => portfolioWith(portfolio, { apply_mode: 'observe' })),
       ),
     ).toBe(false);
   });

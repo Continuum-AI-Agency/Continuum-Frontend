@@ -9,7 +9,7 @@
 // list is the Backend's (SCOUT_HTTP_PATHS.overnight): it never ages off while the visit lasts.
 
 import { formatFigureValue, type ScoutFinding } from '@continuum/contracts';
-import { ArrowRight, Eye } from 'lucide-react';
+import { ArrowRight, Eye } from '@/components/icons';
 import { askAboutModule } from '@/components/live/ask/selection';
 import { openInbox } from '@/components/live/organic/api';
 import { cn } from '@/lib/utils';

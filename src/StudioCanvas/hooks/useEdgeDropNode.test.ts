@@ -1,84 +1,80 @@
 import { describe, expect, it } from 'bun:test';
-import { getTargetHandleForNodeType } from '../utils/handleResolution';
 import { isValidConnection } from '../utils/isValidConnection';
-import {
-  buildBurnInOverlay,
-  determineBestNodeType,
-  SOURCE_DROP_CANDIDATES,
-} from './useEdgeDropNode';
+import { buildBurnInOverlay, wireEdgeFor } from './useEdgeDropNode';
 
-describe('determineBestNodeType', () => {
-  describe('dragging from a target (input) handle to empty canvas', () => {
-    it('creates a text source for every text-typed input handle', () => {
-      for (const sourceHandle of ['prompt', 'prompt-in', 'negative']) {
-        expect(
-          determineBestNodeType({
-            sourceHandle,
-            sourceNode: undefined,
-            targetPosition: { x: 0, y: 0 },
-            handleType: 'target',
-          }),
-        ).toBe('string');
-      }
-    });
+import { createNodeConfig } from '../utils/createNodeConfig';
 
-    it('creates an image source for image-typed input handles', () => {
-      for (const sourceHandle of [
-        'image',
-        'ref-image',
-        'ref-images',
-        'first-frame',
-        'last-frame',
-      ]) {
-        expect(
-          determineBestNodeType({
-            sourceHandle,
-            sourceNode: undefined,
-            targetPosition: { x: 0, y: 0 },
-            handleType: 'target',
-          }),
-        ).toBe('image');
-      }
-    });
-
-    it('creates a video source for video-typed input handles', () => {
-      for (const sourceHandle of ['video', 'ref-video']) {
-        expect(
-          determineBestNodeType({
-            sourceHandle,
-            sourceNode: undefined,
-            targetPosition: { x: 0, y: 0 },
-            handleType: 'target',
-          }),
-        ).toBe('video');
-      }
-    });
-  });
+const placed = (id: string, type: Parameters<typeof createNodeConfig>[0]) => ({
+  id,
+  type,
+  data: createNodeConfig(type).data,
 });
 
-describe('SOURCE_DROP_CANDIDATES', () => {
-  it('offers exactly one auto-create candidate for audio and document outputs', () => {
-    expect(SOURCE_DROP_CANDIDATES.audio).toEqual([{ nodeType: 'string', label: 'Text Block' }]);
-    expect(SOURCE_DROP_CANDIDATES.document).toEqual([{ nodeType: 'string', label: 'Text Block' }]);
+describe('wireEdgeFor — the edge a wire dropped on empty canvas becomes', () => {
+  const image = placed('img-1', 'image');
+  const gen = placed('gen-1', 'nanoGen');
+
+  it('wires an output into a new node that accepts it', () => {
+    const consumer = placed('new-1', 'nanoGen');
+    const edge = wireEdgeFor(
+      { nodeId: image.id, handleId: 'image', handleType: 'source' },
+      consumer,
+      [image],
+      [],
+    );
+    expect(edge?.source).toBe('img-1');
+    expect(edge?.target).toBe('new-1');
+    expect(edge?.targetHandle).toBeTruthy();
+    expect((edge?.data as { dataType?: string }).dataType).toBe('image');
   });
 
-  it('offers multiple picker candidates for text, image, and video outputs', () => {
-    for (const dataType of ['text', 'image', 'video'] as const) {
-      expect(SOURCE_DROP_CANDIDATES[dataType].length).toBeGreaterThanOrEqual(2);
-    }
+  it('refuses a new node with no input that takes the output', () => {
+    expect(
+      wireEdgeFor(
+        { nodeId: image.id, handleId: 'image', handleType: 'source' },
+        placed('new-1', 'note'),
+        [image],
+        [],
+      ),
+    ).toBeNull();
   });
 
-  it('every candidate can actually receive the output data type it is offered for', () => {
-    // Regression guard for the bug this table replaced: dragging an image
-    // output used to auto-create a leaf 'image' node, which has zero target
-    // handles, so the "auto-created" edge could never attach. Any candidate
-    // whose resolved target handle is undefined would silently repeat that.
-    for (const [dataType, candidates] of Object.entries(SOURCE_DROP_CANDIDATES)) {
-      for (const candidate of candidates) {
-        const handle = getTargetHandleForNodeType(candidate.nodeType, dataType);
-        expect(handle).toBeDefined();
-      }
-    }
+  it('feeds an input from a new node whose output fits it', () => {
+    const edge = wireEdgeFor(
+      { nodeId: gen.id, handleId: 'prompt', handleType: 'target' },
+      placed('new-1', 'string'),
+      [gen],
+      [],
+    );
+    expect(edge?.source).toBe('new-1');
+    expect(edge?.target).toBe('gen-1');
+    expect(edge?.targetHandle).toBe('prompt');
+  });
+
+  it('refuses a new node whose output the input cannot take', () => {
+    expect(
+      wireEdgeFor(
+        { nodeId: gen.id, handleId: 'prompt', handleType: 'target' },
+        placed('new-1', 'image'),
+        [gen],
+        [],
+      ),
+    ).toBeNull();
+  });
+
+  it('refuses a single-slot input that is already wired', () => {
+    const text = placed('txt-1', 'string');
+    const occupied = [
+      { id: 'e-1', source: 'txt-1', sourceHandle: 'text', target: 'gen-1', targetHandle: 'prompt' },
+    ];
+    expect(
+      wireEdgeFor(
+        { nodeId: gen.id, handleId: 'prompt', handleType: 'target' },
+        placed('new-1', 'string'),
+        [gen, text],
+        occupied,
+      ),
+    ).toBeNull();
   });
 });
 

@@ -15,9 +15,9 @@ import {
   type LiveBoardCard,
   type LiveModule,
 } from '@continuum/contracts';
-import { CheckCheck, Inbox, Rocket } from 'lucide-react';
 import { useLocale } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
+import { CheckCheck, Inbox, Rocket } from '@/components/icons';
 import { ArchetypeBody } from '@/components/live/archetypes/ArchetypeBody';
 import { formatLiveDate } from '@/components/live/archetypes/format';
 import { FigureValue, ToneBadge, ToneDot } from '@/components/live/archetypes/primitives';

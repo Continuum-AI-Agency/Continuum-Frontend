@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { resolveLiveHandoff } from './live-handoff';
 
-const BRAND = '148583e0-5538-462b-8d3a-acd25b80344e';
-const OTHER = '8e5b7185-0000-4000-8000-000000000001';
+const BRAND = '00000000-0000-4000-8000-0000000c1e02';
+const OTHER = 'c1e00006-0000-4000-8000-000000000001';
 const CANVAS = '00000000-0000-4000-8000-0000000000c1';
 
 describe('resolveLiveHandoff', () => {

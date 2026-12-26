@@ -1,11 +1,11 @@
 'use client';
 
 import type { Skill } from '@continuum/contracts';
-import { Sparkles, Wand2 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { SkillConfigPreview } from '@/components/brand/GenerationConfigPreview';
+import { Sparkles, WandSparkles } from '@/components/icons';
 import {
   Command,
   CommandEmpty,
@@ -19,7 +19,7 @@ import { describeSkillForGeneration } from '@/lib/brands/generationConfigPresent
 
 // Authoring lives in Settings, not here — this popover applies skills. The same
 // deep-link backs the canvas grounding popover, so the two never drift.
-const SKILLS_SETTINGS_HREF = '/settings?section=skills';
+const SKILLS_SETTINGS_HREF = '/settings/skills';
 
 type Props = {
   skills: Skill[];
@@ -53,15 +53,21 @@ export function SkillPickerButton({
         render={
           <button
             type="button"
+            title={uiText('skills_66d0f52')}
             aria-label={uiText('apply_a_brand_skill_fa6183a')}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 @max-[26rem]/organic-composer:px-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
           >
             <Sparkles className="h-3.5 w-3.5" />
-            {uiText('skills_66d0f52')}
+            <span className="@max-[26rem]/organic-composer:sr-only">
+              {uiText('skills_66d0f52')}
+            </span>
           </button>
         }
       />
-      <PopoverContent align="start" className="w-72 p-0">
+      <PopoverContent
+        align="start"
+        className="max-h-(--available-height) w-72 max-w-(--available-width) overflow-y-auto p-0"
+      >
         <Command>
           <CommandInput placeholder={uiText('apply_a_brand_skill_e45a84a')} />
           <CommandList>
@@ -120,7 +126,7 @@ export function SkillPickerButton({
             onClick={() => setOpen(false)}
             className="inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
-            <Wand2 className="h-3 w-3" />
+            <WandSparkles className="h-3 w-3" />
             {uiText('manage_skills_f360071')}
           </Link>
         </div>

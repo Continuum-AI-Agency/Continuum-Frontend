@@ -53,7 +53,15 @@ import {
   apiRenderVariableSchema,
 } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@/components/library/__tests__/renderWithCreativeI18n';
 import { ReactFlowProvider, useStoreApi } from '@xyflow/react';
 import React from 'react';
 import { ToastProvider } from '@/components/ui/ToastProvider';
@@ -319,6 +327,14 @@ const paidTarget = (overrides: Record<string, unknown>) => ({
   previewUrl: null,
   ...overrides,
 });
+
+// The node reads the signed-in member's role on the canvas brand (only owners and admins
+// may render a final). The provider needs a session; the bench is an editor on the brand.
+mock.module('@/components/providers/ActiveBrandProvider', () => ({
+  useActiveBrandContext: () => ({
+    permissions: [{ brand_profile_id: BRAND_ID, role: 'editor' }],
+  }),
+}));
 
 mock.module('../publish/publishingApi', () => ({
   publishingApi: {
@@ -676,7 +692,8 @@ describe('ApiRenderBlock — the reserved Design Kit variable', () => {
     expect(field.parentElement?.querySelector('select')).toBeNull();
     // The picker the node draws today is a Base UI select, which is a combobox, not a <select>.
     expect(screen.queryByRole('combobox', { name: 'Watermark Position' })).toBeNull();
-    expect(screen.queryByRole('radiogroup')).toBeNull();
+    // Scoped to the field: the node's own Proof/Final choice is a radiogroup too.
+    expect(field.parentElement?.querySelector('[role="radiogroup"]')).toBeNull();
   });
 
   test('offers exactly the option set when the value set DOES cross the boundary', async () => {

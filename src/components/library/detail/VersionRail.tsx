@@ -14,21 +14,21 @@
 
 import type { MediaAsset, MediaAssetVersion } from '@continuum/contracts';
 import { LIBRARY_ACCEPT_ATTRIBUTE } from '@continuum/contracts';
+import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
+import { useEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
   Columns2,
-  FileIcon,
-  Loader2,
+  File as FileIcon,
   MessageSquare,
   Pause,
   Play,
   Plus,
   RotateCcw,
+  Spinner,
   Ungroup,
-} from 'lucide-react';
-import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+} from '@/components/icons';
 import { Pill } from '@/components/kibo-ui/pill';
 import { VideoStill } from '@/components/media/VideoStill';
 import {
@@ -537,7 +537,7 @@ export function VersionRail({
             disabled={uploading || mutating}
             onClick={() => fileInputRef.current?.click()}
           >
-            {uploading ? <Loader2 className="size-3 animate-spin" /> : <Plus className="size-3" />}
+            {uploading ? <Spinner className="size-3 animate-spin" /> : <Plus className="size-3" />}
             {asset.kind === 'file'
               ? translateUi('upload_new_version_20938652')
               : translateUi('new_version_7246e01b')}

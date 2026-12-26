@@ -5,7 +5,7 @@
 // day of the change marked. A change that got worse can be reverted where its steps allow it.
 
 import type { Execution } from '@continuum/contracts';
-import { Activity, CircleCheck, CircleX, Minus, Undo2 } from 'lucide-react';
+import { Activity, CircleCheck, CircleX, Minus, Undo2 } from '@/components/icons';
 import { useExecuteCopy, useExecuteLocale } from './copy';
 import { dayMonth, metricName, metricValue, signedPercent } from './format';
 import { type Audience, canUndo, changePercent, type Measured, measuredOf } from './model';

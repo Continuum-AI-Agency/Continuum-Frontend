@@ -17,7 +17,7 @@ async function revalidateBrandIntegrationConsumers(brandProfileId: string) {
 
   // Path-based invalidation remains until consumer pages adopt cacheTag()
   // on the read side. Once tagged, drop these revalidatePath calls.
-  revalidatePath('/settings');
+  revalidatePath('/settings', 'layout');
   revalidatePath('/dashboard');
   revalidatePath('/organic');
   revalidatePath('/scale');

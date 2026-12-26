@@ -52,15 +52,15 @@ function row(id: string, adAccountId: string, platforms?: string[]) {
 const GRANTS = [
   {
     platform: 'meta_ads',
-    account_id: 'act_easyfit',
-    name: 'Easy Fit',
+    account_id: 'act_marcauno',
+    name: 'Marca Uno',
     status: 'active',
     currency: 'MXN',
   },
   {
     platform: 'google_ads',
-    account_id: '5251780631',
-    name: 'Easy Fit G',
+    account_id: '7000001004',
+    name: 'Marca Uno G',
     status: null,
     currency: 'MXN',
   },
@@ -84,9 +84,9 @@ describe('useOptimizerPlatformPortfolios', () => {
     answers = {
       optimizer_list_portfolios: () => ({
         data: [
-          row(META_ID, 'act_easyfit', ['meta']),
-          row(GOOGLE_ID, '5251780631', ['google_ads']),
-          row(MIXED_ID, 'act_easyfit', ['meta', 'google_ads']),
+          row(META_ID, 'act_marcauno', ['meta']),
+          row(GOOGLE_ID, '7000001004', ['google_ads']),
+          row(MIXED_ID, 'act_marcauno', ['meta', 'google_ads']),
         ],
         error: null,
       }),
@@ -94,7 +94,7 @@ describe('useOptimizerPlatformPortfolios', () => {
     };
     const { result } = renderHook(
       () => ({
-        selected: useOptimizerPortfolios(BRAND, 'act_easyfit'),
+        selected: useOptimizerPortfolios(BRAND, 'act_marcauno'),
         google: useOptimizerPlatformPortfolios(BRAND, 'google_ads'),
       }),
       { wrapper: wrapper() },
@@ -111,8 +111,8 @@ describe('useOptimizerPlatformPortfolios', () => {
     answers = {
       optimizer_list_portfolios: () => ({
         data: [
-          row(META_ID, 'act_easyfit'),
-          row(GOOGLE_ID, '5251780631'),
+          row(META_ID, 'act_marcauno'),
+          row(GOOGLE_ID, '7000001004'),
           row(MIXED_ID, '9999999999'),
         ],
         error: null,

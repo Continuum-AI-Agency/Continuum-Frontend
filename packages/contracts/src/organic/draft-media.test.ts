@@ -48,6 +48,19 @@ describe('draft media contracts', () => {
     expect(frame.type).toBe('tool.approval_required');
   });
 
+  it('separates preview-only video approval from a priced render with scenes', () => {
+    const video = { ...quote.items[0], format: 'video', images: 0, needsPreview: false };
+    expect(draftMediaQuoteSchema.safeParse({ ...quote, items: [video] }).success).toBe(false);
+    expect(
+      draftMediaQuoteSchema.safeParse({ ...quote, items: [{ ...video, scenes: 3 }] }).success,
+    ).toBe(true);
+    expect(
+      draftMediaQuoteSchema.safeParse({
+        ...quote,
+        items: [{ ...video, format: 'video_preview', needsPreview: true }],
+      }).success,
+    ).toBe(true);
+  });
   it('a quote is strict: no URL or unknown field rides along', () => {
     const withUrl = { ...quote, items: [{ ...quote.items[0], imageUrl: 'https://x/y.png' }] };
     expect(draftMediaQuoteSchema.safeParse(withUrl).success).toBe(false);

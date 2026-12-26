@@ -10,9 +10,14 @@ import {
   platformExportPresetIdSchema,
   type VideoEditorOpOutput,
 } from '@continuum/contracts';
-import { Download, ExternalLink, RotateCcw, TriangleAlert } from 'lucide-react';
 import { useTranslations, useTranslations as useUiTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowDownToLine,
+  RotateCcw,
+  SquareArrowOutUpRight,
+  TriangleAlert,
+} from '@/components/icons';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Dialog,
@@ -61,7 +66,8 @@ function VariantExportRow({ row, onRetry }: { row: VariantExport; onRetry: () =>
                 download
                 className={buttonVariants({ size: 'sm', className: 'h-7 text-xs' })}
               >
-                <Download data-icon="inline-start" /> {translateUi('download_d6eafe82')} {row.label}
+                <ArrowDownToLine data-icon="inline-start" /> {translateUi('download_d6eafe82')}{' '}
+                {row.label}
               </a>
             ) : null}
             {row.assetId ? (
@@ -72,7 +78,7 @@ function VariantExportRow({ row, onRetry }: { row: VariantExport; onRetry: () =>
                 })}
                 className={buttonVariants({ size: 'sm', variant: 'outline', className: 'h-7' })}
               >
-                <ExternalLink className="size-3.5" />
+                <SquareArrowOutUpRight className="size-3.5" />
               </Link>
             ) : null}
           </>
@@ -113,12 +119,14 @@ export function ExportDialog({
   open,
   onOpenChange,
   allVariants = false,
+  onUseOutput,
 }: {
   studio: VideoStudioContext;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Opens on every variant of the brief family instead of this cut alone. */
   allVariants?: boolean;
+  onUseOutput?: (status: ExportStatus) => Promise<void>;
 }): React.ReactNode {
   const registryText = useStudioMetadata();
 
@@ -138,6 +146,8 @@ export function ExportDialog({
   const [jobId, setJobId] = useState<string | null>(null);
   const [status, setStatus] = useState<ExportStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const canvasExport = Boolean(onUseOutput);
+  const [applying, setApplying] = useState(false);
   const runOpRef = useRef(studio.runOp);
   useEffect(() => {
     runOpRef.current = studio.runOp;
@@ -151,7 +161,10 @@ export function ExportDialog({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = async () => {
       try {
-        const next = await runOpRef.current('export_status', { jobId });
+        const next = await runOpRef.current('export_status', {
+          jobId,
+          ...(canvasExport ? { canvasOutput: true } : {}),
+        });
         if (cancelled) return;
         setStatus(next);
         if (next.state === 'completed' || next.state === 'failed') return;
@@ -167,7 +180,7 @@ export function ExportDialog({
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [jobId, open]);
+  }, [jobId, open, canvasExport]);
 
   const blockers = editorRenderBlockers(studio.project);
   const warnings = exportPresetWarnings(preset, studio.project.durationSec);
@@ -328,9 +341,27 @@ export function ExportDialog({
 
         {!all && status?.state === 'completed' ? (
           <div className="flex flex-wrap items-center gap-2" data-testid="export-complete">
+            {onUseOutput && status.canvasOutput && status.assetId ? (
+              <Button
+                disabled={applying}
+                onClick={async () => {
+                  setApplying(true);
+                  setError(null);
+                  try {
+                    await onUseOutput(status);
+                  } catch (cause) {
+                    setError(errorText(cause));
+                  } finally {
+                    setApplying(false);
+                  }
+                }}
+              >
+                {translateUi('canvasEditorUseOutput')}
+              </Button>
+            ) : null}
             {status.downloadUrl ? (
               <a href={status.downloadUrl} download className={buttonVariants()}>
-                <Download data-icon="inline-start" /> {translateUi('download_mp4_4ec38a29')}
+                <ArrowDownToLine data-icon="inline-start" /> {translateUi('download_mp4_4ec38a29')}
               </a>
             ) : null}
             {status.assetId ? (
@@ -338,9 +369,8 @@ export function ExportDialog({
                 href={buildLibraryAssetHref({ assetId: status.assetId })}
                 className={buttonVariants({ variant: 'outline' })}
               >
-                <ExternalLink data-icon="inline-start" /> {translateUi(
-                  'open_in_library_c0a66bb6',
-                )}{' '}
+                <SquareArrowOutUpRight data-icon="inline-start" />{' '}
+                {translateUi('open_in_library_c0a66bb6')}{' '}
               </Link>
             ) : null}
           </div>

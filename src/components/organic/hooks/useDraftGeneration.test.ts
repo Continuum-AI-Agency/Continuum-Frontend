@@ -4,6 +4,7 @@ import * as React from 'react';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import { renderHook } from '@/i18n/__tests__/render';
+import { CreativeWorkspaceProvider, useCreativeWorkspace } from '../CreativeWorkspaceContext';
 import { useDraftGeneration } from './useDraftGeneration';
 
 // Deliberately no mock.module: it is process-wide in bun, so mocking the store or the
@@ -42,11 +43,21 @@ const draft = (over: Partial<OrganicCalendarDraft> = {}): OrganicCalendarDraft =
     ...over,
   }) as unknown as OrganicCalendarDraft;
 
+let pending = '';
+function WatchBrief() {
+  pending = useCreativeWorkspace()?.brief ?? '';
+  return null;
+}
 const wrapper = ({ children }: { children: React.ReactNode }) =>
-  React.createElement(ToastProvider, null, children);
-
-// Takes the full props object: a `= BRAND_ID` default would still apply when a test
-// passes `undefined` explicitly, quietly defeating the no-brand case.
+  React.createElement(
+    ToastProvider,
+    null,
+    React.createElement(
+      CreativeWorkspaceProvider,
+      { brandId: BRAND_ID },
+      React.createElement(React.Fragment, null, children, React.createElement(WatchBrief)),
+    ),
+  );
 const hookFor = (
   drafts: OrganicCalendarDraft[],
   props: { brandProfileId?: string } = { brandProfileId: BRAND_ID },
@@ -57,6 +68,7 @@ const hookFor = (
 
 beforeEach(() => {
   calls = [];
+  pending = '';
   respond = () => okResponse();
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     calls.push({ url: String(input), body: JSON.parse(String(init?.body ?? '{}')) });
@@ -69,14 +81,13 @@ afterEach(() => {
 });
 
 describe('handleRegenerate', () => {
-  it('rewrites copy through the ladder with the destructive regenerate flag', async () => {
+  it('prepares a revision in chat and performs no write', async () => {
     const hook = hookFor([draft()]);
 
     await act(async () => hook.handleRegenerate('fe-1'));
 
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).toContain('/api/organic/agent/drafts/be-1/generate-copy');
-    expect(calls[0].body).toEqual({ brandId: BRAND_ID, regenerate: true });
+    expect(calls).toHaveLength(0);
+    expect(pending).toContain('Suggest revised copy for draft be-1');
   });
 
   // The old batch path early-returned unless the draft carried a seedTrendId, so a
@@ -86,7 +97,8 @@ describe('handleRegenerate', () => {
 
     await act(async () => hook.handleRegenerate('fe-1'));
 
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(0);
+    expect(pending).toContain('Suggest revised copy for draft be-1');
   });
 
   it('refuses to regenerate a draft that has not been persisted yet', async () => {
@@ -111,17 +123,5 @@ describe('handleRegenerate', () => {
     await act(async () => hook.handleRegenerate('missing'));
 
     expect(calls).toHaveLength(0);
-  });
-
-  it('swallows a Backend rejection instead of throwing at the call site', async () => {
-    respond = () =>
-      new Response(JSON.stringify({ code: 'already_realized', message: 'media is realized' }), {
-        status: 409,
-      });
-    const hook = hookFor([draft()]);
-
-    await act(async () => hook.handleRegenerate('fe-1'));
-
-    expect(calls).toHaveLength(1);
   });
 });

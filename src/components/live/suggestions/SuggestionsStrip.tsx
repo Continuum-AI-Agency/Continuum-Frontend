@@ -21,10 +21,10 @@ import {
   type LiveCanvasSuggestionKind,
   type LiveCanvasSuggestionSignal,
 } from '@continuum/contracts';
-import { Sparkles } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
+import { Sparkles } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import {

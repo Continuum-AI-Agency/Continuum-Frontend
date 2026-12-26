@@ -10,12 +10,14 @@ import type {
   HeadlessBatchQuote,
   MediaCostPlan,
   MediaSearchResultsFrame,
+  OrganicAccountScope,
   OrganicPostCardData,
   OrganicTrendChartData,
   PipelineQuality,
   PipelineStage,
   PlanItem,
   ProposedPlan,
+  VideoEditorReview,
 } from '@continuum/contracts';
 import { pipelineStageEnum } from '@continuum/contracts';
 import type { AgentMentionMetadata, AgentMentionReference } from '@/lib/agent-references';
@@ -87,6 +89,7 @@ export type UiCard =
   | { type: 'plan_card'; data: UiPlanCard }
   | { type: 'bulk_plan_card'; data: BulkContentPlan }
   | { type: 'media_strip'; data: ChatMediaStripData }
+  | { type: 'video_review'; data: VideoEditorReview }
   | { type: 'skill_proposal'; data: SkillProposalCardData }
   | { type: 'aeo_snapshot'; data: UiAeoSnapshotCard }
   | { type: 'agent_delegated'; data: AgentDelegatedFrameData }
@@ -261,8 +264,12 @@ export type AgentChatInput = {
   references?: AgentMentionReference[];
   approvals?: Array<{ id: string; approved: boolean; reason?: string }>;
   weekStart?: string;
+  selectedDates?: string[];
   timezone?: string;
-  platformAccountIds?: Record<string, string>;
+  // Contexto (read for analysis) and Publicar en (the only accounts a post may go to), with
+  // the labels the agent names them by. Always sent; `postingAccountIds: {}` means none chosen,
+  // and the Backend then refuses to place or publish rather than guess a destination.
+  accountScope: OrganicAccountScope;
   // Composer attachments, already uploaded and signed. The backend folds them into the same image
   // path as @-mentioned library media. IMAGES ONLY — a document here would be dropped by
   // composerImagesToResolved, which is the bug this split exists to prevent.
@@ -273,6 +280,7 @@ export type AgentChatInput = {
   // Scopes which ephemeral (one-off) documents this turn is allowed to resolve. A
   // server-derived session key, never a model-produced value.
   documentScopeKey?: string;
+  assignmentId?: string;
   // The reader's own BCP-47 locale, so the agent answers and drafts in the language they are
   // actually working in rather than defaulting to English.
   locale?: string;

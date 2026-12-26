@@ -18,8 +18,8 @@ import {
   liveSharedScale,
   parseArchetypeData,
 } from '@continuum/contracts';
-import { ChevronDown, ChevronUp, Columns2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { ChevronDown, ChevronUp, Columns2 } from '@/components/icons';
 import { ArchetypeBody } from '@/components/live/archetypes/ArchetypeBody';
 import { formatFigureValue } from '@/components/live/archetypes/format';
 import { seriesColor } from '@/components/live/archetypes/primitives';

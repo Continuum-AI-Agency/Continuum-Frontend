@@ -137,6 +137,14 @@ export function realtimeRowLeadsView(
       return false;
   }
   if (query.createdWith.length > 0 && !query.createdWith.includes(row.source)) return false;
+  // Ads Brand Spy collects by itself are listed only when Inspiration is asked for.
+  if (
+    row.source === 'inspiration' &&
+    (row.origin_ref as { kind?: unknown } | null)?.kind === 'inspiration' &&
+    !query.createdWith.includes('inspiration')
+  ) {
+    return false;
+  }
   const kind = mediaTypeToKind(query.mediaType);
   if (kind && row.kind !== kind) return false;
   if (query.mediaType === 'carousel') return false;

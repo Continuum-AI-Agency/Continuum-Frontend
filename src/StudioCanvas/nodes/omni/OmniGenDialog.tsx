@@ -15,7 +15,6 @@
  */
 
 import type { Skill } from '@continuum/contracts';
-import { Download, Loader2, Sparkles, Video, Wand2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import {
   useCallback,
@@ -26,6 +25,7 @@ import {
   useMemo as useUiConfigMemo,
 } from 'react';
 import { SlashMenu, useSkillSlashOptions, useSlashTextarea } from '@/components/chat/slash-menu';
+import { ArrowDownToLine, Sparkles, Spinner, Video, WandSparkles } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -34,9 +34,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { NodeVideoPreview } from '../../components/NodeVideoPreview';
+import { ReferenceTextarea } from '../../components/ReferenceTextarea';
 import type { OmniGenNodeData, OmniVariation } from '../../types';
 
 const PERSIST_DEBOUNCE_MS = 150;
@@ -55,6 +55,7 @@ function useLocalResolutionsMessages() {
 }
 
 export interface OmniGenDialogProps {
+  nodeId?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 
@@ -83,6 +84,7 @@ export interface OmniGenDialogProps {
 }
 
 export function OmniGenDialog({
+  nodeId,
   open,
   onOpenChange,
   aspectRatio,
@@ -234,7 +236,7 @@ export function OmniGenDialog({
             </select>
 
             <Button variant="ghost" size="sm" onClick={onDownload} disabled={!previewSrc}>
-              <Download className="mr-1.5 h-4 w-4" /> {translateUi('download_d6eafe82')}
+              <ArrowDownToLine className="mr-1.5 h-4 w-4" /> {translateUi('download_d6eafe82')}
             </Button>
             <Button size="sm" onClick={() => onOpenChange(false)}>
               {' '}
@@ -268,7 +270,7 @@ export function OmniGenDialog({
                   >
                     {variation.status === 'pending' ? (
                       <span className="flex h-full w-full items-center justify-center">
-                        <Loader2 className="h-4 w-4 animate-spin text-brand-primary" />
+                        <Spinner className="h-4 w-4 animate-spin text-brand-primary" />
                       </span>
                     ) : variation.videoUrl ? (
                       // biome-ignore lint/a11y/useMediaCaption: silent thumbnail, no captions
@@ -309,7 +311,7 @@ export function OmniGenDialog({
             {isTurnPending ? (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-background/55 backdrop-blur-[1px]">
                 <span className="flex items-center gap-2 rounded-md bg-background/90 px-3 py-2 text-xs shadow-sm">
-                  <Loader2 className="h-4 w-4 animate-spin text-brand-primary" />
+                  <Spinner className="h-4 w-4 animate-spin text-brand-primary" />
                   {mode === 'turn'
                     ? translateUi('working_on_your_change_744fb0c4')
                     : translateUi('generating_d20a4476')}
@@ -322,10 +324,11 @@ export function OmniGenDialog({
         <div className="border-t border-border/60 p-3">
           <div className="relative">
             {slash.menuProps ? <SlashMenu {...slash.menuProps} /> : null}
-            <Textarea
+            <ReferenceTextarea
+              nodeId={mode === 'generate' ? nodeId : undefined}
               ref={slash.ref}
               value={draft}
-              onChange={(event) => setDraft(event.target.value)}
+              onValueChange={setDraft}
               onSelect={slash.onSelect}
               onBlur={slash.close}
               placeholder={
@@ -350,7 +353,7 @@ export function OmniGenDialog({
                 : translateUi('cmd_ctrl_enter_to_generate_360p_is__b37bed33')}
             </p>
             <Button size="sm" disabled={!canSubmit} onClick={submit}>
-              <Wand2 className="mr-1.5 h-4 w-4" />
+              <WandSparkles className="mr-1.5 h-4 w-4" />
               {mode === 'turn'
                 ? translateUi('send_edit_29c90d78')
                 : translateUi('generate_49e49bb4')}

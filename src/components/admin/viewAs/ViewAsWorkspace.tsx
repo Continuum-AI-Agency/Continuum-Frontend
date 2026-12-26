@@ -3,9 +3,9 @@
 // Admin "View as": pick a brand, state a reason, read its Planner week. Each load is one call to
 // admin-view-as, which writes one audit row with the reason before returning any data.
 
-import { ChevronLeft, ChevronRight, Eye, Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, Eye, Spinner } from '@/components/icons';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -152,7 +152,7 @@ export function ViewAsWorkspace({ client }: { client?: EdgeInvoker }) {
             required
           />
           <Button type="button" disabled={!canLoad} onClick={() => void load(null)}>
-            {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+            {loading ? <Spinner className="size-4 animate-spin" aria-hidden /> : null}
             {loading ? t('viewAs.loading') : t('viewAs.load')}
           </Button>
         </div>

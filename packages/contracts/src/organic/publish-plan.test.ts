@@ -48,6 +48,7 @@ const asset = (name: string, overrides: Partial<PublishPlanAsset> = {}): Publish
     kind,
     slideIndex: null,
     assetId: `asset-${name}`,
+    assetVersionId: null,
     bucket: 'brand-media',
     storagePath: `brand-1/${name}`,
     storageUrl: `https://cdn.example.com/signed/${name}`,
@@ -375,6 +376,7 @@ describe('resolvePublishPlan — hyperframe', () => {
         kind: 'video',
         source: 'hyperframe',
         assetId: null,
+        assetVersionId: null,
         bucket: 'hyperframes-mp4',
         storagePath: 'hf/reel.mp4',
         url: null,
@@ -900,7 +902,7 @@ describe('resolvePublishPlan — options', () => {
     expect(reel.options.tiktok?.privacyLevel).toBeNull();
   });
 
-  it('labels a TikTok reel AI-generated from provenance or a generated source, never on Instagram', () => {
+  it('labels a reel AI-generated from provenance or a generated source, and says where it cannot', () => {
     const attached = draft({ formats: ['reel'], publishingAssets: [video] });
     expect(plan(attached, 'tiktok', { mediaGenerated: true }).options.aiGenerated).toBe(true);
     expect(plan(attached, 'tiktok').options.aiGenerated).toBe(false);
@@ -923,7 +925,10 @@ describe('resolvePublishPlan — options', () => {
     expect(fromReel.media[0]?.source).toBe('reel');
     expect(fromReel.options.aiGenerated).toBe(true);
 
-    expect(plan(attached, 'instagram', { mediaGenerated: true }).options.aiGenerated).toBeNull();
+    expect(plan(attached, 'instagram', { mediaGenerated: true }).options.aiGenerated).toBe(true);
+    const unlabelled = plan(attached, 'linkedin', { mediaGenerated: true });
+    expect(unlabelled.options.aiGenerated).toBeNull();
+    expect(unlabelled.notices.map((notice) => notice.code)).toContain('ai_label_unavailable');
   });
 
   it('refuses a first comment on a story', () => {
@@ -1013,6 +1018,7 @@ describe('publishPlanDraftFromRow', () => {
           kind: 'image',
           slideIndex: 0,
           assetId: 'asset-1',
+          assetVersionId: null,
           bucket: 'brand-media',
           storagePath: 'brand-1/one.png',
           storageUrl: 'https://cdn.example.com/signed/one.png',
@@ -1025,6 +1031,7 @@ describe('publishPlanDraftFromRow', () => {
           kind: 'video',
           slideIndex: null,
           assetId: null,
+          assetVersionId: null,
           bucket: null,
           storagePath: 'brand-1/two.mp4',
           storageUrl: 'https://cdn.example.com/signed/two.mp4',
@@ -1155,6 +1162,80 @@ describe('publishPlanSchema', () => {
     for (const p of plans) {
       expect(publishPlanSchema.safeParse(p).success).toBe(true);
     }
+  });
+});
+
+describe('a pinned Library version', () => {
+  const V1 = '0b6f9a51-1c1e-4d8e-9a77-5f1f8f0d0a01';
+  const ASSET = '6c2f5b1e-7d41-4c55-8e4e-8f3c1f2a9b10';
+  const placedRow = (publishingAsset: Record<string, unknown>) => ({
+    id: 'placed',
+    content_json: {
+      format: 'POST',
+      copy: { caption: 'Version one, as approved' },
+      publishingAssets: [publishingAsset],
+    },
+    slot_data: { format: 'POST' },
+  });
+
+  it('sends the placed v1 object and carries its version id, caption untouched', () => {
+    const placed = plan(
+      publishPlanDraftFromRow(
+        placedRow({
+          role: 'primary',
+          kind: 'image',
+          assetId: ASSET,
+          assetVersionId: V1,
+          bucket: 'media-library',
+          storagePath: `brand-1/${ASSET}/v1.png`,
+          storageUrl: null,
+          mimeType: 'image/png',
+        }),
+      ),
+    );
+    expect(placed.media).toHaveLength(1);
+    expect(placed.media[0]).toMatchObject({
+      source: 'publishing_asset',
+      assetId: ASSET,
+      assetVersionId: V1,
+      bucket: 'media-library',
+      storagePath: `brand-1/${ASSET}/v1.png`,
+    });
+    expect(placed.caption.text).toBe('Version one, as approved');
+  });
+
+  it('reads a legacy item that never pinned a version as unpinned (null), never a guess', () => {
+    const legacy = plan(
+      publishPlanDraftFromRow(
+        placedRow({
+          role: 'primary',
+          kind: 'image',
+          assetId: ASSET,
+          bucket: 'media-library',
+          storagePath: `brand-1/${ASSET}/v1.png`,
+        }),
+      ),
+    );
+    expect(legacy.media[0]?.assetVersionId).toBeNull();
+  });
+
+  it('gives media with no source a null version', () => {
+    const generated = plan(
+      draft({
+        formats: ['post'],
+        mediaSuggestion: ms({ url: 'brand-1/generated.png', bucket: 'gen', mimeType: 'image/png' }),
+      }),
+    );
+    expect(generated.media[0]?.assetVersionId).toBeNull();
+  });
+
+  it('parses a plan serialized before the field existed, as unpinned', () => {
+    const current = plan(
+      draft({ formats: ['post'], publishingAssets: [asset('one.png', { assetVersionId: V1 })] }),
+    );
+    const { assetVersionId: _dropped, ...older } = current.media[0] as Record<string, unknown>;
+    const parsed = publishPlanSchema.parse({ ...current, media: [older] });
+    expect(parsed.media[0]?.assetVersionId).toBeNull();
   });
 });
 

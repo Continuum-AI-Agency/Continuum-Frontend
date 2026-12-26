@@ -63,7 +63,7 @@ describe('toSidebarBilling', () => {
   test('a fresh Organic Plus period: 1,000 credits, deep link to the credit-pack section', () => {
     expect(live(organicPlus())).toEqual({
       kind: 'metered',
-      href: '/settings?section=billing#credits',
+      href: '/settings/billing#credits',
       planLabel: 'Organic Plus',
       remainingCredits: 1000,
       includedRemainingCredits: 1000,
@@ -167,7 +167,7 @@ describe('toSidebarBilling', () => {
           products: ['organic_agent', 'paid_media', 'studio'],
         }),
       ),
-    ).toEqual({ kind: 'managed', href: '/settings?section=billing' });
+    ).toEqual({ kind: 'managed', href: '/settings/billing' });
   });
 
   test('an internal brand reads as Contract (even on the grandfathered plan) and is managed', () => {
@@ -180,7 +180,7 @@ describe('toSidebarBilling', () => {
           creditBalance: { totalCredits: 2000, purchasedCredits: 2000, rolloverCredits: 0 },
         }),
       ),
-    ).toEqual({ kind: 'managed', href: '/settings?section=billing' });
+    ).toEqual({ kind: 'managed', href: '/settings/billing' });
   });
 
   test('a grandfathered brand (products, no plan) is metered: its purchased + rollover credits', () => {
@@ -194,7 +194,7 @@ describe('toSidebarBilling', () => {
       ),
     ).toEqual({
       kind: 'metered',
-      href: '/settings?section=billing#credits',
+      href: '/settings/billing#credits',
       planLabel: 'Canvas credits',
       remainingCredits: 22_000,
       includedRemainingCredits: 0,
@@ -209,9 +209,12 @@ describe('toSidebarBilling', () => {
   });
 
   test('a grandfathered brand at 0 credits is exhausted (no auto-billing without a plan)', () => {
-    expect(
-      live(entitlements({ planCode: 'grandfathered', products: ['studio'] })),
-    ).toMatchObject({ kind: 'metered', remainingCredits: 0, low: true, exhausted: true });
+    expect(live(entitlements({ planCode: 'grandfathered', products: ['studio'] }))).toMatchObject({
+      kind: 'metered',
+      remainingCredits: 0,
+      low: true,
+      exhausted: true,
+    });
   });
 
   test('an admin grant that outlived a cancelled subscription is metered, not managed', () => {
@@ -227,13 +230,13 @@ describe('toSidebarBilling', () => {
     });
     expect(live(entitlements({ status: 'past_due' }))).toEqual({
       kind: 'no_plan',
-      href: '/settings?section=billing',
+      href: '/settings/billing',
       paymentFailed: true,
     });
     expect(live(organicPlus())).not.toHaveProperty('paymentFailed');
   });
 
   test('no products and no plan reads "No plan" and links to Billing', () => {
-    expect(live(entitlements({}))).toEqual({ kind: 'no_plan', href: '/settings?section=billing' });
+    expect(live(entitlements({}))).toEqual({ kind: 'no_plan', href: '/settings/billing' });
   });
 });

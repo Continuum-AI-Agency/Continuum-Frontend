@@ -5,8 +5,8 @@ import { redirect } from 'next/navigation';
 import { getClaimsIdentity } from '@/lib/auth/claims';
 import { isValidTimezone } from '@/lib/automations/schedule';
 import { AD_NAMING_SCHEMAS_TABLE } from '@/lib/brands/adNaming';
-import { normalizeBrandDocumentStoragePath } from '@/lib/brands/document-download';
 import { isContentLanguage } from '@/lib/brands/contentLanguages';
+import { normalizeBrandDocumentStoragePath } from '@/lib/brands/document-download';
 import { tags } from '@/lib/cache/tags';
 import type { BrandRole } from '@/lib/onboarding/state';
 import { getPostHogClient } from '@/lib/posthog-server';
@@ -94,7 +94,7 @@ async function writeBrandSetting(
   }
   // RLS lets only owners and admins update: anyone else matches no row and changed nothing.
   if (!data) return { ok: false, reason: 'not_allowed' };
-  revalidatePath('/settings', 'page');
+  revalidatePath('/settings', 'layout');
   return { ok: true };
 }
 
@@ -168,7 +168,7 @@ export async function updatePulseOptInAction(brandId: string, optIn: boolean): P
     .eq('id', brandId);
 
   if (error) throw new Error(error.message);
-  revalidatePath('/settings');
+  revalidatePath('/settings', 'layout');
 }
 
 // Tag/untag an existing member as a Pulse recipient. permissions is self-only
@@ -231,7 +231,7 @@ export async function setPulseRecipientAction(
     const message = await getFunctionsInvokeErrorMessage(error);
     throw new Error(message ?? error.message ?? 'Unable to update recipient');
   }
-  revalidatePath('/settings');
+  revalidatePath('/settings', 'layout');
 }
 
 // `forceResend` blanks the Resend idempotency key on the edge side, so it must
@@ -381,7 +381,7 @@ export async function updateBrandAdNamingSchemaAction(input: {
         is_active: true,
       } as never);
     if (insertError) throw new Error(insertError.message);
-    revalidatePath('/settings');
+    revalidatePath('/settings', 'layout');
     return;
   }
 
@@ -405,7 +405,7 @@ export async function updateBrandAdNamingSchemaAction(input: {
     .eq('id', row.id);
   if (updateError) throw new Error(updateError.message);
 
-  revalidatePath('/settings');
+  revalidatePath('/settings', 'layout');
 }
 
 export async function createSignedDocumentUrlAction(storagePath: string): Promise<string> {
@@ -456,6 +456,6 @@ export async function regenerateBrandGuidelineAction(
     throw new Error(message ?? 'Failed to regenerate brand guideline');
   }
   updateTag(tags.brandGuidelines(brandId));
-  revalidatePath('/settings', 'page');
+  revalidatePath('/settings', 'layout');
   return data ?? {};
 }

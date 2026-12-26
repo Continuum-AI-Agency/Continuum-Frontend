@@ -16,7 +16,6 @@
 // own pair. A chart with negative values has no such zero and offers no handle.
 
 import type { LiveLocalized, LiveThresholdMark, TimeseriesData } from '@continuum/contracts';
-import { GripHorizontal } from 'lucide-react';
 import {
   type KeyboardEvent,
   type PointerEvent,
@@ -27,6 +26,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { GripHorizontal } from '@/components/icons';
 import { useRefreshLiveModule } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
 import { useArchetypeLocale } from '../archetypes/copy';

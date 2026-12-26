@@ -1,7 +1,7 @@
-import { ArrowLeftRight } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { ArrowLeftRight } from '@/components/icons';
 import { CopyBrandIdButton } from './CopyBrandIdButton';
 
 type BrandIdentityHeaderProps = {
@@ -41,7 +41,7 @@ export function BrandIdentityHeader({ brandId, name, logoUrl }: BrandIdentityHea
         </div>
       </div>
       <Link
-        href="/settings?section=brands"
+        href="/settings/brands"
         className="hit-area inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
       >
         <ArrowLeftRight className="h-3 w-3" aria-hidden />

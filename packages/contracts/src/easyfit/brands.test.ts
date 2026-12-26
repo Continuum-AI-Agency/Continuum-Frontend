@@ -6,27 +6,30 @@ import {
   isEasyfitBrand,
 } from './brands';
 
-const EASY_FIT_2026 = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
-const EASYFIT_VIVO47_AGENCY = '148583e0-5538-462b-8d3a-acd25b80344e';
+// The real ids stay in brands.ts until the gate moves to data the Backend serves; the test
+// reads them from there so this public file never repeats them.
+const MARCA_UNO_2026 = EASYFIT_DATASET_BRAND_ID;
+const MARCAUNO_AGENCIADEMO_AGENCY = [...EASYFIT_BRAND_IDS].find((id) => id !== EASYFIT_DATASET_BRAND_ID) ?? '';
 
-describe('the Easy Fit dataset owner', () => {
-  test('both Easy Fit brands read the one dataset stored under Easy Fit 2026', () => {
-    expect(EASYFIT_DATASET_BRAND_ID).toBe(EASY_FIT_2026);
-    expect(easyfitDatasetBrandFor(EASY_FIT_2026)).toBe(EASY_FIT_2026);
-    expect(easyfitDatasetBrandFor(EASYFIT_VIVO47_AGENCY)).toBe(EASY_FIT_2026);
-    expect([...EASYFIT_BRAND_IDS].sort()).toEqual([EASYFIT_VIVO47_AGENCY, EASY_FIT_2026].sort());
+describe('the Marca Uno dataset owner', () => {
+  test('both Marca Uno brands read the one dataset stored under Marca Uno 2026', () => {
+    expect(EASYFIT_BRAND_IDS).toHaveLength(2);
+    expect(MARCAUNO_AGENCIADEMO_AGENCY).toMatch(/^[0-9a-f-]{36}$/);
+    expect(easyfitDatasetBrandFor(MARCA_UNO_2026)).toBe(MARCA_UNO_2026);
+    expect(easyfitDatasetBrandFor(MARCAUNO_AGENCIADEMO_AGENCY)).toBe(MARCA_UNO_2026);
+    expect([...EASYFIT_BRAND_IDS].sort()).toEqual([MARCAUNO_AGENCIADEMO_AGENCY, MARCA_UNO_2026].sort());
   });
 
-  test('any other brand has no Easy Fit dataset', () => {
+  test('any other brand has no Marca Uno dataset', () => {
     expect(easyfitDatasetBrandFor('11111111-1111-4111-8111-111111111111')).toBeNull();
     expect(easyfitDatasetBrandFor('')).toBeNull();
     expect(easyfitDatasetBrandFor(null)).toBeNull();
     expect(easyfitDatasetBrandFor(undefined)).toBeNull();
   });
 
-  test('isEasyfitBrand offers the Dashboard on exactly the two Easy Fit brands', () => {
-    expect(isEasyfitBrand(EASY_FIT_2026)).toBe(true);
-    expect(isEasyfitBrand(EASYFIT_VIVO47_AGENCY)).toBe(true);
+  test('isEasyfitBrand offers the Dashboard on exactly the two Marca Uno brands', () => {
+    expect(isEasyfitBrand(MARCA_UNO_2026)).toBe(true);
+    expect(isEasyfitBrand(MARCAUNO_AGENCIADEMO_AGENCY)).toBe(true);
     expect(isEasyfitBrand('brand-1')).toBe(false);
     expect(isEasyfitBrand(null)).toBe(false);
   });

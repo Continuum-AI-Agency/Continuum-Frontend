@@ -14,9 +14,13 @@ describe('whyChip', () => {
         'Claude leyó paid_manage · hierarchy en este turno: ¿La estructura de la cuenta ayuda o estorba? — 4 campañas',
       ),
     ).toBe('Por tu conversación con Claude');
+    // The Organic agent is Jaina now: a reason stored under its name reads as hers.
     expect(
       whyChip('The Organic agent read analytics_query · account this turn: How is it going?'),
-    ).toBe('From your conversation with the Organic agent');
+    ).toBe('From your conversation with Jaina');
+    expect(whyChip('El agente orgánico leyó analytics_query en este turno: ¿Qué publico?')).toBe(
+      'Por tu conversación con Jaina',
+    );
   });
 
   it('leaves a reason someone wrote by hand as it is', () => {

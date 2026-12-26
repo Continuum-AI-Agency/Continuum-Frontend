@@ -77,7 +77,7 @@ describe('describeNotification', () => {
     expect(describeNotification(row)).toEqual({
       title: 'Pre-Payment claimed for Acme',
       detail: 'The plan you paid for as buyer@example.com is now active on this brand.',
-      href: '/settings?section=billing',
+      href: '/settings/billing',
     });
   });
 

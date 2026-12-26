@@ -5,8 +5,8 @@
 // link is (a public post, a reel, anything else) is decided by the Backend's read. The paste field is
 // the keyboard path to the same gesture. The same dialog takes a Library item (`openLibraryItem`).
 
-import { Link2 } from 'lucide-react';
 import { type DragEvent, type FormEvent, useId, useState } from 'react';
+import { Link2 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';

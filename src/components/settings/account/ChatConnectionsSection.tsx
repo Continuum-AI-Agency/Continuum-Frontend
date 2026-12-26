@@ -1,6 +1,9 @@
 'use client';
 
+import { useFormatter, useTranslations } from 'next-intl';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  type IconComponent,
   MessageSquareText,
   Radio,
   RefreshCw,
@@ -8,10 +11,7 @@ import {
   TriangleAlert,
   Unplug,
   Users,
-} from 'lucide-react';
-
-import { useFormatter, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+} from '@/components/icons';
 import { Pill, PillIndicator } from '@/components/kibo-ui/pill';
 import { AddToSlackButton } from '@/components/slack/AddToSlackButton';
 import {
@@ -51,7 +51,7 @@ const PLATFORM_LABEL: Record<ChatPlatform, string> = {
 const PLATFORM_ICON = {
   slack: MessageSquareText,
   teams: Users,
-} satisfies Record<ChatPlatform, typeof MessageSquareText>;
+} satisfies Record<ChatPlatform, IconComponent>;
 
 type ChatConnectionsSectionProps = {
   brandId: string;

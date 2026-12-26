@@ -14,6 +14,8 @@ export type BrandDocumentRow = {
   id: string;
   brand_id: string;
   name: string;
+  /** The label a person gave it; `name` stays the stored file's name. */
+  display_name?: string | null;
   status: string | null;
   error_message: string | null;
   type: string | null;
@@ -27,6 +29,25 @@ export type BrandDocumentRow = {
   expires_at?: string | null;
   archived_at?: string | null;
 };
+
+/**
+ * PostgREST answers a refused or missed write in the result, never by throwing. Unread, a rename
+ * that failed was still written to onboarding state and looked saved until the next load.
+ * With `documentId`, a write that reached no row (gone, or not this caller's) fails too.
+ */
+export function requireDocumentWrite(
+  result: { error: { message: string } | null; data?: ReadonlyArray<unknown> | null },
+  documentId?: string,
+): void {
+  if (result.error) {
+    throw new Error(`Could not save the document: ${result.error.message}`, {
+      cause: result.error,
+    });
+  }
+  if (documentId && !result.data?.length) {
+    throw new Error(`Document ${documentId} was not found for this brand`);
+  }
+}
 
 function normalizeDocumentStatus(status: string | null): OnboardingDocument['status'] {
   if (status === 'ready' || status === 'error') {
@@ -49,6 +70,7 @@ function documentsEqual(a: OnboardingDocument, b: OnboardingDocument): boolean {
   return (
     a.id === b.id &&
     a.name === b.name &&
+    (a.displayName ?? null) === (b.displayName ?? null) &&
     a.source === b.source &&
     a.createdAt === b.createdAt &&
     a.status === b.status &&
@@ -71,10 +93,13 @@ export function mergeDocumentFromRow(
   const createdAt =
     existing?.createdAt ?? row.created_at ?? row.updated_at ?? new Date().toISOString();
 
+  const label = row.display_name?.trim();
   const merged: OnboardingDocument = {
     id: row.id,
-    name:
-      typeof row.name === 'string' && row.name.trim().length > 0
+    ...(label ? { displayName: label } : {}),
+    name: label
+      ? label
+      : typeof row.name === 'string' && row.name.trim().length > 0
         ? row.name
         : (existing?.name ?? 'Document'),
     source: normalizeDocumentSource(row.source, sourceFallback),

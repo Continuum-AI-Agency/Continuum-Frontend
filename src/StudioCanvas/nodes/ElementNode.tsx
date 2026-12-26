@@ -10,14 +10,12 @@
 
 import { ELEMENT_IMAGE_OUTPUT_HANDLE, ELEMENT_VIDEO_OUTPUT_HANDLE } from '@continuum/contracts';
 import {
-  Handle,
   type NodeProps,
   NodeResizer,
   Position,
   type Node as ReactFlowNode,
-  useEdges,
+  useNodeConnections,
 } from '@xyflow/react';
-import { AlertTriangle, Copy, Layers, Plus, Trash2, Unlink } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import React from 'react';
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
@@ -26,6 +24,7 @@ import {
   elementCategoryLabel,
   elementUseIntentLabel,
 } from '@/components/ai-studio/elements/elementPresentation';
+import { Copy, Layers2, Plus, Trash2, TriangleAlert, Unlink } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -66,8 +65,11 @@ import {
 } from '@/lib/ai-studio/elements';
 import { cn } from '@/lib/utils';
 import { useNodeSelection } from '../contexts/PresenceContext';
+import { useNodeHasEdges } from '../stores/studioSelectors';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { ElementNodeData } from '../types';
+import { PortHandle } from './PortHandle';
+import { PipelinePortSubmenu } from './pipeline/PipelinePortMenu';
 
 export type { ElementNodeData } from '../types';
 
@@ -77,11 +79,10 @@ export function ElementNode({ id, data, selected }: NodeProps<ReactFlowNode<Elem
   const duplicateNode = useStudioStore((state) => state.duplicateNode);
   const deleteNode = useStudioStore((state) => state.deleteNode);
   const detachNodeConnections = useStudioStore((state) => state.detachNodeConnections);
-  const getConnectedEdges = useStudioStore((state) => state.getConnectedEdges);
+  const hasEdges = useNodeHasEdges(id);
   const updateNodeData = useStudioStore((state) => state.updateNodeData);
   const triggerSave = useStudioStore((state) => state.triggerSave);
   const brandId = useStudioStore((state) => state.brandId);
-  const edges = useEdges();
   const { isSelectedByOther, selectingUser } = useNodeSelection(id);
 
   const { elements, isLoading } = useElements(brandId);
@@ -90,8 +91,10 @@ export function ElementNode({ id, data, selected }: NodeProps<ReactFlowNode<Elem
     : undefined;
 
   const emission = elementNodeEmission(element);
-  const intent =
-    data.useIntent ?? (element ? defaultElementUseIntent(element.category) : 'subject');
+  // The live Element once loaded, else what binding stamped: a stamped category must pick the
+  // same placement (and output handle) the loaded one will, or an agent's edge loses its handle.
+  const category = (element?.category ?? data.elementCategory) as ElementCategory | undefined;
+  const intent = data.useIntent ?? (category ? defaultElementUseIntent(category) : 'subject');
   const previewAssetId = element
     ? (elementDefaultReferenceAssetId(element) ?? element.members[0]?.assetId)
     : undefined;
@@ -127,14 +130,15 @@ export function ElementNode({ id, data, selected }: NodeProps<ReactFlowNode<Elem
     triggerSave();
   };
   const name = element?.name ?? data.elementName ?? translateUi('element_4e5b548d');
-  const category = (element?.category ?? data.elementCategory) as ElementCategory | undefined;
   const categoryLabel = category ? elementCategoryLabel(category, translateUi) : undefined;
 
   const outputHandle =
     intent === 'motion' ? ELEMENT_VIDEO_OUTPUT_HANDLE : ELEMENT_IMAGE_OUTPUT_HANDLE;
-  const outputConnections = edges.filter(
-    (edge) => edge.source === id && edge.sourceHandle === outputHandle,
-  ).length;
+  const outputConnections = useNodeConnections({
+    id,
+    handleType: 'source',
+    handleId: outputHandle,
+  }).length;
 
   return (
     <TooltipProvider>
@@ -172,7 +176,7 @@ export function ElementNode({ id, data, selected }: NodeProps<ReactFlowNode<Elem
                     <Empty>
                       <EmptyHeader>
                         <EmptyMedia variant="icon">
-                          <AlertTriangle />
+                          <TriangleAlert />
                         </EmptyMedia>
                         <EmptyTitle>{translateUi('element_unavailable_bb8afce0')}</EmptyTitle>
                         <EmptyDescription>
@@ -203,7 +207,7 @@ export function ElementNode({ id, data, selected }: NodeProps<ReactFlowNode<Elem
                     <Empty>
                       <EmptyHeader>
                         <EmptyMedia variant="icon">
-                          <Layers />
+                          <Layers2 />
                         </EmptyMedia>
                         <EmptyTitle>
                           {intent === 'motion' ? translateUi('no_motion_clip_f5d31d15') : name}
@@ -308,7 +312,7 @@ export function ElementNode({ id, data, selected }: NodeProps<ReactFlowNode<Elem
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <Handle
+                    <PortHandle
                       type="source"
                       position={Position.Right}
                       id={outputHandle}
@@ -316,7 +320,7 @@ export function ElementNode({ id, data, selected }: NodeProps<ReactFlowNode<Elem
                         ['--edge-color' as keyof React.CSSProperties]:
                           intent === 'motion' ? 'var(--edge-video)' : 'var(--edge-image)',
                       }}
-                      className="studio-handle !w-4 !h-4 !border-2 shadow-sm !-right-2 transition-transform hover:scale-125 top-1/2"
+                      className="!w-4 !h-4 !border-2 shadow-sm !-right-2 transition-transform hover:scale-125 top-1/2"
                     />
                   }
                 />
@@ -340,10 +344,7 @@ export function ElementNode({ id, data, selected }: NodeProps<ReactFlowNode<Elem
             <Copy className="mr-2 h-4 w-4" /> {translateUi('duplicate_02cdaabf')}{' '}
             <ContextMenuShortcut>⌘D</ContextMenuShortcut>
           </ContextMenuItem>
-          <ContextMenuItem
-            disabled={getConnectedEdges(id).length === 0}
-            onClick={() => detachNodeConnections(id)}
-          >
+          <ContextMenuItem disabled={!hasEdges} onClick={() => detachNodeConnections(id)}>
             <Unlink className="mr-2 h-4 w-4" /> {translateUi('detach_connections_ea1e2b08')}
           </ContextMenuItem>
           <ContextMenuItem
@@ -353,6 +354,7 @@ export function ElementNode({ id, data, selected }: NodeProps<ReactFlowNode<Elem
             <Trash2 className="mr-2 h-4 w-4" /> {translateUi('delete_e2d0a549')}{' '}
             <ContextMenuShortcut>⌫</ContextMenuShortcut>
           </ContextMenuItem>
+          <PipelinePortSubmenu nodeId={id} />
         </ContextMenuContent>
       </ContextMenu>
     </TooltipProvider>
@@ -415,7 +417,7 @@ function ElementNodeSetup({
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <Layers />
+              <Layers2 />
             </EmptyMedia>
             <EmptyTitle>{translateUi('no_elements_yet_d2dff1dd')}</EmptyTitle>
             <EmptyDescription>{translateUi('elementOnboarding')}</EmptyDescription>

@@ -228,7 +228,7 @@ describe('optimizer React Query reads', () => {
 });
 
 /** The optimizer surface's critical path on a fake clock. The RPC answers in 200 ms — the
- *  measured production latency of optimizer_list_portfolios for Vivo 47 — and the tab mounts
+ *  measured production latency of optimizer_list_portfolios for Agencia Demo — and the tab mounts
  *  the way it does on the Scale page: after the page shell's brand-wide read has landed. */
 describe('portfolio read critical path (fake timers)', () => {
   const RPC_MS = 200;

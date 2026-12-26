@@ -11,7 +11,7 @@ import {
   liveActionChangesOf,
   liveActionRevertabilityOf,
 } from '@continuum/contracts';
-import { MessagesSquareIcon, Undo2Icon } from 'lucide-react';
+import { MessagesSquare, Undo2 } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
@@ -117,7 +117,7 @@ export function ReceiptCard({
               onClick={() => onOpenSession(action.sessionRef as LiveSessionRef)}
               data-testid="inbox-receipt-session"
             >
-              <MessagesSquareIcon className="size-3.5" />
+              <MessagesSquare className="size-3.5" />
               {copy.openSession}
             </Button>
           ) : null}
@@ -129,7 +129,7 @@ export function ReceiptCard({
               disabled={reverting}
               data-testid="inbox-receipt-revert"
             >
-              <Undo2Icon className="size-3.5" />
+              <Undo2 className="size-3.5" />
               {reverting ? copy.reverting : copy.revert}
             </Button>
           ) : action.status === 'executed' && receipt && !receipt.revertPayload ? (

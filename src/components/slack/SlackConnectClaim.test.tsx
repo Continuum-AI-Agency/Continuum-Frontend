@@ -86,7 +86,7 @@ describe('SlackConnectClaim', () => {
     const href = new URL(retry.getAttribute('href') ?? '');
     expect(href.pathname).toBe('/api/chat/slack/install/start');
     expect(href.searchParams.get('brandId')).toBeNull();
-    expect(href.searchParams.get('returnTo')).toBe('/settings?section=integrations');
+    expect(href.searchParams.get('returnTo')).toBe('/settings/integrations');
     expect(requestMock).not.toHaveBeenCalled();
   });
 
@@ -129,7 +129,7 @@ describe('SlackConnectClaim', () => {
     fireEvent.change(select, { target: { value: BRAND_A } });
     fireEvent.click(getByRole('button', { name: 'Connect workspace' }));
 
-    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/settings?section=integrations'));
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/settings/integrations'));
     expect(requestMock.mock.calls[1]?.[0]).toMatchObject({
       path: '/api/chat/slack/claim',
       method: 'POST',
@@ -148,7 +148,7 @@ describe('SlackConnectClaim', () => {
     redeemResult = redeemed('//evil.example/phish');
     const second = render(<SlackConnectClaim claim="signed.claim" error={null} />);
     fireEvent.click(await second.findByRole('button', { name: 'Connect workspace' }));
-    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/settings?section=integrations'));
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/settings/integrations'));
   });
 
   it('explains when the signed-in user is not an owner or admin of any brand', async () => {
@@ -167,7 +167,7 @@ describe('SlackConnectClaim', () => {
     fireEvent.click(await used.findByRole('button', { name: 'Connect workspace' }));
     expect((await used.findByRole('alert')).textContent).toContain('already been used');
     expect(used.getByRole('link', { name: 'Open Slack settings' }).getAttribute('href')).toBe(
-      '/settings?section=integrations',
+      '/settings/integrations',
     );
     used.unmount();
 

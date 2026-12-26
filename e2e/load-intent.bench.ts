@@ -174,9 +174,9 @@ await journey('cold_forge_ms', async (page) => {
 
 // A Settings section switch to the heaviest section (Brand Book, markdown, diagrams, maths).
 await journey('section_switch_ms', async (page) => {
-  const tab = '[role=tab]:has-text("Brand Intelligence")';
-  await open(page, '/settings', tab);
-  return clickAndTime(page, tab, 'section=brand-intelligence');
+  const tab = 'nav a[href="/settings/brand-intelligence"]';
+  await open(page, '/settings/general', tab);
+  return clickAndTime(page, tab, '/settings/brand-intelligence');
 });
 
 // AI Studio's creative library sheet, from its launcher.

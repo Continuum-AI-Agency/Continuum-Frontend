@@ -18,7 +18,16 @@ function query(table: keyof typeof reads) {
   return chain;
 }
 
+const signed: string[] = [];
 const supabase = {
+  storage: {
+    from: () => ({
+      createSignedUrl: async (path: string) => {
+        signed.push(path);
+        return { data: { signedUrl: `https://signed.test/${path}` }, error: null };
+      },
+    }),
+  },
   schema: () => ({
     from: (table: keyof typeof reads) => query(table),
     rpc: async () => reads.rpc,
@@ -36,7 +45,10 @@ mock.module('@/lib/supabase/server', () => ({
   ...realServer,
   createSupabaseServerClient: async () => supabase,
 }));
-mock.module('@/lib/auth/claims', () => ({ ...realClaims, requireClaimsIdentity: async () => USER }));
+mock.module('@/lib/auth/claims', () => ({
+  ...realClaims,
+  requireClaimsIdentity: async () => USER,
+}));
 mock.module('@/lib/brands/preferences', () => ({
   ...realPreferences,
   setActiveBrandPreference: async (id: string) => {
@@ -45,7 +57,12 @@ mock.module('@/lib/brands/preferences', () => ({
 }));
 mock.module('@/lib/billing/brandAccess.server', () => ({
   ...realBrandAccess,
-  readBrandAccess: async () => ({ billingLive: false, products: [], entitlements: null, legacyTier: 0 }),
+  readBrandAccess: async () => ({
+    billingLive: false,
+    products: [],
+    entitlements: null,
+    legacyTier: 0,
+  }),
 }));
 
 const { getActiveBrandContext } = await import('./active-brand-context');
@@ -61,6 +78,7 @@ const timeout = { message: 'canceling statement due to statement timeout', code:
 
 beforeEach(() => {
   persisted = [];
+  signed.length = 0;
   reads = {
     permissions: {
       data: [
@@ -76,6 +94,37 @@ beforeEach(() => {
 });
 
 describe('getActiveBrandContext', () => {
+  it('signs the active brand’s logo only, however many brands the person has', async () => {
+    const ids = Array.from(
+      { length: 130 },
+      (_, n) => `55555555-5555-4555-8555-${String(n).padStart(12, '0')}`,
+    );
+    const active = ids[7] as string;
+    const external = ids[8] as string;
+    reads.permissions = {
+      data: ids.map((id) => ({ brand_profile_id: id, role: 'owner' })),
+      error: null,
+    };
+    reads.brand_profiles = {
+      data: ids.map((id) => ({
+        ...brandRow(id),
+        logo_path: id === external ? 'https://brand.test/logo.png' : `${id}/logo.png`,
+      })),
+      error: null,
+    };
+    reads.rpc = { data: active, error: null };
+
+    const { brandSummaries } = await getActiveBrandContext();
+
+    expect(signed).toEqual([`${active}/logo.png`]);
+    const urls = new Map(brandSummaries.map((brand) => [brand.id, brand.logoUrl]));
+    expect(urls.get(active)).toBe(`https://signed.test/${active}/logo.png`);
+    // A scraped logo is already a public URL, so it costs nothing to show.
+    expect(urls.get(external)).toBe('https://brand.test/logo.png');
+    expect(urls.get(ids[0] as string)).toBeNull();
+    expect(brandSummaries).toHaveLength(130);
+  });
+
   it('resolves the session brand and writes no preference when the reads succeed', async () => {
     const context = await getActiveBrandContext();
 

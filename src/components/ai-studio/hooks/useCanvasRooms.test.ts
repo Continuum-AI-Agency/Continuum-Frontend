@@ -162,7 +162,7 @@ describe('useCanvasRooms', () => {
     });
   });
 
-  it('should not refuse a fourth room client-side (Trading Hearts #9)', async () => {
+  it('should not refuse a fourth room client-side (Marca Coral #9)', async () => {
     const threeRooms = [1, 2, 3].map((n) => ({ id: String(n), name: `R${n}`, kind: 'general' }));
     mockSupabase.then = (resolve: any) => resolve({ data: threeRooms, error: null });
     mockSupabase.rpc.mockImplementation(() => Promise.resolve({ data: null, error: { message: 'x' } }));

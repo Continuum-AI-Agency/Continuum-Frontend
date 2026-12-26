@@ -6,9 +6,9 @@
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { CalendarDays } from 'lucide-react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
+import { CalendarDays } from '@/components/icons';
 import { ApiError } from '@/lib/api/errors';
 import dashboardEn from '../../../../messages/dashboard/en.json';
 import dashboardEs from '../../../../messages/dashboard/es.json';

@@ -16,8 +16,8 @@ import {
   type LiveExecutionPlanFrame,
   liveExecutionPlanFrameSchema,
 } from '@continuum/contracts';
-import { Pencil, Play, SquareArrowOutUpRight } from 'lucide-react';
 import { useState } from 'react';
+import { Pencil, Play, SquareArrowOutUpRight } from '@/components/icons';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useLiveContext } from '../shell/LiveContext';
 import { useExecuteCopy } from './copy';

@@ -6,7 +6,7 @@
 // The lights are integration_health_check's statuses, nothing re-derived on the page.
 
 import type { LiveConnectionColor, LiveConnectionLight } from '@continuum/contracts';
-import { Plug } from 'lucide-react';
+import { Plug } from '@/components/icons';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Link } from '@/i18n/navigation';
@@ -15,7 +15,7 @@ import { useConnectionHealth } from './api';
 import { useSuggestCopy, useSuggestLocale } from './copy';
 
 /** Where a platform is linked and relinked. */
-export const INTEGRATIONS_HREF = '/settings?section=integrations';
+export const INTEGRATIONS_HREF = '/settings/integrations';
 
 const DOT: Record<LiveConnectionColor, string> = {
   green: 'bg-success',

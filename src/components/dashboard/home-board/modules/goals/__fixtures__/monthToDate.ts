@@ -1,9 +1,9 @@
 // Month-to-date account_overview answers for the Goal tile's tests, on Nov 3 2026 (the window is
 // Nov 1–2). The Meta answers are SHAPED, not recorded: paidAccountOverviewSchema's keys with
-// figures in the range of Easy Fit's live MXN account and one of its USD accounts. The Google
-// answers are the REAL Pink Elephant recording (src/lib/home/__fixtures__), one read per result.
+// figures in the range of Marca Uno's live MXN account and one of its USD accounts. The Google
+// answers are the REAL Marca Rosa recording (src/lib/home/__fixtures__), one read per result.
 import type { HomeGoalTarget, PaidAccountOverview } from '@continuum/contracts';
-import pink from '@/lib/home/__fixtures__/pink-google-account-overview.json';
+import pink from '@/lib/home/__fixtures__/marca-rosa-google-account-overview.json';
 import type { HomeAdAccount } from '@/lib/home/homeAccounts';
 
 export const MTD_NOW = new Date('2026-11-03T15:00:00Z');
@@ -11,19 +11,19 @@ export const MTD_WINDOW = { since: '2026-11-01', until: '2026-11-02' } as const;
 
 export const MXN_ACCOUNT: HomeAdAccount = {
   id: 'act_1001',
-  name: 'Easy Fit MX',
+  name: 'Marca Uno MX',
   currency: 'MXN',
   platform: 'meta',
 };
 export const USD_ACCOUNT: HomeAdAccount = {
   id: 'act_2002',
-  name: 'Easy Fit US',
+  name: 'Marca Uno US',
   currency: 'USD',
   platform: 'meta',
 };
 export const GOOGLE_ACCOUNT: HomeAdAccount = {
   id: pink._source.customerId,
-  name: 'Pink Elephant',
+  name: 'Marca Rosa',
   currency: 'MXN',
   platform: 'google_ads',
 };
@@ -86,13 +86,13 @@ export const USD_OVERVIEW: PaidAccountOverview = {
   ],
 };
 
-/** Pink Elephant's two Google reads, as the edge answered them (leads, purchases). */
+/** Marca Rosa's two Google reads, as the edge answered them (leads, purchases). */
 export const GOOGLE_READS = {
   leads: pink.leads as PaidAccountOverview,
   purchases: pink.purchases as PaidAccountOverview,
 };
 
-export const BRAND_ID = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
+export const BRAND_ID = '00000000-0000-4000-8000-0000000c1e01';
 
 /** The same MXN account read over Nov 2 alone: the complete days of a week target on Nov 3. */
 export const MXN_WEEK_OVERVIEW: PaidAccountOverview = {

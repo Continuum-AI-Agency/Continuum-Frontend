@@ -1,6 +1,6 @@
 // Which language a finished answer is in, so the labels around it can follow.
 //
-// One language per answer. The 2026-09-27 EasyFit summary was Spanish from the first word,
+// One language per answer. The 2026-09-27 MarcaUno summary was Spanish from the first word,
 // and the Frontend headed its evidence "Justification · The data behind the answer" — the
 // chrome was English because the chrome never asked. The Backend's `answerShape.ts` makes
 // the same decision for the justification block's title (`justificationTitle`); this is the

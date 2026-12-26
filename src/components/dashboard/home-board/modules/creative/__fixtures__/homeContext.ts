@@ -3,7 +3,7 @@
 // value of its type.
 import type { HomeBoardTile, HomeMode } from '@continuum/contracts';
 import type { HomeBoardContext } from '../../../types';
-import { EASY_FIT_ACCOUNT } from './creativeReport';
+import { MARCA_UNO_ACCOUNT } from './creativeReport';
 
 const VERBS: Record<HomeMode, string> = {
   operate: 'Create paused',
@@ -22,10 +22,10 @@ export function homeContext(
 ): HomeBoardContext {
   const { mode = 'operate', ...rest } = overrides;
   return {
-    brandId: '148583e0-5538-462b-8d3a-acd25b80344e',
-    brandName: 'Easy Fit',
+    brandId: '00000000-0000-4000-8000-0000000c1e02',
+    brandName: 'Marca Uno',
     userId: 'user-1',
-    adAccounts: [EASY_FIT_ACCOUNT],
+    adAccounts: [MARCA_UNO_ACCOUNT],
     organicAccounts: [],
     profileRows: [],
     reading: {

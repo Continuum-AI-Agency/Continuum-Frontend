@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useState } from 'react';
 // changes. `BrandBookActions` reads `isDirty` to suppress auto-refresh while
 // the user is mid-edit; `BrandMdEditor` calls `setDirty` as the draft changes.
 //
-// Scoped under `BrandBookSection` so it never leaks outside the settings panel.
+// Scoped under the Brand Book view so it never leaks outside the settings panel.
 
 type BrandMdDirtyContextValue = {
   isDirty: boolean;

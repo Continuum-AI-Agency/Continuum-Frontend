@@ -9,9 +9,9 @@
 // The sheet is a chunk of its own, loaded on the first open (or when idle), never with the canvas.
 
 import type { LiveSessionRef } from '@continuum/contracts';
-import { ListChecks } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Suspense, useState } from 'react';
+import { ListChecks } from '@/components/icons';
 import { TOPBAR_CHIP_COUNT, topbarChip } from '../header/topbarStyles';
 import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { useInboxCount, useInboxRealtime } from './api';

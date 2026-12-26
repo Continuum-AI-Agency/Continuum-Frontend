@@ -6,6 +6,7 @@ export type CanvasRuntime = {
   brandProfileId: string;
   roomId: string;
   flushSave(): Promise<void>;
+  flushSaveChecked?(): Promise<boolean>;
 };
 
 const CanvasRuntimeContext = createContext<CanvasRuntime | null>(null);

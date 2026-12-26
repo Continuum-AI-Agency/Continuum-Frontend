@@ -72,7 +72,7 @@ const BRAND =
 const OWNER_EMAIL = LOCAL_STORE
   ? 'local@continuum.test'
   : (readBackendEnv('CONTINUUM_BENCH_OWNER_EMAIL') ?? 'bench@trycontinuum.ai');
-/** "Solicita tu Day Pass en Vivo 4047" — a 6.6 s Vivo 47 clip with its own speech. */
+/** "Solicita tu Day Pass en Agencia Demo 4047" — a 6.6 s Agencia Demo clip with its own speech. */
 const SOURCE_ASSET_ID =
   process.env.VIDEO_WORKSPACE_SOURCE_ASSET ?? 'd0cae5f0-d938-4825-952b-f1d24cef0069';
 const LIVE_EDIT_BUDGET_MS = 3_000;

@@ -153,7 +153,7 @@ describe('CanvasInspector — budget mode, bid, schedule, event, URL tags (P5)',
     position: { x: 0, y: 0 },
     selected,
     data: {
-      label: 'Easy Fit | Summer',
+      label: 'Marca Uno | Summer',
       objective: 'OUTCOME_SALES',
       buyingType: 'AUCTION',
       specialAdCategories: [],

@@ -4,8 +4,8 @@
 // a check on each finished one and a spinner on what still runs. When the turn is done the steps
 // fold into one line ("Leyó 3 fuentes") that opens them again (owner, 2026-12-16).
 
-import { Check, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
+import { Check, ChevronRight } from '@/components/icons';
 import { cn } from '@/lib/utils';
 import { useChatCopy, useChatLocale } from './copy';
 import { turnSteps } from './steps';
@@ -18,6 +18,7 @@ export function TurnSteps({
   pending = [],
   working,
   writing,
+  workingLabel,
 }: {
   tools: readonly string[];
   pending?: readonly string[];
@@ -25,6 +26,8 @@ export function TurnSteps({
   working: boolean;
   /** Its answer has started to arrive (no "preparing" line then). */
   writing: boolean;
+  /** What the turn is reading before any step came back (the facade's route says it at once). */
+  workingLabel?: string;
 }) {
   const copy = useChatCopy();
   const locale = useChatLocale();
@@ -49,9 +52,12 @@ export function TurnSteps({
         </li>
       ))}
       {working && !writing && steps.every((step) => step.done) ? (
-        <li className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+        <li
+          className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground"
+          data-testid="live-chat-working"
+        >
           <span aria-hidden="true" className={SPINNER} />
-          {copy.stepsWorking}
+          {steps.length === 0 && workingLabel ? workingLabel : copy.stepsWorking}
         </li>
       ) : null}
     </ul>

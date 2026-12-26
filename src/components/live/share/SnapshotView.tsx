@@ -9,8 +9,8 @@
 // reads.
 
 import type { LiveSnapshotPublicResponse } from '@continuum/contracts';
-import { Lock, Presentation } from 'lucide-react';
 import { useState } from 'react';
+import { Lock, Presentation } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { LIVE_TYPE } from '../layout/typeScale';

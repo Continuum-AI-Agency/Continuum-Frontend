@@ -12,6 +12,7 @@ import {
 import type { AgentChatInput } from '@/components/organic/agent/types';
 import type { PanelAction } from '@/components/organic/agent/useOrganicAgentReducer';
 import {
+  buildOrganicChatBody,
   resolveIdleRunStatus,
   toAgentRunEvent,
   useOrganicAgentStream,
@@ -558,6 +559,7 @@ describe('useOrganicAgentStream resume loop', () => {
     brandId: 'brand_hook',
     sessionId: 'sess_hook',
     messages: [{ id: 'u1', role: 'user', content: 'hi' }],
+    accountScope: { platformAccountIds: {}, postingAccountIds: {} },
   });
 
   // The tree currently carries two React copies (root 19.2.8, FE-local 19.2.7), which
@@ -619,6 +621,62 @@ describe('useOrganicAgentStream resume loop', () => {
     actEnvironment.IS_REACT_ACT_ENVIRONMENT = realActEnvironment;
     globalThis.fetch = realFetch;
     globalThis.setTimeout = realSetTimeout;
+  });
+
+  it('sends research and posting accounts as separate top-level keys on every chat and control POST', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    globalThis.fetch = (async (requested: RequestInfo | URL, init?: RequestInit) => {
+      if (String(requested) !== '/api/organic/agent/chat') throw new Error('unexpected fetch');
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return okResponse(streamOf([chatStarted(), done(1)]));
+    }) as typeof fetch;
+    const scoped: AgentChatInput = {
+      ...input(),
+      accountScope: {
+        platformAccountIds: { instagram: 'ig-research' },
+        postingAccountIds: { instagram: 'ig-posting' },
+        accountLabels: {
+          'ig-research': '@research · Instagram',
+          'ig-posting': '@posting · Instagram',
+        },
+      },
+    };
+
+    const view = renderStreamHook(() => {});
+    await act(async () => {
+      await view.result.current.start(scoped);
+      await view.result.current.startControl({ ...scoped, messages: [] });
+    });
+    view.unmount();
+
+    expect(bodies).toHaveLength(2);
+    for (const body of bodies) {
+      expect(body.platformAccountIds).toEqual({ instagram: 'ig-research' });
+      expect(body.postingAccountIds).toEqual({ instagram: 'ig-posting' });
+      expect(body.accountLabels).toEqual(scoped.accountScope.accountLabels);
+      expect(body).not.toHaveProperty('accountScope');
+    }
+  });
+
+  it('re-attaching to a dropped run re-sends nothing, so no destination can change mid-run', async () => {
+    const posted: string[] = [];
+    globalThis.fetch = (async (requested: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(requested);
+      if (init?.method === 'POST') posted.push(url);
+      return okResponse(streamOf([delta(5, 'x'), done(6)]));
+    }) as typeof fetch;
+
+    const view = renderStreamHook(() => {});
+    await act(async () => {
+      await view.result.current.reattach({
+        brandId: 'brand_hook',
+        sessionId: 'sess_hook',
+        run: { runId: 'run_hook_1', afterSeq: 4 },
+      });
+    });
+    view.unmount();
+
+    expect(posted).toEqual([]);
   });
 
   it('re-enters the resume loop on a mid-stream throw instead of dispatching STREAM_ERROR', async () => {
@@ -733,7 +791,7 @@ describe('useOrganicAgentStream resume loop', () => {
       globalThis.fetch = (async (requested: RequestInfo | URL) => {
         const url = String(requested);
         if (url === '/api/organic/agent/chat') {
-          return okResponse(neverEndingStream([chatStarted(), delta(1, 'thinking')]));
+          return okResponse(neverEndingStream([chatStarted(), delta(1, 'think'), delta(2, 'ing')]));
         }
         if (url.startsWith('/api/organic/agent/runs/run_hook_1/events')) {
           return okResponse(neverEndingStream([]));
@@ -746,6 +804,14 @@ describe('useOrganicAgentStream resume loop', () => {
         await view.result.current.start(input());
       });
 
+      const stalled = actions.findIndex((action) => action.type === 'STREAM_STALLED');
+      expect(stalled).toBeGreaterThan(0);
+      expect(
+        actions
+          .slice(0, stalled)
+          .map((action) => (action.type === 'STREAM_DELTA' ? action.delta : ''))
+          .join(''),
+      ).toBe('thinking');
       // Local half: the reader's own streaming flag.
       expect(view.result.current.isStreaming).toBe(false);
       // Store half: the run must carry a TERMINAL status, or isSessionStreaming keeps the
@@ -903,6 +969,7 @@ describe('useOrganicAgentStream store append', () => {
         brandId: 'brand_append',
         sessionId: 'sess_append',
         messages: [{ id: 'u1', role: 'user', content: 'hi' }],
+        accountScope: { platformAccountIds: {}, postingAccountIds: {} },
       });
     });
 
@@ -946,6 +1013,7 @@ describe('useOrganicAgentStream store append', () => {
         brandId: 'brand_dupe',
         sessionId: 'sess_dupe',
         messages: [{ id: 'u1', role: 'user', content: 'hi' }],
+        accountScope: { platformAccountIds: {}, postingAccountIds: {} },
       });
     });
 
@@ -1016,5 +1084,32 @@ describe('resolveIdleRunStatus', () => {
   it('only ever returns a terminal status — a non-terminal one would keep the panel locked', () => {
     expect(isTerminalAgentRunStatus(resolveIdleRunStatus(true))).toBe(true);
     expect(isTerminalAgentRunStatus(resolveIdleRunStatus(false))).toBe(true);
+  });
+});
+
+describe('buildOrganicChatBody', () => {
+  const base: AgentChatInput = {
+    brandId: 'brand_a',
+    sessionId: 'sess_a',
+    messages: [{ id: 'u1', role: 'user', content: 'hi' }],
+    accountScope: { platformAccountIds: {}, postingAccountIds: {} },
+  };
+
+  it('always carries postingAccountIds, {} meaning no destination was chosen', () => {
+    const body = buildOrganicChatBody(base);
+    expect(body.postingAccountIds).toEqual({});
+    expect(body.platformAccountIds).toEqual({});
+  });
+
+  it('refuses a scope the shared contract rejects instead of sending it', () => {
+    expect(() =>
+      buildOrganicChatBody({
+        ...base,
+        accountScope: {
+          platformAccountIds: {},
+          postingAccountIds: { instagram: '' },
+        },
+      }),
+    ).toThrow();
   });
 });

@@ -17,7 +17,7 @@ import {
 
 // The owner's own Fecha 10 workbook and the CSV Google Sheets exported from its first tab.
 const fixture = (name: string) =>
-  new Uint8Array(readFileSync(new URL(`./fixtures/caliente/${name}`, import.meta.url)));
+  new Uint8Array(readFileSync(new URL(`./fixtures/odds-sheet/${name}`, import.meta.url)));
 const workbook = readWorkbook(fixture('cuotas-fecha-10.xlsx'));
 const sheet = (name: string) => workbook.find((entry) => entry.name.trim() === name)!;
 
@@ -41,7 +41,7 @@ const CARD_A_TEMPLATE = {
   ].map((label) => ({ key: label.toLowerCase().replace(/\s+/g, '_'), label })),
 };
 const CARD_B_TEMPLATE = {
-  templateName: 'Caliente Card B Halftime',
+  templateName: 'MarcaVerde Card B Halftime',
   variables: [
     ['template_field_1', 'Right Odds (Menos de 2.5 / No)'],
     ['template_field_2', 'Left Odds (Más de 2.5 / Si)'],

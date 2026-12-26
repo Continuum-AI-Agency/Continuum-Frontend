@@ -53,7 +53,7 @@ import { benchBrowserChannel, loadProdSupabaseEnv, PROD_SUPABASE_URL } from './s
 //
 // ── READ ONLY ── No write clicks. Every page is opened by URL (the Optimizer views deep-link
 // through `optimizerView=` / `portfolio=`). The single write is the bench user's active-brand
-// preference (pinned to Easy Fit, swapped to the portfolio-owning brand for the Optimizer
+// preference (pinned to Marca Uno, swapped to the portfolio-owning brand for the Optimizer
 // surfaces, restored at the end) — the same row the in-app brand switcher writes.
 //
 // Usage: cd Continuum-Frontend && bun run perfplus:failures:bench
@@ -63,12 +63,12 @@ test.use(benchBrowserChannel());
 
 const { serviceRoleKey, publishableKey } = loadProdSupabaseEnv();
 
-const OWNER_EMAIL = 'mercadotecniavivo@gmail.com';
-/** Easy Fit, the agency row — the campaign's seeded brand (00-context.md, "Auth para tests"). */
-const EASYFIT_BRAND_ID = '148583e0-5538-462b-8d3a-acd25b80344e';
-/** The other Easy Fit row, which owns the active portfolios (see perfplus-l1.bench.spec.ts). */
-const EASYFIT_LEDGER_BRAND_ID = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
-const OPTIMIZER_BRAND_CANDIDATES = [EASYFIT_BRAND_ID, EASYFIT_LEDGER_BRAND_ID] as const;
+const OWNER_EMAIL = (process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test');
+/** Marca Uno, the agency row — the campaign's seeded brand (00-context.md, "Auth para tests"). */
+const MARCAUNO_BRAND_ID = (process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02');
+/** The other Marca Uno row, which owns the active portfolios (see perfplus-l1.bench.spec.ts). */
+const MARCAUNO_LEDGER_BRAND_ID = (process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01');
+const OPTIMIZER_BRAND_CANDIDATES = [MARCAUNO_BRAND_ID, MARCAUNO_LEDGER_BRAND_ID] as const;
 
 const VIEWPORT = { width: 1280, height: 900 } as const;
 const SHOTS_DIR = resolve(__dirname, '__screenshots__/perfplus-failures');
@@ -142,7 +142,7 @@ let storageState: PlaywrightStorageState;
 let memberToken: string;
 let memberId: string;
 let originalBrand: string | null = null;
-let optimizerBrand: string = EASYFIT_BRAND_ID;
+let optimizerBrand: string = MARCAUNO_BRAND_ID;
 let portfolioId: string | null = null;
 
 /* ------------------------------------------------------------------------- */
@@ -194,7 +194,7 @@ async function resolveOptimizerBrand(): Promise<string> {
     }
   }
   notes.push(`Optimizer brand: no candidate owns a portfolio (${seen.join(', ')})`);
-  return EASYFIT_BRAND_ID;
+  return MARCAUNO_BRAND_ID;
 }
 
 async function selectBrand(brandId: string): Promise<void> {
@@ -725,7 +725,7 @@ const SURFACES: readonly Surface[] = [
     optimizer: true,
   },
   { name: 'Actions', path: '/scale?tab=performance&optimizerView=actions', optimizer: true },
-  { name: 'Jaina', path: '/scale?tab=jaina', optimizer: false },
+  { name: 'Jaina', path: '/jaina', optimizer: false },
   { name: 'Campaigns', path: '/scale?tab=campaigns', optimizer: false },
   { name: 'Dashboard', path: '/scale?tab=dashboard', optimizer: false },
   { name: 'Approvals', path: '/scale/approvals', optimizer: false },
@@ -891,7 +891,7 @@ async function driveSurface(context: BrowserContext, surface: Surface): Promise<
     injectedLoad(context, surface, path, 'delay-2s', null, floorChars, cleanChars));
 }
 
-test.describe('Performance+ P2.5 — failure injection on every surface, Easy Fit owner', () => {
+test.describe('Performance+ P2.5 — failure injection on every surface, Marca Uno owner', () => {
   test.beforeAll(async () => {
     const session = await mintSessionBundleForEmail(OWNER_EMAIL);
     memberToken = session.accessToken;
@@ -905,11 +905,11 @@ test.describe('Performance+ P2.5 — failure injection on every surface, Easy Fi
       .maybeSingle();
     originalBrand = (data as { active_brand_id?: string } | null)?.active_brand_id ?? null;
     optimizerBrand = await resolveOptimizerBrand();
-    await selectBrand(EASYFIT_BRAND_ID);
+    await selectBrand(MARCAUNO_BRAND_ID);
   });
 
   test.afterAll(async () => {
-    if (originalBrand && originalBrand !== EASYFIT_BRAND_ID) await selectBrand(originalBrand);
+    if (originalBrand && originalBrand !== MARCAUNO_BRAND_ID) await selectBrand(originalBrand);
     printEnvelopeOnce();
   });
 
@@ -921,17 +921,17 @@ test.describe('Performance+ P2.5 — failure injection on every surface, Easy Fi
     test.setTimeout(150 * 60_000);
     const context = await browser.newContext({ storageState, viewport: { ...VIEWPORT } });
     try {
-      let pinned = EASYFIT_BRAND_ID;
+      let pinned = MARCAUNO_BRAND_ID;
       for (const surface of SURFACES) {
         if (ONLY_SURFACES && !ONLY_SURFACES.includes(surface.name)) continue;
-        const wanted = surface.optimizer ? optimizerBrand : EASYFIT_BRAND_ID;
+        const wanted = surface.optimizer ? optimizerBrand : MARCAUNO_BRAND_ID;
         if (wanted !== pinned) {
           await selectBrand(wanted);
           pinned = wanted;
         }
         await test.step(surface.name, () => driveSurface(context, surface));
       }
-      if (pinned !== EASYFIT_BRAND_ID) await selectBrand(EASYFIT_BRAND_ID);
+      if (pinned !== MARCAUNO_BRAND_ID) await selectBrand(MARCAUNO_BRAND_ID);
     } finally {
       await context.close().catch((error: unknown) => {
         notes.push(

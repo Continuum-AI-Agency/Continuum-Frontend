@@ -31,8 +31,8 @@ import {
  * `PLATFORM_CAPABILITIES[platform].publishOptions`, checked by `unsupportedPublishOptions`.
  *
  * `aiGenerated` can only ever ADD the AI label. The publisher sets it on its own, from the
- * media's provenance, whenever the media came out of a generation pipeline — a caller cannot
- * switch that off by sending `false`.
+ * media's provenance, whenever any published item is generative — a caller cannot switch that
+ * off by sending `false`.
  */
 export const publishOptionsSchema = z
   .object({
@@ -369,6 +369,7 @@ function planDraftOf(draft: PublishableDraft): PublishPlanDraft {
       kind: asset.kind,
       slideIndex: asset.slideIndex ?? null,
       assetId: null,
+      assetVersionId: null,
       bucket: null,
       storagePath: null,
       storageUrl: asset.storageUrl || null,

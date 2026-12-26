@@ -29,7 +29,7 @@ import { benchBrowserChannel, loadProdSupabaseEnv, PROD_SUPABASE_URL } from './s
 //      asking it carries an Evidence fold or an export. The card itself (question + offered
 //      answers) is graded only when the history read hands the page a data-jaina-clarification
 //      part; when it does not, the hop is recorded SKIP with the parts it did hand over.
-//   3. Jaina failed run — the Easy Fit conversation whose run broke on 2026-10-20 (its log
+//   3. Jaina failed run — the Marca Uno conversation whose run broke on 2026-10-20 (its log
 //      carries get_ad_creative_preview tool chunks and a terminal error; the row still reads
 //      `running`). It must reach a terminal state — no SDK "No tool invocation found", no
 //      endless Working/Stop — and the Optimizer must not toast "Jaina run failed" on load. When
@@ -66,8 +66,8 @@ import { benchBrowserChannel, loadProdSupabaseEnv, PROD_SUPABASE_URL } from './s
 //     bench opens, and Jaina run rows for both members, are counted before and after.
 //
 // ── IDENTITY ──
-//   mercadotecniavivo@gmail.com is the established bench member (Vivo 47 owner, admin on the
-//   Easy Fit rows). The failed run belongs to mkt@easyfit.mx; Jaina history is per member, so
+//   owner@example.test is the established bench member (Agencia Demo owner, admin on the
+//   Marca Uno rows). The failed run belongs to mkt@marcauno.example; Jaina history is per member, so
 //   that one conversation is opened as that member through the same mint-session mechanism,
 //   read-only, on the brand that member already has selected (the bench refuses to move it).
 //
@@ -83,21 +83,24 @@ const notes: string[] = [];
 const recorder = createBenchRecorder(BENCH, notes);
 const SHOTS_DIR = resolve(__dirname, '__screenshots__/beta-review-fixes');
 
-const VIVO_EMAIL = 'mercadotecniavivo@gmail.com';
-const EASYFIT_EMAIL = 'mkt@easyfit.mx';
-/** The agency "Easy Fit" row: the clarification and the failed run were both asked here. */
-const EASYFIT_AGENCY_BRAND_ID = '148583e0-5538-462b-8d3a-acd25b80344e';
-const EASYFIT_LEDGER_BRAND_ID = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
-const VIVO47_BRAND_ID = '61b80f51-709a-4408-9f11-04142a286baa';
-const VIVO_CENTER_BRAND_ID = 'd666c706-8ffd-4ade-a1b1-cb9f71b25831';
+const AGENCIA_EMAIL = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
+const MARCAUNO_EMAIL = process.env.E2E_LIVE_BRAND_A_MEMBER_EMAIL ?? 'mkt@marcauno.example';
+/** The agency "Marca Uno" row: the clarification and the failed run were both asked here. */
+const MARCAUNO_AGENCY_BRAND_ID =
+  process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02';
+const MARCAUNO_LEDGER_BRAND_ID =
+  process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01';
+const AGENCIADEMO_BRAND_ID = process.env.E2E_LIVE_BRAND_B ?? '00000000-0000-4000-8000-0000000c1e03';
+const AGENCIA_CENTER_BRAND_ID =
+  process.env.E2E_LIVE_BRAND_B_CENTER ?? '00000000-0000-4000-8000-0000000c1e05';
 /** Brands whose Actions and Activity are read; each carries live pending work or setting rows. */
 const OPTIMIZER_BRANDS = [
-  EASYFIT_AGENCY_BRAND_ID,
-  EASYFIT_LEDGER_BRAND_ID,
-  VIVO47_BRAND_ID,
-  VIVO_CENTER_BRAND_ID,
+  MARCAUNO_AGENCY_BRAND_ID,
+  MARCAUNO_LEDGER_BRAND_ID,
+  AGENCIADEMO_BRAND_ID,
+  AGENCIA_CENTER_BRAND_ID,
 ];
-/** The failed run's window: Easy Fit, 2026-10-20 ~23:08–23:13Z. */
+/** The failed run's window: Marca Uno, 2026-10-20 ~23:08–23:13Z. */
 const FAILED_RUN_WINDOW = { from: '2026-10-20T23:00:00Z', to: '2026-10-20T23:20:00Z' };
 const INTERRUPTED_TEXT = /This run was (interrupted|stopped) before Jaina finished/;
 const SHAPE_ERROR = 'shape this page does not know';
@@ -193,7 +196,7 @@ async function jainaRunCount(): Promise<number> {
     .schema('brand_profiles')
     .from('jaina_conversation_runs')
     .select('run_id', { count: 'exact', head: true })
-    .in('user_email', [VIVO_EMAIL, EASYFIT_EMAIL]);
+    .in('user_email', [AGENCIA_EMAIL, MARCAUNO_EMAIL]);
   if (error) throw new Error(`jaina run count failed: ${error.message}`);
   return count ?? 0;
 }
@@ -280,13 +283,13 @@ async function textOf(page: Page, selector: string): Promise<string> {
 
 test.describe('beta-review fixes — live', () => {
   test.beforeAll(async () => {
-    for (const email of [VIVO_EMAIL, EASYFIT_EMAIL]) {
+    for (const email of [AGENCIA_EMAIL, MARCAUNO_EMAIL]) {
       const session = await mintSessionBundleForEmail(email);
       const preferenceBefore = await readPreference(session.userId);
       members.set(email, { email, session, preferenceBefore });
       note(`${email}: user ${session.userId}, preference before ${preferenceBefore ?? '(none)'}`);
     }
-    ledgerBefore = await moneyLedgerCounts(members.get(VIVO_EMAIL) as Member);
+    ledgerBefore = await moneyLedgerCounts(members.get(AGENCIA_EMAIL) as Member);
     jainaRunsBefore = await jainaRunCount();
     note(
       `money ledger before ${JSON.stringify(Object.fromEntries(ledgerBefore))}; jaina runs before ${jainaRunsBefore}`,
@@ -304,9 +307,9 @@ test.describe('beta-review fixes — live', () => {
 
   test.afterAll(async () => {
     try {
-      const vivo = members.get(VIVO_EMAIL);
-      if (vivo) {
-        const ledgerAfter = await moneyLedgerCounts(vivo);
+      const agencia = members.get(AGENCIA_EMAIL);
+      if (agencia) {
+        const ledgerAfter = await moneyLedgerCounts(agencia);
         const same = [...ledgerBefore].every(([id, n]) => ledgerAfter.get(id) === n);
         check(
           'safety.money-ledger',
@@ -347,15 +350,15 @@ test.describe('beta-review fixes — live', () => {
   test('1 · Google tab reads an ambiguous result basis instead of failing its shape check', async ({
     browser,
   }) => {
-    const vivo = members.get(VIVO_EMAIL) as Member;
+    const agencia = members.get(AGENCIA_EMAIL) as Member;
     const premises = [
-      { brandId: EASYFIT_AGENCY_BRAND_ID, label: 'Easy Fit (agency row)' },
-      { brandId: VIVO47_BRAND_ID, label: 'VIVO47' },
+      { brandId: MARCAUNO_AGENCY_BRAND_ID, label: 'Marca Uno (agency row)' },
+      { brandId: AGENCIADEMO_BRAND_ID, label: 'AGENCIADEMO' },
     ];
     for (const premise of premises) {
-      await selectBrand(vivo, premise.brandId);
-      const account = await optimizerAccountFor(vivo, premise.brandId);
-      const context = await memberContext(browser, vivo);
+      await selectBrand(agencia, premise.brandId);
+      const account = await optimizerAccountFor(agencia, premise.brandId);
+      const context = await memberContext(browser, agencia);
       const page = await context.newPage();
       const reads: Record<string, unknown> = {};
       page.on('response', async (response) => {
@@ -469,7 +472,7 @@ test.describe('beta-review fixes — live', () => {
       runsTable
         .select('run_id,user_email,session_id,brand_id,ad_account_id,created_at')
         .eq('result_type', 'clarification_request')
-        .in('user_email', [VIVO_EMAIL, EASYFIT_EMAIL])
+        .in('user_email', [AGENCIA_EMAIL, MARCAUNO_EMAIL])
         .order('created_at', { ascending: false })
         .limit(40),
     );
@@ -493,7 +496,7 @@ test.describe('beta-review fixes — live', () => {
       const kind = (later ?? 0) === 0 ? 'pending' : 'answered';
       // The established bench member's answered clarification, and the one clarification in
       // production nobody has answered yet (the card's case), whoever asked it.
-      if (kind === 'answered' && run.user_email !== VIVO_EMAIL) continue;
+      if (kind === 'answered' && run.user_email !== AGENCIA_EMAIL) continue;
       if (premises.some((premise) => premise.kind === kind)) continue;
       const { data: frames } = await readWithRetry(() =>
         events
@@ -532,7 +535,7 @@ test.describe('beta-review fixes — live', () => {
         `${tag} premise: ${premise.email} run ${premise.runId} session ${premise.sessionId} brand ${premise.brandId} account ${premise.adAccountId}; question "${premise.question}", options ${JSON.stringify(premise.options)}`,
       );
       const member = members.get(premise.email) as Member;
-      if (member.email !== VIVO_EMAIL && member.preferenceBefore !== premise.brandId) {
+      if (member.email !== AGENCIA_EMAIL && member.preferenceBefore !== premise.brandId) {
         recorder.record(
           tag,
           'SKIP',
@@ -663,15 +666,15 @@ test.describe('beta-review fixes — live', () => {
   });
 
   // ── 3. Jaina failed run ────────────────────────────────────────────────────────────
-  test('3 · the broken Easy Fit run opens to a terminal state and is not toasted on load', async ({
+  test('3 · the broken Marca Uno run opens to a terminal state and is not toasted on load', async ({
     browser,
   }) => {
-    const easyfit = members.get(EASYFIT_EMAIL) as Member;
+    const marcauno = members.get(MARCAUNO_EMAIL) as Member;
     const { data: runs, error } = await admin
       .schema('brand_profiles')
       .from('jaina_conversation_runs')
       .select('run_id,session_id,brand_id,ad_account_id,status,created_at')
-      .eq('user_email', EASYFIT_EMAIL)
+      .eq('user_email', MARCAUNO_EMAIL)
       .gte('created_at', FAILED_RUN_WINDOW.from)
       .lte('created_at', FAILED_RUN_WINDOW.to);
     if (error) throw new Error(`failed-run lookup failed: ${error.message}`);
@@ -685,7 +688,7 @@ test.describe('beta-review fixes — live', () => {
           created_at: string;
         }
       | undefined;
-    expect(run, 'PREMISE: the 2026-10-20 Easy Fit run must still be stored').toBeTruthy();
+    expect(run, 'PREMISE: the 2026-10-20 Marca Uno run must still be stored').toBeTruthy();
     const target = run as NonNullable<typeof run>;
     const runEvents = admin.schema('brand_profiles').from('jaina_conversation_run_events');
     const [{ count: errorFrames }, { count: toolBatches }] = await Promise.all([
@@ -703,17 +706,17 @@ test.describe('beta-review fixes — live', () => {
     );
 
     // Read-only on this member: their selected brand must already be the conversation's.
-    if (easyfit.preferenceBefore !== target.brand_id) {
+    if (marcauno.preferenceBefore !== target.brand_id) {
       recorder.record(
         'failed-run.*',
         'SKIP',
-        `${EASYFIT_EMAIL} has ${easyfit.preferenceBefore} selected, not ${target.brand_id}; the bench does not move another member's brand`,
+        `${MARCAUNO_EMAIL} has ${marcauno.preferenceBefore} selected, not ${target.brand_id}; the bench does not move another member's brand`,
       );
       test.skip(true, 'member brand differs');
     }
-    await selectBrand(easyfit, target.brand_id);
+    await selectBrand(marcauno, target.brand_id);
 
-    const context = await memberContext(browser, easyfit);
+    const context = await memberContext(browser, marcauno);
     const page = await context.newPage();
     const sdkErrors: string[] = [];
     const watch = (text: string) => {
@@ -788,7 +791,7 @@ test.describe('beta-review fixes — live', () => {
       await context.close();
 
       // The Optimizer load that used to greet this member with "Jaina run failed" every time.
-      const fresh = await memberContext(browser, easyfit);
+      const fresh = await memberContext(browser, marcauno);
       const optimizer = await fresh.newPage();
       try {
         const toastCounts: number[] = [];
@@ -822,16 +825,16 @@ test.describe('beta-review fixes — live', () => {
   test('4+5 · Actions agrees with its numbers, Activity names ad sets and settings', async ({
     browser,
   }) => {
-    const vivo = members.get(VIVO_EMAIL) as Member;
+    const agencia = members.get(AGENCIA_EMAIL) as Member;
     for (const brandId of OPTIMIZER_BRANDS) {
       const tag = brandId.slice(0, 8);
-      await selectBrand(vivo, brandId);
-      const account = await optimizerAccountFor(vivo, brandId);
+      await selectBrand(agencia, brandId);
+      const account = await optimizerAccountFor(agencia, brandId);
       if (!account) {
         recorder.record(`actions.${tag}`, 'SKIP', 'no Meta account to open the optimizer on');
         continue;
       }
-      const portfolios = await listPortfolios(vivo, brandId);
+      const portfolios = await listPortfolios(agencia, brandId);
       const inView = portfolios.filter(
         (p) =>
           bare(p.ad_account_id) === bare(account) || !(p.platforms ?? ['meta']).includes('meta'),
@@ -844,14 +847,14 @@ test.describe('beta-review fixes — live', () => {
       // Where a name EXISTS: every roster of the brand's portfolios, read as the member.
       const rosterNames = new Map<string, string>();
       for (const portfolio of portfolios) {
-        const { data } = await memberClient(vivo).rpc('optimizer_list_portfolio_adsets', {
+        const { data } = await memberClient(agencia).rpc('optimizer_list_portfolio_adsets', {
           p_portfolio_id: portfolio.id,
         });
         for (const row of (data ?? []) as Array<{ adset_id?: string; adset_name?: string | null }>)
           if (row.adset_id && row.adset_name?.trim()) rosterNames.set(row.adset_id, row.adset_name);
       }
 
-      const context = await memberContext(browser, vivo);
+      const context = await memberContext(browser, agencia);
       const page = await context.newPage();
       try {
         // ── Actions ──
@@ -1027,7 +1030,7 @@ test.describe('beta-review fixes — live', () => {
   test('6 · the list, the Overview and the portfolio hero print one headline figure', async ({
     browser,
   }) => {
-    const vivo = members.get(VIVO_EMAIL) as Member;
+    const agencia = members.get(AGENCIA_EMAIL) as Member;
     /** Portfolio pages opened per brand: every "Tours" one, then the first few others. */
     const DETAIL_CAP = 4;
     const raw = (page: Page, key: string) =>
@@ -1071,13 +1074,13 @@ test.describe('beta-review fixes — live', () => {
     let pausedLive = 0;
     for (const brandId of OPTIMIZER_BRANDS) {
       const tag = brandId.slice(0, 8);
-      await selectBrand(vivo, brandId);
-      const account = await optimizerAccountFor(vivo, brandId);
+      await selectBrand(agencia, brandId);
+      const account = await optimizerAccountFor(agencia, brandId);
       if (!account) {
         recorder.record(`figure.${tag}`, 'SKIP', 'no Meta account to open the optimizer on');
         continue;
       }
-      const inView = (await listPortfolios(vivo, brandId)).filter(
+      const inView = (await listPortfolios(agencia, brandId)).filter(
         (p) =>
           bare(p.ad_account_id) === bare(account) && (p.platforms ?? ['meta']).includes('meta'),
       );
@@ -1085,7 +1088,7 @@ test.describe('beta-review fixes — live', () => {
         recorder.record(`figure.${tag}`, 'SKIP', `no Meta portfolio on ${account}`);
         continue;
       }
-      const context = await memberContext(browser, vivo);
+      const context = await memberContext(browser, agencia);
       const localEdge = localEdgeEnvelope(account);
       if (localEdge) {
         await context.route('**/functions/v1/paid-media-metrics', async (route) => {
@@ -1155,7 +1158,7 @@ test.describe('beta-review fixes — live', () => {
           recorder.record(`figure.${tag}.paused`, 'SKIP', 'the adset_snapshots read was not seen');
         } else {
           for (const p of inView.filter((row) => list.has(row.id))) {
-            const members = await rosterOf(vivo, p.id);
+            const members = await rosterOf(agencia, p.id);
             const paused = members.filter((id) => !read.fleet.has(id));
             if (members.length === 0 || paused.length === 0) continue;
             pausedSeen += 1;
@@ -1247,7 +1250,7 @@ test.describe('beta-review fixes — live', () => {
         await shoot(page, `6-hero-${tag}`);
 
         // ── Google portfolios: the Google tab row and the hero print one figure (P15 row 5) ──
-        const onGoogle = (await listPortfolios(vivo, brandId)).filter((p) =>
+        const onGoogle = (await listPortfolios(agencia, brandId)).filter((p) =>
           (p.platforms ?? []).includes('google_ads'),
         );
         if (onGoogle.length > 0) {

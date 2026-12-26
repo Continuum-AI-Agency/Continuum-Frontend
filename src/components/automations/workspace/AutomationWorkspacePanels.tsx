@@ -10,20 +10,11 @@ import {
   type AutomationWorkflowDefinition,
   type AutomationWorkflowNode,
   type AutomationWorkflowValidation,
+  automationActionReceiptSchema,
   createAutomationWebhookDestinationRequestSchema,
   getAutomationNodePortSpec,
   type TestAutomationWorkflowResponse,
 } from '@continuum/contracts';
-import {
-  AlertCircle,
-  Copy,
-  Focus,
-  Lock,
-  RefreshCw,
-  Save,
-  ShieldCheck,
-  Webhook,
-} from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
@@ -35,6 +26,16 @@ import {
   ToolInput,
   ToolOutput,
 } from '@/components/ai-elements/tool';
+import {
+  CircleAlert,
+  Copy,
+  Focus,
+  Lock,
+  RefreshCw,
+  Save,
+  ShieldCheck,
+  Webhook,
+} from '@/components/icons';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   AlertDialog,
@@ -48,7 +49,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
@@ -69,6 +70,7 @@ import { automationCapabilityDescription } from '@/i18n/automationCapability';
 import { localizeAutomationsCopy } from '@/i18n/automationsCopy';
 import { automationValidationMessage } from '@/i18n/automationValidation';
 import { LocalizedUiError, useUiErrorMessage } from '@/i18n/errors';
+import { Link } from '@/i18n/navigation';
 import { ApiError } from '@/lib/api/errors';
 import {
   createAutomationWebhookDestination,
@@ -186,7 +188,7 @@ function ValidationIssueButton({
       className="w-full rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
     >
       <Alert variant={issue.severity === 'error' ? 'destructive' : 'default'} className="py-2.5">
-        <AlertCircle aria-hidden="true" />
+        <CircleAlert aria-hidden="true" />
         <AlertTitle className="text-xs">
           {issue.severity === 'error'
             ? uiText('blocks_publishing_dfaf2ee')
@@ -458,7 +460,7 @@ export function WebhookManager({
 
         {error ? (
           <Alert variant="destructive">
-            <AlertCircle aria-hidden="true" />
+            <CircleAlert aria-hidden="true" />
             <AlertTitle>{uiText('webhook_setup_failed_dc76cfa')}</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
@@ -606,7 +608,33 @@ export function WebhookManager({
   );
 }
 
+function OrganicReviewLink({ nodeRun }: { nodeRun: AutomationNodeRun }) {
+  const uiText = useTranslations('automations');
+  if (nodeRun.nodeType !== 'action.ai_studio_generate' || nodeRun.status !== 'completed')
+    return null;
+  const result = automationActionReceiptSchema.safeParse(nodeRun.output);
+  if (
+    !result.success ||
+    result.data.effect !== 'live' ||
+    result.data.status !== 'completed' ||
+    result.data.actionKind !== nodeRun.nodeType ||
+    result.data.nodeId !== nodeRun.nodeId ||
+    !result.data.organicReview
+  )
+    return null;
+  const { roomId, sessionId } = result.data.organicReview;
+  return (
+    <Link
+      href={'/organic?' + new URLSearchParams({ roomId, sessionId, panes: 'chat,canvas' })}
+      className={buttonVariants({ variant: 'outline', size: 'sm' })}
+    >
+      {uiText('aiReviewOpen')}
+    </Link>
+  );
+}
+
 export function WorkflowInspector({
+  organicReview,
   selected,
   brandId,
   locked,
@@ -624,6 +652,7 @@ export function WorkflowInspector({
   onMessage,
 }: {
   selected: AutomationWorkflowNode | null;
+  organicReview?: boolean;
   /**
    * Forwarded to every action picker. Without it each one falls back to its
    * raw-id text field, which is the documented degrade path for an outage —
@@ -744,6 +773,7 @@ export function WorkflowInspector({
               <Label>{uiText('configuration_b332c34')}</Label>
               <NodeConfigurationEditor
                 node={selected}
+                organicReview={organicReview}
                 brandId={brandId}
                 disabled={locked}
                 sourceCapabilities={sourceCapabilities}
@@ -792,6 +822,9 @@ export function WorkflowInspector({
             </div>
 
             <PortsSummary node={selected} />
+            {nodeRuns.map((nodeRun) => (
+              <OrganicReviewLink key={nodeRun.id} nodeRun={nodeRun} />
+            ))}
 
             {execution ? (
               <>

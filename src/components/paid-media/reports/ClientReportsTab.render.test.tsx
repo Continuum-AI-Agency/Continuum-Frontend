@@ -17,7 +17,7 @@ const report: WeeklyClientReport = {
   generated_at: '2026-11-25T12:00:00.000Z',
   brand: {
     id: BRAND,
-    name: 'Easy Fit',
+    name: 'Marca Uno',
     language: 'es',
     timezone: 'America/Mexico_City',
     currency: 'MXN',

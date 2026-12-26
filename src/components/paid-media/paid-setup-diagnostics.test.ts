@@ -124,14 +124,14 @@ describe('countPlatformAccounts', () => {
   });
 });
 
-// PP-DT-E-scale-gate-page-counts-as-ad-account (deep test 2026-10-31, lane E): Pink Elephant has a
+// PP-DT-E-scale-gate-page-counts-as-ad-account (deep test 2026-10-31, lane E): Marca Rosa has a
 // Facebook Page and a Google Ads account, no Meta ad account. Scale blocked it with "Connect an ad
 // account to unlock Scale" under four green checks — "Meta Ads connected", "Ad account assigned to
 // brand" — because the facebook bucket holds Pages as well as ad accounts.
 describe('countPlatformAccounts — Pages and organisations are not ad accounts', () => {
   const pageOnly = {
     facebook: { accounts: [{ id: 'page-1', type: 'meta_page' }] },
-    googleAds: { accounts: [{ id: '6619636193', type: 'ads_customer' }] },
+    googleAds: { accounts: [{ id: '7000001005', type: 'ads_customer' }] },
     linkedin: { accounts: [{ id: 'org-1', type: 'linkedin_organization' }] },
   } as unknown as BrandIntegrationSummary;
 

@@ -14,7 +14,7 @@ describe('PaymentRequiredNotice', () => {
       error: 'product_required',
       product: 'paid_media',
       planCode: 'paid_media',
-      brandId: '321edd11-0000-4000-8000-000000000000',
+      brandId: '00000000-0000-4000-8000-0000000c1e41',
     });
     const { getByRole, getByTestId, getByText } = render(
       <PaymentRequiredNotice body={body} from="/scale?tab=jaina" />,
@@ -23,7 +23,7 @@ describe('PaymentRequiredNotice', () => {
     expect(getByText(body.message)).toBeTruthy();
     const link = getByTestId('payment-required-upgrade-plan');
     expect(link.textContent).toBe('Add Performance Plus');
-    expect(link.getAttribute('href')).toContain('section=billing');
+    expect(link.getAttribute('href')).toContain('/settings/billing');
     expect(link.getAttribute('href')).toContain('need=paid_media');
     expect(link.getAttribute('href')).toContain('from=');
   });

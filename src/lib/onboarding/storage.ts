@@ -16,7 +16,7 @@ import {
   canPersistBrandRecord,
   completedAtToPersist,
 } from './brandRecordGuard';
-import { type BrandDocumentRow, reconcileDocuments } from './documentRows';
+import { type BrandDocumentRow, reconcileDocuments, requireDocumentWrite } from './documentRows';
 import {
   findMatchingActiveBrandId,
   findPendingInviteBrandId,
@@ -296,7 +296,7 @@ async function syncBrandDocuments(
     .schema('brand_profiles')
     .from('brand_documents')
     .select(
-      'id, name, source, status, size, storage_path, external_url, error_message, created_at, updated_at, retention, expires_at, archived_at',
+      'id, name, display_name, source, status, size, storage_path, external_url, error_message, created_at, updated_at, retention, expires_at, archived_at',
     )
     .eq('brand_id', brandId)
     .order('created_at', { ascending: true })) as {
@@ -865,7 +865,7 @@ export async function archiveDocument(
 ): Promise<OnboardingState> {
   const { supabase, user } = await getAuthContext();
 
-  await supabase
+  const written = await supabase
     .schema('brand_profiles')
     .from('brand_documents')
     .update({
@@ -875,7 +875,9 @@ export async function archiveDocument(
     })
     .eq('id', documentId)
     .eq('brand_id', brandId)
-    .is('archived_at', null);
+    .is('archived_at', null)
+    .select('id');
+  requireDocumentWrite(written);
 
   return updateBrandState(brandId, (state) => {
     const documents = state.documents.filter((doc: OnboardingDocument) => doc.id !== documentId);
@@ -894,7 +896,7 @@ export async function restoreDocument(
 ): Promise<OnboardingState> {
   const { supabase } = await getAuthContext();
 
-  await supabase
+  const written = await supabase
     .schema('brand_profiles')
     .from('brand_documents')
     .update({
@@ -905,7 +907,9 @@ export async function restoreDocument(
       updated_at: new Date().toISOString(),
     })
     .eq('id', documentId)
-    .eq('brand_id', brandId);
+    .eq('brand_id', brandId)
+    .select('id');
+  requireDocumentWrite(written, documentId);
 
   return updateBrandState(brandId, (state) => state);
 }
@@ -937,12 +941,13 @@ export async function deleteDocumentPermanently(
     await supabase.storage.from('brand-docs').remove(paths);
   }
 
-  await supabase
+  const deleted = await supabase
     .schema('brand_profiles')
     .from('brand_documents')
     .delete()
     .eq('id', documentId)
     .eq('brand_id', brandId);
+  requireDocumentWrite(deleted);
 
   return updateBrandState(brandId, (state) => {
     const documents = state.documents.filter((doc: OnboardingDocument) => doc.id !== documentId);
@@ -958,12 +963,14 @@ export async function renameDocument(
 ): Promise<OnboardingState> {
   const { supabase } = await getAuthContext();
 
-  await supabase
+  const written = await supabase
     .schema('brand_profiles')
     .from('brand_documents')
     .update({ display_name: displayName, updated_at: new Date().toISOString() })
     .eq('id', documentId)
-    .eq('brand_id', brandId);
+    .eq('brand_id', brandId)
+    .select('id');
+  requireDocumentWrite(written, documentId);
 
   return updateBrandState(brandId, (state) => {
     const documents = state.documents.map((doc: OnboardingDocument) =>
@@ -984,7 +991,7 @@ export async function saveDocumentPermanently(
 ): Promise<OnboardingState> {
   const { supabase } = await getAuthContext();
 
-  await supabase
+  const written = await supabase
     .schema('brand_profiles')
     .from('brand_documents')
     .update({
@@ -995,7 +1002,9 @@ export async function saveDocumentPermanently(
     })
     .eq('id', documentId)
     .eq('brand_id', brandId)
-    .eq('retention', 'ephemeral');
+    .eq('retention', 'ephemeral')
+    .select('id');
+  requireDocumentWrite(written);
 
   return updateBrandState(brandId, (state) => state);
 }
@@ -1007,12 +1016,14 @@ export async function updateDocumentCategory(
 ): Promise<OnboardingState> {
   const { supabase } = await getAuthContext();
 
-  await supabase
+  const written = await supabase
     .schema('brand_profiles')
     .from('brand_documents')
     .update({ category, updated_at: new Date().toISOString() })
     .eq('id', documentId)
-    .eq('brand_id', brandId);
+    .eq('brand_id', brandId)
+    .select('id');
+  requireDocumentWrite(written, documentId);
 
   return updateBrandState(brandId, (state) => {
     const documents = state.documents.map((doc: OnboardingDocument) =>

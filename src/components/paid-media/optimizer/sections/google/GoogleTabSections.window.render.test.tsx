@@ -50,9 +50,9 @@ describe('the tab’s campaign sections end on the account’s last complete day
     render(
       <QueryClientProvider client={client}>
         <GoogleTabSections
-          brandId="61b80f51-709a-4408-9f11-04142a286baa"
+          brandId="00000000-0000-4000-8000-0000000c1e03"
           currency="MXN"
-          customerId="3710693645"
+          customerId="7000001002"
           lastCompleteDay="2026-10-25"
         />
       </QueryClientProvider>,

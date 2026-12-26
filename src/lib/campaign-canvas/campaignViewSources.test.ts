@@ -46,11 +46,11 @@ const PAUSED = { key: 'status', label: 'Status', before: 'ACTIVE', after: 'PAUSE
 
 /**
  * The shape `paid_scaffold_propose_duplicate` emits for a copy with two test ad sets (captured
- * from Easy Fit, 2026-10-31): every copied node "changed" only by being created paused, the
+ * from Marca Uno, 2026-10-31): every copied node "changed" only by being created paused, the
  * campaign renamed, and the test ad sets added on the first ad set with their one lever.
  */
 const COPY_DIFF: StructureDiff = {
-  source: { kind: 'campaign', id: '120253141147440236', name: 'ZAPOPAN // MENSAJES' },
+  source: { kind: 'campaign', id: '700000000000001125', name: 'ZAPOPAN // MENSAJES' },
   entries: [
     entry('c0', 'campaign', 'changed', [
       {
@@ -350,7 +350,7 @@ const googlePreview = (channel: 'SEARCH' | 'PERFORMANCE_MAX'): LiveChangePreview
         id: 'g1',
         parentId: null,
         level: 'campaign',
-        name: 'Easy Fit · Brand',
+        name: 'Marca Uno · Brand',
         status: 'ENABLED',
         dailyBudgetMinor: 50000,
         mark: 'changed',

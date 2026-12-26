@@ -39,3 +39,4 @@ export * from './paid-creative';
 export * from './resume';
 export * from './trends';
 export * from './video-editor';
+export * from './canvas-run';

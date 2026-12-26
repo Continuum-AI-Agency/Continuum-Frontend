@@ -694,7 +694,7 @@ describe('the group approve stops waiting once it is answered', () => {
     };
   }
 
-  // Neurosensory, 2026-12-04: the drafts were written in ~1 s, but the footer read
+  // MarcaVino, 2026-12-04: the drafts were written in ~1 s, but the footer read
   // "Starting…" forever because nothing ever cleared the in-flight flag.
   it('clears "Starting…" when the cards it sent leave pending', () => {
     const view = renderApprovable(noop);

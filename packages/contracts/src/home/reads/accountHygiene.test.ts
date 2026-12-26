@@ -6,7 +6,7 @@ import {
   homeHygieneCheckSchema,
 } from './accountHygiene';
 
-const BRAND = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
+const BRAND = '00000000-0000-4000-8000-0000000c1e01';
 const source = { kind: 'paid_media.ads', ref: null, since: null, until: '2026-11-03' };
 
 const naming = {
@@ -18,7 +18,7 @@ const naming = {
   examples: [
     {
       level: 'ad' as const,
-      id: '120252021696220236',
+      id: '700000000000001051',
       name: 'ALEIRA // PRIMER MES $12',
       code: 'wrong_segment_count' as const,
       detail: 'Splits into 1 part on "|"; the convention has 5.',

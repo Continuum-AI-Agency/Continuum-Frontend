@@ -5,11 +5,11 @@ import { englishMessages, render } from '@/i18n/__tests__/render';
 import { HOME_DRAFT_READ_ONLY, HomePresentationContext } from '../../HomePresentationContext';
 import { homeContext, tileOf } from '../opps/__fixtures__/homeContext';
 import {
-  EASY_FIT_PORTFOLIOS,
-  PINK_ELEPHANT_BRAND_ID,
-  PINK_ELEPHANT_PORTFOLIOS,
+  MARCA_UNO_PORTFOLIOS,
+  MARCA_ROSA_BRAND_ID,
+  MARCA_ROSA_PORTFOLIOS,
 } from '../opps/__fixtures__/portfolios';
-import { PINK_ELEPHANT_RECOMMENDATIONS } from './__fixtures__/recommendations';
+import { MARCA_ROSA_RECOMMENDATIONS } from './__fixtures__/recommendations';
 
 // `mock.module` replaces a module for the whole process, so this file runs on its own; every mock
 // spreads the real module.
@@ -21,9 +21,9 @@ type PortfoliosRead = {
 let portfoliosRead: PortfoliosRead = {
   hasAnswer: true,
   isError: false,
-  brandPortfolios: PINK_ELEPHANT_PORTFOLIOS,
+  brandPortfolios: MARCA_ROSA_PORTFOLIOS,
 };
-let recommendations: RecommendationRow[] = PINK_ELEPHANT_RECOMMENDATIONS;
+let recommendations: RecommendationRow[] = MARCA_ROSA_RECOMMENDATIONS;
 const performanceReads: string[] = [];
 // React Query hands back the same report object until it refetches; so does this mock.
 const reports = new Map<RecommendationRow[], unknown>();
@@ -67,14 +67,14 @@ const { CHECKLIST_MISSING, EMAIL_NOTE } = await import('./checklistModel');
 
 afterEach(() => {
   cleanup();
-  portfoliosRead = { hasAnswer: true, isError: false, brandPortfolios: PINK_ELEPHANT_PORTFOLIOS };
-  recommendations = PINK_ELEPHANT_RECOMMENDATIONS;
+  portfoliosRead = { hasAnswer: true, isError: false, brandPortfolios: MARCA_ROSA_PORTFOLIOS };
+  recommendations = MARCA_ROSA_RECOMMENDATIONS;
   performanceReads.length = 0;
   refetch.mockClear();
 });
 
 const frame = () => screen.getByTestId('home-tile-checklist');
-const ctx = homeContext(PINK_ELEPHANT_BRAND_ID, 'recommend');
+const ctx = homeContext(MARCA_ROSA_BRAND_ID, 'recommend');
 
 describe('Client checklist tile', () => {
   it('headlines the open items with the raw count, from the portfolio list alone', () => {
@@ -96,7 +96,7 @@ describe('Client checklist tile', () => {
   });
 
   it('is missing when no portfolio recommends changes for the client', () => {
-    portfoliosRead = { ...portfoliosRead, brandPortfolios: EASY_FIT_PORTFOLIOS };
+    portfoliosRead = { ...portfoliosRead, brandPortfolios: MARCA_UNO_PORTFOLIOS };
     render(<ChecklistTile ctx={ctx} tile={tileOf('checklist')} />);
     expect(frame().getAttribute('data-module-state')).toBe('missing');
     expect(screen.getByTestId('home-tile-missing').textContent).toBe(CHECKLIST_MISSING);
@@ -172,7 +172,7 @@ describe('Client checklist expanded', () => {
     expect(sheet.textContent).toContain(EMAIL_NOTE);
     fireEvent.click(within(sheet).getByRole('button', { name: /Send by email/ }));
     const dialog = await screen.findByTestId('report-email-dialog');
-    expect(dialog.getAttribute('data-brand')).toBe(PINK_ELEPHANT_BRAND_ID);
+    expect(dialog.getAttribute('data-brand')).toBe(MARCA_ROSA_BRAND_ID);
   });
 
   it('says so when nothing is open, and offers no empty export', async () => {

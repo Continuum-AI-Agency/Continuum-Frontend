@@ -16,6 +16,8 @@ import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/
 import { Switch } from '@/components/ui/switch';
 import { useStudioMetadata } from '../../hooks/useStudioMetadata';
 import { ActionConfigFields } from '../../nodes/action/ActionConfigFields';
+import { portKindKey } from '../../nodes/PortHandle';
+import { useNodeNeighborhood } from '../../stores/studioSelectors';
 import { useStudioStore } from '../../stores/useStudioStore';
 import type { ActionNodeData } from '../../types';
 import { configFieldsFor } from '../../utils/actions/actionConfig';
@@ -24,6 +26,7 @@ import { InspectorNote, InspectorSection } from './controls';
 export function ActionSection({ nodeId, data }: { nodeId: string; data: ActionNodeData }) {
   const translateUi = useUiTranslations('studio');
   const metadata = useStudioMetadata();
+  const { edges } = useNodeNeighborhood(nodeId);
 
   const actionId: ActionId | undefined = isActionId(data.actionId) ? data.actionId : undefined;
   const def = actionDef(data.actionId);
@@ -40,6 +43,32 @@ export function ActionSection({ nodeId, data }: { nodeId: string; data: ActionNo
     <>
       <InspectorSection title={translateUi('operation_0f044feb')}>
         <InspectorNote>{metadata(def.description)}</InspectorNote>
+        <ul className="space-y-1 text-xs">
+          {def.inputs.map(({ handle, modality, max }) => {
+            const connected = edges.filter(
+              (e) => e.target === nodeId && e.targetHandle === handle,
+            ).length;
+            return (
+              <li className="flex justify-between gap-2" key={handle}>
+                <span>
+                  {translateUi('wirePort', {
+                    kind: translateUi(portKindKey(handle, modality)),
+                    side: 'input',
+                  })}
+                </span>
+                <span className="tabular-nums text-muted-foreground">
+                  {translateUi('wireCapacity', { connected, limit: max })}
+                </span>
+              </li>
+            );
+          })}
+          <li className="border-t pt-1">
+            {translateUi('wirePort', {
+              kind: translateUi(portKindKey(null, def.output)),
+              side: 'output',
+            })}
+          </li>
+        </ul>
       </InspectorSection>
 
       <InspectorSection title={translateUi('configuration_b332c349')}>

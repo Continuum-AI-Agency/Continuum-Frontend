@@ -5,8 +5,8 @@
 // Clicking it on the current default clears it. Owner/admin/operator only — the Backend refuses
 // anyone else, and the toast says so.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { GalleryHorizontal } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { GalleryHorizontal } from '@/components/icons';
 import { Pill } from '@/components/kibo-ui/pill';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast-imperative';

@@ -21,8 +21,8 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { CalendarCheck, Inbox, Loader2, Sparkles, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CalendarCheck, Inbox, Sparkles, Spinner, X } from '@/components/icons';
 import { ArchetypeBody } from '@/components/live/archetypes/ArchetypeBody';
 import { Button } from '@/components/ui/button';
 import { useToastContext } from '@/components/ui/ToastProvider';
@@ -223,7 +223,7 @@ function WeekCalendarBody({
           variant="outline"
         >
           {planning ? (
-            <Loader2 aria-hidden="true" className="animate-spin" />
+            <Spinner aria-hidden="true" className="animate-spin" />
           ) : (
             <Sparkles aria-hidden="true" />
           )}

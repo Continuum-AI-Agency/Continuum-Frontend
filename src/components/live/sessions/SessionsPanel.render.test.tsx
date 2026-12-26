@@ -125,7 +125,7 @@ function Panel({ onContinue }: { onContinue: (session: LiveSession) => void }) {
 }
 
 describe('Sessions on the recorded beta-brand list', () => {
-  it('lists a session the two agents share once: first title, both icons, its module count', async () => {
+  it('lists a session the two runtimes share once, as Jaina: first title, one icon, its module count', async () => {
     served = { now: recordedNow, sessions: [organicHalf, ...recordedSessions] };
     render(
       <Providers locale="es">
@@ -138,8 +138,9 @@ describe('Sessions on the recorded beta-brand list', () => {
     if (!row) throw new Error('the unified session has no row');
     expect(row.textContent).toContain(fed.title);
     expect(row.textContent).not.toContain('(later turn)');
+    // Both runtimes are one Jaina on screen (the stored `organic` is relabelled, not dropped).
     expect(within(row).getByTestId('live-session-agents').getAttribute('data-agents')).toBe(
-      'jaina organic',
+      'jaina',
     );
     expect(within(row).getByTestId('live-session-module-count').textContent).toBe(
       `${fed.moduleCount} ${fed.moduleCount === 1 ? 'módulo' : 'módulos'}`,
@@ -175,7 +176,10 @@ describe('Sessions on the recorded beta-brand list', () => {
     expect(within(detail).getByTestId('live-session-continue').textContent).toBe(
       'Continue in Live',
     );
-    expect(within(detail).getByTestId('live-session-open-organic')).toBeTruthy();
+    // The organic runtime's cards are drawn on Jaina's page: the thread opens there.
+    expect(within(detail).getByTestId('live-session-open-jaina').getAttribute('href')).toContain(
+      `/jaina?sessionId=${encodeURIComponent(fed.id)}`,
+    );
 
     fireEvent.click(within(detail).getByText('All sessions'));
     expect(await screen.findAllByTestId('live-session-row')).toBeTruthy();

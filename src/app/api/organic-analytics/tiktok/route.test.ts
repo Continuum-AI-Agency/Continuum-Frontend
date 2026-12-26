@@ -226,4 +226,31 @@ describe('POST /api/organic-analytics/tiktok', () => {
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({ errorCode: 'INTEGRATION_NOT_LINKED' });
   });
+
+  // A revoked TikTok token used to come back as a code-less 500, so the dashboard showed a
+  // generic failure instead of "reconnect needed". The edge's code must survive the route.
+  it('keeps a dead-token refusal as a 502 carrying TOKEN_EXPIRED', async () => {
+    state.edgeError = edgeHttpError(502, {
+      error: 'TikTok: reconnect needed — Access token is incorrect or has been revoked.',
+      errorCode: 'TOKEN_EXPIRED',
+      platform: 'tiktok',
+    });
+
+    const response = await POST(buildRequest());
+
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({ errorCode: 'TOKEN_EXPIRED', platform: 'tiktok' });
+  });
+
+  it('passes an edge 404 for an account not linked to the brand through as a 404', async () => {
+    state.edgeError = edgeHttpError(404, {
+      error: 'Integration account is not linked to this brand',
+      errorCode: 'INTEGRATION_NOT_LINKED',
+    });
+
+    const response = await POST(buildRequest());
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ errorCode: 'INTEGRATION_NOT_LINKED' });
+  });
 });

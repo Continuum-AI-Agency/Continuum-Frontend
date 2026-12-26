@@ -39,11 +39,11 @@ describe('resolveEmptyPortfolioState', () => {
   });
 
   it('opens a brand whose portfolios are on Google, not Meta, rather than hiding them', () => {
-    // Easy Fit: two Google portfolios on its Google customer, none on the Meta account.
+    // Marca Uno: two Google portfolios on its Google customer, none on the Meta account.
     expect(
       resolveEmptyPortfolioState({
         brandPortfolioCount: 2,
-        otherAccountIds: ['5251780631'],
+        otherAccountIds: ['7000001004'],
         otherPlatformCount: 2,
       }),
     ).toBe('other-platform');

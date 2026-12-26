@@ -101,7 +101,7 @@ const action = (over: Partial<OptimizerActionFeedRow> = {}): OptimizerActionFeed
     op: 'budget',
     portfolio_id: PORTFOLIO_ID,
     portfolio_name: 'Prospecting',
-    entity_id: '120251303880680236',
+    entity_id: '700000000000001031',
     before: { minor: 500000 },
     after: { minor: 450000 },
     actor_kind: 'autopilot',
@@ -377,7 +377,7 @@ describe('OptimizerActionFeed — timeline by day', () => {
 // The rows carry ids; a person reads names. The name comes from each portfolio's enrolled
 // roster — from the cache when another screen loaded it, read once otherwise.
 describe('OptimizerActionFeed — entity names', () => {
-  const KNOWN_ID = '120251303880680236';
+  const KNOWN_ID = '700000000000001031';
   const seedRoster = () =>
     queryClient.setQueryData(optimizerQueryKeys.enrolledAdsets(PORTFOLIO_ID), [
       { adset_id: KNOWN_ID, adset_name: 'Lookalike 3% — Spain', active: true },
@@ -517,14 +517,14 @@ describe('ActionRow — the quiet Recently applied row', () => {
         <ActionRow
           brandId="brand-1"
           currency="USD"
-          entityNames={new Map([['120251303880680236', 'EASY/BROAD/OCTUBRE']])}
+          entityNames={new Map([['700000000000001031', 'EASY/BROAD/OCTUBRE']])}
           row={action()}
         />
       </ul>,
     );
     const name = screen.getByText('EASY/BROAD/OCTUBRE');
-    expect(name.getAttribute('title')).toBe('120251303880680236');
-    expect(container.textContent).not.toContain('120251303880680236');
+    expect(name.getAttribute('title')).toBe('700000000000001031');
+    expect(container.textContent).not.toContain('700000000000001031');
     expect((container.querySelector('li') as HTMLElement).className).not.toMatch(/\bborder\b/);
   });
 });
@@ -540,7 +540,7 @@ describe('each row is priced in its own currency, never the selected account’s
   const googleReceipt = (requestId: string, budget: string) => ({
     platform: 'google_ads',
     requestId,
-    resourceNames: [`customers/5251780631/campaignBudgets/${budget}`],
+    resourceNames: [`customers/7000001004/campaignBudgets/${budget}`],
   });
   const rows = [
     action({
@@ -568,7 +568,7 @@ describe('each row is priced in its own currency, never the selected account’s
       id: '81f8e056-04ce-43cf-ba02-623eb9c59e35',
       portfolio_id: UNRECORDED_PORTFOLIO,
       portfolio_name: 'Meta portfolio',
-      entity_id: '120253319670510415',
+      entity_id: '700000000000001143',
       before: { minor: 10000 },
       after: { minor: 7982 },
       receipt: { fbtraceId: 'AhZlVKXvP1V' },
@@ -579,8 +579,8 @@ describe('each row is priced in its own currency, never the selected account’s
     actionsState = { data: rows, isLoading: false };
     queryClient.setQueryData(optimizerQueryKeys.portfolios('brand-1'), {
       rows: [
-        { id: GOOGLE_PORTFOLIO, ad_account_id: '5251780631', currency: 'MXN' },
-        { id: UNRECORDED_PORTFOLIO, ad_account_id: 'act_2870759213321514', currency: null },
+        { id: GOOGLE_PORTFOLIO, ad_account_id: '7000001004', currency: 'MXN' },
+        { id: UNRECORDED_PORTFOLIO, ad_account_id: 'act_7000000000001023', currency: null },
       ],
       dropped: 0,
     });
@@ -588,14 +588,14 @@ describe('each row is priced in its own currency, never the selected account’s
     queryClient.setQueryData(optimizerQueryKeys.adAccounts('brand-1'), [
       {
         platform: 'google_ads',
-        account_id: '5251780631',
+        account_id: '7000001004',
         name: null,
         status: null,
         currency: null,
       },
       {
         platform: 'meta_ads',
-        account_id: 'act_2870759213321514',
+        account_id: 'act_7000000000001023',
         name: null,
         status: null,
         currency: null,
@@ -651,7 +651,7 @@ describe('a cross-platform move in the action feed', () => {
   it('folds the legs into one Decision entry beside the single writes', () => {
     actionsState = {
       data: [
-        action({ id: 'single-1', entity_id: '120251303880680999' }),
+        action({ id: 'single-1', entity_id: '700000000000001032' }),
         legRow({
           id: 'leg-1',
           leg: 1,

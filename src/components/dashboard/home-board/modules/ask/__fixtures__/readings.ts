@@ -1,6 +1,6 @@
 // Brand signals for each Home mode, read through the real readBrand / readHomeBoard, so the
 // fixtures can never drift from what the server hands the board. Shaped on production brands:
-// Easy Fit (an autopilot portfolio, leads), Pink Elephant (the client applies the changes).
+// Marca Uno (an autopilot portfolio, leads), Marca Rosa (the client applies the changes).
 import {
   type HomeBrandSignals,
   type HomeMode,
@@ -76,7 +76,7 @@ export const SIGNALS: Record<HomeMode, HomeBrandSignals> = {
     portfolios: [
       portfolio({
         id: 'p-pink',
-        name: 'Pink Elephant Search',
+        name: 'Marca Rosa Search',
         canWrite: false,
         pendingRecommendations: 4,
       }),
@@ -97,8 +97,8 @@ export function ctxFor(
 ): HomeBoardContext {
   const { reading, board } = readingFor(mode);
   return {
-    brandId: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
-    brandName: 'Easy Fit',
+    brandId: '00000000-0000-4000-8000-0000000c1e01',
+    brandName: 'Marca Uno',
     userId: 'user-1',
     adAccounts: [],
     organicAccounts: [],

@@ -11,7 +11,7 @@ import TemplateBlock, { TemplateExecutive, TemplateJustification } from './Templ
 afterEach(cleanup);
 
 /**
- * The fixture is the Backend's own output: `buildAnswerTemplateBlock` over the real Easy Fit
+ * The fixture is the Backend's own output: `buildAnswerTemplateBlock` over the real Marca Uno
  * month read (default narration). Parsing it through the Frontend union is the first test.
  */
 const parseBlock = (raw: unknown): AnswerTemplateBlockV2 => {

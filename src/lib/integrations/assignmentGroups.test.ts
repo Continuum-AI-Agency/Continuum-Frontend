@@ -110,7 +110,7 @@ describe('buildAssignmentSections', () => {
   test('lists a LinkedIn personal profile as a tickable row in the LinkedIn section', () => {
     const sections = buildAssignmentSections(
       response([
-        asset({ asset_pk: 'li-org', type: 'linkedin_organization', name: 'MindPraxis' }),
+        asset({ asset_pk: 'li-org', type: 'linkedin_organization', name: 'MarcaLila' }),
         asset({
           asset_pk: 'li-member',
           type: 'linkedin_member',
@@ -123,7 +123,7 @@ describe('buildAssignmentSections', () => {
     const linkedin = sectionByKey(sections, 'platform:linkedin');
 
     expect(linkedin.rows.map((r) => [r.selectionId, r.label, r.personalProfile])).toEqual([
-      ['li-org', 'MindPraxis', false],
+      ['li-org', 'MarcaLila', false],
       ['li-member', 'Ana Pérez', true],
     ]);
   });

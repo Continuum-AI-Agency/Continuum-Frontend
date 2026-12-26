@@ -14,9 +14,9 @@ import type {
   LiveModule,
   LiveTone,
 } from '@continuum/contracts';
-import { ArrowDown, ArrowRight, ArrowUp, ExternalLink, Minus } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { ArrowDown, ArrowRight, ArrowUp, Minus, SquareArrowOutUpRight } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -278,7 +278,11 @@ export function ActionButton({
         {...(external ? { rel: 'noreferrer', target: '_blank' } : {})}
       >
         {action.label}
-        {external ? <ExternalLink aria-hidden="true" /> : <ArrowRight aria-hidden="true" />}
+        {external ? (
+          <SquareArrowOutUpRight aria-hidden="true" />
+        ) : (
+          <ArrowRight aria-hidden="true" />
+        )}
       </Link>
     );
   }

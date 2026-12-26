@@ -319,7 +319,7 @@ describe('OptimizerPortfolios', () => {
     expect(queryByTestId('portfolio-lead')).toBeNull();
   });
 
-  // Pink Elephant, 2026-11-01: "Evento Webinar 29 Octubre" is a Google portfolio stored in MXN,
+  // Marca Rosa, 2026-11-01: "Evento Webinar 29 Octubre" is a Google portfolio stored in MXN,
   // but the selected account's currency could not be read (Meta refused the account), and the
   // row printed "100" — money with no code. A portfolio's money is in its own currency first.
   it("prints a portfolio's money in its own currency when the account's is unknown", () => {
@@ -332,7 +332,7 @@ describe('OptimizerPortfolios', () => {
     expect(daily?.textContent).toContain('MXN');
   });
 
-  // Easy Fit, 2026-11-01: the selected account is the Meta one and both portfolios are Google
+  // Marca Uno, 2026-11-01: the selected account is the Meta one and both portfolios are Google
   // ones, so the list opened on "Portfolios (0)" with the two behind "All accounts · 2" — a
   // page that reads as "no portfolios". An empty account with portfolios elsewhere opens on them.
   it('opens on all accounts when this account has none and others do, until the person picks', () => {
@@ -341,13 +341,13 @@ describe('OptimizerPortfolios', () => {
       brandPortfolioCount: 2,
       brandGroups: [
         {
-          accountId: '5251780631',
-          label: 'Easy Fit Google',
+          accountId: '7000001004',
+          label: 'Marca Uno Google',
           known: true,
           isSelected: false,
           portfolios: [
-            portfolio({ id: 'g1', name: 'Leads // Google Ads only', ad_account_id: '5251780631' }),
-            portfolio({ id: 'g2', name: 'Test — Google Ads', ad_account_id: '5251780631' }),
+            portfolio({ id: 'g1', name: 'Leads // Google Ads only', ad_account_id: '7000001004' }),
+            portfolio({ id: 'g2', name: 'Test — Google Ads', ad_account_id: '7000001004' }),
           ],
         },
       ],
@@ -363,7 +363,7 @@ describe('OptimizerPortfolios', () => {
 // The three production portfolios the live bench (stale:portfolios:live) named on 2026-09-23.
 // Days, last cycle, roster state and counts are the real figures; roster_absent_since is a
 // fixture value. Noon UTC so the "since" day reads the same in any test timezone.
-const DANIEL_OVER = {
+const PERSONA_UNO_OVER = {
   adset_count: 2,
   last_actual_cycle_at: '2026-07-23T12:00:00Z',
   stale_for_days: 61,
@@ -434,7 +434,7 @@ describe('OptimizerPortfolios — a portfolio dead on Meta reads stale', () => {
     const { getByRole } = renderList({
       portfolios: [
         portfolio({ id: 'p1', name: 'Citas Agosto - check leads', ...CITAS_OVER }),
-        portfolio({ id: 'p2', name: 'Daniel Gutierrez Buendia', ...DANIEL_OVER }),
+        portfolio({ id: 'p2', name: 'Persona Uno', ...PERSONA_UNO_OVER }),
         portfolio({ id: 'p3', name: 'Reporte Agosto - Citas y Mensajes', ...REPORTE_OVER }),
       ],
     });
@@ -445,11 +445,11 @@ describe('OptimizerPortfolios — a portfolio dead on Meta reads stale', () => {
     expect(citas.querySelector('[data-testid="roster-chip"]')?.textContent).toBe(
       'roster gone since Aug 6 · 12 of 12 ad sets',
     );
-    const daniel = getByRole('button', { name: 'Open Daniel Gutierrez Buendia' });
-    expect(daniel.querySelector('[data-testid="stale-chip"]')?.textContent).toBe(
+    const personaUno = getByRole('button', { name: 'Open Persona Uno' });
+    expect(personaUno.querySelector('[data-testid="stale-chip"]')?.textContent).toBe(
       'last cycle 61 days ago',
     );
-    expect(daniel.querySelector('[data-testid="roster-chip"]')?.textContent).toBe(
+    expect(personaUno.querySelector('[data-testid="roster-chip"]')?.textContent).toBe(
       'roster gone since Jul 24 · 2 of 2 ad sets',
     );
     const reporte = getByRole('button', { name: 'Open Reporte Agosto - Citas y Mensajes' });

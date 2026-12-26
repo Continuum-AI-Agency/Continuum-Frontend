@@ -5,7 +5,7 @@ import {
   PORTFOLIO_IDS,
   PORTFOLIOS,
   TOP_CAMPAIGNS,
-} from './__fixtures__/easyFitMeta';
+} from './__fixtures__/marcaUnoMeta';
 import { scaleEn } from './__fixtures__/scaleEn';
 import { buildMix, foldTail, mixHeadline } from './branchesModel';
 import { type MetaRankRow, rankRowOf } from './metaLensModel';
@@ -18,7 +18,7 @@ function mixOf(rows: MetaRankRow[] = campaigns, portfolios = PORTFOLIOS) {
   return mix;
 }
 
-describe('buildMix on Easy Fit (Oct 3 – Nov 2)', () => {
+describe('buildMix on Marca Uno (Oct 3 – Nov 2)', () => {
   const mix = mixOf();
 
   it('reads by branch and measures purchases against the Tours goal', () => {

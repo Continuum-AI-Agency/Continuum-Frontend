@@ -50,6 +50,7 @@ describe('MetaReconnectBanner', () => {
       screen.getByText("Meta stopped accepting this brand's Facebook connection"),
     ).toBeTruthy();
     expect(screen.getByText(`Meta said: "${META_MESSAGE}"`)).toBeTruthy();
+    expect(screen.getByText(/Relinking does not restart/)).toBeTruthy();
     expect(screen.queryByText(/belongs to a teammate/)).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reconnect with Facebook' }));

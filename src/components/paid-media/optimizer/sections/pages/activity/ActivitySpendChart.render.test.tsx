@@ -17,9 +17,9 @@ afterEach(cleanup);
 const NOW = new Date(2026, 10, 2, 12, 0, 0);
 const days = activityDays(7, NOW);
 const account: ChartAccount = {
-  id: 'act_521903353286118',
+  id: 'act_700000000001009',
   platform: 'meta',
-  name: 'Easy Fit',
+  name: 'Marca Uno',
   currency: 'MXN',
 };
 
@@ -76,7 +76,7 @@ describe('ActivitySpendChart — the spend line', () => {
     expect(figure.textContent).toContain('$386 MXN/day');
     expect(figure.textContent).toContain('4 days without ads');
     expect(screen.getByTestId('activity-chart').textContent).toContain('Oct 26 – Nov 1');
-    expect(screen.getByTestId('activity-chart').textContent).toContain('Meta · Easy Fit');
+    expect(screen.getByTestId('activity-chart').textContent).toContain('Meta · Marca Uno');
   });
 
   it('shades every complete day the account showed no ad, and never today', () => {

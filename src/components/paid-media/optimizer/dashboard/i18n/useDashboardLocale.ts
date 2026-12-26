@@ -1,5 +1,5 @@
-// The ONE place the Easy Fit dashboard decides its language. Spanish is the product default
-// for this module (the audience is Easy Fit in Mexico). When the product-wide language
+// The ONE place the Marca Uno dashboard decides its language. Spanish is the product default
+// for this module (the audience is Marca Uno in Mexico). When the product-wide language
 // switcher lands, this hook reads it — nothing else in the dashboard changes.
 
 import { DASHBOARD_DICTIONARIES, type DashboardDictionary } from './dictionary';

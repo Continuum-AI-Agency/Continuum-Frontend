@@ -1,7 +1,7 @@
 'use client';
 
-import { Check, Clock, Loader2, Minus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { Check, Clock, type IconComponent, Minus, Spinner } from '@/components/icons';
 import { localizeOrganicAgentLabel } from '@/lib/ui/organicLifecycleLabels';
 import { cn } from '@/lib/utils';
 import { presentAgentError } from './agentNotices';
@@ -13,9 +13,9 @@ import type { CheckpointState } from './types';
 
 type LadderState = 'done' | 'active' | 'waiting' | 'pending';
 
-const LADDER_ICON: Record<LadderState, typeof Check> = {
+const LADDER_ICON: Record<LadderState, IconComponent> = {
   done: Check,
-  active: Loader2,
+  active: Spinner,
   waiting: Clock,
   pending: Minus,
 };

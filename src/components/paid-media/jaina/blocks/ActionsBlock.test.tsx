@@ -125,8 +125,8 @@ describe('ActionsBlock', () => {
         block={block([
           row({
             entity: {
-              id: '521903353286118',
-              name: 'account-521903353286118',
+              id: '700000000001009',
+              name: 'account-700000000001009',
               kind: null,
               level: 'account',
             },
@@ -136,7 +136,7 @@ describe('ActionsBlock', () => {
       />,
     );
     const sentence = () => container.querySelector('[data-testid="actions-sentence"]');
-    expect(sentence()?.textContent).toContain('account-521903353286118 (account)');
+    expect(sentence()?.textContent).toContain('account-700000000001009 (account)');
     expect(
       container.querySelector('[data-testid="actions-entity"]')?.getAttribute('data-entity-level'),
     ).toBe('account');

@@ -11,6 +11,7 @@ import {
 } from '@/components/library/__tests__/renderWithCreativeI18n';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import { useAgentRunStore } from '@/lib/agents/runStore';
+import { brandBookQueryKey } from '@/lib/brands/useBrandBook.client';
 import { CanvasRuntimeProvider } from '../contexts/CanvasRuntimeContext';
 import { clearVideoAspectCache } from '../hooks/useSnapToVideoAspect';
 import { useStudioStore } from '../stores/useStudioStore';
@@ -63,14 +64,15 @@ const renderNode = (data: HyperframesAgentNodeData) => {
       },
     ],
   });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const brandProfileId = '22222222-2222-4222-8222-222222222222';
+  client.setQueryData(brandBookQueryKey(brandProfileId), null);
   return render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={client}>
       <ToastProvider>
         <CanvasRuntimeProvider
           value={{
-            brandProfileId: '22222222-2222-4222-8222-222222222222',
+            brandProfileId,
             roomId: 'room-1',
             flushSave: async () => undefined,
           }}

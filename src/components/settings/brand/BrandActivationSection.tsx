@@ -1,15 +1,15 @@
-import {
-  ArrowUpRight,
-  BookOpen,
-  Library,
-  Link2,
-  type LucideIcon,
-  Plug,
-  Target,
-} from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import {
+  ArrowUpRight,
+  BookOpen,
+  type IconComponent,
+  Library,
+  Link2,
+  Plug,
+  Target,
+} from '@/components/icons';
 
 import { GlossaryTooltip } from '@/components/shared/glossary';
 
@@ -19,7 +19,7 @@ import { GlossaryTooltip } from '@/components/shared/glossary';
 // the existing section; nothing here duplicates those surfaces or their data.
 
 type ActivationTarget = {
-  icon: LucideIcon;
+  icon: IconComponent;
   title: string;
   description: ReactNode;
   href: string;
@@ -32,21 +32,21 @@ function getActivationTargets(tUi: ReturnType<typeof useTranslations<'settings'>
       icon: Library,
       title: tUi('m_9b1de8ceed'),
       description: tUi('m_8e1a745529'),
-      href: '/settings?section=brand-book',
+      href: '/settings/brand-intelligence',
       cta: tUi('m_56e4cfea9d'),
     },
     {
       icon: BookOpen,
       title: tUi('m_dec1fccaba'),
       description: tUi('m_86bf540bdc'),
-      href: '/settings?section=knowledge',
+      href: '/settings/knowledge',
       cta: tUi('m_24e9e92419'),
     },
     {
       icon: Plug,
       title: tUi('m_a7881cac6e'),
       description: tUi('m_cd181c9038'),
-      href: '/settings?section=integrations',
+      href: '/settings/integrations',
       cta: tUi('m_4abf45a49c'),
     },
     {
@@ -72,7 +72,7 @@ function ConnectionsCard() {
           <GlossaryTooltip termKey="mcp">MCP</GlossaryTooltip> {tUi('m_c64b5c36a0')}
         </>
       }
-      href="/settings?section=connections"
+      href="/settings/connections"
       cta={tUi('m_223fb7fa49')}
     />
   );

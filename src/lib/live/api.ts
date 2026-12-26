@@ -39,14 +39,22 @@ import {
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api/errors';
 import { request } from '@/lib/api/http';
+import { useOptionalLiveContext } from '@/components/live/shell/LiveContext';
 import {
   isCanvasQueryKey,
   liveQueryKeys,
   mergeCanvasIntoList,
   mergeCanvasIntoResponse,
   mergeModules,
+  moveModuleLocally,
   patchModuleLocally,
+  placeModuleLocally,
+  removeModule,
 } from './cache';
+import { useLiveCanvasLocale } from '@/components/live/shell/LiveLocaleProvider';
+import { liveCatalogArchetype, liveCatalogSize, liveCatalogTitleIfLoaded } from './catalogIndex';
+import { markUnconfirmedModule } from './persist';
+import { answerFromServerRead, takeLiveServerRead } from './serverRead';
 
 const withBrand = (path: string, brandId: string) =>
   `${path}?brandId=${encodeURIComponent(brandId)}`;
@@ -147,6 +155,49 @@ export function isLiveNotDeployed(error: unknown): boolean {
 const noRetryOnRefusal = (failures: number, error: unknown) =>
   !isLiveNotEnabled(error) && !isLiveNotDeployed(error) && failures < 1;
 
+/**
+ * Reads one board: the saved canvas, or Now. Now's first read takes the one the server started for
+ * this page when there is one (serverRead.ts), so it is not asked again after hydration.
+ */
+export async function readLiveCanvas(
+  brandId: string,
+  canvasId: string | null,
+): Promise<LiveNowResponse> {
+  if (canvasId) return liveApi.canvas(brandId, canvasId);
+  const served = await answerFromServerRead<LiveNowResponse>(takeLiveServerRead(brandId, 'now'));
+  return served ?? liveApi.now(brandId);
+}
+
+async function readLiveCanvases(brandId: string): Promise<LiveCanvasesResponse> {
+  const served = await answerFromServerRead<LiveCanvasesResponse>(
+    takeLiveServerRead(brandId, 'canvases'),
+  );
+  return served ?? liveApi.canvases(brandId);
+}
+
+/** How long a board read stays fresh: a tab opened again within it is drawn without a read. */
+export const LIVE_CANVAS_STALE_MS = 30_000;
+
+const canvasQueryKey = (brandId: string, canvasId: string | null) =>
+  canvasId ? liveQueryKeys.canvas(brandId, canvasId) : liveQueryKeys.now(brandId);
+
+/**
+ * Starts reading a board the person is about to open (a tab under the pointer or focus), so it is
+ * there when they click. A board read in the last LIVE_CANVAS_STALE_MS is not read again.
+ */
+export function prefetchLiveCanvas(
+  queryClient: QueryClient,
+  brandId: string,
+  canvasId: string | null,
+): Promise<void> {
+  return queryClient.prefetchQuery({
+    queryKey: canvasQueryKey(brandId, canvasId),
+    queryFn: () => readLiveCanvas(brandId, canvasId),
+    staleTime: LIVE_CANVAS_STALE_MS,
+    retry: false,
+  });
+}
+
 /** The canvas the page shows: the brand's Now canvas (`canvasId` null) or a saved one. */
 export function useLiveCanvas(
   brandId: string,
@@ -155,12 +206,12 @@ export function useLiveCanvas(
   enabled = true,
 ) {
   return useQuery({
-    queryKey: canvasId ? liveQueryKeys.canvas(brandId, canvasId) : liveQueryKeys.now(brandId),
-    queryFn: () => (canvasId ? liveApi.canvas(brandId, canvasId) : liveApi.now(brandId)),
+    queryKey: canvasQueryKey(brandId, canvasId),
+    queryFn: () => readLiveCanvas(brandId, canvasId),
     ...(initialNow && !canvasId
       ? { initialData: initialNow, initialDataUpdatedAt: Date.now() }
       : {}),
-    staleTime: 30_000,
+    staleTime: LIVE_CANVAS_STALE_MS,
     enabled,
     retry: noRetryOnRefusal,
   });
@@ -169,7 +220,7 @@ export function useLiveCanvas(
 export function useLiveCanvases(brandId: string, enabled = true) {
   return useQuery({
     queryKey: liveQueryKeys.canvases(brandId),
-    queryFn: () => liveApi.canvases(brandId),
+    queryFn: () => readLiveCanvases(brandId),
     select: (response: LiveCanvasesResponse) => response.canvases,
     staleTime: 60_000,
     enabled,
@@ -199,9 +250,117 @@ export function foldModulesIntoCache(
     queryKey: liveQueryKeys.all(brandId),
   })) {
     if (!data || !isCanvasQueryKey(key)) continue;
-    const next = mergeModules(data, modules);
+    const next = mergeModules(withoutAnsweredStandIns(data, modules), modules);
     if (next !== data) queryClient.setQueryData(key, next);
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// A module placed before the Backend answers (an optimistic `place`): its stand-in, drawn pending
+// at its catalog size where the Backend will put it, until the real module arrives — by the op's
+// answer or by realtime, whichever lands first — and takes its place.
+
+type StandIn = { id: string; canvasId: string; type: string; layer: 'base' | 'personal' };
+const standIns: StandIn[] = [];
+
+function holdStandIn(standIn: StandIn): void {
+  standIns.push(standIn);
+  markUnconfirmedModule(standIn.id, true);
+}
+
+function releaseStandIn(id: string): void {
+  const index = standIns.findIndex((held) => held.id === id);
+  if (index >= 0) standIns.splice(index, 1);
+  markUnconfirmedModule(id, false);
+}
+
+/** The response without the stand-ins these arriving modules answer (same canvas, layer, type). */
+function withoutAnsweredStandIns(
+  response: LiveNowResponse,
+  arriving: readonly LiveModule[],
+): LiveNowResponse {
+  if (standIns.length === 0) return response;
+  const held = new Set(response.modules.map((module) => module.id));
+  let next = response;
+  for (const module of arriving) {
+    if (held.has(module.id) || module.canvasId !== response.canvas.id) continue;
+    const answered = standIns.find(
+      (standIn) =>
+        standIn.canvasId === module.canvasId &&
+        standIn.type === module.type &&
+        standIn.layer === (module.layer ?? 'base') &&
+        next.modules.some((candidate) => candidate.id === standIn.id),
+    );
+    if (!answered) continue;
+    next = removeModule(next, answered.id);
+    releaseStandIn(answered.id);
+  }
+  return next;
+}
+
+const sameParams = (a: unknown, b: unknown) => JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
+
+/**
+ * The stand-in for a `place` on this canvas, or null when the page cannot tell where the Backend
+ * will put it: a type outside the slim catalog, a locked board, a question already on the canvas
+ * (the Backend re-reads that one in place), or Now with no reader known (it lands in their layer).
+ */
+export function standInFor(
+  response: LiveNowResponse,
+  op: LiveOp,
+  reader: { readerId: string | null; locale: LiveLocale },
+  now: Date = new Date(),
+): LiveModule | null {
+  const { readerId } = reader;
+  const draft = op.op === 'place' ? op.module : undefined;
+  if (!draft || draft.id) return null;
+  const size = liveCatalogSize(draft.type);
+  const archetype = liveCatalogArchetype(draft.type);
+  if (!size || !archetype || response.canvas.locked) return null;
+  const onNow = response.canvas.kind === 'now';
+  if (onNow && !readerId) return null;
+  const layer = onNow ? ('personal' as const) : ('base' as const);
+  const params = draft.params ?? {};
+  const asked = response.modules.some(
+    (module) =>
+      module.type === draft.type &&
+      (module.layer ?? 'base') === layer &&
+      module.state !== 'removed' &&
+      sameParams(module.params, params),
+  );
+  if (asked) return null;
+  const at = now.toISOString();
+  const latest = response.modules.reduce((seq, module) => Math.max(seq, module.seq), 0);
+  return {
+    id: crypto.randomUUID(),
+    brandId: response.canvas.brandId,
+    canvasId: response.canvas.id,
+    type: draft.type,
+    archetype,
+    title: draft.title ?? liveCatalogTitleIfLoaded(draft.type, reader.locale) ?? draft.type,
+    reason: draft.reason ?? '',
+    origin: 'user',
+    sessionRef: null,
+    params,
+    spec: draft.spec ?? { tool: draft.type, args: {} },
+    // A producer that already holds the read sends it along: the frame draws it at once.
+    envelope: draft.envelope ?? {
+      status: 'pending',
+      reasonCode: 'job_running',
+      source: { surface: 'http' },
+    },
+    zone: 'focus',
+    size: draft.size ?? size,
+    pinned: false,
+    locked: false,
+    state: 'active',
+    turn: response.canvas.turn,
+    createdAt: at,
+    updatedAt: at,
+    seq: latest,
+    layer,
+    ownerUserId: onNow ? readerId : null,
+  };
 }
 
 /** Folds a canvas row into the canvas queries and the saved-canvas list. */
@@ -241,11 +400,15 @@ const localPatchOf = (
 };
 
 /**
- * One op on a canvas. Pin, lock and remove show at once (rolled back if the Backend refuses);
- * every op's answer is folded into the cache the way a broadcast would be.
+ * One op on a canvas. Pin, lock, remove and move show at once (rolled back if the Backend
+ * refuses), and a place draws its module's frame at once, pending, at its catalog size (a stand-in
+ * the real module replaces); every op's answer is folded into the cache the way a broadcast would be.
  */
 export function useLiveOp(brandId: string) {
   const queryClient = useQueryClient();
+  const readerId = useOptionalLiveContext()?.readerId ?? null;
+  // A stand-in's title is the catalog's, in the canvas's language (the Backend's choice too).
+  const locale = useLiveCanvasLocale('es');
   return useMutation({
     mutationFn: ({ canvasId, op, origin = 'user', sessionRef }: LiveOpInput) =>
       liveApi.ops({
@@ -258,19 +421,53 @@ export function useLiveOp(brandId: string) {
       }),
     onMutate: async ({ canvasId, op }) => {
       const key = canvasId ? liveQueryKeys.canvas(brandId, canvasId) : liveQueryKeys.now(brandId);
+      const held = queryClient.getQueryData<LiveNowResponse>(key);
+      const standIn = held ? standInFor(held, op, { readerId, locale }) : null;
+      if (standIn) {
+        // No cancel: a read in flight must still land; the stand-in is folded over it by id.
+        holdStandIn({
+          id: standIn.id,
+          canvasId: standIn.canvasId ?? '',
+          type: standIn.type,
+          layer: standIn.layer ?? 'base',
+        });
+        queryClient.setQueryData<LiveNowResponse>(key, (data) =>
+          data ? placeModuleLocally(data, standIn) : data,
+        );
+        return { key, previous: undefined, standInId: standIn.id };
+      }
       const patch = localPatchOf(op);
-      if (!patch || !op.moduleId) return { key, previous: undefined };
+      const moves = op.op === 'move' && op.moduleId && op.position !== undefined;
+      if ((!patch && !moves) || !op.moduleId) return { key, previous: undefined };
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<LiveNowResponse>(key);
-      if (previous) queryClient.setQueryData(key, patchModuleLocally(previous, op.moduleId, patch));
+      if (previous) {
+        queryClient.setQueryData(
+          key,
+          patch
+            ? patchModuleLocally(previous, op.moduleId, patch)
+            : moveModuleLocally(previous, op.moduleId, op.position ?? 0),
+        );
+      }
       return { key, previous };
     },
     onError: (_error, _input, context) => {
+      if (context?.standInId) dropStandIn(queryClient, context.key, context.standInId);
       if (context?.previous) queryClient.setQueryData(context.key, context.previous);
       void queryClient.invalidateQueries({ queryKey: liveQueryKeys.all(brandId) });
     },
-    onSuccess: (response) => foldModulesIntoCache(queryClient, brandId, response.modules),
+    onSuccess: (response, _input, context) => {
+      foldModulesIntoCache(queryClient, brandId, response.modules);
+      // The answer held no module for it (a refusal folded as nothing): the stand-in leaves.
+      if (context?.standInId) dropStandIn(queryClient, context.key, context.standInId);
+    },
   });
+}
+
+function dropStandIn(queryClient: QueryClient, key: readonly unknown[], id: string): void {
+  if (!standIns.some((held) => held.id === id)) return;
+  releaseStandIn(id);
+  queryClient.setQueryData<LiveNowResponse>(key, (data) => (data ? removeModule(data, id) : data));
 }
 
 export function useRefreshLiveModule(brandId: string) {

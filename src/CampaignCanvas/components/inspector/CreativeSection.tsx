@@ -28,19 +28,19 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  ArrowUpFromLine,
   Film,
   GalleryHorizontal,
   GripVertical,
-  ImageIcon,
+  Image,
   LibraryBig,
   Sparkles,
   Trash2,
-  Upload,
-} from 'lucide-react';
-import { useRef, useState } from 'react';
+} from '@/components/icons';
 import { LibraryMediaPickerDialog } from '@/components/library/editor/LibraryMediaPickerDialog';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -94,7 +94,7 @@ function Thumb({
   assetUrl?: string;
   className?: string;
 }) {
-  const Icon = kind === 'video' ? Film : kind === 'carousel' ? GalleryHorizontal : ImageIcon;
+  const Icon = kind === 'video' ? Film : kind === 'carousel' ? GalleryHorizontal : Image;
   return (
     <div className={cn('relative overflow-hidden bg-muted', className)}>
       {thumbnailUrl ? (
@@ -435,7 +435,7 @@ export function CreativeSection({ node }: { node: CampaignCanvasNodeMap['creativ
             disabled={!activeBrandId || carouselFull}
             onClick={() => fileInputRef.current?.click()}
           >
-            <Upload aria-hidden />
+            <ArrowUpFromLine aria-hidden />
             {uiText('upload_865e89d')}
           </Button>
           <Button

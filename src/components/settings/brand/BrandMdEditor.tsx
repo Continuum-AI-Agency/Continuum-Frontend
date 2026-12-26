@@ -219,7 +219,7 @@ export function BrandMdEditor({
               <SafeMarkdown
                 content={parsed.body}
                 mode="static"
-                className="prose prose-invert prose-sm max-w-none"
+                className="prose prose-sm max-w-none dark:prose-invert"
               />
             ) : (
               <p className="text-sm text-muted-foreground">{tUi('m_3b7f7df57c')}</p>

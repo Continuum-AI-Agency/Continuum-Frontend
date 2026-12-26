@@ -7,11 +7,11 @@ import {
   homeBriefReadSchema,
 } from './brief';
 
-const BRAND = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
+const BRAND = '00000000-0000-4000-8000-0000000c1e01';
 
 const source = {
   kind: 'brand_profiles.reporting_cache',
-  ref: 'act_521903353286118',
+  ref: 'act_700000000001009',
   since: '2026-11-01',
   until: '2026-11-02',
 };
@@ -47,7 +47,7 @@ const opportunitySentence = {
       field: 'impact_per_day',
       source: {
         kind: 'optimizer.account_daily_reads',
-        ref: '5251780631|platform_signal:8c5a8858',
+        ref: '7000001004|platform_signal:8c5a8858',
         since: '2026-11-03',
         until: '2026-11-03',
       },

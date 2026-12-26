@@ -327,7 +327,7 @@ describe('Prism blocks + validateReport', () => {
   });
 
   // The actions block is the one built to be deep-linked, and live it shipped every row on
-  // `account-521903353286118` while the prose beside it named ITESO and CAÑADAS. The schema
+  // `account-700000000001009` while the prose beside it named ITESO and CAÑADAS. The schema
   // only ever required a non-empty string; this rule is the witness, the Backend resolver
   // (`resolveBlockEntities`) is the fix, and both read the same name-matching helpers.
   describe('action_entity_is_account', () => {
@@ -370,7 +370,7 @@ describe('Prism blocks + validateReport', () => {
         [
           scope,
           actionsBlock(
-            { id: null, name: 'account-521903353286118', kind: null, level: null },
+            { id: null, name: 'account-700000000001009', kind: null, level: null },
             'Reduce budget on ITESO // MENSAJES // AGOSTO 2026 by 30%',
           ),
         ] as never,
@@ -385,8 +385,8 @@ describe('Prism blocks + validateReport', () => {
         scope,
         actionsBlock(
           {
-            id: '521903353286118',
-            name: 'account-521903353286118',
+            id: '700000000001009',
+            name: 'account-700000000001009',
             kind: 'account',
             level: 'account',
           },
@@ -403,8 +403,8 @@ describe('Prism blocks + validateReport', () => {
             scope,
             actionsBlock(
               {
-                id: '521903353286118',
-                name: 'account-521903353286118',
+                id: '700000000001009',
+                name: 'account-700000000001009',
                 kind: 'account',
                 level: 'account',
               },

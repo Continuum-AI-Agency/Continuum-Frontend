@@ -11,6 +11,7 @@ import { StageTextCanvas } from '@/components/video-studio/motion/StageTextCanva
 import { clipEffectSpecFromEditorClip } from '@/lib/client-render/executors/timelineEditor';
 import type { TimelineItem } from '../../../types';
 import { clipEffectsToCss } from '../../../utils/render/effectSpec';
+import { editorAudioTracks } from '../../../utils/splice/timelineAudioEnvelope';
 import { orderedVideoClips } from '../editorProjectV2AssemblyModel';
 import { nestedPreviewGroups } from '../nestedSequencePreview';
 import type { OverlayPreviewLayer } from '../overlayPreview';
@@ -29,8 +30,11 @@ const activeAt = (clip: EditorClip, sec: number): boolean =>
   clip.enabled && sec >= clip.timelineStartSec && sec < clipEnd(clip);
 
 /** The main track as the playback driver's sequence; the other lanes ride as layers. */
-export function mainTrackLayout(project: EditorProjectV2): TimelineLayout {
-  const clips = orderedVideoClips(mainVideoTrack(project)).filter((clip) => clip.enabled);
+export function mainTrackLayout(
+  project: EditorProjectV2,
+  ordered = orderedVideoClips(mainVideoTrack(project)),
+): TimelineLayout {
+  const clips = ordered.filter((clip) => clip.enabled);
   return {
     totalSec: project.durationSec,
     clips: clips.map((clip, order) => ({
@@ -120,11 +124,41 @@ export const EditStage = memo(function EditStage({
 }) {
   const { width: canvasWidth, height: canvasHeight } = project.canvas;
   const { ref, box } = useFittedFrame(canvasWidth / canvasHeight);
-  const main = mainVideoTrack(project);
-  const layout = useMemo(() => mainTrackLayout(project), [project]);
+  const { main, clips, byId, visible, overlayClips, titles, layout } = useMemo(() => {
+    const main = mainVideoTrack(project);
+    const clips = orderedVideoClips(main);
+    const byId = new Map(clips.map((clip) => [clip.id, clip]));
+    // A muted video track is silent, not invisible; only `enabled` hides picture.
+    const visible = project.tracks.filter(
+      (track) => track.enabled && (track.kind === 'video' || !track.muted),
+    );
+    const overlayClips = [
+      ...visible.flatMap((track) => (track.kind === 'overlay' ? track.clips : [])),
+      ...visible
+        .filter((track) => track.kind === 'video' && track.id !== main?.id)
+        .sort((left, right) => left.order - right.order)
+        .flatMap((track) => (track.kind === 'video' ? track.clips : [])),
+    ];
+    const textClips = visible.flatMap((track) =>
+      track.kind === 'text' ? track.clips.filter((clip) => clip.enabled) : [],
+    );
+    const captionClips = visible.flatMap((track) =>
+      track.kind === 'caption' ? track.clips.filter((clip) => clip.enabled) : [],
+    );
+
+    return {
+      main,
+      clips,
+      byId,
+      visible,
+      overlayClips,
+      titles: [...captionClips, ...textClips],
+      layout: mainTrackLayout(project, clips),
+    };
+  }, [project]);
   const mediaFor = useCallback(
     (clipId: string): ClipMedia | undefined => {
-      const clip = main?.clips.find((candidate) => candidate.id === clipId);
+      const clip = byId.get(clipId);
       return clip
         ? {
             kind: 'video',
@@ -134,7 +168,11 @@ export const EditStage = memo(function EditStage({
           }
         : undefined;
     },
-    [main, urls],
+    [byId, urls],
+  );
+  const mainAudible = useMemo(
+    () => editorAudioTracks(project).some((track) => track.id === main?.id),
+    [project, main],
   );
   const audioPreview = useEditorProjectV2AudioPreview({ project, layout, exactUrls: urls });
   const playback = usePlayheadPlayback({
@@ -146,7 +184,7 @@ export const EditStage = memo(function EditStage({
   useLayoutEffect(() => store.connect(playback));
   useEffect(() => store.publish(playback.playheadSec, playback.isPlaying));
   const sec = playback.playheadSec;
-  const active = orderedVideoClips(main).find((clip) => activeAt(clip, sec));
+  const active = clips.find((clip) => activeAt(clip, sec));
   // One object per clip, not per render: the shader preview re-renders whenever it changes.
   const activeEffects = useMemo(
     () => (active ? clipEffectSpecFromEditorClip(active, project) : undefined),
@@ -155,28 +193,14 @@ export const EditStage = memo(function EditStage({
   const activeT = active
     ? Math.max(0, Math.min(1, (sec - active.timelineStartSec) / active.durationSec))
     : 0;
-  // A muted video track is silent, not invisible; only `enabled` hides picture.
-  const visible = project.tracks.filter(
-    (track) => track.enabled && (track.kind === 'video' || !track.muted),
-  );
-  const overlayLayers = [
-    ...visible.flatMap((track) => (track.kind === 'overlay' ? track.clips : [])),
-    ...visible
-      .filter((track) => track.kind === 'video' && track.id !== main?.id)
-      .sort((left, right) => left.order - right.order)
-      .flatMap((track) => (track.kind === 'video' ? track.clips : [])),
-  ].flatMap((clip) => {
+  const overlayLayers = overlayClips.flatMap((clip) => {
     const layer = layerFor(project, clip, urls.get(clip.id), sec);
     return layer ? [layer] : [];
   });
-  const textClips = visible.flatMap((track) =>
-    track.kind === 'text' ? track.clips.filter((clip) => clip.enabled) : [],
+  const selection = useMemo(
+    () => (selectedClipId ? findClip(project, selectedClipId) : undefined),
+    [project, selectedClipId],
   );
-  const captionClips = visible.flatMap((track) =>
-    track.kind === 'caption' ? track.clips.filter((clip) => clip.enabled) : [],
-  );
-
-  const selection = selectedClipId ? findClip(project, selectedClipId) : undefined;
   const selected = selection?.clip;
   const handlesFor =
     selected &&
@@ -228,11 +252,11 @@ export const EditStage = memo(function EditStage({
             playheadSec: sec,
             overlayLayerFor: (clip, time, space) => layerFor(space, clip, urls.get(clip.id), time),
           })}
-          mediaMuted={audioPreview.active || !active?.audioEnabled || Boolean(main?.muted)}
+          mediaMuted={audioPreview.active || !active?.audioEnabled || !mainAudible}
           motionPath={
             <>
               <StageTextCanvas
-                clips={[...captionClips, ...textClips]}
+                clips={titles}
                 project={project}
                 sec={sec}
                 width={canvasWidth}

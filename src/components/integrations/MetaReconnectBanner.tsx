@@ -7,10 +7,10 @@
 // reconnects and re-offers a permission the person unticked.
 'use client';
 
-import { Info, TriangleAlert } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { Info, TriangleAlert } from '@/components/icons';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useStartMetaSync } from '@/lib/api/integrations';
@@ -31,6 +31,7 @@ function metaCallbackUrl(context: string): string {
 
 export function MetaReconnectBanner({ issue, brandProfileId }: MetaReconnectBannerProps) {
   const tUi = useTranslations('settings');
+  const common = useTranslations('common');
   const router = useRouter();
   const startMetaSync = useStartMetaSync();
   const [isReconnecting, setIsReconnecting] = useState(false);
@@ -73,6 +74,7 @@ export function MetaReconnectBanner({ issue, brandProfileId }: MetaReconnectBann
         <AlertTitle>{tUi('metaReauthTitle')}</AlertTitle>
         <AlertDescription>
           <p>{tUi('metaReauthBody')}</p>
+          <p>{common('relinkDraftsNotice')}</p>
           {reauth.message ? (
             <p className="text-muted-foreground">
               {tUi('metaReauthMetaSaid', { message: reauth.message })}
@@ -106,6 +108,7 @@ export function MetaReconnectBanner({ issue, brandProfileId }: MetaReconnectBann
       <AlertTitle>{tUi('metaPublishBlockedTitle')}</AlertTitle>
       <AlertDescription>
         <p>{tUi('metaPublishBlockedBody')}</p>
+        <p>{common('relinkDraftsNotice')}</p>
         {publish.missingScopes.length > 0 ? (
           <p>{tUi('metaPublishMissingScopes', { scopes: publish.missingScopes.join(', ') })}</p>
         ) : null}

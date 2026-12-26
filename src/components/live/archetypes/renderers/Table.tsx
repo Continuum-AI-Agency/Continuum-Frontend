@@ -20,8 +20,8 @@ import {
   type Rect,
   useVirtualizer,
 } from '@tanstack/react-virtual';
-import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { type ReactNode, type Ref, type RefObject, useMemo, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown } from '@/components/icons';
 import { tableRowElement, useSelectable } from '@/components/live/ask';
 import {
   Table,

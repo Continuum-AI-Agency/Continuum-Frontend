@@ -10,6 +10,10 @@
 //   ?frame=mockup  draws the mockup's frame (1288px wide, border, radius) instead of the viewport
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useSearchParams } from 'next/navigation';
+import { type AbstractIntlMessages, NextIntlClientProvider } from 'next-intl';
+import { useEffect, useMemo, useState } from 'react';
+import { AppTopBar } from '@/components/dashboard-header';
 import {
   Bot,
   CalendarDays,
@@ -24,11 +28,7 @@ import {
   Radio,
   Settings,
   Workflow,
-} from 'lucide-react';
-import { useSearchParams } from 'next/navigation';
-import { type AbstractIntlMessages, NextIntlClientProvider } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
-import { AppTopBar } from '@/components/dashboard-header';
+} from '@/components/icons';
 import { competitionFreshCountKey } from '@/components/live/competition/freshCount';
 import { contextQueryKeys } from '@/components/live/context/api';
 import {

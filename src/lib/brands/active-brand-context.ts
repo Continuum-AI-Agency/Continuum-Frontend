@@ -5,10 +5,9 @@ import { requireClaimsIdentity } from '@/lib/auth/claims';
 import type { AuthIdentity } from '@/lib/auth/identity';
 import { type BrandAccessClient, readBrandAccess } from '@/lib/billing/brandAccess.server';
 import type { BrandAccess } from '@/lib/billing/productAccess';
-import { isExternalLogoUrl } from '@/lib/brands/external-logo-url';
+import { logoUrlFor, readyLogoUrl } from '@/lib/brands/brand-logo-url.server';
 import { setActiveBrandPreference } from '@/lib/brands/preferences';
 import { resolveActiveBrandId } from '@/lib/brands/resolve-active-brand';
-import { reusableSignedUrl, rememberSignedUrl } from '@/lib/media/signed-urls';
 import { claimPendingInvite } from '@/lib/onboarding/claimInvite';
 import type { BrandSummary } from '@/lib/repositories/brandProfile';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
@@ -172,13 +171,6 @@ export async function redeemPendingInvites(
   return refetch();
 }
 
-// A week: the shell keeps these URLs for as long as a tab stays open.
-const LOGO_URL_TTL_SECONDS = 604800;
-// The largest logo box is 36 px; 160 px covers it at DPR 2 whatever the logo's aspect.
-const LOGO_EDGE = 160;
-// What Supabase can resize; an SVG or GIF logo keeps its original.
-const RESIZABLE_LOGO = /\.(png|jpe?g|webp)$/i;
-
 export const getActiveBrandContext = cache(async (): Promise<ActiveBrandContext> => {
   const supabase = await createSupabaseServerClient();
   const user = await requireClaimsIdentity();
@@ -265,53 +257,20 @@ export const getActiveBrandContext = cache(async (): Promise<ActiveBrandContext>
     ? readBrandAccess(activeBrandId, supabase as unknown as BrandAccessClient)
     : Promise.resolve(NO_BRAND_ACCESS);
 
-  // Logos draw at 16–36 px, so each is signed as a small still rather than the uploaded original
-  // (a scraped logo is often a 300 KB banner). The shell re-renders on every navigation, and a
-  // fresh token is a fresh download of the same picture, so the URL minted for this person is
-  // reused while it has half its week left; the brand row's updated_at moves it on a new logo.
-  const signedUrlMap = new Map<string, string>();
-  await Promise.all(
-    allBrandIds.map(async (id) => {
-      const brand = brandMap.get(id);
-      const path = brand?.logoPath;
-      if (!path) return;
-      if (isExternalLogoUrl(path)) {
-        signedUrlMap.set(path, path);
-        return;
-      }
-      const key = ['logo', user.id, path, brand.updatedAt ?? ''].join('\n');
-      const reused = reusableSignedUrl(key);
-      if (reused) {
-        signedUrlMap.set(path, reused);
-        return;
-      }
-      try {
-        const { data, error } = await supabase.storage
-          .from('brand-profile-assets')
-          .createSignedUrl(
-            path,
-            LOGO_URL_TTL_SECONDS,
-            RESIZABLE_LOGO.test(path)
-              ? { transform: { width: LOGO_EDGE, height: LOGO_EDGE, resize: 'contain' } }
-              : undefined,
-          );
-        if (error || !data?.signedUrl) {
-          console.error('[activeBrand] logo sign failed', { path, error });
-          return;
-        }
-        signedUrlMap.set(path, data.signedUrl);
-        rememberSignedUrl(key, data.signedUrl, LOGO_URL_TTL_SECONDS);
-      } catch (e) {
-        console.error('[activeBrand] logo sign failed', { path, error: describeError(e) });
-      }
-    }),
-  );
+  // The shell draws one logo, the active brand's. The others appear only in brand menus, which
+  // load them on opening (useBrandLogos); here they get a URL only when one is already at hand.
+  const logoOf = (id: string) => {
+    const brand = brandMap.get(id);
+    return brand?.logoPath ? { path: brand.logoPath, updatedAt: brand.updatedAt } : null;
+  };
+  const activeLogo = activeBrandId ? logoOf(activeBrandId) : null;
+  const activeLogoUrl = activeLogo ? await logoUrlFor(supabase, user.id, activeLogo) : null;
 
   const brandSummaries: BrandSummary[] = allBrandIds.flatMap((id) => {
     const brandData = brandMap.get(id);
     if (!brandData) return [];
 
-    const logoPath = brandData.logoPath;
+    const logo = logoOf(id);
     const isPending = !permittedIds.includes(id);
 
     return [
@@ -319,8 +278,8 @@ export const getActiveBrandContext = cache(async (): Promise<ActiveBrandContext>
         id,
         name: brandData.name,
         completed: brandData.completedAt !== null,
-        logoPath,
-        logoUrl: logoPath ? (signedUrlMap.get(logoPath) ?? null) : null,
+        logoPath: brandData.logoPath,
+        logoUrl: id === activeBrandId ? activeLogoUrl : logo && readyLogoUrl(user.id, logo),
         isPending,
       },
     ];

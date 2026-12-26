@@ -453,8 +453,13 @@ export function usePlayheadPlayback(params: {
       });
       const nextSec = audioTime ?? stepped.playheadSec;
       directionRef.current = audioTime === null ? stepped.direction : 1;
-      if (audioTime === null && stepped.stop) {
-        setPlayhead(stepped.playheadSec);
+      // Web Audio clamps its time to the end, so it never yields a final wall-clock tick.
+      if (
+        audioTime === null
+          ? stepped.stop
+          : playbackModeRef.current === 'once' && audioTime >= layoutRef.current.totalSec
+      ) {
+        setPlayhead(nextSec);
         stop();
         return;
       }

@@ -8,8 +8,8 @@
 // (canvases/BoardPrivacy.tsx), which the client view never draws, so a client never sees it.
 
 import { type LiveCanvas, liveUseCaseOf } from '@continuum/contracts';
-import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { Sparkles } from '@/components/icons';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { openExecute } from '../execute/events';
 import {

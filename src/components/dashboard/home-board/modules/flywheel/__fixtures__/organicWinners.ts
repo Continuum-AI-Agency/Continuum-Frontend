@@ -19,7 +19,7 @@ const base = {
 };
 
 export const TWO_WINNERS: OrganicWinners = organicWinnersSchema.parse({
-  brandId: '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64',
+  brandId: '00000000-0000-4000-8000-0000000c1e01',
   windowDays: 30,
   thresholds: { engagementRateLift: 2, reachLift: 3, minAccountPosts: 5 },
   winners: [

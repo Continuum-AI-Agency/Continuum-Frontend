@@ -7,8 +7,8 @@
 // from gathered evidence. Follows the GlossaryTooltip idiom (IMP-018) so the
 // provenance is exposed via aria-describedby, not hover-only.
 
-import { InfoIcon } from 'lucide-react';
 import { useId } from 'react';
+import { Info } from '@/components/icons';
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { PROVENANCE_TEXT } from '../answerLanguage';
@@ -32,7 +32,7 @@ type EvidenceTooltipProps = {
   evidenceRefs?: string[] | null;
 };
 
-// An entity label that is only its id ("account-521903353286118"): the Backend falls back to it.
+// An entity label that is only its id ("account-700000000001009"): the Backend falls back to it.
 const ENTITY_ID_SHAPE = /^(?:act_|(?:account|campaign|adset|ad|creative)[-_])?\d{6,}$/i;
 
 const formatPeriod = (period: BlockProvenance['period']): string | null => {
@@ -92,7 +92,7 @@ export function EvidenceTooltip({ provenance, datasetId, evidenceRefs }: Evidenc
               aria-describedby={descriptionId}
               className="inline-flex cursor-help items-center text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:text-foreground"
             >
-              <InfoIcon className="size-3.5" aria-hidden="true" />
+              <Info className="size-3.5" aria-hidden="true" />
             </button>
           }
         />

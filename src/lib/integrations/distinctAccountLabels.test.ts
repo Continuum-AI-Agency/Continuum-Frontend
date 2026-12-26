@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'bun:test';
 import { withDistinctAccountLabels } from './distinctAccountLabels';
 
-// PP-DT-C-ad-account-names-indistinguishable: the Home's account filter offered "Easy fit
+// PP-DT-C-ad-account-names-indistinguishable: the Home's account filter offered "Marca uno
 // (Read-Only)" twice with nothing to tell the two accounts apart.
 describe('withDistinctAccountLabels', () => {
   it('adds the end of the id to every label another account shares, case aside', () => {
     expect(
       withDistinctAccountLabels([
-        { id: 'act_521903353286118', label: 'Easyfit' },
-        { id: 'act_1296885445611472', label: 'Easy fit (Read-Only)' },
-        { id: 'act_1474284901098956', label: 'Easy fit (Read-Only)' },
-        { id: 'act_1472300554278005', label: 'Easy Fit (Read-Only)' },
+        { id: 'act_700000000001009', label: 'Marcauno' },
+        { id: 'act_7000000000001008', label: 'Marca uno (Read-Only)' },
+        { id: 'act_7000000000001012', label: 'Marca uno (Read-Only)' },
+        { id: 'act_7000000000001011', label: 'Marca Uno (Read-Only)' },
       ]).map((account) => account.label),
     ).toEqual([
-      'Easyfit',
-      'Easy fit (Read-Only) · …1472',
-      'Easy fit (Read-Only) · …8956',
-      'Easy Fit (Read-Only) · …8005',
+      'Marcauno',
+      'Marca uno (Read-Only) · …1008',
+      'Marca uno (Read-Only) · …1012',
+      'Marca Uno (Read-Only) · …1011',
     ]);
   });
 

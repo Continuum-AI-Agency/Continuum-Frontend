@@ -12,15 +12,15 @@ import { type LocalBackend, startLocalBackend } from './support/localBackend';
 // A Meta ad account is never a Facebook posting target, and nothing defaults to "the first
 // account in the list".
 //
-// Pink Elephant, 2026-10-14: the brand's Facebook bucket held its Page AND a Meta ad account.
-// The list is sorted by name, the ad account ("Moisés Avendaño") sorted first, and the planner
+// Marca Rosa, 2026-10-14: the brand's Facebook bucket held its Page AND a Meta ad account.
+// The list is sorted by name, the ad account ("Persona Tres") sorted first, and the planner
 // took the first entry as the Facebook default, so the fanned-out Facebook post was stamped with
 // the ad account. It only escaped because the Backend swaps in a brand's single Page.
 //
 // StarCraft has the same shape: one meta_page and one meta_ad_account. Its Page has no name, so
 // it is labelled by its numeric id and sorts FIRST — the old code stamped the right account by
 // luck. The fixture gives the Page a bench alias that sorts after the ad account (the exact
-// Pink Elephant order) and restores it afterwards. Graded on the PERSISTED row of a new Facebook
+// Marca Rosa order) and restores it afterwards. Graded on the PERSISTED row of a new Facebook
 // post, on the toolbar switcher (two "Facebook accounts" let anyone point every post at the ad
 // account), and on the real Backend gate (publish-intent, read-only).
 //

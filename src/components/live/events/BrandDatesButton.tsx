@@ -4,7 +4,7 @@
 // whose quincenas and holidays the charts draw, and the team's own dates. The panel is the
 // BrandDatesSettings, in a popover, so the header grows by one button and no new page.
 
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { BrandDatesSettings } from './BrandDatesSettings';

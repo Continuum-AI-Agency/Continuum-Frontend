@@ -7,17 +7,17 @@ import { identityFor, openAs, outPath, revokeAll, settle } from '../laneE/suppor
 // minted sessions with a session brand pin, a write guard that aborts any write, revoke at the end.
 //   · PP-DT-H-sidebar-hover-pushes-page: the page's x before and with the pointer on the collapsed
 //     rail (lane H measured 43.5 -> 217.5), at 1024 and 1440.
-//   · PP-DT-E-canvas-small-copy: the Campaign Canvas picker on "EASY FIT // TEST AUDIENCIAS //
+//   · PP-DT-E-canvas-small-copy: the Campaign Canvas picker on "MARCA UNO // TEST AUDIENCIAS //
 //     MENSAJES" — cut, and ending in an ellipsis.
 //   · PP-DT-H-first-run-checklist-contrast: the computed colour of the Brand Book card's
-//     "Updated …" on The Sound Vault's setup checklist (lane H measured 4.03:1).
+//     "Updated …" on Marca Sonido's setup checklist (lane H measured 4.03:1).
 
-const VIVO_OWNER = 'mercadotecniavivo@gmail.com';
-/** The Sound Vault is Ramiro's own brand; this identity is a member (lane E's home-modes). */
-const SOUND_VAULT_MEMBER = 'ramibuisel@gmail.com';
-const EASYFIT_2026 = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
-const SOUND_VAULT = '65de7c08-53f6-418c-8907-ffce63624961';
-/** "EASY FIT // TEST AUDIENCIAS // MENSAJES" on Easy Fit 2026, proposed 2026-10-31. */
+const AGENCIA_OWNER = process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test';
+/** Marca Sonido is Ramiro's own brand; this identity is a member (lane E's home-modes). */
+const BRAND_G_MEMBER = 'ramibuisel@gmail.com';
+const MARCAUNO_2026 = process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01';
+const BRAND_G = process.env.E2E_LIVE_BRAND_G ?? '00000000-0000-4000-8000-0000000c1e0a';
+/** "MARCA UNO // TEST AUDIENCIAS // MENSAJES" on Marca Uno 2026, proposed 2026-10-31. */
 const SCAFFOLD = 'deab38f1-577c-45bd-b3d9-448f0544ea32';
 
 const results: Record<string, unknown>[] = [];
@@ -36,10 +36,10 @@ test('laneK:verify — the sidebar hover, the canvas picker and the setup checkl
   browser,
 }) => {
   test.setTimeout(900_000);
-  const vivo = await identityFor(VIVO_OWNER);
+  const agencia = await identityFor(AGENCIA_OWNER);
 
   for (const width of [1024, 1440]) {
-    const opened = await openAs(browser, vivo, EASYFIT_2026, { width, height: 900 }, 'light');
+    const opened = await openAs(browser, agencia, MARCAUNO_2026, { width, height: 900 }, 'light');
     try {
       const { page } = opened;
       await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
@@ -59,14 +59,22 @@ test('laneK:verify — the sidebar hover, the canvas picker and the setup checkl
     }
   }
 
-  const canvas = await openAs(browser, vivo, EASYFIT_2026, { width: 1440, height: 900 }, 'light');
+  const canvas = await openAs(
+    browser,
+    agencia,
+    MARCAUNO_2026,
+    { width: 1440, height: 900 },
+    'light',
+  );
   try {
     const { page } = canvas;
     await page.goto(`/scale/campaign-canvas?scaffold=${SCAFFOLD}`, {
       waitUntil: 'domcontentloaded',
     });
     const value = page.locator('[data-testid="canvas-scaffold-picker"] [data-slot="select-value"]');
-    await expect(value).toContainText('EASY FIT', { timeout: 120_000 });
+    await expect(value).toContainText(process.env.E2E_LIVE_SCAFFOLD_LABEL ?? 'MARCA UNO', {
+      timeout: 120_000,
+    });
     const box = await value.evaluate((element) => {
       const style = getComputedStyle(element);
       return {
@@ -86,8 +94,8 @@ test('laneK:verify — the sidebar hover, the canvas picker and the setup checkl
     await canvas.close();
   }
 
-  const owner = await identityFor(SOUND_VAULT_MEMBER);
-  const setup = await openAs(browser, owner, SOUND_VAULT, { width: 1440, height: 900 }, 'light');
+  const owner = await identityFor(BRAND_G_MEMBER);
+  const setup = await openAs(browser, owner, BRAND_G, { width: 1440, height: 900 }, 'light');
   try {
     const { page } = setup;
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });

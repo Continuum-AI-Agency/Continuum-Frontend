@@ -14,9 +14,9 @@ const { easyfitConfigResponseSchema, easyfitDashboardResponseSchema } = await im
 const { getEasyfitConfig, getEasyfitDashboard, isEasyfitForbidden, putEasyfitConfig } =
   await import('./easyfit.client');
 
-const BRAND = '148583e0-5538-462b-8d3a-acd25b80344e';
+const BRAND = '00000000-0000-4000-8000-0000000c1e02';
 
-describe('easyfit.client', () => {
+describe('marcauno.client', () => {
   beforeEach(() => requestMock.mockClear());
 
   it('reads the dashboard of the brand the user is in, through the contract envelope', async () => {

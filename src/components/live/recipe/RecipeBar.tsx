@@ -19,7 +19,6 @@ import {
   type LiveRecipeChangeResponse,
   type LiveRecipeIngredient,
 } from '@continuum/contracts';
-import { Check, ChevronDown, Pencil, Undo2 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   type FormEvent,
@@ -29,6 +28,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { Check, ChevronDown, Pencil, Undo2 } from '@/components/icons';
 import { askAboutModule } from '@/components/live/ask/selection';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

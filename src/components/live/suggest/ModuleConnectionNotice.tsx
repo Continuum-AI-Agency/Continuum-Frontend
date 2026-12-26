@@ -4,7 +4,7 @@
 // would be: one short line ("Meta: conexión vencida") and its action; the full sentence is the
 // tooltip. Reads the same health answer as the lights (one request, shared by the query cache).
 
-import { Plug } from 'lucide-react';
+import { Plug } from '@/components/icons';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';

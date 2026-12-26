@@ -15,7 +15,7 @@ mock.module('@/lib/supabase/server', () => ({
 
 const { applyOnboardingPatch } = await import('../storage');
 
-const BRAND_ID = '522da6f6-0000-4000-8000-000000000001';
+const BRAND_ID = '00000000-0000-4000-8000-0000000c1e42';
 const CREATOR_ID = 'bb63c674-0000-4000-8000-000000000001';
 const TEAMMATE_ID = '4c2e3e11-0000-4000-8000-000000000001';
 const COMPLETED_AT = '2026-11-20T22:48:17.841Z';

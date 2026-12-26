@@ -281,7 +281,7 @@ test('approved reads as publishing; expired and failed say why; the decider and 
     row('11111111-1111-4111-8111-111111111114', {
       status: 'approved',
       decidedAt: '2026-09-15T00:05:00.000Z',
-      decidedByName: 'ana@vivo47.com',
+      decidedByName: 'ana@agenciademo.example',
       decidedVia: 'forge',
     }),
     row('11111111-1111-4111-8111-111111111115', {
@@ -303,7 +303,7 @@ test('approved reads as publishing; expired and failed say why; the decider and 
   expect(screen.queryByText('Publishing…')).toBeNull();
   fireEvent.click(sectionToggle());
   await screen.findByText('Publishing…');
-  expect(card('Publishing…').textContent).toContain('Decided by ana@vivo47.com via Forge');
+  expect(card('Publishing…').textContent).toContain('Decided by ana@agenciademo.example via Forge');
   expect(card('Expired').textContent).toContain('Nobody decided before the package expired.');
   expect(card('Publishing failed').textContent).toContain(
     'Publishing was interrupted. Check Ads Manager before sending it again.',

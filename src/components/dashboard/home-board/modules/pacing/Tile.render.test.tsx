@@ -5,8 +5,8 @@ import { render } from '@/i18n/__tests__/render';
 import { HomePresentationContext } from '../../HomePresentationContext';
 import { homeCtx } from './__fixtures__/ctx';
 import {
-  EASY_FIT_FLIGHT,
-  EASY_FIT_RUN,
+  MARCA_UNO_FLIGHT,
+  MARCA_UNO_RUN,
   NO_FLIGHT,
   OCTOBER_FLIGHT,
   ready,
@@ -49,9 +49,9 @@ afterEach(() => {
 
 describe('PacingTile', () => {
   it('leads with this period’s spend in the main currency, against plan and expected', () => {
-    portfolios = { status: 'ready', rows: [EASY_FIT_FLIGHT, NO_FLIGHT, USD_FLIGHT] };
+    portfolios = { status: 'ready', rows: [MARCA_UNO_FLIGHT, NO_FLIGHT, USD_FLIGHT] };
     runs = new Map([
-      [EASY_FIT_FLIGHT.id, ready(EASY_FIT_RUN)],
+      [MARCA_UNO_FLIGHT.id, ready(MARCA_UNO_RUN)],
       [USD_FLIGHT.id, ready(USD_RUN)],
     ]);
     render(<PacingTile ctx={ctx} tile={tile} />);
@@ -70,8 +70,8 @@ describe('PacingTile', () => {
   });
 
   it('in the dots draft, says how old the spend is once it trails today by more than a day', () => {
-    portfolios = { status: 'ready', rows: [EASY_FIT_FLIGHT] };
-    runs = new Map([[EASY_FIT_FLIGHT.id, ready(EASY_FIT_RUN)]]);
+    portfolios = { status: 'ready', rows: [MARCA_UNO_FLIGHT] };
+    runs = new Map([[MARCA_UNO_FLIGHT.id, ready(MARCA_UNO_RUN)]]);
     const draft = (
       <HomePresentationContext.Provider value="dots">
         <PacingTile ctx={ctx} tile={tile} />
@@ -88,8 +88,8 @@ describe('PacingTile', () => {
   });
 
   it('opens per-portfolio rows, a flight not yet paced said so', async () => {
-    portfolios = { status: 'ready', rows: [EASY_FIT_FLIGHT, OCTOBER_FLIGHT] };
-    runs = new Map([[EASY_FIT_FLIGHT.id, ready(EASY_FIT_RUN)]]);
+    portfolios = { status: 'ready', rows: [MARCA_UNO_FLIGHT, OCTOBER_FLIGHT] };
+    runs = new Map([[MARCA_UNO_FLIGHT.id, ready(MARCA_UNO_RUN)]]);
     render(<PacingTile ctx={ctx} tile={tile} />);
     fireEvent.click(screen.getByTestId('home-tile-pacing-open'));
     expect(await screen.findByTestId('home-pacing-module')).toBeTruthy();
@@ -125,8 +125,8 @@ describe('PacingTile', () => {
   });
 
   it('is loading while a running flight is still being read', () => {
-    portfolios = { status: 'ready', rows: [EASY_FIT_FLIGHT] };
-    runs = new Map([[EASY_FIT_FLIGHT.id, { status: 'pending' }]]);
+    portfolios = { status: 'ready', rows: [MARCA_UNO_FLIGHT] };
+    runs = new Map([[MARCA_UNO_FLIGHT.id, { status: 'pending' }]]);
     render(<PacingTile ctx={ctx} tile={tile} />);
     expect(screen.getByTestId('home-tile-pacing').getAttribute('data-module-state')).toBe(
       'loading',

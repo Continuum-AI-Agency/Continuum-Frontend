@@ -15,6 +15,7 @@ import {
 } from './brand-report-craft';
 import { mediaSearchResultsFrameSchema } from './media';
 import { type OrganicMediaStage, organicMediaStageSchema } from './organic-pipeline';
+import { videoEditorReviewSchema } from './video-editor';
 
 /**
  * Canonical lifecycle status of a single content generation job
@@ -1287,6 +1288,7 @@ export const organicStreamFrameSchema = z.discriminatedUnion('type', [
   uiPostCardSchema,
   uiPostEnqueuedSchema,
   uiPlanStatusSchema,
+  z.object({ type: z.literal('ui.video_review'), data: videoEditorReviewSchema }),
   uiSkillProposalSchema,
   uiBulkRunSchema,
   uiAeoSnapshotCardSchema,

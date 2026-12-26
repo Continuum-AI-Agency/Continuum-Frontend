@@ -343,7 +343,7 @@ export function toBillingView(
 
 // ── Waiting for the webhook ──────────────────────────────────────────────────────────────
 // Stripe confirms a purchase before our webhook grants it: Checkout redirects back to
-// /settings?section=billing&checkout=success|cancel, and a plan change returns as soon as
+// /settings/billing?checkout=success|cancel, and a plan change returns as soon as
 // the subscription is updated. Either way the panel polls the overview until the change is
 // visible — bounded by CHANGE_POLL_WINDOW_MS, never forever.
 
@@ -373,14 +373,14 @@ export function checkoutReturnParams(
     { kind: 'plan_added' | 'credits_added' | 'x_credits_added' }
   >,
 ): { success: string; cancel: string } {
-  const success = new URLSearchParams({ section: 'billing', checkout: 'success' });
+  const success = new URLSearchParams({ checkout: 'success' });
   if (change.kind === 'plan_added') success.set('plan', change.plan);
   else if (change.kind === 'x_credits_added')
     success.set('xbalance', String(change.xCreditsBefore));
   else success.set('balance', String(change.purchasedCreditsBefore));
   return {
     success: success.toString(),
-    cancel: new URLSearchParams({ section: 'billing', checkout: 'cancel' }).toString(),
+    cancel: new URLSearchParams({ checkout: 'cancel' }).toString(),
   };
 }
 

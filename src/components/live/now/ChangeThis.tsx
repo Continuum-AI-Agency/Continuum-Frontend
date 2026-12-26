@@ -6,9 +6,9 @@
 // gets the field, so every card can be asked to change.
 
 import type { LiveModule } from '@continuum/contracts';
-import { PencilLine, Send } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type FormEvent, Suspense, useState } from 'react';
+import { PencilLine, Send } from '@/components/icons';
 import { askAboutModule } from '@/components/live/ask/selection';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

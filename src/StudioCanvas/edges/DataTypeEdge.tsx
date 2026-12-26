@@ -77,25 +77,7 @@ export const DataTypeEdge = memo(
     data,
     markerEnd,
   }: EdgeProps) => {
-    const translateUi = useUiTranslations('studio');
-
-    const { deleteElements } = useReactFlow();
-    const [showDetails, setShowDetails] = useState(false);
-    const [showReconnectHint, setShowReconnectHint] = useState(false);
     const edgeData = data as DataTypeEdgeData | undefined;
-
-    const dataType = edgeData?.dataType || 'text';
-    const dataTypeLabel = translateUi(
-      (
-        {
-          text: 'text_71988c4d',
-          image: 'image_1aa4cb0b',
-          video: 'video_d534be82',
-          audio: 'audio_bc1b8890',
-          document: 'document_d6bd8c0a',
-        } as const
-      )[dataType],
-    );
     const isActive = edgeData?.isActive ?? false;
     const isDotted = edgeData?.isDotted ?? false;
     const pathType = edgeData?.pathType || 'bezier';
@@ -150,72 +132,15 @@ export const DataTypeEdge = memo(
           />
         )}
         {(edgeData?.label || selected) && (
-          <EdgeLabelRenderer>
-            <div
-              style={{
-                position: 'absolute',
-                transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-                pointerEvents: 'all',
-                ...getDataTypeEdgeStyle(edgeData?.dataType),
-              }}
-            >
-              <div className="studio-handle-pill rounded-md px-2 py-1 text-2xs font-medium uppercase tracking-tight shadow-sm">
-                {edgeData?.label ?? dataTypeLabel}
-              </div>
-              {selected ? (
-                <div
-                  className="nodrag nowheel mt-1 flex min-w-max items-center gap-1 rounded-md border border-border bg-background p-1 text-xs shadow-sm"
-                  role="toolbar"
-                  aria-label={translateUi('connection_from_value0_to_value1_7337eeb1', {
-                    value0: String(source),
-                    value1: String(target),
-                  })}
-                >
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 px-2 text-xs"
-                    aria-expanded={showDetails}
-                    onClick={() => setShowDetails((value) => !value)}
-                  >
-                    {' '}
-                    {translateUi('inspect_e0723a86')}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 px-2 text-xs"
-                    onClick={() => setShowReconnectHint(true)}
-                  >
-                    {' '}
-                    {translateUi('reconnect_bf8a9eab')}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 px-2 text-xs text-destructive"
-                    onClick={() => void deleteElements({ edges: [{ id }] })}
-                  >
-                    {' '}
-                    {translateUi('delete_e2d0a549')}
-                  </Button>
-                  {showDetails ? (
-                    <span className="px-1 text-muted-foreground">
-                      {source} → {target} · {dataTypeLabel}
-                    </span>
-                  ) : null}
-                  {showReconnectHint ? (
-                    <span className="px-1 text-muted-foreground" role="status">
-                      {translateUi('drag_either_endpoint_to_a_compatibl_c0ad6ea9')}
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-          </EdgeLabelRenderer>
+          <EdgeLabel
+            id={id}
+            source={source}
+            target={target}
+            selected={selected}
+            labelX={labelX}
+            labelY={labelY}
+            edgeData={edgeData}
+          />
         )}
       </>
     );
@@ -223,3 +148,104 @@ export const DataTypeEdge = memo(
 );
 
 DataTypeEdge.displayName = 'DataTypeEdge';
+
+function EdgeLabel({
+  id,
+  source,
+  target,
+  selected,
+  edgeData,
+  labelX,
+  labelY,
+}: Pick<EdgeProps, 'id' | 'source' | 'target' | 'selected'> & {
+  edgeData?: DataTypeEdgeData;
+  labelX: number;
+  labelY: number;
+}) {
+  const translateUi = useUiTranslations('studio');
+
+  const { deleteElements } = useReactFlow();
+  const [showDetails, setShowDetails] = useState(false);
+  const [showReconnectHint, setShowReconnectHint] = useState(false);
+
+  const dataType = edgeData?.dataType || 'text';
+  const dataTypeLabel = translateUi(
+    (
+      {
+        text: 'text_71988c4d',
+        image: 'image_1aa4cb0b',
+        video: 'video_d534be82',
+        audio: 'audio_bc1b8890',
+        document: 'document_d6bd8c0a',
+      } as const
+    )[dataType],
+  );
+  return (
+    <EdgeLabelRenderer>
+      <div
+        style={{
+          position: 'absolute',
+          transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+          pointerEvents: 'all',
+          ...getDataTypeEdgeStyle(edgeData?.dataType),
+        }}
+      >
+        <div className="studio-handle-pill rounded-md px-2 py-1 text-2xs font-medium uppercase tracking-tight shadow-sm">
+          {edgeData?.label ?? dataTypeLabel}
+        </div>
+        {selected ? (
+          <div
+            className="nodrag nowheel mt-1 flex min-w-max items-center gap-1 rounded-md border border-border bg-background p-1 text-xs shadow-sm"
+            role="toolbar"
+            aria-label={translateUi('connection_from_value0_to_value1_7337eeb1', {
+              value0: String(source),
+              value1: String(target),
+            })}
+          >
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs"
+              aria-expanded={showDetails}
+              onClick={() => setShowDetails((value) => !value)}
+            >
+              {' '}
+              {translateUi('inspect_e0723a86')}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs"
+              onClick={() => setShowReconnectHint(true)}
+            >
+              {' '}
+              {translateUi('reconnect_bf8a9eab')}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs text-destructive"
+              onClick={() => void deleteElements({ edges: [{ id }] })}
+            >
+              {' '}
+              {translateUi('delete_e2d0a549')}
+            </Button>
+            {showDetails ? (
+              <span className="px-1 text-muted-foreground">
+                {source} → {target} · {dataTypeLabel}
+              </span>
+            ) : null}
+            {showReconnectHint ? (
+              <span className="px-1 text-muted-foreground" role="status">
+                {translateUi('drag_either_endpoint_to_a_compatibl_c0ad6ea9')}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </EdgeLabelRenderer>
+  );
+}

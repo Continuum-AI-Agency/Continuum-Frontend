@@ -2,11 +2,21 @@ import { redirect } from 'next/navigation';
 import { ProductGate } from '@/components/billing/ProductGate';
 import { resolveAutomationDeploymentEnvironment } from '@/lib/automations/access';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
+import { legacyJainaHref } from '@/lib/jaina/legacyRedirect';
 import { resolveInitialMetaAdAccountId } from '@/lib/paid-media/accountId';
 import { fetchAssignedAdAccounts } from '@/lib/paid-media/paid-media-data.server.ts';
 import PaidMediaClientPage from './PaidMediaClient';
 
-export default async function PaidMediaPage() {
+export default async function PaidMediaPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  // Jaina's tab moved to /jaina (one Jaina for paid and organic). Before the gate, so a brand with
+  // only Organic Plus reaches Jaina instead of Billing.
+  const jainaHref = legacyJainaHref('/scale', (await searchParams) ?? {});
+  if (jainaHref) redirect(jainaHref);
+
   const { activeBrandId, brandSummaries } = await getActiveBrandContext();
 
   if (!activeBrandId) {

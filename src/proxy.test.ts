@@ -38,7 +38,7 @@ describe('proxy matcher', () => {
   it('still runs for app routes that need auth/session handling', () => {
     expect(proxyMatches('/dashboard')).toBe(true);
     expect(proxyMatches('/scale/campaign-canvas')).toBe(true);
-    expect(proxyMatches('/settings?section=integrations')).toBe(true);
+    expect(proxyMatches('/settings/integrations')).toBe(true);
     expect(proxyMatches('/open/planner?brandId=brand-1')).toBe(true);
     // only /share/<token> is public; lookalike prefixes keep session handling
     expect(proxyMatches('/shared-reports')).toBe(true);
@@ -52,6 +52,13 @@ describe('proxy matcher', () => {
           search: '?assetId=asset-1&view=review',
         }),
       ).toBe('/library?assetId=asset-1&view=review');
+  });
+
+  it("sends a signed-out visitor of Jaina's page to login with the thread kept", () => {
+    expect(isProtectedRoute('/jaina')).toBe(true);
+    expect(authRedirectTarget({ pathname: '/es/jaina', search: '?sessionId=thread-1' })).toBe(
+      '/jaina?sessionId=thread-1',
+    );
   });
 
   it('preserves the complete Planner handoff through login', () => {

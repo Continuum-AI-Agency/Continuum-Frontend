@@ -1,17 +1,17 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import {
   Bookmark,
   Code,
+  Ellipsis,
   Flag,
   Heart,
   Link,
   MessageCircle,
-  MoreHorizontal,
   Send,
   UserMinus,
-} from 'lucide-react';
-import { useTranslations } from 'next-intl';
+} from '@/components/icons';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -125,7 +125,7 @@ export function InstagramPost({ data }: InstagramPostProps) {
                   type="button"
                   className="text-foreground hover:text-muted-foreground transition-colors cursor-pointer"
                 >
-                  <MoreHorizontal className="h-5 w-5" />
+                  <Ellipsis className="h-5 w-5" />
                 </button>
               }
             />

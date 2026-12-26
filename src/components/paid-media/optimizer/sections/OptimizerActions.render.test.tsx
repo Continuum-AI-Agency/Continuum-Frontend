@@ -202,7 +202,7 @@ describe("OptimizerActions — a Google portfolio's queue", () => {
       portfolio({ id: 'meta', pending_recommendations: 1, platforms: ['meta'] }),
       portfolio({
         id: 'google',
-        ad_account_id: '5251780631',
+        ad_account_id: '7000001004',
         pending_recommendations: 2,
         platforms: ['google_ads'],
       }),

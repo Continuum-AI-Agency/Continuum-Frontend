@@ -185,11 +185,11 @@ describe('agentRunDtoSchema', () => {
       runId: 'run_1',
       agent: 'jaina',
       sessionId: 'sess_1',
-      adAccountId: 'act_521903353286118',
+      adAccountId: 'act_700000000001009',
       status: 'completed',
       createdAt: '2026-07-12T00:00:00.000Z',
     });
-    expect(parsed.adAccountId).toBe('act_521903353286118');
+    expect(parsed.adAccountId).toBe('act_700000000001009');
   });
 
   // P14 rows 2–3: a run nobody stopped is `failed` with a reason, never `cancelled`.
@@ -209,13 +209,13 @@ describe('agentRunDtoSchema', () => {
 
 describe('activeAgentRunsQuerySchema', () => {
   it('accepts an explicit UUID brand scope and keeps it optional for rolling deploys', () => {
-    const brandId = '148583e0-5538-462b-8d3a-acd25b80344e';
+    const brandId = '00000000-0000-4000-8000-0000000c1e02';
     expect(activeAgentRunsQuerySchema.parse({ brandId })).toEqual({ brandId });
     expect(activeAgentRunsQuerySchema.parse({})).toEqual({});
   });
 
   it('rejects malformed brand scopes at the shared HTTP boundary', () => {
-    expect(activeAgentRunsQuerySchema.safeParse({ brandId: 'easy-fit' }).success).toBe(false);
+    expect(activeAgentRunsQuerySchema.safeParse({ brandId: 'marca-uno' }).success).toBe(false);
   });
 });
 

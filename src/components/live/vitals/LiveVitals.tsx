@@ -12,6 +12,7 @@ import {
   endLiveVisit,
   ensureLiveVisit,
   flushLiveVitals,
+  flushLiveVitalsOnLeave,
   listenToWebVitals,
   livePageOf,
   setLiveVitalsIdentity,
@@ -60,7 +61,8 @@ export function LiveVitals({ brandId }: { brandId: string }) {
       if (document.visibilityState === 'hidden') flushLiveVitals();
       else refreshToken();
     };
-    const onPageHide = () => flushLiveVitals();
+    // Leaving the page: a canvas still loading is sent as the wait it was (not settled).
+    const onPageHide = () => flushLiveVitalsOnLeave();
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onPageHide);
 

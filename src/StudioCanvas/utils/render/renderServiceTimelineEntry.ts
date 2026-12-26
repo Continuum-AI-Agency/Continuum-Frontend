@@ -2,6 +2,7 @@ import type { EditorProjectV2 } from '@continuum/contracts';
 import { buildTimelineEditorRenderPlan } from '@/lib/client-render/executors/timelineEditor';
 import { registerCaptionFonts } from '@/lib/clips/captionFonts';
 import { runTimelineInWorker } from '@/StudioCanvas/workers/spliceWorkerClient';
+import { withAbsentSources } from '../splice/absentSources';
 import { composeTimeline } from '../splice/composeTimeline';
 
 type TimelineServiceRequest = {
@@ -20,10 +21,15 @@ type TimelineServiceRequest = {
 
 async function run(request: TimelineServiceRequest) {
   const signal = new AbortController().signal;
+  // An export needs every source; a frame needs only the ones on screen.
+  const { inputs, urls } =
+    request.frameTimeSec === undefined
+      ? request
+      : withAbsentSources(request.project, request.inputs, request.urls);
   const plan = await buildTimelineEditorRenderPlan({
     project: request.project,
-    jobInputs: request.inputs,
-    signedUrls: new Map(Object.entries(request.urls)),
+    jobInputs: inputs,
+    signedUrls: new Map(Object.entries(urls)),
     signal,
   });
   if (request.frameTimeSec !== undefined) await registerCaptionFonts(plan.captionFonts);

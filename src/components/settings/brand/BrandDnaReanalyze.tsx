@@ -6,9 +6,9 @@
 // not passed along. The user's edits are replaced only if they ask, and only by the Backend once
 // the new analysis is stored.
 
+import { sha256Hex } from '@continuum/contracts';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { sha256Hex } from '@continuum/contracts';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -307,7 +307,7 @@ export function BrandDnaReanalyze({
             {documents.length > 0
               ? tUi('brandDnaReanalyzeDocumentsHint')
               : tUi('brandDnaReanalyzeNoDocuments')}{' '}
-            <Link href="/settings?section=knowledge" className="underline underline-offset-2">
+            <Link href="/settings/knowledge" className="underline underline-offset-2">
               {tUi('brandDnaManageDocuments')}
             </Link>
           </p>

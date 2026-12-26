@@ -5,8 +5,8 @@
 // sent from here); the client marks it done, or approves what waits for their OK.
 
 import type { Execution } from '@continuum/contracts';
-import { BadgeCheck, Check, Copy, Hourglass, Send } from 'lucide-react';
 import { useState } from 'react';
+import { BadgeCheck, Check, Copy, Hourglass, Send } from '@/components/icons';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useExecuteCopy, useExecuteLocale } from './copy';
 import { shortDay } from './format';

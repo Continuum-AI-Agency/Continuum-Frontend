@@ -41,7 +41,7 @@ export const homePortfolioSignalSchema = z.object({
   rosterAbsent: z.boolean(),
   /** Continuum may write budgets on at least one platform the portfolio is on
    *  (optimizer_list_portfolios platform_writes). False where every one is switched off and the
-   *  client applies the changes (Pink Elephant). Absent reads as true. */
+   *  client applies the changes (Marca Rosa). Absent reads as true. */
   canWrite: z.boolean().optional(),
 });
 export type HomePortfolioSignal = z.infer<typeof homePortfolioSignalSchema>;

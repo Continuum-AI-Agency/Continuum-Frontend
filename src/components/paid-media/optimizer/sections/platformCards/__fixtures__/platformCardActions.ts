@@ -1,20 +1,20 @@
 // One OptimizerAction per write a card can carry, each parsed through the contract so an
 // action the engine could not emit fails at import, not in a render assertion. The Google
-// campaign is Vivo 47's (escenario 07); the TikTok ad group is escenario 09's.
+// campaign is Agencia Demo's (escenario 07); the TikTok ad group is escenario 09's.
 
 import { type OptimizerAction, OptimizerActionSchema } from '@continuum/contracts';
 
 const parse = (action: unknown): OptimizerAction => OptimizerActionSchema.parse(action);
 
-export const PORTFOLIO_ID = '6a49e1a8-0000-4000-8000-000000000047';
+export const PORTFOLIO_ID = 'c1e00004-0000-4000-8000-000000000047';
 
 const GOOGLE_CAMPAIGN = {
   platform: 'google_ads',
   level: 'campaign',
   nativeLevel: 'campaign',
   id: '22357506300',
-  accountId: '3710693645',
-  name: 'VIVO 47-EKATAR',
+  accountId: '7000001002',
+  name: 'AGENCIA DEMO-EKATAR',
 } as const;
 
 const GOOGLE_AD_GROUP = {
@@ -22,7 +22,7 @@ const GOOGLE_AD_GROUP = {
   level: 'group',
   nativeLevel: 'ad_group',
   id: '161234567890',
-  accountId: '3710693645',
+  accountId: '7000001002',
   name: 'Locations',
 } as const;
 
@@ -93,7 +93,7 @@ const META_AD_SET = {
   level: 'group',
   nativeLevel: 'adset',
   id: '120200000000000901',
-  accountId: 'act_521903353286118',
+  accountId: 'act_700000000001009',
   name: 'Leads | Prospecting',
 } as const;
 

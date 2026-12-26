@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { headlineText } from '../account/overviewModel';
 import {
   buildMetrics,
-  EASY_FIT_MP1,
+  MARCA_UNO_MP1,
   GOOGLE_TOTALS,
   META_ONLY,
   META_TOTALS,
@@ -30,15 +30,15 @@ import {
 
 describe('the All frame', () => {
   it('says the window the producer read, never an assumed seven days', () => {
-    expect(windowDaysLabel(EASY_FIT_MP1)).toBe('7 days');
-    expect(platformCountLabel(EASY_FIT_MP1)).toBe('across three platforms');
+    expect(windowDaysLabel(MARCA_UNO_MP1)).toBe('7 days');
+    expect(platformCountLabel(MARCA_UNO_MP1)).toBe('across three platforms');
     expect(platformCountLabel(META_ONLY)).toBe('on Meta');
   });
 
   it('splits spend by platform share in one currency', () => {
-    expect(spendByCurrencyLabel(EASY_FIT_MP1)).toBe('$38,411 MXN');
-    expect(spendSplitLabel(EASY_FIT_MP1)).toBe('Meta 62% · Google 29% · TikTok 9%');
-    expect(topSpendLabel(EASY_FIT_MP1)).toBe('Meta takes 62% of the spend');
+    expect(spendByCurrencyLabel(MARCA_UNO_MP1)).toBe('$38,411 MXN');
+    expect(spendSplitLabel(MARCA_UNO_MP1)).toBe('Meta 62% · Google 29% · TikTok 9%');
+    expect(topSpendLabel(MARCA_UNO_MP1)).toBe('Meta takes 62% of the spend');
   });
 
   it('names no top spender when one platform is connected', () => {
@@ -52,7 +52,7 @@ describe('the All frame', () => {
       ...GOOGLE_TOTALS,
       currency: 'USD',
       share_of_spend: null,
-      accounts: [{ account_id: '5251780631', currency: 'USD', ingested: true }],
+      accounts: [{ account_id: '7000001004', currency: 'USD', ingested: true }],
     };
     const frame = buildMetrics([{ ...META_TOTALS, share_of_spend: null }, usdGoogle]);
     expect(spendByCurrencyLabel(frame)).toBe('$23,911 MXN and $11,200 USD');
@@ -61,34 +61,34 @@ describe('the All frame', () => {
   });
 
   it('keeps result kinds apart and names who buys each cheapest', () => {
-    const kinds = rankedKinds(EASY_FIT_MP1).map((kind) => kind.kind);
+    const kinds = rankedKinds(MARCA_UNO_MP1).map((kind) => kind.kind);
     expect(kinds).toEqual(['conversations', 'leads', 'purchases']);
-    const leads = rankedKinds(EASY_FIT_MP1).find((kind) => kind.kind === 'leads');
+    const leads = rankedKinds(MARCA_UNO_MP1).find((kind) => kind.kind === 'leads');
     if (!leads) throw new Error('leads missing');
-    expect(kindTileLabel(EASY_FIT_MP1, leads)).toBe('Leads · 3 platforms');
-    expect(kindTileSub(EASY_FIT_MP1, leads)).toBe(
+    expect(kindTileLabel(MARCA_UNO_MP1, leads)).toBe('Leads · 3 platforms');
+    expect(kindTileSub(MARCA_UNO_MP1, leads)).toBe(
       '$36.83 MXN each · no target · Google cheapest at $31.40 MXN',
     );
-    const conversations = rankedKinds(EASY_FIT_MP1)[0];
+    const conversations = rankedKinds(MARCA_UNO_MP1)[0];
     if (!conversations) throw new Error('conversations missing');
-    expect(kindTileLabel(EASY_FIT_MP1, conversations)).toBe('Conversations · Meta');
-    expect(kindTileSub(EASY_FIT_MP1, conversations)).toBe('$39.95 MXN each · no target');
+    expect(kindTileLabel(MARCA_UNO_MP1, conversations)).toBe('Conversations · Meta');
+    expect(kindTileSub(MARCA_UNO_MP1, conversations)).toBe('$39.95 MXN each · no target');
   });
 
   it('says a kind with spend and no results instead of a cost of zero', () => {
-    const purchases = rankedKinds(EASY_FIT_MP1).find((kind) => kind.kind === 'purchases');
+    const purchases = rankedKinds(MARCA_UNO_MP1).find((kind) => kind.kind === 'purchases');
     if (!purchases) throw new Error('purchases missing');
-    expect(kindTileSub(EASY_FIT_MP1, purchases)).toBe('$75.60 MXN spent, no results');
+    expect(kindTileSub(MARCA_UNO_MP1, purchases)).toBe('$75.60 MXN spent, no results');
   });
 
   it('says a kind with no spend has no target either', () => {
-    const purchases = rankedKinds(EASY_FIT_MP1).find((kind) => kind.kind === 'purchases');
+    const purchases = rankedKinds(MARCA_UNO_MP1).find((kind) => kind.kind === 'purchases');
     if (!purchases) throw new Error('purchases missing');
-    expect(kindTileSub(EASY_FIT_MP1, { ...purchases, spend: 0 })).toBe('no spend · no target');
+    expect(kindTileSub(MARCA_UNO_MP1, { ...purchases, spend: 0 })).toBe('no spend · no target');
   });
 
   it('gives the headline spend, window and decisions — one sentence, no per-kind costs', () => {
-    const segments = allPlatformsHeadlineSegments(EASY_FIT_MP1, 6);
+    const segments = allPlatformsHeadlineSegments(MARCA_UNO_MP1, 6);
     expect(headlineText(segments)).toBe(
       'The account spent $38,411 MXN in 7 days across three platforms. 6 decisions waiting.',
     );
@@ -101,24 +101,24 @@ describe('the All frame', () => {
 
   it('moves the account spend against the prior window only when every platform read has one', () => {
     // Google carries no prior, so a sum without it would invent growth.
-    expect(accountSpendDeltaPct(EASY_FIT_MP1)).toBeNull();
+    expect(accountSpendDeltaPct(MARCA_UNO_MP1)).toBeNull();
     // Meta alone: 23,911 against 22,000.
     expect(accountSpendDeltaPct(META_ONLY)).toBe(9);
     expect(accountSpendDeltaPct({ ...META_ONLY, prior_window: null })).toBeNull();
   });
 
   it("moves a kind's cost against the prior window from each platform's own prior", () => {
-    const kinds = rankedKinds(EASY_FIT_MP1);
+    const kinds = rankedKinds(MARCA_UNO_MP1);
     const conversations = kinds.find((kind) => kind.kind === 'conversations');
     const leads = kinds.find((kind) => kind.kind === 'leads');
     if (!conversations || !leads) throw new Error('kind missing');
     // Meta alone buys conversations: 39.95 against 41.34.
-    expect(kindPriorMove(EASY_FIT_MP1, conversations)).toEqual({
+    expect(kindPriorMove(MARCA_UNO_MP1, conversations)).toEqual({
       priorCostPerResult: 41.34,
       pct: -3,
     });
     // Meta's leads carry no prior, so the account's prior for leads is unknown.
-    expect(kindPriorMove(EASY_FIT_MP1, leads)).toBeNull();
+    expect(kindPriorMove(MARCA_UNO_MP1, leads)).toBeNull();
     // Google and TikTok together: (33.10×100 + 44.20×20) / 120 = 34.95 prior; 33.95 now.
     const frame = buildMetrics([GOOGLE_TOTALS, TIKTOK_TOTALS]);
     const both = rankedKinds(frame).find((kind) => kind.kind === 'leads');
@@ -129,7 +129,7 @@ describe('the All frame', () => {
   });
 
   it('reads connection from the producer, TikTok included', () => {
-    expect(connectedFromMetrics(EASY_FIT_MP1)).toEqual({
+    expect(connectedFromMetrics(MARCA_UNO_MP1)).toEqual({
       meta: true,
       google_ads: true,
       tiktok_ads: true,
@@ -142,7 +142,7 @@ describe('the All frame', () => {
   });
 
   it('names the portfolios the frame left out, by reason', () => {
-    expect(coverageNote(EASY_FIT_MP1)).toBeNull();
+    expect(coverageNote(MARCA_UNO_MP1)).toBeNull();
     const frame = buildMetrics([META_TOTALS, GOOGLE_TOTALS, TIKTOK_TOTALS], {
       portfolios: {
         counted: 3,
@@ -187,7 +187,7 @@ describe('one platform', () => {
 
 describe("kindPlatformSplit — a result tile's per-platform line", () => {
   const kind = (name: string) => {
-    const found = rankedKinds(EASY_FIT_MP1).find((row) => row.kind === name);
+    const found = rankedKinds(MARCA_UNO_MP1).find((row) => row.kind === name);
     if (!found) throw new Error(`no kind ${name}`);
     return found;
   };

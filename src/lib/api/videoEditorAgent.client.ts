@@ -1,17 +1,29 @@
 import {
+  type ApplyVideoEditorReviewResponse,
+  applyVideoEditorReviewResponseSchema,
   parseFrame,
   type VideoEditorAgentFrame,
   type VideoEditorAgentRequest,
+  type VideoEditorReview,
   videoEditorAgentFrameSchema,
 } from '@continuum/contracts';
 import { getApiBaseUrl } from '@/lib/api/config';
 import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
 import { readNdjsonStream } from '@/lib/streaming/readNdjsonStream';
 
-// Client for POST /api/ai-studio/video-projects/:projectId/agent.
-//
-// The frames narrate; the edits are committed revisions. A `project_revision` frame is
-// the cue to refetch the project — the timeline itself never arrives over this stream.
+import { http } from './http';
+
+export function approveVideoEditorReview(review: VideoEditorReview) {
+  return http.request<ApplyVideoEditorReviewResponse>({
+    path: `/api/ai-studio/video-projects/${encodeURIComponent(review.projectId)}/agent/reviews/apply`,
+    method: 'POST',
+    body: { review },
+    schema: applyVideoEditorReviewResponseSchema,
+    cache: 'no-store',
+  });
+}
+
+// The stream proposes an edit. Only an explicit approval can save it.
 // An unparseable line is dropped, so a Backend ahead of this client costs a line, not
 // the turn.
 

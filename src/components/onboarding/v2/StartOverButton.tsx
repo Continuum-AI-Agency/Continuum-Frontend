@@ -1,5 +1,5 @@
-import { Trash } from '@phosphor-icons/react';
 import { useTranslations } from 'next-intl';
+import { Trash2 } from '@/components/icons';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,7 +31,7 @@ export function StartOverButton({ onConfirm, disabled }: StartOverButtonProps) {
             disabled={disabled}
             className="gap-1.5 text-sm text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           >
-            <Trash className="h-3.5 w-3.5" />
+            <Trash2 className="h-3.5 w-3.5" />
             {tUi('m_51dd91dc98')}
           </Button>
         }

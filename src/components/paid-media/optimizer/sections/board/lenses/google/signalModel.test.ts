@@ -2,20 +2,20 @@ import { describe, expect, it } from 'bun:test';
 import type { AccountCandidate, PlatformCard } from '@continuum/contracts';
 import { platformCardOf } from '../../../platformCards/platformCardModel';
 import {
-  EASYFIT_CARDS,
-  EASYFIT_CARDS_ES,
+  MARCAUNO_CARDS,
+  MARCAUNO_CARDS_ES,
   PINK_FUNNEL,
   PINK_FUNNEL_ES,
-  VIVO_CARDS,
-  VIVO_CARDS_ES,
+  AGENCIA_CARDS,
+  AGENCIA_CARDS_ES,
 } from './__fixtures__/mixAuctionSignalReads';
 import { buildSignal, funnelRoles, hasSignal, signalTakeaway, stepRate } from './signalModel';
 
 const cardsOf = (candidates: readonly AccountCandidate[]): PlatformCard[] =>
   candidates.flatMap((candidate) => platformCardOf(candidate) ?? []);
 
-describe('buildSignal — Vivo 47: most of what Google calls a conversion is a visit', () => {
-  const model = buildSignal(cardsOf(VIVO_CARDS));
+describe('buildSignal — Agencia Demo: most of what Google calls a conversion is a visit', () => {
+  const model = buildSignal(cardsOf(AGENCIA_CARDS));
 
   it('splits the 4,051 reported into 3,461 attention events (85%) and 592 real results', () => {
     expect(model.split).toEqual({
@@ -30,9 +30,9 @@ describe('buildSignal — Vivo 47: most of what Google calls a conversion is a v
 
   it('lists the five conversion actions, every one valued 1, one of them primary', () => {
     expect(model.actions?.rows.map((row) => [row.label, row.count, row.role, row.value])).toEqual([
-      ['www.vivo47.com.mx - GA4 (web) user_engagement', 3469.78, 'secondary', 1],
-      ['www.vivo47.com.mx - GA4 (web) consulta_membresias', 494.93, 'secondary', 1],
-      ['www.vivo47.com.mx - GA4 (web) contacto', 48.62, 'secondary', 1],
+      ['www.demo.example - GA4 (web) user_engagement', 3469.78, 'secondary', 1],
+      ['www.demo.example - GA4 (web) consulta_membresias', 494.93, 'secondary', 1],
+      ['www.demo.example - GA4 (web) contacto', 48.62, 'secondary', 1],
       ['Lead formulario web', 45, 'primary', 1],
       ['(Evento de Google Analytics file_download)', 3, 'secondary', 1],
     ]);
@@ -50,7 +50,7 @@ describe('buildSignal — Vivo 47: most of what Google calls a conversion is a v
   });
 });
 
-describe('buildSignal — Pink Elephant: 1,608 clicks, 11 leads, 1 sale', () => {
+describe('buildSignal — Marca Rosa: 1,608 clicks, 11 leads, 1 sale', () => {
   const model = buildSignal(cardsOf([PINK_FUNNEL]));
 
   it('follows the clicks to leads and the leads to the one sale, flagged', () => {
@@ -98,8 +98,8 @@ describe('buildSignal — Pink Elephant: 1,608 clicks, 11 leads, 1 sale', () => 
   });
 });
 
-describe('buildSignal — Easy Fit: six conversion actions, all primary, all valued 1', () => {
-  const model = buildSignal(cardsOf(EASYFIT_CARDS));
+describe('buildSignal — Marca Uno: six conversion actions, all primary, all valued 1', () => {
+  const model = buildSignal(cardsOf(MARCAUNO_CARDS));
 
   it('trusts the finding that every action carries the same value, the sixth unstated', () => {
     expect(model.split).toBeNull();
@@ -116,9 +116,9 @@ describe('buildSignal — Easy Fit: six conversion actions, all primary, all val
 // Decision 3: the engine rewrites every P8 word in Spanish. Live rows stay English until
 // deploy:optimizer; after it, the same finding must read the same, figure for figure.
 describe('buildSignal — the same findings after the engine writes them in Spanish', () => {
-  it('Vivo 47: V1 and E3 in Spanish read exactly as in English', () => {
-    const spanish = buildSignal(cardsOf(VIVO_CARDS_ES));
-    expect(spanish).toEqual(buildSignal(cardsOf(VIVO_CARDS)));
+  it('Agencia Demo: V1 and E3 in Spanish read exactly as in English', () => {
+    const spanish = buildSignal(cardsOf(AGENCIA_CARDS_ES));
+    expect(spanish).toEqual(buildSignal(cardsOf(AGENCIA_CARDS)));
     expect(spanish.split?.realCost).toBe(69.08);
     expect(spanish.actions?.rows.map((row) => row.role)).toEqual([
       'secondary',
@@ -129,7 +129,7 @@ describe('buildSignal — the same findings after the engine writes them in Span
     ]);
   });
 
-  it('Pink Elephant: P5 in Spanish ("Clics", "Ventas") keeps its steps, sale and ROAS', () => {
+  it('Marca Rosa: P5 in Spanish ("Clics", "Ventas") keeps its steps, sale and ROAS', () => {
     const spanish = buildSignal(cardsOf([PINK_FUNNEL_ES]));
     const english = buildSignal(cardsOf([PINK_FUNNEL]));
     expect(spanish.funnel?.steps).toEqual(english.funnel?.steps ?? []);
@@ -139,9 +139,9 @@ describe('buildSignal — the same findings after the engine writes them in Span
     expect(signalTakeaway(spanish)).toBe(signalTakeaway(english));
   });
 
-  it('Easy Fit: E3 in Spanish trusts "Hoy todas tienen el mismo valor" for the unstated sixth', () => {
-    const spanish = buildSignal(cardsOf(EASYFIT_CARDS_ES));
-    expect(spanish).toEqual(buildSignal(cardsOf(EASYFIT_CARDS)));
+  it('Marca Uno: E3 in Spanish trusts "Hoy todas tienen el mismo valor" for the unstated sixth', () => {
+    const spanish = buildSignal(cardsOf(MARCAUNO_CARDS_ES));
+    expect(spanish).toEqual(buildSignal(cardsOf(MARCAUNO_CARDS)));
     expect(spanish.actions?.sameValue).toBe(1);
   });
 });

@@ -6,10 +6,10 @@ import { type PlatformCard, PlatformCardSchema } from '@continuum/contracts';
 
 const parse = (card: unknown): PlatformCard => PlatformCardSchema.parse(card);
 
-/** Escenario 07, branch B: Vivo 47 loses 28% of impressions to budget, proposed +25%. */
+/** Escenario 07, branch B: Agencia Demo loses 28% of impressions to budget, proposed +25%. */
 export const GOOGLE_BUDGET_LIMITED = parse({
   variant: 'google_budget_limited',
-  campaign_name: 'VIVO 47-EKATAR',
+  campaign_name: 'AGENCIA DEMO-EKATAR',
   budget_lost_impression_share: 0.28,
   days_limited: 6,
   currency: 'MXN',
@@ -32,9 +32,9 @@ export const GOOGLE_PMAX = parse({
 /** Escenario 05: a Video campaign the API cannot write. */
 export const GOOGLE_VIDEO = parse({
   variant: 'google_video_readonly',
-  campaign_name: 'Video | Vivo 47 | 2025',
+  campaign_name: 'Video | Agencia Demo | 2025',
   campaign_id: '22357506361',
-  customer_id: '3710693645',
+  customer_id: '7000001002',
 });
 
 export const TIKTOK_FATIGUE = parse({
@@ -170,7 +170,7 @@ export const TIKTOK_HOOK_RETENTION = parse({
 export const TIKTOK_SPARK_CANDIDATE = parse({
   variant: 'tiktok_spark_candidate',
   post_caption: 'Morning class in 30 seconds',
-  post_id: '7420011223344556677',
+  post_id: '7000000000000001001',
   views: 48000,
   engagement_rate: 0.034,
   account_percentile: 92,
@@ -197,7 +197,7 @@ export const TIKTOK_ATTRIBUTION_WINDOW = parse({
   compared_to: { platform: 'meta', click_window_days: 7, view_window_days: 1 },
 });
 
-/** Easy Fit 2026: every enabled campaign dark for 6 days with ads disapproved — one cause. */
+/** Marca Uno 2026: every enabled campaign dark for 6 days with ads disapproved — one cause. */
 export const GOOGLE_DELIVERY_ACCOUNT_WIDE = parse({
   variant: 'google_delivery_issue',
   campaign_name: 'Search | Leads MX',
@@ -236,12 +236,12 @@ export const TIKTOK_DELIVERY = parse({
   ],
 });
 
-/** Escenario 45, the other side: "Gimnasio con alberca" moved into EKATAR's "Vivo 47" group,
+/** Escenario 45, the other side: "Gimnasio con alberca" moved into EKATAR's "Agencia Demo" group,
  *  so the brand ad holds 88% of the group's spend at 3× the cost per conversion (REAL figures). */
 export const GOOGLE_AD_DRAG = parse({
   variant: 'google_ad_drag',
-  campaign_name: 'VIVO 47-EKATAR',
-  ad_group_name: 'Vivo 47',
+  campaign_name: 'AGENCIA DEMO-EKATAR',
+  ad_group_name: 'Agencia Demo',
   ad_label: 'Gimnasio Familiar',
   currency: 'MXN',
   window_days: 30,
@@ -256,8 +256,8 @@ export const GOOGLE_AD_DRAG = parse({
 /** Escenario 45: the same group's winner, the ad a new one starts from. */
 export const GOOGLE_AD_WINNER = parse({
   variant: 'google_ad_winner',
-  campaign_name: 'VIVO 47-EKATAR',
-  ad_group_name: 'Vivo 47',
+  campaign_name: 'AGENCIA DEMO-EKATAR',
+  ad_group_name: 'Agencia Demo',
   currency: 'MXN',
   window_days: 30,
   winner: { label: 'Gimnasio con alberca', cost_per_result: 9.24, conversions: 441.1 },
@@ -269,7 +269,7 @@ export const GOOGLE_AD_WINNER = parse({
  *  a lead 27% dearer over 3 days than over 14. */
 export const GOOGLE_AUDIENCE_SATURATION = parse({
   variant: 'google_audience_saturation',
-  campaign_name: 'VIVO 47-EKATAR',
+  campaign_name: 'AGENCIA DEMO-EKATAR',
   channel_type: 'DISPLAY',
   frequency: 3.4,
   frequency_cap: 3,
@@ -279,11 +279,11 @@ export const GOOGLE_AUDIENCE_SATURATION = parse({
   cost_per_result_before: 1080.17,
 });
 
-/** Escenario 46: Easy Fit's PMax at b9cebbcf's 99 MXN target, two of its five assets (REAL). */
+/** Escenario 46: Marca Uno's PMax at b9cebbcf's 99 MXN target, two of its five assets (REAL). */
 export const GOOGLE_PMAX_ASSETS = parse({
   variant: 'google_pmax_assets',
-  campaign_name: 'PMax | Octubre | Easy Fit | Leads',
-  asset_group_name: 'PMax | Octubre | Easy Fit | Leads',
+  campaign_name: 'PMax | Octubre | Marca Uno | Leads',
+  asset_group_name: 'PMax | Octubre | Marca Uno | Leads',
   currency: 'MXN',
   window_days: 30,
   assets: [
@@ -294,7 +294,7 @@ export const GOOGLE_PMAX_ASSETS = parse({
       conversions: 1,
       cost_per_result: 894.24,
       best_of_kind: {
-        label: 'Easy Fit: la manera de hacer ejercicio de manera cómoda y familiar.',
+        label: 'Marca Uno: un lema de ejemplo para la marca.',
         cost_per_result: 47.97,
       },
     },
@@ -304,7 +304,7 @@ export const GOOGLE_PMAX_ASSETS = parse({
       spend: 229.75,
       conversions: 0,
       cost_per_result: null,
-      best_of_kind: { label: 'Easy Fit: Comodidad Familiar', cost_per_result: 58.06 },
+      best_of_kind: { label: 'Marca Uno: Comodidad Familiar', cost_per_result: 58.06 },
     },
   ],
 });

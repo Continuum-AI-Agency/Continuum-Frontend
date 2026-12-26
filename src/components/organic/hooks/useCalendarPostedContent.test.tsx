@@ -53,7 +53,15 @@ function deferredResponse() {
 }
 
 function renderPostedContent(
-  { brandProfileId }: { brandProfileId?: string } = { brandProfileId: 'brand-1' },
+  {
+    brandProfileId,
+    dateRange,
+    listDays,
+  }: {
+    brandProfileId?: string;
+    dateRange?: { from: string; to: string };
+    listDays?: { id: string }[];
+  } = { brandProfileId: 'brand-1' },
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -63,7 +71,9 @@ function renderPostedContent(
     () =>
       useCalendarPostedContent({
         brandProfileId,
-        viewMode: 'week',
+        viewMode: dateRange || listDays ? 'list' : 'week',
+        listDays,
+        dateRange,
         weekStart: new Date(2026, 7, 2),
         monthAnchorDate: new Date(2026, 7, 1),
         accountsByPlatform: ACCOUNTS,
@@ -115,6 +125,24 @@ describe('useCalendarPostedContent', () => {
   afterEach(() => {
     cleanup();
     globalThis.fetch = originalFetch;
+  });
+
+  it('includes receipts throughout the loaded list, excluding the undated sentinel', async () => {
+    const { result } = renderPostedContent({
+      brandProfileId: 'brand-1',
+      listDays: [{ id: '2026-06-21' }, { id: '2026-09-14' }, { id: 'unscheduled' }],
+    });
+    await waitFor(() => expect(result.current.posts).toHaveLength(1));
+    expect(requestBody(0)).toMatchObject({ start: '2026-06-21', end: '2026-09-14' });
+  });
+
+  it('queries the same custom timeframe as the list of drafts', async () => {
+    const { result } = renderPostedContent({
+      brandProfileId: 'brand-1',
+      dateRange: { from: '2026-08-03', to: '2026-08-31' },
+    });
+    await waitFor(() => expect(result.current.posts).toHaveLength(1));
+    expect(requestBody(0)).toMatchObject({ start: '2026-08-03', end: '2026-08-31' });
   });
 
   it('loads the visible week without external posts and caches it under the query key', async () => {

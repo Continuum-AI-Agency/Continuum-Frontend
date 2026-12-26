@@ -8,8 +8,8 @@
 
 import { ContextMenu as ContextMenuPrimitive } from '@base-ui/react/context-menu';
 import { Menu as MenuPrimitive } from '@base-ui/react/menu';
-import { ChevronRight } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
+import { ChevronRight } from '@/components/icons';
 import { cn } from '@/lib/utils';
 import '../tokens.generated.css';
 import {

@@ -19,6 +19,7 @@
 import {
   type CanvasTechniquePort,
   PIPELINE_CATALOG_ROUTE,
+  PIPELINE_CHECK_ROUTE,
   PIPELINE_GUIDE_DRAFT_ROUTE,
   PIPELINE_MANIFEST_LIST_ROUTE,
   PIPELINE_PUBLICATIONS_ROUTE,
@@ -26,6 +27,7 @@ import {
   type PipelineAgentGuideDraftResponse,
   type PipelineCapabilityListResponse,
   type PipelineCapabilityV2,
+  type PipelineCheckResponse,
   type PipelineInvocationRequest,
   type PipelineManifest,
   type PipelineManifestListResponse,
@@ -34,6 +36,7 @@ import {
   parsePipelineMetadata,
   pipelineAgentGuideDraftResponseSchema,
   pipelineCapabilityListResponseSchema,
+  pipelineCheckResponseSchema,
   pipelineManifestListResponseSchema,
   pipelinePublicationCandidateSchema,
   pipelinePublicationRequestSchema,
@@ -144,6 +147,18 @@ export async function draftPipelineGuide(input: unknown): Promise<PipelineAgentG
     method: 'POST',
     body: candidate,
     schema: pipelineAgentGuideDraftResponseSchema,
+    cache: 'no-store',
+  });
+}
+
+/** The publish checks as a dry run: the verdict, the app form, one run's price. */
+export async function checkPipeline(input: unknown): Promise<PipelineCheckResponse> {
+  const candidate = pipelinePublicationCandidateSchema.parse(input);
+  return request<PipelineCheckResponse>({
+    path: PIPELINE_CHECK_ROUTE,
+    method: 'POST',
+    body: candidate,
+    schema: pipelineCheckResponseSchema,
     cache: 'no-store',
   });
 }

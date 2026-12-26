@@ -83,6 +83,14 @@ export const LIVE_ERROR_COPY: Readonly<Record<LiveErrorCode, Words>> = {
     en: 'The pulse canvas is no longer saved and locked.',
   },
   canvas_not_found: { es: 'Este lienzo ya no existe.', en: 'This canvas no longer exists.' },
+  canvas_quote_refused: {
+    es: 'Revisa los pasos seleccionados y el límite de gasto antes de ejecutar.',
+    en: 'Check the selected steps and spending limit before running.',
+  },
+  canvas_run_refused: {
+    es: 'No se confirmó la ejecución. Actualiza el lienzo y revisa los pasos y el límite de gasto.',
+    en: 'The run was not confirmed. Refresh the canvas and review the steps and spending limit.',
+  },
   card_follows_data: {
     es: 'Esta tarjeta sigue a sus datos y no se mueve a mano.',
     en: 'This card follows its data and cannot be moved by hand.',

@@ -2,7 +2,7 @@ import type { StateStorage } from 'zustand/middleware';
 
 /**
  * The calendar store persists the planner's loaded days so a hard navigation repaints at once.
- * Those days are a cache of server rows: a brand with hundreds of drafts (420 on La Chica de la IA,
+ * Those days are a cache of server rows: a brand with hundreds of drafts (420 on Creadora Demo,
  * Dec 18) outgrows the tab's storage quota, and a throwing setItem broke every store update —
  * view switches did nothing and a write during render took down the planner route.
  *

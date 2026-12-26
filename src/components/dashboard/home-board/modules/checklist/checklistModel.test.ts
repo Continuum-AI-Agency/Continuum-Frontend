@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import {
-  EASY_FIT_PORTFOLIOS,
-  PINK_ELEPHANT_PORTFOLIOS,
+  MARCA_UNO_PORTFOLIOS,
+  MARCA_ROSA_PORTFOLIOS,
   portfolioWith,
 } from '../opps/__fixtures__/portfolios';
 import {
-  EASY_FIT_SIZED_AND_UNSIZED,
-  PINK_ELEPHANT_RECOMMENDATIONS,
+  MARCA_UNO_SIZED_AND_UNSIZED,
+  MARCA_ROSA_RECOMMENDATIONS,
 } from './__fixtures__/recommendations';
 import {
   CHECKLIST_MISSING,
@@ -16,14 +16,14 @@ import {
   checklistViewOf,
 } from './checklistModel';
 
-const [PINK] = PINK_ELEPHANT_PORTFOLIOS;
-if (!PINK) throw new Error('fixture lost Pink Elephant');
-const EASY_FIT_AUTOPILOT = EASY_FIT_PORTFOLIOS[1];
-if (!EASY_FIT_AUTOPILOT) throw new Error('fixture lost Easy Fit');
+const [PINK] = MARCA_ROSA_PORTFOLIOS;
+if (!PINK) throw new Error('fixture lost Marca Rosa');
+const MARCA_UNO_AUTOPILOT = MARCA_UNO_PORTFOLIOS[1];
+if (!MARCA_UNO_AUTOPILOT) throw new Error('fixture lost Marca Uno');
 
 describe('checklistViewOf', () => {
   it('counts the pending recommendations of the portfolios the client applies', () => {
-    const view = checklistViewOf(PINK_ELEPHANT_PORTFOLIOS);
+    const view = checklistViewOf(MARCA_ROSA_PORTFOLIOS);
     expect(view).toMatchObject({ state: 'ready', open: 9 });
     if (view.state !== 'ready') return;
     expect(view.portfolios.map((portfolio) => portfolio.name)).toEqual([
@@ -33,7 +33,7 @@ describe('checklistViewOf', () => {
 
   it('leaves out portfolios Continuum writes itself, observing ones and inactive ones', () => {
     const rows = [
-      ...EASY_FIT_PORTFOLIOS,
+      ...MARCA_UNO_PORTFOLIOS,
       portfolioWith(PINK, { id: crypto.randomUUID(), apply_mode: 'observe' }),
       portfolioWith(PINK, { id: crypto.randomUUID(), status: 'paused' }),
       PINK,
@@ -50,7 +50,7 @@ describe('checklistViewOf', () => {
   });
 
   it('is missing when no portfolio recommends changes for the client', () => {
-    expect(checklistViewOf(EASY_FIT_PORTFOLIOS)).toEqual({ state: 'missing' });
+    expect(checklistViewOf(MARCA_UNO_PORTFOLIOS)).toEqual({ state: 'missing' });
     expect(checklistViewOf([])).toEqual({ state: 'missing' });
     expect(CHECKLIST_MISSING).toContain('Optimizer');
   });
@@ -58,7 +58,7 @@ describe('checklistViewOf', () => {
 
 describe('checklistItemsOf', () => {
   it('turns each pending recommendation into an item with its stored words', () => {
-    const items = checklistItemsOf(PINK_ELEPHANT_RECOMMENDATIONS, PINK, null);
+    const items = checklistItemsOf(MARCA_ROSA_RECOMMENDATIONS, PINK, null);
     expect(items).toHaveLength(9);
     const checklist = items.find((item) => item.id === 'ec958978-0128-4b67-98a0-524da567d762');
     expect(checklist).toMatchObject({
@@ -72,12 +72,12 @@ describe('checklistItemsOf', () => {
   });
 
   it('shows impact only where the row carries it, in money per day', () => {
-    const items = checklistItemsOf(EASY_FIT_SIZED_AND_UNSIZED, EASY_FIT_AUTOPILOT, null);
+    const items = checklistItemsOf(MARCA_UNO_SIZED_AND_UNSIZED, MARCA_UNO_AUTOPILOT, null);
     expect(items.map((item) => item.impact)).toEqual(['$2,260 MXN/day', null]);
   });
 
   it('leaves out a recommendation already decided', () => {
-    const [first, ...rest] = PINK_ELEPHANT_RECOMMENDATIONS;
+    const [first, ...rest] = MARCA_ROSA_RECOMMENDATIONS;
     if (!first) throw new Error('fixture empty');
     const items = checklistItemsOf([{ ...first, status: 'approved' }, ...rest], PINK, null);
     expect(items).toHaveLength(8);
@@ -86,7 +86,7 @@ describe('checklistItemsOf', () => {
 
 describe('the exported checklist', () => {
   it('is a CSV with one row per item: portfolio, item, why and impact as stored', () => {
-    const items = checklistItemsOf(EASY_FIT_SIZED_AND_UNSIZED, EASY_FIT_AUTOPILOT, null);
+    const items = checklistItemsOf(MARCA_UNO_SIZED_AND_UNSIZED, MARCA_UNO_AUTOPILOT, null);
     const lines = checklistCsv(items).trimEnd().split('\r\n');
     expect(lines[0]).toBe('Portfolio,Item,Why,Impact per day,Raised');
     expect(lines).toHaveLength(3);
@@ -113,8 +113,8 @@ describe('the exported checklist', () => {
   });
 
   it('names the file after the brand and the day', () => {
-    expect(checklistFileName('Pink Elephant', new Date('2026-11-03T20:00:00Z'))).toBe(
-      'pink-elephant-client-checklist-2026-11-03.csv',
+    expect(checklistFileName('Marca Rosa', new Date('2026-11-03T20:00:00Z'))).toBe(
+      'marca-rosa-client-checklist-2026-11-03.csv',
     );
     expect(checklistFileName(null, new Date('2026-11-03T20:00:00Z'))).toBe(
       'client-checklist-2026-11-03.csv',

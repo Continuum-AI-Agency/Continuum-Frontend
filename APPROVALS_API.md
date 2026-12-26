@@ -78,7 +78,7 @@ Every endpoint that returns actions returns objects with this shape. Fields come
   "status": "PENDING",
   "action_type": "PAUSE_AD",
   "scope_type": "AD",
-  "scope_id": "120218730884450618",
+  "scope_id": "700000000000001001",
   "action_payload": { "reason": "ROAS below account average" },
   "rule_name": "Pause underperforming ads (ROAS < 70% of account avg)",
   "evaluation_facts": {

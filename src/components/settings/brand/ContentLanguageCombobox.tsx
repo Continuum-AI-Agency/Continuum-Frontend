@@ -1,8 +1,8 @@
 'use client';
 
-import { CheckIcon, ChevronsUpDownIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
+import { Check, ChevronsUpDown } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -55,7 +55,7 @@ export function ContentLanguageCombobox({
             className="w-full justify-between font-normal"
           >
             <span className="truncate">{shownValue || tUi('contentLanguageAuto')}</span>
-            <ChevronsUpDownIcon className="ml-2 size-4 shrink-0 opacity-50" />
+            <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
           </Button>
         }
       />
@@ -74,7 +74,7 @@ export function ContentLanguageCombobox({
                 keywords={[tUi('contentLanguageAuto')]}
                 onSelect={() => pick('')}
               >
-                <CheckIcon className={cn('mr-2 size-4', value ? 'opacity-0' : 'opacity-100')} />
+                <Check className={cn('mr-2 size-4', value ? 'opacity-0' : 'opacity-100')} />
                 {tUi('contentLanguageAuto')}
               </CommandItem>
               {options.map((option) => (
@@ -84,7 +84,7 @@ export function ContentLanguageCombobox({
                   keywords={[option.label]}
                   onSelect={() => pick(option.value)}
                 >
-                  <CheckIcon
+                  <Check
                     className={cn(
                       'mr-2 size-4',
                       option.value === value ? 'opacity-100' : 'opacity-0',

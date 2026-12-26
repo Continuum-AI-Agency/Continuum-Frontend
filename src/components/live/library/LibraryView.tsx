@@ -12,8 +12,8 @@ import {
   type LiveLibraryEntry,
   type LiveLibraryUseCase,
 } from '@continuum/contracts';
-import { ArrowLeft, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { ArrowLeft, Search } from '@/components/icons';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -136,8 +136,7 @@ export function LibraryView({ brandId }: { brandId: string }) {
         <fieldset className="flex min-w-0 flex-wrap items-center gap-1.5">
           <legend className="sr-only">{copy.useCases}</legend>
           {(['all', ...LIVE_LIBRARY_USE_CASES] as const).map((option) => {
-            const count =
-              option === 'all' ? matching.length : counts[option as LiveLibraryUseCase];
+            const count = option === 'all' ? matching.length : counts[option as LiveLibraryUseCase];
             if (option !== 'all' && count === 0) return null;
             return (
               <button

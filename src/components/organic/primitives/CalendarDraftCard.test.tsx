@@ -5,6 +5,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { render as renderInDom } from '@/i18n/__tests__/render';
 import { publishAccountsKey } from '@/lib/organic/publishTargets';
 import { createCalendarStoreStub } from '@/lib/organic/testing/calendarStoreStub';
+import { CreativeWorkspaceProvider, useCreativeWorkspace } from '../CreativeWorkspaceContext';
 
 // happy-dom does not expose SyntaxError on its window object, which causes
 // @testing-library/dom's querySelectorAll internals to crash. Polyfill it.
@@ -534,7 +535,8 @@ describe('CalendarDraftCard', () => {
     expect(screen.getByText('Instagram permission missing')).toBeTruthy();
     expect(screen.getByText('Reconnect with Facebook and accept all permissions.')).toBeTruthy();
     expect(screen.queryByText('Retry')).toBeNull();
-    expect(screen.getByText('Clear')).toBeTruthy();
+    fireEvent.click(screen.getByText('Cancel schedule'));
+    expect(unschedule).toHaveBeenCalledWith(failedDraft);
   });
 
   // Publish-now hands a failed claim back to its pre-claim status, so the card is not `failed`
@@ -569,6 +571,42 @@ describe('CalendarDraftCard', () => {
     );
 
     expect(screen.queryByText('Instagram permission missing')).toBeNull();
+  });
+
+  it('marks a published card with no provider post id as sent, not confirmed', () => {
+    const { container } = render(
+      <CalendarDraftCard
+        draft={{ ...draft, status: 'published', platform_post_id: null }}
+        isSelected={false}
+        isMultiSelected={false}
+        onSelect={mock()}
+        onToggleSelection={mock()}
+      />,
+    );
+
+    expect(screen.getByTestId('draft-card-delivery-unconfirmed').textContent).toBe(
+      'Sent, not confirmed',
+    );
+    // The compact card's screen-reader status says the same, never "Published".
+    expect(
+      Array.from(container.querySelectorAll('.sr-only')).some(
+        (node) => node.textContent === 'Sent, not confirmed',
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps a delivered card free of the unconfirmed note', () => {
+    render(
+      <CalendarDraftCard
+        draft={{ ...draft, status: 'published', platform_post_id: 'ig-1' }}
+        isSelected={false}
+        isMultiSelected={false}
+        onSelect={mock()}
+        onToggleSelection={mock()}
+      />,
+    );
+
+    expect(screen.queryByTestId('draft-card-delivery-unconfirmed')).toBeNull();
   });
 
   it('invokes the onMouseEnter hover callback for the preview surface', () => {
@@ -811,28 +849,14 @@ describe('CalendarDraftCard', () => {
   });
 
   describe('an empty draft', () => {
-    // The ladder's copy route is called with the real client: only the network is stubbed.
-    const originalFetch = globalThis.fetch;
-    let posted: Array<{ url: string; body: Record<string, unknown> }> = [];
-    beforeEach(() => {
-      posted = [];
-      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-        posted.push({ url: String(input), body: JSON.parse(String(init?.body ?? '{}')) });
-        return new Response(
-          JSON.stringify({
-            status: 'queued',
-            stage: 'generate_copy',
-            draftId: '11111111-1111-4111-8111-111111111111',
-            jobId: 'job-1',
-            mediaStage: 'text_only',
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        );
-      }) as typeof fetch;
-    });
-    afterEach(() => {
-      globalThis.fetch = originalFetch;
-    });
+    function Brief() {
+      const workspace = useCreativeWorkspace();
+      return (
+        <output data-testid="brief" data-surface={workspace?.surface}>
+          {workspace?.brief}
+        </output>
+      );
+    }
 
     // The shape the Planner "New" button saves: a title, nothing else.
     const stub: OrganicCalendarDraft = {
@@ -847,17 +871,20 @@ describe('CalendarDraftCard', () => {
     };
     const renderCard = (target: OrganicCalendarDraft) =>
       render(
-        <CalendarDraftCard
-          draft={target}
-          isSelected={false}
-          isMultiSelected={false}
-          onSelect={mock()}
-          onToggleSelection={mock()}
-          onEnrich={mock()}
-        />,
+        <CreativeWorkspaceProvider brandId="b1">
+          <Brief />
+          <CalendarDraftCard
+            draft={target}
+            isSelected={false}
+            isMultiSelected={false}
+            onSelect={mock()}
+            onToggleSelection={mock()}
+            onEnrich={mock()}
+          />
+        </CreativeWorkspaceProvider>,
       );
 
-    it('offers Generate with AI instead of Enrich, and writes the copy into this draft', async () => {
+    it('hands an empty draft to chat for review without writing or generating copy', () => {
       renderCard(stub);
 
       expect(screen.getByText('Empty draft — nothing written yet')).toBeTruthy();
@@ -867,18 +894,13 @@ describe('CalendarDraftCard', () => {
 
       fireEvent.click(screen.getByText('Generate with AI'));
 
-      await waitFor(() => expect(posted).toHaveLength(1), { timeout: 2000 });
-      expect(posted[0]?.url).toContain(
-        '/api/organic/agent/drafts/d4c93d67-0000-4000-8000-000000000001/generate-copy',
-      );
-      expect(posted[0]?.body).toEqual({ brandId: 'b1' });
-      await waitFor(() => expect(store.updateDraft).toHaveBeenCalled());
-      const [updatedId, updater] = store.updateDraft.mock.calls[0] as [
-        string,
-        (current: OrganicCalendarDraft) => OrganicCalendarDraft,
-      ];
-      expect(updatedId).toBe('draft-stub');
-      expect(updater(stub).status).toBe('streaming');
+      const brief = screen.getByTestId('brief');
+      expect(brief.getAttribute('data-surface')).toBe('chat');
+      expect(brief.textContent).toContain('Write copy for draft ' + stub.backendDraftId);
+      expect(brief.textContent).toContain('Show it before saving.');
+      expect(brief.textContent).toContain(stub.title);
+      expect(store.updateDraft).not.toHaveBeenCalled();
+      expect(requestCalls).toHaveLength(0);
     });
 
     it('reads an approved plan placement as needing copy, and offers Generate copy', () => {
@@ -937,7 +959,7 @@ describe('CalendarDraftCard', () => {
     expect(screen.queryByText('Text only — no media yet')).toBeNull();
   });
 
-  it('offers both the render queue and AI Studio editing for prepared reel clips', () => {
+  it('offers both the render queue and Canvas editing for prepared reel clips', () => {
     const preparedReel: OrganicCalendarDraft = {
       ...draft,
       id: 'draft-reel-ready',
@@ -986,7 +1008,7 @@ describe('CalendarDraftCard', () => {
 
     fireEvent.click(screen.getByText('Ready to render'));
     // One wording everywhere: the stage action and the context menu say the same thing.
-    const studioActions = screen.getAllByText('Open in AI Studio');
+    const studioActions = screen.getAllByText('Create in Canvas');
     expect(studioActions).toHaveLength(2);
     fireEvent.click(studioActions[0]);
     expect(onStitch).toHaveBeenCalledWith('draft-reel-ready');
@@ -1005,7 +1027,7 @@ describe('CalendarDraftCard', () => {
         onRealize={onRealize}
       />,
     );
-    expect(screen.queryByText('Generate final media')).toBeNull();
+    expect(screen.queryByText('Create in Canvas')).toBeNull();
   });
 
   it('shows a generating indicator while media is generating', () => {

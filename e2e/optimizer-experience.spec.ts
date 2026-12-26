@@ -69,8 +69,8 @@ import { benchBrowserChannel, loadProdSupabaseEnv, PROD_SUPABASE_URL } from './s
 //     make the money assertion incapable of failing.
 //
 // ── PREMISES are read live at run start, never pinned ──
-//   Production moves under this bench: on 2026-10-05 the agency Easy Fit row owned no
-//   portfolios at all, "Prueba" was gone and the Easyfit account carried a Google sibling.
+//   Production moves under this bench: on 2026-10-05 the agency Marca Uno row owned no
+//   portfolios at all, "Prueba" was gone and the Marcauno account carried a Google sibling.
 //   So the browse brand, its account, its Recommend portfolio and its empty sibling account
 //   (`resolveBrowsePremise`), the portfolio whose asked-for row opened an audience proposal
 //   and the one whose card offers the creative recommendation (`resolveLedgerCtaPremise`) are all resolved in beforeAll, as the bench
@@ -86,47 +86,47 @@ const { serviceRoleKey, publishableKey } = loadProdSupabaseEnv();
 // Verified production pairs. A mismatched (brand, member) pair reads an EMPTY world and
 // reports a false green, so brand AND owner are pinned together here.
 //
-// Production carries TWO duplicate "Easy Fit" brand rows, and they split the evidence: the
+// Production carries TWO duplicate "Marca Uno" brand rows, and they split the evidence: the
 // AGENCY row owns the live portfolios this bench browses, while the CLIENT row owns every
 // ad-account write in optimizer.apply_audits (and 8 active portfolios of its own on the same
 // ad account). Both are pinned below, and both are inside the money-safety net.
-const OWNER_EMAIL = 'mercadotecniavivo@gmail.com';
-const AGENCY_BRAND_ID = '148583e0-5538-462b-8d3a-acd25b80344e';
-/** The "VIVO 47 Center" brand row: it offers the CBO account below in the picker and owns NO
+const OWNER_EMAIL = (process.env.E2E_LIVE_OWNER_EMAIL ?? 'owner@example.test');
+const AGENCY_BRAND_ID = (process.env.E2E_LIVE_BRAND_A_AGENCY ?? '00000000-0000-4000-8000-0000000c1e02');
+/** The "AGENCIA DEMO Center" brand row: it offers the CBO account below in the picker and owns NO
  *  portfolios, so the account lands on onboarding — the surface that carries Signal readiness
- *  and the CBO projection cards. The other two VIVO47 rows now own portfolios (61b80f51 on
- *  1164707387246066, 6a49e1a8 three on the CBO account itself), and an empty account on a
+ *  and the CBO projection cards. The other two AGENCIADEMO rows now own portfolios (c1e00003 on
+ *  7000000000001004, c1e00004 three on the CBO account itself), and an empty account on a
  *  brand with portfolios elsewhere shows only the "No portfolios on this ad account" notice. */
-const CBO_BRAND_ID = 'd666c706-8ffd-4ade-a1b1-cb9f71b25831';
-/** The OTHER "Easy Fit" row (the bench user is an admin on it). It is where every ad-account
+const CBO_BRAND_ID = (process.env.E2E_LIVE_BRAND_B_CENTER ?? '00000000-0000-4000-8000-0000000c1e05');
+/** The OTHER "Marca Uno" row (the bench user is an admin on it). It is where every ad-account
  *  write in production actually lives — 38 budget writes in optimizer.apply_audits, all of
  *  them reversible, against 8 active portfolios on the SAME ad account as the agency row,
  *  which owns zero apply_audits rows. The action feed can only be proven against real rows,
  *  so the Activity test runs here; every other test stays on the agency row. */
-const EASYFIT_LEDGER_BRAND_ID = '6f597f42-b5b5-4b9a-baa5-9a4d9fdb9b64';
+const MARCAUNO_LEDGER_BRAND_ID = (process.env.E2E_LIVE_BRAND_A ?? '00000000-0000-4000-8000-0000000c1e01');
 
 /** The ledger brand's account: every portfolio it owns lives here. */
-const LEDGER_ACCOUNT_ID = '521903353286118';
-/** The CBO premise on VIVO 47 Center: most of its ad sets are held `unsupported_budget` (their budget
+const LEDGER_ACCOUNT_ID = (process.env.E2E_LIVE_META_ACCOUNT_A ?? '700000000001009');
+/** The CBO premise on AGENCIA DEMO Center: most of its ad sets are held `unsupported_budget` (their budget
  *  lives on the campaign), which is the threshold that turns Signal readiness to `nothing
  *  movable`. Read from production on 2026-09-29: 24 of 45 ad sets held across 16 CBO campaigns.
- *  No account the bench user can pick is ALL-CBO any more — the previous one, 1164707387246066,
+ *  No account the bench user can pick is ALL-CBO any more — the previous one, 7000000000001004,
  *  moved its 4 ad sets to ad-set budgets — so the premise is re-read live at run start by
  *  `readCboPremise` and a drift fails loudly with the counts, never as a picker timeout. */
-const CBO_ACCOUNT_ID = '941792232690867';
+const CBO_ACCOUNT_ID = (process.env.E2E_LIVE_META_ACCOUNT_CBO ?? '700000000001013');
 
-/** The two VIVO47 rows that own portfolios. Both offer Google beside Meta. */
-const VIVO47_BRAND_ID = '61b80f51-709a-4408-9f11-04142a286baa';
-const VIVO47_GOOGLE_BRAND_ID = '6a49e1a8-0ee8-4101-bed7-1bdc8fd5e088';
+/** The two AGENCIADEMO rows that own portfolios. Both offer Google beside Meta. */
+const AGENCIADEMO_BRAND_ID = (process.env.E2E_LIVE_BRAND_B ?? '00000000-0000-4000-8000-0000000c1e03');
+const AGENCIADEMO_GOOGLE_BRAND_ID = (process.env.E2E_LIVE_BRAND_B_ALT ?? '00000000-0000-4000-8000-0000000c1e04');
 
 /** Where the browse tests look for their premise, in order. The names used to be pinned
  *  ('Citas Agosto - check leads' on the agency row) and went stale twice when portfolios were
  *  renamed or archived; the agency row owned none on 2026-10-05. */
 const BROWSE_BRAND_CANDIDATES = [
   AGENCY_BRAND_ID,
-  EASYFIT_LEDGER_BRAND_ID,
-  VIVO47_BRAND_ID,
-  VIVO47_GOOGLE_BRAND_ID,
+  MARCAUNO_LEDGER_BRAND_ID,
+  AGENCIADEMO_BRAND_ID,
+  AGENCIADEMO_GOOGLE_BRAND_ID,
 ];
 
 // Two portfolios on the LEDGER brand whose read rows carry a CTA. Both are RESOLVED at run
@@ -150,7 +150,7 @@ const PROPOSAL_STATE =
 const PROPOSAL_NOTE =
   /^(Queued|Jaina is reading|Ready|Blocked —|Failed —|Approved|Creating|Created in Meta|Activating|Undoing|Undone)|The cycle closed the recommendation it opened\.$/;
 /** The redesign page draws the hero on FORMULARIOS // TODOS (9 ad sets on autopilot, leads
- *  against a 35 MXN target). Easy Fit archived it on 2026-10-14, and with it every Meta
+ *  against a 35 MXN target). Marca Uno archived it on 2026-10-14, and with it every Meta
  *  portfolio on the ledger brand, so the hero and the Overview now stand on whichever live
  *  Meta portfolio `resolveHeroPremise` finds — the assertions are unchanged, only the
  *  result noun follows the portfolio's objective, in the words headlineModel uses. */
@@ -215,10 +215,10 @@ async function moneyEventCount(brandId: string): Promise<number> {
 const WATCHED_BRAND_IDS = [
   AGENCY_BRAND_ID,
   CBO_BRAND_ID,
-  EASYFIT_LEDGER_BRAND_ID,
-  // Both VIVO47 rows that own portfolios: either can be the browse premise.
-  VIVO47_BRAND_ID,
-  VIVO47_GOOGLE_BRAND_ID,
+  MARCAUNO_LEDGER_BRAND_ID,
+  // Both AGENCIADEMO rows that own portfolios: either can be the browse premise.
+  AGENCIADEMO_BRAND_ID,
+  AGENCIADEMO_GOOGLE_BRAND_ID,
 ];
 
 async function totalMoneyEvents(): Promise<number> {
@@ -512,7 +512,7 @@ type AskedRows = { rows?: Array<{ handoff?: { proposal_id?: string | null } | nu
 
 /** The two CTA premises, from the reads the portfolio page makes: the per-portfolio report
  *  (optimizer-status) and its asked-for rows (optimizer_get_adhoc_suggestions), searched over
- *  every watched brand — Easy Fit's ledger portfolios were archived on 2026-10-14. Both
+ *  every watched brand — Marca Uno's ledger portfolios were archived on 2026-10-14. Both
  *  portfolios must sit on one Meta account, the one the test pins. Resolved inside the one
  *  test that needs it; when production holds no such pair the test SKIPs with what it read. */
 async function resolveLedgerCtaPremise(): Promise<{
@@ -612,7 +612,7 @@ const ONBOARDING_HEADING = 'Put ad sets under the Optimizer';
 /** Reach the SETUP surface (PortfolioSetup) for the pinned ad account — the one screen that
  *  carries Signal readiness and the CBO projection cards. It backs BOTH the empty-state
  *  onboarding and the create view, so which one an account lands on depends on whether its
- *  brand already owns portfolios. That premise drifts with production (the VIVO47 brand owns
+ *  brand already owns portfolios. That premise drifts with production (the AGENCIADEMO brand owns
  *  one now, where it owned none), so resolve it at run time instead of pinning it. */
 async function openSetupSurface(page: Page): Promise<void> {
   const onboarding = page.getByRole('heading', { name: ONBOARDING_HEADING });
@@ -763,7 +763,7 @@ test.describe('Paid Media Optimizer — live experience', () => {
     const majority = await resolveMajorityCboAccount();
     console.log(`[optimizer-bench] majority-CBO scan: ${majority.seen.join(', ')}`);
     // PREMISE MISSING on 2026-10-05: no account the bench user can pick holds most of its ad
-    // sets at the campaign — the best, 941792232690867, is a 22/44 tie, and a tie reads as
+    // sets at the campaign — the best, 700000000001013, is a 22/44 tie, and a tie reads as
     // movable by design. The verdict cannot be graded without one, so the test says so.
     test.skip(
       majority.found === null,
@@ -1043,7 +1043,7 @@ test.describe('Paid Media Optimizer — live experience', () => {
   // -------------------------------------------------------------------------
   // Activity — the two feeds that used to be one.
   //
-  // Runs on EASYFIT_LEDGER_BRAND_ID because that is the brand production actually wrote to; on
+  // Runs on MARCAUNO_LEDGER_BRAND_ID because that is the brand production actually wrote to; on
   // the agency brand the action feed is legitimately EMPTY, and a green run against an empty
   // feed would prove nothing about it.
   //
@@ -1060,8 +1060,8 @@ test.describe('Paid Media Optimizer — live experience', () => {
   test('activity — Actions and the Server log are two separate feeds, not one merged stream', async ({
     browser,
   }) => {
-    await selectBrand(EASYFIT_LEDGER_BRAND_ID);
-    const pages = await readActionFeed(EASYFIT_LEDGER_BRAND_ID);
+    await selectBrand(MARCAUNO_LEDGER_BRAND_ID);
+    const pages = await readActionFeed(MARCAUNO_LEDGER_BRAND_ID);
     const firstPage = pages[0] ?? [];
     const total = pages.reduce((sum, rows) => sum + rows.length, 0);
     const labels = [...new Set(firstPage.map((row) => readActionChange(row).label))];
@@ -1607,7 +1607,7 @@ test.describe('Paid Media Optimizer — live experience', () => {
       // The typed question deep-links into Jaina with the portfolio as context. The
       // navigation is caught before it reaches the app: nothing is asked of Jaina.
       let asked: string | null = null;
-      await page.route('**/scale?tab=jaina*', async (route) => {
+      await page.route('**/jaina?*', async (route) => {
         asked = route.request().url();
         await route.fulfill({
           status: 200,

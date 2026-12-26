@@ -1,10 +1,10 @@
 'use client';
 
-import { CheckIcon, ChevronsUpDownIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { formatBrandDisambiguationLines } from '@/components/admin/adminUserListUtils';
 import type { AdminBrandOption } from '@/components/admin/adminUserTypes';
+import { Check, ChevronsUpDown } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -31,7 +31,7 @@ type BrandTransferComboboxProps = {
  *
  * Every line here used to be a single `truncate` span, which clipped exactly the two
  * things an admin picks a brand BY: the tail of the brand name and the owner's email
- * (`eviechamps123's Brand — eviechamps123@…`). Both the trigger and the rows now wrap
+ * (`usuario123's Brand — usuario123@…`). Both the trigger and the rows now wrap
  * onto as many lines as they need — an email is only useful in full — and the rows put
  * the owner on its own line so a long address never competes with the brand name for
  * the same 360px.
@@ -39,7 +39,7 @@ type BrandTransferComboboxProps = {
  * The matcher is deliberately absent: `<Command>` carries no `filter` and no
  * `shouldFilter={false}`, so cmdk's own command-score runs over each item's value
  * (`brand ownerEmail id`). It is fuzzy and order-preserving, which is what makes both
- * "vivo47" and "VIVO 47 center" find the same brand — do not replace it with a
+ * "agenciademo" and "AGENCIA DEMO center" find the same brand — do not replace it with a
  * hand-rolled normaliser.
  */
 export function BrandTransferCombobox({
@@ -82,7 +82,7 @@ export function BrandTransferCombobox({
                 placeholder
               )}
             </span>
-            <ChevronsUpDownIcon className="ml-2 size-4 shrink-0 opacity-50" />
+            <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
           </Button>
         }
       />
@@ -107,7 +107,7 @@ export function BrandTransferCombobox({
                       setOpen(false);
                     }}
                   >
-                    <CheckIcon
+                    <Check
                       className={cn(
                         'mt-0.5 mr-2 size-4 shrink-0',
                         brand.id === value ? 'opacity-100' : 'opacity-0',

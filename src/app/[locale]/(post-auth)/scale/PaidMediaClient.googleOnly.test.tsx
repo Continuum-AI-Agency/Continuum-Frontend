@@ -1,5 +1,5 @@
 /**
- * PP-DT-E-scale-google-only-gated (deep test 2026-10-31, lane E): Pink Elephant and Tangassi have a
+ * PP-DT-E-scale-google-only-gated (deep test 2026-10-31, lane E): Marca Rosa and MarcaAzul have a
  * Google Ads account and no Meta ad account. Scale always opened on Meta, found no Meta account to
  * select and put the whole of Performance + — the Google tab, the Google portfolio, the P8
  * findings shipped for Pink on 10-29 — behind "Connect an ad account to unlock Scale". The only way
@@ -77,7 +77,7 @@ mock.module('@/CampaignCanvas/components/CampaignCanvas', () => ({
 mock.module('@/components/providers/ActiveBrandProvider', () => ({
   useActiveBrandContext: () => ({
     activeBrandId: 'brand-pink',
-    brandSummaries: [{ id: 'brand-pink', name: 'Pink Elephant' }],
+    brandSummaries: [{ id: 'brand-pink', name: 'Marca Rosa' }],
     user: { id: 'user-1' },
   }),
 }));
@@ -95,29 +95,29 @@ afterEach(() => {
 describe('Scale on a brand whose ad accounts are all Google', () => {
   it('opens Performance + on the Google account instead of the connect gate', async () => {
     assignedAccounts = [
-      { platform: 'google_ads', account_id: '6619636193', name: 'Pink Elephant' },
+      { platform: 'google_ads', account_id: '7000001005', name: 'Marca Rosa' },
     ];
     render(
       <PaidMediaClientPage
         brandProfileId="brand-pink"
-        brandName="Pink Elephant"
+        brandName="Marca Rosa"
         initialAdAccountId={null}
       />,
     );
     await waitFor(() => expect(screen.getByTestId('optimizer-tab')).toBeTruthy());
     expect(screen.queryByTestId('paid-setup-diagnostics')).toBeNull();
-    expect(optimizerTabProps.at(-1)).toEqual({ adAccountId: '6619636193', platform: 'google-ads' });
+    expect(optimizerTabProps.at(-1)).toEqual({ adAccountId: '7000001005', platform: 'google-ads' });
   });
 
   it('still opens on Meta when the brand has a Meta ad account as well', async () => {
     assignedAccounts = [
-      { platform: 'google_ads', account_id: '5251780631', name: 'Easy Fit Google' },
-      { platform: 'meta_ads', account_id: 'act_521903353286118', name: 'Easy Fit' },
+      { platform: 'google_ads', account_id: '7000001004', name: 'Marca Uno Google' },
+      { platform: 'meta_ads', account_id: 'act_700000000001009', name: 'Marca Uno' },
     ];
     render(
       <PaidMediaClientPage
         brandProfileId="brand-pink"
-        brandName="Easy Fit"
+        brandName="Marca Uno"
         initialAdAccountId={null}
       />,
     );

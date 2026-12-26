@@ -21,6 +21,7 @@ import type {
 import { useCallback, useMemo } from 'react';
 import { nodeTypes } from '../components/canvasNodeTypes';
 import { FOLD_NODE_TYPES } from '../nodes/TechniqueNode';
+import { UnknownNode } from '../nodes/UnknownNode';
 import { useModuleFoldStore } from '../stores/useModuleFoldStore';
 import { useStudioStore } from '../stores/useStudioStore';
 import type { StudioNode } from '../types';
@@ -42,13 +43,22 @@ interface CanvasHandlers {
  * a stable identity; `canvasNodeTypes` stays untouched because `techniqueCollapsed` is
  * not a `StudioNodeType` and its drift guard is right to refuse one.
  */
-export const CANVAS_NODE_TYPES_WITH_FOLD = { ...nodeTypes, ...FOLD_NODE_TYPES };
+export const CANVAS_NODE_TYPES_WITH_FOLD = {
+  ...nodeTypes,
+  ...FOLD_NODE_TYPES,
+  // React Flow mounts `default` for any type not listed above.
+  default: UnknownNode,
+};
 
 export function useFoldedGraph(
   nodes: StudioNode[],
   edges: Edge[],
   handlers: CanvasHandlers,
-): { nodes: Node[]; edges: Edge[] } & CanvasHandlers {
+): {
+  nodes: Node[];
+  edges: Edge[];
+  resolveConnection: (connection: Connection) => Connection;
+} & CanvasHandlers {
   const { onNodesChange, onConnect, isValidConnection } = handlers;
   const collapsedModuleIds = useModuleFoldStore((state) => state.collapsedModuleIds);
   const known = useModuleFoldStore((state) => state.modules);
@@ -106,6 +116,7 @@ export function useFoldedGraph(
 
   const folding = collapsed.length > 0;
   return {
+    resolveConnection,
     nodes: folded.nodes,
     edges: folded.edges,
     onNodesChange: folding ? handleNodesChange : onNodesChange,

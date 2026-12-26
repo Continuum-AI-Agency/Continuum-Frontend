@@ -7,8 +7,8 @@
 //   Learned today / Everything   the facts it may rely on, editable and deletable.
 
 import type { ContextMeter, ContextMeterCriterion, ContextQuestion } from '@continuum/contracts';
-import { ArrowUpRight } from 'lucide-react';
 import { useCallback, useState } from 'react';
+import { ArrowUpRight } from '@/components/icons';
 import { knowledgeCopy } from '@/components/live/knowledge/copy';
 import { KnowledgeMap } from '@/components/live/knowledge/KnowledgeMap';
 

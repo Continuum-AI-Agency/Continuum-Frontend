@@ -6,7 +6,7 @@ import { render } from '@/i18n/__tests__/render';
 // the section cards, and the `DesignSystemCard` nested inside it for the uploader. When
 // the hook built its own channel from the brand id, both mounts produced the same topic,
 // `supabase.channel()` handed the second mount the first mount's already-subscribed
-// channel, and its late `.on(…)` threw — which took /settings?section=brand-intelligence
+// channel, and its late `.on(…)` threw — which took /settings/brand-intelligence
 // to the global error boundary. The fake client below reproduces exactly those two
 // Supabase behaviours — a topic-keyed registry and a throw on late binding — so this test
 // fails again the moment the hook goes back to binding its own channel.

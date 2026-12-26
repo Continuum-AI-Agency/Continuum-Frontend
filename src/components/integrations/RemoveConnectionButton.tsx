@@ -1,9 +1,8 @@
 'use client';
 
-import { Loader2, Trash2 } from 'lucide-react';
-
 import { useLocale, useTranslations } from 'next-intl';
 import * as React from 'react';
+import { Spinner, Trash2 } from '@/components/icons';
 import type { PlatformKey } from '@/components/onboarding/platforms';
 import { PLATFORM_LABELS } from '@/components/settings/shell/platformIcons';
 import {
@@ -92,6 +91,7 @@ function AffectedDrafts({ preview }: { preview: DisconnectPreview }) {
       {summary.hiddenCount > 0 ? (
         <p className="text-xs">{uiText('disconnectDraftsMore', { count: summary.hiddenCount })}</p>
       ) : null}
+      <p>{uiText('relinkDraftsNotice')}</p>
       {summary.relinkCount > 0 ? (
         <p>{uiText('disconnectDraftsRelinkCount', { count: summary.relinkCount })}</p>
       ) : null}
@@ -181,7 +181,7 @@ export function RemoveConnectionButton({
             className="text-muted-foreground hover:text-destructive"
           >
             {isRemoving ? (
-              <Loader2 className="size-3.5 animate-spin" />
+              <Spinner className="size-3.5 animate-spin" />
             ) : (
               <Trash2 className="size-3.5" />
             )}

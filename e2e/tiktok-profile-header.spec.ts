@@ -23,8 +23,8 @@ const PASSWORD = process.env.E2E_PASSWORD_SECRET ?? 'localdev123';
 
 const TIKTOK_ANALYTICS = {
   platform: 'tiktok',
-  accountId: '-000gMzG46Rj3m4r0BsaWICx27rn7BSIxNZM',
-  integrationAccountId: '-000gMzG46Rj3m4r0BsaWICx27rn7BSIxNZM',
+  accountId: '-000DemoTikTokOpenId0000000000000000',
+  integrationAccountId: '-000DemoTikTokOpenId0000000000000000',
   range: { preset: 'last_7d', since: '', until: '' },
   accountProfile: {
     displayName: 'Continuum AI',

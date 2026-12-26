@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'bun:test';
+import { calendarPostedContentSchema } from '@/lib/organic/calendar-posts';
+import {
+  dedupePosts,
+  durableMedia,
+  mapAnalyticsPost,
+  mapPublishedPost,
+  readMedia,
+} from './postedContent';
 import { fetchPublishedPostPages } from './publishedPostPages';
-import { dedupePosts, durableMedia, mapAnalyticsPost, mapPublishedPost, readMedia } from './postedContent';
 
 const SIGNED = 'https://ref.supabase.co/storage/v1/object/sign';
 const PUBLIC = 'https://ref.supabase.co/storage/v1/object/public';
@@ -236,6 +243,12 @@ describe('mapPublishedPost', () => {
     post_type: 'REEL',
     published_at: '2026-07-15T15:00:00Z',
   };
+
+  it('carries the source row through deduplication and the client schema', () => {
+    const post = mapPublishedPost({ ...reelRow, draft_id: 'draft-1' }, null, 'UTC');
+    const [kept] = dedupePosts([{ ...post, source: 'external', draftId: undefined }, post]);
+    expect(calendarPostedContentSchema.parse(kept).draftId).toBe('draft-1');
+  });
 
   it('carries a video-only reel as video media with no still, so the frame can paint its first frame', () => {
     const post = mapPublishedPost(reelRow, null, 'UTC');

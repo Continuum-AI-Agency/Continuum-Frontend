@@ -1,15 +1,5 @@
 'use client';
 
-import {
-  AlertCircle,
-  CheckCircle2,
-  Copy,
-  Layout,
-  Plus,
-  Settings,
-  Trash2,
-  XCircle,
-} from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import React, { memo, useCallback } from 'react';
 import {
@@ -19,6 +9,16 @@ import {
   NodeHeader,
   NodeTitle,
 } from '@/components/ai-elements/node';
+import {
+  CircleAlert,
+  CircleCheck,
+  CircleX,
+  Copy,
+  PanelsTopLeft,
+  Plus,
+  Settings,
+  Trash2,
+} from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import {
   ContextMenu,
@@ -100,7 +100,7 @@ export const CampaignNode = memo(({ id, data, selected }: CampaignNodeProps<'cam
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="rounded-md bg-blue-500/10 p-1.5 text-blue-500">
-                  <Layout className="h-4 w-4" />
+                  <PanelsTopLeft className="h-4 w-4" />
                 </div>
                 <NodeTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   {uiText('campaign_268286d')}
@@ -109,13 +109,13 @@ export const CampaignNode = memo(({ id, data, selected }: CampaignNodeProps<'cam
 
               <div className="flex items-center gap-1">
                 {data.validationStatus === 'valid' && (
-                  <CheckCircle2 className="h-4 w-4 text-green-500" />
+                  <CircleCheck className="h-4 w-4 text-green-500" />
                 )}
                 {data.validationStatus === 'warning' && (
-                  <AlertCircle className="h-4 w-4 text-yellow-500" />
+                  <CircleAlert className="h-4 w-4 text-yellow-500" />
                 )}
                 {data.validationStatus === 'error' && (
-                  <XCircle className="h-4 w-4 text-destructive" />
+                  <CircleX className="h-4 w-4 text-destructive" />
                 )}
               </div>
             </div>
@@ -171,7 +171,7 @@ export const CampaignNode = memo(({ id, data, selected }: CampaignNodeProps<'cam
           <ContextMenuSub>
             <ContextMenuSubTrigger>
               {uiText.rich('sentence_53cb67569052', {
-                v0: () => <Layout className="mr-2 h-4 w-4" />,
+                v0: () => <PanelsTopLeft className="mr-2 h-4 w-4" />,
                 v1: () => (
                   <ContextMenuItemInfo
                     className="ml-2 mr-4"

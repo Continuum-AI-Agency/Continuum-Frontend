@@ -1,7 +1,9 @@
+import { useReactFlow, type Viewport } from '@xyflow/react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { CanvasRoomsTabs } from '@/components/ai-studio/CanvasRoomsTabs';
 import { CanvasSyncStatus } from '@/components/ai-studio/CanvasSyncStatus';
 import type { useCanvasRealtime } from '@/components/ai-studio/hooks/useCanvasRealtime';
+import { CreativeTabs } from '@/components/navigation/CreativeTabs';
 import { ActiveUsersStack } from '@/components/presence/ActiveUsersStack';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,8 +17,14 @@ import {
 } from '@/components/ui/select';
 import type { useApplyBackToPlanner } from '../hooks/useApplyBackToPlanner';
 import { LoadWorkflowDialog } from './LoadWorkflowDialog';
+import { openPublishPanel } from './publish/publishPanelStore';
 import { SaveWorkflowDialog } from './SaveWorkflowDialog';
 import { Toolbar } from './Toolbar';
+
+function CanvasToLive({ onLive }: { onLive: (viewport: Viewport) => void }) {
+  const { getViewport } = useReactFlow();
+  return <CreativeTabs active="studio" onSwitch={() => onLive(getViewport())} />;
+}
 
 // One fixed-height row held ~11 children that could neither wrap nor shrink, so
 // opening the Studio from the planner drew the readiness pill and the
@@ -27,12 +35,14 @@ export function StudioCanvasHeader({
   brandProfileId,
   activeRoomId,
   onRoomChange,
+  onLive,
   roomsLoading,
   realtime,
   apply,
 }: {
   brandProfileId?: string;
   activeRoomId?: string;
+  onLive?: (viewport: Viewport) => void;
   onRoomChange: (roomId: string | undefined) => void;
   roomsLoading: boolean;
   realtime: ReturnType<typeof useCanvasRealtime>;
@@ -41,21 +51,14 @@ export function StudioCanvasHeader({
   const translateUi = useUiTranslations('studio');
 
   return (
-    // own box instead of painting outside the group that holds them.
     <div
       className="relative z-[100] flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-background px-4 py-2"
       data-testid="studio-canvas-header"
     >
-      <div className="flex min-w-0 flex-1 items-center gap-4 overflow-x-auto">
-        <div className="flex shrink-0 items-center gap-2 text-lg font-bold">
-          <span className="bg-gradient-to-r from-indigo-500 to-purple-500 bg-clip-text text-transparent">
-            Continuum
-          </span>
-          <span className="font-normal text-muted-foreground">Studio</span>
-        </div>
-        <div className="hidden h-4 w-px bg-border opacity-20 sm:block" />
+      <div className="flex min-w-0 flex-[1_1_20rem] items-center gap-3 overflow-x-auto">
+        {onLive ? <CanvasToLive onLive={onLive} /> : <CreativeTabs active="studio" />}
         <div data-tour-id="studio-multiplayer" className="flex min-w-0 shrink items-center gap-4">
-          <div className="flex h-10 items-center rounded-lg border border-primary/20 bg-primary/10 px-2 shadow-[0_0_15px_rgba(90,72,249,0.1)]">
+          <div className="flex h-9 shrink-0 items-center gap-1 px-1">
             <CanvasSyncStatus
               status={realtime.status}
               dbStatus={realtime.dbStatus}
@@ -151,6 +154,14 @@ export function StudioCanvasHeader({
             that tab renders. */}
         <LoadWorkflowDialog brandProfileId={brandProfileId} />
         <SaveWorkflowDialog brandProfileId={brandProfileId} roomId={activeRoomId} />
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="publish-pipeline-open"
+          onClick={() => openPublishPanel([])}
+        >
+          {translateUi('publish_pipeline_a760fceb')}
+        </Button>
         <Toolbar />
       </div>
     </div>

@@ -10,7 +10,7 @@ const LAYERS: DesignLayersResponse = {
   artboards: [{ id: null, name: 'PAUTAS-15', w: 1200, h: 1200 }],
   layers: [
     { id: 22, name: '<Rectángulo>', kind: 'pixel', artboardId: null, hidden: false },
-    { id: 5, name: 'LOGO VIVO', kind: 'pixel', artboardId: null, hidden: false },
+    { id: 5, name: 'LOGO AGENCIA', kind: 'pixel', artboardId: null, hidden: false },
     { id: 17, name: 'DE DESCUENTO', kind: 'text', artboardId: null, hidden: false },
   ],
   arrangements: [],
@@ -73,14 +73,14 @@ describe('DesignLayersPanel', () => {
     const onSaved = mock(() => {});
     await openPanel(onSaved);
     const fileStack = screen.getByRole('list', { name: 'PAUTAS-15 as the file stacks it' });
-    expect(names(fileStack)).toEqual(['DE DESCUENTO', 'LOGO VIVO', '<Rectángulo>']);
+    expect(names(fileStack)).toEqual(['DE DESCUENTO', 'LOGO AGENCIA', '<Rectángulo>']);
 
     fireEvent.click(screen.getByRole('button', { name: 'New arrangement' }));
     const stack = screen.getByRole('list', { name: /PAUTAS-15 · 2 stack/ });
     fireEvent.click(within(stack).getByRole('button', { name: 'Send DE DESCUENTO backward' }));
     fireEvent.click(within(stack).getByRole('button', { name: 'Send DE DESCUENTO backward' }));
-    expect(names(stack)).toEqual(['LOGO VIVO', '<Rectángulo>', 'DE DESCUENTO']);
-    expect(names(fileStack)).toEqual(['DE DESCUENTO', 'LOGO VIVO', '<Rectángulo>']);
+    expect(names(stack)).toEqual(['LOGO AGENCIA', '<Rectángulo>', 'DE DESCUENTO']);
+    expect(names(fileStack)).toEqual(['DE DESCUENTO', 'LOGO AGENCIA', '<Rectángulo>']);
 
     fireEvent.change(screen.getByPlaceholderText('Name the new variant'), {
       target: { value: 'Oferta detrás' },
@@ -113,14 +113,14 @@ describe('DesignLayersPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Arrangements · extra formats/ }));
     const arrangement = await screen.findByRole('region', { name: 'Arrangement Alt' });
     expect(names(within(arrangement).getByRole('list', { name: 'Alt stack' }))).toEqual([
-      'LOGO VIVO',
+      'LOGO AGENCIA',
       '<Rectángulo>',
       'DE DESCUENTO',
     ]);
     fireEvent.click(within(arrangement).getByRole('button', { name: 'Reset to the file’s order' }));
     expect(names(within(arrangement).getByRole('list', { name: 'Alt stack' }))).toEqual([
       'DE DESCUENTO',
-      'LOGO VIVO',
+      'LOGO AGENCIA',
       '<Rectángulo>',
     ]);
     fireEvent.click(screen.getByRole('button', { name: 'Save arrangement revision' }));

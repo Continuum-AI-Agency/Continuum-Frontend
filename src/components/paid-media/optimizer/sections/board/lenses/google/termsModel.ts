@@ -49,7 +49,7 @@ export function normalizeTerm(text: string): string {
 }
 
 /** The engine's mentions, on normalized text: the phrase as whole words, or glued when it has
- *  five letters or more ("vivo47" mentions "vivo 47"). */
+ *  five letters or more ("agenciademo" mentions "agencia demo"). */
 export function mentionsPhrase(term: string, phrase: string): boolean {
   if (!phrase) return false;
   if (` ${term} `.includes(` ${phrase} `)) return true;

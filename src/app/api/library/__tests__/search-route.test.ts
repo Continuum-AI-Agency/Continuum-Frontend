@@ -86,6 +86,8 @@ function installSupabaseStub(params: {
   // filtered id select.
   commentRows?: { asset_id: string }[];
   filteredIds?: string[];
+  // Runs as each media RPC is asked, e.g. to disconnect the caller mid-search.
+  onRpc?: (fn: string) => void;
 }) {
   const { rpcResults, rpcCalls } = params;
   const fromCalls = params.fromCalls ?? [];
@@ -105,6 +107,7 @@ function installSupabaseStub(params: {
     schema: (name: string) => ({
       rpc: async (fn: string, args: Record<string, unknown>) => {
         rpcCalls.push({ fn, args });
+        params.onRpc?.(fn);
         if (name === 'brand_profiles' && fn === 'has_brand_access') {
           return { data: true, error: null };
         }
@@ -208,6 +211,22 @@ describe('POST /api/library/search — strategy selection', () => {
     // no embedding yet is never hidden by another asset's semantic hit. It adds
     // nothing here, so the strategy stays 'semantic'.
     expect(rpcCalls.some((call) => call.fn === 'search_assets_ranked')).toBe(true);
+  });
+
+  it('stops between steps once the caller has gone', async () => {
+    const caller = new AbortController();
+    installSupabaseStub({
+      rpcCalls,
+      rpcResults: { match_assets_by_text: [{ id: ASSET_ID, similarity: 0.71 }] },
+      onRpc: (fn) => {
+        if (fn === 'match_assets_by_text') caller.abort();
+      },
+    });
+
+    const response = await POST(new Request(searchRequest('hero'), { signal: caller.signal }));
+
+    expect(response.status).toBe(499);
+    expect(rpcCalls.map((call) => call.fn)).toEqual(['has_brand_access', 'match_assets_by_text']);
   });
 
   it('unions keyword-only hits behind the semantic hits (a fresh upload stays findable)', async () => {

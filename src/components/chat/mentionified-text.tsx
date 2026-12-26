@@ -1,21 +1,20 @@
 'use client';
 
 import { type ChatMediaRef, chatMediaRefKey, chatMediaRefSchema } from '@continuum/contracts';
+import { useTranslations } from 'next-intl';
+import React from 'react';
 import {
   BookOpen,
+  ChartLine,
   FileText,
-  ImageIcon,
+  Image,
   Lightbulb,
-  LineChart,
   Sparkles,
   Target,
   TrendingUp,
   Video,
   Workflow,
-} from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import React from 'react';
-import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
+} from '@/components/icons';
 import type { AgentMentionReference } from '@/lib/agent-references';
 import {
   type SignedChatMediaTile,
@@ -24,6 +23,7 @@ import {
 } from '@/lib/media/chatMediaRefs';
 import { translateControlLabel } from '@/lib/ui/controlLabels';
 import { cn } from '@/lib/utils';
+import { ChatPreview, SourcePreviewCard } from './ChatPreview';
 
 const URL_SPLIT_RE = /(https?:\/\/[^\s<>"]+)/;
 
@@ -101,7 +101,7 @@ function TypeIcon({
   const cls = cn('size-3.5 shrink-0', className);
   switch (type) {
     case 'media_asset':
-      return <ImageIcon className={cls} />;
+      return <Image className={cls} />;
     case 'canvas_node':
     case 'pipeline':
       return <Workflow className={cls} />;
@@ -122,7 +122,7 @@ function TypeIcon({
     case 'creative_insight':
     case 'organic_insight':
     case 'kpi':
-      return <LineChart className={cls} />;
+      return <ChartLine className={cls} />;
     default:
       return <FileText className={cls} />;
   }
@@ -208,8 +208,23 @@ function MentionHoverBody({
     readMetaString(meta, 'recommendation') ??
     readMetaString(meta, 'performanceSummary') ??
     readMetaString(meta, 'relevanceToBrand') ??
-    readMetaString(meta, 'summary') ??
-    readMetaString(meta, 'captionPreview');
+    readMetaString(meta, 'captionPreview') ??
+    readMetaString(meta, 'summary');
+  const context =
+    reference.type === 'draft'
+      ? [
+          readMetaString(meta, 'dateLabel') ?? readMetaString(meta, 'dayId'),
+          readMetaString(meta, 'timeLabel'),
+          Array.isArray(meta.platforms)
+            ? meta.platforms.filter((p) => typeof p === 'string').join(', ')
+            : null,
+          readMetaString(meta, 'format'),
+          readMetaString(meta, 'status'),
+        ]
+      : reference.type === 'canvas_node'
+        ? [readMetaString(meta, 'nodeType'), readMetaString(meta, 'outputKind')]
+        : [];
+  const detail = context.filter(Boolean).join(' · ');
   const recommendation = readMetaString(meta, 'recommendation');
   const metricKey = readMetaString(meta, 'metricKey') ?? readMetaString(meta, 'metric');
   const metricLabel = readMetaString(meta, 'metricLabel');
@@ -300,6 +315,7 @@ function MentionHoverBody({
         </span>
       </div>
 
+      {detail && <p className="text-xs font-medium">{detail}</p>}
       {description ? (
         <p className="line-clamp-4 text-xs leading-relaxed text-muted-foreground">{description}</p>
       ) : null}
@@ -393,7 +409,7 @@ function MentionHoverBody({
   );
 }
 
-function InlineMention({
+export function InlineMention({
   reference,
   fallbackLabel,
   stills,
@@ -454,33 +470,51 @@ function InlineMention({
   if (!reference) return trigger;
 
   return (
-    <HoverCard openDelay={160} closeDelay={100}>
-      <HoverCardTrigger
-        render={
-          <button
-            type="button"
-            className="inline align-baseline border-0 bg-transparent p-0 text-left"
-            aria-label={`${translateControlLabel(typeLabel(reference.type), tUi)}: ${label}`}
-          >
-            {trigger}
-          </button>
-        }
+    <ChatPreview
+      openDelay={160}
+      closeDelay={100}
+      className="w-80 max-w-[calc(100vw-1.5rem)] [overflow-wrap:anywhere]"
+      trigger={
+        <button
+          type="button"
+          className="inline-flex min-w-0 max-w-full rounded-sm border-0 bg-transparent p-0 text-left align-baseline focus-visible:outline-2 focus-visible:outline-primary [&_.mention-inline]:max-w-full"
+          data-reference-id={reference.id}
+          aria-label={`${translateControlLabel(typeLabel(reference.type), tUi)}: ${label}`}
+        >
+          {trigger}
+        </button>
+      }
+    >
+      <MentionHoverBody
+        reference={reference}
+        still={stills && libraryKey ? thumbUrl : undefined}
+        onStillError={stills && libraryKey ? () => stills.recover(libraryKey) : undefined}
       />
-      <HoverCardContent
-        align="start"
-        side="top"
-        className={cn(
-          'w-80 p-3',
-          (reference.type === 'media_asset' || reference.type === 'canvas_node') && 'p-3',
-        )}
-      >
-        <MentionHoverBody
-          reference={reference}
-          still={stills && libraryKey ? thumbUrl : undefined}
-          onStillError={stills && libraryKey ? () => stills.recover(libraryKey) : undefined}
-        />
-      </HoverCardContent>
-    </HoverCard>
+    </ChatPreview>
+  );
+}
+
+/** A link in a turn: previewed (host, path, security) on hover, focus or a first tap. */
+function SourceLink({ href, className }: { href: string; className?: string }) {
+  return (
+    <ChatPreview
+      trigger={
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(
+            'break-all text-sky-500 underline underline-offset-2 hover:text-sky-400 focus-visible:outline-2 focus-visible:outline-primary',
+            className,
+          )}
+          onClick={(event) => event.stopPropagation()}
+        >
+          {href}
+        </a>
+      }
+    >
+      <SourcePreviewCard href={href} />
+    </ChatPreview>
   );
 }
 
@@ -506,13 +540,15 @@ export function MentionifiedText({
   const { tiles, recover } = useChatMediaTiles(brandId, libraryRefs, { enabled: near });
   const stills: ChipStills = brandId ? { tiles, recover } : null;
 
-  const byToken = React.useMemo(() => {
-    const map = new Map<string, AgentMentionReference>();
-    for (const ref of references ?? []) {
-      map.set(`@${ref.label.trim().replace(/\s+/g, ' ')}`, ref);
-    }
-    return map;
-  }, [references]);
+  // The text token is a label. Identically titled drafts and nodes retain their
+  // own IDs because the composer serializes references in document order.
+  const byToken = new Map<string, AgentMentionReference[]>();
+  for (const ref of references ?? []) {
+    const token = `@${ref.label.trim().replace(/\s+/g, ' ')}`;
+    const group = byToken.get(token);
+    if (group) group.push(ref);
+    else byToken.set(token, [ref]);
+  }
 
   const mentionSplitRe = React.useMemo(
     () => (references?.length ? buildMentionSplitRe(references) : null),
@@ -525,28 +561,15 @@ export function MentionifiedText({
     <span ref={signs ? observe : undefined} className={className}>
       {urlParts.flatMap((part, urlIdx) => {
         if (urlIdx % 2 === 1) {
-          return (
-            <a
-              key={`u${urlIdx}`}
-              href={part}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(
-                'break-all text-sky-500 underline underline-offset-2 hover:text-sky-400',
-                linkClassName,
-              )}
-              onClick={(e) => e.stopPropagation()}
-            >
-              {part}
-            </a>
-          );
+          return <SourceLink key={`u${urlIdx}`} href={part} className={linkClassName} />;
         }
 
         if (!mentionSplitRe) return [part];
 
         return part.split(mentionSplitRe).map((seg, mIdx) => {
           if (mIdx % 2 !== 1) return seg;
-          const ref = byToken.get(seg);
+          const group = byToken.get(seg);
+          const ref = group && group.length > 1 ? group.shift() : group?.[0];
           return (
             <InlineMention
               key={`u${urlIdx}m${mIdx}`}

@@ -36,7 +36,7 @@ import {
 } from '@/components/ui/select';
 import { throwToastError, useToast } from '@/components/ui/ToastProvider';
 import { Textarea } from '@/components/ui/textarea';
-import { LocalizedUiError, useUiErrorSentence } from '@/i18n/errors';
+import { useUiErrorSentence } from '@/i18n/errors';
 import { formatMiB } from '@/lib/ai-studio/referenceDrop';
 import { brandTechniquesQueryKey } from '@/lib/ai-studio/techniques';
 import { createAiStudioWorkflowAction } from '@/lib/ai-studio/workflowActions';
@@ -45,33 +45,9 @@ import type { StudioNode } from '../types';
 import { inferTechniquePorts, suggestTechniqueKind } from '../utils/techniqueFragment';
 import { serializeWorkflowSnapshot } from '../utils/workflowSerialization';
 
+import { TECHNIQUE_SAVE_TIMEOUT_MS, withTechniqueSaveDeadline } from './techniqueDeadline';
+
 const TECHNIQUE_PAYLOAD_MAX_BYTES = 200 * 1024 * 1024;
-
-/**
- * How long a save may hang before the dialog stops waiting on it. The save is ONE
- * insert of one row — nothing legitimate takes half a minute — so a request still
- * unanswered here is a request that is not coming back, and a button reading
- * "Saving…" forever is what that looked like from the outside (Airtable #282).
- *
- * ponytail: a client-side deadline cannot cancel the server, so a save that times
- * out may still have landed. The message says so rather than pretending otherwise;
- * an idempotency key on the insert is the upgrade if duplicates ever show up.
- */
-export const TECHNIQUE_SAVE_TIMEOUT_MS = 30_000;
-
-async function withDeadline<T>(work: Promise<T>, ms: number, timedOutMessage: string): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      work,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new LocalizedUiError(timedOutMessage)), ms);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 const KIND_LABELS: Record<WorkflowFragmentKind, string> = {
   reference: 'Reference — material another step consumes',
@@ -166,7 +142,7 @@ export function SaveTechniqueDialog({
         outputPorts: inference.outputPorts,
       });
 
-      await withDeadline(
+      await withTechniqueSaveDeadline(
         createAiStudioWorkflowAction({
           brandProfileId,
           name: name.trim(),

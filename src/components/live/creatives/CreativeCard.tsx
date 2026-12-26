@@ -7,7 +7,7 @@
 // composer asks about this ad and nothing else.
 
 import type { CreativePiece, LiveModule, LiveSelectionElement } from '@continuum/contracts';
-import { ExternalLink, MessageCircleQuestion, Sparkles } from 'lucide-react';
+import { MessageCircleQuestionMark, Sparkles, SquareArrowOutUpRight } from '@/components/icons';
 import { FigureValue, TONE_TEXT } from '@/components/live/archetypes/primitives';
 import { RetentionView } from '@/components/live/archetypes/renderers/Retention';
 import { useLiveSelectionContext } from '@/components/live/ask/context';
@@ -24,6 +24,7 @@ import { askJainaAbout } from '../composer/references';
 import { useCreativeMedia, useCreativeRetention } from './api';
 import { type CreativesLocale, useCreativesCopy } from './copy';
 import { LifeBar } from './LifeBar';
+import { LiveAdCanvasButton } from './LiveAdCanvasButton';
 import { pieceReference } from './reference';
 
 /** The selection a piece stands for: the ad, by name, with its spend as drawn. */
@@ -95,6 +96,16 @@ function CardBody({
   const retention = useCreativeRetention(brandId, piece.adId, locale, video);
   const source = media.data?.mediaUrl ?? null;
   const { performance } = piece;
+  const verdict =
+    performance.tone === 'good'
+      ? copy.better
+      : performance.tone === 'bad'
+        ? copy.worse
+        : performance.ratio === null
+          ? copy.noMeasure
+          : copy.aboutAverage;
+  const ratio = ratioText(performance.ratio);
+  const comparison = [verdict, ratio && copy.vsAverage(ratio)].filter(Boolean).join(' · ');
   const metrics = [
     piece.spend,
     piece.impressions,
@@ -137,7 +148,7 @@ function CardBody({
             className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs font-medium"
             data-testid="creative-ask"
           >
-            <MessageCircleQuestion className="size-3.5" aria-hidden />
+            <MessageCircleQuestionMark className="size-3.5" aria-hidden />
             {copy.askAbout}
           </SelectableMark>
         ) : null}
@@ -160,12 +171,19 @@ function CardBody({
             rel="noreferrer"
             className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:underline"
           >
-            <ExternalLink className="size-3.5" aria-hidden />
+            <SquareArrowOutUpRight className="size-3.5" aria-hidden />
             {copy.viewOnPlatform}
           </a>
         ) : null}
       </div>
 
+      {canAsk && (
+        <LiveAdCanvasButton
+          piece={piece}
+          brandId={brandId}
+          verdict={`${performance.value.label} · ${comparison}`}
+        />
+      )}
       <section className="flex flex-col gap-2" aria-label={copy.performance}>
         <h4 className="text-xs font-medium text-muted-foreground">{copy.performance}</h4>
         <div className="flex items-baseline justify-between gap-2">
@@ -180,16 +198,7 @@ function CardBody({
           className={cn('text-xs font-medium', TONE_TEXT[performance.tone])}
           data-testid="creative-verdict"
         >
-          {performance.tone === 'good'
-            ? copy.better
-            : performance.tone === 'bad'
-              ? copy.worse
-              : performance.ratio === null
-                ? copy.noMeasure
-                : copy.aboutAverage}
-          {ratioText(performance.ratio)
-            ? ` · ${copy.vsAverage(ratioText(performance.ratio) as string)}`
-            : ''}
+          {comparison}
         </p>
       </section>
 

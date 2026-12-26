@@ -2,7 +2,6 @@
 
 import type { ProductCode } from '@continuum/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Lock, Search } from 'lucide-react';
 import { LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -10,6 +9,7 @@ import type { ComponentProps } from 'react';
 import { type ElementType, Suspense, useCallback, useEffect, useState } from 'react';
 import { TopUpDialog } from '@/components/billing/TopUpDialog';
 import { CurrentUserAvatar } from '@/components/current-user-avatar';
+import { ChevronRight, Lock, Search } from '@/components/icons';
 import { Pill } from '@/components/kibo-ui/pill';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import { buttonVariants } from '@/components/ui/button';
@@ -42,7 +42,7 @@ import {
 } from '@/lib/automations/access';
 import { isBrandOwner } from '@/lib/billing/billingViewModel';
 import { useLowCreditsNudge } from '@/lib/billing/lowCreditsNudge';
-import { PLAN_NAME_FOR_PRODUCT } from '@/lib/billing/productAccess';
+import { isEntryLocked, PLAN_NAME_FOR_PRODUCT } from '@/lib/billing/productAccess';
 import type { SidebarBillingView } from '@/lib/billing/sidebarBilling';
 import { isAdminUser } from '@/lib/brands/brand-switcher-utils';
 import type { ChangelogEntry } from '@/lib/changelog/schema';
@@ -463,10 +463,14 @@ function AppSidebarInner({
 
     // Still a live link: the page's ProductGate sends a brand without the product to Billing,
     // with the plan that unlocks it highlighted. The lock only says so before the click.
-    const lockedBy =
-      item.product && lockedProducts.includes(item.product)
-        ? (PLAN_NAME_FOR_PRODUCT[item.product] ?? uiText('upgradeRequiredFallback'))
-        : null;
+    // An entry either plan opens (Jaina) is locked only when the brand has neither; its lock names
+    // both plans.
+    const lockingProducts = item.anyOfProducts ?? (item.product ? [item.product] : []);
+    const lockedBy = isEntryLocked(item, lockedProducts)
+      ? [...new Set(lockingProducts.map((code) => PLAN_NAME_FOR_PRODUCT[code]))]
+          .filter(Boolean)
+          .join(' / ') || uiText('upgradeRequiredFallback')
+      : null;
     const lockedLabel = lockedBy
       ? uiText('lockedItemLabel', { label: item.label, plan: lockedBy })
       : undefined;

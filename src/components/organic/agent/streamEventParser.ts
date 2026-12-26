@@ -16,6 +16,7 @@ import {
   organicStreamFrameSchema,
   organicTrendChartDataSchema,
   proposedPlanSchema,
+  videoEditorReviewSchema,
 } from '@continuum/contracts';
 import { z } from 'zod';
 import type { CalendarPlacement } from '@/lib/organic/calendar-generation';
@@ -666,6 +667,12 @@ export function parseOrganicStreamEvent(raw: unknown): ParsedOrganicStreamEvent 
       const progress = draftMediaProgressSchema.safeParse(getEventPayload(frame));
       return progress.success
         ? { kind: 'uiCard', card: { type: 'draft_media', data: progress.data } }
+        : { kind: 'invalid', type };
+    }
+    case 'ui.video_review': {
+      const review = videoEditorReviewSchema.safeParse(getEventPayload(frame));
+      return review.success
+        ? { kind: 'uiCard', card: { type: 'video_review', data: review.data } }
         : { kind: 'invalid', type };
     }
     case 'ui.skill_proposal': {

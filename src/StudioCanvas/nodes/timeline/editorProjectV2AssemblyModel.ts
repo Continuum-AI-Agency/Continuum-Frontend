@@ -119,15 +119,93 @@ export function videoTimelineItems(project: EditorProjectV2): TimelineItem[] {
   }));
 }
 
+/** Clips sit where they were authored: a gap in the edit is a gap on the ruler. */
 export function videoLayout(project: EditorProjectV2, pxPerSec: number): TimelineLayout {
   const clips = new Map(
     orderedVideoClips(primaryVideoTrack(project)).map((clip) => [clip.id, clip] as const),
   );
-  return computeLayout(
+  const packed = computeLayout(
     videoTimelineItems(project),
     (item) => clips.get(item.id)?.durationSec ?? MIN_ASSEMBLY_CLIP_SEC,
     pxPerSec,
   );
+  const placed = packed.clips.map((placement) => {
+    const startSec = clips.get(placement.item.id)?.timelineStartSec ?? placement.startSec;
+    return { ...placement, startSec, leftPx: startSec * pxPerSec };
+  });
+  return {
+    clips: placed,
+    totalSec: placed.reduce((end, clip) => Math.max(end, clip.startSec + clip.durationSec), 0),
+  };
+}
+
+export type PrimarySegment =
+  | {
+      kind: 'clip';
+      clip: EditorVideoClip;
+      startSec: number;
+      durationSec: number;
+      /** How much of this clip's head plays over the clip before it. */
+      overlapSec: number;
+    }
+  | { kind: 'gap'; startSec: number; durationSec: number };
+
+export const PRIMARY_SEGMENT_TOLERANCE_SEC = 0.001;
+
+/**
+ * The picture sequence as authored: every enabled clip of the lowest enabled video track in
+ * time order, with the empty stretches before, between and after them named as gaps up to the
+ * project's end. The edit view and the export both read this, so they cannot disagree on
+ * where a clip sits. Clips joined by a transition must meet exactly, and nothing else overlaps.
+ */
+export function primarySegments(project: EditorProjectV2): PrimarySegment[] {
+  const primary = project.tracks
+    .filter(
+      (track): track is Extract<EditorTrack, { kind: 'video' }> =>
+        track.kind === 'video' && track.enabled,
+    )
+    .sort((left, right) => left.order - right.order)[0];
+  const clips = orderedVideoClips(primary).filter((clip) => clip.enabled);
+  const transitions = project.transitions.filter(
+    (transition) => transition.trackId === primary?.id,
+  );
+  const segments: PrimarySegment[] = [];
+  let cursorSec = 0;
+  for (const [index, clip] of clips.entries()) {
+    const joinSec = joinOverlapSec(transitions, clips[index - 1]?.id, clip.id);
+    const overlapSec = joinSec ?? 0;
+    const expectedStartSec = cursorSec - overlapSec;
+    const gapSec = clip.timelineStartSec - expectedStartSec;
+    if (
+      gapSec < -PRIMARY_SEGMENT_TOLERANCE_SEC ||
+      (joinSec !== null && gapSec > PRIMARY_SEGMENT_TOLERANCE_SEC)
+    ) {
+      throw new Error(
+        `Primary clip "${clip.id}" starts at ${clip.timelineStartSec}s; the canonical sequence requires ${expectedStartSec}s.`,
+      );
+    }
+    if (gapSec > PRIMARY_SEGMENT_TOLERANCE_SEC) {
+      segments.push({ kind: 'gap', startSec: cursorSec, durationSec: gapSec });
+    }
+    segments.push({
+      kind: 'clip',
+      clip,
+      startSec: clip.timelineStartSec,
+      durationSec: clip.durationSec,
+      overlapSec,
+    });
+    cursorSec = clip.timelineStartSec + clip.durationSec;
+  }
+  const tailSec = project.durationSec - cursorSec;
+  if (tailSec < -PRIMARY_SEGMENT_TOLERANCE_SEC) {
+    throw new Error(
+      `Project duration ${project.durationSec}s does not match the canonical sequence duration ${cursorSec}s.`,
+    );
+  }
+  if (tailSec > PRIMARY_SEGMENT_TOLERANCE_SEC) {
+    segments.push({ kind: 'gap', startSec: cursorSec, durationSec: tailSec });
+  }
+  return segments;
 }
 
 export function editorProjectV2CommentPlacements(
@@ -243,7 +321,21 @@ function clipTransitionForBoundary(
   return { type, durationSec: transition.durationSec };
 }
 
-function positionedVideoClips(
+/** The head overlap of a joined pair; null when no transition joins these two clips. */
+export function joinOverlapSec(
+  transitions: readonly EditorTransition[],
+  fromClipId: string | undefined,
+  toClipId: string,
+): number | null {
+  const joined = transitions.some(
+    (transition) => transition.fromClipId === fromClipId && transition.toClipId === toClipId,
+  );
+  if (!fromClipId || !joined) return null;
+  return overlapInSecFor(clipTransitionForBoundary(transitions, fromClipId, toClipId));
+}
+
+/** The clips laid end to end from zero in the given order, joined pairs overlapping. */
+export function positionedVideoClips(
   clips: readonly EditorVideoClip[],
   transitions: readonly EditorTransition[],
 ): EditorVideoClip[] {

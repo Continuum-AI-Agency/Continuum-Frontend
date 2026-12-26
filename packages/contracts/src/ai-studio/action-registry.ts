@@ -7,6 +7,7 @@ import {
   VERNE_TITLE_MIN_CONTRAST,
   VERNE_TITLE_RIGHT_MARGIN,
 } from '../design-system/placement';
+import type { ImageSize } from './image-size';
 import {
   CUTOUT_PLACEMENTS,
   IMAGE_BACKGROUND_MODES,
@@ -20,7 +21,6 @@ import {
   type NanoBanana3Options,
   PERCEPTION_MAPS,
 } from './nano-banana-3';
-import type { ImageSize } from './image-size';
 import { shaderActionConfigSchema } from './shader-stack';
 
 // The Canvas action catalog — every deterministic operation an `action` node can run,
@@ -181,8 +181,7 @@ const tintConfig = z.object({
   blend: z.enum(['multiply', 'screen', 'overlay', 'soft-light']).default('multiply'),
 });
 
-// Shared with video.blur, whose engine reads radiusPx only — the kind-specific
-// fields are inert there until the video engine wires them.
+// Video effects share the numeric bounds but expose only the fields their engines read.
 const blurConfig = z.object({
   kind: z
     .enum(['gaussian', 'box', 'motion', 'radial', 'bilateral', 'bokeh', 'tiltShift', 'targetColor'])
@@ -862,7 +861,7 @@ export const ACTION_DEFS = {
     execution: 'worker',
     inputs: singleVideoIn,
     output: 'video',
-    config: blurConfig,
+    config: blurConfig.pick({ radiusPx: true }),
   },
   'video.speed': {
     id: 'video.speed',
@@ -1003,7 +1002,7 @@ export const ACTION_DEFS = {
     id: 'video.greenscreen',
     family: 'video',
     label: 'Greenscreen',
-    description: 'Keys a background colour out and replaces it with another clip or image.',
+    description: 'Keys a background colour out of a clip and replaces it with the connected image.',
     group: 'Overlay',
     execution: 'worker',
     inputs: [
@@ -1011,7 +1010,7 @@ export const ACTION_DEFS = {
       { handle: 'background-in', modality: 'image', max: 1 },
     ],
     output: 'video',
-    config: chromaKeyConfig,
+    config: chromaKeyConfig.pick({ color: true, tolerance: true, softness: true }),
   },
   // The `background-in` port mirrors Greenscreen's and is read in `replace` mode only;
   // in `remove` mode the op emits a transparent VP9/WebM and the port goes unused.
@@ -1370,7 +1369,11 @@ export function nanoBanana3ActionCall(
     case 'image.removeBackground':
       if (config.engine !== 'nano-banana-3' || config.mode !== 'remove') return null;
       return {
-        options: { task: 'cutout', cutout_targets: ['the main subject'], cutout_placement: 'in_place' },
+        options: {
+          task: 'cutout',
+          cutout_targets: ['the main subject'],
+          cutout_placement: 'in_place',
+        },
         prompt: '',
       };
     default:

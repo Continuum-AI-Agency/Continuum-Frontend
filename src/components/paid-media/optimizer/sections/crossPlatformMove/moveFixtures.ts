@@ -50,8 +50,8 @@ export const TIKTOK_TO_META: BudgetMoveAction = {
   legs: [
     leg(ref('tiktok_ads', '201', 'EF | Leads | Broad MX'), 40_000, 38_307),
     leg(ref('tiktok_ads', '202', 'EF | Leads | Intereses fitness'), 100_000, 95_768),
-    leg(ref('meta', '120252366877000236', 'CAÑADAS // AGOSTO - BROAD'), 4_273, 5_341),
-    leg(ref('meta', '120252366877000999'), 19_427, 24_284),
+    leg(ref('meta', '700000000000001075', 'CAÑADAS // AGOSTO - BROAD'), 4_273, 5_341),
+    leg(ref('meta', '700000000000001076'), 19_427, 24_284),
   ],
 };
 
@@ -61,7 +61,7 @@ export const META_TO_GOOGLE: BudgetMoveAction = {
   moveId: MOVE_ID,
   currency: 'MXN',
   legs: [
-    leg(ref('meta', '120252366877000236', 'CAÑADAS // AGOSTO - BROAD'), 50_000, 40_000),
+    leg(ref('meta', '700000000000001075', 'CAÑADAS // AGOSTO - BROAD'), 50_000, 40_000),
     leg(ref('google_ads', '24274603133', 'PMax · Branches'), 70_000, 80_000),
   ],
 };

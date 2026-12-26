@@ -4,7 +4,7 @@ import { sidebarOpensTopUp } from './SidebarBillingWidget';
 
 const metered = (patch: Partial<MeteredSidebarBilling>): MeteredSidebarBilling => ({
   kind: 'metered',
-  href: '/settings?section=billing#credits',
+  href: '/settings/billing#credits',
   planLabel: 'Organic Plus',
   remainingCredits: 80,
   includedRemainingCredits: 0,
@@ -28,8 +28,6 @@ describe('sidebarOpensTopUp', () => {
     expect(sidebarOpensTopUp(metered({ low: false, remainingCredits: 900 }), true)).toBe(false);
     expect(sidebarOpensTopUp(metered({}), false)).toBe(false);
     expect(sidebarOpensTopUp(metered({ paymentFailed: true }), true)).toBe(false);
-    expect(sidebarOpensTopUp({ kind: 'managed', href: '/settings?section=billing' }, true)).toBe(
-      false,
-    );
+    expect(sidebarOpensTopUp({ kind: 'managed', href: '/settings/billing' }, true)).toBe(false);
   });
 });

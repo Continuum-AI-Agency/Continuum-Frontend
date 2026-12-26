@@ -9,7 +9,7 @@ import {
   ROSTERS,
   TOP_ADSETS,
   TOP_CAMPAIGNS,
-} from './__fixtures__/easyFitMeta';
+} from './__fixtures__/marcaUnoMeta';
 import { type MetaRankRow, rankRowOf } from './metaLensModel';
 import type { MetaReadState } from './metaReads';
 import { StructureView } from './StructureMap';
@@ -22,7 +22,7 @@ const model = buildStructure({
   adsets: TOP_ADSETS.map(rankRowOf),
   portfolios: PORTFOLIOS,
   rosters: new Map(Object.entries(ROSTERS)),
-  rootName: 'Easy Fit',
+  rootName: 'Marca Uno',
 });
 if (!model) throw new Error('expected a structure');
 const structure = model;
@@ -55,7 +55,7 @@ const nodes = (level?: string) =>
     .getAllByTestId('board-module-structure-node')
     .filter((node) => !level || node.getAttribute('data-level') === level);
 
-describe('StructureView at l (Easy Fit, Oct 3 – Nov 2)', () => {
+describe('StructureView at l (Marca Uno, Oct 3 – Nov 2)', () => {
   it('draws the account, its campaigns and their ad sets, the lost ones hatched', () => {
     render(<Zoomable />);
     expect(nodes('root')).toHaveLength(1);
@@ -79,7 +79,7 @@ describe('StructureView at l (Easy Fit, Oct 3 – Nov 2)', () => {
       screen.getByRole('button', { name: spaced(`Zoom into ${CAMPAIGN.aleira.name}`) }),
     );
     const path = screen.getByRole('navigation', { name: 'Structure path' });
-    expect(path.textContent).toBe(`Easy Fit${CAMPAIGN.aleira.name}`);
+    expect(path.textContent).toBe(`Marca Uno${CAMPAIGN.aleira.name}`);
     expect(nodes('ad')).toHaveLength(10);
     const back = screen.getByRole('button', {
       name: spaced(`Back to every campaign from ${CAMPAIGN.aleira.name}`),

@@ -48,7 +48,7 @@ const APP = `http://127.0.0.1:${APP_PORT}`;
 const BACKEND_PORT = Number(process.env.BENCH_BACKEND_PORT ?? 4426);
 process.env.PLAYWRIGHT_BASE_URL = APP;
 
-// The bench login's Vivo47-mirror brand: the only brand this bench writes to.
+// The bench login's AgenciaDemo-mirror brand: the only brand this bench writes to.
 const BENCH_BRAND = 'b411bba9-d09c-4892-9b86-5ff340ce64e5';
 const BENCH_OWNER_EMAIL = readBackendEnv('CONTINUUM_BENCH_OWNER_EMAIL') ?? 'bench@trycontinuum.ai';
 
@@ -377,7 +377,7 @@ test('design-system upload: an unredeemed invitee and a signed-out browser', asy
 
   if (redeemed) {
     await step('the Design system card uploads as the invitee', async () => {
-      await page.goto(`${APP}/settings?section=brand-intelligence`, NAV);
+      await page.goto(`${APP}/settings/brand-intelligence`, NAV);
       await expect(card).toBeVisible({ timeout: 180_000 });
       const writes: Array<{ method: string; status: number; body: string }> = [];
       page.on('response', (response) => {

@@ -108,14 +108,14 @@ describe('playable sidecar previews for After Effects', () => {
   it('attaches a same-stem movie dropped with the project', () => {
     expect(
       isPlayableSidecarPreview({
-        sourceFileName: 'Vivo47_v11.aep',
-        companionFileName: 'Vivo47_v11.mp4',
+        sourceFileName: 'AgenciaDemo_v11.aep',
+        companionFileName: 'AgenciaDemo_v11.mp4',
       }),
     ).toBe(true);
     expect(
       isPlayableSidecarPreview({
-        sourceFileName: 'Vivo47_v11.aep',
-        companionFileName: 'Vivo47_v11_preview.mov',
+        sourceFileName: 'AgenciaDemo_v11.aep',
+        companionFileName: 'AgenciaDemo_v11_preview.mov',
       }),
     ).toBe(true);
   });
@@ -123,14 +123,14 @@ describe('playable sidecar previews for After Effects', () => {
   it('refuses a movie that is not a sidecar of this project', () => {
     expect(
       isPlayableSidecarPreview({
-        sourceFileName: 'Vivo47_v11.aep',
+        sourceFileName: 'AgenciaDemo_v11.aep',
         companionFileName: 'other.mp4',
       }),
     ).toBe(false);
     expect(
       isPlayableSidecarPreview({
-        sourceFileName: 'Vivo47_v11.aep',
-        companionFileName: 'Vivo47_v11.png',
+        sourceFileName: 'AgenciaDemo_v11.aep',
+        companionFileName: 'AgenciaDemo_v11.png',
       }),
     ).toBe(false);
     expect(

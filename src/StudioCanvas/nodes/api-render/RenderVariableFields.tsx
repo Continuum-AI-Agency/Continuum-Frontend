@@ -11,11 +11,11 @@ import {
   type MediaAsset,
   type PinnedRenderAsset,
 } from '@continuum/contracts';
-import { Handle, Position } from '@xyflow/react';
-import { Check, ImageIcon, Library, Lock, Video, X } from 'lucide-react';
+import { Position } from '@xyflow/react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useState } from 'react';
 import { BrandColorField } from '@/components/forge/BrandColorField';
+import { Check, Image, Library, Lock, Video, X } from '@/components/icons';
 import { MediaSelectPopover } from '@/components/organic/primitives/MediaSelectPopover';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
+import { PortHandle } from '../PortHandle';
 import { apiRenderVariableLabel } from './resolveApiRenderVariables';
 
 /**
@@ -197,7 +198,7 @@ function MediaVariableField({
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-1 text-2xs text-muted-foreground">
           {variable.kind === 'image' ? (
-            <ImageIcon className="size-3" aria-hidden />
+            <Image className="size-3" aria-hidden />
           ) : (
             <Video className="size-3" aria-hidden />
           )}
@@ -296,7 +297,7 @@ function LockedDesignKitField({ variable }: { variable: ApiRenderVariable }) {
  */
 function VariableHandle({ variable }: { variable: ApiRenderVariable }) {
   return (
-    <Handle
+    <PortHandle
       type="target"
       id={apiRenderVariableHandleId(variable.key)}
       position={Position.Left}

@@ -5,8 +5,8 @@
 // reopens the call's panel. Switching to another brand stops the microphone: the words of one
 // brand's call must never reach another's.
 
-import { MicOff, Radio } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { MicOff, Radio } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { callLiveCopy, useCallLiveLocale } from './copy';
 import { type CallLiveSession, sharedCallLiveSession, useCallLiveSnapshot } from './session';

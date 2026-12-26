@@ -1,6 +1,6 @@
-import { ArrowLeft } from 'lucide-react';
 import Image from 'next/image';
 import { useFormatter, useTranslations } from 'next-intl';
+import { ArrowLeft } from '@/components/icons';
 import { Link } from '@/i18n/navigation';
 import { LOGIN_GLOW_GRADIENT } from '@/lib/ui/backgrounds';
 
@@ -178,8 +178,12 @@ export default function PrivacyPage() {
                 ),
               })}
             </p>
-            <p className="text-secondary leading-relaxed mb-4">{uiText('privacyGoogleNoTraining')}</p>
-            <p className="text-secondary leading-relaxed mb-6">{uiText('privacyGoogleRetention')}</p>
+            <p className="text-secondary leading-relaxed mb-4">
+              {uiText('privacyGoogleNoTraining')}
+            </p>
+            <p className="text-secondary leading-relaxed mb-6">
+              {uiText('privacyGoogleRetention')}
+            </p>
 
             <h2 className="text-2xl font-bold text-foreground mt-8 mb-4">
               {uiText('10_contact_us_6ceee7b')}

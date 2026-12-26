@@ -148,7 +148,7 @@ export function mixLineSentence(lines: readonly MixCopyLine[]): string | null {
 export type AuctionCopyLoss = { campaign: string; share: string };
 
 /**
- * "VIVO 47-EKATAR pierde 74% de sus impresiones por presupuesto: subir el presupuesto espera la
+ * "AGENCIA DEMO-EKATAR pierde 74% de sus impresiones por presupuesto: subir el presupuesto espera la
  * corrección de la conversión; SALES-PMAX-OCTUBRE pierde 78% por ranking, que el presupuesto no
  * recupera." The campaign that loses most to budget (and that its raise waits, when V3 locks it),
  * then the one that loses more to rank than budget can buy back. Null with neither.

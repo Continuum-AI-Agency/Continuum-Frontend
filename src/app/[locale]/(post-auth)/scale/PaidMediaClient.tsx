@@ -6,8 +6,15 @@ import {
   type LiveChangePreviewPayload,
 } from '@continuum/contracts';
 import { ReactFlowProvider } from '@xyflow/react';
+import { AnimatePresence, motion } from 'motion/react';
+import dynamic from 'next/dynamic';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import * as React from 'react';
+import { CampaignCreativeActionsProvider } from '@/CampaignCanvas/components/CampaignCreativeActions';
+import { useDeployRequest } from '@/CampaignCanvas/hooks/useDeployRequest';
+import { useCampaignStore } from '@/CampaignCanvas/stores/useCampaignStore';
 import {
-  Bot,
   FileText,
   Gauge,
   Maximize2,
@@ -17,15 +24,7 @@ import {
   PanelRightOpen,
   Sparkles,
   Target,
-} from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import dynamic from 'next/dynamic';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useTranslations } from 'next-intl';
-import * as React from 'react';
-import { CampaignCreativeActionsProvider } from '@/CampaignCanvas/components/CampaignCreativeActions';
-import { useDeployRequest } from '@/CampaignCanvas/hooks/useDeployRequest';
-import { useCampaignStore } from '@/CampaignCanvas/stores/useCampaignStore';
+} from '@/components/icons';
 import { AdAccountSelector } from '@/components/paid-media/AdAccountSelector';
 import { CampaignsTabSkeleton } from '@/components/paid-media/campaigns/CampaignsTabSkeleton';
 import { usePrefetchScaleCampaigns } from '@/components/paid-media/campaigns/usePrefetchScaleCampaigns';
@@ -195,7 +194,9 @@ const CreativeInsightsPage = dynamic(
 // for where it should be re-surfaced) but is no longer wired into this slot.
 const OptimizerTab = dynamic(
   () =>
-    import('@/components/paid-media/optimizer/NamedOptimizerTab').then((mod) => mod.NamedOptimizerTab),
+    import('@/components/paid-media/optimizer/NamedOptimizerTab').then(
+      (mod) => mod.NamedOptimizerTab,
+    ),
   { ssr: false, loading: () => <OptimizerSurfaceSkeleton /> },
 );
 
@@ -254,15 +255,14 @@ export default function PaidMediaClientPage({
   const router = useRouter();
   const tabParam = searchParams.get('tab');
   const normalizedTabParam = normalizePaidMediaTab(tabParam);
-  // Deep link from completion toasts (/scale?tab=jaina&sessionId=...): a session id
-  // implies the Jaina tab even when the tab param is missing or invalid.
+  // A thread id in the URL: the campaign canvas's companion chat reopens on it. (Toasts and old
+  // /scale?tab=jaina links go to /jaina now; see legacyJainaHref.)
   const jainaSessionIdParam = searchParams.get('sessionId');
   // The ad account the linked conversation belongs to (`jainaSessionHref`). Jaina reads history
   // for the selected account, so a link that did not pin it opened the default account's Jaina.
   const deepLinkAdAccountId = jainaAdAccountParam(searchParams.get('adAccountId'));
-  // Deep link with a question already written (/scale?tab=jaina&prompt=...): the Optimizer's
-  // "Ask Jaina" chips, "Explore options with Jaina" and a dashboard's refresh all land here.
-  // A slash-prefixed prompt is a Goal command, not chat input, and is left alone.
+  // A question already written for the companion chat. The Optimizer's "Ask Jaina" chips and the
+  // other `jainaPromptHref` links open /jaina instead. A slash-prefixed prompt is a Goal command.
   const jainaPromptParam = searchParams.get('prompt');
   const jainaInitialPrompt =
     jainaPromptParam && jainaPromptParam.trim().length > 0 && !jainaPromptParam.startsWith('/')
@@ -449,8 +449,10 @@ export default function PaidMediaClientPage({
     },
     [setSelectedAdAccount],
   );
+  // A Jaina link (a thread, a question) is sent to /jaina by the page before this renders; the
+  // Jaina panel here only opens from the campaign canvas's own flows.
   const [activeTab, setActiveTab] = React.useState<PaidMediaTab>(
-    normalizedTabParam ?? (jainaSessionIdParam || jainaInitialPrompt ? 'jaina' : 'performance'),
+    normalizedTabParam ?? 'performance',
   );
   const [creativeRequest, setCreativeRequest] = React.useState<CampaignCreativeRequest | null>(
     null,
@@ -974,20 +976,8 @@ export default function PaidMediaClientPage({
                   <span className={SCALE_TAB_LABEL_CLASS}>{uiText('conversions_236c262')}</span>
                 </TabsTrigger>
               ) : null}
-              <TabsTrigger
-                value="jaina"
-                data-tour-id="paid-jaina-tab"
-                className={SCALE_TAB_CLASS}
-                onMouseEnter={() => {
-                  void import('@/components/paid-media/jaina/JainaChatSurface');
-                }}
-                onFocus={() => {
-                  void import('@/components/paid-media/jaina/JainaChatSurface');
-                }}
-              >
-                <Bot aria-hidden="true" className={SCALE_TAB_ICON_CLASS} />
-                <span className={SCALE_TAB_LABEL_CLASS}>{uiText('jaina_15cdaaf')}</span>
-              </TabsTrigger>
+              {/* Jaina has her own page (/jaina) since the Jaina + Organic merge: no tab here. The
+                  panel below stays as the campaign canvas's companion chat, opened by its flows. */}
               <TabsTrigger
                 value="reports"
                 className={SCALE_TAB_CLASS}

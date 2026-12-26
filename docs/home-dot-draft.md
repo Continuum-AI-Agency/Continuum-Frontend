@@ -6,9 +6,9 @@ Status: local development draft, 2026-11-19. The current compression follow-up i
 
 ### Initial one-off screenshot, 2026-11-19
 
-The user approved an exception to the disk admission floor for one screenshot. The authenticated Easy Fit draft was captured in Chrome at 1600 × 1200, light theme, with all seven selected tiles ready, 33 evidence dots, and no horizontal page overflow. Membership was verified through the existing Home bench flow. Both temporary sessions were revoked, their session pins removed, the global brand preference verified unchanged, and the owned server stopped afterward. Turbopack could not resolve the checkout's external dependency links; the temporary server used webpack without changing app source.
+The user approved an exception to the disk admission floor for one screenshot. The authenticated Marca Uno draft was captured in Chrome at 1600 × 1200, light theme, with all seven selected tiles ready, 33 evidence dots, and no horizontal page overflow. Membership was verified through the existing Home bench flow. Both temporary sessions were revoked, their session pins removed, the global brand preference verified unchanged, and the owned server stopped afterward. Turbopack could not resolve the checkout's external dependency links; the temporary server used webpack without changing app source.
 
-Capture: `/tmp/continuum-home-draft/capture-20261119T191410Z-96ea74a0/easy-fit-home-draft.png`. Verified GCS copy: `gs://continuum-production-477821-creative-benchmarks/home-dashboard-draft/capture-20261119T191410Z-96ea74a0-webpack/easy-fit-home-draft.png`, generation `1795116160366678`, size `184792`, MD5 `A3Qz3LTLtHOaQRAYOUhHnw==`. Local staging and the isolated app cache were retained.
+Capture: `/tmp/continuum-home-draft/capture-20261119T191410Z-96ea74a0/marca-uno-home-draft.png`. Verified GCS copy: `gs://continuum-production-477821-creative-benchmarks/home-dashboard-draft/capture-20261119T191410Z-96ea74a0-webpack/marca-uno-home-draft.png`, generation `7000000000001021`, size `184792`, MD5 `A3Qz3LTLtHOaQRAYOUhHnw==`. Local staging and the isolated app cache were retained.
 
 This initial capture proves one real-data desktop view rendered. Subsequent council captures under `council-20261119T194228Z-cba264a0/round-1-reviewed/` and `round-2-reviewed/` exercise desktop and phone widths in light and dark themes, hover/focus, keyboard arrows, held selection, Escape, reduced motion, accessible plot/list alternatives and no page overflow. Their `browser-checks.json` and `receipts.json` retain exact evidence. The final reviewed candidate is under `council-20261119T203157Z-127d0759/round-3-reviewed/`. They are scoped presentation checks, separate from independent source-to-DOM oracle qualification. See [council record](home-dot-council.md) for the current candidate and outcome.
 
@@ -59,7 +59,7 @@ bun run home:draft:e2e:bench
 
 The first command checks storage admission only. The second uses [scripts/home-draft-bench.ts](../scripts/home-draft-bench.ts) and [playwright.home-draft.config.ts](../playwright.home-draft.config.ts); use that runner rather than starting the capture configuration directly.
 
-The draft bench selects only Easy Fit Meta (`148583e0-5538-462b-8d3a-acd25b80344e`). It reuses the existing Home bench member/session machinery, verifies brand membership, pins the brand to that session, and checks that the global active-brand preference is unchanged. Session revocation and pin removal are asserted afterward. Membership, session pinning, cleanup and unchanged global preference were exercised by the scoped capture runs; the complete direct-read oracle bench ran separately and remains red. Other brands/modes, widened-window cases, and the Jaina composer are explicitly outside this draft run.
+The draft bench selects only Marca Uno Meta (`00000000-0000-4000-8000-0000000c1e02`). It reuses the existing Home bench member/session machinery, verifies brand membership, pins the brand to that session, and checks that the global active-brand preference is unchanged. Session revocation and pin removal are asserted afterward. Membership, session pinning, cleanup and unchanged global preference were exercised by the scoped capture runs; the complete direct-read oracle bench ran separately and remains red. Other brands/modes, widened-window cases, and the Jaina composer are explicitly outside this draft run.
 
 The following table is the historical initial implementation checkpoint, before the authenticated captures above.
 
@@ -84,8 +84,8 @@ Destination access was separately proven with a create-only 177-byte admission m
 
 ```text
 gs://continuum-production-477821-creative-benchmarks/home-dashboard-draft/storage-20261119T184020Z-dd9f60f4/admission.json
-generation: 1795113655803620
-receipt.json generation: 1795113659526788
+generation: 7000000000001019
+receipt.json generation: 7000000000001020
 local receipt: /tmp/continuum-home-draft/storage-20261119T184020Z-dd9f60f4/receipt.json
 declared probe staging budget: 64 KiB
 ```

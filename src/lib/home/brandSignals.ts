@@ -46,7 +46,7 @@ export function accountCountsFrom(summary: AccountBuckets): HomeBrandSignals['ac
 /**
  * Whether the brand has an account the Home reads — the ONE notion the dashboard's setup gate and
  * the reading share. A Google Ads manager (MCC) runs no ads and Google Analytics is no channel, so
- * a brand holding only those is still setting up (The Sound Vault, deep test 2026-10-31: the gate
+ * a brand holding only those is still setting up (Marca Sonido, deep test 2026-10-31: the gate
  * counted its MCC and hid the checklist while the reading said "Setting up").
  */
 export function hasReadableAccount(summary: AccountBuckets | null | undefined): boolean {

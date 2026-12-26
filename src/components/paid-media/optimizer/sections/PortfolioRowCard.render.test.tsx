@@ -402,7 +402,7 @@ describe('portfolioLeads', () => {
 // The three production portfolios the live bench (stale:portfolios:live) named on 2026-09-23.
 // Days, last cycle, roster state and counts are the real figures; roster_absent_since is a
 // fixture value. Noon UTC so the "since" day reads the same in any test timezone.
-const DANIEL_OVER = {
+const PERSONA_UNO_OVER = {
   adset_count: 2,
   last_actual_cycle_at: '2026-07-23T12:00:00Z',
   stale_for_days: 61,
@@ -466,9 +466,9 @@ describe('PortfolioRowCard — a portfolio dead on Meta wears its staleness besi
   });
 
   it('reads the 61-day and the 0-enrolled shapes each by their own facts', () => {
-    const daniel = render(<PortfolioRowCard currency="USD" portfolio={portfolio(DANIEL_OVER)} />);
-    expect(daniel.getByTestId('stale-chip').textContent).toBe('last cycle 61 days ago');
-    expect(daniel.getByTestId('roster-chip').textContent).toBe(
+    const personaUno = render(<PortfolioRowCard currency="USD" portfolio={portfolio(PERSONA_UNO_OVER)} />);
+    expect(personaUno.getByTestId('stale-chip').textContent).toBe('last cycle 61 days ago');
+    expect(personaUno.getByTestId('roster-chip').textContent).toBe(
       'roster gone since Jul 24 · 2 of 2 ad sets',
     );
     cleanup();

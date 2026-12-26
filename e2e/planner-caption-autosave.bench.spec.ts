@@ -9,7 +9,7 @@ import { type LocalBackend, startLocalBackend } from './support/localBackend';
 // WHAT IT PROVES: a caption typed into a brand-new manual post — before the browser
 // autosave has created its row — lands where the approve gate and the publisher read it.
 //
-// Pink Elephant, 2026-10-14: a pasted carousel caption showed in the planner, and approve
+// Marca Rosa, 2026-10-14: a pasted carousel caption showed in the planner, and approve
 // refused both fan-out members (Instagram + Facebook) as `caption_missing`. The field
 // editor skips its PATCH while a draft has no row, trusting the autosave insert to carry
 // the edit; the insert wrote `slot_data.caption` only, and the gate reads

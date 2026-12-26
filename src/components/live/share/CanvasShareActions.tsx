@@ -12,9 +12,16 @@
 // list and revoke them, and pick the weekly summary's Slack room.
 
 import { type LiveCanvas, type LiveModule, liveCanvasIsFixed } from '@continuum/contracts';
-import { FileDown, Mail, Presentation, Share2, UserRoundCheck, UsersRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import {
+  FileDown,
+  Mail,
+  Presentation,
+  Share2,
+  UserRoundCheck,
+  UsersRound,
+} from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useIsClientReader } from '../canvases/BoardPrivacy';

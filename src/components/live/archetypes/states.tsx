@@ -12,7 +12,7 @@
 // only decides which one an envelope is and what it says.
 
 import type { LiveArchetype, LiveEnvelope, LiveModule, LiveReasonCode } from '@continuum/contracts';
-import { CloudOff, Plug } from 'lucide-react';
+import { CloudOff, Plug } from '@/components/icons';
 import { cn } from '@/lib/utils';
 import { LiveEmpty, LiveError, LiveLoading, LiveShimmer as Shimmer } from '../states/LiveStates';
 import { fixToAction } from './actions';
