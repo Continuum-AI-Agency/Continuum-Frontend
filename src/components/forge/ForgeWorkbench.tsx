@@ -657,7 +657,10 @@ export function ForgeWorkbench({
           </AlertDescription>
         </Alert>
       ) : null}
-      {!workspaceQuery.isPending &&
+      {/* Of the list, not of the open template: above one, it reads as if that one were missing. */}
+      {!current &&
+      !currentShared &&
+      !workspaceQuery.isPending &&
       !workspaceQuery.isError &&
       workspaceFailures.length === 0 &&
       discoveredItems.length === 0 ? (

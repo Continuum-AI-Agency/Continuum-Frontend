@@ -334,6 +334,20 @@ describe('ForgeWorkbench', () => {
     expect(screen.queryByText('Some shared workspaces could not be checked')).toBeNull();
   });
 
+  test('says nothing of an empty shared catalog above an open template', async () => {
+    discovered = [];
+    discoveryFailures = [];
+    renderWorkbench();
+    expect(await screen.findByTestId('shared-catalog-empty')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Untitled template' }));
+    expect(await screen.findByRole('tab', { name: 'Variables' })).toBeTruthy();
+    expect(screen.queryByTestId('shared-catalog-empty')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Templates' }));
+    expect(await screen.findByTestId('shared-catalog-empty')).toBeTruthy();
+  });
+
   test('preserves own and shared templates while warning that some workspaces failed', async () => {
     discovered = [workspaceTemplate({ templateKey: '88', name: 'Hero offer', granted: true })];
     discoveryFailures = [
