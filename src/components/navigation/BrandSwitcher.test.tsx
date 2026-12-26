@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import * as React from 'react';
 import { render } from '@/i18n/__tests__/render';
@@ -20,7 +21,15 @@ const switchBrand = mock(async (_brandId: string) => ({
   redirected: false,
 }));
 
-const brandSummaries = [
+type Summary = {
+  id: string;
+  name: string;
+  completed: boolean;
+  logoPath?: string | null;
+  logoUrl: string | null;
+  isPending: boolean;
+};
+const brandSummaries: Summary[] = [
   { id: 'brand-a', name: 'Alpha Coffee', completed: true, logoUrl: null, isPending: false },
   { id: 'brand-b', name: 'Beta Bakery', completed: true, logoUrl: null, isPending: false },
   { id: 'brand-c', name: 'Gamma Garage', completed: true, logoUrl: null, isPending: true },
@@ -70,9 +79,11 @@ it('reads names a linear number of times even when every brand has a different n
 
 function renderSwitcher() {
   return render(
-    <SidebarProvider>
-      <BrandSwitcher />
-    </SidebarProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <SidebarProvider>
+        <BrandSwitcher />
+      </SidebarProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -147,5 +158,33 @@ describe('BrandSwitcher', () => {
     fireEvent.click(screen.getByText('Gamma Garage'));
 
     expect(switchBrand).not.toHaveBeenCalled();
+  });
+
+  it('asks for the other brands’ logos when the list opens, and not before', async () => {
+    const asked: unknown[] = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+      asked.push([url, JSON.parse(String(init?.body))]);
+      return Response.json({ logos: { 'brand-b': 'https://signed.test/beta.png' } });
+    }) as unknown as typeof fetch;
+    const [alpha, beta] = brandSummaries as [Summary, Summary];
+    Object.assign(alpha, { logoPath: 'a/logo.png', logoUrl: 'https://signed.test/alpha.png' });
+    Object.assign(beta, { logoPath: 'b/logo.png' });
+    try {
+      renderSwitcher();
+      expect(asked).toEqual([]);
+
+      await openSwitcher();
+      await waitFor(() =>
+        expect(asked).toEqual([['/api/brand-logos', { brandIds: ['brand-a', 'brand-b'] }]]),
+      );
+      // The row is usable while its logo is on the way.
+      expect(screen.getByText('Beta Bakery')).toBeTruthy();
+    } finally {
+      cleanup();
+      globalThis.fetch = realFetch;
+      Object.assign(alpha, { logoPath: null, logoUrl: null });
+      Object.assign(beta, { logoPath: null });
+    }
   });
 });
