@@ -6,17 +6,15 @@
 
 import { useTranslations } from 'next-intl';
 import { PromptList } from '@/components/prompts/PromptList';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { archiveBrandPrompt, useBrandPrompts } from '@/lib/organic/prompts-api';
 import { trackSettingsChange } from '@/lib/settings/telemetry';
+import { LibraryLoadFailed } from './LibraryLoadFailed';
 
 type PromptsSettingsSectionProps = { brandId: string; canEdit: boolean };
 
 export function PromptsSettingsSection({ brandId, canEdit }: PromptsSettingsSectionProps) {
   const tUi = useTranslations('settings');
-  const uiText = useTranslations('common');
   const { prompts, isLoading, isError, refresh } = useBrandPrompts(brandId);
 
   if (isLoading) {
@@ -28,17 +26,8 @@ export function PromptsSettingsSection({ brandId, canEdit }: PromptsSettingsSect
       </div>
     );
   }
-  if (isError) {
-    return (
-      <Alert variant="destructive">
-        <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-          {tUi('promptsLoadFailed')}
-          <Button size="sm" variant="outline" onClick={() => void refresh()}>
-            {uiText('retry')}
-          </Button>
-        </AlertDescription>
-      </Alert>
-    );
+  if (isError && prompts.length === 0) {
+    return <LibraryLoadFailed message={tUi('promptsLoadFailed')} onRetry={() => void refresh()} />;
   }
   return (
     <PromptList

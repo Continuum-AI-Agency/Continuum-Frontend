@@ -787,10 +787,8 @@
   "m_4b1efd53a2": "Identidad de marca",
   "m_6a1ca7f0a2": "Logotipo, nombre, idioma del contenido y zona horaria.",
   "m_1cb449c112": "Miembros",
-  "m_944da61507": "Administra quién puede acceder a este perfil de marca. Los propietarios no se pueden eliminar.",
   "m_b1730daf81": "Continuum Pulse",
   "m_7343c12bb1": "El correo de rendimiento y tendencias. Actívalo o desactívalo y elige qué miembros lo reciben.",
-  "m_39c50163d9": "Genera enlaces de acceso y revisa las invitaciones pendientes.",
   "m_963a652eae": "Zona de peligro",
   "m_bc3d6d79a9": "Acciones irreversibles para este perfil de marca.",
   "m_62af1136e7": "Una dirección dentro de esta marca: un brief, un color y las cuentas de anuncios y campañas incluidas. Selecciona un proyecto en la interfaz del agente para que lea solo las evidencias de ese proyecto.",
@@ -1294,9 +1292,9 @@
   "promptsLoadFailed": "No se cargaron los prompts.",
   "projectsEmptyViewer": "Todavía no hay proyectos. Un propietario, administrador u operador puede crear uno.",
   "searchKeywordsIdentity": "nombre de marca, renombrar, logo",
-  "searchKeywordsMembers": "rol, roles, permisos, administrador, operador, lector, agregar miembro, quitar miembro, equipo",
+  "searchKeywordsMembers": "invitar, enlace mágico, rol, roles, permisos, administrador, operador, lector, agregar miembro, quitar miembro, equipo",
   "searchKeywordsPulse": "reporte por correo, resumen, correo semanal",
-  "searchKeywordsInvites": "invitar, enlace mágico, reenviar, revocar",
+  "searchKeywordsInvites": "pendiente, reenviar, revocar",
   "searchKeywordsDangerZone": "eliminar marca, borrar marca, cerrar marca, peligro",
   "searchKeywordsProjects": "campañas, líder del proyecto, brief",
   "searchKeywordsBrandKit": "kit de marca, sistema de diseño, logo, fuentes, colores, importar",
@@ -1314,5 +1312,8 @@
   "searchKeywordsNotifications": "alertas, correo, push, resumen",
   "settingsSearchPlaceholder": "Buscar en la configuración",
   "settingsSearchEmpty": "Ningún ajuste coincide.",
-  "settingsSearchNotShown": "\"{label}\" no aparece en esta página para ti."
+  "settingsSearchNotShown": "\"{label}\" no aparece en esta página para ti.",
+  "membersCardDescription": "Invita a personas a esta marca y define qué puede hacer cada una. Los propietarios no se pueden eliminar.",
+  "invitationsCardDescription": "Invitaciones ya enviadas. Reenvía una o revócala antes de que la acepten.",
+  "skillsLoadFailed": "No se cargaron las habilidades."
 }

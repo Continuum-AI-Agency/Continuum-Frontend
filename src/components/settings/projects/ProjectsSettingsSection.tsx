@@ -110,7 +110,7 @@ export function ProjectsSettingsSection({
         <Button
           variant="default"
           size="sm"
-          className="w-full justify-center"
+          className="self-start"
           onClick={() => setScreen({ kind: 'form', project: null })}
         >
           <Plus className="h-3.5 w-3.5" />

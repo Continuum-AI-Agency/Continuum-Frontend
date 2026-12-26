@@ -2,12 +2,14 @@
 
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useMemo, useState } from 'react';
+import { matchesQuery } from '@/components/skills/filterSkills';
 import {
   Command,
   CommandEmpty,
   CommandInput,
   CommandItem,
   CommandList,
+  CommandShortcut,
 } from '@/components/ui/command';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useRouter } from '@/i18n/navigation';
@@ -24,6 +26,12 @@ type SettingsSearchProps = {
   /** The section nav, shown while the search is empty. */
   children: ReactNode;
 };
+
+/** Whole typed text, in the setting's own name first, then in its description and other words. */
+function rankMatch(_value: string, query: string, [label = '', ...others]: string[] = []): number {
+  if (matchesQuery([label], query)) return 1;
+  return matchesQuery(others, query) ? 0.5 : 0;
+}
 
 /** Typing above the nav swaps it for the settings that match; picking one opens and shows it. */
 export function SettingsSearch({ active, hasBrand, onNavigate, children }: SettingsSearchProps) {
@@ -69,7 +77,7 @@ export function SettingsSearch({ active, hasBrand, onNavigate, children }: Setti
 
   return (
     <div className="flex flex-col gap-4">
-      <Command className="h-auto bg-transparent p-0">
+      <Command className="h-auto bg-transparent p-0" filter={rankMatch}>
         <CommandInput
           value={query}
           onValueChange={setQuery}
@@ -88,14 +96,12 @@ export function SettingsSearch({ active, hasBrand, onNavigate, children }: Setti
             {entries.map((entry) => (
               <CommandItem
                 key={`${entry.section}:${entry.label}`}
-                value={`${entry.label} ${entry.section}`}
-                keywords={entry.keywords}
+                value={`${entry.section}:${entry.label}`}
+                keywords={[entry.label, ...entry.keywords]}
                 onSelect={() => void open(entry.section, entry.label)}
               >
                 <span className="truncate">{entry.label}</span>
-                <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                  {entry.sectionName}
-                </span>
+                <CommandShortcut className="shrink-0 tracking-normal">{entry.sectionName}</CommandShortcut>
               </CommandItem>
             ))}
           </CommandList>

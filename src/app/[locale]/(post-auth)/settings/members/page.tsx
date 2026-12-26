@@ -24,7 +24,7 @@ export default function MembersSettingsPage() {
       <SettingsPage section="members">
         <SettingsSection
           title={t('m_1cb449c112')}
-          description={t('m_944da61507')}
+          description={t('membersCardDescription')}
           readOnly={readOnly}
         >
           {access.canEditBrand ? <InviteMemberForm /> : null}
@@ -33,7 +33,7 @@ export default function MembersSettingsPage() {
         </SettingsSection>
         <SettingsSection
           title={t('m_9b69a35ab5')}
-          description={t('m_39c50163d9')}
+          description={t('invitationsCardDescription')}
           readOnly={readOnly}
         >
           <BrandInvitesSection invites={invites} canEdit={access.canEditBrand} />

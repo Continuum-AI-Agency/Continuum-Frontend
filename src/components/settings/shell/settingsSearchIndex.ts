@@ -41,7 +41,7 @@ export const SETTINGS_SEARCH_ENTRIES = [
   {
     section: 'members',
     labelKey: 'm_1cb449c112',
-    descriptionKey: 'm_944da61507',
+    descriptionKey: 'membersCardDescription',
     keywordsKey: 'searchKeywordsMembers',
   },
   {
@@ -53,7 +53,7 @@ export const SETTINGS_SEARCH_ENTRIES = [
   {
     section: 'members',
     labelKey: 'm_9b69a35ab5',
-    descriptionKey: 'm_39c50163d9',
+    descriptionKey: 'invitationsCardDescription',
     keywordsKey: 'searchKeywordsInvites',
   },
   {

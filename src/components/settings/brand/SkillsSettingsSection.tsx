@@ -10,10 +10,11 @@ import { SkillList } from '@/components/skills/SkillList';
 import { Skeleton } from '@/components/ui/skeleton';
 import { archiveBrandSkill, useBrandSkills } from '@/lib/organic/skills';
 import { trackSettingsChange } from '@/lib/settings/telemetry';
+import { LibraryLoadFailed } from './LibraryLoadFailed';
 
 export function SkillsSettingsSection({ brandId, canEdit }: { brandId: string; canEdit: boolean }) {
   const tUi = useTranslations('settings');
-  const { skills, templates, isLoading, refresh } = useBrandSkills(brandId);
+  const { skills, templates, all, isLoading, isError, refresh } = useBrandSkills(brandId);
 
   if (isLoading) {
     return (
@@ -30,6 +31,10 @@ export function SkillsSettingsSection({ brandId, canEdit }: { brandId: string; c
         </div>
       </div>
     );
+  }
+
+  if (isError && all.length === 0) {
+    return <LibraryLoadFailed message={tUi('skillsLoadFailed')} onRetry={() => void refresh()} />;
   }
 
   return (
