@@ -141,7 +141,7 @@ async function seedLibraryImage(
  * screen, the catalog request and the Backend all run against those real rows.
  */
 async function interceptLibraryUpload(page: Page, supabase: SupabaseClient): Promise<void> {
-  await page.route('**/functions/v1/library-upload', async (route) => {
+  await page.route('**/functions/v1/library-upload*', async (route) => {
     const body = route.request().postDataJSON() as { action?: string; [key: string]: unknown };
 
     if (body?.action === 'sign_upload') {
@@ -188,7 +188,7 @@ async function interceptLibraryUpload(page: Page, supabase: SupabaseClient): Pro
   });
 
   // Tagging: the edge function's own RPC, run with the service role it would have used.
-  await page.route('**/functions/v1/library-creative-operations', async (route) => {
+  await page.route('**/functions/v1/library-creative-operations*', async (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>;
     if (body?.action !== 'bulk_update_asset_tags') {
       await route.fulfill({ status: 400, body: `unexpected ${String(body?.action)}` });
