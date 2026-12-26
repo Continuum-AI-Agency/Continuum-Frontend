@@ -18,10 +18,6 @@ import { openCenteredPopup, waitForPopupMessage } from '@/lib/popup';
 import { purgeStorageForLogout } from '@/lib/storage/brandScopedStorage';
 import { teardownAll } from '@/lib/storage/storeRegistry';
 
-type UseAuthOptions = {
-  initialError?: string;
-};
-
 type SignInResult = Awaited<ReturnType<typeof signInWithPasswordAction>>;
 
 // Auth refuses a second email to the same address inside its frequency window, and a send the
@@ -29,10 +25,10 @@ type SignInResult = Awaited<ReturnType<typeof signInWithPasswordAction>>;
 // send button for this long stops resend loops that spend the project's hourly email budget.
 export const EMAIL_SEND_HOLD_MS = 60_000;
 
-export function useAuth(options?: UseAuthOptions) {
+export function useAuth() {
   const uiText = useTranslations('common');
   const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(options?.initialError ?? null);
+  const [error, setError] = useState<string | null>(null);
   const [isGooglePending, setIsGooglePending] = useState(false);
   const [isEmailSendHeld, setIsEmailSendHeld] = useState(false);
   const router = useRouter();

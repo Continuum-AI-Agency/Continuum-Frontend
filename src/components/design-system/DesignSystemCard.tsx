@@ -166,10 +166,8 @@ export function DesignSystemCard({
         type="file"
         multiple
         className="hidden"
-        // @ts-expect-error — non-standard but universally supported, and the only way
-        // to accept a directory. React has no typing for it.
+        // The only way to let someone pick a folder.
         webkitdirectory=""
-        directory=""
         onChange={(event) => void handleFiles(event.target.files)}
       />
       <input

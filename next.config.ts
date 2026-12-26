@@ -84,6 +84,8 @@ const nextConfig: NextConfig = {
   // Ours is the canonical hand-written guide; keep the generator out of it.
   agentRules: false,
   experimental: {
+    // Off: `next dev` otherwise writes its upgrade reminders into AGENTS.md.
+    agentUpgrade: false,
     // Off on Vercel. A restored cache that a large change has made stale hung the compile until
     // the 45 minute limit, twice; the same commit compiled cold in 60 s, half of a cached beta build.
     turbopackFileSystemCacheForBuild: !process.env.VERCEL,
@@ -94,10 +96,6 @@ const nextConfig: NextConfig = {
     // <ViewTransition> now works in the App Router with no configuration.
     // lucide-react is already in Next's built-in optimizePackageImports list; it only backs the
     // glyphs Rune does not draw yet (src/components/icons/index.ts).
-  },
-  webpack(config) {
-    config.module.rules.push({ test: /\.wgsl$/, loader: '@vgpu/wgsl/loader-webpack' });
-    return config;
   },
   turbopack: {
     root: workspaceRoot,

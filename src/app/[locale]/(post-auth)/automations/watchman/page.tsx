@@ -4,10 +4,6 @@ import { SentinelEpisodes } from '@/components/watchman/SentinelEpisodes';
 import { WatchmanOperator } from '@/components/watchman/WatchmanOperator';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 
-// TODO: Cache Components adoption. Refactor this route so this opt-out can be removed.
-// See: https://nextjs.org/docs/app/guides/migrating-to-cache-components
-export const instant = false;
-
 export default async function WatchmanPage() {
   const uiText = await getTranslations('automations');
   const { activeBrandId } = await getActiveBrandContext();
