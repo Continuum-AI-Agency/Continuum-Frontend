@@ -5,8 +5,9 @@
 // the stream would only lie about full-range pixels, so this converts on the GPU instead: each
 // composed frame goes through one WebGL2 draw into limited-range BT.709 I420 (Y 16-235,
 // Cb/Cr 16-240, 2x2 chroma average) that is read back once and handed to the encoder as YUV,
-// labelled bt709 / bt709 / bt709 / limited. The encoder then has nothing to convert. Without
-// WebGL2 (or past its size limits) the export keeps the RGB path and says so once.
+// labelled bt709 / bt709 / bt709 / limited. The encoder then has nothing to convert. Where WebGL2
+// is software (Continuum Render has no GPU) the same sums run directly on the CPU. Without WebGL2
+// (or past its size limits) the export keeps the RGB path and says so once.
 
 type MediabunnyModule = typeof import('mediabunny');
 type VideoEncodingConfig = import('mediabunny').VideoEncodingConfig;
@@ -143,7 +144,7 @@ void main() {
 
 export type Converter = {
   /** The frame's I420 bytes in `i420Layout` order; the buffer is reused by the next call. */
-  convert: (frame: VideoSample) => Uint8Array;
+  convert: (frame: VideoSample) => Uint8Array | Promise<Uint8Array>;
   dispose: () => void;
 };
 
@@ -157,7 +158,108 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string): WebG
   return shader;
 }
 
-/** The GPU RGB → limited BT.709 I420 converter, or the reason there is none. */
+/** Fraction bits of the sums below: the largest, 240, still fits a signed 32-bit integer. */
+const FRACTION_BITS = 20;
+const ONE = 1 << FRACTION_BITS;
+/** Half rounds; the bit more keeps an exact half going up after the tables' own rounding. */
+const HALF = ONE / 2 + 2;
+/** A 2x2 block adds up to 4 x 255. */
+const BLOCK_STEPS = 4 * 255 + 1;
+/** What one channel adds to a sum, at each value the channel (or a block's total of it) takes. */
+const channelTable = (steps: number, weight: number): Int32Array =>
+  Int32Array.from({ length: steps }, (_, value) =>
+    Math.round((value * weight * ONE) / (steps - 1)),
+  );
+type ChannelTables = [r: Int32Array, g: Int32Array, b: Int32Array];
+let tables: { y: ChannelTables; cb: ChannelTables; cr: ChannelTables } | undefined;
+function colourTables() {
+  const cbScale = 224 / (2 * (1 - BT709_KB));
+  const crScale = 224 / (2 * (1 - BT709_KR));
+  const of = (steps: number, r: number, g: number, b: number): ChannelTables => [
+    channelTable(steps, r),
+    channelTable(steps, g),
+    channelTable(steps, b),
+  ];
+  tables ??= {
+    y: of(256, 219 * BT709_KR, 219 * BT709_KG, 219 * BT709_KB),
+    cb: of(BLOCK_STEPS, -cbScale * BT709_KR, -cbScale * BT709_KG, cbScale * (1 - BT709_KB)),
+    cr: of(BLOCK_STEPS, crScale * (1 - BT709_KR), -crScale * BT709_KG, -crScale * BT709_KB),
+  };
+  return tables;
+}
+
+/**
+ * The shader's work on the CPU: `pixels` holds one pixel per word, red in the low byte (RGBA) or
+ * blue (BGRA), and `out` gets the bytes of `i420Layout`. Two rows at a time, because a chroma
+ * sample covers both.
+ */
+export function rgbToI420(
+  pixels: Uint32Array,
+  order: 'RGBA' | 'BGRA',
+  layout: I420Layout,
+  out: Uint8Array,
+): void {
+  const { width, height } = layout;
+  const [yPlane, uPlane, vPlane] = layout.planes;
+  const { y, cb, cr } = colourTables();
+  // By the byte each one reads: low, middle, high.
+  const byByte = ([r, g, b]: ChannelTables): ChannelTables =>
+    order === 'RGBA' ? [r, g, b] : [b, g, r];
+  const [y0, y1, y2] = byByte(y);
+  const [cb0, cb1, cb2] = byByte(cb);
+  const [cr0, cr1, cr2] = byByte(cr);
+  const luma = 16 * ONE + HALF;
+  const chroma = 128 * ONE + HALF;
+  for (let row = 0; row < height; row += 2) {
+    const top = row * width;
+    const yTop = yPlane.offset + row * yPlane.stride;
+    const yBottom = yTop + yPlane.stride;
+    const uRow = uPlane.offset + (row / 2) * uPlane.stride;
+    const vRow = vPlane.offset + (row / 2) * vPlane.stride;
+    for (let x = 0; x < width; x += 2) {
+      const a = pixels[top + x];
+      const b = pixels[top + x + 1];
+      const c = pixels[top + width + x];
+      const d = pixels[top + width + x + 1];
+      out[yTop + x] =
+        (luma + y0[a & 255] + y1[(a >>> 8) & 255] + y2[(a >>> 16) & 255]) >> FRACTION_BITS;
+      out[yTop + x + 1] =
+        (luma + y0[b & 255] + y1[(b >>> 8) & 255] + y2[(b >>> 16) & 255]) >> FRACTION_BITS;
+      out[yBottom + x] =
+        (luma + y0[c & 255] + y1[(c >>> 8) & 255] + y2[(c >>> 16) & 255]) >> FRACTION_BITS;
+      out[yBottom + x + 1] =
+        (luma + y0[d & 255] + y1[(d >>> 8) & 255] + y2[(d >>> 16) & 255]) >> FRACTION_BITS;
+      // The outer channels add up side by side: four bytes stay inside each one's 16 bits.
+      const outer = (a & 0xff00ff) + (b & 0xff00ff) + (c & 0xff00ff) + (d & 0xff00ff);
+      const low = outer & 0xffff;
+      const high = outer >>> 16;
+      const middle = ((a >>> 8) & 255) + ((b >>> 8) & 255) + ((c >>> 8) & 255) + ((d >>> 8) & 255);
+      out[uRow + x / 2] = (chroma + cb0[low] + cb1[middle] + cb2[high]) >> FRACTION_BITS;
+      out[vRow + x / 2] = (chroma + cr0[low] + cr1[middle] + cr2[high]) >> FRACTION_BITS;
+    }
+  }
+}
+
+/** Chrome's stand-in for a missing GPU: it runs the shader on the CPU, one pixel at a time. */
+const SOFTWARE_GL = /swiftshader/i;
+
+/** The converter for a browser whose WebGL2 is itself software: the same picture for less work. */
+function createCpuConverter(layout: I420Layout): Converter {
+  const pixels = new Uint32Array(layout.width * layout.height);
+  const bytes = new Uint8Array(layout.byteLength);
+  return {
+    async convert(frame) {
+      // Chrome keeps a canvas frame as BGRA; asking for its own order is a plain copy.
+      const order = frame.format === 'BGRA' ? 'BGRA' : 'RGBA';
+      await frame.copyTo(pixels, order === frame.format ? {} : { format: order });
+      rgbToI420(pixels, order, layout, bytes);
+      return bytes;
+    },
+    dispose: () => undefined,
+  };
+}
+
+/** The RGB → limited BT.709 I420 converter, or the reason there is none. */
 function createConverter(layout: I420Layout): Converter | string {
   if (typeof OffscreenCanvas === 'undefined') return 'OffscreenCanvas is unavailable';
   const gl = new OffscreenCanvas(1, 1).getContext('webgl2', {
@@ -168,6 +270,11 @@ function createConverter(layout: I420Layout): Converter | string {
     preserveDrawingBuffer: false,
   });
   if (!gl) return 'WebGL2 is unavailable';
+  const driver = gl.getExtension('WEBGL_debug_renderer_info');
+  if (driver && SOFTWARE_GL.test(String(gl.getParameter(driver.UNMASKED_RENDERER_WEBGL)))) {
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return createCpuConverter(layout);
+  }
   const limit = Math.min(
     gl.getParameter(gl.MAX_TEXTURE_SIZE) as number,
     gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number,
@@ -293,12 +400,12 @@ export function timelineVideoEncoding(
     }
     return { config: base, path: 'rgb', reason: converter, dispose: () => undefined };
   }
-  const toI420 = (sample: VideoSample): VideoSample => {
+  const toI420 = async (sample: VideoSample): Promise<VideoSample> => {
     if (sample.codedWidth !== width || sample.codedHeight !== height)
       throw new Error(
         `Timeline frame is ${sample.codedWidth}x${sample.codedHeight}, the export ${width}x${height}.`,
       );
-    const bytes = converter.convert(sample);
+    const bytes = await converter.convert(sample);
     return new mb.VideoSample(bytes, {
       format: 'I420',
       codedWidth: width,
