@@ -7,23 +7,23 @@ import {
   type TemplateSourceSummary,
 } from '@continuum/contracts';
 import { useQuery } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  Boxes,
-  CalendarClock,
-  FileText,
-  Info,
-  Layers,
-  LayoutTemplate,
-  Ruler,
-  Trash2,
-} from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 import { type Fact, FactList } from '@/components/forge/FactList';
 import { OpenInLibrary } from '@/components/forge/libraryState';
 import { FORGE_STALE_MS, forgeQueryKeys } from '@/components/forge/queryKeys';
 import { InlineRename, sourceDisplayName } from '@/components/forge/TemplateCard';
+import {
+  ArrowLeft,
+  CalendarClock,
+  FileText,
+  Info,
+  Layers2,
+  LayoutTemplate,
+  PencilRuler,
+  Shapes,
+  Trash2,
+} from '@/components/icons';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -138,7 +138,7 @@ function DrawingBody({ view }: { view: CadTemplateView }) {
   const facts: Fact[] = [
     { icon: FileText, label: t('cadRelease'), value: summary.release },
     {
-      icon: Ruler,
+      icon: PencilRuler,
       label: t('cadUnits'),
       value: t('cadUnitName', { unit: summary.units ?? 'unset' }),
     },
@@ -149,13 +149,13 @@ function DrawingBody({ view }: { view: CadTemplateView }) {
       numeric: summary.sheets !== null,
     },
     {
-      icon: Layers,
+      icon: Layers2,
       label: t('layers_0bcd66e6'),
       value: format.number(summary.layerCount),
       numeric: true,
     },
     {
-      icon: Boxes,
+      icon: Shapes,
       label: t('cadObjectsRead'),
       value: t('cadObjectsReadOf', { read: summary.objectsRead, total: summary.objects }),
       numeric: true,
