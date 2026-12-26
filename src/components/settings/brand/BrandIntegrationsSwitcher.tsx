@@ -30,7 +30,7 @@ import { needsMetaShareWarning } from '@/lib/integrations/metaShareWarning';
 import type { OwnedConnection } from '@/lib/integrations/ownedConnections';
 import type { BrandMember } from '@/lib/onboarding/state';
 import { BrandConnectionsBoard } from './BrandConnectionsBoard';
-import { buildConnectionBoard } from './connectionBoard';
+import { type BoardRowId, buildConnectionBoard, pickerPlatform } from './connectionBoard';
 
 // The person's own Granola (every user): loaded on its own so /settings' first load does not
 // carry Live's contracts.
@@ -75,6 +75,7 @@ export function BrandIntegrationsSwitcher({
   const { activeBrandId } = useActiveBrandContext();
   const { integrations, isLoading, refresh } = useBrandIntegrations(activeBrandId, initialSummary);
   const [assignmentsOpen, setAssignmentsOpen] = useState(false);
+  const [assignPlatform, setAssignPlatform] = useState<PlatformKey | null>(null);
   const resolvedSummary = integrations ?? initialSummary;
 
   const health = useConnectionHealth(activeBrandId ?? '');
@@ -120,7 +121,10 @@ export function BrandIntegrationsSwitcher({
     [ownedConnections, resolvedSummary],
   );
 
-  const openAssignments = () => setAssignmentsOpen(true);
+  const openAssignments = (row?: BoardRowId) => {
+    setAssignPlatform(row ? pickerPlatform(row) : null);
+    setAssignmentsOpen(true);
+  };
 
   return (
     <>
@@ -134,7 +138,7 @@ export function BrandIntegrationsSwitcher({
               variant="outline"
               size="sm"
               className="mt-2"
-              onClick={openAssignments}
+              onClick={() => openAssignments('metaAds')}
               disabled={!activeBrandId || isLoading}
             >
               {tUi('metaShareWarningCta')}
@@ -159,6 +163,7 @@ export function BrandIntegrationsSwitcher({
           assignedIds={assignedIds}
           members={members}
           currentUserId={currentUserId}
+          platform={assignPlatform}
           onSaved={async () => {
             await refresh();
           }}

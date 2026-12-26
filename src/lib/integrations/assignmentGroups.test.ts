@@ -3,6 +3,7 @@ import {
   type AssignmentSection,
   buildAssignmentSections,
   filterSection,
+  platformFirst,
   sectionToggleIds,
 } from '@/lib/integrations/assignmentGroups';
 import type { MetaSelectableAdAccountBundles } from '@/lib/integrations/selectableAssets';
@@ -192,5 +193,28 @@ describe('sectionToggleIds', () => {
   test('excludes extra ids when filtered to a subset of rows', () => {
     const [firstRow] = section.rows;
     expect(sectionToggleIds(section, [firstRow], false)).toEqual(['pg-1']);
+  });
+});
+
+describe('platformFirst', () => {
+  const sections = buildAssignmentSections(
+    response([
+      asset({ asset_pk: 'yt', type: 'youtube_channel' }),
+      asset({ asset_pk: 'ads', type: 'google_ads_customer' }),
+      asset({ asset_pk: 'tt', type: 'tiktok_business_account' }),
+    ]),
+    metaBundles,
+  );
+  const platforms = (list: AssignmentSection[]) => list.map((s) => s.iconPlatformKey);
+
+  test('leads with the chosen platform and keeps its provider together', () => {
+    const list = platforms(platformFirst(sections, 'googleAds'));
+    expect(list.slice(0, 2)).toEqual(['googleAds', 'youtube']);
+    expect([...list].sort()).toEqual([...platforms(sections)].sort());
+  });
+
+  test('treats Instagram as Meta, and changes nothing without a platform', () => {
+    expect(platforms(platformFirst(sections, 'instagram'))[0]).toBe('facebook');
+    expect(platformFirst(sections, null)).toEqual(sections);
   });
 });

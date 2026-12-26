@@ -45,6 +45,22 @@ export type AssignmentSection = {
 };
 
 const META_KEYS: PlatformKey[] = ['facebook', 'instagram', 'threads'];
+
+/**
+ * Moves the sections of one platform to the top, then the rest of its provider (a provider's
+ * sections stay together under one band). Every other section keeps its order.
+ */
+export function platformFirst(
+  sections: AssignmentSection[],
+  platform: PlatformKey | null | undefined,
+): AssignmentSection[] {
+  if (!platform) return sections;
+  const key = META_KEYS.includes(platform) ? 'facebook' : platform;
+  const provider = sections.find((section) => section.iconPlatformKey === key)?.providerLabel;
+  const rank = (section: AssignmentSection) =>
+    section.iconPlatformKey === key ? 0 : provider && section.providerLabel === provider ? 1 : 2;
+  return [...sections].sort((a, b) => rank(a) - rank(b));
+}
 const GOOGLE_KEYS: PlatformKey[] = ['youtube', 'googleAds', 'googleAnalytics', 'dv360'];
 
 const PLATFORM_LABEL_BY_KEY = new Map<PlatformKey, string>(

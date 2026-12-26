@@ -1506,5 +1506,7 @@
   "driveHandoffTitle": "Importar do Google Drive",
   "driveHandoffBody": "Escolha arquivos do seu Google Drive para adicioná-los ao conhecimento de {brand}. O Continuum só pode abrir os arquivos que você escolher.",
   "driveHandoffDone": "Pronto. Você já pode voltar ao seu chat.",
-  "relinkDraftsNotice": "Vincular a conta novamente não reativa as publicações canceladas. Escolha um novo horário e aprove cada rascunho de novo."
+  "relinkDraftsNotice": "Vincular a conta novamente não reativa as publicações canceladas. Escolha um novo horário e aprove cada rascunho de novo.",
+  "accountNotListed": "Não encontrou uma conta?",
+  "connectAnotherLogin": "Conecte outro acesso"
 }

@@ -42,6 +42,8 @@ export type BoardFix = 'connect' | 'reconnect' | 'choose' | 'crm_setup' | 'crm_r
 export type BoardAccount = {
   id: string;
   name: string;
+  /** The platform's own id for the account, which tells two accounts with one name apart. */
+  externalId: string | null;
   /** The teammate whose connection this account comes through; null when it is the caller's. */
   viaUserId: string | null;
   /** A TikTok advertiser, listed next to the TikTok profile. */
@@ -83,6 +85,12 @@ const EXTRA_ROWS = [
   'dv360',
   'openai',
 ] as const satisfies readonly BoardRowId[];
+
+/** The account picker's platform for a row: Meta's two rows share one, sales sources have none. */
+export function pickerPlatform(id: BoardRowId): PlatformKey | null {
+  if (id === 'crm') return null;
+  return id === 'metaAds' || id === 'facebookPage' ? 'facebook' : id;
+}
 
 /** integration_health_check's platform for each row (the lights' `platform`). */
 const LIGHT_OF: Partial<Record<BoardRowId, string>> = {
@@ -154,6 +162,7 @@ function platformRow(id: BoardRowId, input: BoardInput): BoardRow {
     return {
       id: a.integrationAccountId,
       name: a.name || a.alias || a.externalAccountId || '—',
+      externalId: a.externalAccountId,
       viaUserId:
         a.ownerUserId && a.ownerUserId !== input.currentUserId ? a.ownerUserId : null,
       isAds: Boolean(a.isAds),
@@ -195,6 +204,7 @@ function crmRow(input: BoardInput): BoardRow {
   const accounts: BoardAccount[] = sources.map((s) => ({
     id: s.id,
     name: s.name,
+    externalId: null,
     viaUserId: null,
     isAds: false,
     broken: !s.enabled,
@@ -216,6 +226,19 @@ export function buildConnectionBoard(input: BoardInput): BoardRow[] {
     platformRow(id, input),
   );
   return [...core, ...extra];
+}
+
+/**
+ * The accounts a row lists while it is folded. Broken accounts come first, so folding a long list
+ * never hides the one that needs attention.
+ */
+export function listedAccounts(
+  accounts: readonly BoardAccount[],
+  expanded: boolean,
+  limit: number,
+): BoardAccount[] {
+  const ordered = [...accounts].sort((a, b) => Number(b.broken) - Number(a.broken));
+  return expanded ? ordered : ordered.slice(0, limit);
 }
 
 export function boardCounts(rows: readonly BoardRow[]) {

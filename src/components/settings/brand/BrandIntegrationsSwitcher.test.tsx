@@ -30,13 +30,20 @@ mock.module('@/components/integrations/AssignmentsDialog', () => ({
     open,
     brandProfileId,
     assignedIds,
+    platform,
   }: {
     open: boolean;
     brandProfileId: string;
     assignedIds: string[];
+    platform?: string | null;
   }) =>
     open ? (
-      <div role="dialog" data-brand-id={brandProfileId} data-assigned-ids={assignedIds.join(',')}>
+      <div
+        role="dialog"
+        data-brand-id={brandProfileId}
+        data-assigned-ids={assignedIds.join(',')}
+        data-platform={platform ?? ''}
+      >
         Assignment dialog
       </div>
     ) : null,
@@ -102,7 +109,8 @@ describe('BrandIntegrationsSwitcher', () => {
     expect(meta.getAttribute('data-status')).toBe('connected');
     expect(meta.textContent).toContain('Meta Ads');
     expect(meta.textContent).toContain('Connected');
-    expect(meta.querySelector('button')).toBeNull();
+    expect(meta.textContent).toContain('1 account');
+    expect(meta.textContent).toContain('act_1');
 
     const instagram = screen.getByTestId('connection-row-instagram');
     expect(instagram.getAttribute('data-status')).toBe('off');
@@ -110,6 +118,33 @@ describe('BrandIntegrationsSwitcher', () => {
     expect(instagram.textContent).toContain("This brand has no Instagram connected");
     fireEvent.click(screen.getByRole('button', { name: 'Connect · Instagram' }));
     expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('lists many accounts on one platform and offers another', () => {
+    const [first] = createSummary().facebook.accounts;
+    integrations = {
+      facebook: {
+        accounts: Array.from({ length: 8 }, (_, i) => ({
+          ...first,
+          integrationAccountId: `asset-${i}`,
+          name: `Shop ${i}`,
+          externalAccountId: `act_${i}`,
+        })),
+      },
+    } as BrandIntegrationSummary;
+    render(<BrandIntegrationsSwitcher initialSummary={integrations} />);
+
+    const meta = screen.getByTestId('connection-row-metaAds');
+    expect(meta.textContent).toContain('8 accounts');
+    expect(meta.querySelectorAll('li')).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 8' }));
+    expect(meta.querySelectorAll('li')).toHaveLength(8);
+    expect(meta.textContent).toContain('Shop 7');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add account · Meta Ads' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.getAttribute('data-platform')).toBe('facebook');
+    expect(dialog.getAttribute('data-assigned-ids')?.split(',')).toHaveLength(8);
   });
 
   it('turns an expired permission into a reconnect and sends sales setup to the conversions tab', () => {

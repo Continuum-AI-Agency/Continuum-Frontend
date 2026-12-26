@@ -15,10 +15,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useMetaAutoResync } from '@/hooks/useMetaAutoResync';
 import { accountAssignDeniedError, useUiErrorMessage } from '@/i18n/errors';
-import { useRouter } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
 import { type UserIntegrationAssetRow, useUserIntegrationAssets } from '@/lib/api/integrations';
 import { getMemberDisplayName } from '@/lib/brands/memberDisplay';
-import { buildAssignmentSections } from '@/lib/integrations/assignmentGroups';
+import { buildAssignmentSections, platformFirst } from '@/lib/integrations/assignmentGroups';
 import type { BrandIntegrationSummary } from '@/lib/integrations/brandProfile';
 import {
   alternateAccessOf,
@@ -43,6 +43,8 @@ export type AssignmentsDialogProps = {
   members?: BrandMember[];
   currentUserId?: string;
   onSaved?: () => Promise<void> | void;
+  /** The platform the member came from; its accounts are listed first. */
+  platform?: PlatformKey | null;
 };
 
 function getAssetSelectionId(asset: SelectableAsset): string | null {
@@ -58,6 +60,7 @@ export function AssignmentsDialog({
   members = [],
   currentUserId = '',
   onSaved,
+  platform = null,
 }: AssignmentsDialogProps) {
   const getUiErrorMessage = useUiErrorMessage();
 
@@ -129,8 +132,8 @@ export function AssignmentsDialog({
   );
 
   const sections = useMemo(
-    () => buildAssignmentSections(selectableAssetsData, metaBundles),
-    [selectableAssetsData, metaBundles],
+    () => platformFirst(buildAssignmentSections(selectableAssetsData, metaBundles), platform),
+    [selectableAssetsData, metaBundles, platform],
   );
 
   const totalSelectable = useMemo(() => {
@@ -407,6 +410,17 @@ export function AssignmentsDialog({
                   onToggle={handleToggle}
                   onToggleMany={handleToggleMany}
                 />
+              )}
+              {isLoading ? null : (
+                <p className="mt-4 text-xs text-muted-foreground">
+                  {uiText('accountNotListed')}{' '}
+                  <Link
+                    href="/settings/connections"
+                    className="font-medium text-foreground underline underline-offset-2"
+                  >
+                    {uiText('connectAnotherLogin')}
+                  </Link>
+                </p>
               )}
             </div>
           </div>

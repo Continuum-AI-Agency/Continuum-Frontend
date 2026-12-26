@@ -4,7 +4,13 @@ import type {
   BrandIntegrationAccountSummary,
   BrandIntegrationSummary,
 } from '@/lib/integrations/brandProfile';
-import { boardCounts, buildConnectionBoard, CORE_ROWS } from './connectionBoard';
+import {
+  boardCounts,
+  buildConnectionBoard,
+  CORE_ROWS,
+  listedAccounts,
+  pickerPlatform,
+} from './connectionBoard';
 
 const account = (
   id: string,
@@ -158,6 +164,35 @@ describe('buildConnectionBoard', () => {
         'crm',
       ),
     ).toMatchObject({ status: 'connected', lastSyncAt: '2026-04-01T00:00:00.000Z', problem: null });
+  });
+
+  it('keeps every account of a platform, and folds a long list with the broken ones first', () => {
+    const ids = Array.from({ length: 12 }, (_, i) => `g${i}`);
+    const summary = {
+      googleAds: {
+        accounts: ids.map((id) =>
+          account(id, 'ads_customer', id === 'g11' ? { status: 'disabled' } : {}),
+        ),
+      },
+    } as unknown as BrandIntegrationSummary;
+    const { accounts } = row(buildConnectionBoard({ summary, currentUserId: 'me' }), 'googleAds');
+    expect(accounts).toHaveLength(12);
+    expect(accounts[0].externalId).toBe('g0');
+    expect(listedAccounts(accounts, false, 5).map((a) => a.id)).toEqual([
+      'g11',
+      'g0',
+      'g1',
+      'g2',
+      'g3',
+    ]);
+    expect(listedAccounts(accounts, true, 5)).toHaveLength(12);
+  });
+
+  it('opens the account picker on the platform of the row', () => {
+    expect(pickerPlatform('metaAds')).toBe('facebook');
+    expect(pickerPlatform('facebookPage')).toBe('facebook');
+    expect(pickerPlatform('googleAds')).toBe('googleAds');
+    expect(pickerPlatform('crm')).toBeNull();
   });
 
   it('adds a further platform only when the brand has an account on it, and counts states', () => {

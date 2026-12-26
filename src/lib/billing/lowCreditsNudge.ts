@@ -47,17 +47,21 @@ function writeNudged(brandId: string, nudged: boolean): void {
   }
 }
 
+/** Billing is a page of its own (/settings/billing); the old ?section= form redirects there. */
+export function isBillingPage(pathname: string): boolean {
+  return /^\/settings\/billing(\/|$)/.test(pathname);
+}
+
 export function useLowCreditsNudge(args: {
   view: SidebarBillingView | null;
   brandId: string;
   owner: boolean;
   pathname: string;
-  section: string | null;
   navigate: (href: string) => void;
 }): void {
   const uiText = useTranslations('common');
-  const { view, brandId, owner, pathname, section, navigate } = args;
-  const onBillingPage = pathname.startsWith('/settings') && section === 'billing';
+  const { view, brandId, owner, pathname, navigate } = args;
+  const onBillingPage = isBillingPage(pathname);
   useEffect(() => {
     const decision = decideLowCreditsNudge({
       view,
