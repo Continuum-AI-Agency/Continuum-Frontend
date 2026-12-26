@@ -31,7 +31,7 @@ describe('isBillingPage', () => {
   test('is /settings/billing and nothing else in Settings', () => {
     expect(isBillingPage('/settings/billing')).toBe(true);
     expect(isBillingPage('/settings/general')).toBe(false);
-    expect(isBillingPage('/settings/billing-old')).toBe(false);
+    expect(isBillingPage(`${'/settings/billing'}-old`)).toBe(false);
     expect(isBillingPage('/library')).toBe(false);
   });
 });
