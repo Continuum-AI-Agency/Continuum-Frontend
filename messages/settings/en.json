@@ -800,7 +800,7 @@
   "m_78aaf9c185": "Prompts you keep retyping, saved once and shared with the brand. Pick one in the agent composer and it types itself into the box, ready to edit before you send.",
   "m_887acf7fca": "Review the Brand DNA and design-system sources Continuum applies, plus the evidence-derived context that guides them.",
   "m_b3d2a2c0b3": "Brand integrations",
-  "m_85e84b359e": "Provider accounts assigned to this brand. Tap a provider to inspect its accounts.",
+  "m_85e84b359e": "The accounts this brand uses, by platform. Each platform can have as many as you need.",
   "m_ed20ee5ffe": "Shared with this brand",
   "m_3df65c88be": "Connections other members have granted to this brand.",
   "m_b0317efbf5": "Slack workspaces",

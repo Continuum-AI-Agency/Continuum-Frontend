@@ -17,7 +17,14 @@ type BoardCopy = {
   fix: Record<BoardFix, string>;
   noAccounts: string;
   noSources: string;
-  more: (n: number) => string;
+  /** How many accounts (or sales sources) the brand uses on a platform. */
+  accountCount: (n: number) => string;
+  sourceCount: (n: number) => string;
+  addAccount: string;
+  addSource: string;
+  showAll: (n: number) => string;
+  showFewer: string;
+  broken: string;
   via: (name: string) => string;
   ads: string;
   paused: string;
@@ -81,7 +88,13 @@ const ES: BoardCopy = {
   },
   noAccounts: 'Ninguna cuenta elegida para esta marca',
   noSources: 'Ninguna fuente configurada',
-  more: (n) => `+${n} más`,
+  accountCount: (n) => `${n} ${n === 1 ? 'cuenta' : 'cuentas'}`,
+  sourceCount: (n) => `${n} ${n === 1 ? 'fuente' : 'fuentes'}`,
+  addAccount: 'Agregar cuenta',
+  addSource: 'Agregar fuente',
+  showAll: (n) => `Ver las ${n}`,
+  showFewer: 'Ver menos',
+  broken: 'Vuelve a conectarla',
   via: (name) => `vía ${name}`,
   ads: 'Anuncios',
   paused: 'pausada',
@@ -137,7 +150,13 @@ const EN: BoardCopy = {
   },
   noAccounts: 'No account chosen for this brand',
   noSources: 'No source set up',
-  more: (n) => `+${n} more`,
+  accountCount: (n) => `${n} ${n === 1 ? 'account' : 'accounts'}`,
+  sourceCount: (n) => `${n} ${n === 1 ? 'source' : 'sources'}`,
+  addAccount: 'Add account',
+  addSource: 'Add source',
+  showAll: (n) => `Show all ${n}`,
+  showFewer: 'Show fewer',
+  broken: 'Needs reconnecting',
   via: (name) => `via ${name}`,
   ads: 'Ads',
   paused: 'paused',
