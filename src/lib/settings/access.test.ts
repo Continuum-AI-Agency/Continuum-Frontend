@@ -9,6 +9,7 @@ describe('settingsAccessForRole', () => {
         canEditBrand: true,
         canDeleteBrand: true,
         canEditBrandDna: true,
+        canEditLibraries: true,
         canEditAdNaming: true,
         canManageSlackWorkspaces: true,
         canManageSlackRooms: true,

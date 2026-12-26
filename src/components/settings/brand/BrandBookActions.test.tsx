@@ -92,7 +92,7 @@ describe('BrandBookActions export', () => {
 
   it('blocks export while brand.md has unsaved edits', () => {
     editorIsDirty = true;
-    render(<BrandBookActions brandBook={brandBook} brandName="Example Brand" />);
+    render(<BrandBookActions brandBook={brandBook} brandName="Example Brand" canEdit />);
 
     const trigger = screen.getByRole('button', { name: 'Export' }) as HTMLButtonElement;
     expect(trigger.disabled).toBe(true);
@@ -100,7 +100,7 @@ describe('BrandBookActions export', () => {
   });
 
   it('builds and downloads the portable brand system', async () => {
-    render(<BrandBookActions brandBook={brandBook} brandName="Example Brand" />);
+    render(<BrandBookActions brandBook={brandBook} brandName="Example Brand" canEdit />);
 
     fireEvent.click(
       screen.getByText('Download brand system').closest('button') as HTMLButtonElement,
@@ -114,7 +114,7 @@ describe('BrandBookActions export', () => {
   });
 
   it('builds and downloads the shareable PDF', async () => {
-    render(<BrandBookActions brandBook={brandBook} brandName="Example Brand" />);
+    render(<BrandBookActions brandBook={brandBook} brandName="Example Brand" canEdit />);
 
     fireEvent.click(screen.getByText('Download PDF').closest('button') as HTMLButtonElement);
 
@@ -123,5 +123,17 @@ describe('BrandBookActions export', () => {
     expect(showToast).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Brand Book PDF exported', variant: 'success' }),
     );
+  });
+
+  it('keeps export open to a viewer but offers Deepen only to editors', () => {
+    const viewer = render(
+      <BrandBookActions brandBook={brandBook} brandName="Example Brand" canEdit={false} />,
+    );
+    expect(screen.getByRole('button', { name: 'Export' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Deepen analysis' })).toBeNull();
+    viewer.unmount();
+
+    render(<BrandBookActions brandBook={brandBook} brandName="Example Brand" canEdit />);
+    expect(screen.getByRole('button', { name: 'Deepen analysis' })).toBeTruthy();
   });
 });

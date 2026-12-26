@@ -5,18 +5,22 @@
 // focused where it was while sections change beside it.
 
 import { useTranslations } from 'next-intl';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Menu } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { usePathname } from '@/i18n/navigation';
 import type { SetupProgress } from '@/lib/settings/context.server';
+import { setSettingsTelemetryActor, trackSettingsSectionViewed } from '@/lib/settings/telemetry';
 import { SettingsDirtyProvider } from './SettingsDirty';
 import { SettingsNav } from './SettingsNav';
 import { SwitchingIndicator } from './SwitchingIndicator';
 import { getSection, sectionFromPathname } from './sections';
 
 type SettingsFrameProps = {
+  /** Named on every settings change this page records. */
+  userId: string | null;
+  brandId: string | null;
   brandPill: ReactNode | null;
   accountPill: ReactNode;
   setupProgress: Promise<SetupProgress | null>;
@@ -24,6 +28,8 @@ type SettingsFrameProps = {
 };
 
 export function SettingsFrame({
+  userId,
+  brandId,
   brandPill,
   accountPill,
   setupProgress,
@@ -32,6 +38,15 @@ export function SettingsFrame({
   const t = useTranslations('settings');
   const [mobileOpen, setMobileOpen] = useState(false);
   const active = sectionFromPathname(usePathname());
+
+  useEffect(() => {
+    setSettingsTelemetryActor({ userId, brandId });
+    return () => setSettingsTelemetryActor({ userId: null, brandId: null });
+  }, [userId, brandId]);
+
+  useEffect(() => {
+    if (active) trackSettingsSectionViewed(active);
+  }, [active]);
 
   return (
     <SettingsDirtyProvider>

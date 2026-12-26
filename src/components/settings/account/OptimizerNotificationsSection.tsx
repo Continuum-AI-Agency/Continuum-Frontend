@@ -29,6 +29,7 @@ import {
   saveOptimizerNotificationSettings,
 } from '@/lib/api/optimizerNotifications.client';
 import { SLACK_SETTINGS_PATH } from '@/lib/api/slackWorkspaces.client';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 import { apiRendersApi } from '@/StudioCanvas/nodes/api-render/apiRendersApi';
 
 type OptimizerNotificationsSectionProps = {
@@ -90,6 +91,7 @@ export function OptimizerNotificationsSection({
             ...(input.channel?.name ? { channelName: input.channel.name } : {}),
           }),
     onSuccess: (next) => {
+      trackSettingsChange('optimizer_notifications_changed', { enabled: true });
       queryClient.setQueryData(settingsKey(brandId), next);
       show({
         title: tUi('m_ee3437a5eb'),
@@ -109,6 +111,7 @@ export function OptimizerNotificationsSection({
   const disable = useMutation({
     mutationFn: () => disableOptimizerNotifications(brandId),
     onSuccess: () => {
+      trackSettingsChange('optimizer_notifications_changed', { enabled: false });
       queryClient.setQueryData(settingsKey(brandId), {
         enabled: false,
         destination: null,

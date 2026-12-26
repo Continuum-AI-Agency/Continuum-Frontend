@@ -25,7 +25,6 @@ export default async function ProfileSettingsPage() {
         <UserProfileSection
           email={email || 'Unknown'}
           name={user?.user_metadata?.full_name ?? null}
-          lastSignIn={null}
         />
       </SettingsSection>
       <SettingsSection

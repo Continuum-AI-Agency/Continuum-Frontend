@@ -17,6 +17,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 
 type BrandDangerZoneProps = {
   brandName: string;
@@ -54,6 +55,7 @@ export function BrandDangerZone({ brandName, hasProfile, canDelete }: BrandDange
     startTransition(async () => {
       try {
         const { nextBrandId } = await deleteBrandProfileAction(activeBrandId);
+        trackSettingsChange('brand_deleted');
         show({
           title: tUi('m_a9e1fc1114'),
           description: tUi('m_b53b647573'),

@@ -12,6 +12,8 @@ export type SettingsAccess = {
   canDeleteBrand: boolean;
   /** Brand DNA, the brand book and its re-analysis. `editor` is a legacy alias of operator. */
   canEditBrandDna: boolean;
+  /** Projects, and the skill and prompt libraries. A viewer reads them. */
+  canEditLibraries: boolean;
   /** The ad naming convention (ad_naming_schemas write RLS, paid_naming_schema_set). */
   canEditAdNaming: boolean;
   /** Installing a Slack workspace for the brand. */
@@ -35,6 +37,7 @@ export function settingsAccessForRole(value: string | null | undefined): Setting
     canEditBrand: isAdmin,
     canDeleteBrand: isAdmin,
     canEditBrandDna: isOperator,
+    canEditLibraries: isOperator,
     canEditAdNaming: isOperator,
     canManageSlackWorkspaces: isAdmin,
     canManageSlackRooms: isOperator,

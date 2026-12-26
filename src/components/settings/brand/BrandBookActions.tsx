@@ -20,6 +20,7 @@ import {
   downloadBrandBookPdf,
   downloadBrandSystemArchive,
 } from '@/lib/brands/brand-system-export';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { useBrandMdDirtyOptional } from './BrandMdDirtyContext';
 
@@ -32,9 +33,12 @@ import { useBrandMdDirtyOptional } from './BrandMdDirtyContext';
 export function BrandBookActions({
   brandBook,
   brandName,
+  canEdit,
 }: {
   brandBook: BrandBookResponse;
   brandName: string;
+  /** Deepening rewrites the brand book; exporting it is open to anyone who can read it. */
+  canEdit: boolean;
 }) {
   const uiErrorMessage = useUiErrorMessage();
 
@@ -80,6 +84,7 @@ export function BrandBookActions({
     startTransition(async () => {
       try {
         const res = await deepenBrandBook(brandId);
+        trackSettingsChange('brand_book_deepened', { status: res.status });
         show({
           title: res.status === 'already_running' ? tUi('m_3dcb164c2b') : tUi('m_c4f979950c'),
           description: tUi('m_932084657f'),
@@ -163,9 +168,11 @@ export function BrandBookActions({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button onClick={handleDeepen} disabled={isPending} variant="secondary">
-        {isPending ? tUi('m_e5f58095ac') : tUi('m_50a4dfae79')}
-      </Button>
+      {canEdit ? (
+        <Button onClick={handleDeepen} disabled={isPending} variant="secondary">
+          {isPending ? tUi('m_e5f58095ac') : tUi('m_50a4dfae79')}
+        </Button>
+      ) : null}
     </div>
   );
 }

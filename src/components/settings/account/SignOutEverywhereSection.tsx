@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 
 type SignOutEverywhereSectionProps = {
   /** This browser's session came from an impersonation link, so it never ends the customer's
@@ -41,6 +42,8 @@ export function SignOutEverywhereSection({ impersonating }: SignOutEverywhereSec
   // On success the action leaves for /login; on a refusal or an error the dialog closes so the
   // reason below is not hidden behind it.
   const signOutEverywhere = async () => {
+    // Sent first: a successful sign-out navigates away before anything after it runs.
+    trackSettingsChange('signed_out_everywhere');
     const signedOut = await logoutEverywhere();
     if (!signedOut) setConfirming(false);
   };

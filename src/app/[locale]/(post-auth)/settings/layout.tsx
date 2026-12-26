@@ -27,9 +27,11 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
 }
 
 async function SettingsFrameWithContext({ children }: { children: ReactNode }) {
-  const { brand, email } = await getSettingsContext();
+  const { brand, user, email } = await getSettingsContext();
   return (
     <SettingsFrame
+      userId={user?.id ?? null}
+      brandId={brand?.id ?? null}
       brandPill={brand ? <BrandNavPill name={brand.name} logoUrl={brand.logoUrl} /> : null}
       accountPill={<AccountNavPill email={email} />}
       // Not awaited: the nav paints now and the Setup badge fills in when this resolves.
