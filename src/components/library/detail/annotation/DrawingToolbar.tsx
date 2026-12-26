@@ -5,9 +5,18 @@
 // Ctrl+Y) redoes while the stage has focus — wired by the host, which owns focus.
 
 import type { DrawingTool } from '@continuum/contracts';
-import { ArrowUpRight, MousePointer2, Pencil, Redo2, Slash, Square, Undo2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useMemo as useUiConfigMemo } from 'react';
+import {
+  ArrowUpRight,
+  type IconComponent,
+  MousePointer2,
+  Pencil,
+  Redo2,
+  Slash,
+  Square,
+  Undo2,
+} from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { DRAWING_COLORS } from './drawing';
@@ -17,7 +26,7 @@ export type StageTool = 'point' | DrawingTool;
 function useLocalToolsMessages() {
   const translateConfig = useUiTranslations('library');
   return useUiConfigMemo(() => {
-    const value: ReadonlyArray<{ value: StageTool; label: string; icon: typeof Pencil }> = [
+    const value: ReadonlyArray<{ value: StageTool; label: string; icon: IconComponent }> = [
       { value: 'point', label: translateConfig('pin_ff1cee74'), icon: MousePointer2 },
       { value: 'arrow', label: translateConfig('arrow_05800e70'), icon: ArrowUpRight },
       { value: 'line', label: translateConfig('line_d7852cd0'), icon: Slash },

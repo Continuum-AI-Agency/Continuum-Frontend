@@ -13,12 +13,11 @@ import {
   parseDirectionSequence,
 } from '@continuum/contracts';
 import { type NodeProps, Position, type Node as ReactFlowNode } from '@xyflow/react';
-import { Braces, ChartGantt } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
-
 import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
+import { Braces, ChartGantt } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';

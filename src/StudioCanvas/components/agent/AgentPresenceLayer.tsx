@@ -6,8 +6,8 @@ import {
   canvasPresenceTopic,
 } from '@continuum/contracts';
 import { ViewportPortal } from '@xyflow/react';
-import { MousePointer2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { MousePointer2 } from '@/components/icons';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { stringToColor } from '@/lib/utils/color';
 import { useAgentPanelStore } from '@/StudioCanvas/stores/useAgentPanelStore';

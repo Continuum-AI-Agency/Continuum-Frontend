@@ -19,7 +19,6 @@ import {
   type StudioNodeType,
 } from '@continuum/contracts';
 import { type NodeProps, Position, type ReactFlowState, useStore } from '@xyflow/react';
-import { ChevronLeft, ChevronRight, Columns2, X } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import {
   type ComponentType,
@@ -30,6 +29,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { ChevronLeft, ChevronRight, Columns2, X } from '@/components/icons';
 import { cn } from '@/lib/utils';
 import { useStudioMetadata } from '../hooks/useStudioMetadata';
 import { LibraryNodeStatus } from '../library/LibraryNodeStatus';

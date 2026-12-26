@@ -15,8 +15,8 @@ import type {
   LiveInboxAction,
 } from '@continuum/contracts';
 import { liveActionPreviewOf } from '@continuum/contracts';
-import { CheckIcon, ChevronDownIcon, Undo2Icon } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { Check, ChevronDown, Undo2 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
@@ -218,7 +218,7 @@ function ActionRow({
           onClick={() => setOpen((held) => !held)}
           type="button"
         >
-          <ChevronDownIcon
+          <ChevronDown
             aria-hidden="true"
             className={cn('mt-0.5 size-3.5 shrink-0 transition-transform', open && 'rotate-180')}
           />
@@ -238,7 +238,7 @@ function ActionRow({
             onClick={onApprove}
             size="xs"
           >
-            <CheckIcon />
+            <Check />
             {busy ? copy.approving : copy.approve}
           </Button>
         ) : (
@@ -362,7 +362,7 @@ function Applied({ brandId }: { brandId: string }) {
                 size="xs"
                 variant="ghost"
               >
-                <Undo2Icon />
+                <Undo2 />
                 {undoing === action.id ? copy.undoing : copy.undo}
               </Button>
             ) : null}

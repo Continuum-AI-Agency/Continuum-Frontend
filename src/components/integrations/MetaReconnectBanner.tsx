@@ -7,10 +7,10 @@
 // reconnects and re-offers a permission the person unticked.
 'use client';
 
-import { Info, TriangleAlert } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { Info, TriangleAlert } from '@/components/icons';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useStartMetaSync } from '@/lib/api/integrations';

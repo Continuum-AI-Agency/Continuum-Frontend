@@ -29,7 +29,6 @@ import {
   validateWorkflowGraph,
 } from '@continuum/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { Palette } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { v4 as uuidv4 } from 'uuid';
 import { useShallow } from 'zustand/react/shallow';
@@ -42,6 +41,7 @@ import { ElementsPanel } from '@/components/ai-studio/elements/ElementsPanel';
 import { useCanvasRealtime } from '@/components/ai-studio/hooks/useCanvasRealtime';
 import { useCanvasRooms } from '@/components/ai-studio/hooks/useCanvasRooms';
 import { useCanvasRunRequests } from '@/components/ai-studio/hooks/useCanvasRunRequests';
+import { Palette } from '@/components/icons';
 import { CreativeCanvasPreview } from '@/components/organic/CreativeCanvasPreview';
 import { useCreativeWorkspace } from '@/components/organic/CreativeWorkspaceContext';
 import { resultMediaRefs } from '@/components/organic/proposals/proposalModel';

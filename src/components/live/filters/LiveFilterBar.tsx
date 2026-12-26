@@ -17,10 +17,10 @@ import {
   liveFilterIsEmpty,
   liveFilterWithoutChip,
 } from '@continuum/contracts';
-import { ListFilter, Loader2, Undo2, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
+import { ListFilter, Spinner, Undo2, X } from '@/components/icons';
 import { LIVE_DURATION, LIVE_EASE } from '@/components/live/motion/tokens';
 import { Button } from '@/components/ui/button';
 import {
@@ -170,7 +170,7 @@ function FilterBar({ brandId, canvasId, className }: LiveFilterBarProps & { canv
           className="group flex min-w-60 flex-1 items-center gap-2 border-b border-[var(--live-line)] pb-1 transition-colors focus-within:border-[var(--live-primary)]"
         >
           {parse.isPending ? (
-            <Loader2
+            <Spinner
               className="size-3.5 shrink-0 animate-spin text-[var(--live-primary)] motion-reduce:animate-none"
               aria-hidden="true"
             />

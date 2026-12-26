@@ -42,9 +42,7 @@ describe('JainaSkills — what Jaina offers, by the plans the brand has', () => 
     expect(skill('paid').getAttribute('data-held')).toBe('false');
     const subscribe = within(skill('paid')).getByTestId('jaina-skill-subscribe');
     expect(subscribe.textContent).toBe('Activar Performance Plus');
-    expect(subscribe.getAttribute('href')).toBe(
-      '/settings?section=billing&need=paid_media&from=%2Fjaina',
-    );
+    expect(subscribe.getAttribute('href')).toBe('/settings/billing?need=paid_media&from=%2Fjaina');
     expect(skill('paid').textContent).toContain('Necesita Performance Plus.');
   });
 
@@ -56,7 +54,7 @@ describe('JainaSkills — what Jaina offers, by the plans the brand has', () => 
     expect(subscribe.getAttribute('data-product')).toBe('organic_agent');
     expect(subscribe.textContent).toBe('Activar Organic Plus');
     expect(subscribe.getAttribute('href')).toBe(
-      '/settings?section=billing&need=organic_agent&from=%2Fjaina',
+      '/settings/billing?need=organic_agent&from=%2Fjaina',
     );
   });
 
@@ -85,7 +83,7 @@ const planPart = (product: 'paid_media' | 'organic_agent'): JainaPlanRequiredPar
   planName: product === 'paid_media' ? 'Performance Plus' : 'Organic Plus',
   locale: 'es',
   text: 'Necesitas otro plan para esto.',
-  action: { kind: 'subscribe', href: `/settings?section=billing&need=${product}` },
+  action: { kind: 'subscribe', href: `/settings/billing?need=${product}` },
 });
 
 describe('PlanRequired — the chat answer for a question the plan does not cover', () => {
@@ -96,7 +94,7 @@ describe('PlanRequired — the chat answer for a question the plan does not cove
       ['paid_media', 'Activar Performance Plus'],
     ]);
     expect(buttons[0]?.getAttribute('href')).toBe(
-      '/settings?section=billing&need=paid_media&from=%2Fjaina',
+      '/settings/billing?need=paid_media&from=%2Fjaina',
     );
   });
 
@@ -105,7 +103,7 @@ describe('PlanRequired — the chat answer for a question the plan does not cove
     const button = screen.getByTestId('live-chat-plan-required');
     expect(button.textContent).toBe('Get Organic Plus');
     expect(button.getAttribute('href')).toBe(
-      '/settings?section=billing&need=organic_agent&from=%2Fdashboard',
+      '/settings/billing?need=organic_agent&from=%2Fdashboard',
     );
   });
 

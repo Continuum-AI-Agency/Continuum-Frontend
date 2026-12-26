@@ -23,16 +23,17 @@ import {
   prelaunchBlocked,
   prelaunchRedKeys,
 } from '@continuum/contracts';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
   CircleCheck,
   CircleMinus,
   CircleX,
+  type IconComponent,
   RotateCw,
   TriangleAlert,
-} from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+} from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -73,7 +74,7 @@ export type PrelaunchChecklistProps = {
 
 const STATUS_STYLE: Record<
   PrelaunchStatus,
-  { icon: typeof CircleCheck; tone: string; badge: 'success' | 'warning' | 'destructive' | 'muted' }
+  { icon: IconComponent; tone: string; badge: 'success' | 'warning' | 'destructive' | 'muted' }
 > = {
   green: { icon: CircleCheck, tone: 'text-success-ink', badge: 'success' },
   yellow: { icon: TriangleAlert, tone: 'text-warning', badge: 'warning' },

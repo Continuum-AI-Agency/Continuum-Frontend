@@ -17,8 +17,8 @@ import { useMemo } from 'react';
 // Filter chips narrow the fleet, and the counts line ALWAYS reports the real totals, so
 // nothing is ever hidden without a signpost.
 
-import { ListFilterIcon, SearchIcon, ZapIcon } from 'lucide-react';
 import { useState } from 'react';
+import { ListFilter, Search as SearchIcon, Zap } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -133,7 +133,7 @@ export function PickerToolbar({
                 disabled={disabled || counts.total === 0}
                 className="h-8 gap-1.5 px-2 text-xs"
               >
-                <ListFilterIcon className="size-3.5" aria-hidden="true" />
+                <ListFilter className="size-3.5" aria-hidden="true" />
                 {uiText('jump_to_bf48883')}
               </Button>
             }
@@ -188,7 +188,7 @@ export function PickerToolbar({
           onClick={() => onSelectTop(10)}
           className="h-8 gap-1.5 px-2 text-xs"
         >
-          <ZapIcon className="size-3.5" aria-hidden="true" />
+          <Zap className="size-3.5" aria-hidden="true" />
           {uiText('top_10_by_spend_1dceef5')}
         </Button>
       </div>

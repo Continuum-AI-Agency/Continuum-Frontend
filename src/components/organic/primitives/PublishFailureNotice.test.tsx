@@ -19,7 +19,7 @@ describe('PublishFailureNotice', () => {
     expect(screen.getByText('Reconnect with Facebook and accept all permissions.')).toBeTruthy();
     expect(screen.getByText(/Reconnecting only restores access/)).toBeTruthy();
     const link = screen.getByRole('link', { name: 'Reconnect with Facebook' });
-    expect(link.getAttribute('href')).toBe('/settings?section=integrations');
+    expect(link.getAttribute('href')).toBe('/settings/integrations');
   });
 
   // Customer copy never repeats the platform's message: error numbers and scopes are not a

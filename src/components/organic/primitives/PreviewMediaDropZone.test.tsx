@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
-import { Wand2 } from 'lucide-react';
+import { WandSparkles } from '@/components/icons';
 import { render } from '@/i18n/__tests__/render';
 
 // happy-dom does not expose SyntaxError on its window object, which causes
@@ -37,7 +37,7 @@ describe('PreviewMediaDropZone — fallback actions', () => {
           {
             key: 'generate',
             label: 'Generate media',
-            icon: <Wand2 className="h-4 w-4" />,
+            icon: <WandSparkles className="h-4 w-4" />,
             onSelect,
           },
         ]}
@@ -66,7 +66,7 @@ describe('PreviewMediaDropZone — fallback actions', () => {
             label: 'Generate media',
             busyLabel: 'Generating media…',
             busy: true,
-            icon: <Wand2 className="h-4 w-4" />,
+            icon: <WandSparkles className="h-4 w-4" />,
             onSelect,
           },
         ]}

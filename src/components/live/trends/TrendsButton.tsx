@@ -3,8 +3,8 @@
 // The Trends button in the Live header (trending-up icon): opens the radar in a sheet. When Live is
 // not enabled for the brand the radar's read answers 403 and the sheet says so.
 
-import { TrendingUpIcon } from 'lucide-react';
 import { useState } from 'react';
+import { TrendingUp } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -35,7 +35,7 @@ export function TrendsSheet({
       >
         <SheetHeader className="border-b border-border/60">
           <SheetTitle className="flex items-center gap-2">
-            <TrendingUpIcon className="size-4" />
+            <TrendingUp className="size-4" />
             {copy.title}
           </SheetTitle>
           <SheetDescription>{copy.description}</SheetDescription>
@@ -60,7 +60,7 @@ export function TrendsButton({ brandId }: { brandId: string }) {
         size="sm"
         variant="outline"
       >
-        <TrendingUpIcon className="size-4" />
+        <TrendingUp className="size-4" />
         <span className="max-sm:sr-only">{copy.button}</span>
       </Button>
       <TrendsSheet brandId={brandId} onOpenChange={setOpen} open={open} />

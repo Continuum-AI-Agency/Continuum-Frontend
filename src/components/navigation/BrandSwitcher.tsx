@@ -1,9 +1,16 @@
 'use client';
 
-import { AlertTriangle, ChevronDown, ChevronsUpDown, Layers, Loader2, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { createBrandProfileAction } from '@/app/[locale]/(post-auth)/settings/actions';
+import {
+  ChevronDown,
+  ChevronsUpDown,
+  Layers2,
+  Plus,
+  Spinner,
+  TriangleAlert,
+} from '@/components/icons';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -24,6 +31,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useSwitchBrand } from '@/hooks/useSwitchBrand';
 import { getBrandMenuLabels } from '@/lib/brands/brand-switcher-utils';
+import { useBrandLogos } from '@/lib/brands/useBrandLogos.client';
 import { cn } from '@/lib/utils';
 import { TOPBAR_FOCUS, TOPBAR_ICONS } from '../live/header/topbarStyles';
 
@@ -57,16 +65,18 @@ export function BrandSwitcher({ variant = 'sidebar' }: { variant?: 'sidebar' | '
   const [isCreating, startCreate] = React.useTransition();
   const [menuOpen, setMenuOpen] = React.useState(false);
 
+  const listedBrands = useBrandLogos(brandSummaries, menuOpen);
+
   const brands = React.useMemo(() => {
-    const labels = getBrandMenuLabels(brandSummaries);
-    return brandSummaries.map((brand, index) => ({
+    const labels = getBrandMenuLabels(listedBrands);
+    return listedBrands.map((brand, index) => ({
       name: labels[index],
-      logo: brand.logoUrl || Layers,
+      logo: brand.logoUrl || Layers2,
       id: brand.id,
       completed: brand.completed,
       isPending: brand.isPending,
     }));
-  }, [brandSummaries]);
+  }, [listedBrands]);
 
   // No arbitrary fallback: if the server-confirmed activeBrandId is not in
   // the summaries (stale cache, deleted brand, refresh race), render nothing
@@ -110,7 +120,7 @@ export function BrandSwitcher({ variant = 'sidebar' }: { variant?: 'sidebar' | '
           </span>
           <span className="min-w-0 truncate max-sm:hidden">{shortBrandName(activeTeam.name)}</span>
           {isSwitching ? (
-            <Loader2 className="animate-spin text-[var(--live-chrome-accent)]" aria-hidden="true" />
+            <Spinner className="animate-spin text-[var(--live-chrome-accent)]" aria-hidden="true" />
           ) : (
             <ChevronDown className="text-[var(--live-chrome-ink-muted)]" aria-hidden="true" />
           )}
@@ -142,7 +152,7 @@ export function BrandSwitcher({ variant = 'sidebar' }: { variant?: 'sidebar' | '
                 </span>
               </div>
               {isSwitching ? (
-                <Loader2 className="ml-auto h-4 w-4 animate-spin text-[var(--ring)] group-data-[collapsible=icon]:invisible" />
+                <Spinner className="ml-auto h-4 w-4 animate-spin text-[var(--ring)] group-data-[collapsible=icon]:invisible" />
               ) : (
                 <ChevronsUpDown className="ml-auto text-[color-mix(in_srgb,var(--sidebar-foreground)_64%,transparent)] group-data-[collapsible=icon]:invisible" />
               )}
@@ -166,41 +176,41 @@ export function BrandSwitcher({ variant = 'sidebar' }: { variant?: 'sidebar' | '
             <CommandGroup heading={uiText('brands_ec26be2')}>
               {menuOpen &&
                 brands.map((brand) => (
-                <CommandItem
-                  key={brand.id}
-                  // An invite is not membership: the RLS check on
-                  // user_brand_preferences rejects a pending brand, so selecting one
-                  // could only ever produce a "Switch failed" toast.
-                  disabled={brand.isPending}
-                  onSelect={() => handleBrandSelect(brand.id)}
-                  className="gap-2 p-2 text-[var(--popover-foreground)] data-[selected=true]:bg-[color-mix(in_srgb,var(--ring)_12%,transparent)] data-[selected=true]:text-[var(--popover-foreground)]"
-                >
-                  <div className="flex size-6 items-center justify-center rounded-sm border overflow-hidden">
-                    {typeof brand.logo === 'string' ? (
-                      <Avatar className="size-6 rounded-sm">
-                        <AvatarImage src={brand.logo} alt={brand.name} className="object-cover" />
-                        <AvatarFallback className="text-2xs">
-                          {brand.name.slice(0, 2).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                    ) : (
-                      <brand.logo className="size-4 shrink-0" />
+                  <CommandItem
+                    key={brand.id}
+                    // An invite is not membership: the RLS check on
+                    // user_brand_preferences rejects a pending brand, so selecting one
+                    // could only ever produce a "Switch failed" toast.
+                    disabled={brand.isPending}
+                    onSelect={() => handleBrandSelect(brand.id)}
+                    className="gap-2 p-2 text-[var(--popover-foreground)] data-[selected=true]:bg-[color-mix(in_srgb,var(--ring)_12%,transparent)] data-[selected=true]:text-[var(--popover-foreground)]"
+                  >
+                    <div className="flex size-6 items-center justify-center rounded-sm border overflow-hidden">
+                      {typeof brand.logo === 'string' ? (
+                        <Avatar className="size-6 rounded-sm">
+                          <AvatarImage src={brand.logo} alt={brand.name} className="object-cover" />
+                          <AvatarFallback className="text-2xs">
+                            {brand.name.slice(0, 2).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                      ) : (
+                        <brand.logo className="size-4 shrink-0" />
+                      )}
+                    </div>
+                    <span className="flex-1 truncate text-[0.8rem]">{brand.name}</span>
+                    {!brand.completed && (
+                      <TriangleAlert
+                        className="size-3.5 shrink-0 text-amber-500"
+                        aria-label={uiText('onboarding_incomplete_41e5f9a')}
+                      />
                     )}
-                  </div>
-                  <span className="flex-1 truncate text-[0.8rem]">{brand.name}</span>
-                  {!brand.completed && (
-                    <AlertTriangle
-                      className="size-3.5 shrink-0 text-amber-500"
-                      aria-label={uiText('onboarding_incomplete_41e5f9a')}
-                    />
-                  )}
-                  {brand.isPending && (
-                    <span className="text-2xs bg-amber-500/20 text-amber-500 px-1.5 py-0.5 rounded uppercase font-bold tracking-wider">
-                      {uiText('pending_331551b')}
-                    </span>
-                  )}
-                </CommandItem>
-              ))}
+                    {brand.isPending && (
+                      <span className="text-2xs bg-amber-500/20 text-amber-500 px-1.5 py-0.5 rounded uppercase font-bold tracking-wider">
+                        {uiText('pending_331551b')}
+                      </span>
+                    )}
+                  </CommandItem>
+                ))}
             </CommandGroup>
             <CommandSeparator />
             <CommandGroup>

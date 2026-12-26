@@ -21,9 +21,9 @@ import {
   psdStaticExportRequestSchema,
   psdStaticExportResponseSchema,
 } from '@continuum/contracts';
-import { Download, Loader2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
+import { ArrowDownToLine, Spinner } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -161,9 +161,9 @@ export function AssetDownloadButton({
       }
     }, translateUi('could_not_make_a_clean_copy_524e7d1e'));
   const icon = busy ? (
-    <Loader2 className="size-3.5 animate-spin" />
+    <Spinner className="size-3.5 animate-spin" />
   ) : (
-    <Download className="size-3.5" />
+    <ArrowDownToLine className="size-3.5" />
   );
 
   if (variant === 'icon') {

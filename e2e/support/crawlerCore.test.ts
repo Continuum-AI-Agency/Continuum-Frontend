@@ -102,12 +102,12 @@ describe('the write-safety fence', () => {
 
   test('fences switches, checkboxes, radios, selects and options on /settings only', () => {
     const toggle = subject({ tag: 'button', role: 'switch', name: 'Weekly digest' });
-    expect(fenceVerdict(toggle, ORIGIN, '/settings?section=notifications').fenced).toBe(true);
+    expect(fenceVerdict(toggle, ORIGIN, '/settings/notifications').fenced).toBe(true);
     expect(fenceVerdict(toggle, ORIGIN, '/settings').fenced).toBe(true);
     expect(fenceVerdict(toggle, ORIGIN, '/scale/approvals').fenced).toBe(false);
     const box = subject({ tag: 'input', type: 'checkbox', name: 'Select row' });
     expect(fenceVerdict(box, ORIGIN, '/scale/approvals').fenced).toBe(false);
-    expect(fenceVerdict(box, ORIGIN, '/settings?section=billing').fenced).toBe(true);
+    expect(fenceVerdict(box, ORIGIN, '/settings/billing').fenced).toBe(true);
     const select = subject({ tag: 'select', name: 'Language' });
     expect(fenceVerdict(select, ORIGIN, '/settings').fenced).toBe(true);
     const plain = subject({ name: 'Show detail' });
@@ -162,7 +162,7 @@ describe('the write-safety fence', () => {
     expect(link('/logout').fenced).toBe(true);
     expect(link('/api/auth/signout').fenced).toBe(true);
     expect(link('/scale?tab=jaina').fenced).toBe(false);
-    expect(link('/settings?section=billing#credits').fenced).toBe(false);
+    expect(link('/settings/billing#credits').fenced).toBe(false);
     expect(link('/dashboard').fenced).toBe(false);
     expect(link(`${ORIGIN}/scale/approvals`).fenced).toBe(false);
     expect(link('#').fenced).toBe(false);

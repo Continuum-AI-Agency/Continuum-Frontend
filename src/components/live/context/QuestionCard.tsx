@@ -7,8 +7,8 @@
 // counts toward the context ring like an answer and is not asked again.
 
 import type { ContextQuestion } from '@continuum/contracts';
-import { Check, Plug, ScanSearch, X } from 'lucide-react';
 import { useId, useState } from 'react';
+import { Check, Plug, ScanSearch, X } from '@/components/icons';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Link } from '@/i18n/navigation';
@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 import { useAnswerContextQuestion } from './api';
 import { useContextCopy, useContextLocale } from './copy';
 
-export const INTEGRATIONS_HREF = '/settings?section=integrations';
+export const INTEGRATIONS_HREF = '/settings/integrations';
 
 export function QuestionCard({
   brandId,

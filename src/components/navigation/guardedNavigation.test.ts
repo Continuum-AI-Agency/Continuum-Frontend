@@ -6,7 +6,7 @@ describe('navigateAfterForgeExit', () => {
     const navigate = mock(() => {});
     const confirm = mock(async () => false);
 
-    navigateAfterForgeExit('/settings?section=billing', navigate, confirm);
+    navigateAfterForgeExit('/settings/billing', navigate, confirm);
     await Promise.resolve();
 
     expect(confirm).toHaveBeenCalledTimes(1);
@@ -16,10 +16,10 @@ describe('navigateAfterForgeExit', () => {
   it('continues the route after the Forge exit is confirmed', async () => {
     const navigate = mock((_href: string) => {});
 
-    navigateAfterForgeExit('/settings?section=billing', navigate, async () => true);
+    navigateAfterForgeExit('/settings/billing', navigate, async () => true);
     await Promise.resolve();
 
-    expect(navigate).toHaveBeenCalledWith('/settings?section=billing');
+    expect(navigate).toHaveBeenCalledWith('/settings/billing');
   });
 });
 

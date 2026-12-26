@@ -1,10 +1,10 @@
 'use client';
 
-import { AppWindow, ExternalLink, Loader2, RotateCcw, Undo2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { CanvasRoomsTabs } from '@/components/ai-studio/CanvasRoomsTabs';
+import { AppWindow, RotateCcw, Spinner, SquareArrowOutUpRight, Undo2 } from '@/components/icons';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { useToast } from '@/components/ui/ToastProvider';
 import { LazyFeatureMessages } from '@/i18n/LazyFeatureMessages';
@@ -233,7 +233,7 @@ export function OrganicCanvasSurface({
             className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ml-auto')}
             onClick={() => setBlockedHref(null)}
           >
-            <ExternalLink />
+            <SquareArrowOutUpRight />
             {uiText('openInNewTab')}
           </a>
           <Button type="button" variant="ghost" size="sm" onClick={() => setBlockedHref(null)}>
@@ -294,7 +294,7 @@ function CanvasPending({ label }: { label: string }) {
       role="status"
       className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground"
     >
-      <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+      <Spinner className="size-4 animate-spin" aria-hidden="true" />
       {label}
     </div>
   );

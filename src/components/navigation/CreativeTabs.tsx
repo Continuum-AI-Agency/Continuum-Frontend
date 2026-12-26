@@ -1,6 +1,6 @@
 'use client';
-import { Frame, Radio } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { Frame, Radio } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 

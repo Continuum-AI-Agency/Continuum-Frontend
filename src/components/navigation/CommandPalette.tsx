@@ -1,11 +1,16 @@
 'use client';
 
-import { Building2, Loader2, Moon, Sun } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import React from 'react';
 import { z } from 'zod';
+import { Building2, Moon, Spinner, Sun } from '@/components/icons';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
+import {
+  ACCOUNT_SECTIONS,
+  BRAND_SECTIONS,
+  settingsHref,
+} from '@/components/settings/shell/sections';
 import { useTheme } from '@/components/theme-provider';
 import {
   CommandDialog,
@@ -23,6 +28,7 @@ import {
   canAccessAutomations,
 } from '@/lib/automations/access';
 import { isAdminUser } from '@/lib/brands/brand-switcher-utils';
+import { useBrandLogos } from '@/lib/brands/useBrandLogos.client';
 import { getLocalStorageJSON, setLocalStorageJSON } from '@/lib/storage';
 import { brandStorageKeyRecentPages, migrateLegacyRecentPages } from '@/lib/storage-keys';
 import { useCommandPalette } from './CommandPaletteProvider';
@@ -56,6 +62,7 @@ export function CommandPalette({
   automationEnvironment?: AutomationDeploymentEnvironment;
 }) {
   const uiText = useTranslations('navigation');
+  const settingsText = useTranslations('settings');
   const navigation = useNavigation();
   const { items: APP_NAVIGATION, footer: APP_NAVIGATION_FOOTER } = navigation;
   const { open, setOpen } = useCommandPalette();
@@ -64,6 +71,7 @@ export function CommandPalette({
   const { appearance, toggle } = useTheme();
   const { user, brandSummaries, activeBrandId, selectBrand, isSwitching, switchingToBrandId } =
     useActiveBrandContext();
+  const listedBrands = useBrandLogos(brandSummaries, open);
   const isAdmin = isAdminUser(user);
   const hasAutomationAccess = canAccessAutomations({
     isAdmin,
@@ -101,6 +109,10 @@ export function CommandPalette({
   }
 
   const footerItems = APP_NAVIGATION_FOOTER.filter((item) => !item.adminOnly || isAdmin);
+  // Every Settings section is a command, so "members" or "slack" goes straight to its page.
+  const settingsSections = activeBrandId
+    ? [...BRAND_SECTIONS, ...ACCOUNT_SECTIONS]
+    : ACCOUNT_SECTIONS;
   const visibleRecentPages = recentPages.filter(
     (page) => hasAutomationAccess || !page.href.startsWith('/automations'),
   );
@@ -110,7 +122,7 @@ export function CommandPalette({
   const navigationItems = APP_NAVIGATION.filter(
     (item) => hasAutomationAccess || item.href !== '/automations',
   );
-  const switchableBrands = brandSummaries.filter((b) => b.id !== activeBrandId && !b.isPending);
+  const switchableBrands = listedBrands.filter((b) => b.id !== activeBrandId && !b.isPending);
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen} showCloseButton={false}>
@@ -211,7 +223,7 @@ export function CommandPalette({
                       {brand.name}
                       {isPending && (
                         <CommandShortcut>
-                          <Loader2 className="h-3 w-3 animate-spin" />
+                          <Spinner className="h-3 w-3 animate-spin" />
                         </CommandShortcut>
                       )}
                     </CommandItem>
@@ -236,6 +248,21 @@ export function CommandPalette({
                 >
                   <Icon />
                   {item.label}
+                </CommandItem>
+              );
+            })}
+            {settingsSections.map((section) => {
+              const Icon = section.icon;
+              const label = settingsText(section.labelKey);
+              const href = settingsHref(section.key);
+              return (
+                <CommandItem
+                  key={section.key}
+                  value={`settings ${label} ${section.keywords.join(' ')}`}
+                  onSelect={() => leave(() => router.push(href), { href, label })}
+                >
+                  <Icon />
+                  {label}
                 </CommandItem>
               );
             })}

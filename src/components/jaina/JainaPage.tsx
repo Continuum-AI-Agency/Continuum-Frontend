@@ -12,8 +12,8 @@
 // by a link (`?prompt=`, an "Ask Jaina" chip) waits in the composer for the person to send it.
 
 import { useQueryClient } from '@tanstack/react-query';
-import { MessagesSquare } from 'lucide-react';
 import { lazy, Suspense, useCallback, useState } from 'react';
+import { MessagesSquare } from '@/components/icons';
 import { LiveChat, type OrganicCardsSlotProps } from '@/components/live/composer/LiveChat';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';

@@ -11,10 +11,10 @@ import {
   type PipelinePortBinding,
   type PipelinePublishCheck,
 } from '@continuum/contracts';
-import { Check, Loader2, Plus, X } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { PipelineInvocationForm } from '@/components/ai-studio/PipelineInvocationForm';
+import { Check, Plus, Spinner, X } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -579,7 +579,7 @@ function PublishPipelineBody({
               aria-live="polite"
             >
               {check.kind === 'checking' ? (
-                <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                <Spinner className="h-3 w-3 animate-spin" aria-hidden />
               ) : null}
               {result
                 ? translateUi('publishChecksPassing', { passing, total: result.checks.length })

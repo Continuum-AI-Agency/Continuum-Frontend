@@ -15,24 +15,6 @@ import {
   UNTITLED_TEMPLATE_NAME,
 } from '@continuum/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  CalendarClock,
-  CircleDot,
-  History,
-  Layers,
-  Loader2,
-  Play,
-  RectangleHorizontal,
-  RefreshCw,
-  Rocket,
-  Send,
-  TestTube2,
-  Trash2,
-  Type,
-  Variable,
-  Wrench,
-} from 'lucide-react';
 import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DraftWithAiButton } from '@/components/forge/AiVariationsDialog';
@@ -69,6 +51,25 @@ import {
 import { useForgeRun } from '@/components/forge/useForgeRun';
 import { VariableEditor } from '@/components/forge/VariableEditor';
 import { VariantsPanel } from '@/components/forge/VariantsPanel';
+import {
+  ArrowLeft,
+  CalendarClock,
+  CircleDot,
+  type IconComponent,
+  Layers2,
+  Play,
+  RectangleHorizontal,
+  RefreshCw,
+  Rocket,
+  RotateCcwClock,
+  Send,
+  Spinner,
+  TestTubeDiagonal,
+  Trash2,
+  Type,
+  Variable,
+  Wrench,
+} from '@/components/icons';
 import { Pill } from '@/components/kibo-ui/pill';
 import { Panel } from '@/components/shared/Panel';
 import {
@@ -124,6 +125,7 @@ import {
 import { uploadNewAssetVersion } from '@/lib/library/versions';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
 import { apiRendersApi } from '@/StudioCanvas/nodes/api-render/apiRendersApi';
+import { DefaultCarouselTemplateButton } from './DefaultCarouselTemplateButton';
 import {
   InlineRename,
   sourceDisplayName,
@@ -136,7 +138,6 @@ import {
   useLatestRenderFrame,
   wireframeFrames,
 } from './TemplateWireframe';
-import { DefaultCarouselTemplateButton } from './DefaultCarouselTemplateButton';
 import { templateCheckPresentation } from './templateCheckPresentation';
 import { useForgePresentationText } from './useForgePresentationText';
 
@@ -159,7 +160,7 @@ const FORGE_HISTORY = process.env.NEXT_PUBLIC_FORGE_HISTORY === '1';
 function ladderFor(state: string | undefined): Array<{
   action: ForgeLadderAction;
   label: string;
-  Icon: typeof Send;
+  Icon: IconComponent;
   hint: string;
 }> {
   switch (state) {
@@ -168,7 +169,7 @@ function ladderFor(state: string | undefined): Array<{
         {
           action: 'smoke',
           label: 'Test render',
-          Icon: TestTube2,
+          Icon: TestTubeDiagonal,
           hint: 'Renders one watermarked frame to check each variable lands in the right place.',
         },
       ];
@@ -896,7 +897,7 @@ export function TemplateDetail({
         onClick={() => void onAdvance(step.action)}
       >
         {busy === step.action ? (
-          <Loader2 className="size-3 animate-spin" aria-hidden />
+          <Spinner className="size-3 animate-spin" aria-hidden />
         ) : (
           <Icon className="size-3" aria-hidden />
         )}
@@ -1097,7 +1098,7 @@ export function TemplateDetail({
             disabled={fontBusy}
             onClick={() => fontInput.current?.click()}
           >
-            {fontBusy ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}{' '}
+            {fontBusy ? <Spinner className="size-3 animate-spin" aria-hidden /> : null}{' '}
             {translateUi('add_font_files_7ad2d46a')}
           </Button>
         ) : null}
@@ -1118,7 +1119,7 @@ export function TemplateDetail({
             disabled={fontBusy}
             onClick={() => void reviewFontInstall()}
           >
-            {fontBusy ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}{' '}
+            {fontBusy ? <Spinner className="size-3 animate-spin" aria-hidden /> : null}{' '}
             {translateUi('review_font_install_8b99a35e')}
           </Button>
         ) : null}
@@ -1174,7 +1175,7 @@ export function TemplateDetail({
               onClick={onSubmit}
             >
               {busy === 'submit' ? (
-                <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                <Spinner className="size-3.5 animate-spin" aria-hidden />
               ) : (
                 <Send className="size-3.5" aria-hidden />
               )}{' '}
@@ -1417,7 +1418,7 @@ export function TemplateDetail({
       onClick={() => void onFix()}
     >
       {fixing ? (
-        <Loader2 className="size-3 animate-spin" aria-hidden />
+        <Spinner className="size-3 animate-spin" aria-hidden />
       ) : (
         <Wrench className="size-3" aria-hidden />
       )}{' '}
@@ -1707,7 +1708,7 @@ export function TemplateDetail({
                     }
                     onClick={() => void saveTextMoves()}
                   >
-                    {savingText ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}{' '}
+                    {savingText ? <Spinner className="size-3 animate-spin" aria-hidden /> : null}{' '}
                     {translateUi('save_text_layout_1434bf4c')}
                   </Button>
                   <Button
@@ -1956,7 +1957,7 @@ export function TemplateDetail({
                   ruleBefore: true,
                 },
                 {
-                  icon: History,
+                  icon: RotateCcwClock,
                   label: translateUi('last_render_8b8dc7d8'),
                   value: jobs.length ? (
                     <span className="flex items-center gap-2">
@@ -1976,7 +1977,7 @@ export function TemplateDetail({
                   ),
                 },
                 {
-                  icon: Layers,
+                  icon: Layers2,
                   label: translateUi('sets_fbb0f1b4'),
                   numeric: true,
                   value: setCount ?? '—',

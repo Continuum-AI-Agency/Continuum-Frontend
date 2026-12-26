@@ -1,11 +1,11 @@
 'use client';
 
 import type { Skill } from '@continuum/contracts';
-import { ArrowUp, Paperclip, Square } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { ArrowUp, Paperclip, Square } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   InputGroup,
@@ -30,6 +30,8 @@ import { SlashMenu, useSkillSlashOptions, useSlashMenu } from './slash-menu';
 import { SpeechInput } from './speech-input';
 import { ACCEPTED_ATTACHMENT_TYPES, type ChatAttachmentsController } from './useChatAttachments';
 
+/** How long the typed word must stand still before it is searched. */
+const MENTION_SEARCH_WAIT_MS = 300;
 const URL_RE = /https?:\/\/[^\s<>"]+/g;
 const CHIP_ATTR = 'data-mention-chip';
 const CHIP_REF_ATTR = 'data-mention-ref-key';
@@ -598,34 +600,47 @@ export function PromptInput({
     ],
   );
 
+  // The word, not the mention object: a caret move makes a new object for the same word.
+  const mentionQuery = activeMention?.query ?? null;
+  const searchedQueryRef = useRef('');
+
   useEffect(() => {
-    let cancelled = false;
-    if (!mentionProvider || !activeMention) {
+    if (!mentionProvider || mentionQuery === null) {
       setMentionSuggestions([]);
       return;
     }
+    const controller = new AbortController();
+    const { signal } = controller;
 
     const load = async () => {
+      searchedQueryRef.current = mentionQuery;
       const nextSuggestions = mentionParent
         ? mentionProvider.getChildSuggestions
-          ? await mentionProvider.getChildSuggestions(mentionParent, activeMention.query)
+          ? await mentionProvider.getChildSuggestions(mentionParent, mentionQuery, signal)
           : []
-        : await mentionProvider.getSuggestions({ query: activeMention.query });
+        : await mentionProvider.getSuggestions({ query: mentionQuery, signal });
 
-      if (cancelled) return;
+      if (signal.aborted) return;
       setMentionSuggestions(nextSuggestions.slice(0, 12));
       setHighlightedMentionIndex(0);
     };
 
-    void load().catch(() => {
-      if (!cancelled) setMentionSuggestions([]);
-    });
+    const search = () =>
+      void load().catch(() => {
+        if (!signal.aborted) setMentionSuggestions([]);
+      });
+
+    // Only typing waits. Opening the picker, a folder or another platform answers at once.
+    const typing = mentionQuery !== '' && mentionQuery !== searchedQueryRef.current;
+    const timer = typing ? setTimeout(search, MENTION_SEARCH_WAIT_MS) : undefined;
+    if (!typing) search();
 
     return () => {
-      cancelled = true;
+      clearTimeout(timer);
+      controller.abort();
     };
     // mentionPlatform is intentional: KPI/insights re-fetch when the filter chip changes.
-  }, [activeMention, mentionParent, mentionPlatform, mentionProvider]);
+  }, [mentionQuery, mentionParent, mentionPlatform, mentionProvider]);
 
   const refreshActiveMention = useCallback(() => {
     const root = editorRef.current;

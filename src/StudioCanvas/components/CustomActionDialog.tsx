@@ -14,9 +14,9 @@ import {
   customActionRecipeSchema,
 } from '@continuum/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Plus, Sparkles, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
+import { ArrowRight, Plus, Sparkles, X } from '@/components/icons';
 import {
   Accordion,
   AccordionContent,

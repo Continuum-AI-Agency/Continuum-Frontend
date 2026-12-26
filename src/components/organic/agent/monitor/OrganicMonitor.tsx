@@ -1,7 +1,7 @@
 'use client';
 
 import type { OrganicPerformanceSignal } from '@continuum/contracts';
-import { ChevronDown, ExternalLink, Eye, Settings2 } from 'lucide-react';
+import { ChevronDown, SquareArrowOutUpRight, Eye, Settings2 } from '@/components/icons';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -257,7 +257,7 @@ function FindingRow({
               className={buttonVariants({ variant: 'link', size: 'xs', className: 'h-auto px-0' })}
             >
               {t('monitorOpenPost')}
-              <ExternalLink aria-hidden />
+              <SquareArrowOutUpRight aria-hidden />
             </a>
           )}
         </div>

@@ -37,7 +37,6 @@ import {
   splitChatAnswer,
   stripChatActions,
 } from '@continuum/contracts';
-import { ArrowUpRight, RotateCcw, Send, Sparkles, X } from 'lucide-react';
 import { useLocale } from 'next-intl';
 import {
   type FormEvent,
@@ -51,6 +50,7 @@ import {
 } from 'react';
 import { MentionifiedText } from '@/components/chat/mentionified-text';
 import { type ChatScope, isSameChatScope } from '@/components/chat/sessionScope';
+import { ArrowUpRight, RotateCcw, Send, Sparkles, X } from '@/components/icons';
 import { askApi } from '@/components/live/ask/api';
 import { askScopeLines } from '@/components/live/ask/prompt';
 import { Button } from '@/components/ui/button';

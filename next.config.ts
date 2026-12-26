@@ -84,13 +84,16 @@ const nextConfig: NextConfig = {
   // Ours is the canonical hand-written guide; keep the generator out of it.
   agentRules: false,
   experimental: {
+    // Off on Vercel. A restored cache that a large change has made stale hung the compile until
+    // the 45 minute limit, twice; the same commit compiled cold in 60 s, half of a cached beta build.
+    turbopackFileSystemCacheForBuild: !process.env.VERCEL,
     serverActions: {
       bodySizeLimit: '25mb',
     },
     // `experimental.viewTransition` graduated in Next 16.3 — React's
     // <ViewTransition> now works in the App Router with no configuration.
-    // lucide-react is already in Next's built-in optimizePackageImports list.
-    optimizePackageImports: ['@phosphor-icons/react'],
+    // lucide-react is already in Next's built-in optimizePackageImports list; it only backs the
+    // glyphs Rune does not draw yet (src/components/icons/index.ts).
   },
   webpack(config) {
     config.module.rules.push({ test: /\.wgsl$/, loader: '@vgpu/wgsl/loader-webpack' });
@@ -127,17 +130,11 @@ const nextConfig: NextConfig = {
         destination: '/scale/:path*',
         permanent: false,
       },
-      // Integrations now live only inside Settings. The dedicated /integrations
-      // index and the /settings/integrations sub-route are gone; the OAuth
-      // callback at /integrations/callback is intentionally NOT redirected.
+      // Integrations live in Settings. The OAuth callback at /integrations/callback is
+      // intentionally NOT redirected.
       {
         source: '/integrations',
-        destination: '/settings?section=integrations',
-        permanent: false,
-      },
-      {
-        source: '/settings/integrations',
-        destination: '/settings?section=integrations',
+        destination: '/settings/integrations',
         permanent: false,
       },
     ];

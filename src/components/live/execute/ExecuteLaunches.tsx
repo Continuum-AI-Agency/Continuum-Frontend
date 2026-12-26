@@ -6,7 +6,7 @@
 // hides the technical names and approves instead of launching.
 
 import type { Execution, ExecutionCheck } from '@continuum/contracts';
-import { CalendarClock, Check, Hammer, Megaphone, Minus, Rocket, Sprout } from 'lucide-react';
+import { CalendarClock, Check, Hammer, Megaphone, Minus, Rocket, Sprout } from '@/components/icons';
 import { useExecuteCopy, useExecuteLocale } from './copy';
 import { dayTime } from './format';
 import { type Audience, launchChecks, launchesOf, missingChecks } from './model';

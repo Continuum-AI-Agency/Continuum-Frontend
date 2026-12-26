@@ -1,5 +1,5 @@
-import { Loader2Icon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { Spinner as Loader2Icon } from '@/components/icons';
 
 import { cn } from '@/lib/utils';
 

@@ -58,8 +58,8 @@ export interface DashboardSetupSignals {
   brandBook: BrandBookResponse | null;
 }
 
-export const SETTINGS_INTEGRATIONS_HREF = '/settings?section=integrations';
-export const SETTINGS_BRAND_BOOK_HREF = '/settings?section=brand-book';
+export const SETTINGS_INTEGRATIONS_HREF = '/settings/integrations';
+export const SETTINGS_BRAND_BOOK_HREF = '/settings/brand-intelligence';
 export const COMPETITOR_HREF = '/competitor-spy';
 export const ORGANIC_HREF = '/organic';
 

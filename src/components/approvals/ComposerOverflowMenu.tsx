@@ -1,8 +1,8 @@
 'use client';
 
-import { Ban, Copy, FileJson, MoreHorizontal, SkipForward } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
+import { Ban, Copy, Ellipsis, FileBraces, SkipForward } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -45,7 +45,7 @@ export function ComposerOverflowMenu({ action, onReject, onSkip, onViewPayload }
             className="h-7 w-7 text-muted-foreground"
             aria-label={tUi('m_a1e34f9157')}
           >
-            <MoreHorizontal className="h-4 w-4" strokeWidth={1.5} />
+            <Ellipsis className="h-4 w-4" strokeWidth={1.5} />
           </Button>
         }
       />
@@ -62,7 +62,7 @@ export function ComposerOverflowMenu({ action, onReject, onSkip, onViewPayload }
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onViewPayload}>
-          <FileJson className="mr-2 h-4 w-4" strokeWidth={1.5} />
+          <FileBraces className="mr-2 h-4 w-4" strokeWidth={1.5} />
           {tUi('m_f9816af43f')}
           <DropdownMenuShortcut>P</DropdownMenuShortcut>
         </DropdownMenuItem>

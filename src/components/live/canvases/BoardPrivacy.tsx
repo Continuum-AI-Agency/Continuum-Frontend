@@ -12,8 +12,15 @@ import {
   type LiveCanvas,
   liveBoardVisibilityOf,
 } from '@continuum/contracts';
-import { Check, ChevronDown, Lock, LockKeyhole, Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import {
+  Check,
+  ChevronDown,
+  type IconComponent,
+  Lock,
+  LockKeyhole,
+  Users,
+} from '@/components/icons';
 import {
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -174,7 +181,7 @@ export function BoardPrivacyChip({
   );
 }
 
-const PRIVACY_ICON: Record<LiveBoardVisibility, typeof Lock> = { private: Lock, account: Users };
+const PRIVACY_ICON: Record<LiveBoardVisibility, IconComponent> = { private: Lock, account: Users };
 
 function NowPrivacyChip({ className }: { className?: string }) {
   const t = useTranslations('dashboard');

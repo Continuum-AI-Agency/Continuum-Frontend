@@ -1,9 +1,9 @@
 'use client';
 
 import { type MediaAsset, STUDIO_NODE_REGISTRY, type StudioNodeType } from '@continuum/contracts';
-import { Box, Workflow } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Box, Workflow } from '@/components/icons';
 import { AssetStill } from '@/components/media/AssetStill';
 import { Button } from '@/components/ui/button';
 import {

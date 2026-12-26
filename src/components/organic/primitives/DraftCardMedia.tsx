@@ -1,10 +1,10 @@
 'use client';
 
 import { resolveOrganicImageUrl } from '@continuum/contracts';
-import { ImageOff, Play } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
+import { ImageOff, Play } from '@/components/icons';
 import { VideoStill } from '@/components/media/VideoStill';
 import {
   clearDraftMediaMissing,

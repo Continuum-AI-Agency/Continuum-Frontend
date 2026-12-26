@@ -10,7 +10,16 @@ import {
   type Node as ReactFlowNode,
   useNodeConnections,
 } from '@xyflow/react';
+import { useLocale as useDropLocale, useTranslations as useUiTranslations } from 'next-intl';
+import type React from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
 import {
+  ImageMarkupDialog,
+  type ImageMarkupSaveResult,
+} from '@/components/ai-studio/markup/ImageMarkupDialog';
+import {
+  ArrowUpFromLine,
   Copy,
   Crop,
   Expand,
@@ -20,17 +29,8 @@ import {
   SquarePen,
   Trash2,
   Unlink,
-  Upload,
   X,
-} from 'lucide-react';
-import { useLocale as useDropLocale, useTranslations as useUiTranslations } from 'next-intl';
-import type React from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Node as CanvasNode, NodeContent } from '@/components/ai-elements/node';
-import {
-  ImageMarkupDialog,
-  type ImageMarkupSaveResult,
-} from '@/components/ai-studio/markup/ImageMarkupDialog';
+} from '@/components/icons';
 import {
   QuickReformatMenu,
   useQuickReformat,
@@ -614,7 +614,7 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
                           : translateUi('upload_image_ffe4df6c')
                       }
                     >
-                      <Upload className="h-3 w-3" />
+                      <ArrowUpFromLine className="h-3 w-3" />
                     </Button>
                     <NodeDownloadButton
                       nodeType="image"

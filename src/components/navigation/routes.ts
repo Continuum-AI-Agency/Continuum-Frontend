@@ -11,9 +11,9 @@ import {
   Frame,
   Gauge,
   Hammer,
-  Home,
+  House,
+  type IconComponent,
   Images,
-  type LucideIcon,
   MessageSquare,
   Plug,
   Radio,
@@ -22,12 +22,12 @@ import {
   Sprout,
   TrendingUp,
   Workflow,
-} from 'lucide-react';
+} from '@/components/icons';
 
 export type AppNavigationItem = {
   label: string;
   href: string;
-  icon: LucideIcon;
+  icon: IconComponent;
   quickTabs?: boolean;
   accentColor?: string;
   badge?: {
@@ -38,7 +38,7 @@ export type AppNavigationItem = {
   items?: {
     label: string;
     href: string;
-    icon: LucideIcon;
+    icon: IconComponent;
   }[];
   adminOnly?: boolean;
   // Greyed-out, non-interactive nav entry (e.g. not yet available).
@@ -114,7 +114,7 @@ const SCALE_ITEMS: AppNavigationItem[] = [
  *  every page that does not portal into it. */
 export const APP_HEADER_MODULE_SLOT_ID = 'app-header-module-slot';
 
-const HOME: AppNavigationItem = { label: 'Home', href: '/dashboard', icon: Home };
+const HOME: AppNavigationItem = { label: 'Home', href: '/dashboard', icon: House };
 // One Jaina for paid and organic (owner, 2026-12-20): her own page, opened by either plan. It
 // sits outside the product sections because it belongs to both.
 const JAINA: AppNavigationItem = {
@@ -312,7 +312,7 @@ export function isRouteActive(
 export type CommandSuggestion = {
   label: string;
   href: string;
-  icon: LucideIcon;
+  icon: IconComponent;
 };
 
 // Static route -> suggestions map keyed by top-level route. Intentionally
@@ -321,8 +321,8 @@ export type CommandSuggestion = {
 // keep this map static and add routes as new surfaces ship.
 const CONTEXTUAL_SUGGESTIONS: Record<string, CommandSuggestion[]> = {
   '/dashboard': [
-    { label: 'Generate Brand Book', href: '/settings?section=brand-book', icon: BookOpen },
-    { label: 'Connect Meta', href: '/settings?section=integrations', icon: Plug },
+    { label: 'Generate Brand Book', href: '/settings/brand-intelligence', icon: BookOpen },
+    { label: 'Connect Meta', href: '/settings/integrations', icon: Plug },
     { label: 'Create reel plan', href: '/organic?tab=planner', icon: CalendarDays },
     { label: 'Analyze ROAS drop', href: '/scale?tab=dashboard', icon: Activity },
   ],
@@ -349,9 +349,9 @@ const CONTEXTUAL_SUGGESTIONS: Record<string, CommandSuggestion[]> = {
     { label: 'Open content Calendar', href: '/organic?tab=planner', icon: CalendarDays },
   ],
   '/settings': [
-    { label: 'Generate Brand Book', href: '/settings?section=brand-book', icon: BookOpen },
-    { label: 'Connect Meta', href: '/settings?section=integrations', icon: Plug },
-    { label: 'Manage knowledge base', href: '/settings?section=knowledge', icon: BookOpen },
+    { label: 'Generate Brand Book', href: '/settings/brand-intelligence', icon: BookOpen },
+    { label: 'Connect Meta', href: '/settings/integrations', icon: Plug },
+    { label: 'Manage knowledge base', href: '/settings/knowledge', icon: BookOpen },
   ],
   '/competitor-spy': [
     { label: 'Analyze ROAS drop', href: '/scale?tab=dashboard', icon: Activity },

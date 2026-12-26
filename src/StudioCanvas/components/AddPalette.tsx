@@ -30,8 +30,13 @@ import {
   type UnfurlMediaItem,
   type UnsplashPhoto,
 } from '@continuum/contracts';
+import { useTranslations as useUiTranslations } from 'next-intl';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { elementCategoryLabel } from '@/components/ai-studio/elements/elementPresentation';
+import { StudioMediaLibraryPanel } from '@/components/creative-assets/StudioMediaLibraryPanel';
 import {
   Aperture,
+  ArrowDownToLine,
   AtSign,
   Blocks,
   Braces,
@@ -39,16 +44,15 @@ import {
   Camera,
   ChartGantt,
   Clapperboard,
-  Download,
   FastForward,
   FileImage,
+  FilePlay,
   FileText,
-  FileVideo,
   Film,
   FolderOpen,
   Gem,
   Image,
-  Layers,
+  Layers2 as Layers,
   Layers2,
   ListVideo,
   Megaphone,
@@ -63,13 +67,9 @@ import {
   Type,
   Video,
   Volume2,
-  Wand2,
+  WandSparkles,
   Workflow,
-} from 'lucide-react';
-import { useTranslations as useUiTranslations } from 'next-intl';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { elementCategoryLabel } from '@/components/ai-studio/elements/elementPresentation';
-import { StudioMediaLibraryPanel } from '@/components/creative-assets/StudioMediaLibraryPanel';
+} from '@/components/icons';
 import type { IconComponent } from '@/components/shared/icons';
 import {
   Command,
@@ -106,7 +106,7 @@ const NODE_TYPE_ICONS: Record<StudioCanvasNodeType, IconComponent> = {
   videoGen: Video,
   veoDirector: Video,
   veoFast: Video,
-  omniGen: Wand2,
+  omniGen: WandSparkles,
   lipSync: Volume2,
   extendVideo: FastForward,
   hyperframesAgent: Film,
@@ -122,12 +122,12 @@ const NODE_TYPE_ICONS: Record<StudioCanvasNodeType, IconComponent> = {
   image: FileImage,
   audio: Volume2,
   document: FileText,
-  video: FileVideo,
+  video: FilePlay,
   videoDecode: Clapperboard,
   frameExtract: Camera,
-  action: Wand2,
+  action: WandSparkles,
   router: Share2,
-  export: Download,
+  export: ArrowDownToLine,
   batch: Table,
   element: Layers,
   designRef: Gem,

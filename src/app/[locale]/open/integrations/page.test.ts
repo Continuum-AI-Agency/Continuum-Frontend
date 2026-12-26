@@ -42,7 +42,7 @@ describe('/open/integrations', () => {
   });
 
   it('switches to the brand, then lands on the connections settings', async () => {
-    await expect(open(BRAND)).rejects.toThrow(new Redirect('/settings?section=connections'));
+    await expect(open(BRAND)).rejects.toThrow(new Redirect('/settings/connections'));
     expect(setActiveBrandPreference).toHaveBeenCalledWith(BRAND);
   });
 

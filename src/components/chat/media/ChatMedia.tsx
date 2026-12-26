@@ -1,9 +1,9 @@
 'use client';
 
-import { ExternalLink, File, Play } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { File, Play, SquareArrowOutUpRight } from '@/components/icons';
 import { MediaLightbox } from '@/components/organic/primitives/MediaLightbox';
 import {
   Carousel,
@@ -296,7 +296,7 @@ export function MediaPreviewCard({
               className="inline-flex items-center gap-1 text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
             >
               {tUi('m_5eaf58bc5a')}
-              <ExternalLink className="size-3" aria-hidden="true" />
+              <SquareArrowOutUpRight className="size-3" aria-hidden="true" />
             </a>
           ) : null}
         </div>
@@ -458,7 +458,7 @@ export function ChatMediaViewer({
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 rounded-sm text-sm text-primary hover:underline focus-visible:outline-2"
           >
-            <ExternalLink aria-hidden className="size-3.5" />
+            <SquareArrowOutUpRight aria-hidden className="size-3.5" />
             {t('m_5eaf58bc5a')}
           </a>
         ) : null
@@ -551,7 +551,7 @@ export const ChatMediaGrid = memo(function ChatMediaGrid({
                   aria-label={tUi('m_6447282c66', { v0: label })}
                   className="absolute right-1 top-1 rounded-md bg-popover/95 p-1.5 text-popover-foreground shadow-xs focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                  <ExternalLink className="size-3" aria-hidden />
+                  <SquareArrowOutUpRight className="size-3" aria-hidden />
                 </a>
               ) : null}
             </figure>

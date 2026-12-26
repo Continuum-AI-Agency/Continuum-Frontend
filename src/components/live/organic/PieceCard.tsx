@@ -8,8 +8,8 @@
 import type { LiveModule } from '@continuum/contracts';
 import { useDraggable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, ImageOff, MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
+import { Ellipsis, GripVertical, ImageOff } from '@/components/icons';
 import { ActionButton, ToneBadge, ToneDot } from '@/components/live/archetypes/primitives';
 import { SelectableMark } from '@/components/live/ask/Selectable';
 import { Badge } from '@/components/ui/badge';
@@ -189,7 +189,7 @@ export function PieceCard({
                   />
                 }
               >
-                <MoreHorizontal aria-hidden="true" />
+                <Ellipsis aria-hidden="true" />
                 {copy.moveTo}
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">

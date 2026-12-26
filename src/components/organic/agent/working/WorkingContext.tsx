@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, Crop, Lock, LockOpen, Pin, X } from 'lucide-react';
+import { ChevronDown, Crop, Lock, LockOpen, Pin, X } from '@/components/icons';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';

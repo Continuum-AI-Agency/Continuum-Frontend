@@ -63,7 +63,7 @@ const EMAILS = {
   grandfathered: `gates-grandfathered-${RUN_ID}@continuum.test`,
 };
 const FORGE_TIER_TOAST = 'Forge is available on Tier 3. Please contact an Administrator.';
-const BILLING_NEED_PAID_MEDIA = /\/settings\?section=billing&need=paid_media&from=%2F[\w%-]+$/;
+const BILLING_NEED_PAID_MEDIA = /\/settings\/billing\?need=paid_media&from=%2F[\w%-]+$/;
 const API_URL = process.env.BILLING_GATES_API_URL ?? 'http://localhost:4000';
 const REFUSAL_ROOM_ID = crypto.randomUUID();
 const REFUSAL_NODE_ID = 'refusal-image';
@@ -533,7 +533,7 @@ test.describe('billing:gates:fe:bench', () => {
       });
 
       await step('(e) Settings → Billing sells it credit packs (no plan needed)', async () => {
-        await page.goto('/settings?section=billing#credits');
+        await page.goto('/settings/billing#credits');
         const credits = page.locator('#credits');
         await expect(credits.getByRole('button', { name: 'Buy credits' })).toBeVisible({
           timeout: 120_000,

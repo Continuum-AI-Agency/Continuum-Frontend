@@ -5,8 +5,8 @@
 // the port's type colour (the same --edge-* hue its wire carries) and the name, nothing more.
 
 import { getStudioPortMetadata, readPipelinePortMarks } from '@continuum/contracts';
-import { ArrowRight } from 'lucide-react';
 import { useMemo } from 'react';
+import { ArrowRight } from '@/components/icons';
 
 export function PipelinePortBadge({
   label,

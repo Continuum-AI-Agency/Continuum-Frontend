@@ -1,4 +1,4 @@
-import { BarChart3, Sparkles } from 'lucide-react';
+import { ChartColumn, Sparkles } from '@/components/icons';
 import type { PlatformKey } from '@/components/onboarding/platforms';
 import {
   AmazonIcon,
@@ -45,7 +45,7 @@ export const PLATFORM_ICONS: Record<PlatformKey | 'tiktokAds' | 'linkedinAds', I
   linkedin: LinkedInIcon,
   googleAds: GoogleAdsIcon,
   amazonAds: AmazonIcon,
-  dv360: BarChart3,
+  dv360: ChartColumn,
   googleAnalytics: GoogleIcon,
   threads: ThreadsIcon,
   // A lucide glyph rather than a brand mark, the same compromise dv360 makes above:

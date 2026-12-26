@@ -76,7 +76,9 @@ mock.module('./platforms/useAccountPlatformMetrics', () => ({
   ...realMetrics,
   useAccountPlatformMetrics: () => metricsState,
 }));
-const { MARCA_UNO_MP1, META_ONLY } = await import('./platforms/__fixtures__/accountPlatformMetrics');
+const { MARCA_UNO_MP1, META_ONLY } = await import(
+  './platforms/__fixtures__/accountPlatformMetrics'
+);
 
 // Each portfolio's member platforms, read as the detail's By platform reads them. The RPC is
 // not deployed yet, so every portfolio starts 'unavailable' and keeps the managed platform.
@@ -1088,7 +1090,7 @@ describe('OptimizerOverview — the platform tabs', () => {
     const { getByTestId, queryByTestId } = mount();
     const connect = getByTestId('platform-connect-google_ads');
     expect(connect.textContent).toBe('Connect Google Ads');
-    expect(connect.getAttribute('href')).toBe('/settings?section=integrations');
+    expect(connect.getAttribute('href')).toBe('/settings/integrations');
     expect(getByTestId('google-empty-no-connection').textContent).toContain(
       "Google Ads isn't connected.",
     );
@@ -1100,7 +1102,7 @@ describe('OptimizerOverview — the platform tabs', () => {
     const { getByTestId } = mount();
     const connect = getByTestId('platform-connect-tiktok_ads');
     expect(connect.textContent).toBe('Connect TikTok Ads');
-    expect(connect.getAttribute('href')).toBe('/settings?section=integrations');
+    expect(connect.getAttribute('href')).toBe('/settings/integrations');
     expect(getByTestId('tiktok-empty').textContent).toContain("TikTok Ads isn't connected yet");
   });
 

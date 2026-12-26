@@ -1,8 +1,8 @@
 'use client';
 
-import { CheckIcon, ChevronsUpDownIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
+import { Check, ChevronsUpDown } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -50,7 +50,7 @@ export function TimezoneCombobox({ value, onChange, disabled = false }: Timezone
             <span className="truncate">
               {value ? timezoneLabel(value, locale) : uiText('pick_a_timezone_4c5e74c')}
             </span>
-            <ChevronsUpDownIcon className="ml-2 size-4 shrink-0 opacity-50" />
+            <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
           </Button>
         }
       />
@@ -70,7 +70,7 @@ export function TimezoneCombobox({ value, onChange, disabled = false }: Timezone
                     setOpen(false);
                   }}
                 >
-                  <CheckIcon
+                  <Check
                     className={cn(
                       'mr-2 size-4',
                       timezone.id === selected ? 'opacity-100' : 'opacity-0',

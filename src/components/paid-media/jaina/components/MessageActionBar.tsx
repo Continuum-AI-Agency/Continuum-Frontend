@@ -1,8 +1,8 @@
 'use client';
 
-import { ClipboardCheckIcon, ClipboardIcon, RefreshCwIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
+import { ClipboardCheck, Clipboard as ClipboardIcon, RefreshCw } from '@/components/icons';
 
 type MessageActionBarProps = {
   content: string;
@@ -32,7 +32,7 @@ export function MessageActionBar({ content, onRegenerate }: MessageActionBarProp
         className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
       >
         {copied ? (
-          <ClipboardCheckIcon className="size-3.5 text-emerald-500" />
+          <ClipboardCheck className="size-3.5 text-emerald-500" />
         ) : (
           <ClipboardIcon className="size-3.5" />
         )}
@@ -45,7 +45,7 @@ export function MessageActionBar({ content, onRegenerate }: MessageActionBarProp
           onClick={onRegenerate}
           className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
         >
-          <RefreshCwIcon className="size-3.5" />
+          <RefreshCw className="size-3.5" />
           <span>{uiText('regenerate_1651031')}</span>
         </button>
       ) : null}

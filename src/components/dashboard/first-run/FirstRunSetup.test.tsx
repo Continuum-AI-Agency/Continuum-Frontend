@@ -67,8 +67,8 @@ describe('FirstRunSetup checklist', () => {
   it('points Connect and Assign at the integrations setup surface', () => {
     const { container } = render(<FirstRunSetup setup={emptySetup} brandBookRefreshedAt={null} />);
 
-    expect(href(container, 'setup-step-cta-connect')).toBe('/settings?section=integrations');
-    expect(href(container, 'setup-step-cta-assign')).toBe('/settings?section=integrations');
+    expect(href(container, 'setup-step-cta-connect')).toBe('/settings/integrations');
+    expect(href(container, 'setup-step-cta-assign')).toBe('/settings/integrations');
     expect(href(container, 'setup-step-cta-competitors')).toBe('/competitor-spy');
     expect(href(container, 'setup-step-cta-first_plan')).toBe('/organic');
   });
@@ -119,7 +119,7 @@ describe('FirstRunSetup Brand Book milestone', () => {
 
     const milestone = container.querySelector('[data-testid="brand-book-milestone"]');
     expect(milestone?.textContent).toContain('Generate your Brand Book');
-    expect(href(container, 'brand-book-milestone-generate')).toBe('/settings?section=brand-book');
+    expect(href(container, 'brand-book-milestone-generate')).toBe('/settings/brand-intelligence');
   });
 
   it('surfaces the ready state with a readiness score and a view link', () => {
@@ -130,7 +130,7 @@ describe('FirstRunSetup Brand Book milestone', () => {
     const milestone = container.querySelector('[data-testid="brand-book-milestone"]');
     expect(milestone?.textContent).toContain('Brand Book ready');
     expect(milestone?.textContent).toContain('80');
-    expect(href(container, 'brand-book-milestone-view')).toBe('/settings?section=brand-book');
+    expect(href(container, 'brand-book-milestone-view')).toBe('/settings/brand-intelligence');
   });
 
   it('says a readiness that was never scored is not scored yet, never a red 0', () => {

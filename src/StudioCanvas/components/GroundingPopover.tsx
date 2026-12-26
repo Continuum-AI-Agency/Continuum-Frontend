@@ -23,13 +23,13 @@
 
 import type { BrandBookPieceKind, BrandDirectionPiece, DesignSection } from '@continuum/contracts';
 import { isShortcutSkill } from '@continuum/contracts';
-import { Check, Wand2 } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import React from 'react';
 import {
   BrandBookPiecePreview,
   SkillConfigPreview,
 } from '@/components/brand/GenerationConfigPreview';
+import { Check, WandSparkles } from '@/components/icons';
 import {
   Accordion,
   AccordionContent,
@@ -423,7 +423,7 @@ export function GroundingMenuSections(props: GroundingEditorProps) {
               {model.bookRows ? (
                 model.bookRows.map((row) => <GroundingCheckboxRow key={row.key} row={row} />)
               ) : (
-                <DropdownMenuItem render={<Link href="/settings?section=brand" />}>
+                <DropdownMenuItem render={<Link href="/settings/brand-intelligence" />}>
                   {' '}
                   {translateUi('no_brand_book_yet_finish_it_in_sett_4502a9bc')}
                 </DropdownMenuItem>
@@ -473,8 +473,8 @@ export function GroundingMenuSections(props: GroundingEditorProps) {
           />
           <DropdownMenuSubContent className={SUB_CONTENT_CLASS}>
             <DropdownMenuGroup>
-              <DropdownMenuItem render={<Link href="/settings?section=skills" />}>
-                <Wand2 /> {translateUi('manage_skills_f3600715')}
+              <DropdownMenuItem render={<Link href="/settings/skills" />}>
+                <WandSparkles /> {translateUi('manage_skills_f3600715')}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               {model.skillsLoading ? (
@@ -627,10 +627,10 @@ function SkillRows({
       <div className="mt-1 flex items-center justify-between gap-2 px-1.5">
         <span className="text-[0.65rem] text-muted-foreground">{shortcutHint}</span>
         <Link
-          href="/settings?section=skills"
+          href="/settings/skills"
           className="inline-flex shrink-0 items-center gap-1 text-[0.65rem] text-muted-foreground no-underline! transition-colors hover:text-foreground"
         >
-          <Wand2 className="h-3 w-3" /> {translateUi('manage_5a234448')}
+          <WandSparkles className="h-3 w-3" /> {translateUi('manage_5a234448')}
         </Link>
       </div>
     </>
@@ -675,7 +675,7 @@ export function GroundingPopover(props: GroundingEditorProps) {
                 <p className="px-1.5 py-1 text-xs text-muted-foreground">
                   {translateUi('no_brand_book_yet_edee2223')}{' '}
                   <Link
-                    href="/settings?section=brand"
+                    href="/settings/brand-intelligence"
                     className="underline underline-offset-2 transition-colors hover:text-foreground"
                   >
                     {' '}

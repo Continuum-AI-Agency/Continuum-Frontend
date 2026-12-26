@@ -32,6 +32,7 @@ type EmbedFunctionResponse = { embedding?: unknown };
 export async function embedSearchQuery(
   supabase: SupabaseClient,
   query: string,
+  signal?: AbortSignal,
 ): Promise<number[] | null> {
   const text = query.trim();
   if (!text) return null;
@@ -41,7 +42,10 @@ export async function embedSearchQuery(
       body: { query: text },
       // The user-scoped client already carries the caller's JWT; the edge fn
       // rejects anonymous callers so it cannot be used as a free oracle.
+      timeout: EMBED_TIMEOUT_MS,
+      signal,
     });
+    if (signal?.aborted) return null;
 
     if (error) {
       warnOnce('embed-search-query invoke failed', error.message);
@@ -67,5 +71,3 @@ export async function embedSearchQuery(
     return null;
   }
 }
-
-export { EMBED_TIMEOUT_MS };

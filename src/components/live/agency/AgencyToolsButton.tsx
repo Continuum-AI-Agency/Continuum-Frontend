@@ -7,8 +7,8 @@
 // portfolio switches the active brand and opens its dashboard (Live for a beta brand, the classic
 // Home otherwise); a canvas a view built opens on the page behind the sheet.
 
-import { BriefcaseBusiness } from 'lucide-react';
 import { useState } from 'react';
+import { BriefcaseBusiness } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,

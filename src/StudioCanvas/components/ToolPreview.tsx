@@ -7,15 +7,15 @@ import {
   studioNodeDefinition,
 } from '@continuum/contracts';
 import { useCommandState } from 'cmdk';
-import { ArrowRight, Film, ImageIcon, Type, Volume2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, type RefObject, useEffect, useState } from 'react';
+import { ArrowRight, Film, Image, Type, Volume2 } from '@/components/icons';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { useStudioMetadata } from '../hooks/useStudioMetadata';
 import type { AddNodeRow } from './addNodeCatalog';
 
 const channels = {
-  image: [ImageIcon, 'image_1aa4cb0b'],
+  image: [Image, 'image_1aa4cb0b'],
   video: [Film, 'video_d534be82'],
   text: [Type, 'text_71988c4d'],
   audio: [Volume2, 'audio_bc1b8890'],

@@ -1,8 +1,11 @@
 'use client';
 
 import { useDroppable } from '@dnd-kit/core';
+import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+import { useLocale, useTranslations } from 'next-intl';
+import * as React from 'react';
 import {
-  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -10,12 +13,9 @@ import {
   Pencil,
   Plus,
   Trash2,
+  TriangleAlert,
   Zap,
-} from 'lucide-react';
-import Image from 'next/image';
-import { useRouter } from 'next/navigation';
-import { useLocale, useTranslations } from 'next-intl';
-import * as React from 'react';
+} from '@/components/icons';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -242,7 +242,7 @@ const DraftChip = React.memo(function DraftChip({
                       />
                     )}
                     {saveFailed ? (
-                      <AlertTriangle className="size-3 shrink-0 text-destructive" aria-hidden />
+                      <TriangleAlert className="size-3 shrink-0 text-destructive" aria-hidden />
                     ) : (
                       <StatusDot status={draft.status} />
                     )}

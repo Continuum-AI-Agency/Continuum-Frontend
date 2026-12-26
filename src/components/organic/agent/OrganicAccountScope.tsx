@@ -8,9 +8,9 @@
 
 import { Radio as RadioPrimitive } from '@base-ui/react/radio';
 import { PUBLISH_PLATFORM_LABELS, type PublishPlatform } from '@continuum/contracts';
-import { AlertTriangle, ChevronDown, ScanSearch } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
+import { ChevronDown, ScanSearch, TriangleAlert } from '@/components/icons';
 import type {
   DestinationIssue,
   OrganicAccountScope,
@@ -182,7 +182,7 @@ function DestinationControl({
               </span>
             )}
             {issue ? (
-              <AlertTriangle className="size-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+              <TriangleAlert className="size-3.5 shrink-0 text-amber-600" aria-hidden="true" />
             ) : null}
             <ChevronDown className="size-3 shrink-0 opacity-60" aria-hidden="true" />
           </Button>

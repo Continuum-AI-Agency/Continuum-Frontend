@@ -7,8 +7,8 @@
 // refuse when the figure moved. The piece arrives as a draft: publishing is the inbox's job.
 
 import type { LiveModule, RemakeModule } from '@continuum/contracts';
-import { FileClock, LoaderCircle, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { FileClock, ShieldCheck, Spinner, TriangleAlert } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -312,10 +312,7 @@ export function RemakeDialog({
     body = (
       <div className="grid gap-2 py-4" data-testid="remake-reading" role="status">
         <p className="flex items-center gap-2 text-sm font-medium">
-          <LoaderCircle
-            aria-hidden="true"
-            className="size-4 animate-spin motion-reduce:animate-none"
-          />
+          <Spinner aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />
           {copy.reading}
         </p>
         <p className="text-sm text-muted-foreground">{copy.readingHint}</p>

@@ -133,12 +133,12 @@ describe('a locked board', () => {
     const glyph = await screen.findByTestId('live-tab-frozen');
     expect(glyph.getAttribute('aria-label')).toBe(dashboard.live_canvases_locked);
     expect(dashboard.live_canvases_locked).toBe('Locked');
-    expect(glyph.classList.contains('lucide-lock')).toBe(true);
+    expect(glyph.classList.contains('icon-lock')).toBe(true);
     await openRowMenu();
     const unlock = await screen.findByRole('menuitem', { name: dashboard.live_canvases_unlock });
     expect(unlock.textContent).toBe('Unlock');
-    expect(unlock.querySelector('svg.lucide-lock-open')).toBeTruthy();
-    expect(unlock.querySelector('svg.lucide-snowflake, svg.lucide-sun')).toBeNull();
+    expect(unlock.querySelector('svg.icon-lock-open')).toBeTruthy();
+    expect(unlock.querySelector('svg.lucide-snowflake, svg.icon-sun')).toBeNull();
   });
 
   it('an unlocked board wears no lock and offers Lock with one', async () => {
@@ -153,7 +153,7 @@ describe('a locked board', () => {
     await openRowMenu();
     const lock = await screen.findByRole('menuitem', { name: dashboard.live_canvases_lock });
     expect(lock.textContent).toBe('Lock');
-    expect(lock.querySelector('svg.lucide-lock')).toBeTruthy();
+    expect(lock.querySelector('svg.icon-lock')).toBeTruthy();
     expect(lock.querySelector('svg.lucide-snowflake')).toBeNull();
   });
 
@@ -164,7 +164,7 @@ describe('a locked board', () => {
       </Providers>,
     );
     const glyph = screen.getByTestId('live-canvas-freeze-glyph');
-    expect(glyph.classList.contains('lucide-lock')).toBe(true);
+    expect(glyph.classList.contains('icon-lock')).toBe(true);
     expect(glyph.parentElement?.textContent).toBe(dashboard.live_canvases_lock_on_save);
   });
 });

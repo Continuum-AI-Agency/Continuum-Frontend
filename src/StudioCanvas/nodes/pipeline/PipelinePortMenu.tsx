@@ -1,8 +1,8 @@
 'use client';
 
 import { declaredPipelinePorts, readPipelinePortMarks } from '@continuum/contracts';
-import { Waypoints } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
+import { Waypoints } from '@/components/icons';
 import {
   ContextMenuItem,
   ContextMenuSeparator,

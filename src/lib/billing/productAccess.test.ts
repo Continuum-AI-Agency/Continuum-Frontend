@@ -72,12 +72,12 @@ describe('decideProductGate — billing live (the product matrix)', () => {
     expect(decide(live(['organic_agent', 'studio']))).toEqual({
       'ai-studio': { kind: 'allow' },
       organic: { kind: 'allow' },
-      scale: { kind: 'billing', href: '/settings?section=billing&need=paid_media&from=%2Fscale' },
+      scale: { kind: 'billing', href: '/settings/billing?need=paid_media&from=%2Fscale' },
       approvals: {
         kind: 'billing',
-        href: '/settings?section=billing&need=paid_media&from=%2Fscale%2Fapprovals',
+        href: '/settings/billing?need=paid_media&from=%2Fscale%2Fapprovals',
       },
-      forge: { kind: 'billing', href: '/settings?section=billing&need=paid_media&from=%2Fforge' },
+      forge: { kind: 'billing', href: '/settings/billing?need=paid_media&from=%2Fforge' },
     });
   });
 
@@ -85,11 +85,11 @@ describe('decideProductGate — billing live (the product matrix)', () => {
     expect(decide(live(['paid_media']))).toEqual({
       'ai-studio': {
         kind: 'billing',
-        href: '/settings?section=billing&need=studio&from=%2Fai-studio',
+        href: '/settings/billing?need=studio&from=%2Fai-studio',
       },
       organic: {
         kind: 'billing',
-        href: '/settings?section=billing&need=organic_agent&from=%2Forganic',
+        href: '/settings/billing?need=organic_agent&from=%2Forganic',
       },
       scale: { kind: 'allow' },
       approvals: { kind: 'allow' },
@@ -107,7 +107,7 @@ describe('decideProductGate — Campaign Canvas (PP-DT-C-campaign-canvas-skips-p
   test('needs Performance Plus like every /scale page, and offers the way back to the Canvas', () => {
     expect(decideProductGate('campaign-canvas' as GatedSurface, live(['organic_agent']))).toEqual({
       kind: 'billing',
-      href: '/settings?section=billing&need=paid_media&from=%2Fscale%2Fcampaign-canvas',
+      href: '/settings/billing?need=paid_media&from=%2Fscale%2Fcampaign-canvas',
     });
     expect(decideProductGate('campaign-canvas' as GatedSurface, live(['paid_media']))).toEqual({
       kind: 'allow',
@@ -154,7 +154,7 @@ describe('decideProductGate — billing live, grandfathered brands keep Forge at
     });
     expect(decideProductGate('forge', access)).toEqual({
       kind: 'billing',
-      href: '/settings?section=billing&need=paid_media&from=%2Fforge',
+      href: '/settings/billing?need=paid_media&from=%2Fforge',
     });
   });
 
@@ -235,7 +235,7 @@ describe('decideProductGate — Jaina opens with either plan (owner, 2026-12-20)
   test('a brand with neither plan is offered Performance Plus, with the way back to Jaina', () => {
     expect(decideProductGate('jaina', live(['studio', 'trends']))).toEqual({
       kind: 'billing',
-      href: '/settings?section=billing&need=paid_media&from=%2Fjaina',
+      href: '/settings/billing?need=paid_media&from=%2Fjaina',
     });
   });
 
@@ -312,18 +312,18 @@ describe('the way back from Billing (?from=)', () => {
     for (const unsafe of ['//evil.com', '/\\evil.com', 'https://evil.com', '', null, undefined]) {
       expect(safeReturnPath(unsafe)).toBeNull();
     }
-    expect(safeReturnPath('/settings?section=billing')).toBeNull();
+    expect(safeReturnPath('/settings/billing')).toBeNull();
     expect(safeReturnPath('/settingsx')).toBe('/settingsx');
   });
 
   test('hrefs carry it encoded, and drop an unsafe one', () => {
     expect(creditsHref('/studio?room=1')).toBe(
-      '/settings?section=billing&from=%2Fstudio%3Froom%3D1#credits',
+      '/settings/billing?from=%2Fstudio%3Froom%3D1#credits',
     );
-    expect(creditsHref('//evil.com')).toBe('/settings?section=billing#credits');
-    expect(billingHref()).toBe('/settings?section=billing');
+    expect(creditsHref('//evil.com')).toBe('/settings/billing#credits');
+    expect(billingHref()).toBe('/settings/billing');
     expect(billingHref('studio', '/ai-studio')).toBe(
-      '/settings?section=billing&need=studio&from=%2Fai-studio',
+      '/settings/billing?need=studio&from=%2Fai-studio',
     );
   });
 });

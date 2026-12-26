@@ -4,8 +4,8 @@
 // negative one. Pressing it opens the live-listening feed in a sheet. When Live is not enabled for
 // the brand the feed's read answers 403 and the button draws no dot.
 
-import { EarIcon } from 'lucide-react';
 import { useState } from 'react';
+import { Ear } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -37,7 +37,7 @@ export function ListeningSheet({
       >
         <SheetHeader className="border-b border-border/60">
           <SheetTitle className="flex items-center gap-2">
-            <EarIcon className="size-4" />
+            <Ear className="size-4" />
             {copy.title}
           </SheetTitle>
           <SheetDescription>{copy.description}</SheetDescription>
@@ -68,7 +68,7 @@ export function ListeningButton({ brandId }: { brandId: string }) {
         variant="outline"
       >
         <span className="relative inline-flex">
-          <EarIcon className="size-4" />
+          <Ear className="size-4" />
           {negative > 0 ? (
             <span
               aria-hidden="true"
