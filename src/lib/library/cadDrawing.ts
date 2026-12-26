@@ -5,6 +5,7 @@ import type { CadDrawing, CadField, CadLayout, CadTemplateView } from '@continuu
 
 /** The AutoCAD whose file format a release code names. */
 const AUTOCAD_RELEASES: Record<string, string> = {
+  AC1006: 'R10',
   AC1009: 'R12',
   AC1012: 'R13',
   AC1014: 'R14',
