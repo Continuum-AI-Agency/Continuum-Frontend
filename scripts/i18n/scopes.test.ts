@@ -111,6 +111,33 @@ describe('source-derived client catalog boundaries', () => {
       studio: ['editor', 'save'],
     });
   });
+  it('names the layout whose messages are already on the page, never another route', () => {
+    const root = fixture();
+    const provider =
+      "import {FeatureMessages} from '@/i18n/FeatureMessages'; export default function P({children}) {return <FeatureMessages>{children}</FeatureMessages>}";
+    for (const file of [
+      '(app)/layout.tsx',
+      '(app)/reports/layout.tsx',
+      '(app)/plain/deep/layout.tsx',
+      'not-found.tsx',
+    ]) {
+      const target = path.join(root, 'src/app/[locale]', file);
+      mkdirSync(path.dirname(target), { recursive: true });
+      writeFileSync(target, provider);
+    }
+    // Between a provider and the one above it, a layout that sends nothing is passed over.
+    writeFileSync(
+      path.join(root, 'src/app/[locale]/(app)/plain/layout.tsx'),
+      'export default function Plain({children}) {return children}',
+    );
+    expect(buildMessageScopes(root).parents).toEqual({
+      'app/[locale]/layout.tsx': null,
+      'app/[locale]/(app)/layout.tsx': 'app/[locale]/layout.tsx',
+      'app/[locale]/(app)/reports/layout.tsx': 'app/[locale]/(app)/layout.tsx',
+      'app/[locale]/(app)/plain/deep/layout.tsx': 'app/[locale]/(app)/layout.tsx',
+      'app/[locale]/not-found.tsx': 'app/[locale]/layout.tsx',
+    });
+  });
   it('generates relevant active-language files without unrelated or server-action copy', () => {
     const root = fixture();
     const output = lazyCatalogOutputs(root, buildMessageScopes(root));

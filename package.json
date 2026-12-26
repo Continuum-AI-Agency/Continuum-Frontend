@@ -191,6 +191,7 @@
     "typecheck:hyperframes-native": "node scripts/slotted.mjs tsc:Continuum-Frontend bunx tsc -p tsconfig.hyperframes-native.json --noEmit",
     "i18n:check": "node scripts/i18n/check.mjs",
     "i18n:sync": "node scripts/i18n/scopes.mjs --write",
+    "i18n:weight": "NODE_ENV=production bun --conditions=react-server scripts/i18n/page-weight.tsx",
     "planner:drafts-reach:e2e:bench": "bun --no-env-file --env-file=../Continuum-Backend/.env e2e/planner-drafts-reach.bench.ts",
     "api:reachability:fe:bench": "bun --no-env-file e2e/api-reachability.bench.ts",
     "live:gallery:shots": "playwright test --config e2e/live-visual/playwright.config.ts e2e/live-visual/gallery.visual.spec.ts",
