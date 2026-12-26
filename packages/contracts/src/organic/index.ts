@@ -12,6 +12,7 @@ export * from './carousel-template';
 export * from './chat-media';
 export * from './chat-presentation';
 export * from './competitorSeed';
+export * from './content-trace';
 export * from './conversations';
 export * from './creative-retirement';
 export * from './creative-workspace';

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 import { render } from '@/i18n/__tests__/render';
 import { PublishOptionsPanel } from './PublishOptionsPanel';
-import { formatOffset, publishesGeneratedVideo, withPlatformOptions } from './publishOptionsMap';
+import { formatOffset, withPlatformOptions } from './publishOptionsMap';
 
 Object.assign(global.window, {
   SyntaxError: globalThis.SyntaxError,
@@ -50,23 +50,6 @@ describe('withPlatformOptions', () => {
   it('stores an emptied block as no key at all', () => {
     const saved = { instagram: { firstComment: 'hi' } };
     expect(withPlatformOptions(saved, 'instagram', { firstComment: undefined })).toEqual({});
-  });
-});
-
-describe('publishesGeneratedVideo', () => {
-  it('is true only when the generated record, not attached media, will publish', () => {
-    expect(publishesGeneratedVideo(draft(generatedReel))).toBe(true);
-    expect(
-      publishesGeneratedVideo(
-        draft({
-          ...generatedReel,
-          publishingAssets: [
-            { role: 'primary', kind: 'video', storagePath: 'a.mp4', storageUrl: 'https://x/a.mp4' },
-          ],
-        }),
-      ),
-    ).toBe(false);
-    expect(publishesGeneratedVideo(draft())).toBe(false);
   });
 });
 
@@ -345,28 +328,52 @@ describe('PublishOptionsPanel', () => {
     expect(screen.getByText(/could not be loaded/)).toBeTruthy();
   });
 
-  it("locks TikTok's AI label on for a generated video and shows it nowhere else", () => {
+  it('locks the AI label on when the plan found AI media, on every platform that takes one', () => {
+    for (const [platform, format] of [
+      ['tiktok', 'REEL'],
+      ['instagram', 'POST'],
+      ['facebook', 'CAROUSEL'],
+    ] as const) {
+      render(
+        <PublishOptionsPanel
+          publishOptions={undefined}
+          draft={draft()}
+          platform={platform}
+          format={format}
+          mediaGenerated
+          onChange={mock()}
+        />,
+      );
+      // By role AND accessible name — a <label> around the explanation once made the whole
+      // sentence the switch's name, which a label-text query does not notice.
+      const toggle = screen.getByRole('switch', { name: 'AI-generated content' });
+      expect(toggle.getAttribute('aria-checked')).toBe('true');
+      expect(toggle.hasAttribute('data-disabled')).toBe(true);
+      cleanup();
+    }
+  });
+
+  it('lets a person add the label, and offers none where the platform takes none', () => {
+    const onChange = mock();
     render(
       <PublishOptionsPanel
         publishOptions={undefined}
-        draft={draft({ ...generatedReel, platforms: ['tiktok'] })}
-        platform="tiktok"
-        format="REEL"
-        onChange={mock()}
+        draft={draft()}
+        platform="instagram"
+        format="POST"
+        onChange={onChange}
       />,
     );
-    // By role AND accessible name — a <label> around the explanation once made the whole
-    // sentence the switch's name, which a label-text query does not notice.
-    const toggle = screen.getByRole('switch', { name: 'AI-generated content' });
-    expect(toggle.getAttribute('aria-checked')).toBe('true');
-    expect(toggle.hasAttribute('data-disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('switch', { name: 'AI-generated content' }));
+    expect(onChange).toHaveBeenLastCalledWith({ instagram: { aiGenerated: true } }, 'discrete');
     cleanup();
     render(
       <PublishOptionsPanel
         publishOptions={undefined}
-        draft={draft(generatedReel)}
-        platform="instagram"
-        format="REEL"
+        draft={draft()}
+        platform="linkedin"
+        format="POST"
+        mediaGenerated
         onChange={mock()}
       />,
     );

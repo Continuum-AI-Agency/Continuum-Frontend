@@ -1075,7 +1075,7 @@ describe('OrganicDraftPreview — the publish plan', () => {
     avatarUrl: null,
   };
   const dryRun = (accounts: (typeof account)[], boundAccountId: string | null) => ({
-    plan: null,
+    plan: { media: [] as unknown[], mediaGenerated: false },
     publishable: true,
     blockers: [],
     warnings: [],
@@ -1109,6 +1109,31 @@ describe('OrganicDraftPreview — the publish plan', () => {
     expect(container.textContent).toContain('already posted');
     expect(container.textContent).toContain('another post');
     expect(container.textContent).toContain('phone numbers');
+  });
+
+  // The record of an edited clip's AI source lives in the Library, so only the server can tell.
+  it("shows the AI label the server's verdict puts on the post, and only for that media", async () => {
+    const post = baseDraft({
+      backendDraftId: 'be-ai-label',
+      targetAccountId: 'acct-1',
+      publishingAssets: [image()],
+    });
+    dryRunResponse = {
+      ...dryRun([account], 'acct-1'),
+      plan: { media: [{ storagePath: 'library/img.png' }], mediaGenerated: true },
+    };
+    const { container, rerender } = render(<OrganicDraftPreview draft={post} />);
+    const notice = () => container.querySelector('[data-plan-notice="ai_label_added"]');
+    await waitFor(() => expect(notice()?.textContent).toContain('Instagram will show its AI label'));
+
+    dryRunResponse = {
+      ...dryRun([account], 'acct-1'),
+      plan: { media: [{ storagePath: 'library/other.png' }], mediaGenerated: false },
+    };
+    rerender(
+      <OrganicDraftPreview draft={{ ...post, publishingAssets: [image('library/other.png')] }} />,
+    );
+    expect(notice()).toBeNull();
   });
 
   // Gating #10: the account is known before the click, not discovered by a failed publish.

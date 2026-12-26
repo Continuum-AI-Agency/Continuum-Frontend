@@ -111,6 +111,12 @@ export function localizePublishNotice(
             title: plan.options.youtube?.title ?? '',
           })
         : translate('noticeTiktokDefaults');
+    case 'ai_label_added':
+      return translate('noticeAiLabelAdded', { platform });
+    case 'ai_label_unavailable':
+      return plan.platform === 'linkedin'
+        ? translate('noticeAiLabelLinkedIn')
+        : translate('noticeAiLabelUnavailable', { platform });
   }
 }
 

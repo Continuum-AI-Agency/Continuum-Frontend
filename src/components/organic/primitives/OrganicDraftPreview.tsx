@@ -46,6 +46,7 @@ import { useDraftWithFreshMedia } from '@/components/organic/hooks/useDraftWithF
 import { useDraftMembership } from '@/components/organic/hooks/useFanOutDraft';
 import { usePublishDraft } from '@/components/organic/hooks/usePublishDraft';
 import { usePublishPlan } from '@/components/organic/hooks/usePublishPlan';
+import { ContentTracePanel } from '@/components/organic/primitives/ContentTracePanel';
 import {
   type PublishOptionsChange,
   PublishOptionsPanel,
@@ -1034,6 +1035,7 @@ export function OrganicDraftPreview({
   const [hashtagsOpen, setHashtagsOpen] = React.useState(false);
   const [productionDetailsOpen, setProductionDetailsOpen] = React.useState(false);
   const [optionsOpen, setOptionsOpen] = React.useState(false);
+  const [historyOpen, setHistoryOpen] = React.useState(false);
   const [captionEditing, setCaptionEditing] = React.useState(false);
   const panelRef = React.useRef<HTMLDivElement>(null);
   // There is no edit mode: the frame edits in place. A hover card's Edit or an "Open in
@@ -1044,6 +1046,7 @@ export function OrganicDraftPreview({
   React.useEffect(() => {
     setCaptionEditing(false);
     setOptionsOpen(false);
+    setHistoryOpen(false);
   }, [storedDraft.id]);
   React.useEffect(() => {
     if (editingDraftId !== storedDraft.id) return;
@@ -1787,6 +1790,7 @@ export function OrganicDraftPreview({
       }
       onShowDetails={() => setProductionDetailsOpen(true)}
       onPlatformOptions={isPostPlatform(framePlatform) ? () => setOptionsOpen(true) : undefined}
+      onShowHistory={draft.backendDraftId ? () => setHistoryOpen(true) : undefined}
       onEditCreativeDirection={() => setCreativeOpen(true)}
       onEditHashtags={() => setHashtagsOpen(true)}
       onDuplicate={(targetDayId) => duplicateDraft(storedDraft.id, targetDayId)}
@@ -2077,6 +2081,7 @@ export function OrganicDraftPreview({
     creativeOpen ||
     hashtagsOpen ||
     optionsOpen ||
+    historyOpen ||
     productionDetailsOpen ||
     showHyperframePlayer;
   const slotContent = (
@@ -2151,6 +2156,7 @@ export function OrganicDraftPreview({
               publishOptions={publishOptions}
               platform={framePlatform}
               format={publishFormat}
+              mediaGenerated={plan?.mediaGenerated}
               brandId={brandProfileId}
               disabled={!editable}
               optionsSaving={
@@ -2159,6 +2165,12 @@ export function OrganicDraftPreview({
               onChange={handlePublishOptionsChange}
             />
           </div>
+        </ContextualPanel>
+      )}
+
+      {historyOpen && draft.backendDraftId && (
+        <ContextualPanel title={uiText('postHistory')} onClose={() => setHistoryOpen(false)}>
+          <ContentTracePanel key={draft.backendDraftId} draftId={draft.backendDraftId} />
         </ContextualPanel>
       )}
 
