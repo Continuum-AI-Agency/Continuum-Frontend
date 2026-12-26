@@ -12,12 +12,15 @@ const languageNames = { en: 'English', 'pt-BR': 'Português (Brasil)', es: 'Espa
 
 type LanguageSelectorProps = {
   scope: 'account' | 'browser';
-  /** For a surface that is dark in both themes, such as the login sky. */
+  /**
+   * For a surface that is dark in both themes, such as the login sky. Uses the wordmark's own
+   * light color: the light theme repaints every `text-white` class dark (globals.css).
+   */
   onDark?: boolean;
 };
 
 export function LanguageSelector({ scope, onDark = false }: LanguageSelectorProps) {
-  const quiet = cn('text-xs', onDark ? 'text-white/75' : 'text-muted-foreground');
+  const quiet = cn('text-xs', onDark ? 'text-[#f3efe6]/75' : 'text-muted-foreground');
   const locale = useLocale();
   const t = useTranslations('common');
   const router = useRouter();
@@ -60,7 +63,7 @@ export function LanguageSelector({ scope, onDark = false }: LanguageSelectorProp
           <label
             key={language}
             htmlFor={`${id}-${language}`}
-            className={cn('inline-flex items-center gap-2 text-sm', onDark && 'text-white')}
+            className={cn('inline-flex items-center gap-2 text-sm', onDark && 'text-[#f3efe6]')}
           >
             <RadioGroupItem id={`${id}-${language}`} value={language} />
             {languageNames[language]}
