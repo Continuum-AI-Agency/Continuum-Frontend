@@ -2748,10 +2748,11 @@
   "cadUnitName": "{unit, select, in {Pulgadas} ft {Pies} mi {Millas} mm {Milímetros} cm {Centímetros} m {Metros} km {Kilómetros} microinches {Micropulgadas} mils {Milésimas de pulgada} yd {Yardas} dm {Decímetros} other {Sin definir en el dibujo}}",
   "cadUnread": "Sin leer: {types}{more, plural, =0 {} one { y # tipo más} other { y # tipos más}}.",
   "cadHeaderRefused": "No se pudieron leer las unidades ni las fechas de este dibujo.",
+  "cadDamaged": "{count, plural, one {No se pudo leer # objeto porque el archivo está dañado.} other {No se pudieron leer # objetos porque el archivo está dañado.}} Ábrelo en AutoCAD, ejecuta RECOVER, guárdalo y súbelo de nuevo.",
   "cadName": "Nombre",
   "cadPaper": "Papel (mm)",
   "cadViewports": "Ventanas gráficas",
-  "cadNoSheets": "Este dibujo solo tiene su modelo, sin láminas.",
+  "cadNoSheets": "Este dibujo no tiene láminas.",
   "cadSheetsNotRead": "No se pudieron leer las láminas de este dibujo.",
   "cadAttributes": "Atributos",
   "cadNoAttributes": "Ningún bloque de este dibujo tiene atributos.",
@@ -2767,9 +2768,8 @@
   "cadMoreInFile": "{count, plural, one {Hay # más en el archivo que no aparece aquí.} other {Hay # más en el archivo que no aparecen aquí.}}",
   "cadRefusalVersion": "Este dibujo se guardó con una versión de AutoCAD que Forge no puede leer. Guárdalo como dibujo de AutoCAD 2018 y súbelo de nuevo.",
   "cadRefusalPassword": "Este dibujo está protegido con contraseña. Quita la contraseña en AutoCAD y súbelo de nuevo.",
-  "cadRefusalNotDrawing": "Este archivo no es un dibujo de AutoCAD. Sube un archivo .dwg guardado con AutoCAD.",
+  "cadRefusalNotDrawing": "Este archivo no es un dibujo de AutoCAD. Sube un archivo .dwg o .dxf guardado con AutoCAD.",
   "cadRefusalDamaged": "Este dibujo está dañado o incompleto. Ábrelo en AutoCAD, ejecuta RECOVER, guárdalo y súbelo de nuevo.",
   "cadRefusalTooLarge": "Este dibujo es demasiado grande para que Forge lo lea. Elimina lo que no usa, o divídelo, y súbelo de nuevo.",
-  "cadRefusalUnreadable": "Forge no pudo leer este dibujo. Ábrelo en AutoCAD, ejecuta AUDIT, guárdalo y súbelo de nuevo.",
-  "cadRefusalDxf": "Forge todavía no puede leer archivos DXF. Guarda el dibujo como DWG en AutoCAD y súbelo de nuevo."
+  "cadRefusalUnreadable": "Forge no pudo leer este dibujo. Ábrelo en AutoCAD, ejecuta AUDIT, guárdalo y súbelo de nuevo."
 }

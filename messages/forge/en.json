@@ -2748,10 +2748,11 @@
   "cadUnitName": "{unit, select, in {Inches} ft {Feet} mi {Miles} mm {Millimetres} cm {Centimetres} m {Metres} km {Kilometres} microinches {Microinches} mils {Mils} yd {Yards} dm {Decimetres} other {Not set in the drawing}}",
   "cadUnread": "Not read: {types}{more, plural, =0 {} one { and # more type} other { and # more types}}.",
   "cadHeaderRefused": "The units and dates of this drawing could not be read.",
+  "cadDamaged": "{count, plural, one {# object could not be read because the file is damaged.} other {# objects could not be read because the file is damaged.}} Open it in AutoCAD, run RECOVER, save it and upload it again.",
   "cadName": "Name",
   "cadPaper": "Paper (mm)",
   "cadViewports": "Viewports",
-  "cadNoSheets": "This drawing has only its model: no sheets.",
+  "cadNoSheets": "This drawing has no sheets.",
   "cadSheetsNotRead": "The sheets of this drawing could not be read.",
   "cadAttributes": "Attributes",
   "cadNoAttributes": "No block in this drawing has attributes.",
@@ -2767,9 +2768,8 @@
   "cadMoreInFile": "{count, plural, one {# more is in the file and is not listed here.} other {# more are in the file and are not listed here.}}",
   "cadRefusalVersion": "This drawing was saved by a version of AutoCAD that Forge cannot read. Save it as an AutoCAD 2018 drawing and upload it again.",
   "cadRefusalPassword": "This drawing is locked with a password. Remove the password in AutoCAD and upload it again.",
-  "cadRefusalNotDrawing": "This file is not an AutoCAD drawing. Upload a .dwg file saved by AutoCAD.",
+  "cadRefusalNotDrawing": "This file is not an AutoCAD drawing. Upload a .dwg or .dxf file saved by AutoCAD.",
   "cadRefusalDamaged": "This drawing is damaged or incomplete. Open it in AutoCAD, run RECOVER, save it and upload it again.",
   "cadRefusalTooLarge": "This drawing is too large for Forge to read. Purge what it does not use, or split it, and upload it again.",
-  "cadRefusalUnreadable": "Forge could not read this drawing. Open it in AutoCAD, run AUDIT, save it and upload it again.",
-  "cadRefusalDxf": "Forge cannot read DXF files yet. Save the drawing as DWG in AutoCAD and upload it again."
+  "cadRefusalUnreadable": "Forge could not read this drawing. Open it in AutoCAD, run AUDIT, save it and upload it again."
 }

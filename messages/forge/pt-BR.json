@@ -2748,10 +2748,11 @@
   "cadUnitName": "{unit, select, in {Polegadas} ft {Pés} mi {Milhas} mm {Milímetros} cm {Centímetros} m {Metros} km {Quilômetros} microinches {Micropolegadas} mils {Milésimos de polegada} yd {Jardas} dm {Decímetros} other {Não definida no desenho}}",
   "cadUnread": "Não lidos: {types}{more, plural, =0 {} one { e mais # tipo} other { e mais # tipos}}.",
   "cadHeaderRefused": "Não foi possível ler as unidades e as datas deste desenho.",
+  "cadDamaged": "{count, plural, one {Não foi possível ler # objeto porque o arquivo está danificado.} other {Não foi possível ler # objetos porque o arquivo está danificado.}} Abra-o no AutoCAD, execute RECOVER, salve e envie de novo.",
   "cadName": "Nome",
   "cadPaper": "Papel (mm)",
   "cadViewports": "Janelas de exibição",
-  "cadNoSheets": "Este desenho só tem o modelo, sem pranchas.",
+  "cadNoSheets": "Este desenho não tem pranchas.",
   "cadSheetsNotRead": "Não foi possível ler as pranchas deste desenho.",
   "cadAttributes": "Atributos",
   "cadNoAttributes": "Nenhum bloco deste desenho tem atributos.",
@@ -2767,9 +2768,8 @@
   "cadMoreInFile": "{count, plural, one {Há mais # no arquivo que não aparece aqui.} other {Há mais # no arquivo que não aparecem aqui.}}",
   "cadRefusalVersion": "Este desenho foi salvo por uma versão do AutoCAD que o Forge não consegue ler. Salve-o como desenho do AutoCAD 2018 e envie de novo.",
   "cadRefusalPassword": "Este desenho está protegido por senha. Remova a senha no AutoCAD e envie de novo.",
-  "cadRefusalNotDrawing": "Este arquivo não é um desenho do AutoCAD. Envie um arquivo .dwg salvo pelo AutoCAD.",
+  "cadRefusalNotDrawing": "Este arquivo não é um desenho do AutoCAD. Envie um arquivo .dwg ou .dxf salvo pelo AutoCAD.",
   "cadRefusalDamaged": "Este desenho está danificado ou incompleto. Abra-o no AutoCAD, execute RECOVER, salve e envie de novo.",
   "cadRefusalTooLarge": "Este desenho é grande demais para o Forge ler. Elimine o que ele não usa, ou divida-o, e envie de novo.",
-  "cadRefusalUnreadable": "O Forge não conseguiu ler este desenho. Abra-o no AutoCAD, execute AUDIT, salve e envie de novo.",
-  "cadRefusalDxf": "O Forge ainda não consegue ler arquivos DXF. Salve o desenho como DWG no AutoCAD e envie de novo."
+  "cadRefusalUnreadable": "O Forge não conseguiu ler este desenho. Abra-o no AutoCAD, execute AUDIT, salve e envie de novo."
 }

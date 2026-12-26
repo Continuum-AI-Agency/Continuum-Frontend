@@ -51,7 +51,6 @@ const REFUSAL_KEYS = {
   autocad_file_damaged: 'cadRefusalDamaged',
   autocad_too_large: 'cadRefusalTooLarge',
   autocad_source_refused: 'cadRefusalUnreadable',
-  autocad_dxf_unsupported: 'cadRefusalDxf',
 } as const satisfies Record<CadRefusalCode, string>;
 
 export function CadDrawingDetail({
@@ -187,6 +186,11 @@ function DrawingBody({ view }: { view: CadTemplateView }) {
               ),
               more: Math.max(0, summary.unread.length - 8),
             })}
+          </p>
+        ) : null}
+        {summary.objectsDamaged > 0 ? (
+          <p className="m-0 text-xs text-muted-foreground">
+            {t('cadDamaged', { count: summary.objectsDamaged })}
           </p>
         ) : null}
         {drawing.headerRefused ? (

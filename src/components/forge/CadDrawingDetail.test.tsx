@@ -111,7 +111,13 @@ describe('CadDrawingDetail', () => {
     view = {
       ...VIEW,
       outputs: VIEW.outputs.slice(0, 1),
-      drawing: { ...VIEW.drawing, layouts: [], units: null, headerRefused: 'DWG_BITS' },
+      drawing: {
+        ...VIEW.drawing,
+        layouts: [],
+        objectsUnread: { LAYOUT: 3 },
+        units: null,
+        headerRefused: 'DWG_BITS',
+      },
     };
     mount(source('parsed'));
     expect(await screen.findByText('The sheets of this drawing could not be read.')).toBeTruthy();
@@ -120,6 +126,25 @@ describe('CadDrawingDetail', () => {
     expect(
       screen.getByText('The units and dates of this drawing could not be read.'),
     ).toBeTruthy();
+  });
+
+  test('a damaged drawing says how many objects it lost, a whole one says nothing', async () => {
+    const damaged = (objectsDamaged: number) => ({
+      ...VIEW,
+      drawing: { ...VIEW.drawing, objectsDamaged },
+    });
+    view = damaged(1);
+    mount(source('parsed'));
+    expect(await screen.findByText(/^1 object could not be read because/)).toBeTruthy();
+    cleanup();
+    view = damaged(1500);
+    mount(source('parsed'));
+    expect(await screen.findByText(/^1,500 objects could not be read because/)).toBeTruthy();
+    cleanup();
+    view = damaged(0);
+    mount(source('parsed'));
+    expect(await screen.findByText('1,188 of 1,200')).toBeTruthy();
+    expect(screen.queryByText(/file is damaged/)).toBeNull();
   });
 
   test('a long list waits for the person to ask for the rest', async () => {

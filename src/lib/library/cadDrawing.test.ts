@@ -32,6 +32,21 @@ describe('cadSummary', () => {
     expect(cadSummary(drawing).unread.map((entry) => entry.type)).toEqual(['LAYOUT', 'LINE']);
   });
 
+  test('a drawing that names no tabs has no sheets, unless damage hid them', () => {
+    const drawing = { ...parse.drawing, layouts: [], objectsUnread: {} };
+    expect(cadSummary({ ...drawing, release: 'AC1009' }).sheets).toEqual([]);
+    expect(cadSummary({ ...drawing, objectsDamaged: 1 }).sheets).toBeNull();
+  });
+
+  test('counts what damage hid, and none when the parser does not say', () => {
+    expect(cadSummary({ ...parse.drawing, objectsDamaged: 4 }).objectsDamaged).toBe(4);
+    expect(cadSummary({ ...parse.drawing, objectsDamaged: undefined }).objectsDamaged).toBe(0);
+  });
+
+  test('an R12 DXF is named as AutoCAD names it', () => {
+    expect(cadReleaseName('AC1009')).toBe('AutoCAD R12 (AC1009)');
+  });
+
   test('a release we do not know keeps its code', () => {
     expect(cadReleaseName('AC1099')).toBe('AC1099');
   });
