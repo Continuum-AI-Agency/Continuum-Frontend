@@ -13,7 +13,8 @@
     "deploymentEnabled": {
       "main": true,
       "beta": true,
-      "feat/forge95-release-checkpoint": false
+      "feat/forge95-release-checkpoint": false,
+      "feat/autocad-sources": false
     }
   }
 }
