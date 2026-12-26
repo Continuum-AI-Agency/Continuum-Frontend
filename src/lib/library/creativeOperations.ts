@@ -52,6 +52,9 @@ import {
   registerGeneratedAssetResponseSchema,
   registerVersionResponseSchema,
   renameLibraryTagOperationSchema,
+  type RenameAssetResult,
+  renameAssetOperationSchema,
+  renameAssetResultSchema,
   requestAssetReviewOperationSchema,
   restoreAssetsResultSchema,
   reviewCommandResponseSchema,
@@ -613,6 +616,20 @@ export function setAssetNotesOperation(
       .omit({ actor: true })
       .parse({ action: 'set_notes', ...input, idempotencyKey: crypto.randomUUID() }),
     setNotesResultSchema,
+  );
+}
+
+/** Renames what the Library shows and the file a download saves; the file keeps its extension. */
+export function renameAssetOperation(
+  supabase: SupabaseClient,
+  input: { brandId: string; assetId: string; name: string },
+): Promise<RenameAssetResult> {
+  return invokeCreativeOperation(
+    supabase,
+    renameAssetOperationSchema
+      .omit({ actor: true })
+      .parse({ action: 'rename_asset', ...input, idempotencyKey: crypto.randomUUID() }),
+    renameAssetResultSchema,
   );
 }
 

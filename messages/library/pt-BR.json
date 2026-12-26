@@ -1242,5 +1242,8 @@
   "chat_upload_50a098f7": "Envio no chat",
   "clip_82337888": "Clipe",
   "reviewVersionChanged": "A versão mudou. Reabra antes de pedir aprovação.",
-  "reviewHeadMoved": "Uma versão mais recente recebeu a solicitação. Nenhum lembrete foi enviado."
+  "reviewHeadMoved": "Uma versão mais recente recebeu a solicitação. Nenhum lembrete foi enviado.",
+  "rename_asset": "Renomear",
+  "asset_name": "Nome do arquivo",
+  "rename_failed": "Não foi possível renomear o arquivo"
 }
