@@ -6,10 +6,21 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { setUiLocaleAction } from '@/i18n/actions';
 import { isUiLocale, uiLocales } from '@/i18n/config';
 import { useRouter } from '@/i18n/navigation';
+import { cn } from '@/lib/utils';
 
 const languageNames = { en: 'English', 'pt-BR': 'Português (Brasil)', es: 'Español' };
 
-export function LanguageSelector({ scope }: { scope: 'account' | 'browser' }) {
+type LanguageSelectorProps = {
+  scope: 'account' | 'browser';
+  /**
+   * For a surface that is dark in both themes, such as the login sky. Uses the wordmark's own
+   * light color: the light theme repaints every `text-white` class dark (globals.css).
+   */
+  onDark?: boolean;
+};
+
+export function LanguageSelector({ scope, onDark = false }: LanguageSelectorProps) {
+  const quiet = cn('text-xs', onDark ? 'text-[#f3efe6]/75' : 'text-muted-foreground');
   const locale = useLocale();
   const t = useTranslations('common');
   const router = useRouter();
@@ -36,7 +47,7 @@ export function LanguageSelector({ scope }: { scope: 'account' | 'browser' }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <span id={id} className="text-xs text-muted-foreground">
+      <span id={id} className={quiet}>
         {t('language')}
       </span>
       <RadioGroup
@@ -52,7 +63,7 @@ export function LanguageSelector({ scope }: { scope: 'account' | 'browser' }) {
           <label
             key={language}
             htmlFor={`${id}-${language}`}
-            className="inline-flex items-center gap-2 text-sm"
+            className={cn('inline-flex items-center gap-2 text-sm', onDark && 'text-[#f3efe6]')}
           >
             <RadioGroupItem id={`${id}-${language}`} value={language} />
             {languageNames[language]}
@@ -60,12 +71,12 @@ export function LanguageSelector({ scope }: { scope: 'account' | 'browser' }) {
         ))}
       </RadioGroup>
       {pending && (
-        <span role="status" className="text-xs text-muted-foreground">
+        <span role="status" className={quiet}>
           {t('saving')}
         </span>
       )}
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
+        <p id={`${id}-error`} role="alert" className={cn('text-xs', onDark ? 'text-red-300' : 'text-destructive')}>
           {error}
         </p>
       )}

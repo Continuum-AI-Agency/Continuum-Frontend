@@ -46,6 +46,9 @@ global.MouseEvent = window.MouseEvent as any;
 global.KeyboardEvent = window.KeyboardEvent as any;
 global.FocusEvent = window.FocusEvent as any;
 global.DOMRect = (window as any).DOMRect;
+// React 19.3 calls CSS.escape when it commits a view transition. Every browser has it; without the
+// global, a transition throws halfway through a commit and the tests after it fail too.
+global.CSS = window.CSS as any;
 global.sessionStorage = window.sessionStorage as any;
 global.localStorage = window.localStorage as any;
 

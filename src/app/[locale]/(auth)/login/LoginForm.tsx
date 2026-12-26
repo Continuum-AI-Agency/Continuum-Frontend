@@ -3,7 +3,7 @@
 import { motion } from 'motion/react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useForm } from 'react-hook-form';
 import { EmailSent } from '@/components/auth/EmailSent';
 import { FormAlert } from '@/components/auth/FormAlert';
@@ -13,14 +13,23 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
 import { useValidationErrorMap } from '@/i18n/validation';
 import type { PasswordSignInInput } from '@/lib/auth/schemas';
+import { readLoginParams } from './loginParams';
 
-type LoginFormProps = {
-  redirectTo?: string;
-  initialError?: string;
-};
+const subscribeToNothing = () => () => undefined;
 
-export function LoginForm({ redirectTo, initialError }: LoginFormProps) {
+// Not useSearchParams(): under Cache Components that hook costs the route its static page.
+function useQueryString(): string {
+  return useSyncExternalStore(
+    subscribeToNothing,
+    () => window.location.search,
+    () => '',
+  );
+}
+
+export function LoginForm() {
   const tUi = useTranslations('auth');
+  const { redirectTo, errorKey } = readLoginParams(useQueryString());
+  const [linkErrorDismissed, setLinkErrorDismissed] = useState(false);
   const validationErrorMap = useValidationErrorMap();
 
   const {
@@ -31,9 +40,14 @@ export function LoginForm({ redirectTo, initialError }: LoginFormProps) {
     isPending,
     isGooglePending,
     isEmailSendHeld,
-    error,
-    clearError,
-  } = useAuth({ initialError });
+    error: authError,
+    clearError: clearAuthError,
+  } = useAuth();
+  const error = authError ?? (errorKey && !linkErrorDismissed ? tUi(errorKey) : null);
+  const clearError = () => {
+    setLinkErrorDismissed(true);
+    clearAuthError();
+  };
   const [emailSent, setEmailSent] = useState(false);
   const [submittedEmail, setSubmittedEmail] = useState('');
   const [usePassword, setUsePassword] = useState(false);
@@ -203,7 +217,10 @@ export function LoginForm({ redirectTo, initialError }: LoginFormProps) {
 
         <button
           type="button"
-          onClick={() => signInWithGooglePopup(redirectTo)}
+          onClick={() => {
+            clearError();
+            void signInWithGooglePopup(redirectTo);
+          }}
           disabled={isPending || isGooglePending}
           className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-3 font-medium text-gray-700 shadow-sm transition-[background-color,box-shadow,transform] duration-200 hover:bg-gray-50 hover:shadow active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50"
         >

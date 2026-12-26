@@ -2,9 +2,12 @@
   "scopes": {
     "app/[locale]/(auth)/layout.tsx": {
       "auth": [
+        "callbackFailed",
         "emailCodeRequired",
         "invalidEmail",
         "legalAgreement",
+        "linkOtherBrowser",
+        "linkUsed",
         "m_00d20da7a3",
         "m_0351c1e78f",
         "m_044b852f30",
@@ -28,7 +31,8 @@
         "m_e40123b4e7",
         "m_ef46e9b63c",
         "m_fab9f40578",
-        "requiredPassword"
+        "requiredPassword",
+        "unexpectedError"
       ],
       "common": [
         "authPopupFailed",
@@ -42,6 +46,7 @@
         "search",
         "some_buttons_can_t_respond_until_it_reloads_r_dabdf79",
         "this_tab_is_running_an_older_version_c391508",
+        "unexpectedError",
         "validationDateEarlier",
         "validationDateLater",
         "validationEmail",

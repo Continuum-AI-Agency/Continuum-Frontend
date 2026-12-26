@@ -5,10 +5,6 @@ import { Card, CardContent } from '@/components/ui/card';
 import { isAdminUser } from '@/lib/brands/brand-switcher-utils';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
-// TODO: Cache Components adoption. Refactor this route so this opt-out can be removed.
-// See: https://nextjs.org/docs/app/guides/migrating-to-cache-components
-export const instant = false;
-
 // The page guard is a courtesy; admin-view-as re-checks the live admin flag on every call.
 export default async function AdminViewAsPage() {
   const server = await createSupabaseServerClient();
