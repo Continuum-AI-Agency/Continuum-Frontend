@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
+import { movedSectionRedirects } from './src/components/settings/shell/movedSections';
 import { getApiBaseUrl } from './src/lib/api/config';
 
 const distDir = process.env.NEXT_DIST_DIR?.trim();
@@ -135,6 +136,7 @@ const nextConfig: NextConfig = {
         destination: '/settings/integrations',
         permanent: false,
       },
+      ...movedSectionRedirects(),
     ];
   },
   async rewrites() {

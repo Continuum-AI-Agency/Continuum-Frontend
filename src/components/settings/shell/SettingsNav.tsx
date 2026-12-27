@@ -10,6 +10,7 @@ import { Link, usePathname } from '@/i18n/navigation';
 import type { SetupProgress } from '@/lib/settings/context.server';
 import { cn } from '@/lib/utils';
 import { useSettingsLeaveGuard } from './SettingsDirty';
+import { SettingsSearch } from './SettingsSearch';
 import {
   ACCOUNT_SECTIONS,
   BRAND_SECTIONS,
@@ -37,6 +38,7 @@ export function SettingsNav({
   const active = sectionFromPathname(usePathname());
 
   return (
+    <SettingsSearch active={active} hasBrand={brandPill !== null} onNavigate={onNavigate}>
     <nav aria-label={t('m_2e7109bda2')} className="flex flex-col gap-5">
       {brandPill ? (
         <NavGroup id="settings-nav-brand" label={t('m_62b4aa574f')} pill={brandPill}>
@@ -70,6 +72,7 @@ export function SettingsNav({
         ))}
       </NavGroup>
     </nav>
+    </SettingsSearch>
   );
 }
 

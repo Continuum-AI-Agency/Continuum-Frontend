@@ -26,6 +26,12 @@ describe('/settings', () => {
     await expect(open({ section: 'nope' })).rejects.toThrow(new Redirect('/settings/general'));
   });
 
+  it('opens the card a merged section became, after any other parameters', async () => {
+    await expect(open({ section: 'notifications', from: 'email' })).rejects.toThrow(
+      new Redirect('/settings/profile?from=email#notifications'),
+    );
+  });
+
   it('keeps the other parameters a backend or email link carries', async () => {
     await expect(
       open({ section: 'billing', need: 'paid_media', from: '/scale', brand: ['a', 'b'] }),

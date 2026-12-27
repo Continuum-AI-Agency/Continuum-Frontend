@@ -3,14 +3,9 @@
 // old ?section= links all read this list, so a section exists in exactly one place.
 
 import {
-  Bell,
   Blocks,
-  BookOpen,
-  BookText,
   Building2,
   CreditCard,
-  FolderKanban,
-  HardDrive,
   type IconComponent,
   IdCard,
   Library,
@@ -23,6 +18,7 @@ import {
   Users,
 } from '@/components/icons';
 import type settingsMessages from '../../../../messages/settings/en.json';
+import { MOVED_SECTIONS } from './movedSections';
 
 export type SettingsMessageKey = keyof typeof settingsMessages;
 
@@ -31,19 +27,14 @@ export const SECTION_KEYS = [
   'general',
   'members',
   'brand-intelligence',
-  'knowledge',
-  'projects',
   'skills',
-  'prompts',
   'integrations',
   'messaging',
   'billing',
   'profile',
   'connections',
   'apps',
-  'notifications',
   'brands',
-  'drive',
 ] as const;
 
 export type SectionKey = (typeof SECTION_KEYS)[number];
@@ -90,20 +81,23 @@ export const SETTINGS_SECTIONS: readonly SectionDef[] = [
     'invite',
     'roles',
     'permissions',
+    'projects',
+    'campaigns',
   ]),
   sectionDef('brand-intelligence', 'brand', Library, 'sectionBrandIntelligence', [
     'brand book',
     'brand dna',
     'design system',
-  ]),
-  sectionDef('knowledge', 'brand', BookOpen, 'sectionKnowledge', [
+    'knowledge',
     'documents',
     'guideline',
     'files',
   ]),
-  sectionDef('projects', 'brand', FolderKanban, 'sectionProjects', ['campaigns', 'scope']),
-  sectionDef('skills', 'brand', Sparkles, 'sectionSkills', ['creative skills']),
-  sectionDef('prompts', 'brand', BookText, 'sectionPrompts', ['prompt library']),
+  sectionDef('skills', 'brand', Sparkles, 'sectionSkills', [
+    'creative skills',
+    'prompts',
+    'prompt library',
+  ]),
   sectionDef('integrations', 'brand', Plug, 'sectionIntegrations', [
     'meta',
     'google',
@@ -131,6 +125,9 @@ export const SETTINGS_SECTIONS: readonly SectionDef[] = [
     'email',
     'sign out',
     'sessions',
+    'notifications',
+    'alerts',
+    'digest',
   ]),
   sectionDef('connections', 'account', Link2, 'sectionConnections', [
     'oauth',
@@ -142,14 +139,12 @@ export const SETTINGS_SECTIONS: readonly SectionDef[] = [
     'claude',
     'connected apps',
     'activity',
-  ]),
-  sectionDef('notifications', 'account', Bell, 'sectionNotifications', [
-    'alerts',
-    'digest',
-    'optimizer',
+    'drive',
+    'storage',
+    'finder',
+    'webdav',
   ]),
   sectionDef('brands', 'account', Building2, 'sectionBrands', ['switch brand', 'workspaces']),
-  sectionDef('drive', 'account', HardDrive, 'sectionDrive', ['storage', 'finder', 'webdav']),
 ];
 
 export const BRAND_SECTIONS = SETTINGS_SECTIONS.filter((section) => section.scope === 'brand');
@@ -167,7 +162,7 @@ export function getSection(key: SectionKey): SectionDef {
   return section;
 }
 
-/** The URL of a section, with an optional in-page anchor (e.g. `settingsHref('drive', 'storage')`). */
+/** The URL of a section, with an optional in-page anchor (e.g. `settingsHref('apps', 'storage')`). */
 export function settingsHref(key: SectionKey, anchor?: string): string {
   return anchor ? `/settings/${key}#${anchor}` : `/settings/${key}`;
 }
@@ -180,12 +175,20 @@ const LEGACY_SECTION_NAMES: Readonly<Record<string, SectionKey>> = {
   activity: 'apps',
 };
 
-/** Maps a `?section=` value (current or legacy name) to a section, defaulting to General. */
-export function resolveSection(value: string | string[] | undefined | null): SectionKey {
+/** Where a `?section=` value (current, renamed or moved) lives now, defaulting to General. */
+export function resolveSection(value: string | string[] | undefined | null): {
+  section: SectionKey;
+  anchor?: string;
+} {
   const candidate = Array.isArray(value) ? value[0] : value;
-  if (!candidate) return DEFAULT_SECTION;
-  if (isSectionKey(candidate)) return candidate;
-  return LEGACY_SECTION_NAMES[candidate] ?? DEFAULT_SECTION;
+  if (isSectionKey(candidate)) return { section: candidate };
+  if (candidate && Object.hasOwn(MOVED_SECTIONS, candidate)) {
+    return MOVED_SECTIONS[candidate as keyof typeof MOVED_SECTIONS];
+  }
+  if (candidate && Object.hasOwn(LEGACY_SECTION_NAMES, candidate)) {
+    return { section: LEGACY_SECTION_NAMES[candidate] };
+  }
+  return { section: DEFAULT_SECTION };
 }
 
 /** The section a pathname shows, or null outside /settings/<section>. */

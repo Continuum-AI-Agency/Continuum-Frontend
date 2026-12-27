@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { resetBrandMd, saveBrandMd } from '@/lib/api/brandBook.client';
 import { ApiError } from '@/lib/api/errors';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 import { BrandBrainSections } from './BrandBrain/BrandBrainSections';
 import { writeBrainDoc } from './BrandBrain/brandBrain';
 import { useBrandMdDirty } from './BrandMdDirtyContext';
@@ -93,6 +94,7 @@ export function BrandMdEditor({
         setDraft(saved);
         setDirty(false);
         show({ title: tUi('m_1a48a3ee2e'), variant: 'success' });
+        trackSettingsChange('brand_md_saved', { action: 'save' });
         router.refresh();
       } catch (e) {
         // A conflict keeps the draft on screen: refreshing would replace it with the other edit.
@@ -116,6 +118,7 @@ export function BrandMdEditor({
         setDraft(next);
         setDirty(false);
         show({ title: tUi('m_97edb9fa66'), variant: 'success' });
+        trackSettingsChange('brand_md_saved', { action: 'reset' });
         router.refresh();
       } catch (e) {
         show({

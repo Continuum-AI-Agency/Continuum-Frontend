@@ -17,6 +17,7 @@ import {
 import { useEffect, useState } from 'react';
 import { BellRing, Spinner } from '@/components/icons';
 import { Button } from '@/components/ui/button';
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item';
 import {
   Select,
   SelectContent,
@@ -24,8 +25,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { toast } from '@/components/ui/toast-imperative';
 import { subscribeThisBrowser } from '@/lib/notifications/pushSubscribe';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
+import { cn } from '@/lib/utils';
 
 const getKINDS = (
   tUi: ReturnType<typeof useTranslations<'common'>>,
@@ -109,75 +120,94 @@ export function NotificationPreferences() {
         return next;
       });
       toast.error(tUi('m_672128c9fc'));
+      return;
     }
+    trackSettingsChange('notification_preference_changed', { kind, channel, frequency });
   };
 
   if (!grid) {
     return (
-      <div className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <Spinner className="size-4 animate-spin" />
         {tUi('m_e41958acfe')}
       </div>
     );
   }
 
+  const frequencySelect = (
+    row: (typeof KINDS)[number],
+    column: (typeof CHANNELS)[number],
+    triggerClassName: string,
+  ) => {
+    const value =
+      grid.get(cellKey(row.kind, column.channel)) ?? DEFAULT_NOTIFICATION_FREQUENCY[column.channel];
+    return (
+      <Select
+        value={value}
+        onValueChange={(next) => void save(row.kind, column.channel, next as NotificationFrequency)}
+      >
+        <SelectTrigger
+          size="sm"
+          className={cn('h-8 text-xs', triggerClassName)}
+          aria-label={tUi('m_063bf82872', {
+            v0: String(row.label),
+            v1: String(column.label),
+          })}
+        >
+          <SelectValue items={FREQUENCY_LABEL} />
+        </SelectTrigger>
+        <SelectContent>
+          {(Object.keys(FREQUENCY_LABEL) as NotificationFrequency[]).map((frequency) => (
+            <SelectItem key={frequency} value={frequency} className="text-xs">
+              {FREQUENCY_LABEL[frequency]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
+  };
+
+  // A narrow card stacks each update over its channels; the matrix needs about 40rem.
   return (
-    <div className="mt-6 space-y-8">
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead>
-            <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
-              <th className="px-3 py-2 font-medium">{tUi('m_fb91e24fa5')}</th>
+    <div className="space-y-6">
+      <ul className="space-y-4 @[40rem]/settings-section:hidden">
+        {KINDS.map((row) => (
+          <li key={row.kind} className="space-y-2">
+            <p className="text-xs font-medium">{row.label}</p>
+            <div className="grid grid-cols-2 gap-2">
               {CHANNELS.map((column) => (
-                <th key={column.channel} className="px-3 py-2 font-medium">
-                  {column.label}
-                </th>
+                <div key={column.channel} className="space-y-1">
+                  <p className="text-2xs text-muted-foreground">{column.label}</p>
+                  {frequencySelect(row, column, 'w-full')}
+                </div>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden @[40rem]/settings-section:block">
+        <Table className="min-w-[640px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-xs">{tUi('m_fb91e24fa5')}</TableHead>
+              {CHANNELS.map((column) => (
+                <TableHead key={column.channel} className="text-xs">
+                  {column.label}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {KINDS.map((row) => (
-              <tr key={row.kind} className="border-b border-border/60 last:border-0">
-                <td className="px-3 py-2 text-xs font-medium">{row.label}</td>
-                {CHANNELS.map((column) => {
-                  const value =
-                    grid.get(cellKey(row.kind, column.channel)) ??
-                    DEFAULT_NOTIFICATION_FREQUENCY[column.channel];
-                  return (
-                    <td key={column.channel} className="px-3 py-1.5">
-                      <Select
-                        value={value}
-                        onValueChange={(next) =>
-                          void save(row.kind, column.channel, next as NotificationFrequency)
-                        }
-                      >
-                        <SelectTrigger
-                          size="sm"
-                          className="h-8 w-36 text-xs"
-                          aria-label={tUi('m_063bf82872', {
-                            v0: String(row.label),
-                            v1: String(column.label),
-                          })}
-                        >
-                          <SelectValue items={FREQUENCY_LABEL} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {(Object.keys(FREQUENCY_LABEL) as NotificationFrequency[]).map(
-                            (frequency) => (
-                              <SelectItem key={frequency} value={frequency} className="text-xs">
-                                {FREQUENCY_LABEL[frequency]}
-                              </SelectItem>
-                            ),
-                          )}
-                        </SelectContent>
-                      </Select>
-                    </td>
-                  );
-                })}
-              </tr>
+              <TableRow key={row.kind}>
+                <TableCell className="text-xs font-medium">{row.label}</TableCell>
+                {CHANNELS.map((column) => (
+                  <TableCell key={column.channel}>{frequencySelect(row, column, 'w-36')}</TableCell>
+                ))}
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <p className="text-xs text-muted-foreground">{tUi('m_ef2bf56c6c')}</p>
       <PushOnThisBrowser />
@@ -185,9 +215,9 @@ export function NotificationPreferences() {
   );
 }
 
-// Push needs a service worker and the VAPID public key the Backend signs with.
-// Either missing means push cannot work here, and the section says so instead of
-// offering a button that silently fails.
+// Push needs a service worker and the VAPID public key the Backend signs with. A deployment
+// with no key has no push at all, so the row is left out; a browser without service workers
+// is told so instead of offering a button that silently fails.
 function PushOnThisBrowser() {
   const getUiErrorMessage = useUiErrorMessage();
 
@@ -227,26 +257,26 @@ function PushOnThisBrowser() {
     }
   };
 
+  if (!publicKey) return null;
+
   return (
-    <section className="rounded-lg border border-border p-3">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-sm font-medium">{tUi('m_ec73d164ea')}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {!supported
-              ? tUi('m_612e6c577c')
-              : !publicKey
-                ? tUi('m_3d310887e0')
-                : state === 'on'
-                  ? tUi('m_fe517537ae')
-                  : tUi('m_e016f292f1')}
-          </p>
-        </div>
+    <Item variant="outline" size="sm">
+      <ItemContent>
+        <ItemTitle>{tUi('m_ec73d164ea')}</ItemTitle>
+        <ItemDescription className="text-xs">
+          {!supported
+            ? tUi('m_612e6c577c')
+            : state === 'on'
+              ? tUi('m_fe517537ae')
+              : tUi('m_e016f292f1')}
+        </ItemDescription>
+      </ItemContent>
+      <ItemActions>
         <Button
           type="button"
           size="sm"
           variant="outline"
-          disabled={!supported || !publicKey || state !== 'idle'}
+          disabled={!supported || state !== 'idle'}
           onClick={() => void enable()}
         >
           {state === 'working' ? (
@@ -256,7 +286,7 @@ function PushOnThisBrowser() {
           )}
           {state === 'on' ? tUi('m_e70a874e14') : tUi('m_e96e05ed3d')}
         </Button>
-      </div>
-    </section>
+      </ItemActions>
+    </Item>
   );
 }

@@ -1508,5 +1508,22 @@
   "driveHandoffDone": "Done. You can go back to your chat.",
   "relinkDraftsNotice": "Relinking does not restart cancelled posts. Choose a new time and approve each draft again.",
   "accountNotListed": "Don’t see an account?",
-  "connectAnotherLogin": "Connect another login"
+  "connectAnotherLogin": "Connect another login",
+  "revokeGrantTitle": "Stop sharing {label} with this brand?",
+  "revokeGrantBody": "Everyone on the brand loses its accounts at once. You can share it again from this page.",
+  "revokeGrantKeep": "Keep sharing",
+  "promptArchiveConfirm": "It leaves the composer's prompt picker.",
+  "promptArchiveFailed": "Couldn't archive the prompt. Try again.",
+  "promptsSearch": "Search prompts",
+  "libraryNoMatch": "Nothing matches your search.",
+  "promptsPickOne": "Pick a prompt to read it.",
+  "archive": "Archive",
+  "skillSurface": "Applies to",
+  "skillCopyToYours": "Copy to your skills",
+  "skillsViewerReadOnly": "Viewers can read skills. An owner, admin or operator edits them.",
+  "skillLibraryReadOnly": "Library skill, read-only",
+  "skillArchiveConfirm": "Agents and the canvas stop applying it.",
+  "skillArchiveFailed": "Couldn't archive the skill. Try again.",
+  "skillsSearch": "Search skills",
+  "skillsPickOne": "Pick a skill to read its directives."
 }

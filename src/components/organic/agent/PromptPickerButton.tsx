@@ -16,7 +16,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 // Same split skills use: apply here, author in Settings.
-const PROMPTS_SETTINGS_HREF = '/settings/prompts';
+const PROMPTS_SETTINGS_HREF = '/settings/skills#prompts';
 
 type Props = {
   prompts: Prompt[];

@@ -1508,5 +1508,22 @@
   "driveHandoffDone": "Pronto. Você já pode voltar ao seu chat.",
   "relinkDraftsNotice": "Vincular a conta novamente não reativa as publicações canceladas. Escolha um novo horário e aprove cada rascunho de novo.",
   "accountNotListed": "Não encontrou uma conta?",
-  "connectAnotherLogin": "Conecte outro acesso"
+  "connectAnotherLogin": "Conecte outro acesso",
+  "revokeGrantTitle": "Parar de compartilhar {label} com esta marca?",
+  "revokeGrantBody": "Todos na marca perdem as contas dela de uma vez. Você pode compartilhá-la de novo nesta página.",
+  "revokeGrantKeep": "Continuar compartilhando",
+  "promptArchiveConfirm": "Ele sai do seletor de prompts do compositor.",
+  "promptArchiveFailed": "Não foi possível arquivar o prompt. Tente novamente.",
+  "promptsSearch": "Buscar prompts",
+  "libraryNoMatch": "Nada corresponde à sua busca.",
+  "promptsPickOne": "Escolha um prompt para lê-lo.",
+  "archive": "Arquivar",
+  "skillSurface": "Aplica-se a",
+  "skillCopyToYours": "Copiar para suas habilidades",
+  "skillsViewerReadOnly": "Leitores podem ver as habilidades. Um proprietário, administrador ou operador as edita.",
+  "skillLibraryReadOnly": "Habilidade da biblioteca, somente leitura",
+  "skillArchiveConfirm": "Os agentes e o canvas deixam de aplicá-la.",
+  "skillArchiveFailed": "Não foi possível arquivar a habilidade. Tente novamente.",
+  "skillsSearch": "Buscar habilidades",
+  "skillsPickOne": "Escolha uma habilidade para ler suas diretrizes."
 }

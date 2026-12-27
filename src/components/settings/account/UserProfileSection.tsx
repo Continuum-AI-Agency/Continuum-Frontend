@@ -1,6 +1,6 @@
 'use client';
-import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { useRef, useState } from 'react';
 import { CurrentUserAvatar } from '@/components/current-user-avatar';
 import { LanguageSelector } from '@/components/i18n/LanguageSelector';
 import { Button } from '@/components/ui/button';
@@ -9,17 +9,16 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { useCurrentUserAvatar } from '@/hooks/useCurrentUserAvatar';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { useRouter } from '@/i18n/navigation';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { useAutosavedText } from '../useAutosavedText';
 
 type UserProfileSectionProps = {
   email: string;
   name: string | null;
-  lastSignIn: string | null;
 };
 
-export function UserProfileSection({ email, name, lastSignIn }: UserProfileSectionProps) {
-  const uiLocale = useLocale();
-
+export function UserProfileSection({ email, name }: UserProfileSectionProps) {
   const uiErrorMessage = useUiErrorMessage();
 
   const tUi = useTranslations('settings');
@@ -29,15 +28,7 @@ export function UserProfileSection({ email, name, lastSignIn }: UserProfileSecti
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { user, avatarUrl, initials, refresh } = useCurrentUserAvatar();
   const [isUploading, setIsUploading] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const router = useRouter();
-  const [displayName, setDisplayName] = useState(name ?? '');
-  const [isSavingName, setIsSavingName] = useState(false);
-  const trimmedName = displayName.trim();
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const handleUploadAvatar = async (file?: File | null) => {
     if (!file || !user) return;
@@ -51,6 +42,7 @@ export function UserProfileSection({ email, name, lastSignIn }: UserProfileSecti
       if (uploadError) throw uploadError;
       await supabase.auth.updateUser({ data: { avatar_url: path } });
       await refresh();
+      trackSettingsChange('profile_saved', { field: 'avatar' });
       show({
         title: tUi('m_46e014bb01'),
         description: tUi('m_12d6f0510d'),
@@ -67,29 +59,27 @@ export function UserProfileSection({ email, name, lastSignIn }: UserProfileSecti
     }
   };
 
-  const handleSaveName = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!trimmedName || trimmedName === name) return;
-    setIsSavingName(true);
-    try {
-      const { error } = await supabase.auth.updateUser({ data: { full_name: trimmedName } });
-      if (error) throw error;
+  const fullName = useAutosavedText({
+    stored: name ?? '',
+    save: async (next) => {
+      try {
+        const { error } = await supabase.auth.updateUser({ data: { full_name: next } });
+        if (error) throw error;
+      } catch (error) {
+        show({
+          title: tUi('displayNameSaveFailed'),
+          description: error instanceof Error ? uiErrorMessage(error) : undefined,
+          variant: 'error',
+        });
+        return false;
+      }
+      trackSettingsChange('profile_saved', { field: 'name' });
+      show({ title: tUi('displayNameSaved'), variant: 'success' });
       await refresh();
       router.refresh();
-      show({ title: tUi('displayNameSaved'), variant: 'success' });
-    } catch (error) {
-      show({
-        title: tUi('displayNameSaveFailed'),
-        description: error instanceof Error ? uiErrorMessage(error) : undefined,
-        variant: 'error',
-      });
-    } finally {
-      setIsSavingName(false);
-    }
-  };
-
-  const formattedLastSignIn =
-    mounted && lastSignIn ? new Date(lastSignIn).toLocaleString(uiLocale) : '—';
+      return true;
+    },
+  });
 
   return (
     <div className="flex flex-col gap-4">
@@ -117,44 +107,43 @@ export function UserProfileSection({ email, name, lastSignIn }: UserProfileSecti
           <span className="text-xs text-muted-foreground">{tUi('m_8437665d25')}</span>
         </div>
       </div>
-      <form onSubmit={handleSaveName} className="flex flex-col gap-2">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          fullName.commit();
+        }}
+        className="flex flex-col gap-2"
+      >
         <label htmlFor="settings-display-name" className="text-sm font-medium">
           {tUi('m_709a23220f')}
         </label>
-        <div className="flex flex-wrap items-center gap-3">
-          <Input
-            id="settings-display-name"
-            value={displayName}
-            onChange={(event) => setDisplayName(event.target.value)}
-            placeholder={initials ?? undefined}
-            autoComplete="name"
-            maxLength={120}
-            className="min-w-[260px] max-w-sm"
-            disabled={!user || isSavingName}
-          />
-          <Button
-            type="submit"
-            variant="outline"
-            disabled={!user || isSavingName || !trimmedName || trimmedName === name}
-          >
-            {tUi('displayNameSave')}
-          </Button>
-        </div>
+        <Input
+          id="settings-display-name"
+          value={fullName.value}
+          onChange={(event) => fullName.setValue(event.target.value)}
+          onBlur={fullName.commit}
+          placeholder={initials ?? undefined}
+          autoComplete="name"
+          maxLength={120}
+          className="max-w-sm"
+          disabled={!user}
+          aria-describedby="settings-display-name-hint"
+        />
+        <p id="settings-display-name-hint" className="text-xs text-muted-foreground">
+          {tUi('savesOnBlur')}
+        </p>
       </form>
-      <LanguageSelector scope="account" />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Detail label={tUi('m_84add5b295')} value={email} />
-        <Detail label={tUi('m_a21f88b1fd')} value={formattedLastSignIn} />
-      </div>
+      <LanguageSelector scope="account" label={tUi('uiLanguageLabel')} />
+      <Detail label={tUi('m_84add5b295')} value={email} />
     </div>
   );
 }
 
 function Detail({ label, value }: { label: string; value: string }) {
   return (
-    <div>
+    <div className="flex flex-col gap-0.5">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-sm">{value}</span>
+      <span className="text-sm break-all">{value}</span>
     </div>
   );
 }

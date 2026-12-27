@@ -1,7 +1,7 @@
 'use client';
 import { useTranslations } from 'next-intl';
 
-// Settings → Drive "Brand drives": each brand's storage, free space and mount location at a
+// Settings → Connected apps → Drive: "Brand drives": each brand's storage, free space and mount location at a
 // glance in one SettingsRowList; a row opens to its full numbers and copyable locations.
 
 import {

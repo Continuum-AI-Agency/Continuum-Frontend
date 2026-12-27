@@ -1,7 +1,7 @@
 'use client';
 import { useTranslations } from 'next-intl';
 
-// Settings → Projects: the create-and-manage surface for the sub-brand context scope.
+// Settings → Members: the create-and-manage surface for the sub-brand context scope.
 //
 // Deliberately NOT a rollup dashboard — no pipeline counts, no asset counts, no document
 // list. Those need reads across five schemas and belong to the wave that adds them; this is
@@ -13,13 +13,22 @@ import { useState } from 'react';
 import { Archive, ArchiveRestore, ChevronLeft, Pencil, Plus } from '@/components/icons';
 import { ProjectChip } from '@/components/projects';
 import { Button } from '@/components/ui/button';
+import { Item } from '@/components/ui/item';
 import { useCurrentUserAvatar } from '@/hooks/useCurrentUserAvatar';
 import { useProjectMutations, useProjects } from '@/lib/projects/hooks';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
+import { cn } from '@/lib/utils';
 import { ProjectForm } from './ProjectForm';
 
 type Screen = { kind: 'list' } | { kind: 'form'; project: Project | null };
 
-export function ProjectsSettingsSection({ brandId }: { brandId: string }) {
+export function ProjectsSettingsSection({
+  brandId,
+  canEdit,
+}: {
+  brandId: string;
+  canEdit: boolean;
+}) {
   const tUi = useTranslations('settings');
 
   // Reusing the existing session hook rather than adding a second way to ask who is signed
@@ -54,6 +63,7 @@ export function ProjectsSettingsSection({ brandId }: { brandId: string }) {
     setBusyId(project.id);
     try {
       await update.mutateAsync({ projectId: project.id, leadUserId: lead });
+      trackSettingsChange('project_saved', { field: 'lead' });
     } finally {
       setBusyId(null);
     }
@@ -64,6 +74,7 @@ export function ProjectsSettingsSection({ brandId }: { brandId: string }) {
     try {
       if (status === 'archived') {
         await archive.mutateAsync(project.id);
+        trackSettingsChange('project_saved', { field: 'archived' });
       } else {
         await update.mutateAsync({ projectId: project.id, status: 'active' });
       }
@@ -95,15 +106,17 @@ export function ProjectsSettingsSection({ brandId }: { brandId: string }) {
 
   return (
     <div className="flex max-w-2xl flex-col gap-3">
-      <Button
-        variant="default"
-        size="sm"
-        className="w-full justify-center"
-        onClick={() => setScreen({ kind: 'form', project: null })}
-      >
-        <Plus className="h-3.5 w-3.5" />
-        {tUi('m_e5bcbe241f')}
-      </Button>
+      {canEdit ? (
+        <Button
+          variant="default"
+          size="sm"
+          className="self-start"
+          onClick={() => setScreen({ kind: 'form', project: null })}
+        >
+          <Plus className="h-3.5 w-3.5" />
+          {tUi('m_e5bcbe241f')}
+        </Button>
+      ) : null}
 
       {isLoading ? (
         <p className="px-0.5 text-sm text-muted-foreground">{tUi('m_b8f7bb7e49')}</p>
@@ -113,6 +126,7 @@ export function ProjectsSettingsSection({ brandId }: { brandId: string }) {
         <>
           {mine.length > 0 ? (
             <ProjectRows
+              readOnly={!canEdit}
               heading={tUi('m_daf262b7ed')}
               projects={mine}
               emptyLabel=""
@@ -127,10 +141,13 @@ export function ProjectsSettingsSection({ brandId }: { brandId: string }) {
               rendering "Other projects" over an empty body is a heading pointing at nothing. */}
           {mine.length === 0 || theirs.length > 0 ? (
             <ProjectRows
+              readOnly={!canEdit}
               // Only worth a second heading once there is something to contrast it with.
-              heading={mine.length > 0 ? tUi('m_193c99c12e') : tUi('m_53e890d5f0')}
+              heading={mine.length > 0 ? tUi('m_193c99c12e') : ''}
               projects={theirs}
-              emptyLabel={mine.length > 0 ? '' : tUi('m_cf726f2de3')}
+              emptyLabel={
+                mine.length > 0 ? '' : canEdit ? tUi('m_cf726f2de3') : tUi('projectsEmptyViewer')
+              }
               busyId={busyId}
               currentUserId={user?.id ?? null}
               onEditAction={(project) => setScreen({ kind: 'form', project })}
@@ -140,7 +157,9 @@ export function ProjectsSettingsSection({ brandId }: { brandId: string }) {
           ) : null}
           {archived.length > 0 ? (
             <ProjectRows
+              readOnly={!canEdit}
               heading={tUi('m_eddc813f35')}
+              archived
               projects={archived}
               emptyLabel=""
               busyId={busyId}
@@ -178,7 +197,9 @@ function ProjectWindowBadge({ project }: { project: Project }) {
 }
 
 function ProjectRows({
+  readOnly,
   heading,
+  archived: archivedGroup = false,
   projects,
   emptyLabel,
   busyId,
@@ -187,7 +208,10 @@ function ProjectRows({
   onStatusAction,
   onLeadAction,
 }: {
+  /** Empty when the section title already names the list. */
   heading: string;
+  /** Archived rows offer Restore instead of Archive and Lead. */
+  archived?: boolean;
   projects: Project[];
   emptyLabel: string;
   busyId: string | null;
@@ -195,26 +219,30 @@ function ProjectRows({
   onEditAction: (project: Project) => void;
   onStatusAction: (project: Project) => void;
   onLeadAction?: (project: Project, lead: string | null) => void;
+  /** A viewer sees the projects; editing, leading and archiving are not theirs to do. */
+  readOnly: boolean;
 }) {
   const tUi = useTranslations('settings');
-
-  const archivedGroup = heading === 'Archived';
+  const tCommon = useTranslations('common');
 
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="px-0.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {heading}
-      </p>
+      {heading ? (
+        <p className="px-0.5 text-xs font-medium text-muted-foreground">{heading}</p>
+      ) : null}
       {projects.length === 0 ? (
         <p className="px-0.5 text-sm text-muted-foreground">{emptyLabel}</p>
       ) : (
         projects.map((project) => (
-          <div
+          <Item
             key={project.id}
-            className="flex items-start justify-between gap-2 rounded-md border border-border/60 px-2.5 py-1.5"
+            variant="outline"
+            size="xs"
+            className="flex-nowrap items-start justify-between"
           >
             <button
               type="button"
+              disabled={readOnly}
               onClick={() => onEditAction(project)}
               className="min-w-0 flex-1 text-left"
             >
@@ -234,7 +262,7 @@ function ProjectRows({
                   })}
               </span>
             </button>
-            <div className="flex shrink-0 items-center gap-0.5">
+            <div className={cn('flex shrink-0 items-center gap-0.5', readOnly && 'hidden')}>
               {onLeadAction && currentUserId && !archivedGroup ? (
                 <button
                   type="button"
@@ -266,7 +294,7 @@ function ProjectRows({
               <button
                 type="button"
                 aria-label={tUi('m_a79fb214ea', {
-                  v0: String(archivedGroup ? 'Restore' : 'Archive'),
+                  v0: archivedGroup ? tCommon('m_3cbe6d6b9a') : tCommon('archive'),
                   v1: String(project.name),
                 })}
                 disabled={busyId === project.id}
@@ -280,7 +308,7 @@ function ProjectRows({
                 )}
               </button>
             </div>
-          </div>
+          </Item>
         ))
       )}
     </div>

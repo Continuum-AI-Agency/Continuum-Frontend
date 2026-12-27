@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pill } from '@/components/kibo-ui/pill';
 import { Button } from '@/components/ui/button';
 import { http } from '@/lib/api/http';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -57,6 +58,7 @@ export function McpConnectionsSection() {
       setRevokingId(id);
       try {
         await http.request({ path: `/mcp/connections/${id}/revoke`, method: 'POST' });
+        trackSettingsChange('mcp_connection_revoked');
         await load();
       } catch {
         setState('error');

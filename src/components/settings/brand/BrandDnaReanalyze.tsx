@@ -307,7 +307,7 @@ export function BrandDnaReanalyze({
             {documents.length > 0
               ? tUi('brandDnaReanalyzeDocumentsHint')
               : tUi('brandDnaReanalyzeNoDocuments')}{' '}
-            <Link href="/settings/knowledge" className="underline underline-offset-2">
+            <Link href="/settings/brand-intelligence#knowledge" className="underline underline-offset-2">
               {tUi('brandDnaManageDocuments')}
             </Link>
           </p>

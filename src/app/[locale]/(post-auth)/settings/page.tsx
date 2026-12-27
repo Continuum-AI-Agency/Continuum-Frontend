@@ -16,6 +16,6 @@ export default async function SettingsIndex({
     for (const item of Array.isArray(value) ? value : [value]) rest.append(key, item);
   }
   const query = rest.toString();
-  const href = settingsHref(resolveSection(params.section));
-  redirect(query ? `${href}?${query}` : href);
+  const { section, anchor } = resolveSection(params.section);
+  redirect(`${settingsHref(section)}${query && `?${query}`}${anchor ? `#${anchor}` : ''}`);
 }

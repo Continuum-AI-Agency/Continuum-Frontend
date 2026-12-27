@@ -4,6 +4,7 @@ import { useCallback } from 'react';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import { useToast } from '@/components/ui/ToastProvider';
 import { usePathname, useRouter } from '@/i18n/navigation';
+import { trackSettingsChange } from '@/lib/settings/telemetry';
 import { purgeAllForBrand } from '@/lib/storage/brandScopedStorage';
 import * as storeRegistry from '@/lib/storage/storeRegistry';
 
@@ -27,6 +28,8 @@ export function useSwitchBrand() {
       if (!result.switched) {
         return { switched: false, prevBrandId: result.prevBrandId, redirected: false };
       }
+
+      trackSettingsChange('active_brand_switched', { brand_id: brandId });
 
       const event = {
         prevBrandId: result.prevBrandId,

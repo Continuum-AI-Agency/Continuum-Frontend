@@ -32,7 +32,7 @@ describe('StorageQuotaMeterView', () => {
       'Library is 80% full',
     );
     expect(screen.getByTestId('storage-quota-upgrade').getAttribute('href')).toBe(
-      '/settings/drive#storage',
+      '/settings/apps#storage',
     );
   });
 
@@ -42,7 +42,7 @@ describe('StorageQuotaMeterView', () => {
     expect(warning.textContent).toContain('Library full — uploads are paused');
     expect(warning.getAttribute('role')).toBe('alert');
     expect(screen.getByTestId('storage-quota-upgrade').getAttribute('href')).toBe(
-      '/settings/drive#storage',
+      '/settings/apps#storage',
     );
   });
 });

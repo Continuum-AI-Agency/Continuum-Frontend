@@ -106,10 +106,11 @@ const ROUTES: readonly Route[] = [
   { name: 'Settings', path: '/settings' },
   { name: 'Settings Brand Book', path: '/settings/brand-intelligence' },
   { name: 'Settings Integrations', path: '/settings/integrations' },
-  { name: 'Settings Knowledge', path: '/settings/knowledge' },
+  { name: 'Settings Members', path: '/settings/members' },
+  { name: 'Settings Skills', path: '/settings/skills' },
   { name: 'Settings Billing', path: '/settings/billing' },
-  { name: 'Settings Notifications', path: '/settings/notifications' },
-  { name: 'Settings Drive', path: '/settings/drive' },
+  { name: 'Settings Profile', path: '/settings/profile' },
+  { name: 'Settings Apps', path: '/settings/apps' },
   { name: 'Support', path: '/support' },
 ];
 

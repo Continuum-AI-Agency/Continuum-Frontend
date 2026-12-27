@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 
 // The first header to mount is the page load: focus stays where the browser put it. Every later
 // one is a section the member navigated to, so focus moves to its heading, which screen readers
@@ -18,12 +18,15 @@ export function SettingsPageHeader({
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => {
-    if (!hasMountedOnce) {
-      hasMountedOnce = true;
-      return;
-    }
-    heading.current?.focus();
+  // Before paint, so a search that then moves focus to one setting (revealSetting) goes last.
+  useLayoutEffect(() => {
+    const arrived = hasMountedOnce;
+    hasMountedOnce = true;
+    // A link can name a card (`/settings/apps#drive`). The section streams in after the browser
+    // looked for that id, so scroll to it now, and keep the heading's focus from scrolling back.
+    const card = document.getElementById(window.location.hash.slice(1));
+    if (arrived) heading.current?.focus({ preventScroll: Boolean(card) });
+    card?.scrollIntoView();
   }, []);
 
   return (
