@@ -13430,6 +13430,10 @@ export type Database = {
       }
     }
     Functions: {
+      accessible_brand_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       advance_automation_next_run: {
         Args: { p_automation_id: string; p_expected: string; p_next: string }
         Returns: boolean
