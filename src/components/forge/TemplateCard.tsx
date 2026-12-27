@@ -54,6 +54,7 @@ import { TemplateMorph, TemplateWireframe } from './TemplateWireframe';
 export type TemplateStatus =
   | 'reading'
   | 'parsed'
+  | 'read_only'
   | 'building'
   | 'draft'
   | 'ready'
@@ -70,6 +71,7 @@ export const TEMPLATE_STATUS: Record<
 > = {
   reading: { labelKey: 'opening_f4b13e93', tone: 'info', group: 'drafts' },
   parsed: { labelKey: 'ready_to_set_up_ba865ad5', tone: 'info', group: 'drafts' },
+  read_only: { labelKey: 'cadReadOnly', tone: 'info', group: 'drafts' },
   building: { labelKey: 'setting_up_dbdf27e5', tone: 'info', group: 'drafts' },
   draft: { labelKey: 'draft_ebf12ef4', tone: 'warning', group: 'drafts' },
   ready: { labelKey: 'ready_5fa7aac5', tone: 'success', group: 'ready' },
@@ -84,6 +86,7 @@ export const TEMPLATE_STATUS: Record<
  * a package the fleet never promoted and hand back a blank frame — so it outranks the run state.
  */
 export function templateStatus(input: {
+  family?: string;
   parseState: string;
   forgeState: string | null | undefined;
   templateKey: string | null;
@@ -91,6 +94,8 @@ export function templateStatus(input: {
   if (input.templateKey) return 'ready';
   if (input.parseState === 'pending') return 'reading';
   if (input.parseState !== 'parsed') return 'failed';
+  // Nothing renders a drawing yet, so "ready to set up" would promise a step that is not there.
+  if (input.family === 'autocad') return 'read_only';
   switch (input.forgeState) {
     case null:
     case undefined:

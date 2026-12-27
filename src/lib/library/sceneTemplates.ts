@@ -1,4 +1,6 @@
 import {
+  type CadTemplateView,
+  cadTemplateViewSchema,
   type ScenePreview,
   type ScenePreviewRequest,
   type SceneRenderHistory,
@@ -34,6 +36,19 @@ export function fetchSceneTemplate(
   return request({
     path: `${scenePath(assetId)}${brandQuery(brandId)}`,
     schema: sceneTemplateViewSchema,
+    signal,
+  });
+}
+
+/** An AutoCAD drawing on the same route: read only, so there is nothing to preview or render. */
+export function fetchCadTemplate(
+  brandId: string,
+  assetId: string,
+  signal?: AbortSignal,
+): Promise<CadTemplateView> {
+  return request({
+    path: `${scenePath(assetId)}${brandQuery(brandId)}`,
+    schema: cadTemplateViewSchema,
     signal,
   });
 }

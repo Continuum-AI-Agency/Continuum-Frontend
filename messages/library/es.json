@@ -1131,7 +1131,7 @@
   "uploadWaitingNetwork": "Esperando conexión…",
   "uploadSidecarFailed": "No se pudo adjuntar la vista previa complementaria",
   "uploadFontRefusal": "{file} es una fuente: las fuentes se guardan en el almacén de fuentes de la marca, no en la Biblioteca.",
-  "uploadSizeRefusal": "{file} tiene {size} MB: {kind, select, presentation {las plantillas de presentación deben tener {max, number} MB o menos} project {los proyectos y paquetes de After Effects deben tener {max, number} MB o menos} other {las cargas están limitadas a {max, number} MB por ahora}}.",
+  "uploadSizeRefusal": "{file} tiene {size} MB: {kind, select, presentation {las plantillas de presentación deben tener {max, number} MB o menos} drawing {los dibujos de AutoCAD deben tener {max, number} MB o menos} project {los proyectos y paquetes de After Effects deben tener {max, number} MB o menos} other {las cargas están limitadas a {max, number} MB por ahora}}.",
   "otherVersionComments": "{count, plural, one {# comentario} other {# comentarios}} en {viewingHead, select, yes {versiones anteriores} other {otras versiones}}",
   "commentMarkerAt": "Comentario en {timecode}: {title}",
   "commentMarkerFrom": "Comentario de {timecode}: {title}",

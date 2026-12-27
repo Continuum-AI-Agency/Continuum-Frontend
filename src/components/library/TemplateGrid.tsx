@@ -189,6 +189,8 @@ function TemplateCard({
         </p>
       )}
 
+      {/* The forge has no build for a drawing: it is read, and that is all of it. */}
+      {source.family === 'autocad' ? null : (
       <div className="mt-auto flex items-center justify-between gap-2 pt-1">
         <span className="truncate text-2xs text-muted-foreground">
           {source.templateKey ? (
@@ -215,6 +217,7 @@ function TemplateCard({
           {translateUi('send_to_forge_27b7284f')}
         </Button>
       </div>
+      )}
     </div>
   );
 }

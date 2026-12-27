@@ -10,6 +10,7 @@ export * from './attach';
 export * from './background-removal';
 export * from './blend-scene';
 export * from './brand-logo';
+export * from './cad-source';
 export * from './canvas-filing';
 export * from './client-render';
 export * from './clip';
