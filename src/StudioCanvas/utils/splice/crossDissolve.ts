@@ -13,6 +13,7 @@ import { drawActiveCaption } from './drawCaptions';
 import { drawFrameComposition } from './frameComposition';
 import { drawEffectFrame } from './frameDraw';
 import { localSecAt, type TickRun, tickGraceSec, tickSec } from './frameGrid';
+import type { FrameSink } from './timelineVideoTrack';
 import { drawCanvasBackground } from './letterbox';
 import { atDecodableTime, framesAtSourceTimes, sourceSecAt } from './sourceClock';
 
@@ -26,7 +27,6 @@ import { atDecodableTime, framesAtSourceTimes, sourceSecAt } from './sourceClock
 
 type MediabunnyModule = typeof import('mediabunny');
 type MbInput = InstanceType<MediabunnyModule['Input']>;
-type MbCanvasSource = InstanceType<MediabunnyModule['CanvasSource']>;
 type Frame = { image: CanvasImageSource; width: number; height: number };
 
 const OVERLAP_FPS = 30;
@@ -311,7 +311,7 @@ const clipOutputDuration = (clip: CrossDissolveClip): number =>
 export async function appendOverlapTransition(params: {
   mb: MediabunnyModule;
   ctx: OffscreenCanvasRenderingContext2D;
-  videoSource: MbCanvasSource;
+  videoSource: FrameSink;
   targetWidth: number;
   targetHeight: number;
   backgroundColor?: string;

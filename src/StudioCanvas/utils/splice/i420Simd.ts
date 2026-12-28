@@ -1,7 +1,7 @@
 import { I420_SIMD_WASM_BASE64 } from './i420SimdWasm';
 import type { I420Layout } from './timelineVideoSource';
 
-/** Fraction bits of a weight handed to i420Simd.rs: the 20 of the sums and 11 more. */
+/** Fraction bits of a weight handed to i420Simd.rs, which rounds it to the 15 it uses. */
 export const SIMD_WEIGHT_BITS = 31;
 /** The module keeps its stack in the first page; everything here starts on the second. */
 const BASE = 65_536;

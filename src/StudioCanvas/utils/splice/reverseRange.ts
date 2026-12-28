@@ -1,4 +1,5 @@
 import { appendRange, fillSilence, loadMediabunny, throwIfAborted } from './appendRange';
+import type { FrameSink } from './timelineVideoTrack';
 import { drawLetterboxed } from './letterbox';
 import type { SpliceProgress, SpliceResult } from './spliceClips';
 
@@ -17,7 +18,6 @@ import type { SpliceProgress, SpliceResult } from './spliceClips';
 
 type MediabunnyModule = Awaited<ReturnType<typeof loadMediabunny>>;
 type MbInput = InstanceType<MediabunnyModule['Input']>;
-type MbCanvasSource = InstanceType<MediabunnyModule['CanvasSource']>;
 type MbAudioSampleSource = InstanceType<MediabunnyModule['AudioSampleSource']>;
 
 const DEFAULT_VIDEO_BITRATE = 6_000_000;
@@ -84,7 +84,7 @@ export interface AppendReversedRangeParams {
   input: MbInput;
   range: { startSec: number; endSec: number };
   ctx: OffscreenCanvasRenderingContext2D;
-  videoSource: MbCanvasSource;
+  videoSource: FrameSink;
   targetWidth: number;
   targetHeight: number;
   cumulativeOffset: number;
