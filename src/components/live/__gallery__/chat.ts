@@ -1,6 +1,8 @@
 // Answers as Jaina and the Organic agent write them for the Live chat (the grammar of contracts
 // `chat-format.ts`), shaped on real turns with the names and figures invented. The gallery draws
-// them with the chat's own `ChatAnswer`, at the chat's width.
+// them with the chat's own `ChatAnswer`, at the chat's width. An entry with `fold` is an answer that
+// placed modules: the chat shows its summary and the "Ver respuesta completa" button (FoldedAnswer,
+// owner pick 1A), folded or open.
 
 import type { GalleryLocale } from './fixtures';
 
@@ -9,7 +11,39 @@ export type GalleryChatAnswer = {
   agent: 'jaina' | 'organic';
   question: string;
   answer: string;
+  fold?: 'folded' | 'open';
 };
+
+const FOLD_ES = [
+  'Subió 18% porque el video de `Prospección – Video 15s` se cansó. En los últimos 7 días en Meta, el costo por resultado llegó a [risk: $168 MXN | +18%] y el CTR bajó a [risk: 1.2% | -0.7 pp].',
+  '',
+  '## Qué pasó',
+  'El video lleva 24 días activo y su frecuencia llegó a **4.6**: la misma gente lo vio casi cinco veces. Desde el martes, cada clic cuesta 22% más.',
+  '',
+  '## Por qué',
+  'Los otros dos anuncios de la campaña siguen en su costo de siempre ([positive: $131 MXN] y [positive: $138 MXN]). El alza está en un solo anuncio, que se lleva **61%** del gasto de la campaña.',
+  '',
+  '## Qué haría',
+  'Pausar el video y pasar su presupuesto a `Carrusel – Clase gratis`, que trae resultados a $131 MXN. Renovar el video con un gancho nuevo esta semana.',
+  '',
+  '[action high: Pausar `Prospección – Video 15s` | −$11 MXN por resultado, estimado | why: Su frecuencia pasó de 4]',
+  '[action medium: Mover 20% del presupuesto a `Carrusel – Clase gratis` | +38 resultados por semana]',
+].join('\n');
+
+const FOLD_EN = [
+  'It rose 18% because the `Prospecting – Video 15s` ad wore out. Over the last 7 days on Meta, cost per result reached [risk: $168 MXN | +18%] and CTR fell to [risk: 1.2% | -0.7 pp].',
+  '',
+  '## What happened',
+  'The video has run for 24 days and its frequency reached **4.6**: the same people saw it almost five times. Since Tuesday each click costs 22% more.',
+  '',
+  '## Why',
+  'The other two ads in the campaign hold their usual cost ([positive: $131 MXN] and [positive: $138 MXN]). The rise sits in one ad, which takes **61%** of the campaign spend.',
+  '',
+  '## What I would do',
+  'Pause the video and move its budget to `Carousel – Free class`, which brings results at $131 MXN. Refresh the video with a new hook this week.',
+  '',
+  '[action high: Pause `Prospecting – Video 15s` | −$11 MXN per result, estimated | why: Its frequency passed 4]',
+].join('\n');
 
 const ES: GalleryChatAnswer[] = [
   {
@@ -98,6 +132,40 @@ const ES: GalleryChatAnswer[] = [
   },
 ];
 
+const ES_FOLDS: GalleryChatAnswer[] = [
+  {
+    id: 'fold',
+    agent: 'jaina',
+    question: '¿Por qué subió el costo por resultado esta semana?',
+    answer: FOLD_ES,
+    fold: 'folded',
+  },
+  {
+    id: 'fold-open',
+    agent: 'jaina',
+    question: '¿Por qué subió el costo por resultado esta semana?',
+    answer: FOLD_ES,
+    fold: 'open',
+  },
+];
+
+const EN_FOLDS: GalleryChatAnswer[] = [
+  {
+    id: 'fold',
+    agent: 'jaina',
+    question: 'Why did cost per result go up this week?',
+    answer: FOLD_EN,
+    fold: 'folded',
+  },
+  {
+    id: 'fold-open',
+    agent: 'jaina',
+    question: 'Why did cost per result go up this week?',
+    answer: FOLD_EN,
+    fold: 'open',
+  },
+];
+
 const EN: GalleryChatAnswer[] = [
   {
     id: 'jaina',
@@ -125,4 +193,4 @@ const EN: GalleryChatAnswer[] = [
 ];
 
 export const galleryChatAnswers = (locale: GalleryLocale): GalleryChatAnswer[] =>
-  locale === 'es' ? ES : EN;
+  locale === 'es' ? [...ES, ...ES_FOLDS] : [...EN, ...EN_FOLDS];

@@ -70,6 +70,10 @@ export type ChatCopy = {
   /** The answer whole, unfolded in the chat, and folded back. */
   fullAnswer: string;
   shortAnswer: string;
+  /** What the full answer adds to the summary: its parts and their reading time ("3 partes · 40 s"). */
+  fullAnswerMeta: (parts: number, seconds: number) => string;
+  /** Beside "Ver menos": where it takes the reader. */
+  shortAnswerMeta: string;
   /** The answer whole in a panel beside the canvas, inside Live. */
   openBeside: string;
   /**
@@ -141,6 +145,10 @@ export type ChatCopy = {
   conclusionUpdated: string;
 };
 
+/** A reading time in the chat's words: "40 s" under a minute, "2 min" from there. */
+const readingTime = (seconds: number): string =>
+  seconds < 60 ? `${seconds} s` : `${Math.round(seconds / 60)} min`;
+
 const ES: ChatCopy = {
   placeholder: 'Pregúntale a Jaina sobre tu pauta o tu contenido orgánico',
   send: 'Enviar',
@@ -199,6 +207,9 @@ const ES: ChatCopy = {
   openJainaAnswer: 'Ver respuesta completa',
   fullAnswer: 'Ver respuesta completa',
   shortAnswer: 'Ver menos',
+  fullAnswerMeta: (parts, seconds) =>
+    `${parts === 1 ? '1 parte' : `${parts} partes`} · ${readingTime(seconds)}`,
+  shortAnswerMeta: 'volver al resumen',
   openBeside: 'Abrir al lado',
   actions: {
     label: 'Acciones recomendadas',
@@ -333,6 +344,9 @@ const EN: ChatCopy = {
   openJainaAnswer: 'See the full answer',
   fullAnswer: 'See the full answer',
   shortAnswer: 'Show less',
+  fullAnswerMeta: (parts, seconds) =>
+    `${parts === 1 ? '1 part' : `${parts} parts`} · ${readingTime(seconds)}`,
+  shortAnswerMeta: 'back to the summary',
   openBeside: 'Open beside',
   actions: {
     label: 'Recommended actions',

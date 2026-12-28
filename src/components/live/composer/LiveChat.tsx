@@ -84,6 +84,7 @@ import {
 } from './ChatReferences';
 import { say, useChatCopy, useChatLocale } from './copy';
 import { useLiveChatEvents } from './events';
+import { FoldedAnswer } from './FoldedAnswer';
 import { FullAnswerSheet } from './FullAnswer';
 import { flashModuleWhenThere, JainaReceipt, onPhone } from './JainaReceipt';
 import { PlanRequired } from './PlanRequired';
@@ -266,7 +267,6 @@ function Turn({
   from: string;
   organicCards: ReactNode;
 }) {
-  const [unfolded, setUnfolded] = useState(false);
   const [beside, setBeside] = useState(false);
   const copy = useChatCopy();
   const facts = answer?.facts;
@@ -310,15 +310,17 @@ function Turn({
     );
   }
   // An answer about a module (a pointed-at mark, a card's question) stays short: its figure is
-  // drawn beside it (PointedFigure) and the rest unfolds on demand.
+  // drawn beside it (PointedFigure) and the rest unfolds in place from the button under the
+  // summary (FoldedAnswer, owner pick 1A).
   const split = splitChatAnswer(conclusion?.text ?? answer.text);
-  const short = modules.length > 0 || turn.selection ? shortAnswer(split.body) : split.body;
-  const folds = short.trim() !== split.body.trim();
-  // A question asked back closes the answer with its options, as an option line would.
-  const { body: text, ...lines } = withChatClarification(
-    { ...split, body: folds && unfolded ? split.body : short },
-    answer.clarification,
-  );
+  const summary = modules.length > 0 || turn.selection ? shortAnswer(split.body) : split.body;
+  const folds = summary.trim() !== split.body.trim();
+  // A question asked back closes the answer, folded or whole, with its options, as an option
+  // line would.
+  const { body, ...lines } = withChatClarification(split, answer.clarification);
+  const short = folds
+    ? withChatClarification({ ...split, body: summary }, answer.clarification).body
+    : body;
   const changes = answer.canvas ? stillTrue(answer.canvas, turn, present) : undefined;
   // Everything the turn changed is back as it was: it was undone, before or after a reload.
   const takenBack =
@@ -357,35 +359,34 @@ function Turn({
           undone={(turn.undone ?? false) || takenBack}
         />
       ) : null}
-      {text || lines.actions.length > 0 || lines.options.length > 0 ? (
+      {short || lines.actions.length > 0 || lines.options.length > 0 ? (
         <div data-testid="live-chat-jaina-text">
-          <ChatAnswer {...lines} brandId={brandId} onAsk={onAsk} text={text} turnKey={turn.id} />
+          {folds ? (
+            <FoldedAnswer
+              {...lines}
+              brandId={brandId}
+              onAsk={onAsk}
+              onBeside={() => setBeside(true)}
+              summary={short}
+              text={body}
+              turnKey={turn.id}
+            />
+          ) : (
+            <ChatAnswer {...lines} brandId={brandId} onAsk={onAsk} text={short} turnKey={turn.id} />
+          )}
         </div>
       ) : null}
       {conclusion?.updated ? <ConclusionUpdated /> : null}
       {facts && facts.plans.length > 0 ? <PlanRequired plans={facts.plans} from={from} /> : null}
-      {folds || modules.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {folds ? (
-            <button
-              aria-expanded={unfolded}
-              className="font-medium text-primary text-xs hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-              data-testid="live-chat-unfold"
-              onClick={() => setUnfolded((value) => !value)}
-              type="button"
-            >
-              {unfolded ? copy.shortAnswer : copy.fullAnswer}
-            </button>
-          ) : null}
-          <button
-            className="font-medium text-muted-foreground text-xs hover:text-foreground hover:underline"
-            data-testid="live-chat-open-beside"
-            onClick={() => setBeside(true)}
-            type="button"
-          >
-            {copy.openBeside}
-          </button>
-        </div>
+      {!folds && modules.length > 0 ? (
+        <button
+          className="self-start font-medium text-muted-foreground text-xs hover:text-foreground hover:underline"
+          data-testid="live-chat-open-beside"
+          onClick={() => setBeside(true)}
+          type="button"
+        >
+          {copy.openBeside}
+        </button>
       ) : null}
       <FullAnswerSheet
         modules={modules}

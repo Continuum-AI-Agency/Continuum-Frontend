@@ -77,6 +77,7 @@ import { type LiveServerReads, primeLiveServerReads } from '@/lib/live/serverRea
 import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
 import { LiveCanvasBackdrop } from '../backdrop/LiveCanvasBackdrop';
+import { LiveCanvasSky } from '../backdrop/LiveSky';
 import {
   LIVE_OPEN_EXECUTE_EVENT,
   type OpenExecuteDetail,
@@ -563,7 +564,9 @@ export function LiveShell({
                     {tab === 'now' ? (
                       <div className="relative min-h-0 flex-1" data-testid="live-now-view">
                         <LiveCanvasLanguage>
-                          <NowPanel initialNow={canvasId ? null : initialNow} />
+                          <LiveCanvasSky>
+                            <NowPanel initialNow={canvasId ? null : initialNow} />
+                          </LiveCanvasSky>
                         </LiveCanvasLanguage>
                       </div>
                     ) : tab === 'execute' ? (

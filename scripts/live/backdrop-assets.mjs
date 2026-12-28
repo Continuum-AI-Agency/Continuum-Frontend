@@ -2,11 +2,15 @@
 // The Live canvas backdrops "Grano fino" and "Estrellas" are small static tiles in
 // public/live/backdrop/, drawn here once with a fixed seed so every build ships the same bytes and
 // nothing is generated in the browser. All are alpha masks: the shapes are black at an opacity, and
-// the page paints them through `mask-image` in a --live-* token colour, so one file serves light and
-// dark. The stars keep the owner-approved preview's recipe (fondos-live.html, tex('stars')): its
-// speck sizes, opacities, sparkles and constellation shapes at its light-theme strength. Where the
-// preview repeated one 350px tile, the sky here is two tiles of different sizes (stardust 1180px,
-// constellations 1630px) so the pattern only repeats every few thousand pixels and no grid shows.
+// the page paints them through `mask-image` in a --live-* token colour (shell/frame.ts), so one file
+// serves light and dark.
+//
+// "Estrellas" follows the sky the owner picked on 2026-12-28 (option 2B, with 2C's constellations):
+// stars you can see, 1 to 5 px in three brightnesses, a few of the brightest with a four-point
+// glint. Two tiles of different sizes (stardust 1180px: the dim and middle stars; starlight 1630px:
+// the bright ones and their glints) so the sky only repeats every few thousand pixels and no grid
+// shows. The constellations are not in a tile: they are real figures placed in the canvas's empty
+// bands (backdrop/LiveSky.tsx), so none ever crosses a chart.
 //
 // Run: node scripts/live/backdrop-assets.mjs   (writes the files)
 //      node scripts/live/backdrop-assets.mjs --check   (exits 1 when the committed files drift)
@@ -31,26 +35,37 @@ function rng(seed) {
 
 const fixed = (n, digits = 1) => Number(n.toFixed(digits)).toString();
 
-/** Tiles are drawn at twice their CSS size, as the preview did, so a 0.35 radius is a crisp speck. */
+/** Tiles are drawn at twice their CSS size, so a 1px star is a crisp dot. */
 const SCALE = 2;
 /** Shown sizes in CSS px; their least common multiple is far beyond any screen. */
 export const STARDUST_TILE = 1180;
-export const CONSTELLATIONS_TILE = 1630;
-/** The preview's light-theme strength for stars. */
-const STRENGTH = 1.7;
+export const STARLIGHT_TILE = 1630;
+
 /**
- * The owner wants the sky to read in light theme, so the tiles carry a further boost: 1.7x on the
- * specks and sparkles, 2x on the constellations. Dark paints them through a thinner colour
- * (frame.ts) so it stays where the preview had it.
+ * The three brightnesses (the picked mockup's recipe): a star's diameter in CSS px and its
+ * opacity, each drawn from a range. Most stars are dim; one in four is a middle star; the bright
+ * ones are few and carry the glints.
  */
-export const LIGHT_BOOST = { stardust: 1.7, constellations: 2 };
-const alpha = (a, boost) => fixed(Math.min(1, a * boost), 3);
-/** The preview's density: 200 specks and 4 sparkles on a 350px tile. */
-const PREVIEW_TILE = 350;
+export const STAR_CLASSES = {
+  dim: { diameter: [1, 2], opacity: [0.35, 0.55] },
+  mid: { diameter: [2, 3.2], opacity: [0.6, 0.8] },
+  bright: { diameter: [3.4, 5], opacity: [0.95, 0.95] },
+};
+/** Stars per tile: about 2 per 10,000 px² over both tiles, as in the picked mockup. */
+const STARDUST_STARS = 230;
+const STARDUST_MID_SHARE = 0.25;
+const STARLIGHT_BRIGHT = 40;
+const STARLIGHT_MID = 30;
+/** Half the bright stars carry a glint: a thin cross 10px wide. */
+const GLINT_SHARE = 0.5;
+const GLINT_LENGTH = 10;
+const GLINT_WIDTH = 0.7;
+const GLINT_OPACITY = 0.5;
 
 const svg = (size, body) =>
   [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">`,
+    // A mask tile, never shown as an image: nothing in it for a screen reader.
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">`,
     ...body,
     '</svg>',
     '',
@@ -62,7 +77,7 @@ function wrapped(x, y, r, size) {
   return wraps(x).flatMap((dx) => wraps(y).map((dy) => [x + dx, y + dy]));
 }
 
-/** Dots as relative moves, row by row: the shortest path text for many scattered specks. */
+/** Dots as relative moves, row by row: the shortest path text for many scattered stars. */
 function relativeDots(points) {
   const sorted = [...points].sort(([ax, ay], [bx, by]) => ay - by || ax - bx);
   let [cx, cy] = [0, 0];
@@ -75,70 +90,80 @@ function relativeDots(points) {
     .join('');
 }
 
+const between = (R, [low, high]) => low + R() * (high - low);
+
 /**
- * Stardust: the preview's specks at its density, mostly 0.35-0.8 with one in sixteen a little
- * larger and brighter, plus a few thin 4-point sparkles. Each speck is a zero-length round-capped
- * stroke, and specks of like size and opacity share one path, which keeps ~2,300 of them small.
+ * Stars of one tile: each a zero-length round-capped stroke as wide as the star, stars of like size
+ * and opacity sharing one path (sizes in steps of 0.5px, opacities in sixteenths), which keeps a few
+ * hundred of them small.
  */
-export function renderStardustSvg() {
-  const size = STARDUST_TILE * SCALE;
-  const R = rng(4892);
-  const density = (STARDUST_TILE / PREVIEW_TILE) ** 2;
+function starPaths(stars, size) {
   const buckets = new Map();
-  for (let i = 0; i < Math.round(200 * density); i++) {
-    const big = R() < 0.06;
-    const x = R() * size;
-    const y = R() * size;
-    const r = big ? 0.9 + R() * 0.5 : 0.35 + R() * 0.45;
-    const a = Math.min(1, ((big ? 0.22 : 0.08) + R() * 0.16 * STRENGTH) * LIGHT_BOOST.stardust);
-    const key = `${fixed(Math.round(r * 10) / 5, 1)}|${fixed(Math.round(a * 16) / 16, 3)}`;
+  for (const { x, y, diameter, opacity } of stars) {
+    const width = Math.round(diameter * SCALE * 2) / 2;
+    const key = `${fixed(width, 1)}|${fixed(Math.round(opacity * 16) / 16, 3)}`;
     const points = buckets.get(key) ?? [];
-    for (const [wx, wy] of wrapped(x, y, r, size)) points.push([Math.round(wx), Math.round(wy)]);
+    for (const [wx, wy] of wrapped(x, y, width / 2, size)) points.push([Math.round(wx), Math.round(wy)]);
     buckets.set(key, points);
   }
-  const specks = [...buckets.entries()]
+  return [...buckets.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([key, points]) => {
       const [width, opacity] = key.split('|');
       return `<path stroke-width="${width}" stroke-opacity="${opacity}" d="${relativeDots(points)}"/>`;
     });
-  const sparkles = [];
-  for (let i = 0; i < 10; i++) {
-    const x = Math.round(R() * (size - 20) + 10);
-    const y = Math.round(R() * (size - 20) + 10);
-    sparkles.push(`M${x - 2.5} ${y}h5M${x} ${y - 2.5}v5`);
+}
+
+function scatter(R, size, count, kind) {
+  const stars = [];
+  for (let i = 0; i < count; i++) {
+    const star = STAR_CLASSES[kind];
+    stars.push({
+      x: R() * size,
+      y: R() * size,
+      diameter: between(R, star.diameter),
+      opacity: between(R, star.opacity),
+      kind,
+    });
   }
+  return stars;
+}
+
+/** Stardust: the dim and middle stars, the bulk of the sky. */
+export function renderStardustSvg() {
+  const size = STARDUST_TILE * SCALE;
+  const R = rng(4892);
+  const mid = Math.round(STARDUST_STARS * STARDUST_MID_SHARE);
+  const stars = [
+    ...scatter(R, size, STARDUST_STARS - mid, 'dim'),
+    ...scatter(R, size, mid, 'mid'),
+  ];
   return svg(size, [
-    `<g fill="none" stroke="black" stroke-linecap="round">${specks.join('')}</g>`,
-    `<path fill="none" stroke="black" stroke-width="0.6" stroke-opacity="${alpha(0.18 * STRENGTH, LIGHT_BOOST.stardust)}" d="${sparkles.join('')}"/>`,
+    `<g fill="none" stroke="black" stroke-linecap="round">${starPaths(stars, size).join('')}</g>`,
   ]);
 }
 
-/**
- * Constellations: six small figures of 5-6 stars joined by a hairline, one in each sixth of a tile
- * larger than the stardust's (two or three in a desktop view), jittered so they never line up.
- */
-export function renderConstellationsSvg() {
-  const size = CONSTELLATIONS_TILE * SCALE;
+/** Starlight: the bright stars, half of them with a glint, and a few more middle ones. */
+export function renderStarlightSvg() {
+  const size = STARLIGHT_TILE * SCALE;
   const R = rng(1630);
-  const lines = [];
-  const stars = [];
-  for (let g = 0; g < 6; g++) {
-    let px = (((g % 3) + 0.15 + R() * 0.6) / 3) * size;
-    let py = ((Math.floor(g / 3) + 0.15 + R() * 0.6) / 2) * size;
-    const pts = [[px, py]];
-    const count = 5 + Math.floor(R() * 2);
-    for (let i = 1; i < count; i++) {
-      px += (R() - 0.4) * 60;
-      py += (R() - 0.5) * 50;
-      pts.push([px, py]);
-    }
-    lines.push(pts.map(([x, y], i) => `${i ? 'L' : 'M'}${fixed(x)} ${fixed(y)}`).join(''));
-    for (const [x, y] of pts) stars.push(`M${fixed(x)} ${fixed(y)}h0`);
-  }
+  const margin = GLINT_LENGTH * SCALE;
+  const bright = scatter(R, size - 2 * margin, STARLIGHT_BRIGHT, 'bright').map((star) => ({
+    ...star,
+    x: star.x + margin,
+    y: star.y + margin,
+  }));
+  const stars = [...bright, ...scatter(R, size, STARLIGHT_MID, 'mid')];
+  const half = (GLINT_LENGTH * SCALE) / 2;
+  const glints = bright
+    .filter(() => R() < GLINT_SHARE)
+    .map(({ x, y }) => {
+      const [cx, cy] = [Math.round(x), Math.round(y)];
+      return `M${cx - half} ${cy}h${2 * half}M${cx} ${cy - half}v${2 * half}`;
+    });
   return svg(size, [
-    `<path fill="none" stroke="black" stroke-width="0.6" stroke-opacity="${alpha(0.1 * STRENGTH, LIGHT_BOOST.constellations)}" d="${lines.join('')}"/>`,
-    `<path fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-opacity="${alpha(0.3 * STRENGTH, LIGHT_BOOST.constellations)}" d="${stars.join('')}"/>`,
+    `<g fill="none" stroke="black" stroke-linecap="round">${starPaths(stars, size).join('')}</g>`,
+    `<path fill="none" stroke="black" stroke-linecap="round" stroke-width="${fixed(GLINT_WIDTH * SCALE, 2)}" stroke-opacity="${GLINT_OPACITY}" d="${glints.join('')}"/>`,
   ]);
 }
 
@@ -161,7 +186,7 @@ export function renderGrainSvg() {
 
 export const BACKDROP_ASSETS = {
   'stardust.svg': renderStardustSvg,
-  'constellations.svg': renderConstellationsSvg,
+  'starlight.svg': renderStarlightSvg,
   'grain.svg': renderGrainSvg,
 };
 
