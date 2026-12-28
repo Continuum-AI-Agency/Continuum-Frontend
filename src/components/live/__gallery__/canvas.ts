@@ -9,7 +9,6 @@ import type {
   LiveOrigin,
   LiveSize,
 } from '@continuum/contracts';
-import type { LiveFilterState } from '@/lib/live/filters';
 import { GALLERY_NOW, type GalleryLocale, galleryFixtures, galleryModule } from './fixtures';
 
 /** The canvas's latest turn: what it placed is the latest answer. */
@@ -160,41 +159,18 @@ export function galleryCanvas(locale: GalleryLocale): {
   return { modules, order: modules.map((module) => module.id) };
 }
 
-/** The id the gallery's canvas is drawn under (its board filter is seeded against it). */
+/** The id the gallery's canvas is drawn under (its suggestions are seeded against it). */
 export const galleryCanvasId = (locale: GalleryLocale): string =>
   locale === 'es' ? '00000000-0000-4000-8000-0000000000e2' : '00000000-0000-4000-8000-0000000000e1';
 
-/** The canvas's lede, invented: a filter applied (with one module it could not reach) and two of
- *  Jaina's suggestions, one on a module of the canvas. */
+/** The canvas's lede, invented: two of Jaina's suggestions, one on a module of the canvas. */
 export function galleryLede(
   locale: GalleryLocale,
   modules: readonly LiveModule[],
-): { filter: LiveFilterState; suggestions: LiveCanvasSuggestionsResponse } {
+): { suggestions: LiveCanvasSuggestionsResponse } {
   const s = (en: string, es: string) => (locale === 'es' ? es : en);
   const idOf = (type: string) => modules.find((module) => module.type === type)?.id ?? type;
   const canvasId = galleryCanvasId(locale);
-  const filter: LiveFilterState = {
-    filter: {
-      platforms: ['meta'],
-      chips: [
-        { id: 'platforms', label: { en: 'Meta', es: 'Meta' } },
-        { id: 'window', label: { en: 'Last 30 days', es: 'Últimos 30 días' } },
-      ],
-    },
-    undoToken: 'gallery-undo',
-    appliedAt: GALLERY_NOW,
-    skipped: [
-      {
-        moduleId: idOf('competitor-moves'),
-        type: 'competitor-moves',
-        reason: s(
-          'Competitor moves cannot be filtered by platform.',
-          'Los movimientos de la competencia no se pueden filtrar por plataforma.',
-        ),
-        partial: false,
-      },
-    ],
-  };
   const suggestion = (
     n: number,
     type: string,
@@ -217,7 +193,6 @@ export function galleryLede(
     decidedAt: null,
   });
   return {
-    filter,
     suggestions: {
       suggestions: [
         suggestion(
