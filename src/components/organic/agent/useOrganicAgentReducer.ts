@@ -67,6 +67,8 @@ export type PanelState = {
    * rendered as a subtle status swap on the streaming indicator, not an error.
    */
   streamRetrying: { attempt: number; reason?: string } | null;
+  /** A message was added to the running turn and the agent has not reached its next step yet. */
+  steerPending: boolean;
 };
 
 export type PanelAction =
@@ -79,6 +81,8 @@ export type PanelAction =
       messageId: string;
       metadata?: AgentMentionMetadata;
     }
+  /** A message for the turn that is already running: shown above the answer it is steering. */
+  | { type: 'STEER'; content: string; messageId: string }
   | { type: 'BEGIN_STREAMING'; messageId: string }
   | { type: 'DISCARD_MESSAGE'; messageId: string }
   | { type: 'WITHDRAW_USER_MESSAGE'; messageId: string }
@@ -132,6 +136,7 @@ export type PanelAction =
   | { type: 'TOOL_APPROVAL_ADD'; approval: ToolApproval }
   | { type: 'TOOL_APPROVAL_RESOLVE'; approvalId: string }
   | { type: 'BULK_RUN_START'; run: BulkRunRef }
+  | { type: 'BULK_RUN_REFUSED'; planId: string }
   | { type: 'MEDIA_RESOLUTION'; report: MediaResolutionReport }
   | { type: 'CLEAR_MEDIA_RESOLUTION' }
   | { type: 'SESSION_SWITCH'; sessionId: string; messages: ConversationMessage[] }
@@ -526,6 +531,7 @@ export function initialPanelState(): PanelState {
     pendingAutoRetry: null,
     autoRetryConsumed: false,
     streamRetrying: null,
+    steerPending: false,
   };
 }
 
@@ -589,6 +595,17 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
       };
     }
 
+    // Where history puts it too: the reply is stored when the turn ends, after what steered it.
+    case 'STEER': {
+      const message = { id: action.messageId, role: 'user' as const, content: action.content };
+      const reply = state.messages.findIndex((m) => m.id === state.streamingMessageId);
+      return {
+        ...state,
+        messages: state.messages.toSpliced(reply < 0 ? state.messages.length : reply, 0, message),
+        steerPending: true,
+      };
+    }
+
     case 'MEDIA_RESOLUTION':
       return { ...state, mediaResolution: action.report };
 
@@ -605,7 +622,7 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
         ...state,
         messages: [
           ...state.messages,
-          { id: action.messageId, role: 'assistant' as const, content: '', approvalReply: true },
+          { id: action.messageId, role: 'assistant' as const, content: '', unprompted: true },
         ],
         streamingMessageId: action.messageId,
         pendingAutoRetry: null,
@@ -629,7 +646,11 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
     }
 
     case 'DISCARD_MESSAGE':
-      return { ...state, messages: state.messages.filter((m) => m.id !== action.messageId) };
+      return {
+        ...state,
+        messages: state.messages.filter((m) => m.id !== action.messageId),
+        steerPending: false,
+      };
 
     // The turn was shown before the canvas was saved and never started: take back the message
     // and the empty reply under it. After a session switch neither is here any more.
@@ -667,6 +688,7 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
         // A tool call after response.retrying means the retried call is running again.
         queuedAheadOf: null,
         streamRetrying: null,
+        steerPending: false,
         messages: state.messages.map((m) =>
           m.id === state.streamingMessageId
             ? { ...m, toolCalls: [...(m.toolCalls ?? []), action.event] }
@@ -745,7 +767,16 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
       }
       return {
         ...state,
-        messages: [...state.messages, { id: action.messageId, role: 'assistant', content: '' }],
+        messages: [
+          ...state.messages,
+          {
+            id: action.messageId,
+            role: 'assistant',
+            content: '',
+            // Nothing was asked since the last answer: the agent picked the thread up itself.
+            ...(state.messages.at(-1)?.role === 'assistant' ? { unprompted: true } : {}),
+          },
+        ],
         streamingMessageId: action.messageId,
         pendingAutoRetry: null,
         autoRetryConsumed: false,
@@ -761,6 +792,7 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
         streamingMessageId: null,
         queuedAheadOf: null,
         streamRetrying: null,
+        steerPending: false,
       };
       // A run that ended without a word, a tool call or a card rendered as an empty bubble the
       // user could only stare at. It gets the error row and its Retry instead. A turn that is
@@ -786,6 +818,7 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
         ...state,
         streamingMessageId: null,
         streamRetrying: null,
+        steerPending: false,
         messages: state.messages.map((m) =>
           m.id === erroredMessageId
             ? {
@@ -1130,6 +1163,14 @@ export function panelReducer(state: PanelState, action: PanelAction): PanelState
       return {
         ...state,
         bulkRuns: { ...state.bulkRuns, [action.run.runId]: action.run },
+      };
+
+    case 'BULK_RUN_REFUSED':
+      return {
+        ...state,
+        bulkRuns: Object.fromEntries(
+          Object.entries(state.bulkRuns).filter(([, run]) => run.planId !== action.planId),
+        ),
       };
 
     case 'LOAD_MESSAGES_START':

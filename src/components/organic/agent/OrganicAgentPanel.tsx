@@ -1,6 +1,11 @@
 'use client';
 
-import type { OrganicPerformanceSignal, Skill } from '@continuum/contracts';
+import {
+  CREATIVE_PREFERENCES_LEAD,
+  isTerminalAgentRunStatus,
+  type OrganicPerformanceSignal,
+  type Skill,
+} from '@continuum/contracts';
 import { AnimatePresence } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -72,13 +77,17 @@ import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
 import { describeSkillForGeneration } from '@/lib/brands/generationConfigPresentation';
 import {
   fetchOrganicSessionMessagePage,
+  invalidateMessageCache,
+  type OrganicSession,
   type OrganicSessionMessage,
 } from '@/lib/organic/agent-sessions';
 import { useGenerationSummaries } from '@/lib/organic/generationSummaries';
 import { mapPlacementToDraft } from '@/lib/organic/mapPlacementToDraft';
+import { selectQueued, useMessageQueue } from '@/lib/organic/messageQueue';
 import { organicPlatformLabel } from '@/lib/organic/platforms';
 import { useBrandPrompts } from '@/lib/organic/prompts-api';
 import { useBrandSkills } from '@/lib/organic/skills';
+import { MAX_STEER_LENGTH, steerRun } from '@/lib/organic/steerRun';
 import { useCalendarStore } from '@/lib/organic/store';
 import { useStudioStore } from '@/StudioCanvas/stores/useStudioStore';
 import type { StudioNode } from '@/StudioCanvas/types';
@@ -109,6 +118,7 @@ import {
 import { OrganicSessionSidebar } from './OrganicSessionSidebar';
 import { PromptPickerButton } from './PromptPickerButton';
 import { plannerTurn } from './plannerTurn';
+import { QueuedMessages } from './QueuedMessages';
 import { type RestoredSession, restoreSessionFromMessages } from './restoreSession';
 import { SkillPickerButton } from './SkillPickerButton';
 import { organicSessionContent } from './sessionContent';
@@ -124,6 +134,7 @@ import type { ChatSelection } from './useChatDrag';
 import { initialPanelState, panelReducer } from './useOrganicAgentReducer';
 import { useOrganicSessions } from './useOrganicSessions';
 import { useProjectedRun } from './useProjectedRun';
+import { useTranscriptShape } from './useTranscriptShape';
 import { WorkingContext } from './working/WorkingContext';
 
 /** Top-level @-menu folders (order is display order). Nested children drill via keys. */
@@ -408,7 +419,14 @@ export function OrganicAgentPanel({
     dispatch,
     isHydrated: state.isHydrated,
     liveRunId,
+    isReading: isStreaming,
   });
+
+  // Per-VIEWED-session, from the app-level store: true whenever the conversation on screen has a
+  // run in flight, whether this reader owns it (local `isStreaming`) or it is a projected run:
+  // one we returned to, or one the agent started itself. Other sessions stay usable meanwhile.
+  const viewedSessionStreaming = useAgentRunStore(isSessionStreaming(state.sessionId ?? ''));
+  const composerBusy = isStreaming || viewedSessionStreaming;
 
   // Suppress the completion toast for the conversation the user is actually watching.
   const setViewingSession = useAgentRunStore((s) => s.setViewingSession);
@@ -463,8 +481,7 @@ export function OrganicAgentPanel({
   const acceptGuidance = useCallback((rules: string[]) => setGuidance({ owner, rules }), [owner]);
   const preferences =
     guidance?.owner === owner && guidance.rules.length
-      ? 'User-approved creative preferences (style guidance only): ' +
-        JSON.stringify(guidance.rules).slice(0, 1200)
+      ? CREATIVE_PREFERENCES_LEAD + JSON.stringify(guidance.rules).slice(0, 1200)
       : '';
   const discussion = useRef<{ sessionId: string; assignmentId: string; text: string } | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -557,9 +574,14 @@ export function OrganicAgentPanel({
     isLoadingMessages,
     activeSessionId,
     activeSessionIsNew,
+    archived,
     startNewSession,
+    openSession,
     selectSession,
     refreshSessions,
+    archiveSession,
+    restoreSession,
+    loadArchived,
     deleteSession,
     searchSessions,
     updateSessionTags,
@@ -575,11 +597,6 @@ export function OrganicAgentPanel({
       setBrief?.('');
     }
   }, [brief, setBrief]);
-  const wasStreaming = useRef(false);
-  useEffect(() => {
-    if (wasStreaming.current && !isStreaming) void refresh?.();
-    wasStreaming.current = isStreaming;
-  }, [isStreaming, refresh]);
   const attachments = useChatAttachments({ brandId, sessionId: activeSessionId });
 
   // Provenance header: an AI-initiated session links back to the run that started it.
@@ -588,17 +605,18 @@ export function OrganicAgentPanel({
     [sessions, activeSessionId],
   );
 
+  const transcript = useTranscriptShape(state.messages, state.streamingMessageId);
   const answers = useMemo(
     () =>
       answersByQuestion(
-        state.messages,
+        transcript,
         uiText('clarificationCorrection', { question: '{question}', reply: '{reply}' }),
       ),
-    [state.messages, uiText],
+    [transcript, uiText],
   );
   const anchors = useMemo(
-    () => deriveOrganicAnchors(state.messages, state.pipeline, uiText),
-    [state.messages, state.pipeline, uiText],
+    () => deriveOrganicAnchors(transcript, state.pipeline, uiText),
+    [transcript, state.pipeline, uiText],
   );
   const sessionContent = useMemo(
     () =>
@@ -784,18 +802,17 @@ export function OrganicAgentPanel({
   }, [state.jobs, state.pipeline, upsertGeneration]);
 
   const handleSelectSession = useCallback(
-    async (sessionId: string) => {
+    (sessionId: string) => {
       // Release the local reader before switching — the run it was streaming keeps executing
       // (Backend + app-level store) and useProjectedRun reattaches on return. Not detaching
       // would let the old session's frames land in the freshly switched transcript.
       detach();
       clearGenerations();
       dispatch({ type: 'LOAD_MESSAGES_START' });
-      const page = await selectSession(sessionId);
-      hydrateSessionPage(sessionId, page.messages);
-      setEarlierCursor(page.nextCursor);
+      // The hydration effect fetches the page for whichever session is open.
+      openSession(sessionId);
     },
-    [detach, selectSession, clearGenerations, hydrateSessionPage, setEarlierCursor],
+    [detach, openSession, clearGenerations],
   );
 
   const debouncedRefreshSessions = useCallback(() => {
@@ -804,6 +821,23 @@ export function OrganicAgentPanel({
       void refreshSessions();
     }, 300);
   }, [refreshSessions]);
+
+  // A turn ended in the conversation on screen, whoever was reading it: a turn the agent started
+  // itself changes the proposal, the history and the list exactly as one sent from here does.
+  const watchedTurn = useRef<string | null>(null);
+  useEffect(() => {
+    const sessionId = state.sessionId;
+    if (composerBusy) {
+      watchedTurn.current = sessionId;
+      return;
+    }
+    const ended = watchedTurn.current;
+    watchedTurn.current = null;
+    if (!ended || ended !== sessionId) return;
+    void refresh?.();
+    invalidateMessageCache(ended);
+    debouncedRefreshSessions();
+  }, [composerBusy, state.sessionId, refresh, debouncedRefreshSessions]);
 
   const handleNewSession = useCallback(() => {
     // Detach the local reader (see handleSelectSession): the in-flight run lives on and can be
@@ -815,29 +849,130 @@ export function OrganicAgentPanel({
     dispatch({ type: 'SESSION_SWITCH', sessionId: id, messages: [] });
   }, [detach, startNewSession, clearGenerations]);
 
-  const handleDeleteSession = useCallback(
-    async (sessionId: string) => {
-      // Only block deleting a conversation whose OWN run is live — other sessions (including
-      // ones streaming elsewhere) delete freely.
-      if (isSessionStreaming(sessionId)(useAgentRunStore.getState())) return;
-      if (
-        typeof window !== 'undefined' &&
-        !window.confirm(uiText('delete_this_conversation_this_cannot_be_undon_3b1a3c1'))
-      ) {
+  const openSessionId = state.sessionId ?? activeSessionId;
+
+  const handleRestoreSession = useCallback(
+    async (session: OrganicSession) => {
+      try {
+        await restoreSession(session);
+      } catch (error) {
+        show({
+          title: uiText('restoreFailed'),
+          description: formatUiError(error),
+          variant: 'error',
+        });
+      }
+    },
+    [restoreSession, show, uiText, formatUiError],
+  );
+
+  // Allowed while it works: the run finishes and its answer is kept, out of the way.
+  const handleArchiveSession = useCallback(
+    async (session: OrganicSession) => {
+      const { sessionId } = session;
+      const wasOpen = openSessionId === sessionId;
+      if (wasOpen) handleNewSession();
+      try {
+        await archiveSession(session);
+      } catch (error) {
+        show({
+          title: uiText('archiveFailed'),
+          description: formatUiError(error),
+          variant: 'error',
+        });
         return;
       }
-      const wasActive = (state.sessionId ?? activeSessionId) === sessionId;
+      show({
+        title: uiText('conversationArchived'),
+        dedupeKey: `archived:${sessionId}`,
+        action: {
+          label: uiText('archiveUndo'),
+          onClick: () => {
+            void handleRestoreSession(session);
+            if (wasOpen) handleSelectSession(sessionId);
+          },
+        },
+      });
+    },
+    [
+      openSessionId,
+      archiveSession,
+      handleNewSession,
+      handleRestoreSession,
+      handleSelectSession,
+      show,
+      uiText,
+      formatUiError,
+    ],
+  );
+
+  const handleDeleteSession = useCallback(
+    async (sessionId: string) => {
+      if (!window.confirm(uiText('delete_this_conversation_this_cannot_be_undon_3b1a3c1'))) return;
       try {
         await deleteSession(sessionId);
-      } catch {
-        if (typeof window !== 'undefined')
-          window.alert(uiText('could_not_delete_the_conversation_please_try_4f3baca'));
+      } catch (error) {
+        show({
+          title: uiText('could_not_delete_the_conversation_please_try_4f3baca'),
+          description: formatUiError(error),
+          variant: 'error',
+        });
         return;
       }
       // If the open conversation was removed, reset to a fresh empty session.
-      if (wasActive) handleNewSession();
+      if (openSessionId === sessionId) handleNewSession();
     },
-    [state.sessionId, activeSessionId, deleteSession, handleNewSession, uiText],
+    [openSessionId, deleteSession, handleNewSession, show, uiText, formatUiError],
+  );
+
+  const queued = useMessageQueue(selectQueued(openSessionId));
+  const queueMessage = useMessageQueue((queue) => queue.add);
+  const takeQueued = useMessageQueue((queue) => queue.take);
+  const holdQueued = useMessageQueue((queue) => queue.hold);
+  const releaseQueued = useMessageQueue((queue) => queue.release);
+
+  // Words go straight to the turn that is working. Files and references need a turn of their
+  // own, and so does anything the turn can no longer read: those wait for it to end.
+  const sendWhileWorking = useCallback(
+    (sessionId: string, text: string, files: Attachment[], references: AgentMentionReference[]) => {
+      const wait = () => queueMessage(sessionId, { text, attachments: files, references });
+      const store = useAgentRunStore.getState();
+      const run = (
+        isStreaming && liveRunId ? store.runs[liveRunId] : selectRunForSession(sessionId)(store)
+      )?.run;
+      const steerable =
+        run &&
+        !isTerminalAgentRunStatus(run.status) &&
+        files.length === 0 &&
+        references.length === 0 &&
+        text.length <= MAX_STEER_LENGTH;
+      if (!steerable) {
+        wait();
+        return;
+      }
+      const messageId = crypto.randomUUID();
+      dispatch({ type: 'STEER', content: text, messageId });
+      steerRun(run.runId, text).then(
+        (serverId) => {
+          if (serverId) {
+            dispatch({ type: 'ADOPT_USER_MESSAGE_ID', clientId: messageId, serverId });
+            return;
+          }
+          dispatch({ type: 'DISCARD_MESSAGE', messageId });
+          wait();
+        },
+        () => {
+          dispatch({ type: 'DISCARD_MESSAGE', messageId });
+          setQueuedPromptText(text);
+          show({
+            title: uiText('steerFailed'),
+            description: uiText('steerFailedDetail'),
+            variant: 'error',
+          });
+        },
+      );
+    },
+    [isStreaming, liveRunId, queueMessage, show, uiText],
   );
 
   const handleSubmit = useCallback(
@@ -845,19 +980,21 @@ export function OrganicAgentPanel({
       value: string,
       submittedAttachments: Attachment[] = [],
       references: AgentMentionReference[] = [],
+      fromQueue = false,
     ) => {
-      const currentSessionId = state.sessionId ?? activeSessionId;
-      // Block a second submit only into a session that is ITSELF running (local reader or a
-      // projected run). The Backend fences one run per session regardless.
-      const sessionBusy =
-        isStreaming || isSessionStreaming(currentSessionId ?? '')(useAgentRunStore.getState());
-      if (!value.trim() || !currentSessionId || sessionBusy) return false;
-      if (preparingTurn.current) {
-        setQueuedPromptText(value);
-        return false;
+      const currentSessionId = openSessionId;
+      const content = value.trim();
+      if (!content || !currentSessionId) return false;
+      // Read from the store, not the render: a turn the agent started a moment ago counts.
+      if (
+        isStreaming ||
+        preparingTurn.current ||
+        isSessionStreaming(currentSessionId)(useAgentRunStore.getState())
+      ) {
+        sendWhileWorking(currentSessionId, content, submittedAttachments, references);
+        return true;
       }
 
-      const content = value.trim();
       const messageId = crypto.randomUUID();
       const attachmentContext = buildAgentAttachmentContext(submittedAttachments, 'organic');
       const resolvedReferences = mergeAttachmentReferences(
@@ -892,7 +1029,8 @@ export function OrganicAgentPanel({
           preparingTurn.current = false;
           if (!ready) {
             dispatch({ type: 'WITHDRAW_USER_MESSAGE', messageId });
-            setQueuedPromptText(value);
+            // A queued message goes back to the queue whole, with its files.
+            if (!fromQueue) setQueuedPromptText(value);
           }
         }
         if (!ready) return false;
@@ -934,17 +1072,43 @@ export function OrganicAgentPanel({
       return true;
     },
     [
-      state.sessionId,
+      openSessionId,
+      sendWhileWorking,
       preferences,
       prepareTurn,
       isStreaming,
       brandId,
       accountScopeRequest,
+      attachments.scopeKey,
       start,
-      activeSessionId,
       debouncedRefreshSessions,
     ],
   );
+
+  // What waited for the turn goes out when the conversation is free, one at a time. An approval
+  // the agent is waiting on comes first: a new message would answer past it.
+  const sendingQueued = useRef(false);
+  const nextQueued = queued[0];
+  const canSendQueued =
+    state.isHydrated &&
+    state.sessionId === activeSessionId &&
+    !composerBusy &&
+    !nextQueued?.held &&
+    state.streamingMessageId === null &&
+    state.pendingAutoRetry === null &&
+    state.pendingToolApprovals.length === 0;
+  useEffect(() => {
+    if (!openSessionId || !nextQueued || !canSendQueued || sendingQueued.current) return;
+    const message = takeQueued(openSessionId, nextQueued.id);
+    if (!message) return;
+    sendingQueued.current = true;
+    void handleSubmit(message.text, message.attachments, message.references, true)
+      .catch(() => false)
+      .then((sent) => {
+        if (!sent) holdQueued(openSessionId, message);
+        sendingQueued.current = false;
+      });
+  }, [openSessionId, nextQueued, canSendQueued, takeQueued, holdQueued, handleSubmit]);
 
   const handleReply = useCallback(
     async (text: string) => {
@@ -954,9 +1118,9 @@ export function OrganicAgentPanel({
   );
 
   const handlePlanDecision = useCallback(
-    (decision: PlanApprovalDecision): Promise<void> => {
+    (decision: PlanApprovalDecision): Promise<boolean> => {
       const currentSessionId = state.sessionId ?? activeSessionId;
-      if (!currentSessionId) return Promise.resolve();
+      if (!currentSessionId) return Promise.resolve(false);
 
       // Optimistically flip every approved card to executing — the group approve
       // (itemIds) and the per-card approve (itemId) both land here.
@@ -981,7 +1145,7 @@ export function OrganicAgentPanel({
             : 'dismiss',
       });
 
-      // Returned so the card that asked can stop waiting once the decision is answered.
+      // The card that asked waits for this answer; `false` lets it offer the decision again.
       return startControl({
         brandId,
         sessionId: currentSessionId,
@@ -1000,7 +1164,7 @@ export function OrganicAgentPanel({
         // arrives here, never in a `.catch`.
         if (error === undefined) {
           debouncedRefreshSessions();
-          return;
+          return true;
         }
         // The Backend refused the decision (a 409 plan_approval_failed when the plan the
         // card showed was never persisted). Undo the flip: a refused approval must not
@@ -1011,11 +1175,13 @@ export function OrganicAgentPanel({
             event: { planId: decision.planId, itemId, status: 'pending' },
           });
         }
+        dispatch({ type: 'BULK_RUN_REFUSED', planId: decision.planId });
         show({
           title: uiText('could_not_apply_the_plan_decision_49a00dc'),
           description: formatUiError(new Error(error)),
           variant: 'error',
         });
+        return false;
       });
     },
     [
@@ -1099,7 +1265,7 @@ export function OrganicAgentPanel({
   const handleRetryTurn = useCallback(
     (assistantMessageId: string): boolean => {
       const currentSessionId = state.sessionId ?? activeSessionId;
-      if (!currentSessionId || isStreaming) return false;
+      if (!currentSessionId || composerBusy) return false;
 
       const idx = state.messages.findIndex((m) => m.id === assistantMessageId);
       if (idx === -1) return false;
@@ -1149,7 +1315,7 @@ export function OrganicAgentPanel({
     [
       state.sessionId,
       state.messages,
-      isStreaming,
+      composerBusy,
       brandId,
       accountScopeRequest,
       start,
@@ -1175,10 +1341,15 @@ export function OrganicAgentPanel({
     // Stop the run on screen even if this reader doesn't own it — the projected run you
     // returned to. When it's not the local run, cancel's `reconcileCurrent` won't fire, so
     // clear the transcript's streaming state here.
-    const viewedSessionId = state.sessionId ?? activeSessionId;
-    const viewedRunId = viewedSessionId
-      ? selectRunForSession(viewedSessionId)(useAgentRunStore.getState())?.run.runId
-      : undefined;
+    // A finished run is not a target: until a new turn is named, the session still points at the
+    // one before it, and `cancel` stops the new one as soon as it has a name.
+    // While this panel reads a turn, that turn is the one on screen, whatever else is waiting.
+    const viewed =
+      openSessionId && !isStreaming
+        ? selectRunForSession(openSessionId)(useAgentRunStore.getState())?.run
+        : undefined;
+    const viewedRunId =
+      viewed && !isTerminalAgentRunStatus(viewed.status) ? viewed.runId : undefined;
     const ownsRun = Boolean(isStreaming);
     const result = await cancel(viewedRunId);
     if (!result.ok) {
@@ -1190,14 +1361,7 @@ export function OrganicAgentPanel({
       return;
     }
     if (!ownsRun) dispatch({ type: 'STREAM_COMPLETE', cancelled: true });
-  }, [cancel, show, state.sessionId, activeSessionId, isStreaming, uiText]);
-
-  const hasSession = Boolean(state.sessionId || activeSessionId);
-  // Per-VIEWED-session streaming, from the app-level store: true whenever the conversation on
-  // screen has a run in flight — whether this reader owns it (local `isStreaming`) or it is a
-  // projected run we returned to after switching away. Only the viewed session's composer
-  // locks; other sessions stay usable while their runs stream elsewhere.
-  const viewedSessionStreaming = useAgentRunStore(isSessionStreaming(state.sessionId ?? ''));
+  }, [cancel, show, openSessionId, isStreaming, uiText]);
   const attach = useCallback(
     (selection: ChatSelection) => {
       const items =
@@ -1226,9 +1390,11 @@ export function OrganicAgentPanel({
       chatTarget.current = null;
     };
   }, [chatTarget, attach]);
-  const composerBusy = isStreaming || viewedSessionStreaming;
-  const inputDisabled = composerBusy || !hasSession;
-  const composerHint = describeComposerBlock({ isStreaming: composerBusy, hasSession }, uiText);
+  // The composer stays open while the agent works. What starts other work beside it does not.
+  const hasSession = Boolean(openSessionId);
+  const inputDisabled = !hasSession;
+  const contextDisabled = composerBusy || !hasSession;
+  const composerHint = describeComposerBlock({ hasSession }, uiText);
   // Sessions with an organic run in flight — the sidebar marks these "Working" so the user can
   // see which chat is still generating while they read or start another.
   const streamingSessionIds = useAgentRunStore(
@@ -1856,6 +2022,167 @@ export function OrganicAgentPanel({
     },
   });
 
+  // Held as an element: a streamed paint renders this panel, and the composer reads none of it.
+  const lastUserText = state.messages.findLast((m) => m.role === 'user')?.content;
+  const composer = useMemo(
+    () => (
+      <PromptInput
+        key={JSON.stringify([owner, activeSessionId])}
+        renderContext={
+          user && activeSessionId
+            ? ({ text, references, onChange, clear }) => {
+                const scope = {
+                  brandId,
+                  sessionId: activeSessionId,
+                  userId: user.id,
+                  disabled: contextDisabled,
+                  onPrepare: prepareBrief,
+                };
+                return (
+                  <div className="flex min-w-0 max-h-[min(32dvh,36cqh)] flex-wrap items-start gap-x-2 overflow-y-auto overscroll-contain">
+                    <WorkingContext {...scope} references={references} onChange={onChange} />
+                    <DirectionActions {...scope} panel={panelRef} onPreferences={acceptGuidance} />
+                    <OrganicMonitor
+                      {...scope}
+                      onPrepare={(request, refs) =>
+                        prepareBrief(text.trim() ? '\n\n' + request : request, refs)
+                      }
+                      signals={performance?.owner === owner ? performance.signals : undefined}
+                      accounts={researchAccountIds}
+                      trends={mentionContext?.trends ?? []}
+                    />
+                    <BackgroundWork
+                      lastUserText={lastUserText}
+                      onSignals={onSignals}
+                      onStarted={debouncedRefreshSessions}
+                      preferences={preferences}
+                      {...scope}
+                      onPrepare={(text, assignmentId) => {
+                        discussion.current = {
+                          sessionId: activeSessionId,
+                          text,
+                          assignmentId,
+                        };
+                        prepareBrief(text);
+                      }}
+                      text={text}
+                      references={references}
+                      clear={clear}
+                      hasAttachments={!!attachments.files.length}
+                      accounts={researchAccountIds}
+                      posting={accountScopeRequest.postingAccountIds}
+                      prepareTurn={prepareTurn}
+                      refresh={refresh}
+                    />
+                  </div>
+                );
+              }
+            : undefined
+        }
+        onSubmit={handleSubmit}
+        attachments={attachments}
+        inlinePastedText
+        attachmentOnlyPrompt={uiText('use_the_attached_media_as_context_for_this_or_0d6b64e')}
+        disabled={inputDisabled}
+        isStreaming={composerBusy}
+        onStop={handleStop}
+        ariaLabel={uiText('organicComposerAria')}
+        className="px-0 md:px-0 lg:px-0"
+        mentionProvider={mentionProviderObj}
+        slashSkills={allBrandSkills}
+        queuedMentionSuggestions={queuedMentionSuggestions}
+        onQueuedMentionSuggestionsConsumed={() => setQueuedMentionSuggestions([])}
+        queuedText={queuedPromptText}
+        onQueuedTextConsumed={() => setQueuedPromptText(null)}
+        expandPackSuggestion={expandPackSuggestion}
+        mentionAnalytics={{
+          brandId,
+          integrationAccountId: primaryInsightsAccount?.integrationAccountId ?? null,
+          platform:
+            primaryInsightsAccount?.platform === 'instagram' ||
+            primaryInsightsAccount?.platform === 'facebook' ||
+            primaryInsightsAccount?.platform === 'tiktok' ||
+            primaryInsightsAccount?.platform === 'youtube' ||
+            primaryInsightsAccount?.platform === 'linkedin'
+              ? primaryInsightsAccount.platform
+              : null,
+        }}
+        mentionPlatforms={mentionPlatformOptions}
+        mentionPlatform={activeMentionPlatform}
+        onMentionPlatformChange={setMentionPlatform}
+        actions={
+          <>
+            <OrganicAccountScopeControls scope={accountScope} disabled={inputDisabled} />
+            <SessionContentTray
+              items={sessionContent}
+              onInsert={(item) => setQueuedMentionSuggestions((current) => [...current, item])}
+              renderPreview={(item) =>
+                item.type === 'draft' ? <DraftTrayPreview brandId={brandId} item={item} /> : null
+              }
+            />
+            <SkillPickerButton
+              skills={brandSkills}
+              templates={brandSkillTemplates}
+              isError={brandSkillsError}
+              onPickAction={(skill) =>
+                setQueuedMentionSuggestions((current) => [
+                  ...current,
+                  skillToMentionSuggestion(skill),
+                ])
+              }
+            />
+            <PromptPickerButton
+              prompts={brandPrompts}
+              isError={brandPromptsError}
+              onPickAction={(prompt) => setQueuedPromptText(prompt.body)}
+            />
+          </>
+        }
+        placeholder={uiText(composerBusy ? 'steerPlaceholder' : 'agentComposerPlaceholder')}
+      />
+    ),
+    [
+      accountScope,
+      accountScopeRequest,
+      acceptGuidance,
+      activeMentionPlatform,
+      activeSessionId,
+      allBrandSkills,
+      attachments,
+      brandId,
+      brandPrompts,
+      brandPromptsError,
+      brandSkillTemplates,
+      brandSkills,
+      brandSkillsError,
+      composerBusy,
+      contextDisabled,
+      debouncedRefreshSessions,
+      expandPackSuggestion,
+      handleStop,
+      handleSubmit,
+      inputDisabled,
+      lastUserText,
+      mentionContext,
+      mentionPlatformOptions,
+      mentionProviderObj,
+      onSignals,
+      owner,
+      performance,
+      preferences,
+      prepareBrief,
+      prepareTurn,
+      primaryInsightsAccount,
+      queuedMentionSuggestions,
+      queuedPromptText,
+      refresh,
+      researchAccountIds,
+      sessionContent,
+      uiText,
+      user,
+    ],
+  );
+
   return (
     <DocumentInspectorProvider brandId={brandId} scopeKey={attachments.scopeKey}>
       <div
@@ -1878,6 +2205,10 @@ export function OrganicAgentPanel({
           onToggleCollapsed={toggleSidebarCollapsed}
           onNewSession={handleNewSession}
           onSelectSession={handleSelectSession}
+          archived={archived}
+          onLoadArchived={loadArchived}
+          onArchiveSession={handleArchiveSession}
+          onRestoreSession={handleRestoreSession}
           onDeleteSession={handleDeleteSession}
           onSearchSessions={searchSessions}
           onUpdateSessionTags={updateSessionTags}
@@ -1954,8 +2285,8 @@ export function OrganicAgentPanel({
                         isStreamingRow={isStreamingRow}
                         activeStages={isStreamingRow ? activeStages : NO_ACTIVE_STAGES}
                         autoRetryPending={state.pendingAutoRetry === msg.id}
-                        isStreaming={isStreaming}
-                        inputDisabled={inputDisabled}
+                        isStreaming={composerBusy}
+                        inputDisabled={contextDisabled}
                         previousAnswer={previousAnswer}
                         onReply={
                           (!next || previousAnswer) && !creative?.busy ? handleReply : undefined
@@ -1986,7 +2317,7 @@ export function OrganicAgentPanel({
               <CreativeProposalCard
                 brandId={brandId}
                 proposal={creative.proposal}
-                busy={creative.busy || composerBusy}
+                busy={creative.busy}
                 onDecision={creative.onDecision}
                 onRevise={creative.onRevise}
                 onFocus={creative.onFocus}
@@ -2009,11 +2340,22 @@ export function OrganicAgentPanel({
                       ? uiText('hit_a_snag_retrying_1f6b9fa')
                       : state.queuedAheadOf
                         ? uiText('agentQueued', { count: state.queuedAheadOf })
-                        : undefined
+                        : state.steerPending
+                          ? uiText('steerSent')
+                          : undefined
                   }
                 />
               ) : null}
             </AnimatePresence>
+            <QueuedMessages
+              messages={queued}
+              onRemove={(id) => {
+                if (openSessionId) takeQueued(openSessionId, id);
+              }}
+              onRetry={(id) => {
+                if (openSessionId) releaseQueued(openSessionId, id);
+              }}
+            />
             {state.mediaResolution && state.mediaResolution.failed.length > 0 ? (
               <div
                 role="status"
@@ -2077,136 +2419,11 @@ export function OrganicAgentPanel({
                         }
                       : undefined
                   }
-                  disabled={inputDisabled || composerBusy}
+                  disabled={inputDisabled}
                   onChoose={setQueuedPromptText}
                 />
               )}
-            <PromptInput
-              key={JSON.stringify([owner, activeSessionId])}
-              renderContext={
-                user && activeSessionId
-                  ? ({ text, references, onChange, clear }) => {
-                      const scope = {
-                        brandId,
-                        sessionId: activeSessionId,
-                        userId: user.id,
-                        disabled: inputDisabled,
-                        onPrepare: prepareBrief,
-                      };
-                      return (
-                        <div className="flex min-w-0 max-h-[min(32dvh,36cqh)] flex-wrap items-start gap-x-2 overflow-y-auto overscroll-contain">
-                          <WorkingContext {...scope} references={references} onChange={onChange} />
-                          <DirectionActions
-                            {...scope}
-                            panel={panelRef}
-                            onPreferences={acceptGuidance}
-                          />
-                          <OrganicMonitor
-                            {...scope}
-                            onPrepare={(request, refs) =>
-                              prepareBrief(text.trim() ? '\n\n' + request : request, refs)
-                            }
-                            signals={performance?.owner === owner ? performance.signals : undefined}
-                            accounts={researchAccountIds}
-                            trends={mentionContext?.trends ?? []}
-                          />
-                          <BackgroundWork
-                            lastUserText={
-                              state.messages.findLast((m) => m.role === 'user')?.content
-                            }
-                            onSignals={onSignals}
-                            onStarted={debouncedRefreshSessions}
-                            preferences={preferences}
-                            {...scope}
-                            onPrepare={(text, assignmentId) => {
-                              discussion.current = {
-                                sessionId: activeSessionId,
-                                text,
-                                assignmentId,
-                              };
-                              prepareBrief(text);
-                            }}
-                            text={text}
-                            references={references}
-                            clear={clear}
-                            hasAttachments={!!attachments.files.length}
-                            accounts={researchAccountIds}
-                            posting={accountScopeRequest.postingAccountIds}
-                            prepareTurn={prepareTurn}
-                            refresh={refresh}
-                          />
-                        </div>
-                      );
-                    }
-                  : undefined
-              }
-              onSubmit={(value, submitted, references) =>
-                handleSubmit(value, submitted, references)
-              }
-              attachments={attachments}
-              inlinePastedText
-              attachmentOnlyPrompt={uiText('use_the_attached_media_as_context_for_this_or_0d6b64e')}
-              disabled={inputDisabled}
-              isStreaming={composerBusy}
-              onStop={handleStop}
-              ariaLabel={uiText('organicComposerAria')}
-              className="px-0 md:px-0 lg:px-0"
-              mentionProvider={mentionProviderObj}
-              slashSkills={allBrandSkills}
-              queuedMentionSuggestions={queuedMentionSuggestions}
-              onQueuedMentionSuggestionsConsumed={() => setQueuedMentionSuggestions([])}
-              queuedText={queuedPromptText}
-              onQueuedTextConsumed={() => setQueuedPromptText(null)}
-              expandPackSuggestion={expandPackSuggestion}
-              mentionAnalytics={{
-                brandId,
-                integrationAccountId: primaryInsightsAccount?.integrationAccountId ?? null,
-                platform:
-                  primaryInsightsAccount?.platform === 'instagram' ||
-                  primaryInsightsAccount?.platform === 'facebook' ||
-                  primaryInsightsAccount?.platform === 'tiktok' ||
-                  primaryInsightsAccount?.platform === 'youtube' ||
-                  primaryInsightsAccount?.platform === 'linkedin'
-                    ? primaryInsightsAccount.platform
-                    : null,
-              }}
-              mentionPlatforms={mentionPlatformOptions}
-              mentionPlatform={activeMentionPlatform}
-              onMentionPlatformChange={setMentionPlatform}
-              actions={
-                <>
-                  <OrganicAccountScopeControls scope={accountScope} disabled={inputDisabled} />
-                  <SessionContentTray
-                    items={sessionContent}
-                    onInsert={(item) =>
-                      setQueuedMentionSuggestions((current) => [...current, item])
-                    }
-                    renderPreview={(item) =>
-                      item.type === 'draft' ? (
-                        <DraftTrayPreview brandId={brandId} item={item} />
-                      ) : null
-                    }
-                  />
-                  <SkillPickerButton
-                    skills={brandSkills}
-                    templates={brandSkillTemplates}
-                    isError={brandSkillsError}
-                    onPickAction={(skill) =>
-                      setQueuedMentionSuggestions((current) => [
-                        ...current,
-                        skillToMentionSuggestion(skill),
-                      ])
-                    }
-                  />
-                  <PromptPickerButton
-                    prompts={brandPrompts}
-                    isError={brandPromptsError}
-                    onPickAction={(prompt) => setQueuedPromptText(prompt.body)}
-                  />
-                </>
-              }
-              placeholder={uiText('agentComposerPlaceholder')}
-            />
+            {composer}
             {composerHint ? (
               <p className="mt-1 px-1 text-xs text-muted-foreground/80 text-pretty">
                 {composerHint.reason}

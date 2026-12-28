@@ -3,7 +3,9 @@
 import type { AgentSessionListFilters } from '@continuum/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  archiveOrganicSession,
   deleteOrganicSession,
+  fetchArchivedOrganicSessions,
   fetchOrganicSessionMessagePage,
   fetchOrganicSessions,
   type OrganicMessagePage,
@@ -11,6 +13,23 @@ import {
   updateOrganicSessionTags,
 } from '@/lib/organic/agent-sessions';
 import { useOrganicSessionStore } from '@/lib/organic/organic-session-store';
+
+/** The Archived section's list: loaded when a person opens it, not with the page. */
+export type ArchivedSessions = {
+  sessions: OrganicSession[];
+  status: 'idle' | 'loading' | 'ready' | 'failed';
+};
+
+const NOTHING_ARCHIVED: ArchivedSessions = { sessions: [], status: 'idle' };
+
+const byRecency = (a: OrganicSession, b: OrganicSession) =>
+  (b.lastMessageAt ?? b.createdAt).localeCompare(a.lastMessageAt ?? a.createdAt);
+
+const withSession = (list: OrganicSession[], session: OrganicSession) =>
+  [...list.filter((item) => item.sessionId !== session.sessionId), session].sort(byRecency);
+
+const withoutSession = (list: OrganicSession[], sessionId: string) =>
+  list.filter((item) => item.sessionId !== sessionId);
 
 export function useOrganicSessions(
   brandId: string,
@@ -28,9 +47,16 @@ export function useOrganicSessions(
    * an empty page, and callers that treat an empty page as authoritative wipe the transcript.
    */
   activeSessionIsNew: boolean;
+  archived: ArchivedSessions;
   startNewSession: () => string;
+  /** Makes a persisted conversation the open one. Whoever renders it fetches its messages. */
+  openSession: (id: string) => void;
   selectSession: (id: string) => Promise<OrganicMessagePage>;
   refreshSessions: () => Promise<void>;
+  /** Moves the row at once and puts it back if the server refuses. */
+  archiveSession: (session: OrganicSession) => Promise<void>;
+  restoreSession: (session: OrganicSession) => Promise<void>;
+  loadArchived: () => Promise<void>;
   deleteSession: (id: string) => Promise<void>;
   searchSessions: (filters: AgentSessionListFilters) => Promise<OrganicSession[]>;
   updateSessionTags: (id: string, tags: string[]) => Promise<string[]>;
@@ -40,11 +66,14 @@ export function useOrganicSessions(
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [activeSessionIsNew, setActiveSessionIsNew] = useState(false);
+  const [archived, setArchived] = useState<ArchivedSessions>(NOTHING_ARCHIVED);
+  const messagesTicket = useRef(0);
   const deepLinkSessionIdRef = useRef(initialSessionId ?? null);
 
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
+    setArchived(NOTHING_ARCHIVED);
 
     // Deep link (?sessionId=) wins over "most recent" exactly once, on first load.
     const deepLinkSessionId = deepLinkSessionIdRef.current;
@@ -86,8 +115,15 @@ export function useOrganicSessions(
     return id;
   }, []);
 
+  const openSession = useCallback((sessionId: string) => {
+    setActiveSessionId(sessionId);
+    setActiveSessionIsNew(false);
+    setIsLoadingMessages(true);
+  }, []);
+
   const selectSession = useCallback(
     async (sessionId: string): Promise<OrganicMessagePage> => {
+      const ticket = ++messagesTicket.current;
       setActiveSessionId(sessionId);
       // Cleared with the id rather than on resolve: callers switch on this flag in the same
       // render pass, and a flag that lagged the id by one render would make them treat a
@@ -97,7 +133,7 @@ export function useOrganicSessions(
       try {
         return await fetchOrganicSessionMessagePage(sessionId, brandId);
       } finally {
-        setIsLoadingMessages(false);
+        if (messagesTicket.current === ticket) setIsLoadingMessages(false);
       }
     },
     [brandId],
@@ -107,21 +143,75 @@ export function useOrganicSessions(
     const fetched = await fetchOrganicSessions(brandId);
     useOrganicSessionStore.getState().setSessions(brandId, fetched);
     setSessions(fetched);
+    // Writing in an archived conversation brings it back.
+    const active = new Set(fetched.map((session) => session.sessionId));
+    setArchived((prev) =>
+      prev.sessions.some((session) => active.has(session.sessionId))
+        ? { ...prev, sessions: prev.sessions.filter((session) => !active.has(session.sessionId)) }
+        : prev,
+    );
   }, [brandId]);
 
-  // Hard-deletes the conversation and drops it from the list + store. The caller
-  // (panel) owns active-session reassignment so it can reset the transcript when
-  // the deleted session was the open one.
+  const updateSessions = useCallback(
+    (change: (list: OrganicSession[]) => OrganicSession[]) =>
+      setSessions((prev) => {
+        const next = change(prev);
+        useOrganicSessionStore.getState().setSessions(brandId, next);
+        return next;
+      }),
+    [brandId],
+  );
+
+  // The caller (panel) owns what is open, so it can leave a conversation it just put away.
+  const moveSession = useCallback(
+    async (session: OrganicSession, toArchive: boolean): Promise<void> => {
+      const move = (intoArchive: boolean) => {
+        updateSessions((list) =>
+          intoArchive ? withoutSession(list, session.sessionId) : withSession(list, session),
+        );
+        setArchived((prev) => ({
+          ...prev,
+          sessions: intoArchive
+            ? withSession(prev.sessions, session)
+            : withoutSession(prev.sessions, session.sessionId),
+        }));
+      };
+      move(toArchive);
+      try {
+        await archiveOrganicSession(session.sessionId, brandId, toArchive);
+      } catch (error) {
+        move(!toArchive);
+        throw error;
+      }
+    },
+    [brandId, updateSessions],
+  );
+  const archiveSession = useCallback(
+    (session: OrganicSession) => moveSession(session, true),
+    [moveSession],
+  );
+  const restoreSession = useCallback(
+    (session: OrganicSession) => moveSession(session, false),
+    [moveSession],
+  );
+
+  const loadArchived = useCallback(async (): Promise<void> => {
+    setArchived((prev) => ({ ...prev, status: 'loading' }));
+    try {
+      const sessions = await fetchArchivedOrganicSessions(brandId);
+      setArchived({ sessions, status: 'ready' });
+    } catch {
+      setArchived((prev) => ({ ...prev, status: 'failed' }));
+    }
+  }, [brandId]);
+
   const deleteSession = useCallback(
     async (sessionId: string): Promise<void> => {
       await deleteOrganicSession(sessionId, brandId);
-      setSessions((prev) => {
-        const remaining = prev.filter((s) => s.sessionId !== sessionId);
-        useOrganicSessionStore.getState().setSessions(brandId, remaining);
-        return remaining;
-      });
+      updateSessions((list) => withoutSession(list, sessionId));
+      setArchived((prev) => ({ ...prev, sessions: withoutSession(prev.sessions, sessionId) }));
     },
-    [brandId],
+    [brandId, updateSessions],
   );
 
   // Search results are deliberately NOT written to the session store: the store
@@ -136,16 +226,14 @@ export function useOrganicSessions(
   const updateSessionTags = useCallback(
     async (sessionId: string, tags: string[]): Promise<string[]> => {
       const stored = await updateOrganicSessionTags(sessionId, brandId, tags);
-      setSessions((previous) => {
-        const next = previous.map((session) =>
+      updateSessions((list) =>
+        list.map((session) =>
           session.sessionId === sessionId ? { ...session, tags: stored } : session,
-        );
-        useOrganicSessionStore.getState().setSessions(brandId, next);
-        return next;
-      });
+        ),
+      );
       return stored;
     },
-    [brandId],
+    [brandId, updateSessions],
   );
 
   return {
@@ -154,9 +242,14 @@ export function useOrganicSessions(
     isLoadingMessages,
     activeSessionId,
     activeSessionIsNew,
+    archived,
     startNewSession,
+    openSession,
     selectSession,
     refreshSessions,
+    archiveSession,
+    restoreSession,
+    loadArchived,
     deleteSession,
     searchSessions,
     updateSessionTags,

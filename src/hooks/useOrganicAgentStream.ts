@@ -120,6 +120,7 @@ type OrganicAgentStreamOptions = {
 };
 
 type StreamMode = 'chat' | 'control';
+type RunCancellation = Awaited<ReturnType<typeof confirmOrganicRunCancellation>>;
 
 export function useOrganicAgentStream(
   dispatch: React.Dispatch<PanelAction>,
@@ -132,6 +133,11 @@ export function useOrganicAgentStream(
   const controlAbortRefs = useRef<Set<AbortController>>(new Set());
 
   const runIdRef = useRef<string | null>(null);
+  // Stop was pressed before the turn had a run to stop; it is stopped the moment it is named.
+  const stopWhenNamed = useRef<{
+    turn: AbortController;
+    answer: (stopped: RunCancellation | Promise<RunCancellation>) => void;
+  } | null>(null);
   // Reactive twin of runIdRef: the store projection is an effect, so it needs the owned
   // runId to be state, not a ref, or it never re-evaluates when the run changes.
   const [liveRunId, setLiveRunId] = useState<string | null>(null);
@@ -175,9 +181,15 @@ export function useOrganicAgentStream(
    * own transcript (the store status still flips to `cancelled` via `acknowledge`).
    */
   const cancel = useCallback(
-    async (targetRunId?: string) => {
+    async (targetRunId?: string): Promise<RunCancellation> => {
       const runId = targetRunId ?? runIdRef.current;
-      if (!runId) return { ok: false as const, error: 'No active run to stop.' };
+      if (!runId) {
+        if (!abortRef.current) return { ok: false, error: 'No active run to stop.' };
+        const { promise, resolve } = Promise.withResolvers<RunCancellation>();
+        stopWhenNamed.current?.answer(promise);
+        stopWhenNamed.current = { turn: abortRef.current, answer: resolve };
+        return promise;
+      }
 
       return confirmOrganicRunCancellation({
         runId,
@@ -421,6 +433,10 @@ export function useOrganicAgentStream(
             });
             opts?.onRunStarted?.(runIdFromEvent);
             recordFrame(event);
+            if (stopWhenNamed.current?.turn === controller) {
+              stopWhenNamed.current.answer(cancel(runIdFromEvent));
+              stopWhenNamed.current = null;
+            }
           }
           return;
         }
@@ -597,6 +613,11 @@ export function useOrganicAgentStream(
         timing?.complete(turnEnd ?? (controller.signal.aborted ? 'cancelled' : 'closed'));
         clearIdleWatchdog();
         settleTerminalRun();
+        // It ended without ever having a name: there is nothing left to stop.
+        if (stopWhenNamed.current?.turn === controller) {
+          stopWhenNamed.current.answer({ ok: true });
+          stopWhenNamed.current = null;
+        }
         if (mode === 'chat') {
           // The turn is over (or detached): whatever the cache held is stale again.
           invalidateMessageCache(input.sessionId);
@@ -624,7 +645,7 @@ export function useOrganicAgentStream(
     // Match original hook contract: opts is captured by closure rather than
     // listed as a dep so consumers don't have to memoize the options object.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dispatch, releaseReader],
+    [dispatch, releaseReader, cancel],
   );
 
   const start = useCallback(

@@ -8,7 +8,7 @@ import {
   creativeWorkspaceRecoverySchema,
 } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 import { englishMessages } from '@/i18n/__tests__/render';
@@ -87,8 +87,15 @@ function renderCard(
       <Provider>{children}</Provider>
     </QueryClientProvider>
   );
-  const onRevise = mock((_next: CreativeProposal['input']) => {});
-  const onDecision = mock((_action: string) => {});
+  const onRevise = mock(async (_next: CreativeProposal['input']) => {});
+  // Settles only when the test answers, as the server would.
+  let answer = () => {};
+  const onDecision = mock(
+    (_action: string) =>
+      new Promise<void>((resolve) => {
+        answer = resolve;
+      }),
+  );
   const onFocus = mock((_ref: string) => {});
   const element = (next: CreativeProposal, nextBusy = busy) => (
     <CreativeProposalCard
@@ -108,7 +115,8 @@ function renderCard(
     view.container.querySelector(`[data-action="${name}"]`) as HTMLButtonElement;
   const rerender = (next: CreativeProposal, nextBusy = busy) =>
     view.rerender(element(next, nextBusy));
-  return { ...view, gate, action, rerender, onRevise, onDecision, onFocus };
+  const settle = () => act(async () => answer());
+  return { ...view, gate, action, rerender, settle, onRevise, onDecision, onFocus };
 }
 
 // Each progress step as `key:state:visible value`, in order.
@@ -383,7 +391,7 @@ describe('CreativeProposalCard', () => {
   afterEach(() => cleanup());
 
   it('keeps the generation brief and price visible while the editing fields are folded', () => {
-    const { container, action } = renderCard();
+    const { container } = renderCard();
     const fields = container.querySelector(
       'details[data-section="node-review"]',
     ) as HTMLDetailsElement;
@@ -392,8 +400,6 @@ describe('CreativeProposalCard', () => {
     expect(container.querySelector('[data-field="expected"]')?.closest('details')).toBeNull();
     fireEvent.click(fields.querySelector('summary')!);
     expect(fields.open).toBe(true);
-    fireEvent.click(action('run'));
-    expect(container.querySelector('[data-node="hero"]')?.closest('details')).toBeNull();
   });
 
   it('shows the canvas nodes, cost, calendar slot, outputs and three gates', () => {
@@ -456,8 +462,7 @@ describe('CreativeProposalCard', () => {
     expect(action('run').disabled).toBe(true);
     expect(details.open).toBe(true);
     fireEvent.click(getByRole('button', { name: 'Discard edits' }));
-    fireEvent.click(action('run'));
-    expect(getByRole('alertdialog', { name: 'Run 14 nodes?' })).toBeTruthy();
+    expect(action('run').disabled).toBe(false);
     expect(container.querySelectorAll('[data-node]')).toHaveLength(14);
   });
 
@@ -470,7 +475,7 @@ describe('CreativeProposalCard', () => {
   });
 
   it('offers only the missing node for review and keeps the saved batch read-only', () => {
-    const { action, getByRole, queryByRole, getByText, onDecision } = renderCard(
+    const { action, container, queryByRole, getByText, onDecision } = renderCard(
       proposalFixture({
         retryRefs: ['hero'],
         receipts: [{ status: 'partial', runId: 'run-1' }],
@@ -478,80 +483,64 @@ describe('CreativeProposalCard', () => {
     );
     expect(getByText(/Completed pieces are saved/)).toBeDefined();
     expect(queryByRole('textbox')).toBeNull();
+    expect(container.querySelectorAll('[data-node]')).toHaveLength(1);
     fireEvent.click(action('run'));
-    const dialog = getByRole('alertdialog', { name: 'Run 1 node?' });
-    expect(onDecision).not.toHaveBeenCalled();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Run' }));
     expect(onDecision.mock.calls).toEqual([['run']]);
   });
 
-  it('asks before running, with the cost, and sends run only on confirm', () => {
-    const { action, getByRole, queryByRole, onDecision } = renderCard();
+  it('runs on one click, with the most it can cost on the button', () => {
+    const { action, queryByRole, onDecision } = renderCard();
+    expect(action('run').textContent).toBe('Run · up to $1.20');
     fireEvent.click(action('run'));
-    const dialog = getByRole('alertdialog', { name: 'Run 2 nodes?' });
-    expect(dialog.textContent?.match(/\$0\.40/g)).toHaveLength(1);
-    expect(dialog.textContent?.match(/\$1\.20/g)).toHaveLength(1);
-    expect(dialog.textContent).toContain('Prices can change');
-    expect(onDecision).not.toHaveBeenCalled();
-    const confirm = within(dialog).getByRole('button', { name: 'Run' });
-    expect(dialog.querySelector('dl')?.textContent).toContain('Expected cost$0.40');
-    expect(dialog.querySelector('dl')?.textContent).toContain('Maximum with retries$1.20');
-    expect(document.activeElement === within(dialog).getByRole('button', { name: 'Cancel' })).toBe(
-      true,
-    );
-    fireEvent.click(confirm);
     expect(onDecision.mock.calls).toEqual([['run']]);
     expect(queryByRole('alertdialog')).toBeNull();
   });
 
-  it('closes the confirmation on Cancel or Escape without deciding, focus back on the trigger', () => {
-    const { action, getByRole, queryByRole, onDecision } = renderCard();
+  it('sends one run however fast the button is pressed, then offers it again once answered', async () => {
+    const { action, settle, onDecision } = renderCard();
+    // The same element twice, before React has drawn anything.
+    const button = action('run');
+    act(() => {
+      button.click();
+      button.click();
+    });
+    expect(onDecision).toHaveBeenCalledTimes(1);
+    expect(action('run').disabled).toBe(true);
+    // A refused run leaves the proposal as it was: the button is back, not stuck.
+    await settle();
+    expect(action('run').disabled).toBe(false);
     fireEvent.click(action('run'));
+    expect(onDecision).toHaveBeenCalledTimes(2);
+  });
+
+  it('still runs on an old price: the server prices it again', () => {
+    const { action, queryByRole, onDecision } = renderCard(
+      proposalFixture({ quote: quoteFixture({ expires_at: PAST }) }),
+    );
+    expect(queryByRole('button', { name: 'Update price' })).toBeNull();
+    fireEvent.click(action('run'));
+    expect(onDecision.mock.calls).toEqual([['run']]);
+  });
+
+  it('shows a new price on the button as soon as it arrives', () => {
+    const { action, rerender } = renderCard();
+    rerender(proposalFixture({ quote: quoteFixture({ worst_case_minor: 400 }) }));
+    expect(action('run').textContent).toBe('Run · up to $4.00');
+    expect(action('run').disabled).toBe(false);
+  });
+
+  it('closes a confirmation on Cancel or Escape without deciding, focus back on the trigger', () => {
+    const { action, getByRole, queryByRole, onDecision } = renderCard(
+      proposalFixture({ status: 'placed' }),
+    );
+    fireEvent.click(action('schedule'));
     fireEvent.click(within(getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
     expect(queryByRole('alertdialog')).toBeNull();
-    expect(document.activeElement).toBe(action('run'));
-    fireEvent.click(action('run'));
+    expect(document.activeElement).toBe(action('schedule'));
+    fireEvent.click(action('schedule'));
     fireEvent.keyDown(getByRole('alertdialog'), { key: 'Escape' });
     expect(queryByRole('alertdialog')).toBeNull();
     expect(onDecision).not.toHaveBeenCalled();
-  });
-
-  it('expires an open review at decision time even if its expiry timer has not fired', () => {
-    const { action, getByRole, onDecision } = renderCard(
-      proposalFixture({
-        quote: quoteFixture({ expires_at: new Date(Date.now() + 60000).toISOString() }),
-      }),
-    );
-    fireEvent.click(action('run'));
-    const dialog = getByRole('alertdialog');
-    const now = Date.now;
-    Date.now = () => now() + 120000;
-    try {
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Run' }));
-      expect(onDecision).not.toHaveBeenCalled();
-      expect(getByRole('button', { name: 'Update price' })).toBeTruthy();
-    } finally {
-      Date.now = now;
-    }
-  });
-
-  it('invalidates confirmation when a price changes and locks the revision after submitting', () => {
-    const { action, getByRole, queryByRole, onDecision, rerender } = renderCard();
-    fireEvent.click(action('run'));
-    const revised = proposalFixture({ quote: quoteFixture({ worst_case_minor: 400 }) });
-    rerender(revised);
-    expect(queryByRole('alertdialog')).toBeNull();
-    fireEvent.click(action('run'));
-    const dialog = getByRole('alertdialog');
-    expect(dialog.textContent).toContain('$4.00');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Run' }));
-    expect(action('run').disabled).toBe(true);
-    fireEvent.click(action('run'));
-    expect(onDecision).toHaveBeenCalledTimes(1);
-    rerender(revised, true);
-    rerender(revised, false);
-    expect(action('run').disabled).toBe(false);
-    expect(queryByRole('alertdialog')).toBeNull();
   });
 
   it('does not offer a spend decision when an amount is unknown', () => {
@@ -786,9 +775,10 @@ describe('CreativeProposalCard', () => {
   });
 
   it('withdraws an open confirmation when the action stops being allowed', () => {
-    const proposal = proposalFixture();
-    const { action, queryByRole, rerender, onDecision } = renderCard(proposal);
-    fireEvent.click(action('run'));
+    const proposal = proposalFixture({ status: 'placed' });
+    const { action, getByRole, queryByRole, rerender, onDecision } = renderCard(proposal);
+    fireEvent.click(action('schedule'));
+    expect(getByRole('alertdialog')).toBeTruthy();
     rerender(proposal, true);
     expect(queryByRole('alertdialog')).toBeNull();
     rerender(proposal, false);
@@ -797,27 +787,23 @@ describe('CreativeProposalCard', () => {
   });
 
   it('shows one amount when retries cannot increase the cost', () => {
-    const { container } = renderCard(
+    const { container, action } = renderCard(
       proposalFixture({ quote: quoteFixture({ worst_case_minor: 40 }) }),
     );
+    expect(action('run').textContent).toBe('Run · $0.40');
     const cost = container.querySelector('[data-section="cost"]');
     expect(cost?.textContent?.match(/\$0\.40/g)).toHaveLength(1);
-    expect(cost?.textContent).toContain('Your proposal stays saved.');
   });
 
-  it('fails closed without a price, or with an expired one', () => {
+  it('offers a price check, not a run, while there is no price', () => {
     const unpriced = renderCard(proposalFixture({ quote: null }));
     expect(unpriced.action('run')).toBeNull();
     expect(unpriced.getByRole('button', { name: 'Update price' })).toBeTruthy();
     expect(unpriced.container.querySelector('[data-field="unquoted"]')).toBeTruthy();
     expect(unpriced.container.querySelector('[data-field="node-cost"]')).toBeNull();
-    cleanup();
-    const expired = renderCard(proposalFixture({ quote: quoteFixture({ expires_at: PAST }) }));
-    expect(expired.action('run')).toBeNull();
-    fireEvent.click(within(expired.container).getByRole('button', { name: 'Update price' }));
-    expect(expired.onRevise.mock.calls).toEqual([[proposalFixture().input]]);
-    expect(expired.onDecision).not.toHaveBeenCalled();
-    expect(expired.container.querySelector('[data-field="expired"]')).toBeTruthy();
+    fireEvent.click(unpriced.getByRole('button', { name: 'Update price' }));
+    expect(unpriced.onRevise.mock.calls).toEqual([[proposalFixture().input]]);
+    expect(unpriced.onDecision).not.toHaveBeenCalled();
   });
 
   it('focuses a node on the canvas from a labelled button', () => {
@@ -1048,8 +1034,8 @@ describe('CreativeProposalCard revision changes', () => {
     expect(refreshed.container.querySelector('[data-field="cost-was"]')).toBeNull();
   });
 
-  it('shows the earlier price beside the cost and again in the Run confirmation', () => {
-    const { container, action, getByRole, onDecision } = renderCard(
+  it('shows the earlier price beside the new one', () => {
+    const { container } = renderCard(
       proposalFixture({
         quote: quoteFixture({ expected_minor: 55, worst_case_minor: 120 }),
         previous: earlier(),
@@ -1058,26 +1044,6 @@ describe('CreativeProposalCard revision changes', () => {
     expect(container.querySelector('[data-field="cost-was"]')?.textContent).toBe(
       'Revision 1: $0.40, up to $1.20',
     );
-    fireEvent.click(action('run'));
-    const dialog = getByRole('alertdialog', { name: 'Run 2 nodes?' });
-    expect(dialog.querySelector('[data-field="confirm-price-changed"]')?.textContent).toBe(
-      'The price changed since revision 1. Check it before running.',
-    );
-    expect(dialog.querySelector('[data-field="confirm-was-expected"]')?.textContent).toBe(
-      'Was $0.40',
-    );
-    // The cap did not move, so it is not marked as changed.
-    expect(dialog.querySelector('[data-field="confirm-was-limit"]')).toBeNull();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Run' }));
-    expect(onDecision.mock.calls).toEqual([['run']]);
-  });
-
-  it('keeps the Run confirmation plain when the price did not change', () => {
-    const { action, getByRole } = renderCard(proposalFixture({ previous: earlier() }));
-    fireEvent.click(action('run'));
-    const dialog = getByRole('alertdialog');
-    expect(dialog.querySelector('[data-field="confirm-price-changed"]')).toBeNull();
-    expect(dialog.querySelector('[data-field="confirm-was-expected"]')).toBeNull();
   });
 });
 
@@ -1162,8 +1128,8 @@ describe('CreativeProposalCard review notes', () => {
     },
   });
 
-  it('names each piece and what to change before spend, and runs with one confirmation', () => {
-    const { container, action, getByRole, onDecision, onFocus } = renderCard(reviewed);
+  it('names each piece and what to change before spend, and never blocks the run', () => {
+    const { container, action, onDecision, onFocus } = renderCard(reviewed);
     const section = container.querySelector('[data-section="review"]') as HTMLElement;
     expect(within(section).getByRole('heading', { name: 'Check before spending' })).toBeTruthy();
     expect(section.textContent).toContain('2 things to check. You can still run');
@@ -1181,12 +1147,6 @@ describe('CreativeProposalCard review notes', () => {
 
     expect(action('run').disabled).toBe(false);
     fireEvent.click(action('run'));
-    const dialog = getByRole('alertdialog');
-    expect(dialog.querySelector('[data-field="confirm-review"]')?.textContent).toBe(
-      '2 review notes are still open. Running does not change them.',
-    );
-    expect(container.querySelector('[data-section="review"]')).toBeNull();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Run' }));
     expect(onDecision.mock.calls).toEqual([['run']]);
   });
 

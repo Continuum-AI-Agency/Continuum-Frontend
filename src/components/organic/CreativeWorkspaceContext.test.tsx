@@ -98,76 +98,95 @@ describe('workspaceFailureOf', () => {
   });
 });
 
-describe('automatic proposal pricing', () => {
-  const expired = proposalFixture({
-    roomId: ROOM,
-    sessionId: SESSION,
-    quote: { ...proposalFixture().quote!, expires_at: '2020-01-01T00:00:00Z' },
-  });
+describe('taking a step', () => {
+  const first = proposalFixture({ roomId: ROOM, sessionId: SESSION });
+  // Holds the server's answer until the test gives it.
+  const held = (ws: Awaited<ReturnType<typeof mounted>>) => {
+    const { promise, resolve } = Promise.withResolvers<Answer>();
+    ws.fails(() => promise);
+    return resolve;
+  };
 
-  it('revises the saved input once and never approves a changed price', async () => {
-    const ws = await mounted(expired);
-    const revised = {
-      ...expired,
-      revision: expired.revision + 1,
-      quote: { ...proposalFixture().quote!, expected_minor: 80 },
-    };
-    ws.fails(async () => ({ roomId: ROOM, proposal: revised }));
-    await act(async () => {
-      await Promise.all([
-        ws.workspace().onAutoReprice(expired),
-        ws.workspace().onAutoReprice(expired),
-      ]);
-    });
-    expect(ws.decisions()).toEqual([
-      {
-        operation: 'revise',
-        context: { brandId: BRAND, sessionId: SESSION, roomId: ROOM, selection: [] },
-        id: expired.id,
-        revision: expired.revision,
-        input: expired.input,
-      },
-    ]);
+  it('asks for the comparison with the revision before', async () => {
+    const ws = await mounted(first);
+    await act(() => ws.workspace().onRevise(first.input));
     expect(requestMock.mock.calls.at(-1)?.[0].path).toBe(
       `${CREATIVE_WORKSPACE_ROUTE}?comparison=1`,
     );
-    expect(ws.workspace().proposal).toEqual(revised);
-    await act(() => ws.workspace().onAutoReprice(expired));
-    await act(() => ws.workspace().onAutoReprice(revised));
-    expect(ws.decisions()).toHaveLength(1);
   });
 
-  it('keeps manual recovery after a price lookup fails, without repeated requests', async () => {
-    const ws = await mounted(expired);
-    ws.fails(async () => {
-      throw refused(409, creativeWorkspaceError('canvas_changed'));
+  it('sends one step at a time, however often it is asked', async () => {
+    const ws = await mounted(first);
+    const reply = held(ws);
+    let both: Promise<unknown> = Promise.resolve();
+    act(() => {
+      both = Promise.all([ws.workspace().onDecision('run'), ws.workspace().onDecision('run')]);
     });
-    await act(() => ws.workspace().onAutoReprice(expired));
-    expect(ws.workspace().notice?.error).toBe('canvas_changed');
-    expect(ws.workspace().notice?.unsavedInput).toBeUndefined();
-    act(() => ws.workspace().dismissNotice());
-    await act(() => ws.workspace().onAutoReprice(expired));
+    expect(ws.workspace().busy).toBe(true);
+    await act(async () => {
+      reply({ roomId: ROOM, proposal: { ...first, status: 'running' } });
+      await both;
+    });
     expect(ws.decisions()).toHaveLength(1);
-    await act(() => ws.workspace().onRevise(expired.input));
-    expect(ws.decisions()).toHaveLength(2);
+    expect(ws.workspace().busy).toBe(false);
+  });
+
+  // The agent's turn ending refreshes the card. It used to drop the answer to a click that was
+  // still on its way and leave the card busy for good.
+  it('keeps the answer when a refresh arrives while the step is on its way, then reads once', async () => {
+    const ws = await mounted(first);
+    const reply = held(ws);
+    let step: Promise<unknown> = Promise.resolve();
+    act(() => {
+      step = ws.workspace().onDecision('run');
+    });
+    const before = sent.filter((body) => body.operation === 'read').length;
+    await act(async () => {
+      await ws.workspace().refresh();
+    });
+    expect(sent.filter((body) => body.operation === 'read')).toHaveLength(before);
+    const running = { ...first, status: 'running' as const };
+    ws.reads(running);
+    await act(async () => {
+      reply({ roomId: ROOM, proposal: running });
+      await step;
+    });
+    expect(ws.workspace().proposal?.status).toBe('running');
+    expect(ws.workspace().busy).toBe(false);
+    expect(sent.filter((body) => body.operation === 'read')).toHaveLength(before + 1);
+  });
+
+  it('is free for the next conversation when the person leaves mid-step', async () => {
+    const ws = await mounted(first);
+    held(ws);
+    act(() => {
+      void ws.workspace().onDecision('run');
+    });
+    expect(ws.workspace().busy).toBe(true);
+    act(() => ws.workspace().bindSession(OTHER));
+    expect(ws.workspace().busy).toBe(false);
   });
 });
 
 describe('CreativeWorkspaceProvider failures', () => {
-  it('a stale price reloads the latest revision, says so, and is not resent', async () => {
+  it('a price that went up offers the new one to run, and is not resent', async () => {
     const first = proposalFixture({ roomId: ROOM, sessionId: SESSION });
     const ws = await mounted(first);
-    const latest = { ...first, revision: first.revision + 1 };
+    const latest = {
+      ...first,
+      revision: first.revision + 1,
+      quote: { ...first.quote!, expected_minor: 80, worst_case_minor: 240 },
+    };
     ws.fails(async () => {
       ws.reads(latest);
       throw refused(409, creativeWorkspaceError('price_changed'));
     });
     await act(() => ws.workspace().onDecision('run'));
     expect(ws.decisions()).toHaveLength(1);
-    expect(ws.workspace().proposal?.revision).toBe(latest.revision);
+    expect(ws.workspace().proposal).toEqual(latest);
     expect(ws.workspace().notice).toMatchObject({
       error: 'price_changed',
-      recovery: 'fix_and_save',
+      recovery: 'review_latest',
       retrySafe: false,
       reloaded: true,
     });
@@ -196,11 +215,11 @@ describe('CreativeWorkspaceProvider failures', () => {
     expect(ws.workspace().proposal).toEqual(revised);
   });
 
-  it('unlocks an explicitly verified unchanged price even if the server kept its revision', async () => {
+  it('unlocks an explicitly checked step even if the server kept its revision', async () => {
     const first = proposalFixture({ roomId: ROOM, sessionId: SESSION });
     const ws = await mounted(first);
     ws.fails(async () => {
-      throw refused(409, creativeWorkspaceError('price_changed'));
+      throw refused(409, creativeWorkspaceError('canvas_changed'));
     });
     await act(() => ws.workspace().onDecision('run'));
     expect(ws.workspace().proposal?.quote).toBeNull();

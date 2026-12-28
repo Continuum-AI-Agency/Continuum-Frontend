@@ -1553,14 +1553,88 @@ describe('a turn shown before the canvas is saved', () => {
 
   it('touches nothing once the reader has moved to another conversation', () => {
     const elsewhere = panelReducer(shown, { type: 'SESSION_SWITCH', sessionId: 'b', messages: [] });
-    expect(panelReducer(elsewhere, { type: 'WITHDRAW_USER_MESSAGE', messageId: 'user-1' })).toBe(elsewhere);
+    expect(panelReducer(elsewhere, { type: 'WITHDRAW_USER_MESSAGE', messageId: 'user-1' })).toBe(
+      elsewhere,
+    );
   });
 
   it('stops saying it is queued as soon as its run starts', () => {
     const queued = panelReducer(shown, { type: 'STREAM_QUEUED', aheadOf: 1 });
     expect(queued.queuedAheadOf).toBe(1);
-    const started = panelReducer(queued, { type: 'ADOPT_USER_MESSAGE_ID', clientId: 'user-1', serverId: '101' });
+    const started = panelReducer(queued, {
+      type: 'ADOPT_USER_MESSAGE_ID',
+      clientId: 'user-1',
+      serverId: '101',
+    });
     expect(started.queuedAheadOf).toBeNull();
     expect(panelReducer(queued, { type: 'STREAM_DELTA', delta: 'Hi' }).queuedAheadOf).toBeNull();
+  });
+});
+
+describe('a message for the turn that is already working', () => {
+  const working = panelReducer(initialPanelState(), {
+    type: 'SUBMIT_USER_MESSAGE',
+    content: 'make three posts',
+    messageId: 'user-1',
+  });
+  const steered = panelReducer(working, { type: 'STEER', content: 'in blue', messageId: 'user-2' });
+
+  it('goes above the answer it is steering, which streams on', () => {
+    expect(steered.messages.map(({ id }) => id)).toEqual([
+      'user-1',
+      'user-2',
+      working.streamingMessageId!,
+    ]);
+    expect(steered.streamingMessageId).toBe(working.streamingMessageId);
+    const after = panelReducer(steered, { type: 'STREAM_DELTA', delta: 'Sure' });
+    expect(after.messages.at(-1)?.content).toBe('Sure');
+  });
+
+  it('waits to be read until the agent takes its next step', () => {
+    expect(steered.steerPending).toBe(true);
+    const talking = panelReducer(steered, { type: 'STREAM_DELTA', delta: 'Sure' });
+    expect(talking.steerPending).toBe(true);
+    const next = panelReducer(talking, {
+      type: 'STREAM_TOOL_CALL',
+      event: { toolCallId: 'c1', toolName: 'getDraft', args: {} },
+    });
+    expect(next.steerPending).toBe(false);
+    expect(panelReducer(steered, { type: 'STREAM_COMPLETE' }).steerPending).toBe(false);
+    expect(panelReducer(steered, { type: 'STREAM_ERROR', error: 'x' }).steerPending).toBe(false);
+  });
+});
+
+describe('a turn the agent starts by itself', () => {
+  const messages = [
+    { id: 'u1', role: 'user' as const, content: 'run it' },
+    { id: 'a1', role: 'assistant' as const, content: 'Running.' },
+  ];
+
+  it('is marked as answering no message', () => {
+    const state = panelReducer(
+      { ...initialPanelState(), messages },
+      { type: 'RESUME_STREAMING', messageId: 'run-2' },
+    );
+    expect(state.messages.at(-1)).toMatchObject({ id: 'run-2', unprompted: true });
+  });
+
+  it('is not marked when it answers the person', () => {
+    const state = panelReducer(
+      { ...initialPanelState(), messages: messages.slice(0, 1) },
+      { type: 'RESUME_STREAMING', messageId: 'run-1' },
+    );
+    expect(state.messages.at(-1)?.unprompted).toBeUndefined();
+  });
+});
+
+describe('a refused bulk plan', () => {
+  it('takes back only its own progress panel', () => {
+    const ref = (planId: string) => ({ runId: `run_${planId}`, planId, total: 3 });
+    const both = [ref('a'), ref('b')].reduce(
+      (state, run) => panelReducer(state, { type: 'BULK_RUN_START', run }),
+      initialPanelState(),
+    );
+    const after = panelReducer(both, { type: 'BULK_RUN_REFUSED', planId: 'a' });
+    expect(after.bulkRuns).toEqual({ run_b: ref('b') });
   });
 });

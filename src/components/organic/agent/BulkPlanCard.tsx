@@ -13,6 +13,7 @@ import {
 } from '@/components/shared/agent-cards/agentCardKit';
 import { conceptFormatLabel } from './conceptLabels';
 import type { BulkContentPlan } from './types';
+import { type CardAnswer, useCardAction } from './useCardAction';
 
 function formatMix(
   plan: BulkContentPlan,
@@ -29,22 +30,21 @@ function formatMix(
 
 type Props = {
   plan: BulkContentPlan;
-  onApproveAction: () => void;
-  onRejectAction: () => void;
+  onApproveAction: () => CardAnswer;
+  onRejectAction: () => CardAnswer;
 };
 
 export function BulkPlanCard({ plan, onApproveAction, onRejectAction }: Props) {
   const uiText = useTranslations('organic');
   const formatter = useFormatter();
-  const [decided, setDecided] = useState(false);
+  const { pending, accepted, run } = useCardAction();
+  const decided = pending || accepted;
   const [expanded, setExpanded] = useState(false);
 
   const { strategyBrief, schedule, placements } = plan;
 
-  function decide(action: () => void) {
-    if (decided) return;
-    setDecided(true);
-    action();
+  function decide(action: () => CardAnswer) {
+    if (!decided) run(action);
   }
 
   return (

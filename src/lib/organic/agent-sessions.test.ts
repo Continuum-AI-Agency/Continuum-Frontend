@@ -10,6 +10,9 @@ mock.module('@/lib/api/http', () => ({
 }));
 
 import {
+  archiveOrganicSession,
+  deleteOrganicSession,
+  fetchArchivedOrganicSessions,
   fetchOrganicSessionMessages,
   fetchOrganicSessions,
   invalidateMessageCache,
@@ -190,5 +193,62 @@ describe('fetchOrganicSessionMessages', () => {
     expect(messages[1]!.uiCardFrames).toEqual([
       { type: 'ui.plan_card', data: { planId: 'plan_1' } },
     ]);
+  });
+});
+
+describe('archived conversations', () => {
+  const lastRequest = () => requestMock.mock.calls.at(-1)?.[0];
+  beforeEach(() => {
+    requestMock.mockReset();
+  });
+
+  it('lists what was put away, with when', async () => {
+    const archivedAt = '2026-12-28T10:00:00Z';
+    requestMock.mockResolvedValueOnce({
+      sessions: [{ sessionId: 'sess_1', createdAt: '2026-06-12T04:26:00Z', archivedAt }],
+    });
+    const [session] = await fetchArchivedOrganicSessions('brand_1');
+    expect(session?.archivedAt).toBe(archivedAt);
+    expect(new URL(lastRequestPath(), 'http://x').searchParams.get('archived')).toBe('true');
+  });
+
+  // An empty list would read as "nothing archived" while a person's conversations are there.
+  it('throws when the list cannot be loaded', async () => {
+    requestMock.mockRejectedValueOnce(new Error('503'));
+    await expect(fetchArchivedOrganicSessions('brand_1')).rejects.toThrow('503');
+  });
+
+  it('archives and restores through the same call', async () => {
+    const archivedAt = '2026-12-28T10:00:00.000Z';
+    requestMock.mockResolvedValueOnce({ sessionId: 'sess/1', archivedAt });
+    expect(await archiveOrganicSession('sess/1', 'brand_1', true)).toBe(archivedAt);
+    expect(lastRequest()).toMatchObject({
+      path: '/api/organic/agent/sessions/sess%2F1/archive?brand_id=brand_1',
+      method: 'POST',
+      body: { archived: true },
+    });
+    requestMock.mockResolvedValueOnce({ sessionId: 'sess/1', archivedAt: null });
+    expect(await archiveOrganicSession('sess/1', 'brand_1', false)).toBeNull();
+    expect(lastRequest()?.body).toEqual({ archived: false });
+  });
+
+  it('erases only when it says so', async () => {
+    requestMock.mockResolvedValueOnce({});
+    await deleteOrganicSession('sess_1', 'brand_1');
+    expect(lastRequest()).toMatchObject({ method: 'DELETE' });
+    expect(lastRequestPath()).toContain('permanent=true');
+  });
+
+  it('knows a message the agent wrote on its own', async () => {
+    invalidateMessageCache('sess_event');
+    const event = { kind: 'canvas_run_finished', runId: 'run_1' };
+    requestMock.mockResolvedValueOnce({
+      messages: [
+        { role: 'assistant', content: 'Here is your plan' },
+        { role: 'assistant', content: 'Your image is ready', metadata: { event } },
+      ],
+    });
+    const messages = await fetchOrganicSessionMessages('sess_event', 'brand_1');
+    expect(messages.map(({ unprompted }) => unprompted)).toEqual([false, true]);
   });
 });

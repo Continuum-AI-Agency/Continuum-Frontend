@@ -511,14 +511,14 @@ describe('OrganicMessageRow approval reply', () => {
 
     const view = render(row(failed));
     expect(view.queryByRole('button', { name: 'Retry' })).toBeTruthy();
-    view.rerender(row({ ...failed, approvalReply: true }));
+    view.rerender(row({ ...failed, unprompted: true }));
     expect(view.getByText('Generation failed')).toBeTruthy();
     expect(view.queryByText('Upstream hiccup')).toBeNull();
     expect(view.queryByRole('button', { name: 'Retry' })).toBeNull();
 
     view.rerender(row(answered));
     expect(view.queryByRole('button', { name: 'Regenerate response' })).toBeTruthy();
-    view.rerender(row({ ...answered, approvalReply: true }));
+    view.rerender(row({ ...answered, unprompted: true }));
     expect(view.queryByRole('button', { name: 'Copy message' })).toBeTruthy();
     expect(view.queryByRole('button', { name: 'Regenerate response' })).toBeNull();
   });

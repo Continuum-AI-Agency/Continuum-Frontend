@@ -124,17 +124,12 @@ describe('describeExportBlock', () => {
 });
 
 describe('describeComposerBlock', () => {
-  it('explains the agent is mid-response', () => {
-    const hint = describeComposerBlock({ isStreaming: true, hasSession: true });
-    expect(hint?.reason).toContain('agent is responding');
-  });
-
   it('explains the workspace is still warming up before a session exists', () => {
-    const hint = describeComposerBlock({ isStreaming: false, hasSession: false });
+    const hint = describeComposerBlock({ hasSession: false });
     expect(hint?.reason).toContain('workspace ready');
   });
 
-  it('allows sending with a live idle session', () => {
-    expect(describeComposerBlock({ isStreaming: false, hasSession: true })).toBeNull();
+  it('allows typing in a live session, whether or not the agent is working', () => {
+    expect(describeComposerBlock({ hasSession: true })).toBeNull();
   });
 });

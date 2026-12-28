@@ -34,7 +34,12 @@ const done = (seq: number): AgentRunEventDto => ({
   data: {},
 });
 
-function project(liveRunId: string | null = null, isHydrated = true, brandId = 'brand_1') {
+function project(
+  liveRunId: string | null = null,
+  isHydrated = true,
+  brandId = 'brand_1',
+  isReading = false,
+) {
   const actions: PanelAction[] = [];
   const view = renderHook(() =>
     useProjectedRun({
@@ -43,6 +48,7 @@ function project(liveRunId: string | null = null, isHydrated = true, brandId = '
       isHydrated,
       liveRunId,
       brandId,
+      isReading,
     }),
   );
   return { actions, view };
@@ -134,6 +140,27 @@ describe('useProjectedRun', () => {
     const { actions } = project(null, false);
 
     expect(actions).toEqual([]);
+  });
+
+  // Realtime can name the turn the panel just started before that turn's own first frame does.
+  it('projects nothing while the panel is reading a turn of its own', () => {
+    const store = useAgentRunStore.getState();
+    store.upsertRun(run());
+    store.appendEvents('run_1', [delta(1, 'a')]);
+    expect(project(null, true, 'brand_1', true).actions).toEqual([]);
+  });
+
+  it.each([
+    ['failed', 'STREAM_ERROR'],
+    ['cancelled', 'STREAM_COMPLETE'],
+  ] as const)('settles a run whose row says %s and whose log never ended', (status, type) => {
+    const store = useAgentRunStore.getState();
+    store.upsertRun(run());
+    store.appendEvents('run_1', [delta(1, 'a')]);
+    const { actions } = project();
+    act(() => useAgentRunStore.getState().upsertRun(run({ status })));
+    expect(actions.at(-1)?.type).toBe(type);
+    expect(actions.filter((action) => action.type === type)).toHaveLength(1);
   });
 
   it('never projects a run from another brand into the active Planner session', () => {

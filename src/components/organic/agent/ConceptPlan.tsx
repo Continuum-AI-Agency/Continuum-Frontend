@@ -25,16 +25,17 @@ import type {
   PlanItemStatus,
   UiPlanCard,
 } from './types';
+import type { CardAnswer } from './useCardAction';
 
 type Props = {
   plan: UiPlanCard;
   planItemStatus?: Record<string, PlanItemStatus>;
   pipeline: PipelineCardState[];
-  onGenerateItemAction: (itemId: string, clientKey: string) => void;
+  onGenerateItemAction: (itemId: string, clientKey: string) => CardAnswer;
   // Group approve: the kept (pending, visible) cards in ONE action. The Backend
   // enqueues them in parallel — this replaces fanning out N per-card approvals.
   // A returned promise is the approval's answer: when it settles the footer stops waiting.
-  onGenerateAllAction: (itemIds: string[]) => void | Promise<void>;
+  onGenerateAllAction: (itemIds: string[]) => CardAnswer;
   onRejectAction: () => void;
   /** Open the planner on a draft; `null` opens the planner itself (the draft is gone). */
   onOpenDraftAction: (draftId: string | null) => void;
@@ -270,28 +271,28 @@ export function ConceptPlan({
                 openDelay={120}
                 side="bottom"
                 trigger={
-                    <button
-                      className="rounded-sm underline decoration-dotted underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      type="button"
-                    >
-                      <span className="pr-1.5 text-muted-foreground/40">·</span>
-                      {uiText('groundedSignals', { count: evidence.length })}
-                    </button>
+                  <button
+                    className="rounded-sm underline decoration-dotted underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    type="button"
+                  >
+                    <span className="pr-1.5 text-muted-foreground/40">·</span>
+                    {uiText('groundedSignals', { count: evidence.length })}
+                  </button>
                 }
               >
-                  <p className="mb-2 text-2xs font-medium text-muted-foreground">
-                    {uiText('what_this_plan_is_built_on_a2ba9b2')}
-                  </p>
-                  <ul className="space-y-2">
-                    {evidence.map((item, i) => (
-                      <li className="text-xs leading-relaxed text-pretty" key={`${item.kind}-${i}`}>
-                        <span className="mr-1.5 rounded bg-muted px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">
-                          {uiText(EVIDENCE_LABEL_KEYS[item.kind])}
-                        </span>
-                        <span className="text-foreground/85">{item.summary}</span>
-                      </li>
-                    ))}
-                  </ul>
+                <p className="mb-2 text-2xs font-medium text-muted-foreground">
+                  {uiText('what_this_plan_is_built_on_a2ba9b2')}
+                </p>
+                <ul className="space-y-2">
+                  {evidence.map((item, i) => (
+                    <li className="text-xs leading-relaxed text-pretty" key={`${item.kind}-${i}`}>
+                      <span className="mr-1.5 rounded bg-muted px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">
+                        {uiText(EVIDENCE_LABEL_KEYS[item.kind])}
+                      </span>
+                      <span className="text-foreground/85">{item.summary}</span>
+                    </li>
+                  ))}
+                </ul>
               </ChatPreview>
             )}
           </div>

@@ -2,7 +2,7 @@
 
 import type { AgentSessionListFilters } from '@continuum/contracts';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { AgentInitiatorPill } from '@/components/chat/AgentInitiatorPill';
 import { ChatHistoryFilterBar } from '@/components/chat/ChatHistoryFilterBar';
 import {
@@ -12,7 +12,7 @@ import {
 import { SessionSearchFailureNotice } from '@/components/chat/SessionSearchFailureNotice';
 import { SessionTagEditor } from '@/components/chat/SessionTagEditor';
 import { useSessionSearch } from '@/components/chat/useSessionSearch';
-import { Plus, Spinner, Trash2 } from '@/components/icons';
+import { Archive, Plus, Spinner } from '@/components/icons';
 import { Pill } from '@/components/kibo-ui/pill';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -20,7 +20,9 @@ import type { UiLocale } from '@/i18n/config';
 import { collectSessionTags } from '@/lib/agents/session-filters';
 import type { OrganicSession } from '@/lib/organic/agent-sessions';
 import { cn } from '@/lib/utils';
+import { ArchivedConversations } from './ArchivedConversations';
 import { presentSessionTitles } from './sessionTitles';
+import type { ArchivedSessions } from './useOrganicSessions';
 
 type OrganicSessionSidebarProps = {
   sessions: OrganicSession[];
@@ -33,6 +35,11 @@ type OrganicSessionSidebarProps = {
   onToggleCollapsed?: () => void;
   onNewSession: () => void;
   onSelectSession: (sessionId: string) => void;
+  archived: ArchivedSessions;
+  onLoadArchived: () => void;
+  onArchiveSession: (session: OrganicSession) => void;
+  onRestoreSession: (session: OrganicSession) => void;
+  /** Erases an archived conversation for good. */
   onDeleteSession: (sessionId: string) => void;
   /**
    * Server-side chat-history search. Filtering must run in Postgres (trgm over
@@ -64,7 +71,8 @@ function formatSessionTime(value: string | null, locale: UiLocale, empty: string
   }).format(date);
 }
 
-export function OrganicSessionSidebar({
+/** Memoized: the panel around it renders on every streamed paint, and none of that is the list's. */
+export const OrganicSessionSidebar = memo(function OrganicSessionSidebar({
   sessions,
   activeSessionId,
   isLoading,
@@ -74,6 +82,10 @@ export function OrganicSessionSidebar({
   onToggleCollapsed,
   onNewSession,
   onSelectSession,
+  archived,
+  onLoadArchived,
+  onArchiveSession,
+  onRestoreSession,
   onDeleteSession,
   onSearchSessions,
   onUpdateSessionTags,
@@ -90,7 +102,12 @@ export function OrganicSessionSidebar({
 
   // While a facet is set the server owns the list; otherwise the parent's live
   // list (with streaming markers) keeps rendering.
-  const visibleSessions = search.isActive ? search.results : sessions;
+  // A result archived from here leaves the results too.
+  const visibleSessions = useMemo(() => {
+    if (!search.isActive) return sessions;
+    const away = new Set(archived.sessions.map((session) => session.sessionId));
+    return search.results.filter((session) => !away.has(session.sessionId));
+  }, [search.isActive, search.results, sessions, archived.sessions]);
   const sessionTitles = useMemo(
     () => presentSessionTitles(visibleSessions, uiText('new_conversation_396c946')),
     [visibleSessions, uiText],
@@ -251,7 +268,9 @@ export function OrganicSessionSidebar({
                 <div
                   className={cn(
                     'absolute right-1 top-1 flex items-center gap-0.5',
-                    isActive ? 'opacity-100' : 'opacity-0 group-hover/session:opacity-100',
+                    isActive
+                      ? 'opacity-100'
+                      : 'opacity-0 group-focus-within/session:opacity-100 group-hover/session:opacity-100',
                   )}
                 >
                   {onUpdateSessionTags ? (
@@ -264,20 +283,31 @@ export function OrganicSessionSidebar({
                   ) : null}
                   <button
                     type="button"
-                    aria-label={uiText('delete_conversation_f60b953')}
-                    title={uiText('delete_conversation_f60b953')}
-                    onClick={() => onDeleteSession(session.sessionId)}
+                    aria-label={uiText('archiveConversation')}
+                    title={uiText('archiveConversation')}
+                    onClick={() => onArchiveSession(session)}
                     disabled={isInteractionDisabled}
-                    className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:opacity-100 disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    <Trash2 className="size-3.5" />
+                    <Archive className="size-3.5" />
                   </button>
                 </div>
               </div>
             );
           })}
+          {search.isActive ? null : (
+            <ArchivedConversations
+              archived={archived}
+              activeSessionId={activeSessionId}
+              streamingSessionIds={streamingSessionIds}
+              onOpen={onLoadArchived}
+              onSelectSession={onSelectSession}
+              onRestoreSession={onRestoreSession}
+              onDeleteSession={onDeleteSession}
+            />
+          )}
         </div>
       </ScrollArea>
     </aside>
   );
-}
+});

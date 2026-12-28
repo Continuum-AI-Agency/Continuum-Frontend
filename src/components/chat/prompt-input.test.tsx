@@ -293,3 +293,43 @@ describe('PromptInput mention search', () => {
     expect(opened).toEqual(['folder:media:me']);
   });
 });
+
+describe('PromptInput while the agent works', () => {
+  const mount = (queuedText: string | null, disabled = false) => {
+    const onSubmit = mock();
+    const onStop = mock();
+    render(
+      <PromptInput
+        attachments={attachmentController()}
+        disabled={disabled}
+        isStreaming
+        onStop={onStop}
+        onSubmit={onSubmit}
+        onQueuedTextConsumed={() => {}}
+        queuedText={queuedText}
+      />,
+    );
+    return { onSubmit, onStop };
+  };
+  const send = () => screen.queryByRole('button', { name: /^send/i });
+
+  it('offers only Stop until something is typed', () => {
+    const { onStop } = mount(null);
+    expect(send()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /stop/i }));
+    expect(onStop).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends what was typed and keeps Stop', () => {
+    const { onSubmit, onStop } = mount('Make it blue');
+    expect(screen.getByRole('button', { name: /stop/i })).toBeTruthy();
+    fireEvent.click(send() as HTMLElement);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onStop).not.toHaveBeenCalled();
+  });
+
+  it('offers no Send where the host takes nothing during a turn', () => {
+    mount('Make it blue', true);
+    expect(send()).toBeNull();
+  });
+});

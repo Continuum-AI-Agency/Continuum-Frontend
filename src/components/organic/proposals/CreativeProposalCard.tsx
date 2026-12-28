@@ -55,13 +55,13 @@ import {
   usePublishAccountsState,
 } from '@/lib/organic/publishTargets';
 import { cn } from '@/lib/utils';
+import { useCardAction } from '../agent/useCardAction';
 import { CreativeResultActions } from '../CreativeResultActions';
 import { type CreativeWorkspaceNotice, useCreativeWorkspace } from '../CreativeWorkspaceContext';
 import { useStoredAccountScope } from '../hooks/useOrganicAccountScope';
 import { AccountPicker } from '../primitives/DraftReviewChrome';
 import {
   allowedActions,
-  autoRepriceKey,
   changeCount,
   costByRef,
   destinationCounts,
@@ -70,7 +70,6 @@ import {
   type Gate,
   type GateLock,
   isEditable,
-  isQuoteExpired,
   missingHandoffTargets,
   modelOf,
   type NodeCost,
@@ -102,11 +101,11 @@ import {
   withPlacement,
   withPlacementAccount,
 } from './proposalModel';
-import { useAutoReprice } from './useAutoReprice';
 
 // One card per Organic Studio creative proposal: the Canvas graph the agent wants to build, what
 // it costs, the calendar slots it would fill and the outputs it has made, behind three review
-// gates that each take their own click and their own confirmation. Edits stay local until
+// gates. Run carries its price and starts on that click; the server refuses if it would cost more.
+// Whatever reaches the Planner or an audience takes its own confirmation. Edits stay local until
 // "Save revision" hands a validated input to the caller; while edits are unsaved no gate opens,
 // so what is approved is always what the server last quoted. Execution progress (Canvas run,
 // pinned outputs, Planner drafts, delivery) is read only from the receipts the Backend wrote.
@@ -117,8 +116,9 @@ export type CreativeProposalCardProps = {
   brandId: string;
   proposal: CreativeProposal;
   busy: boolean;
-  onRevise: (next: CreativeProposal['input']) => void;
-  onDecision: (action: ProposalAction) => void;
+  /** Settles once the server has answered and `proposal` shows what happened. */
+  onRevise: (next: CreativeProposal['input']) => Promise<void>;
+  onDecision: (action: ProposalAction) => Promise<void>;
   onFocus: (ref: string, review?: boolean) => void;
   onPrepare?: (brief: string) => void;
   /** The Planner rows the handoff selected; any the proposal leaves out is named on the card. */
@@ -148,41 +148,16 @@ function CreativeProposalView({
   const eyebrowId = useId();
   // Receipts and quotes may change without a new input revision.
   const revisionKey = useMemo(() => JSON.stringify(proposal), [proposal]);
-  const [request, setRequest] = useState<'submitted' | 'acknowledged' | null>(null);
-  const submitted = request !== null;
-  const submitting = useRef(false);
-  const busy = parentBusy || submitted;
-  const [, refreshExpiry] = useState(0);
-  const expires =
-    proposal.status === 'proposed' && proposal.quote ? Date.parse(proposal.quote.expires_at) : null;
-  useEffect(() => {
-    if (expires === null || !Number.isFinite(expires) || expires <= Date.now()) return;
-    let timer: number;
-    const tick = () => {
-      const remaining = expires - Date.now();
-      if (remaining <= 0) {
-        refreshExpiry((n) => n + 1);
-        return;
-      }
-      timer = window.setTimeout(tick, Math.min(remaining, 2147483647));
-    };
-    tick();
-    return () => window.clearTimeout(timer);
-  }, [expires]);
-  useEffect(() => {
-    if (parentBusy || submitted === false) submitting.current = false;
-  }, [parentBusy, submitted]);
+  const step = useCardAction();
+  const busy = parentBusy || step.pending;
   const [draftState, setDraftState] = useState({ key: revisionKey, input: proposal.input });
   const [invalid, setInvalid] = useState(false);
-  const [pending, setPending] = useState<ProposalAction | null>(null);
+  const [pending, setPending] = useState<ConfirmedAction | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   // A new revision from the server replaces any local edits: they were made against the old one.
-  if (request === 'submitted' && parentBusy) setRequest('acknowledged');
-  if (request === 'acknowledged' && !parentBusy) setRequest(null);
   if (pending && parentBusy) setPending(null);
   if (draftState.key !== revisionKey) {
-    setRequest(null);
     setDraftState({ key: revisionKey, input: proposal.input });
     setInvalid(false);
     setPending(null);
@@ -200,39 +175,18 @@ function CreativeProposalView({
   const context = {
     busy,
     dirty,
-    now: Date.now(),
     destination: destinationLock(destinationsOf(proposal.input.placements)),
   };
-  const reviewable =
-    expires !== null && !Number.isFinite(expires) ? { ...proposal, quote: null } : proposal;
-  const needsPrice =
-    proposal.status === 'proposed' &&
-    (!reviewable.quote || isQuoteExpired(reviewable.quote, context.now));
-  if (needsPrice && pending === 'run') setPending(null);
-  const gates = proposalGates(reviewable, context);
-  const allowed = allowedActions(reviewable, context);
-  const costs = costByRef(reviewable.quote, proposal.refToId);
+  const needsPrice = proposal.status === 'proposed' && !proposal.quote;
+  const gates = proposalGates(proposal, context);
+  const allowed = allowedActions(proposal, context);
+  const costs = costByRef(proposal.quote, proposal.refToId);
   const progress = proposalProgress(proposal);
   const failure = stepFailure(proposal);
   const workspace = useCreativeWorkspace();
   const notice = workspace?.notice ?? null;
-  // An expired price is refreshed once, only for the clean saved revision on screen; never with
-  // unsaved edits (a new revision would replace them) or while a confirmation is open.
   const localEdits = draftState.key === revisionKey && !sameInput(draftState.input, proposal.input);
-  const askedReprice = useAutoReprice(
-    proposal,
-    autoRepriceKey(reviewable, {
-      now: context.now,
-      clean: !busy && !notice && !localEdits && !pending && !invalid,
-    }),
-    reviewable.status === 'proposed' &&
-      reviewable.quote !== null &&
-      !isQuoteExpired(reviewable.quote, context.now),
-    workspace?.onAutoReprice,
-  );
-  const repricing = busy && askedReprice === `${proposal.id}/${proposal.revision}`;
-  const changes =
-    proposal.status === 'proposed' ? revisionChanges(proposal, reviewable.quote) : null;
+  const changes = proposal.status === 'proposed' ? revisionChanges(proposal, proposal.quote) : null;
   const earlierPrice = priceChange(changes);
   const lostEdit = notice?.unsavedInput;
   const restorable =
@@ -251,15 +205,16 @@ function CreativeProposalView({
       setInvalid(true);
       return;
     }
-    if (busy || submitting.current) return;
-    submitting.current = true;
-    setPending(null);
-    setRequest('submitted');
-    onRevise(parsed.data);
+    if (busy) return;
+    step.run(() => onRevise(parsed.data));
   };
   const discard = () => edit(proposal.input);
   const ask = (action: ProposalAction, trigger: HTMLButtonElement) => {
-    if (submitting.current || !allowed.has(action)) return;
+    if (!allowed.has(action)) return;
+    if (action === 'run') {
+      step.run(() => onDecision('run'));
+      return;
+    }
     triggerRef.current = trigger;
     setPending(action);
   };
@@ -273,15 +228,13 @@ function CreativeProposalView({
     setPending(null);
   };
   const confirm = () => {
-    if (!pending || submitting.current) return;
-    if (!allowedActions(reviewable, { ...context, now: Date.now() }).has(pending)) {
+    if (!pending) return;
+    if (!allowed.has(pending)) {
       cancel();
       return;
     }
-    submitting.current = true;
-    setRequest('submitted');
     setPending(null);
-    onDecision(pending);
+    step.run(() => onDecision(pending));
   };
 
   const retryDrafts =
@@ -312,8 +265,7 @@ function CreativeProposalView({
     : input;
   const nodes = reviewNodes(shown);
   const nodeCount = nodes.length;
-  const foldNodes =
-    proposal.status === 'proposed' && (nodeCount > 2 || (!pending && nodeCount > 0));
+  const foldNodes = proposal.status === 'proposed' && nodeCount > 0;
   const output = nodes.at(-1);
   const promptKey = output && nodeCount <= 2 ? promptKeyOf(output) : null;
   const preview = promptKey ? output?.data?.[promptKey] : null;
@@ -323,7 +275,7 @@ function CreativeProposalView({
       review={proposal.editReview}
       input={shown}
       costs={costs}
-      quoted={reviewable.quote !== null}
+      quoted={proposal.quote !== null}
       editable={editable && !pending}
       busy={busy}
       onEdit={edit}
@@ -352,13 +304,7 @@ function CreativeProposalView({
       ) : (
         nodeReview
       )}
-      {pending !== 'run' && (
-        <CostSection
-          quote={reviewable.quote}
-          active={proposal.status === 'proposed'}
-          earlier={earlierPrice}
-        />
-      )}
+      <CostSection quote={proposal.quote} earlier={earlierPrice} />
     </>
   );
   return (
@@ -490,19 +436,6 @@ function CreativeProposalView({
           )}
           {needsPrice && !dirty && !pending ? (
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-foreground/10 pt-3">
-              {repricing ? (
-                <p
-                  role="status"
-                  data-field="auto-reprice"
-                  className="flex min-w-0 flex-1 items-center gap-1.5 text-sm text-muted-foreground"
-                >
-                  <Spinner
-                    className="size-3.5 shrink-0 motion-safe:animate-spin"
-                    aria-hidden="true"
-                  />
-                  {studioText('proposalAutoRepricing')}
-                </p>
-              ) : null}
               <AgentButton disabled={busy} onClick={save} className={primaryAction}>
                 {studioText('proposalRefresh')}
               </AgentButton>
@@ -519,6 +452,7 @@ function CreativeProposalView({
               )}
               <GatesSection
                 gates={gates}
+                quote={proposal.quote}
                 allowed={allowed}
                 onAsk={ask}
                 pending={pending}
@@ -531,11 +465,8 @@ function CreativeProposalView({
               key={pending}
               slots={slots}
               action={pending}
-              proposal={proposal}
-              input={input}
-              notes={reviewNotes.length}
+              posts={input.placements.length}
               retryDrafts={retryDrafts}
-              earlier={earlierPrice}
               allowed={allowed.has(pending)}
               onCancel={cancel}
               onConfirm={confirm}
@@ -546,7 +477,7 @@ function CreativeProposalView({
         {!pending && (busy || editable || allowed.has('reject') || invalid) && (
           <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-foreground/10 px-4 py-2">
             <span className="text-sm text-muted-foreground" aria-live="polite">
-              {submitted
+              {step.pending
                 ? studioText('proposalSubmitting')
                 : parentBusy
                   ? studioText('proposalLockBusy')
@@ -555,25 +486,22 @@ function CreativeProposalView({
                     : null}
             </span>
             <div className="flex items-center gap-1">
-              {(editable || (proposal.status === 'proposed' && proposal.retryRefs)) &&
-              (dirty || !needsPrice) ? (
+              {dirty ? (
                 <>
-                  {dirty && (
-                    <AgentButton
-                      variant="ghost"
-                      onClick={discard}
-                      className="h-7 min-h-0 px-2.5 text-sm"
-                    >
-                      {studioText('proposalDiscard')}
-                    </AgentButton>
-                  )}
+                  <AgentButton
+                    variant="ghost"
+                    onClick={discard}
+                    className="h-7 min-h-0 px-2.5 text-sm"
+                  >
+                    {studioText('proposalDiscard')}
+                  </AgentButton>
                   <AgentButton
                     variant="ghost"
                     disabled={busy}
                     onClick={save}
-                    className={cn('h-8 min-h-0 px-2.5 text-sm', dirty && primaryAction)}
+                    className={cn('h-8 min-h-0 px-2.5 text-sm', primaryAction)}
                   >
-                    {dirty ? studioText('proposalSave') : studioText('proposalRefresh')}
+                    {studioText('proposalSave')}
                   </AgentButton>
                 </>
               ) : null}
@@ -1170,11 +1098,9 @@ function NodeCostLabel({ cost }: { cost: NodeCost | undefined }) {
 
 function CostSection({
   quote,
-  active,
   earlier,
 }: {
   quote: PipelineQuote | null;
-  active: boolean;
   /** The previous revision's price, when both were priced and the amounts differ. */
   earlier: { before: PriceSnapshot; from: number } | null;
 }) {
@@ -1208,14 +1134,6 @@ function CostSection({
           {quote.unknown.length > 0 ? (
             <p className="text-sm text-amber-700 dark:text-amber-300" data-field="unknown">
               {studioText('proposalCostUnknown', { count: quote.unknown.length })}
-            </p>
-          ) : null}
-          {active && !isQuoteExpired(quote, Date.now()) ? (
-            <QuoteDeadline iso={quote.expires_at} />
-          ) : null}
-          {active && isQuoteExpired(quote, Date.now()) ? (
-            <p className="text-sm text-amber-700 dark:text-amber-300" data-field="expired">
-              {studioText('proposalCostExpired')}
             </p>
           ) : null}
           {quote.assumptions.length > 0 ? (
@@ -1474,24 +1392,6 @@ function BeforeAfter({
 // time zone. The account's Intl provider can instead be on a different clock.
 function browserZone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
-}
-
-function QuoteDeadline({ iso }: { iso: string }) {
-  const formatter = useFormatter();
-  const studioText = useTranslations('studio');
-  const time = formatter.dateTime(new Date(iso), {
-    timeZone: browserZone(),
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  });
-  return (
-    <time className="text-sm tabular-nums text-muted-foreground" dateTime={iso}>
-      {studioText('proposalQuoteUntil', { time })}
-    </time>
-  );
 }
 
 function useSlotTime() {
@@ -1833,8 +1733,6 @@ function lockReason(studioText: StudioText, lock: GateLock): string {
       return studioText('proposalLockUnsaved');
     case 'unquoted':
       return studioText('proposalLockUnquoted');
-    case 'quoteExpired':
-      return studioText('proposalLockQuoteExpired');
     case 'needsRun':
       return studioText('proposalLockNeedsRun');
     case 'waitingForOutputs':
@@ -1854,10 +1752,10 @@ function lockReason(studioText: StudioText, lock: GateLock): string {
   }
 }
 
-function actionLabel(studioText: StudioText, action: ProposalAction): string {
+type ConfirmedAction = Exclude<ProposalAction, 'run'>;
+
+function actionLabel(studioText: StudioText, action: ConfirmedAction): string {
   switch (action) {
-    case 'run':
-      return studioText('proposalActionRun');
     case 'place':
       return studioText('proposalActionPlace');
     case 'schedule':
@@ -1982,18 +1880,28 @@ function ReviewSection({
 function GatesSection({
   retryDrafts,
   gates,
+  quote,
   allowed,
   pending,
   onAsk,
 }: {
   retryDrafts: number;
   gates: Gate[];
+  quote: PipelineQuote | null;
   allowed: Set<ProposalAction>;
   pending: ProposalAction | null;
   onAsk: (action: ProposalAction, trigger: HTMLButtonElement) => void;
 }) {
   const studioText = useTranslations('studio');
+  const locale = useLocale();
   const headingId = useId();
+  // The click that spends says what it can spend at most.
+  const runLabel = quote
+    ? studioText('proposalActionRunFor', {
+        amount: usd(quote.worst_case_minor, locale),
+        capped: quote.worst_case_minor === quote.expected_minor ? 'no' : 'yes',
+      })
+    : studioText('proposalActionRun');
   const current = gates.find((g) => g.state === 'open') ?? gates.find((g) => g.state === 'locked');
   return (
     <section
@@ -2046,7 +1954,7 @@ function GatesSection({
                       variant={action === 'publish' ? 'ghost' : 'primary'}
                       disabled={!allowed.has(action)}
                       aria-describedby={stateId}
-                      aria-expanded={pending === action}
+                      aria-expanded={action === 'run' ? undefined : pending === action}
                       data-action={action}
                       onClick={(event) => onAsk(action, event.currentTarget)}
                       className={
@@ -2055,11 +1963,13 @@ function GatesSection({
                           : primaryAction
                       }
                     >
-                      {action === 'place'
-                        ? retryDrafts
-                          ? studioText('proposalRetryDrafts')
-                          : studioText('proposalAddToPlanner')
-                        : actionLabel(studioText, action)}
+                      {action === 'run'
+                        ? runLabel
+                        : action === 'place'
+                          ? retryDrafts
+                            ? studioText('proposalRetryDrafts')
+                            : studioText('proposalAddToPlanner')
+                          : actionLabel(studioText, action)}
                     </AgentButton>
                   ))}
             </li>
@@ -2082,33 +1992,22 @@ function ConfirmPanel({
   retryDrafts,
   action,
   slots,
-  proposal,
-  input,
-  notes,
-  earlier,
+  posts,
   allowed,
   onCancel,
   onConfirm,
 }: {
   retryDrafts: number;
-  action: ProposalAction;
+  action: ConfirmedAction;
   slots: ReactNode;
-  proposal: CreativeProposal;
-  input: CreativeInput;
-  /** Review notes still open; named once more beside the price, never a second approval. */
-  notes: number;
-  /** The previous revision's price when it differs, so Run is confirmed knowing what changed. */
-  earlier: { before: PriceSnapshot; from: number } | null;
+  posts: number;
   allowed: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
   const studioText = useTranslations('studio');
-  const locale = useLocale();
   const titleId = useId();
   const bodyId = useId();
-  const quote = proposal.quote;
-  const posts = input.placements.length;
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -2118,33 +2017,25 @@ function ConfirmPanel({
   };
 
   const title =
-    action === 'run'
-      ? studioText('proposalConfirmRunTitle', {
-          count: proposal.retryRefs?.length ?? reviewNodes(input).length,
-        })
-      : action === 'place'
-        ? retryDrafts
-          ? studioText('proposalRetryDraftsTitle', { count: retryDrafts })
-          : studioText('proposalConfirmPlaceTitle', { count: posts })
-        : action === 'schedule'
-          ? studioText('proposalConfirmScheduleTitle', { count: posts })
-          : action === 'publish'
-            ? studioText('proposalConfirmPublishTitle', { count: posts })
-            : studioText('proposalConfirmRejectTitle');
+    action === 'place'
+      ? retryDrafts
+        ? studioText('proposalRetryDraftsTitle', { count: retryDrafts })
+        : studioText('proposalConfirmPlaceTitle', { count: posts })
+      : action === 'schedule'
+        ? studioText('proposalConfirmScheduleTitle', { count: posts })
+        : action === 'publish'
+          ? studioText('proposalConfirmPublishTitle', { count: posts })
+          : studioText('proposalConfirmRejectTitle');
   const body =
-    action === 'run'
-      ? quote
-        ? null
-        : studioText('proposalCostUnquoted')
-      : action === 'place'
-        ? retryDrafts
-          ? studioText('proposalRetryDraftsBody')
-          : studioText('proposalConfirmPlaceBody')
-        : action === 'schedule'
-          ? studioText('proposalConfirmScheduleBody')
-          : action === 'publish'
-            ? studioText('proposalConfirmPublishBody')
-            : studioText('proposalConfirmRejectBody');
+    action === 'place'
+      ? retryDrafts
+        ? studioText('proposalRetryDraftsBody')
+        : studioText('proposalConfirmPlaceBody')
+      : action === 'schedule'
+        ? studioText('proposalConfirmScheduleBody')
+        : action === 'publish'
+          ? studioText('proposalConfirmPublishBody')
+          : studioText('proposalConfirmRejectBody');
   const listsSlots = action === 'place' || action === 'schedule' || action === 'publish';
 
   return (
@@ -2160,78 +2051,13 @@ function ConfirmPanel({
       <p id={titleId} className="text-[16px] font-semibold tracking-tight">
         {title}
       </p>
-      {body && (
-        <p
-          id={bodyId}
-          className="text-[14px] leading-snug text-muted-foreground"
-          data-field="confirm-body"
-        >
-          {body}
-        </p>
-      )}
-      {action === 'run' && quote ? (
-        <div
-          id={bodyId}
-          className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
-        >
-          {earlier ? (
-            <p
-              role="status"
-              data-field="confirm-price-changed"
-              className="flex w-full items-start gap-1.5 text-sm font-medium text-foreground"
-            >
-              <TriangleAlert
-                className="mt-0.5 size-3.5 shrink-0 text-amber-700 dark:text-amber-300"
-                aria-hidden="true"
-              />
-              {studioText('proposalConfirmPriceChanged', { revision: earlier.from })}
-            </p>
-          ) : null}
-          <dl className="mb-1 grid w-full grid-cols-2 gap-4 text-sm">
-            <div>
-              <dt>{studioText('proposalExpectedLabel')}</dt>
-              <dd className="text-xl font-semibold tabular-nums text-foreground">
-                {usd(quote.expected_minor, locale)}
-              </dd>
-              {earlier && earlier.before.expectedMinor !== quote.expected_minor ? (
-                <dd className="text-sm tabular-nums" data-field="confirm-was-expected">
-                  {studioText('proposalConfirmWas', {
-                    amount: usd(earlier.before.expectedMinor, locale),
-                  })}
-                </dd>
-              ) : null}
-            </div>
-            <div>
-              <dt>{studioText('proposalLimitLabel')}</dt>
-              <dd className="text-xl font-semibold tabular-nums text-foreground">
-                {usd(quote.worst_case_minor, locale)}
-              </dd>
-              {earlier && earlier.before.worstCaseMinor !== quote.worst_case_minor ? (
-                <dd className="text-sm tabular-nums" data-field="confirm-was-limit">
-                  {studioText('proposalConfirmWas', {
-                    amount: usd(earlier.before.worstCaseMinor, locale),
-                  })}
-                </dd>
-              ) : null}
-            </div>
-          </dl>
-          {isQuoteExpired(quote, Date.now()) ? (
-            <span role="alert">{studioText('proposalCostExpired')}</span>
-          ) : (
-            <QuoteDeadline iso={quote.expires_at} />
-          )}
-        </div>
-      ) : null}
-      {action === 'run' && quote && quote.unknown.length > 0 ? (
-        <p className="text-sm" data-field="confirm-unknown">
-          {studioText('proposalConfirmRunUnknown', { count: quote.unknown.length })}
-        </p>
-      ) : null}
-      {action === 'run' && notes > 0 ? (
-        <p className="text-sm text-amber-700 dark:text-amber-300" data-field="confirm-review">
-          {studioText('reviewConfirmRun', { count: notes })}
-        </p>
-      ) : null}
+      <p
+        id={bodyId}
+        className="text-[14px] leading-snug text-muted-foreground"
+        data-field="confirm-body"
+      >
+        {body}
+      </p>
       {listsSlots && posts > 0 ? <div data-field="confirm-slots">{slots}</div> : null}
       <div className="mt-1 flex justify-end gap-2">
         <AgentButton

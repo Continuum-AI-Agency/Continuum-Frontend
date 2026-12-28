@@ -7,7 +7,6 @@ import {
 import { PAST, proposalFixture, quoteFixture } from './proposalFixture';
 import {
   allowedActions,
-  autoRepriceKey,
   canvasStage,
   changeCount,
   costByRef,
@@ -40,7 +39,6 @@ import {
 const idle = {
   busy: false,
   dirty: false,
-  now: Date.parse('2026-12-19T12:00:00Z'),
   destination: null as DestinationLock | null,
 };
 const states = (proposal = proposalFixture(), context = idle) =>
@@ -60,14 +58,17 @@ describe('proposalGates', () => {
     expect(actions()).toEqual(['reject', 'run']);
   });
 
-  it('keeps Run shut while edits are unsaved, unpriced, expired or busy', () => {
+  it('keeps Run shut while edits are unsaved, unpriced or busy', () => {
     expect(states(proposalFixture(), { ...idle, dirty: true })[0]).toBe('run:locked:unsaved');
     expect(states(proposalFixture({ quote: null }))[0]).toBe('run:locked:unquoted');
-    expect(states(proposalFixture({ quote: quoteFixture({ expires_at: PAST }) }))[0]).toBe(
-      'run:locked:quoteExpired',
-    );
     expect(states(proposalFixture(), { ...idle, busy: true })[0]).toBe('run:locked:busy');
     expect(actions(proposalFixture(), { ...idle, busy: true })).toEqual([]);
+  });
+
+  it('keeps Run open on an old price, which the server checks again', () => {
+    expect(states(proposalFixture({ quote: quoteFixture({ expires_at: PAST }) }))[0]).toBe(
+      'run:open:-',
+    );
   });
 
   it('opens Place only while running with at least one slot', () => {
@@ -256,23 +257,6 @@ describe('positional receipts', () => {
       states(roomOnly({ status: 'failed', receipts: [{ status: 'queued', runId: 'r' }] })),
     ).toEqual(['canvas:failed']);
     expect(states(roomOnly({ status: 'failed' }))).toEqual(['canvas:failed']);
-  });
-});
-
-describe('automatic price refresh', () => {
-  const now = Date.parse('2026-12-19T12:00:00Z');
-  const expired = proposalFixture({ quote: quoteFixture({ expires_at: PAST }) });
-
-  it('names the clean saved revision whose price expired', () => {
-    expect(autoRepriceKey(expired, { now, clean: true })).toBe(`${expired.id}/${expired.revision}`);
-  });
-
-  it('never refreshes with local edits, a live or missing price, or after review', () => {
-    expect(autoRepriceKey(expired, { now, clean: false })).toBeNull();
-    expect(autoRepriceKey(proposalFixture(), { now, clean: true })).toBeNull();
-    expect(autoRepriceKey({ ...expired, quote: null }, { now, clean: true })).toBeNull();
-    for (const status of ['applying', 'running', 'placed', 'rejected', 'failed'] as const)
-      expect(autoRepriceKey({ ...expired, status }, { now, clean: true })).toBeNull();
   });
 });
 

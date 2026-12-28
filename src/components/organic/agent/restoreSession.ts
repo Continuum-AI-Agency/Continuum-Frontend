@@ -118,6 +118,7 @@ export function restoreSessionFromMessages(msgs: OrganicSessionMessage[]): Resto
       role: m.role,
       content: m.content,
       metadata: m.metadata,
+      ...(m.unprompted ? { unprompted: true } : {}),
       ...(toolCalls.length > 0 ? { toolCalls } : {}),
       ...(uiCards.length > 0 ? { uiCards } : {}),
       ...(mediaSearchResults.length > 0 ? { mediaSearchResults } : {}),

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'bun:test';
 import type { AgentRunDto, AgentRunEventDto } from '@continuum/contracts';
 import {
   isSessionStreaming,
+  selectEndedRuns,
   selectEventsForSession,
   selectLiveRuns,
   selectRunForSession,
@@ -226,5 +227,16 @@ describe('terminal detection from the frame log', () => {
 
     expect(selectRunForSession('sess_1')(useAgentRunStore.getState())?.run.runId).toBe('run_2');
     expect(isSessionStreaming('sess_1')(useAgentRunStore.getState())).toBe(true);
+  });
+});
+
+describe('selectEndedRuns', () => {
+  it('holds the ended runs only, whichever way they ended', () => {
+    const store = useAgentRunStore.getState();
+    store.upsertRun(run());
+    store.upsertRun(run({ runId: 'run_2', sessionId: 'sess_2', status: 'failed' }));
+    store.upsertRun(run({ runId: 'run_3', sessionId: 'sess_3', status: 'completed' }));
+    const ended = selectEndedRuns(useAgentRunStore.getState());
+    expect(ended.map((record) => record.run.runId)).toEqual(['run_2', 'run_3']);
   });
 });

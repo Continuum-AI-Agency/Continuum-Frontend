@@ -321,18 +321,31 @@ export function useOrganicAccountScope(
     [brandId, contextMap, posting],
   );
 
-  return {
-    accounts,
-    accountsLoading: isLoading,
-    retryAccounts,
-    platforms,
-    context,
-    destinations,
-    issue: destinationIssue(destinations),
-    request,
-    setContextAccount,
-    setDestination,
-  };
+  return useMemo(
+    () => ({
+      accounts,
+      accountsLoading: isLoading,
+      retryAccounts,
+      platforms,
+      context,
+      destinations,
+      issue: destinationIssue(destinations),
+      request,
+      setContextAccount,
+      setDestination,
+    }),
+    [
+      accounts,
+      isLoading,
+      retryAccounts,
+      platforms,
+      context,
+      destinations,
+      request,
+      setContextAccount,
+      setDestination,
+    ],
+  );
 }
 
 function withEntry(

@@ -379,7 +379,8 @@ test.describe
         let bindSeen = false;
         let chatPosts = 0;
 
-        const line = (res: ServerResponse, frame: unknown) => res.write(`${JSON.stringify(frame)}\n`);
+        const line = (res: ServerResponse, frame: unknown) =>
+          res.write(`${JSON.stringify(frame)}\n`);
         const agent = createServer(async (_req, res) => {
           const runId = `run_${RUN_ID}`;
           res.writeHead(200, { 'content-type': 'application/x-ndjson' });
@@ -389,8 +390,16 @@ test.describe
           const call = { toolCallId: 'c1', toolName: 'getBrandIntegrationSummary' };
           line(res, { type: 'tool.call', seq: 1, data: { ...call, args: {} } });
           await answered.promise;
-          line(res, { type: 'tool.result', seq: 2, data: { ...call, ok: true, result: { status: 'success' } } });
-          line(res, { type: 'response.output_text.delta', seq: 3, data: { delta: 'Respuesta del bench.' } });
+          line(res, {
+            type: 'tool.result',
+            seq: 2,
+            data: { ...call, ok: true, result: { status: 'success' } },
+          });
+          line(res, {
+            type: 'response.output_text.delta',
+            seq: 3,
+            data: { delta: 'Respuesta del bench.' },
+          });
           line(res, { type: 'response.done', seq: 4, data: {} });
           res.end();
         });
@@ -402,7 +411,10 @@ test.describe
           await route.continue({ url: `http://127.0.0.1:${port}/chat` });
         });
         await page.route(WORKSPACE_URL, async (route) => {
-          if (!(route.request().postData() ?? '').includes('"operation":"bind"') || binding === 'pass')
+          if (
+            !(route.request().postData() ?? '').includes('"operation":"bind"') ||
+            binding === 'pass'
+          )
             return route.fallback();
           bindSeen = true;
           if (binding === 'fail') return route.fulfill({ status: 503, json: { error: 'bench' } });
@@ -425,7 +437,9 @@ test.describe
           saved.resolve();
           await expect(chat.getByText('En espera: 1 mensaje por delante…')).toBeVisible();
           started.resolve();
-          await expect(chat.getByText(es('organic.tool_getBrandIntegrationSummary')).first()).toBeVisible();
+          await expect(
+            chat.getByText(es('organic.tool_getBrandIntegrationSummary')).first(),
+          ).toBeVisible();
           await expect(chat.getByText('En espera: 1 mensaje por delante…')).toHaveCount(0);
           await diag.capture(chat, 'chat-tool-named');
           answered.resolve();
@@ -438,15 +452,16 @@ test.describe
           bindSeen = false;
           // A different selection, or the canvas context is already saved and nothing can fail.
           await canvasPane(page).locator('.react-flow__controls-fitview').click();
-          const pickOther = () => nodes(canvasPane(page)).evaluateAll((all) => {
-            for (const el of all) {
-              const box = el.getBoundingClientRect();
-              const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-              const top = document.elementFromPoint(at.x, at.y)?.closest('.react-flow__node');
-              if (top === el && el.getAttribute('data-id') !== 'img_producto') return at;
-            }
-            return null;
-          });
+          const pickOther = () =>
+            nodes(canvasPane(page)).evaluateAll((all) => {
+              for (const el of all) {
+                const box = el.getBoundingClientRect();
+                const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+                const top = document.elementFromPoint(at.x, at.y)?.closest('.react-flow__node');
+                if (top === el && el.getAttribute('data-id') !== 'img_producto') return at;
+              }
+              return null;
+            });
           await expect(async () => {
             const at = await pickOther();
             if (!at) throw new Error('no second canvas node is on screen to select');
@@ -622,12 +637,11 @@ test.describe
     test(STEPS[5] ?? '', async () => {
       await step(STEPS[5] ?? '', async () => {
         const card = proposalCard(page);
-        await card.locator('[data-action="run"]').click();
-        const confirm = card.locator('[data-confirm-action="run"]');
-        await expect(confirm).toBeVisible();
-        await diag.capture(card, 'run-confirmation');
+        const run = card.locator('[data-action="run"]');
+        await expect(run).toContainText('$');
+        await diag.capture(card, 'run-priced');
         // A double press is one decision: the card's own latch, and the CAS behind it.
-        await confirm.dblclick();
+        await run.dblclick();
         await expect
           .poll(async () => (await tap<TapCalls>('/calls')).generated.length, {
             timeout: 8 * 60_000,

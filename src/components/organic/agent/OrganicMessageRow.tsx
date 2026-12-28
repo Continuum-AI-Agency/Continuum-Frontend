@@ -51,6 +51,7 @@ import type {
   UiCard,
 } from './types';
 import { useAssetMediaRecovery } from './useAssetMediaRecovery';
+import type { CardAnswer } from './useCardAction';
 import type { BulkRunRef } from './useOrganicAgentReducer';
 
 // Wide children a markdown answer can legitimately contain — a code block, a data table —
@@ -161,7 +162,7 @@ export type OrganicMessageRowActions = {
   onEnrichDraft: (draftId: string) => void;
   onGenerateMedia: (draftId: string, format: string, previewRevision: string) => void;
   onRetryJob: (jobId: string) => void;
-  onPlanDecision: (decision: PlanApprovalDecision) => void | Promise<void>;
+  onPlanDecision: (decision: PlanApprovalDecision) => CardAnswer;
   onStartBulkRun: (run: BulkRunRef) => void;
   onUseAsset: (item: MediaSearchResultsFrame['data']['items'][number]) => void;
   onSkillSaved: () => void;
@@ -253,10 +254,10 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
   const replyable = Boolean(onReply);
   const clarification = useMemo(
     () =>
-      replyable && !isStreamingRow && msg.role === 'assistant' && !msg.error && !msg.approvalReply
+      replyable && !isStreamingRow && msg.role === 'assistant' && !msg.error && !msg.unprompted
         ? clarificationQuestion(msg.content)
         : null,
-    [replyable, isStreamingRow, msg.role, msg.error, msg.approvalReply, msg.content],
+    [replyable, isStreamingRow, msg.role, msg.error, msg.unprompted, msg.content],
   );
   const answered = Boolean(previousAnswer?.trim());
   const canReply = replyable && !inputDisabled && !isStreaming;
@@ -423,7 +424,7 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
                               planId,
                               total: card.data.placements.length,
                             });
-                            actions.onPlanDecision({ decision: 'approve', planId });
+                            return actions.onPlanDecision({ decision: 'approve', planId });
                           }}
                           onRejectAction={() =>
                             actions.onPlanDecision({ decision: 'reject', planId })
@@ -536,8 +537,8 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
               <span className="min-w-0 text-sm text-destructive">
                 {presentAgentError(msg.error, uiText)}
               </span>
-              {/* A reply to an approval has no prompt of its own: a retry would re-send the one before. */}
-              {msg.approvalReply ? null : (
+              {/* An unprompted turn has no message of its own: a retry would re-send the one before. */}
+              {msg.unprompted ? null : (
                 <AgentButton
                   variant="ghost"
                   disabled={isStreaming}
@@ -561,7 +562,7 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
               ) : null}
               <MessageActions
                 content={stripProseMarks(stripChatActions(msg.content))}
-                onRegenerate={msg.approvalReply ? undefined : () => actions.onRetryTurn(msg.id)}
+                onRegenerate={msg.unprompted ? undefined : () => actions.onRetryTurn(msg.id)}
                 disabled={isStreaming}
               />
             </>

@@ -105,7 +105,7 @@ export const CREATIVE_WORKSPACE_GUIDANCE: Record<CreativeWorkspaceReason, Guidan
     status: 409,
     recovery: 'review_latest',
     retrySafe: false,
-    message: 'The Canvas changed after this proposal was priced. Review the latest version.',
+    message: 'What this step edits on the Canvas changed. Review the latest version.',
   },
   drafts_changed: {
     status: 409,
@@ -115,9 +115,9 @@ export const CREATIVE_WORKSPACE_GUIDANCE: Record<CreativeWorkspaceReason, Guidan
   },
   price_changed: {
     status: 409,
-    recovery: 'fix_and_save',
+    recovery: 'review_latest',
     retrySafe: false,
-    message: 'The price changed or expired. Save a revision to get a fresh price.',
+    message: 'The price went up. Approve the new price to run it.',
   },
   review_in_progress: {
     status: 409,

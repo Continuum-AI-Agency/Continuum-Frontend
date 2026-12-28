@@ -26,6 +26,7 @@ export {
   AlignStartVertical,
   Aperture,
   AppWindow,
+  Archive,
   ArchiveRestore,
   ArrowDownWideNarrow,
   ArrowRightLeft,

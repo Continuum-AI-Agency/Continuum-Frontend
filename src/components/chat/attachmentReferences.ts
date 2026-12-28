@@ -1,7 +1,8 @@
-import type {
-  AgentAttachment,
-  AgentDocumentAttachment,
-  AgentMentionReference,
+import {
+  type AgentAttachment,
+  type AgentDocumentAttachment,
+  type AgentMentionReference,
+  PASTED_TEXT_LEAD,
 } from '@continuum/contracts';
 import type { Attachment } from './attachments';
 
@@ -105,7 +106,7 @@ export function buildInlineTextContextBlock(
 ): string {
   if (inlineTexts.length === 0) return '';
   return [
-    'The user attached the following pasted text as context for this turn.',
+    PASTED_TEXT_LEAD,
     ...inlineTexts.map(
       (item) => `<pasted_text name=${JSON.stringify(item.name)}>\n${item.text}\n</pasted_text>`,
     ),

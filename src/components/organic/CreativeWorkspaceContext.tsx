@@ -78,7 +78,8 @@ function useWorkspaceState(brandId: string) {
   const [roomId, setRoom] = useState<string>();
   const [savedProposal, setProposal] = useState<CreativeProposal | null>(null);
   const [refusedQuote, setRefusedQuote] = useState<Pick<CreativeProposal, 'id' | 'revision'>>();
-  // A read can return the exact price the server just refused. Only a new revision or an explicit price check can clear it.
+  // What the step edits moved under it: its price describes something that is no longer there, and
+  // a read returns that same price. Only a new revision or an explicit price check clears it.
   const proposal = useMemo(
     () =>
       savedProposal?.status === 'proposed' &&
@@ -124,6 +125,9 @@ function useWorkspaceState(brandId: string) {
     selection: string[];
   }>({ selection: [] });
   const seq = useRef(0);
+  // The step the person took, until the server answers it. Nothing else may write the proposal.
+  const deciding = useRef<object | null>(null);
+  const readAfterStep = useRef(false);
   const lastSelection = useRef<string | undefined>(undefined);
   const selectionListener = useRef<((ids: string[]) => void) | null>(null);
   // A sync failure outside a proposal step. A billing 402 already showed its own buy-credits toast.
@@ -142,6 +146,10 @@ function useWorkspaceState(brandId: string) {
   const refresh = useCallback(async (): Promise<boolean> => {
     const state = current.current;
     if (!state.sessionId) return false;
+    if (deciding.current) {
+      readAfterStep.current = true;
+      return false;
+    }
     const ticket = ++seq.current;
     try {
       const result = await send({ operation: 'read', brandId, sessionId: state.sessionId });
@@ -191,6 +199,7 @@ function useWorkspaceState(brandId: string) {
       setNotice(null);
       setSelectionCount(0);
       setSession(id);
+      deciding.current = null;
       setBusy(false);
       setTarget(null);
       void refresh();
@@ -210,6 +219,7 @@ function useWorkspaceState(brandId: string) {
       setProposal(null);
       setNotice(null);
       setTarget(null);
+      deciding.current = null;
       setBusy(false);
       if (!state.sessionId || state.restoring) return;
       const ticket = ++seq.current;
@@ -270,84 +280,68 @@ function useWorkspaceState(brandId: string) {
   );
   const update = useCallback(
     async (action: CreativeDecision['action'] | CreativeProposal['input']) => {
-      if (!proposal || busy || !sessionId || !roomId) return;
+      // A proposal knows its own Canvas, even before this page has opened one.
+      const room = roomId ?? proposal?.roomId;
+      if (!proposal || deciding.current || !sessionId || !room) return;
       const { id, revision } = proposal;
       const state = current.current;
-      const context = { sessionId, roomId, brandId, selection: state.selection };
+      const context = { sessionId, roomId: room, brandId, selection: state.selection };
+      const step = {};
+      const isCurrent = () => deciding.current === step;
+      const release = () => {
+        if (!isCurrent()) return;
+        deciding.current = null;
+        setBusy(false);
+      };
+      deciding.current = step;
+      readAfterStep.current = false;
+      // Drops any read already on its way: it was asked before this step.
+      seq.current += 1;
       setBusy(true);
       setNotice(null);
-      const ticket = ++seq.current;
       // Once an approval is sent its outcome is the server's; a lost answer is never resent.
       let sent = false;
       try {
         if ((action === 'run' || typeof action === 'object') && !(await flush()))
           throw new UnsavedCanvasError();
-        if (ticket !== seq.current) return;
+        if (!isCurrent()) return;
         sent = true;
         const result = await send(
           typeof action === 'string'
             ? { operation: 'decide', context, decision: { id, revision, action } }
             : { operation: 'revise', id, revision, context, input: action },
         );
-        if (ticket !== seq.current) return;
+        if (!isCurrent()) return;
         setProposal(result.proposal);
         if (typeof action === 'object') setRefusedQuote(undefined);
         if (action === 'place' || action === 'schedule' || action === 'publish') {
           useCalendarStore.getState().requestCalendarRefetch();
           focus('planner');
         }
+        release();
+        if (readAfterStep.current) await refresh();
       } catch (error) {
-        if (ticket === seq.current) {
-          const reason = workspaceFailureOf(
-            error,
-            sent && typeof action === 'string' && action !== 'reject',
-          );
-          if (
-            action === 'run' &&
-            (reason.error === 'canvas_changed' || reason.error === 'price_changed')
-          )
-            setRefusedQuote({ id, revision });
-          setBusy(false);
-          // Read the saved state back so the card shows what actually happened; never resubmit.
-          const reloaded = await refresh();
-          if (state === current.current)
-            setNotice({
-              ...reason,
-              reloaded,
-              ...(typeof action === 'object' && action !== proposal.input
-                ? { unsavedInput: action }
-                : {}),
-            });
-        }
-      } finally {
-        if (ticket === seq.current) setBusy(false);
+        if (!isCurrent()) return;
+        const reason = workspaceFailureOf(
+          error,
+          sent && typeof action === 'string' && action !== 'reject',
+        );
+        if (action === 'run' && reason.error === 'canvas_changed')
+          setRefusedQuote({ id, revision });
+        release();
+        // Read the saved state back so the card shows what actually happened; never resubmit.
+        const reloaded = await refresh();
+        if (state === current.current)
+          setNotice({
+            ...reason,
+            reloaded,
+            ...(typeof action === 'object' && action !== proposal.input
+              ? { unsavedInput: action }
+              : {}),
+          });
       }
     },
-    [proposal, busy, sessionId, roomId, brandId, flush, refresh],
-  );
-  // Keep the attempt across card remounts. Only the saved input can be repriced,
-  // and an error stays available for explicit recovery instead of a retry loop.
-  const lastReprice = useRef<string | null>(null);
-  const onAutoReprice = useCallback(
-    async (candidate: CreativeProposal) => {
-      if (
-        busy ||
-        notice ||
-        !proposal?.quote ||
-        proposal.status !== 'proposed' ||
-        candidate.id !== proposal.id ||
-        candidate.revision !== proposal.revision ||
-        proposal.roomId !== current.current.roomId ||
-        proposal.sessionId !== current.current.sessionId ||
-        !(Date.parse(proposal.quote.expires_at) <= Date.now())
-      )
-        return;
-      const key = proposal.id + '/' + proposal.revision;
-      if (lastReprice.current === key) return;
-      lastReprice.current = key;
-      await update(proposal.input);
-    },
-    [busy, notice, proposal, update],
+    [proposal, sessionId, roomId, brandId, flush, refresh, focus],
   );
   // The Planner rows a handoff selected. Kept beside the brief, never in it, so the proposal
   // card can show any selected post the proposal does not cover.
@@ -418,7 +412,6 @@ function useWorkspaceState(brandId: string) {
       dismissNotice,
       onDecision: update,
       onRevise: update,
-      onAutoReprice,
       onFocus,
       finishReviewRequest,
       refresh,
@@ -447,7 +440,6 @@ function useWorkspaceState(brandId: string) {
       notice,
       dismissNotice,
       update,
-      onAutoReprice,
       onFocus,
       finishReviewRequest,
       refresh,
