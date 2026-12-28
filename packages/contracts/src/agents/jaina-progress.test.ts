@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'bun:test';
+import { type JainaProgressPart, jainaProgressPartSchema } from './jaina-progress';
 import {
-  type JainaProgressPart,
   jainaProgressLeftMs,
-  jainaProgressPartSchema,
   jainaProgressRoundSeconds,
   jainaProgressShare,
   jainaProgressWaiting,
-} from './jaina-progress';
+} from './jaina-progress-read';
 import { JAINA_TURN_DATA_PART } from './jaina-turn';
 
 const part: JainaProgressPart = {
