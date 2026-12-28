@@ -1485,6 +1485,7 @@
   "live_topbar_actions_aria": "Actions: {count, plural, =0 {none waiting for your approval} one {# waiting for your approval} other {# waiting for your approval}}",
   "live_topbar_share": "Share",
   "live_topbar_share_link": "Read-only link",
+  "live_topbar_section_share": "Share this panel",
   "live_topbar_section_panel": "This panel",
   "live_topbar_section_tools": "Tools",
   "live_topbar_present": "Present",

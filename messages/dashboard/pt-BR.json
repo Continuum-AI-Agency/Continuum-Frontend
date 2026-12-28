@@ -1485,6 +1485,7 @@
   "live_topbar_actions_aria": "Ações: {count, plural, =0 {nenhuma aguarda sua aprovação} one {# aguarda sua aprovação} other {# aguardam sua aprovação}}",
   "live_topbar_share": "Compartilhar",
   "live_topbar_share_link": "Link somente leitura",
+  "live_topbar_section_share": "Compartilhar este painel",
   "live_topbar_section_panel": "Este painel",
   "live_topbar_section_tools": "Ferramentas",
   "live_topbar_present": "Apresentar",
