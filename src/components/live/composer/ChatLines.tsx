@@ -46,7 +46,8 @@ export function ChatOptions({
             <button
               aria-pressed={picked === index}
               className={cn(
-                'inline-flex min-h-9 items-center gap-1 rounded-lg border px-2.5 py-1 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-primary',
+                // text-left: a question asked back can run two lines, and reads as a sentence.
+                'inline-flex min-h-9 items-center gap-1 rounded-lg border px-2.5 py-1 text-left text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-primary',
                 picked === index
                   ? 'border-primary bg-primary/10 font-medium text-primary'
                   : 'border-primary/60 text-primary hover:bg-primary/5 disabled:opacity-50',

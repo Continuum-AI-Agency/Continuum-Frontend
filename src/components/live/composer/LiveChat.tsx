@@ -36,6 +36,7 @@ import {
   liveModuleLayerOf,
   splitChatAnswer,
   stripChatActions,
+  withChatClarification,
 } from '@continuum/contracts';
 import { useLocale } from 'next-intl';
 import {
@@ -292,10 +293,14 @@ function Turn({
   }
   // An answer about a module (a pointed-at mark, a card's question) stays short: its figure is
   // drawn beside it (PointedFigure) and the rest unfolds on demand.
-  const { body, ...lines } = splitChatAnswer(answer.text);
-  const short = modules.length > 0 || turn.selection ? shortAnswer(body) : body;
-  const folds = short.trim() !== body.trim();
-  const text = folds && unfolded ? body : short;
+  const split = splitChatAnswer(answer.text);
+  const short = modules.length > 0 || turn.selection ? shortAnswer(split.body) : split.body;
+  const folds = short.trim() !== split.body.trim();
+  // A question asked back closes the answer with its options, as an option line would.
+  const { body: text, ...lines } = withChatClarification(
+    { ...split, body: folds && unfolded ? split.body : short },
+    answer.clarification,
+  );
   const changes = answer.canvas ? stillTrue(answer.canvas, turn, present) : undefined;
   // Everything the turn changed is back as it was: it was undone, before or after a reload.
   const takenBack =
@@ -330,7 +335,7 @@ function Turn({
           undone={(turn.undone ?? false) || takenBack}
         />
       ) : null}
-      {text || lines.actions.length > 0 ? (
+      {text || lines.actions.length > 0 || lines.options.length > 0 ? (
         <div data-testid="live-chat-jaina-text">
           <ChatAnswer {...lines} brandId={brandId} onAsk={onAsk} text={text} turnKey={turn.id} />
         </div>

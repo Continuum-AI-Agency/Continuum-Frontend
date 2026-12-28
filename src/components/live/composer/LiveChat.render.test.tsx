@@ -35,6 +35,9 @@ const ORGANIC_Q = '¿Qué publico esta semana en Instagram?';
 const GATED_Q = '¿Qué reel me conviene grabar?';
 const FAILED_Q = '¿Cómo van mis anuncios y mis publicaciones?';
 const DISPATCH_FAIL_Q = 'Esta pregunta no llega';
+const BUILD_Q = 'Hagamos una campaña de mensajes para todas las sucursales';
+const ASKED_BACK = '¿Qué presupuesto diario le damos a la campaña?';
+const LET_JAINA = 'Decide tú lo que falte';
 
 // ---- HTTP: nothing is read before a turn; a reopened thread is read here -----------------------
 const httpCalls: string[] = [];
@@ -154,6 +157,28 @@ function answerFor(input: Sent, threadId: string, n: number): Array<Record<strin
           locale: 'es',
           text: 'Para tu contenido orgánico necesitas Organic Plus.',
           action: { kind: 'subscribe', href: '/settings/billing?need=organic_agent' },
+        },
+      },
+    ];
+  }
+  if (input.query === BUILD_Q) {
+    return [
+      route(threadId, 'paid', ['paid']),
+      leg(threadId, 'paid', 'done'),
+      { type: 'tool-paid_scaffold_propose', toolCallId: `t${n}`, state: 'output-available' },
+      { type: 'text', text: 'Antes de proponerla necesito un dato.' },
+      {
+        type: 'data-jaina-clarification',
+        id: `run-${n}:clarification`,
+        data: {
+          clarification: {
+            id: `clar_scaffold_${n}`,
+            question: ASKED_BACK,
+            requested_at: '2026-12-01T00:00:00.000Z',
+            source_scope: 'core',
+            source_agent: 'Jaina_scaffold_planner',
+            choices: [LET_JAINA],
+          },
         },
       },
     ];
@@ -400,6 +425,26 @@ describe('LiveChat: one Jaina', () => {
       'Esta vez no pude leer tu contenido orgánico. Vuelve a preguntar en un momento.',
     );
     expect(screen.getByTestId('live-chat').textContent).not.toContain('503');
+  });
+
+  // The campaign builder asks before it proposes; its question travels as a clarification part,
+  // which the chat did not read, so the person saw "Antes de proponerla necesito un dato." and
+  // nothing to answer.
+  it('shows the question Jaina asked back, with its answer as an option that sends it', async () => {
+    renderChat();
+    await askText(BUILD_Q);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    const text = screen.getByTestId('live-chat-jaina-text').textContent ?? '';
+    expect(text).toContain('Antes de proponerla necesito un dato.');
+    expect(text).toContain(ASKED_BACK);
+    const options = screen.getAllByTestId('live-chat-option');
+    expect(options.map((option) => option.textContent)).toEqual([LET_JAINA]);
+
+    await act(async () => {
+      options[0]?.click();
+    });
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]?.query).toBe(LET_JAINA);
   });
 
   it('marks a turn that never reached Jaina as failed, in plain words', async () => {
