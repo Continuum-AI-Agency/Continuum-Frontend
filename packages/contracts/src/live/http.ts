@@ -11,6 +11,7 @@ import { liveBoardVisibilitySchema, liveCanvasSchema } from './canvas';
 import { contextMeterSchema, contextQuestionSchema, learnedFactSchema } from './facts';
 import { liveModuleSchema } from './module';
 import { liveSessionSchema } from './sessions';
+import { liveTabHeadlineSchema } from './tabHeadline';
 import {
   paidWatchActionSchema,
   paidWatchAlertSchema,
@@ -132,6 +133,8 @@ const brandIdSchema = z.string().uuid();
 export const liveNowResponseSchema = z.object({
   canvas: liveCanvasSchema,
   modules: z.array(liveModuleSchema),
+  /** A base tab's opening (its conclusion, proof and one decision); only on a base tab. */
+  headline: liveTabHeadlineSchema.optional(),
 });
 export type LiveNowResponse = z.infer<typeof liveNowResponseSchema>;
 
