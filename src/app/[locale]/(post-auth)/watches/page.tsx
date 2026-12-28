@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { WatchesHome } from '@/components/watchman/WatchesHome';
+import { WatchesHome } from '@/components/scout/WatchesHome';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
-import { readWatchPrefill } from '@/lib/watchman/watchDraft';
+import { readWatchPrefill } from '@/lib/scout/watchDraft';
 
 export default async function WatchesPage({
   searchParams,

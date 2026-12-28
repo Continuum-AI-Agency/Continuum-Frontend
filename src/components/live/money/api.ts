@@ -30,9 +30,9 @@ import { inboxQueryKeys } from '../inbox/api';
 export const LIVE_SCENARIO_APPLY_PATH = `${LIVE_HTTP_PATHS.scenario}/apply`;
 
 export const liveThresholdDragPath = (ruleId: string): string =>
-  `${liveHttpPath('watchmanRule', ruleId)}/threshold`;
+  `${liveHttpPath('scoutRule', ruleId)}/threshold`;
 
-/** The drag answer: the rule as Watchman holds it now, the value it had, the chat's line, and the
+/** The drag answer: the rule as Scout holds it now, the value it had, the chat's line, and the
  *  inbox Action the move went through. */
 export const liveThresholdDragResponseSchema = liveWatchRuleResponseSchema.extend({
   previous: z.number(),

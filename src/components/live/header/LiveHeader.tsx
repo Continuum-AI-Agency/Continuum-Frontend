@@ -631,7 +631,7 @@ export function LiveHeader({
                   : undefined
               }
               onClick={() => setSheet(badges.findings > 0 ? 'scout-findings' : 'scout')}
-              data-testid="watchman-button"
+              data-testid="scout-button"
             >
               {t('live_topbar_scout')}
             </TopbarMenuItem>

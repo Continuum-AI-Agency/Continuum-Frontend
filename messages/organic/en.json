@@ -279,7 +279,7 @@
   "tool_getPostJob": "Generation status",
   "tool_listPostJobs": "Generation queue",
   "tool_generateTrends": "Trend research",
-  "tool_watchman_tasks": "Watchman tasks",
+  "tool_scout_tasks": "Scout tasks",
   "tool_toolUnavailable": "Getting another tool ready",
   "tool_cancelPendingPlan": "Withdraw plan",
   "tool_capture_url": "Web page capture",

@@ -279,7 +279,7 @@
   "tool_getPostJob": "Status da geração",
   "tool_listPostJobs": "Fila de geração",
   "tool_generateTrends": "Pesquisa de tendências",
-  "tool_watchman_tasks": "Tarefas do Watchman",
+  "tool_scout_tasks": "Tarefas do Scout",
   "tool_toolUnavailable": "Preparando outra ferramenta",
   "tool_cancelPendingPlan": "Retirar plano",
   "tool_capture_url": "Captura de página web",

@@ -14,9 +14,9 @@ import { askAboutModule } from '@/components/live/ask/selection';
 import { openInbox } from '@/components/live/organic/api';
 import { cn } from '@/lib/utils';
 import { LIVE_TYPE } from '../layout/typeScale';
-import { useWatchmanCopy } from '../watchman/copy';
 import { useScoutOvernight } from './api';
 import { type ScoutCopy, type ScoutLocale, useScoutCopy, useScoutLocale } from './copy';
+import { useScoutRulesCopy } from './rules/copy';
 
 const valueOf = (finding: ScoutFinding, value: number | null, locale: ScoutLocale) =>
   formatFigureValue(value, finding.unit, finding.currency, locale);
@@ -90,7 +90,7 @@ function FindingCard({
   copy: ScoutCopy;
   locale: ScoutLocale;
 }) {
-  const watchman = useWatchmanCopy();
+  const rulesCopy = useScoutRulesCopy();
   const change = changeLabel(finding, locale);
   const tone =
     finding.good === null
@@ -107,7 +107,7 @@ function FindingCard({
     >
       <header className="flex min-w-0 flex-col gap-1">
         <p className={cn(LIVE_TYPE.note, 'truncate')}>
-          {finding.metricLabel} · {finding.entity.name} · {watchman.window[finding.window]}
+          {finding.metricLabel} · {finding.entity.name} · {rulesCopy.window[finding.window]}
         </p>
         <h3 className={cn(LIVE_TYPE.module, 'text-pretty')}>{finding.headline}</h3>
       </header>

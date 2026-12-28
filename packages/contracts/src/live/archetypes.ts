@@ -144,19 +144,19 @@ export const liveEventMarkSchema = z.object({
   label: z.string().min(1),
   /** What the event points at: `action:<uuid>`, `alert:<uuid>`, `date:<uuid>`, `event:<uuid>`. */
   ref: z.string().min(1).optional(),
-  /** Who or what recorded it, in words ("Optimizer", "Watchman", "Calendario MX", a person). */
+  /** Who or what recorded it, in words ("Optimizer", "Scout", "Calendario MX", a person). */
   source: z.string().min(1),
 });
 export type LiveEventMark = z.infer<typeof liveEventMarkSchema>;
 
-/** A threshold drawn as a horizontal line: a Watchman rule's ceiling, a target. It is a figure:
+/** A threshold drawn as a horizontal line: a Scout rule's ceiling, a target. It is a figure:
  *  `value` is in `unit` (and `currency`), the same unit as the chart it is drawn on. */
 export const liveThresholdMarkSchema = z.object({
   label: z.string().min(1),
   value: z.number(),
   unit: liveUnitSchema,
   currency: z.string().length(3).optional(),
-  /** The Watchman rule the line comes from, when one does. */
+  /** The Scout rule the line comes from, when one does. */
   ruleId: z.string().min(1).optional(),
   /** On a comparison: the figure label the threshold applies to ("CPL"). Ignored on a timeseries. */
   appliesTo: z.string().min(1).optional(),
@@ -392,7 +392,7 @@ export const alertDataSchema = z.object({
   threshold: liveFigureSchema.optional(),
   entity: liveEntitySchema.optional(),
   firedAt: z.string().optional(),
-  /** The Watchman rule that fired, when one did. */
+  /** The Scout rule that fired, when one did. */
   ruleId: z.string().optional(),
   actions: z.array(liveActionSchema).max(3).optional(),
 });

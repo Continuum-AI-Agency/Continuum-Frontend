@@ -290,7 +290,7 @@ export const TIMESERIES_WITH_MARKS: ArchetypeData['timeseries'] = {
         type: 'alert_fired',
         label: 'CPL pasó de 20',
         ref: 'alert:demo-2',
-        source: 'Watchman',
+        source: 'Scout',
       },
       { date: '2026-11-30', type: 'external_date', label: 'Quincena', source: 'Calendario MX' },
       // Outside the window: listed, not drawn.
