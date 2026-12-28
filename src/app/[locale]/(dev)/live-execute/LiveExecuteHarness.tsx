@@ -37,6 +37,7 @@ import {
   listResponse,
 } from '@/components/live/execute/__fixtures__/executions';
 import { ExecuteView } from '@/components/live/execute/ExecuteView';
+import { subscribeAudience } from '@/components/live/execute/events';
 import { executeQueryKeys } from '@/components/live/execute/keys';
 import type { Audience } from '@/components/live/execute/model';
 import { LiveHeader } from '@/components/live/header/LiveHeader';
@@ -205,6 +206,8 @@ function Harness() {
   const [audience, setAudience] = useState<Audience>(
     params.get('view') === 'cliente' ? 'client' : 'agency',
   );
+  // The view is chosen in the profile menu; the harness hears it as Live does.
+  useEffect(() => subscribeAudience(setAudience), []);
 
   return (
     <QueryClientProvider client={client}>
@@ -261,7 +264,6 @@ function Harness() {
                     onChatOpenChange={() => undefined}
                     tab="execute"
                     executeAudience={audience}
-                    onExecuteAudienceChange={setAudience}
                     executeUpdatedAt={EXECUTE_NOW.getTime() - 4 * 60_000}
                   />
                   <div

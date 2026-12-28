@@ -106,8 +106,7 @@ describe('LiveHeader — what it reads, and when', () => {
 });
 
 describe('LiveHeader — on Ejecutar', () => {
-  it('holds the agency/client switch instead of the context ring, and says which is on', async () => {
-    const chosen: string[] = [];
+  it('holds no view switch (it lives in the profile menu) and no context ring', async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <NextIntlClientProvider locale="en" timeZone="UTC" messages={messages}>
@@ -116,20 +115,14 @@ describe('LiveHeader — on Ejecutar', () => {
               brandId={BRAND_ID}
               tab="execute"
               executeAudience="agency"
-              onExecuteAudienceChange={(next) => chosen.push(next)}
               executeUpdatedAt={Date.now() - 4 * 60_000}
             />
           </LiveContextProvider>
         </NextIntlClientProvider>
       </QueryClientProvider>,
     );
-    expect(screen.getByTestId('execute-audience-agency').getAttribute('aria-pressed')).toBe('true');
-    // One bar: the switch takes the context ring's place, and "updated" heads the "…" menu.
+    expect(screen.queryByTestId('execute-audience')).toBeNull();
     expect(screen.queryByTestId('context-meter-button')).toBeNull();
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('execute-audience-client'));
-    });
-    expect(chosen).toEqual(['client']);
     await act(async () => {
       fireEvent.click(screen.getByTestId('live-header-menu'));
     });

@@ -218,16 +218,3 @@ export function exDelta(tone: DeltaTone): string {
     tone === 'flat' && 'bg-[var(--live-chrome-neutral-soft)] text-[var(--live-chrome-ink-muted)]',
   );
 }
-
-// ── Bar 2's view switch (`.seg`) ─────────────────────────────────────────────────────────────
-export const EX_SEG =
-  'inline-flex gap-[2px] rounded-[8px] border border-[var(--live-chrome-line)] bg-[var(--live-surface)] p-[2px] max-sm:flex-1';
-export function exSegButton(pressed: boolean): string {
-  return cn(
-    'inline-flex h-[24px] cursor-pointer items-center gap-[6px] whitespace-nowrap rounded-[6px] border-0 px-[10px] text-[12px] [&_svg]:size-[14px] [&_svg]:stroke-[1.75] max-sm:h-[44px] max-sm:flex-1 max-sm:justify-center max-sm:px-[6px] pointer-coarse:h-[44px]',
-    pressed
-      ? 'bg-[var(--live-chrome-app)] font-semibold text-[var(--live-chrome-ink)] shadow-[0_1px_2px_color-mix(in_srgb,var(--live-chrome-ink)_12%,transparent),0_0_0_1px_var(--live-chrome-line)]'
-      : 'bg-transparent font-medium text-[var(--live-chrome-ink-muted)] hover:text-[var(--live-chrome-ink)]',
-    FOCUS,
-  );
-}
