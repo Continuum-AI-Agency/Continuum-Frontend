@@ -35,6 +35,22 @@ const ORGANIC_Q = '¿Qué publico esta semana en Instagram?';
 const GATED_Q = '¿Qué reel me conviene grabar?';
 const FAILED_Q = '¿Cómo van mis anuncios y mis publicaciones?';
 const DISPATCH_FAIL_Q = 'Esta pregunta no llega';
+const LONG_Q = '¿Por qué subió el costo por resultado?';
+/** A long answer: a summary paragraph, three titled parts, and an option line. */
+const LONG_ANSWER = [
+  'Subió 18% porque un anuncio se cansó. En los últimos 7 días el costo por resultado llegó a $168.',
+  '',
+  '## Qué pasó',
+  'La frecuencia del anuncio llegó a 4.6 y cada clic cuesta 22% más desde el martes.',
+  '',
+  '## Por qué',
+  'Los otros dos anuncios siguen en su costo de siempre.',
+  '',
+  '## Qué haría',
+  'Pausar el anuncio y pasar su presupuesto al carrusel.',
+  '',
+  '[option: Pausar el anuncio]',
+].join('\n');
 
 // ---- HTTP: nothing is read before a turn; a reopened thread is read here -----------------------
 const httpCalls: string[] = [];
@@ -156,6 +172,13 @@ function answerFor(input: Sent, threadId: string, n: number): Array<Record<strin
           action: { kind: 'subscribe', href: '/settings/billing?need=organic_agent' },
         },
       },
+    ];
+  }
+  if (input.query === LONG_Q) {
+    return [
+      route(threadId, 'paid', ['paid']),
+      leg(threadId, 'paid', 'done'),
+      { type: 'text', text: LONG_ANSWER },
     ];
   }
   if (input.query === FAILED_Q) {
@@ -669,6 +692,98 @@ describe('LiveChat: one Jaina', () => {
     expect(scrolled).toBe(1);
     expect(target.hasAttribute('data-live-flash')).toBe(true);
     scroller.remove();
+  });
+
+  it('folds a long answer behind a wide button under its summary, which opens it in place', async () => {
+    const base = moduleOf(RECORDED[0] as RecordedEntry);
+    const canvas = (modules: LiveModule[]): LiveNowResponse => ({
+      canvas: { ...nowOf(base), moduleIds: modules.map((module) => module.id) },
+      modules,
+    });
+    let held = canvas([]);
+    const view = renderChat({ canvasAt: () => held });
+    await askText(LONG_Q);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    // The answer placed a module, so the chat keeps it short: its first lines, then the button.
+    held = canvas([
+      {
+        ...base,
+        id: '00000000-0000-4000-8000-0000000000d1',
+        sessionRef: { agent: 'jaina' as const, sessionId: sessionOf() ?? '' },
+      },
+    ]);
+    view.rerender(chatTree({ canvasAt: () => held }));
+    const text = screen.getByTestId('live-chat-jaina-text');
+    await waitFor(() => expect(within(text).getByTestId('live-chat-fold')).toBeDefined());
+    expect(text.textContent).toContain('Subió 18%');
+    expect(text.textContent).not.toContain('Qué pasó');
+    const fold = within(text).getByTestId('live-chat-fold');
+    expect(fold.getAttribute('data-chat-fold')).toBe('folded');
+    const unfold = within(fold).getByTestId('live-chat-unfold');
+    expect(unfold.getAttribute('aria-expanded')).toBe('false');
+    // It says what is behind it: three parts and how long they take to read.
+    expect(unfold.textContent).toContain('Ver respuesta completa');
+    expect(unfold.textContent).toContain('3 partes · ');
+    expect(unfold.querySelector('[data-chat-fold-meta]')?.textContent).toMatch(/^3 partes · \d+ s$/);
+    // Right under the summary and above the answer's lines (its options here).
+    const options = within(text).getByTestId('live-chat-options');
+    expect(
+      fold.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const summary = text.querySelector('[data-chat-prose]');
+    expect(summary).not.toBeNull();
+    expect(
+      (summary as Element).compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // No second row of links under the actions.
+    expect(screen.getAllByTestId('live-chat-open-beside')).toHaveLength(1);
+    expect(fold.contains(screen.getByTestId('live-chat-open-beside'))).toBe(true);
+
+    await act(async () => {
+      fireEvent.click(unfold);
+    });
+    expect(text.textContent).toContain('Qué pasó');
+    expect(text.textContent).toContain('Pausar el anuncio y pasar su presupuesto al carrusel.');
+    expect(fold.getAttribute('data-chat-fold')).toBe('open');
+    expect(fold.className).toContain('sticky');
+    expect(unfold.getAttribute('aria-expanded')).toBe('true');
+    expect(unfold.textContent).toContain('Ver menos');
+    // The button moved down: it now follows the whole answer.
+    expect(text.textContent?.indexOf('Ver menos')).toBeGreaterThan(
+      text.textContent?.indexOf('Qué haría') ?? Number.POSITIVE_INFINITY,
+    );
+
+    await act(async () => {
+      fireEvent.click(unfold);
+    });
+    expect(text.textContent).not.toContain('Qué pasó');
+    expect(unfold.textContent).toContain('Ver respuesta completa');
+  });
+
+  it('opens the full answer beside the chat from the icon next to the button', async () => {
+    const base = moduleOf(RECORDED[0] as RecordedEntry);
+    const held: LiveNowResponse = { canvas: nowOf(base), modules: [] };
+    let current = held;
+    const view = renderChat({ canvasAt: () => current });
+    await askText(LONG_Q);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    const placed = {
+      ...base,
+      id: '00000000-0000-4000-8000-0000000000d2',
+      sessionRef: { agent: 'jaina' as const, sessionId: sessionOf() ?? '' },
+    };
+    current = { canvas: { ...held.canvas, moduleIds: [placed.id] }, modules: [placed] };
+    view.rerender(chatTree({ canvasAt: () => current }));
+    const beside = await screen.findByTestId('live-chat-open-beside');
+    expect(beside.getAttribute('aria-label')).toBe('Abrir al lado');
+    await act(async () => {
+      fireEvent.click(beside);
+    });
+    await waitFor(() =>
+      expect(document.body.textContent).toContain(
+        'Pausar el anuncio y pasar su presupuesto al carrusel.',
+      ),
+    );
   });
 
   it('takes the whole turn back with one Undo, and only the latest turn', async () => {

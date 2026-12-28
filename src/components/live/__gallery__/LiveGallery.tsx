@@ -17,12 +17,18 @@ import { type AbstractIntlMessages, NextIntlClientProvider, useTranslations } fr
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { liveFilterQueryKeys } from '@/lib/live/filters';
 import { liveSuggestionsQueryKeys } from '@/lib/live/suggestions';
+import { cn } from '@/lib/utils';
 import { ArchetypeBody } from '../archetypes/ArchetypeBody';
+import { LIVE_BACKDROPS, type LiveBackdrop } from '../backdrop/liveBackdrop';
+import { LiveSkyHost } from '../backdrop/LiveSky';
 import { LIVE_ARCHETYPES, preloadArchetypes } from '../archetypes/registry';
 import { ChatAnswer, preloadChatActions } from '../composer/ChatAnswer';
+import { FoldedAnswer } from '../composer/FoldedAnswer';
+import { shortAnswer } from '../composer/shortAnswer';
 import { formById, shapeOfModule, VisualCard } from '../forms';
 import { LiveCanvasView } from '../now/LiveCanvasView';
 import { LiveModuleFrame } from '../now/LiveModuleFrame';
+import { LIVE_BACKDROP_LAYER, LIVE_CANVAS_BACKDROP_HOST } from '../shell/frame';
 import {
   createHarnessQueryClient,
   LIVE_HARNESS_BRAND_ID,
@@ -105,7 +111,14 @@ function GallerySlot({ item }: { item: GalleryItem }) {
 
 /** A whole canvas, drawn by the real canvas view and frames in a read-only harness, with its lede
  *  (filter line, suggestions) seeded into the cache: the harness is offline, nothing is read. */
-function GalleryCanvas({ locale }: { locale: GalleryLocale }) {
+/** The canvas as Now draws it; `backdrop` lays the canvas's backdrop (and its sky) behind it. */
+function GalleryCanvas({
+  locale,
+  backdrop,
+}: {
+  locale: GalleryLocale;
+  backdrop: LiveBackdrop | null;
+}) {
   const { modules, order } = useMemo(() => galleryCanvas(locale), [locale]);
   const client = useQueryClient();
   const canvasId = galleryCanvasId(locale);
@@ -131,7 +144,18 @@ function GalleryCanvas({ locale }: { locale: GalleryLocale }) {
     >
       <figcaption className="font-mono text-[11px] text-muted-foreground">{caption}</figcaption>
       <LiveFrameHarness canvasTurn={GALLERY_CANVAS_TURN} client={client} shownCanvasId={canvasId}>
-        <LiveCanvasView lede modules={modules} order={order} />
+        {backdrop ? (
+          <div className={cn('relative bg-background', LIVE_CANVAS_BACKDROP_HOST)}>
+            <div aria-hidden="true" className={LIVE_BACKDROP_LAYER} data-live-backdrop={backdrop} />
+            <LiveSkyHost backdrop={backdrop}>
+              <div>
+                <LiveCanvasView lede modules={modules} order={order} />
+              </div>
+            </LiveSkyHost>
+          </div>
+        ) : (
+          <LiveCanvasView lede modules={modules} order={order} />
+        )}
       </LiveFrameHarness>
     </figure>
   );
@@ -153,20 +177,38 @@ function GalleryChat({ locale }: { locale: GalleryLocale }) {
               chat · {entry.agent} · {locale}
             </figcaption>
             <div
-              className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5"
+              className={cn(
+                'flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5',
+                // The open fold sticks to the foot of the chat's scroller; here the card is that
+                // scroller, so the button stays where the text puts it whatever the viewport.
+                entry.fold && 'overflow-hidden',
+              )}
               style={{ width: 400, maxWidth: 'calc(100vw - 32px)' }}
             >
               <p className="self-end rounded-xl rounded-br-sm bg-muted px-3 py-2 text-sm">
                 {entry.question}
               </p>
-              <ChatAnswer
-                {...lines}
-                // The gallery draws the buttons live; a tap sends nothing.
-                onAsk={() => undefined}
-                brandId={LIVE_HARNESS_BRAND_ID}
-                text={body}
-                turnKey={`gallery-${locale}-${entry.id}`}
-              />
+              {entry.fold ? (
+                <FoldedAnswer
+                  {...lines}
+                  brandId={LIVE_HARNESS_BRAND_ID}
+                  defaultOpen={entry.fold === 'open'}
+                  onAsk={() => undefined}
+                  onBeside={() => undefined}
+                  summary={shortAnswer(body)}
+                  text={body}
+                  turnKey={`gallery-${locale}-${entry.id}`}
+                />
+              ) : (
+                <ChatAnswer
+                  {...lines}
+                  // The gallery draws the buttons live; a tap sends nothing.
+                  onAsk={() => undefined}
+                  brandId={LIVE_HARNESS_BRAND_ID}
+                  text={body}
+                  turnKey={`gallery-${locale}-${entry.id}`}
+                />
+              )}
             </div>
           </figure>
         );
@@ -181,12 +223,14 @@ function LocaleSection({
   filter,
   canvas,
   chat,
+  backdrop,
 }: {
   locale: GalleryLocale;
   messages: AbstractIntlMessages;
   filter: (item: GalleryItem) => boolean;
   canvas: boolean;
   chat: boolean;
+  backdrop: LiveBackdrop | null;
 }) {
   const { items, uncoveredForms } = useMemo(() => galleryItems(locale), [locale]);
   const shown = items.filter(filter);
@@ -211,7 +255,7 @@ function LocaleSection({
             <GallerySlot item={item} key={item.id} />
           ))}
         </div>
-        {canvas ? <GalleryCanvas locale={locale} /> : null}
+        {canvas ? <GalleryCanvas backdrop={backdrop} locale={locale} /> : null}
         {chat ? (
           <div className="flex flex-wrap items-start gap-4">
             <GalleryChat locale={locale} />
@@ -249,6 +293,8 @@ export function LiveGallery({
   const kind = params.get('kind');
   const state = params.get('state');
   const only = params.get('only');
+  // `?backdrop=stars` draws the canvas over a backdrop, as "…" › Fondo would.
+  const backdrop = LIVE_BACKDROPS.find((one) => one === params.get('backdrop')) ?? null;
   const canvas = (!kind || kind === 'canvas') && !state && (!only || 'canvas'.includes(only));
   const chat = kind === 'chat';
   const filter = (item: GalleryItem) =>
@@ -268,6 +314,7 @@ export function LiveGallery({
           {locales.map((locale) => (
             <LocaleSection
               canvas={canvas}
+              backdrop={backdrop}
               chat={chat}
               filter={filter}
               key={locale}
