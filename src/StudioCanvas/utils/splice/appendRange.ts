@@ -13,6 +13,7 @@ import { drawActiveCaption } from './drawCaptions';
 import { drawFrameComposition } from './frameComposition';
 import { drawClipFrame, drawFadeOverlay } from './frameDraw';
 import { localSecAt, stepSec, type TickRun, tickGraceSec, tickSec, ticksWithin } from './frameGrid';
+import type { FrameSink } from './timelineVideoTrack';
 import {
   atDecodableTime,
   framesAtSourceTimes,
@@ -28,7 +29,6 @@ import {
 
 type MediabunnyModule = typeof import('mediabunny');
 type MbInput = InstanceType<MediabunnyModule['Input']>;
-type MbCanvasSource = InstanceType<MediabunnyModule['CanvasSource']>;
 type MbAudioSampleSource = InstanceType<MediabunnyModule['AudioSampleSource']>;
 
 const TARGET_SAMPLE_RATE = 48_000;
@@ -50,7 +50,7 @@ export type AppendRangeParams = {
   // its file really ends: a request past it holds the last frame.
   range: { startSec: number; endSec: number; durationSec: number; decodableEndSec?: number };
   ctx: OffscreenCanvasRenderingContext2D;
-  videoSource: MbCanvasSource;
+  videoSource: FrameSink;
   audioSource: MbAudioSampleSource;
   targetWidth: number;
   targetHeight: number;
@@ -330,7 +330,7 @@ export type AppendStillParams = {
   clipDurationSec?: number;
   frameTimeSec?: number;
   ctx: OffscreenCanvasRenderingContext2D;
-  videoSource: MbCanvasSource;
+  videoSource: FrameSink;
   audioSource: MbAudioSampleSource;
   targetWidth: number;
   targetHeight: number;

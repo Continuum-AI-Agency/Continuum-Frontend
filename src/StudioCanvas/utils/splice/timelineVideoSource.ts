@@ -6,7 +6,8 @@
 // composed frame goes through one WebGL2 draw into limited-range BT.709 I420 (Y 16-235,
 // Cb/Cr 16-240, 2x2 chroma average) that is read back once and handed to the encoder as YUV,
 // labelled bt709 / bt709 / bt709 / limited. The encoder then has nothing to convert. Where WebGL2
-// is software (Continuum Render has no GPU) the same sums run directly on the CPU. Without WebGL2
+// is software (Continuum Render has no GPU) the same sums run on the CPU, in a worker of their own
+// (timelineVideoTrack.ts). Without WebGL2
 // (or past its size limits) the export keeps the RGB path and says so once.
 
 import { type CpuI420, createSimdI420, SIMD_WEIGHT_BITS } from './i420Simd';
@@ -146,7 +147,7 @@ void main() {
 
 export type Converter = {
   /** The frame's I420 bytes in `i420Layout` order; the buffer is reused by the next call. */
-  convert: (frame: VideoSample) => Uint8Array | Promise<Uint8Array>;
+  convert: (frame: VideoSample) => Uint8Array;
   dispose: () => void;
 };
 
@@ -283,22 +284,11 @@ export function tableConverter(layout: I420Layout): CpuI420 {
   };
 }
 
-/** The converter for a browser whose WebGL2 is itself software: the same picture for less work. */
-function createCpuConverter(layout: I420Layout): Converter {
-  const { pixels, convert } = createSimdI420(layout, simdWeights) ?? tableConverter(layout);
-  return {
-    async convert(frame) {
-      // Chrome keeps a canvas frame as BGRA; asking for its own order is a plain copy.
-      const order = frame.format === 'BGRA' ? 'BGRA' : 'RGBA';
-      await frame.copyTo(pixels, order === frame.format ? {} : { format: order });
-      return convert(order);
-    },
-    dispose: () => undefined,
-  };
-}
+/** WebGL2 is itself software here: the CPU makes the same picture for less work. */
+export const ON_CPU = Symbol('convert on the CPU');
 
 /** The RGB → limited BT.709 I420 converter, or the reason there is none. */
-function createConverter(layout: I420Layout): Converter | string {
+export function createConverter(layout: I420Layout): Converter | typeof ON_CPU | string {
   if (typeof OffscreenCanvas === 'undefined') return 'OffscreenCanvas is unavailable';
   const gl = new OffscreenCanvas(1, 1).getContext('webgl2', {
     alpha: false,
@@ -311,7 +301,7 @@ function createConverter(layout: I420Layout): Converter | string {
   const driver = gl.getExtension('WEBGL_debug_renderer_info');
   if (driver && SOFTWARE_GL.test(String(gl.getParameter(driver.UNMASKED_RENDERER_WEBGL)))) {
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return createCpuConverter(layout);
+    return ON_CPU;
   }
   const limit = Math.min(
     gl.getParameter(gl.MAX_TEXTURE_SIZE) as number,
@@ -425,7 +415,7 @@ export function timelineVideoEncoding(
   base: VideoEncodingConfig,
   width: number,
   height: number,
-  converterFactory: (layout: I420Layout) => Converter | string = createConverter,
+  converterFactory: (layout: I420Layout) => Converter | string,
 ): TimelineVideoEncoding {
   const layout = i420Layout(width, height);
   const converter = converterFactory(layout);
@@ -438,12 +428,12 @@ export function timelineVideoEncoding(
     }
     return { config: base, path: 'rgb', reason: converter, dispose: () => undefined };
   }
-  const toI420 = async (sample: VideoSample): Promise<VideoSample> => {
+  const toI420 = (sample: VideoSample): VideoSample => {
     if (sample.codedWidth !== width || sample.codedHeight !== height)
       throw new Error(
         `Timeline frame is ${sample.codedWidth}x${sample.codedHeight}, the export ${width}x${height}.`,
       );
-    const bytes = await converter.convert(sample);
+    const bytes = converter.convert(sample);
     return new mb.VideoSample(bytes, {
       format: 'I420',
       codedWidth: width,
