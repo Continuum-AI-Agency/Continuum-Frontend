@@ -101,12 +101,42 @@ export const SKY_FIGURES: readonly SkyFigure[] = [
 
 /** Room a star's glow takes past its centre, so a figure's box holds all of it. */
 export const SKY_STAR_PAD = 8;
-/** Air between a figure and a module, a title or another figure. */
-export const SKY_MARGIN = 20;
-/** The sizes a figure may be drawn at: whole, or a little smaller where the band is tight. */
-export const SKY_SCALES = [1, 0.8] as const;
-/** The search walks the canvas in steps this size (px). */
+/**
+ * Air between a figure's glow and a module, a title or another figure. Small on purpose: the
+ * bands between sections are about 90 px tall, and a figure sits in one beside its title (the
+ * module's own halo fades out over the same few pixels).
+ */
+export const SKY_MARGIN = 8;
+/** The sizes a figure may be drawn at: whole, or smaller where the band is tight. */
+export const SKY_SCALES = [1, 0.8, 0.65] as const;
+/** Bands run across the page: spreading the figures down it counts more than across it. */
+const ACROSS_WEIGHT = 0.35;
+/** The search walks the canvas in steps this size (px), and tries every edge where room opens. */
 const STEP = 16;
+
+/** The stretches of [0, width] none of `rects` covers, left to right. */
+function openStretches(rects: readonly SkyRect[], width: number): Array<[number, number]> {
+  const covered = rects
+    .map((rect): [number, number] => [rect.x, rect.x + rect.width])
+    .sort((a, b) => a[0] - b[0]);
+  const open: Array<[number, number]> = [];
+  let at = 0;
+  for (const [from, to] of covered) {
+    if (from > at) open.push([at, Math.min(from, width)]);
+    at = Math.max(at, to);
+    if (at >= width) break;
+  }
+  if (at < width) open.push([at, width]);
+  return open;
+}
+
+/** Where a box may start along one axis: the steps, and just past every obstacle's far edge. */
+function starts(limit: number, size: number, edges: readonly number[]): number[] {
+  const out = new Set<number>([0]);
+  for (let at = STEP; at + size <= limit; at += STEP) out.add(at);
+  for (const edge of edges) if (edge >= 0 && edge + size <= limit) out.add(Math.ceil(edge));
+  return [...out].sort((a, b) => a - b);
+}
 
 /** A figure's box at a scale, its glow included. */
 export function figureSize(figure: SkyFigure, scale: number): { width: number; height: number } {
@@ -165,24 +195,44 @@ export function placeConstellations({
   });
 
   type Candidate = SkyPlacement & { box: SkyRect };
-  /** The free spot for `figure` at `scale` that spreads the figures most, or null. */
-  const bestSpot = (figure: SkyFigure, scale: number): Candidate | null => {
+  /** The free spot for `figure` at `scale` that spreads the figures most (and its score), or null. */
+  const bestSpot = (figure: SkyFigure, scale: number): (Candidate & { score: number }) | null => {
     const size = figureSize(figure, scale);
     let best: Candidate | null = null;
     let bestScore = Number.NEGATIVE_INFINITY;
-    for (let y = 0; y + size.height <= height; y += STEP) {
-      for (let x = 0; x + size.width <= width; x += STEP) {
+    const taken = [...blocked, ...placed.map((other) => grow(other.box, SKY_MARGIN))];
+    const ys = starts(
+      height,
+      size.height,
+      taken.map((rect) => rect.y + rect.height),
+    );
+    const xs = starts(
+      width,
+      size.width,
+      taken.map((rect) => rect.x + rect.width),
+    );
+    for (const y of ys) {
+      // Only what crosses this row can be in the way: the stretches it leaves open, and a row
+      // with none wide enough is passed over at once, which keeps a long canvas quick.
+      const open = openStretches(
+        taken.filter((rect) => rect.y < y + size.height && y < rect.y + rect.height),
+        width,
+      ).filter(([from, to]) => to - from >= size.width);
+      if (open.length === 0) continue;
+      for (const x of xs) {
         const box = { x, y, ...size };
-        if (!free(box)) continue;
+        if (!open.some(([from, to]) => x >= from && x + size.width <= to)) continue;
         const here = centre(box);
-        // The first figure takes the topmost free spot; the next ones, the farthest from the rest.
+        // The first figure takes the topmost free spot (whole if it can); the next ones, the spot
+        // farthest from the rest, a smaller figure only where it spreads the sky clearly better.
         const score =
           placed.length === 0
-            ? -y
-            : Math.min(
+            ? scale - y
+            : scale *
+              Math.min(
                 ...placed.map((other) => {
                   const there = centre(other.box);
-                  return Math.hypot(here.x - there.x, here.y - there.y);
+                  return Math.hypot((here.x - there.x) * ACROSS_WEIGHT, here.y - there.y);
                 }),
               );
         if (score > bestScore) {
@@ -191,7 +241,7 @@ export function placeConstellations({
         }
       }
     }
-    return best;
+    return best ? { ...best, score: bestScore } : null;
   };
 
   for (const figure of figures) {
@@ -203,12 +253,12 @@ export function placeConstellations({
         continue;
       }
     }
-    // The whole figure where it fits; a little smaller only where nothing whole does.
-    const spot = SKY_SCALES.reduce<Candidate | null>(
-      (found, scale) => found ?? bestSpot(figure, scale),
-      null,
-    );
-    if (spot) placed.push(spot);
+    let spot: (Candidate & { score: number }) | null = null;
+    for (const scale of SKY_SCALES) {
+      const found = bestSpot(figure, scale);
+      if (found && (!spot || found.score > spot.score)) spot = found;
+    }
+    if (spot) placed.push({ id: spot.id, x: spot.x, y: spot.y, scale: spot.scale, box: spot.box });
   }
   return placed.map(({ id, x, y, scale }) => ({ id, x, y, scale }));
 }

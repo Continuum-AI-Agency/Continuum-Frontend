@@ -107,7 +107,7 @@ describe('placing the constellations', () => {
       }),
     ).toEqual([]);
     // A canvas with room for only one figure draws one.
-    const one = placeConstellations({ width: 150, height: 140, obstacles: [] });
+    const one = placeConstellations({ width: 150, height: 66, obstacles: [] });
     expect(one.length).toBe(1);
   });
 
