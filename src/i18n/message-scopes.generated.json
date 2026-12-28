@@ -52329,6 +52329,7 @@
         "creativeWorkspaceError.restore",
         "creativeWorkspaceError.retryUnsafe",
         "creativeWorkspaceError.step.approval_interrupted",
+        "creativeWorkspaceError.step.credits_ran_out",
         "creativeWorkspaceError.step.placement_check_failed",
         "creativeWorkspaceError.step.placement_partial",
         "creativeWorkspaceError.step.run_interrupted",

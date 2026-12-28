@@ -27,6 +27,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { BillingErrorAction } from '@/components/billing/BillingErrorAction';
 import { MediaStrip } from '@/components/chat/media/MediaStrip';
 import {
   Check,
@@ -373,7 +374,10 @@ function CreativeProposalView({
               {studioText('proposalRetryMissing', { count: proposal.retryRefs.length })}
             </p>
           )}
-          {failure ? <StepFailureNote failure={failure} /> : null}
+          {failure &&
+          !(failure.kind === 'credits_ran_out' && notice?.error === 'insufficient_credits') ? (
+            <StepFailureNote failure={failure} />
+          ) : null}
           {notice ? (
             <WorkspaceNotice
               notice={notice}
@@ -618,10 +622,18 @@ function StepFailureNote({ failure }: { failure: StepFailure }) {
             {t('retryUnsafe')}
           </span>
         )}
+        {failure.kind === 'credits_ran_out' ? <BuyCredits /> : null}
       </div>
     </div>
   );
 }
+
+/** Tops up over this page: Stripe returns here, and Run then makes what is missing. */
+const BuyCredits = () => (
+  <span className="mt-1">
+    <BillingErrorAction errorCode="credits_exhausted" />
+  </span>
+);
 
 /** Why the last step did not go through, what is safe next, and whether the latest was reloaded. */
 export function WorkspaceNotice({
@@ -677,6 +689,7 @@ export function WorkspaceNotice({
             {t('retryUnsafe')}
           </span>
         )}
+        {notice.error === 'insufficient_credits' ? <BuyCredits /> : null}
         {onRestore || onDismiss ? (
           <span className="mt-1 flex flex-wrap gap-2">
             {onRestore ? (

@@ -543,15 +543,23 @@ export type StepFailure = {
   retrySafe: boolean;
 };
 
+const FAILURE_SHOWN_IN: Partial<
+  Record<CreativeProposal['status'], (kind: StepFailure['kind']) => boolean>
+> = {
+  failed: () => true,
+  running: (kind) => kind === 'placement_partial',
+  // Run is open again for what is missing, once there are credits for it.
+  proposed: (kind) => kind === 'credits_ran_out',
+};
+
 /**
  * The failure the Backend recorded on the proposal, read by kind so the card localizes it and
  * never prints the stored sentence. A partial placement is still running: its finished drafts
  * stay, and placing again resumes only the missing slots.
  */
 export function stepFailure(proposal: CreativeProposal): StepFailure | null {
-  if (proposal.status !== 'failed' && proposal.status !== 'running') return null;
   const kind = creativeStepFailureOf(proposal.error);
-  if (!kind || (proposal.status === 'running' && kind !== 'placement_partial')) return null;
+  if (!kind || !FAILURE_SHOWN_IN[proposal.status]?.(kind)) return null;
   return { kind, ...CREATIVE_STEP_FAILURE_GUIDANCE[kind] };
 }
 

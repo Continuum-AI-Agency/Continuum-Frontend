@@ -361,6 +361,7 @@
       "run_stopped": "The run stopped partway.",
       "placement_check_failed": "The finished media couldn’t be prepared for Planner.",
       "placement_partial": "Some Planner drafts weren’t saved. The saved ones stay; placing again adds only the missing ones.",
+      "credits_ran_out": "The credits ran out, so the run stopped. What was finished is saved.",
       "step_stopped": "This step stopped."
     },
     "reloaded": "We loaded the latest saved version.",

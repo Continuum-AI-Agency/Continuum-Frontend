@@ -12,6 +12,7 @@ import { act, cleanup, fireEvent, render, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 import { englishMessages } from '@/i18n/__tests__/render';
+import { registerTopUpHost } from '@/lib/billing/topUp';
 import { type PublishAccount, publishAccountsKey } from '@/lib/organic/publishTargets';
 import { useCalendarStore } from '@/lib/organic/store';
 import organicEs from '../../../../messages/organic/es.json';
@@ -810,6 +811,24 @@ describe('CreativeProposalCard', () => {
     const { getByRole, onFocus } = renderCard();
     fireEvent.click(getByRole('button', { name: 'Show hero on the canvas' }));
     expect(onFocus.mock.calls).toEqual([['hero']]);
+  });
+
+  it('offers a top-up in place when the credits ran out, and Run for what is missing', () => {
+    const topUps: string[] = [];
+    const close = registerTopUpHost((source) => topUps.push(source) > 0);
+    const { container, getByRole, action } = renderCard(
+      proposalFixture({
+        retryRefs: ['hero'],
+        error: CREATIVE_STEP_FAILURE_TEXT.credits_ran_out,
+      }),
+    );
+    expect(container.querySelector('[data-failure="credits_ran_out"]')?.textContent).toContain(
+      'The credits ran out, so the run stopped.',
+    );
+    fireEvent.click(getByRole('button', { name: 'Buy credits' }));
+    expect(topUps).toEqual(['node']);
+    expect(action('run').disabled).toBe(false);
+    close();
   });
 
   it('shows a failure and offers no decisions', () => {

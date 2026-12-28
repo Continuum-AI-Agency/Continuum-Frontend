@@ -67,23 +67,25 @@ export function CreativeResultActions({
           {t('resultSelectPlanner')}
         </Button>
       )}
-      {failure?.retrySafe && failure.kind !== 'placement_partial' && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={busy}
-          onClick={() =>
-            onPrepare(
-              failure.kind === 'run_interrupted'
-                ? t('resultRetryRunBrief', options)
-                : t('resultRetryCheckBrief', options),
-            )
-          }
-        >
-          {t('resultReviewRetry')}
-        </Button>
-      )}
+      {failure?.retrySafe &&
+        failure.recovery !== 'add_credits' &&
+        failure.kind !== 'placement_partial' && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() =>
+              onPrepare(
+                failure.kind === 'run_interrupted'
+                  ? t('resultRetryRunBrief', options)
+                  : t('resultRetryCheckBrief', options),
+              )
+            }
+          >
+            {t('resultReviewRetry')}
+          </Button>
+        )}
     </div>
   );
 }

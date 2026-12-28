@@ -361,6 +361,7 @@
       "run_stopped": "A execução parou no meio.",
       "placement_check_failed": "Não conseguimos preparar a mídia concluída para o Planner.",
       "placement_partial": "Alguns rascunhos do Planner não foram salvos. Os salvos permanecem; ao posicionar de novo, só os que faltam são adicionados.",
+      "credits_ran_out": "Os créditos acabaram, então a execução parou. O que ficou pronto está salvo.",
       "step_stopped": "Esta etapa parou."
     },
     "reloaded": "Carregamos a última versão salva.",

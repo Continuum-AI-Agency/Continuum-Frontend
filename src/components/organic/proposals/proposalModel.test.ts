@@ -561,6 +561,18 @@ describe('stepFailure', () => {
     expect(stepFailure(proposalFixture({ status: 'running' }))).toBeNull();
     expect(stepFailure(proposalFixture({ status: 'proposed', error: 'x' }))).toBeNull();
   });
+
+  it('asks for credits while the rest of the batch waits to be run', () => {
+    const waiting = proposalFixture({
+      status: 'proposed',
+      error: CREATIVE_STEP_FAILURE_TEXT.credits_ran_out,
+    });
+    expect(stepFailure(waiting)).toEqual({
+      kind: 'credits_ran_out',
+      recovery: 'add_credits',
+      retrySafe: true,
+    });
+  });
 });
 
 describe('destinations', () => {
