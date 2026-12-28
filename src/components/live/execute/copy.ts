@@ -141,6 +141,11 @@ const ES = {
   approvedBy: (name: string) => `Aprobó ${name}`,
   requestedBy: (who: string) => `Lo pidió ${who}`,
   missingApproval: 'Falta aprobación',
+  /** A chat task filed before the card applied changes (legacyChatTaskOf): shown, never rewritten. */
+  legacyAsksChange: 'No se aplicó: era un cambio',
+  legacyAsksChangeHint: 'Pedíselo a Jaina en el chat y aplicalo desde su tarjeta.',
+  legacyNeedsOwner: 'Elegí responsable',
+  taskWaitingOn: (name: string) => `Pendiente de ${name}`,
   missingYourOk: 'Falta tu OK',
   approve: 'Aprobar',
   approveAndRun: 'Aprobar y ejecutar',
@@ -246,6 +251,12 @@ const ES = {
     needs_own_session:
       'Este cambio corre solo en la sesión de quien lo ejecuta: aprobalo sin fecha y ejecutalo ahora.',
     not_deployed: 'Ejecutar todavía no está disponible para esta marca.',
+    waiting_for_admin:
+      'Este cambio espera a que un administrador lo apruebe; no se aplicó nada todavía.',
+    paid_budget_short:
+      'Esta hora ya no alcanzan las llamadas a la plataforma para todo el plan. Probá cuando se renueve.',
+    task_needs_owner: 'Una tarea necesita quién la hace: elegí a la persona y la fecha.',
+    discarded: 'Este plan se descartó: no se aplica.',
     failed: 'No se pudo. Probá de nuevo en un momento.',
   },
   notDeployedTitle: 'Ejecutar todavía no está disponible',
@@ -410,6 +421,10 @@ const EN: ExecuteCopy = {
   approvedBy: (name) => `Approved by ${name}`,
   requestedBy: (who) => `Asked by ${who}`,
   missingApproval: 'Needs approval',
+  legacyAsksChange: 'Not applied: it was a change',
+  legacyAsksChangeHint: 'Ask Jaina for it in the chat and apply it from her card.',
+  legacyNeedsOwner: 'Pick an owner',
+  taskWaitingOn: (name) => `Waiting on ${name}`,
   missingYourOk: 'Needs your OK',
   approve: 'Approve',
   approveAndRun: 'Approve and run',
@@ -514,6 +529,11 @@ const EN: ExecuteCopy = {
     needs_own_session:
       'This change runs only in the session of whoever runs it: approve it without a date and run it now.',
     not_deployed: 'Execute is not available for this brand yet.',
+    waiting_for_admin: 'This change waits for an admin to approve it; nothing has been applied yet.',
+    paid_budget_short:
+      'Not enough platform calls are left this hour for the whole plan. Try again when it resets.',
+    task_needs_owner: 'A task needs someone to do it: pick the person and the date.',
+    discarded: 'This plan was discarded: it will not be applied.',
     failed: 'That did not work. Try again in a moment.',
   },
   notDeployedTitle: 'Execute is not available yet',

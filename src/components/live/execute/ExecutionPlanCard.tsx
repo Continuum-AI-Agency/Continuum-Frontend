@@ -1,35 +1,71 @@
 'use client';
 
-// The Ejecutar card in the Live chat: the plan Jaina proposed (the `data-jaina-execution-plan`
-// part, parsed with liveExecutionPlanFrameSchema), with each step's exact before → after, its
-// checks, what it costs and what it should do. Its buttons:
+// The Ejecutar card in the Live chat: the change Jaina proposed (the `data-jaina-execution-plan`
+// part, parsed with liveExecutionPlanFrameSchema), with each step's exact before → after. Approving
+// it applies it on the platform, reads it back and says so (spec 2026-12-25 §1):
 //
-//   Aprobar y ejecutar  POST /:id/approve {execute: true} (a red check asks for the note first)
-//   Mandar a Ejecutar   the plan is already pending approval: it only opens the tab on it
-//   Editar              title and summary, PATCH /:id
+//   Por aprobar      "Aplicar en Meta/Google" → POST /:id/approve {execute: true}; a change with
+//                    no way back asks a second time on the card. "Ajustar" → PATCH /:id.
+//                    "Descartar" → POST /:id/discard.
+//   Aplicando…       the run is going: the card re-reads the plan until it ends.
+//   Espera a un administrador   a member approved a change only an admin may make; an admin
+//                    sees "Aprobar como administrador".
+//   Aplicado en Meta only once the platform's own read matched: "Confirmado al releer · 14:05",
+//                    then "Deshacer" (or "Pausar" for a Google creation).
+//   No se aplicó     the platform's reason, "Reintentar", and the way back for what did apply.
+//   Deshecho · Pendiente de Ana · Hecha · Descartado
 //
+// The card speaks the brand's language (Execution.language), whoever reads it (owner, 2026-12-28).
 // The part is not replayed on a reload, so the tab is where the plan stays.
 
 import {
   type Execution,
+  type ExecutionCardState,
+  type ExecutionStep,
+  executionCardLabel,
+  executionCardStateOf,
   executionHasRed,
+  executionLanguageOf,
+  executionPlatformOf,
   type LiveExecutionPlanFrame,
   liveExecutionPlanFrameSchema,
 } from '@continuum/contracts';
-import { useState } from 'react';
-import { Pencil, Play, SquareArrowOutUpRight } from '@/components/icons';
-import { useToastContext } from '@/components/ui/ToastProvider';
+import { useEffect, useState } from 'react';
+import { Check, ListChecks, Pause, Pencil, Play, RotateCcw, X } from '@/components/icons';
 import { useLiveContext } from '../shell/LiveContext';
-import { useExecuteCopy } from './copy';
-import { openExecute } from './events';
-import { InternalChip, OriginChip, StatusPill, useExecuteRunner } from './parts';
-import { exButton } from './styles';
+import { useExecution } from './api';
+import { cardCopyFor, cardDateOf, cardTimeOf } from './cardCopy';
+import { executeCopyFor } from './copy';
+import { InternalChip, OriginChip, useExecuteRunner } from './parts';
+import { exButton, exStatus, type StatusTone } from './styles';
 
 const MAX_STEPS = 3;
 const MAX_ROWS = 2;
 
+const STATE_TONE: Record<ExecutionCardState, StatusTone> = {
+  to_approve: 'pend',
+  applying: 'curso',
+  waiting_admin: 'prog',
+  applied: 'hecho',
+  not_applied: 'bloq',
+  undone: 'pend',
+  task_open: 'prog',
+  task_done: 'hecho',
+  discarded: 'pend',
+};
+
+const PLATFORM_NAME = { meta: 'Meta', google: 'Google' } as const;
+
 const scalar = (value: string | number | boolean | null) =>
   value === null ? '—' : typeof value === 'boolean' ? (value ? '✓' : '✗') : String(value);
+
+const isPlatformStep = (step: ExecutionStep) => step.kind === 'platform_change';
+const firstTask = (execution: Execution) =>
+  execution.steps.find((step) => step.params.kind === 'human_task');
+const ownerOf = (execution: Execution) => {
+  const task = firstTask(execution);
+  return task?.params.kind === 'human_task' ? task.params.owner.name : null;
+};
 
 /** The chat's part, parsed at the boundary: a frame that does not read draws nothing. */
 export function ExecutionPlanCard({ data }: { data: unknown }) {
@@ -38,65 +74,106 @@ export function ExecutionPlanCard({ data }: { data: unknown }) {
 }
 
 function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
-  const copy = useExecuteCopy();
-  const toast = useToastContext();
   const { brandId } = useLiveContext();
   const runner = useExecuteRunner(brandId);
   const [answer, setAnswer] = useState<Execution | null>(null);
   const execution = answer ?? frame.execution;
+  // "Aplicar" answers once the change is written and read back (seconds; up to ~35 s when the
+  // platform holds the object): the card says "Aplicando…" from the click, not from the answer.
+  const [sending, setSending] = useState(false);
+  const planState = executionCardStateOf(execution);
+  const state = sending && planState === 'to_approve' ? 'applying' : planState;
+  // While it applies, the card follows the plan (the read polls while something runs).
+  const live = useExecution(brandId, planState === 'applying' ? execution.id : null);
+  useEffect(() => {
+    if (live.data?.execution) setAnswer(live.data.execution);
+  }, [live.data]);
+
+  const language = executionLanguageOf(execution);
+  const words = cardCopyFor(language);
+  const copy = executeCopyFor(language);
+  const platform = executionPlatformOf(execution);
+  const where = platform ? PLATFORM_NAME[platform] : null;
+  const label = executionCardLabel(state, { language, platform, owner: ownerOf(execution) });
+
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(execution.title);
   const [summary, setSummary] = useState(execution.summary ?? '');
   const [note, setNote] = useState('');
   const [askNote, setAskNote] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const red = executionHasRed(execution);
   const reds = execution.checks.filter((check) => check.status === 'red').length;
-  const yellows = execution.checks.filter((check) => check.status === 'yellow').length;
-  // The card's own checks, or the Backend's word (its checks may be newer than the card's).
   const asksNote = askNote || runner.refused === 'needs_exception';
-  const waiting = execution.status === 'pending_approval';
-  const canRun =
-    frame.actions.includes('approve_and_execute') && frame.access.canApprove && waiting;
-  const credits = execution.credits;
+  const access = frame.access;
+  const canApply =
+    frame.actions.includes('approve_and_execute') &&
+    access.canApprove &&
+    execution.status === 'pending_approval';
+  const canAdjust =
+    frame.actions.includes('edit') &&
+    access.canPropose &&
+    (execution.status === 'pending_approval' || execution.status === 'draft');
+  const canDiscard = frame.actions.includes('discard') && access.canApprove && canAdjust;
+  const noWayBack = execution.steps.some((step) => step.changeClass === 'irreversible');
+  const failed = execution.steps.find((step) => step.status === 'failed');
+  const doneUndoable = execution.steps.filter(
+    (step) => step.status === 'done' && step.undo.available,
+  );
+  const pauses = doneUndoable.length > 0 && doneUndoable.every((s) => s.undo.verb === 'pause');
+  const undonePaused = execution.steps.some((s) => s.status === 'undone' && s.undo.verb === 'pause');
+  // An undo that did not go through leaves the step done, with why on it.
+  const undoFailed = execution.steps.find((s) => s.status === 'done' && s.error);
+  const verified = execution.steps
+    .filter(isPlatformStep)
+    .map((step) => step.result?.verified)
+    .find((v) => v?.matched);
 
-  const approveAndRun = async () => {
+  const settle = (next: Execution | null) => {
+    if (next) setAnswer(next);
+    return next;
+  };
+  const apply = async () => {
     if ((red || asksNote) && note.trim().length < 10) {
       // The Backend would answer 409 needs_exception: ask for the note first.
       setAskNote(true);
       return;
     }
-    const next = await runner.run(
-      {
-        kind: 'approve',
-        id: execution.id,
-        execute: true,
-        ...(note.trim() ? { exceptionNote: note.trim() } : {}),
-      },
-      copy.done.ran,
-    );
-    if (next) setAnswer(next);
+    if (noWayBack && !confirming) {
+      setConfirming(true);
+      return;
+    }
+    setConfirming(false);
+    setSending(true);
+    try {
+      settle(
+        await runner.run({
+          kind: 'approve',
+          id: execution.id,
+          execute: true,
+          ...(note.trim() ? { exceptionNote: note.trim() } : {}),
+        }),
+      );
+    } finally {
+      setSending(false);
+    }
   };
   const save = async () => {
-    const next = await runner.run(
-      {
+    const next = settle(
+      await runner.run({
         kind: 'edit',
         id: execution.id,
         patch: { title: title.trim(), ...(summary.trim() ? { summary: summary.trim() } : {}) },
-      },
-      copy.done.saved,
+      }),
     );
-    if (next) {
-      setAnswer(next);
-      setEditing(false);
-    }
-  };
-  const sendToTab = () => {
-    openExecute(execution.id);
-    toast?.show({ title: copy.card.inTab, variant: 'info' });
+    if (next) setEditing(false);
   };
 
   const field =
     'w-full rounded-[7px] border border-[var(--live-chrome-line)] bg-[var(--live-chrome-app)] px-[9px] py-[5px] text-[12.5px] text-[var(--live-chrome-ink)] outline-none focus-visible:border-[var(--live-chrome-accent)]';
+  const line = 'm-0 text-[11.5px] text-[var(--live-chrome-ink-muted)]';
+  const credits = execution.credits;
+  const task = firstTask(execution);
 
   return (
     <div
@@ -104,13 +181,17 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
       data-testid="execution-plan-card"
       data-execution-id={execution.id}
       data-status={execution.status}
+      data-card-state={state}
+      lang={language}
     >
       <div className="flex flex-wrap items-center gap-[6px]">
         <span className="text-[10px] tracking-[0.07em] text-[var(--live-chrome-ink-muted)] uppercase">
-          {copy.card.eyebrow}
+          {state === 'task_open' || state === 'task_done' ? words.taskEyebrow : words.eyebrow}
         </span>
         <span className="flex-1" />
-        <StatusPill status={execution.status} />
+        <span className={exStatus(STATE_TONE[state])} data-testid="execution-plan-state">
+          {label}
+        </span>
       </div>
       {editing ? (
         <div className="grid gap-[6px]">
@@ -137,11 +218,7 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
       ) : (
         <div className="grid gap-[3px]">
           <b className="leading-[1.35] font-semibold">{execution.title}</b>
-          {execution.summary ? (
-            <p className="m-0 text-[12px] text-[var(--live-chrome-ink-muted)]">
-              {execution.summary}
-            </p>
-          ) : null}
+          {execution.summary ? <p className={line}>{execution.summary}</p> : null}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-[6px]">
@@ -153,11 +230,6 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
             data-testid="execution-plan-reds"
           >
             {copy.card.redChecks(reds)}
-          </span>
-        ) : null}
-        {yellows > 0 ? (
-          <span className="text-[11px] font-semibold text-[var(--live-chrome-warn)]">
-            {copy.card.yellowChecks(yellows)}
           </span>
         ) : null}
       </div>
@@ -186,7 +258,7 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
           </li>
         ) : null}
       </ol>
-      {execution.expectedImpact ? (
+      {state === 'to_approve' && execution.expectedImpact ? (
         <p className="m-0 text-[11.5px]">
           <span className="text-[var(--live-chrome-ink-muted)]">{copy.card.impact}: </span>
           <b className="font-semibold text-[var(--live-chrome-good)]">
@@ -194,25 +266,77 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
           </b>
         </p>
       ) : null}
-      <p
-        className="m-0 text-[11.5px] text-[var(--live-chrome-ink-muted)]"
-        data-testid="execution-plan-credits"
-      >
-        {credits.unmetered
-          ? copy.creditsUnmetered
-          : credits.total === 0
-            ? copy.creditsFree
-            : copy.creditsEstimate(credits.total)}
-        {!credits.unmetered && credits.balance !== null
-          ? ` · ${copy.creditsBalance(Math.floor(credits.balance))}`
-          : ''}
-        {credits.affordable === false ? (
-          <b className="ml-[4px] font-semibold text-[var(--live-chrome-bad)]">
-            {copy.creditsShort}
-          </b>
-        ) : null}
-      </p>
-      {asksNote && canRun ? (
+      {state === 'to_approve' ? (
+        <p className={line} data-testid="execution-plan-credits">
+          {credits.unmetered
+            ? copy.creditsUnmetered
+            : credits.total === 0
+              ? copy.creditsFree
+              : copy.creditsEstimate(credits.total)}
+          {!credits.unmetered && credits.balance !== null
+            ? ` · ${copy.creditsBalance(Math.floor(credits.balance))}`
+            : ''}
+          {credits.affordable === false ? (
+            <b className="ml-[4px] font-semibold text-[var(--live-chrome-bad)]">
+              {copy.creditsShort}
+            </b>
+          ) : null}
+        </p>
+      ) : null}
+
+      {state === 'applying' ? (
+        <p className={line} role="status" data-testid="execution-plan-applying">
+          {words.applying(where ?? 'Continuum')}
+        </p>
+      ) : null}
+      {state === 'waiting_admin' ? (
+        <p className={line} role="status" data-testid="execution-plan-waiting-admin">
+          {words.waitingAdmin}
+        </p>
+      ) : null}
+      {state === 'applied' ? (
+        <p
+          className="m-0 flex items-center gap-[5px] text-[11.5px] font-medium text-[var(--live-chrome-good)]"
+          data-testid="execution-plan-confirmed"
+        >
+          <Check aria-hidden="true" className="size-[13px]" />
+          {verified?.method === 'platform_read'
+            ? words.readBack(cardTimeOf(verified.at, language))
+            : words.receipt(where ?? 'Continuum', cardTimeOf(verified?.at ?? execution.updatedAt, language))}
+        </p>
+      ) : null}
+      {state === 'applied' && undoFailed?.error ? (
+        <p
+          className="m-0 text-[11.5px] font-medium text-[var(--live-chrome-bad)]"
+          role="alert"
+          data-testid="execution-plan-undo-failed"
+        >
+          {undoFailed.error.reason?.[language] ?? words.undoNotApplied}
+        </p>
+      ) : null}
+      {state === 'not_applied' ? (
+        <p
+          className="m-0 text-[11.5px] font-medium text-[var(--live-chrome-bad)]"
+          role="alert"
+          data-testid="execution-plan-reason"
+        >
+          {failed?.error?.reason?.[language] ?? words.notAppliedFallback}
+        </p>
+      ) : null}
+      {state === 'undone' ? (
+        <p className={line} data-testid="execution-plan-undone">
+          {undonePaused ? words.paused : words.undone}
+        </p>
+      ) : null}
+      {state === 'discarded' ? <p className={line}>{words.discarded}</p> : null}
+      {(state === 'task_open' || state === 'task_done') &&
+      task?.params.kind === 'human_task' ? (
+        <p className={line} data-testid="execution-plan-due">
+          {words.due(cardDateOf(task.params.dueAt, language))}
+        </p>
+      ) : null}
+
+      {asksNote && canApply ? (
         <label className="grid gap-[4px] text-[11.5px]">
           <span className="font-semibold text-[var(--live-chrome-bad)]">{copy.exceptionLabel}</span>
           <textarea
@@ -226,7 +350,19 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
           <span className="text-[var(--live-chrome-ink-muted)]">{copy.exceptionHint}</span>
         </label>
       ) : null}
-      <div className="flex flex-wrap items-center gap-[6px] border-t border-[var(--live-chrome-line)] pt-[8px]">
+      {confirming && canApply ? (
+        <p
+          className="m-0 rounded-[7px] bg-[var(--live-chrome-warn-soft)] px-[9px] py-[6px] text-[11.5px] font-medium text-[var(--live-chrome-warn)]"
+          role="alert"
+          data-testid="execution-plan-no-way-back"
+        >
+          {platform === 'google'
+            ? words.googleCreateWarning
+            : words.irreversibleWarning(where ?? 'Continuum')}
+        </p>
+      ) : null}
+
+      <Actions>
         {editing ? (
           <>
             <button
@@ -244,32 +380,101 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
           </>
         ) : (
           <>
-            {canRun ? (
+            {canApply && state === 'to_approve' ? (
               <button
                 type="button"
                 className={exButton('pri')}
-                onClick={() => void approveAndRun()}
+                onClick={() => void apply()}
                 disabled={runner.pending || (asksNote && note.trim().length < 10)}
                 data-testid="execution-plan-approve-run"
               >
                 <Play aria-hidden="true" />
-                {copy.approveAndRun}
+                {confirming ? words.confirmIrreversible : where ? words.apply(where) : words.applyGeneric}
               </button>
             ) : null}
-            {frame.actions.includes('send_to_execute') ? (
+            {canApply && state === 'task_open' ? (
+              <button
+                type="button"
+                className={exButton('pri')}
+                onClick={() => void apply()}
+                disabled={runner.pending}
+                data-testid="execution-plan-approve-run"
+              >
+                <ListChecks aria-hidden="true" />
+                {words.createTask}
+              </button>
+            ) : null}
+            {confirming && canApply ? (
+              <button type="button" className={exButton('quiet')} onClick={() => setConfirming(false)}>
+                {copy.cancel}
+              </button>
+            ) : null}
+            {state === 'waiting_admin' && access.canApproveAdmin ? (
+              <button
+                type="button"
+                className={exButton('pri')}
+                onClick={() =>
+                  void runner
+                    .run({ kind: 'approve', id: execution.id, execute: true })
+                    .then(settle)
+                }
+                disabled={runner.pending}
+                data-testid="execution-plan-admin-approve"
+              >
+                <Check aria-hidden="true" />
+                {words.approveAsAdmin}
+              </button>
+            ) : null}
+            {state === 'applied' && access.canApprove && doneUndoable.length > 0 ? (
               <button
                 type="button"
                 className={exButton('plain')}
-                onClick={sendToTab}
-                data-testid="execution-plan-send"
+                onClick={() =>
+                  void runner.run({ kind: 'undo', id: execution.id }).then(settle)
+                }
+                disabled={runner.pending}
+                data-testid="execution-plan-undo"
               >
-                <SquareArrowOutUpRight aria-hidden="true" />
-                {copy.sendToExecute}
+                {pauses ? <Pause aria-hidden="true" /> : <RotateCcw aria-hidden="true" />}
+                {pauses ? words.pause : words.undo}
               </button>
             ) : null}
-            {frame.actions.includes('edit') &&
-            frame.access.canPropose &&
-            (waiting || execution.status === 'draft') ? (
+            {state === 'not_applied' && access.canApprove && failed ? (
+              <button
+                type="button"
+                className={exButton('pri')}
+                onClick={() =>
+                  void runner
+                    .run({ kind: 'retry', id: execution.id, stepId: failed.id })
+                    .then(settle)
+                }
+                disabled={runner.pending}
+                data-testid="execution-plan-retry"
+              >
+                <RotateCcw aria-hidden="true" />
+                {words.retry}
+              </button>
+            ) : null}
+            {state === 'not_applied' && access.canApprove && doneUndoable.length > 0 ? (
+              <button
+                type="button"
+                className={exButton('plain')}
+                onClick={() =>
+                  void runner
+                    .run({
+                      kind: 'undo',
+                      id: execution.id,
+                      stepIds: doneUndoable.map((step) => step.id),
+                    })
+                    .then(settle)
+                }
+                disabled={runner.pending}
+                data-testid="execution-plan-give-back"
+              >
+                {words.giveBack}
+              </button>
+            ) : null}
+            {canAdjust && !confirming && !sending ? (
               <button
                 type="button"
                 className={exButton('quiet')}
@@ -281,12 +486,34 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
                 data-testid="execution-plan-edit"
               >
                 <Pencil aria-hidden="true" />
-                {copy.edit}
+                {words.adjust}
+              </button>
+            ) : null}
+            {canDiscard && !confirming && !sending ? (
+              <button
+                type="button"
+                className={exButton('quiet')}
+                onClick={() =>
+                  void runner.run({ kind: 'discard', id: execution.id }).then(settle)
+                }
+                disabled={runner.pending}
+                data-testid="execution-plan-discard"
+              >
+                <X aria-hidden="true" />
+                {words.discard}
               </button>
             ) : null}
           </>
         )}
-      </div>
+      </Actions>
+    </div>
+  );
+}
+
+function Actions({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-[6px] border-t border-[var(--live-chrome-line)] pt-[8px] empty:hidden">
+      {children}
     </div>
   );
 }

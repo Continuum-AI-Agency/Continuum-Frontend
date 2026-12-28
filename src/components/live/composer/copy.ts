@@ -72,16 +72,30 @@ export type ChatCopy = {
   shortAnswer: string;
   /** The answer whole in a panel beside the canvas, inside Live. */
   openBeside: string;
-  /** The rows an answer's recommended actions are drawn as, and their button to Ejecutar. */
+  /**
+   * The rows an answer's recommended actions are drawn as. A change Continuum can apply asks Jaina
+   * to prepare it (the plan card then says "Aplicar en Meta"); only a task is filed, with its
+   * person and date (spec 2026-12-25 §2: tasks stay for what Continuum cannot do).
+   */
   actions: {
     label: string;
     priority: Record<ChatActionPriority, string>;
-    send: string;
+    /** An action line without its kind (an older answer): ask Jaina to prepare it. */
+    prepare: string;
+    prepareIn: (platform: string) => string;
+    /** The message the row sends Jaina. */
+    prepareAsk: (platform: string | null, text: string) => string;
+    asked: string;
+    createTask: string;
+    taskOwner: string;
+    taskDue: string;
+    taskCreate: string;
+    you: (name: string) => string;
+    ownersLoading: string;
+    ownersFailed: string;
     sending: string;
     sent: string;
     failed: string;
-    /** The owner a filed action starts with, until someone takes it in Ejecutar. */
-    unassigned: string;
   };
   besideTitle: string;
   /** The turn changed the canvas itself and placed nothing. */
@@ -180,11 +194,23 @@ const ES: ChatCopy = {
   actions: {
     label: 'Acciones recomendadas',
     priority: { high: 'Alta', medium: 'Media', low: 'Baja' },
-    send: 'A Ejecutar',
-    sending: 'Enviando…',
+    prepare: 'Preparar',
+    prepareIn: (platform) => `Preparar en ${platform}`,
+    prepareAsk: (platform, text) =>
+      platform
+        ? `Prepara este cambio en ${platform} para aplicarlo: ${text}`
+        : `Prepara este cambio para aplicarlo: ${text}`,
+    asked: 'Pedido a Jaina',
+    createTask: 'Crear tarea',
+    taskOwner: 'Quién la hace',
+    taskDue: 'Para cuándo',
+    taskCreate: 'Crear',
+    you: (name) => `${name} (yo)`,
+    ownersLoading: 'Cargando el equipo…',
+    ownersFailed: 'No se pudo leer el equipo. Inténtalo de nuevo.',
+    sending: 'Creando…',
     sent: 'Ver en Ejecutar',
-    failed: 'No se pudo enviar. Inténtalo de nuevo.',
-    unassigned: 'Por asignar',
+    failed: 'No se pudo crear. Inténtalo de nuevo.',
   },
   besideTitle: 'Respuesta de Jaina',
   jainaChangedCanvas: 'Jaina cambió el lienzo',
@@ -293,11 +319,23 @@ const EN: ChatCopy = {
   actions: {
     label: 'Recommended actions',
     priority: { high: 'High', medium: 'Medium', low: 'Low' },
-    send: 'To Execute',
-    sending: 'Sending…',
+    prepare: 'Prepare',
+    prepareIn: (platform) => `Prepare in ${platform}`,
+    prepareAsk: (platform, text) =>
+      platform
+        ? `Prepare this change in ${platform} so I can apply it: ${text}`
+        : `Prepare this change so I can apply it: ${text}`,
+    asked: 'Asked Jaina',
+    createTask: 'Create task',
+    taskOwner: 'Who does it',
+    taskDue: 'Due',
+    taskCreate: 'Create',
+    you: (name) => `${name} (me)`,
+    ownersLoading: 'Loading the team…',
+    ownersFailed: "Couldn't read the team. Try again.",
+    sending: 'Creating…',
     sent: 'View in Execute',
-    failed: "Couldn't send it. Try again.",
-    unassigned: 'Unassigned',
+    failed: "Couldn't create it. Try again.",
   },
   besideTitle: 'Jaina’s answer',
   jainaChangedCanvas: 'Jaina changed the canvas',

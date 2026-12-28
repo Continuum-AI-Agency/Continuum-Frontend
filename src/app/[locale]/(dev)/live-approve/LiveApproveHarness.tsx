@@ -1,0 +1,184 @@
+'use client';
+
+// The Ejecutar card as the Live chat draws it (ExecutionPlanCard, the real component, its real
+// buttons and copy), on invented data in the brand's language. Stand-in: the Backend. The
+// executions routes are answered in the page: "Aplicar en Meta" answers after a pause with the
+// change applied and read back, "Deshacer" with it undone; nothing leaves the browser.
+//
+//   ?lang=es|en   the brand's language (the card's words follow it)
+
+import {
+  type Execution,
+  type ExecutionStep,
+  type LiveExecutionPlanFrame,
+  liveExecutionsHttpPath,
+} from '@continuum/contracts';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useSearchParams } from 'next/navigation';
+import { NextIntlClientProvider } from 'next-intl';
+import { useMemo } from 'react';
+import { EXECUTE_BRAND_ID, execution, step } from '@/components/live/execute/__fixtures__/executions';
+import { ExecutionPlanCard } from '@/components/live/execute/ExecutionPlanCard';
+import { LiveContextProvider } from '@/components/live/shell/LiveContext';
+import { ToastProvider } from '@/components/ui/ToastProvider';
+import '@/components/live/tokens.generated.css';
+
+const APPLY_MS = 2_400;
+// Fixed ids: the server's render and the browser's must draw the same card.
+const PLAN_ID = '00000000-0000-4000-8000-00000000a501';
+const STEP_ID = '00000000-0000-4000-8000-00000000a502';
+const UNDO_MS = 1_600;
+
+const WORDS = {
+  es: {
+    ask: '¿Podemos subir el presupuesto de prospección a $500 por día?',
+    answer: 'Sí: la campaña de prospección viene con el mejor costo por resultado de la cuenta.',
+    title: 'Subir el presupuesto de prospección a $500 por día',
+    summary: 'Un paso, en la campaña de prospección.',
+    stepTitle: 'Subir el presupuesto diario',
+    field: 'Presupuesto diario',
+    impact: '+12 resultados por semana',
+  },
+  en: {
+    ask: 'Can we raise the prospecting budget to $500 a day?',
+    answer: 'Yes: the prospecting campaign has the best cost per result in the account.',
+    title: 'Raise the prospecting budget to $500 a day',
+    summary: 'One step, on the prospecting campaign.',
+    stepTitle: 'Raise the daily budget',
+    field: 'Daily budget',
+    impact: '+12 results a week',
+  },
+} as const;
+
+function planOf(language: 'es' | 'en'): Execution {
+  const words = WORDS[language];
+  return execution({
+    id: PLAN_ID,
+    title: words.title,
+    summary: words.summary,
+    language,
+    steps: [
+      step({
+        id: STEP_ID,
+        title: words.stepTitle,
+        changeClass: 'reversible',
+        undo: { available: true, reason: null },
+        diff: {
+          target: { platform: 'meta', level: 'campaign', id: 'c-1', name: 'DEMO_PROSPECTING' },
+          rows: [{ field: 'daily_budget', label: words.field, before: 400, after: 500 }],
+        },
+      }),
+    ],
+    expectedImpact: { text: words.impact, metric: 'results', better: 'up' },
+  });
+}
+
+const at = () => new Date().toISOString();
+
+function appliedOf(plan: Execution): Execution {
+  const field = plan.steps[0]?.diff.rows[0]?.label ?? 'daily_budget';
+  return {
+    ...plan,
+    status: 'done',
+    steps: plan.steps.map(
+      (s): ExecutionStep => ({
+        ...s,
+        status: 'done',
+        attempts: 1,
+        result: {
+          summary: 'Applied.',
+          platformRef: 'c-1',
+          at: at(),
+          verified: {
+            at: at(),
+            method: 'platform_read',
+            matched: true,
+            rows: [{ field: 'daily_budget', label: field, expected: 500, actual: 500 }],
+          },
+        },
+        finishedAt: at(),
+      }),
+    ),
+  };
+}
+
+function undoneOf(applied: Execution): Execution {
+  return {
+    ...applied,
+    status: 'undone',
+    steps: applied.steps.map((s): ExecutionStep => ({ ...s, status: 'undone' })),
+  };
+}
+
+/** The executions routes, answered in the page from the plan's own state. */
+function installStandInBackend(plan: Execution) {
+  let current = plan;
+  const approve = liveExecutionsHttpPath('approve', plan.id);
+  const undo = liveExecutionsHttpPath('undo', plan.id);
+  const one = liveExecutionsHttpPath('one', plan.id);
+  const real = window.fetch.bind(window);
+  const answer = (body: unknown) =>
+    new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+  const reply = () =>
+    answer({ execution: current, events: [], access: { canApprove: true, canPropose: true } });
+  const standIn = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const url = new URL(href, window.location.href);
+    if (url.pathname === approve) {
+      await new Promise((resolve) => setTimeout(resolve, APPLY_MS));
+      current = appliedOf(current);
+      return reply();
+    }
+    if (url.pathname === undo) {
+      await new Promise((resolve) => setTimeout(resolve, UNDO_MS));
+      current = undoneOf(current);
+      return reply();
+    }
+    if (url.pathname === one) return reply();
+    return real(input, init);
+  };
+  window.fetch = Object.assign(standIn, { preconnect: window.fetch.preconnect }) as typeof fetch;
+}
+
+export function LiveApproveHarness() {
+  const params = useSearchParams();
+  const language = params.get('lang') === 'en' ? 'en' : 'es';
+  const words = WORDS[language];
+  const { client, frame } = useMemo(() => {
+    const plan = planOf(language);
+    if (typeof window !== 'undefined') installStandInBackend(plan);
+    const frame: LiveExecutionPlanFrame = {
+      partId: `execution:${plan.id}`,
+      execution: plan,
+      actions: ['approve_and_execute', 'edit', 'discard'],
+      access: { canApprove: true, canPropose: true, canApproveAdmin: false },
+    };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return { client, frame };
+  }, [language]);
+
+  return (
+    <NextIntlClientProvider locale={language} messages={{}} timeZone="UTC">
+      <ToastProvider>
+        <QueryClientProvider client={client}>
+          <LiveContextProvider
+            value={{ brandId: EXECUTE_BRAND_ID, canvasId: null, canvasLocked: false }}
+          >
+            <main
+              className="min-h-screen bg-[var(--live-chrome-side)] p-[16px]"
+              data-testid="live-approve-harness"
+            >
+              <div className="mx-auto grid w-full max-w-[440px] gap-[10px]">
+                <p className="m-0 justify-self-end rounded-[10px] bg-[var(--live-chrome-accent)] px-[10px] py-[7px] text-[12.5px] text-white">
+                  {words.ask}
+                </p>
+                <p className="m-0 text-[12.5px] text-[var(--live-chrome-ink)]">{words.answer}</p>
+                <ExecutionPlanCard data={frame} />
+              </div>
+            </main>
+          </LiveContextProvider>
+        </QueryClientProvider>
+      </ToastProvider>
+    </NextIntlClientProvider>
+  );
+}

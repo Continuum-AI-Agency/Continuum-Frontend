@@ -1,0 +1,86 @@
+// The plan card's words. The card speaks the brand's language (Execution.language, from
+// brand_profiles.content_language), whoever reads it: the owner decided it (2026-12-28) so a team
+// working in two languages sees one card. The state names come from the contracts
+// (executionCardLabel); these are the buttons and lines around them. The strings the card shares
+// with the tab (credits, checks, the exception note) come from executeCopyFor(language).
+
+export type CardLanguage = 'es' | 'en';
+
+const ES = {
+  eyebrow: 'Cambio propuesto',
+  taskEyebrow: 'Tarea',
+  apply: (platform: string) => `Aplicar en ${platform}`,
+  applyAgain: 'Aplicar con el valor nuevo',
+  confirmIrreversible: 'Sí, aplicar',
+  irreversibleWarning: (platform: string) =>
+    `Esto no se puede deshacer en ${platform}. ¿Lo aplico igual?`,
+  googleCreateWarning:
+    'Google Ads no deja borrar lo que se crea: después solo se puede pausar. ¿Lo aplico igual?',
+  createTask: 'Crear tarea',
+  adjust: 'Ajustar',
+  discard: 'Descartar',
+  applying: (platform: string) => `Aplicando en ${platform} y releyendo el valor…`,
+  waitingAdmin: 'Lo aprobaste; espera a que un administrador lo apruebe también. No se aplicó nada.',
+  approveAsAdmin: 'Aprobar como administrador',
+  readBack: (time: string) => `Confirmado al releer · ${time}`,
+  receipt: (platform: string, time: string) => `Confirmado por ${platform} · ${time}`,
+  undo: 'Deshacer',
+  pause: 'Pausar',
+  undone: 'Volvió al valor anterior.',
+  paused: 'Quedó en pausa.',
+  retry: 'Reintentar',
+  giveBack: 'Deshacer lo que sí se aplicó',
+  notAppliedFallback: 'La plataforma no tomó el cambio. No se cobró nada.',
+  undoNotApplied: 'No se pudo deshacer: el cambio sigue aplicado. Probá de nuevo en un momento.',
+  due: (date: string) => `Para el ${date}`,
+  discarded: 'Descartado: no se aplica.',
+  applyGeneric: 'Aprobar y ejecutar',
+};
+
+const EN: typeof ES = {
+  eyebrow: 'Proposed change',
+  taskEyebrow: 'Task',
+  apply: (platform) => `Apply in ${platform}`,
+  applyAgain: 'Apply with the new value',
+  confirmIrreversible: 'Yes, apply',
+  irreversibleWarning: (platform) => `This cannot be undone in ${platform}. Apply it anyway?`,
+  googleCreateWarning:
+    'Google Ads does not let what is created be deleted: afterwards it can only be paused. Apply it anyway?',
+  createTask: 'Create task',
+  adjust: 'Adjust',
+  discard: 'Discard',
+  applying: (platform) => `Applying in ${platform} and reading the value back…`,
+  waitingAdmin: 'You approved it; it waits for an admin to approve it too. Nothing was applied.',
+  approveAsAdmin: 'Approve as admin',
+  readBack: (time) => `Confirmed on read-back · ${time}`,
+  receipt: (platform, time) => `Confirmed by ${platform} · ${time}`,
+  undo: 'Undo',
+  pause: 'Pause',
+  undone: 'Back to the earlier value.',
+  paused: 'It is paused.',
+  retry: 'Retry',
+  giveBack: 'Undo what did apply',
+  notAppliedFallback: 'The platform did not take the change. Nothing was charged.',
+  undoNotApplied: 'It could not be undone: the change still stands. Try again in a moment.',
+  due: (date) => `Due ${date}`,
+  discarded: 'Discarded: it will not be applied.',
+  applyGeneric: 'Approve and run',
+};
+
+export type CardCopy = typeof ES;
+
+export const cardCopyFor = (language: CardLanguage): CardCopy => (language === 'en' ? EN : ES);
+
+/** A time as the card shows it ("14:05"), in the reader's clock. */
+export const cardTimeOf = (iso: string, language: CardLanguage): string =>
+  new Date(iso).toLocaleTimeString(language === 'en' ? 'en-US' : 'es-MX', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: language === 'en' ? 'h12' : 'h23',
+  });
+
+export const cardDateOf = (iso: string, language: CardLanguage): string =>
+  new Date(iso).toLocaleDateString(language === 'en' ? 'en-US' : 'es-MX', {
+    day: 'numeric',
+    month: 'short',
+  });
