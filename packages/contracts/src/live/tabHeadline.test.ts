@@ -55,7 +55,13 @@ const count = (label: string, value: number | null): LiveFigure => ({
   unit: 'count',
 });
 
-function channelRow(key: string, label: string, spend: number, results: number, cost: number) {
+function channelRow(
+  key: string,
+  label: string,
+  spend: number | null,
+  results: number | null,
+  cost: number | null,
+) {
   return {
     key,
     cells: {
@@ -164,6 +170,36 @@ describe('the paid tab opening', () => {
     expect(pending.text).toBe(
       'Todavía estoy leyendo tus canales pagos; la conclusión aparece cuando llegue.',
     );
+
+    // A channel whose figures came back empty was not read: named, never counted as zero.
+    const partly = liveTabHeadline({
+      tab: 'paid',
+      modules: [
+        channels([
+          channelRow('meta_ads', 'Meta', null, null, null),
+          channelRow('google_ads', 'Google', 50, 10, 5),
+        ]),
+      ],
+      locale: 'es',
+    });
+    expect(partly).toMatchObject({
+      status: 'answer',
+      text: 'Google trajo 10 clases de prueba con un costo por clase de prueba de $5,00 MXN. No pude leer Meta.',
+    });
+    const unread = liveTabHeadline({
+      tab: 'paid',
+      modules: [
+        channels([
+          channelRow('meta_ads', 'Meta', null, null, null),
+          channelRow('tiktok_ads', 'TikTok', null, null, null),
+        ]),
+      ],
+      locale: 'en',
+    });
+    expect(unread).toMatchObject({
+      status: 'missing',
+      text: 'I could not read Meta and TikTok, so there is no conclusion for your paid channels yet.',
+    });
 
     const absent = liveTabHeadline({ tab: 'paid', modules: [], locale: 'en' });
     expect(absent).toMatchObject({

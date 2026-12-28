@@ -193,6 +193,10 @@ const COPY = {
     organicWhat: 'tus cuentas orgánicas',
     creativeWhat: 'tus creativos',
     noSpend: (window: string) => `Tus canales pagos no invirtieron ${window}.`,
+    unreadOnly: (names: string) =>
+      `No pude leer ${names}, así que todavía no hay conclusión de tus canales pagos.`,
+    unreadToo: (names: string) => `. No pude leer ${names}`,
+    and: ' y ',
     noResults: (spent: string, window: string) =>
       `Tus canales pagos invirtieron ${spent} ${window}, pero no midieron resultados.`,
     oneChannel: (channel: string, results: string, kind: string, costLabel: string, cost: string) =>
@@ -262,6 +266,10 @@ const COPY = {
     organicWhat: 'your organic accounts',
     creativeWhat: 'your creatives',
     noSpend: (window: string) => `Your paid channels did not spend ${window}.`,
+    unreadOnly: (names: string) =>
+      `I could not read ${names}, so there is no conclusion for your paid channels yet.`,
+    unreadToo: (names: string) => `. I could not read ${names}`,
+    and: ' and ',
     noResults: (spent: string, window: string) =>
       `Your paid channels spent ${spent} ${window}, but measured no results.`,
     oneChannel: (channel: string, results: string, kind: string, costLabel: string, cost: string) =>
@@ -439,7 +447,17 @@ function paidDraft(modules: readonly LiveModule[], locale: LiveLocale): Draft {
     cost: row.cells.cpr?.figure,
   }));
   const spending = channels.filter((c) => (valueOf(c.spend) ?? 0) > 0);
-  if (spending.length === 0) return missing(copy.noSpend(inside).replace(/\s+\./, '.'), used);
+  // A channel whose spend came back empty was not read: said plainly, never counted as zero.
+  const unread = channels.filter((c) => valueOf(c.spend) === null).map((c) => c.label);
+  const unreadNames = [unread.slice(0, -1).join(', '), unread.at(-1)]
+    .filter(Boolean)
+    .join(copy.and);
+  const unreadToo = unread.length > 0 ? copy.unreadToo(unreadNames) : '';
+  if (spending.length === 0)
+    return missing(
+      unread.length > 0 ? copy.unreadOnly(unreadNames) : copy.noSpend(inside).replace(/\s+\./, '.'),
+      used,
+    );
   const measured = spending.filter(
     (c) => (valueOf(c.results) ?? 0) > 0 && (valueOf(c.cost) ?? 0) > 0,
   );
@@ -448,7 +466,8 @@ function paidDraft(modules: readonly LiveModule[], locale: LiveLocale): Draft {
     return missing(
       copy
         .noResults(money(total, spending[0]?.spend?.currency, locale), inside)
-        .replace(/\s+,/, ','),
+        .replace(/\s+,/, ',')
+        .replace(/[.]$/, unreadToo),
       used,
     );
   }
@@ -475,6 +494,7 @@ function paidDraft(modules: readonly LiveModule[], locale: LiveLocale): Draft {
         `${Math.round(Math.abs(delta.value))}%`,
         delta.direction === 'down',
       );
+    text += unreadToo;
     return { status: 'answer', text, emphasis: cost, used };
   }
 
@@ -495,6 +515,7 @@ function paidDraft(modules: readonly LiveModule[], locale: LiveLocale): Draft {
     text = copy.leaderNotCheapest(leader.label, share, cheap.label, costLabel, lower);
     emphasis = copy.lower(lower);
   }
+  text += unreadToo;
   const proof: LiveTabProof = {
     kind: 'channels',
     widthLabel: copy.width(kind),
