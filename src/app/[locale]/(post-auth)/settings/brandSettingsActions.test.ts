@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, mock } from 'bun:test';
 const writes: Array<Record<string, unknown>> = [];
 let matchedRow: { id: string } | null = { id: 'brand-1' };
 
-mock.module('next/cache', () => ({ revalidatePath: () => undefined, updateTag: () => undefined }));
+mock.module('next/cache', () => ({
+  refresh: () => undefined,
+  revalidatePath: () => undefined,
+  updateTag: () => undefined,
+}));
 mock.module('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({
     schema: () => ({

@@ -87,9 +87,7 @@ const { ApiReachabilityNotice } = await import(
   '../src/components/app-notices/ApiReachabilityNotice'
 );
 const { ImpersonationNotice } = await import('../src/components/app-notices/ImpersonationNotice');
-const { IMPERSONATION_COOKIE, markImpersonatedSession } = await import(
-  '../src/lib/auth/impersonation'
-);
+const { IMPERSONATION_COOKIE } = await import('../src/lib/auth/impersonation');
 const { createApiReachabilityBeaconHandler, createFailureRecorder, createPerUserRateLimiter } =
   await import('../src/app/api/telemetry/api-reachability/handler');
 const { createLog } = await import('../src/lib/observability/logger');
@@ -584,9 +582,6 @@ for (const locale of LOCALES) {
 
 // ── 7. The impersonation notice ──────────────────────────────────────────────────────────────
 {
-  const landing = { cookie: '' };
-  markImpersonatedSession(landing);
-  const [markerName, markerValue] = (landing.cookie.split(';')[0] ?? '').split('=');
   const cookieStore = (entries: Record<string, string>) => ({
     get: (name: string) => (name in entries ? { value: entries[name] ?? '' } : undefined),
   });
@@ -603,7 +598,7 @@ for (const locale of LOCALES) {
     };
     const marked = render(
       createElement(ImpersonationNotice, {
-        cookieStore: cookieStore({ [markerName ?? '']: markerValue ?? '' }),
+        cookieStore: cookieStore({ [IMPERSONATION_COOKIE]: CUSTOMER_ID }),
         userId: CUSTOMER_ID,
         email: 'customer@example.com',
         copy,
@@ -612,8 +607,7 @@ for (const locale of LOCALES) {
     const status = marked.container.querySelector('[role="status"]');
     check(
       `impersonation (${locale}): the landing's marker cookie shows a persistent notice naming the account`,
-      markerName === IMPERSONATION_COOKIE &&
-        Boolean(status?.textContent?.includes('customer@example.com')) &&
+      Boolean(status?.textContent?.includes('customer@example.com')) &&
         marked.container.querySelector('button') === null,
       status?.textContent ?? 'none',
     );

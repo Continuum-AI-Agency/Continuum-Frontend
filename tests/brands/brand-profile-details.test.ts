@@ -29,6 +29,7 @@ describe('fetchBrandProfileDetails', () => {
           // to `true` / `null`, so the row carries non-default values to prove it reads them.
           email_report_opt_in: false,
           content_language: 'es',
+          timezone: 'America/Bogota',
         },
         error: null,
       }),
@@ -60,6 +61,7 @@ describe('fetchBrandProfileDetails', () => {
       completedAt: '2026-02-03T00:00:00.000Z',
       emailReportOptIn: false,
       contentLanguage: 'es',
+      timezone: 'America/Bogota',
     });
   });
 

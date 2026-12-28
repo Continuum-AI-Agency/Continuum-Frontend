@@ -93,7 +93,8 @@ describe('logoutAction (Sign out)', () => {
     await expect(actions.logoutAction()).rejects.toThrow('NEXT_REDIRECT');
 
     expect(state.signOutCalls).toEqual([{ scope: 'local' }]);
-    expect(state.revalidateCalls).toEqual([['/', 'layout']]);
+    // Emptying the server's cache here would slow the next page for every other customer.
+    expect(state.revalidateCalls).toEqual([]);
     expect(state.redirects).toEqual(['/login']);
   });
 
@@ -124,7 +125,8 @@ describe('logoutEverywhereAction (Sign out of all devices)', () => {
     await expect(actions.logoutEverywhereAction()).rejects.toThrow('NEXT_REDIRECT');
 
     expect(state.signOutCalls).toEqual([{ scope: 'global' }]);
-    expect(state.revalidateCalls).toEqual([['/', 'layout']]);
+    // Emptying the server's cache here would slow the next page for every other customer.
+    expect(state.revalidateCalls).toEqual([]);
     expect(state.redirects).toEqual(['/login']);
   });
 

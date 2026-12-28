@@ -1,38 +1,14 @@
 import 'server-only';
 
 import { cache } from 'react';
+import { z } from 'zod';
 import { requireClaimsIdentity } from '@/lib/auth/claims';
 import type { AuthIdentity } from '@/lib/auth/identity';
-import { type BrandAccessClient, readBrandAccess } from '@/lib/billing/brandAccess.server';
+import { brandAccessFrom, describeSupabaseError } from '@/lib/billing/brandAccess.server';
 import type { BrandAccess } from '@/lib/billing/productAccess';
 import { logoUrlFor, readyLogoUrl } from '@/lib/brands/brand-logo-url.server';
-import { setActiveBrandPreference } from '@/lib/brands/preferences';
-import { resolveActiveBrandId } from '@/lib/brands/resolve-active-brand';
-import { claimPendingInvite } from '@/lib/onboarding/claimInvite';
 import type { BrandSummary } from '@/lib/repositories/brandProfile';
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-
-function describeError(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
-  }
-
-  if (error && typeof error === 'object') {
-    const value = error as { message?: string; code?: string; hint?: string; details?: string };
-    const parts = [
-      value.message,
-      value.code ? `code=${value.code}` : null,
-      value.details ? `details=${value.details}` : null,
-      value.hint ? `hint=${value.hint}` : null,
-    ].filter(Boolean);
-    if (parts.length > 0) {
-      return parts.join(' | ');
-    }
-  }
-
-  return 'Unknown error';
-}
 
 export type ActiveBrandContext = {
   activeBrandId: string | null;
@@ -56,250 +32,79 @@ const NO_BRAND_ACCESS: BrandAccess = {
   legacyTier: 0,
 };
 
-type BrandPermissionRow = {
-  brand_profile_id: string;
-  role: string | null;
-};
-
-type BrandInviteRow = {
-  brand_profile_id: string;
-  role: string | null;
-};
-
-type AccessibleBrandRows = {
-  permissions: BrandPermissionRow[];
-  invites: BrandInviteRow[];
-};
-
-/**
- * A failed read is not an empty one. Treated as "no brands", a database timeout sent signed-in
- * users to onboarding as if their data were gone; thrown, the route's error boundary offers a retry.
- */
-function throwIfReadFailed(what: string, error: unknown): void {
-  if (error) {
-    throw new Error(`[activeBrand] ${what} failed: ${describeError(error)}`);
-  }
-}
-
-function isStatementTooComplex(error: unknown): boolean {
-  if (!error || typeof error !== 'object') {
-    return false;
-  }
-
-  return (error as { code?: string }).code === '54001';
-}
-
-async function fetchAccessibleBrandRows(
-  user: AuthIdentity,
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
-) {
-  const [{ data: perms, error: permsError }, { data: invites, error: invitesError }] =
-    await Promise.all([
-      supabase
-        .schema('brand_profiles')
-        .from('permissions')
-        .select('brand_profile_id, role')
-        .eq('user_id', user.id),
-      supabase
-        .schema('brand_profiles')
-        .from('invites')
-        .select('brand_profile_id, role')
-        .eq('email', user.email ?? '')
-        .is('accepted_at', null)
-        .is('revoked_at', null)
-        .gt('expires_at', new Date().toISOString()),
-    ]);
-
-  if (!isStatementTooComplex(permsError) && !isStatementTooComplex(invitesError)) {
-    throwIfReadFailed('permissions query', permsError);
-    throwIfReadFailed('invites query', invitesError);
-    return {
-      permissions: (perms ?? []) as BrandPermissionRow[],
-      invites: (invites ?? []) as BrandInviteRow[],
-    };
-  }
-
-  const admin = createSupabaseAdminClient();
-  const [
-    { data: adminPerms, error: adminPermsError },
-    { data: adminInvites, error: adminInvitesError },
-  ] = await Promise.all([
-    admin
-      .schema('brand_profiles')
-      .from('permissions')
-      .select('brand_profile_id, role')
-      .eq('user_id', user.id),
-    admin
-      .schema('brand_profiles')
-      .from('invites')
-      .select('brand_profile_id, role')
-      .eq('email', user.email ?? '')
-      .is('accepted_at', null)
-      .is('revoked_at', null)
-      .gt('expires_at', new Date().toISOString()),
-  ]);
-
-  throwIfReadFailed('admin fallback permissions query', adminPermsError);
-  throwIfReadFailed('admin fallback invites query', adminInvitesError);
-  return {
-    permissions: (adminPerms ?? []) as BrandPermissionRow[],
-    invites: (adminInvites ?? []) as BrandInviteRow[],
-  };
-}
+const appShellSchema = z.object({
+  permissions: z.array(z.object({ brand_profile_id: z.string(), role: z.string().nullable() })),
+  brands: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string().nullable(),
+      logo_path: z.string().nullable(),
+      completed: z.boolean(),
+      updated_at: z.string().nullable(),
+      pending: z.boolean(),
+    }),
+  ),
+  active_brand_id: z.string().nullable(),
+  entitlements: z.unknown(),
+  billing_error: z.string().nullable(),
+  tier: z.number().nullable(),
+});
 
 /**
- * A pending invite grants nothing until it is redeemed, and only the emailed link redeems it.
- * An invitee who signs in any other way (password, Google) was shown the brand and refused
- * every read of it. Onboarding could not rescue them: `has_brand_access` hides the brand row
- * from a non-member, so its claim branch never ran. The dashboard layout and the onboarding
- * page both pass through here first, so this is where the invite gets redeemed.
+ * Who is signed in, their brands, this session's brand and what it may open.
+ *
+ * One database call. `brand_profiles.app_shell()` joins pending invites, reads the memberships
+ * and brands, resolves the session's brand (and remembers the fallback when that brand is gone)
+ * and reads its entitlements. Every signed-in page waits for this, so a second call here is a
+ * second round trip on every page.
  */
-export async function redeemPendingInvites(
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
-  userId: string,
-  rows: AccessibleBrandRows,
-  refetch: () => Promise<AccessibleBrandRows>,
-): Promise<AccessibleBrandRows> {
-  const permitted = new Set(rows.permissions.map((p) => p.brand_profile_id));
-  const unredeemed = new Set(
-    rows.invites.map((i) => i.brand_profile_id).filter((id) => !permitted.has(id)),
-  );
-  if (unredeemed.size === 0) return rows;
-
-  // ponytail: an invite that keeps refusing (unverified email) is retried on every render; add a backoff if that shows up in edge logs.
-  await Promise.all([...unredeemed].map((id) => claimPendingInvite(supabase, id, userId)));
-  return refetch();
-}
-
 export const getActiveBrandContext = cache(async (): Promise<ActiveBrandContext> => {
   const supabase = await createSupabaseServerClient();
   const user = await requireClaimsIdentity();
 
-  const { permissions: perms, invites } = await redeemPendingInvites(
-    supabase,
-    user.id,
-    await fetchAccessibleBrandRows(user, supabase),
-    () => fetchAccessibleBrandRows(user, supabase),
-  );
-
-  const permittedIds = (perms ?? []).map((p) => p.brand_profile_id);
-  const invitedIds = (invites ?? []).map((i) => i.brand_profile_id);
-
-  const allBrandIds = Array.from(new Set([...permittedIds, ...invitedIds])).filter(
-    (id): id is string => Boolean(id),
-  );
-
-  // Run brand_profiles lookup and get_active_brand_id RPC in parallel — both only need
-  // allBrandIds / permittedIds from the previous step, with no dependency on each other.
-  const [brandsResult, activeBrandResult] = await Promise.all([
-    allBrandIds.length > 0
-      ? supabase
-          .schema('brand_profiles')
-          .from('brand_profiles')
-          .select('id, brand_name, logo_path, completed_at, updated_at')
-          .in('id', allBrandIds)
-          // Exclude soft-deleted brands (delete_brand_profile sets active=false).
-          // Without this, a deleted brand reappears because its permissions row
-          // is retained. `active` is non-nullable, so eq(true) is safe.
-          .eq('active', true)
-      : Promise.resolve({
-          data: [] as Array<{
-            id: string;
-            brand_name: string | null;
-            logo_path: string | null;
-            completed_at: string | null;
-            updated_at: string | null;
-          }>,
-          error: null,
-        }),
-    permittedIds.length > 0
-      ? // Session-scoped: resolves this session's own brand above the account-level
-        // pointer, and pins the session on first read. get_active_brand_id() — which
-        // this calls for tiers 2 and 3 — is account-global, and trusting it alone is
-        // what let two sessions on one login render each other's brand (Airtable #272).
-        supabase.schema('brand_profiles').rpc('resolve_active_brand_for_session')
-      : Promise.resolve({ data: null, error: null }),
-  ]);
-
-  throwIfReadFailed('brand_profiles lookup', brandsResult.error);
-  const brandMap = new Map(
-    (brandsResult.data ?? []).map((brand) => [
-      brand.id,
-      {
-        name: brand.brand_name ?? 'Untitled brand',
-        logoPath: brand.logo_path ?? null,
-        completedAt: brand.completed_at ?? null,
-        updatedAt: brand.updated_at ?? null,
-      },
-    ]),
-  );
-
-  // Permissions can outlive a soft-deleted brand, so resolve "what the user can
-  // see" against the brands that actually came back active (brandMap). This keeps
-  // a deleted brand from lingering as the active pointer or blocking the
-  // onboarding redirect when it was the user's only brand.
-  const visiblePermittedIds = permittedIds.filter((id) => brandMap.has(id));
-
-  const { data: activeBrandData, error: activeBrandError } = activeBrandResult;
-  if (activeBrandError && visiblePermittedIds.length > 0) {
-    console.error('[activeBrand] active brand rpc failed', activeBrandError);
+  const { data, error } = await supabase.schema('brand_profiles').rpc('app_shell');
+  // A failed read is not an empty one. Treated as "no brands", a database timeout sent signed-in
+  // users to onboarding as if their data were gone; thrown, the error boundary offers a retry.
+  if (error) {
+    throw new Error(`[activeBrand] app_shell failed: ${describeSupabaseError(error)}`, {
+      cause: error,
+    });
   }
-  const { activeBrandId, shouldPersist } =
-    visiblePermittedIds.length > 0
-      ? resolveActiveBrandId({
-          candidateBrandId: typeof activeBrandData === 'string' ? activeBrandData : null,
-          permittedBrandIds: visiblePermittedIds,
-        })
-      : { activeBrandId: null, shouldPersist: false };
-
-  // Started now so the entitlements read overlaps logo signing instead of queueing behind it.
-  const brandAccessPromise = activeBrandId
-    ? readBrandAccess(activeBrandId, supabase as unknown as BrandAccessClient)
-    : Promise.resolve(NO_BRAND_ACCESS);
+  const shell = appShellSchema.parse(data);
+  const activeBrandId = shell.active_brand_id;
 
   // The shell draws one logo, the active brand's. The others appear only in brand menus, which
   // load them on opening (useBrandLogos); here they get a URL only when one is already at hand.
-  const logoOf = (id: string) => {
-    const brand = brandMap.get(id);
-    return brand?.logoPath ? { path: brand.logoPath, updatedAt: brand.updatedAt } : null;
-  };
-  const activeLogo = activeBrandId ? logoOf(activeBrandId) : null;
-  const activeLogoUrl = activeLogo ? await logoUrlFor(supabase, user.id, activeLogo) : null;
-
-  const brandSummaries: BrandSummary[] = allBrandIds.flatMap((id) => {
-    const brandData = brandMap.get(id);
-    if (!brandData) return [];
-
-    const logo = logoOf(id);
-    const isPending = !permittedIds.includes(id);
-
-    return [
-      {
-        id,
-        name: brandData.name,
-        completed: brandData.completedAt !== null,
-        logoPath: brandData.logoPath,
-        logoUrl: id === activeBrandId ? activeLogoUrl : logo && readyLogoUrl(user.id, logo),
-        isPending,
-      },
-    ];
-  });
-
-  // A resolver that errored said nothing about the user's choice: the fallback serves this
-  // request only, or one timeout would permanently switch a multi-brand user's brand.
-  if (activeBrandId && shouldPersist && !activeBrandError) {
-    try {
-      await setActiveBrandPreference(activeBrandId);
-    } catch (e) {
-      console.error('[activeBrand] Failed to persist active brand preference:', describeError(e));
-    }
-  }
+  const brandSummaries: BrandSummary[] = await Promise.all(
+    shell.brands.map(async (brand) => {
+      const logo = brand.logo_path ? { path: brand.logo_path, updatedAt: brand.updated_at } : null;
+      const isActive = brand.id === activeBrandId;
+      return {
+        id: brand.id,
+        name: brand.name ?? 'Untitled brand',
+        completed: brand.completed,
+        logoPath: brand.logo_path,
+        logoUrl: !logo
+          ? null
+          : isActive
+            ? await logoUrlFor(supabase, user.id, logo)
+            : readyLogoUrl(user.id, logo),
+        isPending: brand.pending,
+      };
+    }),
+  );
 
   return {
     activeBrandId,
     brandSummaries,
-    permissions: perms ?? [],
-    brandAccess: await brandAccessPromise,
+    permissions: shell.permissions,
+    brandAccess: activeBrandId
+      ? brandAccessFrom(
+          activeBrandId,
+          { data: shell.entitlements, error: shell.billing_error },
+          shell.tier ?? 0,
+        )
+      : NO_BRAND_ACCESS,
     user,
   };
 });

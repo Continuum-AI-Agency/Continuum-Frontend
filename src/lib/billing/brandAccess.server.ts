@@ -29,6 +29,7 @@ export type BrandAccessClient = {
 const SCHEMA_NOT_EXPOSED = 'PGRST106';
 
 export function describeSupabaseError(error: unknown): string {
+  if (typeof error === 'string') return error;
   if (error instanceof Error) return error.message;
   if (error && typeof error === 'object') {
     const { code, message, details, hint } = error as Record<string, unknown>;
@@ -43,6 +44,31 @@ export function describeSupabaseError(error: unknown): string {
 function readLegacyTier(reply: Reply | null): number {
   const tier = (reply?.data as { tier?: unknown } | null)?.tier;
   return typeof tier === 'number' ? tier : 0;
+}
+
+/** What a `get_brand_entitlements` answer opens. A failed or unreadable one opens no product. */
+export function brandAccessFrom(brandId: string, reply: Reply, legacyTier: number): BrandAccess {
+  if (reply.error) {
+    console.error(
+      `[billing] get_brand_entitlements failed for brand ${brandId}; treating it as no products`,
+      describeSupabaseError(reply.error),
+    );
+    return { billingLive: true, products: [], entitlements: null, legacyTier };
+  }
+  const parsed = brandEntitlementsSchema.safeParse(reply.data);
+  if (!parsed.success) {
+    console.error(
+      `[billing] get_brand_entitlements returned an unexpected shape for brand ${brandId}; treating it as no products`,
+      parsed.error.message,
+    );
+    return { billingLive: true, products: [], entitlements: null, legacyTier };
+  }
+  return {
+    billingLive: true,
+    products: parsed.data.products,
+    entitlements: parsed.data,
+    legacyTier,
+  };
 }
 
 export async function readBrandAccess(
@@ -76,26 +102,5 @@ export async function readBrandAccess(
   if (rpcError?.code === SCHEMA_NOT_EXPOSED) {
     return { billingLive: false, products: [], entitlements: null, legacyTier };
   }
-  if (rpcError) {
-    console.error(
-      `[billing] get_brand_entitlements failed for brand ${brandId}; treating it as no products`,
-      describeSupabaseError(rpcError),
-    );
-    return { billingLive: true, products: [], entitlements: null, legacyTier };
-  }
-
-  const parsed = brandEntitlementsSchema.safeParse(entitlementsReply.data);
-  if (!parsed.success) {
-    console.error(
-      `[billing] get_brand_entitlements returned an unexpected shape for brand ${brandId}; treating it as no products`,
-      parsed.error.message,
-    );
-    return { billingLive: true, products: [], entitlements: null, legacyTier };
-  }
-  return {
-    billingLive: true,
-    products: parsed.data.products,
-    entitlements: parsed.data,
-    legacyTier,
-  };
+  return brandAccessFrom(brandId, entitlementsReply, legacyTier);
 }
