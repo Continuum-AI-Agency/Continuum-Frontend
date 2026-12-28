@@ -13,6 +13,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import type { Streamdown } from 'streamdown';
 import { cn } from '@/lib/utils';
+import { textOf } from './proseTokens';
 
 /** The answer's body: 14px at a 1.6 line height. A caller's className layers over it. */
 export const ANSWER_BODY = 'text-sm leading-[1.6]';
@@ -69,13 +70,7 @@ export function looksLikeEntity(text: string): boolean {
   return !CODE_SHAPE.test(value);
 }
 
-const textOf = (children: ReactNode): string => {
-  if (typeof children === 'string' || typeof children === 'number') return String(children);
-  if (Array.isArray(children)) return children.map(textOf).join('');
-  return '';
-};
-
-function InlineCode({ children, className: _className, node: _node, ...rest }: ElementProps) {
+export function InlineCode({ children, className: _className, node: _node, ...rest }: ElementProps) {
   const entity = looksLikeEntity(textOf(children));
   return (
     <span

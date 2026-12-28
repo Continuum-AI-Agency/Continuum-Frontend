@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, type ReactNode, useContext } from 'react';
+import { SmartText } from '@/components/ui/smartText';
 import type { MediaMap } from '@/lib/jaina/schemas';
 import { MediaPreview } from './MediaPreview';
 
@@ -47,6 +48,6 @@ function escapeRegExp(str: string): string {
 export function MediaText({ children }: { children: string }) {
   const mediaMap = useMediaMap();
   const keys = Object.keys(mediaMap);
-  if (keys.length === 0) return <>{children}</>;
+  if (keys.length === 0) return <SmartText>{children}</SmartText>;
   return <>{processMediaText(children, mediaMap)}</>;
 }

@@ -24,6 +24,7 @@ import {
   numberTokensInText,
   PRISM_BLOCK_ORDER,
   parseProseMarks,
+  parseProseTrend,
   sectionOfBlockCategory,
   stripProseMarks,
   validateReport,
@@ -513,6 +514,16 @@ describe('prose marks', () => {
 
   it('yields no segments for empty prose', () => {
     expect(parseProseMarks('')).toEqual([]);
+  });
+
+  it('reads a trend only from plain numbers, and strips it to them', () => {
+    expect(parseProseTrend('120, 135.5, 0')).toEqual([120, 135.5, 0]);
+    // Two values, a decimal comma, a unit, a negative: shown as text, never drawn wrong.
+    for (const body of ['1, 2', '1,5, 2,3, 4', '$1, $2, $3', '1, -2, 3'])
+      expect(parseProseTrend(body)).toBeNull();
+    expect(stripProseMarks('Subió [trend: 120, 135, 128] y [risk: $9 | +2%].')).toBe(
+      'Subió 120, 135, 128 y $9 (+2%).',
+    );
   });
 });
 

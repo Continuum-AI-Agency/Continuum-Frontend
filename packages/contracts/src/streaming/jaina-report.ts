@@ -813,14 +813,37 @@ export function parseProseMarks(text: string): ProseSegment[] {
 /** A figure's change follows its value after a spaced bar: `$168 MXN | +18%`. */
 const MARK_CHANGE_SEPARATOR = /\s+\|\s+/u;
 
+// A series small enough to read inside a sentence: `[trend: 120, 135, 128, 160]`, oldest first, the
+// values as they were read. The Frontend draws it as small bars; everywhere else it is its numbers.
+const PROSE_TREND_SOURCE = String.raw`\[trend:\s*([^\[\]\n]+?)\s*\]`;
+export const PROSE_TREND_MIN = 3;
+export const PROSE_TREND_MAX = 31;
+
+/** A fresh matcher per call, like `proseMarkPattern`. */
+export const proseTrendPattern = (): RegExp => new RegExp(PROSE_TREND_SOURCE, 'g');
+
+/**
+ * The values of a trend's body, or null when it is not one: 3 to 31 plain numbers of zero or more,
+ * each separated by a comma AND a space, so a decimal comma ("1,5") is refused rather than read as
+ * two values.
+ */
+export function parseProseTrend(body: string): number[] | null {
+  const parts = body.trim().split(/,\s+/u);
+  if (parts.length < PROSE_TREND_MIN || parts.length > PROSE_TREND_MAX) return null;
+  if (!parts.every((part) => /^\d+(?:\.\d+)?$/u.test(part))) return null;
+  return parts.map(Number);
+}
+
 /** The prose with every mark replaced by its inner text — exports, previews, any surface without a renderer. */
 export const stripProseMarks = (text: string): string =>
-  text.replace(proseMarkPattern(), (_mark, tone: string, inner: string) => {
-    if (tone === 'window') return inner;
-    const [value = '', ...change] = inner.split(MARK_CHANGE_SEPARATOR);
-    const moved = change.join(' | ').trim();
-    return moved ? `${value.trim()} (${moved})` : value.trim();
-  });
+  text
+    .replace(proseMarkPattern(), (_mark, tone: string, inner: string) => {
+      if (tone === 'window') return inner;
+      const [value = '', ...change] = inner.split(MARK_CHANGE_SEPARATOR);
+      const moved = change.join(' | ').trim();
+      return moved ? `${value.trim()} (${moved})` : value.trim();
+    })
+    .replace(proseTrendPattern(), '$1');
 
 // ---------------------------------------------------------------------------
 // Recommendation basis — what a recommendation is expected to do and how sure the turn is.

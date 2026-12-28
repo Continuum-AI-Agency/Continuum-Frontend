@@ -1680,3 +1680,51 @@ button:focus-visible .mention-inline__label {
     conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 8px 100%;
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 8px 100%;
 }
+
+/*
+  Continuum Smart: colour dots, small bars and keys drawn by the font inside an agent's sentence
+  (src/components/ui/smartText.tsx). Nothing downloads until a token first uses the family.
+  Palette entries 4107 and 4108 are the tall and the short bars, set here in the brand violet.
+*/
+@font-face {
+  font-family: "Continuum Smart";
+  src: url("/fonts/ContinuumSmart.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-palette-values --smart-light {
+  /* biome-ignore lint/a11y/useGenericFontNames: names the face the palette belongs to, not a fallback list */
+  font-family: "Continuum Smart";
+  base-palette: 0;
+  override-colors: 4107 #5a48f9, 4108 #a79cff;
+}
+
+@font-palette-values --smart-dark {
+  /* biome-ignore lint/a11y/useGenericFontNames: names the face the palette belongs to, not a fallback list */
+  font-family: "Continuum Smart";
+  base-palette: 1;
+  override-colors: 4107 #a79cff, 4108 #6a5fc4;
+}
+
+.smart-text {
+  font-family: "Continuum Smart", var(--font-sans);
+  font-palette: --smart-light;
+  /* One weight, and no thickened or slanted copy of it: that would smear the coloured layers. */
+  font-weight: 400;
+  font-synthesis: none;
+  /* A browser stops swapping glyphs under any tracking, and across a line break. */
+  letter-spacing: 0;
+  font-variant: normal;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+/* Bars drawn to capital height read as a smudge at 14px; the line keeps its own height. */
+.smart-trend .smart-text {
+  font-size: 1.35em;
+  line-height: 0;
+}
+
+:is(.dark, [data-theme="dark"]) .smart-text {
+  font-palette: --smart-dark;
+}

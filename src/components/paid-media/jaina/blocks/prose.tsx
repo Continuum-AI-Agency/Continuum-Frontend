@@ -19,21 +19,22 @@
 // supporting prose, because it is the thing the sentence is about.
 //
 // Two renderers, one grammar:
-//   `JainaProse`  — long prose (summary, narrative body, a chat turn). Text runs go through
-//                   `SafeMarkdown` in its `answer` variant (small section labels, plain inline
-//                   names, medium-weight bold); marks and `[cite:id]` chips are React spans
-//                   between them.
+//   `JainaProse`  — long prose (summary, narrative body, a chat turn). One `SafeMarkdown` pass in
+//                   its `answer` variant (small section labels, plain inline names, medium-weight
+//                   bold); marks and `[cite:id]` chips ride through it as `proseTokens`.
 //   `InlineProse` — a short structured string (an insight's summary, an action's clause).
 //                   No Streamdown: bold, marks and the item's own `highlight`, nothing else.
 
 import {
+  PROSE_MARK_TONES,
   type ProseMarkTone,
-  type ProseSegment,
   parseProseMarks,
   stripChatActions,
 } from '@continuum/contracts';
-import type { ReactNode } from 'react';
+import { createContext, memo, type ReactNode, useContext, useMemo } from 'react';
+import { encodeProse, proseToken, readProseToken, textOf } from '@/components/ui/proseTokens';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
+import { ANSWER_COMPONENTS, InlineCode } from '@/components/ui/safeMarkdownAnswer';
 import type { Severity } from '@/lib/jaina/schemas';
 import { cn } from '@/lib/utils';
 import { type AnswerLanguage, readsAsSpanish, windowLabel } from '../answerLanguage';
@@ -42,7 +43,6 @@ import {
   type BlockCitation,
   CitationChip,
   parseNarrativeCitations,
-  type ResolvedCitation,
 } from './citations';
 import { MediaText } from './mediaText';
 
@@ -166,56 +166,55 @@ export function InlineProse({ text, highlight, severity }: InlineProseProps) {
 // JainaProse
 // ---------------------------------------------------------------------------
 
-type ProseRun = ProseSegment | { kind: 'citation'; resolved: ResolvedCitation; key: string };
+const CITATION = 'cite';
 
-function segmentParagraph(
-  paragraph: string,
-  citations: readonly BlockCitation[] | undefined,
-): ProseRun[] {
-  return parseNarrativeCitations(paragraph, citations).flatMap((segment): ProseRun[] =>
-    segment.kind === 'text' ? parseProseMarks(segment.value) : [segment],
+/** The prose with every mark and resolvable citation as a token; a dangling `[cite:id]` is dropped. */
+const encodeJainaProse = (content: string, citations: readonly BlockCitation[] | undefined) =>
+  // A Live chat answer's action lines read as plain bullets here; the rows are the chat's.
+  encodeProse(stripChatActions(content), (run) =>
+    parseNarrativeCitations(run, citations)
+      .map((segment) =>
+        segment.kind === 'citation'
+          ? proseToken(CITATION, String(segment.resolved.index))
+          : parseProseMarks(segment.value)
+              .map((part) =>
+                part.kind === 'mark' ? proseToken(part.tone, part.value, part.change ?? '') : part.value,
+              )
+              .join(''),
+      )
+      .join(''),
   );
-}
 
-// Streamdown's root is a block `div` holding a `p`. Both must flow inline for a mark or a
-// chip to sit INSIDE the sentence rather than start a new line after it.
-const INLINE_RUNS = '[&>div]:inline [&_p]:m-0 [&_p]:inline';
+/** What a token needs that its own text does not carry. */
+const ProseContext = createContext<{
+  language: AnswerLanguage;
+  citations?: readonly BlockCitation[];
+}>({ language: 'en' });
 
-// A run sits inside a paragraph that already carries the prose's size (the lead's, or the
-// body's); the variant's own 14px body must not reset it mid-sentence.
-const INHERIT_SIZE = 'text-[length:inherit] leading-[inherit]';
+const isTone = (value: string): value is ProseMarkTone =>
+  (PROSE_MARK_TONES as readonly string[]).includes(value);
 
-const EDGE_SPACE = /^(\s*)([\s\S]*?)(\s*)$/u;
-
-/**
- * One text run between marks. Markdown trims a block's edges, so the space that joins
- * "un costo de " to the mark after it never reached the page and the sentence printed
- * "de1386.70 MXN"; the edges are set here as plain spaces, outside the markdown pass.
- */
-function TextRun({
-  value,
-  mode,
-  isAnimating,
-}: {
-  value: string;
-  mode: 'streaming' | 'static';
-  isAnimating?: boolean;
-}) {
-  const [, lead = '', body = '', trail = ''] = EDGE_SPACE.exec(value) ?? [];
+function ProseInlineCode(props: { children?: ReactNode; className?: string; node?: unknown }) {
+  const { language, citations } = useContext(ProseContext);
+  const token = readProseToken(textOf(props.children));
+  if (!token) return <InlineCode {...props} />;
+  const [kind = '', value = '', change] = token;
+  if (kind === CITATION) {
+    const index = Number(value);
+    const citation = citations?.[index - 1];
+    return citation ? <CitationChip resolved={{ citation, index }} /> : null;
+  }
   return (
-    <>
-      {lead ? ' ' : null}
-      <SafeMarkdown
-        content={body}
-        className={INHERIT_SIZE}
-        mode={mode}
-        isAnimating={isAnimating}
-        variant="answer"
-      />
-      {body && trail ? ' ' : null}
-    </>
+    <ProseMark
+      tone={isTone(kind) ? kind : 'neutral'}
+      value={value}
+      change={change || undefined}
+      language={language}
+    />
   );
 }
+
+const PROSE_COMPONENTS = { ...ANSWER_COMPONENTS, inlineCode: ProseInlineCode };
 
 const ENTITY_INK = '[&_[data-streamdown=strong]]:text-foreground';
 
@@ -228,74 +227,29 @@ type JainaProseProps = {
   citations?: readonly BlockCitation[];
 };
 
-export function JainaProse({
+// Memoized with `SafeMarkdown`: a settled turn is neither encoded nor parsed again.
+export const JainaProse = memo(function JainaProse({
   content,
   className,
   mode = 'static',
   isAnimating,
   citations,
 }: JainaProseProps) {
-  if (!content.trim()) return null;
-  const language = proseLanguage(content);
-  // A Live chat answer's action lines read as plain bullets here; the rows are the chat's.
-  const paragraphs = stripChatActions(content)
-    .split(/\n{2,}/)
-    .map((paragraph) => segmentParagraph(paragraph, citations));
-  const plain = !paragraphs.some((runs) => runs.some((run) => run.kind !== 'text'));
-
-  // Nothing to place inside a sentence: one markdown pass over the whole prose, so lists,
-  // tables and paragraph rhythm are exactly Streamdown's. Rejoined from the runs rather
-  // than passed through, because an unresolvable `[cite:id]` has already been dropped by
-  // the citation parser and must never reach the reader as a literal.
-  if (plain) {
-    const text = paragraphs
-      .map((runs) => runs.map((run) => (run.kind === 'text' ? run.value : '')).join(''))
-      .join('\n\n');
-    return (
+  const markdown = useMemo(() => encodeJainaProse(content, citations), [content, citations]);
+  const context = useMemo(
+    () => ({ language: proseLanguage(content), citations }),
+    [content, citations],
+  );
+  return (
+    <ProseContext.Provider value={context}>
       <SafeMarkdown
-        content={text}
+        content={markdown}
         className={cn(ENTITY_INK, className)}
         mode={mode}
         isAnimating={isAnimating}
         variant="answer"
+        components={PROSE_COMPONENTS}
       />
-    );
-  }
-
-  return (
-    <div className={cn('space-y-3', ENTITY_INK, className)} data-prose="marked">
-      {paragraphs.map((runs, paragraphIndex) => (
-        // Paragraph order is the only identity a run of prose has.
-        // biome-ignore lint/suspicious/noArrayIndexKey: positional prose runs
-        <div key={paragraphIndex} className={INLINE_RUNS}>
-          {runs.map((run, runIndex) => {
-            if (run.kind === 'text') {
-              return (
-                <TextRun
-                  // biome-ignore lint/suspicious/noArrayIndexKey: positional prose runs
-                  key={`t${runIndex}`}
-                  value={run.value}
-                  mode={mode}
-                  isAnimating={isAnimating}
-                />
-              );
-            }
-            if (run.kind === 'mark') {
-              return (
-                <ProseMark
-                  // biome-ignore lint/suspicious/noArrayIndexKey: positional prose runs
-                  key={`m${runIndex}`}
-                  tone={run.tone}
-                  value={run.value}
-                  change={run.change}
-                  language={language}
-                />
-              );
-            }
-            return <CitationChip key={run.key} resolved={run.resolved} />;
-          })}
-        </div>
-      ))}
-    </div>
+    </ProseContext.Provider>
   );
-}
+});
