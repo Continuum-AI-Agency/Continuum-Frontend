@@ -9,9 +9,12 @@
  *
  * And four kinds of line, each alone on its line, that the chat lifts out of the prose:
  *
- *   [action high: Pausar los 2 anuncios | −$11 MXN por resultado | why: Llevan 3 semanas]
- *       a recommended action: a row with its priority, its expected effect, a folded reason and a
- *       button that files it in Ejecutar.
+ *   [action high change meta: Pausar los 2 anuncios | −$11 MXN por resultado | why: Llevan 3 semanas]
+ *       a recommended action: a row with its priority, its expected effect and a folded reason. A
+ *       `change meta|google` is something Continuum can apply on that platform: its button asks the
+ *       agent to prepare the exact change (the card with before → after and "Aplicar en Meta"). A
+ *       `task` is something only a person can do: its button asks for an owner and a date. An
+ *       untagged line (older answers) asks the agent to prepare it, and the agent decides.
  *   [option: Meta · Tienda en línea]
  *       one answer to the question the agent just asked; a button that sends it.
  *   [notice reconnect instagram: Instagram necesita reconectarse.]
@@ -40,7 +43,17 @@ export type ChatAction = {
   impact: string | null;
   /** Why, in one sentence, or null. Folded under the row. */
   why: string | null;
+  /** A change Continuum can apply, or a task for a person; absent on an untagged (older) line. */
+  kind?: ChatActionKind;
+  /** Where a change lands; present only on a change. */
+  platform?: ChatActionPlatform;
 };
+
+export const CHAT_ACTION_KINDS = ['change', 'task'] as const;
+export type ChatActionKind = (typeof CHAT_ACTION_KINDS)[number];
+/** The platforms Continuum writes to today: a change elsewhere (TikTok) is a task. */
+export const CHAT_ACTION_PLATFORMS = ['meta', 'google'] as const;
+export type ChatActionPlatform = (typeof CHAT_ACTION_PLATFORMS)[number];
 
 export const CHAT_PLATFORMS = [
   'meta',
@@ -77,7 +90,7 @@ const LEAD_IN = String.raw`^\s*(?:[-*+]\s+|\d+[.)]\s+)?`;
 const BODY = String.raw`((?:[^[\]\n]|\[[^[\]\n]*\])+?)`;
 const line = (head: string) => new RegExp(`${LEAD_IN}\\[${head}:\\s*${BODY}\\s*\\]\\s*$`, 'u');
 
-const ACTION_LINE = line(String.raw`action\s+(high|medium|low)`);
+const ACTION_LINE = line(String.raw`action\s+(high|medium|low)(?:\s+change\s+(meta|google)|\s+(task))?`);
 const OPTION_LINE = line('option');
 const NOTICE_LINE = line(String.raw`notice(?:\s+reconnect\s+([A-Za-z]+))?`);
 const POST_LINE = line(String.raw`post\s+([A-Za-z]+)\s+([A-Za-z]+)`);
@@ -119,13 +132,15 @@ const POST_FORMAT_ALIASES: Record<string, ChatPostFormat> = {
 export function parseChatActionLine(text: string): ChatAction | null {
   const match = ACTION_LINE.exec(text);
   if (!match) return null;
-  const { head, plain, why } = segments(match[2] ?? '');
+  const { head, plain, why } = segments(match[4] ?? '');
   if (!head) return null;
+  const platform = match[2] as ChatActionPlatform | undefined;
   return {
     priority: match[1] as ChatActionPriority,
     text: head,
     impact: plain.join(' | ') || null,
     why: why || null,
+    ...(platform ? { kind: 'change' as const, platform } : match[3] ? { kind: 'task' as const } : {}),
   };
 }
 

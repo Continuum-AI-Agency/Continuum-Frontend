@@ -1,10 +1,14 @@
 // The Ejecutar card in the Live chat, from a `data-jaina-execution-plan` part: the part is read
-// with liveExecutionPlanFrameSchema (transcript.ts), each button reaches its route ("Aprobar y
-// ejecutar" → approve {execute: true}; "Editar" → PATCH; "Mandar a Ejecutar" only opens the tab),
-// and every 409 the Backend answers says what it means. Stand-ins: the HTTP client and the toast.
+// with liveExecutionPlanFrameSchema (transcript.ts), the card says the state the Backend's plan is
+// in (Por aprobar → Aplicando… → Aplicado en Meta → Deshecho), in the brand's language, and each
+// button reaches its route: "Aplicar en Meta" → approve {execute: true}, "Ajustar" → PATCH,
+// "Descartar" → discard, "Deshacer"/"Pausar" → undo, "Reintentar" → retry. "Aplicado" is drawn only
+// over a matched read-back. Stand-ins: the HTTP client and the toast.
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import {
+  type Execution,
+  type ExecutionStep,
   JAINA_UI_DATA_PART,
   type LiveExecutionPlanFrame,
   liveExecutionsHttpPath,
@@ -13,33 +17,60 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { ApiError } from '@/lib/api/errors';
-import { check, EXECUTE_BRAND_ID, execution, step } from './__fixtures__/executions';
+import { check, EXECUTE_BRAND_ID, execution, humanTask, step } from './__fixtures__/executions';
 
 const COLD_IMPORT_TIMEOUT_MS = 30_000;
+const AT = '2026-12-16T15:05:00.000Z';
 
 type Sent = { path: string; method: string; body: unknown };
 const sent: Sent[] = [];
 let refusal: { status: number; error: string; message: string } | null = null;
 
+const budgetStep = (init: Partial<ExecutionStep> = {}) =>
+  step({
+    title: 'Subir el presupuesto diario',
+    changeClass: 'reversible',
+    diff: {
+      target: { platform: 'meta', level: 'campaign', id: 'c-1', name: 'DEMO_PROSP', currency: 'USD' },
+      // Meta's own minor units, as its read answers them: the card says the money.
+      rows: [{ field: 'daily_budget', label: 'daily_budget', before: '40000', after: 50000 }],
+    },
+    ...init,
+  });
 const plan = execution({
   title: 'Subir el presupuesto de prospección a $500 por día',
   summary: 'Un paso, en la campaña de prospección.',
-  steps: [
-    step({
-      title: 'Subir el presupuesto diario',
-      diff: {
-        target: { platform: 'meta', level: 'campaign', id: 'c-1', name: 'DEMO_PROSP' },
-        rows: [{ field: 'daily_budget', label: 'Presupuesto diario', before: 400, after: 500 }],
-      },
-    }),
-  ],
+  language: 'es',
+  steps: [budgetStep()],
   expectedImpact: { text: '+12 resultados por semana', metric: 'results', better: 'up' },
 });
+const verified = {
+  at: AT,
+  method: 'platform_read' as const,
+  matched: true,
+  rows: [{ field: 'daily_budget', label: 'daily_budget', expected: 50000, actual: 50000 }],
+};
+const appliedOf = (e: Execution, init: Partial<ExecutionStep> = {}): Execution => ({
+  ...e,
+  status: 'done',
+  steps: e.steps.map((s) => ({
+    ...s,
+    status: 'done',
+    undo: { available: true, reason: null },
+    result: { summary: 'Aplicado.', platformRef: 'c-1', at: AT, verified },
+    finishedAt: AT,
+    ...init,
+  })),
+});
+const applied = appliedOf(plan);
 const redPlan = execution({
   title: 'Programar el carrusel ayer',
+  language: 'es',
   steps: [step({ title: 'Programar', checks: [check('dates', 'red', 'La fecha ya pasó')] })],
 });
 
+let reply: Execution = applied;
+let hold: Promise<void> | null = null;
 mock.module('@/lib/api/http', () => {
   const request = async ({
     path,
@@ -51,13 +82,14 @@ mock.module('@/lib/api/http', () => {
     body?: unknown;
   }) => {
     sent.push({ path, method, body });
+    if (hold) await hold;
     if (refusal)
       throw new ApiError(refusal.message, refusal.status, undefined, {
         error: refusal.error,
         message: refusal.message,
       });
     return {
-      execution: { ...plan, status: 'running' },
+      execution: reply,
       events: [],
       access: { canApprove: true, canPropose: true },
     };
@@ -73,31 +105,34 @@ mock.module('@/components/ui/ToastProvider', () => ({
 let ExecutionPlanCard: typeof import('./ExecutionPlanCard').ExecutionPlanCard;
 let LiveContextProvider: typeof import('../shell/LiveContext').LiveContextProvider;
 let executionPlansOf: typeof import('../composer/transcript').executionPlansOf;
-let LIVE_OPEN_EXECUTE_EVENT: string;
 beforeAll(async () => {
   ({ ExecutionPlanCard } = await import('./ExecutionPlanCard'));
   ({ LiveContextProvider } = await import('../shell/LiveContext'));
   ({ executionPlansOf } = await import('../composer/transcript'));
-  ({ LIVE_OPEN_EXECUTE_EVENT } = await import('./events'));
 }, COLD_IMPORT_TIMEOUT_MS);
 afterEach(() => {
   cleanup();
   sent.length = 0;
   toasts.length = 0;
   refusal = null;
+  reply = applied;
+  hold = null;
 });
 
-const frameOf = (e = plan): LiveExecutionPlanFrame => ({
+const MEMBER = { canApprove: true, canPropose: true, canApproveAdmin: false };
+const ADMIN = { ...MEMBER, canApproveAdmin: true };
+
+const frameOf = (e: Execution = plan, access = MEMBER): LiveExecutionPlanFrame => ({
   partId: `execution:${e.id}`,
   execution: e,
-  actions: ['approve_and_execute', 'send_to_execute', 'edit'],
-  access: { canApprove: true, canPropose: true },
+  actions: ['approve_and_execute', 'send_to_execute', 'edit', 'discard'],
+  access,
 });
 
-function Card({ frame = frameOf() }: { frame?: LiveExecutionPlanFrame }) {
+function Card({ frame = frameOf(), locale = 'es' }: { frame?: LiveExecutionPlanFrame; locale?: string }) {
   return (
     <QueryClientProvider client={new QueryClient()}>
-      <NextIntlClientProvider locale="es" timeZone="UTC" messages={{}}>
+      <NextIntlClientProvider locale={locale} timeZone="UTC" messages={{}}>
         <LiveContextProvider
           value={{ brandId: EXECUTE_BRAND_ID, canvasId: null, canvasLocked: false }}
         >
@@ -113,6 +148,8 @@ const click = async (testId: string) => {
     fireEvent.click(screen.getByTestId(testId));
   });
 };
+const stateText = () => screen.getByTestId('execution-plan-state').textContent;
+const writes = () => sent.filter((s) => s.method !== 'GET');
 
 describe('the chat part', () => {
   it('reads one card per Execution, the latest version of each', () => {
@@ -125,54 +162,153 @@ describe('the chat part', () => {
       { type: JAINA_UI_DATA_PART.executionPlan, data: { partId: 'broken' } },
     ];
     const plans = executionPlansOf(parts);
-    expect(plans.map((plan) => plan.partId)).toEqual([first.partId, 'broken']);
+    expect(plans.map((p) => p.partId)).toEqual([first.partId, 'broken']);
     expect((plans[0]?.data as LiveExecutionPlanFrame).execution.title).toBe('Corregido');
   });
 });
 
-describe('ExecutionPlanCard', () => {
+describe('Por aprobar', () => {
+  it('says money and states as the person reads them, in the brand language', () => {
+    const rows = (language: 'es' | 'en', currency: string, before: string, after: number) =>
+      execution({
+        title: 'Presupuesto',
+        language,
+        steps: [
+          budgetStep({
+            diff: {
+              target: { platform: 'meta', level: 'adset', id: 'a-1', name: 'DEMO', currency },
+              rows: [
+                { field: 'daily_budget', label: 'daily_budget', before, after },
+                { field: 'status', label: 'status', before: 'PAUSED', after: 'ACTIVE' },
+              ],
+            },
+          }),
+        ],
+      });
+    const texts = () =>
+      screen.getAllByTestId('execution-plan-diff-row').map((row) => row.textContent);
+    render(<Card frame={frameOf(rows('es', 'USD', '100', 120))} />);
+    expect(texts()).toEqual(['Presupuesto diario$1,00 USD→$1,20 USD', 'EstadoPausado→Activo']);
+    cleanup();
+    render(<Card frame={frameOf(rows('en', 'USD', '100', 120))} />);
+    expect(texts()).toEqual(['Daily budget$1.00 USD→$1.20 USD', 'StatusPaused→Active']);
+    cleanup();
+    // A zero-decimal currency: Meta's minor unit IS the peso, nothing is divided by 100.
+    render(<Card frame={frameOf(rows('es', 'COP', '150000', 200000))} />);
+    expect(texts()[0]).toBe('Presupuesto diario$150.000 COP→$200.000 COP');
+  });
+
   it('draws nothing for a part that does not read as a plan', () => {
     render(<Card frame={{ partId: 'broken' } as unknown as LiveExecutionPlanFrame} />);
     expect(screen.queryByTestId('execution-plan-card')).toBeNull();
   });
 
-  it('shows the exact change, the estimate and the balance', () => {
+  it('shows the exact change, the estimate and the balance, with "Aplicar en Meta"', () => {
     render(<Card />);
     const card = screen.getByTestId('execution-plan-card');
-    expect(card.textContent).toContain('Presupuesto diario');
-    expect(card.textContent).toContain('400');
-    expect(card.textContent).toContain('500');
+    expect(stateText()).toBe('Por aprobar');
+    expect(screen.getByTestId('execution-plan-diff-row').textContent).toBe(
+      'Presupuesto diario$400 USD→$500 USD',
+    );
     expect(screen.getByTestId('execution-plan-credits').textContent).toBe(
       'Cuesta 5 créditos · te quedan 1200',
     );
+    expect(screen.getByTestId('execution-plan-approve-run').textContent).toBe('Aplicar en Meta');
+    expect(screen.getByTestId('execution-plan-edit').textContent).toBe('Ajustar');
+    expect(screen.getByTestId('execution-plan-discard').textContent).toBe('Descartar');
   });
 
-  it('"Aprobar y ejecutar" approves with execute: true', async () => {
+  it('has no "Mandar a Ejecutar": approving is the one way a change lands', () => {
+    render(<Card />);
+    expect(screen.queryByTestId('execution-plan-send')).toBeNull();
+    expect(screen.getByTestId('execution-plan-card').textContent).not.toContain('Mandar');
+  });
+
+  it('"Aplicar en Meta" approves with execute: true and the card says "Aplicado en Meta"', async () => {
     render(<Card />);
     await click('execution-plan-approve-run');
-    await waitFor(() => expect(sent).toHaveLength(1));
+    await waitFor(() => expect(writes()).toHaveLength(1));
     expect(sent[0]).toMatchObject({
       method: 'POST',
       path: liveExecutionsHttpPath('approve', plan.id),
       body: { brandId: EXECUTE_BRAND_ID, execute: true },
     });
-    await waitFor(() =>
-      expect(screen.getByTestId('execution-plan-card').getAttribute('data-status')).toBe('running'),
+    await waitFor(() => expect(stateText()).toBe('Aplicado en Meta'));
+    expect(screen.getByTestId('execution-plan-confirmed').textContent).toMatch(
+      /^Confirmado al releer · \d{2}:\d{2}$/,
     );
   });
 
-  it('"Mandar a Ejecutar" only opens the tab on the plan', async () => {
-    const opened: unknown[] = [];
-    const listen = (event: Event) => opened.push((event as CustomEvent).detail);
-    window.addEventListener(LIVE_OPEN_EXECUTE_EVENT, listen);
-    render(<Card />);
-    await click('execution-plan-send');
-    window.removeEventListener(LIVE_OPEN_EXECUTE_EVENT, listen);
-    expect(opened).toEqual([{ executionId: plan.id }]);
+  it('a Google plan says "Aplicar en Google"', () => {
+    const google = execution({
+      title: 'Bajar el presupuesto de búsqueda',
+      language: 'es',
+      steps: [
+        step({
+          title: 'Bajar el presupuesto',
+          params: { kind: 'platform_change', write: 'google_ads', params: {} },
+          diff: { target: { platform: 'google_ads', level: 'campaign', id: '1', name: 'DEMO_SEARCH' }, rows: [] },
+        }),
+      ],
+    });
+    render(<Card frame={frameOf(google)} />);
+    expect(screen.getByTestId('execution-plan-approve-run').textContent).toBe('Aplicar en Google');
+  });
+
+  it('a change with no way back asks a second time on the card before anything is sent', async () => {
+    const archive = execution({
+      title: 'Archivar la campaña vieja',
+      language: 'es',
+      steps: [budgetStep({ title: 'Archivar', changeClass: 'irreversible' })],
+    });
+    render(<Card frame={frameOf(archive)} />);
+    await click('execution-plan-approve-run');
+    expect(sent).toEqual([]);
+    expect(screen.getByTestId('execution-plan-no-way-back').textContent).toBe(
+      'Esto no se puede deshacer en Meta. ¿Lo aplico igual?',
+    );
+    expect(screen.getByTestId('execution-plan-approve-run').textContent).toBe('Sí, aplicar');
+    await click('execution-plan-approve-run');
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(sent[0]?.path).toBe(liveExecutionsHttpPath('approve', archive.id));
+  });
+
+  it('a Google creation warns that it can only be paused afterwards', async () => {
+    const create = execution({
+      title: 'Crear la campaña de marca',
+      language: 'es',
+      steps: [
+        step({
+          title: 'Crear la campaña',
+          changeClass: 'irreversible',
+          params: { kind: 'platform_change', write: 'google_ads', params: {} },
+        }),
+      ],
+    });
+    render(<Card frame={frameOf(create)} />);
+    await click('execution-plan-approve-run');
+    expect(screen.getByTestId('execution-plan-no-way-back').textContent).toContain(
+      'después solo se puede pausar',
+    );
     expect(sent).toEqual([]);
   });
 
-  it('"Editar" saves the title through PATCH', async () => {
+  it('"Descartar" discards the plan, and the card says so', async () => {
+    reply = { ...plan, approval: { ...plan.approval, discardedAt: AT } };
+    render(<Card />);
+    await click('execution-plan-discard');
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(sent[0]).toMatchObject({
+      method: 'POST',
+      path: liveExecutionsHttpPath('discard', plan.id),
+      body: { brandId: EXECUTE_BRAND_ID },
+    });
+    await waitFor(() => expect(stateText()).toBe('Descartado'));
+    expect(screen.queryByTestId('execution-plan-approve-run')).toBeNull();
+  });
+
+  it('"Ajustar" saves the title through PATCH', async () => {
+    reply = plan;
     render(<Card />);
     await click('execution-plan-edit');
     fireEvent.change(screen.getByTestId('execution-plan-edit-title'), {
@@ -196,13 +332,229 @@ describe('ExecutionPlanCard', () => {
       target: { value: 'El cliente lo confirmó por teléfono hoy.' },
     });
     await click('execution-plan-approve-run');
-    await waitFor(() => expect(sent).toHaveLength(1));
+    await waitFor(() => expect(writes()).toHaveLength(1));
     expect(sent[0]?.body).toMatchObject({
       execute: true,
       exceptionNote: 'El cliente lo confirmó por teléfono hoy.',
     });
   });
+});
 
+describe('the brand language', () => {
+  it('an English brand gets an English card, whatever the reader\'s locale', () => {
+    render(<Card frame={frameOf({ ...plan, language: 'en' })} locale="es" />);
+    expect(stateText()).toBe('To approve');
+    expect(screen.getByTestId('execution-plan-approve-run').textContent).toBe('Apply in Meta');
+    expect(screen.getByTestId('execution-plan-edit').textContent).toBe('Adjust');
+    expect(screen.getByTestId('execution-plan-discard').textContent).toBe('Discard');
+    expect(screen.getByTestId('execution-plan-credits').textContent).toBe(
+      'Costs 5 credits · 1200 left',
+    );
+  });
+
+  it('a Spanish brand keeps a Spanish card for an English reader', () => {
+    render(<Card frame={frameOf(applied)} locale="en" />);
+    expect(stateText()).toBe('Aplicado en Meta');
+    expect(screen.getByTestId('execution-plan-undo').textContent).toBe('Deshacer');
+  });
+});
+
+describe('after approving', () => {
+  it('Aplicando… while it runs', () => {
+    const running: Execution = {
+      ...plan,
+      status: 'running',
+      steps: plan.steps.map((s) => ({ ...s, status: 'running' })),
+    };
+    reply = running;
+    render(<Card frame={frameOf(running)} />);
+    expect(stateText()).toBe('Aplicando…');
+    expect(screen.getByTestId('execution-plan-applying').textContent).toBe(
+      'Aplicando en Meta y releyendo el valor…',
+    );
+    expect(screen.queryByTestId('execution-plan-approve-run')).toBeNull();
+  });
+
+  it('the card follows the run until the read-back confirms it', async () => {
+    const running: Execution = {
+      ...plan,
+      status: 'running',
+      steps: plan.steps.map((s) => ({ ...s, status: 'running' })),
+    };
+    reply = applied;
+    render(<Card frame={frameOf(running)} />);
+    await waitFor(() => expect(stateText()).toBe('Aplicado en Meta'));
+    expect(sent[0]).toMatchObject({ method: 'GET' });
+    expect(sent[0]?.path).toContain(liveExecutionsHttpPath('one', plan.id));
+  });
+
+  it('a done step whose read-back did not match is "No se aplicó", never "Aplicado"', () => {
+    const unmatched = appliedOf(plan, {
+      result: {
+        summary: 'Aplicado.',
+        platformRef: 'c-1',
+        at: AT,
+        verified: { ...verified, matched: false },
+      },
+    });
+    render(<Card frame={frameOf(unmatched)} />);
+    expect(stateText()).toBe('No se aplicó');
+    expect(screen.getByTestId('execution-plan-card').textContent).not.toContain('Aplicado en');
+  });
+
+  it('"Deshacer" undoes the whole change and the card says "Deshecho"', async () => {
+    reply = {
+      ...applied,
+      status: 'undone',
+      steps: applied.steps.map((s) => ({ ...s, status: 'undone' })),
+    };
+    render(<Card frame={frameOf(applied)} />);
+    await click('execution-plan-undo');
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(sent[0]).toMatchObject({
+      method: 'POST',
+      path: liveExecutionsHttpPath('undo', plan.id),
+      body: { brandId: EXECUTE_BRAND_ID },
+    });
+    await waitFor(() => expect(stateText()).toBe('Deshecho'));
+    expect(screen.getByTestId('execution-plan-undone').textContent).toBe(
+      'Volvió al valor anterior.',
+    );
+  });
+
+  it('says "Aplicando…" from the click until the answer comes back', async () => {
+    let answer: (value: void) => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    hold = held;
+    render(<Card />);
+    fireEvent.click(screen.getByTestId('execution-plan-approve-run'));
+    await waitFor(() => expect(stateText()).toBe('Aplicando…'));
+    expect(screen.getByTestId('execution-plan-applying').textContent).toBe(
+      'Aplicando en Meta y releyendo el valor…',
+    );
+    expect(screen.queryByTestId('execution-plan-approve-run')).toBeNull();
+    expect(screen.queryByTestId('execution-plan-edit')).toBeNull();
+    expect(screen.queryByTestId('execution-plan-discard')).toBeNull();
+    await act(async () => answer());
+    await waitFor(() => expect(stateText()).toBe('Aplicado en Meta'));
+  });
+
+  it('an undo that did not go through says so, and the card still reads "Aplicado"', () => {
+    const stuck = appliedOf(plan, {
+      error: { code: 'not_written', message: 'Meta refused it', at: AT },
+    });
+    render(<Card frame={frameOf(stuck)} />);
+    expect(stateText()).toBe('Aplicado en Meta');
+    expect(screen.getByTestId('execution-plan-undo-failed').textContent).toBe(
+      'No se pudo deshacer: el cambio sigue aplicado. Probá de nuevo en un momento.',
+    );
+    expect(screen.getByTestId('execution-plan-undo').textContent).toBe('Deshacer');
+  });
+
+  it('a Google creation offers "Pausar", and a paused one says so', async () => {
+    const created = appliedOf(plan, { undo: { available: true, reason: null, verb: 'pause' } });
+    reply = {
+      ...created,
+      status: 'undone',
+      steps: created.steps.map((s) => ({ ...s, status: 'undone' })),
+    };
+    render(<Card frame={frameOf(created)} />);
+    expect(screen.getByTestId('execution-plan-undo').textContent).toBe('Pausar');
+    await click('execution-plan-undo');
+    await waitFor(() => expect(screen.getByTestId('execution-plan-undone').textContent).toBe('Quedó en pausa.'));
+  });
+
+  it('"No se aplicó" gives the platform\'s reason in the brand\'s language, "Reintentar" and the way back', async () => {
+    const first = budgetStep({
+      status: 'done',
+      undo: { available: true, reason: null },
+      result: { summary: 'Aplicado.', platformRef: 'c-1', at: AT, verified },
+    });
+    const second = budgetStep({
+      title: 'Bajar la puja',
+      status: 'failed',
+      error: {
+        code: 'not_applied',
+        message: 'read back differs',
+        at: AT,
+        reason: { es: 'Meta no tomó el cambio: el valor sigue en 400.', en: 'Meta did not take it.' },
+      },
+    });
+    const failed = execution({ title: 'Dos cambios', language: 'es', status: 'failed', steps: [first, second] });
+    reply = failed;
+    render(<Card frame={frameOf(failed)} />);
+    expect(stateText()).toBe('No se aplicó');
+    expect(screen.getByTestId('execution-plan-reason').textContent).toBe(
+      'Meta no tomó el cambio: el valor sigue en 400.',
+    );
+    await click('execution-plan-retry');
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(sent[0]?.path).toBe(liveExecutionsHttpPath('retry', failed.id, second.id));
+    await click('execution-plan-give-back');
+    await waitFor(() => expect(writes()).toHaveLength(2));
+    expect(sent[1]).toMatchObject({
+      path: liveExecutionsHttpPath('undo', failed.id),
+      body: { brandId: EXECUTE_BRAND_ID, stepIds: [first.id] },
+    });
+  });
+});
+
+describe('a change only an admin may make', () => {
+  const waiting: Execution = {
+    ...plan,
+    status: 'scheduled',
+    approval: { ...plan.approval, waitingFor: 'admin', adminReasons: ['budget_raise_over_cap'] },
+  };
+
+  it('a member who approved it sees it waits for an admin, with nothing to press', () => {
+    render(<Card frame={frameOf(waiting, MEMBER)} />);
+    expect(stateText()).toBe('Espera a un administrador');
+    expect(screen.getByTestId('execution-plan-waiting-admin').textContent).toContain(
+      'No se aplicó nada',
+    );
+    expect(screen.queryByTestId('execution-plan-admin-approve')).toBeNull();
+  });
+
+  it('an admin approves it from the card', async () => {
+    render(<Card frame={frameOf(waiting, ADMIN)} />);
+    await click('execution-plan-admin-approve');
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(sent[0]).toMatchObject({
+      path: liveExecutionsHttpPath('approve', plan.id),
+      body: { execute: true },
+    });
+    expect(toasts).toEqual([]);
+  });
+});
+
+describe('a task', () => {
+  const task = execution({
+    title: 'Grabar tres videos nuevos',
+    language: 'es',
+    steps: [humanTask('Grabar tres videos nuevos', 'Ana', 'team', 3, 'Tres videos de 15 s.')],
+  });
+
+  it('says whose it is, never "applying", and "Crear tarea" approves it', async () => {
+    reply = { ...task, status: 'running' };
+    render(<Card frame={frameOf(task)} />);
+    expect(stateText()).toBe('Pendiente de Ana');
+    expect(screen.getByTestId('execution-plan-due').textContent).toMatch(/^Para el /);
+    expect(screen.getByTestId('execution-plan-approve-run').textContent).toBe('Crear tarea');
+    await click('execution-plan-approve-run');
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(sent[0]?.path).toBe(liveExecutionsHttpPath('approve', task.id));
+    await waitFor(() => expect(stateText()).toBe('Pendiente de Ana'));
+  });
+
+  it('a done task says "Hecha"', () => {
+    render(<Card frame={frameOf({ ...task, status: 'done' })} />);
+    expect(stateText()).toBe('Hecha');
+  });
+});
+
+describe('refusals', () => {
   const REFUSALS: Array<[string, string, string]> = [
     ['needs_exception', 'Exception note required.', 'escribí por qué sigue igual'],
     [
@@ -216,6 +568,11 @@ describe('ExecutionPlanCard', () => {
       'This execution is done; it cannot approve.',
       'Este plan cambió mientras lo mirabas',
     ],
+    [
+      'paid_budget_short',
+      'Quedan 2 llamadas a la plataforma esta hora; este plan necesita 6.',
+      'Quedan 2 llamadas',
+    ],
   ];
   for (const [code, message, says] of REFUSALS) {
     it(`a 409 ${code} says what it means`, async () => {
@@ -224,6 +581,7 @@ describe('ExecutionPlanCard', () => {
       await click('execution-plan-approve-run');
       await waitFor(() => expect(toasts).toHaveLength(1));
       expect(toasts[0]).toContain(says);
+      expect(stateText()).toBe('Por aprobar');
     });
   }
 

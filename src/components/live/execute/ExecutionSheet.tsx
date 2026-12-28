@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/sheet';
 import { useExecution } from './api';
 import { useExecuteCopy, useExecuteLocale } from './copy';
-import { dayMonth, dayTime, metricValue } from './format';
+import { dayMonth, dayTime, diffRowWords, metricValue } from './format';
 import { canUndo } from './model';
 import { CreditsChip, InternalChip, OriginChip, type Runner, StatusPill } from './parts';
 import { exButton, exStatus } from './styles';
@@ -27,9 +27,6 @@ const H4 =
   'm-0 text-[10px] font-semibold tracking-[0.06em] text-[var(--live-chrome-ink-muted)] uppercase';
 const BOX =
   'grid gap-[8px] rounded-[10px] border border-[var(--live-chrome-line)] bg-[var(--live-chrome-app)] p-[10px]';
-
-const scalar = (value: string | number | boolean | null) =>
-  value === null ? '—' : typeof value === 'boolean' ? (value ? '✓' : '✗') : String(value);
 
 function StepRow({
   execution,
@@ -41,6 +38,7 @@ function StepRow({
   runner: Runner;
 }) {
   const copy = useExecuteCopy();
+  const locale = useExecuteLocale();
   const writable = !execution.readOnly;
   return (
     <li className={BOX} data-testid="execute-step" data-step-status={step.status}>
@@ -70,16 +68,19 @@ function StepRow({
           className="m-0 grid list-none gap-[2px] p-0 text-[11.5px]"
           data-testid="execute-step-diff"
         >
-          {step.diff.rows.map((row) => (
-            <li key={row.field} className="flex flex-wrap gap-[6px]">
-              <span className="text-[var(--live-chrome-ink-muted)]">{row.label}</span>
-              <span className="tabular-nums line-through decoration-[var(--live-chrome-ink-faint)]">
-                {scalar(row.before)}
-              </span>
-              <span aria-hidden="true">→</span>
-              <b className="font-semibold tabular-nums">{scalar(row.after)}</b>
-            </li>
-          ))}
+          {step.diff.rows.map((row) => {
+            const said = diffRowWords(row, step.diff.target, locale);
+            return (
+              <li key={row.field} className="flex flex-wrap gap-[6px]">
+                <span className="text-[var(--live-chrome-ink-muted)]">{said.label}</span>
+                <span className="tabular-nums line-through decoration-[var(--live-chrome-ink-faint)]">
+                  {said.before}
+                </span>
+                <span aria-hidden="true">→</span>
+                <b className="font-semibold tabular-nums">{said.after}</b>
+              </li>
+            );
+          })}
         </ul>
       ) : null}
       {step.params.kind === 'human_task' ? (

@@ -78,7 +78,8 @@ export function ChatAnswer({
   mode?: 'streaming' | 'static';
   brandId: string;
   turnKey: string;
-  /** Sends a follow-up from the answer itself (an option, a post to the planner). */
+  /** Sends a follow-up from the answer itself (an option, a post to the planner, a change to
+   *  prepare). */
   onAsk?: AskFromChat;
 }) {
   const copy = useChatCopy();
@@ -102,7 +103,12 @@ export function ChatAnswer({
       {done ? <ChatOptions onAsk={onAsk} options={options} /> : null}
       {actions.length > 0 && done ? (
         <Suspense fallback={null}>
-          <ChatActionsPart.Component actions={actions} brandId={brandId} turnKey={turnKey} />
+          <ChatActionsPart.Component
+            actions={actions}
+            brandId={brandId}
+            onAsk={onAsk}
+            turnKey={turnKey}
+          />
         </Suspense>
       ) : null}
       {detail ? (
