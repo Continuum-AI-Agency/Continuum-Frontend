@@ -232,3 +232,63 @@ describe('jainaAnswer — a reloaded report answer', () => {
     });
   });
 });
+
+// A question Jaina asked back reached the Live chat as nothing: the chat read only the text, and
+// the campaign builder's question travels as a clarification part.
+describe('jainaAnswer — a question asked back', () => {
+  const asked = (parts: unknown[]) => [
+    { role: 'user', parts: [{ type: 'text', text: 'Armemos una campaña de mensajes' }] },
+    { role: 'assistant', parts },
+  ];
+
+  it("reads the builder's question and its answers off the clarification part", () => {
+    const messages = asked([
+      { type: 'text', text: 'Antes de proponerla necesito un dato.' },
+      {
+        type: 'data-jaina-clarification',
+        id: 'run-1:clarification',
+        data: {
+          clarification: {
+            id: 'clar_scaffold_1',
+            question: '¿Qué presupuesto diario le damos a la campaña?',
+            requested_at: '2026-12-01T00:00:00.000Z',
+            source_scope: 'core',
+            source_agent: 'Jaina_scaffold_planner',
+            choices: ['Decide tú lo que falte'],
+          },
+        },
+      },
+    ]);
+    expect(jainaAnswer(messages, 0, { busy: false, isLastTurn: true })?.clarification).toEqual({
+      question: '¿Qué presupuesto diario le damos a la campaña?',
+      options: ['Decide tú lo que falte'],
+    });
+  });
+
+  it("reads a report's follow-ups only when they ask for input", () => {
+    const followUps = ['¿Cuál es el presupuesto total?', '¿Qué creativos usamos?'];
+    const marked = asked([
+      {
+        type: 'data-jaina-report-meta',
+        data: {
+          executive_summary: 'Para armarla me faltan dos datos.',
+          follow_up_questions: followUps,
+          follow_ups_ask_for_input: true,
+        },
+      },
+    ]);
+    expect(jainaAnswer(marked, 0, { busy: false, isLastTurn: true })?.clarification).toEqual({
+      question: null,
+      options: followUps,
+    });
+    const suggestions = asked([
+      {
+        type: 'data-jaina-report-meta',
+        data: { executive_summary: 'Vamos bien.', follow_up_questions: followUps },
+      },
+    ]);
+    expect(
+      jainaAnswer(suggestions, 0, { busy: false, isLastTurn: true })?.clarification,
+    ).toBeUndefined();
+  });
+});
