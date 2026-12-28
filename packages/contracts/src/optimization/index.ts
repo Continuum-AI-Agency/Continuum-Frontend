@@ -9,9 +9,6 @@ export * from './account-platform-metrics';
 export * from './account-strategy';
 // How the Optimizer reads one ad account: mode, result that counts, board modules and why.
 export * from './accountReading';
-export * from './purchaseWords';
-// What the adaptive board writes in the account's language (takeaways, reading notes).
-export * from './boardCopy';
 // The platform-neutral optimizer action (set_status, set_budget, set_bid_target,
 // add_negatives, budget_move) and the applier's preflight refusal.
 export * from './action';
@@ -33,6 +30,8 @@ export * from './audience-proposal-errors';
 // Audience proposals: the daily audience analysis for F2/F3 ad sets, its approval, and
 // what the worker read back from Meta after creating the new ad set.
 export * from './audience-proposals';
+// What the adaptive board writes in the account's language (takeaways, reading notes).
+export * from './boardCopy';
 // Meta currency MAJOR->MINOR scaling, shared by the FE guardrail inputs, the apply
 // ledger/audit keys, and the Graph budget write. Never hardcode *100.
 export * from './currency';
@@ -40,6 +39,8 @@ export * from './custom-conversion';
 export * from './engine-contracts';
 export * from './flash-creatives';
 export * from './flash-pipeline-template';
+// Will a portfolio reach its goal by its end date, at its cost ceiling? Pure, from daily rows.
+export * from './goalForecast';
 export * from './insight-approval';
 export * from './jaina-card';
 // A compiled optimizer card: the pointer to a filed document, not a citation.
@@ -64,6 +65,7 @@ export * from './platform-signals';
 export * from './portfolio-brief';
 // The one normalized cross-platform metrics slice of a portfolio (ratios null, never 0).
 export * from './portfolio-metrics';
+export * from './purchaseWords';
 // The one reporting range: presets, custom windows, and how a spec resolves to dates.
 export * from './range';
 // The title (entity + figure + comparison) and the typed action beside it, for every

@@ -1462,6 +1462,7 @@ export function PortfolioManagePanel({
                     accountId={adAccountId}
                     brandId={brandId}
                     currency={currency ?? null}
+                    costCeiling={toStored('cpa_target', values.cpa_target, formUnit)}
                     dailyTotal={previewTotal}
                     maxChangePctPerCycle={capPct}
                     maxDailyApplyMinor={capMinor}
@@ -1788,9 +1789,12 @@ function ArmAutopilot({
   onArm,
   snapshots,
   unit,
+  costCeiling,
 }: {
   accountId: string;
   brandId: string;
+  /** The most one result may cost. Autopilot is not offered without it. */
+  costCeiling: number | null;
   currency: string | null;
   dailyTotal: number;
   maxChangePctPerCycle: number | null;
@@ -1810,6 +1814,7 @@ function ArmAutopilot({
       maxChangePctPerCycle > 0,
   );
   const canPreview = capsSet && snapshots.length > 0 && dailyTotal > 0;
+  const hasCostCeiling = costCeiling !== null && costCeiling > 0;
   const outcome = cyclePreview.data;
   const forecast =
     outcome?.status === 'ready' && maxDailyApplyMinor != null && maxChangePctPerCycle != null
@@ -1860,12 +1865,17 @@ function ArmAutopilot({
           type="button"
           size="sm"
           className="h-7 text-xs"
-          disabled={outcome?.status !== 'ready'}
+          disabled={outcome?.status !== 'ready' || !hasCostCeiling}
           onClick={onArm}
         >
           {uiText('arm_autopilot_1e4b7df')}
         </Button>
       </div>
+      {hasCostCeiling ? null : (
+        <p className="text-warning text-xs" data-testid="arm-needs-cost">
+          {uiText('goalArmNeedsCost')}
+        </p>
+      )}
       {capsSet && snapshots.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           {uiText('enroll_at_least_one_ad_set_below_there_is_not_baa211c')}
