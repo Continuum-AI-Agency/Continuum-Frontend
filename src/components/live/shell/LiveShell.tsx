@@ -81,6 +81,7 @@ import {
   LIVE_OPEN_EXECUTE_EVENT,
   type OpenExecuteDetail,
   readAudience,
+  subscribeAudience,
   writeAudience,
 } from '../execute/events';
 import type { Audience } from '../execute/model';
@@ -329,6 +330,7 @@ export function LiveShell({
   const [executeUpdatedAt, setExecuteUpdatedAt] = useState<number | null>(null);
   useEffect(() => {
     setExecuteAudienceState(readAudience());
+    return subscribeAudience(setExecuteAudienceState);
   }, []);
   const setExecuteAudience = useCallback((next: Audience) => {
     setExecuteAudienceState(next);
@@ -520,7 +522,6 @@ export function LiveShell({
                       onChatOpenChange={setChatOpen}
                       tab={tab}
                       executeAudience={executeAudience}
-                      onExecuteAudienceChange={setExecuteAudience}
                       executeUpdatedAt={executeUpdatedAt}
                     />
                   }
