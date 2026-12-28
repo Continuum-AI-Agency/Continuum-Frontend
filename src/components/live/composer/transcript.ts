@@ -205,7 +205,11 @@ export function jainaAnswer(
     parts.map(jainaPartText).join('').trim() || parts.map(reportSummaryOf).find(Boolean) || '';
   const facts = jainaTurnFactsOf(parts);
   const said =
-    facts.route || facts.legs.length > 0 || facts.plans.length > 0 || facts.organic.length > 0;
+    facts.route ||
+    facts.legs.length > 0 ||
+    facts.plans.length > 0 ||
+    facts.organic.length > 0 ||
+    facts.progress !== null;
   return {
     text,
     tools: unique(parts.map(jainaPartTool)),

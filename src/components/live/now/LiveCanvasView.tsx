@@ -12,7 +12,7 @@
 // when the reader has personal modules, and a personal module landing never moves the base: the
 // base is solved from its own modules alone.
 
-import { type LiveModule, liveModuleLayerOf } from '@continuum/contracts';
+import { type LiveModule, type LiveTabHeadline, liveModuleLayerOf } from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutGrid } from '@/components/icons';
@@ -25,11 +25,13 @@ import { solveLiveStream, streamCount, streamOrder } from '../layout/solver';
 import { LIVE_TYPE } from '../layout/typeScale';
 import { OriginTally } from '../library/OriginTag';
 import { groupRepeatedModules } from '../library/overload';
+import { useWaitingParts, WaitingLabel, WaitingPartFrames } from '../progress/WaitingParts';
 import { LiveEmpty, LiveShimmer } from '../states/LiveStates';
 import { CanvasLede } from './CanvasLede';
 import { LiveModuleFrame } from './LiveModuleFrame';
 import { lazyPart, type Preloadable, preloadWhenIdle } from './lazyPart';
 import { moduleBodyPartsToLoad } from './moduleBodies';
+import { TabOpening } from './TabOpening';
 
 // A compared pair (F10) is drawn only once someone compares: Compare is a chunk of its own.
 const ComparePairPart = lazyPart('ComparePair', () =>
@@ -57,6 +59,8 @@ type LiveCanvasViewProps = {
   lede?: boolean;
   /** Draw the shared base, then the reader's personal layer under its own label (Now). */
   layered?: boolean;
+  /** A base tab's conclusion (4B): the page opens with it instead of a headline module. */
+  opening?: LiveTabHeadline | null;
 };
 
 type Layers = {
@@ -92,6 +96,7 @@ export function LiveCanvasView({
   scroll = false,
   lede = false,
   layered = false,
+  opening = null,
 }: LiveCanvasViewProps) {
   const t = useTranslations('dashboard');
   const layers = useMemo(
@@ -102,8 +107,10 @@ export function LiveCanvasView({
   const [unfolded, setUnfolded] = useState(false);
   const folding = useMemo(() => (layers ? groupRepeatedModules(layers.personal) : null), [layers]);
   const live = (list: readonly LiveModule[]) => list.some((module) => module.state !== 'removed');
+  // The answer being written (5A): its parts on their way hold their places in the reader's layer.
+  const waiting = useWaitingParts(modules);
   const personal =
-    layers && live(layers.personal) ? (
+    layers && (live(layers.personal) || (waiting?.stands.length ?? 0) > 0) ? (
       <section
         aria-label={t('live_now_layer_personal')}
         className="flex min-w-0 flex-col gap-6"
@@ -114,6 +121,7 @@ export function LiveCanvasView({
           data-testid="live-now-personal-label"
         >
           {t('live_now_layer_personal')}
+          {waiting ? <WaitingLabel left={waiting.left} /> : null}
         </h2>
         <OriginTally
           className="px-3.5"
@@ -122,10 +130,13 @@ export function LiveCanvasView({
           expanded={unfolded}
           onToggle={() => setUnfolded((now) => !now)}
         />
-        <CanvasLayer
-          modules={unfolded || !folding ? layers.personal : folding.visible}
-          order={layers.personalOrder}
-        />
+        {live(layers.personal) ? (
+          <CanvasLayer
+            modules={unfolded || !folding ? layers.personal : folding.visible}
+            order={layers.personalOrder}
+          />
+        ) : null}
+        {waiting ? <WaitingPartFrames parts={waiting.stands} /> : null}
       </section>
     ) : undefined;
 
@@ -138,6 +149,7 @@ export function LiveCanvasView({
       scroll={scroll}
       lede={lede}
       after={personal}
+      opening={opening}
     />
   );
 }
@@ -184,6 +196,7 @@ function CanvasLayer({
   scroll = false,
   lede = false,
   after,
+  opening = null,
 }: Omit<LiveCanvasViewProps, 'layered'> & { after?: ReactNode }) {
   const t = useTranslations('dashboard');
   // A compared copy (F10) is drawn with its original as one pair.
@@ -202,10 +215,13 @@ function CanvasLayer({
   // A paired original keeps the width its pair needs: its content alone would size it smaller.
   const stream = useMemo(
     () =>
-      solveLiveStream(forLayout, order, (module) =>
-        pairing.pairOf(module.id) ? null : contentSizeOf(module),
+      solveLiveStream(
+        forLayout,
+        order,
+        (module) => (pairing.pairOf(module.id) ? null : contentSizeOf(module)),
+        { headline: !opening },
       ),
-    [forLayout, order, pairing],
+    [forLayout, order, pairing, opening],
   );
   // Forms avoid repeats in the order a person reads the canvas: headline, then newest first.
   const readingOrder = useMemo(() => {
@@ -214,7 +230,7 @@ function CanvasLayer({
   }, [laidOut, stream]);
 
   const placed = streamCount(stream);
-  if (placed === 0 && !after) {
+  if (placed === 0 && !after && !opening) {
     return (
       <LiveEmpty
         className={cn('py-16', scroll && 'm-4 md:absolute md:inset-0 md:m-6')}
@@ -235,6 +251,7 @@ function CanvasLayer({
         scroll={scroll}
         lede={lede ? <CanvasLede /> : undefined}
         after={after}
+        opening={opening ? <TabOpening headline={opening} modules={modules} /> : undefined}
         renderModule={(module, { headline }) => {
           const pair = pairing.pairOf(module.id);
           return pair ? (

@@ -45,7 +45,14 @@ function Body({
   const { envelope } = module;
   switch (envelope.status) {
     case 'pending':
-      return <PendingState archetype={module.archetype} envelope={envelope} size={size} />;
+      return (
+        <PendingState
+          archetype={module.archetype}
+          envelope={envelope}
+          moduleType={module.type}
+          size={size}
+        />
+      );
     case 'missing':
       return <MissingState envelope={envelope} module={module} />;
     case 'unavailable':

@@ -116,6 +116,15 @@ export type ChatCopy = {
   /** What the agent is reading while it works, and the one line it folds into. */
   stepsWorking: string;
   stepsDone: (reads: number) => string;
+  /** The two-beat answer (5A): the block under the first conclusion while parts are on their way. */
+  progressLeft: (parts: number) => string;
+  progressBuilt: (ready: number, building: number) => string;
+  progressReady: string;
+  progressSkipped: string;
+  progressFailed: string;
+  progressNote: string;
+  progressDone: (seconds: number) => string;
+  conclusionUpdated: string;
 };
 
 const ES: ChatCopy = {
@@ -230,6 +239,15 @@ const ES: ChatCopy = {
   showDetail: 'Ver detalle',
   stepsWorking: 'Preparando la respuesta',
   stepsDone: (reads) => (reads === 1 ? 'Leyó 1 fuente' : `Leyó ${reads} fuentes`),
+  progressLeft: (parts) => (parts === 1 ? 'Sigo con 1 parte' : `Sigo con ${parts} partes`),
+  progressBuilt: (ready, building) =>
+    `Jaina armó ${ready === 1 ? '1 módulo' : `${ready} módulos`} y está armando ${building === 1 ? '1 más' : `${building} más`}`,
+  progressReady: 'listo',
+  progressSkipped: 'no llegó',
+  progressFailed: 'no se pudo leer',
+  progressNote: 'Te aviso aquí cuando termine. Puedes seguir preguntando.',
+  progressDone: (seconds) => `Listo en ${seconds} s`,
+  conclusionUpdated: 'Actualizada con todas las partes',
 };
 
 const EN: ChatCopy = {
@@ -343,6 +361,15 @@ const EN: ChatCopy = {
   showDetail: 'Show detail',
   stepsWorking: 'Preparing the answer',
   stepsDone: (reads) => (reads === 1 ? 'Read 1 source' : `Read ${reads} sources`),
+  progressLeft: (parts) => (parts === 1 ? 'Still on 1 part' : `Still on ${parts} parts`),
+  progressBuilt: (ready, building) =>
+    `Jaina built ${ready === 1 ? '1 module' : `${ready} modules`} and is building ${building} more`,
+  progressReady: 'ready',
+  progressSkipped: 'did not come',
+  progressFailed: 'could not be read',
+  progressNote: 'I will tell you here when it is done. You can keep asking.',
+  progressDone: (seconds) => `Done in ${seconds} s`,
+  conclusionUpdated: 'Updated with every part',
 };
 
 export function chatCopy(locale: ChatLocale): ChatCopy {

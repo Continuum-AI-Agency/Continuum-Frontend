@@ -105,6 +105,21 @@ describe('live cache folding', () => {
     expect(missingModuleIds(mergeCanvasIntoResponse(held, newer))).toEqual([B]);
   });
 
+  test('a base tab keeps its opening through every fold', () => {
+    const opening = {
+      tab: 'paid' as const,
+      locale: 'es' as const,
+      status: 'missing' as const,
+      text: 'Todavía no hay datos.',
+      kicker: 'Canales pagos',
+      from: [],
+    };
+    const held: LiveNowResponse = { ...response(), headline: opening };
+    expect(mergeModule(held, module(B)).headline).toEqual(opening);
+    expect(mergeModule(held, module(A, { seq: 11 })).headline).toEqual(opening);
+    expect(removeModule(held, A).headline).toEqual(opening);
+  });
+
   test('a local patch pins or removes before the Backend answers', () => {
     expect(patchModuleLocally(response(), A, { pinned: true }).modules[0]?.pinned).toBe(true);
     expect(patchModuleLocally(response(), A, { state: 'removed' }).modules).toEqual([]);
