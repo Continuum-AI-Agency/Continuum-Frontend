@@ -34,10 +34,9 @@
 // violet marks only the module the latest turn placed (a dot before its title and its why chip).
 // The body scrolls inside the cell; when it overflows it is a focusable, named region.
 //
-// Stage 6: under the title, one quiet line each when they apply — Jaina's open suggestion on this
-// module (a violet dot and "Suggested: …", the team's only) and why the canvas filter did not reach
-// it. Both read the cache (the suggestions read is shared by every frame; the filter's skips are
-// what the last apply said), so a fold re-renders neither in the other frames.
+// Stage 6: under the title, one quiet line when it applies — Jaina's open suggestion on this module
+// (a violet dot and "Suggested: …", the team's only). It reads the cache (the suggestions read is
+// shared by every frame), so a fold re-renders it in no other frame.
 
 import {
   type LiveModule,
@@ -74,7 +73,6 @@ import {
 } from '@/components/icons';
 import { readContextOf } from '@/components/live/archetypes/readContext';
 import { askAboutModule } from '@/components/live/ask/selection';
-import { FilterSkipMarker } from '@/components/live/filters/FilterSkipMarker';
 import { FunnelSalesOffer } from '@/components/live/funnel/FunnelToSale';
 import { useKnowledgeHighlight } from '@/components/live/knowledge/highlight';
 import { useRecipe, useRecipeQuestion } from '@/components/live/recipe/api';
@@ -560,8 +558,7 @@ function ModuleFrame({
   renderBody?: (module: LiveModule) => ReactNode;
 }) {
   const t = useTranslations('dashboard');
-  const { brandId, onOpenSession, canvasTurn, canvasLocked, shownCanvasId, offline } =
-    useLiveContext();
+  const { brandId, onOpenSession, canvasTurn, canvasLocked, offline } = useLiveContext();
   const applySuggestion = useApplySuggestion(module);
   const sessionRef = module.sessionRef;
   const recomputed = useKnowledgeHighlight(module.id);
@@ -707,11 +704,6 @@ function ModuleFrame({
         <div className="flex min-w-0 flex-col gap-0.5 px-3.5 pt-1 empty:hidden">
           <ModuleSuggestionMarker brandId={brandId} enabled={!offline} moduleId={module.id} />
           <ScoutModuleWatch module={module} />
-          <FilterSkipMarker
-            brandId={brandId}
-            canvasId={shownCanvasId ?? null}
-            moduleId={module.id}
-          />
         </div>
         {/* A narrow card has no room for the window beside its title: it sits under it. */}
         {!headline && switchesWindow(module) ? (

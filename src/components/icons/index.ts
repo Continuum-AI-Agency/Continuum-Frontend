@@ -117,7 +117,6 @@ export {
   FolderSearch,
   Forward,
   Frame,
-  FunnelX,
   GalleryHorizontal,
   GalleryHorizontalEnd,
   Gauge,

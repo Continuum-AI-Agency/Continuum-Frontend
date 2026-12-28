@@ -17,9 +17,8 @@ import { NowPanel } from '@/components/live/now/NowPanel';
 import { LiveContextProvider } from '@/components/live/shell/LiveContext';
 import { foldModulesIntoCache } from '@/lib/live/api';
 import { liveQueryKeys } from '@/lib/live/cache';
-import { liveFilterQueryKeys } from '@/lib/live/filters';
 import { liveSuggestionsQueryKeys } from '@/lib/live/suggestions';
-import { PERF_BRAND_ID, PERF_CANVAS_ID, perfNow, refreshedModules } from './perfCanvas';
+import { PERF_BRAND_ID, perfNow, refreshedModules } from './perfCanvas';
 import '@/components/live/tokens.generated.css';
 
 type LivePerfHandle = { refreshAll: () => number };
@@ -44,9 +43,6 @@ function seededClient(): QueryClient {
   // Held as never stale: the lede's own reads must not reach for a Backend this page lacks.
   const updatedAt = Date.now() + 365 * 24 * 60 * 60_000;
   client.setQueryData(liveQueryKeys.now(PERF_BRAND_ID), now, { updatedAt });
-  client.setQueryData(liveFilterQueryKeys.state(PERF_BRAND_ID, PERF_CANVAS_ID), lede.filter, {
-    updatedAt,
-  });
   client.setQueryData(liveSuggestionsQueryKeys.list(PERF_BRAND_ID, 'en'), lede.suggestions, {
     updatedAt,
   });

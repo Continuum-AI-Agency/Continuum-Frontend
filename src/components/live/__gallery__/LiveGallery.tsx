@@ -17,7 +17,6 @@ import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { type AbstractIntlMessages, NextIntlClientProvider, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { liveFilterQueryKeys } from '@/lib/live/filters';
 import { liveSuggestionsQueryKeys } from '@/lib/live/suggestions';
 import { cn } from '@/lib/utils';
 import { ArchetypeBody } from '../archetypes/ArchetypeBody';
@@ -121,7 +120,7 @@ function GallerySlot({ item }: { item: GalleryItem }) {
 }
 
 /** A whole canvas, drawn by the real canvas view and frames in a read-only harness, with its lede
- *  (filter line, suggestions) seeded into the cache: the harness is offline, nothing is read. */
+ *  (Jaina's suggestions) seeded into the cache: the harness is offline, nothing is read. */
 /** The canvas as Now draws it; `backdrop` lays the canvas's backdrop (and its sky) behind it. */
 function GalleryCanvas({
   locale,
@@ -135,11 +134,8 @@ function GalleryCanvas({
   const canvasId = galleryCanvasId(locale);
   useState(() => {
     const lede = galleryLede(locale, modules);
-    // Held as never stale: the filter's own read must not reach for a Backend the gallery lacks.
+    // Held as never stale: the lede's own read must not reach for a Backend the gallery lacks.
     const updatedAt = Date.now() + 365 * 24 * 60 * 60_000;
-    client.setQueryData(liveFilterQueryKeys.state(LIVE_HARNESS_BRAND_ID, canvasId), lede.filter, {
-      updatedAt,
-    });
     client.setQueryData(
       liveSuggestionsQueryKeys.list(LIVE_HARNESS_BRAND_ID, locale),
       lede.suggestions,
