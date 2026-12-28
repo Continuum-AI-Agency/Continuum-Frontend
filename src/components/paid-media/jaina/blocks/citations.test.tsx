@@ -5,9 +5,8 @@ import type { ComparisonBlockV2, InsightListBlockV2, NarrativeBlockV2 } from '@/
 
 // Render markdown as plain text so the narrative-body assertions are
 // deterministic (the real SafeMarkdown is lazy via next/dynamic + streamdown).
-mock.module('@/components/ui/SafeMarkdownLazy', () => ({
-  SafeMarkdown: ({ content }: { content: string }) => <span>{content}</span>,
-}));
+// The lazy wrapper renders nothing outside Next; the renderer it wraps draws the marks tested here.
+mock.module('@/components/ui/SafeMarkdownLazy', () => import('@/components/ui/SafeMarkdown'));
 
 let NarrativeBlock: typeof import('./NarrativeBlock')['default'];
 let InsightListBlock: typeof import('./InsightListBlock')['default'];

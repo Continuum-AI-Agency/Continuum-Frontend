@@ -42,13 +42,8 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 // `SafeMarkdownLazy` is a `next/dynamic` wrapper whose only export is `SafeMarkdown`, so this is a
 // COMPLETE replacement, not a partial one — a partial `mock.module` deletes a module's other
 // exports for every later file in the run.
-mock.module('@/components/ui/SafeMarkdownLazy', () => ({
-  SafeMarkdown: ({ content, className }: { content: string; className?: string }) => (
-    <div className={className} data-testid="markdown">
-      {content}
-    </div>
-  ),
-}));
+// The lazy wrapper renders nothing outside Next; the renderer it wraps draws the marks tested here.
+mock.module('@/components/ui/SafeMarkdownLazy', () => import('@/components/ui/SafeMarkdown'));
 
 const { JainaMessageItem } = await import('./JainaMessageItem');
 

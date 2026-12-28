@@ -4,10 +4,7 @@
 // figures in their colour with a pill for their change, and the summary headings ("Lo bueno",
 // "Lo malo", "Qué sigue") as coloured section labels.
 //
-// Marks have to survive markdown anywhere a sentence can be — a list item, a table cell, a lead —
-// so they are not split out around the markdown pass. They are encoded first as inline code
-// carrying a private-use sentinel, which markdown keeps verbatim, and the inline-code override
-// draws them. Code fences and the model's own inline code are left alone.
+// The marks survive markdown as `proseTokens`: sentinel inline code, which the override here draws.
 
 import {
   type ChatSection,
@@ -19,15 +16,10 @@ import {
 import type { ComponentProps, ReactNode } from 'react';
 import type { Streamdown } from 'streamdown';
 import { cn } from '@/lib/utils';
+import { encodeProse, proseToken, readProseToken, textOf } from './proseTokens';
 import { ANSWER_COMPONENTS } from './safeMarkdownAnswer';
 
 type Components = NonNullable<ComponentProps<typeof Streamdown>['components']>;
-
-// Private-use code points: no answer types them, and markdown keeps them verbatim.
-const OPEN = '\uE000';
-const SEP = '\uE001';
-
-const token = (...parts: string[]) => `\`${OPEN}${parts.join(SEP)}\``;
 
 /** The marks in one run of prose (no code in it) as sentinel inline code; windows as plain text. */
 function encodeRun(run: string): string {
@@ -35,35 +27,13 @@ function encodeRun(run: string): string {
     .map((segment) => {
       if (segment.kind !== 'mark') return segment.value;
       if (segment.tone === 'window') return segment.value;
-      return token(segment.tone, segment.value.replace(/`/g, "'"), segment.change ?? '');
+      return proseToken(segment.tone, segment.value, segment.change ?? '');
     })
     .join('');
 }
 
-const FENCE = /^\s*(```|~~~)/;
-const INLINE_CODE = /(`+)[\s\S]*?\1/g;
-
 /** The answer with its marks encoded; code fences and inline code untouched. */
-export function encodeChatMarkdown(markdown: string): string {
-  let fenced = false;
-  return markdown
-    .split('\n')
-    .map((line) => {
-      if (FENCE.test(line)) {
-        fenced = !fenced;
-        return line;
-      }
-      if (fenced) return line;
-      let out = '';
-      let last = 0;
-      for (const match of line.matchAll(INLINE_CODE)) {
-        out += encodeRun(line.slice(last, match.index)) + match[0];
-        last = match.index + match[0].length;
-      }
-      return out + encodeRun(line.slice(last));
-    })
-    .join('\n');
-}
+export const encodeChatMarkdown = (markdown: string): string => encodeProse(markdown, encodeRun);
 
 type FigureTone = Exclude<ProseMarkTone, 'window'>;
 
@@ -113,12 +83,6 @@ function ChatFigure({ parts }: { parts: string[] }) {
   );
 }
 
-const textOf = (children: ReactNode): string => {
-  if (typeof children === 'string' || typeof children === 'number') return String(children);
-  if (Array.isArray(children)) return children.map(textOf).join('');
-  return '';
-};
-
 /** A name in backticks reads bold; a sentinel is a figure. */
 function ChatInlineCode({
   children,
@@ -127,8 +91,8 @@ function ChatInlineCode({
   className?: string;
   node?: unknown;
 }) {
-  const text = textOf(children);
-  if (text.startsWith(OPEN)) return <ChatFigure parts={text.slice(OPEN.length).split(SEP)} />;
+  const mark = readProseToken(textOf(children));
+  if (mark) return <ChatFigure parts={mark} />;
   return (
     <span className="font-semibold text-foreground" data-chat-name="">
       {children}

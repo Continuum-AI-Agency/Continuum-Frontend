@@ -17,6 +17,7 @@ import { z } from 'zod';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
 import {
   Select,
   SelectContent,
@@ -384,7 +385,7 @@ function Reports({ brandId, watchmanId, act }: PanelProps) {
                   {uiText('release_e020e3c')}
                 </Button>
               </summary>
-              <pre className="mt-2 whitespace-pre-wrap text-sm">{r.body_md}</pre>
+              <SafeMarkdown content={r.body_md} className="mt-2 text-sm" mode="static" />
             </details>
           ))
         )}

@@ -15,12 +15,8 @@ mock.module('@/components/ui/ToastProvider', () => ({
   useToast: () => ({ show: mock() }),
 }));
 
-mock.module('@/components/ui/SafeMarkdownLazy', () => ({
-  // Keeps `className`: the ink the answer is set in is the thing under test below.
-  SafeMarkdown: ({ content, className }: { content: string; className?: string }) => (
-    <p className={className}>{content}</p>
-  ),
-}));
+// The lazy wrapper renders nothing outside Next; the renderer it wraps draws the marks tested here.
+mock.module('@/components/ui/SafeMarkdownLazy', () => import('@/components/ui/SafeMarkdown'));
 
 mock.module('@/components/ai-elements/suggestion', () => ({
   Suggestions: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -275,6 +271,13 @@ describe('JainaReportV2 module controls', () => {
   });
 });
 
+/** The root the renderer sets the prose's type on, from a sentence inside it. */
+const proseRoot = (sentence: string | RegExp): HTMLElement => {
+  const root = screen.getByText(sentence).parentElement;
+  if (!root) throw new Error('the sentence has no prose root');
+  return root;
+};
+
 describe('JainaReportV2 — the answer reads as the answer', () => {
   it('sets the executive summary in reading ink, not the unjudged muted ink', () => {
     // It used to render `text-sm leading-relaxed text-muted-foreground`. Streamdown sets no
@@ -282,7 +285,7 @@ describe('JainaReportV2 — the answer reads as the answer', () => {
     // whole answer — and by `reading.ts`'s law muted ink means "nobody judged this", applied
     // to the one paragraph somebody did.
     render(<JainaReportV2 report={report} isStreaming={false} />);
-    const summary = screen.getByText('Account performance summary');
+    const summary = proseRoot('Account performance summary');
     expect(summary.className).toContain('text-foreground');
     // The lead sentence: the answer step (17px) at semibold, so it outweighs every module
     // under it without shouting at 20px.
@@ -310,10 +313,10 @@ describe('JainaReportV2 — the answer reads as the answer', () => {
     expect(body?.textContent).toBe(
       'It spent 12.5% less than last week. Next step: move budget to it.',
     );
-    const leadText = screen.getByText('Campaign A leads on cost per lead.');
+    const leadText = proseRoot('Campaign A leads on cost per lead.');
     expect(leadText.className).toContain('text-[17px]');
     expect(leadText.className).toContain('font-semibold');
-    const bodyText = screen.getByText(/It spent 12\.5% less/u);
+    const bodyText = proseRoot(/It spent 12\.5% less/u);
     expect(bodyText.className).toContain('text-md');
     expect(bodyText.className).toContain('text-foreground');
     expect(bodyText.className).not.toContain('font-semibold');

@@ -1,0 +1,3 @@
+{
+  "serve": { "command": "bun serve.ts {port}" }
+}

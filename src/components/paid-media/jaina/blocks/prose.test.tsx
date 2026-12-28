@@ -2,17 +2,9 @@ import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import { cleanup } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 
-// The real SafeMarkdown is lazy (next/dynamic + Streamdown). What is under test here is what
-// this module places BETWEEN the markdown runs, so each run renders as its own text node —
-// trimmed, because markdown trims a block's edges and that is what ate the spaces beside a mark.
-mock.module('@/components/ui/SafeMarkdownLazy', () => ({
-  SafeMarkdown: ({ content, className }: { content: string; className?: string }) =>
-    content.trim() ? (
-      <span className={className} data-testid="md">
-        {content.trim()}
-      </span>
-    ) : null,
-}));
+// `SafeMarkdownLazy` renders nothing outside Next. What is under test is what the reader sees, so the
+// lazy wrapper points at the real renderer it wraps.
+mock.module('@/components/ui/SafeMarkdownLazy', () => import('@/components/ui/SafeMarkdown'));
 
 let InlineProse: typeof import('./prose')['InlineProse'];
 let JainaProse: typeof import('./prose')['JainaProse'];
@@ -38,7 +30,7 @@ describe('JainaProse', () => {
     // The literal markup never reaches the reader.
     expect(container.textContent).not.toContain('[risk:');
     expect(container.textContent).toContain(
-      'Spend on **ITESO** fell to 0.49 ROAS in the last 30 days.',
+      'Spend on ITESO fell to 0.49 ROAS in the last 30 days.',
     );
   });
 
@@ -71,29 +63,36 @@ describe('JainaProse', () => {
     expect(window?.className).not.toContain('font-semibold');
   });
 
-  it('is one untouched markdown pass when there is nothing to place in a sentence', () => {
+  it('is one markdown pass, however many marks the prose carries', () => {
     const { container } = render(
-      <JainaProse content={'Plain **prose**.\n\nSecond paragraph.'} className="ink" />,
+      <JainaProse
+        content={
+          'First [risk: 0.9 ROAS] and [watch: 1.7% CTR].\n\n- One [positive: 24%]\n- Two\n\nLast paragraph.'
+        }
+        className="ink"
+      />,
     );
-    const runs = container.querySelectorAll('[data-testid="md"]');
-    expect(runs).toHaveLength(1);
-    expect(runs[0].textContent).toBe('Plain **prose**.\n\nSecond paragraph.');
-    expect(runs[0].className).toContain('ink');
-    expect(container.querySelector('[data-prose="marked"]')).toBeNull();
+    expect(container.children).toHaveLength(1);
+    expect(container.children[0].className).toContain('ink');
+    // A list whose item carries a mark is still one list, and paragraphs are still paragraphs.
+    expect(container.querySelectorAll('ul')).toHaveLength(1);
+    expect(container.querySelectorAll('li')).toHaveLength(2);
+    expect(container.querySelector('li [data-prose-mark="positive"]')?.textContent).toBe('24%');
+    expect(container.querySelectorAll('p')).toHaveLength(2);
   });
 
-  it('keeps the paragraph break as a structural break when a paragraph carries a mark', () => {
+  it('draws a mark inside a bold run and a table cell', () => {
     const { container } = render(
-      <JainaProse content={'First [risk: 0.9 ROAS].\n\nSecond paragraph.'} className="ink" />,
+      <JainaProse
+        content={
+          '**Cursos bajó a [risk: 0.9 ROAS]**\n\n| Ad | Cost |\n|---|---|\n| A | [risk: $168 | +18%] |'
+        }
+      />,
     );
-    const marked = container.querySelector('[data-prose="marked"]');
-    expect(marked?.className).toContain('ink');
-    expect(marked?.children).toHaveLength(2);
-    // Streamdown's root is a block div: both it and its `p` must flow inline for the mark
-    // to sit inside the sentence rather than after it.
-    expect(marked?.children[0].className).toContain('[&>div]:inline');
-    expect(marked?.children[0].className).toContain('[&_p]:inline');
-    expect(marked?.children[1].textContent).toBe('Second paragraph.');
+    expect(
+      container.querySelector('[data-streamdown="strong"] [data-prose-mark="risk"]')?.textContent,
+    ).toBe('0.9 ROAS');
+    expect(container.querySelector('td [data-prose-mark="risk"]')?.textContent).toBe('$168 (+18%)');
   });
 
   it('places a citation chip and a mark in the same sentence', () => {
@@ -101,7 +100,7 @@ describe('JainaProse', () => {
       <JainaProse content="Spend rose [watch: 24%] [cite:c1] this week." citations={[citation]} />,
     );
     expect(container.querySelector('[data-prose-mark="watch"]')?.textContent).toBe('24%');
-    expect(container.textContent).toContain('1');
+    expect(container.querySelector('button')?.textContent).toBe('1');
     expect(container.textContent).not.toContain('[cite:');
   });
 
@@ -112,7 +111,7 @@ describe('JainaProse', () => {
       <JainaProse content="Un costo de [risk: 1386.70 MXN por conversión] en **Cursos** durante [window: this_year] por baja conversión." />,
     );
     expect(container.textContent).toBe(
-      'Un costo de 1386.70 MXN por conversión en **Cursos** durante este año por baja conversión.',
+      'Un costo de 1386.70 MXN por conversión en Cursos durante este año por baja conversión.',
     );
   });
 

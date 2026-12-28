@@ -28,3 +28,22 @@ colour, which is a no-op against a static single-weight file.
 Latin subset only. Pulled from the fontsource CDN rather than the Google Fonts CSS endpoint
 because that endpoint returns UA-dependent per-unicode-range URLs with rotating hashes — not a
 reproducible pin.
+
+# Continuum Smart
+
+`ContinuumSmart.woff2` is not a caption face. It draws the tokens inside an agent's answer: a hex
+code's colour, a shortcut's keys, a `[trend: …]` as bars (`src/components/ui/smartText.tsx` decides
+what is a token, `.smart-text` in `globals.css` sets it). Regular weight, Latin only.
+
+It is a mix of Geist Hex, Geist Charts and Geist Shortcuts by Blake Cyze, on Geist Sans:
+https://github.com/blakecyze/smart-fonts at `e411a337237bb3b5b87166998970bffef927ca0d` (v2.0.0).
+Licence: SIL OFL 1.1. Copyright 2024 The Geist Project Authors
+(https://github.com/vercel/geist-font), copyright 2026 Blake Cyze.
+
+Rebuild it from that commit, with `fonttools==4.69.1` and `brotli==1.2.1`:
+
+```sh
+python source/build.py --mix hex charts shortcuts --sans --name "Continuum Smart"
+```
+
+The bars' colours are palette entries 4107 and 4108; a rebuild with other fonts in the mix moves them.
