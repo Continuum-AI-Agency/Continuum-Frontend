@@ -1296,11 +1296,16 @@ export const LIVE_PERFORMANCE_CORE_CATALOG: readonly LiveCatalogEntry[] = [
     product: 'performance',
     archetype: 'table',
     title: { es: 'Ritmo de presupuesto', en: 'Budget pacing' },
-    question: { es: '¿Cada campaña gasta a su ritmo?', en: 'Is each campaign spending on pace?' },
+    question: {
+      es: '¿El gasto va según el plan? Sin plan, ¿cuánto se gastará al cierre del mes?',
+      en: 'Is spend on plan? Without one, what will the month close at?',
+    },
     size: 'L',
     kind: 'read',
     source: BUDGET_PACING,
-    params: ['adAccountId'],
+    // Scope (the account, or one campaign) and period (the plan's own, a day, week, month,
+    // quarter, or since/until): owner decision 2026-12-25, Backend pacingPlan.ts.
+    params: ['adAccountId', 'campaignId', 'period', 'since', 'until'],
     requires: PLUS_META,
   },
   {
