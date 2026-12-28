@@ -30,6 +30,7 @@ import type { JainaUIDataTypes, JainaUIMessageMetadata } from '../streaming/jain
 import { conversationDataScopeV1Schema } from './conversation-data-scope';
 import { crossAgentProvenanceSchema } from './cross-agent';
 import { jainaOperatorActionSchema, jainaPlanActionSchema } from './jaina-chat';
+import type { JainaProgressPart } from './jaina-progress';
 
 export const JAINA_TURN_STREAM_PATH = '/api/jaina/chat/stream';
 export const JAINA_THREADS_PATH = '/api/jaina/chat/threads';
@@ -284,12 +285,13 @@ export const JAINA_ORGANIC_CARD_FRAME_TYPES = [
   'context.media_resolution',
 ] as const;
 
-/** Jaina's parts plus the facade's four. */
+/** Jaina's parts plus the facade's five. */
 export type JainaTurnDataTypes = JainaUIDataTypes & {
   'jaina-route': JainaRoutePart;
   'jaina-leg': JainaLegPart;
   'jaina-plan-required': JainaPlanRequiredPart;
   'jaina-organic': JainaOrganicFramePart;
+  'jaina-progress': JainaProgressPart;
 };
 
 export const JAINA_TURN_DATA_PART = {
@@ -297,6 +299,7 @@ export const JAINA_TURN_DATA_PART = {
   leg: 'data-jaina-leg',
   planRequired: 'data-jaina-plan-required',
   organic: 'data-jaina-organic',
+  progress: 'data-jaina-progress',
 } as const;
 
 export type JainaTurnMessageMetadata = JainaUIMessageMetadata;

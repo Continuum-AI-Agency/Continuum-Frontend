@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { stepLabel, turnSteps } from './steps';
+import { stepDoing, stepLabel, turnSteps } from './steps';
 
 describe('stepLabel', () => {
   it('reads Jaina and Organic tool names by their words', () => {
@@ -12,6 +12,16 @@ describe('stepLabel', () => {
     expect(stepLabel('show_module', 'es')).toBe('Armó los módulos');
     expect(stepLabel('generatePosts', 'es')).toBe('Preparó publicaciones');
     expect(stepLabel('something_odd', 'es')).toBe('Leyó datos');
+  });
+});
+
+describe('stepDoing', () => {
+  it('says a running tool as what it is doing now', () => {
+    expect(stepDoing('get_top_google_campaigns', 'es')).toBe('Leyendo campañas de Google');
+    expect(stepDoing('manage_canvas', 'es')).toBe('Ordenando el lienzo');
+    expect(stepDoing('show_module', 'es')).toBe('Armando los módulos');
+    expect(stepDoing('generatePosts', 'es')).toBe('Preparando publicaciones');
+    expect(stepDoing('getTikTokOrganicAnalytics', 'en')).toBe('Reading metrics from TikTok');
   });
 });
 

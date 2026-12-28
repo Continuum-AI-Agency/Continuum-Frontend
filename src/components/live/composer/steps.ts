@@ -104,6 +104,27 @@ export function stepLabel(tool: string, locale: ChatLocale): string {
   return `${locale === 'es' ? 'Leyó' : 'Read'} ${what}${where}`;
 }
 
+/** The verb of a finished step, as the step still running ("Leyó" → "Leyendo"). */
+const DOING: Record<string, string> = {
+  Leyó: 'Leyendo',
+  Armó: 'Armando',
+  Ordenó: 'Ordenando',
+  Preparó: 'Preparando',
+  Read: 'Reading',
+  Built: 'Building',
+  Arranged: 'Arranging',
+  Prepared: 'Preparing',
+};
+
+/** One tool as what it is doing right now ("Leyendo campañas de Google"). */
+export function stepDoing(tool: string, locale: ChatLocale): string {
+  const done = stepLabel(tool, locale);
+  const space = done.indexOf(' ');
+  const verb = space < 0 ? done : done.slice(0, space);
+  const doing = DOING[verb];
+  return doing ? `${doing}${done.slice(verb.length)}` : done;
+}
+
 export type TurnStep = { label: string; done: boolean };
 
 /** The turn's tools as steps, one per distinct line, a line still running while any of its tools is. */

@@ -44,6 +44,7 @@ export * from './sessions';
 export * from './share';
 export * from './suggest';
 export * from './suggestions';
+export * from './tabHeadline';
 export * from './tokens';
 export * from './trends';
 export * from './turnUndo';

@@ -222,7 +222,11 @@ export function jainaAnswer(
     reportMeta: lastDataOf(parts, JAINA_UI_DATA_PART.reportMeta),
   });
   const said =
-    facts.route || facts.legs.length > 0 || facts.plans.length > 0 || facts.organic.length > 0;
+    facts.route ||
+    facts.legs.length > 0 ||
+    facts.plans.length > 0 ||
+    facts.organic.length > 0 ||
+    facts.progress !== null;
   return {
     text,
     tools: unique(parts.map(jainaPartTool)),

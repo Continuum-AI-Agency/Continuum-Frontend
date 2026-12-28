@@ -130,6 +130,8 @@ type LiveGridProps = {
   lede?: ReactNode;
   /** Drawn after the last band, in the same scroller (Now's personal layer). */
   after?: ReactNode;
+  /** What the page opens with in the headline's place: a base tab's conclusion (4B). */
+  opening?: ReactNode;
 };
 
 type Motion = ReturnType<typeof useCanvasMotion>;
@@ -289,6 +291,7 @@ export function LiveGrid({
   renderModule,
   lede,
   after,
+  opening,
 }: LiveGridProps) {
   const t = useTranslations('dashboard');
   const motionOf = useCanvasMotion();
@@ -330,7 +333,12 @@ export function LiveGrid({
       data-testid="live-grid"
       ref={root}
     >
-      {headline ? (
+      {opening ? (
+        <div className="min-w-0" data-testid="live-zone-opening">
+          {opening}
+          {lede ? <div className="mt-4 min-w-0 px-3.5">{lede}</div> : null}
+        </div>
+      ) : headline ? (
         <section aria-label={t('live_title')} data-testid="live-zone-headline">
           <Cell
             className="min-w-0 [container-type:inline-size] [container-name:piece]"

@@ -9,6 +9,8 @@
 //   ?kind=chat  the chat answers, Jaina's and the Organic agent's (chat.ts) — only there: the
 //   canvas draws the sections near the viewport, so anything added to the default page moves
 //   which ones its screenshot holds
+//   ?kind=opening  each base tab opening with its conclusion, proof and decision (opening.ts)
+//   ?kind=wait&frame=0..3  the two-beat wait, one frame: chat and canvas side by side (opening.ts)
 
 import { type LiveSize, splitChatAnswer } from '@continuum/contracts';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
@@ -20,9 +22,17 @@ import { liveSuggestionsQueryKeys } from '@/lib/live/suggestions';
 import { ArchetypeBody } from '../archetypes/ArchetypeBody';
 import { LIVE_ARCHETYPES, preloadArchetypes } from '../archetypes/registry';
 import { ChatAnswer, preloadChatActions } from '../composer/ChatAnswer';
+import {
+  ConclusionUpdated,
+  ProgressBuilt,
+  progressShows,
+  TurnProgress,
+  withConclusion,
+} from '../composer/TurnProgress';
 import { formById, shapeOfModule, VisualCard } from '../forms';
 import { LiveCanvasView } from '../now/LiveCanvasView';
 import { LiveModuleFrame } from '../now/LiveModuleFrame';
+import { setActiveTurnProgress } from '../progress/store';
 import {
   createHarnessQueryClient,
   LIVE_HARNESS_BRAND_ID,
@@ -32,6 +42,7 @@ import { GALLERY_CANVAS_TURN, galleryCanvas, galleryCanvasId, galleryLede } from
 import { galleryChatAnswers } from './chat';
 import type { GalleryLocale } from './fixtures';
 import { type GalleryItem, galleryItems } from './items';
+import { GALLERY_OPENING_TABS, galleryOpening, galleryWait } from './opening';
 import '../tokens.generated.css';
 
 /** Canvas cells: S/M sit in the rail (4 of 12 columns), L/XL in the focus zone. */
@@ -175,18 +186,112 @@ function GalleryChat({ locale }: { locale: GalleryLocale }) {
   );
 }
 
+/** A base tab as it opens (4B): its conclusion, proof and decision over the tab's own modules. */
+function GalleryOpenings({ locale }: { locale: GalleryLocale }) {
+  return (
+    <>
+      {GALLERY_OPENING_TABS.map((tab) => (
+        <GalleryOpening key={tab} locale={locale} tab={tab} />
+      ))}
+    </>
+  );
+}
+
+function GalleryOpening({
+  locale,
+  tab,
+}: {
+  locale: GalleryLocale;
+  tab: (typeof GALLERY_OPENING_TABS)[number];
+}) {
+  const { modules, opening } = useMemo(() => galleryOpening(locale, tab), [locale, tab]);
+  const client = useQueryClient();
+  return (
+    <figure
+      className="flex w-full max-w-[1280px] min-w-0 flex-col gap-1.5"
+      data-gallery-item={`${locale}.opening.${tab}`}
+    >
+      <figcaption className="font-mono text-[11px] text-muted-foreground">
+        opening · {tab} · {locale}
+      </figcaption>
+      <LiveFrameHarness client={client}>
+        <LiveCanvasView modules={modules} opening={opening} order={modules.map((m) => m.id)} />
+      </LiveFrameHarness>
+    </figure>
+  );
+}
+
+/** One frame of the two-beat wait (5A): the chat's turn beside the canvas's layer for it. */
+function GalleryWait({ locale, frame }: { locale: GalleryLocale; frame: number }) {
+  const { question, frames, modules } = useMemo(() => galleryWait(locale), [locale]);
+  const shown = frames[Math.min(Math.max(frame, 0), frames.length - 1)];
+  const client = useQueryClient();
+  useEffect(() => {
+    setActiveTurnProgress(shown?.streaming ? shown.progress : null);
+    return () => setActiveTurnProgress(null);
+  }, [shown]);
+  if (!shown) return null;
+  const onCanvas = modules.filter((module) => shown.landed.includes(module.type));
+  const { text, updated } = withConclusion(shown.text, shown.progress);
+  const { body, ...lines } = splitChatAnswer(text);
+  return (
+    <figure
+      className="flex w-full max-w-[1320px] min-w-0 flex-col gap-1.5"
+      data-gallery-item={`${locale}.wait.${frame}`}
+    >
+      <figcaption className="font-mono text-[11px] text-muted-foreground">
+        wait · frame {frame} · {(shown.progress.atMs / 1000).toFixed(1)} s · {locale}
+      </figcaption>
+      <div className="flex min-w-0 flex-col-reverse items-start gap-4 lg:flex-row">
+        <div className="min-w-0 flex-1">
+          <LiveFrameHarness client={client}>
+            <LiveCanvasView
+              layered
+              modules={onCanvas}
+              order={onCanvas.map((module) => module.id)}
+            />
+          </LiveFrameHarness>
+        </div>
+        <div
+          className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5"
+          style={{ width: 400, maxWidth: 'calc(100vw - 32px)' }}
+        >
+          <p className="self-end rounded-xl rounded-br-sm bg-muted px-3 py-2 text-sm">{question}</p>
+          <ProgressBuilt progress={shown.progress} />
+          <ChatAnswer
+            {...lines}
+            brandId={LIVE_HARNESS_BRAND_ID}
+            mode={shown.streaming ? 'streaming' : undefined}
+            onAsk={() => undefined}
+            text={body}
+            turnKey={`gallery-wait-${locale}-${frame}`}
+          />
+          {updated ? <ConclusionUpdated /> : null}
+          {progressShows(shown.progress) ? (
+            <TurnProgress progress={shown.progress} working={shown.streaming} />
+          ) : null}
+        </div>
+      </div>
+    </figure>
+  );
+}
+
 function LocaleSection({
   locale,
   messages,
   filter,
   canvas,
   chat,
+  opening = false,
+  wait = null,
 }: {
   locale: GalleryLocale;
   messages: AbstractIntlMessages;
   filter: (item: GalleryItem) => boolean;
   canvas: boolean;
   chat: boolean;
+  opening?: boolean;
+  wait?: number | null;
 }) {
   const { items, uncoveredForms } = useMemo(() => galleryItems(locale), [locale]);
   const shown = items.filter(filter);
@@ -217,6 +322,8 @@ function LocaleSection({
             <GalleryChat locale={locale} />
           </div>
         ) : null}
+        {opening ? <GalleryOpenings locale={locale} /> : null}
+        {wait !== null ? <GalleryWait frame={wait} locale={locale} /> : null}
       </section>
     </NextIntlClientProvider>
   );
@@ -251,6 +358,8 @@ export function LiveGallery({
   const only = params.get('only');
   const canvas = (!kind || kind === 'canvas') && !state && (!only || 'canvas'.includes(only));
   const chat = kind === 'chat';
+  const opening = kind === 'opening';
+  const wait = kind === 'wait' ? Number(params.get('frame') ?? 0) : null;
   const filter = (item: GalleryItem) =>
     (!kind || item.kind === kind) &&
     (!state || item.state === state) &&
@@ -270,6 +379,8 @@ export function LiveGallery({
               canvas={canvas}
               chat={chat}
               filter={filter}
+              opening={opening}
+              wait={wait}
               key={locale}
               locale={locale}
               messages={messages[locale]}

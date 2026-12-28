@@ -93,6 +93,7 @@ function withoutUnconfirmed(response: LiveNowResponse): LiveNowResponse {
   if (unconfirmed.size === 0) return response;
   if (!response.modules.some((module: LiveModule) => unconfirmed.has(module.id))) return response;
   return {
+    ...response,
     canvas: {
       ...response.canvas,
       moduleIds: response.canvas.moduleIds.filter((id) => !unconfirmed.has(id)),

@@ -233,6 +233,15 @@ describe('solveLiveStream', () => {
     const xl = moduleOf({ size: 'XL' });
     expect(solveLiveStream([brief, xl]).headline).toBe(xl.id);
   });
+
+  test('a page that opens with a base tab conclusion lifts no module to head it', () => {
+    const brief = moduleOf({ archetype: 'narrative', size: 'L' });
+    const later = moduleOf({ size: 'M' });
+    const stream = solveLiveStream([later, brief], [], undefined, { headline: false });
+    expect(stream.headline).toBeNull();
+    const placed = stream.sections.flatMap((section) => section.placements.map((cell) => cell.id));
+    expect(placed.sort()).toEqual([brief.id, later.id].sort());
+  });
 });
 
 describe('packSection', () => {

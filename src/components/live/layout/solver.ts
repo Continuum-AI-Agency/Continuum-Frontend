@@ -424,9 +424,12 @@ export function solveLiveStream(
   modules: readonly LiveModule[],
   order: readonly string[] = [],
   contentOf: LiveContentOf = contentSizeOf,
+  /** `headline: false`: the page opens with something else (a base tab's conclusion, 4B), so no
+   *  module is lifted out of its section to head it. */
+  options: { headline?: boolean } = {},
 ): LiveStream {
   const visible = modules.filter((module) => module.state !== 'removed');
-  const headline = pickHeadline(visible, order);
+  const headline = options.headline === false ? null : pickHeadline(visible, order);
   const rest = visible.filter((module) => module !== headline).sort(moduleComparator(order));
   const latestTurn = latestTurnOf(rest);
   const kpis = rest.filter((module) => LIVE_KPI_ARCHETYPES.has(module.archetype));
