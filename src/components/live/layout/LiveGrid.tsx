@@ -21,6 +21,10 @@
 // After the last band, `after` draws inside the same scroller: Now's personal layer (the reader's
 // own questions, below the shared base). It is its own stream, so it never moves the base.
 //
+// Under the "Estrellas" backdrop (owner pick 2B, 2026-12-28) every module, section title and the
+// lede carry a halo of the canvas colour (LIVE_SKY_HALO), and the grid draws the real
+// constellations in its empty bands (LiveSky), with room at its foot for one more.
+//
 // Motion (../motion): on first paint modules enter staggered in reading order (up to the stagger
 // cap and only on screen: the rest are drawn at rest); a module that changes place glides; one that
 // arrives later as the latest answer enters with a brief violet glow. Each cell is keyed by module id, so a module that only gets new data keeps its node and
@@ -40,8 +44,10 @@ import {
 } from 'react';
 import { liveCatalogWindows } from '@/lib/live/catalogIndex';
 import { cn } from '@/lib/utils';
+import { LiveSky, LiveSkyHost, useLiveSky } from '../backdrop/LiveSky';
 import { type LiveEntrance, useCanvasMotion, useCellEntrance } from '../motion/canvasMotion';
 import { LIVE_EASE, LIVE_GLOW } from '../motion/tokens';
+import { LIVE_SKY_HALO, LIVE_SKY_TEXT_HALO } from '../shell/frame';
 import '../tokens.generated.css';
 import {
   isSeeded,
@@ -219,7 +225,9 @@ function Section({
         className={cn(named ? cn(LIVE_TYPE.section, 'truncate px-3.5') : 'sr-only')}
         data-testid="live-canvas-section-label"
       >
-        {title}
+        <span className={LIVE_SKY_TEXT_HALO} data-live-sky-avoid="">
+          {title}
+        </span>
       </h2>
       <div
         className={cn(
@@ -249,6 +257,7 @@ function Section({
               <Cell
                 className={cn(
                   'relative min-w-0',
+                  LIVE_SKY_HALO,
                   placement.flow
                     ? cn(FLOW_PIECE, STACKED_CAP[kpis ? 'kpi' : 'short'])
                     : cn(PIECE, STACKED_HEIGHT[kpis ? 'kpi' : tall ? 'tall' : 'short']),
@@ -297,6 +306,7 @@ export function LiveGrid({
   const readingIndex = useMemo(() => new Map(order.map((id, index) => [id, index])), [order]);
   motionOf.settle(order);
   const root = useRef<HTMLDivElement>(null);
+  const sky = useLiveSky();
   const latest = (module: LiveModule) =>
     stream.latestTurn !== null && !isSeeded(module) && module.turn === stream.latestTurn;
 
@@ -323,17 +333,20 @@ export function LiveGrid({
   return (
     <div
       className={cn(
-        '@container/live-canvas flex min-w-0 flex-col gap-12 overflow-x-hidden',
+        '@container/live-canvas relative flex min-w-0 flex-col gap-12 overflow-x-hidden',
         scroll && 'px-4 pt-5 pb-16 md:h-full md:overflow-y-auto md:overscroll-contain md:px-8',
+        // Room at the foot for a constellation.
+        sky && 'pb-36',
       )}
       data-scroll={scroll ? 'true' : 'false'}
       data-testid="live-grid"
       ref={root}
     >
+      {sky ? <LiveSky root={root} /> : null}
       {headline ? (
         <section aria-label={t('live_title')} data-testid="live-zone-headline">
           <Cell
-            className="min-w-0 [container-type:inline-size] [container-name:piece]"
+            className={cn('min-w-0 [container-type:inline-size] [container-name:piece]', LIVE_SKY_HALO)}
             data-module-id={headline.id}
             data-section="headline"
             data-testid="live-cell"
@@ -341,10 +354,16 @@ export function LiveGrid({
           >
             {renderModule(headline, { headline: true })}
           </Cell>
-          {lede ? <div className="mt-4 min-w-0 px-3.5">{lede}</div> : null}
+          {lede ? (
+            <div className={cn('mt-4 min-w-0 px-3.5', LIVE_SKY_HALO)} data-live-sky-avoid="">
+              {lede}
+            </div>
+          ) : null}
         </section>
       ) : lede ? (
-        <div className="min-w-0">{lede}</div>
+        <div className={cn('min-w-0', LIVE_SKY_HALO)} data-live-sky-avoid="">
+          {lede}
+        </div>
       ) : null}
       {bands.map((band) => (
         <div
@@ -365,7 +384,8 @@ export function LiveGrid({
           ))}
         </div>
       ))}
-      {after}
+      {/* One canvas, one sky: a grid drawn inside `after` draws none of its own. */}
+      {after ? <LiveSkyHost backdrop={null}>{after}</LiveSkyHost> : null}
     </div>
   );
 }
