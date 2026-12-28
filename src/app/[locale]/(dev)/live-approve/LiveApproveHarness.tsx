@@ -36,7 +36,6 @@ const WORDS = {
     title: 'Subir el presupuesto de prospección a $500 por día',
     summary: 'Un paso, en la campaña de prospección.',
     stepTitle: 'Subir el presupuesto diario',
-    field: 'Presupuesto diario',
     impact: '+12 resultados por semana',
   },
   en: {
@@ -45,7 +44,6 @@ const WORDS = {
     title: 'Raise the prospecting budget to $500 a day',
     summary: 'One step, on the prospecting campaign.',
     stepTitle: 'Raise the daily budget',
-    field: 'Daily budget',
     impact: '+12 results a week',
   },
 } as const;
@@ -64,8 +62,9 @@ function planOf(language: 'es' | 'en'): Execution {
         changeClass: 'reversible',
         undo: { available: true, reason: null },
         diff: {
-          target: { platform: 'meta', level: 'campaign', id: 'c-1', name: 'DEMO_PROSPECTING' },
-          rows: [{ field: 'daily_budget', label: words.field, before: 400, after: 500 }],
+          // As the Backend sends it: Meta's own field and minor units, with the account currency.
+          target: { platform: 'meta', level: 'campaign', id: 'c-1', name: 'DEMO_PROSPECTING', currency: 'USD' },
+          rows: [{ field: 'daily_budget', label: 'daily_budget', before: 40000, after: 50000 }],
         },
       }),
     ],
@@ -93,7 +92,7 @@ function appliedOf(plan: Execution): Execution {
             at: at(),
             method: 'platform_read',
             matched: true,
-            rows: [{ field: 'daily_budget', label: field, expected: 500, actual: 500 }],
+            rows: [{ field: 'daily_budget', label: field, expected: 50000, actual: 50000 }],
           },
         },
         finishedAt: at(),

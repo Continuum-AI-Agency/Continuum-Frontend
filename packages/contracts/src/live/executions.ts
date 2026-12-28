@@ -30,6 +30,8 @@
 
 import { z } from 'zod';
 import { billedCreditsForBaseCost } from '../billing/usage';
+import { metaCurrencyOffset } from '../optimization/currency';
+import { formatMoney } from '../optimization/money';
 import { liveLocalizedSchema } from './catalog';
 import { liveSessionRefSchema } from './module';
 
@@ -193,6 +195,12 @@ export const executionTargetSchema = z.object({
   name: z.string().min(1),
   /** A Live module the step writes into, when it does (a locked module is never touched). */
   moduleId: uuid.optional(),
+  /**
+   * The ad account's currency (ISO 4217), read from the platform when the plan is built: a row's
+   * money stays in the platform's own minor units (the read-back compares them) and is said in
+   * this currency (executionDiffRowWords). Null or absent: not known, the figure goes bare.
+   */
+  currency: z.string().min(3).max(3).nullable().optional(),
 });
 export type ExecutionTarget = z.infer<typeof executionTargetSchema>;
 
@@ -831,6 +839,136 @@ export function executionCardLabel(
 /** The card's language: the brand's, Spanish when the plan predates it (brandLocale.ts). */
 export const executionLanguageOf = (execution: Pick<Execution, 'language'>): 'es' | 'en' =>
   execution.language ?? 'es';
+
+// ── A diff row as a person reads it ─────────────────────────────────────────────────────────────
+// The row keeps what the platform holds (Meta's budgets in its minor units, as strings; Google
+// Ads' micros; Meta's status enum), because the read-back and the stale check compare exactly
+// that. The card, the Execute sheet, Claude's card and Jaina's digest say it in the brand's
+// language: "Presupuesto diario: $1,00 USD → $1,20 USD", "Estado: Activa → Pausada". Money is
+// spelled by the money rule (optimization/money.ts, M1) and scaled by Meta's own offset table
+// (optimization/currency.ts: JPY, CLP, COP… have no sub-unit), never by a fixed /100.
+
+/** Meta fields in the account's minor units. */
+const META_MONEY_FIELDS: ReadonlySet<string> = new Set([
+  'daily_budget',
+  'lifetime_budget',
+  'bid_amount',
+  'spend_cap',
+]);
+/** Google Ads fields in micros (a millionth of the currency unit, whatever the currency). */
+const GOOGLE_MICROS_FIELDS: ReadonlySet<string> = new Set([
+  'amount_micros',
+  'daily_budget_micros',
+  'cpc_bid_micros',
+]);
+
+/** Whether a row's field is money on some platform: the Backend reads the account's currency
+ *  for the plan only when one is. */
+export const isExecutionMoneyField = (field: string): boolean =>
+  META_MONEY_FIELDS.has(field) || GOOGLE_MICROS_FIELDS.has(field);
+
+const FIELD_WORDS: Readonly<Record<string, { es: string; en: string }>> = {
+  daily_budget: { es: 'Presupuesto diario', en: 'Daily budget' },
+  amount_micros: { es: 'Presupuesto diario', en: 'Daily budget' },
+  daily_budget_micros: { es: 'Presupuesto diario', en: 'Daily budget' },
+  lifetime_budget: { es: 'Presupuesto total', en: 'Lifetime budget' },
+  spend_cap: { es: 'Límite de gasto', en: 'Spend cap' },
+  bid_amount: { es: 'Puja', en: 'Bid' },
+  cpc_bid_micros: { es: 'Puja por clic', en: 'Bid per click' },
+  bid_strategy: { es: 'Estrategia de puja', en: 'Bid strategy' },
+  status: { es: 'Estado', en: 'Status' },
+  name: { es: 'Nombre', en: 'Name' },
+  start_time: { es: 'Inicio', en: 'Start' },
+  end_time: { es: 'Fin', en: 'End' },
+  targeting: { es: 'Segmentación', en: 'Targeting' },
+  placements: { es: 'Ubicaciones', en: 'Placements' },
+  owner: { es: 'Responsable', en: 'Owner' },
+};
+
+/** Spanish agrees with the object: la campaña (feminine); el conjunto, el anuncio, el grupo. */
+const STATUS_WORDS: Readonly<Record<string, { es: readonly [string, string]; en: string }>> = {
+  ACTIVE: { es: ['Activa', 'Activo'], en: 'Active' },
+  ENABLED: { es: ['Activa', 'Activo'], en: 'Active' },
+  PAUSED: { es: ['Pausada', 'Pausado'], en: 'Paused' },
+  ARCHIVED: { es: ['Archivada', 'Archivado'], en: 'Archived' },
+  DELETED: { es: ['Eliminada', 'Eliminado'], en: 'Deleted' },
+  REMOVED: { es: ['Eliminada', 'Eliminado'], en: 'Removed' },
+};
+const FEMININE_LEVELS: ReadonlySet<string> = new Set(['campaign', 'task']);
+
+/** How an amount is spelled once it is in major units: the money rule, digits per locale. */
+export type ExecutionMoneyWords = (major: number, currency: string | null) => string;
+
+const numberOf = (value: ExecutionDiffRow['before']): number | null => {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string' || value.trim() === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+/** A money field's value in major units, or null when the field is not money on this platform. */
+function majorOf(
+  field: string,
+  value: ExecutionDiffRow['before'],
+  target: ExecutionTarget | null,
+): number | null {
+  const platform = target?.platform ?? '';
+  const amount = numberOf(value);
+  if (amount === null) return null;
+  if (GOOGLE_MICROS_FIELDS.has(field) && platform.startsWith('google')) return amount / 1_000_000;
+  if (META_MONEY_FIELDS.has(field) && (platform === 'meta' || platform === 'meta_ads'))
+    return amount / metaCurrencyOffset(target?.currency ?? null);
+  return null;
+}
+
+function valueWords(
+  row: ExecutionDiffRow,
+  value: ExecutionDiffRow['before'],
+  target: ExecutionTarget | null,
+  language: 'es' | 'en',
+  money: ExecutionMoneyWords,
+): string {
+  if (value === null) return '—';
+  const major = majorOf(row.field, value, target);
+  if (major !== null) return money(major, target?.currency ?? null);
+  if (row.field === 'status' && typeof value === 'string') {
+    const words = STATUS_WORDS[value.toUpperCase()];
+    if (words)
+      return language === 'en'
+        ? words.en
+        : words.es[FEMININE_LEVELS.has(target?.level ?? '') ? 0 : 1];
+  }
+  if (typeof value === 'boolean') return value ? '✓' : '✗';
+  return String(value);
+}
+
+/**
+ * A diff row in the brand's language: its field's name and both values as a person reads them.
+ * `money` spells an amount already in major units; the Frontend passes its screen formatter
+ * (locale digits), the Backend the sentence one (formatMoney), which follow the same rule.
+ */
+export function executionDiffRowWords(
+  row: ExecutionDiffRow,
+  target: ExecutionTarget | null,
+  language: 'es' | 'en',
+  money: ExecutionMoneyWords = formatMoney,
+): { label: string; before: string; after: string } {
+  return {
+    label: FIELD_WORDS[row.field]?.[language] ?? row.label,
+    before: valueWords(row, row.before, target, language, money),
+    after: valueWords(row, row.after, target, language, money),
+  };
+}
+
+/** One row as one line, for a digest an agent reads: "Presupuesto diario: $1.00 USD → $1.20 USD". */
+export function executionDiffRowLine(
+  row: ExecutionDiffRow,
+  target: ExecutionTarget | null,
+  language: 'es' | 'en',
+): string {
+  const words = executionDiffRowWords(row, target, language);
+  return `${words.label}: ${words.before} → ${words.after}`;
+}
 
 /** Whether the plan holds a red check (approval then needs an exception note). */
 export function executionHasRed(execution: Pick<Execution, 'checks'>): boolean {

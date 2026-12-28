@@ -31,8 +31,9 @@ const budgetStep = (init: Partial<ExecutionStep> = {}) =>
     title: 'Subir el presupuesto diario',
     changeClass: 'reversible',
     diff: {
-      target: { platform: 'meta', level: 'campaign', id: 'c-1', name: 'DEMO_PROSP' },
-      rows: [{ field: 'daily_budget', label: 'Presupuesto diario', before: 400, after: 500 }],
+      target: { platform: 'meta', level: 'campaign', id: 'c-1', name: 'DEMO_PROSP', currency: 'USD' },
+      // Meta's own minor units, as its read answers them: the card says the money.
+      rows: [{ field: 'daily_budget', label: 'daily_budget', before: '40000', after: 50000 }],
     },
     ...init,
   });
@@ -47,7 +48,7 @@ const verified = {
   at: AT,
   method: 'platform_read' as const,
   matched: true,
-  rows: [{ field: 'daily_budget', label: 'Presupuesto diario', expected: 500, actual: 500 }],
+  rows: [{ field: 'daily_budget', label: 'daily_budget', expected: 50000, actual: 50000 }],
 };
 const appliedOf = (e: Execution, init: Partial<ExecutionStep> = {}): Execution => ({
   ...e,
@@ -167,6 +168,36 @@ describe('the chat part', () => {
 });
 
 describe('Por aprobar', () => {
+  it('says money and states as the person reads them, in the brand language', () => {
+    const rows = (language: 'es' | 'en', currency: string, before: string, after: number) =>
+      execution({
+        title: 'Presupuesto',
+        language,
+        steps: [
+          budgetStep({
+            diff: {
+              target: { platform: 'meta', level: 'adset', id: 'a-1', name: 'DEMO', currency },
+              rows: [
+                { field: 'daily_budget', label: 'daily_budget', before, after },
+                { field: 'status', label: 'status', before: 'PAUSED', after: 'ACTIVE' },
+              ],
+            },
+          }),
+        ],
+      });
+    const texts = () =>
+      screen.getAllByTestId('execution-plan-diff-row').map((row) => row.textContent);
+    render(<Card frame={frameOf(rows('es', 'USD', '100', 120))} />);
+    expect(texts()).toEqual(['Presupuesto diario$1,00 USD→$1,20 USD', 'EstadoPausado→Activo']);
+    cleanup();
+    render(<Card frame={frameOf(rows('en', 'USD', '100', 120))} />);
+    expect(texts()).toEqual(['Daily budget$1.00 USD→$1.20 USD', 'StatusPaused→Active']);
+    cleanup();
+    // A zero-decimal currency: Meta's minor unit IS the peso, nothing is divided by 100.
+    render(<Card frame={frameOf(rows('es', 'COP', '150000', 200000))} />);
+    expect(texts()[0]).toBe('Presupuesto diario$150.000 COP→$200.000 COP');
+  });
+
   it('draws nothing for a part that does not read as a plan', () => {
     render(<Card frame={{ partId: 'broken' } as unknown as LiveExecutionPlanFrame} />);
     expect(screen.queryByTestId('execution-plan-card')).toBeNull();
@@ -176,9 +207,9 @@ describe('Por aprobar', () => {
     render(<Card />);
     const card = screen.getByTestId('execution-plan-card');
     expect(stateText()).toBe('Por aprobar');
-    expect(card.textContent).toContain('Presupuesto diario');
-    expect(card.textContent).toContain('400');
-    expect(card.textContent).toContain('500');
+    expect(screen.getByTestId('execution-plan-diff-row').textContent).toBe(
+      'Presupuesto diario$400 USD→$500 USD',
+    );
     expect(screen.getByTestId('execution-plan-credits').textContent).toBe(
       'Cuesta 5 créditos · te quedan 1200',
     );

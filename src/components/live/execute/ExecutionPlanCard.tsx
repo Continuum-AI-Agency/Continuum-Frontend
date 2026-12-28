@@ -36,6 +36,7 @@ import { useLiveContext } from '../shell/LiveContext';
 import { useExecution } from './api';
 import { cardCopyFor, cardDateOf, cardTimeOf } from './cardCopy';
 import { executeCopyFor } from './copy';
+import { diffRowWords } from './format';
 import { InternalChip, OriginChip, useExecuteRunner } from './parts';
 import { exButton, exStatus, type StatusTone } from './styles';
 
@@ -55,9 +56,6 @@ const STATE_TONE: Record<ExecutionCardState, StatusTone> = {
 };
 
 const PLATFORM_NAME = { meta: 'Meta', google: 'Google' } as const;
-
-const scalar = (value: string | number | boolean | null) =>
-  value === null ? '—' : typeof value === 'boolean' ? (value ? '✓' : '✗') : String(value);
 
 const isPlatformStep = (step: ExecutionStep) => step.kind === 'platform_change';
 const firstTask = (execution: Execution) =>
@@ -240,16 +238,23 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
             className="grid gap-[2px] rounded-[8px] bg-[var(--live-chrome-side)] px-[9px] py-[6px]"
           >
             <span className="font-medium">{step.title}</span>
-            {step.diff.rows.slice(0, MAX_ROWS).map((row) => (
-              <span key={row.field} className="flex flex-wrap gap-[5px] text-[11.5px] tabular-nums">
-                <span className="text-[var(--live-chrome-ink-muted)]">{row.label}</span>
-                <span className="line-through decoration-[var(--live-chrome-ink-faint)]">
-                  {scalar(row.before)}
+            {step.diff.rows.slice(0, MAX_ROWS).map((row) => {
+              const said = diffRowWords(row, step.diff.target, language);
+              return (
+                <span
+                  key={row.field}
+                  className="flex flex-wrap gap-[5px] text-[11.5px] tabular-nums"
+                  data-testid="execution-plan-diff-row"
+                >
+                  <span className="text-[var(--live-chrome-ink-muted)]">{said.label}</span>
+                  <span className="line-through decoration-[var(--live-chrome-ink-faint)]">
+                    {said.before}
+                  </span>
+                  <span aria-hidden="true">→</span>
+                  <b className="font-semibold">{said.after}</b>
                 </span>
-                <span aria-hidden="true">→</span>
-                <b className="font-semibold">{scalar(row.after)}</b>
-              </span>
-            ))}
+              );
+            })}
           </li>
         ))}
         {execution.steps.length > MAX_STEPS ? (

@@ -1,6 +1,12 @@
 // Ejecutar's dates, figures and metric names, in the mockup's short forms: "mié 17", "1 dic",
 // "mié 17 · 10:00", "$468", "−10 %". Read in the viewer's own time zone.
 
+import {
+  type ExecutionDiffRow,
+  type ExecutionTarget,
+  executionDiffRowWords,
+} from '@continuum/contracts';
+import { formatCurrency } from '@/lib/money/display';
 import type { ExecuteLocale } from './copy';
 
 const intlLocale = (locale: ExecuteLocale) => (locale === 'es' ? 'es-AR' : 'en-US');
@@ -113,4 +119,20 @@ export function weekRange(from: Date, to: Date, locale: ExecuteLocale): string {
   return sameMonth
     ? `${month(from)} ${from.getUTCDate()} to ${to.getUTCDate()}`
     : `${month(from)} ${from.getUTCDate()} to ${month(to)} ${to.getUTCDate()}`;
+}
+
+/**
+ * A plan's diff row as the person reads it: "Presupuesto diario · $1,00 USD → $1,20 USD",
+ * "Estado · Activa → Pausada". The words and the platform's scale are the contracts'
+ * (executionDiffRowWords: Meta's own currency offsets, Google's micros); the money is spelled by
+ * the screens' money rule (src/lib/money/display.ts), digits in the given language.
+ */
+export function diffRowWords(
+  row: ExecutionDiffRow,
+  target: ExecutionTarget | null,
+  language: ExecuteLocale,
+): { label: string; before: string; after: string } {
+  return executionDiffRowWords(row, target, language, (major, currency) =>
+    formatCurrency(major, currency, language),
+  );
 }
