@@ -319,6 +319,39 @@ describe('the creative tab opening', () => {
     });
   });
 
+  it('names ads of one naming convention by what sets them apart; the change keeps the full name', () => {
+    const grid = moduleOf(
+      'creative-scale-pause',
+      ready({
+        items: [
+          item('b1', 'BOFU|Oferta|Mes1|A1-PRECIO|Video', 'scale', 300, 9_000, 30),
+          item('b2', 'BOFU|Oferta|Mes1|C4-FOTO|Imagen', 'scale', 100, 1_000, 10),
+          item('b3', 'BOFU|Oferta|Mes1|B2-TEXTO|Imagen', 'pause', 500, 2_000, 4),
+        ],
+      }),
+    );
+    const out = liveTabHeadline({ tab: 'creative', modules: [grid], locale: 'es' });
+    expect(out.text).toBe(
+      'A1-PRECIO|Video trae más clases de prueba (30), pero C4-FOTO|Imagen tiene el costo por clase de prueba más bajo ($100 MXN).',
+    );
+    expect(out.decision?.title).toBe('Pausar B2-TEXTO|Imagen');
+    expect(out.decision?.changes[0]?.target.name).toBe('BOFU|Oferta|Mes1|B2-TEXTO|Imagen');
+    expect(out.decision?.ask).toContain('BOFU|Oferta|Mes1|B2-TEXTO|Imagen');
+
+    // Names that share no leading segment stay whole.
+    const mixed = moduleOf(
+      'creative-scale-pause',
+      ready({
+        items: [
+          item('c1', 'TOFU|Video|A', 'scale', 50, 500, 10),
+          item('c2', 'BOFU|Video|B', 'scale', 60, 600, 10),
+        ],
+      }),
+    );
+    const whole = liveTabHeadline({ tab: 'creative', modules: [mixed], locale: 'es' });
+    expect(whole.text).toContain('TOFU|Video|A');
+  });
+
   it('says plainly when no creative has measured results', () => {
     const grid = moduleOf('creative-scale-pause', ready({ items: [] }));
     const out = liveTabHeadline({ tab: 'creative', modules: [grid], locale: 'en' });

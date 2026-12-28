@@ -693,6 +693,21 @@ function creativeOf(item: MediaGridData['items'][number]): Creative {
   };
 }
 
+/**
+ * Ads named by a convention ("BOFU|Offer|Month|A1-PRICE|Video") share their first segments; the
+ * sentence names each by what sets it apart. Names that share nothing are kept whole.
+ */
+function sayableNames(names: readonly string[]): (name: string) => string {
+  const parts = names.map((name) => name.split('|').map((part) => part.trim()));
+  if (parts.length < 2 || parts.some((p) => p.length < 3)) return (name) => name;
+  const shortest = Math.min(...parts.map((p) => p.length));
+  let common = 0;
+  while (common < shortest - 1 && parts.every((p) => p[common] === parts[0]?.[common])) common += 1;
+  if (common === 0) return (name) => name;
+  const short = new Map(names.map((name, i) => [name, (parts[i] ?? []).slice(common).join('|')]));
+  return (name) => short.get(name) ?? name;
+}
+
 function creativeDraft(modules: readonly LiveModule[], locale: LiveLocale): Draft {
   const copy = COPY[locale];
   const read = readOf<MediaGridData>(modules, 'creative-scale-pause');
@@ -707,7 +722,9 @@ function creativeDraft(modules: readonly LiveModule[], locale: LiveLocale): Draf
   // spender's result, so "more" and "cheaper" always speak of the same thing.
   const anchor = [...priced].sort((a, b) => (valueOf(b.spend) ?? 0) - (valueOf(a.spend) ?? 0))[0];
   const measured = priced.filter((item) => item.results?.label === anchor?.results?.label);
-  const name = (item: Creative) => item.entity?.name ?? item.caption ?? item.id;
+  const fullName = (item: Creative) => item.entity?.name ?? item.caption ?? item.id;
+  const sayable = sayableNames(items.map(fullName));
+  const name = (item: Creative) => sayable(fullName(item));
   const byResults = [...measured].sort(
     (a, b) => (valueOf(b.results) ?? 0) - (valueOf(a.results) ?? 0),
   );
@@ -766,14 +783,14 @@ function creativeDraft(modules: readonly LiveModule[], locale: LiveLocale): Draf
             platform: pause.entity.platform ?? 'meta',
             level: pause.entity.level,
             id: pause.entity.id,
-            name: name(pause),
+            name: fullName(pause),
           },
           rows: [
             { field: 'status', label: copy.statusRow, before: copy.active, after: copy.paused },
           ],
         },
       ],
-      ask: copy.pauseAsk(name(pause)),
+      ask: copy.pauseAsk(fullName(pause)),
     };
   }
   return draft;
