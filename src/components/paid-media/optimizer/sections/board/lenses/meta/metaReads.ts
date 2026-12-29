@@ -6,7 +6,7 @@
 // four views share one query key per scope, so the board pays for each read once. The ads of a
 // zoomed campaign are the same edge's top_ads scoped to that campaign; fetchPaidRanking takes
 // no campaign, so that one call is spelled here. The portfolios' rosters reuse the detail's
-// own query (enrolledAdsetsQuery), so they are cache hits after the Overview.
+// own query (enrolledAdsetsQuery): a cache hit for a portfolio already opened, a read otherwise.
 //
 // Nothing is posted until the brand's account list says the account is a Meta one
 // (useMetaReadAccount): a Google customer id is never read as Meta.

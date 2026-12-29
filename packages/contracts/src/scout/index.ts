@@ -1,5 +1,5 @@
-// Scout (the background agent formerly called Watchman) inside Continuum Live — two reads on top
-// of the paid watch rules and alerts (live/watchman-paid.ts). Nothing here changes how Scout runs,
+// Scout (the background agent, called Watchman until 2026-12-28) inside Continuum Live — two reads on top
+// of the paid watch rules and alerts (live/scout-paid.ts). Nothing here changes how Scout runs,
 // schedules or decides: the overnight read only READS its alerts, and a module watch is an
 // ordinary paid rule created through the same service path the overlay uses.
 //
@@ -9,7 +9,7 @@
 //   GET  /api/live/scout/watches?brandId=             → ScoutWatchesResponse
 //   POST /api/live/scout/watches  ScoutWatchCreateRequest → ScoutWatchResponse
 //        "Avisame si esto cambia": a paid rule tied to the Live module it was made from. Removing
-//        one is the paid rule's own DELETE (LIVE_HTTP_PATHS.watchmanRule).
+//        one is the paid rule's own DELETE (LIVE_HTTP_PATHS.scoutRule).
 
 import { z } from 'zod';
 import {
@@ -18,7 +18,7 @@ import {
   paidWatchRuleSchema,
   paidWatchScopeSchema,
   paidWatchWindowSchema,
-} from '../live/watchman-paid';
+} from '../live/scout-paid';
 
 export const SCOUT_HTTP_PATHS = {
   overnight: '/api/live/scout/overnight',

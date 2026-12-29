@@ -4,7 +4,7 @@
 // PortfolioCard is one brand on the agency's portfolio: health, a few real figures, what is
 // waiting. HandoffPlan hands a brand to another person as five canvases. SpokenRule is a rule a
 // person says out loud ("si el CPL pasa de 20 en Prospecting, avísame y baja 10%"), structured as
-// conditions and actions, drawn as a diagram, then turned into Watchman paid rules
+// conditions and actions, drawn as a diagram, then turned into Scout paid rules
 // (spokenRuleToWatchInputs) — nothing is armed until a person confirms it through the inbox.
 // SpokenRule and its parse request are what a model fills: flat, union-free (Gemini-safe).
 
@@ -18,7 +18,7 @@ import {
   paidWatchMetricSchema,
   paidWatchOpSchema,
   paidWatchWindowSchema,
-} from './watchman-paid';
+} from './scout-paid';
 
 // --- F41 portfolio -----------------------------------------------------------------------------
 
@@ -33,7 +33,7 @@ export const portfolioCardSchema = z.object({
   healthReason: z.string().optional(),
   /** At most four real figures (spend, results, cost per result against the goal…). */
   figures: z.array(liveFigureSchema).max(4),
-  /** Watchman alerts fired in the last 7 days. */
+  /** Scout alerts fired in the last 7 days. */
   alerts: z.number().int().nonnegative(),
   /** Inbox actions waiting for a decision. */
   pendingActions: z.number().int().nonnegative(),
@@ -114,7 +114,7 @@ export const spokenRuleConditionSchema = z.object({
 });
 export type SpokenRuleCondition = z.infer<typeof spokenRuleConditionSchema>;
 
-/** What happens when the conditions hold. Watchman's own actions arm a rule; `pause` and
+/** What happens when the conditions hold. Scout's own actions arm a rule; `pause` and
  *  `budget_change` become an inbox proposal each time (never a direct write). */
 export const spokenRuleActionKindSchema = z.enum([
   'notify',
@@ -156,7 +156,7 @@ export type SpokenRuleParseRequest = z.infer<typeof spokenRuleParseRequestSchema
 
 export const spokenRuleParseResponseSchema = z.object({
   rule: spokenRuleSchema,
-  /** The Watchman inputs confirming would arm (see spokenRuleToWatchInputs). */
+  /** The Scout inputs confirming would arm (see spokenRuleToWatchInputs). */
   watchInputs: z.array(
     z.object({
       metric: paidWatchMetricSchema,
@@ -178,13 +178,13 @@ const WATCH_ACTION: Partial<Record<SpokenRuleActionKind, PaidWatchRuleInput['act
   recommend: 'recommend',
   run_cycle: 'run_cycle',
   report: 'report',
-  // A write is never armed: it is proposed through the inbox, so Watchman recommends it.
+  // A write is never armed: it is proposed through the inbox, so Scout recommends it.
   pause: 'recommend',
   budget_change: 'recommend',
 };
 
 /**
- * One Watchman paid rule per condition × action. Watchman rules are single-condition, so an `all`
+ * One Scout paid rule per condition × action. Scout rules are single-condition, so an `all`
  * rule with several conditions cannot be armed as-is: it returns no inputs and the caller says so.
  */
 export function spokenRuleToWatchInputs(rule: SpokenRule): PaidWatchRuleInput[] {

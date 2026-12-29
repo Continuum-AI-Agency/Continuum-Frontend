@@ -4,7 +4,7 @@
 // The children are the mark (a row of the marks list, a tick on the chart); touching it opens the
 // mark's detail and where it came from. The mark itself carries only its date, label and source;
 // the detail is read when the popover opens, from the row the mark's ref names (an Optimizer
-// change, an inbox receipt, a Watchman alert, a stored event, a country date). A mark with no ref
+// change, an inbox receipt, a Scout alert, a stored event, a country date). A mark with no ref
 // still opens: it says its date and its source, and that it carries nothing more.
 
 import type { LiveEventMark } from '@continuum/contracts';

@@ -1,4 +1,4 @@
-// Live money (V2, lane M) — the scenario's apply bar and the draggable Watchman threshold, drawn
+// Live money (V2, lane M) — the scenario's apply bar and the draggable Scout threshold, drawn
 // the way a person sees them: charts drawn (the forms' own SVG), sliders moved, the handle dragged and keyed.
 // Payloads are the SYNTHETIC shape fixtures (generic names, no brand, no real figure); the Backend
 // routes are replaced by a recording stand-in for '@/lib/api/http'.
@@ -163,7 +163,7 @@ describe('threshold geometry', () => {
     expect(money.snapThreshold(-3, 1)).toBe(1);
   });
 
-  it('offers a handle only for Watchman thresholds on a chart that starts at zero', () => {
+  it('offers a handle only for Scout thresholds on a chart that starts at zero', () => {
     const data = ArchetypeDataSchemas.timeseries.parse(TIMESERIES_WITH_MARKS);
     expect(money.draggableThresholds(data).map((t) => t.ruleId)).toEqual(['rule-demo']);
     const negative = {
@@ -202,7 +202,7 @@ describe('ThresholdTimeseries', () => {
     expect(geometry?.plotBottom).toBeGreaterThan(geometry?.lines[0]?.y ?? Infinity);
   });
 
-  it('keys the line up to 25, confirms it in Watchman and leaves the line in the chat', async () => {
+  it('keys the line up to 25, confirms it in Scout and leaves the line in the chat', async () => {
     const notes: unknown[] = [];
     const listen = (event: Event) => notes.push((event as CustomEvent).detail);
     window.addEventListener(LIVE_RECIPE_CHAT_EVENT, listen);
@@ -293,7 +293,7 @@ describe('ThresholdTimeseries', () => {
     );
   });
 
-  it('draws a plain timeseries when no threshold comes from Watchman', () => {
+  it('draws a plain timeseries when no threshold comes from Scout', () => {
     const plain = {
       ...data,
       eventMarks: {

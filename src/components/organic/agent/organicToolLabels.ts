@@ -76,7 +76,9 @@ const TOOL_MESSAGE_KEYS = {
   getPostJob: 'tool_getPostJob',
   listPostJobs: 'tool_listPostJobs',
   generateTrends: 'tool_generateTrends',
-  watchman_tasks: 'tool_watchman_tasks',
+  scout_tasks: 'tool_scout_tasks',
+  // The same tool under the name the deployed Backend still sends.
+  watchman_tasks: 'tool_scout_tasks',
   toolUnavailable: 'tool_toolUnavailable',
   cancelPendingPlan: 'tool_cancelPendingPlan',
   capture_url: 'tool_capture_url',

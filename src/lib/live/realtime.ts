@@ -40,13 +40,13 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { callsQueryKeys } from '@/components/live/calls/api';
 import { eventsQueryKeys } from '@/components/live/events/api';
-import { WATCHMAN_REALTIME_TABLES, watchmanQueryKeys } from '@/components/live/watchman/api';
+import { SCOUT_REALTIME_TABLES, scoutRulesQueryKeys } from '@/components/live/scout/rules/api';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { type PostgresChangeMeta, subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { foldCanvasIntoCache, foldModulesIntoCache } from './api';
 import { isCanvasQueryKey, liveQueryKeys, missingModuleIds, removeModule } from './cache';
-import { setLiveRealtimeJoined } from './realtimeJoined';
 import { createServedModuleReads, type ServeLiveModules } from './realtime.served';
+import { setLiveRealtimeJoined } from './realtimeJoined';
 
 /** `served`: the module was asked of the Backend's serve step; it lands when that read answers. */
 export type LiveRowOutcome = 'folded' | 'refetch' | 'ignored' | 'served';
@@ -255,9 +255,9 @@ export function applyLiveRow(
     return 'refetch';
   }
 
-  // Watchman's paid rules, alerts and pins ride the same topic: re-read what the overlay shows.
-  if (WATCHMAN_REALTIME_TABLES.some((watched) => watched === table)) {
-    void queryClient.invalidateQueries({ queryKey: watchmanQueryKeys.all(brandId) });
+  // Scout's paid rules, alerts and pins ride the same topic: re-read what the overlay shows.
+  if (SCOUT_REALTIME_TABLES.some((watched) => watched === table)) {
+    void queryClient.invalidateQueries({ queryKey: scoutRulesQueryKeys.all(brandId) });
     return 'refetch';
   }
   return 'ignored';

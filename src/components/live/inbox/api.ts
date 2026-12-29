@@ -4,7 +4,7 @@
 //
 // Every call goes through src/lib/api/http.ts (bearer attached there) and parses the answer against
 // the contracts schema. The list and the counter read the store only; ./sync.ts asks the Backend to
-// re-read every source (Optimizer, Watchman, organic drafts, executable previews) when the pending
+// re-read every source (Optimizer, Scout, organic drafts, executable previews) when the pending
 // view opens. Changes broadcast on the
 // brand's `live:<brandId>` topic with `record._table = 'live_actions'`, which invalidates both.
 
