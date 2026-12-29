@@ -3,7 +3,7 @@
 // what is on screen. No React here, so the render tests and the bench drive it directly.
 
 import type { ExecutableFormData, LiveExecFieldValue, LiveModule } from '@continuum/contracts';
-import { executableFormDataSchema } from '@continuum/contracts';
+import { executableFormDataSchema, formatLiveMoney } from '@continuum/contracts';
 import type { ExecutableCopy } from './copy';
 
 export type FormValues = Record<string, string | null>;
@@ -28,7 +28,10 @@ export const isTargetField = (field: LiveExecFieldValue) =>
 const blank = (value: string | null | undefined) =>
   value === null || value === undefined || value.trim() === '';
 
-/** The value as the person reads it: the option label for a choice, on/off for a toggle. */
+/**
+ * The value as the person reads it: the option label for a choice, on/off for a toggle, money by
+ * Live's money rule («$5,000 MXN», contracts formatLiveMoney), a percent with no space («10%»).
+ */
 export function displayValue(
   field: LiveExecFieldValue,
   value: string | null,
@@ -39,7 +42,12 @@ export function displayValue(
   const option = field.options?.find((o) => o.value === value);
   if (option) return option.label;
   if (field.kind === 'percent') return `${value}%`;
-  if (field.kind === 'currency' && field.currency) return `${value} ${field.currency}`;
+  if (field.kind === 'currency' && field.currency) {
+    const amount = Number((value as string).replace(/,/g, ''));
+    return Number.isFinite(amount)
+      ? formatLiveMoney(amount, field.currency, copy.locale)
+      : `${value} ${field.currency}`;
+  }
   return value as string;
 }
 
