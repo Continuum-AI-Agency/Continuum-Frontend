@@ -15,7 +15,6 @@
   "m_ccc5b0edaa": "Continuar con Google",
   "m_ce962e4b91": "Te damos la bienvenida a Continuum",
   "m_00d20da7a3": "Ingresa tu correo y contraseña para iniciar sesión.",
-  "m_0943a0f1bf": "Ingresa tu correo y te enviaremos un enlace de acceso seguro.",
   "m_c94d3175a6": "Correo electrónico",
   "m_8cdbba4325": "Ingresa tu correo",
   "m_8be3c943b1": "Contraseña",
@@ -23,9 +22,6 @@
   "m_0351c1e78f": "Enviando enlace...",
   "m_ada2e9e96f": "Iniciar sesión",
   "m_99d6c7111f": "Enviar enlace de acceso",
-  "m_6c537a0439": "acceso con enlace",
-  "m_b04e3410b5": "acceso con contraseña",
-  "m_ef46e9b63c": "O continúa con",
   "m_c1f3b71fdf": "Conectando",
   "m_fda4fac51c": "Al continuar, aceptas nuestros",
   "m_0c8a9a95e2": "Términos del servicio",
@@ -56,5 +52,10 @@
   "legalAgreement": "Al continuar, aceptas nuestros <terms>Términos del servicio</terms> y nuestra <privacy>Política de privacidad</privacy>.",
   "emailSendFailed": "No pudimos enviar el correo de inicio de sesión. Continúa con Google o inténtalo de nuevo más tarde.",
   "signOutEverywhereRefused": "Esta sesión proviene de un enlace de suplantación, así que no puede cerrar la sesión de la cuenta en otros dispositivos. Cerrar sesión solo afecta a este navegador.",
-  "linkOtherBrowser": "Tu enlace de inicio de sesión se abrió en otro navegador. Vuelve a iniciar sesión aquí."
+  "linkOtherBrowser": "Tu enlace de inicio de sesión se abrió en otro navegador. Vuelve a iniciar sesión aquí.",
+  "horizonLine": "El próximo ciclo empieza con lo que acaba de pasar.",
+  "signInIntro": "Usa Google o recibe un enlace de acceso por correo.",
+  "orDivider": "o",
+  "usePassword": "Usar contraseña",
+  "useEmailLink": "Recibir un enlace por correo"
 }

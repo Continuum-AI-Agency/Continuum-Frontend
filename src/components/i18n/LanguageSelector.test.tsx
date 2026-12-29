@@ -101,3 +101,16 @@ describe('lightweight language selector', () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 });
+
+it('offers the same choice as a one-line menu', async () => {
+  render(
+    <NextIntlClientProvider locale="en" timeZone="UTC" messages={{ common: en }}>
+      <LanguageSelector scope="browser" variant="menu" />
+    </NextIntlClientProvider>,
+  );
+  const menu = screen.getByRole('combobox', { name: en.language });
+  expect(screen.getAllByRole('option')).toHaveLength(3);
+  fireEvent.change(menu, { target: { value: 'es' } });
+  await waitFor(() => expect(save).toHaveBeenCalledWith('es', 'browser'));
+  await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+});

@@ -70,7 +70,7 @@ test('TikTok account profile header renders every requested scope on the real me
   });
 
   await page.goto('/login');
-  await page.getByRole('button', { name: /^password login$/i }).click();
+  await page.getByRole('button', { name: /^use a password instead$/i }).click();
   await page.locator('#email').fill(EMAIL);
   await page.locator('#password').fill(PASSWORD);
   await page.getByRole('button', { name: /^sign in$/i }).click();

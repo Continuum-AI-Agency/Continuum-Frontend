@@ -439,7 +439,7 @@ Never set `strokeWidth` per-instance. Define it once in a wrapper or theme conte
 
 **Edge Treatments:** Borders are 1px only. They feel like thin circuits of energy, not walls. Colored borders wider than 1px on the left or right edge of cards/list items are strictly banned — they are the single most recognizable generic dashboard cliché.
 
-**Forbidden Shapes:** Sharp spikes, aggressive zig-zags, broken or glitchy geometries, and decorative particle/starfield backgrounds.
+**Forbidden Shapes:** Sharp spikes, aggressive zig-zags, broken or glitchy geometries, and decorative particle/starfield backgrounds. One exception: the login horizon (`src/app/[locale]/(auth)/login/horizon`), the brand's own black hole printed as a halftone (round dots on a 45 degree screen, never square pixels or dithering). It stays behind the login stage, slows while a field has focus, and is a still image under reduced motion.
 
 ### Skill Reference — `/brandkit`
 
