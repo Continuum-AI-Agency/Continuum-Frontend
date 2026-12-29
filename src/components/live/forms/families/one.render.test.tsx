@@ -4,13 +4,14 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import type { LiveFigure } from '@continuum/contracts';
 import { cleanup, render } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import type { FigureShape, FiguresShape, VisualShape } from '../shape';
 import type { AnyFormSpec } from '../types';
 import { ONE_FORMS } from './one';
 
 afterEach(cleanup);
 
-/** Intl puts a narrow or non-breaking space before "%" in es; compare on plain spaces. */
+/** Intl may put a narrow or non-breaking space inside a figure; compare on plain spaces. */
 const plain = (text: string | undefined) => (text ?? '').replace(/[\u00a0\u202f]/g, ' ');
 
 const form = (id: string): AnyFormSpec => {
@@ -124,7 +125,7 @@ describe('before-after', () => {
   });
   it('reads the change with its baseline', () => {
     expect(plain(form('before-after').read(withDelta, 'es').take)).toBe(
-      'Cost per result subió 20 % vs previous week.',
+      'Cost per result subió 20% vs previous week.',
     );
     expect(form('before-after').read(withDelta, 'en').take).toBe(
       'Cost per result rose 20% vs previous week.',
@@ -165,7 +166,7 @@ describe('trio and figure-grid', () => {
     expect(form('figure-grid').fits(figures(9))).toBe(false);
   });
   it('reads the figure that moved most', () => {
-    expect(plain(form('trio').read(figures(3), 'es').take)).toBe('Metric 2 bajó 15 %.');
+    expect(plain(form('trio').read(figures(3), 'es').take)).toBe('Metric 2 bajó 15%.');
     expect(form('figure-grid').read(figures(3), 'en').take).toBe('Metric 2 fell 15%.');
   });
   it('draws', () => {
@@ -179,10 +180,12 @@ describe('trio and figure-grid', () => {
       delta: { value: 12, kind: 'percent', direction: 'up', good: true },
     } as LiveFigure;
     const { Chart } = form('trio');
-    const { container } = render(<Chart locale="es" shape={shape} size="L" />);
-    const inks = [...container.querySelectorAll<HTMLElement>('span[style]')]
-      .map((span) => span.style.color)
-      .filter(Boolean);
+    // Read from the server markup: the test DOM drops a var() colour set through element.style,
+    // so a rendered span reports no colour at all.
+    const markup = renderToStaticMarkup(<Chart locale="es" shape={shape} size="L" />);
+    const inks = [...markup.matchAll(/<span[^>]*style="[^"]*?color:([^;"]+)/g)].map((match) =>
+      (match[1] ?? '').trim(),
+    );
     expect(inks).toContain('var(--live-good-ink, var(--success-ink))');
     expect(inks).toContain('var(--live-bad-ink, var(--destructive-ink))');
     expect(inks).not.toContain('var(--live-good, var(--success))');

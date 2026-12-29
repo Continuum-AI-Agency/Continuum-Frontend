@@ -79,15 +79,15 @@ function briefOf(locale: GalleryLocale): LiveModule {
     paragraphs: [
       s(
         'Leads reached 1,240[1] this month, ahead of the pace the goal needs.',
-        'Los leads llegaron a 1240[1] este mes, por delante del ritmo que pide la meta.',
+        'Los leads llegaron a 1,240[1] este mes, por delante del ritmo que pide la meta.',
       ),
       s(
         'Each lead cost $20.50 USD[2], with Campaign A carrying most of the growth.',
-        'Cada lead costó $20,50 USD[2], con Campaña A llevando la mayor parte del crecimiento.',
+        'Cada lead costó $20.50 USD[2], con Campaña A llevando la mayor parte del crecimiento.',
       ),
       s(
         'Spend held at $25,400 USD[3] across the accounts.',
-        'La inversión se mantuvo en $25.400 USD[3] en las cuentas.',
+        'La inversión se mantuvo en $25,400 USD[3] en las cuentas.',
       ),
     ],
     figures: [

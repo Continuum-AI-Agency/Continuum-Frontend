@@ -188,7 +188,7 @@ describe('Por aprobar', () => {
     const texts = () =>
       screen.getAllByTestId('execution-plan-diff-row').map((row) => row.textContent);
     render(<Card frame={frameOf(rows('es', 'USD', '100', 120))} />);
-    expect(texts()).toEqual(['Presupuesto diario$1,00 USD→$1,20 USD', 'EstadoPausado→Activo']);
+    expect(texts()).toEqual(['Presupuesto diario$1.00 USD→$1.20 USD', 'EstadoPausado→Activo']);
     cleanup();
     render(<Card frame={frameOf(rows('en', 'USD', '100', 120))} />);
     expect(texts()).toEqual(['Daily budget$1.00 USD→$1.20 USD', 'StatusPaused→Active']);
@@ -211,7 +211,7 @@ describe('Por aprobar', () => {
       'Presupuesto diario$400 USD→$500 USD',
     );
     expect(screen.getByTestId('execution-plan-credits').textContent).toBe(
-      'Cuesta 5 créditos · te quedan 1200',
+      'Cuesta 5 créditos · te quedan 1,200',
     );
     expect(screen.getByTestId('execution-plan-approve-run').textContent).toBe('Aplicar en Meta');
     expect(screen.getByTestId('execution-plan-edit').textContent).toBe('Ajustar');
@@ -399,7 +399,7 @@ describe('the brand language', () => {
     expect(screen.getByTestId('execution-plan-edit').textContent).toBe('Adjust');
     expect(screen.getByTestId('execution-plan-discard').textContent).toBe('Discard');
     expect(screen.getByTestId('execution-plan-credits').textContent).toBe(
-      'Costs 5 credits · 1200 left',
+      'Costs 5 credits · 1,200 left',
     );
   });
 

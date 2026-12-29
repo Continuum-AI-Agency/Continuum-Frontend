@@ -596,8 +596,8 @@ describe('the kept board', () => {
     render(<div data-testid="spend">{marks.get(FIX_MODULE_SPEND)?.foot}</div>);
     const spend = screen.getByTestId('spend').textContent ?? '';
     expect(spend).toContain('mes nuevo');
-    expect(spend).toContain('Diciembre cerró en $185.900 USD.');
-    expect(spend).toContain('El 28 dic iba en $6300 USD.');
+    expect(spend).toContain('Diciembre cerró en $185,900 USD.');
+    expect(spend).toContain('El 28 dic iba en $6,300 USD.');
     expect(spend).not.toContain('El 28 dic: ');
     cleanup();
 

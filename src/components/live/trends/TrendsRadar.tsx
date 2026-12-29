@@ -8,6 +8,7 @@
 // label and sentence arrives from the Backend (`LiveTrendsRadarResponse`); an empty radar says
 // exactly why.
 
+import { liveNumberFormat } from '@continuum/contracts';
 import { useState } from 'react';
 import { ArrowUpRight, Sparkles, SquareArrowOutUpRight, TrendingUp } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
@@ -44,7 +45,7 @@ const PLATFORM_NAMES: Record<LiveTrendsPlatform, string> = {
 const nameOf = (item: LiveTrendItem) => (item.kind === 'hashtag' ? `#${item.label}` : item.label);
 
 const formatPercent = (value: number, locale: TrendsLocale) =>
-  `${value > 0 ? '+' : ''}${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value)}%`;
+  `${value > 0 ? '+' : ''}${liveNumberFormat(locale, { maximumFractionDigits: 1 }).format(value)}%`;
 
 function defaultPlatform(item: LiveTrendItem): LiveTrendsPlatform {
   return PLATFORMS.find((platform) => platform === item.platform) ?? 'instagram';
