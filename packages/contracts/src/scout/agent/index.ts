@@ -404,6 +404,8 @@ export const scoutManageInputSchema = scoutModelManageInputSchema
   .extend({
     action: z.enum(SCOUT_ACTIONS),
     /** A person's actions: which of the brand's Scouts, when it has more than one. */
+    scout_id: z.string().uuid().optional(),
+    /** scout_id's old name, still sent by the deployed Frontend and saved automations. */
     watchman_id: z.string().uuid().optional(),
     wake_id: z.string().min(1).optional(),
     turn: scoutTurnCompleteInputSchema.optional(),
