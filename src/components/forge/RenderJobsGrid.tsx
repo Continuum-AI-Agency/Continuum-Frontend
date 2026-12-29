@@ -59,6 +59,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { toast } from '@/components/ui/toast-imperative';
 import { pluralize } from '@/lib/format/pluralize';
 import { useLibraryStill } from '@/lib/media/libraryStills';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
@@ -197,6 +198,8 @@ export function RenderJobsGrid({
   const translateUi = useUiTranslations('forge');
 
   const queryClient = useQueryClient();
+  // Background refreshes retry on their own timer; a refresh the user asked for says it failed.
+  const reportRefreshFailure = () => toast.error(translateUi('couldn_t_load_2c1cff23'));
   const [sets, setSets] = useState<ForgeRenderSet[]>([]);
   const [renderSetId, setRenderSetId] = useState<string>('all');
   const [pushed, setPushed] = useState(false);
@@ -704,7 +707,7 @@ export function RenderJobsGrid({
         setName={setOf(open)}
         formats={formats}
         onBack={() => withTransition(() => setOpenId(null))}
-        onRefresh={() => void refreshOne(open.id).catch(() => undefined)}
+        onRefresh={() => void refreshOne(open.id).catch(reportRefreshFailure)}
       />
     );
   }
@@ -809,7 +812,7 @@ export function RenderJobsGrid({
             size="sm"
             variant="outline"
             className="gap-1.5"
-            onClick={() => void refreshJobs().catch(() => undefined)}
+            onClick={() => void refreshJobs().catch(reportRefreshFailure)}
           >
             <RefreshCw className="size-3.5" aria-hidden /> {translateUi('refresh_0e916101')}
           </Button>

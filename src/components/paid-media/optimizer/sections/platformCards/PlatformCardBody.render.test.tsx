@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { CrossPlatformMoveCardSchema, PlatformCardSchema } from '@continuum/contracts';
-import { cleanup, fireEvent } from '@testing-library/react';
+import { cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 import { PORTFOLIO_ID, RAISE_GOOGLE_BUDGET } from './__fixtures__/platformCardActions';
 import {
@@ -775,7 +775,7 @@ describe('Google account finding (P8)', () => {
       else Reflect.deleteProperty(navigator, 'clipboard');
     });
 
-    it('groups the terms by theme and copies one theme as one term per line', () => {
+    it('groups the terms by theme and copies one theme as one term per line', async () => {
       const { getAllByTestId, getByRole } = render(
         <PlatformCardBody card={GOOGLE_ACCOUNT_NEGATIVES} />,
       );
@@ -788,8 +788,24 @@ describe('Google account finding (P8)', () => {
       fireEvent.click(getByRole('button', { name: 'Copy the Free negatives' }));
       expect(writeText).toHaveBeenCalledTimes(1);
       expect(writeText.mock.calls[0]?.[0]).toBe('gratis\nbecas 100%');
-      expect(groups[1]?.querySelector('[data-testid="account-finding-copy"]')?.textContent).toBe(
-        'Copied',
+      // "Copied" only once the clipboard has taken the text.
+      await waitFor(() =>
+        expect(groups[1]?.querySelector('[data-testid="account-finding-copy"]')?.textContent).toBe(
+          'Copied',
+        ),
+      );
+    });
+
+    it('says the copy failed when the clipboard refuses', async () => {
+      writeText.mockImplementationOnce(async () => {
+        throw new Error('denied');
+      });
+      const { getAllByTestId, getByRole } = render(
+        <PlatformCardBody card={GOOGLE_ACCOUNT_NEGATIVES} />,
+      );
+      fireEvent.click(getByRole('button', { name: 'Copy the Free negatives' }));
+      await waitFor(() =>
+        expect(getAllByTestId('account-finding-copy')[1]?.textContent).toBe('Could not copy'),
       );
     });
   });

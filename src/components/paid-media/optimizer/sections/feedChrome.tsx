@@ -14,8 +14,8 @@ import { useTranslations } from 'next-intl';
 // of what has loaded, a copyable platform receipt, and an honest "load more" that appears only
 // when the RPC's own cursor says there IS more.
 
-import { useState } from 'react';
-import { Check, Copy } from '@/components/icons';
+import { useCopyFeedback } from '@/components/arc/lib/use-copy-feedback';
+import { Check, Copy, OctagonAlert } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -113,25 +113,23 @@ export function ReceiptToken({
   const uiText = useTranslations('scale');
 
   const label = receiptLabel(platform);
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    void navigator.clipboard?.writeText(value)?.catch(() => {});
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
-  };
+  const { state, copy } = useCopyFeedback(1500);
   return (
     <button
       type="button"
-      onClick={copy}
+      onClick={() => void copy(value)}
       aria-label={uiText('template_dc1933cb0a23', { v0: label, v1: value })}
+      title={state === 'error' ? uiText('could_not_copy_d5cb934') : undefined}
       data-testid="receipt-token"
       className={cn(
         'hit-area mt-1 inline-flex max-w-full items-center gap-1 rounded-md border border-border/70 bg-muted/40 px-1.5 py-0.5 font-mono text-xs tabular-nums text-muted-foreground transition-colors hover:bg-muted',
         className,
       )}
     >
-      {copied ? (
+      {state === 'copied' ? (
         <Check aria-hidden="true" className="size-3 shrink-0 text-success" />
+      ) : state === 'error' ? (
+        <OctagonAlert aria-hidden="true" className="size-3 shrink-0 text-destructive" />
       ) : (
         <Copy aria-hidden="true" className="size-3 shrink-0" />
       )}
