@@ -137,6 +137,35 @@ describe('DraftHoverCardContent', () => {
     ).toHaveLength(0);
   });
 
+  // o1: the hover on a failed post shows the full reason and its one action.
+  it('carries the reason and the one action of a post that did not go out', () => {
+    render(
+      <DraftHoverCardContent
+        draft={baseDraft({
+          status: 'failed',
+          platforms: ['tiktok'],
+          publishError: 'spam_risk_too_many_posts',
+          publishFailure: {
+            kind: 'rate_limited',
+            action: 'reschedule',
+            platform: 'tiktok',
+            locale: 'en',
+            reason: 'TikTok limits how many posts an account makes from apps in 24 hours.',
+          },
+        })}
+      />,
+    );
+    const failure = screen.getByTestId('planner-draft-hover-publish-failure');
+    expect(failure.getAttribute('data-hover-failure')).toBe('rate_limited');
+    expect(failure.textContent).toContain(
+      'TikTok limits how many posts an account makes from apps in 24 hours.',
+    );
+    expect(failure.textContent).not.toContain('spam_risk');
+    expect([...failure.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+      'Reschedule',
+    ]);
+  });
+
   it('labels a published row with no provider post id as sent, not confirmed', () => {
     render(
       <DraftHoverCardContent draft={baseDraft({ status: 'published', platform_post_id: null })} />,

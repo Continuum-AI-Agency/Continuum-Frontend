@@ -191,6 +191,24 @@ describe('readPublishDelivery', () => {
     });
   });
 
+  // «Ya salió» on a platform with no reader: the person's word settles it, and says so.
+  it('reads a published row confirmed by the person as confirmed, not unconfirmed', () => {
+    expect(
+      readPublishDelivery({
+        status: 'published',
+        platform_post_id: null,
+        deliveryConfirmation: { by: 'person' },
+      }),
+    ).toEqual({ state: 'confirmed' });
+    expect(
+      readPublishDelivery({
+        status: 'published',
+        platform_post_id: 'li-1',
+        deliveryConfirmation: { by: 'platform' },
+      }),
+    ).toEqual({ state: 'verified', postId: 'li-1' });
+  });
+
   it('keeps a published row free of an old failure', () => {
     expect(
       readPublishDelivery({ status: 'published', platform_post_id: 'p', publishError: '(#200)' })

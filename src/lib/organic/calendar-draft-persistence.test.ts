@@ -400,6 +400,40 @@ describe('mapPersistedRowToCalendarEntry — generated drafts (content_json shap
     );
   });
 
+  it("reads the Backend's failure notice and code, and drops a malformed notice", () => {
+    const row = { ...generatedRow(), status: 'failed' };
+    const content = row.content_json as Record<string, unknown>;
+    content.publishError = 'token expired';
+    content.publishErrorCode = 'connection_expired';
+    content.publishFailure = {
+      kind: 'connection_expired',
+      action: 'reconnect',
+      platform: 'linkedin',
+      locale: 'es',
+      reason: 'Reconecta LinkedIn y vuelve a programar la publicación.',
+    };
+    const entry = mapPersistedRowToCalendarEntry(row, days);
+    expect(entry?.draft.publishErrorCode).toBe('connection_expired');
+    expect(entry?.draft.publishFailure).toMatchObject({ kind: 'connection_expired', locale: 'es' });
+
+    content.publishFailure = { kind: 'made_up', action: 'reconnect' };
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.publishFailure).toBeUndefined();
+  });
+
+  it('reads who confirmed a send that ended unconfirmed', () => {
+    const row = { ...generatedRow(), status: 'published' };
+    (row.content_json as Record<string, unknown>).deliveryConfirmation = {
+      by: 'person',
+      at: '2026-12-29T19:06:00.000Z',
+      postId: null,
+    };
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.deliveryConfirmation).toEqual({
+      by: 'person',
+      at: '2026-12-29T19:06:00.000Z',
+      postId: null,
+    });
+  });
+
   it('resolves the day from scheduled_date when no dayId is present', () => {
     const row = generatedRow();
     (row.slot_data as Record<string, unknown>).schedule = {};

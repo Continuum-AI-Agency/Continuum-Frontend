@@ -1,5 +1,6 @@
 import {
   applyPlannerFutureFloor,
+  deliveryConfirmationSchema,
   draftFormatCandidates,
   formatPlannerTimeOfDay,
   type OrganicMediaStage,
@@ -14,6 +15,7 @@ import {
   plannerDraftHasCopy,
   plannerInstantFromDayTime,
   plannerTimeOfDayInZone,
+  publishFailureNoticeSchema,
   publishOptionsByPlatformSchema,
   resolveOrganicMediaStage,
   resolvePlannerTimeZone,
@@ -932,6 +934,9 @@ export function mapPersistedRowToCalendarEntry(
     cta: readString(snapshot.cta) ?? undefined,
     generationError: readString(snapshot.generationError) ?? undefined,
     publishError: readString(placement.publishError) ?? undefined,
+    publishErrorCode: readString(placement.publishErrorCode) ?? undefined,
+    publishFailure: publishFailureNoticeSchema.safeParse(placement.publishFailure).data,
+    deliveryConfirmation: deliveryConfirmationSchema.safeParse(placement.deliveryConfirmation).data,
     platform_post_id: readString(row.platform_post_id) ?? null,
     instagram_post_id:
       readString(snapshot.instagram_post_id) ?? readString(row.instagram_post_id) ?? null,
