@@ -19,9 +19,11 @@ import {
   type LiveModule,
   liveExecutionsHttpPath,
   type PlannerFailure,
+  type PublishFailureNotice,
   plannerDraftHref,
   plannerFailureActionLabel,
   plannerFailureSentence,
+  readStoredPlannerFailure,
 } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
@@ -33,6 +35,7 @@ import { LiveModuleFrame } from '@/components/live/now/LiveModuleFrame';
 import { LiveContextProvider } from '@/components/live/shell/LiveContext';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import '@/components/live/tokens.generated.css';
+import { notice, REASONS } from '../planner-failures/plannerFailureFixtures';
 
 type Lang = 'es' | 'en';
 const BRAND_ID = '00000000-0000-4000-8000-00000000f1f1';
@@ -90,19 +93,38 @@ const WORDS = {
   },
 } as const;
 
-const failureOf = (
-  kind: PlannerFailure['kind'],
-  action: PlannerFailure['action'],
-  tone: PlannerFailure['tone'],
-  platform: string,
-): PlannerFailure => ({ kind, action, tone, platform, storedReason: null });
+/**
+ * A failed row as the Backend stores it, with the same notice the planner harness's row carries,
+ * read the way the Backend's failedPostsAlert reads it. The row's sentence is then the planner's.
+ */
+function failureOf(
+  lang: Lang,
+  platform: PublishFailureNotice['platform'],
+  kind: PublishFailureNotice['kind'],
+  action: PublishFailureNotice['action'],
+  reason: string,
+  stored: { publishError?: string; publishErrorCode?: string } = {},
+): PlannerFailure {
+  const failure = readStoredPlannerFailure({
+    status: 'failed',
+    platform,
+    publishError: stored.publishError ?? REASONS[reason]?.en,
+    publishErrorCode: stored.publishErrorCode,
+    publishFailure: notice(lang, kind, action, platform, reason),
+  });
+  if (!failure) throw new Error(`The ${reason} row did not read as a failure.`);
+  return failure;
+}
 
 function failedData(lang: Lang): AlertData {
   const words = WORDS[lang];
-  const linkedin = failureOf('connection_expired', 'reconnect', 'error', 'linkedin');
-  const tiktok = failureOf('rate_limited', 'reschedule', 'error', 'tiktok');
-  const promo = failureOf('unconfirmed', 'check_account', 'unconfirmed', 'facebook');
-  const firstClass = failureOf('meta_permission', 'reconnect_facebook', 'error', 'instagram');
+  const linkedin = failureOf(lang, 'linkedin', 'connection_expired', 'reconnect', 'linkedin');
+  const tiktok = failureOf(lang, 'tiktok', 'rate_limited', 'reschedule', 'rate');
+  const promo = failureOf(lang, 'facebook', 'unconfirmed', 'check_account', 'unconfirmed', {
+    publishError: 'Facebook may have published this post; check the page before retrying.',
+    publishErrorCode: 'publish_unconfirmed',
+  });
+  const firstClass = failureOf(lang, 'instagram', 'meta_permission', 'reconnect_facebook', 'meta');
   const label = (failure: PlannerFailure) =>
     plannerFailureActionLabel(failure.action ?? 'edit', failure.platform, lang);
   const day = (dayId: string, time: string) =>
@@ -430,7 +452,7 @@ function FailedShot({ lang }: { lang: Lang }) {
   );
   return (
     <div
-      className="h-[400px] w-full max-w-[900px] [container-name:piece] [container-type:size] max-[640px]:h-[640px]"
+      className="h-[460px] w-full max-w-[900px] [container-name:piece] [container-type:size] max-[640px]:h-[640px]"
       data-planner-live-module="failed"
     >
       <LiveModuleFrame module={module} state="active" />

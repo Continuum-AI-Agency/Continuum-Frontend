@@ -137,6 +137,23 @@ export function storedReasonFor(failure: PlannerFailure, uiLocale: string): stri
   return uiLocale.toLowerCase().startsWith(stored.locale) ? stored.text : null;
 }
 
+/**
+ * What happened, in one or two sentences: the Backend's own when it wrote one in the reader's
+ * language, else the catalog's reason and next step. A missing decision says only its reason;
+ * its button is the next step. Live's failed-posts row says the same through the contracts table.
+ */
+export function plannerFailureReason(
+  failure: PlannerFailure,
+  uiLocale: string,
+  uiText: (key: FailureCopy[number]) => string,
+): string {
+  const stored = storedReasonFor(failure, uiLocale);
+  if (stored) return stored;
+  const [reason, next] = plannerFailureCopy(failure.kind);
+  if (failure.tone === 'prepublish') return uiText(reason);
+  return `${uiText(reason)}. ${uiText(next)}`;
+}
+
 export type PlannerFailureSummary = {
   /** Posts that did not go out (the platform refused them, or the send is unconfirmed). */
   failed: number;

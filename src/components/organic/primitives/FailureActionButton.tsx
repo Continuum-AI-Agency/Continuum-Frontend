@@ -13,8 +13,7 @@ import type { CalendarDestination } from '@/lib/organic/calendarDestinations';
 import {
   PLANNER_FAILURE_ACTION_LABEL,
   type PlannerFailure,
-  plannerFailureCopy,
-  storedReasonFor,
+  plannerFailureReason,
 } from '@/lib/organic/plannerFailure';
 import { cn } from '@/lib/utils';
 import { FAILURE_ACTION_HREF, usePlannerFailureActions } from './PlannerFailureActions';
@@ -27,20 +26,11 @@ const TONE_CLASS = {
   banner: 'border-border/70 bg-muted/40 text-muted-foreground hover:bg-muted',
 } as const;
 
-/**
- * What happened, in one or two sentences: the Backend's own when it wrote one in the reader's
- * language, else the catalog's reason and next step. A missing decision says only its reason;
- * its button is the next step.
- */
+/** What happened, in the reader's language (`plannerFailureReason`). */
 export function useFailureReason(failure: PlannerFailure | null): string | null {
   const uiText = useTranslations('organic');
   const uiLocale = useLocale();
-  if (!failure) return null;
-  const stored = storedReasonFor(failure, uiLocale);
-  if (stored) return stored;
-  const [reason, next] = plannerFailureCopy(failure.kind);
-  if (failure.tone === 'prepublish') return uiText(reason);
-  return `${uiText(reason)}. ${uiText(next)}`;
+  return failure ? plannerFailureReason(failure, uiLocale, (key) => uiText(key)) : null;
 }
 
 export function useFailureActionLabel(failure: PlannerFailure): {
