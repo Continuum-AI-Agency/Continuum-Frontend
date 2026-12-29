@@ -305,4 +305,28 @@ describe('fetchStudioThreadPage', () => {
       '/api/organic/agent/sessions/sess_thread_5/messages?brand_id=brand_1&before=812',
     );
   });
+
+  it('a question a teammate asked keeps who asked it; the reader’s own turns say nothing', async () => {
+    invalidateMessageCache('sess_thread_6');
+    const [question, answer] = threadPage().messages;
+    requestMock.mockResolvedValueOnce(
+      threadPage({
+        threadId: 'sess_thread_6',
+        messages: [
+          { ...question, threadId: 'sess_thread_6', author: { name: 'Ana' } },
+          { ...answer, threadId: 'sess_thread_6' },
+          { ...question, id: 'organic:row-3', threadId: 'sess_thread_6', author: { name: null } },
+          { ...question, id: 'organic:row-4', threadId: 'sess_thread_6' },
+        ],
+      }),
+    );
+    const page = await fetchStudioThreadPage('sess_thread_6', 'brand_1');
+    expect(page.messages.map((m) => m.author)).toEqual([
+      { name: 'Ana' },
+      undefined,
+      { name: null },
+      undefined,
+    ]);
+    expect('author' in page.messages[3]!).toBe(false);
+  });
 });

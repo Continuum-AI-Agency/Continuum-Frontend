@@ -1,5 +1,6 @@
 import type { AgentInitiator, AgentSessionListFilters } from '@continuum/contracts';
 import {
+  type JainaThreadAuthor,
   type JainaThreadMessage,
   type JainaThreadMessagesResponse,
   jainaThreadMessagesPath,
@@ -44,6 +45,8 @@ export type OrganicSessionMessage = {
   /** Persisted card frames stored with the message; replayed on load. */
   uiCardFrames: PersistedOrganicFrame[];
   createdAt: string;
+  /** A question a teammate asked in this shared conversation (Jaina's thread read names them). */
+  author?: JainaThreadAuthor;
 };
 
 const MESSAGE_CACHE_TTL_MS = 60_000;
@@ -247,6 +250,7 @@ function messageFromThread(row: JainaThreadMessage, sessionId: string): OrganicS
     metadata: narrowMetadata(row.metadata),
     uiCardFrames: toPersistedFrames(row.uiCards ?? undefined),
     createdAt: row.createdAt,
+    ...(row.author ? { author: row.author } : {}),
   };
 }
 

@@ -247,6 +247,8 @@ export type ConversationMessage = {
   resumeRun?: ResumableRun;
   /** The agent's reply to an approval: it has no user turn of its own to retry or regenerate. */
   approvalReply?: boolean;
+  /** A question another person asked in this shared conversation: who, for the row's label. */
+  author?: { name: string | null };
 };
 
 /** A durable run the client can re-attach to: its id and the last seq this view folded. */

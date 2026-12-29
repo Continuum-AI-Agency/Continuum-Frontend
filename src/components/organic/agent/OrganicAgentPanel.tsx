@@ -9,7 +9,6 @@ import { Suggestion } from '@/components/ai-elements/suggestion';
 import { ChatProvenanceBanner } from '@/components/chat/AgentInitiatorPill';
 import {
   buildAgentAttachmentContext,
-  buildInlineTextContextBlock,
   mergeAttachmentReferences,
 } from '@/components/chat/attachmentReferences';
 import type { Attachment } from '@/components/chat/attachments';
@@ -121,6 +120,13 @@ import type {
 import type { ChatSelection } from './useChatDrag';
 import { initialPanelState, panelReducer } from './useOrganicAgentReducer';
 import { useOrganicSessions } from './useOrganicSessions';
+import { studioTurnLimit, studioWireMessage } from './turnLength';
+import {
+  dropUnsentDraft,
+  keepUnsentDraft,
+  refusedSignedOut,
+  takeUnsentDraft,
+} from './unsentDraft';
 import { useProjectedRun } from './useProjectedRun';
 import { WorkingContext } from './working/WorkingContext';
 
@@ -595,6 +601,20 @@ export function OrganicAgentPanel({
   }, [isStreaming, refresh]);
   const attachments = useChatAttachments({ brandId, sessionId: activeSessionId });
 
+  // A question refused for an expired session waits in this tab (./unsentDraft): back from signing
+  // in, it is in the box again. One put back in this page is already there.
+  const putBackHere = useRef(new Set<string>());
+  useEffect(() => {
+    if (!activeSessionId || putBackHere.current.has(activeSessionId)) return;
+    const unsent = takeUnsentDraft(brandId, activeSessionId);
+    if (unsent) setQueuedPromptText(unsent);
+  }, [brandId, activeSessionId]);
+  const turnLimit = useMemo(
+    () =>
+      studioTurnLimit(preferences, (length, max) => uiText('turnTooLongCount', { length, max })),
+    [preferences, uiText],
+  );
+
   // Provenance header: an AI-initiated session links back to the run that started it.
   const activeSession = useMemo(
     () => sessions.find((session) => session.sessionId === activeSessionId) ?? null,
@@ -872,6 +892,7 @@ export function OrganicAgentPanel({
 
       const content = value.trim();
       const messageId = crypto.randomUUID();
+      dropUnsentDraft(brandId, currentSessionId);
       const attachmentContext = buildAgentAttachmentContext(submittedAttachments, 'organic');
       const resolvedReferences = mergeAttachmentReferences(
         references,
@@ -919,7 +940,6 @@ export function OrganicAgentPanel({
           ? selected.assignmentId
           : undefined;
       discussion.current = null;
-      const pasted = buildInlineTextContextBlock(attachmentContext.inlineTexts);
       start({
         brandId,
         sessionId: currentSessionId,
@@ -927,7 +947,7 @@ export function OrganicAgentPanel({
           {
             id: messageId,
             role: 'user' as const,
-            content: [content, pasted, preferences].filter(Boolean).join('\n\n'),
+            content: studioWireMessage(content, submittedAttachments, preferences),
             metadata,
           },
         ],
@@ -943,7 +963,16 @@ export function OrganicAgentPanel({
         assignmentId,
         ...canvasRoomFor(currentSessionId),
       })
-        .then(() => debouncedRefreshSessions())
+        .then((result) => {
+          // Refused before it reached the conversation: the words go back where they were typed,
+          // and stay for the tab, so signing in again does not lose them.
+          if (refusedSignedOut(result)) {
+            keepUnsentDraft(brandId, currentSessionId, value);
+            putBackHere.current.add(currentSessionId);
+            setQueuedPromptText(value);
+          }
+          debouncedRefreshSessions();
+        })
         .catch(() => {});
       return true;
     },
@@ -1149,6 +1178,8 @@ export function OrganicAgentPanel({
       if (!userMessage) return false;
 
       dispatch({ type: 'RETRY_FROM_ASSISTANT', assistantMessageId });
+      dropUnsentDraft(brandId, currentSessionId);
+      const retried = userMessage.content;
 
       const references = userMessage.metadata?.references ?? [];
       start({
@@ -1167,7 +1198,11 @@ export function OrganicAgentPanel({
         accountScope: accountScopeRequest,
         ...canvasRoomFor(currentSessionId),
       })
-        .then(() => debouncedRefreshSessions())
+        .then((result) => {
+          // Refused again: the words stay kept for the tab (they are in the box already).
+          if (refusedSignedOut(result)) keepUnsentDraft(brandId, currentSessionId, retried);
+          debouncedRefreshSessions();
+        })
         .catch(() => {});
       return true;
     },
@@ -2176,6 +2211,7 @@ export function OrganicAgentPanel({
               isStreaming={composerBusy}
               onStop={handleStop}
               ariaLabel={uiText('organicComposerAria')}
+              limit={turnLimit}
               className="px-0 md:px-0 lg:px-0"
               mentionProvider={mentionProviderObj}
               slashSkills={allBrandSkills}

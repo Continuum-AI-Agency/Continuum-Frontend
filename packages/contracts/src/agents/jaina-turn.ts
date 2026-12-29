@@ -411,6 +411,17 @@ export const jainaThreadListResponseSchema = z.object({
 });
 export type JainaThreadListResponse = z.infer<typeof jainaThreadListResponseSchema>;
 
+/**
+ * Who asked a question someone else asked in the thread. A thread's organic rows are the brand's
+ * (a teammate can continue a studio conversation), so the reader can see another person's turn.
+ * `name` is null when no name is shown: the account has none, or it is staff kept out of the
+ * team's view.
+ */
+export const jainaThreadAuthorSchema = z.object({
+  name: z.string().min(1).nullable(),
+});
+export type JainaThreadAuthor = z.infer<typeof jainaThreadAuthorSchema>;
+
 export const jainaThreadMessageSchema = z.object({
   /** `<leg>:<row id>`: unique across both stores. */
   id: z.string().min(1),
@@ -422,6 +433,8 @@ export const jainaThreadMessageSchema = z.object({
   metadata: z.record(z.string(), z.unknown()).nullable().optional(),
   /** Organic cards stored with the turn (plan, post, pipeline…). */
   uiCards: z.array(z.unknown()).nullable().optional(),
+  /** On a question another person asked; absent on the reader's own turns and on answers. */
+  author: jainaThreadAuthorSchema.optional(),
 });
 export type JainaThreadMessage = z.infer<typeof jainaThreadMessageSchema>;
 

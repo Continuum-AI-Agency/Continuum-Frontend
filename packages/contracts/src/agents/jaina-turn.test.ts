@@ -199,6 +199,31 @@ describe('the Organic studio on the facade', () => {
     expect(jainaThreadMessagesResponseSchema.parse({ ...page, nextCursor: null }).nextCursor).toBeNull();
   });
 
+  test("another person's question names who asked; the reader's own carries no author", () => {
+    const row = {
+      id: 'organic:1',
+      threadId: 't1',
+      leg: 'organic',
+      role: 'user',
+      content: 'q',
+      createdAt: '2026-12-28T10:00:00Z',
+    };
+    const page = { threadId: 't1', title: null, legs: ['organic'] };
+    const read = jainaThreadMessagesResponseSchema.parse({
+      ...page,
+      messages: [row, { ...row, id: 'organic:2', author: { name: 'Ana' } }, { ...row, id: 'organic:3', author: { name: null } }],
+    });
+    expect(read.messages.map((message) => message.author)).toEqual([
+      undefined,
+      { name: 'Ana' },
+      { name: null },
+    ]);
+    expect(
+      jainaThreadMessagesResponseSchema.safeParse({ ...page, messages: [{ ...row, author: { name: '' } }] })
+        .success,
+    ).toBe(false);
+  });
+
   test('the frame statuses are the proposal statuses', () => {
     expect([...CREATIVE_PROPOSAL_FRAME_STATUSES]).toEqual([
       ...creativeProposalSchema.shape.status.options,

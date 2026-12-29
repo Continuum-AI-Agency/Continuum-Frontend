@@ -923,6 +923,14 @@ export function LiveChat({
                 data-testid="live-chat-turn"
                 data-status={line.status}
               >
+                {line.author ? (
+                  <p
+                    className="-mb-1 ml-auto px-1 font-medium text-muted-foreground text-xs"
+                    data-testid="live-chat-asked-by"
+                  >
+                    {copy.askedBy(line.author.name)}
+                  </p>
+                ) : null}
                 <div className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-3 py-2 text-sm text-primary-foreground">
                   <MentionifiedText
                     text={line.text}
