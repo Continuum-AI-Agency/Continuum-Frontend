@@ -44,6 +44,7 @@ import { openTopUp } from '@/lib/billing/topUp';
 import type { ChangelogEntry } from '@/lib/changelog/schema';
 import { setLiveLocaleAction } from '@/lib/live/liveLocale.actions';
 import { cn } from '@/lib/utils';
+import { navigateAfterForgeExit } from './guardedNavigation';
 import { BillingPreview, billingAccessibleName, sidebarOpensTopUp } from './SidebarBillingWidget';
 
 // The agency sheet pulls in the portfolio, the call tools and the benchmarks: a chunk of its own,
@@ -309,9 +310,9 @@ export function ProfileMenu({
           : {})}
         billing={billing}
         {...(billing && sidebarOpensTopUp(billing, owner)
-          ? { onTopUp: () => openTopUp('sidebar', () => router.push(billing.href)) }
+          ? { onTopUp: () => openTopUp('sidebar', () => navigateAfterForgeExit(billing.href, router.push)) }
           : {})}
-        onBilling={() => router.push(billing?.href ?? billingHref())}
+        onBilling={() => navigateAfterForgeExit(billing?.href ?? billingHref(), router.push)}
         onSignOut={onSignOut}
         appearance={appearance === 'dark' ? 'dark' : 'light'}
         onToggleTheme={toggle}
