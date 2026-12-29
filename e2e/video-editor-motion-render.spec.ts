@@ -28,6 +28,7 @@ import { join } from 'node:path';
 import { editorProjectV2Schema, type LookEffectId, lookEffectInstance } from '@continuum/contracts';
 import { expect, test } from '@playwright/test';
 import { createBenchRecorder } from './support/benchRecorder';
+import { installedChrome } from './support/installedChrome';
 import type {
   EntranceSample,
   KeyframeRenderRun,
@@ -37,7 +38,7 @@ import type {
   TextBox,
 } from './support/videoEditorMotionRenderEntry';
 
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 test.describe.configure({ timeout: 300_000 });
 
 const GCS_PREFIX = 'gs://continuum-production-477821-creative-benchmarks/video-editor-motion';

@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { installedChrome } from './e2e/support/installedChrome';
 import { loadProdSupabaseEnv } from './e2e/support/prodEnv';
 
 // Dedicated harness for `jaina:canvas:e2e:bench` — the Campaign Flow Canvas end to end.
@@ -56,7 +57,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
     video: 'off',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], ...installedChrome() } }],
   webServer: {
     command: 'bun run dev',
     env: {

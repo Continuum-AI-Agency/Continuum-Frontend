@@ -35,7 +35,7 @@ import { createClient } from '@supabase/supabase-js';
 import { type CDPSession, chromium, type Page } from 'playwright';
 import { mintSessionBundleForEmail } from './support/auth';
 import { type LocalBackend, startLocalBackend } from './support/localBackend';
-import { benchBrowserChannel, loadProdSupabaseEnv } from './support/prodEnv';
+import { benchBrowserLaunch, loadProdSupabaseEnv } from './support/prodEnv';
 
 const BENCH = 'media:delivery:bench';
 const BRAND_ID = 'b17d8151-a9b9-4579-b1d2-7e8f01c2e9dc';
@@ -860,7 +860,7 @@ async function main() {
   writeFileSync(path.join(OUT_ROOT, 'split.json'), `${JSON.stringify(split, null, 2)}\n`);
 
   const session = await mintSessionBundleForEmail(OWNER_EMAIL);
-  const browser = await chromium.launch({ headless: !flag('headed'), ...benchBrowserChannel() });
+  const browser = await chromium.launch({ headless: !flag('headed'), ...benchBrowserLaunch() });
   const newContext = async () => {
     const context = await browser.newContext({
       storageState: session.state,

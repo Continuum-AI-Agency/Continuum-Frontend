@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { defineConfig } from '@playwright/test';
+import { installedChrome } from './e2e/support/installedChrome';
 import { frontendEnv, localStackStatus } from './e2e/support/organicV2/env';
 import { assertRunId, FE_ORIGIN, FE_PORT, requireRunDir } from './e2e/support/organicV2/plan';
 
@@ -34,7 +35,7 @@ export default defineConfig({
     baseURL: FE_ORIGIN,
     // A control that never answers fails its step here, not at the 15-minute test limit.
     actionTimeout: 120_000,
-    channel: 'chrome',
+    ...installedChrome(),
     headless: true,
     locale: 'es-CO',
     timezoneId: 'America/Bogota',

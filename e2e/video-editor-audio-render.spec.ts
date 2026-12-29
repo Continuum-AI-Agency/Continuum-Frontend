@@ -36,12 +36,13 @@ import { expect, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { mintSessionBundleForEmail } from './support/auth';
 import { createBenchRecorder } from './support/benchRecorder';
+import { installedChrome } from './support/installedChrome';
 import { loadProdSupabaseEnv, readBackendEnv } from './support/prodEnv';
 import type { AudioRenderRun } from './support/videoEditorAudioRenderEntry';
 import { bootBackend, type Server } from './video-editor-workspace/harness';
 import { ownedStorage, projectAssets, proveNetZero } from './video-editor-workspace/ledger';
 
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 test.describe.configure({ timeout: 300_000 });
 
 const GCS_PREFIX = 'gs://continuum-production-477821-creative-benchmarks/video-editor-audio';

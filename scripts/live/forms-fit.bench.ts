@@ -27,7 +27,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createBenchRecorder } from '../../e2e/support/benchRecorder';
-import { benchBrowserChannel } from '../../e2e/support/prodEnv';
+import { benchBrowserLaunch } from '../../e2e/support/prodEnv';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FRONTEND_DIR = path.resolve(here, '../..');
@@ -157,7 +157,7 @@ async function main() {
   const notes: string[] = [];
   const rec = createBenchRecorder('live:forms:fit:bench', notes);
   mkdirSync(OUT_DIR, { recursive: true });
-  const browser = await chromium.launch(benchBrowserChannel());
+  const browser = await chromium.launch(benchBrowserLaunch());
   try {
     const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
     // Spanish, the beta brands' language and the longer one: the copy a card must fit.
