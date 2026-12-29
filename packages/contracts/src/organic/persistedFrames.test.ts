@@ -47,6 +47,15 @@ describe("persistedOrganicFrameSchema", () => {
   });
 });
 
+describe("ui.creative_proposal", () => {
+  it("persists with the turn, one card per proposal", () => {
+    expect(PERSISTED_CARD_FRAME_TYPES).toContain("ui.creative_proposal");
+    expect(
+      persistedFrameKey("ui.creative_proposal", { proposalId: "p1", revision: 2 }, 7),
+    ).toBe("creative_proposal:p1");
+  });
+});
+
 describe("persistedFrameKey", () => {
   it("keys plan_status by itemId so every item's latest status survives", () => {
     expect(persistedFrameKey("ui.plan_status", { planId: "p1", itemId: "item_9" }, 0)).toBe(

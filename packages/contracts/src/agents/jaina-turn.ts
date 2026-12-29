@@ -20,6 +20,13 @@ import {
 import { jainaLiveContextSchema } from '../live/agentCanvas';
 import { liveSelectionSchema } from '../live/ask';
 import {
+  organicAccountIdSchema,
+  organicAccountLabelSchema,
+  organicPostingAccountsSchema,
+  organicResearchAccountsSchema,
+} from '../organic/account-scope';
+import { assignmentIdSchema, plannerSelectionSchema } from '../organic/assignments';
+import {
   agentAttachmentSchema,
   agentDocumentAttachmentSchema,
   agentMentionMetadataSchema,
@@ -75,6 +82,44 @@ export type JainaTurnDataScope = z.infer<typeof jainaTurnDataScopeSchema>;
 export const jainaTurnLocaleSchema = z.enum(['es', 'en', 'pt-BR']);
 export type JainaTurnLocale = z.infer<typeof jainaTurnLocaleSchema>;
 
+const roomKey = z.string().trim().min(1).max(200);
+
+/**
+ * The Canvas room the person has open when they ask (the Organic studio's Canvas pane). The
+ * facade binds the thread to it before the organic leg runs, so a creative ask lands as a
+ * proposal in THAT room: the room on screen at the time of the turn is the one used, and moving
+ * to another room or tab between turns re-binds instead of breaking the conversation. Same shape
+ * as the workspace `bind` context (`organic/creative-workspace.ts`).
+ */
+export const jainaCanvasRoomSchema = z
+  .object({
+    roomId: z.string().uuid(),
+    /** The Canvas nodes the person selected, in order. */
+    selection: z.array(roomKey).max(32).default([]),
+  })
+  .strict();
+export type JainaCanvasRoom = z.infer<typeof jainaCanvasRoomSchema>;
+
+/**
+ * What the Organic studio's own chat sends besides the question (the organic route's
+ * `AgentChatRequestSchema` fields): the two account scopes kept apart (research vs reviewed
+ * destinations), the Planner days picked, the document scope and the delegated task. Only the
+ * organic leg reads it; absent, the organic leg reads the scope from `dataScope` as before.
+ */
+export const jainaOrganicTurnSchema = z
+  .object({
+    /** Research context: accounts whose posts and metrics may be read. Never a destination. */
+    platformAccountIds: organicResearchAccountsSchema.optional(),
+    /** Reviewed destinations; `{}` means none chosen, and nothing is placed. */
+    postingAccountIds: organicPostingAccountsSchema.optional(),
+    accountLabels: z.record(organicAccountIdSchema, organicAccountLabelSchema).optional(),
+    selectedDates: plannerSelectionSchema.optional(),
+    documentScopeKey: z.string().min(1).max(200).optional(),
+    assignmentId: assignmentIdSchema.optional(),
+  })
+  .strict();
+export type JainaOrganicTurn = z.infer<typeof jainaOrganicTurnSchema>;
+
 export const jainaTurnContextSchema = z.object({
   brandId: z.string().min(1),
   /** The THREAD id. Both legs write under it; minted when absent and returned in the stream. */
@@ -94,6 +139,10 @@ export const jainaTurnContextSchema = z.object({
   references: z.array(agentMentionReferenceSchema).optional(),
   images: z.array(agentAttachmentSchema).optional(),
   documents: z.array(agentDocumentAttachmentSchema).optional(),
+  /** The Canvas room on screen: the organic leg proposes creative there. */
+  canvasRoom: jainaCanvasRoomSchema.optional(),
+  /** The Organic studio's own turn fields, for the organic leg. */
+  organic: jainaOrganicTurnSchema.optional(),
 });
 export type JainaTurnContext = z.infer<typeof jainaTurnContextSchema>;
 
@@ -282,6 +331,28 @@ export const JAINA_ORGANIC_CARD_FRAME_TYPES = [
   'response.lane',
   'creative_approval',
   'context.media_resolution',
+  // A Canvas proposal filed in the thread's room (`ui.creative_proposal`, streaming/organic.ts).
+  'ui.creative_proposal',
+  // A Video Studio edit waiting for review (proposeVideoEdit's card).
+  'ui.video_review',
+] as const;
+
+/**
+ * Frames that cross as `data-jaina-organic` only on a turn from the Organic studio (a request
+ * with `context.organic`), whose chat draws them as it did when it read the organic route itself.
+ * Other chats (Live, /jaina) do not get them, so their answers look as before.
+ */
+export const JAINA_ORGANIC_STUDIO_FRAME_TYPES = [
+  // The organic run's first frame (run id, the stored question's id): the studio adopts its
+  // question bubble and re-attaches a dropped stream with it.
+  'agent.chat_started',
+  // The per-post run a plan approval starts (it carries a jobId): the Planner follows it.
+  'agent.run_started',
+  // Media a read or a generation showed: strips of refs, batch and draft media progress.
+  'ui.media_strip',
+  'ui.headless_batch',
+  'ui.draft_media',
+  'media.search_results',
 ] as const;
 
 /** Jaina's parts plus the facade's four. */

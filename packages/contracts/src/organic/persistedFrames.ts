@@ -47,6 +47,8 @@ export const PERSISTED_CARD_FRAME_TYPES = [
   'ui.media_strip',
   // A headless batch's latest status, keyed by batchId (organic/headless-batch.ts).
   'ui.headless_batch',
+  // The Canvas proposal a turn filed, keyed by proposalId (latest revision wins).
+  'ui.creative_proposal',
 ] as const;
 
 /**
@@ -128,6 +130,8 @@ export const persistedCardKey = (type: string, data: Record<string, unknown>): s
       return `media_strip:${readString(data, 'toolCallId')}`;
     case 'ui.headless_batch':
       return `headless_batch:${readString(data, 'batchId')}`;
+    case 'ui.creative_proposal':
+      return `creative_proposal:${readString(data, 'proposalId')}`;
     default:
       return `${type}:${readString(data, 'id')}`;
   }

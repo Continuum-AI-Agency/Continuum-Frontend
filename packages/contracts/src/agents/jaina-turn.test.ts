@@ -1,7 +1,15 @@
 import { describe, expect, test } from 'bun:test';
+import { creativeProposalSchema } from '../organic/creative-workspace';
+import {
+  CREATIVE_PROPOSAL_FRAME_STATUSES,
+  creativeProposalFrameDataSchema,
+  organicStreamFrameSchema,
+} from '../streaming/organic';
 import { jainaChatContextSchema } from './jaina-chat';
 import {
   JAINA_LEAD_TEXT_PART_ID,
+  JAINA_ORGANIC_CARD_FRAME_TYPES,
+  JAINA_ORGANIC_STUDIO_FRAME_TYPES,
   JAINA_LEG_PLAN,
   jainaLegPartSchema,
   jainaPlanRequiredPartSchema,
@@ -73,6 +81,89 @@ describe('jainaTurnRequestSchema', () => {
         tool_action: { decision: 'approve', approval_id: 'a1', tool_call_id: 't1' },
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('the Organic studio on the facade', () => {
+  const ROOM = '00000000-0000-4000-8000-0000000000c1';
+
+  test('a turn carries the Canvas room on screen and the studio account scopes', () => {
+    const parsed = jainaTurnRequestSchema.parse({
+      query: 'hazme tres variaciones',
+      context: {
+        brandId: BRAND,
+        sessionId: 's1',
+        canvasRoom: { roomId: ROOM, selection: ['node-1'] },
+        organic: {
+          platformAccountIds: { instagram: 'ig-1' },
+          postingAccountIds: {},
+          accountLabels: { 'ig-1': '@brand · Instagram' },
+          selectedDates: ['2026-12-31'],
+          documentScopeKey: 'scope-1',
+        },
+      },
+    });
+    expect(parsed.context.canvasRoom).toEqual({ roomId: ROOM, selection: ['node-1'] });
+    expect(parsed.context.organic?.postingAccountIds).toEqual({});
+    expect(pinnedJainaLeg(parsed)).toBeNull();
+  });
+
+  test('a room with no selection reads as none selected; a room id must be a room id', () => {
+    const parsed = jainaTurnRequestSchema.parse({
+      query: 'ok',
+      context: { brandId: BRAND, canvasRoom: { roomId: ROOM } },
+    });
+    expect(parsed.context.canvasRoom?.selection).toEqual([]);
+    expect(
+      jainaTurnRequestSchema.safeParse({
+        query: 'ok',
+        context: { brandId: BRAND, canvasRoom: { roomId: 'room one' } },
+      }).success,
+    ).toBe(false);
+    expect(
+      jainaTurnRequestSchema.safeParse({
+        query: 'ok',
+        context: { brandId: BRAND, organic: { postingAccountIds: {}, unknownField: true } },
+      }).success,
+    ).toBe(false);
+  });
+
+  test('a Canvas proposal and a video review cross to every chat; the studio’s own frames only to it', () => {
+    const cards: readonly string[] = JAINA_ORGANIC_CARD_FRAME_TYPES;
+    const studio: readonly string[] = JAINA_ORGANIC_STUDIO_FRAME_TYPES;
+    expect(cards).toContain('ui.creative_proposal');
+    expect(cards).toContain('ui.video_review');
+    for (const type of ['agent.chat_started', 'agent.run_started', 'ui.media_strip', 'media.search_results']) {
+      expect(studio).toContain(type);
+      expect(cards).not.toContain(type);
+    }
+  });
+
+  test('ui.creative_proposal names a proposal and parses as an organic frame', () => {
+    const data = {
+      sessionId: 's1',
+      roomId: ROOM,
+      proposalId: '00000000-0000-4000-8000-0000000000d1',
+      revision: 1,
+      status: 'proposed',
+      title: 'Three posts for Thursday',
+      slots: 3,
+      worstCaseMinor: 120,
+      currency: 'USD',
+    };
+    expect(creativeProposalFrameDataSchema.parse(data).revision).toBe(1);
+    expect(organicStreamFrameSchema.safeParse({ type: 'ui.creative_proposal', data }).success).toBe(
+      true,
+    );
+    expect(
+      creativeProposalFrameDataSchema.safeParse({ ...data, revision: 0 }).success,
+    ).toBe(false);
+  });
+
+  test('the frame statuses are the proposal statuses', () => {
+    expect([...CREATIVE_PROPOSAL_FRAME_STATUSES]).toEqual([
+      ...creativeProposalSchema.shape.status.options,
+    ]);
   });
 });
 
