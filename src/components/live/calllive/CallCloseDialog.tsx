@@ -408,11 +408,11 @@ export function CallCloseDialog(props: CallCloseDialogProps) {
                           </span>
                         </span>
                         {applied ? (
-                          <CallPill tone="good">{copy.locale === 'es' ? 'Aplicado en Meta' : 'Applied on Meta'}</CallPill>
+                          <CallPill tone="good">{copy.appliedOnMeta}</CallPill>
                         ) : card.status === 'not_applied' ? (
-                          <CallPill tone="bad">{copy.locale === 'es' ? 'No se aplicó' : 'Not applied'}</CallPill>
+                          <CallPill tone="bad">{copy.notApplied}</CallPill>
                         ) : (
-                          <CallPill tone="busy">{copy.locale === 'es' ? 'Aplicando…' : 'Applying…'}</CallPill>
+                          <CallPill tone="busy">{copy.applying}</CallPill>
                         )}
                       </li>
                     );
@@ -462,7 +462,7 @@ export function CallCloseDialog(props: CallCloseDialogProps) {
                       <span className="text-[12px] text-[var(--live-ink-muted)]">
                         {copy.locale === 'es' ? `«${request.quote.text}»` : `“${request.quote.text}”`} ·{' '}
                         {speakerOf(request.quote, copy)}
-                        {clock ? `, min ${clock}` : ''}
+                        {clock ? copy.atMinute(clock) : ''}
                       </span>
                     </span>
                   </label>
@@ -480,7 +480,7 @@ export function CallCloseDialog(props: CallCloseDialogProps) {
                       ) : null}
                       <ChevronDown className="pointer-events-none absolute right-2 size-4 text-[var(--live-ink-muted)]" aria-hidden="true" />
                       <select
-                        aria-label={copy.locale === 'es' ? 'Responsable' : 'Owner'}
+                        aria-label={copy.ownerField}
                         className="absolute inset-0 cursor-pointer opacity-0"
                         value={ownerKey(draft.owner)}
                         onChange={(event) => {
@@ -502,7 +502,7 @@ export function CallCloseDialog(props: CallCloseDialogProps) {
                       <ChevronDown className="pointer-events-none absolute right-2 size-4 text-[var(--live-ink-muted)]" aria-hidden="true" />
                       <input
                         type="date"
-                        aria-label={copy.locale === 'es' ? 'Fecha' : 'Due date'}
+                        aria-label={copy.dueField}
                         className="absolute inset-0 cursor-pointer opacity-0"
                         value={draft.dueAt}
                         onChange={(event) => (event.target.value ? patch(index, { dueAt: event.target.value }) : undefined)}
