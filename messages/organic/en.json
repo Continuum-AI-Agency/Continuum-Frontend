@@ -2294,5 +2294,15 @@
   "traceSomeone": "someone",
   "traceStatusChanged": "{status, select, draft {Back to draft} approved {Approved} scheduled {Scheduled} failed {Publishing failed} other {Status changed}}",
   "traceSteps": "What happened",
-  "traceUntitled": "Untitled file"
+  "traceUntitled": "Untitled file",
+  "weekFindings": {
+    "suggestion": "From your Library, for this post",
+    "untitledImage": "Untitled image",
+    "use": "Use this image",
+    "dismiss": "Dismiss",
+    "dismissLabel": "Dismiss suggestion",
+    "imageGone": "This image is no longer in your Library.",
+    "repeatsNamed": "The planned picture looks a lot like your post “{title}” this week.",
+    "repeats": "The planned picture looks a lot like another post this week."
+  }
 }

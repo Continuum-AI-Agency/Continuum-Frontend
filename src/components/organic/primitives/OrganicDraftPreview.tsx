@@ -101,6 +101,7 @@ import {
   ReviewFooter,
   ReviewIdentityRow,
 } from './DraftReviewChrome';
+import { DraftWeekFindings } from './DraftWeekFindings';
 import { draftStatusPresentation } from './draft-card-styles';
 import { EditableCaption, InlinePreviewTextarea } from './EditableCaption';
 import { HyperFramePlayer } from './HyperFramePlayer';
@@ -1519,6 +1520,17 @@ export function OrganicDraftPreview({
     : editable
       ? (interactiveMediaNode ?? readOnlyMediaNode)
       : readOnlyMediaNode;
+  // Read off the plan, so only while the plan is what the post would be made from.
+  const plannedMediaStatus = draft.mediaSuggestion?.mediaStatus ?? 'pending';
+  const weekFindings =
+    previewSlides.length === 0 && plannedMediaStatus === 'pending' && !isPublished ? (
+      <DraftWeekFindings
+        draft={draft}
+        brandId={brandProfileId}
+        takesOneImage={publishFormat === 'POST' || publishFormat === 'STORY'}
+        onUse={(asset) => handleAttachAssets([asset])}
+      />
+    ) : null;
   // The slide strip with its "+" sits under the frame, outside it: it edits the post and is
   // not part of it, so it must not change the frame's aspect.
   const slideStrip =
@@ -2269,6 +2281,8 @@ export function OrganicDraftPreview({
       )}
 
       {slideStrip}
+
+      {weekFindings}
 
       {addMediaToTextPost}
 

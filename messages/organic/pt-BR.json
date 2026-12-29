@@ -2294,5 +2294,15 @@
   "traceSomeone": "alguém",
   "traceStatusChanged": "{status, select, draft {Voltou a rascunho} approved {Aprovado} scheduled {Agendado} failed {A publicação falhou} other {O status mudou}}",
   "traceSteps": "O que aconteceu",
-  "traceUntitled": "Arquivo sem título"
+  "traceUntitled": "Arquivo sem título",
+  "weekFindings": {
+    "suggestion": "Da sua Biblioteca, para esta publicação",
+    "untitledImage": "Imagem sem título",
+    "use": "Usar esta imagem",
+    "dismiss": "Dispensar",
+    "dismissLabel": "Dispensar sugestão",
+    "imageGone": "Esta imagem não está mais na sua Biblioteca.",
+    "repeatsNamed": "A imagem planejada é muito parecida com a da sua publicação “{title}” desta semana.",
+    "repeats": "A imagem planejada é muito parecida com a de outra publicação desta semana."
+  }
 }
