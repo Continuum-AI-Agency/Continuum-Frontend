@@ -6,6 +6,7 @@ import { SlidersHorizontal } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useDisplayCustomFields } from '@/lib/library/useSeededLabels';
 import type { LibraryMessageKey } from '@/lib/media/filters';
 import { cn } from '@/lib/utils';
 import {
@@ -76,7 +77,7 @@ function Segment<T extends string>({
 
 export function CardOptionsMenu({
   card,
-  customFields,
+  customFields: storedFields,
   onChange,
   showSizeAndAspect = true,
 }: {
@@ -87,6 +88,7 @@ export function CardOptionsMenu({
   showSizeAndAspect?: boolean;
 }) {
   const translateUi = useUiTranslations('library');
+  const customFields = useDisplayCustomFields(storedFields);
   const {
     fields: BUILT_IN_CARD_FIELDS,
     aspects: CARD_ASPECTS,

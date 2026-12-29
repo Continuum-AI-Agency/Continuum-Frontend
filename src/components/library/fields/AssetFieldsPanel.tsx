@@ -19,6 +19,7 @@ import { useUiErrorMessage } from '@/i18n/errors';
 import { listAssetFieldValues, setAssetFieldValue } from '@/lib/library/customFields';
 import { validateCustomFieldValue, valuesByFieldId } from '@/lib/library/customFieldValue';
 import { useLibraryAccess } from '@/lib/library/useBrandRole';
+import { useDisplayCustomFields } from '@/lib/library/useSeededLabels';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { useCardFieldDisplay } from '../views/useLibraryFieldOptions';
 import { CustomFieldManagerDialog } from './CustomFieldManagerDialog';
@@ -35,7 +36,9 @@ export function AssetFieldsPanel({ brandId, assetId }: AssetFieldsPanelProps) {
   const uiErrorText = useUiErrorMessage();
   const fieldDisplay = useCardFieldDisplay();
 
+  // The manager writes fields back, so it gets the stored ones; everything else shows these.
   const { fields, error: fieldsError, refresh } = useCustomFields(brandId);
+  const shownFields = useDisplayCustomFields(fields);
   const [values, setValues] = useState<Map<string, CustomFieldValue> | null>(null);
   const [valuesFailure, setValuesFailure] = useState<unknown>(null);
   const valuesError = valuesFailure === null ? null : uiErrorText(valuesFailure);
@@ -158,10 +161,10 @@ export function AssetFieldsPanel({ brandId, assetId }: AssetFieldsPanelProps) {
             <Skeleton className="h-12 w-full rounded-md" />
             <Skeleton className="h-12 w-full rounded-md" />
           </div>
-        ) : fields.length === 0 ? (
+        ) : shownFields.length === 0 ? (
           <EmptyFields onAdd={() => setManagerOpen(true)} />
         ) : (
-          fields.map((field) => (
+          shownFields.map((field) => (
             <div key={field.id} className="space-y-1">
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{field.name}</span>

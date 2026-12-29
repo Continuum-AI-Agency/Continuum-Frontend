@@ -15,13 +15,13 @@ import type { OverlayPin } from './AnnotationOverlay';
 import { formatTimecodeRange } from './annotationGeometry';
 import type { VideoTimeMarker } from './VideoAnnotationPlayer';
 
-export function commentAuthor(comment: MediaComment): string {
-  return comment.authorName ?? displayNameFromEmail(comment.authorEmail) ?? 'Member';
+export function commentAuthor(comment: MediaComment, unnamed = 'Member'): string {
+  return comment.authorName ?? displayNameFromEmail(comment.authorEmail) ?? unnamed;
 }
 
-export function commentTitle(comment: MediaComment): string {
+export function commentTitle(comment: MediaComment, unnamed?: string): string {
   const snippet = comment.body.length > 80 ? `${comment.body.slice(0, 77)}...` : comment.body;
-  return `${commentAuthor(comment)}: ${snippet}`;
+  return `${commentAuthor(comment, unnamed)}: ${snippet}`;
 }
 
 export type StageAnnotations = {
@@ -33,8 +33,10 @@ export type StageAnnotations = {
 export function buildStageAnnotations(params: {
   openThreads: CommentThread[];
   selectedCommentId: string | null;
+  /** What to call an author with neither a name nor an email, in the viewer's language. */
+  unnamedAuthor?: string;
 }): StageAnnotations {
-  const { openThreads, selectedCommentId } = params;
+  const { openThreads, selectedCommentId, unnamedAuthor } = params;
   const pinLabels = new Map<string, string>();
   const imagePins: OverlayPin[] = [];
   const videoMarkers: VideoTimeMarker[] = [];
@@ -52,7 +54,7 @@ export function buildStageAnnotations(params: {
         id: thread.root.id,
         annotation,
         label,
-        title: commentTitle(thread.root),
+        title: commentTitle(thread.root, unnamedAuthor),
         selected: thread.root.id === selectedCommentId,
       });
       continue;
@@ -66,8 +68,8 @@ export function buildStageAnnotations(params: {
       endMs,
       box: annotation.box ?? null,
       shapes: annotation.shapes ?? [],
-      initials: initialsFor(commentAuthor(thread.root)),
-      title: commentTitle(thread.root),
+      initials: initialsFor(commentAuthor(thread.root, unnamedAuthor)),
+      title: commentTitle(thread.root, unnamedAuthor),
       selected: thread.root.id === selectedCommentId,
     });
   }

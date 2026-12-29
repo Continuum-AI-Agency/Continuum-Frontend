@@ -86,6 +86,7 @@ import {
   folderPaths,
 } from '@/lib/library/folderUpload';
 import { librarySearchPath, withReviewStates } from '@/lib/library/libraryHref';
+import { displayCollectionName } from '@/lib/library/seededLabels';
 import { fetchTemplateSources } from '@/lib/library/templateSources';
 import {
   buildLibraryBrowseParams,
@@ -687,7 +688,10 @@ export function LibraryViewer({
   const collectionDrop = useCollectionAssetDrop({
     brandId,
     sourceCollectionId: selectedCollectionId,
-    collectionName: (id) => initialCollections.find((collection) => collection.id === id)?.name,
+    collectionName: (id) => {
+      const target = initialCollections.find((collection) => collection.id === id);
+      return target && displayCollectionName(target, translateUi);
+    },
     onDropped: refreshAssets,
   });
 
@@ -1064,7 +1068,9 @@ export function LibraryViewer({
                     ? translateUi('pipelines_d1a8fffe')
                     : showTemplates
                       ? translateUi('templates_56b564b7')
-                      : (activeCollection?.name ?? browseTitle ?? translateUi('home_3a786953'))
+                      : activeCollection
+                        ? displayCollectionName(activeCollection, translateUi)
+                        : (browseTitle ?? translateUi('home_3a786953'))
               }
               action={
                 showTemplates ? undefined : (

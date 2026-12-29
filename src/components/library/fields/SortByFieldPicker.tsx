@@ -18,12 +18,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { usePathname, useRouter } from '@/i18n/navigation';
+import { useDisplayCustomFields } from '@/lib/library/useSeededLabels';
 import { cn } from '@/lib/utils';
 
 type Direction = 'field_asc' | 'field_desc';
 
-export function SortByFieldPicker({ fields }: { fields: readonly CustomField[] }) {
+export function SortByFieldPicker({ fields: storedFields }: { fields: readonly CustomField[] }) {
   const translateUi = useUiTranslations('library');
+  const fields = useDisplayCustomFields(storedFields);
 
   const router = useRouter();
   const pathname = usePathname();

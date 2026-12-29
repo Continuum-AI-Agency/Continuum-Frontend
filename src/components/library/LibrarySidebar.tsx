@@ -58,6 +58,7 @@ import {
   deleteLibrarySavedViewOperation,
   updateLibraryCollectionOperation,
 } from '@/lib/library/creativeOperations';
+import { displayCollectionName } from '@/lib/library/seededLabels';
 import { createShareLink } from '@/lib/library/share';
 import { canEditLibrary, useBrandRole } from '@/lib/library/useBrandRole';
 import type { LibrarySection } from '@/lib/media/sections';
@@ -426,7 +427,7 @@ export function LibrarySidebar({
   }
 
   async function removeCollection(collection: MediaCollection) {
-    if (!window.confirm(`Delete “${collection.name}”? Assets will stay in Library.`)) return;
+    if (!window.confirm(translateUi('collectionDeleteConfirm', { name: collection.name }))) return;
     try {
       await deleteLibraryCollectionOperation(createSupabaseBrowserClient(), {
         brandId,
@@ -583,7 +584,7 @@ export function LibrarySidebar({
               <BrowseRow
                 key={view.id}
                 selected={selectedCollectionId === view.id}
-                label={view.name}
+                label={displayCollectionName(view, translateUi)}
                 icon={SYSTEM_VIEW_ICONS[view.systemKey ?? ''] ?? Sparkles}
                 onClick={() => onSelectCollection(view.id)}
               />
@@ -700,7 +701,7 @@ export function LibrarySidebar({
                     createKind === kind && 'bg-muted font-medium text-foreground',
                   )}
                 >
-                  {kind}
+                  {translateUi(kind === 'smart' ? 'collectionKindSmart' : 'collectionKindManual')}
                 </button>
               ))}
             </div>

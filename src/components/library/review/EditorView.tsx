@@ -12,6 +12,7 @@ import type { MediaComment } from '@continuum/contracts';
 import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { ArrowDownToLine, Check, Copy, SquareArrowOutUpRight } from '@/components/icons';
+import { commentAuthor } from '@/components/library/detail/stageAnnotations';
 import { useAssetComments } from '@/components/library/detail/useAssetComments';
 import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from '@/components/ui/toast-imperative';
@@ -24,12 +25,7 @@ import {
   TIMELINE_STARTS,
   type TimelineStart,
 } from '@/lib/library/commentExport';
-import {
-  buildCommentThreads,
-  commentExportHref,
-  displayNameFromEmail,
-  downloadFromRoute,
-} from '@/lib/library/comments';
+import { buildCommentThreads, commentExportHref, downloadFromRoute } from '@/lib/library/comments';
 import { cn } from '@/lib/utils';
 import { useAssetTiming } from './useAssetTiming';
 
@@ -42,16 +38,9 @@ const EXPORT_BUTTONS: Record<CommentExportFormat, string> = {
   vtt: 'WebVTT',
 };
 
-const TIMELINE_LABELS: Record<TimelineStart, string> = {
-  hour: '01:00:00:00',
-  source: 'clip timecode',
-};
+const HOUR_START = '01:00:00:00';
 
 type Props = { brandId: string; assetId: string; versionId: string | null };
-
-function authorOf(comment: MediaComment): string {
-  return comment.authorName ?? displayNameFromEmail(comment.authorEmail) ?? 'Member';
-}
 
 export function EditorView({ brandId, assetId, versionId }: Props) {
   const decimalLocale = useUiLocale();
@@ -155,7 +144,7 @@ export function EditorView({ brandId, assetId, versionId }: Props) {
             >
               {TIMELINE_STARTS.map((start) => (
                 <option key={start} value={start}>
-                  {TIMELINE_LABELS[start]}
+                  {start === 'source' ? translateUi('commentClipTimecode') : HOUR_START}
                 </option>
               ))}
             </select>
@@ -227,7 +216,10 @@ export function EditorView({ brandId, assetId, versionId }: Props) {
                     )}
                   </button>
                   <p className="mt-1 whitespace-pre-wrap break-words text-xs">
-                    <span className="font-medium">{authorOf(root)}:</span> {root.body}
+                    <span className="font-medium">
+                      {commentAuthor(root, translateUi('member_7c968fb7'))}:
+                    </span>{' '}
+                    {root.body}
                   </p>
                   {replies.length > 0 ? (
                     <p className="mt-0.5 text-2xs text-muted-foreground">

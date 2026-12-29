@@ -5,7 +5,8 @@
 // module-level promise cache dedupes the fetch across the several composers a
 // detail modal renders (sidebar, annotation popovers, reply boxes).
 
-import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { useEffect, useMemo, useState } from 'react';
 import { displayNameFromEmail } from '@/lib/library/comments';
 
 export type MentionTarget = {
@@ -52,6 +53,7 @@ export async function loadMentionTargets(brandId: string): Promise<MentionTarget
 
 /** Null while loading (callers render no picker yet), empty when no members. */
 export function useMentionTargets(brandId: string | null | undefined): MentionTarget[] | null {
+  const translateUi = useTranslations('library');
   const [targets, setTargets] = useState<MentionTarget[] | null>(null);
 
   useEffect(() => {
@@ -65,5 +67,12 @@ export function useMentionTargets(brandId: string | null | undefined): MentionTa
     };
   }, [brandId]);
 
-  return targets;
+  // The shared cache holds no language, so a member with no email is named here.
+  return useMemo(
+    () =>
+      targets?.map((target) =>
+        target.email ? target : { ...target, label: translateUi('member_7c968fb7') },
+      ) ?? null,
+    [targets, translateUi],
+  );
 }

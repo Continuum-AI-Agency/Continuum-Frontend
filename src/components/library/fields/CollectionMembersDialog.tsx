@@ -30,13 +30,13 @@ import { type BrandRole, useBrandRole } from '@/lib/library/useBrandRole';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { useMentionTargets } from '../detail/useMentionTargets';
 
-const ROLE_LABEL: Record<CollectionRole, string> = {
-  manager: 'Manager',
-  editor: 'Editor',
-  commenter: 'Commenter',
-  viewer: 'Viewer',
-};
-const ROLES = Object.keys(ROLE_LABEL) as CollectionRole[];
+const ROLE_KEYS = {
+  manager: 'collectionRoleManager',
+  editor: 'collectionRoleEditor',
+  commenter: 'collectionRoleCommenter',
+  viewer: 'collectionRoleViewer',
+} as const satisfies Record<CollectionRole, string>;
+const ROLES = Object.keys(ROLE_KEYS) as CollectionRole[];
 
 type MembersState = {
   access: CollectionAccess;
@@ -128,8 +128,9 @@ export function CollectionMembersDialog({
   };
 
   const manage = state ? canManage(brandRole, state.myRole) : false;
+  const roleLabels = Object.fromEntries(ROLES.map((role) => [role, translateUi(ROLE_KEYS[role])]));
   const labelFor = (userId: string) =>
-    people?.find((person) => person.userId === userId)?.label ?? 'Member';
+    people?.find((person) => person.userId === userId)?.label ?? translateUi('member_7c968fb7');
   const memberIds = new Set(state?.members.map((member) => member.userId));
   const addable = (people ?? []).filter((person) => !memberIds.has(person.userId));
 
@@ -170,7 +171,10 @@ export function CollectionMembersDialog({
                       onValueChange={(next) =>
                         void change(
                           { userId: member.userId, role: next },
-                          `${labelFor(member.userId)} is now ${ROLE_LABEL[next as CollectionRole]}`,
+                          translateUi('memberRoleChanged', {
+                            name: labelFor(member.userId),
+                            role: roleLabels[next],
+                          }),
                         )
                       }
                     >
@@ -181,12 +185,12 @@ export function CollectionMembersDialog({
                           value0: String(labelFor(member.userId)),
                         })}
                       >
-                        <SelectValue items={ROLE_LABEL} />
+                        <SelectValue items={roleLabels} />
                       </SelectTrigger>
                       <SelectContent>
                         {ROLES.map((role) => (
                           <SelectItem key={role} value={role} className="text-xs">
-                            {ROLE_LABEL[role]}
+                            {roleLabels[role]}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -204,7 +208,7 @@ export function CollectionMembersDialog({
                         onClick={() =>
                           void change(
                             { userId: member.userId, role: null },
-                            `${labelFor(member.userId)} removed`,
+                            translateUi('memberRemoved', { name: labelFor(member.userId) }),
                           )
                         }
                       >
@@ -246,12 +250,12 @@ export function CollectionMembersDialog({
                     className="h-8 w-28 text-xs"
                     aria-label={translateUi('new_member_role_a2d0c7d4')}
                   >
-                    <SelectValue items={ROLE_LABEL} />
+                    <SelectValue items={roleLabels} />
                   </SelectTrigger>
                   <SelectContent>
                     {ROLES.map((role) => (
                       <SelectItem key={role} value={role} className="text-xs">
-                        {ROLE_LABEL[role]}
+                        {roleLabels[role]}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -264,7 +268,7 @@ export function CollectionMembersDialog({
                   onClick={() =>
                     void change(
                       { userId: addUserId, role: addRole },
-                      `${labelFor(addUserId)} added`,
+                      translateUi('memberAdded', { name: labelFor(addUserId) }),
                     ).then(() => setAddUserId(''))
                   }
                 >

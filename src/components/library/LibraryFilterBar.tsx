@@ -4,7 +4,6 @@ import {
   type CustomField,
   type CustomFieldFilter,
   HDR_DYNAMIC_RANGES,
-  LIBRARY_FORMAT_GROUP_LABELS,
   LIBRARY_FORMAT_GROUPS,
   type LibraryMediaType,
   type LibraryNumericRange,
@@ -32,6 +31,7 @@ import {
   LIBRARY_RESOLUTION_PRESETS,
   type LibraryMessageKey,
   type LibraryTagOption,
+  libraryFormatGroupLabel,
   libraryLabel,
   libraryRatingField,
   SOURCE_FILTERS,
@@ -144,6 +144,7 @@ export function LibraryFilterBar({
   className,
 }: Props) {
   const translateUi = useUiTranslations('library');
+  const locale = useLocale();
   const translateLabel = (key: LibraryMessageKey) => translateUi(key);
   const sourceOptions = SOURCE_FILTERS.map((option) => ({
     ...option,
@@ -159,7 +160,10 @@ export function LibraryFilterBar({
   const layoutId = variant === 'compact' ? 'studio-filter-pill' : 'library-filter-pill';
 
   if (variant === 'page' && mediaType && onMediaTypeChange && onCreatedWithChange) {
-    const structuredChips = structuredFilterChips(structuredFilters, customFields);
+    const structuredChips = structuredFilterChips(structuredFilters, customFields, {
+      locale,
+      translate: translateUi,
+    });
     return (
       <div className={cn('flex flex-wrap items-center gap-2', className)}>
         <AdvancedFilterPopover
@@ -330,6 +334,8 @@ const TECHNICAL_SEARCH_KEYS = [
   'bit_rate_0087fbde',
   'file_size_ff044294',
   'date_added_3321b9f6',
+  'video_codec_8f405ca2',
+  'transparency_alpha_49de6b9d',
 ] as const;
 const TECHNICAL_FORMAT_TERMS = [
   ...LIBRARY_RESOLUTION_PRESETS.map((preset) => preset.label),
@@ -423,6 +429,10 @@ function AdvancedFilterPopover({
   const normalized = query.trim().toLocaleLowerCase(locale);
   const matches = (label: string) =>
     !normalized || label.toLocaleLowerCase(locale).includes(normalized);
+  const formatGroups = LIBRARY_FORMAT_GROUPS.map((value) => ({
+    value,
+    label: libraryFormatGroupLabel(value, translateUi),
+  }));
   const creationMethods = CREATION_METHOD_GROUPS.map((option) => ({
     ...option,
     label: libraryLabel(option.label, (key) => translateUi(key)),
@@ -492,30 +502,30 @@ function AdvancedFilterPopover({
           </div>
         </div>
         <div className="max-h-[min(65vh,32rem)] space-y-4 overflow-y-auto p-3">
-          {LIBRARY_FORMAT_GROUPS.some((group) => matches(LIBRARY_FORMAT_GROUP_LABELS[group])) ||
-          matches('Carousels') ? (
+          {formatGroups.some((group) => matches(group.label)) ||
+          matches(translateUi('carousels_0cfcbfc1')) ? (
             <FilterSection label={translateUi('format_2f343666')}>
               {onStructuredFiltersChange
-                ? LIBRARY_FORMAT_GROUPS.filter((group) =>
-                    matches(LIBRARY_FORMAT_GROUP_LABELS[group]),
-                  ).map((group) => (
-                    <FilterChoice
-                      key={group}
-                      label={LIBRARY_FORMAT_GROUP_LABELS[group]}
-                      count={familyCounts?.[group]}
-                      selected={families.includes(group)}
-                      onClick={() =>
-                        onStructuredFiltersChange({
-                          ...structuredFilters,
-                          families: toggleValue(families, group),
-                        })
-                      }
-                    />
-                  ))
+                ? formatGroups
+                    .filter((group) => matches(group.label))
+                    .map((group) => (
+                      <FilterChoice
+                        key={group.value}
+                        label={group.label}
+                        count={familyCounts?.[group.value]}
+                        selected={families.includes(group.value)}
+                        onClick={() =>
+                          onStructuredFiltersChange({
+                            ...structuredFilters,
+                            families: toggleValue(families, group.value),
+                          })
+                        }
+                      />
+                    ))
                 : null}
               {/* A carousel is a set of images or videos, not a file format, so it stays a
                   media-type choice beside the groups. */}
-              {matches('Carousels') ? (
+              {matches(translateUi('carousels_0cfcbfc1')) ? (
                 <FilterChoice
                   label={translateUi('carousels_0cfcbfc1')}
                   selected={mediaType === 'carousel'}
@@ -583,7 +593,7 @@ function AdvancedFilterPopover({
                     />
                   ),
                 )}
-              {onSharedChange && matches('Shared') ? (
+              {onSharedChange && matches(translateUi('shared_e3c4b39d')) ? (
                 <FilterChoice
                   label={translateUi('shared_e3c4b39d')}
                   selected={shared === true}
@@ -594,23 +604,25 @@ function AdvancedFilterPopover({
           ) : null}
 
           {(onUsedChange || onLeadingOnlyChange) &&
-          ['Used', 'Unused', 'Leading version'].some(matches) ? (
+          (['used_ae7d8dfa', 'unused_231aedff', 'leading_version_2d37df72'] as const).some((key) =>
+            matches(translateUi(key)),
+          ) ? (
             <FilterSection label={translateUi('performance_442aded8')}>
-              {onUsedChange && matches('Used') ? (
+              {onUsedChange && matches(translateUi('used_ae7d8dfa')) ? (
                 <FilterChoice
                   label={translateUi('used_ae7d8dfa')}
                   selected={used === true}
                   onClick={() => onUsedChange(used === true ? null : true)}
                 />
               ) : null}
-              {onUsedChange && matches('Unused') ? (
+              {onUsedChange && matches(translateUi('unused_231aedff')) ? (
                 <FilterChoice
                   label={translateUi('unused_231aedff')}
                   selected={used === false}
                   onClick={() => onUsedChange(used === false ? null : false)}
                 />
               ) : null}
-              {onLeadingOnlyChange && matches('Leading version') ? (
+              {onLeadingOnlyChange && matches(translateUi('leading_version_2d37df72')) ? (
                 <FilterChoice
                   label={translateUi('leading_version_2d37df72')}
                   selected={leadingOnly}
@@ -620,7 +632,11 @@ function AdvancedFilterPopover({
             </FilterSection>
           ) : null}
 
-          {onStructuredFiltersChange && ratingField && ['Rating', 'Stars'].some(matches) ? (
+          {onStructuredFiltersChange &&
+          ratingField &&
+          (['rating_9f295304', 'stars_b2547aa0'] as const).some((key) =>
+            matches(translateUi(key)),
+          ) ? (
             <FilterSection label={translateUi('rating_9f295304')}>
               <div className="flex flex-wrap gap-1 px-2">
                 {RATING_STARS.map((stars) => (
