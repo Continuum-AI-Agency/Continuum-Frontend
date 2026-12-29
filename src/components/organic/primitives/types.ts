@@ -1,7 +1,9 @@
 import type {
+  DeliveryConfirmation,
   OrganicMediaStage,
   OrganicUgcSpec,
   PlannerComposition,
+  PublishFailureNotice,
   PublishOptionsByPlatform,
   ShaderStackV1,
 } from '@continuum/contracts';
@@ -96,6 +98,15 @@ export type OrganicCalendarDraft = {
   generationError?: string;
   /** Why the scheduled publish stopped retrying; the backend writes it to `content_json`. */
   publishError?: string;
+  /** The contracts `PublishErrorCode` beside `publishError`, when the Backend had one. */
+  publishErrorCode?: string;
+  /**
+   * The Backend's own reading of the failure (`content_json.publishFailure`): its kind and the one
+   * action that fixes it. Preferred over reading `publishError`, which stays for support.
+   */
+  publishFailure?: PublishFailureNotice;
+  /** How a post that ended unconfirmed was settled: by the platform's read, or the person's word. */
+  deliveryConfirmation?: DeliveryConfirmation;
   generationAttempts?: number;
   backendDraftId?: string;
   /**

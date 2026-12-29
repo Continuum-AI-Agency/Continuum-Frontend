@@ -1,16 +1,18 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
+import type { CalendarDestination } from '@/lib/organic/calendarDestinations';
+import { PLANNER_FAILURE_TONE_LABEL, readCardFailure } from '@/lib/organic/plannerFailure';
 import { postPlatformLabel } from '@/lib/organic/postPlatforms';
 import { readPublishDelivery } from '@/lib/organic/publishFailure';
 import { organicPublishFormatLabel } from '@/lib/organic/publishPresentation';
 import { formatWallClockLabel } from './calendar-utils';
 import { DraftCardMedia, resolveDraftMedia } from './DraftCardMedia';
 import { draftStatusPresentation } from './draft-card-styles';
+import { FailureActionButton, useFailureReason } from './FailureActionButton';
 import { PublishFailureNotice } from './PublishFailureNotice';
-import type { OrganicCalendarDraft } from './types';
 
-export function DraftHoverCardContent({ draft }: { draft: OrganicCalendarDraft }) {
+export function DraftHoverCardContent({ draft }: { draft: CalendarDestination }) {
   const uiText = useTranslations('organic');
   const uiLocale = useLocale();
   const hasCaption = (draft.captionPreview ?? '').trim().length > 0;
@@ -18,6 +20,9 @@ export function DraftHoverCardContent({ draft }: { draft: OrganicCalendarDraft }
   // Delivery feedback rides with the draft on hover and keyboard focus alike: the same reason
   // and next step the card and the preview show, never the platform's own message.
   const delivery = readPublishDelivery(draft);
+  // A publish that did not go out carries its one action here too (o1).
+  const failure = readCardFailure(draft);
+  const failureReason = useFailureReason(failure);
   const hasMedia =
     resolveDraftMedia(draft) !== null ||
     (draft.publishingAssets ?? []).some((asset) => Boolean(asset.storagePath));
@@ -65,7 +70,23 @@ export function DraftHoverCardContent({ draft }: { draft: OrganicCalendarDraft }
           {organicPublishFormatLabel(draft.format, uiText)} · {draft.dateLabel} ·{' '}
           {formatWallClockLabel(draft.timeLabel, uiLocale)}
         </p>
-        {delivery.state === 'failed' && !draft.generationError ? (
+        {failure ? (
+          <div
+            data-testid="planner-draft-hover-publish-failure"
+            data-hover-failure={failure.kind}
+            className={
+              failure.tone === 'error'
+                ? 'space-y-1.5 rounded border border-destructive/30 bg-destructive/10 px-2 py-1.5 text-destructive'
+                : 'space-y-1.5 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-amber-800 dark:text-amber-200'
+            }
+          >
+            <p className="text-2xs font-semibold uppercase tracking-wide">
+              {uiText(PLANNER_FAILURE_TONE_LABEL[failure.tone])}
+            </p>
+            <p className="text-xs">{failureReason}</p>
+            <FailureActionButton draft={draft} failure={failure} variant="button" />
+          </div>
+        ) : delivery.state === 'failed' && !draft.generationError ? (
           <div
             data-testid="planner-draft-hover-publish-failure"
             className="rounded border border-destructive/30 bg-destructive/10 px-2 py-1.5"

@@ -38,6 +38,8 @@ import {
   WandSparkles,
   X,
 } from '@/components/icons';
+import { useDeliveryCheck } from '@/components/organic/hooks/useDeliveryCheck';
+import { useDraftFormatChoice } from '@/components/organic/hooks/useDraftFormatChoice';
 import {
   type SlotTarget,
   useDraftMediaPlacement,
@@ -60,6 +62,7 @@ import { request } from '@/lib/api/http';
 import { uploadDraftCreatives } from '@/lib/creative-assets/uploadDraftCreative';
 import { evaluateDraftReadiness } from '@/lib/organic/draftReadiness';
 import { groupMemberDrafts, isGroup, resolveFrameDraft } from '@/lib/organic/groupDraft';
+import { accountPageUrl, readPlannerFailure } from '@/lib/organic/plannerFailure';
 import { platformVerdicts } from '@/lib/organic/platformSelection';
 import type { OrganicPlatformKey } from '@/lib/organic/platforms';
 import { isPostPlatform, POST_PLATFORMS, type PostFormatOption } from '@/lib/organic/postPlatforms';
@@ -109,6 +112,12 @@ import { MediaSelectPopover } from './MediaSelectPopover';
 import { PlatformIcon, PlatformSelector } from './PlatformSelector';
 import { PostCommandMenu } from './PostCommandMenu';
 import { PostMetaChips } from './PostMetaChips';
+import {
+  AspectRatioNotice,
+  FormatChoiceNotice,
+  PreviewFailureNotice,
+  UnconfirmedDeliveryCheck,
+} from './PreviewFailureNotices';
 import { type DropZoneFallbackAction, PreviewMediaDropZone } from './PreviewMediaDropZone';
 import { PublishFailureNotice } from './PublishFailureNotice';
 import { SocialPostFrame } from './SocialPostFrame';
@@ -1806,6 +1815,82 @@ export function OrganicDraftPreview({
     />
   );
 
+  // ── A post that did not go out, or cannot yet (o2, o5, o6) ──────────────────────
+  const failure = readPlannerFailure(draft);
+  const requestCalendarRefetch = useCalendarStore((state) => state.requestCalendarRefetch);
+  const formatChoiceState = useDraftFormatChoice({
+    plan,
+    draftId: draft.backendDraftId ?? null,
+    onApplied: (response) => {
+      // A stopped draft goes back to draft with its choice applied; the refetch brings the rest.
+      updateDraft(draft.id, (current) => ({
+        ...current,
+        status: current.status === 'failed' ? 'draft' : current.status,
+        updatedAt: response.updated_at ?? current.updatedAt,
+        publishError: undefined,
+        publishErrorCode: undefined,
+        publishFailure: undefined,
+      }));
+      requestCalendarRefetch();
+    },
+  });
+  const deliveryPlatformName = publishPlatformLabel(publishPlatform);
+  const deliveryCheck = useDeliveryCheck({
+    draft,
+    card: storedDraft,
+    platformLabel: deliveryPlatformName,
+    publish,
+  });
+  // A stopped row takes no edit: back to draft first (its content stays), then the edit.
+  const reopenThen = React.useCallback(
+    async (next: () => void) => {
+      if (draft.status === 'failed' && !(await unschedule(storedDraft))) return;
+      next();
+    },
+    [draft.status, storedDraft, unschedule],
+  );
+  const { formatChoice, aspectIssue } = formatChoiceState;
+  const decisionBlockedReason =
+    failure?.kind === 'unconfirmed'
+      ? uiText('deliveryCheckFirst')
+      : formatChoice
+        ? uiText('formatChoiceFirst')
+        : aspectIssue
+          ? uiText('aspectFirst')
+          : null;
+  const failurePanel =
+    failure?.kind === 'unconfirmed' ? (
+      <UnconfirmedDeliveryCheck
+        platformLabel={deliveryPlatformName}
+        accountUrl={accountPageUrl(framePlatform, frameAccount?.handle)}
+        openedAt={deliveryCheck.openedAt}
+        checking={deliveryCheck.checking}
+        errorKey={deliveryCheck.errorKey}
+        onOpenAccount={deliveryCheck.openAccount}
+        onAnswer={(answer) => void deliveryCheck.answer(answer)}
+      />
+    ) : formatChoice ? (
+      <FormatChoiceNotice
+        choice={formatChoice}
+        choosing={formatChoiceState.choosing}
+        failed={draft.status === 'failed'}
+        onPublishAsReel={() =>
+          void formatChoiceState.choose({
+            choice: 'publish_as_reel',
+            expected_updated_at: draft.updatedAt ?? null,
+          })
+        }
+        onReplaceMedia={() => void reopenThen(() => handleFix('media'))}
+      />
+    ) : aspectIssue ? (
+      <AspectRatioNotice
+        issue={aspectIssue}
+        onReplaceImage={() => void reopenThen(() => handleFix('media'))}
+      />
+    ) : failure ? (
+      <PreviewFailureNotice draft={draft} failure={failure} />
+    ) : null;
+
   // ── Footer: when, go, and why not ─────────────────────────────────────────────
   const blocked = readinessItems.length > 0;
   // Scheduling and publishing now meet the same gate, so both say why they are unavailable.
@@ -1823,11 +1908,13 @@ export function OrganicDraftPreview({
           label: whenLabel && !needsTime ? `${approveVerb} · ${whenLabel}` : approveVerb,
           busyLabel: uiText('approving'),
           busy: isApproving,
-          disabledReason: needsTime
-            ? uiText('scheduleTimeRequired')
-            : isUnscheduling
-              ? uiText('scheduleChangePending')
-              : actionBlockedReason,
+          disabledReason:
+            decisionBlockedReason ??
+            (needsTime
+              ? uiText('scheduleTimeRequired')
+              : isUnscheduling
+                ? uiText('scheduleChangePending')
+                : actionBlockedReason),
           onClick: () => void handleApprove(),
         }
       : null;
@@ -1845,13 +1932,18 @@ export function OrganicDraftPreview({
                 })
               : uiText('publishing_582e0f1'),
         busy: isPublishing,
-        disabledReason: actionBlockedReason,
+        disabledReason: decisionBlockedReason ?? actionBlockedReason,
         onClick: () => void handlePublishNow(),
         icon: <Send aria-hidden />,
       }
     : null;
   const footerNote =
-    !editable || isScheduled || needsTime ? null : isUploading ? (
+    !editable || isScheduled || needsTime ? null : decisionBlockedReason ? (
+      // The decision above comes first: until it is made, the post is not ready, whatever else.
+      <p data-footer-reason className="text-xs font-medium text-amber-800 dark:text-amber-200">
+        {decisionBlockedReason}
+      </p>
+    ) : isUploading ? (
       <p data-footer-reason className="text-xs text-muted-foreground">
         {uiText('uploading_your_media_f8efe09')}
       </p>
@@ -1910,6 +2002,7 @@ export function OrganicDraftPreview({
     ) : null;
   const footerAlert = (
     <>
+      {failurePanel}
       {outcomeUnknown && !isPublished && (
         <div
           role="status"

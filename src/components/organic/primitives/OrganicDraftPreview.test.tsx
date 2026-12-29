@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import type { MediaAsset, PublishAccountCandidate } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -2254,5 +2254,103 @@ describe('OrganicDraftPreview — each frame is its own row', () => {
       captionPreview: 'Adapted for TikTok',
       updatedAt: 'T-adapted',
     });
+  });
+});
+
+// o2, o5, o6: what the preview says about a post that did not go out, or cannot yet.
+describe('OrganicDraftPreview — failure notices', () => {
+  it('asks to check the account before a send that may be live goes out again (o2)', async () => {
+    const open = spyOn(window, 'open').mockImplementation(() => null);
+    try {
+      const { container } = render(
+        <OrganicDraftPreview
+          draft={baseDraft({
+            backendDraftId: 'be-1',
+            status: 'failed',
+            updatedAt: 'T0',
+            publishError: 'Instagram may have published this post; check the account first.',
+            publishErrorCode: 'publish_unconfirmed',
+            publishingAssets: [image()],
+          })}
+          brandProfileId="brand-1"
+        />,
+      );
+      expect(container.querySelector('[data-delivery-check]')?.textContent).toContain(
+        'Sent, not confirmed',
+      );
+      expect(screen.queryByText('Does the post show on your account?')).toBeNull();
+      const publishNow = screen.queryByRole('button', { name: 'Publish now' });
+      if (publishNow) expect(publishNow.getAttribute('aria-disabled')).toBe('true');
+
+      fireEvent.click(screen.getByText('Check the account'));
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('Does the post show on your account?')).toBeTruthy();
+      fireEvent.click(screen.getByText('It’s live'));
+      await waitFor(() =>
+        expect(httpCalls.some((call) => call.path.endsWith('/be-1/delivery-check'))).toBe(true),
+      );
+      const call = httpCalls.find((item) => item.path.endsWith('/delivery-check'));
+      expect(call?.method).toBe('POST');
+      expect(call?.body).toEqual({ answer: 'published', expected_updated_at: 'T0' });
+    } finally {
+      open.mockRestore();
+      window.sessionStorage.clear();
+    }
+  });
+
+  it('holds approval until the person picks how a video-only post goes out (o5)', async () => {
+    const { container } = render(
+      <OrganicDraftPreview
+        draft={baseDraft({
+          backendDraftId: 'be-1',
+          format: 'POST',
+          updatedAt: 'T0',
+          publishingAssets: [clip()],
+        })}
+        brandProfileId="brand-1"
+        onApprove={mock()}
+      />,
+    );
+    expect(container.querySelector('[data-format-choice]')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Approve & schedule' }).getAttribute('aria-disabled'),
+    ).toBe('true');
+    expect(httpCalls.some((call) => call.path.endsWith('/format-choice'))).toBe(false);
+
+    fireEvent.click(screen.getByText('Publish as a Reel'));
+    await waitFor(() =>
+      expect(httpCalls.some((call) => call.path.endsWith('/be-1/format-choice'))).toBe(true),
+    );
+    expect(httpCalls.find((call) => call.path.endsWith('/format-choice'))?.body).toEqual({
+      choice: 'publish_as_reel',
+      expected_updated_at: 'T0',
+    });
+  });
+
+  it('shows the allowed proportions for an Instagram image outside them, and crops nothing (o6)', () => {
+    const { container } = render(
+      <OrganicDraftPreview
+        draft={baseDraft({
+          backendDraftId: 'be-1',
+          format: 'POST',
+          mediaSuggestion: {
+            mediaStatus: 'user_supplied',
+            url: 'brand-1/uploads/tall.jpg',
+            assetUrl: 'https://storage.example/brand-1/uploads/tall.jpg',
+            mimeType: 'image/jpeg',
+            width: 1080,
+            height: 1920,
+          },
+        } as Partial<OrganicCalendarDraft>)}
+        brandProfileId="brand-1"
+        onApprove={mock()}
+      />,
+    );
+    const notice = container.querySelector('[data-aspect-notice]');
+    expect(notice?.textContent).toContain('Your image is 9:16 (1080 × 1920)');
+    expect(notice?.textContent).toContain('We don’t crop it for you');
+    expect(
+      screen.getByRole('button', { name: 'Approve & schedule' }).getAttribute('aria-disabled'),
+    ).toBe('true');
   });
 });

@@ -142,6 +142,8 @@ export const PUBLISH_FAILURE_COPY = {
  */
 export type PublishDelivery =
   | { state: 'verified'; postId: string }
+  /** A send that ended unconfirmed, settled live on the person's word (no reader for it). */
+  | { state: 'confirmed' }
   | { state: 'unconfirmed' }
   | { state: 'failed'; reason: string }
   | { state: 'none' };
@@ -151,10 +153,12 @@ export function readPublishDelivery(draft: {
   platform_post_id?: string | null;
   instagram_post_id?: string | null;
   publishError?: string;
+  deliveryConfirmation?: { by: 'platform' | 'person' } | null;
 }): PublishDelivery {
   if (draft.status === 'published') {
     const postId = (draft.platform_post_id ?? draft.instagram_post_id ?? '').trim();
-    return postId ? { state: 'verified', postId } : { state: 'unconfirmed' };
+    if (postId) return { state: 'verified', postId };
+    return draft.deliveryConfirmation ? { state: 'confirmed' } : { state: 'unconfirmed' };
   }
   const reason = draft.publishError?.trim();
   return reason ? { state: 'failed', reason } : { state: 'none' };
