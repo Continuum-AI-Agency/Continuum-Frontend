@@ -47,6 +47,8 @@ export const PERSISTED_CARD_FRAME_TYPES = [
   'ui.media_strip',
   // A headless batch's latest status, keyed by batchId (organic/headless-batch.ts).
   'ui.headless_batch',
+  // What a tool found, drawn as a view; keyed by toolCallId.
+  'ui.composed_view',
 ] as const;
 
 /**
@@ -126,6 +128,8 @@ export const persistedCardKey = (type: string, data: Record<string, unknown>): s
       return `xcall:${readString(data, 'callId')}`;
     case 'ui.media_strip':
       return `media_strip:${readString(data, 'toolCallId')}`;
+    case 'ui.composed_view':
+      return `composed_view:${readString(data, 'toolCallId')}`;
     case 'ui.headless_batch':
       return `headless_batch:${readString(data, 'batchId')}`;
     default:

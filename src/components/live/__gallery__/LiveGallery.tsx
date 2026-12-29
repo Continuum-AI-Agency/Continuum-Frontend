@@ -9,6 +9,7 @@
 //   ?kind=chat  the chat answers, Jaina's and the Organic agent's (chat.ts) — only there: the
 //   canvas draws the sections near the viewport, so anything added to the default page moves
 //   which ones its screenshot holds
+//   ?kind=view  the composed views (views/ComposedView.tsx), only there for the same reason
 
 import { type LiveSize, splitChatAnswer } from '@continuum/contracts';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
@@ -32,6 +33,7 @@ import { GALLERY_CANVAS_TURN, galleryCanvas, galleryCanvasId, galleryLede } from
 import { galleryChatAnswers } from './chat';
 import type { GalleryLocale } from './fixtures';
 import { type GalleryItem, galleryItems } from './items';
+import { GalleryViews } from './views';
 import '../tokens.generated.css';
 
 /** Canvas cells: S/M sit in the rail (4 of 12 columns), L/XL in the focus zone. */
@@ -181,12 +183,14 @@ function LocaleSection({
   filter,
   canvas,
   chat,
+  views,
 }: {
   locale: GalleryLocale;
   messages: AbstractIntlMessages;
   filter: (item: GalleryItem) => boolean;
   canvas: boolean;
   chat: boolean;
+  views: boolean;
 }) {
   const { items, uncoveredForms } = useMemo(() => galleryItems(locale), [locale]);
   const shown = items.filter(filter);
@@ -217,6 +221,7 @@ function LocaleSection({
             <GalleryChat locale={locale} />
           </div>
         ) : null}
+        {views ? <GalleryViews /> : null}
       </section>
     </NextIntlClientProvider>
   );
@@ -251,6 +256,7 @@ export function LiveGallery({
   const only = params.get('only');
   const canvas = (!kind || kind === 'canvas') && !state && (!only || 'canvas'.includes(only));
   const chat = kind === 'chat';
+  const views = kind === 'view';
   const filter = (item: GalleryItem) =>
     (!kind || item.kind === kind) &&
     (!state || item.state === state) &&
@@ -268,6 +274,7 @@ export function LiveGallery({
           {locales.map((locale) => (
             <LocaleSection
               canvas={canvas}
+              views={views}
               chat={chat}
               filter={filter}
               key={locale}

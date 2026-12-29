@@ -11,6 +11,7 @@ import type {
   MediaCostPlan,
   MediaSearchResultsFrame,
   OrganicAccountScope,
+  OrganicComposedViewCard,
   OrganicPostCardData,
   OrganicTrendChartData,
   PipelineQuality,
@@ -86,6 +87,7 @@ export type SkillProposalCardData = {
 
 export type UiCard =
   | { type: 'trend_chart'; data: UiTrendChart }
+  | { type: 'composed_view'; data: OrganicComposedViewCard }
   | { type: 'plan_card'; data: UiPlanCard }
   | { type: 'bulk_plan_card'; data: BulkContentPlan }
   | { type: 'media_strip'; data: ChatMediaStripData }
