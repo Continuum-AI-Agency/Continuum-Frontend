@@ -2144,6 +2144,17 @@ export function OrganicDraftPreview({
           </p>
         </div>
       )}
+      {!optionsOpen &&
+        editable &&
+        framePlatform === 'instagram' &&
+        publishFormat === 'REEL' &&
+        !publishOptions?.instagram?.audio && (
+          <div className="px-3">
+            <Button type="button" variant="outline" size="xs" onClick={() => setOptionsOpen(true)}>
+              {uiText('add_music_611cc9a')}
+            </Button>
+          </div>
+        )}
       {optionsOpen && isPostPlatform(framePlatform) && (
         <ContextualPanel
           title={uiText('platform_options_71c8f32')}
@@ -2161,6 +2172,12 @@ export function OrganicDraftPreview({
               disabled={!editable}
               optionsSaving={
                 savingOptionsFor === draft.id || fieldEditor.savingFields.has('account')
+              }
+              onChooseAccount={() => handleFix('account')}
+              moveToDraft={
+                canCancel && !isUnscheduling
+                  ? { label: cancelLabel, run: () => void unschedule(storedDraft) }
+                  : undefined
               }
               onChange={handlePublishOptionsChange}
             />
