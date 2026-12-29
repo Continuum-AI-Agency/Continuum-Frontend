@@ -15,6 +15,7 @@
 
 import type {
   CreativeProposal,
+  CreativeSketches,
   LiveLocale,
   LiveProject,
   LiveProjectCampaign,
@@ -39,7 +40,6 @@ import {
 import { canvasHrefOf } from '../events';
 import {
   type CreativeFicha,
-  type CreativePreviewsHook,
   type CreativeVariation,
   creativeFichaOf,
   sketchesOf,
@@ -66,8 +66,8 @@ export type CreativeProjectPaneViewProps = {
   baseUrl?: string | null;
   /** The plan that added the pieces to the campaign, as last read. */
   campaign?: LiveProjectCampaign | null;
-  /** Free sketches (option B), when the read carries them. */
-  previews?: CreativePreviewsHook | null;
+  /** Free sketches (option B) of an open proposal. */
+  previews?: CreativeSketches | null;
   /** The brand logo the shell already signed; "Referencias" is left out without it. */
   logoUrl?: string | null;
   loading?: boolean;
@@ -126,7 +126,7 @@ function subOf(
 }
 
 /** The variation's sketch: the first of its pieces option B drew, in the order they are named. */
-function sketchOf(previews: CreativePreviewsHook | null | undefined, variation: CreativeVariation) {
+function sketchOf(previews: CreativeSketches | null | undefined, variation: CreativeVariation) {
   if (previews?.status !== 'ready') return null;
   for (const ref of variation.refs) {
     const hit = previews.items.find((item) => item.ref === ref);
@@ -348,6 +348,7 @@ export function CreativeProjectPane({
       canvasHref={answer?.openUrl ?? canvasHrefOf(project.roomId)}
       baseUrl={baseUrl}
       campaign={answer?.campaign ?? null}
+      previews={answer?.previews ?? null}
       logoUrl={logoUrl}
       loading={read.isLoading}
     />

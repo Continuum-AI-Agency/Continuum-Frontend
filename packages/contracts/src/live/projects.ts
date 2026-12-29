@@ -24,7 +24,7 @@
 // price, the canvas or the drafts moved) and answers with it, so the card shows the new price.
 
 import { z } from 'zod';
-import { creativeProposalSchema } from '../organic/creative-workspace';
+import { creativeProposalSchema, creativeSketchesSchema } from '../organic/creative-workspace';
 import { creativeWorkspaceReasonSchema } from '../organic/workspace-error';
 import { liveBoardVisibilitySchema, liveCanvasSchema } from './canvas';
 
@@ -143,6 +143,8 @@ export const liveProjectProposalResponseSchema = z.object({
   /** The conversation the proposal belongs to; decisions go on it. Null when there is none. */
   sessionId: sessionKey.nullable(),
   proposal: creativeProposalSchema.nullable(),
+  /** Free sketches of an open proposal; `pending` means read again shortly. Never stored. */
+  previews: creativeSketchesSchema.nullable(),
   /** The reader asked for it. A teammate's proposal is read and decided the same way. */
   mine: z.boolean(),
   /** The project's room in Canvas (creativeCanvasPath), relative to the app. */

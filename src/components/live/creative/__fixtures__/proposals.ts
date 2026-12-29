@@ -4,12 +4,12 @@
 import {
   CREATIVE_STEP_FAILURE_TEXT,
   type CreativeProposal,
+  type CreativeSketches,
   creativeProposalSchema,
   type LiveProject,
   type LiveProjectAd,
   type LiveProjectCampaign,
 } from '@continuum/contracts';
-import type { CreativePreviewsHook } from '../ficha';
 
 export const CREATIVE_BRAND_ID = '00000000-0000-4000-8000-00000000c0b1';
 export const CREATIVE_CANVAS_ID = '00000000-0000-4000-8000-00000000c0c1';
@@ -265,7 +265,7 @@ const svg = (fill: string, text: string, w: number, h: number, provisional = fal
   )}`;
 
 /** Sketches as option B returns them: the text-only piece final, two with stand-in photos. */
-export const creativePreviews: CreativePreviewsHook = {
+export const creativePreviews: CreativeSketches = {
   status: 'ready',
   items: HOOKS.map((hook, i) => ({
     ref: `v${i + 1}_feed`,

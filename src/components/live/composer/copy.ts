@@ -118,6 +118,12 @@ export type ChatCopy = {
   /** What the agent is reading while it works, and the one line it folds into. */
   stepsWorking: string;
   stepsDone: (reads: number) => string;
+  /** The project tab the conversation makes creative in. */
+  creativeTab: (project: string) => string;
+  /** The person's answer to "¿En qué pestaña lo armo?", sent as their next message. */
+  buildInTab: (project: string) => string;
+  /** What "Ajustar" writes in the composer, for the person to finish. */
+  adjustCreative: (title: string, project: string | null) => string;
 };
 
 const ES: ChatCopy = {
@@ -233,6 +239,10 @@ const ES: ChatCopy = {
   showDetail: 'Ver detalle',
   stepsWorking: 'Preparando la respuesta',
   stepsDone: (reads) => (reads === 1 ? 'Leyó 1 fuente' : `Leyó ${reads} fuentes`),
+  creativeTab: (project) => `Los creativos van a “${project}”`,
+  buildInTab: (project) => `En “${project}”.`,
+  adjustCreative: (title, project) =>
+    project ? `En “${project}”, ajusta “${title}”: ` : `Ajusta “${title}”: `,
 };
 
 const EN: ChatCopy = {
@@ -347,6 +357,10 @@ const EN: ChatCopy = {
   showDetail: 'Show detail',
   stepsWorking: 'Preparing the answer',
   stepsDone: (reads) => (reads === 1 ? 'Read 1 source' : `Read ${reads} sources`),
+  creativeTab: (project) => `Creatives go to “${project}”`,
+  buildInTab: (project) => `In “${project}”.`,
+  adjustCreative: (title, project) =>
+    project ? `In “${project}”, adjust “${title}”: ` : `Adjust “${title}”: `,
 };
 
 export function chatCopy(locale: ChatLocale): ChatCopy {

@@ -36,6 +36,16 @@ export function quoteFixture(overrides: Partial<PipelineQuote> = {}): PipelineQu
   };
 }
 
+/** Two ads, one per ad set: a proposal whose piece goes to a campaign and not to the Planner. */
+export const campaignFixture: NonNullable<CreativeProposal['input']['campaign']> = {
+  platform: 'meta',
+  adAccountId: 'act_1',
+  campaignId: '10',
+  campaignName: 'January bookings',
+  adSets: [{ id: '20' }, { id: '21' }],
+  ads: [{ ref: 'hero', name: 'Hero ad', primaryText: 'Spring is here.' }],
+};
+
 export function proposalFixture(overrides: Partial<CreativeProposal> = {}): CreativeProposal {
   return {
     id: '11111111-1111-4111-8111-111111111111',

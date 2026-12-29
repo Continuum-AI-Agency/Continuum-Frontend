@@ -145,15 +145,9 @@ export type CreativeFicha = {
   failure: CreativeStepFailure | null;
 };
 
-/**
- * Free sketches of an open proposal (option B). The project read does not carry them yet (its
- * `proposal` is the stored one, without `previews`), so only fixtures pass them today.
- */
-export type CreativePreviewsHook = CreativeSketches;
-
 /** Drawn sketches, how many carry a stand-in photo and how many videos got none; null until ready. */
 export function sketchesOf(
-  previews: CreativePreviewsHook | null | undefined,
+  previews: CreativeSketches | null | undefined,
 ): { drawn: number; provisional: number; skippedVideos: number } | null {
   if (previews?.status !== 'ready') return null;
   const skippedVideos = previews.skippedVideos ?? 0;

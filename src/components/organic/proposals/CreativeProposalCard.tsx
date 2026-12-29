@@ -59,6 +59,7 @@ import { CreativeResultActions } from '../CreativeResultActions';
 import { type CreativeWorkspaceNotice, useCreativeWorkspace } from '../CreativeWorkspaceContext';
 import { useStoredAccountScope } from '../hooks/useOrganicAccountScope';
 import { AccountPicker } from '../primitives/DraftReviewChrome';
+import { CampaignInLive } from './CampaignInLive';
 import {
   allowedActions,
   autoRepriceKey,
@@ -289,7 +290,9 @@ function CreativeProposalView({
       ? progress.slots.filter(({ stage }) => stage !== 'placed').length
       : 0;
   const reviewingPosts = pending === 'schedule' || pending === 'publish' || pending === 'place';
-  const slots = (
+  const slots = proposal.input.campaign ? (
+    <CampaignInLive brandId={brandId} proposal={proposal} campaign={proposal.input.campaign} />
+  ) : (
     <SlotsSection
       brandId={brandId}
       input={input}

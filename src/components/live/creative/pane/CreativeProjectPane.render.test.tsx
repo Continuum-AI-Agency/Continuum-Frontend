@@ -45,6 +45,7 @@ mock.module('@/lib/api/http', () => {
       project: creativeProject,
       sessionId: CREATIVE_SESSION_ID,
       proposal: current,
+      previews: current?.status === 'proposed' ? creativePreviews : null,
       mine: true,
       openUrl: creativeCanvasPath(CREATIVE_ROOM_ID, CREATIVE_SESSION_ID),
       campaign: null,
@@ -229,6 +230,8 @@ describe('CreativeProjectPane', () => {
     const read = sent.find((s) => s.path.endsWith('/proposal'));
     expect(read?.path).toBe(`/api/live/projects/${CREATIVE_CANVAS_ID}/proposal`);
     expect(read?.body).toEqual({ brandId: CREATIVE_BRAND_ID });
+    // The read's free sketches are drawn, one per variation.
+    expect(screen.getAllByTestId('creative-sketch-tile')).toHaveLength(3);
     expect(screen.getByTestId('creative-pane-open-canvas').getAttribute('href')).toContain(
       `sessionId=${CREATIVE_SESSION_ID}`,
     );

@@ -31,6 +31,8 @@ export function CreativeResultActions({
   const ref = media.at(-1) ?? input.edits?.at(-1)?.ref ?? input.nodes.at(-1)?.ref;
   if (!ref || !Object.hasOwn(proposal.refToId, ref)) return null;
   const unplanned = proposal.status === 'running' && !input.placements.length;
+  // Campaign ads never go to the Planner: Live adds them to the campaign.
+  const forPlanner = unplanned && !input.campaign;
   const canBranch =
     !failure && (unplanned || proposal.status === 'placed' || proposal.status === 'delivered');
   const options = { title: input.title, ref };
@@ -56,7 +58,7 @@ export function CreativeResultActions({
           {t('resultVariations')}
         </Button>
       )}
-      {unplanned && media.length > 0 && (
+      {forPlanner && media.length > 0 && (
         <Button
           type="button"
           variant="outline"

@@ -1,5 +1,5 @@
-// How the creative card and the tab picker reach the Live chat without holding it (the chat is
-// LiveChat.tsx, owned by another lane until the organic Jaina merge lands):
+// How the creative card and the tab picker reach the Live chat without holding it (LiveChat hears
+// both through composer/useChatProject.ts):
 //
 //   live:creative-adjust     "Ajustar" on the card: the chat puts the cursor in the composer with
 //                            the project named, so the next message revises this proposal.

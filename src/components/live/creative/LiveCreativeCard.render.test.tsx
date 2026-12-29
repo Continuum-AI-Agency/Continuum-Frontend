@@ -5,6 +5,7 @@
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import {
   type CreativeProposal,
+  type CreativeSketches,
   creativeProposalSchema,
   creativeCanvasPath,
   type LiveProjectCampaign,
@@ -39,6 +40,9 @@ let decideAnswer: Partial<LiveProjectDecideResponse> = {};
 let campaign: LiveProjectCampaign | null = null;
 let turnOnAnswer: LiveProjectCampaign | null = null;
 let mine = true;
+/** The free sketches each read answers, the last one repeated. */
+let sketches: (CreativeSketches | null)[] = [null];
+let turnOnRefusal: { status: number; body: unknown } | null = null;
 let refusal: { status: number; body: unknown } | null = null;
 /** Holds proposal reads until opened, to look at the card before the read lands. */
 let gate: { promise: Promise<void>; open: () => void } | null = null;
@@ -59,6 +63,8 @@ mock.module('@/lib/api/http', () => {
       };
     }
     if (path.endsWith('/turn-on')) {
+      if (turnOnRefusal)
+        throw new ApiError('refused', turnOnRefusal.status, undefined, turnOnRefusal.body as never);
       if (!turnOnAnswer) throw new ApiError('lost', 500, undefined, {} as never);
       campaign = turnOnAnswer;
       return campaign;
@@ -69,6 +75,7 @@ mock.module('@/lib/api/http', () => {
       project: creativeProject,
       sessionId: CREATIVE_SESSION_ID,
       proposal: proposal ?? null,
+      previews: sketches.length > 1 ? sketches.shift() : sketches[0],
       mine,
       openUrl: creativeCanvasPath(CREATIVE_ROOM_ID, mine ? CREATIVE_SESSION_ID : null),
       campaign,
@@ -98,6 +105,8 @@ afterEach(() => {
   campaign = null;
   turnOnAnswer = null;
   mine = true;
+  sketches = [null];
+  turnOnRefusal = null;
   globalThis.fetch = realFetch;
 });
 
@@ -581,6 +590,48 @@ describe('LiveCreativeCard', () => {
     expect(screen.getAllByTestId('creative-card-ad').every((row) => row.dataset.state === 'paused')).toBe(true);
     const call = sent.findIndex((s) => s.path.endsWith('/turn-on'));
     await waitFor(() => expect(sent.slice(call + 1).some((s) => s.path.endsWith('/proposal'))).toBe(true));
+  });
+
+  it('"Activar" refused by Ejecutar says why, in the reader’s words', async () => {
+    reads = [fx.campaignSent];
+    campaign = campaignPlan();
+    turnOnRefusal = { status: 409, body: { error: 'too_many_rounds', message: 'raw English' } };
+    render(<Wired />);
+    await waitFor(() => expect((screen.getByTestId('creative-card-turn-on') as HTMLButtonElement).disabled).toBe(false));
+    await click('creative-card-turn-on');
+    await click('creative-card-turn-on-yes');
+    await waitFor(() => screen.getByTestId('creative-card-turn-on-failed'));
+    expect(screen.getByTestId('creative-card-turn-on-failed').textContent).toBe(
+      'Estos anuncios ya se activaron y deshicieron demasiadas veces. Actívalos en Meta.',
+    );
+  });
+
+  it('reads again while the free sketches are drawn, and stops once they are ready', async () => {
+    reads = [fresh(fx.review)];
+    sketches = [{ status: 'pending', items: [] }, creativePreviews];
+    render(<Wired />);
+    await waitFor(() => screen.getByTestId('creative-card-create'));
+    expect(screen.queryByTestId('creative-card-sketches')).toBeNull();
+    await waitFor(() => screen.getByTestId('creative-card-sketches'), { timeout: 5_000 });
+    const calls = sent.length;
+    expect(calls).toBe(2);
+    await new Promise((resolve) => setTimeout(resolve, 1_800));
+    expect(sent).toHaveLength(calls);
+  }, 15_000);
+
+  it('says nothing while the first read is out, and shows the stand-in when there is no proposal', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <LiveCreativeCard
+          brandId={CREATIVE_BRAND_ID}
+          canvasId={CREATIVE_CANVAS_ID}
+          sessionId={CREATIVE_SESSION_ID}
+          fallback={<p>stand-in</p>}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByText('stand-in')).toBeNull();
+    await waitFor(() => screen.getByText('stand-in'));
   });
 
   it('the plan opens in Ejecutar, where it is undone', async () => {

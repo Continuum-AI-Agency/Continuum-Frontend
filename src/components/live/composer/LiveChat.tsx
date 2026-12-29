@@ -32,6 +32,7 @@ import {
   type LiveChatReference,
   type LiveModule,
   type LiveNowResponse,
+  type LiveProject,
   type LiveSelection,
   liveModuleLayerOf,
   splitChatAnswer,
@@ -49,9 +50,8 @@ import {
   useState,
 } from 'react';
 import { MentionifiedText } from '@/components/chat/mentionified-text';
-import { CreativeProposalCards, creativeProposalsOf } from '@/components/jaina/CreativeProposalCards';
 import { type ChatScope, isSameChatScope } from '@/components/chat/sessionScope';
-import { ArrowUpRight, RotateCcw, Send, Sparkles, X } from '@/components/icons';
+import { ArrowUpRight, RotateCcw, Send, Sparkles, WandSparkles, X } from '@/components/icons';
 import { askApi } from '@/components/live/ask/api';
 import { askScopeLines } from '@/components/live/ask/prompt';
 import { Button } from '@/components/ui/button';
@@ -68,6 +68,7 @@ import {
 } from '@/lib/jaina/turnRequest';
 import { cn } from '@/lib/utils';
 import { useNavCopy } from '../canvases/navCopy';
+import { canvasRoomOf } from '../creative/events';
 import { lazyPart } from '../now/lazyPart';
 import { PushToTalkButton } from '../voice/PushToTalkButton';
 import { ChatAnswer } from './ChatAnswer';
@@ -81,7 +82,9 @@ import {
   TurnReferences,
   useChatReferences,
 } from './ChatReferences';
+import { CreativeCardSlot } from './CreativeCardSlot';
 import { say, useChatCopy, useChatLocale } from './copy';
+import { asksForTab, creativeCardsOf } from './creativeCards';
 import { useLiveChatEvents } from './events';
 import { FullAnswerSheet } from './FullAnswer';
 import { flashModuleWhenThere, JainaReceipt, onPhone } from './JainaReceipt';
@@ -100,6 +103,7 @@ import {
   turnModuleIds,
 } from './transcript';
 import { useTurnResume, useTurnResumeController } from './turnResume';
+import { useChatProject } from './useChatProject';
 
 /** The Ejecutar card (an answer that proposed a plan), a chunk loaded when one arrives. */
 const ExecutionPlanCardPart = lazyPart('ExecutionPlanCard', () =>
@@ -176,10 +180,11 @@ const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /**
  * Organic frames that are a card someone reads or answers (the rest are job bookkeeping). A
- * Canvas proposal is not one of them: every surface draws it (`CreativeProposalCards`).
+ * Canvas proposal and the question of which tab it goes in are not: the chat draws them itself
+ * (`CreativeCardSlot`).
  */
 const CARD_FRAME =
-  /^(?!ui\.creative_proposal$)(?:ui\.|tool\.approval_required$|creative_approval$|agent\.delegated$)/;
+  /^(?!ui\.creative_(?:proposal|project_needed)$)(?:ui\.|tool\.approval_required$|creative_approval$|agent\.delegated$)/;
 
 const newId = (): string =>
   typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -510,6 +515,9 @@ export function LiveChat({
     );
   }, []);
 
+  // The project tab the conversation makes creative in (useChatProject), read at send time.
+  const projectRef = useRef<LiveProject | null>(null);
+
   /** The fields every request of this conversation carries. */
   const turnContext = useCallback(
     () => ({
@@ -519,6 +527,7 @@ export function LiveChat({
       locale: jainaTurnLocaleOf(uiLocale),
       weekStart: weekStartIso(),
       ...(adAccountId ? { adAccountId } : {}),
+      ...(projectRef.current ? { canvasRoom: canvasRoomOf(projectRef.current) } : {}),
     }),
     [adAccountId, brandId, sessionId, uiLocale],
   );
@@ -694,6 +703,48 @@ export function LiveChat({
       ...(jaina.error ? { error: jaina.error.message } : {}),
     });
   };
+  const turns = lines.filter((line): line is ChatTurn => line.kind === 'turn');
+  const answers = new Map(turns.map((turn) => [turn.id, answerOf(turn)]));
+
+  // Each creative proposal is drawn once, at the turn that filed its latest revision, against the
+  // project tab whose room it names.
+  const creative = creativeCardsOf(
+    turns.map(({ id }) => ({ id, frames: answers.get(id)?.facts?.organic ?? [] })),
+  );
+  /** The last answer asks which project tab: a later turn, or a tab chosen meanwhile, settles it. */
+  const asking = turns.find((turn) => {
+    const answer = answers.get(turn.id);
+    if (!onLive || !answer || answer.streaming || turn.index !== lastIndex) return false;
+    return asksForTab(answer.facts?.organic ?? []);
+  });
+  const chatProject = useChatProject({
+    brandId,
+    sessionId,
+    viewedCanvasId: viewed.canvasId,
+    enabled: onLive,
+    needed: creative.byTurn.size > 0,
+    lastRoomId: creative.lastRoomId,
+    onSelected: ({ project, created }) => {
+      const answered = projectRef.current ? undefined : asking;
+      projectRef.current = project;
+      onOpenCanvas?.(project.canvasId);
+      if (!answered) return;
+      // The tab is the answer to Jaina's question: she goes on with what was asked.
+      updateTurn(answered.id, { chosenTab: { name: project.name, created } });
+      ask(copy.buildInTab(project.name));
+    },
+    onAdjust: (detail, project) => {
+      setOpen(true);
+      const start = copy.adjustCreative(detail.title, project?.name ?? null);
+      setText((held) => (held.trim() ? held : start));
+      window.setTimeout(() => {
+        const input = inputRef.current;
+        input?.focus();
+        input?.setSelectionRange(input.value.length, input.value.length);
+      }, 0);
+    },
+  });
+  projectRef.current = chatProject.project;
 
   /** The ids a turn placed or updated on its canvas. */
   const touchedIds = (turn: ChatTurn): readonly string[] =>
@@ -782,14 +833,18 @@ export function LiveChat({
 
   const organicCardsOf = (turn: ChatTurn, answer: TurnAnswer | null): ReactNode => {
     const frames = answer?.facts?.organic ?? [];
-    if (frames.length === 0) return null;
-    // A Canvas proposal is a small card on every surface; the studio opens it ("Abrir en Canvas").
-    const proposals = creativeProposalsOf(frames);
-    const cards = renderOrganicCards ? organicSlotOf(turn, answer, frames) : null;
-    if (proposals.length === 0) return cards;
+    const placed = creative.byTurn.get(turn.id) ?? [];
+    const picker = turn.chosenTab ?? (turn === asking && !chatProject.project ? 'open' : null);
+    const cards = frames.length > 0 ? organicSlotOf(turn, answer, frames) : null;
+    if (placed.length === 0 && !picker) return cards;
     return (
       <>
-        <CreativeProposalCards proposals={proposals} />
+        <CreativeCardSlot
+          brandId={brandId}
+          placed={placed}
+          projects={chatProject.projects}
+          picker={picker}
+        />
         {cards}
       </>
     );
@@ -836,10 +891,8 @@ export function LiveChat({
   const cardsElsewhere =
     onLive &&
     !renderOrganicCards &&
-    lines.some(
-      (line) =>
-        line.kind === 'turn' &&
-        (answerOf(line)?.facts?.organic ?? []).some((frame) => CARD_FRAME.test(frame.type)),
+    turns.some((turn) =>
+      (answers.get(turn.id)?.facts?.organic ?? []).some((frame) => CARD_FRAME.test(frame.type)),
     );
   const from = onLive ? '/dashboard' : '/jaina';
 
@@ -914,7 +967,7 @@ export function LiveChat({
                 </li>
               );
             }
-            const answer = answerOf(line);
+            const answer = answers.get(line.id) ?? null;
             const modules = receiptModules(line);
             return (
               <li
@@ -1005,6 +1058,16 @@ export function LiveChat({
         onRemove={chatReferences.remove}
         references={chatReferences.references}
       />
+      {chatProject.project ? (
+        <p
+          className="mx-3 mb-1.5 flex shrink-0 items-center gap-1.5 text-muted-foreground text-xs"
+          data-testid="live-chat-project"
+          data-canvas-id={chatProject.project.canvasId}
+        >
+          <WandSparkles className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <span className="truncate">{copy.creativeTab(chatProject.project.name)}</span>
+        </p>
+      ) : null}
       <form
         onSubmit={submit}
         className="mx-3 mb-3 flex shrink-0 items-end gap-1.5 rounded-xl border border-border bg-background p-1.5 pl-2.5 focus-within:border-primary/60"

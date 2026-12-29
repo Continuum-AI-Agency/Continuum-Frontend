@@ -39,7 +39,7 @@ export function CampaignPlan({
   pending: boolean;
   disabled: boolean;
   /** The last "Activar" could not be confirmed. */
-  failed: boolean;
+  failed: boolean | string;
   onTurnOn?: () => void;
 }) {
   const words = copy.campaign;
@@ -99,7 +99,7 @@ export function CampaignPlan({
           role="alert"
           data-testid="creative-card-turn-on-failed"
         >
-          {words.turnOnFailed}
+          {typeof failed === 'string' ? failed : words.turnOnFailed}
         </p>
       ) : null}
       {state.canTurnOn ? (

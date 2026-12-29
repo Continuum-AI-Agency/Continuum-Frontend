@@ -21,14 +21,16 @@
 
 import type {
   CreativeProposal,
+  CreativeSketches,
   CreativeWorkspaceReason,
+  LiveErrorCode,
   LiveLocale,
   LiveProjectCampaign,
   LiveProjectDecisionAction,
   PublishPlatform,
 } from '@continuum/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -54,6 +56,7 @@ import {
   useTurnOnLiveProject,
 } from '@/lib/live/projects';
 import { cn } from '@/lib/utils';
+import { liveErrorText } from '../errorCopy';
 import { useLiveCanvasLocale } from '../shell/LiveLocaleProvider';
 import { exButton, exStatus, type StatusTone } from '../execute/styles';
 import { BaseThumb, useCreativeBaseUrl } from './BaseThumb';
@@ -77,7 +80,6 @@ import {
   type CreativeFicha,
   type CreativeFichaCampaign,
   type CreativePhase,
-  type CreativePreviewsHook,
   creativeActionsOf,
   creativeFichaOf,
   sketchesOf,
@@ -98,14 +100,14 @@ export type CreativeCardViewProps = {
   baseUrl?: string | null;
   /** The plan that added the pieces to the campaign, as last read. */
   campaign?: LiveProjectCampaign | null;
-  /** The last "Activar" could not be confirmed. */
-  turnOnFailed?: boolean;
+  /** The last "Activar" was refused, for the reason given, or (true) could not be confirmed. */
+  turnOnFailed?: boolean | string;
   pending?: CreativeCardPending;
   refusal?: CreativeCardRefusal | null;
   /** When a read confirmed the delivery (Programado / Publicado). */
   confirmedAt?: string | null;
-  /** Free sketches (option B), when the read carries them: the card notes them (c4-b-boceto). */
-  previews?: CreativePreviewsHook | null;
+  /** Free sketches (option B) of an open proposal: the card notes them (c4-b-boceto). */
+  previews?: CreativeSketches | null;
   /**
    * True until a read made after the card appeared: the proposal on hand may be an older revision,
    * so no price and no approve button are shown yet.
@@ -723,22 +725,35 @@ export function CreativeCardView({
   );
 }
 
+/** Refusals of "Activar" that say why; any other failure may hide a plan that was filed. */
+const TURN_ON_REFUSALS: ReadonlySet<string | null> = new Set<LiveErrorCode>([
+  'discarded',
+  'no_created_ads',
+  'not_finished',
+  'paid_budget_short',
+  'too_many_rounds',
+  'waiting_for_admin',
+]);
+
 /**
  * The card for one project tab, wired to the project routes: reads the project's proposal, sends
  * the person's decision on the revision shown, and re-reads after it so a delivery is shown as
- * confirmed only from a read. Renders nothing until the project has a proposal.
+ * confirmed only from a read. Renders nothing while the first read is out, and `fallback` when it
+ * fails or finds no proposal.
  */
 export function LiveCreativeCard({
   brandId,
   canvasId,
   sessionId,
   fallbackLocale = 'es',
+  fallback = null,
 }: {
   brandId: string;
   canvasId: string;
   /** The Jaina conversation (organic session) the proposal belongs to, when the chat knows it. */
   sessionId: string | null;
   fallbackLocale?: LiveLocale;
+  fallback?: ReactNode;
 }) {
   const locale = useLiveCanvasLocale(fallbackLocale);
   const queryClient = useQueryClient();
@@ -748,11 +763,11 @@ export function LiveCreativeCard({
   const [pending, setPending] = useState<CreativeCardPending>(null);
   const [refusal, setRefusal] = useState<CreativeCardRefusal | null>(null);
   const [confirmedAt, setConfirmedAt] = useState<string | null>(null);
-  const [turnOnFailed, setTurnOnFailed] = useState(false);
+  const [turnOnFailed, setTurnOnFailed] = useState<boolean | string>(false);
   const answer = read.data;
   const proposal = answer?.proposal ?? null;
   const baseUrl = useCreativeBaseUrl(brandId, proposal?.input.base);
-  if (!answer || !proposal) return null;
+  if (!answer || !proposal) return read.isPending ? null : fallback;
   const session = answer.sessionId ?? proposal.sessionId;
 
   /** Reads the project again and hands it to every other view of it. */
@@ -807,9 +822,10 @@ export function LiveCreativeCard({
       // An ad is only called on once a read says so.
       await readAgain({ sessionId: session });
     } catch (error) {
-      const { error: reason } = liveProjectFailureOf(error);
+      const { error: reason, live } = liveProjectFailureOf(error);
       if (reason === 'access_denied') setRefusal({ reason });
-      else setTurnOnFailed(true);
+      // Ejecutar said no, and why (too many rounds, not all created yet): nothing was turned on.
+      else setTurnOnFailed(TURN_ON_REFUSALS.has(live) ? liveErrorText(error, locale) : true);
       // The answer may have been lost after the plan was filed: show what is there now.
       void queryClient.invalidateQueries({ queryKey: liveProjectKeys.proposals(brandId, canvasId) });
     } finally {
@@ -825,6 +841,7 @@ export function LiveCreativeCard({
       mine={answer.mine}
       baseUrl={baseUrl}
       campaign={answer.campaign}
+      previews={answer.previews}
       turnOnFailed={turnOnFailed}
       pending={pending}
       refusal={refusal}
