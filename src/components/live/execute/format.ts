@@ -5,8 +5,9 @@ import {
   type ExecutionDiffRow,
   type ExecutionTarget,
   executionDiffRowWords,
+  formatLiveMoney,
+  liveNumberFormat,
 } from '@continuum/contracts';
-import { formatCurrency } from '@/lib/money/display';
 import type { ExecuteLocale } from './copy';
 
 const intlLocale = (locale: ExecuteLocale) => (locale === 'es' ? 'es-AR' : 'en-US');
@@ -85,7 +86,7 @@ export function metricName(metric: string | null, locale: ExecuteLocale): string
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** A measured figure, as the metric reads: "$468", "1,21 %", "74". */
+/** A measured figure, as the metric reads: "$468", "1.21 %", "74"; digits in the brand's marks. */
 export function metricValue(
   value: number | null,
   metric: string | null,
@@ -93,7 +94,7 @@ export function metricValue(
 ): string {
   if (value === null) return '—';
   const known = metric ? METRIC_WORDS[metric.toLowerCase()] : undefined;
-  const number = new Intl.NumberFormat(intlLocale(locale), {
+  const number = liveNumberFormat(locale, {
     maximumFractionDigits: Math.abs(value) < 10 ? 2 : 0,
   }).format(value);
   if (known?.money) return `$${number}`;
@@ -122,10 +123,10 @@ export function weekRange(from: Date, to: Date, locale: ExecuteLocale): string {
 }
 
 /**
- * A plan's diff row as the person reads it: "Presupuesto diario · $1,00 USD → $1,20 USD",
+ * A plan's diff row as the person reads it: "Presupuesto diario · $1.00 USD → $1.20 USD",
  * "Estado · Activa → Pausada". The words and the platform's scale are the contracts'
  * (executionDiffRowWords: Meta's own currency offsets, Google's micros); the money is spelled by
- * the screens' money rule (src/lib/money/display.ts), digits in the given language.
+ * Live's money rule (contracts formatLiveMoney), digits in the brand's country's marks.
  */
 export function diffRowWords(
   row: ExecutionDiffRow,
@@ -133,6 +134,6 @@ export function diffRowWords(
   language: ExecuteLocale,
 ): { label: string; before: string; after: string } {
   return executionDiffRowWords(row, target, language, (major, currency) =>
-    formatCurrency(major, currency, language),
+    formatLiveMoney(major, currency, language),
   );
 }

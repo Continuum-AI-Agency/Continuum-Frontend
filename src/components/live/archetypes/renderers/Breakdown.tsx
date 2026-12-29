@@ -5,7 +5,7 @@
 // more slices, an unmeasured share, a small module — draws as bars in one hue, longest first as
 // the read listed them. The share and the figure are always written, never left to the mark.
 
-import type { BreakdownData } from '@continuum/contracts';
+import { type BreakdownData, liveNumberFormat } from '@continuum/contracts';
 import { breakdownSliceElement } from '@/components/live/ask/elements';
 import { SelectableRow } from '@/components/live/ask/Selectable';
 import { cn } from '@/lib/utils';
@@ -34,9 +34,7 @@ export function breakdownForm(data: BreakdownData, size: string): 'donut' | 'bar
 
 function shareLabel(share: number | null, locale: string): string | null {
   if (share == null) return null;
-  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(
-    share,
-  );
+  return liveNumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(share);
 }
 
 /** Arc paths for a ring of radius 40 (inner 28) around 50,50, with a 2-unit gap between slices. */

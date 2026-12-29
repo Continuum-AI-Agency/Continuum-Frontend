@@ -80,6 +80,6 @@ describe('the Execute sheet says the change as a person reads it', () => {
   it('in Spanish: the field, the money and the status agree with a campaign', () => {
     render(<Sheet locale="es" />);
     // Spanish groups from five digits on (CLDR): 5000, but 15.000.
-    expect(rows()).toEqual(['Presupuesto diario¥5000 JPY→¥6000 JPY', 'EstadoPausada→Activa']);
+    expect(rows()).toEqual(['Presupuesto diario¥5,000 JPY→¥6,000 JPY', 'EstadoPausada→Activa']);
   });
 });
