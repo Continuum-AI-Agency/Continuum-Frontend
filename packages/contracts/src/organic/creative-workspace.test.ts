@@ -259,15 +259,13 @@ describe('proposal sketches', () => {
     height: 1080,
     provisional: true,
     photo: 'library',
-    layers: [
-      { name: 'Foto', final: false },
-      { name: 'Gancho', final: true },
-    ],
+    layers: [{ name: 'Foto provisional', final: false }],
   };
   const previews = {
     status: 'ready',
     items: [sketch],
     skipped: 1,
+    skippedVideos: 1,
     expiresAt: '2027-01-04T13:00:00Z',
   };
 
@@ -297,5 +295,13 @@ describe('proposal sketches', () => {
       creativeSketchesSchema.safeParse({ ...previews, items: Array(9).fill(sketch) }).success,
     ).toBe(false);
     expect(creativeSketchesSchema.safeParse({ status: 'drawing', items: [] }).success).toBe(false);
+  });
+
+  it('says how many video pieces have no sketch, even when nothing could be drawn', () => {
+    const onlyVideo = { status: 'unavailable', items: [], skipped: 2, skippedVideos: 2 };
+    expect(creativeSketchesSchema.parse(onlyVideo)).toEqual(onlyVideo);
+    expect(creativeSketchesSchema.safeParse({ ...onlyVideo, skippedVideos: -1 }).success).toBe(
+      false,
+    );
   });
 });

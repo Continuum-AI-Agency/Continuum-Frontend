@@ -481,16 +481,20 @@ export const creativeWorkspaceRequestSchema = z.discriminatedUnion('operation', 
 ]);
 export type CreativeWorkspaceRequest = z.infer<typeof creativeWorkspaceRequestSchema>;
 /**
- * Free sketches of an open proposal ("boceto gratis", approved 2026-12-28): each piece drawn
- * with its real text, logo and button layers by the same compositor the approval uses, before
- * anything is spent. Where the run will generate the photo, a stand-in photo goes under it
- * (greyed) and `provisional` is true. Sketches are never saved to the Library and cost 0 credits.
- * - `photo`: where the pixels under the layers came from. `final` is the exact base photo, so a
- *   sketch with `provisional: false` IS the finished piece. `existing` is the output the node
- *   holds today, `reference` an image wired into the generator, `library` a similar Library
- *   photo, `neutral` a flat grey.
+ * Free sketches of an open proposal ("boceto gratis", approved 2026-12-28), drawn before anything
+ * is spent. Sketches are never saved to the Library and cost 0 credits.
+ * - A piece that keeps its photo (text, logo and button layers over a Library photo) is drawn by
+ *   the same compositor the approval uses: `provisional: false`, and the sketch IS the finished
+ *   piece.
+ * - A piece whose photo the run will generate is a greyed stand-in photo, labelled on the image
+ *   itself ("Foto provisional" / "Stand-in photo", in the brand's language): `provisional: true`.
+ *   No layer is drawn over a photo the same batch generates (decided 2026-12-28).
+ * - `photo`: where the pixels came from. `final` is the exact base photo. `existing` is the
+ *   output the node holds today, `reference` an image wired into the generator, `library` a
+ *   Library photo found by text search on the prompt, `neutral` a flat grey.
  * - `layers`: the piece's layers bottom first; `final` says the layer is drawn exactly as it will
- *   be (text, logo, button), false when its pixels are a stand-in.
+ *   be (text, logo, button), false when its pixels are a stand-in (the stand-in photo itself,
+ *   named by its label).
  * - `url`: a short-lived signed link (`expiresAt`). Re-read the workspace for a fresh one.
  */
 export const CREATIVE_SKETCH_LIMIT = 8;
@@ -520,14 +524,19 @@ export const creativeSketchSchema = z
 export type CreativeSketch = z.infer<typeof creativeSketchSchema>;
 /**
  * `pending`: the proposal landed and its sketches are still being drawn; read again shortly.
- * `ready`: `items` are drawn (possibly fewer than the pieces: video and unreadable pieces are
- * `skipped`). `unavailable`: no sketch can be drawn for this revision.
+ * `ready`: `items` are drawn (possibly fewer than the pieces: video, unreadable pieces and those
+ * past the cap are `skipped`). `unavailable`: no sketch can be drawn for this revision (a batch
+ * of only video says so with its counts).
+ * - `skipped`: pieces with no sketch, for any reason.
+ * - `skippedVideos`: how many of `skipped` are video (a generated clip or a timeline cut). Video
+ *   is never sketched; show the count ("1 vídeo sin boceto") so no piece goes unmentioned.
  */
 export const creativeSketchesSchema = z
   .object({
     status: z.enum(['pending', 'ready', 'unavailable']),
     items: z.array(creativeSketchSchema).max(CREATIVE_SKETCH_LIMIT),
     skipped: z.number().int().nonnegative().max(50).optional(),
+    skippedVideos: z.number().int().nonnegative().max(50).optional(),
     expiresAt: z.string().datetime({ offset: true }).optional(),
   })
   .strict();
