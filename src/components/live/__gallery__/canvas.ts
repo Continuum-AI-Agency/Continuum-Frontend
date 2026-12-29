@@ -60,7 +60,7 @@ const PLACED: readonly Placed[] = [
   { fixture: 'ranked_list-creatives', type: 'creative-dna', size: 'L', origin: 'jaina', turn: 2 },
   { fixture: 'retention', type: 'asset-ad-analysis', size: 'M' },
   { fixture: 'bubble_map', type: 'competitor-moves', size: 'L' },
-  { fixture: 'feed', type: 'competitor-organic-feed', size: 'M' },
+  { fixture: 'feed-posts', type: 'competitor-organic-feed', size: 'M' },
   { fixture: 'alert', type: 'watchman-paid-alert', size: 'M', origin: 'watchman' },
   { fixture: 'calendar', type: 'home-checklist', size: 'L' },
 ];
