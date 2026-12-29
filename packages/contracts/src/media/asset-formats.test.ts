@@ -10,6 +10,7 @@ import {
   isPlayableSidecarPreview,
   LIBRARY_ACCEPT_ATTRIBUTE,
   LIBRARY_FORMATS,
+  LIBRARY_LARGE_MEDIA_MAX_BYTES,
   LIBRARY_PROJECT_FILE_MAX_BYTES,
   LIBRARY_UPLOAD_MAX_BYTES,
   LIBRARY_ZIP_FORMATS,
@@ -324,8 +325,17 @@ describe('libraryUploadRefusal (decided before any byte is sent)', () => {
   it('names every refusal: fonts, the Storage cap, and the forge project-file cap', () => {
     expect(libraryUploadRefusal({ fileName: 'Brand.otf', sizeBytes: 1 })).toContain('is a font');
     expect(
-      libraryUploadRefusal({ fileName: 'huge.mov', sizeBytes: LIBRARY_UPLOAD_MAX_BYTES + 1 }),
-    ).toBe('huge.mov is 500 MB — uploads are capped at 500 MB right now.');
+      libraryUploadRefusal({
+        fileName: 'huge.png',
+        sizeBytes: LIBRARY_UPLOAD_MAX_BYTES + 1,
+      }),
+    ).toBe('huge.png is 500 MB — uploads are capped at 500 MB right now.');
+    expect(
+      libraryUploadRefusal({
+        fileName: 'huge.mov',
+        sizeBytes: LIBRARY_LARGE_MEDIA_MAX_BYTES + MB,
+      }),
+    ).toBe('huge.mov is 5121 MB — uploads are capped at 5120 MB right now.');
     expect(
       libraryUploadRefusal({
         fileName: 'comp.aep',
