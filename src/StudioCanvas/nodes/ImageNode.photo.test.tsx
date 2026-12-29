@@ -23,6 +23,12 @@ let upload: Upload = realUpload;
 mock.module('../utils/uploadReferenceFile', () => ({
   ...actual,
   uploadReferenceFile: (...args: Parameters<Upload>) => upload(...args),
+  stageAndUploadReferenceFile: (
+    ...[params, deps]: Parameters<typeof actual.stageAndUploadReferenceFile>
+  ) => {
+    deps.updateNodeData(params.nodeId, params.previewData);
+    return upload(params, deps);
+  },
 }));
 
 const { ImageNode } = await import('./ImageNode');
@@ -74,6 +80,32 @@ function controlledUpload() {
     return { assetId: 'photo-1' } as Awaited<ReturnType<Upload>>;
   };
   return { files, settle: (url: string | null) => act(async () => settle(url)) };
+}
+
+const PNG_BYTES = 'data:image/png;base64,AA==';
+const shown = () => screen.queryByAltText('Preview')?.getAttribute('src') ?? null;
+
+/** File reads the test finishes itself, so an older one can be made the slower one. */
+function controlledReads() {
+  const real = globalThis.FileReader;
+  const finish: Array<() => void> = [];
+  class SlowReader {
+    result: string | null = null;
+    onloadend: () => void = () => {};
+    readAsDataURL() {
+      finish.push(() => {
+        this.result = PNG_BYTES;
+        this.onloadend();
+      });
+    }
+  }
+  globalThis.FileReader = SlowReader as unknown as typeof FileReader;
+  return {
+    finish: (index: number) => act(async () => finish[index]?.()),
+    restore: () => {
+      globalThis.FileReader = real;
+    },
+  };
 }
 
 describe('ImageNode with a phone photo', () => {
@@ -153,6 +185,101 @@ describe('ImageNode with a phone photo', () => {
     await second.settle(STILL);
     await first.settle('https://signed.example/first.webp');
     expect(screen.getByAltText('Preview').getAttribute('src')).toBe(STILL);
+  });
+
+  it('a picture still being read never replaces a photo chosen after it', async () => {
+    const reads = controlledReads();
+    try {
+      const pending = controlledUpload();
+      const { container } = mount();
+      drop(container, photo('older.png'));
+      drop(container, photo('newer.heic'));
+      await waitFor(() => expect(pending.files).toHaveLength(1));
+      await reads.finish(0);
+      expect(shown()).toBeNull();
+      await pending.settle(STILL);
+      expect(shown()).toBe(STILL);
+      expect(pending.files.map((file) => file.name)).toEqual(['newer.heic']);
+    } finally {
+      reads.restore();
+    }
+  });
+
+  it('an upload that finishes late never replaces a picture chosen after it', async () => {
+    const reads = controlledReads();
+    try {
+      const older = controlledUpload();
+      const { container } = mount();
+      drop(container, photo('older.png'));
+      await reads.finish(0);
+      await waitFor(() => expect(older.files).toHaveLength(1));
+      const newer = controlledUpload();
+      drop(container, photo('newer.heic'));
+      await waitFor(() => expect(newer.files).toHaveLength(1));
+      await newer.settle(STILL);
+      await older.settle('https://signed.example/older.png');
+      expect(shown()).toBe(STILL);
+    } finally {
+      reads.restore();
+    }
+  });
+
+  it('a cleared picture stays cleared when its upload finishes, and stops saying it uploads', async () => {
+    const reads = controlledReads();
+    try {
+      const pending = controlledUpload();
+      const { container } = mount();
+      drop(container, photo('one.png'));
+      await reads.finish(0);
+      await waitFor(() => expect(pending.files).toHaveLength(1));
+      fireEvent.click(screen.getByRole('button', { name: 'Clear image' }));
+      await pending.settle('https://signed.example/one.png');
+      expect(shown()).toBeNull();
+      expect(written.findLast((patch) => 'referenceStatus' in patch)?.referenceStatus).toBe(
+        undefined,
+      );
+    } finally {
+      reads.restore();
+    }
+  });
+
+  describe('when its node is deleted', () => {
+    const node = { id: 'photo-node', type: 'image', position: { x: 0, y: 0 }, data: {} };
+    beforeEach(() => useStudioStore.setState({ nodes: [node] as never }));
+    afterEach(() => useStudioStore.setState({ nodes: initial.nodes }));
+    const deleteThenUndo = () =>
+      act(async () => {
+        useStudioStore.getState().takeSnapshot();
+        useStudioStore.getState().deleteNode('photo-node');
+        useStudioStore.getState().undo();
+      });
+
+    it('lets go of a failed photo: Retry asks for the file again', async () => {
+      const pending = controlledUpload();
+      const { container } = mount();
+      drop(container, photo());
+      await waitFor(() => expect(pending.files).toHaveLength(1));
+      await pending.settle(null);
+
+      await deleteThenUndo();
+      fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
+
+      await act(async () => {});
+      expect(pending.files).toHaveLength(1);
+    });
+
+    it('still shows a photo that was converting when the delete was undone', async () => {
+      const pending = controlledUpload();
+      const { container } = mount();
+      drop(container, photo());
+      await waitFor(() => expect(pending.files).toHaveLength(1));
+
+      await deleteThenUndo();
+      expect(screen.getByText('Converting your photo…')).toBeTruthy();
+
+      await pending.settle(STILL);
+      expect(shown()).toBe(STILL);
+    });
   });
 
   it('a photo left converting when the canvas closed reads as failed, not as waiting', () => {

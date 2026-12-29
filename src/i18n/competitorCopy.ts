@@ -306,6 +306,8 @@ const sourceKeys = {
     'm_cc8343ea25',
   'Instagram did not share that account. It only shares Business and Creator accounts, so a personal, private or misspelled username looks the same from here. Check the spelling.':
     'm_39ce2cc9fe',
+  'The Instagram search did not work. Try again in a moment. You can still track by name below.':
+    'instagram_search_failed',
   'That is not a YouTube channel link. Paste a channel URL, an @handle or a channel id.':
     'm_d4a941e932',
   'No YouTube channel was found for that link.': 'm_00b628ff1a',

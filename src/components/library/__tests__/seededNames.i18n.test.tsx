@@ -276,9 +276,11 @@ describe('names a person typed on Library surfaces', () => {
 });
 
 describe('filter chips in the viewer language', () => {
+  // A chip names the day where the viewer is, so the fixture is a local day too.
+  const SEPTEMBER_FIRST = new Date(2026, 8, 1, 12).toISOString();
   const structured = {
     families: ['document' as const],
-    ranges: { pageCount: { min: 2 }, createdAt: { after: '2026-09-01T12:00:00.000Z' } },
+    ranges: { pageCount: { min: 2 }, createdAt: { after: SEPTEMBER_FIRST } },
     technical: { hasAlpha: true, hasLocation: false },
   };
 

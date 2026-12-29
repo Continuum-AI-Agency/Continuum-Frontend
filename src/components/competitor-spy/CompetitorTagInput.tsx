@@ -23,7 +23,7 @@ const PERM_SHORT =
 const RATE =
   'Instagram is rate-limiting your account — nothing needs reconnecting, try again in a few minutes.';
 
-function competitorSearchErrorCopy(
+export function competitorSearchErrorCopy(
   error: unknown,
   uiText: ReturnType<typeof useTranslations<'competitor'>>,
 ): string {
@@ -47,7 +47,12 @@ function competitorSearchErrorCopy(
         'Instagram lookup is temporarily unavailable — reconnect your Instagram business account or try again shortly. You can still track by name below.',
         uiText,
       );
-    default:
+    case 'generic':
+      return localizeCompetitorCopy(
+        'The Instagram search did not work. Try again in a moment. You can still track by name below.',
+        uiText,
+      );
+    case 'not_found':
       return localizeCompetitorCopy(
         'Instagram did not share that account. It only shares Business and Creator accounts, so a personal, private or misspelled username looks the same from here. Check the spelling.',
         uiText,

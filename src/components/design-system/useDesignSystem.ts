@@ -66,11 +66,29 @@ export function useDesignSystem(brandId: string | null): DesignSystemState {
   const [version, setVersion] = useState<number | null>(null);
   const lastUpdateRef = useRef<number>(Date.now());
 
+  // Everything above belongs to one brand. When the brand changes, drop it before anything is
+  // drawn, so the last brand's documents can never be applied to this one.
+  const [shownBrandId, setShownBrandId] = useState(brandId);
+  if (shownBrandId !== brandId) {
+    setShownBrandId(brandId);
+    setSnapshot(null);
+    setFontsInStore(null);
+    setUnappliedDocuments([]);
+    setPhase('idle');
+    setProgressStep(null);
+    setProgressPercent(0);
+    setErrorMessage(null);
+    setVersion(null);
+  }
+  const brandIdRef = useRef(brandId);
+  brandIdRef.current = brandId;
+
   const refresh = useCallback(async () => {
     if (!brandId) return;
     setPhase((current) => (current === 'idle' ? 'loading' : current));
     try {
       const response = await fetchDesignSystem(brandId);
+      if (brandIdRef.current !== brandId) return;
       setSnapshot(response.design_system);
       setFontsInStore(response.fonts_in_store ?? null);
       setUnappliedDocuments(response.unapplied_documents ?? []);
@@ -79,6 +97,7 @@ export function useDesignSystem(brandId: string | null): DesignSystemState {
       else if (response.status === 'error') setPhase('error');
       else setPhase(response.present ? 'ready' : 'absent');
     } catch (error) {
+      if (brandIdRef.current !== brandId) return;
       setErrorMessage((error as Error).message);
       setPhase('error');
     }
