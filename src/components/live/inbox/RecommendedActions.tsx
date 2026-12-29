@@ -16,10 +16,11 @@ import type {
 } from '@continuum/contracts';
 import { liveActionPreviewOf } from '@continuum/contracts';
 import { useMemo, useState } from 'react';
-import { Check, ChevronDown, Undo2 } from '@/components/icons';
+import { Check, ChevronDown, CirclePause, Undo2 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
+import { useLivePaused } from '../ahora/paused';
 import { liveErrorText } from '../errorCopy';
 import { LIVE_OPEN_INBOX_EVENT } from '../organic/api';
 import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
@@ -52,6 +53,7 @@ const COPY = {
     },
     nothingChanges: 'Nada cambia en tus cuentas hasta que lo apruebas.',
     approve: 'Aprobar',
+    paused: 'En pausa',
     approving: 'Aprobando…',
     approveSelected: (n: number) => `Aprobar seleccionadas (${n})`,
     approveAll: 'Aprobar todas',
@@ -93,6 +95,7 @@ const COPY = {
     },
     nothingChanges: 'Nothing changes on your accounts until you approve it.',
     approve: 'Approve',
+    paused: 'Paused',
     approving: 'Approving…',
     approveSelected: (n: number) => `Approve selected (${n})`,
     approveAll: 'Approve all',
@@ -163,6 +166,22 @@ export function ifNotDone(
   return figure ? copy.ifNotWith(format(figure)) : copy.ifNotPlain;
 }
 
+/** A paid button while the brand's paid features wait for it to pay (S5): it says so and waits. */
+function PausedButton({ label }: { label: string }) {
+  return (
+    <Button
+      className="border-warning/40 text-warning"
+      data-testid="recommended-action-paused"
+      disabled
+      size="xs"
+      variant="outline"
+    >
+      <CirclePause />
+      {label}
+    </Button>
+  );
+}
+
 function openInbox() {
   window.dispatchEvent(new Event(LIVE_OPEN_INBOX_EVENT));
 }
@@ -189,6 +208,7 @@ function ActionRow({
   const inbox = useInboxCopy();
   const locale = useInboxLocale();
   const copy = recommendedActionsCopy(locale);
+  const paused = useLivePaused();
   const [open, setOpen] = useState(false);
   const preview = liveActionPreviewOf(action);
   const format = (figure: Parameters<typeof formatFigure>[0]) =>
@@ -231,7 +251,9 @@ function ActionRow({
             </span>
           </span>
         </button>
-        {decidable ? (
+        {decidable && paused ? (
+          <PausedButton label={copy.paused} />
+        ) : decidable ? (
           <Button
             data-testid="recommended-action-approve"
             disabled={busy}
@@ -377,6 +399,7 @@ export function RecommendedActions({ brandId }: { brandId: string }) {
   const locale = useInboxLocale();
   const copy = recommendedActionsCopy(locale);
   const inboxCopy = inboxCopyFor(locale);
+  const paused = useLivePaused();
   useInboxRealtime(brandId);
   const list = useInboxList(brandId, 'pending', true);
   const waiting = useInboxCount(brandId).data?.waiting;
@@ -468,7 +491,9 @@ export function RecommendedActions({ brandId }: { brandId: string }) {
               {'. '}
               {data.access.canApprove ? copy.nothingChanges : copy.readOnly}
             </p>
-            {approvable.length > 0 ? (
+            {approvable.length > 0 && paused ? (
+              <PausedButton label={copy.paused} />
+            ) : approvable.length > 0 ? (
               <span className="flex items-center gap-1.5">
                 {chosen.length > 0 ? (
                   <Button

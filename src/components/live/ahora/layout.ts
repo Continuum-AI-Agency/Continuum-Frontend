@@ -47,6 +47,11 @@ export type AhoraLayout = {
   quiet: AhoraLine[];
   /** The slots the reader took off Ahora («Quitar de Ahora»), to bring back. */
   hidden: AhoraLine[];
+  /**
+   * «En pausa hasta que se pague» (S5): slots whose every module waits for the brand to pay. They
+   * are one line each, never a figure: a last read would look like today's.
+   */
+  paused: AhoraLine[];
   /** Modules whose own title only repeats their slot's («Anoche» under «Anoche»): said once. */
   echoes: ReadonlySet<string>;
 };
@@ -66,6 +71,10 @@ function membersOf(id: string, live: AhoraPlanView, shown: AhoraPlanView): strin
 /** A member with no data, inside a slot where another member has something to show. */
 const saysNothing = (module: LiveModule) =>
   module.envelope.status === 'missing' && module.envelope.reasonCode === 'no_data';
+
+/** Paid, and the brand stopped paying: the Backend serves it without its read. */
+const waitsForPayment = (module: LiveModule) =>
+  module.envelope.status === 'missing' && module.envelope.reasonCode === 'payment_required';
 
 function widthOfModule(module: LiveModule | undefined): LiveAhoraWidth {
   if (!module) return 'narrow';
@@ -126,13 +135,19 @@ export function ahoraLayout({
   );
   const drawnMembers = (id: string): LiveModule[] => {
     const members = membersOf(id, live, shown).flatMap((moduleId) => byId.get(moduleId) ?? []);
-    const speaking = members.filter((module) => !saysNothing(module));
+    const speaking = members.filter((module) => !saysNothing(module) && !waitsForPayment(module));
     return speaking.length > 0 ? speaking : members.slice(0, 1);
+  };
+  const isPaused = (id: string) => {
+    const members = membersOf(id, live, shown).flatMap((moduleId) => byId.get(moduleId) ?? []);
+    return members.length > 0 && members.every(waitsForPayment);
   };
 
   const order = drawnOrder(shown, live);
   const headline = order.includes(SUMMARY) ? (drawnMembers(SUMMARY)[0]?.id ?? null) : null;
-  const ranked = order.filter((id) => id !== SUMMARY && drawnMembers(id).length > 0);
+  const ranked = order.filter(
+    (id) => id !== SUMMARY && !isPaused(id) && drawnMembers(id).length > 0,
+  );
   const widthOf = (id: string): LiveAhoraWidth =>
     liveAhoraSlot(id)?.width ?? widthOfModule(drawnMembers(id)[0]);
 
@@ -185,14 +200,18 @@ export function ahoraLayout({
   });
   const drawn = new Set(order);
   const quiet = shown.quiet
-    .filter((id) => !drawn.has(id) && !live.hidden.includes(id))
+    .filter((id) => !drawn.has(id) && !live.hidden.includes(id) && !isPaused(id))
     .map((id) => line(id, liveAhoraSlot(id)?.quiet[locale] ?? null));
   const hidden = [...new Set([...live.hidden])].map((id) => line(id, null));
+  const paused = [...new Set([...order, ...shown.quiet])]
+    .filter((id) => id !== SUMMARY && !live.hidden.includes(id) && isPaused(id))
+    .map((id) => line(id, null));
 
   return {
     stream: { headline, latestTurn: null, sections },
     quiet,
     hidden,
+    paused,
     echoes,
   };
 }

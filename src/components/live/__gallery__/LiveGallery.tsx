@@ -11,8 +11,9 @@
 //   which ones its screenshot holds
 //   ?kind=opening  each base tab opening with its conclusion, proof and decision (opening.ts)
 //   ?kind=wait&frame=0..3  the two-beat wait, one frame: chat and canvas side by side (opening.ts)
-//   ?kind=ahora&scene=morning|afternoon|pill  Ahora in its plan's order (ahora.ts), at the width
-//   the canvas has beside the chat; `&plain=1` draws the same canvas solved, as Now drew it before
+//   ?kind=ahora&scene=morning|afternoon|pill|paused  Ahora in its plan's order (ahora.ts), at the
+//   width the canvas has beside the chat; `&plain=1` draws the same canvas solved, as Now drew it
+//   before; on `paused`, `&payer=owner` is a team member who is not the owner
 
 import { type LiveAhoraPlan, type LiveSize, splitChatAnswer } from '@continuum/contracts';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
@@ -47,7 +48,7 @@ import {
   LIVE_HARNESS_BRAND_ID,
   LiveFrameHarness,
 } from '../shell/LiveFrameHarness';
-import { AHORA_SCENES, type AhoraScene, ahoraScene } from './ahora';
+import { AHORA_PAUSE, AHORA_SCENES, type AhoraScene, ahoraScene } from './ahora';
 import { GALLERY_CANVAS_TURN, galleryCanvas, galleryCanvasId, galleryLede } from './canvas';
 import { galleryChatAnswers } from './chat';
 import type { GalleryLocale } from './fixtures';
@@ -269,10 +270,12 @@ function GalleryAhora({
   locale,
   scene,
   plain,
+  payer,
 }: {
   locale: GalleryLocale;
   scene: AhoraScene;
   plain: boolean;
+  payer: 'you' | 'owner';
 }) {
   const drawn = useMemo(() => ahoraScene(scene, locale), [scene, locale]);
   const [held, setHeld] = useState<LiveAhoraPlan>(drawn.shown);
@@ -284,6 +287,7 @@ function GalleryAhora({
     adopt: () => setHeld(drawn.live),
     arrange: () => undefined,
     arranging: false,
+    pause: scene === 'paused' ? { ...AHORA_PAUSE, payer } : null,
   };
   return (
     <figure
@@ -373,6 +377,7 @@ function LocaleSection({
   wait = null,
   ahora = null,
   plain = false,
+  payer = 'you',
   backdrop,
 }: {
   locale: GalleryLocale;
@@ -384,6 +389,7 @@ function LocaleSection({
   wait?: number | null;
   ahora?: AhoraScene | null;
   plain?: boolean;
+  payer?: 'you' | 'owner';
   backdrop: LiveBackdrop | null;
 }) {
   const { items, uncoveredForms } = useMemo(() => galleryItems(locale), [locale]);
@@ -417,7 +423,7 @@ function LocaleSection({
         ) : null}
         {opening ? <GalleryOpenings locale={locale} /> : null}
         {wait !== null ? <GalleryWait frame={wait} locale={locale} /> : null}
-        {ahora ? <GalleryAhora locale={locale} plain={plain} scene={ahora} /> : null}
+        {ahora ? <GalleryAhora locale={locale} payer={payer} plain={plain} scene={ahora} /> : null}
       </section>
     </NextIntlClientProvider>
   );
@@ -461,6 +467,7 @@ export function LiveGallery({
       ? (AHORA_SCENES.find((scene) => scene === params.get('scene')) ?? 'morning')
       : null;
   const plain = params.get('plain') === '1';
+  const payer = params.get('payer') === 'owner' ? 'owner' : 'you';
   const filter = (item: GalleryItem) =>
     (!kind || item.kind === kind) &&
     (!state || item.state === state) &&
@@ -485,6 +492,7 @@ export function LiveGallery({
               wait={wait}
               ahora={ahora}
               plain={plain}
+              payer={payer}
               key={locale}
               locale={locale}
               messages={messages[locale]}

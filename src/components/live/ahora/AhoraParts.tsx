@@ -7,16 +7,22 @@
 //                  final» (7 days) and «Quitar de Ahora» (not for the summary nor «Lo que espera de
 //                  ti»). Each is the reader's own arrangement, never the team's.
 //   AhoraLines     «Sin novedades» (each slot with nothing to say, folded to one line with its
-//                  reason) and the slots the reader took off Ahora, each with «Volver a Ahora».
+//                  reason), the slots the reader took off Ahora, each with «Volver a Ahora», and
+//                  «En pausa hasta que se pague» (S5): each paid slot as one line, no figures.
+//   AhoraPauseBanner  the brand stopped paying (S5): since when, and «Actualizar tarjeta» for the
+//                  owner; anyone else on the team is told the owner can. A client never sees it.
 // Every slot's line has an element id, so the tab's index can take the reader to it.
 
-import { type LiveAhoraPrefsOp, liveAhoraSlot } from '@continuum/contracts';
+import { type LiveAhoraPrefsOp, type LiveNowPause, liveAhoraSlot } from '@continuum/contracts';
+import { useMutation } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { createContext, useContext, useState } from 'react';
 import {
   ArrowDownToLine,
   ArrowUp,
   Check,
+  CirclePause,
+  CreditCard,
   Ellipsis,
   EyeOff,
   Pin,
@@ -26,9 +32,12 @@ import {
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useToastContext } from '@/components/ui/ToastProvider';
+import { openBillingPortal } from '@/lib/billing/billingApi';
+import { billingReturnUrl } from '@/lib/billing/useBilling';
 import { cn } from '@/lib/utils';
 import { useLiveErrorText } from '../errorCopy';
 import { LIVE_TYPE } from '../layout/typeScale';
+import { useLiveContext } from '../shell/LiveContext';
 import type { AhoraLine } from './layout';
 import type { Ahora } from './useAhora';
 
@@ -185,20 +194,120 @@ export function AhoraSlotTools({
   );
 }
 
+/** A day as the banner says it, in the brand's timezone: «26 dic», «Dec 26». */
+function dayOf(iso: string | null, locale: string, timeZone: string): string | null {
+  if (!iso) return null;
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return null;
+  return new Intl.DateTimeFormat(locale.startsWith('es') ? 'es-MX' : locale, {
+    day: 'numeric',
+    month: 'short',
+    timeZone,
+  })
+    .format(at)
+    .replace('.', '');
+}
+
+export function AhoraPauseBanner({
+  pause,
+  locale,
+  timeZone,
+}: {
+  pause: LiveNowPause;
+  locale: string;
+  timeZone: string;
+}) {
+  const t = useTranslations('dashboard');
+  const { brandId } = useLiveContext();
+  const toast = useToastContext();
+  const portal = useMutation({
+    mutationFn: () => openBillingPortal(brandId, { returnUrl: billingReturnUrl('') }),
+    onSuccess: (session) => window.location.assign(session.url),
+    onError: () => toast?.show({ title: t('live_ahora_pause_failed'), variant: 'error' }),
+  });
+  const day = dayOf(pause.paidThrough ?? pause.since, locale, timeZone);
+  return (
+    <section
+      aria-label={
+        day ? t('live_ahora_pause_title', { date: day }) : t('live_ahora_pause_title_undated')
+      }
+      className="flex min-w-0 flex-col gap-3 rounded-xl border border-warning/40 bg-warning/5 p-4 sm:flex-row sm:items-center"
+      data-payer={pause.payer}
+      data-testid="live-ahora-pause"
+      role="status"
+    >
+      <CirclePause className="size-6 shrink-0 text-warning" />
+      <div className="min-w-0 flex-1">
+        <p className={cn(LIVE_TYPE.module, 'font-semibold')}>
+          {day ? t('live_ahora_pause_title', { date: day }) : t('live_ahora_pause_title_undated')}
+        </p>
+        <p className={cn(LIVE_TYPE.text, 'text-muted-foreground')}>
+          {day ? t('live_ahora_pause_body', { date: day }) : t('live_ahora_pause_body_undated')}
+        </p>
+      </div>
+      {pause.payer === 'you' ? (
+        <Button
+          className="shrink-0"
+          data-testid="live-ahora-pause-pay"
+          disabled={portal.isPending || portal.isSuccess}
+          onClick={() => portal.mutate()}
+          size="sm"
+        >
+          <CreditCard />
+          {t('live_ahora_pause_pay')}
+        </Button>
+      ) : (
+        <p className={cn(LIVE_TYPE.note, 'shrink-0')} data-testid="live-ahora-pause-ask">
+          {t('live_ahora_pause_ask')}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export function AhoraLines({
   ahora,
   quiet,
   hidden,
+  paused = [],
 }: {
   ahora: Ahora;
   quiet: readonly AhoraLine[];
   hidden: readonly AhoraLine[];
+  paused?: readonly AhoraLine[];
 }) {
   const t = useTranslations('dashboard');
   const arrange = useArrange(ahora);
-  if (quiet.length === 0 && hidden.length === 0) return null;
+  if (quiet.length === 0 && hidden.length === 0 && paused.length === 0) return null;
   return (
     <div className="flex min-w-0 flex-col gap-8" data-testid="live-ahora-lines">
+      {paused.length > 0 ? (
+        <section
+          aria-label={t('live_ahora_paused_title')}
+          className="flex min-w-0 flex-col gap-2"
+          data-testid="live-ahora-paused"
+        >
+          <h2 className={cn(LIVE_TYPE.note, 'px-3.5 text-warning uppercase tracking-wide')}>
+            {t('live_ahora_paused_title')}
+          </h2>
+          <ul className="flex min-w-0 flex-col gap-2">
+            {paused.map((line) => (
+              <li
+                className="flex min-w-0 items-center gap-2.5 rounded-xl border border-warning/40 border-dashed px-3.5 py-2.5"
+                data-ahora-paused={line.id}
+                id={ahoraLineId(line.id)}
+                key={line.id}
+              >
+                <CirclePause className="size-4 shrink-0 text-warning" />
+                <p className={cn(LIVE_TYPE.text, 'min-w-0 flex-1 truncate')}>
+                  <span className="font-medium">{line.title}</span>
+                  <span className="text-muted-foreground"> · {t('live_ahora_paused_note')}</span>
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {quiet.length > 0 ? (
         <section
           aria-label={t('live_ahora_quiet_title')}

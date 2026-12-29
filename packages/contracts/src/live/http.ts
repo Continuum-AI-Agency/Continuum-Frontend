@@ -136,6 +136,19 @@ export function liveHttpPath(name: LiveHttpPathName, id?: string): string {
 
 const brandIdSchema = z.string().uuid();
 
+/**
+ * Ahora paused for non-payment (S5, owner decision 2026-12-29): the brand's last payment failed and
+ * its paid period ended (billing.payment_lock). `payer` is who can fix it: `you` (the owner:
+ * «Actualizar tarjeta») or `owner` (anyone else on the team asks the owner). A client never gets it:
+ * the client view says no billing words.
+ */
+export const liveNowPauseSchema = z.object({
+  since: z.string().nullable(),
+  paidThrough: z.string().nullable(),
+  payer: z.enum(['you', 'owner']),
+});
+export type LiveNowPause = z.infer<typeof liveNowPauseSchema>;
+
 export const liveNowResponseSchema = z.object({
   canvas: liveCanvasSchema,
   modules: z.array(liveModuleSchema),
@@ -143,6 +156,8 @@ export const liveNowResponseSchema = z.object({
   headline: liveTabHeadlineSchema.optional(),
   /** Ahora's order for this reader (now/plan.ts); only on Now. */
   ahora: liveAhoraPlanSchema.optional(),
+  /** Ahora paused for non-payment, for a team member (never a client); only on Now. */
+  pause: liveNowPauseSchema.optional(),
 });
 export type LiveNowResponse = z.infer<typeof liveNowResponseSchema>;
 

@@ -128,6 +128,8 @@ const EN: Copy = {
     no_goal_target: 'No goal is set.',
     not_deployed: 'This read is not live yet.',
     needs_plan: 'Your plan does not include this.',
+    // No billing words: a client view reads it too.
+    payment_required: 'This read is paused.',
     needs_integration: 'This needs an integration that is not connected.',
     needs_input: 'This needs an answer from you first.',
     platform_error: 'The platform did not answer. Try again in a moment.',
@@ -239,6 +241,8 @@ const ES: Copy = {
     no_goal_target: 'No hay una meta definida.',
     not_deployed: 'Esta lectura aún no está activa.',
     needs_plan: 'Tu plan no incluye esto.',
+    // Sin palabras de cobro: también lo lee la vista del cliente.
+    payment_required: 'Esta lectura está en pausa.',
     needs_integration: 'Hace falta una integración que no está conectada.',
     needs_input: 'Primero necesita una respuesta tuya.',
     platform_error: 'La plataforma no respondió. Prueba de nuevo en un momento.',

@@ -35,12 +35,14 @@ import { liveCatalogArchetype } from '@/lib/live/catalogIndex';
 import { cn } from '@/lib/utils';
 import {
   AhoraLines,
+  AhoraPauseBanner,
   AhoraPill,
   AhoraSlotTools,
   ahoraLineId,
   InAhoraProvider,
 } from '../ahora/AhoraParts';
 import { type AhoraLine, ahoraLayout } from '../ahora/layout';
+import { LivePausedProvider } from '../ahora/paused';
 import type { Ahora } from '../ahora/useAhora';
 import { useCallCanvasSlots, useCallCells } from '../calllive/CallCanvasContext';
 import { FormsProvider } from '../forms/FormsProvider';
@@ -346,15 +348,17 @@ function CanvasLayer({
     : null;
   const quietLabel = t('live_ahora_quiet_title');
   const hiddenLabel = t('live_ahora_hidden_title');
+  const pausedLabel = t('live_ahora_paused_title');
   const lineGroups = useMemo(
     () =>
       arranged
         ? [
+            lineGroup('ahora-paused', pausedLabel, arranged.paused),
             lineGroup('ahora-quiet', quietLabel, arranged.quiet),
             lineGroup('ahora-hidden', hiddenLabel, arranged.hidden),
           ]
         : null,
-    [arranged, quietLabel, hiddenLabel],
+    [arranged, quietLabel, hiddenLabel, pausedLabel],
   );
   useEffect(() => {
     if (!indexBrand || !indexTab || !indexPart) return;
@@ -383,7 +387,12 @@ function CanvasLayer({
   const tail =
     ahora && arranged ? (
       <>
-        <AhoraLines ahora={ahora} hidden={arranged.hidden} quiet={arranged.quiet} />
+        <AhoraLines
+          ahora={ahora}
+          hidden={arranged.hidden}
+          paused={arranged.paused}
+          quiet={arranged.quiet}
+        />
         {after}
       </>
     ) : (
@@ -406,67 +415,78 @@ function CanvasLayer({
   return (
     // Each module on the canvas draws with its own visual form (forms/choose).
     <InAhoraProvider value={inAhora}>
-      <FormsProvider modules={readingOrder}>
-        <LiveGrid
-          stream={stream}
-          modules={drawn}
-          scroll={scroll}
-          lede={call ? call.lede : lede ? <CanvasLede /> : undefined}
-          top={ahora ? <AhoraPill ahora={ahora} /> : undefined}
-          sectionTools={
-            ahora
-              ? (section) =>
-                  section.slot ? (
-                    <AhoraSlotTools
-                      ahora={ahora}
-                      slot={section.slot}
-                      title={section.title ?? section.slot}
+      <LivePausedProvider value={Boolean(ahora?.pause)}>
+        <FormsProvider modules={readingOrder}>
+          <LiveGrid
+            banner={
+              ahora?.pause ? (
+                <AhoraPauseBanner
+                  locale={locale}
+                  pause={ahora.pause}
+                  timeZone={ahora.shown.timeZone}
+                />
+              ) : undefined
+            }
+            stream={stream}
+            modules={drawn}
+            scroll={scroll}
+            lede={call ? call.lede : lede ? <CanvasLede /> : undefined}
+            top={ahora ? <AhoraPill ahora={ahora} /> : undefined}
+            sectionTools={
+              ahora
+                ? (section) =>
+                    section.slot ? (
+                      <AhoraSlotTools
+                        ahora={ahora}
+                        slot={section.slot}
+                        title={section.title ?? section.slot}
+                      />
+                    ) : null
+                : undefined
+            }
+            after={
+              call ? (
+                <>
+                  {tail}
+                  {call.after(cells.placed)}
+                </>
+              ) : (
+                tail
+              )
+            }
+            opening={opening ? <TabOpening headline={opening} modules={modules} /> : undefined}
+            renderModule={(module, { headline }) => {
+              const cell = cells.cells.get(module.id);
+              if (cell) return cell.node;
+              const pair = pairing.pairOf(module.id);
+              return pair ? (
+                // A cell has a fixed height: the pair scrolls inside it, as a module body does.
+                <div className="h-full min-h-0 overflow-y-auto">
+                  <Suspense
+                    fallback={
+                      <div aria-hidden="true" data-testid="live-archetype-loading">
+                        <LiveShimmer className="h-full min-h-36 w-full" />
+                      </div>
+                    }
+                  >
+                    <ComparePairPart.Component
+                      original={pair.original}
+                      copy={pair.copy}
+                      link={pair.link}
                     />
-                  ) : null
-              : undefined
-          }
-          after={
-            call ? (
-              <>
-                {tail}
-                {call.after(cells.placed)}
-              </>
-            ) : (
-              tail
-            )
-          }
-          opening={opening ? <TabOpening headline={opening} modules={modules} /> : undefined}
-          renderModule={(module, { headline }) => {
-            const cell = cells.cells.get(module.id);
-            if (cell) return cell.node;
-            const pair = pairing.pairOf(module.id);
-            return pair ? (
-              // A cell has a fixed height: the pair scrolls inside it, as a module body does.
-              <div className="h-full min-h-0 overflow-y-auto">
-                <Suspense
-                  fallback={
-                    <div aria-hidden="true" data-testid="live-archetype-loading">
-                      <LiveShimmer className="h-full min-h-36 w-full" />
-                    </div>
-                  }
-                >
-                  <ComparePairPart.Component
-                    original={pair.original}
-                    copy={pair.copy}
-                    link={pair.link}
-                  />
-                </Suspense>
-              </div>
-            ) : (
-              <LiveModuleFrame
-                module={module}
-                state="active"
-                variant={headline ? 'headline' : 'full'}
-              />
-            );
-          }}
-        />
-      </FormsProvider>
+                  </Suspense>
+                </div>
+              ) : (
+                <LiveModuleFrame
+                  module={module}
+                  state="active"
+                  variant={headline ? 'headline' : 'full'}
+                />
+              );
+            }}
+          />
+        </FormsProvider>
+      </LivePausedProvider>
     </InAhoraProvider>
   );
 }

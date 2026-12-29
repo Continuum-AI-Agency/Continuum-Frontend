@@ -17,6 +17,7 @@ import {
   type LiveAhoraPlan,
   type LiveAhoraPrefs,
   type LiveAhoraPrefsOp,
+  type LiveNowPause,
   type LiveNowResponse,
 } from '@continuum/contracts';
 import { useMutation } from '@tanstack/react-query';
@@ -36,6 +37,8 @@ export type Ahora = {
   /** The reader's own arrangement; `onError` hears a refusal. */
   arrange: (change: LiveAhoraPrefsOp, onError?: (error: unknown) => void) => void;
   arranging: boolean;
+  /** Paused for non-payment (S5): the brand's paid features wait until it pays. */
+  pause: LiveNowPause | null;
 };
 
 type Held = { brandId: string; plan: LiveAhoraPlan };
@@ -117,5 +120,13 @@ export function useAhora(brandId: string, data: LiveNowResponse | undefined): Ah
   );
 
   if (!served || !shown || !live) return null;
-  return { shown, live, risen, adopt, arrange, arranging: mutation.isPending };
+  return {
+    shown,
+    live,
+    risen,
+    adopt,
+    arrange,
+    arranging: mutation.isPending,
+    pause: data?.pause ?? null,
+  };
 }

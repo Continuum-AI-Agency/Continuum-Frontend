@@ -143,6 +143,8 @@ type LiveGridProps = {
   sectionTools?: (section: LiveStreamSection) => ReactNode;
   /** Floats at the top of the scroller, over the canvas (Ahora's «N novedades arriba»). */
   top?: ReactNode;
+  /** The first thing on the canvas, above its headline (Ahora paused for non-payment). */
+  banner?: ReactNode;
 };
 
 type Motion = ReturnType<typeof useCanvasMotion>;
@@ -315,6 +317,7 @@ export function LiveGrid({
   opening,
   sectionTools,
   top: floating,
+  banner,
 }: LiveGridProps) {
   const t = useTranslations('dashboard');
   const motionOf = useCanvasMotion();
@@ -369,6 +372,7 @@ export function LiveGrid({
           {floating}
         </div>
       ) : null}
+      {banner}
       {opening ? (
         <div
           className={cn('relative min-w-0', LIVE_SKY_HALO)}

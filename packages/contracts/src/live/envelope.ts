@@ -27,6 +27,8 @@ export const liveReasonCodeSchema = z.enum([
   'no_goal_target',
   'not_deployed',
   'needs_plan',
+  /** The brand is locked for non-payment: paid modules wait until it pays (billing.payment_lock). */
+  'payment_required',
   'needs_integration',
   'needs_input',
   'platform_error',

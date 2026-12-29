@@ -26,7 +26,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { ApiError } from '@/lib/api/errors';
-import { AHORA_SCENE_NOW, ahoraScene, ahoraScenePlan } from '../__gallery__/ahora';
+import { AHORA_PAUSE, AHORA_SCENE_NOW, ahoraScene, ahoraScenePlan } from '../__gallery__/ahora';
 
 const COLD_IMPORT_TIMEOUT_MS = 30_000;
 const BRAND_ID = '00000000-0000-4000-8000-00000000a110';
@@ -95,8 +95,15 @@ const messages = Object.fromEntries(
 ) as Record<string, Record<string, string>>;
 
 /** Now as the Backend serves it at 08:40, with Ahora's plan; `ahora: false` serves none. */
-function servedNow({ ahora = true }: { ahora?: boolean } = {}): LiveNowResponse {
-  const { modules, order, plan } = ahoraScenePlan('morning', 'en');
+function servedNow({
+  ahora = true,
+  pause,
+}: {
+  ahora?: boolean;
+  /** Paused for non-payment: the paused morning, as the Backend serves it to this reader. */
+  pause?: 'you' | 'owner';
+} = {}): LiveNowResponse {
+  const { modules, order, plan } = ahoraScenePlan(pause ? 'paused' : 'morning', 'en');
   return {
     canvas: {
       id: '00000000-0000-4000-8000-0000000000a7',
@@ -111,6 +118,7 @@ function servedNow({ ahora = true }: { ahora?: boolean } = {}): LiveNowResponse 
     } as LiveNowResponse['canvas'],
     modules,
     ...(ahora ? { ahora: plan } : {}),
+    ...(pause ? { pause: { ...AHORA_PAUSE, payer: pause } } : {}),
   };
 }
 
@@ -247,10 +255,39 @@ describe('Ahora on Now', () => {
     expect(posted.at(-1)?.op).toBe('seen');
   });
 
+  it('paused for non-payment: says since when, folds what is paid, and the owner can pay', async () => {
+    drawNow(servedNow({ pause: 'you' }));
+    await opened();
+    const banner = screen.getByTestId('live-ahora-pause');
+    expect(banner.textContent).toContain('Your paid features have been paused since Dec 26');
+    expect(banner.textContent).toContain('Nothing was deleted');
+    expect(within(banner).getByTestId('live-ahora-pause-pay').textContent).toBe('Update card');
+    // What is free stays: what waits on you, overnight, the studio, the planner.
+    expect(drawnSlots()).toEqual(['waiting', 'overnight', 'studio', 'planner']);
+    const paused = screen.getByTestId('live-ahora-paused');
+    expect(within(paused).getByText('Month pacing')).toBeTruthy();
+    expect(paused.querySelectorAll('[data-ahora-paused]').length).toBe(5);
+    // No paid figure on the page: the paid modules are not drawn at all.
+    expect(document.querySelector('[data-module-type="paid-budget-pacing"]')).toBeNull();
+    // A paid slot with nothing new is paused, not «Nothing new».
+    expect(screen.queryByTestId('live-ahora-quiet')).toBeNull();
+  });
+
+  it('paused, for anyone on the team who is not the owner: told who can pay, no pay button', async () => {
+    drawNow(servedNow({ pause: 'owner' }));
+    await opened();
+    const banner = screen.getByTestId('live-ahora-pause');
+    expect(within(banner).queryByTestId('live-ahora-pause-pay')).toBeNull();
+    expect(within(banner).getByTestId('live-ahora-pause-ask').textContent).toBe(
+      'The account owner can update the card.',
+    );
+  });
+
   it('draws the canvas as before when the Backend served no plan (a client view)', async () => {
     drawNow(servedNow({ ahora: false }));
     await waitFor(() => expect(screen.getAllByTestId('live-cell').length).toBeGreaterThan(0));
     expect(drawnSlots()).toEqual([]);
     expect(screen.queryByTestId('live-ahora-quiet')).toBeNull();
+    expect(screen.queryByTestId('live-ahora-pause')).toBeNull();
   });
 });

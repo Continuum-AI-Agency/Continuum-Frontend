@@ -238,3 +238,36 @@ describe('modules Ahora has no slot for', () => {
     expect(last?.title).toBe('Ads');
   });
 });
+
+describe('paused for non-payment (S5)', () => {
+  const scene = ahoraScene('paused', 'es');
+  const layout = laidOut(scene.shown, scene.live, scene.modules);
+
+  it('keeps on the page what is not paid for: what waits on you, overnight, the studio, the planner', () => {
+    expect(slotsOf(layout)).toEqual(['waiting', 'overnight', 'studio', 'planner']);
+  });
+
+  it('folds every paid slot to one line under «En pausa», never among «Sin novedades»', () => {
+    expect(layout.paused.map((line) => line.id)).toEqual([
+      'pacing',
+      'fading',
+      'best',
+      'organicWeek',
+      'competition',
+    ]);
+    expect(layout.paused.map((line) => line.title)).toContain('Ritmo del mes');
+    expect(layout.quiet.map((line) => line.id)).not.toContain('competition');
+    const drawnIds = new Set(
+      layout.stream.sections.flatMap((section) => section.placements.map((cell) => cell.id)),
+    );
+    const paid = scene.modules.filter((module) => module.envelope.status === 'missing');
+    expect(paid.some((module) => drawnIds.has(module.id))).toBe(false);
+  });
+
+  it('a slot the reader took off stays off, paused or not', () => {
+    const live = { ...scene.live, hidden: ['pacing'] };
+    const off = laidOut(scene.shown, live, scene.modules);
+    expect(off.paused.map((line) => line.id)).not.toContain('pacing');
+    expect(off.hidden.map((line) => line.id)).toEqual(['pacing']);
+  });
+});

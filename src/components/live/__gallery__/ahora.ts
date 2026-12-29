@@ -15,20 +15,59 @@ import {
   type LiveAhoraPlan,
   type LiveEnvelope,
   type LiveModule,
+  type LiveNowPause,
 } from '@continuum/contracts';
 import { liveCatalogArchetype, liveCatalogSize } from '@/lib/live/catalogIndex';
 import type { GalleryLocale } from './fixtures';
 
 export const AHORA_TIME_ZONE = 'America/Mexico_City';
-export const AHORA_SCENES = ['morning', 'afternoon', 'pill'] as const;
+export const AHORA_SCENES = ['morning', 'afternoon', 'pill', 'paused'] as const;
 export type AhoraScene = (typeof AHORA_SCENES)[number];
 
-/** The scene's clock: 08:40, 16:20 and 09:30 local. */
+/** The scene's clock: 08:40, 16:20 and 09:30 local; the paused morning is 08:40 too. */
 export const AHORA_SCENE_NOW: Record<AhoraScene, string> = {
   morning: '2026-12-30T14:40:00.000Z',
   afternoon: '2026-12-30T22:20:00.000Z',
   pill: '2026-12-30T15:30:00.000Z',
+  paused: '2026-12-30T14:40:00.000Z',
 };
+
+/**
+ * The paused morning (S5): the card was declined on the 20th and the paid period ended on the
+ * 26th. The paid modules come as the Backend serves them then: no read, only the refusal.
+ */
+export const AHORA_PAUSE: Omit<LiveNowPause, 'payer'> = {
+  since: '2026-12-20T15:00:00.000Z',
+  paidThrough: '2026-12-26T06:00:00.000Z',
+};
+const PAID_TYPES = new Set([
+  'paid-budget-pacing',
+  'fading-creative-alert',
+  'home-creative',
+  'organic-top-posts',
+  'home-organic-week',
+  'competitor-new-ads-alert',
+]);
+const PAYMENT_REQUIRED: Record<GalleryLocale, string> = {
+  es: 'El último pago de la suscripción de esta marca no se pudo cobrar y su periodo pagado terminó.',
+  en: "This brand's last subscription payment failed and its paid period ended.",
+};
+function waitingForPayment(module: LiveModule, locale: GalleryLocale): LiveModule {
+  if (!PAID_TYPES.has(module.type)) return module;
+  return {
+    ...module,
+    envelope: {
+      status: 'missing',
+      reasonCode: 'payment_required',
+      reason: PAYMENT_REQUIRED[locale],
+      fix: {
+        label: locale === 'es' ? 'Actualizar pago' : 'Update payment',
+        action: '/settings/billing',
+      },
+      source,
+    },
+  };
+}
 
 const BRAND = '00000000-0000-4000-8000-00000000a110';
 const CANVAS = '00000000-0000-4000-8000-0000000000a7';
@@ -613,6 +652,8 @@ function question(locale: GalleryLocale): LiveModule {
 
 /** The scene's canvas: Ahora's base modules (in their seeded order), then the reader's question. */
 export function ahoraSceneModules(scene: AhoraScene, locale: GalleryLocale): LiveModule[] {
+  if (scene === 'paused')
+    return ahoraSceneModules('morning', locale).map((module) => waitingForPayment(module, locale));
   made = 0;
   const modules = [
     brief(scene, locale),
@@ -660,6 +701,10 @@ export function ahoraScene(
 ): { modules: LiveModule[]; order: string[]; shown: LiveAhoraPlan; live: LiveAhoraPlan } {
   const morning = ahoraScenePlan('morning', locale);
   if (scene === 'morning') return { ...morning, shown: morning.plan, live: morning.plan };
+  if (scene === 'paused') {
+    const paused = ahoraScenePlan('paused', locale);
+    return { ...paused, shown: paused.plan, live: paused.plan };
+  }
   if (scene === 'afternoon') {
     const afternoon = ahoraScenePlan('afternoon', locale, morning.plan.order);
     return { ...afternoon, shown: afternoon.plan, live: afternoon.plan };
