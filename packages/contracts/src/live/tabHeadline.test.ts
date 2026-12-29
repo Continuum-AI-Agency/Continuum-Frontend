@@ -110,12 +110,12 @@ describe('the paid tab opening', () => {
       kind: 'platform_change',
     });
     expect(out.decision?.changes[0]?.rows[0]).toMatchObject({
-      before: '$30.000 MXN',
-      after: '$27.000 MXN',
+      before: '$30,000 MXN',
+      after: '$27,000 MXN',
     });
     expect(out.decision?.changes[1]?.rows[0]).toMatchObject({
-      before: '$9000 MXN',
-      after: '$12.000 MXN',
+      before: '$9,000 MXN',
+      after: '$12,000 MXN',
     });
     // 3,000 moved: 33.3 results at 90 instead of 30 at 100 → +3 a week.
     expect(out.decision?.impact).toBe('+3 clases de prueba en 7 días, estimado');
@@ -184,7 +184,7 @@ describe('the paid tab opening', () => {
     });
     expect(partly).toMatchObject({
       status: 'answer',
-      text: 'Google trajo 10 clases de prueba con un costo por clase de prueba de $5,00 MXN. No pude leer Meta.',
+      text: 'Google trajo 10 clases de prueba con un costo por clase de prueba de $5.00 MXN. No pude leer Meta.',
     });
     const unread = liveTabHeadline({
       tab: 'paid',
@@ -252,7 +252,7 @@ describe('the organic tab opening', () => {
       }),
     );
     const out = liveTabHeadline({ tab: 'organic', modules: [kpis], locale: 'es' });
-    expect(out.text).toBe('Tu alcance bajó 18% frente al periodo anterior, a 12.400.');
+    expect(out.text).toBe('Tu alcance bajó 18% frente al periodo anterior, a 12,400.');
     expect(out.emphasis).toBe('18%');
   });
 
@@ -304,7 +304,7 @@ describe('the creative tab opening', () => {
     );
     const out = liveTabHeadline({ tab: 'creative', modules: [grid], locale: 'es' });
     expect(out.text).toBe(
-      'Video 15s trae más clases de prueba (100), pero Carrusel precios tiene el costo por clase de prueba más bajo ($60,00 MXN).',
+      'Video 15s trae más clases de prueba (100), pero Carrusel precios tiene el costo por clase de prueba más bajo ($60.00 MXN).',
     );
     expect(out.proof).toMatchObject({ kind: 'creatives', lead: 'a1' });
     expect(out.decision).toMatchObject({
