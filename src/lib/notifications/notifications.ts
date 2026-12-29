@@ -87,9 +87,31 @@ const stateMessages = {
   approved: 'notificationStateApproved',
 } as const;
 
+const alertTranslationSuffix: Record<string, string> = { en: 'En', 'pt-BR': 'Pt' };
+
+/**
+ * The words of an alert the Backend wrote. `message` and `detail` are Spanish; a translation
+ * counts only when it covers both, so an alert never mixes two languages.
+ */
+function alertText(
+  notification: AppNotification,
+  locale: string | undefined,
+): { message: string | null; detail: string | null } {
+  const suffix = locale ? alertTranslationSuffix[locale] : undefined;
+  const message = suffix ? payloadString(notification, `message${suffix}`) : null;
+  const detail = suffix ? payloadString(notification, `detail${suffix}`) : null;
+  return message && detail
+    ? { message, detail }
+    : {
+        message: payloadString(notification, 'message'),
+        detail: payloadString(notification, 'detail'),
+      };
+}
+
 export function describeNotification(
   notification: AppNotification,
   t: NotificationTranslator,
+  locale?: string,
 ): NotificationDisplay {
   const actorName = payloadString(notification, 'actorName') ?? t('notificationActor');
   const assetName = payloadString(notification, 'assetName') ?? t('notificationAsset');
@@ -173,11 +195,13 @@ export function describeNotification(
         href: '/settings/billing',
       };
     }
-    case 'watchman_alert':
+    case 'watchman_alert': {
+      const alert = alertText(notification, locale);
       return {
-        title: message ?? t('notificationAsset'),
-        detail: payloadString(notification, 'detail'),
+        title: alert.message ?? t('notificationAsset'),
+        detail: alert.detail,
         href: payloadString(notification, 'href') ?? '/dashboard',
       };
+    }
   }
 }
