@@ -31,6 +31,7 @@ export const LIVE_ERROR_CODES = [
   'canvas_not_fixed',
   'canvas_not_found',
   'canvas_quote_refused',
+  'canvas_room_limit',
   'canvas_run_refused',
   'card_follows_data',
   'card_not_found',

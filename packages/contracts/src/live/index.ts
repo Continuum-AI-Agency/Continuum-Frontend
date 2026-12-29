@@ -33,6 +33,7 @@ export * from './offline';
 export * from './ops';
 export * from './prelaunch';
 export * from './projection';
+export * from './projects';
 export * from './realtime';
 export * from './recipe';
 export * from './remake';
