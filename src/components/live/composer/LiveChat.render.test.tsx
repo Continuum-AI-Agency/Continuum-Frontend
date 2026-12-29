@@ -105,6 +105,11 @@ const leg = (threadId: string, name: string, status: string, extra: object = {})
   data: { leg: name, status, sessionId: threadId, position: null, ...extra },
 });
 
+// A Canvas proposal filed in the studio's room: a small card in every chat.
+const CREATIVE_Q = 'Hazme tres posts para el jueves con la foto de la tienda';
+const ROOM = '00000000-0000-4000-8000-00000000c0a1';
+const PROPOSAL = '00000000-0000-4000-8000-00000000c0a2';
+
 function answerFor(input: Sent, threadId: string, n: number): Array<Record<string, unknown>> {
   if (input.silent) {
     return [
@@ -135,6 +140,34 @@ function answerFor(input: Sent, threadId: string, n: number): Array<Record<strin
         type: 'data-jaina-organic',
         id: `organic:run-1:approval-${n}`,
         data: { type: 'tool.approval_required', data: { approvalId: 'ap-1' }, seq: n + 1 },
+      },
+      leg(threadId, 'organic', 'done'),
+    ];
+  }
+  if (input.query === CREATIVE_Q) {
+    const proposal = (revision: number, title: string) => ({
+      sessionId: threadId,
+      roomId: ROOM,
+      proposalId: PROPOSAL,
+      revision,
+      status: 'proposed',
+      title,
+      slots: 3,
+      worstCaseMinor: 24,
+      currency: 'USD',
+    });
+    return [
+      route(threadId, 'organic', ['organic']),
+      { type: 'text', text: 'Te dejé la propuesta en tu Canvas.' },
+      {
+        type: 'data-jaina-organic',
+        id: `organic:run-1:p1-${n}`,
+        data: { type: 'ui.creative_proposal', data: proposal(1, 'Borrador'), seq: 1 },
+      },
+      {
+        type: 'data-jaina-organic',
+        id: `organic:run-1:p2-${n}`,
+        data: { type: 'ui.creative_proposal', data: proposal(2, 'Tres posts del jueves'), seq: 2 },
       },
       leg(threadId, 'organic', 'done'),
     ];
@@ -419,6 +452,30 @@ describe('LiveChat: one Jaina', () => {
     expect(screen.getByTestId('live-chat-open-full').getAttribute('href')).toBe(
       `/jaina?sessionId=${session}`,
     );
+  });
+
+  it('in Live, a Canvas proposal is a small card that opens the studio with its room', async () => {
+    renderChat();
+    await askText(CREATIVE_Q);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    const cards = await screen.findAllByTestId('creative-proposal-card');
+    // Re-filed in the same turn: one card, at its latest revision.
+    expect(cards).toHaveLength(1);
+    const card = cards[0] as HTMLElement;
+    expect(card.textContent).toContain('Propuesta creativa');
+    expect(card.textContent).toContain('Tres posts del jueves');
+    expect(within(card).getByTestId('creative-proposal-facts').textContent).toBe(
+      '3 publicaciones · Hasta 24 créditos',
+    );
+    const open = within(card).getByTestId('creative-proposal-open');
+    expect(open.textContent).toContain('Abrir en Canvas');
+    const href = new URL(open.getAttribute('href') ?? '', 'https://app.example');
+    expect(href.pathname).toBe('/organic');
+    expect(href.searchParams.get('roomId')).toBe(ROOM);
+    expect(href.searchParams.get('sessionId')).toBe(sessionOf());
+    expect(href.searchParams.get('panes')).toBe('chat,canvas');
+    // Live draws it itself: no "read it on the Jaina page" note for it.
+    expect(screen.queryByTestId('live-chat-open-full')).toBeNull();
   });
 
   it('on the Jaina page, sends no canvas, draws the cards through the slot, and answers them on the same thread', async () => {

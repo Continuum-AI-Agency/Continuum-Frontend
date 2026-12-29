@@ -2,14 +2,29 @@
 // the facade's SSE answer folded as the organic frames the panel already draws. Fetch is a
 // stand-in that writes the facade's real wire; nothing reaches a server.
 
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { type CreativeProposalFrameData, JAINA_TURN_STREAM_PATH } from '@continuum/contracts';
+import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import {
+  type CreativeProposalFrameData,
+  JAINA_STUDIO_TURN_QUERY_MAX,
+  JAINA_TURN_STREAM_PATH,
+} from '@continuum/contracts';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
+import { AGENT_NOTICE_TEXT } from '@/components/organic/agent/agentNotices';
 import type { AgentChatInput } from '@/components/organic/agent/types';
 import type { PanelAction } from '@/components/organic/agent/useOrganicAgentReducer';
 import { useOrganicAgentStream } from '@/hooks/useOrganicAgentStream';
 import { useAgentRunStore } from '@/lib/agents/runStore';
+
+// posthog-js loads on demand from lib/organic/telemetry; this stands in for it.
+const captured: Array<[string, Record<string, unknown>]> = [];
+mock.module('posthog-js', () => ({
+  default: {
+    capture: (event: string, props: Record<string, unknown>) => {
+      captured.push([event, props]);
+    },
+  },
+}));
 
 const encoder = new TextEncoder();
 const sse = (chunk: Record<string, unknown>) => encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`);
@@ -57,6 +72,8 @@ const streamOf = (chunks: Uint8Array[], failAfter = false): ReadableStream<Uint8
 };
 const okResponse = (body: ReadableStream<Uint8Array>): Response =>
   ({ ok: true, status: 200, body, text: async () => '' }) as unknown as Response;
+const refusedResponse = (status: number, body: string): Response =>
+  ({ ok: false, status, body: null, text: async () => body, clone() { return this; }, json: async () => JSON.parse(body) }) as unknown as Response;
 
 const input = (overrides: Partial<AgentChatInput> = {}): AgentChatInput => ({
   brandId: 'brand_jaina',
@@ -105,6 +122,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  captured.length = 0;
   actEnvironment.IS_REACT_ACT_ENVIRONMENT = realActEnvironment;
   globalThis.fetch = realFetch;
   globalThis.setTimeout = realSetTimeout;
@@ -258,5 +276,73 @@ describe('useOrganicAgentStream via Jaina', () => {
     expect(resumed).toEqual(['/api/organic/agent/runs/run_jaina_1/events?after_seq=2']);
     expect(deltas(actions)).toBe('Hello world');
     expect(actions.filter((a) => a.type === 'STREAM_ERROR')).toHaveLength(0);
+  });
+
+  it('fires the studio’s PostHog event from the browser, with the name and properties the proxy sent', async () => {
+    globalThis.fetch = (async () => okResponse(streamOf([route(['organic']), finish()]))) as typeof fetch;
+    const view = renderStreamHook(() => {});
+    await act(async () => {
+      await view.result.current.start(input());
+    });
+    view.unmount();
+    // The capture waits on posthog-js's dynamic import.
+    for (let i = 0; i < 5 && captured.length === 0; i += 1) {
+      await new Promise((resolve) => realSetTimeout(resolve, 0));
+    }
+    expect(captured).toEqual([
+      ['organic_agent_chat_message_sent', { brand_id: 'brand_jaina', session_id: 'sess_jaina' }],
+    ]);
+  });
+
+  it('a turn Jaina refuses reads as a notice of ours, never the facade’s body', async () => {
+    const cases: Array<[number, string, string]> = [
+      [429, '{"error":"rate_limited","message":"upstream pool exhausted on node-7"}', AGENT_NOTICE_TEXT.turn_busy],
+      [401, '{"error":"Invalid or expired token"}', AGENT_NOTICE_TEXT.turn_signed_out],
+      [403, '{"error":"Brand access denied"}', AGENT_NOTICE_TEXT.turn_no_access],
+      [
+        400,
+        '{"error":"invalid_request","issues":[{"path":"query","message":"Too big"}]}',
+        AGENT_NOTICE_TEXT.turn_too_long,
+      ],
+      [502, '<html>Bad gateway</html>', AGENT_NOTICE_TEXT.turn_refused],
+    ];
+    const realWarn = console.warn;
+    console.warn = () => {};
+    try {
+      for (const [status, body, notice] of cases) {
+        globalThis.fetch = (async () => refusedResponse(status, body)) as typeof fetch;
+        const actions: PanelAction[] = [];
+        const view = renderStreamHook((action) => actions.push(action));
+        let error: string | undefined;
+        await act(async () => {
+          ({ error } = await view.result.current.start(input()));
+        });
+        view.unmount();
+        expect(error).toBe(notice);
+        expect(actions.find((a) => a.type === 'STREAM_ERROR')).toMatchObject({ error: notice });
+      }
+    } finally {
+      console.warn = realWarn;
+    }
+  });
+
+  it('a question longer than the studio’s cap is refused before anything is sent', async () => {
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      return okResponse(streamOf([finish()]));
+    }) as typeof fetch;
+    const view = renderStreamHook(() => {});
+    let error: string | undefined;
+    await act(async () => {
+      ({ error } = await view.result.current.start(
+        input({
+          messages: [{ id: 'u9', role: 'user', content: 'x'.repeat(JAINA_STUDIO_TURN_QUERY_MAX + 1) }],
+        }),
+      ));
+    });
+    view.unmount();
+    expect(calls).toBe(0);
+    expect(error).toBe(AGENT_NOTICE_TEXT.turn_too_long);
   });
 });

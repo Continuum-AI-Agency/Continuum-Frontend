@@ -157,6 +157,14 @@ const organicPlanApprovalSchema = z
   .object({ planId: z.string().min(1), decision: z.enum(['approve', 'reject', 'edit']) })
   .loose();
 
+/** The longest question a chat sends (Live, /jaina). */
+export const JAINA_TURN_QUERY_MAX = 8_000;
+/**
+ * The longest question the Organic studio sends: its composer appends pasted text to the message,
+ * and the organic route it used to call took any length.
+ */
+export const JAINA_STUDIO_TURN_QUERY_MAX = 32_000;
+
 /** Fields that answer one leg's own card: each pins the turn to that leg. */
 export const JAINA_PAID_PROTOCOL_FIELDS = [
   'clarification',
@@ -169,8 +177,12 @@ export const JAINA_ORGANIC_PROTOCOL_FIELDS = ['approvals', 'planApproval'] as co
 
 export const jainaTurnRequestSchema = z
   .object({
-    /** The person's words. Approval-only turns send a short non-empty placeholder. */
-    query: z.string().trim().min(1).max(8000),
+    /**
+     * The person's words. Approval-only turns send a short non-empty placeholder. At most
+     * `JAINA_TURN_QUERY_MAX` characters, or `JAINA_STUDIO_TURN_QUERY_MAX` on a turn from the Organic
+     * studio (`context.organic`), whose composer appends pasted text to the message.
+     */
+    query: z.string().trim().min(1).max(JAINA_STUDIO_TURN_QUERY_MAX),
     context: jainaTurnContextSchema,
     /** Pin the leg. Required to answer a leg's card when no protocol field already implies it. */
     leg: jainaLegSchema.optional(),
@@ -187,6 +199,13 @@ export const jainaTurnRequestSchema = z
     provenance: crossAgentProvenanceSchema.optional(),
   })
   .superRefine((value, ctx) => {
+    if (!value.context.organic && value.query.length > JAINA_TURN_QUERY_MAX) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['query'],
+        message: `query is at most ${JAINA_TURN_QUERY_MAX} characters outside the Organic studio`,
+      });
+    }
     const paid = JAINA_PAID_PROTOCOL_FIELDS.filter((field) => value[field] !== undefined);
     const organic = JAINA_ORGANIC_PROTOCOL_FIELDS.filter((field) => value[field] !== undefined);
     if (paid.length > 0 && organic.length > 0) {
@@ -406,10 +425,17 @@ export const jainaThreadMessageSchema = z.object({
 });
 export type JainaThreadMessage = z.infer<typeof jainaThreadMessageSchema>;
 
+/**
+ * One thread's messages, oldest first: the newest page, or the page just older than `?before=`
+ * (the `nextCursor` of the page after it). Paging is how the Organic studio reads its transcript
+ * here; a reader that sends no `before` gets the newest page, as before.
+ */
 export const jainaThreadMessagesResponseSchema = z.object({
   threadId: z.string().min(1),
   title: z.string().nullable(),
   legs: z.array(jainaLegSchema).max(2),
   messages: z.array(jainaThreadMessageSchema),
+  /** Pass as `before` to read the older page; null (or absent) when nothing older is stored. */
+  nextCursor: z.string().min(1).nullable().optional(),
 });
 export type JainaThreadMessagesResponse = z.infer<typeof jainaThreadMessagesResponseSchema>;

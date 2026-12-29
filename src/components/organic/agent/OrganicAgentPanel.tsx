@@ -70,10 +70,7 @@ import {
 import { getApiBaseUrl } from '@/lib/api/config';
 import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
 import { describeSkillForGeneration } from '@/lib/brands/generationConfigPresentation';
-import {
-  fetchOrganicSessionMessagePage,
-  type OrganicSessionMessage,
-} from '@/lib/organic/agent-sessions';
+import { fetchStudioThreadPage, type OrganicSessionMessage } from '@/lib/organic/agent-sessions';
 import { useGenerationSummaries } from '@/lib/organic/generationSummaries';
 import { mapPlacementToDraft } from '@/lib/organic/mapPlacementToDraft';
 import { organicPlatformLabel } from '@/lib/organic/platforms';
@@ -87,6 +84,7 @@ import { DisabledControl } from '../DisabledControl';
 import { describeComposerBlock } from '../disabledReasons';
 import type { OrganicCalendarDraft } from '../primitives/types';
 import { CreativeProposalCard } from '../proposals/CreativeProposalCard';
+import { agentNoticeOf } from './agentNotices';
 import { AgentWorkingIndicator } from './AgentWorkingIndicator';
 import { BackgroundWork } from './BackgroundWork';
 import { CanvasDirection } from './CanvasDirection';
@@ -660,7 +658,7 @@ export function OrganicAgentPanel({
       fetchPage: useCallback(
         async (cursor) => {
           if (!activeSessionId) return null;
-          const page = await fetchOrganicSessionMessagePage(activeSessionId, brandId, cursor);
+          const page = await fetchStudioThreadPage(activeSessionId, brandId, cursor);
           return { items: page.messages, nextCursor: page.nextCursor };
         },
         [activeSessionId, brandId],
@@ -1029,9 +1027,14 @@ export function OrganicAgentPanel({
             event: { planId: decision.planId, itemId, status: 'pending' },
           });
         }
+        // A refusal Jaina answered before the run is a notice of ours (agentNotices); else the
+        // Backend's own sentence (plan_approval_failed has one).
+        const notice = agentNoticeOf(error);
         show({
           title: uiText('could_not_apply_the_plan_decision_49a00dc'),
-          description: formatUiError(new Error(error)),
+          description: notice
+            ? uiText('agentNotice', { notice })
+            : formatUiError(new Error(error)),
           variant: 'error',
         });
       });

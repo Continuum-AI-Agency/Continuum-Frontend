@@ -4,8 +4,8 @@ import type { AgentSessionListFilters } from '@continuum/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   deleteOrganicSession,
-  fetchOrganicSessionMessagePage,
   fetchOrganicSessions,
+  fetchStudioThreadPage,
   type OrganicMessagePage,
   type OrganicSession,
   updateOrganicSessionTags,
@@ -95,7 +95,8 @@ export function useOrganicSessions(
       setActiveSessionIsNew(false);
       setIsLoadingMessages(true);
       try {
-        return await fetchOrganicSessionMessagePage(sessionId, brandId);
+        // Jaina's thread: both runtimes' turns, so a paid answer asked here survives a reload.
+        return await fetchStudioThreadPage(sessionId, brandId);
       } finally {
         setIsLoadingMessages(false);
       }

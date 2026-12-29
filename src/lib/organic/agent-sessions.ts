@@ -1,5 +1,9 @@
 import type { AgentInitiator, AgentSessionListFilters } from '@continuum/contracts';
 import {
+  type JainaThreadMessage,
+  type JainaThreadMessagesResponse,
+  jainaThreadMessagesPath,
+  jainaThreadMessagesResponseSchema,
   type OrganicChatMessageDto,
   type OrganicChatSessionDto,
   organicChatMessageDtoSchema,
@@ -217,6 +221,87 @@ export async function fetchOrganicSessionMessagePage(
     }
     console.error('[fetchOrganicSessionMessagePage] failed:', error);
     return { messages: [], nextCursor: null };
+  }
+}
+
+/** A studio page holds as many messages as the organic route's own window. */
+const STUDIO_PAGE_SIZE = 40;
+const ORGANIC_ROW_PREFIX = 'organic:';
+/** The organic route pages by row id; Jaina's thread by time. */
+const ORGANIC_ROW_CURSOR = /^\d+$/;
+
+/**
+ * One of Jaina's thread messages as a studio message. An organic row keeps its bare row id, the
+ * form `agent.chat_started.userMessageId` names, so a live question bubble adopts its stored row; a
+ * paid row keeps its `paid:` id, which no organic row can take.
+ */
+function messageFromThread(row: JainaThreadMessage, sessionId: string): OrganicSessionMessage {
+  return {
+    id:
+      row.leg === 'organic' && row.id.startsWith(ORGANIC_ROW_PREFIX)
+        ? row.id.slice(ORGANIC_ROW_PREFIX.length)
+        : row.id,
+    sessionId,
+    role: row.role,
+    content: row.content,
+    metadata: narrowMetadata(row.metadata),
+    uiCardFrames: toPersistedFrames(row.uiCards ?? undefined),
+    createdAt: row.createdAt,
+  };
+}
+
+/**
+ * One page of the Organic studio's transcript, read from Jaina's thread (`GET
+ * /api/jaina/chat/threads/:id/messages`), which holds both runtimes' turns: a question about ads
+ * asked in the studio and answered by the paid runtime is still in the transcript after a reload.
+ * Newest page first; `before` is the previous page's cursor. Cached and aborted like the organic
+ * page. When the thread read fails, the organic route's page stands in (it takes the same
+ * time cursor), so history never reads emptier than it did before the move.
+ */
+export async function fetchStudioThreadPage(
+  sessionId: string,
+  brandId: string,
+  before?: string,
+): Promise<OrganicMessagePage> {
+  // A row-id cursor came from an organic page (a fallback): only that route can continue it.
+  if (before && ORGANIC_ROW_CURSOR.test(before)) {
+    return fetchOrganicSessionMessagePage(sessionId, brandId, before);
+  }
+  const isFirstPage = !before;
+
+  if (isFirstPage) {
+    const cached = messageCache.get(sessionId);
+    if (cached && Date.now() - cached.fetchedAt < MESSAGE_CACHE_TTL_MS) {
+      return { messages: cached.messages, nextCursor: cached.nextCursor };
+    }
+    pendingMessageFetch?.abort();
+  }
+
+  const controller = new AbortController();
+  if (isFirstPage) pendingMessageFetch = controller;
+
+  const query = new URLSearchParams({ brandId, limit: String(STUDIO_PAGE_SIZE) });
+  if (before) query.set('before', before);
+
+  try {
+    const thread = await request<JainaThreadMessagesResponse>({
+      path: `${jainaThreadMessagesPath(sessionId)}?${query.toString()}`,
+      schema: jainaThreadMessagesResponseSchema,
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    const messages = thread.messages.map((row) => messageFromThread(row, sessionId));
+    const nextCursor = thread.nextCursor ?? null;
+    if (isFirstPage) {
+      messageCache.set(sessionId, { messages, nextCursor, fetchedAt: Date.now() });
+    }
+    return { messages, nextCursor };
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      return { messages: [], nextCursor: null };
+    }
+    console.warn('[fetchStudioThreadPage] thread read failed; reading the organic page', error);
+    return fetchOrganicSessionMessagePage(sessionId, brandId, before);
   }
 }
 

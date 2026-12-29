@@ -7,12 +7,17 @@ import {
   type AgentRunStatus,
   type CreativeProposalFrameData,
   isTerminalAgentRunStatus,
+  JAINA_STUDIO_TURN_QUERY_MAX,
   JAINA_TURN_STREAM_PATH,
   type JainaLeg,
   organicAccountScopeSchema,
   runStatusFromFrameType,
 } from '@continuum/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AGENT_NOTICE_TEXT,
+  refusedTurnNotice,
+} from '@/components/organic/agent/agentNotices';
 import {
   applyOrganicFrame,
   type OrganicFrameHandlers,
@@ -33,9 +38,22 @@ import {
   type StudioFrameReader,
   sseChunkOf,
 } from '@/lib/organic/jainaStudioTurn';
+import { trackOrganicChatMessageSent } from '@/lib/organic/telemetry';
 import { readNdjsonStream } from '@/lib/streaming/readNdjsonStream';
 
 const RECONNECT_BACKOFF_MS = 750;
+/**
+ * The facade request for a studio turn. A question longer than the studio's cap is refused here,
+ * with the notice the row words for the reader, before anything is sent.
+ */
+function studioTurnOf(body: AgentChatInput, lastLeg: JainaLeg | undefined) {
+  const question = body.messages.findLast((m) => m.role === 'user')?.content.trim() ?? '';
+  if (question.length > JAINA_STUDIO_TURN_QUERY_MAX) {
+    throw new Error(AGENT_NOTICE_TEXT.turn_too_long);
+  }
+  return buildStudioJainaTurn(body, { lastLeg });
+}
+
 /** Consecutive transport failures (a fetch that throws or answers non-OK) before giving up. */
 const MAX_RECONNECT_ATTEMPTS = 5;
 /** Longest wait between replay polls of a run that is still going but has nothing new yet. */
@@ -524,7 +542,10 @@ export function useOrganicAgentStream(
 
       /** Send the turn to Jaina and fold its answer until it ends or drops. */
       const openJainaTurn = async (body: AgentChatInput): Promise<void> => {
+        const turn = studioTurnOf(body, lastLegRef.current.get(body.sessionId));
         const token = await getBrowserAccessToken();
+        // What the old Next proxy sent server-side for every studio POST (lib/organic/telemetry).
+        trackOrganicChatMessageSent(body);
         const response = await facadeFetch(`${getApiBaseUrl()}${JAINA_TURN_STREAM_PATH}`, {
           method: 'POST',
           headers: {
@@ -532,16 +553,20 @@ export function useOrganicAgentStream(
             Accept: 'text/event-stream',
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
-          body: JSON.stringify(
-            buildStudioJainaTurn(body, { lastLeg: lastLegRef.current.get(body.sessionId) }),
-          ),
+          body: JSON.stringify(turn),
           signal: controller.signal,
         });
 
         if (controller.signal.aborted) return;
         if (!response.ok || !response.body) {
-          const detail = await response.text().catch(() => 'Failed to start stream.');
-          throw new Error(detail || 'Failed to start stream.');
+          // The facade's body is a diagnostic: logged with its status, never shown. The reader
+          // gets a notice the row says in their language (agentNotices).
+          const detail = await response.text().catch(() => '');
+          console.warn('[organic-agent] Jaina refused the studio turn', {
+            status: response.status,
+            detail: detail.slice(0, 500),
+          });
+          throw new Error(AGENT_NOTICE_TEXT[refusedTurnNotice(response.status, detail)]);
         }
 
         const facade = createStudioFrameReader();

@@ -11,11 +11,14 @@ import {
   JAINA_ORGANIC_CARD_FRAME_TYPES,
   JAINA_ORGANIC_STUDIO_FRAME_TYPES,
   JAINA_LEG_PLAN,
+  JAINA_STUDIO_TURN_QUERY_MAX,
+  JAINA_TURN_QUERY_MAX,
   jainaLegPartSchema,
   jainaPlanRequiredPartSchema,
   jainaRoutePartSchema,
   jainaSubscribeHref,
   jainaThreadMessagesPath,
+  jainaThreadMessagesResponseSchema,
   jainaTurnRequestSchema,
   pinnedJainaLeg,
 } from './jaina-turn';
@@ -158,6 +161,42 @@ describe('the Organic studio on the facade', () => {
     expect(
       creativeProposalFrameDataSchema.safeParse({ ...data, revision: 0 }).success,
     ).toBe(false);
+  });
+
+  test('a studio turn may carry up to 32,000 characters; any other chat keeps 8,000', () => {
+    const long = 'a'.repeat(JAINA_TURN_QUERY_MAX + 1);
+    expect(jainaTurnRequestSchema.safeParse({ query: long, context: { brandId: BRAND } }).success).toBe(
+      false,
+    );
+    expect(
+      jainaTurnRequestSchema.safeParse({ query: long, context: { brandId: BRAND, organic: {} } })
+        .success,
+    ).toBe(true);
+    expect(
+      jainaTurnRequestSchema.safeParse({
+        query: 'a'.repeat(JAINA_STUDIO_TURN_QUERY_MAX + 1),
+        context: { brandId: BRAND, organic: {} },
+      }).success,
+    ).toBe(false);
+    const refused = jainaTurnRequestSchema.safeParse({ query: long, context: { brandId: BRAND } });
+    expect(refused.success ? [] : refused.error.issues.map((issue) => issue.path.join('.'))).toEqual(
+      ['query'],
+    );
+  });
+
+  test('a thread page names the cursor of the older page; an older reader ignores it', () => {
+    const page = {
+      threadId: 't1',
+      title: null,
+      legs: ['organic', 'paid'],
+      messages: [],
+    };
+    expect(jainaThreadMessagesResponseSchema.parse(page).nextCursor).toBeUndefined();
+    expect(
+      jainaThreadMessagesResponseSchema.parse({ ...page, nextCursor: '2026-12-28T10:00:00Z' })
+        .nextCursor,
+    ).toBe('2026-12-28T10:00:00Z');
+    expect(jainaThreadMessagesResponseSchema.parse({ ...page, nextCursor: null }).nextCursor).toBeNull();
   });
 
   test('the frame statuses are the proposal statuses', () => {
