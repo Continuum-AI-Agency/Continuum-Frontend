@@ -469,5 +469,10 @@
   "brandLibraryBrandLogoFailed": "Na sua Biblioteca, mas não ficou como logo da marca. Tente de novo.",
   "brandLibraryMovedKnowledge": "Movido para Documentos da marca",
   "brandLibraryMovedFonts": "Movido para Fontes",
-  "brandLibraryMovedLibrary": "Salvo na sua Biblioteca"
+  "brandLibraryMovedLibrary": "Salvo na sua Biblioteca",
+  "confirmInviteTitle": "Confirme seu e-mail para entrar em {brand}",
+  "confirmInviteBody": "Enviamos seu convite para {email}. Abra o link desse e-mail ou peça um novo link de acesso no mesmo endereço.",
+  "confirmInviteSent": "Enviamos um link de acesso para {email}. Abra-o para entrar.",
+  "confirmInviteSend": "Enviar um link de acesso",
+  "confirmInviteOtherAccount": "Usar outra conta"
 }

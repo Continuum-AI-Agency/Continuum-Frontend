@@ -1,4 +1,4 @@
-import type { BrandMember } from '@/lib/onboarding/state';
+import type { BrandMemberRow } from '@/lib/brands/members';
 
 const NO_EMAIL_ON_FILE = 'No email on file';
 
@@ -7,7 +7,7 @@ export function formatMemberEmail(email: string | null): string {
 }
 
 export function getMemberDisplayName(
-  members: BrandMember[],
+  members: BrandMemberRow[],
   userId: string | null | undefined,
 ): string {
   if (!userId) return 'a teammate';

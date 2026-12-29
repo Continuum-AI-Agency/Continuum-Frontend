@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
-import { DEFAULT_COOKIE_OPTIONS } from '@supabase/ssr';
 import type { NextRequest } from 'next/server';
 import { createTranslator } from 'next-intl';
 import authMessages from '../../messages/auth/en.json';
@@ -35,6 +34,12 @@ mock.module('@/i18n/server', () => ({
   restoreAccountLocale: async () => {},
 }));
 
+const deletedCookies: string[] = [];
+mock.module('server-only', () => ({}));
+mock.module('next/headers', () => ({
+  cookies: async () => ({ delete: (name: string) => deletedCookies.push(name) }),
+}));
+
 import { handleAuthCallbackRequest } from '@/lib/auth/callback-handler';
 
 function createRequest(url: string): NextRequest {
@@ -47,14 +52,15 @@ function createRequest(url: string): NextRequest {
   } as unknown as NextRequest;
 }
 
-describe('handleAuthCallbackRequest impersonation', () => {
+describe('handleAuthCallbackRequest', () => {
   beforeEach(() => {
+    deletedCookies.length = 0;
     mockCreateSupabaseServerClient.mockClear();
     mockExchangeCodeForSession.mockClear();
     mockExchangeCodeForSession.mockResolvedValue({ error: null });
   });
 
-  it('sets impersonation cookie when impersonate=true is present', async () => {
+  it('clears any earlier impersonation marker, and no address can set one', async () => {
     const response = await handleAuthCallbackRequest(
       createRequest(
         'https://app.trycontinuum.ai/auth/callback?code=test-code&next=/dashboard&impersonate=true',
@@ -62,37 +68,8 @@ describe('handleAuthCallbackRequest impersonation', () => {
     );
 
     expect(response.status).toBe(200);
-    expect(response.cookies.get('is_impersonating')?.value).toBe('true');
-
-    const html = await response.text();
-    expect(html).toContain('https://app.trycontinuum.ai/dashboard');
-  });
-
-  // The marker keeps Sign out of all devices from ending the customer's other sessions, so it
-  // lasts as long as the session cookie it marks (only a sign-out ends either), not an hour.
-  it('keeps the impersonation cookie as long as the session cookie', async () => {
-    const response = await handleAuthCallbackRequest(
-      createRequest(
-        'https://app.trycontinuum.ai/auth/callback?code=test-code&next=/dashboard&impersonate=true',
-      ),
-    );
-
-    const marker = response.cookies.get('is_impersonating');
-    expect(marker?.maxAge).toBe(DEFAULT_COOKIE_OPTIONS.maxAge);
-    expect(marker?.path).toBe('/');
-  });
-
-  it('expires any earlier impersonation marker on a normal sign-in', async () => {
-    const response = await handleAuthCallbackRequest(
-      createRequest('https://app.trycontinuum.ai/auth/callback?code=test-code&next=/dashboard'),
-    );
-
-    expect(response.status).toBe(200);
-    expect(response.cookies.get('is_impersonating')).toMatchObject({
-      value: '',
-      path: '/',
-      expires: new Date(0),
-    });
+    expect(deletedCookies).toEqual(['is_impersonating']);
+    expect(response.cookies.get('is_impersonating')).toBeUndefined();
   });
 
   it('falls back to dashboard when next points outside the app', async () => {
