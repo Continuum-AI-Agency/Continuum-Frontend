@@ -28,7 +28,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/ToastProvider';
 import { importElementCatalog, listElements } from '@/lib/ai-studio/elements';
-import { uploadMediaAsset } from '@/lib/library/uploadMediaAsset';
+import { uploadMediaAssetForDisplay } from '@/lib/library/convertedStill';
 import {
   buildCatalogRow,
   type CatalogImportSummary,
@@ -115,7 +115,7 @@ export function CatalogScreen({ totalSteps, onBusyChange }: CatalogScreenProps) 
       setUploading((count) => count + images.length);
       for (const file of images) {
         try {
-          const uploaded = await uploadMediaAsset({ file, brandId });
+          const uploaded = await uploadMediaAssetForDisplay({ file, brandId });
           setDrafts((prev) => [
             ...prev,
             {
@@ -126,7 +126,7 @@ export function CatalogScreen({ totalSteps, onBusyChange }: CatalogScreenProps) 
               productUrl: '',
               variants: '',
               assetIds: [uploaded.assetId],
-              previewUrls: [uploaded.signedUrl],
+              previewUrls: uploaded.signedUrl ? [uploaded.signedUrl] : [],
             },
           ]);
         } catch (error) {

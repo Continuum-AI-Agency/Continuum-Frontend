@@ -13,7 +13,7 @@
 // and the comment partition need it too, so the rail no longer owns the fetch.
 
 import type { MediaAsset, MediaAssetVersion } from '@continuum/contracts';
-import { LIBRARY_ACCEPT_ATTRIBUTE } from '@continuum/contracts';
+import { LIBRARY_ACCEPT_ATTRIBUTE, needsConvertedStill } from '@continuum/contracts';
 import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -103,7 +103,9 @@ function toDisplay(version: MediaAssetVersion, commentCount: number): VersionDis
     versionNumber: version.versionNumber,
     fileName: version.fileName,
     mimeType: version.mimeType,
-    signedUrl: version.signedUrl ?? null,
+    // Only Safari paints a HEIC: its version draws the converted still.
+    signedUrl:
+      (needsConvertedStill(version) ? version.preview?.signedUrl : version.signedUrl) ?? null,
     authorName: version.authorName ?? null,
     note: version.note ?? null,
     createdAt: version.createdAt,

@@ -11,7 +11,7 @@ import {
   MAX_DOCUMENT_BYTES,
   MAX_DOCUMENT_MB,
 } from '@/lib/documents/uploadLimits';
-import { uploadMediaAsset } from '@/lib/library/uploadMediaAsset';
+import { uploadMediaAssetForDisplay } from '@/lib/library/convertedStill';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { classifyChatAttachment } from './attachmentRouting';
@@ -100,12 +100,12 @@ export function useChatAttachments({
         return;
       }
       try {
-        const result = await uploadMediaAsset({ brandId, file });
+        const result = await uploadMediaAssetForDisplay({ brandId, file });
         patch(id, {
           status: 'ready',
           assetId: result.assetId,
           versionId: result.versionId,
-          url: result.signedUrl,
+          url: result.signedUrl || undefined,
           storagePath: result.storagePath,
           error: undefined,
         });

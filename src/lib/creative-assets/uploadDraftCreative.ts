@@ -10,7 +10,8 @@
 
 import { type MediaAsset, mediaAssetSchema } from '@continuum/contracts';
 
-import { MEDIA_LIBRARY_BUCKET, uploadMediaAsset } from '@/lib/library/uploadMediaAsset';
+import { uploadMediaAssetForDisplay } from '@/lib/library/convertedStill';
+import { MEDIA_LIBRARY_BUCKET } from '@/lib/library/uploadMediaAsset';
 
 // Uploads reuse the media-library bucket, so a dropped creative also becomes a
 // browsable library asset.
@@ -61,7 +62,7 @@ async function uploadOne(
   index: number,
   deps: UploadDraftCreativeDeps,
 ): Promise<MediaAsset | null> {
-  const uploadAsset = deps.uploadAsset ?? ((p) => uploadMediaAsset(p));
+  const uploadAsset = deps.uploadAsset ?? ((p) => uploadMediaAssetForDisplay(p));
   deps.onStatus?.('processing', index);
   try {
     const { assetId, storagePath, signedUrl } = await uploadAsset({ file, brandId });

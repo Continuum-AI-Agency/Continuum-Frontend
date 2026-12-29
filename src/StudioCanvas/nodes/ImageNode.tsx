@@ -1,7 +1,9 @@
 import {
+  classifyLibraryFile,
   IMAGE_REFORMAT_ASPECT_RATIOS,
   IMAGE_REFORMAT_PRESETS,
   type ImageReformatCompletedData,
+  needsConvertedStill,
 } from '@continuum/contracts';
 import {
   type NodeProps,
@@ -26,6 +28,7 @@ import {
   Image as ImageIcon,
   RotateCw,
   Scaling,
+  Spinner,
   SquarePen,
   Trash2,
   Unlink,
@@ -98,6 +101,30 @@ const REFERENCE_TYPE_LABELS: Readonly<Record<string, string>> = {
   color: 'Color/Theme',
   person: 'Person',
 };
+
+// The photos still being converted, by node: kept outside the component so a node that scrolls out
+// of view and back still knows its photo, and Retry needs no second pick.
+const pendingPhotos = new Map<string, File>();
+
+const EMPTY_REFERENCE: Partial<ImageNodeData> = {
+  image: undefined,
+  originalImage: undefined,
+  markupLayer: undefined,
+  hasMarkup: false,
+  assetId: undefined,
+  assetVersionId: undefined,
+  sourcePath: undefined,
+  bucket: undefined,
+  sourceUrl: undefined,
+  renditionRole: undefined,
+};
+
+/** By type, or by extension: browsers name no type for many phone photos. */
+function isImageFile(file: File): boolean {
+  if (file.type.startsWith('image/')) return true;
+  const format = classifyLibraryFile({ fileName: file.name, mimeType: file.type });
+  return format.accepted && format.originalKind === 'image';
+}
 
 export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageNodeData>>) {
   const dropUiLocale = useDropLocale();
@@ -199,6 +226,7 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
       bucket?: string;
       sourceUrl?: string;
     }) => {
+      pendingPhotos.delete(id);
       setPreview(opts.src);
       updateNodeData(id, {
         image: opts.src,
@@ -245,6 +273,7 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
   }, [data.originalImage, data.image, id, updateNodeData, triggerSave, show, translateUi]);
 
   const handleClearReference = useCallback(() => {
+    pendingPhotos.delete(id);
     setPreview(undefined);
     updateNodeData(id, {
       image: undefined,
@@ -322,37 +351,102 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
     [brandId, id, triggerSave, updateNodeData],
   );
 
+  // A phone photo is never drawn from its own bytes: the node waits, empty, for the stored still.
+  const uploadPhoto = useCallback(
+    (file: File) => {
+      pendingPhotos.set(id, file);
+      const isCurrent = () => pendingPhotos.get(id) === file;
+      updateNodeData(id, { ...EMPTY_REFERENCE, fileName: file.name });
+      if (!brandId) {
+        updateNodeData(id, { referenceStatus: 'error' });
+        return;
+      }
+      void uploadReferenceFile(
+        { nodeId: id, file, brandId, field: 'image' },
+        {
+          updateNodeData: (nodeId, patch) => {
+            if (isCurrent()) updateNodeData(nodeId, patch);
+          },
+          triggerSave: () => {
+            if (isCurrent()) triggerSave();
+          },
+        },
+      ).then((stored) => {
+        if (stored && isCurrent()) pendingPhotos.delete(id);
+      });
+    },
+    [brandId, id, triggerSave, updateNodeData],
+  );
+
+  const fileToDataUrl = useCallback(
+    (file: File) =>
+      new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result as string);
+        reader.onerror = () => reject(new Error('Failed to read file'));
+        reader.readAsDataURL(file);
+      }),
+    [],
+  );
+
+  const stageLocalFile = useCallback(
+    async (file: File) => {
+      if (!isImageFile(file)) {
+        show({
+          title: translateUi('unsupported_asset_add38b25'),
+          description: translateUi('only_image_files_can_be_dropped_her_70cf11e3'),
+          variant: 'warning',
+        });
+        return;
+      }
+      if (needsConvertedStill({ fileName: file.name, mimeType: file.type })) {
+        uploadPhoto(file);
+        return;
+      }
+      try {
+        const result = await fileToDataUrl(file);
+        pendingPhotos.delete(id);
+        setPreview(result);
+        uploadLocalReference(file, {
+          image: result,
+          originalImage: result,
+          markupLayer: undefined,
+          hasMarkup: false,
+          fileName: file.name,
+          assetId: undefined,
+          assetVersionId: undefined,
+          sourcePath: undefined,
+          bucket: undefined,
+          sourceUrl: undefined,
+        });
+      } catch (error) {
+        show({
+          title: translateUi('drop_failed_abc2b996'),
+          description: uiErrorText(error),
+          variant: 'error',
+        });
+      }
+    },
+    [fileToDataUrl, id, show, translateUi, uiErrorText, uploadLocalReference, uploadPhoto],
+  );
+
   const handleFileUpload = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
-      if (file) {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const result = reader.result as string;
-          setPreview(result);
-          uploadLocalReference(file, {
-            image: result,
-            originalImage: result,
-            markupLayer: undefined,
-            hasMarkup: false,
-            fileName: file.name,
-            assetId: undefined,
-            assetVersionId: undefined,
-            sourcePath: undefined,
-            bucket: undefined,
-            sourceUrl: undefined,
-          });
-        };
-        reader.readAsDataURL(file);
-      }
+      if (file) void stageLocalFile(file);
     },
-    [uploadLocalReference],
+    [stageLocalFile],
   );
 
   // Retry a failed upload from the retained local preview (the base64 the node
   // kept on failure). If no local bytes remain (e.g. after a reload), reopen the
   // file picker instead.
   const handleRetryUpload = useCallback(async () => {
+    const photo = pendingPhotos.get(id);
+    if (photo) {
+      uploadPhoto(photo);
+      return;
+    }
     const src = data.image;
     if (!src || !src.startsWith('data:')) {
       fileInputRef.current?.click();
@@ -367,24 +461,13 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
     } catch {
       fileInputRef.current?.click();
     }
-  }, [data.image, data.fileName, uploadLocalReference]);
+  }, [data.image, data.fileName, id, uploadLocalReference, uploadPhoto]);
 
   const handleDragOver = useCallback((event: React.DragEvent) => {
     event.preventDefault();
     event.stopPropagation();
     event.dataTransfer.dropEffect = 'copy';
   }, []);
-
-  const fileToDataUrl = useCallback(
-    (file: File) =>
-      new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result as string);
-        reader.onerror = () => reject(new Error('Failed to read file'));
-        reader.readAsDataURL(file);
-      }),
-    [],
-  );
 
   const handleDrop = useCallback(
     async (event: React.DragEvent) => {
@@ -393,37 +476,7 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
 
       const file = event.dataTransfer.files?.[0];
       if (file) {
-        if (!file.type.startsWith('image/')) {
-          show({
-            title: translateUi('unsupported_asset_add38b25'),
-            description: translateUi('only_image_files_can_be_dropped_her_70cf11e3'),
-            variant: 'warning',
-          });
-          return;
-        }
-        try {
-          const result = await fileToDataUrl(file);
-          setPreview(result);
-          uploadLocalReference(file, {
-            image: result,
-            originalImage: result,
-            markupLayer: undefined,
-            hasMarkup: false,
-            fileName: file.name,
-            assetId: undefined,
-            assetVersionId: undefined,
-            sourcePath: undefined,
-            bucket: undefined,
-            sourceUrl: undefined,
-          });
-        } catch (error) {
-          const message = uiErrorText(error);
-          show({
-            title: translateUi('drop_failed_abc2b996'),
-            description: message,
-            variant: 'error',
-          });
-        }
+        await stageLocalFile(file);
         return;
       }
 
@@ -468,15 +521,7 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
         sourceUrl: resolved.sourceUrl,
       });
     },
-    [
-      applyPreviewImage,
-      fileToDataUrl,
-      show,
-      uploadLocalReference,
-      translateUi,
-      uiErrorText,
-      dropUiLocale,
-    ],
+    [applyPreviewImage, stageLocalFile, show, translateUi, uiErrorText, dropUiLocale],
   );
 
   const addReformattedNode = useCallback(
@@ -546,6 +591,12 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
     onCompleted: addReformattedNode,
   });
 
+  // A photo left converting when the canvas was closed has no upload behind it any more.
+  const unshownPhoto = !preview && needsConvertedStill({ fileName: data.fileName ?? '' });
+  const photoConverting =
+    unshownPhoto && data.referenceStatus === 'processing' && pendingPhotos.has(id);
+  const photoFailed = unshownPhoto && Boolean(data.referenceStatus) && !photoConverting;
+
   return (
     <TooltipProvider>
       <ContextMenu>
@@ -575,7 +626,7 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
               />
               <ReferenceCaption
                 fileName={data.fileName}
-                referenceStatus={data.referenceStatus}
+                referenceStatus={photoFailed ? 'error' : data.referenceStatus}
                 hasMarkup={data.hasMarkup}
                 attribution={preview ? data.attribution : undefined}
                 onRetry={handleRetryUpload}
@@ -720,6 +771,16 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
                         />
                       )}
                     </div>
+                  ) : photoConverting ? (
+                    <Empty className="h-full" aria-busy="true">
+                      <EmptyHeader>
+                        <EmptyMedia variant="icon">
+                          <Spinner className="motion-safe:animate-spin" />
+                        </EmptyMedia>
+                        <EmptyTitle>{translateUi('photoConverting')}</EmptyTitle>
+                        <EmptyDescription>{translateUi('photoConvertingHint')}</EmptyDescription>
+                      </EmptyHeader>
+                    </Empty>
                   ) : (
                     <Label
                       htmlFor={`file-${id}`}
@@ -732,9 +793,15 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
                           <EmptyMedia variant="icon">
                             <ImageIcon />
                           </EmptyMedia>
-                          <EmptyTitle>{translateUi('upload_image_ff02f4a0')}</EmptyTitle>
+                          <EmptyTitle>
+                            {photoFailed
+                              ? translateUi('photoConvertFailed')
+                              : translateUi('upload_image_ff02f4a0')}
+                          </EmptyTitle>
                           <EmptyDescription>
-                            {translateUi('drag_drop_or_click_f5869ccd')}
+                            {photoFailed
+                              ? translateUi('photoConvertFailedHint')
+                              : translateUi('drag_drop_or_click_f5869ccd')}
                           </EmptyDescription>
                         </EmptyHeader>
                       </Empty>
@@ -743,7 +810,7 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
                   <Input
                     id={`file-${id}`}
                     type="file"
-                    accept="image/*"
+                    accept="image/*,.heic,.heif"
                     ref={fileInputRef}
                     className="hidden"
                     onChange={handleFileUpload}

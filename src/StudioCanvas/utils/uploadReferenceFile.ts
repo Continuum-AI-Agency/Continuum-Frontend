@@ -14,8 +14,12 @@
 // dropped reference also becomes a browsable library asset. A file whose exact
 // bytes the brand already stores (a downloaded output dropped back in) is not
 // uploaded again: the node points at the stored asset, as a Library drag does.
+// An iPhone HEIC/HEIF is shown as its converted still: the node stays "processing", with no
+// picture and no Library pointer, until that still is stored (awaitConvertedStill).
 // Dependencies are injected so the orchestration is testable without the network.
 
+import { needsConvertedStill } from '@continuum/contracts';
+import { awaitConvertedStill, type ConvertedStill } from '@/lib/library/convertedStill';
 import {
   type ExistingAsset,
   findExistingAssetByContent,
@@ -48,6 +52,11 @@ export interface UploadReferenceDeps {
     signedUrl: string;
   }>;
   findExisting?: (params: { file: File; brandId: string }) => Promise<ExistingAsset | null>;
+  resolveStill?: (photo: {
+    brandId: string;
+    assetId: string;
+    assetVersionId: string;
+  }) => Promise<ConvertedStill>;
 }
 
 export async function stageAndUploadReferenceFile(
@@ -77,9 +86,18 @@ export async function uploadReferenceFile(
   try {
     // The upload registers a library asset row; keeping its id on the node is what
     // lets a generation downstream be credited back to this reference.
-    const { assetId, versionId, storagePath, signedUrl, bucket } =
+    const stored =
       (await findExisting({ file, brandId })) ??
       ({ ...(await uploadAsset({ file, brandId })), bucket: REFERENCE_UPLOAD_BUCKET } as const);
+    const { assetId, versionId } = stored;
+    const still = needsConvertedStill({ fileName: file.name, mimeType: file.type })
+      ? await (deps.resolveStill ?? awaitConvertedStill)({
+          brandId,
+          assetId,
+          assetVersionId: versionId,
+        })
+      : null;
+    const { storagePath, signedUrl, bucket } = still ?? stored;
     deps.updateNodeData(nodeId, {
       [field]: signedUrl,
       assetId,
@@ -87,6 +105,7 @@ export async function uploadReferenceFile(
       sourcePath: storagePath,
       bucket,
       sourceUrl: signedUrl,
+      renditionRole: still?.renditionRole,
       referenceStatus: 'ready',
       referenceError: undefined,
     } as Partial<ImageNodeData & VideoNodeData & AudioNodeData>);

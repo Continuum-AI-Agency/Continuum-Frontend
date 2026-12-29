@@ -44,7 +44,7 @@ import {
 import { toast } from '@/components/ui/toast-imperative';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { ApiError } from '@/lib/api/errors';
-import { uploadMediaAsset } from '@/lib/library/uploadMediaAsset';
+import { uploadMediaAssetForDisplay } from '@/lib/library/convertedStill';
 import { cn } from '@/lib/utils';
 import { apiRendersApi } from '@/StudioCanvas/nodes/api-render/apiRendersApi';
 import {
@@ -737,7 +737,7 @@ export function RenderRowsImport({
         await Promise.all(
           Array.from({ length: Math.min(KIT_UPLOADS_AT_ONCE, queue.length) }, async () => {
             for (let file = queue.shift(); file; file = queue.shift()) {
-              const uploaded = await uploadMediaAsset({ brandId, file });
+              const uploaded = await uploadMediaAssetForDisplay({ brandId, file });
               wanted.set(file, {
                 assetId: uploaded.assetId,
                 versionId: uploaded.versionId,

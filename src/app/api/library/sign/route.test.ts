@@ -17,6 +17,7 @@ const state = {
   hasAccess: true,
   assetRow: null as Record<string, unknown> | null,
   versionRow: null as Record<string, unknown> | null,
+  renditions: [] as Record<string, unknown>[],
   assetFilters: {} as Filters,
   versionFilters: null as Filters | null,
   signed: [] as Array<{ path: string; bucket: string }>,
@@ -36,6 +37,19 @@ function makeQuery(table: string) {
       filters[`${column}:is`] = value;
       return builder;
     },
+    in: (column: string, values: unknown[]) => {
+      filters[column] = values;
+      return builder;
+    },
+    // Only the rendition read is awaited without single().
+    // biome-ignore lint/suspicious/noThenProperty: stands in for a PostgREST query
+    then: (resolve: (result: unknown) => unknown) =>
+      resolve({
+        data: state.renditions.filter((row) =>
+          (filters.asset_version_id as unknown[]).includes(row.asset_version_id),
+        ),
+        error: null,
+      }),
     single: async () => {
       if (table === 'assets') {
         state.assetFilters = filters;
@@ -112,6 +126,7 @@ beforeEach(() => {
     storage_path: `${BRAND_ID}/${ASSET_ID}/v3/render.png`,
     bucket: 'media-library',
   };
+  state.renditions = [];
   state.assetFilters = {};
   state.versionFilters = null;
   state.signed = [];
@@ -205,6 +220,56 @@ describe('POST /api/library/sign — an exact version', () => {
     expect(response.status).toBe(404);
     expect(state.versionFilters).toBeNull();
     expect(state.signed).toEqual([]);
+  });
+});
+
+describe('POST /api/library/sign — a phone photo', () => {
+  const HEIC = `${BRAND_ID}/${ASSET_ID}/IMG_1.HEIC`;
+  beforeEach(() => {
+    state.assetRow = {
+      kind: 'image',
+      storage_path: HEIC,
+      bucket: 'media-library',
+      mime_type: 'image/heic',
+      thumbnail_path: null,
+      head_version_id: VERSION_ID,
+    };
+    state.versionRow = { ...state.versionRow, storage_path: HEIC };
+    state.renditions = [
+      {
+        asset_version_id: VERSION_ID,
+        role: 'preview_image',
+        state: 'ready',
+        bucket: 'media-previews',
+        storage_path: 'still.webp',
+        mime_type: 'image/webp',
+        updated_at: '2026-07-16T00:00:00Z',
+      },
+    ];
+  });
+
+  test('signs the converted still to show, for the head and for a pinned version', async () => {
+    for (const versionId of [undefined, VERSION_ID]) {
+      const response = await post({ brandId: BRAND_ID, assetId: ASSET_ID, versionId });
+      expect(await response.json()).toMatchObject({
+        signedUrl: 'signed:media-previews/still.webp',
+      });
+    }
+    expect(state.signed.map((entry) => entry.path)).toEqual(['still.webp', 'still.webp']);
+  });
+
+  test('is not found while the still is being made, never the raw HEIC', async () => {
+    state.renditions = [];
+    const response = await post({ brandId: BRAND_ID, assetId: ASSET_ID });
+    expect(response.status).toBe(404);
+    expect(state.signed).toEqual([]);
+  });
+
+  test('saves the original, and a photo stored as a file before keeps its own bytes', async () => {
+    await post({ brandId: BRAND_ID, assetId: ASSET_ID, download: 'IMG_1.HEIC' });
+    state.assetRow = { ...state.assetRow, kind: 'file', bucket: 'media-source' };
+    await post({ brandId: BRAND_ID, assetId: ASSET_ID });
+    expect(state.signed.map((entry) => entry.path)).toEqual([HEIC, HEIC]);
   });
 });
 

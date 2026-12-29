@@ -1,4 +1,8 @@
 {
+  "photoConvertFailed": "Não foi possível mostrar esta foto",
+  "photoConvertFailedHint": "Tente de novo ou escolha outra imagem.",
+  "photoConverting": "Convertendo sua foto…",
+  "photoConvertingHint": "Ela aparecerá aqui em alguns segundos.",
   "resetDetails": "Redefinir máscara, texto e retoque",
   "mixerTab": "Mixer",
   "mixSolo": "Solo",

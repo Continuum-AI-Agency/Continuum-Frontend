@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { rowToSignedMediaAsset } from './mapper';
 import { type AssetRenditionRow, buildAssetPreview, loadAssetRenditions } from './renditions';
 import type { MediaAssetRow } from './schema';
 
@@ -66,6 +67,32 @@ describe('buildAssetPreview', () => {
     expect(
       buildAssetPreview(asset('image'), [], new Map([['source/original', 'https://original']])),
     ).toMatchObject({ state: 'ready', kind: 'image', signedUrl: 'https://original' });
+  });
+
+  it('draws a phone photo from its still, and never falls back to the HEIC itself', () => {
+    const photo = {
+      ...asset('image'),
+      storage_path: 'source/IMG_1.HEIC',
+      file_name: 'IMG_1.HEIC',
+      mime_type: 'image/heic',
+    };
+    const signed = new Map([
+      ['source/IMG_1.HEIC', 'https://signed/heic'],
+      ['display:source/IMG_1.HEIC', 'https://signed/heic-small'],
+      ['preview/render.webp', 'https://signed/still'],
+    ]);
+    const ready = buildAssetPreview(photo, [rendition], signed);
+    expect(rowToSignedMediaAsset(photo, signed, ready)).toMatchObject({
+      kind: 'image',
+      signedUrl: 'https://signed/still',
+      thumbnailUrl: 'https://signed/still',
+    });
+    const pending = buildAssetPreview(photo, [], signed);
+    expect(pending).toMatchObject({ state: 'pending', signedUrl: null });
+    expect(rowToSignedMediaAsset(photo, signed, pending)).toMatchObject({
+      signedUrl: null,
+      thumbnailUrl: null,
+    });
   });
 
   it('preserves an awaiting-companion state for a design source', () => {

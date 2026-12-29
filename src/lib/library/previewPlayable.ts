@@ -1,4 +1,4 @@
-import { classifyLibraryFile, type MediaAsset } from '@continuum/contracts';
+import { classifyLibraryFile, type MediaAsset, needsConvertedStill } from '@continuum/contracts';
 
 type Previewable = Pick<MediaAsset, 'fileName' | 'mimeType' | 'preview'>;
 
@@ -6,11 +6,13 @@ export function formatUsesCompanionPreview(fileName: string, mimeType?: string |
   const format = classifyLibraryFile({ fileName, mimeType });
   return (
     format.accepted &&
-    (format.previewStrategy === 'companion' || format.previewStrategy === 'proxy_transcode')
+    (format.previewStrategy === 'companion' ||
+      format.previewStrategy === 'proxy_transcode' ||
+      needsConvertedStill({ fileName, mimeType }))
   );
 }
 
-/** MXF / AEP / PSD — play the companion or proxy, never the original bytes. */
+/** MXF / AEP / PSD / HEIC — show the companion, proxy or still, never the original bytes. */
 export function assetShowsCompanionStage(asset: Previewable): boolean {
   if (asset.preview?.state === 'ready') return false;
   return formatUsesCompanionPreview(asset.fileName, asset.mimeType);

@@ -8,10 +8,10 @@
 // pool carries asset ids, and the bucket/path behind each id is resolved here
 // from a brand-filtered media.assets read before anything is signed.
 
-import { claimsIdentityOf } from '@/lib/auth/claims';
 import type { TimelineDraftPoolMedia, TimelineDraftStatus } from '@continuum/contracts';
 import {
   getTimelineDraftResponseSchema,
+  needsConvertedStill,
   timelineDraftDocumentSchema,
   timelineDraftSchema,
   upsertTimelineDraftRequestSchema,
@@ -20,7 +20,9 @@ import {
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { claimsIdentityOf } from '@/lib/auth/claims';
 import { callerHasBrandAccess } from '@/lib/media/brand-access.server';
+import { loadConvertedStill } from '@/lib/media/renditions';
 import { mintSignedUrls } from '@/lib/media/signed-urls';
 import { mediaSchema } from '@/lib/media/supabase-media';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -58,6 +60,7 @@ type PoolAssetRow = {
   title: string | null;
   mime_type?: string;
   updated_at: string | null;
+  head_version_id: string | null;
 };
 
 type Caller = { supabase: SupabaseClient; userId: string };
@@ -103,7 +106,9 @@ async function loadPoolMedia(
 
   const { data, error } = await mediaSchema(supabase)
     .from('assets')
-    .select('id, kind, bucket, storage_path, duration_ms, file_name, title, mime_type, updated_at')
+    .select(
+      'id, kind, bucket, storage_path, duration_ms, file_name, title, mime_type, updated_at, head_version_id',
+    )
     .in('id', assetIds)
     .eq('brand_id', brandId)
     .is('deleted_at', null);
@@ -114,9 +119,23 @@ async function loadPoolMedia(
 
   const rows = (data ?? []) as unknown as PoolAssetRow[];
   const rowById = new Map(rows.map((row) => [row.id, row]));
-  const signedUrlMap = await mintSignedUrls(
-    rows.map((row) => ({ path: row.storage_path, bucket: row.bucket, version: row.updated_at })),
+  // The editor draws in the browser, which paints no iPhone HEIC: that clip is its converted still.
+  const sources = await Promise.all(
+    rows.map(async (row) => {
+      const original = { path: row.storage_path, bucket: row.bucket, version: row.updated_at };
+      if (
+        row.kind !== 'image' ||
+        !needsConvertedStill({ fileName: row.file_name ?? row.storage_path })
+      )
+        return original;
+      const still = row.head_version_id
+        ? await loadConvertedStill(supabase, row.head_version_id)
+        : null;
+      return still && { path: still.storagePath, bucket: still.bucket, version: still.version };
+    }),
   );
+  const pathById = new Map(rows.map((row, index) => [row.id, sources[index]?.path]));
+  const signedUrlMap = await mintSignedUrls(sources.flatMap((source) => source ?? []));
 
   return assetIds.map((assetId) => {
     const row = rowById.get(assetId);
@@ -125,7 +144,7 @@ async function loadPoolMedia(
     }
     return {
       assetId,
-      signedUrl: signedUrlMap.get(row.storage_path) ?? null,
+      signedUrl: signedUrlMap.get(pathById.get(assetId) ?? '') ?? null,
       kind: row.mime_type?.toLowerCase().startsWith('audio/')
         ? 'audio'
         : row.kind === 'image'

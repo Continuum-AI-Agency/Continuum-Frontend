@@ -1,14 +1,15 @@
 import type { MediaAsset, VideoEditorPoolAsset } from '@continuum/contracts';
-import { uploadMediaAsset } from '@/lib/library/uploadMediaAsset';
+import { uploadMediaAssetForDisplay } from '@/lib/library/convertedStill';
 import { rememberPreviewUrl } from '../useClipPreviewUrls';
 
-export const IMPORTABLE_MEDIA = 'video/*,audio/*,image/*,.mov,.mp4,.webm,.m4a,.mp3,.wav';
+export const IMPORTABLE_MEDIA =
+  'video/*,audio/*,image/*,.heic,.heif,.mov,.mp4,.webm,.m4a,.mp3,.wav';
 
 const kindOf = (file: File): VideoEditorPoolAsset['kind'] | null => {
   const type = file.type || '';
   if (type.startsWith('video/') || /\.(mov|mp4|webm|m4v)$/i.test(file.name)) return 'video';
   if (type.startsWith('audio/') || /\.(m4a|mp3|wav|aac|ogg)$/i.test(file.name)) return 'audio';
-  if (type.startsWith('image/')) return 'image';
+  if (type.startsWith('image/') || /\.hei[cf]$/i.test(file.name)) return 'image';
   return null;
 };
 
@@ -20,8 +21,9 @@ const kindOf = (file: File): VideoEditorPoolAsset['kind'] | null => {
 export async function importMediaFile(brandId: string, file: File): Promise<VideoEditorPoolAsset> {
   const kind = kindOf(file);
   if (!kind) throw new Error(`${file.name} is not a video, audio or image file.`);
-  const uploaded = await uploadMediaAsset({ file, brandId });
-  rememberPreviewUrl(uploaded.assetId, uploaded.versionId, uploaded.signedUrl);
+  const uploaded = await uploadMediaAssetForDisplay({ file, brandId });
+  if (uploaded.signedUrl)
+    rememberPreviewUrl(uploaded.assetId, uploaded.versionId, uploaded.signedUrl);
   return {
     assetId: uploaded.assetId,
     versionId: uploaded.versionId,

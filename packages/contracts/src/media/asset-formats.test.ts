@@ -15,6 +15,7 @@ import {
   LIBRARY_ZIP_FORMATS,
   libraryStorageBucket,
   libraryUploadRefusal,
+  needsConvertedStill,
 } from './asset-formats';
 
 describe('Library format registry', () => {
@@ -47,6 +48,35 @@ describe('Library format registry', () => {
 
   it('lets the Library pickers choose any file', () => {
     expect(LIBRARY_ACCEPT_ATTRIBUTE).toBe('');
+  });
+
+  it.each([
+    ['IMG_0001.HEIC', 'image/heic'],
+    ['photo.heif', 'image/heif'],
+    ['IMG_0001.HEIC', ''],
+    ['photo.heif', 'application/octet-stream'],
+    ['photo', 'image/heic'],
+  ])('stores the phone photo %s (%s) as an image, drawn from its converted still', (fileName, mimeType) => {
+    const photo = classifyLibraryFile({ fileName, mimeType });
+    expect(photo).toMatchObject({
+      accepted: true,
+      originalKind: 'image',
+      previewStrategy: 'browser_raster',
+    });
+    if (!photo.accepted) throw new Error('expected a photo');
+    expect(libraryStorageBucket(photo)).toBe('media-library');
+    expect(needsConvertedStill({ fileName, mimeType })).toBe(true);
+  });
+
+  it.each([
+    ['photo.jpg', 'image/jpeg'],
+    ['photo.jpg', 'image/heic'],
+    ['scan.tiff', 'image/tiff'],
+    ['mark.svg', 'image/svg+xml'],
+    ['clip.mov', 'video/quicktime'],
+    ['notes.xyz', ''],
+  ])('does not ask %s (%s) for a converted still', (fileName, mimeType) => {
+    expect(needsConvertedStill({ fileName, mimeType })).toBe(false);
   });
 
   it('files MXF next to project files, not in the 500MB viewer bucket', () => {
