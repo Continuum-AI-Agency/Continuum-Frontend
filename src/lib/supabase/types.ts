@@ -3067,6 +3067,7 @@ export type Database = {
         Row: {
           auth_created_at: string | null
           email: string
+          email_changed_at: string | null
           is_admin: boolean
           name: string | null
           updated_at: string
@@ -3076,6 +3077,7 @@ export type Database = {
         Insert: {
           auth_created_at?: string | null
           email: string
+          email_changed_at?: string | null
           is_admin?: boolean
           name?: string | null
           updated_at?: string
@@ -3084,6 +3086,7 @@ export type Database = {
         Update: {
           auth_created_at?: string | null
           email?: string
+          email_changed_at?: string | null
           is_admin?: boolean
           name?: string | null
           updated_at?: string
@@ -13319,6 +13322,16 @@ export type Database = {
       }
     }
     Functions: {
+      accept_brand_invite: {
+        Args: {
+          p_brand_id: string
+          p_session_id?: string
+          p_token_hash?: string
+          p_user_id: string
+        }
+        Returns: string
+      }
+      account_mailbox_proven: { Args: { p_user_id: string }; Returns: boolean }
       advance_automation_next_run: {
         Args: { p_automation_id: string; p_expected: string; p_next: string }
         Returns: boolean
@@ -13331,6 +13344,7 @@ export type Database = {
         Args: { p_session_id: string }
         Returns: string
       }
+      app_shell: { Args: Record<PropertyKey, never>; Returns: Json }
       append_hyperframe_run_event: {
         Args: {
           p_data: Json
@@ -13423,6 +13437,16 @@ export type Database = {
       can_edit_brand_guidelines: {
         Args: { p_brand_id: string }
         Returns: boolean
+      }
+      change_brand_member_role: {
+        Args: {
+          p_actor_id: string
+          p_actor_is_staff: boolean
+          p_brand_id: string
+          p_role: string
+          p_user_id: string
+        }
+        Returns: string
       }
       claim_audience_group_publish: {
         Args: {
@@ -13792,6 +13816,10 @@ export type Database = {
           p_version_id: string
         }
         Returns: Json
+      }
+      claim_pending_invites: {
+        Args: { p_session_id?: string; p_user_id: string }
+        Returns: string[]
       }
       cleanup_old_canvas_sessions: {
         Args: Record<PropertyKey, never>
@@ -14246,6 +14274,14 @@ export type Database = {
           path: string
         }[]
       }
+      lock_brand_team: {
+        Args: {
+          p_actor_id: string
+          p_actor_is_staff: boolean
+          p_brand_id: string
+        }
+        Returns: string
+      }
       match_creative_insights: {
         Args: {
           p_brand_id: string
@@ -14377,6 +14413,18 @@ export type Database = {
           value: Json
         }[]
       }
+      prepare_brand_invite: {
+        Args: {
+          p_actor_id: string
+          p_actor_is_staff: boolean
+          p_brand_id: string
+          p_email: string
+          p_role: string
+          p_token_hash: string
+          p_ttl: string
+        }
+        Returns: Json
+      }
       publish_automation_workflow: {
         Args: {
           p_automation_id: string
@@ -14464,6 +14512,16 @@ export type Database = {
       release_notification_digests: {
         Args: { p_frequency: string }
         Returns: number
+      }
+      remove_brand_member: {
+        Args: {
+          p_actor_id: string
+          p_actor_is_staff: boolean
+          p_brand_id: string
+          p_email?: string
+          p_user_id?: string
+        }
+        Returns: string
       }
       report_send_recently_sent: {
         Args: { p_brand_id: string; p_within?: string }
@@ -14612,6 +14670,15 @@ export type Database = {
         Returns: Json
       }
       revoke_app_token: { Args: { p_id: string }; Returns: Json }
+      revoke_brand_invite: {
+        Args: {
+          p_actor_id: string
+          p_actor_is_staff: boolean
+          p_brand_id: string
+          p_invite_id: string
+        }
+        Returns: string
+      }
       revoke_integration_from_brand: {
         Args: { p_grant_id: string }
         Returns: undefined
@@ -14679,6 +14746,16 @@ export type Database = {
           similarity: number
           updated_at: string
         }[]
+      }
+      set_brand_report_recipient: {
+        Args: {
+          p_actor_id: string
+          p_actor_is_staff: boolean
+          p_brand_id: string
+          p_receives: boolean
+          p_user_id: string
+        }
+        Returns: string
       }
       set_brand_timezone: {
         Args: { brand_id: string; tz: string }

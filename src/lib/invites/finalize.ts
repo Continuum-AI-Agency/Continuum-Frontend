@@ -1,10 +1,9 @@
 import 'server-only';
 
-import { setActiveBrandPreference } from '@/lib/brands/preferences';
+import { getClaimsIdentity } from '@/lib/auth/claims';
+import { callBrandInvite } from '@/lib/invites/brandInvite.server';
 import { buildInviteLoginRedirect } from '@/lib/invites/urls';
-import { getPostHogClient } from '@/lib/posthog-server';
-import { getFunctionsInvokeErrorMessage } from '@/lib/supabase/functions-errors';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { captureServerEvent } from '@/lib/posthog-server';
 
 type FinalizeInviteResult =
   | { status: 'redirect'; path: string }
@@ -17,21 +16,16 @@ type FinalizeInviteResult =
  * by hand-written SQL.
  */
 function trackInviteOutcome(
-  userId: string | undefined,
+  userId: string,
   brandId: string,
   outcome: 'accepted' | 'failed',
   reason?: string,
 ): void {
-  if (!userId) return;
-  try {
-    getPostHogClient().capture({
-      distinctId: userId,
-      event: outcome === 'accepted' ? 'team_member_accepted' : 'team_member_accept_failed',
-      properties: { brand_id: brandId, ...(reason ? { reason } : {}) },
-    });
-  } catch {
-    // Telemetry must never be what stops someone joining a brand.
-  }
+  captureServerEvent({
+    distinctId: userId,
+    event: outcome === 'accepted' ? 'team_member_accepted' : 'team_member_accept_failed',
+    properties: { brand_id: brandId, ...(reason ? { reason } : {}) },
+  });
 }
 
 function inviteAcceptedPath(brandId: string): string {
@@ -42,63 +36,24 @@ function inviteErrorPath(message: string): string {
   return `/dashboard?invite=error&message=${encodeURIComponent(message)}`;
 }
 
-async function persistInvitedBrand(brandId: string): Promise<FinalizeInviteResult> {
-  try {
-    await setActiveBrandPreference(brandId);
-    return { status: 'accepted', path: inviteAcceptedPath(brandId) };
-  } catch (error) {
-    return {
-      status: 'redirect',
-      path: inviteErrorPath(
-        error instanceof Error ? error.message : 'Unable to activate invited brand.',
-      ),
-    };
-  }
-}
-
 export async function finalizeInviteAcceptance(
   token: string,
   brandId: string,
 ): Promise<FinalizeInviteResult> {
-  const supabase = await createSupabaseServerClient();
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-
-  const session = sessionData.session;
-  if (sessionError || !session?.access_token) {
+  const user = await getClaimsIdentity();
+  if (!user) {
     return { status: 'redirect', path: buildInviteLoginRedirect(token, brandId) };
   }
 
-  const { error } = await supabase.functions.invoke('brand_invite', {
-    body: { action: 'accept', token, brandId },
-    headers: { Authorization: `Bearer ${session.access_token}` },
-  });
-
-  const userId = session.user?.id;
-
-  if (!error) {
-    trackInviteOutcome(userId, brandId, 'accepted');
-    return persistInvitedBrand(brandId);
+  // Accepting also makes the brand this session's active one, and a member who opens the link
+  // again is simply let in, so there is nothing to read or write after it.
+  try {
+    await callBrandInvite<{ brandId: string }>({ action: 'accept', token, brandId });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : 'invite_failed';
+    trackInviteOutcome(user.id, brandId, 'failed', reason);
+    return { status: 'redirect', path: inviteErrorPath(reason) };
   }
-
-  if (userId) {
-    const { data: membership } = await supabase
-      .schema('brand_profiles')
-      .from('permissions')
-      .select('id')
-      .eq('brand_profile_id', brandId)
-      .eq('user_id', userId)
-      .maybeSingle();
-
-    if (membership) {
-      trackInviteOutcome(userId, brandId, 'accepted');
-      return persistInvitedBrand(brandId);
-    }
-  }
-
-  const detailedMessage = await getFunctionsInvokeErrorMessage(error);
-  trackInviteOutcome(userId, brandId, 'failed', detailedMessage ?? error.message);
-  return {
-    status: 'redirect',
-    path: inviteErrorPath(detailedMessage ?? error.message ?? 'invite_failed'),
-  };
+  trackInviteOutcome(user.id, brandId, 'accepted');
+  return { status: 'accepted', path: inviteAcceptedPath(brandId) };
 }

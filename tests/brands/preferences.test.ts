@@ -1,16 +1,9 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
 
 const mockCreateSupabaseServerClient = mock(() => Promise.resolve({} as any));
-const mockAfter = mock((callback: () => void | Promise<void>) => {
-  void callback();
-});
 
 mock.module('@/lib/supabase/server', () => ({
   createSupabaseServerClient: mockCreateSupabaseServerClient,
-}));
-
-mock.module('next/server', () => ({
-  after: mockAfter,
 }));
 
 mock.module('server-only', () => ({}));
@@ -20,7 +13,6 @@ import { setActiveBrandPreference } from '@/lib/brands/preferences';
 describe('setActiveBrandPreference', () => {
   beforeEach(() => {
     mockCreateSupabaseServerClient.mockReset();
-    mockAfter.mockClear();
   });
 
   it('throws when brand id is missing', async () => {
@@ -40,7 +32,7 @@ describe('setActiveBrandPreference', () => {
     await expect(setActiveBrandPreference('brand-1')).rejects.toThrow('Not authenticated');
   });
 
-  it('uses claims identity when the session cookie has no embedded user', async () => {
+  it('saves the brand with one write and leaves the auth account alone', async () => {
     const upsert = mock(() => Promise.resolve({ error: null }));
     const updateUser = mock(() =>
       Promise.resolve({ data: { user: { id: 'user-1' } }, error: null }),
@@ -75,12 +67,7 @@ describe('setActiveBrandPreference', () => {
     expect(payload.active_brand_id).toBe('brand-1');
     expect(typeof payload.updated_at).toBe('string');
     expect(options).toEqual({ onConflict: 'user_id' });
-    expect(updateUser).toHaveBeenCalledWith({
-      data: {
-        onboarding: {
-          activeBrandId: 'brand-1',
-        },
-      },
-    });
+    // A second copy in the auth account cost a call to the auth server on every switch.
+    expect(updateUser).not.toHaveBeenCalled();
   });
 });

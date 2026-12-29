@@ -6,25 +6,21 @@
 
 export const IMPERSONATION_COOKIE = 'is_impersonating';
 
+/** Markers written before the link's landing named the customer. A new one holds their user id. */
 export const IMPERSONATION_COOKIE_VALUE = 'true';
 
 /** The session cookie's own lifetime: @supabase/ssr writes the auth cookie with
  *  DEFAULT_COOKIE_OPTIONS.maxAge whatever cookies.ts says, and only a sign-out ends either. */
 const SESSION_COOKIE_MAX_AGE_SECONDS = 400 * 24 * 60 * 60;
 
-/** Both landings of the link (the ?code= callback on the server, the #access_token hash in the
- *  browser) write the marker with these, so it lives exactly as long as the session it marks. */
+/** The marker lives exactly as long as the session it marks. Only the server reads it. */
 export const IMPERSONATION_COOKIE_OPTIONS = {
   path: '/',
   sameSite: 'lax',
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
   maxAge: SESSION_COOKIE_MAX_AGE_SECONDS,
 } as const;
-
-/** The hash landing signs in from the browser, so it writes the marker there too. */
-export function markImpersonatedSession(target: { cookie: string } = document): void {
-  const { path, maxAge, sameSite } = IMPERSONATION_COOKIE_OPTIONS;
-  target.cookie = `${IMPERSONATION_COOKIE}=${IMPERSONATION_COOKIE_VALUE}; Path=${path}; Max-Age=${maxAge}; SameSite=${sameSite}`;
-}
 
 type CookieReader = { get(name: string): { value: string } | undefined };
 

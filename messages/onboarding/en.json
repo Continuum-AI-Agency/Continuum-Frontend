@@ -469,5 +469,10 @@
   "brandLibraryBrandLogoFailed": "In your Library, but not set as your brand logo. Try again.",
   "brandLibraryMovedKnowledge": "Moved to Brand documents",
   "brandLibraryMovedFonts": "Moved to Fonts",
-  "brandLibraryMovedLibrary": "Saved to your Library"
+  "brandLibraryMovedLibrary": "Saved to your Library",
+  "confirmInviteTitle": "Confirm your email to join {brand}",
+  "confirmInviteBody": "Your invite was sent to {email}. Open the link in that email, or get a new sign-in link at the same address.",
+  "confirmInviteSent": "We sent a sign-in link to {email}. Open it to join.",
+  "confirmInviteSend": "Send me a sign-in link",
+  "confirmInviteOtherAccount": "Use another account"
 }

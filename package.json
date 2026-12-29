@@ -28,6 +28,7 @@
     "test": "bun run tests",
     "test:changed": "bun test --path-ignore-patterns '**/e2e/**' --changed=$(git merge-base origin/beta HEAD) --parallel=4",
     "test:e2e": "playwright test",
+    "auth:roundtrips:e2e:bench": "bun run e2e/auth-roundtrips.bench.ts",
     "auth:magic-link:e2e:bench": "PORT=3114 PLAYWRIGHT_BASE_URL=http://localhost:3114 NEXT_DIST_DIR=.next/auth-magic-link-e2e playwright test e2e/auth-magic-link.bench.spec.ts --workers=1",
     "hyperframes:player:bench": "bun scripts/hyperframes-player-bench.ts",
     "admin:tier:e2e:bench": "bun run e2e/admin-tier.e2e.bench.ts",

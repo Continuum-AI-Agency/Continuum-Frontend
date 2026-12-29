@@ -2,7 +2,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { documentCategorySchema, documentRenameSchema } from '@continuum/contracts';
-import { revalidatePath } from 'next/cache';
+import { refresh } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
 import { after } from 'next/server';
 import { PLATFORM_KEYS, type PlatformKey } from '@/components/onboarding/platforms';
@@ -133,7 +133,7 @@ export async function completeOnboardingAction(
 ): Promise<OnboardingActionResult<OnboardingState>> {
   return settle('completeOnboardingAction', async () => {
     const state = await completeOnboarding(brandId, options);
-    revalidatePath('/', 'layout');
+    refresh();
     return state;
   });
 }
@@ -258,7 +258,7 @@ export async function approveAndLaunchOnboardingAction(
   return settle('approveAndLaunchOnboardingAction', async () => {
     await approveOnboardingAndStartAnalysis(brandId, options);
     const state = await completeOnboarding(brandId);
-    revalidatePath('/', 'layout');
+    refresh();
     return state;
   });
 }

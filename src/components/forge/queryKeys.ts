@@ -204,21 +204,6 @@ export const variantDefaultsQuery = (brandId: string) =>
     staleTime: FORGE_STALE_MS.lists,
   });
 
-/** Forge's route loader, run from the sidebar on intent: every read the Templates tab waits on
- * before its skeleton goes, and the page's own code, which otherwise downloads only after the
- * server answers the navigation. The Render picker's list stays with ForgeTabs: nothing on the
- * first screen shows it. */
-export function prefetchForgeEntry(queryClient: QueryClient, brandId: string) {
-  return Promise.all([
-    import('@/components/forge/ForgeTabs'),
-    queryClient.prefetchQuery(templateSourcesQuery(brandId)),
-    queryClient.prefetchQuery(workspaceTemplatesQuery(brandId)),
-    queryClient.prefetchQuery(revisionVariantsQuery(brandId)),
-    queryClient.prefetchQuery(templateVariantsQuery(brandId)),
-    queryClient.prefetchQuery(variantDefaultsQuery(brandId)),
-  ]);
-}
-
 /** The three reads a chosen template's grid waits for. The picker starts them on highlight, so a
  * click usually lands on all three already cached. */
 export const templateLoadQueries = (
