@@ -117,6 +117,8 @@ describe('explainPublishFailure', () => {
     ['rate_limited', 'rate_limited', null],
     ['media_upload_failed', 'media', null],
     ['media_processing_error', 'media', null],
+    ['media_aspect_out_of_range', 'media', null],
+    ['format_choice_needed', 'not_ready', null],
     ['caption_too_long', 'not_ready', null],
     ['unverified_claims', 'not_ready', null],
     ['credits_exhausted', 'credits', null],

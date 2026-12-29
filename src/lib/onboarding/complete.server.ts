@@ -6,7 +6,7 @@ import { isStaffUser } from '@/lib/auth/staff';
 import { readBrandAccess } from '@/lib/billing/brandAccess.server';
 import { onboardingNeedsPlan } from '@/lib/billing/productAccess';
 import { log } from '@/lib/observability/logger';
-import { getPostHogClient } from '@/lib/posthog-server';
+import { captureServerEvent } from '@/lib/posthog-server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { LAST_ONBOARDING_STEP, type OnboardingState } from './state';
 import { applyOnboardingPatch } from './storage';
@@ -44,20 +44,13 @@ export async function completeOnboarding(
         count + connection.accounts.filter((account) => account.selected).length,
       0,
     );
-    after(async () => {
-      const posthog = getPostHogClient();
-      try {
-        posthog.capture({
-          distinctId: user.id,
-          event: 'onboarding_completed',
-          properties: {
-            brand_id: brandId,
-            integration_count: integrationCount,
-          },
-        });
-      } finally {
-        await posthog.shutdown();
-      }
+    captureServerEvent({
+      distinctId: user.id,
+      event: 'onboarding_completed',
+      properties: {
+        brand_id: brandId,
+        integration_count: integrationCount,
+      },
     });
   }
 

@@ -437,9 +437,76 @@ export const publishErrorCodeSchema = z.enum([
   'superseded',
   // A person moved this draft to Trash (deleted_at); it publishes again only once restored.
   'trashed',
+  // A post whose only media is a video: a post sends an image, so the person chooses between
+  // publishing it as a Reel and changing the file. Never converted on its own (`formatChoice`).
+  'format_choice_needed',
+  // An Instagram feed image outside 4:5 … 1.91:1. Instagram refuses it (36003), so it never goes.
+  'media_aspect_out_of_range',
   'unknown',
 ]);
 export type PublishErrorCode = z.infer<typeof publishErrorCodeSchema>;
+
+/**
+ * Why a scheduled publish stopped, said to the brand: `content_json.publishFailure` on the failed
+ * draft, beside the provider's own `publishError` (kept for support, never shown). `reason` is one
+ * sentence in the brand's content language (`locale`) that names what to do; `action` is the
+ * shortcut a surface can offer for it. The kinds follow the planner's own failure kinds, so a
+ * surface that already reads `publishError` maps one onto the other.
+ */
+export const publishFailureKindSchema = z.enum([
+  // The login is dead (expired, revoked, refused): reconnect the platform.
+  'connection_expired',
+  // Meta refuses this account publishing (Instagram Login, or publishing not allowed): reconnect with Facebook.
+  'meta_permission',
+  // No account is chosen, or the chosen one is not the brand's.
+  'account_missing',
+  // The platform's own posting limit: reschedule later.
+  'rate_limited',
+  // The platform refused the file (format, size, aspect ratio).
+  'media',
+  // The draft cannot go out as it is (no media for its format, a reposted video).
+  'not_ready',
+  // The send failed without saying whether the post landed: check the account first.
+  'unconfirmed',
+  // The post's only media is a video: the person picks Reel or another file (`choices`).
+  'format_choice',
+]);
+export type PublishFailureKind = z.infer<typeof publishFailureKindSchema>;
+
+export const publishFailureActionSchema = z.enum([
+  'reconnect',
+  'reconnect_facebook',
+  'integrations',
+  'reschedule',
+  'edit',
+  'check_account',
+  // Offer the notice's `choices` (publish as a Reel, or change the file).
+  'choose_format',
+  // Change the image (or video) the post sends.
+  'replace_media',
+]);
+export type PublishFailureAction = z.infer<typeof publishFailureActionSchema>;
+
+/**
+ * What a person can do with a post whose only media is a video. Nothing is chosen for them: the
+ * draft waits in `format_choice_needed` until one of these is applied
+ * (`POST /api/organic/calendar/drafts/:id/format-choice`).
+ *   `publish_as_reel` — the same video, published as the platform's Reel (video post).
+ *   `replace_media`   — another file (an image, or several for a carousel) for the post.
+ */
+export const publishFormatChoiceOptionSchema = z.enum(['publish_as_reel', 'replace_media']);
+export type PublishFormatChoiceOption = z.infer<typeof publishFormatChoiceOptionSchema>;
+
+export const publishFailureNoticeSchema = z.object({
+  kind: publishFailureKindSchema,
+  action: publishFailureActionSchema,
+  platform: publishPlatformSchema,
+  locale: z.enum(['es', 'en']),
+  reason: z.string().min(1),
+  /** For `choose_format`: the options to offer, in order. */
+  choices: z.array(publishFormatChoiceOptionSchema).optional(),
+});
+export type PublishFailureNotice = z.infer<typeof publishFailureNoticeSchema>;
 
 /**
  * Progress stages. `container_created` / `polling` / `carousel_retry` are Meta's

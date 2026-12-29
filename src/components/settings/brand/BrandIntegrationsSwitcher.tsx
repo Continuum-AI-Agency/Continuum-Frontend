@@ -28,7 +28,7 @@ import { getMemberDisplayName } from '@/lib/brands/memberDisplay';
 import type { BrandIntegrationSummary } from '@/lib/integrations/brandProfile';
 import { needsMetaShareWarning } from '@/lib/integrations/metaShareWarning';
 import type { OwnedConnection } from '@/lib/integrations/ownedConnections';
-import type { BrandMember } from '@/lib/onboarding/state';
+import type { BrandMemberRow } from '@/lib/brands/members';
 import { BrandConnectionsBoard } from './BrandConnectionsBoard';
 import { type BoardRowId, buildConnectionBoard, pickerPlatform } from './connectionBoard';
 
@@ -42,7 +42,7 @@ const GranolaConnectionCard = dynamic(
 
 type BrandIntegrationsSwitcherProps = {
   initialSummary?: BrandIntegrationSummary;
-  members: BrandMember[];
+  members: BrandMemberRow[];
   currentUserId: string;
   /** The caller's own connections; drives the "Meta not shared with this brand" warning. */
   ownedConnections?: OwnedConnection[];
