@@ -1,0 +1,669 @@
+// Ahora's invented scenes for the Live gallery (`?kind=ahora&scene=…`) and its tests: a gym brand
+// with Performance, Organic and the studio, on Wednesday 30 December 2026 in Mexico City, as the
+// approved screens draw it (ahora-adaptativo.md S1 and S2). Every name, figure and id is invented;
+// the module data is in the shapes the Backend stores, so Ahora's plan is the one the Backend would
+// serve for it (buildLiveAhoraPlan, the same function).
+//
+//   morning    08:40 — S1: what is waiting, last night, the month closing, a tired ad, the studio
+//   afternoon  16:20 — S2: 7 of the morning's 8 things done (LinkedIn still to reconnect);
+//              «Anoche» gone; the tired ad paused; the competition appears; the plan is the one
+//              the reader gets on opening again after seeing the morning's order
+//   pill       09:30 — the morning page still open when a competitor launches: «1 novedad arriba»
+
+import {
+  buildLiveAhoraPlan,
+  type LiveAhoraPlan,
+  type LiveEnvelope,
+  type LiveModule,
+} from '@continuum/contracts';
+import { liveCatalogArchetype, liveCatalogSize } from '@/lib/live/catalogIndex';
+import type { GalleryLocale } from './fixtures';
+
+export const AHORA_TIME_ZONE = 'America/Mexico_City';
+export const AHORA_SCENES = ['morning', 'afternoon', 'pill'] as const;
+export type AhoraScene = (typeof AHORA_SCENES)[number];
+
+/** The scene's clock: 08:40, 16:20 and 09:30 local. */
+export const AHORA_SCENE_NOW: Record<AhoraScene, string> = {
+  morning: '2026-12-30T14:40:00.000Z',
+  afternoon: '2026-12-30T22:20:00.000Z',
+  pill: '2026-12-30T15:30:00.000Z',
+};
+
+const BRAND = '00000000-0000-4000-8000-00000000a110';
+const CANVAS = '00000000-0000-4000-8000-0000000000a7';
+const READER = '00000000-0000-4000-8000-0000000000e5';
+const source = { surface: 'http', endpoint: '/gallery' } as const;
+
+const ready = (data: unknown, asOf: string): LiveEnvelope => ({
+  status: 'ready',
+  data,
+  asOf,
+  source,
+});
+const nothing: LiveEnvelope = { status: 'missing', reasonCode: 'no_data', source };
+
+/** A flat swatch with a figure's silhouette: a thumbnail that needs no network and no real ad. */
+function swatch(hue: number): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="200"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${hue} 60% 62%)"/><stop offset="1" stop-color="hsl(${hue} 55% 34%)"/></linearGradient></defs><rect width="160" height="200" fill="url(#g)"/><circle cx="112" cy="54" r="30" fill="hsl(${hue} 70% 80%)" opacity="0.45"/><circle cx="80" cy="74" r="15" fill="hsl(${hue} 40% 18%)"/><rect x="62" y="92" width="36" height="58" rx="12" fill="hsl(${hue} 40% 18%)"/><rect x="58" y="146" width="14" height="48" rx="6" fill="hsl(${hue} 40% 18%)"/><rect x="88" y="146" width="14" height="48" rx="6" fill="hsl(${hue} 40% 18%)"/></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+/** The catalog titles of the types the scenes draw (the gallery does not load the catalog's). */
+const TITLES: Record<string, { en: string; es: string }> = {
+  'publish-failed-alert': { en: 'Posts that did not go out', es: 'Publicaciones que no salieron' },
+  'watchman-paid-alert': { en: 'Scout alert', es: 'Alerta de Scout' },
+  'home-overnight': { en: 'Last night', es: 'Anoche' },
+  'paid-budget-pacing': { en: 'Spend pacing', es: 'Ritmo de gasto' },
+  'fading-creative-alert': { en: 'Ads wearing out', es: 'Anuncios que se cansan' },
+  'library-review-queue': { en: 'To review', es: 'Para revisar' },
+  'home-creative': { en: 'Ads', es: 'Anuncios' },
+  'organic-top-posts': { en: 'Posts', es: 'Publicaciones' },
+  'planner-week-glance': { en: 'The week', es: 'La semana' },
+  'home-organic-week': { en: 'Organic week', es: 'Semana orgánica' },
+  'competitor-new-ads-alert': { en: 'New competitor ads', es: 'Anuncios nuevos de la competencia' },
+};
+
+let made = 0;
+function idOf(seed: string): string {
+  let hash = 11;
+  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) % 4_294_967_291;
+  return `00000000-0000-4000-8000-${hash.toString(16).padStart(12, '0').slice(-12)}`;
+}
+
+function moduleOf(
+  type: string,
+  envelope: LiveEnvelope,
+  locale: GalleryLocale,
+  extra: Partial<LiveModule> = {},
+): LiveModule {
+  made += 1;
+  const size = liveCatalogSize(type) ?? 'M';
+  const at = '2026-12-29T12:00:00.000Z';
+  return {
+    id: idOf(`${type}:${extra.ownerUserId ?? 'base'}`),
+    brandId: BRAND,
+    canvasId: CANVAS,
+    type,
+    archetype: liveCatalogArchetype(type) ?? 'narrative',
+    title: TITLES[type]?.[locale] ?? type,
+    reason: '',
+    origin: 'system',
+    sessionRef: null,
+    params: {},
+    spec: { tool: type, args: {} },
+    envelope,
+    zone: size === 'L' || size === 'XL' ? 'focus' : 'rail',
+    size,
+    pinned: false,
+    locked: false,
+    state: 'active',
+    turn: 0,
+    createdAt: at,
+    updatedAt: at,
+    seq: made,
+    layer: extra.ownerUserId ? 'personal' : 'base',
+    ...extra,
+  };
+}
+
+const mxn = (label: string, value: number, extra: Record<string, unknown> = {}) => ({
+  label,
+  value,
+  unit: 'currency' as const,
+  currency: 'MXN',
+  ...extra,
+});
+const count = (label: string, value: number, extra: Record<string, unknown> = {}) => ({
+  label,
+  value,
+  unit: 'count' as const,
+  ...extra,
+});
+
+function brief(scene: AhoraScene, locale: GalleryLocale): LiveModule {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  const afternoon = scene === 'afternoon';
+  const versus = afternoon
+    ? s('vs last Wednesday', 'vs miércoles pasado')
+    : s('vs previous 30 days', 'vs 30 días anteriores');
+  const data = afternoon
+    ? {
+        headline: s(
+          'You paused «Video 15s» and today each trial class cost 8% less',
+          'Pausaste «Video 15s» y hoy cada clase de prueba costó 8% menos',
+        ),
+        paragraphs: [
+          s(
+            'Today brought 46[1] trial classes at $131 MXN[2] each, with $6,030 MXN[3] spent.',
+            'Hoy llegaron 46[1] clases de prueba a $131 MXN[2] cada una, con $6,030 MXN[3] invertidos.',
+          ),
+          s(
+            'You did 7 of this morning’s 8 things. The month closes tomorrow, 2% under the spend plan.',
+            'Hiciste 7 de las 8 cosas de esta mañana. Mañana cierra el mes y vas 2% abajo del plan de gasto.',
+          ),
+        ],
+        figures: [
+          count(s('Trial classes · today', 'Clases de prueba · hoy'), 46, {
+            delta: { value: 9, kind: 'percent', direction: 'up', good: true, versus },
+          }),
+          mxn(s('Cost per class · today', 'Costo por clase · hoy'), 131, {
+            delta: { value: -8, kind: 'percent', direction: 'down', good: true, versus },
+          }),
+          mxn(s('Spend · today', 'Inversión · hoy'), 6030, {
+            delta: { value: -2, kind: 'percent', direction: 'down', good: null, versus },
+          }),
+        ],
+        attribution: 'Jaina',
+      }
+    : {
+        headline: s(
+          'Trial classes rose 6%, but each one cost 4% more',
+          'Las clases de prueba subieron 6%, pero cada una costó 4% más',
+        ),
+        paragraphs: [
+          s(
+            'You are at 1,312[1] of December’s 1,350 classes: at this pace you reach the goal tomorrow.',
+            'Vas en 1,312[1] de las 1,350 clases de la meta de diciembre: a este ritmo llegas mañana.',
+          ),
+          s(
+            'The higher cost, $142 MXN[2] a class, comes from Prospecting – Video 15s; $41,300 MXN[3] spent in 7 days.',
+            'El alza del costo, $142 MXN[2] por clase, viene de Prospección – Video 15s; $41,300 MXN[3] invertidos en 7 días.',
+          ),
+        ],
+        figures: [
+          count(s('Trial classes', 'Clases de prueba'), 1312, {
+            delta: { value: 6, kind: 'percent', direction: 'up', good: true, versus },
+          }),
+          mxn(s('Cost per trial class', 'Costo por clase de prueba'), 142, {
+            delta: { value: 4, kind: 'percent', direction: 'up', good: false, versus },
+          }),
+          mxn(s('Spend · 7 days', 'Inversión · 7 días'), 41_300, {
+            delta: {
+              value: 8,
+              kind: 'percent',
+              direction: 'up',
+              good: null,
+              versus: s('vs previous 7 days', 'vs 7 días anteriores'),
+            },
+          }),
+        ],
+        attribution: 'Jaina',
+      };
+  return moduleOf('home-brief', ready(data, AHORA_SCENE_NOW[scene]), locale, {
+    title: s('Jaina brief', 'Resumen de Jaina'),
+    size: 'L',
+  });
+}
+
+function failedPosts(scene: AhoraScene, locale: GalleryLocale): LiveModule {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  const afternoon = scene === 'afternoon';
+  const data = {
+    severity: 'critical',
+    headline: afternoon
+      ? s('3 LinkedIn posts are still waiting', 'Faltan 3 publicaciones de LinkedIn')
+      : s('4 posts did not go out', '4 publicaciones no salieron'),
+    items: [
+      {
+        id: 'post-tiktok',
+        title: s('«15-min challenge: day 1» did not go out', '«Reto 15 min: día 1» no salió'),
+        when: s('Wed 30 · 07:00', 'mié 30 · 07:00'),
+        body: s(
+          'TikTok limits posts from apps: move it to today',
+          'TikTok limita las publicaciones desde apps: reprográmala para hoy',
+        ),
+        tone: 'bad',
+        platform: 'tiktok',
+        dayId: '2026-12-30',
+        time: '07:00',
+        failure: {
+          kind: 'tiktok_format',
+          action: 'reschedule',
+          tone: 'error',
+          platform: 'tiktok',
+          storedReason: null,
+        },
+      },
+      {
+        id: 'post-linkedin',
+        title: s('3 LinkedIn posts did not go out', '3 publicaciones de LinkedIn no salieron'),
+        when: s('Tue 29 · 19:00', 'mar 29 · 19:00'),
+        body: s('The connection expired on Mon 28', 'La conexión venció el lun 28'),
+        tone: 'bad',
+        platform: 'linkedin',
+        dayId: '2026-12-29',
+        time: '19:00',
+        failure: {
+          kind: 'connection_expired',
+          action: 'reconnect',
+          tone: 'error',
+          platform: 'linkedin',
+          storedReason: null,
+        },
+      },
+    ].filter((item) => !afternoon || item.id === 'post-linkedin'),
+  };
+  return moduleOf('publish-failed-alert', ready(data, '2026-12-30T13:00:00.000Z'), locale);
+}
+
+function scoutAlert(scene: AhoraScene, locale: GalleryLocale): LiveModule {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  if (scene === 'afternoon') return moduleOf('watchman-paid-alert', nothing, locale);
+  const data = {
+    severity: 'warning',
+    headline: s('Cost per class passed your rule', 'El costo por clase pasó tu regla'),
+    body: s(
+      '$160 MXN on Prospecting; your rule warns above $150 MXN',
+      '$160 MXN en Prospección; tu regla avisa arriba de $150 MXN',
+    ),
+    observed: mxn(s('Cost per class', 'Costo por clase'), 160),
+    threshold: mxn(s('Your rule', 'Tu regla'), 150),
+    firedAt: '2026-12-30T13:10:00.000Z',
+  };
+  return moduleOf('watchman-paid-alert', ready(data, '2026-12-30T13:10:00.000Z'), locale, {
+    origin: 'watchman',
+  });
+}
+
+function overnight(locale: GalleryLocale): LiveModule {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  const data = {
+    items: [
+      {
+        id: 'night-1',
+        at: '2026-12-30T08:00:00.000Z',
+        title: s(
+          'The Optimizer lowered «Remarketing – Video» from $900 to $800 a day',
+          'El Optimizer bajó «Remarketing – Video» de $900 a $800 diarios',
+        ),
+        body: s(
+          'Your cost-per-class rule · can be undone',
+          'Tu regla de costo por clase · se puede deshacer',
+        ),
+        actor: 'Optimizer',
+      },
+      {
+        id: 'night-2',
+        at: '2026-12-30T12:00:00.000Z',
+        title: s(
+          '2 of the 3 morning posts went out',
+          'Salieron 2 de las 3 publicaciones de la mañana',
+        ),
+        body: s(
+          'The TikTok one is in «Waiting on you»',
+          'La de TikTok está en «Lo que espera de ti»',
+        ),
+        actor: 'Planner',
+      },
+      {
+        id: 'night-3',
+        at: '2026-12-30T12:40:00.000Z',
+        title: s(
+          'Meta approved 2 new ads of «HIIT launch»',
+          'Meta aprobó 2 anuncios nuevos de «Lanzamiento HIIT»',
+        ),
+        body: s('They start spending today at 9:00', 'Empiezan a gastar hoy a las 9:00'),
+        actor: 'Meta',
+      },
+    ],
+  };
+  return moduleOf('home-overnight', ready(data, '2026-12-30T13:00:00.000Z'), locale);
+}
+
+function pacing(scene: AhoraScene, locale: GalleryLocale): LiveModule {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  const afternoon = scene === 'afternoon';
+  const data = {
+    columns: [
+      { key: 'scope', label: s('Account', 'Cuenta'), kind: 'text' },
+      { key: 'spent', label: s('Spent', 'Gastado'), kind: 'figure', align: 'end' },
+      { key: 'projected', label: s('Closes at', 'Cierra en'), kind: 'figure', align: 'end' },
+      { key: 'plan', label: s('Plan', 'Plan'), kind: 'figure', align: 'end' },
+      { key: 'status', label: s('Pace', 'Ritmo'), kind: 'badge' },
+    ],
+    rows: [
+      {
+        key: 'account:all',
+        cells: {
+          scope: { text: s('All accounts', 'Todas las cuentas') },
+          spent: { figure: mxn(s('Spent', 'Gastado'), afternoon ? 179_900 : 174_600) },
+          projected: { figure: mxn(s('Closes at', 'Cierra en'), afternoon ? 182_300 : 180_400) },
+          plan: { figure: mxn('Plan', 186_000) },
+          status: {
+            badge: {
+              label: afternoon ? s('2% under', '2% abajo') : s('3% under', '3% abajo'),
+              tone: 'warning',
+            },
+          },
+        },
+      },
+      {
+        key: 'account:meta',
+        cells: {
+          scope: { text: 'Meta' },
+          spent: { figure: mxn(s('Spent', 'Gastado'), afternoon ? 131_200 : 127_400) },
+          projected: { figure: mxn(s('Closes at', 'Cierra en'), afternoon ? 133_000 : 131_600) },
+          plan: { figure: mxn('Plan', 134_000) },
+          status: { badge: { label: s('On plan', 'En plan'), tone: 'good' } },
+        },
+      },
+      {
+        key: 'account:google',
+        cells: {
+          scope: { text: 'Google' },
+          spent: { figure: mxn(s('Spent', 'Gastado'), afternoon ? 48_700 : 47_200) },
+          projected: { figure: mxn(s('Closes at', 'Cierra en'), afternoon ? 49_300 : 48_800) },
+          plan: { figure: mxn('Plan', 52_000) },
+          status: { badge: { label: s('6% under', '6% abajo'), tone: 'warning' } },
+        },
+      },
+    ],
+  };
+  return moduleOf('paid-budget-pacing', ready(data, AHORA_SCENE_NOW[scene]), locale);
+}
+
+function fading(scene: AhoraScene, locale: GalleryLocale): LiveModule {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  const paused = scene === 'afternoon';
+  const data = {
+    severity: paused ? 'info' : 'warning',
+    headline: paused
+      ? s('«Prospecting – Video 15s» is paused', '«Prospección – Video 15s» está en pausa')
+      : s('«Prospecting – Video 15s» is wearing out', '«Prospección – Video 15s» se está cansando'),
+    body: paused
+      ? s(
+          'You paused it today; nothing else is tiring.',
+          'Lo pausaste hoy; nada más se está cansando.',
+        )
+      : s(
+          'Frequency 4.6 and cost per class up 18% in 7 days, still spending.',
+          'Frecuencia 4.6 y costo por clase 18% más alto en 7 días, y sigue gastando.',
+        ),
+    observed: { label: s('Frequency', 'Frecuencia'), value: 4.6, unit: 'ratio' },
+    threshold: { label: s('Tires at', 'Se cansa en'), value: 3.5, unit: 'ratio' },
+    entity: {
+      level: 'ad',
+      id: 'ad-video-15s',
+      name: s('Prospecting – Video 15s', 'Prospección – Video 15s'),
+    },
+    firedAt: '2026-12-30T12:00:00.000Z',
+  };
+  return moduleOf('fading-creative-alert', ready(data, '2026-12-30T12:00:00.000Z'), locale);
+}
+
+function studio(scene: AhoraScene, locale: GalleryLocale): LiveModule {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  const n = scene === 'afternoon' ? 3 : 1;
+  const data = {
+    columns: [
+      { key: 'asset', label: s('Piece', 'Pieza'), kind: 'text' },
+      { key: 'kind', label: s('Kind', 'Tipo'), kind: 'badge' },
+      { key: 'added', label: s('Ready', 'Lista'), kind: 'date' },
+    ],
+    rows: Array.from({ length: n }, (_, index) => ({
+      key: `asset-${index + 1}`,
+      cells: {
+        asset: {
+          text:
+            n === 1
+              ? s('Reel «New year challenge»', 'Reel «Reto de enero»')
+              : s(`«Video 15s» variation ${index + 1}`, `Variación ${index + 1} de «Video 15s»`),
+        },
+        kind: { badge: { label: s('Ready', 'Lista'), tone: 'good' } },
+        added: { date: '2026-12-30T15:00:00.000Z' },
+      },
+    })),
+  };
+  return moduleOf('library-review-queue', ready(data, AHORA_SCENE_NOW[scene]), locale);
+}
+
+function topPieces(
+  type: string,
+  locale: GalleryLocale,
+  hues: number[],
+  fresh: boolean,
+): LiveModule {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  const values = type === 'home-creative' ? [186, 142, 96] : [12_400, 8_900, 6_100];
+  const data = {
+    orderedBy:
+      type === 'home-creative'
+        ? s('Trial classes, 7 days', 'Clases de prueba, 7 días')
+        : s('Reach, 7 days', 'Alcance, 7 días'),
+    items: hues.map((hue, index) => ({
+      id: `${type}-${index + 1}`,
+      kind: index === 1 ? 'image' : 'video',
+      thumbnailUrl: swatch(hue),
+      caption:
+        type === 'home-creative'
+          ? [s('Train 15 min', 'Entrena 15 min'), s('Free class', 'Clase gratis'), 'HIIT'][index]
+          : [
+              s('Year end', 'Fin de año'),
+              s('Coach tips', 'Tips del coach'),
+              s('Morning class', 'Clase de la mañana'),
+            ][index],
+      figures: [
+        type === 'home-creative'
+          ? count(s('Trial classes', 'Clases de prueba'), values[index] ?? 0)
+          : count(s('Reach', 'Alcance'), values[index] ?? 0),
+      ],
+      ...(fresh && index === 0 ? { badge: { label: s('New #1', 'Nuevo 1.º'), tone: 'info' } } : {}),
+    })),
+  };
+  return moduleOf(type, ready(data, '2026-12-30T12:00:00.000Z'), locale);
+}
+
+function plannerWeek(scene: AhoraScene, locale: GalleryLocale): LiveModule {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  const draft = s('Draft', 'Borrador');
+  const done = s('Published', 'Publicada');
+  const failed = s('Did not go out', 'No salió');
+  const set = s('Scheduled', 'Programada');
+  const afternoon = scene === 'afternoon';
+  const events = [
+    {
+      id: 'w-1',
+      date: '2026-12-28',
+      time: '10:00',
+      title: s('Group classes', 'Clases en grupo'),
+      status: done,
+      tone: 'good',
+    },
+    {
+      id: 'w-2',
+      date: '2026-12-28',
+      time: '19:00',
+      title: s('3 on LinkedIn', '3 de LinkedIn'),
+      status: failed,
+      tone: 'bad',
+    },
+    {
+      id: 'w-3',
+      date: '2026-12-29',
+      time: '19:00',
+      title: s('15-min challenge', 'Reto 15 min'),
+      status: afternoon ? done : failed,
+      tone: afternoon ? 'good' : 'bad',
+    },
+    {
+      id: 'w-4',
+      date: '2026-12-30',
+      time: '12:00',
+      title: s('Train 15 min', 'Entrena 15 min'),
+      status: afternoon ? done : set,
+      tone: afternoon ? 'good' : 'neutral',
+    },
+    {
+      id: 'w-5',
+      date: '2026-12-30',
+      time: '18:00',
+      title: s('Your first class', 'Tu primera clase'),
+      status: set,
+      tone: 'neutral',
+    },
+    {
+      id: 'w-6',
+      date: '2026-12-31',
+      time: '12:00',
+      title: s('Train 15 min reel', 'Reel «Entrena 15 min»'),
+      status: draft,
+      tone: 'warning',
+    },
+    {
+      id: 'w-7',
+      date: '2026-12-31',
+      time: '18:00',
+      title: s('«New year» carousel', 'Carrusel «Reto de enero»'),
+      status: draft,
+      tone: 'warning',
+    },
+    {
+      id: 'w-8',
+      date: '2027-01-01',
+      time: '10:00',
+      title: s('New year', 'Año nuevo'),
+      status: set,
+      tone: 'neutral',
+    },
+  ];
+  return moduleOf(
+    'planner-week-glance',
+    ready({ from: '2026-12-28', to: '2027-01-03', events }, AHORA_SCENE_NOW[scene]),
+    locale,
+  );
+}
+
+function organicWeek(locale: GalleryLocale): LiveModule {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  const versus = s('vs last week', 'vs semana anterior');
+  const data = {
+    window: s('This week', 'Esta semana'),
+    figures: [
+      count(s('Reach', 'Alcance'), 48_200, {
+        delta: { value: 9, kind: 'percent', direction: 'up', good: true, versus },
+      }),
+      count(s('Interactions', 'Interacciones'), 3140, {
+        delta: { value: 4, kind: 'percent', direction: 'up', good: true, versus },
+      }),
+      count(s('Published', 'Publicadas'), 9, { note: s('of 15 planned', 'de 15 planeadas') }),
+      count(s('New followers', 'Seguidores nuevos'), 212, {
+        delta: { value: -3, kind: 'percent', direction: 'down', good: false, versus },
+      }),
+    ],
+  };
+  return moduleOf('home-organic-week', ready(data, '2026-12-30T12:00:00.000Z'), locale);
+}
+
+function competition(scene: AhoraScene, locale: GalleryLocale): LiveModule {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  const launched = scene === 'morning' ? 0 : 2;
+  const data = {
+    severity: launched > 0 ? 'warning' : 'info',
+    headline:
+      launched > 0
+        ? s('A competitor launched 2 ads', 'Un competidor lanzó 2 anuncios')
+        : s('Nothing new since Monday', 'Nada nuevo desde el lunes'),
+    ...(launched > 0
+      ? {
+          body: s(
+            'Both offer a free first class, like yours.',
+            'Los dos ofrecen la primera clase gratis, como la tuya.',
+          ),
+        }
+      : {}),
+    observed: count(s('New ads', 'Anuncios nuevos'), launched),
+    firedAt: '2026-12-30T00:00:00.000Z',
+  };
+  return moduleOf('competitor-new-ads-alert', ready(data, AHORA_SCENE_NOW[scene]), locale);
+}
+
+/** One of the reader's own questions: «Tus preguntas», always last. */
+function question(locale: GalleryLocale): LiveModule {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  const data = {
+    headline: s(
+      'One tired ad lifts the whole campaign',
+      'Un anuncio cansado encarece toda la campaña',
+    ),
+    paragraphs: [
+      s(
+        'Prospecting – Video 15s carries 38% of the spend and its cost per class rose 18% in 7 days.',
+        'Prospección – Video 15s lleva 38% del gasto y su costo por clase subió 18% en 7 días.',
+      ),
+    ],
+    attribution: 'Jaina',
+  };
+  return moduleOf('paid-account-read', ready(data, '2026-12-30T14:20:00.000Z'), locale, {
+    archetype: 'narrative',
+    title: s('Why did cost per class rise?', '¿Por qué subió el costo por clase?'),
+    origin: 'jaina',
+    turn: 2,
+    ownerUserId: READER,
+    spec: {
+      tool: 'paid-account-read',
+      args: {},
+      asked: s(
+        'Why did cost per class rise this week?',
+        '¿Por qué subió el costo por clase esta semana?',
+      ),
+    },
+  });
+}
+
+/** The scene's canvas: Ahora's base modules (in their seeded order), then the reader's question. */
+export function ahoraSceneModules(scene: AhoraScene, locale: GalleryLocale): LiveModule[] {
+  made = 0;
+  const modules = [
+    brief(scene, locale),
+    failedPosts(scene, locale),
+    scoutAlert(scene, locale),
+    overnight(locale),
+    pacing(scene, locale),
+    fading(scene, locale),
+    studio(scene, locale),
+    topPieces('home-creative', locale, [14, 252, 158], true),
+    topPieces('organic-top-posts', locale, [214, 330, 38], false),
+    plannerWeek(scene, locale),
+    organicWeek(locale),
+    competition(scene, locale),
+    question(locale),
+  ];
+  return modules;
+}
+
+/** Ahora's plan for a scene, as the Backend would serve it. */
+export function ahoraScenePlan(
+  scene: AhoraScene,
+  locale: GalleryLocale,
+  lastSeen: readonly string[] | null = null,
+): { modules: LiveModule[]; order: string[]; plan: LiveAhoraPlan } {
+  const modules = ahoraSceneModules(scene, locale);
+  const order = modules.map((module) => module.id);
+  const plan = buildLiveAhoraPlan({
+    modules,
+    order,
+    now: Date.parse(AHORA_SCENE_NOW[scene]),
+    timeZone: AHORA_TIME_ZONE,
+    lastSeen,
+  });
+  return { modules, order, plan };
+}
+
+/**
+ * What a scene draws: the plan the page holds and the plan its modules give now. The afternoon is
+ * opened again after the morning's order was seen; the pill scene is the morning page still open.
+ */
+export function ahoraScene(
+  scene: AhoraScene,
+  locale: GalleryLocale,
+): { modules: LiveModule[]; order: string[]; shown: LiveAhoraPlan; live: LiveAhoraPlan } {
+  const morning = ahoraScenePlan('morning', locale);
+  if (scene === 'morning') return { ...morning, shown: morning.plan, live: morning.plan };
+  if (scene === 'afternoon') {
+    const afternoon = ahoraScenePlan('afternoon', locale, morning.plan.order);
+    return { ...afternoon, shown: afternoon.plan, live: afternoon.plan };
+  }
+  const later = ahoraScenePlan('pill', locale, morning.plan.order);
+  return { modules: later.modules, order: later.order, shown: morning.plan, live: later.plan };
+}

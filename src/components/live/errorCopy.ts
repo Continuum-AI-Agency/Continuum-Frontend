@@ -31,6 +31,18 @@ export const LIVE_ERROR_COPY: Readonly<Record<LiveErrorCode, Words>> = {
     es: 'Un agente propone cambios; una persona los aprueba y los ejecuta.',
     en: 'An agent proposes changes; a person approves and runs them.',
   },
+  ahora_always_first: {
+    es: 'El resumen va siempre primero en Ahora.',
+    en: 'The brief always comes first in Now.',
+  },
+  ahora_cannot_hide: {
+    es: 'Este módulo no se puede quitar de Ahora.',
+    en: 'This module cannot be removed from Now.',
+  },
+  ahora_pins_full: {
+    es: 'Ya fijaste 3 módulos. Quita uno para fijar otro.',
+    en: 'You already pinned 3 modules. Unpin one to pin another.',
+  },
   already_launched: { es: 'Esto ya se lanzó.', en: 'This was already launched.' },
   approval_required: {
     es: 'Un admin tiene que aprobar este cambio antes de confirmarlo.',

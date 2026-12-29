@@ -88,6 +88,12 @@ function labelNeedsTall(module: LiveModule): boolean {
   return !COMPACT_ARCHETYPES.has(module.archetype);
 }
 
+/** A module needs a tall cell: what its content needs, or by its size when that is not known. */
+export function moduleNeedsTall(module: LiveModule, contentOf: LiveContentOf): boolean {
+  const need = sizedByContent(module) ? contentOf(module) : null;
+  return need ? need.tall : labelNeedsTall(module);
+}
+
 /**
  * Nobody chose this module's size: it is the size its catalog entry places it at (with no entry,
  * an agent or the system placed it). A locked module, or one resized away from its catalog size,
@@ -104,7 +110,9 @@ export function contentSpan(requested: number, content: FormPrefers | null): num
   return content ? Math.min(requested, content.idealCols) : requested;
 }
 
-export type LiveSectionKind = 'kpis' | 'lead' | 'family';
+/** `ahora`: one of Ahora's modules (owner pick B), laid out in the order Ahora's plan gives
+ *  (../ahora/layout.ts), not by the solver. */
+export type LiveSectionKind = 'kpis' | 'lead' | 'family' | 'ahora';
 
 export type LiveStreamSection = {
   /** `kpis`, `lead`, or `family:<family>`. */
@@ -112,6 +120,10 @@ export type LiveStreamSection = {
   kind: LiveSectionKind;
   /** The family a `family` section names; null for the key figures and the protagonists. */
   family: LiveFamily | null;
+  /** The title an `ahora` section draws (its slot's), in the canvas's language. */
+  title?: string;
+  /** The Ahora slot an `ahora` section draws; absent for a module Ahora has no slot for. */
+  slot?: string;
   placements: LivePlacement[];
   /** One entry per grid row, top to bottom. */
   rows: LiveRowHeight[];
@@ -517,7 +529,7 @@ export function streamOrder(stream: LiveStream): string[] {
   return out;
 }
 
-const KIND_RANK: Record<LiveSectionKind, number> = { kpis: 0, lead: 1, family: 2 };
+const KIND_RANK: Record<LiveSectionKind, number> = { kpis: 0, lead: 1, family: 2, ahora: 3 };
 
 /**
  * What is wrong with a stream, empty when sound: a module placed twice, a cell outside its
@@ -532,10 +544,14 @@ export function streamProblems(stream: LiveStream): string[] {
   let previousBand = -1;
   const bandEnd = new Map<number, number>();
   for (const section of stream.sections) {
-    const rank =
-      KIND_RANK[section.kind] * 100 + (section.family ? LIVE_FAMILIES.indexOf(section.family) : 0);
-    if (rank <= previous) problems.push(`section ${section.key} is out of order`);
-    previous = rank;
+    // Ahora's sections read in its plan's order, not by kind and family.
+    if (section.kind !== 'ahora') {
+      const rank =
+        KIND_RANK[section.kind] * 100 +
+        (section.family ? LIVE_FAMILIES.indexOf(section.family) : 0);
+      if (rank <= previous) problems.push(`section ${section.key} is out of order`);
+      previous = rank;
+    }
     if (section.band < previousBand) problems.push(`section ${section.key} goes back a band`);
     previousBand = section.band;
     const start = bandEnd.get(section.band) ?? 0;

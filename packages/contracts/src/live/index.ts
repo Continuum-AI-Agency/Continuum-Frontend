@@ -30,6 +30,7 @@ export * from './listening';
 export * from './mapper';
 export * from './module';
 export * from './network';
+export * from './now/index';
 export * from './offline';
 export * from './ops';
 export * from './prelaunch';

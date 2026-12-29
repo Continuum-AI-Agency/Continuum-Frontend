@@ -10,6 +10,7 @@ import { liveInboxActionSchema } from './actions';
 import { liveBoardVisibilitySchema, liveCanvasSchema } from './canvas';
 import { contextMeterSchema, contextQuestionSchema, learnedFactSchema } from './facts';
 import { liveModuleSchema } from './module';
+import { liveAhoraPlanSchema, liveAhoraPrefsSchema } from './now/plan';
 import { liveSessionSchema } from './sessions';
 import { liveTabHeadlineSchema } from './tabHeadline';
 import {
@@ -27,6 +28,11 @@ import {
 export const LIVE_HTTP_PATHS = {
   /** GET ?brandId= → LiveNowResponse. Seeds the Home default modules when Now is empty. */
   now: '/api/live/now',
+  /**
+   * POST LiveAhoraPrefsRequest → LiveAhoraPrefsResponse: the reader's own arrangement of Ahora
+   * (pin, «Bajar al final», «Quitar de Ahora», restore) and the order they saw (`seen`).
+   */
+  nowPrefs: '/api/live/now/prefs',
   /** POST LiveOpEnvelope → LiveOpsResponse. */
   ops: '/api/live/ops',
   /** POST {brandId} → LiveModuleResponse. `:id` is the module id. */
@@ -135,8 +141,37 @@ export const liveNowResponseSchema = z.object({
   modules: z.array(liveModuleSchema),
   /** A base tab's opening (its conclusion, proof and one decision); only on a base tab. */
   headline: liveTabHeadlineSchema.optional(),
+  /** Ahora's order for this reader (now/plan.ts); only on Now. */
+  ahora: liveAhoraPlanSchema.optional(),
 });
 export type LiveNowResponse = z.infer<typeof liveNowResponseSchema>;
+
+const ahoraSlotKeySchema = z.string().min(1).max(80);
+
+/** One change to the reader's arrangement of Ahora. */
+export const liveAhoraPrefsOpSchema = z.discriminatedUnion('op', [
+  /** Right under the summary, after the slots pinned before it (at most 3). */
+  z.object({ op: z.literal('pin'), slot: ahoraSlotKeySchema }),
+  z.object({ op: z.literal('unpin'), slot: ahoraSlotKeySchema }),
+  /** «Bajar al final»: last for 7 days, unless it turns urgent. */
+  z.object({ op: z.literal('demote'), slot: ahoraSlotKeySchema }),
+  z.object({ op: z.literal('undemote'), slot: ahoraSlotKeySchema }),
+  /** «Quitar de Ahora»: off for this reader until restored. */
+  z.object({ op: z.literal('hide'), slot: ahoraSlotKeySchema }),
+  z.object({ op: z.literal('restore'), slot: ahoraSlotKeySchema }),
+  /** The order the reader is looking at (rank.ts rule 8 holds the next opening to it). */
+  z.object({ op: z.literal('seen'), order: z.array(ahoraSlotKeySchema).max(60) }),
+]);
+export type LiveAhoraPrefsOp = z.infer<typeof liveAhoraPrefsOpSchema>;
+
+export const liveAhoraPrefsRequestSchema = z.object({
+  brandId: brandIdSchema,
+  change: liveAhoraPrefsOpSchema,
+});
+export type LiveAhoraPrefsRequest = z.infer<typeof liveAhoraPrefsRequestSchema>;
+
+export const liveAhoraPrefsResponseSchema = z.object({ prefs: liveAhoraPrefsSchema });
+export type LiveAhoraPrefsResponse = z.infer<typeof liveAhoraPrefsResponseSchema>;
 
 export const liveOpsResponseSchema = z.object({ modules: z.array(liveModuleSchema) });
 export type LiveOpsResponse = z.infer<typeof liveOpsResponseSchema>;

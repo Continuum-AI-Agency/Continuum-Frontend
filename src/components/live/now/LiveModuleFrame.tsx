@@ -43,6 +43,7 @@ import {
   type LiveModuleSuggestion,
   type LiveOrigin,
   type LiveSize,
+  liveModuleLayerOf,
   liveTouchedByLatestTurn,
 } from '@continuum/contracts';
 import { useLocale, useTranslations } from 'next-intl';
@@ -80,6 +81,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useLiveOp, useRefreshLiveModule } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
+import { useEchoesSlotTitle, useInAhora } from '../ahora/AhoraParts';
 import {
   CallModuleFoot,
   CallModulePill,
@@ -311,6 +313,8 @@ function ModuleMenu({ module }: { module: LiveModule }) {
   // Removing offers Undo (a toast), the same revive the chat's turn Undo relies on.
   const removeModule = useRemoveModule();
   const [open, setOpen] = useState(false);
+  // On Ahora a shared module is pinned per person, from its slot's menu (AhoraSlotMenu).
+  const pinsHere = !useInAhora() || liveModuleLayerOf(module) === 'personal';
   const failed = () => toast?.show({ title: t('live_module_failed'), variant: 'error' });
   const run = (input: Parameters<typeof op.mutate>[0]) => {
     op.mutate(input, { onError: failed });
@@ -340,20 +344,22 @@ function ModuleMenu({ module }: { module: LiveModule }) {
         <Ellipsis className="size-4" />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 p-1.5" data-testid="live-module-menu-content">
-        <button
-          type="button"
-          className={MENU_ITEM}
-          disabled={canvasLocked}
-          onClick={() =>
-            run({
-              canvasId,
-              op: { op: 'pin', moduleId: module.id, patch: { pinned: !module.pinned } },
-            })
-          }
-        >
-          <Pin />
-          {module.pinned ? t('live_module_unpin') : t('live_module_pin')}
-        </button>
+        {pinsHere ? (
+          <button
+            type="button"
+            className={MENU_ITEM}
+            disabled={canvasLocked}
+            onClick={() =>
+              run({
+                canvasId,
+                op: { op: 'pin', moduleId: module.id, patch: { pinned: !module.pinned } },
+              })
+            }
+          >
+            <Pin />
+            {module.pinned ? t('live_module_unpin') : t('live_module_pin')}
+          </button>
+        ) : null}
         <button
           type="button"
           className={MENU_ITEM}
@@ -559,6 +565,8 @@ function ModuleFrame({
   // A call's failed read draws its own line instead of the frame's body (calllive/CallCanvasContext).
   const callFailed = useCallModuleFailed(module.id);
   const bodyScrolls = useOverflows(body);
+  // In Ahora, a title that only repeats its slot's («Anoche» under «Anoche») is said once.
+  const echoed = useEchoesSlotTitle(module.id) && !headline;
   const tooltip = titleTooltip([
     module.title,
     hasRecipe ? recipe.data?.question[locale] : null,
@@ -615,6 +623,7 @@ function ModuleFrame({
               headline
                 ? cn(LIVE_TYPE.note, 'font-medium uppercase tracking-wide')
                 : LIVE_TYPE.module,
+              echoed && 'sr-only',
             )}
             title={tooltip}
             data-testid="live-module-title"
@@ -697,37 +706,41 @@ function ModuleFrame({
           </div>
         ) : null}
         {callFailed ? null : (
-        <div
-          className={cn(
-            // A column, so what the module draws takes the cell's height (FILL): a form's chart
-            // sizes to what is left after its figure, its line and "Ver datos", never past it.
-            'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3.5 pt-2 focus-visible:outline-2 focus-visible:outline-[var(--live-primary)] focus-visible:-outline-offset-2',
-            module.reason && !headline ? 'pb-1' : 'pb-3',
-          )}
-          data-testid="live-module-body"
-          ref={body}
-          // A body taller than its cell scrolls: it is a named region a keyboard can reach.
-          {...(bodyScrolls
-            ? {
-                tabIndex: 0,
-                role: 'region',
-                'aria-label': t('live_module_body_region', { title: module.title }),
-              }
-            : {})}
-        >
-          <div className={cn('flex min-w-0 flex-col gap-2', FILL)}>
-            {renderBody ? renderBody(module) : <LiveModuleBody module={module} brandId={brandId} />}
-          </div>
-          {/* The offer is one line (its title and its button) under the drawing: as the
+          <div
+            className={cn(
+              // A column, so what the module draws takes the cell's height (FILL): a form's chart
+              // sizes to what is left after its figure, its line and "Ver datos", never past it.
+              'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3.5 pt-2 focus-visible:outline-2 focus-visible:outline-[var(--live-primary)] focus-visible:-outline-offset-2',
+              module.reason && !headline ? 'pb-1' : 'pb-3',
+            )}
+            data-testid="live-module-body"
+            ref={body}
+            // A body taller than its cell scrolls: it is a named region a keyboard can reach.
+            {...(bodyScrolls
+              ? {
+                  tabIndex: 0,
+                  role: 'region',
+                  'aria-label': t('live_module_body_region', { title: module.title }),
+                }
+              : {})}
+          >
+            <div className={cn('flex min-w-0 flex-col gap-2', FILL)}>
+              {renderBody ? (
+                renderBody(module)
+              ) : (
+                <LiveModuleBody module={module} brandId={brandId} />
+              )}
+            </div>
+            {/* The offer is one line (its title and its button) under the drawing: as the
               funnel's own panel it would take the chart's height. */}
-          <div className="shrink-0 empty:hidden [&>div]:mt-2 [&>div]:flex-row [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-x-3 [&>div]:py-1.5">
-            <FunnelSalesOffer brandId={brandId} module={module} />
+            <div className="shrink-0 empty:hidden [&>div]:mt-2 [&>div]:flex-row [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-x-3 [&>div]:py-1.5">
+              <FunnelSalesOffer brandId={brandId} module={module} />
+            </div>
+            <div className="flex shrink-0 flex-col gap-1.5 pt-2 empty:hidden">
+              <ModuleConnectionNotice brandId={brandId} module={module} />
+              <ModuleSuggestion brandId={brandId} module={module} onApply={applySuggestion} />
+            </div>
           </div>
-          <div className="flex shrink-0 flex-col gap-1.5 pt-2 empty:hidden">
-            <ModuleConnectionNotice brandId={brandId} module={module} />
-            <ModuleSuggestion brandId={brandId} module={module} onApply={applySuggestion} />
-          </div>
-        </div>
         )}
         <CallModuleFoot moduleId={module.id} />
         {/* The headline is compact (the demo's one or two lines): its reason stays on its title. */}

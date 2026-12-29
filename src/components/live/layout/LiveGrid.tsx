@@ -139,6 +139,10 @@ type LiveGridProps = {
   after?: ReactNode;
   /** What the page opens with in the headline's place: a base tab's conclusion (4B). */
   opening?: ReactNode;
+  /** Drawn beside a section's title (Ahora: a slot's pin and its menu). */
+  sectionTools?: (section: LiveStreamSection) => ReactNode;
+  /** Floats at the top of the scroller, over the canvas (Ahora's «N novedades arriba»). */
+  top?: ReactNode;
 };
 
 type Motion = ReturnType<typeof useCanvasMotion>;
@@ -146,8 +150,9 @@ type Motion = ReturnType<typeof useCanvasMotion>;
 /** A section's title as the canvas draws it (a tab's index names its groups with the same). */
 export function liveSectionTitle(
   t: ReturnType<typeof useTranslations<'dashboard'>>,
-  section: Pick<LiveStreamSection, 'kind' | 'family'>,
+  section: Pick<LiveStreamSection, 'kind' | 'family' | 'title'>,
 ): string {
+  if (section.title) return section.title;
   if (section.kind === 'kpis') return t('live_section_kpis');
   if (section.kind === 'lead') return t('live_section_lead');
   return t(`live_section_${section.family ?? 'other'}`);
@@ -170,6 +175,7 @@ function Section({
   motionOf,
   readingIndex,
   latest,
+  tools,
 }: {
   section: LiveStreamSection;
   byId: ReadonlyMap<string, LiveModule>;
@@ -177,10 +183,13 @@ function Section({
   motionOf: Motion;
   readingIndex: ReadonlyMap<string, number>;
   latest: (module: LiveModule) => boolean;
+  tools?: LiveGridProps['sectionTools'];
 }) {
   const t = useTranslations('dashboard');
   const title = liveSectionTitle(t, section);
-  const named = section.kind === 'family';
+  // A family's title, and an Ahora slot's; a lone module Ahora has no slot for says its own.
+  const named = section.kind === 'family' || (section.kind === 'ahora' && Boolean(section.slot));
+  const extra = named ? tools?.(section) : null;
   // A module's own height when cells stack: what the solver says it needs; by its size otherwise.
   const tallCell = (placement: LivePlacement) => {
     if (placement.tall !== undefined) return placement.tall;
@@ -210,15 +219,29 @@ function Section({
         } as CSSProperties
       }
     >
-      <h2
-        // In line with the modules' own titles (their frame's inner padding).
-        className={cn(named ? cn(LIVE_TYPE.section, 'truncate px-3.5') : 'sr-only')}
-        data-testid="live-canvas-section-label"
-      >
-        <span className={LIVE_SKY_TEXT_HALO} data-live-sky-avoid="">
-          {title}
-        </span>
-      </h2>
+      {extra ? (
+        <div className="flex min-w-0 items-center justify-between gap-2 pr-1.5">
+          <h2
+            className={cn(LIVE_TYPE.section, 'min-w-0 truncate px-3.5')}
+            data-testid="live-canvas-section-label"
+          >
+            <span className={LIVE_SKY_TEXT_HALO} data-live-sky-avoid="">
+              {title}
+            </span>
+          </h2>
+          {extra}
+        </div>
+      ) : (
+        <h2
+          // In line with the modules' own titles (their frame's inner padding).
+          className={cn(named ? cn(LIVE_TYPE.section, 'truncate px-3.5') : 'sr-only')}
+          data-testid="live-canvas-section-label"
+        >
+          <span className={LIVE_SKY_TEXT_HALO} data-live-sky-avoid="">
+            {title}
+          </span>
+        </h2>
+      )}
       <div
         className={cn(
           'grid grid-cols-1',
@@ -290,6 +313,8 @@ export function LiveGrid({
   lede,
   after,
   opening,
+  sectionTools,
+  top: floating,
 }: LiveGridProps) {
   const t = useTranslations('dashboard');
   const motionOf = useCanvasMotion();
@@ -335,6 +360,15 @@ export function LiveGrid({
       ref={root}
     >
       {sky ? <LiveSky root={root} /> : null}
+      {floating ? (
+        // No height of its own: it floats over the canvas's first lines and stays as it scrolls.
+        <div
+          className="pointer-events-none sticky top-0 z-20 -mb-12 flex h-0 justify-center overflow-visible"
+          data-testid="live-grid-top"
+        >
+          {floating}
+        </div>
+      ) : null}
       {opening ? (
         <div
           className={cn('relative min-w-0', LIVE_SKY_HALO)}
@@ -386,6 +420,7 @@ export function LiveGrid({
               readingIndex={readingIndex}
               renderModule={renderModule}
               section={section}
+              tools={sectionTools}
             />
           ))}
         </div>

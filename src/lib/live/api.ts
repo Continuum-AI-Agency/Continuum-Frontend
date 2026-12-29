@@ -10,6 +10,8 @@
 import {
   LIVE_DEFAULT_BOARD_VISIBILITY,
   LIVE_OP_VERSION,
+  type LiveAhoraPrefsOp,
+  type LiveAhoraPrefsResponse,
   type LiveBoardVisibility,
   type LiveCanvas,
   type LiveCanvasesResponse,
@@ -27,6 +29,7 @@ import {
   type LiveSession,
   type LiveSessionRef,
   type LiveSessionsResponse,
+  liveAhoraPrefsResponseSchema,
   liveCanvasesResponseSchema,
   liveCanvasResponseSchema,
   liveContextAnswerResponseSchema,
@@ -131,6 +134,14 @@ export const liveApi = {
       method: 'POST',
       body: { brandId, questionKey, answer, locale },
       schema: liveContextAnswerResponseSchema,
+    }),
+  /** The reader's own arrangement of Ahora: pin, move to the end, take off, or the order seen. */
+  arrangeNow: (brandId: string, change: LiveAhoraPrefsOp) =>
+    request<LiveAhoraPrefsResponse>({
+      path: liveHttpPath('nowPrefs'),
+      method: 'POST',
+      body: { brandId, change },
+      schema: liveAhoraPrefsResponseSchema,
     }),
   renameCanvas: (brandId: string, canvasId: string, name: string) =>
     request<LiveCanvasResponse>({

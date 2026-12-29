@@ -7,6 +7,7 @@
 import type { HomeTileId } from '../../home/homeBoard';
 import { HOME_READ_PATHS } from '../../home/reads/envelope';
 import type { LiveCatalogEntry } from '../catalog';
+import { LIVE_AHORA_BASE_TYPES } from '../now/slots';
 
 const PERFORMANCE_PLUS = 'performance_plus';
 
@@ -404,17 +405,10 @@ export const LIVE_HOME_TILE_TYPES: Record<HomeTileId, string> = {
 };
 
 /**
- * What an empty Now canvas is seeded with, in order, before any agent has spoken. Each one has a
- * Backend mapper over the Home read it replaces; a seed whose read answers `missing` is still
- * placed, so the canvas says honestly what is not connected yet.
+ * What Now's shared base is seeded with and kept whole with, in order: Ahora's modules (owner pick
+ * B, adaptive order 2026-12-29; ../now/slots.ts LIVE_AHORA_SLOTS). Each one has a Backend mapper
+ * over a read that already exists; a seed that answers it lacks an account or the plan leaves the
+ * canvas (no upsell on Ahora), and Ahora orders the rest by what is happening (../now/rank.ts).
+ * Was the seven Home tiles; «Oportunidades» and «Salud de la cuenta» are no longer seeded.
  */
-export const LIVE_DEFAULT_NOW_TYPES: readonly string[] = [
-  'home-brief',
-  // The approval queue (catalog/actions.ts): what the AI recommends, approved here.
-  'actions-recommended',
-  'home-opportunities',
-  'home-overnight',
-  'home-health',
-  'home-creative',
-  'home-organic-week',
-];
+export const LIVE_DEFAULT_NOW_TYPES: readonly string[] = LIVE_AHORA_BASE_TYPES;

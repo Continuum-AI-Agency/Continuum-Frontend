@@ -11,19 +11,25 @@
 //   which ones its screenshot holds
 //   ?kind=opening  each base tab opening with its conclusion, proof and decision (opening.ts)
 //   ?kind=wait&frame=0..3  the two-beat wait, one frame: chat and canvas side by side (opening.ts)
+//   ?kind=ahora&scene=morning|afternoon|pill  Ahora in its plan's order (ahora.ts), at the width
+//   the canvas has beside the chat; `&plain=1` draws the same canvas solved, as Now drew it before
 
-import { type LiveSize, splitChatAnswer } from '@continuum/contracts';
+import { type LiveAhoraPlan, type LiveSize, splitChatAnswer } from '@continuum/contracts';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { type AbstractIntlMessages, NextIntlClientProvider, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { liveSuggestionsQueryKeys } from '@/lib/live/suggestions';
 import { cn } from '@/lib/utils';
+import { risenSlots } from '../ahora/layout';
+import type { Ahora } from '../ahora/useAhora';
 import { ArchetypeBody } from '../archetypes/ArchetypeBody';
-import { LIVE_BACKDROPS, type LiveBackdrop } from '../backdrop/liveBackdrop';
-import { LiveSkyHost } from '../backdrop/LiveSky';
 import { LIVE_ARCHETYPES, preloadArchetypes } from '../archetypes/registry';
+import { LiveSkyHost } from '../backdrop/LiveSky';
+import { LIVE_BACKDROPS, type LiveBackdrop } from '../backdrop/liveBackdrop';
 import { ChatAnswer, preloadChatActions } from '../composer/ChatAnswer';
+import { FoldedAnswer } from '../composer/FoldedAnswer';
+import { shortAnswer } from '../composer/shortAnswer';
 import {
   ConclusionUpdated,
   ProgressBuilt,
@@ -31,8 +37,6 @@ import {
   TurnProgress,
   withConclusion,
 } from '../composer/TurnProgress';
-import { FoldedAnswer } from '../composer/FoldedAnswer';
-import { shortAnswer } from '../composer/shortAnswer';
 import { formById, shapeOfModule, VisualCard } from '../forms';
 import { LiveCanvasView } from '../now/LiveCanvasView';
 import { LiveModuleFrame } from '../now/LiveModuleFrame';
@@ -43,6 +47,7 @@ import {
   LIVE_HARNESS_BRAND_ID,
   LiveFrameHarness,
 } from '../shell/LiveFrameHarness';
+import { AHORA_SCENES, type AhoraScene, ahoraScene } from './ahora';
 import { GALLERY_CANVAS_TURN, galleryCanvas, galleryCanvasId, galleryLede } from './canvas';
 import { galleryChatAnswers } from './chat';
 import type { GalleryLocale } from './fixtures';
@@ -259,6 +264,50 @@ function GalleryOpening({
   );
 }
 
+/** Ahora as the Now tab draws it: the scene's plan held, the pill when something would climb. */
+function GalleryAhora({
+  locale,
+  scene,
+  plain,
+}: {
+  locale: GalleryLocale;
+  scene: AhoraScene;
+  plain: boolean;
+}) {
+  const drawn = useMemo(() => ahoraScene(scene, locale), [scene, locale]);
+  const [held, setHeld] = useState<LiveAhoraPlan>(drawn.shown);
+  const client = useQueryClient();
+  const ahora: Ahora = {
+    shown: held,
+    live: drawn.live,
+    risen: held === drawn.live ? [] : risenSlots(held, drawn.live),
+    adopt: () => setHeld(drawn.live),
+    arrange: () => undefined,
+    arranging: false,
+  };
+  return (
+    <figure
+      className="flex min-w-0 flex-col gap-1.5"
+      data-gallery-item={`${locale}.ahora.${scene}${plain ? '.plain' : ''}`}
+      style={{ width: 948, maxWidth: 'calc(100vw - 32px)' }}
+    >
+      <figcaption className="font-mono text-[11px] text-muted-foreground">
+        ahora · {scene} · {locale}
+        {plain ? ' · before' : ''}
+      </figcaption>
+      <LiveFrameHarness client={client}>
+        <LiveCanvasView
+          layered
+          lede
+          modules={drawn.modules}
+          order={drawn.order}
+          ahora={plain ? null : ahora}
+        />
+      </LiveFrameHarness>
+    </figure>
+  );
+}
+
 /** One frame of the two-beat wait (5A): the chat's turn beside the canvas's layer for it. */
 function GalleryWait({ locale, frame }: { locale: GalleryLocale; frame: number }) {
   const { question, frames, modules } = useMemo(() => galleryWait(locale), [locale]);
@@ -322,6 +371,8 @@ function LocaleSection({
   chat,
   opening = false,
   wait = null,
+  ahora = null,
+  plain = false,
   backdrop,
 }: {
   locale: GalleryLocale;
@@ -331,6 +382,8 @@ function LocaleSection({
   chat: boolean;
   opening?: boolean;
   wait?: number | null;
+  ahora?: AhoraScene | null;
+  plain?: boolean;
   backdrop: LiveBackdrop | null;
 }) {
   const { items, uncoveredForms } = useMemo(() => galleryItems(locale), [locale]);
@@ -364,6 +417,7 @@ function LocaleSection({
         ) : null}
         {opening ? <GalleryOpenings locale={locale} /> : null}
         {wait !== null ? <GalleryWait frame={wait} locale={locale} /> : null}
+        {ahora ? <GalleryAhora locale={locale} plain={plain} scene={ahora} /> : null}
       </section>
     </NextIntlClientProvider>
   );
@@ -402,6 +456,11 @@ export function LiveGallery({
   const chat = kind === 'chat';
   const opening = kind === 'opening';
   const wait = kind === 'wait' ? Number(params.get('frame') ?? 0) : null;
+  const ahora =
+    kind === 'ahora'
+      ? (AHORA_SCENES.find((scene) => scene === params.get('scene')) ?? 'morning')
+      : null;
+  const plain = params.get('plain') === '1';
   const filter = (item: GalleryItem) =>
     (!kind || item.kind === kind) &&
     (!state || item.state === state) &&
@@ -424,6 +483,8 @@ export function LiveGallery({
               filter={filter}
               opening={opening}
               wait={wait}
+              ahora={ahora}
+              plain={plain}
               key={locale}
               locale={locale}
               messages={messages[locale]}
