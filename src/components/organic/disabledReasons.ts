@@ -9,6 +9,8 @@ export type DisabledReasonKey =
   | 'disabledAddGenerating'
   | 'disabledHideGenerating'
   | 'disabledNothingToHide'
+  | 'disabledHideLoading'
+  | 'disabledHideLoadFailed'
   | 'disabledRefreshConnect'
   | 'disabledLiveMetrics'
   | 'disabledRefreshing'
