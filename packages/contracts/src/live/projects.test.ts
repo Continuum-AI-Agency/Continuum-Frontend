@@ -3,11 +3,13 @@ import { creativeProposalSchema } from '../organic/creative-workspace';
 import {
   LIVE_PROJECT_STALE_REASONS,
   liveCreateProjectRequestSchema,
+  liveProjectCampaignSchema,
   liveProjectDecideRequestSchema,
   liveProjectDecideResponseSchema,
   liveProjectHttpPath,
   liveProjectProposalRequestSchema,
   liveProjectProposalResponseSchema,
+  liveProjectTurnOnRequestSchema,
 } from './projects';
 import { creativeWorkspaceReasonSchema } from '../organic/workspace-error';
 
@@ -45,6 +47,22 @@ const proposal = creativeProposalSchema.parse({
   receipts: [],
 });
 
+const filed = {
+  executionId: 'plan-1',
+  status: 'done',
+  waitingFor: null,
+  ads: [
+    {
+      adId: '1',
+      name: 'Hook A',
+      adSetId: '20',
+      state: 'paused',
+      reviewUrl: 'https://ads.example/1',
+    },
+  ],
+  turnOn: null,
+};
+
 describe('live project contracts', () => {
   test('paths name the project', () => {
     expect(liveProjectHttpPath('projects')).toBe('/api/live/projects');
@@ -71,23 +89,45 @@ describe('live project contracts', () => {
         .success,
     ).toBe(true);
     expect(
-      liveProjectProposalResponseSchema.parse({ project, sessionId: 'thread-1', proposal }).proposal
-        ?.revision,
-    ).toBe(2);
+      liveProjectProposalResponseSchema.parse({
+        project,
+        sessionId: 'thread-1',
+        proposal,
+        mine: false,
+        openUrl: '/organic',
+        campaign: filed,
+      }),
+    ).toMatchObject({ mine: false, proposal: { revision: 2 }, campaign: filed });
     expect(
-      liveProjectProposalResponseSchema.safeParse({ project, sessionId: null, proposal: null })
-        .success,
+      liveProjectProposalResponseSchema.safeParse({
+        project,
+        sessionId: null,
+        proposal: null,
+        mine: true,
+        openUrl: '/organic',
+        campaign: null,
+      }).success,
     ).toBe(true);
   });
 
-  test('Live decides run, schedule, publish and reject — never a bare place', () => {
+  test('turning ads on names the proposal, and an ad is paused, on or unverified', () => {
+    const turnOn = { brandId: BRAND, sessionId: 'thread-1', proposalId: PROPOSAL };
+    expect(liveProjectTurnOnRequestSchema.safeParse(turnOn).success).toBe(true);
+    expect(liveProjectTurnOnRequestSchema.safeParse({ ...turnOn, force: true }).success).toBe(false);
+    expect(liveProjectHttpPath('turnOn', CANVAS)).toBe(`/api/live/projects/${CANVAS}/turn-on`);
+    const unknown = { ...filed, ads: [{ ...filed.ads[0], state: 'created' }] };
+    expect(liveProjectCampaignSchema.safeParse(unknown).success).toBe(false);
+  });
+
+  test('Live decides run, schedule, publish, campaign and reject — never a bare place', () => {
     const decide = (action: string) =>
       liveProjectDecideRequestSchema.safeParse({
         brandId: BRAND,
         sessionId: 'thread-1',
         decision: { id: PROPOSAL, revision: 2, action },
       }).success;
-    for (const action of ['run', 'schedule', 'publish', 'reject']) expect(decide(action)).toBe(true);
+    for (const action of ['run', 'schedule', 'publish', 'campaign', 'reject'])
+      expect(decide(action)).toBe(true);
     expect(decide('place')).toBe(false);
   });
 
@@ -98,6 +138,7 @@ describe('live project contracts', () => {
       outcome: 'refused',
       reason: 'price_changed',
       proposal,
+      campaign: null,
     });
     expect(parsed.outcome).toBe('refused');
     for (const reason of LIVE_PROJECT_STALE_REASONS)

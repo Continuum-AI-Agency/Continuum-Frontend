@@ -4,7 +4,12 @@
 
 import { describe, expect, it } from 'bun:test';
 import { creativeProposalSchema } from '@continuum/contracts';
-import { CREATIVE_NOW, creativeFixtures as fx } from './__fixtures__/proposals';
+import {
+  CREATIVE_BASE_ASSET_ID,
+  CREATIVE_BASE_VERSION_ID,
+  CREATIVE_NOW,
+  creativeFixtures as fx,
+} from './__fixtures__/proposals';
 import { creativeActionsOf, creativeFichaOf, hookOf } from './ficha';
 
 describe('creativeFichaOf', () => {
@@ -38,7 +43,7 @@ describe('creativeFichaOf', () => {
       expired: false,
       bounded: true,
     });
-    expect(creativeActionsOf(f)).toEqual({ create: true, deliver: false, reject: true });
+    expect(creativeActionsOf(f)).toEqual({ create: true, deliver: false, campaign: false, reject: true });
   });
 
   it('keeps Crear off once the quote expired or still lists unknowns', () => {
@@ -57,7 +62,7 @@ describe('creativeFichaOf', () => {
     const ready = creativeFichaOf(fx.ready, CREATIVE_NOW);
     expect(ready.phase).toBe('ready');
     expect(ready.readySlots).toBe(6);
-    expect(creativeActionsOf(ready)).toEqual({ create: false, deliver: true, reject: true });
+    expect(creativeActionsOf(ready)).toEqual({ create: false, deliver: true, campaign: false, reject: true });
   });
 
   it('offers no delivery for a proposal without a destination', () => {
@@ -79,6 +84,7 @@ describe('creativeFichaOf', () => {
     expect(creativeActionsOf(creativeFichaOf(fx.scheduled, CREATIVE_NOW))).toEqual({
       create: false,
       deliver: false,
+      campaign: false,
       reject: false,
     });
   });
@@ -143,6 +149,92 @@ describe('creativeFichaOf', () => {
     expect(f.edits.map((e) => e.label)).toEqual(['Titular']);
     expect(f.price).toBeNull();
     expect(creativeActionsOf(f).create).toBe(true);
+  });
+});
+
+describe('creativeFichaOf, when the proposal says what was asked for', () => {
+  it('reads the summary, the base, each group’s changes and what stays', () => {
+    const f = creativeFichaOf(fx.variation, CREATIVE_NOW);
+    expect(f.title).toBe('3 variaciones para probar otro gancho');
+    expect(f.kind).toBe('variation');
+    expect(f.base).toMatchObject({
+      label: 'Carrusel de la clase gratis',
+      summary: 'Tu primera clase es gratis. Reserva hoy.',
+      date: '2026-12-12T16:00:00.000Z',
+      assetId: CREATIVE_BASE_ASSET_ID,
+      versionId: CREATIVE_BASE_VERSION_ID,
+    });
+    expect(f.variations).toHaveLength(3);
+    // Both formats of a group name the same change: it is said once.
+    expect(f.variations[0]).toMatchObject({
+      refs: ['v1_feed', 'v1_story'],
+      formats: ['4:5', '9:16'],
+      changes: [{ kind: 'hook', text: 'Tu primera clase va por nosotros' }],
+    });
+    expect(f.variations[2]?.changes?.map((c) => c.kind)).toEqual(['hook', 'photo']);
+    expect(f.keeps).toEqual(['copy']);
+  });
+
+  it('a new piece has no base: a wire from the room is a reference', () => {
+    const f = creativeFichaOf(fx.freshPiece, CREATIVE_NOW);
+    expect(f.kind).toBe('new');
+    expect(f.base).toBeNull();
+    expect(f.keeps).toEqual([]);
+  });
+
+  it('an older proposal says neither its kind nor what stays, and keeps its derivation', () => {
+    const f = creativeFichaOf(fx.review, CREATIVE_NOW);
+    expect(f.kind).toBeNull();
+    expect(f.base?.ref).toBe('canvas_carrusel_base');
+    expect(f.keeps).toEqual([]);
+    expect(f.variations.every((v) => v.changes === undefined)).toBe(true);
+    expect(f.campaign).toBeNull();
+    expect(f.spent).toBeNull();
+  });
+
+  it('beside described variations, a piece that only feeds one is not a variation', () => {
+    const { input } = fx.variation;
+    const f = creativeFichaOf(
+      creativeProposalSchema.parse({
+        ...fx.variation,
+        input: {
+          ...input,
+          nodes: [
+            ...input.nodes,
+            { ref: 'plate', type: 'nanoGen', data: { positivePrompt: 'Fondo', aspectRatio: '1:1' } },
+            { ref: 'extra', type: 'nanoGen', data: { positivePrompt: 'Otra', aspectRatio: '1:1' } },
+          ],
+          connections: [...input.connections, { from_ref: 'plate', to_ref: 'v1_feed' }],
+        },
+      }),
+      CREATIVE_NOW,
+    );
+    expect(f.variations.map((v) => v.refs[0])).toEqual(['v1_feed', 'v2_feed', 'v3_feed', 'extra']);
+  });
+
+  it('reads the campaign: one ad per piece and ad set, and the ad one replaces', () => {
+    const f = creativeFichaOf(fx.campaignReady, CREATIVE_NOW);
+    expect(f.destination).toBeNull();
+    expect(f.campaign).toEqual({
+      name: 'Reservas enero',
+      adSets: [{ id: '20', name: 'Mujeres 25-40' }],
+      ads: 3,
+      pieces: 3,
+      replaces: [{ name: 'Clase gratis 1', adId: '120001' }],
+    });
+    expect(f.pieces[0]?.hook).toBe('Tu primera clase va por nosotros');
+    expect(creativeActionsOf(f)).toEqual({ create: false, deliver: false, campaign: true, reject: true });
+    // Not offered before every piece is ready, nor once sent.
+    expect(creativeActionsOf(creativeFichaOf(fx.campaignReview, CREATIVE_NOW)).campaign).toBe(false);
+    const sent = creativeFichaOf(fx.campaignSent, CREATIVE_NOW);
+    expect(creativeActionsOf(sent).campaign).toBe(false);
+    expect(sent.delivery).toBeNull();
+  });
+
+  it('ads that were not sent can be sent again, with why', () => {
+    const f = creativeFichaOf(fx.campaignNotFiled, CREATIVE_NOW);
+    expect(f.failure).toBe('campaign_not_filed');
+    expect(creativeActionsOf(f).campaign).toBe(true);
   });
 });
 

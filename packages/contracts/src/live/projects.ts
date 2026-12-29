@@ -18,7 +18,8 @@
 //                   engine is also the maximum: quotes run with attempts_max 1).
 //   2 "Entregar"  → organic: "Programar" / "Publicar ahora" send `place`, then `schedule` /
 //                   `publish` on the revision `place` answered with — one click, one approval.
-//                   Campaign ("Subir a la campaña", a paused ad through Ejecutar) is not here.
+//                   Campaign: "Subir a la campaña" sends `campaign`, which files the paused ads
+//                   in Ejecutar; "Activar" (turnOn) is a separate approval.
 // Before acting the route re-reads the proposal; on a refusal it re-reads it (re-priced when the
 // price, the canvas or the drafts moved) and answers with it, so the card shows the new price.
 
@@ -34,6 +35,8 @@ export const LIVE_PROJECT_HTTP_PATHS = {
   proposal: '/api/live/projects/:id/proposal',
   /** POST LiveProjectDecideRequest → LiveProjectDecideResponse */
   decide: '/api/live/projects/:id/decide',
+  /** POST LiveProjectTurnOnRequest → LiveProjectCampaign (turns on the paused ads it created) */
+  turnOn: '/api/live/projects/:id/turn-on',
 } as const;
 export type LiveProjectHttpPathName = keyof typeof LIVE_PROJECT_HTTP_PATHS;
 
@@ -104,19 +107,63 @@ export const liveProjectProposalRequestSchema = z
   .strict();
 export type LiveProjectProposalRequest = z.infer<typeof liveProjectProposalRequestSchema>;
 
+/** One ad the project created, as last read from the platform. */
+export const liveProjectAdSchema = z.object({
+  adId: z.string().min(1),
+  name: z.string(),
+  adSetId: z.string().min(1),
+  /** `unverified`: the platform could not be read back, so nothing is claimed about it. */
+  state: z.enum(['paused', 'on', 'unverified']),
+  /** Opens the ad in the platform, as it will run. */
+  reviewUrl: z.string().url(),
+});
+export type LiveProjectAd = z.infer<typeof liveProjectAdSchema>;
+
+/** The plan that added the pieces to the campaign. Ejecutar holds its approval, steps and undo. */
+export const liveProjectCampaignSchema = z.object({
+  executionId: z.string().min(1),
+  /** The plan's own status (executions.ts), passed through; `unknown` when it could not be read. */
+  status: z.string().min(1),
+  /** Nothing ran yet: an admin has to approve the plan in Ejecutar. */
+  waitingFor: z.literal('admin').nullable(),
+  ads: z.array(liveProjectAdSchema),
+  /** The second plan, that turns the ads on; null until someone asks for it. */
+  turnOn: z
+    .object({
+      executionId: z.string().min(1),
+      status: z.string().min(1),
+      waitingFor: z.literal('admin').nullable(),
+    })
+    .nullable(),
+});
+export type LiveProjectCampaign = z.infer<typeof liveProjectCampaignSchema>;
+
 export const liveProjectProposalResponseSchema = z.object({
   project: liveProjectSchema,
   /** The conversation the proposal belongs to; decisions go on it. Null when there is none. */
   sessionId: sessionKey.nullable(),
   proposal: creativeProposalSchema.nullable(),
+  /** The reader asked for it. A teammate's proposal is read and decided the same way. */
+  mine: z.boolean(),
+  /** The project's room in Canvas (creativeCanvasPath), relative to the app. */
+  openUrl: z.string().min(1),
+  /** The paused ads its Ejecutar plan created; null until pieces are added to a campaign. */
+  campaign: liveProjectCampaignSchema.nullable(),
 });
 export type LiveProjectProposalResponse = z.infer<typeof liveProjectProposalResponseSchema>;
 
 /**
  * What a person decides in Live. `place` is not one: "Programar" / "Publicar ahora" place the
  * finished pieces into Planner drafts and then schedule or publish them, as one approval.
+ * `campaign` ("Subir a la campaña") creates every ad PAUSED through Ejecutar.
  */
-export const liveProjectDecisionActionSchema = z.enum(['run', 'schedule', 'publish', 'reject']);
+export const liveProjectDecisionActionSchema = z.enum([
+  'run',
+  'schedule',
+  'publish',
+  'campaign',
+  'reject',
+]);
 export type LiveProjectDecisionAction = z.infer<typeof liveProjectDecisionActionSchema>;
 
 /** POST LIVE_PROJECT_HTTP_PATHS.decide: the decision on the exact revision the person saw. */
@@ -134,6 +181,12 @@ export const liveProjectDecideRequestSchema = z
   })
   .strict();
 export type LiveProjectDecideRequest = z.infer<typeof liveProjectDecideRequestSchema>;
+
+/** POST LIVE_PROJECT_HTTP_PATHS.turnOn: its own approval, because from here the campaign spends. */
+export const liveProjectTurnOnRequestSchema = z
+  .object({ brandId: z.string().uuid(), sessionId: sessionKey, proposalId: z.string().uuid() })
+  .strict();
+export type LiveProjectTurnOnRequest = z.infer<typeof liveProjectTurnOnRequestSchema>;
 
 /**
  * The refusals the card answers by showing the proposal again (re-priced when the price, the
@@ -155,6 +208,7 @@ export const liveProjectDecideResponseSchema = z.object({
   outcome: z.enum(['applied', 'refused']),
   reason: creativeWorkspaceReasonSchema.nullable(),
   proposal: creativeProposalSchema.nullable(),
+  campaign: liveProjectCampaignSchema.nullable(),
 });
 export type LiveProjectDecideResponse = z.infer<typeof liveProjectDecideResponseSchema>;
 

@@ -18,10 +18,14 @@
 // (LiveShell → LiveProjectTabBody), a live view of the same proposal the card reads, read again
 // after every decision a card sends. Nothing is stored as a module.
 //
-// Free sketches (option B, `cq/2026-W53/local-creative-sketch`): the card takes `previews` and
+// Free sketches (option B): the card takes `previews` and
 // notes them as c4-b-boceto does; the pane draws each variation's sketch with CreativeSketchTile,
-// else a grey "Foto provisional" tile. Once that branch lands, the project read asks for them and
-// both pass `proposal.previews` (CreativePreviewsHook in ficha.ts says the three lines to change).
+// else a grey "Foto provisional" tile. The project read does not carry them yet
+// (CreativePreviewsHook in ficha.ts).
+//
+// Campaign ads: "Subir a la campaña" files a plan in Ejecutar that creates every ad paused;
+// CampaignPlan shows each ad's state and asks before "Activar". lib/live/projectCampaign.ts holds
+// the rule for what may be said about them.
 
 export { CreativeSketchTile } from './CreativeSketchTile';
 export { CreativeCardView, LiveCreativeCard } from './LiveCreativeCard';

@@ -10,7 +10,7 @@
 // Both are window events, the pattern Ejecutar uses (execute/events.ts), so the shell and the chat
 // subscribe once and the card stays a leaf.
 
-import type { LiveProject } from '@continuum/contracts';
+import { creativeCanvasPath, type LiveProject } from '@continuum/contracts';
 
 export const LIVE_CREATIVE_ADJUST_EVENT = 'live:creative-adjust';
 export const LIVE_PROJECT_SELECTED_EVENT = 'live:project-selected';
@@ -51,9 +51,9 @@ export const canvasRoomOf = (project: Pick<LiveProject, 'roomId'>) => ({
   selection: [] as string[],
 });
 
-/** The Organic studio with this project's room and conversation open ("Abrir en Canvas"). */
-export function canvasHrefOf(roomId: string, sessionId: string | null): string {
-  const query = new URLSearchParams({ roomId, panes: 'chat,canvas' });
-  if (sessionId) query.set('sessionId', sessionId);
-  return `/organic?${query.toString()}`;
-}
+/**
+ * The project's room in the Organic studio ("Abrir en Canvas"), for a surface that has not read the
+ * project yet; once read, its `openUrl` is the link.
+ */
+export const canvasHrefOf = (roomId: string, sessionId: string | null = null): string =>
+  creativeCanvasPath(roomId, sessionId);

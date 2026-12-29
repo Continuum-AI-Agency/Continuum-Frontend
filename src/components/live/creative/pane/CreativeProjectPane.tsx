@@ -8,19 +8,34 @@
 //
 // Columns: the base, then one per variation with its formats, its image (option B's sketch when
 // the read carries one, else a grey tile, marked "Foto provisional" until the run makes the
-// piece) and the hook its caption gives it. What the proposal cannot say (the base's thumbnail, what stays, whether the photo
-// changes, earlier proposals in the room, the brand palette) is left out, never written in;
-// FICHA_GAPS (../ficha.ts) is the one list of it. "Referencias" shows only the brand logo the
+// piece), what it changes and the hook its caption gives it. What the proposal cannot say (earlier
+// proposals in the room, the brand palette, and in an older proposal what stays or whether the
+// photo changes) is left out, never written in; FICHA_GAPS (../ficha.ts) is the one list of it. "Referencias" shows only the brand logo the
 // shell already signed. Decisions stay on the chat card.
 
-import type { CreativeProposal, LiveLocale, LiveProject } from '@continuum/contracts';
-import { SquareArrowOutUpRight, WandSparkles } from '@/components/icons';
+import type {
+  CreativeProposal,
+  LiveLocale,
+  LiveProject,
+  LiveProjectCampaign,
+} from '@continuum/contracts';
+import { SquareArrowOutUpRight } from '@/components/icons';
 import { useOptionalActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
+import { campaignStateOf } from '@/lib/live/projectCampaign';
 import { useLiveProjectProposal } from '@/lib/live/projects';
 import { useLiveCanvasLocale } from '../../shell/LiveLocaleProvider';
 import { LiveShimmer } from '../../states/LiveStates';
+import { BaseThumb, useCreativeBaseUrl } from '../BaseThumb';
 import { CreativeSketchTile } from '../CreativeSketchTile';
-import { type CreativeCopy, creativeCopyFor, platformsText, ratiosText, whenText } from '../copy';
+import {
+  type CreativeCopy,
+  creativeCopyFor,
+  dateText,
+  keepsText,
+  platformsText,
+  ratiosText,
+  whenText,
+} from '../copy';
 import { canvasHrefOf } from '../events';
 import {
   type CreativeFicha,
@@ -47,6 +62,10 @@ export type CreativeProjectPaneViewProps = {
   locale: LiveLocale;
   /** Where "Abrir en Canvas" goes. */
   canvasHref: string;
+  /** The base's signed Library link; an icon stands in without it. */
+  baseUrl?: string | null;
+  /** The plan that added the pieces to the campaign, as last read. */
+  campaign?: LiveProjectCampaign | null;
   /** Free sketches (option B), when the read carries them. */
   previews?: CreativePreviewsHook | null;
   /** The brand logo the shell already signed; "Referencias" is left out without it. */
@@ -69,6 +88,8 @@ function titleOf(copy: CreativeCopy, f: CreativeFicha, locale: LiveLocale, timeZ
     case 'placed':
       return copy.pane.title.ready(n);
     case 'delivered':
+      // Sent to Ejecutar: the line under the title says where its plan is.
+      if (f.campaign) return f.title;
       if (f.delivery === 'published' || !f.destination?.scheduledAt)
         return copy.pane.title.published(platforms);
       return copy.pane.title.scheduled(whenText(locale, f.destination.scheduledAt, timeZone));
@@ -79,7 +100,11 @@ function titleOf(copy: CreativeCopy, f: CreativeFicha, locale: LiveLocale, timeZ
   }
 }
 
-function subOf(copy: CreativeCopy, f: CreativeFicha): string | null {
+function subOf(
+  copy: CreativeCopy,
+  f: CreativeFicha,
+  campaign: LiveProjectCampaign | null,
+): string | null {
   switch (f.phase) {
     case 'review':
       return copy.pane.sub.review;
@@ -88,8 +113,10 @@ function subOf(copy: CreativeCopy, f: CreativeFicha): string | null {
       return copy.pane.sub.creating;
     case 'ready':
     case 'placed':
-      return f.failure ? copy.failure[f.failure] : copy.pane.sub.ready;
+      if (f.failure) return copy.failure[f.failure];
+      return f.campaign ? copy.pane.sub.readyCampaign : copy.pane.sub.ready;
     case 'delivered':
+      if (f.campaign) return copy.campaign.status(campaignStateOf(campaign));
       return f.destination ? copy.pane.sub.delivered(platformsText(copy, f.destination.platforms)) : null;
     case 'rejected':
       return copy.rejected;
@@ -150,6 +177,8 @@ export function CreativeProjectPaneView({
   proposal,
   locale,
   canvasHref,
+  baseUrl = null,
+  campaign = null,
   previews = null,
   logoUrl = null,
   loading = false,
@@ -188,7 +217,7 @@ export function CreativeProjectPaneView({
   }
 
   const f = creativeFichaOf(proposal, now);
-  const sub = subOf(copy, f);
+  const sub = subOf(copy, f, campaign);
   const skippedVideos = sketchesOf(previews)?.skippedVideos ?? 0;
   return (
     <div
@@ -216,14 +245,25 @@ export function CreativeProjectPaneView({
               className={`${TILE} grid place-items-center bg-[var(--live-chrome-side)] text-[var(--live-chrome-ink-faint)] [&_svg]:size-[22px]`}
               aria-hidden="true"
             >
-              <WandSparkles />
+              <BaseThumb url={baseUrl} media={f.base.media} />
             </figure>
             <p className="m-0 text-[12.5px] leading-[1.45]">
               {f.base.label ?? copy.base}
               {f.base.summary ? (
                 <span className="block text-[var(--live-chrome-ink-muted)]">{f.base.summary.split('\n')[0]}</span>
               ) : null}
+              {f.base.date ? (
+                <span className="block text-[var(--live-chrome-ink-muted)]">
+                  {dateText(locale, f.base.date, timeZone)}
+                </span>
+              ) : null}
             </p>
+            {f.keeps.length ? (
+              <p className="m-0 text-[12.5px] leading-[1.45]" data-testid="creative-pane-keeps">
+                <span className="text-[var(--live-chrome-ink-muted)]">{copy.row.keeps}</span>{' '}
+                {keepsText(copy, f.keeps)}
+              </p>
+            ) : null}
           </Column>
         ) : null}
         {f.variations.map((variation) => {
@@ -240,7 +280,17 @@ export function CreativeProjectPaneView({
               ) : (
                 <PlaceholderTile copy={copy} made={MADE.has(f.phase)} />
               )}
-              {variation.hook ? (
+              {variation.changes?.map((change) => (
+                <p
+                  key={`${change.kind}:${change.text}`}
+                  className="m-0 text-[12.5px] leading-[1.45]"
+                  data-testid="creative-pane-change"
+                >
+                  <span className="text-[var(--live-chrome-ink-muted)]">{copy.change[change.kind]}</span>{' '}
+                  {change.text}
+                </p>
+              ))}
+              {variation.hook && !variation.changes ? (
                 <p className="m-0 text-[12.5px] leading-[1.45]" data-testid="creative-pane-hook">
                   <span className="text-[var(--live-chrome-ink-muted)]">{copy.pane.hook}</span>{' '}
                   <b className="font-semibold">“{variation.hook}”</b>
@@ -289,12 +339,15 @@ export function CreativeProjectPane({
   const brands = useOptionalActiveBrandContext();
   const logoUrl = brands?.brandSummaries.find((brand) => brand.id === brandId)?.logoUrl ?? null;
   const answer = read.data;
+  const baseUrl = useCreativeBaseUrl(brandId, answer?.proposal?.input.base);
   return (
     <CreativeProjectPaneView
       project={project}
       proposal={answer?.proposal ?? null}
       locale={locale}
-      canvasHref={canvasHrefOf(project.roomId, answer?.sessionId ?? null)}
+      canvasHref={answer?.openUrl ?? canvasHrefOf(project.roomId)}
+      baseUrl={baseUrl}
+      campaign={answer?.campaign ?? null}
       logoUrl={logoUrl}
       loading={read.isLoading}
     />

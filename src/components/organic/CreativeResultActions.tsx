@@ -67,7 +67,9 @@ export function CreativeResultActions({
           {t('resultSelectPlanner')}
         </Button>
       )}
-      {failure?.retrySafe && failure.kind !== 'placement_partial' && (
+      {failure?.retrySafe &&
+        failure.kind !== 'placement_partial' &&
+        failure.kind !== 'campaign_not_filed' && (
         <Button
           type="button"
           variant="outline"

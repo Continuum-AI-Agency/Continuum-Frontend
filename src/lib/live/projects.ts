@@ -11,11 +11,13 @@ import {
   type CreativeWorkspaceError,
   creativeWorkspaceErrorFrom,
   type LiveProject,
+  type LiveProjectCampaign,
   type LiveProjectDecideResponse,
   type LiveProjectDecisionAction,
   type LiveProjectProposalResponse,
   type LiveProjectResponse,
   type LiveProjectsResponse,
+  liveProjectCampaignSchema,
   liveProjectDecideResponseSchema,
   liveProjectHttpPath,
   liveProjectProposalResponseSchema,
@@ -26,6 +28,7 @@ import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tansta
 import { ApiError } from '@/lib/api/errors';
 import { request } from '@/lib/api/http';
 import { liveQueryKeys } from './cache';
+import { campaignIsMoving } from './projectCampaign';
 
 export const liveProjectKeys = {
   list: (brandId: string) => ['live', brandId, 'projects'] as const,
@@ -93,6 +96,14 @@ export const liveProjectsApi = {
       body: { brandId, sessionId, decision },
       schema: liveProjectDecideResponseSchema,
     }),
+  /** Turns on the paused ads the project created: from here the campaign's budget is spent. */
+  turnOn: (brandId: string, canvasId: string, input: { sessionId: string; proposalId: string }) =>
+    request<LiveProjectCampaign>({
+      path: liveProjectHttpPath('turnOn', canvasId),
+      method: 'POST',
+      body: { brandId, ...input },
+      schema: liveProjectCampaignSchema,
+    }),
 };
 
 /**
@@ -151,10 +162,11 @@ export function useLiveProjectProposal(
     refetchOnMount: 'always',
     staleTime: 5_000,
     retry: noRetryOnAnswer,
-    // A run in progress finishes on the engine's side; poll while it creates.
+    // A run in progress finishes on the engine's side, and a plan on Ejecutar's; poll meanwhile.
     refetchInterval: (query) => {
-      const proposal = query.state.data?.proposal;
+      const { proposal, campaign } = query.state.data ?? {};
       const creating =
+        campaignIsMoving(campaign) ||
         proposal?.status === 'applying' ||
         (proposal?.status === 'running' && proposal.receipts.some((r) => r.status === 'queued'));
       return creating ? 4_000 : false;
@@ -172,5 +184,13 @@ export function useDecideLiveProject(brandId: string, canvasId: string) {
       sessionId: string;
       decision: { id: string; revision: number; action: LiveProjectDecisionAction };
     }) => liveProjectsApi.decide(brandId, canvasId, input.sessionId, input.decision),
+  });
+}
+
+/** Its own approval, after "Subir a la campaña". The caller reads the project again after it. */
+export function useTurnOnLiveProject(brandId: string, canvasId: string) {
+  return useMutation({
+    mutationFn: (input: { sessionId: string; proposalId: string }) =>
+      liveProjectsApi.turnOn(brandId, canvasId, input),
   });
 }

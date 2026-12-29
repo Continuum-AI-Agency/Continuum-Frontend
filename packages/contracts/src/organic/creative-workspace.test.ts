@@ -2,14 +2,22 @@ import { describe, expect, it } from 'bun:test';
 import { VIDEO_GENERATOR_SIGNATURE_FIELDS } from '../ai-studio/node-registry';
 import {
   CREATIVE_BRAND_SCOPES,
+  CREATIVE_CAMPAIGN_AD_LIMIT,
   canonicalCreativeNodeData,
   creativeBrandScope,
+  creativeCanvasPath,
   creativeDataKeys,
+  creativeDestinationOf,
   creativeInputSchema,
+  creativeKindOf,
   creativeNodeDataIssues,
   creativePlacementSchema,
   creativeProposalSchema,
+  creativeProposalViewSchema,
+  creativeReferencesOf,
   creativeReviewSchema,
+  creativeSketchesSchema,
+  creativeWorkspaceResponseSchema,
   fitCreativeVideoSettings,
   noteContentFromText,
   readNoteContent,
@@ -233,5 +241,155 @@ describe('note content', () => {
     expect(readNoteContent({ content: '', text: 'old <x>' })).toBe('old &lt;x&gt;');
     expect(readNoteContent({ content: 5 })).toBe('');
     expect(readNoteContent(undefined)).toBe('');
+  });
+});
+
+describe('proposal sketches', () => {
+  const proposal = {
+    id: DRAFT,
+    roomId: DRAFT,
+    sessionId: 'session',
+    status: 'proposed',
+    revision: 1,
+    baseRevision: 0,
+    input: input([slot]),
+    quote: null,
+    refToId: { frame: 'creative_1_0' },
+    receipts: [],
+  };
+  const sketch = {
+    ref: 'frame',
+    url: 'https://storage.example/sketch.webp?token=t',
+    width: 864,
+    height: 1080,
+    provisional: true,
+    photo: 'library',
+    layers: [{ name: 'Foto provisional', final: false }],
+  };
+  const previews = {
+    status: 'ready',
+    items: [sketch],
+    skipped: 1,
+    skippedVideos: 1,
+    expiresAt: '2027-01-04T13:00:00Z',
+  };
+
+  it('shows sketches on the route view and never on a stored proposal', () => {
+    expect(creativeProposalViewSchema.parse({ ...proposal, previews }).previews).toEqual(previews);
+    expect(creativeProposalSchema.safeParse({ ...proposal, previews }).success).toBe(false);
+    expect(
+      creativeWorkspaceResponseSchema.parse({ roomId: DRAFT, proposal: { ...proposal, previews } })
+        .proposal?.previews?.items[0]?.provisional,
+    ).toBe(true);
+    expect(creativeWorkspaceResponseSchema.parse({ roomId: DRAFT, proposal }).proposal).toEqual(
+      proposal,
+    );
+  });
+
+  it('refuses unknown fields, photo sources and more sketches than the cap', () => {
+    expect(creativeSketchesSchema.safeParse({ status: 'pending', items: [] }).success).toBe(true);
+    expect(
+      creativeSketchesSchema.safeParse({ ...previews, items: [{ ...sketch, bucket: 'b' }] })
+        .success,
+    ).toBe(false);
+    expect(
+      creativeSketchesSchema.safeParse({ ...previews, items: [{ ...sketch, photo: 'generated' }] })
+        .success,
+    ).toBe(false);
+    expect(
+      creativeSketchesSchema.safeParse({ ...previews, items: Array(9).fill(sketch) }).success,
+    ).toBe(false);
+    expect(creativeSketchesSchema.safeParse({ status: 'drawing', items: [] }).success).toBe(false);
+  });
+
+  it('says how many video pieces have no sketch, even when nothing could be drawn', () => {
+    const onlyVideo = { status: 'unavailable', items: [], skipped: 2, skippedVideos: 2 };
+    expect(creativeSketchesSchema.parse(onlyVideo)).toEqual(onlyVideo);
+    expect(creativeSketchesSchema.safeParse({ ...onlyVideo, skippedVideos: -1 }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('what Live asks for: new or variation, post or campaign', () => {
+  const base = { media: 'image', label: 'Carrusel de verano', draftId: DRAFT };
+  const variation = { ref: 'frame', group: '1', changes: [{ kind: 'hook', text: 'Pregunta' }] };
+  const campaign = {
+    platform: 'meta',
+    adAccountId: 'act_1',
+    campaignId: '10',
+    adSets: [{ id: '20' }],
+    ads: [{ ref: 'frame', name: 'Hook A', primaryText: 'Ven', linkUrl: 'https://a.example' }],
+  };
+  const issues = (extra: object, placements: unknown[] = []) =>
+    creativeInputSchema
+      .safeParse({ ...input(placements), ...extra })
+      .error?.issues.map((issue) => issue.message) ?? [];
+
+  it('derives kind, destination and references from the batch itself', () => {
+    const fresh = creativeInputSchema.parse({
+      ...input([slot]),
+      connections: [{ from_ref: 'moodboard', to_ref: 'frame' }],
+    });
+    expect(creativeKindOf(fresh)).toBe('new');
+    expect(creativeDestinationOf(fresh)).toBe('organic_post');
+    expect(creativeReferencesOf(fresh)).toEqual(['moodboard']);
+    const varied = creativeInputSchema.parse({
+      ...input([]),
+      base: { media: 'image', label: 'Hero', nodeId: 'saved' },
+      variations: [variation],
+      campaign,
+      connections: [
+        { from_ref: 'base', to_ref: 'frame' },
+        { from_ref: 'saved', to_ref: 'frame' },
+      ],
+    });
+    expect(creativeKindOf(varied)).toBe('variation');
+    expect(creativeDestinationOf(varied)).toBe('campaign_ad');
+    expect(creativeReferencesOf(varied)).toEqual([]);
+    expect(creativeDestinationOf(creativeInputSchema.parse(input([])))).toBeNull();
+  });
+
+  it('refuses a variation without its base, unknown pieces and a taken base ref', () => {
+    expect(issues({ base, variations: [variation] })).toEqual([]);
+    expect(issues({ variations: [variation] })).toContain(
+      'A variation needs the piece it starts from',
+    );
+    expect(issues({ base, variations: [{ ...variation, ref: 'nope' }] })).toContain(
+      'Unknown variation reference',
+    );
+    expect(issues({ base, nodes: [{ ref: 'base', type: 'nanoGen' }] })).toContain(
+      '"base" names the base piece',
+    );
+    expect(issues({ base: { media: 'image', label: 'Hero' } })).toHaveLength(1);
+  });
+
+  it('keeps posts and ads apart, other platforms out and the ad count within one plan', () => {
+    expect(issues({ campaign })).toEqual([]);
+    expect(issues({ campaign }, [slot])).toContain('Propose posts and campaign ads separately');
+    expect(issues({ campaign: { ...campaign, platform: 'google' } })).toHaveLength(1);
+    const adSets = Array.from({ length: CREATIVE_CAMPAIGN_AD_LIMIT }, (_, i) => ({
+      id: String(i),
+    }));
+    expect(issues({ campaign: { ...campaign, adSets } })).toEqual([]);
+    const two = [campaign.ads[0], { ...campaign.ads[0], name: 'Hook B' }];
+    expect(issues({ campaign: { ...campaign, adSets, ads: two } })).toHaveLength(1);
+    const replacing = Array.from({ length: 7 }, (_, i) => ({
+      ...campaign.ads[0],
+      name: `Hook ${i}`,
+      replacesAdId: `9${i}`,
+    }));
+    expect(issues({ campaign: { ...campaign, ads: replacing.slice(0, 6) } })).toEqual([]);
+    expect(issues({ campaign: { ...campaign, ads: replacing } })).toHaveLength(1);
+    expect(
+      issues({ campaign: { ...campaign, ads: [campaign.ads[0], campaign.ads[0]] } }),
+    ).toContain('Give each ad its own name');
+  });
+
+  it('builds the Canvas link with and without the conversation', () => {
+    expect(creativeCanvasPath(DRAFT, 's 1')).toBe(
+      `/organic?roomId=${DRAFT}&panes=chat%2Ccanvas&sessionId=s+1`,
+    );
+    expect(creativeCanvasPath(DRAFT)).not.toContain('sessionId');
   });
 });
