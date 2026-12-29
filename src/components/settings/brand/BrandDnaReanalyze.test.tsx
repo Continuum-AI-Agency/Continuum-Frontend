@@ -12,6 +12,7 @@ type RunOptions = {
   onEvent?: (event: OnboardingPreviewEvent) => void;
 };
 
+let saveState = 'saved';
 let streamed: OnboardingPreviewEvent[] = [];
 const runOnboardingPreview = mock(async (options: RunOptions) => {
   for (const event of streamed) options.onEvent?.(event);
@@ -28,6 +29,7 @@ class PreviewRateLimitedError extends Error {
 const agentClient = await import('@/lib/onboarding/agentClient');
 mock.module('@/lib/onboarding/agentClient', () => ({
   ...agentClient,
+  fetchPreviewStatus: async () => ({ runId: 'run-1', status: 'completed', saveState }),
   runOnboardingPreview,
   approveOnboardingBrandProfile,
   PreviewRateLimitedError,
@@ -87,6 +89,7 @@ function submit(url = 'right.example') {
 describe('BrandDnaReanalyze', () => {
   beforeEach(() => {
     streamed = [];
+    saveState = 'saved';
     rebuilt = REBUILT;
     for (const fn of [runOnboardingPreview, approveOnboardingBrandProfile, refresh, show]) {
       fn.mockClear();
@@ -140,6 +143,15 @@ describe('BrandDnaReanalyze', () => {
       variant: 'success',
       description: expect.stringContaining('now comes from https://right.example/'),
     });
+  });
+
+  it('does not announce a save when a different update refreshed the book', async () => {
+    saveState = 'failed';
+    streamed = [{ type: 'complete', status: 'ok' }];
+    open();
+    submit();
+    await waitFor(() => expect(show).toHaveBeenCalledTimes(1));
+    expect(show.mock.calls[0]?.[0]).toMatchObject({ variant: 'error' });
   });
 
   it('keeps the edits unless asked, and leaves out unticked documents and voice tags', async () => {
