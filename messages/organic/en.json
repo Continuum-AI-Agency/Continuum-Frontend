@@ -709,6 +709,14 @@
   "musicUnsupportedPost": "Music is available for Instagram Reels and TikTok videos only.",
   "musicChooseAccount": "Choose the account for this post before selecting music.",
   "musicChooseBrand": "Select a brand before choosing music.",
+  "musicSaveFirst": "Save this draft first. Then you can add a song.",
+  "musicDraftOnly": "Music can change only while the post is a draft. Move it back to draft first.",
+  "musicPublished": "This Reel is already published, so its music can't change.",
+  "musicOffForBrand": "Music is off for this brand. Turn it on to add a song.",
+  "musicReconnectFacebook": "This account is connected with Instagram only. Reconnect it with Facebook to add music.",
+  "musicOpenConnections": "Open connections",
+  "musicChooseAccountAction": "Choose account",
+  "musicTikTokApp": "TikTok songs are added in the TikTok app. Continuum publishes this video with the sound it already has.",
   "musicForPost": "{platform, select, instagram {Music for this Reel} other {Music for this video}}",
   "musicIneligible": "This account is not eligible for music.",
   "musicPreviewTrack": "Preview {title}",
@@ -2286,5 +2294,15 @@
   "traceSomeone": "someone",
   "traceStatusChanged": "{status, select, draft {Back to draft} approved {Approved} scheduled {Scheduled} failed {Publishing failed} other {Status changed}}",
   "traceSteps": "What happened",
-  "traceUntitled": "Untitled file"
+  "traceUntitled": "Untitled file",
+  "weekFindings": {
+    "suggestion": "From your Library, for this post",
+    "untitledImage": "Untitled image",
+    "use": "Use this image",
+    "dismiss": "Dismiss",
+    "dismissLabel": "Dismiss suggestion",
+    "imageGone": "This image is no longer in your Library.",
+    "repeatsNamed": "The planned picture looks a lot like your post “{title}” this week.",
+    "repeats": "The planned picture looks a lot like another post this week."
+  }
 }

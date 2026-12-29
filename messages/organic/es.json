@@ -709,6 +709,14 @@
   "musicUnsupportedPost": "La música solo está disponible para Reels de Instagram y videos de TikTok.",
   "musicChooseAccount": "Elige la cuenta de esta publicación antes de seleccionar la música.",
   "musicChooseBrand": "Selecciona una marca antes de elegir la música.",
+  "musicSaveFirst": "Guarda primero este borrador. Después podrás agregar una canción.",
+  "musicDraftOnly": "La música solo se puede cambiar mientras la publicación es un borrador. Primero devuélvela a borrador.",
+  "musicPublished": "Este Reel ya está publicado, así que su música no se puede cambiar.",
+  "musicOffForBrand": "La música está desactivada para esta marca. Actívala para agregar una canción.",
+  "musicReconnectFacebook": "Esta cuenta está conectada solo con Instagram. Vuelve a conectarla con Facebook para agregar música.",
+  "musicOpenConnections": "Abrir conexiones",
+  "musicChooseAccountAction": "Elegir cuenta",
+  "musicTikTokApp": "Las canciones de TikTok se agregan en la app de TikTok. Continuum publica este video con el sonido que ya tiene.",
   "musicForPost": "{platform, select, instagram {Música para este Reel} other {Música para este video}}",
   "musicIneligible": "Esta cuenta no puede usar música.",
   "musicPreviewTrack": "Escuchar vista previa de {title}",
@@ -2286,5 +2294,15 @@
   "traceSomeone": "alguien",
   "traceStatusChanged": "{status, select, draft {Volvió a borrador} approved {Aprobado} scheduled {Programado} failed {Falló la publicación} other {Cambió el estado}}",
   "traceSteps": "Qué pasó",
-  "traceUntitled": "Archivo sin título"
+  "traceUntitled": "Archivo sin título",
+  "weekFindings": {
+    "suggestion": "De tu Biblioteca, para esta publicación",
+    "untitledImage": "Imagen sin título",
+    "use": "Usar esta imagen",
+    "dismiss": "Descartar",
+    "dismissLabel": "Descartar sugerencia",
+    "imageGone": "Esta imagen ya no está en tu Biblioteca.",
+    "repeatsNamed": "La imagen planificada se parece mucho a la de tu publicación «{title}» de esta semana.",
+    "repeats": "La imagen planificada se parece mucho a la de otra publicación de esta semana."
+  }
 }

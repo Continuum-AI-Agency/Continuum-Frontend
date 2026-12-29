@@ -1,5 +1,7 @@
 import type {
+  OrganicLibrarySuggestion,
   OrganicMediaStage,
+  OrganicRepeatedScene,
   OrganicUgcSpec,
   PlannerComposition,
   PublishOptionsByPlatform,
@@ -152,6 +154,10 @@ export type OrganicCalendarDraft = {
     } | null;
     /** Locked casting/product references reviewed before UGC scene generation. */
     ugc?: OrganicUgcSpec | null;
+    /** A Library image offered for this post. A person attaches it; nothing else does. */
+    librarySuggestion?: OrganicLibrarySuggestion | null;
+    /** The post of the same week the planned picture still resembles. */
+    repeatedScene?: OrganicRepeatedScene | null;
     audioConcept?: {
       audioMode?: string | null;
       trackSuggestion?: string | null;

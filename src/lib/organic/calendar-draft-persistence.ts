@@ -3,6 +3,8 @@ import {
   draftFormatCandidates,
   formatPlannerTimeOfDay,
   type OrganicMediaStage,
+  organicLibrarySuggestionSchema,
+  organicRepeatedSceneSchema,
   organicUgcSpecSchema,
   PLANNER_DEFAULT_TIME_OF_DAY,
   PUBLISH_PLATFORM_LABELS,
@@ -41,8 +43,16 @@ import { publishPlanSource } from '@/lib/organic/publishPlan';
  */
 export const DEFAULT_TITLE_WORDS = [
   { platformPost: 'New {platform} post', post: 'New post', idea: 'Content idea' },
-  { platformPost: 'Nueva publicación para {platform}', post: 'Nueva publicación', idea: 'Idea de contenido' },
-  { platformPost: 'Nova publicação para {platform}', post: 'Nova publicação', idea: 'Ideia de conteúdo' },
+  {
+    platformPost: 'Nueva publicación para {platform}',
+    post: 'Nueva publicación',
+    idea: 'Idea de contenido',
+  },
+  {
+    platformPost: 'Nova publicação para {platform}',
+    post: 'Nova publicação',
+    idea: 'Ideia de conteúdo',
+  },
 ] as const;
 
 // calendar-draft-persistence's own fallback for a row with no title anywhere.
@@ -265,6 +275,23 @@ function restoreMediaSuggestion(value: unknown): OrganicCalendarDraft['mediaSugg
         mimeType: readString(item.mimeType) ?? null,
         error: readString(item.error) ?? null,
       })),
+  };
+}
+
+/**
+ * What the week check left on the row. Always from content_json: the draft snapshot is the
+ * planner's own older copy, and the plan that wrote these came after it.
+ */
+function withWeekFindings(
+  media: OrganicCalendarDraft['mediaSuggestion'],
+  stored: unknown,
+): OrganicCalendarDraft['mediaSuggestion'] {
+  const { librarySuggestion, repeatedScene } = asRecord(stored);
+  if (!media) return media;
+  return {
+    ...media,
+    librarySuggestion: organicLibrarySuggestionSchema.safeParse(librarySuggestion).data ?? null,
+    repeatedScene: organicRepeatedSceneSchema.safeParse(repeatedScene).data ?? null,
   };
 }
 
@@ -857,8 +884,11 @@ export function mapPersistedRowToCalendarEntry(
   const clientKey = readString(row.client_key) ?? readString(snapshot.clientKey) ?? draftId;
   const groupId = readString(row.group_id) ?? null;
 
-  const mediaSuggestion = restoreMediaSuggestion(
-    mergeDurableMediaPair(snapshot.mediaSuggestion, placementCreative.mediaSuggestion),
+  const mediaSuggestion = withWeekFindings(
+    restoreMediaSuggestion(
+      mergeDurableMediaPair(snapshot.mediaSuggestion, placementCreative.mediaSuggestion),
+    ),
+    placementCreative.mediaSuggestion,
   );
 
   const draft: OrganicCalendarDraft = {

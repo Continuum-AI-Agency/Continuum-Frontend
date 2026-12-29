@@ -451,6 +451,33 @@ export const organicRenderedWithSchema = z
   .strict();
 export type OrganicRenderedWith = z.infer<typeof organicRenderedWithSchema>;
 
+/**
+ * A Library image that suits this draft and that no post uses yet, found when its visual plan was
+ * written. An offer only: a person accepts it through the ordinary attach, nothing does it for them.
+ */
+export const organicLibrarySuggestionSchema = z
+  .object({
+    assetId: z.string().min(1),
+    versionId: z.string().nullable(),
+    title: z.string().nullable(),
+    width: z.number().nullable(),
+    height: z.number().nullable(),
+    /** The Library search's own score, 0 to 1. */
+    similarity: z.number(),
+  })
+  .strict();
+export type OrganicLibrarySuggestion = z.infer<typeof organicLibrarySuggestionSchema>;
+
+/** The post of the same week this draft's planned picture still resembles after one rewrite. */
+export const organicRepeatedSceneSchema = z
+  .object({
+    draftId: z.string().min(1),
+    title: z.string().nullable(),
+    similarity: z.number(),
+  })
+  .strict();
+export type OrganicRepeatedScene = z.infer<typeof organicRepeatedSceneSchema>;
+
 export const organicMediaSuggestionSchema = z
   .object({
     provider: z.string().optional(),
@@ -530,6 +557,10 @@ export const organicMediaSuggestionSchema = z
      * and read by the agent; cleared by the next realize.
      */
     templateNote: z.string().min(1).optional(),
+    /** Null once a newer plan found nothing to offer. */
+    librarySuggestion: organicLibrarySuggestionSchema.nullable().optional(),
+    /** Null once a newer plan no longer repeats another post. */
+    repeatedScene: organicRepeatedSceneSchema.nullable().optional(),
   })
   .strict();
 
