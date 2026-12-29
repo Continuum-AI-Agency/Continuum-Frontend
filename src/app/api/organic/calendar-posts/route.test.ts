@@ -262,6 +262,31 @@ describe('mapPublishedPost', () => {
     expect(post.permalink).toBeUndefined();
   });
 
+  it('marks our stored video when the post was published with a song', () => {
+    const withSong = {
+      ...reelRow,
+      content_snapshot: {
+        publishOptions: {
+          instagram: {
+            audio: {
+              audioId: '123',
+              accountId: 'acct',
+              title: 'Cannonball',
+              artist: null,
+              songVolume: 35,
+              videoVolume: 80,
+            },
+          },
+        },
+      },
+    };
+    const post = mapPublishedPost(withSong, null, 'UTC');
+    expect(calendarPostedContentSchema.parse(post).sourceVideoPreview).toBe(true);
+    const still = { url: 'https://cdn/poster.jpg', kind: 'image' as const };
+    expect(mapPublishedPost(withSong, still, 'UTC').sourceVideoPreview).toBeUndefined();
+    expect(mapPublishedPost(reelRow, null, 'UTC').sourceVideoPreview).toBeUndefined();
+  });
+
   it('prefers the freshly signed durable media over the publish-time URL', () => {
     const fresh = { url: `${SIGNED}/media-library/lib/reel.mp4?token=new`, kind: 'video' as const };
     expect(mapPublishedPost(reelRow, fresh, 'UTC').mediaUrl).toBe(fresh.url);

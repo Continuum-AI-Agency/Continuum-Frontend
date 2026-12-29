@@ -2277,6 +2277,7 @@
   "traceRetry": "Try again",
   "traceSent": "Sent to {platform} ({count, plural, one {# request} other {# requests}})",
   "traceShowRequests": "Show what was sent",
+  "postedSourceVideo": "This is the video without its song. Play the post on {platform} to hear it.",
   "traceSomeone": "someone",
   "traceStatusChanged": "{status, select, draft {Back to draft} approved {Approved} scheduled {Scheduled} failed {Publishing failed} other {Status changed}}",
   "traceSteps": "What happened",

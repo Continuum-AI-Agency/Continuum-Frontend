@@ -52,6 +52,14 @@ describe('PostedContentPreview', () => {
     expect(onViewMetrics).toHaveBeenCalledTimes(1);
   });
 
+  it('says where to hear the song when the preview is the video we sent', () => {
+    const { rerender } = render(<PostedContentPreview post={post({ sourceVideoPreview: true })} />);
+    expect(screen.getByText(/Play the post on Instagram to hear it/)).toBeTruthy();
+
+    rerender(<PostedContentPreview post={post()} />);
+    expect(screen.queryByText(/without its song/)).toBeNull();
+  });
+
   it('offers "Delete from Facebook" only when given a delete, and locks it while deleting', () => {
     const onDelete = mock(() => undefined);
     const { rerender } = render(<PostedContentPreview post={post({ platform: 'facebook' })} />);
