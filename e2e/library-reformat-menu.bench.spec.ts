@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { mintSessionBundleForEmail } from './support/auth';
 import { createBenchRecorder } from './support/benchRecorder';
+import { installedChrome } from './support/installedChrome';
 import { type LocalBackend, startLocalBackend } from './support/localBackend';
 import { loadProdSupabaseEnv, readBackendEnv } from './support/prodEnv';
 
@@ -95,7 +96,7 @@ async function rememberActiveBrand(userId: string): Promise<void> {
   };
 }
 
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 
 let backend: LocalBackend | null = null;
 

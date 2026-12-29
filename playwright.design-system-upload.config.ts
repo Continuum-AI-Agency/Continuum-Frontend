@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { installedChrome } from './e2e/support/installedChrome';
 
 // Harness for `design-system:upload:e2e:bench`. No webServer on purpose: the spec starts its
 // own hosted-targeted Next app and Backend AFTER loadProdSupabaseEnv(), because a config-level
@@ -12,5 +13,5 @@ export default defineConfig({
   retries: 0,
   reporter: 'list',
   timeout: 900_000,
-  projects: [{ name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],
+  projects: [{ name: 'chrome', use: { ...devices['Desktop Chrome'], ...installedChrome() } }],
 });

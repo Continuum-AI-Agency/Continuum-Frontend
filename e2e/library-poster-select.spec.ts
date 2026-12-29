@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { mintSessionForEmail, type PlaywrightStorageState } from './support/auth';
+import { installedChrome } from './support/installedChrome';
 
 // End-to-end bench for FEA-04: the video poster-frame PICKER + opportunistic
 // client-side backfill. Everything runs against the REAL local stack — real
@@ -35,7 +36,7 @@ import { mintSessionForEmail, type PlaywrightStorageState } from './support/auth
 // be served; if edge functions are not wired locally, the persist/replace/read/
 // backfill hops cannot run and only the in-page decode (step 1) is exercised.
 
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
 
 const BRAND_ID = '00000000-0000-4000-8000-0000000000b2';

@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { mintSessionBundleForEmail } from './support/auth';
 import { createBenchRecorder } from './support/benchRecorder';
+import { installedChrome } from './support/installedChrome';
 import { type LocalBackend, startLocalBackend } from './support/localBackend';
 import { loadProdSupabaseEnv } from './support/prodEnv';
 
@@ -96,7 +97,7 @@ const node = (page: Page, name: string) =>
     .filter({ has: page.getByText(name, { exact: true }) })
     .first();
 
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 
 let backend: LocalBackend | null = null;
 

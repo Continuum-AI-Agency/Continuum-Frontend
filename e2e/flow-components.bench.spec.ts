@@ -5,8 +5,9 @@ import { join, resolve } from 'node:path';
 import { compileStoryboardWorkflow } from '@continuum/contracts';
 import { expect, test } from '@playwright/test';
 import type { FlowComponentsBenchRun } from './support/flowComponentsBenchEntry';
+import { installedChrome } from './support/installedChrome';
 
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 test.describe.configure({ timeout: 240_000 });
 
 const artifactDir = resolve(process.cwd(), '../artifacts/flow-canvas-bench');

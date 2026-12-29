@@ -6,6 +6,7 @@ import { type BrowserContext, expect, type Locator, type Page, test } from '@pla
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createDefaultOnboardingState } from '../src/lib/onboarding/state';
 import { mintSessionWithPassword } from './support/auth';
+import { installedChrome } from './support/installedChrome';
 import { dayIdOffsetFromToday, forgetCachedIntegrations } from './support/plannerBench';
 
 // Organic planner list + draft-preview bench (Airtable #227, #225, #226, #231, #233).
@@ -110,7 +111,7 @@ const HAS_LOCAL_STACK = Boolean(
 );
 
 // Real Chrome: H.264 decode is the whole point of the #231 pixel assertion.
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 
 type Box = { x: number; y: number; width: number; height: number };
 

@@ -75,7 +75,7 @@ import {
   sessionClaimsOf,
 } from '../../e2e/support/auth';
 import { createBenchRecorder } from '../../e2e/support/benchRecorder';
-import { benchBrowserChannel, PROD_SUPABASE_URL } from '../../e2e/support/prodEnv';
+import { benchBrowserLaunch, PROD_SUPABASE_URL } from '../../e2e/support/prodEnv';
 import { LIVE_FAMILIES } from '../../src/components/live/layout/families';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -2049,7 +2049,7 @@ async function main(): Promise<void> {
 
     frontend = await bootFrontend(backend.base);
     if (!frontend) return;
-    browser = await chromium.launch({ headless: true, ...benchBrowserChannel() });
+    browser = await chromium.launch({ headless: true, ...benchBrowserLaunch() });
     notes.push(`browser: ${browser.version()}`);
     if (V2_ONLY) notes.push('--v2-only: the four V1 viewports were skipped');
     for (const variant of V2_ONLY ? [] : VARIANTS) {
