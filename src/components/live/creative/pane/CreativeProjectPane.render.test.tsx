@@ -9,6 +9,8 @@ import { creativeProposalSchema } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ApiError } from '@/lib/api/errors';
+import { buildCanvasIndex } from '../../index/model';
+import { readTabIndexEntry, tabIndexKey } from '../../index/store';
 import {
   CREATIVE_BRAND_ID,
   CREATIVE_CANVAS_ID,
@@ -250,6 +252,25 @@ describe('LiveProjectTabBody', () => {
     body(CREATIVE_CANVAS_ID);
     await waitFor(() => screen.getByTestId('creative-pane'));
     expect(screen.queryByTestId('module-board')).toBeNull();
+  });
+
+  it("the pane publishes its tab's index, with no parts, and takes it back when it leaves", async () => {
+    const key = tabIndexKey(CREATIVE_BRAND_ID, CREATIVE_CANVAS_ID);
+    current = fresh(fx.review);
+    body(CREATIVE_CANVAS_ID);
+    await waitFor(() => screen.getByTestId('creative-pane'));
+    const base = readTabIndexEntry(key)?.base;
+    expect(base).toBeDefined();
+    expect(buildCanvasIndex({ base: base ?? null })).toEqual({ parts: 0, questions: 0, groups: [] });
+    cleanup();
+    expect(readTabIndexEntry(key)).toBeUndefined();
+  });
+
+  it('a saved tab that keeps its board publishes nothing for it', async () => {
+    const other = '00000000-0000-4000-8000-00000000ffff';
+    body(other);
+    await waitFor(() => expect(sent.some((s) => s.path.startsWith('/api/live/projects?'))).toBe(true));
+    expect(readTabIndexEntry(tabIndexKey(CREATIVE_BRAND_ID, other))).toBeUndefined();
   });
 
   it('any other saved tab keeps its board', async () => {
