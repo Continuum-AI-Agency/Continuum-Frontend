@@ -23,18 +23,34 @@ export function authedAuthPageDestination(searchParams: URLSearchParams): string
   return '/dashboard';
 }
 
+// Every folder under app/[locale]/(post-auth), plus the signed-in pages outside it. A page missing
+// here still asks for a sign-in, but forgets where the person was going. proxy-config.test.ts reads
+// the folders, so a new one cannot be left out.
+const PROTECTED_SEGMENTS: ReadonlySet<string> = new Set([
+  'admin',
+  'ai-studio',
+  'automations',
+  'brand-profiles',
+  'competitor-spy',
+  'dashboard',
+  'forge',
+  'goals',
+  'integrations',
+  'jaina',
+  'library',
+  'onboarding',
+  'open',
+  'organic',
+  'paid-media',
+  'primitives',
+  'scale',
+  'settings',
+  'studio',
+  'watches',
+]);
+
 export function isProtectedRoute(pathname: string): boolean {
-  return (
-    pathname.startsWith('/dashboard') ||
-    pathname.startsWith('/organic') ||
-    pathname.startsWith('/scale') ||
-    pathname.startsWith('/jaina') ||
-    pathname.startsWith('/paid-media') ||
-    pathname.startsWith('/ai-studio') ||
-    pathname.startsWith('/open') ||
-    pathname.startsWith('/integrations') ||
-    pathname.startsWith('/settings')
-  );
+  return PROTECTED_SEGMENTS.has(pathname.split('/')[1] ?? '');
 }
 
 export const config = {

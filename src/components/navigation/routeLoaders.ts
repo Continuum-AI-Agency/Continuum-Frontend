@@ -14,7 +14,8 @@ const loaders: Record<string, () => Promise<RouteLoader>> = {
     ),
   '/competitor-spy': () =>
     import('@/lib/api/competitorSpy').then((m) => m.prefetchCompetitorSpyEntry),
-  '/forge': () => import('@/components/forge/queryKeys').then((m) => m.prefetchForgeEntry),
+  '/forge': () =>
+    import('@/components/forge/prefetchForgeEntry').then((m) => m.prefetchForgeEntry),
 };
 
 export async function runRouteLoader(

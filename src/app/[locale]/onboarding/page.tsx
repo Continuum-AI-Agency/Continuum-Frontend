@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { ConfirmInviteEmail } from '@/components/onboarding/ConfirmInviteEmail';
 import { OnboardingExperience } from '@/components/onboarding/v2/OnboardingExperience';
 import { ActiveBrandProvider } from '@/components/providers/ActiveBrandProvider';
 import { claimsIdentityOf } from '@/lib/auth/claims';
@@ -30,6 +31,12 @@ export default async function OnboardingPage({ searchParams }: OnboardingPagePro
 
   const { brand: brandIdParam } = (searchParams ? await searchParams : {}) as { brand?: string };
   const { activeBrandId, brandAccess, brandSummaries, permissions } = await getActiveBrandContext();
+  // Every brand this person has is one they were invited to and have not joined. Setting one up
+  // would create a second brand beside the one waiting for them.
+  const invitedTo = activeBrandId ? undefined : brandSummaries.find((brand) => brand.isPending);
+  if (invitedTo && user.email) {
+    return <ConfirmInviteEmail email={user.email} brandName={invitedTo.name} />;
+  }
   const { brandId, state } = await ensureOnboardingState(brandIdParam);
 
   if (isOnboardingComplete(state)) {

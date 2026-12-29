@@ -126,10 +126,12 @@ export async function requestImpersonationLink(
     const { message } = await readEdgeError(error, 'Unable to generate link.');
     return { ok: false, message };
   }
-  const link = z.object({ signInLink: z.string().url() }).safeParse(data);
-  return link.success
-    ? { ok: true, link: link.data.signInLink }
-    : { ok: false, message: 'Failed to generate link' };
+  const parsed = z.object({ tokenHash: z.string().min(1) }).safeParse(data);
+  if (!parsed.success) return { ok: false, message: 'Failed to generate link' };
+  // This app redeems the token itself (app/auth/impersonate/route.ts), on the host staff use.
+  const link = new URL('/auth/impersonate', window.location.origin);
+  link.searchParams.set('token_hash', parsed.data.tokenHash);
+  return { ok: true, link: link.href };
 }
 
 /** Monday-anchored week arithmetic on YYYY-MM-DD strings, as the edge function computes it. */

@@ -79,12 +79,13 @@ describe('listViewAsBrands', () => {
 describe('requestImpersonationLink', () => {
   it('asks for a link with only the target, no reason', async () => {
     const { client, bodies } = edge(() => ({
-      data: { signInLink: 'https://auth.example.test/link' },
+      data: { tokenHash: 'hash+1', signInLink: 'https://auth.example.test/link' },
       error: null,
     }));
     expect(await requestImpersonationLink(client, { targetUserId: 'u1' })).toEqual({
       ok: true,
-      link: 'https://auth.example.test/link',
+      // Opened on this app's own address: its server redeems the token, not the page.
+      link: `${window.location.origin}/auth/impersonate?token_hash=hash%2B1`,
     });
     expect(bodies[0]).toEqual({ name: 'impersonate-user', body: { target_id: 'u1' } });
   });

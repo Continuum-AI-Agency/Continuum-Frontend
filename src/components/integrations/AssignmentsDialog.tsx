@@ -29,7 +29,7 @@ import {
   getSelectableAssetsFlatList,
   mergeSelectableAssetsWithBrandSummary,
 } from '@/lib/integrations/selectableAssets';
-import type { BrandMember } from '@/lib/onboarding/state';
+import type { BrandMemberRow } from '@/lib/brands/members';
 import type { SelectableAsset } from '@/lib/schemas/integrations';
 
 export type AssignmentsDialogProps = {
@@ -40,7 +40,7 @@ export type AssignmentsDialogProps = {
   assignedIds: string[];
   // Optional: when not provided (e.g. onboarding flow), every row is treated as
   // owned by the caller and the "tagged by" UX is a no-op.
-  members?: BrandMember[];
+  members?: BrandMemberRow[];
   currentUserId?: string;
   onSaved?: () => Promise<void> | void;
   /** The platform the member came from; its accounts are listed first. */

@@ -1,5 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { restoreAccountLocale } from '@/i18n/server';
+import { claimsIdentityOf } from '@/lib/auth/claims';
+import { startOwnSession } from '@/lib/auth/ownSession.server';
 import { resolveAuthRedirectPath } from '@/lib/auth/redirect';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -30,16 +32,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'email' });
   if (!error) {
-    if (data?.user) await restoreAccountLocale(data.user.user_metadata);
+    await startOwnSession(data?.user);
     return NextResponse.redirect(new URL(next, origin));
   }
 
   // The link is single-use. A second open (in-app browser then the real one, a
   // double click) or an older email after a resend gets "One-time token not found".
   // If this browser already holds the session, the user is in: carry on.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await claimsIdentityOf(supabase);
   if (user) {
     await restoreAccountLocale(user.user_metadata);
     return NextResponse.redirect(new URL(next, origin));

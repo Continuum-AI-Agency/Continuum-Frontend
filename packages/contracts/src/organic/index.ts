@@ -22,6 +22,7 @@ export * from './draft-enrichment';
 export * from './draft-fanout';
 export * from './draft-media';
 export * from './drafts-trash';
+export * from './format-choice';
 export * from './headless-batch';
 export * from './insights';
 export * from './metricCatalog';

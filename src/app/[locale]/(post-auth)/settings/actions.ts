@@ -1,6 +1,7 @@
 'use server';
 
-import { revalidatePath, updateTag } from 'next/cache';
+import type { BrandInviteCreateResponse, BrandInviteRole } from '@continuum/contracts';
+import { refresh, revalidatePath, updateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getClaimsIdentity } from '@/lib/auth/claims';
 import { isValidTimezone } from '@/lib/automations/schedule';
@@ -8,17 +9,19 @@ import { AD_NAMING_SCHEMAS_TABLE } from '@/lib/brands/adNaming';
 import { isContentLanguage } from '@/lib/brands/contentLanguages';
 import { normalizeBrandDocumentStoragePath } from '@/lib/brands/document-download';
 import { tags } from '@/lib/cache/tags';
+import { callBrandInvite } from '@/lib/invites/brandInvite.server';
 import type { BrandRole } from '@/lib/onboarding/state';
-import { getPostHogClient } from '@/lib/posthog-server';
+import { captureServerEvent } from '@/lib/posthog-server';
 import { createBrandProfileRepository } from '@/lib/repositories/brandProfile';
 import { getFunctionsInvokeErrorMessage } from '@/lib/supabase/functions-errors';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export async function switchActiveBrandAction(brandId: string): Promise<void> {
-  if (!brandId) return;
   const repo = createBrandProfileRepository();
   await repo.switchActiveBrand(brandId);
-  revalidatePath('/', 'layout');
+  // The page for the new brand comes back in this same response. Nothing cached on the server
+  // depends on which brand one person has open, so nothing there is dropped.
+  refresh();
 }
 
 export async function renameBrandProfileAction(brandId: string, name: string): Promise<void> {
@@ -104,16 +107,14 @@ export async function createBrandProfileAction(name?: string): Promise<void> {
   const result = await repo.createBrand(name?.trim());
 
   if (user?.id) {
-    const posthog = getPostHogClient();
-    posthog.capture({
+    captureServerEvent({
       distinctId: user.id,
       event: 'brand_profile_created',
       properties: { brand_id: result.brandId, brand_name: name?.trim() ?? null },
     });
-    await posthog.shutdown();
   }
 
-  revalidatePath('/', 'layout');
+  refresh();
   redirect(`/onboarding?brand=${result.brandId}`);
 }
 
@@ -122,8 +123,8 @@ export async function removeMemberAction(
   memberId: string,
   email?: string,
 ): Promise<void> {
-  const repo = createBrandProfileRepository();
-  await repo.removeMember(brandId, { userId: memberId, email });
+  await callBrandInvite({ action: 'remove_member', brandId, userId: memberId, email });
+  refresh();
 }
 
 export async function changeMemberRoleAction(
@@ -133,26 +134,8 @@ export async function changeMemberRoleAction(
 ): Promise<void> {
   if (!brandId) throw new Error('brandId is required');
   if (!userId) throw new Error('userId is required');
-
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-
-  const { error } = await supabase.functions.invoke<{ ok: true } | { error: string }>(
-    'brand_invite',
-    {
-      body: { action: 'change_role', brandId, userId, role },
-      headers: session?.access_token
-        ? { Authorization: `Bearer ${session.access_token}` }
-        : undefined,
-    },
-  );
-
-  if (error) {
-    const message = await getFunctionsInvokeErrorMessage(error);
-    throw new Error(message ?? error.message ?? 'Unable to change role');
-  }
+  await callBrandInvite({ action: 'change_role', brandId, userId, role });
+  refresh();
 }
 
 // Master on/off for the Continuum Pulse email. brand_profiles UPDATE is gated by
@@ -211,107 +194,52 @@ export async function setPulseRecipientAction(
 ): Promise<void> {
   if (!brandId) throw new Error('brandId is required');
   if (!userId) throw new Error('userId is required');
-
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-
-  const { error } = await supabase.functions.invoke<{ ok: true } | { error: string }>(
-    'brand_invite',
-    {
-      body: { action: 'set_report_recipient', brandId, userId, receives },
-      headers: session?.access_token
-        ? { Authorization: `Bearer ${session.access_token}` }
-        : undefined,
-    },
-  );
-
-  if (error) {
-    const message = await getFunctionsInvokeErrorMessage(error);
-    throw new Error(message ?? error.message ?? 'Unable to update recipient');
-  }
+  await callBrandInvite({ action: 'set_report_recipient', brandId, userId, receives });
   revalidatePath('/settings', 'layout');
 }
 
-// `forceResend` blanks the Resend idempotency key on the edge side, so it must
-// only be set when a human explicitly asked to resend. It used to be hardcoded
-// true here, which made every double-click of Invite a second real email.
+/** Invites somebody, or sends their invite again. `forceResend` only marks it as a resend. */
 export async function createMagicLinkAction(
   brandId: string,
   email: string,
-  role: BrandRole,
+  role: BrandInviteRole,
   forceResend = false,
-): Promise<{
-  link: string;
-  inviteId: string | null;
-  emailSent: boolean;
-  warning?: string;
-  info?: string;
-  code?: string;
-  existingUser?: boolean;
-  resent?: boolean;
-}> {
-  if (!email.trim()) {
+): Promise<BrandInviteCreateResponse> {
+  const invited = email.trim();
+  if (!invited) {
     throw new Error('Email is required');
   }
 
-  const supabase = await createSupabaseServerClient();
-  // forward user JWT so edge function can authorize owner/admin
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-
-  const { data, error } = await supabase.functions.invoke<{
-    link: string;
-    inviteId: string | null;
-    emailSent: boolean;
-    warning?: string;
-    info?: string;
-    code?: string;
-    existingUser?: boolean;
-    resent?: boolean;
-  }>('brand_invite', {
-    body: {
-      action: 'create',
-      brandId,
-      email: email.trim(),
-      role,
-      forceResend,
-    },
-    headers: session?.access_token
-      ? { Authorization: `Bearer ${session.access_token}` }
-      : undefined,
+  const result = await callBrandInvite<BrandInviteCreateResponse | { alreadyMember: true }>({
+    action: 'create',
+    brandId,
+    email: invited,
+    role,
+    forceResend,
   });
-
-  if (error || !data?.link) {
-    const message = await getFunctionsInvokeErrorMessage(error);
-    throw new Error(message ?? error?.message ?? 'Unable to create invite');
+  if ('alreadyMember' in result) {
+    throw new Error('This person is already on the team.');
   }
 
-  const invitingUserId = session?.user?.id;
-  if (invitingUserId) {
-    const posthog = getPostHogClient();
-    posthog.capture({
-      distinctId: invitingUserId,
+  const user = await getClaimsIdentity();
+  if (user) {
+    captureServerEvent({
+      distinctId: user.id,
       event: 'team_member_invited',
       properties: {
         brand_id: brandId,
-        invited_email: email.trim(),
+        invited_email: invited,
         role,
-        email_sent: data.emailSent,
-        existing_user: data.existingUser ?? false,
+        email_sent: result.emailSent,
+        existing_user: result.existingUser ?? false,
       },
     });
-    await posthog.shutdown();
   }
-
-  return data;
+  return result;
 }
 
 export async function revokeInviteAction(brandId: string, inviteId: string): Promise<void> {
-  const repo = createBrandProfileRepository();
-  await repo.revokeInvite(brandId, inviteId);
+  await callBrandInvite({ action: 'revoke_invite', brandId, inviteId });
 }
 
 export async function deleteBrandProfileAction(
@@ -324,18 +252,15 @@ export async function deleteBrandProfileAction(
   const repo = createBrandProfileRepository();
   const nextBrandId = await repo.deleteBrand(brandId);
 
-  // Invalidate the layout-level brand list so the soft-deleted brand drops from
-  // the switcher/settings on the server render, not just via client refresh.
-  revalidatePath('/', 'layout');
+  // The switcher and settings re-render without the deleted brand.
+  refresh();
 
   if (user?.id) {
-    const posthog = getPostHogClient();
-    posthog.capture({
+    captureServerEvent({
       distinctId: user.id,
       event: 'brand_profile_deleted',
       properties: { brand_id: brandId },
     });
-    await posthog.shutdown();
   }
 
   return { nextBrandId };

@@ -1,7 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
 import {
@@ -40,16 +38,10 @@ import {
 } from '@/components/ui/table';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { formatMemberEmail } from '@/lib/brands/memberDisplay';
+import type { BrandMemberRow } from '@/lib/brands/members';
 import type { BrandRole } from '@/lib/onboarding/state';
 import { trackSettingsChange } from '@/lib/settings/telemetry';
 import { cn } from '@/lib/utils';
-
-export type BrandMemberRow = {
-  id: string;
-  email: string | null;
-  role: string;
-  isRecentlyAccepted?: boolean;
-};
 
 type BrandMembersSectionProps = {
   brandId: string;
@@ -72,7 +64,6 @@ export function BrandMembersSection({ brandId, members, canEdit }: BrandMembersS
       ? roleLabels[role as keyof typeof roleLabels]
       : tUi('roleUnknown');
 
-  const router = useRouter();
   const { show } = useToast();
   const [isPending, startTransition] = useTransition();
   const ownerEmails = members.filter((m) => m.role === 'owner').map((m) => m.email);
@@ -90,7 +81,6 @@ export function BrandMembersSection({ brandId, members, canEdit }: BrandMembersS
           }),
           variant: 'success',
         });
-        router.refresh();
       } catch (error) {
         show({
           title: tUi('m_b6be99839f'),
@@ -111,7 +101,6 @@ export function BrandMembersSection({ brandId, members, canEdit }: BrandMembersS
           description: tUi('m_840f3c6851', { v0: String(formatMemberEmail(email)) }),
           variant: 'success',
         });
-        router.refresh();
       } catch (error) {
         show({
           title: tUi('m_57af949595'),

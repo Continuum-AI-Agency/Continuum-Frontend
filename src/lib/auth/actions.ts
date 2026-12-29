@@ -1,14 +1,15 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { getCookieLocale, restoreAccountLocale } from '@/i18n/server';
+import { getCookieLocale } from '@/i18n/server';
 import { log } from '@/lib/observability/logger';
+import { captureServerEvent } from '@/lib/posthog-server';
 import { resolveHeadersOrigin } from '@/lib/server/origin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { IMPERSONATION_COOKIE, isImpersonationMarked } from './impersonation';
+import { startOwnSession } from './ownSession.server';
 import { buildAuthCallbackUrl, resolveAuthRedirectPath } from './redirect';
 import type { EmailCodeInput, MagicLinkInput, PasswordSignInInput } from './schemas';
 import { emailCodeSchema, magicLinkSchema, passwordSignInSchema } from './schemas';
@@ -128,7 +129,6 @@ async function endSessions(scope: 'local' | 'global'): Promise<ActionResult> {
     }
 
     cookieStore.delete(IMPERSONATION_COOKIE);
-    revalidatePath('/', 'layout');
     redirect('/login');
   } catch (error) {
     if ((error as Error).message?.includes('NEXT_REDIRECT')) {
@@ -185,9 +185,18 @@ export async function signInWithGoogleAction(
   }
 }
 
+// Sent from here because the action answers with a redirect, so no code in the form runs after it.
+function trackSignIn(user: { id: string } | null | undefined, method: string): void {
+  if (!user) return;
+  captureServerEvent({ distinctId: user.id, event: 'user_logged_in', properties: { method } });
+}
+
+// Both sign-ins answer with the redirect itself, so the destination renders in the same round trip.
+// The cookie they set already clears this browser's cached pages. revalidatePath('/', 'layout')
+// would also empty the server's cache for everybody, on every sign-in.
 export async function signInWithPasswordAction(
   input: PasswordSignInInput,
-): Promise<ActionResult<{ redirectPath: string }>> {
+): Promise<ActionResult> {
   const validation = passwordSignInSchema.safeParse(input);
 
   if (!validation.success) {
@@ -215,28 +224,16 @@ export async function signInWithPasswordAction(
       };
     }
 
-    if (data?.user) await restoreAccountLocale(data.user.user_metadata);
-    // A password or e-mail-code sign-in is never an impersonation: a marker left by an
-    // impersonated session that ended without Sign out would otherwise label this user's own
-    // session as someone else's (src/lib/auth/impersonation.ts).
-    (await cookies()).delete(IMPERSONATION_COOKIE);
-    revalidatePath('/', 'layout');
-
-    return {
-      success: true,
-      data: {
-        redirectPath: resolveAuthRedirectPath({
-          requestedRedirect: validation.data.redirectTo,
-          siteUrl,
-        }),
-      },
-    };
+    await startOwnSession(data?.user);
+    trackSignIn(data?.user, 'password');
   } catch (error) {
     return {
       success: false,
       error: await getSafeErrorMessage(error as Error),
     };
   }
+
+  redirect(resolveAuthRedirectPath({ requestedRedirect: validation.data.redirectTo, siteUrl }));
 }
 
 export async function sendMagicLinkAction(input: MagicLinkInput): Promise<ActionResult> {
@@ -277,7 +274,7 @@ export async function sendMagicLinkAction(input: MagicLinkInput): Promise<Action
 
 export async function verifyEmailCodeAction(
   input: EmailCodeInput,
-): Promise<ActionResult<{ redirectPath: string }>> {
+): Promise<ActionResult> {
   const validation = emailCodeSchema.safeParse(input);
 
   if (!validation.success) {
@@ -306,26 +303,14 @@ export async function verifyEmailCodeAction(
       };
     }
 
-    if (data?.user) await restoreAccountLocale(data.user.user_metadata);
-    // A password or e-mail-code sign-in is never an impersonation: a marker left by an
-    // impersonated session that ended without Sign out would otherwise label this user's own
-    // session as someone else's (src/lib/auth/impersonation.ts).
-    (await cookies()).delete(IMPERSONATION_COOKIE);
-    revalidatePath('/', 'layout');
-
-    return {
-      success: true,
-      data: {
-        redirectPath: resolveAuthRedirectPath({
-          requestedRedirect: validation.data.redirectTo,
-          siteUrl,
-        }),
-      },
-    };
+    await startOwnSession(data?.user);
+    trackSignIn(data?.user, 'email_code');
   } catch (error) {
     return {
       success: false,
       error: await getSafeErrorMessage(error as Error),
     };
   }
+
+  redirect(resolveAuthRedirectPath({ requestedRedirect: validation.data.redirectTo, siteUrl }));
 }
