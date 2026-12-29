@@ -1,4 +1,6 @@
 {
+  "templateAccess": "{access, select, owner {Propietario · Gestiona miembros, versiones y ramas protegidas} admin {Administrador · Gestiona miembros y versiones} editor {Editor · Edita, revisa y fusiona} commenter {Comentarista · Consulta y comenta} other {Lector · Solo lectura}}",
+  "workspaceMembers": "Miembros e invitaciones",
   "1_other_variant_da69703f": "1 variante más",
   "a_client_channel_gets_a_post_only_a_bfea5f73": "Un canal de cliente solo recibe la publicación después de que el renderizado apruebe su comprobación.",
   "a_draft_is_already_running_0e3244ee": "Ya hay un borrador en curso",

@@ -2389,6 +2389,7 @@
     "take_the_update_from_the_template_t_6f0b48fd": "Take the update from the template this was forked from",
     "take_the_update_now_56de87fa": "Take the update now",
     "take_updates_b9985973": "Take updates",
+    "templateAccess": "{access, select, owner {Owner · Manage members, releases and protected branches} admin {Admin · Manage members and releases} editor {Editor · Edit, review and merge} commenter {Commenter · View and comment} other {Viewer · Read only}}",
     "templateCanvasRole": "template canvas",
     "templateFontsFound": "All {count, number} found",
     "templateFontsMissing": "{count, number} of {total, number} missing: {fonts}",
