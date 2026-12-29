@@ -2,9 +2,10 @@
 
 // Each Live tab's index (owner pick A, 2026-12-28) over real canvases drawn from invented data, for
 // the mockup comparison (a1 Canales pagos, a3 Ahora, a4 Ejecutar, a5 a project tab, p1 the phone).
-// The bars are the real ones (AppTopBar, LiveTabs portalled into its slot, LiveHeader); under them
-// the real canvas (LiveCanvasView, which publishes what it lays out as the tab's index) or the real
-// Ejecutar (ExecuteView), reading a React Query cache seeded with fixtures (no query fetches).
+// The bar is the real one, wired as LiveShell wires it: AppTopBar, with LiveTabs and the open
+// panel's tools (LiveHeader) portalled into its slot as one row. Under it, the real canvas
+// (LiveCanvasView, which publishes what it lays out as the tab's index) or the real Ejecutar
+// (ExecuteView), reading a React Query cache seeded with fixtures (no query fetches).
 //
 // Stand-ins, outside the compared region: the rail's icons and the chat column.
 //
@@ -233,16 +234,21 @@ function Harness() {
                     onRemake={() => undefined}
                     onOpenExecute={() => setTab('execute')}
                     inExecute={tab === 'execute'}
+                    executeAudience="agency"
                     canvases={canvases}
-                  />
-                  <LiveHeader
-                    brandId={TOPBAR_BRAND_ID}
-                    userId={TOPBAR_USER_ID}
-                    initialNow={nowResponse(null, [])}
-                    onOpenCanvas={openCanvas}
-                    chatOpen={false}
-                    onChatOpenChange={() => undefined}
-                    {...(tab === 'execute' ? { tab: 'execute' as const } : {})}
+                    // As LiveShell does: the open panel's tools ride in the tabs' row (one bar).
+                    tools={
+                      <LiveHeader
+                        brandId={TOPBAR_BRAND_ID}
+                        userId={TOPBAR_USER_ID}
+                        initialNow={nowResponse(null, [])}
+                        onOpenCanvas={openCanvas}
+                        chatOpen={false}
+                        onChatOpenChange={() => undefined}
+                        executeAudience="agency"
+                        {...(tab === 'execute' ? { tab: 'execute' as const } : {})}
+                      />
+                    }
                   />
                   <div className="flex min-h-0 flex-1" data-testid="harness-body">
                     <div
