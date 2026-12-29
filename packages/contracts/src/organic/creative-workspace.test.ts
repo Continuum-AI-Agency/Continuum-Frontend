@@ -9,7 +9,10 @@ import {
   creativeNodeDataIssues,
   creativePlacementSchema,
   creativeProposalSchema,
+  creativeProposalViewSchema,
   creativeReviewSchema,
+  creativeSketchesSchema,
+  creativeWorkspaceResponseSchema,
   fitCreativeVideoSettings,
   noteContentFromText,
   readNoteContent,
@@ -233,5 +236,66 @@ describe('note content', () => {
     expect(readNoteContent({ content: '', text: 'old <x>' })).toBe('old &lt;x&gt;');
     expect(readNoteContent({ content: 5 })).toBe('');
     expect(readNoteContent(undefined)).toBe('');
+  });
+});
+
+describe('proposal sketches', () => {
+  const proposal = {
+    id: DRAFT,
+    roomId: DRAFT,
+    sessionId: 'session',
+    status: 'proposed',
+    revision: 1,
+    baseRevision: 0,
+    input: input([slot]),
+    quote: null,
+    refToId: { frame: 'creative_1_0' },
+    receipts: [],
+  };
+  const sketch = {
+    ref: 'frame',
+    url: 'https://storage.example/sketch.webp?token=t',
+    width: 864,
+    height: 1080,
+    provisional: true,
+    photo: 'library',
+    layers: [
+      { name: 'Foto', final: false },
+      { name: 'Gancho', final: true },
+    ],
+  };
+  const previews = {
+    status: 'ready',
+    items: [sketch],
+    skipped: 1,
+    expiresAt: '2027-01-04T13:00:00Z',
+  };
+
+  it('shows sketches on the route view and never on a stored proposal', () => {
+    expect(creativeProposalViewSchema.parse({ ...proposal, previews }).previews).toEqual(previews);
+    expect(creativeProposalSchema.safeParse({ ...proposal, previews }).success).toBe(false);
+    expect(
+      creativeWorkspaceResponseSchema.parse({ roomId: DRAFT, proposal: { ...proposal, previews } })
+        .proposal?.previews?.items[0]?.provisional,
+    ).toBe(true);
+    expect(creativeWorkspaceResponseSchema.parse({ roomId: DRAFT, proposal }).proposal).toEqual(
+      proposal,
+    );
+  });
+
+  it('refuses unknown fields, photo sources and more sketches than the cap', () => {
+    expect(creativeSketchesSchema.safeParse({ status: 'pending', items: [] }).success).toBe(true);
+    expect(
+      creativeSketchesSchema.safeParse({ ...previews, items: [{ ...sketch, bucket: 'b' }] })
+        .success,
+    ).toBe(false);
+    expect(
+      creativeSketchesSchema.safeParse({ ...previews, items: [{ ...sketch, photo: 'generated' }] })
+        .success,
+    ).toBe(false);
+    expect(
+      creativeSketchesSchema.safeParse({ ...previews, items: Array(9).fill(sketch) }).success,
+    ).toBe(false);
+    expect(creativeSketchesSchema.safeParse({ status: 'drawing', items: [] }).success).toBe(false);
   });
 });
