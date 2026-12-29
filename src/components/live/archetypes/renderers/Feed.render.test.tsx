@@ -101,3 +101,28 @@ describe('FeedView pictures', () => {
     expect(container.querySelector('[data-feed-picture] [data-no-thumbnail]')).not.toBeNull();
   });
 });
+
+// The "N more" line under a feed sat past the bottom of a card its rows overfilled, cut in half by
+// the cell's edge (cq 2026-W53). The feed now takes the card's height: its rows scroll inside, and
+// the line stays under them, whole.
+describe('FeedView in a card it overfills', () => {
+  const LONG: FeedData = { ...POSTS, more: 6 };
+
+  it('takes the card height, lets its rows scroll and keeps the "more" line under them', () => {
+    const { container } = draw(LONG);
+    const root = container.querySelector('[data-archetype="feed"]');
+    expect(root?.className).toContain('h-full');
+    const list = container.querySelector('ol');
+    expect(list?.className).toContain('min-h-0');
+    expect(list?.className).toContain('overflow-y-auto');
+    const more = container.querySelector('[data-more]');
+    expect(more?.getAttribute('data-more')).toBe('6');
+    expect(more?.className).toContain('shrink-0');
+    expect(list?.nextElementSibling).toBe(more);
+  });
+
+  it('a list that does not scroll is no extra tab stop', () => {
+    const { container } = draw(LONG);
+    expect(container.querySelector('ol')?.hasAttribute('tabindex')).toBe(false);
+  });
+});
