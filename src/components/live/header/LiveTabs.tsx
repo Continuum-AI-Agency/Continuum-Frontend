@@ -14,6 +14,9 @@
 //     template, archive) are its tab's menu: a right-click, or the keyboard's menu key.
 //   - "Ejecutar" (its mockup, 2026-12-15) follows the starters: not a panel but the place where
 //     what was decided gets done, with the count of its open items once the page is idle.
+//   - Every tab has an index (owner pick A, 2026-12-28; ../index): pressing a tab opens it and
+//     drops the list of its parts under it; pressing the open tab again closes the list. On a
+//     phone the picker opens a sheet with the tabs on top and the open tab's parts below.
 //
 // The row lives in the app header: it is portalled into the slot the header leaves for a page's own
 // controls, as the Performance+ bar is, followed by the open panel's tools (LiveHeader), so Live has
@@ -34,7 +37,6 @@ import {
 import { createPortal } from 'react-dom';
 import {
   Archive,
-  Check,
   ChevronDown,
   CirclePlay,
   Copy,
@@ -67,6 +69,8 @@ import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
 import { useNavCopy } from '../canvases/navCopy';
 import { useExecuteTabCount } from '../execute/count';
 import type { Audience } from '../execute/model';
+import { createTabIndexHandle, TabIndexMenu, tabIndexTriggerId } from '../index/TabIndexMenu';
+import { type SheetAction, TabIndexSheet } from '../index/TabIndexSheet';
 import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { useLiveContext } from '../shell/LiveContext';
 import { USECASE_ICON } from '../usecases/UseCasePicker';
@@ -195,15 +199,21 @@ const STARTER_ICON: Record<StarterKind, ReactNode> = {
   creative: <Images aria-hidden="true" />,
 };
 
+/** The open tab's chevron: it opens the tab's index, and turns over while the index is open. */
+const TAB_CHEVRON = 'size-[13px]! -mr-[3px] -ml-[2px] opacity-75 transition-transform';
+
 function TabLabel({
   tab,
   frozenLabel,
   measure = false,
+  chevron = false,
 }: {
   tab: Tab;
   frozenLabel: string;
   /** The invisible copy that is only measured: no name, no test id. */
   measure?: boolean;
+  /** The open tab wears the chevron of its index. */
+  chevron?: boolean;
 }) {
   return (
     <>
@@ -225,6 +235,7 @@ function TabLabel({
             : { 'aria-label': frozenLabel, role: 'img', 'data-testid': 'live-tab-frozen' })}
         />
       ) : null}
+      {chevron ? <ChevronDown aria-hidden="true" className={TAB_CHEVRON} /> : null}
     </>
   );
 }
@@ -360,6 +371,9 @@ export function LiveTabs({
   const [templating, setTemplating] = useState<LiveCanvas | null>(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  // The tabs' one index menu (every desktop tab is its trigger), and the phone's picker sheet.
+  const [indexHandle] = useState(createTabIndexHandle);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const idle = useAfterIdle();
   const executeCount = useExecuteTabCount(
     brandId,
@@ -468,22 +482,60 @@ export function LiveTabs({
     [onOpenCanvas, onOpenExecute],
   );
   const tabKey = (tab: Tab) => (tab.kind === 'execute' ? 'execute' : (tab.id ?? 'now'));
+  const activeTab = activeIndex >= 0 ? tabs[activeIndex] : null;
+  const activeKey = activeTab ? tabKey(activeTab) : null;
+
+  // The index follows the tab a press opened. A tab opened some other way (the chat, Archivo)
+  // closes it; one opened from "N más" opens it once its tab is in the row.
+  const pressedKey = useRef<string | null>(null);
+  const indexAfterMore = useRef<string | null>(null);
+  const shownKey = useRef(activeKey);
+  useEffect(() => {
+    if (shownKey.current === activeKey) return;
+    shownKey.current = activeKey;
+    const pressed = pressedKey.current === activeKey;
+    pressedKey.current = null;
+    if (!pressed && indexAfterMore.current !== activeKey && indexHandle.isOpen) indexHandle.close();
+  }, [activeKey, indexHandle]);
+  useEffect(() => {
+    const key = indexAfterMore.current;
+    if (!key || phone || key !== activeKey || !visible.includes(activeIndex)) return;
+    indexAfterMore.current = null;
+    // After the "N más" menu has closed and handed its focus back.
+    const timer = window.setTimeout(() => {
+      const id = tabIndexTriggerId(key);
+      if (document.getElementById(id)) indexHandle.open(id);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [activeKey, activeIndex, visible, phone, indexHandle]);
 
   const tabButton = (tab: Tab, index: number) => {
     const active = index === activeIndex;
+    const key = tabKey(tab);
+    // A tab opens its panel and, on the same press, its index (the menu's own trigger behaviour:
+    // the open tab pressed again closes it). The panel on screen is never opened again.
     const button = (
-      <button
-        key={tabKey(tab)}
-        type="button"
+      <TopbarMenuTrigger
+        key={key}
+        handle={indexHandle}
+        payload={key}
+        id={tabIndexTriggerId(key)}
         role="tab"
         aria-selected={active}
-        onClick={() => openTab(tab)}
+        onClick={() => {
+          if (active) return;
+          pressedKey.current = key;
+          openTab(tab);
+        }}
         {...prefetchOf(tab, active)}
         className={topbarTab(
           active,
-          tab.kind === 'execute' && active
-            ? '[&>svg:first-child]:text-[var(--live-chrome-accent)]'
-            : undefined,
+          cn(
+            'data-[popup-open]:[&>svg:last-child]:rotate-180',
+            tab.kind === 'execute' && active
+              ? '[&>svg:first-child]:text-[var(--live-chrome-accent)]'
+              : undefined,
+          ),
         )}
         data-testid={
           tab.kind === 'execute' ? 'live-tab-execute' : tab.id ? 'live-tab' : 'live-tab-now'
@@ -491,13 +543,19 @@ export function LiveTabs({
         data-canvas-id={tab.id ?? undefined}
         data-active={active ? 'true' : undefined}
       >
-        <TabLabel tab={tab} frozenLabel={frozenLabel} />
-      </button>
+        <TabLabel tab={tab} frozenLabel={frozenLabel} chevron={active} />
+      </TopbarMenuTrigger>
     );
     if (!tab.canvas) return button;
     const canvas = tab.canvas;
     return (
-      <TopbarContextMenu key={tab.id}>
+      <TopbarContextMenu
+        key={tab.id}
+        // A tab's own menu (Renombrar, Compartir, Archivar) replaces its index.
+        onOpenChange={(open) => {
+          if (open) indexHandle.close();
+        }}
+      >
         <TopbarContextMenuTrigger render={button} />
         <SavedTabMenu
           canvas={canvas}
@@ -552,13 +610,68 @@ export function LiveTabs({
     </>
   );
 
-  // A phone has room for one tab: the open one, which lists every tab and the "+" entries.
-  const activeTab = activeIndex >= 0 ? tabs[activeIndex] : null;
+  // A phone has room for one tab: the open one, which opens a sheet with every tab, the open
+  // tab's parts and the "+" entries.
+  const sheetActions: SheetAction[] = [
+    {
+      key: 'new',
+      icon: <Plus aria-hidden="true" />,
+      label: t('live_topbar_new_panel'),
+      onSelect: () => setCreating(true),
+      testId: 'live-new-panel',
+    },
+    ...(onShowSessions
+      ? [
+          {
+            key: 'sessions',
+            icon: <History aria-hidden="true" />,
+            label: t('live_topbar_sessions'),
+            onSelect: onShowSessions,
+            testId: 'live-menu-sessions',
+          },
+        ]
+      : []),
+    {
+      key: 'archive',
+      icon: <Archive aria-hidden="true" />,
+      label: nav.archive,
+      onSelect: () => setArchiveOpen(true),
+      testId: 'live-canvas-archive-open',
+    },
+    {
+      key: 'library',
+      icon: <Library aria-hidden="true" />,
+      label: t('live_topbar_library'),
+      onSelect: () => router.push('/dashboard/modules'),
+      testId: 'live-all-modules-link',
+    },
+    ...(onRemake
+      ? [
+          {
+            key: 'remake',
+            icon: <Link2 aria-hidden="true" />,
+            label: t('live_topbar_remake'),
+            onSelect: onRemake,
+            testId: 'live-menu-remake',
+          },
+        ]
+      : []),
+  ];
   const phonePicker = (
-    <TopbarMenu>
-      <TopbarMenuTrigger
+    <>
+      <button
+        type="button"
         aria-label={t('live_topbar_tabs')}
-        className={topbarTab(true, 'max-w-[170px] data-[popup-open]:opacity-90')}
+        aria-haspopup="dialog"
+        aria-expanded={sheetOpen}
+        className={topbarTab(
+          true,
+          cn(
+            'max-w-[210px] [&>svg:last-child]:transition-transform',
+            sheetOpen && '[&>svg:last-child]:rotate-180',
+          ),
+        )}
+        onClick={() => setSheetOpen(true)}
         data-testid="live-tabs-picker"
       >
         {activeTab ? (
@@ -570,31 +683,26 @@ export function LiveTabs({
           </>
         )}
         <ChevronDown aria-hidden="true" />
-      </TopbarMenuTrigger>
-      <TopbarMenuContent align="start" className="w-[280px]" data-testid="live-tabs-picker-menu">
-        {tabs.map((tab, index) => (
-          <TopbarMenuItem
-            key={tabKey(tab)}
-            icon={tab.icon}
-            onClick={() => openTab(tab)}
-            {...prefetchOf(tab, index === activeIndex)}
-            aria-current={index === activeIndex ? 'page' : undefined}
-            trail={
-              index === activeIndex ? (
-                <Check aria-hidden="true" />
-              ) : tab.locked ? (
-                <Lock aria-label={frozenLabel} role="img" />
-              ) : undefined
-            }
-            data-testid="live-tabs-picker-item"
-          >
-            {tab.label}
-          </TopbarMenuItem>
-        ))}
-        <TopbarMenuSeparator />
-        {plusItems}
-      </TopbarMenuContent>
-    </TopbarMenu>
+      </button>
+      <TabIndexSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        brandId={brandId}
+        tabs={tabs.map((tab) => ({
+          key: tabKey(tab),
+          label: tab.label,
+          icon: tab.icon,
+          count: tab.count ?? null,
+          locked: tab.locked ? <Lock aria-label={frozenLabel} role="img" /> : undefined,
+        }))}
+        activeKey={activeKey}
+        onOpenTab={(key) => {
+          const tab = tabs.find((candidate) => tabKey(candidate) === key);
+          if (tab) openTab(tab);
+        }}
+        actions={sheetActions}
+      />
+    </>
   );
 
   const plusMenu = (
@@ -623,7 +731,7 @@ export function LiveTabs({
       >
         {tabs.map((tab, index) => (
           <span key={tabKey(tab)} data-measure-tab className={topbarTab(index === activeIndex)}>
-            <TabLabel tab={tab} frozenLabel={frozenLabel} measure />
+            <TabLabel tab={tab} frozenLabel={frozenLabel} measure chevron={index === activeIndex} />
           </span>
         ))}
         <span data-measure-more className={topbarTab(false)}>
@@ -674,7 +782,11 @@ export function LiveTabs({
                       <TopbarMenuItem
                         key={tabKey(tab)}
                         icon={tab.icon}
-                        onClick={() => openTab(tab)}
+                        onClick={() => {
+                          // It moves into the row and opens its index there.
+                          indexAfterMore.current = tabKey(tab);
+                          openTab(tab);
+                        }}
                         {...prefetchOf(tab, index === activeIndex)}
                         trail={
                           tab.locked ? <Lock aria-label={frozenLabel} role="img" /> : undefined
@@ -688,6 +800,14 @@ export function LiveTabs({
               </TopbarMenu>
             ) : null}
             <span className="ml-[2px] flex h-full shrink-0 items-center">{plusMenu}</span>
+            <TabIndexMenu
+              handle={indexHandle}
+              brandId={brandId}
+              tabOf={(key) => {
+                const tab = tabs.find((candidate) => tabKey(candidate) === key);
+                return tab ? { key, label: tab.label, icon: tab.icon } : null;
+              }}
+            />
           </>
         )}
       </div>

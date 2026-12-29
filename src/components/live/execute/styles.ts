@@ -40,15 +40,6 @@ export const EX_KPI =
 export const EX_KPI_LABEL = 'block text-[10.5px] text-[var(--live-chrome-ink-muted)]';
 export const EX_KPI_VALUE = 'text-[15px] font-bold tabular-nums';
 export const EX_KPI_NOTE = 'mt-px block text-[10px] text-[var(--live-chrome-ink-faint)]';
-export const EX_JUMP =
-  'flex flex-wrap gap-[6px] @max-[600px]/execute:-mx-[12px] @max-[600px]/execute:flex-nowrap @max-[600px]/execute:overflow-x-auto @max-[600px]/execute:px-[12px] @max-[600px]/execute:[scrollbar-width:none]';
-export const EX_JUMP_LINK = cn(
-  'inline-flex h-[26px] shrink-0 items-center gap-[6px] whitespace-nowrap rounded-[7px] border border-[var(--live-chrome-line)] bg-[var(--live-chrome-app)] px-[9px] font-medium text-[var(--live-chrome-ink)] no-underline [&_svg]:size-[14px] [&_svg]:stroke-[1.75] [&_svg]:text-[var(--live-chrome-ink-muted)] max-sm:h-[44px] pointer-coarse:h-[44px]',
-  FOCUS,
-);
-export const EX_JUMP_COUNT = 'text-[10.5px] tabular-nums text-[var(--live-chrome-ink-muted)]';
-export const EX_JUMP_COUNT_HOT =
-  'text-[10.5px] tabular-nums font-semibold text-[var(--live-chrome-bad)]';
 
 // ── Client banner ────────────────────────────────────────────────────────────────────────────
 export const EX_BANNER =

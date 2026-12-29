@@ -45,8 +45,9 @@ import {
 import { liveCatalogWindows } from '@/lib/live/catalogIndex';
 import { cn } from '@/lib/utils';
 import { LiveSky, LiveSkyHost, useLiveSky } from '../backdrop/LiveSky';
+import { ArrivalMark } from '../index/ArrivalMark';
+import { ArrivalGlow } from '../motion/ArrivalGlow';
 import { type LiveEntrance, useCanvasMotion, useCellEntrance } from '../motion/canvasMotion';
-import { LIVE_EASE, LIVE_GLOW } from '../motion/tokens';
 import { LIVE_SKY_HALO, LIVE_SKY_TEXT_HALO } from '../shell/frame';
 import '../tokens.generated.css';
 import {
@@ -142,22 +143,14 @@ type LiveGridProps = {
 
 type Motion = ReturnType<typeof useCanvasMotion>;
 
-/** A brief violet glow around a module that just arrived as the latest answer. */
-function ArrivalGlow() {
-  return (
-    <motion.span
-      aria-hidden="true"
-      className="pointer-events-none absolute -inset-2 rounded-[calc(var(--live-radius-lg)+6px)] shadow-[0_0_0_1.5px_var(--live-primary),0_0_28px_4px_color-mix(in_oklab,var(--live-primary)_30%,transparent)]"
-      data-testid="live-cell-glow"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: [0, 1, 1, 0] }}
-      transition={{
-        duration: LIVE_GLOW.hold * 2 + LIVE_GLOW.fade,
-        times: [0, 0.2, 0.45, 1],
-        ease: LIVE_EASE.glide,
-      }}
-    />
-  );
+/** A section's title as the canvas draws it (a tab's index names its groups with the same). */
+export function liveSectionTitle(
+  t: ReturnType<typeof useTranslations<'dashboard'>>,
+  section: Pick<LiveStreamSection, 'kind' | 'family'>,
+): string {
+  if (section.kind === 'kpis') return t('live_section_kpis');
+  if (section.kind === 'lead') return t('live_section_lead');
+  return t(`live_section_${section.family ?? 'other'}`);
 }
 
 /** A module's cell: it plays its entrance once when it mounts (../motion useCellEntrance). */
@@ -186,12 +179,7 @@ function Section({
   latest: (module: LiveModule) => boolean;
 }) {
   const t = useTranslations('dashboard');
-  const title =
-    section.kind === 'kpis'
-      ? t('live_section_kpis')
-      : section.kind === 'lead'
-        ? t('live_section_lead')
-        : t(`live_section_${section.family ?? 'other'}`);
+  const title = liveSectionTitle(t, section);
   const named = section.kind === 'family';
   // A module's own height when cells stack: what the solver says it needs; by its size otherwise.
   const tallCell = (placement: LivePlacement) => {
@@ -284,6 +272,7 @@ function Section({
                 transition={{ layout: motionOf.glideTransition }}
               >
                 {entrance.glow ? <ArrivalGlow /> : null}
+                <ArrivalMark target={`module:${placement.id}`} />
                 {renderModule(module, { headline: false })}
               </Cell>
             );
@@ -348,22 +337,27 @@ export function LiveGrid({
       {sky ? <LiveSky root={root} /> : null}
       {opening ? (
         <div
-          className={cn('min-w-0', LIVE_SKY_HALO)}
+          className={cn('relative min-w-0', LIVE_SKY_HALO)}
           data-live-sky-avoid=""
           data-testid="live-zone-opening"
         >
+          <ArrivalMark target="opening" />
           {opening}
           {lede ? <div className="mt-4 min-w-0 px-3.5">{lede}</div> : null}
         </div>
       ) : headline ? (
         <section aria-label={t('live_title')} data-testid="live-zone-headline">
           <Cell
-            className={cn('min-w-0 [container-type:inline-size] [container-name:piece]', LIVE_SKY_HALO)}
+            className={cn(
+              'relative min-w-0 [container-type:inline-size] [container-name:piece]',
+              LIVE_SKY_HALO,
+            )}
             data-module-id={headline.id}
             data-section="headline"
             data-testid="live-cell"
             entrance={motionOf.entranceOf(headline.id, 0, false)}
           >
+            <ArrivalMark target={`module:${headline.id}`} />
             {renderModule(headline, { headline: true })}
           </Cell>
           {lede ? (

@@ -283,6 +283,8 @@ export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
             scroll={scroll}
             modules={modules}
             order={canvas.moduleIds}
+            // The tab bar's index lists what this canvas drew: Ahora, or the saved panel on screen.
+            index={{ brandId: context.brandId, tab: canvas.kind === 'now' ? 'now' : canvas.id }}
           />
         </RenderersReady>
       </Suspense>

@@ -11,6 +11,9 @@
 // preguntas" with the personal modules, each in its own canvas order. The section is drawn only
 // when the reader has personal modules, and a personal module landing never moves the base: the
 // base is solved from its own modules alone.
+//
+// With `index`, each layer publishes what it laid out (its stream, modules and the section titles
+// it drew) as the tab's index (../index): the tab bar lists the parts from it, with no read.
 
 import { type LiveModule, type LiveTabHeadline, liveModuleLayerOf } from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
@@ -20,7 +23,10 @@ import { comparePairing, useComparePairing } from '@/components/live/share/pairi
 import { cn } from '@/lib/utils';
 import { FormsProvider } from '../forms/FormsProvider';
 import { contentSizeOf } from '../forms/size';
-import { LiveGrid } from '../layout/LiveGrid';
+import { openingLabel } from '../index/copy';
+import type { CanvasLayerIndex } from '../index/model';
+import { publishTabIndex, tabIndexKey } from '../index/store';
+import { LiveGrid, liveSectionTitle } from '../layout/LiveGrid';
 import { solveLiveStream, streamCount, streamOrder } from '../layout/solver';
 import { LIVE_TYPE } from '../layout/typeScale';
 import { OriginTally } from '../library/OriginTag';
@@ -61,7 +67,12 @@ type LiveCanvasViewProps = {
   layered?: boolean;
   /** A base tab's conclusion (4B): the page opens with it instead of a headline module. */
   opening?: LiveTabHeadline | null;
+  /** Publishes what the canvas draws as this tab's index (`now` or a saved panel's id). */
+  index?: { brandId: string; tab: string };
 };
+
+/** Which part of a tab's index a layer is, and the layer's own title. */
+type LayerIndex = { brandId: string; tab: string; part: 'base' | 'personal'; label?: string };
 
 type Layers = {
   base: LiveModule[];
@@ -97,6 +108,7 @@ export function LiveCanvasView({
   lede = false,
   layered = false,
   opening = null,
+  index,
 }: LiveCanvasViewProps) {
   const t = useTranslations('dashboard');
   const layers = useMemo(
@@ -134,6 +146,11 @@ export function LiveCanvasView({
           <CanvasLayer
             modules={unfolded || !folding ? layers.personal : folding.visible}
             order={layers.personalOrder}
+            index={
+              index
+                ? { ...index, part: 'personal', label: t('live_now_layer_personal') }
+                : undefined
+            }
           />
         ) : null}
         {waiting ? <WaitingPartFrames parts={waiting.stands} /> : null}
@@ -150,6 +167,7 @@ export function LiveCanvasView({
       lede={lede}
       after={personal}
       opening={opening}
+      index={index ? { ...index, part: 'base' } : undefined}
     />
   );
 }
@@ -197,7 +215,8 @@ function CanvasLayer({
   lede = false,
   after,
   opening = null,
-}: Omit<LiveCanvasViewProps, 'layered'> & { after?: ReactNode }) {
+  index,
+}: Omit<LiveCanvasViewProps, 'layered' | 'index'> & { after?: ReactNode; index?: LayerIndex }) {
   const t = useTranslations('dashboard');
   // A compared copy (F10) is drawn with its original as one pair.
   const pairing = useComparePairing(modules);
@@ -228,6 +247,33 @@ function CanvasLayer({
     const byId = new Map(laidOut.map((module) => [module.id, module]));
     return streamOrder(stream).flatMap((id) => byId.get(id) ?? []);
   }, [laidOut, stream]);
+
+  // The tab's index reads what this layer laid out, as it laid it out (a reference, no copy).
+  const sectionLabels = useMemo(
+    () =>
+      Object.fromEntries(
+        stream.sections.map((section) => [section.key, liveSectionTitle(t, section)]),
+      ),
+    [stream, t],
+  );
+  const indexBrand = index?.brandId;
+  const indexTab = index?.tab;
+  const indexPart = index?.part;
+  const indexLabel = index?.label;
+  const openingName = opening
+    ? openingLabel(opening.locale, opening.status === 'answer' && Boolean(opening.decision))
+    : null;
+  useEffect(() => {
+    if (!indexBrand || !indexTab || !indexPart) return;
+    const published: CanvasLayerIndex = {
+      stream,
+      modules: laidOut,
+      sectionLabels,
+      ...(indexLabel ? { label: indexLabel } : {}),
+      opening: openingName ? { label: openingName } : null,
+    };
+    return publishTabIndex(tabIndexKey(indexBrand, indexTab), indexPart, published);
+  }, [indexBrand, indexTab, indexPart, indexLabel, stream, laidOut, sectionLabels, openingName]);
 
   const placed = streamCount(stream);
   if (placed === 0 && !after && !opening) {
