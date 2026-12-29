@@ -87,6 +87,10 @@ export const LIVE_ERROR_COPY: Readonly<Record<LiveErrorCode, Words>> = {
     es: 'Revisa los pasos seleccionados y el límite de gasto antes de ejecutar.',
     en: 'Check the selected steps and spending limit before running.',
   },
+  canvas_room_limit: {
+    es: 'Esta marca ya tiene 10 espacios de Canvas. Archiva uno para crear otro.',
+    en: 'This brand already has 10 Canvas workspaces. Archive one to make another.',
+  },
   canvas_run_refused: {
     es: 'No se confirmó la ejecución. Actualiza el lienzo y revisa los pasos y el límite de gasto.',
     en: 'The run was not confirmed. Refresh the canvas and review the steps and spending limit.',
