@@ -77,8 +77,12 @@ const KIND_BY_CODE: Partial<Record<PublishErrorCode, PublishFailureKind>> = {
   media_staging_failed: 'media',
   media_upload_failed: 'media',
   media_missing: 'media',
+  // An Instagram feed image outside 4:5 to 1.91:1: the person changes the image.
+  media_aspect_out_of_range: 'media',
   hyperframe_mp4_not_ready: 'media',
   caption_missing: 'not_ready',
+  // A video-only post waits for the person to pick Reel or another file; nothing was sent.
+  format_choice_needed: 'not_ready',
   caption_too_long: 'not_ready',
   unsupported_format: 'not_ready',
   unverified_claims: 'not_ready',
