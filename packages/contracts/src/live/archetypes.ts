@@ -374,6 +374,8 @@ export const liveFeedItemSchema = z.object({
   figure: liveFigureSchema.optional(),
   entity: liveEntitySchema.optional(),
   action: liveActionSchema.optional(),
+  /** The picture of the post or ad the row names, as a browser can load it; absent otherwise. */
+  thumbnailUrl: z.string().optional(),
 });
 export type LiveFeedItem = z.infer<typeof liveFeedItemSchema>;
 
