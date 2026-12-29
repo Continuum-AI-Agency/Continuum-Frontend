@@ -6,6 +6,8 @@
 // Ejecutar with an owner and a day the person can change (a client's task goes to «Qué falta del
 // cliente»). Below: keep the board for the next call (pre-selected, with its name) or archive it.
 // Nothing is saved or created until the button, whose words say exactly what it will do.
+// «Ver la transcripción» opens the stored transcript in place, read-only, with who spoke and the
+// minute; when the retention setting already removed it, the line says so instead of a link.
 
 import {
   type CallCard,
@@ -13,6 +15,8 @@ import {
   type CallRequest,
   type CallTaskDraft,
   type CallTaskOwner,
+  type CallTranscriptLine,
+  type CallTranscriptResponse,
   type CallViewer,
   callClockOf,
   callSummaryOf,
@@ -20,6 +24,7 @@ import {
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import {
   Archive,
+  ArrowLeft,
   Bookmark,
   CalendarDays,
   ChartLine,
@@ -56,10 +61,127 @@ export type CallCloseDialogProps = {
   onDecide(decision: CallCloseDecision): void;
   onNotNow(): void;
   onRetryRead?(card: CallCard): void;
+  /** The stored transcript, read once the call was filed (undefined while it is read). */
+  transcript?: { data: CallTranscriptResponse | undefined; isError: boolean };
 };
 
 const SECTION = 'text-[11px] font-semibold uppercase tracking-wider text-[var(--live-ink-muted)]';
 const ROW = 'flex items-start gap-3 border-b border-[var(--live-line-soft)] py-2.5 last:border-b-0';
+
+function speakerName(line: CallTranscriptLine, copy: CallLiveCopy): string | null {
+  if (line.speaker) return line.speaker;
+  if (line.side === 'client') return copy.speakerClient;
+  if (line.side === 'agency') return copy.speakerAgency;
+  return null;
+}
+
+/** The stored transcript, read-only: each line with its minute and who said it. */
+function TranscriptView({
+  copy,
+  transcript,
+  onBack,
+}: {
+  copy: CallLiveCopy;
+  transcript: CallTranscriptDialogState;
+  onBack(): void;
+}) {
+  const data = transcript?.data;
+  const lines = data?.state === 'kept' ? data.lines : null;
+  const status = transcript?.isError
+    ? copy.transcriptFailed
+    : !data
+      ? copy.transcriptLoading
+      : data.state === 'gone'
+        ? copy.transcriptGone(data.retainDays)
+        : data.lines.length === 0
+          ? copy.transcriptEmpty
+          : null;
+  return (
+    <section className="flex min-h-0 flex-col gap-3 px-6 py-4" data-testid="call-transcript">
+      <p className="text-[13px] text-[var(--live-ink-muted)]">{copy.transcriptLead}</p>
+      {status ? <p className="text-sm text-[var(--live-ink-muted)]">{status}</p> : null}
+      {lines && lines.length > 0 ? (
+        <ol className="flex max-h-[60vh] min-h-0 flex-col overflow-y-auto pr-1">
+          {lines.map((line, index) => {
+            const who = speakerName(line, copy);
+            return (
+              <li
+                className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 border-b border-[var(--live-line-soft)] py-2 last:border-b-0"
+                data-testid="call-transcript-line"
+                // Lines are stored in order and never move: the index is their identity here.
+                key={`${index}-${line.atSeconds ?? ''}`}
+              >
+                <span className="pt-0.5 text-[12px] tabular-nums text-[var(--live-ink-muted)]">
+                  {line.atSeconds == null ? '' : copy.minute(callClockOf(line.atSeconds))}
+                </span>
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  {who ? (
+                    <span
+                      className={cn(
+                        'text-[12px] font-semibold',
+                        line.side === 'client' ? 'text-[var(--live-bad-ink)]' : 'text-[var(--live-ink)]',
+                      )}
+                    >
+                      {who}
+                    </span>
+                  ) : null}
+                  <span className="text-sm text-[var(--live-ink)]">{line.text}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
+      <div>
+        <Button variant="outline" size="sm" onClick={onBack} data-testid="call-transcript-back">
+          <ArrowLeft aria-hidden="true" />
+          {copy.backToSummary}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+type CallTranscriptDialogState = CallCloseDialogProps['transcript'];
+
+/** Under the summary: the transcript is kept (with its link), gone, or nothing was said. */
+function TranscriptLine({
+  copy,
+  filed,
+  transcript,
+  onOpen,
+}: {
+  copy: CallLiveCopy;
+  filed: boolean;
+  transcript: CallTranscriptDialogState;
+  onOpen(): void;
+}) {
+  const gone = transcript?.data?.state === 'gone' ? transcript.data : null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] text-[var(--live-ink-muted)]">
+      <FileText className="size-3.5" aria-hidden="true" />
+      {!filed ? (
+        copy.nothingSaid
+      ) : gone ? (
+        <span data-testid="call-transcript-gone">{copy.transcriptGone(gone.retainDays)}</span>
+      ) : (
+        <>
+          <span>{copy.transcriptKept}</span>
+          {transcript ? (
+            <button
+              type="button"
+              className="font-medium text-[var(--live-primary)] underline-offset-2 hover:underline"
+              onClick={onOpen}
+              data-testid="call-see-transcript"
+            >
+              {copy.seeTranscript}
+            </button>
+          ) : null}
+        </>
+      )}
+    </p>
+  );
+}
 
 function SummaryRow({ icon, title, detail }: { icon: ReactNode; title: string; detail?: ReactNode }) {
   return (
@@ -124,6 +246,7 @@ export function CallCloseDialog(props: CallCloseDialogProps) {
     requests.map((request) => ({ checked: true, owner: request.owner, dueAt: request.dueAt })),
   );
   const [keep, setKeep] = useState(true);
+  const [reading, setReading] = useState(false);
   const radioName = useId();
   const [name, setName] = useState(props.boardName);
   useEffect(() => {
@@ -169,6 +292,25 @@ export function CallCloseDialog(props: CallCloseDialogProps) {
   };
   const patch = (index: number, next: Partial<Draft>) =>
     setDrafts((held) => held.map((draft, at) => (at === index ? { ...draft, ...next } : draft)));
+
+  if (reading) {
+    return (
+      <Dialog open={props.open} onOpenChange={(open) => (open ? undefined : setReading(false))}>
+        <DialogContent className="gap-0 p-0 sm:max-w-[820px]" data-testid="call-close-dialog" showCloseButton={false}>
+          <header className="flex flex-col gap-1.5 border-b border-[var(--live-line-soft)] px-6 pt-5 pb-4">
+            <DialogTitle className="flex items-center gap-2.5 text-lg font-semibold text-[var(--live-ink)]">
+              <FileText className="size-5 text-[var(--live-ink-muted)]" aria-hidden="true" />
+              {copy.transcriptTitle} · {closed.stream.title}
+            </DialogTitle>
+            <DialogDescription className="text-[13px] text-[var(--live-ink-muted)]">
+              {callDayOf(closed.stream.startedAt, copy.locale)} · {callHourOf(closed.stream.startedAt)}
+            </DialogDescription>
+          </header>
+          <TranscriptView copy={copy} transcript={props.transcript} onBack={() => setReading(false)} />
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open={props.open} onOpenChange={(open) => (open ? undefined : props.onNotNow())}>
@@ -278,10 +420,12 @@ export function CallCloseDialog(props: CallCloseDialogProps) {
                 </ul>
               </>
             ) : null}
-            <p className="flex items-center gap-1.5 text-[12px] text-[var(--live-ink-muted)]">
-              <FileText className="size-3.5" aria-hidden="true" />
-              {closed.call ? copy.transcriptKept : copy.nothingSaid}
-            </p>
+            <TranscriptLine
+              copy={copy}
+              filed={closed.call !== null}
+              transcript={props.transcript}
+              onOpen={() => setReading(true)}
+            />
           </section>
           <section
             className="flex min-w-0 flex-col gap-3 border-[var(--live-line-soft)] bg-[var(--live-sunken)] px-6 py-4 max-md:border-t md:border-l"

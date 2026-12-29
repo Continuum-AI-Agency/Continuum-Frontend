@@ -23,7 +23,7 @@
 import { z } from 'zod';
 import { type LiveFigure, liveFigureSchema } from './archetypes';
 import { liveLocalizedSchema } from './catalog';
-import { liveEnvelopeStatusSchema } from './envelope';
+import { type LiveEnvelope, liveEnvelopeStatusSchema } from './envelope';
 import { EXECUTION_CARD_STATES, type ExecutionCardState } from './executions';
 import { type LiveModule, liveParamsSchema } from './module';
 
@@ -177,6 +177,9 @@ export const callCardSchema = z.object({
   by: z.enum(['rules', 'model']),
   /** The module placed or changed (new_module / change_module once approved). */
   moduleId: uuid.nullable(),
+  /** The module on the board the call was talking about when it proposed the card: the card is
+   *  drawn right after it, in its section (screen 12). Null or absent when none was. */
+  aboutModuleId: uuid.nullable().optional(),
   approval: callCardApprovalSchema.nullable(),
   outcome: callCardOutcomeSchema.nullable(),
   /** Phrase received → card stored, on the server. */
@@ -287,8 +290,11 @@ export const CALL_CARD_PATHS = {
   boards: '/api/live/calllive/boards',
   /** GET ?brandId= → CallBoardResponse. */
   board: '/api/live/calllive/boards/:canvasId',
-  /** POST {brandId} → CallBoardRefreshResponse: "Actualizar" re-reads every module. */
+  /** POST CallBoardRefreshInput → CallBoardRefreshResponse: "Actualizar" re-reads every module
+   *  ("Volver a leer" on one module re-reads that one). */
   refresh: '/api/live/calllive/boards/:canvasId/refresh',
+  /** GET ?brandId= → CallTranscriptResponse: the call's stored transcript, read-only. */
+  transcript: '/api/live/calllive/:id/transcript',
   /** GET ?brandId= → CallLiveSettingsResponse · PUT CallLiveSettingsInput (admin or owner). */
   settings: '/api/live/calllive/settings',
 } as const;
@@ -312,6 +318,13 @@ const brandBody = {
 
 export const callCardActionInputSchema = z.object(brandBody);
 export type CallCardActionInput = z.infer<typeof callCardActionInputSchema>;
+
+export const callBoardRefreshInputSchema = z.object({
+  ...brandBody,
+  /** "Volver a leer" on one module: only that one is read again. Absent = every module. */
+  moduleId: uuid.optional(),
+});
+export type CallBoardRefreshInput = z.infer<typeof callBoardRefreshInputSchema>;
 
 export const callCardApproveInputSchema = z.object({ ...brandBody, via: callApproveViaSchema });
 export type CallCardApproveInput = z.infer<typeof callCardApproveInputSchema>;
@@ -488,6 +501,20 @@ export const callBoardNoteSchema = z.object({
 });
 export type CallBoardNote = z.infer<typeof callBoardNoteSchema>;
 
+/**
+ * How a month a module counts closed ("Diciembre cerró en $185,900"), read from the platform over
+ * that month's own dates once the month turned. Never the value of the last call standing in.
+ */
+export const callBoardMonthCloseSchema = z.object({
+  moduleId: uuid,
+  month: z.string().regex(/^\d{4}-\d{2}$/),
+  /** The read over that month: ready, or why there is no figure (missing, unavailable). */
+  status: liveEnvelopeStatusSchema,
+  figure: liveFigureSchema.nullable(),
+  readAt: z.string(),
+});
+export type CallBoardMonthClose = z.infer<typeof callBoardMonthCloseSchema>;
+
 export const callBoardSchema = z.object({
   canvasId: uuid,
   brandId: uuid,
@@ -504,6 +531,8 @@ export const callBoardSchema = z.object({
   baseline: z.array(callBoardValueSchema).max(60),
   baselineAt: z.string(),
   notes: z.array(callBoardNoteSchema).max(30),
+  /** How each "del mes" module's previous month closed, read once the month turned. */
+  closes: z.array(callBoardMonthCloseSchema).max(60).optional(),
 });
 export type CallBoard = z.infer<typeof callBoardSchema>;
 
@@ -524,14 +553,27 @@ export type CallBoardKeepResponse = z.infer<typeof callBoardKeepResponseSchema>;
 export const callBoardChangeKindSchema = z.discriminatedUnion('kind', [
   /** "+12 %" — `good` colours it: a cost going down is good; null when neither. */
   z.object({ kind: z.literal('delta'), percent: z.number(), good: z.boolean().nullable() }),
-  /** "mes nuevo": the module counts the month and the month turned since the last call. */
-  z.object({ kind: z.literal('new_month'), month: z.string().regex(/^\d{4}-\d{2}$/) }),
+  /** "mes nuevo": the module counts the month and the month turned since the last call. `closed`
+   *  says how the previous month closed, read over that month's dates; null until it was read. */
+  z.object({
+    kind: z.literal('new_month'),
+    month: z.string().regex(/^\d{4}-\d{2}$/),
+    closed: callBoardMonthCloseSchema.nullable().optional(),
+  }),
   /** "sin comparación": the last call had no value to compare with. */
   z.object({ kind: z.literal('no_baseline') }),
   /** "leyendo…": the read is still running. */
   z.object({ kind: z.literal('reading') }),
-  /** "sin dato nuevo": the read failed or found nothing; nothing old stands in for it. */
-  z.object({ kind: z.literal('no_new_data'), reason: z.string().max(500).nullable() }),
+  /** "sin dato nuevo": the read failed or found nothing; nothing old stands in for it. `reconnect`
+   *  when the connection expired: "Volver a conectar TikTok" sends the person to reconnect it. */
+  z.object({
+    kind: z.literal('no_new_data'),
+    reason: z.string().max(500).nullable(),
+    reconnect: z
+      .object({ platform: z.string().min(1).max(40), href: z.string().min(1).max(300) })
+      .nullable()
+      .optional(),
+  }),
 ]);
 export type CallBoardChangeKind = z.infer<typeof callBoardChangeKindSchema>;
 
@@ -617,6 +659,37 @@ export const callBoardRefreshResponseSchema = callBoardViewSchema.extend({
 });
 export type CallBoardRefreshResponse = z.infer<typeof callBoardRefreshResponseSchema>;
 
+// ── The call's transcript, read-only ("Ver la transcripción") ───────────────────────────────
+
+/** One line of the stored transcript: when it was said, who said it, and the words. */
+export const callTranscriptLineSchema = z.object({
+  atSeconds: z.number().nonnegative().nullable(),
+  side: callSpeakerSideSchema.nullable(),
+  /** The speaker's name when the call named one; null when only the side is known. */
+  speaker: z.string().min(1).max(80).nullable(),
+  text: z.string().max(20_000),
+});
+export type CallTranscriptLine = z.infer<typeof callTranscriptLineSchema>;
+
+/**
+ * `kept`: the transcript as stored. `gone`: the retention setting removed it (or it is past the
+ * days the setting keeps); `retainDays` says how long transcripts are kept (null = no setting).
+ */
+export const callTranscriptResponseSchema = z.discriminatedUnion('state', [
+  z.object({
+    state: z.literal('kept'),
+    title: z.string().min(1).max(200),
+    startedAt: z.string(),
+    retainDays: z.number().int().positive().nullable(),
+    lines: z.array(callTranscriptLineSchema).max(5_000),
+  }),
+  z.object({
+    state: z.literal('gone'),
+    retainDays: z.number().int().positive().nullable(),
+  }),
+]);
+export type CallTranscriptResponse = z.infer<typeof callTranscriptResponseSchema>;
+
 export const callLiveSettingsResponseSchema = z.object({ settings: callLiveSettingsSchema });
 export type CallLiveSettingsResponse = z.infer<typeof callLiveSettingsResponseSchema>;
 
@@ -685,6 +758,21 @@ export function callBoardValueOf(
   };
 }
 
+/**
+ * The month a "del mes" module reads now when it is not the month of the last call ("mes nuevo");
+ * null when the module does not count the month or the month has not turned.
+ */
+export function callMonthOf(
+  before: Pick<CallBoardValue, 'month'> | null,
+  module: Pick<LiveModule, 'archetype' | 'envelope'>,
+  now: Date,
+): string | null {
+  if (!before?.month) return null;
+  const after = callBoardFigureOf(module);
+  const month = monthOfDate(after?.asOf ?? module.envelope.asOf) ?? now.toISOString().slice(0, 7);
+  return month !== before.month ? month : null;
+}
+
 const COST_WORDS = /\b(cost|costo|coste|cpa|cpc|cpm|cpl|cpr|precio por|por clase|per result|por resultado|cac)\b/i;
 
 /**
@@ -700,14 +788,46 @@ export function callFigureUpIsGood(figure: LiveFigure): boolean | null {
   return true;
 }
 
+/** "YYYY-MM" of the month before `month` ("2027-01" → "2026-12"). */
+export function callPreviousMonth(month: string): string {
+  const [year = 0, mon = 1] = month.split('-').map(Number);
+  return mon === 1 ? `${year - 1}-12` : `${year}-${String(mon - 1).padStart(2, '0')}`;
+}
+
+/** A month's own dates ("2026-12" → 2026-12-01 … 2026-12-31). */
+export function callMonthDates(month: string): { since: string; until: string } {
+  const [year = 0, mon = 1] = month.split('-').map(Number);
+  const last = new Date(Date.UTC(year, mon, 0)).getUTCDate();
+  return { since: `${month}-01`, until: `${month}-${String(last).padStart(2, '0')}` };
+}
+
+const RECONNECT_WORDS = /^(volver a conectar|reconectar|reconecta|reconnect)\s+/i;
+
+/**
+ * The connection a failed read asks to reconnect ("Reconectar TikTok" → TikTok and where to do it),
+ * from the read's own fix; null when the read did not say its connection expired.
+ */
+export function callReconnectOf(
+  envelope: Pick<LiveEnvelope<unknown>, 'status' | 'fix'>,
+): { platform: string; href: string } | null {
+  if (envelope.status === 'ready' || envelope.status === 'pending' || !envelope.fix) return null;
+  const { label, action } = envelope.fix;
+  if (!RECONNECT_WORDS.test(label)) return null;
+  const platform = label.replace(RECONNECT_WORDS, '').trim().slice(0, 40);
+  if (!platform) return null;
+  return { platform, href: action.startsWith('/') ? action.slice(0, 300) : '/settings/integrations' };
+}
+
 /**
  * What changed in a module since the last call: a percentage, "mes nuevo" when it counts the month
- * and the month turned, or why there is no comparison. Never a figure the module did not read.
+ * and the month turned (with how the previous month closed, when it was read), or why there is no
+ * comparison. Never a figure the module did not read.
  */
 export function callBoardChangeOf(
   before: CallBoardValue | null,
   module: Pick<LiveModule, 'id' | 'type' | 'title' | 'archetype' | 'envelope'>,
   now: Date,
+  closes: readonly CallBoardMonthClose[] = [],
 ): CallBoardChange {
   const status = module.envelope.status;
   const after = callBoardFigureOf(module);
@@ -722,11 +842,18 @@ export function callBoardChangeOf(
   if (status === 'pending') return { ...base, after: null, change: { kind: 'reading' } };
   if (status !== 'ready' || !after || after.value === null) {
     const reason = module.envelope.reason?.slice(0, 500) ?? null;
-    return { ...base, after: null, change: { kind: 'no_new_data', reason } };
+    const reconnect = callReconnectOf(module.envelope);
+    return {
+      ...base,
+      after: null,
+      change: reconnect ? { kind: 'no_new_data', reason, reconnect } : { kind: 'no_new_data', reason },
+    };
   }
-  if (before?.month) {
-    const month = monthOfDate(after.asOf ?? module.envelope.asOf) ?? now.toISOString().slice(0, 7);
-    if (month !== before.month) return { ...base, change: { kind: 'new_month', month } };
+  const month = callMonthOf(before, module, now);
+  if (month) {
+    const previous = callPreviousMonth(month);
+    const closed = closes.find((c) => c.moduleId === module.id && c.month === previous) ?? null;
+    return { ...base, change: { kind: 'new_month', month, closed } };
   }
   const was = before?.figure?.value;
   if (was === null || was === undefined || was === 0)

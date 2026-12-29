@@ -157,13 +157,26 @@ export function useCallBoardRefresh(brandId: string, canvasId: string | null, lo
   const api = useCallLiveApi();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => api.refresh(brandId, canvasId as string, locale),
+    // No module: "Actualizar" reads every module; a module: "Volver a leer" reads that one.
+    mutationFn: (moduleId?: string) => api.refresh(brandId, canvasId as string, locale, moduleId),
     onSuccess: (view) => {
       if (canvasId) client.setQueryData(callLiveQueryKeys.board(brandId, canvasId), view);
     },
     // The modules' new reads land on the canvas by realtime; the canvas re-reads them too.
     onSettled: () =>
       canvasId ? client.invalidateQueries({ queryKey: liveQueryKeys.canvas(brandId, canvasId) }) : undefined,
+  });
+}
+
+/** "Ver la transcripción": the call's stored transcript (read once; retention may have removed it). */
+export function useCallTranscript(brandId: string, streamId: string | null) {
+  const api = useCallLiveApi();
+  return useQuery({
+    queryKey: callLiveQueryKeys.transcript(brandId, streamId ?? ''),
+    queryFn: () => api.transcript(brandId, streamId as string),
+    enabled: streamId !== null,
+    staleTime: 5 * 60_000,
+    retry: 1,
   });
 }
 

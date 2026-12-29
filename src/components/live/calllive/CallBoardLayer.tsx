@@ -17,8 +17,8 @@ import { openExecute } from '../execute/events';
 import { callLiveQueryKeys } from './api';
 import { CallBanner } from './CallBanner';
 import { CallBoardLede, callMarksOf, KeptNotes } from './CallBoardParts';
-import { CallCanvasProvider, type CallModuleMarks } from './CallCanvasContext';
-import { type CallCardActions, type CallCardsView, CallProposals } from './CallCards';
+import { type CallCanvasCell, CallCanvasProvider, type CallModuleMarks } from './CallCanvasContext';
+import { type CallCardActions, type CallCardsView, CallCardView, CallProposals, cardsInSection } from './CallCards';
 import { type CallCloseDecision, CallCloseDialog } from './CallCloseDialog';
 import { callLiveCopy, useCallLiveLocale } from './copy';
 import {
@@ -29,6 +29,7 @@ import {
   useCallCards,
   useCallClose,
   useCallLiveSession,
+  useCallTranscript,
   useLiveCallStreams,
 } from './hooks';
 import { useCallLiveSnapshot } from './session';
@@ -176,9 +177,41 @@ export function CallBoardLayer(props: CallBoardLayerProps) {
   );
 
   const board = boardView.data ?? null;
+  const readModule = refresh.mutate;
   const marksMap = useMemo(
-    () => callMarksOf({ cards: cards ?? [], view, actions, board, live: liveStream !== null }),
-    [cards, view, actions, board, liveStream],
+    () =>
+      callMarksOf({
+        cards: cards ?? [],
+        view,
+        actions,
+        board,
+        live: liveStream !== null,
+        ...(kept ? { onReadAgain: (moduleId: string) => readModule(moduleId) } : {}),
+      }),
+    [cards, view, actions, board, liveStream, kept, readModule],
+  );
+  // A card about a module on the board is drawn right after that module (screen 12); a change on
+  // Meta stays in the proposals, where it goes through Ejecutar.
+  const cells = useMemo<CallCanvasCell[]>(
+    () =>
+      liveStream
+        ? cardsInSection(cards ?? []).flatMap((card) =>
+            card.aboutModuleId && card.target.kind !== 'platform_change'
+              ? [
+                  {
+                    cardId: card.id,
+                    moduleId: card.aboutModuleId,
+                    node: (
+                      <div className="h-full min-h-0 overflow-y-auto" data-testid="call-cell">
+                        <CallCardView card={card} view={view} actions={actions} />
+                      </div>
+                    ),
+                  },
+                ]
+              : [],
+          )
+        : [],
+    [liveStream, cards, view, actions],
   );
   const marks = useCallback<CallModuleMarks>((moduleId) => marksMap.get(moduleId) ?? null, [marksMap]);
 
@@ -226,7 +259,7 @@ export function CallBoardLayer(props: CallBoardLayerProps) {
             progress={board?.progress ?? null}
             refreshing={refresh.isPending}
             canRefresh={canRefresh}
-            onRefresh={() => refresh.mutate()}
+            onRefresh={() => refresh.mutate(undefined)}
             waiting={waiting}
             approveAll={view.canApproveBoard ? approveAllCount : 0}
             onApproveAll={actions.approveAll}
@@ -236,7 +269,7 @@ export function CallBoardLayer(props: CallBoardLayerProps) {
       </WithRefreshRole>
     </div>
   ) : null;
-  const after = isCallBoard ? (
+  const after = (beside: ReadonlySet<string>) => (
     <div className="flex min-w-0 flex-col gap-8">
       {kept && board ? <KeptNotes board={board.board} copy={copy} live={liveStream !== null} /> : null}
       {liveStream ? (
@@ -246,12 +279,14 @@ export function CallBoardLayer(props: CallBoardLayerProps) {
           actions={actions}
           emptyHint={!kept}
           approveAllHere={!(kept && liveStream) || phone}
+          beside={beside}
         />
       ) : null}
     </div>
-  ) : null;
+  );
 
   const closed = mineStream && snapshot.phase === 'closed' ? snapshot.closed : null;
+  const transcript = useCallTranscript(brandId, closed?.call ? closed.stream.id : null);
   const decide = async (decision: CallCloseDecision) => {
     setCloseProblem(null);
     try {
@@ -270,7 +305,7 @@ export function CallBoardLayer(props: CallBoardLayerProps) {
 
   return (
     <CallCanvasProvider
-      slots={isCallBoard ? { lede, after } : null}
+      slots={isCallBoard ? { lede, after, cells } : null}
       marks={isCallBoard ? marks : null}
     >
       {banner && !phone && sharing ? (
@@ -296,6 +331,7 @@ export function CallBoardLayer(props: CallBoardLayerProps) {
           onDecide={(decision) => void decide(decision)}
           onNotNow={() => session.reset()}
           onRetryRead={(card) => void actionsApi.press.mutateAsync({ button: 'retry', card }).catch(() => undefined)}
+          transcript={{ data: transcript.data, isError: transcript.isError }}
         />
       ) : null}
     </CallCanvasProvider>

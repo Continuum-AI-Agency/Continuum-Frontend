@@ -5,24 +5,36 @@
 // (screens 10 and 13), both at once during the next call (screen 12) with «Lo que quedó la vez
 // pasada» in one line and the legend. Each module of a kept board says what changed «desde la
 // última llamada» with the value of then in small print; a dated note is never read again.
+// A «this month» module whose month turned says «mes nuevo» and how the last month closed (read
+// over that month's dates), never the old value as if it were the month's. A module that could
+// not be read because its connection expired offers «Volver a conectar {red}» and «Volver a leer».
 
-import type {
-  CallBoard,
-  CallBoardChange,
-  CallBoardView,
-  CallCard,
-  CallLeftover,
-  CallViewer,
+import {
+  type CallBoard,
+  type CallBoardChange,
+  type CallBoardView,
+  type CallCard,
+  type CallLeftover,
+  type CallViewer,
+  callPreviousMonth,
 } from '@continuum/contracts';
 import type { ReactNode } from 'react';
-import { FileText, History, ListChecks, RefreshCw, ShieldCheck, Spinner } from '@/components/icons';
-import { Button } from '@/components/ui/button';
+import { FileText, History, ListChecks, PlugZap, RefreshCw, RotateCcw, ShieldCheck, Spinner } from '@/components/icons';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
 import { formatFigureValue } from '../archetypes/format';
-import { CALL_PRIMARY, type CallCardActions, type CallCardsView, callModuleCardMark, CallPill } from './CallCards';
+import {
+  CALL_PRIMARY,
+  type CallCardActions,
+  type CallCardsView,
+  callModuleCardMark,
+  CallPill,
+  FailureBox,
+} from './CallCards';
 import type { CallModuleMark } from './CallCanvasContext';
 import { LeftoverChip } from './CallStartDialog';
-import { type CallLiveCopy, callDayOf } from './copy';
+import { type CallLiveCopy, callDayOf, callMonthName } from './copy';
 
 const EYEBROW = 'text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--live-ink-muted)]';
 
@@ -271,11 +283,13 @@ export function ChangeChip({ change, copy }: { change: CallBoardChange['change']
 function KeptFoot({ change, copy, day }: { change: CallBoardChange; copy: CallLiveCopy; day: string }) {
   const before = change.before ? formatFigureValue(change.before, copy.locale) : null;
   const small =
-    change.change.kind === 'no_baseline'
-      ? copy.notReadThen(day)
-      : before
-        ? copy.onDay(day, before)
-        : null;
+    change.change.kind === 'new_month'
+      ? monthLine(change, copy, day, before)
+      : change.change.kind === 'no_baseline'
+        ? copy.notReadThen(day)
+        : before
+          ? copy.onDay(day, before)
+          : null;
   return (
     <>
       <p className="flex flex-wrap items-center gap-1.5 text-sm text-[var(--live-ink)]">
@@ -288,6 +302,59 @@ function KeptFoot({ change, copy, day }: { change: CallBoardChange; copy: CallLi
       {small ? <p className="text-[12px] text-[var(--live-ink-muted)]">{small}</p> : null}
       {change.change.kind === 'reading' ? <p className="text-[12px] text-[var(--live-ink-muted)]">{copy.stillReading}</p> : null}
     </>
+  );
+}
+
+/**
+ * A month that turned: how the last month closed, read for its own dates, and what it was at on
+ * the call's day when that day was in it; until that close is read, it says when it will be.
+ */
+function monthLine(change: CallBoardChange, copy: CallLiveCopy, day: string, before: string | null): string {
+  if (change.change.kind !== 'new_month') return '';
+  const closed = change.change.closed ?? null;
+  const previous = callPreviousMonth(change.change.month);
+  const name = callMonthName(previous, copy.locale);
+  if (!closed) return copy.monthCloseLater(name);
+  if (closed.status !== 'ready' || !closed.figure) return copy.monthCloseFailed(name);
+  const value = formatFigureValue(closed.figure, copy.locale);
+  const sameMonth = change.beforeAsOf?.slice(0, 7) === closed.month;
+  return before && sameMonth
+    ? `${copy.monthClosed(name, value)} ${copy.monthWasAt(day, before)}`
+    : copy.monthClosed(name, value);
+}
+
+/** A kept module whose connection expired: what happened, then reconnect and read it again. */
+function ReconnectUnder({
+  reason,
+  reconnect,
+  copy,
+  onReadAgain,
+}: {
+  reason: string | null;
+  reconnect: { platform: string; href: string };
+  copy: CallLiveCopy;
+  onReadAgain?: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2 pt-1" data-testid="call-module-expired">
+      {reason ? <FailureBox text={reason} /> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <Link
+          className={cn(buttonVariants({ size: 'sm', variant: 'cta' }), CALL_PRIMARY)}
+          data-testid="call-module-reconnect"
+          href={reconnect.href}
+        >
+          <PlugZap aria-hidden="true" />
+          {copy.reconnect(reconnect.platform)}
+        </Link>
+        {onReadAgain ? (
+          <Button size="sm" variant="outline" onClick={onReadAgain} data-testid="call-module-read-again">
+            <RotateCcw aria-hidden="true" />
+            {copy.readAgain}
+          </Button>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -305,25 +372,43 @@ export type CallMarksInput = {
   actions: CallCardActions;
   board: CallBoardView | null;
   live: boolean;
+  /** Reads one kept module again (after reconnecting its platform). */
+  onReadAgain?: (moduleId: string) => void;
 };
 
 /** Every module's mark on a call's board, by module id. */
-export function callMarksOf({ cards, view, actions, board, live }: CallMarksInput): Map<string, CallModuleMark> {
+export function callMarksOf({ cards, view, actions, board, live, onReadAgain }: CallMarksInput): Map<string, CallModuleMark> {
   const marks = new Map<string, CallModuleMark>();
   const { copy } = view;
   if (board) {
     const day = callDayOf(board.board.baselineAt, copy.locale, false);
     for (const change of board.changes) {
+      const fromCall = live ? (
+        <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-[var(--live-ink-muted)]">
+          <History className="size-3" aria-hidden="true" />
+          {copy.fromCall(day)}
+        </p>
+      ) : null;
+      // An expired connection: the module is not drawn half-read, it says how to get it back.
+      const reconnect = change.change.kind === 'no_new_data' ? (change.change.reconnect ?? null) : null;
       marks.set(change.moduleId, {
-        pill: keptPill(change, board.board, copy),
-        under: live ? (
-          <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-[var(--live-ink-muted)]">
-            <History className="size-3" aria-hidden="true" />
-            {copy.fromCall(day)}
-          </p>
-        ) : null,
+        pill: reconnect ? <CallPill tone="bad">{copy.notRead}</CallPill> : keptPill(change, board.board, copy),
+        under: reconnect ? (
+          <>
+            {fromCall}
+            <ReconnectUnder
+              copy={copy}
+              reason={change.change.kind === 'no_new_data' ? change.change.reason : null}
+              reconnect={reconnect}
+              {...(onReadAgain ? { onReadAgain: () => onReadAgain(change.moduleId) } : {})}
+            />
+          </>
+        ) : (
+          fromCall
+        ),
         foot: <KeptFoot change={change} copy={copy} day={day} />,
         outline: null,
+        ...(reconnect ? { failed: true } : {}),
       });
     }
   }

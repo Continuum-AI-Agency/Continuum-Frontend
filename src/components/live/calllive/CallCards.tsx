@@ -646,6 +646,7 @@ export function CallProposals({
   actions,
   emptyHint = true,
   approveAllHere = true,
+  beside,
 }: {
   cards: readonly CallCard[];
   view: CallCardsView;
@@ -653,9 +654,12 @@ export function CallProposals({
   emptyHint?: boolean;
   /** False when the board's header already offers «Agregar todas» (a kept board during a call). */
   approveAllHere?: boolean;
+  /** Cards drawn beside the module they are about (screen 12): counted here, drawn there. */
+  beside?: ReadonlySet<string>;
 }) {
   const { copy, phone } = view;
-  const shown = cardsInSection(cards);
+  const inSection = cardsInSection(cards);
+  const shown = beside?.size ? inSection.filter((card) => !beside.has(card.id)) : inSection;
   const waiting = cards.filter((card) => card.status === 'proposed').length;
   const all = callCardsForApproveAll(cards);
   const approveAll =
@@ -666,7 +670,9 @@ export function CallProposals({
       </Button>
     ) : null;
 
-  if (shown.length === 0) {
+  // Every card is drawn beside its module and the board's header already offers «Agregar todas».
+  if (inSection.length > 0 && shown.length === 0 && !approveAll && !phone) return null;
+  if (inSection.length === 0) {
     return emptyHint ? (
       <div
         className="flex items-start gap-3 rounded-[var(--live-radius-lg)] border border-dashed border-[var(--live-line)] p-5"
@@ -707,6 +713,7 @@ export function CallProposals({
           <span className="ml-auto">{approveAll}</span>
         </header>
       )}
+      {shown.length > 0 ? (
       <div className="grid grid-cols-1 gap-4 @3xl/live-canvas:grid-cols-2 @6xl/live-canvas:grid-cols-3">
         {shown.map((card) => (
           <div
@@ -717,6 +724,7 @@ export function CallProposals({
           </div>
         ))}
       </div>
+      ) : null}
     </section>
   );
 }

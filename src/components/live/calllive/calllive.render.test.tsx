@@ -5,7 +5,7 @@
 // start dialog, and the first tap winning — in the brand's two languages.
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
-import type { CallCard, CallCardsResponse } from '@continuum/contracts';
+import type { CallCard, CallCardsResponse, CallLiveCloseResponse, CallTranscriptResponse } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -361,6 +361,89 @@ describe('the close', () => {
     ]);
   });
 
+  const filed = (lang: 'es' | 'en'): CallLiveCloseResponse => {
+    const ended = fixClosed(lang, [added]);
+    return {
+      ...ended,
+      call: {
+        id: '00000000-0000-4000-8000-00000000d001',
+        brandId: ended.stream.brandId,
+        title: ended.stream.title,
+        source: 'paste',
+        format: 'txt',
+        occurredAt: ended.stream.startedAt,
+        status: 'extracted',
+        createdBy: FIX_ANA,
+        createdAt: ended.stream.startedAt,
+      },
+    };
+  };
+  const kept: CallTranscriptResponse = {
+    state: 'kept',
+    title: 'Revisión semanal',
+    startedAt: '2026-12-28T18:15:00.000Z',
+    retainDays: null,
+    lines: [
+      { atSeconds: 461, side: 'client', speaker: 'Diego', text: '¿Y cuántas clases de prueba nos trae cada canal?' },
+      { atSeconds: 470, side: 'agency', speaker: null, text: 'Lo agrego al tablero.' },
+    ],
+  };
+
+  it('«Ver la transcripción» opens the stored transcript, read-only, with who spoke and the minute', () => {
+    render(
+      <Intl locale="es">
+        <Close.CallCloseDialog
+          copy={es}
+          open
+          closed={filed('es')}
+          boardName="Revisión semanal"
+          people={[]}
+          saving={false}
+          problem={null}
+          transcript={{ data: kept, isError: false }}
+          onDecide={() => undefined}
+          onNotNow={() => undefined}
+        />
+      </Intl>,
+    );
+    expect(screen.getByText('La transcripción queda guardada con la llamada.')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('call-see-transcript'));
+    const view = screen.getByTestId('call-transcript');
+    const lines = within(view).getAllByTestId('call-transcript-line');
+    expect(lines.map((line) => line.textContent)).toEqual([
+      'min 07:41Diego¿Y cuántas clases de prueba nos trae cada canal?',
+      'min 07:50AgenciaLo agrego al tablero.',
+    ]);
+    expect(view.textContent).toContain('Solo lectura');
+    expect(within(view).queryByRole('textbox')).toBeNull();
+    fireEvent.click(screen.getByTestId('call-transcript-back'));
+    expect(screen.getByTestId('call-summary')).toBeTruthy();
+    expect(screen.queryByTestId('call-transcript')).toBeNull();
+  });
+
+  it('when retention removed the transcript, the link says so instead', () => {
+    render(
+      <Intl locale="en">
+        <Close.CallCloseDialog
+          copy={en}
+          open
+          closed={filed('en')}
+          boardName="Weekly review"
+          people={[]}
+          saving={false}
+          problem={null}
+          transcript={{ data: { state: 'gone', retainDays: 30 }, isError: false }}
+          onDecide={() => undefined}
+          onNotNow={() => undefined}
+        />
+      </Intl>,
+    );
+    expect(screen.queryByTestId('call-see-transcript')).toBeNull();
+    expect(screen.getByTestId('call-transcript-gone').textContent).toBe(
+      'The transcript is no longer saved: transcripts are kept 30 days.',
+    );
+  });
+
   it('with nothing asked off-card the button only keeps or archives the board', () => {
     const closed = { ...fixClosed('en', [added]), requests: [] };
     render(
@@ -453,7 +536,9 @@ describe('the kept board', () => {
     );
     expect(screen.getByTestId('spend').textContent).toContain('desde la última llamada:');
     expect(screen.getByTestId('spend').textContent).toContain('mes nuevo');
-    expect(screen.getByTestId('spend').textContent).toContain('El 28 dic:');
+    // The month turned and its close was not read yet: never the old value as if it were now.
+    expect(screen.getByTestId('spend').textContent).toContain('Cómo cerró diciembre se lee con «Actualizar».');
+    expect(screen.getByTestId('spend').textContent).not.toContain('El 28 dic:');
     expect(screen.getByTestId('channels').textContent).toContain('+12 %');
     expect(screen.getByTestId('channels').textContent).not.toContain('Actualizado');
     cleanup();
@@ -461,6 +546,117 @@ describe('the kept board', () => {
     const after = Parts.callMarksOf({ cards: [], view: viewOf(), actions, board: refreshed, live: false });
     render(<div data-testid="channels">{after.get(FIX_MODULE_CHANNELS)?.pill}</div>);
     expect(screen.getByTestId('channels').textContent).toContain('Actualizado');
+  });
+
+  it('«mes nuevo» says how the last month closed, read for its dates, never the old value as now', () => {
+    const { actions } = spyActions();
+    const closed = {
+      moduleId: FIX_MODULE_SPEND,
+      month: '2026-12',
+      status: 'ready' as const,
+      figure: { label: 'Inversión', value: 185_900, unit: 'currency' as const, currency: 'USD' },
+      readAt: '2027-01-04T18:16:00.000Z',
+    };
+    const board = fixBoardView('es');
+    const withClose = {
+      ...board,
+      changes: board.changes.map((c) =>
+        c.moduleId === FIX_MODULE_SPEND ? { ...c, change: { kind: 'new_month' as const, month: '2027-01', closed } } : c,
+      ),
+    };
+    const marks = Parts.callMarksOf({ cards: [], view: viewOf(), actions, board: withClose, live: false });
+    render(<div data-testid="spend">{marks.get(FIX_MODULE_SPEND)?.foot}</div>);
+    const spend = screen.getByTestId('spend').textContent ?? '';
+    expect(spend).toContain('mes nuevo');
+    expect(spend).toContain('Diciembre cerró en $185.900 USD.');
+    expect(spend).toContain('El 28 dic iba en $6300 USD.');
+    expect(spend).not.toContain('El 28 dic: ');
+    cleanup();
+
+    // Not read yet (or it failed): it says so, and still never shows the old value as the month's.
+    const later = Parts.callMarksOf({ cards: [], view: viewOf(en), actions, board: fixBoardView('en'), live: false });
+    render(<div data-testid="spend">{later.get(FIX_MODULE_SPEND)?.foot}</div>);
+    expect(screen.getByTestId('spend').textContent).toContain('How December closed is read with “Update”.');
+    expect(screen.getByTestId('spend').textContent).not.toContain('On Dec 28: ');
+    cleanup();
+    const failed = {
+      ...board,
+      changes: board.changes.map((c) =>
+        c.moduleId === FIX_MODULE_SPEND
+          ? { ...c, change: { kind: 'new_month' as const, month: '2027-01', closed: { ...closed, status: 'unavailable' as const, figure: null } } }
+          : c,
+      ),
+    };
+    const broken = Parts.callMarksOf({ cards: [], view: viewOf(), actions, board: failed, live: false });
+    render(<div data-testid="spend">{broken.get(FIX_MODULE_SPEND)?.foot}</div>);
+    expect(screen.getByTestId('spend').textContent).toContain('No se pudo leer cómo cerró diciembre.');
+  });
+
+  it('a module whose connection expired offers «Volver a conectar TikTok» and «Volver a leer», not the grid notice', () => {
+    const { actions } = spyActions();
+    const readAgain: string[] = [];
+    const board = fixBoardView('es', {}, { refreshedAt: '2026-12-31T15:00:00.000Z' });
+    const expired = {
+      ...board,
+      changes: board.changes.map((c) =>
+        c.moduleId === FIX_MODULE_CHANNELS
+          ? {
+              ...c,
+              status: 'missing' as const,
+              after: null,
+              change: {
+                kind: 'no_new_data' as const,
+                reason: 'TikTok pide volver a conectar la cuenta.',
+                reconnect: { platform: 'TikTok', href: '/settings?section=integrations&platform=tiktok' },
+              },
+            }
+          : c,
+      ),
+    };
+    const marks = Parts.callMarksOf({
+      cards: [],
+      view: viewOf(),
+      actions,
+      board: expired,
+      live: false,
+      onReadAgain: (moduleId) => readAgain.push(moduleId),
+    });
+    const mark = marks.get(FIX_MODULE_CHANNELS);
+    expect(mark?.failed).toBe(true);
+    render(
+      <Intl locale="es">
+        <div data-testid="channels">
+          {mark?.pill}
+          {mark?.under}
+          {mark?.foot}
+        </div>
+      </Intl>,
+    );
+    const channels = screen.getByTestId('channels');
+    expect(channels.textContent).toContain('No se pudo leer');
+    expect(within(channels).getByTestId('call-failure').textContent).toContain('TikTok pide volver a conectar la cuenta.');
+    const reconnect = within(channels).getByTestId('call-module-reconnect');
+    expect(reconnect.textContent).toBe('Volver a conectar TikTok');
+    expect(reconnect.getAttribute('href')).toContain('/settings?section=integrations&platform=tiktok');
+    fireEvent.click(within(channels).getByTestId('call-module-read-again'));
+    expect(readAgain).toEqual([FIX_MODULE_CHANNELS]);
+    expect(channels.textContent).toContain('sin dato nuevo');
+    // A read that failed for another reason keeps the grid's own notice.
+    const other = Parts.callMarksOf({
+      cards: [],
+      view: viewOf(),
+      actions,
+      board: {
+        ...board,
+        changes: board.changes.map((c) =>
+          c.moduleId === FIX_MODULE_CHANNELS
+            ? { ...c, status: 'unavailable' as const, after: null, change: { kind: 'no_new_data' as const, reason: 'Meta no respondió.' } }
+            : c,
+        ),
+      },
+      live: false,
+    });
+    expect(other.get(FIX_MODULE_CHANNELS)?.failed).toBeFalsy();
   });
 
   it('a cost going down is good, and a note is never read again', () => {
@@ -591,7 +787,7 @@ function Slots() {
   return (
     <>
       <div data-testid="slot-lede">{slots?.lede}</div>
-      <div data-testid="slot-after">{slots?.after}</div>
+      <div data-testid="slot-after">{slots?.after(new Set())}</div>
     </>
   );
 }

@@ -14,6 +14,7 @@ import type {
   CallCard,
   CallCardsResponse,
   CallLiveCloseResponse,
+  CallTranscriptLine,
   LiveModule,
 } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
@@ -360,6 +361,7 @@ function scenarioOf(screen: Screen, lang: Lang): Scenario {
             quote: { text: say('¿Ya se nota el 20 % que subimos?', 'Is the 20 % we raised showing yet?'), speaker: 'Diego', side: 'client', atSeconds: 408, spanStart: 0, spanEnd: 5 },
           }),
           fixNote(lang, {
+            aboutModuleId: FIX_MODULE_ADS,
             title: say('Decisión · 4 ene: dejar pausado el video de 15 s todo enero', 'Decision · Jan 4: keep the 15 s video paused all January'),
             target: { kind: 'note', text: say('«Prospección – Video 15s» sigue pausado en enero.', '“Prospecting – Video 15s” stays paused in January.'), date: '2027-01-04' },
             quote: {
@@ -371,7 +373,7 @@ function scenarioOf(screen: Screen, lang: Lang): Scenario {
               spanEnd: 5,
             },
           }),
-          costCard,
+          { ...costCard, aboutModuleId: FIX_MODULE_CHANNELS },
         ],
         modules: modulesOf(lang, [FIX_MODULE_SPEND, M_NEW, FIX_MODULE_CHANNELS, FIX_MODULE_ADS], [M_NEW]),
       };
@@ -382,8 +384,17 @@ function scenarioOf(screen: Screen, lang: Lang): Scenario {
 }
 
 function keptView(lang: Lang, between: boolean): CallBoardView {
-  const view = fixBoardView(lang, {}, between ? { refreshedAt: '2026-12-31T15:00:00.000Z', name: lang === 'es' ? 'Revisión semanal' : 'Weekly review' } : { refreshedAt: NEXT_START });
+  const opened = fixBoardView(lang, {}, between ? { refreshedAt: '2027-01-02T15:00:00.000Z', name: lang === 'es' ? 'Revisión semanal' : 'Weekly review' } : { refreshedAt: NEXT_START });
   const money = (value: number) => ({ label: lang === 'es' ? 'Inversión' : 'Spend', value, unit: 'currency' as const, currency: 'USD' });
+  // The month turned since the call: how December closed, read over December's dates.
+  const closed = { moduleId: FIX_MODULE_SPEND, month: '2026-12', status: 'ready' as const, figure: money(7450), readAt: opened.board.refreshedAt ?? NEXT_START };
+  const view: CallBoardView = {
+    ...opened,
+    board: { ...opened.board, closes: [closed] },
+    changes: opened.changes.map((change) =>
+      change.change.kind === 'new_month' ? { ...change, change: { ...change.change, closed } } : change,
+    ),
+  };
   const changes = [
     ...view.changes,
     {
@@ -402,7 +413,11 @@ function keptView(lang: Lang, between: boolean): CallBoardView {
       before: money(5800),
       beforeAsOf: '2026-12-28',
       after: null,
-      change: { kind: 'no_new_data' as const, reason: null },
+      change: {
+        kind: 'no_new_data' as const,
+        reason: lang === 'es' ? 'TikTok pide volver a conectar la cuenta.' : 'TikTok asks to reconnect the account.',
+        reconnect: { platform: 'TikTok', href: '/settings?section=integrations&platform=tiktok' },
+      },
     },
   ];
   return {
@@ -423,6 +438,23 @@ function keptView(lang: Lang, between: boolean): CallBoardView {
     ],
     progress: between ? { updated: 4, reading: 1, failed: 1 } : { updated: 4, reading: 0, failed: 0 },
   };
+}
+
+/** The invented call's transcript, as the Backend keeps it: who spoke and at what minute. */
+function transcriptOf(lang: Lang): CallTranscriptLine[] {
+  const es = lang === 'es';
+  const line = (atSeconds: number, side: 'client' | 'agency', speaker: string | null, text: string) => ({ atSeconds, side, speaker, text });
+  return [
+    line(12, 'agency', 'Ana', es ? 'Arrancamos con lo de diciembre y después vemos enero.' : 'We start with December and then look at January.'),
+    line(192, 'client', 'Diego', es ? '¿Cuánto llevamos este mes?' : 'How much are we at this month?'),
+    line(204, 'agency', 'Ana', es ? 'Lo agrego al tablero, son dos segundos.' : "I'll add it to the board, it takes two seconds."),
+    line(280, 'client', 'Diego', es ? '¿Y en Google cuánto va?' : 'And how much on Google?'),
+    line(461, 'client', 'Diego', es ? '¿Y cuántas clases de prueba nos trae cada canal?' : 'And how many trial classes does each channel bring us?'),
+    line(512, 'agency', 'Marco', es ? 'Instagram trae más que Google esta semana.' : 'Instagram brings more than Google this week.'),
+    line(650, 'client', 'Diego', es ? 'Subamos un 20 % el presupuesto en enero.' : "Let's raise the budget 20 % in January."),
+    line(755, 'agency', 'Marco', es ? 'Pauso el video de 15 segundos, ya cansó.' : "I'm pausing the 15-second video, it's worn out."),
+    line(1120, 'client', null, es ? 'Mándame el reporte del mes el viernes.' : 'Send me the month report on Friday.'),
+  ];
 }
 
 function fakeApi(lang: Lang, scenario: Scenario, closed: CallLiveCloseResponse): { api: CallLiveApi } {
@@ -471,6 +503,14 @@ function fakeApi(lang: Lang, scenario: Scenario, closed: CallLiveCloseResponse):
     boards: () =>
       later({ boards: scenario.kept ? [{ ...scenario.kept.board, moduleCount: scenario.modules.length }] : [] }),
     board: () => later(scenario.kept as CallBoardView),
+    transcript: () =>
+      later({
+        state: 'kept' as const,
+        title: closed.stream.title,
+        startedAt: closed.stream.startedAt,
+        retainDays: null,
+        lines: transcriptOf(lang),
+      }),
     // A refresh that takes its time, so the page shows it while it reads.
     refresh: () =>
       new Promise((resolve) => setTimeout(() => resolve({ ...(scenario.kept as CallBoardView), refreshed: [] }), 60_000)),

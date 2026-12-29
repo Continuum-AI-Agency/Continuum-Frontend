@@ -18,7 +18,7 @@ import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from '
 import { LayoutGrid } from '@/components/icons';
 import { comparePairing, useComparePairing } from '@/components/live/share/pairing';
 import { cn } from '@/lib/utils';
-import { useCallCanvasSlots } from '../calllive/CallCanvasContext';
+import { useCallCanvasSlots, useCallCells } from '../calllive/CallCanvasContext';
 import { FormsProvider } from '../forms/FormsProvider';
 import { contentSizeOf } from '../forms/size';
 import { LiveGrid } from '../layout/LiveGrid';
@@ -201,7 +201,8 @@ function CanvasLayer({
 }: Omit<LiveCanvasViewProps, 'layered'> & { after?: ReactNode }) {
   const t = useTranslations('dashboard');
   // A call's board (calllive): its header in the lede's place, its proposals after the last band,
-  // and no headline piece, so the board reads as the grid the call is looking at.
+  // and no headline piece, so the board reads as the grid the call is looking at. A card about a
+  // module on the board is drawn in its own cell right after that module (screen 12).
   const call = useCallCanvasSlots();
   // A compared copy (F10) is drawn with its original as one pair.
   const pairing = useComparePairing(modules);
@@ -216,16 +217,21 @@ function CanvasLayer({
     [pairing],
   );
   const forLayout = useLayoutModules(laidOut);
+  const cells = useCallCells(forLayout, call?.cells);
+  const drawn = useMemo(
+    () => (cells.extra.length > 0 ? [...laidOut, ...cells.extra] : laidOut),
+    [laidOut, cells],
+  );
   // A paired original keeps the width its pair needs: its content alone would size it smaller.
   const stream = useMemo(
     () =>
       solveLiveStream(
-        forLayout,
+        cells.extra.length > 0 ? [...forLayout, ...cells.extra] : forLayout,
         order,
         (module) => (pairing.pairOf(module.id) ? null : contentSizeOf(module)),
-        { headline: !opening && !call },
+        { headline: !opening && !call, beside: cells.beside },
       ),
-    [forLayout, order, pairing, opening, call],
+    [forLayout, order, pairing, opening, call, cells],
   );
   // Forms avoid repeats in the order a person reads the canvas: headline, then newest first.
   const readingOrder = useMemo(() => {
@@ -251,14 +257,14 @@ function CanvasLayer({
     <FormsProvider modules={readingOrder}>
       <LiveGrid
         stream={stream}
-        modules={laidOut}
+        modules={drawn}
         scroll={scroll}
         lede={call ? call.lede : lede ? <CanvasLede /> : undefined}
         after={
           call ? (
             <>
               {after}
-              {call.after}
+              {call.after(cells.placed)}
             </>
           ) : (
             after
@@ -266,6 +272,8 @@ function CanvasLayer({
         }
         opening={opening ? <TabOpening headline={opening} modules={modules} /> : undefined}
         renderModule={(module, { headline }) => {
+          const cell = cells.cells.get(module.id);
+          if (cell) return cell.node;
           const pair = pairing.pairOf(module.id);
           return pair ? (
             // A cell has a fixed height: the pair scrolls inside it, as a module body does.

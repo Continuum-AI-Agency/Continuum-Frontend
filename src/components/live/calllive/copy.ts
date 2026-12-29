@@ -11,6 +11,7 @@ export function callLiveLocaleOf(locale: string | null | undefined): CallLiveLoc
 }
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many.replace('#', String(n)));
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const ES = {
   locale: 'es' as CallLiveLocale,
@@ -165,6 +166,20 @@ const ES = {
   onMeta: 'En Meta',
   byExecute: 'por Ejecutar',
   transcriptKept: 'La transcripción queda guardada con la llamada.',
+  seeTranscript: 'Ver la transcripción',
+  transcriptGone: (days: number | null) =>
+    days
+      ? `La transcripción ya no está guardada: se guarda ${plural(days, '1 día', '# días')}.`
+      : 'La transcripción ya no está guardada.',
+  transcriptTitle: 'Transcripción',
+  transcriptLead: 'Solo lectura: así quedó guardada, con quién habló y en qué minuto.',
+  transcriptLoading: 'Leyendo la transcripción…',
+  transcriptFailed: 'No se pudo leer la transcripción. Vuelve a intentarlo.',
+  transcriptEmpty: 'La llamada no dejó texto.',
+  backToSummary: 'Volver al resumen',
+  minute: (clock: string) => `min ${clock}`,
+  speakerClient: 'Cliente',
+  speakerAgency: 'Agencia',
   requests: 'Pedidos sin tarjeta',
   requestsCount: (n: number) => plural(n, '1 tarea para Ejecutar', '# tareas para Ejecutar'),
   requestsLead: 'Cosas que Live no puede hacer sola. Cada una necesita a alguien que se haga cargo.',
@@ -211,7 +226,11 @@ const ES = {
   newMonth: 'mes nuevo',
   costDownGood: 'aquí bajar es bueno',
   onDay: (day: string, value: string) => `El ${day}: ${value}`,
-  monthClosedAt: (value: string) => `El mes anterior iba en ${value} en la llamada.`,
+  monthClosed: (month: string, value: string) => `${capitalized(month)} cerró en ${value}.`,
+  monthWasAt: (day: string, value: string) => `El ${day} iba en ${value}.`,
+  monthCloseLater: (month: string) => `Cómo cerró ${month} se lee con «Actualizar».`,
+  monthCloseFailed: (month: string) => `No se pudo leer cómo cerró ${month}.`,
+  reconnect: (platform: string) => `Volver a conectar ${platform}`,
   notReadThen: (day: string) => `El ${day} no se pudo leer, así que no hay con qué comparar.`,
   stillReading: 'Todavía no dice «Actualizado».',
   notesNotReread:
@@ -373,6 +392,20 @@ const EN: CallLiveCopy = {
   onMeta: 'On Meta',
   byExecute: 'through Execute',
   transcriptKept: 'The transcript stays saved with the call.',
+  seeTranscript: 'See the transcript',
+  transcriptGone: (days) =>
+    days
+      ? `The transcript is no longer saved: transcripts are kept ${days === 1 ? '1 day' : `${days} days`}.`
+      : 'The transcript is no longer saved.',
+  transcriptTitle: 'Transcript',
+  transcriptLead: 'Read-only: as it was saved, with who spoke and at what minute.',
+  transcriptLoading: 'Reading the transcript…',
+  transcriptFailed: 'The transcript could not be read. Try again.',
+  transcriptEmpty: 'The call left no text.',
+  backToSummary: 'Back to the summary',
+  minute: (clock) => `min ${clock}`,
+  speakerClient: 'Client',
+  speakerAgency: 'Agency',
   requests: 'Requests with no card',
   requestsCount: (n) => plural(n, '1 task for Execute', '# tasks for Execute'),
   requestsLead: "Things Live can't do alone. Each one needs someone to own it.",
@@ -413,7 +446,11 @@ const EN: CallLiveCopy = {
   newMonth: 'new month',
   costDownGood: 'lower is better here',
   onDay: (day, value) => `On ${day}: ${value}`,
-  monthClosedAt: (value) => `The previous month was at ${value} on the call.`,
+  monthClosed: (month, value) => `${capitalized(month)} closed at ${value}.`,
+  monthWasAt: (day, value) => `On ${day} it was at ${value}.`,
+  monthCloseLater: (month) => `How ${month} closed is read with “Update”.`,
+  monthCloseFailed: (month) => `How ${month} closed could not be read.`,
+  reconnect: (platform) => `Reconnect ${platform}`,
   notReadThen: (day) => `It could not be read on ${day}, so there is nothing to compare with.`,
   stillReading: 'It does not say “Updated” yet.',
   notesNotReread:
@@ -437,6 +474,17 @@ export function callLiveCopy(locale: CallLiveLocale): CallLiveCopy {
 
 export function useCallLiveLocale(): CallLiveLocale {
   return callLiveLocaleOf(useLocale());
+}
+
+const MONTHS_LONG = {
+  es: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+} as const;
+
+/** "diciembre" / "December" for a "YYYY-MM". */
+export function callMonthName(month: string, locale: CallLiveLocale): string {
+  const index = Number(month.slice(5, 7)) - 1;
+  return MONTHS_LONG[locale][index] ?? month;
 }
 
 const MONTHS = {

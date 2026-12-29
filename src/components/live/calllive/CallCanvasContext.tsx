@@ -5,15 +5,89 @@
 // `after` (the call's proposals) from CallCanvasSlots, and a module frame asks CallModuleMarks for
 // its pill, the line under its title (the quote, who approved it) and its foot (what changed since
 // the last call). Both answer null outside a call's board, and the canvas draws as it always did.
+//
+// A card the call proposed while talking about a module on the board is drawn right after that
+// module, in its section (screen 12): the canvas lays it out as a stand-in cell the solver places
+// beside the module (solveLiveStream `beside`), so the grid's own packing puts the card next to it,
+// in the same section and reading order. A card whose module is not on the board stays in
+// «Propuestas de la llamada».
 
-import { createContext, type ReactNode, useContext } from 'react';
+import type { LiveModule } from '@continuum/contracts';
+import { createContext, type ReactNode, useContext, useMemo } from 'react';
+
+/** A card drawn beside the module the call was talking about. */
+export type CallCanvasCell = { cardId: string; moduleId: string; node: ReactNode };
 
 export type CallCanvasSlots = {
   /** Drawn where the canvas lede goes (the call's header). */
   lede: ReactNode;
-  /** Drawn after the last band (the call's proposals). */
-  after: ReactNode;
+  /** Drawn after the last band: the call's proposals, less the cards drawn beside a module. */
+  after: (beside: ReadonlySet<string>) => ReactNode;
+  /** Cards to draw right after the module they are about. */
+  cells?: readonly CallCanvasCell[];
 };
+
+/** The grid id of a card's cell (never a module id: those are uuids). */
+export const callCellId = (cardId: string) => `call-card:${cardId}`;
+
+export type CallCellsLayout = {
+  /** The stand-in modules the grid lays the cards out with. */
+  extra: LiveModule[];
+  /** For the solver: by cell id, the module it goes beside. */
+  beside: ReadonlyMap<string, string>;
+  /** By cell id: the card drawn there. */
+  cells: ReadonlyMap<string, CallCanvasCell>;
+  /** The cards drawn beside a module (the rest stay in the proposals). */
+  placed: ReadonlySet<string>;
+};
+
+const NO_CELLS: CallCellsLayout = { extra: [], beside: new Map(), cells: new Map(), placed: new Set() };
+
+/**
+ * Each card as a stand-in cell beside the module it is about: one M cell, locked (its content does
+ * not size it), drawn in flow (as tall as the card, up to its row), seeded (never one of the
+ * latest turn's). Cards whose module is not drawn on this canvas are left out.
+ */
+export function callCellsInto(
+  modules: readonly LiveModule[],
+  cells: readonly CallCanvasCell[] | undefined,
+): CallCellsLayout {
+  const byId = new Map(
+    modules.filter((module) => module.state !== 'removed').map((module) => [module.id, module]),
+  );
+  const here = (cells ?? []).filter((cell) => byId.has(cell.moduleId));
+  if (here.length === 0) return NO_CELLS;
+  const extra: LiveModule[] = [];
+  const beside = new Map<string, string>();
+  const byCell = new Map<string, CallCanvasCell>();
+  for (const cell of here) {
+    const near = byId.get(cell.moduleId) as LiveModule;
+    const id = callCellId(cell.cardId);
+    beside.set(id, near.id);
+    byCell.set(id, cell);
+    extra.push({
+      ...near,
+      id,
+      type: 'call-card',
+      archetype: 'alert',
+      size: 'M',
+      locked: true,
+      pinned: false,
+      origin: 'system',
+      turn: 0,
+      envelope: { status: 'ready', data: null, source: near.envelope.source },
+    });
+  }
+  return { extra, beside, cells: byCell, placed: new Set(here.map((cell) => cell.cardId)) };
+}
+
+/** callCellsInto for a canvas layer, kept stable while its inputs are. */
+export function useCallCells(
+  modules: readonly LiveModule[],
+  cells: readonly CallCanvasCell[] | undefined,
+): CallCellsLayout {
+  return useMemo(() => callCellsInto(modules, cells), [modules, cells]);
+}
 
 export type CallModuleMark = {
   pill?: ReactNode;

@@ -24,6 +24,7 @@ import {
   type CallLiveStreamsResponse,
   type CallTasksInput,
   type CallTasksResponse,
+  type CallTranscriptResponse,
   callBoardKeepResponseSchema,
   callBoardRefreshResponseSchema,
   callBoardResponseSchema,
@@ -39,6 +40,7 @@ import {
   callLiveStreamResponseSchema,
   callLiveStreamsResponseSchema,
   callTasksResponseSchema,
+  callTranscriptResponseSchema,
 } from '@continuum/contracts';
 import { request } from '@/lib/api/http';
 
@@ -81,7 +83,15 @@ export type CallLiveApi = {
   keep(streamId: string, body: CallBoardKeepInput): Promise<CallBoardKeepResponse>;
   boards(brandId: string): Promise<CallBoardsResponse>;
   board(brandId: string, canvasId: string): Promise<CallBoardResponse>;
-  refresh(brandId: string, canvasId: string, locale: Locale): Promise<CallBoardRefreshResponse>;
+  /** "Actualizar" (every module) or "Volver a leer" on one module (`moduleId`). */
+  refresh(
+    brandId: string,
+    canvasId: string,
+    locale: Locale,
+    moduleId?: string,
+  ): Promise<CallBoardRefreshResponse>;
+  /** "Ver la transcripción": the call's stored transcript, or `gone` past the retention setting. */
+  transcript(brandId: string, streamId: string): Promise<CallTranscriptResponse>;
 };
 
 const brandQuery = (brandId: string) => `?brandId=${encodeURIComponent(brandId)}`;
@@ -177,13 +187,18 @@ export const callLiveApi: CallLiveApi = {
       path: `${callCardPath('board', { canvasId })}${brandQuery(brandId)}`,
       schema: callBoardResponseSchema,
     }),
-  refresh: (brandId, canvasId, locale) =>
+  refresh: (brandId, canvasId, locale, moduleId) =>
     request<CallBoardRefreshResponse>({
       path: callCardPath('refresh', { canvasId }),
       method: 'POST',
-      body: { brandId, locale },
+      body: { brandId, locale, ...(moduleId ? { moduleId } : {}) },
       schema: callBoardRefreshResponseSchema,
       timeoutMs: 60_000,
+    }),
+  transcript: (brandId, streamId) =>
+    request<CallTranscriptResponse>({
+      path: `${callCardPath('transcript', { id: streamId })}${brandQuery(brandId)}`,
+      schema: callTranscriptResponseSchema,
     }),
 };
 
@@ -196,4 +211,6 @@ export const callLiveQueryKeys = {
   boards: (brandId: string) => ['live', 'calllive', brandId, 'boards'] as const,
   board: (brandId: string, canvasId: string) =>
     ['live', 'calllive', brandId, 'board', canvasId] as const,
+  transcript: (brandId: string, streamId: string) =>
+    ['live', 'calllive', brandId, 'transcript', streamId] as const,
 };
