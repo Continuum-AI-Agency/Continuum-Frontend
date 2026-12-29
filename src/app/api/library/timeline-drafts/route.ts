@@ -125,7 +125,10 @@ async function loadPoolMedia(
       const original = { path: row.storage_path, bucket: row.bucket, version: row.updated_at };
       if (
         row.kind !== 'image' ||
-        !needsConvertedStill({ fileName: row.file_name ?? row.storage_path })
+        !needsConvertedStill({
+          fileName: row.file_name ?? row.storage_path,
+          mimeType: row.mime_type,
+        })
       )
         return original;
       const still = row.head_version_id

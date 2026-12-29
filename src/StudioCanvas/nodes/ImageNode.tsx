@@ -102,9 +102,38 @@ const REFERENCE_TYPE_LABELS: Readonly<Record<string, string>> = {
   person: 'Person',
 };
 
-// The photos still being converted, by node: kept outside the component so a node that scrolls out
-// of view and back still knows its photo, and Retry needs no second pick.
-const pendingPhotos = new Map<string, File>();
+type Placed = {
+  /** When the user chose it: a slower, older choice never replaces a newer one. */
+  order: number;
+  /** A phone photo that has no still yet, kept so Retry needs no second pick. */
+  photo?: File;
+  converting?: boolean;
+};
+
+// What was last put on each node: kept outside the component so a node that scrolls out of view
+// and back still knows its photo.
+const placedByNode = new Map<string, Placed>();
+let lastOrder = 0;
+const nextOrder = () => ++lastOrder;
+
+/** Puts a choice on its node, or answers null when the node already has a newer one. */
+function place(nodeId: string, order: number, photo?: File): Placed | null {
+  if ((placedByNode.get(nodeId)?.order ?? 0) > order) return null;
+  const placed: Placed = { order, photo };
+  placedByNode.set(nodeId, placed);
+  return placed;
+}
+
+// A deleted node, or one whose canvas closed, lets go of its photo. The rest of the entry stays:
+// an undo can bring the node back while the upload still runs.
+useStudioStore.subscribe((state, previous) => {
+  if (state.nodes === previous.nodes) return;
+  for (const [nodeId, placed] of placedByNode) {
+    if (!placed.photo) continue;
+    const isNode = (node: StudioNode) => node.id === nodeId;
+    if (previous.nodes.some(isNode) && !state.nodes.some(isNode)) placed.photo = undefined;
+  }
+});
 
 const EMPTY_REFERENCE: Partial<ImageNodeData> = {
   image: undefined,
@@ -117,6 +146,8 @@ const EMPTY_REFERENCE: Partial<ImageNodeData> = {
   bucket: undefined,
   sourceUrl: undefined,
   renditionRole: undefined,
+  referenceStatus: undefined,
+  referenceError: undefined,
 };
 
 /** By type, or by extension: browsers name no type for many phone photos. */
@@ -218,6 +249,7 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
 
   const applyPreviewImage = useCallback(
     (opts: {
+      order: number;
       src: string;
       fileName?: string;
       assetId?: string;
@@ -226,13 +258,12 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
       bucket?: string;
       sourceUrl?: string;
     }) => {
-      pendingPhotos.delete(id);
+      if (!place(id, opts.order)) return;
       setPreview(opts.src);
       updateNodeData(id, {
+        ...EMPTY_REFERENCE,
         image: opts.src,
         originalImage: opts.src,
-        markupLayer: undefined,
-        hasMarkup: false,
         fileName: opts.fileName,
         assetId: opts.assetId,
         assetVersionId: opts.assetVersionId,
@@ -273,21 +304,9 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
   }, [data.originalImage, data.image, id, updateNodeData, triggerSave, show, translateUi]);
 
   const handleClearReference = useCallback(() => {
-    pendingPhotos.delete(id);
+    place(id, nextOrder());
     setPreview(undefined);
-    updateNodeData(id, {
-      image: undefined,
-      originalImage: undefined,
-      markupLayer: undefined,
-      hasMarkup: false,
-      fileName: undefined,
-      assetId: undefined,
-      assetVersionId: undefined,
-      sourcePath: undefined,
-      bucket: undefined,
-      sourceUrl: undefined,
-      aspectRatio: '1:1',
-    });
+    updateNodeData(id, { ...EMPTY_REFERENCE, fileName: undefined, aspectRatio: '1:1' });
     snapNodeToAspectRatio('1:1');
     triggerSave();
   }, [id, snapNodeToAspectRatio, triggerSave, updateNodeData]);
@@ -315,12 +334,29 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
     };
   }, [data.aspectRatio, detectAspectRatioFromImage, preview, snapNodeToAspectRatio, triggerSave]);
 
+  // An upload writes to the node only while its picture is still the one there.
+  const uploadDepsFor = useCallback(
+    (placed: Placed) => {
+      const isCurrent = () => placedByNode.get(id) === placed;
+      return {
+        updateNodeData: (nodeId: string, patch: Partial<StudioNode['data']>) => {
+          if (isCurrent()) updateNodeData(nodeId, patch);
+        },
+        triggerSave: () => {
+          if (isCurrent()) triggerSave();
+        },
+      };
+    },
+    [id, triggerSave, updateNodeData],
+  );
+
   // Upload the local file to durable storage and swap the node to its signed URL
   // (processing -> ready/error badge). The base64 preview set by applyPreviewImage
   // remains the emergency fallback if the upload fails.
   const uploadLocalReference = useCallback(
     (
       file: File,
+      placed: Placed,
       previewData?: {
         image: string;
         originalImage: string;
@@ -338,7 +374,7 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
         if (previewData) updateNodeData(id, previewData);
         return;
       }
-      const deps = { updateNodeData, triggerSave };
+      const deps = uploadDepsFor(placed);
       if (previewData) {
         void stageAndUploadReferenceFile(
           { nodeId: id, file, brandId, field: 'image', previewData },
@@ -348,34 +384,29 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
       }
       void uploadReferenceFile({ nodeId: id, file, brandId, field: 'image' }, deps);
     },
-    [brandId, id, triggerSave, updateNodeData],
+    [brandId, id, updateNodeData, uploadDepsFor],
   );
 
   // A phone photo is never drawn from its own bytes: the node waits, empty, for the stored still.
   const uploadPhoto = useCallback(
     (file: File) => {
-      pendingPhotos.set(id, file);
-      const isCurrent = () => pendingPhotos.get(id) === file;
+      const placed = place(id, nextOrder(), file);
+      if (!placed) return;
       updateNodeData(id, { ...EMPTY_REFERENCE, fileName: file.name });
       if (!brandId) {
         updateNodeData(id, { referenceStatus: 'error' });
         return;
       }
+      placed.converting = true;
       void uploadReferenceFile(
         { nodeId: id, file, brandId, field: 'image' },
-        {
-          updateNodeData: (nodeId, patch) => {
-            if (isCurrent()) updateNodeData(nodeId, patch);
-          },
-          triggerSave: () => {
-            if (isCurrent()) triggerSave();
-          },
-        },
+        uploadDepsFor(placed),
       ).then((stored) => {
-        if (stored && isCurrent()) pendingPhotos.delete(id);
+        placed.converting = false;
+        if (stored) placed.photo = undefined;
       });
     },
-    [brandId, id, triggerSave, updateNodeData],
+    [brandId, id, updateNodeData, uploadDepsFor],
   );
 
   const fileToDataUrl = useCallback(
@@ -403,11 +434,13 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
         uploadPhoto(file);
         return;
       }
+      const order = nextOrder();
       try {
         const result = await fileToDataUrl(file);
-        pendingPhotos.delete(id);
+        const placed = place(id, order);
+        if (!placed) return;
         setPreview(result);
-        uploadLocalReference(file, {
+        uploadLocalReference(file, placed, {
           image: result,
           originalImage: result,
           markupLayer: undefined,
@@ -442,7 +475,7 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
   // kept on failure). If no local bytes remain (e.g. after a reload), reopen the
   // file picker instead.
   const handleRetryUpload = useCallback(async () => {
-    const photo = pendingPhotos.get(id);
+    const photo = placedByNode.get(id)?.photo;
     if (photo) {
       uploadPhoto(photo);
       return;
@@ -452,12 +485,14 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
       fileInputRef.current?.click();
       return;
     }
+    const order = nextOrder();
     try {
       const blob = await (await fetch(src)).blob();
       const file = new File([blob], data.fileName || 'upload', {
         type: blob.type || 'application/octet-stream',
       });
-      uploadLocalReference(file);
+      const placed = place(id, order);
+      if (placed) uploadLocalReference(file, placed);
     } catch {
       fileInputRef.current?.click();
     }
@@ -487,6 +522,7 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
 
       if (!rawPayload) return;
 
+      const order = nextOrder();
       const resolved = await resolveCreativeAssetDrop(
         rawPayload,
         resolveCanvasDropBase64,
@@ -512,6 +548,7 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
       }
 
       applyPreviewImage({
+        order,
         src: resolved.dataUrl,
         fileName: resolved.fileName,
         assetId: resolved.assetId,
@@ -594,7 +631,7 @@ export function ImageNode({ id, data, selected }: NodeProps<ReactFlowNode<ImageN
   // A photo left converting when the canvas was closed has no upload behind it any more.
   const unshownPhoto = !preview && needsConvertedStill({ fileName: data.fileName ?? '' });
   const photoConverting =
-    unshownPhoto && data.referenceStatus === 'processing' && pendingPhotos.has(id);
+    unshownPhoto && data.referenceStatus === 'processing' && placedByNode.get(id)?.converting;
   const photoFailed = unshownPhoto && Boolean(data.referenceStatus) && !photoConverting;
 
   return (

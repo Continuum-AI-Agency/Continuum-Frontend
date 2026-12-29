@@ -86,6 +86,7 @@ import { CalendarToolbar } from './CalendarToolbar';
 import {
   buildDayRange,
   buildWeekDays,
+  drawnDayIds,
   formatDayId,
   formatWeekHeading,
   formatWeekRange,
@@ -888,9 +889,13 @@ function OrganicCalendarWorkspaceInner({
     return buildDayRange(monthStart, monthEnd).map((day) => day.id);
   }, [viewMode, visibleWeekDays, listDays, monthAnchorDate]);
 
+  const countedDayIds = React.useMemo(
+    () => drawnDayIds(viewMode, monthAnchorDate, visibleDayIds),
+    [viewMode, monthAnchorDate, visibleDayIds],
+  );
   const hiddenPostCount = React.useMemo(
-    () => countHiddenPosts(destinationDays, gridDays, [...visibleDayIds, UNSCHEDULED_DAY_ID]),
-    [destinationDays, gridDays, visibleDayIds],
+    () => countHiddenPosts(destinationDays, gridDays, countedDayIds),
+    [destinationDays, gridDays, countedDayIds],
   );
   const handleShowAllPosts = React.useCallback(() => {
     restoreView();
@@ -899,9 +904,9 @@ function OrganicCalendarWorkspaceInner({
   // The list shows every loaded post; week and month show only their own days.
   const visiblePostedCount = React.useMemo(() => {
     if (viewMode === 'list') return postedContent.length;
-    const visible = new Set(visibleDayIds);
-    return postedContent.filter((post) => visible.has(post.dayId)).length;
-  }, [postedContent, viewMode, visibleDayIds]);
+    const counted = new Set(countedDayIds);
+    return postedContent.filter((post) => counted.has(post.dayId)).length;
+  }, [postedContent, viewMode, countedDayIds]);
 
   // Where a "+" with no day of its own lands (the toolbar button, the right-click
   // "New post"): the day the user last clicked, else today when it is on screen,

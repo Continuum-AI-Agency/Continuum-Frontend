@@ -103,9 +103,12 @@ function toDisplay(version: MediaAssetVersion, commentCount: number): VersionDis
     versionNumber: version.versionNumber,
     fileName: version.fileName,
     mimeType: version.mimeType,
-    // Only Safari paints a HEIC: its version draws the converted still.
+    // Only Safari paints a HEIC: its version draws the converted still, and tries the original
+    // while there is none (VersionPreview falls back to an icon where that does not paint).
     signedUrl:
-      (needsConvertedStill(version) ? version.preview?.signedUrl : version.signedUrl) ?? null,
+      (needsConvertedStill(version) ? version.preview?.signedUrl : null) ??
+      version.signedUrl ??
+      null,
     authorName: version.authorName ?? null,
     note: version.note ?? null,
     createdAt: version.createdAt,
@@ -139,8 +142,13 @@ function VersionPreview({
   version: Pick<VersionDisplay, 'mimeType' | 'signedUrl' | 'fileName' | 'stillUrl'>;
   className?: string;
 }) {
+  const [unpaintableUrl, setUnpaintableUrl] = useState<string | null>(null);
   const base = cn('flex items-center justify-center overflow-hidden rounded bg-muted', className);
-  if (version.signedUrl && version.mimeType.startsWith('image/')) {
+  if (
+    version.signedUrl &&
+    version.signedUrl !== unpaintableUrl &&
+    version.mimeType.startsWith('image/')
+  ) {
     return (
       <div className={base}>
         <img
@@ -149,6 +157,7 @@ function VersionPreview({
           src={version.signedUrl}
           alt={version.fileName}
           loading="lazy"
+          onError={() => setUnpaintableUrl(version.signedUrl)}
           className="h-full w-full object-cover"
         />
       </div>

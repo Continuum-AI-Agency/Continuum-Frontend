@@ -141,6 +141,15 @@ describe('names a person typed', () => {
     expect(displayCustomField(seeded(0, { name: 'Usage rights' }), t).name).toBe('Usage rights');
   });
 
+  test('a starter field whose built-in options were all replaced keeps its translated name', () => {
+    const options = [{ id: 'b7f7c3d2', label: 'Campaign only' }];
+    const shown = displayCustomField(seeded(1, { options }), t);
+    expect(shown.name).toBe('Derechos de uso');
+    expect(customFieldChoiceOptions(shown).map((option) => option.label)).toEqual([
+      'Campaign only',
+    ]);
+  });
+
   test('a renamed option and an added option show as typed', () => {
     const field = seeded(1);
     const options = [

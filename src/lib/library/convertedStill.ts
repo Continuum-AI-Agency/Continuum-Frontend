@@ -82,6 +82,19 @@ export async function awaitConvertedStill(
   throw new Error('The photo could not be converted', { cause: refusal });
 }
 
+/** A URL the browser can paint for a stored phone photo, or '' when no still could be made. */
+export async function convertedStillUrl(
+  photo: PhotoRef,
+  deps: AwaitConvertedStillDeps = {},
+): Promise<string> {
+  try {
+    return (await awaitConvertedStill(photo, deps)).signedUrl;
+  } catch (error) {
+    console.warn('[library] no converted still for an uploaded photo', error);
+    return '';
+  }
+}
+
 /**
  * uploadMediaAsset for a surface that draws the file it just stored: `signedUrl` is then a URL
  * the browser can paint. A phone photo waits for its converted still, and has '' when none could
@@ -95,15 +108,9 @@ export async function uploadMediaAssetForDisplay(
   if (!needsConvertedStill({ fileName: params.file.name, mimeType: params.file.type })) {
     return uploaded;
   }
-  const signedUrl = await awaitConvertedStill(
+  const signedUrl = await convertedStillUrl(
     { brandId: params.brandId, assetId: uploaded.assetId, assetVersionId: uploaded.versionId },
     deps,
-  ).then(
-    (still) => still.signedUrl,
-    (error: unknown) => {
-      console.warn('[library] no converted still for an uploaded photo', error);
-      return '';
-    },
   );
   return { ...uploaded, signedUrl };
 }

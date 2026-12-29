@@ -1509,5 +1509,6 @@
   "driveHandoffTitle": "Import from Google Drive",
   "driveHandoffBody": "Pick files from your Google Drive to add them to {brand}'s knowledge. Continuum can open only the files you pick.",
   "driveHandoffDone": "Done. You can go back to your chat.",
-  "relinkDraftsNotice": "Relinking does not restart cancelled posts. Choose a new time and approve each draft again."
+  "relinkDraftsNotice": "Relinking does not restart cancelled posts. Choose a new time and approve each draft again.",
+  "photoStoredNotConverted": "This photo is saved in your Library, but it could not be prepared for the chat. Try again."
 }
