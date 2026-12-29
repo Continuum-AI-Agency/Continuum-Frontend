@@ -36,16 +36,26 @@ export const organicDeliveryCheckRequestSchema = z
   .strict();
 export type OrganicDeliveryCheckRequest = z.infer<typeof organicDeliveryCheckRequestSchema>;
 
+/** Where the person answered: the planner (web) or an approved Ejecutar plan (Jaina's card). */
+export const deliveryCheckSourceSchema = z.enum(['web', 'ejecutar']);
+export type DeliveryCheckSource = z.infer<typeof deliveryCheckSourceSchema>;
+
 /**
  * `content_json.deliveryConfirmation` on a draft settled this way: who said it is live (the
  * platform, by a read that found the post; or a person, when the platform could not be read),
  * when, and the post id when there is one. A published draft with no post id and no person's
  * word is still waiting on the platform's receipt.
+ *
+ * `userId` is the person who answered, `source` where they did, and `executionId` the Ejecutar
+ * plan they approved when it came from one. Absent on rows settled before these were recorded.
  */
 export const deliveryConfirmationSchema = z.object({
   by: z.enum(['platform', 'person']),
   at: z.string(),
   postId: z.string().nullable(),
+  userId: z.string().nullable().optional(),
+  source: deliveryCheckSourceSchema.optional(),
+  executionId: z.string().nullable().optional(),
 });
 export type DeliveryConfirmation = z.infer<typeof deliveryConfirmationSchema>;
 

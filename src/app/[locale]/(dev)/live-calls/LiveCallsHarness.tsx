@@ -276,8 +276,10 @@ function scenarioOf(screen: Screen, lang: Lang): Scenario {
               ...(fixPlatform(lang).target as Extract<CallCard['target'], { kind: 'platform_change' }>),
               entityName: say('Remarketing – Carrusel', 'Remarketing – Carousel'),
               field: 'daily_budget',
-              before: '500',
-              after: '450',
+              // Meta's minor units in the account's currency: $500 → $450.
+              before: '50000',
+              after: '45000',
+              currency: 'MXN',
             },
             outcome: {
               reason: {
@@ -320,7 +322,7 @@ function scenarioOf(screen: Screen, lang: Lang): Scenario {
             ...platform,
             id: id(7),
             title: say('Bajar 10 % «Remarketing – Carrusel»', 'Lower “Remarketing – Carousel” 10 %'),
-            target: { ...budget, entityName: say('Remarketing – Carrusel', 'Remarketing – Carousel'), field: 'daily_budget', before: '900', after: '810' },
+            target: { ...budget, entityName: say('Remarketing – Carrusel', 'Remarketing – Carousel'), field: 'daily_budget', before: '90000', after: '81000', currency: 'MXN' },
             status: 'not_applied',
             approval: fixApproval('Ana', FIX_ANA, 960),
             outcome: {

@@ -52,6 +52,20 @@ describe('organic planner steps', () => {
     ).toBe(false);
   });
 
+  it('keeps the draft version a planner fix was planned on, through the stored step (review-56 S12)', () => {
+    const params = organicParamsSchema.parse({
+      kind: 'organic',
+      draftId: DRAFT,
+      op: 'delivery_check',
+      answer: 'published',
+      expectedUpdatedAt: '2026-12-29T03:00:00.000Z',
+    });
+    expect(params.expectedUpdatedAt).toBe('2026-12-29T03:00:00.000Z');
+    expect(organicParamsSchema.parse({ kind: 'organic', draftId: DRAFT }).expectedUpdatedAt).toBe(
+      undefined,
+    );
+  });
+
   it('reads a planner re-read as a verification', () => {
     expect(
       executionVerificationSchema.parse({

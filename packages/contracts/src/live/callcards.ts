@@ -24,7 +24,8 @@ import { z } from 'zod';
 import { type LiveFigure, liveFigureSchema } from './archetypes';
 import { liveLocalizedSchema } from './catalog';
 import { type LiveEnvelope, liveEnvelopeStatusSchema } from './envelope';
-import { EXECUTION_CARD_STATES, type ExecutionCardState } from './executions';
+import { EXECUTION_CARD_STATES, type ExecutionCardState, executionDiffRowWords } from './executions';
+import { LIVE_NOT_MEASURED, formatLiveMoney } from './format';
 import { type LiveModule, liveParamsSchema } from './module';
 
 const uuid = z.string().uuid();
@@ -126,6 +127,17 @@ export const callCardTargetSchema = z.discriminatedUnion('kind', [
     field: z.enum(['status', 'daily_budget']),
     before: z.string().max(64).nullable(),
     after: z.string().min(1).max(64),
+    /**
+     * A daily budget's currency (ISO 4217), as Ejecutar reads it from the ad account: `before` and
+     * `after` are in Meta's minor units for it, said by callCardBudgetWords ("$500 MXN"). Null when
+     * Meta could not say it (the card is refused and `after` is the amount as said); absent on a
+     * status change.
+     */
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3}$/)
+      .nullable()
+      .optional(),
     /** The Ejecutar plan behind the card (propose → approve → paid_manage); null until planned. */
     executionId: uuid.nullable(),
     /** What Ejecutar charges when it applies ("2 créditos"); null until planned. */
@@ -197,6 +209,41 @@ export function callCardsForApproveAll(cards: readonly CallCard[]): CallCard[] {
   return cards
     .filter((card) => card.status === 'proposed' && callCardIsBoard(card))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+/**
+ * A budget card's amounts as people read them, the same on the card's title, its diff and the
+ * Backend's words: the platform's minor units in the account's currency (Ejecutar's scale,
+ * executionDiffRowWords) spelled by the Live money rule (formatLiveMoney): "$500 MXN" →
+ * "$5000 MXN" in es, "$5,000 MXN" in en. With no currency the amount said goes bare and today's is
+ * not known. Null for a status change.
+ */
+export function callCardBudgetWords(
+  target: CallCardTarget,
+  language: 'es' | 'en',
+): { before: string; after: string } | null {
+  if (target.kind !== 'platform_change' || target.field !== 'daily_budget') return null;
+  const currency = target.currency ?? null;
+  if (!currency) return { before: LIVE_NOT_MEASURED, after: target.after };
+  const amount = (value: string | null) => (value === null ? null : Number(value));
+  const words = executionDiffRowWords(
+    {
+      field: 'daily_budget',
+      label: 'daily_budget',
+      before: amount(target.before),
+      after: amount(target.after),
+    },
+    {
+      platform: target.platform === 'google' ? 'google_ads' : 'meta_ads',
+      level: target.level,
+      id: target.entityId,
+      name: target.entityName,
+      currency,
+    },
+    language,
+    (major, code) => formatLiveMoney(major, code, language),
+  );
+  return { before: words.before, after: words.after };
 }
 
 const PLATFORM_NAME = { meta: 'Meta', google: 'Google' } as const;

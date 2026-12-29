@@ -64,6 +64,35 @@ describe('deliveryConfirmationSchema', () => {
       deliveryConfirmationSchema.safeParse({ by: 'agent', at: 'x', postId: null }).success,
     ).toBe(false);
   });
+
+  test('records which person answered, where, and the Ejecutar plan (review-56 S13)', () => {
+    const said = deliveryConfirmationSchema.parse({
+      by: 'person',
+      at: '2026-12-29T19:00:00Z',
+      postId: null,
+      userId: '22222222-2222-4222-8222-222222222222',
+      source: 'ejecutar',
+      executionId: '44444444-4444-4444-8444-444444444444',
+    });
+    expect(said).toMatchObject({
+      userId: '22222222-2222-4222-8222-222222222222',
+      source: 'ejecutar',
+    });
+    expect(said.executionId).toBe('44444444-4444-4444-8444-444444444444');
+    // A row settled before these were recorded still reads.
+    expect(
+      deliveryConfirmationSchema.parse({ by: 'person', at: '2026-12-29T19:00:00Z', postId: null })
+        .userId,
+    ).toBeUndefined();
+    expect(
+      deliveryConfirmationSchema.safeParse({
+        by: 'person',
+        at: 'x',
+        postId: null,
+        source: 'slack',
+      }).success,
+    ).toBe(false);
+  });
 });
 
 describe('isUnconfirmedSend', () => {

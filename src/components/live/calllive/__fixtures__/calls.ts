@@ -164,6 +164,25 @@ export function fixPlatform(lang: Lang, patch: Partial<CallCard> = {}): CallCard
   });
 }
 
+/** A daily budget heard on the call: Meta's minor units in the account's currency (invented). */
+export function fixBudget(lang: Lang, patch: Partial<CallCard> = {}): CallCard {
+  const pause = fixPlatform(lang);
+  return {
+    ...pause,
+    id: '00000000-0000-4000-8000-00000000c0b1',
+    title: say(lang, 'Presupuesto diario de «Prospección – Video 15s»: $800 MXN → $1200 MXN', 'Daily budget of «Prospecting – Video 15s»: $800 MXN → $1,200 MXN'),
+    target: {
+      ...(pause.target as Extract<CallCard['target'], { kind: 'platform_change' }>),
+      level: 'adset',
+      field: 'daily_budget',
+      before: '80000',
+      after: '120000',
+      currency: 'MXN',
+    },
+    ...patch,
+  };
+}
+
 export function fixApproval(name: string, userId: string, atSeconds: number, via: 'desktop' | 'phone' = 'desktop') {
   return { userId, name, via, at: at(atSeconds), atSeconds };
 }

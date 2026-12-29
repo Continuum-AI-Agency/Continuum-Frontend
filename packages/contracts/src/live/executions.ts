@@ -392,6 +392,12 @@ export const organicParamsSchema = z
       .optional(),
     /** `delivery_check`: what the person said after looking at the account. */
     answer: z.enum(['published', 'not_published']).optional(),
+    /**
+     * A planner fix: the draft's `updated_at` the plan was read on, set by the plan (never by the
+     * proposer). A run that finds another version (the post was sent again, edited, moved) writes
+     * nothing and the plan goes back for approval on the version there now.
+     */
+    expectedUpdatedAt: z.string().min(1).max(64).optional(),
   })
   .superRefine((params, issue) => {
     if (params.op === 'reschedule_failed' && (!params.dayId || !params.timeOfDay))
