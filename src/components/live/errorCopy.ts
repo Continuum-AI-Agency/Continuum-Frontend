@@ -657,8 +657,8 @@ export const LIVE_ERROR_COPY: Readonly<Record<LiveErrorCode, Words>> = {
     en: 'Live’s vitals could not be read.',
   },
   live_watchman_failed: {
-    es: 'Watchman no respondió. Intenta de nuevo.',
-    en: 'Watchman did not answer. Try again.',
+    es: 'Scout no respondió. Intenta de nuevo.',
+    en: 'Scout did not answer. Try again.',
   },
   rate_limited: {
     es: 'Demasiadas solicitudes. Espera un momento.',

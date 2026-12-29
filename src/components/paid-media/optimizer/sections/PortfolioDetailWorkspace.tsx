@@ -121,6 +121,8 @@ import { SuggestionAsk } from './detail/SuggestionAsk';
 import { useAdhocSuggestionMutations, useAdhocSuggestions } from './detail/useAdhocSuggestions';
 import { usePortfolioMetrics } from './detail/usePortfolioMetrics';
 import { vsTargetColumn } from './detail/vsTargetColumn';
+import { GoalPanel } from './goal/GoalPanel';
+import { readPortfolioGoal } from './goal/goalReadModel';
 import {
   OptimizerActionsPortfolioGroup,
   useAudienceCardActions,
@@ -337,6 +339,15 @@ export function PortfolioDetailWorkspace({
   const flightPacing = buildFlightPacing({
     portfolio,
     runPacing: latestRun?.pacing ?? null,
+    snapshots: snapshotsQuery.data,
+    enrolledIds,
+    today,
+  });
+  // Where the goal (dates, budget, cost per result) will land, from the same daily rows.
+  const goalRead = readPortfolioGoal({
+    portfolio,
+    costTarget: portfolio.cpa_target ?? null,
+    metric,
     snapshots: snapshotsQuery.data,
     enrolledIds,
     today,
@@ -805,6 +816,15 @@ export function PortfolioDetailWorkspace({
               {uiText('check_again_fb7099a')}
             </Button>
           </div>
+        ) : null}
+
+        {enrolledQuery.isSuccess && snapshotsQuery.isSuccess ? (
+          <GoalPanel
+            currency={heroCurrency}
+            onEditSetting={onEditSetting}
+            read={goalRead}
+            resultWord={resultWords(metric.kpiField, metric.resultLabel, uiText).many}
+          />
         ) : null}
 
         <PortfolioHero

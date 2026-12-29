@@ -47,7 +47,7 @@ export default async function AutomationsPage() {
               {uiText('watch_open_watches')}
             </Link>
             <Link
-              href="/automations/watchman"
+              href="/automations/scout"
               className="rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:border-violet-500/40 hover:bg-violet-500/[0.03]"
             >
               {uiText('watch_agents_title')}

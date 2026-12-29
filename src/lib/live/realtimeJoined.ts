@@ -1,7 +1,7 @@
 'use client';
 
 // Live — whether a brand's realtime tail (realtime.ts) is joined right now. A read that polls only
-// because something could change without the page hearing it (Watchman's overlay) polls only while
+// because something could change without the page hearing it (Scout's overlay) polls only while
 // the tail is not joined: the rows it would poll for arrive on the topic and re-read it
 // (applyLiveRow). Polling stays as the fallback for a tail that never joined or dropped.
 

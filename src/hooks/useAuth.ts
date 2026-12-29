@@ -92,25 +92,13 @@ export function useAuth() {
     });
   };
 
-  const completeSignIn = async (signIn: () => Promise<SignInResult>): Promise<boolean> => {
+  // A sign-in that succeeds answers with a redirect, which the transition follows; only a refusal
+  // comes back here.
+  const completeSignIn = (signIn: () => Promise<SignInResult>): void => {
     setError(null);
-
-    return new Promise((resolve) => {
-      startTransition(async () => {
-        const result = await signIn();
-
-        if (!result.success) {
-          setError(result.error);
-          resolve(false);
-          return;
-        }
-
-        // The action set the session cookie server-side; refresh so the server
-        // tree re-renders as authenticated before navigating.
-        router.refresh();
-        router.replace(result.data.redirectPath);
-        resolve(true);
-      });
+    startTransition(async () => {
+      const result = await signIn();
+      if (!result.success) setError(result.error);
     });
   };
 
@@ -171,9 +159,7 @@ export function useAuth() {
         popup.close();
       } catch {}
 
-      router.refresh();
-      const nextRedirect = redirectTo ?? '/dashboard';
-      router.replace(nextRedirect);
+      router.replace(redirectTo ?? '/dashboard');
     } catch {
       setError(uiText('authPopupFailed'));
     } finally {

@@ -89,8 +89,8 @@ export function liveActionChangesOf(
 }
 
 /**
- * What each source's call allows before it runs. Watchman rules carry their own inverse; the
- * Optimizer's decision, a Watchman proposal and a publish have none; a Live executable write
+ * What each source's call allows before it runs. Scout rules carry their own inverse; the
+ * Optimizer's decision, a Scout proposal and a publish have none; a Live executable write
  * learns it from the platform's receipt.
  */
 const REVERT_SUPPORT: Record<string, LiveActionRevertability['status']> = {

@@ -11,7 +11,7 @@
 //                     the last 28 days of the Optimizer's own cpa_series (scenario.ts). Applying a
 //                     scenario files one budget proposal per moved portfolio in the inbox (the
 //                     executable `paid-portfolio-settings` preview), never a direct write.
-//   paid-cost-watch   the portfolio's cost per result over time with the brand's Watchman paid
+//   paid-cost-watch   the portfolio's cost per result over time with the brand's Scout paid
 //                     rules drawn as threshold lines (eventMarks) and each fired alert as a mark;
 //                     a threshold line is dragged to move the rule.
 

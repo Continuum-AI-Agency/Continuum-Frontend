@@ -20,9 +20,9 @@ import { ContextDrawer } from '../context/ContextDrawer';
 import { BrandDatesSettings } from '../events/BrandDatesSettings';
 import { useEventsCopy } from '../events/copy';
 import { ListeningSheet } from '../listening/ListeningButton';
+import { ScoutOverlay } from '../scout/rules/ScoutOverlay';
 import { useSuggestCopy } from '../suggest/copy';
 import { TrendsSheet } from '../trends/TrendsButton';
-import { WatchmanOverlay } from '../watchman/WatchmanOverlay';
 
 export type LiveHeaderSheet =
   | 'scout'
@@ -95,7 +95,7 @@ export function LiveHeaderSheets({
     onOpenChange(next ? which : null);
   return (
     <>
-      <WatchmanOverlay
+      <ScoutOverlay
         brandId={brandId}
         open={open === 'scout' || open === 'scout-findings'}
         onOpenChange={toggle('scout')}

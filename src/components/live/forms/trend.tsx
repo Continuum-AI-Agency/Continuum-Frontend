@@ -1,9 +1,9 @@
 'use client';
 
 // A trend with its axes: the chart every data view of a series draws (the timeseries renderer, a
-// Watchman threshold over it, a scenario's what-if, a compare pair on one scale). Lines share one
+// Scout threshold over it, a scenario's what-if, a compare pair on one scale). Lines share one
 // axis (never two scales); an unmeasured point is a gap, never a zero. It carries what a series can
-// carry: a reference line, Watchman thresholds, dated event marks, a projection band and the
+// carry: a reference line, Scout thresholds, dated event marks, a projection band and the
 // out-of-normal points, and it is read instant by instant with the DayReader (mouse, touch, arrows).
 //
 // A trend's projection (stage 6.7, contracts projection.ts) is drawn after the last actual day as

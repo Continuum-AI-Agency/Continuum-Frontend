@@ -10,7 +10,6 @@ import { liveInboxActionSchema } from './actions';
 import { liveBoardVisibilitySchema, liveCanvasSchema } from './canvas';
 import { contextMeterSchema, contextQuestionSchema, learnedFactSchema } from './facts';
 import { liveModuleSchema } from './module';
-import { liveSessionSchema } from './sessions';
 import {
   paidWatchActionSchema,
   paidWatchAlertSchema,
@@ -21,7 +20,8 @@ import {
   paidWatchScopeSchema,
   paidWatchWindowSchema,
   watchPinSchema,
-} from './watchman-paid';
+} from './scout-paid';
+import { liveSessionSchema } from './sessions';
 
 export const LIVE_HTTP_PATHS = {
   /** GET ?brandId= → LiveNowResponse. Seeds the Home default modules when Now is empty. */
@@ -66,17 +66,17 @@ export const LIVE_HTTP_PATHS = {
   /** PATCH {brandId, text?, category?, archived?} / DELETE ?brandId= → LiveFactResponse. */
   contextFact: '/api/live/context/facts/:id',
   /** GET ?brandId= → LiveWatchRulesResponse; POST LiveWatchRuleCreateRequest → LiveWatchRuleResponse. */
-  watchmanRules: '/api/live/watchman/rules',
+  scoutRules: '/api/live/watchman/rules',
   /** PATCH {brandId, enabled?, threshold?, op?, window?, action?, channels?} / DELETE ?brandId= → LiveWatchRuleResponse. */
-  watchmanRule: '/api/live/watchman/rules/:id',
+  scoutRule: '/api/live/watchman/rules/:id',
   /** GET ?brandId= → LiveWatchAlertsResponse. */
-  watchmanAlerts: '/api/live/watchman/alerts',
+  scoutAlerts: '/api/live/watchman/alerts',
   /** GET ?brandId= → LiveWatchPinsResponse; POST LiveWatchPinCreateRequest → LiveWatchPinResponse. */
-  watchmanPins: '/api/live/watchman/pins',
+  scoutPins: '/api/live/watchman/pins',
   /** DELETE ?brandId= → {deleted: true}. */
-  watchmanPin: '/api/live/watchman/pins/:id',
+  scoutPin: '/api/live/watchman/pins/:id',
   /** GET ?brandId= → LiveWatchScopesResponse: the accounts, portfolios, campaigns and ad sets a rule can watch. */
-  watchmanScopes: '/api/live/watchman/scopes',
+  scoutScopes: '/api/live/watchman/scopes',
   /** POST LiveExecutePreviewRequest → LiveExecutePreviewResponse. */
   executePreview: '/api/live/execute/preview',
   /**

@@ -53,6 +53,8 @@ import {
   useOptimizerPortfolioPacing,
 } from '../useOptimizerData';
 import { headlineFigureUnit } from './account/candidateHeadline';
+import { GoalPill } from './goal/GoalPanel';
+import type { GoalRead } from './goal/goalReadModel';
 import { OptimizerPortfolioBrowser } from './OptimizerPortfolioBrowser';
 import {
   CostVsTargetCell,
@@ -186,9 +188,12 @@ function PortfolioTableRow({
   onOpenDetail,
   onPrefetch,
   lead = null,
+  goal = null,
 }: {
   portfolio: PortfolioListItem;
   currency?: string | null;
+  /** Whether it will reach its goal, once its daily rows are read. */
+  goal?: GoalRead | null;
   window: RowFigure | null;
   /** The latest run's pacing block, when read: the row labels a verdict about an earlier flight,
    *  and under an account-wide pacing finding it is the verdict the row prints as its own. */
@@ -252,6 +257,7 @@ function PortfolioTableRow({
                   applyMode={portfolio.apply_mode}
                   autopilotPaused={portfolio.autopilot_paused}
                 />
+                <GoalPill read={goal} />
                 <StalenessNote pacing={pacing} portfolio={portfolio} />
               </>
             }
@@ -393,7 +399,11 @@ export function OptimizerPortfolios({
   const efficiency = useOptimizerPortfolioEfficiency(portfolioIds);
   const pacingById = useOptimizerPortfolioPacing(portfolios);
   // The same headline figure the Overview rows and the portfolio hero print (portfolioFigure.ts).
-  const { figures: windows, pending: figuresPending } = usePortfolioFigures({
+  const {
+    figures: windows,
+    goals,
+    pending: figuresPending,
+  } = usePortfolioFigures({
     brandId,
     adAccountId,
     portfolios,
@@ -457,6 +467,7 @@ export function OptimizerPortfolios({
                 key={portfolio.id}
                 portfolio={portfolio}
                 currency={portfolioCurrency(portfolio, currency)}
+                goal={goals.get(portfolio.id) ?? null}
                 window={windows.get(portfolio.id) ?? null}
                 pacing={pacingById.get(portfolio.id) ?? null}
                 lead={leads.get(portfolio.id) ?? null}

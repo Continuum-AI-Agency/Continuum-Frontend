@@ -393,44 +393,6 @@ async function fetchMetadataFromTable(
   return metadata;
 }
 
-function mirroredActiveBrandId(user: AuthIdentity): string | null {
-  const onboarding = user.user_metadata?.onboarding;
-  if (onboarding && typeof onboarding === 'object' && 'activeBrandId' in onboarding) {
-    const { activeBrandId } = onboarding as { activeBrandId?: unknown };
-    return typeof activeBrandId === 'string' ? activeBrandId : null;
-  }
-  return null;
-}
-
-/**
- * Mirrors the active brand into auth user_metadata. user_onboarding_states is the source of
- * truth; only the legacy import above reads this back. Auth rate-limits PUT /user, and a mirror
- * written on every save sent one onboarding session 64 of them in 82 seconds and failed its step
- * save on the 429 (2026-11-13). So: write only on a change, and never fail the caller over it.
- * `user` comes from the JWT claims, which stay stale until the token refreshes, so the local copy
- * is updated after a write to keep the rest of this request from repeating it.
- */
-async function mirrorActiveBrandToUserMetadata(
-  supabase: SupabaseOnboardingClient,
-  user: AuthIdentity,
-  activeBrandId: string | null,
-): Promise<void> {
-  if (mirroredActiveBrandId(user) === activeBrandId) {
-    return;
-  }
-  const onboarding = activeBrandId ? { activeBrandId } : null;
-  const { error } = await supabase.auth.updateUser({ data: { onboarding } });
-  if (error) {
-    console.warn('[onboarding.metadata] active brand mirror skipped', {
-      status: error.status,
-      code: error.code,
-      message: error.message,
-    });
-    return;
-  }
-  user.user_metadata = { ...user.user_metadata, onboarding };
-}
-
 async function upsertUserBrandPreference(
   supabase: SupabaseOnboardingClient,
   userId: string,
@@ -620,8 +582,6 @@ async function persistMetadata(
       await upsertActiveBrand(supabase, user.id, metadata.activeBrandId, activeState);
     }
   }
-
-  await mirrorActiveBrandToUserMetadata(supabase, user, metadata.activeBrandId ?? null);
 }
 
 function parseLegacyMetadata(raw: unknown): OnboardingMetadata | null {
@@ -682,17 +642,9 @@ async function loadOnboardingContext(requestedBrandId?: string): Promise<Onboard
   let metadata = await fetchMetadataFromTable(supabase, user.id, owner);
   const legacy = parseLegacyMetadata(user.user_metadata?.onboarding);
 
-  if (legacy) {
-    if (Object.keys(metadata.brands).length === 0) {
-      metadata = legacy;
-      await persistMetadata(supabase, user, metadata);
-    } else {
-      await mirrorActiveBrandToUserMetadata(
-        supabase,
-        user,
-        metadata.activeBrandId ?? legacy.activeBrandId ?? null,
-      );
-    }
+  if (legacy && Object.keys(metadata.brands).length === 0) {
+    metadata = legacy;
+    await persistMetadata(supabase, user, metadata);
   }
 
   const savedBrandIds = new Set(Object.keys(metadata.brands));
@@ -1093,7 +1045,6 @@ export async function setActiveBrand(brandId: string): Promise<OnboardingState> 
   await upsertActiveBrand(context.supabase, context.user.id, brandId, targetState);
 
   context.metadata.activeBrandId = brandId;
-  await mirrorActiveBrandToUserMetadata(context.supabase, context.user, brandId);
   await upsertUserBrandPreference(context.supabase, context.user.id, brandId);
 
   return targetState;
@@ -1203,114 +1154,4 @@ export async function renameBrandProfile(brandId: string, name: string): Promise
     throw new Error('You do not have permission to rename this brand.');
   }
   return state;
-}
-
-export async function removeMemberFromBrand(
-  brandId: string,
-  member: { userId?: string; email?: string },
-): Promise<OnboardingState> {
-  const { supabase } = await getAuthContext();
-
-  if (!member.userId && !member.email) {
-    throw new Error('Member identifier is required');
-  }
-
-  const {
-    data: { session },
-    error: sessionError,
-  } = await supabase.auth.getSession();
-
-  if (sessionError || !session?.access_token) {
-    throw new Error('Missing session access token');
-  }
-
-  const { error } = await supabase.functions.invoke('brand_invite', {
-    body: {
-      action: 'remove_member',
-      brandId,
-      userId: member.userId,
-      email: member.email,
-    },
-    headers: { Authorization: `Bearer ${session.access_token}` },
-  });
-
-  if (error) {
-    const message = await getFunctionsInvokeErrorMessage(error);
-    throw new Error(message ?? error.message ?? 'Unable to remove member');
-  }
-
-  return updateBrandState(brandId, (state) => {
-    const members = state.members.filter((memberEntry: BrandMember) => {
-      if (member.userId && memberEntry.id === member.userId) {
-        return false;
-      }
-      if (member.email && memberEntry.email === member.email) {
-        return false;
-      }
-      return true;
-    });
-    return mergeOnboardingState(state, { members });
-  });
-}
-
-export async function createMagicLinkInvite(
-  brandId: string,
-  email: string,
-  role: BrandRole,
-  siteUrl: string,
-): Promise<{ link: string; state: OnboardingState }> {
-  if (!BRAND_ROLES.includes(role)) {
-    throw new Error('Invalid role');
-  }
-
-  const { supabase, user } = await getAuthContext();
-  const token = `${createBrandId()}${createBrandId()}`;
-  const tokenHash = await (async (t: string) => {
-    const data = new TextEncoder().encode(t);
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    return Array.from(new Uint8Array(hashBuffer))
-      .map((value) => value.toString(16).padStart(2, '0'))
-      .join('');
-  })(token);
-
-  await supabase
-    .schema('brand_profiles')
-    .from('invites')
-    .upsert(
-      {
-        brand_profile_id: brandId,
-        email,
-        role,
-        token_hash: tokenHash,
-        created_by: user.id,
-        expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-        accepted_at: null,
-        revoked_at: null,
-      },
-      { onConflict: 'brand_profile_id,email' } as any,
-    );
-
-  const link = `${siteUrl.replace(/\/$/, '')}/invite/callback?token=${token}&brand=${brandId}`;
-
-  const state = await updateBrandState(brandId, (current) => {
-    const invites = current.invites.filter((item: BrandInvite) => item.email !== email);
-    return mergeOnboardingState(current, { invites });
-  });
-
-  return { link, state };
-}
-
-export async function revokeInvite(brandId: string, inviteId: string): Promise<OnboardingState> {
-  const { supabase } = await getAuthContext();
-
-  await supabase
-    .schema('brand_profiles')
-    .from('invites')
-    .update({ revoked_at: new Date().toISOString() } as any)
-    .eq('id', inviteId);
-
-  return updateBrandState(brandId, (state) => {
-    const invites = state.invites.filter((invite: BrandInvite) => invite.id !== inviteId);
-    return mergeOnboardingState(state, { invites });
-  });
 }

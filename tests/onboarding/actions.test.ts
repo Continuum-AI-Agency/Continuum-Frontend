@@ -19,6 +19,11 @@ mock.module('@/lib/api/strategicAnalyses.server', () => ({
   runStrategicAnalysisServer: mock(() => Promise.resolve({})),
 }));
 
+mock.module('@/lib/api/onboardingInspirations.server.ts', () => ({
+  persistBrandKitServer: mock(() => Promise.resolve()),
+  warmOnboardingCompetitorsServer: mock(() => Promise.resolve()),
+}));
+
 mock.module('server-only', () => ({}));
 
 const bpiaRowsMock = mock(() => Promise.resolve({ data: [], error: null }));
@@ -42,6 +47,7 @@ mock.module('@/lib/supabase/server', () => ({
         ),
       },
       schema: mock(() => ({
+        rpc: mock(() => Promise.resolve({ data: null, error: null })),
         from: mock(() => ({
           select: mock(() => ({
             eq: bpiaRowsMock,
@@ -53,7 +59,7 @@ mock.module('@/lib/supabase/server', () => ({
 }));
 
 mock.module('next/cache', () => ({
-  revalidatePath: mock(() => {}),
+  refresh: mock(() => {}),
 }));
 
 mock.module('next/server', () => ({
@@ -63,18 +69,7 @@ mock.module('next/server', () => ({
 }));
 
 const posthogCaptureMock = mock(() => {});
-const posthogShutdownMock = mock(() => Promise.resolve());
-mock.module('@/lib/posthog-server', () => ({
-  getPostHogClient: () => ({
-    capture: posthogCaptureMock,
-    shutdown: posthogShutdownMock,
-  }),
-}));
-
-const mockStartBrandInsightsServer = mock(() => Promise.resolve());
-mock.module('@/lib/api/brandInsights.server', () => ({
-  startBrandInsightsServer: mockStartBrandInsightsServer,
-}));
+mock.module('@/lib/posthog-server', () => ({ captureServerEvent: posthogCaptureMock }));
 
 import { approveAndLaunchOnboardingAction } from '@/app/[locale]/onboarding/actions';
 import { approveOnboardingBrandProfile } from '@/lib/onboarding/agentClient';
@@ -137,7 +132,6 @@ describe('approveAndLaunchOnboardingAction', () => {
     (approveOnboardingBrandProfile as unknown as ReturnType<typeof mock>).mockClear();
     mockApplyBrandProfileIntegrationAccountsServer.mockClear();
     mockRunStrategicAnalysisServer.mockClear();
-    mockStartBrandInsightsServer.mockClear();
     posthogCaptureMock.mockClear();
     bpiaRowsMock.mockReset();
     bpiaRowsMock.mockResolvedValue({ data: [], error: null });
@@ -208,18 +202,18 @@ describe('approveAndLaunchOnboardingAction', () => {
     expect(mockRunStrategicAnalysisServer).toHaveBeenCalledWith(
       expect.objectContaining({ brandId }),
     );
-    expect(mockStartBrandInsightsServer).toHaveBeenCalledTimes(1);
-    expect(mockStartBrandInsightsServer).toHaveBeenCalledWith(brandId);
   });
 
-  it('does not start Trends when brand approval fails', async () => {
+  it('starts no analysis when brand approval fails', async () => {
     const approvalMock = approveOnboardingBrandProfile as unknown as ReturnType<typeof mock>;
     approvalMock.mockRejectedValueOnce(new Error('approval failed'));
 
-    await expect(approveAndLaunchOnboardingAction(brandId)).rejects.toThrow('approval failed');
+    expect(await approveAndLaunchOnboardingAction(brandId)).toMatchObject({
+      success: false,
+      error: 'approval failed',
+    });
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(mockRunStrategicAnalysisServer).not.toHaveBeenCalled();
-    expect(mockStartBrandInsightsServer).not.toHaveBeenCalled();
   });
 });

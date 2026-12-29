@@ -2,7 +2,7 @@
 
 // The body of a Live module in the interactive Live shell (LiveModuleFrame), with lane M's
 // additions where they apply: a ready scenario draws with "Aplicar este escenario"
-// (ScenarioWithApply) and a ready timeseries with a Watchman threshold draws with its drag handle
+// (ScenarioWithApply) and a ready timeseries with a Scout threshold draws with its drag handle
 // (ThresholdTimeseries). Every other module, and every module that is not ready, is the archetype
 // body as before. Read-only surfaces (a shared snapshot, the archetype gallery) keep using
 // ArchetypeBody directly, so they never offer a write.

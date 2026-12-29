@@ -1,6 +1,6 @@
 'use client';
 
-// F08 — the strip at the top of Live: what moved, what Watchman alerted, what waits for approval
+// F08 — the strip at the top of Live: what moved, what Scout alerted, what waits for approval
 // and what was executed since the last visit, in three to five lines. Every line opens the module
 // (or action) it speaks about. When nothing happened it says so in one line; a source that could
 // not be read is named, never read as "no changes".

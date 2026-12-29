@@ -281,7 +281,7 @@ describe('event_marks overlay', () => {
     expect(container.querySelectorAll('[data-event-mark]').length).toBe(3);
     const list = container.querySelector('[data-testid="live-event-marks"]');
     expect(list?.querySelectorAll('[data-event-type]').length).toBe(4);
-    expect(list?.textContent).toContain('Watchman');
+    expect(list?.textContent).toContain('Scout');
     expect(
       list?.querySelector('[data-live-figure="Tope de CPL"]')?.getAttribute('data-figure-raw'),
     ).toBe('20');

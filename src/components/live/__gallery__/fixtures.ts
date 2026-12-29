@@ -313,7 +313,7 @@ export function galleryFixtures(locale: GalleryLocale): GalleryFixture[] {
           id: 'f2',
           at: '2026-11-30T16:30:00.000Z',
           title: s('Cost per lead above cap', 'Costo por lead sobre el tope'),
-          actor: 'Watchman',
+          actor: 'Scout',
           tone: 'warning',
           figure: money(s('Cost per lead', 'Costo por lead'), 35),
         },

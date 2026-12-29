@@ -6,7 +6,7 @@
 //
 // The sentence is parsed by the Backend (its grammar first, a model only to structure what was
 // said), drawn as an editable RuleDiagram, replayed over 30 days of real data, then sent to the
-// inbox as Watchman rules — or approved there in the same step by someone who may approve.
+// inbox as Scout rules — or approved there in the same step by someone who may approve.
 
 import type { SpokenRule, TimeseriesData } from '@continuum/contracts';
 import { useState } from 'react';

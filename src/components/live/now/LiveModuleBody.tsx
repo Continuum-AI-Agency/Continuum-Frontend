@@ -5,7 +5,7 @@
 //   the campaign board (lane B, V3)         → CampaignBoard: approve a document, launch, both as inbox proposals
 //   the creative wall / life bars, and any module missing for want of a plan (lane C)
 //                                          → LiveCreativesBody: the whole wall, the life bars, the upsell
-//   a ready scenario or a timeseries with a Watchman threshold (lane M)
+//   a ready scenario or a timeseries with a Scout threshold (lane M)
 //                                          → MoneyModuleBody: apply the scenario, drag the threshold
 //   Recommended actions (the approval queue) → RecommendedActions: approve one, several or all, Undo
 //   the paid channels at a glance, ready    → ChannelsGlance: a card per connected channel

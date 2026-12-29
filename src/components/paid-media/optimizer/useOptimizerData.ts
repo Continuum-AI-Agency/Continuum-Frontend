@@ -406,7 +406,10 @@ export async function fetchPerformance(portfolioId: string): Promise<CycleRunRep
   // first cycle…" forever on a portfolio with five months of runs. Throw: React Query
   // owns the error and the surface renders a retry.
   if (!parsed.success) {
-    console.error('optimizer_get_portfolio_performance: unexpected report shape', parsed.error.issues);
+    console.error(
+      'optimizer_get_portfolio_performance: unexpected report shape',
+      parsed.error.issues,
+    );
     throw new Error('optimizer_get_portfolio_performance returned an unexpected report shape');
   }
   return parsed.data;
@@ -752,10 +755,11 @@ async function fetchAccountEnrollments(
     p_ad_account_id: accountId,
   });
   if (error) throw new Error('optimizer_list_account_enrollments unreachable');
-  return z
-    .array(AccountEnrollmentSchema)
-    .catch([])
-    .parse(data ?? []);
+  // An unreadable answer is a failure, not an account with nobody enrolled.
+  const enrollments = z.array(AccountEnrollmentSchema).safeParse(data ?? []);
+  if (!enrollments.success)
+    throw new Error('optimizer_list_account_enrollments returned an unreadable roster');
+  return enrollments.data;
 }
 
 /** Within-ad-set creative win rates for ONE label dimension. The cohort is a single ad set,
@@ -2409,6 +2413,57 @@ export function useOptimizerEnrolledAdsets(portfolioId: string | null) {
     enabled: Boolean(portfolioId),
     staleTime: TEN_MINUTES,
   });
+}
+
+function accountEnrollmentsQuery(brandId: string, accountId: string) {
+  return {
+    queryKey: optimizerQueryKeys.accountEnrollments(brandId, accountId),
+    queryFn: () => withReadTimeout(fetchAccountEnrollments(brandId, accountId)),
+    staleTime: FIVE_MINUTES,
+    gcTime: THIRTY_MINUTES,
+    retry: retryUnlessTimeout(1),
+  };
+}
+
+/** Who is enrolled in each listed portfolio, by portfolio id; null until known. The portfolios of
+ *  the selected account come from ONE account-wide read. Only a portfolio on another account, or
+ *  on none, is asked for by itself. */
+export function useOptimizerRosters(
+  brandId: string,
+  accountId: string | null,
+  portfolios: readonly Pick<PortfolioListItem, 'id' | 'ad_account_id'>[],
+): { memberIds: Map<string, string[] | null>; pending: boolean } {
+  const bareAccount = accountId ? bareAccountId(accountId) : null;
+  const onAccount = (portfolio: Pick<PortfolioListItem, 'ad_account_id'>) =>
+    Boolean(
+      bareAccount &&
+        portfolio.ad_account_id &&
+        bareAccountId(portfolio.ad_account_id) === bareAccount,
+    );
+  const elsewhere = portfolios.filter((portfolio) => !onAccount(portfolio));
+  const account = useQuery({
+    ...accountEnrollmentsQuery(brandId, accountId ?? 'none'),
+    enabled: Boolean(brandId && accountId) && elsewhere.length < portfolios.length,
+  });
+  const single = useQueries({ queries: elsewhere.map(({ id }) => enrolledAdsetsQuery(id)) });
+
+  const memberIds = new Map<string, string[] | null>();
+  for (const portfolio of portfolios) {
+    if (!onAccount(portfolio)) continue;
+    memberIds.set(
+      portfolio.id,
+      account.data
+        ?.filter((enrollment) => enrollment.portfolio_id === portfolio.id)
+        .map((enrollment) => enrollment.adset_id) ?? null,
+    );
+  }
+  elsewhere.forEach((portfolio, index) => {
+    memberIds.set(portfolio.id, single[index]?.data?.map((member) => member.adset_id) ?? null);
+  });
+  return {
+    memberIds,
+    pending: (account.isPending && account.isEnabled) || single.some((read) => read.isPending),
+  };
 }
 
 /** Account-wide ad-set → owning-portfolio map. Backs the picker's "already in X" badge and

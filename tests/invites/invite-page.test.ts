@@ -8,7 +8,7 @@ mock.module('next/navigation', () => ({
   redirect: redirectSpy,
 }));
 
-import InvitePage from '@/app/invite/page';
+import InvitePage from '@/app/[locale]/invite/page';
 
 describe('/invite page', () => {
   it('redirects to dashboard error when token or brand is missing', async () => {

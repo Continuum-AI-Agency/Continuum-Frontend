@@ -88,15 +88,7 @@ export function LoginForm({ onPendingChange }: { onPendingChange?: (pending: boo
     setSubmittedEmail(data.email);
 
     if (usePassword) {
-      const success = await signInWithPassword({
-        email: data.email,
-        password: data.password,
-        redirectTo,
-      });
-      if (success) {
-        const posthog = await import('posthog-js');
-        posthog.default.capture('user_logged_in', { method: 'password', email: data.email });
-      }
+      signInWithPassword({ email: data.email, password: data.password, redirectTo });
       return;
     }
 
@@ -120,13 +112,8 @@ export function LoginForm({ onPendingChange }: { onPendingChange?: (pending: boo
     }
   };
 
-  const handleVerifyCode = async (token: string) => {
-    const success = await verifyEmailCode({ email: submittedEmail, token, redirectTo });
-    if (success) {
-      const posthog = await import('posthog-js');
-      posthog.default.capture('user_logged_in', { method: 'email_code', email: submittedEmail });
-    }
-  };
+  const handleVerifyCode = (token: string) =>
+    verifyEmailCode({ email: submittedEmail, token, redirectTo });
 
   const submitLabel = usePassword
     ? tUi(isPending ? 'm_6ca8910ee6' : 'm_ada2e9e96f')

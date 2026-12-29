@@ -25,11 +25,11 @@ import {
 } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useLiveErrorText } from '../errorCopy';
-import { useWatchScopes } from '../watchman/api';
-import { useWatchmanCopy } from '../watchman/copy';
 import { useCreateScoutWatch } from './api';
 import { type ScoutCopy, useScoutCopy } from './copy';
 import { draftFromModule, matchScope, SCOUT_METRICS } from './prefill';
+import { useWatchScopes } from './rules/api';
+import { useScoutRulesCopy } from './rules/copy';
 
 const OPS: readonly PaidWatchOp[] = ['change_up_pct', 'change_down_pct', 'above', 'below'];
 const WINDOWS: readonly PaidWatchWindow[] = ['d1', 'd3', 'd7', 'd14'];
@@ -58,7 +58,7 @@ export function WatchForm({
 }) {
   const copy = useScoutCopy();
   const liveErrorText = useLiveErrorText();
-  const watchman = useWatchmanCopy();
+  const rulesCopy = useScoutRulesCopy();
   const draft = useMemo(() => draftFromModule(module), [module]);
   const scopes = useWatchScopes(brandId, true);
   const create = useCreateScoutWatch(brandId);
@@ -111,9 +111,9 @@ export function WatchForm({
   };
 
   const scopeItems = Object.fromEntries(options.map((o) => [scopeKey(o), o.name]));
-  const metricItems = Object.fromEntries(SCOUT_METRICS.map((m) => [m, watchman.metric[m]]));
+  const metricItems = Object.fromEntries(SCOUT_METRICS.map((m) => [m, rulesCopy.metric[m]]));
   const opItems = Object.fromEntries(OPS.map((item) => [item, opLabel(copy, item)]));
-  const windowItems = Object.fromEntries(WINDOWS.map((w) => [w, watchman.window[w]]));
+  const windowItems = Object.fromEntries(WINDOWS.map((w) => [w, rulesCopy.window[w]]));
 
   return (
     <form
@@ -129,7 +129,7 @@ export function WatchForm({
         <Select value={scope} onValueChange={(next) => setScope(String(next ?? ''))}>
           <SelectTrigger id="scout-watch-scope" className="w-full" data-testid="scout-watch-scope">
             <SelectValue
-              placeholder={scopes.isLoading ? watchman.scopesLoading : copy.fieldScopeNone}
+              placeholder={scopes.isLoading ? rulesCopy.scopesLoading : copy.fieldScopeNone}
               items={scopeItems}
             />
           </SelectTrigger>
@@ -137,7 +137,7 @@ export function WatchForm({
             {options.map((option) => (
               <SelectItem key={scopeKey(option)} value={scopeKey(option)}>
                 <span className="truncate">
-                  {watchman.level[option.level]} · {option.name}
+                  {rulesCopy.level[option.level]} · {option.name}
                 </span>
               </SelectItem>
             ))}
@@ -147,7 +147,7 @@ export function WatchForm({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="scout-watch-metric">{watchman.fieldMetric}</Label>
+          <Label htmlFor="scout-watch-metric">{rulesCopy.fieldMetric}</Label>
           <Select value={metric} onValueChange={(next) => setMetric(next as PaidWatchMetric)}>
             <SelectTrigger id="scout-watch-metric" className="w-full">
               <SelectValue items={metricItems} />
@@ -155,14 +155,14 @@ export function WatchForm({
             <SelectContent>
               {SCOUT_METRICS.map((item) => (
                 <SelectItem key={item} value={item}>
-                  {watchman.metric[item]}
+                  {rulesCopy.metric[item]}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="scout-watch-window">{watchman.fieldWindow}</Label>
+          <Label htmlFor="scout-watch-window">{rulesCopy.fieldWindow}</Label>
           <Select
             value={ruleWindow}
             onValueChange={(next) => setRuleWindow(next as PaidWatchWindow)}
@@ -177,7 +177,7 @@ export function WatchForm({
                   value={item}
                   disabled={item === 'd1' && chosen?.level === 'portfolio'}
                 >
-                  {watchman.window[item]}
+                  {rulesCopy.window[item]}
                 </SelectItem>
               ))}
             </SelectContent>

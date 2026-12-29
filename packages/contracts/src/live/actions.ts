@@ -2,7 +2,7 @@
 //
 // F14 Bandeja de cambios pendientes + F15 Recibo. A LiveInboxAction is ONE proposed change to a brand's
 // accounts, whatever proposed it — a chat (Jaina, the Organic agent, Claude over the MCP), the
-// Optimizer, a Watchman, an organic draft that is ready to publish, or an executable module's
+// Optimizer, a Scout, an organic draft that is ready to publish, or an executable module's
 // preview. The inbox lists them, a person approves or rejects each one (or many at once), and an
 // executed Action keeps its receipt: the before and after, who approved it, when, and the call that
 // reverses it. Reverting files a NEW proposed Action (the inverse), which goes through the inbox
@@ -10,7 +10,7 @@
 //
 // The inbox never invents a way to write: `confirm` names the source's EXISTING confirm/approve
 // call (Live's execute confirm token, optimizer_manage set_recommendation_status, watchman_manage
-// proposal_decide, content_create approve/publish, the Watchman paid-rule service), and approving
+// proposal_decide, content_create approve/publish, the Scout paid-rule service), and approving
 // runs exactly that call, as the person, under the same role guards. `projectedImpact` is only ever
 // the source's own projection (the Optimizer's estImpactPerDay) — never a figure the inbox made up.
 //
@@ -212,7 +212,7 @@ export type LiveActionAuditEntry = z.infer<typeof liveActionAuditEntrySchema>;
 /** Where in the source the proposal lives (a recommendation, a proposal row, a draft, a module). */
 export const liveActionSourceRefSchema = z.object({
   id: z.string().min(1),
-  /** The container: the portfolio, the Watchman, the canvas. */
+  /** The container: the portfolio, the Scout, the canvas. */
   parentId: z.string().min(1).optional(),
 });
 export type LiveActionSourceRef = z.infer<typeof liveActionSourceRefSchema>;
@@ -233,11 +233,11 @@ export const liveInboxActionSchema = z.object({
   confirm: liveActionConfirmSchema,
   /** Reaches Meta/Google/TikTok or a social network (published, scheduled, PAUSED creations). */
   writesPlatform: z.boolean(),
-  /** An admin must approve: activation, a budget raise past the brand's limit, a Watchman call. */
+  /** An admin must approve: activation, a budget raise past the brand's limit, a Scout call. */
   requiresAdmin: z.boolean(),
   /** Why, one line each (the paid guards' own reasons). */
   adminReasons: z.array(z.string()),
-  /** The conversation it came from; null for the Optimizer, Watchman and organic queues. */
+  /** The conversation it came from; null for the Optimizer, Scout and organic queues. */
   sessionRef: liveSessionRefSchema.nullable(),
   proposedBy: liveActionProposerSchema,
   decidedBy: uuid.nullable(),
@@ -253,7 +253,7 @@ export const liveInboxActionSchema = z.object({
   revertOf: uuid.nullable(),
   /** Set on a reverted Action: the inverse Action that reverted it. */
   revertedBy: uuid.nullable(),
-  /** When the proposal stops being valid (a preview token, a Watchman proposal's expiry). */
+  /** When the proposal stops being valid (a preview token, a Scout proposal's expiry). */
   expiresAt: z.string().nullable(),
   /** The spend effect, when the change sets a budget (absent on Actions filed before it existed). */
   spendEffect: liveActionSpendEffectSchema.nullable().optional(),

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getTranslations } from 'next-intl/server';
-import { getCookieLocale, restoreAccountLocale } from '@/i18n/server';
+import { getCookieLocale } from '@/i18n/server';
+import { startOwnSession } from '@/lib/auth/ownSession.server';
 import { escapePopupHtml, popupScriptJson } from '@/lib/auth/popup-html';
 import { OAUTH_BROADCAST_CHANNEL_NAME } from '@/lib/popup';
 import { resolveRequestOrigin } from '@/lib/server/origin';
@@ -144,7 +145,7 @@ export async function GET(request: Request) {
     );
   }
 
-  if (data?.user) await restoreAccountLocale(data.user.user_metadata);
+  await startOwnSession(data?.user);
 
   return renderPopupResult(
     {
