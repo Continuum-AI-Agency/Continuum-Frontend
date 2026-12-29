@@ -342,7 +342,7 @@ describe('usePublishDraft', () => {
     const toast = showMock.mock.calls.at(-1)?.[0];
     expect(toast.title).toBe('Partly published');
     expect(toast.description).toBe(
-      'Published to Instagram (@acme_a), Facebook (@acme_fb); LinkedIn (@acme_li) failed: The platform is limiting requests. Wait a few minutes, then publish again.',
+      "Published to Instagram (@acme_a), Facebook (@acme_fb); LinkedIn (@acme_li) failed: The platform is limiting this account's posts. Reschedule it for later.",
     );
     expect(result.current.error).toContain('LinkedIn (@acme_li) failed');
   });

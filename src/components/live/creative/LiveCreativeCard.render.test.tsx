@@ -196,6 +196,19 @@ describe('CreativeCardView', () => {
     expect(screen.getByTestId('creative-card-confirmed').textContent).toBe('Confirmado al releer · 10:51');
   });
 
+  it('once a slot is a planner draft, «Ver en el planner» opens the planner on it', () => {
+    view(fx.ready);
+    expect(screen.queryByTestId('creative-card-open-planner')).toBeNull();
+    cleanup();
+    view(fx.scheduled);
+    const link = screen.getByTestId('creative-card-open-planner');
+    expect(link.textContent).toBe('Ver en el planner');
+    const draftId = '00000000-0000-4000-8000-0000000d01a0';
+    expect(link.getAttribute('href')).toMatch(
+      new RegExp(`^/organic\\?tab=planner&draftId=${draftId}&weekStartId=\\d{4}-\\d{2}-\\d{2}$`),
+    );
+  });
+
   it('notes free sketches (option B), leaving the stand-in label to the image itself', () => {
     view(fx.review, { previews: { ...creativePreviews, status: 'pending' } });
     expect(screen.queryByTestId('creative-card-sketches')).toBeNull();

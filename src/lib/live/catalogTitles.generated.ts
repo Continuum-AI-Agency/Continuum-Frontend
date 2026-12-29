@@ -1073,6 +1073,10 @@ export const LIVE_CATALOG_TITLES: Readonly<Record<string, { es: string; en: stri
     es: 'Planner de la semana',
     en: 'Planner week',
   },
+  'planner-week-glance': {
+    es: 'Esta semana en el planner',
+    en: 'This week in the planner',
+  },
   'planner-month': {
     es: 'Planner del mes',
     en: 'Planner month',
@@ -1110,8 +1114,8 @@ export const LIVE_CATALOG_TITLES: Readonly<Record<string, { es: string; en: stri
     en: 'Scheduled posts that will not go out',
   },
   'publish-failed-alert': {
-    es: 'Publicaciones fallidas',
-    en: 'Failed publishes',
+    es: 'Publicaciones que no salieron',
+    en: 'Posts that did not go out',
   },
   'published-via-continuum': {
     es: 'Publicado desde Continuum',

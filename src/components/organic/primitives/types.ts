@@ -3,6 +3,7 @@ import type {
   OrganicMediaStage,
   OrganicUgcSpec,
   PlannerComposition,
+  PlannerLiveOrigin,
   PublishFailureNotice,
   PublishOptionsByPlatform,
   ShaderStackV1,
@@ -107,6 +108,11 @@ export type OrganicCalendarDraft = {
   publishFailure?: PublishFailureNotice;
   /** How a post that ended unconfirmed was settled: by the platform's read, or the person's word. */
   deliveryConfirmation?: DeliveryConfirmation;
+  /**
+   * Where in Live the draft was placed from (`content_json.liveOrigin`, stamped when a creative
+   * card's placement minted it): the card's «Desde Live» chip and the preview's way back.
+   */
+  liveOrigin?: PlannerLiveOrigin;
   generationAttempts?: number;
   backendDraftId?: string;
   /**

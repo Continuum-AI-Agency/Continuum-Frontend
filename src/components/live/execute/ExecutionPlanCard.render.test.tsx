@@ -239,6 +239,57 @@ describe('Por aprobar', () => {
     );
   });
 
+  it('a planner fix says «Aplicado» with the time the planner was read back', () => {
+    const DRAFT = '00000000-0000-4000-8000-0000000000d7';
+    const fix = execution({
+      title: 'Reprogramar «Reto de ejemplo» para el jue 31 a las 19:00',
+      language: 'es',
+      steps: [
+        step({
+          title: 'Reprogramar la publicación',
+          kind: 'organic',
+          params: {
+            kind: 'organic',
+            draftId: DRAFT,
+            publish: false,
+            op: 'reschedule_failed',
+            dayId: '2026-12-31',
+            timeOfDay: '19:00',
+          },
+          diff: {
+            target: { platform: 'organic', level: 'draft', id: DRAFT, name: 'Reprogramar' },
+            rows: [
+              { field: 'status', label: 'Status', before: 'failed', after: 'scheduled' },
+              { field: 'day', label: 'Day', before: '2026-12-29 19:00', after: '2026-12-31 19:00' },
+            ],
+          },
+        }),
+      ],
+    });
+    const done = appliedOf(fix, {
+      undo: { available: false, reason: null },
+      result: {
+        summary: 'Rescheduled.',
+        platformRef: DRAFT,
+        at: AT,
+        verified: {
+          at: '2026-12-16T15:07:00.000Z',
+          method: 'planner_read',
+          matched: true,
+          rows: [{ field: 'day', label: 'Day', expected: '2026-12-31', actual: '2026-12-31' }],
+        },
+      },
+    });
+    render(<Card frame={frameOf(done)} />);
+    expect(stateText()).toBe('Aplicado');
+    expect(
+      screen.getAllByTestId('execution-plan-diff-row').map((row) => row.textContent),
+    ).toEqual(['EstadoNo salió→Programada', 'Díamar 29 dic · 19:00→jue 31 dic · 19:00']);
+    expect(screen.getByTestId('execution-plan-confirmed').textContent).toBe(
+      'Confirmado al releer · 15:07',
+    );
+  });
+
   it('a Google plan says "Aplicar en Google"', () => {
     const google = execution({
       title: 'Bajar el presupuesto de búsqueda',

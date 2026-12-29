@@ -1953,8 +1953,8 @@
   "publishFailureAccountChangedNext": "Nada foi publicado. Confira a conta de destino e publique novamente.",
   "publishFailureReviewChangedReason": "A publicação mudou depois que você a confirmou",
   "publishFailureReviewChangedNext": "Nada foi publicado. Revise de novo e publique.",
-  "publishFailureRateLimitedReason": "A plataforma está limitando as solicitações",
-  "publishFailureRateLimitedNext": "Aguarde alguns minutos e publique novamente.",
+  "publishFailureRateLimitedReason": "A plataforma está limitando as publicações desta conta",
+  "publishFailureRateLimitedNext": "Reprograme para mais tarde.",
   "publishFailureMediaReason": "Não foi possível enviar a mídia",
   "publishFailureMediaNext": "Confira ou anexe o arquivo de novo na publicação e publique novamente.",
   "publishFailureNotReadyReason": "A publicação não está pronta para esta rede",
@@ -2355,5 +2355,13 @@
   "aspectNoAutoCrop": "Não recortamos por você: você escolhe qual parte da imagem fica.",
   "aspectFirst": "Primeiro troque a imagem.",
   "aspectTitle": "O Instagram não aceita a proporção desta imagem",
-  "formatChoiceTitle": "Esta publicação só tem um vídeo"
+  "formatChoiceTitle": "Esta publicação só tem um vídeo",
+  "plannerFromLive": "Do Live",
+  "plannerCreatedInLive": "Criada no Live",
+  "plannerCreatedInLiveProject": "Criada no Live · {project}",
+  "plannerBackToLive": "Voltar ao Live",
+  "plannerOpenInCanvas": "Abrir no Canvas",
+  "plannerLiveFromCard": "Veio do card criativo do Live.",
+  "plannerLiveFromChat": "Veio de uma conversa com a Jaina no Live.",
+  "plannerLiveFromModule": "Veio de um módulo do Live."
 }

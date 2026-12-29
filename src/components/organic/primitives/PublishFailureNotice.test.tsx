@@ -85,8 +85,8 @@ describe('PublishFailureNotice', () => {
       '(#4) Application request limit reached',
       'instagram',
       undefined,
-      'La plataforma está limitando las solicitudes',
-      'Espera unos minutos y publica de nuevo.',
+      'La plataforma está limitando las publicaciones de esta cuenta',
+      'Vuelve a programarla para más tarde.',
     ],
     [
       'x',

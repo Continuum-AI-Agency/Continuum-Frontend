@@ -6,13 +6,14 @@
 // except the brand's posting accounts, which come from the page; nothing leaves the browser.
 //
 //   ?shot=o1|o2|o3|o4|o5|o6   which screen (o4 opens its popover with a click: e2e does it)
+//   ?shot=p2b                 the week with two posts placed from Live, one open in the preview
 //   ?lang=es|en               the brand's language (the stored reasons follow it)
 
-import type { PublishFailureNotice } from '@continuum/contracts';
+import type { PlannerLiveOrigin, PublishFailureNotice } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { type AbstractIntlMessages, NextIntlClientProvider, useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { CalendarDraftCard } from '@/components/organic/primitives/CalendarDraftCard';
 import { DraftHoverCardContent } from '@/components/organic/primitives/DraftHoverCardContent';
 import { OrganicDraftPreview } from '@/components/organic/primitives/OrganicDraftPreview';
@@ -25,8 +26,8 @@ import { ToastProvider } from '@/components/ui/ToastProvider';
 import { summarizePlannerFailures } from '@/lib/organic/plannerFailure';
 import { publishAccountsKey } from '@/lib/organic/publishTargets';
 import { useCalendarStore } from '@/lib/organic/store';
+import { type Lang, notice, REASONS } from './plannerFailureFixtures';
 
-type Lang = 'es' | 'en';
 const BRAND_ID = '00000000-0000-4000-8000-00000000f0f0';
 const HANDLE = 'studiofuerza';
 const WEEK = [
@@ -50,44 +51,44 @@ const svg = (fill: string, width: number, height: number) =>
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${fill}"/><stop offset="1" stop-color="#1f2937"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`,
   )}`;
 
-const REASONS: Record<string, Record<Lang, string>> = {
-  linkedin: {
-    es: 'Reconecta LinkedIn: la conexión venció o LinkedIn la rechazó, así que esto no se publicó. Hazlo en Configuración → Integraciones y vuelve a programar la publicación.',
-    en: 'Reconnect LinkedIn: the connection expired or LinkedIn refused it, so this did not post. Do it in Settings → Integrations and schedule the post again.',
-  },
-  meta: {
-    es: 'Esta cuenta de Instagram no puede publicar: conéctala con Facebook (Configuración → Integraciones, botón de Facebook) y permite publicar.',
-    en: 'This Instagram account cannot post: connect it with Facebook (Settings → Integrations, Facebook button) and allow posting.',
-  },
-  account: {
-    es: 'Elige a qué cuenta de Facebook va esta publicación, o conecta una en Configuración → Integraciones.',
-    en: 'Choose which Facebook account this post goes to, or connect one in Settings → Integrations.',
-  },
-  rate: {
-    es: 'TikTok limita cuántas publicaciones hace una cuenta desde apps en 24 horas, y esta llegó al límite: vuelve a programarla para mañana.',
-    en: 'TikTok limits how many posts an account makes from apps in 24 hours, and this one hit the limit: schedule it again for tomorrow.',
-  },
-  repeated: {
-    es: 'Este video ya salió en esta cuenta de TikTok, y TikTok castiga los videos repetidos: elige otro video.',
-    en: 'This video already went out on this TikTok account, and TikTok penalises repeated videos: choose another video.',
-  },
-  unconfirmed: {
-    es: 'No sabemos si Facebook publicó esto: falló sin confirmarlo. Revisa la cuenta antes de volver a publicarlo.',
-    en: 'We do not know if Facebook published this: it failed without confirming. Check the account before publishing it again.',
-  },
+type Fixture = OrganicCalendarDraft & { dayId: string };
+
+/** p2b: where the creative card placed the Saturday post from (a Live project tab). */
+const LIVE_ORIGIN: PlannerLiveOrigin = {
+  surface: 'creative_card',
+  canvasId: '00000000-0000-4000-8000-00000000c0c1',
+  chatSessionId: 'thread-example-1',
+  moduleId: null,
+  projectName: 'Promo enero',
+  roomId: '00000000-0000-4000-8000-00000000a001',
+  placedAt: '2026-12-28T16:51:00.000Z',
+};
+const FROM_LIVE_TITLE: Record<Lang, string> = {
+  es: '¿Primera vez? La clase va por nosotros',
+  en: 'First time? The class is on us',
 };
 
-function notice(
-  lang: Lang,
-  kind: PublishFailureNotice['kind'],
-  action: PublishFailureNotice['action'],
-  platform: PublishFailureNotice['platform'],
-  reason: string,
-): PublishFailureNotice {
-  return { kind, action, platform, locale: lang, reason: REASONS[reason]?.[lang] ?? reason };
+/** p2b: the Saturday Instagram post and its Facebook twin came from Live's creative card. */
+function fromLive(lang: Lang, all: Fixture[]): Fixture[] {
+  const placed = (draft: Fixture): Fixture => ({
+    ...draft,
+    title: FROM_LIVE_TITLE[lang],
+    captionPreview: FROM_LIVE_TITLE[lang],
+    timeLabel: '10:00 AM',
+    liveOrigin: LIVE_ORIGIN,
+  });
+  const instagram = all.find((draft) => draft.id === '204') as Fixture;
+  return [
+    ...all.map((draft) => (draft.id === '204' ? placed(draft) : draft)),
+    placed({
+      ...instagram,
+      id: '404',
+      backendDraftId: '00000000-0000-4000-8000-000000000404',
+      platforms: ['facebook'],
+      targetAccountId: 'acct-facebook',
+    }),
+  ];
 }
-
-type Fixture = OrganicCalendarDraft & { dayId: string };
 
 function fixtures(lang: Lang): Fixture[] {
   const base = (
@@ -290,8 +291,8 @@ function installStandInBackend() {
   window.fetch = Object.assign(standIn, { preconnect: window.fetch.preconnect }) as typeof fetch;
 }
 
-function seed(lang: Lang) {
-  const all = fixtures(lang);
+function seed(lang: Lang, shot: string) {
+  const all = shot === 'p2b' ? fromLive(lang, fixtures(lang)) : fixtures(lang);
   useCalendarStore.setState({
     days: WEEK.map((id) => ({
       id,
@@ -339,7 +340,7 @@ function Card({ id, wide = false }: { id: string; wide?: boolean }) {
   );
 }
 
-function Week({ lang }: { lang: Lang }) {
+function Week({ lang, aside }: { lang: Lang; aside?: ReactNode }) {
   const days = useCalendarStore((state) => state.days);
   const drafts = days.flatMap((day) => day.slots);
   const uiText = useTranslations('organic');
@@ -383,14 +384,16 @@ function Week({ lang }: { lang: Lang }) {
             </div>
           ))}
         </div>
-        <div className="w-72 shrink-0 space-y-1.5" data-shot-hover="">
-          <p className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {es
-              ? 'Al pasar el mouse por «Reto 15 min: día 1»'
-              : 'Hovering “15 min challenge: day 1”'}
-          </p>
-          <DraftHoverCardContent draft={draftById('301')} />
-        </div>
+        {aside ?? (
+          <div className="w-72 shrink-0 space-y-1.5" data-shot-hover="">
+            <p className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {es
+                ? 'Al pasar el mouse por «Reto 15 min: día 1»'
+                : 'Hovering “15 min challenge: day 1”'}
+            </p>
+            <DraftHoverCardContent draft={draftById('301')} />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -412,6 +415,24 @@ function Board({ lang }: { lang: Lang }) {
         <Card id="202" wide />
         <Card id="203" wide />
       </div>
+    </div>
+  );
+}
+
+function LivePreview({ id }: { id: string }) {
+  const draft = useCalendarStore((state) =>
+    state.days.flatMap((day) => day.slots).find((slot) => slot.id === id),
+  );
+  if (!draft) return null;
+  return (
+    <div className="h-[860px] w-[460px] shrink-0 overflow-hidden rounded-xl border bg-background shadow-sm">
+      <OrganicDraftPreview
+        draft={draft}
+        brandName="Studio Fuerza"
+        brandProfileId={BRAND_ID}
+        brandTimeZone="America/Mexico_City"
+        onApprove={() => undefined}
+      />
     </div>
   );
 }
@@ -464,9 +485,9 @@ export function PlannerFailuresHarness({
   const [ready, setReady] = useState(false);
   useEffect(() => {
     installStandInBackend();
-    seed(lang);
+    seed(lang, shot);
     setReady(true);
-  }, [lang]);
+  }, [lang, shot]);
 
   return (
     <NextIntlClientProvider locale={lang} messages={messages[lang]} timeZone="America/Mexico_City">
@@ -483,6 +504,9 @@ export function PlannerFailuresHarness({
               data-planner-shot={ready ? shot : undefined}
             >
               {ready && shot === 'o1' ? <Week lang={lang} /> : null}
+              {ready && shot === 'p2b' ? (
+                <Week lang={lang} aside={<LivePreview id="204" />} />
+              ) : null}
               {ready && shot === 'o3' ? <Board lang={lang} /> : null}
               {ready && shot === 'o4' ? (
                 <div className="pb-[420px]">

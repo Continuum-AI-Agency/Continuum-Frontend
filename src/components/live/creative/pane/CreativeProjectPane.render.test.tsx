@@ -146,6 +146,7 @@ describe('CreativeProjectPaneView', () => {
 
   it('follows the proposal through creating, ready, a partial placement and delivery', () => {
     view(fx.creating);
+    expect(screen.queryByTestId('creative-pane-open-planner')).toBeNull();
     expect(screen.getByTestId('creative-pane-title').textContent).toBe('Creando las 3 variaciones');
     expect(screen.getAllByTestId('creative-pane-placeholder')[0]?.textContent).toBe('Foto provisional');
     cleanup();
@@ -165,6 +166,9 @@ describe('CreativeProjectPaneView', () => {
       'Programado para el sábado, 2 de enero, 16:00',
     );
     expect(screen.getByTestId('creative-pane-sub').textContent).toBe('Instagram y Facebook · confirmado al releer');
+    expect(screen.getByTestId('creative-pane-open-planner').getAttribute('href')).toContain(
+      '/organic?tab=planner&draftId=00000000-0000-4000-8000-0000000d01a0',
+    );
     cleanup();
     view(fx.published);
     expect(screen.getByTestId('creative-pane-title').textContent).toBe('Publicado en Instagram y Facebook');

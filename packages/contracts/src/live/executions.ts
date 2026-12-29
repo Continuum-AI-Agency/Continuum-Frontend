@@ -221,6 +221,8 @@ export const EXECUTION_CHECK_KEYS = [
   'module_lock',
   'access',
   'credits',
+  /** A planner fix: the post still stands where the fix expects it (failed, not unconfirmed…). */
+  'planner',
 ] as const;
 export const executionCheckKeySchema = z.enum(EXECUTION_CHECK_KEYS);
 export type ExecutionCheckKey = z.infer<typeof executionCheckKeySchema>;
@@ -355,13 +357,52 @@ export const forgeRenderParamsSchema = z.object({
   actionId: uuid,
 });
 
+/**
+ * A planner fix on a post that did not go out, as Jaina proposes it and a person approves it
+ * (owner, 28 Dec): `reschedule_failed` runs the planner's own chain to a new day and time;
+ * `format_choice` publishes a video-only post as a Reel; `delivery_check` settles a send that
+ * may have landed, on the person's own word (`answer`), after the platform is read. Each is read
+ * back from the planner before the card says «Aplicado». Reconnecting is never a step.
+ */
+export const ORGANIC_STEP_OPS = [
+  'approve',
+  'reschedule_failed',
+  'format_choice',
+  'delivery_check',
+] as const;
+export type OrganicStepOp = (typeof ORGANIC_STEP_OPS)[number];
+
 /** content_create on an existing draft: approve (a dated draft is scheduled by it) or publish. */
-export const organicParamsSchema = z.object({
-  kind: z.literal('organic'),
-  draftId: uuid,
-  publish: z.boolean().default(false),
-  accountId: z.string().min(1).optional(),
-});
+export const organicParamsSchema = z
+  .object({
+    kind: z.literal('organic'),
+    draftId: uuid,
+    publish: z.boolean().default(false),
+    accountId: z.string().min(1).optional(),
+    /** Absent = approve, as every step before the planner fixes. */
+    op: z.enum(ORGANIC_STEP_OPS).optional(),
+    /** `reschedule_failed`: the new day (YYYY-MM-DD) and 24-hour time, in the brand's zone. */
+    dayId: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+    timeOfDay: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+      .optional(),
+    /** `delivery_check`: what the person said after looking at the account. */
+    answer: z.enum(['published', 'not_published']).optional(),
+  })
+  .superRefine((params, issue) => {
+    if (params.op === 'reschedule_failed' && (!params.dayId || !params.timeOfDay))
+      issue.addIssue({ code: 'custom', message: 'A reschedule needs dayId and timeOfDay.' });
+    if (params.op === 'delivery_check' && !params.answer)
+      issue.addIssue({ code: 'custom', message: "A delivery check needs the person's answer." });
+  });
+
+/** Whether an organic step is a planner fix, which the card calls applied only once read back. */
+export const isPlannerFixStep = (params: { kind: string; op?: OrganicStepOp }): boolean =>
+  params.kind === 'organic' && params.op !== undefined && params.op !== 'approve';
 
 /** A task for a person: done when its owner marks it done. */
 export const humanTaskParamsSchema = z.object({
@@ -404,7 +445,8 @@ export type ExecutionStepDraft = z.infer<typeof executionStepDraftSchema>;
  */
 export const executionVerificationSchema = z.object({
   at: z.string(),
-  method: z.enum(['platform_read', 'receipt']),
+  /** `planner_read` = the planner's own row read back after a planner fix (no platform write). */
+  method: z.enum(['platform_read', 'receipt', 'planner_read']),
   matched: z.boolean(),
   rows: z.array(
     z.object({
@@ -791,7 +833,7 @@ export function executionCardStateOf(
     case 'done': {
       const unverified = execution.steps.some(
         (step) =>
-          step.kind === 'platform_change' &&
+          (step.kind === 'platform_change' || isPlannerFixStep(step.params)) &&
           step.status === 'done' &&
           step.result?.verified?.matched !== true,
       );
@@ -820,13 +862,16 @@ export function executionCardLabel(
   state: ExecutionCardState,
   context: { language: 'es' | 'en'; platform: 'meta' | 'google' | null; owner: string | null },
 ): string {
-  const where = PLATFORM_NAME[context.platform ?? 'meta'];
+  const where = context.platform ? PLATFORM_NAME[context.platform] : null;
   const owner = context.owner ?? (context.language === 'es' ? 'su responsable' : 'its owner');
   const words: Record<ExecutionCardState, { es: string; en: string }> = {
     to_approve: { es: 'Por aprobar', en: 'To approve' },
     applying: { es: 'Aplicando…', en: 'Applying…' },
     waiting_admin: { es: 'Espera a un administrador', en: 'Waiting for an admin' },
-    applied: { es: `Aplicado en ${where}`, en: `Applied in ${where}` },
+    // A plan with no paid change (a planner fix, a Forge render) lands in no ad platform.
+    applied: where
+      ? { es: `Aplicado en ${where}`, en: `Applied in ${where}` }
+      : { es: 'Aplicado', en: 'Applied' },
     not_applied: { es: 'No se aplicó', en: 'Not applied' },
     undone: { es: 'Deshecho', en: 'Undone' },
     task_open: { es: `Pendiente de ${owner}`, en: `Waiting on ${owner}` },
@@ -883,6 +928,9 @@ const FIELD_WORDS: Readonly<Record<string, { es: string; en: string }>> = {
   targeting: { es: 'Segmentación', en: 'Targeting' },
   placements: { es: 'Ubicaciones', en: 'Placements' },
   owner: { es: 'Responsable', en: 'Owner' },
+  // A planner fix (contracts organic ops): the post's day and time, and its format.
+  day: { es: 'Día', en: 'Day' },
+  format: { es: 'Formato', en: 'Format' },
 };
 
 /** Spanish agrees with the object: la campaña (feminine); el conjunto, el anuncio, el grupo. */
@@ -893,8 +941,32 @@ const STATUS_WORDS: Readonly<Record<string, { es: readonly [string, string]; en:
   ARCHIVED: { es: ['Archivada', 'Archivado'], en: 'Archived' },
   DELETED: { es: ['Eliminada', 'Eliminado'], en: 'Deleted' },
   REMOVED: { es: ['Eliminada', 'Eliminado'], en: 'Removed' },
+  // A planner post's states, as the planner says them (la publicación).
+  FAILED: { es: ['No salió', 'No salió'], en: 'Did not go out' },
+  SCHEDULED: { es: ['Programada', 'Programado'], en: 'Scheduled' },
+  APPROVED: { es: ['Aprobada', 'Aprobado'], en: 'Approved' },
+  PUBLISHED: { es: ['Publicada', 'Publicado'], en: 'Published' },
+  DRAFT: { es: ['Borrador', 'Borrador'], en: 'Draft' },
 };
-const FEMININE_LEVELS: ReadonlySet<string> = new Set(['campaign', 'task']);
+const FEMININE_LEVELS: ReadonlySet<string> = new Set(['campaign', 'task', 'draft']);
+const FORMAT_WORDS: Readonly<Record<string, string>> = { reel: 'Reel' };
+
+/** A planner day ("2026-12-31" or "2026-12-31 19:00") as a person reads it: "jue 31 dic · 19:00". */
+function plannerDayWords(value: string, language: 'es' | 'en'): string | null {
+  const match = /^(\d{4}-\d{2}-\d{2})(?: ([01]\d|2[0-3]):([0-5]\d))?$/.exec(value);
+  if (!match) return null;
+  const date = new Date(`${match[1]}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return null;
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(language, { ...options, timeZone: 'UTC' })
+      .format(date)
+      .replace('.', '');
+  const weekday = part({ weekday: 'short' });
+  const month = part({ month: 'short' });
+  const day = date.getUTCDate();
+  const said = language === 'es' ? `${weekday} ${day} ${month}` : `${weekday}, ${month} ${day}`;
+  return match[2] ? `${said} · ${match[2]}:${match[3]}` : said;
+}
 
 /** How an amount is spelled once it is in major units: the money rule, digits per locale. */
 export type ExecutionMoneyWords = (major: number, currency: string | null) => string;
@@ -938,6 +1010,12 @@ function valueWords(
         ? words.en
         : words.es[FEMININE_LEVELS.has(target?.level ?? '') ? 0 : 1];
   }
+  if (row.field === 'day' && typeof value === 'string') {
+    const said = plannerDayWords(value, language);
+    if (said) return said;
+  }
+  if (row.field === 'format' && typeof value === 'string' && FORMAT_WORDS[value])
+    return FORMAT_WORDS[value] as string;
   if (typeof value === 'boolean') return value ? '✓' : '✗';
   return String(value);
 }

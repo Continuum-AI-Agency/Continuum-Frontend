@@ -1953,8 +1953,8 @@
   "publishFailureAccountChangedNext": "Nothing was posted. Check the destination account, then publish again.",
   "publishFailureReviewChangedReason": "The post changed after you confirmed it",
   "publishFailureReviewChangedNext": "Nothing was posted. Review it again, then publish.",
-  "publishFailureRateLimitedReason": "The platform is limiting requests",
-  "publishFailureRateLimitedNext": "Wait a few minutes, then publish again.",
+  "publishFailureRateLimitedReason": "The platform is limiting this account's posts",
+  "publishFailureRateLimitedNext": "Reschedule it for later.",
   "publishFailureMediaReason": "The media could not be sent",
   "publishFailureMediaNext": "Check or reattach the file in the post, then publish again.",
   "publishFailureNotReadyReason": "The post is not ready for this network",
@@ -2355,5 +2355,13 @@
   "aspectNoAutoCrop": "We don’t crop it for you: you choose which part of the image stays.",
   "aspectFirst": "First change the image.",
   "aspectTitle": "Instagram doesn’t accept this image’s proportions",
-  "formatChoiceTitle": "This post only has a video"
+  "formatChoiceTitle": "This post only has a video",
+  "plannerFromLive": "From Live",
+  "plannerCreatedInLive": "Created in Live",
+  "plannerCreatedInLiveProject": "Created in Live · {project}",
+  "plannerBackToLive": "Back to Live",
+  "plannerOpenInCanvas": "Open in Canvas",
+  "plannerLiveFromCard": "It came from the creative card in Live.",
+  "plannerLiveFromChat": "It came from a conversation with Jaina in Live.",
+  "plannerLiveFromModule": "It came from a module in Live."
 }

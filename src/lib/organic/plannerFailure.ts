@@ -1,60 +1,30 @@
 import {
   instagramAspectIssue,
+  PLANNER_FAILURE_ACTION_BY_KIND,
+  type PlannerFailure,
+  type PlannerFailureAction,
+  type PlannerFailureKind,
+  type PlannerFailureTone,
   type PublishFailureNotice,
+  readStoredPlannerFailure,
   resolvePublishPlan,
-  UNCONFIRMED_PUBLISH_MARKER,
+  type PlannerFailureSource as StoredFailureSource,
 } from '@continuum/contracts';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 import { addDays } from './planSlots';
 import { isPostPlatform } from './postPlatforms';
-import {
-  explainPublishFailure,
-  PUBLISH_FAILURE_COPY,
-  type PublishFailureKind,
-} from './publishFailure';
+import { PUBLISH_FAILURE_COPY } from './publishFailure';
 import { publishPlanDraftFromCalendarDraft } from './publishPlan';
 
 /**
  * What the planner says about a post that did not go out: what happened, how loud to say it,
- * and the one action that fixes it. Each action calls something the Backend already serves:
- * the integrations page, the unschedule + field edit + approve chain, the format choice, or the
- * delivery check for a send that may have landed.
- *
- * The Backend's own reading (`content_json.publishFailure`) wins. A row written before it
- * existed is read from `publishError` and its code, as the planner always did.
+ * and the one action that fixes it. The cause → button table lives in contracts
+ * (`planner-failure.ts`), so Live's `publish-failed-alert` names the same cause and button.
+ * Each action calls something the Backend already serves: the integrations page, the unschedule
+ * + field edit + approve chain, the format choice, or the delivery check for a send that may
+ * have landed.
  */
-export type PlannerFailureAction =
-  | 'reconnect'
-  | 'reconnect_facebook'
-  | 'integrations'
-  | 'reschedule'
-  | 'edit'
-  | 'check_account'
-  | 'choose_format'
-  | 'replace_media'
-  | 'support';
-
-/**
- * `error`: the platform refused it (red, «Error al publicar»).
- * `unconfirmed`: it may be live; check before anything else (amber, «Sin confirmar»).
- * `prepublish`: nothing was sent; a decision is missing (amber, «Antes de publicar»).
- */
-export type PlannerFailureTone = 'error' | 'unconfirmed' | 'prepublish';
-
-export type PlannerFailureKind =
-  | PublishFailureKind
-  | 'unconfirmed'
-  | 'format_choice'
-  | 'aspect_ratio';
-
-export type PlannerFailure = {
-  kind: PlannerFailureKind;
-  action: PlannerFailureAction | null;
-  tone: PlannerFailureTone;
-  platform: string;
-  /** The Backend's sentence for this failure, in the brand's language, when it wrote one. */
-  storedReason: { text: string; locale: 'es' | 'en' } | null;
-};
+export type { PlannerFailure, PlannerFailureAction, PlannerFailureKind, PlannerFailureTone };
 
 export type PlannerFailureSource = {
   status: string;
@@ -65,67 +35,17 @@ export type PlannerFailureSource = {
   generationError?: string;
 };
 
-const ACTION_BY_KIND: Record<PlannerFailureKind, PlannerFailureAction | null> = {
-  meta_permission: 'reconnect_facebook',
-  connection_expired: 'reconnect',
-  account_missing: 'integrations',
-  account_changed: 'edit',
-  review_changed: 'edit',
-  rate_limited: 'reschedule',
-  media: 'edit',
-  aspect_ratio: 'replace_media',
-  not_ready: 'edit',
-  format_choice: 'choose_format',
-  unconfirmed: 'check_account',
-  // The credits toast carries the brand's own billing link; there is nothing to fix on the post.
-  credits: null,
-  trashed: null,
-  superseded: null,
-  // TikTok refused the file: change it.
-  tiktok_format: 'edit',
-  linkedin_ads_only: 'integrations',
-  unknown: 'support',
-};
-
-/** Codes that name a planner kind of their own, beside the shared reading. */
-const KIND_BY_CODE: Record<string, PlannerFailureKind> = {
-  format_choice_needed: 'format_choice',
-  media_aspect_out_of_range: 'aspect_ratio',
-  publish_unconfirmed: 'unconfirmed',
-};
-
-function kindOfNotice(notice: PublishFailureNotice): PlannerFailureKind {
-  if (notice.kind === 'media' && notice.action === 'replace_media') return 'aspect_ratio';
-  return notice.kind;
-}
-
-function toneOf(kind: PlannerFailureKind): PlannerFailureTone {
-  if (kind === 'unconfirmed') return 'unconfirmed';
-  return kind === 'format_choice' || kind === 'aspect_ratio' ? 'prepublish' : 'error';
-}
-
 /** A publish failure on a `failed` row; a generation failure is not one. */
 export function readPlannerFailure(draft: PlannerFailureSource): PlannerFailure | null {
-  if (draft.status !== 'failed' || draft.generationError) return null;
-  const reason = draft.publishError?.trim() ?? '';
-  const notice = draft.publishFailure;
-  if (!reason && !notice) return null;
-  const platform = (notice?.platform ?? draft.platforms[0] ?? 'instagram').toLowerCase();
-  const code = draft.publishErrorCode;
-
-  let kind: PlannerFailureKind;
-  if (notice) kind = kindOfNotice(notice);
-  else if (UNCONFIRMED_PUBLISH_MARKER.test(reason)) kind = 'unconfirmed';
-  else if (code && KIND_BY_CODE[code]) kind = KIND_BY_CODE[code];
-  else kind = explainPublishFailure(reason, platform, code).kind;
-
-  return {
-    kind,
-    action: notice && kind !== 'aspect_ratio' ? notice.action : ACTION_BY_KIND[kind],
-    tone: toneOf(kind),
-    platform,
-    storedReason: notice ? { text: notice.reason, locale: notice.locale } : null,
+  const source: StoredFailureSource = {
+    status: draft.status,
+    platform: draft.platforms[0] ?? null,
+    publishError: draft.publishError,
+    publishErrorCode: draft.publishErrorCode,
+    publishFailure: draft.publishFailure,
+    generationError: draft.generationError,
   };
+  return readStoredPlannerFailure(source);
 }
 
 /**
@@ -159,7 +79,7 @@ export function readPrepublishFailure(card: OrganicCalendarDraft): PlannerFailur
     if (kind) {
       return {
         kind,
-        action: ACTION_BY_KIND[kind],
+        action: PLANNER_FAILURE_ACTION_BY_KIND[kind],
         tone: 'prepublish',
         platform,
         storedReason: null,
@@ -215,6 +135,23 @@ export function storedReasonFor(failure: PlannerFailure, uiLocale: string): stri
   const stored = failure.storedReason;
   if (!stored) return null;
   return uiLocale.toLowerCase().startsWith(stored.locale) ? stored.text : null;
+}
+
+/**
+ * What happened, in one or two sentences: the Backend's own when it wrote one in the reader's
+ * language, else the catalog's reason and next step. A missing decision says only its reason;
+ * its button is the next step. Live's failed-posts row says the same through the contracts table.
+ */
+export function plannerFailureReason(
+  failure: PlannerFailure,
+  uiLocale: string,
+  uiText: (key: FailureCopy[number]) => string,
+): string {
+  const stored = storedReasonFor(failure, uiLocale);
+  if (stored) return stored;
+  const [reason, next] = plannerFailureCopy(failure.kind);
+  if (failure.tone === 'prepublish') return uiText(reason);
+  return `${uiText(reason)}. ${uiText(next)}`;
 }
 
 export type PlannerFailureSummary = {
