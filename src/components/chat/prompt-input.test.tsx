@@ -110,6 +110,52 @@ describe('PromptInput queued text', () => {
   });
 });
 
+describe('PromptInput length limit', () => {
+  const limit = (max: number, extra = 0) => ({
+    max,
+    measure: (text: string) => text.length + extra,
+    notice: (length: number, of: number) => `Too long (${length} of ${of})`,
+  });
+  const type = (editor: HTMLElement, text: string) => {
+    editor.textContent = text;
+    fireEvent.input(editor);
+  };
+
+  it('keeps an over-long draft in the box with its count, and sends nothing', () => {
+    const onSubmit = mock();
+    render(<PromptInput attachments={attachmentController()} limit={limit(10)} onSubmit={onSubmit} />);
+    const editor = screen.getByRole('textbox');
+    type(editor, 'a'.repeat(12));
+
+    expect(screen.getByTestId('prompt-input-limit').textContent).toBe('Too long (12 of 10)');
+    expect(editor.getAttribute('aria-invalid')).toBe('true');
+    expect(editor.getAttribute('aria-describedby')).toBe(
+      screen.getByTestId('prompt-input-limit').id,
+    );
+    expect(screen.getByRole('button', { name: 'Send message' })).toHaveProperty('disabled', true);
+    fireEvent.keyDown(editor, { key: 'Enter' });
+    fireEvent.submit(editor.closest('form') as HTMLFormElement);
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(editor.textContent).toBe('a'.repeat(12));
+  });
+
+  it('counts what the host adds to the typed text, and sends again once it fits', () => {
+    const onSubmit = mock();
+    render(<PromptInput attachments={attachmentController()} limit={limit(10, 5)} onSubmit={onSubmit} />);
+    const editor = screen.getByRole('textbox');
+    type(editor, 'abcdefgh');
+    expect(screen.getByTestId('prompt-input-limit').textContent).toBe('Too long (13 of 10)');
+
+    type(editor, 'abcde');
+    expect(screen.queryByTestId('prompt-input-limit')).toBeNull();
+    expect(editor.hasAttribute('aria-invalid')).toBe(false);
+    fireEvent.submit(editor.closest('form') as HTMLFormElement);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0]?.[0]).toBe('abcde');
+  });
+});
+
 describe('workspace reference cards', () => {
   it('shows two distinct cards for same-name nodes, deduplicates repeated drops and keeps a KPI in the turn', () => {
     const onSubmit = mock();

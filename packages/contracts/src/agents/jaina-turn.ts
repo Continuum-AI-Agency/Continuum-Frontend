@@ -20,6 +20,13 @@ import {
 import { jainaLiveContextSchema } from '../live/agentCanvas';
 import { liveSelectionSchema } from '../live/ask';
 import {
+  organicAccountIdSchema,
+  organicAccountLabelSchema,
+  organicPostingAccountsSchema,
+  organicResearchAccountsSchema,
+} from '../organic/account-scope';
+import { assignmentIdSchema, plannerSelectionSchema } from '../organic/assignments';
+import {
   agentAttachmentSchema,
   agentDocumentAttachmentSchema,
   agentMentionMetadataSchema,
@@ -75,6 +82,44 @@ export type JainaTurnDataScope = z.infer<typeof jainaTurnDataScopeSchema>;
 export const jainaTurnLocaleSchema = z.enum(['es', 'en', 'pt-BR']);
 export type JainaTurnLocale = z.infer<typeof jainaTurnLocaleSchema>;
 
+const roomKey = z.string().trim().min(1).max(200);
+
+/**
+ * The Canvas room the person has open when they ask (the Organic studio's Canvas pane). The
+ * facade binds the thread to it before the organic leg runs, so a creative ask lands as a
+ * proposal in THAT room: the room on screen at the time of the turn is the one used, and moving
+ * to another room or tab between turns re-binds instead of breaking the conversation. Same shape
+ * as the workspace `bind` context (`organic/creative-workspace.ts`).
+ */
+export const jainaCanvasRoomSchema = z
+  .object({
+    roomId: z.string().uuid(),
+    /** The Canvas nodes the person selected, in order. */
+    selection: z.array(roomKey).max(32).default([]),
+  })
+  .strict();
+export type JainaCanvasRoom = z.infer<typeof jainaCanvasRoomSchema>;
+
+/**
+ * What the Organic studio's own chat sends besides the question (the organic route's
+ * `AgentChatRequestSchema` fields): the two account scopes kept apart (research vs reviewed
+ * destinations), the Planner days picked, the document scope and the delegated task. Only the
+ * organic leg reads it; absent, the organic leg reads the scope from `dataScope` as before.
+ */
+export const jainaOrganicTurnSchema = z
+  .object({
+    /** Research context: accounts whose posts and metrics may be read. Never a destination. */
+    platformAccountIds: organicResearchAccountsSchema.optional(),
+    /** Reviewed destinations; `{}` means none chosen, and nothing is placed. */
+    postingAccountIds: organicPostingAccountsSchema.optional(),
+    accountLabels: z.record(organicAccountIdSchema, organicAccountLabelSchema).optional(),
+    selectedDates: plannerSelectionSchema.optional(),
+    documentScopeKey: z.string().min(1).max(200).optional(),
+    assignmentId: assignmentIdSchema.optional(),
+  })
+  .strict();
+export type JainaOrganicTurn = z.infer<typeof jainaOrganicTurnSchema>;
+
 export const jainaTurnContextSchema = z.object({
   brandId: z.string().min(1),
   /** The THREAD id. Both legs write under it; minted when absent and returned in the stream. */
@@ -94,6 +139,10 @@ export const jainaTurnContextSchema = z.object({
   references: z.array(agentMentionReferenceSchema).optional(),
   images: z.array(agentAttachmentSchema).optional(),
   documents: z.array(agentDocumentAttachmentSchema).optional(),
+  /** The Canvas room on screen: the organic leg proposes creative there. */
+  canvasRoom: jainaCanvasRoomSchema.optional(),
+  /** The Organic studio's own turn fields, for the organic leg. */
+  organic: jainaOrganicTurnSchema.optional(),
 });
 export type JainaTurnContext = z.infer<typeof jainaTurnContextSchema>;
 
@@ -108,6 +157,14 @@ const organicPlanApprovalSchema = z
   .object({ planId: z.string().min(1), decision: z.enum(['approve', 'reject', 'edit']) })
   .loose();
 
+/** The longest question a chat sends (Live, /jaina). */
+export const JAINA_TURN_QUERY_MAX = 8_000;
+/**
+ * The longest question the Organic studio sends: its composer appends pasted text to the message,
+ * and the organic route it used to call took any length.
+ */
+export const JAINA_STUDIO_TURN_QUERY_MAX = 32_000;
+
 /** Fields that answer one leg's own card: each pins the turn to that leg. */
 export const JAINA_PAID_PROTOCOL_FIELDS = [
   'clarification',
@@ -120,8 +177,12 @@ export const JAINA_ORGANIC_PROTOCOL_FIELDS = ['approvals', 'planApproval'] as co
 
 export const jainaTurnRequestSchema = z
   .object({
-    /** The person's words. Approval-only turns send a short non-empty placeholder. */
-    query: z.string().trim().min(1).max(8000),
+    /**
+     * The person's words. Approval-only turns send a short non-empty placeholder. At most
+     * `JAINA_TURN_QUERY_MAX` characters, or `JAINA_STUDIO_TURN_QUERY_MAX` on a turn from the Organic
+     * studio (`context.organic`), whose composer appends pasted text to the message.
+     */
+    query: z.string().trim().min(1).max(JAINA_STUDIO_TURN_QUERY_MAX),
     context: jainaTurnContextSchema,
     /** Pin the leg. Required to answer a leg's card when no protocol field already implies it. */
     leg: jainaLegSchema.optional(),
@@ -138,6 +199,13 @@ export const jainaTurnRequestSchema = z
     provenance: crossAgentProvenanceSchema.optional(),
   })
   .superRefine((value, ctx) => {
+    if (!value.context.organic && value.query.length > JAINA_TURN_QUERY_MAX) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['query'],
+        message: `query is at most ${JAINA_TURN_QUERY_MAX} characters outside the Organic studio`,
+      });
+    }
     const paid = JAINA_PAID_PROTOCOL_FIELDS.filter((field) => value[field] !== undefined);
     const organic = JAINA_ORGANIC_PROTOCOL_FIELDS.filter((field) => value[field] !== undefined);
     if (paid.length > 0 && organic.length > 0) {
@@ -282,6 +350,28 @@ export const JAINA_ORGANIC_CARD_FRAME_TYPES = [
   'response.lane',
   'creative_approval',
   'context.media_resolution',
+  // A Canvas proposal filed in the thread's room (`ui.creative_proposal`, streaming/organic.ts).
+  'ui.creative_proposal',
+  // A Video Studio edit waiting for review (proposeVideoEdit's card).
+  'ui.video_review',
+] as const;
+
+/**
+ * Frames that cross as `data-jaina-organic` only on a turn from the Organic studio (a request
+ * with `context.organic`), whose chat draws them as it did when it read the organic route itself.
+ * Other chats (Live, /jaina) do not get them, so their answers look as before.
+ */
+export const JAINA_ORGANIC_STUDIO_FRAME_TYPES = [
+  // The organic run's first frame (run id, the stored question's id): the studio adopts its
+  // question bubble and re-attaches a dropped stream with it.
+  'agent.chat_started',
+  // The per-post run a plan approval starts (it carries a jobId): the Planner follows it.
+  'agent.run_started',
+  // Media a read or a generation showed: strips of refs, batch and draft media progress.
+  'ui.media_strip',
+  'ui.headless_batch',
+  'ui.draft_media',
+  'media.search_results',
 ] as const;
 
 /** Jaina's parts plus the facade's four. */
@@ -321,6 +411,17 @@ export const jainaThreadListResponseSchema = z.object({
 });
 export type JainaThreadListResponse = z.infer<typeof jainaThreadListResponseSchema>;
 
+/**
+ * Who asked a question someone else asked in the thread. A thread's organic rows are the brand's
+ * (a teammate can continue a studio conversation), so the reader can see another person's turn.
+ * `name` is null when no name is shown: the account has none, or it is staff kept out of the
+ * team's view.
+ */
+export const jainaThreadAuthorSchema = z.object({
+  name: z.string().min(1).nullable(),
+});
+export type JainaThreadAuthor = z.infer<typeof jainaThreadAuthorSchema>;
+
 export const jainaThreadMessageSchema = z.object({
   /** `<leg>:<row id>`: unique across both stores. */
   id: z.string().min(1),
@@ -332,13 +433,22 @@ export const jainaThreadMessageSchema = z.object({
   metadata: z.record(z.string(), z.unknown()).nullable().optional(),
   /** Organic cards stored with the turn (plan, post, pipeline…). */
   uiCards: z.array(z.unknown()).nullable().optional(),
+  /** On a question another person asked; absent on the reader's own turns and on answers. */
+  author: jainaThreadAuthorSchema.optional(),
 });
 export type JainaThreadMessage = z.infer<typeof jainaThreadMessageSchema>;
 
+/**
+ * One thread's messages, oldest first: the newest page, or the page just older than `?before=`
+ * (the `nextCursor` of the page after it). Paging is how the Organic studio reads its transcript
+ * here; a reader that sends no `before` gets the newest page, as before.
+ */
 export const jainaThreadMessagesResponseSchema = z.object({
   threadId: z.string().min(1),
   title: z.string().nullable(),
   legs: z.array(jainaLegSchema).max(2),
   messages: z.array(jainaThreadMessageSchema),
+  /** Pass as `before` to read the older page; null (or absent) when nothing older is stored. */
+  nextCursor: z.string().min(1).nullable().optional(),
 });
 export type JainaThreadMessagesResponse = z.infer<typeof jainaThreadMessagesResponseSchema>;

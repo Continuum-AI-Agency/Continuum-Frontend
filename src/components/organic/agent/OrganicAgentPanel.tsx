@@ -9,7 +9,6 @@ import { Suggestion } from '@/components/ai-elements/suggestion';
 import { ChatProvenanceBanner } from '@/components/chat/AgentInitiatorPill';
 import {
   buildAgentAttachmentContext,
-  buildInlineTextContextBlock,
   mergeAttachmentReferences,
 } from '@/components/chat/attachmentReferences';
 import type { Attachment } from '@/components/chat/attachments';
@@ -70,10 +69,7 @@ import {
 import { getApiBaseUrl } from '@/lib/api/config';
 import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
 import { describeSkillForGeneration } from '@/lib/brands/generationConfigPresentation';
-import {
-  fetchOrganicSessionMessagePage,
-  type OrganicSessionMessage,
-} from '@/lib/organic/agent-sessions';
+import { fetchStudioThreadPage, type OrganicSessionMessage } from '@/lib/organic/agent-sessions';
 import { useGenerationSummaries } from '@/lib/organic/generationSummaries';
 import { mapPlacementToDraft } from '@/lib/organic/mapPlacementToDraft';
 import { organicPlatformLabel } from '@/lib/organic/platforms';
@@ -87,6 +83,7 @@ import { DisabledControl } from '../DisabledControl';
 import { describeComposerBlock } from '../disabledReasons';
 import type { OrganicCalendarDraft } from '../primitives/types';
 import { CreativeProposalCard } from '../proposals/CreativeProposalCard';
+import { agentNoticeOf } from './agentNotices';
 import { AgentWorkingIndicator } from './AgentWorkingIndicator';
 import { BackgroundWork } from './BackgroundWork';
 import { CanvasDirection } from './CanvasDirection';
@@ -123,6 +120,13 @@ import type {
 import type { ChatSelection } from './useChatDrag';
 import { initialPanelState, panelReducer } from './useOrganicAgentReducer';
 import { useOrganicSessions } from './useOrganicSessions';
+import { studioTurnLimit, studioWireMessage } from './turnLength';
+import {
+  dropUnsentDraft,
+  keepUnsentDraft,
+  refusedSignedOut,
+  takeUnsentDraft,
+} from './unsentDraft';
 import { useProjectedRun } from './useProjectedRun';
 import { WorkingContext } from './working/WorkingContext';
 
@@ -391,10 +395,15 @@ export function OrganicAgentPanel({
     // Fetch-all reload pulls in the new draft wherever it landed.
     requestCalendarRefetch();
   }, [requestCalendarRefetch]);
+  // The Canvas pane re-reads its room as soon as a proposal is filed, not when the turn ends.
+  const refreshRoom = useRef<(() => Promise<boolean>) | undefined>(undefined);
   const { start, startControl, reattach, cancel, detach, isStreaming, liveRunId } =
     useOrganicAgentStream(dispatch, {
       onRunStarted: attachRun,
       onCalendarDraftSignal: handleCalendarDraftSignal,
+      onCreativeProposal: () => void refreshRoom.current?.(),
+      // One Jaina: the studio's turns go to Jaina, which answers organic, paid or both.
+      via: 'jaina',
     });
 
   // Render a turn that was already in flight when we got here — you sent a message,
@@ -444,6 +453,15 @@ export function OrganicAgentPanel({
   const canvasSuggestions = useStudioStore(useShallow(selectMentions));
   const creative = useCreativeWorkspace();
   const chatTarget = creative?.chatTarget;
+  const creativeRef = useRef(creative);
+  creativeRef.current = creative;
+  // The Canvas room on screen when a turn is sent, if this conversation is the one it is bound to.
+  const canvasRoomFor = useCallback((sessionId: string) => {
+    const workspace = creativeRef.current;
+    return workspace?.roomId && workspace.sessionId === sessionId
+      ? { canvasRoom: { roomId: workspace.roomId, selection: workspace.selectionIds() } }
+      : {};
+  }, []);
   const [guidance, setGuidance] = useState<{ owner: string; rules: string[] } | null>(null);
   const owner = JSON.stringify([brandId, user?.id]);
   const [performance, setPerformance] = useState<{
@@ -566,6 +584,7 @@ export function OrganicAgentPanel({
   } = useOrganicSessions(brandId, user?.id ?? null, initialSessionId);
 
   const { bindSession, refresh, prepareTurn, brief, setBrief } = creative ?? {};
+  refreshRoom.current = refresh;
   useEffect(() => {
     if (activeSessionId) bindSession?.(activeSessionId);
   }, [activeSessionId, bindSession]);
@@ -581,6 +600,20 @@ export function OrganicAgentPanel({
     wasStreaming.current = isStreaming;
   }, [isStreaming, refresh]);
   const attachments = useChatAttachments({ brandId, sessionId: activeSessionId });
+
+  // A question refused for an expired session waits in this tab (./unsentDraft): back from signing
+  // in, it is in the box again. One put back in this page is already there.
+  const putBackHere = useRef(new Set<string>());
+  useEffect(() => {
+    if (!activeSessionId || putBackHere.current.has(activeSessionId)) return;
+    const unsent = takeUnsentDraft(brandId, activeSessionId);
+    if (unsent) setQueuedPromptText(unsent);
+  }, [brandId, activeSessionId]);
+  const turnLimit = useMemo(
+    () =>
+      studioTurnLimit(preferences, (length, max) => uiText('turnTooLongCount', { length, max })),
+    [preferences, uiText],
+  );
 
   // Provenance header: an AI-initiated session links back to the run that started it.
   const activeSession = useMemo(
@@ -645,7 +678,7 @@ export function OrganicAgentPanel({
       fetchPage: useCallback(
         async (cursor) => {
           if (!activeSessionId) return null;
-          const page = await fetchOrganicSessionMessagePage(activeSessionId, brandId, cursor);
+          const page = await fetchStudioThreadPage(activeSessionId, brandId, cursor);
           return { items: page.messages, nextCursor: page.nextCursor };
         },
         [activeSessionId, brandId],
@@ -859,6 +892,7 @@ export function OrganicAgentPanel({
 
       const content = value.trim();
       const messageId = crypto.randomUUID();
+      dropUnsentDraft(brandId, currentSessionId);
       const attachmentContext = buildAgentAttachmentContext(submittedAttachments, 'organic');
       const resolvedReferences = mergeAttachmentReferences(
         references,
@@ -906,7 +940,6 @@ export function OrganicAgentPanel({
           ? selected.assignmentId
           : undefined;
       discussion.current = null;
-      const pasted = buildInlineTextContextBlock(attachmentContext.inlineTexts);
       start({
         brandId,
         sessionId: currentSessionId,
@@ -914,7 +947,7 @@ export function OrganicAgentPanel({
           {
             id: messageId,
             role: 'user' as const,
-            content: [content, pasted, preferences].filter(Boolean).join('\n\n'),
+            content: studioWireMessage(content, submittedAttachments, preferences),
             metadata,
           },
         ],
@@ -928,8 +961,18 @@ export function OrganicAgentPanel({
         // session, never from anything the model produced.
         documentScopeKey: attachments.scopeKey,
         assignmentId,
+        ...canvasRoomFor(currentSessionId),
       })
-        .then(() => debouncedRefreshSessions())
+        .then((result) => {
+          // Refused before it reached the conversation: the words go back where they were typed,
+          // and stay for the tab, so signing in again does not lose them.
+          if (refusedSignedOut(result)) {
+            keepUnsentDraft(brandId, currentSessionId, value);
+            putBackHere.current.add(currentSessionId);
+            setQueuedPromptText(value);
+          }
+          debouncedRefreshSessions();
+        })
         .catch(() => {});
       return true;
     },
@@ -941,6 +984,7 @@ export function OrganicAgentPanel({
       brandId,
       accountScopeRequest,
       start,
+      canvasRoomFor,
       activeSessionId,
       debouncedRefreshSessions,
     ],
@@ -995,6 +1039,7 @@ export function OrganicAgentPanel({
         ],
         ...plannerTurn(brandId),
         accountScope: accountScopeRequest,
+        ...canvasRoomFor(currentSessionId),
       }).then(({ error }) => {
         // `startControl` resolves with the error rather than rejecting, so a refusal
         // arrives here, never in a `.catch`.
@@ -1011,9 +1056,14 @@ export function OrganicAgentPanel({
             event: { planId: decision.planId, itemId, status: 'pending' },
           });
         }
+        // A refusal Jaina answered before the run is a notice of ours (agentNotices); else the
+        // Backend's own sentence (plan_approval_failed has one).
+        const notice = agentNoticeOf(error);
         show({
           title: uiText('could_not_apply_the_plan_decision_49a00dc'),
-          description: formatUiError(new Error(error)),
+          description: notice
+            ? uiText('agentNotice', { notice })
+            : formatUiError(new Error(error)),
           variant: 'error',
         });
       });
@@ -1023,6 +1073,7 @@ export function OrganicAgentPanel({
       brandId,
       accountScopeRequest,
       startControl,
+      canvasRoomFor,
       activeSessionId,
       debouncedRefreshSessions,
       show,
@@ -1051,6 +1102,7 @@ export function OrganicAgentPanel({
         approvals: [{ id: approval.approvalId, approved }],
         ...plannerTurn(brandId),
         accountScope: accountScopeRequest,
+        ...canvasRoomFor(currentSessionId),
       }).then(({ error }) => {
         // `start` resolves with the error rather than rejecting. Every turn names a fresh
         // run, so a failed turn that never named one never reached the agent; one that did
@@ -1085,6 +1137,7 @@ export function OrganicAgentPanel({
       brandId,
       accountScopeRequest,
       start,
+      canvasRoomFor,
       activeSessionId,
       debouncedRefreshSessions,
       show,
@@ -1125,6 +1178,8 @@ export function OrganicAgentPanel({
       if (!userMessage) return false;
 
       dispatch({ type: 'RETRY_FROM_ASSISTANT', assistantMessageId });
+      dropUnsentDraft(brandId, currentSessionId);
+      const retried = userMessage.content;
 
       const references = userMessage.metadata?.references ?? [];
       start({
@@ -1141,8 +1196,13 @@ export function OrganicAgentPanel({
         references,
         ...plannerTurn(brandId),
         accountScope: accountScopeRequest,
+        ...canvasRoomFor(currentSessionId),
       })
-        .then(() => debouncedRefreshSessions())
+        .then((result) => {
+          // Refused again: the words stay kept for the tab (they are in the box already).
+          if (refusedSignedOut(result)) keepUnsentDraft(brandId, currentSessionId, retried);
+          debouncedRefreshSessions();
+        })
         .catch(() => {});
       return true;
     },
@@ -1153,6 +1213,7 @@ export function OrganicAgentPanel({
       brandId,
       accountScopeRequest,
       start,
+      canvasRoomFor,
       reattach,
       activeSessionId,
       debouncedRefreshSessions,
@@ -2150,6 +2211,7 @@ export function OrganicAgentPanel({
               isStreaming={composerBusy}
               onStop={handleStop}
               ariaLabel={uiText('organicComposerAria')}
+              limit={turnLimit}
               className="px-0 md:px-0 lg:px-0"
               mentionProvider={mentionProviderObj}
               slashSkills={allBrandSkills}
