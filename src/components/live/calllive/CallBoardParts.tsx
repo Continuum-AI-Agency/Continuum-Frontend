@@ -217,12 +217,13 @@ export function KeptNotes({ board, copy, live }: { board: CallBoard; copy: CallL
   );
 }
 
+/** «+12%», «−8%»: no space before the sign, like the rest of Live (owner, 2026-12-29). */
 function percentText(percent: number): string {
   const rounded = Math.round(percent);
-  return `${rounded > 0 ? '+' : rounded < 0 ? '−' : ''}${Math.abs(rounded)} %`;
+  return `${rounded > 0 ? '+' : rounded < 0 ? '−' : ''}${Math.abs(rounded)}%`;
 }
 
-/** «+12 %», «mes nuevo», «sin comparación», «leyendo…», «sin dato nuevo». */
+/** «+12%», «mes nuevo», «sin comparación», «leyendo…», «sin dato nuevo». */
 export function ChangeChip({ change, copy }: { change: CallBoardChange['change']; copy: CallLiveCopy }) {
   const base = 'inline-flex items-center rounded-[var(--live-radius-sm)] px-1.5 py-0.5 text-[12px] font-semibold';
   switch (change.kind) {
