@@ -4,7 +4,7 @@
 // the mockups' (440px), for the side-by-side with creative-screens/c1-pestana, c4-a-ficha,
 // c5-listas and c5-organico. No query fetches: the pure views take the fixtures directly.
 //
-//   ?state=all|picker|review|sketches|refused|expired|creating|ready|scheduled|published|failed
+//   ?state=all|picker|review|sketches|refused|expired|creating|ready|partial|scheduled|published|failed
 //   (sketches: the card with option B's note, and the tiles the canvas pane would draw)
 //   ?lang=es|en
 
@@ -35,6 +35,7 @@ const SHOTS: Shot[] = [
   { key: 'expired', props: { proposal: fx.expired } },
   { key: 'creating', props: { proposal: fx.creating } },
   { key: 'ready', props: { proposal: fx.ready } },
+  { key: 'partial', props: { proposal: fx.partial } },
   { key: 'scheduled', props: { proposal: fx.scheduled, confirmedAt: '2026-12-28T16:51:00.000Z' } },
   { key: 'published', props: { proposal: fx.published, confirmedAt: '2026-12-28T16:52:00.000Z' } },
   { key: 'failed', props: { proposal: fx.failed } },

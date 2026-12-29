@@ -127,6 +127,8 @@ export function useLiveProjectProposal(
     queryKey: liveProjectKeys.proposal(brandId, canvasId ?? '', sessionId),
     queryFn: () => liveProjectsApi.proposal(brandId, canvasId ?? '', { sessionId }),
     enabled: Boolean(canvasId),
+    // A chat frame only points at the proposal: every card that appears reads it again.
+    refetchOnMount: 'always',
     staleTime: 5_000,
     retry: noRetryOnAnswer,
     // A run in progress finishes on the engine's side; poll while it creates.

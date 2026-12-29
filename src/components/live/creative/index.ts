@@ -9,7 +9,8 @@
 //      that room each turn, so switching tabs re-points the conversation without breaking it.
 //   2. For each `ui.creative_proposal` frame Jaina streams (streaming/organic.ts, organic branch),
 //      render <LiveCreativeCard brandId canvasId={selected project} sessionId={frame.sessionId}>.
-//      The card reads the proposal itself, so a frame only needs to say which project it is in.
+//      The frame is a pointer, not the proposal: the card reads the workspace again before it
+//      shows a price or an approve button (the revision may have moved since the frame).
 //   3. On `live:creative-adjust`, focus the composer with the project named, so the next message
 //      revises that proposal.
 //

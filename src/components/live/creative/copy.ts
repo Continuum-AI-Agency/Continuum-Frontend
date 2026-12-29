@@ -59,6 +59,13 @@ const ES = {
     return parts.join(' y ');
   },
   fromBase: 'a partir de tu pieza base',
+  /** "Cambia" when the captions give each variation its own hook. */
+  hooks: (hooked: number, total: number): string =>
+    total === 1 ? 'el gancho' : hooked === total ? `el gancho en las ${total}` : `el gancho en ${hooked} de ${total}`,
+  moreHooks: (n: number) => `y ${n} más`,
+  moreTexts: (n: number) => `+ ${n} ${plural(n, 'texto', 'textos')} más`,
+  fromWhen: (when: string) => `desde el ${when}`,
+  reading: 'Releyendo la propuesta…',
   base: 'Parte de una pieza de tu Canvas',
   format: (ratio: string) =>
     ({
@@ -192,6 +199,12 @@ const EN: Copy = {
     return parts.join(' and ');
   },
   fromBase: 'from your base piece',
+  hooks: (hooked: number, total: number): string =>
+    total === 1 ? 'the hook' : hooked === total ? `the hook in all ${total}` : `the hook in ${hooked} of ${total}`,
+  moreHooks: (n: number) => `and ${n} more`,
+  moreTexts: (n: number) => `+ ${n} more ${plural(n, 'text', 'texts')}`,
+  fromWhen: (when: string) => `from ${when}`,
+  reading: 'Re-reading the proposal…',
   base: 'Starts from a piece on your Canvas',
   format: (ratio: string) =>
     ({
@@ -298,6 +311,9 @@ export const platformsText = (copy: CreativeCopy, platforms: PublishPlatform[]):
 
 export const formatsText = (copy: CreativeCopy, formats: string[]): string =>
   list(formats.map(copy.format), copy.and);
+
+/** "4:5 y 9:16": the ratios alone, for a variation's line under "Cambia". */
+export const ratiosText = (copy: CreativeCopy, formats: string[]): string => list(formats, copy.and);
 
 /** "jueves 2 de enero, 10:00" in the card's language and the reader's clock. */
 export function whenText(locale: LiveLocale, iso: string, timeZone?: string): string {

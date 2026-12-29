@@ -2,6 +2,7 @@
 // Each proposal parses with the engine's own schema, so a contract change breaks here first.
 
 import {
+  CREATIVE_STEP_FAILURE_TEXT,
   type CreativeProposal,
   creativeProposalSchema,
   type LiveProject,
@@ -66,8 +67,26 @@ const quote = (perImage: number, expiresAt = '2026-12-28T12:05:00.000Z') => {
   };
 };
 
-const CAPTION =
-  '¿Primera vez? La clase va por nosotros. Reserva desde el link de la bio y ven cuando quieras en enero.';
+/** One caption per variation: its hook is the opening the card reads (ficha.ts hookOf). */
+const CAPTIONS = [
+  'Tu primera clase va por nosotros. Reserva desde el link de la bio.',
+  'Tu primera clase: $0. Ven a probarla cuando quieras en enero.',
+  '¿Primera vez? La clase va por nosotros. Reserva desde el link de la bio y ven cuando quieras en enero.',
+];
+const DAYS = ['2027-01-02T16:00:00.000Z', '2027-01-03T16:00:00.000Z', '2027-01-04T16:00:00.000Z'];
+
+/** Each variation's feed piece on Instagram and Facebook, one day each. */
+const placements = CAPTIONS.flatMap((caption, i) =>
+  (['instagram', 'facebook'] as const).map((platform) => ({
+    ref: `v${i + 1}_feed`,
+    caption,
+    accountId: platform === 'instagram' ? 'acct-ig' : 'acct-fb',
+    platform,
+    scheduledAt: DAYS[i],
+  })),
+);
+/** One post (c5-organico): the third variation, Instagram and Facebook. */
+const singlePost = placements.filter((slot) => slot.ref === 'v3_feed').map((slot) => ({ ...slot, scheduledAt: DAYS[0] }));
 
 const base = {
   id: CREATIVE_PROPOSAL_ID,
@@ -81,10 +100,7 @@ const base = {
     nodes: pieces,
     // Each piece starts from the carrusel already on the Canvas (not made by this proposal).
     connections: pieces.map((piece) => ({ from_ref: 'canvas_carrusel_base', to_ref: piece.ref, role: 'image-in' })),
-    placements: [
-      { ref: 'v3_feed', caption: CAPTION, accountId: 'acct-ig', platform: 'instagram', scheduledAt: '2027-01-02T16:00:00.000Z' },
-      { ref: 'v3_feed', caption: CAPTION, accountId: 'acct-fb', platform: 'facebook', scheduledAt: '2027-01-02T16:00:00.000Z' },
-    ],
+    placements,
   },
   quote: quote(4),
   refToId: Object.fromEntries(pieces.map((piece, i) => [piece.ref, `creative_${CREATIVE_PROPOSAL_ID}_${i}`])),
@@ -94,9 +110,9 @@ const base = {
 const parse = (patch: Record<string, unknown> = {}): CreativeProposal =>
   creativeProposalSchema.parse({ ...base, ...patch });
 
-const slot = (status: string, i: number) => ({
+const slot = (status: string, i: number, ref = 'v3_feed') => ({
   status,
-  ref: 'v3_feed',
+  ref,
   assetId: `asset-${i}`,
   versionId: `version-${i}`,
   ...(status !== 'ready' ? { draftId: `00000000-0000-4000-8000-0000000d0${i}a0`, revision: '2026-12-28T12:10:00Z' } : {}),
@@ -110,16 +126,28 @@ export const creativeFixtures = {
   ready: parse({
     status: 'running',
     revision: 6,
-    receipts: [{ status: 'done', runId: 'run-1' }, slot('ready', 1), slot('ready', 2)],
+    receipts: [{ status: 'done', runId: 'run-1' }, ...placements.map((p, i) => slot('ready', i + 1, p.ref))],
+  }),
+  /** `place` answered `running` with an error: two posts were left out. */
+  partial: parse({
+    status: 'running',
+    revision: 8,
+    error: CREATIVE_STEP_FAILURE_TEXT.placement_partial,
+    receipts: [
+      { status: 'done', runId: 'run-1' },
+      ...placements.map((p, i) => slot(i < 4 ? 'placed' : 'ready', i + 1, p.ref)),
+    ],
   }),
   scheduled: parse({
     status: 'delivered',
     revision: 9,
+    input: { ...base.input, placements: singlePost },
     receipts: [{ status: 'done', runId: 'run-1' }, slot('scheduled', 1), slot('scheduled', 2)],
   }),
   published: parse({
     status: 'delivered',
     revision: 9,
+    input: { ...base.input, placements: singlePost },
     receipts: [{ status: 'done', runId: 'run-1' }, slot('published', 1), slot('published', 2)],
   }),
   noDestination: parse({ input: { ...base.input, placements: [] } }),

@@ -8,6 +8,8 @@
 //   2 · Entregar    organic: "Programar" / "Publicar ahora" — the Backend sends `place`, then
 //                   `schedule` / `publish` on the revision `place` answered with
 //
+// A chat frame (`ui.creative_proposal`) only points at the proposal: the card reads the project's
+// workspace before it shows a price or an approve button, because the revision may have moved.
 // Every decision goes through POST /api/live/projects/:id/decide, which re-reads first. A refusal
 // comes back with the proposal read again (re-priced when the price moved) and the card says why,
 // with the new price. "Programado" / "Publicado" is shown only once a read confirms it.
@@ -52,6 +54,7 @@ import {
   formatsText,
   PLATFORM_NAME,
   platformsText,
+  ratiosText,
   timeText,
   whenText,
 } from './copy';
@@ -80,6 +83,11 @@ export type CreativeCardViewProps = {
   confirmedAt?: string | null;
   /** Free sketches (option B), when the read carries them: the card notes them (c4-b-boceto). */
   previews?: CreativePreviewsHook | null;
+  /**
+   * True until a read made after the card appeared: the proposal on hand may be an older revision,
+   * so no price and no approve button are shown yet.
+   */
+  reading?: boolean;
   timeZone?: string;
   now?: Date;
   onDecide?: (action: LiveProjectDecisionAction) => void;
@@ -153,12 +161,51 @@ function Platforms({ platforms }: { platforms: PublishPlatform[] }) {
   );
 }
 
-/** "Cambia": the engine's edit labels, else what is new (and that it starts from a base). */
-function changesText(copy: CreativeCopy, f: CreativeFicha): string | null {
-  if (f.edits.length) return f.edits.map((edit) => edit.label).join(' · ');
+const firstLine = (text: string) => text.split('\n')[0]?.trim() ?? '';
+
+/**
+ * "Cambia": the engine's edit review (label, then the first line of its summary per edit); else
+ * the hook each variation's caption gives it, one line per variation with its formats; else what
+ * is new and that it starts from a base.
+ */
+function changesOf(copy: CreativeCopy, f: CreativeFicha): { main: string; lines: string[] } | null {
+  if (f.edits.length)
+    return {
+      main: f.edits.map((edit) => edit.label).join(' · '),
+      lines: f.edits.flatMap((edit) => (firstLine(edit.summary) ? [firstLine(edit.summary)] : [])),
+    };
+  const hooked = f.variations.filter((v) => v.hook).length;
+  if (hooked)
+    return {
+      main: copy.hooks(hooked, f.variations.length),
+      lines: f.variations.map((v) =>
+        [
+          f.variations.length > 1 ? String(v.index) : null,
+          v.hook ? `“${v.hook}”` : null,
+          v.formats.length ? ratiosText(copy, v.formats) : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      ),
+    };
   const fresh = copy.output(f.output);
   if (!fresh) return null;
-  return f.base ? `${fresh} ${copy.fromBase}` : fresh;
+  return { main: f.base ? `${fresh} ${copy.fromBase}` : fresh, lines: [] };
+}
+
+/** When the posts go out: the first time, "desde el …" when the slots name several. */
+function whenOf(copy: CreativeCopy, f: CreativeFicha, locale: LiveLocale, timeZone?: string): string | null {
+  const d = f.destination;
+  if (!d?.scheduledAt) return null;
+  const when = whenText(locale, d.scheduledAt, timeZone);
+  return d.dates > 1 ? `${copy.fromWhen(when)} · ${copy.slots(d.slots)}` : when;
+}
+
+/** A delivered card is titled by its hook: one, or the first and how many more. */
+function deliveredTitle(copy: CreativeCopy, f: CreativeFicha): string | null {
+  const hooks = f.destination?.hooks ?? [];
+  if (!hooks.length) return null;
+  return hooks.length === 1 ? `“${hooks[0]}”` : `“${hooks[0]}” ${copy.moreHooks(hooks.length - 1)}`;
 }
 
 function eyebrowOf(copy: CreativeCopy, f: CreativeFicha): string {
@@ -177,6 +224,7 @@ export function CreativeCardView({
   refusal = null,
   confirmedAt = null,
   previews = null,
+  reading = false,
   timeZone,
   now,
   onDecide,
@@ -190,10 +238,12 @@ export function CreativeCardView({
   const credits = f.price?.credits ?? null;
   const pill =
     f.phase === 'delivered' && f.delivery === 'published' ? copy.published : copy.phase[f.phase];
-  const changes = changesText(copy, f);
-  const when = f.destination?.scheduledAt ? whenText(locale, f.destination.scheduledAt, timeZone) : null;
+  const changes = changesOf(copy, f);
+  const when = whenOf(copy, f, locale, timeZone);
   const delivered = f.phase === 'delivered';
   const quoted = f.destination?.caption ? `“${f.destination.caption}”` : null;
+  const moreTexts = (f.destination?.captions ?? 0) > 1 ? copy.moreTexts((f.destination?.captions ?? 1) - 1) : null;
+  const titled = delivered ? deliveredTitle(copy, f) : null;
   const sketches = sketchesOf(previews);
 
   const openCanvas = canvasHref ? (
@@ -220,8 +270,8 @@ export function CreativeCardView({
       </div>
 
       <b className="text-[14px] leading-[1.35] font-semibold" data-testid="creative-card-title">
-        {delivered && quoted
-          ? quoted
+        {titled
+          ? titled
           : f.phase === 'ready' || f.phase === 'placed'
             ? copy.readyTitle(f.output)
             : f.title}
@@ -253,7 +303,20 @@ export function CreativeCardView({
 
       {f.phase === 'review' || f.phase === 'applying' ? (
         <div className={SPEC} data-testid="creative-card-spec">
-          {changes ? <Row label={copy.row.changes}>{changes}</Row> : null}
+          {changes ? (
+            <Row label={copy.row.changes}>
+              <span data-testid="creative-card-changes">{changes.main}</span>
+              {changes.lines.length ? (
+                <span className="mt-[2px] grid gap-[1px] text-[11.5px] text-[var(--live-chrome-ink-muted)]" data-testid="creative-card-variations">
+                  {changes.lines.map((line) => (
+                    <span key={line} className="truncate" title={line}>
+                      {line}
+                    </span>
+                  ))}
+                </span>
+              ) : null}
+            </Row>
+          ) : null}
           {f.formats.length ? <Row label={copy.row.formats}>{formatsText(copy, f.formats)}</Row> : null}
           <Row label={copy.row.destination}>
             {f.destination ? (
@@ -275,11 +338,21 @@ export function CreativeCardView({
         <div className={SPEC}>
           <Row label={copy.row.text}>
             <span className="line-clamp-3">{quoted}</span>
+            {moreTexts ? <span className="text-[var(--live-chrome-ink-muted)]">{moreTexts}</span> : null}
           </Row>
         </div>
       ) : null}
 
-      {f.phase === 'review' ? (
+      {f.phase === 'review' && reading ? (
+        <div className={FACTS} data-testid="creative-card-reading">
+          <span className="inline-flex items-center gap-[4px]">
+            <Spinner aria-hidden="true" className="animate-spin" />
+            {copy.reading}
+          </span>
+        </div>
+      ) : null}
+
+      {f.phase === 'review' && !reading ? (
         <div className={FACTS} data-testid="creative-card-price">
           {f.price === null ? (
             <span className="inline-flex items-center gap-[4px]">
@@ -355,8 +428,11 @@ export function CreativeCardView({
         </div>
       ) : null}
 
-      {f.phase === 'failed' && f.failure ? (
-        <div className={cn(NOTE, 'bg-[var(--live-chrome-bad-soft)] text-[var(--live-chrome-bad)]')}>
+      {f.failure ? (
+        <div
+          className={cn(NOTE, 'bg-[var(--live-chrome-bad-soft)] text-[var(--live-chrome-bad)]')}
+          data-testid="creative-card-failure"
+        >
           <CircleAlert aria-hidden="true" />
           <span>{copy.failure[f.failure]}</span>
         </div>
@@ -367,7 +443,7 @@ export function CreativeCardView({
       ) : null}
 
       <div className={FOOT}>
-        {f.phase === 'review' && f.price && (!f.price.bounded || f.price.expired) ? (
+        {f.phase === 'review' && !reading && f.price && (!f.price.bounded || f.price.expired) ? (
           <button
             type="button"
             className={exButton('pri', BUTTON)}
@@ -379,7 +455,7 @@ export function CreativeCardView({
             {copy.reprice}
           </button>
         ) : null}
-        {actions.create ? (
+        {actions.create && !reading ? (
           <button
             type="button"
             className={exButton('pri', BUTTON)}
@@ -407,7 +483,7 @@ export function CreativeCardView({
             {copy.adjust}
           </button>
         ) : null}
-        {actions.deliver ? (
+        {actions.deliver && !reading ? (
           <>
             <button
               type="button"
@@ -520,6 +596,7 @@ export function LiveCreativeCard({
       pending={pending}
       refusal={refusal}
       confirmedAt={confirmedAt}
+      reading={!read.isFetchedAfterMount || read.isRefetchError}
       onDecide={(action) => void onDecide(action)}
       onAdjust={() =>
         openCreativeAdjust({

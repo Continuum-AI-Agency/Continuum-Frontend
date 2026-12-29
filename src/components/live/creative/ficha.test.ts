@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'bun:test';
 import { creativeProposalSchema } from '@continuum/contracts';
 import { CREATIVE_NOW, creativeFixtures as fx } from './__fixtures__/proposals';
-import { creativeActionsOf, creativeFichaOf } from './ficha';
+import { creativeActionsOf, creativeFichaOf, hookOf } from './ficha';
 
 describe('creativeFichaOf', () => {
   it('reads a proposal under review: pieces, base, formats, destination, one price', () => {
@@ -25,7 +25,10 @@ describe('creativeFichaOf', () => {
     expect(f.destination).toMatchObject({
       platforms: ['instagram', 'facebook'],
       scheduledAt: '2027-01-02T16:00:00.000Z',
-      slots: 2,
+      slots: 6,
+      dates: 3,
+      captions: 3,
+      hooks: ['Tu primera clase va por nosotros', 'Tu primera clase: $0', '¿Primera vez? La clase va por nosotros'],
       updatesDraft: false,
     });
     expect(f.price).toEqual({
@@ -53,7 +56,7 @@ describe('creativeFichaOf', () => {
     expect(creativeFichaOf(fx.creating, CREATIVE_NOW).phase).toBe('creating');
     const ready = creativeFichaOf(fx.ready, CREATIVE_NOW);
     expect(ready.phase).toBe('ready');
-    expect(ready.readySlots).toBe(2);
+    expect(ready.readySlots).toBe(6);
     expect(creativeActionsOf(ready)).toEqual({ create: false, deliver: true, reject: true });
   });
 
@@ -84,6 +87,43 @@ describe('creativeFichaOf', () => {
     expect(creativeFichaOf(fx.failed, CREATIVE_NOW).failure).toBe('run_stopped');
   });
 
+  it('reads per piece the hook and copy of the caption that posts it, and its format', () => {
+    const f = creativeFichaOf(fx.review, CREATIVE_NOW);
+    const [feed, story] = f.pieces;
+    expect(feed).toMatchObject({
+      ref: 'v1_feed',
+      aspectRatio: '4:5',
+      hook: 'Tu primera clase va por nosotros',
+      copy: 'Tu primera clase va por nosotros. Reserva desde el link de la bio.',
+      slots: 2,
+    });
+    // The story format is not posted: no caption, so no hook of its own.
+    expect(story).toMatchObject({ ref: 'v1_story', aspectRatio: '9:16', hook: null, copy: null, slots: 0 });
+  });
+
+  it('groups the same prompt across aspect ratios into one variation with its hook', () => {
+    const f = creativeFichaOf(fx.review, CREATIVE_NOW);
+    expect(f.variations).toEqual([
+      { index: 1, refs: ['v1_feed', 'v1_story'], hook: 'Tu primera clase va por nosotros', formats: ['4:5', '9:16'] },
+      { index: 2, refs: ['v2_feed', 'v2_story'], hook: 'Tu primera clase: $0', formats: ['4:5', '9:16'] },
+      {
+        index: 3,
+        refs: ['v3_feed', 'v3_story'],
+        hook: '¿Primera vez? La clase va por nosotros',
+        formats: ['4:5', '9:16'],
+      },
+    ]);
+    // Without placements there is no caption to read a hook from.
+    expect(creativeFichaOf(fx.noDestination, CREATIVE_NOW).variations.every((v) => v.hook === null)).toBe(true);
+  });
+
+  it('reads a placement that left posts out as ready to place again, with why', () => {
+    const f = creativeFichaOf(fx.partial, CREATIVE_NOW);
+    expect(f.phase).toBe('ready');
+    expect(f.failure).toBe('placement_partial');
+    expect(creativeActionsOf(f).deliver).toBe(true);
+  });
+
   it('reads an edit of an existing piece as the base and the change', () => {
     const edited = creativeProposalSchema.parse({
       ...fx.review,
@@ -104,4 +144,24 @@ describe('creativeFichaOf', () => {
     expect(f.price).toBeNull();
     expect(creativeActionsOf(f).create).toBe(true);
   });
+});
+
+describe('hookOf', () => {
+  it('takes the fewest whole sentences of the first line that make four words', () => {
+    expect(hookOf('¿Primera vez? La clase va por nosotros. Reserva hoy.')).toBe(
+      '¿Primera vez? La clase va por nosotros',
+    );
+    expect(hookOf('Tu primera clase: $0. Ven cuando quieras.')).toBe('Tu primera clase: $0');
+    expect(hookOf('Nuevo horario\nAbrimos a las 6 de la mañana.')).toBe('Nuevo horario');
+    expect(hookOf('¡Ya!')).toBe('¡Ya!');
+    expect(hookOf('  \n ')).toBeNull();
+  });
+
+  it('cuts a long opening at a word, with an ellipsis', () => {
+    const hook = hookOf(`${'palabra '.repeat(30)}fin.`);
+    expect(hook?.length).toBeLessThanOrEqual(90);
+    expect(hook?.endsWith('…')).toBe(true);
+    expect(hook?.includes('palab…')).toBe(false);
+  });
+
 });

@@ -28,6 +28,8 @@ const sent: Sent[] = [];
 let reads: CreativeProposal[] = [];
 let decideAnswer: Partial<LiveProjectDecideResponse> = {};
 let refusal: { status: number; body: unknown } | null = null;
+/** Holds proposal reads until opened, to look at the card before the read lands. */
+let gate: { promise: Promise<void>; open: () => void } | null = null;
 
 mock.module('@/lib/api/http', () => {
   const request = async ({ path, method = 'GET', body }: { path: string; method?: string; body?: unknown }) => {
@@ -43,6 +45,7 @@ mock.module('@/lib/api/http', () => {
         ...decideAnswer,
       };
     }
+    if (gate) await gate.promise;
     const proposal = reads.length > 1 ? reads.shift() : reads[0];
     return { project: creativeProject, sessionId: CREATIVE_SESSION_ID, proposal: proposal ?? null };
   };
@@ -53,7 +56,9 @@ let CreativeCardView: typeof import('./LiveCreativeCard').CreativeCardView;
 let CreativeSketchTile: typeof import('./CreativeSketchTile').CreativeSketchTile;
 let LiveCreativeCard: typeof import('./LiveCreativeCard').LiveCreativeCard;
 let LIVE_CREATIVE_ADJUST_EVENT: string;
+let liveProjectKeys: typeof import('@/lib/live/projects').liveProjectKeys;
 beforeAll(async () => {
+  ({ liveProjectKeys } = await import('@/lib/live/projects'));
   ({ CreativeCardView, LiveCreativeCard } = await import('./LiveCreativeCard'));
   ({ CreativeSketchTile } = await import('./CreativeSketchTile'));
   ({ LIVE_CREATIVE_ADJUST_EVENT } = await import('./events'));
@@ -64,6 +69,7 @@ afterEach(() => {
   reads = [];
   decideAnswer = {};
   refusal = null;
+  gate = null;
 });
 
 /** The wired card reads the real clock: give its quotes a far expiry. */
@@ -87,9 +93,9 @@ const view = (proposal: CreativeProposal, extra: Record<string, unknown> = {}) =
     />,
   );
 
-function Wired() {
+function Wired({ client }: { client?: QueryClient }) {
   return (
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client ?? new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <LiveCreativeCard brandId={CREATIVE_BRAND_ID} canvasId={CREATIVE_CANVAS_ID} sessionId={CREATIVE_SESSION_ID} />
     </QueryClientProvider>
   );
@@ -109,8 +115,17 @@ describe('CreativeCardView', () => {
       '3 variaciones de tu carrusel de la clase gratis',
     );
     const spec = screen.getByTestId('creative-card-spec').textContent ?? '';
-    expect(spec).toContain('6 imágenes nuevas a partir de tu pieza base');
+    // Cambia, from each variation's caption: its hook, with its formats.
+    expect(screen.getByTestId('creative-card-changes').textContent).toBe('el gancho en las 3');
+    expect(
+      [...screen.getByTestId('creative-card-variations').children].map((line) => line.textContent),
+    ).toEqual([
+      '1 · “Tu primera clase va por nosotros” · 4:5 y 9:16',
+      '2 · “Tu primera clase: $0” · 4:5 y 9:16',
+      '3 · “¿Primera vez? La clase va por nosotros” · 4:5 y 9:16',
+    ]);
     expect(spec).toContain('4:5 para el feed y 9:16 para historias');
+    expect(spec).toContain('desde el sábado, 2 de enero, 16:00 · 6 publicaciones');
     expect(spec).toContain('Instagram');
     expect(spec).toContain('Facebook');
     expect(screen.getByTestId('creative-card-price').textContent).toContain('24 créditos como máximo');
@@ -119,6 +134,32 @@ describe('CreativeCardView', () => {
     expect(screen.getByTestId('creative-card-open-canvas').getAttribute('href')).toBe('/organic?roomId=r');
     // Nothing the proposal cannot say: no "Igual" row until the engine carries it.
     expect(spec).not.toContain('Igual');
+  });
+
+  it('without captions, Cambia says what is new and that it starts from the base', () => {
+    view(fx.noDestination);
+    expect(screen.getByTestId('creative-card-changes').textContent).toBe(
+      '6 imágenes nuevas a partir de tu pieza base',
+    );
+    expect(screen.queryByTestId('creative-card-variations')).toBeNull();
+  });
+
+  it('shows no price and no approve button until a read made after it appeared', () => {
+    view(fx.review, { reading: true });
+    expect(screen.getByTestId('creative-card-reading').textContent).toBe('Releyendo la propuesta…');
+    expect(screen.queryByTestId('creative-card-price')).toBeNull();
+    expect(screen.queryByTestId('creative-card-create')).toBeNull();
+    cleanup();
+    view(fx.ready, { reading: true });
+    expect(screen.queryByTestId('creative-card-schedule')).toBeNull();
+  });
+
+  it('a placement that left posts out says so and offers placing again', () => {
+    view(fx.partial);
+    expect(screen.getByTestId('creative-card-failure').textContent).toBe(
+      'Algunos borradores no se guardaron. Revisa los que faltan.',
+    );
+    expect(screen.getByTestId('creative-card-schedule').textContent).toBe('Programar');
   });
 
   it('asks for a fresh price instead of Crear once the quote expired', () => {
@@ -135,6 +176,7 @@ describe('CreativeCardView', () => {
     view(fx.ready);
     expect(screen.getByTestId('creative-card-pill').textContent).toBe('Listas');
     expect(screen.getByTestId('creative-card-title').textContent).toBe('6 imágenes listas');
+    expect(screen.getByText('+ 2 textos más')).toBeTruthy();
     expect(screen.getByTestId('creative-card-schedule').textContent).toBe('Programar');
     expect(screen.getByTestId('creative-card-publish').textContent).toBe('Publicar ahora');
     expect(screen.queryByTestId('creative-card-create')).toBeNull();
@@ -143,6 +185,10 @@ describe('CreativeCardView', () => {
   it('confirms a delivery only with the time a read confirmed it', () => {
     view(fx.scheduled);
     expect(screen.getByTestId('creative-card-pill').textContent).toBe('Programado');
+    // Titled by the hook of the post's caption, not the whole caption.
+    expect(screen.getByTestId('creative-card-title').textContent).toBe(
+      '“¿Primera vez? La clase va por nosotros”',
+    );
     expect(screen.queryByTestId('creative-card-confirmed')).toBeNull();
     cleanup();
     view(fx.published, { confirmedAt: '2026-12-28T10:51:00.000Z' });
@@ -190,6 +236,26 @@ describe('LiveCreativeCard', () => {
       decision: { id: fx.review.id, revision: 3, action: 'run' },
     });
     expect(sent.filter((s) => s.path.endsWith('/proposal')).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('a chat frame only points: the card reads again before it shows a price or Crear', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // What the chat had on hand: revision 3 at 24 credits. The engine is at revision 5, 30 credits.
+    client.setQueryData(liveProjectKeys.proposal(CREATIVE_BRAND_ID, CREATIVE_CANVAS_ID, CREATIVE_SESSION_ID), {
+      project: creativeProject,
+      sessionId: CREATIVE_SESSION_ID,
+      proposal: fresh(fx.review),
+    });
+    let open = () => {};
+    gate = { promise: new Promise<void>((resolve) => (open = resolve)), open: () => open() };
+    reads = [fresh(fx.priceMoved)];
+    render(<Wired client={client} />);
+    expect(screen.getByTestId('creative-card-reading')).toBeTruthy();
+    expect(screen.queryByTestId('creative-card-create')).toBeNull();
+    await act(async () => gate?.open());
+    await waitFor(() => screen.getByTestId('creative-card-create'));
+    expect(screen.getByTestId('creative-card-create').textContent).toBe('Crear · 30 créditos');
+    expect(screen.getByTestId('creative-card').dataset.revision).toBe('5');
   });
 
   it('a moved price comes back refused with the new price shown', async () => {
