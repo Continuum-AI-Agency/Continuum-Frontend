@@ -32,6 +32,7 @@ import {
   PLATFORM_CAPABILITIES,
   type PublishFormat,
   type PublishPlatform,
+  publishFormatChoiceOptionSchema,
   publishFormatSchema,
   publishPlatformSchema,
   supportsAiLabel,
@@ -291,6 +292,22 @@ export const publishPlanNoticeSchema = z.object({
 });
 export type PublishPlanNotice = z.infer<typeof publishPlanNoticeSchema>;
 
+/**
+ * A post that cannot go out until a person picks its format: its only media is a video, and a
+ * post sends an image. The plan never converts it (the format is part of what was approved): it
+ * names the choices, `checkPublishability` blocks it as `format_choice_needed`, and the choice is
+ * applied by `POST /api/organic/calendar/drafts/:id/format-choice` (contracts `format-choice.ts`).
+ *
+ * Derived from the draft every time it is read, never stored: a draft that already failed at the
+ * platform this way reads as needing the choice the moment this code is deployed.
+ */
+export const publishFormatChoiceSchema = z.object({
+  reason: z.literal('video_only_post'),
+  /** In the order to offer them. `publish_as_reel` only where the platform publishes Reels. */
+  options: z.array(publishFormatChoiceOptionSchema).min(1),
+});
+export type PublishFormatChoice = z.infer<typeof publishFormatChoiceSchema>;
+
 export const publishPlanSchema = z.object({
   draftId: z.string(),
   platform: publishPlatformSchema,
@@ -371,6 +388,8 @@ export const publishPlanSchema = z.object({
     .object({ formats: z.array(publishFormatSchema), unreadable: z.array(z.string()) })
     .nullable()
     .optional(),
+  /** Set when the post waits on a person's format choice (see `publishFormatChoiceSchema`). */
+  formatChoice: publishFormatChoiceSchema.nullable().default(null),
 });
 export type PublishPlan = z.infer<typeof publishPlanSchema>;
 
@@ -382,6 +401,10 @@ export const publishPlanIssueSchema = z.object({
     'caption_missing',
     'caption_too_long',
     'account_missing',
+    // The post's only media is a video: publish it as a Reel, or change the file.
+    'format_choice_needed',
+    // An Instagram feed image outside 4:5 … 1.91:1 (`instagramAspectIssue`).
+    'media_aspect_out_of_range',
   ]),
   message: z.string(),
   fix: z.enum(['caption', 'media', 'account', 'format', 'cover', 'options']),
@@ -599,8 +622,13 @@ export function publishPlanDraftFromRow(row: {
 
 const isUrl = (value: string): boolean => /^https?:\/\//i.test(value) || value.startsWith('data:');
 
-/** Instagram refuses a feed image outside 4:5 … 1.91:1. */
-const INSTAGRAM_ASPECT = { min: 0.8, max: 1.91 } as const;
+/** Instagram refuses a feed image outside 4:5 … 1.91:1 (Graph 36003). */
+export const INSTAGRAM_FEED_ASPECT = {
+  min: 0.8,
+  max: 1.91,
+  minLabel: '4:5',
+  maxLabel: '1.91:1',
+} as const;
 
 const YOUTUBE_TITLE_MAX = 100;
 
@@ -740,9 +768,29 @@ interface MediaContext {
   request: PublishPlanRequestMedia | null;
 }
 
+const VIDEO_FILE = /\.(mp4|mov|m4v|webm)(?:[?#]|$)/i;
+
+/**
+ * Does the suggestion hold a video (an uploaded clip, a generated reel)? Its MIME type decides;
+ * without one, the file name does. A video read as a post's image went out to the image
+ * endpoints: Instagram refused it (36001 "image format is not supported"), Facebook answered
+ * "Invalid parameter" and TikTok photo mode failed to pull it.
+ */
+function suggestionIsVideo(ms: PublishPlanMediaSuggestion): boolean {
+  if (ms.mimeType) return ms.mimeType.startsWith('video/');
+  return [ms.assetUrl, ms.signedUrl, ms.url].some((value) => !!value && VIDEO_FILE.test(value));
+}
+
+/** The generated image a post sends: never a suggestion that holds a video. */
 function generatedImage(ctx: MediaContext): PublishPlanMedia | null {
-  if (!ctx.ms || ctx.generating) return null;
+  if (!ctx.ms || ctx.generating || suggestionIsVideo(ctx.ms)) return null;
   return generatedMedia('image', ctx.ms, null);
+}
+
+/** A ready suggestion that holds a video: media the draft has, though a post cannot send it. */
+function suggestedVideo(ctx: MediaContext): boolean {
+  if (!ctx.ms || ctx.generating || !suggestionIsVideo(ctx.ms)) return false;
+  return generatedMedia('video', ctx.ms, null) !== null;
 }
 
 type VideoPick = { media: PublishPlanMedia | null; pending: PublishPlan['mediaPending'] };
@@ -1130,6 +1178,7 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
   // ── media ──
   let media: PublishPlanMedia[] = [];
   let mediaPending: PublishPlan['mediaPending'] = null;
+  let formatChoice: PublishFormatChoice | null = null;
   let verb: PublishPlanVerb;
   if (format === 'REEL') {
     verb = 'reel';
@@ -1180,31 +1229,26 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
     // Text only when the draft never had media. A video on a POST is a format to fix; an image
     // that failed to generate, or a selected item that lost its file, is a post missing its
     // image. Each is refused as `media_missing`, never sent as the caption alone.
-    const nothingAttached =
-      !pick.media && ctx.selection.length === 0 && !pickVideo(ctx, isHyperframe).media;
+    const hasVideo =
+      ctx.selection.some((asset) => asset.kind === 'video') ||
+      !!pickVideo(ctx, isHyperframe).media ||
+      suggestedVideo(ctx);
+    const nothingAttached = !pick.media && ctx.selection.length === 0 && !hasVideo;
     const mediaLost = ms?.mediaStatus === 'failed';
     verb = nothingAttached && !mediaLost && !mediaPending && capability.textPost ? 'text' : 'post';
+    // The only media is a video: the person chooses, nothing converts it.
+    if (!pick.media && !mediaPending && hasVideo) {
+      formatChoice = {
+        reason: 'video_only_post',
+        options: supportsFormat(platform, 'REEL')
+          ? ['publish_as_reel', 'replace_media']
+          : ['replace_media'],
+      };
+    }
   }
 
-  if (
-    platform === 'instagram' &&
-    (verb === 'post' || verb === 'carousel') &&
-    media.some(
-      (item) =>
-        item.kind === 'image' &&
-        item.width &&
-        item.height &&
-        (item.width / item.height < INSTAGRAM_ASPECT.min ||
-          item.width / item.height > INSTAGRAM_ASPECT.max),
-    )
-  ) {
-    notices.push({
-      code: 'aspect_out_of_range',
-      message:
-        'Instagram takes feed images from 4:5 to 1.91:1 — an image here is outside that and is sent uncropped, so Instagram may refuse it',
-      target: 'media',
-    });
-  }
+  // An Instagram image outside 4:5 … 1.91:1 is no longer a notice: it blocks
+  // (`checkPublishability` → `media_aspect_out_of_range`), so it never reaches Instagram.
 
   // ── caption ──
   // A YouTube draft's description is what goes out as its text; the caption stands in for it
@@ -1409,7 +1453,105 @@ export function resolvePublishPlan(input: PublishPlanInput): PublishPlan {
     unsupportedOptions,
     unresolvedFormat: unresolved,
     formatConflict: conflict,
+    formatChoice,
   };
+}
+
+// ── Instagram aspect ratio ────────────────────────────────────────────────────
+
+const COMMON_RATIOS: ReadonlyArray<readonly [number, number]> = [
+  [1, 1],
+  [4, 5],
+  [5, 4],
+  [3, 4],
+  [4, 3],
+  [2, 3],
+  [3, 2],
+  [9, 16],
+  [16, 9],
+  [1, 2],
+  [2, 1],
+  [3, 1],
+  [1, 3],
+];
+
+/**
+ * An image's proportion as people say it: "9:16", "16:9", "8:3"; the pixel size when no short
+ * ratio is within 2 % ("701×1499").
+ */
+export function aspectRatioLabel(width: number, height: number): string {
+  const ratio = width / height;
+  const common = COMMON_RATIOS.find(([w, h]) => Math.abs(ratio / (w / h) - 1) <= 0.02);
+  if (common) return `${common[0]}:${common[1]}`;
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  const divisor = gcd(Math.round(width), Math.round(height)) || 1;
+  const [w, h] = [Math.round(width) / divisor, Math.round(height) / divisor];
+  return w <= 32 && h <= 32 ? `${w}:${h}` : `${Math.round(width)}×${Math.round(height)}`;
+}
+
+export interface InstagramAspectIssue {
+  /** 1-based position in what the post sends (a carousel slide; 1 for a single image). */
+  position: number;
+  width: number;
+  height: number;
+  /** `aspectRatioLabel` of the image: "9:16". */
+  ratio: string;
+  min: typeof INSTAGRAM_FEED_ASPECT.minLabel;
+  max: typeof INSTAGRAM_FEED_ASPECT.maxLabel;
+}
+
+/** Is this width × height outside what Instagram's feed takes? Unknown sizes are not judged. */
+export function instagramFeedAspectOutOfRange(
+  width: number | null | undefined,
+  height: number | null | undefined,
+): boolean {
+  if (!width || !height) return false;
+  const ratio = width / height;
+  return ratio < INSTAGRAM_FEED_ASPECT.min || ratio > INSTAGRAM_FEED_ASPECT.max;
+}
+
+/**
+ * The first image an Instagram feed post or carousel sends outside 4:5 … 1.91:1, or null. Only
+ * sizes the plan knows are judged; the backend measures an unsized image before it sends it.
+ */
+export function instagramAspectIssue(
+  plan: Pick<PublishPlan, 'platform' | 'verb' | 'media'>,
+): InstagramAspectIssue | null {
+  if (plan.platform !== 'instagram' || (plan.verb !== 'post' && plan.verb !== 'carousel'))
+    return null;
+  const index = plan.media.findIndex(
+    (item) => item.kind === 'image' && instagramFeedAspectOutOfRange(item.width, item.height),
+  );
+  const item = plan.media[index];
+  if (!item?.width || !item.height) return null;
+  return {
+    position: index + 1,
+    width: item.width,
+    height: item.height,
+    ratio: aspectRatioLabel(item.width, item.height),
+    min: INSTAGRAM_FEED_ASPECT.minLabel,
+    max: INSTAGRAM_FEED_ASPECT.maxLabel,
+  };
+}
+
+/** The blocker sentence for an image outside Instagram's range; `ratio` when it is known. */
+export function instagramAspectMessage(issue: {
+  ratio: string | null;
+  position?: number;
+  slides?: number;
+}): string {
+  const which =
+    issue.slides && issue.slides > 1 && issue.position ? `slide ${issue.position}` : 'this image';
+  const measured = issue.ratio ? ` (${issue.ratio})` : '';
+  return `Instagram does not take the proportion of ${which}${measured}: use one between ${INSTAGRAM_FEED_ASPECT.minLabel} (portrait) and ${INSTAGRAM_FEED_ASPECT.maxLabel} (landscape). Change the image; it does not post until you do`;
+}
+
+/** The blocker sentence for a post whose only media is a video. */
+export function formatChoiceMessage(platform: PublishPlatform): string {
+  const reel = publishFormatLabel(platform, 'REEL');
+  return supportsFormat(platform, 'REEL')
+    ? `This post's only media is a video: ${label(platform)} publishes it as a ${reel}. Choose how to go on — publish it as a ${reel}, or change the file; it does not post until you decide`
+    : `This post's only media is a video, and a ${label(platform)} post needs an image. Change the file; it does not post until you do`;
 }
 
 // ── Gate ──────────────────────────────────────────────────────────────────────
@@ -1499,10 +1641,16 @@ export function checkPublishability(plan: PublishPlan): PublishPlanVerdict {
       message: `${platform}: no image or video attached to this story`,
       fix: 'media',
     });
+  } else if (plan.verb === 'post' && count === 0 && plan.formatChoice) {
+    blockers.push({
+      reason: 'format_choice_needed',
+      message: formatChoiceMessage(plan.platform),
+      fix: 'format',
+    });
   } else if (plan.verb === 'post' && count === 0) {
     blockers.push({
       reason: 'media_missing',
-      message: `${platform}: no image attached — attach one, or switch the format to Reel for a video`,
+      message: `${platform}: no image attached — attach one, or choose another format`,
       fix: 'media',
     });
   } else if (plan.verb === 'carousel') {
@@ -1539,6 +1687,19 @@ export function checkPublishability(plan: PublishPlan): PublishPlanVerdict {
         fix: 'media',
       });
     }
+  }
+
+  const aspect = instagramAspectIssue(plan);
+  if (aspect) {
+    blockers.push({
+      reason: 'media_aspect_out_of_range',
+      message: instagramAspectMessage({
+        ratio: aspect.ratio,
+        position: aspect.position,
+        slides: plan.verb === 'carousel' ? count : 1,
+      }),
+      fix: 'media',
+    });
   }
 
   if (!plan.caption.text && plan.verb !== 'story') {

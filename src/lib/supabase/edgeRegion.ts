@@ -14,6 +14,14 @@ const DATABASE_REGION = 'us-west-1';
 /** Leave out a function that mostly waits on a model or an ad platform: the pin gains it nothing.
  *  Supabase does not reroute a pinned call while its region is down; removing a name unpins it. */
 const DATABASE_HEAVY_EDGE_FUNCTIONS: ReadonlySet<string> = new Set([
+  'admin-access-actions',
+  'admin-audit-log',
+  'admin-set-admin',
+  'admin-update-access',
+  'admin-update-tier',
+  'admin-view-as',
+  'admin-workflow-library',
+  'impersonate-user',
   'library-creative-operations',
   'library-upload',
   'library-share',

@@ -110,6 +110,42 @@ describe('PromptInput queued text', () => {
   });
 });
 
+// A question put back after a refused turn, then sent by «Reintentar»: the host takes the copy back.
+describe('PromptInput text the host takes back', () => {
+  const type = (editor: HTMLElement, text: string) => {
+    editor.textContent = text;
+    fireEvent.input(editor);
+  };
+
+  it('empties the box while it still holds exactly that text', async () => {
+    const consumed = mock();
+    const props = { attachments: attachmentController(), onSubmit: mock() };
+    const { rerender } = render(<PromptInput {...props} queuedText="Resume esto" />);
+    const editor = screen.getByRole('textbox');
+    expect(editor.textContent).toBe('Resume esto');
+
+    rerender(
+      <PromptInput {...props} queuedText={null} withdrawText="Resume esto" onWithdrawTextConsumed={consumed} />,
+    );
+    await waitFor(() => expect(editor.textContent).toBe(''));
+    expect(consumed).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves what the person typed since', async () => {
+    const consumed = mock();
+    const props = { attachments: attachmentController(), onSubmit: mock() };
+    const { rerender } = render(<PromptInput {...props} queuedText="Resume esto" />);
+    const editor = screen.getByRole('textbox');
+    type(editor, 'Resume esto y tradúcelo');
+
+    rerender(
+      <PromptInput {...props} queuedText={null} withdrawText="Resume esto" onWithdrawTextConsumed={consumed} />,
+    );
+    await waitFor(() => expect(consumed).toHaveBeenCalledTimes(1));
+    expect(editor.textContent).toBe('Resume esto y tradúcelo');
+  });
+});
+
 describe('PromptInput length limit', () => {
   const limit = (max: number, extra = 0) => ({
     max,

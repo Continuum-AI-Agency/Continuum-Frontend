@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { defineConfig, devices } from '@playwright/test';
+import { installedChrome } from './e2e/support/installedChrome';
 
 // Harness for `billing:settings:e2e:bench` — Settings → Billing end to end: the real panel,
 // the locally served billing-api + stripe-billing-webhook edge functions, local Supabase and
@@ -59,7 +60,7 @@ export default defineConfig({
   timeout: 360_000,
   expect: { timeout: 30_000 },
   use: { baseURL, trace: 'retain-on-failure', video: 'off' },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], ...installedChrome() } }],
   webServer: {
     command: 'bun run dev',
     env: {

@@ -3,13 +3,9 @@ import 'server-only';
 import { type NextRequest, NextResponse } from 'next/server';
 import { getTranslations } from 'next-intl/server';
 import type { UiLocale } from '@/i18n/config';
-import { getCookieLocale, restoreAccountLocale } from '@/i18n/server';
+import { getCookieLocale } from '@/i18n/server';
 import { resolveCallbackContext } from '@/lib/auth/callback-context';
-import {
-  IMPERSONATION_COOKIE,
-  IMPERSONATION_COOKIE_OPTIONS,
-  IMPERSONATION_COOKIE_VALUE,
-} from '@/lib/auth/impersonation';
+import { startOwnSession } from '@/lib/auth/ownSession.server';
 import { escapePopupHtml, popupScriptJson } from '@/lib/auth/popup-html';
 import { resolveAuthRedirectPath } from '@/lib/auth/redirect';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -113,7 +109,6 @@ export async function handleAuthCallbackRequest(request: NextRequest): Promise<N
   const context = requestUrl.searchParams.get('context');
   const provider = requestUrl.searchParams.get('provider');
   const next = requestUrl.searchParams.get('next');
-  const isImpersonating = requestUrl.searchParams.get('impersonate') === 'true';
   const isPopup = requestUrl.searchParams.get('popup') === 'true';
   const origin = requestUrl.origin;
   const cookieContext = request.cookies.get('continuum_oauth_context')?.value;
@@ -166,7 +161,7 @@ export async function handleAuthCallbackRequest(request: NextRequest): Promise<N
       response.cookies.delete('continuum_oauth_provider');
       return response;
     }
-    if (data?.user) await restoreAccountLocale(data.user.user_metadata);
+    await startOwnSession(data?.user);
     locale = await getCookieLocale();
     t = await getTranslations({ locale, namespace: 'auth' });
   } catch (error) {
@@ -197,18 +192,6 @@ export async function handleAuthCallbackRequest(request: NextRequest): Promise<N
     })}`,
     isPopup,
   });
-
-  if (isImpersonating) {
-    response.cookies.set(
-      IMPERSONATION_COOKIE,
-      IMPERSONATION_COOKIE_VALUE,
-      IMPERSONATION_COOKIE_OPTIONS,
-    );
-  } else {
-    // Any other sign-in is the person's own: drop a marker an earlier impersonated session left
-    // behind when it ended without Sign out.
-    response.cookies.delete(IMPERSONATION_COOKIE);
-  }
 
   response.cookies.delete('continuum_oauth_context');
   response.cookies.delete('continuum_oauth_provider');

@@ -121,13 +121,9 @@ import type { ChatSelection } from './useChatDrag';
 import { initialPanelState, panelReducer } from './useOrganicAgentReducer';
 import { useOrganicSessions } from './useOrganicSessions';
 import { studioTurnLimit, studioWireMessage } from './turnLength';
-import {
-  dropUnsentDraft,
-  keepUnsentDraft,
-  refusedSignedOut,
-  takeUnsentDraft,
-} from './unsentDraft';
+import { refusedSignedOut } from './unsentDraft';
 import { useProjectedRun } from './useProjectedRun';
+import { useUnsentQuestion } from './useUnsentQuestion';
 import { WorkingContext } from './working/WorkingContext';
 
 /** Top-level @-menu folders (order is display order). Nested children drill via keys. */
@@ -601,14 +597,25 @@ export function OrganicAgentPanel({
   }, [isStreaming, refresh]);
   const attachments = useChatAttachments({ brandId, sessionId: activeSessionId });
 
-  // A question refused for an expired session waits in this tab (./unsentDraft): back from signing
-  // in, it is in the box again. One put back in this page is already there.
-  const putBackHere = useRef(new Set<string>());
-  useEffect(() => {
-    if (!activeSessionId || putBackHere.current.has(activeSessionId)) return;
-    const unsent = takeUnsentDraft(brandId, activeSessionId);
-    if (unsent) setQueuedPromptText(unsent);
-  }, [brandId, activeSessionId]);
+  // A question refused for an expired session goes back to the box, its typed words and its pasted
+  // text, and waits in this tab for the trip to sign in again; once «Reintentar» sends it, the copy
+  // put back leaves the box (./useUnsentQuestion).
+  const {
+    sending: questionSending,
+    refused: questionRefused,
+    retrying: retryStarting,
+    retried: retryEnded,
+    withdrawText,
+    withdrawn,
+  } = useUnsentQuestion({
+    brandId,
+    sessionId: activeSessionId,
+    attachments,
+    putText: setQueuedPromptText,
+  });
+  // The message each turn put on the wire (typed words, pasted text, preferences), so «Reintentar»
+  // sends the same question and not only what the transcript shows.
+  const wireOf = useRef(new Map<string, string>());
   const turnLimit = useMemo(
     () =>
       studioTurnLimit(preferences, (length, max) => uiText('turnTooLongCount', { length, max })),
@@ -892,7 +899,7 @@ export function OrganicAgentPanel({
 
       const content = value.trim();
       const messageId = crypto.randomUUID();
-      dropUnsentDraft(brandId, currentSessionId);
+      questionSending(currentSessionId);
       const attachmentContext = buildAgentAttachmentContext(submittedAttachments, 'organic');
       const resolvedReferences = mergeAttachmentReferences(
         references,
@@ -940,6 +947,13 @@ export function OrganicAgentPanel({
           ? selected.assignmentId
           : undefined;
       discussion.current = null;
+      const wire = studioWireMessage(content, submittedAttachments, preferences);
+      wireOf.current.set(messageId, wire);
+      // Retry reaches back to recent turns only: a long session keeps the last few.
+      for (const key of wireOf.current.keys()) {
+        if (wireOf.current.size <= 20) break;
+        wireOf.current.delete(key);
+      }
       start({
         brandId,
         sessionId: currentSessionId,
@@ -947,7 +961,7 @@ export function OrganicAgentPanel({
           {
             id: messageId,
             role: 'user' as const,
-            content: studioWireMessage(content, submittedAttachments, preferences),
+            content: wire,
             metadata,
           },
         ],
@@ -964,13 +978,9 @@ export function OrganicAgentPanel({
         ...canvasRoomFor(currentSessionId),
       })
         .then((result) => {
-          // Refused before it reached the conversation: the words go back where they were typed,
-          // and stay for the tab, so signing in again does not lose them.
-          if (refusedSignedOut(result)) {
-            keepUnsentDraft(brandId, currentSessionId, value);
-            putBackHere.current.add(currentSessionId);
-            setQueuedPromptText(value);
-          }
+          // Refused before it reached the conversation: the words and the pasted text go back
+          // where they were given, and stay for the tab, so signing in again does not lose them.
+          if (refusedSignedOut(result)) questionRefused(currentSessionId, value, submittedAttachments);
           debouncedRefreshSessions();
         })
         .catch(() => {});
@@ -987,6 +997,8 @@ export function OrganicAgentPanel({
       canvasRoomFor,
       activeSessionId,
       debouncedRefreshSessions,
+      questionSending,
+      questionRefused,
     ],
   );
 
@@ -1178,8 +1190,7 @@ export function OrganicAgentPanel({
       if (!userMessage) return false;
 
       dispatch({ type: 'RETRY_FROM_ASSISTANT', assistantMessageId });
-      dropUnsentDraft(brandId, currentSessionId);
-      const retried = userMessage.content;
+      const retried = retryStarting(currentSessionId, userMessage.content);
 
       const references = userMessage.metadata?.references ?? [];
       start({
@@ -1189,7 +1200,7 @@ export function OrganicAgentPanel({
           {
             id: crypto.randomUUID(),
             role: 'user' as const,
-            content: userMessage.content,
+            content: wireOf.current.get(userMessage.id) ?? userMessage.content,
             metadata: userMessage.metadata,
           },
         ],
@@ -1199,8 +1210,9 @@ export function OrganicAgentPanel({
         ...canvasRoomFor(currentSessionId),
       })
         .then((result) => {
-          // Refused again: the words stay kept for the tab (they are in the box already).
-          if (refusedSignedOut(result)) keepUnsentDraft(brandId, currentSessionId, retried);
+          // Refused again: the question stays kept for the tab (it is in the box already). Sent:
+          // the copy put back in the box has done its job.
+          retryEnded(currentSessionId, retried, result);
           debouncedRefreshSessions();
         })
         .catch(() => {});
@@ -1217,6 +1229,8 @@ export function OrganicAgentPanel({
       reattach,
       activeSessionId,
       debouncedRefreshSessions,
+      retryStarting,
+      retryEnded,
     ],
   );
 
@@ -2219,6 +2233,8 @@ export function OrganicAgentPanel({
               onQueuedMentionSuggestionsConsumed={() => setQueuedMentionSuggestions([])}
               queuedText={queuedPromptText}
               onQueuedTextConsumed={() => setQueuedPromptText(null)}
+              withdrawText={withdrawText}
+              onWithdrawTextConsumed={withdrawn}
               expandPackSuggestion={expandPackSuggestion}
               mentionAnalytics={{
                 brandId,

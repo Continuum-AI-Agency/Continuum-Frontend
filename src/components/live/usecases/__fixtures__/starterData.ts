@@ -125,6 +125,62 @@ function reads(locale: GalleryLocale): Reads {
     })),
   });
 
+  // "Ritmo de presupuesto": spent against a month spend goal, and each campaign's projected close.
+  // The strings are what the Backend's mapper writes (budgetPacingPlan.ts) for invented reads.
+  const days17 = s('2026-11-01 a 2026-11-17', '2026-11-01 to 2026-11-17');
+  const ratePer = (perDay: string) =>
+    s(
+      `Lo gastado más el promedio de 7 días completos (2026-11-11 a 2026-11-17), ${perDay} USD por día, en los días que faltan.`,
+      `What was spent plus the average of 7 complete days (2026-11-11 to 2026-11-17), ${perDay} USD a day, over the days left.`,
+    );
+  const noPlan = s('Sin plan', 'No plan');
+  const planPeriod = s('Periodo del plan (2026-11-01 a 2026-11-30)', 'Plan period (2026-11-01 to 2026-11-30)');
+  const paceRow = (
+    key: string,
+    name: string,
+    spent: number,
+    today: string,
+    projected: number,
+    perDay: string,
+    plan: { expected: number; total: number; gap: string; basis: string } | null,
+  ) => ({
+    key,
+    cells: {
+      scope: { text: name },
+      status: {
+        badge: plan
+          ? { label: s('Por debajo del plan', 'Behind plan'), tone: 'warning' as const }
+          : { label: noPlan, tone: 'neutral' as const },
+      },
+      gap: {
+        figure: money(s('Diferencia a hoy', 'Gap to date'), plan ? spent - plan.expected : 0, {
+          ...(plan ? { note: plan.gap } : { value: null }),
+        }),
+      },
+      spent: {
+        figure: money(`${s('Gastado', 'Spent')} · ${days17}`, spent, {
+          note: s(`Días completos; hoy van ${today} USD más.`, `Complete days; today adds ${today} USD so far.`),
+        }),
+      },
+      expected: {
+        figure: money(s('Esperado a hoy', 'Expected by today'), plan?.expected ?? 0, {
+          ...(plan ? {} : { value: null, note: s('Sin plan para este periodo.', 'No plan for this period.') }),
+        }),
+      },
+      projected: {
+        figure: money(s('Cierre proyectado', 'Projected close'), projected, { note: ratePer(perDay) }),
+      },
+      plan: {
+        figure: money(s('Plan del periodo', 'Plan for the period'), plan?.total ?? 0, {
+          ...(plan ? {} : { value: null }),
+        }),
+      },
+      basis: {
+        text: `${planPeriod} · ${plan ? plan.basis : s('sin plan: proyección al ritmo actual.', 'no plan: projected at the current pace.')}`,
+      },
+    },
+  });
+
   return {
     'paid-channels-glance': {
       columns: [
@@ -141,6 +197,52 @@ function reads(locale: GalleryLocale): Reads {
       rows: [
         channel('meta', 'Meta', 12_400, 6, 620, 11, 20, -4),
         channel('google', 'Google Ads', 6_300, -3, 210, -8, 30, 5),
+      ],
+    },
+    'paid-budget-pacing': {
+      columns: [
+        { key: 'scope', label: s('Cuenta o campaña', 'Account or campaign'), kind: 'text' },
+        { key: 'status', label: s('Estado', 'Status'), kind: 'badge' },
+        { key: 'gap', label: s('Diferencia a hoy', 'Gap to date'), kind: 'figure', align: 'end' },
+        { key: 'spent', label: s('Gastado', 'Spent'), kind: 'figure', align: 'end' },
+        {
+          key: 'expected',
+          label: s('Esperado a hoy', 'Expected by today'),
+          kind: 'figure',
+          align: 'end',
+        },
+        {
+          key: 'projected',
+          label: s('Cierre proyectado', 'Projected close'),
+          kind: 'figure',
+          align: 'end',
+        },
+        {
+          key: 'plan',
+          label: s('Plan del periodo', 'Plan for the period'),
+          kind: 'figure',
+          align: 'end',
+        },
+        { key: 'basis', label: s('Base', 'Basis'), kind: 'text' },
+      ],
+      rows: [
+        paceRow(
+          'account:act_100000000000001',
+          `${s('Toda la cuenta', 'Whole account')} · act_100000000000001`,
+          5714.35,
+          '$149',
+          10_004.35,
+          '$330',
+          {
+            expected: 6233.33,
+            total: 11_000,
+            gap: s('8,3 % por debajo de lo esperado a hoy.', '8.3% below what was expected by today.'),
+            basis: s('Meta de gasto en Home: $11.000 USD por mes.', 'Home spend goal: $11,000 USD a month.'),
+          },
+        ),
+        paceRow('campaign:9000000000000001', s('Campaña A', 'Campaign A'), 2770.6, s('$72,00', '$72.00'), 4850.6, '$160', null),
+        paceRow('campaign:9000000000000002', s('Campaña B', 'Campaign B'), 1904.78, s('$49,50', '$49.50'), 3334.78, '$110', null),
+        paceRow('campaign:9000000000000003', s('Campaña C', 'Campaign C'), 1038.97, s('$27,00', '$27.00'), 1818.97, '$60,00', null),
       ],
     },
     'creative-scale-pause': {

@@ -2,7 +2,7 @@
 //
 // Every creative project is a Live tab with its own Canvas room. A project tab is a saved canvas
 // (canvas.ts) bound to one Canvas room (`brand_profiles.canvas_rooms`) by the link table
-// `public.live_canvas_projects` (migration 20261228200000_live_canvas_projects.sql). Whenever a
+// `public.live_canvas_projects` (migration 20261229174841_live_canvas_projects.sql). Whenever a
 // creative is asked for, Jaina asks which tab (the brand's project tabs, plus "Proyecto nuevo");
 // the tab picked is the one each later chat question changes, and the room it holds is the one the
 // Organic engine proposes in (the Jaina turn's `context.canvasRoom`).

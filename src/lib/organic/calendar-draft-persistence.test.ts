@@ -1,7 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import en from '../../../messages/organic/en.json';
-import es from '../../../messages/organic/es.json';
-import ptBR from '../../../messages/organic/pt-BR.json';
 import {
   checkPublishability,
   draftFormatCandidates,
@@ -11,10 +8,12 @@ import {
   resolvePublishPlan,
   retargetDraftPlatformRow,
 } from '@continuum/contracts';
-
 import { buildWeekDays } from '@/components/organic/primitives/calendar-utils';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 import { newDraftFieldPatch, publishPlanDraftFromCalendarDraft } from '@/lib/organic/publishPlan';
+import en from '../../../messages/organic/en.json';
+import es from '../../../messages/organic/es.json';
+import ptBR from '../../../messages/organic/pt-BR.json';
 import {
   buildPersistedDraftPayload,
   collapseDraftGroups,
@@ -398,6 +397,59 @@ describe('mapPersistedRowToCalendarEntry — generated drafts (content_json shap
     expect(entry?.draft.publishError).toBe(
       '(#10) Application does not have permission for this action',
     );
+  });
+
+  it("reads the Backend's failure notice and code, and drops a malformed notice", () => {
+    const row = { ...generatedRow(), status: 'failed' };
+    const content = row.content_json as Record<string, unknown>;
+    content.publishError = 'token expired';
+    content.publishErrorCode = 'connection_expired';
+    content.publishFailure = {
+      kind: 'connection_expired',
+      action: 'reconnect',
+      platform: 'linkedin',
+      locale: 'es',
+      reason: 'Reconecta LinkedIn y vuelve a programar la publicación.',
+    };
+    const entry = mapPersistedRowToCalendarEntry(row, days);
+    expect(entry?.draft.publishErrorCode).toBe('connection_expired');
+    expect(entry?.draft.publishFailure).toMatchObject({ kind: 'connection_expired', locale: 'es' });
+
+    content.publishFailure = { kind: 'made_up', action: 'reconnect' };
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.publishFailure).toBeUndefined();
+  });
+
+  it('reads where in Live a draft was placed from, and drops a malformed origin', () => {
+    const row = generatedRow();
+    const content = row.content_json as Record<string, unknown>;
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.liveOrigin).toBeUndefined();
+    content.liveOrigin = {
+      surface: 'creative_card',
+      canvasId: '00000000-0000-4000-8000-0000000000c1',
+      chatSessionId: 'session-example-1',
+      moduleId: null,
+      projectName: 'Proyecto de ejemplo',
+    };
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.liveOrigin).toMatchObject({
+      surface: 'creative_card',
+      projectName: 'Proyecto de ejemplo',
+    });
+    content.liveOrigin = { surface: 'somewhere' };
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.liveOrigin).toBeUndefined();
+  });
+
+  it('reads who confirmed a send that ended unconfirmed', () => {
+    const row = { ...generatedRow(), status: 'published' };
+    (row.content_json as Record<string, unknown>).deliveryConfirmation = {
+      by: 'person',
+      at: '2026-12-29T19:06:00.000Z',
+      postId: null,
+    };
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.deliveryConfirmation).toEqual({
+      by: 'person',
+      at: '2026-12-29T19:06:00.000Z',
+      postId: null,
+    });
   });
 
   it('resolves the day from scheduled_date when no dayId is present', () => {

@@ -90,6 +90,12 @@ type PromptInputProps = {
    */
   queuedTextMode?: 'insert' | 'replace';
   /**
+   * Text the host takes back: while the draft is exactly this text it empties; anything typed
+   * since stays. For a question put back after a refused turn and then sent by Retry.
+   */
+  withdrawText?: string | null;
+  onWithdrawTextConsumed?: () => void;
+  /**
    * When the user selects a multi-ref pack (e.g. KPIs › Packs › Grow followers),
    * expand it into concrete metric chips instead of inserting a single pack atom.
    * Return null/empty to fall through to normal single-chip insert.
@@ -124,6 +130,9 @@ export type PromptInputLimit = {
   measure: (text: string, attachments: readonly Attachment[]) => number;
   notice: (length: number, max: number) => string;
 };
+
+/** What a turn says when only pasted text was given: the paste rides with it as context. */
+export const PASTED_TEXT_ONLY_PROMPT = 'Use the pasted text as context.';
 
 type ActiveMention = {
   /** Character offset of `@` within the serialized plain text. */
@@ -493,6 +502,8 @@ export function PromptInput({
   queuedText,
   onQueuedTextConsumed,
   queuedTextMode = 'insert',
+  withdrawText,
+  onWithdrawTextConsumed,
   expandPackSuggestion,
   mentionAnalytics,
   mentionPlatforms,
@@ -596,7 +607,7 @@ export function PromptInput({
       const submittedValue =
         trimmedValue ||
         (hasInlineText
-          ? 'Use the pasted text as context.'
+          ? PASTED_TEXT_ONLY_PROMPT
           : submittedAttachments.some((attachment) => attachment.status === 'ready')
             ? (attachmentOnlyPrompt ?? '')
             : '');
@@ -778,6 +789,16 @@ export function PromptInput({
     syncFromEditor();
     onQueuedTextConsumed?.();
   }, [queuedText, queuedTextMode, onQueuedTextConsumed, syncFromEditor]);
+
+  useEffect(() => {
+    if (!withdrawText) return;
+    if (editorRef.current && syncFromEditor().text.trim() === withdrawText.trim()) {
+      editorRef.current.replaceChildren();
+      syncFromEditor();
+      setActiveMention(null);
+    }
+    onWithdrawTextConsumed?.();
+  }, [withdrawText, onWithdrawTextConsumed, syncFromEditor]);
 
   const selectMentionSuggestion = useCallback(
     (suggestion: AgentMentionSuggestion) => {

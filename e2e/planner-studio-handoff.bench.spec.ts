@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createDefaultOnboardingState } from '../src/lib/onboarding/state';
 import { mintSessionWithPassword } from './support/auth';
+import { installedChrome } from './support/installedChrome';
 import { type LocalBackend, startLocalBackend } from './support/localBackend';
 
 // planner:studio-handoff:e2e:bench — Airtable #307 (and the third filing of the same
@@ -78,7 +79,7 @@ const PRIOR_NODE_ID = 'plstudio-prior-note';
 const PRIOR_EDGE_ID = 'plstudio-prior-edge';
 const PRIOR_NODE_TEXT = 'PLSTUDIO prior work — this must still be here afterwards';
 
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 
 type CanvasNode = { id: string; data?: Record<string, unknown>; position?: { y?: number } };
 

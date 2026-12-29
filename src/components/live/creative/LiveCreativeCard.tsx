@@ -82,6 +82,7 @@ import {
   type CreativePhase,
   creativeActionsOf,
   creativeFichaOf,
+  plannerHrefOf,
   sketchesOf,
 } from './ficha';
 
@@ -362,6 +363,14 @@ export function CreativeCardView({
     <a className={LINK} href={canvasHref} data-testid="creative-card-open-canvas">
       {copy.openCanvas}
       <SquareArrowOutUpRight aria-hidden="true" />
+    </a>
+  ) : null;
+  // Once a slot is a planner draft, the planner opens on it (owner, 28 Dec: three ways in).
+  const plannerHref = plannerHrefOf(f.plannerDraft);
+  const openPlanner = plannerHref ? (
+    <a className={LINK} href={plannerHref} data-testid="creative-card-open-planner">
+      {copy.openPlanner}
+      <ArrowRight aria-hidden="true" />
     </a>
   ) : null;
 
@@ -719,6 +728,7 @@ export function CreativeCardView({
             {copy.campaign.add}
           </button>
         ) : null}
+        {openPlanner}
         {openCanvas}
       </div>
     </div>

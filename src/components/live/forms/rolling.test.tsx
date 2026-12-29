@@ -18,11 +18,24 @@ describe('parseFigure', () => {
       digits: 1,
       suffix: 'K',
     });
-    expect(parseFigure('12,5 %', 'es')).toEqual({
+    expect(parseFigure('12.5%', 'es')).toEqual({
       prefix: '',
       value: 12.5,
       digits: 1,
-      suffix: ' %',
+      suffix: '%',
+    });
+    expect(parseFigure('$1,200 MXN', 'es')).toEqual({
+      prefix: '$',
+      value: 1200,
+      digits: 0,
+      suffix: ' MXN',
+    });
+    // Money in another country's currency reads in that country's marks.
+    expect(parseFigure('$1.200,50 ARS', 'es')).toEqual({
+      prefix: '$',
+      value: 1200.5,
+      digits: 2,
+      suffix: ' ARS',
     });
     expect(parseFigure('-3', 'en')).toEqual({ prefix: '', value: -3, digits: 0, suffix: '' });
     expect(parseFigure('—', 'en')).toBeNull();

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { defineConfig, devices } from '@playwright/test';
+import { installedChrome } from './e2e/support/installedChrome';
 
 // Harness for `billing:gates:fe:bench` — product gates + the onboarding pay step, end to end:
 // the real app, local Supabase (billing exposed ⇒ live), the locally served billing-api +
@@ -59,7 +60,7 @@ export default defineConfig({
   timeout: 480_000,
   expect: { timeout: 30_000 },
   use: { baseURL, trace: 'retain-on-failure', video: 'off' },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], ...installedChrome() } }],
   webServer: {
     command: 'bun run dev',
     env: {

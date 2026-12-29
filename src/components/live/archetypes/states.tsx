@@ -14,9 +14,11 @@
 import type { LiveArchetype, LiveEnvelope, LiveModule, LiveReasonCode } from '@continuum/contracts';
 import { CloudOff, Plug } from '@/components/icons';
 import { cn } from '@/lib/utils';
+import { useActiveTurnProgress, useProgressClock, waitingPartFor } from '../progress/store';
+import { partDoing, partWait } from '../progress/words';
 import { LiveEmpty, LiveError, LiveLoading, LiveShimmer as Shimmer } from '../states/LiveStates';
 import { fixToAction } from './actions';
-import { useArchetypeCopy } from './copy';
+import { useArchetypeCopy, useArchetypeLocale } from './copy';
 import { ActionButton } from './primitives';
 import type { ArchetypeSize } from './types';
 
@@ -96,17 +98,33 @@ export function PendingState({
   archetype,
   size,
   envelope,
+  moduleType,
 }: {
   archetype: LiveArchetype;
   size: ArchetypeSize;
   envelope: LiveEnvelope;
+  /** The module's type: while it is a part of the answer on its way (5A), the line says what
+   *  that part is doing and how long it should still take. */
+  moduleType?: string;
 }) {
   const copy = useArchetypeCopy();
+  const locale = useArchetypeLocale();
+  const active = useActiveTurnProgress();
+  const part = moduleType ? waitingPartFor(active, moduleType) : null;
+  const nowMs = useProgressClock(part ? active : null);
+  const wait = part && nowMs !== null ? partWait(part, nowMs, locale) : null;
+  const line = part
+    ? `${partDoing(part, locale)}${wait ? ` · ${wait}` : ''}`
+    : readingLine(envelope.reason, copy.reading);
   return (
     <LiveLoading
       data-envelope-state="pending"
       label={copy.readingAria}
-      line={<span data-pending-line="">{readingLine(envelope.reason, copy.reading)}</span>}
+      line={
+        <span data-pending-line="" data-part={part?.id}>
+          {line}
+        </span>
+      }
     >
       <PendingShape archetype={archetype} size={size} />
     </LiveLoading>

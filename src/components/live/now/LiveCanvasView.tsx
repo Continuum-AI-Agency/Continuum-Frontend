@@ -11,25 +11,34 @@
 // preguntas" with the personal modules, each in its own canvas order. The section is drawn only
 // when the reader has personal modules, and a personal module landing never moves the base: the
 // base is solved from its own modules alone.
+//
+// With `index`, each layer publishes what it laid out (its stream, modules and the section titles
+// it drew) as the tab's index (../index): the tab bar lists the parts from it, with no read.
 
-import { type LiveModule, liveModuleLayerOf } from '@continuum/contracts';
+import { type LiveModule, type LiveTabHeadline, liveModuleLayerOf } from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutGrid } from '@/components/icons';
 import { comparePairing, useComparePairing } from '@/components/live/share/pairing';
 import { cn } from '@/lib/utils';
+import { useCallCanvasSlots, useCallCells } from '../calllive/CallCanvasContext';
 import { FormsProvider } from '../forms/FormsProvider';
 import { contentSizeOf } from '../forms/size';
-import { LiveGrid } from '../layout/LiveGrid';
+import { openingLabel } from '../index/copy';
+import type { CanvasLayerIndex } from '../index/model';
+import { publishTabIndex, tabIndexKey } from '../index/store';
+import { LiveGrid, liveSectionTitle } from '../layout/LiveGrid';
 import { solveLiveStream, streamCount, streamOrder } from '../layout/solver';
 import { LIVE_TYPE } from '../layout/typeScale';
 import { OriginTally } from '../library/OriginTag';
 import { groupRepeatedModules } from '../library/overload';
+import { useWaitingParts, WaitingLabel, WaitingPartFrames } from '../progress/WaitingParts';
 import { LiveEmpty, LiveShimmer } from '../states/LiveStates';
 import { CanvasLede } from './CanvasLede';
 import { LiveModuleFrame } from './LiveModuleFrame';
 import { lazyPart, type Preloadable, preloadWhenIdle } from './lazyPart';
 import { moduleBodyPartsToLoad } from './moduleBodies';
+import { TabOpening } from './TabOpening';
 
 // A compared pair (F10) is drawn only once someone compares: Compare is a chunk of its own.
 const ComparePairPart = lazyPart('ComparePair', () =>
@@ -57,7 +66,14 @@ type LiveCanvasViewProps = {
   lede?: boolean;
   /** Draw the shared base, then the reader's personal layer under its own label (Now). */
   layered?: boolean;
+  /** A base tab's conclusion (4B): the page opens with it instead of a headline module. */
+  opening?: LiveTabHeadline | null;
+  /** Publishes what the canvas draws as this tab's index (`now` or a saved panel's id). */
+  index?: { brandId: string; tab: string };
 };
+
+/** Which part of a tab's index a layer is, and the layer's own title. */
+type LayerIndex = { brandId: string; tab: string; part: 'base' | 'personal'; label?: string };
 
 type Layers = {
   base: LiveModule[];
@@ -92,6 +108,8 @@ export function LiveCanvasView({
   scroll = false,
   lede = false,
   layered = false,
+  opening = null,
+  index,
 }: LiveCanvasViewProps) {
   const t = useTranslations('dashboard');
   const layers = useMemo(
@@ -102,8 +120,10 @@ export function LiveCanvasView({
   const [unfolded, setUnfolded] = useState(false);
   const folding = useMemo(() => (layers ? groupRepeatedModules(layers.personal) : null), [layers]);
   const live = (list: readonly LiveModule[]) => list.some((module) => module.state !== 'removed');
+  // The answer being written (5A): its parts on their way hold their places in the reader's layer.
+  const waiting = useWaitingParts(modules);
   const personal =
-    layers && live(layers.personal) ? (
+    layers && (live(layers.personal) || (waiting?.stands.length ?? 0) > 0) ? (
       <section
         aria-label={t('live_now_layer_personal')}
         className="flex min-w-0 flex-col gap-6"
@@ -114,6 +134,7 @@ export function LiveCanvasView({
           data-testid="live-now-personal-label"
         >
           {t('live_now_layer_personal')}
+          {waiting ? <WaitingLabel left={waiting.left} /> : null}
         </h2>
         <OriginTally
           className="px-3.5"
@@ -122,10 +143,18 @@ export function LiveCanvasView({
           expanded={unfolded}
           onToggle={() => setUnfolded((now) => !now)}
         />
-        <CanvasLayer
-          modules={unfolded || !folding ? layers.personal : folding.visible}
-          order={layers.personalOrder}
-        />
+        {live(layers.personal) ? (
+          <CanvasLayer
+            modules={unfolded || !folding ? layers.personal : folding.visible}
+            order={layers.personalOrder}
+            index={
+              index
+                ? { ...index, part: 'personal', label: t('live_now_layer_personal') }
+                : undefined
+            }
+          />
+        ) : null}
+        {waiting ? <WaitingPartFrames parts={waiting.stands} /> : null}
       </section>
     ) : undefined;
 
@@ -138,6 +167,8 @@ export function LiveCanvasView({
       scroll={scroll}
       lede={lede}
       after={personal}
+      opening={opening}
+      index={index ? { ...index, part: 'base' } : undefined}
     />
   );
 }
@@ -184,8 +215,14 @@ function CanvasLayer({
   scroll = false,
   lede = false,
   after,
-}: Omit<LiveCanvasViewProps, 'layered'> & { after?: ReactNode }) {
+  opening = null,
+  index,
+}: Omit<LiveCanvasViewProps, 'layered' | 'index'> & { after?: ReactNode; index?: LayerIndex }) {
   const t = useTranslations('dashboard');
+  // A call's board (calllive): its header in the lede's place, its proposals after the last band,
+  // and no headline piece, so the board reads as the grid the call is looking at. A card about a
+  // module on the board is drawn in its own cell right after that module (screen 12).
+  const call = useCallCanvasSlots();
   // A compared copy (F10) is drawn with its original as one pair.
   const pairing = useComparePairing(modules);
   // A pair draws two sides in its original's slot, so that slot is at least L wide.
@@ -199,13 +236,21 @@ function CanvasLayer({
     [pairing],
   );
   const forLayout = useLayoutModules(laidOut);
+  const cells = useCallCells(forLayout, call?.cells);
+  const drawn = useMemo(
+    () => (cells.extra.length > 0 ? [...laidOut, ...cells.extra] : laidOut),
+    [laidOut, cells],
+  );
   // A paired original keeps the width its pair needs: its content alone would size it smaller.
   const stream = useMemo(
     () =>
-      solveLiveStream(forLayout, order, (module) =>
-        pairing.pairOf(module.id) ? null : contentSizeOf(module),
+      solveLiveStream(
+        cells.extra.length > 0 ? [...forLayout, ...cells.extra] : forLayout,
+        order,
+        (module) => (pairing.pairOf(module.id) ? null : contentSizeOf(module)),
+        { headline: !opening && !call, beside: cells.beside },
       ),
-    [forLayout, order, pairing],
+    [forLayout, order, pairing, opening, call, cells],
   );
   // Forms avoid repeats in the order a person reads the canvas: headline, then newest first.
   const readingOrder = useMemo(() => {
@@ -213,8 +258,35 @@ function CanvasLayer({
     return streamOrder(stream).flatMap((id) => byId.get(id) ?? []);
   }, [laidOut, stream]);
 
+  // The tab's index reads what this layer laid out, as it laid it out (a reference, no copy).
+  const sectionLabels = useMemo(
+    () =>
+      Object.fromEntries(
+        stream.sections.map((section) => [section.key, liveSectionTitle(t, section)]),
+      ),
+    [stream, t],
+  );
+  const indexBrand = index?.brandId;
+  const indexTab = index?.tab;
+  const indexPart = index?.part;
+  const indexLabel = index?.label;
+  const openingName = opening
+    ? openingLabel(opening.locale, opening.status === 'answer' && Boolean(opening.decision))
+    : null;
+  useEffect(() => {
+    if (!indexBrand || !indexTab || !indexPart) return;
+    const published: CanvasLayerIndex = {
+      stream,
+      modules: laidOut,
+      sectionLabels,
+      ...(indexLabel ? { label: indexLabel } : {}),
+      opening: openingName ? { label: openingName } : null,
+    };
+    return publishTabIndex(tabIndexKey(indexBrand, indexTab), indexPart, published);
+  }, [indexBrand, indexTab, indexPart, indexLabel, stream, laidOut, sectionLabels, openingName]);
+
   const placed = streamCount(stream);
-  if (placed === 0 && !after) {
+  if (placed === 0 && !after && !opening && !call) {
     return (
       <LiveEmpty
         className={cn('py-16', scroll && 'm-4 md:absolute md:inset-0 md:m-6')}
@@ -231,11 +303,23 @@ function CanvasLayer({
     <FormsProvider modules={readingOrder}>
       <LiveGrid
         stream={stream}
-        modules={laidOut}
+        modules={drawn}
         scroll={scroll}
-        lede={lede ? <CanvasLede /> : undefined}
-        after={after}
+        lede={call ? call.lede : lede ? <CanvasLede /> : undefined}
+        after={
+          call ? (
+            <>
+              {after}
+              {call.after(cells.placed)}
+            </>
+          ) : (
+            after
+          )
+        }
+        opening={opening ? <TabOpening headline={opening} modules={modules} /> : undefined}
         renderModule={(module, { headline }) => {
+          const cell = cells.cells.get(module.id);
+          if (cell) return cell.node;
           const pair = pairing.pairOf(module.id);
           return pair ? (
             // A cell has a fixed height: the pair scrolls inside it, as a module body does.

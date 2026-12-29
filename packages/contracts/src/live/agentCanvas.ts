@@ -17,7 +17,12 @@ export const jainaLiveContextSchema = z.object({
   canvasId: z.string().uuid().nullable(),
   /** The module the person pointed at, when they did. */
   selectedModuleId: z.string().uuid().optional(),
-  /** The language the page is read in: what Jaina's modules are written in. English when absent. */
+  /**
+   * The language the page's chrome is read in (the reader's EN·ES toggle). It never decides the
+   * language of canvas text: Jaina's modules, titles and reasons are written in the brand's
+   * content_language for every reader, and the chat answers in the question's language (owner
+   * rule 2026-12-16 / 2026-12-25; backend shared/language/resolve.ts). English when absent.
+   */
   locale: liveLocaleSchema.optional(),
 });
 export type JainaLiveContext = z.infer<typeof jainaLiveContextSchema>;

@@ -1,9 +1,10 @@
 'use client';
 
 // The browser's own speech recognition (Web Speech API), where it has one. Feature-detected: Chrome
-// and Edge expose `webkitSpeechRecognition`, some browsers `SpeechRecognition`, others neither — then
-// the panel offers only the paste box. The recognizer is driven by the call session (session.ts):
-// each FINAL result is one chunk of the call, interim words are shown and never sent.
+// and Edge expose `webkitSpeechRecognition` (or `SpeechRecognition`), others neither. Chrome 159
+// also takes an audio track to listen to — `start(track)` — which is how Live hears the call's tab
+// and not only the microphone (llamadas-pantallas.md, «Prueba de Chrome»). A recognizer that has
+// `available()` (the on-device API that came with the track argument) is taken to accept one.
 
 type SpeechAlternative = { transcript: string };
 type SpeechResult = { isFinal: boolean; length: number; [index: number]: SpeechAlternative };
@@ -20,11 +21,13 @@ export interface SpeechRecognitionLike {
   onresult: ((event: SpeechResultEvent) => void) | null;
   onerror: ((event: SpeechErrorEvent) => void) | null;
   onend: (() => void) | null;
-  start(): void;
+  start(track?: MediaStreamTrack): void;
   stop(): void;
 }
 
-export type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+export type SpeechRecognitionCtor = (new () => SpeechRecognitionLike) & {
+  available?: unknown;
+};
 
 type SpeechWindow = {
   SpeechRecognition?: SpeechRecognitionCtor;
@@ -38,6 +41,11 @@ export function speechRecognitionCtor(
   if (!win || typeof win !== 'object') return null;
   const w = win as SpeechWindow;
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+/** Whether this recognizer listens to a track it is given (Chrome 159's `start(track)`). */
+export function speechTakesTrack(ctor: SpeechRecognitionCtor | null): boolean {
+  return ctor !== null && typeof ctor.available === 'function';
 }
 
 /** The recognition language: the browser's own when it speaks the page's language, else a default. */

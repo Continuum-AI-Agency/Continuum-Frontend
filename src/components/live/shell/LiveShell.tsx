@@ -77,6 +77,8 @@ import { type LiveServerReads, primeLiveServerReads } from '@/lib/live/serverRea
 import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
 import { LiveCanvasBackdrop } from '../backdrop/LiveCanvasBackdrop';
+import { LiveCanvasSky } from '../backdrop/LiveSky';
+import { CallBoardLayer } from '../calllive/CallBoardLayer';
 import { LiveProjectTabBody } from '../creative/pane/LiveProjectTabBody';
 import {
   LIVE_OPEN_EXECUTE_EVENT,
@@ -563,11 +565,23 @@ export function LiveShell({
                     {phone && tab === 'now' ? <PhoneBrief>{brief}</PhoneBrief> : null}
                     {tab === 'now' ? (
                       <div className="relative min-h-0 flex-1" data-testid="live-now-view">
-                        <LiveCanvasLanguage>
-                          <LiveProjectTabBody brandId={brandId} canvasId={canvasId}>
-                            <NowPanel initialNow={canvasId ? null : initialNow} />
-                          </LiveProjectTabBody>
-                        </LiveCanvasLanguage>
+                        {/* A call's board (calllive): its header, proposals, marks and banner. */}
+                        <CallBoardLayer
+                          brandId={brandId}
+                          canvasId={canvasId}
+                          canvasName={openCanvasRow?.name ?? null}
+                          readerId={userId}
+                          phone={phone}
+                          onOpenCanvas={openCanvas}
+                        >
+                          <LiveCanvasLanguage>
+                            <LiveCanvasSky>
+                              <LiveProjectTabBody brandId={brandId} canvasId={canvasId}>
+                                <NowPanel initialNow={canvasId ? null : initialNow} />
+                              </LiveProjectTabBody>
+                            </LiveCanvasSky>
+                          </LiveCanvasLanguage>
+                        </CallBoardLayer>
                       </div>
                     ) : tab === 'execute' ? (
                       <div

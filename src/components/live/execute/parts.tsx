@@ -135,6 +135,8 @@ export function CreditsChip({ execution }: { execution: Pick<Execution, 'credits
 export function refusalText(code: ExecuteErrorCode, error: unknown, copy: ExecuteCopy): string {
   const said = executeErrorDetail(error);
   if (code === 'insufficient_credits' && said) return `${copy.error.insufficient_credits} ${said}`;
+  // The Backend's sentence says how many calls are left and when the hour resets.
+  if (code === 'paid_budget_short' && said) return said;
   return copy.error[code];
 }
 
@@ -161,6 +163,8 @@ export function useExecuteRunner(brandId: string): Runner {
         const waiting =
           ((action.kind === 'approve' && action.execute) || action.kind === 'execute') &&
           answer.execution.status === 'scheduled' &&
+          // Waiting for an admin is the card's own line, not the team's run.
+          answer.execution.approval.waitingFor !== 'admin' &&
           (!answer.execution.scheduledFor ||
             Date.parse(answer.execution.scheduledFor) <= Date.now());
         if (waiting) toast?.show({ title: copy.done.waitingTeam, variant: 'info' });

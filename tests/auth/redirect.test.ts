@@ -1,34 +1,30 @@
 import { expect, test } from 'bun:test';
 
-import {
-  buildAuthCallbackUrl,
-  resolveAuthRedirect,
-  resolveAuthRedirectPath,
-} from '@/lib/auth/redirect';
+import { buildAuthCallbackUrl, resolveAuthRedirectPath } from '@/lib/auth/redirect';
 
 const SITE_URL = 'https://app.trycontinuum.ai';
 
-test('resolveAuthRedirect accepts relative redirects', () => {
-  const value = resolveAuthRedirect({
+test('resolveAuthRedirectPath accepts relative redirects', () => {
+  const value = resolveAuthRedirectPath({
     requestedRedirect: '/invite/callback?token=abc&brand=123',
     siteUrl: SITE_URL,
     fallbackPath: '/dashboard',
   });
 
-  expect(value).toBe('https://app.trycontinuum.ai/invite/callback?token=abc&brand=123');
+  expect(value).toBe('/invite/callback?token=abc&brand=123');
 });
 
-test('resolveAuthRedirect accepts same-origin absolute redirects', () => {
-  const value = resolveAuthRedirect({
+test('resolveAuthRedirectPath accepts same-origin absolute redirects', () => {
+  const value = resolveAuthRedirectPath({
     requestedRedirect: 'https://app.trycontinuum.ai/invite/callback?token=abc&brand=123',
     siteUrl: SITE_URL,
     fallbackPath: '/dashboard',
   });
 
-  expect(value).toBe('https://app.trycontinuum.ai/invite/callback?token=abc&brand=123');
+  expect(value).toBe('/invite/callback?token=abc&brand=123');
 });
 
-test('resolveAuthRedirect accepts chat-link redirects', () => {
+test('resolveAuthRedirectPath accepts chat-link redirects', () => {
   const value = resolveAuthRedirectPath({
     requestedRedirect: '/link/slack?token=signed',
     siteUrl: SITE_URL,
@@ -38,27 +34,27 @@ test('resolveAuthRedirect accepts chat-link redirects', () => {
   expect(value).toBe('/link/slack?token=signed');
 });
 
-test('resolveAuthRedirect rejects external redirects', () => {
-  const value = resolveAuthRedirect({
+test('resolveAuthRedirectPath rejects external redirects', () => {
+  const value = resolveAuthRedirectPath({
     requestedRedirect: 'https://malicious.example.com/phish',
     siteUrl: SITE_URL,
     fallbackPath: '/dashboard',
   });
 
-  expect(value).toBe('https://app.trycontinuum.ai/dashboard');
+  expect(value).toBe('/dashboard');
 });
 
-test('resolveAuthRedirect rejects protocol-relative redirects', () => {
-  const value = resolveAuthRedirect({
+test('resolveAuthRedirectPath rejects protocol-relative redirects', () => {
+  const value = resolveAuthRedirectPath({
     requestedRedirect: '//malicious.example.com/phish',
     siteUrl: SITE_URL,
     fallbackPath: '/dashboard',
   });
 
-  expect(value).toBe('https://app.trycontinuum.ai/dashboard');
+  expect(value).toBe('/dashboard');
 });
 
-test('resolveAuthRedirect rejects unallowlisted internal paths', () => {
+test('resolveAuthRedirectPath rejects unallowlisted internal paths', () => {
   const value = resolveAuthRedirectPath({
     requestedRedirect: '/api/private',
     siteUrl: SITE_URL,
@@ -68,14 +64,14 @@ test('resolveAuthRedirect rejects unallowlisted internal paths', () => {
   expect(value).toBe('/dashboard');
 });
 
-test('resolveAuthRedirect falls back when redirect is missing', () => {
-  const value = resolveAuthRedirect({
+test('resolveAuthRedirectPath falls back when redirect is missing', () => {
+  const value = resolveAuthRedirectPath({
     requestedRedirect: undefined,
     siteUrl: SITE_URL,
     fallbackPath: '/callback',
   });
 
-  expect(value).toBe('https://app.trycontinuum.ai/callback');
+  expect(value).toBe('/callback');
 });
 
 test('buildAuthCallbackUrl preserves safe next paths', () => {

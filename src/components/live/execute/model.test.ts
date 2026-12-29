@@ -6,6 +6,7 @@ import {
   EXECUTE_NOW,
   execution,
   historyExecutions,
+  humanTask,
   step,
 } from './__fixtures__/executions';
 import { countWaiting } from './count';
@@ -18,6 +19,7 @@ import {
   hiddenForClient,
   initialsOf,
   launchChecks,
+  legacyChatTaskOf,
   measuredOf,
   missingChecks,
   openCount,
@@ -123,5 +125,43 @@ describe('verdicts and the week', () => {
     expect(canUndo(done as never)).toBe(true);
     expect(canUndo(mirror as never)).toBe(false);
     expect(initialsOf('Ana R.')).toBe('AR');
+  });
+});
+
+describe('chat tasks filed before the card applied changes', () => {
+  const chatTask = (title: string, userId: string | null = null) =>
+    execution({
+      title,
+      source: 'live_chat',
+      steps: [
+        {
+          ...humanTask(title, userId ? 'Ana' : 'Unassigned', 'team', 3, title),
+          params: {
+            kind: 'human_task',
+            owner: { userId, name: userId ? 'Ana' : 'Unassigned', side: 'team' },
+            dueAt: '2026-12-20T15:00:00.000Z',
+            instructions: title,
+          },
+        },
+      ],
+    });
+
+  it('one that reads as a platform change did not happen: it asks Jaina again', () => {
+    expect(legacyChatTaskOf(chatTask('Bajar el presupuesto de Video A a $400'))).toBe('asks_change');
+    expect(legacyChatTaskOf(chatTask('Pausar el anuncio con CTR bajo'))).toBe('asks_change');
+    expect(legacyChatTaskOf(chatTask('Raise the bid on the brand campaign'))).toBe('asks_change');
+  });
+
+  it('any other one asks for its person', () => {
+    expect(legacyChatTaskOf(chatTask('Grabar tres videos nuevos para enero'))).toBe('needs_owner');
+    // A word that only contains a change verb is not one ("subtítulos", "bajadas").
+    expect(legacyChatTaskOf(chatTask('Revisar subtítulos y bajadas de texto'))).toBe('needs_owner');
+  });
+
+  it('a task with its person, a closed one, or one from elsewhere is not one of them', () => {
+    expect(legacyChatTaskOf(chatTask('Bajar el presupuesto', '00000000-0000-4000-8000-0000000000a1'))).toBeNull();
+    expect(legacyChatTaskOf({ ...chatTask('Bajar el presupuesto'), status: 'done' })).toBeNull();
+    expect(legacyChatTaskOf({ ...chatTask('Bajar el presupuesto'), source: 'manual' })).toBeNull();
+    expect(legacyChatTaskOf(execution({ title: 'Bajar el presupuesto', source: 'live_chat' }))).toBeNull();
   });
 });

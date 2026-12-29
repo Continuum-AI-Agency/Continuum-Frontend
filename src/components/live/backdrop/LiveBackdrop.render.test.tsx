@@ -12,7 +12,12 @@ import { NextIntlClientProvider } from 'next-intl';
 import { renderToString } from 'react-dom/server';
 import en from '../../../../messages/dashboard/en.json';
 import es from '../../../../messages/dashboard/es.json';
-import { BACKDROP_ASSETS } from '../../../../scripts/live/backdrop-assets.mjs';
+import {
+  BACKDROP_ASSETS,
+  renderStardustSvg,
+  renderStarlightSvg,
+  STAR_CLASSES,
+} from '../../../../scripts/live/backdrop-assets.mjs';
 import { LIVE_BACKDROP_CLASSES, LIVE_BACKDROP_LAYER } from '../shell/frame';
 import { LiveBackdropPicker } from './LiveBackdropPicker';
 import { LiveCanvasBackdrop } from './LiveCanvasBackdrop';
@@ -247,12 +252,47 @@ describe('the backdrop classes and assets', () => {
   });
 
   it('keeps the star tiles small and of different sizes, so the sky never shows a grid', () => {
-    const bytes = ['stardust.svg', 'constellations.svg'].reduce(
+    const bytes = ['stardust.svg', 'starlight.svg'].reduce(
       (sum, name) => sum + Buffer.byteLength(readFileSync(join(PUBLIC_DIR, 'live/backdrop', name))),
       0,
     );
     expect(bytes).toBeLessThan(30_000);
     expect(LIVE_BACKDROP_CLASSES.stars).toContain('before:[mask-size:1180px_1180px]');
     expect(LIVE_BACKDROP_CLASSES.stars).toContain('after:[mask-size:1630px_1630px]');
+  });
+
+  it('draws visible stars: 1 to 5 px in three brightnesses, the brightest with glints', () => {
+    const widths = (svg: string) =>
+      [...svg.matchAll(/<path stroke-width="([\d.]+)" stroke-opacity="([\d.]+)"/g)].map(([, w, o]) => ({
+        // Tiles are drawn at twice their CSS size.
+        px: Number(w) / 2,
+        opacity: Number(o),
+      }));
+    const stardust = widths(renderStardustSvg());
+    const starlight = widths(renderStarlightSvg());
+    const all = [...stardust, ...starlight];
+    expect(Math.min(...all.map((star) => star.px))).toBeGreaterThanOrEqual(1);
+    expect(Math.max(...all.map((star) => star.px))).toBeLessThanOrEqual(5);
+    for (const [kind, { opacity }] of Object.entries(STAR_CLASSES)) {
+      const [low, high] = opacity;
+      // Opacities are kept in sixteenths, so each class lands within one step of its range.
+      expect(
+        all.some((star) => star.opacity >= low - 1 / 16 && star.opacity <= high + 1 / 16),
+        kind,
+      ).toBe(true);
+    }
+    expect(starlight.some((star) => star.px >= STAR_CLASSES.bright.diameter[0])).toBe(true);
+    // Widths are kept in half-pixel steps of the 2x tile: a quarter of a CSS pixel.
+    expect(stardust.every((star) => star.px <= STAR_CLASSES.mid.diameter[1] + 0.25)).toBe(true);
+    // The glints: thin four-point crosses on the bright stars.
+    const glints = renderStarlightSvg().match(/M\d+ \d+h20M\d+ \d+v20/g) ?? [];
+    expect(glints.length).toBeGreaterThan(5);
+  });
+
+  it('paints the dark sky in a pale violet strong enough to read', () => {
+    expect(LIVE_BACKDROP_CLASSES.stars).toContain(
+      'dark:data-[live-backdrop=stars]:before:bg-[color-mix(in_oklab,var(--live-primary)_35%,var(--live-ink))]',
+    );
+    expect(LIVE_BACKDROP_CLASSES.stars).not.toContain('transparent');
   });
 });

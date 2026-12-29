@@ -42,8 +42,13 @@ function catalogKeys(catalog, prefix = '') {
   });
 }
 
+// Warms the next page on hover: it downloads that page's code and never renders it. The page's own
+// layout sends its messages. Followed as an import, it put all of Forge's text on every page.
+const ROUTE_LOADERS = 'components/navigation/routeLoaders.ts';
+
 export function buildMessageScopes(projectDirectory) {
   const sourceRoot = path.join(projectDirectory, 'src');
+  const routeLoaders = path.join(sourceRoot, ROUTE_LOADERS);
   const files = sourceFiles(sourceRoot);
   const knownFiles = new Set(files);
   const modules = new Map();
@@ -288,6 +293,7 @@ export function buildMessageScopes(projectDirectory) {
     const queue = seeds;
     while (queue.length) {
       const [file, inheritedClient] = queue.pop();
+      if (file === routeLoaders) continue;
       const module = info(file);
       const client = inheritedClient || module.client;
       const identity = `${file}:${client}`;

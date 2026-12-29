@@ -532,11 +532,86 @@ describe('CalendarDraftCard', () => {
     );
 
     expect(screen.getByText('Publish failed')).toBeTruthy();
-    expect(screen.getByText('Instagram permission missing')).toBeTruthy();
-    expect(screen.getByText('Reconnect with Facebook and accept all permissions.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Instagram permission missing. Reconnect with Facebook and accept all permissions.',
+      ),
+    ).toBeTruthy();
     expect(screen.queryByText('Retry')).toBeNull();
-    fireEvent.click(screen.getByText('Cancel schedule'));
+    // One action per failure (o3): the fix, not a cancel. «Move back to draft» stays in the menu.
+    const actions = document.querySelectorAll('[data-card-failure] [data-failure-action]');
+    expect(actions).toHaveLength(1);
+    expect(actions[0]?.textContent).toBe('Connect with Facebook');
+    expect(screen.queryByText('Cancel schedule')).toBeNull();
+    fireEvent.click(screen.getAllByText('Move back to draft')[0]);
     expect(unschedule).toHaveBeenCalledWith(failedDraft);
+  });
+
+  it('settles a send that may be live before any publish: one check action, publish off', () => {
+    render(
+      <CalendarDraftCard
+        draft={{
+          ...draft,
+          id: 'draft-unconfirmed',
+          backendDraftId: 'row-unconfirmed',
+          status: 'failed',
+          platforms: ['facebook'],
+          publishError: 'Facebook may have published this post; check the page before retrying.',
+          publishErrorCode: 'publish_unconfirmed',
+        }}
+        isSelected={false}
+        isMultiSelected={false}
+        onSelect={mock()}
+        onToggleSelection={mock()}
+      />,
+    );
+
+    const box = document.querySelector('[data-card-failure]');
+    expect(box?.getAttribute('data-card-failure-tone')).toBe('unconfirmed');
+    expect(box?.textContent).toContain('Not confirmed');
+    expect(box?.textContent).toContain(
+      'We don’t know if it went out. Check the account before you publish it again.',
+    );
+    expect(box?.querySelector('[data-failure-action]')?.textContent).toBe('Check the account');
+    const publishItem = screen
+      .getAllByRole('button')
+      .find((button) => button.textContent?.startsWith('Publish to'));
+    expect(publishItem?.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('says before publishing that a video-only post needs a format, and converts nothing', () => {
+    render(
+      <CalendarDraftCard
+        draft={
+          {
+            ...draft,
+            id: 'draft-video-only',
+            format: 'POST',
+            mediaSuggestion: {
+              mediaStatus: 'user_supplied',
+              url: 'brand-1/uploads/clip.mp4',
+              assetUrl: 'https://storage.example/brand-1/uploads/clip.mp4',
+              mimeType: 'video/mp4',
+            },
+          } as OrganicCalendarDraft
+        }
+        isSelected={false}
+        isMultiSelected={false}
+        onSelect={mock()}
+        onToggleSelection={mock()}
+      />,
+    );
+
+    const box = document.querySelector('[data-card-failure]');
+    expect(box?.getAttribute('data-card-failure')).toBe('format_choice');
+    expect(box?.getAttribute('data-card-failure-tone')).toBe('prepublish');
+    expect(box?.textContent).toContain('Before publishing');
+    expect(box?.querySelector('[data-failure-action]')?.textContent).toBe('Choose format');
+    // The compact week card carries the same single action as a chip.
+    expect(
+      document.querySelector('[data-card-failure-chip="format_choice"] [data-failure-action]')
+        ?.textContent,
+    ).toBe('Choose format');
   });
 
   // Publish-now hands a failed claim back to its pre-claim status, so the card is not `failed`
@@ -593,6 +668,39 @@ describe('CalendarDraftCard', () => {
         (node) => node.textContent === 'Sent, not confirmed',
       ),
     ).toBe(true);
+  });
+
+  it('marks a draft placed from Live, and only that one', () => {
+    render(
+      <CalendarDraftCard
+        draft={draft}
+        isSelected={false}
+        isMultiSelected={false}
+        onSelect={mock()}
+        onToggleSelection={mock()}
+      />,
+    );
+    expect(screen.queryByTestId('draft-card-from-live')).toBeNull();
+    cleanup();
+    render(
+      <CalendarDraftCard
+        draft={{
+          ...draft,
+          liveOrigin: {
+            surface: 'creative_card',
+            canvasId: null,
+            chatSessionId: null,
+            moduleId: null,
+            projectName: 'Example project',
+          },
+        }}
+        isSelected={false}
+        isMultiSelected={false}
+        onSelect={mock()}
+        onToggleSelection={mock()}
+      />,
+    );
+    expect(screen.getByTestId('draft-card-from-live').textContent).toBe('From Live');
   });
 
   it('keeps a delivered card free of the unconfirmed note', () => {

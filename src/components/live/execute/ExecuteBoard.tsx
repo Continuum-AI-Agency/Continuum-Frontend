@@ -17,7 +17,9 @@ import {
   canUndo,
   changePercent,
   forAudience,
+  legacyChatTaskOf,
   measuredOf,
+  taskOf,
 } from './model';
 import { CreditsChip, InternalChip, OriginChip, Person, type Runner, StatusPill } from './parts';
 import {
@@ -83,6 +85,13 @@ function ActionCard({
     : null;
   const approver = execution.approval.approvedByName ?? null;
   const open = () => onOpen(execution.id);
+  const legacy = legacyChatTaskOf(execution);
+  const task = taskOf(execution);
+  // A task with its person says whose it is; a task never reads as a change waiting for approval.
+  const owned =
+    !legacy && task?.owner.userId && execution.steps.every((s) => s.kind === 'human_task')
+      ? task.owner.name
+      : null;
 
   let when: React.ReactNode = null;
   if (execution.status === 'scheduled' && execution.scheduledFor) {
@@ -144,7 +153,19 @@ function ActionCard({
       <div className={EX_CARD_META}>
         <OriginChip source={execution.source} />
         <InternalChip execution={execution} />
-        {waiting ? (
+        {legacy ? (
+          <span
+            className={exStatus(legacy === 'asks_change' ? 'bloq' : 'teal')}
+            data-testid="execute-card-legacy"
+            data-legacy={legacy}
+          >
+            {legacy === 'asks_change' ? copy.legacyAsksChange : copy.legacyNeedsOwner}
+          </span>
+        ) : owned && !['done', 'undone'].includes(execution.status) ? (
+          <span className={exStatus('prog')} data-testid="execute-card-owner">
+            {copy.taskWaitingOn(owned)}
+          </span>
+        ) : waiting ? (
           <span className={exStatus('teal')} data-testid="execute-card-needs-ok">
             {audience === 'client' ? copy.missingYourOk : copy.missingApproval}
           </span>
@@ -169,7 +190,9 @@ function ActionCard({
           />
         </div>
       ) : null}
-      {result14 !== null ? (
+      {legacy === 'asks_change' ? (
+        <div className={EX_CARD_IMPACT}>{copy.legacyAsksChangeHint}</div>
+      ) : result14 !== null ? (
         <div className={EX_CARD_IMPACT}>
           {copy.resultAt14}
           <b

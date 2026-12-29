@@ -1,6 +1,14 @@
 // Ejecutar's dates, figures and metric names, in the mockup's short forms: "mié 17", "1 dic",
-// "mié 17 · 10:00", "$468", "−10 %". Read in the viewer's own time zone.
+// "mié 17 · 10:00", "$468 MXN", "−10%". Read in the viewer's own time zone. Figures read like the
+// rest of Live (owner, 2026-12-29): money by Live's money rule, no space before a percent sign.
 
+import {
+  type ExecutionDiffRow,
+  type ExecutionTarget,
+  executionDiffRowWords,
+  formatLiveMoney,
+  liveNumberFormat,
+} from '@continuum/contracts';
 import type { ExecuteLocale } from './copy';
 
 const intlLocale = (locale: ExecuteLocale) => (locale === 'es' ? 'es-AR' : 'en-US');
@@ -79,26 +87,31 @@ export function metricName(metric: string | null, locale: ExecuteLocale): string
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** A measured figure, as the metric reads: "$468", "1,21 %", "74". */
+/**
+ * A measured figure, as the metric reads: "$468 MXN", "1.21%", "74"; digits in the brand's marks.
+ * Money is said by Live's money rule (contracts formatLiveMoney) in the account's currency
+ * (executionMoneyCurrency); with no known currency it is the bare figure, never a guessed "$".
+ */
 export function metricValue(
   value: number | null,
   metric: string | null,
   locale: ExecuteLocale,
+  currency: string | null = null,
 ): string {
   if (value === null) return '—';
   const known = metric ? METRIC_WORDS[metric.toLowerCase()] : undefined;
-  const number = new Intl.NumberFormat(intlLocale(locale), {
+  if (known?.money) return formatLiveMoney(value, currency, locale);
+  const number = liveNumberFormat(locale, {
     maximumFractionDigits: Math.abs(value) < 10 ? 2 : 0,
   }).format(value);
-  if (known?.money) return `$${number}`;
-  if (known?.percent) return `${number} %`;
+  if (known?.percent) return `${number}%`;
   return number;
 }
 
-/** "−10 %" / "+12 %" (a real minus sign, as the mockup). */
+/** "−10%" / "+12%" (a real minus sign, as the mockup). */
 export function signedPercent(change: number): string {
-  if (change === 0) return '0 %';
-  return `${change > 0 ? '+' : '−'}${Math.abs(change)} %`;
+  if (change === 0) return '0%';
+  return `${change > 0 ? '+' : '−'}${Math.abs(change)}%`;
 }
 
 /** "14 al 20 de diciembre" / "December 14 to 20": the week, its month said once when it can be. */
@@ -113,4 +126,20 @@ export function weekRange(from: Date, to: Date, locale: ExecuteLocale): string {
   return sameMonth
     ? `${month(from)} ${from.getUTCDate()} to ${to.getUTCDate()}`
     : `${month(from)} ${from.getUTCDate()} to ${month(to)} ${to.getUTCDate()}`;
+}
+
+/**
+ * A plan's diff row as the person reads it: "Presupuesto diario · $1.00 USD → $1.20 USD",
+ * "Estado · Activa → Pausada". The words and the platform's scale are the contracts'
+ * (executionDiffRowWords: Meta's own currency offsets, Google's micros); the money is spelled by
+ * Live's money rule (contracts formatLiveMoney), digits in the brand's country's marks.
+ */
+export function diffRowWords(
+  row: ExecutionDiffRow,
+  target: ExecutionTarget | null,
+  language: ExecuteLocale,
+): { label: string; before: string; after: string } {
+  return executionDiffRowWords(row, target, language, (major, currency) =>
+    formatLiveMoney(major, currency, language),
+  );
 }

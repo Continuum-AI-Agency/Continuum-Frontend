@@ -104,6 +104,29 @@ export function taskOf(execution: Pick<Execution, 'steps'>): HumanTaskParams | n
   return null;
 }
 
+/**
+ * A chat action filed before the card applied changes (spec 2026-12-25 §2): a lone task from the
+ * chat with nobody's id on it. The rows stay as they are (owner, 2026-12-28: shown differently,
+ * never rewritten); the board says what each one is. A task that reads as a platform change did
+ * not happen — it asks Jaina again; any other one asks for its person.
+ */
+export type LegacyChatTask = 'asks_change' | 'needs_owner';
+
+const CHANGE_WORDS =
+  /(?<!\p{L})(pausar|pausa|pause|reactivar|activar|bajar|baja|subir|sube|aumentar|aumenta|reducir|reduce|recortar|presupuesto|puja|budget|bid|raise|lower|increase|decrease)(?!\p{L})/iu;
+
+const OPEN_STATUSES: readonly Execution['status'][] = ['draft', 'pending_approval', 'scheduled', 'running'];
+
+export function legacyChatTaskOf(
+  execution: Pick<Execution, 'source' | 'status' | 'steps' | 'title'>,
+): LegacyChatTask | null {
+  if (execution.source !== 'live_chat' || !OPEN_STATUSES.includes(execution.status)) return null;
+  const [only, ...more] = execution.steps;
+  if (!only || more.length > 0 || only.params.kind !== 'human_task') return null;
+  if (only.params.owner.userId !== null) return null;
+  return CHANGE_WORDS.test(execution.title) ? 'asks_change' : 'needs_owner';
+}
+
 export function weekTasks(executions: readonly Execution[], audience: Audience): Execution[] {
   return forAudience(executions, audience)
     .filter((e) => e.category === 'weekly_task' || e.category === 'client_blocker')

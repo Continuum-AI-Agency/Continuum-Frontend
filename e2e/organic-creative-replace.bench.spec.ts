@@ -8,6 +8,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { mintSessionBundleForEmail } from './support/auth';
 import { createBenchRecorder } from './support/benchRecorder';
+import { installedChrome } from './support/installedChrome';
 import { type LocalBackend, startLocalBackend } from './support/localBackend';
 import { loadProdSupabaseEnv, readBackendEnv } from './support/prodEnv';
 
@@ -275,7 +276,7 @@ async function shownCreativeSrc(page: Page): Promise<string> {
   return (await media.locator('img').first().getAttribute('src')) ?? '';
 }
 
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 
 let backend: LocalBackend | null = null;
 let stopApp: (() => Promise<void>) | null = null;

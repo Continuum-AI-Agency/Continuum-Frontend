@@ -13,15 +13,13 @@ function cookieStore(cookies: Record<string, string>) {
   };
 }
 
-describe('markImpersonatedSession', () => {
-  it('writes the marker site-wide for as long as the session cookie lives', () => {
-    const target = { cookie: '' };
-
-    impersonation.markImpersonatedSession(target);
-
-    expect(target.cookie).toBe(
-      `is_impersonating=true; Path=/; Max-Age=${DEFAULT_COOKIE_OPTIONS.maxAge}; SameSite=lax`,
-    );
+describe('IMPERSONATION_COOKIE_OPTIONS', () => {
+  it('marks the whole site for as long as the session cookie lives, out of reach of page code', () => {
+    expect(impersonation.IMPERSONATION_COOKIE_OPTIONS).toMatchObject({
+      path: '/',
+      httpOnly: true,
+      maxAge: DEFAULT_COOKIE_OPTIONS.maxAge,
+    });
   });
 });
 

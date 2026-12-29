@@ -42,6 +42,7 @@ import {
   type CreativeFicha,
   type CreativeVariation,
   creativeFichaOf,
+  plannerHrefOf,
   sketchesOf,
 } from '../ficha';
 
@@ -192,10 +193,17 @@ export function CreativeProjectPaneView({
       <SquareArrowOutUpRight aria-hidden="true" />
     </a>
   );
+  // Once a slot is a planner draft, the planner opens on it (owner, 28 Dec: three ways in).
+  const plannerHref = proposal ? plannerHrefOf(creativeFichaOf(proposal, now).plannerDraft) : null;
   const header = (
     <div className="flex items-center gap-[12px]">
       <span className={EYEBROW}>{copy.pane.eyebrow(project.name)}</span>
       <span className="flex-1" />
+      {plannerHref ? (
+        <a className={LINK} href={plannerHref} data-testid="creative-pane-open-planner">
+          {copy.openPlanner}
+        </a>
+      ) : null}
       {openCanvas}
     </div>
   );

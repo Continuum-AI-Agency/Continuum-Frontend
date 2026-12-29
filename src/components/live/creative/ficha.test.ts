@@ -10,7 +10,7 @@ import {
   CREATIVE_NOW,
   creativeFixtures as fx,
 } from './__fixtures__/proposals';
-import { creativeActionsOf, creativeFichaOf, hookOf } from './ficha';
+import { creativeActionsOf, creativeFichaOf, hookOf, plannerHrefOf } from './ficha';
 
 describe('creativeFichaOf', () => {
   it('reads a proposal under review: pieces, base, formats, destination, one price', () => {
@@ -87,6 +87,19 @@ describe('creativeFichaOf', () => {
       campaign: false,
       reject: false,
     });
+  });
+
+  it('names the first planner draft a placement wrote, on the day its slot posts', () => {
+    expect(creativeFichaOf(fx.review, CREATIVE_NOW).plannerDraft).toBeNull();
+    expect(creativeFichaOf(fx.ready, CREATIVE_NOW).plannerDraft).toBeNull();
+    const scheduled = creativeFichaOf(fx.scheduled, CREATIVE_NOW).plannerDraft;
+    expect(scheduled?.draftId).toBe('00000000-0000-4000-8000-0000000d01a0');
+    expect(scheduled?.dayId).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const draftId = '00000000-0000-4000-8000-0000000d01a0';
+    expect(plannerHrefOf(scheduled)).toBe(
+      `/organic?tab=planner&draftId=${draftId}&weekStartId=${scheduled?.dayId}`,
+    );
+    expect(plannerHrefOf(null)).toBeNull();
   });
 
   it('maps a persisted failure sentence back to its kind', () => {

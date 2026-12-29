@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 import { checkPublishability, resolvePublishPlan } from '@continuum/contracts';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
-import { publishPlanDraftFromCalendarDraft, publishPlanSource, withPickedFormat } from './publishPlan';
+import {
+  publishPlanDraftFromCalendarDraft,
+  publishPlanSource,
+  withPickedFormat,
+} from './publishPlan';
 
 const base: OrganicCalendarDraft = {
   id: 'fe-1',
@@ -99,15 +103,18 @@ describe('publishPlanDraftFromCalendarDraft', () => {
     );
   });
 
-  // Gating #9: no aspect check anywhere. The dimensions must reach the resolver for it to see one.
-  it('carries asset dimensions so an out-of-range aspect becomes a notice', () => {
+  // The dimensions must reach the resolver for it to see the aspect: an Instagram feed image
+  // outside 4:5 to 1.91:1 stops the post (Instagram refuses it), and nothing crops it.
+  it('carries asset dimensions so an out-of-range aspect blocks the post', () => {
     const result = plan({
       ...base,
       format: 'Post',
       publishingAssets: [{ ...image('tall.png', 0, 'primary'), width: 1080, height: 2400 }],
     });
     expect(result.media[0]?.height).toBe(2400);
-    expect(result.notices.map((notice) => notice.code)).toContain('aspect_out_of_range');
+    expect(checkPublishability(result).blockers.map((issue) => issue.reason)).toContain(
+      'media_aspect_out_of_range',
+    );
   });
 
   it('reads the saved per-platform options block', () => {
@@ -123,7 +130,11 @@ describe('publishPlanDraftFromCalendarDraft', () => {
 // The publisher reads a draft's format from four keys and pauses when they disagree, so a format
 // change has to restate all of them, never just win the freshest slot.
 describe('a format choice restates every stored key', () => {
-  const row = (content_json: unknown, slot_data: unknown) => ({ id: 'be-1', content_json, slot_data });
+  const row = (content_json: unknown, slot_data: unknown) => ({
+    id: 'be-1',
+    content_json,
+    slot_data,
+  });
   const formatBlockers = (draft: OrganicCalendarDraft) =>
     checkPublishability(plan(draft)).blockers.filter((blocker) => blocker.fix === 'format');
 

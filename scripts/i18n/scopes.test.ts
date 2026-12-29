@@ -111,6 +111,21 @@ describe('source-derived client catalog boundaries', () => {
       studio: ['editor', 'save'],
     });
   });
+  it('does not put the text of a page that is only warmed on hover into the shell', () => {
+    const root = fixture();
+    mkdirSync(path.join(root, 'src/components/navigation'), { recursive: true });
+    writeFileSync(
+      path.join(root, 'src/components/navigation/routeLoaders.ts'),
+      "export const loaders = {'/editor': () => import('@/Editor')};",
+    );
+    writeFileSync(
+      path.join(root, 'src/Shell.tsx'),
+      "'use client'; import {loaders} from '@/components/navigation/routeLoaders'; const t=useTranslations('common'); export default function Shell(){return <p onPointerEnter={loaders['/editor']}>{t('shell')}</p>}",
+    );
+    expect(buildMessageScopes(root).scopes['app/[locale]/layout.tsx']).toEqual({
+      common: ['loading', 'shell'],
+    });
+  });
   it('names the layout whose messages are already on the page, never another route', () => {
     const root = fixture();
     const provider =

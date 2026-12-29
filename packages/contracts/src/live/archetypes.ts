@@ -18,6 +18,7 @@
 // sends) live in ops.ts and stay flat; nothing here is handed to Gemini as a tool schema.
 
 import { z } from 'zod';
+import { plannerFailureSchema } from '../organic/planner-failure';
 import { liveProjectionSchema } from './projection';
 
 export const liveArchetypeSchema = z.enum([
@@ -373,6 +374,8 @@ export const liveFeedItemSchema = z.object({
   figure: liveFigureSchema.optional(),
   entity: liveEntitySchema.optional(),
   action: liveActionSchema.optional(),
+  /** The picture of the post or ad the row names, as a browser can load it; absent otherwise. */
+  thumbnailUrl: z.string().optional(),
 });
 export type LiveFeedItem = z.infer<typeof liveFeedItemSchema>;
 
@@ -381,6 +384,34 @@ export const feedDataSchema = z.object({
   more: z.number().int().nonnegative().optional(),
 });
 export type FeedData = z.infer<typeof feedDataSchema>;
+
+/**
+ * One case of an alert that lists several, each with its own button (`publish-failed-alert`: one
+ * row per post that did not go out, one per network when a dead connection holds several).
+ */
+export const liveAlertItemSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  /** The day (or span) the row is about, as the reader says it ("mar 29 · 19:00"). */
+  when: z.string().optional(),
+  /** What happened and what to do, in the module's language. */
+  body: z.string().min(1),
+  tone: liveToneSchema,
+  platform: z.string().optional(),
+  /** Where the row's name leads (the planner, open on that post). */
+  href: z.string().optional(),
+  action: liveActionSchema.optional(),
+  /** The planner's reading of the post: its cause, its one button, how loud to say it. */
+  failure: plannerFailureSchema.optional(),
+  /** The posts behind the row; more than one when one fix covers them all. */
+  draftIds: z.array(z.string().min(1)).max(50).optional(),
+  /** The post's version when the row was read, for a write that must not land on a newer one. */
+  revision: z.string().optional(),
+  /** The post's day (YYYY-MM-DD) and time (HH:mm), for a reschedule that keeps the hour. */
+  dayId: z.string().optional(),
+  time: z.string().optional(),
+});
+export type LiveAlertItem = z.infer<typeof liveAlertItemSchema>;
 
 export const alertDataSchema = z.object({
   severity: z.enum(['info', 'warning', 'critical']),
@@ -395,6 +426,8 @@ export const alertDataSchema = z.object({
   /** The Watchman rule that fired, when one did. */
   ruleId: z.string().optional(),
   actions: z.array(liveActionSchema).max(3).optional(),
+  /** The cases, each with its own button, when the alert lists several. */
+  items: z.array(liveAlertItemSchema).max(12).optional(),
 });
 export type AlertData = z.infer<typeof alertDataSchema>;
 
@@ -410,6 +443,8 @@ export const liveCalendarEventSchema = z.object({
   tone: liveToneSchema.optional(),
   thumbnailUrl: z.string().optional(),
   action: liveActionSchema.optional(),
+  /** A mark beside the title ("Desde Live" on a post a creative card placed). */
+  badge: liveBadgeSchema.optional(),
 });
 export type LiveCalendarEvent = z.infer<typeof liveCalendarEventSchema>;
 

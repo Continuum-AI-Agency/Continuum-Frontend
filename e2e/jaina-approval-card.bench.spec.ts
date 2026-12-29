@@ -8,6 +8,7 @@ import {
   uiMessageChunkSchema,
 } from 'ai';
 import { mintSessionWithPassword } from './support/auth';
+import { installedChrome } from './support/installedChrome';
 
 // ---------------------------------------------------------------------------
 // jaina:approval:card:e2e:bench — the tool-approval card's before → after table.
@@ -48,7 +49,7 @@ import { mintSessionWithPassword } from './support/auth';
 // real `previewOf` is covered by `jaina:edit:gate:bench`; this bench covers the card.
 // ---------------------------------------------------------------------------
 
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 
 const CLIENT_BRAND_ID = '00000000-0000-4000-8000-0000000000b2';
 const CLIENT_OWNER_EMAIL = 'local@continuum.test';

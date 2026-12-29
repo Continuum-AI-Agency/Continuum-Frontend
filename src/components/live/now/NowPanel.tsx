@@ -27,6 +27,8 @@ import {
   type LiveArchetype,
   type LiveModule,
   type LiveNowResponse,
+  type LiveTabHeadline,
+  liveTabHeadline,
 } from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, Suspense, use, useDeferredValue, useMemo } from 'react';
@@ -201,6 +203,23 @@ function RenderersReady({
   return children;
 }
 
+/**
+ * A base tab's opening (4B), written again from the modules on screen whenever one changes: the
+ * Backend served it with the tab, and a module that lands or re-reads afterwards must move the
+ * sentence with it. The same pure function writes it on both sides, so it never reads two ways.
+ */
+export function useTabOpening(data: LiveNowResponse | undefined): LiveTabHeadline | null {
+  const served = data?.headline;
+  const modules = data?.modules;
+  return useMemo(
+    () =>
+      served && modules
+        ? liveTabHeadline({ tab: served.tab, locale: served.locale, modules })
+        : null,
+    [served, modules],
+  );
+}
+
 export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
   const t = useTranslations('dashboard');
   const context = useLiveContext();
@@ -225,6 +244,8 @@ export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
 
   // Speed in the field: the time until every module on screen at first paint has its answer, for
   // the visit's first canvas and for every canvas opened after it.
+  const opening = useTabOpening(data);
+
   useLiveCanvasReady(data?.modules, {
     target: context.canvasId ?? 'now',
     shown: data ? (data.canvas.kind === 'now' ? 'now' : data.canvas.id) : undefined,
@@ -255,7 +276,16 @@ export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
         fallback={<CanvasSkeleton kind="canvas" modules={modules} order={canvas.moduleIds} />}
       >
         <RenderersReady modules={modules}>
-          <LiveCanvasView lede layered scroll={scroll} modules={modules} order={canvas.moduleIds} />
+          <LiveCanvasView
+            lede
+            layered
+            opening={opening}
+            scroll={scroll}
+            modules={modules}
+            order={canvas.moduleIds}
+            // The tab bar's index lists what this canvas drew: Ahora, or the saved panel on screen.
+            index={{ brandId: context.brandId, tab: canvas.kind === 'now' ? 'now' : canvas.id }}
+          />
         </RenderersReady>
       </Suspense>
     </LiveContextProvider>

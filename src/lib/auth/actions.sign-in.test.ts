@@ -36,6 +36,7 @@ const state: FakeState = {
   accountLocale: 'es',
 };
 
+mock.module('server-only', () => ({}));
 mock.module('next-intl/server', () => ({
   getTranslations: async () =>
     createTranslator({ locale: 'en', messages: { auth: authMessages }, namespace: 'auth' }),
@@ -54,8 +55,8 @@ mock.module('next/cache', () => ({
 }));
 
 mock.module('next/navigation', () => ({
-  redirect: () => {
-    throw new Error('NEXT_REDIRECT');
+  redirect: (path: string) => {
+    throw new Error(`NEXT_REDIRECT ${path}`);
   },
 }));
 
@@ -119,36 +120,30 @@ beforeEach(() => {
 });
 
 describe('signInWithPasswordAction', () => {
-  it('signs in and returns the default redirect path', async () => {
-    const result = await signInWithPasswordAction({
+  it('signs in and goes to the dashboard in the same round trip', async () => {
+    await expect(signInWithPasswordAction({
       email: 'reviewer@test.com',
       password: 'correct horse',
-    });
-
-    expect(result).toEqual({ success: true, data: { redirectPath: '/dashboard' } });
+    })).rejects.toThrow(/^NEXT_REDIRECT \/dashboard$/);
     expect(state.signInCalls).toEqual([{ email: 'reviewer@test.com', password: 'correct horse' }]);
   });
 
   it('honours a safe relative redirect', async () => {
-    const result = await signInWithPasswordAction({
+    await expect(signInWithPasswordAction({
       email: 'reviewer@test.com',
       password: 'correct horse',
       redirectTo: '/organic',
-    });
-
-    expect(result).toEqual({ success: true, data: { redirectPath: '/organic' } });
+    })).rejects.toThrow(/^NEXT_REDIRECT \/organic$/);
   });
 
   // The redirect is attacker-controllable via ?redirectTo=, so an off-origin
   // target must never survive into the post-login navigation.
   it('refuses an off-origin redirect and falls back to the dashboard', async () => {
-    const result = await signInWithPasswordAction({
+    await expect(signInWithPasswordAction({
       email: 'reviewer@test.com',
       password: 'correct horse',
       redirectTo: 'https://evil.example.com/steal',
-    });
-
-    expect(result).toEqual({ success: true, data: { redirectPath: '/dashboard' } });
+    })).rejects.toThrow(/^NEXT_REDIRECT \/dashboard$/);
   });
 
   it('maps invalid credentials to a safe message and never signals success', async () => {
@@ -178,43 +173,37 @@ describe('signInWithPasswordAction', () => {
 });
 
 describe('verifyEmailCodeAction', () => {
-  it('redeems the emailed code as an email OTP and returns the default redirect path', async () => {
-    const result = await verifyEmailCodeAction({ email: 'founder@test.com', token: '123456' });
-
-    expect(result).toEqual({ success: true, data: { redirectPath: '/dashboard' } });
+  it('redeems the emailed code as an email OTP and goes to the dashboard in the same round trip', async () => {
+    await expect(verifyEmailCodeAction({ email: 'founder@test.com', token: '123456' })).rejects.toThrow(/^NEXT_REDIRECT \/dashboard$/);
     expect(state.verifyCalls).toEqual([
       { email: 'founder@test.com', token: '123456', type: 'email' },
     ]);
-    expect(state.revalidateCalls).toEqual(['/']);
+    // Emptying the server's cache here would slow the next page for every other customer.
+    expect(state.revalidateCalls).toEqual([]);
   });
 
   it('trims a pasted code', async () => {
-    await verifyEmailCodeAction({ email: 'founder@test.com', token: ' 12345678 ' });
+    await expect(
+      verifyEmailCodeAction({ email: 'founder@test.com', token: ' 12345678 ' }),
+    ).rejects.toThrow('NEXT_REDIRECT');
 
     expect(state.verifyCalls[0]?.token).toBe('12345678');
   });
 
   it('keeps an invite callback as the post-login destination', async () => {
-    const result = await verifyEmailCodeAction({
+    await expect(verifyEmailCodeAction({
       email: 'founder@test.com',
       token: '123456',
       redirectTo: '/invite/callback?token=abc&brand=def',
-    });
-
-    expect(result).toEqual({
-      success: true,
-      data: { redirectPath: '/invite/callback?token=abc&brand=def' },
-    });
+    })).rejects.toThrow(/^NEXT_REDIRECT \/invite\/callback\?token=abc&brand=def$/);
   });
 
   it('refuses an off-origin redirect and falls back to the dashboard', async () => {
-    const result = await verifyEmailCodeAction({
+    await expect(verifyEmailCodeAction({
       email: 'founder@test.com',
       token: '123456',
       redirectTo: 'https://evil.example.com/steal',
-    });
-
-    expect(result).toEqual({ success: true, data: { redirectPath: '/dashboard' } });
+    })).rejects.toThrow(/^NEXT_REDIRECT \/dashboard$/);
   });
 
   it('maps a wrong or spent code to a message that points at the newest email', async () => {
@@ -418,11 +407,11 @@ describe('sendMagicLinkAction', () => {
 
 it('restores the account language from the existing password response', async () => {
   state.accountLocale = 'pt-BR';
-  await signInWithPasswordAction({ email: 'reader@continuum.test', password: 'valid password' });
+  await expect(signInWithPasswordAction({ email: 'reader@continuum.test', password: 'valid password' })).rejects.toThrow('NEXT_REDIRECT');
   expect(state.restoredLocales).toEqual([{ ui_locale: 'pt-BR' }]);
 });
 it('restores the account language from the existing email-code response', async () => {
   state.accountLocale = 'es';
-  await verifyEmailCodeAction({ email: 'reader@continuum.test', token: '123456' });
+  await expect(verifyEmailCodeAction({ email: 'reader@continuum.test', token: '123456' })).rejects.toThrow('NEXT_REDIRECT');
   expect(state.restoredLocales).toEqual([{ ui_locale: 'es' }]);
 });

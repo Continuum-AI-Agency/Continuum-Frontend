@@ -12,6 +12,7 @@ import {
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { mintSessionForEmail } from './support/auth';
 import { STARCRAFT_BRAND_ID } from './support/forge-studio-fixtures';
+import { installedChrome } from './support/installedChrome';
 import { loadProdSupabaseEnv, readBackendEnv } from './support/prodEnv';
 
 // ---------------------------------------------------------------------------
@@ -61,7 +62,7 @@ import { loadProdSupabaseEnv, readBackendEnv } from './support/prodEnv';
 // Usage: cd Continuum-Frontend && bun run jaina:canvas:e2e:bench
 // ---------------------------------------------------------------------------
 
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 
 const { serviceRoleKey } = loadProdSupabaseEnv();
 

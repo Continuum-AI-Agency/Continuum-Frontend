@@ -171,7 +171,6 @@ export function ActiveBrandProvider({
           const {
             activeBrandId: currentActive,
             selectedBrandId: previous,
-            router: r,
             showToast: st,
           } = stateRef.current;
           setSelectedBrandId(brandId);
@@ -186,7 +185,6 @@ export function ActiveBrandProvider({
             const switched = await switchBrand({
               targetBrandId: brandId,
               activeBrandId: currentActive,
-              refresh: () => r.refresh(),
             });
 
             // A newer switch started — discard this result
