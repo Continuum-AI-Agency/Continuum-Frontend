@@ -22,7 +22,7 @@ import {
   liveProjectResponseSchema,
   liveProjectsResponseSchema,
 } from '@continuum/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api/errors';
 import { request } from '@/lib/api/http';
 import { liveQueryKeys } from './cache';
@@ -31,7 +31,27 @@ export const liveProjectKeys = {
   list: (brandId: string) => ['live', brandId, 'projects'] as const,
   proposal: (brandId: string, canvasId: string, sessionId: string | null) =>
     ['live', brandId, 'project', canvasId, 'proposal', sessionId ?? ''] as const,
+  /** Every read of one project's proposal: the chat's cards and the tab's pane. */
+  proposals: (brandId: string, canvasId: string) =>
+    ['live', brandId, 'project', canvasId, 'proposal'] as const,
 };
+
+/**
+ * After a decision, the reader that sent it holds the fresh read; every other read of the same
+ * project (the tab's pane, another card) reads again, so none shows the state before it.
+ */
+export function rereadProjectProposals(
+  queryClient: QueryClient,
+  brandId: string,
+  canvasId: string,
+  fresh: readonly unknown[],
+): Promise<void> {
+  const own = JSON.stringify(fresh);
+  return queryClient.invalidateQueries({
+    queryKey: liveProjectKeys.proposals(brandId, canvasId),
+    predicate: (query) => JSON.stringify(query.queryKey) !== own,
+  });
+}
 
 export const liveProjectsApi = {
   list: (brandId: string) =>

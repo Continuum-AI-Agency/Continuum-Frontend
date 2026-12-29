@@ -1,21 +1,24 @@
 'use client';
 
 // The creative card and the tab picker drawn from invented data, in a chat column the width of
-// the mockups' (440px), for the side-by-side with creative-screens/c1-pestana, c4-a-ficha,
-// c5-listas and c5-organico. No query fetches: the pure views take the fixtures directly.
+// the mockups' (440px), and beside it the project tab's ficha pane, for the side-by-side with
+// creative-screens/c1-pestana, c4-a-ficha, c4-b-boceto, c5-listas and c5-organico. No query
+// fetches: the pure views take the fixtures directly.
 //
-//   ?state=all|picker|review|sketches|refused|expired|creating|ready|partial|scheduled|published|failed
-//   (sketches: the card with option B's note, and the tiles the canvas pane would draw)
+//   ?state=all|picker|empty|review|sketches|refused|expired|creating|ready|partial|scheduled|published|failed
+//   (all: the cards only; one state: its card and the pane; sketches: with option B's sketches;
+//   empty: the picker and a project without a proposal)
 //   ?lang=es|en
 
 import { useSearchParams } from 'next/navigation';
 import type { CreativeCardViewProps } from '@/components/live/creative/LiveCreativeCard';
-import { CreativeSketchTile } from '@/components/live/creative/CreativeSketchTile';
 import { CreativeCardView } from '@/components/live/creative/LiveCreativeCard';
+import { CreativeProjectPaneView } from '@/components/live/creative/pane/CreativeProjectPane';
 import { ProjectTabPickerView } from '@/components/live/creative/ProjectTabPicker';
 import {
   CREATIVE_NOW,
   creativeFixtures as fx,
+  creativeLogo,
   creativePreviews,
   creativeProject,
 } from '@/components/live/creative/__fixtures__/proposals';
@@ -87,9 +90,24 @@ export function LiveCreativeHarness() {
     </Column>
   );
   const shots = state === 'all' ? SHOTS : SHOTS.filter((shot) => shot.key === state);
+  const paneShot = state === 'all' || state === 'picker' ? null : state === 'empty' ? 'empty' : shots[0];
+  const pane = paneShot ? (
+    <section className="min-w-0 flex-1 bg-[var(--live-chrome-app)]" data-testid="live-creative-pane-shot">
+      <CreativeProjectPaneView
+        project={creativeProject}
+        proposal={paneShot === 'empty' ? null : paneShot.props.proposal}
+        locale={locale}
+        canvasHref={common.canvasHref}
+        previews={state === 'sketches' ? creativePreviews : null}
+        logoUrl={creativeLogo}
+        timeZone={common.timeZone}
+        now={common.now}
+      />
+    </section>
+  ) : null;
   return (
     <main className="flex min-h-screen flex-wrap items-stretch gap-0 bg-[var(--live-chrome-side)] font-sans text-[var(--live-chrome-ink)]" data-testid="live-creative-harness">
-      {state === 'all' || state === 'picker' ? picker : null}
+      {state === 'all' || state === 'picker' || state === 'empty' ? picker : null}
       {shots.map((shot) => (
         <Column key={shot.key} label={state === 'all' ? shot.key : undefined}>
           <div className={FOLD}>
@@ -104,13 +122,7 @@ export function LiveCreativeHarness() {
           <CreativeCardView {...common} {...shot.props} />
         </Column>
       ))}
-      {state === 'sketches' ? (
-        <section className="grid flex-1 grid-cols-3 content-start gap-[28px] bg-[var(--live-chrome-app)] p-[26px]">
-          {creativePreviews.items.map((sketch) => (
-            <CreativeSketchTile key={sketch.ref} sketch={sketch} locale={locale} />
-          ))}
-        </section>
-      ) : null}
+      {pane}
     </main>
   );
 }

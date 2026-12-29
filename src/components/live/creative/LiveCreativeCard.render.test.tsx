@@ -196,19 +196,28 @@ describe('CreativeCardView', () => {
     expect(screen.getByTestId('creative-card-confirmed').textContent).toBe('Confirmado al releer · 10:51');
   });
 
-  it('notes free sketches (option B) and marks a stand-in photo as provisional', () => {
+  it('notes free sketches (option B), leaving the stand-in label to the image itself', () => {
     view(fx.review, { previews: { ...creativePreviews, status: 'pending' } });
     expect(screen.queryByTestId('creative-card-sketches')).toBeNull();
     cleanup();
     view(fx.review, { previews: creativePreviews });
     expect(screen.getByTestId('creative-card-sketches').textContent).toBe(
-      'Bocetos gratis en el lienzo, con tus textos y tu logo ya puestos. Las 2 fotos en gris son provisionales: las nuevas las hace la IA al crear.',
+      'Bocetos gratis en el lienzo, con tus textos y tu logo ya puestos. Las 2 fotos en gris son provisionales: las nuevas las hace la IA al crear.2 videos sin boceto: se ven al crearlos',
     );
+    expect(screen.getByTestId('creative-card-skipped-videos').textContent).toBe(
+      '2 videos sin boceto: se ven al crearlos',
+    );
+    cleanup();
+    // Only videos: the quiet line alone, no sentence about sketches that were not drawn.
+    view(fx.review, { previews: { status: 'ready', items: [], skipped: 1, skippedVideos: 1 } });
+    expect(screen.getByTestId('creative-card-sketches').textContent).toBe('1 video sin boceto: se ve al crearlo');
     cleanup();
     const [finalPiece, standIn] = creativePreviews.items;
     if (!finalPiece || !standIn) throw new Error('fixture');
     render(<CreativeSketchTile sketch={standIn} locale="es" />);
-    expect(screen.getByTestId('creative-sketch-tile').textContent).toBe('Foto provisionalBoceto');
+    // The stand-in pill is on the image (option B draws it): the tile adds no second label.
+    expect(screen.getByTestId('creative-sketch-tile').textContent).toBe('Boceto');
+    expect(screen.getByTestId('creative-sketch-tile').dataset.provisional).toBe('true');
     cleanup();
     render(<CreativeSketchTile sketch={finalPiece} locale="es" />);
     expect(screen.getByTestId('creative-sketch-tile').textContent).toBe('Boceto');

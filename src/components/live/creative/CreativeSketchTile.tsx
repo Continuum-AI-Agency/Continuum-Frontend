@@ -1,7 +1,7 @@
 // One free sketch (option B) as the canvas side shows it (mockup creative-screens/c4-b-boceto.png):
-// the drawn piece, tagged "Boceto", and "Foto provisional" when its photo is a stand-in the run
-// will replace. A leaf for the project's canvas pane, which is not built yet (see index.ts); the
-// dev harness draws it beside the card.
+// the drawn piece, tagged "Boceto". A stand-in photo carries its "Foto provisional" pill on the
+// image itself (option B draws it), so the tile adds no second one. The ficha pane
+// (pane/CreativeProjectPane.tsx) draws one per variation.
 
 import type { LiveLocale } from '@continuum/contracts';
 import { creativeCopyFor } from './copy';
@@ -27,11 +27,6 @@ export function CreativeSketchTile({
     >
       {/* biome-ignore lint/performance/noImgElement: short-lived signed storage URLs, not optimizable assets */}
       <img src={sketch.url} alt="" className="block size-full object-cover" />
-      {sketch.provisional ? (
-        <span className={`${TAG} left-[8px] bg-[var(--live-chrome-app)] text-[var(--live-chrome-ink)]`}>
-          {copy.provisionalPhoto}
-        </span>
-      ) : null}
       <span
         className={`${TAG} right-[8px] bg-[var(--live-chrome-ink)] tracking-[0.04em] text-[var(--live-chrome-app)] uppercase`}
       >

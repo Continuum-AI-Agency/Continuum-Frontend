@@ -154,10 +154,17 @@ export const creativeFixtures = {
   failed: parse({ status: 'failed', revision: 6, error: 'Run stopped. Inspect outputs in Canvas.' }),
 };
 
-/** A flat SVG stand-in for a drawn sketch (no real image, no brand). */
-const svg = (fill: string, text: string, w: number, h: number) =>
+/**
+ * A flat SVG stand-in for a drawn sketch (no real image, no brand). Like option B's images, a
+ * stand-in photo carries its own "Foto provisional" pill, drawn on the image.
+ */
+const svg = (fill: string, text: string, w: number, h: number, provisional = false) =>
   `data:image/svg+xml;utf8,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${fill}"/><text x="24" y="${h - 48}" font-family="sans-serif" font-size="44" font-weight="800" fill="#fff">${text}</text></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${fill}"/>${
+      provisional
+        ? '<rect x="24" y="24" width="300" height="60" rx="30" fill="#fff"/><text x="174" y="64" text-anchor="middle" font-family="sans-serif" font-size="28" font-weight="700" fill="#222">Foto provisional</text>'
+        : ''
+    }<text x="24" y="${h - 48}" font-family="sans-serif" font-size="44" font-weight="800" fill="#fff">${text}</text></svg>`,
   )}`;
 
 /** Sketches as option B returns them: the text-only piece final, two with stand-in photos. */
@@ -165,7 +172,7 @@ export const creativePreviews: CreativePreviewsHook = {
   status: 'ready',
   items: HOOKS.map((hook, i) => ({
     ref: `v${i + 1}_feed`,
-    url: svg(i === 0 ? '#e9775e' : '#9a9a9a', hook.toUpperCase().slice(0, 22), 864, 1080),
+    url: svg(i === 0 ? '#e9775e' : '#9a9a9a', hook.toUpperCase().slice(0, 22), 864, 1080, i > 0),
     width: 864,
     height: 1080,
     provisional: i > 0,
@@ -176,4 +183,12 @@ export const creativePreviews: CreativePreviewsHook = {
       { name: 'Logo', final: true },
     ],
   })),
+  /** Two video pieces the sketcher never draws. */
+  skipped: 2,
+  skippedVideos: 2,
 };
+
+/** An invented monogram for the pane's References row (no brand). */
+export const creativeLogo = `data:image/svg+xml;utf8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="12" fill="#e8475f"/><text x="32" y="42" text-anchor="middle" font-family="sans-serif" font-size="28" font-weight="800" fill="#fff">M</text></svg>',
+)}`;

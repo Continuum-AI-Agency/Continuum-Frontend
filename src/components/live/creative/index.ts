@@ -14,14 +14,20 @@
 //   3. On `live:creative-adjust`, focus the composer with the project named, so the next message
 //      revises that proposal.
 //
+// The ficha pane (pane/): a project tab's body is CreativeProjectPane in place of its module board
+// (LiveShell → LiveProjectTabBody), a live view of the same proposal the card reads, read again
+// after every decision a card sends. Nothing is stored as a module.
+//
 // Free sketches (option B, `cq/2026-W53/local-creative-sketch`): the card takes `previews` and
-// notes them as c4-b-boceto does; CreativeSketchTile draws one for the canvas pane. Once that
-// branch lands, the project read asks for them and passes `proposal.previews` (CreativePreviewsHook
-// in ficha.ts says the three lines to change).
+// notes them as c4-b-boceto does; the pane draws each variation's sketch with CreativeSketchTile,
+// else a grey "Foto provisional" tile. Once that branch lands, the project read asks for them and
+// both pass `proposal.previews` (CreativePreviewsHook in ficha.ts says the three lines to change).
 
 export { CreativeSketchTile } from './CreativeSketchTile';
 export { CreativeCardView, LiveCreativeCard } from './LiveCreativeCard';
 export { ProjectTabPicker, ProjectTabPickerView } from './ProjectTabPicker';
+export { CreativeProjectPane, CreativeProjectPaneView } from './pane/CreativeProjectPane';
+export { LiveProjectTabBody } from './pane/LiveProjectTabBody';
 export {
   announceProjectSelected,
   canvasHrefOf,

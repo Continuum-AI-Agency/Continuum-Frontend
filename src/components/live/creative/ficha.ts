@@ -119,17 +119,22 @@ export type CreativePreviewsHook = {
     layers: { name: string; final: boolean }[];
   }[];
   skipped?: number;
+  /** How many of `skipped` are video: never sketched, named so no piece goes unmentioned. */
+  skippedVideos?: number;
   expiresAt?: string;
 };
 
-/** Drawn sketches and how many carry a stand-in photo; null while none are ready. */
+/** Drawn sketches, how many carry a stand-in photo and how many videos got none; null until ready. */
 export function sketchesOf(
   previews: CreativePreviewsHook | null | undefined,
-): { drawn: number; provisional: number } | null {
-  if (previews?.status !== 'ready' || previews.items.length === 0) return null;
+): { drawn: number; provisional: number; skippedVideos: number } | null {
+  if (previews?.status !== 'ready') return null;
+  const skippedVideos = previews.skippedVideos ?? 0;
+  if (previews.items.length === 0 && skippedVideos === 0) return null;
   return {
     drawn: previews.items.length,
     provisional: previews.items.filter((item) => item.provisional).length,
+    skippedVideos,
   };
 }
 
@@ -144,6 +149,10 @@ export const FICHA_GAPS = [
   'base_post',
   'spent_credits',
   'output_preview',
+  /** The pane's "Antes en este proyecto": the read gives the newest proposal of a room only. */
+  'room_history',
+  /** The pane's colours, type and tone: only the whole Brand Book read carries them. */
+  'brand_palette',
 ] as const;
 
 const HOOK_WORDS = 4;

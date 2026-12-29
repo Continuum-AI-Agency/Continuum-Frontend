@@ -111,6 +111,8 @@ const ES = {
     }`,
   sketchTag: 'Boceto',
   provisionalPhoto: 'Foto provisional',
+  skippedVideos: (n: number) =>
+    n === 1 ? '1 video sin boceto: se ve al crearlo' : `${n} videos sin boceto: se ven al crearlos`,
   failure: {
     approval_interrupted: 'La aprobación se cortó. Revisa el Canvas y el calendario antes de seguir.',
     run_interrupted: 'La creación se cortó antes de empezar. Revisa el Canvas.',
@@ -164,6 +166,32 @@ const ES = {
   fold: {
     tab: 'Pestaña',
     fresh: 'proyecto nuevo',
+  },
+  pane: {
+    eyebrow: (project: string) => `Proyecto · ${project}`,
+    title: {
+      review: (n: number): string =>
+        n === 1 ? 'Así será tu pieza antes de crearla' : `Así serán las ${n} variaciones antes de crearlas`,
+      creating: (n: number): string => (n === 1 ? 'Creando tu pieza' : `Creando las ${n} variaciones`),
+      ready: (n: number): string => (n === 1 ? 'Tu pieza está lista' : `${n} variaciones listas`),
+      scheduled: (when: string) => `Programado para el ${when}`,
+      published: (platforms: string) => `Publicado en ${platforms}`,
+      rejected: 'Descartaste esta propuesta',
+      failed: 'No se completó',
+    },
+    sub: {
+      review: 'Ficha: cada pieza con su texto exacto, lo que cambia y de dónde sale',
+      creating: 'Puedes seguir en el chat. Esta vista se actualiza sola.',
+      ready: 'Prográmalas o publícalas desde la tarjeta del chat.',
+      delivered: (platforms: string) => `${platforms} · confirmado al releer`,
+    },
+    base: 'Base',
+    variation: (i: number) => `Variación ${i}`,
+    hook: 'Gancho',
+    references: 'Referencias',
+    logo: 'Logo',
+    emptyTitle: 'Todavía no hay una ficha en este proyecto',
+    emptyBody: 'Pídele a Jaina un creativo en el chat. Aquí verás cada pieza antes de crearla.',
   },
 };
 
@@ -243,6 +271,8 @@ const EN: Copy = {
     }`,
   sketchTag: 'Sketch',
   provisionalPhoto: 'Stand-in photo',
+  skippedVideos: (n: number) =>
+    n === 1 ? '1 video has no sketch: you see it once created' : `${n} videos have no sketch: you see them once created`,
   failure: {
     approval_interrupted: 'The approval was cut off. Check Canvas and your calendar before going on.',
     run_interrupted: 'Creating stopped before it started. Check the Canvas.',
@@ -296,6 +326,32 @@ const EN: Copy = {
   fold: {
     tab: 'Tab',
     fresh: 'new project',
+  },
+  pane: {
+    eyebrow: (project: string) => `Project · ${project}`,
+    title: {
+      review: (n: number): string =>
+        n === 1 ? 'Your piece, before it is created' : `Your ${n} variations, before they are created`,
+      creating: (n: number): string => (n === 1 ? 'Creating your piece' : `Creating the ${n} variations`),
+      ready: (n: number): string => (n === 1 ? 'Your piece is ready' : `${n} variations ready`),
+      scheduled: (when: string) => `Scheduled for ${when}`,
+      published: (platforms: string) => `Published on ${platforms}`,
+      rejected: 'You discarded this proposal',
+      failed: 'Did not finish',
+    },
+    sub: {
+      review: 'Each piece with its exact text, what changes and where it comes from',
+      creating: 'You can keep chatting. This view updates on its own.',
+      ready: 'Schedule or publish them from the card in the chat.',
+      delivered: (platforms: string) => `${platforms} · confirmed on re-read`,
+    },
+    base: 'Base',
+    variation: (i: number) => `Variation ${i}`,
+    hook: 'Hook',
+    references: 'References',
+    logo: 'Logo',
+    emptyTitle: 'No piece in this project yet',
+    emptyBody: 'Ask Jaina for a creative in the chat. Each piece shows here before it is created.',
   },
 };
 

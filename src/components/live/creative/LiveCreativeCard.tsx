@@ -42,6 +42,7 @@ import {
   liveProjectFailureOf,
   liveProjectKeys,
   liveProjectsApi,
+  rereadProjectProposals,
   useDecideLiveProject,
   useLiveProjectProposal,
 } from '@/lib/live/projects';
@@ -405,7 +406,17 @@ export function CreativeCardView({
           data-testid="creative-card-sketches"
         >
           <Eye aria-hidden="true" />
-          <span>{copy.sketches(sketches.provisional)}</span>
+          <span>
+            {sketches.drawn ? copy.sketches(sketches.provisional) : null}
+            {sketches.skippedVideos ? (
+              <span
+                className={cn('text-[var(--live-chrome-ink-muted)]', sketches.drawn && 'mt-[2px] block')}
+                data-testid="creative-card-skipped-videos"
+              >
+                {copy.skippedVideos(sketches.skippedVideos)}
+              </span>
+            ) : null}
+          </span>
         </div>
       ) : null}
 
@@ -563,7 +574,9 @@ export function LiveCreativeCard({
       const reread = await liveProjectsApi.proposal(brandId, canvasId, {
         sessionId: result.sessionId,
       });
-      queryClient.setQueryData(liveProjectKeys.proposal(brandId, canvasId, sessionId), reread);
+      const key = liveProjectKeys.proposal(brandId, canvasId, sessionId);
+      queryClient.setQueryData(key, reread);
+      void rereadProjectProposals(queryClient, brandId, canvasId, key);
       if (reread.proposal?.status === 'delivered') setConfirmedAt(new Date().toISOString());
     } catch (error) {
       setRefusal({ reason: liveProjectFailureOf(error).error });
@@ -580,7 +593,9 @@ export function LiveCreativeCard({
         sessionId: session,
         reprice: true,
       });
-      queryClient.setQueryData(liveProjectKeys.proposal(brandId, canvasId, sessionId), fresh);
+      const key = liveProjectKeys.proposal(brandId, canvasId, sessionId);
+      queryClient.setQueryData(key, fresh);
+      void rereadProjectProposals(queryClient, brandId, canvasId, key);
     } catch (error) {
       setRefusal({ reason: liveProjectFailureOf(error).error });
     } finally {
