@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, screen, render } from '@testing-library/react';
+
+
+
+
 import {
   intentAccountName,
   PublishIntentSummary,
@@ -11,6 +15,8 @@ import {
   SyntaxError;
 
 afterEach(cleanup);
+
+
 
 const intent = (overrides: Partial<PublishIntentSummaryData> = {}): PublishIntentSummaryData => ({
   platform: 'instagram',
@@ -47,6 +53,32 @@ describe('intentAccountName — the account is never a UUID', () => {
 });
 
 describe('PublishIntentSummary — one target row', () => {
+  it('shows the approved song, mix levels and explicit unavailable-track fallback', () => {
+    render(
+      <PublishIntentSummary
+        intent={intent({
+          audio: {
+            provider: 'instagram',
+            audioId: '123',
+            accountId: 'acct-1',
+            title: 'Chosen track',
+            artist: 'Artist',
+            coverUrl: null,
+            durationMs: null,
+            previewUrl: null,
+            songVolume: 30,
+            videoVolume: 100,
+            unavailablePolicy: 'publish_without',
+          },
+        })}
+      />,
+    );
+    expect(screen.getByText('Chosen track — Artist')).toBeTruthy();
+    expect(screen.getByText('Song 30 · Original video 100')).toBeTruthy();
+    expect(
+      screen.getByText('May publish without music if this track becomes unavailable.'),
+    ).toBeTruthy();
+  });
   it('shows the platform, the account handle and the caption start in the contract slots', () => {
     const { container } = render(<PublishIntentSummary intent={intent()} />);
     const row = container.querySelector('[data-publish-target="instagram"]');

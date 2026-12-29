@@ -31,6 +31,11 @@ function PostedActions({
   const platformLabel = postPlatformLabel(post.platform);
   return (
     <>
+      {post.sourceVideoPreview ? (
+        <p className="text-xs text-muted-foreground">
+          Source video preview. Listen to the published post on {platformLabel}.
+        </p>
+      ) : null}
       {post.permalink ? (
         <a
           href={post.permalink}
@@ -38,7 +43,7 @@ function PostedActions({
           rel="noreferrer"
           className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'self-start')}
         >
-          Open post
+          {post.sourceVideoPreview ? `Open on ${platformLabel}` : 'Open post'}
           <ExternalLink data-icon="inline-end" />
         </a>
       ) : null}

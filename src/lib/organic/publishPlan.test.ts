@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { checkPublishability, resolvePublishPlan } from '@continuum/contracts';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
-import { publishPlanDraftFromCalendarDraft } from './publishPlan';
+import { publishPlanDraftFromCalendarDraft, publishPlanSource } from './publishPlan';
 
 const base: OrganicCalendarDraft = {
   id: 'fe-1',
@@ -40,6 +40,44 @@ const plan = (draft: OrganicCalendarDraft) =>
   });
 
 describe('publishPlanDraftFromCalendarDraft', () => {
+  it('previews removal of the entire options map instead of keeping stored music', () => {
+    const original = { ...base, publishOptions: { instagram: { firstComment: 'Remove me' } } };
+    const row = {
+      id: 'be-1',
+      content_json: { publishOptions: original.publishOptions },
+      slot_data: null,
+    };
+    const source = publishPlanSource(row, original);
+    expect(
+      publishPlanDraftFromCalendarDraft({ ...original, planSource: source, publishOptions: {} })
+        .savedPublishOptions,
+    ).toEqual({});
+    expect(
+      publishPlanDraftFromCalendarDraft({
+        ...original,
+        planSource: source,
+        publishOptions: undefined,
+      }).savedPublishOptions,
+    ).toEqual({});
+  });
+
+  it('keeps malformed saved audio blocking after hydration leaves it out of display options', () => {
+    const shown = { ...base, format: 'Reel', publishOptions: undefined };
+    const row = {
+      id: 'be-1',
+      content_json: {
+        content: { format: 'Reel' },
+        publishOptions: { instagram: { audio: { audioId: 'broken' } } },
+      },
+      slot_data: null,
+    };
+    const result = plan({ ...shown, planSource: publishPlanSource(row, shown) });
+    expect(result.audioIssue).toBe('invalid_audio');
+    expect(
+      checkPublishability(result).blockers.some((issue) => issue.reason === 'invalid_audio'),
+    ).toBe(true);
+  });
+
   it('keys the plan by the backend row id', () => {
     expect(publishPlanDraftFromCalendarDraft(base).id).toBe('be-1');
     expect(publishPlanDraftFromCalendarDraft({ ...base, backendDraftId: undefined }).id).toBe(

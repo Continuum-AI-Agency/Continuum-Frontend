@@ -6,6 +6,7 @@
 // server's answer is written into the card at once (a second tick before the refetch must build
 // on it) and the calendar is refetched. It never approves: that is the workspace's.
 
+import { clearDraftAudio } from '@/lib/organic/music';
 import {
   type DraftFanOutAccounts,
   type DraftFanOutResponse,
@@ -75,6 +76,8 @@ export function withServerMembers(
             status: 'draft',
             platforms: [member.platform],
             targetAccountId: member.platformAccountId ?? undefined,
+            publishOptions: clearDraftAudio(card.publishOptions),
+            musicNeedsAttention: undefined,
             groupId: answer.groupId,
             groupMembers: undefined,
             // The new row's token is not in the answer; a null token is the route's "no check".

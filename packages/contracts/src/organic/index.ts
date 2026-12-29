@@ -15,6 +15,7 @@ export * from './headless-batch';
 export * from './insights';
 export * from './metricCatalog';
 export * from './metrics';
+export * from './music';
 export * from './one-shot';
 export * from './persistedFrames';
 export * from './planner-composition';

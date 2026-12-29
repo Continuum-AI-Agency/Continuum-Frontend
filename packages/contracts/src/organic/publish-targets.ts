@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import { type HashtagTiers, platformCaptionLength } from '../media/instagram-caption';
+import { organicAudioSelectionSchema } from './music';
 import {
   captionTooLongMessage,
   PUBLISH_PLATFORM_LABELS,
@@ -158,6 +159,7 @@ export const draftGroupMemberSchema = z.object({
   account: publishAccountCandidateSchema.nullable(),
   /** `content_json.copy.caption`, verbatim — what this member's frame edits. */
   caption: z.string().nullable(),
+  audio: organicAudioSelectionSchema.nullable().optional(),
   scheduledDate: z.string().nullable(),
   updatedAt: z.string().nullable(),
   platformPostId: z.string().nullable(),
@@ -198,6 +200,19 @@ export type DraftGroupActionResult = z.infer<typeof draftGroupActionResultSchema
  * POST /api/organic/calendar/drafts/:id/group/approve — `:id` is any member. All or nothing:
  * every member is gated first; one blocked member approves none (HTTP 422, `status: 'blocked'`).
  */
+export const draftApproveRequestSchema = z
+  .object({
+    expectedUpdatedAt: z.string().datetime({ offset: true }).optional(),
+  })
+  .strict();
+export const draftGroupApproveRequestSchema = z
+  .object({
+    expectedUpdatedAtById: z
+      .record(z.string().min(1), z.string().datetime({ offset: true }))
+      .optional(),
+  })
+  .strict();
+
 export const draftGroupApproveResponseSchema = z.object({
   groupId: z.string().nullable(),
   status: z.enum(['approved', 'blocked']),

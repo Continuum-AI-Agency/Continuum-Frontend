@@ -150,6 +150,16 @@ export const plannerDraftFieldPatchSchema = z
   });
 export type PlannerDraftFieldPatch = z.infer<typeof plannerDraftFieldPatchSchema>;
 
+export const plannerDraftFieldEditResponseSchema = z
+  .object({
+    id: z.string().optional(),
+    updated_at: z.string().nullable().optional(),
+    status: z.string().optional(),
+    publishOptions: publishOptionsByPlatformSchema.optional(),
+  })
+  .passthrough();
+export type PlannerDraftFieldEditResponse = z.infer<typeof plannerDraftFieldEditResponseSchema>;
+
 /** A `timeOfDay` without a `dayId` cannot be composed into an instant. */
 export function plannerFieldPatchTouchesSchedule(patch: PlannerDraftFieldPatch): boolean {
   return patch.dayId !== undefined || patch.timeOfDay !== undefined;

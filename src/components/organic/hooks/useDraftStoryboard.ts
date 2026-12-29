@@ -30,7 +30,9 @@ function matchesDraft(draft: OrganicCalendarDraft, draftId: string): boolean {
   return (
     draft.id === draftId ||
     draft.backendDraftId === draftId ||
-    (draft.groupMembers ?? []).some((member) => member.backendDraftId === draftId)
+    (draft.groupMembers ?? []).some(
+      (member) => member.backendDraftId === draftId || member.draft?.id === draftId,
+    )
   );
 }
 

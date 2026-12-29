@@ -7,6 +7,7 @@ import {
   publishPlanDraftFromRow,
   resolvePublishPlan,
 } from '@continuum/contracts';
+import { selectDraftById } from '@/components/organic/hooks/useDraftStoryboard';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 import {
   buildPersistedDraftPayload,
@@ -88,6 +89,63 @@ const planCaption = (draft: OrganicCalendarDraft, platform: 'instagram' | 'tikto
   }).caption.text;
 
 describe('a group: each frame is its own row', () => {
+  it('reopens a hidden placement after a refetch changes the group representative', () => {
+    const instagram = row('be-ig', 'instagram', 'independent-ig', 'Instagram caption', {
+      content_json: {
+        copy: { caption: 'Instagram caption' },
+        content: { format: 'Reel' },
+        publishingAssets: [
+          {
+            ...IMAGE,
+            kind: 'video',
+            storagePath: 'b/reel.mp4',
+            storageUrl: 'https://cdn.example/reel.mp4',
+          },
+        ],
+        publishOptions: {
+          instagram: {
+            audio: {
+              provider: 'instagram',
+              audioId: '101',
+              accountId: 'acct-instagram',
+              title: 'Instagram song',
+              artist: null,
+              coverUrl: null,
+              previewUrl: null,
+              durationMs: null,
+              songVolume: 43,
+              videoVolume: 100,
+              unavailablePolicy: 'block',
+            },
+          },
+        },
+      },
+    });
+    const tiktok = row('be-tt', 'tiktok', 'independent-tt', 'TikTok caption');
+    const before = cardOf([instagram, tiktok]);
+    const after = cardOf([tiktok, instagram]);
+    expect(before.backendDraftId).toBe('be-ig');
+    expect(after.backendDraftId).toBe('be-tt');
+    const days = [{ ...DAY, slots: [after] }];
+
+    for (const requestedId of [before.id, 'be-ig']) {
+      const reopened = selectDraftById(days, [], requestedId);
+      expect(reopened).toBe(after);
+      expect(reopened?.platforms).toEqual(['instagram', 'tiktok']);
+      if (!reopened) throw new Error('The requested group placement was lost.');
+      const frame = resolveFrameDraft(reopened, 'instagram');
+      expect(frame.backendDraftId).toBe('be-ig');
+      expect(frame.targetAccountId).toBe('acct-instagram');
+      expect(frame.captionPreview).toBe('Instagram caption');
+      expect(frame.publishOptions?.instagram?.audio).toMatchObject({
+        audioId: '101',
+        songVolume: 43,
+        videoVolume: 100,
+      });
+      expect(resolveFrameDraft(reopened, 'tiktok')).toBe(after);
+    }
+  });
+
   it('(a) the TikTok frame previews the TikTok row, the caption the TikTok row publishes', () => {
     const card = cardOf([ttRow(), igRow()]);
     expect(card.platforms).toEqual(['instagram', 'tiktok']);

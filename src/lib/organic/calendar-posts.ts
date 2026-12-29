@@ -40,6 +40,7 @@ export const calendarPostedContentSchema = z.object({
   mediaUrl: z.string().nullable().optional(),
   thumbnailUrl: z.string().nullable().optional(),
   mediaKind: z.enum(['image', 'video']).optional(),
+  sourceVideoPreview: z.boolean().optional(),
 }) satisfies z.ZodType<OrganicCalendarPostedContent>;
 
 export const calendarPostsResponseSchema = z.object({

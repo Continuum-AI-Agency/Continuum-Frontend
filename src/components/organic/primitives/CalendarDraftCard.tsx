@@ -1,5 +1,6 @@
 'use client';
 
+import { DraftMusicSummary } from '../publish-options/MusicSummary';
 import {
   Check,
   CircleDashed,
@@ -527,6 +528,8 @@ export function CalendarDraftCard({
                       draft={draft}
                       className="mt-1 text-2xs text-muted-foreground @max-[14rem]/draft-card:mt-0.5"
                     />
+
+                    <DraftMusicSummary draft={draft} compact className="mt-1" />
 
                     {/* The compact card hides the error panel, but not the one action a failed
                         card exists to offer. A refused publish has none: regenerating cannot fix it. */}
