@@ -880,7 +880,7 @@ export function LibraryViewer({
     [brandId, importDesign, onSelectDestination, router, translateUi],
   );
   const { uploads, uploadFiles, pauseUpload, resumeUpload, retryUpload, cancelUpload, moveUpload } =
-    useMediaUpload(brandId, { onUploaded });
+    useMediaUpload(brandId, { onUploaded, largeMedia: true });
 
   const onSelectSavedView = useCallback(
     (savedView: LibrarySavedView) => {

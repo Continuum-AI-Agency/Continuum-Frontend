@@ -458,6 +458,24 @@ describe('uploadMediaAsset', () => {
     expect(calls).not.toContain('uploadToSignedUrl');
   });
 
+  it('takes a video up to 5 GB only where the caller asks for large media', () => {
+    const film = {
+      name: 'film.mov',
+      size: 5 * 1024 ** 3,
+      type: 'video/quicktime',
+    };
+    expect(uploadSizeRefusal(film, true)).toBeNull();
+    expect(uploadSizeRefusal(film)).toBe(
+      'film.mov is 5120 MB — uploads are capped at 500 MB right now.',
+    );
+    expect(uploadSizeRefusal({ ...film, size: 6 * 1024 ** 3 }, true)).toBe(
+      'film.mov is 6144 MB — uploads are capped at 5120 MB right now.',
+    );
+    expect(uploadSizeRefusal({ name: 'huge.png', size: film.size }, true)).toBe(
+      'huge.png is 5120 MB — uploads are capped at 500 MB right now.',
+    );
+  });
+
   it('refuses only above the cap', () => {
     expect(
       uploadSizeRefusal({ name: 'a.mp4', size: LIBRARY_EFFECTIVE_UPLOAD_CAP_BYTES }),

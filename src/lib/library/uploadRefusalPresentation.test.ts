@@ -25,6 +25,13 @@ describe('localized upload admission presentation', () => {
       'English recording.mp4 tem 500,5 MB',
     );
   });
+  it('names the 5 GB ceiling where large media is taken', () => {
+    const film = { name: 'film.mp4', size: 6 * 1024 ** 3, largeMedia: true };
+    expect(uploadRefusalPresentation(film, translate('es'), 'es')).toContain('5120 MB');
+    expect(uploadRefusalPresentation({ ...film, size: 1024 ** 3 }, translate('es'), 'es')).toBe(
+      null,
+    );
+  });
   it('presents font and presentation ceilings without parsing English prose', () => {
     expect(
       uploadRefusalPresentation({ name: 'Brand.ttf', size: 1 }, translate('es'), 'es'),

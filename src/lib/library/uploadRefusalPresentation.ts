@@ -3,30 +3,28 @@ import {
   isLibraryFontFile,
   LIBRARY_PRESENTATION_MAX_BYTES,
   LIBRARY_PROJECT_FILE_MAX_BYTES,
-  LIBRARY_UPLOAD_MAX_BYTES,
 } from '@continuum/contracts';
 import type { useTranslations } from 'next-intl';
 import type { UiLocale } from '@/i18n/config';
-import { uploadSizeRefusal } from './uploadMediaAsset';
+import { uploadCapBytes, uploadSizeRefusal } from './uploadMediaAsset';
 /** Canonical admission rules decide; only their display changes with the locale. */
 export function uploadRefusalPresentation(
-  file: { name: string; size: number; type?: string },
+  file: { name: string; size: number; type?: string; largeMedia?: boolean },
   translate: ReturnType<typeof useTranslations<'library'>>,
   locale: UiLocale,
 ): string | null {
-  if (!uploadSizeRefusal(file)) return null;
+  if (!uploadSizeRefusal(file, file.largeMedia)) return null;
   if (isLibraryFontFile({ fileName: file.name, mimeType: file.type }))
     return translate('uploadFontRefusal', { file: file.name });
-  const family = classifyLibraryFileOrGeneric({ fileName: file.name, mimeType: file.type }).family;
-  const kind =
-    file.size > LIBRARY_UPLOAD_MAX_BYTES
-      ? 'storage'
-      : family === 'presentation'
-        ? 'presentation'
-        : 'project';
+  const family = classifyLibraryFileOrGeneric({
+    fileName: file.name,
+    mimeType: file.type,
+  }).family;
+  const cap = uploadCapBytes(file, file.largeMedia);
+  const kind = file.size > cap ? 'storage' : family === 'presentation' ? 'presentation' : 'project';
   const max =
     (kind === 'storage'
-      ? LIBRARY_UPLOAD_MAX_BYTES
+      ? cap
       : kind === 'presentation'
         ? LIBRARY_PRESENTATION_MAX_BYTES
         : LIBRARY_PROJECT_FILE_MAX_BYTES) /
