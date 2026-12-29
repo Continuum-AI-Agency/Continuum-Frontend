@@ -14,6 +14,7 @@ import {
   classifyLibraryFileOrGeneric,
   completeMcpUploadIntentRequestSchema,
   completeMcpUploadIntentResponseSchema,
+  LIBRARY_LARGE_MEDIA_MAX_BYTES,
   LIBRARY_LONG_RECORDING_SEC,
   LIBRARY_UPLOAD_MAX_BYTES,
   type LibraryUploadTicket,
@@ -44,15 +45,32 @@ export const MEDIA_LIBRARY_BUCKET = 'media-library';
 const FALLBACK_MIME_TYPE = 'application/octet-stream';
 const MAX_BUFFERED_CHECKSUM_BYTES = 64 * 1024 * 1024;
 
-// The Supabase project-GLOBAL storage upload limit, from the contracts registry (measured
-// there). Storage's own 413 is mapped to the same sentence below regardless.
+// The viewer bucket's limit, from the contracts registry. Storage's own 413 is mapped to the
+// same sentence below regardless.
 export const LIBRARY_EFFECTIVE_UPLOAD_CAP_BYTES = LIBRARY_UPLOAD_MAX_BYTES;
 
 const BYTES_PER_MB = 1024 * 1024;
 
-export function uploadTooLargeMessage(file: { name: string; size: number }): string {
+type SizedFile = { name: string; size: number; type?: string };
+
+/**
+ * A video or recording may be up to 5 GB where the caller asks for large media. Only the
+ * Library page does: a larger file is kept outside the viewer bucket, and canvas, posts and
+ * chat both address that bucket and read files whole.
+ */
+export function uploadCapBytes(file: SizedFile, largeMedia = false): number {
+  const kind = classifyLibraryFileOrGeneric({
+    fileName: file.name,
+    mimeType: file.type,
+  }).originalKind;
+  return largeMedia && (kind === 'video' || kind === 'audio')
+    ? LIBRARY_LARGE_MEDIA_MAX_BYTES
+    : LIBRARY_EFFECTIVE_UPLOAD_CAP_BYTES;
+}
+
+export function uploadTooLargeMessage(file: SizedFile, largeMedia = false): string {
   const sizeMb = (file.size / BYTES_PER_MB).toFixed(1).replace(/\.0$/, '');
-  const capMb = LIBRARY_EFFECTIVE_UPLOAD_CAP_BYTES / BYTES_PER_MB;
+  const capMb = uploadCapBytes(file, largeMedia) / BYTES_PER_MB;
   return `${file.name} is ${sizeMb} MB — uploads are capped at ${capMb} MB right now.`;
 }
 
@@ -60,12 +78,14 @@ export function uploadTooLargeMessage(file: { name: string; size: number }): str
  * The refusal to show before any network call, or null: the Storage cap, the forge's
  * project-file cap, or a font (which belongs in the brand font store).
  */
-export function uploadSizeRefusal(file: {
-  name: string;
-  size: number;
-  type?: string;
-}): string | null {
-  return libraryUploadRefusal({ fileName: file.name, mimeType: file.type, sizeBytes: file.size });
+export function uploadSizeRefusal(file: SizedFile, largeMedia = false): string | null {
+  const refusal = libraryUploadRefusal({
+    fileName: file.name,
+    mimeType: file.type,
+    sizeBytes: file.size,
+  });
+  if (refusal || file.size <= uploadCapBytes(file, largeMedia)) return refusal;
+  return uploadTooLargeMessage(file, largeMedia);
 }
 
 // Storage says "The object exceeded the maximum allowed size" on a signed PUT
@@ -187,6 +207,8 @@ export type UploadResumeState = {
 export type UploadMediaAssetParams = {
   file: File;
   brandId: string;
+  /** Take a video or recording over 500 MB; see uploadCapBytes. */
+  largeMedia?: boolean;
   templateVariantOf?: string;
   nativeVariant?: NativeTemplateUploadVariant;
   signal?: AbortSignal;
@@ -316,7 +338,7 @@ export async function uploadMediaAsset(
   const supabase = (deps.createClient ?? createSupabaseBrowserClient)();
   const { file, brandId } = params;
   const mimeType = resolveMimeType(file);
-  const refusal = uploadSizeRefusal(file);
+  const refusal = uploadSizeRefusal(file, params.largeMedia);
   if (refusal) throw new Error(refusal);
 
   const resumeStore = deps.resumeStore === undefined ? defaultResumeStore() : deps.resumeStore;
@@ -351,7 +373,10 @@ export async function uploadMediaAsset(
       params.onProgress?.({ uploadedBytes: file.size, totalBytes: file.size, percentage: 100 });
     }
   } catch (error) {
-    if (isStorageSizeRefusal(error)) throw new Error(uploadTooLargeMessage(file), { cause: error });
+    if (isStorageSizeRefusal(error))
+      throw new Error(uploadTooLargeMessage(file, params.largeMedia), {
+        cause: error,
+      });
     throw error;
   }
 

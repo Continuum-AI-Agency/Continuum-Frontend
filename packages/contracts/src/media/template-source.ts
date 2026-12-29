@@ -195,7 +195,7 @@ export function authoredShapeMaskGeometry(input: {
  *
  * | Ceiling | Value | Binding? |
  * |---|---|---|
- * | Supabase **project-global** upload limit (Settings → Storage) | 500 MB | no |
+ * | Supabase **project-global** upload limit (Settings → Storage) | 5 GB since 2026-12-29 | no |
  * | `storage.buckets.file_size_limit` for `media-source` | 5 GB | no |
  * | Template Forge's own package limit | 250 MB | at the same number as this constant |
  * | `library-upload`'s register-time refusal | this constant | **yes, once deployed** |
