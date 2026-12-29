@@ -19,6 +19,7 @@ import {
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { mintSessionBundleForEmail } from './support/auth';
 import { createBenchRecorder } from './support/benchRecorder';
+import { installedChrome } from './support/installedChrome';
 import { type LocalBackend, startLocalBackend } from './support/localBackend';
 import { loadProdSupabaseEnv, readBackendEnv } from './support/prodEnv';
 
@@ -654,7 +655,7 @@ async function decisionPath(
 // A first visit compiles the route in the bench's own dev server; that is not a hang.
 const NAV = { timeout: 180_000, waitUntil: 'domcontentloaded' as const };
 
-test.use({ channel: 'chrome', screenshot: 'only-on-failure' });
+test.use({ ...installedChrome(), screenshot: 'only-on-failure' });
 // One worker, one Backend, one envelope: a failed test must not restart the worker.
 test.describe.configure({ mode: 'serial' });
 

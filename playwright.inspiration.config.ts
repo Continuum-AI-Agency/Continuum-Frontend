@@ -1,6 +1,7 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { installedChrome } from './e2e/support/installedChrome';
 import { loadProdSupabaseEnv } from './e2e/support/prodEnv';
 
 // Dedicated harness for `inspiration:fe:e2e:bench` — the Inspiration Library end to end.
@@ -52,7 +53,7 @@ export default defineConfig({
     video: 'off',
     viewport: { width: 1440, height: 1000 },
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], ...installedChrome() } }],
   webServer: {
     command: 'bun run dev',
     env: {

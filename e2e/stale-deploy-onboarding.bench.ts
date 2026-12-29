@@ -8,7 +8,7 @@ import {
   revokeBenchSession,
 } from './support/auth';
 import { createBenchRecorder } from './support/benchRecorder';
-import { benchBrowserChannel, loadProdSupabaseEnv } from './support/prodEnv';
+import { benchBrowserLaunch, loadProdSupabaseEnv } from './support/prodEnv';
 
 // stale-deploy:e2e:bench — does a tab left open across a deploy get off onboarding step 3?
 //
@@ -194,7 +194,7 @@ async function main() {
   const { userId } = session;
   const before = await snapshot(userId);
   const seeded: string[] = [];
-  const browser = await chromium.launch({ headless: true, ...benchBrowserChannel() });
+  const browser = await chromium.launch({ headless: true, ...benchBrowserLaunch() });
   try {
     await recorder.step('control: a build without the fix loops on step 3', async () => {
       const brandId = await seedStep3Brand(userId, seeded);

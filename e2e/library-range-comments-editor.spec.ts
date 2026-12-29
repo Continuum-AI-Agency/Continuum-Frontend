@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { mintSessionForEmail, type PlaywrightStorageState } from './support/auth';
+import { installedChrome } from './support/installedChrome';
 
 // End-to-end bench for the browser-only half of Library v1.7 — the half no
 // server-side bench can reach:
@@ -33,7 +34,7 @@ import { mintSessionForEmail, type PlaywrightStorageState } from './support/auth
 //
 // Run: bun run library:e2e:bench   (from Continuum-Frontend; sources .env.local)
 
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
 
 const BRAND_ID = '00000000-0000-4000-8000-0000000000b2';

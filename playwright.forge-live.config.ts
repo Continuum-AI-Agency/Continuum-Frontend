@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { defineConfig, devices } from '@playwright/test';
+import { installedChrome } from './e2e/support/installedChrome';
 import { loadProdSupabaseEnv } from './e2e/support/prodEnv';
 
 // Harness for `forge:meta:live:bench` — the Forge Deliver step driven in a real Chrome against a
@@ -93,7 +94,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
     video: 'off',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], ...installedChrome() } }],
   ...(deployedApp
     ? {}
     : {

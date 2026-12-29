@@ -5,6 +5,7 @@ import path from 'node:path';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { mintSessionBundleForEmail } from './support/auth';
+import { installedChrome } from './support/installedChrome';
 import { type LocalBackend, startLocalBackend } from './support/localBackend';
 import { loadProdSupabaseEnv, readBackendEnv } from './support/prodEnv';
 
@@ -457,7 +458,7 @@ async function scrubAndUseFrame(page: Page, offsetMs: number): Promise<void> {
 // A first visit compiles the route in the bench's own dev server; that is not a hang.
 const NAV = { timeout: 180_000, waitUntil: 'domcontentloaded' as const };
 
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 
 let backend: LocalBackend | null = null;
 let localEdge: { stop: () => Promise<void> } | null = null;

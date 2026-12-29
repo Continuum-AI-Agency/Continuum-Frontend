@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { defineConfig, devices } from '@playwright/test';
+import { installedChrome } from './e2e/support/installedChrome';
 
 // Harness for the UI half of `billing:admin:e2e:bench` — the admin product grid and Contract
 // override through the real /admin page, the locally served admin edge functions and local
@@ -56,7 +57,7 @@ export default defineConfig({
   timeout: 360_000,
   expect: { timeout: 30_000 },
   use: { baseURL, trace: 'retain-on-failure', video: 'off' },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], ...installedChrome() } }],
   webServer: {
     command: 'bun run dev',
     env: {

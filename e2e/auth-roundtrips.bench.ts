@@ -20,6 +20,7 @@ import { resolve } from 'node:path';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { createBenchRecorder } from './support/benchRecorder';
+import { installedChromeLaunch } from './support/installedChrome';
 
 const upstream = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '').replace(
   /\/$/,
@@ -398,7 +399,7 @@ async function cleanup(): Promise<void> {
   );
 }
 
-const browser = await chromium.launch({ channel: 'chrome' });
+const browser = await chromium.launch(installedChromeLaunch());
 try {
   const deadline = Date.now() + 180_000;
   while (!(await fetch(`${origin}/login`).catch(() => null))?.ok) {

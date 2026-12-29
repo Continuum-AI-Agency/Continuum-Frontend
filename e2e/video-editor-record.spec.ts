@@ -9,6 +9,7 @@ import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { Recorder } from '../../Continuum-Backend/scripts/_bench/recorder';
 import { mintSessionBundleForEmail } from './support/auth';
+import { installedChromeLaunch } from './support/installedChrome';
 import { loadLocalSupabaseEnv, loadProdSupabaseEnv, readBackendEnv } from './support/prodEnv';
 import {
   FRONTEND_REVISION_STEP,
@@ -272,11 +273,13 @@ test(BENCH, async () => {
       JSON.stringify({ userId: session.userId, previousBrand }, null, 2),
     );
     for (const mode of ['screen', 'camera', 'mic'] as const) {
+      const chrome = installedChromeLaunch();
       browser = await chromium.launch({
-        channel: 'chrome',
+        channel: chrome.channel,
         headless: true,
         ignoreDefaultArgs: mode === 'screen' ? ['--mute-audio'] : [],
         args: [
+          ...chrome.args,
           ...(mode === 'screen'
             ? []
             : [

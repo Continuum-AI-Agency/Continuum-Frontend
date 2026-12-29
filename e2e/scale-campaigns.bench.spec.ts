@@ -1,6 +1,7 @@
 import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { mintSessionForEmail } from './support/auth';
+import { installedChrome } from './support/installedChrome';
 import { type LocalBackend, startLocalBackend } from './support/localBackend';
 import { loadProdSupabaseEnv } from './support/prodEnv';
 
@@ -33,7 +34,7 @@ import { loadProdSupabaseEnv } from './support/prodEnv';
 // Usage: cd Continuum-Frontend && bun run scale:campaigns:e2e:bench
 // ---------------------------------------------------------------------------
 
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 
 const { serviceRoleKey } = loadProdSupabaseEnv();
 

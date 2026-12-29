@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { installedChrome } from './e2e/support/installedChrome';
 
 // Browser-only rendering benches synthesize their page in Playwright and do not
 // need the authenticated Next.js application server.
@@ -15,7 +16,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chrome-render',
-      use: { ...devices['Desktop Chrome'], channel: 'chrome' },
+      use: { ...devices['Desktop Chrome'], ...installedChrome() },
     },
   ],
 });

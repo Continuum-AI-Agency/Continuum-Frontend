@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { EditorV2RenderBenchRun } from './support/editorV2RenderBenchEntry';
+import { installedChrome } from './support/installedChrome';
 
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 test.describe.configure({ timeout: 180_000 });
 
 function buildBrowserBundle(): string {
