@@ -18,6 +18,7 @@ import {
   FIX_MODULE_SPEND,
   fixApproval,
   fixBoardView,
+  fixBudget,
   fixCards,
   fixChange,
   fixClosed,
@@ -142,6 +143,33 @@ describe('the proposals', () => {
     render(<Cards.CallProposals cards={[fixNewModule('en')]} view={viewOf(en, { canApproveBoard: false })} actions={actions} />);
     expect(screen.queryByTestId('call-approve-all')).toBeNull();
     expect(screen.queryByTestId('call-card-approve')).toBeNull();
+  });
+
+  it('a daily budget says the account’s money, as its title does, never Meta’s minor units', () => {
+    const { actions } = spyActions();
+    render(<Cards.CallCardView card={fixBudget('es')} view={viewOf()} actions={actions} />);
+    const card = screen.getByTestId('call-card');
+    expect(card.textContent).toContain('$800 MXN');
+    expect(card.textContent).toContain('$1200 MXN');
+    expect(card.textContent).not.toContain('80000');
+    expect(card.textContent).not.toContain('120000');
+    cleanup();
+    render(<Cards.CallCardView card={fixBudget('en')} view={viewOf(en)} actions={actions} />);
+    expect(screen.getByTestId('call-card').textContent).toContain('$800 MXN');
+    expect(screen.getByTestId('call-card').textContent).toContain('$1,200 MXN');
+    cleanup();
+    // Meta did not say the currency: the amount as said, bare, and today's is not known.
+    const unknown = fixBudget('es');
+    const target = unknown.target as Extract<CallCard['target'], { kind: 'platform_change' }>;
+    render(
+      <Cards.CallCardView
+        card={{ ...unknown, target: { ...target, currency: null, after: '1200' } }}
+        view={viewOf()}
+        actions={actions}
+      />,
+    );
+    expect(screen.getByTestId('call-card').textContent).not.toContain('80000');
+    expect(screen.getByTestId('call-card').textContent).toContain('1200');
   });
 
   it('an empty call explains what will show up, in grey', () => {

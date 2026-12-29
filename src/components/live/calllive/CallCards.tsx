@@ -10,6 +10,7 @@
 import {
   type CallCard,
   type CallCardQuote,
+  callCardBudgetWords,
   callCardsForApproveAll,
   callClockOf,
 } from '@continuum/contracts';
@@ -247,13 +248,15 @@ function statusWord(copy: CallLiveCopy, value: string | number | null): string {
   return typeof value === 'string' ? (copy.statusWord[value] ?? value) : String(value);
 }
 
-/** The ad and the field: «Estado Activo → Pausado». */
+/** The ad and the field: «Estado Activo → Pausado», «Presupuesto diario $500 MXN → $5000 MXN». */
 function PlatformDiff({ card, copy }: { card: CallCard; copy: CallLiveCopy }) {
   if (card.target.kind !== 'platform_change') return null;
-  const { entityName, field, before, after } = card.target;
+  const { entityName, field } = card.target;
   const label = field === 'status' ? copy.status : copy.budget;
-  const show = (value: string | number | null) =>
-    field === 'status' ? statusWord(copy, value) : value === null ? '—' : String(value);
+  // A budget is in the platform's minor units: said in the account's money, as the title says it.
+  const money = callCardBudgetWords(card.target, copy.locale);
+  const before = money ? money.before : statusWord(copy, card.target.before);
+  const after = money ? money.after : statusWord(copy, card.target.after);
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-3 rounded-[var(--live-radius-md)] border border-[var(--live-line-soft)] bg-[var(--live-surface)] px-3 py-2.5">
@@ -267,9 +270,9 @@ function PlatformDiff({ card, copy }: { card: CallCard; copy: CallLiveCopy }) {
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--live-radius-md)] border border-[var(--live-line-soft)] bg-[var(--live-surface)] px-3 py-2.5 text-sm">
         <span className="w-28 text-[12px] text-[var(--live-ink-muted)]">{label}</span>
-        <span className="text-[var(--live-ink-muted)] line-through">{show(before)}</span>
+        <span className="text-[var(--live-ink-muted)] line-through">{before}</span>
         <ArrowRight className="size-3.5 text-[var(--live-ink-faint)]" aria-hidden="true" />
-        <span className="font-semibold text-[var(--live-ink)]">{show(after)}</span>
+        <span className="font-semibold text-[var(--live-ink)]">{after}</span>
       </div>
     </div>
   );
