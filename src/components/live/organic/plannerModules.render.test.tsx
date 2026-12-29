@@ -238,6 +238,17 @@ describe('Publicaciones que no salieron', () => {
     expect(within(row(DRAFT)).queryByText(/Reprogramada/)).toBeNull();
   });
 
+  it('a moment that already passed is refused and asks for another, never «Reprogramada»', async () => {
+    answer = () => {
+      throw new ApiError('refused', 409, undefined, { error: 'day_in_past' } as never);
+    };
+    drawFailed();
+    fireEvent.click(within(row(DRAFT)).getByText('Reprogramar'));
+    fireEvent.click(await screen.findByText(/^Reprogramar para el/));
+    expect(await screen.findByText('Ese día y hora ya pasaron; elige otro.')).toBeTruthy();
+    expect(within(row(DRAFT)).queryByText(/Reprogramada/)).toBeNull();
+  });
+
   it('outside the Live shell nothing writes: «Reprogramar» opens the planner', () => {
     drawFailed(false);
     const button = within(row(DRAFT)).getByText('Reprogramar').closest('a');

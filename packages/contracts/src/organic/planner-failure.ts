@@ -501,6 +501,9 @@ export const organicRescheduleFailedErrorSchema = z.object({
     'approval_chain_required',
     // Every step answered, but the row did not read back scheduled on the new day.
     'not_applied',
+    // The day and time asked have already passed in the brand's zone: nothing was moved, the
+    // person picks another (a past moment would publish on the poller's next tick).
+    'day_in_past',
   ]),
   step: z.enum(['unschedule', 'schedule', 'approve', 'reread']).optional(),
   message: z.string().optional(),
