@@ -34,7 +34,11 @@ import type { CalendarDateRange } from '@/lib/organic/store';
 import { useCalendarStore } from '@/lib/organic/store';
 import { cn } from '@/lib/utils';
 import { DisabledControl } from '../DisabledControl';
-import { describeAddPlaceholderBlock, describeClearBlock } from '../disabledReasons';
+import {
+  type DraftsLoadState,
+  describeAddPlaceholderBlock,
+  describeClearBlock,
+} from '../disabledReasons';
 import { AddPostMenu } from './AddPostMenu';
 import { StatusBadge } from './DraftCardBadges';
 import { DRAFT_READINESS_LEGEND_NOTE, draftStatusLegendEntries } from './draft-card-styles';
@@ -207,6 +211,8 @@ type CalendarToolbarProps = {
   onCreatePost: (options: CreatePostOptions) => void;
   onClear: () => void;
   draftsCount: number;
+  /** Whether `draftsCount` can be trusted: 0 means "none" only once the drafts are in. */
+  draftsLoad?: DraftsLoadState;
   slotProgress: { completed: number; total: number; failed: number } | null;
   gridProgress: { percent: number; message?: string; stage?: string };
   gridStatus: string;
@@ -238,6 +244,7 @@ export function CalendarToolbar(props: CalendarToolbarProps) {
     onCreatePost,
     onClear,
     draftsCount,
+    draftsLoad,
     slotProgress,
     gridProgress,
     gridStatus,
@@ -254,7 +261,7 @@ export function CalendarToolbar(props: CalendarToolbarProps) {
   const setShowPlanned = useCalendarStore((state) => state.setShowPlanned);
 
   const addHint = describeAddPlaceholderBlock({ isGenerating }, uiText);
-  const clearHint = describeClearBlock({ isGenerating, draftsCount }, uiText);
+  const clearHint = describeClearBlock({ isGenerating, draftsCount, draftsLoad }, uiText);
   // draftsCount already counts placeholder slots, so an empty calendar is the whole
   // condition for the planning note.
   const showPlanningNote = !isGenerating && draftsCount === 0;
@@ -411,7 +418,7 @@ export function CalendarToolbar(props: CalendarToolbarProps) {
                       }
                     />
                     <TooltipContent>
-                      {uiText('published_posts_loaded_into_this_planning_wee_b497a72')}
+                      {uiText('postedInView')}
                     </TooltipContent>
                   </Tooltip>
                 ) : null}

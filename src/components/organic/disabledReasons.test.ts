@@ -25,6 +25,13 @@ describe('describeClearBlock', () => {
     expect(hint?.reason).toContain('no posts in this view to hide');
   });
 
+  it('does not claim the view is empty before the posts are in', () => {
+    const reasonFor = (draftsLoad: 'loading' | 'failed') =>
+      describeClearBlock({ isGenerating: false, draftsCount: 0, draftsLoad })?.reason;
+    expect(reasonFor('loading')).toContain('still loading');
+    expect(reasonFor('failed')).toContain("couldn't be loaded");
+  });
+
   it('blocks hiding while generation is running', () => {
     const hint = describeClearBlock({ isGenerating: true, draftsCount: 5 });
     expect(hint?.reason).toContain('Generation is running');

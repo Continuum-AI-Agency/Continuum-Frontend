@@ -867,7 +867,7 @@
   "more_calendar_tools_c835f4e": "More calendar tools",
   "show_or_hide_planned_bulk_plan_content_on_the_2f11390": "Show or hide planned (bulk-plan) content on the calendar",
   "a_trend_is_a_topic_continuum_found_moving_in__c53de40": "A trend is a topic Continuum found moving in your market. Selecting one tags it onto the posts you generate next. Open Trends to see what we found for your brand, or generate a fresh set there.",
-  "published_posts_loaded_into_this_planning_wee_b497a72": "Published posts loaded into this planning week",
+  "postedInView": "Published posts on the dates shown",
   "open_trends_d927bff": "Open trends",
   "open_trends_what_is_moving_for_this_brand_rig_9f5d4ff": "Open trends: what is moving for this brand right now",
   "propose_a_content_plan_for_this_week_you_appr_3c52994": "Propose a content plan for this week. You approve it before anything is generated.",
@@ -1669,6 +1669,8 @@
   "disabledAddGenerating": "Generation is running. Adding placeholders is paused until it finishes.",
   "disabledHideGenerating": "Generation is running. Hiding posts is paused until it finishes.",
   "disabledNothingToHide": "There are no posts in this view to hide yet.",
+  "disabledHideLoading": "Your posts are still loading.",
+  "disabledHideLoadFailed": "Your posts couldn't be loaded, so there is nothing to hide.",
   "disabledRefreshConnect": "Connect and select a {platform} account to refresh analytics.",
   "disabledLiveMetrics": "live account and post metrics",
   "disabledRefreshing": "Analytics are already refreshing.",
@@ -2072,6 +2074,10 @@
   "newPlatformPost": "New {platform} post",
   "newPost": "New post",
   "contentIdea": "Content idea",
+  "hiddenPosts": {
+    "notice": "{count, plural, one {# post is hidden} other {# posts are hidden}} from this view. Nothing was deleted.",
+    "showAll": "Show all"
+  },
   "draftsLoad": {
     "failed": "Your drafts couldn't be loaded, so the calendar may be missing posts. Nothing was deleted.",
     "retry": "Retry",
@@ -2103,7 +2109,7 @@
   "could_not_start_enrichment_33fe365": "Could not start enrichment ({status, number}).",
   "could_not_prepare_the_canvas_composition_bba996b": "Could not prepare the Canvas composition.",
   "use_format_like_9_00_am_or_14_00_8838815": "Use format like 9:00 AM or 14:00",
-  "plannerScopeLabel": "{view, select, week {This week} month {This month} other {Visible range}}",
+  "plannerScopeLabel": "{view, select, week {Week in view} month {Month in view} other {Visible range}}",
   "this_hyperframe_has_no_playable_composition_y_0d34147": "This HyperFrame has no playable composition yet.",
   "shader_preview_is_still_rendering_17a0576": "Shader preview is still rendering.",
   "could_not_load_the_hyperframe_composition_6b011d1": "Could not load the HyperFrame composition.",

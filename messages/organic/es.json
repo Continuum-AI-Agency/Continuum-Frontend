@@ -867,7 +867,7 @@
   "more_calendar_tools_c835f4e": "Más herramientas del calendario",
   "show_or_hide_planned_bulk_plan_content_on_the_2f11390": "Mostrar u ocultar contenido planificado por lotes en el calendario",
   "a_trend_is_a_topic_continuum_found_moving_in__c53de40": "Una tendencia es un tema en auge en tu mercado identificado por Continuum. Al seleccionar una, se asocia a las próximas publicaciones que generes. Abre Tendencias para ver lo que encontramos para tu marca o generar una nueva selección.",
-  "published_posts_loaded_into_this_planning_wee_b497a72": "Publicaciones ya publicadas cargadas en esta semana de planificación",
+  "postedInView": "Publicaciones ya publicadas en las fechas que ves",
   "open_trends_d927bff": "Abrir tendencias",
   "open_trends_what_is_moving_for_this_brand_rig_9f5d4ff": "Abrir tendencias: lo que está en auge para esta marca ahora",
   "propose_a_content_plan_for_this_week_you_appr_3c52994": "Propón un plan de contenido para esta semana. Tú lo apruebas antes de generar nada.",
@@ -1669,6 +1669,8 @@
   "disabledAddGenerating": "La generación está en curso. Espera a que termine para agregar espacios reservados.",
   "disabledHideGenerating": "La generación está en curso. Espera a que termine para ocultar publicaciones.",
   "disabledNothingToHide": "Aún no hay publicaciones en esta vista para ocultar.",
+  "disabledHideLoading": "Tus publicaciones todavía se están cargando.",
+  "disabledHideLoadFailed": "No se pudieron cargar tus publicaciones, así que no hay nada que ocultar.",
   "disabledRefreshConnect": "Conecta y selecciona una cuenta de {platform} para actualizar los análisis.",
   "disabledLiveMetrics": "métricas actualizadas de la cuenta y las publicaciones",
   "disabledRefreshing": "Los análisis ya se están actualizando.",
@@ -2072,6 +2074,10 @@
   "newPlatformPost": "Nueva publicación para {platform}",
   "newPost": "Nueva publicación",
   "contentIdea": "Idea de contenido",
+  "hiddenPosts": {
+    "notice": "{count, plural, one {Hay # publicación oculta} other {Hay # publicaciones ocultas}} en esta vista. No se eliminó nada.",
+    "showAll": "Mostrar todo"
+  },
   "draftsLoad": {
     "failed": "No se pudieron cargar tus borradores, así que al calendario le pueden faltar publicaciones. No se eliminó nada.",
     "retry": "Reintentar",
@@ -2103,7 +2109,7 @@
   "could_not_start_enrichment_33fe365": "No se pudo iniciar el enriquecimiento ({status, number}).",
   "could_not_prepare_the_canvas_composition_bba996b": "No se pudo preparar la composición en Canvas.",
   "use_format_like_9_00_am_or_14_00_8838815": "Usa un formato como 9:00 AM o 14:00",
-  "plannerScopeLabel": "{view, select, week {Esta semana} month {Este mes} other {Rango visible}}",
+  "plannerScopeLabel": "{view, select, week {Semana visible} month {Mes visible} other {Rango visible}}",
   "this_hyperframe_has_no_playable_composition_y_0d34147": "Este HyperFrame aún no tiene una composición que se pueda reproducir.",
   "shader_preview_is_still_rendering_17a0576": "La vista previa del shader aún se está renderizando.",
   "could_not_load_the_hyperframe_composition_6b011d1": "No se pudo cargar la composición del HyperFrame.",

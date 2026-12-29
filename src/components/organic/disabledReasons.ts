@@ -42,12 +42,15 @@ export function describeAddPlaceholderBlock(
   return null;
 }
 
+export type DraftsLoadState = 'loading' | 'failed' | 'ready';
+
 // "Clear view" hides posts from the planner's views; it deletes nothing. The copy has to
 // say so, or a disabled tooltip re-introduces the fear the control itself just shed.
 export function describeClearBlock(
   input: {
     isGenerating: boolean;
     draftsCount: number;
+    draftsLoad?: DraftsLoadState;
   },
   translate?: DisabledReasonTranslator,
 ): DisabledHint | null {
@@ -56,6 +59,16 @@ export function describeClearBlock(
       reason:
         translate?.('disabledHideGenerating') ??
         'Generation is running. Hiding posts is paused until it finishes.',
+    };
+  }
+  if (input.draftsCount === 0 && input.draftsLoad === 'loading') {
+    return { reason: translate?.('disabledHideLoading') ?? 'Your posts are still loading.' };
+  }
+  if (input.draftsCount === 0 && input.draftsLoad === 'failed') {
+    return {
+      reason:
+        translate?.('disabledHideLoadFailed') ??
+        "Your posts couldn't be loaded, so there is nothing to hide.",
     };
   }
   if (input.draftsCount === 0) {
