@@ -71,8 +71,12 @@ import {
   User,
   WandSparkles,
 } from '@/components/icons';
+import { useArchetypeCopy, useArchetypeLocale } from '@/components/live/archetypes/copy';
+import { whenWords } from '@/components/live/archetypes/heldRead';
+import { notReadOf } from '@/components/live/archetypes/notRead';
 import { readContextOf } from '@/components/live/archetypes/readContext';
 import { askAboutModule } from '@/components/live/ask/selection';
+import { CallPill } from '@/components/live/calllive/CallCards';
 import { FunnelSalesOffer } from '@/components/live/funnel/FunnelToSale';
 import { useKnowledgeHighlight } from '@/components/live/knowledge/highlight';
 import { useRecipe, useRecipeQuestion } from '@/components/live/recipe/api';
@@ -99,6 +103,7 @@ import { LIVE_TYPE } from '../layout/typeScale';
 import { useLiveContext } from '../shell/LiveContext';
 import { useRemoveModule } from '../shell/useRemoveModule';
 import { ChangeThis } from './ChangeThis';
+import { frozenAsOf } from './frozenRead';
 import { LiveModuleBody } from './LiveModuleBody';
 import { lazyPart, preloadWhenIdle } from './lazyPart';
 import { AddedByAgent, ModuleHistory } from './ModuleHistory';
@@ -191,8 +196,16 @@ export function LiveOriginChip({
 
 function StatusBadge({ module }: { module: LiveModule }) {
   const t = useTranslations('dashboard');
+  const archetypeCopy = useArchetypeCopy();
   const status = module.envelope.status;
   if (status === 'ready') return null;
+  // A read that did not land says so as the calls' board does (owner 2026-12-29).
+  if (notReadOf(module.envelope))
+    return (
+      <CallPill testId="live-not-read-pill" tone="bad">
+        {archetypeCopy.notRead}
+      </CallPill>
+    );
   const variant = status === 'pending' ? 'teal' : status === 'missing' ? 'warning' : 'muted';
   return (
     <Badge
@@ -260,7 +273,26 @@ function StateBadge({ module }: { module: LiveModule }) {
   const morphedFrom = useMorphedFrom(module);
   if (module.envelope.status !== 'ready') return <StatusBadge module={module} />;
   if (morphedFrom) return <MorphedBadge from={morphedFrom} />;
-  return null;
+  return <FrozenBadge module={module} />;
+}
+
+/** A locked figure past its time keeps drawing, named as frozen with its date (owner 2026-12-29). */
+function FrozenBadge({ module }: { module: LiveModule }) {
+  const copy = useArchetypeCopy();
+  const locale = useArchetypeLocale();
+  const asOf = frozenAsOf(module, Date.now());
+  const when = asOf ? whenWords(asOf, locale) : null;
+  if (!when) return null;
+  return (
+    <Badge
+      variant="muted"
+      className="h-4 min-w-0 shrink truncate px-1.5 text-[10px]"
+      data-testid="live-module-frozen"
+      title={copy.frozen(when)}
+    >
+      {copy.frozen(when)}
+    </Badge>
+  );
 }
 
 /**

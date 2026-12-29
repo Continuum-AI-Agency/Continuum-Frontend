@@ -10,6 +10,7 @@ import {
   CORE_ROWS,
   listedAccounts,
   pickerPlatform,
+  twinGroups,
 } from './connectionBoard';
 
 const account = (
@@ -52,7 +53,11 @@ describe('buildConnectionBoard', () => {
     for (const r of rows.filter((r) => r.id !== 'crm')) {
       expect(r).toMatchObject({ status: 'off', problem: 'not_linked', fix: 'connect' });
     }
-    expect(row(rows, 'crm')).toMatchObject({ status: 'off', problem: 'crm_none', fix: 'crm_setup' });
+    expect(row(rows, 'crm')).toMatchObject({
+      status: 'off',
+      problem: 'crm_none',
+      fix: 'crm_setup',
+    });
   });
 
   it('splits Meta ad accounts from Facebook pages and merges TikTok advertisers into TikTok', () => {
@@ -131,7 +136,9 @@ describe('buildConnectionBoard', () => {
     expect(ga.lastSyncAt).toBe('2026-03-01T00:00:00.000Z');
     expect(ga.linkedAt).toBe('2026-02-01T00:00:00.000Z');
     expect(ga.accounts.map((a) => a.viaUserId)).toEqual([null, 'mate']);
-    expect(row(buildConnectionBoard({ summary, currentUserId: 'me' }), 'googleAnalytics').lastSyncAt).toBeNull();
+    expect(
+      row(buildConnectionBoard({ summary, currentUserId: 'me' }), 'googleAnalytics').lastSyncAt,
+    ).toBeNull();
   });
 
   it('judges the sales sources: loading, unreadable, paused, silent, receiving', () => {
@@ -203,5 +210,77 @@ describe('buildConnectionBoard', () => {
     expect(rows.map((r) => r.id)).toEqual([...CORE_ROWS, 'youtube']);
     expect(rows.some((r) => r.id === 'linkedin')).toBe(false);
     expect(boardCounts(rows)).toEqual({ connected: 1, attention: 0, off: 7 });
+  });
+});
+
+// One account linked twice (two people connected it): reads take the up-to-date link; the board
+// marks the other «No se usa» so someone removes or reconnects it (owner approved 2026-12-29).
+describe('an account connected twice', () => {
+  const summary = {
+    instagram: {
+      accounts: [
+        account('ig-old', 'instagram_account', {
+          externalAccountId: 'ig-1',
+          name: 'Shop',
+          ownerUserId: 'mate',
+        }),
+        account('ig-new', 'instagram_account', { externalAccountId: 'ig-1', name: 'Shop' }),
+        account('ig-solo', 'instagram_account', { externalAccountId: 'ig-2', name: 'Other' }),
+      ],
+    },
+  } as unknown as BrandIntegrationSummary;
+  const twins = [
+    {
+      integrationAccountId: 'ig-new',
+      platform: 'instagram',
+      externalAccountId: 'ig-1',
+      readFrom: true,
+      supersededBy: null,
+      readGrant: 'granted' as const,
+      needsReconnect: false,
+      renewedAt: '2026-12-21T10:00:00.000Z',
+    },
+    {
+      integrationAccountId: 'ig-old',
+      platform: 'instagram',
+      externalAccountId: 'ig-1',
+      readFrom: false,
+      supersededBy: 'ig-new',
+      readGrant: 'lacking' as const,
+      needsReconnect: false,
+      renewedAt: '2025-12-09T10:00:00.000Z',
+    },
+  ];
+
+  it('marks each link with whether reads take it, its read grant and when it was renewed', () => {
+    const ig = row(buildConnectionBoard({ summary, currentUserId: 'me', twins }), 'instagram');
+    const byId = new Map(ig.accounts.map((a) => [a.id, a]));
+    expect(byId.get('ig-new')?.twin).toEqual({
+      readFrom: true,
+      readGrant: 'granted',
+      needsReconnect: false,
+      renewedAt: '2026-12-21T10:00:00.000Z',
+    });
+    expect(byId.get('ig-old')?.twin?.readFrom).toBe(false);
+    expect(byId.get('ig-old')?.twin?.readGrant).toBe('lacking');
+    expect(byId.get('ig-solo')?.twin).toBeNull();
+    // A twin left unused is not a broken connection: the row stays connected.
+    expect(ig.status).toBe('connected');
+  });
+
+  it('groups the two links of one account, the one read first; a single account stays alone', () => {
+    const ig = row(buildConnectionBoard({ summary, currentUserId: 'me', twins }), 'instagram');
+    const groups = twinGroups(ig.accounts);
+    expect(groups.map((g) => g.kind)).toEqual(['twins', 'single']);
+    const pair = groups[0];
+    if (pair?.kind !== 'twins') throw new Error('no twin group');
+    expect(pair.name).toBe('Shop');
+    expect(pair.accounts.map((a) => a.id)).toEqual(['ig-new', 'ig-old']);
+  });
+
+  it('with no twins read, every account stays single and unmarked', () => {
+    const ig = row(buildConnectionBoard({ summary, currentUserId: 'me' }), 'instagram');
+    expect(ig.accounts.every((a) => a.twin === null)).toBe(true);
+    expect(twinGroups(ig.accounts).every((g) => g.kind === 'single')).toBe(true);
   });
 });

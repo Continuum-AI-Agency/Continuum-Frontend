@@ -34,6 +34,25 @@ type BoardCopy = {
   counts: (c: { connected: number; attention: number; off: number }) => string;
   manage: string;
   listLabel: string;
+  /** An account linked twice (mockup 04, approved 2026-12-29). */
+  twin: {
+    pill: string;
+    note: string;
+    owner: (name: string | null) => string;
+    renewed: (date: string) => string;
+    lastTime: (date: string) => string;
+    granted: string;
+    lacking: string;
+    expired: string;
+    readHere: string;
+    notUsed: string;
+    pillRead: string;
+    pillUnused: string;
+    remove: string;
+    reconnect: string;
+    removed: string;
+    removeFailed: string;
+  };
 };
 
 const LABEL_COMMON = {
@@ -111,6 +130,24 @@ const ES: BoardCopy = {
       .join(' · '),
   manage: 'Elegir cuentas',
   listLabel: 'Conexiones de la marca',
+  twin: {
+    pill: 'Conectada dos veces',
+    note: 'Esta cuenta está conectada dos veces. Leemos siempre la conexión al día.',
+    owner: (name) => (name ? `Conexión de ${name}` : 'Tu conexión'),
+    renewed: (date) => `renovada el ${date}`,
+    lastTime: (date) => `última vez el ${date}`,
+    granted: 'Tiene el permiso para leer alcance e interacciones.',
+    lacking: 'Le falta el permiso para leer alcance e interacciones.',
+    expired: 'Su sesión venció.',
+    readHere: 'De aquí se lee.',
+    notUsed: 'Ya no se usa para leer.',
+    pillRead: 'Se lee de aquí',
+    pillUnused: 'No se usa',
+    remove: 'Quitar esta conexión',
+    reconnect: 'Volver a conectar',
+    removed: 'Quitaste la conexión que no se usaba.',
+    removeFailed: 'No se pudo quitar la conexión. Prueba de nuevo.',
+  },
 };
 
 const EN: BoardCopy = {
@@ -173,6 +210,24 @@ const EN: BoardCopy = {
       .join(' · '),
   manage: 'Choose accounts',
   listLabel: 'Brand connections',
+  twin: {
+    pill: 'Connected twice',
+    note: 'This account is connected twice. We always read the up-to-date connection.',
+    owner: (name) => (name ? `${name}’s connection` : 'Your connection'),
+    renewed: (date) => `renewed on ${date}`,
+    lastTime: (date) => `last renewed on ${date}`,
+    granted: 'It has the permission to read reach and engagement.',
+    lacking: 'It lacks the permission to read reach and engagement.',
+    expired: 'Its login expired.',
+    readHere: 'Reads come from here.',
+    notUsed: 'It is no longer used for reading.',
+    pillRead: 'Read from here',
+    pillUnused: 'Not used',
+    remove: 'Remove this connection',
+    reconnect: 'Reconnect',
+    removed: 'You removed the unused connection.',
+    removeFailed: 'The connection could not be removed. Try again.',
+  },
 };
 
 export const boardCopy = (locale: BoardLocale): BoardCopy => (locale === 'en' ? EN : ES);

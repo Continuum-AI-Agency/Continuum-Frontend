@@ -185,7 +185,7 @@ describe('envelope fix', () => {
     ]);
   });
 
-  it('offers a retry on a failed read with no fix, and none when only a fix can help', () => {
+  it('offers «Volver a leer» on a failed read with no fix, and none when only a fix can help', () => {
     const carrier = recorded('home-opportunities');
     const failedRead = (reasonCode: 'read_failed' | 'not_deployed', locked = false) =>
       moduleOf({
@@ -199,12 +199,13 @@ describe('envelope fix', () => {
       });
     const calls: unknown[] = [];
     drawBody(failedRead('read_failed'), 'M', 'en', (_, action) => calls.push(action));
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(calls).toEqual([{ label: 'Retry', kind: 'op', value: 'refresh' }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Read again' }));
+    expect(calls).toEqual([{ label: 'Read again', kind: 'op', value: 'refresh' }]);
     cleanup();
 
+    // The calls' words for a read that did not land (owner 2026-12-29).
     drawBody(failedRead('read_failed'), 'M', 'es');
-    expect(screen.getByRole('button', { name: 'Reintentar' })).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Volver a leer' })).not.toBeNull();
     cleanup();
 
     const lockedModule = { ...failedRead('read_failed'), locked: true };
