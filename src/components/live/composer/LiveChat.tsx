@@ -50,6 +50,7 @@ import {
   useState,
 } from 'react';
 import { MentionifiedText } from '@/components/chat/mentionified-text';
+import { CreativeProposalCards, creativeProposalsOf } from '@/components/jaina/CreativeProposalCards';
 import { type ChatScope, isSameChatScope } from '@/components/chat/sessionScope';
 import { ArrowUpRight, RotateCcw, Send, Sparkles, X } from '@/components/icons';
 import { askApi } from '@/components/live/ask/api';
@@ -183,8 +184,12 @@ export type LiveChatProps = {
 const NOW_UNLOCKED = { canvasId: null, locked: false } as const;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-/** Organic frames that are a card someone reads or answers (the rest are job bookkeeping). */
-const CARD_FRAME = /^(?:ui\.|tool\.approval_required$|creative_approval$|agent\.delegated$)/;
+/**
+ * Organic frames that are a card someone reads or answers (the rest are job bookkeeping). A
+ * Canvas proposal is not one of them: every surface draws it (`CreativeProposalCards`).
+ */
+const CARD_FRAME =
+  /^(?!ui\.creative_proposal$)(?:ui\.|tool\.approval_required$|creative_approval$|agent\.delegated$)/;
 
 const newId = (): string =>
   typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -817,7 +822,25 @@ export function LiveChat({
 
   const organicCardsOf = (turn: ChatTurn, answer: TurnAnswer | null): ReactNode => {
     const frames = answer?.facts?.organic ?? [];
-    if (!renderOrganicCards || frames.length === 0) return null;
+    if (frames.length === 0) return null;
+    // A Canvas proposal is a small card on every surface; the studio opens it ("Abrir en Canvas").
+    const proposals = creativeProposalsOf(frames);
+    const cards = renderOrganicCards ? organicSlotOf(turn, answer, frames) : null;
+    if (proposals.length === 0) return cards;
+    return (
+      <>
+        <CreativeProposalCards proposals={proposals} />
+        {cards}
+      </>
+    );
+  };
+
+  const organicSlotOf = (
+    turn: ChatTurn,
+    answer: TurnAnswer | null,
+    frames: readonly OrganicFrame[],
+  ): ReactNode => {
+    if (!renderOrganicCards) return null;
     return renderOrganicCards({
       turnKey: turn.id,
       brandId,
@@ -940,6 +963,14 @@ export function LiveChat({
                 data-testid="live-chat-turn"
                 data-status={line.status}
               >
+                {line.author ? (
+                  <p
+                    className="-mb-1 ml-auto px-1 font-medium text-muted-foreground text-xs"
+                    data-testid="live-chat-asked-by"
+                  >
+                    {copy.askedBy(line.author.name)}
+                  </p>
+                ) : null}
                 <div className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-3 py-2 text-sm text-primary-foreground">
                   <MentionifiedText
                     text={line.text}

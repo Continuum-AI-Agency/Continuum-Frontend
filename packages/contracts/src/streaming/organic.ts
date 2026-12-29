@@ -1031,6 +1031,51 @@ const uiBulkRunSchema = z.object({
     .loose(),
 });
 
+/**
+ * The proposal statuses (organic/creative-workspace.ts `CreativeProposal.status`). Repeated here
+ * so the stream contract does not import the Canvas graph schemas; a test keeps the two equal.
+ */
+export const CREATIVE_PROPOSAL_FRAME_STATUSES = [
+  'proposed',
+  'applying',
+  'running',
+  'placed',
+  'delivered',
+  'rejected',
+  'failed',
+] as const;
+
+/**
+ * `ui.creative_proposal`: a Canvas proposal just filed by `proposeCreative` in the session's
+ * room. It names the proposal; the proposal itself (input, price, review, receipts) is read and
+ * decided through the workspace route (`CREATIVE_WORKSPACE_ROUTE`) with `{sessionId, roomId}`,
+ * as the Organic studio's card does. Nothing has run or been charged when it is emitted.
+ */
+export const creativeProposalFrameDataSchema = z
+  .object({
+    sessionId: z.string().trim().min(1).max(200),
+    roomId: z.string().uuid(),
+    proposalId: z.string().uuid(),
+    revision: z.number().int().positive(),
+    status: z.enum(CREATIVE_PROPOSAL_FRAME_STATUSES),
+    /** The proposal's own title: one line saying what will be made. */
+    title: z.string().max(200).optional(),
+    /** Planner slots the batch fills (new posts plus drafts it updates). */
+    slots: z.number().int().nonnegative().optional(),
+    /** The most the run may cost, in minor units of `currency`, when it is priced. */
+    worstCaseMinor: z.number().int().nonnegative().optional(),
+    currency: z.string().min(1).max(8).optional(),
+  })
+  .loose();
+export type CreativeProposalFrameData = z.infer<typeof creativeProposalFrameDataSchema>;
+
+export const ORGANIC_CREATIVE_PROPOSAL_FRAME = 'ui.creative_proposal' as const;
+
+const uiCreativeProposalSchema = z.object({
+  type: z.literal(ORGANIC_CREATIVE_PROPOSAL_FRAME),
+  data: creativeProposalFrameDataSchema,
+});
+
 const uiAeoSnapshotCardSchema = z.object({
   type: z.literal('ui.aeo_snapshot_card'),
   data: aeoSnapshotCardSchema,
@@ -1289,6 +1334,7 @@ export const organicStreamFrameSchema = z.discriminatedUnion('type', [
   uiPostEnqueuedSchema,
   uiPlanStatusSchema,
   z.object({ type: z.literal('ui.video_review'), data: videoEditorReviewSchema }),
+  uiCreativeProposalSchema,
   uiSkillProposalSchema,
   uiBulkRunSchema,
   uiAeoSnapshotCardSchema,

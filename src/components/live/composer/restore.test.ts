@@ -34,6 +34,21 @@ describe('turnsOfHistory', () => {
     expect(turns.some((turn) => 'agent' in turn)).toBe(false);
   });
 
+  it('says who asked a question a teammate asked in the shared thread', () => {
+    const asked = (text: string, metadata?: unknown) =>
+      ({ ...message('user', text), ...(metadata ? { metadata } : {}) }) as JainaTurnUIMessage;
+    const turns = turnsOfHistory({
+      messages: [
+        asked('¿Qué reels grabamos?', { author: { name: 'Ana' } }),
+        message('assistant', 'Dos reels.'),
+        asked('¿Quién más?', { author: { name: null } }),
+        asked('¿Y el gasto?'),
+      ],
+    });
+    expect(turns.map((turn) => turn.author)).toEqual([{ name: 'Ana' }, { name: null }, undefined]);
+    expect('author' in turns[2]!).toBe(false);
+  });
+
   it('is empty for a thread nobody wrote in', () => {
     expect(turnsOfHistory({ messages: [] })).toEqual([]);
   });

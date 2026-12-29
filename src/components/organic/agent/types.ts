@@ -247,6 +247,8 @@ export type ConversationMessage = {
   resumeRun?: ResumableRun;
   /** The agent's reply to an approval: it has no user turn of its own to retry or regenerate. */
   approvalReply?: boolean;
+  /** A question another person asked in this shared conversation: who, for the row's label. */
+  author?: { name: string | null };
 };
 
 /** A durable run the client can re-attach to: its id and the last seq this view folded. */
@@ -286,4 +288,7 @@ export type AgentChatInput = {
   locale?: string;
   // Asked from the Live chat: the canvas on screen, where the modules its reads back land.
   live?: { canvasId: string | null };
+  // The Canvas room open when the turn is sent, with the nodes selected in it: Jaina binds the
+  // thread to it before the organic side answers, so a creative ask lands in that room.
+  canvasRoom?: { roomId: string; selection: string[] };
 };

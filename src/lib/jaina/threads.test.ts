@@ -84,6 +84,24 @@ describe('threadToUiMessages', () => {
     expect(partial[1]?.parts).toContainEqual({ type: 'text', text: 'texto guardado' });
   });
 
+  it('keeps who asked a question a teammate asked; the reader’s own questions carry nothing', () => {
+    const messages = threadToUiMessages({
+      threadId: 'thread-1',
+      messages: [
+        row('1', 'organic', 'user', '¿Qué reels grabamos?', { author: { name: 'Ana' } }),
+        row('2', 'organic', 'assistant', 'Dos reels.'),
+        row('3', 'paid', 'user', '¿Y el gasto?'),
+        row('4', 'organic', 'user', 'approve', { metadata: { silent: true }, author: { name: null } }),
+      ],
+    });
+    expect(messages.map((message) => message.metadata)).toEqual([
+      { author: { name: 'Ana' } },
+      undefined,
+      undefined,
+      { silent: true, author: { name: null } },
+    ]);
+  });
+
   it('is empty for an empty thread', () => {
     expect(threadToUiMessages({ threadId: 'thread-1', messages: [] })).toEqual([]);
   });

@@ -58,6 +58,8 @@ export type ChatCopy = {
   planRequired: { label: string; subscribe: (plan: string) => string };
   about: string;
   recipeNote: string;
+  /** Above a question someone else asked in a shared thread; null when no name is shown. */
+  askedBy: (name: string | null) => string;
   /** A finished Jaina turn: its answer shaped the canvas; the full text stays in Jaina. Says how
    *  many modules it placed and how many it updated. */
   jainaReceipt: (placed: number, updated: number) => string;
@@ -192,6 +194,7 @@ const ES: ChatCopy = {
   planRequired: { label: 'Plan necesario', subscribe: (plan) => `Activar ${plan}` },
   about: 'Sobre',
   recipeNote: 'Cambio en Live',
+  askedBy: (name) => (name ? `${name} preguntó` : 'Alguien del equipo preguntó'),
   jainaReceipt: (placed, updated) => {
     const p = placed === 1 ? '1 módulo' : `${placed} módulos`;
     const u = updated === 1 ? '1 módulo' : `${updated} módulos`;
@@ -329,6 +332,7 @@ const EN: ChatCopy = {
   planRequired: { label: 'Plan needed', subscribe: (plan) => `Get ${plan}` },
   about: 'About',
   recipeNote: 'Live change',
+  askedBy: (name) => (name ? `${name} asked` : 'A teammate asked'),
   jainaReceipt: (placed, updated) => {
     const p = placed === 1 ? '1 module' : `${placed} modules`;
     const u = updated === 1 ? '1 module' : `${updated} modules`;

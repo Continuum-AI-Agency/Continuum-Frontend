@@ -90,6 +90,12 @@ type PromptInputProps = {
    */
   queuedTextMode?: 'insert' | 'replace';
   /**
+   * Text the host takes back: while the draft is exactly this text it empties; anything typed
+   * since stays. For a question put back after a refused turn and then sent by Retry.
+   */
+  withdrawText?: string | null;
+  onWithdrawTextConsumed?: () => void;
+  /**
    * When the user selects a multi-ref pack (e.g. KPIs › Packs › Grow followers),
    * expand it into concrete metric chips instead of inserting a single pack atom.
    * Return null/empty to fall through to normal single-chip insert.
@@ -110,7 +116,23 @@ type PromptInputProps = {
   onStop?: () => void;
   /** The brand's skills, for the `/` shortcut menu. Absent switches the menu off. */
   slashSkills?: readonly Skill[];
+  /** The longest turn the surface sends; see PromptInputLimit. */
+  limit?: PromptInputLimit;
 };
+
+/**
+ * The longest turn a surface sends. `measure` is how long the draft would be on the wire, with
+ * whatever the host adds to what was typed (a pasted text block, preferences). Over `max`, the
+ * draft stays in the box with `notice` under it and send is off: nothing leaves the browser.
+ */
+export type PromptInputLimit = {
+  max: number;
+  measure: (text: string, attachments: readonly Attachment[]) => number;
+  notice: (length: number, max: number) => string;
+};
+
+/** What a turn says when only pasted text was given: the paste rides with it as context. */
+export const PASTED_TEXT_ONLY_PROMPT = 'Use the pasted text as context.';
 
 type ActiveMention = {
   /** Character offset of `@` within the serialized plain text. */
@@ -480,6 +502,8 @@ export function PromptInput({
   queuedText,
   onQueuedTextConsumed,
   queuedTextMode = 'insert',
+  withdrawText,
+  onWithdrawTextConsumed,
   expandPackSuggestion,
   mentionAnalytics,
   mentionPlatforms,
@@ -492,6 +516,7 @@ export function PromptInput({
   inlinePastedText = false,
   onFocus,
   slashSkills,
+  limit,
 }: PromptInputProps) {
   const uiText = useTranslations('common');
   const ariaLabel = uiProvidedAriaLabel ?? uiText('m_49dd6b65ec');
@@ -541,14 +566,24 @@ export function PromptInput({
     syncFromEditor();
   });
 
+  const draftFiles = attachments?.files;
+  const draftLength = useMemo(
+    () => (limit ? limit.measure(plainValue.trim(), draftFiles ?? []) : 0),
+    [limit, plainValue, draftFiles],
+  );
+  const overLimit = limit !== undefined && draftLength > limit.max;
+  const limitNoticeId = React.useId();
+
   // Holding submit until every upload settles is what stops the old failure: a chip whose file was
   // never uploaded serialized to an attachment with no url, and the agent silently received none.
   const canSubmit = useMemo(
     () =>
+      !overLimit &&
       !(attachments?.isUploading ?? false) &&
       !(attachments?.hasErrors ?? false) &&
       (Boolean(plainValue.trim()) || (attachments?.files.length ?? 0) > 0 || references.length > 0),
     [
+      overLimit,
       attachments?.files.length,
       attachments?.hasErrors,
       attachments?.isUploading,
@@ -564,13 +599,15 @@ export function PromptInput({
       const serialized = syncFromEditor();
       const trimmedValue = serialized.text.trim();
       const submittedAttachments = attachments?.files ?? [];
+      // Read again from the editor: the draft stays put if it grew past the limit since the render.
+      if (limit && limit.measure(trimmedValue, submittedAttachments) > limit.max) return;
       const hasInlineText = submittedAttachments.some(
         (attachment) => attachment.kind === 'inline-text' && attachment.status === 'ready',
       );
       const submittedValue =
         trimmedValue ||
         (hasInlineText
-          ? 'Use the pasted text as context.'
+          ? PASTED_TEXT_ONLY_PROMPT
           : submittedAttachments.some((attachment) => attachment.status === 'ready')
             ? (attachmentOnlyPrompt ?? '')
             : '');
@@ -594,6 +631,7 @@ export function PromptInput({
       attachments,
       canSubmit,
       disabled,
+      limit,
       mentionSource,
       onSubmit,
       syncFromEditor,
@@ -751,6 +789,16 @@ export function PromptInput({
     syncFromEditor();
     onQueuedTextConsumed?.();
   }, [queuedText, queuedTextMode, onQueuedTextConsumed, syncFromEditor]);
+
+  useEffect(() => {
+    if (!withdrawText) return;
+    if (editorRef.current && syncFromEditor().text.trim() === withdrawText.trim()) {
+      editorRef.current.replaceChildren();
+      syncFromEditor();
+      setActiveMention(null);
+    }
+    onWithdrawTextConsumed?.();
+  }, [withdrawText, onWithdrawTextConsumed, syncFromEditor]);
 
   const selectMentionSuggestion = useCallback(
     (suggestion: AgentMentionSuggestion) => {
@@ -1027,6 +1075,8 @@ export function PromptInput({
             <div
               ref={editorRef}
               aria-label={ariaLabel}
+              aria-describedby={overLimit ? limitNoticeId : undefined}
+              aria-invalid={overLimit || undefined}
               aria-multiline="true"
               className={cn(
                 'relative col-start-1 row-start-1 min-w-0 max-h-[160px] overflow-y-auto whitespace-pre-wrap break-words',
@@ -1164,6 +1214,16 @@ export function PromptInput({
             </div>
           </InputGroupAddon>
         </InputGroup>
+        {overLimit && limit ? (
+          <p
+            className="px-1 text-destructive text-xs"
+            data-testid="prompt-input-limit"
+            id={limitNoticeId}
+            role="status"
+          >
+            {limit.notice(draftLength, limit.max)}
+          </p>
+        ) : null}
       </form>
     </div>
   );

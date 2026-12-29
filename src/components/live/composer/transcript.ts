@@ -49,6 +49,8 @@ export type ChatTurn = {
   undone?: boolean;
   /** Put back from the thread's history after a reload: its canvas as it was is not known. */
   restored?: boolean;
+  /** Someone else asked it, in a thread shared with them (put back from the thread's history). */
+  author?: { name: string | null };
   /** What the turn put on the canvas, frozen once the next Jaina turn is sent. */
   moduleIds?: readonly string[];
 };
