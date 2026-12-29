@@ -101,7 +101,7 @@ const FAILED: AlertData = {
       id: DRAFT,
       title: '«Reto de ejemplo»',
       when: 'mié 7 · 19:00',
-      body: 'La plataforma está limitando las solicitudes. Espera unos minutos y publica de nuevo.',
+      body: 'La plataforma está limitando las publicaciones de esta cuenta. Vuelve a programarla para más tarde.',
       tone: 'bad',
       platform: 'tiktok',
       href: `/organic?tab=planner&draftId=${DRAFT}&weekStartId=2099-01-07`,

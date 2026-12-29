@@ -48,6 +48,12 @@ const TIKTOK_24H = {
   en: 'TikTok limits how many posts an account makes from apps in 24 hours, and this one hit the limit: schedule it again for tomorrow.',
 } as const;
 
+// Without the Backend's sentence, the words agree with the one button, «Reprogramar».
+const RATE_LIMITED_GENERIC = {
+  es: 'La plataforma está limitando las publicaciones de esta cuenta. Vuelve a programarla para más tarde.',
+  en: "The platform is limiting this account's posts. Reschedule it for later.",
+} as const;
+
 const tiktokRow = (locale: 'es' | 'en', withNotice: boolean) => ({
   status: 'failed',
   platform: 'tiktok',
@@ -89,9 +95,9 @@ describe('the same failure, in the planner and in Live', () => {
       const live = readStoredPlannerFailure(row);
       if (!planner || !live) throw new Error('the row did not read as a failure');
 
-      expect(plannerFailureReason(planner, locale, uiText)).toBe(
-        plannerFailureSentence(live, locale),
-      );
+      expect(plannerFailureReason(planner, locale, uiText)).toBe(RATE_LIMITED_GENERIC[locale]);
+      expect(plannerFailureSentence(live, locale)).toBe(RATE_LIMITED_GENERIC[locale]);
+      expect(planner.action).toBe('reschedule');
     });
   }
 
@@ -102,7 +108,7 @@ describe('the same failure, in the planner and in Live', () => {
     if (!planner || !live) throw new Error('the row did not read as a failure');
     const uiText = (key: string) => (CATALOGS.en as Record<string, string>)[key] ?? key;
 
-    expect(plannerFailureReason(planner, 'en', uiText)).toBe(plannerFailureSentence(live, 'en'));
-    expect(plannerFailureSentence(live, 'en')).not.toContain('24');
+    expect(plannerFailureReason(planner, 'en', uiText)).toBe(RATE_LIMITED_GENERIC.en);
+    expect(plannerFailureSentence(live, 'en')).toBe(RATE_LIMITED_GENERIC.en);
   });
 });
