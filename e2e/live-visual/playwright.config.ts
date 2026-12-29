@@ -11,6 +11,13 @@ import { benchBrowserChannel } from '../support/prodEnv';
 //
 // Its own dev server on its own port and dist dir, so it never contends with a developer's
 // `bun run dev` (the page only exists while NODE_ENV is development: page.dev.tsx).
+//
+// --disable-updater-scheduler: branded Chrome (the default channel here) starts its updater
+// (`GoogleUpdater --wake-all`) about 20 s after launch, and that process and the crash handlers it
+// starts inherit Chrome's stdout/stderr. They can outlive Chrome by minutes, so Playwright never sees
+// the browser's pipes close: browser.close() waits, the worker misses Playwright's 300 s exit
+// deadline, is force-killed, and live:gate goes red with every test passed. The switch only stops the
+// test browser from waking the updater; it does not change what is drawn.
 
 const PORT = process.env.LIVE_VISUAL_PORT ?? '3147';
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || `http://localhost:${PORT}`;
@@ -46,6 +53,7 @@ export default defineConfig({
     locale: 'en-US',
     trace: 'off',
     video: 'off',
+    launchOptions: { args: ['--disable-updater-scheduler'] },
   },
   projects: [
     { name: 'light', use: { ...desktop, colorScheme: 'light' } },
