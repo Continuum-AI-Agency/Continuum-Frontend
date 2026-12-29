@@ -286,4 +286,7 @@ export type AgentChatInput = {
   locale?: string;
   // Asked from the Live chat: the canvas on screen, where the modules its reads back land.
   live?: { canvasId: string | null };
+  // The Canvas room open when the turn is sent, with the nodes selected in it: Jaina binds the
+  // thread to it before the organic side answers, so a creative ask lands in that room.
+  canvasRoom?: { roomId: string; selection: string[] };
 };

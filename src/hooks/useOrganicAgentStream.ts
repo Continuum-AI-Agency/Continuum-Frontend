@@ -5,7 +5,10 @@ import {
   AGENT_RUN_QUEUED,
   type AgentRunEventDto,
   type AgentRunStatus,
+  type CreativeProposalFrameData,
   isTerminalAgentRunStatus,
+  JAINA_TURN_STREAM_PATH,
+  type JainaLeg,
   organicAccountScopeSchema,
   runStatusFromFrameType,
 } from '@continuum/contracts';
@@ -17,9 +20,19 @@ import {
 import type { AgentChatInput, ResumableRun } from '@/components/organic/agent/types';
 import type { PanelAction } from '@/components/organic/agent/useOrganicAgentReducer';
 import { useAgentRunStore } from '@/lib/agents/runStore';
+import { getApiBaseUrl } from '@/lib/api/config';
+import { backendTimeoutPolicy, fetchWithTimeout } from '@/lib/api/timeout';
+import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
+import { paymentRequiredFetch } from '@/lib/billing/paymentRequired';
 import { startLiveChatTurn } from '@/lib/liveVitals';
 import { confirmOrganicRunCancellation } from '@/lib/organic/agent-cancellation';
 import { invalidateMessageCache } from '@/lib/organic/agent-sessions';
+import {
+  buildStudioJainaTurn,
+  createStudioFrameReader,
+  type StudioFrameReader,
+  sseChunkOf,
+} from '@/lib/organic/jainaStudioTurn';
 import { readNdjsonStream } from '@/lib/streaming/readNdjsonStream';
 
 const RECONNECT_BACKOFF_MS = 750;
@@ -117,7 +130,17 @@ type StreamTarget = { brandId: string; sessionId: string };
 type OrganicAgentStreamOptions = {
   onRunStarted?: (runId: string) => void;
   onCalendarDraftSignal?: (event: Record<string, unknown>) => void;
+  /** A Canvas proposal was filed in the thread's room during the turn. */
+  onCreativeProposal?: (proposal: CreativeProposalFrameData) => void;
+  /**
+   * Who a sent turn goes to. `jaina`: Jaina's facade, which routes it to the organic runtime,
+   * the paid one or both, in the same thread (the Organic studio). Absent: the organic route.
+   * A re-attach always reads the organic run's own log.
+   */
+  via?: 'jaina';
 };
+
+const facadeFetch = fetchWithTimeout(backendTimeoutPolicy, paymentRequiredFetch);
 
 type StreamMode = 'chat' | 'control';
 
@@ -136,9 +159,16 @@ export function useOrganicAgentStream(
   // runId to be state, not a ref, or it never re-evaluates when the run changes.
   const [liveRunId, setLiveRunId] = useState<string | null>(null);
 
+  // The latest options: the stream callback below is created once.
+  const optsRef = useRef(opts);
+  optsRef.current = opts;
+  // The leg that answered each session's last Jaina turn: a bare follow-up stays there.
+  const lastLegRef = useRef(new Map<string, JainaLeg>());
+
   const frameHandlers: OrganicFrameHandlers = {
     onCalendarDraftSignal: (event) => opts?.onCalendarDraftSignal?.(event),
     onJobRunStarted: (runId) => opts?.onRunStarted?.(runId),
+    onCreativeProposal: (proposal) => optsRef.current?.onCreativeProposal?.(proposal),
   };
 
   /**
@@ -347,9 +377,13 @@ export function useOrganicAgentStream(
        */
       const recordFrame = (event: Record<string, unknown>): void => {
         if (!chatRunId) return;
+        // Jaina ends a turn with an unsequenced terminal frame (its own finish): it still
+        // settles the run, it just has no place in the log.
+        if (typeof event.type === 'string') {
+          terminalStatus = runStatusFromFrameType(event.type) ?? terminalStatus;
+        }
         const logged = toAgentRunEvent(event);
         if (!logged) return;
-        terminalStatus = runStatusFromFrameType(logged.type) ?? terminalStatus;
         useAgentRunStore.getState().appendEvents(chatRunId, [logged]);
       };
 
@@ -445,31 +479,85 @@ export function useOrganicAgentStream(
         }
       };
 
+      /**
+       * `facade`: the reader is Jaina's SSE stream, read back into organic frames. Each frame
+       * arrives once there, but a mixed turn can hold the organic text behind the other side's
+       * answer while its cards go out, so its seqs are not in order: they are not deduped, only
+       * remembered, so a re-attach starts after the last one folded.
+       */
       const consumeReader = async (
         reader: ReadableStreamDefaultReader<Uint8Array>,
+        facade?: StudioFrameReader,
       ): Promise<void> => {
         await readNdjsonStream({
           reader,
           onLine: (line) => {
             if (controller.signal.aborted) return;
-            let event: Record<string, unknown>;
-            try {
-              event = JSON.parse(line) as Record<string, unknown>;
-            } catch {
-              return;
+            let events: Record<string, unknown>[];
+            if (facade) {
+              const chunk = sseChunkOf(line);
+              events = chunk ? facade.frames(chunk) : [];
+            } else {
+              try {
+                events = [JSON.parse(line) as Record<string, unknown>];
+              } catch {
+                return;
+              }
             }
 
-            const seq = typeof event.seq === 'number' ? event.seq : null;
-            // Dedupe across the initial POST stream and any reconnect
-            // GETs — both sources may overlap on the boundary frame.
-            if (seq !== null) {
-              if (seq <= lastSeq) return;
-              lastSeq = seq;
-            }
+            for (const event of events) {
+              const seq = typeof event.seq === 'number' ? event.seq : null;
+              // Dedupe across the initial POST stream and any reconnect
+              // GETs — both sources may overlap on the boundary frame.
+              if (seq !== null && facade) {
+                lastSeq = Math.max(lastSeq, seq);
+              } else if (seq !== null) {
+                if (seq <= lastSeq) continue;
+                lastSeq = seq;
+              }
 
-            dispatchParsed(event);
+              dispatchParsed(event);
+            }
           },
         }).finally(flushText);
+      };
+
+      /** Send the turn to Jaina and fold its answer until it ends or drops. */
+      const openJainaTurn = async (body: AgentChatInput): Promise<void> => {
+        const token = await getBrowserAccessToken();
+        const response = await facadeFetch(`${getApiBaseUrl()}${JAINA_TURN_STREAM_PATH}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'text/event-stream',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify(
+            buildStudioJainaTurn(body, { lastLeg: lastLegRef.current.get(body.sessionId) }),
+          ),
+          signal: controller.signal,
+        });
+
+        if (controller.signal.aborted) return;
+        if (!response.ok || !response.body) {
+          const detail = await response.text().catch(() => 'Failed to start stream.');
+          throw new Error(detail || 'Failed to start stream.');
+        }
+
+        const facade = createStudioFrameReader();
+        const initialReader = response.body.getReader();
+        if (mode === 'chat') readerRef.current = initialReader;
+        try {
+          await consumeReader(initialReader, facade);
+        } catch (error) {
+          // As below: a dropped stream of a named run re-attaches to the organic run's log.
+          if (terminal || !chatRunId || controller.signal.aborted) throw error;
+        }
+        const leg = facade.lastLeg();
+        if (leg) lastLegRef.current.set(body.sessionId, leg);
+        // Refused before the organic run started: what the organic route said with an HTTP error.
+        const refusal = facade.refusal();
+        if (refusal) throw new Error(refusal);
       };
 
       /** Send the turn and fold its live stream until it ends or drops. */
@@ -513,7 +601,8 @@ export function useOrganicAgentStream(
       armIdleWatchdog();
 
       try {
-        if (sent) await openTurn(sent);
+        if (sent && optsRef.current?.via === 'jaina') await openJainaTurn(sent);
+        else if (sent) await openTurn(sent);
 
         // Stream closed or broke mid-turn, or this is a re-attach. Until a terminal frame
         // arrives, replay the run's durable log from the last seq this view folded.

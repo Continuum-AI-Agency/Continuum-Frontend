@@ -391,10 +391,15 @@ export function OrganicAgentPanel({
     // Fetch-all reload pulls in the new draft wherever it landed.
     requestCalendarRefetch();
   }, [requestCalendarRefetch]);
+  // The Canvas pane re-reads its room as soon as a proposal is filed, not when the turn ends.
+  const refreshRoom = useRef<(() => Promise<boolean>) | undefined>(undefined);
   const { start, startControl, reattach, cancel, detach, isStreaming, liveRunId } =
     useOrganicAgentStream(dispatch, {
       onRunStarted: attachRun,
       onCalendarDraftSignal: handleCalendarDraftSignal,
+      onCreativeProposal: () => void refreshRoom.current?.(),
+      // One Jaina: the studio's turns go to Jaina, which answers organic, paid or both.
+      via: 'jaina',
     });
 
   // Render a turn that was already in flight when we got here — you sent a message,
@@ -444,6 +449,15 @@ export function OrganicAgentPanel({
   const canvasSuggestions = useStudioStore(useShallow(selectMentions));
   const creative = useCreativeWorkspace();
   const chatTarget = creative?.chatTarget;
+  const creativeRef = useRef(creative);
+  creativeRef.current = creative;
+  // The Canvas room on screen when a turn is sent, if this conversation is the one it is bound to.
+  const canvasRoomFor = useCallback((sessionId: string) => {
+    const workspace = creativeRef.current;
+    return workspace?.roomId && workspace.sessionId === sessionId
+      ? { canvasRoom: { roomId: workspace.roomId, selection: workspace.selectionIds() } }
+      : {};
+  }, []);
   const [guidance, setGuidance] = useState<{ owner: string; rules: string[] } | null>(null);
   const owner = JSON.stringify([brandId, user?.id]);
   const [performance, setPerformance] = useState<{
@@ -566,6 +580,7 @@ export function OrganicAgentPanel({
   } = useOrganicSessions(brandId, user?.id ?? null, initialSessionId);
 
   const { bindSession, refresh, prepareTurn, brief, setBrief } = creative ?? {};
+  refreshRoom.current = refresh;
   useEffect(() => {
     if (activeSessionId) bindSession?.(activeSessionId);
   }, [activeSessionId, bindSession]);
@@ -928,6 +943,7 @@ export function OrganicAgentPanel({
         // session, never from anything the model produced.
         documentScopeKey: attachments.scopeKey,
         assignmentId,
+        ...canvasRoomFor(currentSessionId),
       })
         .then(() => debouncedRefreshSessions())
         .catch(() => {});
@@ -941,6 +957,7 @@ export function OrganicAgentPanel({
       brandId,
       accountScopeRequest,
       start,
+      canvasRoomFor,
       activeSessionId,
       debouncedRefreshSessions,
     ],
@@ -995,6 +1012,7 @@ export function OrganicAgentPanel({
         ],
         ...plannerTurn(brandId),
         accountScope: accountScopeRequest,
+        ...canvasRoomFor(currentSessionId),
       }).then(({ error }) => {
         // `startControl` resolves with the error rather than rejecting, so a refusal
         // arrives here, never in a `.catch`.
@@ -1023,6 +1041,7 @@ export function OrganicAgentPanel({
       brandId,
       accountScopeRequest,
       startControl,
+      canvasRoomFor,
       activeSessionId,
       debouncedRefreshSessions,
       show,
@@ -1051,6 +1070,7 @@ export function OrganicAgentPanel({
         approvals: [{ id: approval.approvalId, approved }],
         ...plannerTurn(brandId),
         accountScope: accountScopeRequest,
+        ...canvasRoomFor(currentSessionId),
       }).then(({ error }) => {
         // `start` resolves with the error rather than rejecting. Every turn names a fresh
         // run, so a failed turn that never named one never reached the agent; one that did
@@ -1085,6 +1105,7 @@ export function OrganicAgentPanel({
       brandId,
       accountScopeRequest,
       start,
+      canvasRoomFor,
       activeSessionId,
       debouncedRefreshSessions,
       show,
@@ -1141,6 +1162,7 @@ export function OrganicAgentPanel({
         references,
         ...plannerTurn(brandId),
         accountScope: accountScopeRequest,
+        ...canvasRoomFor(currentSessionId),
       })
         .then(() => debouncedRefreshSessions())
         .catch(() => {});
@@ -1153,6 +1175,7 @@ export function OrganicAgentPanel({
       brandId,
       accountScopeRequest,
       start,
+      canvasRoomFor,
       reattach,
       activeSessionId,
       debouncedRefreshSessions,

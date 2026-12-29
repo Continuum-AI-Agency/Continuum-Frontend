@@ -3,7 +3,9 @@ import {
   agentDelegatedFrameDataSchema,
   type BulkContentPlan,
   bulkContentPlanSchema,
+  type CreativeProposalFrameData,
   chatMediaStripDataSchema,
+  creativeProposalFrameDataSchema,
   draftMediaProgressSchema,
   draftMediaQuoteSchema,
   headlessBatchQuoteSchema,
@@ -85,6 +87,7 @@ export type ParsedOrganicStreamEvent =
   | { kind: 'toolApproval'; approval: ToolApproval }
   | { kind: 'bulkRun'; run: ParsedBulkRun }
   | { kind: 'mediaSearchResults'; frame: MediaSearchResultsFrame }
+  | { kind: 'creativeProposal'; proposal: CreativeProposalFrameData }
   | {
       kind: 'mediaResolution';
       data: {
@@ -673,6 +676,13 @@ export function parseOrganicStreamEvent(raw: unknown): ParsedOrganicStreamEvent 
       const review = videoEditorReviewSchema.safeParse(getEventPayload(frame));
       return review.success
         ? { kind: 'uiCard', card: { type: 'video_review', data: review.data } }
+        : { kind: 'invalid', type };
+    }
+    // A Canvas proposal filed in the thread's room: the Canvas pane re-reads its room.
+    case 'ui.creative_proposal': {
+      const proposal = creativeProposalFrameDataSchema.safeParse(getEventPayload(frame));
+      return proposal.success
+        ? { kind: 'creativeProposal', proposal: proposal.data }
         : { kind: 'invalid', type };
     }
     case 'ui.skill_proposal': {
