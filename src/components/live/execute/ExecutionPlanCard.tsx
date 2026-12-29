@@ -27,6 +27,7 @@ import {
   executionHasRed,
   executionLanguageOf,
   executionPlatformOf,
+  isPlannerFixStep,
   type LiveExecutionPlanFrame,
   liveExecutionPlanFrameSchema,
 } from '@continuum/contracts';
@@ -122,8 +123,9 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
   const undonePaused = execution.steps.some((s) => s.status === 'undone' && s.undo.verb === 'pause');
   // An undo that did not go through leaves the step done, with why on it.
   const undoFailed = execution.steps.find((s) => s.status === 'done' && s.error);
+  // A platform change is read back on the platform; a planner fix on the planner.
   const verified = execution.steps
-    .filter(isPlatformStep)
+    .filter((step) => isPlatformStep(step) || isPlannerFixStep(step.params))
     .map((step) => step.result?.verified)
     .find((v) => v?.matched);
 
@@ -305,7 +307,7 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
           data-testid="execution-plan-confirmed"
         >
           <Check aria-hidden="true" className="size-[13px]" />
-          {verified?.method === 'platform_read'
+          {verified?.method === 'platform_read' || verified?.method === 'planner_read'
             ? words.readBack(cardTimeOf(verified.at, language))
             : words.receipt(where ?? 'Continuum', cardTimeOf(verified?.at ?? execution.updatedAt, language))}
         </p>

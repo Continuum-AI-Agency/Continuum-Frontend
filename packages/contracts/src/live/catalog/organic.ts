@@ -905,7 +905,8 @@ export const LIVE_ORGANIC_CATALOG: readonly LiveCatalogEntry[] = [
     title: { es: 'Publicaciones que no salieron', en: 'Posts that did not go out' },
     question: { es: '¿Falló alguna publicación?', en: 'Did a publish fail?' },
     keywords: ['fallidas', 'no salieron', 'failed publishes', 'reprogramar', 'reconectar'],
-    size: 'M',
+    // Wide, as the owner approved it (l1, 28 Dec): name, day, sentence and button on one row.
+    size: 'L',
     kind: 'alert',
     source: DRAFT_LIST,
     params: [],

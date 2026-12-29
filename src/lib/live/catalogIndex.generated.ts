@@ -1207,7 +1207,7 @@ export const LIVE_CATALOG_INDEX_DATA: Readonly<Record<string, LiveCatalogIndexEn
     archetype: 'alert',
   },
   'publish-failed-alert': {
-    size: 'M',
+    size: 'L',
     archetype: 'alert',
   },
   'published-via-continuum': {

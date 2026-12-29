@@ -3,6 +3,7 @@ import {
   type Execution,
   executionCardLabel,
   executionCardStateOf,
+  executionDiffRowWords,
   executionVerificationSchema,
   organicParamsSchema,
 } from './executions';
@@ -119,5 +120,53 @@ describe('the card on a planner fix', () => {
     expect(executionCardLabel('applied', { language: 'es', platform: 'meta', owner: null })).toBe(
       'Aplicado en Meta',
     );
+  });
+});
+
+describe('a planner fix as the card says it', () => {
+  const target = { platform: 'organic', level: 'draft', id: DRAFT, name: 'Reprogramar' };
+  const say = (row: Record<string, unknown>, language: 'es' | 'en') =>
+    executionDiffRowWords(
+      { label: 'x', before: null, after: null, ...row } as never,
+      target,
+      language,
+    );
+
+  it('names the post’s status as the planner does, in the brand’s language', () => {
+    expect(
+      say({ field: 'status', label: 'Status', before: 'failed', after: 'scheduled' }, 'es'),
+    ).toEqual({ label: 'Estado', before: 'No salió', after: 'Programada' });
+    expect(
+      say({ field: 'status', label: 'Status', before: 'failed', after: 'scheduled' }, 'en'),
+    ).toEqual({ label: 'Status', before: 'Did not go out', after: 'Scheduled' });
+    expect(say({ field: 'status', before: 'failed', after: 'approved' }, 'es').after).toBe(
+      'Aprobada',
+    );
+    expect(say({ field: 'status', before: 'failed', after: 'published' }, 'es').after).toBe(
+      'Publicada',
+    );
+    expect(say({ field: 'status', before: 'failed', after: 'draft' }, 'es').after).toBe('Borrador');
+  });
+
+  it('says the day and time as a person reads them, never the stored form', () => {
+    expect(
+      say(
+        { field: 'day', label: 'Day', before: '2026-12-29 19:00', after: '2026-12-31 19:00' },
+        'es',
+      ),
+    ).toEqual({ label: 'Día', before: 'mar 29 dic · 19:00', after: 'jue 31 dic · 19:00' });
+    expect(say({ field: 'day', before: '2026-12-29', after: '2027-01-02 09:30' }, 'en')).toEqual({
+      label: 'Day',
+      before: 'Tue, Dec 29',
+      after: 'Sat, Jan 2 · 09:30',
+    });
+  });
+
+  it('names the format', () => {
+    expect(say({ field: 'format', label: 'Format', before: null, after: 'reel' }, 'es')).toEqual({
+      label: 'Formato',
+      before: '—',
+      after: 'Reel',
+    });
   });
 });
