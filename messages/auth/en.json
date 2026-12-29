@@ -15,7 +15,6 @@
   "m_ccc5b0edaa": "Continue with Google",
   "m_ce962e4b91": "Welcome to Continuum",
   "m_00d20da7a3": "Enter your email and password to sign in.",
-  "m_0943a0f1bf": "Enter your email and we'll send you a secure sign-in link.",
   "m_c94d3175a6": "Email address",
   "m_8cdbba4325": "Enter your email",
   "m_8be3c943b1": "Password",
@@ -23,9 +22,6 @@
   "m_0351c1e78f": "Sending link...",
   "m_ada2e9e96f": "Sign in",
   "m_99d6c7111f": "Send sign-in link",
-  "m_6c537a0439": "magic link",
-  "m_b04e3410b5": "password login",
-  "m_ef46e9b63c": "Or continue with",
   "m_c1f3b71fdf": "Connecting",
   "m_fda4fac51c": "By continuing, you agree to our",
   "m_0c8a9a95e2": "Terms of Service",
@@ -56,5 +52,10 @@
   "legalAgreement": "By continuing, you agree to our <terms>Terms of Service</terms> and <privacy>Privacy Policy</privacy>.",
   "emailSendFailed": "We couldn't send the sign-in email. Continue with Google instead, or try again later.",
   "signOutEverywhereRefused": "This session came from an impersonation link, so it can't sign the account out of other devices. Sign out ends only this browser.",
-  "linkOtherBrowser": "Your sign-in link opened in a different browser. Please sign in again here."
+  "linkOtherBrowser": "Your sign-in link opened in a different browser. Please sign in again here.",
+  "horizonLine": "The next cycle starts from what just happened.",
+  "signInIntro": "Use Google, or get a sign-in link by email.",
+  "orDivider": "or",
+  "usePassword": "Use a password instead",
+  "useEmailLink": "Email me a link instead"
 }

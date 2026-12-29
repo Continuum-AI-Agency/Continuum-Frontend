@@ -57,28 +57,22 @@ export function EmailSent({
   });
 
   return (
-    <div className="flex flex-col items-center justify-center space-y-6 py-4 text-center">
-      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500/20">
-        <Mail className="h-10 w-10 text-emerald-500" />
-      </div>
+    <div className="space-y-6">
+      <Mail className="size-7 text-foreground" aria-hidden="true" />
 
       <div className="space-y-2">
-        <h2 className="text-2xl font-bold text-foreground">{tUi('m_fab9f40578')}</h2>
-        <p className="max-w-md text-secondary">
-          {tUi('m_2e4505c4aa')} <span className="font-semibold text-foreground">{email}</span>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          {tUi('m_fab9f40578')}
+        </h1>
+        <p className="text-secondary">
+          {tUi('m_2e4505c4aa')}{' '}
+          <span className="break-words font-medium text-foreground">{email}</span>
         </p>
       </div>
 
-      {error && (
-        <div className="w-full text-left">
-          <FormAlert message={error} variant="error" />
-        </div>
-      )}
+      {error && <FormAlert message={error} variant="error" />}
 
-      <form
-        onSubmit={handleSubmit(({ token }) => onVerifyCode(token))}
-        className="w-full space-y-4 text-left"
-      >
+      <form onSubmit={handleSubmit(({ token }) => onVerifyCode(token))} className="space-y-4">
         <FormInput
           {...register('token')}
           id="email-code"
@@ -95,7 +89,7 @@ export function EmailSent({
           size="lg"
           variant="cta"
           disabled={isPending}
-          className="w-full min-h-11 rounded-xl py-3 font-semibold"
+          className="min-h-12 w-full text-base font-semibold"
         >
           {isPending ? (
             <span className="flex items-center justify-center gap-2">
@@ -114,7 +108,7 @@ export function EmailSent({
         </Button>
       )}
 
-      <p className="max-w-md text-sm text-secondary">{tUi('m_535d312732')}</p>
+      <p className="text-pretty text-sm leading-6 text-secondary">{tUi('m_535d312732')}</p>
     </div>
   );
 }

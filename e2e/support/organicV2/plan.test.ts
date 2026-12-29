@@ -215,7 +215,7 @@ describe('catalog', () => {
       'studio.proposalActionPublish',
       'studio.proposalSlotsHeading',
       'studio.proposalStatusPlaced',
-      'auth.m_b04e3410b5',
+      'auth.usePassword',
       'auth.m_ada2e9e96f',
     ]) {
       expect(real.es(key).length).toBeGreaterThan(0);

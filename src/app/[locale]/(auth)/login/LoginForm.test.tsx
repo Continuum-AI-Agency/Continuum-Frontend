@@ -47,7 +47,7 @@ test('on-demand validation rejects invalid email and preserves the sent-link vie
 
 test('password mode still requires a password before attempting sign-in', async () => {
   render(<LoginForm />);
-  fireEvent.click(screen.getByRole('button', { name: 'password login' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Use a password instead' }));
   fireEvent.change(screen.getByLabelText('Email address'), {
     target: { value: 'local@continuum.test' },
   });
@@ -85,10 +85,10 @@ test('an email-send hold disables sending and resending but not password sign-in
   expect(screen.getByRole('button', { name: 'Send sign-in link' }).hasAttribute('disabled')).toBe(
     true,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'password login' }));
-  expect(screen.getByRole('button', { name: 'Sign in', exact: true }).hasAttribute('disabled')).toBe(
-    false,
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Use a password instead' }));
+  expect(
+    screen.getByRole('button', { name: 'Sign in', exact: true }).hasAttribute('disabled'),
+  ).toBe(false);
 });
 
 // The page is prerendered without its query string, so the form has to pick both values up itself.

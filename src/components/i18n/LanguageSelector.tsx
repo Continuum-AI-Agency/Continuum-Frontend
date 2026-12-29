@@ -2,12 +2,12 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useId, useState, useTransition } from 'react';
+import { ChevronDown } from '@/components/icons';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { setUiLocaleAction } from '@/i18n/actions';
 import { isUiLocale, uiLocales } from '@/i18n/config';
 import { useRouter } from '@/i18n/navigation';
 import { trackSettingsChange } from '@/lib/settings/telemetry';
-import { cn } from '@/lib/utils';
 
 const languageNames = { en: 'English', 'pt-BR': 'Português (Brasil)', es: 'Español' };
 
@@ -15,15 +15,13 @@ type LanguageSelectorProps = {
   scope: 'account' | 'browser';
   /** Settings names it apart from a brand's content language. */
   label?: string;
-  /**
-   * For a surface that is dark in both themes, such as the login sky. Uses the wordmark's own
-   * light color: the light theme repaints every `text-white` class dark (globals.css).
-   */
-  onDark?: boolean;
+  /** `menu` is one quiet line, for a page where language is not the subject. */
+  variant?: 'list' | 'menu';
 };
 
-export function LanguageSelector({ scope, label, onDark = false }: LanguageSelectorProps) {
-  const quiet = cn('text-xs', onDark ? 'text-[#f3efe6]/75' : 'text-muted-foreground');
+const quiet = 'text-xs text-muted-foreground';
+
+export function LanguageSelector({ scope, label, variant = 'list' }: LanguageSelectorProps) {
   const locale = useLocale();
   const t = useTranslations('common');
   const router = useRouter();
@@ -49,6 +47,38 @@ export function LanguageSelector({ scope, label, onDark = false }: LanguageSelec
     });
   }
 
+  const saveError = error && (
+    <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
+      {error}
+    </p>
+  );
+
+  if (variant === 'menu') {
+    return (
+      <div className="flex flex-col items-end gap-1">
+        <div className="relative">
+          <select
+            aria-label={label ?? t('language')}
+            aria-describedby={error ? `${id}-error` : undefined}
+            aria-busy={pending}
+            value={locale}
+            disabled={pending}
+            onChange={(event) => changeLanguage(event.target.value)}
+            className="field-sizing-content min-h-11 cursor-pointer appearance-none rounded-md bg-transparent pl-3 pr-8 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/45 disabled:opacity-50"
+          >
+            {uiLocales.map((language) => (
+              <option key={language} value={language} className="bg-background text-foreground">
+                {languageNames[language]}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        </div>
+        {saveError}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-2">
       <span id={id} className={quiet}>
@@ -67,7 +97,7 @@ export function LanguageSelector({ scope, label, onDark = false }: LanguageSelec
           <label
             key={language}
             htmlFor={`${id}-${language}`}
-            className={cn('inline-flex items-center gap-2 text-sm', onDark && 'text-[#f3efe6]')}
+            className="inline-flex items-center gap-2 text-sm"
           >
             <RadioGroupItem id={`${id}-${language}`} value={language} />
             {languageNames[language]}
@@ -79,11 +109,7 @@ export function LanguageSelector({ scope, label, onDark = false }: LanguageSelec
           {t('saving')}
         </span>
       )}
-      {error && (
-        <p id={`${id}-error`} role="alert" className={cn('text-xs', onDark ? 'text-red-300' : 'text-destructive')}>
-          {error}
-        </p>
-      )}
+      {saveError}
     </div>
   );
 }

@@ -309,7 +309,7 @@ test.describe
         await expect(async () => {
           if ((await page.locator('#password').count()) === 0)
             await page
-              .getByRole('button', { name: es('auth.m_b04e3410b5'), exact: true })
+              .getByRole('button', { name: es('auth.usePassword'), exact: true })
               .click({ timeout: 5_000 });
           await expect(page.locator('#password')).toBeVisible({ timeout: 5_000 });
         }).toPass({ timeout: 180_000 });

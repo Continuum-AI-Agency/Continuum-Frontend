@@ -15,7 +15,6 @@
   "m_ccc5b0edaa": "Continuar com o Google",
   "m_ce962e4b91": "Boas-vindas ao Continuum",
   "m_00d20da7a3": "Digite seu e-mail e sua senha para entrar.",
-  "m_0943a0f1bf": "Digite seu e-mail e enviaremos um link de acesso seguro.",
   "m_c94d3175a6": "Endereço de e-mail",
   "m_8cdbba4325": "Digite seu e-mail",
   "m_8be3c943b1": "Senha",
@@ -23,9 +22,6 @@
   "m_0351c1e78f": "Enviando link...",
   "m_ada2e9e96f": "Entrar",
   "m_99d6c7111f": "Enviar link de acesso",
-  "m_6c537a0439": "link de acesso",
-  "m_b04e3410b5": "entrar com senha",
-  "m_ef46e9b63c": "Ou continue com",
   "m_c1f3b71fdf": "Conectando",
   "m_fda4fac51c": "Ao continuar, você concorda com nossos",
   "m_0c8a9a95e2": "Termos de Uso",
@@ -56,5 +52,10 @@
   "legalAgreement": "Ao continuar, você concorda com os <terms>Termos de Uso</terms> e a <privacy>Política de Privacidade</privacy>.",
   "emailSendFailed": "Não conseguimos enviar o e-mail de acesso. Continue com o Google ou tente novamente mais tarde.",
   "signOutEverywhereRefused": "Esta sessão veio de um link de representação, então não pode encerrar a sessão da conta em outros dispositivos. Sair encerra apenas este navegador.",
-  "linkOtherBrowser": "Seu link de login foi aberto em outro navegador. Entre novamente aqui."
+  "linkOtherBrowser": "Seu link de login foi aberto em outro navegador. Entre novamente aqui.",
+  "horizonLine": "O próximo ciclo começa com o que acabou de acontecer.",
+  "signInIntro": "Use o Google ou receba um link de acesso por e-mail.",
+  "orDivider": "ou",
+  "usePassword": "Usar senha",
+  "useEmailLink": "Receber um link por e-mail"
 }
