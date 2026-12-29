@@ -1,0 +1,107 @@
+// The card's facts come from the engine's proposal only: phase from status and receipts, price
+// from the quote as it stands, base from a wire the proposal did not make, destination from the
+// placements, and the decisions each phase offers.
+
+import { describe, expect, it } from 'bun:test';
+import { creativeProposalSchema } from '@continuum/contracts';
+import { CREATIVE_NOW, creativeFixtures as fx } from './__fixtures__/proposals';
+import { creativeActionsOf, creativeFichaOf } from './ficha';
+
+describe('creativeFichaOf', () => {
+  it('reads a proposal under review: pieces, base, formats, destination, one price', () => {
+    const f = creativeFichaOf(fx.review, CREATIVE_NOW);
+    expect(f.phase).toBe('review');
+    expect(f.title).toBe('3 variaciones de tu carrusel de la clase gratis');
+    expect(f.pieces).toHaveLength(6);
+    expect(f.pieces[0]).toMatchObject({
+      kind: 'image',
+      model: 'nano-banana-pro',
+      aspectRatio: '4:5',
+      prompt: expect.stringContaining('Tu primera clase va por nosotros'),
+    });
+    expect(f.base?.ref).toBe('canvas_carrusel_base');
+    expect(f.formats).toEqual(['4:5', '9:16']);
+    expect(f.output).toEqual({ images: 6, videos: 0, videoSeconds: 0 });
+    expect(f.destination).toMatchObject({
+      platforms: ['instagram', 'facebook'],
+      scheduledAt: '2027-01-02T16:00:00.000Z',
+      slots: 2,
+      updatesDraft: false,
+    });
+    expect(f.price).toEqual({
+      credits: 24,
+      expectedCredits: 24,
+      expiresAt: '2026-12-28T12:05:00.000Z',
+      expired: false,
+      bounded: true,
+    });
+    expect(creativeActionsOf(f)).toEqual({ create: true, deliver: false, reject: true });
+  });
+
+  it('keeps Crear off once the quote expired or still lists unknowns', () => {
+    expect(creativeActionsOf(creativeFichaOf(fx.expired, CREATIVE_NOW)).create).toBe(false);
+    const unbounded = creativeProposalSchema.parse({
+      ...fx.review,
+      quote: { ...fx.review.quote, unknown: [{ node_id: 'v1_feed', reason: 'duration' }] },
+    });
+    const f = creativeFichaOf(unbounded, CREATIVE_NOW);
+    expect(f.price?.bounded).toBe(false);
+    expect(creativeActionsOf(f).create).toBe(false);
+  });
+
+  it('tells creating from ready by the run receipt', () => {
+    expect(creativeFichaOf(fx.creating, CREATIVE_NOW).phase).toBe('creating');
+    const ready = creativeFichaOf(fx.ready, CREATIVE_NOW);
+    expect(ready.phase).toBe('ready');
+    expect(ready.readySlots).toBe(2);
+    expect(creativeActionsOf(ready)).toEqual({ create: false, deliver: true, reject: true });
+  });
+
+  it('offers no delivery for a proposal without a destination', () => {
+    const f = creativeFichaOf(
+      creativeProposalSchema.parse({
+        ...fx.noDestination,
+        status: 'running',
+        receipts: [{ status: 'done', runId: 'run-1' }],
+      }),
+      CREATIVE_NOW,
+    );
+    expect(f.destination).toBeNull();
+    expect(creativeActionsOf(f).deliver).toBe(false);
+  });
+
+  it('names how it was delivered', () => {
+    expect(creativeFichaOf(fx.scheduled, CREATIVE_NOW).delivery).toBe('scheduled');
+    expect(creativeFichaOf(fx.published, CREATIVE_NOW).delivery).toBe('published');
+    expect(creativeActionsOf(creativeFichaOf(fx.scheduled, CREATIVE_NOW))).toEqual({
+      create: false,
+      deliver: false,
+      reject: false,
+    });
+  });
+
+  it('maps a persisted failure sentence back to its kind', () => {
+    expect(creativeFichaOf(fx.failed, CREATIVE_NOW).failure).toBe('run_stopped');
+  });
+
+  it('reads an edit of an existing piece as the base and the change', () => {
+    const edited = creativeProposalSchema.parse({
+      ...fx.review,
+      input: {
+        title: 'Cambiar el titular',
+        nodes: [],
+        edits: [{ kind: 'edit', ref: 'canvas_titular', data: { text: 'Nuevo' } }],
+        connections: [],
+        placements: [],
+      },
+      quote: null,
+      refToId: {},
+      editReview: [{ ref: 'canvas_titular', label: 'Titular', summary: 'Texto: “Nuevo”' }],
+    });
+    const f = creativeFichaOf(edited, CREATIVE_NOW);
+    expect(f.base).toEqual({ ref: 'canvas_titular', label: 'Titular', summary: 'Texto: “Nuevo”' });
+    expect(f.edits.map((e) => e.label)).toEqual(['Titular']);
+    expect(f.price).toBeNull();
+    expect(creativeActionsOf(f).create).toBe(true);
+  });
+});
