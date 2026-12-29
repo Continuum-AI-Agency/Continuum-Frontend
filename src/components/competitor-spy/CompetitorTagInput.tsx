@@ -49,7 +49,7 @@ function competitorSearchErrorCopy(
       );
     default:
       return localizeCompetitorCopy(
-        'Could not find a public Instagram business or creator account.',
+        'Instagram did not share that account. It only shares Business and Creator accounts, so a personal, private or misspelled username looks the same from here. Check the spelling.',
         uiText,
       );
   }

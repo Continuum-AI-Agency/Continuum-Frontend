@@ -304,7 +304,8 @@ const sourceKeys = {
     'm_5377f4faab',
   'Instagram lookup is temporarily unavailable — reconnect your Instagram business account or try again shortly. You can still track by name below.':
     'm_cc8343ea25',
-  'Could not find a public Instagram business or creator account.': 'm_6350040fdf',
+  'Instagram did not share that account. It only shares Business and Creator accounts, so a personal, private or misspelled username looks the same from here. Check the spelling.':
+    'm_39ce2cc9fe',
   'That is not a YouTube channel link. Paste a channel URL, an @handle or a channel id.':
     'm_d4a941e932',
   'No YouTube channel was found for that link.': 'm_00b628ff1a',
@@ -342,7 +343,6 @@ const sourceKeys = {
     'm_0f3a0c82c9',
   'That account is too large or temporarily unavailable — try again or pick another handle.':
     'm_0d3946410e',
-  'No public business or creator account was found for that username.': 'm_b4372fdef6',
   "Couldn't load that competitor — try the exact @handle (e.g. @nike).": 'm_02335a8b64',
   'Competitor posts are unavailable right now.': 'm_4f0da9474b',
   'Search a competitor @handle…': 'm_b25335d535',

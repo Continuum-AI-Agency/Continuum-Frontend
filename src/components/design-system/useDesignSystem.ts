@@ -18,7 +18,7 @@ import { useTranslations } from 'next-intl';
 
 import type { DesignSystemFontFace, DesignSystemSnapshot } from '@continuum/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchDesignSystem } from '@/lib/brands/designSystem.client';
+import { fetchDesignSystem, type UnappliedDesignDocument } from '@/lib/brands/designSystem.client';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 
 export type DesignSystemPhase = 'idle' | 'loading' | 'parsing' | 'ready' | 'error' | 'absent';
@@ -31,6 +31,8 @@ export interface DesignSystemState {
    * `[]` means "we looked and there are none"; `null` means "we could not look".
    */
   fontsInStore: DesignSystemFontFace[] | null;
+  /** Uploaded as a design system, not in force. `[]` also when the Backend did not say. */
+  unappliedDocuments: UnappliedDesignDocument[];
   progressStep: string | null;
   progressPercent: number;
   errorMessage: string | null;
@@ -56,6 +58,7 @@ export function useDesignSystem(brandId: string | null): DesignSystemState {
 
   const [snapshot, setSnapshot] = useState<DesignSystemSnapshot | null>(null);
   const [fontsInStore, setFontsInStore] = useState<DesignSystemFontFace[] | null>(null);
+  const [unappliedDocuments, setUnappliedDocuments] = useState<UnappliedDesignDocument[]>([]);
   const [phase, setPhase] = useState<DesignSystemPhase>('idle');
   const [progressStep, setProgressStep] = useState<string | null>(null);
   const [progressPercent, setProgressPercent] = useState(0);
@@ -70,6 +73,7 @@ export function useDesignSystem(brandId: string | null): DesignSystemState {
       const response = await fetchDesignSystem(brandId);
       setSnapshot(response.design_system);
       setFontsInStore(response.fonts_in_store ?? null);
+      setUnappliedDocuments(response.unapplied_documents ?? []);
       setVersion(response.version);
       if (response.status === 'parsing') setPhase('parsing');
       else if (response.status === 'error') setPhase('error');
@@ -130,6 +134,7 @@ export function useDesignSystem(brandId: string | null): DesignSystemState {
     phase,
     snapshot,
     fontsInStore,
+    unappliedDocuments,
     progressStep,
     progressPercent,
     errorMessage,

@@ -22,6 +22,17 @@ import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 const BUCKET = 'brand-docs';
 
+/** A file the brand filed as its design system whose rules no generator is using yet. */
+export interface UnappliedDesignDocument {
+  id: string;
+  name: string;
+  reason: 'not_imported' | 'import_failed';
+  /** Why the last import failed, when it did. */
+  detail: string | null;
+  /** False when the file has to be uploaded again to be imported. */
+  can_apply: boolean;
+}
+
 export interface DesignSystemResponse {
   present: boolean;
   status: 'parsing' | 'ready' | 'error' | null;
@@ -46,6 +57,8 @@ export interface DesignSystemResponse {
    * declared face `missing` on the strength of a field that was never there.
    */
   fonts_in_store?: DesignSystemFontFace[];
+  /** Null when the Backend could not check; absent from an older Backend. */
+  unapplied_documents?: UnappliedDesignDocument[] | null;
 }
 
 export function fetchDesignSystem(brandId: string): Promise<DesignSystemResponse> {
@@ -101,6 +114,19 @@ export async function uploadDesignSystem(args: {
       .catch(() => undefined);
     throw startError;
   }
+}
+
+/** Import a document the brand already uploaded. The Backend finds the file from its id. */
+export async function applyDesignDocument(
+  brandId: string,
+  documentId: string,
+): Promise<StartIngestResult> {
+  const response = await request<{ design_system_id: string }>({
+    path: '/brand-knowledge/design-system/ingest',
+    method: 'POST',
+    body: { brand_id: brandId, document_id: documentId },
+  });
+  return { designSystemId: response.design_system_id };
 }
 
 export function saveDesignSection(args: {
