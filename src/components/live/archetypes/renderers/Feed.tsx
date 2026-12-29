@@ -2,9 +2,14 @@
 
 // feed — what happened, newest first: who did it, to what, when, and the figure it moved (with its
 // before/after as the figure's delta). A dot carries the tone; the words carry the meaning.
+// A feed of posts or ads draws each one's picture beside its row, as a ranking does (cq 2026-W53
+// B36): a fixed box, so a picture that loads late moves nothing, and an empty box for a row the
+// platform gave no picture for, so the column stays straight. A feed with no picture draws none.
 
 import type { LiveFeedItem } from '@continuum/contracts';
+import { ImageOff } from '@/components/icons';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
+import { LiveThumbnail } from '../../media/LiveThumbnail';
 import { LiveEmpty } from '../../states/LiveStates';
 import { useArchetypeCopy, useArchetypeLocale } from '../copy';
 import { formatLiveDate } from '../format';
@@ -34,10 +39,37 @@ function FeedTime({ at }: { at: string }) {
   );
 }
 
+function FeedPicture({ src }: { src: string | undefined }) {
+  const copy = useArchetypeCopy();
+  return (
+    <div
+      className="relative size-9 shrink-0 overflow-hidden rounded-md bg-muted"
+      data-feed-picture=""
+    >
+      <LiveThumbnail
+        className="size-full object-cover"
+        decoding="async"
+        fallback={
+          <div
+            aria-hidden="true"
+            className="flex size-full items-center justify-center text-muted-foreground"
+            data-no-thumbnail=""
+            title={copy.noThumbnail}
+          >
+            <ImageOff className="size-4" />
+          </div>
+        }
+        src={src}
+      />
+    </div>
+  );
+}
+
 export function FeedView({ module, data, size }: ArchetypeViewProps<'feed'>) {
   const copy = useArchetypeCopy();
   const shown: LiveFeedItem[] = data.items.slice(0, ROWS_BY_SIZE[size]);
   const hidden = data.items.length - shown.length + (data.more ?? 0);
+  const showPictures = size !== 'S' && shown.some((item) => item.thumbnailUrl);
   return (
     <ArchetypeRoot archetype="feed" size={size}>
       {shown.length === 0 ? (
@@ -57,6 +89,7 @@ export function FeedView({ module, data, size }: ArchetypeViewProps<'feed'>) {
                 />
               ) : null}
               <ToneDot className="mt-1.5" tone={item.tone ?? 'neutral'} />
+              {showPictures ? <FeedPicture src={item.thumbnailUrl} /> : null}
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <div className="flex min-w-0 items-baseline justify-between gap-2">
                   <p className="min-w-0 font-medium leading-snug">{item.title}</p>
