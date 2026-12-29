@@ -28,6 +28,12 @@ import {
 
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { attachAssetPreview } from './assetPreview';
+import {
+  isMultipartUploadUrl,
+  MULTIPART_MIN_BYTES,
+  multipartStorageUpload,
+  s3Target,
+} from './multipartStorageUpload';
 import { requestLibraryPreviewProxy } from './previewProxy';
 import {
   type ResumableUploadProgress,
@@ -136,6 +142,7 @@ export interface UploadMediaAssetDeps {
   probeDuration?: typeof probeMediaDurationSec;
   requestServerPreview?: typeof requestLibraryPreviewProxy;
   resumableUpload?: typeof resumableStorageUpload;
+  multipartUpload?: typeof multipartStorageUpload;
   supabaseUrl?: string;
   anonKey?: string;
   /** Where a resumable upload remembers itself across a reload; null turns it off. */
@@ -298,8 +305,8 @@ function isProjectFile(file: File): boolean {
   );
 }
 
-// TUS: chunked, resumable after a pause or a dropped connection. Used for
-// project files and for any file bigger than one chunk; smaller files go in one PUT.
+// In pieces, resumable after a pause or a dropped connection. Used for project files and
+// for any file bigger than one chunk; smaller files go in one PUT.
 function isResumableUpload(file: File): boolean {
   return isProjectFile(file) || file.size > TUS_CHUNK_SIZE_BYTES;
 }
@@ -310,24 +317,46 @@ async function uploadResumable(
   params: UploadMediaAssetParams,
   deps: UploadMediaAssetDeps,
 ): Promise<void> {
-  const { data, error } = await supabase.auth.getSession();
-  if (error || !data.session?.access_token) {
-    throw new Error(error?.message ?? 'A signed-in session is required for resumable upload');
-  }
+  const accessToken = async () => {
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data.session?.access_token) {
+      throw new Error(error?.message ?? 'A signed-in session is required for resumable upload');
+    }
+    return data.session.access_token;
+  };
   const supabaseUrl = deps.supabaseUrl ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!supabaseUrl) throw new Error('NEXT_PUBLIC_SUPABASE_URL is required for resumable upload');
 
-  await (deps.resumableUpload ?? resumableStorageUpload)({
+  const upload = {
     file: params.file,
     bucket: ticket.bucket,
     objectPath: ticket.path,
-    accessToken: data.session.access_token,
+    signal: params.signal,
+    onUploadUrl: (uploadUrl: string) => params.onResumeState?.({ ticket, uploadUrl }),
+    onProgress: params.onProgress,
+  };
+  // Large files go up several pieces at a time; an upload begun over TUS finishes over TUS.
+  const saved = params.resume?.uploadUrl ?? null;
+  const target = s3Target(supabaseUrl);
+  const parallel = saved ? isMultipartUploadUrl(saved) : params.file.size >= MULTIPART_MIN_BYTES;
+  if (
+    target &&
+    parallel &&
+    (await (deps.multipartUpload ?? multipartStorageUpload)({
+      ...upload,
+      target,
+      accessToken,
+      uploadUrl: saved,
+    }))
+  )
+    return;
+
+  await (deps.resumableUpload ?? resumableStorageUpload)({
+    ...upload,
+    accessToken: await accessToken(),
     supabaseUrl,
     anonKey: deps.anonKey ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    uploadUrl: params.resume?.uploadUrl,
-    signal: params.signal,
-    onUploadUrl: (uploadUrl) => params.onResumeState?.({ ticket, uploadUrl }),
-    onProgress: params.onProgress,
+    uploadUrl: saved && isMultipartUploadUrl(saved) ? null : saved,
   });
 }
 
