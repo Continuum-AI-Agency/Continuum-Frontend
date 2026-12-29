@@ -2352,5 +2352,13 @@
   "aspectNoAutoCrop": "We don’t crop it for you: you choose which part of the image stays.",
   "aspectFirst": "First change the image.",
   "aspectTitle": "Instagram doesn’t accept this image’s proportions",
-  "formatChoiceTitle": "This post only has a video"
+  "formatChoiceTitle": "This post only has a video",
+  "plannerFromLive": "From Live",
+  "plannerCreatedInLive": "Created in Live",
+  "plannerCreatedInLiveProject": "Created in Live · {project}",
+  "plannerBackToLive": "Back to Live",
+  "plannerOpenInCanvas": "Open in Canvas",
+  "plannerLiveFromCard": "It came from the creative card in Live.",
+  "plannerLiveFromChat": "It came from a conversation with Jaina in Live.",
+  "plannerLiveFromModule": "It came from a module in Live."
 }

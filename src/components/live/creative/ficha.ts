@@ -16,7 +16,7 @@ import type {
   CreativeStepFailure,
   PublishPlatform,
 } from '@continuum/contracts';
-import { creativeStepFailureOf } from '@continuum/contracts';
+import { creativeStepFailureOf, plannerDraftHref } from '@continuum/contracts';
 
 export type CreativePhase =
   | 'review'
@@ -96,6 +96,11 @@ export type CreativeFicha = {
   } | null;
   /** Slots whose output is ready or already a Planner draft. */
   readySlots: number;
+  /**
+   * The first Planner draft a placement wrote, on the reader's day its slot posts: where «Ver en
+   * el planner» opens. Null until a slot is a draft.
+   */
+  plannerDraft: { draftId: string; dayId: string | null } | null;
   delivery: 'scheduled' | 'published' | null;
   reviewNotes: number;
   failure: CreativeStepFailure | null;
@@ -353,6 +358,7 @@ export function creativeFichaOf(p: CreativeProposal, now: Date = new Date()): Cr
     readySlots: slotReceipts.filter((r) => ['ready', 'placed', 'scheduled', 'published'].includes(r.status))
       .length,
     delivery,
+    plannerDraft: plannerDraftOf(slotReceipts, slots),
     reviewNotes: p.review?.notes.length ?? 0,
     // A run still `running` with an error is a placement that left some posts out: placing again
     // (Programar / Publicar ahora) places the rest.
@@ -361,6 +367,29 @@ export function creativeFichaOf(p: CreativeProposal, now: Date = new Date()): Cr
         ? creativeStepFailureOf(p.error)
         : null,
   };
+}
+
+/** The reader's calendar day of an instant (YYYY-MM-DD); null when it does not read as one. */
+function localDayOf(at: string | undefined): string | null {
+  const time = at ? Date.parse(at) : Number.NaN;
+  if (Number.isNaN(time)) return null;
+  const date = new Date(time);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function plannerDraftOf(
+  slotReceipts: CreativeProposal['receipts'],
+  slots: CreativeProposal['input']['placements'],
+): CreativeFicha['plannerDraft'] {
+  const index = slotReceipts.findIndex((receipt) => receipt.draftId);
+  const draftId = index >= 0 ? slotReceipts[index]?.draftId : undefined;
+  return draftId ? { draftId, dayId: localDayOf(slots[index]?.scheduledAt) } : null;
+}
+
+/** Where «Ver en el planner» opens: the planner on that draft, in its week. */
+export function plannerHrefOf(draft: CreativeFicha['plannerDraft']): string | null {
+  return draft ? plannerDraftHref(draft.draftId, { weekStartId: draft.dayId }) : null;
 }
 
 /** The decisions the card offers in each phase (the engine still checks every one). */

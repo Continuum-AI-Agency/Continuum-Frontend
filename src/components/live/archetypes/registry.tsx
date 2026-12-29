@@ -20,7 +20,7 @@ import {
   type LiveModule,
   parseArchetypeData,
 } from '@continuum/contracts';
-import { type ComponentType, Suspense, use, useMemo } from 'react';
+import { type ComponentType, lazy, Suspense, use, useMemo } from 'react';
 import { cn } from '@/lib/utils';
 import { HomeBriefModule } from '../brief/HomeBriefModule';
 import { LiveShimmer } from '../states/LiveStates';
@@ -164,6 +164,14 @@ export const LIVE_ARCHETYPES: Record<LiveArchetype, ArchetypeRenderer> = Object.
   Object.entries(ENTRIES).map(([archetype, entry]) => [archetype, entry.renderer]),
 ) as Record<LiveArchetype, ArchetypeRenderer>;
 
+// Each in its own chunk: the reschedule window's calendar is not paid by canvases without it.
+const FailedPostsAlert = lazy(() =>
+  import('../organic/FailedPostsAlert').then((loaded) => ({ default: loaded.FailedPostsAlert })),
+);
+const PlannerWeekGlance = lazy(() =>
+  import('../organic/PlannerWeekGlance').then((loaded) => ({ default: loaded.PlannerWeekGlance })),
+);
+
 // A catalog type that draws with its own body instead of its archetype's: a composed view's
 // envelope is a narrative rendering of the view it carries, drawn only when the view is unreadable.
 const BY_TYPE: Readonly<Record<string, ArchetypeRenderer>> = {
@@ -173,6 +181,28 @@ const BY_TYPE: Readonly<Record<string, ArchetypeRenderer>> = {
   // The Jaina brief carries its three prompts (questions or approve-first actions) under its text.
   'home-brief': function HomeBriefEntry(props: ArchetypeRendererProps) {
     return <HomeBriefModule {...props} body={LIVE_ARCHETYPES.narrative} />;
+  },
+  // The posts that did not go out: one row each, with the planner's sentence and button.
+  'publish-failed-alert': function FailedPostsEntry(props: ArchetypeRendererProps) {
+    // A read from before the rows (no `items`) draws as the alert it always was, with no chunk.
+    const parsed = parseArchetypeData('alert', props.data);
+    if (!parsed.ok || !parsed.data.items?.length) {
+      const Alert = LIVE_ARCHETYPES.alert;
+      return <Alert {...props} />;
+    }
+    return (
+      <Suspense fallback={<ArchetypePlaceholder size={props.size} />}>
+        <FailedPostsAlert {...props} fallback={LIVE_ARCHETYPES.alert} />
+      </Suspense>
+    );
+  },
+  // The week as the planner holds it, each post opening the planner on it.
+  'planner-week-glance': function PlannerWeekGlanceEntry(props: ArchetypeRendererProps) {
+    return (
+      <Suspense fallback={<ArchetypePlaceholder size={props.size} />}>
+        <PlannerWeekGlance {...props} fallback={LIVE_ARCHETYPES.calendar} />
+      </Suspense>
+    );
   },
 };
 

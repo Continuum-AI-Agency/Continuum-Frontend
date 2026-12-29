@@ -16,6 +16,7 @@ import {
   Image as ImageIcon,
   ImageOff,
   Pencil,
+  Radio,
   Trash2,
   X,
   Zap,
@@ -640,6 +641,26 @@ export function CalendarDraftCard({
                           label={uiText('retry_942087c')}
                           onActivate={() => onRegenerate(draft.id)}
                         />
+                      </span>
+                    ) : null}
+                    {/* Placed from Live (owner, 28 Dec): the chip shows at every width, like the cause. */}
+                    {draft.liveOrigin ? (
+                      <span className="mt-1 flex min-w-0">
+                        <Pill
+                          variant="outline"
+                          data-testid="draft-card-from-live"
+                          className="gap-1 border-primary/30 px-1.5 py-0 text-3xs text-primary"
+                          title={
+                            draft.liveOrigin.projectName
+                              ? uiText('plannerCreatedInLiveProject', {
+                                  project: draft.liveOrigin.projectName,
+                                })
+                              : uiText('plannerCreatedInLive')
+                          }
+                        >
+                          <Radio aria-hidden="true" className="h-3 w-3" />
+                          {uiText('plannerFromLive')}
+                        </Pill>
                       </span>
                     ) : null}
                     {failure ? (

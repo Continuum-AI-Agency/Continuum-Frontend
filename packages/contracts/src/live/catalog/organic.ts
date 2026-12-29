@@ -752,6 +752,25 @@ export const LIVE_ORGANIC_CATALOG: readonly LiveCatalogEntry[] = [
     requires: PLANNER,
   },
   {
+    // The week as the planner holds it, to read only: each post colored by where it stands
+    // (published, scheduled, did not go out, unconfirmed, waiting on a decision), «Desde Live» on
+    // what a creative card placed, and each post opens the planner on that draft.
+    type: 'planner-week-glance',
+    product: 'organic',
+    archetype: 'calendar',
+    title: { es: 'Esta semana en el planner', en: 'This week in the planner' },
+    question: {
+      es: '¿Qué hay en el planner esta semana y qué no salió?',
+      en: 'What is in the planner this week, and what did not go out?',
+    },
+    keywords: ['semana', 'planner', 'programado', 'calendario', 'this week'],
+    size: 'L',
+    kind: 'read',
+    source: { surface: 'http', endpoint: '/api/organic/calendar/drafts' },
+    params: ['weekStart', 'timeZone'],
+    requires: PLANNER,
+  },
+  {
     type: 'planner-month',
     product: 'organic',
     archetype: 'calendar',
@@ -881,9 +900,12 @@ export const LIVE_ORGANIC_CATALOG: readonly LiveCatalogEntry[] = [
     type: 'publish-failed-alert',
     product: 'organic',
     archetype: 'alert',
-    title: { es: 'Publicaciones fallidas', en: 'Failed publishes' },
+    // One row per post that did not go out, with the planner's own sentence and button
+    // (contracts `planner-failure.ts`); a dead connection is one row per network.
+    title: { es: 'Publicaciones que no salieron', en: 'Posts that did not go out' },
     question: { es: '¿Falló alguna publicación?', en: 'Did a publish fail?' },
-    size: 'S',
+    keywords: ['fallidas', 'no salieron', 'failed publishes', 'reprogramar', 'reconectar'],
+    size: 'M',
     kind: 'alert',
     source: DRAFT_LIST,
     params: [],

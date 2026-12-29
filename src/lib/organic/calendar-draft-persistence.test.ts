@@ -1,7 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import en from '../../../messages/organic/en.json';
-import es from '../../../messages/organic/es.json';
-import ptBR from '../../../messages/organic/pt-BR.json';
 import {
   checkPublishability,
   draftFormatCandidates,
@@ -11,10 +8,12 @@ import {
   resolvePublishPlan,
   retargetDraftPlatformRow,
 } from '@continuum/contracts';
-
 import { buildWeekDays } from '@/components/organic/primitives/calendar-utils';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 import { newDraftFieldPatch, publishPlanDraftFromCalendarDraft } from '@/lib/organic/publishPlan';
+import en from '../../../messages/organic/en.json';
+import es from '../../../messages/organic/es.json';
+import ptBR from '../../../messages/organic/pt-BR.json';
 import {
   buildPersistedDraftPayload,
   collapseDraftGroups,
@@ -418,6 +417,25 @@ describe('mapPersistedRowToCalendarEntry — generated drafts (content_json shap
 
     content.publishFailure = { kind: 'made_up', action: 'reconnect' };
     expect(mapPersistedRowToCalendarEntry(row, days)?.draft.publishFailure).toBeUndefined();
+  });
+
+  it('reads where in Live a draft was placed from, and drops a malformed origin', () => {
+    const row = generatedRow();
+    const content = row.content_json as Record<string, unknown>;
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.liveOrigin).toBeUndefined();
+    content.liveOrigin = {
+      surface: 'creative_card',
+      canvasId: '00000000-0000-4000-8000-0000000000c1',
+      chatSessionId: 'session-example-1',
+      moduleId: null,
+      projectName: 'Proyecto de ejemplo',
+    };
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.liveOrigin).toMatchObject({
+      surface: 'creative_card',
+      projectName: 'Proyecto de ejemplo',
+    });
+    content.liveOrigin = { surface: 'somewhere' };
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.liveOrigin).toBeUndefined();
   });
 
   it('reads who confirmed a send that ended unconfirmed', () => {

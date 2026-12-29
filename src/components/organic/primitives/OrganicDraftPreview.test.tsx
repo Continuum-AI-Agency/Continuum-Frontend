@@ -460,6 +460,42 @@ describe('OrganicDraftPreview — contextual shell', () => {
     expect(screen.getByTestId('meta-chips').textContent).toContain('9:00 AM');
   });
 
+  it('a draft placed from Live says so under the identity row, with the way back', () => {
+    render(
+      <OrganicDraftPreview
+        draft={{
+          ...baseDraft(),
+          liveOrigin: {
+            surface: 'creative_card',
+            canvasId: '0b4f6f3e-2a39-4a43-9a52-2d7c6f0c1a10',
+            chatSessionId: null,
+            moduleId: null,
+            projectName: 'Example project',
+          },
+        }}
+        brandName="Marca Rosa"
+        brandProfileId="brand-1"
+        onClose={mock()}
+      />,
+    );
+    expect(screen.getByTestId('preview-live-origin-title').textContent).toBe(
+      'Created in Live · Example project',
+    );
+    expect(screen.getByTestId('preview-live-origin-back').getAttribute('href')).toBe(
+      '/dashboard?canvas=0b4f6f3e-2a39-4a43-9a52-2d7c6f0c1a10',
+    );
+    cleanup();
+    render(
+      <OrganicDraftPreview
+        draft={baseDraft()}
+        brandName="Marca Rosa"
+        brandProfileId="brand-1"
+        onClose={mock()}
+      />,
+    );
+    expect(screen.queryByTestId('preview-live-origin')).toBeNull();
+  });
+
   it('keeps the inspiration source in Details and rejects unsafe links', () => {
     const { rerender } = render(
       <OrganicDraftPreview

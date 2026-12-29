@@ -118,6 +118,7 @@ import {
   PreviewFailureNotice,
   UnconfirmedDeliveryCheck,
 } from './PreviewFailureNotices';
+import { PreviewLiveOrigin } from './PreviewLiveOrigin';
 import { type DropZoneFallbackAction, PreviewMediaDropZone } from './PreviewMediaDropZone';
 import { PublishFailureNotice } from './PublishFailureNotice';
 import { SocialPostFrame } from './SocialPostFrame';
@@ -2399,6 +2400,7 @@ export function OrganicDraftPreview({
           menu={menu}
           onClose={onClose}
         />
+        {draft.liveOrigin ? <PreviewLiveOrigin origin={draft.liveOrigin} /> : null}
 
         {/* The frame slot is a size container: the frame sizes itself from the slot's width AND
             height, so the whole post fits without scrolling. An open editor or panel may outgrow

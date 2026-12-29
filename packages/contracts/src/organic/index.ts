@@ -33,6 +33,8 @@ export * from './one-shot';
 export * from './persistedFrames';
 export * from './planner-composition';
 export * from './planner-draft-edit';
+export * from './planner-failure';
+export * from './planner-live-origin';
 export * from './planner-schedule';
 export * from './publish-body';
 export * from './publish-plan';

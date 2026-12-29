@@ -443,6 +443,7 @@ export const LIVE_CATALOG_INDEX_DATA: Readonly<Record<string, LiveCatalogIndexEn
   'paid-budget-pacing': {
     size: 'L',
     archetype: 'table',
+    months: true,
   },
   'paid-spend-forecast': {
     size: 'M',
@@ -1165,6 +1166,10 @@ export const LIVE_CATALOG_INDEX_DATA: Readonly<Record<string, LiveCatalogIndexEn
     size: 'L',
     archetype: 'calendar',
   },
+  'planner-week-glance': {
+    size: 'L',
+    archetype: 'calendar',
+  },
   'planner-month': {
     size: 'XL',
     archetype: 'calendar',
@@ -1202,7 +1207,7 @@ export const LIVE_CATALOG_INDEX_DATA: Readonly<Record<string, LiveCatalogIndexEn
     archetype: 'alert',
   },
   'publish-failed-alert': {
-    size: 'S',
+    size: 'M',
     archetype: 'alert',
   },
   'published-via-continuum': {

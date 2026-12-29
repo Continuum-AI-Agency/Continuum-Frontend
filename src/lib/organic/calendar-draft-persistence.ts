@@ -10,6 +10,7 @@ import {
   PUBLISH_PLATFORM_ORDER,
   parsePlannerTimeOfDay,
   parseSiblingClientKey,
+  readPlannerLiveOrigin,
   plannerCompositionSchema,
   plannerDayIdInZone,
   plannerDraftHasCopy,
@@ -937,6 +938,7 @@ export function mapPersistedRowToCalendarEntry(
     publishErrorCode: readString(placement.publishErrorCode) ?? undefined,
     publishFailure: publishFailureNoticeSchema.safeParse(placement.publishFailure).data,
     deliveryConfirmation: deliveryConfirmationSchema.safeParse(placement.deliveryConfirmation).data,
+    liveOrigin: readPlannerLiveOrigin(placement) ?? undefined,
     platform_post_id: readString(row.platform_post_id) ?? null,
     instagram_post_id:
       readString(snapshot.instagram_post_id) ?? readString(row.instagram_post_id) ?? null,

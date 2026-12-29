@@ -670,6 +670,39 @@ describe('CalendarDraftCard', () => {
     ).toBe(true);
   });
 
+  it('marks a draft placed from Live, and only that one', () => {
+    render(
+      <CalendarDraftCard
+        draft={draft}
+        isSelected={false}
+        isMultiSelected={false}
+        onSelect={mock()}
+        onToggleSelection={mock()}
+      />,
+    );
+    expect(screen.queryByTestId('draft-card-from-live')).toBeNull();
+    cleanup();
+    render(
+      <CalendarDraftCard
+        draft={{
+          ...draft,
+          liveOrigin: {
+            surface: 'creative_card',
+            canvasId: null,
+            chatSessionId: null,
+            moduleId: null,
+            projectName: 'Example project',
+          },
+        }}
+        isSelected={false}
+        isMultiSelected={false}
+        onSelect={mock()}
+        onToggleSelection={mock()}
+      />,
+    );
+    expect(screen.getByTestId('draft-card-from-live').textContent).toBe('From Live');
+  });
+
   it('keeps a delivered card free of the unconfirmed note', () => {
     render(
       <CalendarDraftCard
