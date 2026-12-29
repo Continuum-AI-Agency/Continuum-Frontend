@@ -61,6 +61,7 @@ import { isArchiveUnavailable, useSetLiveCanvasArchived } from '@/lib/live/archi
 import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
 import { chooseLiveBackdrop, LIVE_BACKDROPS, useLiveBackdrop } from '../backdrop/liveBackdrop';
+import { CallListenButton } from '../calllive/CallListenButton';
 import { useIsClientReader } from '../canvases/BoardPrivacy';
 import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
 import { useNavCopy } from '../canvases/navCopy';
@@ -463,6 +464,14 @@ export function LiveHeader({
         </>
       )}
       <span className={cn(TOPBAR_VSEP, 'mx-[4px] max-sm:hidden')} />
+      {/* «Escuchar llamada» (calllive, 2026-12-28): on every board, beside Chat, operator and above. */}
+      {tab === 'now' && !isClient && onOpenCanvas ? (
+        <CallListenButton
+          brandId={brandId}
+          openBoard={saved ? { canvasId: saved.id, name: saved.name } : null}
+          onOpenCanvas={onOpenCanvas}
+        />
+      ) : null}
       {onChatOpenChange ? (
         <button
           type="button"

@@ -57,6 +57,10 @@ export const LIVE_ERROR_COPY: Readonly<Record<LiveErrorCode, Words>> = {
     es: 'Esta llamada todavía no tiene una lectura para armar una sesión.',
     en: 'This call has no reading to build a session from yet.',
   },
+  call_board_not_found: {
+    es: 'Este tablero no se conservó para la próxima llamada.',
+    en: 'This board was not kept for a next call.',
+  },
   call_not_found: { es: 'Esta llamada ya no existe.', en: 'This call no longer exists.' },
   call_stream_closed: {
     es: 'Esta llamada ya terminó; su revisión está lista.',

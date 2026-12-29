@@ -78,6 +78,7 @@ import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
 import { LiveCanvasBackdrop } from '../backdrop/LiveCanvasBackdrop';
 import { LiveCanvasSky } from '../backdrop/LiveSky';
+import { CallBoardLayer } from '../calllive/CallBoardLayer';
 import {
   LIVE_OPEN_EXECUTE_EVENT,
   type OpenExecuteDetail,
@@ -563,11 +564,21 @@ export function LiveShell({
                     {phone && tab === 'now' ? <PhoneBrief>{brief}</PhoneBrief> : null}
                     {tab === 'now' ? (
                       <div className="relative min-h-0 flex-1" data-testid="live-now-view">
-                        <LiveCanvasLanguage>
-                          <LiveCanvasSky>
-                            <NowPanel initialNow={canvasId ? null : initialNow} />
-                          </LiveCanvasSky>
-                        </LiveCanvasLanguage>
+                        {/* A call's board (calllive): its header, proposals, marks and banner. */}
+                        <CallBoardLayer
+                          brandId={brandId}
+                          canvasId={canvasId}
+                          canvasName={openCanvasRow?.name ?? null}
+                          readerId={userId}
+                          phone={phone}
+                          onOpenCanvas={openCanvas}
+                        >
+                          <LiveCanvasLanguage>
+                            <LiveCanvasSky>
+                              <NowPanel initialNow={canvasId ? null : initialNow} />
+                            </LiveCanvasSky>
+                          </LiveCanvasLanguage>
+                        </CallBoardLayer>
                       </div>
                     ) : tab === 'execute' ? (
                       <div

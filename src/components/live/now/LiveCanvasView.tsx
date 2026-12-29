@@ -18,6 +18,7 @@ import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from '
 import { LayoutGrid } from '@/components/icons';
 import { comparePairing, useComparePairing } from '@/components/live/share/pairing';
 import { cn } from '@/lib/utils';
+import { useCallCanvasSlots } from '../calllive/CallCanvasContext';
 import { FormsProvider } from '../forms/FormsProvider';
 import { contentSizeOf } from '../forms/size';
 import { LiveGrid } from '../layout/LiveGrid';
@@ -199,6 +200,9 @@ function CanvasLayer({
   opening = null,
 }: Omit<LiveCanvasViewProps, 'layered'> & { after?: ReactNode }) {
   const t = useTranslations('dashboard');
+  // A call's board (calllive): its header in the lede's place, its proposals after the last band,
+  // and no headline piece, so the board reads as the grid the call is looking at.
+  const call = useCallCanvasSlots();
   // A compared copy (F10) is drawn with its original as one pair.
   const pairing = useComparePairing(modules);
   // A pair draws two sides in its original's slot, so that slot is at least L wide.
@@ -219,9 +223,9 @@ function CanvasLayer({
         forLayout,
         order,
         (module) => (pairing.pairOf(module.id) ? null : contentSizeOf(module)),
-        { headline: !opening },
+        { headline: !opening && !call },
       ),
-    [forLayout, order, pairing, opening],
+    [forLayout, order, pairing, opening, call],
   );
   // Forms avoid repeats in the order a person reads the canvas: headline, then newest first.
   const readingOrder = useMemo(() => {
@@ -230,7 +234,7 @@ function CanvasLayer({
   }, [laidOut, stream]);
 
   const placed = streamCount(stream);
-  if (placed === 0 && !after && !opening) {
+  if (placed === 0 && !after && !opening && !call) {
     return (
       <LiveEmpty
         className={cn('py-16', scroll && 'm-4 md:absolute md:inset-0 md:m-6')}
@@ -249,8 +253,17 @@ function CanvasLayer({
         stream={stream}
         modules={laidOut}
         scroll={scroll}
-        lede={lede ? <CanvasLede /> : undefined}
-        after={after}
+        lede={call ? call.lede : lede ? <CanvasLede /> : undefined}
+        after={
+          call ? (
+            <>
+              {after}
+              {call.after}
+            </>
+          ) : (
+            after
+          )
+        }
         opening={opening ? <TabOpening headline={opening} modules={modules} /> : undefined}
         renderModule={(module, { headline }) => {
           const pair = pairing.pairOf(module.id);
