@@ -19,6 +19,7 @@ export const LIVE_ERROR_CODES = [
   'brand_access_denied',
   'brand_mismatch',
   'call_not_extracted',
+  'call_board_not_found',
   'call_not_found',
   'call_stream_closed',
   'call_stream_not_found',

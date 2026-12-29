@@ -39,6 +39,7 @@ import {
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { callsQueryKeys } from '@/components/live/calls/api';
+import { callLiveQueryKeys } from '@/components/live/calllive/api';
 import { eventsQueryKeys } from '@/components/live/events/api';
 import { WATCHMAN_REALTIME_TABLES, watchmanQueryKeys } from '@/components/live/watchman/api';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -252,6 +253,16 @@ export function applyLiveRow(
   }
   if (table === LIVE_REALTIME_TABLES.calls) {
     void queryClient.invalidateQueries({ queryKey: callsQueryKeys.all(brandId) });
+    return 'refetch';
+  }
+  // «Live escucha la llamada»: a card someone approved (first tap wins, everyone sees who), the
+  // call starting or ending, a board kept: every view of the call re-reads.
+  if (
+    table === LIVE_REALTIME_TABLES.callCards ||
+    table === LIVE_REALTIME_TABLES.callStreams ||
+    table === LIVE_REALTIME_TABLES.callBoards
+  ) {
+    void queryClient.invalidateQueries({ queryKey: callLiveQueryKeys.all(brandId) });
     return 'refetch';
   }
 

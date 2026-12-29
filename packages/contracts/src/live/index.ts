@@ -8,6 +8,7 @@ export * from './archetypes';
 export * from './ask';
 export * from './board';
 export * from './brandLocale';
+export * from './callcards';
 export * from './calllive';
 export * from './calls';
 export * from './canvas';

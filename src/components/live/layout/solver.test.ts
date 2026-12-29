@@ -538,3 +538,46 @@ describe('solveLiveStream with content sizes', () => {
     }
   });
 });
+
+describe('solveLiveStream with cells beside a module', () => {
+  const seeded = (overrides: Partial<LiveModule> = {}) =>
+    moduleOf({ origin: 'system', turn: 0, archetype: 'table', ...overrides });
+
+  test('a cell goes right after its module, in its section, and moves no other module', () => {
+    const [a, b, c] = [seeded(), seeded(), seeded()];
+    const figure = moduleOf({ archetype: 'metric_hero', size: 'S' });
+    const cell = seeded({ id: 'cell-1', locked: true });
+    const kpiCell = seeded({ id: 'cell-2', locked: true });
+    const modules = [a, b, c, figure] as LiveModule[];
+    const order = modules.map((module) => module.id);
+    const beside = new Map([
+      ['cell-1', b?.id as string],
+      ['cell-2', figure.id],
+    ]);
+    const plain = solveLiveStream(modules, order, () => null, { headline: false });
+    const stream = solveLiveStream([...modules, cell, kpiCell], order, () => null, { headline: false, beside });
+    const sectionOf = (s: typeof stream, id: string) =>
+      s.sections.find((section) => section.placements.some((p) => p.id === id))?.key;
+    const reading = streamOrder(stream);
+    expect(reading.indexOf('cell-1')).toBe(reading.indexOf(b?.id as string) + 1);
+    expect(sectionOf(stream, 'cell-1')).toBe(sectionOf(stream, b?.id as string));
+    expect(sectionOf(stream, 'cell-2')).toBe('kpis');
+    for (const id of order) expect(sectionOf(stream, id)).toBe(sectionOf(plain, id) as string);
+    expect(streamProblems(stream)).toEqual([]);
+  });
+
+  test('a cell beside the headline opens the first section; one beside no drawn module is left out', () => {
+    const [head, other] = [seeded({ size: 'XL' }), seeded()];
+    const modules = [head, other] as LiveModule[];
+    const order = modules.map((module) => module.id);
+    const stream = solveLiveStream(
+      [...modules, seeded({ id: 'by-head' }), seeded({ id: 'by-none' })],
+      order,
+      () => null,
+      { beside: new Map([['by-head', head?.id as string], ['by-none', 'not-on-canvas']]) },
+    );
+    expect(stream.headline).toBe(head?.id as string);
+    expect(streamOrder(stream)).toEqual([head?.id, 'by-head', other?.id]);
+    expect(streamCount(stream)).toBe(3);
+  });
+});

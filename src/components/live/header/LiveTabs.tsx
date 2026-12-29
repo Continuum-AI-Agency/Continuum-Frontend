@@ -37,6 +37,7 @@ import {
 import { createPortal } from 'react-dom';
 import {
   Archive,
+  Bookmark,
   ChevronDown,
   CirclePlay,
   Copy,
@@ -64,6 +65,7 @@ import { useLiveCanvases, useRenameLiveCanvas, useSetLiveCanvasLock } from '@/li
 import { isArchiveUnavailable, useSetLiveCanvasArchived } from '@/lib/live/archive';
 import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
+import { useCallTabMarks } from '../calllive/hooks';
 import { BoardPrivacyMenuItems, useCanSetBoardPrivacy } from '../canvases/BoardPrivacy';
 import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
 import { useNavCopy } from '../canvases/navCopy';
@@ -381,6 +383,9 @@ export function LiveTabs({
     idle && onOpenExecute !== undefined,
   );
 
+  // A board a call runs on shows the red dot; a board kept for the next call, a bookmark (calllive).
+  const callMarks = useCallTabMarks(brandId, idle && canvases === undefined);
+
   const tabs = useMemo<Tab[]>(() => {
     const saved = tabCanvases(canvases ?? read.data);
     const panel = (canvas: LiveCanvas): Tab => {
@@ -390,7 +395,15 @@ export function LiveTabs({
         id: canvas.id,
         kind: 'panel',
         label: canvas.name,
-        icon: kind ? (
+        icon: callMarks.live.has(canvas.id) ? (
+          <span
+            aria-hidden="true"
+            className="inline-block size-2 rounded-full bg-[var(--live-bad)]"
+            data-testid="call-tab-live"
+          />
+        ) : callMarks.kept.has(canvas.id) ? (
+          <Bookmark aria-hidden="true" data-testid="call-tab-kept" />
+        ) : kind ? (
           STARTER_ICON[kind]
         ) : useCase ? (
           USECASE_ICON[useCase]
@@ -428,7 +441,7 @@ export function LiveTabs({
         : []),
       ...others.map(panel),
     ];
-  }, [canvases, read.data, t, onOpenExecute, executeCount]);
+  }, [canvases, read.data, t, onOpenExecute, executeCount, callMarks]);
   const activeIndex = inSessions
     ? -1
     : inExecute

@@ -88,6 +88,12 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useLiveOp, useRefreshLiveModule } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
+import {
+  CallModuleFoot,
+  CallModulePill,
+  CallModuleUnder,
+  useCallModuleFailed,
+} from '../calllive/CallCanvasContext';
 import type { LiveEffectiveState } from '../layout/solver';
 import { LIVE_TYPE } from '../layout/typeScale';
 import { useLiveContext } from '../shell/LiveContext';
@@ -575,6 +581,8 @@ function ModuleFrame({
   const reach = reached ? undefined : () => setReached(true);
   const recipe = useRecipe(brandId, module.id, locale, hasRecipe && reached);
   const body = useRef<HTMLDivElement>(null);
+  // A call's failed read draws its own line instead of the frame's body (calllive/CallCanvasContext).
+  const callFailed = useCallModuleFailed(module.id);
   const bodyScrolls = useOverflows(body);
   const tooltip = titleTooltip([
     module.title,
@@ -638,7 +646,8 @@ function ModuleFrame({
           >
             {module.title}
           </h3>
-          <StateBadge module={module} />
+          {callFailed ? null : <StateBadge module={module} />}
+          <CallModulePill moduleId={module.id} />
           {touched ? <span className="sr-only">{t('live_module_touched')}</span> : null}
           {module.pinned ? (
             <Pin
@@ -701,6 +710,7 @@ function ModuleFrame({
             <ModuleMenu module={module} />
           </span>
         </header>
+        <CallModuleUnder moduleId={module.id} />
         <div className="flex min-w-0 flex-col gap-0.5 px-3.5 pt-1 empty:hidden">
           <ModuleSuggestionMarker brandId={brandId} enabled={!offline} moduleId={module.id} />
           <ScoutModuleWatch module={module} />
@@ -711,6 +721,7 @@ function ModuleFrame({
             <WindowChips disabled={canvasLocked || module.locked} module={module} />
           </div>
         ) : null}
+        {callFailed ? null : (
         <div
           className={cn(
             // A column, so what the module draws takes the cell's height (FILL): a form's chart
@@ -742,6 +753,8 @@ function ModuleFrame({
             <ModuleSuggestion brandId={brandId} module={module} onApply={applySuggestion} />
           </div>
         </div>
+        )}
+        <CallModuleFoot moduleId={module.id} />
         {/* The headline is compact (the demo's one or two lines): its reason stays on its title. */}
         {module.reason && !headline ? (
           <div className="mx-3 mt-1 mb-2.5 flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1">
