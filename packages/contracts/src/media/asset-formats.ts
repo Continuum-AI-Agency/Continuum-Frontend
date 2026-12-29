@@ -391,11 +391,17 @@ export function isLibraryFontFile(input: { fileName: string; mimeType?: string |
 const MB = 1024 * 1024;
 
 /**
- * The Supabase project-GLOBAL Storage upload limit; it overrides every bucket's own cap.
- * Measured 2026-09-27 with TUS creates on media-source: 250 MB + 1 byte → 201, 500 MB + 1 → 413.
- * Raising it is an owner decision (dashboard), so uploads are refused before their bytes move.
+ * The cap on every Library file that is not a video or a recording, and the media-library
+ * bucket's own limit. Much of the Backend reads a file whole, and stops at this size too
+ * (App/shared/media/wholeFile.ts).
  */
 export const LIBRARY_UPLOAD_MAX_BYTES = 500 * MB;
+
+/** A video or a recording: the media-source bucket's limit and the Storage project limit. */
+export const LIBRARY_LARGE_MEDIA_MAX_BYTES = 5 * 1024 * MB;
+
+const isVideoOrAudio = (format: LibraryFormatDefinition): boolean =>
+  format.originalKind === 'video' || format.originalKind === 'audio';
 
 /**
  * The largest After Effects project or package the Template Forge parses. Re-exported as
@@ -433,10 +439,11 @@ export function libraryUploadRefusal(file: {
   }
   const size = file.sizeBytes;
   if (size == null) return null;
-  if (size > LIBRARY_UPLOAD_MAX_BYTES) {
-    return `${file.fileName} is ${megabytes(size)} MB — uploads are capped at ${LIBRARY_UPLOAD_MAX_BYTES / MB} MB right now.`;
-  }
   const format = classifyLibraryFileOrGeneric(file);
+  const cap = isVideoOrAudio(format) ? LIBRARY_LARGE_MEDIA_MAX_BYTES : LIBRARY_UPLOAD_MAX_BYTES;
+  if (size > cap) {
+    return `${file.fileName} is ${megabytes(size)} MB — uploads are capped at ${cap / MB} MB right now.`;
+  }
   if (format.family === 'presentation' && size > LIBRARY_PRESENTATION_MAX_BYTES) {
     return `${file.fileName} is ${megabytes(size)} MB — presentation templates must be ${LIBRARY_PRESENTATION_MAX_BYTES / MB} MB or smaller.`;
   }
@@ -452,7 +459,12 @@ export function libraryUploadRefusal(file: {
  */
 export const LIBRARY_ACCEPT_ATTRIBUTE = '';
 
-export function libraryStorageBucket(format: LibraryFormatDefinition): LibraryStorageBucket {
+/** A video or recording over the viewer bucket's cap is kept with the other large originals. */
+export function libraryStorageBucket(
+  format: LibraryFormatDefinition,
+  sizeBytes?: number | null,
+): LibraryStorageBucket {
+  if (isVideoOrAudio(format) && (sizeBytes ?? 0) > LIBRARY_UPLOAD_MAX_BYTES) return 'media-source';
   return (
     format.storageBucket ?? (format.originalKind === 'file' ? 'media-source' : 'media-library')
   );

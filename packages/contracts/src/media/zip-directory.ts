@@ -48,7 +48,7 @@ export async function readZipDirectory(
   const entries = tailView.getUint16(eocd + 10, true);
   const directorySize = tailView.getUint32(eocd + 12, true);
   const directoryOffset = tailView.getUint32(eocd + 16, true);
-  // ponytail: ZIP64 (over 4 GB or 65,535 entries) reads as an archive; the upload cap is 500 MB.
+  // ponytail: ZIP64 (over 4 GB or 65,535 entries) reads as an archive; a ZIP's cap is 250 MB.
   if (directoryOffset === 0xffffffff || entries === 0xffff) return null;
   if (
     directorySize > MAX_CENTRAL_DIRECTORY_BYTES ||

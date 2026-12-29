@@ -27,7 +27,12 @@ export type UploadItem = {
   progress: number;
   status: UploadStatus;
   error?: string;
-  refusalFile?: { name: string; size: number; type?: string };
+  refusalFile?: {
+    name: string;
+    size: number;
+    type?: string;
+    largeMedia?: boolean;
+  };
   errorKind?: 'sidecar';
   // Who paused it: only network pauses resume by themselves when the browser
   // comes back online — a file the user paused stays paused.
@@ -117,8 +122,11 @@ export function useMediaUpload(
   brandId: string,
   options: {
     onUploaded?: (result: { file: File; uploaded: UploadMediaAssetResult }) => void;
+    /** Take videos and recordings over 500 MB; see uploadCapBytes. */
+    largeMedia?: boolean;
   } = {},
 ) {
+  const { largeMedia = false } = options;
   const uiErrorText = useUiErrorMessage();
 
   const [uploads, setUploads] = useState<UploadItem[]>([]);
@@ -149,6 +157,7 @@ export function useMediaUpload(
         const uploaded = await uploadMediaAsset({
           file: job.file,
           brandId,
+          largeMedia,
           signal: controller.signal,
           resume: job.resume,
           onResumeState: (resume) => {
@@ -175,7 +184,7 @@ export function useMediaUpload(
         if (job.controller === controller) job.controller = null;
       }
     },
-    [brandId, finish, patch, uiErrorText],
+    [brandId, finish, largeMedia, patch, uiErrorText],
   );
 
   const runCompanion = useCallback(
@@ -240,49 +249,66 @@ export function useMediaUpload(
     };
   }, []);
 
-  const uploadFiles = useCallback(async (fileList: FileList | File[] | null) => {
-    // Every file is queued — the Library takes any type. One it cannot take (a cap, a font)
-    // is still listed, by name, with the reason; nothing is dropped silently.
-    const files = Array.from(fileList ?? []);
-    if (files.length === 0) return;
+  const uploadFiles = useCallback(
+    async (fileList: FileList | File[] | null) => {
+      // Every file is queued — the Library takes any type. One it cannot take (a cap, a font)
+      // is still listed, by name, with the reason; nothing is dropped silently.
+      const files = Array.from(fileList ?? []);
+      if (files.length === 0) return;
 
-    const idFor = new Map<File, string>();
-    for (const file of files) {
-      counter.current += 1;
-      idFor.set(file, `up-${counter.current}`);
-    }
-    const { pairs } = partitionSidecarUploads(files);
-    const sourceOf = new Map(pairs.map((pair) => [pair.companion, idFor.get(pair.source)]));
+      const idFor = new Map<File, string>();
+      for (const file of files) {
+        counter.current += 1;
+        idFor.set(file, `up-${counter.current}`);
+      }
+      const { pairs } = partitionSidecarUploads(files);
+      const sourceOf = new Map(pairs.map((pair) => [pair.companion, idFor.get(pair.source)]));
 
-    const added: UploadItem[] = files.map((file) => {
-      const id = idFor.get(file) ?? '';
-      jobs.current.set(id, { file, resume: null, controller: null, cancelled: false });
-      // Refused before any network call: the cap would reject it after the bytes.
-      const afterId = sourceOf.get(file);
-      const source = files.find((candidate) => idFor.get(candidate) === afterId);
-      const refusal =
-        uploadSizeRefusal(file) ??
-        (source && uploadSizeRefusal(source) ? 'Could not attach sidecar preview' : null);
-      return {
-        id,
-        name: file.name,
-        sizeBytes: file.size,
-        progress: 0,
-        status: refusal ? 'error' : 'queued',
-        ...(refusal
-          ? {
-              error: refusal,
-              refused: true,
-              ...(uploadSizeRefusal(file)
-                ? { refusalFile: { name: file.name, size: file.size, type: file.type } }
-                : { errorKind: 'sidecar' as const }),
-            }
-          : {}),
-        ...(afterId ? { afterId } : {}),
-      };
-    });
-    setUploads((prev) => [...prev, ...added]);
-  }, []);
+      const added: UploadItem[] = files.map((file) => {
+        const id = idFor.get(file) ?? '';
+        jobs.current.set(id, {
+          file,
+          resume: null,
+          controller: null,
+          cancelled: false,
+        });
+        // Refused before any network call: the cap would reject it after the bytes.
+        const afterId = sourceOf.get(file);
+        const source = files.find((candidate) => idFor.get(candidate) === afterId);
+        const refusal =
+          uploadSizeRefusal(file, largeMedia) ??
+          (source && uploadSizeRefusal(source, largeMedia)
+            ? 'Could not attach sidecar preview'
+            : null);
+        return {
+          id,
+          name: file.name,
+          sizeBytes: file.size,
+          progress: 0,
+          status: refusal ? 'error' : 'queued',
+          ...(refusal
+            ? {
+                error: refusal,
+                refused: true,
+                ...(uploadSizeRefusal(file, largeMedia)
+                  ? {
+                      refusalFile: {
+                        name: file.name,
+                        size: file.size,
+                        type: file.type,
+                        largeMedia,
+                      },
+                    }
+                  : { errorKind: 'sidecar' as const }),
+              }
+            : {}),
+          ...(afterId ? { afterId } : {}),
+        };
+      });
+      setUploads((prev) => [...prev, ...added]);
+    },
+    [largeMedia],
+  );
 
   const pauseUpload = useCallback(
     (id: string) => {
