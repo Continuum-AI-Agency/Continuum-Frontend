@@ -22,6 +22,8 @@ export type CallListenButtonProps = {
   /** The saved board open on the page, offered as «El tablero abierto». */
   openBoard: { canvasId: string; name: string } | null;
   onOpenCanvas(canvasId: string): void;
+  /** Live started listening on this computer: the page closes the chat so the board shows big. */
+  onListening?: () => void;
   className?: string;
 };
 
@@ -69,7 +71,7 @@ export function CallListenButton(props: CallListenButtonProps) {
   return <CallListen {...props} />;
 }
 
-function CallListen({ brandId, openBoard, onOpenCanvas, className }: CallListenButtonProps) {
+function CallListen({ brandId, openBoard, onOpenCanvas, onListening, className }: CallListenButtonProps) {
   const locale = useCallLiveLocale();
   const copy = callLiveCopy(locale);
   const session = useCallLiveSession();
@@ -110,6 +112,7 @@ function CallListen({ brandId, openBoard, onOpenCanvas, className }: CallListenB
               if (!ok || !stream) return;
               setOpen(false);
               onOpenCanvas(stream.canvasId);
+              onListening?.();
             })
         }
       />

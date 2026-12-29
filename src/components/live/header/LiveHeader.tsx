@@ -470,6 +470,8 @@ export function LiveHeader({
           brandId={brandId}
           openBoard={saved ? { canvasId: saved.id, name: saved.name } : null}
           onOpenCanvas={onOpenCanvas}
+          // Screen 2: the chat closes while you share, so the board shows big; «Chat» opens it again.
+          onListening={onChatOpenChange ? () => onChatOpenChange(false) : undefined}
         />
       ) : null}
       {onChatOpenChange ? (
