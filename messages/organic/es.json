@@ -361,6 +361,7 @@
       "run_stopped": "La ejecución se detuvo a mitad de camino.",
       "placement_check_failed": "No pudimos preparar el contenido terminado para el Planner.",
       "placement_partial": "Algunos borradores del Planner no se guardaron. Los guardados se mantienen; al colocar de nuevo solo se agregan los que faltan.",
+      "campaign_not_filed": "Los anuncios no se enviaron a Ejecutar. No se creó nada en la campaña.",
       "step_stopped": "Este paso se detuvo."
     },
     "reloaded": "Cargamos la última versión guardada.",

@@ -246,6 +246,7 @@ export const creativeStepFailureSchema = z.enum([
   'run_stopped',
   'placement_check_failed',
   'placement_partial',
+  'campaign_not_filed',
   'step_stopped',
 ]);
 export type CreativeStepFailure = z.infer<typeof creativeStepFailureSchema>;
@@ -257,6 +258,7 @@ export const CREATIVE_STEP_FAILURE_TEXT: Record<CreativeStepFailure, string> = {
   run_stopped: 'Run stopped. Inspect outputs in Canvas.',
   placement_check_failed: 'Check the finished media, account and time in Planner.',
   placement_partial: 'Some Planner drafts could not be saved. Review the remaining placements.',
+  campaign_not_filed: 'The ads were not sent to Ejecutar. Nothing was created in the campaign.',
   step_stopped: 'Stopped. Check the saved results before starting another review.',
 };
 
@@ -270,6 +272,8 @@ export const CREATIVE_STEP_FAILURE_GUIDANCE: Record<
   placement_check_failed: { recovery: 'check_planner', retrySafe: true },
   // Placement resumes only the unfinished slots under the same per-slot key.
   placement_partial: { recovery: 'check_planner', retrySafe: true },
+  // Filing is keyed by the proposal: sending again returns the plan already filed, if any.
+  campaign_not_filed: { recovery: 'check_canvas', retrySafe: true },
   step_stopped: { recovery: 'check_canvas_and_planner', retrySafe: false },
 };
 

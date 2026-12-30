@@ -5,7 +5,8 @@
 // creative-screens/c1-pestana, c4-a-ficha, c4-b-boceto, c5-listas and c5-organico. No query
 // fetches: the pure views take the fixtures directly.
 //
-//   ?state=all|picker|empty|review|sketches|refused|expired|creating|ready|partial|scheduled|published|failed
+//   ?state=all|picker|empty|review|variation|new|teammate|sketches|refused|expired|creating|ready|partial|
+//     scheduled|published|failed|campaign-review|campaign-ready|campaign-paused|campaign-admin|campaign-failed
 //   (all: the cards only; one state: its card and the pane; sketches: with option B's sketches;
 //   empty: the picker and a project without a proposal)
 //   ?lang=es|en
@@ -16,7 +17,9 @@ import { CreativeCardView } from '@/components/live/creative/LiveCreativeCard';
 import { CreativeProjectPaneView } from '@/components/live/creative/pane/CreativeProjectPane';
 import { ProjectTabPickerView } from '@/components/live/creative/ProjectTabPicker';
 import {
+  adsIn,
   CREATIVE_NOW,
+  campaignPlan,
   creativeFixtures as fx,
   creativeLogo,
   creativePreviews,
@@ -33,6 +36,9 @@ type Shot = { key: string; props: Omit<CreativeCardViewProps, 'locale' | 'canvas
 
 const SHOTS: Shot[] = [
   { key: 'review', props: { proposal: fx.review } },
+  { key: 'variation', props: { proposal: fx.variation } },
+  { key: 'new', props: { proposal: fx.freshPiece } },
+  { key: 'teammate', props: { proposal: fx.review, mine: false } },
   { key: 'sketches', props: { proposal: fx.review, previews: creativePreviews } },
   { key: 'refused', props: { proposal: fx.priceMoved, refusal: { reason: 'price_changed' } } },
   { key: 'expired', props: { proposal: fx.expired } },
@@ -42,6 +48,23 @@ const SHOTS: Shot[] = [
   { key: 'scheduled', props: { proposal: fx.scheduled, confirmedAt: '2026-12-28T16:51:00.000Z' } },
   { key: 'published', props: { proposal: fx.published, confirmedAt: '2026-12-28T16:52:00.000Z' } },
   { key: 'failed', props: { proposal: fx.failed } },
+  { key: 'campaign-review', props: { proposal: fx.campaignReview } },
+  { key: 'campaign-ready', props: { proposal: fx.campaignReady } },
+  { key: 'campaign-paused', props: { proposal: fx.campaignSent, campaign: campaignPlan() } },
+  {
+    key: 'campaign-admin',
+    props: {
+      proposal: fx.campaignSent,
+      campaign: campaignPlan({ turnOn: { executionId: 'plan-2', status: 'scheduled', waitingFor: 'admin' } }),
+    },
+  },
+  {
+    key: 'campaign-failed',
+    props: {
+      proposal: fx.campaignSent,
+      campaign: campaignPlan({ status: 'failed', ads: adsIn('paused', 'unverified') }),
+    },
+  },
 ];
 
 const FOLD = 'flex items-start gap-[6px] text-[12px] leading-[1.5] text-[var(--live-chrome-ink-muted)]';
@@ -74,6 +97,7 @@ export function LiveCreativeHarness() {
     onDecide: () => {},
     onAdjust: () => {},
     onReprice: () => {},
+    onTurnOn: () => {},
   } as const;
   const picker = (
     <Column label={state === 'all' ? 'picker' : undefined}>
@@ -98,6 +122,7 @@ export function LiveCreativeHarness() {
         proposal={paneShot === 'empty' ? null : paneShot.props.proposal}
         locale={locale}
         canvasHref={common.canvasHref}
+        campaign={paneShot === 'empty' ? null : paneShot.props.campaign}
         previews={state === 'sketches' ? creativePreviews : null}
         logoUrl={creativeLogo}
         timeZone={common.timeZone}

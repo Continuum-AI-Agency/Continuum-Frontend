@@ -4,19 +4,30 @@
 // of its USD quote, so the card's number is `worst_case_minor` itself, which for organic runs
 // (one attempt) is also the expected figure.
 //
-// Per piece, as the engine owner said (2026-12-28): the hook and the copy come from the caption
-// that posts it (`placements[].caption`), the format from the node's `aspectRatio`, what changes
-// from the edit review (`editReview[].summary`). Pieces that run the same prompt at another aspect
-// ratio are one variation in several formats. What the proposal does not carry yet (what stays the
-// same, whether the photo changes, the base post's link and thumbnail, the credits actually spent)
-// is left out rather than guessed; FICHA_GAPS names it.
+// A proposal filed since 2026-12-29 says what was asked for: `summary`, `base`, `variations` and
+// `campaign` (CREATIVE_REQUEST_FIELDS), and those are read as they are. An older one carries none of
+// them and is still read by derivation: the base is a wire the proposal did not make (or the piece it
+// edits), and pieces that run the same prompt at another aspect ratio are one variation in several
+// formats. In both, the hook and the copy of a piece come from the text that posts it
+// (`placements[].caption`, a campaign ad's `primaryText`) and its format from the node's
+// `aspectRatio`. What the proposal does not carry is left out rather than guessed; FICHA_GAPS
+// names it.
 
-import type {
-  CreativeProposal,
-  CreativeStepFailure,
-  PublishPlatform,
+import {
+  CREATIVE_BASE_REF,
+  CREATIVE_CHANGE_KINDS,
+  CREATIVE_REQUEST_FIELDS,
+  type CreativeBase,
+  type CreativeProposal,
+  type CreativeSketches,
+  type CreativeStepFailure,
+  type CreativeVariation as CreativeVariationInput,
+  creativeDestinationOf,
+  creativeKindOf,
+  creativeStepFailureOf,
+  plannerDraftHref,
+  type PublishPlatform,
 } from '@continuum/contracts';
-import { creativeStepFailureOf, plannerDraftHref } from '@continuum/contracts';
 
 export type CreativePhase =
   | 'review'
@@ -48,24 +59,53 @@ export type CreativePiece = {
   slots: number;
 };
 
-/** One variation: the pieces that run the same prompt, one per format. */
+export type CreativeChange = CreativeVariationInput['changes'][number];
+export type CreativeChangeKind = CreativeChange['kind'];
+
+/** One variation: the pieces of one `group` (or, in an older proposal, of one prompt). */
 export type CreativeVariation = {
   /** 1-based, in the order the proposal names its pieces. */
   index: number;
   refs: string[];
   hook: string | null;
   formats: string[];
+  /** What it changes against the base, as the proposal says it; absent when it says nothing. */
+  changes?: CreativeChange[];
+};
+
+/** The piece the new ones start from. The Library pins come only with `input.base`. */
+export type CreativeFichaBase = {
+  ref: string;
+  label: string | null;
+  /** The base post's own text; for an edit, the engine's review of it. */
+  summary: string | null;
+} & Partial<Pick<CreativeBase, 'media' | 'assetId' | 'versionId' | 'date'>>;
+
+/** The ads the finished pieces become, every one created paused. */
+export type CreativeFichaCampaign = {
+  name: string | null;
+  adSets: { id: string; name: string }[];
+  /** Ads to create: one per piece and ad set. */
+  ads: number;
+  /** Pieces that must be ready before they can be sent. */
+  pieces: number;
+  /** Each new ad that takes over from a live one. The proposal names the live one by id only. */
+  replaces: { name: string; adId: string }[];
 };
 
 export type CreativeFicha = {
   id: string;
   revision: number;
   phase: CreativePhase;
+  /** The conclusion in one line: `summary`, else the proposal's title. */
   title: string;
+  /** Null when the proposal does not say (an older one, or one that only edits the Canvas). */
+  kind: 'new' | 'variation' | null;
   pieces: CreativePiece[];
   variations: CreativeVariation[];
-  /** An existing Canvas piece the new ones start from, or the piece an edit changes. */
-  base: { ref: string; label: string | null; summary: string | null } | null;
+  base: CreativeFichaBase | null;
+  /** Kinds no change names: they stay as in the base. Empty when the proposal does not say. */
+  keeps: CreativeChangeKind[];
   /** Changes to pieces already on the Canvas, as the engine's edit review names them. */
   edits: { ref: string; label: string; summary: string }[];
   /** Distinct aspect ratios, in the order the pieces name them. */
@@ -85,6 +125,7 @@ export type CreativeFicha = {
     hooks: string[];
     updatesDraft: boolean;
   } | null;
+  campaign: CreativeFichaCampaign | null;
   /** The engine's quote. `null` when nothing in the proposal generates (no spend). */
   price: {
     credits: number;
@@ -94,7 +135,11 @@ export type CreativeFicha = {
     /** False while the engine still lists unknowns: Crear stays off until it re-prices. */
     bounded: boolean;
   } | null;
-  /** Slots whose output is ready or already a Planner draft. */
+  /** Credits the finished runs were billed; null while not known (never read as the maximum). */
+  spent: number | null;
+  /** Anything ran, so "nothing was spent" cannot be said without `spent`. */
+  ran: boolean;
+  /** Slots (or campaign pieces) whose output is ready or already a Planner draft. */
   readySlots: number;
   /**
    * The first Planner draft a placement wrote, on the reader's day its slot posts: where «Ver en
@@ -106,32 +151,9 @@ export type CreativeFicha = {
   failure: CreativeStepFailure | null;
 };
 
-/**
- * Free sketches of an open proposal (option B, `cq/2026-W53/local-creative-sketch`): the shape of
- * contracts' `CreativeSketches` on that branch, mirrored here as a typed hook until it lands. Then
- * import `CreativeSketches` instead, parse `creativeProposalViewSchema` in lib/live/projects.ts and
- * pass `proposal.previews` to the card (the Backend reads them with `readSketches`).
- */
-export type CreativePreviewsHook = {
-  status: 'pending' | 'ready' | 'unavailable';
-  items: {
-    ref: string;
-    url: string;
-    width: number;
-    height: number;
-    provisional: boolean;
-    photo: 'final' | 'existing' | 'reference' | 'library' | 'neutral';
-    layers: { name: string; final: boolean }[];
-  }[];
-  skipped?: number;
-  /** How many of `skipped` are video: never sketched, named so no piece goes unmentioned. */
-  skippedVideos?: number;
-  expiresAt?: string;
-};
-
 /** Drawn sketches, how many carry a stand-in photo and how many videos got none; null until ready. */
 export function sketchesOf(
-  previews: CreativePreviewsHook | null | undefined,
+  previews: CreativeSketches | null | undefined,
 ): { drawn: number; provisional: number; skippedVideos: number } | null {
   if (previews?.status !== 'ready') return null;
   const skippedVideos = previews.skippedVideos ?? 0;
@@ -145,14 +167,10 @@ export function sketchesOf(
 
 /** What the card would show and the proposal cannot say yet (a question to the engine owner). */
 export const FICHA_GAPS = [
-  /** "Igual": what stays the same as the base. */
-  'piece_keeps',
-  /** "la foto en 2": whether a variation changes the photo (Duane's `variations[].changes`). */
-  'piece_photo',
   /** `editReview[].summary` is the engine's English working text, not the brand's language. */
   'change_words',
-  'base_post',
-  'spent_credits',
+  /** The name of the ad a campaign ad replaces: the proposal carries its id. */
+  'replaced_ad_name',
   'output_preview',
   /** The pane's "Antes en este proyecto": the read gives the newest proposal of a room only. */
   'room_history',
@@ -227,6 +245,7 @@ function phaseOf(p: CreativeProposal): CreativePhase {
 
 export function creativeFichaOf(p: CreativeProposal, now: Date = new Date()): CreativeFicha {
   const { input } = p;
+  const typed = CREATIVE_REQUEST_FIELDS.some((field) => input[field] !== undefined);
   const refs = new Set(input.nodes.map((node) => node.ref));
   const byRef = new Map(input.nodes.map((node) => [node.ref, node]));
   const wiredText = (ref: string): string | null => {
@@ -247,7 +266,10 @@ export function creativeFichaOf(p: CreativeProposal, now: Date = new Date()): Cr
     .map((node) => {
       const data = dataOf(node);
       const posts = input.placements.filter((slot) => slot.ref === node.ref);
-      const copy = posts[0]?.caption ?? null;
+      const copy =
+        posts[0]?.caption ??
+        input.campaign?.ads.find((ad) => ad.ref === node.ref)?.primaryText ??
+        null;
       return {
         ref: node.ref,
         type: node.type,
@@ -263,34 +285,69 @@ export function creativeFichaOf(p: CreativeProposal, now: Date = new Date()): Cr
       };
     });
 
+  const described = new Map<string, CreativeVariationInput[]>();
+  for (const item of input.variations ?? [])
+    described.set(item.group, [...(described.get(item.group) ?? []), item]);
+  const describedRefs = new Set(input.variations?.map((item) => item.ref));
+  // Beside described variations, a piece that only feeds another one is not a variation itself.
+  const feeds = (ref: string) =>
+    input.connections.some((edge) => edge.from_ref === ref && refs.has(edge.to_ref));
   // The same prompt and model at another aspect ratio is the same variation in another format.
   const groups = new Map<string, CreativePiece[]>();
   for (const piece of pieces) {
+    if (describedRefs.has(piece.ref) || (describedRefs.size && feeds(piece.ref))) continue;
     const key = piece.prompt ? `${piece.type}\u0000${piece.model ?? ''}\u0000${piece.prompt}` : piece.ref;
     groups.set(key, [...(groups.get(key) ?? []), piece]);
   }
-  const variations: CreativeVariation[] = [...groups.values()].map((group, i) => ({
-    index: i + 1,
-    refs: group.map((piece) => piece.ref),
-    hook: group.find((piece) => piece.hook)?.hook ?? null,
-    formats: [...new Set(group.flatMap((piece) => (piece.aspectRatio ? [piece.aspectRatio] : [])))],
-  }));
+  const ratioOf = (ref: string) => text(dataOf(byRef.get(ref) ?? {}).aspectRatio);
+  const variationOf = (group: string[]): Omit<CreativeVariation, 'index'> => ({
+    refs: group,
+    hook: pieces.find((piece) => group.includes(piece.ref) && piece.hook)?.hook ?? null,
+    formats: [...new Set(group.flatMap((ref) => ratioOf(ref) ?? []))],
+  });
+  const variations: CreativeVariation[] = [
+    ...[...described.values()].map((items) => ({
+      ...variationOf(items.map((item) => item.ref)),
+      changes: [
+        ...new Map(
+          items.flatMap((item) => item.changes).map((c) => [`${c.kind}\u0000${c.text}`, c]),
+        ).values(),
+      ],
+    })),
+    ...[...groups.values()].map((group) => variationOf(group.map((piece) => piece.ref))),
+  ].map((variation, i) => ({ index: i + 1, ...variation }));
+  const changed = new Set(input.variations?.flatMap((item) => item.changes.map((c) => c.kind)));
+  const keeps = input.variations ? CREATIVE_CHANGE_KINDS.filter((kind) => !changed.has(kind)) : [];
   // What changes on pieces already on the Canvas: the engine's edit review, label and summary.
   const edits = (p.editReview ?? []).map(({ ref, label, summary }) => ({ ref, label, summary }));
-  // A wire from a node the proposal does not make reads an existing Canvas piece: the base.
-  const baseRef = input.connections.find((edge) => !refs.has(edge.from_ref))?.from_ref ?? null;
+  // Only an older proposal: a wire from a node it does not make reads an existing Canvas piece, the
+  // base. One that says what was asked for names its base, and any other such wire is a reference.
+  const baseRef = typed
+    ? null
+    : (input.connections.find((edge) => !refs.has(edge.from_ref))?.from_ref ?? null);
   const editBase = edits[0] ?? null;
-  const base = baseRef
+  const named = input.base;
+  const base: CreativeFichaBase | null = named
     ? {
-        ref: baseRef,
-        label: edits.find((e) => e.ref === baseRef)?.label ?? null,
-        summary: edits.find((e) => e.ref === baseRef)?.summary ?? null,
+        ref: named.nodeId ?? CREATIVE_BASE_REF,
+        label: named.label,
+        summary: named.text ?? null,
+        media: named.media,
+        assetId: named.assetId,
+        versionId: named.versionId,
+        date: named.date,
       }
-    : editBase
-      ? { ref: editBase.ref, label: editBase.label, summary: editBase.summary }
-      : null;
+    : baseRef
+      ? {
+          ref: baseRef,
+          label: edits.find((e) => e.ref === baseRef)?.label ?? null,
+          summary: edits.find((e) => e.ref === baseRef)?.summary ?? null,
+        }
+      : editBase
+        ? { ref: editBase.ref, label: editBase.label, summary: editBase.summary }
+        : null;
 
-  const formats = [...new Set(pieces.flatMap((piece) => (piece.aspectRatio ? [piece.aspectRatio] : [])))];
+  const formats = [...new Set(variations.flatMap((variation) => variation.formats))];
 
   const lines = p.quote?.runs.flatMap((run) => run.lines) ?? [];
   const output = lines.length
@@ -321,6 +378,19 @@ export function creativeFichaOf(p: CreativeProposal, now: Date = new Date()): Cr
       }
     : null;
 
+  const ads = creativeDestinationOf(input) === 'campaign_ad' ? input.campaign : undefined;
+  const campaign: CreativeFichaCampaign | null = ads
+    ? {
+        name: ads.campaignName ?? null,
+        adSets: ads.adSets.map(({ id, name }) => ({ id, name: name ?? id })),
+        ads: ads.ads.length * ads.adSets.length,
+        pieces: ads.ads.length,
+        replaces: ads.ads.flatMap(({ name, replacesAdId }) =>
+          replacesAdId ? [{ name, adId: replacesAdId }] : [],
+        ),
+      }
+    : null;
+
   const quote = p.quote;
   const price = quote
     ? {
@@ -332,11 +402,11 @@ export function creativeFichaOf(p: CreativeProposal, now: Date = new Date()): Cr
       }
     : null;
 
-  // Receipt 0 is the run; the rest are the slots in the reviewed order.
+  // Receipt 0 is the run; the rest are the slots (or campaign pieces) in the reviewed order.
   const slotReceipts = p.receipts.slice(1);
   const delivered = slotReceipts.map((r) => r.status);
   const delivery =
-    p.status !== 'delivered'
+    p.status !== 'delivered' || campaign
       ? null
       : delivered.length && delivered.every((s) => s === 'published')
         ? 'published'
@@ -346,22 +416,27 @@ export function creativeFichaOf(p: CreativeProposal, now: Date = new Date()): Cr
     id: p.id,
     revision: p.revision,
     phase: phaseOf(p),
-    title: input.title,
+    title: input.summary ?? input.title,
+    kind: typed && (input.base || input.nodes.length) ? creativeKindOf(input) : null,
     pieces,
     variations,
     base,
+    keeps,
     edits,
     formats,
     output,
     destination,
+    campaign,
     price,
+    spent: p.spent?.credits ?? null,
+    ran: p.receipts.length > 0,
     readySlots: slotReceipts.filter((r) => ['ready', 'placed', 'scheduled', 'published'].includes(r.status))
       .length,
     delivery,
     plannerDraft: plannerDraftOf(slotReceipts, slots),
     reviewNotes: p.review?.notes.length ?? 0,
-    // A run still `running` with an error is a placement that left some posts out: placing again
-    // (Programar / Publicar ahora) places the rest.
+    // A run still `running` with an error is a placement that left some posts out, or ads that were
+    // not sent to Ejecutar: deciding again resumes it.
     failure:
       p.status === 'failed' || (p.status === 'running' && p.error)
         ? creativeStepFailureOf(p.error)
@@ -396,6 +471,7 @@ export function plannerHrefOf(draft: CreativeFicha['plannerDraft']): string | nu
 export function creativeActionsOf(f: CreativeFicha): {
   create: boolean;
   deliver: boolean;
+  campaign: boolean;
   reject: boolean;
 } {
   const deliverable =
@@ -404,6 +480,7 @@ export function creativeActionsOf(f: CreativeFicha): {
   return {
     create: f.phase === 'review' && (f.price === null || (f.price.bounded && !f.price.expired)),
     deliver: deliverable,
+    campaign: f.campaign !== null && f.phase === 'ready' && f.readySlots === f.campaign.pieces,
     reject: f.phase === 'review' || f.phase === 'ready' || f.phase === 'placed',
   };
 }

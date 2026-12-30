@@ -8,17 +8,27 @@
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import {
+  type CreativeProposal,
+  creativeProposalSchema,
   describeLiveSelection,
   type LiveCanvas,
   type LiveModule,
   type LiveNowResponse,
+  type LiveProject,
   type LiveSelection,
 } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { type ReactNode, useCallback, useState } from 'react';
+import { ApiError } from '@/lib/api/errors';
 import { moduleOf, RECORDED, type RecordedEntry } from '../archetypes/__fixtures__';
+import {
+  CREATIVE_CANVAS_ID,
+  creativeFixtures,
+  creativeProject,
+} from '../creative/__fixtures__/proposals';
+import { openCreativeAdjust } from '../creative/events';
 import type * as ComposerModule from './index';
 
 // The composer's push-to-talk button reads through React Query, as the app's shell provides.
@@ -96,9 +106,64 @@ const sharedThread = {
     createdAt: `2026-12-28T15:0${i}:00Z`,
   })),
 };
+// A conversation whose answer filed a proposal: the frame is stored with the answer.
+const creativeThread = {
+  threadId: 'thread-creative-1',
+  title: 'Posts del jueves',
+  legs: ['organic'],
+  messages: [
+    { id: 'organic:1', leg: 'organic', role: 'user', content: 'Hazme tres posts' },
+    {
+      id: 'organic:2',
+      leg: 'organic',
+      role: 'assistant',
+      content: 'Te dejé la propuesta.',
+      uiCards: [
+        {
+          type: 'ui.creative_proposal',
+          data: {
+            sessionId: 'thread-creative-1',
+            roomId: '00000000-0000-4000-8000-00000000c0a1',
+            proposalId: '00000000-0000-4000-8000-00000000c0a2',
+            revision: 1,
+            status: 'proposed',
+          },
+        },
+      ],
+    },
+  ].map((message, i) => ({
+    ...message,
+    threadId: 'thread-creative-1',
+    createdAt: `2026-12-28T15:0${i}:00Z`,
+  })),
+};
+// The brand's project tabs, and what a project's proposal read answers (null: the read fails).
+let projectTabs: LiveProject[] = [];
+let projectProposal: CreativeProposal | null = null;
+const proposalReads: { path: string; body: unknown }[] = [];
 mock.module('@/lib/api/http', () => ({
-  request: async ({ path }: { path: string }) => {
+  request: async ({ path, method, body }: { path: string; method?: string; body?: unknown }) => {
     httpCalls.push(path);
+    if (path.startsWith('/api/jaina/chat/threads/thread-creative-1/messages')) return creativeThread;
+    if (path.startsWith('/api/live/projects?')) return { projects: projectTabs };
+    if (path === '/api/live/projects' && method === 'POST') {
+      const made = { ...projectOf('Rebajas'), canvasId: '00000000-0000-4000-8000-00000000c0f9' };
+      projectTabs = [...projectTabs, made];
+      return { project: made, canvas: {} };
+    }
+    if (path.endsWith('/proposal')) {
+      proposalReads.push({ path, body });
+      if (!projectProposal) throw new ApiError('down', 503, undefined, {} as never);
+      return {
+        project: projectTabs[0],
+        sessionId: (body as { sessionId?: string }).sessionId ?? null,
+        proposal: projectProposal,
+        previews: null,
+        mine: true,
+        openUrl: '/organic',
+        campaign: null,
+      };
+    }
     if (path.startsWith('/api/jaina/chat/threads/thread-held-1/messages')) return storedThread;
     if (path.startsWith('/api/jaina/chat/threads/thread-shared-1/messages')) return sharedThread;
     throw new Error(`unexpected ${path}`);
@@ -140,6 +205,11 @@ const leg = (threadId: string, name: string, status: string, extra: object = {})
   id: `leg:${name}`,
   data: { leg: name, status, sessionId: threadId, position: null, ...extra },
 });
+
+const projectOf = (name: string): LiveProject => ({ ...creativeProject, brandId: BRAND, name });
+/** The last question the picker's answer, or a plain message, brought: what Jaina files next. */
+const FILE_Q = 'Cámbiale el gancho';
+const ASK_TAB_Q = 'Hazme un creativo nuevo';
 
 // A Canvas proposal filed in the studio's room: a small card in every chat.
 const CREATIVE_Q = 'Hazme tres posts para el jueves con la foto de la tienda';
@@ -204,6 +274,41 @@ function answerFor(input: Sent, threadId: string, n: number): Array<Record<strin
         type: 'data-jaina-organic',
         id: `organic:run-1:p2-${n}`,
         data: { type: 'ui.creative_proposal', data: proposal(2, 'Tres posts del jueves'), seq: 2 },
+      },
+      leg(threadId, 'organic', 'done'),
+    ];
+  }
+  if (input.query === ASK_TAB_Q) {
+    return [
+      route(threadId, 'organic', ['organic']),
+      { type: 'text', text: '¿En qué proyecto lo hago?' },
+      {
+        type: 'data-jaina-organic',
+        id: `organic:run-1:need-${n}`,
+        data: { type: 'ui.creative_project_needed', data: { sessionId: threadId }, seq: 1 },
+      },
+      leg(threadId, 'organic', 'done'),
+    ];
+  }
+  if (input.query === FILE_Q) {
+    return [
+      route(threadId, 'organic', ['organic']),
+      { type: 'text', text: 'Listo, cambié el gancho.' },
+      {
+        type: 'data-jaina-organic',
+        id: `organic:run-2:p-${n}`,
+        data: {
+          type: 'ui.creative_proposal',
+          data: {
+            sessionId: threadId,
+            roomId: ROOM,
+            proposalId: PROPOSAL,
+            revision: 3,
+            status: 'proposed',
+            title: 'Con otro gancho',
+          },
+          seq: 1,
+        },
       },
       leg(threadId, 'organic', 'done'),
     ];
@@ -349,6 +454,10 @@ afterEach(() => {
   sent.length = 0;
   stream.hold = false;
   stream.finish = null;
+  projectTabs = [];
+  projectProposal = null;
+  proposalReads.length = 0;
+  queryClient.clear();
 });
 
 function chatTree(props: Partial<ComposerModule.LiveChatProps> = {}, locale = 'es') {
@@ -561,6 +670,175 @@ describe('LiveChat: one Jaina', () => {
     expect(href.searchParams.get('panes')).toBe('chat,canvas');
     // Live draws it itself: no "read it on the Jaina page" note for it.
     expect(screen.queryByTestId('live-chat-open-full')).toBeNull();
+  });
+
+  describe('creative projects', () => {
+    const inRoom = (name = 'Promo enero'): LiveProject => ({ ...projectOf(name), roomId: ROOM });
+    const priced = () =>
+      creativeProposalSchema.parse({
+        ...creativeFixtures.review,
+        quote: { ...creativeFixtures.review.quote, expires_at: '2999-01-01T00:00:00.000Z' },
+      });
+
+    it('a proposal in a project’s room is the full card, on that project whatever tab is open', async () => {
+      const other = {
+        ...projectOf('Otro'),
+        canvasId: '00000000-0000-4000-8000-00000000c0f1',
+        roomId: '00000000-0000-4000-8000-00000000c0f2',
+      };
+      projectTabs = [inRoom(), other];
+      projectProposal = priced();
+      renderChat({ viewed: { canvasId: other.canvasId, locked: false } });
+      await waitFor(() => expect(screen.getByTestId('live-chat-project').textContent).toContain('Otro'));
+      await askText(CREATIVE_Q);
+      // The open project tab goes with the turn, as its room.
+      expect(sent[0]?.canvasRoom).toEqual({ roomId: other.roomId, selection: [] });
+      await screen.findByTestId('creative-card-create');
+      expect(screen.queryByTestId('creative-proposal-card')).toBeNull();
+      expect(proposalReads[0]).toEqual({
+        path: `/api/live/projects/${CREATIVE_CANVAS_ID}/proposal`,
+        body: { brandId: BRAND, sessionId: sessionOf() },
+      });
+    });
+
+    it('a newer revision filed by a later turn replaces the older card and is read again', async () => {
+      projectTabs = [inRoom()];
+      projectProposal = priced();
+      renderChat();
+      await askText(CREATIVE_Q);
+      await screen.findByTestId('creative-card-create');
+      const before = proposalReads.length;
+      await askText(FILE_Q);
+      await waitFor(() => expect(proposalReads.length).toBeGreaterThan(before));
+      await screen.findByTestId('creative-card-create');
+      expect(screen.getAllByTestId('creative-card')).toHaveLength(1);
+      const [first, second] = turns();
+      expect(within(first as HTMLElement).queryByTestId('creative-card')).toBeNull();
+      expect(within(second as HTMLElement).getByTestId('creative-card')).toBeTruthy();
+      // The conversation goes on in the project it filed in, with no tab open.
+      await askText('Gracias');
+      expect(sent.at(-1)?.canvasRoom).toEqual({ roomId: ROOM, selection: [] });
+    });
+
+    it('keeps the small card when the project’s proposal cannot be read', async () => {
+      projectTabs = [inRoom()];
+      queryClient.setDefaultOptions({ queries: { retry: false } });
+      renderChat();
+      await askText(CREATIVE_Q);
+      expect((await screen.findByTestId('creative-proposal-card')).textContent).toContain(
+        'Tres posts del jueves',
+      );
+      queryClient.setDefaultOptions({});
+    });
+
+    it('asked which tab, the tab picked opens and answers for the person, with its room', async () => {
+      projectTabs = [inRoom()];
+      const opened: (string | null)[] = [];
+      renderChat({ onOpenCanvas: (id) => opened.push(id) });
+      await askText(ASK_TAB_Q);
+      expect(sent[0]?.canvasRoom).toBeUndefined();
+      const pick = await screen.findByTestId('project-tab-picker-project');
+      // The question is the chat's own: no "read it on the Jaina page" for it.
+      expect(screen.queryByTestId('live-chat-open-full')).toBeNull();
+      await act(async () => {
+        fireEvent.click(pick);
+      });
+      await waitFor(() => expect(sent).toHaveLength(2));
+      expect(sent[1]).toMatchObject({
+        query: 'En “Promo enero”.',
+        sessionId: sessionOf(),
+        canvasRoom: { roomId: ROOM, selection: [] },
+      });
+      expect(opened).toEqual([CREATIVE_CANVAS_ID]);
+      // The picker folds to the tab chosen, under the turn that asked.
+      expect(screen.queryByTestId('project-tab-picker')).toBeNull();
+      const chosen = within(turns()[0] as HTMLElement).getByTestId('project-tab-chosen');
+      expect(chosen.textContent).toBe('Pestaña · Promo enero');
+      expect(screen.getByTestId('live-chat-project').textContent).toBe(
+        'Los creativos van a “Promo enero”',
+      );
+    });
+
+    it('a project made in the picker is the answer too', async () => {
+      renderChat({}, 'en');
+      await askText(ASK_TAB_Q);
+      await act(async () => {
+        fireEvent.click(await screen.findByTestId('project-tab-picker-new'));
+      });
+      fireEvent.change(screen.getByTestId('project-tab-picker-name'), { target: { value: 'Rebajas' } });
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('project-tab-picker-make'));
+      });
+      await waitFor(() => expect(sent).toHaveLength(2));
+      expect(sent[1]?.query).toBe('In “Rebajas”.');
+      expect(screen.getByTestId('project-tab-chosen').textContent).toBe('Tab · Rebajas · new project');
+    });
+
+    it('a later turn puts an unanswered picker away', async () => {
+      projectTabs = [inRoom()];
+      renderChat();
+      await askText(ASK_TAB_Q);
+      await screen.findByTestId('project-tab-picker');
+      await askText(PAID_Q);
+      expect(screen.queryByTestId('project-tab-picker')).toBeNull();
+      expect(sent[1]?.canvasRoom).toBeUndefined();
+    });
+
+    it('"Ajustar" opens the chat with the project named, and never over what was typed', async () => {
+      projectTabs = [inRoom()];
+      const opened: boolean[] = [];
+      renderChat({
+        viewed: { canvasId: CREATIVE_CANVAS_ID, locked: false },
+        onOpenChange: (open) => opened.push(open),
+      });
+      await screen.findByTestId('live-chat-project');
+      const input = screen.getByTestId('live-chat-input') as HTMLTextAreaElement;
+      const adjust = () =>
+        act(async () => {
+          openCreativeAdjust({
+            canvasId: CREATIVE_CANVAS_ID,
+            proposalId: PROPOSAL,
+            revision: 1,
+            title: 'Tres posts',
+          });
+        });
+      await adjust();
+      expect(input.value).toBe('En “Promo enero”, ajusta “Tres posts”: ');
+      expect(opened).toEqual([true]);
+      await waitFor(() => expect(document.activeElement).toBe(input));
+      fireEvent.change(input, { target: { value: 'ya escribí' } });
+      await adjust();
+      expect(input.value).toBe('ya escribí');
+    });
+
+    it('a conversation opened again shows its card from the stored frame', async () => {
+      const realFetch = globalThis.fetch;
+      globalThis.fetch = (async () =>
+        new Response(JSON.stringify({ sessions: [], uiMessages: [] }), { status: 200 })) as typeof fetch;
+      try {
+        projectTabs = [inRoom()];
+        projectProposal = priced();
+        renderChat({ sessionId: 'thread-creative-1' });
+        await screen.findByTestId('creative-card-create');
+        expect(proposalReads[0]?.body).toEqual({ brandId: BRAND, sessionId: 'thread-creative-1' });
+        await waitFor(() =>
+          expect(screen.getByTestId('live-chat-project').textContent).toContain('Promo enero'),
+        );
+      } finally {
+        globalThis.fetch = realFetch;
+      }
+    });
+
+    it('the Jaina page has no project tabs: it reads none, asks for none and keeps the small card', async () => {
+      projectTabs = [inRoom()];
+      renderChat({ surface: 'page' });
+      await askText(ASK_TAB_Q);
+      await askText(CREATIVE_Q);
+      expect(screen.getByTestId('creative-proposal-card')).toBeTruthy();
+      expect(screen.queryByTestId('project-tab-picker')).toBeNull();
+      expect(sent[1]?.canvasRoom).toBeUndefined();
+      expect(httpCalls).toEqual([]);
+    });
   });
 
   it('on the Jaina page, sends no canvas, draws the cards through the slot, and answers them on the same thread', async () => {

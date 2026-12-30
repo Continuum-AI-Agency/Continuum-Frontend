@@ -21,6 +21,8 @@ import {
 } from '@continuum/contracts';
 import { type JainaTurnFacts, jainaTurnFactsOf, lastLegOf } from '@/lib/jaina/turnParts';
 
+export type ChosenTab = { name: string; created: boolean };
+
 export type ChatTurn = {
   kind: 'turn';
   id: string;
@@ -51,6 +53,8 @@ export type ChatTurn = {
   restored?: boolean;
   /** Someone else asked it, in a thread shared with them (put back from the thread's history). */
   author?: { name: string | null };
+  /** The project tab chosen when Jaina asked, under this turn, where to build the creative. */
+  chosenTab?: ChosenTab;
   /** What the turn put on the canvas, frozen once the next Jaina turn is sent. */
   moduleIds?: readonly string[];
 };

@@ -353,6 +353,8 @@ export const JAINA_ORGANIC_CARD_FRAME_TYPES = [
   'context.media_resolution',
   // A Canvas proposal filed in the thread's room (`ui.creative_proposal`, streaming/organic.ts).
   'ui.creative_proposal',
+  // A creative was asked for with no project chosen: Live shows its project picker.
+  'ui.creative_project_needed',
   // A Video Studio edit waiting for review (proposeVideoEdit's card).
   'ui.video_review',
 ] as const;
