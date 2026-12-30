@@ -646,9 +646,11 @@ export async function uploadBrandFont(input: {
 export async function uploadTemplateFontFiles(
   brandId: string,
   files: readonly File[],
-): Promise<{ stored: string[]; refused: string[] }> {
+): Promise<{ stored: string[]; refused: string[]; forbidden?: boolean }> {
   const stored: string[] = [];
   const refused: string[] = [];
+  // The brand's role refused the upload (403): one sentence about the role, not one per file.
+  let forbidden = false;
   for (const file of files) {
     const names = readFontNames(await file.arrayBuffer());
     if (!names?.postScriptName) {
@@ -664,10 +666,11 @@ export async function uploadTemplateFontFiles(
       });
       stored.push(names.postScriptName);
     } catch (error) {
+      if ((error as { status?: unknown } | null)?.status === 403) forbidden = true;
       refused.push(`${file.name} (${error instanceof Error ? error.message : 'upload failed'})`);
     }
   }
-  return { stored, refused };
+  return { stored, refused, ...(forbidden ? { forbidden } : {}) };
 }
 
 /** Look for this template's missing faces in its package, then on Google Fonts. */

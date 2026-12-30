@@ -526,15 +526,26 @@ describe('TemplateDetail', () => {
     });
 
     await waitFor(() => expect(fact('Fonts')).toBe('1 · 1 missing'));
-    expect(check('Fonts').textContent).toContain('1 of 1 missing: Fresh Parsed Face');
+    expect(check('Fonts').textContent).toContain('1 of 1 fonts missing');
     expect(visibleText()).not.toContain('HeadingNow');
 
     // A missing face is the common case, so the footer fixes it rather than pointing at it.
     fireEvent.click(screen.getByRole('button', { name: 'Fix problems' }));
     await waitFor(() => expect(healTemplateFonts).toHaveBeenCalledWith(BRAND, ASSET));
     fireEvent.click(screen.getByRole('button', { name: 'Fonts details' }));
-    expect(await screen.findByText('Fresh Parsed Face · missing')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add font files' })).toBeTruthy();
+    // The face, its layers and its state; the refusal's sentence and both ways past it (cq B61).
+    const faces = await screen.findByRole('list', { name: 'Typefaces' });
+    expect(within(faces).getByRole('listitem').textContent).toBe(
+      'Fresh Parsed Face2 layersMissing',
+    );
+    expect(
+      screen.getByText(
+        /^1 font this template uses isn’t available to the render engine: Fresh Parsed Face\./,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Upload fonts' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Accept replacement' })).toBeTruthy();
+    expect(screen.getByText(/^Checked when the template opened · /)).toBeTruthy();
   });
 
   test('with nothing to fix, Investigate opens the ingest trail', async () => {

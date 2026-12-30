@@ -132,9 +132,10 @@ describe('templateChecks', () => {
         'fonts',
       ),
     ).toMatchObject({
-      state: 'fail',
+      // A warning: the render offers two ways past a missing face (cq B61).
+      state: 'warn',
       result: '1 of 2 missing: Geist',
-      ticks: ['pass', 'fail'],
+      ticks: ['pass', 'warn'],
     });
     expect(row({ fontReadiness: null, fontCheckFailed: true }, 'fonts')).toMatchObject({
       state: 'warn',
