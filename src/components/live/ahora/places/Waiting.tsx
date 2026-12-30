@@ -351,7 +351,7 @@ function Row({
           role="status"
         >
           <Check aria-hidden="true" className="size-3.5" />
-          {copy.applied(button.platform)}
+          {button.platform ? copy.applied(button.platform) : copy.done}
         </span>
       ) : decided?.state === 'approved' ? (
         <span className={PLACE_QUIET} role="status">

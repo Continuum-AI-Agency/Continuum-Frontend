@@ -339,8 +339,33 @@ export function createLiveRealtimeTail(
     }
   };
 
+  /**
+   * The modules the page holds still «Leyendo…» (a pending envelope), each asked of the serve step
+   * once. Run at the first join: a read that landed between the page's own read and the join sent
+   * its row while nobody listened, and the module read «Leyendo…» until a reload (cq W53 C4). A
+   * page read still in flight is waited for, since it may answer with a frame that landed since.
+   */
+  let askWaitingDue = false;
+  const askWaiting = (): void => {
+    if (canvasReadInFlight()) {
+      askWaitingDue = true;
+      return;
+    }
+    askWaitingDue = false;
+    for (const query of queryClient.getQueryCache().findAll({ queryKey: liveQueryKeys.all(brandId) })) {
+      if (!isCanvasQueryKey(query.queryKey)) continue;
+      const data = query.state.data as LiveNowResponse | undefined;
+      if (!data?.canvas) continue;
+      for (const module of data.modules)
+        if (module.envelope.status === 'pending' && module.state !== 'removed')
+          serve(data.canvas.id, module.id);
+    }
+  };
+
   const stopWatchingReads = queryClient.getQueryCache().subscribe((event) => {
-    if (event.type === 'updated' && isCanvasQueryKey(event.query.queryKey)) settle();
+    if (event.type !== 'updated' || !isCanvasQueryKey(event.query.queryKey)) return;
+    settle();
+    if (askWaitingDue) askWaiting();
   });
 
   const catchUp = (): Promise<void> => {
@@ -362,10 +387,15 @@ export function createLiveRealtimeTail(
     onStatus(status: string): void {
       if (joinedOnce && DROPPED_STATUSES.has(status)) dropped = true;
     },
-    /** The first join follows the page's own read; only a rejoin after a drop can have missed rows. */
+    /**
+     * The first join follows the page's own read, so it refetches nothing, but a module that read
+     * showed «Leyendo…» may have landed before the join: each one is asked again (askWaiting). Only
+     * a rejoin after a drop can have missed anything else.
+     */
     onSubscribed(): Promise<void> | undefined {
       if (!joinedOnce) {
         joinedOnce = true;
+        askWaiting();
         return undefined;
       }
       if (!dropped) return undefined;
