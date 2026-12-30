@@ -29,7 +29,8 @@ export function AhoraCompetition({
     <div className="group/place relative min-w-0" data-testid="live-ahora-competition">
       <PlaceHead sub={news.when ?? undefined} title={title} tools={tools} />
       {news.ads.length > 0 ? (
-        <div className="mt-2.5 grid grid-cols-2 gap-2">
+        // Two small tiles at any width: a full-width slot must not blow the ads up to a poster.
+        <div className="mt-2.5 grid grid-cols-[repeat(2,minmax(0,240px))] gap-2">
           {news.ads.map((ad) => (
             <figure className="m-0 min-w-0" data-testid="live-ahora-competition-ad" key={ad.id}>
               <PlaceTile
