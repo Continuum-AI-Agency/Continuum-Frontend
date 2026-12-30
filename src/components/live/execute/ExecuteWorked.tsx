@@ -4,7 +4,7 @@
 // (worked, got worse, no change, still measuring). The trend draws the measured points with the
 // day of the change marked. A change that got worse can be reverted where its steps allow it.
 
-import type { Execution } from '@continuum/contracts';
+import { type Execution, executionMoneyCurrency } from '@continuum/contracts';
 import { Activity, CircleCheck, CircleX, Minus, Undo2 } from '@/components/icons';
 import { useExecuteCopy, useExecuteLocale } from './copy';
 import { dayMonth, metricName, metricValue, signedPercent } from './format';
@@ -126,6 +126,7 @@ function WorkedRow({
   const locale = useExecuteLocale();
   const { execution, at7, at14, verdict, before } = measured;
   const metric = execution.expectedImpact?.metric ?? at14?.metric ?? at7?.metric ?? null;
+  const currency = executionMoneyCurrency(execution);
   const better = execution.expectedImpact?.better ?? null;
   const after7 = at7?.measuredAt ? at7.after : null;
   const after14 = at14?.measuredAt ? at14.after : null;
@@ -162,7 +163,7 @@ function WorkedRow({
       <div className="@max-[780px]/execute:[grid-area:a]">
         <Figure
           label={copy.workedHead.before}
-          value={metricValue(before, metric, locale)}
+          value={metricValue(before, metric, locale, currency)}
           note={
             <small className="text-[10px] text-[var(--live-chrome-ink-faint)]">
               {copy.beforeNote}
@@ -173,14 +174,14 @@ function WorkedRow({
       <div className="@max-[780px]/execute:[grid-area:s7]">
         <Figure
           label={copy.workedHead.at7}
-          value={metricValue(after7, metric, locale)}
+          value={metricValue(after7, metric, locale, currency)}
           note={delta(change7)}
         />
       </div>
       <div className="@max-[780px]/execute:[grid-area:s14]">
         <Figure
           label={copy.workedHead.at14}
-          value={metricValue(after14, metric, locale)}
+          value={metricValue(after14, metric, locale, currency)}
           note={delta(change14)}
         />
       </div>
@@ -189,8 +190,8 @@ function WorkedRow({
           points={points}
           tone={tone}
           label={copy.trendAria(
-            metricValue(before, metric, locale),
-            metricValue(points.at(-1) ?? null, metric, locale),
+            metricValue(before, metric, locale, currency),
+            metricValue(points.at(-1) ?? null, metric, locale, currency),
           )}
         />
       </div>

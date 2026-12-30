@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { organicAccountScopeSchema } from '@continuum/contracts';
+import { JAINA_TURN_STREAM_PATH, organicAccountScopeSchema } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -21,8 +21,9 @@ import { initialPanelState, panelReducer } from './useOrganicAgentReducer';
 
 // The panel's account path end to end, minus the 2,000-line panel shell: the same hook, the same
 // composer controls and the same stream sender the panel wires together (`accountScope:
-// accountScope.request` on every send), driven through the real popovers, with the chat POST
-// captured at fetch. The proposal card on the same brand reads the same saved choice.
+// accountScope.request` on every send, through Jaina), driven through the real popovers, with
+// the turn's POST captured at fetch: `bodies` holds the studio fields Jaina passes to the organic
+// side (`context.organic`). The proposal card on the same brand reads the same saved choice.
 
 const account = (
   id: string,
@@ -49,23 +50,33 @@ const BRAND_B = [account('ig-bravo', 'instagram', 'bravo')];
 const PAGE_IDS = { instagram: 'ig-account-1' };
 
 let bodies: Record<string, unknown>[] = [];
+let requests: string[] = [];
 const realFetch = globalThis.fetch;
 
 function streamResponse(): Response {
-  const lines = [
-    { type: 'agent.chat_started', seq: 0, data: { runId: `run_${bodies.length}` } },
-    { type: 'response.done', seq: 1, data: {} },
-  ].map((frame) => `${JSON.stringify(frame)}\n`);
-  return new Response(lines.join(''), { status: 200 });
+  const chunks = [
+    { type: 'data-jaina-route', id: 'route', data: { legs: ['organic'] } },
+    {
+      type: 'data-jaina-organic',
+      id: 'organic:evt_0',
+      data: { type: 'agent.chat_started', data: { runId: `run_${bodies.length}` }, seq: 0 },
+    },
+    { type: 'finish', messageMetadata: { status: 'completed' } },
+  ].map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`);
+  return new Response(chunks.join(''), { status: 200 });
 }
 
 beforeEach(() => {
   window.localStorage.clear();
   resetAccountScopeStore();
   bodies = [];
+  requests = [];
   globalThis.fetch = (async (requested: RequestInfo | URL, init?: RequestInit) => {
-    if (String(requested) !== '/api/organic/agent/chat') throw new Error(`unexpected ${requested}`);
-    bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+    if (!String(requested).endsWith(JAINA_TURN_STREAM_PATH)) throw new Error(`unexpected ${requested}`);
+    const body = String(init?.body);
+    requests.push(body);
+    const turn = JSON.parse(body) as { context: { organic: Record<string, unknown> } };
+    bodies.push(turn.context.organic);
     return streamResponse();
   }) as typeof fetch;
 });
@@ -77,7 +88,7 @@ afterEach(() => {
 function Composer({ brandId }: { brandId: string }) {
   const [, dispatch] = useReducer(panelReducer, undefined, initialPanelState);
   const scope = useOrganicAccountScope(brandId, PAGE_IDS);
-  const { start } = useOrganicAgentStream(dispatch);
+  const { start } = useOrganicAgentStream(dispatch, { via: 'jaina' });
   return (
     <div>
       <OrganicAccountScopeControls scope={scope} />
@@ -146,10 +157,14 @@ function choose(groupName: string, option: RegExp) {
   fireEvent.click(radio);
 }
 
+/** Send, and wait for the POST: the turn reads the session token before it goes out. */
 async function send() {
+  const sent = bodies.length;
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    for (let waited = 0; bodies.length === sent && waited < 2_000; waited += 10) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
   });
 }
 
@@ -222,7 +237,7 @@ describe('Organic account scope, composer to POST body', () => {
     expect(postTo().dataset.issue).toBe('missing');
     await send();
     expect(bodies[1]?.postingAccountIds).toEqual({});
-    expect(JSON.stringify(bodies[1])).not.toContain('ig-account-1');
+    expect(requests[1]).not.toContain('ig-account-1');
 
     view.switchBrand('brand');
     await send();

@@ -421,7 +421,7 @@ test('the bars and menus pass the overlap audit everywhere', async ({ page }) =>
             ['more', 'live-header-menu'],
             ['tabs-more', 'live-tabs-more'],
             ['new', 'live-tab-new'],
-            ['share', 'live-share-menu'],
+            // Compartir lives in "…" since owner pick 3A (2026-12-28): 'more' audits it.
             ['profile', 'profile-menu-trigger'],
           ];
           for (const [menu, trigger] of menus) {

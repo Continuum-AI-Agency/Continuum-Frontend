@@ -8,6 +8,7 @@ import {
   organicPlatformSchema,
   PLATFORM_CAPABILITIES,
   publishEventSchema,
+  publishFailureNoticeSchema,
   publishPlatformSchema,
   publishResultSchema,
   supportsFormat,
@@ -148,6 +149,27 @@ describe('publish result schema', () => {
       accountId: 'urn:li:organization:2414183',
     });
     expect(parsed.success).toBe(true);
+  });
+});
+
+// What a failed draft carries for the brand to read (content_json.publishFailure).
+describe('publish failure notice schema', () => {
+  const notice = {
+    kind: 'connection_expired',
+    action: 'reconnect',
+    platform: 'tiktok',
+    locale: 'es',
+    reason: 'Reconecta TikTok: la conexión venció.',
+  };
+
+  it('accepts a notice in the brand language', () => {
+    expect(publishFailureNoticeSchema.safeParse(notice).success).toBe(true);
+  });
+
+  it('refuses a notice with no reason, an unknown kind or a language the brand cannot have', () => {
+    expect(publishFailureNoticeSchema.safeParse({ ...notice, reason: '' }).success).toBe(false);
+    expect(publishFailureNoticeSchema.safeParse({ ...notice, kind: 'oops' }).success).toBe(false);
+    expect(publishFailureNoticeSchema.safeParse({ ...notice, locale: 'fr' }).success).toBe(false);
   });
 });
 

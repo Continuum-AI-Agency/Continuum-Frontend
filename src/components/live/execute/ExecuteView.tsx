@@ -2,27 +2,24 @@
 
 // Ejecutar — where what was decided gets done (the owner-approved mockup, 2026-12-15). A Live
 // tab beside the panels, drawn in place of the canvas. Top to bottom: the week in one sentence
-// and four figures, the jump links, then Acciones (the board), Plan de la semana, Qué falta del
-// cliente, Lanzamientos and ¿Funcionó?. The client view hides the agency's internal items and
-// puts the client's side first.
+// and four figures, then Acciones (the board), Plan de la semana, Qué falta del cliente,
+// Lanzamientos and ¿Funcionó?. The client view hides the agency's internal items and puts the
+// client's side first. Its sections, in page order and with their counts, are the tab's index
+// (../index; the jump row it had above them is gone, owner 2026-12-28).
 //
 // It reads the Backend's four views (active, history, week, blockers); while the migration is
 // not applied every one answers not_deployed and the tab says so calmly. This file is a chunk of
 // its own (LiveShell loads it when the tab opens), never part of /dashboard's first load.
 
 import type { Execution } from '@continuum/contracts';
-import { useEffect, useMemo, useState } from 'react';
-import {
-  Activity,
-  ArrowLeft,
-  CalendarCheck,
-  EyeOff,
-  Hourglass,
-  ListChecks,
-  Rocket,
-} from '@/components/icons';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, EyeOff } from '@/components/icons';
 import { scrollIntoScroller } from '@/lib/live/scrollInto';
 import { useInboxCount } from '../inbox/api';
+import { ArrivalMark } from '../index/ArrivalMark';
+import { useIndexCopy } from '../index/copy';
+import type { ExecuteIndexInput } from '../index/model';
+import { publishTabIndex, tabIndexKey } from '../index/store';
 import { LIVE_OPEN_INBOX_EVENT } from '../organic/api';
 import { LiveShimmer } from '../states/LiveStates';
 import { isNotDeployed, useExecutions } from './api';
@@ -55,10 +52,6 @@ import {
   EX_BIG_EM,
   EX_EYEBROW,
   EX_HERO_SUB,
-  EX_JUMP,
-  EX_JUMP_COUNT,
-  EX_JUMP_COUNT_HOT,
-  EX_JUMP_LINK,
   EX_KPI,
   EX_KPI_LABEL,
   EX_KPI_NOTE,
@@ -86,6 +79,28 @@ export type ExecuteViewProps = {
 function jumpTo(id: string) {
   const node = document.getElementById(id);
   if (node) scrollIntoScroller(node, { block: 'start' });
+}
+
+/** The hero's id: the index's first row goes to it. */
+const EXECUTE_HERO_ID = 'execute-hero';
+
+/** Publishes the page's sections as Ejecutar's index while it is on screen (no render of its own). */
+function PublishExecuteIndex({ brandId, input }: { brandId: string; input: ExecuteIndexInput }) {
+  const latest = useRef(input);
+  latest.current = input;
+  // A new value only when what the index shows changed: a refetch with the same counts is silent.
+  const signature = JSON.stringify(input);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the signature stands for `input`
+  useEffect(
+    () => publishTabIndex(tabIndexKey(brandId, 'execute'), 'execute', latest.current),
+    [brandId, signature],
+  );
+  return null;
+}
+
+/** A section's arrival glow when the index lands on it. */
+function SectionMark({ id }: { id: string }) {
+  return <ArrivalMark target={`element:${id}`} />;
 }
 
 function NotDeployed() {
@@ -136,6 +151,7 @@ export function ExecuteView({
   now: frozenNow,
 }: ExecuteViewProps) {
   const copy = useExecuteCopy();
+  const indexCopy = useIndexCopy();
   const locale = useExecuteLocale();
   const active = useExecutions(brandId, 'active');
   const history = useExecutions(brandId, 'history');
@@ -215,22 +231,60 @@ export function ExecuteView({
     : copy.heroAgency(summary.open, summary.waiting);
   const toDecide = inbox.data?.pending ?? 0;
 
-  const jumps = [
-    { id: 'execute-acciones', Icon: ListChecks, label: copy.actions, count: counts.acciones },
-    { id: 'execute-plan', Icon: CalendarCheck, label: copy.plan, count: counts.plan },
-    { id: 'execute-lanzamientos', Icon: Rocket, label: copy.launches, count: counts.lanzamientos },
-    {
+  // The index lists the sections in the order the page draws them, each with its count.
+  const indexSections = {
+    acciones: {
+      id: 'execute-acciones',
+      icon: 'execute-acciones',
+      label: copy.actions,
+      count: counts.acciones,
+      emptyNote: indexCopy.executeEmpty.acciones,
+    },
+    plan: {
+      id: 'execute-plan',
+      icon: 'execute-plan',
+      label: copy.plan,
+      count: counts.plan,
+      emptyNote: indexCopy.executeEmpty.plan,
+    },
+    falta: {
       id: 'execute-falta',
-      Icon: Hourglass,
+      icon: 'execute-falta',
       label: client ? copy.blockersClient : copy.blockers,
       count: counts.falta,
       hot: counts.falta > 0,
+      emptyNote: indexCopy.executeEmpty.falta,
     },
-    { id: 'execute-funciono', Icon: Activity, label: copy.worked, count: counts.funciono },
-  ];
+    lanzamientos: {
+      id: 'execute-lanzamientos',
+      icon: 'execute-lanzamientos',
+      label: copy.launches,
+      count: counts.lanzamientos,
+      emptyNote: indexCopy.executeEmpty.lanzamientos,
+    },
+    funciono: {
+      id: 'execute-funciono',
+      icon: 'execute-funciono',
+      label: copy.worked,
+      count: counts.funciono,
+      emptyNote: indexCopy.executeEmpty.funciono,
+    },
+  } satisfies Record<string, ExecuteIndexInput['sections'][number]>;
+  const indexInput: ExecuteIndexInput = {
+    hero: { id: EXECUTE_HERO_ID, label: indexCopy.executeHero },
+    sectionsLabel: copy.sections,
+    sections: [
+      ...(client
+        ? [indexSections.falta, indexSections.plan, indexSections.acciones]
+        : [indexSections.acciones, indexSections.plan, indexSections.falta]),
+      indexSections.lanzamientos,
+      indexSections.funciono,
+    ],
+  };
 
   const boardSection = (
-    <div className={EX_SPAN} key="acc">
+    <div className={`${EX_SPAN} relative`} key="acc">
+      <SectionMark id="execute-acciones" />
       <ExecuteBoard
         executions={board}
         audience={audience}
@@ -245,7 +299,8 @@ export function ExecuteView({
     </div>
   );
   const plan = (
-    <div className="min-w-0" key="plan">
+    <div className="relative min-w-0" key="plan">
+      <SectionMark id="execute-plan" />
       <ExecutePlan
         brandId={brandId}
         executions={weekList}
@@ -258,7 +313,8 @@ export function ExecuteView({
     </div>
   );
   const falta = (
-    <div className="min-w-0" key="falta">
+    <div className="relative min-w-0" key="falta">
+      <SectionMark id="execute-falta" />
       <ExecuteBlockers
         executions={blockerList}
         audience={audience}
@@ -272,8 +328,14 @@ export function ExecuteView({
 
   return (
     <div className={EX_ROOT} data-testid="execute-view" data-audience={audience}>
+      <PublishExecuteIndex brandId={brandId} input={indexInput} />
       <div className={exCanvas(client)}>
-        <div className={`${EX_SPAN} grid gap-[12px]`} data-testid="execute-hero">
+        <div
+          id={EXECUTE_HERO_ID}
+          className={`${EX_SPAN} relative grid gap-[12px]`}
+          data-testid="execute-hero"
+        >
+          <SectionMark id={EXECUTE_HERO_ID} />
           <div>
             <div className={EX_EYEBROW}>{copy.eyebrow(copy.week(weekRange(from, to, locale)))}</div>
             <div className={EX_BIG} data-testid="execute-hero-line">
@@ -319,23 +381,6 @@ export function ExecuteView({
               <span className={EX_KPI_NOTE}>{copy.kpiWorkedNote}</span>
             </div>
           </div>
-          <nav className={EX_JUMP} aria-label={copy.sections}>
-            {jumps.map(({ id, Icon, label, count, hot }) => (
-              <a
-                key={id}
-                href={`#${id}`}
-                className={EX_JUMP_LINK}
-                onClick={(event) => {
-                  event.preventDefault();
-                  jumpTo(id);
-                }}
-              >
-                <Icon aria-hidden="true" />
-                {label}
-                <span className={hot ? EX_JUMP_COUNT_HOT : EX_JUMP_COUNT}>{count}</span>
-              </a>
-            ))}
-          </nav>
         </div>
 
         {client ? (
@@ -366,7 +411,8 @@ export function ExecuteView({
 
         {client ? [falta, plan, boardSection] : [boardSection, plan, falta]}
 
-        <div className={EX_SPAN}>
+        <div className={`${EX_SPAN} relative`}>
+          <SectionMark id="execute-lanzamientos" />
           <ExecuteLaunches
             executions={active.data.executions}
             audience={audience}
@@ -375,7 +421,8 @@ export function ExecuteView({
             onOpen={setOpenId}
           />
         </div>
-        <div className={EX_SPAN}>
+        <div className={`${EX_SPAN} relative`}>
+          <SectionMark id="execute-funciono" />
           <ExecuteWorked executions={historyList} audience={audience} runner={runner} />
         </div>
       </div>

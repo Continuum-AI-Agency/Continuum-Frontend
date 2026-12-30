@@ -7,6 +7,8 @@
 // that; nothing here re-folds a stream.
 
 import {
+  type ChatClarification,
+  chatClarificationOf,
   JAINA_UI_DATA_PART,
   type JainaLeg,
   type LiveCanvasReceipt,
@@ -47,6 +49,8 @@ export type ChatTurn = {
   undone?: boolean;
   /** Put back from the thread's history after a reload: its canvas as it was is not known. */
   restored?: boolean;
+  /** Someone else asked it, in a thread shared with them (put back from the thread's history). */
+  author?: { name: string | null };
   /** What the turn put on the canvas, frozen once the next Jaina turn is sent. */
   moduleIds?: readonly string[];
 };
@@ -80,6 +84,11 @@ export type TurnAnswer = {
   executionPlans?: ExecutionPlanPart[];
   /** What the facade said about the turn: its route, its legs, a plan it needs, organic cards. */
   facts?: JainaTurnFacts;
+  /**
+   * The question Jaina asked back instead of acting, with the answers on offer (contracts
+   * `chatClarificationOf`): drawn as the chat's option buttons.
+   */
+  clarification?: ChatClarification;
 };
 
 type MessageLike = { role: string };
@@ -178,6 +187,12 @@ function reportSummaryOf(part: unknown): string {
   return '';
 }
 
+/** The data of the last part of a type, or undefined. */
+function lastDataOf(parts: readonly unknown[], type: string): unknown {
+  const part = parts.findLast((candidate) => isRecord(candidate) && candidate.type === type);
+  return isRecord(part) ? part.data : undefined;
+}
+
 /** The canvas module a `live_module` block of the answer was placed as, or ''. */
 function placedModuleOf(part: unknown): string {
   if (!isRecord(part) || part.type !== JAINA_UI_DATA_PART.reportBlock || !isRecord(part.data))
@@ -204,8 +219,16 @@ export function jainaAnswer(
   const text =
     parts.map(jainaPartText).join('').trim() || parts.map(reportSummaryOf).find(Boolean) || '';
   const facts = jainaTurnFactsOf(parts);
+  const clarification = chatClarificationOf({
+    clarification: lastDataOf(parts, JAINA_UI_DATA_PART.clarification),
+    reportMeta: lastDataOf(parts, JAINA_UI_DATA_PART.reportMeta),
+  });
   const said =
-    facts.route || facts.legs.length > 0 || facts.plans.length > 0 || facts.organic.length > 0;
+    facts.route ||
+    facts.legs.length > 0 ||
+    facts.plans.length > 0 ||
+    facts.organic.length > 0 ||
+    facts.progress !== null;
   return {
     text,
     tools: unique(parts.map(jainaPartTool)),
@@ -216,6 +239,7 @@ export function jainaAnswer(
     ...(placed.length > 0 ? { placed } : {}),
     ...(executionPlans.length > 0 ? { executionPlans } : {}),
     ...(said ? { facts } : {}),
+    ...(clarification ? { clarification } : {}),
   };
 }
 

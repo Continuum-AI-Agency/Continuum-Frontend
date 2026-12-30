@@ -30,6 +30,8 @@
 
 import { z } from 'zod';
 import { billedCreditsForBaseCost } from '../billing/usage';
+import { metaCurrencyOffset } from '../optimization/currency';
+import { formatMoney } from '../optimization/money';
 import { liveLocalizedSchema } from './catalog';
 import { liveSessionRefSchema } from './module';
 
@@ -81,7 +83,8 @@ export const EXECUTION_TRANSITIONS: Readonly<Record<ExecutionStatus, readonly Ex
     draft: ['pending_approval', 'draft'],
     pending_approval: ['scheduled', 'draft'],
     scheduled: ['running'],
-    running: ['done', 'failed', 'running'],
+    // A value that moved since the proposal stops the run: the plan goes back for a new approval.
+    running: ['done', 'failed', 'running', 'pending_approval'],
     // A failed step can be retried: the Execution runs again.
     failed: ['running', 'undone'],
     done: ['undone'],
@@ -192,6 +195,12 @@ export const executionTargetSchema = z.object({
   name: z.string().min(1),
   /** A Live module the step writes into, when it does (a locked module is never touched). */
   moduleId: uuid.optional(),
+  /**
+   * The ad account's currency (ISO 4217), read from the platform when the plan is built: a row's
+   * money stays in the platform's own minor units (the read-back compares them) and is said in
+   * this currency (executionDiffRowWords). Null or absent: not known, the figure goes bare.
+   */
+  currency: z.string().min(3).max(3).nullable().optional(),
 });
 export type ExecutionTarget = z.infer<typeof executionTargetSchema>;
 
@@ -212,6 +221,8 @@ export const EXECUTION_CHECK_KEYS = [
   'module_lock',
   'access',
   'credits',
+  /** A planner fix: the post still stands where the fix expects it (failed, not unconfirmed…). */
+  'planner',
 ] as const;
 export const executionCheckKeySchema = z.enum(EXECUTION_CHECK_KEYS);
 export type ExecutionCheckKey = z.infer<typeof executionCheckKeySchema>;
@@ -237,6 +248,18 @@ export const executionApprovalSchema = z.object({
   note: z.string().nullable(),
   /** The note that let the reds through, when there were reds. */
   exceptionNote: z.string().nullable(),
+  /**
+   * Approved by a member, and a step needs an admin too (an activation, a raise past the brand's
+   * limit, a brand with an approval chain): nothing runs until an admin approves it as well.
+   */
+  waitingFor: z.enum(['admin']).nullable().optional(),
+  /** paid_manage's own reasons the admin is asked for. */
+  adminReasons: z.array(z.string()).optional(),
+  /** The admin who approved it (the steps run as them). */
+  adminApprovedBy: uuid.nullable().optional(),
+  /** "Descartar": nobody runs it; the tab and the chat keep it as discarded. */
+  discardedAt: z.string().nullable().optional(),
+  discardedBy: uuid.nullable().optional(),
 });
 export type ExecutionApproval = z.infer<typeof executionApprovalSchema>;
 
@@ -249,6 +272,73 @@ export const executionImpactSchema = z.object({
   better: z.enum(['up', 'down']).nullable(),
 });
 export type ExecutionImpact = z.infer<typeof executionImpactSchema>;
+
+// ── The class of a change (spec 2026-12-25 §2) ───────────────────────────────────────────────
+
+/**
+ * What approving a change does, decided by the server from what paid_manage accepts — never read
+ * off the sentence:
+ *   reversible    it applies (Meta: budgets up to the brand's limit, cuts, bids, targeting,
+ *                 dates, pauses, copy, duplicates, paused creations; Google: budget, status)
+ *   needs_admin   it waits for an admin (an activation, a raise past the limit, an approval chain)
+ *   irreversible  it applies after a second warning (archive, sent conversions, a deleted
+ *                 audience, a Google Ads creation — which the card then offers to pause)
+ *   task          Continuum cannot do it: it goes to a person with an owner and a date
+ */
+export const CHANGE_CLASSES = ['reversible', 'needs_admin', 'irreversible', 'task'] as const;
+export const changeClassSchema = z.enum(CHANGE_CLASSES);
+export type ChangeClass = z.infer<typeof changeClassSchema>;
+
+const GOOGLE_CREATES: ReadonlySet<string> = new Set([
+  'create_campaign',
+  'create_ad_group',
+  'add_keywords',
+]);
+const NO_WAY_BACK_WRITES: ReadonlySet<string> = new Set(['send_conversions', 'delete_audience']);
+
+/**
+ * The class of one step, from its write and paid_manage's own admin reasons (its preview's
+ * approval_reasons, which it lists whoever previews).
+ */
+export function changeClassOf(input: {
+  kind: ExecutorKind;
+  write?: string;
+  params?: Record<string, unknown>;
+  approvalReasons: readonly string[];
+}): ChangeClass {
+  if (input.kind === 'human_task') return 'task';
+  if (input.approvalReasons.length > 0) return 'needs_admin';
+  const params = input.params ?? {};
+  const changes =
+    params.changes && typeof params.changes === 'object'
+      ? (params.changes as Record<string, unknown>)
+      : {};
+  if (input.write === 'update_entity' && changes.status === 'ARCHIVED') return 'irreversible';
+  if (input.write && NO_WAY_BACK_WRITES.has(input.write)) return 'irreversible';
+  if (input.write === 'google_ads' && GOOGLE_CREATES.has(String(params.op))) return 'irreversible';
+  return 'reversible';
+}
+
+/**
+ * A budget move (spec §5): every cut before every raise, so the brand never spends more than it
+ * did, even for a moment. Within cuts and within raises (and everything else, last) the proposer's
+ * order holds. `moveOf` reads one item's before → after budget, or null when it moves no budget.
+ */
+export function orderCutsFirst<T>(
+  items: readonly T[],
+  moveOf: (item: T) => { before: number | null; after: number | null } | null,
+): T[] {
+  const rank = (item: T): number => {
+    const move = moveOf(item);
+    if (!move || move.before === null || move.after === null || move.before === move.after)
+      return 2;
+    return move.after < move.before ? 0 : 1;
+  };
+  return items
+    .map((item, index) => ({ item, index, rank: rank(item) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map(({ item }) => item);
+}
 
 // ── Step params, one shape per executor kind ─────────────────────────────────────────────────
 
@@ -267,13 +357,58 @@ export const forgeRenderParamsSchema = z.object({
   actionId: uuid,
 });
 
+/**
+ * A planner fix on a post that did not go out, as Jaina proposes it and a person approves it
+ * (owner, 28 Dec): `reschedule_failed` runs the planner's own chain to a new day and time;
+ * `format_choice` publishes a video-only post as a Reel; `delivery_check` settles a send that
+ * may have landed, on the person's own word (`answer`), after the platform is read. Each is read
+ * back from the planner before the card says «Aplicado». Reconnecting is never a step.
+ */
+export const ORGANIC_STEP_OPS = [
+  'approve',
+  'reschedule_failed',
+  'format_choice',
+  'delivery_check',
+] as const;
+export type OrganicStepOp = (typeof ORGANIC_STEP_OPS)[number];
+
 /** content_create on an existing draft: approve (a dated draft is scheduled by it) or publish. */
-export const organicParamsSchema = z.object({
-  kind: z.literal('organic'),
-  draftId: uuid,
-  publish: z.boolean().default(false),
-  accountId: z.string().min(1).optional(),
-});
+export const organicParamsSchema = z
+  .object({
+    kind: z.literal('organic'),
+    draftId: uuid,
+    publish: z.boolean().default(false),
+    accountId: z.string().min(1).optional(),
+    /** Absent = approve, as every step before the planner fixes. */
+    op: z.enum(ORGANIC_STEP_OPS).optional(),
+    /** `reschedule_failed`: the new day (YYYY-MM-DD) and 24-hour time, in the brand's zone. */
+    dayId: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+    timeOfDay: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+      .optional(),
+    /** `delivery_check`: what the person said after looking at the account. */
+    answer: z.enum(['published', 'not_published']).optional(),
+    /**
+     * A planner fix: the draft's `updated_at` the plan was read on, set by the plan (never by the
+     * proposer). A run that finds another version (the post was sent again, edited, moved) writes
+     * nothing and the plan goes back for approval on the version there now.
+     */
+    expectedUpdatedAt: z.string().min(1).max(64).optional(),
+  })
+  .superRefine((params, issue) => {
+    if (params.op === 'reschedule_failed' && (!params.dayId || !params.timeOfDay))
+      issue.addIssue({ code: 'custom', message: 'A reschedule needs dayId and timeOfDay.' });
+    if (params.op === 'delivery_check' && !params.answer)
+      issue.addIssue({ code: 'custom', message: "A delivery check needs the person's answer." });
+  });
+
+/** Whether an organic step is a planner fix, which the card calls applied only once read back. */
+export const isPlannerFixStep = (params: { kind: string; op?: OrganicStepOp }): boolean =>
+  params.kind === 'organic' && params.op !== undefined && params.op !== 'approve';
 
 /** A task for a person: done when its owner marks it done. */
 export const humanTaskParamsSchema = z.object({
@@ -309,11 +444,34 @@ export type ExecutionStepDraft = z.infer<typeof executionStepDraftSchema>;
 
 // ── Step, measurement, Execution ─────────────────────────────────────────────────────────────
 
+/**
+ * The platform read again after the write (spec §4): each changed field as approved and as read.
+ * `receipt` = the platform offers no read for this write (keywords added in Google): the receipt's
+ * own resource names are what confirms it.
+ */
+export const executionVerificationSchema = z.object({
+  at: z.string(),
+  /** `planner_read` = the planner's own row read back after a planner fix (no platform write). */
+  method: z.enum(['platform_read', 'receipt', 'planner_read']),
+  matched: z.boolean(),
+  rows: z.array(
+    z.object({
+      field: z.string().min(1),
+      label: z.string().min(1),
+      expected: scalar,
+      actual: scalar,
+    }),
+  ),
+});
+export type ExecutionVerification = z.infer<typeof executionVerificationSchema>;
+
 export const executionStepResultSchema = z.object({
   summary: z.string().min(1),
   /** The platform's (or the source's) id for the write. */
   platformRef: z.string().nullable(),
   at: z.string(),
+  /** A platform change is "Aplicado" only with this read-back, matched. */
+  verified: executionVerificationSchema.nullable().optional(),
 });
 export type ExecutionStepResult = z.infer<typeof executionStepResultSchema>;
 
@@ -321,6 +479,8 @@ export const executionStepErrorSchema = z.object({
   code: z.string().min(1),
   message: z.string().min(1),
   at: z.string(),
+  /** The card's "No se aplicó" reason, in both languages (the card shows the brand's). */
+  reason: liveLocalizedSchema.optional(),
 });
 export type ExecutionStepError = z.infer<typeof executionStepErrorSchema>;
 
@@ -334,8 +494,17 @@ export const executionStepSchema = z.object({
   diff: executionDiffSchema,
   checks: z.array(executionCheckSchema),
   credits: z.number().int().nonnegative(),
-  /** Whether a done step can be undone, and why not when it cannot. */
-  undo: z.object({ available: z.boolean(), reason: z.string().nullable() }),
+  /**
+   * Whether a done step can be undone, and why not when it cannot. `verb: 'pause'` = the way back
+   * is to pause what the step created (a Google Ads creation): the card says "Pausar".
+   */
+  undo: z.object({
+    available: z.boolean(),
+    reason: z.string().nullable(),
+    verb: z.enum(['undo', 'pause']).optional(),
+  }),
+  /** The server's class of the change (changeClassOf): its buttons and its second warning. */
+  changeClass: changeClassSchema.optional(),
   result: executionStepResultSchema.nullable(),
   error: executionStepErrorSchema.nullable(),
   attempts: z.number().int().nonnegative(),
@@ -356,6 +525,11 @@ export const executionMeasurementSchema = z.object({
   metric: z.string().nullable(),
   before: z.number().nullable(),
   after: z.number().nullable(),
+  /**
+   * The ad account's currency (ISO 4217) the reading stated, so a money metric reads «$468 MXN»
+   * (executionMoneyCurrency). Absent on measurements taken before it was recorded.
+   */
+  currency: z.string().min(3).max(3).nullable().optional(),
   note: z.string().nullable(),
 });
 export type ExecutionMeasurement = z.infer<typeof executionMeasurementSchema>;
@@ -394,6 +568,8 @@ export const executionSchema = z.object({
   executedAt: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /** The brand's language (brand_profiles.content_language): the card speaks it to every reader. */
+  language: z.enum(['es', 'en']).optional(),
 });
 export type Execution = z.infer<typeof executionSchema>;
 
@@ -474,6 +650,10 @@ export const LIVE_EXECUTIONS_HTTP_PATHS = {
   undo: '/api/live/execute/executions/:id/undo',
   /** POST {brandId} → ExecutionResponse: takes every measurement that is due now. */
   measure: '/api/live/execute/executions/:id/measure',
+  /** POST {brandId} → ExecutionResponse: "Descartar" — nobody runs it. */
+  discard: '/api/live/execute/executions/:id/discard',
+  /** GET ?brandId= → ExecutionTeamResponse: who a task can go to ("Crear tarea"). */
+  team: '/api/live/execute/executions/team',
 } as const;
 export type LiveExecutionsHttpPathName = keyof typeof LIVE_EXECUTIONS_HTTP_PATHS;
 
@@ -495,6 +675,8 @@ export type ExecutionListView = z.infer<typeof executionListViewSchema>;
 export const executionAccessSchema = z.object({
   canApprove: z.boolean(),
   canPropose: z.boolean(),
+  /** An admin or owner: approves a change that waits for an admin. */
+  canApproveAdmin: z.boolean().optional(),
 });
 export type ExecutionAccess = z.infer<typeof executionAccessSchema>;
 
@@ -508,6 +690,24 @@ export const executionListResponseSchema = z.object({
   unavailable: z.array(z.object({ source: executionSourceSchema, reason: z.string() })),
 });
 export type ExecutionListResponse = z.infer<typeof executionListResponseSchema>;
+
+/**
+ * Who a task can be handed to: the brand's members (a client member owes the client's tasks). A
+ * task always has its person (spec 2026-12-25 §2): "Por asignar" is how tasks were lost.
+ */
+export const executionTeamMemberSchema = z.object({
+  userId: uuid,
+  name: z.string().min(1),
+  side: z.enum(['team', 'client']),
+  /** The person asking: the form offers them first ("Yo"). */
+  you: z.boolean(),
+});
+export type ExecutionTeamMember = z.infer<typeof executionTeamMemberSchema>;
+
+export const executionTeamResponseSchema = z.object({
+  members: z.array(executionTeamMemberSchema),
+});
+export type ExecutionTeamResponse = z.infer<typeof executionTeamResponseSchema>;
 
 export const executionCreateRequestSchema = z.object({
   brandId: uuid,
@@ -574,7 +774,20 @@ export type ExecutionResponse = z.infer<typeof executionResponseSchema>;
 /** The frame Jaina emits when it proposes an Execution; the Live chat draws it as a card. */
 export const LIVE_EXECUTION_PLAN_FRAME_TYPE = 'live.execution_plan' as const;
 
-export const EXECUTION_CARD_ACTIONS = ['approve_and_execute', 'send_to_execute', 'edit'] as const;
+/**
+ * The buttons a chat card may show. `approve_and_execute` is "Aplicar en Meta/Google" (or "Crear
+ * tarea" for a task), `edit` is "Ajustar", `discard` is "Descartar". `send_to_execute` ("Mandar a
+ * Ejecutar") is kept for older frames only: it said nothing about what would happen (spec §3).
+ */
+export const EXECUTION_CARD_ACTIONS = [
+  'approve_and_execute',
+  'send_to_execute',
+  'edit',
+  'discard',
+] as const;
+
+/** The buttons an agent's plan card shows today: "Aplicar en Meta/Google", "Ajustar", "Descartar". */
+export const EXECUTION_PLAN_CARD_ACTIONS = ['approve_and_execute', 'edit', 'discard'] as const;
 export const executionCardActionSchema = z.enum(EXECUTION_CARD_ACTIONS);
 export type ExecutionCardAction = z.infer<typeof executionCardActionSchema>;
 
@@ -588,6 +801,263 @@ export const liveExecutionPlanFrameSchema = z.object({
 export type LiveExecutionPlanFrame = z.infer<typeof liveExecutionPlanFrameSchema>;
 
 // ── Pure helpers ─────────────────────────────────────────────────────────────────────────────
+
+// ── The card's state, in the brand's language (spec §6) ───────────────────────────────────────
+
+export const EXECUTION_CARD_STATES = [
+  'to_approve',
+  'applying',
+  'waiting_admin',
+  'applied',
+  'not_applied',
+  'undone',
+  'task_open',
+  'task_done',
+  'discarded',
+] as const;
+export type ExecutionCardState = (typeof EXECUTION_CARD_STATES)[number];
+
+const isTaskOnly = (execution: Pick<Execution, 'steps'>) =>
+  execution.steps.length > 0 && execution.steps.every((step) => step.kind === 'human_task');
+
+/**
+ * What the card says, from the Execution alone. "Aplicado" needs every platform change read back
+ * and matched; a task is open until its owner marks it done — never "applying" or "in progress".
+ */
+export function executionCardStateOf(
+  execution: Pick<Execution, 'status' | 'steps' | 'approval'>,
+): ExecutionCardState {
+  if (execution.approval.discardedAt) return 'discarded';
+  if (isTaskOnly(execution)) return execution.status === 'done' ? 'task_done' : 'task_open';
+  switch (execution.status) {
+    case 'draft':
+    case 'pending_approval':
+      return 'to_approve';
+    case 'scheduled':
+      return execution.approval.waitingFor === 'admin' ? 'waiting_admin' : 'applying';
+    case 'running':
+      return 'applying';
+    case 'failed':
+      return 'not_applied';
+    case 'undone':
+      return 'undone';
+    case 'done': {
+      const unverified = execution.steps.some(
+        (step) =>
+          (step.kind === 'platform_change' || isPlannerFixStep(step.params)) &&
+          step.status === 'done' &&
+          step.result?.verified?.matched !== true,
+      );
+      return unverified ? 'not_applied' : 'applied';
+    }
+  }
+}
+
+/** Where the plan's changes land: Meta, Google, or neither (a task, a Forge render, a post). */
+export function executionPlatformOf(
+  execution: Pick<Execution, 'steps'>,
+): 'meta' | 'google' | null {
+  for (const step of execution.steps) {
+    if (step.params.kind !== 'platform_change') continue;
+    return step.params.write === 'google_ads' || step.diff.target?.platform === 'google_ads'
+      ? 'google'
+      : 'meta';
+  }
+  return null;
+}
+
+const PLATFORM_NAME = { meta: 'Meta', google: 'Google' } as const;
+
+/** The spec's own words for each state (§6). */
+export function executionCardLabel(
+  state: ExecutionCardState,
+  context: { language: 'es' | 'en'; platform: 'meta' | 'google' | null; owner: string | null },
+): string {
+  const where = context.platform ? PLATFORM_NAME[context.platform] : null;
+  const owner = context.owner ?? (context.language === 'es' ? 'su responsable' : 'its owner');
+  const words: Record<ExecutionCardState, { es: string; en: string }> = {
+    to_approve: { es: 'Por aprobar', en: 'To approve' },
+    applying: { es: 'Aplicando…', en: 'Applying…' },
+    waiting_admin: { es: 'Espera a un administrador', en: 'Waiting for an admin' },
+    // A plan with no paid change (a planner fix, a Forge render) lands in no ad platform.
+    applied: where
+      ? { es: `Aplicado en ${where}`, en: `Applied in ${where}` }
+      : { es: 'Aplicado', en: 'Applied' },
+    not_applied: { es: 'No se aplicó', en: 'Not applied' },
+    undone: { es: 'Deshecho', en: 'Undone' },
+    task_open: { es: `Pendiente de ${owner}`, en: `Waiting on ${owner}` },
+    task_done: { es: 'Hecha', en: 'Done' },
+    discarded: { es: 'Descartado', en: 'Discarded' },
+  };
+  return words[state][context.language];
+}
+
+/** The card's language: the brand's, Spanish when the plan predates it (brandLocale.ts). */
+export const executionLanguageOf = (execution: Pick<Execution, 'language'>): 'es' | 'en' =>
+  execution.language ?? 'es';
+
+// ── A diff row as a person reads it ─────────────────────────────────────────────────────────────
+// The row keeps what the platform holds (Meta's budgets in its minor units, as strings; Google
+// Ads' micros; Meta's status enum), because the read-back and the stale check compare exactly
+// that. The card, the Execute sheet, Claude's card and Jaina's digest say it in the brand's
+// language: "Presupuesto diario: $1,00 USD → $1,20 USD", "Estado: Activa → Pausada". Money is
+// spelled by the money rule (optimization/money.ts, M1) and scaled by Meta's own offset table
+// (optimization/currency.ts: JPY, CLP, COP… have no sub-unit), never by a fixed /100.
+
+/** Meta fields in the account's minor units. */
+const META_MONEY_FIELDS: ReadonlySet<string> = new Set([
+  'daily_budget',
+  'lifetime_budget',
+  'bid_amount',
+  'spend_cap',
+]);
+/** Google Ads fields in micros (a millionth of the currency unit, whatever the currency). */
+const GOOGLE_MICROS_FIELDS: ReadonlySet<string> = new Set([
+  'amount_micros',
+  'daily_budget_micros',
+  'cpc_bid_micros',
+]);
+
+/** Whether a row's field is money on some platform: the Backend reads the account's currency
+ *  for the plan only when one is. */
+export const isExecutionMoneyField = (field: string): boolean =>
+  META_MONEY_FIELDS.has(field) || GOOGLE_MICROS_FIELDS.has(field);
+
+const FIELD_WORDS: Readonly<Record<string, { es: string; en: string }>> = {
+  daily_budget: { es: 'Presupuesto diario', en: 'Daily budget' },
+  amount_micros: { es: 'Presupuesto diario', en: 'Daily budget' },
+  daily_budget_micros: { es: 'Presupuesto diario', en: 'Daily budget' },
+  lifetime_budget: { es: 'Presupuesto total', en: 'Lifetime budget' },
+  spend_cap: { es: 'Límite de gasto', en: 'Spend cap' },
+  bid_amount: { es: 'Puja', en: 'Bid' },
+  cpc_bid_micros: { es: 'Puja por clic', en: 'Bid per click' },
+  bid_strategy: { es: 'Estrategia de puja', en: 'Bid strategy' },
+  status: { es: 'Estado', en: 'Status' },
+  name: { es: 'Nombre', en: 'Name' },
+  start_time: { es: 'Inicio', en: 'Start' },
+  end_time: { es: 'Fin', en: 'End' },
+  targeting: { es: 'Segmentación', en: 'Targeting' },
+  placements: { es: 'Ubicaciones', en: 'Placements' },
+  owner: { es: 'Responsable', en: 'Owner' },
+  // A planner fix (contracts organic ops): the post's day and time, and its format.
+  day: { es: 'Día', en: 'Day' },
+  format: { es: 'Formato', en: 'Format' },
+};
+
+/** Spanish agrees with the object: la campaña (feminine); el conjunto, el anuncio, el grupo. */
+const STATUS_WORDS: Readonly<Record<string, { es: readonly [string, string]; en: string }>> = {
+  ACTIVE: { es: ['Activa', 'Activo'], en: 'Active' },
+  ENABLED: { es: ['Activa', 'Activo'], en: 'Active' },
+  PAUSED: { es: ['Pausada', 'Pausado'], en: 'Paused' },
+  ARCHIVED: { es: ['Archivada', 'Archivado'], en: 'Archived' },
+  DELETED: { es: ['Eliminada', 'Eliminado'], en: 'Deleted' },
+  REMOVED: { es: ['Eliminada', 'Eliminado'], en: 'Removed' },
+  // A planner post's states, as the planner says them (la publicación).
+  FAILED: { es: ['No salió', 'No salió'], en: 'Did not go out' },
+  SCHEDULED: { es: ['Programada', 'Programado'], en: 'Scheduled' },
+  APPROVED: { es: ['Aprobada', 'Aprobado'], en: 'Approved' },
+  PUBLISHED: { es: ['Publicada', 'Publicado'], en: 'Published' },
+  DRAFT: { es: ['Borrador', 'Borrador'], en: 'Draft' },
+};
+const FEMININE_LEVELS: ReadonlySet<string> = new Set(['campaign', 'task', 'draft']);
+const FORMAT_WORDS: Readonly<Record<string, string>> = { reel: 'Reel' };
+
+/** A planner day ("2026-12-31" or "2026-12-31 19:00") as a person reads it: "jue 31 dic · 19:00". */
+function plannerDayWords(value: string, language: 'es' | 'en'): string | null {
+  const match = /^(\d{4}-\d{2}-\d{2})(?: ([01]\d|2[0-3]):([0-5]\d))?$/.exec(value);
+  if (!match) return null;
+  const date = new Date(`${match[1]}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return null;
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(language, { ...options, timeZone: 'UTC' })
+      .format(date)
+      .replace('.', '');
+  const weekday = part({ weekday: 'short' });
+  const month = part({ month: 'short' });
+  const day = date.getUTCDate();
+  const said = language === 'es' ? `${weekday} ${day} ${month}` : `${weekday}, ${month} ${day}`;
+  return match[2] ? `${said} · ${match[2]}:${match[3]}` : said;
+}
+
+/** How an amount is spelled once it is in major units: the money rule, digits per locale. */
+export type ExecutionMoneyWords = (major: number, currency: string | null) => string;
+
+const numberOf = (value: ExecutionDiffRow['before']): number | null => {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string' || value.trim() === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+/** A money field's value in major units, or null when the field is not money on this platform. */
+function majorOf(
+  field: string,
+  value: ExecutionDiffRow['before'],
+  target: ExecutionTarget | null,
+): number | null {
+  const platform = target?.platform ?? '';
+  const amount = numberOf(value);
+  if (amount === null) return null;
+  if (GOOGLE_MICROS_FIELDS.has(field) && platform.startsWith('google')) return amount / 1_000_000;
+  if (META_MONEY_FIELDS.has(field) && (platform === 'meta' || platform === 'meta_ads'))
+    return amount / metaCurrencyOffset(target?.currency ?? null);
+  return null;
+}
+
+function valueWords(
+  row: ExecutionDiffRow,
+  value: ExecutionDiffRow['before'],
+  target: ExecutionTarget | null,
+  language: 'es' | 'en',
+  money: ExecutionMoneyWords,
+): string {
+  if (value === null) return '—';
+  const major = majorOf(row.field, value, target);
+  if (major !== null) return money(major, target?.currency ?? null);
+  if (row.field === 'status' && typeof value === 'string') {
+    const words = STATUS_WORDS[value.toUpperCase()];
+    if (words)
+      return language === 'en'
+        ? words.en
+        : words.es[FEMININE_LEVELS.has(target?.level ?? '') ? 0 : 1];
+  }
+  if (row.field === 'day' && typeof value === 'string') {
+    const said = plannerDayWords(value, language);
+    if (said) return said;
+  }
+  if (row.field === 'format' && typeof value === 'string' && FORMAT_WORDS[value])
+    return FORMAT_WORDS[value] as string;
+  if (typeof value === 'boolean') return value ? '✓' : '✗';
+  return String(value);
+}
+
+/**
+ * A diff row in the brand's language: its field's name and both values as a person reads them.
+ * `money` spells an amount already in major units; the Frontend passes its screen formatter
+ * (locale digits), the Backend the sentence one (formatMoney), which follow the same rule.
+ */
+export function executionDiffRowWords(
+  row: ExecutionDiffRow,
+  target: ExecutionTarget | null,
+  language: 'es' | 'en',
+  money: ExecutionMoneyWords = formatMoney,
+): { label: string; before: string; after: string } {
+  return {
+    label: FIELD_WORDS[row.field]?.[language] ?? row.label,
+    before: valueWords(row, row.before, target, language, money),
+    after: valueWords(row, row.after, target, language, money),
+  };
+}
+
+/** One row as one line, for a digest an agent reads: "Presupuesto diario: $1.00 USD → $1.20 USD". */
+export function executionDiffRowLine(
+  row: ExecutionDiffRow,
+  target: ExecutionTarget | null,
+  language: 'es' | 'en',
+): string {
+  const words = executionDiffRowWords(row, target, language);
+  return `${words.label}: ${words.before} → ${words.after}`;
+}
 
 /** Whether the plan holds a red check (approval then needs an exception note). */
 export function executionHasRed(execution: Pick<Execution, 'checks'>): boolean {
@@ -633,7 +1103,20 @@ export function executionVerdictOf(input: {
   return improved ? 'worked' : 'did_not_work';
 }
 
-// ── Rows (public.live_executions / _steps / _events) ─────────────────────────────────────────
+/**
+ * The currency an Execution's measured money is in («$468 MXN»): the one a reading stated, else
+ * the account's currency a step's diff carries. Null when neither says (the figure goes without
+ * its code).
+ */
+export function executionMoneyCurrency(
+  execution: Pick<Execution, 'measurements' | 'steps'>,
+): string | null {
+  const read = execution.measurements.find((m) => m.currency)?.currency;
+  if (read) return read;
+  return execution.steps.find((step) => step.diff.target?.currency)?.diff.target?.currency ?? null;
+}
+
+// ── Rows (public.live_executions / _steps / _events)─────────────────────────────────────────
 
 export const liveExecutionRowSchema = z.object({
   id: z.string(),
@@ -666,6 +1149,7 @@ export const liveExecutionBodySchema = executionSchema.pick({
   expectedImpact: true,
   requestedBy: true,
   measurements: true,
+  language: true,
 });
 export type LiveExecutionBody = z.infer<typeof liveExecutionBodySchema>;
 
@@ -690,6 +1174,7 @@ export const liveExecutionStepBodySchema = executionStepSchema.pick({
   checks: true,
   credits: true,
   undo: true,
+  changeClass: true,
   result: true,
   error: true,
   completedBy: true,
@@ -729,6 +1214,7 @@ export function liveExecutionToRow(
     expectedImpact: execution.expectedImpact,
     requestedBy: execution.requestedBy,
     measurements: execution.measurements,
+    ...(execution.language ? { language: execution.language } : {}),
   };
   return {
     id: execution.id,
@@ -764,6 +1250,7 @@ export function liveExecutionStepToRow(
     checks: step.checks,
     credits: step.credits,
     undo: step.undo,
+    ...(step.changeClass ? { changeClass: step.changeClass } : {}),
     result: step.result,
     error: step.error,
     completedBy: step.completedBy,

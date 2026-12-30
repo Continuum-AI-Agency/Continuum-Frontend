@@ -1,0 +1,261 @@
+// A tab's index on a phone (owner pick A, screens p1–p2, 2026-12-28): the tab picker opens a sheet
+// with every tab as a chip and the open tab's parts below; a chip switches tabs and the list
+// follows while the sheet stays open; a part closes the sheet, then the page scrolls to it and it
+// glows once. Invented ids and titles; stand-ins: matchMedia (a phone's width), the HTTP client,
+// navigation, the toast and the brand-role read.
+
+import { afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import type { LiveCanvas } from '@continuum/contracts';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { useState } from 'react';
+import { BRAND_ID, liveModule, moduleId } from '../shell/__fixtures__/canvas';
+
+const COLD_IMPORT_TIMEOUT_MS = 30_000;
+const BOARD_ID = '00000000-0000-4000-8000-0000000000c9';
+
+// A phone's viewport (390px wide), restored after each test.
+const realMatchMedia = window.matchMedia;
+const phoneMatchMedia = ((query: string) => {
+  const max = /max-width:\s*(\d+(?:\.\d+)?)px/.exec(query);
+  const min = /min-width:\s*(\d+(?:\.\d+)?)px/.exec(query);
+  const matches = (max ? 390 <= Number(max[1]) : true) && (min ? 390 >= Number(min[1]) : true);
+  return {
+    matches,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  } as MediaQueryList;
+}) as typeof window.matchMedia;
+mock.module('@/lib/api/http', () => {
+  const request = () => new Promise(() => {});
+  return { request, http: { request } };
+});
+mock.module('@/lib/library/useBrandRole', () => ({ useBrandRole: () => 'owner' }));
+mock.module('next/navigation', () => ({
+  useRouter: () => ({ push: () => {}, replace: () => {}, prefetch: () => {}, refresh: () => {} }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '',
+  useParams: () => ({ locale: 'es' }),
+}));
+mock.module('@/components/ui/ToastProvider', () => ({
+  useToastContext: () => ({ show: () => {} }),
+}));
+
+let LiveTabs: typeof import('../header/LiveTabs').LiveTabs;
+let LiveContextProvider: typeof import('../shell/LiveContext').LiveContextProvider;
+let store: typeof import('./store');
+let ArrivalMark: typeof import('./ArrivalMark').ArrivalMark;
+beforeAll(async () => {
+  ({ LiveTabs } = await import('../header/LiveTabs'));
+  ({ LiveContextProvider } = await import('../shell/LiveContext'));
+  store = await import('./store');
+  ({ ArrivalMark } = await import('./ArrivalMark'));
+}, COLD_IMPORT_TIMEOUT_MS);
+
+const dashboard = (await import('../../../../messages/dashboard/es.json')).default;
+const common = (await import('../../../../messages/common/es.json')).default;
+
+const board: LiveCanvas = {
+  id: BOARD_ID,
+  brandId: BRAND_ID,
+  name: 'Revisión semanal',
+  kind: 'saved',
+  locked: false,
+  moduleIds: [],
+  turn: 1,
+  createdBy: null,
+  createdAt: '2026-12-13T00:00:00.000Z',
+  updatedAt: '2026-12-13T00:00:00.000Z',
+  boardVisibility: 'account',
+  mine: true,
+};
+
+const MODULES = [
+  liveModule(1, { title: 'Resumen de Jaina', archetype: 'narrative' }),
+  liveModule(2, { title: 'Oportunidades', archetype: 'feed' }),
+  liveModule(3, { title: 'Campañas principales', archetype: 'table' }),
+];
+
+const layerOf = (headline: number, rest: number[]) => ({
+  stream: {
+    headline: moduleId(headline),
+    latestTurn: null,
+    sections: rest.length
+      ? [
+          {
+            key: 'family:operations',
+            kind: 'family' as const,
+            family: 'operations' as const,
+            placements: rest.map((n, index) => ({
+              id: moduleId(n),
+              col: 1,
+              colSpan: 12,
+              row: index + 1,
+              rowSpan: 1,
+            })),
+            rows: rest.map(() => 'short' as const),
+            columns: 12,
+            band: 0,
+            col: 1,
+            leadId: moduleId(rest[0] ?? headline),
+            updatedAt: '2026-12-01T00:00:00.000Z',
+          },
+        ]
+      : [],
+  },
+  modules: MODULES,
+  sectionLabels: { 'family:operations': 'Operación' },
+});
+
+const opened: Array<string | null> = [];
+
+function Page() {
+  const [canvasId, setCanvasId] = useState<string | null>(null);
+  return (
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <NextIntlClientProvider locale="es" timeZone="UTC" messages={{ dashboard, common }}>
+        <LiveContextProvider value={{ brandId: BRAND_ID, canvasId, canvasLocked: false }}>
+          <LiveTabs
+            canvases={[board]}
+            onOpenCanvas={(id) => {
+              opened.push(id);
+              setCanvasId(id);
+            }}
+            onShowSessions={() => {}}
+          />
+          <main>
+            {MODULES.map((module) => (
+              <div
+                key={module.id}
+                className="relative"
+                data-testid="live-cell"
+                data-module-id={module.id}
+              >
+                <ArrivalMark target={`module:${module.id}`} />
+                {module.title}
+              </div>
+            ))}
+          </main>
+        </LiveContextProvider>
+      </NextIntlClientProvider>
+    </QueryClientProvider>
+  );
+}
+
+/** Waits, inside act, until `holds` is true (plain booleans only: see TabIndex.render.test). */
+async function until(holds: () => boolean, timeout = 3_000) {
+  const start = Date.now();
+  while (!holds()) {
+    if (Date.now() - start > timeout) throw new Error(`still waiting after ${timeout}ms`);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    });
+  }
+}
+
+let scrolled: ReturnType<typeof spyOn>;
+beforeEach(() => {
+  window.matchMedia = phoneMatchMedia;
+  scrolled = spyOn(window, 'scrollTo').mockImplementation(() => {});
+  store.publishTabIndex(store.tabIndexKey(BRAND_ID, 'now'), 'base', layerOf(1, [2]));
+  store.publishTabIndex(store.tabIndexKey(BRAND_ID, BOARD_ID), 'base', layerOf(3, []));
+});
+afterEach(() => {
+  cleanup();
+  window.matchMedia = realMatchMedia;
+  store.resetTabIndexStore();
+  scrolled.mockRestore();
+  opened.length = 0;
+});
+
+const sheet = () => screen.queryByTestId('live-tabs-picker-menu');
+const rowTitles = () =>
+  within(sheet() as HTMLElement)
+    .queryAllByTestId('live-tab-index-row')
+    .map((row) => row.textContent);
+const tap = async (element: HTMLElement) => {
+  await act(async () => {
+    fireEvent.click(element);
+  });
+};
+
+describe('the phone’s tab sheet', () => {
+  it('shows every tab as a chip, the open tab’s parts, and the "+" entries', async () => {
+    render(<Page />);
+    expect(screen.queryByTestId('live-tab-now')).toBeNull();
+    await tap(screen.getByTestId('live-tabs-picker'));
+    await until(() => sheet() !== null);
+    const chips = within(sheet() as HTMLElement).getAllByTestId('live-tabs-picker-item');
+    expect(chips.map((chip) => chip.textContent)).toEqual(['Ahora', 'Revisión semanal']);
+    expect(chips[0]?.getAttribute('aria-current')).toBe('page');
+    expect(chips.every((chip) => chip.className.includes('h-[44px]'))).toBe(true);
+    expect(within(sheet() as HTMLElement).getByTestId('live-tab-index-header').textContent).toBe(
+      'En Ahora· 2 partes',
+    );
+    expect(rowTitles()).toEqual(['Resumen de Jaina', 'Oportunidades']);
+    expect(within(sheet() as HTMLElement).getByText('Operación')).toBeTruthy();
+    const actions = within(sheet() as HTMLElement).getByTestId('live-tabs-picker-actions');
+    expect(
+      within(actions)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual([
+      dashboard.live_topbar_new_panel,
+      dashboard.live_topbar_sessions,
+      expect.any(String),
+      dashboard.live_topbar_library,
+    ]);
+  });
+
+  it('dims the page with a scrim the light theme does not repaint opaque', async () => {
+    render(<Page />);
+    await tap(screen.getByTestId('live-tabs-picker'));
+    await until(() => sheet() !== null);
+    const scrim = document.querySelector('[data-slot="sheet-overlay"]');
+    expect(scrim !== null).toBe(true);
+    // globals.css turns any `bg-black*` class into an opaque muted fill under data-theme=light.
+    expect(String(scrim?.className).includes('bg-black')).toBe(false);
+    expect(String(scrim?.className).includes('var(--live-ink)')).toBe(true);
+  });
+
+  it('a chip switches tabs and the list follows, with the sheet still open', async () => {
+    render(<Page />);
+    await tap(screen.getByTestId('live-tabs-picker'));
+    await until(() => sheet() !== null);
+    const chips = within(sheet() as HTMLElement).getAllByTestId('live-tabs-picker-item');
+    await tap(chips[1] as HTMLElement);
+    expect(opened).toEqual([BOARD_ID]);
+    await until(() => rowTitles().join() === 'Campañas principales');
+    expect(sheet() !== null).toBe(true);
+    expect(within(sheet() as HTMLElement).getByTestId('live-tab-index-header').textContent).toBe(
+      'En Revisión semanal· 1 parte',
+    );
+    // The open tab's chip does nothing.
+    await tap(
+      within(sheet() as HTMLElement).getAllByTestId('live-tabs-picker-item')[1] as HTMLElement,
+    );
+    expect(opened).toEqual([BOARD_ID]);
+  });
+
+  it('a part closes the sheet, then the page scrolls to it and it glows', async () => {
+    render(<Page />);
+    await tap(screen.getByTestId('live-tabs-picker'));
+    await until(() => sheet() !== null);
+    const row = within(sheet() as HTMLElement).getAllByTestId('live-tab-index-row')[1];
+    expect(row?.className.includes('min-h-[46px]')).toBe(true);
+    await tap(row as HTMLElement);
+    await until(() => sheet() === null);
+    await until(() => scrolled.mock.calls.length > 0);
+    const cell = document.querySelector(`[data-module-id="${moduleId(2)}"]`) as HTMLElement;
+    expect(within(cell).queryByTestId('live-index-arrival') !== null).toBe(true);
+    expect(opened).toEqual([]);
+  });
+});

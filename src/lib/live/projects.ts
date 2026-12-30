@@ -1,0 +1,176 @@
+'use client';
+
+// Live project tabs — a saved tab bound to one Canvas room — and the creative proposal in it,
+// over the Backend `/api/live/projects` routes (paths and schemas: contracts live/projects.ts).
+//
+// The proposal is the Organic engine's (Canvas V2). Live reads it and sends the person's
+// decisions; the Backend re-reads before acting and, on a refusal, answers with the proposal read
+// again (re-priced when the price moved), so the card always shows what the engine holds now.
+
+import {
+  type CreativeWorkspaceError,
+  creativeWorkspaceErrorFrom,
+  type LiveProject,
+  type LiveProjectDecideResponse,
+  type LiveProjectDecisionAction,
+  type LiveProjectProposalResponse,
+  type LiveProjectResponse,
+  type LiveProjectsResponse,
+  liveProjectDecideResponseSchema,
+  liveProjectHttpPath,
+  liveProjectProposalResponseSchema,
+  liveProjectResponseSchema,
+  liveProjectsResponseSchema,
+} from '@continuum/contracts';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '@/lib/api/errors';
+import { request } from '@/lib/api/http';
+import { liveQueryKeys } from './cache';
+
+export const liveProjectKeys = {
+  list: (brandId: string) => ['live', brandId, 'projects'] as const,
+  proposal: (brandId: string, canvasId: string, sessionId: string | null) =>
+    ['live', brandId, 'project', canvasId, 'proposal', sessionId ?? ''] as const,
+  /** Every read of one project's proposal: the chat's cards and the tab's pane. */
+  proposals: (brandId: string, canvasId: string) =>
+    ['live', brandId, 'project', canvasId, 'proposal'] as const,
+};
+
+/**
+ * After a decision, the reader that sent it holds the fresh read; every other read of the same
+ * project (the tab's pane, another card) reads again, so none shows the state before it.
+ */
+export function rereadProjectProposals(
+  queryClient: QueryClient,
+  brandId: string,
+  canvasId: string,
+  fresh: readonly unknown[],
+): Promise<void> {
+  const own = JSON.stringify(fresh);
+  return queryClient.invalidateQueries({
+    queryKey: liveProjectKeys.proposals(brandId, canvasId),
+    predicate: (query) => JSON.stringify(query.queryKey) !== own,
+  });
+}
+
+export const liveProjectsApi = {
+  list: (brandId: string) =>
+    request<LiveProjectsResponse>({
+      path: `${liveProjectHttpPath('projects')}?brandId=${encodeURIComponent(brandId)}`,
+      schema: liveProjectsResponseSchema,
+    }),
+  create: (brandId: string, name: string) =>
+    request<LiveProjectResponse>({
+      path: liveProjectHttpPath('projects'),
+      method: 'POST',
+      body: { brandId, name },
+      schema: liveProjectResponseSchema,
+    }),
+  proposal: (
+    brandId: string,
+    canvasId: string,
+    options: { sessionId?: string | null; reprice?: boolean } = {},
+  ) =>
+    request<LiveProjectProposalResponse>({
+      path: liveProjectHttpPath('proposal', canvasId),
+      method: 'POST',
+      body: {
+        brandId,
+        ...(options.sessionId ? { sessionId: options.sessionId } : {}),
+        ...(options.reprice ? { reprice: true } : {}),
+      },
+      schema: liveProjectProposalResponseSchema,
+    }),
+  decide: (
+    brandId: string,
+    canvasId: string,
+    sessionId: string,
+    decision: { id: string; revision: number; action: LiveProjectDecisionAction },
+  ) =>
+    request<LiveProjectDecideResponse>({
+      path: liveProjectHttpPath('decide', canvasId),
+      method: 'POST',
+      body: { brandId, sessionId, decision },
+      schema: liveProjectDecideResponseSchema,
+    }),
+};
+
+/**
+ * Why a project call failed, in the workspace's own terms (credits, plan, access, stale…). A Live
+ * refusal (`canvas_not_found`, `not_deployed`, `canvas_room_limit`…) keeps its code as `live`.
+ */
+export type LiveProjectFailure = CreativeWorkspaceError & { live: string | null };
+
+export function liveProjectFailureOf(error: unknown): LiveProjectFailure {
+  if (error instanceof ApiError) {
+    const payload = error.payload as Record<string, unknown> | undefined;
+    const typed = creativeWorkspaceErrorFrom(error.status, payload);
+    const live = typeof payload?.error === 'string' && payload.error !== typed.error ? payload.error : null;
+    return { ...typed, live };
+  }
+  return { ...creativeWorkspaceErrorFrom(0, null), live: null };
+}
+
+const noRetryOnAnswer = (count: number, error: unknown) =>
+  !(error instanceof ApiError) && count < 2;
+
+export function useLiveProjects(brandId: string, enabled = true) {
+  return useQuery({
+    queryKey: liveProjectKeys.list(brandId),
+    queryFn: () => liveProjectsApi.list(brandId),
+    select: (response): LiveProject[] => response.projects,
+    staleTime: 60_000,
+    enabled,
+    retry: noRetryOnAnswer,
+  });
+}
+
+/** Makes a project tab by name: its Canvas room and its saved tab, both in one call. */
+export function useCreateLiveProject(brandId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => liveProjectsApi.create(brandId, name),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: liveProjectKeys.list(brandId) });
+      void queryClient.invalidateQueries({ queryKey: liveQueryKeys.canvases(brandId) });
+    },
+  });
+}
+
+/** The project's current proposal (the conversation named, else the newest one in the room). */
+export function useLiveProjectProposal(
+  brandId: string,
+  canvasId: string | null,
+  sessionId: string | null,
+) {
+  return useQuery({
+    queryKey: liveProjectKeys.proposal(brandId, canvasId ?? '', sessionId),
+    queryFn: () => liveProjectsApi.proposal(brandId, canvasId ?? '', { sessionId }),
+    enabled: Boolean(canvasId),
+    // A chat frame only points at the proposal: every card that appears reads it again.
+    refetchOnMount: 'always',
+    staleTime: 5_000,
+    retry: noRetryOnAnswer,
+    // A run in progress finishes on the engine's side; poll while it creates.
+    refetchInterval: (query) => {
+      const proposal = query.state.data?.proposal;
+      const creating =
+        proposal?.status === 'applying' ||
+        (proposal?.status === 'running' && proposal.receipts.some((r) => r.status === 'queued'));
+      return creating ? 4_000 : false;
+    },
+  });
+}
+
+/**
+ * Sends one decision. The answer says applied or refused (with the proposal the Backend re-read);
+ * the caller reads the project again before saying anything is done.
+ */
+export function useDecideLiveProject(brandId: string, canvasId: string) {
+  return useMutation({
+    mutationFn: (input: {
+      sessionId: string;
+      decision: { id: string; revision: number; action: LiveProjectDecisionAction };
+    }) => liveProjectsApi.decide(brandId, canvasId, input.sessionId, input.decision),
+  });
+}

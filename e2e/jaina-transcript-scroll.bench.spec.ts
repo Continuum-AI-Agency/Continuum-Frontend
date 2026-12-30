@@ -7,6 +7,7 @@ import {
   uiMessageChunkSchema,
 } from 'ai';
 import { mintSessionWithPassword } from './support/auth';
+import { installedChrome } from './support/installedChrome';
 
 // ---------------------------------------------------------------------------
 // jaina:transcript:scroll:e2e:bench — WHERE the transcript parks, in a real Chrome.
@@ -49,7 +50,7 @@ import { mintSessionWithPassword } from './support/auth';
 // not the wire: a real streamed turn end to end is `jaina:operator:live:bench`.
 // ---------------------------------------------------------------------------
 
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 
 const CLIENT_BRAND_ID = '00000000-0000-4000-8000-0000000000b2';
 const CLIENT_OWNER_EMAIL = 'local@continuum.test';

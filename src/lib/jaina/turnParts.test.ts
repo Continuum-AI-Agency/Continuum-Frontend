@@ -94,7 +94,7 @@ describe('jainaTurnFactsOf', () => {
       null,
       'text',
     ]);
-    expect(facts).toEqual({ route: null, legs: [], plans: [], organic: [] });
+    expect(facts).toEqual({ route: null, legs: [], plans: [], organic: [], progress: null });
     expect(jainaTurnFactsOf([{ type: 'text', text: 'paid reload' }]).route).toBeNull();
   });
 });
@@ -108,6 +108,38 @@ describe('lastLegOf', () => {
     expect(lastLegOf(jainaTurnFactsOf([leg('paid', 'done')]))).toBe('paid');
     expect(lastLegOf(jainaTurnFactsOf([route([], ['organic'])]))).toBe('organic');
     expect(lastLegOf(jainaTurnFactsOf([]))).toBeUndefined();
+  });
+});
+
+describe('the two-beat progress part', () => {
+  it('keeps the latest snapshot and skips one that does not parse', () => {
+    const snapshot = (atMs: number, status: string) => ({
+      type: 'data-jaina-progress',
+      id: 'progress',
+      data: {
+        atMs,
+        items: [
+          {
+            id: 'analysis:paid',
+            kind: 'analysis',
+            leg: 'paid',
+            label: 'Tu pauta',
+            status,
+            startedMs: 0,
+            etaMs: 50_000,
+          },
+        ],
+      },
+    });
+    const facts = jainaTurnFactsOf([
+      route(['paid']),
+      snapshot(6_000, 'working'),
+      snapshot(41_000, 'ready'),
+    ]);
+    expect(facts.progress?.atMs).toBe(41_000);
+    expect(facts.progress?.items[0]?.status).toBe('ready');
+    expect(jainaTurnFactsOf([snapshot(6_000, 'nonsense')]).progress).toBeNull();
+    expect(jainaTurnFactsOf([snapshot(6_000, 'working')]).progress?.items).toHaveLength(1);
   });
 });
 

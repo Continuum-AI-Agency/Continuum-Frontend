@@ -34,10 +34,9 @@
 // violet marks only the module the latest turn placed (a dot before its title and its why chip).
 // The body scrolls inside the cell; when it overflows it is a focusable, named region.
 //
-// Stage 6: under the title, one quiet line each when they apply — Jaina's open suggestion on this
-// module (a violet dot and "Suggested: …", the team's only) and why the canvas filter did not reach
-// it. Both read the cache (the suggestions read is shared by every frame; the filter's skips are
-// what the last apply said), so a fold re-renders neither in the other frames.
+// Stage 6: under the title, one quiet line when it applies — Jaina's open suggestion on this module
+// (a violet dot and "Suggested: …", the team's only). It reads the cache (the suggestions read is
+// shared by every frame), so a fold re-renders it in no other frame.
 
 import {
   type LiveModule,
@@ -47,16 +46,7 @@ import {
   liveTouchedByLatestTurn,
 } from '@continuum/contracts';
 import { useLocale, useTranslations } from 'next-intl';
-import {
-  type ComponentType,
-  memo,
-  type ReactNode,
-  type RefObject,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type ComponentType, memo, type ReactNode, Suspense, useRef, useState } from 'react';
 import {
   BookOpen,
   Bot,
@@ -73,8 +63,8 @@ import {
   WandSparkles,
 } from '@/components/icons';
 import { readContextOf } from '@/components/live/archetypes/readContext';
+import { useOverflows } from '@/components/live/archetypes/useOverflows';
 import { askAboutModule } from '@/components/live/ask/selection';
-import { FilterSkipMarker } from '@/components/live/filters/FilterSkipMarker';
 import { FunnelSalesOffer } from '@/components/live/funnel/FunnelToSale';
 import { useKnowledgeHighlight } from '@/components/live/knowledge/highlight';
 import { useRecipe, useRecipeQuestion } from '@/components/live/recipe/api';
@@ -90,6 +80,12 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useLiveOp, useRefreshLiveModule } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
+import {
+  CallModuleFoot,
+  CallModulePill,
+  CallModuleUnder,
+  useCallModuleFailed,
+} from '../calllive/CallCanvasContext';
 import type { LiveEffectiveState } from '../layout/solver';
 import { LIVE_TYPE } from '../layout/typeScale';
 import { useLiveContext } from '../shell/LiveContext';
@@ -138,23 +134,6 @@ const WINDOW_CHIPS_UNDER_TITLE =
  */
 const FILL =
   'min-h-0 flex-1 [&>[data-body-archetype]]:min-h-0 [&>[data-body-archetype]]:flex-1 [&>[data-body-archetype]>div]:h-full';
-
-/** Whether an element's content is taller than the element (it scrolls). */
-function useOverflows(ref: RefObject<HTMLElement | null>): boolean {
-  const [overflows, setOverflows] = useState(false);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || typeof ResizeObserver === 'undefined') return;
-    const measure = () => setOverflows(element.scrollHeight > element.clientHeight + 1);
-    // No measure here: the observer reports every element once it is laid out, so reading the
-    // box now would only force a layout of the whole canvas between commit and paint.
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    for (const child of Array.from(element.children)) observer.observe(child);
-    return () => observer.disconnect();
-  }, [ref]);
-  return overflows;
-}
 
 export function LiveOriginChip({
   origin,
@@ -560,8 +539,7 @@ function ModuleFrame({
   renderBody?: (module: LiveModule) => ReactNode;
 }) {
   const t = useTranslations('dashboard');
-  const { brandId, onOpenSession, canvasTurn, canvasLocked, shownCanvasId, offline } =
-    useLiveContext();
+  const { brandId, onOpenSession, canvasTurn, canvasLocked, offline } = useLiveContext();
   const applySuggestion = useApplySuggestion(module);
   const sessionRef = module.sessionRef;
   const recomputed = useKnowledgeHighlight(module.id);
@@ -578,6 +556,8 @@ function ModuleFrame({
   const reach = reached ? undefined : () => setReached(true);
   const recipe = useRecipe(brandId, module.id, locale, hasRecipe && reached);
   const body = useRef<HTMLDivElement>(null);
+  // A call's failed read draws its own line instead of the frame's body (calllive/CallCanvasContext).
+  const callFailed = useCallModuleFailed(module.id);
   const bodyScrolls = useOverflows(body);
   const tooltip = titleTooltip([
     module.title,
@@ -641,7 +621,8 @@ function ModuleFrame({
           >
             {module.title}
           </h3>
-          <StateBadge module={module} />
+          {callFailed ? null : <StateBadge module={module} />}
+          <CallModulePill moduleId={module.id} />
           {touched ? <span className="sr-only">{t('live_module_touched')}</span> : null}
           {module.pinned ? (
             <Pin
@@ -704,14 +685,10 @@ function ModuleFrame({
             <ModuleMenu module={module} />
           </span>
         </header>
+        <CallModuleUnder moduleId={module.id} />
         <div className="flex min-w-0 flex-col gap-0.5 px-3.5 pt-1 empty:hidden">
           <ModuleSuggestionMarker brandId={brandId} enabled={!offline} moduleId={module.id} />
           <ScoutModuleWatch module={module} />
-          <FilterSkipMarker
-            brandId={brandId}
-            canvasId={shownCanvasId ?? null}
-            moduleId={module.id}
-          />
         </div>
         {/* A narrow card has no room for the window beside its title: it sits under it. */}
         {!headline && switchesWindow(module) ? (
@@ -719,6 +696,7 @@ function ModuleFrame({
             <WindowChips disabled={canvasLocked || module.locked} module={module} />
           </div>
         ) : null}
+        {callFailed ? null : (
         <div
           className={cn(
             // A column, so what the module draws takes the cell's height (FILL): a form's chart
@@ -750,6 +728,8 @@ function ModuleFrame({
             <ModuleSuggestion brandId={brandId} module={module} onApply={applySuggestion} />
           </div>
         </div>
+        )}
+        <CallModuleFoot moduleId={module.id} />
         {/* The headline is compact (the demo's one or two lines): its reason stays on its title. */}
         {module.reason && !headline ? (
           <div className="mx-3 mt-1 mb-2.5 flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1">

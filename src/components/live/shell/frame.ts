@@ -30,14 +30,28 @@ export const LIVE_BACKDROP_CLASSES: Readonly<Record<LiveBackdrop, string>> = {
   grain:
     'data-[live-backdrop=grain]:bg-[var(--live-ink)] data-[live-backdrop=grain]:[mask-image:url(/live/backdrop/grain.svg)] data-[live-backdrop=grain]:[mask-size:110px_110px] data-[live-backdrop=grain]:opacity-[0.05] dark:data-[live-backdrop=grain]:opacity-[0.035]',
   /**
-   * Estrellas: violet stardust and sparkles (1180px tile, ::before) over sparse constellations
-   * (1630px tile, ::after); two sizes so no grid ever shows. The tiles carry the light-theme
-   * strength; dark paints them through a thinner violet (1/1.7 and 1/2, the tiles' boosts).
+   * Estrellas (owner pick 2B with 2C's constellations, 2026-12-28): stars you can see, 1-5px in
+   * three brightnesses (stardust 1180px tile, ::before) and the bright ones with their glints
+   * (starlight 1630px tile, ::after); two sizes so no grid ever shows. Violet in light, a pale
+   * violet in dark (the Live violet mixed into the Live ink). The real constellations are drawn in
+   * the canvas's empty bands by backdrop/LiveSky.tsx, and every module gets LIVE_SKY_HALO.
    */
   stars:
-    "data-[live-backdrop=stars]:before:absolute data-[live-backdrop=stars]:before:inset-0 data-[live-backdrop=stars]:before:content-[''] data-[live-backdrop=stars]:before:bg-[var(--live-primary)] data-[live-backdrop=stars]:before:[mask-image:url(/live/backdrop/stardust.svg)] data-[live-backdrop=stars]:before:[mask-size:1180px_1180px] dark:data-[live-backdrop=stars]:before:bg-[color-mix(in_oklab,var(--live-primary)_59%,transparent)] data-[live-backdrop=stars]:after:absolute data-[live-backdrop=stars]:after:inset-0 data-[live-backdrop=stars]:after:content-[''] data-[live-backdrop=stars]:after:bg-[var(--live-primary)] data-[live-backdrop=stars]:after:[mask-image:url(/live/backdrop/constellations.svg)] data-[live-backdrop=stars]:after:[mask-size:1630px_1630px] dark:data-[live-backdrop=stars]:after:bg-[color-mix(in_oklab,var(--live-primary)_50%,transparent)]",
+    "data-[live-backdrop=stars]:before:absolute data-[live-backdrop=stars]:before:inset-0 data-[live-backdrop=stars]:before:content-[''] data-[live-backdrop=stars]:before:bg-[var(--live-primary)] data-[live-backdrop=stars]:before:[mask-image:url(/live/backdrop/stardust.svg)] data-[live-backdrop=stars]:before:[mask-size:1180px_1180px] dark:data-[live-backdrop=stars]:before:bg-[color-mix(in_oklab,var(--live-primary)_35%,var(--live-ink))] data-[live-backdrop=stars]:after:absolute data-[live-backdrop=stars]:after:inset-0 data-[live-backdrop=stars]:after:content-[''] data-[live-backdrop=stars]:after:bg-[var(--live-primary)] data-[live-backdrop=stars]:after:[mask-image:url(/live/backdrop/starlight.svg)] data-[live-backdrop=stars]:after:[mask-size:1630px_1630px] dark:data-[live-backdrop=stars]:after:bg-[color-mix(in_oklab,var(--live-primary)_35%,var(--live-ink))]",
 };
 export const LIVE_BACKDROP_LAYER = [
   'pointer-events-none absolute inset-0 -z-10',
   ...Object.values(LIVE_BACKDROP_CLASSES),
 ].join(' ');
+
+/**
+ * Under "Estrellas", a soft halo of the canvas colour behind a module, a section title and the
+ * lede, so no star sits under a number (owner pick 2B). Keyed on the backdrop layer the canvas
+ * content follows, so it holds from the first paint (the boot script stamps the layer) and only
+ * where that layer is.
+ */
+export const LIVE_SKY_HALO =
+  '[[data-live-backdrop=stars]~*_&]:rounded-[var(--live-radius-lg)] [[data-live-backdrop=stars]~*_&]:bg-[color-mix(in_srgb,var(--live-canvas)_80%,transparent)] [[data-live-backdrop=stars]~*_&]:shadow-[0_0_14px_8px_color-mix(in_srgb,var(--live-canvas)_80%,transparent)]';
+/** The same halo for a line of text (a section title): its own box only, no shadow to clip. */
+export const LIVE_SKY_TEXT_HALO =
+  '[[data-live-backdrop=stars]~*_&]:rounded-[var(--live-radius-sm)] [[data-live-backdrop=stars]~*_&]:bg-[var(--live-canvas)] [[data-live-backdrop=stars]~*_&]:[box-decoration-break:clone]';

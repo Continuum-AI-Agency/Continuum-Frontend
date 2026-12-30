@@ -60,7 +60,7 @@ import {
   liveChangeVersionsOf,
   scaffoldVersionsOf,
 } from '@/lib/campaign-canvas/versions';
-import { benchBrowserChannel } from '../../e2e/support/prodEnv';
+import { benchBrowserLaunch } from '../../e2e/support/prodEnv';
 import {
   composedLiveVersionThread,
   composedPortfolioTurn,
@@ -831,7 +831,7 @@ const main = async () => {
   const base = `http://127.0.0.1:${server.port}`;
   // The installed Chrome, like every other Frontend bench (OPTIMIZER_E2E_BROWSER_CHANNEL=bundled
   // for Playwright's own build).
-  const browser = await chromium.launch(benchBrowserChannel());
+  const browser = await chromium.launch(benchBrowserLaunch());
   try {
     for (const key of LIVE_KEYS) {
       const preview = previews[key];

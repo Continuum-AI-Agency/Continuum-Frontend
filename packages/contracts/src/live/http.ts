@@ -22,6 +22,7 @@ import {
   watchPinSchema,
 } from './scout-paid';
 import { liveSessionSchema } from './sessions';
+import { liveTabHeadlineSchema } from './tabHeadline';
 
 export const LIVE_HTTP_PATHS = {
   /** GET ?brandId= → LiveNowResponse. Seeds the Home default modules when Now is empty. */
@@ -132,6 +133,8 @@ const brandIdSchema = z.string().uuid();
 export const liveNowResponseSchema = z.object({
   canvas: liveCanvasSchema,
   modules: z.array(liveModuleSchema),
+  /** A base tab's opening (its conclusion, proof and one decision); only on a base tab. */
+  headline: liveTabHeadlineSchema.optional(),
 });
 export type LiveNowResponse = z.infer<typeof liveNowResponseSchema>;
 

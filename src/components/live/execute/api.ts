@@ -16,8 +16,10 @@ import {
   type ExecutionListView,
   type ExecutionProposal,
   type ExecutionResponse,
+  type ExecutionTeamResponse,
   executionListResponseSchema,
   executionResponseSchema,
+  executionTeamResponseSchema,
   liveExecutionsHttpPath,
 } from '@continuum/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -43,6 +45,10 @@ export type ExecuteErrorCode =
   | 'cannot_approve'
   | 'waiting_for_team'
   | 'needs_own_session'
+  | 'waiting_for_admin'
+  | 'paid_budget_short'
+  | 'task_needs_owner'
+  | 'discarded'
   | 'failed';
 
 const KNOWN: readonly ExecuteErrorCode[] = [
@@ -54,6 +60,10 @@ const KNOWN: readonly ExecuteErrorCode[] = [
   'cannot_approve',
   'waiting_for_team',
   'needs_own_session',
+  'waiting_for_admin',
+  'paid_budget_short',
+  'task_needs_owner',
+  'discarded',
 ];
 
 export function executeErrorOf(error: unknown): ExecuteErrorCode {
@@ -139,6 +149,18 @@ export const executeApi = {
       body: { brandId, dryRun: false },
       schema: executionResponseSchema,
     }),
+  discard: (brandId: string, id: string) =>
+    request<ExecutionResponse>({
+      path: liveExecutionsHttpPath('discard', id),
+      method: 'POST',
+      body: { brandId },
+      schema: executionResponseSchema,
+    }),
+  team: (brandId: string) =>
+    request<ExecutionTeamResponse>({
+      path: withQuery(liveExecutionsHttpPath('team'), { brandId }),
+      schema: executionTeamResponseSchema,
+    }),
   complete: (brandId: string, id: string, stepId: string) =>
     request<ExecutionResponse>({
       path: liveExecutionsHttpPath('complete', id, stepId),
@@ -191,7 +213,8 @@ export type ExecuteAction =
   | { kind: 'measure'; id: string }
   | { kind: 'retry'; id: string; stepId: string }
   | { kind: 'complete'; id: string; stepId: string }
-  | { kind: 'edit'; id: string; patch: Omit<ExecutionEditRequest, 'brandId'> };
+  | { kind: 'edit'; id: string; patch: Omit<ExecutionEditRequest, 'brandId'> }
+  | { kind: 'discard'; id: string };
 
 export function runExecuteAction(brandId: string, action: ExecuteAction) {
   switch (action.kind) {
@@ -214,7 +237,20 @@ export function runExecuteAction(brandId: string, action: ExecuteAction) {
       return executeApi.complete(brandId, action.id, action.stepId);
     case 'edit':
       return executeApi.edit(brandId, action.id, action.patch);
+    case 'discard':
+      return executeApi.discard(brandId, action.id);
   }
+}
+
+/** Who a task can go to ("Crear tarea"): the brand's people, the asker first. */
+export function useTaskOwners(brandId: string, enabled = true) {
+  return useQuery({
+    queryKey: [...executeQueryKeys.all(brandId), 'team'],
+    queryFn: () => executeApi.team(brandId),
+    enabled: enabled && Boolean(brandId),
+    staleTime: 5 * 60_000,
+    retry: (failures, error) => !isNotDeployed(error) && failures < 2,
+  });
 }
 
 /** Every write: the tab's views and the one Execution are read again afterwards, also on a refusal

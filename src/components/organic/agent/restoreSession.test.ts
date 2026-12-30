@@ -28,6 +28,21 @@ describe('restoreSessionFromMessages', () => {
     expect(bulkRuns).toHaveLength(0);
   });
 
+  it('keeps who asked a question someone else asked in a shared conversation', () => {
+    const { messages } = restoreSessionFromMessages([
+      message({ id: 'u1', role: 'user', content: '¿Qué reels grabamos?', author: { name: 'Ana' } }),
+      message({ id: 'u2', role: 'user', content: '¿Y el gasto?' }),
+    ]);
+    expect(messages[0]).toEqual({
+      id: 'u1',
+      role: 'user',
+      content: '¿Qué reels grabamos?',
+      metadata: undefined,
+      author: { name: 'Ana' },
+    });
+    expect('author' in messages[1]!).toBe(false);
+  });
+
   it('re-attaches a persisted plan card frame to its message', () => {
     // Full ProposedPlan — parseUiPlanCard strictly validates proposedPlanSchema
     // (items.min(1) + required fields), so the persisted frame must be complete.

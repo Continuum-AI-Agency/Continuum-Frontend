@@ -36,6 +36,7 @@ import {
   liveModuleLayerOf,
   splitChatAnswer,
   stripChatActions,
+  withChatClarification,
 } from '@continuum/contracts';
 import { useLocale } from 'next-intl';
 import {
@@ -49,6 +50,7 @@ import {
   useState,
 } from 'react';
 import { MentionifiedText } from '@/components/chat/mentionified-text';
+import { CreativeProposalCards, creativeProposalsOf } from '@/components/jaina/CreativeProposalCards';
 import { type ChatScope, isSameChatScope } from '@/components/chat/sessionScope';
 import { ArrowUpRight, RotateCcw, Send, Sparkles, X } from '@/components/icons';
 import { askApi } from '@/components/live/ask/api';
@@ -68,6 +70,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useNavCopy } from '../canvases/navCopy';
 import { lazyPart } from '../now/lazyPart';
+import { setActiveTurnProgress } from '../progress/store';
 import { PushToTalkButton } from '../voice/PushToTalkButton';
 import { ChatAnswer } from './ChatAnswer';
 import { ChatGuide } from './ChatGuide';
@@ -82,12 +85,20 @@ import {
 } from './ChatReferences';
 import { say, useChatCopy, useChatLocale } from './copy';
 import { useLiveChatEvents } from './events';
+import { FoldedAnswer } from './FoldedAnswer';
 import { FullAnswerSheet } from './FullAnswer';
 import { flashModuleWhenThere, JainaReceipt, onPhone } from './JainaReceipt';
 import { PlanRequired } from './PlanRequired';
 import { PointedFigure } from './PointedFigure';
 import { fetchChatHistory, turnsOfHistory } from './restore';
 import { shortAnswer } from './shortAnswer';
+import {
+  ConclusionUpdated,
+  ProgressBuilt,
+  progressShows,
+  TurnProgress,
+  withConclusion,
+} from './TurnProgress';
 import { TurnSteps } from './TurnSteps';
 import {
   type ChatLine,
@@ -173,8 +184,12 @@ export type LiveChatProps = {
 const NOW_UNLOCKED = { canvasId: null, locked: false } as const;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-/** Organic frames that are a card someone reads or answers (the rest are job bookkeeping). */
-const CARD_FRAME = /^(?:ui\.|tool\.approval_required$|creative_approval$|agent\.delegated$)/;
+/**
+ * Organic frames that are a card someone reads or answers (the rest are job bookkeeping). A
+ * Canvas proposal is not one of them: every surface draws it (`CreativeProposalCards`).
+ */
+const CARD_FRAME =
+  /^(?!ui\.creative_proposal$)(?:ui\.|tool\.approval_required$|creative_approval$|agent\.delegated$)/;
 
 const newId = (): string =>
   typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -257,7 +272,6 @@ function Turn({
   from: string;
   organicCards: ReactNode;
 }) {
-  const [unfolded, setUnfolded] = useState(false);
   const [beside, setBeside] = useState(false);
   const copy = useChatCopy();
   const facts = answer?.facts;
@@ -265,18 +279,26 @@ function Turn({
   const failedLegs = facts ? failedLegsOf(facts) : [];
   // The facade's own diagnostic is English and technical: a failed runtime is said by its line.
   const errorLine = answer?.error ? (failedLegs.length > 0 ? null : copy.failed) : null;
+  // The two-beat answer (5A): the first conclusion, then what is still on its way; the conclusion
+  // rewritten from every part takes the first one's place, marked as updated.
+  const progress = facts?.progress ?? null;
+  const conclusion = answer ? withConclusion(answer.text, progress) : null;
 
   if (!answer || answer.streaming) {
-    const streamingText = answer?.text ?? '';
+    const streamingText = conclusion?.text ?? '';
+    const twoBeat = progress && progressShows(progress) ? progress : null;
     return (
       <div className="flex flex-col gap-2" data-testid="live-chat-thinking">
-        <TurnSteps
-          pending={answer?.pending}
-          tools={answer?.tools ?? []}
-          working
-          writing={Boolean(streamingText)}
-          workingLabel={topic ? copy.reading[topic] : undefined}
-        />
+        {twoBeat ? null : (
+          <TurnSteps
+            pending={answer?.pending}
+            tools={answer?.tools ?? []}
+            working
+            writing={Boolean(streamingText)}
+            workingLabel={topic ? copy.reading[topic] : undefined}
+          />
+        )}
+        {twoBeat ? <ProgressBuilt progress={twoBeat} /> : null}
         {streamingText ? (
           <ChatAnswer
             {...answerProse(streamingText)}
@@ -286,16 +308,24 @@ function Turn({
             turnKey={turn.id}
           />
         ) : null}
+        {conclusion?.updated ? <ConclusionUpdated /> : null}
+        {twoBeat ? <TurnProgress progress={twoBeat} working /> : null}
         {organicCards}
       </div>
     );
   }
   // An answer about a module (a pointed-at mark, a card's question) stays short: its figure is
-  // drawn beside it (PointedFigure) and the rest unfolds on demand.
-  const { body, ...lines } = splitChatAnswer(answer.text);
-  const short = modules.length > 0 || turn.selection ? shortAnswer(body) : body;
-  const folds = short.trim() !== body.trim();
-  const text = folds && unfolded ? body : short;
+  // drawn beside it (PointedFigure) and the rest unfolds in place from the button under the
+  // summary (FoldedAnswer, owner pick 1A).
+  const split = splitChatAnswer(conclusion?.text ?? answer.text);
+  const summary = modules.length > 0 || turn.selection ? shortAnswer(split.body) : split.body;
+  const folds = summary.trim() !== split.body.trim();
+  // A question asked back closes the answer, folded or whole, with its options, as an option
+  // line would.
+  const { body, ...lines } = withChatClarification(split, answer.clarification);
+  const short = folds
+    ? withChatClarification({ ...split, body: summary }, answer.clarification).body
+    : body;
   const changes = answer.canvas ? stillTrue(answer.canvas, turn, present) : undefined;
   // Everything the turn changed is back as it was: it was undone, before or after a reload.
   const takenBack =
@@ -313,7 +343,11 @@ function Turn({
       data-testid="live-chat-answer"
       data-topic={topic ?? undefined}
     >
-      <TurnSteps tools={answer.tools} working={false} writing />
+      {progress && progressShows(progress) ? (
+        <TurnProgress progress={progress} working={false} />
+      ) : (
+        <TurnSteps tools={answer.tools} working={false} writing />
+      )}
       {receipt ? (
         <JainaReceipt
           changes={changes}
@@ -330,34 +364,34 @@ function Turn({
           undone={(turn.undone ?? false) || takenBack}
         />
       ) : null}
-      {text || lines.actions.length > 0 ? (
+      {short || lines.actions.length > 0 || lines.options.length > 0 ? (
         <div data-testid="live-chat-jaina-text">
-          <ChatAnswer {...lines} brandId={brandId} onAsk={onAsk} text={text} turnKey={turn.id} />
+          {folds ? (
+            <FoldedAnswer
+              {...lines}
+              brandId={brandId}
+              onAsk={onAsk}
+              onBeside={() => setBeside(true)}
+              summary={short}
+              text={body}
+              turnKey={turn.id}
+            />
+          ) : (
+            <ChatAnswer {...lines} brandId={brandId} onAsk={onAsk} text={short} turnKey={turn.id} />
+          )}
         </div>
       ) : null}
+      {conclusion?.updated ? <ConclusionUpdated /> : null}
       {facts && facts.plans.length > 0 ? <PlanRequired plans={facts.plans} from={from} /> : null}
-      {folds || modules.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {folds ? (
-            <button
-              aria-expanded={unfolded}
-              className="font-medium text-primary text-xs hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-              data-testid="live-chat-unfold"
-              onClick={() => setUnfolded((value) => !value)}
-              type="button"
-            >
-              {unfolded ? copy.shortAnswer : copy.fullAnswer}
-            </button>
-          ) : null}
-          <button
-            className="font-medium text-muted-foreground text-xs hover:text-foreground hover:underline"
-            data-testid="live-chat-open-beside"
-            onClick={() => setBeside(true)}
-            type="button"
-          >
-            {copy.openBeside}
-          </button>
-        </div>
+      {!folds && modules.length > 0 ? (
+        <button
+          className="self-start font-medium text-muted-foreground text-xs hover:text-foreground hover:underline"
+          data-testid="live-chat-open-beside"
+          onClick={() => setBeside(true)}
+          type="button"
+        >
+          {copy.openBeside}
+        </button>
       ) : null}
       <FullAnswerSheet
         modules={modules}
@@ -365,7 +399,7 @@ function Turn({
         onShowModule={onShowModule}
         open={beside}
         question={turn.text}
-        text={stripChatActions(answer.text)}
+        text={stripChatActions(conclusion?.text ?? answer.text)}
       />
       {organicCards}
       {answer.executionPlans?.map((plan) => (
@@ -690,6 +724,17 @@ export function LiveChat({
     });
   };
 
+  // The answer being written shares its progress with the canvas (5A): a part on its way says
+  // on its placeholder what it is doing and how long it should take.
+  const lastTurn = lines.findLast(
+    (line): line is ChatTurn => line.kind === 'turn' && line.index === lastIndex,
+  );
+  const liveProgress = busy && lastTurn ? (answerOf(lastTurn)?.facts?.progress ?? null) : null;
+  useEffect(() => {
+    setActiveTurnProgress(liveProgress);
+  });
+  useEffect(() => () => setActiveTurnProgress(null), []);
+
   /** The ids a turn placed or updated on its canvas. */
   const touchedIds = (turn: ChatTurn): readonly string[] =>
     (turn.restored ? (answerOf(turn)?.placed ?? []) : undefined) ??
@@ -777,7 +822,25 @@ export function LiveChat({
 
   const organicCardsOf = (turn: ChatTurn, answer: TurnAnswer | null): ReactNode => {
     const frames = answer?.facts?.organic ?? [];
-    if (!renderOrganicCards || frames.length === 0) return null;
+    if (frames.length === 0) return null;
+    // A Canvas proposal is a small card on every surface; the studio opens it ("Abrir en Canvas").
+    const proposals = creativeProposalsOf(frames);
+    const cards = renderOrganicCards ? organicSlotOf(turn, answer, frames) : null;
+    if (proposals.length === 0) return cards;
+    return (
+      <>
+        <CreativeProposalCards proposals={proposals} />
+        {cards}
+      </>
+    );
+  };
+
+  const organicSlotOf = (
+    turn: ChatTurn,
+    answer: TurnAnswer | null,
+    frames: readonly OrganicFrame[],
+  ): ReactNode => {
+    if (!renderOrganicCards) return null;
     return renderOrganicCards({
       turnKey: turn.id,
       brandId,
@@ -900,6 +963,14 @@ export function LiveChat({
                 data-testid="live-chat-turn"
                 data-status={line.status}
               >
+                {line.author ? (
+                  <p
+                    className="-mb-1 ml-auto px-1 font-medium text-muted-foreground text-xs"
+                    data-testid="live-chat-asked-by"
+                  >
+                    {copy.askedBy(line.author.name)}
+                  </p>
+                ) : null}
                 <div className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-3 py-2 text-sm text-primary-foreground">
                   <MentionifiedText
                     text={line.text}

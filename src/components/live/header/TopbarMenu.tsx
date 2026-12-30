@@ -165,12 +165,36 @@ export function TopbarMenuRadioItem({
 export const TopbarMenuRadioGroup = MenuPrimitive.RadioGroup;
 export const TopbarSubmenu = MenuPrimitive.SubmenuRoot;
 
-/** A section (`.lbl` + its rows). */
-export function TopbarMenuGroup({ label, children }: { label?: string; children: ReactNode }) {
+/** A section (`.lbl` + its rows); `trail` is a quiet note at the label's right ("Actualizado…"). */
+export function TopbarMenuGroup({
+  label,
+  trail,
+  children,
+  ...props
+}: {
+  label?: string;
+  trail?: string;
+  children: ReactNode;
+  'data-testid'?: string;
+}) {
   return (
-    <MenuPrimitive.Group className="flex flex-col gap-px">
+    <MenuPrimitive.Group className="flex flex-col gap-px" {...props}>
       {label ? (
-        <MenuPrimitive.GroupLabel className={TOPBAR_MENU_LABEL}>{label}</MenuPrimitive.GroupLabel>
+        <MenuPrimitive.GroupLabel className={cn(TOPBAR_MENU_LABEL, trail && 'flex items-baseline')}>
+          {trail ? (
+            <>
+              <span className="min-w-0 truncate">{label}</span>
+              <span
+                className="ml-auto shrink-0 pl-[8px] text-[10.5px] tracking-normal normal-case"
+                data-testid="topbar-menu-group-trail"
+              >
+                {trail}
+              </span>
+            </>
+          ) : (
+            label
+          )}
+        </MenuPrimitive.GroupLabel>
       ) : null}
       {children}
     </MenuPrimitive.Group>

@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { mintSessionBundleForEmail } from './support/auth';
 import { createBenchRecorder } from './support/benchRecorder';
+import { installedChrome } from './support/installedChrome';
 import { type LocalBackend, startLocalBackend } from './support/localBackend';
 import { loadProdSupabaseEnv, readBackendEnv } from './support/prodEnv';
 
@@ -53,7 +54,7 @@ const csv = [
   '"cara, jr@example.com",+1 555 010 0003,Cara,,,Lead,BENCH-CAPI-3',
 ].join('\n');
 
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 
 let backend: LocalBackend | null = null;
 

@@ -386,6 +386,7 @@ export const LIVE_FAMILY_TYPES: Readonly<
     'planner-status-mix',
     'planner-unscheduled',
     'planner-week',
+    'planner-week-glance',
     'playbook-freshness',
     'playbook-insight-mix',
     'playbook-sources',

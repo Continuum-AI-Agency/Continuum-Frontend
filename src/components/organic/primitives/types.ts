@@ -1,7 +1,10 @@
 import type {
+  DeliveryConfirmation,
   OrganicMediaStage,
   OrganicUgcSpec,
   PlannerComposition,
+  PlannerLiveOrigin,
+  PublishFailureNotice,
   PublishOptionsByPlatform,
   ShaderStackV1,
 } from '@continuum/contracts';
@@ -96,6 +99,20 @@ export type OrganicCalendarDraft = {
   generationError?: string;
   /** Why the scheduled publish stopped retrying; the backend writes it to `content_json`. */
   publishError?: string;
+  /** The contracts `PublishErrorCode` beside `publishError`, when the Backend had one. */
+  publishErrorCode?: string;
+  /**
+   * The Backend's own reading of the failure (`content_json.publishFailure`): its kind and the one
+   * action that fixes it. Preferred over reading `publishError`, which stays for support.
+   */
+  publishFailure?: PublishFailureNotice;
+  /** How a post that ended unconfirmed was settled: by the platform's read, or the person's word. */
+  deliveryConfirmation?: DeliveryConfirmation;
+  /**
+   * Where in Live the draft was placed from (`content_json.liveOrigin`, stamped when a creative
+   * card's placement minted it): the card's «Desde Live» chip and the preview's way back.
+   */
+  liveOrigin?: PlannerLiveOrigin;
   generationAttempts?: number;
   backendDraftId?: string;
   /**

@@ -57,6 +57,10 @@ export const LIVE_ERROR_COPY: Readonly<Record<LiveErrorCode, Words>> = {
     es: 'Esta llamada todavía no tiene una lectura para armar una sesión.',
     en: 'This call has no reading to build a session from yet.',
   },
+  call_board_not_found: {
+    es: 'Este tablero no se conservó para la próxima llamada.',
+    en: 'This board was not kept for a next call.',
+  },
   call_not_found: { es: 'Esta llamada ya no existe.', en: 'This call no longer exists.' },
   call_stream_closed: {
     es: 'Esta llamada ya terminó; su revisión está lista.',
@@ -86,6 +90,10 @@ export const LIVE_ERROR_COPY: Readonly<Record<LiveErrorCode, Words>> = {
   canvas_quote_refused: {
     es: 'Revisa los pasos seleccionados y el límite de gasto antes de ejecutar.',
     en: 'Check the selected steps and spending limit before running.',
+  },
+  canvas_room_limit: {
+    es: 'Esta marca ya tiene 10 espacios de Canvas. Archiva uno para crear otro.',
+    en: 'This brand already has 10 Canvas workspaces. Archive one to make another.',
   },
   canvas_run_refused: {
     es: 'No se confirmó la ejecución. Actualiza el lienzo y revisa los pasos y el límite de gasto.',

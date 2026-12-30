@@ -17,7 +17,7 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { BRAND_ID } from '../shell/__fixtures__/canvas';
+import { BRAND_ID, nowCanvas } from '../shell/__fixtures__/canvas';
 
 const COLD_IMPORT_TIMEOUT_MS = 30_000;
 
@@ -54,12 +54,17 @@ afterEach(() => {
   sent.length = 0;
 });
 
-function Page() {
+function Page({ withCanvas = false }: { withCanvas?: boolean }) {
   return (
     <QueryClientProvider client={new QueryClient()}>
       <NextIntlClientProvider locale="en" timeZone="UTC" messages={messages}>
         <LiveContextProvider value={{ brandId: BRAND_ID, canvasId: null, canvasLocked: false }}>
-          <LiveHeader brandId={BRAND_ID} onOpenCanvas={() => {}} onChatOpenChange={() => {}} />
+          <LiveHeader
+            brandId={BRAND_ID}
+            onOpenCanvas={() => {}}
+            onChatOpenChange={() => {}}
+            {...(withCanvas ? { initialNow: nowCanvas([]) } : {})}
+          />
         </LiveContextProvider>
       </NextIntlClientProvider>
     </QueryClientProvider>
@@ -159,6 +164,31 @@ describe('LiveHeader — the "…" menu', () => {
       dashboard.live_topbar_dates,
       dashboard.live_topbar_connections,
     ]);
+  });
+
+  it('opens on "Share this panel": Compartir left the bar for the menu (owner pick 3A)', async () => {
+    render(<Page withCanvas />);
+    // The bar reads Context · Chat · … and nothing to share.
+    expect(screen.queryByTestId('live-share-menu')).toBeNull();
+    expect(screen.queryByText(dashboard.live_topbar_share ?? '')).toBeNull();
+    const panel = await openMenu();
+    const groups = [...panel.querySelectorAll('[role="group"]')];
+    const labels = groups.map((group) => group.querySelector(':scope > div:first-child')?.textContent);
+    expect(labels[0]).toBe(dashboard.live_topbar_section_share);
+    expect(labels[1]?.startsWith(dashboard.live_topbar_section_panel ?? '')).toBe(true);
+    expect(labels.at(-1)).toBe(dashboard.live_topbar_section_tools);
+    // Its rows, in the mockup's order: the read-only link, the PDF, the brand's clients (the
+    // email report joins them on a saved panel).
+    const share = groups[0];
+    const rows = [...(share?.querySelectorAll('[role="menuitem"]') ?? [])].map((row) =>
+      row.getAttribute('data-testid'),
+    );
+    expect(rows).toEqual(['live-share', 'live-download-pdf', 'live-clients']);
+    expect(share?.getAttribute('data-testid')).toBe('live-menu-share-section');
+    // Share with one client stays with this panel's own rows.
+    expect(groups[0]?.textContent).not.toContain(dashboard.live_topbar_client);
+    // No submenu of its own any more.
+    expect(screen.queryByTestId('live-menu-share')).toBeNull();
   });
 
   it('opening it without a hover (keyboard, touch) still reads its badges', async () => {

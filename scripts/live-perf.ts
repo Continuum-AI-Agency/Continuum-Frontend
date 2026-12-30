@@ -35,6 +35,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium, type Page } from 'playwright';
+import { installedChromeLaunch } from '../e2e/support/installedChrome';
 
 type Options = { label: string; out: string; url: string | null; runs: number; prod: boolean };
 
@@ -159,7 +160,7 @@ function tasksIn(tasks: ReadonlyArray<[number, number]>, from: number, to: numbe
 }
 
 async function measureOnce(boardUrl: string): Promise<RunResult> {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  const browser = await chromium.launch({ ...installedChromeLaunch(), headless: true });
   try {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 1000 },

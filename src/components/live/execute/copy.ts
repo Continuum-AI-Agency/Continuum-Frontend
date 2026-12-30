@@ -1,12 +1,13 @@
 // The words Ejecutar says (the owner-approved mockup, 2026-12-15), in the two languages Live ships
 // in. Titles, names, reasons and step summaries arrive from the Backend in the brand's language.
 
-import type {
-  ExecutionCheck,
-  ExecutionSource,
-  ExecutionStatus,
-  ExecutionStepStatus,
-  ExecutorKind,
+import {
+  type ExecutionCheck,
+  type ExecutionSource,
+  type ExecutionStatus,
+  type ExecutionStepStatus,
+  type ExecutorKind,
+  liveNumberFormat,
 } from '@continuum/contracts';
 import { useLocale } from 'next-intl';
 
@@ -16,6 +17,10 @@ export const executeLocaleOf = (locale: string | null | undefined): ExecuteLocal
   locale?.toLowerCase().startsWith('es') ? 'es' : 'en';
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+/** A credit count in Live's digit marks: "1,200" (Spanish as Mexico writes it, and English). */
+const creditCount = (n: number, locale: ExecuteLocale) =>
+  liveNumberFormat(locale, { maximumFractionDigits: 0 }).format(n);
 
 /** A piece of the week's sentence; `em` draws its figure in violet. */
 export type HeroPart = { text: string; em?: boolean };
@@ -141,6 +146,11 @@ const ES = {
   approvedBy: (name: string) => `Aprobó ${name}`,
   requestedBy: (who: string) => `Lo pidió ${who}`,
   missingApproval: 'Falta aprobación',
+  /** A chat task filed before the card applied changes (legacyChatTaskOf): shown, never rewritten. */
+  legacyAsksChange: 'No se aplicó: era un cambio',
+  legacyAsksChangeHint: 'Pedíselo a Jaina en el chat y aplicalo desde su tarjeta.',
+  legacyNeedsOwner: 'Elegí responsable',
+  taskWaitingOn: (name: string) => `Pendiente de ${name}`,
   missingYourOk: 'Falta tu OK',
   approve: 'Aprobar',
   approveAndRun: 'Aprobar y ejecutar',
@@ -156,13 +166,13 @@ const ES = {
   since: (date: string) => `desde el ${date}`,
   today: 'hoy',
   yesterday: 'ayer',
-  credits: (n: number) => `${n} ${plural(n, 'crédito', 'créditos')}`,
+  credits: (n: number) => `${creditCount(n, 'es')} ${plural(n, 'crédito', 'créditos')}`,
   creditsFree: 'Sin costo',
-  creditsEstimate: (n: number) => `Cuesta ${n} ${plural(n, 'crédito', 'créditos')}`,
-  creditsBalance: (n: number) => `te quedan ${n}`,
+  creditsEstimate: (n: number) => `Cuesta ${creditCount(n, 'es')} ${plural(n, 'crédito', 'créditos')}`,
+  creditsBalance: (n: number) => `te quedan ${creditCount(n, 'es')}`,
   creditsShort: 'No alcanzan los créditos para ejecutarlo.',
   creditsUnmetered: 'Sin costo: la marca tiene contrato.',
-  creditsCharged: (n: number) => `Cobrado: ${n}`,
+  creditsCharged: (n: number) => `Cobrado: ${creditCount(n, 'es')}`,
   origin: {
     live_chat: 'Jaina',
     mcp: 'Claude',
@@ -215,6 +225,7 @@ const ES = {
     module_lock: 'Módulo bloqueado',
     access: 'Accesos',
     credits: 'Créditos',
+    planner: 'Planner',
   } satisfies Record<ExecutionCheck['key'], string>,
   detailTitle: 'Detalle del plan',
   steps: 'Pasos',
@@ -246,6 +257,12 @@ const ES = {
     needs_own_session:
       'Este cambio corre solo en la sesión de quien lo ejecuta: aprobalo sin fecha y ejecutalo ahora.',
     not_deployed: 'Ejecutar todavía no está disponible para esta marca.',
+    waiting_for_admin:
+      'Este cambio espera a que un administrador lo apruebe; no se aplicó nada todavía.',
+    paid_budget_short:
+      'Esta hora ya no alcanzan las llamadas a la plataforma para todo el plan. Probá cuando se renueve.',
+    task_needs_owner: 'Una tarea necesita quién la hace: elegí a la persona y la fecha.',
+    discarded: 'Este plan se descartó: no se aplica.',
     failed: 'No se pudo. Probá de nuevo en un momento.',
   },
   notDeployedTitle: 'Ejecutar todavía no está disponible',
@@ -410,6 +427,10 @@ const EN: ExecuteCopy = {
   approvedBy: (name) => `Approved by ${name}`,
   requestedBy: (who) => `Asked by ${who}`,
   missingApproval: 'Needs approval',
+  legacyAsksChange: 'Not applied: it was a change',
+  legacyAsksChangeHint: 'Ask Jaina for it in the chat and apply it from her card.',
+  legacyNeedsOwner: 'Pick an owner',
+  taskWaitingOn: (name) => `Waiting on ${name}`,
   missingYourOk: 'Needs your OK',
   approve: 'Approve',
   approveAndRun: 'Approve and run',
@@ -425,13 +446,13 @@ const EN: ExecuteCopy = {
   since: (date) => `since ${date}`,
   today: 'today',
   yesterday: 'yesterday',
-  credits: (n) => `${n} ${plural(n, 'credit', 'credits')}`,
+  credits: (n) => `${creditCount(n, 'en')} ${plural(n, 'credit', 'credits')}`,
   creditsFree: 'No cost',
-  creditsEstimate: (n) => `Costs ${n} ${plural(n, 'credit', 'credits')}`,
-  creditsBalance: (n) => `${n} left`,
+  creditsEstimate: (n) => `Costs ${creditCount(n, 'en')} ${plural(n, 'credit', 'credits')}`,
+  creditsBalance: (n) => `${creditCount(n, 'en')} left`,
   creditsShort: 'Not enough credits to run it.',
   creditsUnmetered: 'No cost: the brand is on a contract.',
-  creditsCharged: (n) => `Charged: ${n}`,
+  creditsCharged: (n) => `Charged: ${creditCount(n, 'en')}`,
   origin: {
     live_chat: 'Jaina',
     mcp: 'Claude',
@@ -484,6 +505,7 @@ const EN: ExecuteCopy = {
     module_lock: 'Locked module',
     access: 'Access',
     credits: 'Credits',
+    planner: 'Planner',
   },
   detailTitle: 'Plan detail',
   steps: 'Steps',
@@ -514,6 +536,11 @@ const EN: ExecuteCopy = {
     needs_own_session:
       'This change runs only in the session of whoever runs it: approve it without a date and run it now.',
     not_deployed: 'Execute is not available for this brand yet.',
+    waiting_for_admin: 'This change waits for an admin to approve it; nothing has been applied yet.',
+    paid_budget_short:
+      'Not enough platform calls are left this hour for the whole plan. Try again when it resets.',
+    task_needs_owner: 'A task needs someone to do it: pick the person and the date.',
+    discarded: 'This plan was discarded: it will not be applied.',
     failed: 'That did not work. Try again in a moment.',
   },
   notDeployedTitle: 'Execute is not available yet',

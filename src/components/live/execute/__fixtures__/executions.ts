@@ -83,6 +83,7 @@ const measurement = (
     before: number;
     after: number | null;
     verdict: ExecutionMeasurement['verdict'];
+    currency?: string;
   },
 ): ExecutionMeasurement => ({
   horizonDays,
@@ -92,6 +93,7 @@ const measurement = (
   metric: values.metric,
   before: values.before,
   after: values.after,
+  ...(values.currency ? { currency: values.currency } : {}),
   note: null,
 });
 
@@ -198,7 +200,7 @@ export function activeExecutions(): Execution[] {
       title: 'Excluir una ubicación de baja calidad',
       source: 'optimizer',
       status: 'draft',
-      expectedImpact: impact('−3 % costo'),
+      expectedImpact: impact('−3% costo'),
       approval: approved('Diego P.', -1),
     }),
     execution({
@@ -206,7 +208,7 @@ export function activeExecutions(): Execution[] {
       source: 'recommended_actions',
       status: 'scheduled',
       scheduledFor: at(0, 13),
-      expectedImpact: impact('+6 % alcance'),
+      expectedImpact: impact('+6% alcance'),
       approval: approved('Lucía M.'),
     }),
     execution({
@@ -214,7 +216,7 @@ export function activeExecutions(): Execution[] {
       source: 'optimizer',
       status: 'scheduled',
       scheduledFor: at(2, 11),
-      expectedImpact: impact('−5 % costo por resultado'),
+      expectedImpact: impact('−5% costo por resultado'),
       approval: approved('Ana R.'),
     }),
     execution({
@@ -226,7 +228,7 @@ export function activeExecutions(): Execution[] {
         step({ title: 'Medir 7 días', status: 'running', startedAt: at(-4) }),
         step({ title: 'Elegir la ganadora' }),
       ],
-      expectedImpact: impact('−8 % costo esperado'),
+      expectedImpact: impact('−8% costo esperado'),
       approval: approved('Ana R.', -4),
     }),
     execution({
@@ -327,19 +329,21 @@ export function historyExecutions(): Execution[] {
       approval: approved('Ana R.', -15),
       executedAt: at(-15),
       updatedAt: at(-1),
-      expectedImpact: impact('−10 % costo por resultado', 'cost_per_result', 'down'),
+      expectedImpact: impact('−10% costo por resultado', 'cost_per_result', 'down'),
       measurements: [
         measurement(7, -15, {
           metric: 'cost_per_result',
           before: 52,
           after: 47,
           verdict: 'worked',
+          currency: 'MXN',
         }),
         measurement(14, -15, {
           metric: 'cost_per_result',
           before: 52,
           after: 44,
           verdict: 'worked',
+          currency: 'MXN',
         }),
       ],
     }),
@@ -395,12 +399,14 @@ export function historyExecutions(): Execution[] {
           before: 40,
           after: 44,
           verdict: 'did_not_work',
+          currency: 'MXN',
         }),
         measurement(14, -21, {
           metric: 'cost_per_result',
           before: 40,
           after: 46,
           verdict: 'did_not_work',
+          currency: 'MXN',
         }),
       ],
     }),

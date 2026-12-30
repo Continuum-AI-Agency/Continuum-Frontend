@@ -105,11 +105,15 @@ export function threadToUiMessages(
   const messages: JainaTurnUIMessage[] = [];
   for (const message of thread.messages) {
     if (message.role === 'user') {
+      const metadata = {
+        ...(silentOf(message.metadata) ? { silent: true } : {}),
+        ...(message.author ? { author: message.author } : {}),
+      };
       messages.push({
         id: message.id,
         role: 'user',
         parts: [{ type: 'text', text: message.content }],
-        ...(silentOf(message.metadata) ? { metadata: { silent: true } } : {}),
+        ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
       } as JainaTurnUIMessage);
       continue;
     }

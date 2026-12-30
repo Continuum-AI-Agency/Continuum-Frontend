@@ -3,6 +3,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { installedChrome } from './support/installedChrome';
 import type { AudioPreviewRun, PlaybackRun } from './support/playbackBenchEntry';
 
 // End-to-end bench for bug #188 — "Sometimes it stays in a loop in a video and out
@@ -31,7 +32,7 @@ import type { AudioPreviewRun, PlaybackRun } from './support/playbackBenchEntry'
 
 // Playwright's bundled Chromium ships no proprietary codecs, so an H.264 MP4 would
 // never decode and no <video> clock would ever advance. Real Chrome is the point.
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 test.describe.configure({ timeout: 180_000 });
 
 // The trimmed-away first second of source B. If this color ever lands on the frame,

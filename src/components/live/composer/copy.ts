@@ -58,6 +58,8 @@ export type ChatCopy = {
   planRequired: { label: string; subscribe: (plan: string) => string };
   about: string;
   recipeNote: string;
+  /** Above a question someone else asked in a shared thread; null when no name is shown. */
+  askedBy: (name: string | null) => string;
   /** A finished Jaina turn: its answer shaped the canvas; the full text stays in Jaina. Says how
    *  many modules it placed and how many it updated. */
   jainaReceipt: (placed: number, updated: number) => string;
@@ -70,18 +72,36 @@ export type ChatCopy = {
   /** The answer whole, unfolded in the chat, and folded back. */
   fullAnswer: string;
   shortAnswer: string;
+  /** What the full answer adds to the summary: its parts and their reading time ("3 partes · 40 s"). */
+  fullAnswerMeta: (parts: number, seconds: number) => string;
+  /** Beside "Ver menos": where it takes the reader. */
+  shortAnswerMeta: string;
   /** The answer whole in a panel beside the canvas, inside Live. */
   openBeside: string;
-  /** The rows an answer's recommended actions are drawn as, and their button to Ejecutar. */
+  /**
+   * The rows an answer's recommended actions are drawn as. A change Continuum can apply asks Jaina
+   * to prepare it (the plan card then says "Aplicar en Meta"); only a task is filed, with its
+   * person and date (spec 2026-12-25 §2: tasks stay for what Continuum cannot do).
+   */
   actions: {
     label: string;
     priority: Record<ChatActionPriority, string>;
-    send: string;
+    /** An action line without its kind (an older answer): ask Jaina to prepare it. */
+    prepare: string;
+    prepareIn: (platform: string) => string;
+    /** The message the row sends Jaina. */
+    prepareAsk: (platform: string | null, text: string) => string;
+    asked: string;
+    createTask: string;
+    taskOwner: string;
+    taskDue: string;
+    taskCreate: string;
+    you: (name: string) => string;
+    ownersLoading: string;
+    ownersFailed: string;
     sending: string;
     sent: string;
     failed: string;
-    /** The owner a filed action starts with, until someone takes it in Ejecutar. */
-    unassigned: string;
   };
   besideTitle: string;
   /** The turn changed the canvas itself and placed nothing. */
@@ -116,7 +136,20 @@ export type ChatCopy = {
   /** What the agent is reading while it works, and the one line it folds into. */
   stepsWorking: string;
   stepsDone: (reads: number) => string;
+  /** The two-beat answer (5A): the block under the first conclusion while parts are on their way. */
+  progressLeft: (parts: number) => string;
+  progressBuilt: (ready: number, building: number) => string;
+  progressReady: string;
+  progressSkipped: string;
+  progressFailed: string;
+  progressNote: string;
+  progressDone: (seconds: number) => string;
+  conclusionUpdated: string;
 };
+
+/** A reading time in the chat's words: "40 s" under a minute, "2 min" from there. */
+const readingTime = (seconds: number): string =>
+  seconds < 60 ? `${seconds} s` : `${Math.round(seconds / 60)} min`;
 
 const ES: ChatCopy = {
   placeholder: 'Pregúntale a Jaina sobre tu pauta o tu contenido orgánico',
@@ -161,6 +194,7 @@ const ES: ChatCopy = {
   planRequired: { label: 'Plan necesario', subscribe: (plan) => `Activar ${plan}` },
   about: 'Sobre',
   recipeNote: 'Cambio en Live',
+  askedBy: (name) => (name ? `${name} preguntó` : 'Alguien del equipo preguntó'),
   jainaReceipt: (placed, updated) => {
     const p = placed === 1 ? '1 módulo' : `${placed} módulos`;
     const u = updated === 1 ? '1 módulo' : `${updated} módulos`;
@@ -176,15 +210,30 @@ const ES: ChatCopy = {
   openJainaAnswer: 'Ver respuesta completa',
   fullAnswer: 'Ver respuesta completa',
   shortAnswer: 'Ver menos',
+  fullAnswerMeta: (parts, seconds) =>
+    `${parts === 1 ? '1 parte' : `${parts} partes`} · ${readingTime(seconds)}`,
+  shortAnswerMeta: 'volver al resumen',
   openBeside: 'Abrir al lado',
   actions: {
     label: 'Acciones recomendadas',
     priority: { high: 'Alta', medium: 'Media', low: 'Baja' },
-    send: 'A Ejecutar',
-    sending: 'Enviando…',
+    prepare: 'Preparar',
+    prepareIn: (platform) => `Preparar en ${platform}`,
+    prepareAsk: (platform, text) =>
+      platform
+        ? `Prepara este cambio en ${platform} para aplicarlo: ${text}`
+        : `Prepara este cambio para aplicarlo: ${text}`,
+    asked: 'Pedido a Jaina',
+    createTask: 'Crear tarea',
+    taskOwner: 'Quién la hace',
+    taskDue: 'Para cuándo',
+    taskCreate: 'Crear',
+    you: (name) => `${name} (yo)`,
+    ownersLoading: 'Cargando el equipo…',
+    ownersFailed: 'No se pudo leer el equipo. Inténtalo de nuevo.',
+    sending: 'Creando…',
     sent: 'Ver en Ejecutar',
-    failed: 'No se pudo enviar. Inténtalo de nuevo.',
-    unassigned: 'Por asignar',
+    failed: 'No se pudo crear. Inténtalo de nuevo.',
   },
   besideTitle: 'Respuesta de Jaina',
   jainaChangedCanvas: 'Jaina cambió el lienzo',
@@ -230,6 +279,15 @@ const ES: ChatCopy = {
   showDetail: 'Ver detalle',
   stepsWorking: 'Preparando la respuesta',
   stepsDone: (reads) => (reads === 1 ? 'Leyó 1 fuente' : `Leyó ${reads} fuentes`),
+  progressLeft: (parts) => (parts === 1 ? 'Sigo con 1 parte' : `Sigo con ${parts} partes`),
+  progressBuilt: (ready, building) =>
+    `Jaina armó ${ready === 1 ? '1 módulo' : `${ready} módulos`} y está armando ${building === 1 ? '1 más' : `${building} más`}`,
+  progressReady: 'listo',
+  progressSkipped: 'no llegó',
+  progressFailed: 'no se pudo leer',
+  progressNote: 'Te aviso aquí cuando termine. Puedes seguir preguntando.',
+  progressDone: (seconds) => `Listo en ${seconds} s`,
+  conclusionUpdated: 'Actualizada con todas las partes',
 };
 
 const EN: ChatCopy = {
@@ -274,6 +332,7 @@ const EN: ChatCopy = {
   planRequired: { label: 'Plan needed', subscribe: (plan) => `Get ${plan}` },
   about: 'About',
   recipeNote: 'Live change',
+  askedBy: (name) => (name ? `${name} asked` : 'A teammate asked'),
   jainaReceipt: (placed, updated) => {
     const p = placed === 1 ? '1 module' : `${placed} modules`;
     const u = updated === 1 ? '1 module' : `${updated} modules`;
@@ -289,15 +348,30 @@ const EN: ChatCopy = {
   openJainaAnswer: 'See the full answer',
   fullAnswer: 'See the full answer',
   shortAnswer: 'Show less',
+  fullAnswerMeta: (parts, seconds) =>
+    `${parts === 1 ? '1 part' : `${parts} parts`} · ${readingTime(seconds)}`,
+  shortAnswerMeta: 'back to the summary',
   openBeside: 'Open beside',
   actions: {
     label: 'Recommended actions',
     priority: { high: 'High', medium: 'Medium', low: 'Low' },
-    send: 'To Execute',
-    sending: 'Sending…',
+    prepare: 'Prepare',
+    prepareIn: (platform) => `Prepare in ${platform}`,
+    prepareAsk: (platform, text) =>
+      platform
+        ? `Prepare this change in ${platform} so I can apply it: ${text}`
+        : `Prepare this change so I can apply it: ${text}`,
+    asked: 'Asked Jaina',
+    createTask: 'Create task',
+    taskOwner: 'Who does it',
+    taskDue: 'Due',
+    taskCreate: 'Create',
+    you: (name) => `${name} (me)`,
+    ownersLoading: 'Loading the team…',
+    ownersFailed: "Couldn't read the team. Try again.",
+    sending: 'Creating…',
     sent: 'View in Execute',
-    failed: "Couldn't send it. Try again.",
-    unassigned: 'Unassigned',
+    failed: "Couldn't create it. Try again.",
   },
   besideTitle: 'Jaina’s answer',
   jainaChangedCanvas: 'Jaina changed the canvas',
@@ -343,6 +417,15 @@ const EN: ChatCopy = {
   showDetail: 'Show detail',
   stepsWorking: 'Preparing the answer',
   stepsDone: (reads) => (reads === 1 ? 'Read 1 source' : `Read ${reads} sources`),
+  progressLeft: (parts) => (parts === 1 ? 'Still on 1 part' : `Still on ${parts} parts`),
+  progressBuilt: (ready, building) =>
+    `Jaina built ${ready === 1 ? '1 module' : `${ready} modules`} and is building ${building} more`,
+  progressReady: 'ready',
+  progressSkipped: 'did not come',
+  progressFailed: 'could not be read',
+  progressNote: 'I will tell you here when it is done. You can keep asking.',
+  progressDone: (seconds) => `Done in ${seconds} s`,
+  conclusionUpdated: 'Updated with every part',
 };
 
 export function chatCopy(locale: ChatLocale): ChatCopy {

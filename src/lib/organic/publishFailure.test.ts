@@ -117,6 +117,8 @@ describe('explainPublishFailure', () => {
     ['rate_limited', 'rate_limited', null],
     ['media_upload_failed', 'media', null],
     ['media_processing_error', 'media', null],
+    ['media_aspect_out_of_range', 'media', null],
+    ['format_choice_needed', 'not_ready', null],
     ['caption_too_long', 'not_ready', null],
     ['unverified_claims', 'not_ready', null],
     ['credits_exhausted', 'credits', null],
@@ -187,6 +189,24 @@ describe('readPublishDelivery', () => {
     expect(readPublishDelivery({ status: 'published', platform_post_id: id })).toEqual({
       state: 'unconfirmed',
     });
+  });
+
+  // «Ya salió» on a platform with no reader: the person's word settles it, and says so.
+  it('reads a published row confirmed by the person as confirmed, not unconfirmed', () => {
+    expect(
+      readPublishDelivery({
+        status: 'published',
+        platform_post_id: null,
+        deliveryConfirmation: { by: 'person' },
+      }),
+    ).toEqual({ state: 'confirmed' });
+    expect(
+      readPublishDelivery({
+        status: 'published',
+        platform_post_id: 'li-1',
+        deliveryConfirmation: { by: 'platform' },
+      }),
+    ).toEqual({ state: 'verified', postId: 'li-1' });
   });
 
   it('keeps a published row free of an old failure', () => {

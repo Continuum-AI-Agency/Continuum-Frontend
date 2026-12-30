@@ -4,17 +4,19 @@
 // the panel tabs (LiveTabsInHeader draws both in the header's slot), then the app's one bell:
 //
 //   Contexto (a ring that fills to 100 with the score inside, no word: its name is in the hover
-//   and the aria label), Chat (the drawer beside the canvas), Compartir (the read-only link, the
-//   PDF, the email report, the brand's clients) and "…". On Ejecutar the ring gives its place to
-//   "Vista agencia | Vista cliente". A saved "Fatiga creativa" panel adds its "Nuevo creativo".
-//   Who sees a saved panel is in "…" › "Más de este panel" (and on its tab's right-click); Now is
-//   always the team's, so it says nothing. "Actualizado hace…" heads the "…" menu.
+//   and the aria label), Chat (the drawer beside the canvas) and "…". On Ejecutar the ring gives
+//   its place to "Vista agencia | Vista cliente". A saved "Fatiga creativa" panel adds its "Nuevo
+//   creativo". Who sees a saved panel is in "…" › "Más de este panel" (and on its tab's
+//   right-click); Now is always the team's, so it says nothing.
 //
-// "…" holds the rest in three sections: Este panel (present, add a module, share with a client,
-// lock, save a copy, archive, the canvas background, and for a saved panel "Más de este panel ›":
-// rename, use as a template, its read-only link and who sees it, as on its tab's right-click), Herramientas (Scout, the competition wall,
-// trends, listening, the brand's dates, the connection lights) and Créditos (the meter and Top up).
-// On a phone (≤ 640px) Chat and Compartir move to the top of "…".
+// "…" holds the rest in four sections. Compartir este panel comes first (owner pick 3A,
+// 2026-12-28: Compartir left the bar, the chat's neighbourhood): the read-only link, the PDF, the
+// email report and the brand's clients. Then Este panel, its label carrying "Actualizado hace…"
+// (present, add a module, share with a client, lock, save a copy, archive, the canvas background,
+// and for a saved panel "Más de este panel ›": rename, use as a template, its read-only link and
+// who sees it, as on its tab's right-click), Herramientas (Scout, the competition wall, trends,
+// listening, the brand's dates, the connection lights) and Créditos (the meter and Top up).
+// On a phone (≤ 640px) Chat moves to the top of "…".
 //
 // Speed: the header never competes with the canvas's first paint. The meter reads once the
 // browser goes idle after the canvas painted; the menu's badges read when the person
@@ -59,6 +61,7 @@ import { isArchiveUnavailable, useSetLiveCanvasArchived } from '@/lib/live/archi
 import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
 import { chooseLiveBackdrop, LIVE_BACKDROPS, useLiveBackdrop } from '../backdrop/liveBackdrop';
+import { CallListenButton } from '../calllive/CallListenButton';
 import { useIsClientReader } from '../canvases/BoardPrivacy';
 import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
 import { useNavCopy } from '../canvases/navCopy';
@@ -461,6 +464,16 @@ export function LiveHeader({
         </>
       )}
       <span className={cn(TOPBAR_VSEP, 'mx-[4px] max-sm:hidden')} />
+      {/* «Escuchar llamada» (calllive, 2026-12-28): on every board, beside Chat, operator and above. */}
+      {tab === 'now' && !isClient && onOpenCanvas ? (
+        <CallListenButton
+          brandId={brandId}
+          openBoard={saved ? { canvasId: saved.id, name: saved.name } : null}
+          onOpenCanvas={onOpenCanvas}
+          // Screen 2: the chat closes while you share, so the board shows big; «Chat» opens it again.
+          onListening={onChatOpenChange ? () => onChatOpenChange(false) : undefined}
+        />
+      ) : null}
       {onChatOpenChange ? (
         <button
           type="button"
@@ -472,22 +485,6 @@ export function LiveHeader({
           <MessageSquare aria-hidden="true" />
           {t('live_chat_toggle')}
         </button>
-      ) : null}
-      {canvas ? (
-        <TopbarMenu>
-          <TopbarMenuTrigger
-            className={topbarChip('outline', 'max-sm:hidden')}
-            onPointerEnter={reach}
-            onFocus={reach}
-            data-testid="live-share-menu"
-          >
-            <Share2 aria-hidden="true" />
-            {t('live_topbar_share')}
-          </TopbarMenuTrigger>
-          <TopbarMenuContent className="w-[260px]" data-testid="live-share-menu-panel">
-            {shareItems}
-          </TopbarMenuContent>
-        </TopbarMenu>
       ) : null}
       <TopbarMenu onOpenChange={(open) => (open ? reach() : undefined)}>
         <TopbarMenuTrigger
@@ -504,33 +501,35 @@ export function LiveHeader({
           className="w-[314px] max-w-[calc(100vw-16px)]"
           data-testid="live-header-menu-panel"
         >
-          {phone || updated ? (
+          {phone && onChatOpenChange ? (
             <>
-              <TopbarMenuGroup
-                {...(updated ? { label: t('live_topbar_updated', { ago: updated }) } : {})}
-              >
-                {onChatOpenChange ? (
-                  <TopbarMenuItem
-                    icon={<MessageSquare />}
-                    onClick={() => onChatOpenChange(!chatOpen)}
-                    data-testid="live-menu-chat"
-                  >
-                    {t('live_chat_toggle')}
-                  </TopbarMenuItem>
-                ) : null}
-                {shareItems ? (
-                  <TopbarSubmenu>
-                    <TopbarSubmenuTrigger icon={<Share2 />} data-testid="live-menu-share">
-                      {t('live_topbar_share')}
-                    </TopbarSubmenuTrigger>
-                    <TopbarSubmenuContent className="w-[240px]">{shareItems}</TopbarSubmenuContent>
-                  </TopbarSubmenu>
-                ) : null}
+              <TopbarMenuGroup>
+                <TopbarMenuItem
+                  icon={<MessageSquare />}
+                  onClick={() => onChatOpenChange(!chatOpen)}
+                  data-testid="live-menu-chat"
+                >
+                  {t('live_chat_toggle')}
+                </TopbarMenuItem>
               </TopbarMenuGroup>
               <TopbarMenuSeparator />
             </>
           ) : null}
-          <TopbarMenuGroup label={t('live_topbar_section_panel')}>
+          {shareItems ? (
+            <>
+              <TopbarMenuGroup
+                label={t('live_topbar_section_share')}
+                data-testid="live-menu-share-section"
+              >
+                {shareItems}
+              </TopbarMenuGroup>
+              <TopbarMenuSeparator />
+            </>
+          ) : null}
+          <TopbarMenuGroup
+            label={t('live_topbar_section_panel')}
+            {...(updated ? { trail: t('live_topbar_updated', { ago: updated }) } : {})}
+          >
             {canvas ? (
               <TopbarMenuItem
                 icon={<Presentation />}

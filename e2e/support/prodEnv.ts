@@ -20,6 +20,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
+import { QUIET_CHROME_ARGS } from './installedChrome';
 
 // Playwright transpiles specs and configs to CJS, so `__dirname` is the portable
 // anchor here — `import.meta` is a syntax error in that pipeline.
@@ -177,11 +178,19 @@ export function loadProdSupabaseEnv(paths: { frontend?: string; backend?: string
  * case when the machine's Chrome has moved ahead of the installed Playwright's protocol and
  * `browserType.launch` aborts before the first page (Chrome 153 against Playwright 1.61.1
  * on 2026-09-28). Per-environment configuration, never a code-path switch.
+ * Both shapes carry QUIET_CHROME_ARGS (./installedChrome explains why): benchBrowserChannel()
+ * for a config's `use` or test.use(), benchBrowserLaunch() for chromium.launch().
  */
-export function benchBrowserChannel(): { channel?: string } {
+export function benchBrowserChannel(): { channel?: string; launchOptions: { args: string[] } } {
+  const { args, ...channel } = benchBrowserLaunch();
+  return { ...channel, launchOptions: { args } };
+}
+
+export function benchBrowserLaunch(): { channel?: string; args: string[] } {
   const channel = process.env.OPTIMIZER_E2E_BROWSER_CHANNEL;
-  if (channel === 'bundled') return {};
-  return { channel: channel && channel.length > 0 ? channel : 'chrome' };
+  const args = [...QUIET_CHROME_ARGS];
+  if (channel === 'bundled') return { args };
+  return { channel: channel && channel.length > 0 ? channel : 'chrome', args };
 }
 
 /** Existing loopback stack only; never starts, resets or hydrates shared data. */

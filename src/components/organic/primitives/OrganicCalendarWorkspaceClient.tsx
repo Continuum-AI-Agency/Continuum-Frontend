@@ -41,9 +41,10 @@ import { calendarDestinations } from '@/lib/organic/calendarDestinations';
 import { draftCopyGap, evaluateDraftReadiness } from '@/lib/organic/draftReadiness';
 import { restoreDrafts } from '@/lib/organic/drafts-trash';
 import { findDraftInDays } from '@/lib/organic/groupDraft';
+import { summarizePlannerFailures } from '@/lib/organic/plannerFailure';
 import { writePlannerUrlState } from '@/lib/organic/plannerUrlState';
 import { nextPostingInstant, planAnchorDay, planPlaceholdersFrom } from '@/lib/organic/planSlots';
-import type { OrganicPlatformKey } from '@/lib/organic/platforms';
+import { isOrganicPlatformKey, type OrganicPlatformKey } from '@/lib/organic/platforms';
 import { isPostPlatform } from '@/lib/organic/postPlatforms';
 import { defaultPublishAccount } from '@/lib/organic/publish-utils';
 import { usePublishAccounts } from '@/lib/organic/publishTargets';
@@ -104,6 +105,8 @@ import {
 import { DraftsTrashControls } from './DraftsTrashControls';
 import { MissingDraftPanel } from './MissingDraftPanel';
 import { PlannerAttentionDock } from './PlannerAttentionDock';
+import { PlannerFailureActionsProvider } from './PlannerFailureActions';
+import { PlannerReconnectBanner } from './PlannerReconnectBanner';
 import { ListViewSkeleton, MonthGridSkeleton, PlannerViewSkeleton } from './PlannerViewSkeletons';
 import { PlannerWorkflowRail, resolvePlannerStage } from './PlannerWorkflowRail';
 import { usePlannerDateAnchors } from './planner-date-anchor';
@@ -114,6 +117,7 @@ import {
   type PlannerPlatformKey,
 } from './planner-platforms';
 import { derivePlannerDock } from './plannerIntelligence';
+import { platformName } from './RescheduleFailedPanel';
 import { TimeGridCanvas } from './TimeGridCanvas';
 import type {
   OrganicCalendarDay,
@@ -491,6 +495,12 @@ function OrganicCalendarWorkspaceInner({
       handleSelect(id, false);
     },
     [handleSelect, rememberOpener],
+  );
+  // A failure action opens the post on the platform row that failed.
+  const handleSelectFailedDraft = React.useCallback(
+    (id: string, platform?: string) =>
+      handleSelectDraft(id, platform && isOrganicPlatformKey(platform) ? platform : undefined),
+    [handleSelectDraft],
   );
   const handleToggleDraftSelection = React.useCallback(
     (id: string) => handleSelect(id, true),
@@ -1558,6 +1568,27 @@ function OrganicCalendarWorkspaceInner({
       ),
     [brandTodayId, destinationDays, gridDays, plannerPlatforms, postedContent, uiText],
   );
+  // Posts that did not go out: one banner per expired connection, a count for the rail (o1, o5).
+  const failureSummary = React.useMemo(() => summarizePlannerFailures(drafts), [drafts]);
+  const weekFailureSummary = React.useMemo(
+    () => summarizePlannerFailures(visibleWeekDays.flatMap((day) => day.slots)),
+    [visibleWeekDays],
+  );
+  const reconnectPlatforms = React.useMemo(
+    () => new Set(failureSummary.reconnect.map((entry) => entry.platform)),
+    [failureSummary.reconnect],
+  );
+  const railInsight =
+    weekFailureSummary.failed > 0
+      ? uiText('plannerRailFailed', { count: weekFailureSummary.failed })
+      : weekFailureSummary.decisions > 0
+        ? weekFailureSummary.decisionsPlatform
+          ? uiText('plannerRailDecisionsOn', {
+              count: weekFailureSummary.decisions,
+              platform: platformName(weekFailureSummary.decisionsPlatform),
+            })
+          : uiText('plannerRailDecisions', { count: weekFailureSummary.decisions })
+        : plannerDock.insight;
 
   // Hiding is reversible and the toast is where that promise is kept.
   const handleClearView = React.useCallback(() => {
@@ -1778,92 +1809,98 @@ function OrganicCalendarWorkspaceInner({
               on each commit and writes transforms; the group's ResizeObserver saw the size
               change, re-laid out, and `layout` measured again — a self-feeding loop that
               locked the page for 45s+ at 390x844, where the vertical preview claimed 48%. */}
-          <PlannerLayout
-            isWide={isWidePlanner}
-            previewPercent={previewPercent}
-            onPreviewPercentChange={handlePreviewPercentChange}
-            onCollapsePreview={handleCollapsePreview}
-            preview={previewContent}
-            previewLabel={previewLabel}
-            previewTitleRef={previewTitleRef}
-            onClosePreview={closePreview}
-            resolveSheetFinalFocus={resolveSheetFinalFocus}
-            workspace={
-              <section className="relative flex h-full min-h-0 flex-1 flex-col gap-2 overflow-clip">
-                {viewMode !== 'month' && (
-                  <PlannerWorkflowRail currentStage={plannerStage} insight={plannerDock.insight} />
-                )}
-                <div>
-                  <CalendarToolbar
-                    compact={viewMode === 'month'}
-                    viewMode={viewMode}
-                    onViewModeChange={handleViewModeChange}
-                    dateRange={dateRange}
-                    onDateRangeChange={setDateRange}
-                    selectedTrendCount={selectedTrendIds.length}
-                    maxTrendSelections={maxTrendSelections}
-                    isGenerating={isGenerating}
-                    onGeneratePlan={
-                      brandProfileId && isCalendarHydrated ? handleGeneratePlan : undefined
-                    }
-                    isProposingPlan={false}
-                    onOpenTrends={() => setTrendsDrawerOpen(true)}
-                    onCreatePost={(options) =>
-                      handleGoDraft({
-                        dayId: options.dayId,
-                        platform: options.platformKey,
-                        status: options.status,
-                        mode: options.mode,
-                        format: options.format,
-                      })
-                    }
-                    onClear={handleClearView}
-                    draftsCount={drafts.length}
-                    slotProgress={slotProgress}
-                    gridProgress={gridProgress}
-                    gridStatus={gridStatus}
-                    gridError={gridError}
-                    postedContentCount={postedContent.length}
-                    isFetchingPostedContent={isFetchingPostedContent}
-                    onFetchPostedContent={fetchExternalPosts}
-                    trashControls={
-                      brandProfileId ? (
-                        <DraftsTrashControls
-                          brandId={brandProfileId}
-                          disabled={isGenerating || !isCalendarHydrated}
-                          onCleared={(result) => {
-                            void refetchCalendarDrafts();
-                            announceTrashed(result.trashed);
-                          }}
-                          onRestored={() => void refetchCalendarDrafts()}
-                        />
-                      ) : null
-                    }
-                  />
-                  {draftsLoadError ? (
-                    <div
-                      role="alert"
-                      data-testid="planner-drafts-load-error"
-                      data-status={draftsLoadError.status ?? 'network'}
-                      className="mt-2 flex items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-2.5 py-1.5 text-xs text-destructive"
-                    >
-                      <span>{uiText('draftsLoad.failed')}</span>
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="outline"
-                        disabled={isRetryingDrafts}
-                        onClick={() => void retryDraftsLoad()}
+          <PlannerFailureActionsProvider
+            onSelectDraft={handleSelectFailedDraft}
+            onEditDraft={handleEditDraft}
+            bannerPlatforms={reconnectPlatforms}
+          >
+            <PlannerLayout
+              isWide={isWidePlanner}
+              previewPercent={previewPercent}
+              onPreviewPercentChange={handlePreviewPercentChange}
+              onCollapsePreview={handleCollapsePreview}
+              preview={previewContent}
+              previewLabel={previewLabel}
+              previewTitleRef={previewTitleRef}
+              onClosePreview={closePreview}
+              resolveSheetFinalFocus={resolveSheetFinalFocus}
+              workspace={
+                <section className="relative flex h-full min-h-0 flex-1 flex-col gap-2 overflow-clip">
+                  {viewMode !== 'month' && (
+                    <PlannerWorkflowRail currentStage={plannerStage} insight={railInsight} />
+                  )}
+                  <PlannerReconnectBanner reconnect={failureSummary.reconnect} />
+                  <div>
+                    <CalendarToolbar
+                      compact={viewMode === 'month'}
+                      viewMode={viewMode}
+                      onViewModeChange={handleViewModeChange}
+                      dateRange={dateRange}
+                      onDateRangeChange={setDateRange}
+                      selectedTrendCount={selectedTrendIds.length}
+                      maxTrendSelections={maxTrendSelections}
+                      isGenerating={isGenerating}
+                      onGeneratePlan={
+                        brandProfileId && isCalendarHydrated ? handleGeneratePlan : undefined
+                      }
+                      isProposingPlan={false}
+                      onOpenTrends={() => setTrendsDrawerOpen(true)}
+                      onCreatePost={(options) =>
+                        handleGoDraft({
+                          dayId: options.dayId,
+                          platform: options.platformKey,
+                          status: options.status,
+                          mode: options.mode,
+                          format: options.format,
+                        })
+                      }
+                      onClear={handleClearView}
+                      draftsCount={drafts.length}
+                      slotProgress={slotProgress}
+                      gridProgress={gridProgress}
+                      gridStatus={gridStatus}
+                      gridError={gridError}
+                      postedContentCount={postedContent.length}
+                      isFetchingPostedContent={isFetchingPostedContent}
+                      onFetchPostedContent={fetchExternalPosts}
+                      trashControls={
+                        brandProfileId ? (
+                          <DraftsTrashControls
+                            brandId={brandProfileId}
+                            disabled={isGenerating || !isCalendarHydrated}
+                            onCleared={(result) => {
+                              void refetchCalendarDrafts();
+                              announceTrashed(result.trashed);
+                            }}
+                            onRestored={() => void refetchCalendarDrafts()}
+                          />
+                        ) : null
+                      }
+                    />
+                    {draftsLoadError ? (
+                      <div
+                        role="alert"
+                        data-testid="planner-drafts-load-error"
+                        data-status={draftsLoadError.status ?? 'network'}
+                        className="mt-2 flex items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-2.5 py-1.5 text-xs text-destructive"
                       >
-                        {isRetryingDrafts
-                          ? uiText('draftsLoad.retrying')
-                          : uiText('draftsLoad.retry')}
-                      </Button>
-                    </div>
-                  ) : null}
-                </div>
+                        <span>{uiText('draftsLoad.failed')}</span>
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          disabled={isRetryingDrafts}
+                          onClick={() => void retryDraftsLoad()}
+                        >
+                          {isRetryingDrafts
+                            ? uiText('draftsLoad.retrying')
+                            : uiText('draftsLoad.retry')}
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
 
-                {/* One local Suspense boundary and one keyed crossfade with NO exit.
+                  {/* One local Suspense boundary and one keyed crossfade with NO exit.
                     `AnimatePresence mode="wait"` serialised a 150ms exit BEFORE the entering
                     child mounted, delaying the lazy chunk request and keeping the heavy
                     outgoing tree alive across the swap.
@@ -1872,163 +1909,165 @@ function OrganicCalendarWorkspaceInner({
                     dock row gets exactly what is left. A flex basis would resolve the view's
                     h-full against the whole region. minmax(0,1fr) columns stop the week grid's
                     min-content width from widening the region past a narrow calendar. */}
-                <div
-                  data-tour-id="organic-list-content"
-                  className={cn(
-                    'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-clip',
-                    showDock
-                      ? 'grid-rows-[minmax(0,max-content)_minmax(0,1fr)]'
-                      : 'grid-rows-[minmax(0,1fr)]',
-                  )}
-                >
-                  <React.Suspense fallback={<PlannerViewSkeleton view={viewMode} />}>
-                    <motion.div
-                      key={`view-${viewMode}`}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ duration: 0.15 }}
-                      className="h-full"
-                    >
-                      {viewMode === 'week' ? (
-                        /* Trends live in the toolbar's drawer (OrganicTrendsDrawer), so the
+                  <div
+                    data-tour-id="organic-list-content"
+                    className={cn(
+                      'grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-clip',
+                      showDock
+                        ? 'grid-rows-[minmax(0,max-content)_minmax(0,1fr)]'
+                        : 'grid-rows-[minmax(0,1fr)]',
+                    )}
+                  >
+                    <React.Suspense fallback={<PlannerViewSkeleton view={viewMode} />}>
+                      <motion.div
+                        key={`view-${viewMode}`}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ duration: 0.15 }}
+                        className="h-full"
+                      >
+                        {viewMode === 'week' ? (
+                          /* Trends live in the toolbar's drawer (OrganicTrendsDrawer), so the
                            week grid takes the full vertical space instead of a 74/26 split. */
-                        <div data-tour-id="organic-calendar" className="h-full overflow-clip">
-                          <TimeGridCanvas
-                            days={visibleWeekDays}
+                          <div data-tour-id="organic-calendar" className="h-full overflow-clip">
+                            <TimeGridCanvas
+                              days={visibleWeekDays}
+                              platforms={plannerPlatforms}
+                              postedContent={gridPostedContent}
+                              selectedDraftId={selectedId}
+                              selectedDraftIds={selectedIds}
+                              selectedPostId={selectedPostId}
+                              rangeTitle={weekTitle}
+                              rangeSubtitle={weekSubtitle}
+                              onPreviousWeek={handlePreviousWeek}
+                              onToday={handleToday}
+                              onNextWeek={handleNextWeek}
+                              isLoadingPostedContent={isLoadingPostedContent}
+                              postedContentError={
+                                postedContentError === POSTED_CONTENT_LOAD_ERROR
+                                  ? uiText('unable_to_load_posted_content_acce70c')
+                                  : postedContentError
+                              }
+                              onRetryPostedContent={retryPostedContent}
+                              onCreatePost={handleGoDraft}
+                              onSelectDraft={handleSelectDraft}
+                              onToggleSelection={handleToggleDraftSelection}
+                              onRegenerate={handleRegenerate}
+                              onClearFailure={handleClearFailure}
+                              onEnrich={handleRequestDraftCreative}
+                              onRealize={handleRequestDraftCreative}
+                              onStitch={handleStitchDraft}
+                              onNativeDrop={handleNativeDrop}
+                              onSelectPost={handleSelectPost}
+                            />
+                          </div>
+                        ) : viewMode === 'month' ? (
+                          <OrganicMonthlyCalendar
+                            days={gridDays}
+                            monthAnchorDate={monthAnchorDate}
+                            todayId={
+                              plannerDayIdInZone(new Date().toISOString(), brandTimeZone) ??
+                              undefined
+                            }
                             platforms={plannerPlatforms}
                             postedContent={gridPostedContent}
                             selectedDraftId={selectedId}
                             selectedDraftIds={selectedIds}
                             selectedPostId={selectedPostId}
-                            rangeTitle={weekTitle}
-                            rangeSubtitle={weekSubtitle}
-                            onPreviousWeek={handlePreviousWeek}
-                            onToday={handleToday}
-                            onNextWeek={handleNextWeek}
-                            isLoadingPostedContent={isLoadingPostedContent}
-                            postedContentError={
-                              postedContentError === POSTED_CONTENT_LOAD_ERROR
-                                ? uiText('unable_to_load_posted_content_acce70c')
-                                : postedContentError
-                            }
-                            onRetryPostedContent={retryPostedContent}
-                            onCreatePost={handleGoDraft}
+                            onSelectDraft={handleSelectDraft}
+                            onSelectPost={handleSelectPost}
+                            onToggleSelection={handleToggleDraftSelection}
+                            onCreatePost={handleCreatePostFromMenu}
+                            onPreviousMonth={handlePreviousMonth}
+                            onNextMonth={handleNextMonth}
+                            onToday={handleMonthToday}
+                            onRegenerate={handleRegenerate}
+                            onCancelSchedule={unschedule}
+                            onDeleteDraft={handleDeleteDraftRequest}
+                            brandName={brandName}
+                          />
+                        ) : (
+                          <OrganicListView
+                            days={listDays}
+                            postedContent={postedContent}
+                            selectedPostId={selectedPostId}
+                            onSelectPost={handleSelectPost}
+                            brandName={brandName}
+                            platforms={plannerPlatforms}
+                            selectedDraftId={selectedId}
+                            selectedDraftIds={selectedIds}
                             onSelectDraft={handleSelectDraft}
                             onToggleSelection={handleToggleDraftSelection}
                             onRegenerate={handleRegenerate}
-                            onClearFailure={handleClearFailure}
-                            onEnrich={handleRequestDraftCreative}
-                            onRealize={handleRequestDraftCreative}
-                            onStitch={handleStitchDraft}
-                            onNativeDrop={handleNativeDrop}
-                            onSelectPost={handleSelectPost}
+                            onCreatePost={handleCreatePostFromMenu}
+                            brandProfileId={brandProfileId}
+                            backlogDrafts={backlogDrafts}
+                            onAddBacklogDraft={addBacklogDraft}
+                            onDeleteBacklogDraft={deleteBacklogDraft}
+                            onPromoteBacklogDraft={promoteBacklogDraft}
                           />
-                        </div>
-                      ) : viewMode === 'month' ? (
-                        <OrganicMonthlyCalendar
-                          days={gridDays}
-                          monthAnchorDate={monthAnchorDate}
-                          todayId={
-                            plannerDayIdInZone(new Date().toISOString(), brandTimeZone) ?? undefined
-                          }
-                          platforms={plannerPlatforms}
-                          postedContent={gridPostedContent}
-                          selectedDraftId={selectedId}
-                          selectedDraftIds={selectedIds}
-                          selectedPostId={selectedPostId}
-                          onSelectDraft={handleSelectDraft}
-                          onSelectPost={handleSelectPost}
-                          onToggleSelection={handleToggleDraftSelection}
-                          onCreatePost={handleCreatePostFromMenu}
-                          onPreviousMonth={handlePreviousMonth}
-                          onNextMonth={handleNextMonth}
-                          onToday={handleMonthToday}
-                          onRegenerate={handleRegenerate}
-                          onCancelSchedule={unschedule}
-                          onDeleteDraft={handleDeleteDraftRequest}
-                          brandName={brandName}
-                        />
-                      ) : (
-                        <OrganicListView
-                          days={listDays}
-                          postedContent={postedContent}
-                          selectedPostId={selectedPostId}
-                          onSelectPost={handleSelectPost}
-                          brandName={brandName}
-                          platforms={plannerPlatforms}
-                          selectedDraftId={selectedId}
-                          selectedDraftIds={selectedIds}
-                          onSelectDraft={handleSelectDraft}
-                          onToggleSelection={handleToggleDraftSelection}
-                          onRegenerate={handleRegenerate}
-                          onCreatePost={handleCreatePostFromMenu}
-                          brandProfileId={brandProfileId}
-                          backlogDrafts={backlogDrafts}
-                          onAddBacklogDraft={addBacklogDraft}
-                          onDeleteBacklogDraft={deleteBacklogDraft}
-                          onPromoteBacklogDraft={promoteBacklogDraft}
-                        />
-                      )}
-                    </motion.div>
-                  </React.Suspense>
-                  {showDock ? (
-                    <PlannerAttentionDock
-                      dock={plannerDock}
-                      showAttention={viewMode !== 'list'}
-                      platforms={plannerPlatforms}
-                      onSelectDraft={handleSelectDraft}
-                      onAddMedia={handleEditDraft}
-                      onCreatePost={handleCreatePostFromMenu}
+                        )}
+                      </motion.div>
+                    </React.Suspense>
+                    {showDock ? (
+                      <PlannerAttentionDock
+                        dock={plannerDock}
+                        showAttention={viewMode !== 'list'}
+                        platforms={plannerPlatforms}
+                        onSelectDraft={handleSelectDraft}
+                        onAddMedia={handleEditDraft}
+                        onCreatePost={handleCreatePostFromMenu}
+                      />
+                    ) : null}
+                  </div>
+
+                  <OrganicTrendsDrawer
+                    open={trendsDrawerOpen}
+                    onOpenChange={setTrendsDrawerOpen}
+                    trends={resolvedTrends}
+                    selectedTrendIds={selectedTrendIds}
+                    activePlatforms={activePlatforms}
+                    maxSelections={maxTrendSelections}
+                    onToggleTrend={(id) => toggleTrend(id, maxTrendSelections)}
+                    onGenerateFromTrend={handleGenerateFromTrend}
+                    onFetch={brandProfileId ? refreshTrends : undefined}
+                    isFetching={isFetchingTrends}
+                    insightsError={trendsRefreshError ?? insightsError}
+                    waitingForBrandReport={waitingForBrandReport}
+                    brandProfileId={brandProfileId}
+                  />
+
+                  {brandProfileId && aiComposer && (
+                    <AiPostComposer
+                      open
+                      onOpenChange={(next) => {
+                        if (!next) setAiComposer(null);
+                      }}
+                      brandProfileId={brandProfileId}
+                      platform={aiComposer.platform}
+                      scheduledAt={aiComposer.scheduledAt}
+                      timeZone={plannerTimeZone}
+                      trends={resolvedTrends}
+                      platformAccountIds={draftAccountIds}
+                      initialTrendIds={aiComposer.seedTrendIds}
+                    />
+                  )}
+                  {brandProfileId && planDialogOpen ? (
+                    <CalendarPlanDialog
+                      open
+                      onOpenChange={setPlanDialogOpen}
+                      brandId={brandProfileId}
+                      timeZone={plannerTimeZone}
+                      anchorDayId={planAnchorDayId}
+                      plannerAccountIds={draftAccountIds}
+                      placeholders={planPlaceholders}
+                      selectedTrendIds={selectedTrendIds}
                     />
                   ) : null}
-                </div>
-
-                <OrganicTrendsDrawer
-                  open={trendsDrawerOpen}
-                  onOpenChange={setTrendsDrawerOpen}
-                  trends={resolvedTrends}
-                  selectedTrendIds={selectedTrendIds}
-                  activePlatforms={activePlatforms}
-                  maxSelections={maxTrendSelections}
-                  onToggleTrend={(id) => toggleTrend(id, maxTrendSelections)}
-                  onGenerateFromTrend={handleGenerateFromTrend}
-                  onFetch={brandProfileId ? refreshTrends : undefined}
-                  isFetching={isFetchingTrends}
-                  insightsError={trendsRefreshError ?? insightsError}
-                  waitingForBrandReport={waitingForBrandReport}
-                  brandProfileId={brandProfileId}
-                />
-
-                {brandProfileId && aiComposer && (
-                  <AiPostComposer
-                    open
-                    onOpenChange={(next) => {
-                      if (!next) setAiComposer(null);
-                    }}
-                    brandProfileId={brandProfileId}
-                    platform={aiComposer.platform}
-                    scheduledAt={aiComposer.scheduledAt}
-                    timeZone={plannerTimeZone}
-                    trends={resolvedTrends}
-                    platformAccountIds={draftAccountIds}
-                    initialTrendIds={aiComposer.seedTrendIds}
-                  />
-                )}
-                {brandProfileId && planDialogOpen ? (
-                  <CalendarPlanDialog
-                    open
-                    onOpenChange={setPlanDialogOpen}
-                    brandId={brandProfileId}
-                    timeZone={plannerTimeZone}
-                    anchorDayId={planAnchorDayId}
-                    plannerAccountIds={draftAccountIds}
-                    placeholders={planPlaceholders}
-                    selectedTrendIds={selectedTrendIds}
-                  />
-                ) : null}
-              </section>
-            }
-          />
+                </section>
+              }
+            />
+          </PlannerFailureActionsProvider>
         </CalendarDndContext>
 
         {/* The collapse control lives inside the preview panel, which unmounts when the
