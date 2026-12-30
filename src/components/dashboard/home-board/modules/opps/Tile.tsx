@@ -86,7 +86,14 @@ export default function OppsTile({ ctx, tile }: HomeTileProps) {
   return (
     <HomeTileFrame
       badge={uiText('count_waiting_15c46d8', { count: view.waiting })}
-      expanded={<Module brandId={ctx.brandId} portfolios={view.portfolios} stack={stack} />}
+      expanded={
+        <Module
+          brandId={ctx.brandId}
+          language={ctx.reading.language}
+          portfolios={view.portfolios}
+          stack={stack}
+        />
+      }
       expandedDescription={uiText('the_decisions_waiting_in_each_portfolio_with__6f41cd7')}
       state="ready"
       tile={tile}
@@ -122,7 +129,7 @@ export default function OppsTile({ ctx, tile }: HomeTileProps) {
             data-unit={lead.impact.unit}
           >
             <span className="font-semibold tabular-nums">
-              {oppImpactLine(lead, stack?.goal ?? null)}
+              {oppImpactLine(lead, stack?.goal ?? null, ctx.reading.language)}
             </span>
             <span className="text-muted-foreground"> · {lead.label}</span>
           </p>

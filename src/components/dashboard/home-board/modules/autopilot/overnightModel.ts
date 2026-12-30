@@ -8,8 +8,11 @@
 // it: a receipt whose read-back came back clean (Meta's verification.state 'verified', written by
 // the Optimizer after it read the entity back). Every other write reads "Sent", and the module says
 // once that outcomes arrive with an update. "Skipped by cap" needs the read and is not drawn.
+//
+// The words this file writes (outcomes, modes, the summary line) are in the brand's language, the
+// reading's. The change line and the actor come from the Optimizer's own row readers.
 
-import type { AdAccount, PortfolioListItem } from '@continuum/contracts';
+import type { AdAccount, HomeBoardLanguage, PortfolioListItem } from '@continuum/contracts';
 import { formatCurrency } from '@/components/paid-media/optimizer/format';
 import { platformWritable } from '@/components/paid-media/optimizer/platformWrites';
 import { portfolioCurrency } from '@/components/paid-media/optimizer/portfolioCurrency';
@@ -74,37 +77,65 @@ export type ActionOutcome = {
   label: string;
 };
 
-const SENT: ActionOutcome = { kind: 'sent', label: 'Sent · outcome not readable yet' };
-
-const UNCONFIRMED: Record<string, string> = {
-  unverified: 'Sent · the read-back could not confirm it',
-  value_mismatch: 'Sent · the platform shows a different value',
-  delivery_changed: 'Sent · delivery changed with it',
+type OutcomeWords = {
+  sent: string;
+  unconfirmed: Record<string, string>;
+  decisions: Record<string, string>;
+  decisionSetTo: (status: string | null) => string;
+  settingChanged: string;
+  failed: string;
+  applied: string;
 };
 
-const DECISION_LABELS: Record<string, string> = {
-  approved: 'Recommendation approved',
-  rejected: 'Recommendation dismissed',
+const OUTCOME_WORDS: Record<HomeBoardLanguage, OutcomeWords> = {
+  en: {
+    sent: 'Sent · outcome not readable yet',
+    unconfirmed: {
+      unverified: 'Sent · the read-back could not confirm it',
+      value_mismatch: 'Sent · the platform shows a different value',
+      delivery_changed: 'Sent · delivery changed with it',
+    },
+    decisions: { approved: 'Recommendation approved', rejected: 'Recommendation dismissed' },
+    decisionSetTo: (status) => `Recommendation set to ${status ?? 'unknown'}`,
+    settingChanged: 'Setting changed',
+    failed: 'Failed',
+    applied: 'Applied · confirmed by read-back',
+  },
+  es: {
+    sent: 'Enviado · el resultado todavía no se puede leer',
+    unconfirmed: {
+      unverified: 'Enviado · la relectura no pudo confirmarlo',
+      value_mismatch: 'Enviado · la plataforma muestra otro valor',
+      delivery_changed: 'Enviado · la entrega cambió con él',
+    },
+    decisions: { approved: 'Recomendación aprobada', rejected: 'Recomendación descartada' },
+    decisionSetTo: (status) => `Recomendación marcada como ${status ?? 'desconocida'}`,
+    settingChanged: 'Ajuste cambiado',
+    failed: 'Falló',
+    applied: 'Aplicado · confirmado al releerlo',
+  },
 };
 
-export function outcomeOf(row: OptimizerActionFeedRow): ActionOutcome {
-  if (row.family === 'settings') return { kind: 'recorded', label: 'Setting changed' };
+export function outcomeOf(row: OptimizerActionFeedRow, language: HomeBoardLanguage): ActionOutcome {
+  const words = OUTCOME_WORDS[language];
+  if (row.family === 'settings') return { kind: 'recorded', label: words.settingChanged };
   if (row.family === 'decision') {
     const status = typeof row.after?.status === 'string' ? row.after.status : null;
     return {
       kind: 'recorded',
-      label: (status && DECISION_LABELS[status]) ?? `Recommendation set to ${status ?? 'unknown'}`,
+      label: (status && words.decisions[status]) ?? words.decisionSetTo(status),
     };
   }
   const receipt = row.receipt ?? null;
-  if (receipt?.success === false) return { kind: 'failed', label: 'Failed' };
+  if (receipt?.success === false) return { kind: 'failed', label: words.failed };
   const verification = receipt?.verification as { state?: unknown } | undefined;
   const state = typeof verification?.state === 'string' ? verification.state : null;
   if (receipt?.success === true && state === 'verified') {
-    return { kind: 'applied', label: 'Applied · confirmed by read-back' };
+    return { kind: 'applied', label: words.applied };
   }
-  if (state && UNCONFIRMED[state]) return { kind: 'unconfirmed', label: UNCONFIRMED[state] };
-  return SENT;
+  const unconfirmed = state ? words.unconfirmed[state] : undefined;
+  if (unconfirmed) return { kind: 'unconfirmed', label: unconfirmed };
+  return { kind: 'sent', label: words.sent };
 }
 
 function printValue(change: ActionChange, value: string | number | null, currency: string | null) {
@@ -141,6 +172,7 @@ export function overnightRowsOf(
   rows: readonly OptimizerActionFeedRow[],
   portfolios: readonly PortfolioListItem[],
   accounts: Accounts,
+  language: HomeBoardLanguage,
 ): OvernightRow[] {
   return rows.map((row) => ({
     id: row.id,
@@ -149,27 +181,43 @@ export function overnightRowsOf(
     change: changeLine(row, actionCurrency(row, portfolios, accounts)),
     why: row.justification ?? null,
     actor: actorLabel(row),
-    outcome: outcomeOf(row),
+    outcome: outcomeOf(row, language),
   }));
 }
 
+const SUMMARY_WORDS: Record<HomeBoardLanguage, Record<string, [string, string]>> = {
+  en: {
+    money: ['write', 'writes'],
+    settings: ['setting change', 'setting changes'],
+    decision: ['decision', 'decisions'],
+  },
+  es: {
+    money: ['escritura', 'escrituras'],
+    settings: ['cambio de ajuste', 'cambios de ajuste'],
+    decision: ['decisión', 'decisiones'],
+  },
+};
+
 /** "2 budget writes · 1 decision". */
-export function overnightSummary(rows: readonly Pick<OptimizerActionFeedRow, 'family'>[]): string {
-  const count = (family: string) => rows.filter((row) => row.family === family).length;
-  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  return [
-    count('money') > 0 ? plural(count('money'), 'write', 'writes') : null,
-    count('settings') > 0 ? plural(count('settings'), 'setting change', 'setting changes') : null,
-    count('decision') > 0 ? plural(count('decision'), 'decision', 'decisions') : null,
-  ]
+export function overnightSummary(
+  rows: readonly Pick<OptimizerActionFeedRow, 'family'>[],
+  language: HomeBoardLanguage,
+): string {
+  const words = SUMMARY_WORDS[language];
+  return ['money', 'settings', 'decision']
+    .map((family) => {
+      const n = rows.filter((row) => row.family === family).length;
+      const [one, many] = words[family] ?? [family, family];
+      return n > 0 ? `${n} ${n === 1 ? one : many}` : null;
+    })
     .filter(Boolean)
     .join(' · ');
 }
 
-const MODE_LABELS: Record<string, string> = {
-  observe: 'Observe',
-  recommend: 'Recommend',
-  autopilot: 'Autopilot',
+/** The Optimizer's apply modes, as its own pages name them in each language. */
+const MODE_LABELS: Record<HomeBoardLanguage, Record<string, string>> = {
+  en: { observe: 'Observe', recommend: 'Recommend', autopilot: 'Autopilot' },
+  es: { observe: 'Observar', recommend: 'Recomendar', autopilot: 'Piloto automático' },
 };
 
 /** Continuum may write at least one platform the portfolio is on. */
@@ -189,7 +237,10 @@ export function hasActingPortfolio(rows: readonly PortfolioListItem[]): boolean 
 export type PortfolioRun = {
   id: string;
   name: string;
+  /** The apply mode, in the brand's language. */
   mode: string;
+  /** Autopilot writes on its own: only then can it be paused. */
+  autopilot: boolean;
   paused: boolean;
   /** Every platform's writes are off: the client applies the changes. */
   writesOff: boolean;
@@ -209,6 +260,7 @@ function accountCurrency(portfolio: PortfolioListItem, accounts: Accounts): stri
 export function portfolioRunsOf(
   rows: readonly PortfolioListItem[],
   accounts: Accounts,
+  language: HomeBoardLanguage,
 ): PortfolioRun[] {
   return rows
     .filter((portfolio) => portfolio.status === 'active')
@@ -219,7 +271,8 @@ export function portfolioRunsOf(
       return {
         id: portfolio.id,
         name: portfolio.name,
-        mode: MODE_LABELS[portfolio.apply_mode] ?? portfolio.apply_mode,
+        mode: MODE_LABELS[language][portfolio.apply_mode] ?? portfolio.apply_mode,
+        autopilot: portfolio.apply_mode === 'autopilot',
         paused: portfolio.autopilot_paused === true,
         writesOff: !canWrite(portfolio),
         maxChange:

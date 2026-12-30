@@ -88,7 +88,11 @@ const ACCOUNTS: HomeBoardContext['organicAccounts'] = [
   { platform: 'instagram', integrationAccountId: 'ig-1', name: 'marcarosa' },
 ];
 const ctxWith = (organicAccounts = ACCOUNTS) =>
-  ({ brandId: '00000000-0000-4000-8000-0000000c1e06', organicAccounts }) as HomeBoardContext;
+  ({
+    brandId: '00000000-0000-4000-8000-0000000c1e06',
+    organicAccounts,
+    reading: { language: 'en' },
+  }) as HomeBoardContext;
 const tileOf = (size: HomeBoardTile['size'] = 'm'): HomeBoardTile => ({
   id: 'organic',
   size,

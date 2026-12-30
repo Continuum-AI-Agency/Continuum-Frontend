@@ -6,6 +6,7 @@
 // stored and the money per day only where the engine sized it.
 
 import {
+  type HomeBoardLanguage,
   PlatformCardSchema,
   type PortfolioListItem,
   type RecommendationRow,
@@ -107,9 +108,23 @@ function csvCell(value: string | null): string {
   return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
+// The exported file goes to the client: its header and name are in the brand's language.
+const CSV_HEADER: Record<HomeBoardLanguage, readonly string[]> = {
+  en: ['Portfolio', 'Item', 'Why', 'Impact per day', 'Raised'],
+  es: ['Cartera', 'Acción', 'Por qué', 'Impacto por día', 'Propuesta el'],
+};
+
+const FILE_STEM: Record<HomeBoardLanguage, string> = {
+  en: 'client-checklist',
+  es: 'lista-del-cliente',
+};
+
 /** RFC 4180: CRLF rows, quoted where a cell carries a comma, a quote or a line break. */
-export function checklistCsv(items: readonly ChecklistItem[]): string {
-  const header = ['Portfolio', 'Item', 'Why', 'Impact per day', 'Raised'];
+export function checklistCsv(
+  items: readonly ChecklistItem[],
+  language: HomeBoardLanguage = 'en',
+): string {
+  const header = CSV_HEADER[language];
   const rows = items.map((item) =>
     [item.portfolioName, item.title, item.detail, item.impact, item.raisedOn]
       .map(csvCell)
@@ -118,7 +133,11 @@ export function checklistCsv(items: readonly ChecklistItem[]): string {
   return `${[header.join(','), ...rows].join('\r\n')}\r\n`;
 }
 
-export function checklistFileName(brandName: string | null, day: Date): string {
+export function checklistFileName(
+  brandName: string | null,
+  day: Date,
+  language: HomeBoardLanguage = 'en',
+): string {
   const slug = (brandName ?? '')
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -126,5 +145,5 @@ export function checklistFileName(brandName: string | null, day: Date): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
   const date = day.toISOString().slice(0, 10);
-  return `${slug ? `${slug}-` : ''}client-checklist-${date}.csv`;
+  return `${slug ? `${slug}-` : ''}${FILE_STEM[language]}-${date}.csv`;
 }

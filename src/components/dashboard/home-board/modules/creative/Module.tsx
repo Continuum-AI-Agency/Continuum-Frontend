@@ -185,7 +185,9 @@ export default function CreativeModule({
   );
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="creative-module">
-      {read ? <SpotlightSection data={read} reportThumbs={reportThumbs} /> : null}
+      {read ? (
+        <SpotlightSection data={read} language={ctx.reading.language} reportThumbs={reportThumbs} />
+      ) : null}
       {spotlight ? <ReportSection spotlight={spotlight} /> : null}
       {read ? null : (
         <p className="text-muted-foreground text-xs" data-testid="creative-not-readable">
@@ -205,6 +207,7 @@ export default function CreativeModule({
       <Suspense fallback={<Skeleton className="h-40 w-full" />}>
         <Flywheel
           brandId={ctx.brandId}
+          language={ctx.reading.language}
           mode={ctx.board.mode}
           refreshCandidates={spotlight ? needsNewCreative(spotlight) : []}
           verbLabel={ctx.board.verb.label}

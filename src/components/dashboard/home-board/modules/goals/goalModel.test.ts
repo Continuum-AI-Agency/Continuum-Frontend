@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import type { HomeObjective, HomeProfileRow } from '@continuum/contracts';
+import {
+  HOME_OBJECTIVE_METRICS,
+  type HomeObjective,
+  type HomeProfileRow,
+} from '@continuum/contracts';
 import type { HomeAdAccount } from '@/lib/home/homeAccounts';
 import { googleOverviewForHome, type HomeAccountOverview } from '@/lib/home/homeOverviewModel';
 import {
@@ -67,6 +71,7 @@ describe('monthToDateWindow', () => {
   it('names the days it covers', () => {
     expect(goalWindowLabel(MTD_WINDOW)).toBe('Nov 1 – Nov 2');
     expect(goalWindowLabel({ since: '2026-11-01', until: '2026-11-01' })).toBe('Nov 1');
+    expect(goalWindowLabel(MTD_WINDOW, 'es')).toBe('1 nov – 2 nov');
   });
 
   it('crosses a month boundary only to name yesterday', () => {
@@ -189,6 +194,7 @@ describe('goalTileView', () => {
     targets: { status: 'unavailable' } as const,
     active: null,
     periodLoad: { status: 'idle' } as const,
+    language: 'en' as const,
   };
   const ready = (reads: GoalAccountRead[]): GoalLoad => ({ status: 'ready', reads, failures: [] });
 
@@ -238,6 +244,42 @@ describe('goalTileView', () => {
     expect(view).toMatchObject({ state: 'missing', reason: 'not-counted' });
     expect(view.state === 'missing' && view.sentence).toBe(
       'Google Ads doesn’t count conversations, so this goal has no figure for these ad accounts.',
+    );
+  });
+
+  // 2026-12-30: a Spanish brand's goal tile spoke English.
+  it('says why a goal has no figure in the brand language', () => {
+    const es = { ...base, language: 'es' as const };
+    expect(goalTileView({ ...es, window: null, load: { status: 'idle' } })).toMatchObject({
+      sentence:
+        'El mes empezó hoy, así que todavía no hay un día completo que contar. La primera cifra llega mañana.',
+    });
+    const noAccount = goalTileView({ ...es, accounts: [], load: { status: 'idle' } });
+    expect(noAccount.state === 'missing' && noAccount.sentence).toBe(
+      'No hay ninguna cuenta publicitaria conectada, así que todavía no hay nada que medir. Conecta Meta o Google Ads en Configuración → Integraciones.',
+    );
+    // A built-in goal is named in the brand language; a goal the team renamed keeps its words.
+    const builtIn = {
+      ...objective('conversations'),
+      label: HOME_OBJECTIVE_METRICS.conversations.label,
+    };
+    const unreported = goalTileView({
+      ...es,
+      accounts: [GOOGLE_ACCOUNT],
+      rows: [savedRow([builtIn])],
+      load: ready([google]),
+    });
+    expect(unreported.state === 'missing' && unreported.sentence).toBe(
+      'Google Ads no cuenta conversaciones iniciadas, así que esta meta no tiene cifra para estas cuentas publicitarias.',
+    );
+    const renamed = goalTileView({
+      ...es,
+      accounts: [GOOGLE_ACCOUNT],
+      rows: [savedRow([{ ...builtIn, label: 'Citas' }])],
+      load: ready([google]),
+    });
+    expect(renamed.state === 'missing' && renamed.sentence).toBe(
+      'Google Ads no cuenta citas, así que esta meta no tiene cifra para estas cuentas publicitarias.',
     );
   });
 

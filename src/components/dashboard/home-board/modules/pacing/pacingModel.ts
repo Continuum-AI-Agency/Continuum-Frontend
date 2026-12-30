@@ -26,6 +26,7 @@ import {
   type CycleRunPacing,
   daysBetween,
   flightOf,
+  type HomeBoardLanguage,
   type PacingFlight,
   type PortfolioListItem,
   pacingPlanFreshness,
@@ -121,11 +122,20 @@ export type PacingView =
       rows: PacingRow[];
     };
 
-export const PACING_MISSING = {
-  noPlan: 'No portfolio has a budget plan for this period — set one in the Optimizer.',
-  notPaced:
-    'The Optimizer has not read spend against this period’s plan yet — it does on its next daily cycle.',
-} as const;
+/** Why the tile has no figure, in the brand's language (the reading's). */
+export const PACING_MISSING: Record<HomeBoardLanguage, { noPlan: string; notPaced: string }> = {
+  en: {
+    noPlan: 'No portfolio has a budget plan for this period — set one in the Optimizer.',
+    notPaced:
+      'The Optimizer has not read spend against this period’s plan yet — it does on its next daily cycle.',
+  },
+  es: {
+    noPlan:
+      'Ninguna cartera tiene un plan de presupuesto para este periodo: define uno en el Optimizador.',
+    notPaced:
+      'El Optimizador todavía no lee el gasto contra el plan de este periodo: lo hace en su próximo ciclo diario.',
+  },
+};
 
 const KIND_ORDER: Record<PacingRow['kind'], number> = { running: 0, not_started: 1, ended: 2 };
 
@@ -270,8 +280,11 @@ export function pacingView(input: {
   runs: ReadonlyMap<string, PacingRunRead>;
   accounts: readonly HomeAdAccount[];
   today: string;
+  /** The brand's language (the reading's): the sentences the view carries are in it. */
+  language: HomeBoardLanguage;
 }): PacingView {
   const { portfolios, runs, accounts, today } = input;
+  const missing = PACING_MISSING[input.language];
   if (portfolios.status === 'pending') return { state: 'loading' };
   if (portfolios.status === 'error') return { state: 'error' };
 
@@ -286,7 +299,7 @@ export function pacingView(input: {
     .map(({ row }) => row);
 
   const running = rows.flatMap((row) => (row.kind === 'running' ? [row] : []));
-  if (running.length === 0) return { state: 'missing', reason: PACING_MISSING.noPlan };
+  if (running.length === 0) return { state: 'missing', reason: missing.noPlan };
   if (running.some((row) => row.spend.status === 'pending')) return { state: 'loading' };
 
   const groups = groupsOf(rows);
@@ -294,7 +307,7 @@ export function pacingView(input: {
   if (!headline) {
     return running.every((row) => row.spend.status === 'error')
       ? { state: 'error' }
-      : { state: 'missing', reason: PACING_MISSING.notPaced };
+      : { state: 'missing', reason: missing.notPaced };
   }
   return { state: 'ready', headline, groups, rows };
 }

@@ -91,3 +91,26 @@ describe('oppLeadOf', () => {
     expect(oppLeadOf(null)).toBeNull();
   });
 });
+
+// 2026-12-30: a Spanish brand's opportunity figures read "a day" and "Confidence".
+describe('oppImpactLine in the brand language', () => {
+  it('prices a Spanish brand in Spanish, naming the goal by its metric', () => {
+    const goalCard = card({ unit: 'goal', goalUnits: 0.43, goalUnitsBasis: 'portfolio_price' });
+    expect(oppImpactLine(goalCard, LEADS, 'es')).toBe('+0.43 contactos al día');
+    expect(oppImpactLine(card({}), LEADS, 'es')).toBe('$9.16 MXN al día');
+    expect(oppImpactLine(card({ moneyPerDay: 0 }), LEADS, 'es')).toBe('Aún sin precio por día');
+  });
+
+  it('keeps the name the team gave its goal', () => {
+    const line = oppImpactLine(
+      card({ unit: 'goal', goalUnits: 2, goalMetric: 'purchases', goalUnitsBasis: 'entity_price' }),
+      { metric: 'purchases', label: 'Recorridos agendados', from: 'team' },
+      'es',
+    );
+    expect(line).toBe('+2 recorridos agendados al día');
+  });
+
+  it('says the confidence in Spanish', () => {
+    expect(oppConfidenceLine(card({}, { confidence: 0.45 }), 'es')).toBe('Confianza 45%');
+  });
+});

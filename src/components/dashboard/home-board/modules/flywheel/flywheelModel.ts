@@ -5,7 +5,9 @@
 //   Paid → Creative     ads the stored creative report says need a new creative (underperforming,
 //                       needs a new angle), from the Creative module's own read.
 //   Creative → Organic  no source: nothing links a paid variant to an organic draft yet.
-import type { OrganicWinner } from '@continuum/contracts';
+//
+// A winner's name and lift line are in the brand's language, like the rest of the old Home.
+import type { HomeBoardLanguage, OrganicWinner } from '@continuum/contracts';
 
 export type FlywheelLaneId = 'organic-to-paid' | 'paid-to-creative' | 'creative-to-organic';
 
@@ -48,24 +50,39 @@ export const FLYWHEEL_SENTENCES = {
     'Not available yet — Continuum does not link a paid variant to an organic draft, so this lane has nothing to list.',
 } as const;
 
-const MEDIA_LABEL: Record<string, string> = {
-  VIDEO: 'Reel',
-  IMAGE: 'Image',
-  CAROUSEL_ALBUM: 'Carousel',
-};
+const WINNER_WORDS = {
+  es: {
+    media: { VIDEO: 'Reel', IMAGE: 'Imagen', CAROUSEL_ALBUM: 'Carrusel' } as Record<string, string>,
+    post: 'Publicación',
+    reach: 'alcance',
+    engagement: 'interacción',
+    median: 'la mediana de la cuenta',
+  },
+  en: {
+    media: { VIDEO: 'Reel', IMAGE: 'Image', CAROUSEL_ALBUM: 'Carousel' } as Record<string, string>,
+    post: 'Post',
+    reach: 'reach',
+    engagement: 'engagement',
+    median: 'the account median',
+  },
+} as const;
 
-export function winnerTitle(winner: OrganicWinner): string {
-  return winner.hookText ?? `${MEDIA_LABEL[winner.mediaType ?? ''] ?? 'Post'} ${winner.mediaId}`;
+export function winnerTitle(winner: OrganicWinner, language: HomeBoardLanguage): string {
+  const words = WINNER_WORDS[language];
+  return (
+    winner.hookText ?? `${words.media[winner.mediaType ?? ''] ?? words.post} ${winner.mediaId}`
+  );
 }
 
-export function liftLine(winner: OrganicWinner): string | null {
+export function liftLine(winner: OrganicWinner, language: HomeBoardLanguage): string | null {
+  const words = WINNER_WORDS[language];
   const parts = [
-    winner.reachLift === null ? null : `reach ${winner.reachLift.toFixed(1)}×`,
+    winner.reachLift === null ? null : `${words.reach} ${winner.reachLift.toFixed(1)}×`,
     winner.engagementRateLift === null
       ? null
-      : `engagement ${winner.engagementRateLift.toFixed(1)}×`,
+      : `${words.engagement} ${winner.engagementRateLift.toFixed(1)}×`,
   ].filter((part): part is string => part !== null);
   if (parts.length === 0) return null;
-  const line = `${parts.join(' · ')} the account median`;
+  const line = `${parts.join(' · ')} ${words.median}`;
   return line.charAt(0).toUpperCase() + line.slice(1);
 }

@@ -126,3 +126,34 @@ describe('organicWeekQuery', () => {
     });
   });
 });
+
+// 2026-12-30: a Spanish brand's Organic week read "reach" and "usual".
+describe('organic week lines in the brand language', () => {
+  it('prints the top post in Spanish, with es-MX digits', () => {
+    expect(
+      topPostLine(
+        data([post()], {
+          topPost: {
+            postId: 'p1',
+            platform: 'instagram',
+            accountId: '1784',
+            reach: 900,
+            reachLift: 2.14,
+          },
+        }),
+        'es',
+      ),
+    ).toBe('Mejor publicación: 900 de alcance · 2.1× lo habitual de su cuenta');
+  });
+
+  it('lists each post in Spanish, the trial reel and the day it was read included', () => {
+    const rows = reachRowsOf(
+      data([post({ postId: 'a', reach: 900, isTrial: true }), post({ postId: 'b', reach: null })]),
+      'es',
+    );
+    expect(rows.map((row) => [row.reach, row.lift, row.note])).toEqual([
+      ['900 de alcance', '2.1× lo habitual', 'Reel de prueba · leído el 4 nov'],
+      ['Aún sin medir', '2.1× lo habitual', 'leído el 4 nov'],
+    ]);
+  });
+});

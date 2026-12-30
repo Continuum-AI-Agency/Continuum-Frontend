@@ -82,13 +82,16 @@ export default function OrganicTile({ ctx, tile }: HomeTileProps) {
   const draft = useHomeDraft();
   const load = useOrganicWeek(ctx.brandId, ctx.organicAccounts, ctx.brandTimeZone);
   const read = useOrganicWeekRead(ctx.brandId, ctx.organicAccounts.length > 0);
-  const topPost = read.data ? topPostLine(read.data) : null;
-  const view = organicTileView({
-    hasAccounts: ctx.organicAccounts.length > 0,
-    loading: load.loading,
-    failed: load.failed,
-    week: load.week,
-  });
+  const topPost = read.data ? topPostLine(read.data, ctx.reading.language) : null;
+  const view = organicTileView(
+    {
+      hasAccounts: ctx.organicAccounts.length > 0,
+      loading: load.loading,
+      failed: load.failed,
+      week: load.week,
+    },
+    ctx.reading.language,
+  );
   const week = view.state === 'ready' ? load.week : null;
 
   return (
@@ -104,6 +107,7 @@ export default function OrganicTile({ ctx, tile }: HomeTileProps) {
             brandId={ctx.brandId}
             organicAccounts={ctx.organicAccounts}
             brandTimeZone={ctx.brandTimeZone}
+            language={ctx.reading.language}
           />
         ) : undefined
       }

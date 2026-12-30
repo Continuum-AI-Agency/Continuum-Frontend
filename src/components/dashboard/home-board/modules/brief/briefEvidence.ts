@@ -1,7 +1,8 @@
 // What the numbered brief (R6) adds to H05: a sentence split at its citation markers, and where
-// each figure was read from. The words and the figures are the read's own.
+// each figure was read from. The words and the figures are the read's own; where each one came
+// from is said in the brand's language, like the rest of the old Home.
 
-import type { HomeBriefFigure } from '@continuum/contracts';
+import type { HomeBoardLanguage, HomeBriefFigure } from '@continuum/contracts';
 import { goalDayLabel } from '../goals/goalModel';
 import { portfolioDecisionsHref } from '../opps/oppsModel';
 import { optimizerHref } from './briefModel';
@@ -23,23 +24,45 @@ export function sentenceParts(text: string): SentencePart[] {
   return parts;
 }
 
-const SOURCE_WORDS: Record<string, string> = {
-  'optimizer.account_daily_reads': 'The Optimizer’s daily read',
-  'optimizer.portfolio_daily_briefs': 'The portfolio’s daily brief',
-  'brand_profiles.reporting_cache': 'The account’s results, as last read from the platform',
-  'brand_profiles.home_goal_targets': 'Your team’s goal target',
+const SOURCE_WORDS: Record<HomeBoardLanguage, Record<string, string>> = {
+  es: {
+    'optimizer.account_daily_reads': 'La lectura diaria del Optimizador',
+    'optimizer.portfolio_daily_briefs': 'El resumen diario de la cartera',
+    'brand_profiles.reporting_cache':
+      'Los resultados de la cuenta, según la última lectura de la plataforma',
+    'brand_profiles.home_goal_targets': 'El objetivo de tu equipo',
+  },
+  en: {
+    'optimizer.account_daily_reads': 'The Optimizer’s daily read',
+    'optimizer.portfolio_daily_briefs': 'The portfolio’s daily brief',
+    'brand_profiles.reporting_cache': 'The account’s results, as last read from the platform',
+    'brand_profiles.home_goal_targets': 'Your team’s goal target',
+  },
 };
 
-export function briefFigureSource(figure: Pick<HomeBriefFigure, 'source'>): string {
-  return SOURCE_WORDS[figure.source.kind] ?? figure.source.kind;
+const THROUGH: Record<HomeBoardLanguage, (day: string) => string> = {
+  es: (day) => `Hasta el ${day}`,
+  en: (day) => `Through ${day}`,
+};
+
+export function briefFigureSource(
+  figure: Pick<HomeBriefFigure, 'source'>,
+  language: HomeBoardLanguage,
+): string {
+  return SOURCE_WORDS[language][figure.source.kind] ?? figure.source.kind;
 }
 
 /** The days a figure covers: "Nov 1 – Nov 3", "Nov 4", "Through Nov 4"; null when none is stated. */
-export function briefFigureWindow(figure: Pick<HomeBriefFigure, 'source'>): string | null {
+export function briefFigureWindow(
+  figure: Pick<HomeBriefFigure, 'source'>,
+  language: HomeBoardLanguage,
+): string | null {
   const { since, until } = figure.source;
   if (!until) return null;
-  if (!since) return `Through ${goalDayLabel(until)}`;
-  return since === until ? goalDayLabel(until) : `${goalDayLabel(since)} – ${goalDayLabel(until)}`;
+  if (!since) return THROUGH[language](goalDayLabel(until, language));
+  return since === until
+    ? goalDayLabel(until, language)
+    : `${goalDayLabel(since, language)} – ${goalDayLabel(until, language)}`;
 }
 
 /** Where the figure can be seen in the product; null when the source has no page of its own. */

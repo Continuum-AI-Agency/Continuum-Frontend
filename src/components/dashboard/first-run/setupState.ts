@@ -147,3 +147,18 @@ export function hasAnyAccount(
   if (!summary) return false;
   return Object.values(summary).some((platform) => platform.accounts.length > 0);
 }
+
+// The step buttons the dashboard catalog has no key for, in Spanish: the old Inicio renders in the
+// brand's language, and these read English on a Spanish brand (2026-12-30).
+const SETUP_CTAS_ES: Readonly<Record<string, string>> = {
+  'Manage providers': 'Administrar proveedores',
+  'Connect Meta': 'Conectar Meta',
+  'Manage accounts': 'Administrar cuentas',
+  'Assign account': 'Asignar cuenta',
+  'Create a plan': 'Crear un plan',
+};
+
+/** A step button's words in the page's language, or null when the dashboard catalog has them. */
+export function setupCtaInLocale(cta: string, locale: string): string | null {
+  return locale.startsWith('es') ? (SETUP_CTAS_ES[cta] ?? null) : null;
+}

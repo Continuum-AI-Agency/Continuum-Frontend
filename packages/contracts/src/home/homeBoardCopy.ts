@@ -1,7 +1,7 @@
 // What the Home board writes in the account's language: the sentence that put a tile on the
 // board. It lives in contracts, beside readHomeBoard, because generated copy follows the account
-// while the Home's own chrome ships in English. Spanish is the default until an account-language
-// source exists (the same default the Optimizer board uses).
+// (brand_profiles.content_language, read by the caller). Spanish is the default when a caller
+// does not say, as the Backend's reads default.
 //
 // Every sentence cites a figure the signals hold. A tile whose figure only its own read knows
 // gets no sentence here (null), so the board never states a number it did not read.

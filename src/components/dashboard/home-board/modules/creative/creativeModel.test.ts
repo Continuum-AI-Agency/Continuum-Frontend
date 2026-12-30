@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  GOOGLE_ACCOUNT,
   MARCA_UNO_ACCOUNT,
   MARCA_UNO_REPORT,
-  GOOGLE_ACCOUNT,
   SECOND_USD_ACCOUNT,
 } from './__fixtures__/creativeReport';
 import {
@@ -66,19 +66,21 @@ describe('verdictCurrency — one currency or no cost figure', () => {
 
 describe('creativeTileState', () => {
   it('is loading only while the read is on its way', () => {
-    expect(creativeTileState(read({ isLoading: true, report: null }), [MARCA_UNO_ACCOUNT])).toEqual({
+    expect(
+      creativeTileState(read({ isLoading: true, report: null }), [MARCA_UNO_ACCOUNT], 'en'),
+    ).toEqual({
       state: 'loading',
     });
   });
 
   it('is an error when the read failed and nothing is stored', () => {
-    expect(creativeTileState(read({ isError: true, report: null }), [MARCA_UNO_ACCOUNT]).state).toBe(
-      'error',
-    );
+    expect(
+      creativeTileState(read({ isError: true, report: null }), [MARCA_UNO_ACCOUNT], 'en').state,
+    ).toBe('error');
   });
 
   it('is missing, naming why, when the brand has no Meta ad account', () => {
-    expect(creativeTileState(read(), [GOOGLE_ACCOUNT])).toEqual({
+    expect(creativeTileState(read(), [GOOGLE_ACCOUNT], 'en')).toEqual({
       state: 'missing',
       sentence: CREATIVE_MISSING.noMetaAccount,
     });
@@ -86,43 +88,55 @@ describe('creativeTileState', () => {
 
   it('is missing when no report row exists yet', () => {
     expect(
-      creativeTileState(read({ status: 'assembling', report: null }), [MARCA_UNO_ACCOUNT]),
+      creativeTileState(read({ status: 'assembling', report: null }), [MARCA_UNO_ACCOUNT], 'en'),
     ).toEqual({ state: 'missing', sentence: CREATIVE_MISSING.noReport });
   });
 
   it('is missing when the read found no labeled ad', () => {
-    expect(creativeTileState(read({ status: 'empty', report: null }), [MARCA_UNO_ACCOUNT])).toEqual({
+    expect(
+      creativeTileState(read({ status: 'empty', report: null }), [MARCA_UNO_ACCOUNT], 'en'),
+    ).toEqual({
       state: 'missing',
       sentence: CREATIVE_MISSING.noLabeledAds,
     });
     expect(
-      creativeTileState(read({ report: { ...MARCA_UNO_REPORT, verdicts: [] } }), [MARCA_UNO_ACCOUNT]),
+      creativeTileState(
+        read({ report: { ...MARCA_UNO_REPORT, verdicts: [] } }),
+        [MARCA_UNO_ACCOUNT],
+        'en',
+      ),
     ).toEqual({ state: 'missing', sentence: CREATIVE_MISSING.noLabeledAds });
   });
 
   it('is missing when the last assembly failed before storing a report', () => {
-    expect(creativeTileState(read({ status: 'error', report: null }), [MARCA_UNO_ACCOUNT])).toEqual({
+    expect(
+      creativeTileState(read({ status: 'error', report: null }), [MARCA_UNO_ACCOUNT], 'en'),
+    ).toEqual({
       state: 'missing',
       sentence: CREATIVE_MISSING.assemblyFailed,
     });
   });
 
   it('is missing when a stored report does not parse', () => {
-    expect(creativeTileState(read({ status: 'ready', report: null }), [MARCA_UNO_ACCOUNT])).toEqual({
+    expect(
+      creativeTileState(read({ status: 'ready', report: null }), [MARCA_UNO_ACCOUNT], 'en'),
+    ).toEqual({
       state: 'missing',
       sentence: CREATIVE_MISSING.unreadable,
     });
   });
 
   it('still shows a stored report when its latest refresh failed, and says so', () => {
-    const spotlight = readyOf(creativeTileState(read({ status: 'error' }), [MARCA_UNO_ACCOUNT]));
+    const spotlight = readyOf(
+      creativeTileState(read({ status: 'error' }), [MARCA_UNO_ACCOUNT], 'en'),
+    );
     expect(spotlight.refreshFailed).toBe(true);
     expect(spotlight.total).toBe(6);
   });
 });
 
 describe('the spotlight', () => {
-  const spotlight = readyOf(creativeTileState(read(), [MARCA_UNO_ACCOUNT, GOOGLE_ACCOUNT]));
+  const spotlight = readyOf(creativeTileState(read(), [MARCA_UNO_ACCOUNT, GOOGLE_ACCOUNT], 'en'));
 
   it('headlines the number of ads the report judged — jsonb_array_length(report->verdicts)', () => {
     expect(spotlight.total).toBe(MARCA_UNO_REPORT.verdicts.length);
@@ -147,7 +161,7 @@ describe('the spotlight', () => {
   });
 
   it('draws no money figure when the Meta accounts hold two currencies, only the ratio', () => {
-    const mixed = readyOf(creativeTileState(read(), [MARCA_UNO_ACCOUNT, SECOND_USD_ACCOUNT]));
+    const mixed = readyOf(creativeTileState(read(), [MARCA_UNO_ACCOUNT, SECOND_USD_ACCOUNT], 'en'));
     expect(mixed.currency).toBeNull();
     for (const card of mixed.cards) expect(card.cost).toBeNull();
     expect(mixed.cards[0].vsCohort).toBe('0.80× cohort median');
@@ -181,11 +195,30 @@ describe('the spotlight', () => {
   });
 
   it('writes a standing line with only the standings present', () => {
-    expect(standingLine(spotlight.counts)).toBe(
+    expect(standingLine(spotlight.counts, 'en')).toBe(
       '2 winning · 1 underperforming · 2 need a new angle · 1 too early',
     );
-    expect(standingLine({ winning: 0, losing: 0, iterate: 1, early: 0 })).toBe(
+    expect(standingLine({ winning: 0, losing: 0, iterate: 1, early: 0 }, 'en')).toBe(
       '1 needs a new angle',
+    );
+  });
+});
+
+// 2026-12-30: a Spanish brand's creative tile spoke English.
+describe('the creative tile in the brand language', () => {
+  it('says why there is nothing to judge, and counts the standings, in Spanish', () => {
+    expect(creativeTileState(read(), [GOOGLE_ACCOUNT], 'es')).toEqual({
+      state: 'missing',
+      sentence:
+        'Los veredictos creativos leen anuncios de Meta, y esta marca no tiene una cuenta publicitaria de Meta conectada.',
+    });
+    expect(standingLine({ winning: 2, losing: 1, iterate: 3, early: 0 }, 'es')).toBe(
+      '2 ganadores · 1 con bajo rendimiento · 3 necesitan un nuevo enfoque',
+    );
+    const spotlight = readyOf(creativeTileState(read(), [MARCA_UNO_ACCOUNT], 'es'));
+    expect(spotlight.cards.every((card) => !card.vsCohort?.includes('cohort'))).toBe(true);
+    expect(spotlight.cards.find((card) => card.vsCohort)?.vsCohort).toMatch(
+      /^\d+\.\d{2}× la mediana del grupo$/,
     );
   });
 });

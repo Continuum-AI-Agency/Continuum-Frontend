@@ -156,3 +156,11 @@ describe('briefView', () => {
     if (view.state === 'ready') expect(view.failed).toBe(1);
   });
 });
+
+// 2026-12-30: a Spanish brand's brief was dated in English.
+describe('the brief dates in the brand language', () => {
+  it('dates a read and its age in Spanish for a Spanish brand', () => {
+    expect(readOnLabel({ day: '2026-10-30' }, BRIEF_TODAY, 'es')).toBe('Leído el 30 oct');
+    expect(staleLabel({ stale: true, daysOld: 4 }, 'es')).toBe('4 días de antigüedad');
+  });
+});

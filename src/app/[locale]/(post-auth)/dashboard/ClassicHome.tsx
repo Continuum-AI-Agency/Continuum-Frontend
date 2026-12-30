@@ -15,10 +15,12 @@ import { fetchBrandBook } from '@/lib/brands/brandBook';
 import { hasReadableAccount } from '@/lib/home/brandSignals';
 import { fetchBrandIntegrationSummary } from '@/lib/integrations/brandProfile';
 import { fetchUserIntegrationSummary } from '@/lib/integrations/userIntegrations';
+import { BrandLanguageMessages } from './BrandLanguageMessages';
 
 // The Home board as it was before Live, for a brand the Backend does not serve Live to yet (the
 // beta allowlist answers `live_not_enabled`, or this Backend has no Live routes). Same URL, same
-// components: the Backend's answer decides, not a flag.
+// components: the Backend's answer decides, not a flag. Every text on it reads in the brand's
+// language (BrandLanguageMessages; the reading itself is written in it, brandReading.server.ts).
 
 function resolveDashboardView(value: string | string[] | undefined) {
   return value === 'paid' || value === 'all' || value === 'organic' ? value : 'overview';
@@ -86,11 +88,13 @@ export async function ClassicHome({
     );
 
   return (
-    <HomeBaseDashboard
-      activeView={activeView}
-      activeViewSlot={activeViewSlot}
-      setup={setup}
-      brandBookRefreshedAt={brandBook?.refreshed_at ?? null}
-    />
+    <BrandLanguageMessages brandId={brandId}>
+      <HomeBaseDashboard
+        activeView={activeView}
+        activeViewSlot={activeViewSlot}
+        setup={setup}
+        brandBookRefreshedAt={brandBook?.refreshed_at ?? null}
+      />
+    </BrandLanguageMessages>
   );
 }

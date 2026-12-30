@@ -7,9 +7,12 @@
 // The route may not be deployed yet. A 404, an envelope saying `not_deployed`, or a Backend that
 // could not be reached means targets are not here yet: nothing is wrong with the tile, its figure
 // is real, and asking again would not help. So none of them is an error, or retried, or logged.
+//
+// A refused write is said in the brand's language around the Backend's own words.
 
 import {
   HOME_READ_PATHS,
+  type HomeBoardLanguage,
   type HomeGoalTarget,
   type HomeGoalTargetsRead,
   type HomeGoalTargetUpsertRequest,
@@ -45,15 +48,30 @@ function loadOfFailure(error: unknown): GoalTargetsLoad {
   return { status: homeReadNotHereYet(error) ? 'unavailable' : 'unreadable' };
 }
 
+const WRITE_WORDS = {
+  es: {
+    notSaved: (why: string) => `No se guardó. ${why}`,
+    notRemoved: (why: string) => `No se quitó. ${why}`,
+    unreadable: 'El servidor respondió en un formato que esta página no puede leer.',
+    noAnswer: 'El servidor no respondió.',
+  },
+  en: {
+    notSaved: (why: string) => `Not saved. ${why}`,
+    notRemoved: (why: string) => `Not removed. ${why}`,
+    unreadable: 'The Backend answered in a shape this page cannot read.',
+    noAnswer: 'The Backend did not answer.',
+  },
+} as const;
+
 /** The Backend's own words for a refused write: a refused field's message when it names one. */
-function wordsOf(error: unknown): string {
+function wordsOf(error: unknown, language: HomeBoardLanguage): string {
   if (error instanceof ApiError) {
     const { details } = error.payload ?? {};
     const [first] = Array.isArray(details) ? (details as { message?: unknown }[]) : [];
     return typeof first?.message === 'string' ? first.message : error.message;
   }
-  if (error instanceof ZodError) return 'The Backend answered in a shape this page cannot read.';
-  return error instanceof Error ? error.message : 'The Backend did not answer.';
+  if (error instanceof ZodError) return WRITE_WORDS[language].unreadable;
+  return error instanceof Error ? error.message : WRITE_WORDS[language].noAnswer;
 }
 
 const sameTarget =
@@ -61,7 +79,11 @@ const sameTarget =
   (target: HomeGoalTarget): boolean =>
     target.scope === key.scope && target.objectiveId === key.objectiveId;
 
-export function useGoalTargets(brandId: string, enabled: boolean): GoalTargetsApi {
+export function useGoalTargets(
+  brandId: string,
+  enabled: boolean,
+  language: HomeBoardLanguage,
+): GoalTargetsApi {
   const [load, setLoad] = useState<GoalTargetsLoad>({ status: enabled ? 'loading' : 'idle' });
 
   useEffect(() => {
@@ -86,27 +108,33 @@ export function useGoalTargets(brandId: string, enabled: boolean): GoalTargetsAp
     };
   }, [brandId, enabled]);
 
-  const save = useCallback(async (target: HomeGoalTargetUpsertRequest) => {
-    try {
-      const { target: stored } = await request<HomeGoalTargetUpsertResponse>({
-        path: HOME_READ_PATHS.goalTargets,
-        method: 'PUT',
-        body: target,
-        schema: homeGoalTargetUpsertResponseSchema,
-      });
-      setLoad((current) =>
-        current.status === 'ready'
-          ? {
-              status: 'ready',
-              targets: [...current.targets.filter((item) => !sameTarget(stored)(item)), stored],
-            }
-          : current,
-      );
-      return { ok: true as const };
-    } catch (error) {
-      return { ok: false as const, message: `Not saved. ${wordsOf(error)}` };
-    }
-  }, []);
+  const save = useCallback(
+    async (target: HomeGoalTargetUpsertRequest) => {
+      try {
+        const { target: stored } = await request<HomeGoalTargetUpsertResponse>({
+          path: HOME_READ_PATHS.goalTargets,
+          method: 'PUT',
+          body: target,
+          schema: homeGoalTargetUpsertResponseSchema,
+        });
+        setLoad((current) =>
+          current.status === 'ready'
+            ? {
+                status: 'ready',
+                targets: [...current.targets.filter((item) => !sameTarget(stored)(item)), stored],
+              }
+            : current,
+        );
+        return { ok: true as const };
+      } catch (error) {
+        return {
+          ok: false as const,
+          message: WRITE_WORDS[language].notSaved(wordsOf(error, language)),
+        };
+      }
+    },
+    [language],
+  );
 
   const remove = useCallback(
     async (key: { scope: string; objectiveId: string }) => {
@@ -127,10 +155,13 @@ export function useGoalTargets(brandId: string, enabled: boolean): GoalTargetsAp
         );
         return { ok: true as const };
       } catch (error) {
-        return { ok: false as const, message: `Not removed. ${wordsOf(error)}` };
+        return {
+          ok: false as const,
+          message: WRITE_WORDS[language].notRemoved(wordsOf(error, language)),
+        };
       }
     },
-    [brandId],
+    [brandId, language],
   );
 
   return { load, save, remove };

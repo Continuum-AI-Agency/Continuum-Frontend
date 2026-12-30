@@ -83,3 +83,28 @@ describe('askSuggestions', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 });
+
+// 2026-12-30: a Spanish brand's Home suggested English questions around Spanish titles.
+describe('askSuggestions in the brand language', () => {
+  const spanish = (mode: HomeMode) => {
+    const { reading, board } = readingFor(mode, 'es');
+    return askSuggestions(reading, board).map((suggestion) => suggestion.question);
+  };
+
+  it('asks a Spanish brand in Spanish, quoting the Spanish titles', () => {
+    expect(spanish('fix')).toEqual([
+      '¿Cómo arreglo esto: Leads // Google Ads only perdió las campañas que administra?',
+      '¿Cómo arreglo esto: Conversaciones Whatsapp no lee datos nuevos desde hace 4 días?',
+      '¿Qué más frena los resultados esta semana?',
+      '¿Qué resultado traen más mis anuncios este mes?',
+    ]);
+    expect(spanish('setup')).toContain('¿La meta correcta para este negocio es ingresos?');
+  });
+
+  it('leaves no English question for a Spanish brand in any mode', () => {
+    const english = /\b(what|which|how|should|this|week|month|the)\b/i;
+    for (const mode of ['setup', 'fix', 'operate', 'approve', 'recommend'] as const) {
+      for (const question of spanish(mode)) expect(question).not.toMatch(english);
+    }
+  });
+});
