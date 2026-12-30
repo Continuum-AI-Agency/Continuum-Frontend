@@ -160,6 +160,8 @@ describe('Live realtime reconnect', () => {
     page.reads.shift()?.(snapshot(module(A, 1)));
     await tick();
     const server = backend();
+    // The Backend holds the module the page shows (still reading): the first join asks it again.
+    server.put(module(A, 1));
     const tail = createLiveRealtimeTail(page.queryClient, BRAND, undefined, server.options);
     tail.onSubscribed();
 
@@ -204,6 +206,71 @@ describe('Live realtime reconnect', () => {
     await served();
 
     expect(page.held()?.modules.find((held) => held.id === B)?.seq).toBe(5);
+    tail.dispose();
+    page.unsubscribe();
+  });
+});
+
+// A module the page's read showed «Leyendo…» whose read landed before the realtime join: its row
+// went out while nobody listened, and the module read «Leyendo…» until a reload (cq W53 C4).
+describe('Live realtime first join', () => {
+  const ready = (id: string, seq: number): LiveModule => ({
+    ...module(id, seq),
+    envelope: { status: 'ready', source: { surface: 'http' }, data: {} },
+  });
+
+  test('asks the serve step once for each module still reading, and refetches nothing', async () => {
+    const page = watchedNowCanvas();
+    await tick();
+    page.reads.shift()?.(snapshot(module(A, 1), ready(B, 1)));
+    await tick();
+    const server = backend();
+    // The read landed while the page was not yet listening.
+    server.put(ready(A, 2));
+    const tail = createLiveRealtimeTail(page.queryClient, BRAND, undefined, server.options);
+
+    tail.onSubscribed();
+    await served();
+    expect(server.asked).toEqual([{ canvasId: CANVAS, ids: [A] }]);
+    expect(page.reads).toHaveLength(0);
+    expect(page.held()?.modules.find((held) => held.id === A)?.envelope.status).toBe('ready');
+
+    // A later join with no drop asks nothing again.
+    tail.onSubscribed();
+    await served();
+    expect(server.asked).toHaveLength(1);
+    tail.dispose();
+    page.unsubscribe();
+  });
+
+  test('waits for the page’s own read when it is still out, then asks for what it shows reading', async () => {
+    const page = watchedNowCanvas();
+    await tick();
+    const server = backend();
+    server.put(ready(A, 2));
+    const tail = createLiveRealtimeTail(page.queryClient, BRAND, undefined, server.options);
+
+    tail.onSubscribed();
+    await served();
+    expect(server.asked).toEqual([]);
+    page.reads.shift()?.(snapshot(module(A, 1)));
+    await served();
+    expect(server.asked).toEqual([{ canvasId: CANVAS, ids: [A] }]);
+    expect(page.held()?.modules[0]?.envelope.status).toBe('ready');
+    tail.dispose();
+    page.unsubscribe();
+  });
+
+  test('a page with nothing reading asks nothing', async () => {
+    const page = watchedNowCanvas();
+    await tick();
+    page.reads.shift()?.(snapshot(ready(A, 1), ready(B, 1)));
+    await tick();
+    const server = backend();
+    const tail = createLiveRealtimeTail(page.queryClient, BRAND, undefined, server.options);
+    tail.onSubscribed();
+    await served();
+    expect(server.asked).toEqual([]);
     tail.dispose();
     page.unsubscribe();
   });
