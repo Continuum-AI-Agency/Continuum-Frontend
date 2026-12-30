@@ -10,6 +10,7 @@ import {
   type KpiStripData,
   type LiveAction,
   type LiveFigure,
+  type LiveLeftOut,
   type LiveLocale,
   type LiveModule,
   type LiveNowPauseSummary,
@@ -445,6 +446,17 @@ function signedGain(figure: LiveFigure, value: string): string {
 }
 
 /**
+ * Each figure's own note, without what the strip says it leaves out: Ahora says that once, by the
+ * title («sin TikTok»), not under every figure.
+ */
+function ownNote(note: string | undefined, leftOut: LiveLeftOut | undefined): string | undefined {
+  if (!note || !leftOut) return note;
+  if (note === leftOut.note) return undefined;
+  const suffix = ` · ${leftOut.note}`;
+  return note.endsWith(suffix) ? note.slice(0, -suffix.length) : note;
+}
+
+/**
  * «Semana orgánica» as the approved S1 reads it: up to four of the week's figures (reach,
  * interactions, what went out of what was planned, new followers signed «+212»). A comparison they
  * all share is said once, on the first. A figure last read before yesterday says that day rather
@@ -472,7 +484,8 @@ export function organicWeekOf(
       said = true;
     }
     const old = readBefore(figure.asOf, yesterday);
-    const note = figure.note ?? (old ? copy.readOn(formatLiveDate(old, locale)) : null);
+    const note =
+      ownNote(figure.note, data.leftOut) ?? (old ? copy.readOn(formatLiveDate(old, locale)) : null);
     if (typeof figure.value !== 'number' || !Number.isFinite(figure.value))
       return { figure, value: copy.organicWeek.unmeasured, measured: false, note };
     const value = signedGain(figure, formatFigureValue(figure, locale, { compact: true }));
@@ -484,6 +497,15 @@ export function organicWeekOf(
     };
   });
 }
+
+/**
+ * The week on Ahora: its figures, and what they leave out when a platform's connection broke
+ * («sin TikTok», and a line per platform with its reconnect).
+ */
+export type OrganicWeekRead = {
+  figures: OrganicFigure[];
+  leftOut: LiveLeftOut | null;
+};
 
 /** One of the newest ads: who launched it, its headline, its stored picture when it has one. */
 export type CompetitionAd = {
@@ -642,9 +664,11 @@ export function organicWeekOfModule(
   module: LiveModule,
   today: string | null,
   locale: LiveLocale,
-): OrganicFigure[] | null {
+): OrganicWeekRead | null {
   const data = dataOf(module, 'kpi_strip') as KpiStripData | null;
-  return data ? organicWeekOf(data, today, locale) : null;
+  return data
+    ? { figures: organicWeekOf(data, today, locale), leftOut: data.leftOut ?? null }
+    : null;
 }
 
 export function competitionOfModule(
