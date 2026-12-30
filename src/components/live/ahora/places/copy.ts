@@ -85,6 +85,10 @@ const ES = {
     open: 'Abrir',
   },
   competition: { today: 'hoy', yesterday: 'ayer' },
+  organicWeek: {
+    of: (total: number) => `de ${total.toLocaleString('en-US')}`,
+    readOn: (day: string) => `lectura del ${day}`,
+  },
   planner: {
     open: 'Abrir el planner',
     today: 'hoy',
@@ -107,7 +111,7 @@ const ES = {
   },
   questions: {
     title: 'Tus preguntas',
-    count: (n: number) => (n === 1 ? '1 pregunta' : `${n} preguntas`),
+    count: (n: number) => (n === 1 ? '1 conversación' : `${n} conversaciones`),
     note: 'solo tú las ves · cada una abre su tablero',
     readOnly: 'solo lectura',
     seeAll: (n: number) => `Ver las ${n}`,
@@ -202,6 +206,10 @@ const EN: typeof ES = {
     open: 'Open',
   },
   competition: { today: 'today', yesterday: 'yesterday' },
+  organicWeek: {
+    of: (total: number) => `of ${total.toLocaleString('en-US')}`,
+    readOn: (day: string) => `read ${day}`,
+  },
   planner: {
     open: 'Open the planner',
     today: 'today',
@@ -221,7 +229,7 @@ const EN: typeof ES = {
   },
   questions: {
     title: 'Your questions',
-    count: (n: number) => (n === 1 ? '1 question' : `${n} questions`),
+    count: (n: number) => (n === 1 ? '1 conversation' : `${n} conversations`),
     note: 'only you see them · each opens its board',
     readOnly: 'read only',
     seeAll: (n: number) => `See all ${n}`,

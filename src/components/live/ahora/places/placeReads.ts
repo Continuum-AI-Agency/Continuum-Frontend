@@ -6,6 +6,8 @@ import {
   type AlertData,
   type CalendarData,
   type FeedData,
+  formatLiveCompact,
+  formatLiveDate,
   type KpiStripData,
   type LiveAction,
   type LiveFigure,
@@ -99,7 +101,7 @@ export function bestOf(data: MediaGridData, locale: LiveLocale, shown = 3): Best
     window: window ? `${window[1]} ${locale === 'es' ? 'días' : 'days'}` : null,
     tiles: items.map((item) => {
       const figure = measured(item.figures?.[0]);
-      const value = figure ? formatFigureValue(figure, locale, { compact: true }) : null;
+      const value = figure ? ahoraFigureValue(figure, locale, 1_000) : null;
       // The item's own mark («Nuevo 1.º») follows its figure on the corner.
       const mark = item.badge ? lowerFirst(item.badge.label) : null;
       return {
@@ -329,18 +331,62 @@ export function plannerWeekOf(
  * The organic week as Ahora's S1 draws it: up to four figures in a row; a comparison they all
  * share is said once, on the first.
  */
-export function organicWeekOf(data: KpiStripData, shown = 4): { figure: LiveFigure }[] {
+/**
+ * A figure's value as Ahora writes it, as the approved screens do: a count in «mil» from 10,000
+ * (48.2 mil), or from 1,000 on a tile's corner badge (8.9 mil); the shared rule compacts counts
+ * only from 100,000. Everything else as every board writes it.
+ */
+export function ahoraFigureValue(
+  figure: Pick<LiveFigure, 'value' | 'unit' | 'currency'>,
+  locale: LiveLocale,
+  compactFrom = 10_000,
+): string {
+  if (figure.unit === 'count' && figure.value !== null && Math.abs(figure.value) >= compactFrom)
+    return formatLiveCompact(figure.value, locale);
+  return formatFigureValue(figure, locale, { compact: true });
+}
+
+export type OrganicFigure = {
+  figure: LiveFigure;
+  /** «48.2 mil», «9 de 15». */
+  value: string;
+  /** What is under it when it has no change: its own note, or the day an old read was taken. */
+  note: string | null;
+};
+
+/**
+ * «Semana orgánica» as the approved S1 reads it: the week's first three figures (reach,
+ * interactions, what went out of what was planned). A comparison they all share is said once, on
+ * the first. A figure last read before yesterday says that day rather than pass for today's.
+ */
+export function organicWeekOf(
+  data: KpiStripData,
+  today: string | null,
+  locale: LiveLocale,
+  shown = 3,
+): OrganicFigure[] {
+  const copy = ahoraPlaceCopy(locale).organicWeek;
   const figures = data.figures.slice(0, shown);
   const versus = new Set(figures.flatMap((figure) => figure.delta?.versus ?? []));
+  const yesterday = today ? dayBefore(today) : null;
   let said = false;
-  return figures.map((figure) => {
-    if (versus.size !== 1 || !figure.delta?.versus) return { figure };
-    if (!said) {
+  return figures.map((original) => {
+    let figure = original;
+    if (versus.size === 1 && original.delta?.versus) {
+      if (said) {
+        const { versus: _versus, ...delta } = original.delta;
+        figure = { ...original, delta };
+      }
       said = true;
-      return { figure };
     }
-    const { versus: _versus, ...delta } = figure.delta;
-    return { figure: { ...figure, delta } };
+    const value = ahoraFigureValue(figure, locale);
+    const readOn = figure.asOf?.slice(0, 10) ?? null;
+    const old = readOn && yesterday && readOn < yesterday ? readOn : null;
+    return {
+      figure,
+      value: figure.outOf === undefined ? value : `${value} ${copy.of(figure.outOf)}`,
+      note: figure.note ?? (old ? copy.readOn(formatLiveDate(old, locale)) : null),
+    };
   });
 }
 
@@ -434,9 +480,13 @@ export function plannerWeekOfModule(
   return data ? plannerWeekOf(data, today, locale) : null;
 }
 
-export function organicWeekOfModule(module: LiveModule): { figure: LiveFigure }[] | null {
+export function organicWeekOfModule(
+  module: LiveModule,
+  today: string | null,
+  locale: LiveLocale,
+): OrganicFigure[] | null {
   const data = dataOf(module, 'kpi_strip') as KpiStripData | null;
-  return data ? organicWeekOf(data) : null;
+  return data ? organicWeekOf(data, today, locale) : null;
 }
 
 export function competitionOfModule(

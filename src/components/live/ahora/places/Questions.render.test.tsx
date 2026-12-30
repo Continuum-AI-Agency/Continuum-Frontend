@@ -67,7 +67,9 @@ describe('«Tus preguntas» on Ahora', () => {
   it('lists four of the twelve questions as S1 does, newest first', () => {
     draw();
     const list = screen.getByTestId('live-now-personal-layer');
-    expect(list.textContent).toContain('12 preguntas · solo tú las ves · cada una abre su tablero');
+    expect(list.textContent).toContain(
+      '12 conversaciones · solo tú las ves · cada una abre su tablero',
+    );
     expect(rowsText()).toEqual([
       'ClaudeUn anuncio cansado encarece toda la campaña¿Por qué subió el costo por clase de prueba esta semana?Espera tu aprobaciónhace 3 min',
       'JainaRemarketing – Carrusel, por mucho¿Qué campaña trae más clases de prueba?Sin cambioshace 20 min',

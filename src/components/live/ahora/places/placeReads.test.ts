@@ -92,11 +92,11 @@ describe('bestOf', () => {
         { badge: '96', video: true },
       ],
     });
-    // The shared figure rule shortens counts from 100 mil up, so reach reads whole here.
+    // A corner badge shortens counts from 1,000 up, as the approved S1 does («12.4 mil»).
     expect(bestOf(grid('organic-top-posts'), 'es')?.tiles.map((tile) => tile.badge)).toEqual([
-      '12,400',
-      '8,900',
-      '6,100',
+      '12.4\u00a0mil',
+      '8.9\u00a0mil',
+      '6.1\u00a0mil',
     ]);
   });
 
@@ -274,45 +274,50 @@ describe('plannerWeekOf', () => {
 
 describe('organicWeekOf', () => {
   const strip = () => kpiStripDataSchema.parse(moduleOf('morning', 'home-organic-week'));
+  const shown = (read: ReturnType<typeof organicWeekOf>) =>
+    read.map(({ figure, value, note }) => [figure.label, value, note]);
 
-  it('keeps four figures and says the shared comparison once, on the first', () => {
-    const read = organicWeekOf(strip());
-    expect(read.map((figure) => figure.figure.label)).toEqual([
-      'Alcance',
-      'Interacciones',
-      'Publicadas',
-      'Seguidores nuevos',
+  it('the Backend week as approved S1 reads it: reach in «mil», published out of planned', () => {
+    expect(shown(organicWeekOf(strip(), '2026-12-30', 'es'))).toEqual([
+      ['Alcance', '48.2\u00a0mil', null],
+      ['Interacciones', '3,140', null],
+      ['Publicadas', '9 de 15', '6 no salieron'],
     ]);
-    expect(read.map((figure) => figure.figure.delta?.versus ?? null)).toEqual([
-      'vs semana anterior',
-      null,
-      null,
-      null,
-    ]);
-    expect(read[2]?.figure.note).toBe('de 15 planeadas');
+    expect(organicWeekOf(strip(), '2026-12-30', 'en')[2]?.value).toBe('9 of 15');
   });
 
-  it('keeps each comparison when they differ, and no more than four figures', () => {
+  it('a figure last read before yesterday says its day, never passing for today', () => {
     const data = strip();
-    const [first, second] = data.figures;
-    if (!first?.delta || !second?.delta) throw new Error('no deltas');
+    const [reach, ...rest] = data.figures;
+    if (!reach) throw new Error('no reach');
+    const old = { ...data, figures: [{ ...reach, asOf: '2026-12-27' }, ...rest] };
+    expect(organicWeekOf(old, '2026-12-30', 'es')[0]?.note).toBe('lectura del 27 dic');
+    expect(organicWeekOf(old, '2026-12-28', 'es')[0]?.note).toBeNull();
+  });
+
+  it('says a shared comparison once, on the first, and keeps each one when they differ', () => {
+    const data = strip();
+    const delta = { value: 9, kind: 'percent', direction: 'up', good: true } as const;
+    const [a, b, c] = data.figures;
+    if (!a || !b || !c) throw new Error('no figures');
+    const same = {
+      ...data,
+      figures: [a, b, c].map((f) => ({ ...f, delta: { ...delta, versus: 'vs semana anterior' } })),
+    };
+    expect(
+      organicWeekOf(same, '2026-12-30', 'es').map((f) => f.figure.delta?.versus ?? null),
+    ).toEqual(['vs semana anterior', null, null]);
     const mixed = {
       ...data,
       figures: [
-        first,
-        { ...second, delta: { ...second.delta, versus: 'vs mes anterior' } },
-        ...data.figures.slice(2),
-        { ...first, label: 'Quinta' },
+        { ...a, delta: { ...delta, versus: 'vs semana anterior' } },
+        { ...b, delta: { ...delta, versus: 'vs mes anterior' } },
+        c,
       ],
     };
-    const read = organicWeekOf(mixed);
-    expect(read).toHaveLength(4);
-    expect(read.map((figure) => figure.figure.delta?.versus ?? null)).toEqual([
-      'vs semana anterior',
-      'vs mes anterior',
-      null,
-      'vs semana anterior',
-    ]);
+    expect(
+      organicWeekOf(mixed, '2026-12-30', 'es').map((f) => f.figure.delta?.versus ?? null),
+    ).toEqual(['vs semana anterior', 'vs mes anterior', null]);
   });
 });
 

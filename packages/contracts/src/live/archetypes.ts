@@ -95,6 +95,8 @@ export const liveFigureSchema = z.object({
   asOf: z.string().optional(),
   /** Why the value is null, or what it is measured against, in one short sentence. */
   note: z.string().optional(),
+  /** What a count is out of (9 published of 15 planned): drawn «9 de 15» where a renderer can. */
+  outOf: z.number().int().nonnegative().optional(),
 });
 export type LiveFigure = z.infer<typeof liveFigureSchema>;
 

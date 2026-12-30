@@ -197,7 +197,7 @@ describe('«Lo que mejor funcionó» on Ahora', () => {
       within(posts)
         .getAllByText(/^\d/)
         .map((badge) => badge.textContent),
-    ).toEqual(['12,400', '8,900', '6,100']);
+    ).toEqual(['12.4\u00a0mil', '8.9\u00a0mil', '6.1\u00a0mil']);
   });
 });
 
@@ -249,16 +249,11 @@ describe('«Esta semana en el planner» on Ahora', () => {
 });
 
 describe('«Semana orgánica» on Ahora', () => {
-  it('draws four figures in a row, the shared comparison said once', () => {
+  it('draws the week as approved S1: reach in «mil», what went out of what was planned', () => {
     place('organicWeek', ['home-organic-week']);
     expect(
       screen.getAllByTestId('live-ahora-organic-figure').map((figure) => figure.textContent),
-    ).toEqual([
-      'Alcance48,200+9%vs semana anterior',
-      'Interacciones3,140+4%',
-      'Publicadas9de 15 planeadas',
-      'Seguidores nuevos212−3%',
-    ]);
+    ).toEqual(['Alcance48.2\u00a0mil', 'Interacciones3,140', 'Publicadas9 de 156 no salieron']);
   });
 });
 

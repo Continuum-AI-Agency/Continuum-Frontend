@@ -111,9 +111,9 @@ export function ahoraPlaceOf({
     }
     case 'organicWeek': {
       const module = members.find((member) => member.type === 'home-organic-week');
-      const figures = module ? organicWeekOfModule(module) : null;
+      const figures = module ? organicWeekOfModule(module, day?.today ?? null, locale) : null;
       return figures && figures.length > 0 ? (
-        <AhoraOrganicWeek figures={figures} locale={locale} title={title} tools={tools} />
+        <AhoraOrganicWeek figures={figures} title={title} tools={tools} />
       ) : null;
     }
     case 'competition': {

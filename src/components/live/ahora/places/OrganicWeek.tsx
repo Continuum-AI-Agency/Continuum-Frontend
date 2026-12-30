@@ -1,18 +1,15 @@
 'use client';
 
-// «Semana orgánica» on Ahora, as the approved S1/S2 draw it: up to four figures in a row with
-// hairlines between them, each with its label, its value (Geist, tabular) and, under it, its change
-// (a comparison they all share is said once, on the first) or what it is measured against.
+// «Semana orgánica» on Ahora, as the approved S1/S2 draw it: the week's figures in a row with
+// hairlines between them, each with its label, its value («48.2 mil», «9 de 15») and, under it,
+// its change (a shared comparison said once), its note («6 no salieron») or the day it was read.
 
-import type { LiveFigure, LiveLocale } from '@continuum/contracts';
 import type { ReactNode } from 'react';
-import { formatFigureValue } from '../../archetypes/format';
 import { DeltaChip } from '../../archetypes/primitives';
 import { PlaceHead } from './kit';
-import { splitCode } from './Pacing';
+import type { OrganicFigure } from './placeReads';
 
-function Figure({ figure, locale }: { figure: LiveFigure; locale: LiveLocale }) {
-  const [amount, code] = splitCode(formatFigureValue(figure, locale));
+function Figure({ figure, value, note }: OrganicFigure) {
   return (
     <li
       className="min-w-0 flex-1 border-[var(--live-line)] border-l px-4 first:border-l-0 first:pl-0"
@@ -22,19 +19,12 @@ function Figure({ figure, locale }: { figure: LiveFigure; locale: LiveLocale }) 
         {figure.label}
       </span>
       <span className="mt-0.5 block whitespace-nowrap font-bold text-[21px] text-[var(--live-ink)] tabular-nums leading-[1.2] tracking-[-0.02em]">
-        {amount}
-        {code ? (
-          <small className="ml-1 font-semibold text-[12px] text-[var(--live-ink-muted)] tracking-normal">
-            {code}
-          </small>
-        ) : null}
+        {value}
       </span>
       {figure.delta ? (
         <DeltaChip className="flex-wrap text-[11.5px]" delta={figure.delta} figure={figure} />
-      ) : figure.note ? (
-        <span className="block truncate text-[11.5px] text-[var(--live-ink-muted)]">
-          {figure.note}
-        </span>
+      ) : note ? (
+        <span className="block truncate text-[11.5px] text-[var(--live-ink-muted)]">{note}</span>
       ) : null}
     </li>
   );
@@ -43,20 +33,18 @@ function Figure({ figure, locale }: { figure: LiveFigure; locale: LiveLocale }) 
 export function AhoraOrganicWeek({
   title,
   figures,
-  locale,
   tools,
 }: {
   title: string;
-  figures: readonly { figure: LiveFigure }[];
-  locale: LiveLocale;
+  figures: readonly OrganicFigure[];
   tools?: ReactNode;
 }) {
   return (
     <div className="group/place relative min-w-0" data-testid="live-ahora-organic-week">
       <PlaceHead title={title} tools={tools} />
       <ul className="mt-2.5 flex min-w-0 max-sm:flex-wrap max-sm:gap-y-3">
-        {figures.map(({ figure }, index) => (
-          <Figure figure={figure} key={`${figure.label}-${index}`} locale={locale} />
+        {figures.map((figure) => (
+          <Figure key={figure.figure.label} {...figure} />
         ))}
       </ul>
     </div>
