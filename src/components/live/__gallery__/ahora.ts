@@ -978,23 +978,35 @@ function plannerWeek(scene: AhoraScene, locale: GalleryLocale): LiveModule {
 
 function organicWeek(locale: GalleryLocale): LiveModule {
   const s = (en: string, es: string) => (locale === 'es' ? es : en);
-  // The Backend's figures (homeTiles organicWeekToKpiStrip): reach and interactions from the
-  // posts' latest snapshots, what went out of what was planned, then the calendar's counts.
+  const versus = s('vs last week', 'vs semana anterior');
+  // Four figures with their changes, as the place draws a read that has them: reach and
+  // interactions against last week, what went out of what was planned (the Backend's «9 de 15 · 6
+  // no salieron», homeTiles organicWeekToKpiStrip) and new followers. Today's Backend read carries
+  // no week-over-week change and no followers (no stored follower history): Ahora shows what it has.
   const read = '2026-12-30';
   const until = '2027-01-03';
   const data = {
     window: '2026-12-28 – 2027-01-03',
     figures: [
-      count(s('Reach', 'Alcance'), 48_200, { asOf: read }),
-      count(s('Interactions', 'Interacciones'), 3140, { asOf: read }),
+      count(s('Reach', 'Alcance'), 48_200, {
+        asOf: read,
+        delta: { value: 9, kind: 'percent', direction: 'up', good: true, versus },
+      }),
+      count(s('Interactions', 'Interacciones'), 3140, {
+        asOf: read,
+        delta: { value: 4, kind: 'percent', direction: 'up', good: true, versus },
+      }),
       count(s('Published', 'Publicadas'), 9, {
         outOf: 15,
         note: s('6 did not go out', '6 no salieron'),
         asOf: until,
       }),
+      count(s('New followers', 'Seguidores nuevos'), 212, {
+        asOf: read,
+        delta: { value: -3, kind: 'percent', direction: 'down', good: false, versus },
+      }),
       count(s('Scheduled', 'Programadas'), 4, { asOf: until }),
       count(s('Drafts', 'Borradores'), 2, { asOf: until }),
-      count(s('With reach measured', 'Con alcance medido'), 8, { asOf: until }),
     ],
   };
   return moduleOf('home-organic-week', ready(data, '2026-12-30T12:00:00.000Z'), locale);

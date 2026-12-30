@@ -325,12 +325,16 @@ describe('organicWeekOf', () => {
   const shown = (read: ReturnType<typeof organicWeekOf>) =>
     read.map(({ figure, value, note }) => [figure.label, value, note]);
 
-  it('the Backend week as approved S1 reads it: reach, published out of planned', () => {
+  it('the week as approved S1 reads it: four figures, published out of planned', () => {
     expect(shown(organicWeekOf(strip(), '2026-12-30', 'es'))).toEqual([
       ['Alcance', '48,200', null],
       ['Interacciones', '3,140', null],
       ['Publicadas', '9 de 15', '6 no salieron'],
+      ['Seguidores nuevos', '212', null],
     ]);
+    expect(
+      organicWeekOf(strip(), '2026-12-30', 'es').map((f) => f.figure.delta?.value ?? null),
+    ).toEqual([9, 4, null, -3]);
     expect(organicWeekOf(strip(), '2026-12-30', 'en')[2]?.value).toBe('9 of 15');
   });
 

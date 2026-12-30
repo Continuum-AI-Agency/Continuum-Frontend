@@ -390,7 +390,8 @@ export function organicWeekOf(
   data: KpiStripData,
   today: string | null,
   locale: LiveLocale,
-  shown = 3,
+  // Up to four figures, as approved S1 draws the week.
+  shown = 4,
 ): OrganicFigure[] {
   const copy = ahoraPlaceCopy(locale);
   const figures = data.figures.slice(0, shown);
