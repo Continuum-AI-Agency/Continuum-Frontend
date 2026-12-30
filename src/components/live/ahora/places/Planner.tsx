@@ -8,7 +8,7 @@
 // Nothing here moves a post (owner, 28 Dec).
 
 import type { LiveLocale } from '@continuum/contracts';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { SquareArrowUpRight } from '@/components/icons';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
@@ -23,6 +23,9 @@ const SUB_TONE: Record<PlannerPostTone, string> = {
 };
 
 function Post({ post }: { post: PlannerPost }) {
+  // A stored picture can have expired: one that does not load gives way to the network's mark.
+  const [broken, setBroken] = useState(false);
+  const picture = broken ? null : post.thumbnailUrl;
   return (
     <Link
       className={cn(
@@ -38,13 +41,14 @@ function Post({ post }: { post: PlannerPost }) {
         aria-hidden="true"
         className="relative grid h-8 w-[26px] place-items-center overflow-hidden rounded-[5px] bg-[var(--live-line-soft)]"
       >
-        {post.thumbnailUrl ? (
+        {picture ? (
           <>
             {/* biome-ignore lint/performance/noImgElement: a planner picture from any host, 26px. */}
             <img
               alt=""
               className="absolute inset-0 size-full object-cover"
-              src={post.thumbnailUrl}
+              onError={() => setBroken(true)}
+              src={picture}
             />
             <PlaceMark
               className="absolute right-0.5 bottom-0.5 size-2 ring-[1.5px] ring-[white]"

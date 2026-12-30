@@ -200,6 +200,24 @@ describe('plannerWeekOf', () => {
       day.posts.map((post) => [post.title, post.sub, post.tone, post.mark]),
     ]);
 
+  it('gives each post its picture, and none to a post that has none (the mark stands in)', () => {
+    const read = plannerWeekOf(week(), '2026-12-30', 'es');
+    const pictured = read.days.flatMap((day) =>
+      day.posts.map((post) => [post.title, Boolean(post.thumbnailUrl)]),
+    );
+    expect(pictured).toEqual([
+      ['Clases en grupo', true],
+      ['3 de LinkedIn', true],
+      ['Reto 15 min', false],
+      ['Promo enero', true],
+      ['Entrena 15 min', true],
+      ['Tu primera clase', true],
+      ['Reel «Entrena 15 min»', true],
+      ['Carrusel «Reto de enero»', true],
+      ['Año nuevo', false],
+    ]);
+  });
+
   it('lays the week out by day, today marked, each post with its time or where it stands', () => {
     const read = plannerWeekOf(week(), '2026-12-30', 'es');
     expect(said(read)).toEqual([

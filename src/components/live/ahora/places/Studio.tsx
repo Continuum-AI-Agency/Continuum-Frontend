@@ -2,7 +2,8 @@
 
 // «Tu estudio» on Ahora, as the approved S1/S2 draw it: the Library's pieces waiting for review as
 // tiles with their pictures, each marked «Lista», a dashed card for each piece still being made,
-// and one link to review them (the module's own review form). A piece with no picture shows its name.
+// and one link to review them (the module's own review form). A piece with no picture, or one whose
+// stored picture no longer loads, shows its name.
 
 import type { LiveLocale, LiveModule } from '@continuum/contracts';
 import type { ReactNode } from 'react';
@@ -41,12 +42,17 @@ export function AhoraStudio({
       />
       <div className="mt-2.5 grid grid-cols-3 gap-2">
         {pieces.slice(0, SHOWN).map((piece) => (
-          <PlaceTile alt={piece.name} key={piece.key} src={piece.thumbnailUrl} video={piece.video}>
-            {piece.thumbnailUrl ? null : (
+          <PlaceTile
+            alt={piece.name}
+            fallback={
               <span className="absolute inset-x-2 top-1/2 line-clamp-3 -translate-y-1/2 text-center font-semibold text-[12px] text-[var(--live-ink)] leading-tight">
                 {piece.name}
               </span>
-            )}
+            }
+            key={piece.key}
+            src={piece.thumbnailUrl}
+            video={piece.video}
+          >
             <span className="absolute bottom-1.5 left-1.5 z-[3] rounded-[5px] bg-success px-1.5 py-px font-bold text-[10.5px] text-[white]">
               {copy.badge}
             </span>

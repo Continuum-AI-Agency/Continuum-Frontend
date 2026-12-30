@@ -118,6 +118,7 @@ export function PlaceTile({
   badge,
   video,
   className,
+  fallback = null,
   children,
 }: {
   src: string | null;
@@ -125,6 +126,8 @@ export function PlaceTile({
   badge?: string | null;
   video?: boolean;
   className?: string;
+  /** What stands in for the picture when there is none or it no longer loads. */
+  fallback?: ReactNode;
   /** What the tile says when it has no picture (or over it). */
   children?: ReactNode;
 }) {
@@ -135,7 +138,7 @@ export function PlaceTile({
         className,
       )}
     >
-      <LiveThumbnail alt={alt} className="size-full object-cover" fallback={null} src={src} />
+      <LiveThumbnail alt={alt} className="size-full object-cover" fallback={fallback} src={src} />
       {children}
       {video ? (
         <span className="absolute top-2 right-2 grid size-[22px] place-items-center rounded-full bg-[rgba(0,0,0,0.45)] text-[white]">

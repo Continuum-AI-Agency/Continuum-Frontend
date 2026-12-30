@@ -174,7 +174,10 @@ describe('«Tu estudio» on Ahora', () => {
     const { ran } = place('studio', ['library-review-queue']);
     const card = screen.getByTestId('live-ahora-studio');
     expect(within(card).getByText('· 1 lista para revisar')).toBeTruthy();
-    expect(within(card).getByRole('img', { name: 'Reel «Rutina de 15 min»' })).toBeTruthy();
+    const picture = within(card).getByRole('img', { name: 'Reel «Rutina de 15 min»' });
+    // A stored picture that no longer loads gives way to the piece's name.
+    fireEvent.error(picture);
+    expect(within(card).getByText('Reel «Rutina de 15 min»')).toBeTruthy();
     expect(within(card).getByTestId('live-ahora-studio-making').textContent).toBe(
       'Reel «Reto de enero»Se está haciendo',
     );
@@ -239,8 +242,17 @@ describe('«Esta semana en el planner» on Ahora', () => {
     ]);
     expect(within(days[2] as HTMLElement).getByText('hoy')).toBeTruthy();
     expect(within(days[5] as HTMLElement).getByText('Sin nada programado')).toBeTruthy();
-    const first = screen.getAllByTestId('live-ahora-planner-post')[0];
+    const posts = screen.getAllByTestId('live-ahora-planner-post');
+    const first = posts[0];
     expect(first?.textContent).toBe('Clases en grupopublicada');
+    // A post with a picture shows it; one with none (a video) shows the platform's mark alone, and
+    // a stored picture that no longer loads falls back to the mark too.
+    expect(posts.map((post) => post.querySelectorAll('img').length)).toEqual([
+      1, 1, 0, 1, 1, 1, 1, 1, 0,
+    ]);
+    const picture = first?.querySelector('img') as HTMLImageElement;
+    fireEvent.error(picture);
+    expect(first?.querySelectorAll('img').length).toBe(0);
     expect(first?.getAttribute('href')).toContain('draftId=gallery-w-1');
     expect(screen.getByRole('link', { name: 'Abrir el planner' }).getAttribute('href')).toContain(
       'weekStartId=2026-12-28',

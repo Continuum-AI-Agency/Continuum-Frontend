@@ -879,12 +879,15 @@ function plannerWeek(scene: AhoraScene, locale: GalleryLocale): LiveModule {
     title: string,
     channel: string,
     stand: { status: string; tone: LiveTone },
+    hue: number | null = null,
   ) => ({
     id,
     date,
     time,
     title,
     channel,
+    // The Backend's picture is the post's first stored image; a video has none (weekGlance.ts).
+    ...(hue === null ? {} : { thumbnailUrl: swatch(hue) }),
     ...stand,
     action: {
       label: s('Open in the planner', 'Abrir en el planner'),
@@ -893,8 +896,24 @@ function plannerWeek(scene: AhoraScene, locale: GalleryLocale): LiveModule {
     },
   });
   const events = [
-    post('w-1', '2026-12-28', '10:00', s('Group classes', 'Clases en grupo'), 'instagram', done),
-    post('w-2', '2026-12-28', '19:00', s('3 on LinkedIn', '3 de LinkedIn'), 'linkedin', failed),
+    post(
+      'w-1',
+      '2026-12-28',
+      '10:00',
+      s('Group classes', 'Clases en grupo'),
+      'instagram',
+      done,
+      28,
+    ),
+    post(
+      'w-2',
+      '2026-12-28',
+      '19:00',
+      s('3 on LinkedIn', '3 de LinkedIn'),
+      'linkedin',
+      failed,
+      340,
+    ),
     post(
       'w-3',
       '2026-12-29',
@@ -903,7 +922,7 @@ function plannerWeek(scene: AhoraScene, locale: GalleryLocale): LiveModule {
       'tiktok',
       afternoon ? done : failed,
     ),
-    post('w-9', '2026-12-29', '20:00', s('January promo', 'Promo enero'), 'facebook', unsure),
+    post('w-9', '2026-12-29', '20:00', s('January promo', 'Promo enero'), 'facebook', unsure, 340),
     post(
       'w-4',
       '2026-12-30',
@@ -911,8 +930,17 @@ function plannerWeek(scene: AhoraScene, locale: GalleryLocale): LiveModule {
       s('Train 15 min', 'Entrena 15 min'),
       'instagram',
       afternoon ? done : set,
+      212,
     ),
-    post('w-5', '2026-12-30', '18:00', s('Your first class', 'Tu primera clase'), 'facebook', set),
+    post(
+      'w-5',
+      '2026-12-30',
+      '18:00',
+      s('Your first class', 'Tu primera clase'),
+      'facebook',
+      set,
+      150,
+    ),
     post(
       'w-6',
       '2026-12-31',
@@ -920,6 +948,7 @@ function plannerWeek(scene: AhoraScene, locale: GalleryLocale): LiveModule {
       s('Train 15 min reel', 'Reel «Entrena 15 min»'),
       'instagram',
       draft,
+      265,
     ),
     post(
       'w-7',
@@ -928,6 +957,7 @@ function plannerWeek(scene: AhoraScene, locale: GalleryLocale): LiveModule {
       s('«New year» carousel', 'Carrusel «Reto de enero»'),
       'instagram',
       draft,
+      120,
     ),
     post('w-8', '2027-01-01', '10:00', s('New year', 'Año nuevo'), 'tiktok', set),
   ];
