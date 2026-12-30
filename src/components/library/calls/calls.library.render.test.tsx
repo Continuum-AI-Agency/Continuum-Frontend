@@ -394,42 +394,77 @@ describe('the retention setting (L4)', () => {
 });
 
 describe('«Borrar»', () => {
-  it('asks what to delete, and once the words are gone only the whole call is left', () => {
-    const asked: string[] = [];
-    render(
-      <Providers>
-        <CallDeleteDialog
-          open
-          onOpenChange={() => undefined}
-          wordsGone
-          copy={es}
-          onDelete={(scope) => asked.push(scope)}
-        />
-      </Providers>,
-    );
-    const words = screen.getByRole('radio', { name: /Solo las palabras/ });
-    expect(words.hasAttribute('data-disabled')).toBe(true);
-    fireEvent.click(words);
-    expect(
-      screen.getByRole('radio', { name: /La llamada entera/ }).getAttribute('aria-checked'),
-    ).toBe('true');
-    fireEvent.click(screen.getByTestId('delete-confirm'));
-    expect(asked).toEqual(['all']);
-  });
-
-  it('says a call still heard in Live is closed first', () => {
+  const TITLE = 'Revisión mensual de noviembre';
+  const dialog = (props: Partial<Parameters<typeof CallDeleteDialog>[0]> = {}) =>
     render(
       <Providers>
         <CallDeleteDialog
           open
           onOpenChange={() => undefined}
           wordsGone={false}
+          callTitle={TITLE}
+          callDay="mié 25 nov"
           copy={es}
           onDelete={() => undefined}
-          error="live"
+          {...props}
         />
       </Providers>,
     );
+
+  it('says plainly what each choice deletes, with L4’s cards', () => {
+    dialog();
+    const words = screen.getByRole('radio', { name: /Solo las palabras/ });
+    const whole = screen.getByRole('radio', { name: /La llamada entera/ });
+    const card = (radio: HTMLElement) => radio.closest('label')?.textContent ?? '';
+    for (const [, line] of es.wordsList) expect(card(words)).toContain(line);
+    for (const [, line] of es.allList) expect(card(whole)).toContain(line);
+    expect(screen.getByText(`«${TITLE}» · mié 25 nov`)).toBeTruthy();
+  });
+
+  it('warns what goes now and deletes only once that is understood (the words)', () => {
+    const asked: string[] = [];
+    dialog({ onDelete: (scope) => asked.push(scope) });
+    const warning = screen.getByTestId('delete-impact');
+    expect(warning.textContent).toContain(`se borran las palabras de «${TITLE}»`);
+    expect(warning.textContent).toContain(es.deleteImpactAfter(false));
+    const confirm = screen.getByTestId('delete-confirm') as HTMLButtonElement;
+    expect(confirm.textContent).toBe('Borrar las palabras');
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(confirm);
+    expect(asked).toEqual([]);
+    fireEvent.click(screen.getByRole('checkbox', { name: es.deleteUnderstand(false) }));
+    expect(confirm.disabled).toBe(false);
+    fireEvent.click(confirm);
+    expect(asked).toEqual(['words']);
+  });
+
+  it('switching to the whole call says so and asks again', () => {
+    dialog();
+    fireEvent.click(screen.getByRole('checkbox', { name: es.deleteUnderstand(false) }));
+    fireEvent.click(screen.getByRole('radio', { name: /La llamada entera/ }));
+    expect(screen.getByTestId('delete-impact').textContent).toContain(`se borra «${TITLE}» entera`);
+    const confirm = screen.getByTestId('delete-confirm') as HTMLButtonElement;
+    expect(confirm.textContent).toBe('Borrar la llamada');
+    expect(confirm.disabled).toBe(true);
+    expect(screen.getByRole('checkbox', { name: es.deleteUnderstand(true) })).toBeTruthy();
+  });
+
+  it('once the words are gone only the whole call is left', () => {
+    const asked: string[] = [];
+    dialog({ wordsGone: true, onDelete: (scope) => asked.push(scope) });
+    const words = screen.getByRole('radio', { name: /Solo las palabras/ });
+    expect(words.hasAttribute('data-disabled')).toBe(true);
+    fireEvent.click(words);
+    expect(
+      screen.getByRole('radio', { name: /La llamada entera/ }).getAttribute('aria-checked'),
+    ).toBe('true');
+    fireEvent.click(screen.getByRole('checkbox', { name: es.deleteUnderstand(true) }));
+    fireEvent.click(screen.getByTestId('delete-confirm'));
+    expect(asked).toEqual(['all']);
+  });
+
+  it('says a call still heard in Live is closed first', () => {
+    dialog({ error: 'live' });
     expect(screen.getByText(es.deleteLive)).toBeTruthy();
     expect(screen.getByTestId('delete-confirm').textContent).toBe('Borrar las palabras');
   });

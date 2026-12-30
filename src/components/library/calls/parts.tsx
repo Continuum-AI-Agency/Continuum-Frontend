@@ -1,8 +1,9 @@
 'use client';
 
 // The small pieces every «Llamadas» screen shares: the state pill (an item's state in Ejecutar,
-// a card's on the platform), the people's avatars, the origin of a call, and a phrase with its
-// search hits marked. Colors are the Live tokens (tokens.generated.css), never a raw hex but the
+// a card's on the platform), the people's avatars, the origin of a call, a phrase with its search
+// hits marked, and what the retention (L4) and «Borrar» dialogs share: the choice cards with what
+// goes and what stays, the warning box and its «Entiendo…» checkbox. Colors are the Live tokens (tokens.generated.css), never a raw hex but the
 // avatars', which only tell people apart.
 
 import type {
@@ -13,7 +14,15 @@ import type {
   CallTextMark,
 } from '@continuum/contracts';
 import { type ReactNode, useId } from 'react';
-import { ArrowUpFromLine, ClipboardPaste, FileText, Radio } from '@/components/icons';
+import {
+  ArrowUpFromLine,
+  Check,
+  CircleCheck,
+  CircleX,
+  ClipboardPaste,
+  FileText,
+  Radio,
+} from '@/components/icons';
 import { RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
 import type { CallsCopy } from './copy';
@@ -286,6 +295,80 @@ export function ChoiceCard({
         {title}
       </b>
       <div id={`${id}-hint`}>{children}</div>
+    </label>
+  );
+}
+
+/** What a choice deletes (✗) and what stays (✓), one line each (L4's cards). */
+export function ChoiceList({
+  items,
+}: {
+  items: readonly (readonly [string, string])[] | readonly string[][];
+}) {
+  return (
+    <div className="mt-1.5 grid gap-[3px]">
+      {items.map(([kind, text]) => (
+        <span key={text} className="flex items-start gap-1.5">
+          {kind === 'y' ? (
+            <CircleCheck
+              aria-hidden="true"
+              className="mt-px size-[13px] shrink-0 text-[var(--live-chrome-good)]"
+            />
+          ) : (
+            <CircleX
+              aria-hidden="true"
+              className="mt-px size-[13px] shrink-0 text-[var(--live-chrome-bad)]"
+            />
+          )}
+          {text}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** The warm box that says what a change deletes before it is confirmed (L4). */
+export function CallsWarning({ children, testId }: { children: ReactNode; testId: string }) {
+  return (
+    <div
+      className="rounded-xl border border-[color-mix(in_srgb,var(--live-chrome-warn)_30%,transparent)] bg-[var(--live-chrome-warn-soft)] px-3.5 py-3 text-[12.5px] leading-normal text-[color-mix(in_oklab,var(--live-warn-ink)_45%,var(--live-ink))] [&_b]:text-[color-mix(in_oklab,var(--live-warn-ink)_30%,var(--live-ink))]"
+      data-testid={testId}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** «Entiendo que … no se pueden recuperar»: the box's checkbox; nothing is deleted without it. */
+export function UnderstandCheck({
+  checked,
+  onChange,
+  children,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <label className="mt-2 flex cursor-pointer items-center gap-2 font-semibold">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="peer sr-only"
+      />
+      <span
+        aria-hidden="true"
+        className={cn(
+          'grid size-4 place-items-center rounded-[4px] border border-[var(--live-chrome-line)] bg-[var(--live-raised)] peer-focus-visible:ring-2 peer-focus-visible:ring-ring',
+          checked && 'border-[var(--live-chrome-accent)] bg-[var(--live-chrome-accent)]',
+        )}
+      >
+        {checked ? (
+          <Check className="size-[11px] stroke-[3] text-[var(--live-chrome-on-accent)]" />
+        ) : null}
+      </span>
+      {children}
     </label>
   );
 }

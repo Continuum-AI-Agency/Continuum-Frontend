@@ -436,16 +436,42 @@ export function callsCopy(lang: CallsLang) {
     saving: es ? 'Guardando…' : 'Saving…',
     saveFailed: es ? 'No se pudo guardar. Intenta de nuevo.' : 'It could not be saved. Try again.',
     // delete (from L3's note: «Borrar» asks what to delete)
-    deleteTitle: es ? '¿Qué borro de esta llamada?' : 'What should go from this call?',
+    deleteTitle: es ? '¿Qué se borra de esta llamada?' : 'What goes from this call?',
     deleteWords: es ? 'Solo las palabras' : 'Only the words',
-    deleteWordsHint: es
-      ? 'Se borran la transcripción y las frases citadas. Quedan las decisiones, los pedidos, las tareas y el tablero.'
-      : 'The transcript and the quoted phrases go. The decisions, requests, tasks and board stay.',
     deleteAll: es ? 'La llamada entera' : 'The whole call',
-    deleteAllHint: es
-      ? 'Se borra de la Biblioteca con sus decisiones y sus tarjetas. Las tareas siguen en Ejecutar.'
-      : 'It leaves the Library with its decisions and cards. The tasks stay in Ejecutar.',
-    deleteNoUndo: es ? 'No se puede deshacer.' : 'This cannot be undone.',
+    /** Under the title: which call. */
+    deleteOf: (title: string, day: string) => (es ? `«${title}» · ${day}` : `“${title}” · ${day}`),
+    deleteImpact: (all: boolean, title: string) =>
+      es
+        ? [
+            'Si confirmas, ',
+            all ? `se borra «${title}» entera` : `se borran las palabras de «${title}»`,
+            ' ahora mismo, sin esperar a la noche.',
+          ]
+        : [
+            'If you confirm, ',
+            all ? `“${title}” goes whole` : `the words of “${title}” go`,
+            ' right now, without waiting for the night.',
+          ],
+    deleteImpactAfter: (all: boolean) =>
+      all
+        ? es
+          ? 'Con ella se van sus decisiones y sus tarjetas. No se puede recuperar.'
+          : 'Its decisions and cards go with it. It cannot be recovered.'
+        : es
+          ? 'Sus decisiones, pedidos y tareas se quedan. Las palabras no se pueden recuperar.'
+          : 'Its decisions, requests and tasks stay. The words cannot be recovered.',
+    deleteUnderstand: (all: boolean) =>
+      all
+        ? es
+          ? 'Entiendo que la llamada no se puede recuperar'
+          : 'I understand the call cannot be recovered'
+        : es
+          ? 'Entiendo que las palabras no se pueden recuperar'
+          : 'I understand the words cannot be recovered',
+    deleteWho: es
+      ? 'Lo pueden hacer el dueño y los administradores de la marca.'
+      : 'The brand’s owner and admins can do this.',
     deleteConfirm: (all: boolean) =>
       es
         ? all

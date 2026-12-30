@@ -32,7 +32,10 @@ export const callTranscriptInputSchema = z.object({
   /** ISO datetime (or date) the call took place. */
   occurredAt: z.string().min(1),
   /** The person who pastes or uploads it confirms the people on the call know it is transcribed and
-   *  kept (owner decision 2026-12-29). The web asks for it; it is stored as `consented_at`. */
+   *  kept (owner decision 2026-12-29). The web asks for it; it is stored as `consented_at`. Required
+   *  for a paste, an upload and anything posted to LIVE_HTTP_PATHS.calls: the Backend refuses one
+   *  without it (400 `consent_required`, in the reader's language). A Granola import and a call heard
+   *  in Live (its own notice) do not ask. */
   consent: z.boolean().optional(),
 });
 export type CallTranscriptInput = z.infer<typeof callTranscriptInputSchema>;

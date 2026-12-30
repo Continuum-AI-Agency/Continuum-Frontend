@@ -53,7 +53,7 @@ import { CallRetentionDialog } from './CallRetentionDialog';
 import { type CallsSearchOnly, CallsSearchResults } from './CallsSearchResults';
 import { CallsTable } from './CallsTable';
 import { callsCopy } from './copy';
-import { type CallsLang, personColors, saveText } from './format';
+import { type CallsLang, dayLabel, personColors, saveText } from './format';
 import { CALLS_SCRIM, SourceIcon } from './parts';
 
 type Origin = 'all' | 'listen' | 'file' | 'granola';
@@ -294,6 +294,8 @@ export function CallsSection({
           open={deleteOpen}
           onOpenChange={setDeleteOpen}
           wordsGone={current.call.words.state === 'gone'}
+          callTitle={current.call.title}
+          callDay={dayLabel(current.call.occurredAt, lang)}
           copy={copy}
           deleting={removal.isPending}
           error={

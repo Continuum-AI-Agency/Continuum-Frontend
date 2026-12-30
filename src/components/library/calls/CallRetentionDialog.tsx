@@ -15,22 +15,13 @@ import {
   callsDueNextRun,
 } from '@continuum/contracts';
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Check,
-  CircleCheck,
-  CircleX,
-  Clock,
-  Database,
-  ListChecks,
-  ShieldCheck,
-} from '@/components/icons';
+import { Clock, Database, ListChecks, ShieldCheck } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { RadioGroup } from '@/components/ui/radio-group';
-import { cn } from '@/lib/utils';
 import type { CallsCopy } from './copy';
 import { type CallsLang, dayLabel, shortDate } from './format';
-import { CALLS_SCRIM, ChoiceCard } from './parts';
+import { CALLS_SCRIM, CallsWarning, ChoiceCard, ChoiceList, UnderstandCheck } from './parts';
 
 const DAYS: readonly CallWordsRetainDays[] = [14, 90, 365, null];
 
@@ -155,18 +146,15 @@ export function CallRetentionDialog({
               className="grid-cols-2 gap-2.5"
             >
               <ChoiceCard value="words" title={copy.scopeWords}>
-                <List items={copy.wordsList} />
+                <ChoiceList items={copy.wordsList} />
               </ChoiceCard>
               <ChoiceCard value="all" title={copy.scopeAll}>
-                <List items={copy.allList} />
+                <ChoiceList items={copy.allList} />
               </ChoiceCard>
             </RadioGroup>
           </div>
           {canChange && changed && due.length > 0 && cutoff ? (
-            <div
-              className="rounded-xl border border-[color-mix(in_srgb,var(--live-chrome-warn)_30%,transparent)] bg-[var(--live-chrome-warn-soft)] px-3.5 py-3 text-[12.5px] leading-normal text-[color-mix(in_oklab,var(--live-warn-ink)_45%,var(--live-ink))] [&_b]:text-[color-mix(in_oklab,var(--live-warn-ink)_30%,var(--live-ink))]"
-              data-testid="retention-impact"
-            >
+            <CallsWarning testId="retention-impact">
               {(() => {
                 const [a, b, c] = copy.impact(due.length, all, shortDate(cutoff, lang));
                 return (
@@ -185,28 +173,10 @@ export function CallRetentionDialog({
                 ))}
               </ul>
               {copy.impactAfter(all)}
-              <label className="mt-2 flex cursor-pointer items-center gap-2 font-semibold">
-                <input
-                  type="checkbox"
-                  checked={understood}
-                  onChange={(event) => setUnderstood(event.target.checked)}
-                  className="peer sr-only"
-                />
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'grid size-4 place-items-center rounded-[4px] border border-[var(--live-chrome-line)] bg-[var(--live-raised)] peer-focus-visible:ring-2 peer-focus-visible:ring-ring',
-                    understood &&
-                      'border-[var(--live-chrome-accent)] bg-[var(--live-chrome-accent)]',
-                  )}
-                >
-                  {understood ? (
-                    <Check className="size-[11px] stroke-[3] text-[var(--live-chrome-on-accent)]" />
-                  ) : null}
-                </span>
+              <UnderstandCheck checked={understood} onChange={setUnderstood}>
                 {copy.understand(all)}
-              </label>
-            </div>
+              </UnderstandCheck>
+            </CallsWarning>
           ) : null}
           <div className="grid grid-cols-3 gap-2.5">
             {copy.facts.map(([lead, rest], index) => {
@@ -269,26 +239,3 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const dayKey = (days: CallWordsRetainDays) => (days === null ? 'forever' : String(days));
 const dayOf = (key: unknown): CallWordsRetainDays =>
   DAYS.find((days) => dayKey(days) === key) ?? null;
-
-function List({ items }: { items: readonly (readonly [string, string])[] | readonly string[][] }) {
-  return (
-    <div className="mt-1.5 grid gap-[3px]">
-      {items.map(([kind, text]) => (
-        <span key={text} className="flex items-start gap-1.5">
-          {kind === 'y' ? (
-            <CircleCheck
-              aria-hidden="true"
-              className="mt-px size-[13px] shrink-0 text-[var(--live-chrome-good)]"
-            />
-          ) : (
-            <CircleX
-              aria-hidden="true"
-              className="mt-px size-[13px] shrink-0 text-[var(--live-chrome-bad)]"
-            />
-          )}
-          {text}
-        </span>
-      ))}
-    </div>
-  );
-}
