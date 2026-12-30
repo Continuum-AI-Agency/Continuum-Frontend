@@ -14,6 +14,8 @@
         "@googleworkspace/drive-picker-react": "^0.2.0",
         "@hookform/resolvers": "^5.2.2",
         "@hyperframes/player": "0.8.75",
+        "@json-render/core": "0.24.0",
+        "@json-render/react": "0.24.0",
         "@mediabunny/aac-encoder": "~1.57.0",
         "@number-flow/react": "^0.6.1",
         "@onboardjs/core": "^1.0.0-rc.3",
@@ -465,6 +467,10 @@
     "@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.5.5", "", {}, "sha512-cYQ9310grqxueWbl+WuIUIaiUaDcj7WOq5fVhEljNVgRfOUhY9fy2zTvfoqWsnebh8Sl70VScFbICvJnLKB0Og=="],
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
+
+    "@json-render/core": ["@json-render/core@0.24.0", "", { "dependencies": { "zod": "^4.3.6" } }, "sha512-RoKG8fNTXJ2ovwT1tvb3f6xyjDrzqZo9LTelZZoYnssuMA50oxTlWyBgjWJNy4TP+C/iFNNaI/Qcv/JPS7Te1w=="],
+
+    "@json-render/react": ["@json-render/react@0.24.0", "", { "dependencies": { "@json-render/core": "0.24.0" }, "peerDependencies": { "react": "^18.0.0 || ^19.0.0" } }, "sha512-xDz/yA3Uyw1d+dZXRWpXOT84+xBt7qF6DiNZtFVGk5sCXiPElfgaq1ixv260G1/kD3duGupctr4hs+tLpOA1RQ=="],
 
     "@mapbox/jsonlint-lines-primitives": ["@mapbox/jsonlint-lines-primitives@2.0.3", "", {}, "sha512-0SElaV0uMxEnxzBhhX9WTuPyUeMsAN/SS0i16tjuba4/mio63MG9khjC1a0JAiPGXAwvwm4UfHJURCN7nyudQg=="],
 

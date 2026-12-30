@@ -1,0 +1,1078 @@
+{
+  "getMetricsComparison": {
+    "version": 1,
+    "title": {
+      "es": "Against the previous period",
+      "en": "Against the previous period"
+    },
+    "question": "Against the previous period",
+    "columns": 3,
+    "blocks": [
+      {
+        "id": "k0",
+        "kind": "kpi",
+        "figure": "f1",
+        "compareTo": "f2"
+      },
+      {
+        "id": "k1",
+        "kind": "kpi",
+        "figure": "f3",
+        "compareTo": "f4"
+      },
+      {
+        "id": "k2",
+        "kind": "kpi",
+        "figure": "f5",
+        "compareTo": "f6"
+      },
+      {
+        "id": "k3",
+        "kind": "kpi",
+        "figure": "f7",
+        "compareTo": "f8"
+      }
+    ],
+    "figures": [
+      {
+        "id": "f1",
+        "label": "Reach",
+        "value": 48200,
+        "unit": "count",
+        "window": null,
+        "source": {
+          "tool": "getMetricsComparison",
+          "argsHash": "1d139163acc2577d",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f2",
+        "label": "Previous period",
+        "value": 40100,
+        "unit": "count",
+        "window": null,
+        "source": {
+          "tool": "getMetricsComparison",
+          "argsHash": "1d139163acc2577d",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f3",
+        "label": "Views",
+        "value": 91300,
+        "unit": "count",
+        "window": null,
+        "source": {
+          "tool": "getMetricsComparison",
+          "argsHash": "1d139163acc2577d",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f4",
+        "label": "Previous period",
+        "value": 97800,
+        "unit": "count",
+        "window": null,
+        "source": {
+          "tool": "getMetricsComparison",
+          "argsHash": "1d139163acc2577d",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f5",
+        "label": "Interactions",
+        "value": 3120,
+        "unit": "count",
+        "window": null,
+        "source": {
+          "tool": "getMetricsComparison",
+          "argsHash": "1d139163acc2577d",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f6",
+        "label": "Previous period",
+        "value": 2480,
+        "unit": "count",
+        "window": null,
+        "source": {
+          "tool": "getMetricsComparison",
+          "argsHash": "1d139163acc2577d",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f7",
+        "label": "New followers",
+        "value": 214,
+        "unit": "count",
+        "window": null,
+        "source": {
+          "tool": "getMetricsComparison",
+          "argsHash": "1d139163acc2577d",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f8",
+        "label": "Previous period",
+        "value": 260,
+        "unit": "count",
+        "window": null,
+        "source": {
+          "tool": "getMetricsComparison",
+          "argsHash": "1d139163acc2577d",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      }
+    ]
+  },
+  "getAudienceDemographics": {
+    "version": 1,
+    "title": {
+      "es": "Your audience",
+      "en": "Your audience"
+    },
+    "question": "Your audience",
+    "columns": 2,
+    "blocks": [
+      {
+        "id": "age",
+        "kind": "form",
+        "form": "breakdown",
+        "title": "Age",
+        "series": [
+          {
+            "label": "Followers",
+            "points": [
+              {
+                "x": "18-24",
+                "figure": "f2"
+              },
+              {
+                "x": "25-34",
+                "figure": "f3"
+              },
+              {
+                "x": "35-44",
+                "figure": "f4"
+              },
+              {
+                "x": "45-54",
+                "figure": "f5"
+              }
+            ]
+          }
+        ],
+        "whole": "f1"
+      },
+      {
+        "id": "gender",
+        "kind": "form",
+        "form": "breakdown",
+        "title": "Gender",
+        "series": [
+          {
+            "label": "Followers",
+            "points": [
+              {
+                "x": "Women",
+                "figure": "f7"
+              },
+              {
+                "x": "Men",
+                "figure": "f8"
+              },
+              {
+                "x": "Not specified",
+                "figure": "f9"
+              }
+            ]
+          }
+        ],
+        "whole": "f6"
+      },
+      {
+        "id": "city",
+        "kind": "form",
+        "form": "ranked_list",
+        "title": "Cities",
+        "series": [
+          {
+            "label": "Followers",
+            "points": [
+              {
+                "x": "Guadalajara",
+                "figure": "f10"
+              },
+              {
+                "x": "Zapopan",
+                "figure": "f11"
+              },
+              {
+                "x": "Tlaquepaque",
+                "figure": "f12"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "figures": [
+      {
+        "id": "f1",
+        "label": "Followers, total",
+        "value": 9700,
+        "unit": "count",
+        "window": null,
+        "source": {
+          "tool": "getAudienceDemographics",
+          "argsHash": "cbf4de014ed968e9",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f2",
+        "label": "Followers",
+        "value": 1900,
+        "unit": "count",
+        "window": null,
+        "entity": "18-24",
+        "source": {
+          "tool": "getAudienceDemographics",
+          "argsHash": "cbf4de014ed968e9",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f3",
+        "label": "Followers",
+        "value": 4200,
+        "unit": "count",
+        "window": null,
+        "entity": "25-34",
+        "source": {
+          "tool": "getAudienceDemographics",
+          "argsHash": "cbf4de014ed968e9",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f4",
+        "label": "Followers",
+        "value": 2700,
+        "unit": "count",
+        "window": null,
+        "entity": "35-44",
+        "source": {
+          "tool": "getAudienceDemographics",
+          "argsHash": "cbf4de014ed968e9",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f5",
+        "label": "Followers",
+        "value": 900,
+        "unit": "count",
+        "window": null,
+        "entity": "45-54",
+        "source": {
+          "tool": "getAudienceDemographics",
+          "argsHash": "cbf4de014ed968e9",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f6",
+        "label": "Followers, total",
+        "value": 9700,
+        "unit": "count",
+        "window": null,
+        "source": {
+          "tool": "getAudienceDemographics",
+          "argsHash": "cbf4de014ed968e9",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f7",
+        "label": "Followers",
+        "value": 5400,
+        "unit": "count",
+        "window": null,
+        "entity": "Women",
+        "source": {
+          "tool": "getAudienceDemographics",
+          "argsHash": "cbf4de014ed968e9",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f8",
+        "label": "Followers",
+        "value": 3900,
+        "unit": "count",
+        "window": null,
+        "entity": "Men",
+        "source": {
+          "tool": "getAudienceDemographics",
+          "argsHash": "cbf4de014ed968e9",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f9",
+        "label": "Followers",
+        "value": 400,
+        "unit": "count",
+        "window": null,
+        "entity": "Not specified",
+        "source": {
+          "tool": "getAudienceDemographics",
+          "argsHash": "cbf4de014ed968e9",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f10",
+        "label": "Followers",
+        "value": 3100,
+        "unit": "count",
+        "window": null,
+        "entity": "Guadalajara",
+        "source": {
+          "tool": "getAudienceDemographics",
+          "argsHash": "cbf4de014ed968e9",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f11",
+        "label": "Followers",
+        "value": 2200,
+        "unit": "count",
+        "window": null,
+        "entity": "Zapopan",
+        "source": {
+          "tool": "getAudienceDemographics",
+          "argsHash": "cbf4de014ed968e9",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f12",
+        "label": "Followers",
+        "value": 800,
+        "unit": "count",
+        "window": null,
+        "entity": "Tlaquepaque",
+        "source": {
+          "tool": "getAudienceDemographics",
+          "argsHash": "cbf4de014ed968e9",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      }
+    ]
+  },
+  "getInteractionBreakdown": {
+    "version": 1,
+    "title": {
+      "es": "Interactions by format",
+      "en": "Interactions by format"
+    },
+    "question": "Interactions by format",
+    "columns": 2,
+    "blocks": [
+      {
+        "id": "share",
+        "kind": "form",
+        "form": "breakdown",
+        "title": "Interactions",
+        "series": [
+          {
+            "label": "Interactions",
+            "points": [
+              {
+                "x": "Feed",
+                "figure": "f2"
+              },
+              {
+                "x": "Reels",
+                "figure": "f3"
+              },
+              {
+                "x": "Stories",
+                "figure": "f4"
+              }
+            ]
+          }
+        ],
+        "whole": "f1"
+      },
+      {
+        "id": "kinds",
+        "kind": "table",
+        "columns": [
+          "Likes",
+          "Comments",
+          "Shares"
+        ],
+        "rows": [
+          {
+            "label": "Feed",
+            "cells": [
+              "f5",
+              "f6",
+              "f7"
+            ]
+          },
+          {
+            "label": "Reels",
+            "cells": [
+              "f8",
+              "f9",
+              "f10"
+            ]
+          },
+          {
+            "label": "Stories",
+            "cells": [
+              "f11",
+              "f12",
+              "f13"
+            ]
+          }
+        ]
+      }
+    ],
+    "figures": [
+      {
+        "id": "f1",
+        "label": "Interactions, total",
+        "value": 2920,
+        "unit": "count",
+        "window": null,
+        "source": {
+          "tool": "getInteractionBreakdown",
+          "argsHash": "25eeb61aae27ce98",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f2",
+        "label": "Interactions",
+        "value": 640,
+        "unit": "count",
+        "window": null,
+        "entity": "Feed",
+        "source": {
+          "tool": "getInteractionBreakdown",
+          "argsHash": "25eeb61aae27ce98",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f3",
+        "label": "Interactions",
+        "value": 1980,
+        "unit": "count",
+        "window": null,
+        "entity": "Reels",
+        "source": {
+          "tool": "getInteractionBreakdown",
+          "argsHash": "25eeb61aae27ce98",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f4",
+        "label": "Interactions",
+        "value": 300,
+        "unit": "count",
+        "window": null,
+        "entity": "Stories",
+        "source": {
+          "tool": "getInteractionBreakdown",
+          "argsHash": "25eeb61aae27ce98",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f5",
+        "label": "Likes",
+        "value": 480,
+        "unit": "count",
+        "window": null,
+        "entity": "Feed",
+        "source": {
+          "tool": "getInteractionBreakdown",
+          "argsHash": "25eeb61aae27ce98",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f6",
+        "label": "Comments",
+        "value": 60,
+        "unit": "count",
+        "window": null,
+        "entity": "Feed",
+        "source": {
+          "tool": "getInteractionBreakdown",
+          "argsHash": "25eeb61aae27ce98",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f7",
+        "label": "Shares",
+        "value": 40,
+        "unit": "count",
+        "window": null,
+        "entity": "Feed",
+        "source": {
+          "tool": "getInteractionBreakdown",
+          "argsHash": "25eeb61aae27ce98",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f8",
+        "label": "Likes",
+        "value": 1300,
+        "unit": "count",
+        "window": null,
+        "entity": "Reels",
+        "source": {
+          "tool": "getInteractionBreakdown",
+          "argsHash": "25eeb61aae27ce98",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f9",
+        "label": "Comments",
+        "value": 190,
+        "unit": "count",
+        "window": null,
+        "entity": "Reels",
+        "source": {
+          "tool": "getInteractionBreakdown",
+          "argsHash": "25eeb61aae27ce98",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f10",
+        "label": "Shares",
+        "value": 310,
+        "unit": "count",
+        "window": null,
+        "entity": "Reels",
+        "source": {
+          "tool": "getInteractionBreakdown",
+          "argsHash": "25eeb61aae27ce98",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f11",
+        "label": "Likes",
+        "value": 210,
+        "unit": "count",
+        "window": null,
+        "entity": "Stories",
+        "source": {
+          "tool": "getInteractionBreakdown",
+          "argsHash": "25eeb61aae27ce98",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f12",
+        "label": "Comments",
+        "value": 30,
+        "unit": "count",
+        "window": null,
+        "entity": "Stories",
+        "source": {
+          "tool": "getInteractionBreakdown",
+          "argsHash": "25eeb61aae27ce98",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f13",
+        "label": "Shares",
+        "value": 40,
+        "unit": "count",
+        "window": null,
+        "entity": "Stories",
+        "source": {
+          "tool": "getInteractionBreakdown",
+          "argsHash": "25eeb61aae27ce98",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      }
+    ]
+  },
+  "analyzeHookRate": {
+    "version": 1,
+    "title": {
+      "es": "How long your reels hold people",
+      "en": "How long your reels hold people"
+    },
+    "question": "How long your reels hold people",
+    "columns": 2,
+    "blocks": [
+      {
+        "id": "median",
+        "kind": "kpi",
+        "figure": "f1"
+      },
+      {
+        "id": "buckets",
+        "kind": "form",
+        "form": "breakdown",
+        "title": "Reels by retention",
+        "series": [
+          {
+            "label": "Reels",
+            "points": [
+              {
+                "x": "Strong",
+                "figure": "f3"
+              },
+              {
+                "x": "Fair",
+                "figure": "f4"
+              },
+              {
+                "x": "Weak",
+                "figure": "f5"
+              }
+            ]
+          }
+        ],
+        "whole": "f2"
+      }
+    ],
+    "figures": [
+      {
+        "id": "f1",
+        "label": "Median retention",
+        "value": 43,
+        "unit": "percent",
+        "window": null,
+        "source": {
+          "tool": "analyzeHookRate",
+          "argsHash": "4e80b688f8f28509",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f2",
+        "label": "Reels, total",
+        "value": 12,
+        "unit": "count",
+        "window": null,
+        "source": {
+          "tool": "analyzeHookRate",
+          "argsHash": "4e80b688f8f28509",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f3",
+        "label": "Reels",
+        "value": 3,
+        "unit": "count",
+        "window": null,
+        "entity": "Strong",
+        "source": {
+          "tool": "analyzeHookRate",
+          "argsHash": "4e80b688f8f28509",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f4",
+        "label": "Reels",
+        "value": 5,
+        "unit": "count",
+        "window": null,
+        "entity": "Fair",
+        "source": {
+          "tool": "analyzeHookRate",
+          "argsHash": "4e80b688f8f28509",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f5",
+        "label": "Reels",
+        "value": 4,
+        "unit": "count",
+        "window": null,
+        "entity": "Weak",
+        "source": {
+          "tool": "analyzeHookRate",
+          "argsHash": "4e80b688f8f28509",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      }
+    ]
+  },
+  "getCompetitorMoves": {
+    "version": 1,
+    "title": {
+      "es": "What competitors repeat",
+      "en": "What competitors repeat"
+    },
+    "question": "What competitors repeat",
+    "columns": 2,
+    "blocks": [
+      {
+        "id": "angle",
+        "span": 2,
+        "tab": "Angles",
+        "kind": "heat",
+        "title": "Ads and posts",
+        "columns": [
+          "Social proof",
+          "Price",
+          "Urgency"
+        ],
+        "rows": [
+          {
+            "label": "Studio Norte",
+            "cells": [
+              "f1",
+              "f2",
+              "f3"
+            ]
+          },
+          {
+            "label": "Casa Fit",
+            "cells": [
+              "f4",
+              "f5",
+              null
+            ]
+          },
+          {
+            "label": "Pulso",
+            "cells": [
+              null,
+              "f6",
+              "f7"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "hook",
+        "span": 2,
+        "tab": "Hooks",
+        "kind": "heat",
+        "title": "Ads and posts",
+        "columns": [
+          "Question",
+          "Bold claim"
+        ],
+        "rows": [
+          {
+            "label": "Casa Fit",
+            "cells": [
+              "f8",
+              "f9"
+            ]
+          },
+          {
+            "label": "Studio Norte",
+            "cells": [
+              "f10",
+              null
+            ]
+          },
+          {
+            "label": "Pulso",
+            "cells": [
+              null,
+              "f11"
+            ]
+          }
+        ]
+      }
+    ],
+    "figures": [
+      {
+        "id": "f1",
+        "label": "Ads and posts",
+        "value": 8,
+        "unit": "count",
+        "window": null,
+        "entity": "Studio Norte",
+        "source": {
+          "tool": "getCompetitorMoves",
+          "argsHash": "901229f1bfb37f96",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f2",
+        "label": "Ads and posts",
+        "value": 13,
+        "unit": "count",
+        "window": null,
+        "entity": "Studio Norte",
+        "source": {
+          "tool": "getCompetitorMoves",
+          "argsHash": "901229f1bfb37f96",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f3",
+        "label": "Ads and posts",
+        "value": 5,
+        "unit": "count",
+        "window": null,
+        "entity": "Studio Norte",
+        "source": {
+          "tool": "getCompetitorMoves",
+          "argsHash": "901229f1bfb37f96",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f4",
+        "label": "Ads and posts",
+        "value": 15,
+        "unit": "count",
+        "window": null,
+        "entity": "Casa Fit",
+        "source": {
+          "tool": "getCompetitorMoves",
+          "argsHash": "901229f1bfb37f96",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f5",
+        "label": "Ads and posts",
+        "value": 3,
+        "unit": "count",
+        "window": null,
+        "entity": "Casa Fit",
+        "source": {
+          "tool": "getCompetitorMoves",
+          "argsHash": "901229f1bfb37f96",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f6",
+        "label": "Ads and posts",
+        "value": 2,
+        "unit": "count",
+        "window": null,
+        "entity": "Pulso",
+        "source": {
+          "tool": "getCompetitorMoves",
+          "argsHash": "901229f1bfb37f96",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f7",
+        "label": "Ads and posts",
+        "value": 4,
+        "unit": "count",
+        "window": null,
+        "entity": "Pulso",
+        "source": {
+          "tool": "getCompetitorMoves",
+          "argsHash": "901229f1bfb37f96",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f8",
+        "label": "Ads and posts",
+        "value": 4,
+        "unit": "count",
+        "window": null,
+        "entity": "Casa Fit",
+        "source": {
+          "tool": "getCompetitorMoves",
+          "argsHash": "901229f1bfb37f96",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f9",
+        "label": "Ads and posts",
+        "value": 8,
+        "unit": "count",
+        "window": null,
+        "entity": "Casa Fit",
+        "source": {
+          "tool": "getCompetitorMoves",
+          "argsHash": "901229f1bfb37f96",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f10",
+        "label": "Ads and posts",
+        "value": 8,
+        "unit": "count",
+        "window": null,
+        "entity": "Studio Norte",
+        "source": {
+          "tool": "getCompetitorMoves",
+          "argsHash": "901229f1bfb37f96",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f11",
+        "label": "Ads and posts",
+        "value": 3,
+        "unit": "count",
+        "window": null,
+        "entity": "Pulso",
+        "source": {
+          "tool": "getCompetitorMoves",
+          "argsHash": "901229f1bfb37f96",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      }
+    ]
+  },
+  "summarizeOrganicDashboardData": {
+    "version": 1,
+    "title": {
+      "es": "Your networks side by side",
+      "en": "Your networks side by side"
+    },
+    "question": "Your networks side by side",
+    "columns": 1,
+    "blocks": [
+      {
+        "id": "networks",
+        "kind": "table",
+        "columns": [
+          "Reach",
+          "Likes",
+          "Comments"
+        ],
+        "rows": [
+          {
+            "label": "Instagram",
+            "cells": [
+              "f1",
+              "f2",
+              "f3"
+            ]
+          },
+          {
+            "label": "Facebook",
+            "cells": [
+              "f4",
+              "f5",
+              "f6"
+            ]
+          }
+        ]
+      }
+    ],
+    "figures": [
+      {
+        "id": "f1",
+        "label": "Reach",
+        "value": 48200,
+        "unit": "count",
+        "window": null,
+        "entity": "Instagram",
+        "source": {
+          "tool": "summarizeOrganicDashboardData",
+          "argsHash": "ec040f1f4454ff66",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f2",
+        "label": "Likes",
+        "value": 2100,
+        "unit": "count",
+        "window": null,
+        "entity": "Instagram",
+        "source": {
+          "tool": "summarizeOrganicDashboardData",
+          "argsHash": "ec040f1f4454ff66",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f3",
+        "label": "Comments",
+        "value": 240,
+        "unit": "count",
+        "window": null,
+        "entity": "Instagram",
+        "source": {
+          "tool": "summarizeOrganicDashboardData",
+          "argsHash": "ec040f1f4454ff66",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f4",
+        "label": "Reach",
+        "value": 12900,
+        "unit": "count",
+        "window": null,
+        "entity": "Facebook",
+        "source": {
+          "tool": "summarizeOrganicDashboardData",
+          "argsHash": "ec040f1f4454ff66",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f5",
+        "label": "Likes",
+        "value": 310,
+        "unit": "count",
+        "window": null,
+        "entity": "Facebook",
+        "source": {
+          "tool": "summarizeOrganicDashboardData",
+          "argsHash": "ec040f1f4454ff66",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      },
+      {
+        "id": "f6",
+        "label": "Comments",
+        "value": 44,
+        "unit": "count",
+        "window": null,
+        "entity": "Facebook",
+        "source": {
+          "tool": "summarizeOrganicDashboardData",
+          "argsHash": "ec040f1f4454ff66",
+          "asOf": "2026-12-28T12:00:00.000Z"
+        }
+      }
+    ]
+  }
+}

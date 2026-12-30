@@ -153,6 +153,9 @@ function sameUiCard(a: UiCard, b: UiCard): boolean {
   if (a.type === 'headless_batch' && b.type === 'headless_batch') {
     return a.data.batchId === b.data.batchId;
   }
+  if (a.type === 'composed_view' && b.type === 'composed_view') {
+    return a.data.toolCallId === b.data.toolCallId;
+  }
   // One progress card per generate_draft_media call, updated in place as each draft moves.
   if (a.type === 'draft_media' && b.type === 'draft_media') {
     return a.data.toolCallId === b.data.toolCallId;

@@ -28,6 +28,7 @@ import { presentAgentError } from './agentNotices';
 import { BulkPlanCard } from './BulkPlanCard';
 import { BulkRunPanel } from './BulkRunPanel';
 import { ClarificationChoices, clarificationQuestion } from './ClarificationChoices';
+import { ComposedViewCard } from './ComposedViewCard';
 import { ConceptPlan } from './ConceptPlan';
 import { CreativeContextCard } from './CreativeContextCard';
 import { DraftMediaProgressCard } from './DraftMediaCards';
@@ -133,6 +134,8 @@ function cardKey(card: UiCard, index: number): string {
       return `bulk_plan_card:${card.data.planId}`;
     case 'trend_chart':
       return `trend_chart:${card.data.title || index}`;
+    case 'composed_view':
+      return `composed_view:${card.data.toolCallId}`;
     case 'media_strip':
       return `media_strip:${card.data.toolCallId}`;
     case 'video_review':
@@ -363,6 +366,15 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
                       >
                         <TrendChartCard chart={card.data} />
                       </motion.div>
+                    );
+                  }
+                  if (card.type === 'composed_view') {
+                    return (
+                      <ComposedViewCard
+                        key={cardKey(card, i)}
+                        onAsk={canReply ? onReply : undefined}
+                        view={card.data.view}
+                      />
                     );
                   }
                   if (card.type === 'plan_card') {

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { agentDelegatedFrameSchema } from '../agents/cross-agent';
 import { mediaCostPlanSchema } from '../headless-content/costPlan';
 import { headlessCreativeBlocksSchema } from '../headless-content/styles';
+import { liveComposedViewSchema } from '../live/view/composed';
 import { aeoSnapshotCardSchema } from '../organic/aeo';
 import { uiMediaStripFrameSchema } from '../organic/chat-media';
 import { draftMediaQuoteSchema, uiDraftMediaFrameSchema } from '../organic/draft-media';
@@ -964,6 +965,16 @@ const toolOutputDeniedSchema = z.object({
     .loose(),
 });
 
+/**
+ * What a tool found, drawn: the JSON view Jaina composes for Live (live/view/composed.ts), here
+ * built by the server from the tool's own result. One per tool call.
+ */
+export const uiComposedViewSchema = z.object({
+  type: z.literal('ui.composed_view'),
+  data: z.object({ toolCallId: z.string().min(1), view: liveComposedViewSchema }),
+});
+export type OrganicComposedViewCard = z.infer<typeof uiComposedViewSchema>['data'];
+
 const uiTrendChartSchema = z.object({
   type: z.literal('ui.trend_chart'),
   data: organicTrendChartDataSchema,
@@ -1284,6 +1295,7 @@ export const organicStreamFrameSchema = z.discriminatedUnion('type', [
   toolErrorSchema,
   toolOutputDeniedSchema,
   uiTrendChartSchema,
+  uiComposedViewSchema,
   uiPlanCardSchema,
   uiPostCardSchema,
   uiPostEnqueuedSchema,

@@ -173,6 +173,7 @@ describe('metricOf — honest colour', () => {
   it('spend is neither good nor bad; a cost per result is low-is-good; results are high-is-good', () => {
     expect(metricOf({ label: 'Inversión', unit: 'currency', currency: 'MXN' }).neutral).toBe(true);
     expect(metricOf({ label: 'Spend', unit: 'currency' }).neutral).toBe(true);
+    expect(metricOf({ label: 'Frecuencia', unit: 'ratio' }).neutral).toBe(true);
     const cost = metricOf({ label: 'Costo por resultado', unit: 'currency' });
     expect(cost.lowIsGood).toBe(true);
     expect(cost.neutral).toBeUndefined();

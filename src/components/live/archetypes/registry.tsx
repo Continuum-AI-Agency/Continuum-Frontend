@@ -24,7 +24,7 @@ import { type ComponentType, Suspense, use, useMemo } from 'react';
 import { cn } from '@/lib/utils';
 import { HomeBriefModule } from '../brief/HomeBriefModule';
 import { LiveShimmer } from '../states/LiveStates';
-import { ComposedViewModule } from '../views/ComposedViewModule';
+import type { ComposedViewModuleProps } from '../views/ComposedViewModule';
 import { AlertView } from './renderers/Alert';
 import { BreakdownView } from './renderers/Breakdown';
 import { CalendarView } from './renderers/Calendar';
@@ -71,9 +71,9 @@ function ArchetypePlaceholder({ size }: { size: ArchetypeSize }) {
   );
 }
 
-/** A renderer whose view loads on first draw (or preload); it draws synchronously from then on. */
-function defineLazyRenderer<A extends LiveArchetype>(archetype: A, load: Loader<A>): LazyEntry {
-  let View: ViewOf<A> | null = null;
+/** A body in its own chunk: loaded on first draw (or preload), synchronous from then on. */
+function lazyBody<P extends { size: ArchetypeSize }>(load: () => Promise<ComponentType<P>>) {
+  let View: ComponentType<P> | null = null;
   let loading: Promise<void> | null = null;
   const preload = () => {
     loading ??= load().then(
@@ -81,31 +81,38 @@ function defineLazyRenderer<A extends LiveArchetype>(archetype: A, load: Loader<
         View = loaded;
       },
       (error: unknown) => {
-        // A chunk that failed (a deploy in between) is fetched again on the next draw.
         loading = null;
         throw error;
       },
     );
     return loading;
   };
-  function Loaded(props: ArchetypeViewProps<A>) {
+  function Loaded(props: P) {
     if (!View) use(preload());
-    const Ready = View as ViewOf<A> | null;
+    const Ready = View as ComponentType<P> | null;
     return Ready ? <Ready {...props} /> : null;
   }
-  function LazyArchetypeRendererEntry({ module, data, size }: ArchetypeRendererProps) {
-    const parsed = useMemo(() => parseArchetypeData(archetype, data), [data]);
-    if (!parsed.ok) return <InvalidState detail={parsed.error} />;
-    const props = { data: parsed.data as ArchetypeData[A], module, size };
+  function Body(props: P) {
     if (View) return <View {...props} />;
     return (
-      <Suspense fallback={<ArchetypePlaceholder size={size} />}>
+      <Suspense fallback={<ArchetypePlaceholder size={props.size} />}>
         <Loaded {...props} />
       </Suspense>
     );
   }
+  return { Body, preload, loaded: () => View !== null };
+}
+
+/** A heavy renderer: its payload is checked here, its view drawn from its own chunk. */
+function defineLazyRenderer<A extends LiveArchetype>(archetype: A, load: Loader<A>): LazyEntry {
+  const { Body, preload, loaded } = lazyBody<ArchetypeViewProps<A>>(load);
+  function LazyArchetypeRendererEntry({ module, data, size }: ArchetypeRendererProps) {
+    const parsed = useMemo(() => parseArchetypeData(archetype, data), [data]);
+    if (!parsed.ok) return <InvalidState detail={parsed.error} />;
+    return <Body data={parsed.data as ArchetypeData[A]} module={module} size={size} />;
+  }
   LazyArchetypeRendererEntry.displayName = `LiveArchetype(${archetype})`;
-  return { renderer: LazyArchetypeRendererEntry, preload, loaded: () => View !== null };
+  return { renderer: LazyArchetypeRendererEntry, preload, loaded };
 }
 
 /** A small renderer (a figure, a list, a few rows) stays in the canvas bundle and draws at once. */
@@ -164,11 +171,16 @@ export const LIVE_ARCHETYPES: Record<LiveArchetype, ArchetypeRenderer> = Object.
   Object.entries(ENTRIES).map(([archetype, entry]) => [archetype, entry.renderer]),
 ) as Record<LiveArchetype, ArchetypeRenderer>;
 
+/** The composed view and its JSON renderer load only for a canvas that holds one. */
+const composedView = lazyBody<ComposedViewModuleProps>(() =>
+  import('../views/ComposedViewModule').then((loaded) => loaded.ComposedViewModule),
+);
+
 // A catalog type that draws with its own body instead of its archetype's: a composed view's
 // envelope is a narrative rendering of the view it carries, drawn only when the view is unreadable.
 const BY_TYPE: Readonly<Record<string, ArchetypeRenderer>> = {
   [LIVE_COMPOSED_VIEW_TYPE]: function ComposedViewEntry(props: ArchetypeRendererProps) {
-    return <ComposedViewModule {...props} fallback={LIVE_ARCHETYPES[props.module.archetype]} />;
+    return <composedView.Body {...props} fallback={LIVE_ARCHETYPES[props.module.archetype]} />;
   },
   // The Jaina brief carries its three prompts (questions or approve-first actions) under its text.
   'home-brief': function HomeBriefEntry(props: ArchetypeRendererProps) {
@@ -189,10 +201,12 @@ export function preloadArchetype(archetype: LiveArchetype): Promise<void> {
 }
 
 /** Loads every renderer, or the ones named: after it resolves, every draw is synchronous. */
-export async function preloadArchetypes(
-  archetypes: readonly LiveArchetype[] = Object.keys(ENTRIES) as LiveArchetype[],
-): Promise<void> {
-  await Promise.all(archetypes.map((archetype) => ENTRIES[archetype].preload()));
+export async function preloadArchetypes(archetypes?: readonly LiveArchetype[]): Promise<void> {
+  const named = archetypes ?? (Object.keys(ENTRIES) as LiveArchetype[]);
+  await Promise.all([
+    ...named.map((archetype) => ENTRIES[archetype].preload()),
+    ...(archetypes ? [] : [composedView.preload()]),
+  ]);
 }
 
 /** True once every named renderer draws synchronously (loaded here or by any earlier preload). */

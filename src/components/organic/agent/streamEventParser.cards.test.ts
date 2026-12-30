@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-
+import { PIECES_VIEW } from '@/components/live/views/__fixtures__/view';
+import { collectResults } from './OrganicResultCard';
 import { parseOrganicStreamEvent } from './streamEventParser';
+import { upsertUiCard } from './useOrganicAgentReducer';
 
 // ui.post_card and ui.trend_chart payloads are now typed in @continuum/contracts;
 // the parser consumes those schemas instead of hand-normalizing. These lock the
@@ -39,6 +41,38 @@ describe('parseOrganicStreamEvent — typed ui.post_card', () => {
       data: { platform: 'instagram' },
     });
     expect(parsed.kind).toBe('invalid');
+  });
+});
+
+describe('parseOrganicStreamEvent — ui.composed_view', () => {
+  it('keeps a valid view with its tool call and refuses one that does not hold together', () => {
+    const frame = { type: 'ui.composed_view', data: { toolCallId: 'call-1', view: PIECES_VIEW } };
+    const parsed = parseOrganicStreamEvent(frame);
+    expect(parsed).toEqual({
+      kind: 'uiCard',
+      card: { type: 'composed_view', data: { toolCallId: 'call-1', view: PIECES_VIEW } },
+    });
+    const broken = { ...frame, data: { ...frame.data, view: { ...PIECES_VIEW, blocks: [] } } };
+    expect(parseOrganicStreamEvent(broken).kind).toBe('invalid');
+  });
+
+  it('a replayed view replaces its card, and its metrics are not listed twice', () => {
+    const card = {
+      type: 'composed_view' as const,
+      data: { toolCallId: 'call-1', view: PIECES_VIEW },
+    };
+    expect(upsertUiCard([card], card)).toHaveLength(1);
+    const call = {
+      toolCallId: 'call-1',
+      toolName: 'getMetricsComparison',
+      args: {},
+      ok: true,
+      result: {
+        presentation: { kind: 'metrics', metrics: [{ key: 'reach', unit: 'count', value: 3 }] },
+      },
+    };
+    expect(collectResults([call], undefined).results.size).toBe(1);
+    expect(collectResults([call], [card]).results.size).toBe(0);
   });
 });
 

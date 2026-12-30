@@ -1,8 +1,9 @@
 // Continuum Live — a view Jaina composes for one question ("Composición validada", stage 6).
 // Byte-identical in both contracts copies.
 //
-// Jaina never writes chart code. It combines APPROVED pieces — a KPI, a chart form the renderer
-// already draws, a table, a period comparison, a short text and an annotation on a series — into
+// An agent never writes chart code. It combines APPROVED pieces — a KPI, a chart form the renderer
+// already draws, a table, a period comparison, a short text, an annotation on a series, progress
+// to a goal, a heat grid, a flow, steps, findings and what to ask next — into
 // a small grid tailored to the question, and the Backend validates the whole view before anything
 // is placed (`Continuum-Backend/App/live/view/validate.ts`): the schema below, block limits,
 // chart-appropriateness rules, and grounding — every figure must equal (or be derived from) a value
@@ -53,6 +54,15 @@ export const LIVE_COMPOSED_VIEW_LIMITS = {
   textSentences: 2,
   noteChars: 140,
   labelChars: 80,
+  tabs: 4,
+  progressItems: 6,
+  heatColumns: 8,
+  heatRows: 7,
+  flowLinks: 16,
+  steps: 7,
+  findings: 5,
+  choices: 4,
+  lineChars: 200,
 } as const;
 
 /** A figure id: `f1`, `spend_7d`, … — what a block and a text cite. */
@@ -108,11 +118,18 @@ export const liveComposedFigureSchema = z
 export type LiveComposedDraftFigure = z.infer<typeof liveComposedDraftFigureSchema>;
 export type LiveComposedFigure = z.infer<typeof liveComposedFigureSchema>;
 
-/** Every block takes one to `columns` grid cells. */
+/**
+ * Every block takes one to `columns` grid cells. Blocks that name a `tab` show one tab at a time
+ * (by platform, by age and gender…); a block with none stays in sight above them.
+ */
 const blockBase = {
   id: liveComposedBlockIdSchema,
   span: z.number().int().min(1).max(LIVE_COMPOSED_VIEW_LIMITS.columns).optional(),
+  tab: label.optional(),
 };
+
+/** One line under a label: markdown-lite, figures cited as `{{ref}}`, no number of its own. */
+const line = z.string().trim().min(1).max(LIVE_COMPOSED_VIEW_LIMITS.lineChars);
 
 /** One headline figure, optionally against another (the same metric, another period or entity). */
 export const liveComposedKpiBlockSchema = z
@@ -238,6 +255,117 @@ export const liveComposedAnnotationBlockSchema = z
   })
   .strict();
 
+/** How far each figure is towards its goal (budget used, results against target). */
+export const liveComposedProgressBlockSchema = z
+  .object({
+    ...blockBase,
+    kind: z.literal('progress'),
+    title: label.optional(),
+    items: z
+      .array(
+        z
+          .object({ label, figure: liveComposedRefSchema, goal: liveComposedRefSchema })
+          .strict(),
+      )
+      .min(1)
+      .max(LIVE_COMPOSED_VIEW_LIMITS.progressItems),
+  })
+  .strict();
+
+/** A grid shaded by value (weekday by hour, competitor by angle). `null` is not measured, never 0. */
+export const liveComposedHeatBlockSchema = z
+  .object({
+    ...blockBase,
+    kind: z.literal('heat'),
+    title: label.optional(),
+    columns: z.array(label).min(2).max(LIVE_COMPOSED_VIEW_LIMITS.heatColumns),
+    rows: z
+      .array(
+        z
+          .object({
+            label,
+            cells: z
+              .array(liveComposedRefSchema.nullable())
+              .min(2)
+              .max(LIVE_COMPOSED_VIEW_LIMITS.heatColumns),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(LIVE_COMPOSED_VIEW_LIMITS.heatRows),
+  })
+  .strict();
+
+/** Where an amount went, from one named place to the next (budget → platform → campaign). */
+export const liveComposedFlowBlockSchema = z
+  .object({
+    ...blockBase,
+    kind: z.literal('flow'),
+    title: label.optional(),
+    links: z
+      .array(z.object({ from: label, to: label, figure: liveComposedRefSchema }).strict())
+      .min(2)
+      .max(LIVE_COMPOSED_VIEW_LIMITS.flowLinks),
+  })
+  .strict();
+
+export const LIVE_COMPOSED_STEP_STATES = ['done', 'current', 'next', 'blocked'] as const;
+/** A plan or a sequence in order, and where it stands. */
+export const liveComposedStepsBlockSchema = z
+  .object({
+    ...blockBase,
+    kind: z.literal('steps'),
+    title: label.optional(),
+    items: z
+      .array(
+        z
+          .object({ label, text: line.optional(), state: z.enum(LIVE_COMPOSED_STEP_STATES) })
+          .strict(),
+      )
+      .min(2)
+      .max(LIVE_COMPOSED_VIEW_LIMITS.steps),
+  })
+  .strict();
+
+export const LIVE_COMPOSED_FINDING_TONES = ['good', 'bad', 'watch'] as const;
+/** What was found: a claim, the line that explains it and the figure it stands on. */
+export const liveComposedFindingsBlockSchema = z
+  .object({
+    ...blockBase,
+    kind: z.literal('findings'),
+    title: label.optional(),
+    items: z
+      .array(
+        z
+          .object({
+            label,
+            text: line.optional(),
+            tone: z.enum(LIVE_COMPOSED_FINDING_TONES),
+            figure: liveComposedRefSchema.optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(LIVE_COMPOSED_VIEW_LIMITS.findings),
+  })
+  .strict();
+
+/**
+ * What to ask next. Choosing one sends `ask` as the person's own message and nothing more: a
+ * choice never changes an ad, a post or a budget (those keep their own approval).
+ */
+export const liveComposedChoicesBlockSchema = z
+  .object({
+    ...blockBase,
+    kind: z.literal('choices'),
+    title: label.optional(),
+    items: z
+      .array(z.object({ label, ask: line }).strict())
+      .min(2)
+      .max(LIVE_COMPOSED_VIEW_LIMITS.choices),
+  })
+  .strict();
+
 export const liveComposedBlockSchema = z.discriminatedUnion('kind', [
   liveComposedKpiBlockSchema,
   liveComposedFormBlockSchema,
@@ -245,6 +373,12 @@ export const liveComposedBlockSchema = z.discriminatedUnion('kind', [
   liveComposedCompareBlockSchema,
   liveComposedTextBlockSchema,
   liveComposedAnnotationBlockSchema,
+  liveComposedProgressBlockSchema,
+  liveComposedHeatBlockSchema,
+  liveComposedFlowBlockSchema,
+  liveComposedStepsBlockSchema,
+  liveComposedFindingsBlockSchema,
+  liveComposedChoicesBlockSchema,
 ]);
 export type LiveComposedBlock = z.infer<typeof liveComposedBlockSchema>;
 export type LiveComposedBlockKind = LiveComposedBlock['kind'];
@@ -307,7 +441,27 @@ export function liveComposedRefsOf(block: LiveComposedBlock): string[] {
       return liveComposedCitationsOf(block.body);
     case 'annotation':
       return [];
+    case 'progress':
+      return block.items.flatMap((item) => [item.figure, item.goal]);
+    case 'heat':
+      return block.rows.flatMap((row) => row.cells.filter((cell) => cell !== null));
+    case 'flow':
+      return block.links.map((link) => link.figure);
+    case 'steps':
+      return block.items.flatMap((item) => liveComposedCitationsOf(item.text ?? ''));
+    case 'findings':
+      return block.items.flatMap((item) => [
+        ...(item.figure ? [item.figure] : []),
+        ...liveComposedCitationsOf(item.text ?? ''),
+      ]);
+    case 'choices':
+      return [];
   }
+}
+
+/** The view's tabs in the order they first appear; empty when no block names one. */
+export function liveComposedTabsOf(view: Pick<LiveComposedView, 'blocks'>): string[] {
+  return [...new Set(view.blocks.flatMap((block) => (block.tab ? [block.tab] : [])))];
 }
 
 /** The validated view a `composed-view` module carries; null for any other module. */
@@ -348,9 +502,15 @@ export function liveComposedTextOf(
  * composed views yet still shows its title, its text and every figure it stands on.
  */
 export function liveComposedNarrativeOf(view: LiveComposedView, locale: LiveLocale): NarrativeData {
-  const paragraphs = view.blocks.flatMap((block) =>
-    block.kind === 'text' ? [liveComposedTextOf(block.body, view.figures, locale)] : [],
-  );
+  const told = (body: string) => liveComposedTextOf(body, view.figures, locale);
+  const paragraphs = view.blocks.flatMap((block) => {
+    if (block.kind === 'text') return [told(block.body)];
+    if (block.kind === 'steps' || block.kind === 'findings')
+      return block.items.map((item) =>
+        item.text ? `${item.label}: ${told(item.text)}` : item.label,
+      );
+    return [];
+  });
   return {
     headline: view.title[locale],
     paragraphs: paragraphs.length > 0 ? paragraphs : [view.question],

@@ -32,6 +32,10 @@ export function collectResults(calls: ToolCallEvent[] | undefined, cards: UiCard
     string,
     { data: OrganicChatPresentation; media: Map<string, ChatMediaItem> }
   >();
+  // A result drawn as a view is not listed a second time as bare metrics; its posts still are.
+  const drawn = new Set(
+    cards?.flatMap((card) => (card.type === 'composed_view' ? [card.data.toolCallId] : [])),
+  );
   for (const call of calls ?? []) {
     const result = call.result;
     if (call.ok !== true || !result || typeof result !== 'object' || !('presentation' in result))
@@ -41,7 +45,8 @@ export function collectResults(calls: ToolCallEvent[] | undefined, cards: UiCard
       data.posts?.sort(
         (a, b) => (a.at ? Date.parse(a.at) : Infinity) - (b.at ? Date.parse(b.at) : Infinity),
       );
-    if (data) results.set(call.toolCallId, { data, media: new Map() });
+    if (data && !(drawn.has(call.toolCallId) && !data.posts?.length))
+      results.set(call.toolCallId, { data, media: new Map() });
   }
   const remaining = results.size
     ? cards?.flatMap<UiCard>((card) => {

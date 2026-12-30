@@ -6,9 +6,12 @@
 // view) through `fallback`, so a drifted row still reads.
 
 import { liveComposedViewOf } from '@continuum/contracts';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
+import { useArchetypeLocale } from '../archetypes/copy';
 import type { ArchetypeRenderer, ArchetypeRendererProps } from '../archetypes/types';
+import { askAboutModule } from '../ask/selection';
 import { ComposedView } from './ComposedView';
+import { ViewAskProvider } from './desk';
 
 export type ComposedViewModuleProps = ArchetypeRendererProps & {
   /** Draws the module when it carries no valid view (the archetype's own renderer). */
@@ -22,6 +25,18 @@ export function ComposedViewModule({
   fallback: Fallback,
 }: ComposedViewModuleProps) {
   const view = useMemo(() => liveComposedViewOf(module), [module]);
+  const locale = useArchetypeLocale();
+  // A choice reaches the chat with the module it came from, as any question about a module does.
+  const ask = useCallback(
+    (text: string) => {
+      askAboutModule(module, text, locale);
+    },
+    [module, locale],
+  );
   if (!view) return <Fallback data={data} module={module} size={size} />;
-  return <ComposedView showTitle={false} size={size} view={view} />;
+  return (
+    <ViewAskProvider value={ask}>
+      <ComposedView showTitle={false} size={size} view={view} />
+    </ViewAskProvider>
+  );
 }

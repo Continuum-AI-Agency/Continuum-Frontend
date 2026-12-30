@@ -16,6 +16,7 @@ import {
   organicStreamFrameSchema,
   organicTrendChartDataSchema,
   proposedPlanSchema,
+  uiComposedViewSchema,
   videoEditorReviewSchema,
 } from '@continuum/contracts';
 import { z } from 'zod';
@@ -631,6 +632,12 @@ export function parseOrganicStreamEvent(raw: unknown): ParsedOrganicStreamEvent 
         kind: 'uiCard',
         card: { type: 'trend_chart', data: normalizeTrendChartEvent(frame) },
       };
+    case 'ui.composed_view': {
+      const view = uiComposedViewSchema.safeParse({ type, data: getEventPayload(frame) });
+      return view.success
+        ? { kind: 'uiCard', card: { type: 'composed_view', data: view.data.data } }
+        : { kind: 'invalid', type };
+    }
     case 'ui.plan_card': {
       // The bulk plan rides on the same frame, discriminated by data.kind.
       if (getEventPayload(frame).kind === 'bulk') {

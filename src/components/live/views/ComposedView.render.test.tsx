@@ -25,6 +25,8 @@ let ArchetypeBody: ComponentType<ArchetypeBodyProps>;
 beforeAll(async () => {
   ({ ComposedView } = await import('./ComposedView'));
   ({ ArchetypeBody } = await import('../archetypes/ArchetypeBody'));
+  // The composed view is its own chunk; loaded, it draws at once.
+  await (await import('../archetypes/registry')).preloadArchetypes();
 }, COLD_IMPORT_TIMEOUT_MS);
 afterEach(cleanup);
 

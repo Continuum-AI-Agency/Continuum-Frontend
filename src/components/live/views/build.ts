@@ -216,6 +216,34 @@ export function drawnFormOf(
   return { payload, shape, form: shape ? chooseForm(shape) : null };
 }
 
+export type FlowBlock = Extract<LiveComposedBlock, { kind: 'flow' }>;
+
+/** A flow block as the canvas's own sankey; null when no band of it can be drawn. */
+export function drawnFlowOf(
+  block: FlowBlock,
+  figures: FiguresById,
+): Pick<DrawnForm, 'form' | 'shape'> | null {
+  const sources = new Set(block.links.map((link) => link.from));
+  const targets = new Set(block.links.map((link) => link.to));
+  const names = [...new Set([...sources, ...targets])];
+  const keyOf = (name: string) => `n${names.indexOf(name)}`;
+  const flows = block.links.flatMap((link, index) => {
+    const amount = figureOf(figures, link.figure);
+    return amount ? [{ key: `l${index}`, from: keyOf(link.from), to: keyOf(link.to), amount }] : [];
+  });
+  if (flows.length !== block.links.length) return null;
+  const shape = shapeOf('sankey', {
+    nodes: names.map((name) => ({
+      key: keyOf(name),
+      label: name,
+      kind: !targets.has(name) ? 'budget' : sources.has(name) ? 'other' : 'result',
+    })),
+    flows,
+  });
+  const form = shape ? chooseForm(shape) : null;
+  return shape && form ? { form, shape } : null;
+}
+
 /** The change from `previous` to `current`, as a delta the shared formatter prints. */
 export function deltaBetween(
   current: Pick<LiveComposedFigure, 'value' | 'label' | 'unit' | 'currency'>,
