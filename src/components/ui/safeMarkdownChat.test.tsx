@@ -22,6 +22,30 @@ describe('encodeChatMarkdown', () => {
   });
 });
 
+describe("encodeChatMarkdown — a call's cited minute", () => {
+  const href = 'call:00000000-0000-4000-8000-000000000005#1322';
+
+  it('rides as a sentinel the link hardening keeps, with the marks around it still read', () => {
+    expect(encodeChatMarkdown(`Lo dijo en el [min 22:02](${href}).`)).toBe(
+      `Lo dijo en el \`\uE000cite\uE001min 22:02\uE001${href}\`.`,
+    );
+    expect(
+      encodeChatMarkdown(`En [window: últimos 7 días], [min 1:05](${href}) y [min 2:00](${href})`),
+    ).toBe(
+      `En últimos 7 días, \`\uE000cite\uE001min 1:05\uE001${href}\` y \`\uE000cite\uE001min 2:00\uE001${href}\``,
+    );
+  });
+
+  it('leaves other links, and a call link inside code, alone', () => {
+    expect(encodeChatMarkdown('[min 22:02](https://example.com)')).toBe(
+      '[min 22:02](https://example.com)',
+    );
+    expect(encodeChatMarkdown('[min 22:02](call:nope)')).toBe('[min 22:02](call:nope)');
+    const code = `\`[min 22:02](${href})\``;
+    expect(encodeChatMarkdown(code)).toBe(code);
+  });
+});
+
 describe('changeLabel', () => {
   it('puts the arrow in place of the sign', () => {
     expect(changeLabel('+18%')).toBe('▲ 18%');

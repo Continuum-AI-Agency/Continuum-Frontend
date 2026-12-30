@@ -31,12 +31,13 @@ describe('modulesToClear', () => {
   });
 
   it('keeps Now’s shared base and clears the person’s own modules', () => {
+    // Now's base is Ahora's slot table (LIVE_AHORA_BASE_TYPES); `home-overnight` is one of its types.
     const modules = [
       liveModule(1, { type: 'home-brief', layer: 'base' }),
-      liveModule(2, { type: 'home-health', layer: 'base' }),
+      liveModule(2, { type: 'home-overnight', layer: 'base' }),
       liveModule(3, { type: 'home-setup', layer: 'base' }),
       liveModule(4, { layer: 'base' }),
-      liveModule(5, { type: 'home-health', layer: 'personal' }),
+      liveModule(5, { type: 'home-overnight', layer: 'personal' }),
       liveModule(6, { layer: 'personal' }),
     ];
     const order = modules.map((module) => module.id);

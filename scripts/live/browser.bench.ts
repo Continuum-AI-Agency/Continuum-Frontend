@@ -9,7 +9,7 @@
  *
  * The real chain, every hop real:
  *   1. The Backend booted from THIS tree (../Continuum-Backend, its own .env, background workers,
- *      job workers and Watchman off) on a free loopback port, healthy on its own /healthz nonce,
+ *      job workers and Scout off) on a free loopback port, healthy on its own /healthz nonce,
  *      with the Frontend's origin in its CORS allowlist.
  *   2. The Frontend dev server from this tree on its own dist dir, on production Supabase,
  *      pointed at that Backend (API_URL and NEXT_PUBLIC_API_URL).
@@ -29,7 +29,7 @@
  *     removed is drawn in full (nothing ages off to a shelf); on desktop the canvas scrolls down
  *     inside its stage and never sideways.
  *   - The header: Ejecutar shows the Backend's own pending count (when deployed), the context meter its
- *     own score, the "…" menu holds the Watchman button (its overlay opens), the context meter
+ *     own score, the "…" menu holds the Scout button (its overlay opens), the context meter
  *     opens its drawer, "Chat" opens the chat drawer, and (desktop) Ahora is a panel tab, with no
  *     side column, so the canvas takes the stage's width.
  *   - The Recipe: a chip opens with at most LIVE_RECIPE_MAX_ALTERNATIVES alternatives.
@@ -1217,10 +1217,10 @@ async function benchVariant(
       shownScore !== null && Number(shownScore) === expected.score,
       `page ${shownScore ?? 'nothing'}`,
     );
-    // V3.1: Watchman and the other tools moved into the header's "…" menu.
+    // V3.1: Scout and the other tools moved into the header's "…" menu.
     await openHeaderMenu(page).catch(() => undefined);
-    const watchmanVisible = await page.getByTestId('watchman-button').isVisible();
-    check(`${tag}: the Watchman button is in the header menu`, watchmanVisible);
+    const scoutVisible = await page.getByTestId('scout-button').isVisible();
+    check(`${tag}: the Scout button is in the header menu`, scoutVisible);
     await sleep(400);
     await page.screenshot({ path: path.join(OUT_DIR, `${tag}-header-menu.png`) });
     await page.keyboard.press('Escape');
@@ -1384,13 +1384,13 @@ async function benchVariant(
         }
       });
 
-      // Watchman overlay and the context drawer open (and close).
+      // Scout overlay and the context drawer open (and close).
       for (const [testId, label] of [
-        ['watchman-button', 'Watchman overlay'],
+        ['scout-button', 'Scout overlay'],
         ['context-meter-button', 'context drawer'],
       ] as const) {
         await attempt(`${tag}: the ${label} opens`, async () => {
-          if (testId === 'watchman-button') await openHeaderMenu(page);
+          if (testId === 'scout-button') await openHeaderMenu(page);
           await page.getByTestId(testId).click({ timeout: 15_000 });
           const dialog = page.getByRole('dialog').first();
           const opened = await dialog

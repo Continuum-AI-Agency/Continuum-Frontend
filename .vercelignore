@@ -6,6 +6,11 @@ tests
 **/__tests__/**
 **/*.test.*
 **/*.spec.*
+# These four run in the build (scripts/build.mjs).
+!src/lib/library/multipartStorageUpload.test.ts
+!src/lib/library/resumableStorageUpload.test.ts
+!src/lib/library/uploadMediaAsset.test.ts
+!src/components/library/useMediaUpload.test.ts
 
 # Dev-only route harnesses (also excluded from the build via next.config
 # pageExtensions, which is what a Git deployment actually honours).

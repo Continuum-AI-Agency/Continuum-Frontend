@@ -12,13 +12,17 @@
 // only decides which one an envelope is and what it says.
 
 import type { LiveArchetype, LiveEnvelope, LiveModule, LiveReasonCode } from '@continuum/contracts';
-import { CloudOff, Plug } from '@/components/icons';
+import { CloudOff, Plug, PlugZap, RotateCcw } from '@/components/icons';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
 import { useActiveTurnProgress, useProgressClock, waitingPartFor } from '../progress/store';
 import { partDoing, partWait } from '../progress/words';
 import { LiveEmpty, LiveError, LiveLoading, LiveShimmer as Shimmer } from '../states/LiveStates';
-import { fixToAction } from './actions';
+import { CALL_PRIMARY, FailureBox } from '../calllive/CallCards';
+import { fixToAction, useArchetypeAction, useHasActionHandler } from './actions';
 import { useArchetypeCopy, useArchetypeLocale } from './copy';
+import { type NotRead, notReadOf } from './notRead';
 import { ActionButton } from './primitives';
 import type { ArchetypeSize } from './types';
 
@@ -146,6 +150,12 @@ function EnvelopeReason({ detail, children }: { detail?: string; children: strin
  */
 const MACHINE_REASON = /^[\w.:/-]+$/;
 
+/** Whether the read said why in a person's words (not empty, not a machine code). */
+function ownWords(envelope: LiveEnvelope): boolean {
+  const reason = envelope.reason?.trim();
+  return Boolean(reason) && !MACHINE_REASON.test(reason ?? '');
+}
+
 function reasonOf(
   envelope: LiveEnvelope,
   fallback: string,
@@ -156,8 +166,85 @@ function reasonOf(
   return coded;
 }
 
+/**
+ * A read that did not land, drawn as the calls' board draws it (approved 2026-12-28): no figures,
+ * the red box with why, then the way back — «Volver a conectar <plataforma>» for a broken
+ * connection, and «Volver a leer» (owner 2026-12-29). The header says «No se pudo leer».
+ */
+function NotReadState({
+  module,
+  envelope,
+  notRead,
+}: {
+  module: LiveModule;
+  envelope: LiveEnvelope;
+  notRead: NotRead;
+}) {
+  const copy = useArchetypeCopy();
+  const run = useArchetypeAction(module);
+  const handled = useHasActionHandler();
+  const reconnect = notRead.kind === 'reconnect' ? notRead : null;
+  const readAgain = !module.locked && (reconnect !== null || retryable(envelope));
+  const reconnectLabel = reconnect ? copy.reconnect(reconnect.platform) : '';
+  const reconnectClass = cn(buttonVariants({ size: 'sm', variant: 'cta' }), CALL_PRIMARY);
+  // Another way out the read named (not a reconnect): it stays, after «Volver a leer».
+  const otherFix = !reconnect && envelope.fix ? fixToAction(envelope.fix) : null;
+  return (
+    <div
+      className="flex flex-col gap-2 py-1"
+      data-envelope-state={envelope.status}
+      data-not-read={notRead.kind}
+    >
+      <FailureBox
+        detail={envelope.reason}
+        text={
+          reconnect && !ownWords(envelope)
+            ? copy.reconnectReason(reconnect.platform)
+            : reasonOf(envelope, copy.reasons.read_failed, copy.reasons)
+        }
+      />
+      {reconnect || readAgain || otherFix ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {reconnect && handled ? (
+            <Button
+              className={reconnectClass}
+              data-action-kind="href"
+              onClick={() => run({ label: reconnectLabel, kind: 'href', value: reconnect.href })}
+              size="sm"
+              type="button"
+            >
+              <PlugZap aria-hidden="true" />
+              {reconnectLabel}
+            </Button>
+          ) : reconnect ? (
+            <Link className={reconnectClass} data-action-kind="href" href={reconnect.href}>
+              <PlugZap aria-hidden="true" />
+              {reconnectLabel}
+            </Link>
+          ) : null}
+          {readAgain ? (
+            <Button
+              data-action-kind="op"
+              onClick={() => run({ label: copy.readAgain, kind: 'op', value: 'refresh' })}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              <RotateCcw aria-hidden="true" />
+              {copy.readAgain}
+            </Button>
+          ) : null}
+          {otherFix ? <ActionButton action={otherFix} module={module} /> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function MissingState({ module, envelope }: { module: LiveModule; envelope: LiveEnvelope }) {
   const copy = useArchetypeCopy();
+  const notRead = notReadOf(envelope);
+  if (notRead) return <NotReadState envelope={envelope} module={module} notRead={notRead} />;
   const needsConnection =
     envelope.reasonCode === 'no_ad_account' ||
     envelope.reasonCode === 'no_organic_account' ||
@@ -198,6 +285,8 @@ export function UnavailableState({
   envelope: LiveEnvelope;
 }) {
   const copy = useArchetypeCopy();
+  const notRead = notReadOf(envelope);
+  if (notRead) return <NotReadState envelope={envelope} module={module} notRead={notRead} />;
   return (
     <LiveError
       action={

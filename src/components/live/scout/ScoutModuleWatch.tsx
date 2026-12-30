@@ -25,9 +25,9 @@ import {
 import { cn } from '@/lib/utils';
 import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { useOptionalLiveContext } from '../shell/LiveContext';
-import { ruleSentence } from '../watchman/format';
 import { useRemoveScoutWatch, useScoutWatches } from './api';
 import { useScoutCopy, useScoutLocale } from './copy';
+import { ruleSentence } from './rules/format';
 
 // The form (selects, toggles, the scope list) is a chunk of its own, loaded when idle or when
 // someone reaches for the menu item; the dialog opens once it is in, so it never draws empty.

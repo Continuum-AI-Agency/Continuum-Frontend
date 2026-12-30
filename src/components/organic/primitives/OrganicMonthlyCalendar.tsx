@@ -150,7 +150,7 @@ const DraftChip = React.memo(function DraftChip({
   const { setNodeRef, listeners, setActivatorNodeRef, activatorAttributes, isDragging, style } =
     useDraftDragHandle(draft.id, destinationKey(draft));
   const [isPreviewOpen, setIsPreviewOpen] = React.useState(false);
-  const { label: statusLabel } = draftStatusPresentation(draft.status, uiText);
+  const { label: statusLabel } = draftStatusPresentation(draft.status, uiText, draft.publishPause);
   const saveFailed = useCalendarStore((state) => state.saveFailedDraftIds.includes(draft.id));
 
   // Drag start has to close an open preview, not merely refuse to open a new one: the
@@ -244,7 +244,7 @@ const DraftChip = React.memo(function DraftChip({
                     {saveFailed ? (
                       <TriangleAlert className="size-3 shrink-0 text-destructive" aria-hidden />
                     ) : (
-                      <StatusDot status={draft.status} />
+                      <StatusDot status={draft.status} pause={draft.publishPause} />
                     )}
                     {solo && draft.timeLabel && (
                       <span className="sr-only text-[11px] tabular-nums text-muted-foreground @[96px]/day:not-sr-only @[96px]/day:flex-1">

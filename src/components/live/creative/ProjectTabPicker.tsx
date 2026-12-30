@@ -126,17 +126,37 @@ export function ProjectTabPickerView({
 export function ProjectTabPicker({
   brandId,
   suggestedName,
+  chosen = null,
   fallbackLocale = 'es',
 }: {
   brandId: string;
   suggestedName: string | null;
+  /** The tab already chosen: the picker folds to it. */
+  chosen?: { name: string; created: boolean } | null;
   fallbackLocale?: LiveLocale;
 }) {
   const locale = useLiveCanvasLocale(fallbackLocale);
-  const copy = creativeCopyFor(locale).picker;
-  const projects = useLiveProjects(brandId);
+  const { picker: copy, fold } = creativeCopyFor(locale);
+  const projects = useLiveProjects(brandId, !chosen);
   const create = useCreateLiveProject(brandId);
   const [error, setError] = useState<string | null>(null);
+  if (chosen) {
+    return (
+      <p
+        className="m-0 flex items-center gap-[6px] text-[12.5px] leading-[1.45] text-[var(--live-chrome-ink-muted)]"
+        data-testid="project-tab-chosen"
+      >
+        <WandSparkles
+          aria-hidden="true"
+          className="size-[14px] shrink-0 text-[var(--live-chrome-accent)]"
+        />
+        <span className="truncate">
+          {fold.tab} · {chosen.name}
+          {chosen.created ? ` · ${fold.fresh}` : ''}
+        </span>
+      </p>
+    );
+  }
   return (
     <ProjectTabPickerView
       locale={locale}

@@ -16,7 +16,7 @@ export const LIVE_REALTIME_TABLES = {
   events: 'live_events',
   /** V2 (20261204000400): a call's extraction, shown when it lands. */
   calls: 'live_calls',
-  /** "Live escucha la llamada" (20261228230000): a call's grey cards, approved by the first tap. */
+  /** "Live escucha la llamada" (20261229174922): a call's grey cards, approved by the first tap. */
   callCards: 'live_call_cards',
   /** The call itself: who shares, whether it still runs (a watching phone learns it ended). */
   callStreams: 'live_call_streams',

@@ -26,7 +26,8 @@ import {
 // tentative calendar drafts, and scheduling or publishing puts a post in front of people.
 // The server re-checks every transition; these functions only decide what the card offers.
 
-export type ProposalAction = CreativeDecision['action'];
+/** `campaign` is decided from Live only: the workspace route refuses it here. */
+export type ProposalAction = Exclude<CreativeDecision['action'], 'campaign'>;
 export type GateKey = 'run' | 'place' | 'deliver';
 export type GateState = 'done' | 'open' | 'locked' | 'closed';
 export type GateLock =
@@ -550,15 +551,22 @@ export type StepFailure = {
   retrySafe: boolean;
 };
 
+/** Failures of a proposal still `running`: its finished pieces stay and the step can go again. */
+const RESUMABLE: ReadonlySet<CreativeStepFailure> = new Set([
+  'placement_partial',
+  'campaign_not_filed',
+]);
+
 /**
  * The failure the Backend recorded on the proposal, read by kind so the card localizes it and
  * never prints the stored sentence. A partial placement is still running: its finished drafts
- * stay, and placing again resumes only the missing slots.
+ * stay, and placing again resumes only the missing slots. So are ads not sent to Ejecutar: the
+ * finished pieces stay, and sending them again is Live's decision.
  */
 export function stepFailure(proposal: CreativeProposal): StepFailure | null {
   if (proposal.status !== 'failed' && proposal.status !== 'running') return null;
   const kind = creativeStepFailureOf(proposal.error);
-  if (!kind || (proposal.status === 'running' && kind !== 'placement_partial')) return null;
+  if (!kind || (proposal.status === 'running' && !RESUMABLE.has(kind))) return null;
   return { kind, ...CREATIVE_STEP_FAILURE_GUIDANCE[kind] };
 }
 

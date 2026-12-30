@@ -29,6 +29,7 @@ describe('proxy matcher', () => {
     expect(proxyMatches('/sitemap.xml')).toBe(false);
     expect(proxyMatches('/icon.png')).toBe(false);
     expect(proxyMatches('/manifest.json')).toBe(false);
+    expect(proxyMatches('/assets/login/horizon-wide.avif')).toBe(false);
   });
 
   it('localizes the anonymous share-link viewer without requiring a session', () => {

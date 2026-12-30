@@ -472,6 +472,13 @@ describe('the close', () => {
     );
   });
 
+  it('says the brand’s retention in its setting’s own words, not in days', () => {
+    expect(es.transcriptGone(90)).toBe('La transcripción ya no está guardada: se guarda 3 meses.');
+    expect(es.transcriptGone(14)).toBe('La transcripción ya no está guardada: se guarda 2 semanas.');
+    expect(en.transcriptGone(365)).toBe('The transcript is no longer saved: transcripts are kept 1 year.');
+    expect(es.transcriptGone(null)).toBe('La transcripción ya no está guardada.');
+  });
+
   it('with nothing asked off-card the button only keeps or archives the board', () => {
     const closed = { ...fixClosed('en', [added]), requests: [] };
     render(

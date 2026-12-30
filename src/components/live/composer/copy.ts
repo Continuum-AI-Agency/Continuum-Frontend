@@ -136,6 +136,12 @@ export type ChatCopy = {
   /** What the agent is reading while it works, and the one line it folds into. */
   stepsWorking: string;
   stepsDone: (reads: number) => string;
+  /** The project tab the conversation makes creative in. */
+  creativeTab: (project: string) => string;
+  /** The person's answer to "¿En qué pestaña lo armo?", sent as their next message. */
+  buildInTab: (project: string) => string;
+  /** What "Ajustar" writes in the composer, for the person to finish. */
+  adjustCreative: (title: string, project: string | null) => string;
   /** The two-beat answer (5A): the block under the first conclusion while parts are on their way. */
   progressLeft: (parts: number) => string;
   progressBuilt: (ready: number, building: number) => string;
@@ -279,6 +285,10 @@ const ES: ChatCopy = {
   showDetail: 'Ver detalle',
   stepsWorking: 'Preparando la respuesta',
   stepsDone: (reads) => (reads === 1 ? 'Leyó 1 fuente' : `Leyó ${reads} fuentes`),
+  creativeTab: (project) => `Los creativos van a “${project}”`,
+  buildInTab: (project) => `En “${project}”.`,
+  adjustCreative: (title, project) =>
+    project ? `En “${project}”, ajusta “${title}”: ` : `Ajusta “${title}”: `,
   progressLeft: (parts) => (parts === 1 ? 'Sigo con 1 parte' : `Sigo con ${parts} partes`),
   progressBuilt: (ready, building) =>
     `Jaina armó ${ready === 1 ? '1 módulo' : `${ready} módulos`} y está armando ${building === 1 ? '1 más' : `${building} más`}`,
@@ -417,6 +427,10 @@ const EN: ChatCopy = {
   showDetail: 'Show detail',
   stepsWorking: 'Preparing the answer',
   stepsDone: (reads) => (reads === 1 ? 'Read 1 source' : `Read ${reads} sources`),
+  creativeTab: (project) => `Creatives go to “${project}”`,
+  buildInTab: (project) => `In “${project}”.`,
+  adjustCreative: (title, project) =>
+    project ? `In “${project}”, adjust “${title}”: ` : `Adjust “${title}”: `,
   progressLeft: (parts) => (parts === 1 ? 'Still on 1 part' : `Still on ${parts} parts`),
   progressBuilt: (ready, building) =>
     `Jaina built ${ready === 1 ? '1 module' : `${ready} modules`} and is building ${building} more`,

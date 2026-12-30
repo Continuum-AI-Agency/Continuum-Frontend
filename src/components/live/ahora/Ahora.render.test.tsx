@@ -1,9 +1,11 @@
 // Ahora on the Now tab (owner pick B, approved 2026-12-29): the base drawn in the order the
 // Backend served, one titled section per slot; «Sin novedades» folded; the reader's arrangement
 // (take off, bring back) asked of the Backend and adopted at once; and the order held while the page
-// is open, with the pill «N new items above» when something would climb. The canvas is the
-// gallery's invented brand at 08:40 (../__gallery__/ahora.ts); module bodies are stood in for, and
-// the HTTP client is the only other stand-in: it answers the arrangement route as the Backend does.
+// is open, with the pill «N new items above» when something would climb — but for the first reads
+// of a visit, which settle the order without one. The canvas is the gallery's invented brand at
+// 08:40 (../__gallery__/ahora.ts), and the boards found on real brands rebuilt with invented data;
+// module bodies are stood in for, and the HTTP client is the only other stand-in: it answers the
+// arrangement route as the Backend does, and Scout's night.
 
 import {
   afterAll,
@@ -17,22 +19,39 @@ import {
 } from 'bun:test';
 import {
   applyLiveAhoraPrefs,
+  type LiveAhoraPlan,
   type LiveAhoraPrefs,
   type LiveAhoraPrefsOp,
   type LiveModule,
   type LiveNowResponse,
+  type ScoutFinding,
+  type ScoutOvernightResponse,
 } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { ApiError } from '@/lib/api/errors';
-import { AHORA_PAUSE, AHORA_SCENE_NOW, ahoraScene, ahoraScenePlan } from '../__gallery__/ahora';
+import {
+  AHORA_PAUSE,
+  AHORA_SCENE_NOW,
+  ahoraBoardServed,
+  ahoraScene,
+  ahoraScenePlan,
+} from '../__gallery__/ahora';
 
 const COLD_IMPORT_TIMEOUT_MS = 30_000;
 const BRAND_ID = '00000000-0000-4000-8000-00000000a110';
 
 const posted: LiveAhoraPrefsOp[] = [];
 let stored: LiveAhoraPrefs = { pins: [], demoted: {}, hidden: [] };
+const NO_FINDINGS: ScoutOvernightResponse = {
+  since: '2026-12-29T22:00:00.000Z',
+  firstVisit: false,
+  findings: [],
+  unread: false,
+};
+/** What Scout answers for the night (its own read, beside Now's). */
+let scoutNight: ScoutOvernightResponse = NO_FINDINGS;
 
 mock.module('@/lib/api/http', () => {
   const request = async ({
@@ -53,6 +72,7 @@ mock.module('@/lib/api/http', () => {
       }
       return { prefs: stored };
     }
+    if (path.startsWith('/api/live/scout/overnight')) return scoutNight;
     throw new ApiError(`${method} ${path} is not served here`, 404);
   };
   return { request, http: { request } };
@@ -85,6 +105,7 @@ afterEach(() => {
   cleanup();
   posted.length = 0;
   stored = { pins: [], demoted: {}, hidden: [] };
+  scoutNight = NO_FINDINGS;
   setSystemTime(new Date(AHORA_SCENE_NOW.morning));
 });
 afterAll(() => setSystemTime());
@@ -109,6 +130,18 @@ function servedNow({
 } = {}): LiveNowResponse {
   const { modules, order, plan } = ahoraScenePlan(pause ? 'paused' : 'morning', 'en');
   return {
+    ...nowOf(modules, order, ahora ? plan : null),
+    ...(pause ? { pause: { ...AHORA_PAUSE, payer: pause } } : {}),
+  };
+}
+
+/** Now as the Backend answers it: these modules in this order, with this plan. */
+function nowOf(
+  modules: LiveModule[],
+  order: string[],
+  plan: LiveAhoraPlan | null,
+): LiveNowResponse {
+  return {
     canvas: {
       id: '00000000-0000-4000-8000-0000000000a7',
       brandId: BRAND_ID,
@@ -121,8 +154,7 @@ function servedNow({
       updatedAt: '2026-12-30T14:00:00.000Z',
     } as LiveNowResponse['canvas'],
     modules,
-    ...(ahora ? { ahora: plan } : {}),
-    ...(pause ? { pause: { ...AHORA_PAUSE, payer: pause } } : {}),
+    ...(plan ? { ahora: plan } : {}),
   };
 }
 
@@ -280,6 +312,88 @@ describe('Ahora on Now', () => {
     await waitFor(() => expect(drawnSlots().at(-1)).toBe('competition'));
     expect(screen.queryByTestId('live-ahora-pill')).toBeNull();
     expect(posted.at(-1)?.op).toBe('seen');
+  });
+
+  it('a first opening while new modules read settles on the order their reads give, no pill', async () => {
+    // A board found on a real brand on 2026-12-30, rebuilt: Now had just added Ahora's new modules
+    // and served the order with them still on their first read.
+    setSystemTime(new Date(AHORA_SCENE_NOW['first-open']));
+    const { modules, landed, order, plan } = ahoraBoardServed('first-open', 'en');
+    const client = drawNow(nowOf(modules, order, plan));
+    await opened();
+    // What the page drew and held on 12-30: «Waiting on you» under the reads already stored.
+    expect(drawnSlots().slice(0, 3)).toEqual(['best', 'organicWeek', 'waiting']);
+
+    const read = new Set(
+      modules.filter((module) => module.envelope.status === 'pending').map((m) => m.id),
+    );
+    await act(async () => {
+      foldModulesIntoCache(
+        client,
+        BRAND_ID,
+        landed
+          .filter((module) => read.has(module.id))
+          .map((module, index) => ({ ...module, seq: 1000 + index })),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    await waitFor(() =>
+      expect(drawnSlots()).toEqual(['waiting', 'pacing', 'fading', 'best', 'organicWeek']),
+    );
+    expect(screen.queryByTestId('live-ahora-pill')).toBeNull();
+    expect(posted.at(-1)).toEqual({
+      op: 'seen',
+      order: ['summary', 'waiting', 'pacing', 'fading', 'best', 'organicWeek'],
+    });
+    // What only says it has nothing is a line: the studio, the planner, the competition, and one
+    // «Overnight» for Optimizer's night and Scout's.
+    const quiet = screen.getByTestId('live-ahora-quiet');
+    expect(
+      [...quiet.querySelectorAll('[data-ahora-quiet]')].map((line) =>
+        line.getAttribute('data-ahora-quiet'),
+      ),
+    ).toEqual(['overnight', 'studio', 'planner', 'competition']);
+    expect(quiet.querySelector('[data-ahora-quiet="overnight"]')?.textContent).toContain(
+      'Nothing ran on its own overnight and Scout saw no changes',
+    );
+    expect(screen.queryByTestId('scout-overnight')).toBeNull();
+  });
+
+  it('one «Overnight»: what Scout found that night is in it, and no «What changed overnight»', async () => {
+    const finding: ScoutFinding = {
+      id: '00000000-0000-4000-8000-00000000f001',
+      ruleId: '00000000-0000-4000-8000-00000000f002',
+      firedAt: '2026-12-30T09:10:00.000Z', // 03:10 local
+      metric: 'cpa',
+      metricLabel: 'Cost per class',
+      unit: 'currency',
+      currency: 'MXN',
+      entity: { level: 'account', id: 'act-1', name: 'All accounts', platform: 'meta' },
+      window: '1d',
+      windowSince: '2026-12-29T06:00:00.000Z',
+      windowUntil: '2026-12-30T06:00:00.000Z',
+      before: 180,
+      after: 231,
+      threshold: null,
+      changePct: 28,
+      direction: 'up',
+      good: false,
+      headline: 'Cost per class rose 28% overnight',
+      why: 'Two ad sets ran out of their audience.',
+      action: null,
+      moduleId: null,
+    } as ScoutFinding;
+    scoutNight = { ...NO_FINDINGS, findings: [finding] };
+    drawNow(servedNow());
+    await opened();
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-section="ahora:overnight"]')?.textContent ?? '',
+      ).toContain('Cost per class rose 28% overnight'),
+    );
+    expect(screen.queryByTestId('scout-overnight')).toBeNull();
+    expect(screen.queryByTestId('live-ahora-pill')).toBeNull();
   });
 
   it('paused for non-payment: says since when, folds what is paid, and the owner can pay', async () => {

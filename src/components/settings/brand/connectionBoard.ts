@@ -39,6 +39,22 @@ export type BoardProblem =
 /** One fix per problem. `assign` opens the brand's account picker (which also connects/reconnects). */
 export type BoardFix = 'connect' | 'reconnect' | 'choose' | 'crm_setup' | 'crm_review';
 
+/**
+ * One of two links of the same account (two people connected it). Reads take the up-to-date one
+ * (Backend: the one with the read permission, renewed last); the board marks the other «No se usa».
+ */
+export type BoardTwin = {
+  readFrom: boolean;
+  /** The login's read permission (reach and engagement): what decides which link is read. */
+  readGrant: 'granted' | 'lacking' | 'unknown';
+  needsReconnect: boolean;
+  /** When the login was last written (a connect, a reconnect, a token refresh). */
+  renewedAt: string | null;
+};
+
+/** What the Backend says about each link of an account linked twice (GET /api/live/connections/twins). */
+export type ConnectionTwinInput = BoardTwin & { integrationAccountId: string };
+
 export type BoardAccount = {
   id: string;
   name: string;
@@ -49,6 +65,8 @@ export type BoardAccount = {
   /** A TikTok advertiser, listed next to the TikTok profile. */
   isAds: boolean;
   broken: boolean;
+  /** Set when this account is linked twice to the brand; null otherwise. */
+  twin: BoardTwin | null;
 };
 
 export type BoardRow = {
@@ -151,30 +169,39 @@ export type BoardInput = {
   syncTimes?: Readonly<Record<string, string>>;
   /** Sales sources (CRM / sheet webhooks): `undefined` while loading, `null` when unreadable. */
   salesSources?: readonly Pick<CapiSource, 'id' | 'name' | 'enabled' | 'lastReceivedAt'>[] | null;
+  /** The links of accounts linked twice; absent while unread (every account then stays single). */
+  twins?: readonly ConnectionTwinInput[] | null;
 };
 
 function platformRow(id: BoardRowId, input: BoardInput): BoardRow {
   const raw = accountsOf(id, input.summary);
   const ownStatus = new Map((input.ownedConnections ?? []).map((c) => [c.id, c.status]));
+  const twinOf = new Map((input.twins ?? []).map((t) => [t.integrationAccountId, t]));
   const accounts: BoardAccount[] = raw.map((a) => {
+    const twin = twinOf.get(a.integrationAccountId);
     const viaOwn = ownStatus.has(a.providerIntegrationId);
     const connectionDead = viaOwn && !isActive(ownStatus.get(a.providerIntegrationId) ?? null);
     return {
       id: a.integrationAccountId,
       name: a.name || a.alias || a.externalAccountId || '—',
       externalId: a.externalAccountId,
-      viaUserId:
-        a.ownerUserId && a.ownerUserId !== input.currentUserId ? a.ownerUserId : null,
+      viaUserId: a.ownerUserId && a.ownerUserId !== input.currentUserId ? a.ownerUserId : null,
       isAds: Boolean(a.isAds),
       broken: !isActive(a.status) || connectionDead,
+      twin: twin
+        ? {
+            readFrom: twin.readFrom,
+            readGrant: twin.readGrant,
+            needsReconnect: twin.needsReconnect,
+            renewedAt: twin.renewedAt,
+          }
+        : null,
     };
   });
   const lastSyncAt = newest(raw.map((a) => input.syncTimes?.[a.integrationAccountId]));
   const linkedAt = newest(raw.map((a) => a.linkedAt));
   const lightPlatform = LIGHT_OF[id];
-  const light = lightPlatform
-    ? input.lights?.find((l) => l.platform === lightPlatform)
-    : undefined;
+  const light = lightPlatform ? input.lights?.find((l) => l.platform === lightPlatform) : undefined;
   const brokenCount = accounts.filter((a) => a.broken).length;
 
   const base = { id, accounts, lastSyncAt, linkedAt, brokenCount };
@@ -208,6 +235,7 @@ function crmRow(input: BoardInput): BoardRow {
     viaUserId: null,
     isAds: false,
     broken: !s.enabled,
+    twin: null,
   }));
   const lastSyncAt = newest(sources.map((s) => s.lastReceivedAt));
   const withSync = { ...base, accounts, lastSyncAt };
@@ -239,6 +267,46 @@ export function listedAccounts(
 ): BoardAccount[] {
   const ordered = [...accounts].sort((a, b) => Number(b.broken) - Number(a.broken));
   return expanded ? ordered : ordered.slice(0, limit);
+}
+
+export type AccountGroup =
+  | { kind: 'single'; account: BoardAccount }
+  | { kind: 'twins'; externalId: string; name: string; accounts: BoardAccount[] };
+
+/**
+ * The accounts as the board lists them: the links of one account linked twice together (the one
+ * read first), every other account alone, in the order given.
+ */
+export function twinGroups(accounts: readonly BoardAccount[]): AccountGroup[] {
+  const groups: AccountGroup[] = [];
+  const pairs = new Map<string, Extract<AccountGroup, { kind: 'twins' }>>();
+  for (const account of accounts) {
+    const key = account.twin && account.externalId ? account.externalId : null;
+    if (!key) {
+      groups.push({ kind: 'single', account });
+      continue;
+    }
+    const pair = pairs.get(key);
+    if (pair) pair.accounts.push(account);
+    else {
+      const created = {
+        kind: 'twins' as const,
+        externalId: key,
+        name: account.name,
+        accounts: [account],
+      };
+      pairs.set(key, created);
+      groups.push(created);
+    }
+  }
+  for (const pair of pairs.values())
+    pair.accounts.sort((a, b) => Number(b.twin?.readFrom) - Number(a.twin?.readFrom));
+  // A link whose twin is not on this board (another brand's, or not tagged here) is listed alone.
+  return groups.map((group) =>
+    group.kind === 'twins' && group.accounts.length < 2
+      ? { kind: 'single', account: group.accounts[0] as BoardAccount }
+      : group,
+  );
 }
 
 export function boardCounts(rows: readonly BoardRow[]) {

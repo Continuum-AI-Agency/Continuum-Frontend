@@ -4,10 +4,12 @@
 import {
   CREATIVE_STEP_FAILURE_TEXT,
   type CreativeProposal,
+  type CreativeSketches,
   creativeProposalSchema,
   type LiveProject,
+  type LiveProjectAd,
+  type LiveProjectCampaign,
 } from '@continuum/contracts';
-import type { CreativePreviewsHook } from '../ficha';
 
 export const CREATIVE_BRAND_ID = '00000000-0000-4000-8000-00000000c0b1';
 export const CREATIVE_CANVAS_ID = '00000000-0000-4000-8000-00000000c0c1';
@@ -118,6 +120,73 @@ const slot = (status: string, i: number, ref = 'v3_feed') => ({
   ...(status !== 'ready' ? { draftId: `00000000-0000-4000-8000-0000000d0${i}a0`, revision: '2026-12-28T12:10:00Z' } : {}),
 });
 
+export const CREATIVE_BASE_ASSET_ID = '00000000-0000-4000-8000-00000000c0f1';
+export const CREATIVE_BASE_VERSION_ID = '00000000-0000-4000-8000-00000000c0f2';
+
+/** What the request said (contracts CREATIVE_REQUEST_FIELDS): a variation of a Planner post. */
+const asked = {
+  summary: '3 variaciones para probar otro gancho',
+  base: {
+    media: 'image',
+    label: 'Carrusel de la clase gratis',
+    draftId: '00000000-0000-4000-8000-00000000c0f3',
+    assetId: CREATIVE_BASE_ASSET_ID,
+    versionId: CREATIVE_BASE_VERSION_ID,
+    text: 'Tu primera clase es gratis. Reserva hoy.',
+    date: '2026-12-12T16:00:00.000Z',
+  },
+  variations: pieces.map((piece, i) => ({
+    ref: piece.ref,
+    group: `v${Math.floor(i / 2) + 1}`,
+    changes: [
+      { kind: 'hook', text: HOOKS[Math.floor(i / 2)] },
+      ...(i >= 4 ? [{ kind: 'photo', text: 'Una persona entrando por primera vez' }] : []),
+    ],
+  })),
+};
+const typed = { ...base.input, ...asked, connections: base.input.connections.map((edge) => ({ ...edge, from_ref: 'base' })) };
+
+const ads = HOOKS.map((hook, i) => ({
+  ref: `v${i + 1}_feed`,
+  name: `Clase gratis ${i + 1}`,
+  primaryText: `${hook}. Reserva hoy.`,
+  linkUrl: 'https://example.com/reserva',
+  ...(i === 0 ? { replacesAdId: '120001' } : {}),
+}));
+const toCampaign = {
+  ...typed,
+  placements: [],
+  campaign: {
+    platform: 'meta',
+    adAccountId: 'act_1',
+    campaignId: '10',
+    campaignName: 'Reservas enero',
+    adSets: [{ id: '20', name: 'Mujeres 25-40' }],
+    ads,
+  },
+};
+const adPins = ads.map((ad, i) => slot('ready', i + 1, ad.ref));
+
+const filedAd = (i: number, state: LiveProjectAd['state']): LiveProjectAd => ({
+  adId: `90${i}`,
+  name: `Clase gratis ${i}`,
+  adSetId: '20',
+  state,
+  reviewUrl: `https://adsmanager.example/ads?id=90${i}`,
+});
+/** The project's plan in Ejecutar, as the read gives it: three ads made and paused by default. */
+export const campaignPlan = (patch: Partial<LiveProjectCampaign> = {}): LiveProjectCampaign => ({
+  executionId: 'plan-1',
+  status: 'done',
+  waitingFor: null,
+  ads: [1, 2, 3].map((i) => filedAd(i, 'paused')),
+  turnOn: null,
+  ...patch,
+});
+/** The same ads, each in the state named. */
+export const adsIn = (...states: LiveProjectAd['state'][]): LiveProjectAd[] =>
+  states.map((state, i) => filedAd(i + 1, state));
+
 export const creativeFixtures = {
   review: parse(),
   priceMoved: parse({ revision: 5, quote: quote(5) }),
@@ -150,6 +219,34 @@ export const creativeFixtures = {
     input: { ...base.input, placements: singlePost },
     receipts: [{ status: 'done', runId: 'run-1' }, slot('published', 1), slot('published', 2)],
   }),
+  /** Says what was asked for: a variation of a post, going to Instagram and Facebook. */
+  variation: parse({ input: typed }),
+  /** Says it is new: the wire from the room is a reference, not a base. */
+  freshPiece: parse({ input: { ...base.input, summary: '6 imágenes nuevas para enero' } }),
+  campaignReview: parse({ input: toCampaign }),
+  campaignReady: parse({
+    status: 'running',
+    revision: 6,
+    input: toCampaign,
+    receipts: [{ status: 'done', runId: 'run-1' }, ...adPins],
+    spent: { credits: 21 },
+  }),
+  campaignNotFiled: parse({
+    status: 'running',
+    revision: 8,
+    input: toCampaign,
+    error: CREATIVE_STEP_FAILURE_TEXT.campaign_not_filed,
+    receipts: [{ status: 'done', runId: 'run-1' }, ...adPins],
+    spent: { credits: 21 },
+  }),
+  campaignSent: parse({
+    status: 'delivered',
+    revision: 8,
+    input: toCampaign,
+    executionId: 'plan-1',
+    receipts: [{ status: 'done', runId: 'run-1' }, ...adPins],
+    spent: { credits: 21 },
+  }),
   noDestination: parse({ input: { ...base.input, placements: [] } }),
   failed: parse({ status: 'failed', revision: 6, error: 'Run stopped. Inspect outputs in Canvas.' }),
 };
@@ -168,7 +265,7 @@ const svg = (fill: string, text: string, w: number, h: number, provisional = fal
   )}`;
 
 /** Sketches as option B returns them: the text-only piece final, two with stand-in photos. */
-export const creativePreviews: CreativePreviewsHook = {
+export const creativePreviews: CreativeSketches = {
   status: 'ready',
   items: HOOKS.map((hook, i) => ({
     ref: `v${i + 1}_feed`,

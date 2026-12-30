@@ -1,4 +1,5 @@
 import {
+  CREATIVE_REQUEST_QUERY,
   CREATIVE_WORKSPACE_ROUTE,
   type CreativeWorkspaceRequest,
   creativeWorkspaceResponseSchema,
@@ -14,7 +15,9 @@ export function sendCreativeWorkspace(
   body: CreativeWorkspaceRequest,
 ): Promise<CreativeWorkspaceResponse> {
   return request<CreativeWorkspaceResponse>({
-    path: `${CREATIVE_WORKSPACE_ROUTE}?comparison=1`,
+    // The card keeps every field of the input, so the summary, base, variations and campaign it is
+    // sent come back unchanged with a revision.
+    path: `${CREATIVE_WORKSPACE_ROUTE}?comparison=1&${CREATIVE_REQUEST_QUERY}=1`,
     method: 'POST',
     schema: creativeWorkspaceResponseSchema,
     body,

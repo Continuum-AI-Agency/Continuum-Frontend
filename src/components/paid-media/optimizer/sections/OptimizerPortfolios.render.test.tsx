@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, mock } from 'bun:test';
 import type { EfficiencySeriesPoint, PortfolioListItem } from '@continuum/contracts';
 import { cleanup, fireEvent } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
+import type { GoalRead } from './goal/goalReadModel';
 import type { PortfolioOpenPlan } from './portfolioAccounts';
 
 // The archived section runs live React Query reads; stub the data layer so the card
@@ -49,6 +50,7 @@ mock.module('../ApplyModePill', () => ({ ApplyModePill: () => null }));
 const realPortfolioFigure = await import('./portfolioFigure');
 const realPortfolioFigures = await import('./usePortfolioFigures');
 let figuresLive = true;
+const goals = new Map<string, GoalRead>();
 mock.module('./usePortfolioFigures', () => ({
   ...realPortfolioFigures,
   usePortfolioFigures: ({
@@ -68,7 +70,7 @@ mock.module('./usePortfolioFigures', () => ({
       });
       if (figure) figures.set(row.id, figure);
     });
-    return { figures, pending: false };
+    return { figures, goals, pending: false };
   },
 }));
 
@@ -155,6 +157,41 @@ function candidate(over: Record<string, unknown> = {}): Record<string, unknown> 
 }
 
 describe('OptimizerPortfolios', () => {
+  it('names the goal status on the row that has one, and only there', () => {
+    const forecast = {
+      kind: 'ready',
+      status: 'off_track',
+      obstacle: 'pace',
+      target: 300,
+      results: 40,
+      spend: 4_000,
+      projected: { low: 70, mid: 90, high: 110 },
+      projectedSpend: 9_000,
+      projectedCost: 100,
+      remainingDays: 15,
+      neededPerDay: 17,
+      currentPerDay: 3,
+    } as const;
+    goals.set('goal-1', {
+      kind: 'goal',
+      goal: { start: '2026-11-01', end: '2026-11-30', budget: 30_000, costCeiling: 100 },
+      forecast,
+    } as GoalRead);
+    try {
+      const { getAllByTestId } = renderList({
+        portfolios: [
+          portfolio({ id: 'goal-1', name: 'With a goal' }),
+          portfolio({ id: 'goal-2', name: 'Without one' }),
+        ],
+      });
+      expect(getAllByTestId('portfolio-goal-pill').map((pill) => pill.textContent)).toEqual([
+        'Off track',
+      ]);
+    } finally {
+      goals.clear();
+    }
+  });
+
   it('opens the detail workspace on a single card click', () => {
     const onOpenDetail = mock((_id: string) => {});
     const { getByRole } = renderList({ onOpenDetail });

@@ -17,7 +17,7 @@ import {
 import { QueryClient } from '@tanstack/react-query';
 import { callsQueryKeys } from '@/components/live/calls/api';
 import { eventsQueryKeys } from '@/components/live/events/api';
-import { watchmanQueryKeys } from '@/components/live/watchman/api';
+import { scoutRulesQueryKeys } from '@/components/live/scout/rules/api';
 import { liveQueryKeys } from './cache';
 import { applyLiveRow, createLiveRealtimeTail } from './realtime';
 import type { ServeLiveModules } from './realtime.served';
@@ -179,10 +179,10 @@ describe('a client-role reader on the realtime topic', () => {
   });
 });
 
-// Migration 20261216180000: events, calls and Watchman rows go out as stubs too (ids, timing,
+// Migration 20261216180000: events, calls and Scout rows go out as stubs too (ids, timing,
 // status). The page never read their words off the socket; a stub must keep it re-reading the list
 // through the Backend, which serves each reader only what they may see.
-describe('event, call and Watchman rows are signals, not content', () => {
+describe('event, call and Scout rows are signals, not content', () => {
   const stubOf = (table: string, extra: Record<string, unknown>) => ({
     id: '00000000-0000-4000-8000-5000000000e1',
     brand_id: BRAND,
@@ -210,9 +210,9 @@ describe('event, call and Watchman rows are signals, not content', () => {
       key: callsQueryKeys.list(BRAND),
     },
     {
-      name: 'a Watchman stub',
+      name: 'a Scout stub',
       row: stubOf('watchman_paid_alerts', {}),
-      key: watchmanQueryKeys.alerts(BRAND),
+      key: scoutRulesQueryKeys.alerts(BRAND),
     },
   ];
   for (const { name, row, key } of cases) {

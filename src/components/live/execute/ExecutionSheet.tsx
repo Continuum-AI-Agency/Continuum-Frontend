@@ -24,7 +24,7 @@ import {
 import { useExecution } from './api';
 import { useExecuteCopy, useExecuteLocale } from './copy';
 import { dayMonth, dayTime, diffRowWords, metricValue } from './format';
-import { canUndo } from './model';
+import { canUndo, checkNameKeyOf } from './model';
 import { CreditsChip, InternalChip, OriginChip, type Runner, StatusPill } from './parts';
 import { exButton, exStatus } from './styles';
 
@@ -310,7 +310,7 @@ export function ExecutionSheet({
                                   : 'pend',
                           )}
                         >
-                          {copy.checkName[check.key]}
+                          {copy.checkName[checkNameKeyOf(check, execution.steps)]}
                         </span>
                         <span className="min-w-0 flex-1 text-[var(--live-chrome-ink-muted)]">
                           {check.reason[locale]}

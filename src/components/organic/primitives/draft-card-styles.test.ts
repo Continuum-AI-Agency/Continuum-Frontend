@@ -158,3 +158,34 @@ describe('statusFrameClasses', () => {
     );
   });
 });
+
+// Billing lock (owner, 2026-12-29): a locked brand's scheduled post does not go out until it pays.
+// The Backend sends the words (`publish_pause.label`, already in the brand language and the
+// caller's role); the planner shows them in place of «Programado», in the waiting hue it already has.
+describe('a post the payment lock paused', () => {
+  const TEAM = { state: 'paused', label: 'En pausa hasta que se pague' } as const;
+  const CLIENT = { state: 'paused', label: 'En pausa' } as const;
+  const translate = createTranslator({ locale: 'es', messages: es });
+
+  it('says the pause, not «Programado», in the planner’s existing warning chip', () => {
+    const paused = draftStatusPresentation('scheduled', translate, TEAM);
+    expect(paused.label).toBe('En pausa hasta que se pague');
+    expect(paused.hint).toBe('En pausa hasta que se pague');
+    expect(paused.tone).toBe(DRAFT_STATUS_PRESENTATION.streaming.tone);
+    expect(paused.strip).toBe(DRAFT_STATUS_PRESENTATION.streaming.strip);
+    // The frame stays the scheduled one: only the chip and its words change.
+    expect(paused.frame).toBe(DRAFT_STATUS_PRESENTATION.scheduled.frame);
+  });
+
+  it('gives the client the Backend’s words, with no billing words', () => {
+    const paused = draftStatusPresentation('scheduled', translate, CLIENT);
+    expect(paused.label).toBe('En pausa');
+    expect(paused.label).not.toMatch(/pag|pay/i);
+  });
+
+  it('leaves a post with no pause exactly as it was', () => {
+    expect(draftStatusPresentation('scheduled', translate, undefined)).toEqual(
+      draftStatusPresentation('scheduled', translate),
+    );
+  });
+});

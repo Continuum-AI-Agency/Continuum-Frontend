@@ -19,7 +19,7 @@ export const PORTFOLIO: PortfolioCard[] = [
     brandName: 'Marca Alfa',
     liveEnabled: true,
     health: 'bad',
-    healthReason: '1 alerta de Watchman en 7 días.',
+    healthReason: '1 alerta de Scout en 7 días.',
     figures: [
       { label: 'Inversión 7 días', value: 1000, unit: 'currency', currency: 'MXN' },
       { label: 'Conversaciones', value: 10, unit: 'count' },

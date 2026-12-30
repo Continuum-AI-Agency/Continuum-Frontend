@@ -33,6 +33,17 @@ describe('buildJainaTurnRequest', () => {
     expect('leg' in request).toBe(false);
   });
 
+  it('names the Canvas room of the selected project tab', () => {
+    const canvasRoom = { roomId: CANVAS, selection: [] };
+    const request = buildJainaTurnRequest({
+      query: 'q',
+      brandId: BRAND,
+      sessionId: 'thread-1',
+      canvasRoom,
+    });
+    expect(request.context.canvasRoom).toEqual(canvasRoom);
+  });
+
   it('sends no account and no canvas when none is given (the Jaina page)', () => {
     const request = buildJainaTurnRequest({
       query: 'q',

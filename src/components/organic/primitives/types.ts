@@ -45,6 +45,19 @@ export type OrganicDraftGroupMember = {
   draft?: OrganicCalendarDraft;
 };
 
+/**
+ * The Backend's `publish_pause` (billing lock, owner 2026-12-29): the brand's last payment failed,
+ * so this post waits. `paused` is a scheduled post that goes out once the brand pays;
+ * `needs_new_time` went back to the planner after waiting over a day. The label is already in the
+ * brand's language and the caller's role: a client reads no billing words.
+ */
+export type PlannerPublishPause = {
+  state: 'paused' | 'needs_new_time';
+  label: string;
+  /** The form a card's chip shows: the sent-back sentence keeps only its action. */
+  short?: string;
+};
+
 export type OrganicCalendarDraft = {
   id: string;
   title: string;
@@ -108,6 +121,8 @@ export type OrganicCalendarDraft = {
   publishFailure?: PublishFailureNotice;
   /** How a post that ended unconfirmed was settled: by the platform's read, or the person's word. */
   deliveryConfirmation?: DeliveryConfirmation;
+  /** The payment lock holds this post; its label replaces the status word on the chip. */
+  publishPause?: PlannerPublishPause;
   /**
    * Where in Live the draft was placed from (`content_json.liveOrigin`, stamped when a creative
    * card's placement minted it): the card's «Desde Live» chip and the preview's way back.

@@ -15,7 +15,7 @@ import {
   stripProseMarks,
 } from '@continuum/contracts';
 import { useState } from 'react';
-import { ArrowUpRight, CalendarPlus, Check, TriangleAlert } from '@/components/icons';
+import { ArrowUpRight, CalendarPlus, Check, FileX, TriangleAlert } from '@/components/icons';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
 import { useChatCopy } from './copy';
@@ -67,6 +67,29 @@ export function ChatOptions({
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * A call whose words the brand no longer keeps (`[notice calls: …]`, L6b): one quiet line right
+ * under the answer's first sentence, before the points it makes from what stayed.
+ */
+export function ChatCallsNotices({ notices }: { notices: readonly ChatNotice[] }) {
+  if (notices.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1.5" data-testid="live-chat-calls-notices">
+      {notices.map((notice) => (
+        <p
+          className="grid grid-cols-[16px_minmax(0,1fr)] gap-2 rounded-lg bg-[color-mix(in_oklab,var(--primary)_8%,transparent)] px-3 py-2.5 text-[13px] text-muted-foreground leading-snug"
+          data-testid="live-chat-calls-notice"
+          key={notice.text}
+          role="note"
+        >
+          <FileX aria-hidden="true" className="mt-0.5 size-4 text-muted-foreground" />
+          <span>{stripProseMarks(notice.text).replace(/`/g, '')}</span>
+        </p>
+      ))}
+    </div>
   );
 }
 

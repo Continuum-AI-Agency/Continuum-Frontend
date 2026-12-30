@@ -136,6 +136,12 @@ const nextConfig: NextConfig = {
         destination: '/settings/integrations',
         permanent: false,
       },
+      // The agent is called Scout; links sent before the rename still open its page.
+      {
+        source: '/automations/watchman',
+        destination: '/automations/scout',
+        permanent: false,
+      },
       ...movedSectionRedirects(),
     ];
   },

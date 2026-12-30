@@ -105,7 +105,7 @@ export function useArmRule(brandId: string) {
     mutationFn: agencyApi.arm,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['live', 'inbox', brandId] });
-      void queryClient.invalidateQueries({ queryKey: ['live', 'watchman', brandId] });
+      void queryClient.invalidateQueries({ queryKey: ['live', 'scout-rules', brandId] });
     },
   });
 }

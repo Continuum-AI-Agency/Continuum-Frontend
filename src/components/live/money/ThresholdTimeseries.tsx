@@ -1,8 +1,8 @@
 'use client';
 
-// A timeseries whose Watchman thresholds can be dragged (F19). The chart is the timeseries
+// A timeseries whose Scout thresholds can be dragged (F19). The chart is the timeseries
 // archetype's own view, which draws each threshold of the eventMarks overlay as a dashed line;
-// this wrapper puts a handle on every line that comes from a Watchman rule (`ruleId`). Dragging
+// this wrapper puts a handle on every line that comes from a Scout rule (`ruleId`). Dragging
 // the handle previews the new level; dropping it confirms: the move goes through the inbox
 // (PATCH …/rules/:id/threshold files and approves a rule_update Action), the chat gets the
 // Backend's line, and the module re-reads so the line is redrawn where the rule now is. When the
@@ -101,7 +101,7 @@ export function readChartGeometry(root: HTMLElement): ChartGeometry | null {
 const sameGeometry = (a: ChartGeometry | null, b: ChartGeometry | null) =>
   JSON.stringify(a) === JSON.stringify(b);
 
-/** The thresholds a person can drag on this chart: Watchman's, in the chart's unit, above zero. */
+/** The thresholds a person can drag on this chart: Scout's, in the chart's unit, above zero. */
 export function draggableThresholds(data: TimeseriesData): LiveThresholdMark[] {
   const negative = data.series.some((series) =>
     series.points.some((point) => point.value != null && point.value < 0),

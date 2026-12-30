@@ -297,10 +297,147 @@ describe('waitingRows', () => {
     });
   });
 
+  it('names two drafts at most, then how many more', () => {
+    const many = waitingRows(
+      input({
+        posts: null,
+        scouts: [],
+        actions: [
+          draft('d-1', 'Uno', '2026-12-31 12:00'),
+          draft('d-2', 'Dos', '2026-12-31 13:00'),
+          draft('d-3', 'Tres', '2026-12-31 14:00'),
+          draft('d-4', 'Cuatro', '2026-12-31 15:00'),
+        ],
+        today: '2026-12-31',
+      }),
+    );
+    expect(many[0]).toMatchObject({
+      title: '4 borradores salen hoy',
+      why: { text: '«Uno», «Dos» y 2 más' },
+    });
+  });
+
+  // A queue held one draft due that day and many whose day had passed without an approval; the
+  // source files those with their old day before and «al aprobarlo» after. All of them read
+  // «salen hoy» because the one dated draft was the only day the row found.
+  describe('drafts past their date', () => {
+    const late = (id: string, name: string, when: string) =>
+      action({
+        id,
+        origin: 'organic',
+        kind: 'publish',
+        title: name,
+        target: { platform: 'instagram', level: 'post', id, name },
+        before: [
+          { label: 'Estado', value: 'borrador' },
+          { label: 'Fecha', value: when },
+        ],
+        after: [
+          { label: 'Estado', value: 'publicado' },
+          { label: 'Fecha', value: 'al aprobarlo' },
+        ],
+        proposedBy: { agent: 'organic', userId: null },
+      });
+    const queue = () =>
+      waitingRows(
+        input({
+          actions: [
+            late('l-1', 'Antiguo', '2026-08-01 13:00'),
+            draft('d-a', 'Entrena 15 min', '2026-12-30 13:00'),
+            late('l-2', 'Ayer', '2026-12-29 13:00'),
+            late('l-3', 'Anteayer', '2026-12-28 13:00'),
+            pause,
+            fromClaude,
+          ],
+          today: '2026-12-30',
+        }),
+      );
+
+    it('says «sale hoy» only of the draft that goes out today', () => {
+      const due = queue().find((row) => row.key.startsWith('drafts:'));
+      expect(due).toMatchObject({ key: 'drafts:d-a', title: '1 borrador sale hoy' });
+    });
+
+    it('puts the late ones in a row of their own, last, with two names and their dates', () => {
+      const rows = queue();
+      expect(rows.at(-1)).toMatchObject({
+        key: 'drafts-late:l-1,l-2,l-3',
+        title: '3 borradores con la fecha vencida',
+        why: { text: '«Antiguo», «Ayer» y 1 más · vencieron entre el 1 ago y el 29 dic' },
+        button: { kind: 'review', label: 'Revisar' },
+      });
+      expect(rows.at(-2)?.key).toBe('action:claude');
+    });
+
+    it('sums them up apart in the footer, in English too', () => {
+      const rows = queue();
+      expect(waitingMore(rows.slice(-2), 'es')).toBe(
+        '1 aprobación de tu conversación con Claude y 3 borradores con la fecha vencida',
+      );
+      const en = waitingRows(
+        input({ posts: null, scouts: [], actions: [late('l-3', 'Anteayer', '2026-12-28 13:00')], locale: 'en' }),
+      );
+      expect(en[0]).toMatchObject({
+        title: '1 draft past its date',
+        why: { text: '«Anteayer» · was due Dec 28' },
+      });
+    });
+
+    it('a day is said only when every draft goes out on it', () => {
+      const mixed = waitingRows(
+        input({
+          posts: null,
+          scouts: [],
+          actions: [
+            draft('d-a', 'Hoy', '2026-12-30 13:00'),
+            { ...draft('d-u', 'Sin día', ''), after: [{ label: 'Estado', value: 'publicado' }] },
+          ],
+          today: '2026-12-30',
+        }),
+      );
+      expect(mixed[0]?.title).toBe('2 borradores por aprobar');
+    });
+  });
+
+  it('an Action that writes nowhere is approved, not «Aplicar en» a key', () => {
+    const creative = action({
+      id: 'creative',
+      origin: 'live_executable',
+      kind: 'other',
+      title: 'Crear un borrador sobre «Un tema»',
+      target: { platform: 'organic', level: 'draft', id: 'topic:1', name: 'Un tema' },
+      before: [{ label: 'Borrador', value: null }],
+      after: [{ label: 'Tendencia', value: 'Un tema' }],
+      writesPlatform: false,
+      proposedBy: { agent: 'jaina', userId: null },
+    });
+    const [row] = waitingRows(input({ posts: null, scouts: [], actions: [creative] }));
+    expect(row?.button).toEqual({ kind: 'apply', label: 'Aprobar', platform: null });
+    const [en] = waitingRows(
+      input({ posts: null, scouts: [], actions: [creative], locale: 'en' as const }),
+    );
+    expect(en?.button).toEqual({ kind: 'apply', label: 'Approve', platform: null });
+  });
+
   it('marks a post that may have gone out as amber', () => {
     const facebook = waitingRows(input()).find((row) => row.key === 'post:facebook:unconfirmed');
     expect(facebook).toMatchObject({ title: '«Clase abierta» quizá no salió', warn: true });
     expect(facebook?.button).toMatchObject({ kind: 'href', tone: 'warn', icon: 'open' });
+  });
+
+  it("production's old `body` and `actions` (the first post again) add no row", () => {
+    const first = posts.items?.[0];
+    if (!first) throw new Error('the fixture names a first post');
+    const withOld: AlertData = {
+      ...posts,
+      body: `${first.title}: ${first.body}`,
+      ...(first.action ? { actions: [first.action] } : {}),
+    };
+    const keys = (data: AlertData) =>
+      waitingRows(
+        input({ posts: { module: module('m-posts', 'publish-failed-alert'), data } }),
+      ).map((row) => row.key);
+    expect(keys(withOld)).toEqual(keys(posts));
   });
 
   it('is empty with nothing waiting', () => {

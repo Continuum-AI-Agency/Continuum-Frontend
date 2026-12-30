@@ -46,8 +46,12 @@ export type WaitingButton =
     }
   /** Asks Jaina in the chat. */
   | { kind: 'ask'; label: string; question: string }
-  /** Approves the Action: the source applies it and reads it back. */
-  | { kind: 'apply'; label: string; platform: string }
+  /**
+   * Approves the Action: the source applies it and reads it back. `platform` is the network it
+   * lands on («Aplicar en Meta»); null when it changes nothing on one (a draft to create, a Scout
+   * rule): «Aprobar», then «Hecho».
+   */
+  | { kind: 'apply'; label: string; platform: string | null }
   /** Opens the approval queue, where each one is reviewed. */
   | { kind: 'review'; label: string };
 
@@ -235,7 +239,8 @@ function actionRow(
   impact: WaitingImpact | undefined,
   copy: AhoraPlaceCopy['waiting'],
 ): WaitingRow {
-  const platform = applyPlatformOf(action);
+  // «Aplicar en organic» named a key, not a network: an Action that writes nowhere is approved.
+  const platform = action.writesPlatform ? applyPlatformOf(action) : null;
   const fromChat = action.sessionRef !== null;
   const agent = action.sessionRef?.agent === 'mcp' ? copy.claude : copy.jaina;
   const change = changeOf(action, copy);
@@ -266,7 +271,7 @@ function actionRow(
           ? { group: 'optimizer', label: copy.optimizerShort }
           : { group: 'approvals', label: copy.approvals },
     button: decidable
-      ? { kind: 'apply', label: copy.apply(platform), platform }
+      ? { kind: 'apply', label: platform ? copy.apply(platform) : copy.approve, platform }
       : { kind: 'review', label: copy.review },
     paid: decidable,
     action,
@@ -275,6 +280,37 @@ function actionRow(
 }
 
 const SCHEDULED = /(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/;
+
+/** The day (YYYY-MM-DD) one side of a draft names, if any. */
+const dayIn = (fields: LiveInboxAction['after']): string | null => {
+  for (const field of fields) {
+    const day = SCHEDULED.exec(field.value ?? '')?.[1];
+    if (day) return day;
+  }
+  return null;
+};
+
+/**
+ * A draft whose day passed before anyone approved it: the source writes its old day before and
+ * none after (approving it publishes it now, «al aprobarlo»). A queue holding many of these beside
+ * one draft due that day read them all as «salen hoy» (cq W53 C1).
+ */
+const isLate = (draft: LiveInboxAction): boolean =>
+  dayIn(draft.after) === null && dayIn(draft.before) !== null;
+
+/** «"A", "B" y 39 más»: at most two names, then how many more. */
+function draftNames(drafts: readonly LiveInboxAction[], copy: AhoraPlaceCopy['waiting']): string {
+  const names = drafts.slice(0, 2).map((draft) => `«${draft.target.name}»`);
+  const rest = drafts.length - names.length;
+  return rest > 0 ? joinWords([...names, copy.andMore(rest)], copy.and) : joinWords(names, copy.and);
+}
+
+/** «28 dic» / «Dec 28». */
+function shortDate(day: string, copy: AhoraPlaceCopy['waiting']): string {
+  return new Intl.DateTimeFormat(copy.dateLocale, { day: 'numeric', month: 'short', timeZone: 'UTC' })
+    .format(new Date(`${day}T12:00:00Z`))
+    .replace(/\./g, '');
+}
 
 /** «jue 31, 12:00 y 18:00»: the days the drafts go out, each with its hours, as the source wrote them. */
 function draftDays(
@@ -320,11 +356,9 @@ function draftsTitle(
   today: string | null,
   copy: AhoraPlaceCopy['waiting'],
 ): { title: string; short: string } {
-  const days = new Set(
-    drafts.flatMap((draft) =>
-      draft.after.flatMap((field) => SCHEDULED.exec(field.value ?? '')?.[1] ?? []),
-    ),
-  );
+  // A day is said only when every draft goes out on it: one undated draft makes it «por aprobar».
+  const each = drafts.map((draft) => dayIn(draft.after));
+  const days = new Set(each);
   const [day] = [...days];
   if (days.size !== 1 || !day) {
     const title = copy.draftsShort(drafts.length);
@@ -350,11 +384,8 @@ function draftsRow(
   today: string | null,
   copy: AhoraPlaceCopy['waiting'],
 ): WaitingRow {
-  const names = joinWords(
-    drafts.map((draft) => `«${draft.target.name}»`),
-    copy.and,
-  );
-  const days = draftDays(drafts, locale, copy.and);
+  const names = draftNames(drafts, copy);
+  const days = drafts.length <= 2 ? draftDays(drafts, locale, copy.and) : null;
   const { title, short } = draftsTitle(drafts, today, copy);
   return {
     key: `drafts:${drafts.map((draft) => draft.id).join(',')}`,
@@ -368,6 +399,34 @@ function draftsRow(
     paid: false,
     actions: drafts,
     rank: 4,
+  };
+}
+
+/** The drafts past their date, in a row of their own after everything else (to review, not today's). */
+function lateDraftsRow(drafts: LiveInboxAction[], copy: AhoraPlaceCopy['waiting']): WaitingRow {
+  const days = drafts.flatMap((draft) => dayIn(draft.before) ?? []).sort();
+  const first = days[0];
+  const last = days[days.length - 1];
+  const when =
+    first && last
+      ? first === last
+        ? copy.lateOn(shortDate(first, copy))
+        : copy.lateBetween(shortDate(first, copy), shortDate(last, copy))
+      : null;
+  const names = draftNames(drafts, copy);
+  const title = copy.draftsLate(drafts.length);
+  return {
+    key: `drafts-late:${drafts.map((draft) => draft.id).join(',')}`,
+    mark: 'organic',
+    title,
+    source: copy.planner,
+    why: { text: when ? `${names} · ${when}` : names },
+    warn: false,
+    short: { group: 'drafts-late', label: () => title },
+    button: { kind: 'review', label: copy.review },
+    paid: false,
+    actions: drafts,
+    rank: 6,
   };
 }
 
@@ -397,7 +456,10 @@ export function waitingRows(input: WaitingInput): WaitingRow[] {
     if (isDraft(action)) continue;
     rows.push(actionRow(action, input.decidable(action), input.impactOf(action), copy));
   }
-  if (drafts.length > 0) rows.push(draftsRow(drafts, input.locale, input.today ?? null, copy));
+  const due = drafts.filter((draft) => !isLate(draft));
+  const late = drafts.filter(isLate);
+  if (due.length > 0) rows.push(draftsRow(due, input.locale, input.today ?? null, copy));
+  if (late.length > 0) rows.push(lateDraftsRow(late, copy));
   return rows
     .map((row, index) => ({ row, index }))
     .sort((a, b) => a.row.rank - b.row.rank || a.index - b.index)

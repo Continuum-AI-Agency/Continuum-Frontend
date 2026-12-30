@@ -12,6 +12,7 @@ import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 import { englishMessages } from '@/i18n/__tests__/render';
+import { liveProjectKeys } from '@/lib/live/projects';
 import { type PublishAccount, publishAccountsKey } from '@/lib/organic/publishTargets';
 import { useCalendarStore } from '@/lib/organic/store';
 import organicEs from '../../../../messages/organic/es.json';
@@ -23,7 +24,7 @@ import {
 } from '../hooks/useOrganicAccountScope';
 import { CreativeProposalCard, WorkspaceNotice } from './CreativeProposalCard';
 import packet from './creativeProposal.messages.json';
-import { PAST, proposalFixture, quoteFixture } from './proposalFixture';
+import { campaignFixture, PAST, proposalFixture, quoteFixture } from './proposalFixture';
 
 // The proposal keys travel as a packet until the coordinator merges them into
 // messages/studio/<locale>.json; the provider layers them over the shipped catalog, and the
@@ -55,6 +56,8 @@ const account = (id: string, handle: string, overrides: Partial<PublishAccount> 
     ...overrides,
   }) satisfies PublishAccount;
 
+/** The Live project tab whose Canvas room the fixture's proposal is in. */
+const LIVE_TAB = '99999999-9999-4999-8999-999999999999';
 const STUDIO = account('ig-account-1', 'studio');
 const OTHER = account('ig-other', 'other');
 
@@ -77,6 +80,9 @@ function renderCard(
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   queryClient.setQueryData(publishAccountsKey('brand'), { accounts });
+  queryClient.setQueryData(liveProjectKeys.list('brand'), {
+    projects: [{ canvasId: LIVE_TAB, roomId: proposalFixture().roomId }],
+  });
   window.localStorage.removeItem(accountScopeStorageKey('brand'));
   resetAccountScopeStore();
   if (posting) {
@@ -128,6 +134,50 @@ function stepStates(container: HTMLElement) {
 
 const VERSION = 'abcdef12-3456-4789-8abc-def012345678';
 const readySlot = { status: 'ready', ref: 'hero', assetId: 'asset-1', versionId: VERSION };
+
+describe('CreativeProposalCard for campaign ads', () => {
+  const request = {
+    summary: 'One image for the January campaign',
+    base: { media: 'image' as const, label: 'Winter hero', nodeId: 'node-winter' },
+    variations: [
+      { ref: 'hero', group: '1', changes: [{ kind: 'photo' as const, text: 'Spring light' }] },
+    ],
+    campaign: campaignFixture,
+  };
+  const input = { ...proposalFixture().input, placements: [], ...request };
+
+  it('says where the ads go and opens the project in Live, with no Planner step', () => {
+    for (const status of ['proposed', 'running'] as const) {
+      const { container, getByRole, action } = renderCard(
+        proposalFixture({
+          status,
+          input,
+          receipts: status === 'running' ? [{ status: 'done', runId: 'run-1' }] : [],
+        }),
+      );
+      const section = container.querySelector('[data-section="campaign"]');
+      expect(section?.textContent).toContain('This proposal makes 2 ads');
+      expect(section?.textContent).toContain('“January bookings”');
+      const href = new URL(getByRole('link', { name: 'Open in Live' }).getAttribute('href') ?? '', 'https://app.example');
+      expect(href.pathname).toEndWith('/dashboard');
+      expect(href.searchParams.get('canvas')).toBe(LIVE_TAB);
+      expect(href.searchParams.get('chat')).toBe('session-1');
+      expect(container.textContent).not.toContain('No calendar slots yet');
+      for (const name of ['place', 'schedule', 'publish']) {
+        const button = action(name);
+        expect(!button || button.disabled).toBe(true);
+      }
+      cleanup();
+    }
+  });
+
+  it('a revision keeps the summary, base, variations and campaign it was sent', () => {
+    const { getByRole, getByLabelText, onRevise } = renderCard(proposalFixture({ input }));
+    fireEvent.change(getByLabelText('Proposal title'), { target: { value: 'A new title' } });
+    fireEvent.click(getByRole('button', { name: 'Save revision' }));
+    expect(onRevise.mock.calls[0]?.[0]).toEqual({ ...input, title: 'A new title' });
+  });
+});
 
 describe('CreativeProposalCard progress', () => {
   it('previews only the exact output version before placement', () => {

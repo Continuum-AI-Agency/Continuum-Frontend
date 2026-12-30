@@ -38,6 +38,19 @@ for (const locale of GALLERY_LOCALES) {
   });
 }
 
+// A module whose connection broke lives on its own page (?state=reconnect), for the same reason
+// as the chat answers below: on the default page it would move the canvas.
+for (const locale of GALLERY_LOCALES) {
+  test(`live reconnect state (${locale}) matches its baselines`, async ({ page }, testInfo) => {
+    const ids = await openGallery(page, locale, themeOf(testInfo), '&state=reconnect');
+    expect(ids.length, 'the gallery drew no reconnect item').toBeGreaterThan(0);
+    for (const id of ids) {
+      const shot = await itemLocator(page, id).screenshot(CAPTURE);
+      expect.soft(shot, `${testInfo.project.name}/${id}.png`).toMatchSnapshot(`${id}.png`, COMPARE);
+    }
+  });
+}
+
 // The chat answers live on their own page (?kind=chat): on the default one they would move the
 // canvas, which draws the sections near the viewport.
 for (const locale of GALLERY_LOCALES) {

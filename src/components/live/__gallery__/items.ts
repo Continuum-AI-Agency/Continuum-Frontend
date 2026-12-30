@@ -9,7 +9,11 @@
 //
 // Gallery states map onto the envelope the Backend sends:
 //   ready → ready · loading → pending · empty → missing · error → unavailable
-//   stale → ready, with an `asOf` weeks old (Live has no stale envelope of its own yet).
+//   stale → ready, with an `asOf` weeks old (Live has no stale envelope of its own yet)
+//   reconnect → missing with a reconnect fix (a broken connection). It draws the same on every
+//               archetype (archetypes/states.tsx NotReadState), so one item shows it, on a page of
+//               its own (?state=reconnect), as the chat answers are: on the default page it would
+//               move the canvas, which draws only the sections near the viewport.
 
 import {
   LIVE_ARCHETYPES_LIST,
@@ -30,7 +34,13 @@ import {
 } from './fixtures';
 
 export const GALLERY_STATES = ['ready', 'loading', 'empty', 'error', 'stale'] as const;
-export type GalleryState = (typeof GALLERY_STATES)[number];
+export type GalleryState = (typeof GALLERY_STATES)[number] | 'reconnect';
+
+/** The one archetype the reconnect state is drawn on. */
+const RECONNECT_ON: LiveArchetype = 'kpi_strip';
+
+/** States drawn only on their own page (`?state=<state>`), never on the default one. */
+export const OWN_PAGE_STATES: ReadonlySet<GalleryState> = new Set<GalleryState>(['reconnect']);
 
 export type GalleryItem = {
   /** `<locale>.archetype.<fixture>.<state>` or `<locale>.form.<form id>`. */
@@ -59,6 +69,11 @@ function envelopeFor(state: GalleryState, data: unknown): LiveModule['envelope']
       return liveMissing(SOURCE, 'no_data', '');
     case 'error':
       return liveUnavailable(SOURCE, 'platform_error', '');
+    case 'reconnect':
+      return liveMissing(SOURCE, 'needs_integration', '', {
+        label: 'Reconnect Meta',
+        action: '/settings/integrations',
+      });
   }
 }
 
@@ -131,5 +146,18 @@ export function galleryItems(locale: GalleryLocale): {
       module,
     });
   }
+  // Last, so it moves no other item on the page that lists every state.
+  const reconnectOn = primaryFixtures(fixtures).find(
+    (fixture) => fixture.archetype === RECONNECT_ON,
+  );
+  if (reconnectOn)
+    items.push({
+      id: `${locale}.archetype.${reconnectOn.key}.reconnect`,
+      locale,
+      kind: 'archetype',
+      archetype: reconnectOn.archetype,
+      state: 'reconnect',
+      module: galleryModule(reconnectOn, envelopeFor('reconnect', reconnectOn.data), 'reconnect'),
+    });
   return { items, uncoveredForms };
 }

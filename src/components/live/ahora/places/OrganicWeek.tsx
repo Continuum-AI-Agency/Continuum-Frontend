@@ -3,9 +3,10 @@
 // «Semana orgánica» on Ahora, as the approved S1/S2 draw it: up to four of the week's figures in a
 // row with hairlines between them, each with its label, its value («48,200», «9 de 15», «+212»)
 // and, under it, its change (a shared comparison said once), its note («6 no salieron») or the day
-// it was read. When a platform's connection broke, the figures leave it out (owner 2026-12-30,
-// «por plataforma»): the title says so once («sin TikTok») and a line under the figures offers
-// its reconnect («TikTok desconectado · Reconectar»), one per broken platform.
+// it was read. A figure the networks have not measured yet says so in words («Sin medir
+// todavía»), never «—». When a platform's connection broke, the figures leave it out (owner
+// 2026-12-30, «por plataforma»): the title says so once («sin TikTok») and a line under the
+// figures offers its reconnect («TikTok desconectado · Reconectar»), one per broken platform.
 
 import type { LiveLeftOut, LiveModule } from '@continuum/contracts';
 import type { ReactNode } from 'react';
@@ -14,7 +15,7 @@ import { DeltaChip } from '../../archetypes/primitives';
 import { PlaceHead, PlaceLink } from './kit';
 import type { OrganicFigure } from './placeReads';
 
-function Figure({ figure, value, note }: OrganicFigure) {
+function Figure({ figure, value, measured, note }: OrganicFigure) {
   return (
     <li
       className="min-w-0 flex-1 border-[var(--live-line)] border-l px-4 first:border-l-0 first:pl-0"
@@ -23,9 +24,18 @@ function Figure({ figure, value, note }: OrganicFigure) {
       <span className="block truncate text-[12px] text-[var(--live-ink-muted)]">
         {figure.label}
       </span>
-      <span className="mt-0.5 block whitespace-nowrap font-bold text-[21px] text-[var(--live-ink)] tabular-nums leading-[1.2] tracking-[-0.02em]">
-        {value}
-      </span>
+      {measured ? (
+        <span className="mt-0.5 block whitespace-nowrap font-bold text-[21px] text-[var(--live-ink)] tabular-nums leading-[1.2] tracking-[-0.02em]">
+          {value}
+        </span>
+      ) : (
+        <span
+          className="mt-0.5 block truncate text-[13px] text-[var(--live-ink-muted)] leading-[1.95]"
+          data-unmeasured=""
+        >
+          {value}
+        </span>
+      )}
       {figure.delta ? (
         <DeltaChip className="flex-wrap text-[11.5px]" delta={figure.delta} figure={figure} />
       ) : note ? (

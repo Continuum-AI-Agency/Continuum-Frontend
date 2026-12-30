@@ -131,6 +131,22 @@ describe('calendar draft persistence utils', () => {
     expect(payload.slot_data.timeZone).toBe('UTC');
   });
 
+  // The pause is read each time the Backend lists the post; a saved copy would outlive the lock.
+  it('never writes the payment lock’s pause back into the row', () => {
+    const payload = buildPersistedDraftPayload({
+      brandId: '11111111-1111-4111-8111-111111111111',
+      weekStartId: '2026-04-20',
+      dayId: '2026-04-21',
+      draft: makeDraft({
+        status: 'scheduled',
+        publishPause: { state: 'paused', label: 'En pausa hasta que se pague' },
+      }),
+      timeZone: 'UTC',
+    });
+
+    expect(JSON.stringify(payload)).not.toContain('En pausa');
+  });
+
   it('resolves the chip time in the requested zone, not as UTC wall clock', () => {
     const payload = buildPersistedDraftPayload({
       brandId: '11111111-1111-4111-8111-111111111111',
@@ -417,6 +433,49 @@ describe('mapPersistedRowToCalendarEntry — generated drafts (content_json shap
 
     content.publishFailure = { kind: 'made_up', action: 'reconnect' };
     expect(mapPersistedRowToCalendarEntry(row, days)?.draft.publishFailure).toBeUndefined();
+  });
+
+  it('reads the payment lock’s pause on a scheduled post, and drops a malformed one', () => {
+    const row = {
+      ...generatedRow(),
+      status: 'scheduled',
+      publish_pause: { state: 'paused', label: 'En pausa hasta que se pague' },
+    };
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.publishPause).toEqual({
+      state: 'paused',
+      label: 'En pausa hasta que se pague',
+    });
+
+    const sentBack = { ...generatedRow(), publish_pause: { state: 'needs_new_time', label: 'x' } };
+    expect(mapPersistedRowToCalendarEntry(sentBack, days)?.draft.publishPause?.state).toBe(
+      'needs_new_time',
+    );
+    // The chip's short form, when the Backend sends one; anything else is left out.
+    const withShort = {
+      ...generatedRow(),
+      publish_pause: { state: 'needs_new_time', label: 'long', short: 'Elige una nueva fecha' },
+    };
+    expect(mapPersistedRowToCalendarEntry(withShort, days)?.draft.publishPause).toEqual({
+      state: 'needs_new_time',
+      label: 'long',
+      short: 'Elige una nueva fecha',
+    });
+    const badShort = {
+      ...generatedRow(),
+      publish_pause: { state: 'needs_new_time', label: 'long', short: 7 },
+    };
+    expect(mapPersistedRowToCalendarEntry(badShort, days)?.draft.publishPause).toEqual({
+      state: 'needs_new_time',
+      label: 'long',
+    });
+
+    for (const bad of [{ state: 'made_up', label: 'x' }, { state: 'paused' }, 'paused', null]) {
+      const malformed = { ...generatedRow(), publish_pause: bad };
+      expect(mapPersistedRowToCalendarEntry(malformed, days)?.draft.publishPause).toBeUndefined();
+    }
+    expect(
+      mapPersistedRowToCalendarEntry(generatedRow(), days)?.draft.publishPause,
+    ).toBeUndefined();
   });
 
   it('reads where in Live a draft was placed from, and drops a malformed origin', () => {

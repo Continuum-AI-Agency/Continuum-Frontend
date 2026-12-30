@@ -129,7 +129,7 @@ describe('automatic proposal pricing', () => {
       },
     ]);
     expect(requestMock.mock.calls.at(-1)?.[0].path).toBe(
-      `${CREATIVE_WORKSPACE_ROUTE}?comparison=1`,
+      `${CREATIVE_WORKSPACE_ROUTE}?comparison=1&request=1`,
     );
     expect(ws.workspace().proposal).toEqual(revised);
     await act(() => ws.workspace().onAutoReprice(expired));

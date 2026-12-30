@@ -496,6 +496,14 @@ describe('parseOrganicStreamEvent ui.creative_proposal', () => {
     });
   });
 
+  it('leaves Live’s own question, which project tab, alone', () => {
+    const type = 'ui.creative_project_needed';
+    expect(parseOrganicStreamEvent({ type, data: { sessionId: 'sess_1' } })).toEqual({
+      kind: 'ignored',
+      type,
+    });
+  });
+
   it('a proposal frame without its room or revision is invalid', () => {
     expect(
       parseOrganicStreamEvent({ type: 'ui.creative_proposal', data: { ...data, revision: 0 } }).kind,

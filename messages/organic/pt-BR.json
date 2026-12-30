@@ -279,7 +279,7 @@
   "tool_getPostJob": "Status da geração",
   "tool_listPostJobs": "Fila de geração",
   "tool_generateTrends": "Pesquisa de tendências",
-  "tool_watchman_tasks": "Tarefas do Watchman",
+  "tool_scout_tasks": "Tarefas do Scout",
   "tool_toolUnavailable": "Preparando outra ferramenta",
   "tool_cancelPendingPlan": "Retirar plano",
   "tool_capture_url": "Captura de página web",
@@ -361,6 +361,7 @@
       "run_stopped": "A execução parou no meio.",
       "placement_check_failed": "Não conseguimos preparar a mídia concluída para o Planner.",
       "placement_partial": "Alguns rascunhos do Planner não foram salvos. Os salvos permanecem; ao posicionar de novo, só os que faltam são adicionados.",
+      "campaign_not_filed": "Os anúncios não foram enviados para execução. Nada foi criado na campanha.",
       "step_stopped": "Esta etapa parou."
     },
     "reloaded": "Carregamos a última versão salva.",

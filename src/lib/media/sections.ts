@@ -10,14 +10,19 @@
 // `brand_profiles.canvas_workflows` row, not an asset, and what a reader wants from it —
 // which ports to feed, whether it can run — is not a field the browse RPC has.
 //
+// `calls` too: a call is a `live_calls` row the agency's calls left (heard in Live, pasted,
+// uploaded, from Granola), read through the Backend's /api/live/calls routes, and the brand's
+// client never reaches it (the Backend refuses the role; the sidebar never offers it).
+//
 // Lives in the URL rather than component state so a refresh, a back button and a pasted link
 // all land on the same panel — the same contract every other Library filter already keeps.
 
-export const LIBRARY_SECTIONS = ['browse', 'typography', 'pipelines'] as const;
+export const LIBRARY_SECTIONS = ['browse', 'typography', 'pipelines', 'calls'] as const;
 export type LibrarySection = (typeof LIBRARY_SECTIONS)[number];
 
 export function parseLibrarySection(value: string | undefined | null): LibrarySection {
   if (value === 'typography') return 'typography';
   if (value === 'pipelines') return 'pipelines';
+  if (value === 'calls') return 'calls';
   return 'browse';
 }

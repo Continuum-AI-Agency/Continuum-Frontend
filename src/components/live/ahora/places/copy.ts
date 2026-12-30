@@ -25,8 +25,11 @@ const ES = {
     pausedState: 'En pausa',
     askWhy: 'Preguntar por qué',
     apply: (platform: string) => `Aplicar en ${platform}`,
+    /** An Action that changes nothing on a network (a draft to create, a Scout rule). */
+    approve: 'Aprobar',
     applying: 'Aplicando…',
     applied: (platform: string) => `Aplicado en ${platform}`,
+    done: 'Hecho',
     approvedOnly: 'Aprobado · se aplica en un momento',
     review: 'Revisar',
     reviewApprove: 'Revisar y aprobar',
@@ -49,6 +52,13 @@ const ES = {
       n === 1 ? '1 borrador sale mañana' : `${n} borradores salen mañana`,
     draftsOn: (n: number, weekday: string) =>
       n === 1 ? `1 borrador para el ${weekday}` : `${n} borradores para el ${weekday}`,
+    /** Drafts whose day passed before anyone approved them: approving one publishes it now. */
+    draftsLate: (n: number) =>
+      n === 1 ? '1 borrador con la fecha vencida' : `${n} borradores con la fecha vencida`,
+    lateOn: (day: string) => `venció el ${day}`,
+    lateBetween: (from: string, to: string) => `vencieron entre el ${from} y el ${to}`,
+    /** The names a row shows (two) and how many more it stands for. */
+    andMore: (n: number) => `${n} más`,
     fromChat: (n: number, agent: string) =>
       n === 1
         ? `1 aprobación de tu conversación con ${agent}`
@@ -89,6 +99,8 @@ const ES = {
   readOn: (day: string) => `lectura del ${day}`,
   organicWeek: {
     of: (total: number) => `de ${total.toLocaleString('en-US')}`,
+    /** A figure the networks have not measured yet: said in words, never «—». */
+    unmeasured: 'Sin medir todavía',
     /** The figure the week drew as a gain, «+212» (the Backend's label for it). */
     newFollowers: 'Seguidores nuevos',
   },
@@ -111,6 +123,14 @@ const ES = {
     until: (hour: number) => `hasta las ${hour}:00`,
     foot: 'Lo hecho queda en Ejecutar › Hecho',
     seeAll: 'Ver todo',
+    /** «Anoche» folded once Scout read the night too: one line for both. */
+    quietWithScout: 'Nada corrió solo anoche y Scout no vio cambios',
+  },
+  /** The folded lines of «Sin novedades» that say what is missing (design rule 5). */
+  lines: {
+    connect: 'Conectar',
+    toConnect: (platforms: string) => `Falta conectar ${platforms}`,
+    allConnected: 'Todo está conectado',
   },
   questions: {
     title: 'Tus preguntas',
@@ -151,8 +171,10 @@ const EN: typeof ES = {
     pausedState: 'Paused',
     askWhy: 'Ask why',
     apply: (platform: string) => `Apply on ${platform}`,
+    approve: 'Approve',
     applying: 'Applying…',
     applied: (platform: string) => `Applied on ${platform}`,
+    done: 'Done',
     approvedOnly: 'Approved · it applies in a moment',
     review: 'Review',
     reviewApprove: 'Review and approve',
@@ -174,6 +196,10 @@ const EN: typeof ES = {
       n === 1 ? '1 draft goes out tomorrow' : `${n} drafts go out tomorrow`,
     draftsOn: (n: number, weekday: string) =>
       n === 1 ? `1 draft for ${weekday}` : `${n} drafts for ${weekday}`,
+    draftsLate: (n: number) => (n === 1 ? '1 draft past its date' : `${n} drafts past their date`),
+    lateOn: (day: string) => `was due ${day}`,
+    lateBetween: (from: string, to: string) => `were due between ${from} and ${to}`,
+    andMore: (n: number) => `${n} more`,
     fromChat: (n: number, agent: string) =>
       n === 1
         ? `1 approval from your conversation with ${agent}`
@@ -212,6 +238,7 @@ const EN: typeof ES = {
   readOn: (day: string) => `read ${day}`,
   organicWeek: {
     of: (total: number) => `of ${total.toLocaleString('en-US')}`,
+    unmeasured: 'Not measured yet',
     newFollowers: 'New followers',
   },
   planner: {
@@ -230,6 +257,12 @@ const EN: typeof ES = {
     until: (hour: number) => `until ${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`,
     foot: 'What was done stays in Execute › Done',
     seeAll: 'See all',
+    quietWithScout: 'Nothing ran on its own overnight and Scout saw no changes',
+  },
+  lines: {
+    connect: 'Connect',
+    toConnect: (platforms: string) => `${platforms} still to connect`,
+    allConnected: 'Everything is connected',
   },
   questions: {
     title: 'Your questions',

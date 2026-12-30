@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { createHash } from 'node:crypto';
 
+import { MULTIPART_MIN_BYTES } from './multipartStorageUpload';
 import {
   completeMcpUploadIntent,
   LIBRARY_EFFECTIVE_UPLOAD_CAP_BYTES,
@@ -358,6 +359,41 @@ describe('uploadMediaAsset', () => {
     ]);
   });
 
+  it('sends a large file in parallel, and by TUS when Storage refuses or TUS began it', async () => {
+    const file = new File([new Uint8Array(MULTIPART_MIN_BYTES)], 'long.mp4', { type: 'video/mp4' });
+    const tusUrl = 'https://db.test/upload/id';
+    const run = async (opens: boolean, uploadUrl: string | null) => {
+      const used: string[] = [];
+      const client = makeClient({
+        calls: [],
+        bodies: [],
+        sign: { data: VALID_TICKET, error: null },
+      });
+      await uploadMediaAsset(
+        { file, brandId: 'b1', resume: { ticket: VALID_TICKET, uploadUrl } },
+        {
+          createClient: () => client,
+          supabaseUrl: 'https://abcdefghijklmnopqrst.supabase.co',
+          resumeStore: null,
+          attachPoster: async () => null,
+          probeDuration: async () => null,
+          multipartUpload: async ({ accessToken }) => {
+            used.push(`parallel ${await accessToken()}`);
+            return opens ? { uploadUrl: 'https://s.test/storage/v1/s3/b/k?uploadId=1#' } : null;
+          },
+          resumableUpload: async (params) => {
+            used.push(`tus ${params.uploadUrl}`);
+            return { uploadUrl: tusUrl };
+          },
+        },
+      );
+      return used;
+    };
+    expect(await run(true, null)).toEqual(['parallel user-jwt']);
+    expect(await run(false, null)).toEqual(['parallel user-jwt', 'tus null']);
+    expect(await run(true, tusUrl)).toEqual([`tus ${tusUrl}`]);
+  });
+
   it('never buffers a large project file to compute its checksum', async () => {
     const calls: string[] = [];
     const bodies: Record<string, unknown>[] = [];
@@ -456,6 +492,24 @@ describe('uploadMediaAsset', () => {
 
     expect(resumable).toEqual([VALID_TICKET.path]);
     expect(calls).not.toContain('uploadToSignedUrl');
+  });
+
+  it('takes a video up to 5 GB only where the caller asks for large media', () => {
+    const film = {
+      name: 'film.mov',
+      size: 5 * 1024 ** 3,
+      type: 'video/quicktime',
+    };
+    expect(uploadSizeRefusal(film, true)).toBeNull();
+    expect(uploadSizeRefusal(film)).toBe(
+      'film.mov is 5120 MB — uploads are capped at 500 MB right now.',
+    );
+    expect(uploadSizeRefusal({ ...film, size: 6 * 1024 ** 3 }, true)).toBe(
+      'film.mov is 6144 MB — uploads are capped at 5120 MB right now.',
+    );
+    expect(uploadSizeRefusal({ name: 'huge.png', size: film.size }, true)).toBe(
+      'huge.png is 5120 MB — uploads are capped at 500 MB right now.',
+    );
   });
 
   it('refuses only above the cap', () => {

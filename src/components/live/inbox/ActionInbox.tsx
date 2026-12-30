@@ -1,7 +1,7 @@
 'use client';
 
 // F14 Bandeja de cambios pendientes — every proposed change to the brand's accounts, wherever it
-// came from (a chat, the Optimizer, a Watchman, an organic draft ready to publish, a Live form),
+// came from (a chat, the Optimizer, a Scout, an organic draft ready to publish, a Live form),
 // grouped by origin. One by one or in bulk: approve, or reject with an optional note that goes back
 // to the agent. Bulk approval runs each change on its own and says which ones failed. A role that
 // cannot approve reads the same inbox with no controls. F15 Recibos — every decided change with its

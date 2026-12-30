@@ -455,7 +455,13 @@ describe('arming autopilot is staged: caps → preview → arm', () => {
 
     // One move inside the 20% cap is written; the −60% move is held for approval.
     expect(document.body.textContent).toContain('would have written');
-    expect(screen.getByRole('button', { name: 'Arm autopilot' })).toBeDefined();
+    // Without a cost limit the machine cannot tell a dear result from a good one: no arming yet.
+    expect(
+      (screen.getByRole('button', { name: 'Arm autopilot' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(screen.getByTestId('arm-needs-cost')).toBeDefined();
+    fireEvent.change(input(/Target CPA/), { target: { value: '40' } });
+    expect(screen.queryByTestId('arm-needs-cost')).toBeNull();
     expect(
       (screen.getByRole('button', { name: 'Arm autopilot' }) as HTMLButtonElement).disabled,
     ).toBe(false);

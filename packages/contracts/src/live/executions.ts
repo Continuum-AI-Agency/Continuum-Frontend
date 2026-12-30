@@ -349,6 +349,13 @@ export const platformChangeParamsSchema = z.object({
   write: z.string().min(1).max(60),
   /** That action's params WITHOUT mode / confirm_token (the executor sets them). */
   params: z.record(z.string(), z.unknown()),
+  /**
+   * create_ad: the running ad the new one takes over from. Creating pauses nothing; turning the
+   * new ad on pauses this one, once the new one is read back active.
+   */
+  replacesAdId: z.string().min(1).optional(),
+  /** The step runs only while the platform shows this ad active (a replaced ad's pause). */
+  afterActiveAdId: z.string().min(1).optional(),
 });
 
 /** The Live Forge lane: the inbox Action forge_render_propose filed; executing approves it. */
@@ -472,6 +479,8 @@ export const executionStepResultSchema = z.object({
   at: z.string(),
   /** A platform change is "Aplicado" only with this read-back, matched. */
   verified: executionVerificationSchema.nullable().optional(),
+  /** create_ad: the ad it made, read back paused in the ad set that was asked. */
+  createdAdId: z.string().min(1).optional(),
 });
 export type ExecutionStepResult = z.infer<typeof executionStepResultSchema>;
 
@@ -481,6 +490,8 @@ export const executionStepErrorSchema = z.object({
   at: z.string(),
   /** The card's "No se aplicó" reason, in both languages (the card shows the brand's). */
   reason: liveLocalizedSchema.optional(),
+  /** create_ad: the platform made this ad but it could not be verified; a retry reads it again. */
+  createdAdId: z.string().min(1).optional(),
 });
 export type ExecutionStepError = z.infer<typeof executionStepErrorSchema>;
 

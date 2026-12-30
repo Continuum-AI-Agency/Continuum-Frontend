@@ -341,9 +341,10 @@ export async function signLibraryAsset(
 export async function signLibraryAssetPreview(
   brandId: string,
   assetId: string,
+  versionId?: string,
 ): Promise<string | null> {
   try {
-    return await signLibraryAsset(brandId, assetId);
+    return await signLibraryAsset(brandId, assetId, versionId);
   } catch (error) {
     if (error instanceof AssetSignError && error.status === 404) return null;
     throw error;

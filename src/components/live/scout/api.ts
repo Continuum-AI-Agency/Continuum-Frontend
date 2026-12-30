@@ -1,7 +1,7 @@
 'use client';
 
 // Scout on the Now canvas — reads and writes over /api/live/scout (SCOUT_HTTP_PATHS). Removing a
-// module watch is the paid rule's own DELETE (watchmanApi.removeRule). Both caches are refreshed
+// module watch is the paid rule's own DELETE (scoutRulesApi.removeRule). Both caches are refreshed
 // together, so the Scout overlay and the module badges never disagree.
 
 import {
@@ -16,11 +16,12 @@ import {
 } from '@continuum/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { request } from '@/lib/api/http';
-import { watchmanApi, watchmanQueryKeys } from '../watchman/api';
+import { scoutRulesApi, scoutRulesQueryKeys } from './rules/api';
 
 export const scoutQueryKeys = {
   all: (brandId: string) => ['live', 'scout', brandId] as const,
-  overnight: (brandId: string, locale: string) => ['live', 'scout', brandId, 'overnight', locale] as const,
+  overnight: (brandId: string, locale: string) =>
+    ['live', 'scout', brandId, 'overnight', locale] as const,
   watches: (brandId: string) => ['live', 'scout', brandId, 'watches'] as const,
 };
 
@@ -73,7 +74,7 @@ function useInvalidateScout(brandId: string) {
   return () =>
     Promise.all([
       client.invalidateQueries({ queryKey: scoutQueryKeys.all(brandId) }),
-      client.invalidateQueries({ queryKey: watchmanQueryKeys.all(brandId) }),
+      client.invalidateQueries({ queryKey: scoutRulesQueryKeys.all(brandId) }),
     ]);
 }
 
@@ -89,7 +90,7 @@ export function useCreateScoutWatch(brandId: string) {
 export function useRemoveScoutWatch(brandId: string) {
   const invalidate = useInvalidateScout(brandId);
   return useMutation({
-    mutationFn: (ruleId: string) => watchmanApi.removeRule(brandId, ruleId),
+    mutationFn: (ruleId: string) => scoutRulesApi.removeRule(brandId, ruleId),
     onSuccess: invalidate,
   });
 }

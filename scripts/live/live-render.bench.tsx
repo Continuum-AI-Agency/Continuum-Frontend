@@ -492,7 +492,7 @@ describe('the Live tools are mounted on the page', () => {
       fireEvent.click(screen.getByTestId('live-header-menu'));
     });
     const menu = await screen.findByTestId('live-header-menu-panel');
-    for (const id of ['watchman-button', 'competition-button', 'brand-dates-button']) {
+    for (const id of ['scout-button', 'competition-button', 'brand-dates-button']) {
       expect(within(menu).getByTestId(id)).toBeTruthy();
     }
     await act(async () => {

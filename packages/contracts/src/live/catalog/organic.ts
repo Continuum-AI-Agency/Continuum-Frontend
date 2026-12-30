@@ -3,7 +3,7 @@
 // Every entry names the read that backs it: the organic analytics edge behind analytics_query,
 // the planner and draft reads behind planner_manage / organic_draft_list, the Home organic-week
 // read, the winners pool, creative strategy, trends, listening, Brand Spy, comment rules, the
-// organic Watchman and the scheduled report. Executable entries prepare the write the named tool
+// organic Scout and the scheduled report. Executable entries prepare the write the named tool
 // performs; the Live execute lane runs the preview, then the confirm.
 //
 // Params travel as strings. The analytics entries share `platform` (instagram | facebook |
@@ -28,7 +28,7 @@ const STRATEGY = { surface: 'mcp', tool: 'creative_strategy', action: 'overview'
 const TRENDS = { surface: 'mcp', tool: 'trends_manage', action: 'default' } as const;
 const LISTENING = { surface: 'mcp', tool: 'listening_manage', action: 'feed' } as const;
 const MOVES = { surface: 'mcp', tool: 'intel_competitor_moves', action: 'default' } as const;
-const WATCHMAN_STATUS = { surface: 'mcp', tool: 'watchman_manage', action: 'status' } as const;
+const SCOUT_STATUS = { surface: 'mcp', tool: 'watchman_manage', action: 'status' } as const;
 
 const SOCIAL = { plan: ORGANIC_PLAN } as const;
 const IG = { plan: ORGANIC_PLAN, integration: 'instagram' } as const;
@@ -1423,7 +1423,7 @@ export const LIVE_ORGANIC_CATALOG: readonly LiveCatalogEntry[] = [
     requires: IG,
   },
 
-  // --- organic Watchman and the scheduled report ---------------------------------------------
+  // --- organic Scout and the scheduled report ---------------------------------------------
   {
     type: 'watchman-organic',
     product: 'watchman',
@@ -1435,7 +1435,7 @@ export const LIVE_ORGANIC_CATALOG: readonly LiveCatalogEntry[] = [
     },
     size: 'M',
     kind: 'read',
-    source: WATCHMAN_STATUS,
+    source: SCOUT_STATUS,
     params: [],
   },
   {
@@ -1477,7 +1477,7 @@ export const LIVE_ORGANIC_CATALOG: readonly LiveCatalogEntry[] = [
     },
     size: 'S',
     kind: 'read',
-    source: WATCHMAN_STATUS,
+    source: SCOUT_STATUS,
     params: [],
   },
   {

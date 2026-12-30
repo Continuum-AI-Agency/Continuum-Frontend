@@ -15,12 +15,15 @@ const SPINNER =
 
 export function TurnSteps({
   tools,
+  callTitles = [],
   pending = [],
   working,
   writing,
   workingLabel,
 }: {
   tools: readonly string[];
+  /** The calls the turn read, by title: their step names them, and so does the folded line. */
+  callTitles?: readonly string[];
   pending?: readonly string[];
   /** The turn is still running. */
   working: boolean;
@@ -32,7 +35,7 @@ export function TurnSteps({
   const copy = useChatCopy();
   const locale = useChatLocale();
   const [open, setOpen] = useState(false);
-  const steps = turnSteps(tools, pending, locale);
+  const steps = turnSteps(tools, pending, locale, callTitles);
   if (!working && steps.length === 0) return null;
   const list = (
     <ul className="flex flex-col gap-1" data-testid="live-chat-steps">
@@ -76,7 +79,10 @@ export function TurnSteps({
           aria-hidden="true"
           className={cn('size-3 transition-transform', open && 'rotate-90')}
         />
-        {copy.stepsDone(steps.length)}
+        {/* A turn that only read calls says which (L6); any other says how many sources. */}
+        {steps.length === 1 && callTitles.length > 0
+          ? steps[0]?.label
+          : copy.stepsDone(steps.length)}
       </button>
       {open ? list : null}
     </div>

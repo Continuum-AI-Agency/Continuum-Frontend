@@ -11,11 +11,13 @@ import {
   type CreativeWorkspaceError,
   creativeWorkspaceErrorFrom,
   type LiveProject,
+  type LiveProjectCampaign,
   type LiveProjectDecideResponse,
   type LiveProjectDecisionAction,
   type LiveProjectProposalResponse,
   type LiveProjectResponse,
   type LiveProjectsResponse,
+  liveProjectCampaignSchema,
   liveProjectDecideResponseSchema,
   liveProjectHttpPath,
   liveProjectProposalResponseSchema,
@@ -23,9 +25,11 @@ import {
   liveProjectsResponseSchema,
 } from '@continuum/contracts';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { ApiError } from '@/lib/api/errors';
 import { request } from '@/lib/api/http';
 import { liveQueryKeys } from './cache';
+import { campaignIsMoving } from './projectCampaign';
 
 export const liveProjectKeys = {
   list: (brandId: string) => ['live', brandId, 'projects'] as const,
@@ -93,6 +97,14 @@ export const liveProjectsApi = {
       body: { brandId, sessionId, decision },
       schema: liveProjectDecideResponseSchema,
     }),
+  /** Turns on the paused ads the project created: from here the campaign's budget is spent. */
+  turnOn: (brandId: string, canvasId: string, input: { sessionId: string; proposalId: string }) =>
+    request<LiveProjectCampaign>({
+      path: liveProjectHttpPath('turnOn', canvasId),
+      method: 'POST',
+      body: { brandId, ...input },
+      schema: liveProjectCampaignSchema,
+    }),
 };
 
 /**
@@ -137,12 +149,47 @@ export function useCreateLiveProject(brandId: string) {
   });
 }
 
+/** Between reads of a proposal whose free sketches are being drawn; after the last one, no more. */
+export const SKETCH_READ_WAITS_MS = [1_500, 2_500, 4_000, 6_000, 10_000, 15_000, 20_000, 30_000];
+
+/**
+ * When an open card reads its proposal again. A run in progress finishes on the engine's side, and
+ * a plan on Ejecutar's: every 4 s meanwhile. Sketches being drawn are read again at growing waits,
+ * counted per revision, and given up on after the last one (they are decoration). One per reader:
+ * it holds where the count started.
+ */
+export function proposalPolling() {
+  let drawing: { revision: string; from: number } | null = null;
+  return (state: {
+    data?: LiveProjectProposalResponse;
+    dataUpdateCount: number;
+    errorUpdateCount: number;
+  }): number | false => {
+    const { proposal, campaign, previews } = state.data ?? {};
+    if (
+      campaignIsMoving(campaign) ||
+      proposal?.status === 'applying' ||
+      (proposal?.status === 'running' && proposal.receipts.some((r) => r.status === 'queued'))
+    )
+      return 4_000;
+    if (!proposal || previews?.status !== 'pending') {
+      drawing = null;
+      return false;
+    }
+    const revision = `${proposal.id}:${proposal.revision}`;
+    const reads = state.dataUpdateCount + state.errorUpdateCount;
+    if (drawing?.revision !== revision) drawing = { revision, from: reads };
+    return SKETCH_READ_WAITS_MS[reads - drawing.from] ?? false;
+  };
+}
+
 /** The project's current proposal (the conversation named, else the newest one in the room). */
 export function useLiveProjectProposal(
   brandId: string,
   canvasId: string | null,
   sessionId: string | null,
 ) {
+  const [polling] = useState(proposalPolling);
   return useQuery({
     queryKey: liveProjectKeys.proposal(brandId, canvasId ?? '', sessionId),
     queryFn: () => liveProjectsApi.proposal(brandId, canvasId ?? '', { sessionId }),
@@ -151,14 +198,8 @@ export function useLiveProjectProposal(
     refetchOnMount: 'always',
     staleTime: 5_000,
     retry: noRetryOnAnswer,
-    // A run in progress finishes on the engine's side; poll while it creates.
-    refetchInterval: (query) => {
-      const proposal = query.state.data?.proposal;
-      const creating =
-        proposal?.status === 'applying' ||
-        (proposal?.status === 'running' && proposal.receipts.some((r) => r.status === 'queued'));
-      return creating ? 4_000 : false;
-    },
+    // Paused while the page is hidden (refetchIntervalInBackground stays off).
+    refetchInterval: (query) => polling(query.state),
   });
 }
 
@@ -172,5 +213,13 @@ export function useDecideLiveProject(brandId: string, canvasId: string) {
       sessionId: string;
       decision: { id: string; revision: number; action: LiveProjectDecisionAction };
     }) => liveProjectsApi.decide(brandId, canvasId, input.sessionId, input.decision),
+  });
+}
+
+/** Its own approval, after "Subir a la campaña". The caller reads the project again after it. */
+export function useTurnOnLiveProject(brandId: string, canvasId: string) {
+  return useMutation({
+    mutationFn: (input: { sessionId: string; proposalId: string }) =>
+      liveProjectsApi.turnOn(brandId, canvasId, input),
   });
 }

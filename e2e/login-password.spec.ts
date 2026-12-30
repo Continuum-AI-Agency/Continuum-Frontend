@@ -23,7 +23,7 @@ test.describe('password sign-in', () => {
     // Magic link is the default; the password field must not exist until asked for.
     await expect(page.locator('#password')).toHaveCount(0);
 
-    await page.getByRole('button', { name: /^password login$/i }).click();
+    await page.getByRole('button', { name: /^use a password instead$/i }).click();
     await expect(page.locator('#password')).toBeVisible();
 
     await page.locator('#email').fill(EMAIL);
@@ -45,7 +45,7 @@ test.describe('password sign-in', () => {
 
   test('rejects a wrong password without creating a session', async ({ page }) => {
     await page.goto('/login');
-    await page.getByRole('button', { name: /^password login$/i }).click();
+    await page.getByRole('button', { name: /^use a password instead$/i }).click();
 
     await page.locator('#email').fill(EMAIL);
     await page.locator('#password').fill('definitely-not-the-password');

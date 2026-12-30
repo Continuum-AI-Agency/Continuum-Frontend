@@ -62,7 +62,7 @@ describe('persistedPartOf', () => {
     expect(persistedPartOf(liveQueryKeys.canvases(BRAND_ID))?.part).toBe('canvases');
     expect(persistedPartOf(liveQueryKeys.canvas(BRAND_ID, SAVED))?.part).toBe(`canvas:${SAVED}`);
     expect(persistedPartOf(liveQueryKeys.sessions(BRAND_ID))).toBeNull();
-    expect(persistedPartOf(['live', 'watchman', BRAND_ID, 'rules'])).toBeNull();
+    expect(persistedPartOf(['live', 'scout-rules', BRAND_ID, 'rules'])).toBeNull();
     expect(persistedPartOf(['other', BRAND_ID, 'now'])).toBeNull();
   });
 });

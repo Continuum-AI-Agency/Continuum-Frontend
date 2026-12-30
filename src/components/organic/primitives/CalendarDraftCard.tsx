@@ -239,7 +239,7 @@ export function CalendarDraftCard({
 
   const accentColor = resolvePlatformAccentColor(platform);
   const FormatGlyph = formatGlyph(draft.format);
-  const statusPresentation = draftStatusPresentation(draft.status, uiText);
+  const statusPresentation = draftStatusPresentation(draft.status, uiText, draft.publishPause);
   const saveFailed = useCalendarStore((state) => state.saveFailedDraftIds.includes(draft.id));
   const retryDraftSaves = useCalendarStore((state) => state.retryDraftSaves);
   // A week is only scannable if a card can show its whole idea. Cards stay clamped at
@@ -537,7 +537,13 @@ export function CalendarDraftCard({
                           </TooltipProvider>
                         )}
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      {/* A paused post's chip carries a sentence: the group may narrow so it truncates. */}
+                      <div
+                        className={cn(
+                          'flex items-center gap-1.5',
+                          draft.publishPause && 'min-w-0 max-w-full',
+                        )}
+                      >
                         {isMultiSelected && (
                           <div className="w-3.5 h-3.5 bg-brand-primary rounded-full flex items-center justify-center">
                             <Check className="w-2.5 h-2.5 text-brand-primary-foreground" />
@@ -573,6 +579,8 @@ export function CalendarDraftCard({
                         <StatusBadge
                           status={draft.status}
                           format={draft.format}
+                          pause={draft.publishPause}
+                          compact
                           className={cn(
                             'px-1.5 py-0 text-3xs font-bold uppercase tracking-wider @max-[14rem]/draft-card:hidden',
                             isStreaming && 'animate-pulse',
