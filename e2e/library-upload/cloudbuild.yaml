@@ -1,0 +1,55 @@
+# Library uploads end to end: the real queue and strip in Chrome, a real Supabase storage server and
+# Postgres, in containers that end with the build. No sign-in, nothing on production. `run.sh` starts it.
+timeout: 2400s
+substitutions:
+  _ONLY: ''
+options:
+  machineType: E2_HIGHCPU_8
+  diskSizeGb: 100
+  logging: CLOUD_LOGGING_ONLY
+steps:
+  - id: install
+    name: oven/bun:1.5.0
+    args: [bun, install, --frozen-lockfile, --ignore-scripts]
+  - id: servers
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -ceu
+      - |
+        psql() { docker exec -i -e PGPASSWORD=test db psql -q -h 127.0.0.1 -U supabase_admin -d postgres -v ON_ERROR_STOP=1 "$@"; }
+        until_ok() { for i in $(seq 90); do "$@" >/dev/null 2>&1 && return; sleep 1; done; "$@"; }
+        openssl rand -hex 32 > jwt-secret
+        openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=app.test -keyout tls.key -out tls.crt 2>/dev/null
+        docker run -d --network cloudbuild --name db -e POSTGRES_PASSWORD=test supabase/postgres:15.8.1.135
+        until_ok psql -c 'select 1'; sleep 3; until_ok psql -c 'select 1'
+        psql -c "alter role supabase_storage_admin login password 'test'"
+        secret=$(cat jwt-secret)
+        docker run -d --network cloudbuild --name storage \
+          -e DATABASE_URL=postgres://supabase_storage_admin:test@db:5432/postgres -e DB_INSTALL_ROLES=false \
+          -e AUTH_JWT_SECRET=$$secret -e PGRST_JWT_SECRET=$$secret -e ANON_KEY=unused -e SERVICE_KEY=unused \
+          -e STORAGE_BACKEND=file -e FILE_STORAGE_BACKEND_PATH=/var/lib/storage -e STORAGE_FILE_BACKEND_PATH=/var/lib/storage \
+          -e STORAGE_S3_BUCKET=stub -e GLOBAL_S3_BUCKET=stub -e STORAGE_S3_REGION=us-east-1 -e REGION=us-east-1 \
+          -e TENANT_ID=abcdefghijklmnopqrst -e S3_PROTOCOL_PREFIX=/storage/v1 -e TUS_URL_PATH=/upload/resumable \
+          -e UPLOAD_FILE_SIZE_LIMIT=5368709120 -e FILE_SIZE_LIMIT=5368709120 -e ENABLE_IMAGE_TRANSFORMATION=false \
+          supabase/storage-api:v1.112.51
+        until_ok psql -c 'select 1/count(*) from storage.migrations' -c 'select 1 from storage.s3_multipart_uploads'
+        until_ok docker exec storage wget -qO- http://127.0.0.1:5000/status
+        psql < e2e/library-upload/setup.sql
+        docker run -d --network cloudbuild --name gateway --network-alias app.test \
+          --network-alias abcdefghijklmnopqrst.supabase.co --network-alias abcdefghijklmnopqrst.storage.supabase.co \
+          -v /workspace:/workspace -w /workspace oven/bun:1.5.0 bun e2e/library-upload/gateway.ts
+        until_ok sh -c 'docker logs gateway 2>&1 | grep -q "gateway ready"' || { docker logs gateway 2>&1 | tail -40; exit 1; }
+  - id: check
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -cu
+      - |
+        echo "commit $(cat COMMIT)"
+        docker run --rm --network cloudbuild --ipc=host -e ONLY='${_ONLY}' -v /workspace:/workspace -w /workspace \
+          mcr.microsoft.com/playwright:v1.61.1-noble bash -c \
+          'head -c 5368709120 /dev/urandom > /tmp/largest.mp4 && node node_modules/@playwright/test/cli.js test --config e2e/library-upload/playwright.config.ts -g "$$ONLY"'
+        code=$?
+        if [ $$code != 0 ]; then docker logs gateway 2>&1 | tail -60; docker logs storage 2>&1 | grep -v '"level":30' | tail -20 | cut -c1-500; fi
+        exit $$code
