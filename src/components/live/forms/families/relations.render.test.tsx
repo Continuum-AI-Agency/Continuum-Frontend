@@ -136,7 +136,7 @@ describe('relations forms', () => {
     expect(funnel.fits(STAGES)).toBe(true);
     expect(funnel.fits({ kind: 'stages', stages: STAGES.stages.slice(0, 1) })).toBe(false);
     const es = funnel.read(STAGES, 'es');
-    expect(es.hero?.value).toBe('0,5%');
+    expect(es.hero?.value).toBe('0.5%');
     expect(es.take).toBe('La mayor caída está entre Impressions y Clicks.');
     const steps = form('funnel-steps');
     expect(steps.fits(STAGES)).toBe(true);

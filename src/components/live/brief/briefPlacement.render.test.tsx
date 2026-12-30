@@ -189,4 +189,12 @@ describe('where the suggested questions live', () => {
     expect(Shell.hasBriefModule([brief({ state: 'removed' })])).toBe(false);
     expect(Shell.hasBriefModule([liveModule(1)])).toBe(false);
   });
+
+  it('on Ahora the brief draws without its questions (approved S1), so the chat keeps them', () => {
+    expect(Shell.briefDrawsQuestions({ modules: [brief()] })).toBe(true);
+    expect(
+      Shell.briefDrawsQuestions({ modules: [brief()], ahora: { at: '2026-12-30T14:40:00.000Z' } }),
+    ).toBe(false);
+    expect(Shell.briefDrawsQuestions({ modules: [liveModule(1)] })).toBe(false);
+  });
 });

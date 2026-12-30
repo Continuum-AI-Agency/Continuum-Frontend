@@ -562,5 +562,179 @@
     "kind": "text",
     "text": "chat ·",
     "reason": "Dev-only Live gallery (404 in production) used for screenshot baselines; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/live-creative/LiveCreativeHarness.tsx",
+    "kind": "dynamic label",
+    "text": "picker",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/live-creative/LiveCreativeHarness.tsx",
+    "kind": "text",
+    "text": "Hazme 3 variaciones de mi carrusel para la promo de enero",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/live-creative/LiveCreativeHarness.tsx",
+    "kind": "dynamic text",
+    "text": "Pestaña:",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/live-creative/LiveCreativeHarness.tsx",
+    "kind": "dynamic text",
+    "text": "Tab:",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/planner-failures/PlannerFailuresHarness.tsx",
+    "kind": "dynamic text",
+    "text": "Al pasar el mouse por «Reto 15 min: día 1»",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/planner-failures/PlannerFailuresHarness.tsx",
+    "kind": "dynamic text",
+    "text": "Hovering “15 min challenge: day 1”",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/planner-failures/PlannerFailuresHarness.tsx",
+    "kind": "dynamic text",
+    "text": "Antes de publicar: ya no llegan a fallar",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/planner-failures/PlannerFailuresHarness.tsx",
+    "kind": "dynamic text",
+    "text": "Before publishing: they no longer fail",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/components/live/__gallery__/LiveGallery.tsx",
+    "kind": "text",
+    "text": "opening ·",
+    "reason": "Dev-only Live gallery (404 in production) used for screenshot baselines; never shown to users."
+  },
+  {
+    "file": "src/components/live/__gallery__/LiveGallery.tsx",
+    "kind": "text",
+    "text": "wait · frame",
+    "reason": "Dev-only Live gallery (404 in production) used for screenshot baselines; never shown to users."
+  },
+  {
+    "file": "src/components/live/index/TabIndexMenu.tsx",
+    "kind": "text",
+    "text": "Enter",
+    "reason": "Keyboard key name in the shortcut legend; the action label beside it is translated."
+  },
+  {
+    "file": "src/components/live/index/TabIndexMenu.tsx",
+    "kind": "text",
+    "text": "Esc",
+    "reason": "Keyboard key name in the shortcut legend; the action label beside it is translated."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/library-calls/LibraryCallsHarness.tsx",
+    "kind": "text",
+    "text": "SF",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/library-calls/LibraryCallsHarness.tsx",
+    "kind": "text",
+    "text": "Media",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/library-calls/LibraryCallsHarness.tsx",
+    "kind": "text",
+    "text": "Inspiration",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/library-calls/LibraryCallsHarness.tsx",
+    "kind": "text",
+    "text": "Explorar",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/library-calls/LibraryCallsHarness.tsx",
+    "kind": "text",
+    "text": "Vistas guardadas",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/library-calls/LibraryCallsHarness.tsx",
+    "kind": "text",
+    "text": "Aún no hay vistas guardadas.",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/library-calls/LibraryCallsHarness.tsx",
+    "kind": "text",
+    "text": "Colecciones",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/library-calls/LibraryCallsHarness.tsx",
+    "kind": "text",
+    "text": "Fotos de clases",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/live-call-cite/LiveCallCiteHarness.tsx",
+    "kind": "attribute",
+    "text": "Conversación",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/live-call-cite/LiveCallCiteHarness.tsx",
+    "kind": "text",
+    "text": "Conversación",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/live-call-cite/LiveCallCiteHarness.tsx",
+    "kind": "text",
+    "text": "Empezar de cero",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/app/[locale]/(dev)/live-call-cite/LiveCallCiteHarness.tsx",
+    "kind": "text",
+    "text": "¿Qué quedamos en la llamada de noviembre?",
+    "reason": "Dev-only harness page (page.dev.tsx, not built in production) for screenshots; never shown to users."
+  },
+  {
+    "file": "src/components/library/calls/CallsSection.tsx",
+    "kind": "dynamic error",
+    "text": "live",
+    "reason": "Machine value: the delete dialog's error kind ('live' | 'failed'); CallDeleteDialog says it with its localized copy."
+  },
+  {
+    "file": "src/components/library/calls/CallsSection.tsx",
+    "kind": "dynamic error",
+    "text": "failed",
+    "reason": "Machine value: the delete dialog's error kind ('live' | 'failed'); CallDeleteDialog says it with its localized copy."
+  },
+  {
+    "file": "src/components/live/__gallery__/LiveGallery.tsx",
+    "kind": "text",
+    "text": "ahora ·",
+    "reason": "Dev-only Live gallery (404 in production) used for screenshot baselines; never shown to users."
+  },
+  {
+    "file": "src/components/live/__gallery__/LiveGallery.tsx",
+    "kind": "dynamic text",
+    "text": "· before",
+    "reason": "Dev-only Live gallery (404 in production) used for screenshot baselines; never shown to users."
+  },
+  {
+    "file": "src/components/live/__gallery__/LiveGallery.tsx",
+    "kind": "text",
+    "text": "frame · paused ·",
+    "reason": "Dev-only Live gallery (404 in production) used for screenshot baselines; never shown to users."
   }
 ]

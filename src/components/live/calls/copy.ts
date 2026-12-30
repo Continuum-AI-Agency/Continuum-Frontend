@@ -19,6 +19,8 @@ export type CallsCopy = {
   pastePlaceholder: string;
   upload: string;
   uploadHint: string;
+  /** The box the person ticks before a pasted or uploaded call is kept (spec decision 6). */
+  consent: string;
   fileRead: (name: string) => string;
   fileUnsupported: string;
   submit: string;
@@ -39,6 +41,8 @@ export type CallsCopy = {
   at: (clock: string) => string;
   none: string;
   recentTitle: string;
+  /** The link to every call of the brand, in the Library's «Llamadas». */
+  seeAllInLibrary: string;
   fromGranola: string;
   buildCanvas: string;
   building: string;
@@ -57,6 +61,7 @@ const ES: CallsCopy = {
   pastePlaceholder: 'Pega aquí el texto, un VTT o un SRT…',
   upload: 'Subir archivo',
   uploadHint: '.txt, .vtt, .srt o .docx',
+  consent: 'Las personas de la llamada saben que se transcribe y se guarda.',
   fileRead: (name) => `Leído: ${name}`,
   fileUnsupported: 'Ese archivo no es .txt, .vtt, .srt ni .docx.',
   submit: 'Armar la sesión',
@@ -77,6 +82,7 @@ const ES: CallsCopy = {
   at: (clock) => `min ${clock}`,
   none: 'Nada en esta llamada.',
   recentTitle: 'Llamadas recientes',
+  seeAllInLibrary: 'Ver todas en la Biblioteca',
   fromGranola: 'Granola',
   buildCanvas: 'Armar el lienzo',
   building: 'Armando el lienzo…',
@@ -95,6 +101,7 @@ const EN: CallsCopy = {
   pastePlaceholder: 'Paste the text, a VTT or an SRT here…',
   upload: 'Upload a file',
   uploadHint: '.txt, .vtt, .srt or .docx',
+  consent: 'The people on the call know it is transcribed and kept.',
   fileRead: (name) => `Read: ${name}`,
   fileUnsupported: 'That file is not .txt, .vtt, .srt or .docx.',
   submit: 'Build the session',
@@ -115,6 +122,7 @@ const EN: CallsCopy = {
   at: (clock) => `min ${clock}`,
   none: 'Nothing on this call.',
   recentTitle: 'Recent calls',
+  seeAllInLibrary: 'See all in the Library',
   fromGranola: 'Granola',
   buildCanvas: 'Build the canvas',
   building: 'Building the canvas…',

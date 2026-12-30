@@ -30,6 +30,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { mintSessionBundleForEmail } from './support/auth';
 import { createBenchRecorder } from './support/benchRecorder';
+import { installedChrome } from './support/installedChrome';
 import { loadLocalSupabaseEnv } from './support/prodEnv';
 import {
   audioError,
@@ -55,7 +56,7 @@ import {
 import { bootBackend, bootFrontend, freePort, type Server } from './video-editor-workspace/harness';
 import { removeProjects } from './video-editor-workspace/ledger';
 
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 test.describe.configure({ timeout: 3_600_000 });
 
 const BENCH = 'videoeditor:combos:e2e:bench';

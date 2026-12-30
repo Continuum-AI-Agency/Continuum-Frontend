@@ -15,6 +15,7 @@ import { useQuery } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
+import { applyBrandIntegrationAssignmentsAction } from '@/app/[locale]/(post-auth)/settings/integrations/actions';
 import { TriangleAlert } from '@/components/icons';
 import { AssignmentsDialog } from '@/components/integrations/AssignmentsDialog';
 import { useConnectionHealth } from '@/components/live/suggest/connectionHealth';
@@ -22,6 +23,7 @@ import type { PlatformKey } from '@/components/onboarding/platforms';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { useToastContext } from '@/components/ui/ToastProvider';
 import { useBrandIntegrations } from '@/hooks/useBrandIntegrations';
 import { capiQueryKeys, fetchCapiSources } from '@/lib/api/conversionsApi';
 import { getMemberDisplayName } from '@/lib/brands/memberDisplay';
@@ -31,6 +33,8 @@ import type { OwnedConnection } from '@/lib/integrations/ownedConnections';
 import type { BrandMemberRow } from '@/lib/brands/members';
 import { BrandConnectionsBoard } from './BrandConnectionsBoard';
 import { type BoardRowId, buildConnectionBoard, pickerPlatform } from './connectionBoard';
+import { useBoardCopy } from './connectionBoardCopy';
+import { useConnectionTwins } from './connectionTwins';
 
 // The person's own Granola (every user): loaded on its own so /settings' first load does not
 // carry Live's contracts.
@@ -79,6 +83,10 @@ export function BrandIntegrationsSwitcher({
   const resolvedSummary = integrations ?? initialSummary;
 
   const health = useConnectionHealth(activeBrandId ?? '');
+  const twins = useConnectionTwins(activeBrandId);
+  const toast = useToastContext();
+  const { copy: boardCopy } = useBoardCopy();
+  const [removing, setRemoving] = useState(false);
   const salesSources = useQuery({
     queryKey: capiQueryKeys.sources(activeBrandId ?? ''),
     queryFn: () => fetchCapiSources(activeBrandId ?? ''),
@@ -95,6 +103,7 @@ export function BrandIntegrationsSwitcher({
         ownedConnections,
         syncTimes,
         salesSources: salesSources.isError ? null : salesSources.data,
+        twins: Array.isArray(twins.data) ? twins.data : null,
       }),
     [
       resolvedSummary,
@@ -104,6 +113,7 @@ export function BrandIntegrationsSwitcher({
       syncTimes,
       salesSources.isError,
       salesSources.data,
+      twins.data,
     ],
   );
 
@@ -120,6 +130,25 @@ export function BrandIntegrationsSwitcher({
       ]),
     [ownedConnections, resolvedSummary],
   );
+
+  /** Takes one link off the brand (the unused twin): every other assigned account stays. */
+  const removeLink = async (accountId: string) => {
+    if (!activeBrandId || removing) return;
+    setRemoving(true);
+    try {
+      const result = await applyBrandIntegrationAssignmentsAction(
+        activeBrandId,
+        assignedIds.filter((id) => id !== accountId),
+      );
+      if ('denied' in result) throw new Error('denied');
+      await Promise.all([refresh(), twins.refetch()]);
+      toast?.show({ title: boardCopy.twin.removed, variant: 'success' });
+    } catch {
+      toast?.show({ title: boardCopy.twin.removeFailed, variant: 'error' });
+    } finally {
+      setRemoving(false);
+    }
+  };
 
   const openAssignments = (row?: BoardRowId) => {
     setAssignPlatform(row ? pickerPlatform(row) : null);
@@ -149,7 +178,8 @@ export function BrandIntegrationsSwitcher({
       <BrandConnectionsBoard
         rows={rows}
         onAssign={openAssignments}
-        assignDisabled={!activeBrandId || isLoading}
+        onRemove={(id) => void removeLink(id)}
+        assignDisabled={!activeBrandId || isLoading || removing}
         teammateName={(userId) => String(getMemberDisplayName(members, userId))}
       />
       <GranolaConnectionCard className="mt-3" />

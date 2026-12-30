@@ -9,6 +9,7 @@
 // Keeping the switch here, rather than inline in the stream hook, is what makes that
 // impossible by construction.
 
+import type { CreativeProposalFrameData } from '@continuum/contracts';
 import { useCalendarStore } from '@/lib/organic/store';
 import { parseOrganicStreamEvent } from './streamEventParser';
 import type { PanelAction } from './useOrganicAgentReducer';
@@ -23,6 +24,8 @@ export type OrganicFrameHandlers = {
   onCalendarDraftSignal?: (event: Record<string, unknown>) => void;
   /** The MID-stream per-tool `agent.run_started` frame — a jobId, not the run lifecycle. */
   onJobRunStarted?: (runId: string) => void;
+  /** A Canvas proposal was filed in the thread's room (`ui.creative_proposal`). */
+  onCreativeProposal?: (proposal: CreativeProposalFrameData) => void;
 };
 
 // Tools that mutate a draft's lifecycle state in a way the planner/calendar must reflect
@@ -151,6 +154,9 @@ export function applyOrganicFrame(
     case 'mediaResolution':
       if (mode === 'control') break;
       dispatch({ type: 'MEDIA_RESOLUTION', report: parsed.data });
+      break;
+    case 'creativeProposal':
+      handlers?.onCreativeProposal?.(parsed.proposal);
       break;
     case 'runStarted':
       // A per-tool jobId emitted mid-stream — NOT the run-lifecycle frame, despite the

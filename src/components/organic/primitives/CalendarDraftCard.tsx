@@ -16,6 +16,7 @@ import {
   Image as ImageIcon,
   ImageOff,
   Pencil,
+  Radio,
   Trash2,
   X,
   Zap,
@@ -50,6 +51,7 @@ import { type CalendarDestination, selectDestination } from '@/lib/organic/calen
 import { isCarouselFormat, resolveCarouselSlideCount } from '@/lib/organic/carousel';
 import { draftCopyGap } from '@/lib/organic/draftReadiness';
 import { isUnpublishedPastDue } from '@/lib/organic/organicActionCopy';
+import { PLANNER_FAILURE_TONE_LABEL, readCardFailure } from '@/lib/organic/plannerFailure';
 import { isPostPlatform, POST_PLATFORMS } from '@/lib/organic/postPlatforms';
 import {
   groupPublishBlocker,
@@ -70,6 +72,7 @@ import { DraftHoverCardContent } from './DraftHoverCardContent';
 import { isReelMissingVideo, MediaStagePill, resolveDraftMediaStage } from './DraftLifecycle';
 import { DuplicateDayPicker } from './DuplicateDayPicker';
 import { cardVariants, draftStatusPresentation } from './draft-card-styles';
+import { FailureActionButton, useFailureReason } from './FailureActionButton';
 import { PublishFailureNotice } from './PublishFailureNotice';
 import type { OrganicCalendarDraft } from './types';
 import type { DraftDragActivatorAttributes, DraftDragHandle } from './useDraftDragHandle';
@@ -183,6 +186,9 @@ export function CalendarDraftCard({
     draft.status === 'draft' || draft.status === 'scheduled' ? draft.publishError : undefined;
   // A published row with no provider post id is still waiting on the platform's receipt.
   const deliveryUnconfirmed = readPublishDelivery(draft).state === 'unconfirmed';
+  // A publish that did not go out, or a decision it waits on: what happened and the one action.
+  const failure = React.useMemo(() => readCardFailure(draft), [draft]);
+  const failureReason = useFailureReason(failure);
   const isAssignedToDay = draft.dateLabel.trim().length > 0;
   const hasValidTimeLabel = isValidTimeLabel(draft.timeLabel);
   const needsTime = unpublishedMembers(card).some((row) => row.needsScheduleTime);
@@ -233,7 +239,7 @@ export function CalendarDraftCard({
 
   const accentColor = resolvePlatformAccentColor(platform);
   const FormatGlyph = formatGlyph(draft.format);
-  const statusPresentation = draftStatusPresentation(draft.status, uiText);
+  const statusPresentation = draftStatusPresentation(draft.status, uiText, draft.publishPause);
   const saveFailed = useCalendarStore((state) => state.saveFailedDraftIds.includes(draft.id));
   const retryDraftSaves = useCalendarStore((state) => state.retryDraftSaves);
   // A week is only scannable if a card can show its whole idea. Cards stay clamped at
@@ -531,7 +537,13 @@ export function CalendarDraftCard({
                           </TooltipProvider>
                         )}
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      {/* A paused post's chip carries a sentence: the group may narrow so it truncates. */}
+                      <div
+                        className={cn(
+                          'flex items-center gap-1.5',
+                          draft.publishPause && 'min-w-0 max-w-full',
+                        )}
+                      >
                         {isMultiSelected && (
                           <div className="w-3.5 h-3.5 bg-brand-primary rounded-full flex items-center justify-center">
                             <Check className="w-2.5 h-2.5 text-brand-primary-foreground" />
@@ -567,6 +579,8 @@ export function CalendarDraftCard({
                         <StatusBadge
                           status={draft.status}
                           format={draft.format}
+                          pause={draft.publishPause}
+                          compact
                           className={cn(
                             'px-1.5 py-0 text-3xs font-bold uppercase tracking-wider @max-[14rem]/draft-card:hidden',
                             isStreaming && 'animate-pulse',
@@ -637,6 +651,39 @@ export function CalendarDraftCard({
                         />
                       </span>
                     ) : null}
+                    {/* Placed from Live (owner, 28 Dec): the chip shows at every width, like the cause. */}
+                    {draft.liveOrigin ? (
+                      <span className="mt-1 flex min-w-0">
+                        <Pill
+                          variant="outline"
+                          data-testid="draft-card-from-live"
+                          className="gap-1 border-primary/30 px-1.5 py-0 text-3xs text-primary"
+                          title={
+                            draft.liveOrigin.projectName
+                              ? uiText('plannerCreatedInLiveProject', {
+                                  project: draft.liveOrigin.projectName,
+                                })
+                              : uiText('plannerCreatedInLive')
+                          }
+                        >
+                          <Radio aria-hidden="true" className="h-3 w-3" />
+                          {uiText('plannerFromLive')}
+                        </Pill>
+                      </span>
+                    ) : null}
+                    {failure ? (
+                      <span
+                        data-card-failure-chip={failure.kind}
+                        className="mt-1 hidden min-w-0 @max-[14rem]/draft-card:flex"
+                      >
+                        <FailureActionButton
+                          draft={draft}
+                          failure={failure}
+                          variant="chip"
+                          onFallback={focusEditor}
+                        />
+                      </span>
+                    ) : null}
 
                     {/* Everything below the title is detail the compact card leaves to the hover
                         card and the preview. */}
@@ -677,28 +724,17 @@ export function CalendarDraftCard({
                         </div>
                       ) : null}
 
-                      {/* Error state. Generation wins: a cleared publish failure leaves its reason in content_json. */}
-                      {isFailed && (draft.generationError || draft.publishError) ? (
+                      {/* Generation failure: retry or clear. */}
+                      {isFailed && draft.generationError ? (
                         <div className="mt-2 rounded border border-destructive/30 bg-destructive/10 px-2 py-1.5">
                           <p className="text-2xs font-semibold uppercase tracking-wide text-destructive">
-                            {draft.generationError
-                              ? uiText('generation_failed_7825756')
-                              : uiText('publish_failed_2fe0dac')}
+                            {uiText('generation_failed_7825756')}
                           </p>
-                          {draft.generationError ? (
-                            <p className="mt-0.5 line-clamp-2 text-2xs text-destructive/90">
-                              {draft.generationError}
-                            </p>
-                          ) : (
-                            <PublishFailureNotice
-                              reason={draft.publishError ?? ''}
-                              platform={platform}
-                              compact
-                            />
-                          )}
+                          <p className="mt-0.5 line-clamp-2 text-2xs text-destructive/90">
+                            {draft.generationError}
+                          </p>
                           <div className="mt-2 flex items-center gap-2">
-                            {/* Retry regenerates the media, which cannot fix a refused publish. */}
-                            {onRegenerate && draft.generationError ? (
+                            {onRegenerate ? (
                               // biome-ignore lint/a11y/useSemanticElements: nested inside the card's own <button>; a real <button> here is invalid HTML nesting
                               <span
                                 role="button"
@@ -738,14 +774,36 @@ export function CalendarDraftCard({
                               }}
                             >
                               <X className="h-3 w-3" />
-                              {draft.publishError
-                                ? uiText(
-                                    card.platforms.length > 1
-                                      ? 'cancelGroupAction'
-                                      : 'cancelScheduleAction',
-                                  )
-                                : uiText('clear_83b12c2')}
+                              {uiText('clear_83b12c2')}
                             </span>
+                          </div>
+                        </div>
+                      ) : null}
+
+                      {/* A publish that did not go out (o3): what happened and its one action.
+                          «Mover a borrador» stays in the card's context menu. */}
+                      {failure ? (
+                        <div
+                          data-card-failure={failure.kind}
+                          data-card-failure-tone={failure.tone}
+                          className={cn(
+                            'mt-2 rounded border px-2 py-1.5',
+                            failure.tone === 'error'
+                              ? 'border-destructive/30 bg-destructive/10 text-destructive'
+                              : 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200',
+                          )}
+                        >
+                          <p className="text-2xs font-semibold uppercase tracking-wide">
+                            {uiText(PLANNER_FAILURE_TONE_LABEL[failure.tone])}
+                          </p>
+                          <p className="mt-0.5 line-clamp-3 text-2xs">{failureReason}</p>
+                          <div className="mt-1.5 flex">
+                            <FailureActionButton
+                              draft={draft}
+                              failure={failure}
+                              variant="card"
+                              onFallback={focusEditor}
+                            />
                           </div>
                         </div>
                       ) : null}
@@ -780,7 +838,8 @@ export function CalendarDraftCard({
 
                       {/* A past moment is not silently "fixed": the persist floor would move a
                           scheduled post to now + guard, so the card asks for a real time first. */}
-                      {isPastDue ? (
+                      {/* A post that did not go out has its own one action instead (o3). */}
+                      {isPastDue && !failure ? (
                         <p
                           data-slot="past-date-notice"
                           className="mt-1.5 flex flex-wrap items-center gap-1.5 text-2xs text-warning"
@@ -1049,8 +1108,15 @@ export function CalendarDraftCard({
           ) : null}
           {canPublish ? (
             <ContextMenuItem
-              disabled={isPublishing || publishBlockedReason !== null}
-              title={publishBlockedReason ?? undefined}
+              // A send that may be live is settled in the preview first («Ya salió» / «Publicar de nuevo»).
+              disabled={
+                isPublishing || publishBlockedReason !== null || failure?.kind === 'unconfirmed'
+              }
+              title={
+                failure?.kind === 'unconfirmed'
+                  ? uiText('deliveryCheckFirst')
+                  : (publishBlockedReason ?? undefined)
+              }
               onSelect={() => publish(card)}
             >
               <svg

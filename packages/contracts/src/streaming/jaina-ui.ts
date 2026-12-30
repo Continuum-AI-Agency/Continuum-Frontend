@@ -33,6 +33,11 @@ export type JainaUIMessageMetadata = {
    * never typed it and the transcript must not show it. Client-set; the Backend never emits it.
    */
   silent?: boolean;
+  /**
+   * A question another person asked in the thread, put back from its history (the thread read's
+   * `author`). The reader's own turns have none.
+   */
+  author?: { name: string | null };
 };
 
 /**

@@ -24,6 +24,15 @@ type Copy = {
   missingTitle: string;
   unavailableTitle: string;
   retry: string;
+  /** A read that did not land (the calls' board words, approved 2026-12-28). */
+  notRead: string;
+  readAgain: string;
+  /** «Volver a conectar Meta»; «Volver a conectar» when the fix names no platform. */
+  reconnect: (platform: string | null) => string;
+  /** Why, when a broken connection came with no words of its own. */
+  reconnectReason: (platform: string | null) => string;
+  /** A locked module's figure past its time: frozen, with the date it was read. */
+  frozen: (when: string) => string;
   invalidTitle: string;
   invalidBody: string;
   reasons: Record<LiveReasonCode, string>;
@@ -117,6 +126,14 @@ const EN: Copy = {
   missingTitle: 'Nothing to show yet',
   unavailableTitle: 'Not available right now',
   retry: 'Retry',
+  notRead: 'Could not read',
+  readAgain: 'Read again',
+  reconnect: (platform) => (platform ? `Reconnect ${platform}` : 'Reconnect'),
+  reconnectReason: (platform) =>
+    platform
+      ? `The ${platform} connection expired. Reconnect it to read its figures.`
+      : 'A connection of this brand expired. Reconnect it to read its figures.',
+  frozen: (when) => `Frozen · figures from ${when}`,
   invalidTitle: 'This module could not be drawn',
   invalidBody:
     'The read answered in a shape this view does not draw. Refresh it, or ask Jaina again.',
@@ -128,6 +145,8 @@ const EN: Copy = {
     no_goal_target: 'No goal is set.',
     not_deployed: 'This read is not live yet.',
     needs_plan: 'Your plan does not include this.',
+    // No billing words: a client view reads it too.
+    payment_required: 'This read is paused.',
     needs_integration: 'This needs an integration that is not connected.',
     needs_input: 'This needs an answer from you first.',
     platform_error: 'The platform did not answer. Try again in a moment.',
@@ -228,6 +247,14 @@ const ES: Copy = {
   missingTitle: 'Todavía no hay nada que mostrar',
   unavailableTitle: 'No disponible por ahora',
   retry: 'Reintentar',
+  notRead: 'No se pudo leer',
+  readAgain: 'Volver a leer',
+  reconnect: (platform) => (platform ? `Volver a conectar ${platform}` : 'Volver a conectar'),
+  reconnectReason: (platform) =>
+    platform
+      ? `Se venció la conexión con ${platform}. Vuelve a conectarla para leer sus cifras.`
+      : 'Se venció una conexión de esta marca. Vuelve a conectarla para leer sus cifras.',
+  frozen: (when) => `Congelado · cifras del ${when}`,
   invalidTitle: 'No se pudo dibujar este módulo',
   invalidBody:
     'La lectura respondió con una forma que esta vista no dibuja. Actualízala o pregúntale de nuevo a Jaina.',
@@ -239,6 +266,8 @@ const ES: Copy = {
     no_goal_target: 'No hay una meta definida.',
     not_deployed: 'Esta lectura aún no está activa.',
     needs_plan: 'Tu plan no incluye esto.',
+    // Sin palabras de cobro: también lo lee la vista del cliente.
+    payment_required: 'Esta lectura está en pausa.',
     needs_integration: 'Hace falta una integración que no está conectada.',
     needs_input: 'Primero necesita una respuesta tuya.',
     platform_error: 'La plataforma no respondió. Prueba de nuevo en un momento.',

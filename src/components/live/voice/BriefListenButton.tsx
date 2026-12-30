@@ -18,6 +18,8 @@ export type BriefListenButtonProps = {
   brandId: string;
   locale: LiveLocale;
   className?: string;
+  /** The one-word label («Escuchar», «Pausar») beside a long title (Ahora); it reads the full name. */
+  short?: boolean;
 };
 
 const FAILURE_KEY = {
@@ -27,7 +29,12 @@ const FAILURE_KEY = {
   failed: 'live_voice_failed',
 } as const;
 
-export function BriefListenButton({ brandId, locale, className }: BriefListenButtonProps) {
+export function BriefListenButton({
+  brandId,
+  locale,
+  className,
+  short = false,
+}: BriefListenButtonProps) {
   const t = useTranslations('dashboard');
   const [asked, setAsked] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -77,11 +84,18 @@ export function BriefListenButton({ brandId, locale, className }: BriefListenBut
 
   const loading = asked && brief.isPending;
   const failure = brief.isError ? voiceFailureOf(brief.error) : null;
-  const label = loading
+  const full = loading
     ? t('live_voice_loading')
     : playing
       ? t('live_voice_pause')
       : t('live_voice_listen');
+  // Short, the label keeps its width while the audio loads (the spinner says it), so the title
+  // beside it does not reflow.
+  const label = !short
+    ? full
+    : playing
+      ? t('live_voice_pause_short')
+      : t('live_voice_listen_short');
 
   return (
     <span className={cn('inline-flex items-center gap-2', className)}>
@@ -93,6 +107,7 @@ export function BriefListenButton({ brandId, locale, className }: BriefListenBut
           'h-7 gap-1.5 px-2 text-xs text-[var(--live-ink-muted)] hover:text-[var(--live-primary)]',
           playing && 'text-[var(--live-primary)]',
         )}
+        aria-label={short ? full : undefined}
         aria-pressed={playing}
         aria-busy={loading}
         disabled={loading}

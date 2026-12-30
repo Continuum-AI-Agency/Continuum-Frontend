@@ -34,29 +34,20 @@
 // violet marks only the module the latest turn placed (a dot before its title and its why chip).
 // The body scrolls inside the cell; when it overflows it is a focusable, named region.
 //
-// Stage 6: under the title, one quiet line each when they apply — Jaina's open suggestion on this
-// module (a violet dot and "Suggested: …", the team's only) and why the canvas filter did not reach
-// it. Both read the cache (the suggestions read is shared by every frame; the filter's skips are
-// what the last apply said), so a fold re-renders neither in the other frames.
+// Stage 6: under the title, one quiet line when it applies — Jaina's open suggestion on this module
+// (a violet dot and "Suggested: …", the team's only). It reads the cache (the suggestions read is
+// shared by every frame), so a fold re-renders it in no other frame.
 
 import {
   type LiveModule,
   type LiveModuleSuggestion,
   type LiveOrigin,
   type LiveSize,
+  liveModuleLayerOf,
   liveTouchedByLatestTurn,
 } from '@continuum/contracts';
 import { useLocale, useTranslations } from 'next-intl';
-import {
-  type ComponentType,
-  memo,
-  type ReactNode,
-  type RefObject,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type ComponentType, memo, type ReactNode, Suspense, useRef, useState } from 'react';
 import {
   BookOpen,
   Bot,
@@ -72,9 +63,13 @@ import {
   User,
   WandSparkles,
 } from '@/components/icons';
+import { useArchetypeCopy, useArchetypeLocale } from '@/components/live/archetypes/copy';
+import { whenWords } from '@/components/live/archetypes/heldRead';
+import { notReadOf } from '@/components/live/archetypes/notRead';
 import { readContextOf } from '@/components/live/archetypes/readContext';
+import { useOverflows } from '@/components/live/archetypes/useOverflows';
 import { askAboutModule } from '@/components/live/ask/selection';
-import { FilterSkipMarker } from '@/components/live/filters/FilterSkipMarker';
+import { CallPill } from '@/components/live/calllive/CallCards';
 import { FunnelSalesOffer } from '@/components/live/funnel/FunnelToSale';
 import { useKnowledgeHighlight } from '@/components/live/knowledge/highlight';
 import { useRecipe, useRecipeQuestion } from '@/components/live/recipe/api';
@@ -90,11 +85,19 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useLiveOp, useRefreshLiveModule } from '@/lib/live/api';
 import { cn } from '@/lib/utils';
+import { useEchoesSlotTitle, useInAhora } from '../ahora/AhoraParts';
+import {
+  CallModuleFoot,
+  CallModulePill,
+  CallModuleUnder,
+  useCallModuleFailed,
+} from '../calllive/CallCanvasContext';
 import type { LiveEffectiveState } from '../layout/solver';
 import { LIVE_TYPE } from '../layout/typeScale';
 import { useLiveContext } from '../shell/LiveContext';
 import { useRemoveModule } from '../shell/useRemoveModule';
 import { ChangeThis } from './ChangeThis';
+import { frozenAsOf } from './frozenRead';
 import { LiveModuleBody } from './LiveModuleBody';
 import { lazyPart, preloadWhenIdle } from './lazyPart';
 import { AddedByAgent, ModuleHistory } from './ModuleHistory';
@@ -139,23 +142,6 @@ const WINDOW_CHIPS_UNDER_TITLE =
 const FILL =
   'min-h-0 flex-1 [&>[data-body-archetype]]:min-h-0 [&>[data-body-archetype]]:flex-1 [&>[data-body-archetype]>div]:h-full';
 
-/** Whether an element's content is taller than the element (it scrolls). */
-function useOverflows(ref: RefObject<HTMLElement | null>): boolean {
-  const [overflows, setOverflows] = useState(false);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || typeof ResizeObserver === 'undefined') return;
-    const measure = () => setOverflows(element.scrollHeight > element.clientHeight + 1);
-    // No measure here: the observer reports every element once it is laid out, so reading the
-    // box now would only force a layout of the whole canvas between commit and paint.
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    for (const child of Array.from(element.children)) observer.observe(child);
-    return () => observer.disconnect();
-  }, [ref]);
-  return overflows;
-}
-
 export function LiveOriginChip({
   origin,
   compact = false,
@@ -187,8 +173,16 @@ export function LiveOriginChip({
 
 function StatusBadge({ module }: { module: LiveModule }) {
   const t = useTranslations('dashboard');
+  const archetypeCopy = useArchetypeCopy();
   const status = module.envelope.status;
   if (status === 'ready') return null;
+  // A read that did not land says so as the calls' board does (owner 2026-12-29).
+  if (notReadOf(module.envelope))
+    return (
+      <CallPill testId="live-not-read-pill" tone="bad">
+        {archetypeCopy.notRead}
+      </CallPill>
+    );
   const variant = status === 'pending' ? 'teal' : status === 'missing' ? 'warning' : 'muted';
   return (
     <Badge
@@ -256,7 +250,26 @@ function StateBadge({ module }: { module: LiveModule }) {
   const morphedFrom = useMorphedFrom(module);
   if (module.envelope.status !== 'ready') return <StatusBadge module={module} />;
   if (morphedFrom) return <MorphedBadge from={morphedFrom} />;
-  return null;
+  return <FrozenBadge module={module} />;
+}
+
+/** A locked figure past its time keeps drawing, named as frozen with its date (owner 2026-12-29). */
+function FrozenBadge({ module }: { module: LiveModule }) {
+  const copy = useArchetypeCopy();
+  const locale = useArchetypeLocale();
+  const asOf = frozenAsOf(module, Date.now());
+  const when = asOf ? whenWords(asOf, locale) : null;
+  if (!when) return null;
+  return (
+    <Badge
+      variant="muted"
+      className="h-4 min-w-0 shrink truncate px-1.5 text-[10px]"
+      data-testid="live-module-frozen"
+      title={copy.frozen(when)}
+    >
+      {copy.frozen(when)}
+    </Badge>
+  );
 }
 
 /**
@@ -332,6 +345,8 @@ function ModuleMenu({ module }: { module: LiveModule }) {
   // Removing offers Undo (a toast), the same revive the chat's turn Undo relies on.
   const removeModule = useRemoveModule();
   const [open, setOpen] = useState(false);
+  // On Ahora a shared module is pinned per person, from its slot's menu (AhoraSlotMenu).
+  const pinsHere = !useInAhora() || liveModuleLayerOf(module) === 'personal';
   const failed = () => toast?.show({ title: t('live_module_failed'), variant: 'error' });
   const run = (input: Parameters<typeof op.mutate>[0]) => {
     op.mutate(input, { onError: failed });
@@ -361,20 +376,22 @@ function ModuleMenu({ module }: { module: LiveModule }) {
         <Ellipsis className="size-4" />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 p-1.5" data-testid="live-module-menu-content">
-        <button
-          type="button"
-          className={MENU_ITEM}
-          disabled={canvasLocked}
-          onClick={() =>
-            run({
-              canvasId,
-              op: { op: 'pin', moduleId: module.id, patch: { pinned: !module.pinned } },
-            })
-          }
-        >
-          <Pin />
-          {module.pinned ? t('live_module_unpin') : t('live_module_pin')}
-        </button>
+        {pinsHere ? (
+          <button
+            type="button"
+            className={MENU_ITEM}
+            disabled={canvasLocked}
+            onClick={() =>
+              run({
+                canvasId,
+                op: { op: 'pin', moduleId: module.id, patch: { pinned: !module.pinned } },
+              })
+            }
+          >
+            <Pin />
+            {module.pinned ? t('live_module_unpin') : t('live_module_pin')}
+          </button>
+        ) : null}
         <button
           type="button"
           className={MENU_ITEM}
@@ -560,8 +577,7 @@ function ModuleFrame({
   renderBody?: (module: LiveModule) => ReactNode;
 }) {
   const t = useTranslations('dashboard');
-  const { brandId, onOpenSession, canvasTurn, canvasLocked, shownCanvasId, offline } =
-    useLiveContext();
+  const { brandId, onOpenSession, canvasTurn, canvasLocked, offline } = useLiveContext();
   const applySuggestion = useApplySuggestion(module);
   const sessionRef = module.sessionRef;
   const recomputed = useKnowledgeHighlight(module.id);
@@ -578,7 +594,14 @@ function ModuleFrame({
   const reach = reached ? undefined : () => setReached(true);
   const recipe = useRecipe(brandId, module.id, locale, hasRecipe && reached);
   const body = useRef<HTMLDivElement>(null);
+  // A call's failed read draws its own line instead of the frame's body (calllive/CallCanvasContext).
+  const callFailed = useCallModuleFailed(module.id);
   const bodyScrolls = useOverflows(body);
+  // In Ahora, a title that only repeats its slot's («Anoche» under «Anoche») is said once.
+  const echoed = useEchoesSlotTitle(module.id) && !headline;
+  // On Ahora a shared module sits flush with the page's edge, as its places do (approved S1/S2);
+  // a personal one, a project tab and the chat keep the card's inset.
+  const inset = useInAhora() && liveModuleLayerOf(module) !== 'personal' ? 'px-0' : 'px-3.5';
   const tooltip = titleTooltip([
     module.title,
     hasRecipe ? recipe.data?.question[locale] : null,
@@ -613,7 +636,7 @@ function ModuleFrame({
         onPointerEnter={hasRecipe ? reach : undefined}
         onFocus={hasRecipe ? reach : undefined}
       >
-        <header className="flex min-w-0 items-center gap-1.5 px-3.5 pt-3">
+        <header className={cn('flex min-w-0 items-center gap-1.5 pt-3', inset)}>
           {pending ? (
             <span
               className="size-3 shrink-0 animate-spin rounded-full border-2 border-primary/20 border-t-primary motion-reduce:animate-none"
@@ -635,13 +658,15 @@ function ModuleFrame({
               headline
                 ? cn(LIVE_TYPE.note, 'font-medium uppercase tracking-wide')
                 : LIVE_TYPE.module,
+              echoed && 'sr-only',
             )}
             title={tooltip}
             data-testid="live-module-title"
           >
             {module.title}
           </h3>
-          <StateBadge module={module} />
+          {callFailed ? null : <StateBadge module={module} />}
+          <CallModulePill moduleId={module.id} />
           {touched ? <span className="sr-only">{t('live_module_touched')}</span> : null}
           {module.pinned ? (
             <Pin
@@ -704,52 +729,56 @@ function ModuleFrame({
             <ModuleMenu module={module} />
           </span>
         </header>
-        <div className="flex min-w-0 flex-col gap-0.5 px-3.5 pt-1 empty:hidden">
+        <CallModuleUnder moduleId={module.id} />
+        <div className={cn('flex min-w-0 flex-col gap-0.5 pt-1 empty:hidden', inset)}>
           <ModuleSuggestionMarker brandId={brandId} enabled={!offline} moduleId={module.id} />
           <ScoutModuleWatch module={module} />
-          <FilterSkipMarker
-            brandId={brandId}
-            canvasId={shownCanvasId ?? null}
-            moduleId={module.id}
-          />
         </div>
         {/* A narrow card has no room for the window beside its title: it sits under it. */}
         {!headline && switchesWindow(module) ? (
-          <div className={cn('flex px-3.5 pt-1.5', WINDOW_CHIPS_UNDER_TITLE, REVEAL)}>
+          <div className={cn('flex pt-1.5', inset, WINDOW_CHIPS_UNDER_TITLE, REVEAL)}>
             <WindowChips disabled={canvasLocked || module.locked} module={module} />
           </div>
         ) : null}
-        <div
-          className={cn(
-            // A column, so what the module draws takes the cell's height (FILL): a form's chart
-            // sizes to what is left after its figure, its line and "Ver datos", never past it.
-            'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3.5 pt-2 focus-visible:outline-2 focus-visible:outline-[var(--live-primary)] focus-visible:-outline-offset-2',
-            module.reason && !headline ? 'pb-1' : 'pb-3',
-          )}
-          data-testid="live-module-body"
-          ref={body}
-          // A body taller than its cell scrolls: it is a named region a keyboard can reach.
-          {...(bodyScrolls
-            ? {
-                tabIndex: 0,
-                role: 'region',
-                'aria-label': t('live_module_body_region', { title: module.title }),
-              }
-            : {})}
-        >
-          <div className={cn('flex min-w-0 flex-col gap-2', FILL)}>
-            {renderBody ? renderBody(module) : <LiveModuleBody module={module} brandId={brandId} />}
-          </div>
-          {/* The offer is one line (its title and its button) under the drawing: as the
+        {callFailed ? null : (
+          <div
+            className={cn(
+              // A column, so what the module draws takes the cell's height (FILL): a form's chart
+              // sizes to what is left after its figure, its line and "Ver datos", never past it.
+              inset,
+              'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pt-2 focus-visible:outline-2 focus-visible:outline-[var(--live-primary)] focus-visible:-outline-offset-2',
+              module.reason && !headline ? 'pb-1' : 'pb-3',
+            )}
+            data-testid="live-module-body"
+            ref={body}
+            // A body taller than its cell scrolls: it is a named region a keyboard can reach.
+            {...(bodyScrolls
+              ? {
+                  tabIndex: 0,
+                  role: 'region',
+                  'aria-label': t('live_module_body_region', { title: module.title }),
+                }
+              : {})}
+          >
+            <div className={cn('flex min-w-0 flex-col gap-2', FILL)}>
+              {renderBody ? (
+                renderBody(module)
+              ) : (
+                <LiveModuleBody module={module} brandId={brandId} />
+              )}
+            </div>
+            {/* The offer is one line (its title and its button) under the drawing: as the
               funnel's own panel it would take the chart's height. */}
-          <div className="shrink-0 empty:hidden [&>div]:mt-2 [&>div]:flex-row [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-x-3 [&>div]:py-1.5">
-            <FunnelSalesOffer brandId={brandId} module={module} />
+            <div className="shrink-0 empty:hidden [&>div]:mt-2 [&>div]:flex-row [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-x-3 [&>div]:py-1.5">
+              <FunnelSalesOffer brandId={brandId} module={module} />
+            </div>
+            <div className="flex shrink-0 flex-col gap-1.5 pt-2 empty:hidden">
+              <ModuleConnectionNotice brandId={brandId} module={module} />
+              <ModuleSuggestion brandId={brandId} module={module} onApply={applySuggestion} />
+            </div>
           </div>
-          <div className="flex shrink-0 flex-col gap-1.5 pt-2 empty:hidden">
-            <ModuleConnectionNotice brandId={brandId} module={module} />
-            <ModuleSuggestion brandId={brandId} module={module} onApply={applySuggestion} />
-          </div>
-        </div>
+        )}
+        <CallModuleFoot moduleId={module.id} />
         {/* The headline is compact (the demo's one or two lines): its reason stays on its title. */}
         {module.reason && !headline ? (
           <div className="mx-3 mt-1 mb-2.5 flex min-w-0 shrink-0 flex-wrap items-center gap-x-2 gap-y-1">

@@ -1,7 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import en from '../../../messages/organic/en.json';
-import es from '../../../messages/organic/es.json';
-import ptBR from '../../../messages/organic/pt-BR.json';
 import {
   checkPublishability,
   draftFormatCandidates,
@@ -11,10 +8,12 @@ import {
   resolvePublishPlan,
   retargetDraftPlatformRow,
 } from '@continuum/contracts';
-
 import { buildWeekDays } from '@/components/organic/primitives/calendar-utils';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 import { newDraftFieldPatch, publishPlanDraftFromCalendarDraft } from '@/lib/organic/publishPlan';
+import en from '../../../messages/organic/en.json';
+import es from '../../../messages/organic/es.json';
+import ptBR from '../../../messages/organic/pt-BR.json';
 import {
   buildPersistedDraftPayload,
   collapseDraftGroups,
@@ -130,6 +129,22 @@ describe('calendar draft persistence utils', () => {
     expect(payload.scheduled_date).toBe('2026-04-21T13:00:00.000Z');
     expect(payload.slot_data.timeOfDay).toBe('13:00');
     expect(payload.slot_data.timeZone).toBe('UTC');
+  });
+
+  // The pause is read each time the Backend lists the post; a saved copy would outlive the lock.
+  it('never writes the payment lock’s pause back into the row', () => {
+    const payload = buildPersistedDraftPayload({
+      brandId: '11111111-1111-4111-8111-111111111111',
+      weekStartId: '2026-04-20',
+      dayId: '2026-04-21',
+      draft: makeDraft({
+        status: 'scheduled',
+        publishPause: { state: 'paused', label: 'En pausa hasta que se pague' },
+      }),
+      timeZone: 'UTC',
+    });
+
+    expect(JSON.stringify(payload)).not.toContain('En pausa');
   });
 
   it('resolves the chip time in the requested zone, not as UTC wall clock', () => {
@@ -398,6 +413,102 @@ describe('mapPersistedRowToCalendarEntry — generated drafts (content_json shap
     expect(entry?.draft.publishError).toBe(
       '(#10) Application does not have permission for this action',
     );
+  });
+
+  it("reads the Backend's failure notice and code, and drops a malformed notice", () => {
+    const row = { ...generatedRow(), status: 'failed' };
+    const content = row.content_json as Record<string, unknown>;
+    content.publishError = 'token expired';
+    content.publishErrorCode = 'connection_expired';
+    content.publishFailure = {
+      kind: 'connection_expired',
+      action: 'reconnect',
+      platform: 'linkedin',
+      locale: 'es',
+      reason: 'Reconecta LinkedIn y vuelve a programar la publicación.',
+    };
+    const entry = mapPersistedRowToCalendarEntry(row, days);
+    expect(entry?.draft.publishErrorCode).toBe('connection_expired');
+    expect(entry?.draft.publishFailure).toMatchObject({ kind: 'connection_expired', locale: 'es' });
+
+    content.publishFailure = { kind: 'made_up', action: 'reconnect' };
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.publishFailure).toBeUndefined();
+  });
+
+  it('reads the payment lock’s pause on a scheduled post, and drops a malformed one', () => {
+    const row = {
+      ...generatedRow(),
+      status: 'scheduled',
+      publish_pause: { state: 'paused', label: 'En pausa hasta que se pague' },
+    };
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.publishPause).toEqual({
+      state: 'paused',
+      label: 'En pausa hasta que se pague',
+    });
+
+    const sentBack = { ...generatedRow(), publish_pause: { state: 'needs_new_time', label: 'x' } };
+    expect(mapPersistedRowToCalendarEntry(sentBack, days)?.draft.publishPause?.state).toBe(
+      'needs_new_time',
+    );
+    // The chip's short form, when the Backend sends one; anything else is left out.
+    const withShort = {
+      ...generatedRow(),
+      publish_pause: { state: 'needs_new_time', label: 'long', short: 'Elige una nueva fecha' },
+    };
+    expect(mapPersistedRowToCalendarEntry(withShort, days)?.draft.publishPause).toEqual({
+      state: 'needs_new_time',
+      label: 'long',
+      short: 'Elige una nueva fecha',
+    });
+    const badShort = {
+      ...generatedRow(),
+      publish_pause: { state: 'needs_new_time', label: 'long', short: 7 },
+    };
+    expect(mapPersistedRowToCalendarEntry(badShort, days)?.draft.publishPause).toEqual({
+      state: 'needs_new_time',
+      label: 'long',
+    });
+
+    for (const bad of [{ state: 'made_up', label: 'x' }, { state: 'paused' }, 'paused', null]) {
+      const malformed = { ...generatedRow(), publish_pause: bad };
+      expect(mapPersistedRowToCalendarEntry(malformed, days)?.draft.publishPause).toBeUndefined();
+    }
+    expect(
+      mapPersistedRowToCalendarEntry(generatedRow(), days)?.draft.publishPause,
+    ).toBeUndefined();
+  });
+
+  it('reads where in Live a draft was placed from, and drops a malformed origin', () => {
+    const row = generatedRow();
+    const content = row.content_json as Record<string, unknown>;
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.liveOrigin).toBeUndefined();
+    content.liveOrigin = {
+      surface: 'creative_card',
+      canvasId: '00000000-0000-4000-8000-0000000000c1',
+      chatSessionId: 'session-example-1',
+      moduleId: null,
+      projectName: 'Proyecto de ejemplo',
+    };
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.liveOrigin).toMatchObject({
+      surface: 'creative_card',
+      projectName: 'Proyecto de ejemplo',
+    });
+    content.liveOrigin = { surface: 'somewhere' };
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.liveOrigin).toBeUndefined();
+  });
+
+  it('reads who confirmed a send that ended unconfirmed', () => {
+    const row = { ...generatedRow(), status: 'published' };
+    (row.content_json as Record<string, unknown>).deliveryConfirmation = {
+      by: 'person',
+      at: '2026-12-29T19:06:00.000Z',
+      postId: null,
+    };
+    expect(mapPersistedRowToCalendarEntry(row, days)?.draft.deliveryConfirmation).toEqual({
+      by: 'person',
+      at: '2026-12-29T19:06:00.000Z',
+      postId: null,
+    });
   });
 
   it('resolves the day from scheduled_date when no dayId is present', () => {

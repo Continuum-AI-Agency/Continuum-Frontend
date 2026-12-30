@@ -8,17 +8,27 @@
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import {
+  type CreativeProposal,
+  creativeProposalSchema,
   describeLiveSelection,
   type LiveCanvas,
   type LiveModule,
   type LiveNowResponse,
+  type LiveProject,
   type LiveSelection,
 } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { type ReactNode, useCallback, useState } from 'react';
+import { ApiError } from '@/lib/api/errors';
 import { moduleOf, RECORDED, type RecordedEntry } from '../archetypes/__fixtures__';
+import {
+  CREATIVE_CANVAS_ID,
+  creativeFixtures,
+  creativeProject,
+} from '../creative/__fixtures__/proposals';
+import { openCreativeAdjust } from '../creative/events';
 import type * as ComposerModule from './index';
 
 // The composer's push-to-talk button reads through React Query, as the app's shell provides.
@@ -35,6 +45,25 @@ const ORGANIC_Q = '¿Qué publico esta semana en Instagram?';
 const GATED_Q = '¿Qué reel me conviene grabar?';
 const FAILED_Q = '¿Cómo van mis anuncios y mis publicaciones?';
 const DISPATCH_FAIL_Q = 'Esta pregunta no llega';
+const BUILD_Q = 'Hagamos una campaña de mensajes para todas las sucursales';
+const ASKED_BACK = '¿Qué presupuesto diario le damos a la campaña?';
+const LET_JAINA = 'Decide tú lo que falte';
+const LONG_Q = '¿Por qué subió el costo por resultado?';
+/** A long answer: a summary paragraph, three titled parts, and an option line. */
+const LONG_ANSWER = [
+  'Subió 18% porque un anuncio se cansó. En los últimos 7 días el costo por resultado llegó a $168.',
+  '',
+  '## Qué pasó',
+  'La frecuencia del anuncio llegó a 4.6 y cada clic cuesta 22% más desde el martes.',
+  '',
+  '## Por qué',
+  'Los otros dos anuncios siguen en su costo de siempre.',
+  '',
+  '## Qué haría',
+  'Pausar el anuncio y pasar su presupuesto al carrusel.',
+  '',
+  '[option: Pausar el anuncio]',
+].join('\n');
 
 // ---- HTTP: nothing is read before a turn; a reopened thread is read here -----------------------
 const httpCalls: string[] = [];
@@ -61,10 +90,82 @@ const storedThread = {
     },
   ],
 };
+// A thread a teammate started in the studio, where the reader then asked about ads.
+const sharedThread = {
+  threadId: 'thread-shared-1',
+  title: 'Reels de la semana',
+  legs: ['organic', 'paid'],
+  messages: [
+    { id: 'organic:1', leg: 'organic', role: 'user', content: '¿Qué reels grabamos?', author: { name: 'Ana' } },
+    { id: 'organic:2', leg: 'organic', role: 'assistant', content: 'Dos reels con el coach.' },
+    { id: 'paid:3', leg: 'paid', role: 'user', content: '¿Y cuánto gastamos?' },
+    { id: 'paid:4', leg: 'paid', role: 'assistant', content: 'Llevas lo previsto este mes.' },
+  ].map((message, i) => ({
+    ...message,
+    threadId: 'thread-shared-1',
+    createdAt: `2026-12-28T15:0${i}:00Z`,
+  })),
+};
+// A conversation whose answer filed a proposal: the frame is stored with the answer.
+const creativeThread = {
+  threadId: 'thread-creative-1',
+  title: 'Posts del jueves',
+  legs: ['organic'],
+  messages: [
+    { id: 'organic:1', leg: 'organic', role: 'user', content: 'Hazme tres posts' },
+    {
+      id: 'organic:2',
+      leg: 'organic',
+      role: 'assistant',
+      content: 'Te dejé la propuesta.',
+      uiCards: [
+        {
+          type: 'ui.creative_proposal',
+          data: {
+            sessionId: 'thread-creative-1',
+            roomId: '00000000-0000-4000-8000-00000000c0a1',
+            proposalId: '00000000-0000-4000-8000-00000000c0a2',
+            revision: 1,
+            status: 'proposed',
+          },
+        },
+      ],
+    },
+  ].map((message, i) => ({
+    ...message,
+    threadId: 'thread-creative-1',
+    createdAt: `2026-12-28T15:0${i}:00Z`,
+  })),
+};
+// The brand's project tabs, and what a project's proposal read answers (null: the read fails).
+let projectTabs: LiveProject[] = [];
+let projectProposal: CreativeProposal | null = null;
+const proposalReads: { path: string; body: unknown }[] = [];
 mock.module('@/lib/api/http', () => ({
-  request: async ({ path }: { path: string }) => {
+  request: async ({ path, method, body }: { path: string; method?: string; body?: unknown }) => {
     httpCalls.push(path);
+    if (path.startsWith('/api/jaina/chat/threads/thread-creative-1/messages')) return creativeThread;
+    if (path.startsWith('/api/live/projects?')) return { projects: projectTabs };
+    if (path === '/api/live/projects' && method === 'POST') {
+      const made = { ...projectOf('Rebajas'), canvasId: '00000000-0000-4000-8000-00000000c0f9' };
+      projectTabs = [...projectTabs, made];
+      return { project: made, canvas: {} };
+    }
+    if (path.endsWith('/proposal')) {
+      proposalReads.push({ path, body });
+      if (!projectProposal) throw new ApiError('down', 503, undefined, {} as never);
+      return {
+        project: projectTabs[0],
+        sessionId: (body as { sessionId?: string }).sessionId ?? null,
+        proposal: projectProposal,
+        previews: null,
+        mine: true,
+        openUrl: '/organic',
+        campaign: null,
+      };
+    }
     if (path.startsWith('/api/jaina/chat/threads/thread-held-1/messages')) return storedThread;
+    if (path.startsWith('/api/jaina/chat/threads/thread-shared-1/messages')) return sharedThread;
     throw new Error(`unexpected ${path}`);
   },
 }));
@@ -105,6 +206,16 @@ const leg = (threadId: string, name: string, status: string, extra: object = {})
   data: { leg: name, status, sessionId: threadId, position: null, ...extra },
 });
 
+const projectOf = (name: string): LiveProject => ({ ...creativeProject, brandId: BRAND, name });
+/** The last question the picker's answer, or a plain message, brought: what Jaina files next. */
+const FILE_Q = 'Cámbiale el gancho';
+const ASK_TAB_Q = 'Hazme un creativo nuevo';
+
+// A Canvas proposal filed in the studio's room: a small card in every chat.
+const CREATIVE_Q = 'Hazme tres posts para el jueves con la foto de la tienda';
+const ROOM = '00000000-0000-4000-8000-00000000c0a1';
+const PROPOSAL = '00000000-0000-4000-8000-00000000c0a2';
+
 function answerFor(input: Sent, threadId: string, n: number): Array<Record<string, unknown>> {
   if (input.silent) {
     return [
@@ -139,6 +250,69 @@ function answerFor(input: Sent, threadId: string, n: number): Array<Record<strin
       leg(threadId, 'organic', 'done'),
     ];
   }
+  if (input.query === CREATIVE_Q) {
+    const proposal = (revision: number, title: string) => ({
+      sessionId: threadId,
+      roomId: ROOM,
+      proposalId: PROPOSAL,
+      revision,
+      status: 'proposed',
+      title,
+      slots: 3,
+      worstCaseMinor: 24,
+      currency: 'USD',
+    });
+    return [
+      route(threadId, 'organic', ['organic']),
+      { type: 'text', text: 'Te dejé la propuesta en tu Canvas.' },
+      {
+        type: 'data-jaina-organic',
+        id: `organic:run-1:p1-${n}`,
+        data: { type: 'ui.creative_proposal', data: proposal(1, 'Borrador'), seq: 1 },
+      },
+      {
+        type: 'data-jaina-organic',
+        id: `organic:run-1:p2-${n}`,
+        data: { type: 'ui.creative_proposal', data: proposal(2, 'Tres posts del jueves'), seq: 2 },
+      },
+      leg(threadId, 'organic', 'done'),
+    ];
+  }
+  if (input.query === ASK_TAB_Q) {
+    return [
+      route(threadId, 'organic', ['organic']),
+      { type: 'text', text: '¿En qué proyecto lo hago?' },
+      {
+        type: 'data-jaina-organic',
+        id: `organic:run-1:need-${n}`,
+        data: { type: 'ui.creative_project_needed', data: { sessionId: threadId }, seq: 1 },
+      },
+      leg(threadId, 'organic', 'done'),
+    ];
+  }
+  if (input.query === FILE_Q) {
+    return [
+      route(threadId, 'organic', ['organic']),
+      { type: 'text', text: 'Listo, cambié el gancho.' },
+      {
+        type: 'data-jaina-organic',
+        id: `organic:run-2:p-${n}`,
+        data: {
+          type: 'ui.creative_proposal',
+          data: {
+            sessionId: threadId,
+            roomId: ROOM,
+            proposalId: PROPOSAL,
+            revision: 3,
+            status: 'proposed',
+            title: 'Con otro gancho',
+          },
+          seq: 1,
+        },
+      },
+      leg(threadId, 'organic', 'done'),
+    ];
+  }
   if (input.query === GATED_Q) {
     return [
       route(threadId, 'gated', [], ['organic']),
@@ -156,6 +330,35 @@ function answerFor(input: Sent, threadId: string, n: number): Array<Record<strin
           action: { kind: 'subscribe', href: '/settings/billing?need=organic_agent' },
         },
       },
+    ];
+  }
+  if (input.query === BUILD_Q) {
+    return [
+      route(threadId, 'paid', ['paid']),
+      leg(threadId, 'paid', 'done'),
+      { type: 'tool-paid_scaffold_propose', toolCallId: `t${n}`, state: 'output-available' },
+      { type: 'text', text: 'Antes de proponerla necesito un dato.' },
+      {
+        type: 'data-jaina-clarification',
+        id: `run-${n}:clarification`,
+        data: {
+          clarification: {
+            id: `clar_scaffold_${n}`,
+            question: ASKED_BACK,
+            requested_at: '2026-12-01T00:00:00.000Z',
+            source_scope: 'core',
+            source_agent: 'Jaina_scaffold_planner',
+            choices: [LET_JAINA],
+          },
+        },
+      },
+    ];
+  }
+  if (input.query === LONG_Q) {
+    return [
+      route(threadId, 'paid', ['paid']),
+      leg(threadId, 'paid', 'done'),
+      { type: 'text', text: LONG_ANSWER },
     ];
   }
   if (input.query === FAILED_Q) {
@@ -251,6 +454,10 @@ afterEach(() => {
   sent.length = 0;
   stream.hold = false;
   stream.finish = null;
+  projectTabs = [];
+  projectProposal = null;
+  proposalReads.length = 0;
+  queryClient.clear();
 });
 
 function chatTree(props: Partial<ComposerModule.LiveChatProps> = {}, locale = 'es') {
@@ -402,6 +609,26 @@ describe('LiveChat: one Jaina', () => {
     expect(screen.getByTestId('live-chat').textContent).not.toContain('503');
   });
 
+  // The campaign builder asks before it proposes; its question travels as a clarification part,
+  // which the chat did not read, so the person saw "Antes de proponerla necesito un dato." and
+  // nothing to answer.
+  it('shows the question Jaina asked back, with its answer as an option that sends it', async () => {
+    renderChat();
+    await askText(BUILD_Q);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    const text = screen.getByTestId('live-chat-jaina-text').textContent ?? '';
+    expect(text).toContain('Antes de proponerla necesito un dato.');
+    expect(text).toContain(ASKED_BACK);
+    const options = screen.getAllByTestId('live-chat-option');
+    expect(options.map((option) => option.textContent)).toEqual([LET_JAINA]);
+
+    await act(async () => {
+      options[0]?.click();
+    });
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]?.query).toBe(LET_JAINA);
+  });
+
   it('marks a turn that never reached Jaina as failed, in plain words', async () => {
     renderChat();
     await askText(DISPATCH_FAIL_Q);
@@ -419,6 +646,199 @@ describe('LiveChat: one Jaina', () => {
     expect(screen.getByTestId('live-chat-open-full').getAttribute('href')).toBe(
       `/jaina?sessionId=${session}`,
     );
+  });
+
+  it('in Live, a Canvas proposal is a small card that opens the studio with its room', async () => {
+    renderChat();
+    await askText(CREATIVE_Q);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    const cards = await screen.findAllByTestId('creative-proposal-card');
+    // Re-filed in the same turn: one card, at its latest revision.
+    expect(cards).toHaveLength(1);
+    const card = cards[0] as HTMLElement;
+    expect(card.textContent).toContain('Propuesta creativa');
+    expect(card.textContent).toContain('Tres posts del jueves');
+    expect(within(card).getByTestId('creative-proposal-facts').textContent).toBe(
+      '3 publicaciones · Hasta 24 créditos',
+    );
+    const open = within(card).getByTestId('creative-proposal-open');
+    expect(open.textContent).toContain('Abrir en Canvas');
+    const href = new URL(open.getAttribute('href') ?? '', 'https://app.example');
+    expect(href.pathname).toBe('/organic');
+    expect(href.searchParams.get('roomId')).toBe(ROOM);
+    expect(href.searchParams.get('sessionId')).toBe(sessionOf());
+    expect(href.searchParams.get('panes')).toBe('chat,canvas');
+    // Live draws it itself: no "read it on the Jaina page" note for it.
+    expect(screen.queryByTestId('live-chat-open-full')).toBeNull();
+  });
+
+  describe('creative projects', () => {
+    const inRoom = (name = 'Promo enero'): LiveProject => ({ ...projectOf(name), roomId: ROOM });
+    const priced = () =>
+      creativeProposalSchema.parse({
+        ...creativeFixtures.review,
+        quote: { ...creativeFixtures.review.quote, expires_at: '2999-01-01T00:00:00.000Z' },
+      });
+
+    it('a proposal in a project’s room is the full card, on that project whatever tab is open', async () => {
+      const other = {
+        ...projectOf('Otro'),
+        canvasId: '00000000-0000-4000-8000-00000000c0f1',
+        roomId: '00000000-0000-4000-8000-00000000c0f2',
+      };
+      projectTabs = [inRoom(), other];
+      projectProposal = priced();
+      renderChat({ viewed: { canvasId: other.canvasId, locked: false } });
+      await waitFor(() => expect(screen.getByTestId('live-chat-project').textContent).toContain('Otro'));
+      await askText(CREATIVE_Q);
+      // The open project tab goes with the turn, as its room.
+      expect(sent[0]?.canvasRoom).toEqual({ roomId: other.roomId, selection: [] });
+      await screen.findByTestId('creative-card-create');
+      expect(screen.queryByTestId('creative-proposal-card')).toBeNull();
+      expect(proposalReads[0]).toEqual({
+        path: `/api/live/projects/${CREATIVE_CANVAS_ID}/proposal`,
+        body: { brandId: BRAND, sessionId: sessionOf() },
+      });
+    });
+
+    it('a newer revision filed by a later turn replaces the older card and is read again', async () => {
+      projectTabs = [inRoom()];
+      projectProposal = priced();
+      renderChat();
+      await askText(CREATIVE_Q);
+      await screen.findByTestId('creative-card-create');
+      const before = proposalReads.length;
+      await askText(FILE_Q);
+      await waitFor(() => expect(proposalReads.length).toBeGreaterThan(before));
+      await screen.findByTestId('creative-card-create');
+      expect(screen.getAllByTestId('creative-card')).toHaveLength(1);
+      const [first, second] = turns();
+      expect(within(first as HTMLElement).queryByTestId('creative-card')).toBeNull();
+      expect(within(second as HTMLElement).getByTestId('creative-card')).toBeTruthy();
+      // The conversation goes on in the project it filed in, with no tab open.
+      await askText('Gracias');
+      expect(sent.at(-1)?.canvasRoom).toEqual({ roomId: ROOM, selection: [] });
+    });
+
+    it('keeps the small card when the project’s proposal cannot be read', async () => {
+      projectTabs = [inRoom()];
+      queryClient.setDefaultOptions({ queries: { retry: false } });
+      renderChat();
+      await askText(CREATIVE_Q);
+      expect((await screen.findByTestId('creative-proposal-card')).textContent).toContain(
+        'Tres posts del jueves',
+      );
+      queryClient.setDefaultOptions({});
+    });
+
+    it('asked which tab, the tab picked opens and answers for the person, with its room', async () => {
+      projectTabs = [inRoom()];
+      const opened: (string | null)[] = [];
+      renderChat({ onOpenCanvas: (id) => opened.push(id) });
+      await askText(ASK_TAB_Q);
+      expect(sent[0]?.canvasRoom).toBeUndefined();
+      const pick = await screen.findByTestId('project-tab-picker-project');
+      // The question is the chat's own: no "read it on the Jaina page" for it.
+      expect(screen.queryByTestId('live-chat-open-full')).toBeNull();
+      await act(async () => {
+        fireEvent.click(pick);
+      });
+      await waitFor(() => expect(sent).toHaveLength(2));
+      expect(sent[1]).toMatchObject({
+        query: 'En “Promo enero”.',
+        sessionId: sessionOf(),
+        canvasRoom: { roomId: ROOM, selection: [] },
+      });
+      expect(opened).toEqual([CREATIVE_CANVAS_ID]);
+      // The picker folds to the tab chosen, under the turn that asked.
+      expect(screen.queryByTestId('project-tab-picker')).toBeNull();
+      const chosen = within(turns()[0] as HTMLElement).getByTestId('project-tab-chosen');
+      expect(chosen.textContent).toBe('Pestaña · Promo enero');
+      expect(screen.getByTestId('live-chat-project').textContent).toBe(
+        'Los creativos van a “Promo enero”',
+      );
+    });
+
+    it('a project made in the picker is the answer too', async () => {
+      renderChat({}, 'en');
+      await askText(ASK_TAB_Q);
+      await act(async () => {
+        fireEvent.click(await screen.findByTestId('project-tab-picker-new'));
+      });
+      fireEvent.change(screen.getByTestId('project-tab-picker-name'), { target: { value: 'Rebajas' } });
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('project-tab-picker-make'));
+      });
+      await waitFor(() => expect(sent).toHaveLength(2));
+      expect(sent[1]?.query).toBe('In “Rebajas”.');
+      expect(screen.getByTestId('project-tab-chosen').textContent).toBe('Tab · Rebajas · new project');
+    });
+
+    it('a later turn puts an unanswered picker away', async () => {
+      projectTabs = [inRoom()];
+      renderChat();
+      await askText(ASK_TAB_Q);
+      await screen.findByTestId('project-tab-picker');
+      await askText(PAID_Q);
+      expect(screen.queryByTestId('project-tab-picker')).toBeNull();
+      expect(sent[1]?.canvasRoom).toBeUndefined();
+    });
+
+    it('"Ajustar" opens the chat with the project named, and never over what was typed', async () => {
+      projectTabs = [inRoom()];
+      const opened: boolean[] = [];
+      renderChat({
+        viewed: { canvasId: CREATIVE_CANVAS_ID, locked: false },
+        onOpenChange: (open) => opened.push(open),
+      });
+      await screen.findByTestId('live-chat-project');
+      const input = screen.getByTestId('live-chat-input') as HTMLTextAreaElement;
+      const adjust = () =>
+        act(async () => {
+          openCreativeAdjust({
+            canvasId: CREATIVE_CANVAS_ID,
+            proposalId: PROPOSAL,
+            revision: 1,
+            title: 'Tres posts',
+          });
+        });
+      await adjust();
+      expect(input.value).toBe('En “Promo enero”, ajusta “Tres posts”: ');
+      expect(opened).toEqual([true]);
+      await waitFor(() => expect(document.activeElement).toBe(input));
+      fireEvent.change(input, { target: { value: 'ya escribí' } });
+      await adjust();
+      expect(input.value).toBe('ya escribí');
+    });
+
+    it('a conversation opened again shows its card from the stored frame', async () => {
+      const realFetch = globalThis.fetch;
+      globalThis.fetch = (async () =>
+        new Response(JSON.stringify({ sessions: [], uiMessages: [] }), { status: 200 })) as typeof fetch;
+      try {
+        projectTabs = [inRoom()];
+        projectProposal = priced();
+        renderChat({ sessionId: 'thread-creative-1' });
+        await screen.findByTestId('creative-card-create');
+        expect(proposalReads[0]?.body).toEqual({ brandId: BRAND, sessionId: 'thread-creative-1' });
+        await waitFor(() =>
+          expect(screen.getByTestId('live-chat-project').textContent).toContain('Promo enero'),
+        );
+      } finally {
+        globalThis.fetch = realFetch;
+      }
+    });
+
+    it('the Jaina page has no project tabs: it reads none, asks for none and keeps the small card', async () => {
+      projectTabs = [inRoom()];
+      renderChat({ surface: 'page' });
+      await askText(ASK_TAB_Q);
+      await askText(CREATIVE_Q);
+      expect(screen.getByTestId('creative-proposal-card')).toBeTruthy();
+      expect(screen.queryByTestId('project-tab-picker')).toBeNull();
+      expect(sent[1]?.canvasRoom).toBeUndefined();
+      expect(httpCalls).toEqual([]);
+    });
   });
 
   it('on the Jaina page, sends no canvas, draws the cards through the slot, and answers them on the same thread', async () => {
@@ -671,6 +1091,98 @@ describe('LiveChat: one Jaina', () => {
     scroller.remove();
   });
 
+  it('folds a long answer behind a wide button under its summary, which opens it in place', async () => {
+    const base = moduleOf(RECORDED[0] as RecordedEntry);
+    const canvas = (modules: LiveModule[]): LiveNowResponse => ({
+      canvas: { ...nowOf(base), moduleIds: modules.map((module) => module.id) },
+      modules,
+    });
+    let held = canvas([]);
+    const view = renderChat({ canvasAt: () => held });
+    await askText(LONG_Q);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    // The answer placed a module, so the chat keeps it short: its first lines, then the button.
+    held = canvas([
+      {
+        ...base,
+        id: '00000000-0000-4000-8000-0000000000d1',
+        sessionRef: { agent: 'jaina' as const, sessionId: sessionOf() ?? '' },
+      },
+    ]);
+    view.rerender(chatTree({ canvasAt: () => held }));
+    const text = screen.getByTestId('live-chat-jaina-text');
+    await waitFor(() => expect(within(text).getByTestId('live-chat-fold')).toBeDefined());
+    expect(text.textContent).toContain('Subió 18%');
+    expect(text.textContent).not.toContain('Qué pasó');
+    const fold = within(text).getByTestId('live-chat-fold');
+    expect(fold.getAttribute('data-chat-fold')).toBe('folded');
+    const unfold = within(fold).getByTestId('live-chat-unfold');
+    expect(unfold.getAttribute('aria-expanded')).toBe('false');
+    // It says what is behind it: three parts and how long they take to read.
+    expect(unfold.textContent).toContain('Ver respuesta completa');
+    expect(unfold.textContent).toContain('3 partes · ');
+    expect(unfold.querySelector('[data-chat-fold-meta]')?.textContent).toMatch(/^3 partes · \d+ s$/);
+    // Right under the summary and above the answer's lines (its options here).
+    const options = within(text).getByTestId('live-chat-options');
+    expect(
+      fold.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const summary = text.querySelector('[data-chat-prose]');
+    expect(summary).not.toBeNull();
+    expect(
+      (summary as Element).compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // No second row of links under the actions.
+    expect(screen.getAllByTestId('live-chat-open-beside')).toHaveLength(1);
+    expect(fold.contains(screen.getByTestId('live-chat-open-beside'))).toBe(true);
+
+    await act(async () => {
+      fireEvent.click(unfold);
+    });
+    expect(text.textContent).toContain('Qué pasó');
+    expect(text.textContent).toContain('Pausar el anuncio y pasar su presupuesto al carrusel.');
+    expect(fold.getAttribute('data-chat-fold')).toBe('open');
+    expect(fold.className).toContain('sticky');
+    expect(unfold.getAttribute('aria-expanded')).toBe('true');
+    expect(unfold.textContent).toContain('Ver menos');
+    // The button moved down: it now follows the whole answer.
+    expect(text.textContent?.indexOf('Ver menos')).toBeGreaterThan(
+      text.textContent?.indexOf('Qué haría') ?? Number.POSITIVE_INFINITY,
+    );
+
+    await act(async () => {
+      fireEvent.click(unfold);
+    });
+    expect(text.textContent).not.toContain('Qué pasó');
+    expect(unfold.textContent).toContain('Ver respuesta completa');
+  });
+
+  it('opens the full answer beside the chat from the icon next to the button', async () => {
+    const base = moduleOf(RECORDED[0] as RecordedEntry);
+    const held: LiveNowResponse = { canvas: nowOf(base), modules: [] };
+    let current = held;
+    const view = renderChat({ canvasAt: () => current });
+    await askText(LONG_Q);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    const placed = {
+      ...base,
+      id: '00000000-0000-4000-8000-0000000000d2',
+      sessionRef: { agent: 'jaina' as const, sessionId: sessionOf() ?? '' },
+    };
+    current = { canvas: { ...held.canvas, moduleIds: [placed.id] }, modules: [placed] };
+    view.rerender(chatTree({ canvasAt: () => current }));
+    const beside = await screen.findByTestId('live-chat-open-beside');
+    expect(beside.getAttribute('aria-label')).toBe('Abrir al lado');
+    await act(async () => {
+      fireEvent.click(beside);
+    });
+    await waitFor(() =>
+      expect(document.body.textContent).toContain(
+        'Pausar el anuncio y pasar su presupuesto al carrusel.',
+      ),
+    );
+  });
+
   it('takes the whole turn back with one Undo, and only the latest turn', async () => {
     const base = moduleOf(RECORDED[0] as RecordedEntry);
     const before: LiveNowResponse = { canvas: nowOf(base), modules: [] };
@@ -744,6 +1256,22 @@ describe('LiveChat: one Jaina', () => {
       await waitFor(() => expect(sent).toHaveLength(1));
       expect(sent[0]?.lastLeg).toBe('paid');
       expect(sent[0]?.sessionId).toBe('thread-held-1');
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it('a shared thread says who asked a teammate’s question, and nothing above the reader’s own', async () => {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ sessions: [], uiMessages: [] }), { status: 200 })) as typeof fetch;
+    try {
+      renderChat({ sessionId: 'thread-shared-1' });
+      await waitFor(() => expect(screen.getAllByTestId('live-chat-turn')).toHaveLength(2));
+      const [theirs, mine] = screen.getAllByTestId('live-chat-turn');
+      expect(within(theirs!).getByTestId('live-chat-asked-by').textContent).toBe('Ana preguntó');
+      expect(theirs!.textContent).toContain('¿Qué reels grabamos?');
+      expect(within(mine!).queryByTestId('live-chat-asked-by')).toBeNull();
     } finally {
       globalThis.fetch = realFetch;
     }

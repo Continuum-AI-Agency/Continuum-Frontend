@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  callLibraryHref,
   canNestCollection,
   type LibraryBrowseDestination,
   type LibraryBrowseQuery,
@@ -11,7 +12,7 @@ import {
   type MediaReviewStatus,
   orderCollectionsTree,
 } from '@continuum/contracts';
-import { useTranslations as useUiTranslations } from 'next-intl';
+import { useLocale, useTranslations as useUiTranslations } from 'next-intl';
 import {
   type DragEvent,
   type HTMLAttributes,
@@ -47,6 +48,7 @@ import {
   UsersRound,
   Workflow,
 } from '@/components/icons';
+import { useHasLive } from '@/components/navigation/LiveNavProvider';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { toast } from '@/components/ui/toast-imperative';
@@ -63,6 +65,8 @@ import { canEditLibrary, useBrandRole } from '@/lib/library/useBrandRole';
 import type { LibrarySection } from '@/lib/media/sections';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
+import { useCallLibrary } from './calls/api';
+import { CallsSidebarGroup, callsSectionVisible } from './calls/CallsSidebarGroup';
 import { CollectionMembersDialog } from './fields/CollectionMembersDialog';
 import { RequestCollectionReviewDialog } from './review/RequestCollectionReviewDialog';
 import { ShareBoxDialog } from './ShareBoxDialog';
@@ -138,6 +142,7 @@ function activeDestination(
 ): LibraryBrowseDestination | null {
   if (section === 'typography') return 'typography';
   if (section === 'pipelines') return 'pipelines';
+  if (section === 'calls') return null;
   if (destination) return destination;
   if (reviewStatuses.includes('in_review') || reviewStatuses.includes('needs_changes')) {
     return 'review';
@@ -350,7 +355,12 @@ export function LibrarySidebar({
   const selectedCollection =
     collections.find((collection) => collection.id === selectedCollectionId) ?? null;
   useLibraryLiveRefresh(brandId, selectedCollection);
-  const canEdit = canEditLibrary(useBrandRole(brandId));
+  const brandRole = useBrandRole(brandId);
+  const canEdit = canEditLibrary(brandRole);
+  // «Llamadas» (agency only): never offered to the client, nor on a brand without Live.
+  const showCalls = callsSectionVisible(useHasLive(), brandRole);
+  const callLibrary = useCallLibrary(brandId, showCalls);
+  const lang = useLocale() === 'en' ? 'en' : 'es';
   const [reviewTarget, setReviewTarget] = useState<MediaCollection | null>(null);
   const [membersTarget, setMembersTarget] = useState<MediaCollection | null>(null);
   const [dropId, setDropId] = useState<string | null>(null);
@@ -571,6 +581,15 @@ export function LibrarySidebar({
             onClick={() => onSelectDestination(folder.value)}
           />
         ))}
+
+        {showCalls ? (
+          <CallsSidebarGroup
+            lang={lang}
+            selected={section === 'calls'}
+            count={callLibrary.data?.calls.length ?? null}
+            onOpen={() => router.push(callLibraryHref())}
+          />
+        ) : null}
 
         {systemViews.length > 0 ? (
           <>

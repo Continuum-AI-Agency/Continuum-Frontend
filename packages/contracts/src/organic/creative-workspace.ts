@@ -319,9 +319,132 @@ export const creativeEditSchema = z.discriminatedUnion('kind', [
 ]);
 export type CreativeEdit = z.infer<typeof creativeEditSchema>;
 
+/**
+ * The piece a variation starts from. The script names where it is — a node already in the room, a
+ * Library asset, or a Planner post — and the server resolves the rest: the exact `assetId` and
+ * `versionId` the proposal was reviewed at, and a post's own `text` and `date`. A variation is
+ * wired from it by the ref `CREATIVE_BASE_REF`. Its thumbnail is read from the Library with the
+ * pinned ids: signed links expire, so none is stored here.
+ */
+export const CREATIVE_BASE_REF = 'base';
+export const creativeBaseSchema = z
+  .object({
+    media: z.enum(['image', 'video']),
+    /** What the card calls it: "Variation of <label>". */
+    label: z.string().trim().min(1).max(200),
+    nodeId: key.optional(),
+    assetId: z.string().uuid().optional(),
+    versionId: z.string().uuid().optional(),
+    draftId: z.string().uuid().optional(),
+    /** Which file of a carousel post, from 0. */
+    slide: z.number().int().nonnegative().max(19).optional(),
+    text: z.string().max(10000).optional(),
+    date: z.string().datetime({ offset: true }).optional(),
+  })
+  .strict()
+  .refine((base) => !!(base.nodeId || base.assetId || base.draftId), {
+    message: 'Name the base piece by nodeId, assetId or draftId',
+  })
+  .refine((base) => !(base.nodeId && base.draftId), {
+    message: 'Name the base piece one way: nodeId or draftId',
+  });
+export type CreativeBase = z.infer<typeof creativeBaseSchema>;
+
+/**
+ * What one piece changes against the base, in the brand's language. Pieces sharing a `group` are
+ * the same variation in several formats. A kind no change names stays the same as the base.
+ */
+export const CREATIVE_CHANGE_KINDS = ['hook', 'photo', 'copy'] as const;
+export const creativeVariationSchema = z
+  .object({
+    ref: key,
+    group: z.string().trim().min(1).max(80),
+    changes: z
+      .array(
+        z
+          .object({
+            kind: z.enum(CREATIVE_CHANGE_KINDS),
+            text: z.string().trim().min(1).max(300),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(6),
+  })
+  .strict();
+export type CreativeVariation = z.infer<typeof creativeVariationSchema>;
+
+/**
+ * A campaign destination: the exact ad sets and the ad each piece becomes. Every ad is created
+ * PAUSED through Ejecutar after the pieces are made; nothing here turns one on. Meta is the only
+ * platform Continuum can create ads on today, so any other is refused before credits are spent.
+ */
+export const CREATIVE_AD_PLATFORMS = ['meta'] as const;
+/**
+ * One ad per piece and ad set, plus each ad being replaced: turning them on is one plan, and a plan
+ * holds this many steps (EXECUTION_MAX_STEPS). Checked here so nobody pays for pieces it refuses.
+ */
+export const CREATIVE_CAMPAIGN_AD_LIMIT = 12;
+export const creativeCampaignSchema = z
+  .object({
+    platform: z.enum(CREATIVE_AD_PLATFORMS),
+    adAccountId: key,
+    campaignId: key,
+    campaignName: z.string().trim().min(1).max(400).optional(),
+    adSets: z
+      .array(z.object({ id: key, name: z.string().trim().min(1).max(400).optional() }).strict())
+      .min(1)
+      .max(CREATIVE_CAMPAIGN_AD_LIMIT),
+    ads: z
+      .array(
+        z
+          .object({
+            ref: key,
+            name: z.string().trim().min(1).max(400),
+            primaryText: z.string().trim().min(1).max(2200),
+            headline: z.string().trim().min(1).max(255).optional(),
+            description: z.string().trim().min(1).max(255).optional(),
+            linkUrl: z.string().url().max(2048).optional(),
+            leadFormId: key.optional(),
+            /** The live ad this one replaces, paused only once the new one is on. */
+            replacesAdId: key.optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(CREATIVE_CAMPAIGN_AD_LIMIT),
+  })
+  .strict()
+  .superRefine((campaign, ctx) => {
+    const replaced = campaign.ads.flatMap((ad) => ad.replacesAdId ?? []);
+    if (
+      campaign.ads.length * campaign.adSets.length + new Set(replaced).size >
+      CREATIVE_CAMPAIGN_AD_LIMIT
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ads'],
+        message: `At most ${CREATIVE_CAMPAIGN_AD_LIMIT} ads per proposal, counting each ad set and each ad replaced`,
+      });
+    if (new Set(campaign.adSets.map((set) => set.id)).size !== campaign.adSets.length)
+      ctx.addIssue({ code: 'custom', path: ['adSets'], message: 'Name each ad set once' });
+    if (new Set(campaign.ads.map((ad) => ad.name)).size !== campaign.ads.length)
+      ctx.addIssue({ code: 'custom', path: ['ads'], message: 'Give each ad its own name' });
+    if (replaced.length && campaign.adSets.length > 1)
+      ctx.addIssue({ code: 'custom', path: ['ads'], message: 'A replacement goes in one ad set' });
+    if (new Set(replaced).size !== replaced.length)
+      ctx.addIssue({ code: 'custom', path: ['ads'], message: 'Replace each ad once' });
+  });
+export type CreativeCampaign = z.infer<typeof creativeCampaignSchema>;
+
 export const creativeInputSchema = z
   .object({
     title: key,
+    /** One line with the conclusion, in the brand's language: "3 square images for Thursday". */
+    summary: z.string().trim().min(1).max(200).optional(),
+    base: creativeBaseSchema.optional(),
+    variations: z.array(creativeVariationSchema).min(1).max(32).optional(),
+    campaign: creativeCampaignSchema.optional(),
     nodes: z.array(nodeSpecSchema).max(50),
     edits: z.array(creativeEditSchema).min(1).max(32).optional(),
     connections: z.array(connectSpecSchema.extend({ fromHandle: key.optional() })).max(100),
@@ -344,6 +467,20 @@ export const creativeInputSchema = z
     for (const item of input.placements)
       if (!refs.has(item.ref))
         ctx.addIssue({ code: 'custom', message: 'Unknown placement reference' });
+    if (input.base && refs.has(CREATIVE_BASE_REF))
+      ctx.addIssue({ code: 'custom', message: `"${CREATIVE_BASE_REF}" names the base piece` });
+    if (input.variations && !input.base)
+      ctx.addIssue({ code: 'custom', message: 'A variation needs the piece it starts from' });
+    const varied = input.variations?.map((item) => item.ref) ?? [];
+    if (new Set(varied).size !== varied.length)
+      ctx.addIssue({ code: 'custom', message: 'Describe each variation piece once' });
+    if (varied.some((ref) => !refs.has(ref)))
+      ctx.addIssue({ code: 'custom', message: 'Unknown variation reference' });
+    // One approval delivers one way: a batch is posts or ads, never both.
+    if (input.campaign && input.placements.length)
+      ctx.addIssue({ code: 'custom', message: 'Propose posts and campaign ads separately' });
+    if (input.campaign?.ads.some((ad) => !refs.has(ad.ref)))
+      ctx.addIssue({ code: 'custom', message: 'Unknown ad reference' });
     const targets = input.placements.flatMap((item) => (item.draftId ? [item.draftId] : []));
     if (new Set(targets).size !== targets.length)
       ctx.addIssue({ code: 'custom', message: 'Each existing draft can be updated once' });
@@ -351,6 +488,41 @@ export const creativeInputSchema = z
       ctx.addIssue({ code: 'custom', message: 'Proposal too large' });
   });
 export type CreativeInput = z.infer<typeof creativeInputSchema>;
+
+/** Derived, never stored, so it cannot disagree with the batch: a base makes it a variation. */
+export const creativeKindOf = (input: Pick<CreativeInput, 'base'>): 'new' | 'variation' =>
+  input.base ? 'variation' : 'new';
+/** Where the pieces go once made; null when they stay in the room. */
+export const creativeDestinationOf = (
+  input: Pick<CreativeInput, 'campaign' | 'placements'>,
+): 'organic_post' | 'campaign_ad' | null =>
+  input.campaign ? 'campaign_ad' : input.placements.length ? 'organic_post' : null;
+/** Saved room nodes the new pieces look at without starting from them. */
+export function creativeReferencesOf(
+  input: Pick<CreativeInput, 'nodes' | 'connections' | 'base'>,
+): string[] {
+  const own = new Set([
+    ...input.nodes.map((node) => node.ref),
+    CREATIVE_BASE_REF,
+    ...(input.base?.nodeId ? [input.base.nodeId] : []),
+  ]);
+  return [...new Set(input.connections.map((edge) => edge.from_ref))].filter(
+    (ref) => !own.has(ref),
+  );
+}
+/** The room in Canvas. Without a session the reader's own conversation opens. */
+export function creativeCanvasPath(roomId: string, sessionId?: string | null): string {
+  const query = new URLSearchParams({ roomId, panes: 'chat,canvas' });
+  if (sessionId) query.set('sessionId', sessionId);
+  return `/organic?${query.toString()}`;
+}
+/**
+ * The input fields added on 2026-12-29. A client parses the proposal strictly, so one built
+ * before them rejects the whole card: the workspace route sends them only when asked
+ * (`?request=1`), and keeps them when a client that never saw them revises.
+ */
+export const CREATIVE_REQUEST_QUERY = 'request';
+export const CREATIVE_REQUEST_FIELDS = ['summary', 'base', 'variations', 'campaign'] as const;
 export const creativeReceiptSchema = z
   .object({
     status: key,
@@ -441,6 +613,10 @@ const proposalRecord = z
     // Server result only. The same proposal still owns the complete placement batch.
     retryRefs: z.array(key).min(1).max(50).optional(),
     receipts: z.array(creativeReceiptSchema),
+    /** Credits the finished runs were billed, all attempts together. Absent: not known yet. */
+    spent: z.object({ credits: z.number().int().nonnegative() }).strict().optional(),
+    /** The Ejecutar plan that created the paused ads. */
+    executionId: key.optional(),
     error: z.string().max(500).optional(),
   })
   .strict();
@@ -455,7 +631,8 @@ export const creativeDecisionSchema = z
   .object({
     id: z.string().uuid(),
     revision: z.number().int().positive(),
-    action: z.enum(['run', 'place', 'schedule', 'publish', 'reject']),
+    // `campaign` files the paused ads in Ejecutar, so only Live's project route takes it.
+    action: z.enum(['run', 'place', 'schedule', 'publish', 'campaign', 'reject']),
   })
   .strict();
 export type CreativeDecision = z.infer<typeof creativeDecisionSchema>;
@@ -480,6 +657,75 @@ export const creativeWorkspaceRequestSchema = z.discriminatedUnion('operation', 
     .strict(),
 ]);
 export type CreativeWorkspaceRequest = z.infer<typeof creativeWorkspaceRequestSchema>;
+/**
+ * Free sketches of an open proposal ("boceto gratis", approved 2026-12-28), drawn before anything
+ * is spent. Sketches are never saved to the Library and cost 0 credits.
+ * - A piece that keeps its photo (text, logo and button layers over a Library photo) is drawn by
+ *   the same compositor the approval uses: `provisional: false`, and the sketch IS the finished
+ *   piece.
+ * - A piece whose photo the run will generate is a greyed stand-in photo, labelled on the image
+ *   itself ("Foto provisional" / "Stand-in photo", in the brand's language): `provisional: true`.
+ *   No layer is drawn over a photo the same batch generates (decided 2026-12-28).
+ * - `photo`: where the pixels came from. `final` is the exact base photo. `existing` is the
+ *   output the node holds today, `reference` an image wired into the generator, `library` a
+ *   Library photo found by text search on the prompt, `neutral` a flat grey.
+ * - `layers`: the piece's layers bottom first; `final` says the layer is drawn exactly as it will
+ *   be (text, logo, button), false when its pixels are a stand-in (the stand-in photo itself,
+ *   named by its label).
+ * - `url`: a short-lived signed link (`expiresAt`). Re-read the workspace for a fresh one.
+ */
+export const CREATIVE_SKETCH_LIMIT = 8;
+/** Ask for sketches with `?sketches=1` on the workspace route; other clients never get them. */
+export const CREATIVE_SKETCHES_QUERY = 'sketches';
+export const creativeSketchPhotoSchema = z.enum([
+  'final',
+  'existing',
+  'reference',
+  'library',
+  'neutral',
+]);
+export type CreativeSketchPhoto = z.infer<typeof creativeSketchPhotoSchema>;
+export const creativeSketchSchema = z
+  .object({
+    ref: key,
+    url: z.string().url().max(4096),
+    width: z.number().int().positive().max(4096),
+    height: z.number().int().positive().max(4096),
+    provisional: z.boolean(),
+    photo: creativeSketchPhotoSchema,
+    layers: z
+      .array(z.object({ name: z.string().min(1).max(120), final: z.boolean() }).strict())
+      .max(20),
+  })
+  .strict();
+export type CreativeSketch = z.infer<typeof creativeSketchSchema>;
+/**
+ * `pending`: the proposal landed and its sketches are still being drawn; read again shortly.
+ * `ready`: `items` are drawn (possibly fewer than the pieces: video, unreadable pieces and those
+ * past the cap are `skipped`). `unavailable`: no sketch can be drawn for this revision (a batch
+ * of only video says so with its counts).
+ * - `skipped`: pieces with no sketch, for any reason.
+ * - `skippedVideos`: how many of `skipped` are video (a generated clip or a timeline cut). Video
+ *   is never sketched; show the count ("1 vídeo sin boceto") so no piece goes unmentioned.
+ */
+export const creativeSketchesSchema = z
+  .object({
+    status: z.enum(['pending', 'ready', 'unavailable']),
+    items: z.array(creativeSketchSchema).max(CREATIVE_SKETCH_LIMIT),
+    skipped: z.number().int().nonnegative().max(50).optional(),
+    skippedVideos: z.number().int().nonnegative().max(50).optional(),
+    expiresAt: z.string().datetime({ offset: true }).optional(),
+  })
+  .strict();
+export type CreativeSketches = z.infer<typeof creativeSketchesSchema>;
+/** The proposal as the route shows it. A stored proposal never carries sketches. */
+export const creativeProposalViewSchema = creativeProposalSchema.extend({
+  previews: creativeSketchesSchema.optional(),
+});
+export type CreativeProposalView = z.infer<typeof creativeProposalViewSchema>;
 export const creativeWorkspaceResponseSchema = z
-  .object({ roomId: z.string().uuid().nullable(), proposal: creativeProposalSchema.nullable() })
+  .object({
+    roomId: z.string().uuid().nullable(),
+    proposal: creativeProposalViewSchema.nullable(),
+  })
   .strict();

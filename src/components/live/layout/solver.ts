@@ -88,6 +88,12 @@ function labelNeedsTall(module: LiveModule): boolean {
   return !COMPACT_ARCHETYPES.has(module.archetype);
 }
 
+/** A module needs a tall cell: what its content needs, or by its size when that is not known. */
+export function moduleNeedsTall(module: LiveModule, contentOf: LiveContentOf): boolean {
+  const need = sizedByContent(module) ? contentOf(module) : null;
+  return need ? need.tall : labelNeedsTall(module);
+}
+
 /**
  * Nobody chose this module's size: it is the size its catalog entry places it at (with no entry,
  * an agent or the system placed it). A locked module, or one resized away from its catalog size,
@@ -104,7 +110,9 @@ export function contentSpan(requested: number, content: FormPrefers | null): num
   return content ? Math.min(requested, content.idealCols) : requested;
 }
 
-export type LiveSectionKind = 'kpis' | 'lead' | 'family';
+/** `ahora`: one of Ahora's modules (owner pick B), laid out in the order Ahora's plan gives
+ *  (../ahora/layout.ts), not by the solver. */
+export type LiveSectionKind = 'kpis' | 'lead' | 'family' | 'ahora';
 
 export type LiveStreamSection = {
   /** `kpis`, `lead`, or `family:<family>`. */
@@ -112,6 +120,10 @@ export type LiveStreamSection = {
   kind: LiveSectionKind;
   /** The family a `family` section names; null for the key figures and the protagonists. */
   family: LiveFamily | null;
+  /** The title an `ahora` section draws (its slot's), in the canvas's language. */
+  title?: string;
+  /** The Ahora slot an `ahora` section draws; absent for a module Ahora has no slot for. */
+  slot?: string;
   placements: LivePlacement[];
   /** One entry per grid row, top to bottom. */
   rows: LiveRowHeight[];
@@ -424,9 +436,15 @@ export function solveLiveStream(
   modules: readonly LiveModule[],
   order: readonly string[] = [],
   contentOf: LiveContentOf = contentSizeOf,
+  /** `headline: false`: the page opens with something else (a base tab's conclusion, 4B), so no
+   *  module is lifted out of its section to head it. `beside`: cells drawn right after another
+   *  module, in that module's section (a call's card beside the module it is about), by cell id. */
+  options: { headline?: boolean; beside?: ReadonlyMap<string, string> } = {},
 ): LiveStream {
-  const visible = modules.filter((module) => module.state !== 'removed');
-  const headline = pickHeadline(visible, order);
+  const beside = options.beside;
+  const drawn = modules.filter((module) => module.state !== 'removed');
+  const visible = beside?.size ? drawn.filter((module) => !beside.has(module.id)) : drawn;
+  const headline = options.headline === false ? null : pickHeadline(visible, order);
   const rest = visible.filter((module) => module !== headline).sort(moduleComparator(order));
   const latestTurn = latestTurnOf(rest);
   const kpis = rest.filter((module) => LIVE_KPI_ARCHETYPES.has(module.archetype));
@@ -450,6 +468,7 @@ export function solveLiveStream(
     if (list?.length)
       drafts.push({ key: `family:${family}`, kind: 'family', family, modules: list });
   }
+  if (beside?.size) placeBeside(drafts, drawn, beside, headline);
 
   const sections: LiveStreamSection[] = [];
   let band = 0;
@@ -479,6 +498,27 @@ export function solveLiveStream(
   return { headline: headline?.id ?? null, latestTurn, sections };
 }
 
+/** Each cell right after the module it goes beside, in that module's section (the headline's go
+ *  first in the first section); a cell whose module is not drawn is left out. */
+function placeBeside(
+  drafts: SectionDraft[],
+  drawn: readonly LiveModule[],
+  beside: ReadonlyMap<string, string>,
+  headline: LiveModule | null,
+) {
+  const after = new Map<string, LiveModule[]>();
+  for (const module of drawn) {
+    const target = beside.get(module.id);
+    if (target) after.set(target, [...(after.get(target) ?? []), module]);
+  }
+  for (const draft of drafts) {
+    draft.modules = draft.modules.flatMap((module) => [module, ...(after.get(module.id) ?? [])]);
+  }
+  const first = drafts[0];
+  const lead = headline ? after.get(headline.id) : undefined;
+  if (first && lead) first.modules = [...lead, ...first.modules];
+}
+
 /** Every drawn module id, in reading order: the headline, then each section top to bottom. */
 export function streamOrder(stream: LiveStream): string[] {
   const out: string[] = stream.headline ? [stream.headline] : [];
@@ -489,7 +529,7 @@ export function streamOrder(stream: LiveStream): string[] {
   return out;
 }
 
-const KIND_RANK: Record<LiveSectionKind, number> = { kpis: 0, lead: 1, family: 2 };
+const KIND_RANK: Record<LiveSectionKind, number> = { kpis: 0, lead: 1, family: 2, ahora: 3 };
 
 /**
  * What is wrong with a stream, empty when sound: a module placed twice, a cell outside its
@@ -504,10 +544,14 @@ export function streamProblems(stream: LiveStream): string[] {
   let previousBand = -1;
   const bandEnd = new Map<number, number>();
   for (const section of stream.sections) {
-    const rank =
-      KIND_RANK[section.kind] * 100 + (section.family ? LIVE_FAMILIES.indexOf(section.family) : 0);
-    if (rank <= previous) problems.push(`section ${section.key} is out of order`);
-    previous = rank;
+    // Ahora's sections read in its plan's order, not by kind and family.
+    if (section.kind !== 'ahora') {
+      const rank =
+        KIND_RANK[section.kind] * 100 +
+        (section.family ? LIVE_FAMILIES.indexOf(section.family) : 0);
+      if (rank <= previous) problems.push(`section ${section.key} is out of order`);
+      previous = rank;
+    }
     if (section.band < previousBand) problems.push(`section ${section.key} goes back a band`);
     previousBand = section.band;
     const start = bandEnd.get(section.band) ?? 0;

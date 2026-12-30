@@ -522,6 +522,39 @@ describe('OrganicMessageRow approval reply', () => {
     expect(view.queryByRole('button', { name: 'Copy message' })).toBeTruthy();
     expect(view.queryByRole('button', { name: 'Regenerate response' })).toBeNull();
   });
+
+  // A shared conversation: who asked is said above someone else's question, never above yours.
+  it('names the teammate above a question they asked, and nobody above the reader’s own', () => {
+    const row = (msg: RowProps['msg']) => (
+      <ChatTranscript anchors={[]}>
+        <OrganicMessageRow
+          msg={msg}
+          brandId="brand-1"
+          isStreamingRow={false}
+          activeStages={NO_ACTIVE_STAGES}
+          autoRetryPending={false}
+          isStreaming={false}
+          inputDisabled={false}
+          pipeline={{}}
+          pipelineCardsByToolCallId={new Map()}
+          planItemStatus={{}}
+          bulkRuns={{}}
+          jobs={{}}
+          actions={ACTIONS}
+        />
+      </ChatTranscript>
+    );
+    const question = { id: 'q1', role: 'user' as const, content: 'Which reels this week?' };
+
+    const view = render(row({ ...question, author: { name: 'Ana' } }));
+    expect(view.getByTestId('organic-asked-by').textContent).toBe('Ana asked');
+    view.rerender(row({ ...question, author: { name: null } }));
+    expect(view.getByTestId('organic-asked-by').textContent).toBe('A teammate asked');
+    view.rerender(row(question));
+    expect(view.queryByTestId('organic-asked-by')).toBeNull();
+    view.rerender(row({ id: 'a1', role: 'assistant', content: 'Two reels.', author: { name: 'Ana' } }));
+    expect(view.queryByTestId('organic-asked-by')).toBeNull();
+  });
 });
 
 describe('OrganicMessageRow ghost draft (bug #417)', () => {

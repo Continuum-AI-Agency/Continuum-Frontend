@@ -4,9 +4,12 @@
 
 import { afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import type { LiveModule, LiveSize } from '@continuum/contracts';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
+import type * as LiveSkyModule from '../backdrop/LiveSky';
+import type { LiveBackdrop } from '../backdrop/liveBackdrop';
+import { LIVE_SKY_HALO } from '../shell/frame';
 import type * as LiveGridModule from './LiveGrid';
 import { solveLiveStream } from './solver';
 
@@ -14,8 +17,10 @@ import { solveLiveStream } from './solver';
 const COLD_IMPORT_TIMEOUT_MS = 30_000;
 
 let LiveGrid: typeof LiveGridModule.LiveGrid;
+let LiveSkyHost: typeof LiveSkyModule.LiveSkyHost;
 beforeAll(async () => {
   ({ LiveGrid } = await import('./LiveGrid'));
+  ({ LiveSkyHost } = await import('../backdrop/LiveSky'));
 }, COLD_IMPORT_TIMEOUT_MS);
 
 afterEach(cleanup);
@@ -235,5 +240,92 @@ describe('LiveGrid — the open canvas', () => {
       .find((section) => section.getAttribute('data-section') === 'lead');
     expect(lead?.querySelector(`[data-module-id="${newer.id}"]`)).not.toBeNull();
     expect(grid.scrollTop).toBe(0);
+  });
+});
+
+describe('LiveGrid — under the "Estrellas" backdrop (owner pick 2B)', () => {
+  function SkyGrid({ backdrop, after }: { backdrop: LiveBackdrop | null; after?: ReactNode }) {
+    return (
+      <Providers>
+        <LiveSkyHost backdrop={backdrop}>
+          <LiveGrid
+            after={after}
+            lede={<p>Filters</p>}
+            modules={modules}
+            renderModule={(module) => <div data-testid="piece">{module.title}</div>}
+            scroll
+            stream={solveLiveStream(modules, order)}
+          />
+        </LiveSkyHost>
+      </Providers>
+    );
+  }
+
+  it('draws one sky behind the canvas, with room at its foot, and none under another backdrop', () => {
+    const view = render(<SkyGrid backdrop="stars" />);
+    const sky = screen.getByTestId('live-sky');
+    expect(sky.getAttribute('aria-hidden')).toBe('true');
+    expect(sky.className).toContain('-z-10');
+    expect(sky.className).toContain('pointer-events-none');
+    expect(screen.getByTestId('live-grid').className).toContain('pb-36');
+    view.rerender(<SkyGrid backdrop="dots" />);
+    expect(screen.queryByTestId('live-sky')).toBeNull();
+    expect(screen.getByTestId('live-grid').className).not.toContain('pb-36');
+  });
+
+  it("a grid inside the canvas's own (Now's personal layer) draws no second sky", () => {
+    const personal = moduleOf('M', 9, { type: 'paid-account-read' });
+    render(
+      <SkyGrid
+        after={
+          <LiveGrid
+            modules={[personal]}
+            renderModule={(module) => <div data-testid="piece">{module.title}</div>}
+            stream={solveLiveStream([personal], [personal.id])}
+          />
+        }
+        backdrop="stars"
+      />,
+    );
+    expect(screen.getAllByTestId('live-grid')).toHaveLength(2);
+    expect(screen.getAllByTestId('live-sky')).toHaveLength(1);
+  });
+
+  it('gives every module, the lede and each section title a halo of the canvas colour', () => {
+    render(<SkyGrid backdrop="stars" />);
+    const halo = LIVE_SKY_HALO.split(' ');
+    for (const cell of screen.getAllByTestId('live-cell')) {
+      for (const cls of halo) expect(cell.className).toContain(cls);
+    }
+    // Keyed on the backdrop layer the canvas follows, so it shows only under "Estrellas".
+    for (const cls of halo) expect(cls.startsWith('[[data-live-backdrop=stars]~*_&]:')).toBe(true);
+    expect(LIVE_SKY_HALO).toContain('var(--live-canvas)');
+    const lede = screen.getByText('Filters').closest('[data-live-sky-avoid]');
+    expect(lede?.className).toContain(halo[0] ?? '');
+    for (const label of screen.getAllByTestId('live-canvas-section-label')) {
+      expect(label.querySelector('[data-live-sky-avoid]')?.textContent).toBe(label.textContent);
+    }
+  });
+
+  it('places the constellations once the canvas settles, in its free room', async () => {
+    render(<SkyGrid backdrop="stars" />);
+    const grid = screen.getByTestId('live-grid');
+    // The test DOM lays nothing out: give the canvas a size (its modules measure as empty).
+    Object.defineProperty(grid, 'clientWidth', { configurable: true, value: 1200 });
+    Object.defineProperty(grid, 'scrollHeight', { configurable: true, value: 1600 });
+    await waitFor(() =>
+      expect(
+        [...grid.querySelectorAll('[data-sky-figure]')].map((figure) =>
+          figure.getAttribute('data-sky-figure'),
+        ),
+      ).toEqual(['cassiopeia', 'ursa-major', 'orion', 'crux']),
+    );
+    const figures = [...grid.querySelectorAll<SVGElement>('[data-sky-figure]')];
+    for (const figure of figures) {
+      expect(Number.parseFloat(figure.style.left)).toBeGreaterThanOrEqual(0);
+      expect(Number.parseFloat(figure.style.top)).toBeGreaterThanOrEqual(0);
+    }
+    // One bright star per figure twinkles, slowly.
+    expect(grid.querySelectorAll('animate')).toHaveLength(4);
   });
 });

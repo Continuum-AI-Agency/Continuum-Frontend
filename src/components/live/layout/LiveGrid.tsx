@@ -21,6 +21,15 @@
 // After the last band, `after` draws inside the same scroller: Now's personal layer (the reader's
 // own questions, below the shared base). It is its own stream, so it never moves the base.
 //
+// Under the "Estrellas" backdrop (owner pick 2B, 2026-12-28) every module, section title and the
+// lede carry a halo of the canvas colour (LIVE_SKY_HALO), and the grid draws the real
+// constellations in its empty bands (LiveSky), with room at its foot for one more.
+//
+// Ahora (`dense`, owner-approved screens S1/S2/S5) sets its sections closer: 26px between bands
+// and between the two sections of a band, which share it 1.6 : 1 (wide beside narrow) or evenly,
+// and top-aligned. A section can draw its own presentation (`renderSection`: Ahora's cards); when it
+// returns nothing the section draws as above.
+//
 // Motion (../motion): on first paint modules enter staggered in reading order (up to the stagger
 // cap and only on screen: the rest are drawn at rest); a module that changes place glides; one that
 // arrives later as the latest answer enters with a brief violet glow. Each cell is keyed by module id, so a module that only gets new data keeps its node and
@@ -40,8 +49,11 @@ import {
 } from 'react';
 import { liveCatalogWindows } from '@/lib/live/catalogIndex';
 import { cn } from '@/lib/utils';
+import { LiveSky, LiveSkyHost, useLiveSky } from '../backdrop/LiveSky';
+import { ArrivalMark } from '../index/ArrivalMark';
+import { ArrivalGlow } from '../motion/ArrivalGlow';
 import { type LiveEntrance, useCanvasMotion, useCellEntrance } from '../motion/canvasMotion';
-import { LIVE_EASE, LIVE_GLOW } from '../motion/tokens';
+import { LIVE_SKY_HALO, LIVE_SKY_TEXT_HALO } from '../shell/frame';
 import '../tokens.generated.css';
 import {
   isSeeded,
@@ -130,26 +142,40 @@ type LiveGridProps = {
   lede?: ReactNode;
   /** Drawn after the last band, in the same scroller (Now's personal layer). */
   after?: ReactNode;
+  /** What the page opens with in the headline's place: a base tab's conclusion (4B). */
+  opening?: ReactNode;
+  /** Drawn beside a section's title (Ahora: a slot's pin and its menu). */
+  sectionTools?: (section: LiveStreamSection) => ReactNode;
+  /** Floats at the top of the scroller, over the canvas (Ahora's «N novedades arriba»). */
+  top?: ReactNode;
+  /** The first thing on the canvas, above its headline (Ahora paused for non-payment). */
+  banner?: ReactNode;
+  /**
+   * A section's own presentation (Ahora's cards), given the tools its title would carry; null
+   * draws the section as usual.
+   */
+  renderSection?: (section: LiveStreamSection, tools: ReactNode) => ReactNode | null;
+  /** Ahora's spacing: 26px between bands and sections, a band shared 1.6 : 1 or evenly. */
+  dense?: boolean;
 };
+
+/** The columns of an Ahora band: a wide section beside a narrow one at 1.6 : 1, equals evenly. */
+export function denseBandColumns(spans: readonly number[]): string {
+  const even = spans.every((span) => span === spans[0]);
+  return spans.map((span) => `minmax(0,${even ? 1 : span > 6 ? 1.6 : 1}fr)`).join(' ');
+}
 
 type Motion = ReturnType<typeof useCanvasMotion>;
 
-/** A brief violet glow around a module that just arrived as the latest answer. */
-function ArrivalGlow() {
-  return (
-    <motion.span
-      aria-hidden="true"
-      className="pointer-events-none absolute -inset-2 rounded-[calc(var(--live-radius-lg)+6px)] shadow-[0_0_0_1.5px_var(--live-primary),0_0_28px_4px_color-mix(in_oklab,var(--live-primary)_30%,transparent)]"
-      data-testid="live-cell-glow"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: [0, 1, 1, 0] }}
-      transition={{
-        duration: LIVE_GLOW.hold * 2 + LIVE_GLOW.fade,
-        times: [0, 0.2, 0.45, 1],
-        ease: LIVE_EASE.glide,
-      }}
-    />
-  );
+/** A section's title as the canvas draws it (a tab's index names its groups with the same). */
+export function liveSectionTitle(
+  t: ReturnType<typeof useTranslations<'dashboard'>>,
+  section: Pick<LiveStreamSection, 'kind' | 'family' | 'title'>,
+): string {
+  if (section.title) return section.title;
+  if (section.kind === 'kpis') return t('live_section_kpis');
+  if (section.kind === 'lead') return t('live_section_lead');
+  return t(`live_section_${section.family ?? 'other'}`);
 }
 
 /** A module's cell: it plays its entrance once when it mounts (../motion useCellEntrance). */
@@ -169,6 +195,9 @@ function Section({
   motionOf,
   readingIndex,
   latest,
+  tools,
+  renderSection,
+  dense = false,
 }: {
   section: LiveStreamSection;
   byId: ReadonlyMap<string, LiveModule>;
@@ -176,15 +205,32 @@ function Section({
   motionOf: Motion;
   readingIndex: ReadonlyMap<string, number>;
   latest: (module: LiveModule) => boolean;
+  tools?: LiveGridProps['sectionTools'];
+  renderSection?: LiveGridProps['renderSection'];
+  dense?: boolean;
 }) {
   const t = useTranslations('dashboard');
-  const title =
-    section.kind === 'kpis'
-      ? t('live_section_kpis')
-      : section.kind === 'lead'
-        ? t('live_section_lead')
-        : t(`live_section_${section.family ?? 'other'}`);
-  const named = section.kind === 'family';
+  const title = liveSectionTitle(t, section);
+  // A family's title, and an Ahora slot's; a lone module Ahora has no slot for says its own.
+  const named = section.kind === 'family' || (section.kind === 'ahora' && Boolean(section.slot));
+  const extra = named ? tools?.(section) : null;
+  const own = renderSection?.(section, extra ?? null);
+  if (own)
+    return (
+      <section
+        aria-label={title}
+        className={cn(
+          'min-w-0',
+          !dense && '@4xl/live-canvas:[grid-column:var(--sc)/span_var(--ss)]',
+        )}
+        data-section={section.key}
+        data-section-kind={section.kind}
+        data-testid="live-canvas-section"
+        style={{ '--sc': section.col, '--ss': section.columns } as CSSProperties}
+      >
+        {own}
+      </section>
+    );
   // A module's own height when cells stack: what the solver says it needs; by its size otherwise.
   const tallCell = (placement: LivePlacement) => {
     if (placement.tall !== undefined) return placement.tall;
@@ -200,7 +246,7 @@ function Section({
       aria-label={title}
       className={cn(
         'flex min-w-0 flex-col gap-3',
-        '@4xl/live-canvas:[grid-column:var(--sc)/span_var(--ss)]',
+        !dense && '@4xl/live-canvas:[grid-column:var(--sc)/span_var(--ss)]',
         named && SKIPPED_OFF_SCREEN,
       )}
       data-section={section.key}
@@ -214,13 +260,29 @@ function Section({
         } as CSSProperties
       }
     >
-      <h2
-        // In line with the modules' own titles (their frame's inner padding).
-        className={cn(named ? cn(LIVE_TYPE.section, 'truncate px-3.5') : 'sr-only')}
-        data-testid="live-canvas-section-label"
-      >
-        {title}
-      </h2>
+      {extra ? (
+        <div className="flex min-w-0 items-center justify-between gap-2 pr-1.5">
+          <h2
+            className={cn(LIVE_TYPE.section, 'min-w-0 truncate px-3.5')}
+            data-testid="live-canvas-section-label"
+          >
+            <span className={LIVE_SKY_TEXT_HALO} data-live-sky-avoid="">
+              {title}
+            </span>
+          </h2>
+          {extra}
+        </div>
+      ) : (
+        <h2
+          // In line with the modules' own titles (their frame's inner padding).
+          className={cn(named ? cn(LIVE_TYPE.section, 'truncate px-3.5') : 'sr-only')}
+          data-testid="live-canvas-section-label"
+        >
+          <span className={LIVE_SKY_TEXT_HALO} data-live-sky-avoid="">
+            {title}
+          </span>
+        </h2>
+      )}
       <div
         className={cn(
           'grid grid-cols-1',
@@ -249,6 +311,7 @@ function Section({
               <Cell
                 className={cn(
                   'relative min-w-0',
+                  LIVE_SKY_HALO,
                   placement.flow
                     ? cn(FLOW_PIECE, STACKED_CAP[kpis ? 'kpi' : 'short'])
                     : cn(PIECE, STACKED_HEIGHT[kpis ? 'kpi' : tall ? 'tall' : 'short']),
@@ -273,6 +336,7 @@ function Section({
                 transition={{ layout: motionOf.glideTransition }}
               >
                 {entrance.glow ? <ArrivalGlow /> : null}
+                <ArrivalMark target={`module:${placement.id}`} />
                 {renderModule(module, { headline: false })}
               </Cell>
             );
@@ -289,6 +353,12 @@ export function LiveGrid({
   renderModule,
   lede,
   after,
+  opening,
+  sectionTools,
+  top: floating,
+  banner,
+  renderSection,
+  dense = false,
 }: LiveGridProps) {
   const t = useTranslations('dashboard');
   const motionOf = useCanvasMotion();
@@ -297,6 +367,7 @@ export function LiveGrid({
   const readingIndex = useMemo(() => new Map(order.map((id, index) => [id, index])), [order]);
   motionOf.settle(order);
   const root = useRef<HTMLDivElement>(null);
+  const sky = useLiveSky();
   const latest = (module: LiveModule) =>
     stream.latestTurn !== null && !isSeeded(module) && module.turn === stream.latestTurn;
 
@@ -323,49 +394,112 @@ export function LiveGrid({
   return (
     <div
       className={cn(
-        '@container/live-canvas flex min-w-0 flex-col gap-12 overflow-x-hidden',
-        scroll && 'px-4 pt-5 pb-16 md:h-full md:overflow-y-auto md:overscroll-contain md:px-8',
+        '@container/live-canvas relative flex min-w-0 flex-col overflow-x-hidden',
+        dense ? 'gap-[26px]' : 'gap-12',
+        scroll &&
+          cn(
+            'px-4 pt-5 pb-16 md:h-full md:overflow-y-auto md:overscroll-contain',
+            dense ? 'md:px-[26px]' : 'md:px-8',
+          ),
+        // Room at the foot for a constellation.
+        sky && 'pb-36',
       )}
       data-scroll={scroll ? 'true' : 'false'}
       data-testid="live-grid"
       ref={root}
     >
-      {headline ? (
+      {sky ? <LiveSky root={root} /> : null}
+      {floating ? (
+        // No height of its own: it floats over the canvas's first lines and stays as it scrolls.
+        <div
+          className="pointer-events-none sticky top-0 z-20 -mb-12 flex h-0 justify-center overflow-visible"
+          data-testid="live-grid-top"
+        >
+          {floating}
+        </div>
+      ) : null}
+      {banner}
+      {opening ? (
+        <div
+          className={cn('relative min-w-0', LIVE_SKY_HALO)}
+          data-live-sky-avoid=""
+          data-testid="live-zone-opening"
+        >
+          <ArrivalMark target="opening" />
+          {opening}
+          {lede ? <div className="mt-4 min-w-0 px-3.5">{lede}</div> : null}
+        </div>
+      ) : headline ? (
         <section aria-label={t('live_title')} data-testid="live-zone-headline">
           <Cell
-            className="min-w-0 [container-type:inline-size] [container-name:piece]"
+            className={cn(
+              'relative min-w-0 [container-type:inline-size] [container-name:piece]',
+              LIVE_SKY_HALO,
+            )}
             data-module-id={headline.id}
             data-section="headline"
             data-testid="live-cell"
             entrance={motionOf.entranceOf(headline.id, 0, false)}
           >
+            <ArrivalMark target={`module:${headline.id}`} />
             {renderModule(headline, { headline: true })}
           </Cell>
-          {lede ? <div className="mt-4 min-w-0 px-3.5">{lede}</div> : null}
+          {lede ? (
+            <div
+              // Dense (Ahora): a lede with nothing to say (its one row empty) takes no room under
+              // the brief.
+              className={cn(
+                'mt-4 min-w-0 px-3.5',
+                dense && 'has-[>:only-child:empty]:hidden',
+                LIVE_SKY_HALO,
+              )}
+              data-live-sky-avoid=""
+            >
+              {lede}
+            </div>
+          ) : null}
         </section>
       ) : lede ? (
-        <div className="min-w-0">{lede}</div>
+        <div className={cn('min-w-0', LIVE_SKY_HALO)} data-live-sky-avoid="">
+          {lede}
+        </div>
       ) : null}
       {bands.map((band) => (
         <div
-          className={cn('grid min-w-0 grid-cols-1 gap-y-12 @4xl/live-canvas:grid-cols-12', GAP)}
+          className={cn(
+            'grid min-w-0 grid-cols-1',
+            dense
+              ? 'items-start gap-[26px] @4xl/live-canvas:[grid-template-columns:var(--band)]'
+              : cn('gap-y-12 @4xl/live-canvas:grid-cols-12', GAP),
+          )}
           data-testid="live-canvas-band"
           key={band.map((section) => section.key).join('+')}
+          style={
+            dense
+              ? ({
+                  '--band': denseBandColumns(band.map((section) => section.columns)),
+                } as CSSProperties)
+              : undefined
+          }
         >
           {band.map((section) => (
             <Section
               byId={byId}
+              dense={dense}
               key={section.key}
               latest={latest}
               motionOf={motionOf}
               readingIndex={readingIndex}
               renderModule={renderModule}
+              renderSection={renderSection}
               section={section}
+              tools={sectionTools}
             />
           ))}
         </div>
       ))}
-      {after}
+      {/* One canvas, one sky: a grid drawn inside `after` draws none of its own. */}
+      {after ? <LiveSkyHost backdrop={null}>{after}</LiveSkyHost> : null}
     </div>
   );
 }

@@ -1,11 +1,11 @@
 'use client';
 
 // The Live header's agency tool: one button that opens a sheet with the agency's views — the brand
-// portfolio (F41), the handoff tour (F44), a spoken rule (F43), a session from a call (F38), a call
-// in progress (F38 during the call, V3) and the network benchmarks (F42, V3: agency only until legal
-// signs off), and the Granola call picker (each person's own calls; Continuum staff also the team's). Entering another brand from the
+// portfolio (F41), the handoff tour (F44), a spoken rule (F43), a session from a call (F38) and the
+// network benchmarks (F42, V3: agency only until legal signs off), and the Granola call picker (each person's own calls; Continuum staff also the team's). Entering another brand from the
 // portfolio switches the active brand and opens its dashboard (Live for a beta brand, the classic
-// Home otherwise); a canvas a view built opens on the page behind the sheet.
+// Home otherwise); a canvas a view built opens on the page behind the sheet. A call in progress
+// («Escuchar llamada») lives on the board's top bar, not here (calllive, 2026-12-28).
 
 import { useState } from 'react';
 import { BriefcaseBusiness } from '@/components/icons';
@@ -20,8 +20,6 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useSwitchBrand } from '@/hooks/useSwitchBrand';
 import { useRouter } from '@/i18n/navigation';
-import { CallLiveIndicator } from '../calllive/CallLiveIndicator';
-import { CallLivePanel } from '../calllive/CallLivePanel';
 import { CallImport } from '../calls/CallImport';
 import { RecentCalls } from '../calls/RecentCalls';
 import { GranolaPanel } from '../granola/GranolaPanel';
@@ -42,7 +40,6 @@ const WORDS = {
     handoff: 'Traspaso',
     rule: 'Regla',
     call: 'Llamada',
-    liveCall: 'En vivo',
     granola: 'Granola',
     network: 'Red',
   },
@@ -54,7 +51,6 @@ const WORDS = {
     handoff: 'Handoff',
     rule: 'Rule',
     call: 'Call',
-    liveCall: 'Live call',
     granola: 'Granola',
     network: 'Network',
   },
@@ -77,14 +73,6 @@ export function AgencyToolsButton({ brandId, onOpenCanvas }: AgencyToolsButtonPr
 
   return (
     <>
-      {/* A live call keeps listening while its canvas is on screen; this reopens its panel. */}
-      <CallLiveIndicator
-        brandId={brandId}
-        onOpenPanel={() => {
-          setTab('live-call');
-          setOpen(true);
-        }}
-      />
       <Button
         size="sm"
         variant="outline"
@@ -175,13 +163,12 @@ function AgencyTools({
   };
   return (
     <Tabs value={tab} onValueChange={(next) => onTab(String(next))} className="px-4 pb-6">
-      {/* Seven views: the list wraps at phone width instead of scrolling the sheet sideways. */}
+      {/* Six views: the list wraps at phone width instead of scrolling the sheet sideways. */}
       <TabsList className="h-auto flex-wrap">
         <TabsTrigger value="brands">{words.brands}</TabsTrigger>
         <TabsTrigger value="handoff">{words.handoff}</TabsTrigger>
         <TabsTrigger value="rule">{words.rule}</TabsTrigger>
         <TabsTrigger value="call">{words.call}</TabsTrigger>
-        <TabsTrigger value="live-call">{words.liveCall}</TabsTrigger>
         <TabsTrigger value="network">{words.network}</TabsTrigger>
         <TabsTrigger value="granola">{words.granola}</TabsTrigger>
       </TabsList>
@@ -200,9 +187,6 @@ function AgencyTools({
       <TabsContent value="call" className="pt-3">
         <CallImport brandId={brandId} onOpenSession={onOpenCanvas} />
         <RecentCalls brandId={brandId} onOpenSession={onOpenCanvas} className="mt-6" />
-      </TabsContent>
-      <TabsContent value="live-call" className="pt-3">
-        <CallLivePanel brandId={brandId} onOpenCanvas={onOpenCanvas} />
       </TabsContent>
       <TabsContent value="network" className="pt-3">
         <NetworkBenchmarks brandId={brandId} />

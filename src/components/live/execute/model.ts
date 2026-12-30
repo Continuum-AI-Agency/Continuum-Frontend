@@ -18,7 +18,9 @@ import {
   type Execution,
   type ExecutionCheck,
   type ExecutionMeasurement,
+  type ExecutionStep,
   type HumanTaskParams,
+  isPlannerFixStep,
 } from '@continuum/contracts';
 
 export type Audience = 'agency' | 'client';
@@ -102,6 +104,29 @@ export function boardOf(
 export function taskOf(execution: Pick<Execution, 'steps'>): HumanTaskParams | null {
   for (const step of execution.steps) if (step.params.kind === 'human_task') return step.params;
   return null;
+}
+
+/**
+ * A chat action filed before the card applied changes (spec 2026-12-25 §2): a lone task from the
+ * chat with nobody's id on it. The rows stay as they are (owner, 2026-12-28: shown differently,
+ * never rewritten); the board says what each one is. A task that reads as a platform change did
+ * not happen — it asks Jaina again; any other one asks for its person.
+ */
+export type LegacyChatTask = 'asks_change' | 'needs_owner';
+
+const CHANGE_WORDS =
+  /(?<!\p{L})(pausar|pausa|pause|reactivar|activar|bajar|baja|subir|sube|aumentar|aumenta|reducir|reduce|recortar|presupuesto|puja|budget|bid|raise|lower|increase|decrease)(?!\p{L})/iu;
+
+const OPEN_STATUSES: readonly Execution['status'][] = ['draft', 'pending_approval', 'scheduled', 'running'];
+
+export function legacyChatTaskOf(
+  execution: Pick<Execution, 'source' | 'status' | 'steps' | 'title'>,
+): LegacyChatTask | null {
+  if (execution.source !== 'live_chat' || !OPEN_STATUSES.includes(execution.status)) return null;
+  const [only, ...more] = execution.steps;
+  if (!only || more.length > 0 || only.params.kind !== 'human_task') return null;
+  if (only.params.owner.userId !== null) return null;
+  return CHANGE_WORDS.test(execution.title) ? 'asks_change' : 'needs_owner';
 }
 
 export function weekTasks(executions: readonly Execution[], audience: Audience): Execution[] {
@@ -274,4 +299,30 @@ export function initialsOf(name: string | null | undefined): string {
 export function changePercent(before: number | null, after: number | null): number | null {
   if (before === null || after === null || before === 0) return null;
   return Math.round(((after - before) / Math.abs(before)) * 100);
+}
+
+// A planner fix as production stores it: the Backend files the fix's own checks under `format` and
+// its read-back of the planner row under `receipt` (values every Frontend already knew), not under
+// `planner` and `planner_read`, because an older Frontend drops a brand's whole Ejecutar list on one
+// value it does not know. Both spellings are read here as the planner's.
+
+/** Whether the step's change was confirmed by reading it back (the platform, or the planner row). */
+export function wasReadBack(step: Pick<ExecutionStep, 'params' | 'result'>): boolean {
+  const method = step.result?.verified?.method;
+  if (method === 'platform_read' || method === 'planner_read') return true;
+  return method === 'receipt' && isPlannerFixStep(step.params);
+}
+
+/**
+ * The check's name as a person reads it: a planner fix's `format` check is the planner's, except on
+ * a fix that is itself a format choice, where `format` is the format.
+ */
+export function checkNameKeyOf(
+  check: Pick<ExecutionCheck, 'key' | 'stepId'>,
+  steps: readonly Pick<ExecutionStep, 'id' | 'params'>[],
+): ExecutionCheck['key'] {
+  if (check.key !== 'format' || !check.stepId) return check.key;
+  const params = steps.find((step) => step.id === check.stepId)?.params;
+  if (!params || !isPlannerFixStep(params)) return check.key;
+  return params.kind === 'organic' && params.op === 'format_choice' ? 'format' : 'planner';
 }

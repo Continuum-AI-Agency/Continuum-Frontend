@@ -7,6 +7,8 @@
 // that; nothing here re-folds a stream.
 
 import {
+  type ChatClarification,
+  chatClarificationOf,
   JAINA_UI_DATA_PART,
   type JainaLeg,
   type LiveCanvasReceipt,
@@ -18,6 +20,8 @@ import {
   liveCanvasReceiptSchema,
 } from '@continuum/contracts';
 import { type JainaTurnFacts, jainaTurnFactsOf, lastLegOf } from '@/lib/jaina/turnParts';
+
+export type ChosenTab = { name: string; created: boolean };
 
 export type ChatTurn = {
   kind: 'turn';
@@ -47,6 +51,10 @@ export type ChatTurn = {
   undone?: boolean;
   /** Put back from the thread's history after a reload: its canvas as it was is not known. */
   restored?: boolean;
+  /** Someone else asked it, in a thread shared with them (put back from the thread's history). */
+  author?: { name: string | null };
+  /** The project tab chosen when Jaina asked, under this turn, where to build the creative. */
+  chosenTab?: ChosenTab;
   /** What the turn put on the canvas, frozen once the next Jaina turn is sent. */
   moduleIds?: readonly string[];
 };
@@ -72,6 +80,8 @@ export type TurnAnswer = {
   canvas?: LiveCanvasReceipt;
   /** The canvas modules the answer's Live modules were placed as. */
   placed?: string[];
+  /** The calls the turn read whole (`call_library` read), by title. */
+  callTitles?: string[];
   /**
    * The Ejecutar plans the answer proposed, one per Execution (a re-plan replaces its card). The
    * card parses each with liveExecutionPlanFrameSchema in its own chunk, so the schemas stay out
@@ -80,6 +90,11 @@ export type TurnAnswer = {
   executionPlans?: ExecutionPlanPart[];
   /** What the facade said about the turn: its route, its legs, a plan it needs, organic cards. */
   facts?: JainaTurnFacts;
+  /**
+   * The question Jaina asked back instead of acting, with the answers on offer (contracts
+   * `chatClarificationOf`): drawn as the chat's option buttons.
+   */
+  clarification?: ChatClarification;
 };
 
 type MessageLike = { role: string };
@@ -123,6 +138,21 @@ const unique = (values: string[]) => [...new Set(values.filter(Boolean))];
 
 function jainaPartText(part: unknown): string {
   return isRecord(part) && part.type === 'text' && typeof part.text === 'string' ? part.text : '';
+}
+
+/** The title of the call a finished `call_library` read returned (its envelope's `data.title`). */
+function callTitleOf(part: unknown): string {
+  if (
+    jainaPartTool(part) !== 'call_library' ||
+    !isRecord(part) ||
+    part.state !== 'output-available'
+  )
+    return '';
+  const output = part.output;
+  const data = isRecord(output) && isRecord(output.data) ? output.data : null;
+  return data && typeof data.title === 'string' && typeof data.call_id === 'string'
+    ? data.title
+    : '';
 }
 
 function jainaPartTool(part: unknown): string {
@@ -178,6 +208,12 @@ function reportSummaryOf(part: unknown): string {
   return '';
 }
 
+/** The data of the last part of a type, or undefined. */
+function lastDataOf(parts: readonly unknown[], type: string): unknown {
+  const part = parts.findLast((candidate) => isRecord(candidate) && candidate.type === type);
+  return isRecord(part) ? part.data : undefined;
+}
+
 /** The canvas module a `live_module` block of the answer was placed as, or ''. */
 function placedModuleOf(part: unknown): string {
   if (!isRecord(part) || part.type !== JAINA_UI_DATA_PART.reportBlock || !isRecord(part.data))
@@ -199,13 +235,22 @@ export function jainaAnswer(
   const parts = slice.flatMap((message) => [...message.parts]);
   const canvas = parts.map(canvasReceiptOf).findLast((receipt) => receipt !== null);
   const placed = unique(parts.map(placedModuleOf));
+  const callTitles = unique(parts.map(callTitleOf));
   const executionPlans = executionPlansOf(parts);
   // A reloaded report answer carries its prose in the report, not as streamed text.
   const text =
     parts.map(jainaPartText).join('').trim() || parts.map(reportSummaryOf).find(Boolean) || '';
   const facts = jainaTurnFactsOf(parts);
+  const clarification = chatClarificationOf({
+    clarification: lastDataOf(parts, JAINA_UI_DATA_PART.clarification),
+    reportMeta: lastDataOf(parts, JAINA_UI_DATA_PART.reportMeta),
+  });
   const said =
-    facts.route || facts.legs.length > 0 || facts.plans.length > 0 || facts.organic.length > 0;
+    facts.route ||
+    facts.legs.length > 0 ||
+    facts.plans.length > 0 ||
+    facts.organic.length > 0 ||
+    facts.progress !== null;
   return {
     text,
     tools: unique(parts.map(jainaPartTool)),
@@ -214,8 +259,10 @@ export function jainaAnswer(
     ...(live.isLastTurn && live.error ? { error: live.error } : {}),
     ...(canvas ? { canvas } : {}),
     ...(placed.length > 0 ? { placed } : {}),
+    ...(callTitles.length > 0 ? { callTitles } : {}),
     ...(executionPlans.length > 0 ? { executionPlans } : {}),
     ...(said ? { facts } : {}),
+    ...(clarification ? { clarification } : {}),
   };
 }
 

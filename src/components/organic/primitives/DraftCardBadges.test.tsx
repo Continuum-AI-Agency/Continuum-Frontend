@@ -39,6 +39,47 @@ describe('StatusBadge', () => {
     expect(screen.getByText('Generating')).toBeTruthy();
   });
 
+  it('says a paused post is paused, not scheduled (billing lock)', () => {
+    render(
+      <StatusBadge
+        status="scheduled"
+        pause={{ state: 'paused', label: 'En pausa hasta que se pague' }}
+      />,
+    );
+
+    expect(screen.getByText('En pausa hasta que se pague')).toBeTruthy();
+    expect(screen.queryByText('Scheduled')).toBeNull();
+  });
+
+  // A week column is narrower than the team's sent-back sentence: the chip stays on its line and
+  // the whole sentence stays in its tooltip and accessible name.
+  it('truncates a long pause inside the chip, keeping the whole sentence as its hint', () => {
+    const long = 'Estuvo en pausa por el pago más de un día: elige una nueva fecha';
+    const { container } = render(
+      <StatusBadge status="draft" pause={{ state: 'needs_new_time', label: long }} />,
+    );
+
+    expect(screen.getByText(long).className).toContain('truncate');
+    expect(container.querySelector(`[title="${long}"]`)).toBeTruthy();
+  });
+
+  // Coordinator, 2026-12-29: truncated, the sent-back sentence lost its action. A card's chip
+  // shows the Backend's short form; the whole sentence stays its hint and the list row's words.
+  it('shows the short form in a card’s chip and the whole sentence in a wide row', () => {
+    const long = 'Estuvo en pausa por el pago más de un día: elige una nueva fecha';
+    const pause = { state: 'needs_new_time', label: long, short: 'Elige una nueva fecha' } as const;
+    const { container } = render(<StatusBadge status="draft" pause={pause} compact />);
+
+    expect(screen.getByText('Elige una nueva fecha')).toBeTruthy();
+    expect(screen.queryByText(long)).toBeNull();
+    expect(container.querySelector(`[title="${long}"]`)).toBeTruthy();
+    cleanup();
+
+    render(<StatusBadge status="draft" pause={pause} />);
+    expect(screen.getByText(long)).toBeTruthy();
+    expect(screen.queryByText('Elige una nueva fecha')).toBeNull();
+  });
+
   it('lets a newsletter format override the status word', () => {
     render(<StatusBadge status="draft" format="Newsletter" />);
 
@@ -58,6 +99,13 @@ describe('StatusDot', () => {
     render(<StatusDot status="scheduled" />);
 
     expect(screen.getByText('Scheduled')).toBeTruthy();
+  });
+
+  it('announces a paused post as paused', () => {
+    render(<StatusDot status="scheduled" pause={{ state: 'paused', label: 'En pausa' }} />);
+
+    expect(screen.getByText('En pausa')).toBeTruthy();
+    expect(screen.queryByText('Scheduled')).toBeNull();
   });
 
   it('takes its hue from the canonical presentation table, not a local palette', () => {

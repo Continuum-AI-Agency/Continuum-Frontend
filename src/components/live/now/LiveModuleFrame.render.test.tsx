@@ -246,6 +246,60 @@ describe('LiveModuleFrame — a card holds no prose besides its why chip', () =>
     expect(screen.queryByTestId('live-module-aging')).toBeNull();
   });
 
+  it('a read that did not land says «No se pudo leer» in the header, the calls’ red pill', () => {
+    const ready = RECORDED.find((candidate) => candidate.envelope.status === 'ready');
+    if (!ready) throw new Error('no ready fixture');
+    const failed = moduleOf({
+      ...ready,
+      envelope: {
+        status: 'unavailable',
+        reasonCode: 'platform_error',
+        reason: 'La plataforma no respondió.',
+        source: ready.envelope.source,
+      },
+    });
+    render(
+      <Providers>
+        <LiveModuleFrame module={failed} state="active" />
+      </Providers>,
+    );
+    const pill = screen.getByTestId('live-not-read-pill');
+    expect(pill.textContent).toBe('No se pudo leer');
+    expect(pill.getAttribute('data-tone')).toBe('bad');
+    expect(screen.queryByTestId('live-status-badge')).toBeNull();
+  });
+
+  it('a locked module past its time keeps its figure and says it is frozen, with its date', () => {
+    const ready = RECORDED.find((candidate) => candidate.envelope.status === 'ready');
+    if (ready?.envelope.status !== 'ready') throw new Error('no ready fixture');
+    const threeDaysAgo = new Date(Date.now() - 3 * 24 * 3_600_000).toISOString();
+    const old = { ...ready, envelope: { ...ready.envelope, asOf: threeDaysAgo } };
+    const { unmount } = render(
+      <Providers>
+        <LiveModuleFrame module={moduleOf(old, { locked: true })} state="active" />
+      </Providers>,
+    );
+    const tag = screen.getByTestId('live-module-frozen');
+    expect(tag.textContent).toContain('Congelado · cifras del');
+    unmount();
+
+    // Unlocked, the open reads it again: no tag. Locked but just read: no tag either.
+    const { unmount: second } = render(
+      <Providers>
+        <LiveModuleFrame module={moduleOf(old)} state="active" />
+      </Providers>,
+    );
+    expect(screen.queryByTestId('live-module-frozen')).toBeNull();
+    second();
+    const fresh = { ...ready, envelope: { ...ready.envelope, asOf: new Date().toISOString() } };
+    render(
+      <Providers>
+        <LiveModuleFrame module={moduleOf(fresh, { locked: true })} state="active" />
+      </Providers>,
+    );
+    expect(screen.queryByTestId('live-module-frozen')).toBeNull();
+  });
+
   it('what a read is over is the title tooltip, never a caption line', () => {
     const entry = RECORDED.find(
       (candidate) => candidate.archetype === 'ranked_list' && candidate.envelope.status === 'ready',

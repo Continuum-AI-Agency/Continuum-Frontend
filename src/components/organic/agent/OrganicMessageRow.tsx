@@ -276,9 +276,19 @@ export const OrganicMessageRow = memo(function OrganicMessageRow({
     [msg.role, msg.toolCalls, msg.uiCards],
   );
 
+  // A shared conversation: a question someone else asked says who, the reader's own say nothing.
+  const askedBy =
+    msg.role === 'user' && msg.author ? (
+      <span data-testid="organic-asked-by">
+        {msg.author.name
+          ? uiText('askedBy', { name: msg.author.name })
+          : uiText('askedByTeammate')}
+      </span>
+    ) : undefined;
+
   return (
     <>
-      <ChatMessage id={msg.id} role={msg.role}>
+      <ChatMessage id={msg.id} role={msg.role} header={askedBy}>
         {/* Chrome's page translation swaps text nodes for its own; a reply still streaming
             would keep writing into the detached originals. Translated once it settles. */}
         <div

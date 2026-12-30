@@ -32,10 +32,12 @@ import {
   type LiveChatReference,
   type LiveModule,
   type LiveNowResponse,
+  type LiveProject,
   type LiveSelection,
   liveModuleLayerOf,
   splitChatAnswer,
   stripChatActions,
+  withChatClarification,
 } from '@continuum/contracts';
 import { useLocale } from 'next-intl';
 import {
@@ -50,7 +52,7 @@ import {
 } from 'react';
 import { MentionifiedText } from '@/components/chat/mentionified-text';
 import { type ChatScope, isSameChatScope } from '@/components/chat/sessionScope';
-import { ArrowUpRight, RotateCcw, Send, Sparkles, X } from '@/components/icons';
+import { ArrowUpRight, RotateCcw, Send, Sparkles, WandSparkles, X } from '@/components/icons';
 import { askApi } from '@/components/live/ask/api';
 import { askScopeLines } from '@/components/live/ask/prompt';
 import { Button } from '@/components/ui/button';
@@ -66,8 +68,13 @@ import {
   weekStartIso,
 } from '@/lib/jaina/turnRequest';
 import { cn } from '@/lib/utils';
+import { ChatPausedNotice } from '../ahora/PauseBanner';
+import { useFramePause } from '../ahora/paused';
+import { CallCiteProvider } from '../calls/CallCite';
 import { useNavCopy } from '../canvases/navCopy';
+import { canvasRoomOf } from '../creative/events';
 import { lazyPart } from '../now/lazyPart';
+import { setActiveTurnProgress } from '../progress/store';
 import { PushToTalkButton } from '../voice/PushToTalkButton';
 import { ChatAnswer } from './ChatAnswer';
 import { ChatGuide } from './ChatGuide';
@@ -80,14 +87,24 @@ import {
   TurnReferences,
   useChatReferences,
 } from './ChatReferences';
+import { CreativeCardSlot } from './CreativeCardSlot';
 import { say, useChatCopy, useChatLocale } from './copy';
+import { asksForTab, creativeCardsOf } from './creativeCards';
 import { useLiveChatEvents } from './events';
+import { FoldedAnswer } from './FoldedAnswer';
 import { FullAnswerSheet } from './FullAnswer';
 import { flashModuleWhenThere, JainaReceipt, onPhone } from './JainaReceipt';
 import { PlanRequired } from './PlanRequired';
 import { PointedFigure } from './PointedFigure';
 import { fetchChatHistory, turnsOfHistory } from './restore';
 import { shortAnswer } from './shortAnswer';
+import {
+  ConclusionUpdated,
+  ProgressBuilt,
+  progressShows,
+  TurnProgress,
+  withConclusion,
+} from './TurnProgress';
 import { TurnSteps } from './TurnSteps';
 import {
   type ChatLine,
@@ -99,6 +116,7 @@ import {
   turnModuleIds,
 } from './transcript';
 import { useTurnResume, useTurnResumeController } from './turnResume';
+import { useChatProject } from './useChatProject';
 
 /** The Ejecutar card (an answer that proposed a plan), a chunk loaded when one arrives. */
 const ExecutionPlanCardPart = lazyPart('ExecutionPlanCard', () =>
@@ -173,8 +191,13 @@ export type LiveChatProps = {
 const NOW_UNLOCKED = { canvasId: null, locked: false } as const;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-/** Organic frames that are a card someone reads or answers (the rest are job bookkeeping). */
-const CARD_FRAME = /^(?:ui\.|tool\.approval_required$|creative_approval$|agent\.delegated$)/;
+/**
+ * Organic frames that are a card someone reads or answers (the rest are job bookkeeping). A
+ * Canvas proposal and the question of which tab it goes in are not: the chat draws them itself
+ * (`CreativeCardSlot`).
+ */
+const CARD_FRAME =
+  /^(?!ui\.creative_(?:proposal|project_needed)$)(?:ui\.|tool\.approval_required$|creative_approval$|agent\.delegated$)/;
 
 const newId = (): string =>
   typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -257,7 +280,6 @@ function Turn({
   from: string;
   organicCards: ReactNode;
 }) {
-  const [unfolded, setUnfolded] = useState(false);
   const [beside, setBeside] = useState(false);
   const copy = useChatCopy();
   const facts = answer?.facts;
@@ -265,18 +287,27 @@ function Turn({
   const failedLegs = facts ? failedLegsOf(facts) : [];
   // The facade's own diagnostic is English and technical: a failed runtime is said by its line.
   const errorLine = answer?.error ? (failedLegs.length > 0 ? null : copy.failed) : null;
+  // The two-beat answer (5A): the first conclusion, then what is still on its way; the conclusion
+  // rewritten from every part takes the first one's place, marked as updated.
+  const progress = facts?.progress ?? null;
+  const conclusion = answer ? withConclusion(answer.text, progress) : null;
 
   if (!answer || answer.streaming) {
-    const streamingText = answer?.text ?? '';
+    const streamingText = conclusion?.text ?? '';
+    const twoBeat = progress && progressShows(progress) ? progress : null;
     return (
       <div className="flex flex-col gap-2" data-testid="live-chat-thinking">
-        <TurnSteps
-          pending={answer?.pending}
-          tools={answer?.tools ?? []}
-          working
-          writing={Boolean(streamingText)}
-          workingLabel={topic ? copy.reading[topic] : undefined}
-        />
+        {twoBeat ? null : (
+          <TurnSteps
+            callTitles={answer?.callTitles}
+            pending={answer?.pending}
+            tools={answer?.tools ?? []}
+            working
+            writing={Boolean(streamingText)}
+            workingLabel={topic ? copy.reading[topic] : undefined}
+          />
+        )}
+        {twoBeat ? <ProgressBuilt progress={twoBeat} /> : null}
         {streamingText ? (
           <ChatAnswer
             {...answerProse(streamingText)}
@@ -286,16 +317,24 @@ function Turn({
             turnKey={turn.id}
           />
         ) : null}
+        {conclusion?.updated ? <ConclusionUpdated /> : null}
+        {twoBeat ? <TurnProgress progress={twoBeat} working /> : null}
         {organicCards}
       </div>
     );
   }
   // An answer about a module (a pointed-at mark, a card's question) stays short: its figure is
-  // drawn beside it (PointedFigure) and the rest unfolds on demand.
-  const { body, ...lines } = splitChatAnswer(answer.text);
-  const short = modules.length > 0 || turn.selection ? shortAnswer(body) : body;
-  const folds = short.trim() !== body.trim();
-  const text = folds && unfolded ? body : short;
+  // drawn beside it (PointedFigure) and the rest unfolds in place from the button under the
+  // summary (FoldedAnswer, owner pick 1A).
+  const split = splitChatAnswer(conclusion?.text ?? answer.text);
+  const summary = modules.length > 0 || turn.selection ? shortAnswer(split.body) : split.body;
+  const folds = summary.trim() !== split.body.trim();
+  // A question asked back closes the answer, folded or whole, with its options, as an option
+  // line would.
+  const { body, ...lines } = withChatClarification(split, answer.clarification);
+  const short = folds
+    ? withChatClarification({ ...split, body: summary }, answer.clarification).body
+    : body;
   const changes = answer.canvas ? stillTrue(answer.canvas, turn, present) : undefined;
   // Everything the turn changed is back as it was: it was undone, before or after a reload.
   const takenBack =
@@ -313,7 +352,11 @@ function Turn({
       data-testid="live-chat-answer"
       data-topic={topic ?? undefined}
     >
-      <TurnSteps tools={answer.tools} working={false} writing />
+      {progress && progressShows(progress) ? (
+        <TurnProgress progress={progress} working={false} />
+      ) : (
+        <TurnSteps callTitles={answer.callTitles} tools={answer.tools} working={false} writing />
+      )}
       {receipt ? (
         <JainaReceipt
           changes={changes}
@@ -330,34 +373,34 @@ function Turn({
           undone={(turn.undone ?? false) || takenBack}
         />
       ) : null}
-      {text || lines.actions.length > 0 ? (
+      {short || lines.actions.length > 0 || lines.options.length > 0 ? (
         <div data-testid="live-chat-jaina-text">
-          <ChatAnswer {...lines} brandId={brandId} onAsk={onAsk} text={text} turnKey={turn.id} />
+          {folds ? (
+            <FoldedAnswer
+              {...lines}
+              brandId={brandId}
+              onAsk={onAsk}
+              onBeside={() => setBeside(true)}
+              summary={short}
+              text={body}
+              turnKey={turn.id}
+            />
+          ) : (
+            <ChatAnswer {...lines} brandId={brandId} onAsk={onAsk} text={short} turnKey={turn.id} />
+          )}
         </div>
       ) : null}
+      {conclusion?.updated ? <ConclusionUpdated /> : null}
       {facts && facts.plans.length > 0 ? <PlanRequired plans={facts.plans} from={from} /> : null}
-      {folds || modules.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {folds ? (
-            <button
-              aria-expanded={unfolded}
-              className="font-medium text-primary text-xs hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-              data-testid="live-chat-unfold"
-              onClick={() => setUnfolded((value) => !value)}
-              type="button"
-            >
-              {unfolded ? copy.shortAnswer : copy.fullAnswer}
-            </button>
-          ) : null}
-          <button
-            className="font-medium text-muted-foreground text-xs hover:text-foreground hover:underline"
-            data-testid="live-chat-open-beside"
-            onClick={() => setBeside(true)}
-            type="button"
-          >
-            {copy.openBeside}
-          </button>
-        </div>
+      {!folds && modules.length > 0 ? (
+        <button
+          className="self-start font-medium text-muted-foreground text-xs hover:text-foreground hover:underline"
+          data-testid="live-chat-open-beside"
+          onClick={() => setBeside(true)}
+          type="button"
+        >
+          {copy.openBeside}
+        </button>
       ) : null}
       <FullAnswerSheet
         modules={modules}
@@ -365,7 +408,7 @@ function Turn({
         onShowModule={onShowModule}
         open={beside}
         question={turn.text}
-        text={stripChatActions(answer.text)}
+        text={stripChatActions(conclusion?.text ?? answer.text)}
       />
       {organicCards}
       {answer.executionPlans?.map((plan) => (
@@ -406,6 +449,11 @@ export function LiveChat({
   className,
 }: LiveChatProps) {
   const copy = useChatCopy();
+  // Paused for non-payment (S5): the Live frame's pause; none outside a frame and for a client.
+  const pause = useFramePause() ?? null;
+  const paused = Boolean(pause);
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const nav = useNavCopy();
   const locale = useChatLocale();
   const uiLocale = useLocale();
@@ -505,6 +553,9 @@ export function LiveChat({
     );
   }, []);
 
+  // The project tab the conversation makes creative in (useChatProject), read at send time.
+  const projectRef = useRef<LiveProject | null>(null);
+
   /** The fields every request of this conversation carries. */
   const turnContext = useCallback(
     () => ({
@@ -514,6 +565,7 @@ export function LiveChat({
       locale: jainaTurnLocaleOf(uiLocale),
       weekStart: weekStartIso(),
       ...(adAccountId ? { adAccountId } : {}),
+      ...(projectRef.current ? { canvasRoom: canvasRoomOf(projectRef.current) } : {}),
     }),
     [adAccountId, brandId, sessionId, uiLocale],
   );
@@ -583,6 +635,8 @@ export function LiveChat({
       scope?: string,
       references?: LiveChatReference[],
     ) => {
+      // Paused for non-payment: Jaina waits for the payment (the notice above the box says so).
+      if (pausedRef.current) return;
       const turn: ChatTurn = {
         kind: 'turn',
         id: newId(),
@@ -689,6 +743,59 @@ export function LiveChat({
       ...(jaina.error ? { error: jaina.error.message } : {}),
     });
   };
+  const turns = lines.filter((line): line is ChatTurn => line.kind === 'turn');
+  const answers = new Map(turns.map((turn) => [turn.id, answerOf(turn)]));
+
+  // Each creative proposal is drawn once, at the turn that filed its latest revision, against the
+  // project tab whose room it names.
+  const creative = creativeCardsOf(
+    turns.map(({ id }) => ({ id, frames: answers.get(id)?.facts?.organic ?? [] })),
+  );
+  /** The last answer asks which project tab: a later turn, or a tab chosen meanwhile, settles it. */
+  const asking = turns.find((turn) => {
+    const answer = answers.get(turn.id);
+    if (!onLive || !answer || answer.streaming || turn.index !== lastIndex) return false;
+    return asksForTab(answer.facts?.organic ?? []);
+  });
+  const chatProject = useChatProject({
+    brandId,
+    sessionId,
+    viewedCanvasId: viewed.canvasId,
+    enabled: onLive,
+    needed: creative.byTurn.size > 0,
+    lastRoomId: creative.lastRoomId,
+    onSelected: ({ project, created }) => {
+      const answered = projectRef.current ? undefined : asking;
+      projectRef.current = project;
+      onOpenCanvas?.(project.canvasId);
+      if (!answered) return;
+      // The tab is the answer to Jaina's question: she goes on with what was asked.
+      updateTurn(answered.id, { chosenTab: { name: project.name, created } });
+      ask(copy.buildInTab(project.name));
+    },
+    onAdjust: (detail, project) => {
+      setOpen(true);
+      const start = copy.adjustCreative(detail.title, project?.name ?? null);
+      setText((held) => (held.trim() ? held : start));
+      window.setTimeout(() => {
+        const input = inputRef.current;
+        input?.focus();
+        input?.setSelectionRange(input.value.length, input.value.length);
+      }, 0);
+    },
+  });
+  projectRef.current = chatProject.project;
+
+  // The answer being written shares its progress with the canvas (5A): a part on its way says
+  // on its placeholder what it is doing and how long it should take.
+  const lastTurn = lines.findLast(
+    (line): line is ChatTurn => line.kind === 'turn' && line.index === lastIndex,
+  );
+  const liveProgress = busy && lastTurn ? (answerOf(lastTurn)?.facts?.progress ?? null) : null;
+  useEffect(() => {
+    setActiveTurnProgress(liveProgress);
+  });
+  useEffect(() => () => setActiveTurnProgress(null), []);
 
   /** The ids a turn placed or updated on its canvas. */
   const touchedIds = (turn: ChatTurn): readonly string[] =>
@@ -777,7 +884,29 @@ export function LiveChat({
 
   const organicCardsOf = (turn: ChatTurn, answer: TurnAnswer | null): ReactNode => {
     const frames = answer?.facts?.organic ?? [];
-    if (!renderOrganicCards || frames.length === 0) return null;
+    const placed = creative.byTurn.get(turn.id) ?? [];
+    const picker = turn.chosenTab ?? (turn === asking && !chatProject.project ? 'open' : null);
+    const cards = frames.length > 0 ? organicSlotOf(turn, answer, frames) : null;
+    if (placed.length === 0 && !picker) return cards;
+    return (
+      <>
+        <CreativeCardSlot
+          brandId={brandId}
+          placed={placed}
+          projects={chatProject.projects}
+          picker={picker}
+        />
+        {cards}
+      </>
+    );
+  };
+
+  const organicSlotOf = (
+    turn: ChatTurn,
+    answer: TurnAnswer | null,
+    frames: readonly OrganicFrame[],
+  ): ReactNode => {
+    if (!renderOrganicCards) return null;
     return renderOrganicCards({
       turnKey: turn.id,
       brandId,
@@ -799,7 +928,7 @@ export function LiveChat({
     event?.preventDefault();
     const attached = chatReferences.references;
     const question = text.trim() || (attached.length ? referenceWords(locale).defaultQuestion : '');
-    if (!question || busy) return;
+    if (!question || busy || paused) return;
     setText('');
     chatReferences.clear();
     ask(question, undefined, undefined, attached.length ? attached : undefined);
@@ -813,10 +942,8 @@ export function LiveChat({
   const cardsElsewhere =
     onLive &&
     !renderOrganicCards &&
-    lines.some(
-      (line) =>
-        line.kind === 'turn' &&
-        (answerOf(line)?.facts?.organic ?? []).some((frame) => CARD_FRAME.test(frame.type)),
+    turns.some((turn) =>
+      (answers.get(turn.id)?.facts?.organic ?? []).some((frame) => CARD_FRAME.test(frame.type)),
     );
   const from = onLive ? '/dashboard' : '/jaina';
 
@@ -866,93 +993,107 @@ export function LiveChat({
           ) : null}
         </header>
 
-        <ol className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3.5 py-3.5" aria-live="polite">
-          {lines.length === 0 ? (
-            <li className="flex flex-col gap-4">
-              <ChatGuide copy={copy.guide} disabled={busy} onAsk={(question) => ask(question)} />
-              {emptyState}
-            </li>
-          ) : null}
-          {lines.map((line) => {
-            if (line.kind === 'note') {
+        <CallCiteProvider brandId={brandId}>
+          <ol className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3.5 py-3.5" aria-live="polite">
+            {lines.length === 0 ? (
+              <li className="flex flex-col gap-4">
+                <ChatGuide
+                  copy={copy.guide}
+                  disabled={busy || paused}
+                  onAsk={(question) => ask(question)}
+                />
+                {emptyState}
+              </li>
+            ) : null}
+            {lines.map((line) => {
+              if (line.kind === 'note') {
+                return (
+                  <li
+                    key={line.id}
+                    className="flex items-center gap-2 text-xs text-muted-foreground"
+                    data-testid="live-chat-note"
+                    data-module-id={line.moduleId}
+                  >
+                    <span className="h-px flex-1 bg-border" aria-hidden="true" />
+                    <span className="max-w-[80%] text-center">
+                      <span className="font-medium">{copy.recipeNote}</span> ·{' '}
+                      {say(line.note, locale)}
+                    </span>
+                    <span className="h-px flex-1 bg-border" aria-hidden="true" />
+                  </li>
+                );
+              }
+              const answer = answers.get(line.id) ?? null;
+              const modules = receiptModules(line);
               return (
                 <li
                   key={line.id}
-                  className="flex items-center gap-2 text-xs text-muted-foreground"
-                  data-testid="live-chat-note"
-                  data-module-id={line.moduleId}
+                  className="flex flex-col gap-2"
+                  data-testid="live-chat-turn"
+                  data-status={line.status}
                 >
-                  <span className="h-px flex-1 bg-border" aria-hidden="true" />
-                  <span className="max-w-[80%] text-center">
-                    <span className="font-medium">{copy.recipeNote}</span> ·{' '}
-                    {say(line.note, locale)}
-                  </span>
-                  <span className="h-px flex-1 bg-border" aria-hidden="true" />
-                </li>
-              );
-            }
-            const answer = answerOf(line);
-            const modules = receiptModules(line);
-            return (
-              <li
-                key={line.id}
-                className="flex flex-col gap-2"
-                data-testid="live-chat-turn"
-                data-status={line.status}
-              >
-                <div className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-3 py-2 text-sm text-primary-foreground">
-                  <MentionifiedText
-                    text={line.text}
-                    linkClassName="text-primary-foreground underline hover:text-primary-foreground/80"
-                  />
-                  {line.selection ? (
-                    <p className="mt-1 text-[11px] opacity-80" data-testid="live-chat-selection">
-                      {copy.about} “{line.selection.title}” ·{' '}
-                      {line.selection.elements.map((element) => element.label).join(', ')}
+                  {line.author ? (
+                    <p
+                      className="-mb-1 ml-auto px-1 font-medium text-muted-foreground text-xs"
+                      data-testid="live-chat-asked-by"
+                    >
+                      {copy.askedBy(line.author.name)}
                     </p>
                   ) : null}
-                  <TurnReferences locale={locale} references={line.references} />
-                </div>
-                {line.selection && line.status === 'sent' && onLive ? (
-                  <PointedFigure
-                    canvases={[viewed.canvasId, line.canvasId ?? null, null].map(
-                      (canvasId) => canvasAt?.(canvasId)?.modules ?? [],
-                    )}
-                    onShowModule={(moduleId) => showModule(line, moduleId)}
-                    selection={line.selection}
-                  />
-                ) : null}
-                {line.status === 'failed' ? (
-                  <p className="text-xs text-destructive" role="alert">
-                    {line.error ?? copy.failed}
-                  </p>
-                ) : (
-                  <Turn
-                    answer={answer}
-                    brandId={brandId}
-                    turn={line}
-                    modules={modules}
-                    fresh={freshIds(line)}
-                    onShowModule={(moduleId) => showModule(line, moduleId)}
-                    present={(moduleId) =>
-                      [viewed.canvasId, null].some((canvasId) =>
-                        (canvasAt?.(canvasId)?.modules ?? []).some(
-                          (module) => module.id === moduleId && module.state !== 'removed',
-                        ),
-                      )
-                    }
-                    onOpenCanvas={onOpenCanvas}
-                    onUndo={onLive ? undoOf(line, answer) : undefined}
-                    savedIn={savedInOf(line, modules)}
-                    onAsk={askFromChat}
-                    from={from}
-                    organicCards={organicCardsOf(line, answer)}
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ol>
+                  <div className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-3 py-2 text-sm text-primary-foreground">
+                    <MentionifiedText
+                      text={line.text}
+                      linkClassName="text-primary-foreground underline hover:text-primary-foreground/80"
+                    />
+                    {line.selection ? (
+                      <p className="mt-1 text-[11px] opacity-80" data-testid="live-chat-selection">
+                        {copy.about} “{line.selection.title}” ·{' '}
+                        {line.selection.elements.map((element) => element.label).join(', ')}
+                      </p>
+                    ) : null}
+                    <TurnReferences locale={locale} references={line.references} />
+                  </div>
+                  {line.selection && line.status === 'sent' && onLive ? (
+                    <PointedFigure
+                      canvases={[viewed.canvasId, line.canvasId ?? null, null].map(
+                        (canvasId) => canvasAt?.(canvasId)?.modules ?? [],
+                      )}
+                      onShowModule={(moduleId) => showModule(line, moduleId)}
+                      selection={line.selection}
+                    />
+                  ) : null}
+                  {line.status === 'failed' ? (
+                    <p className="text-xs text-destructive" role="alert">
+                      {line.error ?? copy.failed}
+                    </p>
+                  ) : (
+                    <Turn
+                      answer={answer}
+                      brandId={brandId}
+                      turn={line}
+                      modules={modules}
+                      fresh={freshIds(line)}
+                      onShowModule={(moduleId) => showModule(line, moduleId)}
+                      present={(moduleId) =>
+                        [viewed.canvasId, null].some((canvasId) =>
+                          (canvasAt?.(canvasId)?.modules ?? []).some(
+                            (module) => module.id === moduleId && module.state !== 'removed',
+                          ),
+                        )
+                      }
+                      onOpenCanvas={onOpenCanvas}
+                      onUndo={onLive ? undoOf(line, answer) : undefined}
+                      savedIn={savedInOf(line, modules)}
+                      onAsk={askFromChat}
+                      from={from}
+                      organicCards={organicCardsOf(line, answer)}
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </CallCiteProvider>
 
         {cardsElsewhere ? (
           <footer className="flex shrink-0 flex-wrap gap-3 border-t border-border px-3.5 py-2">
@@ -974,6 +1115,17 @@ export function LiveChat({
         onRemove={chatReferences.remove}
         references={chatReferences.references}
       />
+      {chatProject.project ? (
+        <p
+          className="mx-3 mb-1.5 flex shrink-0 items-center gap-1.5 text-muted-foreground text-xs"
+          data-testid="live-chat-project"
+          data-canvas-id={chatProject.project.canvasId}
+        >
+          <WandSparkles className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <span className="truncate">{copy.creativeTab(chatProject.project.name)}</span>
+        </p>
+      ) : null}
+      {pause ? <ChatPausedNotice brandId={brandId} pause={pause} /> : null}
       <form
         onSubmit={submit}
         className="mx-3 mb-3 flex shrink-0 items-end gap-1.5 rounded-xl border border-border bg-background p-1.5 pl-2.5 focus-within:border-primary/60"
@@ -994,6 +1146,7 @@ export function LiveChat({
           aria-label={copy.placeholder}
           className="max-h-32 min-h-8 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-[13px] shadow-none focus-visible:ring-0"
           data-testid="live-chat-input"
+          disabled={paused}
         />
         <PushToTalkButton
           brandId={brandId}
@@ -1001,12 +1154,12 @@ export function LiveChat({
           onTranscript={(spoken) =>
             setText((held) => (held.trim() ? `${held.trimEnd()} ${spoken}` : spoken))
           }
-          disabled={busy}
+          disabled={busy || paused}
         />
         <Button
           type="submit"
           size="icon-sm"
-          disabled={busy || (!text.trim() && chatReferences.references.length === 0)}
+          disabled={busy || paused || (!text.trim() && chatReferences.references.length === 0)}
           aria-label={copy.send}
         >
           <Send className="size-4" />

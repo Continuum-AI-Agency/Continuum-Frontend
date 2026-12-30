@@ -6,7 +6,8 @@
 // summary's coloured sections), then the lines the answer lifted out — notices of what could not
 // be read, content ideas as cards, options to tap and the recommended actions as rows with a
 // button to Ejecutar, so a summary's actions sit right under its "Qué sigue" — and last the
-// "Detalle" section, folded.
+// "Detalle" section, folded. A folded answer (FoldedAnswer) puts its "Ver respuesta completa"
+// button right under the prose, above those lines (owner pick 1A, 2026-12-28).
 
 import {
   type ChatAction,
@@ -15,10 +16,16 @@ import {
   dropProcessOpener,
   splitChatDetail,
 } from '@continuum/contracts';
-import { Suspense } from 'react';
+import { type ReactNode, type Ref, Suspense } from 'react';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
 import { lazyPart } from '../now/lazyPart';
-import { type AskFromChat, ChatNotices, ChatOptions, ChatPosts } from './ChatLines';
+import {
+  type AskFromChat,
+  ChatCallsNotices,
+  ChatNotices,
+  ChatOptions,
+  ChatPosts,
+} from './ChatLines';
 import { useChatCopy } from './copy';
 import { SENTENCE_END } from './shortAnswer';
 
@@ -68,6 +75,8 @@ export function ChatAnswer({
   brandId,
   turnKey,
   onAsk,
+  fold,
+  proseRef,
 }: {
   /** The answer's prose, its lifted lines already taken out (`splitChatAnswer`). */
   text: string;
@@ -78,31 +87,60 @@ export function ChatAnswer({
   mode?: 'streaming' | 'static';
   brandId: string;
   turnKey: string;
-  /** Sends a follow-up from the answer itself (an option, a post to the planner). */
+  /** Sends a follow-up from the answer itself (an option, a post to the planner, a change to
+   *  prepare). */
   onAsk?: AskFromChat;
+  /** Drawn right under the prose, above the lifted lines: a folded answer's button. */
+  fold?: ReactNode;
+  /** The box holding the prose (lead and body), when `fold` is given: it grows as it unfolds. */
+  proseRef?: Ref<HTMLDivElement>;
 }) {
   const copy = useChatCopy();
   const { lead, rest } = splitLead(dropProcessOpener(text));
   const { open, detail } = splitChatDetail(rest);
   const done = mode === 'static';
-  return (
-    <div className="flex flex-col gap-2" data-testid="live-chat-answer-text">
+  // A call whose words are gone is said under the answer's first sentence (L6b); the other notices
+  // close the answer, as before.
+  const callsNotices = notices.filter((notice) => notice.about === 'calls');
+  const otherNotices = notices.filter((notice) => notice.about !== 'calls');
+  const prose = (
+    <>
       {lead ? (
         <div className="font-semibold text-foreground text-sm leading-snug" data-chat-lead="">
           <SafeMarkdown className={INHERIT_SIZE} content={lead} mode={mode} variant="chat" />
         </div>
       ) : null}
+      <ChatCallsNotices notices={callsNotices} />
       {open ? (
         <div className="text-foreground text-sm leading-relaxed" data-chat-body="">
           <SafeMarkdown content={open} mode={mode} variant="chat" />
         </div>
       ) : null}
-      {done ? <ChatNotices brandId={brandId} notices={notices} /> : null}
+    </>
+  );
+  return (
+    <div className="flex flex-col gap-2" data-testid="live-chat-answer-text">
+      {fold ? (
+        lead || open ? (
+          <div className="flex flex-col gap-2" data-chat-prose="" ref={proseRef}>
+            {prose}
+          </div>
+        ) : null
+      ) : (
+        prose
+      )}
+      {fold}
+      {done ? <ChatNotices brandId={brandId} notices={otherNotices} /> : null}
       {done ? <ChatPosts onAsk={onAsk} posts={posts} /> : null}
       {done ? <ChatOptions onAsk={onAsk} options={options} /> : null}
       {actions.length > 0 && done ? (
         <Suspense fallback={null}>
-          <ChatActionsPart.Component actions={actions} brandId={brandId} turnKey={turnKey} />
+          <ChatActionsPart.Component
+            actions={actions}
+            brandId={brandId}
+            onAsk={onAsk}
+            turnKey={turnKey}
+          />
         </Suspense>
       ) : null}
       {detail ? (

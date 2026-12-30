@@ -14,16 +14,19 @@ import { LiveReadyBoard } from './LiveReadyBoard';
 // the read down when the browser keeps a canvas for the brand. The Backend is a stand-in that
 // answers the invented 50-module canvas (live-perf/perfCanvas.ts) after `?backend=` ms. The client
 // is NowPanel with what LiveShell mounts on its canvas path (priming, the browser-kept canvas).
+// `?ahora=1` serves the canvas with Ahora's plan, as the Backend serves Now since 2026-12-29.
 // `page.dev.tsx` is a page extension only in development (next.config.ts).
 
 const SCOPES = ['common', 'dashboard'] as const;
 
-async function backendNowRead(ms: number): Promise<LiveServerRead> {
+type Params = { backend?: string; ahora?: string };
+
+async function backendNowRead(ms: number, ahora: boolean): Promise<LiveServerRead> {
   await new Promise((resolve) => setTimeout(resolve, ms));
-  return { kind: 'ready', now: perfNow() };
+  return { kind: 'ready', now: perfNow({ ahora }) };
 }
 
-async function Harness({ searchParams }: { searchParams: Promise<{ backend?: string }> }) {
+async function Harness({ searchParams }: { searchParams: Promise<Params> }) {
   await connection();
   const [params, cookieStore, messages] = await Promise.all([
     searchParams,
@@ -35,7 +38,7 @@ async function Harness({ searchParams }: { searchParams: Promise<{ backend?: str
     const value = messages[scope];
     if (value && typeof value === 'object') picked[scope] = value;
   }
-  const nowRead = backendNowRead(Number(params.backend ?? 1500));
+  const nowRead = backendNowRead(Number(params.backend ?? 1500), params.ahora === '1');
   const kept = hintNamesBrand(cookieStore.get(LIVE_CANVAS_HINT_COOKIE)?.value, PERF_BRAND_ID);
   const live = kept ? null : await nowRead;
   return (
@@ -47,7 +50,7 @@ async function Harness({ searchParams }: { searchParams: Promise<{ backend?: str
   );
 }
 
-export default function LiveReadyPage(props: { searchParams: Promise<{ backend?: string }> }) {
+export default function LiveReadyPage(props: { searchParams: Promise<Params> }) {
   return (
     <Suspense fallback={null}>
       <Harness searchParams={props.searchParams} />

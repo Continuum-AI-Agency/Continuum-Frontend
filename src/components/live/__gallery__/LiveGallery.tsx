@@ -9,29 +9,66 @@
 //   ?kind=chat  the chat answers, Jaina's and the Organic agent's (chat.ts) — only there: the
 //   canvas draws the sections near the viewport, so anything added to the default page moves
 //   which ones its screenshot holds
+//   ?kind=opening  each base tab opening with its conclusion, proof and decision (opening.ts)
+//   ?kind=wait&frame=0..3  the two-beat wait, one frame: chat and canvas side by side (opening.ts)
+//   ?kind=ahora&scene=morning|afternoon|pill|paused  Ahora in its plan's order (ahora.ts), at the
+//   width the canvas has beside the chat; `&plain=1` draws the same canvas solved, as Now drew it
+//   before; on `paused`, `&payer=owner` is a team member who is not the owner
+//   ?kind=frame-pause  the Live frame paused for non-payment (S5): a tab that is not Ahora with the
+//   frame's banner, beside Jaina's chat waiting; `&plain=1` is before, `&payer=owner` an admin
 
-import { type LiveSize, splitChatAnswer } from '@continuum/contracts';
+import { type LiveAhoraPlan, type LiveSize, splitChatAnswer } from '@continuum/contracts';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { type AbstractIntlMessages, NextIntlClientProvider, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { liveFilterQueryKeys } from '@/lib/live/filters';
 import { liveSuggestionsQueryKeys } from '@/lib/live/suggestions';
+import { cn } from '@/lib/utils';
+import { risenSlots } from '../ahora/layout';
+import { LivePauseBanner } from '../ahora/PauseBanner';
+import { LivePauseProvider } from '../ahora/paused';
+import type { Ahora } from '../ahora/useAhora';
 import { ArchetypeBody } from '../archetypes/ArchetypeBody';
 import { LIVE_ARCHETYPES, preloadArchetypes } from '../archetypes/registry';
+import { LiveSkyHost } from '../backdrop/LiveSky';
+import { LIVE_BACKDROPS, type LiveBackdrop } from '../backdrop/liveBackdrop';
 import { ChatAnswer, preloadChatActions } from '../composer/ChatAnswer';
+import { FoldedAnswer } from '../composer/FoldedAnswer';
+import { LiveChat } from '../composer/LiveChat';
+import { shortAnswer } from '../composer/shortAnswer';
+import {
+  ConclusionUpdated,
+  ProgressBuilt,
+  progressShows,
+  TurnProgress,
+  withConclusion,
+} from '../composer/TurnProgress';
 import { formById, shapeOfModule, VisualCard } from '../forms';
+import { inboxQueryKeys } from '../inbox/keys';
 import { LiveCanvasView } from '../now/LiveCanvasView';
 import { LiveModuleFrame } from '../now/LiveModuleFrame';
+import { setActiveTurnProgress } from '../progress/store';
+import { LIVE_BACKDROP_LAYER, LIVE_CANVAS_BACKDROP_HOST } from '../shell/frame';
 import {
   createHarnessQueryClient,
   LIVE_HARNESS_BRAND_ID,
   LiveFrameHarness,
 } from '../shell/LiveFrameHarness';
+import {
+  AHORA_PAUSE,
+  AHORA_SCENES,
+  AHORA_TIME_ZONE,
+  type AhoraScene,
+  ahoraScene,
+  ahoraSceneHistory,
+  ahoraSceneInbox,
+  pausedForPayment,
+} from './ahora';
 import { GALLERY_CANVAS_TURN, galleryCanvas, galleryCanvasId, galleryLede } from './canvas';
 import { galleryChatAnswers } from './chat';
 import type { GalleryLocale } from './fixtures';
-import { type GalleryItem, galleryItems } from './items';
+import { type GalleryItem, galleryItems, OWN_PAGE_STATES } from './items';
+import { GALLERY_OPENING_TABS, galleryOpening, galleryWait } from './opening';
 import '../tokens.generated.css';
 
 /** Canvas cells: S/M sit in the rail (4 of 12 columns), L/XL in the focus zone. */
@@ -104,18 +141,22 @@ function GallerySlot({ item }: { item: GalleryItem }) {
 }
 
 /** A whole canvas, drawn by the real canvas view and frames in a read-only harness, with its lede
- *  (filter line, suggestions) seeded into the cache: the harness is offline, nothing is read. */
-function GalleryCanvas({ locale }: { locale: GalleryLocale }) {
+ *  (Jaina's suggestions) seeded into the cache: the harness is offline, nothing is read. */
+/** The canvas as Now draws it; `backdrop` lays the canvas's backdrop (and its sky) behind it. */
+function GalleryCanvas({
+  locale,
+  backdrop,
+}: {
+  locale: GalleryLocale;
+  backdrop: LiveBackdrop | null;
+}) {
   const { modules, order } = useMemo(() => galleryCanvas(locale), [locale]);
   const client = useQueryClient();
   const canvasId = galleryCanvasId(locale);
   useState(() => {
     const lede = galleryLede(locale, modules);
-    // Held as never stale: the filter's own read must not reach for a Backend the gallery lacks.
+    // Held as never stale: the lede's own read must not reach for a Backend the gallery lacks.
     const updatedAt = Date.now() + 365 * 24 * 60 * 60_000;
-    client.setQueryData(liveFilterQueryKeys.state(LIVE_HARNESS_BRAND_ID, canvasId), lede.filter, {
-      updatedAt,
-    });
     client.setQueryData(
       liveSuggestionsQueryKeys.list(LIVE_HARNESS_BRAND_ID, locale),
       lede.suggestions,
@@ -131,7 +172,18 @@ function GalleryCanvas({ locale }: { locale: GalleryLocale }) {
     >
       <figcaption className="font-mono text-[11px] text-muted-foreground">{caption}</figcaption>
       <LiveFrameHarness canvasTurn={GALLERY_CANVAS_TURN} client={client} shownCanvasId={canvasId}>
-        <LiveCanvasView lede modules={modules} order={order} />
+        {backdrop ? (
+          <div className={cn('relative bg-background', LIVE_CANVAS_BACKDROP_HOST)}>
+            <div aria-hidden="true" className={LIVE_BACKDROP_LAYER} data-live-backdrop={backdrop} />
+            <LiveSkyHost backdrop={backdrop}>
+              <div>
+                <LiveCanvasView lede modules={modules} order={order} />
+              </div>
+            </LiveSkyHost>
+          </div>
+        ) : (
+          <LiveCanvasView lede modules={modules} order={order} />
+        )}
       </LiveFrameHarness>
     </figure>
   );
@@ -153,25 +205,282 @@ function GalleryChat({ locale }: { locale: GalleryLocale }) {
               chat · {entry.agent} · {locale}
             </figcaption>
             <div
-              className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5"
+              className={cn(
+                'flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5',
+                // The open fold sticks to the foot of the chat's scroller; here the card is that
+                // scroller, so the button stays where the text puts it whatever the viewport.
+                entry.fold && 'overflow-hidden',
+              )}
               style={{ width: 400, maxWidth: 'calc(100vw - 32px)' }}
             >
               <p className="self-end rounded-xl rounded-br-sm bg-muted px-3 py-2 text-sm">
                 {entry.question}
               </p>
-              <ChatAnswer
-                {...lines}
-                // The gallery draws the buttons live; a tap sends nothing.
-                onAsk={() => undefined}
-                brandId={LIVE_HARNESS_BRAND_ID}
-                text={body}
-                turnKey={`gallery-${locale}-${entry.id}`}
-              />
+              {entry.fold ? (
+                <FoldedAnswer
+                  {...lines}
+                  brandId={LIVE_HARNESS_BRAND_ID}
+                  defaultOpen={entry.fold === 'open'}
+                  onAsk={() => undefined}
+                  onBeside={() => undefined}
+                  summary={shortAnswer(body)}
+                  text={body}
+                  turnKey={`gallery-${locale}-${entry.id}`}
+                />
+              ) : (
+                <ChatAnswer
+                  {...lines}
+                  // The gallery draws the buttons live; a tap sends nothing.
+                  onAsk={() => undefined}
+                  brandId={LIVE_HARNESS_BRAND_ID}
+                  text={body}
+                  turnKey={`gallery-${locale}-${entry.id}`}
+                />
+              )}
             </div>
           </figure>
         );
       })}
     </>
+  );
+}
+
+/** A base tab as it opens (4B): its conclusion, proof and decision over the tab's own modules. */
+function GalleryOpenings({ locale }: { locale: GalleryLocale }) {
+  return (
+    <>
+      {GALLERY_OPENING_TABS.map((tab) => (
+        <GalleryOpening key={tab} locale={locale} tab={tab} />
+      ))}
+    </>
+  );
+}
+
+function GalleryOpening({
+  locale,
+  tab,
+}: {
+  locale: GalleryLocale;
+  tab: (typeof GALLERY_OPENING_TABS)[number];
+}) {
+  const { modules, opening } = useMemo(() => galleryOpening(locale, tab), [locale, tab]);
+  const client = useQueryClient();
+  return (
+    <figure
+      className="flex w-full max-w-[1280px] min-w-0 flex-col gap-1.5"
+      data-gallery-item={`${locale}.opening.${tab}`}
+    >
+      <figcaption className="font-mono text-[11px] text-muted-foreground">
+        opening · {tab} · {locale}
+      </figcaption>
+      <LiveFrameHarness client={client}>
+        <LiveCanvasView modules={modules} opening={opening} order={modules.map((m) => m.id)} />
+      </LiveFrameHarness>
+    </figure>
+  );
+}
+
+/** Ahora as the Now tab draws it: the scene's plan held, the pill when something would climb. */
+const noSessionTab = () => undefined;
+
+function GalleryAhora({
+  locale,
+  scene,
+  plain,
+  payer,
+}: {
+  locale: GalleryLocale;
+  scene: AhoraScene;
+  plain: boolean;
+  payer: 'you' | 'owner';
+}) {
+  const drawn = useMemo(() => ahoraScene(scene, locale), [scene, locale]);
+  const [held, setHeld] = useState<LiveAhoraPlan>(drawn.shown);
+  const client = useQueryClient();
+  useState(() => {
+    // The approval queue «Lo que espera de ti» reads and what it already decided, held as never
+    // stale: the harness reads nothing.
+    const updatedAt = Date.now() + 365 * 24 * 60 * 60_000;
+    client.setQueryData(
+      inboxQueryKeys.list(LIVE_HARNESS_BRAND_ID, 'pending'),
+      ahoraSceneInbox(scene, locale),
+      { updatedAt },
+    );
+    client.setQueryData(
+      inboxQueryKeys.list(LIVE_HARNESS_BRAND_ID, 'history'),
+      ahoraSceneHistory(scene, locale),
+      { updatedAt },
+    );
+    client.setQueryData(inboxQueryKeys.sync(LIVE_HARNESS_BRAND_ID), { changed: 0 }, { updatedAt });
+    return true;
+  });
+  const ahora: Ahora = {
+    shown: held,
+    live: drawn.live,
+    risen: held === drawn.live ? [] : risenSlots(held, drawn.live),
+    adopt: () => setHeld(drawn.live),
+    arrange: () => undefined,
+    arranging: false,
+    pause:
+      scene === 'paused'
+        ? { ...AHORA_PAUSE, payer, canAsk: payer === 'owner', timeZone: AHORA_TIME_ZONE }
+        : null,
+  };
+  return (
+    <figure
+      className="flex min-w-0 flex-col gap-1.5"
+      data-gallery-item={`${locale}.ahora.${scene}${plain ? '.plain' : ''}`}
+      style={{ width: 948, maxWidth: 'calc(100vw - 32px)' }}
+    >
+      <figcaption className="font-mono text-[11px] text-muted-foreground">
+        ahora · {scene} · {locale}
+        {plain ? ' · before' : ''}
+      </figcaption>
+      {/* A question opens its conversation in the shell; here there is no Sessions tab to open. */}
+      <LiveFrameHarness client={client} onOpenSession={noSessionTab}>
+        <LiveCanvasView
+          layered
+          lede
+          modules={drawn.modules}
+          order={drawn.order}
+          ahora={plain ? null : ahora}
+        />
+      </LiveFrameHarness>
+    </figure>
+  );
+}
+
+const TAB_TYPES = new Set([
+  'home-goal',
+  'home-pacing',
+  'paid-account-read',
+  'opt-portfolios',
+  'organic-top-posts',
+  'creative-dna',
+]);
+
+/**
+ * The Live frame paused for non-payment (S5): what LiveShell draws on a tab that is not Ahora — the
+ * frame's banner over the tab's canvas — beside Jaina's chat, which waits. `plain` is before: the
+ * banner lived on Ahora only and the chat asked as always.
+ */
+function GalleryFramePause({
+  locale,
+  plain,
+  payer,
+}: {
+  locale: GalleryLocale;
+  plain: boolean;
+  payer: 'you' | 'owner';
+}) {
+  // A tab of paid reads, as the Backend serves them to a locked brand, before and after alike: what
+  // changed is the frame's banner and the chat.
+  const tab = useMemo(
+    () =>
+      galleryCanvas(locale)
+        .modules.filter((module) => TAB_TYPES.has(module.type))
+        .map((module) => pausedForPayment(module, locale)),
+    [locale],
+  );
+  const client = useQueryClient();
+  const pause = plain
+    ? null
+    : { ...AHORA_PAUSE, payer, canAsk: payer === 'owner', timeZone: AHORA_TIME_ZONE };
+  return (
+    <figure
+      className="flex w-full max-w-[1320px] min-w-0 flex-col gap-1.5"
+      data-gallery-item={`${locale}.frame-pause${plain ? '.plain' : ''}`}
+    >
+      <figcaption className="font-mono text-[11px] text-muted-foreground">
+        frame · paused · {payer} · {locale}
+        {plain ? ' · before' : ''}
+      </figcaption>
+      <LiveFrameHarness client={client}>
+        <LivePauseProvider value={pause}>
+          <div className="flex h-[760px] min-w-0 overflow-hidden rounded-xl border border-border bg-background">
+            <div
+              className="flex w-[360px] shrink-0 flex-col border-border border-r pt-3"
+              data-gallery-chat
+            >
+              <LiveChat
+                adAccountId={null}
+                brandId={LIVE_HARNESS_BRAND_ID}
+                brandName="Studio"
+                className="min-h-0 flex-1"
+                userId={null}
+              />
+            </div>
+            <main className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+              {pause ? (
+                <LivePauseBanner
+                  className="relative mx-4 mt-4 shrink-0 md:mx-6"
+                  locale={locale}
+                  pause={pause}
+                />
+              ) : null}
+              <div className="min-h-0 flex-1 overflow-hidden">
+                <LiveCanvasView layered modules={tab} order={tab.map((module) => module.id)} />
+              </div>
+            </main>
+          </div>
+        </LivePauseProvider>
+      </LiveFrameHarness>
+    </figure>
+  );
+}
+
+/** One frame of the two-beat wait (5A): the chat's turn beside the canvas's layer for it. */
+function GalleryWait({ locale, frame }: { locale: GalleryLocale; frame: number }) {
+  const { question, frames, modules } = useMemo(() => galleryWait(locale), [locale]);
+  const shown = frames[Math.min(Math.max(frame, 0), frames.length - 1)];
+  const client = useQueryClient();
+  useEffect(() => {
+    setActiveTurnProgress(shown?.streaming ? shown.progress : null);
+    return () => setActiveTurnProgress(null);
+  }, [shown]);
+  if (!shown) return null;
+  const onCanvas = modules.filter((module) => shown.landed.includes(module.type));
+  const { text, updated } = withConclusion(shown.text, shown.progress);
+  const { body, ...lines } = splitChatAnswer(text);
+  return (
+    <figure
+      className="flex w-full max-w-[1320px] min-w-0 flex-col gap-1.5"
+      data-gallery-item={`${locale}.wait.${frame}`}
+    >
+      <figcaption className="font-mono text-[11px] text-muted-foreground">
+        wait · frame {frame} · {(shown.progress.atMs / 1000).toFixed(1)} s · {locale}
+      </figcaption>
+      <div className="flex min-w-0 flex-col-reverse items-start gap-4 lg:flex-row">
+        <div className="min-w-0 flex-1">
+          <LiveFrameHarness client={client}>
+            <LiveCanvasView
+              layered
+              modules={onCanvas}
+              order={onCanvas.map((module) => module.id)}
+            />
+          </LiveFrameHarness>
+        </div>
+        <div
+          className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5"
+          style={{ width: 400, maxWidth: 'calc(100vw - 32px)' }}
+        >
+          <p className="self-end rounded-xl rounded-br-sm bg-muted px-3 py-2 text-sm">{question}</p>
+          <ProgressBuilt progress={shown.progress} />
+          <ChatAnswer
+            {...lines}
+            brandId={LIVE_HARNESS_BRAND_ID}
+            mode={shown.streaming ? 'streaming' : undefined}
+            onAsk={() => undefined}
+            text={body}
+            turnKey={`gallery-wait-${locale}-${frame}`}
+          />
+          {updated ? <ConclusionUpdated /> : null}
+          {progressShows(shown.progress) ? (
+            <TurnProgress progress={shown.progress} working={shown.streaming} />
+          ) : null}
+        </div>
+      </div>
+    </figure>
   );
 }
 
@@ -181,12 +490,26 @@ function LocaleSection({
   filter,
   canvas,
   chat,
+  opening = false,
+  wait = null,
+  ahora = null,
+  framePause = false,
+  plain = false,
+  payer = 'you',
+  backdrop,
 }: {
   locale: GalleryLocale;
   messages: AbstractIntlMessages;
   filter: (item: GalleryItem) => boolean;
   canvas: boolean;
   chat: boolean;
+  opening?: boolean;
+  wait?: number | null;
+  ahora?: AhoraScene | null;
+  framePause?: boolean;
+  plain?: boolean;
+  payer?: 'you' | 'owner';
+  backdrop: LiveBackdrop | null;
 }) {
   const { items, uncoveredForms } = useMemo(() => galleryItems(locale), [locale]);
   const shown = items.filter(filter);
@@ -211,12 +534,16 @@ function LocaleSection({
             <GallerySlot item={item} key={item.id} />
           ))}
         </div>
-        {canvas ? <GalleryCanvas locale={locale} /> : null}
+        {canvas ? <GalleryCanvas backdrop={backdrop} locale={locale} /> : null}
         {chat ? (
           <div className="flex flex-wrap items-start gap-4">
             <GalleryChat locale={locale} />
           </div>
         ) : null}
+        {opening ? <GalleryOpenings locale={locale} /> : null}
+        {wait !== null ? <GalleryWait frame={wait} locale={locale} /> : null}
+        {ahora ? <GalleryAhora locale={locale} payer={payer} plain={plain} scene={ahora} /> : null}
+        {framePause ? <GalleryFramePause locale={locale} payer={payer} plain={plain} /> : null}
       </section>
     </NextIntlClientProvider>
   );
@@ -249,11 +576,22 @@ export function LiveGallery({
   const kind = params.get('kind');
   const state = params.get('state');
   const only = params.get('only');
+  // `?backdrop=stars` draws the canvas over a backdrop, as "…" › Fondo would.
+  const backdrop = LIVE_BACKDROPS.find((one) => one === params.get('backdrop')) ?? null;
   const canvas = (!kind || kind === 'canvas') && !state && (!only || 'canvas'.includes(only));
   const chat = kind === 'chat';
+  const opening = kind === 'opening';
+  const wait = kind === 'wait' ? Number(params.get('frame') ?? 0) : null;
+  const ahora =
+    kind === 'ahora'
+      ? (AHORA_SCENES.find((scene) => scene === params.get('scene')) ?? 'morning')
+      : null;
+  const framePause = kind === 'frame-pause';
+  const plain = params.get('plain') === '1';
+  const payer = params.get('payer') === 'owner' ? 'owner' : 'you';
   const filter = (item: GalleryItem) =>
     (!kind || item.kind === kind) &&
-    (!state || item.state === state) &&
+    (state ? item.state === state : !OWN_PAGE_STATES.has(item.state)) &&
     (!only || item.id.includes(only));
   const locales = LOCALES.filter((locale) => !lang || locale === lang);
   if (!mounted) return null;
@@ -268,8 +606,15 @@ export function LiveGallery({
           {locales.map((locale) => (
             <LocaleSection
               canvas={canvas}
+              backdrop={backdrop}
               chat={chat}
               filter={filter}
+              opening={opening}
+              wait={wait}
+              ahora={ahora}
+              framePause={framePause}
+              plain={plain}
+              payer={payer}
               key={locale}
               locale={locale}
               messages={messages[locale]}

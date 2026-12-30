@@ -327,6 +327,61 @@ export function galleryFixtures(locale: GalleryLocale): GalleryFixture[] {
       ],
       more: 4,
     }),
+    // A feed of posts, as a competitor's posts read: each row names a post and carries its
+    // picture, except one the platform gave none for (the placeholder).
+    typed('feed-posts', 'feed', 'M', s('Competitor posts', 'Publicaciones de la competencia'), {
+      items: [
+        {
+          id: 'p1',
+          at: '2026-12-01T09:40:00.000Z',
+          title: 'Studio North · Reel',
+          body: s(
+            'Three moves for a stronger back in ten minutes.',
+            'Tres ejercicios para la espalda en diez minutos.',
+          ),
+          actor: 'Studio North',
+          figure: count(s('Views', 'Vistas'), 12_400),
+          thumbnailUrl: swatch(150),
+          action: { label: s('Open', 'Abrir'), kind: 'href', value: 'https://example.com/p/1' },
+        },
+        {
+          id: 'p2',
+          at: '2026-11-30T18:05:00.000Z',
+          title: s('Club Ola · Carousel', 'Club Ola · Carrusel'),
+          body: s(
+            'Our new morning schedule, class by class.',
+            'El nuevo horario de la mañana, clase por clase.',
+          ),
+          actor: 'Club Ola',
+          figure: count('Likes', 860),
+          thumbnailUrl: swatch(30),
+          action: { label: s('Open', 'Abrir'), kind: 'href', value: 'https://example.com/p/2' },
+        },
+        {
+          id: 'p3',
+          at: '2026-11-29T15:20:00.000Z',
+          title: s('Studio North · Post', 'Studio North · Publicación'),
+          body: s(
+            'A member story: six months, one goal.',
+            'Historia de un socio: seis meses, una meta.',
+          ),
+          actor: 'Studio North',
+          figure: count('Likes', 310),
+          action: { label: s('Open', 'Abrir'), kind: 'href', value: 'https://example.com/p/3' },
+        },
+        {
+          id: 'p4',
+          at: '2026-11-28T11:00:00.000Z',
+          title: 'Ola Fit · Reel',
+          body: s('What a first week looks like.', 'Así es la primera semana.'),
+          actor: 'Ola Fit',
+          figure: count(s('Views', 'Vistas'), 5_900),
+          thumbnailUrl: swatch(270),
+          action: { label: s('Open', 'Abrir'), kind: 'href', value: 'https://example.com/p/4' },
+        },
+      ],
+      more: 6,
+    }),
     typed('alert', 'alert', 'M', s('Cost per lead alert', 'Alerta de costo por lead'), {
       severity: 'warning',
       headline: s(

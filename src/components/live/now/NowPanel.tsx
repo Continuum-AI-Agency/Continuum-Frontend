@@ -9,6 +9,10 @@
 // Now stays current while open (useNowStaysCurrent): it asks for its board again every few minutes
 // while visible, which has the Backend read its stale modules again; nothing new is drawn.
 //
+// Ahora (owner pick B): when the Backend serves Now with Ahora's plan, the shared base is drawn in
+// that plan's order, held while the page is open (../ahora/useAhora). A client view, an opened
+// saved board, or a Backend that served no plan draws the canvas as before.
+//
 // A change to the canvas (a realtime fold, an op's answer, every module re-read at once) is drawn
 // as a deferred value: React draws it in slices between frames, so a refresh of a 50-module canvas
 // never blocks input or a frame (scripts/live-perf.ts). The first draw is immediate.
@@ -27,12 +31,15 @@ import {
   type LiveArchetype,
   type LiveModule,
   type LiveNowResponse,
+  type LiveTabHeadline,
+  liveTabHeadline,
 } from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, Suspense, use, useDeferredValue, useMemo } from 'react';
 import { useLiveCanvas } from '@/lib/live/api';
 import { liveCatalogArchetype, liveCatalogSize } from '@/lib/live/catalogIndex';
 import { useLiveCanvasReady } from '@/lib/liveVitals';
+import { useAhora } from '../ahora/useAhora';
 import { archetypesLoaded, preloadArchetypes } from '../archetypes/registry';
 import { candidatesFor, shapeOfModule } from '../forms/choose';
 import { contentSizeOf } from '../forms/size';
@@ -201,6 +208,23 @@ function RenderersReady({
   return children;
 }
 
+/**
+ * A base tab's opening (4B), written again from the modules on screen whenever one changes: the
+ * Backend served it with the tab, and a module that lands or re-reads afterwards must move the
+ * sentence with it. The same pure function writes it on both sides, so it never reads two ways.
+ */
+export function useTabOpening(data: LiveNowResponse | undefined): LiveTabHeadline | null {
+  const served = data?.headline;
+  const modules = data?.modules;
+  return useMemo(
+    () =>
+      served && modules
+        ? liveTabHeadline({ tab: served.tab, locale: served.locale, modules })
+        : null,
+    [served, modules],
+  );
+}
+
 export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
   const t = useTranslations('dashboard');
   const context = useLiveContext();
@@ -209,6 +233,7 @@ export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
   // Now (not an opened saved board) asks for its board again while open: its stale reads renew.
   useNowStaysCurrent(query.refetch, context.canvasId === null && !refused);
   const data = useDeferredValue(query.data);
+  const ahora = useAhora(context.brandId, context.canvasId === null ? data : undefined);
   const canvasLocked = data?.canvas.locked ?? context.canvasLocked;
   const canvasTurn = data?.canvas.turn;
   const shownCanvasId = data?.canvas.id;
@@ -225,6 +250,8 @@ export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
 
   // Speed in the field: the time until every module on screen at first paint has its answer, for
   // the visit's first canvas and for every canvas opened after it.
+  const opening = useTabOpening(data);
+
   useLiveCanvasReady(data?.modules, {
     target: context.canvasId ?? 'now',
     shown: data ? (data.canvas.kind === 'now' ? 'now' : data.canvas.id) : undefined,
@@ -255,7 +282,17 @@ export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
         fallback={<CanvasSkeleton kind="canvas" modules={modules} order={canvas.moduleIds} />}
       >
         <RenderersReady modules={modules}>
-          <LiveCanvasView lede layered scroll={scroll} modules={modules} order={canvas.moduleIds} />
+          <LiveCanvasView
+            lede
+            layered
+            opening={opening}
+            scroll={scroll}
+            modules={modules}
+            order={canvas.moduleIds}
+            ahora={ahora}
+            // The tab bar's index lists what this canvas drew: Ahora, or the saved panel on screen.
+            index={{ brandId: context.brandId, tab: canvas.kind === 'now' ? 'now' : canvas.id }}
+          />
         </RenderersReady>
       </Suspense>
     </LiveContextProvider>

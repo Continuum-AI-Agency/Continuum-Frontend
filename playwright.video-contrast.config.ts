@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { installedChrome } from './e2e/support/installedChrome';
 import { loadProdSupabaseEnv } from './e2e/support/prodEnv';
 
 // Harness for `video-contrast:bench` — the Loomix player bar-contrast bench.
@@ -25,7 +26,7 @@ export default defineConfig({
   timeout: 240_000,
   expect: { timeout: 60_000 },
   use: { baseURL, trace: 'retain-on-failure', video: 'off' },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], ...installedChrome() } }],
   webServer: {
     command: 'bun run dev',
     env: {

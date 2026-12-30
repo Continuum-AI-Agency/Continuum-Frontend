@@ -76,7 +76,12 @@ import { useLiveRealtime } from '@/lib/live/realtime';
 import { type LiveServerReads, primeLiveServerReads } from '@/lib/live/serverRead';
 import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
+import { LivePauseBanner } from '../ahora/PauseBanner';
+import { LivePauseProvider, useBrandPause } from '../ahora/paused';
 import { LiveCanvasBackdrop } from '../backdrop/LiveCanvasBackdrop';
+import { LiveCanvasSky } from '../backdrop/LiveSky';
+import { CallBoardLayer } from '../calllive/CallBoardLayer';
+import { LiveProjectTabBody } from '../creative/pane/LiveProjectTabBody';
 import {
   LIVE_OPEN_EXECUTE_EVENT,
   type OpenExecuteDetail,
@@ -274,6 +279,18 @@ export function hasBriefModule(
   );
 }
 
+/**
+ * Whether Now draws the brief's three questions, so the chat leaves them out. On Ahora (Now served
+ * with Ahora's plan) the brief takes the page's width without them (approved S1/S2): the chat
+ * keeps them.
+ */
+export function briefDrawsQuestions(data: {
+  modules: Parameters<typeof hasBriefModule>[0];
+  ahora?: unknown;
+}): boolean {
+  return !data.ahora && hasBriefModule(data.modules);
+}
+
 export function LiveShell({
   brandId,
   brandName,
@@ -294,6 +311,8 @@ export function LiveShell({
   const locale = useLocale().startsWith('es') ? 'es' : 'en';
   // What lands on the canvas is in the brand's language, whatever the page is in (2026-12-16).
   const canvasLocale = useLiveCanvasLocale(locale);
+  // Paused for non-payment (S5): the frame says it on every tab, and Jaina's chat waits.
+  const pause = useBrandPause(brandId);
   const toast = useToastContext();
   const [tab, setTab] = useState<LiveTab>(initialTab);
   // Below md the page is one column and the chat is a bottom sheet (../mobile).
@@ -441,7 +460,9 @@ export function LiveShell({
   );
   // The questions' one home is the brief on the canvas; the chat keeps them only without it.
   const shown = useLiveCanvas(brandId, canvasId, canvasId ? null : initialNow);
-  const briefOnCanvas = tab === 'now' && hasBriefModule(shown.data?.modules ?? []);
+  const briefOnCanvas =
+    tab === 'now' &&
+    briefDrawsQuestions({ modules: shown.data?.modules ?? [], ahora: shown.data?.ahora });
 
   const openCanvas = useCallback((id: string | null) => {
     setCanvasId(id);
@@ -526,93 +547,116 @@ export function LiveShell({
                     />
                   }
                 />
-                <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
-                  <ChatDrawer open={chatOpen} onOpenChange={setChatOpen} onAsk={ask}>
-                    <ShellChat
-                      initialNow={initialNow ?? null}
-                      brandId={brandId}
-                      brandName={brandName}
-                      userId={userId}
-                      adAccountId={adAccountId}
-                      sessionId={chatSessionId}
-                      prompt={chatPrompt}
-                      onPromptConsumed={() => setChatPrompt(null)}
-                      onOpenCanvas={openCanvas}
-                      onSessionChange={setLiveChatSessionId}
-                      open={chatOpen}
-                      onOpenChange={setChatOpen}
-                      // A phone shows the brief on the page, above the canvas, not in the sheet.
-                      emptyState={phone ? null : brief}
-                    />
-                  </ChatDrawer>
-                  <main
-                    className={cn(
-                      'relative flex min-h-0 min-w-0 flex-1 flex-col bg-background',
-                      LIVE_CANVAS_BACKDROP_HOST,
-                      dragOver && 'ring-2 ring-primary ring-inset',
-                      phone && PHONE_PEEK_CLEARANCE,
-                    )}
-                    aria-label={t('live_canvas_label')}
-                    data-testid="live-canvas"
-                    onDragOver={onCanvasDragOver}
-                    onDragLeave={() => setDragOver(false)}
-                    onDrop={onCanvasDrop}
-                  >
-                    <LiveCanvasBackdrop />
-                    {phone && tab === 'now' ? <PhoneBrief>{brief}</PhoneBrief> : null}
-                    {tab === 'now' ? (
-                      <div className="relative min-h-0 flex-1" data-testid="live-now-view">
-                        <LiveCanvasLanguage>
-                          <NowPanel initialNow={canvasId ? null : initialNow} />
-                        </LiveCanvasLanguage>
-                      </div>
-                    ) : tab === 'execute' ? (
-                      <div
-                        className="relative flex min-h-0 flex-1 flex-col"
-                        data-testid="live-execute-view"
-                      >
-                        <Suspense fallback={<LiveShimmer className="m-5 h-48" />}>
-                          <ExecuteViewPart.Component
+                <LivePauseProvider value={pause}>
+                  <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
+                    <ChatDrawer open={chatOpen} onOpenChange={setChatOpen} onAsk={ask}>
+                      <ShellChat
+                        initialNow={initialNow ?? null}
+                        brandId={brandId}
+                        brandName={brandName}
+                        userId={userId}
+                        adAccountId={adAccountId}
+                        sessionId={chatSessionId}
+                        prompt={chatPrompt}
+                        onPromptConsumed={() => setChatPrompt(null)}
+                        onOpenCanvas={openCanvas}
+                        onSessionChange={setLiveChatSessionId}
+                        open={chatOpen}
+                        onOpenChange={setChatOpen}
+                        // A phone shows the brief on the page, above the canvas, not in the sheet.
+                        emptyState={phone ? null : brief}
+                      />
+                    </ChatDrawer>
+                    <main
+                      className={cn(
+                        'relative flex min-h-0 min-w-0 flex-1 flex-col bg-background',
+                        LIVE_CANVAS_BACKDROP_HOST,
+                        dragOver && 'ring-2 ring-primary ring-inset',
+                        phone && PHONE_PEEK_CLEARANCE,
+                      )}
+                      aria-label={t('live_canvas_label')}
+                      data-testid="live-canvas"
+                      onDragOver={onCanvasDragOver}
+                      onDragLeave={() => setDragOver(false)}
+                      onDrop={onCanvasDrop}
+                    >
+                      <LiveCanvasBackdrop />
+                      {pause ? (
+                        <LivePauseBanner
+                          className="relative mx-4 mt-4 shrink-0 md:mx-6"
+                          locale={locale}
+                          pause={pause}
+                        />
+                      ) : null}
+                      {phone && tab === 'now' ? <PhoneBrief>{brief}</PhoneBrief> : null}
+                      {tab === 'now' ? (
+                        <div className="relative min-h-0 flex-1" data-testid="live-now-view">
+                          {/* A call's board (calllive): its header, proposals, marks and banner. */}
+                          <CallBoardLayer
                             brandId={brandId}
-                            audience={executeAudience}
-                            onAudienceChange={setExecuteAudience}
-                            focusId={executeFocus}
-                            onFocusConsumed={clearExecuteFocus}
-                            onUpdatedAt={setExecuteUpdatedAt}
-                          />
-                        </Suspense>
-                      </div>
-                    ) : (
-                      <div
-                        className="min-h-0 flex-1 p-4 md:overflow-y-auto md:p-5"
-                        data-testid="live-sessions-view"
-                      >
-                        <div className="mb-3 flex items-center gap-2">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-7 gap-1 px-2 text-xs max-md:h-11"
-                            onClick={showNow}
-                            data-testid="live-sessions-back"
+                            canvasId={canvasId}
+                            canvasName={openCanvasRow?.name ?? null}
+                            readerId={userId}
+                            phone={phone}
+                            onOpenCanvas={openCanvas}
                           >
-                            <ArrowLeft className="size-3.5" aria-hidden="true" />
-                            {t('live_canvases_back_to_now')}
-                          </Button>
-                          <h2 className="text-sm font-semibold text-foreground">
-                            {t('live_tab_sessions')}
-                          </h2>
+                            <LiveCanvasLanguage>
+                              <LiveCanvasSky>
+                                <LiveProjectTabBody brandId={brandId} canvasId={canvasId}>
+                                  <NowPanel initialNow={canvasId ? null : initialNow} />
+                                </LiveProjectTabBody>
+                              </LiveCanvasSky>
+                            </LiveCanvasLanguage>
+                          </CallBoardLayer>
                         </div>
-                        <Suspense fallback={<LiveShimmer className="h-48 w-full" />}>
-                          <SessionsPanelPart.Component
-                            openSessionId={sessionId}
-                            onOpenSession={(session) => setSessionId(session?.id ?? null)}
-                            onContinue={continueSession}
-                          />
-                        </Suspense>
-                      </div>
-                    )}
-                  </main>
-                </div>
+                      ) : tab === 'execute' ? (
+                        <div
+                          className="relative flex min-h-0 flex-1 flex-col"
+                          data-testid="live-execute-view"
+                        >
+                          <Suspense fallback={<LiveShimmer className="m-5 h-48" />}>
+                            <ExecuteViewPart.Component
+                              brandId={brandId}
+                              audience={executeAudience}
+                              onAudienceChange={setExecuteAudience}
+                              focusId={executeFocus}
+                              onFocusConsumed={clearExecuteFocus}
+                              onUpdatedAt={setExecuteUpdatedAt}
+                            />
+                          </Suspense>
+                        </div>
+                      ) : (
+                        <div
+                          className="min-h-0 flex-1 p-4 md:overflow-y-auto md:p-5"
+                          data-testid="live-sessions-view"
+                        >
+                          <div className="mb-3 flex items-center gap-2">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 gap-1 px-2 text-xs max-md:h-11"
+                              onClick={showNow}
+                              data-testid="live-sessions-back"
+                            >
+                              <ArrowLeft className="size-3.5" aria-hidden="true" />
+                              {t('live_canvases_back_to_now')}
+                            </Button>
+                            <h2 className="text-sm font-semibold text-foreground">
+                              {t('live_tab_sessions')}
+                            </h2>
+                          </div>
+                          <Suspense fallback={<LiveShimmer className="h-48 w-full" />}>
+                            <SessionsPanelPart.Component
+                              openSessionId={sessionId}
+                              onOpenSession={(session) => setSessionId(session?.id ?? null)}
+                              onContinue={continueSession}
+                            />
+                          </Suspense>
+                        </div>
+                      )}
+                    </main>
+                  </div>
+                </LivePauseProvider>
               </div>
               <InboxSheet
                 brandId={brandId}

@@ -1,4 +1,4 @@
-import type { PublishErrorCode } from '@continuum/contracts';
+import { type PublishFailureReadingKind, readPublishFailureKind } from '@continuum/contracts';
 
 /**
  * Reads a publish failure as a plain reason, a next step and the shortcut that fixes it. Two
@@ -10,21 +10,8 @@ import type { PublishErrorCode } from '@continuum/contracts';
  * The platform's message is never shown to a customer: it names scopes, endpoints and error
  * numbers that say nothing about what to do. Every kind maps to localized copy instead.
  */
-export type PublishFailureKind =
-  | 'meta_permission'
-  | 'connection_expired'
-  | 'account_missing'
-  | 'account_changed'
-  | 'review_changed'
-  | 'rate_limited'
-  | 'media'
-  | 'not_ready'
-  | 'credits'
-  | 'trashed'
-  | 'superseded'
-  | 'tiktok_format'
-  | 'linkedin_ads_only'
-  | 'unknown';
+/** The shared reading's kinds (contracts `planner-failure.ts`). */
+export type PublishFailureKind = PublishFailureReadingKind;
 
 export type PublishFailureAction = 'reconnect_facebook' | 'reconnect' | 'integrations' | 'support';
 
@@ -32,17 +19,6 @@ export type PublishFailureExplanation = {
   kind: PublishFailureKind;
   action: PublishFailureAction | null;
 };
-
-const META_PERMISSION =
-  /\(#(10|200)\)|"code"\s*:\s*(10|200)\b|does not have permission|missing permission|pages_manage_posts|instagram_content_publish|pages_read_engagement|facebook button/i;
-const META_TOKEN_EXPIRED =
-  /\(#190\)|"code"\s*:\s*190\b|error validating access token|session has expired|token[^.]{0,40}(expired|revoked|invalid)/i;
-// The Backend's own "PLEASE RECONNECT" covers both: read after the permission markers it carries.
-const RECONNECT = /please reconnect|connection[^.]{0,40}(expired|was revoked)/i;
-const RATE_LIMITED = /\(#(4|17|32|613)\)|rate[- ]limit|too many requests|request limit reached/i;
-const TIKTOK_FORMAT = /file_format_check_failed/i;
-const LINKEDIN_ADS_ONLY = /ads?[- ]only|ad account|w_organization_social/i;
-const META_PLATFORMS = new Set(['instagram', 'facebook']);
 
 const ACTION: Record<PublishFailureKind, PublishFailureAction | null> = {
   meta_permission: 'reconnect_facebook',
@@ -64,52 +40,12 @@ const ACTION: Record<PublishFailureKind, PublishFailureAction | null> = {
   unknown: 'support',
 };
 
-/** Codes that already say what happened, whatever text came with them. */
-const KIND_BY_CODE: Partial<Record<PublishErrorCode, PublishFailureKind>> = {
-  token_expired: 'connection_expired',
-  account_missing: 'account_missing',
-  account_mismatch: 'account_changed',
-  confirmation_required: 'review_changed',
-  confirmation_stale: 'review_changed',
-  not_approved: 'review_changed',
-  rate_limited: 'rate_limited',
-  media_processing_error: 'media',
-  media_staging_failed: 'media',
-  media_upload_failed: 'media',
-  media_missing: 'media',
-  hyperframe_mp4_not_ready: 'media',
-  caption_missing: 'not_ready',
-  caption_too_long: 'not_ready',
-  unsupported_format: 'not_ready',
-  unverified_claims: 'not_ready',
-  slide_copy_missing: 'not_ready',
-  quality_failed: 'not_ready',
-  validation_error: 'not_ready',
-  credits_exhausted: 'credits',
-  trashed: 'trashed',
-  superseded: 'superseded',
-};
-
-function kindOfText(reason: string, platform?: string): PublishFailureKind {
-  if (TIKTOK_FORMAT.test(reason)) return 'tiktok_format';
-  if (platform === 'linkedin' && LINKEDIN_ADS_ONLY.test(reason)) return 'linkedin_ads_only';
-  if (RATE_LIMITED.test(reason)) return 'rate_limited';
-  if (platform && META_PLATFORMS.has(platform)) {
-    // An OAuth 190 can name a scope; it is still an expired token, so it is read first.
-    if (META_TOKEN_EXPIRED.test(reason)) return 'connection_expired';
-    if (META_PERMISSION.test(reason)) return 'meta_permission';
-  }
-  if (RECONNECT.test(reason)) return 'connection_expired';
-  return 'unknown';
-}
-
 export function explainPublishFailure(
   reason: string,
   platform?: string,
   code?: string,
 ): PublishFailureExplanation {
-  const fromCode = code ? KIND_BY_CODE[code as PublishErrorCode] : undefined;
-  const kind = fromCode ?? kindOfText(reason.trim(), platform?.toLowerCase());
+  const kind = readPublishFailureKind(reason, platform, code);
   return { kind, action: ACTION[kind] };
 }
 
@@ -138,6 +74,8 @@ export const PUBLISH_FAILURE_COPY = {
  */
 export type PublishDelivery =
   | { state: 'verified'; postId: string }
+  /** A send that ended unconfirmed, settled live on the person's word (no reader for it). */
+  | { state: 'confirmed' }
   | { state: 'unconfirmed' }
   | { state: 'failed'; reason: string }
   | { state: 'none' };
@@ -147,10 +85,12 @@ export function readPublishDelivery(draft: {
   platform_post_id?: string | null;
   instagram_post_id?: string | null;
   publishError?: string;
+  deliveryConfirmation?: { by: 'platform' | 'person' } | null;
 }): PublishDelivery {
   if (draft.status === 'published') {
     const postId = (draft.platform_post_id ?? draft.instagram_post_id ?? '').trim();
-    return postId ? { state: 'verified', postId } : { state: 'unconfirmed' };
+    if (postId) return { state: 'verified', postId };
+    return draft.deliveryConfirmation ? { state: 'confirmed' } : { state: 'unconfirmed' };
   }
   const reason = draft.publishError?.trim();
   return reason ? { state: 'failed', reason } : { state: 'none' };

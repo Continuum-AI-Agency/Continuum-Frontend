@@ -1,5 +1,6 @@
 import {
   applyPlannerFutureFloor,
+  deliveryConfirmationSchema,
   draftFormatCandidates,
   formatPlannerTimeOfDay,
   type OrganicMediaStage,
@@ -9,11 +10,13 @@ import {
   PUBLISH_PLATFORM_ORDER,
   parsePlannerTimeOfDay,
   parseSiblingClientKey,
+  readPlannerLiveOrigin,
   plannerCompositionSchema,
   plannerDayIdInZone,
   plannerDraftHasCopy,
   plannerInstantFromDayTime,
   plannerTimeOfDayInZone,
+  publishFailureNoticeSchema,
   publishOptionsByPlatformSchema,
   resolveOrganicMediaStage,
   resolvePlannerTimeZone,
@@ -27,6 +30,7 @@ import type {
   OrganicCalendarDay,
   OrganicCalendarDraft,
   OrganicDraftStatus,
+  PlannerPublishPause,
 } from '@/components/organic/primitives/types';
 import { groupMemberDrafts } from '@/lib/organic/groupDraft';
 import type { OrganicPlatformKey } from '@/lib/organic/platforms';
@@ -339,6 +343,9 @@ export type PersistedOrganicDraftRow = {
   // Shared by every sibling row of a fanned-out multi-platform post. Null for the
   // ordinary single-platform case — a group of one.
   group_id?: string | null;
+  // Set by the Backend's list (not a column) when the payment lock holds the post: the words
+  // the planner shows in place of the status, already in the caller's role.
+  publish_pause?: unknown;
 };
 
 /**
@@ -552,11 +559,13 @@ export function buildPersistedDraftPayload(args: {
   const status = normalizeLocalStatus(draft.status);
   // The row it was read from never goes back into that row; nor do the platform list, the
   // account and the group, which the row's own columns and its sibling rows hold (C2, A11).
+  // Nor the payment lock's pause: the Backend reads it fresh on every list.
   const {
     planSource: _readFrom,
     platforms: _platforms,
     targetAccountId: _stamp,
     groupMembers: _members,
+    publishPause: _pause,
     ...rest
   } = draft;
   const snapshot = { ...rest, status, backendDraftId: undefined };
@@ -812,6 +821,16 @@ export function collapseDraftGroups(entries: PersistedCalendarEntry[]): Persiste
     .map((entry) => collapsedByEntry.get(entry) ?? entry);
 }
 
+/** The Backend's `publish_pause`, or undefined for anything that is not one. */
+function readPublishPause(value: unknown): PlannerPublishPause | undefined {
+  const pause = asRecord(value);
+  const label = readString(pause.label);
+  if (!label) return undefined;
+  if (pause.state !== 'paused' && pause.state !== 'needs_new_time') return undefined;
+  const short = readString(pause.short);
+  return short ? { state: pause.state, label, short } : { state: pause.state, label };
+}
+
 export function mapPersistedRowToCalendarEntry(
   row: PersistedOrganicDraftRow,
   days: OrganicCalendarDay[],
@@ -932,6 +951,11 @@ export function mapPersistedRowToCalendarEntry(
     cta: readString(snapshot.cta) ?? undefined,
     generationError: readString(snapshot.generationError) ?? undefined,
     publishError: readString(placement.publishError) ?? undefined,
+    publishErrorCode: readString(placement.publishErrorCode) ?? undefined,
+    publishFailure: publishFailureNoticeSchema.safeParse(placement.publishFailure).data,
+    deliveryConfirmation: deliveryConfirmationSchema.safeParse(placement.deliveryConfirmation).data,
+    publishPause: readPublishPause(row.publish_pause),
+    liveOrigin: readPlannerLiveOrigin(placement) ?? undefined,
     platform_post_id: readString(row.platform_post_id) ?? null,
     instagram_post_id:
       readString(snapshot.instagram_post_id) ?? readString(row.instagram_post_id) ?? null,

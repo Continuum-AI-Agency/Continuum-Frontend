@@ -3,7 +3,9 @@ import {
   agentDelegatedFrameDataSchema,
   type BulkContentPlan,
   bulkContentPlanSchema,
+  type CreativeProposalFrameData,
   chatMediaStripDataSchema,
+  creativeProposalFrameDataSchema,
   draftMediaProgressSchema,
   draftMediaQuoteSchema,
   headlessBatchQuoteSchema,
@@ -85,6 +87,7 @@ export type ParsedOrganicStreamEvent =
   | { kind: 'toolApproval'; approval: ToolApproval }
   | { kind: 'bulkRun'; run: ParsedBulkRun }
   | { kind: 'mediaSearchResults'; frame: MediaSearchResultsFrame }
+  | { kind: 'creativeProposal'; proposal: CreativeProposalFrameData }
   | {
       kind: 'mediaResolution';
       data: {
@@ -675,6 +678,13 @@ export function parseOrganicStreamEvent(raw: unknown): ParsedOrganicStreamEvent 
         ? { kind: 'uiCard', card: { type: 'video_review', data: review.data } }
         : { kind: 'invalid', type };
     }
+    // A Canvas proposal filed in the thread's room: the Canvas pane re-reads its room.
+    case 'ui.creative_proposal': {
+      const proposal = creativeProposalFrameDataSchema.safeParse(getEventPayload(frame));
+      return proposal.success
+        ? { kind: 'creativeProposal', proposal: proposal.data }
+        : { kind: 'invalid', type };
+    }
     case 'ui.skill_proposal': {
       const card = parseSkillProposalCard(frame);
       return card
@@ -799,6 +809,8 @@ export function parseOrganicStreamEvent(raw: unknown): ParsedOrganicStreamEvent 
     case 'ui.readiness_scorecard':
     case 'ui.brand_book_proposal':
     case 'ui.brand_book_applied':
+    // Live's own question (its project picker): the studio always sends its Canvas room.
+    case 'ui.creative_project_needed':
       return { kind: 'ignored', type };
     default:
       warnUnhandledFrameType(type);

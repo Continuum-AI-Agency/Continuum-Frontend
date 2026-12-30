@@ -479,6 +479,42 @@ describe('parseOrganicStreamEvent contract coverage', () => {
   });
 });
 
+describe('parseOrganicStreamEvent ui.creative_proposal', () => {
+  const data = {
+    sessionId: 'sess_1',
+    roomId: '00000000-0000-4000-8000-0000000000c1',
+    proposalId: '00000000-0000-4000-8000-0000000000d1',
+    revision: 2,
+    status: 'proposed',
+    title: 'Three posts',
+  };
+
+  it('names the proposal filed in the thread’s room', () => {
+    expect(parseOrganicStreamEvent({ type: 'ui.creative_proposal', data })).toEqual({
+      kind: 'creativeProposal',
+      proposal: data,
+    });
+  });
+
+  it('leaves Live’s own question, which project tab, alone', () => {
+    const type = 'ui.creative_project_needed';
+    expect(parseOrganicStreamEvent({ type, data: { sessionId: 'sess_1' } })).toEqual({
+      kind: 'ignored',
+      type,
+    });
+  });
+
+  it('a proposal frame without its room or revision is invalid', () => {
+    expect(
+      parseOrganicStreamEvent({ type: 'ui.creative_proposal', data: { ...data, revision: 0 } }).kind,
+    ).toBe('invalid');
+    const { roomId: _roomId, ...roomless } = data;
+    expect(parseOrganicStreamEvent({ type: 'ui.creative_proposal', data: roomless }).kind).toBe(
+      'invalid',
+    );
+  });
+});
+
 describe('parseOrganicStreamEvent chat retry frames (R1)', () => {
   it('parses response.retrying into a retrying event', () => {
     expect(

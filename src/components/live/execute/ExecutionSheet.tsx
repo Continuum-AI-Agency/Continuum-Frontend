@@ -6,7 +6,12 @@
 // step, a person's task marked done, and its result measured. A read-only item (an Optimizer
 // change, a decided Recommended action) is shown, never run.
 
-import { type Execution, type ExecutionStep, executionHasRed } from '@continuum/contracts';
+import {
+  type Execution,
+  type ExecutionStep,
+  executionHasRed,
+  executionMoneyCurrency,
+} from '@continuum/contracts';
 import { useState } from 'react';
 import { Check, Play, RotateCcw, Undo2 } from '@/components/icons';
 import {
@@ -18,8 +23,8 @@ import {
 } from '@/components/ui/sheet';
 import { useExecution } from './api';
 import { useExecuteCopy, useExecuteLocale } from './copy';
-import { dayMonth, dayTime, metricValue } from './format';
-import { canUndo } from './model';
+import { dayMonth, dayTime, diffRowWords, metricValue } from './format';
+import { canUndo, checkNameKeyOf } from './model';
 import { CreditsChip, InternalChip, OriginChip, type Runner, StatusPill } from './parts';
 import { exButton, exStatus } from './styles';
 
@@ -27,9 +32,6 @@ const H4 =
   'm-0 text-[10px] font-semibold tracking-[0.06em] text-[var(--live-chrome-ink-muted)] uppercase';
 const BOX =
   'grid gap-[8px] rounded-[10px] border border-[var(--live-chrome-line)] bg-[var(--live-chrome-app)] p-[10px]';
-
-const scalar = (value: string | number | boolean | null) =>
-  value === null ? '—' : typeof value === 'boolean' ? (value ? '✓' : '✗') : String(value);
 
 function StepRow({
   execution,
@@ -41,6 +43,7 @@ function StepRow({
   runner: Runner;
 }) {
   const copy = useExecuteCopy();
+  const locale = useExecuteLocale();
   const writable = !execution.readOnly;
   return (
     <li className={BOX} data-testid="execute-step" data-step-status={step.status}>
@@ -70,16 +73,19 @@ function StepRow({
           className="m-0 grid list-none gap-[2px] p-0 text-[11.5px]"
           data-testid="execute-step-diff"
         >
-          {step.diff.rows.map((row) => (
-            <li key={row.field} className="flex flex-wrap gap-[6px]">
-              <span className="text-[var(--live-chrome-ink-muted)]">{row.label}</span>
-              <span className="tabular-nums line-through decoration-[var(--live-chrome-ink-faint)]">
-                {scalar(row.before)}
-              </span>
-              <span aria-hidden="true">→</span>
-              <b className="font-semibold tabular-nums">{scalar(row.after)}</b>
-            </li>
-          ))}
+          {step.diff.rows.map((row) => {
+            const said = diffRowWords(row, step.diff.target, locale);
+            return (
+              <li key={row.field} className="flex flex-wrap gap-[6px]">
+                <span className="text-[var(--live-chrome-ink-muted)]">{said.label}</span>
+                <span className="tabular-nums line-through decoration-[var(--live-chrome-ink-faint)]">
+                  {said.before}
+                </span>
+                <span aria-hidden="true">→</span>
+                <b className="font-semibold tabular-nums">{said.after}</b>
+              </li>
+            );
+          })}
         </ul>
       ) : null}
       {step.params.kind === 'human_task' ? (
@@ -193,6 +199,7 @@ export function ExecutionSheet({
   const events = read.data?.events ?? [];
   const [note, setNote] = useState('');
   const red = execution ? executionHasRed(execution) : false;
+  const money = execution ? executionMoneyCurrency(execution) : null;
   const noteReady = !red || note.trim().length >= 10;
   const now = Date.now();
   const measureDue =
@@ -303,7 +310,7 @@ export function ExecutionSheet({
                                   : 'pend',
                           )}
                         >
-                          {copy.checkName[check.key]}
+                          {copy.checkName[checkNameKeyOf(check, execution.steps)]}
                         </span>
                         <span className="min-w-0 flex-1 text-[var(--live-chrome-ink-muted)]">
                           {check.reason[locale]}
@@ -322,8 +329,8 @@ export function ExecutionSheet({
                         <b className="font-semibold">{copy.measurementAt(m.horizonDays)}</b>
                         {m.measuredAt ? (
                           <span>
-                            {metricValue(m.before, m.metric, locale)} →{' '}
-                            {metricValue(m.after, m.metric, locale)}
+                            {metricValue(m.before, m.metric, locale, money)} →{' '}
+                            {metricValue(m.after, m.metric, locale, money)}
                             {m.verdict ? ` · ${copy.verdict[m.verdict]}` : ''}
                           </span>
                         ) : (

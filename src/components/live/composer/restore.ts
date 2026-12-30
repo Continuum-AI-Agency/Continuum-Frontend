@@ -11,6 +11,11 @@ import type { ChatTurn } from './transcript';
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 const silent = (metadata: unknown) => isRecord(metadata) && metadata.silent === true;
+const authorOf = (metadata: unknown): { name: string | null } | undefined => {
+  const author = isRecord(metadata) ? metadata.author : undefined;
+  if (!isRecord(author)) return undefined;
+  return { name: typeof author.name === 'string' && author.name ? author.name : null };
+};
 
 const textOf = (message: JainaTurnUIMessage): string =>
   (message.parts as Array<{ type: string; text?: string }>)
@@ -24,14 +29,18 @@ export type ChatHistory = { messages: JainaTurnUIMessage[] };
 export function turnsOfHistory(history: ChatHistory): ChatTurn[] {
   return history.messages
     .filter((message) => message.role === 'user' && !silent(message.metadata))
-    .map((message, index) => ({
-      kind: 'turn',
-      id: `restored:${index}`,
-      text: textOf(message),
-      status: 'sent',
-      index,
-      restored: true,
-    }));
+    .map((message, index): ChatTurn => {
+      const author = authorOf(message.metadata);
+      return {
+        kind: 'turn',
+        id: `restored:${index}`,
+        text: textOf(message),
+        status: 'sent',
+        index,
+        restored: true,
+        ...(author ? { author } : {}),
+      };
+    });
 }
 
 /** One conversation's history. A history that cannot be read is an empty one. */

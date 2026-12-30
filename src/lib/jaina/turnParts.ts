@@ -1,9 +1,10 @@
 // What the Jaina facade said about one turn, read off the assistant message's parts.
 //
-// The facade (contracts `jaina-turn.ts`) writes four parts of its own into the one AI SDK message
+// The facade (contracts `jaina-turn.ts`) writes five parts of its own into the one AI SDK message
 // it streams: `data-jaina-route` first (which runtime answers, or that a plan is missing),
 // `data-jaina-leg` as each runtime starts and ends, `data-jaina-plan-required` for a question the
-// brand's plan does not cover, and `data-jaina-organic` for the organic runtime's cards. Each is
+// brand's plan does not cover, `data-jaina-organic` for the organic runtime's cards, and
+// `data-jaina-progress` for the two-beat answer (what is still missing, owner pick 5A). Each is
 // parsed against its contract schema here; a part that does not parse is skipped, never thrown.
 //
 // The leg ids ('paid', 'organic') are internal. Nothing here turns them into an agent name: the
@@ -15,10 +16,12 @@ import {
   type JainaLegPart,
   type JainaOrganicFramePart,
   type JainaPlanRequiredPart,
+  type JainaProgressPart,
   type JainaRoutePart,
   jainaLegPartSchema,
   jainaOrganicFramePartSchema,
   jainaPlanRequiredPartSchema,
+  jainaProgressPartSchema,
   jainaRoutePartSchema,
 } from '@continuum/contracts';
 
@@ -36,15 +39,18 @@ export type JainaTurnFacts = {
   plans: JainaPlanRequiredPart[];
   /** The organic runtime's frames (cards, jobs, drafts), in order, each the latest version. */
   organic: OrganicFrame[];
+  /** The two-beat answer's progress (5A): what is still missing, and when it should land. */
+  progress: JainaProgressPart | null;
 };
 
-const EMPTY: JainaTurnFacts = { route: null, legs: [], plans: [], organic: [] };
+const EMPTY: JainaTurnFacts = { route: null, legs: [], plans: [], organic: [], progress: null };
 
 export function jainaTurnFactsOf(parts: readonly unknown[]): JainaTurnFacts {
   let route: JainaRoutePart | null = null;
   const legs = new Map<JainaLeg, JainaLegPart>();
   const plans = new Map<string, JainaPlanRequiredPart>();
   const organic = new Map<string, OrganicFrame>();
+  let progress: JainaProgressPart | null = null;
   let anonymous = 0;
   for (const part of parts) {
     if (!isRecord(part) || typeof part.type !== 'string') continue;
@@ -71,16 +77,23 @@ export function jainaTurnFactsOf(parts: readonly unknown[]): JainaTurnFacts {
         organic.set(partId, { ...parsed.data, partId });
         break;
       }
+      case JAINA_TURN_DATA_PART.progress: {
+        const parsed = jainaProgressPartSchema.safeParse(part.data);
+        if (parsed.success) progress = parsed.data;
+        break;
+      }
       default:
         break;
     }
   }
-  if (!route && legs.size === 0 && plans.size === 0 && organic.size === 0) return EMPTY;
+  if (!route && legs.size === 0 && plans.size === 0 && organic.size === 0 && !progress)
+    return EMPTY;
   return {
     route,
     legs: [...legs.values()],
     plans: [...plans.values()],
     organic: [...organic.values()],
+    progress,
   };
 }
 

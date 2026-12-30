@@ -3,22 +3,28 @@
 // "Live escucha y va armando los Modules mientras el cliente pregunta, para mostrarlos en pantalla
 // compartida sin decir 'te lo mando después'."
 //
-// A call in progress is a STREAM. The browser sends the call's words in chunks (its own speech
-// recognition where it has one, or text pasted as the call goes); the Backend appends each chunk to
-// the call's transcript (public.live_calls, the V2 table, `status = pending` while the call runs),
-// runs the V2 extraction over the newly settled text, and places one module per question it finds on
-// the stream's own canvas — a catalog read that answers it, or the V2 `call-question` module — within
-// CALL_LIVE_PLACE_BUDGET_MS of the chunk. Nothing executes during the call: requests and decisions
-// are filed only when the stream is closed, by the V2 post-call review (requests → proposed Actions
-// in the inbox, decisions → events), and the call is then `extracted`.
+// A call in progress is a STREAM. The browser sends the call's words in chunks: each finished
+// phrase of its own speech recognition (the call's tab as the client, the microphone as the agency,
+// v1 "Live escucha la llamada" 2026-12-28), or text pasted as the call goes. The Backend appends
+// each chunk to the call's transcript (public.live_calls, the V2 table, `status = pending` while the
+// call runs) and reads the new phrase against the last ~90 s of the call, the board and the
+// catalog: at most one grey CARD per phrase (callcards.ts), within CALL_LIVE_PLACE_BUDGET_MS of the
+// phrase. Nothing changes on the board or on any platform until a person approves a card. At close
+// the V2 post-call review reads the whole call once; requests that got no card are handed back
+// (`requests`) for the person to turn into Ejecutar tasks, and the call is then `extracted`.
 //
 // Stream rows live in public.live_call_streams (20261205000500_live_call_streams.sql).
 
 import { z } from 'zod';
+import {
+  callCardSchema,
+  callRequestSchema,
+  callSpeakerSideSchema,
+} from './callcards';
 import { liveCallSchema } from './calls';
 
-/** A question is placed on the canvas this long after its chunk, at most. */
-export const CALL_LIVE_PLACE_BUDGET_MS = 10_000;
+/** A card is on the board this long after its phrase ended, at most (the owner's 6 s, 2026-12-20). */
+export const CALL_LIVE_PLACE_BUDGET_MS = 6_000;
 /** One chunk's text, at most (a few sentences of speech or a pasted stretch of the call). */
 export const CALL_LIVE_CHUNK_MAX = 20_000;
 /** The whole call's transcript, at most (the live_calls column's own bound). */
@@ -55,8 +61,9 @@ export const callLiveQuestionSchema = z.object({
   /** Its index in the call's extraction (`call-question` reads it by this index). */
   index: z.number().int().nonnegative(),
   text: z.string().min(1).max(500),
-  /** The transcript's own words, [spanStart, spanEnd) of the stored plain text. */
-  quote: z.string().min(1),
+  /** The transcript's own words, [spanStart, spanEnd) of the stored plain text. Empty once the
+   *  call's words were purged. */
+  quote: z.string(),
   spanStart: z.number().int().nonnegative(),
   spanEnd: z.number().int().positive(),
   speaker: z.string().optional(),
@@ -81,6 +88,8 @@ export const liveCallStreamSchema = z.object({
   canvasId: z.string().min(1),
   /** The V2 call row (public.live_calls) once the first words arrive. */
   callId: z.string().uuid().nullable(),
+  /** Who started the call and shares its tab ("Ana comparte"); null on rows that predate it. */
+  createdBy: z.string().uuid().nullable().default(null),
   /** Chunks taken so far; the next chunk is `chunks + 1`. */
   chunks: z.number().int().nonnegative(),
   transcriptChars: z.number().int().nonnegative(),
@@ -98,6 +107,9 @@ export const callLiveStartInputSchema = z.object({
   brandId: z.string().uuid(),
   title: z.string().trim().min(1).max(200),
   locale: z.enum(['es', 'en']).optional(),
+  /** The board the cards go to: the one open, or one kept from an earlier call (read again on
+   *  start). Absent = a new board "En vivo · <title>". */
+  canvasId: z.string().uuid().optional(),
 });
 export type CallLiveStartInput = z.infer<typeof callLiveStartInputSchema>;
 
@@ -108,6 +120,8 @@ export const callLiveChunkInputSchema = z.object({
   text: z.string().trim().min(1).max(CALL_LIVE_CHUNK_MAX),
   via: callLiveViaSchema,
   locale: z.enum(['es', 'en']).optional(),
+  /** Who said it: the call's tab is the client, the microphone the agency. */
+  side: callSpeakerSideSchema.optional(),
 });
 export type CallLiveChunkInput = z.infer<typeof callLiveChunkInputSchema>;
 
@@ -133,7 +147,13 @@ export const callLiveChunkResponseSchema = z.object({
   replayed: z.boolean(),
   /** True when the call reached CALL_LIVE_QUESTIONS_MAX: later questions wait for the review. */
   capped: z.boolean(),
-  timings: z.object({ totalMs: z.number().nonnegative() }),
+  /** The grey cards this chunk proposed (at most one per phrase); nothing applied yet. */
+  cards: z.array(callCardSchema).max(5).default([]),
+  timings: z.object({
+    totalMs: z.number().nonnegative(),
+    /** How long reading the phrase for a card took (the fast path or the model). */
+    detectMs: z.number().nonnegative().optional(),
+  }),
 });
 export type CallLiveChunkResponse = z.infer<typeof callLiveChunkResponseSchema>;
 
@@ -141,13 +161,18 @@ export const callLiveCloseResponseSchema = z.object({
   stream: liveCallStreamSchema,
   /** The reviewed call (V2 CallReview shows it); null when no words ever arrived. */
   call: liveCallSchema.nullable(),
-  /** What the review filed: proposed Actions (one per request) and decision events. */
+  /** What the close filed by itself: nothing in the inbox (requests become Ejecutar tasks only when
+   *  a person confirms them), and no event (decisions are note cards a person approved). */
   filed: z.object({
     actions: z.number().int().nonnegative(),
     events: z.number().int().nonnegative(),
   }),
   /** Who read the requests and decisions: the content model, or the transcript's own sentences. */
   by: z.enum(['model', 'rules']).nullable(),
+  /** Every card of the call, for the summary (callSummaryOf). */
+  cards: z.array(callCardSchema).max(200).default([]),
+  /** Requests that got no card: each becomes an Ejecutar task once a person confirms it. */
+  requests: z.array(callRequestSchema).max(30).default([]),
 });
 export type CallLiveCloseResponse = z.infer<typeof callLiveCloseResponseSchema>;
 
@@ -160,6 +185,7 @@ export const liveCallStreamRowSchema = z.object({
   status: z.string(),
   canvas_id: z.string(),
   call_id: z.string().nullable(),
+  created_by: z.string().nullable().optional(),
   chunks: z.number(),
   transcript_chars: z.number(),
   settled_chars: z.number(),
@@ -182,6 +208,7 @@ export function liveCallStreamFromRow(
     status: r.status,
     canvasId: r.canvas_id,
     callId: r.call_id,
+    createdBy: r.created_by ?? null,
     chunks: r.chunks,
     transcriptChars: r.transcript_chars,
     settledChars: r.settled_chars,

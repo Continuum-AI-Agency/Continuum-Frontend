@@ -3,10 +3,12 @@ import { buildPlatformCaption, type HashtagTiers } from '../media/instagram-capt
 import { plannerDraftFieldPatchSchema, retargetDraftPlatformRow } from './planner-draft-edit';
 import type { PublishOptions } from './publish-body';
 import {
+  aspectRatioLabel,
   boundAccountIdFromRow,
   captionLooksPromotional,
   checkPublishability,
   draftFormatCandidates,
+  instagramAspectIssue,
   type PublishPlan,
   type PublishPlanAccountCandidate,
   type PublishPlanAccountInput,
@@ -322,7 +324,134 @@ describe('resolvePublishPlan — post and text', () => {
     );
     expect(p.verb).toBe('post');
     expect(p.media).toEqual([]);
-    expect(blockerReasons(p)).toContain('media_missing');
+    expect(blockerReasons(p)).toContain('format_choice_needed');
+    expect(blockerReasons(p)).not.toContain('media_missing');
+  });
+
+  // The shape behind the video-as-image failures: an uploaded clip is both the attached video
+  // and the media suggestion, and the suggestion was read as the post's image.
+  const uploadedClip = (overrides: Partial<PublishPlanMediaSuggestion> = {}) =>
+    ms({
+      mediaStatus: 'user_supplied',
+      url: 'brand-1/uploads/clip.mp4',
+      assetUrl: 'https://cdn.example.com/signed/clip.mp4?token=t',
+      bucket: 'brand-media',
+      mimeType: 'video/mp4',
+      ...overrides,
+    });
+
+  it.each([
+    'instagram',
+    'facebook',
+    'tiktok',
+  ] as const)('never sends a %s POST its video as the image', (platform) => {
+    const p = plan(
+      draft({
+        formats: ['post'],
+        publishingAssets: [asset('clip.mp4', { kind: 'video', role: 'primary' })],
+        mediaSuggestion: uploadedClip({
+          reel: {
+            url: 'brand-1/uploads/clip.mp4',
+            bucket: 'brand-media',
+            signedUrl: null,
+            thumbnailUrl: null,
+            mimeType: 'video/mp4',
+          },
+        }),
+      }),
+      platform,
+    );
+    expect(p.verb).toBe('post');
+    expect(p.media).toEqual([]);
+    // Nothing converts it: the format stays POST and the person is offered the choice.
+    expect(p.format).toBe('POST');
+    expect(p.formatChoice).toEqual({
+      reason: 'video_only_post',
+      options: ['publish_as_reel', 'replace_media'],
+    });
+    const choice = checkPublishability(p).blockers.find((b) => b.reason === 'format_choice_needed');
+    expect(choice?.fix).toBe('format');
+    expect(choice?.message).toContain('Choose how to go on');
+    expect(choice?.message).toContain('it does not post until you decide');
+  });
+
+  it('reads a suggestion with no MIME type as a video by its file name', () => {
+    const p = plan(
+      draft({ formats: ['post'], mediaSuggestion: uploadedClip({ mimeType: null }) }),
+      'instagram',
+    );
+    expect(p.media).toEqual([]);
+    expect(blockerReasons(p)).toContain('format_choice_needed');
+  });
+
+  it('never posts the caption alone when the only media is a suggested video', () => {
+    for (const platform of ['facebook', 'linkedin', 'x'] as const) {
+      const p = plan(draft({ formats: ['post'], mediaSuggestion: uploadedClip() }), platform);
+      expect(p.verb).toBe('post');
+      expect(p.media).toEqual([]);
+      expect(p.formatChoice?.options).toEqual(['publish_as_reel', 'replace_media']);
+      expect(blockerReasons(p)).toContain('format_choice_needed');
+    }
+  });
+
+  it('names the platform video format in the choice (LinkedIn has no Reels)', () => {
+    const p = plan(draft({ formats: ['post'], mediaSuggestion: uploadedClip() }), 'linkedin');
+    const choice = checkPublishability(p).blockers.find((b) => b.reason === 'format_choice_needed');
+    expect(choice?.message).toContain('LinkedIn publishes it as a video post');
+  });
+
+  it('offers no choice when the post has an image beside the video', () => {
+    const p = plan(
+      draft({
+        formats: ['post'],
+        publishingAssets: [asset('photo.jpg'), asset('clip.mp4', { kind: 'video' })],
+      }),
+      'instagram',
+    );
+    expect(p.formatChoice).toBeNull();
+    expect(p.media).toHaveLength(1);
+    expect(blockerReasons(p)).not.toContain('format_choice_needed');
+  });
+
+  it('offers no choice once the person picked Reel', () => {
+    const p = plan(
+      draft({ formats: ['reel'], publishingAssets: [asset('clip.mp4', { kind: 'video' })] }),
+      'instagram',
+    );
+    expect(p.formatChoice).toBeNull();
+    expect(p.verb).toBe('reel');
+    expect(checkPublishability(p).publishable).toBe(true);
+  });
+
+  it('offers no choice while the media is still generating', () => {
+    const p = plan(
+      draft({ formats: ['post'], mediaSuggestion: uploadedClip({ mediaStatus: 'generating' }) }),
+      'instagram',
+    );
+    expect(p.formatChoice).toBeNull();
+    expect(p.mediaPending).toBe('generating');
+  });
+
+  it('parses a plan serialized before formatChoice existed', () => {
+    const p = plan(draft({ formats: ['post'], publishingAssets: [asset('photo.jpg')] }));
+    const { formatChoice: _dropped, ...older } = p;
+    expect(publishPlanSchema.parse(older).formatChoice).toBeNull();
+  });
+
+  it('still sends a suggested image with no MIME type', () => {
+    const p = plan(
+      draft({
+        formats: ['post'],
+        mediaSuggestion: ms({ url: 'https://gen.example.com/photo.jpg?v=2' }),
+      }),
+      'instagram',
+    );
+    expect(p.media).toHaveLength(1);
+    expect(p.media[0]).toMatchObject({
+      kind: 'image',
+      url: 'https://gen.example.com/photo.jpg?v=2',
+    });
+    expect(checkPublishability(p).publishable).toBe(true);
   });
 });
 
@@ -1582,5 +1711,103 @@ describe('resolvePlacement — content.type is a hint, not a placement field', (
     expect(withPlacement(reel, 'POST')).toEqual({
       content_json: { content: { format: 'POST', type: 'POST' } },
     });
+  });
+});
+
+describe('Instagram aspect ratio — refused before it is sent, never fitted', () => {
+  const sized = (name: string, width: number, height: number) =>
+    asset(name, { width, height, mimeType: 'image/jpeg' });
+
+  it('blocks a feed post whose image is 9:16, naming the range and what to do', () => {
+    const p = plan(
+      draft({ formats: ['post'], publishingAssets: [sized('tall.jpg', 1080, 1920)] }),
+      'instagram',
+    );
+    // The image is still the one the person chose: nothing crops or pads it.
+    expect(p.media[0]).toMatchObject({ width: 1080, height: 1920 });
+    expect(p.notices.map((n) => n.code)).not.toContain('aspect_out_of_range');
+    const blocker = checkPublishability(p).blockers.find(
+      (b) => b.reason === 'media_aspect_out_of_range',
+    );
+    expect(blocker?.fix).toBe('media');
+    expect(blocker?.message).toBe(
+      'Instagram does not take the proportion of this image (9:16): use one between 4:5 (portrait) and 1.91:1 (landscape). Change the image; it does not post until you do',
+    );
+  });
+
+  it('names the carousel slide that is out of range', () => {
+    const p = plan(
+      draft({
+        formats: ['carousel'],
+        publishingAssets: [
+          sized('a.jpg', 1080, 1350),
+          sized('b.jpg', 1080, 1920),
+          sized('c.jpg', 1080, 1080),
+        ],
+      }),
+      'instagram',
+    );
+    expect(instagramAspectIssue(p)).toEqual({
+      position: 2,
+      width: 1080,
+      height: 1920,
+      ratio: '9:16',
+      min: '4:5',
+      max: '1.91:1',
+    });
+    expect(checkPublishability(p).blockers.map((b) => b.message)).toContainEqual(
+      expect.stringContaining('the proportion of slide 2 (9:16)'),
+    );
+  });
+
+  it('blocks a generated image wider than 1.91:1', () => {
+    const p = plan(
+      draft({
+        formats: ['post'],
+        mediaSuggestion: ms({ url: 'brand-1/gen/wide.png', width: 2048, height: 768 }),
+      }),
+      'instagram',
+    );
+    expect(instagramAspectIssue(p)?.ratio).toBe('8:3');
+    expect(blockerReasons(p)).toContain('media_aspect_out_of_range');
+  });
+
+  it.each([
+    [1080, 1350],
+    [1080, 1080],
+    [1910, 1000],
+  ])('lets %ix%i through', (width, height) => {
+    const p = plan(
+      draft({ formats: ['post'], publishingAssets: [sized('ok.jpg', width, height)] }),
+      'instagram',
+    );
+    expect(blockerReasons(p)).not.toContain('media_aspect_out_of_range');
+  });
+
+  it('does not judge an image whose size is unknown (the backend measures it)', () => {
+    const p = plan(
+      draft({ formats: ['post'], publishingAssets: [asset('photo.jpg')] }),
+      'instagram',
+    );
+    expect(instagramAspectIssue(p)).toBeNull();
+    expect(checkPublishability(p).publishable).toBe(true);
+  });
+
+  it('leaves other platforms and Instagram stories alone', () => {
+    const tall = [sized('tall.jpg', 1080, 1920)];
+    expect(
+      blockerReasons(plan(draft({ formats: ['post'], publishingAssets: tall }), 'facebook')),
+    ).not.toContain('media_aspect_out_of_range');
+    expect(
+      blockerReasons(plan(draft({ formats: ['story'], publishingAssets: tall }), 'instagram')),
+    ).not.toContain('media_aspect_out_of_range');
+  });
+
+  it('labels a proportion people recognise, else the pixel size', () => {
+    expect(aspectRatioLabel(1080, 1920)).toBe('9:16');
+    expect(aspectRatioLabel(720, 1280)).toBe('9:16');
+    expect(aspectRatioLabel(1600, 900)).toBe('16:9');
+    expect(aspectRatioLabel(2048, 768)).toBe('8:3');
+    expect(aspectRatioLabel(701, 1499)).toBe('701×1499');
   });
 });

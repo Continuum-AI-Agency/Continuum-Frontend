@@ -10,6 +10,7 @@ import { liveInboxActionSchema } from './actions';
 import { liveBoardVisibilitySchema, liveCanvasSchema } from './canvas';
 import { contextMeterSchema, contextQuestionSchema, learnedFactSchema } from './facts';
 import { liveModuleSchema } from './module';
+import { liveAhoraPlanSchema, liveAhoraPrefsSchema } from './now/plan';
 import {
   paidWatchActionSchema,
   paidWatchAlertSchema,
@@ -22,10 +23,20 @@ import {
   watchPinSchema,
 } from './scout-paid';
 import { liveSessionSchema } from './sessions';
+import { liveTabHeadlineSchema } from './tabHeadline';
 
 export const LIVE_HTTP_PATHS = {
   /** GET ?brandId= → LiveNowResponse. Seeds the Home default modules when Now is empty. */
   now: '/api/live/now',
+  /**
+   * POST LiveAhoraPrefsRequest → LiveAhoraPrefsResponse: the reader's own arrangement of Ahora
+   * (pin, «Bajar al final», «Quitar de Ahora», restore) and the order they saw (`seen`).
+   */
+  nowPrefs: '/api/live/now/prefs',
+  /** GET ?brandId=: the brand's pause for non-payment, as this reader sees it (every tab). */
+  pause: '/api/live/pause',
+  /** POST: an admin or operator asks the owner to update the card (once a day per brand). */
+  pauseAsk: '/api/live/pause/ask',
   /** POST LiveOpEnvelope → LiveOpsResponse. */
   ops: '/api/live/ops',
   /** POST {brandId} → LiveModuleResponse. `:id` is the module id. */
@@ -129,11 +140,101 @@ export function liveHttpPath(name: LiveHttpPathName, id?: string): string {
 
 const brandIdSchema = z.string().uuid();
 
+/**
+ * Ahora paused for non-payment (S5, owner decision 2026-12-29): the brand's last payment failed and
+ * its paid period ended (billing.payment_lock). `payer` is who can fix it: `you` (the owner:
+ * «Actualizar tarjeta») or `owner` (anyone else on the team asks the owner). A client never gets it:
+ * the client view says no billing words.
+ */
+/**
+ * What the pause holds back, counted from stored rows (S5's summary; no platform is called). The
+ * planner's paused line says the same `postsWaiting`.
+ */
+export const liveNowPauseSummarySchema = z.object({
+  /** Posts scheduled this week (the brand's Monday to Sunday): none goes out until it is paid. */
+  postsWaiting: z.number().int().nonnegative(),
+  /** The week counted, as the brand's day ids. */
+  week: z.object({ from: z.string(), to: z.string() }),
+  /** Changes waiting for approval (posts going out aside); they apply once it is paid. */
+  approvalsWaiting: z.number().int().nonnegative(),
+  /**
+   * Campaigns with an ad still running on the platform as the last stored sync saw them, which
+   * nobody watches while paused; `asOf` is that sync, so an old read is never said as today's.
+   * Null when no recent sync holds one.
+   */
+  campaignsRunning: z
+    .object({
+      count: z.number().int().nonnegative(),
+      platforms: z.array(z.string().min(1)).max(6),
+      asOf: z.string(),
+    })
+    .nullable(),
+});
+export type LiveNowPauseSummary = z.infer<typeof liveNowPauseSummarySchema>;
+
+export const liveNowPauseSchema = z.object({
+  since: z.string().nullable(),
+  paidThrough: z.string().nullable(),
+  payer: z.enum(['you', 'owner']),
+  /** An admin or operator may ask the owner («Avisarle»); a viewer only reads who can pay. */
+  canAsk: z.boolean().optional(),
+  /** Someone on the team already asked the owner today (the brand's day): asked once a day. */
+  askedToday: z.boolean().optional(),
+  /** The brand's timezone, so every tab says the day as the brand lives it. */
+  timeZone: z.string().optional(),
+  /** What the pause holds back; absent when the counts could not be read in time. */
+  summary: liveNowPauseSummarySchema.optional(),
+});
+export type LiveNowPause = z.infer<typeof liveNowPauseSchema>;
+
+export const livePauseResponseSchema = z.object({ pause: liveNowPauseSchema.nullable() });
+export type LivePauseResponse = z.infer<typeof livePauseResponseSchema>;
+
+export const livePauseAskRequestSchema = z.object({ brandId: z.string().uuid() });
+export type LivePauseAskRequest = z.infer<typeof livePauseAskRequestSchema>;
+
+/** `asked`: the owner was told now; `already`: someone asked today, nothing sent again. */
+export const livePauseAskResponseSchema = z.object({ outcome: z.enum(['asked', 'already']) });
+export type LivePauseAskResponse = z.infer<typeof livePauseAskResponseSchema>;
+
 export const liveNowResponseSchema = z.object({
   canvas: liveCanvasSchema,
   modules: z.array(liveModuleSchema),
+  /** A base tab's opening (its conclusion, proof and one decision); only on a base tab. */
+  headline: liveTabHeadlineSchema.optional(),
+  /** Ahora's order for this reader (now/plan.ts); only on Now. */
+  ahora: liveAhoraPlanSchema.optional(),
+  /** Ahora paused for non-payment, for a team member (never a client); only on Now. */
+  pause: liveNowPauseSchema.optional(),
 });
 export type LiveNowResponse = z.infer<typeof liveNowResponseSchema>;
+
+const ahoraSlotKeySchema = z.string().min(1).max(80);
+
+/** One change to the reader's arrangement of Ahora. */
+export const liveAhoraPrefsOpSchema = z.discriminatedUnion('op', [
+  /** Right under the summary, after the slots pinned before it (at most 3). */
+  z.object({ op: z.literal('pin'), slot: ahoraSlotKeySchema }),
+  z.object({ op: z.literal('unpin'), slot: ahoraSlotKeySchema }),
+  /** «Bajar al final»: last for 7 days, unless it turns urgent. */
+  z.object({ op: z.literal('demote'), slot: ahoraSlotKeySchema }),
+  z.object({ op: z.literal('undemote'), slot: ahoraSlotKeySchema }),
+  /** «Quitar de Ahora»: off for this reader until restored. */
+  z.object({ op: z.literal('hide'), slot: ahoraSlotKeySchema }),
+  z.object({ op: z.literal('restore'), slot: ahoraSlotKeySchema }),
+  /** The order the reader is looking at (rank.ts rule 8 holds the next opening to it). */
+  z.object({ op: z.literal('seen'), order: z.array(ahoraSlotKeySchema).max(60) }),
+]);
+export type LiveAhoraPrefsOp = z.infer<typeof liveAhoraPrefsOpSchema>;
+
+export const liveAhoraPrefsRequestSchema = z.object({
+  brandId: brandIdSchema,
+  change: liveAhoraPrefsOpSchema,
+});
+export type LiveAhoraPrefsRequest = z.infer<typeof liveAhoraPrefsRequestSchema>;
+
+export const liveAhoraPrefsResponseSchema = z.object({ prefs: liveAhoraPrefsSchema });
+export type LiveAhoraPrefsResponse = z.infer<typeof liveAhoraPrefsResponseSchema>;
 
 export const liveOpsResponseSchema = z.object({ modules: z.array(liveModuleSchema) });
 export type LiveOpsResponse = z.infer<typeof liveOpsResponseSchema>;

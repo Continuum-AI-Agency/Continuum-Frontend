@@ -10,6 +10,8 @@
 import {
   LIVE_DEFAULT_BOARD_VISIBILITY,
   LIVE_OP_VERSION,
+  type LiveAhoraPrefsOp,
+  type LiveAhoraPrefsResponse,
   type LiveBoardVisibility,
   type LiveCanvas,
   type LiveCanvasesResponse,
@@ -24,9 +26,12 @@ import {
   type LiveOpEnvelope,
   type LiveOpsResponse,
   type LiveOrigin,
+  type LivePauseAskResponse,
+  type LivePauseResponse,
   type LiveSession,
   type LiveSessionRef,
   type LiveSessionsResponse,
+  liveAhoraPrefsResponseSchema,
   liveCanvasesResponseSchema,
   liveCanvasResponseSchema,
   liveContextAnswerResponseSchema,
@@ -34,12 +39,15 @@ import {
   liveModuleResponseSchema,
   liveNowResponseSchema,
   liveOpsResponseSchema,
+  livePauseAskResponseSchema,
+  livePauseResponseSchema,
   liveSessionsResponseSchema,
 } from '@continuum/contracts';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useOptionalLiveContext } from '@/components/live/shell/LiveContext';
+import { useLiveCanvasLocale } from '@/components/live/shell/LiveLocaleProvider';
 import { ApiError } from '@/lib/api/errors';
 import { request } from '@/lib/api/http';
-import { useOptionalLiveContext } from '@/components/live/shell/LiveContext';
 import {
   isCanvasQueryKey,
   liveQueryKeys,
@@ -51,7 +59,6 @@ import {
   placeModuleLocally,
   removeModule,
 } from './cache';
-import { useLiveCanvasLocale } from '@/components/live/shell/LiveLocaleProvider';
 import { liveCatalogArchetype, liveCatalogSize, liveCatalogTitleIfLoaded } from './catalogIndex';
 import { markUnconfirmedModule } from './persist';
 import { answerFromServerRead, takeLiveServerRead } from './serverRead';
@@ -131,6 +138,28 @@ export const liveApi = {
       method: 'POST',
       body: { brandId, questionKey, answer, locale },
       schema: liveContextAnswerResponseSchema,
+    }),
+  /** The reader's own arrangement of Ahora: pin, move to the end, take off, or the order seen. */
+  /** The brand's pause for non-payment as this reader sees it (every tab; none for a client). */
+  pause: (brandId: string) =>
+    request<LivePauseResponse>({
+      path: withBrand(liveHttpPath('pause'), brandId),
+      schema: livePauseResponseSchema,
+    }),
+  /** «Avisarle a la dueña»: an admin or operator asks the owner to pay (once a day per brand). */
+  askOwnerToPay: (brandId: string) =>
+    request<LivePauseAskResponse>({
+      path: liveHttpPath('pauseAsk'),
+      method: 'POST',
+      body: { brandId },
+      schema: livePauseAskResponseSchema,
+    }),
+  arrangeNow: (brandId: string, change: LiveAhoraPrefsOp) =>
+    request<LiveAhoraPrefsResponse>({
+      path: liveHttpPath('nowPrefs'),
+      method: 'POST',
+      body: { brandId, change },
+      schema: liveAhoraPrefsResponseSchema,
     }),
   renameCanvas: (brandId: string, canvasId: string, name: string) =>
     request<LiveCanvasResponse>({

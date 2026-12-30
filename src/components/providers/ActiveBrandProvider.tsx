@@ -252,6 +252,11 @@ export function ActiveBrandProvider({
   return <ActiveBrandContext.Provider value={value}>{children}</ActiveBrandContext.Provider>;
 }
 
+/** The active brand context, or null outside its provider (a dev harness, a test). */
+export function useOptionalActiveBrandContext(): ActiveBrandContextValue | null {
+  return useContext(ActiveBrandContext);
+}
+
 export function useActiveBrandContext(): ActiveBrandContextValue {
   const ctx = useContext(ActiveBrandContext);
   if (!ctx) {

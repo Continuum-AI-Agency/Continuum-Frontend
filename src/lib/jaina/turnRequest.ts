@@ -8,6 +8,7 @@
 // which leg it is.
 
 import {
+  type JainaCanvasRoom,
   type JainaLeg,
   type JainaTurnDataScope,
   type JainaTurnLocale,
@@ -43,6 +44,8 @@ export type JainaTurnInput = {
   adAccountId?: string | null;
   projectId?: string | null;
   weekStart?: string;
+  /** The Canvas room creative is proposed in (Live's selected project tab). */
+  canvasRoom?: JainaCanvasRoom;
   references?: AgentMentionReference[];
   /** The leg(s) of the previous turn: a bare follow-up stays where it was. */
   lastLeg?: JainaLeg;
@@ -97,6 +100,7 @@ export function buildJainaTurnRequest(input: JainaTurnInput): JainaTurnRequest {
       ...(input.adAccountId ? { adAccountId: input.adAccountId } : {}),
       ...(input.projectId ? { projectId: input.projectId } : {}),
       ...(input.weekStart ? { weekStart: input.weekStart } : {}),
+      ...(input.canvasRoom ? { canvasRoom: input.canvasRoom } : {}),
       ...(references.length > 0 ? { references } : {}),
     },
     ...(input.lastLeg ? { lastLeg: input.lastLeg } : {}),

@@ -16,6 +16,8 @@ export const liveQueryKeys = {
   canvas: (brandId: string, canvasId: string) => ['live', brandId, 'canvas', canvasId] as const,
   canvases: (brandId: string) => ['live', brandId, 'canvases'] as const,
   sessions: (brandId: string) => ['live', brandId, 'sessions'] as const,
+  /** The brand's pause for non-payment, as this reader sees it (every tab, Jaina's chat). */
+  pause: (brandId: string) => ['live', brandId, 'pause'] as const,
 };
 
 /** Query keys whose data is a LiveNowResponse (the Now canvas, or one opened canvas). */
@@ -40,6 +42,7 @@ export function mergeModule(response: LiveNowResponse, module: LiveModule): Live
     ? response.canvas.moduleIds
     : [...response.canvas.moduleIds, module.id];
   return {
+    ...response,
     canvas: { ...response.canvas, moduleIds },
     modules: [...response.modules, module],
   };
@@ -55,6 +58,7 @@ export function mergeModules(
 export function removeModule(response: LiveNowResponse, moduleId: string): LiveNowResponse {
   if (!response.modules.some((module) => module.id === moduleId)) return response;
   return {
+    ...response,
     canvas: {
       ...response.canvas,
       moduleIds: response.canvas.moduleIds.filter((id) => id !== moduleId),
@@ -140,6 +144,7 @@ export function placeModuleLocally(response: LiveNowResponse, module: LiveModule
       ? [...order, module.id]
       : [...order.slice(0, head + 1), module.id, ...order.slice(head + 1)];
   return {
+    ...response,
     canvas: { ...response.canvas, moduleIds },
     modules: [...response.modules, module],
   };

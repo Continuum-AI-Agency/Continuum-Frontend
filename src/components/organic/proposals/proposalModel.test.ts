@@ -574,6 +574,8 @@ describe('stepFailure', () => {
       recovery: 'check_planner',
       retrySafe: true,
     });
+    const notFiled = { status: 'running', error: CREATIVE_STEP_FAILURE_TEXT.campaign_not_filed } as const;
+    expect(stepFailure(proposalFixture(notFiled))?.kind).toBe('campaign_not_filed');
     expect(stepFailure(proposalFixture({ status: 'running' }))).toBeNull();
     expect(stepFailure(proposalFixture({ status: 'proposed', error: 'x' }))).toBeNull();
   });

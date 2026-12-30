@@ -1,6 +1,7 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { mintSessionWithPassword, type PlaywrightStorageState } from './support/auth';
+import { installedChrome } from './support/installedChrome';
 
 // End-to-end bench for the server-authoritative Library creative workflow.
 // It drives the real browser UI, Next routes, local Supabase Edge Function,
@@ -11,7 +12,7 @@ import { mintSessionWithPassword, type PlaywrightStorageState } from './support/
 // Run: bun run library:creative-operations:e2e:bench
 // Prerequisite: bun run supabase:start && bun run supabase:hydrate && bun run supabase:env:local
 
-test.use({ channel: 'chrome' });
+test.use(installedChrome());
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
 
 const BRAND_ID = '00000000-0000-4000-8000-0000000000b2';
