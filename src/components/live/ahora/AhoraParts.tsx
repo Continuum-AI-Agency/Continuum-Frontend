@@ -18,9 +18,10 @@ import {
   ArrowDownToLine,
   ArrowUp,
   Check,
-  CirclePause,
+  ChevronRight,
   Ellipsis,
   EyeOff,
+  Pause,
   Pin,
   PinOff,
   Undo2,
@@ -28,6 +29,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useToastContext } from '@/components/ui/ToastProvider';
+import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
 import { useLiveErrorText } from '../errorCopy';
 import { LIVE_TYPE } from '../layout/typeScale';
@@ -188,6 +190,9 @@ export function AhoraSlotTools({
   );
 }
 
+// The planner stays readable while paid features are paused: what is scheduled waits there.
+const PAUSED_PLANNER_HREF = '/organic?tab=planner';
+
 export function AhoraLines({
   ahora,
   quiet,
@@ -206,12 +211,17 @@ export function AhoraLines({
 }) {
   const t = useTranslations('dashboard');
   const day = pause ? pauseDayOf(pause, locale) : null;
-  const noteOf = (line: AhoraLine) =>
-    line.id !== AHORA_WATCH_LINE
-      ? t('live_ahora_paused_note')
-      : day
+  // Each paused line says what waits for it (approved S5); the rest keep their last read.
+  const noteOf = (line: AhoraLine) => {
+    if (line.id === AHORA_WATCH_LINE)
+      return day
         ? t('live_ahora_paused_watch_note', { date: day })
         : t('live_ahora_paused_watch_note_undated');
+    if (line.id === 'best') return t('live_ahora_paused_note_best');
+    if (line.id === 'organicWeek') return t('live_ahora_paused_note_organic');
+    if (line.id === 'planner') return t('live_ahora_paused_note_planner');
+    return t('live_ahora_paused_note');
+  };
   const arrange = useArrange(ahora);
   if (quiet.length === 0 && hidden.length === 0 && paused.length === 0) return null;
   return (
@@ -228,16 +238,28 @@ export function AhoraLines({
           <ul className="flex min-w-0 flex-col gap-2">
             {paused.map((line) => (
               <li
-                className="flex min-w-0 items-center gap-2.5 rounded-xl border border-warning/40 border-dashed px-3.5 py-2.5"
+                className="flex min-w-0 items-center gap-2.5 rounded-xl border border-warning/40 border-dashed bg-warning/5 px-3.5 py-2.5"
                 data-ahora-paused={line.id}
                 id={ahoraLineId(line.id)}
                 key={line.id}
               >
-                <CirclePause className="size-4 shrink-0 text-warning" />
+                <Pause className="size-4 shrink-0 text-warning" />
                 <p className={cn(LIVE_TYPE.text, 'min-w-0 flex-1 truncate')}>
                   <span className="font-medium">{line.title}</span>
                   <span className="text-muted-foreground"> · {noteOf(line)}</span>
                 </p>
+                {line.id === 'planner' ? (
+                  <Link
+                    className={cn(
+                      LIVE_TYPE.text,
+                      'inline-flex shrink-0 items-center gap-1 font-medium text-warning hover:underline',
+                    )}
+                    href={PAUSED_PLANNER_HREF}
+                  >
+                    {t('live_ahora_paused_planner_open')}
+                    <ChevronRight aria-hidden className="size-3.5" />
+                  </Link>
+                ) : null}
               </li>
             ))}
           </ul>

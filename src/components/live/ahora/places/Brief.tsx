@@ -73,7 +73,7 @@ export function AhoraBrief({ data, brandId }: { data: NarrativeData; brandId?: s
     >
       <div className="flex min-w-0 items-start gap-4">
         <p
-          className="min-w-0 flex-1 text-balance font-[650] text-[27px] text-[var(--live-ink)] leading-[35px] tracking-[-0.012em] max-sm:text-[22px] max-sm:leading-[30px]"
+          className="min-w-0 flex-1 font-[650] text-[27px] text-[var(--live-ink)] leading-[35px] tracking-[-0.012em] max-sm:text-[22px] max-sm:leading-[30px]"
           data-testid="live-brief-title"
         >
           <TitleLine text={title} />

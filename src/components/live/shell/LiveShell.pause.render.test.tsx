@@ -123,7 +123,9 @@ describe('the Live frame, paused for non-payment (S5)', () => {
     expect(screen.getByTestId('live-canvas').contains(shown)).toBe(true);
     expect(shown.textContent).toContain('Tus funciones pagadas están en pausa desde el 26 dic');
     expect(within(shown).getByTestId('live-pause-pay').textContent).toBe('Actualizar tarjeta');
+    expect(within(shown).getByTestId('live-pause-invoice').textContent).toBe('Ver la factura');
     const chat = screen.getByTestId('live-chat-paused');
+    expect(within(chat).queryByTestId('live-pause-invoice')).toBeNull();
     expect(chat.textContent).toContain('Jaina está en pausa hasta que se pague');
     expect(within(chat).getByTestId('live-pause-pay')).toBeTruthy();
     expect((screen.getByTestId('live-chat-input') as HTMLTextAreaElement).disabled).toBe(true);
@@ -134,6 +136,7 @@ describe('the Live frame, paused for non-payment (S5)', () => {
     renderShell('execute');
     const shown = await banner();
     expect(within(shown).queryByTestId('live-pause-pay')).toBeNull();
+    expect(within(shown).queryByTestId('live-pause-invoice')).toBeNull();
     expect(within(shown).getByTestId('live-ahora-pause-ask').textContent).toBe(
       'La dueña o el dueño de la cuenta puede actualizar la tarjeta.',
     );

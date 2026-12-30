@@ -8,7 +8,7 @@
 import type { LiveNowPause } from '@continuum/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { BellRing, Check, CirclePause, CreditCard } from '@/components/icons';
+import { BellRing, Check, CirclePause, CreditCard, Pause, Receipt } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { openBillingPortal } from '@/lib/billing/billingApi';
@@ -49,13 +49,13 @@ function usePayNow(brandId: string) {
   });
 }
 
-/** «Actualizar tarjeta», for the owner. */
+/** «Actualizar tarjeta», for the owner: amber, the pause's own colour (approved S5). */
 export function PausePayButton({ brandId, className }: { brandId: string; className?: string }) {
   const t = useTranslations('dashboard');
   const pay = usePayNow(brandId);
   return (
     <Button
-      className={cn('shrink-0', className)}
+      className={cn('shrink-0 bg-warning text-[white] hover:bg-warning/90', className)}
       data-testid="live-pause-pay"
       disabled={pay.isPending}
       onClick={() => pay.mutate()}
@@ -63,6 +63,25 @@ export function PausePayButton({ brandId, className }: { brandId: string; classN
     >
       <CreditCard />
       {t('live_ahora_pause_pay')}
+    </Button>
+  );
+}
+
+/** «Ver la factura», for the owner: the billing portal lists the unpaid invoice. */
+function PauseInvoiceButton({ brandId }: { brandId: string }) {
+  const t = useTranslations('dashboard');
+  const open = usePayNow(brandId);
+  return (
+    <Button
+      className="shrink-0 text-muted-foreground"
+      data-testid="live-pause-invoice"
+      disabled={open.isPending}
+      onClick={() => open.mutate()}
+      size="sm"
+      variant="ghost"
+    >
+      <Receipt />
+      {t('live_ahora_pause_invoice')}
     </Button>
   );
 }
@@ -145,14 +164,19 @@ export function LivePauseBanner({
       data-testid="live-ahora-pause"
       role="status"
     >
-      <CirclePause className="size-6 shrink-0 text-warning" />
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning text-[white]">
+        <Pause className="size-4.5" />
+      </span>
       <div className="min-w-0 flex-1">
         <p className={cn(LIVE_TYPE.module, 'font-semibold')}>{title}</p>
         <p className={cn(LIVE_TYPE.text, 'text-muted-foreground')}>
           {day ? t('live_ahora_pause_body', { date: day }) : t('live_ahora_pause_body_undated')}
         </p>
       </div>
-      <PauseNextStep brandId={brandId} pause={pause} />
+      <span className="flex shrink-0 flex-wrap items-center gap-1">
+        {pause.payer === 'you' ? <PauseInvoiceButton brandId={brandId} /> : null}
+        <PauseNextStep brandId={brandId} pause={pause} />
+      </span>
     </section>
   );
 }

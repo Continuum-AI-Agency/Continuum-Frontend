@@ -1,5 +1,6 @@
-// Ahora's places for «Anoche», «Ritmo del mes», «Anuncios que se cansan», «Tu estudio» and «Lo que
-// mejor funcionó», drawn from the gallery's invented morning and afternoon (../../__gallery__/ahora.ts,
+// Ahora's places for «Anoche», «Ritmo del mes», «Anuncios que se cansan», «Tu estudio», «Lo que
+// mejor funcionó», «Esta semana en el planner», «Semana orgánica» and «Lo nuevo de tu
+// competencia», drawn from the gallery's invented morning and afternoon (../../__gallery__/ahora.ts,
 // in the Backend's shapes) through the slot router the canvas uses: what each one says, what its
 // buttons run, «En pausa» on the paid ones while the brand waits to pay, and the slot drawing as
 // before (no place) when its module has nothing to say.
@@ -7,6 +8,7 @@
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import type { LiveAction, LiveModule } from '@continuum/contracts';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { ahoraSceneModules } from '../../__gallery__/ahora';
 import { ArchetypeActionsProvider } from '../../archetypes/actions';
@@ -44,6 +46,9 @@ function place(
       fading: 'Anuncios que se cansan',
       studio: 'Tu estudio',
       best: 'Lo que mejor funcionó',
+      planner: 'Esta semana en el planner',
+      organicWeek: 'Semana orgánica',
+      competition: 'Lo nuevo de tu competencia',
     }[slot],
     placements: members.map((module, index) => ({
       id: module.id,
@@ -64,7 +69,9 @@ function place(
     <ArchetypeActionsProvider
       value={{ onAction: (module, action) => ran.push({ module, action }) }}
     >
-      <LivePauseProvider value={paused ? PAUSE : null}>{children}</LivePauseProvider>
+      <NextIntlClientProvider locale="es" messages={{}} timeZone="America/Mexico_City">
+        <LivePauseProvider value={paused ? PAUSE : null}>{children}</LivePauseProvider>
+      </NextIntlClientProvider>
     </ArchetypeActionsProvider>
   );
   if (node) render(wrap(node));
@@ -191,5 +198,84 @@ describe('«Lo que mejor funcionó» on Ahora', () => {
         .getAllByText(/^\d/)
         .map((badge) => badge.textContent),
     ).toEqual(['12,400', '8,900', '6,100']);
+  });
+});
+
+describe('«Esta semana en el planner» on Ahora', () => {
+  it('draws the week by day, today ringed, each post opening the planner on it', () => {
+    place('planner', ['planner-week-glance']);
+    const card = screen.getByTestId('live-ahora-planner');
+    expect(card.textContent).toContain('Esta semana en el planner· lun 28 dic – dom 3 ene');
+    const days = screen.getAllByTestId('live-ahora-planner-day');
+    expect(days.map((day) => day.querySelector('b')?.textContent)).toEqual([
+      'lun 28',
+      'mar 29',
+      'mié 30',
+      'jue 31',
+      'vie 1',
+      'sáb 2',
+      'dom 3',
+    ]);
+    expect(days.map((day) => day.getAttribute('aria-current'))).toEqual([
+      null,
+      null,
+      'date',
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(within(days[2] as HTMLElement).getByText('hoy')).toBeTruthy();
+    expect(within(days[5] as HTMLElement).getByText('Sin nada programado')).toBeTruthy();
+    const first = screen.getAllByTestId('live-ahora-planner-post')[0];
+    expect(first?.textContent).toBe('Clases en grupopublicada');
+    expect(first?.getAttribute('href')).toContain('draftId=gallery-w-1');
+    expect(screen.getByRole('link', { name: 'Abrir el planner' }).getAttribute('href')).toContain(
+      'weekStartId=2026-12-28',
+    );
+    expect(screen.getByTestId('live-ahora-planner-caption').textContent).toBe(
+      'Sábado y domingo no tienen nada programado. El jueves salen 2 borradores que esperan tu aprobación.',
+    );
+  });
+
+  it('a post that did not go out reads heavier, its state in red', () => {
+    place('planner', ['planner-week-glance']);
+    const failed = screen
+      .getAllByTestId('live-ahora-planner-post')
+      .find((post) => post.textContent === 'Reto 15 minno salió');
+    expect(failed?.className).toContain('font-semibold');
+    expect(failed?.querySelector('small')?.className).toContain('--live-bad-ink');
+  });
+});
+
+describe('«Semana orgánica» on Ahora', () => {
+  it('draws four figures in a row, the shared comparison said once', () => {
+    place('organicWeek', ['home-organic-week']);
+    expect(
+      screen.getAllByTestId('live-ahora-organic-figure').map((figure) => figure.textContent),
+    ).toEqual([
+      'Alcance48,200+9%vs semana anterior',
+      'Interacciones3,140+4%',
+      'Publicadas9de 15 planeadas',
+      'Seguidores nuevos212−3%',
+    ]);
+  });
+});
+
+describe('«Lo nuevo de tu competencia» on Ahora', () => {
+  it('says what a competitor launched today, and «Ver la pared» asks the chat', () => {
+    const { ran } = place('competition', ['competitor-new-ads-alert'], { scene: 'afternoon' });
+    const card = screen.getByTestId('live-ahora-competition');
+    expect(card.textContent).toContain('Lo nuevo de tu competencia· hoy');
+    expect(card.textContent).toContain('Un competidor lanzó 2 anuncios');
+    expect(card.textContent).toContain('Los dos ofrecen la primera clase gratis, como la tuya.');
+    fireEvent.click(within(card).getByRole('button', { name: 'Ver la pared' }));
+    expect(ran.map(({ action }) => [action.kind, action.value])).toEqual([
+      ['ask', 'Muéstrame la pared de la competencia, ordenada por días activos.'],
+    ]);
+  });
+
+  it('with nothing launched has no place: the slot folds as before', () => {
+    expect(place('competition', ['competitor-new-ads-alert']).node).toBeNull();
   });
 });

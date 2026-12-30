@@ -187,20 +187,38 @@ describe('Ahora on Now', () => {
       'live-now-personal-layer',
     ]);
     expect(screen.queryByTestId('live-ahora-pill')).toBeNull();
+    // A slot Ahora draws in its own place (approved S1) has no module frame of its own.
+    for (const [slot, place, type] of [
+      ['fading', 'live-ahora-fading', 'fading-creative-alert'],
+      ['planner', 'live-ahora-planner', 'planner-week-glance'],
+      ['organicWeek', 'live-ahora-organic-week', 'home-organic-week'],
+    ]) {
+      expect(
+        document.querySelector(`[data-section="ahora:${slot}"] [data-testid="${place}"]`),
+      ).not.toBeNull();
+      expect(document.querySelector(`[data-module-type="${type}"]`)).toBeNull();
+    }
+    const failed = document.querySelector('[data-module-type="publish-failed-alert"]');
+    expect(
+      failed?.querySelector('[data-testid="live-module-title"]')?.className ?? '',
+    ).not.toContain('sr-only');
+  });
+
+  it('a slot whose place cannot read its module draws the module as before, named once', async () => {
+    const served = servedNow();
+    const modules = served.modules.map((module) =>
+      module.type === 'home-organic-week'
+        ? ({ ...module, envelope: { ...module.envelope, data: { figures: [] } } } as LiveModule)
+        : module,
+    );
+    drawNow({ ...served, modules });
+    await opened();
+    expect(screen.queryByTestId('live-ahora-organic-week')).toBeNull();
     // A module named like its slot leaves the visible name to the slot: said once.
     const week = document.querySelector('[data-module-type="home-organic-week"]');
     const named = week?.querySelector('[data-testid="live-module-title"]');
     expect(named?.textContent).toBe('Organic week');
     expect(named?.className).toContain('sr-only');
-    // A slot Ahora draws in its own place (approved S1) has no module frame of its own.
-    expect(
-      document.querySelector('[data-section="ahora:fading"] [data-testid="live-ahora-fading"]'),
-    ).not.toBeNull();
-    expect(document.querySelector('[data-module-type="fading-creative-alert"]')).toBeNull();
-    const failed = document.querySelector('[data-module-type="publish-failed-alert"]');
-    expect(
-      failed?.querySelector('[data-testid="live-module-title"]')?.className ?? '',
-    ).not.toContain('sr-only');
   });
 
   it('offers pin, move to the end and remove; «Waiting on you» cannot be removed', async () => {
@@ -316,6 +334,22 @@ describe('Ahora on Now', () => {
     const page = document.body.cloneNode(true) as HTMLElement;
     page.querySelector('[data-testid="live-now-personal-layer"]')?.remove();
     expect(page.textContent ?? '').not.toMatch(/\$\s?\d|\d\s?%|MXN/);
+  });
+
+  it('paused: each line says what waits, and the planner can still be read', async () => {
+    drawNow(servedNow({ pause: 'you' }));
+    await opened();
+    const lineOf = (id: string) =>
+      document.querySelector(`[data-ahora-paused="${id}"]`)?.textContent ?? null;
+    expect(lineOf('best')).toBe('What worked best · your ads and posts are read again once paid');
+    expect(lineOf('organicWeek')).toBe('Organic week · read again once paid');
+    expect(lineOf('planner')).toBe(
+      'This week in the planner · what is scheduled waits until it is paid' +
+        'See the planner (read only)',
+    );
+    const planner = document.querySelector('[data-ahora-paused="planner"] a');
+    expect(planner?.getAttribute('href')).toContain('/organic?tab=planner');
+    expect(lineOf('pacing')).toBe('Month pacing · your last read is kept and comes back once paid');
   });
 
   it('paused, for anyone on the team who is not the owner: told who can pay, no pay button', async () => {

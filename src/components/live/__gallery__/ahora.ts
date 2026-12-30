@@ -20,6 +20,8 @@ import {
   type LiveInboxAction,
   type LiveModule,
   type LiveNowPause,
+  type LiveTone,
+  plannerDraftHref,
 } from '@continuum/contracts';
 import { liveCatalogArchetype, liveCatalogSize } from '@/lib/live/catalogIndex';
 import type { GalleryLocale } from './fixtures';
@@ -829,76 +831,72 @@ function topPieces(
 
 function plannerWeek(scene: AhoraScene, locale: GalleryLocale): LiveModule {
   const s = (en: string, es: string) => (locale === 'es' ? es : en);
-  const draft = s('Draft', 'Borrador');
-  const done = s('Published', 'Publicada');
-  const failed = s('Did not go out', 'No salió');
-  const set = s('Scheduled', 'Programada');
+  // The Backend's words and tones per state (catalog/organic/weekGlance.ts) and its link to the
+  // planner open on each post.
+  const done = { status: s('Published', 'Publicada'), tone: 'good' } as const;
+  const failed = { status: s('Did not go out', 'No salió'), tone: 'bad' } as const;
+  const unsure = { status: s('Unconfirmed', 'Sin confirmar'), tone: 'warning' } as const;
+  const set = { status: s('Scheduled', 'Programada'), tone: 'info' } as const;
+  const draft = { status: s('Draft', 'Borrador'), tone: 'neutral' } as const;
   const afternoon = scene === 'afternoon';
+  const post = (
+    id: string,
+    date: string,
+    time: string,
+    title: string,
+    channel: string,
+    stand: { status: string; tone: LiveTone },
+  ) => ({
+    id,
+    date,
+    time,
+    title,
+    channel,
+    ...stand,
+    action: {
+      label: s('Open in the planner', 'Abrir en el planner'),
+      kind: 'href' as const,
+      value: plannerDraftHref(`gallery-${id}`, { weekStartId: '2026-12-28' }),
+    },
+  });
   const events = [
-    {
-      id: 'w-1',
-      date: '2026-12-28',
-      time: '10:00',
-      title: s('Group classes', 'Clases en grupo'),
-      status: done,
-      tone: 'good',
-    },
-    {
-      id: 'w-2',
-      date: '2026-12-28',
-      time: '19:00',
-      title: s('3 on LinkedIn', '3 de LinkedIn'),
-      status: failed,
-      tone: 'bad',
-    },
-    {
-      id: 'w-3',
-      date: '2026-12-29',
-      time: '19:00',
-      title: s('15-min challenge', 'Reto 15 min'),
-      status: afternoon ? done : failed,
-      tone: afternoon ? 'good' : 'bad',
-    },
-    {
-      id: 'w-4',
-      date: '2026-12-30',
-      time: '12:00',
-      title: s('Train 15 min', 'Entrena 15 min'),
-      status: afternoon ? done : set,
-      tone: afternoon ? 'good' : 'neutral',
-    },
-    {
-      id: 'w-5',
-      date: '2026-12-30',
-      time: '18:00',
-      title: s('Your first class', 'Tu primera clase'),
-      status: set,
-      tone: 'neutral',
-    },
-    {
-      id: 'w-6',
-      date: '2026-12-31',
-      time: '12:00',
-      title: s('Train 15 min reel', 'Reel «Entrena 15 min»'),
-      status: draft,
-      tone: 'warning',
-    },
-    {
-      id: 'w-7',
-      date: '2026-12-31',
-      time: '18:00',
-      title: s('«New year» carousel', 'Carrusel «Reto de enero»'),
-      status: draft,
-      tone: 'warning',
-    },
-    {
-      id: 'w-8',
-      date: '2027-01-01',
-      time: '10:00',
-      title: s('New year', 'Año nuevo'),
-      status: set,
-      tone: 'neutral',
-    },
+    post('w-1', '2026-12-28', '10:00', s('Group classes', 'Clases en grupo'), 'instagram', done),
+    post('w-2', '2026-12-28', '19:00', s('3 on LinkedIn', '3 de LinkedIn'), 'linkedin', failed),
+    post(
+      'w-3',
+      '2026-12-29',
+      '19:00',
+      s('15-min challenge', 'Reto 15 min'),
+      'tiktok',
+      afternoon ? done : failed,
+    ),
+    post('w-9', '2026-12-29', '20:00', s('January promo', 'Promo enero'), 'facebook', unsure),
+    post(
+      'w-4',
+      '2026-12-30',
+      '12:00',
+      s('Train 15 min', 'Entrena 15 min'),
+      'instagram',
+      afternoon ? done : set,
+    ),
+    post('w-5', '2026-12-30', '18:00', s('Your first class', 'Tu primera clase'), 'facebook', set),
+    post(
+      'w-6',
+      '2026-12-31',
+      '12:00',
+      s('Train 15 min reel', 'Reel «Entrena 15 min»'),
+      'instagram',
+      draft,
+    ),
+    post(
+      'w-7',
+      '2026-12-31',
+      '18:00',
+      s('«New year» carousel', 'Carrusel «Reto de enero»'),
+      'instagram',
+      draft,
+    ),
+    post('w-8', '2027-01-01', '10:00', s('New year', 'Año nuevo'), 'tiktok', set),
   ];
   return moduleOf(
     'planner-week-glance',
@@ -931,8 +929,9 @@ function organicWeek(locale: GalleryLocale): LiveModule {
 function competition(scene: AhoraScene, locale: GalleryLocale): LiveModule {
   const s = (en: string, es: string) => (locale === 'es' ? es : en);
   const launched = scene === 'morning' ? 0 : 2;
+  // The Backend's shape (competition/mappers.ts): always info, the competitor named, «Ver la pared».
   const data = {
-    severity: launched > 0 ? 'warning' : 'info',
+    severity: 'info',
     headline:
       launched > 0
         ? s('A competitor launched 2 ads', 'Un competidor lanzó 2 anuncios')
@@ -947,6 +946,25 @@ function competition(scene: AhoraScene, locale: GalleryLocale): LiveModule {
       : {}),
     observed: count(s('New ads', 'Anuncios nuevos'), launched),
     firedAt: '2026-12-30T00:00:00.000Z',
+    ...(launched > 0
+      ? {
+          entity: {
+            level: 'competitor',
+            id: 'gallery-competitor',
+            name: s('A competitor', 'Un competidor'),
+          },
+          actions: [
+            {
+              label: s('Open the wall', 'Ver la pared'),
+              kind: 'ask',
+              value: s(
+                'Show me the competitor wall, ordered by days running.',
+                'Muéstrame la pared de la competencia, ordenada por días activos.',
+              ),
+            },
+          ],
+        }
+      : {}),
   };
   return moduleOf('competitor-new-ads-alert', ready(data, AHORA_SCENE_NOW[scene]), locale);
 }

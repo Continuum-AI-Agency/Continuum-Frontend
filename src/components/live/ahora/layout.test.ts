@@ -9,7 +9,7 @@ import {
   type LiveEnvelope,
   type LiveModule,
 } from '@continuum/contracts';
-import { AHORA_SCENE_NOW, AHORA_TIME_ZONE, ahoraScene } from '../__gallery__/ahora';
+import { AHORA_SCENE_NOW, AHORA_TIME_ZONE, ahoraScene, ahoraScenePlan } from '../__gallery__/ahora';
 import { contentSizeOf } from '../forms/size';
 import { ahoraLayout, drawnOrder, risenSlots } from './layout';
 
@@ -141,8 +141,14 @@ describe('the afternoon (S2), opened again after seeing the morning', () => {
 
   it('keeps «Lo que espera de ti» above the month: 5 points are not the 10 it takes to pass', () => {
     expect(scene.shown.slots.pacing?.score).toBe(70);
-    expect(scene.shown.slots.waiting?.score).toBeLessThan(70 + 40);
+    // The two drafts waiting in the approval queue are the planner's drafts (M5), counted once.
+    expect(scene.shown.slots.waiting?.score).toBe(65);
     expect(slotsOf(layout).indexOf('waiting')).toBeLessThan(slotsOf(layout).indexOf('pacing'));
+  });
+
+  it('on a first opening, the month goes first, as the approved S2 draws it', () => {
+    const fresh = ahoraScenePlan('afternoon', 'es').plan;
+    expect(fresh.order.slice(0, 4)).toEqual(['summary', 'pacing', 'waiting', 'studio']);
   });
 
   it('draws only the members that have something to say (the resolved Scout alert leaves)', () => {

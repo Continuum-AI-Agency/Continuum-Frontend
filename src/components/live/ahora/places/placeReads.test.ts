@@ -1,19 +1,33 @@
 // What Ahora's places read from the modules the Backend serves (the gallery's invented morning and
 // afternoon, ../../__gallery__/ahora.ts, in the Backend's shapes): the month's pace off its first
-// row, the best pieces off each grid, the pieces waiting in the studio and the tiring ad.
+// row, the best pieces off each grid, the pieces waiting in the studio, the tiring ad, what ran
+// overnight, the planner's week and the organic week.
 
 import { describe, expect, it } from 'bun:test';
 import {
   type AlertData,
   alertDataSchema,
+  type CalendarData,
+  calendarDataSchema,
   feedDataSchema,
+  kpiStripDataSchema,
   type MediaGridData,
   mediaGridDataSchema,
   type TableData,
   tableDataSchema,
 } from '@continuum/contracts';
 import { ahoraSceneModules } from '../../__gallery__/ahora';
-import { bestOf, daysToMonthEnd, fadingOf, overnightOf, pacingOf, studioOf } from './placeReads';
+import {
+  bestOf,
+  competitionOf,
+  daysToMonthEnd,
+  fadingOf,
+  organicWeekOf,
+  overnightOf,
+  pacingOf,
+  plannerWeekOf,
+  studioOf,
+} from './placeReads';
 
 const moduleOf = (scene: 'morning' | 'afternoon', type: string) => {
   const found = ahoraSceneModules(scene, 'es').find((module) => module.type === type);
@@ -144,5 +158,186 @@ describe('overnightOf', () => {
     };
     expect(overnightOf(day, '2026-12-30', 'America/Mexico_City')).toHaveLength(3);
     expect(overnightOf(data, '2026-12-31', 'America/Mexico_City')).toEqual([]);
+  });
+});
+
+describe('plannerWeekOf', () => {
+  const week = (scene: 'morning' | 'afternoon' = 'morning'): CalendarData =>
+    calendarDataSchema.parse(moduleOf(scene, 'planner-week-glance'));
+  const said = (read: ReturnType<typeof plannerWeekOf>) =>
+    read.days.map((day) => [
+      day.label,
+      day.today,
+      day.posts.map((post) => [post.title, post.sub, post.tone, post.mark]),
+    ]);
+
+  it('lays the week out by day, today marked, each post with its time or where it stands', () => {
+    const read = plannerWeekOf(week(), '2026-12-30', 'es');
+    expect(said(read)).toEqual([
+      [
+        'lun 28',
+        false,
+        [
+          ['Clases en grupo', 'publicada', 'muted', 'instagram'],
+          ['3 de LinkedIn', 'no salió', 'bad', 'linkedin'],
+        ],
+      ],
+      [
+        'mar 29',
+        false,
+        [
+          ['Reto 15 min', 'no salió', 'bad', 'tiktok'],
+          ['Promo enero', 'sin confirmar', 'warn', 'facebook'],
+        ],
+      ],
+      [
+        'mié 30',
+        true,
+        [
+          ['Entrena 15 min', '12:00', 'muted', 'instagram'],
+          ['Tu primera clase', '18:00', 'muted', 'facebook'],
+        ],
+      ],
+      [
+        'jue 31',
+        false,
+        [
+          ['Reel «Entrena 15 min»', 'borrador', 'warn', 'instagram'],
+          ['Carrusel «Reto de enero»', 'borrador', 'warn', 'instagram'],
+        ],
+      ],
+      ['vie 1', false, [['Año nuevo', '10:00', 'muted', 'tiktok']]],
+      ['sáb 2', false, []],
+      ['dom 3', false, []],
+    ]);
+    expect(read.span).toBe('lun 28 dic – dom 3 ene');
+    expect(read.days[0]?.posts[0]?.href).toBe(
+      '/organic?tab=planner&draftId=gallery-w-1&weekStartId=2026-12-28',
+    );
+  });
+
+  it('says which days ahead have nothing and when the drafts go out', () => {
+    expect(plannerWeekOf(week(), '2026-12-30', 'es').caption).toBe(
+      'Sábado y domingo no tienen nada programado. El jueves salen 2 borradores que esperan tu aprobación.',
+    );
+    expect(plannerWeekOf(week(), '2026-12-30', 'en').caption).toBe(
+      'Saturday and Sunday have nothing scheduled. 2 drafts waiting for your approval go out Thursday.',
+    );
+  });
+
+  it('says one day and one draft in the singular, and nothing when the week ahead is full', () => {
+    const data = week();
+    const one = {
+      ...data,
+      events: [
+        ...data.events.filter((event) => event.id !== 'w-7'),
+        {
+          id: 'sat',
+          date: '2027-01-02',
+          title: 'Sábado',
+          status: 'Programada',
+          tone: 'info' as const,
+        },
+      ],
+    };
+    expect(plannerWeekOf(one, '2026-12-30', 'es').caption).toBe(
+      'El domingo no tiene nada programado. El jueves sale 1 borrador que espera tu aprobación.',
+    );
+    const full = {
+      ...one,
+      events: [
+        ...one.events.map((event) =>
+          event.status === 'Borrador'
+            ? { ...event, status: 'Programada', tone: 'info' as const }
+            : event,
+        ),
+        {
+          id: 'sun',
+          date: '2027-01-03',
+          title: 'Domingo',
+          status: 'Programada',
+          tone: 'info' as const,
+        },
+      ],
+    };
+    expect(plannerWeekOf(full, '2026-12-30', 'es').caption).toBeNull();
+  });
+
+  it('a post without a link opens the planner on its week', () => {
+    const data = week();
+    const bare = { ...data, events: data.events.map(({ action: _action, ...event }) => event) };
+    expect(plannerWeekOf(bare, '2026-12-30', 'es').days[0]?.posts[0]?.href).toBe(
+      '/organic?tab=planner&weekStartId=2026-12-28',
+    );
+  });
+});
+
+describe('organicWeekOf', () => {
+  const strip = () => kpiStripDataSchema.parse(moduleOf('morning', 'home-organic-week'));
+
+  it('keeps four figures and says the shared comparison once, on the first', () => {
+    const read = organicWeekOf(strip());
+    expect(read.map((figure) => figure.figure.label)).toEqual([
+      'Alcance',
+      'Interacciones',
+      'Publicadas',
+      'Seguidores nuevos',
+    ]);
+    expect(read.map((figure) => figure.figure.delta?.versus ?? null)).toEqual([
+      'vs semana anterior',
+      null,
+      null,
+      null,
+    ]);
+    expect(read[2]?.figure.note).toBe('de 15 planeadas');
+  });
+
+  it('keeps each comparison when they differ, and no more than four figures', () => {
+    const data = strip();
+    const [first, second] = data.figures;
+    if (!first?.delta || !second?.delta) throw new Error('no deltas');
+    const mixed = {
+      ...data,
+      figures: [
+        first,
+        { ...second, delta: { ...second.delta, versus: 'vs mes anterior' } },
+        ...data.figures.slice(2),
+        { ...first, label: 'Quinta' },
+      ],
+    };
+    const read = organicWeekOf(mixed);
+    expect(read).toHaveLength(4);
+    expect(read.map((figure) => figure.figure.delta?.versus ?? null)).toEqual([
+      'vs semana anterior',
+      'vs mes anterior',
+      null,
+      'vs semana anterior',
+    ]);
+  });
+});
+
+describe('competitionOf', () => {
+  const news = (scene: 'morning' | 'afternoon') =>
+    alertDataSchema.parse(moduleOf(scene, 'competitor-new-ads-alert'));
+
+  it('says what a competitor launched, on which day, and offers the wall', () => {
+    const read = competitionOf(news('afternoon'), '2026-12-30', 'es');
+    expect(read).toEqual({
+      headline: 'Un competidor lanzó 2 anuncios',
+      body: 'Los dos ofrecen la primera clase gratis, como la tuya.',
+      when: 'hoy',
+      action: {
+        label: 'Ver la pared',
+        kind: 'ask',
+        value: 'Muéstrame la pared de la competencia, ordenada por días activos.',
+      },
+    });
+    expect(competitionOf(news('afternoon'), '2026-12-31', 'es')?.when).toBe('ayer');
+    expect(competitionOf(news('afternoon'), '2027-01-04', 'es')?.when).toBe('mié 30 dic');
+    expect(competitionOf(news('afternoon'), '2026-12-31', 'en')?.when).toBe('yesterday');
+  });
+
+  it('has nothing to say when no competitor launched', () => {
+    expect(competitionOf(news('morning'), '2026-12-30', 'es')).toBeNull();
   });
 });

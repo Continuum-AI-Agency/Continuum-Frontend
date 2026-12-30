@@ -84,6 +84,21 @@ const ES = {
     posts: 'Publicaciones',
     open: 'Abrir',
   },
+  competition: { today: 'hoy', yesterday: 'ayer' },
+  planner: {
+    open: 'Abrir el planner',
+    today: 'hoy',
+    empty: 'Sin nada programado',
+    /** «Sábado y domingo no tienen nada programado.» (the days are already joined). */
+    gaps: (days: string, count: number) =>
+      count === 1
+        ? `El ${days} no tiene nada programado.`
+        : `${upperFirst(days)} no tienen nada programado.`,
+    drafts: (day: string, count: number) =>
+      count === 1
+        ? `El ${day} sale 1 borrador que espera tu aprobación.`
+        : `El ${day} salen ${count} borradores que esperan tu aprobación.`,
+  },
   overnight: {
     window: 'de 22:00 a 7:00',
     until: (hour: number) => `hasta las ${hour}:00`,
@@ -186,6 +201,18 @@ const EN: typeof ES = {
     posts: 'Posts',
     open: 'Open',
   },
+  competition: { today: 'today', yesterday: 'yesterday' },
+  planner: {
+    open: 'Open the planner',
+    today: 'today',
+    empty: 'Nothing scheduled',
+    gaps: (days: string, count: number) =>
+      `${upperFirst(days)} ${count === 1 ? 'has' : 'have'} nothing scheduled.`,
+    drafts: (day: string, count: number) =>
+      count === 1
+        ? `1 draft waiting for your approval goes out ${day}.`
+        : `${count} drafts waiting for your approval go out ${day}.`,
+  },
   overnight: {
     window: '10 PM to 7 AM',
     until: (hour: number) => `until ${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`,
@@ -223,6 +250,11 @@ export function lowerFirst(text: string): string {
   // An acronym or a name with a capital inside ("ROAS", "TikTok") keeps its case.
   if (second && second === second.toUpperCase() && second !== second.toLowerCase()) return text;
   return first.toLocaleLowerCase() + text.slice(1);
+}
+
+/** A sentence's first letter in upper case («sábado y domingo» → «Sábado y domingo»). */
+export function upperFirst(text: string): string {
+  return text ? text.charAt(0).toLocaleUpperCase() + text.slice(1) : text;
 }
 
 /** "a, b y c" in the brand's language. */

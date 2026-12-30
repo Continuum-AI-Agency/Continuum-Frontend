@@ -9,15 +9,21 @@ import type { LiveLocale, LiveModule } from '@continuum/contracts';
 import type { ReactNode } from 'react';
 import type { LiveStreamSection } from '../../layout/solver';
 import { AhoraBest } from './Best';
+import { AhoraCompetition } from './Competition';
 import { type AhoraDay, ahoraToday } from './day';
 import { AhoraFading } from './Fading';
+import { AhoraOrganicWeek } from './OrganicWeek';
 import { AhoraOvernight } from './Overnight';
 import { AhoraPacing } from './Pacing';
+import { AhoraPlanner } from './Planner';
 import {
   bestOfModule,
+  competitionOfModule,
   fadingOfModule,
+  organicWeekOfModule,
   overnightOfModule,
   pacingOfModule,
+  plannerWeekOfModule,
   studioOfModule,
 } from './placeReads';
 import { AhoraStudio } from './Studio';
@@ -96,6 +102,25 @@ export function ahoraPlaceOf({
       });
       return groups.length > 0 ? (
         <AhoraBest groups={groups} locale={locale} title={title} tools={tools} />
+      ) : null;
+    }
+    case 'planner': {
+      const module = members.find((member) => member.type === 'planner-week-glance');
+      const week = module ? plannerWeekOfModule(module, day?.today ?? null, locale) : null;
+      return week ? <AhoraPlanner locale={locale} title={title} tools={tools} week={week} /> : null;
+    }
+    case 'organicWeek': {
+      const module = members.find((member) => member.type === 'home-organic-week');
+      const figures = module ? organicWeekOfModule(module) : null;
+      return figures && figures.length > 0 ? (
+        <AhoraOrganicWeek figures={figures} locale={locale} title={title} tools={tools} />
+      ) : null;
+    }
+    case 'competition': {
+      const module = members.find((member) => member.type === 'competitor-new-ads-alert');
+      const news = module ? competitionOfModule(module, day?.today ?? null, locale) : null;
+      return module && news ? (
+        <AhoraCompetition locale={locale} module={module} news={news} title={title} tools={tools} />
       ) : null;
     }
     default:

@@ -4,7 +4,9 @@
 
 import {
   type AlertData,
+  type CalendarData,
   type FeedData,
+  type KpiStripData,
   type LiveAction,
   type LiveFigure,
   type LiveLocale,
@@ -14,7 +16,8 @@ import {
   type TableData,
 } from '@continuum/contracts';
 import { formatFigureValue } from '../../archetypes/format';
-import { lowerFirst } from './copy';
+import { liveDayLabel } from '../../organic/FailedPostsAlert';
+import { ahoraPlaceCopy, joinWords, lowerFirst } from './copy';
 import { type WaitingMark, waitingMarkOf } from './waitingRows';
 
 export type PacingRead = {
@@ -203,7 +206,181 @@ export function overnightOf(data: FeedData, today: string, timeZone: string): Ov
     .map(({ item }) => item);
 }
 
-function dataOf<A extends 'table' | 'alert' | 'media_grid' | 'feed'>(
+export type PlannerPostTone = 'muted' | 'bad' | 'warn';
+
+export type PlannerPost = {
+  id: string;
+  title: string;
+  /** Its time when it is scheduled, else where it stands («no salió», «borrador»). */
+  sub: string;
+  tone: PlannerPostTone;
+  mark: WaitingMark;
+  thumbnailUrl: string | null;
+  /** The planner open on it (the Backend's link), else on its week. */
+  href: string;
+  /** «Desde Live» on what a creative card placed. */
+  badge: string | null;
+};
+
+export type PlannerDay = { day: string; label: string; today: boolean; posts: PlannerPost[] };
+
+export type PlannerWeekRead = {
+  /** «lun 28 dic – dom 3 ene». */
+  span: string;
+  days: PlannerDay[];
+  /** Which days ahead have nothing, and when the next drafts go out; null when neither. */
+  caption: string | null;
+  /** The planner on this week. */
+  href: string;
+};
+
+// The planner's word for a draft, as the plan reads it (contracts now/signals.ts).
+const DRAFT_WORDS: ReadonlySet<string> = new Set(['Borrador', 'Draft']);
+
+const weekdayOf = (day: string, locale: LiveLocale): string =>
+  new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(
+    new Date(`${day}T12:00:00Z`),
+  );
+
+function weekDays(from: string, to: string): string[] {
+  const days: string[] = [];
+  const end = Date.parse(`${to}T12:00:00Z`);
+  for (let at = Date.parse(`${from}T12:00:00Z`); at <= end && days.length < 14; at += 86_400_000)
+    days.push(new Date(at).toISOString().slice(0, 10));
+  return days;
+}
+
+function plannerPostOf(event: CalendarData['events'][number], weekHref: string): PlannerPost {
+  const draft = event.status ? DRAFT_WORDS.has(event.status) : false;
+  const tone: PlannerPostTone =
+    draft || event.tone === 'warning' ? 'warn' : event.tone === 'bad' ? 'bad' : 'muted';
+  const sub =
+    event.tone === 'info' && event.time
+      ? event.time
+      : event.status
+        ? lowerFirst(event.status)
+        : (event.time ?? '');
+  return {
+    id: event.id,
+    title: event.title,
+    sub,
+    tone,
+    mark: waitingMarkOf(event.channel ?? null),
+    thumbnailUrl: event.thumbnailUrl ?? null,
+    href: event.action?.kind === 'href' ? event.action.value : weekHref,
+    badge: event.badge?.label ?? null,
+  };
+}
+
+/**
+ * The planner's week as Ahora's S1 draws it: one cell per day (today marked), each post with its
+ * time or where it stands, and a sentence on the days ahead that hold nothing and the next drafts
+ * waiting for approval.
+ */
+export function plannerWeekOf(
+  data: CalendarData,
+  today: string | null,
+  locale: LiveLocale,
+): PlannerWeekRead {
+  const copy = ahoraPlaceCopy(locale).planner;
+  const href = `/organic?${new URLSearchParams({ tab: 'planner', weekStartId: data.from })}`;
+  const sorted = [...data.events].sort((a, b) =>
+    `${a.date}${a.time ?? ''}`.localeCompare(`${b.date}${b.time ?? ''}`),
+  );
+  const days = weekDays(data.from, data.to).map((day) => ({
+    day,
+    label: liveDayLabel(day, locale, false),
+    today: day === today,
+    posts: sorted.filter((event) => event.date === day).map((event) => plannerPostOf(event, href)),
+  }));
+  const ahead = today ? days.filter((day) => day.day >= today) : [];
+  const gaps = ahead.filter((day) => day.posts.length === 0).map((day) => day.day);
+  const draftDay = ahead.find((day) =>
+    sorted.some((event) => event.date === day.day && event.status && DRAFT_WORDS.has(event.status)),
+  );
+  const drafts = draftDay
+    ? sorted.filter(
+        (event) => event.date === draftDay.day && event.status && DRAFT_WORDS.has(event.status),
+      ).length
+    : 0;
+  const caption = [
+    gaps.length > 0
+      ? copy.gaps(
+          joinWords(
+            gaps.map((day) => weekdayOf(day, locale)),
+            locale === 'es' ? 'y' : 'and',
+          ),
+          gaps.length,
+        )
+      : null,
+    draftDay ? copy.drafts(weekdayOf(draftDay.day, locale), drafts) : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return {
+    span: `${liveDayLabel(data.from, locale)} – ${liveDayLabel(data.to, locale)}`,
+    days,
+    caption: caption || null,
+    href,
+  };
+}
+
+/**
+ * The organic week as Ahora's S1 draws it: up to four figures in a row; a comparison they all
+ * share is said once, on the first.
+ */
+export function organicWeekOf(data: KpiStripData, shown = 4): { figure: LiveFigure }[] {
+  const figures = data.figures.slice(0, shown);
+  const versus = new Set(figures.flatMap((figure) => figure.delta?.versus ?? []));
+  let said = false;
+  return figures.map((figure) => {
+    if (versus.size !== 1 || !figure.delta?.versus) return { figure };
+    if (!said) {
+      said = true;
+      return { figure };
+    }
+    const { versus: _versus, ...delta } = figure.delta;
+    return { figure: { ...figure, delta } };
+  });
+}
+
+export type CompetitionRead = {
+  headline: string;
+  body: string | null;
+  /** The day it was seen («hoy», «ayer», «mié 30 dic»); null without one. */
+  when: string | null;
+  /** The alert's own button («Ver la pared»). */
+  action: LiveAction | null;
+};
+
+/**
+ * «Lo nuevo de tu competencia» as Ahora's S2 draws it: what a competitor launched, the day it was
+ * seen, and the alert's button. Nothing when no competitor launched (the slot folds to a line).
+ */
+export function competitionOf(
+  data: AlertData,
+  today: string | null,
+  locale: LiveLocale,
+): CompetitionRead | null {
+  if (!data.observed?.value) return null;
+  const copy = ahoraPlaceCopy(locale).competition;
+  const day = data.firedAt?.slice(0, 10) ?? null;
+  const when = !day
+    ? null
+    : day === today
+      ? copy.today
+      : today && day === dayBefore(today)
+        ? copy.yesterday
+        : liveDayLabel(day, locale);
+  return {
+    headline: data.headline,
+    body: data.body ?? null,
+    when,
+    action: data.actions?.[0] ?? null,
+  };
+}
+
+function dataOf<A extends 'table' | 'alert' | 'media_grid' | 'feed' | 'calendar' | 'kpi_strip'>(
   module: LiveModule,
   archetype: A,
 ) {
@@ -246,4 +423,27 @@ export function overnightOfModule(
   if (!data || !today || !timeZone) return null;
   const night = overnightOf(data, today, timeZone);
   return night.length > 0 ? night : null;
+}
+
+export function plannerWeekOfModule(
+  module: LiveModule,
+  today: string | null,
+  locale: LiveLocale,
+): PlannerWeekRead | null {
+  const data = dataOf(module, 'calendar') as CalendarData | null;
+  return data ? plannerWeekOf(data, today, locale) : null;
+}
+
+export function organicWeekOfModule(module: LiveModule): { figure: LiveFigure }[] | null {
+  const data = dataOf(module, 'kpi_strip') as KpiStripData | null;
+  return data ? organicWeekOf(data) : null;
+}
+
+export function competitionOfModule(
+  module: LiveModule,
+  today: string | null,
+  locale: LiveLocale,
+): CompetitionRead | null {
+  const data = dataOf(module, 'alert') as AlertData | null;
+  return data ? competitionOf(data, today, locale) : null;
 }

@@ -152,12 +152,25 @@ const scoutAlert: Reader = (module, data, clock) => {
   return [signal('U3', 'waiting', module.id, at)];
 };
 
-/** U4 / U5: every change waiting for approval in the inbox queue. */
+// A post going out (a draft to schedule or publish) is not a money change: the planner's drafts
+// rule (M5) scores it, once.
+const POST_KINDS: ReadonlySet<string> = new Set(['schedule', 'publish']);
+
+/** U4 / U5: every change waiting for approval in the inbox queue, but posts going out (M5). */
 const approvals: Reader = (_module, data) => {
   const feed = data as FeedData;
   if (!Array.isArray(feed.items)) return [];
-  return feed.items.map((item) =>
-    signal(item.kind?.includes('execution') ? 'U5' : 'U4', 'waiting', item.id, timeOf(item.at)),
+  return feed.items.flatMap((item) =>
+    item.kind && POST_KINDS.has(item.kind)
+      ? []
+      : [
+          signal(
+            item.kind?.includes('execution') ? 'U5' : 'U4',
+            'waiting',
+            item.id,
+            timeOf(item.at),
+          ),
+        ],
   );
 };
 
