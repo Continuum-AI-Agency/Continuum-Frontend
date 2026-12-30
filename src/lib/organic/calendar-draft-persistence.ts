@@ -826,9 +826,9 @@ function readPublishPause(value: unknown): PlannerPublishPause | undefined {
   const pause = asRecord(value);
   const label = readString(pause.label);
   if (!label) return undefined;
-  return pause.state === 'paused' || pause.state === 'needs_new_time'
-    ? { state: pause.state, label }
-    : undefined;
+  if (pause.state !== 'paused' && pause.state !== 'needs_new_time') return undefined;
+  const short = readString(pause.short);
+  return short ? { state: pause.state, label, short } : { state: pause.state, label };
 }
 
 export function mapPersistedRowToCalendarEntry(

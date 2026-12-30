@@ -450,6 +450,24 @@ describe('mapPersistedRowToCalendarEntry — generated drafts (content_json shap
     expect(mapPersistedRowToCalendarEntry(sentBack, days)?.draft.publishPause?.state).toBe(
       'needs_new_time',
     );
+    // The chip's short form, when the Backend sends one; anything else is left out.
+    const withShort = {
+      ...generatedRow(),
+      publish_pause: { state: 'needs_new_time', label: 'long', short: 'Elige una nueva fecha' },
+    };
+    expect(mapPersistedRowToCalendarEntry(withShort, days)?.draft.publishPause).toEqual({
+      state: 'needs_new_time',
+      label: 'long',
+      short: 'Elige una nueva fecha',
+    });
+    const badShort = {
+      ...generatedRow(),
+      publish_pause: { state: 'needs_new_time', label: 'long', short: 7 },
+    };
+    expect(mapPersistedRowToCalendarEntry(badShort, days)?.draft.publishPause).toEqual({
+      state: 'needs_new_time',
+      label: 'long',
+    });
 
     for (const bad of [{ state: 'made_up', label: 'x' }, { state: 'paused' }, 'paused', null]) {
       const malformed = { ...generatedRow(), publish_pause: bad };

@@ -660,6 +660,26 @@ describe('CalendarDraftCard', () => {
     ).toBe(true);
   });
 
+  it('names a post sent back for a new time by its action, the whole sentence as the hint', () => {
+    const long = 'Estuvo en pausa por el pago más de un día: elige una nueva fecha';
+    const { container } = render(
+      <CalendarDraftCard
+        draft={{
+          ...draft,
+          status: 'draft',
+          publishPause: { state: 'needs_new_time', label: long, short: 'Elige una nueva fecha' },
+        }}
+        isSelected={false}
+        isMultiSelected={false}
+        onSelect={mock()}
+        onToggleSelection={mock()}
+      />,
+    );
+
+    expect(screen.getByText('Elige una nueva fecha')).toBeTruthy();
+    expect(container.querySelector(`[title="${long}"]`)).toBeTruthy();
+  });
+
   it('keeps a published card free of an old publish failure', () => {
     render(
       <CalendarDraftCard

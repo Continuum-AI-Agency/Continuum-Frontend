@@ -63,6 +63,23 @@ describe('StatusBadge', () => {
     expect(container.querySelector(`[title="${long}"]`)).toBeTruthy();
   });
 
+  // Coordinator, 2026-12-29: truncated, the sent-back sentence lost its action. A card's chip
+  // shows the Backend's short form; the whole sentence stays its hint and the list row's words.
+  it('shows the short form in a card’s chip and the whole sentence in a wide row', () => {
+    const long = 'Estuvo en pausa por el pago más de un día: elige una nueva fecha';
+    const pause = { state: 'needs_new_time', label: long, short: 'Elige una nueva fecha' } as const;
+    const { container } = render(<StatusBadge status="draft" pause={pause} compact />);
+
+    expect(screen.getByText('Elige una nueva fecha')).toBeTruthy();
+    expect(screen.queryByText(long)).toBeNull();
+    expect(container.querySelector(`[title="${long}"]`)).toBeTruthy();
+    cleanup();
+
+    render(<StatusBadge status="draft" pause={pause} />);
+    expect(screen.getByText(long)).toBeTruthy();
+    expect(screen.queryByText('Elige una nueva fecha')).toBeNull();
+  });
+
   it('lets a newsletter format override the status word', () => {
     render(<StatusBadge status="draft" format="Newsletter" />);
 

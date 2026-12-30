@@ -78,12 +78,15 @@ export function StatusBadge({
   status,
   format,
   pause,
+  compact = false,
   className,
 }: {
   status: OrganicDraftStatus;
   format?: string;
   /** The payment lock holds the post: the Backend's words replace the status word. */
   pause?: PlannerPublishPause;
+  /** A card's chip: a pause shows its short form, the whole sentence stays the hint. */
+  compact?: boolean;
   className?: string;
 }) {
   const uiText = useTranslations('organic');
@@ -101,8 +104,10 @@ export function StatusBadge({
 
   const { label, hint, tone, pillClassName } = draftStatusPresentation(status, uiText, pause);
 
-  // A pause is the Backend's sentence, longer than a status word: it truncates inside the chip
-  // rather than push past the card, and the whole sentence stays the chip's hint.
+  // A pause is the Backend's sentence, longer than a status word. A card's chip shows its short
+  // form, and any pause truncates inside the chip rather than push past the card; the whole
+  // sentence stays the chip's hint.
+  const words = compact && pause?.short ? pause.short : label;
   return (
     <Pill
       variant={tone}
@@ -110,7 +115,7 @@ export function StatusBadge({
       title={hint}
       aria-label={hint}
     >
-      {pause ? <span className="truncate">{label}</span> : label}
+      {pause ? <span className="truncate">{words}</span> : label}
     </Pill>
   );
 }

@@ -580,6 +580,7 @@ export function CalendarDraftCard({
                           status={draft.status}
                           format={draft.format}
                           pause={draft.publishPause}
+                          compact
                           className={cn(
                             'px-1.5 py-0 text-3xs font-bold uppercase tracking-wider @max-[14rem]/draft-card:hidden',
                             isStreaming && 'animate-pulse',

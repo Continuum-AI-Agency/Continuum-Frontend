@@ -51,7 +51,12 @@ export type OrganicDraftGroupMember = {
  * `needs_new_time` went back to the planner after waiting over a day. The label is already in the
  * brand's language and the caller's role: a client reads no billing words.
  */
-export type PlannerPublishPause = { state: 'paused' | 'needs_new_time'; label: string };
+export type PlannerPublishPause = {
+  state: 'paused' | 'needs_new_time';
+  label: string;
+  /** The form a card's chip shows: the sent-back sentence keeps only its action. */
+  short?: string;
+};
 
 export type OrganicCalendarDraft = {
   id: string;
