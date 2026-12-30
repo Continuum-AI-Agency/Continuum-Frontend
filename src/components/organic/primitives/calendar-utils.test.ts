@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 
+import { countHiddenPosts } from '@/lib/organic/calendarVisibility';
 import {
   buildDayRange,
   buildScaffoldForRange,
   buildUnscheduledDay,
   buildWeekDays,
+  drawnDayIds,
   localizeCalendarDay,
   makeCalendarDay,
   placeholderTitler,
@@ -214,5 +216,35 @@ describe('postsNotOnCalendar', () => {
     });
     const posts = [post('a', 'instagram'), post('b', 'facebook'), post('c', 'facebook')];
     expect(postsNotOnCalendar(posts, [dayWith(DAY, [card])]).map((p) => p.id)).toEqual(['c']);
+  });
+});
+
+describe('drawnDayIds, and the posts a cleared view says it hides', () => {
+  const december = new Date(2026, 11, 1);
+  const decemberDays = buildDayRange(december, new Date(2026, 11, 31)).map((day) => day.id);
+  const weekDays = buildWeekDays(december).map((day) => day.id);
+  const hiddenOn = (dayId: string, viewMode: 'week' | 'month' | 'list', visible: string[]) =>
+    countHiddenPosts(
+      [{ id: dayId, slots: ['post'] }],
+      [{ id: dayId, slots: [] }],
+      drawnDayIds(viewMode, december, visible),
+    );
+
+  it('counts a post with no day where it has a place: the week dock and the list, not the month', () => {
+    expect(hiddenOn(UNSCHEDULED_DAY_ID, 'week', weekDays)).toBe(1);
+    expect(hiddenOn(UNSCHEDULED_DAY_ID, 'list', decemberDays)).toBe(1);
+    expect(hiddenOn(UNSCHEDULED_DAY_ID, 'month', decemberDays)).toBe(0);
+  });
+
+  it('counts the days of the months beside it that the month grid draws, and no others', () => {
+    expect(hiddenOn('2026-11-29', 'month', decemberDays)).toBe(1);
+    expect(hiddenOn('2027-01-02', 'month', decemberDays)).toBe(1);
+    expect(hiddenOn('2026-11-28', 'month', decemberDays)).toBe(0);
+    expect(hiddenOn('2027-01-03', 'month', decemberDays)).toBe(0);
+  });
+
+  it('counts only its own seven days in the week', () => {
+    expect(hiddenOn('2026-12-06', 'week', weekDays)).toBe(1);
+    expect(hiddenOn('2026-12-07', 'week', weekDays)).toBe(0);
   });
 });

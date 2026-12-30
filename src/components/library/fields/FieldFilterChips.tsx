@@ -35,6 +35,7 @@ import {
   toggleEmptyFilter,
   toggleSelectFilterValue,
 } from '@/lib/library/customFieldFilters';
+import { useDisplayCustomFields } from '@/lib/library/useSeededLabels';
 import { cn } from '@/lib/utils';
 import { useMentionTargets } from '../detail/useMentionTargets';
 import { useCardFieldDisplay } from '../views/useLibraryFieldOptions';
@@ -62,13 +63,14 @@ function chipClass(active: boolean, compact: boolean): string {
 }
 
 export function FieldFilterChips({
-  fields,
+  fields: storedFields,
   filters,
   onChange,
   variant = 'page',
 }: FieldFilterChipsProps) {
   const translateUi = useUiTranslations('library');
   const fieldDisplay = useCardFieldDisplay();
+  const fields = useDisplayCustomFields(storedFields);
 
   const brandId = fields[0]?.brandId ?? null;
   const hasUserField = fields.some((field) => field.type === 'user');

@@ -54,7 +54,7 @@ import {
   isElementPersonCategory,
   useSignedAssetUrls,
 } from '@/lib/ai-studio/elements';
-import { uploadMediaAsset } from '@/lib/library/uploadMediaAsset';
+import { uploadMediaAssetForDisplay } from '@/lib/library/convertedStill';
 import { cn } from '@/lib/utils';
 import { ElementBoard } from './ElementBoard';
 import type { ElementMemberUploader } from './ElementCreateForm';
@@ -153,7 +153,8 @@ export function ElementDetail({
   const [uploading, setUploading] = React.useState(false);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
   const upload =
-    uploadAsset ?? ((params: { file: File; brandId: string }) => uploadMediaAsset(params));
+    uploadAsset ??
+    ((params: { file: File; brandId: string }) => uploadMediaAssetForDisplay(params));
   const elapsed = useElapsedSeconds(isGenerating);
 
   const signedUrls = useSignedAssetUrls(brandId, [...element.referenceHistory, ...memberAssetIds]);

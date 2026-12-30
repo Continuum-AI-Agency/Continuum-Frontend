@@ -79,9 +79,9 @@ import { type PostCommentInput, useAssetComments } from './useAssetComments';
 import { useAssetTranscript } from './useAssetTranscript';
 import { useAssetVersions } from './useAssetVersions';
 import { useCommentReactions } from './useCommentReactions';
-import { useRenamedCopy } from './useRenamedCopy';
 import { useMarkAssetSeen } from './useMarkAssetSeen';
 import { useOpportunisticPoster } from './useOpportunisticPoster';
+import { useRenamedCopy } from './useRenamedCopy';
 import { VersionRail } from './VersionRail';
 import { VideoAnnotationPlayer } from './VideoAnnotationPlayer';
 import { VideoInsightsPanel } from './VideoInsightsPanel';
@@ -384,8 +384,13 @@ function AssetDetailDialog({
   // Resolving a thread retires its pin (Figma-style); belonging to another
   // version retires it too, because its geometry addresses other bytes.
   const { imagePins, videoMarkers, pinLabels } = useMemo(
-    () => buildStageAnnotations({ openThreads: partition.current.open, selectedCommentId }),
-    [partition.current.open, selectedCommentId],
+    () =>
+      buildStageAnnotations({
+        openThreads: partition.current.open,
+        selectedCommentId,
+        unnamedAuthor: translateUi('member_7c968fb7'),
+      }),
+    [partition.current.open, selectedCommentId, translateUi],
   );
 
   const post = useCallback(
@@ -985,7 +990,7 @@ function AssetDetailDialog({
           copy={{
             title: translateUi('compare_with_another_asset_a2ac164b'),
             description: translateUi('pick_an_image_video_or_audio_file_t_e9b326c2'),
-            confirm: 'Compare',
+            confirm: translateUi('compare_e888155d'),
           }}
           open={comparePickerOpen}
           onOpenChange={setComparePickerOpen}

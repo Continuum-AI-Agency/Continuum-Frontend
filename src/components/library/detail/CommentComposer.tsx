@@ -17,6 +17,7 @@ import {
   buildMentionToken,
   type CommentAttachment,
   MAX_COMMENT_ATTACHMENTS,
+  needsConvertedStill,
 } from '@continuum/contracts';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useMemo, useRef, useState } from 'react';
@@ -132,7 +133,10 @@ export function CommentComposer({
     const room = MAX_COMMENT_ATTACHMENTS - pending.length;
     for (const file of Array.from(files).slice(0, Math.max(0, room))) {
       const key = crypto.randomUUID();
-      const previewable = file.type.startsWith('image/') || file.type.startsWith('video/');
+      // Only Safari paints a HEIC from its own bytes; it keeps the file tile while it uploads.
+      const previewable =
+        !needsConvertedStill({ fileName: file.name, mimeType: file.type }) &&
+        (file.type.startsWith('image/') || file.type.startsWith('video/'));
       setPending((prev) => [
         ...prev,
         {

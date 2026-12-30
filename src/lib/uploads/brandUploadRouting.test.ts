@@ -20,6 +20,8 @@ describe('brandUploadHome', () => {
     expect(brandUploadHome(file('logo', 'image/svg+xml'))).toBe('library');
     expect(brandUploadHome(file('team.png', 'image/png'))).toBe('library');
     expect(brandUploadHome(file('team.JPG'))).toBe('library');
+    expect(brandUploadHome(file('IMG_1.HEIC'), 'knowledge')).toBe('library');
+    expect(brandUploadHome(file('IMG_1.heif'), 'knowledge')).toBe('library');
     expect(brandUploadHome(file('reel.mp4', 'video/mp4'))).toBe('library');
   });
 
@@ -52,6 +54,7 @@ describe('routeBrandUploads', () => {
 describe('mayReadAsText', () => {
   it('is true for raster images only', () => {
     expect(mayReadAsText(file('menu.png', 'image/png'))).toBe(true);
+    expect(mayReadAsText(file('menu.heif'))).toBe(true);
     expect(mayReadAsText(file('logo.svg', 'image/svg+xml'))).toBe(false);
     expect(mayReadAsText(file('Brand.ttf'))).toBe(false);
   });

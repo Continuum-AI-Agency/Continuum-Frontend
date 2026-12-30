@@ -212,6 +212,9 @@
   "send_message_93a26b1": "Enviar mensaje",
   "shortcuts_46e978d": "Atajos",
   "ready_to_render_6f40bb0": "Listo para renderizar",
+  "design_document_apply": "Aplicar reglas",
+  "design_document_upload_again": "Vuelve a subir este archivo aquí para usar sus reglas.",
+  "design_documents_not_applied": "Subidos como reglas de marca, pero sin usar",
   "design_system_4a86610": "Sistema de diseño",
   "working_a92f044": "Trabajando",
   "brand_documents_7bc955e": "Documentos de marca",
@@ -1506,5 +1509,6 @@
   "driveHandoffTitle": "Importar desde Google Drive",
   "driveHandoffBody": "Elige archivos de tu Google Drive para añadirlos al conocimiento de {brand}. Continuum solo puede abrir los archivos que elijas.",
   "driveHandoffDone": "Listo. Ya puedes volver a tu chat.",
-  "relinkDraftsNotice": "Volver a vincular una cuenta no reactiva las publicaciones canceladas. Elige una nueva hora y vuelve a aprobar cada borrador."
+  "relinkDraftsNotice": "Volver a vincular una cuenta no reactiva las publicaciones canceladas. Elige una nueva hora y vuelve a aprobar cada borrador.",
+  "photoStoredNotConverted": "La foto quedó guardada en tu Biblioteca, pero no se pudo preparar para el chat. Inténtalo de nuevo."
 }

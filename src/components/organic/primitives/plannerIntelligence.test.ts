@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'bun:test';
+import { createTranslator } from 'next-intl';
+import en from '../../../../messages/organic/en.json';
+import es from '../../../../messages/organic/es.json';
+import ptBr from '../../../../messages/organic/pt-BR.json';
 import { calendarDestinations } from '@/lib/organic/calendarDestinations';
 import { UNSCHEDULED_DAY_ID } from './calendar-utils';
 import type { PlannerPlatform } from './planner-platforms';
@@ -201,6 +205,23 @@ describe('headings', () => {
     expect(attentionHeading(groups)).toBe(
       'Needs attention · 2 overdue · 1 failed · 2 need media · 1 needs approval',
     );
+  });
+
+  // A group the message did not name fell through to "unscheduled", so a dated post with no
+  // copy was counted as one with no date.
+  it.each([
+    ['en', en, 'Needs copy', 'Needs attention · 2 need copy'],
+    ['es', es, 'Necesitan texto', 'Necesitan atención · 2 necesitan texto'],
+    ['pt-BR', ptBr, 'Precisam de texto', 'Precisam de atenção · 2 precisam de texto'],
+  ] as const)('names posts that need copy in %s', (locale, messages, label, heading) => {
+    const t = createTranslator({ locale, namespace: 'organic', messages: { organic: messages } });
+    const groups = derivePlannerAttention(
+      [day('2026-10-20', [blankStub('a'), blankStub('b')])],
+      TODAY,
+      t,
+    );
+    expect(groups.map((group) => group.label)).toEqual([label]);
+    expect(attentionHeading(groups, t)).toBe(heading);
   });
 
   it('counts open days', () => {

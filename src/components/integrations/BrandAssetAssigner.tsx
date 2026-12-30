@@ -14,6 +14,7 @@ import {
   type ReactElement,
   type ReactNode,
   useCallback,
+  useId,
   useMemo,
   useState,
   useTransition,
@@ -279,6 +280,7 @@ export function ProviderConnectMenu({
   children?: ReactElement;
 }) {
   const uiText = useTranslations('common');
+  const cannotPublishId = useId();
   return (
     <Popover>
       <PopoverTrigger
@@ -359,7 +361,7 @@ export function ProviderConnectMenu({
                       variant="outline"
                       size="sm"
                       className="h-7 gap-1 px-2 text-xs"
-                      title={uiText('m_cad8dacc5a')}
+                      aria-describedby={cannotPublishId}
                       onClick={() => onConnect(group, { metaMode: 'instagram' })}
                       disabled={syncing}
                     >
@@ -434,6 +436,14 @@ export function ProviderConnectMenu({
                     {syncing ? uiText('m_fd3e796994') : uiText('connect_1a2303e')}
                   </Button>
                 )}
+                {group === 'facebook' && !comingSoon ? (
+                  <p
+                    id={cannotPublishId}
+                    className="basis-full pl-11 text-xs text-muted-foreground"
+                  >
+                    {uiText('m_cad8dacc5a')}
+                  </p>
+                ) : null}
                 {group === 'google' && !comingSoon ? (
                   // Google has not verified the app yet, so its consent opens on a warning.
                   // Said before the popup opens, the warning reads as expected, not as a hack.

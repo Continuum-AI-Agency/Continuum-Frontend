@@ -7,6 +7,7 @@ import type {
 } from '@continuum/contracts';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Attachment } from '@/components/chat/attachments';
 import {
   ACCEPTED_ATTACHMENT_TYPES,
   useChatAttachments,
@@ -208,6 +209,17 @@ export function buildStructuredGoalFormResponse(
     : null;
 }
 
+/**
+ * Evidence is the stored file itself, so a photo the Library holds counts even when no still of it
+ * could be made for a chat to show.
+ */
+const isStoredEvidence = (attachment: Attachment) =>
+  Boolean(attachment.storagePath) &&
+  (attachment.status === 'ready' || (attachment.kind === 'media' && attachment.status === 'error'));
+
+const evidenceStatus = (attachment: Attachment): Attachment['status'] =>
+  isStoredEvidence(attachment) ? 'ready' : attachment.status;
+
 export function GoalEvidenceRail({
   goal,
   currentUserId,
@@ -267,9 +279,7 @@ export function GoalEvidenceRail({
   async function submitResponse() {
     if (!respondingRequestId || !respondingRequest) return;
     setValidationError(null);
-    const readyAttachments = attachments.files.filter(
-      (attachment) => attachment.status === 'ready' && attachment.storagePath,
-    );
+    const readyAttachments = attachments.files.filter(isStoredEvidence);
     const structured =
       (respondingRequest.expectedResponse.kind === 'form'
         ? buildStructuredGoalFormResponse(respondingRequest.expectedResponse, formValues, uiLocale)
@@ -787,7 +797,7 @@ export function GoalEvidenceRail({
                         className="flex items-center justify-between gap-2 text-2xs text-muted-foreground"
                       >
                         <span className="truncate">
-                          {attachment.name} · {attachment.status}
+                          {attachment.name} · {evidenceStatus(attachment)}
                         </span>
                         <Button
                           type="button"
@@ -829,7 +839,7 @@ export function GoalEvidenceRail({
                   : buildStructuredGoalResponse(respondingRequest.expectedResponse, response)) &&
                   !(
                     respondingRequest.expectedResponse.kind === 'evidence' &&
-                    attachments.files.some((attachment) => attachment.status === 'ready')
+                    attachments.files.some(isStoredEvidence)
                   ))
               }
               onClick={() => void submitResponse()}

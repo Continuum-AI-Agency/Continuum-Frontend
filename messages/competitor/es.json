@@ -329,7 +329,7 @@
   "m_06fd96a024": "Conecta tu cuenta comercial de Instagram para investigar competidores. Aún puedes seguir por nombre abajo.",
   "m_5377f4faab": "Para investigar competidores, conecta tu cuenta de Instagram a través de Facebook. La conexión solo por Instagram no cumple este requisito. Aún puedes seguir por nombre abajo.",
   "m_cc8343ea25": "La función de búsqueda de Instagram no está disponible temporalmente. Vuelve a conectar tu cuenta de empresa de Instagram o inténtalo de nuevo en breve. Aún puedes realizar el seguimiento por nombre a continuación.",
-  "m_6350040fdf": "No se pudo encontrar una cuenta pública de empresa o creador en Instagram.",
+  "m_39ce2cc9fe": "Instagram no compartió esa cuenta. Solo comparte cuentas de empresa y de creador, así que una cuenta personal, una privada o un nombre mal escrito se ven igual desde aquí. Revisa cómo está escrito.",
   "m_d4a941e932": "Eso no es un enlace a un canal de YouTube. Pega la URL del canal, el nombre de usuario (@) o el ID del canal.",
   "m_00b628ff1a": "No se encontró ningún canal de YouTube para ese enlace.",
   "m_2db1ff4466": "La búsqueda en YouTube no está disponible en este momento. Inténtalo de nuevo en breve o borra el campo de YouTube.",
@@ -363,7 +363,6 @@
   "m_d7b97822f8": "Vincula una cuenta de empresa de Instagram a esta marca para buscar competidores.",
   "m_0f3a0c82c9": "Para consultar la información de la competencia, es necesario que la cuenta de Instagram de esta marca esté conectada a través de Facebook. Actualmente, solo está conectada con Instagram, lo que impide que Meta acceda a otras cuentas.",
   "m_0d3946410e": "Esa cuenta es demasiado grande o no está disponible temporalmente. Inténtalo de nuevo o elige otro nombre de usuario.",
-  "m_b4372fdef6": "No se encontró ninguna cuenta pública de empresa o creador asociada a ese nombre de usuario.",
   "m_02335a8b64": "No se pudo cargar ese competidor. Prueba con el @nombre de usuario exacto (por ejemplo, @nike).",
   "m_4f0da9474b": "Las publicaciones de la competencia no están disponibles en este momento.",
   "m_b25335d535": "Busca el @nombre de usuario de un competidor…",
@@ -435,5 +434,6 @@
   "m_1a11942826": "Texto modificado",
   "m_3ae93a54d5": "Anuncio de duración prolongada",
   "m_8d8c9ab2e4": "Aumento de volumen",
-  "m_2ec89bfa8a": "Cambio de tema creativo"
+  "m_2ec89bfa8a": "Cambio de tema creativo",
+  "instagram_search_failed": "La búsqueda en Instagram no funcionó. Inténtalo de nuevo en un momento. También puedes seguirlo por nombre abajo."
 }

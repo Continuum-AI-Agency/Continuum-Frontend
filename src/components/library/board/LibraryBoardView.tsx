@@ -55,6 +55,7 @@ import {
 import { setAssetReviewState, transitionReviewStatus } from '@/lib/library/review';
 import { normalizeReviewStatus, REVIEW_STATUS_ORDER } from '@/lib/library/reviewStatus';
 import { useLibraryAccess } from '@/lib/library/useBrandRole';
+import { useDisplayCustomFields } from '@/lib/library/useSeededLabels';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { useMentionTargets } from '../detail/useMentionTargets';
@@ -207,7 +208,7 @@ export function LibraryBoardView({
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
   // Every field can group the board; the lane shapes live in boardGrouping.
-  const groupableFields = customFields ?? [];
+  const groupableFields = useDisplayCustomFields(customFields);
 
   // A field deleted (or made non-groupable) while it was the board's group-by
   // must not strand the board on a dimension that no longer exists.

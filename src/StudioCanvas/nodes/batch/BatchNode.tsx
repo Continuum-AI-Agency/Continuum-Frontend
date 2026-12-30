@@ -581,7 +581,7 @@ export function BatchNode({ id, data, selected }: NodeProps<ReactFlowNode<BatchN
               ref={fileInputRef}
               type="file"
               multiple
-              accept="image/*,video/*"
+              accept="image/*,.heic,.heif,video/*"
               className="hidden"
               onChange={handleUpload}
             />

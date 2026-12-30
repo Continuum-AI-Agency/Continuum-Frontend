@@ -53,28 +53,31 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast-imperative';
+import { useUiErrorMessage } from '@/i18n/errors';
 import {
   createCustomField,
   deleteCustomField,
   updateCustomField,
 } from '@/lib/library/customFields';
+import { displayCustomField } from '@/lib/library/seededLabels';
+import type { LibraryMessageKey } from '@/lib/media/filters';
 
-const TYPE_LABEL: Record<CustomFieldType, string> = {
-  single_select: 'Single select',
-  multi_select: 'Multi select',
-  text: 'Text',
-  date: 'Date',
-  number: 'Number',
-  checkbox: 'Checkbox',
-  rating: 'Rating',
-  user: 'User',
-  user_multi: 'People',
-  url: 'URL',
-  status: 'Status',
-  long_text: 'Long text',
-};
+const TYPE_LABEL_KEYS = {
+  single_select: 'fieldTypeSingleSelect',
+  multi_select: 'fieldTypeMultiSelect',
+  text: 'fieldTypeText',
+  date: 'fieldTypeDate',
+  number: 'fieldTypeNumber',
+  checkbox: 'fieldTypeCheckbox',
+  rating: 'rating_9f295304',
+  user: 'fieldTypeUser',
+  user_multi: 'fieldTypePeople',
+  url: 'fieldTypeUrl',
+  status: 'status_920e413c',
+  long_text: 'fieldTypeLongText',
+} as const satisfies Record<CustomFieldType, LibraryMessageKey>;
 
-const CREATABLE_TYPES = Object.keys(TYPE_LABEL) as CustomFieldType[];
+const CREATABLE_TYPES = Object.keys(TYPE_LABEL_KEYS) as CustomFieldType[];
 
 // The types defined by a list of options. A status is a select whose every option
 // carries a colour, so the board and the chips can show the stage at a glance.
@@ -94,6 +97,7 @@ export type CustomFieldManagerDialogProps = {
   brandId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The fields as stored: what is not edited here must go back unchanged, never translated. */
   fields: CustomField[];
   /** Re-reads the vocabulary after a write, so every surface sees the same list. */
   onChanged: () => void | Promise<void>;
@@ -107,17 +111,18 @@ export function CustomFieldManagerDialog({
   onChanged,
 }: CustomFieldManagerDialogProps) {
   const translateUi = useUiTranslations('library');
+  const uiErrorText = useUiErrorMessage();
 
   const [busy, setBusy] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<CustomField | null>(null);
 
-  const run = async (work: () => Promise<unknown>, failure: string) => {
+  const run = async (work: () => Promise<unknown>, failure: LibraryMessageKey) => {
     setBusy(true);
     try {
       await work();
       await onChanged();
     } catch (err) {
-      toast.error(`${failure} · ${(err as Error).message}`);
+      toast.error(`${translateUi(failure)} · ${uiErrorText(err)}`);
     } finally {
       setBusy(false);
     }
@@ -125,17 +130,19 @@ export function CustomFieldManagerDialog({
 
   const renameField = (field: CustomField, name: string) => {
     const trimmed = name.trim();
-    if (!trimmed || trimmed === field.name) return;
+    // Blurring an untouched translated name is not a rename.
+    const shownName = displayCustomField(field, translateUi).name;
+    if (!trimmed || trimmed === field.name || trimmed === shownName) return;
     void run(
       () => updateCustomField({ brandId, fieldId: field.id, name: trimmed }),
-      'Renaming the field failed',
+      'fieldRenameFailed',
     );
   };
 
   const saveOptions = (field: CustomField, options: CustomFieldOptions) => {
     void run(
       () => updateCustomField({ brandId, fieldId: field.id, options }),
-      'Saving the options failed',
+      'fieldOptionsFailed',
     );
   };
 
@@ -152,7 +159,7 @@ export function CustomFieldManagerDialog({
           updateCustomField({ brandId, fieldId: field.id, position: neighbour.position }),
           updateCustomField({ brandId, fieldId: neighbour.id, position: field.position }),
         ]),
-      'Reordering failed',
+      'fieldReorderFailed',
     );
   };
 
@@ -160,7 +167,7 @@ export function CustomFieldManagerDialog({
     const field = pendingDelete;
     setPendingDelete(null);
     if (!field) return;
-    void run(() => deleteCustomField({ brandId, fieldId: field.id }), 'Deleting the field failed');
+    void run(() => deleteCustomField({ brandId, fieldId: field.id }), 'fieldDeleteFailed');
   };
 
   const atCapacity = fields.length >= MAX_CUSTOM_FIELDS_PER_BRAND;
@@ -209,7 +216,7 @@ export function CustomFieldManagerDialog({
               <NewFieldForm
                 busy={busy}
                 onCreate={(input) =>
-                  run(() => createCustomField({ brandId, ...input }), 'Creating the field failed')
+                  run(() => createCustomField({ brandId, ...input }), 'fieldCreateFailed')
                 }
               />
             )}
@@ -225,7 +232,7 @@ export function CustomFieldManagerDialog({
           <AlertDialogHeader>
             <AlertDialogTitle className="text-sm">
               {translateUi('delete_fdd77e66')}
-              {pendingDelete?.name}”?
+              {pendingDelete ? displayCustomField(pendingDelete, translateUi).name : null}”?
             </AlertDialogTitle>
             <AlertDialogDescription className="text-xs">
               {translateUi('every_value_your_assets_hold_for_th_a0e67bb2')}
@@ -269,6 +276,11 @@ function FieldRow({
   const [draftOption, setDraftOption] = useState('');
   const isSelect = CHOICE_TYPES.includes(field.type);
   const options = customFieldChoiceOptions(field);
+  const shownField = displayCustomField(field, translateUi);
+  const shownLabels = new Map(
+    customFieldChoiceOptions(shownField).map((option) => [option.id, option.label]),
+  );
+  const shownLabel = (option: CustomFieldOption) => shownLabels.get(option.id) ?? option.label;
 
   const addOption = () => {
     const label = draftOption.trim();
@@ -280,7 +292,9 @@ function FieldRow({
   const relabelOption = (optionId: string, label: string) => {
     const trimmed = label.trim();
     const existing = options.find((option) => option.id === optionId);
-    if (!trimmed || !existing || existing.label === trimmed) return;
+    if (!trimmed || !existing) return;
+    // Blurring an untouched translated label is not a rename.
+    if (trimmed === existing.label || trimmed === shownLabel(existing)) return;
     // The id is untouched: the assets holding it keep their answer, and the new
     // label shows up wherever it is read.
     onSaveOptions(
@@ -306,16 +320,20 @@ function FieldRow({
     <div className="rounded-lg border border-border p-2">
       <div className="flex items-center gap-1.5">
         <Input
-          defaultValue={field.name}
+          defaultValue={shownField.name}
           disabled={busy}
-          aria-label={translateUi('field_name_value0_65741a14', { value0: String(field.name) })}
+          aria-label={translateUi('field_name_value0_65741a14', {
+            value0: String(shownField.name),
+          })}
           className="h-7 border-transparent bg-transparent px-1.5 text-xs font-medium shadow-none hover:border-border focus-visible:border-border"
           onBlur={(event) => onRename(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter') event.currentTarget.blur();
           }}
         />
-        <span className="shrink-0 text-2xs text-muted-foreground">{TYPE_LABEL[field.type]}</span>
+        <span className="shrink-0 text-2xs text-muted-foreground">
+          {translateUi(TYPE_LABEL_KEYS[field.type])}
+        </span>
         <div className="flex shrink-0 items-center">
           <Button
             type="button"
@@ -323,7 +341,7 @@ function FieldRow({
             size="icon"
             className="size-6 text-muted-foreground"
             disabled={busy || !canMoveUp}
-            aria-label={translateUi('move_value0_up_4f93d150', { value0: String(field.name) })}
+            aria-label={translateUi('move_value0_up_4f93d150', { value0: String(shownField.name) })}
             onClick={onMoveUp}
           >
             <ChevronUp className="size-3.5" />
@@ -334,7 +352,9 @@ function FieldRow({
             size="icon"
             className="size-6 text-muted-foreground"
             disabled={busy || !canMoveDown}
-            aria-label={translateUi('move_value0_down_7c18b9ea', { value0: String(field.name) })}
+            aria-label={translateUi('move_value0_down_7c18b9ea', {
+              value0: String(shownField.name),
+            })}
             onClick={onMoveDown}
           >
             <ChevronDown className="size-3.5" />
@@ -345,7 +365,7 @@ function FieldRow({
             size="icon"
             className="size-6 text-muted-foreground hover:text-destructive"
             disabled={busy}
-            aria-label={translateUi('delete_value0_8782b778', { value0: String(field.name) })}
+            aria-label={translateUi('delete_value0_8782b778', { value0: String(shownField.name) })}
             onClick={onDelete}
           >
             <Trash2 className="size-3.5" />
@@ -363,7 +383,7 @@ function FieldRow({
                   defaultValue={option.color ?? STATUS_PALETTE[0]}
                   disabled={busy}
                   aria-label={translateUi('colour_of_value0_f30861fb', {
-                    value0: String(option.label),
+                    value0: String(shownLabel(option)),
                   })}
                   className="size-6 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0"
                   onBlur={(event) => {
@@ -374,9 +394,11 @@ function FieldRow({
                 />
               ) : null}
               <Input
-                defaultValue={option.label}
+                defaultValue={shownLabel(option)}
                 disabled={busy}
-                aria-label={translateUi('option_value0_9080106c', { value0: String(option.label) })}
+                aria-label={translateUi('option_value0_9080106c', {
+                  value0: String(shownLabel(option)),
+                })}
                 className="h-7 border-transparent bg-transparent px-1.5 text-xs shadow-none hover:border-border focus-visible:border-border"
                 onBlur={(event) => relabelOption(option.id, event.target.value)}
                 onKeyDown={(event) => {
@@ -390,7 +412,7 @@ function FieldRow({
                 className="size-6 shrink-0 text-muted-foreground"
                 disabled={busy}
                 aria-label={translateUi('remove_option_value0_f13ad12d', {
-                  value0: String(option.label),
+                  value0: String(shownLabel(option)),
                 })}
                 onClick={() => removeOption(option.id)}
               >
@@ -404,7 +426,7 @@ function FieldRow({
               disabled={busy}
               placeholder={translateUi('add_an_option_e74b28f5')}
               aria-label={translateUi('add_an_option_to_value0_d3334080', {
-                value0: String(field.name),
+                value0: String(shownField.name),
               })}
               className="h-7 px-1.5 text-xs"
               onChange={(event) => setDraftOption(event.target.value)}
@@ -422,7 +444,7 @@ function FieldRow({
               className="size-6 shrink-0 text-muted-foreground"
               disabled={busy || draftOption.trim().length === 0}
               aria-label={translateUi('add_option_to_value0_6e50a77c', {
-                value0: String(field.name),
+                value0: String(shownField.name),
               })}
               onClick={addOption}
             >
@@ -473,7 +495,10 @@ function RatingScalePicker({
         >
           <SelectValue
             items={Object.fromEntries(
-              Array.from({ length: 10 }, (_, index) => [String(index + 1), `${index + 1} stars`]),
+              Array.from({ length: 10 }, (_, index) => [
+                String(index + 1),
+                `${index + 1} ${translateUi('stars_b2547aa0')}`,
+              ]),
             )}
           />
         </SelectTrigger>
@@ -547,12 +572,19 @@ function NewFieldForm({
             className="h-8 w-32 text-xs"
             aria-label={translateUi('new_field_type_4c2511b1')}
           >
-            <SelectValue items={TYPE_LABEL} />
+            <SelectValue
+              items={Object.fromEntries(
+                CREATABLE_TYPES.map((candidate) => [
+                  candidate,
+                  translateUi(TYPE_LABEL_KEYS[candidate]),
+                ]),
+              )}
+            />
           </SelectTrigger>
           <SelectContent>
             {CREATABLE_TYPES.map((candidate) => (
               <SelectItem key={candidate} value={candidate} className="text-xs">
-                {TYPE_LABEL[candidate]}
+                {translateUi(TYPE_LABEL_KEYS[candidate])}
               </SelectItem>
             ))}
           </SelectContent>

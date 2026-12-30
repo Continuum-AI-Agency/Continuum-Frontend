@@ -6,10 +6,11 @@
 // Loads both assets and their version lists itself, so a caller only needs ids.
 
 import type { MediaAsset, MediaAssetVersion } from '@continuum/contracts';
-import { useTranslations as useUiTranslations } from 'next-intl';
+import { useLocale, useTranslations as useUiTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { Spinner } from '@/components/icons';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import type { UiLocale } from '@/i18n/config';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { listAssetVersions } from '@/lib/library/versions';
 import { resolveStageMedia } from '../stageMedia';
@@ -24,7 +25,13 @@ type Props = {
   onOpenChange: (open: boolean) => void;
 };
 
-type Loaded = { options: CompareOption[]; initialAId: string; initialBId: string; title: string };
+type Loaded = {
+  options: CompareOption[];
+  initialAId: string;
+  initialBId: string;
+  labelA: string;
+  labelB: string;
+};
 
 async function loadAsset(brandId: string, assetId: string): Promise<MediaAsset> {
   const query = new URLSearchParams({ brandId, assetId, limit: '1' });
@@ -41,19 +48,23 @@ async function loadAsset(brandId: string, assetId: string): Promise<MediaAsset> 
 function assetOptions(
   asset: MediaAsset,
   versions: MediaAssetVersion[],
+  locale: UiLocale,
+  currentLabel: string,
 ): { options: CompareOption[]; head: CompareOption } {
   const name = asset.title ?? asset.fileName;
   if (versions.length === 0) {
     const head: CompareOption = {
       id: `asset:${asset.id}`,
       label: name,
-      optionLabel: `${name} · current`,
-      caption: `${name} · Current`,
+      optionLabel: `${name} · ${currentLabel.toLocaleLowerCase(locale)}`,
+      caption: `${name} · ${currentLabel}`,
       media: resolveStageMedia({ asset, viewedVersion: null }),
     };
     return { options: [head], head };
   }
-  const options = versions.map((version) => versionCompareOption(asset, version, `${name} · `));
+  const options = versions.map((version) =>
+    versionCompareOption(asset, version, `${name} · `, locale, currentLabel),
+  );
   const headIndex = Math.max(
     0,
     versions.findIndex((version) => version.isHead),
@@ -61,7 +72,12 @@ function assetOptions(
   return { options, head: options[headIndex] };
 }
 
-async function loadComparison(brandId: string, assetIds: readonly string[]): Promise<Loaded> {
+async function loadComparison(
+  brandId: string,
+  assetIds: readonly string[],
+  locale: UiLocale,
+  currentLabel: string,
+): Promise<Loaded> {
   const [firstId, secondId] = assetIds;
   if (!firstId || !secondId || firstId === secondId) {
     throw new Error('Select exactly two different assets to compare');
@@ -72,7 +88,7 @@ async function loadComparison(brandId: string, assetIds: readonly string[]): Pro
         loadAsset(brandId, assetId),
         listAssetVersions({ brandId, assetId }),
       ]);
-      return assetOptions(asset, versions);
+      return assetOptions(asset, versions, locale, currentLabel);
     }),
   );
   const [a, b] = [sides[0].head, sides[1].head];
@@ -80,13 +96,15 @@ async function loadComparison(brandId: string, assetIds: readonly string[]): Pro
     options: [...sides[0].options, ...sides[1].options],
     initialAId: a.id,
     initialBId: b.id,
-    title: `Compare ${a.label} and ${b.label}`,
+    labelA: a.label,
+    labelB: b.label,
   };
 }
 
 export function CompareAssetsDialog({ brandId, assetIds, open, onOpenChange }: Props) {
   const translateUi = useUiTranslations('library');
 
+  const locale = useLocale();
   const uiErrorText = useUiErrorMessage();
 
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -99,7 +117,7 @@ export function CompareAssetsDialog({ brandId, assetIds, open, onOpenChange }: P
     let cancelled = false;
     setLoaded(null);
     setError(null);
-    loadComparison(brandId, assetIds)
+    loadComparison(brandId, assetIds, locale, translateUi('currentVersion'))
       .then((result) => {
         if (!cancelled) setLoaded(result);
       })
@@ -109,7 +127,7 @@ export function CompareAssetsDialog({ brandId, assetIds, open, onOpenChange }: P
     return () => {
       cancelled = true;
     };
-  }, [brandId, key, open, uiErrorText]);
+  }, [brandId, key, open, uiErrorText, locale, translateUi]);
 
   if (loaded && open) {
     return (
@@ -120,7 +138,10 @@ export function CompareAssetsDialog({ brandId, assetIds, open, onOpenChange }: P
         options={loaded.options}
         initialAId={loaded.initialAId}
         initialBId={loaded.initialBId}
-        title={loaded.title}
+        title={translateUi('compare_value0_and_value1_ce4441ad', {
+          value0: loaded.labelA,
+          value1: loaded.labelB,
+        })}
       />
     );
   }

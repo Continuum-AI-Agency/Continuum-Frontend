@@ -4,6 +4,7 @@ import type { MediaCollection } from '@continuum/contracts';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import type { DragEvent } from 'react';
 import { ChevronRight } from '@/components/icons';
+import { displayCollectionName } from '@/lib/library/seededLabels';
 import { cn } from '@/lib/utils';
 import { collectionTrail } from './collectionTrail';
 
@@ -66,7 +67,7 @@ export function LibraryBreadcrumbs({
                 drop.overCollectionId === segment.id && 'bg-primary/10 ring-2 ring-primary/50',
               )}
             >
-              {segment.name}
+              {displayCollectionName(segment, translateUi)}
             </button>
           </span>
         );

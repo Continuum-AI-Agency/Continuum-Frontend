@@ -7,7 +7,11 @@ import type {
   MediaAsset,
   MediaAssetTechnicalFields,
 } from '@continuum/contracts';
-import { libraryAspectRatioBin, libraryAspectRatioBinSchema } from '@continuum/contracts';
+import {
+  libraryAspectRatioBin,
+  libraryAspectRatioBinSchema,
+  needsConvertedStill,
+} from '@continuum/contracts';
 import type { MediaAssetRow } from './schema';
 
 function parseDetectedObjects(raw: Record<string, unknown>[] | null): DetectedObject[] {
@@ -128,6 +132,9 @@ export function displayDerivativeKey(storagePath: string): string {
 // covers both paths; callers that fed `assetSignablePaths(rows)` into
 // mintSignedUrls get the thumbnail for free instead of hand-wiring it per route.
 // An image with no poster gets its display derivative as the thumbnail.
+// An iPhone HEIC stored as an image is signed as its converted still, or as nothing while that
+// is being made: every tile, stage and picker draws `signedUrl`, and only Safari paints a HEIC.
+// Its original stays reachable by id (/api/library/sign with `download`).
 export function rowToSignedMediaAsset(
   row: MediaAssetRow,
   signedUrls: ReadonlyMap<string, string>,
@@ -139,5 +146,14 @@ export function rowToSignedMediaAsset(
     signedUrls.get(row.storage_path) ?? null,
     signedUrls.get(thumbnailPath ?? displayDerivativeKey(row.storage_path)) ?? null,
   );
+  if (
+    row.kind === 'image' &&
+    needsConvertedStill({ fileName: row.file_name, mimeType: row.mime_type })
+  ) {
+    const still =
+      preview?.state === 'ready' && preview.kind === 'image' ? (preview.signedUrl ?? null) : null;
+    asset.signedUrl = still;
+    asset.thumbnailUrl = thumbnailPath ? asset.thumbnailUrl : still;
+  }
   return preview === undefined ? asset : { ...asset, preview };
 }

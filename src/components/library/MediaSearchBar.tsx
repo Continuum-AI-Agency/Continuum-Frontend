@@ -18,6 +18,8 @@ import { Search, Spinner, X } from '@/components/icons';
 import type { UiLocale } from '@/i18n/config';
 import { http } from '@/lib/api/http';
 import {
+  type FilterChipDisplay,
+  libraryLabel,
   libraryRatingField,
   SOURCE_LABEL,
   structuredFilterChips,
@@ -130,6 +132,14 @@ const KIND_LABEL: Record<MediaKind, string> = {
   file: 'Project files',
 };
 
+const REVIEW_STATUS_KEYS = {
+  none: 'reviewStatusNone',
+  draft: 'reviewStatusDraft',
+  in_review: 'reviewStatusInReview',
+  needs_changes: 'reviewStatusNeedsChanges',
+  approved: 'reviewStatusApproved',
+} as const satisfies Record<MediaReviewStatus, string>;
+
 function shortDate(iso: string, locale: UiLocale = 'en'): string {
   return new Date(iso).toLocaleDateString(locale, {
     month: 'short',
@@ -143,22 +153,36 @@ export function interpretedFilterChips(
   filters: InterpretedFilters,
   fields: readonly CustomField[] = [],
   locale: UiLocale = 'en',
+  translate?: FilterChipDisplay['translate'],
 ): { key: string; label: string }[] {
+  const shown = (label: string) => (translate ? libraryLabel(label, translate) : label);
   const chips: { key: string; label: string }[] = [];
-  if (filters.kind) chips.push({ key: 'kind', label: KIND_LABEL[filters.kind] });
-  if (filters.tags?.length) chips.push({ key: 'tags', label: `Tagged ${filters.tags.join(', ')}` });
+  if (filters.kind) chips.push({ key: 'kind', label: shown(KIND_LABEL[filters.kind]) });
+  if (filters.tags?.length) {
+    const tags = filters.tags.join(', ');
+    chips.push({ key: 'tags', label: translate?.('searchTagged', { tags }) ?? `Tagged ${tags}` });
+  }
   if (filters.source)
-    chips.push({ key: 'source', label: SOURCE_LABEL[filters.source] ?? filters.source });
+    chips.push({ key: 'source', label: shown(SOURCE_LABEL[filters.source] ?? filters.source) });
   if (filters.reviewStatus) {
     const status = filters.reviewStatus.replaceAll('_', ' ');
-    chips.push({ key: 'reviewStatus', label: status[0].toUpperCase() + status.slice(1) });
+    chips.push({
+      key: 'reviewStatus',
+      label:
+        translate?.(REVIEW_STATUS_KEYS[filters.reviewStatus]) ??
+        status[0].toUpperCase() + status.slice(1),
+    });
   }
   if (filters.createdAfter || filters.createdBefore) {
-    const from = filters.createdAfter ? shortDate(filters.createdAfter, locale) : 'Any time';
-    const to = filters.createdBefore ? shortDate(filters.createdBefore, locale) : 'now';
+    const from = filters.createdAfter
+      ? shortDate(filters.createdAfter, locale)
+      : (translate?.('searchAnyTime') ?? 'Any time');
+    const to = filters.createdBefore
+      ? shortDate(filters.createdBefore, locale)
+      : (translate?.('searchNow') ?? 'now');
     chips.push({ key: 'created', label: `${from} – ${to}` });
   }
-  for (const chip of structuredFilterChips(filters, fields)) {
+  for (const chip of structuredFilterChips(filters, fields, translate && { locale, translate })) {
     chips.push({ key: chip.id, label: chip.label });
   }
   return chips;
@@ -340,6 +364,10 @@ export function MediaSearchBar({
     void runSearch(query, { interpret: true });
   }
 
+  const interpretedChips = interpreted
+    ? interpretedFilterChips(interpreted.filters, customFields, calendarLocale, translateUi)
+    : [];
+
   return (
     <div className={cn('flex flex-col gap-1', className)}>
       <form
@@ -369,10 +397,9 @@ export function MediaSearchBar({
           </button>
         )}
       </form>
-      {interpreted &&
-      interpretedFilterChips(interpreted.filters, customFields, calendarLocale).length > 0 ? (
+      {interpretedChips.length > 0 ? (
         <div data-testid="nl-search-filters" className="flex flex-wrap items-center gap-1 px-1">
-          {interpretedFilterChips(interpreted.filters, customFields, calendarLocale).map((chip) => (
+          {interpretedChips.map((chip) => (
             <span
               key={chip.key}
               data-testid="nl-search-filter"

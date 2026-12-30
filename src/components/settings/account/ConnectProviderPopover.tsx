@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState, useTransition } from 'react';
+import { useId, useState, useTransition } from 'react';
 import { Plus, RefreshCw, TriangleAlert, UserPlus } from '@/components/icons';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import { FigmaIcon } from '@/components/shared/icons';
@@ -58,6 +58,7 @@ export function ConnectProviderPopover({
   const uiErrorMessage = useUiErrorMessage();
 
   const tUi = useTranslations('settings');
+  const cannotPublishId = useId();
 
   const { show } = useToast();
   const router = useRouter();
@@ -331,7 +332,7 @@ export function ConnectProviderPopover({
                 <div key={providerId}>
                   <div
                     className={cn(
-                      'flex items-center gap-3 rounded-md px-2 py-2',
+                      'flex flex-wrap items-center gap-3 rounded-md px-2 py-2',
                       comingSoon ? 'opacity-60' : 'hover:bg-muted/40',
                     )}
                   >
@@ -363,6 +364,41 @@ export function ConnectProviderPopover({
                       <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled>
                         {tUi('m_e4115be258')}
                       </Button>
+                    ) : providerId === 'facebook' ? (
+                      // Facebook is the login that can publish, so it is named and filled whether
+                      // or not Meta is connected; Instagram only still reads results.
+                      <div className="basis-full space-y-1.5 pl-11">
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="default"
+                            size="sm"
+                            className="h-7 gap-1 px-2 text-xs"
+                            title={connected ? tUi('m_3ef08a456b') : undefined}
+                            onClick={() => handleConnect(providerId)}
+                            disabled={isPending}
+                          >
+                            {connected ? (
+                              <RefreshCw className="h-3 w-3" />
+                            ) : (
+                              <Plus className="h-3 w-3" />
+                            )}
+                            Facebook
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 gap-1 px-2 text-xs"
+                            aria-describedby={cannotPublishId}
+                            onClick={() => handleConnect(providerId, { metaMode: 'instagram' })}
+                            disabled={isPending}
+                          >
+                            {tUi('m_c45285b1f3')}
+                          </Button>
+                        </div>
+                        <p id={cannotPublishId} className="text-xs text-muted-foreground">
+                          {tUi('m_cad8dacc5a')}
+                        </p>
+                      </div>
                     ) : connected ? (
                       <div className="flex items-center gap-1">
                         {providerId === 'google' ? (
@@ -389,18 +425,6 @@ export function ConnectProviderPopover({
                             {tUi('m_82f86eb9b4')}
                           </Button>
                         ) : null}
-                        {providerId === 'facebook' ? (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-7 px-2 text-xs"
-                            title={tUi('m_cad8dacc5a')}
-                            onClick={() => handleConnect(providerId, { metaMode: 'instagram' })}
-                            disabled={isPending}
-                          >
-                            {tUi('m_c45285b1f3')}
-                          </Button>
-                        ) : null}
                         <Button
                           variant="ghost"
                           size="icon"
@@ -415,29 +439,6 @@ export function ConnectProviderPopover({
                           disabled={isPending}
                         >
                           <RefreshCw className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    ) : providerId === 'facebook' ? (
-                      <div className="flex items-center gap-1">
-                        <Button
-                          variant="default"
-                          size="sm"
-                          className="h-7 gap-1 px-2 text-xs"
-                          onClick={() => handleConnect(providerId)}
-                          disabled={isPending}
-                        >
-                          <Plus className="h-3 w-3" />
-                          Facebook
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 gap-1 px-2 text-xs"
-                          title={tUi('m_cad8dacc5a')}
-                          onClick={() => handleConnect(providerId, { metaMode: 'instagram' })}
-                          disabled={isPending}
-                        >
-                          {tUi('m_c45285b1f3')}
                         </Button>
                       </div>
                     ) : providerId === 'linkedin' ? (

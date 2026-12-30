@@ -3,6 +3,7 @@
 // the file, so its name proves nothing; identical bytes do. Matching on sha256 + size
 // lets the drop point at the stored asset instead of saving a second copy.
 
+import { needsConvertedStill } from '@continuum/contracts';
 import { mediaSchema } from '@/lib/media/supabase-media';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { computeChecksum, type SupabaseBrowserClient } from './uploadMediaAsset';
@@ -51,6 +52,18 @@ export async function findExistingAssetByContent(
       .maybeSingle();
     if (error || !data) return null;
     const row = data as MatchingRow;
+
+    // A phone photo is shown from its converted still, which the caller reads by id; a still that
+    // is not made yet must not read as "not stored" and upload the photo again.
+    if (needsConvertedStill({ fileName: params.file.name, mimeType: params.file.type })) {
+      return {
+        assetId: row.id,
+        versionId: row.head_version_id,
+        storagePath: row.storage_path,
+        bucket: row.bucket,
+        signedUrl: '',
+      };
+    }
 
     const response = await (deps.fetchImpl ?? fetch)('/api/library/sign', {
       method: 'POST',

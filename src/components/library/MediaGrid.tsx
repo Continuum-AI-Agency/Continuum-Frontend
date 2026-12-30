@@ -8,6 +8,7 @@ import { ImagePlus, Spinner } from '@/components/icons';
 import { stagger } from '@/components/ui/Motion';
 import type { CaptionStyle } from '@/lib/clips/clipCaptionStyle';
 import { formatCustomFieldValue } from '@/lib/library/customFieldValue';
+import { useDisplayCustomFields } from '@/lib/library/useSeededLabels';
 import { cn } from '@/lib/utils';
 import { useMentionTargets } from './detail/useMentionTargets';
 import { type CardFieldValue, MediaCard } from './MediaCard';
@@ -84,12 +85,13 @@ export function MediaGrid({
   onToggleSelected,
   previewFrame = 'native',
   card,
-  cardFields = [],
+  cardFields: storedFields,
   fieldValues,
   onStackDrop,
   firstIndex = 0,
 }: Props) {
   const translateUi = useUiTranslations('library');
+  const cardFields = useDisplayCustomFields(storedFields);
   const fieldDisplay = useCardFieldDisplay();
   const { fields: BUILT_IN_CARD_FIELDS } = useLibraryFieldOptions();
 

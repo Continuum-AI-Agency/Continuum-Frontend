@@ -38,6 +38,7 @@ import {
 } from '@/lib/organic/calendar-draft-persistence';
 import type { CalendarPostAccountsByPlatform } from '@/lib/organic/calendar-posts';
 import { calendarDestinations } from '@/lib/organic/calendarDestinations';
+import { applyPlannerLens, countHiddenPosts } from '@/lib/organic/calendarVisibility';
 import { draftCopyGap, evaluateDraftReadiness } from '@/lib/organic/draftReadiness';
 import { restoreDrafts } from '@/lib/organic/drafts-trash';
 import { findDraftInDays } from '@/lib/organic/groupDraft';
@@ -85,6 +86,7 @@ import { CalendarToolbar } from './CalendarToolbar';
 import {
   buildDayRange,
   buildWeekDays,
+  drawnDayIds,
   formatDayId,
   formatWeekHeading,
   formatWeekRange,
@@ -102,6 +104,7 @@ import {
   useDraftDeletionConfirmation,
 } from './DraftDeletionConfirmation';
 import { DraftsTrashControls } from './DraftsTrashControls';
+import { HiddenPostsNotice } from './HiddenPostsNotice';
 import { MissingDraftPanel } from './MissingDraftPanel';
 import { PlannerAttentionDock } from './PlannerAttentionDock';
 import { ListViewSkeleton, MonthGridSkeleton, PlannerViewSkeleton } from './PlannerViewSkeletons';
@@ -816,6 +819,7 @@ function OrganicCalendarWorkspaceInner({
   // `drafts` below stays derived from the unfiltered set, which is what keeps the rail,
   // the banner and the toolbar's counts honest while a lens is on.
   const showPlanned = useCalendarStore((state) => state.showPlanned);
+  const setShowPlanned = useCalendarStore((state) => state.setShowPlanned);
   const gridDays = React.useMemo(() => {
     const localTitle = placeholderTitler({
       newPost: uiText('newPost'),
@@ -832,13 +836,8 @@ function OrganicCalendarWorkspaceInner({
     const localizedDays = destinationDays.map((day) =>
       localizeCalendarDay(day, uiLocale, uiText('unscheduled_42eee02'), titleOf),
     );
-    if (isViewCleared) return localizedDays.map((day) => ({ ...day, slots: [] }));
-    if (showPlanned) return localizedDays;
-    return localizedDays.map((day) => ({
-      ...day,
-      slots: day.slots.filter((slot) => !slot.contentPlanId),
-    }));
-  }, [destinationDays, isViewCleared, showPlanned, uiLocale, uiText]);
+    return applyPlannerLens(localizedDays, { viewMode, isViewCleared, showPlanned });
+  }, [destinationDays, isViewCleared, showPlanned, uiLocale, uiText, viewMode]);
   // A published draft and its platform post are one post on the grid, counted once.
   const gridPostedContent = React.useMemo(
     () => postsNotOnCalendar(postedContent, gridDays),
@@ -889,6 +888,25 @@ function OrganicCalendarWorkspaceInner({
     const monthEnd = new Date(monthAnchorDate.getFullYear(), monthAnchorDate.getMonth() + 1, 0);
     return buildDayRange(monthStart, monthEnd).map((day) => day.id);
   }, [viewMode, visibleWeekDays, listDays, monthAnchorDate]);
+
+  const countedDayIds = React.useMemo(
+    () => drawnDayIds(viewMode, monthAnchorDate, visibleDayIds),
+    [viewMode, monthAnchorDate, visibleDayIds],
+  );
+  const hiddenPostCount = React.useMemo(
+    () => countHiddenPosts(destinationDays, gridDays, countedDayIds),
+    [destinationDays, gridDays, countedDayIds],
+  );
+  const handleShowAllPosts = React.useCallback(() => {
+    restoreView();
+    setShowPlanned(true);
+  }, [restoreView, setShowPlanned]);
+  // The list shows every loaded post; week and month show only their own days.
+  const visiblePostedCount = React.useMemo(() => {
+    if (viewMode === 'list') return postedContent.length;
+    const counted = new Set(countedDayIds);
+    return postedContent.filter((post) => counted.has(post.dayId)).length;
+  }, [postedContent, viewMode, countedDayIds]);
 
   // Where a "+" with no day of its own lands (the toolbar button, the right-click
   // "New post"): the day the user last clicked, else today when it is on screen,
@@ -1823,7 +1841,10 @@ function OrganicCalendarWorkspaceInner({
                     gridProgress={gridProgress}
                     gridStatus={gridStatus}
                     gridError={gridError}
-                    postedContentCount={postedContent.length}
+                    postedContentCount={visiblePostedCount}
+                    draftsLoad={
+                      draftsLoadError ? 'failed' : isCalendarHydrated ? 'ready' : 'loading'
+                    }
                     isFetchingPostedContent={isFetchingPostedContent}
                     onFetchPostedContent={fetchExternalPosts}
                     trashControls={
@@ -1840,6 +1861,7 @@ function OrganicCalendarWorkspaceInner({
                       ) : null
                     }
                   />
+                  <HiddenPostsNotice count={hiddenPostCount} onShowAll={handleShowAllPosts} />
                   {draftsLoadError ? (
                     <div
                       role="alert"

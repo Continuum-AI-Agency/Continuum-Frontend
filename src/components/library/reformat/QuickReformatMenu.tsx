@@ -27,12 +27,12 @@ import {
 import { toast } from '@/components/ui/toast-imperative';
 import { runImageReformat } from '@/lib/library/reformatImage';
 
-const LABELS: Record<ImageReformatPreset, string> = {
-  square: 'Square',
-  portrait: 'Portrait',
-  vertical: 'Vertical',
-  landscape: 'Landscape',
-};
+const PRESET_KEYS = {
+  square: 'square_c11092bc',
+  portrait: 'portrait_f71094c3',
+  vertical: 'reformatVertical',
+  landscape: 'landscape_e658d3ae',
+} as const satisfies Record<ImageReformatPreset, string>;
 
 type ReformatSourceAsset = Pick<MediaAsset, 'id' | 'kind'> & Partial<Pick<MediaAsset, 'signedUrl'>>;
 
@@ -67,7 +67,7 @@ export function useQuickReformat({
       outputMode: TransformOutputMode = 'derivative',
     ) => {
       if (unavailable || running || !asset || !brandId) return;
-      const label = `${LABELS[preset]} · ${IMAGE_REFORMAT_ASPECT_RATIOS[preset]}`;
+      const label = `${translateUi(PRESET_KEYS[preset])} · ${IMAGE_REFORMAT_ASPECT_RATIOS[preset]}`;
       setRunning(`${mode}:${preset}`);
       try {
         const result = await runImageReformat({
@@ -141,7 +141,7 @@ export function QuickReformatMenu({
           <DropdownMenuSubContent className="w-52">
             {IMAGE_REFORMAT_PRESETS.map((preset) => (
               <DropdownMenuItem key={preset} onSelect={() => void reformat('crop', preset)}>
-                <span>{LABELS[preset]}</span>
+                <span>{translateUi(PRESET_KEYS[preset])}</span>
                 <span className="ml-auto font-mono text-xs text-muted-foreground">
                   {IMAGE_REFORMAT_ASPECT_RATIOS[preset]}
                 </span>
@@ -156,7 +156,7 @@ export function QuickReformatMenu({
           <DropdownMenuSubContent className="w-52">
             {IMAGE_REFORMAT_PRESETS.map((preset) => (
               <DropdownMenuItem key={preset} onSelect={() => void reformat('smart_expand', preset)}>
-                <span>{LABELS[preset]}</span>
+                <span>{translateUi(PRESET_KEYS[preset])}</span>
                 <span className="ml-auto font-mono text-xs text-muted-foreground">
                   {IMAGE_REFORMAT_ASPECT_RATIOS[preset]}
                 </span>
@@ -175,7 +175,7 @@ export function QuickReformatMenu({
                 key={preset}
                 onSelect={() => void reformat('crop', preset, 'new_version')}
               >
-                <span>{LABELS[preset]}</span>
+                <span>{translateUi(PRESET_KEYS[preset])}</span>
                 <span className="ml-auto font-mono text-xs text-muted-foreground">
                   {IMAGE_REFORMAT_ASPECT_RATIOS[preset]}
                 </span>

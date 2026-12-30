@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 import type { BrandIntegrationSummary } from '@/lib/integrations/brandProfile';
+import common from '../../../messages/common/en.json';
 
 const startMetaSync = mock(async (_input: unknown) => ({ url: 'https://example.test/oauth' }));
 const unusedSync = () => ({ mutateAsync: mock(async () => ({ url: '' })) });
@@ -50,6 +51,13 @@ const renderCard = () =>
   );
 
 describe('BrandIntegrationsManager Meta row', () => {
+  it('says in visible text that the Instagram-only login cannot publish', () => {
+    renderCard();
+    const notice = screen.getByText(common.m_cad8dacc5a);
+    const instagramOnly = screen.getByRole('button', { name: 'Instagram only' });
+    expect(instagramOnly.getAttribute('aria-describedby')).toBe(notice.id);
+  });
+
   it('starts Business Login for Instagram from "Instagram only"', async () => {
     renderCard();
     fireEvent.click(screen.getByRole('button', { name: 'Instagram only' }));

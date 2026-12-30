@@ -13,7 +13,7 @@
 // and the comment partition need it too, so the rail no longer owns the fetch.
 
 import type { MediaAsset, MediaAssetVersion } from '@continuum/contracts';
-import { LIBRARY_ACCEPT_ATTRIBUTE } from '@continuum/contracts';
+import { LIBRARY_ACCEPT_ATTRIBUTE, needsConvertedStill } from '@continuum/contracts';
 import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -103,7 +103,12 @@ function toDisplay(version: MediaAssetVersion, commentCount: number): VersionDis
     versionNumber: version.versionNumber,
     fileName: version.fileName,
     mimeType: version.mimeType,
-    signedUrl: version.signedUrl ?? null,
+    // Only Safari paints a HEIC: its version draws the converted still, and tries the original
+    // while there is none (VersionPreview falls back to an icon where that does not paint).
+    signedUrl:
+      (needsConvertedStill(version) ? version.preview?.signedUrl : null) ??
+      version.signedUrl ??
+      null,
     authorName: version.authorName ?? null,
     note: version.note ?? null,
     createdAt: version.createdAt,
@@ -137,8 +142,13 @@ function VersionPreview({
   version: Pick<VersionDisplay, 'mimeType' | 'signedUrl' | 'fileName' | 'stillUrl'>;
   className?: string;
 }) {
+  const [unpaintableUrl, setUnpaintableUrl] = useState<string | null>(null);
   const base = cn('flex items-center justify-center overflow-hidden rounded bg-muted', className);
-  if (version.signedUrl && version.mimeType.startsWith('image/')) {
+  if (
+    version.signedUrl &&
+    version.signedUrl !== unpaintableUrl &&
+    version.mimeType.startsWith('image/')
+  ) {
     return (
       <div className={base}>
         <img
@@ -147,6 +157,7 @@ function VersionPreview({
           src={version.signedUrl}
           alt={version.fileName}
           loading="lazy"
+          onError={() => setUnpaintableUrl(version.signedUrl)}
           className="h-full w-full object-cover"
         />
       </div>
