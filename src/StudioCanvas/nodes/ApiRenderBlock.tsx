@@ -118,7 +118,11 @@ export function ApiRenderBlock({
   // The faces the last render refusal named (cq B61): shown with its two ways past, in place of
   // the error line. Null when the last refusal, if any, was about something else.
   const [fontRefusal, setFontRefusal] = useState<string[] | null>(null);
-  const fontUpload = useMissingFontsUpload(brandId, () => setFontRefusal(null));
+  const fontUpload = useMissingFontsUpload(
+    brandId,
+    () => setFontRefusal(null),
+    data.templateKey ? { templateKey: data.templateKey, bindingId: data.bindingId ?? null } : null,
+  );
   const [final, setFinal] = useState(false);
   const role = useActiveBrandContext().permissions.find(
     (permission) => permission.brand_profile_id === brandId,

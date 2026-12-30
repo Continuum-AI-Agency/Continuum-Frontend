@@ -512,7 +512,10 @@ export function RenderConfirmDialog({
   }, [open, resolving, rooms.ready, runCheck]);
 
   // «Subir fuentes»: once a face lands, the batch is checked again and may need no call at all.
-  const fontUpload = useMissingFontsUpload(brandId, () => void runCheck());
+  const fontUpload = useMissingFontsUpload(brandId, () => void runCheck(), {
+    templateKey,
+    bindingId,
+  });
   // The faces the refusal named; an older server names none, and the contract still knows them.
   const missingFonts = namedMissingFonts.length
     ? namedMissingFonts
@@ -689,8 +692,7 @@ export function RenderConfirmDialog({
       >
         <DialogHeader>
           <DialogTitle>
-            {translateUi('render_6d89eb7d')} {plural(rows.length, 'row')} ·{' '}
-            {plural(fileCount, 'file')}
+            {translateUi('renderRowsFiles', { rows: rows.length, files: fileCount })}
           </DialogTitle>
           <DialogDescription>{templateName}</DialogDescription>
         </DialogHeader>
@@ -995,7 +997,7 @@ export function RenderConfirmDialog({
             ) : (
               <Play data-icon="inline-start" aria-hidden />
             )}{' '}
-            {translateUi('render_6d89eb7d')} {plural(fileCount, 'file')}
+            {translateUi('renderFiles', { files: fileCount })}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -3,24 +3,35 @@
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useRef, useState } from 'react';
 import { toast } from '@/components/ui/toast-imperative';
-import { uploadTemplateFontFiles } from '@/lib/library/templateSources';
+import { type RenderFontScope, uploadTemplateFontFiles } from '@/lib/library/templateSources';
 
 // «Subir fuentes» where a render was refused for faces (cq B61): store each file under the
 // PostScript name it carries — the name a template asks for — say what landed, and ask the render
-// again once something did. A role the Backend refuses (403) gets one sentence about the role.
+// again once something did. The render's own upload is open to every brand member (owner decision
+// 2026-12-30); the role sentence is only for a Backend that still sends it to the editors' upload.
 
-export function useMissingFontsUpload(brandId: string | null | undefined, onStored: () => void) {
+export function useMissingFontsUpload(
+  brandId: string | null | undefined,
+  onStored: () => void,
+  render?: RenderFontScope | null,
+) {
   const translateUi = useUiTranslations('forge');
   const [uploading, setUploading] = useState(false);
   const stored = useRef(onStored);
   stored.current = onStored;
+  const templateKey = render?.templateKey;
+  const bindingId = render?.bindingId ?? null;
 
   const upload = useCallback(
     async (files: File[]) => {
       if (!brandId || !files.length) return;
       setUploading(true);
       try {
-        const result = await uploadTemplateFontFiles(brandId, files);
+        const result = await uploadTemplateFontFiles(
+          brandId,
+          files,
+          templateKey ? { templateKey, bindingId } : undefined,
+        );
         if (result.stored.length)
           toast.success(
             translateUi('fonts_added_value0_664da924', { value0: result.stored.join(', ') }),
@@ -39,7 +50,7 @@ export function useMissingFontsUpload(brandId: string | null | undefined, onStor
         setUploading(false);
       }
     },
-    [brandId, translateUi],
+    [brandId, templateKey, bindingId, translateUi],
   );
 
   return { upload, uploading };

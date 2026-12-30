@@ -1,14 +1,18 @@
 /**
- * «Subir fuentes» where a render was refused (cq B61): what landed is said, the render is asked
- * again only when something landed, and a role the Backend refuses gets one sentence about the role
- * instead of one line per file.
+ * «Subir fuentes» where a render was refused (cq B61): the upload is scoped to the template being
+ * rendered, what landed is said, the render is asked again only when something landed, and a role
+ * refused by a Backend without the render's own upload gets one sentence instead of one per file.
  */
 
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 type Upload = { stored: string[]; refused: string[]; forbidden?: boolean };
 const uploadMock = mock(
-  async (_brandId: string, _files: readonly File[]): Promise<Upload> => ({
+  async (
+    _brandId: string,
+    _files: readonly File[],
+    _render?: { templateKey: string; bindingId?: string | null },
+  ): Promise<Upload> => ({
     stored: [],
     refused: [],
   }),
@@ -36,9 +40,12 @@ afterEach(() => {
   said.length = 0;
 });
 
-function setup(brandId: string | null = BRAND) {
+function setup(
+  brandId: string | null = BRAND,
+  render: { templateKey: string; bindingId?: string | null } | null = null,
+) {
   const onStored = mock(() => undefined);
-  const { result } = renderHook(() => useMissingFontsUpload(brandId, onStored));
+  const { result } = renderHook(() => useMissingFontsUpload(brandId, onStored, render));
   return { result, onStored };
 }
 
@@ -47,10 +54,17 @@ describe('useMissingFontsUpload', () => {
     uploadMock.mockImplementation(async () => ({ stored: ['AcmeDisplay-Bold'], refused: [] }));
     const { result, onStored } = setup();
     await act(() => result.current.upload([FACE]));
-    expect(uploadMock).toHaveBeenCalledWith(BRAND, [FACE]);
+    expect(uploadMock).toHaveBeenCalledWith(BRAND, [FACE], undefined);
     expect(said).toEqual([{ tone: 'success', title: 'Fonts added: AcmeDisplay-Bold' }]);
     expect(onStored).toHaveBeenCalledTimes(1);
     expect(result.current.uploading).toBe(false);
+  });
+
+  test('from a render, the upload is scoped to the template being rendered', async () => {
+    uploadMock.mockImplementation(async () => ({ stored: ['AcmeDisplay-Bold'], refused: [] }));
+    const { result } = setup(BRAND, { templateKey: '331', bindingId: null });
+    await act(() => result.current.upload([FACE]));
+    expect(uploadMock).toHaveBeenCalledWith(BRAND, [FACE], { templateKey: '331', bindingId: null });
   });
 
   test('a refused file is said with its reason, and nothing is asked again', async () => {
@@ -66,7 +80,7 @@ describe('useMissingFontsUpload', () => {
     expect(onStored).not.toHaveBeenCalled();
   });
 
-  test('a role the Backend refuses gets one sentence about the role', async () => {
+  test('a role refused by an older Backend gets one sentence about the role', async () => {
     uploadMock.mockImplementation(async () => ({
       stored: [],
       refused: [
