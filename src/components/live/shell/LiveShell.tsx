@@ -242,9 +242,12 @@ function RemakeEntryDialog({
   brandId,
   open,
   onOpenChange,
+  forClient,
 }: {
   brandId: string;
   open: boolean;
+  /** The client's view (or an owner's preview of it): the read is drawn without its cost. */
+  forClient: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const copy = useRemakeCopy();
@@ -256,7 +259,7 @@ function RemakeEntryDialog({
           <DialogDescription>{copy.dropHint}</DialogDescription>
         </DialogHeader>
         <Suspense fallback={null}>
-          <RemakeDropZonePart.Component brandId={brandId} />
+          <RemakeDropZonePart.Component brandId={brandId} forClient={forClient} />
         </Suspense>
       </DialogContent>
     </Dialog>
@@ -703,6 +706,7 @@ function LiveShellBody({
               />
               <RemakeEntryDialog
                 brandId={brandId}
+                forClient={clientView}
                 open={remakeEntryOpen}
                 onOpenChange={setRemakeEntryOpen}
               />
@@ -711,6 +715,7 @@ function LiveShellBody({
                 <Suspense fallback={null}>
                   <RemakeDialogPart.Component
                     brandId={brandId}
+                    forClient={clientView}
                     source={dropped}
                     open={dropped !== null}
                     onOpenChange={(open) => {

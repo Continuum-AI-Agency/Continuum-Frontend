@@ -53,6 +53,8 @@ export type CreativesCopy = {
   renewalFailed: string;
   lifeListEmpty: string;
   lockedTitle: string;
+  /** The client's card: locked, with nothing to buy and no plan named (billing is the agency's). */
+  lockedForClientTitle: string;
   lockedPreview: string;
   activatePlan: (plan: string) => string;
   perMonth: (price: string) => string;
@@ -108,6 +110,7 @@ const ES: CreativesCopy = {
   renewalFailed: 'No se pudo enviar a la bandeja.',
   lifeListEmpty: 'Ningún anuncio activo tiene entrega para leer su vida.',
   lockedTitle: 'Tu plan no incluye esto',
+  lockedForClientTitle: 'Todavía no está activo',
   lockedPreview: 'Vista previa genérica: no es el resultado real.',
   activatePlan: (plan) => `Activar ${plan}`,
   perMonth: (price) => `${price} USD al mes`,
@@ -163,6 +166,7 @@ const EN: CreativesCopy = {
   renewalFailed: 'Could not send it to the inbox.',
   lifeListEmpty: 'No active ad has delivery to read its life from.',
   lockedTitle: "Your plan doesn't include this",
+  lockedForClientTitle: 'Not on yet',
   lockedPreview: 'Generic preview: not the real result.',
   activatePlan: (plan) => `Turn on ${plan}`,
   perMonth: (price) => `${price} USD a month`,

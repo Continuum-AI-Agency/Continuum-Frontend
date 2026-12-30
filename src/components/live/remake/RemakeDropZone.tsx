@@ -21,8 +21,11 @@ export function RemakeDropZone({
   brandId,
   className,
   libraryAssetId,
+  forClient = false,
 }: {
   brandId: string;
+  /** The client's view (or an owner's preview of it): the dialog draws no cost. */
+  forClient?: boolean;
   className?: string;
   /** A Library item to remake instead of a link (set by the Library's own action). */
   libraryAssetId?: string;
@@ -106,7 +109,13 @@ export function RemakeDropZone({
           </p>
         ) : null}
       </div>
-      <RemakeDialog brandId={brandId} onOpenChange={setOpen} open={open} source={source} />
+      <RemakeDialog
+        brandId={brandId}
+        forClient={forClient}
+        onOpenChange={setOpen}
+        open={open}
+        source={source}
+      />
     </>
   );
 }

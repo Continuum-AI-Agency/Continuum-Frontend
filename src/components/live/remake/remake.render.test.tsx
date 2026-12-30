@@ -13,6 +13,7 @@ import commonEs from '../../../../messages/common/es.json';
 import {
   FAILED,
   READY_BLOCKED,
+  READY_CLIENT,
   READY_EN,
   READY_ES,
   REFUSED,
@@ -251,6 +252,29 @@ describe('RemakeDialog', () => {
     );
     const failed = await screen.findByTestId('remake-failed');
     expect(failed.textContent).toContain('must be public');
+  });
+
+  it('the client view shows the structure with no cost, balance or billing word', async () => {
+    inspectionAnswers = [READY_CLIENT];
+    render(
+      <Providers>
+        <Remake.RemakeDialog
+          brandId={SYNTHETIC_BRAND_ID}
+          forClient
+          onOpenChange={() => undefined}
+          open
+          source={{ url: SYNTHETIC_URL }}
+        />
+      </Providers>,
+    );
+    const ready = await screen.findByTestId('remake-ready', undefined, { timeout: 5_000 });
+    expect(screen.getByTestId('remake-module-remake-beats')).toBeTruthy();
+    expect(screen.queryByTestId('remake-cost')).toBeNull();
+    expect(screen.getByTestId('remake-blocked').textContent).toBe(
+      'Tu agencia confirma esta versión antes de hacerla.',
+    );
+    expect(ready.textContent).not.toMatch(/costo|cr[eé]dito|saldo|cobra|USD|plan\b/i);
+    expect((screen.getByTestId('remake-confirm') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('speaks English, with the cost in credits and the same confirm', async () => {
