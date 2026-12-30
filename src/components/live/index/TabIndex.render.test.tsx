@@ -119,6 +119,15 @@ function publishNow() {
 const opened: Array<string | null> = [];
 let executeOpened = 0;
 
+function Cell({ module }: { module: (typeof MODULES)[number] }) {
+  return (
+    <div className="relative" data-testid="live-cell" data-module-id={module.id}>
+      <ArrivalMark target={`module:${module.id}`} />
+      {module.title}
+    </div>
+  );
+}
+
 /** The tab bar over a page that draws Ahora's cells, as the canvas would. */
 function Page() {
   const [canvasId, setCanvasId] = useState<string | null>(null);
@@ -143,17 +152,14 @@ function Page() {
             }}
           />
           <main>
-            {MODULES.map((module) => (
-              <div
-                key={module.id}
-                className="relative"
-                data-testid="live-cell"
-                data-module-id={module.id}
-              >
-                <ArrivalMark target={`module:${module.id}`} />
-                {module.title}
-              </div>
+            {MODULES.slice(0, 2).map((module) => (
+              <Cell key={module.id} module={module} />
             ))}
+            <section data-testid="live-canvas-section" data-section="family:operations">
+              {MODULES.slice(2).map((module) => (
+                <Cell key={module.id} module={module} />
+              ))}
+            </section>
           </main>
         </LiveContextProvider>
       </NextIntlClientProvider>
@@ -302,6 +308,37 @@ describe('the keyboard', () => {
     await until(() => !isOpen());
     await until(() => document.activeElement === now);
     expect(scrolled).not.toHaveBeenCalled();
+  });
+
+  it('a click on a section title goes to that section: the canvas scrolls, its first part glows', async () => {
+    publishNow();
+    render(<Page />);
+    await press(screen.getByTestId('live-tab-now'));
+    const title = within(menu() as HTMLElement)
+      .getAllByTestId('live-tab-index-section')
+      .find((node) => node.getAttribute('data-group') === 'family:operations') as HTMLElement;
+    expect(title.textContent).toBe('Operación');
+    await press(title);
+    await until(() => !isOpen());
+    expect(scrolled).toHaveBeenCalled();
+    const cell = document.querySelector(`[data-module-id="${moduleId(3)}"]`) as HTMLElement;
+    expect(within(cell).getByTestId('live-index-arrival')).toBeTruthy();
+    expect(document.querySelectorAll('[data-testid="live-index-arrival"]')).toHaveLength(1);
+    await until(() => document.activeElement === cell);
+    expect(opened).toEqual([]);
+  });
+
+  it('a section that is not drawn as one on the page goes to its first part', async () => {
+    publishNow();
+    render(<Page />);
+    await press(screen.getByTestId('live-tab-now'));
+    const title = within(menu() as HTMLElement)
+      .getAllByTestId('live-tab-index-section')
+      .find((node) => node.getAttribute('data-group') === 'kpis') as HTMLElement;
+    await press(title);
+    await until(() => !isOpen());
+    const cell = document.querySelector(`[data-module-id="${moduleId(2)}"]`) as HTMLElement;
+    expect(within(cell).getByTestId('live-index-arrival')).toBeTruthy();
   });
 
   it('a click on a part goes there too', async () => {

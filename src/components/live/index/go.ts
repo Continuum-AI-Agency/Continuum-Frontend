@@ -6,6 +6,7 @@ import { scrollIntoScroller, scrollParentOf } from '@/lib/live/scrollInto';
 import {
   currentRowKey,
   type PartBox,
+  type TabIndexGroup,
   type TabIndexRow,
   type TabIndexTarget,
   targetKey,
@@ -69,6 +70,23 @@ export function goToTarget(target: TabIndexTarget): HTMLElement | null {
   });
   markArrival(targetKey(target));
   return node;
+}
+
+/**
+ * Goes to the section a group's title names: the canvas scrolls to the top of the section its
+ * first part sits in, so the section's title shows, and that first part glows. A group that is not
+ * a section on the page (Sin novedades, Tus preguntas) goes to its first part. Returns the first
+ * part, for the focus.
+ */
+export function goToGroup(group: Pick<TabIndexGroup, 'rows'>): HTMLElement | null {
+  const first = group.rows[0];
+  if (!first) return null;
+  const part = locateTarget(first.target);
+  const section = part?.closest<HTMLElement>('[data-testid="live-canvas-section"]') ?? null;
+  if (!part || !section) return goToTarget(first.target);
+  scrollIntoScroller(section, { block: 'start', smooth: !reducedMotion() });
+  markArrival(targetKey(first.target));
+  return part;
 }
 
 /** The top of the view the parts scroll under: their scroller's top, or the page's (a phone). */
