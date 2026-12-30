@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, spyOn } from 'bun:test';
 import {
   isMultipartUploadUrl,
   multipartStorageUpload,
@@ -146,8 +146,18 @@ describe('multipartStorageUpload', () => {
       if (call === 'POST open') known = true;
       return known ? null : new Response(null, { status: 404 });
     });
-    await multipartStorageUpload({ ...params, accessToken, fetchImpl: fresh.fetchImpl, uploadUrl });
+    const progress: number[] = [];
+    await multipartStorageUpload({
+      ...params,
+      accessToken,
+      fetchImpl: fresh.fetchImpl,
+      uploadUrl,
+      onProgress: ({ uploadedBytes }) => progress.push(uploadedBytes),
+    });
     expect(fresh.state.joined).toBe(true);
+    // Nothing from the expired upload was shown as stored.
+    expect(progress[0]).toBe(0);
+    expect(progress).toEqual([...progress].sort((a, b) => a - b));
   });
 
   it('answers null when Storage will not open the upload, so TUS can take it', async () => {
@@ -157,5 +167,38 @@ describe('multipartStorageUpload', () => {
       await multipartStorageUpload({ ...params, accessToken, fetchImpl: s3.fetchImpl }),
     ).toBeNull();
     expect(s3.state.calls).toEqual(['POST open']);
+  });
+
+  it('answers null when Storage cannot be reached, but not when the caller paused', async () => {
+    const s3 = storage();
+    s3.failWith(() => {
+      throw new TypeError('Failed to fetch');
+    });
+    const timers = spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void) => {
+      queueMicrotask(run);
+      return 0;
+    }) as unknown as typeof setTimeout);
+    try {
+      expect(
+        await multipartStorageUpload({ ...params, accessToken, fetchImpl: s3.fetchImpl }),
+      ).toBeNull();
+    } finally {
+      timers.mockRestore();
+    }
+    expect(s3.state.calls).toHaveLength(4);
+
+    const pause = new AbortController();
+    s3.failWith(() => {
+      pause.abort();
+      throw new TypeError('Failed to fetch');
+    });
+    await expect(
+      multipartStorageUpload({
+        ...params,
+        accessToken,
+        fetchImpl: s3.fetchImpl,
+        signal: pause.signal,
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
   });
 });
