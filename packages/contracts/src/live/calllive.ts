@@ -61,8 +61,9 @@ export const callLiveQuestionSchema = z.object({
   /** Its index in the call's extraction (`call-question` reads it by this index). */
   index: z.number().int().nonnegative(),
   text: z.string().min(1).max(500),
-  /** The transcript's own words, [spanStart, spanEnd) of the stored plain text. */
-  quote: z.string().min(1),
+  /** The transcript's own words, [spanStart, spanEnd) of the stored plain text. Empty once the
+   *  call's words were purged. */
+  quote: z.string(),
   spanStart: z.number().int().nonnegative(),
   spanEnd: z.number().int().positive(),
   speaker: z.string().optional(),

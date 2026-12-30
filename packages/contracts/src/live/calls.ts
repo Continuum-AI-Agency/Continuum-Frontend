@@ -15,7 +15,8 @@ import { z } from 'zod';
 // The Granola call picker's contracts ride with the calls (they become calls).
 export * from './granola';
 
-export const liveCallSourceSchema = z.enum(['paste', 'upload', 'granola']);
+/** `listen` = heard in Live (V3); stored as `paste` before 2026-12-29. */
+export const liveCallSourceSchema = z.enum(['paste', 'upload', 'granola', 'listen']);
 export type LiveCallSource = z.infer<typeof liveCallSourceSchema>;
 
 export const liveCallFormatSchema = z.enum(['txt', 'vtt', 'srt', 'docx']);
@@ -30,6 +31,9 @@ export const callTranscriptInputSchema = z.object({
   title: z.string().trim().min(1).max(200),
   /** ISO datetime (or date) the call took place. */
   occurredAt: z.string().min(1),
+  /** The person who pastes or uploads it confirms the people on the call know it is transcribed and
+   *  kept (owner decision 2026-12-29). The web asks for it; it is stored as `consented_at`. */
+  consent: z.boolean().optional(),
 });
 export type CallTranscriptInput = z.infer<typeof callTranscriptInputSchema>;
 
@@ -37,8 +41,9 @@ export type CallTranscriptInput = z.infer<typeof callTranscriptInputSchema>;
 export const callTranscriptSpanSchema = z.object({
   start: z.number().int().nonnegative(),
   end: z.number().int().positive(),
-  /** The transcript's own words at [start, end). */
-  quote: z.string().min(1),
+  /** The transcript's own words at [start, end). Empty once the call's words were purged (its
+   *  retention, or a person): the item keeps its text, who and the minute, never the phrase. */
+  quote: z.string(),
   speaker: z.string().optional(),
   /** Seconds into the call, when the transcript had cue times (vtt/srt). */
   atSeconds: z.number().nonnegative().optional(),

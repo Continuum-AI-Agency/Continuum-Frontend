@@ -436,3 +436,32 @@ export function figureChangeDirection(change: string): FigureChangeDirection | n
   if (/^[=±]|^0+(?:[.,]0+)?\s*(?:%|pp)?$/u.test(value)) return 'flat';
   return null;
 }
+
+// ── A call's minute, cited ────────────────────────────────────────────────────────────────────
+
+/**
+ * A call's minute cited in an answer, inline in the sentence: `[min 22:02](call:<callId>#1322)`.
+ * The chat draws it as a link that opens the call's transcript at that line (or, once the call's
+ * words are gone, at what stayed); Jaina writes it from a `read_call` / `search_calls` result. No
+ * «Fuentes» footer: the citation lives in the line (answer format of 2026-12-16).
+ */
+const CALL_CITE = /^call:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:#(\d{1,6}))?$/i;
+
+export function chatCallCiteHref(callId: string, atSeconds: number | null): string {
+  return atSeconds === null ? `call:${callId}` : `call:${callId}#${Math.max(0, Math.floor(atSeconds))}`;
+}
+
+export function parseChatCallCite(href: string): { callId: string; atSeconds: number | null } | null {
+  const match = CALL_CITE.exec(href.trim());
+  if (!match?.[1]) return null;
+  return { callId: match[1].toLowerCase(), atSeconds: match[2] === undefined ? null : Number(match[2]) };
+}
+
+/** «min 22:02» (or «min 1:02:03»): how an answer names a call's minute. */
+export function chatCallMinuteLabel(atSeconds: number): string {
+  const whole = Math.max(0, Math.floor(atSeconds));
+  const h = Math.floor(whole / 3600);
+  const m = String(Math.floor((whole % 3600) / 60)).padStart(2, '0');
+  const s = String(whole % 60).padStart(2, '0');
+  return `min ${h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`}`;
+}
