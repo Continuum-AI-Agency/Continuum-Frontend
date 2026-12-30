@@ -5,15 +5,18 @@
 // serve for it (buildLiveAhoraPlan, the same function).
 //
 //   morning    08:40 — S1: what is waiting, last night, the month closing, a tired ad, the studio
-//   afternoon  16:20 — S2: 7 of the morning's 8 things done (LinkedIn still to reconnect);
+//   afternoon  16:20 — S2: 7 of the morning's 8 things done (the 2 drafts for tomorrow wait);
 //              «Anoche» gone; the tired ad paused; the competition appears; the plan is the one
 //              the reader gets on opening again after seeing the morning's order
 //   pill       09:30 — the morning page still open when a competitor launches: «1 novedad arriba»
 
 import {
   buildLiveAhoraPlan,
+  LIVE_RECOMMENDED_ACTIONS_TYPE,
+  type LiveActionsListResponse,
   type LiveAhoraPlan,
   type LiveEnvelope,
+  type LiveInboxAction,
   type LiveModule,
   type LiveNowPause,
 } from '@continuum/contracts';
@@ -246,18 +249,23 @@ function brief(scene: AhoraScene, locale: GalleryLocale): LiveModule {
   });
 }
 
+const PLANNER = '/organic?tab=planner';
+
+/**
+ * The posts that did not go out, as the Backend's failedPosts.ts serves them: one row per post (its
+ * name in «»), a dead connection grouped by network, each with its one action. By the afternoon
+ * LinkedIn is reconnected and the TikTok post rescheduled: nothing failed is left.
+ */
 function failedPosts(scene: AhoraScene, locale: GalleryLocale): LiveModule {
   const s = (en: string, es: string) => (locale === 'es' ? es : en);
-  const afternoon = scene === 'afternoon';
+  if (scene === 'afternoon') return moduleOf('publish-failed-alert', nothing, locale);
   const data = {
     severity: 'critical',
-    headline: afternoon
-      ? s('3 LinkedIn posts are still waiting', 'Faltan 3 publicaciones de LinkedIn')
-      : s('4 posts did not go out', '4 publicaciones no salieron'),
+    headline: s('5 posts did not go out', '5 publicaciones no salieron'),
     items: [
       {
-        id: 'post-tiktok',
-        title: s('«15-min challenge: day 1» did not go out', '«Reto 15 min: día 1» no salió'),
+        id: 'draft-tiktok-1',
+        title: s('«15-min challenge: day 1»', '«Reto 15 min: día 1»'),
         when: s('Wed 30 · 07:00', 'mié 30 · 07:00'),
         body: s(
           'TikTok limits posts from apps: move it to today',
@@ -265,6 +273,9 @@ function failedPosts(scene: AhoraScene, locale: GalleryLocale): LiveModule {
         ),
         tone: 'bad',
         platform: 'tiktok',
+        href: `${PLANNER}&draft=draft-tiktok-1`,
+        action: { label: s('Reschedule', 'Reprogramar'), kind: 'href', value: PLANNER },
+        draftIds: ['draft-tiktok-1'],
         dayId: '2026-12-30',
         time: '07:00',
         failure: {
@@ -276,14 +287,19 @@ function failedPosts(scene: AhoraScene, locale: GalleryLocale): LiveModule {
         },
       },
       {
-        id: 'post-linkedin',
-        title: s('3 LinkedIn posts did not go out', '3 publicaciones de LinkedIn no salieron'),
-        when: s('Tue 29 · 19:00', 'mar 29 · 19:00'),
+        id: 'linkedin:connection_expired',
+        title: s('LinkedIn · 3 posts', 'LinkedIn · 3 publicaciones'),
+        when: s('Tue 29', 'mar 29'),
         body: s('The connection expired on Mon 28', 'La conexión venció el lun 28'),
         tone: 'bad',
         platform: 'linkedin',
-        dayId: '2026-12-29',
-        time: '19:00',
+        href: `${PLANNER}&draft=draft-linkedin-1`,
+        action: {
+          label: s('Reconnect LinkedIn', 'Reconectar LinkedIn'),
+          kind: 'href',
+          value: '/settings/integrations',
+        },
+        draftIds: ['draft-linkedin-1', 'draft-linkedin-2', 'draft-linkedin-3'],
         failure: {
           kind: 'connection_expired',
           action: 'reconnect',
@@ -292,9 +308,274 @@ function failedPosts(scene: AhoraScene, locale: GalleryLocale): LiveModule {
           storedReason: null,
         },
       },
-    ].filter((item) => !afternoon || item.id === 'post-linkedin'),
+      {
+        id: 'draft-facebook-1',
+        title: s('«January promo»', '«Promo enero»'),
+        when: s('Tue 29 · 18:00', 'mar 29 · 18:00'),
+        body: s(
+          'We do not know if Facebook published it: check before posting it again',
+          'No sabemos si Facebook la publicó: revisa antes de repetirla',
+        ),
+        tone: 'warning',
+        platform: 'facebook',
+        href: `${PLANNER}&draft=draft-facebook-1`,
+        action: {
+          label: s('Check in the planner', 'Revisar en el planner'),
+          kind: 'href',
+          value: PLANNER,
+        },
+        draftIds: ['draft-facebook-1'],
+        dayId: '2026-12-29',
+        time: '18:00',
+        failure: {
+          kind: 'unconfirmed',
+          action: 'check_account',
+          tone: 'unconfirmed',
+          platform: 'facebook',
+          storedReason: null,
+        },
+      },
+    ],
   };
   return moduleOf('publish-failed-alert', ready(data, '2026-12-30T13:00:00.000Z'), locale);
+}
+
+const ACTION_AT = '2026-12-30T12:30:00.000Z';
+const actionId = (seed: string) => idOf(`action:${seed}`);
+
+function inboxAction(
+  over: Partial<LiveInboxAction> & Pick<LiveInboxAction, 'id' | 'title' | 'target'>,
+): LiveInboxAction {
+  return {
+    brandId: BRAND,
+    origin: 'optimizer',
+    sourceRef: { id: over.id },
+    kind: 'other',
+    before: [],
+    after: [],
+    projectedImpact: null,
+    status: 'proposed',
+    confirm: { tool: 'gallery', action: 'none', args: {} },
+    writesPlatform: true,
+    requiresAdmin: false,
+    adminReasons: [],
+    sessionRef: null,
+    proposedBy: { agent: 'optimizer', userId: null },
+    decidedBy: null,
+    decidedAt: null,
+    note: null,
+    error: null,
+    receipt: null,
+    revertOf: null,
+    revertedBy: null,
+    expiresAt: null,
+    createdAt: ACTION_AT,
+    updatedAt: ACTION_AT,
+    seq: 1,
+    ...over,
+  };
+}
+
+/**
+ * The approval queue the scene's «Lo que espera de ti» reads (the inbox's pending Actions), in the
+ * shapes the Backend's sources.ts files them: the Optimizer's pause (its own fields are its
+ * recommendation's status and effect), a budget raise Jaina proposed in a conversation, two drafts
+ * the planner holds for Thursday and a rule Claude asked for. By the afternoon only the drafts wait.
+ */
+export function ahoraSceneInbox(scene: AhoraScene, locale: GalleryLocale): LiveActionsListResponse {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  const pause = inboxAction({
+    id: actionId('pause'),
+    kind: 'pause',
+    title: s('Pause «Prospecting – Video 15s»', 'Pausar «Prospección – Video 15s»'),
+    target: {
+      platform: 'meta',
+      level: 'ad',
+      id: '120000000000001',
+      name: s('Prospecting – Video 15s', 'Prospección – Video 15s'),
+    },
+    before: [{ label: s('Recommendation', 'Recomendación'), value: s('pending', 'pendiente') }],
+    after: [
+      { label: s('Recommendation', 'Recomendación'), value: s('approved', 'aprobada') },
+      {
+        label: s('Effect', 'Efecto'),
+        value: s('The Optimizer pauses the ad', 'El Optimizer pausa el anuncio'),
+      },
+    ],
+    projectedImpact: {
+      text: s(
+        'Each trial class costs $214 MXN on this ad, 51% above the rest',
+        'Cada clase de prueba cuesta $214 MXN en este anuncio, 51% arriba del resto',
+      ),
+      figures: [{ label: s('per class', 'por clase'), value: -11, currency: 'MXN' }],
+      source: 'optimizer.recommendations.evidence.estImpactPerDay',
+    },
+  });
+  const budget = inboxAction({
+    id: actionId('budget'),
+    origin: 'chat',
+    kind: 'budget',
+    title: s('Raise «Carousel – Free class»', 'Subir «Carrusel – Clase gratis»'),
+    target: {
+      platform: 'meta',
+      level: 'adset',
+      id: '120000000000002',
+      name: s('Carousel – Free class', 'Carrusel – Clase gratis'),
+    },
+    before: [{ label: s('Daily budget', 'Presupuesto diario'), value: '$1,200' }],
+    after: [{ label: s('Daily budget', 'Presupuesto diario'), value: '$1,440' }],
+    spendEffect: {
+      label: s('Daily budget', 'Presupuesto diario'),
+      before: 1200,
+      after: 1440,
+      delta: 240,
+      currency: 'MXN',
+      cadence: 'per_day',
+    },
+    projectedImpact: {
+      text: s('It brings the most classes per peso', 'Es el que trae más clases por peso'),
+      figures: [{ label: s('classes a week', 'clases por semana'), value: 38, unit: 'count' }],
+      source: 'jaina.forecast',
+    },
+    sessionRef: { agent: 'jaina', sessionId: 'gallery-session-budget' },
+    proposedBy: { agent: 'jaina', userId: READER },
+  });
+  const draft = (seed: string, name: string, at: string) =>
+    inboxAction({
+      id: actionId(seed),
+      origin: 'organic',
+      kind: 'schedule',
+      title: name,
+      target: { platform: 'instagram', level: 'post', id: `draft-${seed}`, name },
+      before: [{ label: s('Status', 'Estado'), value: s('draft', 'borrador') }],
+      after: [
+        { label: s('Status', 'Estado'), value: s(`scheduled for ${at}`, `programado para ${at}`) },
+      ],
+      proposedBy: { agent: 'organic', userId: null },
+    });
+  const drafts = [
+    draft('reel', s('Train 15 min', 'Entrena 15 min'), '2026-12-31 12:00'),
+    draft('carousel', s('January challenge', 'Reto de enero'), '2026-12-31 18:00'),
+  ];
+  const rule = inboxAction({
+    id: actionId('rule'),
+    origin: 'chat',
+    kind: 'watch_rule',
+    title: s(
+      'Warn me if cost per class passes $150',
+      'Avisarme si el costo por clase pasa de $150',
+    ),
+    target: { platform: 'continuum', level: 'watchman', id: 'gallery-scout', name: 'Scout' },
+    after: [{ label: s('Rule', 'Regla'), value: s('on', 'activa') }],
+    writesPlatform: false,
+    sessionRef: { agent: 'mcp', sessionId: 'gallery-session-rule' },
+    proposedBy: { agent: 'mcp', userId: READER },
+  });
+  const actions = scene === 'afternoon' ? drafts : [pause, budget, ...drafts, rule];
+  return {
+    actions,
+    pending: actions.length,
+    access: { role: 'owner', canApprove: true, canApproveAdmin: true },
+    sources: [],
+  };
+}
+
+/**
+ * What the queue already decided (the inbox's history view): by the afternoon the reader approved
+ * the morning's seven changes and each was applied; in the morning only yesterday's are there.
+ */
+export function ahoraSceneHistory(
+  scene: AhoraScene,
+  locale: GalleryLocale,
+): LiveActionsListResponse {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  const done = (seed: string, title: string, decidedAt: string) =>
+    inboxAction({
+      id: actionId(`done-${seed}`),
+      title,
+      target: { platform: 'meta', level: 'ad', id: `done-${seed}`, name: title },
+      status: 'executed',
+      decidedBy: READER,
+      decidedAt,
+      receipt: {
+        before: [],
+        after: [],
+        executedAt: decidedAt,
+        summary: s('Read back on Meta', 'Leído de vuelta en Meta'),
+        revertPayload: null,
+        platformRef: `done-${seed}`,
+      },
+      updatedAt: decidedAt,
+    });
+  const today = [
+    done(
+      'pause',
+      s('Pause «Prospecting – Video 15s»', 'Pausar «Prospección – Video 15s»'),
+      '2026-12-30T15:02:00.000Z',
+    ),
+    done(
+      'budget',
+      s('Raise «Carousel – Free class»', 'Subir «Carrusel – Clase gratis»'),
+      '2026-12-30T15:03:00.000Z',
+    ),
+    done(
+      'rule',
+      s('Warn me if cost per class passes $150', 'Avisarme si el costo por clase pasa de $150'),
+      '2026-12-30T15:05:00.000Z',
+    ),
+    done(
+      'story',
+      s('Pause «Retargeting – Story 6s»', 'Pausar «Remarketing – Historia 6s»'),
+      '2026-12-30T16:10:00.000Z',
+    ),
+    done(
+      'image',
+      s('Lower «Prospecting – Image»', 'Bajar «Prospección – Imagen»'),
+      '2026-12-30T16:12:00.000Z',
+    ),
+    done(
+      'lookalike',
+      s('Widen «Lookalike 2%»', 'Ampliar «Similar 2%»'),
+      '2026-12-30T18:40:00.000Z',
+    ),
+    done(
+      'promo',
+      s('Pause «Promo – December»', 'Pausar «Promo – Diciembre»'),
+      '2026-12-30T19:30:00.000Z',
+    ),
+  ];
+  const yesterday = [
+    done(
+      'copy',
+      s('Pause «Copy B – Offer»', 'Pausar «Copy B – Oferta»'),
+      '2026-12-29T17:00:00.000Z',
+    ),
+  ];
+  const actions = scene === 'afternoon' ? [...today, ...yesterday] : yesterday;
+  return {
+    actions,
+    pending: 0,
+    access: { role: 'owner', canApprove: true, canApproveAdmin: true },
+    sources: [],
+  };
+}
+
+/** «Acciones recomendadas» as the Backend's actions/mapper.ts stores it: the queue as a feed. */
+function recommendedActions(scene: AhoraScene, locale: GalleryLocale): LiveModule {
+  const { actions } = ahoraSceneInbox(scene, locale);
+  const data = {
+    items: actions.map((action) => ({
+      id: action.id,
+      at: action.createdAt,
+      title: action.title,
+      actor: action.proposedBy.agent,
+      kind: action.kind,
+      tone: action.requiresAdmin ? 'warning' : 'info',
+    })),
+  };
+  return moduleOf(LIVE_RECOMMENDED_ACTIONS_TYPE, ready(data, ACTION_AT), locale, {
+    title: locale === 'es' ? 'Acciones recomendadas' : 'Recommended actions',
+  });
 }
 
 function scoutAlert(scene: AhoraScene, locale: GalleryLocale): LiveModule {
@@ -670,6 +951,7 @@ export function ahoraSceneModules(scene: AhoraScene, locale: GalleryLocale): Liv
     brief(scene, locale),
     failedPosts(scene, locale),
     scoutAlert(scene, locale),
+    recommendedActions(scene, locale),
     overnight(locale),
     pacing(scene, locale),
     fading(scene, locale),

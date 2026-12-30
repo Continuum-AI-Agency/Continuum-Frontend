@@ -43,6 +43,7 @@ import {
 import { type AhoraLine, ahoraLayout } from '../ahora/layout';
 import { LivePauseBanner } from '../ahora/PauseBanner';
 import { LivePauseProvider, useFramePause } from '../ahora/paused';
+import { ahoraPlaceOf, ahoraToday } from '../ahora/places';
 import type { Ahora } from '../ahora/useAhora';
 import { useCallCanvasSlots, useCallCells } from '../calllive/CallCanvasContext';
 import { FormsProvider } from '../forms/FormsProvider';
@@ -317,6 +318,11 @@ function CanvasLayer({
     () => (cells.extra.length > 0 ? [...laidOut, ...cells.extra] : laidOut),
     [laidOut, cells],
   );
+  const drawnById = useMemo(() => new Map(drawn.map((module) => [module.id, module])), [drawn]);
+  const ahoraDay = useMemo(
+    () => (ahora ? { today: ahoraToday(ahora.live), timeZone: ahora.live.timeZone } : null),
+    [ahora],
+  );
   // A paired original keeps the width its pair needs: its content alone would size it smaller.
   const stream = useMemo(
     () =>
@@ -436,6 +442,13 @@ function CanvasLayer({
             scroll={scroll}
             lede={call ? call.lede : lede ? <CanvasLede /> : undefined}
             top={ahora ? <AhoraPill ahora={ahora} /> : undefined}
+            dense={Boolean(ahora)}
+            renderSection={
+              ahora
+                ? (section, tools) =>
+                    ahoraPlaceOf({ section, byId: drawnById, locale, day: ahoraDay, tools })
+                : undefined
+            }
             sectionTools={
               ahora
                 ? (section) =>

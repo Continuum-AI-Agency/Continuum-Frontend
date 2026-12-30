@@ -44,6 +44,7 @@ import {
   withConclusion,
 } from '../composer/TurnProgress';
 import { formById, shapeOfModule, VisualCard } from '../forms';
+import { inboxQueryKeys } from '../inbox/keys';
 import { LiveCanvasView } from '../now/LiveCanvasView';
 import { LiveModuleFrame } from '../now/LiveModuleFrame';
 import { setActiveTurnProgress } from '../progress/store';
@@ -59,6 +60,8 @@ import {
   AHORA_TIME_ZONE,
   type AhoraScene,
   ahoraScene,
+  ahoraSceneHistory,
+  ahoraSceneInbox,
   pausedForPayment,
 } from './ahora';
 import { GALLERY_CANVAS_TURN, galleryCanvas, galleryCanvasId, galleryLede } from './canvas';
@@ -292,6 +295,23 @@ function GalleryAhora({
   const drawn = useMemo(() => ahoraScene(scene, locale), [scene, locale]);
   const [held, setHeld] = useState<LiveAhoraPlan>(drawn.shown);
   const client = useQueryClient();
+  useState(() => {
+    // The approval queue «Lo que espera de ti» reads and what it already decided, held as never
+    // stale: the harness reads nothing.
+    const updatedAt = Date.now() + 365 * 24 * 60 * 60_000;
+    client.setQueryData(
+      inboxQueryKeys.list(LIVE_HARNESS_BRAND_ID, 'pending'),
+      ahoraSceneInbox(scene, locale),
+      { updatedAt },
+    );
+    client.setQueryData(
+      inboxQueryKeys.list(LIVE_HARNESS_BRAND_ID, 'history'),
+      ahoraSceneHistory(scene, locale),
+      { updatedAt },
+    );
+    client.setQueryData(inboxQueryKeys.sync(LIVE_HARNESS_BRAND_ID), { changed: 0 }, { updatedAt });
+    return true;
+  });
   const ahora: Ahora = {
     shown: held,
     live: drawn.live,

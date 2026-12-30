@@ -1,0 +1,138 @@
+// The words Ahora's own presentations say (approved screens S1, S2, S5), in the brand's language:
+// a card always speaks the brand's language, never the reader's (owner, 2026-12-28).
+
+import type { LiveLocale } from '@continuum/contracts';
+
+const ES = {
+  waiting: {
+    dateLocale: 'es-MX',
+    empty: 'Nada espera de ti ahora.',
+    sub: 'un botón por fila · nada cambia sin ti',
+    subPaused: 'quedan aquí · se aplican cuando se pague',
+    more: (n: number, what: string) => `${n} más: ${what}`,
+    seeAll: (n: number) => `Ver las ${n}`,
+    doneToday: (done: number, of: number) =>
+      `Hiciste ${done} de ${of} hoy · lo hecho está en Ejecutar › Hecho`,
+    and: 'y',
+    planner: 'Planner',
+    optimizer: 'Optimizer',
+    scout: 'Scout',
+    claude: 'Claude',
+    jaina: 'Jaina',
+    reschedule: 'Reprogramar',
+    running: 'Activo',
+    daily: 'diarios',
+    pausedState: 'En pausa',
+    askWhy: 'Preguntar por qué',
+    apply: (platform: string) => `Aplicar en ${platform}`,
+    applying: 'Aplicando…',
+    applied: (platform: string) => `Aplicado en ${platform}`,
+    approvedOnly: 'Aprobado · se aplica en un momento',
+    review: 'Revisar',
+    reviewApprove: 'Revisar y aprobar',
+    paused: 'En pausa',
+    undo: 'Deshacer',
+    undoing: 'Deshaciendo…',
+    failed: 'No se pudo aplicar.',
+    whyQuestion: (headline: string) => `¿Por qué ${lowerFirst(headline)}?`,
+    notOut: 'no salió',
+    notOutMany: 'no salieron',
+    maybeOut: 'quizá no salió',
+    decide: 'espera una decisión',
+    postsOf: (n: number, network: string) => `${n} publicaciones de ${network}`,
+    postsShort: (n: number, network: string) => `${n} de ${network}`,
+    unconfirmed: (network: string) => `${network} sin confirmar`,
+    draftsShort: (n: number) =>
+      n === 1 ? '1 borrador por aprobar' : `${n} borradores por aprobar`,
+    draftsToday: (n: number) => (n === 1 ? '1 borrador sale hoy' : `${n} borradores salen hoy`),
+    draftsTomorrow: (n: number) =>
+      n === 1 ? '1 borrador sale mañana' : `${n} borradores salen mañana`,
+    draftsOn: (n: number, weekday: string) =>
+      n === 1 ? `1 borrador para el ${weekday}` : `${n} borradores para el ${weekday}`,
+    fromChat: (n: number, agent: string) =>
+      n === 1
+        ? `1 aprobación de tu conversación con ${agent}`
+        : `${n} aprobaciones de tus conversaciones con ${agent}`,
+    optimizerShort: (n: number) =>
+      n === 1 ? '1 cambio del Optimizer' : `${n} cambios del Optimizer`,
+    scoutShort: (n: number) => (n === 1 ? '1 alerta de Scout' : `${n} alertas de Scout`),
+    approvals: (n: number) => (n === 1 ? '1 aprobación' : `${n} aprobaciones`),
+  },
+};
+
+const EN: typeof ES = {
+  waiting: {
+    dateLocale: 'en-US',
+    empty: 'Nothing is waiting on you now.',
+    sub: 'one button per row · nothing changes without you',
+    subPaused: 'they stay here · they apply once it is paid',
+    more: (n: number, what: string) => `${n} more: ${what}`,
+    seeAll: (n: number) => `See all ${n}`,
+    doneToday: (done: number, of: number) =>
+      `You did ${done} of ${of} today · what's done is in Execute › Done`,
+    and: 'and',
+    planner: 'Planner',
+    optimizer: 'Optimizer',
+    scout: 'Scout',
+    claude: 'Claude',
+    jaina: 'Jaina',
+    reschedule: 'Reschedule',
+    running: 'Active',
+    daily: 'a day',
+    pausedState: 'Paused',
+    askWhy: 'Ask why',
+    apply: (platform: string) => `Apply on ${platform}`,
+    applying: 'Applying…',
+    applied: (platform: string) => `Applied on ${platform}`,
+    approvedOnly: 'Approved · it applies in a moment',
+    review: 'Review',
+    reviewApprove: 'Review and approve',
+    paused: 'Paused',
+    undo: 'Undo',
+    undoing: 'Undoing…',
+    failed: 'It could not be applied.',
+    whyQuestion: (headline: string) => `Why: ${headline}?`,
+    notOut: 'did not go out',
+    notOutMany: 'did not go out',
+    maybeOut: 'may not have gone out',
+    decide: 'waits for a decision',
+    postsOf: (n: number, network: string) => `${n} ${network} posts`,
+    postsShort: (n: number, network: string) => `${n} on ${network}`,
+    unconfirmed: (network: string) => `${network} unconfirmed`,
+    draftsShort: (n: number) => (n === 1 ? '1 draft to approve' : `${n} drafts to approve`),
+    draftsToday: (n: number) => (n === 1 ? '1 draft goes out today' : `${n} drafts go out today`),
+    draftsTomorrow: (n: number) =>
+      n === 1 ? '1 draft goes out tomorrow' : `${n} drafts go out tomorrow`,
+    draftsOn: (n: number, weekday: string) =>
+      n === 1 ? `1 draft for ${weekday}` : `${n} drafts for ${weekday}`,
+    fromChat: (n: number, agent: string) =>
+      n === 1
+        ? `1 approval from your conversation with ${agent}`
+        : `${n} approvals from your conversations with ${agent}`,
+    optimizerShort: (n: number) => (n === 1 ? '1 Optimizer change' : `${n} Optimizer changes`),
+    scoutShort: (n: number) => (n === 1 ? '1 Scout alert' : `${n} Scout alerts`),
+    approvals: (n: number) => (n === 1 ? '1 approval' : `${n} approvals`),
+  },
+};
+
+export type AhoraPlaceCopy = typeof ES;
+
+export const ahoraPlaceCopy = (locale: LiveLocale): AhoraPlaceCopy => (locale === 'es' ? ES : EN);
+
+const PROPER =
+  /^(Meta|Google|Facebook|Instagram|LinkedIn|TikTok|YouTube|Scout|Jaina|Claude|Optimizer)\b/;
+
+/** A sentence's first letter in lower case, after «·» or inside a question; names keep theirs. */
+export function lowerFirst(text: string): string {
+  if (!text || PROPER.test(text)) return text;
+  const [first = '', second = ''] = text;
+  // An acronym or a name with a capital inside ("ROAS", "TikTok") keeps its case.
+  if (second && second === second.toUpperCase() && second !== second.toLowerCase()) return text;
+  return first.toLocaleLowerCase() + text.slice(1);
+}
+
+/** "a, b y c" in the brand's language. */
+export function joinWords(parts: readonly string[], and: string): string {
+  if (parts.length <= 1) return parts[0] ?? '';
+  return `${parts.slice(0, -1).join(', ')} ${and} ${parts[parts.length - 1]}`;
+}

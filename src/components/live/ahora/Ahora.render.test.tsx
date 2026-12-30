@@ -74,6 +74,10 @@ beforeAll(async () => {
   setSystemTime(new Date(AHORA_SCENE_NOW.morning));
   await (await import('@/components/live/archetypes')).preloadArchetypes();
   ({ NowPanel } = await import('../now/NowPanel'));
+  // The scene's module bodies (the approval queue's among them) load before the first draw.
+  await (await import('../now/NowPanel')).preloadCanvasRenderers(
+    ahoraScenePlan('morning', 'en').modules,
+  );
   ({ LiveContextProvider } = await import('../shell/LiveContext'));
   ({ foldModulesIntoCache } = await import('@/lib/live/api'));
 }, COLD_IMPORT_TIMEOUT_MS);

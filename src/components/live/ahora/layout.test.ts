@@ -91,8 +91,9 @@ describe('the morning (S1)', () => {
     expect(waiting?.placements.map((placement) => [placement.row, placement.colSpan])).toEqual([
       [1, 8],
       [2, 8],
+      [3, 8],
     ]);
-    expect(waiting?.rows.length).toBe(2);
+    expect(waiting?.rows.length).toBe(3);
   });
 
   it('folds the slot with nothing to say into «Sin novedades», with its reason', () => {
@@ -266,7 +267,10 @@ describe('paused for non-payment (S5)', () => {
     const waiting = layout.stream.sections.find((section) => section.slot === 'waiting');
     const scout = scene.modules.find((module) => module.type === 'watchman-paid-alert');
     const failed = scene.modules.find((module) => module.type === 'publish-failed-alert');
-    expect(waiting?.placements.map((cell) => cell.id)).toEqual([failed?.id ?? '']);
+    const queue = scene.modules.find((module) => module.type === 'actions-recommended');
+    expect(new Set(waiting?.placements.map((cell) => cell.id))).toEqual(
+      new Set([failed?.id ?? '', queue?.id ?? '']),
+    );
     expect(scout?.envelope.status).toBe('missing');
     const watch = layout.paused.filter((line) => line.id === 'watch');
     expect(watch).toEqual([{ id: 'watch', title: 'Scout y Optimizer', note: null }]);
