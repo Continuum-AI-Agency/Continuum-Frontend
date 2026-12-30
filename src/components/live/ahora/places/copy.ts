@@ -84,6 +84,21 @@ const ES = {
     posts: 'Publicaciones',
     open: 'Abrir',
   },
+  questions: {
+    title: 'Tus preguntas',
+    count: (n: number) => (n === 1 ? '1 pregunta' : `${n} preguntas`),
+    note: 'solo tú las ves · cada una abre su tablero',
+    readOnly: 'solo lectura',
+    seeAll: (n: number) => `Ver las ${n}`,
+    seeFewer: 'Ver menos',
+    wait: 'Espera tu aprobación',
+    none: 'Sin cambios',
+    justNow: 'ahora',
+    minutesAgo: (n: number) => `hace ${n} min`,
+    hoursAgo: (n: number) => `hace ${n} h`,
+    yesterday: 'ayer',
+    open: (title: string) => `Abrir la conversación: ${title}`,
+  },
 };
 
 const EN: typeof ES = {
@@ -164,6 +179,21 @@ const EN: typeof ES = {
     ads: 'Ads',
     posts: 'Posts',
     open: 'Open',
+  },
+  questions: {
+    title: 'Your questions',
+    count: (n: number) => (n === 1 ? '1 question' : `${n} questions`),
+    note: 'only you see them · each opens its board',
+    readOnly: 'read only',
+    seeAll: (n: number) => `See all ${n}`,
+    seeFewer: 'See fewer',
+    wait: 'Waiting for your approval',
+    none: 'No changes',
+    justNow: 'now',
+    minutesAgo: (n: number) => `${n} min ago`,
+    hoursAgo: (n: number) => `${n} h ago`,
+    yesterday: 'yesterday',
+    open: (title: string) => `Open the conversation: ${title}`,
   },
 };
 

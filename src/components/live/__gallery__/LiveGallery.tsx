@@ -281,6 +281,8 @@ function GalleryOpening({
 }
 
 /** Ahora as the Now tab draws it: the scene's plan held, the pill when something would climb. */
+const noSessionTab = () => undefined;
+
 function GalleryAhora({
   locale,
   scene,
@@ -334,7 +336,8 @@ function GalleryAhora({
         ahora · {scene} · {locale}
         {plain ? ' · before' : ''}
       </figcaption>
-      <LiveFrameHarness client={client}>
+      {/* A question opens its conversation in the shell; here there is no Sessions tab to open. */}
+      <LiveFrameHarness client={client} onOpenSession={noSessionTab}>
         <LiveCanvasView
           layered
           lede

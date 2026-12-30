@@ -44,6 +44,7 @@ import { type AhoraLine, ahoraLayout } from '../ahora/layout';
 import { LivePauseBanner } from '../ahora/PauseBanner';
 import { LivePauseProvider, useFramePause } from '../ahora/paused';
 import { ahoraPlaceOf, ahoraToday } from '../ahora/places';
+import { AhoraQuestions } from '../ahora/places/Questions';
 import type { Ahora } from '../ahora/useAhora';
 import { useCallCanvasSlots, useCallCells } from '../calllive/CallCanvasContext';
 import { FormsProvider } from '../forms/FormsProvider';
@@ -150,8 +151,23 @@ export function LiveCanvasView({
   const live = (list: readonly LiveModule[]) => list.some((module) => module.state !== 'removed');
   // The answer being written (5A): its parts on their way hold their places in the reader's layer.
   const waiting = useWaitingParts(modules);
+  const pageLocale = useLocale();
+  const canvasLocale = useLiveCanvasLocale(
+    pageLocale.toLowerCase().startsWith('es') ? 'es' : 'en',
+  ) satisfies LiveLocale;
+  // On Ahora the reader's questions are one list (approved S1/S2/S5): each row opens its
+  // conversation. Without Ahora's plan they are drawn as modules, as before.
   const personal =
-    layers && (live(layers.personal) || (waiting?.stands.length ?? 0) > 0) ? (
+    layers && ahora ? (
+      <AhoraQuestions
+        at={ahora.live.at}
+        index={index ? { ...index, label: t('live_now_layer_personal') } : undefined}
+        locale={canvasLocale}
+        modules={layers.personal.filter((module) => module.state !== 'removed')}
+        order={layers.personalOrder}
+        timeZone={ahora.live.timeZone}
+      />
+    ) : layers && (live(layers.personal) || (waiting?.stands.length ?? 0) > 0) ? (
       <section
         aria-label={t('live_now_layer_personal')}
         className="flex min-w-0 flex-col gap-6"

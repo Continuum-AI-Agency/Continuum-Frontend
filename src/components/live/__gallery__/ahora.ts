@@ -14,6 +14,7 @@ import {
   buildLiveAhoraPlan,
   LIVE_RECOMMENDED_ACTIONS_TYPE,
   type LiveActionsListResponse,
+  type LiveAgent,
   type LiveAhoraPlan,
   type LiveEnvelope,
   type LiveInboxAction,
@@ -489,9 +490,10 @@ export function ahoraSceneHistory(
   locale: GalleryLocale,
 ): LiveActionsListResponse {
   const s = (en: string, es: string) => (locale === 'es' ? es : en);
-  const done = (seed: string, title: string, decidedAt: string) =>
+  const done = (seed: string, title: string, decidedAt: string, session?: [LiveAgent, string]) =>
     inboxAction({
       id: actionId(`done-${seed}`),
+      ...(session ? { sessionRef: { agent: session[0], sessionId: session[1] } } : {}),
       title,
       target: { platform: 'meta', level: 'ad', id: `done-${seed}`, name: title },
       status: 'executed',
@@ -521,7 +523,8 @@ export function ahoraSceneHistory(
     done(
       'rule',
       s('Warn me if cost per class passes $150', 'Avisarme si el costo por clase pasa de $150'),
-      '2026-12-30T15:05:00.000Z',
+      '2026-12-30T15:12:00.000Z',
+      ['mcp', 'gallery-session-rule'],
     ),
     done(
       'story',
@@ -548,7 +551,8 @@ export function ahoraSceneHistory(
     done(
       'copy',
       s('Pause «Copy B – Offer»', 'Pausar «Copy B – Oferta»'),
-      '2026-12-29T17:00:00.000Z',
+      '2026-12-29T18:20:00.000Z',
+      ['mcp', 'gallery-session-compare'],
     ),
   ];
   const actions = scene === 'afternoon' ? [...today, ...yesterday] : yesterday;
@@ -935,37 +939,161 @@ function competition(scene: AhoraScene, locale: GalleryLocale): LiveModule {
   return moduleOf('competitor-new-ads-alert', ready(data, AHORA_SCENE_NOW[scene]), locale);
 }
 
-/** One of the reader's own questions: «Tus preguntas», always last. */
-function question(locale: GalleryLocale): LiveModule {
-  const s = (en: string, es: string) => (locale === 'es' ? es : en);
-  const data = {
-    headline: s(
+/**
+ * The reader's own questions («Tus preguntas», always last), as approved S1 lists them: Claude's
+ * question whose rule waits for approval, two of Jaina's with nothing to apply, yesterday's
+ * comparison whose change was applied on Meta, and eight older ones (12 in all).
+ */
+type GalleryQuestion = {
+  seed: string;
+  agent: 'jaina' | 'mcp';
+  session: string;
+  at: string;
+  title: [string, string];
+  asked: [string, string];
+  headline: [string, string];
+};
+const QUESTIONS: GalleryQuestion[] = [
+  {
+    seed: 'tired-ad',
+    agent: 'mcp',
+    session: 'gallery-session-rule',
+    at: '2026-12-30T14:37:00.000Z',
+    title: ['Why did cost per class rise?', '¿Por qué subió el costo por clase?'],
+    asked: [
+      'Why did cost per trial class rise this week?',
+      '¿Por qué subió el costo por clase de prueba esta semana?',
+    ],
+    headline: [
       'One tired ad lifts the whole campaign',
       'Un anuncio cansado encarece toda la campaña',
-    ),
-    paragraphs: [
-      s(
-        'Prospecting – Video 15s carries 38% of the spend and its cost per class rose 18% in 7 days.',
-        'Prospección – Video 15s lleva 38% del gasto y su costo por clase subió 18% en 7 días.',
-      ),
     ],
-    attribution: 'Jaina',
-  };
-  return moduleOf('paid-account-read', ready(data, '2026-12-30T14:20:00.000Z'), locale, {
-    archetype: 'narrative',
-    title: s('Why did cost per class rise?', '¿Por qué subió el costo por clase?'),
-    origin: 'jaina',
-    turn: 2,
-    ownerUserId: READER,
-    spec: {
-      tool: 'paid-account-read',
-      args: {},
-      asked: s(
-        'Why did cost per class rise this week?',
-        '¿Por qué subió el costo por clase esta semana?',
+  },
+  {
+    seed: 'top-campaign',
+    agent: 'jaina',
+    session: 'gallery-session-top',
+    at: '2026-12-30T14:20:00.000Z',
+    title: ['Campaigns by trial classes', 'Campañas por clases de prueba'],
+    asked: [
+      'Which campaign brings the most trial classes?',
+      '¿Qué campaña trae más clases de prueba?',
+    ],
+    headline: ['Retargeting – Carousel, by far', 'Remarketing – Carrusel, por mucho'],
+  },
+  {
+    seed: 'month-pace',
+    agent: 'jaina',
+    session: 'gallery-session-pace',
+    at: '2026-12-30T13:40:00.000Z',
+    title: ['Month spend', 'Gasto del mes'],
+    asked: ['How is the month’s spend going?', '¿Cómo viene el gasto del mes?'],
+    headline: ['3% under the plan', 'Va 3% abajo del plan'],
+  },
+  {
+    seed: 'meta-google',
+    agent: 'mcp',
+    session: 'gallery-session-compare',
+    at: '2026-12-29T18:00:00.000Z',
+    title: ['Meta and Google in December', 'Meta y Google en diciembre'],
+    asked: ['Compare Meta and Google in December', 'Compara Meta y Google en diciembre'],
+    headline: ['Google costs 10% less per class', 'Google cuesta 10% menos por clase'],
+  },
+  ...(
+    [
+      [
+        'best-day',
+        '2026-12-28T17:00:00.000Z',
+        ['Which day performs best?', '¿Qué día rinde más?'],
+        ['Tuesdays bring the most classes', 'Los martes traen más clases'],
+      ],
+      [
+        'best-format',
+        '2026-12-28T15:30:00.000Z',
+        ['Which format works best on organic?', '¿Qué formato funciona mejor en orgánico?'],
+        ['Carousels beat videos on saves', 'El carrusel gana al video en guardados'],
+      ],
+      [
+        'january',
+        '2026-12-27T19:10:00.000Z',
+        ['When does the January campaign start?', '¿Cuándo empieza la campaña de enero?'],
+        ['The January campaign starts on the 2nd', 'La campaña de enero arranca el 2'],
+      ],
+      [
+        'competitors',
+        '2026-12-27T16:45:00.000Z',
+        ['What are competitors doing?', '¿Qué está haciendo la competencia?'],
+        ['Three competitor ads with a 2×1', 'Tres anuncios de tu competencia con 2×1'],
+      ],
+      [
+        'organic-week',
+        '2026-12-26T18:20:00.000Z',
+        ['How is organic going this week?', '¿Cómo va el orgánico esta semana?'],
+        ['Organic reach rose 9%', 'El alcance orgánico subió 9%'],
+      ],
+      [
+        'sources',
+        '2026-12-25T17:05:00.000Z',
+        ['Where do trial classes come from?', '¿De dónde vienen las clases de prueba?'],
+        ['Meta brings 70% of the classes', 'Meta trae 70% de las clases'],
+      ],
+      [
+        'stories',
+        '2026-12-24T16:00:00.000Z',
+        ['Is it worth investing in stories?', '¿Conviene invertir en historias?'],
+        ['Stories cost less per click', 'Las historias cuestan menos por clic'],
+      ],
+      [
+        'budget',
+        '2026-12-23T15:15:00.000Z',
+        ['Will we spend the whole budget?', '¿Vamos a gastar todo el presupuesto?'],
+        ['December closes near the plan', 'Diciembre cierra cerca del plan'],
+      ],
+    ] as const
+  ).map(([seed, at, asked, headline]) => ({
+    seed,
+    agent: 'jaina' as const,
+    session: `gallery-session-${seed}`,
+    at,
+    title: [asked[0], asked[1]] as [string, string],
+    asked: [asked[0], asked[1]] as [string, string],
+    headline: [headline[0], headline[1]] as [string, string],
+  })),
+];
+
+function questions(locale: GalleryLocale): LiveModule[] {
+  const pick = ([en, es]: readonly [string, string]) => (locale === 'es' ? es : en);
+  return QUESTIONS.map((question, index) =>
+    moduleOf(
+      'paid-account-read',
+      ready(
+        {
+          headline: pick(question.headline),
+          paragraphs: [
+            pick([
+              'Prospecting – Video 15s carries 38% of the spend and its cost per class rose 18% in 7 days.',
+              'Prospección – Video 15s lleva 38% del gasto y su costo por clase subió 18% en 7 días.',
+            ]),
+          ],
+          attribution: question.agent === 'mcp' ? 'Claude' : 'Jaina',
+        },
+        question.at,
       ),
-    },
-  });
+      locale,
+      {
+        id: idOf(`question:${question.seed}`),
+        archetype: 'narrative',
+        title: pick(question.title),
+        origin: question.agent,
+        sessionRef: { agent: question.agent, sessionId: question.session },
+        turn: index + 1,
+        ownerUserId: READER,
+        createdAt: question.at,
+        updatedAt: question.at,
+        spec: { tool: 'paid-account-read', args: {}, asked: pick(question.asked) },
+      },
+    ),
+  );
 }
 
 /** The scene's canvas: Ahora's base modules (in their seeded order), then the reader's question. */
@@ -989,7 +1117,7 @@ export function ahoraSceneModules(scene: AhoraScene, locale: GalleryLocale): Liv
     plannerWeek(scene, locale),
     organicWeek(locale),
     competition(scene, locale),
-    question(locale),
+    ...questions(locale),
   ];
   return modules;
 }
