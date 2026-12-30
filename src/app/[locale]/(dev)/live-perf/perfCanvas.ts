@@ -2,9 +2,11 @@
 // invented canvas (src/components/live/__gallery__/canvas.ts) repeated until it holds 50 modules,
 // each copy under its own id, so the board is as long as a heavy real canvas without one real
 // figure in it. `refreshedModules` is the "everything refreshes" event: every module re-read at
-// once, as the realtime tail folds it (same ids, a newer seq, new data objects).
+// once, as the realtime tail folds it (same ids, a newer seq, new data objects). `ahora` serves
+// the canvas with Ahora's plan (the Backend's buildLiveAhoraPlan), so Now draws it in Ahora's order:
+// the same 50 modules, most of them a section of their own (they have no Ahora slot).
 
-import type { LiveModule, LiveNowResponse } from '@continuum/contracts';
+import { buildLiveAhoraPlan, type LiveModule, type LiveNowResponse } from '@continuum/contracts';
 import { galleryCanvas, galleryCanvasId } from '@/components/live/__gallery__/canvas';
 import { GALLERY_BRAND_ID, GALLERY_NOW } from '@/components/live/__gallery__/fixtures';
 
@@ -18,7 +20,7 @@ export const PERF_CHIP_MODULE_TYPE = 'funnel-to-sale';
 /** A uuid-shaped id per copy: invented, never a real id. */
 const copyId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-export function perfNow(): LiveNowResponse {
+export function perfNow({ ahora = false }: { ahora?: boolean } = {}): LiveNowResponse {
   const { modules } = galleryCanvas('en');
   const [brief, ...placed] = modules;
   if (!brief) throw new Error('the gallery canvas has no brief');
@@ -35,6 +37,14 @@ export function perfNow(): LiveNowResponse {
     });
   }
   const all = [{ ...brief, canvasId: PERF_CANVAS_ID }, ...copies];
+  const plan = ahora
+    ? buildLiveAhoraPlan({
+        modules: all,
+        order: all.map((module) => module.id),
+        now: Date.parse(GALLERY_NOW),
+        timeZone: 'UTC',
+      })
+    : null;
   return {
     canvas: {
       id: PERF_CANVAS_ID,
@@ -49,6 +59,7 @@ export function perfNow(): LiveNowResponse {
       updatedAt: GALLERY_NOW,
     },
     modules: all,
+    ...(plan ? { ahora: plan } : {}),
   };
 }
 

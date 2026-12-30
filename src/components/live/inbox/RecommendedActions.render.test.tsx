@@ -11,6 +11,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import commonEs from '../../../../messages/common/es.json';
 import dashboardEs from '../../../../messages/dashboard/es.json';
+import { LivePauseProvider } from '../ahora/paused';
 import recorded from './__fixtures__/recorded.json';
 import type * as RecommendedModule from './RecommendedActions';
 
@@ -222,6 +223,29 @@ describe('Recommended actions', () => {
     fireEvent.click(screen.getByTestId('recommended-approve-all'));
     await waitFor(() => expect(posts('/bulk')).toHaveLength(2));
     expect((posts('/bulk')[1]?.body?.ids as string[]).length).toBe(pending.actions.length);
+  });
+
+  it('paused for non-payment (S5): every approve button says «En pausa» and approves nothing', async () => {
+    render(
+      <Providers>
+        <LivePauseProvider value={{ since: null, paidThrough: null, payer: 'you' }}>
+          <Recommended.RecommendedActions brandId={BRAND} />
+        </LivePauseProvider>
+      </Providers>,
+    );
+    const rows = await screen.findAllByTestId('recommended-action');
+    expect(screen.queryByTestId('recommended-action-approve')).toBeNull();
+    expect(screen.queryByTestId('recommended-approve-all')).toBeNull();
+    const paused = screen.getAllByTestId('recommended-action-paused');
+    expect(paused.length).toBeGreaterThan(rows.length - 1);
+    for (const button of paused) {
+      expect(button.textContent).toBe('En pausa');
+      expect((button as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(button);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(posts('/approve')).toHaveLength(0);
+    expect(posts('/bulk')).toHaveLength(0);
   });
 
   it('lists an approved change with Undo, which files the reverse change and approves it', async () => {

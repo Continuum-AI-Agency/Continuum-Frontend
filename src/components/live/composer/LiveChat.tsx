@@ -50,9 +50,12 @@ import {
   useState,
 } from 'react';
 import { MentionifiedText } from '@/components/chat/mentionified-text';
-import { CreativeProposalCards, creativeProposalsOf } from '@/components/jaina/CreativeProposalCards';
 import { type ChatScope, isSameChatScope } from '@/components/chat/sessionScope';
 import { ArrowUpRight, RotateCcw, Send, Sparkles, X } from '@/components/icons';
+import {
+  CreativeProposalCards,
+  creativeProposalsOf,
+} from '@/components/jaina/CreativeProposalCards';
 import { askApi } from '@/components/live/ask/api';
 import { askScopeLines } from '@/components/live/ask/prompt';
 import { Button } from '@/components/ui/button';
@@ -68,6 +71,8 @@ import {
   weekStartIso,
 } from '@/lib/jaina/turnRequest';
 import { cn } from '@/lib/utils';
+import { ChatPausedNotice } from '../ahora/PauseBanner';
+import { useFramePause } from '../ahora/paused';
 import { useNavCopy } from '../canvases/navCopy';
 import { lazyPart } from '../now/lazyPart';
 import { setActiveTurnProgress } from '../progress/store';
@@ -440,6 +445,11 @@ export function LiveChat({
   className,
 }: LiveChatProps) {
   const copy = useChatCopy();
+  // Paused for non-payment (S5): the Live frame's pause; none outside a frame and for a client.
+  const pause = useFramePause() ?? null;
+  const paused = Boolean(pause);
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const nav = useNavCopy();
   const locale = useChatLocale();
   const uiLocale = useLocale();
@@ -617,6 +627,8 @@ export function LiveChat({
       scope?: string,
       references?: LiveChatReference[],
     ) => {
+      // Paused for non-payment: Jaina waits for the payment (the notice above the box says so).
+      if (pausedRef.current) return;
       const turn: ChatTurn = {
         kind: 'turn',
         id: newId(),
@@ -862,7 +874,7 @@ export function LiveChat({
     event?.preventDefault();
     const attached = chatReferences.references;
     const question = text.trim() || (attached.length ? referenceWords(locale).defaultQuestion : '');
-    if (!question || busy) return;
+    if (!question || busy || paused) return;
     setText('');
     chatReferences.clear();
     ask(question, undefined, undefined, attached.length ? attached : undefined);
@@ -932,7 +944,11 @@ export function LiveChat({
         <ol className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3.5 py-3.5" aria-live="polite">
           {lines.length === 0 ? (
             <li className="flex flex-col gap-4">
-              <ChatGuide copy={copy.guide} disabled={busy} onAsk={(question) => ask(question)} />
+              <ChatGuide
+                copy={copy.guide}
+                disabled={busy || paused}
+                onAsk={(question) => ask(question)}
+              />
               {emptyState}
             </li>
           ) : null}
@@ -1045,6 +1061,7 @@ export function LiveChat({
         onRemove={chatReferences.remove}
         references={chatReferences.references}
       />
+      {pause ? <ChatPausedNotice brandId={brandId} pause={pause} /> : null}
       <form
         onSubmit={submit}
         className="mx-3 mb-3 flex shrink-0 items-end gap-1.5 rounded-xl border border-border bg-background p-1.5 pl-2.5 focus-within:border-primary/60"
@@ -1065,6 +1082,7 @@ export function LiveChat({
           aria-label={copy.placeholder}
           className="max-h-32 min-h-8 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-[13px] shadow-none focus-visible:ring-0"
           data-testid="live-chat-input"
+          disabled={paused}
         />
         <PushToTalkButton
           brandId={brandId}
@@ -1072,12 +1090,12 @@ export function LiveChat({
           onTranscript={(spoken) =>
             setText((held) => (held.trim() ? `${held.trimEnd()} ${spoken}` : spoken))
           }
-          disabled={busy}
+          disabled={busy || paused}
         />
         <Button
           type="submit"
           size="icon-sm"
-          disabled={busy || (!text.trim() && chatReferences.references.length === 0)}
+          disabled={busy || paused || (!text.trim() && chatReferences.references.length === 0)}
           aria-label={copy.send}
         >
           <Send className="size-4" />

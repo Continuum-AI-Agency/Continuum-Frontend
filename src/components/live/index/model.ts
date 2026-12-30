@@ -85,6 +85,8 @@ export type CanvasLayerIndex = {
   label?: string;
   /** The page opens with a base tab's conclusion (4B) instead of a headline module. */
   opening?: { label: string } | null;
+  /** Groups the layer draws after its sections (Ahora's «Sin novedades» and what was taken off). */
+  groups?: readonly TabIndexGroup[];
 };
 
 /** Ejecutar's parts as its page draws them: the sentence, then the sections in page order. */
@@ -257,6 +259,7 @@ export function buildCanvasIndex({
     if (first)
       groups.push({ key: 'top', label: null, count: null, rows: [first], collapsible: false });
     groups.push(...sectionGroups(base, byId, pendingDecisions));
+    groups.push(...(base.groups ?? []).filter((group) => group.rows.length > 0));
   }
   const parts = groups.reduce((sum, group) => sum + group.rows.length, 0);
   const questions = personal ? questionRows(personal) : [];

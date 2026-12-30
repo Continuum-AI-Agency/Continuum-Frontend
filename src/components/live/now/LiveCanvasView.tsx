@@ -14,18 +14,44 @@
 //
 // With `index`, each layer publishes what it laid out (its stream, modules and the section titles
 // it drew) as the tab's index (../index): the tab bar lists the parts from it, with no read.
+//
+// With `ahora` (Now, when the Backend served Ahora's plan), the base is not solved: it is laid out
+// in Ahora's order (../ahora/layout.ts), one titled section per slot, with each slot's menu beside
+// its title, «Sin novedades» and what the reader took off after the last slot, and the pill
+// «N novedades arriba» over the canvas. The personal layer («Tus preguntas») stays last.
 
-import { type LiveModule, type LiveTabHeadline, liveModuleLayerOf } from '@continuum/contracts';
-import { useTranslations } from 'next-intl';
+import {
+  type LiveLocale,
+  type LiveModule,
+  type LiveTabHeadline,
+  liveAhoraSlot,
+  liveModuleLayerOf,
+} from '@continuum/contracts';
+import { useLocale, useTranslations } from 'next-intl';
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutGrid } from '@/components/icons';
 import { comparePairing, useComparePairing } from '@/components/live/share/pairing';
+import { liveCatalogArchetype } from '@/lib/live/catalogIndex';
 import { cn } from '@/lib/utils';
+import {
+  AhoraLines,
+  AhoraPill,
+  AhoraSlotTools,
+  ahoraLineId,
+  InAhoraProvider,
+} from '../ahora/AhoraParts';
+import { type AhoraLine, ahoraLayout } from '../ahora/layout';
+import { LivePauseBanner } from '../ahora/PauseBanner';
+import { AhoraPauseSummary } from '../ahora/PauseSummary';
+import { LivePauseProvider, useFramePause } from '../ahora/paused';
+import { ahoraPlaceOf, ahoraToday } from '../ahora/places';
+import { AhoraQuestions } from '../ahora/places/Questions';
+import type { Ahora } from '../ahora/useAhora';
 import { useCallCanvasSlots, useCallCells } from '../calllive/CallCanvasContext';
 import { FormsProvider } from '../forms/FormsProvider';
 import { contentSizeOf } from '../forms/size';
 import { openingLabel } from '../index/copy';
-import type { CanvasLayerIndex } from '../index/model';
+import type { CanvasLayerIndex, TabIndexGroup } from '../index/model';
 import { publishTabIndex, tabIndexKey } from '../index/store';
 import { LiveGrid, liveSectionTitle } from '../layout/LiveGrid';
 import { solveLiveStream, streamCount, streamOrder } from '../layout/solver';
@@ -33,6 +59,7 @@ import { LIVE_TYPE } from '../layout/typeScale';
 import { OriginTally } from '../library/OriginTag';
 import { groupRepeatedModules } from '../library/overload';
 import { useWaitingParts, WaitingLabel, WaitingPartFrames } from '../progress/WaitingParts';
+import { useLiveCanvasLocale } from '../shell/LiveLocaleProvider';
 import { LiveEmpty, LiveShimmer } from '../states/LiveStates';
 import { CanvasLede } from './CanvasLede';
 import { LiveModuleFrame } from './LiveModuleFrame';
@@ -70,6 +97,8 @@ type LiveCanvasViewProps = {
   opening?: LiveTabHeadline | null;
   /** Publishes what the canvas draws as this tab's index (`now` or a saved panel's id). */
   index?: { brandId: string; tab: string };
+  /** Ahora's plan (Now): the base is laid out in its order instead of solved. */
+  ahora?: Ahora | null;
 };
 
 /** Which part of a tab's index a layer is, and the layer's own title. */
@@ -110,6 +139,7 @@ export function LiveCanvasView({
   layered = false,
   opening = null,
   index,
+  ahora = null,
 }: LiveCanvasViewProps) {
   const t = useTranslations('dashboard');
   const layers = useMemo(
@@ -122,8 +152,23 @@ export function LiveCanvasView({
   const live = (list: readonly LiveModule[]) => list.some((module) => module.state !== 'removed');
   // The answer being written (5A): its parts on their way hold their places in the reader's layer.
   const waiting = useWaitingParts(modules);
+  const pageLocale = useLocale();
+  const canvasLocale = useLiveCanvasLocale(
+    pageLocale.toLowerCase().startsWith('es') ? 'es' : 'en',
+  ) satisfies LiveLocale;
+  // On Ahora the reader's questions are one list (approved S1/S2/S5): each row opens its
+  // conversation. Without Ahora's plan they are drawn as modules, as before.
   const personal =
-    layers && (live(layers.personal) || (waiting?.stands.length ?? 0) > 0) ? (
+    layers && ahora ? (
+      <AhoraQuestions
+        at={ahora.live.at}
+        index={index ? { ...index, label: t('live_now_layer_personal') } : undefined}
+        locale={canvasLocale}
+        modules={layers.personal.filter((module) => module.state !== 'removed')}
+        order={layers.personalOrder}
+        timeZone={ahora.live.timeZone}
+      />
+    ) : layers && (live(layers.personal) || (waiting?.stands.length ?? 0) > 0) ? (
       <section
         aria-label={t('live_now_layer_personal')}
         className="flex min-w-0 flex-col gap-6"
@@ -169,8 +214,31 @@ export function LiveCanvasView({
       after={personal}
       opening={opening}
       index={index ? { ...index, part: 'base' } : undefined}
+      ahora={layers ? ahora : null}
     />
   );
+}
+
+/** A folded or taken-off slot as a row of the tab's index: grey, and it takes the reader to its line. */
+function lineGroup(key: string, label: string, lines: readonly AhoraLine[]): TabIndexGroup {
+  return {
+    key,
+    label,
+    count: null,
+    collapsible: false,
+    rows: lines.map((line) => {
+      const type = liveAhoraSlot(line.id)?.members[0];
+      return {
+        key: `${key}:${line.id}`,
+        target: { kind: 'element', id: ahoraLineId(line.id) },
+        title: line.title,
+        icon: (type && liveCatalogArchetype(type)) || 'narrative',
+        state: 'empty',
+        trail: null,
+        ...(line.note ? { emptyNote: line.note } : {}),
+      };
+    }),
+  };
 }
 
 /**
@@ -217,8 +285,13 @@ function CanvasLayer({
   after,
   opening = null,
   index,
+  ahora = null,
 }: Omit<LiveCanvasViewProps, 'layered' | 'index'> & { after?: ReactNode; index?: LayerIndex }) {
   const t = useTranslations('dashboard');
+  const pageLocale = useLocale();
+  const locale = useLiveCanvasLocale(
+    pageLocale.toLowerCase().startsWith('es') ? 'es' : 'en',
+  ) satisfies LiveLocale;
   // A call's board (calllive): its header in the lede's place, its proposals after the last band,
   // and no headline piece, so the board reads as the grid the call is looking at. A card about a
   // module on the board is drawn in its own cell right after that module (screen 12).
@@ -236,21 +309,48 @@ function CanvasLayer({
     [pairing],
   );
   const forLayout = useLayoutModules(laidOut);
+  // Paused for non-payment (S5): Now's own read when it has one, else the Live frame's.
+  const framePause = useFramePause();
+  const pause = ahora ? ahora.pause : (framePause ?? null);
+  const arranged = useMemo(
+    () =>
+      ahora
+        ? ahoraLayout({
+            shown: ahora.shown,
+            live: ahora.live,
+            modules: forLayout,
+            locale,
+            contentOf: contentSizeOf,
+            paused: Boolean(pause),
+          })
+        : null,
+    [ahora, forLayout, locale, pause],
+  );
+  const inAhora = useMemo(
+    () => ({ on: Boolean(ahora), echoes: arranged?.echoes ?? new Set<string>() }),
+    [ahora, arranged],
+  );
   const cells = useCallCells(forLayout, call?.cells);
   const drawn = useMemo(
     () => (cells.extra.length > 0 ? [...laidOut, ...cells.extra] : laidOut),
     [laidOut, cells],
   );
+  const drawnById = useMemo(() => new Map(drawn.map((module) => [module.id, module])), [drawn]);
+  const ahoraDay = useMemo(
+    () => (ahora ? { today: ahoraToday(ahora.live), timeZone: ahora.live.timeZone } : null),
+    [ahora],
+  );
   // A paired original keeps the width its pair needs: its content alone would size it smaller.
   const stream = useMemo(
     () =>
+      arranged?.stream ??
       solveLiveStream(
         cells.extra.length > 0 ? [...forLayout, ...cells.extra] : forLayout,
         order,
         (module) => (pairing.pairOf(module.id) ? null : contentSizeOf(module)),
         { headline: !opening && !call, beside: cells.beside },
       ),
-    [forLayout, order, pairing, opening, call, cells],
+    [arranged, forLayout, order, pairing, opening, call, cells],
   );
   // Forms avoid repeats in the order a person reads the canvas: headline, then newest first.
   const readingOrder = useMemo(() => {
@@ -273,6 +373,20 @@ function CanvasLayer({
   const openingName = opening
     ? openingLabel(opening.locale, opening.status === 'answer' && Boolean(opening.decision))
     : null;
+  const quietLabel = t('live_ahora_quiet_title');
+  const hiddenLabel = t('live_ahora_hidden_title');
+  const pausedLabel = t('live_ahora_paused_title');
+  const lineGroups = useMemo(
+    () =>
+      arranged
+        ? [
+            lineGroup('ahora-paused', pausedLabel, arranged.paused),
+            lineGroup('ahora-quiet', quietLabel, arranged.quiet),
+            lineGroup('ahora-hidden', hiddenLabel, arranged.hidden),
+          ]
+        : null,
+    [arranged, quietLabel, hiddenLabel, pausedLabel],
+  );
   useEffect(() => {
     if (!indexBrand || !indexTab || !indexPart) return;
     const published: CanvasLayerIndex = {
@@ -281,12 +395,41 @@ function CanvasLayer({
       sectionLabels,
       ...(indexLabel ? { label: indexLabel } : {}),
       opening: openingName ? { label: openingName } : null,
+      ...(lineGroups ? { groups: lineGroups } : {}),
     };
     return publishTabIndex(tabIndexKey(indexBrand, indexTab), indexPart, published);
-  }, [indexBrand, indexTab, indexPart, indexLabel, stream, laidOut, sectionLabels, openingName]);
+  }, [
+    indexBrand,
+    indexTab,
+    indexPart,
+    indexLabel,
+    stream,
+    laidOut,
+    sectionLabels,
+    openingName,
+    lineGroups,
+  ]);
+
+  // Ahora: what follows its slots (folded, taken off), then the reader's questions.
+  const tail =
+    ahora && arranged ? (
+      <>
+        <AhoraLines
+          ahora={ahora}
+          hidden={arranged.hidden}
+          locale={locale}
+          pause={pause}
+          paused={arranged.paused}
+          quiet={arranged.quiet}
+        />
+        {after}
+      </>
+    ) : (
+      after
+    );
 
   const placed = streamCount(stream);
-  if (placed === 0 && !after && !opening && !call) {
+  if (placed === 0 && !tail && !opening && !call) {
     return (
       <LiveEmpty
         className={cn('py-16', scroll && 'm-4 md:absolute md:inset-0 md:m-6')}
@@ -300,53 +443,97 @@ function CanvasLayer({
 
   return (
     // Each module on the canvas draws with its own visual form (forms/choose).
-    <FormsProvider modules={readingOrder}>
-      <LiveGrid
-        stream={stream}
-        modules={drawn}
-        scroll={scroll}
-        lede={call ? call.lede : lede ? <CanvasLede /> : undefined}
-        after={
-          call ? (
-            <>
-              {after}
-              {call.after(cells.placed)}
-            </>
-          ) : (
-            after
-          )
-        }
-        opening={opening ? <TabOpening headline={opening} modules={modules} /> : undefined}
-        renderModule={(module, { headline }) => {
-          const cell = cells.cells.get(module.id);
-          if (cell) return cell.node;
-          const pair = pairing.pairOf(module.id);
-          return pair ? (
-            // A cell has a fixed height: the pair scrolls inside it, as a module body does.
-            <div className="h-full min-h-0 overflow-y-auto">
-              <Suspense
-                fallback={
-                  <div aria-hidden="true" data-testid="live-archetype-loading">
-                    <LiveShimmer className="h-full min-h-36 w-full" />
-                  </div>
-                }
-              >
-                <ComparePairPart.Component
-                  original={pair.original}
-                  copy={pair.copy}
-                  link={pair.link}
+    <InAhoraProvider value={inAhora}>
+      <LivePauseProvider value={pause}>
+        <FormsProvider modules={readingOrder}>
+          <LiveGrid
+            // The Live frame draws the banner on every tab; drawn without a frame (the gallery, a
+            // test), Ahora draws it itself.
+            banner={
+              pause && (framePause === undefined || (ahora && pause.summary)) ? (
+                <>
+                  {framePause === undefined ? (
+                    <LivePauseBanner locale={locale} pause={pause} />
+                  ) : null}
+                  {/* S5's summary opens Ahora while paused: what waits, from stored counts. */}
+                  {ahora && pause.summary ? (
+                    <AhoraPauseSummary
+                      className="mt-4"
+                      locale={locale}
+                      summary={pause.summary}
+                      today={ahoraDay?.today ?? null}
+                    />
+                  ) : null}
+                </>
+              ) : undefined
+            }
+            stream={stream}
+            modules={drawn}
+            scroll={scroll}
+            lede={call ? call.lede : lede ? <CanvasLede /> : undefined}
+            top={ahora ? <AhoraPill ahora={ahora} /> : undefined}
+            dense={Boolean(ahora)}
+            renderSection={
+              ahora
+                ? (section, tools) =>
+                    ahoraPlaceOf({ section, byId: drawnById, locale, day: ahoraDay, tools })
+                : undefined
+            }
+            sectionTools={
+              ahora
+                ? (section) =>
+                    section.slot ? (
+                      <AhoraSlotTools
+                        ahora={ahora}
+                        slot={section.slot}
+                        title={section.title ?? section.slot}
+                      />
+                    ) : null
+                : undefined
+            }
+            after={
+              call ? (
+                <>
+                  {tail}
+                  {call.after(cells.placed)}
+                </>
+              ) : (
+                tail
+              )
+            }
+            opening={opening ? <TabOpening headline={opening} modules={modules} /> : undefined}
+            renderModule={(module, { headline }) => {
+              const cell = cells.cells.get(module.id);
+              if (cell) return cell.node;
+              const pair = pairing.pairOf(module.id);
+              return pair ? (
+                // A cell has a fixed height: the pair scrolls inside it, as a module body does.
+                <div className="h-full min-h-0 overflow-y-auto">
+                  <Suspense
+                    fallback={
+                      <div aria-hidden="true" data-testid="live-archetype-loading">
+                        <LiveShimmer className="h-full min-h-36 w-full" />
+                      </div>
+                    }
+                  >
+                    <ComparePairPart.Component
+                      original={pair.original}
+                      copy={pair.copy}
+                      link={pair.link}
+                    />
+                  </Suspense>
+                </div>
+              ) : (
+                <LiveModuleFrame
+                  module={module}
+                  state="active"
+                  variant={headline ? 'headline' : 'full'}
                 />
-              </Suspense>
-            </div>
-          ) : (
-            <LiveModuleFrame
-              module={module}
-              state="active"
-              variant={headline ? 'headline' : 'full'}
-            />
-          );
-        }}
-      />
-    </FormsProvider>
+              );
+            }}
+          />
+        </FormsProvider>
+      </LivePauseProvider>
+    </InAhoraProvider>
   );
 }

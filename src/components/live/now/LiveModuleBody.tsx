@@ -22,6 +22,8 @@ import { HomeBriefPrompts } from '@/components/live/brief/HomeBriefModule';
 import { hasCreativesBody } from '@/components/live/creatives/creativesBodyFor';
 import { MoneyModuleBody } from '@/components/live/money/MoneyModuleBody';
 import { LIVE_ORGANIC_WEEK_BOARD_TYPE } from '@/components/live/organic/contracts';
+import { useInAhora } from '../ahora/AhoraParts';
+import { AhoraBrief } from '../ahora/places/Brief';
 import { LiveShimmer } from '../states/LiveStates';
 import { BriefHeadline, briefDataOf } from './BriefHeadline';
 import { ChannelsGlance, channelsGlanceDataOf, LIVE_CHANNELS_GLANCE_TYPE } from './ChannelsGlance';
@@ -42,6 +44,7 @@ function BodyPlaceholder() {
 }
 
 export function LiveModuleBody({ module, brandId }: { module: LiveModule; brandId: string }) {
+  const inAhora = useInAhora();
   if (module.type === LIVE_ORGANIC_WEEK_BOARD_TYPE)
     return (
       <Suspense fallback={<BodyPlaceholder />}>
@@ -49,6 +52,8 @@ export function LiveModuleBody({ module, brandId }: { module: LiveModule; brandI
       </Suspense>
     );
   const brief = briefDataOf(module);
+  // On Ahora the brief takes the page's width (approved S1/S2); its questions live in the chat.
+  if (brief && inAhora) return <AhoraBrief brandId={brandId} data={brief} />;
   if (brief)
     return (
       <div className="@container min-w-0" data-testid="home-brief-module">

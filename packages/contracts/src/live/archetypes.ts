@@ -95,6 +95,8 @@ export const liveFigureSchema = z.object({
   asOf: z.string().optional(),
   /** Why the value is null, or what it is measured against, in one short sentence. */
   note: z.string().optional(),
+  /** What a count is out of (9 published of 15 planned): drawn «9 de 15» where a renderer can. */
+  outOf: z.number().int().nonnegative().optional(),
 });
 export type LiveFigure = z.infer<typeof liveFigureSchema>;
 
@@ -320,6 +322,8 @@ export const tableDataSchema = z.object({
       key: z.string().min(1),
       cells: z.record(z.string(), liveTableCellSchema),
       action: liveActionSchema.optional(),
+      /** The row's picture (a Library piece); stored, it may have expired. */
+      thumbnailUrl: z.string().optional(),
     }),
   ),
   more: z.number().int().nonnegative().optional(),
@@ -410,6 +414,8 @@ export const liveAlertItemSchema = z.object({
   /** The post's day (YYYY-MM-DD) and time (HH:mm), for a reschedule that keeps the hour. */
   dayId: z.string().optional(),
   time: z.string().optional(),
+  /** The row's picture (a competitor's new ad); stored, it may have expired. */
+  thumbnailUrl: z.string().optional(),
 });
 export type LiveAlertItem = z.infer<typeof liveAlertItemSchema>;
 
@@ -428,6 +434,10 @@ export const alertDataSchema = z.object({
   actions: z.array(liveActionSchema).max(3).optional(),
   /** The cases, each with its own button, when the alert lists several. */
   items: z.array(liveAlertItemSchema).max(12).optional(),
+  /** The picture of what it is about (the tiring ad); stored, it may have expired. */
+  thumbnailUrl: z.string().optional(),
+  /** The figures that tell the case beside what was observed (frequency, cost, days running). */
+  figures: z.array(liveFigureSchema).max(4).optional(),
 });
 export type AlertData = z.infer<typeof alertDataSchema>;
 

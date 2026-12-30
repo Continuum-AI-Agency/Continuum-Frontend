@@ -9,6 +9,10 @@
 // Now stays current while open (useNowStaysCurrent): it asks for its board again every few minutes
 // while visible, which has the Backend read its stale modules again; nothing new is drawn.
 //
+// Ahora (owner pick B): when the Backend serves Now with Ahora's plan, the shared base is drawn in
+// that plan's order, held while the page is open (../ahora/useAhora). A client view, an opened
+// saved board, or a Backend that served no plan draws the canvas as before.
+//
 // A change to the canvas (a realtime fold, an op's answer, every module re-read at once) is drawn
 // as a deferred value: React draws it in slices between frames, so a refresh of a 50-module canvas
 // never blocks input or a frame (scripts/live-perf.ts). The first draw is immediate.
@@ -35,6 +39,7 @@ import { type ReactNode, Suspense, use, useDeferredValue, useMemo } from 'react'
 import { useLiveCanvas } from '@/lib/live/api';
 import { liveCatalogArchetype, liveCatalogSize } from '@/lib/live/catalogIndex';
 import { useLiveCanvasReady } from '@/lib/liveVitals';
+import { useAhora } from '../ahora/useAhora';
 import { archetypesLoaded, preloadArchetypes } from '../archetypes/registry';
 import { candidatesFor, shapeOfModule } from '../forms/choose';
 import { contentSizeOf } from '../forms/size';
@@ -228,6 +233,7 @@ export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
   // Now (not an opened saved board) asks for its board again while open: its stale reads renew.
   useNowStaysCurrent(query.refetch, context.canvasId === null && !refused);
   const data = useDeferredValue(query.data);
+  const ahora = useAhora(context.brandId, context.canvasId === null ? data : undefined);
   const canvasLocked = data?.canvas.locked ?? context.canvasLocked;
   const canvasTurn = data?.canvas.turn;
   const shownCanvasId = data?.canvas.id;
@@ -283,6 +289,7 @@ export function NowPanel({ initialNow, scroll = true }: NowPanelProps) {
             scroll={scroll}
             modules={modules}
             order={canvas.moduleIds}
+            ahora={ahora}
             // The tab bar's index lists what this canvas drew: Ahora, or the saved panel on screen.
             index={{ brandId: context.brandId, tab: canvas.kind === 'now' ? 'now' : canvas.id }}
           />

@@ -108,6 +108,8 @@ export const ALLOWANCE_REASONS = [
   'overage_cap_reached',
   /** The brand's own daily credit cap: its last 24 h of billed studio credits reached it. */
   'daily_cap_reached',
+  /** Locked for non-payment (`billing.payment_lock`): nothing spends until the brand pays. */
+  'payment_required',
   'no_bucket',
   'contract',
 ] as const;

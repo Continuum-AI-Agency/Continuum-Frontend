@@ -103,9 +103,10 @@ export function suggestedDayFor(todayDayId: string, postDayId: string | null | u
 
 const unquoted = (title: string) => title.replace(/^«(.*)»$/, '$1').replace(/^“(.*)”$/, '$1');
 
-type Done = { dayId: string; time: string; rereadTime: string | null };
+export type RescheduledPost = { dayId: string; time: string; rereadTime: string | null };
 
-function RescheduleWindow({
+/** The planner's own window for moving a post that did not go out (shared with Ahora's rows). */
+export function RescheduleWindow({
   item,
   copy,
   locale,
@@ -218,24 +219,19 @@ function refusalOf(error: unknown, copy: PlannerLiveCopy): string {
   return (typeof code === 'string' && copy.refusal[code]) || copy.notRescheduled;
 }
 
-function FailureRow({
-  item,
-  module,
-  copy,
-  locale,
-  canWrite,
-  onRescheduled,
-}: {
-  item: LiveAlertItem;
-  module: ArchetypeRendererProps['module'];
-  copy: PlannerLiveCopy;
-  locale: string;
-  canWrite: boolean;
-  onRescheduled: () => void;
-}) {
+/**
+ * Moves one post that did not go out through the planner's chain; `done` is set only once the
+ * Backend read it back scheduled. Shared with Ahora's «Lo que espera de ti».
+ */
+export function useRescheduleFailedPost(
+  item: LiveAlertItem,
+  copy: PlannerLiveCopy,
+  canWrite: boolean,
+  onRescheduled: () => void,
+) {
   const [open, setOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
-  const [done, setDone] = React.useState<Done | null>(null);
+  const [done, setDone] = React.useState<RescheduledPost | null>(null);
   const [refusal, setRefusal] = React.useState<string | null>(null);
   const draftId = item.draftIds?.length === 1 ? item.draftIds[0] : null;
   const reschedulable =
@@ -269,6 +265,30 @@ function FailureRow({
       setBusy(false);
     }
   };
+  return { open, setOpen, busy, done, refusal, reschedulable, confirm };
+}
+
+function FailureRow({
+  item,
+  module,
+  copy,
+  locale,
+  canWrite,
+  onRescheduled,
+}: {
+  item: LiveAlertItem;
+  module: ArchetypeRendererProps['module'];
+  copy: PlannerLiveCopy;
+  locale: string;
+  canWrite: boolean;
+  onRescheduled: () => void;
+}) {
+  const { open, setOpen, busy, done, refusal, reschedulable, confirm } = useRescheduleFailedPost(
+    item,
+    copy,
+    canWrite,
+    onRescheduled,
+  );
 
   const href = item.href ?? PLANNER_HREF;
   return (
@@ -351,12 +371,9 @@ function FailureRow({
   );
 }
 
-function FailedPostsBody({ module, data, size }: ArchetypeRendererProps & { data: AlertData }) {
-  const copy = usePlannerLiveCopy();
-  const locale = organicLocaleOf(useLocale());
-  const live = useOptionalLiveContext();
+/** Reads the module again a moment after a reschedule, so the confirmation stays on screen first. */
+export function useRefreshSoon(module: ArchetypeRendererProps['module']): () => void {
   const run = useArchetypeAction(module);
-  const canWrite = Boolean(live && !live.offline);
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   React.useEffect(
     () => () => {
@@ -364,14 +381,21 @@ function FailedPostsBody({ module, data, size }: ArchetypeRendererProps & { data
     },
     [],
   );
-  const refreshSoon = React.useCallback(() => {
+  return React.useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
-    // The confirmation stays on screen a moment before the module reads the planner again.
     timer.current = setTimeout(
       () => run({ label: 'refresh', kind: 'op', value: 'refresh' }),
       REFRESH_AFTER_MS,
     );
   }, [run]);
+}
+
+function FailedPostsBody({ module, data, size }: ArchetypeRendererProps & { data: AlertData }) {
+  const copy = usePlannerLiveCopy();
+  const locale = organicLocaleOf(useLocale());
+  const live = useOptionalLiveContext();
+  const canWrite = Boolean(live && !live.offline);
+  const refreshSoon = useRefreshSoon(module);
   const critical = data.severity === 'critical';
   const Icon = critical ? OctagonAlert : TriangleAlert;
   const items = data.items ?? [];

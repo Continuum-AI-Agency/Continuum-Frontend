@@ -30,6 +30,7 @@ export function LiveFrameHarness({
   canvasTurn,
   shownCanvasId,
   client,
+  onOpenSession,
 }: {
   children: ReactNode;
   brandId?: string;
@@ -38,6 +39,8 @@ export function LiveFrameHarness({
   /** The drawn canvas's id, so a seeded board filter (and its skipped modules) applies to it. */
   shownCanvasId?: string;
   client?: QueryClient;
+  /** Opens a conversation (the shell opens the Sessions tab), for a view that links to one. */
+  onOpenSession?: LiveContextValue['onOpenSession'];
 }) {
   const [own] = useState(() => client ?? createHarnessQueryClient());
   const value = useMemo<LiveContextValue>(
@@ -48,8 +51,9 @@ export function LiveFrameHarness({
       offline: true,
       ...(canvasTurn === undefined ? {} : { canvasTurn }),
       ...(shownCanvasId === undefined ? {} : { shownCanvasId }),
+      ...(onOpenSession ? { onOpenSession } : {}),
     }),
-    [brandId, canvasTurn, shownCanvasId],
+    [brandId, canvasTurn, shownCanvasId, onOpenSession],
   );
   return (
     <QueryClientProvider client={client ?? own}>

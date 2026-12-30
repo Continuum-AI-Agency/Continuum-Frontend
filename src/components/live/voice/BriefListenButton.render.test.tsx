@@ -77,13 +77,13 @@ function Spoken() {
   return <output data-testid="spoken">{index === null ? 'none' : String(index)}</output>;
 }
 
-function Page() {
+function Page({ short = false }: { short?: boolean }) {
   return (
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <NextIntlClientProvider locale="en" timeZone="UTC" messages={messages}>
-        <BriefListenButton brandId={BRAND} locale="es" />
+        <BriefListenButton brandId={BRAND} locale="es" short={short} />
         <Spoken />
       </NextIntlClientProvider>
     </QueryClientProvider>
@@ -123,6 +123,22 @@ describe('BriefListenButton', () => {
     await waitFor(() => expect(button().dataset.state).toBe('idle'));
     expect(screen.getByTestId('spoken').textContent).toBe('none');
     expect(sent).toHaveLength(1);
+  });
+
+  it("short (beside Ahora's one-line title) says one word, keeps it while loading, names it in full", async () => {
+    let answer: (value: LiveVoiceBriefResponse) => void = () => {};
+    briefAnswer = () => new Promise((resolve) => (answer = resolve));
+    render(<Page short />);
+    expect(button().textContent).toBe('Listen');
+    expect(button().getAttribute('aria-label')).toBe('Listen to summary');
+    fireEvent.click(button());
+    await waitFor(() => expect(button().dataset.state).toBe('loading'));
+    expect(button().textContent).toBe('Listen');
+    expect(button().getAttribute('aria-label')).toBe('Preparing audio…');
+    await act(async () => answer(BRIEF));
+    await waitFor(() => expect(button().dataset.state).toBe('playing'));
+    expect(button().textContent).toBe('Pause');
+    expect(button().getAttribute('aria-label')).toBe('Pause summary');
   });
 
   it('a busy voice service says to wait', async () => {

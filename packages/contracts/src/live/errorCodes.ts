@@ -11,6 +11,13 @@ export const LIVE_ERROR_CODES = [
   'ad_not_found',
   'agency_only',
   'agent_cannot_approve',
+  // Ahora's arrangement (now/prefs.ts): the summary stays first, the kept parts stay, 3 pins.
+  'ahora_always_first',
+  'ahora_cannot_hide',
+  'ahora_pins_full',
+  // «Avisarle a la dueña» (now/pauseAsk.ts): only while paused, only an admin or operator.
+  'pause_ask_not_allowed',
+  'pause_not_locked',
   'already_launched',
   'approval_required',
   'archive_unavailable',

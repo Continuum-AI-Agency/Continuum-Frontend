@@ -14,6 +14,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useCallback, useState } from 'react';
 import { MessagesSquare } from '@/components/icons';
+import { LivePauseProvider, useBrandPause } from '@/components/live/ahora/paused';
 import { LiveChat, type OrganicCardsSlotProps } from '@/components/live/composer/LiveChat';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -59,6 +60,7 @@ export function JainaPage({
 }: JainaPageProps) {
   const copy = useJainaPageCopy();
   const queryClient = useQueryClient();
+  const pause = useBrandPause(brandId);
   const [requested, setRequested] = useState<string | null>(sessionId);
   const [current, setCurrent] = useState<string | null>(sessionId);
   const [draft] = useState(() => (prompt ? { id: 'link', text: prompt } : null));
@@ -132,20 +134,23 @@ export function JainaPage({
             {threadsOpen ? copy.hideThreads : copy.showThreads}
           </Button>
         </div>
-        <LiveChat
-          brandId={brandId}
-          brandName={brandName}
-          userId={userId}
-          adAccountId={adAccountId}
-          sessionId={requested}
-          draft={draft}
-          onSessionChange={onSessionChange}
-          onAnswered={refreshThreads}
-          surface="page"
-          renderOrganicCards={renderOrganicCards}
-          emptyState={<JainaSkills plans={plans} />}
-          className="mx-auto w-full max-w-3xl flex-1"
-        />
+        {/* Paused for non-payment (S5): Jaina's chat says so here as on Live. */}
+        <LivePauseProvider value={pause}>
+          <LiveChat
+            brandId={brandId}
+            brandName={brandName}
+            userId={userId}
+            adAccountId={adAccountId}
+            sessionId={requested}
+            draft={draft}
+            onSessionChange={onSessionChange}
+            onAnswered={refreshThreads}
+            surface="page"
+            renderOrganicCards={renderOrganicCards}
+            emptyState={<JainaSkills plans={plans} />}
+            className="mx-auto w-full max-w-3xl flex-1"
+          />
+        </LivePauseProvider>
       </main>
     </div>
   );

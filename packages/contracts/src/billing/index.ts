@@ -133,6 +133,25 @@ export const brandEntitlementsSchema = z
   .strict();
 export type BrandEntitlements = z.infer<typeof brandEntitlementsSchema>;
 
+/**
+ * Exactly the output of `billing.payment_lock(p_brand_id)` (migration
+ * 20261229150000_billing_payment_lock.sql). `locked`: the brand's card failed and its paid period
+ * is over (owner decision 2026-12-29), so paid features and credit spends refuse with
+ * `payment_required` until it pays; the webhook's `invoice.paid` unlocks it. `paidThrough` is the
+ * end of the latest paid (or granted) period; `paymentFailedAt` is set only while locked.
+ */
+export const paymentLockSchema = z
+  .object({
+    brandId: z.string().uuid(),
+    locked: z.boolean(),
+    status: z.enum(['inactive', 'trialing', 'active', 'past_due', 'canceled']),
+    billingModel: billingModelSchema,
+    paymentFailedAt: z.string().nullable(),
+    paidThrough: z.string().nullable(),
+  })
+  .strict();
+export type PaymentLock = z.infer<typeof paymentLockSchema>;
+
 /** `plan_code` of the brands kept on their tier-era access at go-live (owner decision 2026-09-22). */
 export const GRANDFATHERED_PLAN_CODE = 'grandfathered';
 
@@ -439,6 +458,8 @@ export const BILLING_PAYMENT_REQUIRED_ACTIONS = [
   'upgrade_plan',
   'buy_credits',
   'contact_us',
+  /** The card failed: open the billing portal to pay the open invoice or change the card. */
+  'update_payment',
 ] as const;
 export const billingPaymentRequiredActionSchema = z.enum(BILLING_PAYMENT_REQUIRED_ACTIONS);
 export type BillingPaymentRequiredAction = z.infer<typeof billingPaymentRequiredActionSchema>;
@@ -453,7 +474,12 @@ export type BillingPaymentRequiredAction = z.infer<typeof billingPaymentRequired
  */
 export const billingPaymentRequiredSchema = z
   .object({
-    error: z.enum(['product_required', 'credits_exhausted']),
+    /**
+     * `payment_required`: the brand is locked for non-payment (`billing.payment_lock`): its card
+     * failed and its paid period is over, so every paid feature and every credit spend refuses
+     * until it pays, whatever its plan or balance.
+     */
+    error: z.enum(['product_required', 'credits_exhausted', 'payment_required']),
     product: productCodeSchema,
     planCode: planCodeSchema.nullable(),
     /** The brand the gate refused; null when the refusal was not about one brand. */
@@ -469,6 +495,10 @@ export const billingPaymentRequiredSchema = z
         planCode: planCodeSchema.nullable(),
       })
       .strict(),
+    /** `payment_required` only: the end of the last paid period (null when none was paid). */
+    paidThrough: z.string().nullable().optional(),
+    /** `payment_required` only: when the payment that has not been settled failed. */
+    paymentFailedAt: z.string().nullable().optional(),
   })
   .strict();
 export type BillingPaymentRequired = z.infer<typeof billingPaymentRequiredSchema>;
@@ -477,7 +507,19 @@ export type BillingPaymentRequired = z.infer<typeof billingPaymentRequiredSchema
 export type BillingPaymentRequiredInput = Pick<
   BillingPaymentRequired,
   'error' | 'product' | 'planCode'
-> & { brandId?: string | null };
+> & {
+  brandId?: string | null;
+  /** The language of the sentence: the brand's (`payment_required` is written in both). */
+  locale?: 'es' | 'en';
+  paidThrough?: string | null;
+  paymentFailedAt?: string | null;
+};
+
+/** The payment_required sentence, in the brand's language (product UI Spanish uses «tú»). */
+const PAYMENT_REQUIRED_MESSAGE = {
+  es: 'El último pago de la suscripción de esta marca no se pudo cobrar y su periodo pagado terminó. Actualiza el método de pago para volver a usar las funciones pagas y los créditos.',
+  en: "This brand's last subscription payment failed and its paid period has ended. Update the payment method to use paid features and credits again.",
+} as const;
 
 /** The self-serve plans as the UI names them. */
 export const PLAN_DISPLAY_NAMES: Record<PlanCode, string> = {
@@ -492,6 +534,20 @@ export const billingPaymentRequiredOf = (
 ): BillingPaymentRequired => {
   const productName = PRODUCT_DISPLAY_NAMES[input.product];
   const planName = input.planCode ? PLAN_DISPLAY_NAMES[input.planCode] : null;
+  if (input.error === 'payment_required') {
+    // No plan to add: the brand keeps its plan, it has to pay for it.
+    return {
+      error: 'payment_required',
+      product: input.product,
+      planCode: null,
+      brandId: input.brandId ?? null,
+      productName,
+      message: PAYMENT_REQUIRED_MESSAGE[input.locale ?? 'en'],
+      action: { kind: 'update_payment', planCode: null },
+      paidThrough: input.paidThrough ?? null,
+      paymentFailedAt: input.paymentFailedAt ?? null,
+    };
+  }
   if (input.error === 'credits_exhausted') {
     return {
       error: 'credits_exhausted',

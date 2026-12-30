@@ -14,7 +14,10 @@
  * its answer). Reports the median of --runs runs after one untimed warm-up that compiles the route.
  *
  *   bun scripts/live/canvas-ready.bench.ts --url http://localhost:3161 [--runs 5] [--backend 1500]
- *     [--api http://127.0.0.1:54398] [--path /live-ready] [--label after] [--out file.json]
+ *     [--api http://127.0.0.1:54398] [--path /live-ready] [--label after] [--out file.json] [--ahora]
+ *
+ * --ahora serves the canvas with Ahora's plan (the page and the API stand-in both), so Now draws it
+ * in Ahora's order: the same 50 modules, laid out by Ahora instead of the solver.
  *
  * The dev server must run with NEXT_PUBLIC_API_URL pointing at --api (any closed port: the run
  * answers it) and a Supabase URL that is not a real project.
@@ -32,6 +35,7 @@ type Options = {
   backend: number;
   label: string;
   out: string;
+  ahora: boolean;
 };
 
 function parseOptions(argv: readonly string[]): Options {
@@ -51,6 +55,7 @@ function parseOptions(argv: readonly string[]): Options {
     backend: Number(value('backend') ?? 1500),
     label,
     out: value('out') ?? join(tmpdir(), `canvas-ready-${label}.json`),
+    ahora: argv.includes('--ahora'),
   };
 }
 
@@ -59,7 +64,7 @@ type Visit = { ttfbMs: number; firstModuleMs: number | null; readyMs: number | n
 type Run = { first: Visit; cached: Visit; keptAfterMs: number | null };
 
 const READY_TIMEOUT_MS = 30_000;
-const NOW_BODY = JSON.stringify(perfNow());
+const nowBody = (options: Options) => JSON.stringify(perfNow({ ahora: options.ahora }));
 
 /** Notes when the first module frame enters the DOM, from before the HTML is parsed. */
 const WATCH_FIRST_MODULE = `
@@ -74,11 +79,12 @@ const WATCH_FIRST_MODULE = `
 `;
 
 async function answerBackend(context: BrowserContext, options: Options): Promise<void> {
+  const body = nowBody(options);
   await context.route(`${options.api}/**`, async (route) => {
     const path = new URL(route.request().url()).pathname;
     await new Promise((resolve) => setTimeout(resolve, options.backend));
     if (path === '/api/live/now') {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: NOW_BODY });
+      await route.fulfill({ status: 200, contentType: 'application/json', body });
       return;
     }
     await route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
@@ -175,7 +181,7 @@ const median = (values: readonly (number | null)[]) => {
 async function main(): Promise<void> {
   const options = parseOptions(process.argv.slice(2));
   // English is the default locale: its pages have no /en prefix (a prefixed URL redirects).
-  const pageUrl = `${options.url}${options.path}?backend=${options.backend}`;
+  const pageUrl = `${options.url}${options.path}?backend=${options.backend}${options.ahora ? '&ahora=1' : ''}`;
   const browser = await chromium.launch();
   const runs: Run[] = [];
   try {

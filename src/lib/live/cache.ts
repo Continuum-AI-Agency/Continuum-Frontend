@@ -16,6 +16,8 @@ export const liveQueryKeys = {
   canvas: (brandId: string, canvasId: string) => ['live', brandId, 'canvas', canvasId] as const,
   canvases: (brandId: string) => ['live', brandId, 'canvases'] as const,
   sessions: (brandId: string) => ['live', brandId, 'sessions'] as const,
+  /** The brand's pause for non-payment, as this reader sees it (every tab, Jaina's chat). */
+  pause: (brandId: string) => ['live', brandId, 'pause'] as const,
 };
 
 /** Query keys whose data is a LiveNowResponse (the Now canvas, or one opened canvas). */
