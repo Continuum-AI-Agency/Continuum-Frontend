@@ -40,7 +40,13 @@ export const AHORA_PAUSE: Omit<LiveNowPause, 'payer'> = {
   since: '2026-12-20T15:00:00.000Z',
   paidThrough: '2026-12-26T06:00:00.000Z',
 };
+// What the Backend's plan gate (App/live/catalog/planGate.ts) serves without its read for a locked
+// brand: Scout and Optimizer's night (Performance Plus), the planner's week (Organic), and the reads
+// of a paid account or network.
 const PAID_TYPES = new Set([
+  'watchman-paid-alert',
+  'home-overnight',
+  'planner-week-glance',
   'paid-budget-pacing',
   'fading-creative-alert',
   'home-creative',
@@ -54,6 +60,11 @@ const PAYMENT_REQUIRED: Record<GalleryLocale, string> = {
 };
 function waitingForPayment(module: LiveModule, locale: GalleryLocale): LiveModule {
   if (!PAID_TYPES.has(module.type)) return module;
+  return pausedForPayment(module, locale);
+}
+
+/** A module as the Backend serves it to a locked brand: no read, only the refusal (planGate.ts). */
+export function pausedForPayment(module: LiveModule, locale: GalleryLocale): LiveModule {
   return {
     ...module,
     envelope: {

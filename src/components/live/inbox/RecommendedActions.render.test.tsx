@@ -11,7 +11,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import commonEs from '../../../../messages/common/es.json';
 import dashboardEs from '../../../../messages/dashboard/es.json';
-import { LivePausedProvider } from '../ahora/paused';
+import { LivePauseProvider } from '../ahora/paused';
 import recorded from './__fixtures__/recorded.json';
 import type * as RecommendedModule from './RecommendedActions';
 
@@ -228,9 +228,9 @@ describe('Recommended actions', () => {
   it('paused for non-payment (S5): every approve button says «En pausa» and approves nothing', async () => {
     render(
       <Providers>
-        <LivePausedProvider value>
+        <LivePauseProvider value={{ since: null, paidThrough: null, payer: 'you' }}>
           <Recommended.RecommendedActions brandId={BRAND} />
-        </LivePausedProvider>
+        </LivePauseProvider>
       </Providers>,
     );
     const rows = await screen.findAllByTestId('recommended-action');

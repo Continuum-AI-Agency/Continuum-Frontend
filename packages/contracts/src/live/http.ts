@@ -33,6 +33,10 @@ export const LIVE_HTTP_PATHS = {
    * (pin, «Bajar al final», «Quitar de Ahora», restore) and the order they saw (`seen`).
    */
   nowPrefs: '/api/live/now/prefs',
+  /** GET ?brandId=: the brand's pause for non-payment, as this reader sees it (every tab). */
+  pause: '/api/live/pause',
+  /** POST: an admin or operator asks the owner to update the card (once a day per brand). */
+  pauseAsk: '/api/live/pause/ask',
   /** POST LiveOpEnvelope → LiveOpsResponse. */
   ops: '/api/live/ops',
   /** POST {brandId} → LiveModuleResponse. `:id` is the module id. */
@@ -146,8 +150,24 @@ export const liveNowPauseSchema = z.object({
   since: z.string().nullable(),
   paidThrough: z.string().nullable(),
   payer: z.enum(['you', 'owner']),
+  /** An admin or operator may ask the owner («Avisarle»); a viewer only reads who can pay. */
+  canAsk: z.boolean().optional(),
+  /** Someone on the team already asked the owner today (the brand's day): asked once a day. */
+  askedToday: z.boolean().optional(),
+  /** The brand's timezone, so every tab says the day as the brand lives it. */
+  timeZone: z.string().optional(),
 });
 export type LiveNowPause = z.infer<typeof liveNowPauseSchema>;
+
+export const livePauseResponseSchema = z.object({ pause: liveNowPauseSchema.nullable() });
+export type LivePauseResponse = z.infer<typeof livePauseResponseSchema>;
+
+export const livePauseAskRequestSchema = z.object({ brandId: z.string().uuid() });
+export type LivePauseAskRequest = z.infer<typeof livePauseAskRequestSchema>;
+
+/** `asked`: the owner was told now; `already`: someone asked today, nothing sent again. */
+export const livePauseAskResponseSchema = z.object({ outcome: z.enum(['asked', 'already']) });
+export type LivePauseAskResponse = z.infer<typeof livePauseAskResponseSchema>;
 
 export const liveNowResponseSchema = z.object({
   canvas: liveCanvasSchema,

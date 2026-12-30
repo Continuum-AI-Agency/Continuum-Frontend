@@ -14,6 +14,8 @@
 //   ?kind=ahora&scene=morning|afternoon|pill|paused  Ahora in its plan's order (ahora.ts), at the
 //   width the canvas has beside the chat; `&plain=1` draws the same canvas solved, as Now drew it
 //   before; on `paused`, `&payer=owner` is a team member who is not the owner
+//   ?kind=frame-pause  the Live frame paused for non-payment (S5): a tab that is not Ahora with the
+//   frame's banner, beside Jaina's chat waiting; `&plain=1` is before, `&payer=owner` an admin
 
 import { type LiveAhoraPlan, type LiveSize, splitChatAnswer } from '@continuum/contracts';
 import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
@@ -23,6 +25,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { liveSuggestionsQueryKeys } from '@/lib/live/suggestions';
 import { cn } from '@/lib/utils';
 import { risenSlots } from '../ahora/layout';
+import { LivePauseBanner } from '../ahora/PauseBanner';
+import { LivePauseProvider } from '../ahora/paused';
 import type { Ahora } from '../ahora/useAhora';
 import { ArchetypeBody } from '../archetypes/ArchetypeBody';
 import { LIVE_ARCHETYPES, preloadArchetypes } from '../archetypes/registry';
@@ -30,6 +34,7 @@ import { LiveSkyHost } from '../backdrop/LiveSky';
 import { LIVE_BACKDROPS, type LiveBackdrop } from '../backdrop/liveBackdrop';
 import { ChatAnswer, preloadChatActions } from '../composer/ChatAnswer';
 import { FoldedAnswer } from '../composer/FoldedAnswer';
+import { LiveChat } from '../composer/LiveChat';
 import { shortAnswer } from '../composer/shortAnswer';
 import {
   ConclusionUpdated,
@@ -48,7 +53,14 @@ import {
   LIVE_HARNESS_BRAND_ID,
   LiveFrameHarness,
 } from '../shell/LiveFrameHarness';
-import { AHORA_PAUSE, AHORA_SCENES, type AhoraScene, ahoraScene } from './ahora';
+import {
+  AHORA_PAUSE,
+  AHORA_SCENES,
+  AHORA_TIME_ZONE,
+  type AhoraScene,
+  ahoraScene,
+  pausedForPayment,
+} from './ahora';
 import { GALLERY_CANVAS_TURN, galleryCanvas, galleryCanvasId, galleryLede } from './canvas';
 import { galleryChatAnswers } from './chat';
 import type { GalleryLocale } from './fixtures';
@@ -287,7 +299,10 @@ function GalleryAhora({
     adopt: () => setHeld(drawn.live),
     arrange: () => undefined,
     arranging: false,
-    pause: scene === 'paused' ? { ...AHORA_PAUSE, payer } : null,
+    pause:
+      scene === 'paused'
+        ? { ...AHORA_PAUSE, payer, canAsk: payer === 'owner', timeZone: AHORA_TIME_ZONE }
+        : null,
   };
   return (
     <figure
@@ -307,6 +322,85 @@ function GalleryAhora({
           order={drawn.order}
           ahora={plain ? null : ahora}
         />
+      </LiveFrameHarness>
+    </figure>
+  );
+}
+
+const TAB_TYPES = new Set([
+  'home-goal',
+  'home-pacing',
+  'paid-account-read',
+  'opt-portfolios',
+  'organic-top-posts',
+  'creative-dna',
+]);
+
+/**
+ * The Live frame paused for non-payment (S5): what LiveShell draws on a tab that is not Ahora — the
+ * frame's banner over the tab's canvas — beside Jaina's chat, which waits. `plain` is before: the
+ * banner lived on Ahora only and the chat asked as always.
+ */
+function GalleryFramePause({
+  locale,
+  plain,
+  payer,
+}: {
+  locale: GalleryLocale;
+  plain: boolean;
+  payer: 'you' | 'owner';
+}) {
+  // A tab of paid reads, as the Backend serves them to a locked brand, before and after alike: what
+  // changed is the frame's banner and the chat.
+  const tab = useMemo(
+    () =>
+      galleryCanvas(locale)
+        .modules.filter((module) => TAB_TYPES.has(module.type))
+        .map((module) => pausedForPayment(module, locale)),
+    [locale],
+  );
+  const client = useQueryClient();
+  const pause = plain
+    ? null
+    : { ...AHORA_PAUSE, payer, canAsk: payer === 'owner', timeZone: AHORA_TIME_ZONE };
+  return (
+    <figure
+      className="flex w-full max-w-[1320px] min-w-0 flex-col gap-1.5"
+      data-gallery-item={`${locale}.frame-pause${plain ? '.plain' : ''}`}
+    >
+      <figcaption className="font-mono text-[11px] text-muted-foreground">
+        frame · paused · {payer} · {locale}
+        {plain ? ' · before' : ''}
+      </figcaption>
+      <LiveFrameHarness client={client}>
+        <LivePauseProvider value={pause}>
+          <div className="flex h-[760px] min-w-0 overflow-hidden rounded-xl border border-border bg-background">
+            <div
+              className="flex w-[360px] shrink-0 flex-col border-border border-r pt-3"
+              data-gallery-chat
+            >
+              <LiveChat
+                adAccountId={null}
+                brandId={LIVE_HARNESS_BRAND_ID}
+                brandName="Studio"
+                className="min-h-0 flex-1"
+                userId={null}
+              />
+            </div>
+            <main className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+              {pause ? (
+                <LivePauseBanner
+                  className="relative mx-4 mt-4 shrink-0 md:mx-6"
+                  locale={locale}
+                  pause={pause}
+                />
+              ) : null}
+              <div className="min-h-0 flex-1 overflow-hidden">
+                <LiveCanvasView layered modules={tab} order={tab.map((module) => module.id)} />
+              </div>
+            </main>
+          </div>
+        </LivePauseProvider>
       </LiveFrameHarness>
     </figure>
   );
@@ -376,6 +470,7 @@ function LocaleSection({
   opening = false,
   wait = null,
   ahora = null,
+  framePause = false,
   plain = false,
   payer = 'you',
   backdrop,
@@ -388,6 +483,7 @@ function LocaleSection({
   opening?: boolean;
   wait?: number | null;
   ahora?: AhoraScene | null;
+  framePause?: boolean;
   plain?: boolean;
   payer?: 'you' | 'owner';
   backdrop: LiveBackdrop | null;
@@ -424,6 +520,7 @@ function LocaleSection({
         {opening ? <GalleryOpenings locale={locale} /> : null}
         {wait !== null ? <GalleryWait frame={wait} locale={locale} /> : null}
         {ahora ? <GalleryAhora locale={locale} payer={payer} plain={plain} scene={ahora} /> : null}
+        {framePause ? <GalleryFramePause locale={locale} payer={payer} plain={plain} /> : null}
       </section>
     </NextIntlClientProvider>
   );
@@ -466,6 +563,7 @@ export function LiveGallery({
     kind === 'ahora'
       ? (AHORA_SCENES.find((scene) => scene === params.get('scene')) ?? 'morning')
       : null;
+  const framePause = kind === 'frame-pause';
   const plain = params.get('plain') === '1';
   const payer = params.get('payer') === 'owner' ? 'owner' : 'you';
   const filter = (item: GalleryItem) =>
@@ -491,6 +589,7 @@ export function LiveGallery({
               opening={opening}
               wait={wait}
               ahora={ahora}
+              framePause={framePause}
               plain={plain}
               payer={payer}
               key={locale}

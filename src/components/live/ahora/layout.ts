@@ -41,6 +41,17 @@ export type AhoraPlanView = Pick<
 /** A slot drawn as one line: folded («Sin novedades») or taken off Ahora by the reader. */
 export type AhoraLine = { id: string; title: string; note: string | null };
 
+/**
+ * The paused line for what watches the campaigns: Scout's alerts and Optimizer's night, one line
+ * («Scout y Optimizer · no vigilan tus campañas desde el 26 dic», approved S5).
+ */
+export const AHORA_WATCH_LINE = 'watch';
+const WATCH_TYPES = new Set(['watchman-paid-alert', 'home-overnight']);
+const WATCH_TITLE: Record<LiveLocale, string> = {
+  es: 'Scout y Optimizer',
+  en: 'Scout and Optimizer',
+};
+
 export type AhoraLayout = {
   stream: LiveStream;
   /** «Sin novedades»: slots with nothing to say, in the slot table's order. */
@@ -122,6 +133,7 @@ export function ahoraLayout({
   modules,
   locale,
   contentOf,
+  paused: brandPaused = false,
 }: {
   shown: AhoraPlanView;
   live: AhoraPlanView;
@@ -129,6 +141,11 @@ export function ahoraLayout({
   modules: readonly LiveModule[];
   locale: LiveLocale;
   contentOf: LiveContentOf;
+  /**
+   * The brand is paused for non-payment (S5): the summary folds to a line too, since its figures are
+   * a last read that would look like today's.
+   */
+  paused?: boolean;
 }): AhoraLayout {
   const byId = new Map(
     modules.filter((module) => module.state !== 'removed').map((module) => [module.id, module]),
@@ -138,13 +155,16 @@ export function ahoraLayout({
     const speaking = members.filter((module) => !saysNothing(module) && !waitsForPayment(module));
     return speaking.length > 0 ? speaking : members.slice(0, 1);
   };
+  const membersHere = (id: string) =>
+    membersOf(id, live, shown).flatMap((moduleId) => byId.get(moduleId) ?? []);
   const isPaused = (id: string) => {
-    const members = membersOf(id, live, shown).flatMap((moduleId) => byId.get(moduleId) ?? []);
+    const members = membersHere(id);
     return members.length > 0 && members.every(waitsForPayment);
   };
 
   const order = drawnOrder(shown, live);
-  const headline = order.includes(SUMMARY) ? (drawnMembers(SUMMARY)[0]?.id ?? null) : null;
+  const headline =
+    !brandPaused && order.includes(SUMMARY) ? (drawnMembers(SUMMARY)[0]?.id ?? null) : null;
   const ranked = order.filter(
     (id) => id !== SUMMARY && !isPaused(id) && drawnMembers(id).length > 0,
   );
@@ -203,9 +223,28 @@ export function ahoraLayout({
     .filter((id) => !drawn.has(id) && !live.hidden.includes(id) && !isPaused(id))
     .map((id) => line(id, liveAhoraSlot(id)?.quiet[locale] ?? null));
   const hidden = [...new Set([...live.hidden])].map((id) => line(id, null));
-  const paused = [...new Set([...order, ...shown.quiet])]
-    .filter((id) => id !== SUMMARY && !live.hidden.includes(id) && isPaused(id))
-    .map((id) => line(id, null));
+  // «En pausa hasta que se pague»: the summary first when the brand is paused, then each slot whose
+  // every module waits for payment, and each paused module of a slot that still says something (a
+  // Scout alert inside «Lo que espera de ti»). What watches the campaigns is one line.
+  const paused: AhoraLine[] = [];
+  const said = new Set<string>();
+  const add = (next: AhoraLine) => {
+    if (said.has(next.id)) return;
+    said.add(next.id);
+    paused.push(next);
+  };
+  if (brandPaused && order.includes(SUMMARY) && !live.hidden.includes(SUMMARY))
+    add(line(SUMMARY, null));
+  for (const id of new Set([...order, ...shown.quiet])) {
+    if (id === SUMMARY || live.hidden.includes(id)) continue;
+    const waiting = membersHere(id).filter(waitsForPayment);
+    if (waiting.length === 0) continue;
+    const whole = isPaused(id);
+    const watching = waiting.every((module) => WATCH_TYPES.has(module.type));
+    if (watching) add({ id: AHORA_WATCH_LINE, title: WATCH_TITLE[locale], note: null });
+    else if (whole) add(line(id, null));
+    else for (const module of waiting) add(line(`${MODULE_KEY}${module.id}`, null));
+  }
 
   return {
     stream: { headline, latestTurn: null, sections },

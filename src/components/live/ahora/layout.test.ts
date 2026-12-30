@@ -20,8 +20,16 @@ function laidOut(
   live: LiveAhoraPlan,
   modules: readonly LiveModule[],
   locale: 'es' | 'en' = 'es',
+  paused = false,
 ) {
-  return ahoraLayout({ shown, live, modules: baseOf(modules), locale, contentOf: contentSizeOf });
+  return ahoraLayout({
+    shown,
+    live,
+    modules: baseOf(modules),
+    locale,
+    contentOf: contentSizeOf,
+    paused,
+  });
 }
 
 const slotsOf = (layout: ReturnType<typeof laidOut>) =>
@@ -241,17 +249,41 @@ describe('modules Ahora has no slot for', () => {
 
 describe('paused for non-payment (S5)', () => {
   const scene = ahoraScene('paused', 'es');
-  const layout = laidOut(scene.shown, scene.live, scene.modules);
+  const layout = laidOut(scene.shown, scene.live, scene.modules, 'es', true);
 
-  it('keeps on the page what is not paid for: what waits on you, overnight, the studio, the planner', () => {
-    expect(slotsOf(layout)).toEqual(['waiting', 'overnight', 'studio', 'planner']);
+  it('keeps on the page only what is not paid for: what waits on you and the studio', () => {
+    expect(slotsOf(layout)).toEqual(['waiting', 'studio']);
+  });
+
+  it('folds the summary to one line with no figures: a last brief would read as today’s', () => {
+    expect(layout.stream.headline).toBeNull();
+    expect(layout.paused[0]).toEqual({ id: 'summary', title: 'Resumen de Jaina', note: null });
+    // Not paused: the summary is the canvas headline, as before.
+    expect(laidOut(scene.shown, scene.live, scene.modules).stream.headline).not.toBeNull();
+  });
+
+  it('folds Scout and Optimizer to one line, Scout’s alert out of «Lo que espera de ti»', () => {
+    const waiting = layout.stream.sections.find((section) => section.slot === 'waiting');
+    const scout = scene.modules.find((module) => module.type === 'watchman-paid-alert');
+    const failed = scene.modules.find((module) => module.type === 'publish-failed-alert');
+    expect(waiting?.placements.map((cell) => cell.id)).toEqual([failed?.id ?? '']);
+    expect(scout?.envelope.status).toBe('missing');
+    const watch = layout.paused.filter((line) => line.id === 'watch');
+    expect(watch).toEqual([{ id: 'watch', title: 'Scout y Optimizer', note: null }]);
+    expect(layout.paused.map((line) => line.id)).not.toContain('overnight');
+    expect(laidOut(scene.shown, scene.live, scene.modules, 'en', true).paused[1]?.title).toBe(
+      'Scout and Optimizer',
+    );
   });
 
   it('folds every paid slot to one line under «En pausa», never among «Sin novedades»', () => {
     expect(layout.paused.map((line) => line.id)).toEqual([
+      'summary',
+      'watch',
       'pacing',
       'fading',
       'best',
+      'planner',
       'organicWeek',
       'competition',
     ]);
@@ -266,7 +298,7 @@ describe('paused for non-payment (S5)', () => {
 
   it('a slot the reader took off stays off, paused or not', () => {
     const live = { ...scene.live, hidden: ['pacing'] };
-    const off = laidOut(scene.shown, live, scene.modules);
+    const off = laidOut(scene.shown, live, scene.modules, 'es', true);
     expect(off.paused.map((line) => line.id)).not.toContain('pacing');
     expect(off.hidden.map((line) => line.id)).toEqual(['pacing']);
   });

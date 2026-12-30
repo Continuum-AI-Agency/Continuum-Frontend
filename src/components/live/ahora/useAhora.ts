@@ -24,6 +24,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { liveApi } from '@/lib/live/api';
 import { risenSlots } from './layout';
+import { useSeedBrandPause } from './paused';
 
 export type Ahora = {
   /** The plan the page holds: its order does not move while the page is open. */
@@ -111,6 +112,10 @@ export function useAhora(brandId: string, data: LiveNowResponse | undefined): Ah
       sayOrderSeen(brandId, next.order);
     },
   });
+
+  // Now's answer read the pause with the plan: the frame's banner and Jaina's chat follow it. A
+  // client is served no plan, and no pause either.
+  useSeedBrandPause(brandId, served ? (data?.pause ?? null) : undefined);
 
   const { mutate } = mutation;
   const arrange = useCallback(

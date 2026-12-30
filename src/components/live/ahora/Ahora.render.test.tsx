@@ -261,23 +261,59 @@ describe('Ahora on Now', () => {
     const banner = screen.getByTestId('live-ahora-pause');
     expect(banner.textContent).toContain('Your paid features have been paused since Dec 26');
     expect(banner.textContent).toContain('Nothing was deleted');
-    expect(within(banner).getByTestId('live-ahora-pause-pay').textContent).toBe('Update card');
-    // What is free stays: what waits on you, overnight, the studio, the planner.
-    expect(drawnSlots()).toEqual(['waiting', 'overnight', 'studio', 'planner']);
+    expect(within(banner).getByTestId('live-pause-pay').textContent).toBe('Update card');
+    // What is free stays: what waits on you and the studio.
+    expect(drawnSlots()).toEqual(['waiting', 'studio']);
     const paused = screen.getByTestId('live-ahora-paused');
     expect(within(paused).getByText('Month pacing')).toBeTruthy();
-    expect(paused.querySelectorAll('[data-ahora-paused]').length).toBe(5);
+    expect(paused.querySelectorAll('[data-ahora-paused]').length).toBe(8);
+    const watch = paused.querySelector('[data-ahora-paused="watch"]');
+    expect(watch?.textContent).toBe(
+      'Scout and Optimizer · have not watched your campaigns since Dec 26; your rules are kept',
+    );
     // No paid figure on the page: the paid modules are not drawn at all.
     expect(document.querySelector('[data-module-type="paid-budget-pacing"]')).toBeNull();
     // A paid slot with nothing new is paused, not «Nothing new».
     expect(screen.queryByTestId('live-ahora-quiet')).toBeNull();
   });
 
+  it('paused: no money and no percentage from a paid module anywhere on Ahora', async () => {
+    const served = servedNow({ pause: 'you' });
+    drawNow(served);
+    await opened();
+    const paid = served.modules.filter(
+      (module) =>
+        module.envelope.status === 'missing' && module.envelope.reasonCode === 'payment_required',
+    );
+    // Scout, Optimizer's night, pacing, the best pieces, the planner, the organic week, the market.
+    expect(new Set(paid.map((module) => module.type))).toEqual(
+      new Set([
+        'watchman-paid-alert',
+        'home-overnight',
+        'paid-budget-pacing',
+        'fading-creative-alert',
+        'home-creative',
+        'organic-top-posts',
+        'planner-week-glance',
+        'home-organic-week',
+        'competitor-new-ads-alert',
+      ]),
+    );
+    for (const module of paid)
+      expect(document.querySelector(`[data-module-id="${module.id}"]`)).toBeNull();
+    // The summary's figures are a paid read's too (spend, cost per result): folded to a line.
+    expect(document.querySelector('[data-module-type="home-brief"]')).toBeNull();
+    // «Tus preguntas» stays readable (approved S5: those answers were paid for); the rest is Ahora.
+    const page = document.body.cloneNode(true) as HTMLElement;
+    page.querySelector('[data-testid="live-now-personal-layer"]')?.remove();
+    expect(page.textContent ?? '').not.toMatch(/\$\s?\d|\d\s?%|MXN/);
+  });
+
   it('paused, for anyone on the team who is not the owner: told who can pay, no pay button', async () => {
     drawNow(servedNow({ pause: 'owner' }));
     await opened();
     const banner = screen.getByTestId('live-ahora-pause');
-    expect(within(banner).queryByTestId('live-ahora-pause-pay')).toBeNull();
+    expect(within(banner).queryByTestId('live-pause-pay')).toBeNull();
     expect(within(banner).getByTestId('live-ahora-pause-ask').textContent).toBe(
       'The account owner can update the card.',
     );

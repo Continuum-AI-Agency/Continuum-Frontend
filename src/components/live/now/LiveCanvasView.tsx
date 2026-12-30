@@ -35,14 +35,14 @@ import { liveCatalogArchetype } from '@/lib/live/catalogIndex';
 import { cn } from '@/lib/utils';
 import {
   AhoraLines,
-  AhoraPauseBanner,
   AhoraPill,
   AhoraSlotTools,
   ahoraLineId,
   InAhoraProvider,
 } from '../ahora/AhoraParts';
 import { type AhoraLine, ahoraLayout } from '../ahora/layout';
-import { LivePausedProvider } from '../ahora/paused';
+import { LivePauseBanner } from '../ahora/PauseBanner';
+import { LivePauseProvider, useFramePause } from '../ahora/paused';
 import type { Ahora } from '../ahora/useAhora';
 import { useCallCanvasSlots, useCallCells } from '../calllive/CallCanvasContext';
 import { FormsProvider } from '../forms/FormsProvider';
@@ -291,6 +291,9 @@ function CanvasLayer({
     [pairing],
   );
   const forLayout = useLayoutModules(laidOut);
+  // Paused for non-payment (S5): Now's own read when it has one, else the Live frame's.
+  const framePause = useFramePause();
+  const pause = ahora ? ahora.pause : (framePause ?? null);
   const arranged = useMemo(
     () =>
       ahora
@@ -300,9 +303,10 @@ function CanvasLayer({
             modules: forLayout,
             locale,
             contentOf: contentSizeOf,
+            paused: Boolean(pause),
           })
         : null,
-    [ahora, forLayout, locale],
+    [ahora, forLayout, locale, pause],
   );
   const inAhora = useMemo(
     () => ({ on: Boolean(ahora), echoes: arranged?.echoes ?? new Set<string>() }),
@@ -390,6 +394,8 @@ function CanvasLayer({
         <AhoraLines
           ahora={ahora}
           hidden={arranged.hidden}
+          locale={locale}
+          pause={pause}
           paused={arranged.paused}
           quiet={arranged.quiet}
         />
@@ -415,16 +421,14 @@ function CanvasLayer({
   return (
     // Each module on the canvas draws with its own visual form (forms/choose).
     <InAhoraProvider value={inAhora}>
-      <LivePausedProvider value={Boolean(ahora?.pause)}>
+      <LivePauseProvider value={pause}>
         <FormsProvider modules={readingOrder}>
           <LiveGrid
+            // The Live frame draws the banner on every tab; drawn without a frame (the gallery, a
+            // test), Ahora draws it itself.
             banner={
-              ahora?.pause ? (
-                <AhoraPauseBanner
-                  locale={locale}
-                  pause={ahora.pause}
-                  timeZone={ahora.shown.timeZone}
-                />
+              pause && framePause === undefined ? (
+                <LivePauseBanner locale={locale} pause={pause} />
               ) : undefined
             }
             stream={stream}
@@ -486,7 +490,7 @@ function CanvasLayer({
             }}
           />
         </FormsProvider>
-      </LivePausedProvider>
+      </LivePauseProvider>
     </InAhoraProvider>
   );
 }

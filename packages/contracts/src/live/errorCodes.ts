@@ -15,6 +15,9 @@ export const LIVE_ERROR_CODES = [
   'ahora_always_first',
   'ahora_cannot_hide',
   'ahora_pins_full',
+  // «Avisarle a la dueña» (now/pauseAsk.ts): only while paused, only an admin or operator.
+  'pause_ask_not_allowed',
+  'pause_not_locked',
   'already_launched',
   'approval_required',
   'archive_unavailable',

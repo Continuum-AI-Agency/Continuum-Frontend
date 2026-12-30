@@ -43,6 +43,14 @@ export const LIVE_ERROR_COPY: Readonly<Record<LiveErrorCode, Words>> = {
     es: 'Ya fijaste 3 módulos. Quita uno para fijar otro.',
     en: 'You already pinned 3 modules. Unpin one to pin another.',
   },
+  pause_ask_not_allowed: {
+    es: 'Solo un admin o un operador puede avisarle a la dueña de la cuenta.',
+    en: 'Only an admin or operator can tell the account owner.',
+  },
+  pause_not_locked: {
+    es: 'La cuenta ya no está en pausa.',
+    en: 'The account is no longer paused.',
+  },
   already_launched: { es: 'Esto ya se lanzó.', en: 'This was already launched.' },
   approval_required: {
     es: 'Un admin tiene que aprobar este cambio antes de confirmarlo.',
