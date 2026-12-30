@@ -279,6 +279,18 @@ export function hasBriefModule(
   );
 }
 
+/**
+ * Whether Now draws the brief's three questions, so the chat leaves them out. On Ahora (Now served
+ * with Ahora's plan) the brief takes the page's width without them (approved S1/S2): the chat
+ * keeps them.
+ */
+export function briefDrawsQuestions(data: {
+  modules: Parameters<typeof hasBriefModule>[0];
+  ahora?: unknown;
+}): boolean {
+  return !data.ahora && hasBriefModule(data.modules);
+}
+
 export function LiveShell({
   brandId,
   brandName,
@@ -448,7 +460,9 @@ export function LiveShell({
   );
   // The questions' one home is the brief on the canvas; the chat keeps them only without it.
   const shown = useLiveCanvas(brandId, canvasId, canvasId ? null : initialNow);
-  const briefOnCanvas = tab === 'now' && hasBriefModule(shown.data?.modules ?? []);
+  const briefOnCanvas =
+    tab === 'now' &&
+    briefDrawsQuestions({ modules: shown.data?.modules ?? [], ahora: shown.data?.ahora });
 
   const openCanvas = useCallback((id: string | null) => {
     setCanvasId(id);

@@ -1,15 +1,16 @@
-// Ahora's places for «Ritmo del mes», «Anuncios que se cansan», «Tu estudio» and «Lo que mejor
-// funcionó», drawn from the gallery's invented morning and afternoon (../../__gallery__/ahora.ts,
+// Ahora's places for «Anoche», «Ritmo del mes», «Anuncios que se cansan», «Tu estudio» and «Lo que
+// mejor funcionó», drawn from the gallery's invented morning and afternoon (../../__gallery__/ahora.ts,
 // in the Backend's shapes) through the slot router the canvas uses: what each one says, what its
 // buttons run, «En pausa» on the paid ones while the brand waits to pay, and the slot drawing as
 // before (no place) when its module has nothing to say.
 
-import { afterEach, describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import type { LiveAction, LiveModule } from '@continuum/contracts';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { ahoraSceneModules } from '../../__gallery__/ahora';
 import { ArchetypeActionsProvider } from '../../archetypes/actions';
+import { LIVE_OPEN_EXECUTE_EVENT } from '../../execute/events';
 import type { LiveStreamSection } from '../../layout/solver';
 import { LivePauseProvider } from '../paused';
 import { ahoraPlaceOf } from '.';
@@ -25,7 +26,11 @@ const PAUSE = {
 function place(
   slot: string,
   types: string[],
-  { scene = 'morning', paused = false }: { scene?: 'morning' | 'afternoon'; paused?: boolean } = {},
+  {
+    scene = 'morning',
+    paused = false,
+    today = '2026-12-30',
+  }: { scene?: 'morning' | 'afternoon'; paused?: boolean; today?: string } = {},
 ) {
   const modules = ahoraSceneModules(scene, 'es');
   const members = types.flatMap((type) => modules.find((module) => module.type === type) ?? []);
@@ -34,6 +39,7 @@ function place(
     kind: 'ahora',
     slot,
     title: {
+      overnight: 'Anoche',
       pacing: 'Ritmo del mes',
       fading: 'Anuncios que se cansan',
       studio: 'Tu estudio',
@@ -50,7 +56,7 @@ function place(
     section,
     byId: new Map(members.map((module) => [module.id, module])),
     locale: 'es',
-    day: { today: '2026-12-30', timeZone: 'America/Mexico_City' },
+    day: { today, timeZone: 'America/Mexico_City' },
     tools: null,
   });
   const ran: { module: LiveModule; action: LiveAction }[] = [];
@@ -64,6 +70,39 @@ function place(
   if (node) render(wrap(node));
   return { node, ran };
 }
+
+describe('«Anoche» on Ahora', () => {
+  it('lists what ran between 22:00 and 07:00 with its time, until 12:00, and where it is kept', () => {
+    place('overnight', ['home-overnight']);
+    const card = screen.getByTestId('live-ahora-overnight');
+    expect(card.textContent).toContain('Anochede 22:00 a 7:00');
+    expect(within(card).getByText('hasta las 12:00')).toBeTruthy();
+    expect(
+      screen.getAllByTestId('live-ahora-overnight-item').map((item) => item.textContent),
+    ).toEqual([
+      '02:00El Optimizer bajó «Remarketing – Video» de $900 a $800 diariosTu regla de costo por clase · se puede deshacer',
+      '06:00Salieron 2 de las 3 publicaciones de la mañanaLa de TikTok está en «Lo que espera de ti»',
+      '06:40Meta aprobó 2 anuncios nuevos de «Lanzamiento HIIT»Empiezan a gastar hoy a las 9:00',
+    ]);
+    expect(card.textContent).toContain('Lo hecho queda en Ejecutar › Hecho');
+  });
+
+  it('«Ver todo» opens Ejecutar', () => {
+    place('overnight', ['home-overnight']);
+    const opened: unknown[] = [];
+    const spy = spyOn(window, 'dispatchEvent').mockImplementation((event: Event) => {
+      if (event.type === LIVE_OPEN_EXECUTE_EVENT) opened.push((event as CustomEvent).detail);
+      return true;
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ver todo' }));
+    spy.mockRestore();
+    expect(opened).toEqual([{ executionId: null }]);
+  });
+
+  it('on another day nothing ran last night: the slot draws as before', () => {
+    expect(place('overnight', ['home-overnight'], { today: '2026-12-31' }).node).toBeNull();
+  });
+});
 
 describe('«Ritmo del mes» on Ahora', () => {
   it('says what was spent of the plan, that the month closes tomorrow and where it closes', () => {

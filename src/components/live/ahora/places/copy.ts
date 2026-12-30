@@ -84,6 +84,12 @@ const ES = {
     posts: 'Publicaciones',
     open: 'Abrir',
   },
+  overnight: {
+    window: 'de 22:00 a 7:00',
+    until: (hour: number) => `hasta las ${hour}:00`,
+    foot: 'Lo hecho queda en Ejecutar › Hecho',
+    seeAll: 'Ver todo',
+  },
   questions: {
     title: 'Tus preguntas',
     count: (n: number) => (n === 1 ? '1 pregunta' : `${n} preguntas`),
@@ -179,6 +185,12 @@ const EN: typeof ES = {
     ads: 'Ads',
     posts: 'Posts',
     open: 'Open',
+  },
+  overnight: {
+    window: '10 PM to 7 AM',
+    until: (hour: number) => `until ${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`,
+    foot: 'What was done stays in Execute › Done',
+    seeAll: 'See all',
   },
   questions: {
     title: 'Your questions',

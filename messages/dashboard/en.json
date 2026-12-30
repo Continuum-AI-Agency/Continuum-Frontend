@@ -1350,6 +1350,8 @@
   "live_voice_listen": "Listen to summary",
   "live_voice_pause": "Pause summary",
   "live_voice_loading": "Preparing audio…",
+  "live_voice_listen_short": "Listen",
+  "live_voice_pause_short": "Pause",
   "live_voice_no_brief": "There is no summary to read yet.",
   "live_voice_press_play": "Press again to play.",
   "live_client_links_open": "Share with client",

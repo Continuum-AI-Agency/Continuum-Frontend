@@ -567,6 +567,9 @@ function ModuleFrame({
   const bodyScrolls = useOverflows(body);
   // In Ahora, a title that only repeats its slot's («Anoche» under «Anoche») is said once.
   const echoed = useEchoesSlotTitle(module.id) && !headline;
+  // On Ahora a shared module sits flush with the page's edge, as its places do (approved S1/S2);
+  // a personal one, a project tab and the chat keep the card's inset.
+  const inset = useInAhora() && liveModuleLayerOf(module) !== 'personal' ? 'px-0' : 'px-3.5';
   const tooltip = titleTooltip([
     module.title,
     hasRecipe ? recipe.data?.question[locale] : null,
@@ -601,7 +604,7 @@ function ModuleFrame({
         onPointerEnter={hasRecipe ? reach : undefined}
         onFocus={hasRecipe ? reach : undefined}
       >
-        <header className="flex min-w-0 items-center gap-1.5 px-3.5 pt-3">
+        <header className={cn('flex min-w-0 items-center gap-1.5 pt-3', inset)}>
           {pending ? (
             <span
               className="size-3 shrink-0 animate-spin rounded-full border-2 border-primary/20 border-t-primary motion-reduce:animate-none"
@@ -695,13 +698,13 @@ function ModuleFrame({
           </span>
         </header>
         <CallModuleUnder moduleId={module.id} />
-        <div className="flex min-w-0 flex-col gap-0.5 px-3.5 pt-1 empty:hidden">
+        <div className={cn('flex min-w-0 flex-col gap-0.5 pt-1 empty:hidden', inset)}>
           <ModuleSuggestionMarker brandId={brandId} enabled={!offline} moduleId={module.id} />
           <ScoutModuleWatch module={module} />
         </div>
         {/* A narrow card has no room for the window beside its title: it sits under it. */}
         {!headline && switchesWindow(module) ? (
-          <div className={cn('flex px-3.5 pt-1.5', WINDOW_CHIPS_UNDER_TITLE, REVEAL)}>
+          <div className={cn('flex pt-1.5', inset, WINDOW_CHIPS_UNDER_TITLE, REVEAL)}>
             <WindowChips disabled={canvasLocked || module.locked} module={module} />
           </div>
         ) : null}
@@ -710,7 +713,8 @@ function ModuleFrame({
             className={cn(
               // A column, so what the module draws takes the cell's height (FILL): a form's chart
               // sizes to what is left after its figure, its line and "Ver datos", never past it.
-              'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3.5 pt-2 focus-visible:outline-2 focus-visible:outline-[var(--live-primary)] focus-visible:-outline-offset-2',
+              inset,
+              'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pt-2 focus-visible:outline-2 focus-visible:outline-[var(--live-primary)] focus-visible:-outline-offset-2',
               module.reason && !headline ? 'pb-1' : 'pb-3',
             )}
             data-testid="live-module-body"

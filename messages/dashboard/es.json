@@ -1350,6 +1350,8 @@
   "live_voice_listen": "Escuchar resumen",
   "live_voice_pause": "Pausar resumen",
   "live_voice_loading": "Preparando audio…",
+  "live_voice_listen_short": "Escuchar",
+  "live_voice_pause_short": "Pausar",
   "live_voice_no_brief": "Aún no hay un resumen para leer.",
   "live_voice_press_play": "Pulsa de nuevo para reproducir.",
   "live_client_links_open": "Compartir con cliente",

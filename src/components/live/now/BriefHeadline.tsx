@@ -71,7 +71,7 @@ export function detailOf(data: NarrativeData, title: string): string[] {
   return data.paragraphs.filter((paragraph) => withoutCitationMarkers(paragraph) !== title);
 }
 
-function TitleLine({ text }: { text: string }): ReactNode {
+export function TitleLine({ text }: { text: string }): ReactNode {
   return text.split(FIGURE_IN_TEXT).map((part, index) =>
     index % 2 === 1 ? (
       <span className="text-primary" key={`${index}:${part}`}>

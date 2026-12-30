@@ -445,7 +445,16 @@ export function LiveGrid({
             {renderModule(headline, { headline: true })}
           </Cell>
           {lede ? (
-            <div className={cn('mt-4 min-w-0 px-3.5', LIVE_SKY_HALO)} data-live-sky-avoid="">
+            <div
+              // Dense (Ahora): a lede with nothing to say (its one row empty) takes no room under
+              // the brief.
+              className={cn(
+                'mt-4 min-w-0 px-3.5',
+                dense && 'has-[>:only-child:empty]:hidden',
+                LIVE_SKY_HALO,
+              )}
+              data-live-sky-avoid=""
+            >
               {lede}
             </div>
           ) : null}

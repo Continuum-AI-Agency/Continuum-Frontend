@@ -1,9 +1,10 @@
 // What Ahora's places read from the modules the Backend serves, in the modules' own shapes: the
 // month's pace off the pacing table's head row, the best pieces off each grid, the Library pieces
-// waiting for review and the tiring ad. Pure: the places draw what these return.
+// waiting for review, the tiring ad and what ran overnight. Pure: the places draw what these return.
 
 import {
   type AlertData,
+  type FeedData,
   type LiveAction,
   type LiveFigure,
   type LiveLocale,
@@ -14,6 +15,7 @@ import {
 } from '@continuum/contracts';
 import { formatFigureValue } from '../../archetypes/format';
 import { lowerFirst } from './copy';
+import { type WaitingMark, waitingMarkOf } from './waitingRows';
 
 export type PacingRead = {
   spent: LiveFigure;
@@ -145,7 +147,66 @@ export function fadingOf(data: AlertData): FadingRead {
 
 // ── off a module: what a place draws, or null when it has nothing (the slot then draws as before) ──
 
-function dataOf<A extends 'table' | 'alert' | 'media_grid'>(module: LiveModule, archetype: A) {
+export type OvernightItem = {
+  id: string;
+  /** Its time in the brand's day («02:00»). */
+  time: string;
+  title: string;
+  body: string | null;
+  actor: string | null;
+  mark: WaitingMark;
+};
+
+const dayBefore = (day: string): string =>
+  new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * What ran on its own last night, as the plan counts it (contracts now/signals.ts M3): between
+ * 22:00 the day before and 07:00 today in the brand's time zone, oldest first.
+ */
+export function overnightOf(data: FeedData, today: string, timeZone: string): OvernightItem[] {
+  const yesterday = dayBefore(today);
+  const format = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+  return data.items
+    .flatMap((item) => {
+      const at = Date.parse(item.at ?? '');
+      if (Number.isNaN(at)) return [];
+      const parts = format.formatToParts(at);
+      const part = (type: string) => parts.find((each) => each.type === type)?.value ?? '';
+      const day = `${part('year')}-${part('month')}-${part('day')}`;
+      const hour = Number(part('hour'));
+      const night = (day === yesterday && hour >= 22) || (day === today && hour < 7);
+      if (!night) return [];
+      return [
+        {
+          at,
+          item: {
+            id: item.id,
+            time: `${part('hour')}:${part('minute')}`,
+            title: item.title,
+            body: item.body ?? null,
+            actor: item.actor ?? null,
+            mark: waitingMarkOf(item.entity?.platform ?? null),
+          } satisfies OvernightItem,
+        },
+      ];
+    })
+    .sort((a, b) => a.at - b.at)
+    .map(({ item }) => item);
+}
+
+function dataOf<A extends 'table' | 'alert' | 'media_grid' | 'feed'>(
+  module: LiveModule,
+  archetype: A,
+) {
   if (module.envelope.status !== 'ready') return null;
   const parsed = parseArchetypeData(archetype, module.envelope.data);
   return parsed.ok ? parsed.data : null;
@@ -174,4 +235,15 @@ export function studioOfModule(
 export function bestOfModule(module: LiveModule, locale: LiveLocale): BestRead | null {
   const data = dataOf(module, 'media_grid');
   return data ? bestOf(data as MediaGridData, locale) : null;
+}
+
+export function overnightOfModule(
+  module: LiveModule,
+  today: string | null,
+  timeZone: string | null,
+): OvernightItem[] | null {
+  const data = dataOf(module, 'feed') as FeedData | null;
+  if (!data || !today || !timeZone) return null;
+  const night = overnightOf(data, today, timeZone);
+  return night.length > 0 ? night : null;
 }

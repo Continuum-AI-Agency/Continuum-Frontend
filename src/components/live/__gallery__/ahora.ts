@@ -617,6 +617,12 @@ function overnight(locale: GalleryLocale): LiveModule {
           'Tu regla de costo por clase · se puede deshacer',
         ),
         actor: 'Optimizer',
+        entity: {
+          level: 'adset',
+          id: 'gallery-remarketing-video',
+          name: s('Remarketing – Video', 'Remarketing – Video'),
+          platform: 'meta',
+        },
       },
       {
         id: 'night-2',
@@ -640,6 +646,12 @@ function overnight(locale: GalleryLocale): LiveModule {
         ),
         body: s('They start spending today at 9:00', 'Empiezan a gastar hoy a las 9:00'),
         actor: 'Meta',
+        entity: {
+          level: 'campaign',
+          id: 'gallery-hiit-launch',
+          name: s('HIIT launch', 'Lanzamiento HIIT'),
+          platform: 'meta',
+        },
       },
     ],
   };

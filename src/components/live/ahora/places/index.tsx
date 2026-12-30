@@ -11,8 +11,15 @@ import type { LiveStreamSection } from '../../layout/solver';
 import { AhoraBest } from './Best';
 import { type AhoraDay, ahoraToday } from './day';
 import { AhoraFading } from './Fading';
+import { AhoraOvernight } from './Overnight';
 import { AhoraPacing } from './Pacing';
-import { bestOfModule, fadingOfModule, pacingOfModule, studioOfModule } from './placeReads';
+import {
+  bestOfModule,
+  fadingOfModule,
+  overnightOfModule,
+  pacingOfModule,
+  studioOfModule,
+} from './placeReads';
 import { AhoraStudio } from './Studio';
 import { AhoraWaiting } from './Waiting';
 
@@ -46,6 +53,15 @@ export function ahoraPlaceOf({
           tools={tools}
         />
       );
+    case 'overnight': {
+      const module = members.find((member) => member.type === 'home-overnight');
+      const night = module
+        ? overnightOfModule(module, day?.today ?? null, day?.timeZone ?? null)
+        : null;
+      return night ? (
+        <AhoraOvernight locale={locale} night={night} title={title} tools={tools} />
+      ) : null;
+    }
     case 'pacing': {
       const module = members.find((member) => member.type === 'paid-budget-pacing');
       const pace = module ? pacingOfModule(module) : null;

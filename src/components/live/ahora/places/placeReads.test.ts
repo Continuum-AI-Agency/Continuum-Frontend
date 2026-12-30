@@ -6,13 +6,14 @@ import { describe, expect, it } from 'bun:test';
 import {
   type AlertData,
   alertDataSchema,
+  feedDataSchema,
   type MediaGridData,
   mediaGridDataSchema,
   type TableData,
   tableDataSchema,
 } from '@continuum/contracts';
 import { ahoraSceneModules } from '../../__gallery__/ahora';
-import { bestOf, daysToMonthEnd, fadingOf, pacingOf, studioOf } from './placeReads';
+import { bestOf, daysToMonthEnd, fadingOf, overnightOf, pacingOf, studioOf } from './placeReads';
 
 const moduleOf = (scene: 'morning' | 'afternoon', type: string) => {
   const found = ahoraSceneModules(scene, 'es').find((module) => module.type === type);
@@ -120,5 +121,28 @@ describe('fadingOf', () => {
 
   it('says nothing is tiring when the alert is only information', () => {
     expect(fadingOf(alert('afternoon'))?.tiring).toBe(false);
+  });
+});
+
+describe('overnightOf', () => {
+  const feed = () => feedDataSchema.parse(moduleOf('morning', 'home-overnight'));
+  it('keeps what ran between 22:00 and 07:00 in the brand’s day, oldest first, with its time', () => {
+    const night = overnightOf(feed(), '2026-12-30', 'America/Mexico_City');
+    expect(night.map((item) => [item.time, item.title, item.mark])).toEqual([
+      ['02:00', 'El Optimizer bajó «Remarketing – Video» de $900 a $800 diarios', 'meta'],
+      ['06:00', 'Salieron 2 de las 3 publicaciones de la mañana', 'organic'],
+      ['06:40', 'Meta aprobó 2 anuncios nuevos de «Lanzamiento HIIT»', 'meta'],
+    ]);
+    expect(night[0]?.body).toBe('Tu regla de costo por clase · se puede deshacer');
+  });
+
+  it('leaves out what ran outside the night, and is empty on another day', () => {
+    const data = feed();
+    const day = {
+      ...data,
+      items: [...data.items, { id: 'noon', at: '2026-12-30T18:00:00.000Z', title: 'x' }],
+    };
+    expect(overnightOf(day, '2026-12-30', 'America/Mexico_City')).toHaveLength(3);
+    expect(overnightOf(data, '2026-12-31', 'America/Mexico_City')).toEqual([]);
   });
 });

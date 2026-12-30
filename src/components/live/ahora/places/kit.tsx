@@ -38,6 +38,7 @@ export const PLACE_FIGURE = 'font-mono tabular-nums tracking-tight';
 export function PlaceHead({
   title,
   sub,
+  dot = true,
   count,
   aside,
   end,
@@ -47,6 +48,8 @@ export function PlaceHead({
   title: ReactNode;
   /** What the title is about, quiet beside it («· 7 días»). */
   sub?: ReactNode;
+  /** The dot before the sub; a span of hours reads without it («Anoche de 22:00 a 7:00»). */
+  dot?: boolean;
   count?: number;
   /** The quiet line at the head's end («un botón por fila · nada cambia sin ti»). */
   aside?: ReactNode;
@@ -62,7 +65,10 @@ export function PlaceHead({
         {title}
       </h2>
       {sub ? (
-        <span className="min-w-0 truncate text-[12px] text-[var(--live-ink-muted)]">· {sub}</span>
+        <span className="min-w-0 truncate text-[12px] text-[var(--live-ink-muted)]">
+          {dot ? '· ' : null}
+          {sub}
+        </span>
       ) : null}
       {count !== undefined ? (
         <span

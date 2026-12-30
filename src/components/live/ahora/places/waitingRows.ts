@@ -87,7 +87,8 @@ export type WaitingRow = {
 
 const NETWORKS = new Set(['tiktok', 'linkedin', 'facebook', 'instagram', 'youtube']);
 
-function markOf(platform: string | undefined | null): WaitingMark {
+/** The mark a platform draws with (a network, Meta, Google), the organic sprout otherwise. */
+export function waitingMarkOf(platform: string | undefined | null): WaitingMark {
   const key = (platform ?? '').toLowerCase();
   if (NETWORKS.has(key)) return key as WaitingMark;
   if (key === 'google' || key === 'google_ads') return 'google';
@@ -146,7 +147,7 @@ function postRow(
         : { group: `post:${item.id}`, label: () => title };
   return {
     key: `post:${item.id}`,
-    mark: markOf(item.platform ?? item.failure?.platform),
+    mark: waitingMarkOf(item.platform ?? item.failure?.platform),
     title,
     source: copy.planner,
     why: { text: lowerFirst(item.body) },
@@ -250,7 +251,7 @@ function actionRow(
           ? 'claude'
           : !onPlatform && fromChat
             ? 'jaina'
-            : markOf(action.target.platform),
+            : waitingMarkOf(action.target.platform),
     title: action.title,
     source: fromChat ? agent : sourceOf(action, copy),
     why: {
