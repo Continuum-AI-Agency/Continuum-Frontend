@@ -10,7 +10,7 @@ import { accountName, findAccount, usePublishAccounts } from '@/lib/organic/publ
 import { cn } from '@/lib/utils';
 import { draftStatusPresentation } from './draft-card-styles';
 import { PlatformIcon } from './PlatformSelector';
-import type { OrganicCalendarDraft, OrganicDraftStatus } from './types';
+import type { OrganicCalendarDraft, OrganicDraftStatus, PlannerPublishPause } from './types';
 
 /**
  * The caption a card previews: what its first platform receives, hashtags included — the string
@@ -77,10 +77,13 @@ export function CardTargets({
 export function StatusBadge({
   status,
   format,
+  pause,
   className,
 }: {
   status: OrganicDraftStatus;
   format?: string;
+  /** The payment lock holds the post: the Backend's words replace the status word. */
+  pause?: PlannerPublishPause;
   className?: string;
 }) {
   const uiText = useTranslations('organic');
@@ -96,11 +99,18 @@ export function StatusBadge({
     );
   }
 
-  const { label, hint, tone, pillClassName } = draftStatusPresentation(status, uiText);
+  const { label, hint, tone, pillClassName } = draftStatusPresentation(status, uiText, pause);
 
+  // A pause is the Backend's sentence, longer than a status word: it truncates inside the chip
+  // rather than push past the card, and the whole sentence stays the chip's hint.
   return (
-    <Pill variant={tone} className={cn(pillClassName, className)} title={hint} aria-label={hint}>
-      {label}
+    <Pill
+      variant={tone}
+      className={cn(pillClassName, pause && 'min-w-0 max-w-full', className)}
+      title={hint}
+      aria-label={hint}
+    >
+      {pause ? <span className="truncate">{label}</span> : label}
     </Pill>
   );
 }
@@ -111,9 +121,15 @@ export function StatusBadge({
  * canonical strip hue, and the label it hides visually is still announced and hoverable,
  * so "every status is labeled" holds on the month grid too.
  */
-export function StatusDot({ status }: { status: OrganicDraftStatus }): React.JSX.Element {
+export function StatusDot({
+  status,
+  pause,
+}: {
+  status: OrganicDraftStatus;
+  pause?: PlannerPublishPause;
+}): React.JSX.Element {
   const uiText = useTranslations('organic');
-  const { label, hint, strip } = draftStatusPresentation(status, uiText);
+  const { label, hint, strip } = draftStatusPresentation(status, uiText, pause);
 
   return (
     <span className="inline-flex shrink-0 items-center" title={hint}>

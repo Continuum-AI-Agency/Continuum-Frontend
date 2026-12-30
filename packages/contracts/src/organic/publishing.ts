@@ -442,6 +442,9 @@ export const publishErrorCodeSchema = z.enum([
   'format_choice_needed',
   // An Instagram feed image outside 4:5 … 1.91:1. Instagram refuses it (36003), so it never goes.
   'media_aspect_out_of_range',
+  // The brand is locked for non-payment (billing.payment_lock): nothing publishes until it pays.
+  // The post is kept (a scheduled one stays scheduled); not a fault of the post.
+  'payment_required',
   'unknown',
 ]);
 export type PublishErrorCode = z.infer<typeof publishErrorCodeSchema>;

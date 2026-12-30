@@ -243,7 +243,7 @@ const DraftRow = React.memo(function DraftRow({
                       </span>
                     )}
                     {draft.contentPlanId && <PlannedBadge />}
-                    <StatusBadge status={draft.status} />
+                    <StatusBadge status={draft.status} pause={draft.publishPause} />
                     <button
                       type="button"
                       aria-label={scheduled ? cancelLabel : uiText('remove_c3812fc')}

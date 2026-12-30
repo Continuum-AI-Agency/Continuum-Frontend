@@ -2198,7 +2198,7 @@ export function OrganicDraftPreview({
             <p className="text-xs text-muted-foreground">
               {delivery.state === 'unconfirmed'
                 ? uiText('deliveryUnconfirmedLabel')
-                : draftStatusPresentation(draft.status, uiText).label}{' '}
+                : draftStatusPresentation(draft.status, uiText, draft.publishPause).label}{' '}
               · {deriveMediaStageLabel(resolveDraftMediaStage(draft), uiText)}
             </p>
             <MediaEnrichmentSummary draft={draft} onReuseLibrary={() => setMediaSelectOpen(true)} />
