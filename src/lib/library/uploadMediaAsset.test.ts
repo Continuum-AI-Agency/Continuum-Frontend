@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { createHash } from 'node:crypto';
 
+import { MULTIPART_MIN_BYTES } from './multipartStorageUpload';
 import {
   completeMcpUploadIntent,
   LIBRARY_EFFECTIVE_UPLOAD_CAP_BYTES,
@@ -356,6 +357,41 @@ describe('uploadMediaAsset', () => {
         accessToken: 'user-jwt',
       }),
     ]);
+  });
+
+  it('sends a large file in parallel, and by TUS when Storage refuses or TUS began it', async () => {
+    const file = new File([new Uint8Array(MULTIPART_MIN_BYTES)], 'long.mp4', { type: 'video/mp4' });
+    const tusUrl = 'https://db.test/upload/id';
+    const run = async (opens: boolean, uploadUrl: string | null) => {
+      const used: string[] = [];
+      const client = makeClient({
+        calls: [],
+        bodies: [],
+        sign: { data: VALID_TICKET, error: null },
+      });
+      await uploadMediaAsset(
+        { file, brandId: 'b1', resume: { ticket: VALID_TICKET, uploadUrl } },
+        {
+          createClient: () => client,
+          supabaseUrl: 'https://abcdefghijklmnopqrst.supabase.co',
+          resumeStore: null,
+          attachPoster: async () => null,
+          probeDuration: async () => null,
+          multipartUpload: async ({ accessToken }) => {
+            used.push(`parallel ${await accessToken()}`);
+            return opens ? { uploadUrl: 'https://s.test/storage/v1/s3/b/k?uploadId=1#' } : null;
+          },
+          resumableUpload: async (params) => {
+            used.push(`tus ${params.uploadUrl}`);
+            return { uploadUrl: tusUrl };
+          },
+        },
+      );
+      return used;
+    };
+    expect(await run(true, null)).toEqual(['parallel user-jwt']);
+    expect(await run(false, null)).toEqual(['parallel user-jwt', 'tus null']);
+    expect(await run(true, tusUrl)).toEqual([`tus ${tusUrl}`]);
   });
 
   it('never buffers a large project file to compute its checksum', async () => {
