@@ -38,6 +38,7 @@ import { useExecution } from './api';
 import { cardCopyFor, cardDateOf, cardTimeOf } from './cardCopy';
 import { executeCopyFor } from './copy';
 import { diffRowWords } from './format';
+import { wasReadBack } from './model';
 import { InternalChip, OriginChip, useExecuteRunner } from './parts';
 import { exButton, exStatus, type StatusTone } from './styles';
 
@@ -124,10 +125,10 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
   // An undo that did not go through leaves the step done, with why on it.
   const undoFailed = execution.steps.find((s) => s.status === 'done' && s.error);
   // A platform change is read back on the platform; a planner fix on the planner.
-  const verified = execution.steps
+  const verifiedStep = execution.steps
     .filter((step) => isPlatformStep(step) || isPlannerFixStep(step.params))
-    .map((step) => step.result?.verified)
-    .find((v) => v?.matched);
+    .find((step) => step.result?.verified?.matched);
+  const verified = verifiedStep?.result?.verified;
 
   const settle = (next: Execution | null) => {
     if (next) setAnswer(next);
@@ -307,7 +308,7 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
           data-testid="execution-plan-confirmed"
         >
           <Check aria-hidden="true" className="size-[13px]" />
-          {verified?.method === 'platform_read' || verified?.method === 'planner_read'
+          {verified && verifiedStep && wasReadBack(verifiedStep)
             ? words.readBack(cardTimeOf(verified.at, language))
             : words.receipt(where ?? 'Continuum', cardTimeOf(verified?.at ?? execution.updatedAt, language))}
         </p>

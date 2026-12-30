@@ -18,7 +18,9 @@ import {
   type Execution,
   type ExecutionCheck,
   type ExecutionMeasurement,
+  type ExecutionStep,
   type HumanTaskParams,
+  isPlannerFixStep,
 } from '@continuum/contracts';
 
 export type Audience = 'agency' | 'client';
@@ -297,4 +299,30 @@ export function initialsOf(name: string | null | undefined): string {
 export function changePercent(before: number | null, after: number | null): number | null {
   if (before === null || after === null || before === 0) return null;
   return Math.round(((after - before) / Math.abs(before)) * 100);
+}
+
+// A planner fix as production stores it: the Backend files the fix's own checks under `format` and
+// its read-back of the planner row under `receipt` (values every Frontend already knew), not under
+// `planner` and `planner_read`, because an older Frontend drops a brand's whole Ejecutar list on one
+// value it does not know. Both spellings are read here as the planner's.
+
+/** Whether the step's change was confirmed by reading it back (the platform, or the planner row). */
+export function wasReadBack(step: Pick<ExecutionStep, 'params' | 'result'>): boolean {
+  const method = step.result?.verified?.method;
+  if (method === 'platform_read' || method === 'planner_read') return true;
+  return method === 'receipt' && isPlannerFixStep(step.params);
+}
+
+/**
+ * The check's name as a person reads it: a planner fix's `format` check is the planner's, except on
+ * a fix that is itself a format choice, where `format` is the format.
+ */
+export function checkNameKeyOf(
+  check: Pick<ExecutionCheck, 'key' | 'stepId'>,
+  steps: readonly Pick<ExecutionStep, 'id' | 'params'>[],
+): ExecutionCheck['key'] {
+  if (check.key !== 'format' || !check.stepId) return check.key;
+  const params = steps.find((step) => step.id === check.stepId)?.params;
+  if (!params || !isPlannerFixStep(params)) return check.key;
+  return params.kind === 'organic' && params.op === 'format_choice' ? 'format' : 'planner';
 }

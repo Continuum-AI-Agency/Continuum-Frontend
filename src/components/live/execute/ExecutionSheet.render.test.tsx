@@ -9,7 +9,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import commonEn from '../../../../messages/common/en.json';
 import commonEs from '../../../../messages/common/es.json';
-import { EXECUTE_BRAND_ID, execution, step } from './__fixtures__/executions';
+import type { Execution } from '@continuum/contracts';
+import { check, EXECUTE_BRAND_ID, execution, step } from './__fixtures__/executions';
 import type { Runner } from './parts';
 
 const COLD_IMPORT_TIMEOUT_MS = 30_000;
@@ -46,7 +47,7 @@ const plan = execution({
   ],
 });
 
-function Sheet({ locale }: { locale: 'es' | 'en' }) {
+function Sheet({ locale, shown = plan }: { locale: 'es' | 'en'; shown?: Execution }) {
   return (
     <QueryClientProvider client={new QueryClient()}>
       <NextIntlClientProvider
@@ -56,8 +57,8 @@ function Sheet({ locale }: { locale: 'es' | 'en' }) {
       >
         <ExecutionSheet
           brandId={EXECUTE_BRAND_ID}
-          executionId={plan.id}
-          fallback={plan}
+          executionId={shown.id}
+          fallback={shown}
           canApprove
           canPropose
           runner={runner}
@@ -81,5 +82,50 @@ describe('the Execute sheet says the change as a person reads it', () => {
     render(<Sheet locale="es" />);
     // Spanish groups from five digits on (CLDR): 5000, but 15.000.
     expect(rows()).toEqual(['Presupuesto diario¥5,000 JPY→¥6,000 JPY', 'EstadoPausada→Activa']);
+  });
+});
+
+// Production files a planner fix's own checks under `format` (a value every Frontend knew), so the
+// sheet names them as the planner's; a format choice keeps «Formato».
+describe('a planner fix as production stores it', () => {
+  const fixStep = (op: 'reschedule_failed' | 'format_choice') =>
+    step({
+      title: 'Arreglar la publicación',
+      kind: 'organic',
+      params: {
+        kind: 'organic',
+        draftId: '00000000-0000-4000-8000-0000000000d9',
+        publish: false,
+        op,
+        ...(op === 'reschedule_failed' ? { dayId: '2026-12-31', timeOfDay: '19:00' } : {}),
+      },
+    });
+  const checkNames = () =>
+    Array.from(document.querySelectorAll('[data-check-status] > span:first-child')).map(
+      (span) => span.textContent,
+    );
+
+  it("a reschedule's `format` check reads «Planner»", () => {
+    const fix = fixStep('reschedule_failed');
+    const shown = execution({
+      title: 'Reprogramar la publicación',
+      readOnly: true,
+      steps: [fix],
+      checks: [{ ...check('format', 'green', 'La publicación sigue sin salir.'), stepId: fix.id }],
+    });
+    render(<Sheet locale="es" shown={shown} />);
+    expect(checkNames()).toEqual(['Planner']);
+  });
+
+  it("a format choice's `format` check stays «Formato»", () => {
+    const fix = fixStep('format_choice');
+    const shown = execution({
+      title: 'Elegir el formato',
+      readOnly: true,
+      steps: [fix],
+      checks: [{ ...check('format', 'red', 'Esta falla no es de formato.'), stepId: fix.id }],
+    });
+    render(<Sheet locale="es" shown={shown} />);
+    expect(checkNames()).toEqual(['Formato']);
   });
 });
