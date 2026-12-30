@@ -58,6 +58,32 @@ const ES = {
     scoutShort: (n: number) => (n === 1 ? '1 alerta de Scout' : `${n} alertas de Scout`),
     approvals: (n: number) => (n === 1 ? '1 aprobación' : `${n} aprobaciones`),
   },
+  pacing: {
+    closesToday: 'cierra hoy',
+    closesTomorrow: 'cierra mañana',
+    closesIn: (n: number) => `cierra en ${n} días`,
+    ofPlan: (plan: string, month: string) => `de ${plan} del plan · ${month}`,
+    under: (pct: string) => `Vas ${pct} abajo del plan: a este ritmo cierras en `,
+    over: (pct: string) => `Vas ${pct} arriba del plan: a este ritmo cierras en `,
+    onPlan: 'Vas en el plan: a este ritmo cierras en ',
+    noPlan: 'Sin plan para este mes: a este ritmo cierras en ',
+    plan: 'plan',
+  },
+  fading: {
+    paused: 'En pausa',
+  },
+  studio: {
+    ready: (n: number) => (n === 1 ? '1 lista para revisar' : `${n} listas para revisar`),
+    badge: 'Lista',
+    foot: 'Al aprobarlas quedan listas en tu biblioteca',
+    review: 'Revisar',
+    reviewAll: (n: number) => `Revisar las ${n}`,
+  },
+  best: {
+    ads: 'Anuncios',
+    posts: 'Publicaciones',
+    open: 'Abrir',
+  },
 };
 
 const EN: typeof ES = {
@@ -112,6 +138,32 @@ const EN: typeof ES = {
     optimizerShort: (n: number) => (n === 1 ? '1 Optimizer change' : `${n} Optimizer changes`),
     scoutShort: (n: number) => (n === 1 ? '1 Scout alert' : `${n} Scout alerts`),
     approvals: (n: number) => (n === 1 ? '1 approval' : `${n} approvals`),
+  },
+  pacing: {
+    closesToday: 'closes today',
+    closesTomorrow: 'closes tomorrow',
+    closesIn: (n: number) => `closes in ${n} days`,
+    ofPlan: (plan: string, month: string) => `of the ${plan} plan · ${month}`,
+    under: (pct: string) => `You're ${pct} under plan: at this pace you close at `,
+    over: (pct: string) => `You're ${pct} over plan: at this pace you close at `,
+    onPlan: "You're on plan: at this pace you close at ",
+    noPlan: 'No plan for this month: at this pace you close at ',
+    plan: 'plan',
+  },
+  fading: {
+    paused: 'Paused',
+  },
+  studio: {
+    ready: (n: number) => (n === 1 ? '1 ready to review' : `${n} ready to review`),
+    badge: 'Ready',
+    foot: 'Once approved they are ready in your library',
+    review: 'Review',
+    reviewAll: (n: number) => `Review all ${n}`,
+  },
+  best: {
+    ads: 'Ads',
+    posts: 'Posts',
+    open: 'Open',
   },
 };
 

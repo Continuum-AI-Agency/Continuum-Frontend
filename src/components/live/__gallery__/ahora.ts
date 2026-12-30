@@ -694,43 +694,63 @@ function pacing(scene: AhoraScene, locale: GalleryLocale): LiveModule {
   return moduleOf('paid-budget-pacing', ready(data, AHORA_SCENE_NOW[scene]), locale);
 }
 
+/** «Anuncios que se cansan» as the Backend's creative/strategy.ts fills it: the worst fading ad that
+ *  still spends (its spend, the verdict's reason, swap or ask); by the afternoon none is. */
 function fading(scene: AhoraScene, locale: GalleryLocale): LiveModule {
   const s = (en: string, es: string) => (locale === 'es' ? es : en);
-  const paused = scene === 'afternoon';
-  const data = {
-    severity: paused ? 'info' : 'warning',
-    headline: paused
-      ? s('«Prospecting – Video 15s» is paused', '«Prospección – Video 15s» está en pausa')
-      : s('«Prospecting – Video 15s» is wearing out', '«Prospección – Video 15s» se está cansando'),
-    body: paused
-      ? s(
-          'You paused it today; nothing else is tiring.',
-          'Lo pausaste hoy; nada más se está cansando.',
-        )
-      : s(
-          'Frequency 4.6 and cost per class up 18% in 7 days, still spending.',
-          'Frecuencia 4.6 y costo por clase 18% más alto en 7 días, y sigue gastando.',
-        ),
-    observed: { label: s('Frequency', 'Frecuencia'), value: 4.6, unit: 'ratio' },
-    threshold: { label: s('Tires at', 'Se cansa en'), value: 3.5, unit: 'ratio' },
-    entity: {
-      level: 'ad',
-      id: 'ad-video-15s',
-      name: s('Prospecting – Video 15s', 'Prospección – Video 15s'),
-    },
-    firedAt: '2026-12-30T12:00:00.000Z',
-  };
-  return moduleOf('fading-creative-alert', ready(data, '2026-12-30T12:00:00.000Z'), locale);
+  const asOf = '2026-12-30T12:00:00.000Z';
+  const name = s('Prospecting – Video 15s', 'Prospección – Video 15s');
+  const data =
+    scene === 'afternoon'
+      ? {
+          severity: 'info',
+          headline: s(
+            'No spend is going to fading or kill-verdict ads',
+            'Ninguna inversión va a anuncios en caída o por pausar',
+          ),
+          observed: count(s('Ads with spend', 'Anuncios con inversión'), 11),
+        }
+      : {
+          severity: 'warning',
+          headline: s('1 fading ad is still spending', '1 anuncio en caída sigue gastando'),
+          body: s(
+            'Frequency 4.6 and cost per class up 18% in 7 days, still spending.',
+            'Frecuencia 4.6 y costo por clase 18% más alto en 7 días, y sigue gastando.',
+          ),
+          observed: mxn(s('Spend · 7 days', 'Inversión · 7 días'), 6_240, { asOf }),
+          entity: { level: 'ad', id: 'ad-video-15s', name, platform: 'meta' },
+          firedAt: asOf,
+          actions: [
+            {
+              label: s('Swap the creative', 'Cambiar el creativo'),
+              kind: 'execute',
+              value: 'swap-ad-creative',
+            },
+            {
+              label: s('Ask Jaina', 'Preguntar a Jaina'),
+              kind: 'ask',
+              value: s(`Should I pause ${name}?`, `¿Debería pausar ${name}?`),
+            },
+          ],
+        };
+  return moduleOf('fading-creative-alert', ready(data, asOf), locale);
 }
 
+/** «Tu estudio» as the Backend's creative/library.ts fills it: the Library's pieces in review. */
 function studio(scene: AhoraScene, locale: GalleryLocale): LiveModule {
   const s = (en: string, es: string) => (locale === 'es' ? es : en);
   const n = scene === 'afternoon' ? 3 : 1;
   const data = {
     columns: [
-      { key: 'asset', label: s('Piece', 'Pieza'), kind: 'text' },
+      { key: 'asset', label: s('Asset', 'Pieza'), kind: 'text' },
       { key: 'kind', label: s('Kind', 'Tipo'), kind: 'badge' },
-      { key: 'added', label: s('Ready', 'Lista'), kind: 'date' },
+      {
+        key: 'comments',
+        label: s('Open comments', 'Comentarios abiertos'),
+        kind: 'figure',
+        align: 'end',
+      },
+      { key: 'added', label: s('Added', 'Agregada'), kind: 'date' },
     ],
     rows: Array.from({ length: n }, (_, index) => ({
       key: `asset-${index + 1}`,
@@ -741,9 +761,11 @@ function studio(scene: AhoraScene, locale: GalleryLocale): LiveModule {
               ? s('Reel «New year challenge»', 'Reel «Reto de enero»')
               : s(`«Video 15s» variation ${index + 1}`, `Variación ${index + 1} de «Video 15s»`),
         },
-        kind: { badge: { label: s('Ready', 'Lista'), tone: 'good' } },
+        kind: { badge: { label: 'video', tone: 'neutral' } },
+        comments: { figure: count(s('Open comments', 'Comentarios abiertos'), 0) },
         added: { date: '2026-12-30T15:00:00.000Z' },
       },
+      action: { label: s('Review', 'Revisar'), kind: 'execute', value: 'review-decision' },
     })),
   };
   return moduleOf('library-review-queue', ready(data, AHORA_SCENE_NOW[scene]), locale);
@@ -754,9 +776,13 @@ function topPieces(
   locale: GalleryLocale,
   hues: number[],
   fresh: boolean,
+  scene: AhoraScene,
 ): LiveModule {
   const s = (en: string, es: string) => (locale === 'es' ? es : en);
-  const values = type === 'home-creative' ? [186, 142, 96] : [12_400, 8_900, 6_100];
+  const values =
+    type === 'home-creative'
+      ? [scene === 'afternoon' ? 214 : 186, 142, 96]
+      : [12_400, 8_900, 6_100];
   const data = {
     orderedBy:
       type === 'home-creative'
@@ -956,8 +982,10 @@ export function ahoraSceneModules(scene: AhoraScene, locale: GalleryLocale): Liv
     pacing(scene, locale),
     fading(scene, locale),
     studio(scene, locale),
-    topPieces('home-creative', locale, [14, 252, 158], true),
-    topPieces('organic-top-posts', locale, [214, 330, 38], false),
+    // A new ad leads the top 3 (what lifts this slot over the planner, C1); by the afternoon it has
+    // 214 classes (S2: «214 · nuevo 1.º»).
+    topPieces('home-creative', locale, [14, 252, 158], true, scene),
+    topPieces('organic-top-posts', locale, [214, 330, 38], false, scene),
     plannerWeek(scene, locale),
     organicWeek(locale),
     competition(scene, locale),

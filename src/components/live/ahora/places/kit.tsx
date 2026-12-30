@@ -7,7 +7,7 @@
 // project tabs and the chat keep the module look they have.
 
 import type { ComponentProps, ReactNode } from 'react';
-import { Pause, Sparkles, Sprout, Telescope } from '@/components/icons';
+import { Pause, Play, Sparkles, Sprout, Telescope } from '@/components/icons';
 import {
   FacebookIcon,
   GoogleIcon,
@@ -18,6 +18,7 @@ import {
   YouTubeIcon,
 } from '@/components/shared/icons';
 import { cn } from '@/lib/utils';
+import { LiveThumbnail } from '../../media/LiveThumbnail';
 import type { WaitingMark } from './waitingRows';
 
 /** A card on Ahora's canvas: a hairline, rounded, raised a step from the canvas. */
@@ -36,15 +37,21 @@ export const PLACE_FIGURE = 'font-mono tabular-nums tracking-tight';
 
 export function PlaceHead({
   title,
+  sub,
   count,
   aside,
+  end,
   tools,
   className,
 }: {
   title: ReactNode;
+  /** What the title is about, quiet beside it («· 7 días»). */
+  sub?: ReactNode;
   count?: number;
   /** The quiet line at the head's end («un botón por fila · nada cambia sin ti»). */
   aside?: ReactNode;
+  /** A chip or a link at the head's end («cierra mañana», «Abrir el planner»). */
+  end?: ReactNode;
   /** The slot's menu: shown on hover or focus, always on a touch screen. */
   tools?: ReactNode;
   className?: string;
@@ -54,6 +61,9 @@ export function PlaceHead({
       <h2 className={cn(PLACE_TITLE, 'min-w-0 truncate')} data-testid="live-canvas-section-label">
         {title}
       </h2>
+      {sub ? (
+        <span className="min-w-0 truncate text-[12px] text-[var(--live-ink-muted)]">· {sub}</span>
+      ) : null}
       {count !== undefined ? (
         <span
           className="rounded-md bg-[var(--live-chrome-accent-soft)] px-1.5 py-px font-semibold text-[12px] text-[var(--live-chrome-accent-ink)] tabular-nums"
@@ -64,8 +74,95 @@ export function PlaceHead({
       ) : null}
       <span className="flex-1" />
       {aside ? <span className={cn(PLACE_QUIET, 'max-sm:hidden truncate')}>{aside}</span> : null}
+      {end}
       {tools ? <PlaceTools>{tools}</PlaceTools> : null}
     </div>
+  );
+}
+
+/** A short chip at a head's end, amber by default («cierra mañana»). */
+export function PlaceChip({
+  icon,
+  children,
+  tone = 'warn',
+}: {
+  icon?: ReactNode;
+  children: ReactNode;
+  tone?: 'warn' | 'accent';
+}) {
+  return (
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1 self-center whitespace-nowrap rounded-full px-2 py-px font-semibold text-[11px] [&_svg]:size-[11px]',
+        tone === 'warn'
+          ? 'bg-[var(--live-chrome-warn-soft)] text-[var(--live-warn-ink)]'
+          : 'bg-[var(--live-chrome-accent-soft)] text-[var(--live-chrome-accent-ink)]',
+      )}
+    >
+      {icon}
+      {children}
+    </span>
+  );
+}
+
+/** A piece's tile (4:5): its picture, its figure on the corner, a play mark on a video. */
+export function PlaceTile({
+  src,
+  alt,
+  badge,
+  video,
+  className,
+  children,
+}: {
+  src: string | null;
+  alt: string;
+  badge?: string | null;
+  video?: boolean;
+  className?: string;
+  /** What the tile says when it has no picture (or over it). */
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        'relative aspect-[4/5] w-full overflow-hidden rounded-[10px] bg-[var(--live-sunken)]',
+        className,
+      )}
+    >
+      <LiveThumbnail alt={alt} className="size-full object-cover" fallback={null} src={src} />
+      {children}
+      {video ? (
+        <span className="absolute top-2 right-2 grid size-[22px] place-items-center rounded-full bg-[rgba(0,0,0,0.45)] text-[white]">
+          <Play aria-hidden="true" className="size-2.5 fill-current stroke-none" />
+        </span>
+      ) : null}
+      {badge ? (
+        <span className="absolute top-2 left-2 rounded-[5px] bg-[rgba(10,10,25,0.7)] px-1.5 py-px font-bold text-[11px] text-[white] tabular-nums">
+          {badge}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** A quiet line at a module's foot, its one link at the end («Revisar»). */
+export function PlaceFoot({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="mt-2.5 flex min-w-0 items-center gap-1.5 text-[12.5px] text-[var(--live-ink-muted)]">
+      <span className="min-w-0">{children}</span>
+      {action ? <span className="ml-auto shrink-0">{action}</span> : null}
+    </div>
+  );
+}
+
+/** The foot's link: primary, bold, a button. */
+export function PlaceLink(props: ComponentProps<'button'>) {
+  return (
+    <button
+      className="whitespace-nowrap font-semibold text-[12.5px] text-[var(--live-primary)] hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+      type="button"
+      {...props}
+    />
   );
 }
 
@@ -112,10 +209,10 @@ export function PlaceMark({ mark, className }: { mark: WaitingMark; className?: 
       className={cn(
         round,
         mark === 'scout'
-          ? 'bg-[var(--live-chrome-teal)] text-white'
+          ? 'bg-[var(--live-chrome-teal)] text-[white]'
           : mark === 'claude'
             ? 'bg-[var(--live-chrome-warn-soft)] text-[var(--live-warn-ink)]'
-            : 'bg-[var(--live-primary)] text-white',
+            : 'bg-[var(--live-primary)] text-[white]',
       )}
       data-mark={mark}
     >

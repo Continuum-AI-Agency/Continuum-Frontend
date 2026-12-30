@@ -8,7 +8,12 @@
 import type { LiveLocale, LiveModule } from '@continuum/contracts';
 import type { ReactNode } from 'react';
 import type { LiveStreamSection } from '../../layout/solver';
+import { AhoraBest } from './Best';
 import { type AhoraDay, ahoraToday } from './day';
+import { AhoraFading } from './Fading';
+import { AhoraPacing } from './Pacing';
+import { bestOfModule, fadingOfModule, pacingOfModule, studioOfModule } from './placeReads';
+import { AhoraStudio } from './Studio';
 import { AhoraWaiting } from './Waiting';
 
 export { type AhoraDay, ahoraToday };
@@ -41,6 +46,42 @@ export function ahoraPlaceOf({
           tools={tools}
         />
       );
+    case 'pacing': {
+      const module = members.find((member) => member.type === 'paid-budget-pacing');
+      const pace = module ? pacingOfModule(module) : null;
+      return pace ? (
+        <AhoraPacing
+          locale={locale}
+          pace={pace}
+          title={title}
+          today={day?.today ?? null}
+          tools={tools}
+        />
+      ) : null;
+    }
+    case 'fading': {
+      const module = members.find((member) => member.type === 'fading-creative-alert');
+      const fading = module ? fadingOfModule(module) : null;
+      return module && fading ? (
+        <AhoraFading fading={fading} locale={locale} module={module} title={title} tools={tools} />
+      ) : null;
+    }
+    case 'studio': {
+      const module = members.find((member) => member.type === 'library-review-queue');
+      const studio = module ? studioOfModule(module) : null;
+      return module && studio ? (
+        <AhoraStudio locale={locale} module={module} studio={studio} title={title} tools={tools} />
+      ) : null;
+    }
+    case 'best': {
+      const groups = members.flatMap((module) => {
+        const read = bestOfModule(module, locale);
+        return read ? [{ module, read }] : [];
+      });
+      return groups.length > 0 ? (
+        <AhoraBest groups={groups} locale={locale} title={title} tools={tools} />
+      ) : null;
+    }
     default:
       return null;
   }

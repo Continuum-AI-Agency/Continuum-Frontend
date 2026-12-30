@@ -188,10 +188,15 @@ describe('Ahora on Now', () => {
     ]);
     expect(screen.queryByTestId('live-ahora-pill')).toBeNull();
     // A module named like its slot leaves the visible name to the slot: said once.
-    const fading = document.querySelector('[data-module-type="fading-creative-alert"]');
-    const named = fading?.querySelector('[data-testid="live-module-title"]');
-    expect(named?.textContent).toBe('Ads wearing out');
+    const week = document.querySelector('[data-module-type="home-organic-week"]');
+    const named = week?.querySelector('[data-testid="live-module-title"]');
+    expect(named?.textContent).toBe('Organic week');
     expect(named?.className).toContain('sr-only');
+    // A slot Ahora draws in its own place (approved S1) has no module frame of its own.
+    expect(
+      document.querySelector('[data-section="ahora:fading"] [data-testid="live-ahora-fading"]'),
+    ).not.toBeNull();
+    expect(document.querySelector('[data-module-type="fading-creative-alert"]')).toBeNull();
     const failed = document.querySelector('[data-module-type="publish-failed-alert"]');
     expect(
       failed?.querySelector('[data-testid="live-module-title"]')?.className ?? '',
