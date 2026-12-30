@@ -11,6 +11,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useBrandRole } from '@/lib/library/useBrandRole';
 import { cn } from '@/lib/utils';
 import { topbarChip } from '../header/topbarStyles';
+import { useOptionalLiveContext } from '../shell/LiveContext';
 import { CallStartDialog } from './CallStartDialog';
 import { callLiveCopy, useCallLiveLocale } from './copy';
 import { useCallBoard, useCallBoards, useCallLiveSession } from './hooks';
@@ -67,7 +68,9 @@ export function CallListenChip({
 
 export function CallListenButton(props: CallListenButtonProps) {
   const role = useBrandRole(props.brandId);
-  if (!role || !STARTERS.has(role)) return null;
+  // A client never sees calls: neither does an owner or admin previewing the client view.
+  const clientView = useOptionalLiveContext()?.audience === 'client';
+  if (!role || !STARTERS.has(role) || clientView) return null;
   return <CallListen {...props} />;
 }
 

@@ -130,7 +130,7 @@ type LiveHeaderProps = {
   onChatOpenChange?: (open: boolean) => void;
   /** The view under the header: the canvas, Sessions or Ejecutar. */
   tab?: LiveTab;
-  /** Ejecutar's view (agency or client); it is chosen in the profile menu's "Vista". */
+  /** The reader's view (agency or client): their role, or an owner's «Ver como cliente». */
   executeAudience?: Audience;
   /** When Ejecutar's views were last read. */
   executeUpdatedAt?: number | null;

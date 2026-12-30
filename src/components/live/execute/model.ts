@@ -11,7 +11,8 @@
 //   Qué falta         the blockers view: what the client still owes.
 //   ¿Funcionó?        done Executions with their 7- and 14-day measurements.
 //
-// The client view hides what is internal to the agency: the Optimizer's own changes.
+// The client view hides what is internal to the agency: the Optimizer's own changes. It reads no
+// billing words either: no credits on a card, in the detail or among the checks.
 
 import {
   EXECUTION_ACTIVE_STATUSES,
@@ -168,10 +169,23 @@ const SEVERITY: Record<ExecutionCheck['status'], number> = {
   red: 3,
 };
 
+/** The checks this view reads: a client's leaves out the credits one (no billing words). */
+export function checksFor(
+  execution: Pick<Execution, 'checks'>,
+  audience: Audience = 'agency',
+): ExecutionCheck[] {
+  return audience === 'client'
+    ? execution.checks.filter((check) => check.key !== 'credits')
+    : [...execution.checks];
+}
+
 /** One line per check key, the worst status across the plan's steps winning. */
-export function launchChecks(execution: Pick<Execution, 'checks'>): ExecutionCheck[] {
+export function launchChecks(
+  execution: Pick<Execution, 'checks'>,
+  audience: Audience = 'agency',
+): ExecutionCheck[] {
   const byKey = new Map<ExecutionCheck['key'], ExecutionCheck>();
-  for (const check of execution.checks) {
+  for (const check of checksFor(execution, audience)) {
     const held = byKey.get(check.key);
     if (!held || SEVERITY[check.status] > SEVERITY[held.status]) byKey.set(check.key, check);
   }

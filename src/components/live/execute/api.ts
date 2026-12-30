@@ -25,6 +25,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api/errors';
 import { request } from '@/lib/api/http';
+import { withClientView } from '@/lib/live/clientView';
 import { inboxQueryKeys } from '../inbox/keys';
 import { executeQueryKeys } from './keys';
 
@@ -85,12 +86,12 @@ export const isNotDeployed = (error: unknown) => executeErrorOf(error) === 'not_
 export const executeApi = {
   list: (brandId: string, view: ExecutionListView) =>
     request<ExecutionListResponse>({
-      path: withQuery(liveExecutionsHttpPath('list'), { brandId, view }),
+      path: withClientView(withQuery(liveExecutionsHttpPath('list'), { brandId, view }), brandId),
       schema: executionListResponseSchema,
     }),
   get: (brandId: string, id: string) =>
     request<ExecutionResponse>({
-      path: withQuery(liveExecutionsHttpPath('one', id), { brandId }),
+      path: withClientView(withQuery(liveExecutionsHttpPath('one', id), { brandId }), brandId),
       schema: executionResponseSchema,
     }),
   create: (brandId: string, proposal: ExecutionProposal, submit = true) =>

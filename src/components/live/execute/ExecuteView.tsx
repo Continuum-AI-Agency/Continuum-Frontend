@@ -13,7 +13,7 @@
 
 import type { Execution } from '@continuum/contracts';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, EyeOff } from '@/components/icons';
+import { EyeOff } from '@/components/icons';
 import { scrollIntoScroller } from '@/lib/live/scrollInto';
 import { useInboxCount } from '../inbox/api';
 import { ArrivalMark } from '../index/ArrivalMark';
@@ -65,8 +65,10 @@ import {
 
 export type ExecuteViewProps = {
   brandId: string;
+  /** The reader's view: the client's for a client role, and for an owner's or admin's preview. */
   audience: Audience;
-  onAudienceChange: (audience: Audience) => void;
+  /** An owner or admin is previewing the client view: the note says what it hides from them. */
+  previewing?: boolean;
   /** An Execution to open on arrival ("Mandar a Ejecutar" from the chat card). */
   focusId?: string | null;
   onFocusConsumed?: () => void;
@@ -144,7 +146,7 @@ function Loading() {
 export function ExecuteView({
   brandId,
   audience,
-  onAudienceChange,
+  previewing = false,
   focusId = null,
   onFocusConsumed,
   onUpdatedAt,
@@ -158,7 +160,7 @@ export function ExecuteView({
   const week = useExecutions(brandId, 'week');
   const blockers = useExecutions(brandId, 'blockers');
   const inbox = useInboxCount(brandId);
-  const runner = useExecuteRunner(brandId);
+  const runner = useExecuteRunner(brandId, audience);
   const [openId, setOpenId] = useState<string | null>(null);
   const now = frozenNow ?? new Date(active.dataUpdatedAt || Date.now());
 
@@ -383,7 +385,7 @@ export function ExecuteView({
           </div>
         </div>
 
-        {client ? (
+        {client && previewing ? (
           <div
             className={`${EX_SPAN} ${EX_BANNER}`}
             role="note"
@@ -398,14 +400,6 @@ export function ExecuteView({
                 {copy.clientBannerNote(hiddenForClient(all))}
               </small>
             </div>
-            <button
-              type="button"
-              className={exButton('plain', '@max-[600px]/execute:hidden')}
-              onClick={() => onAudienceChange('agency')}
-            >
-              <ArrowLeft aria-hidden="true" />
-              {copy.backToAgency}
-            </button>
           </div>
         ) : null}
 
@@ -432,6 +426,7 @@ export function ExecuteView({
         fallback={selected}
         canApprove={access.canApprove}
         canPropose={access.canPropose}
+        audience={audience}
         runner={runner}
         onClose={() => setOpenId(null)}
       />

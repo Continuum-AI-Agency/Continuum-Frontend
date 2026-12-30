@@ -14,6 +14,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useBrandRole } from '@/lib/library/useBrandRole';
 import { openExecute } from '../execute/events';
+import { useOptionalLiveContext } from '../shell/LiveContext';
 import { callLiveQueryKeys } from './api';
 import { CallBanner } from './CallBanner';
 import { CallBoardLede, callMarksOf, KeptNotes } from './CallBoardParts';
@@ -88,7 +89,8 @@ function WithRefreshRole({
 function RefreshRole({ brandId, children }: { brandId: string; children: (canRefresh: boolean) => ReactNode }) {
   // Null is a role that could not be read: the button shows (useBrandRole), the Backend decides.
   const role: string | null | undefined = useBrandRole(brandId);
-  return <>{children(role !== undefined && role !== 'client')}</>;
+  const clientView = useOptionalLiveContext()?.audience === 'client';
+  return <>{children(role !== undefined && role !== 'client' && !clientView)}</>;
 }
 
 export function CallBoardLayer(props: CallBoardLayerProps) {

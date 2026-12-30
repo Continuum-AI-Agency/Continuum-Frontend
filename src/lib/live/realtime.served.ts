@@ -11,6 +11,7 @@
 
 import { type LiveModule, type LiveOpsResponse, liveOpsResponseSchema } from '@continuum/contracts';
 import { request } from '@/lib/api/http';
+import { withClientView } from './clientView';
 
 /**
  * GET ?brandId=&ids=<module id>,… → LiveOpsResponse: the modules a stub named, served. `:id` is
@@ -36,7 +37,7 @@ export const fetchServedModules: ServeLiveModules = async (brandId, canvasId, mo
   const path = LIVE_SERVED_MODULES_PATH.replace(':id', encodeURIComponent(canvasId));
   const query = `brandId=${encodeURIComponent(brandId)}&ids=${moduleIds.map(encodeURIComponent).join(',')}`;
   const answer = await request<LiveOpsResponse>({
-    path: `${path}?${query}`,
+    path: withClientView(`${path}?${query}`, brandId),
     schema: liveOpsResponseSchema,
   });
   return answer.modules;

@@ -159,7 +159,7 @@ function TabBody({
     return null;
   }, [tab, locale]);
   if (tab === 'execute') {
-    return <ExecuteView brandId={TOPBAR_BRAND_ID} audience="agency" onAudienceChange={() => {}} />;
+    return <ExecuteView brandId={TOPBAR_BRAND_ID} audience="agency" />;
   }
   if (!content) return null;
   return (

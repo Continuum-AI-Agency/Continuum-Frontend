@@ -39,6 +39,7 @@ import {
   TopbarMenuTrigger,
 } from '../header/TopbarMenu';
 import { topbarChip } from '../header/topbarStyles';
+import { useOptionalLiveContext } from '../shell/LiveContext';
 import { FatigueAction } from '../usecases/FatigueAction';
 
 const BOARD_VISIBILITIES: readonly LiveBoardVisibility[] = ['private', 'account'];
@@ -48,9 +49,13 @@ function useReaderRole(brandId: string): string | null | undefined {
   return useBrandRole(brandId);
 }
 
-/** A client-role reader: sees Now's base and the account's boards, and never the privacy control. */
+/**
+ * A client-role reader, or an owner or admin previewing the client view (the Live shell's audience):
+ * sees Now's base and the account's boards, and never the privacy control.
+ */
 export function useIsClientReader(brandId: string): boolean {
-  return useReaderRole(brandId) === 'client';
+  const previewed = useOptionalLiveContext()?.audience === 'client';
+  return useReaderRole(brandId) === 'client' || previewed;
 }
 
 /**
@@ -59,7 +64,8 @@ export function useIsClientReader(brandId: string): boolean {
  */
 export function useCanSetBoardPrivacy(brandId: string, canvas: LiveCanvas): boolean {
   const role = useReaderRole(brandId);
-  if (role === undefined || role === 'client') return false;
+  const clientView = useOptionalLiveContext()?.audience === 'client';
+  if (role === undefined || role === 'client' || clientView) return false;
   return canvas.mine === true || role === 'owner' || role === 'admin';
 }
 

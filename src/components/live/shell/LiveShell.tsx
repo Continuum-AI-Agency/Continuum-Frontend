@@ -40,7 +40,7 @@ import type {
   LiveSessionRef,
   LiveSuggestOpen,
 } from '@continuum/contracts';
-import { useQueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
 import { type DragEvent, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft } from '@/components/icons';
@@ -72,6 +72,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useLiveCanvas, useLiveCanvases, useLiveOp } from '@/lib/live/api';
 import { liveQueryKeys } from '@/lib/live/cache';
 import { loadLiveCatalogTitles } from '@/lib/live/catalogIndex';
+import { type LiveView, stopClientPreview, useLiveView } from '@/lib/live/clientView';
 import { useLiveRealtime } from '@/lib/live/realtime';
 import { type LiveServerReads, primeLiveServerReads } from '@/lib/live/serverRead';
 import { useAfterIdle } from '@/lib/live/useAfterIdle';
@@ -82,14 +83,7 @@ import { LiveCanvasBackdrop } from '../backdrop/LiveCanvasBackdrop';
 import { LiveCanvasSky } from '../backdrop/LiveSky';
 import { CallBoardLayer } from '../calllive/CallBoardLayer';
 import { LiveProjectTabBody } from '../creative/pane/LiveProjectTabBody';
-import {
-  LIVE_OPEN_EXECUTE_EVENT,
-  type OpenExecuteDetail,
-  readAudience,
-  subscribeAudience,
-  writeAudience,
-} from '../execute/events';
-import type { Audience } from '../execute/model';
+import { LIVE_OPEN_EXECUTE_EVENT, type OpenExecuteDetail } from '../execute/events';
 import { LiveHeader, type LiveTab } from '../header/LiveHeader';
 import { LiveTabsInHeader } from '../header/LiveTabs';
 import { InboxSheet } from '../inbox/InboxSheet';
@@ -98,6 +92,7 @@ import { NowPanel } from '../now/NowPanel';
 import { LiveShimmer } from '../states/LiveStates';
 import { LiveVitals } from '../vitals/LiveVitals';
 import { ChatDrawer } from './ChatDrawer';
+import { ClientPreviewBanner } from './ClientPreviewBanner';
 import { LIVE_CANVAS_BACKDROP_HOST, LIVE_STAGE_FRAME } from './frame';
 import { LiveContextProvider, useLiveContext } from './LiveContext';
 import { LiveCanvasLanguage, useLiveCanvasLocale } from './LiveLocaleProvider';
@@ -139,6 +134,11 @@ export type LiveShellProps = {
   initialTab?: LiveTab;
   initialCanvasId?: string | null;
   initialSessionId?: string | null;
+  /**
+   * The reader's role on the brand, from the session (the page's app shell read). It decides the
+   * view: a client always gets the client's; an owner or admin may preview it (clientView.ts).
+   */
+  readerRole: string | null;
 };
 
 /** Per-viewer convenience: the chat drawer stays as the person left it. */
@@ -291,7 +291,36 @@ export function briefDrawsQuestions(data: {
   return !data.ahora && hasBriefModule(data.modules);
 }
 
-export function LiveShell({
+/**
+ * Live for this reader. The view is their role (a client always gets the client's), or an owner's or
+ * admin's preview of it («Ver como cliente»). The preview is drawn by a Live of its own, over a
+ * query cache of its own: every read asks the Backend for the client's answer (`as=client`), no
+ * board read for the agency is ever drawn under it, nothing of it is kept in this browser, and
+ * leaving it puts back the agency's Live as it was, at once.
+ */
+export function LiveShell({ readerRole, ...props }: LiveShellProps) {
+  const view = useLiveView(props.brandId, readerRole);
+  const main = useQueryClient();
+  const [preview, setPreview] = useState<QueryClient | null>(null);
+  if (view.previewing && !preview)
+    setPreview(new QueryClient({ defaultOptions: main.getDefaultOptions() }));
+  if (!view.previewing && preview) setPreview(null);
+  if (view.previewing && preview)
+    return (
+      <QueryClientProvider client={preview}>
+        <LiveShellBody
+          {...props}
+          initialNow={null}
+          serverReads={undefined}
+          view={view}
+          keepsNothing
+        />
+      </QueryClientProvider>
+    );
+  return <LiveShellBody {...props} view={view} />;
+}
+
+function LiveShellBody({
   brandId,
   brandName,
   userId,
@@ -301,7 +330,13 @@ export function LiveShell({
   initialTab = 'now',
   initialCanvasId = null,
   initialSessionId = null,
-}: LiveShellProps) {
+  view,
+  keepsNothing = false,
+}: Omit<LiveShellProps, 'readerRole'> & {
+  view: LiveView;
+  /** The preview: nothing is kept in this browser or read back from it. */
+  keepsNothing?: boolean;
+}) {
   // Before any query below mounts: their first fetch takes the server's reads (browser only).
   useState(() => {
     if (serverReads) primeLiveServerReads(brandId, serverReads);
@@ -342,19 +377,12 @@ export function LiveShell({
     window.addEventListener(LIVE_OPEN_INBOX_EVENT, open);
     return () => window.removeEventListener(LIVE_OPEN_INBOX_EVENT, open);
   }, []);
-  // Ejecutar: its view (agency or client, the viewer's own), the plan the chat card sent to it,
-  // and when its views were last read (bar 2's "Actualizado hace…").
-  const [executeAudience, setExecuteAudienceState] = useState<Audience>('agency');
+  const executeAudience = view.audience;
+  const clientView = view.audience === 'client';
+  // Ejecutar: the plan the chat card sent to it, and when its views were last read (bar 2's
+  // "Actualizado hace…").
   const [executeFocus, setExecuteFocus] = useState<string | null>(null);
   const [executeUpdatedAt, setExecuteUpdatedAt] = useState<number | null>(null);
-  useEffect(() => {
-    setExecuteAudienceState(readAudience());
-    return subscribeAudience(setExecuteAudienceState);
-  }, []);
-  const setExecuteAudience = useCallback((next: Audience) => {
-    setExecuteAudienceState(next);
-    writeAudience(next);
-  }, []);
   useEffect(() => {
     const open = (event: Event) => {
       const detail = (event as CustomEvent<OpenExecuteDetail>).detail;
@@ -366,7 +394,7 @@ export function LiveShell({
   }, []);
   const clearExecuteFocus = useCallback(() => setExecuteFocus(null), []);
   // The last canvas and tab row this browser saw paint at once; the reads reconcile them.
-  useLivePersistence({ brandId, userId, canvasId });
+  useLivePersistence({ brandId, userId: keepsNothing ? null : userId, canvasId });
   // A module placed from the page names its stand-in frame with the catalog's title (api.ts).
   const idle = useAfterIdle();
   useEffect(() => {
@@ -506,6 +534,7 @@ export function LiveShell({
         // NowPanel re-provides the lock from the canvas it read; this covers what sits outside it.
         canvasLocked: openCanvasRow?.locked ?? false,
         onOpenSession: openSession,
+        audience: executeAudience,
       }}
     >
       <ArchetypeActionsProvider value={actions}>
@@ -547,7 +576,8 @@ export function LiveShell({
                     />
                   }
                 />
-                <LivePauseProvider value={pause}>
+                {/* A client reads no billing words: no pause banner, and Jaina's chat says none. */}
+                <LivePauseProvider value={clientView ? null : pause}>
                   <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
                     <ChatDrawer open={chatOpen} onOpenChange={setChatOpen} onAsk={ask}>
                       <ShellChat
@@ -581,7 +611,13 @@ export function LiveShell({
                       onDrop={onCanvasDrop}
                     >
                       <LiveCanvasBackdrop />
-                      {pause ? (
+                      {view.previewing ? (
+                        <ClientPreviewBanner
+                          className="relative mx-4 mt-4 shrink-0 md:mx-6"
+                          onExit={stopClientPreview}
+                        />
+                      ) : null}
+                      {pause && !clientView ? (
                         <LivePauseBanner
                           className="relative mx-4 mt-4 shrink-0 md:mx-6"
                           locale={locale}
@@ -618,7 +654,7 @@ export function LiveShell({
                             <ExecuteViewPart.Component
                               brandId={brandId}
                               audience={executeAudience}
-                              onAudienceChange={setExecuteAudience}
+                              previewing={view.previewing}
                               focusId={executeFocus}
                               onFocusConsumed={clearExecuteFocus}
                               onUpdatedAt={setExecuteUpdatedAt}

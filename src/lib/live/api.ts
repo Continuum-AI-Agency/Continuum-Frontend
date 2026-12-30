@@ -60,11 +60,13 @@ import {
   removeModule,
 } from './cache';
 import { liveCatalogArchetype, liveCatalogSize, liveCatalogTitleIfLoaded } from './catalogIndex';
+import { withClientView } from './clientView';
 import { markUnconfirmedModule } from './persist';
 import { answerFromServerRead, takeLiveServerRead } from './serverRead';
 
+/** A read's path for a brand; it asks for the client's answer while an owner previews it. */
 const withBrand = (path: string, brandId: string) =>
-  `${path}?brandId=${encodeURIComponent(brandId)}`;
+  withClientView(`${path}?brandId=${encodeURIComponent(brandId)}`, brandId);
 
 export const liveApi = {
   now: (brandId: string) =>

@@ -70,7 +70,7 @@ afterEach(() => {
   access = { canApprove: true, canPropose: true };
 });
 
-function Page({ audience = 'agency' as 'agency' | 'client' }) {
+function Page({ audience = 'agency' as 'agency' | 'client', previewing = false }) {
   return (
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -79,7 +79,7 @@ function Page({ audience = 'agency' as 'agency' | 'client' }) {
         <ExecuteView
           brandId={EXECUTE_BRAND_ID}
           audience={audience}
-          onAudienceChange={() => {}}
+          previewing={previewing}
           now={EXECUTE_NOW}
         />
       </NextIntlClientProvider>
@@ -168,12 +168,11 @@ describe('Ejecutar — the sections', () => {
 });
 
 describe('Ejecutar — the client view', () => {
-  it('hides the internal items, says so, and puts the client side first', async () => {
+  it('hides the internal items and puts the client side first', async () => {
     render(<Page audience="client" />);
     await screen.findByTestId('execute-view');
-    expect(screen.getByTestId('execute-client-banner').textContent).toContain(
-      'Así lo ve el cliente',
-    );
+    // The client's own view: no note about what is hidden from them.
+    expect(screen.queryByTestId('execute-client-banner')).toBeNull();
     expect(screen.queryAllByTestId('execute-internal')).toEqual([]);
     expect(
       within(screen.getByTestId('execute-column-pending')).getAllByTestId('execute-card'),
@@ -194,6 +193,45 @@ describe('Ejecutar — the client view', () => {
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     }
+  });
+
+  it('reads no billing words: no credits on a card, in the detail or among the checks', async () => {
+    render(<Page audience="client" />);
+    await screen.findByTestId('execute-view');
+    expect(screen.queryAllByTestId('execute-credits')).toEqual([]);
+    const [card] = within(screen.getByTestId('execute-column-pending')).getAllByTestId(
+      'execute-card',
+    );
+    await act(async () => {
+      fireEvent.click(card as HTMLElement);
+    });
+    const sheet = await screen.findByTestId('execute-sheet');
+    expect(within(sheet).queryByTestId('execute-sheet-credits')).toBeNull();
+    expect(within(sheet).queryByTestId('execute-credits')).toBeNull();
+    expect(sheet.textContent ?? '').not.toMatch(/crédito|saldo/i);
+  });
+
+  it('the agency reads the credits the same plans cost', async () => {
+    render(<Page />);
+    await screen.findByTestId('execute-view');
+    expect(screen.getAllByTestId('execute-credits').length).toBeGreaterThan(0);
+    const [card] = within(screen.getByTestId('execute-column-pending')).getAllByTestId(
+      'execute-card',
+    );
+    await act(async () => {
+      fireEvent.click(card as HTMLElement);
+    });
+    const sheet = await screen.findByTestId('execute-sheet');
+    expect(within(sheet).getByTestId('execute-sheet-credits').textContent).toMatch(/crédito/i);
+  });
+
+  it('an owner previewing the client view is told what it hides', async () => {
+    render(<Page audience="client" previewing />);
+    await screen.findByTestId('execute-view');
+    expect(screen.getByTestId('execute-client-banner').textContent).toContain(
+      'Así lo ve el cliente',
+    );
+    expect(screen.queryAllByTestId('execute-internal')).toEqual([]);
   });
 
   it('lets a client approve what waits for their OK', async () => {

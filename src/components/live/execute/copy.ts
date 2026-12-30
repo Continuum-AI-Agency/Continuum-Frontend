@@ -138,7 +138,7 @@ const ES = {
   clientBanner: 'Así lo ve el cliente.',
   clientBannerNote: (n: number) =>
     `Se ${plural(n, 'oculta', 'ocultan')} ${n} ${plural(n, 'elemento interno', 'elementos internos')} (ajustes del Optimizer y nombres técnicos). Arriba van sus aprobaciones y lo que falta de su lado.`,
-  backToAgency: 'Volver a vista agencia',
+  clientCannotRunYet: 'Todavía no se puede ejecutar: tu agencia tiene que resolver algo antes. Avísale.',
   internal: 'Interno',
   expectedImpact: 'Impacto esperado',
   resultAt14: 'Resultado a 14 días',
@@ -419,7 +419,7 @@ const EN: ExecuteCopy = {
   clientBanner: 'This is how the client sees it.',
   clientBannerNote: (n) =>
     `${n} internal ${plural(n, 'item is', 'items are')} hidden (Optimizer adjustments and technical names). Their approvals and what is missing on their side come first.`,
-  backToAgency: 'Back to agency view',
+  clientCannotRunYet: 'It cannot run yet: your agency has something to sort out first. Let them know.',
   internal: 'Internal',
   expectedImpact: 'Expected impact',
   resultAt14: 'Result at 14 days',

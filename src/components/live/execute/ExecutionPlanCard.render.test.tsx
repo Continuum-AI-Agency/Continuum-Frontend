@@ -129,12 +129,20 @@ const frameOf = (e: Execution = plan, access = MEMBER): LiveExecutionPlanFrame =
   access,
 });
 
-function Card({ frame = frameOf(), locale = 'es' }: { frame?: LiveExecutionPlanFrame; locale?: string }) {
+function Card({
+  frame = frameOf(),
+  locale = 'es',
+  audience = 'agency',
+}: {
+  frame?: LiveExecutionPlanFrame;
+  locale?: string;
+  audience?: 'agency' | 'client';
+}) {
   return (
     <QueryClientProvider client={new QueryClient()}>
       <NextIntlClientProvider locale={locale} timeZone="UTC" messages={{}}>
         <LiveContextProvider
-          value={{ brandId: EXECUTE_BRAND_ID, canvasId: null, canvasLocked: false }}
+          value={{ brandId: EXECUTE_BRAND_ID, canvasId: null, canvasLocked: false, audience }}
         >
           <ExecutionPlanCard data={frame} />
         </LiveContextProvider>
@@ -216,6 +224,17 @@ describe('Por aprobar', () => {
     expect(screen.getByTestId('execution-plan-approve-run').textContent).toBe('Aplicar en Meta');
     expect(screen.getByTestId('execution-plan-edit').textContent).toBe('Ajustar');
     expect(screen.getByTestId('execution-plan-discard').textContent).toBe('Descartar');
+  });
+
+  it('in the client view: the same change and «Aplicar», no credits or balance', () => {
+    render(<Card audience="client" />);
+    expect(stateText()).toBe('Por aprobar');
+    expect(screen.getByTestId('execution-plan-diff-row').textContent).toBe(
+      'Presupuesto diario$400 USD→$500 USD',
+    );
+    expect(screen.queryByTestId('execution-plan-credits')).toBeNull();
+    expect(screen.getByTestId('execution-plan-card').textContent ?? '').not.toMatch(/crédito/i);
+    expect(screen.getByTestId('execution-plan-approve-run').textContent).toBe('Aplicar en Meta');
   });
 
   it('has no "Mandar a Ejecutar": approving is the one way a change lands', () => {

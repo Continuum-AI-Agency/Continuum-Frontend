@@ -173,7 +173,7 @@ function ActionCard({
         {execution.status === 'failed' || execution.status === 'undone' ? (
           <StatusPill status={execution.status} />
         ) : null}
-        <CreditsChip execution={execution} />
+        <CreditsChip execution={execution} audience={audience} />
       </div>
       {execution.status === 'running' && steps > 0 ? (
         <div

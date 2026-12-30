@@ -323,11 +323,13 @@ test('Ejecutar passes the overlap audit at six widths', async ({ page }) => {
         for (const view of VIEWS) {
           const config = `${width}-${theme}-${lang}-${view.id}`;
           if (view.id === 'cliente') {
-            // The view is chosen in the profile menu ("Vista"); the harness hears its event.
+            // The view is the reader's role; the harness flips it on its own event, without a reload.
             await page.evaluate(() =>
               window.dispatchEvent(new CustomEvent('live:execute-audience', { detail: 'client' })),
             );
-            await page.getByTestId('execute-client-banner').waitFor({ timeout: 10_000 });
+            await page.locator('[data-testid="execute-view"][data-audience="client"]').waitFor({
+              timeout: 10_000,
+            });
             await page.waitForTimeout(150);
           }
           const failures = await page.evaluate(auditPage, width < 640);

@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { useCreateCall } from './api';
 import { CallReview, type CallReviewProps } from './CallReview';
 import { useCallsCopy } from './copy';
+import { useOptionalLiveContext } from '../shell/LiveContext';
 import { formatOfText, readTranscriptFile } from './transcriptFile';
 
 export type CallImportProps = {
@@ -66,7 +67,8 @@ export function CallImport({ brandId, onOpenSession, onShare, className }: CallI
   // role is widened as BoardPrivacy reads it (brand_role also answers `client`); while it loads, or
   // when it cannot be read, the form shows and the server still decides.
   const role: string | null | undefined = useBrandRole(brandId);
-  if (role === 'client') return null;
+  const clientView = useOptionalLiveContext()?.audience === 'client';
+  if (role === 'client' || clientView) return null;
 
   const submit = () => {
     const source: LiveCallSource = file ? 'upload' : 'paste';

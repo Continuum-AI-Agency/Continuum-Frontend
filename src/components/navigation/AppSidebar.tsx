@@ -48,6 +48,7 @@ import { isAdminUser } from '@/lib/brands/brand-switcher-utils';
 import type { ChangelogEntry } from '@/lib/changelog/schema';
 import { useClientRenderQueueIfMounted } from '@/lib/client-render/ClientRenderProvider';
 import { intentProps } from '@/lib/intent';
+import { sessionRoleFor } from '@/lib/live/clientView';
 import { cn } from '@/lib/utils';
 import { TOPBAR_COUNT_DOT, TOPBAR_NEWS_DOT } from '../live/header/topbarStyles';
 import { BrandSwitcher } from './BrandSwitcher';
@@ -665,6 +666,7 @@ function AppSidebarInner({
                   hasLive={hasLive}
                   billing={billing}
                   owner={owner}
+                  role={sessionRoleFor(permissions, activeBrandId)}
                   changelogEntries={changelogEntries}
                   onSignOut={() => logout()}
                   signingOut={isPending}

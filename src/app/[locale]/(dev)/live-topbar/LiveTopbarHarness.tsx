@@ -187,6 +187,11 @@ function Harness() {
     STATE_TABS[state];
   const brandName = params.get('brand') === 'long' ? TOPBAR_LONG_BRAND_NAME : TOPBAR_BRAND_NAME;
   const mockupFrame = params.get('frame') === 'mockup';
+  // The profile menu by role (2026-12-30): `dueno` offers «Ver como cliente» (`vista=previa`: it is
+  // on), `cliente` is a member with the client role (no Agencia, no Plan y créditos). Absent: the
+  // menu as the approved mockup drew it.
+  const role = params.get('rol');
+  const [clientPreview, setClientPreview] = useState(params.get('vista') === 'previa');
   const canvasId = state === 'menu' ? (tabsFixture(tabs, locale)[0]?.id ?? null) : null;
   const [{ client }] = useState(() => seededClient(locale, canvasId, tabs));
   const [activeCanvas, setActiveCanvas] = useState<string | null>(canvasId);
@@ -216,9 +221,10 @@ function Harness() {
       locale={locale}
       onLocale={() => undefined}
       onNews={() => undefined}
-      onAgency={() => undefined}
-      billing={TOPBAR_BILLING}
-      onBilling={() => undefined}
+      {...(role === 'cliente'
+        ? {}
+        : { onAgency: () => undefined, billing: TOPBAR_BILLING, onBilling: () => undefined })}
+      {...(role === 'dueno' ? { onClientPreview: setClientPreview, clientPreview } : {})}
       onSignOut={() => undefined}
       appearance={appearance === 'dark' ? 'dark' : 'light'}
       onToggleTheme={toggle}

@@ -3,27 +3,30 @@
 // The profile menu on the avatar at the bottom of the rail (owner-approved mockup, 2026-12-14):
 // who is signed in, then Novedades (a dot while something is new), Idioma (the whole app's
 // language, Live's included), Agencia (the agency sheet, for a brand with Live), Plan y créditos
-// (the plan and credits breakdown, Top up and Billing), Vista (agency or client view of Live's
-// Ejecutar, for a brand with Live; it used to sit beside Live's Chat button), and Salir. A sun/moon on the name row
-// switches light and dark. Novedades, the language and Agencia used to sit in
-// the top bars; the credits widget used to sit in the rail.
+// (the plan and credits breakdown, Top up and Billing), «Ver como cliente» (an owner or admin of a
+// brand with Live looks at Live as its client does, until a reload; 2026-12-30), and Salir. A
+// sun/moon on the name row switches light and dark. Novedades, the language and Agencia used to
+// sit in the top bars; the credits widget used to sit in the rail.
+//
+// Which view Live draws is the person's role, not a choice (src/lib/live/clientView.ts): the
+// «Vista» switch kept in the browser is gone. A brand's client sees no Agencia (the agency's
+// portfolio and calls) and no Plan y créditos (no billing words for a client).
 
 import { useLocale, useTranslations } from 'next-intl';
-import { lazy, type ReactElement, Suspense, useEffect, useState, useTransition } from 'react';
+import { lazy, type ReactElement, Suspense, useState, useTransition } from 'react';
 import { useChangelog } from '@/components/changelog/useChangelog';
 import { WhatsNewPanel } from '@/components/changelog/WhatsNewPanel';
 import {
   Building2,
   CreditCard,
   Eye,
+  EyeOff,
   Languages,
   LogOut,
   Moon,
   Sparkles,
   Sun,
 } from '@/components/icons';
-import { readAudience, subscribeAudience, writeAudience } from '@/components/live/execute/events';
-import type { Audience } from '@/components/live/execute/model';
 import {
   TopbarMenu,
   TopbarMenuContent,
@@ -49,11 +52,18 @@ import {
 import { useIsMobile } from '@/hooks/use-mobile';
 import { setUiLocaleAction } from '@/i18n/actions';
 import { type UiLocale, uiLocales } from '@/i18n/config';
-import { useRouter } from '@/i18n/navigation';
+import { usePathname, useRouter } from '@/i18n/navigation';
 import { billingHref } from '@/lib/billing/productAccess';
 import type { SidebarBillingView } from '@/lib/billing/sidebarBilling';
 import { openTopUp } from '@/lib/billing/topUp';
 import type { ChangelogEntry } from '@/lib/changelog/schema';
+import {
+  type LiveRole,
+  liveViewOf,
+  startClientPreview,
+  stopClientPreview,
+  useClientPreview,
+} from '@/lib/live/clientView';
 import { setLiveLocaleAction } from '@/lib/live/liveLocale.actions';
 import { cn } from '@/lib/utils';
 import { BillingPreview, billingAccessibleName, sidebarOpensTopUp } from './SidebarBillingWidget';
@@ -83,14 +93,16 @@ export type ProfileMenuViewProps = {
   onNews: () => void;
   /** Absent: no Agencia (a brand without Live). */
   onAgency?: () => void;
-  /** The plan and credits (null while billing is not live): "Plan y créditos ›" shows them. */
-  billing: SidebarBillingView | null;
+  /** The plan and credits (null while billing is not live): "Plan y créditos ›" shows them.
+   *  Absent: no Plan y créditos at all (a brand's client reads no billing words). */
+  billing?: SidebarBillingView | null;
   /** Set when Top up opens here (an owner, a low meter); otherwise Billing is the way. */
   onTopUp?: () => void;
-  onBilling: () => void;
-  /** Absent: no Vista (a brand without Live). Live's Ejecutar follows the chosen view. */
-  audience?: Audience;
-  onAudience?: (audience: Audience) => void;
+  onBilling?: () => void;
+  /** Absent: no «Ver como cliente» (a brand without Live, or a role that cannot preview). */
+  onClientPreview?: (on: boolean) => void;
+  /** The preview is on: the row reads «Salir de la vista cliente». */
+  clientPreview?: boolean;
   onSignOut: () => void;
   signingOut?: boolean;
   /** The theme in use, and the switch to the other one. */
@@ -113,8 +125,8 @@ export function ProfileMenuView({
   billing,
   onTopUp,
   onBilling,
-  audience = 'agency',
-  onAudience,
+  onClientPreview,
+  clientPreview = false,
   onSignOut,
   signingOut,
   appearance,
@@ -206,7 +218,7 @@ export function ProfileMenuView({
             {t('profile_agency')}
           </TopbarMenuItem>
         ) : null}
-        {billing ? (
+        {!onBilling ? null : billing ? (
           // The breakdown the rail's credits widget used to preview, one step in; its row names
           // the plan and credits for assistive tech as the widget did.
           <TopbarSubmenu>
@@ -238,29 +250,15 @@ export function ProfileMenuView({
             {t('profile_billing')}
           </TopbarMenuItem>
         )}
-        {onAudience ? (
-          <TopbarSubmenu>
-            <TopbarSubmenuTrigger
-              icon={<Eye />}
-              trail={t(audience === 'client' ? 'profile_view_client' : 'profile_view_agency')}
-              data-testid="profile-view"
-            >
-              {t('profile_view')}
-            </TopbarSubmenuTrigger>
-            <TopbarSubmenuContent className="w-[200px]">
-              <TopbarMenuRadioGroup
-                value={audience}
-                onValueChange={(value) => onAudience(value === 'client' ? 'client' : 'agency')}
-              >
-                <TopbarMenuRadioItem value="agency" data-testid="profile-view-agency">
-                  {t('profile_view_agency')}
-                </TopbarMenuRadioItem>
-                <TopbarMenuRadioItem value="client" data-testid="profile-view-client">
-                  {t('profile_view_client')}
-                </TopbarMenuRadioItem>
-              </TopbarMenuRadioGroup>
-            </TopbarSubmenuContent>
-          </TopbarSubmenu>
+        {onClientPreview ? (
+          <TopbarMenuItem
+            icon={clientPreview ? <EyeOff /> : <Eye />}
+            onClick={() => onClientPreview(!clientPreview)}
+            data-testid="profile-client-preview"
+            data-on={clientPreview ? 'true' : undefined}
+          >
+            {clientPreview ? t('profile_view_as_client_exit') : t('profile_view_as_client')}
+          </TopbarMenuItem>
         ) : null}
         <TopbarMenuSeparator />
         <TopbarMenuItem
@@ -283,6 +281,7 @@ export function ProfileMenu({
   hasLive,
   billing,
   owner,
+  role,
   changelogEntries,
   onSignOut,
   signingOut,
@@ -295,6 +294,8 @@ export function ProfileMenu({
   billing: SidebarBillingView | null;
   /** The reader owns the brand: a low meter's Top up opens here. */
   owner: boolean;
+  /** The reader's role on the brand, from the session: what Live shows them and what they preview. */
+  role: LiveRole | null;
   changelogEntries: ChangelogEntry[];
   onSignOut: () => void;
   signingOut?: boolean;
@@ -305,6 +306,7 @@ export function ProfileMenu({
     ? (current as UiLocale)
     : 'en';
   const router = useRouter();
+  const pathname = usePathname();
   const { appearance, toggle } = useTheme();
   const [pending, startTransition] = useTransition();
   const { entries, unreadCount, lastSeenId, markAllSeen } = useChangelog(changelogEntries);
@@ -313,12 +315,17 @@ export function ProfileMenu({
   const [agencyOpen, setAgencyOpen] = useState(false);
   const [agencyMounted, setAgencyMounted] = useState(false);
   const [agencyTab, setAgencyTab] = useState('brands');
-  const [audience, setAudience] = useState<Audience>('agency');
-  useEffect(() => {
-    if (!hasLive) return;
-    setAudience(readAudience());
-    return subscribeAudience(setAudience);
-  }, [hasLive]);
+  const view = liveViewOf(role, useClientPreview(brandId));
+  // A member with the client role: no billing words and no agency tools anywhere in the app. A
+  // role the session does not hold (no brand yet) keeps the menu as it was; Live itself reads an
+  // unknown role as the client's (src/lib/live/clientView.ts).
+  const client = role === 'client';
+  // «Ver como cliente» opens Live in the client's view; leaving it keeps the page where it is.
+  const clientPreview = (on: boolean) => {
+    if (!on) return stopClientPreview();
+    startClientPreview(brandId);
+    if (!pathname.endsWith('/dashboard')) router.push('/dashboard');
+  };
 
   const chooseLocale = (next: UiLocale) => {
     if (next === locale || pending) return;
@@ -346,21 +353,26 @@ export function ProfileMenu({
           markAllSeen();
           setNewsOpen(true);
         }}
-        {...(hasLive
+        {...(hasLive && !client
           ? {
               onAgency: () => {
                 setAgencyMounted(true);
                 setAgencyOpen(true);
               },
-              audience,
-              onAudience: writeAudience,
             }
           : {})}
-        billing={billing}
-        {...(billing && sidebarOpensTopUp(billing, owner)
-          ? { onTopUp: () => openTopUp('sidebar', () => router.push(billing.href)) }
+        {...(hasLive && view.canPreview
+          ? { onClientPreview: clientPreview, clientPreview: view.previewing }
           : {})}
-        onBilling={() => router.push(billing?.href ?? billingHref())}
+        {...(client
+          ? {}
+          : {
+              billing,
+              onBilling: () => router.push(billing?.href ?? billingHref()),
+              ...(billing && sidebarOpensTopUp(billing, owner)
+                ? { onTopUp: () => openTopUp('sidebar', () => router.push(billing.href)) }
+                : {}),
+            })}
         onSignOut={onSignOut}
         appearance={appearance === 'dark' ? 'dark' : 'light'}
         onToggleTheme={toggle}
@@ -377,7 +389,7 @@ export function ProfileMenu({
           </div>
         </DialogContent>
       </Dialog>
-      {hasLive && brandId && agencyMounted ? (
+      {hasLive && brandId && agencyMounted && !client ? (
         <Suspense fallback={null}>
           <AgencySheet
             brandId={brandId}

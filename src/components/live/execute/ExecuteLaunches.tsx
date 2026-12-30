@@ -80,7 +80,7 @@ function LaunchCard({
 }) {
   const copy = useExecuteCopy();
   const locale = useExecuteLocale();
-  const checks = launchChecks(execution);
+  const checks = launchChecks(execution, audience);
   const missing = missingChecks(checks);
   const { Icon, target } = kindOf(execution);
   const step = execution.steps[0];
@@ -129,7 +129,7 @@ function LaunchCard({
               {dayTime(execution.scheduledFor, locale)}
             </>
           ) : null}
-          <CreditsChip execution={execution} />
+          <CreditsChip execution={execution} audience={audience} />
         </span>
       </div>
       <ul className="m-0 list-none px-[12px] py-[4px]">

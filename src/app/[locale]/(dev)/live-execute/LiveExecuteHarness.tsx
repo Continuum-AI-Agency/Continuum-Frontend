@@ -2,11 +2,13 @@
 
 // Ejecutar drawn from invented data, for e2e/live-execute (the mockup comparison and the overlap
 // audit). Everything in the frame is real: the app header (AppTopBar) with the brand switcher and
-// the bell, the panel tabs with "Ejecutar" open and its count, bar 2 with "Vista agencia | Vista
-// cliente", and the tab body (ExecuteView), all reading a React Query cache seeded with the
-// fixtures (no query fetches). Stand-in: the rail.
+// the bell, the panel tabs with "Ejecutar" open and its count, bar 2, and the tab body
+// (ExecuteView), all reading a React Query cache seeded with the fixtures (no query fetches).
+// Stand-in: the rail. The view is the reader's role (src/lib/live/clientView.ts): `agencia` an
+// owner, `cliente` a member with the client role, `vista-previa` an owner previewing the client view
+// (Live's preview banner on top).
 //
-//   ?lang=es|en  ?view=agencia|cliente  ?state=empty|not_deployed
+//   ?lang=es|en  ?view=agencia|cliente|vista-previa  ?state=empty|not_deployed
 //   ?frame=mockup  draws the mockup's frame (1288px wide, border, radius) instead of the viewport
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -37,13 +39,13 @@ import {
   listResponse,
 } from '@/components/live/execute/__fixtures__/executions';
 import { ExecuteView } from '@/components/live/execute/ExecuteView';
-import { subscribeAudience } from '@/components/live/execute/events';
 import { executeQueryKeys } from '@/components/live/execute/keys';
 import type { Audience } from '@/components/live/execute/model';
 import { LiveHeader } from '@/components/live/header/LiveHeader';
 import { LiveTabsInHeader } from '@/components/live/header/LiveTabs';
 import { TOPBAR_COUNT_DOT } from '@/components/live/header/topbarStyles';
 import { inboxQueryKeys } from '@/components/live/inbox/api';
+import { ClientPreviewBanner } from '@/components/live/shell/ClientPreviewBanner';
 import { LiveContextProvider } from '@/components/live/shell/LiveContext';
 import { BrandSwitcher, brandMonogram } from '@/components/navigation/BrandSwitcher';
 import { NotificationsBellView } from '@/components/notifications/NotificationsBell';
@@ -65,6 +67,9 @@ import {
 } from '../live-topbar/topbarFixtures';
 
 type HarnessState = 'full' | 'empty' | 'not_deployed';
+
+/** The e2e audit's view switch (e2e/live-execute): `detail` is 'client' or 'agency'. */
+const HARNESS_VIEW_EVENT = 'live:execute-audience';
 
 function seededClient(locale: 'es' | 'en', state: HarnessState) {
   const client = new QueryClient({
@@ -203,11 +208,18 @@ function Harness() {
         : 'full';
   const mockupFrame = params.get('frame') === 'mockup';
   const [client] = useState(() => seededClient(locale, state));
+  const asked = params.get('view');
   const [audience, setAudience] = useState<Audience>(
-    params.get('view') === 'cliente' ? 'client' : 'agency',
+    asked === 'cliente' || asked === 'vista-previa' ? 'client' : 'agency',
   );
-  // The view is chosen in the profile menu; the harness hears it as Live does.
-  useEffect(() => subscribeAudience(setAudience), []);
+  const previewing = asked === 'vista-previa';
+  // The e2e audit flips the view without a reload (one load per width, theme and language).
+  useEffect(() => {
+    const flip = (event: Event) =>
+      setAudience((event as CustomEvent<Audience>).detail === 'client' ? 'client' : 'agency');
+    window.addEventListener(HARNESS_VIEW_EVENT, flip);
+    return () => window.removeEventListener(HARNESS_VIEW_EVENT, flip);
+  }, []);
 
   return (
     <QueryClientProvider client={client}>
@@ -215,12 +227,17 @@ function Harness() {
         activeBrandId={TOPBAR_BRAND_ID}
         brandSummaries={brandSummaries(TOPBAR_BRAND_NAME)}
         user={null}
-        permissions={[{ brand_profile_id: TOPBAR_BRAND_ID, role: 'owner' }]}
+        permissions={[
+          {
+            brand_profile_id: TOPBAR_BRAND_ID,
+            role: audience === 'client' && !previewing ? 'client' : 'owner',
+          },
+        ]}
       >
         <ShellBillingProvider value={{ view: TOPBAR_BILLING, owner: true }}>
           <SidebarProvider defaultOpen={false} className="min-h-0">
             <LiveContextProvider
-              value={{ brandId: TOPBAR_BRAND_ID, canvasId: null, canvasLocked: false }}
+              value={{ brandId: TOPBAR_BRAND_ID, canvasId: null, canvasLocked: false, audience }}
             >
               <div
                 className={cn(
@@ -270,12 +287,20 @@ function Harness() {
                     className="flex min-h-0 flex-1 bg-[radial-gradient(#e6e4ee_1px,transparent_1px)] [background-size:16px_16px] dark:bg-[radial-gradient(rgba(255,255,255,0.06)_1px,transparent_1px)]"
                     data-testid="harness-body"
                   >
-                    <ExecuteView
-                      brandId={TOPBAR_BRAND_ID}
-                      audience={audience}
-                      onAudienceChange={setAudience}
-                      now={EXECUTE_NOW}
-                    />
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      {previewing ? (
+                        <ClientPreviewBanner
+                          className="relative mx-4 mt-4 shrink-0 md:mx-6"
+                          onExit={() => setAudience('agency')}
+                        />
+                      ) : null}
+                      <ExecuteView
+                        brandId={TOPBAR_BRAND_ID}
+                        audience={audience}
+                        previewing={previewing && audience === 'client'}
+                        now={EXECUTE_NOW}
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
