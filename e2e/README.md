@@ -301,3 +301,24 @@ bun run chat:e2e:bench
 populated `images` array carrying a signed URL that actually resolves (200 + image bytes) — the link
 that was broken. The model-side consumption of that image is covered by the Backend unit test
 `App/organic/agent/__tests__/composerImages.spec.ts`.
+
+## Library uploads
+
+Three checks, for a change to how files reach Storage (`src/lib/library/*Upload*`, `useMediaUpload`,
+`UploadStrip`) or a new storage-api version on the hosted project:
+
+```bash
+# Before: the upload unit tests are a step of `bun run build`, so Vercel refuses a build that breaks them.
+# At: the real queue and strip in Chrome, a real storage server and Postgres, on Cloud Build (about 6 minutes).
+bash e2e/library-upload/run.sh [commit] [part of a test's name]
+# After: reads the live site and storage's answers; signs in as nobody and uploads nothing.
+bun e2e/library-upload/live.ts [url]
+```
+
+The run compares the stored bytes with the chosen file every time, through pauses, reloads, a lost
+connection, dropped pieces, a refused or unreachable parallel endpoint, an expired upload, someone
+outside the brand, and a 5 GB file. The app falls back to one piece at a time without saying so, so the
+run also counts pieces: an upload that merely arrives is not enough.
+
+Stood in for, and so not covered: sign-in, the `library-upload` edge function, the hosted gateway (its
+CORS answers are what `live.ts` reads), previews, and the rest of the Library page.
