@@ -258,4 +258,19 @@ describe('the phone’s tab sheet', () => {
     expect(within(cell).queryByTestId('live-index-arrival') !== null).toBe(true);
     expect(opened).toEqual([]);
   });
+
+  it('a section title closes the sheet, then the page goes to that section', async () => {
+    render(<Page />);
+    await tap(screen.getByTestId('live-tabs-picker'));
+    await until(() => sheet() !== null);
+    const title = within(sheet() as HTMLElement).getByTestId('live-tab-index-section');
+    expect(title.textContent).toBe('Operación');
+    expect(title.getAttribute('aria-label')).toBe('Ir a Operación');
+    await tap(title);
+    await until(() => sheet() === null);
+    await until(() => scrolled.mock.calls.length > 0);
+    const cell = document.querySelector(`[data-module-id="${moduleId(2)}"]`) as HTMLElement;
+    expect(within(cell).queryByTestId('live-index-arrival') !== null).toBe(true);
+    expect(opened).toEqual([]);
+  });
 });
