@@ -479,7 +479,19 @@ function AppSidebarInner({
         <SidebarMenuButton
           asChild
           isActive={active}
-          tooltip={lockedLabel ?? item.label}
+          tooltip={
+            lockedLabel ??
+            (item.noteHint
+              ? {
+                  children: (
+                    <span className="flex flex-col">
+                      <span>{item.label}</span>
+                      <span className="opacity-70">{item.noteHint}</span>
+                    </span>
+                  ),
+                }
+              : item.label)
+          }
           size="default"
           {...intentProps(() => warmRoute(item.href, Boolean(lockedBy)))}
           className={cn(
@@ -508,6 +520,11 @@ function AppSidebarInner({
             <span className="group-data-[collapsible=icon]:invisible text-[0.78rem] font-medium tracking-[0.01em]">
               {item.label}
             </span>
+            {item.note ? (
+              <span className="ml-auto whitespace-nowrap text-[0.7rem] text-[var(--sidebar-muted-dim)] group-data-[collapsible=icon]:invisible">
+                {item.note}
+              </span>
+            ) : null}
             {lockedBy ? (
               <Lock
                 aria-hidden

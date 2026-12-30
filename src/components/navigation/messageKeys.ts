@@ -7,6 +7,7 @@ export const navigationMessageKeys = {
   Reports: 'navReports',
   Home: 'navHome',
   Live: 'navLive',
+  'Previous Home': 'navClassicHome',
   Canvas: 'navCanvas',
   Automations: 'navAutomations',
   'Build and operate agent workflows.': 'navAutomationsHint',

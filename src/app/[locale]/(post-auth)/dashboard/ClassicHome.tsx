@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { ClassicHomeNotice } from '@/components/dashboard/ClassicHomeNotice';
 import { deriveDashboardSetup, hasAnyAccount } from '@/components/dashboard/first-run/setupState';
 import { HomeBaseDashboard } from '@/components/dashboard/HomeBaseDashboard';
 import { resolveHomePresentation } from '@/components/dashboard/home-board/homePresentation';
@@ -32,6 +33,10 @@ type ClassicHomeProps = {
   userId: string | null;
   view: string | string[] | undefined;
   homeDraft: string | string[] | undefined;
+  /** /dashboard/classic while the old Inicio sits beside Live; /dashboard otherwise. */
+  basePath?: string;
+  /** Until when the old Inicio stays beside Live: the page then says so above itself. */
+  classicHomeUntil?: string | null;
 };
 
 export async function ClassicHome({
@@ -40,6 +45,8 @@ export async function ClassicHome({
   userId,
   view,
   homeDraft,
+  basePath,
+  classicHomeUntil = null,
 }: ClassicHomeProps) {
   const presentation = resolveHomePresentation(homeDraft, process.env.NODE_ENV);
   // fetchBrandIntegrationSummary is React-cache()d and is called again inside
@@ -94,6 +101,8 @@ export async function ClassicHome({
         activeViewSlot={activeViewSlot}
         setup={setup}
         brandBookRefreshedAt={brandBook?.refreshed_at ?? null}
+        basePath={basePath}
+        notice={classicHomeUntil ? <ClassicHomeNotice until={classicHomeUntil} /> : null}
       />
     </BrandLanguageMessages>
   );

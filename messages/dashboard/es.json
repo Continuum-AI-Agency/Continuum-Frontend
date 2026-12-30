@@ -1568,5 +1568,7 @@
   "live_usecases_fatigue_failed": "No se pudo proponer.",
   "live_review_studio": "Revisar ejecución",
   "liveAdOpen": "Crear variantes en Canvas",
-  "liveAdFailed": "No pudimos abrir este anuncio. Inténtalo de nuevo."
+  "liveAdFailed": "No pudimos abrir este anuncio. Inténtalo de nuevo.",
+  "classic_home_notice": "<strong>Estás en el Inicio anterior.</strong> Tu página principal ahora es Live; este Inicio sigue disponible hasta el {date}.",
+  "classic_home_go_live": "Ir a Live"
 }

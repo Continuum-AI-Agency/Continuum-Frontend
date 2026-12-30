@@ -98,6 +98,8 @@ type DashboardLayoutShellProps = {
   billing: SidebarBillingView | null;
   /** Whether the active brand has Live (the Backend's beta answer), unawaited: names /dashboard. */
   liveAccess: Promise<boolean>;
+  /** Until when the old Inicio stays in the menu (rollout switch); null when it is not offered. */
+  classicHome?: Promise<string | null>;
 };
 
 export default function DashboardLayoutShell({
@@ -111,6 +113,7 @@ export default function DashboardLayoutShell({
   lockedProducts,
   billing,
   liveAccess,
+  classicHome,
 }: DashboardLayoutShellProps) {
   // The inset holds every page, so watching it gives every skeleton swap the row resolve.
   const insetRef = useRef<HTMLDivElement>(null);
@@ -134,7 +137,11 @@ export default function DashboardLayoutShell({
           <ShellBillingProvider
             value={{ view: billing, owner: isBrandOwner(permissions, activeBrandId) }}
           >
-            <LiveNavProvider brandId={activeBrandId} liveAccess={liveAccess}>
+            <LiveNavProvider
+              brandId={activeBrandId}
+              liveAccess={liveAccess}
+              classicHome={classicHome}
+            >
               <AgentRunsProvider>
                 <ClientRenderProvider>
                   <CommandPaletteProvider>
