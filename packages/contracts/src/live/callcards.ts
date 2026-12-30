@@ -82,9 +82,10 @@ export type CallApproveVia = z.infer<typeof callApproveViaSchema>;
 
 // ── The card ─────────────────────────────────────────────────────────────────────────────────
 
-/** The call's exact words the card stands on: [spanStart, spanEnd) of the stored transcript. */
+/** The call's exact words the card stands on: [spanStart, spanEnd) of the stored transcript.
+ *  `text` is empty once the call's words were purged; who and the minute stay. */
 export const callCardQuoteSchema = z.object({
-  text: z.string().min(1).max(500),
+  text: z.string().max(500),
   /** A name when the call named the speaker; else null (the side says who). */
   speaker: z.string().min(1).max(80).nullable(),
   side: callSpeakerSideSchema.nullable(),
@@ -543,7 +544,8 @@ export const callBoardNoteSchema = z.object({
   cardId: uuid,
   text: z.string().min(1).max(500),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  quote: z.string().min(1).max(500),
+  /** Empty once the call's words were purged. */
+  quote: z.string().max(500),
   speaker: z.string().min(1).max(80).nullable(),
 });
 export type CallBoardNote = z.infer<typeof callBoardNoteSchema>;
@@ -733,6 +735,9 @@ export const callTranscriptResponseSchema = z.discriminatedUnion('state', [
   z.object({
     state: z.literal('gone'),
     retainDays: z.number().int().positive().nullable(),
+    /** When the words went, and why: the brand's retention or a person (absent when unknown). */
+    at: z.string().optional(),
+    reason: z.enum(['retention', 'person']).optional(),
   }),
 ]);
 export type CallTranscriptResponse = z.infer<typeof callTranscriptResponseSchema>;

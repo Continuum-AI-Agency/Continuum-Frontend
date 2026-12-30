@@ -10,6 +10,7 @@ export * from './board';
 export * from './brandLocale';
 export * from './callcards';
 export * from './calllive';
+export * from './calllibrary';
 export * from './calls';
 export * from './canvas';
 export * from './catalog';

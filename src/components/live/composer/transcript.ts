@@ -76,6 +76,8 @@ export type TurnAnswer = {
   canvas?: LiveCanvasReceipt;
   /** The canvas modules the answer's Live modules were placed as. */
   placed?: string[];
+  /** The calls the turn read whole (`call_library` read), by title. */
+  callTitles?: string[];
   /**
    * The Ejecutar plans the answer proposed, one per Execution (a re-plan replaces its card). The
    * card parses each with liveExecutionPlanFrameSchema in its own chunk, so the schemas stay out
@@ -132,6 +134,21 @@ const unique = (values: string[]) => [...new Set(values.filter(Boolean))];
 
 function jainaPartText(part: unknown): string {
   return isRecord(part) && part.type === 'text' && typeof part.text === 'string' ? part.text : '';
+}
+
+/** The title of the call a finished `call_library` read returned (its envelope's `data.title`). */
+function callTitleOf(part: unknown): string {
+  if (
+    jainaPartTool(part) !== 'call_library' ||
+    !isRecord(part) ||
+    part.state !== 'output-available'
+  )
+    return '';
+  const output = part.output;
+  const data = isRecord(output) && isRecord(output.data) ? output.data : null;
+  return data && typeof data.title === 'string' && typeof data.call_id === 'string'
+    ? data.title
+    : '';
 }
 
 function jainaPartTool(part: unknown): string {
@@ -214,6 +231,7 @@ export function jainaAnswer(
   const parts = slice.flatMap((message) => [...message.parts]);
   const canvas = parts.map(canvasReceiptOf).findLast((receipt) => receipt !== null);
   const placed = unique(parts.map(placedModuleOf));
+  const callTitles = unique(parts.map(callTitleOf));
   const executionPlans = executionPlansOf(parts);
   // A reloaded report answer carries its prose in the report, not as streamed text.
   const text =
@@ -237,6 +255,7 @@ export function jainaAnswer(
     ...(live.isLastTurn && live.error ? { error: live.error } : {}),
     ...(canvas ? { canvas } : {}),
     ...(placed.length > 0 ? { placed } : {}),
+    ...(callTitles.length > 0 ? { callTitles } : {}),
     ...(executionPlans.length > 0 ? { executionPlans } : {}),
     ...(said ? { facts } : {}),
     ...(clarification ? { clarification } : {}),

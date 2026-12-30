@@ -96,6 +96,54 @@ describe("jainaAnswer — the facade's parts", () => {
   });
 });
 
+describe('jainaAnswer — the calls a turn read', () => {
+  const read = (state: string, data: unknown, type = 'tool-call_library') => ({
+    type,
+    state,
+    output: { ok: true, data, meta: {} },
+  });
+
+  it('names a call a `call_library` read returned whole, once', () => {
+    const call = { call_id: '00000000-0000-4000-8000-000000000005', title: 'Revisión mensual' };
+    const messages = [
+      { role: 'user', parts: [{ type: 'text', text: 'q' }] },
+      {
+        role: 'assistant',
+        parts: [
+          read('output-available', call),
+          read('output-available', call),
+          {
+            type: 'dynamic-tool',
+            toolName: 'call_library',
+            state: 'output-available',
+            output: { ok: true, data: { call_id: 'x', title: 'Kickoff' } },
+          },
+          { type: 'text', text: 'a' },
+        ],
+      },
+    ];
+    const answer = jainaAnswer(messages, 0, { busy: false, isLastTurn: true });
+    expect(answer?.callTitles).toEqual(['Revisión mensual', 'Kickoff']);
+    expect(answer?.tools).toEqual(['call_library']);
+  });
+
+  it('names none for a read still running, a list or search, or another tool', () => {
+    const messages = [
+      { role: 'user', parts: [{ type: 'text', text: 'q' }] },
+      {
+        role: 'assistant',
+        parts: [
+          read('input-available', { call_id: 'c', title: 'Running' }),
+          read('output-available', { calls: [{ call_id: 'c', title: 'Listed' }] }),
+          read('output-available', { call_id: 'c', title: 'Other' }, 'tool-get_campaigns'),
+          { type: 'text', text: 'a' },
+        ],
+      },
+    ];
+    expect(jainaAnswer(messages, 0, { busy: false, isLastTurn: true })?.callTitles).toBeUndefined();
+  });
+});
+
 describe('lastLegOfTranscript', () => {
   it('is the leg that led the last answer, read off the transcript', () => {
     expect(

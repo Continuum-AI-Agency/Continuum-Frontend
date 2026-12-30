@@ -7,7 +7,9 @@
 // Marks have to survive markdown anywhere a sentence can be — a list item, a table cell, a lead —
 // so they are not split out around the markdown pass. They are encoded first as inline code
 // carrying a private-use sentinel, which markdown keeps verbatim, and the inline-code override
-// draws them. Code fences and the model's own inline code are left alone.
+// draws them. Code fences and the model's own inline code are left alone. A call's minute cited as
+// `[min 22:02](call:<id>#1322)` rides the same way: the link hardening allows https only, so as a
+// link it would not survive; as a sentinel it is drawn as the button that opens the transcript.
 
 import {
   type ChatSection,
@@ -19,6 +21,7 @@ import {
 import type { ComponentProps, ReactNode } from 'react';
 import type { Streamdown } from 'streamdown';
 import { cn } from '@/lib/utils';
+import { ChatCallCite } from './chatCallCite';
 import { ANSWER_COMPONENTS } from './safeMarkdownAnswer';
 
 type Components = NonNullable<ComponentProps<typeof Streamdown>['components']>;
@@ -29,8 +32,23 @@ const SEP = '\uE001';
 
 const token = (...parts: string[]) => `\`${OPEN}${parts.join(SEP)}\``;
 
-/** The marks in one run of prose (no code in it) as sentinel inline code; windows as plain text. */
+/** `[min 22:02](call:<uuid>#1322)`: a call's minute an answer cites (chat-format.ts). */
+const CALL_CITE_LINK = /\[([^\]\n]{1,40})\]\((call:[0-9a-fA-F-]{36}(?:#\d{1,6})?)\)/g;
+
+/** The run's cited minutes as sentinels, and its marks around them. */
 function encodeRun(run: string): string {
+  let out = '';
+  let last = 0;
+  for (const match of run.matchAll(CALL_CITE_LINK)) {
+    out += encodeMarks(run.slice(last, match.index));
+    out += token('cite', (match[1] ?? '').replace(/`/g, "'"), match[2] ?? '');
+    last = match.index + match[0].length;
+  }
+  return out + encodeMarks(run.slice(last));
+}
+
+/** The marks in one run of prose (no code in it) as sentinel inline code; windows as plain text. */
+function encodeMarks(run: string): string {
   return parseProseMarks(run)
     .map((segment) => {
       if (segment.kind !== 'mark') return segment.value;
@@ -119,7 +137,7 @@ const textOf = (children: ReactNode): string => {
   return '';
 };
 
-/** A name in backticks reads bold; a sentinel is a figure. */
+/** A name in backticks reads bold; a sentinel is a figure, or a call's cited minute. */
 function ChatInlineCode({
   children,
 }: {
@@ -128,7 +146,11 @@ function ChatInlineCode({
   node?: unknown;
 }) {
   const text = textOf(children);
-  if (text.startsWith(OPEN)) return <ChatFigure parts={text.slice(OPEN.length).split(SEP)} />;
+  if (text.startsWith(OPEN)) {
+    const parts = text.slice(OPEN.length).split(SEP);
+    if (parts[0] === 'cite') return <ChatCallCite label={parts[1] ?? ''} href={parts[2] ?? ''} />;
+    return <ChatFigure parts={parts} />;
+  }
   return (
     <span className="font-semibold text-foreground" data-chat-name="">
       {children}

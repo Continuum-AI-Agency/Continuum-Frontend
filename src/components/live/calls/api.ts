@@ -13,6 +13,7 @@ import {
   liveHttpPath,
 } from '@continuum/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { callLibraryKeys } from '@/components/library/calls/api';
 import { request } from '@/lib/api/http';
 
 export const callsQueryKeys = {
@@ -57,6 +58,7 @@ export function useCreateCall(brandId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: callsQueryKeys.all(brandId) });
       void queryClient.invalidateQueries({ queryKey: ['live', 'inbox', brandId] });
+      void queryClient.invalidateQueries({ queryKey: callLibraryKeys.all(brandId) });
     },
   });
 }

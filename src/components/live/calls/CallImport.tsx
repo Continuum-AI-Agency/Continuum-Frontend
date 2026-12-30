@@ -39,6 +39,8 @@ export function CallImport({ brandId, onOpenSession, onShare, className }: CallI
   const [text, setText] = useState('');
   const [file, setFile] = useState<{ name: string; format: LiveCallFormat } | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  // The people on the call know it is transcribed and kept: asked before anything is filed.
+  const [consent, setConsent] = useState(false);
   // The browser's own file input speaks the browser's language ("Choose File"): it stays hidden and
   // a button in Live's words opens it.
   const fileInput = useRef<HTMLInputElement>(null);
@@ -75,6 +77,7 @@ export function CallImport({ brandId, onOpenSession, onShare, className }: CallI
       text,
       title: title.trim() || copy.callTitlePlaceholder,
       occurredAt: new Date(occurredAt).toISOString(),
+      consent: true,
     });
   };
 
@@ -150,8 +153,18 @@ export function CallImport({ brandId, onOpenSession, onShare, className }: CallI
         </span>
         {fileError ? <span className="text-xs text-destructive">{fileError}</span> : null}
       </div>
+      <label className="flex cursor-pointer items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={consent}
+          onChange={(event) => setConsent(event.target.checked)}
+          className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]"
+          data-testid="call-consent"
+        />
+        <span>{copy.consent}</span>
+      </label>
       <div>
-        <Button onClick={submit} disabled={!text.trim() || create.isPending}>
+        <Button onClick={submit} disabled={!text.trim() || !consent || create.isPending}>
           {create.isPending ? copy.submitting : copy.submit}
         </Button>
       </div>

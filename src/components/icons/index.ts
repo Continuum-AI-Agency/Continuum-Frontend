@@ -110,6 +110,7 @@ export {
   Files,
   FileType,
   FileUp,
+  FileX,
   Flame,
   FlaskConical,
   Focus,

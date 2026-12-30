@@ -405,5 +405,9 @@ describe('RecentCalls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Build the canvas' }));
     await waitFor(() => expect(opened).toEqual(['canvas-1']));
     expect(built).toEqual([LIVE_CALL]);
+    // Every call of the brand lives in the Library's «Llamadas»: the heading links there.
+    const all = screen.getByTestId('recent-calls-library');
+    expect(all.textContent).toBe('See all in the Library');
+    expect(all.getAttribute('href')).toBe('/library?section=calls');
   });
 });

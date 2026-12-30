@@ -19,6 +19,9 @@
  *       one answer to the question the agent just asked; a button that sends it.
  *   [notice reconnect instagram: Instagram necesita reconectarse.]
  *       what the agent could not read, and why; with `reconnect <platform>` a link to reconnect it.
+ *   [notice calls: Las palabras de esa llamada ya no están guardadas (se guardan 2 semanas).]
+ *       a call whose words the brand no longer keeps: the chat draws it right under the answer's
+ *       first sentence, and the answer goes on from what stayed (decisions, who, the minute).
  *   [post reel instagram: "5 razones para elegir Sucursal Norte" | why: Repite tu mejor Reel | when: lun 22 · 7 pm]
  *       a content idea, drawn as a card that can go to the planner.
  *
@@ -75,6 +78,8 @@ export type ChatNotice = {
   text: string;
   /** The platform whose connection has to be made again, or null when it is not a connection. */
   reconnect: ChatPlatformName | null;
+  /** `calls`: a call's words are no longer kept (`[notice calls: …]`). */
+  about?: 'calls';
 };
 
 export const CHAT_POST_FORMATS = ['reel', 'carousel', 'post', 'story', 'video', 'short'] as const;
@@ -97,7 +102,7 @@ const line = (head: string) => new RegExp(`${LEAD_IN}\\[${head}:\\s*${BODY}\\s*\
 
 const ACTION_LINE = line(String.raw`action\s+(high|medium|low)(?:\s+change\s+(meta|google)|\s+(task))?`);
 const OPTION_LINE = line('option');
-const NOTICE_LINE = line(String.raw`notice(?:\s+reconnect\s+([A-Za-z]+))?`);
+const NOTICE_LINE = line(String.raw`notice(?:\s+reconnect\s+([A-Za-z]+)|\s+(calls))?`);
 const POST_LINE = line(String.raw`post\s+([A-Za-z]+)\s+([A-Za-z]+)`);
 
 const SEPARATOR = /\s+\|\s+/u;
@@ -159,8 +164,9 @@ export function parseChatOptionLine(text: string): string | null {
 /** The notice a line holds, or null. An unknown platform keeps the notice without its link. */
 export function parseChatNoticeLine(text: string): ChatNotice | null {
   const match = NOTICE_LINE.exec(text);
-  const body = match?.[2]?.trim() ?? '';
+  const body = match?.[3]?.trim() ?? '';
   if (!match || !body) return null;
+  if (match[2]) return { text: body, reconnect: null, about: 'calls' };
   const platform = (match[1] ?? '').toLowerCase();
   return { text: body, reconnect: isPlatform(platform) ? platform : null };
 }
@@ -435,4 +441,33 @@ export function figureChangeDirection(change: string): FigureChangeDirection | n
   if (/^[-−–▼↓]/u.test(value)) return 'down';
   if (/^[=±]|^0+(?:[.,]0+)?\s*(?:%|pp)?$/u.test(value)) return 'flat';
   return null;
+}
+
+// ── A call's minute, cited ────────────────────────────────────────────────────────────────────
+
+/**
+ * A call's minute cited in an answer, inline in the sentence: `[min 22:02](call:<callId>#1322)`.
+ * The chat draws it as a link that opens the call's transcript at that line (or, once the call's
+ * words are gone, at what stayed); Jaina writes it from a `read_call` / `search_calls` result. No
+ * «Fuentes» footer: the citation lives in the line (answer format of 2026-12-16).
+ */
+const CALL_CITE = /^call:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:#(\d{1,6}))?$/i;
+
+export function chatCallCiteHref(callId: string, atSeconds: number | null): string {
+  return atSeconds === null ? `call:${callId}` : `call:${callId}#${Math.max(0, Math.floor(atSeconds))}`;
+}
+
+export function parseChatCallCite(href: string): { callId: string; atSeconds: number | null } | null {
+  const match = CALL_CITE.exec(href.trim());
+  if (!match?.[1]) return null;
+  return { callId: match[1].toLowerCase(), atSeconds: match[2] === undefined ? null : Number(match[2]) };
+}
+
+/** «min 22:02» (or «min 1:02:03»): how an answer names a call's minute. */
+export function chatCallMinuteLabel(atSeconds: number): string {
+  const whole = Math.max(0, Math.floor(atSeconds));
+  const h = Math.floor(whole / 3600);
+  const m = String(Math.floor((whole % 3600) / 60)).padStart(2, '0');
+  const s = String(whole % 60).padStart(2, '0');
+  return `min ${h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`}`;
 }

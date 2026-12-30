@@ -73,6 +73,7 @@ import {
 import { cn } from '@/lib/utils';
 import { ChatPausedNotice } from '../ahora/PauseBanner';
 import { useFramePause } from '../ahora/paused';
+import { CallCiteProvider } from '../calls/CallCite';
 import { useNavCopy } from '../canvases/navCopy';
 import { lazyPart } from '../now/lazyPart';
 import { setActiveTurnProgress } from '../progress/store';
@@ -296,6 +297,7 @@ function Turn({
       <div className="flex flex-col gap-2" data-testid="live-chat-thinking">
         {twoBeat ? null : (
           <TurnSteps
+            callTitles={answer?.callTitles}
             pending={answer?.pending}
             tools={answer?.tools ?? []}
             working
@@ -351,7 +353,7 @@ function Turn({
       {progress && progressShows(progress) ? (
         <TurnProgress progress={progress} working={false} />
       ) : (
-        <TurnSteps tools={answer.tools} working={false} writing />
+        <TurnSteps callTitles={answer.callTitles} tools={answer.tools} working={false} writing />
       )}
       {receipt ? (
         <JainaReceipt
@@ -941,105 +943,107 @@ export function LiveChat({
           ) : null}
         </header>
 
-        <ol className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3.5 py-3.5" aria-live="polite">
-          {lines.length === 0 ? (
-            <li className="flex flex-col gap-4">
-              <ChatGuide
-                copy={copy.guide}
-                disabled={busy || paused}
-                onAsk={(question) => ask(question)}
-              />
-              {emptyState}
-            </li>
-          ) : null}
-          {lines.map((line) => {
-            if (line.kind === 'note') {
+        <CallCiteProvider brandId={brandId}>
+          <ol className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3.5 py-3.5" aria-live="polite">
+            {lines.length === 0 ? (
+              <li className="flex flex-col gap-4">
+                <ChatGuide
+                  copy={copy.guide}
+                  disabled={busy || paused}
+                  onAsk={(question) => ask(question)}
+                />
+                {emptyState}
+              </li>
+            ) : null}
+            {lines.map((line) => {
+              if (line.kind === 'note') {
+                return (
+                  <li
+                    key={line.id}
+                    className="flex items-center gap-2 text-xs text-muted-foreground"
+                    data-testid="live-chat-note"
+                    data-module-id={line.moduleId}
+                  >
+                    <span className="h-px flex-1 bg-border" aria-hidden="true" />
+                    <span className="max-w-[80%] text-center">
+                      <span className="font-medium">{copy.recipeNote}</span> ·{' '}
+                      {say(line.note, locale)}
+                    </span>
+                    <span className="h-px flex-1 bg-border" aria-hidden="true" />
+                  </li>
+                );
+              }
+              const answer = answerOf(line);
+              const modules = receiptModules(line);
               return (
                 <li
                   key={line.id}
-                  className="flex items-center gap-2 text-xs text-muted-foreground"
-                  data-testid="live-chat-note"
-                  data-module-id={line.moduleId}
+                  className="flex flex-col gap-2"
+                  data-testid="live-chat-turn"
+                  data-status={line.status}
                 >
-                  <span className="h-px flex-1 bg-border" aria-hidden="true" />
-                  <span className="max-w-[80%] text-center">
-                    <span className="font-medium">{copy.recipeNote}</span> ·{' '}
-                    {say(line.note, locale)}
-                  </span>
-                  <span className="h-px flex-1 bg-border" aria-hidden="true" />
-                </li>
-              );
-            }
-            const answer = answerOf(line);
-            const modules = receiptModules(line);
-            return (
-              <li
-                key={line.id}
-                className="flex flex-col gap-2"
-                data-testid="live-chat-turn"
-                data-status={line.status}
-              >
-                {line.author ? (
-                  <p
-                    className="-mb-1 ml-auto px-1 font-medium text-muted-foreground text-xs"
-                    data-testid="live-chat-asked-by"
-                  >
-                    {copy.askedBy(line.author.name)}
-                  </p>
-                ) : null}
-                <div className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-3 py-2 text-sm text-primary-foreground">
-                  <MentionifiedText
-                    text={line.text}
-                    linkClassName="text-primary-foreground underline hover:text-primary-foreground/80"
-                  />
-                  {line.selection ? (
-                    <p className="mt-1 text-[11px] opacity-80" data-testid="live-chat-selection">
-                      {copy.about} “{line.selection.title}” ·{' '}
-                      {line.selection.elements.map((element) => element.label).join(', ')}
+                  {line.author ? (
+                    <p
+                      className="-mb-1 ml-auto px-1 font-medium text-muted-foreground text-xs"
+                      data-testid="live-chat-asked-by"
+                    >
+                      {copy.askedBy(line.author.name)}
                     </p>
                   ) : null}
-                  <TurnReferences locale={locale} references={line.references} />
-                </div>
-                {line.selection && line.status === 'sent' && onLive ? (
-                  <PointedFigure
-                    canvases={[viewed.canvasId, line.canvasId ?? null, null].map(
-                      (canvasId) => canvasAt?.(canvasId)?.modules ?? [],
-                    )}
-                    onShowModule={(moduleId) => showModule(line, moduleId)}
-                    selection={line.selection}
-                  />
-                ) : null}
-                {line.status === 'failed' ? (
-                  <p className="text-xs text-destructive" role="alert">
-                    {line.error ?? copy.failed}
-                  </p>
-                ) : (
-                  <Turn
-                    answer={answer}
-                    brandId={brandId}
-                    turn={line}
-                    modules={modules}
-                    fresh={freshIds(line)}
-                    onShowModule={(moduleId) => showModule(line, moduleId)}
-                    present={(moduleId) =>
-                      [viewed.canvasId, null].some((canvasId) =>
-                        (canvasAt?.(canvasId)?.modules ?? []).some(
-                          (module) => module.id === moduleId && module.state !== 'removed',
-                        ),
-                      )
-                    }
-                    onOpenCanvas={onOpenCanvas}
-                    onUndo={onLive ? undoOf(line, answer) : undefined}
-                    savedIn={savedInOf(line, modules)}
-                    onAsk={askFromChat}
-                    from={from}
-                    organicCards={organicCardsOf(line, answer)}
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ol>
+                  <div className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-3 py-2 text-sm text-primary-foreground">
+                    <MentionifiedText
+                      text={line.text}
+                      linkClassName="text-primary-foreground underline hover:text-primary-foreground/80"
+                    />
+                    {line.selection ? (
+                      <p className="mt-1 text-[11px] opacity-80" data-testid="live-chat-selection">
+                        {copy.about} “{line.selection.title}” ·{' '}
+                        {line.selection.elements.map((element) => element.label).join(', ')}
+                      </p>
+                    ) : null}
+                    <TurnReferences locale={locale} references={line.references} />
+                  </div>
+                  {line.selection && line.status === 'sent' && onLive ? (
+                    <PointedFigure
+                      canvases={[viewed.canvasId, line.canvasId ?? null, null].map(
+                        (canvasId) => canvasAt?.(canvasId)?.modules ?? [],
+                      )}
+                      onShowModule={(moduleId) => showModule(line, moduleId)}
+                      selection={line.selection}
+                    />
+                  ) : null}
+                  {line.status === 'failed' ? (
+                    <p className="text-xs text-destructive" role="alert">
+                      {line.error ?? copy.failed}
+                    </p>
+                  ) : (
+                    <Turn
+                      answer={answer}
+                      brandId={brandId}
+                      turn={line}
+                      modules={modules}
+                      fresh={freshIds(line)}
+                      onShowModule={(moduleId) => showModule(line, moduleId)}
+                      present={(moduleId) =>
+                        [viewed.canvasId, null].some((canvasId) =>
+                          (canvasAt?.(canvasId)?.modules ?? []).some(
+                            (module) => module.id === moduleId && module.state !== 'removed',
+                          ),
+                        )
+                      }
+                      onOpenCanvas={onOpenCanvas}
+                      onUndo={onLive ? undoOf(line, answer) : undefined}
+                      savedIn={savedInOf(line, modules)}
+                      onAsk={askFromChat}
+                      from={from}
+                      organicCards={organicCardsOf(line, answer)}
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </CallCiteProvider>
 
         {cardsElsewhere ? (
           <footer className="flex shrink-0 flex-wrap gap-3 border-t border-border px-3.5 py-2">

@@ -2,13 +2,15 @@
 
 // The brand's recent calls, newest first — including the ones the Continuum team imported from
 // Granola. A call imported by someone who is not on the brand's team has its reading but no canvas
-// yet: a brand operator builds it here, once (the Backend refuses anyone below operator).
+// yet: a brand operator builds it here, once (the Backend refuses anyone below operator). Every
+// call of the brand, with its search and retention, is the Library's «Llamadas» (the link).
 
-import type { LiveCall } from '@continuum/contracts';
+import { callLibraryHref, type LiveCall } from '@continuum/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
 import { buildCallSession } from '../granola/api';
 import { callsQueryKeys, useCalls } from './api';
@@ -36,9 +38,18 @@ export function RecentCalls({
   if (list.length === 0) return null;
   return (
     <section className={cn('flex flex-col gap-2', className)} aria-labelledby="recent-calls-title">
-      <h3 id="recent-calls-title" className="text-sm font-semibold">
-        {copy.recentTitle}
-      </h3>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 id="recent-calls-title" className="text-sm font-semibold">
+          {copy.recentTitle}
+        </h3>
+        <Link
+          href={callLibraryHref()}
+          className="text-xs font-medium text-primary hover:underline"
+          data-testid="recent-calls-library"
+        >
+          {copy.seeAllInLibrary}
+        </Link>
+      </div>
       <ul className="flex flex-col gap-2">
         {list.map((call) => (
           <li key={call.id}>
