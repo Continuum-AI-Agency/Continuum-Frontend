@@ -738,6 +738,21 @@ function fading(scene: AhoraScene, locale: GalleryLocale): LiveModule {
           observed: mxn(s('Spend · 7 days', 'Inversión · 7 días'), 6_240, { asOf }),
           entity: { level: 'ad', id: 'ad-video-15s', name, platform: 'meta' },
           firedAt: asOf,
+          // The Backend's case (creative/strategy.ts fadingFigures): the stored spotlight's ad.
+          thumbnailUrl: swatch(212),
+          figures: [
+            count(s('Frequency', 'Frecuencia'), 4.6, {
+              note: s('times per person', 'veces por persona'),
+              asOf,
+            }),
+            mxn(s('Cost per trial class', 'Costo por clase de prueba'), 214, { asOf }),
+            {
+              label: s('Running', 'Activo'),
+              value: 24,
+              unit: 'days',
+              note: s('seen since Dec 6', 'visto desde el 6 dic'),
+            },
+          ],
           actions: [
             {
               label: s('Swap the creative', 'Cambiar el creativo'),

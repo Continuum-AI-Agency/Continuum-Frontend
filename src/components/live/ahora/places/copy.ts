@@ -85,10 +85,9 @@ const ES = {
     open: 'Abrir',
   },
   competition: { today: 'hoy', yesterday: 'ayer' },
-  organicWeek: {
-    of: (total: number) => `de ${total.toLocaleString('en-US')}`,
-    readOn: (day: string) => `lectura del ${day}`,
-  },
+  /** A read taken before yesterday says its day rather than pass for today's. */
+  readOn: (day: string) => `lectura del ${day}`,
+  organicWeek: { of: (total: number) => `de ${total.toLocaleString('en-US')}` },
   planner: {
     open: 'Abrir el planner',
     today: 'hoy',
@@ -206,10 +205,8 @@ const EN: typeof ES = {
     open: 'Open',
   },
   competition: { today: 'today', yesterday: 'yesterday' },
-  organicWeek: {
-    of: (total: number) => `of ${total.toLocaleString('en-US')}`,
-    readOn: (day: string) => `read ${day}`,
-  },
+  readOn: (day: string) => `read ${day}`,
+  organicWeek: { of: (total: number) => `of ${total.toLocaleString('en-US')}` },
   planner: {
     open: 'Open the planner',
     today: 'today',

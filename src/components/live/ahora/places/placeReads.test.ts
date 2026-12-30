@@ -120,21 +120,43 @@ describe('studioOf', () => {
 });
 
 describe('fadingOf', () => {
-  it('reads the ad, what it spent, the reason and the buttons', () => {
-    expect(fadingOf(alert('morning'))).toMatchObject({
+  it('reads the ad, its picture, the figures of its case and the buttons', () => {
+    const read = fadingOf(alert('morning'), '2026-12-30', 'es');
+    expect(read).toMatchObject({
       name: 'Prospección – Video 15s',
-      figures: [{ label: 'Inversión · 7 días', value: 6_240, currency: 'MXN' }],
-      body: 'Frecuencia 4.6 y costo por clase 18% más alto en 7 días, y sigue gastando.',
+      body: null,
+      readOn: null,
+      window: '7 días',
       actions: [
         { label: 'Cambiar el creativo', kind: 'execute', value: 'swap-ad-creative' },
         { label: 'Preguntar a Jaina', kind: 'ask' },
       ],
       tiring: true,
     });
+    expect(read.thumbnailUrl?.startsWith('data:image/svg+xml')).toBe(true);
+    expect(read.figures.map((figure) => [figure.label, figure.value, figure.note ?? null])).toEqual(
+      [
+        ['Frecuencia', 4.6, 'veces por persona'],
+        ['Costo por clase de prueba', 214, null],
+        ['Activo', 24, 'visto desde el 6 dic'],
+      ],
+    );
+  });
+
+  it('an older alert with only what it spent keeps its reason, and an old read says its day', () => {
+    const data = alert('morning');
+    const { figures: _figures, thumbnailUrl: _picture, ...older } = data;
+    const read = fadingOf(older, '2027-01-02', 'es');
+    expect(read.figures.map((figure) => figure.label)).toEqual(['Inversión · 7 días']);
+    expect(read.body).toBe(
+      'Frecuencia 4.6 y costo por clase 18% más alto en 7 días, y sigue gastando.',
+    );
+    expect(read.thumbnailUrl).toBeNull();
+    expect(read.readOn).toBe('lectura del 30 dic');
   });
 
   it('says nothing is tiring when the alert is only information', () => {
-    expect(fadingOf(alert('afternoon'))?.tiring).toBe(false);
+    expect(fadingOf(alert('afternoon'), '2026-12-30', 'es')?.tiring).toBe(false);
   });
 });
 

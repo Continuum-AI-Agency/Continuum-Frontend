@@ -83,7 +83,7 @@ export function ahoraPlaceOf({
     }
     case 'fading': {
       const module = members.find((member) => member.type === 'fading-creative-alert');
-      const fading = module ? fadingOfModule(module) : null;
+      const fading = module ? fadingOfModule(module, day?.today ?? null, locale) : null;
       return module && fading ? (
         <AhoraFading fading={fading} locale={locale} module={module} title={title} tools={tools} />
       ) : null;

@@ -132,11 +132,20 @@ describe('«Ritmo del mes» on Ahora', () => {
 });
 
 describe('«Anuncios que se cansan» on Ahora', () => {
-  it("names the ad, what it spent and why; its buttons run the module's own actions", () => {
+  it("shows the ad's picture and the figures of its case; its buttons run the module's own actions", () => {
     const { ran } = place('fading', ['fading-creative-alert']);
     const card = screen.getByTestId('live-ahora-fading');
     expect(within(card).getByText('«Prospección – Video 15s»')).toBeTruthy();
-    expect(within(card).getByText('$6,240 MXN')).toBeTruthy();
+    expect(within(card).getByRole('img', { name: 'Prospección – Video 15s' })).toBeTruthy();
+    expect(
+      within(card)
+        .getAllByTestId('live-ahora-fading-figure')
+        .map((figure) => figure.textContent),
+    ).toEqual([
+      'Frecuencia4.6veces por persona',
+      'Costo por clase de prueba$214 MXN',
+      'Activo24 díasvisto desde el 6 dic',
+    ]);
     fireEvent.click(within(card).getByText('Cambiar el creativo'));
     fireEvent.click(within(card).getByText('Preguntar a Jaina'));
     expect(ran.map(({ action }) => [action.kind, action.value])).toEqual([

@@ -132,19 +132,43 @@ export function studioOf(data: TableData): { pieces: StudioPiece[] } {
 
 export type FadingRead = {
   name: string;
+  /** The ad's picture; stored, so the tile must survive it having expired. */
+  thumbnailUrl: string | null;
+  /** Its case (frequency, cost, days running), or what it spent on an older alert. */
   figures: LiveFigure[];
+  /** The reason in a sentence, said only when the figures do not tell the case. */
   body: string | null;
+  /** «lectura del 27 dic» when the read is from before yesterday; null when it is current. */
+  readOn: string | null;
+  /** The window the case is read over («7 días»), off what it spent. */
+  window: string | null;
   actions: LiveAction[];
   /** An ad is tiring and still spending (not only «nothing is»). */
   tiring: boolean;
 };
 
-/** The tiring ad: its name, what was seen, the reason, the buttons. */
-export function fadingOf(data: AlertData): FadingRead {
+const FADING_WINDOW = /·\s*(\d+\s*(?:d[ií]as|days))\s*$/i;
+
+/** A day (YYYY-MM-DD) read before `yesterday`, or null when it is current or unknown. */
+function readBefore(at: string | undefined, yesterday: string | null): string | null {
+  const day = at?.slice(0, 10) ?? null;
+  return day && yesterday && day < yesterday ? day : null;
+}
+
+export function fadingOf(data: AlertData, today: string | null, locale: LiveLocale): FadingRead {
+  const told = (data.figures ?? []).flatMap((figure) => measured(figure) ?? []);
+  const figures =
+    told.length > 0
+      ? told
+      : [data.observed, data.threshold].flatMap((figure) => measured(figure) ?? []);
+  const old = readBefore(data.firedAt ?? data.observed?.asOf, today ? dayBefore(today) : null);
   return {
     name: data.entity?.name ?? data.headline,
-    figures: [data.observed, data.threshold].flatMap((figure) => measured(figure) ?? []),
-    body: data.body ?? null,
+    thumbnailUrl: data.thumbnailUrl ?? null,
+    figures,
+    body: told.length > 0 ? null : (data.body ?? null),
+    readOn: old ? ahoraPlaceCopy(locale).readOn(formatLiveDate(old, locale)) : null,
+    window: FADING_WINDOW.exec(data.observed?.label ?? '')?.[1] ?? null,
     actions: data.actions ?? [],
     tiring: data.severity !== 'info' && data.entity !== undefined,
   };
@@ -365,7 +389,7 @@ export function organicWeekOf(
   locale: LiveLocale,
   shown = 3,
 ): OrganicFigure[] {
-  const copy = ahoraPlaceCopy(locale).organicWeek;
+  const copy = ahoraPlaceCopy(locale);
   const figures = data.figures.slice(0, shown);
   const versus = new Set(figures.flatMap((figure) => figure.delta?.versus ?? []));
   const yesterday = today ? dayBefore(today) : null;
@@ -380,11 +404,10 @@ export function organicWeekOf(
       said = true;
     }
     const value = ahoraFigureValue(figure, locale);
-    const readOn = figure.asOf?.slice(0, 10) ?? null;
-    const old = readOn && yesterday && readOn < yesterday ? readOn : null;
+    const old = readBefore(figure.asOf, yesterday);
     return {
       figure,
-      value: figure.outOf === undefined ? value : `${value} ${copy.of(figure.outOf)}`,
+      value: figure.outOf === undefined ? value : `${value} ${copy.organicWeek.of(figure.outOf)}`,
       note: figure.note ?? (old ? copy.readOn(formatLiveDate(old, locale)) : null),
     };
   });
@@ -440,9 +463,13 @@ export function pacingOfModule(module: LiveModule): PacingRead | null {
   return data ? pacingOf(data as TableData) : null;
 }
 
-export function fadingOfModule(module: LiveModule): FadingRead | null {
+export function fadingOfModule(
+  module: LiveModule,
+  today: string | null,
+  locale: LiveLocale,
+): FadingRead | null {
   const data = dataOf(module, 'alert');
-  const read = data ? fadingOf(data as AlertData) : null;
+  const read = data ? fadingOf(data as AlertData, today, locale) : null;
   return read?.tiring ? read : null;
 }
 
