@@ -20,12 +20,15 @@
 // its one fix. This holds for any plan the page is served, whichever contracts built it.
 
 import {
+  type CalendarData,
   LIVE_AHORA_SETUP_TYPE,
   type LiveAction,
   type LiveAhoraPlan,
   type LiveAhoraWidth,
+  type LiveFigure,
   type LiveLocale,
   type LiveModule,
+  liveAhoraHasRead,
   liveAhoraRisen,
   liveAhoraSlot,
   liveAhoraSlotOrder,
@@ -33,6 +36,7 @@ import {
   type TableData,
 } from '@continuum/contracts';
 import { fixToAction } from '../archetypes/actions';
+import { ARCHETYPE_COPY } from '../archetypes/copy';
 import {
   drawsInFlow,
   type LiveContentOf,
@@ -146,6 +150,41 @@ function setupLine(
     lacks: true,
     fix: way ? { module, action: { ...way, label: copy.lines.connect } } : null,
   };
+}
+
+/** A slot's words in one of the lines' tables (`unread`, `empty`); null for a slot it has none for. */
+function wordsFor(table: Readonly<Record<string, string>>, id: string): string | null {
+  return Object.hasOwn(table, id) ? (table[id] ?? null) : null;
+}
+
+const planned = (figure: LiveFigure | undefined) =>
+  typeof figure?.value === 'number' && Number.isFinite(figure.value) && figure.value > 0;
+
+/**
+ * What a read that landed with nothing new says itself where the slot's own words would claim more
+ * than it does; null when they hold. The month: «Vas en línea con el plan» only when the read's
+ * own status is on plan (its «En línea con el plan», good); without a plan, or off it by less than
+ * the 10% that raises the slot, the read's status says where it stands («Sin plan», «Por debajo
+ * del plan»). The week: «Tu semana ya está llena» never for a week the planner read empty.
+ */
+function readOwnWords(id: string, members: readonly LiveModule[], locale: LiveLocale) {
+  const copy = ahoraPlaceCopy(locale).lines;
+  const read = members.find(liveAhoraHasRead);
+  if (!read) return null;
+  if (id === 'pacing') {
+    const rows = (read.envelope.data as TableData).rows;
+    const head = Array.isArray(rows) ? rows[0] : undefined;
+    if (!head?.cells) return wordsFor(copy.empty, id);
+    const status = head.cells.status?.badge;
+    if (status?.tone === 'good') return null;
+    if (status?.label?.trim()) return status.label.trim();
+    return planned(head.cells.plan?.figure) ? null : copy.noPlan;
+  }
+  if (id === 'planner') {
+    const events = (read.envelope.data as CalendarData).events;
+    return Array.isArray(events) && events.length === 0 ? wordsFor(copy.empty, id) : null;
+  }
+  return null;
 }
 
 function widthOfModule(module: LiveModule | undefined): LiveAhoraWidth {
@@ -301,31 +340,55 @@ export function ahoraLayout({
     title: titleOf(id, locale, byId),
     note,
   });
-  // A folded line: what the slot says when it has nothing new, or what its module says is missing
-  // with its one fix (an account to connect or choose); Setup says what is left to connect.
+  const copy = ahoraPlaceCopy(locale);
+  const codeWords = ARCHETYPE_COPY[locale].reasons;
+  // A member's own words: its reason's first sentence, else its reason code's.
+  const ownWords = (module: LiveModule) => firstSentence(module.envelope.reason);
+  const codeWordsOf = (module: LiveModule) =>
+    module.envelope.reasonCode ? firstSentence(codeWords[module.envelope.reasonCode]) : null;
+  const withFix = (id: string, module: LiveModule, note: string | null): AhoraLine => {
+    const fix = module.envelope.fix;
+    return fix
+      ? { ...line(id, note), lacks: true, fix: { module, action: fixToAction(fix) } }
+      : line(id, note);
+  };
+  // A folded line says only what the page knows (owner 2026-12-30: «Tu semana ya está llena» with
+  // nothing scheduled, «Nada nuevo en los últimos 3 días» with no competitor followed). In order:
+  // Setup says what is left to connect; a member that lacks something (an account to connect or
+  // choose) says so with its one fix; the summary has its own words; a member not read yet (still
+  // reading, or a read that did not land) says its reason, else the slot's «Todavía no leí…».
+  // Every member read: a one-product slot whose read found no data says the read's first sentence
+  // and its fix, else the slot's neutral words — in a slot that gathers several products, each
+  // one's «no data» is «none of this kind», which the slot's own words say for all of them. A read
+  // that brought something new since the page opened has no words (the pill counts it). Only then
+  // the slot's own words, unless the read itself says less than they claim (readOwnWords).
   const quietLine = (id: string): AhoraLine => {
-    const members = membersHere(id);
+    const members = membersHere(id).filter((module) => !waitsForPayment(module));
     const setup = members.find(isSetup);
     if (setup) return { ...line(id, null), ...setupLine(setup, locale) };
+    const slot = liveAhoraSlot(id);
     const lacking = members.find(
       (module) => saysNothing(module) && module.envelope.reasonCode !== 'no_data',
     );
-    if (lacking) {
-      const fix = lacking.envelope.fix;
-      return {
-        ...line(
-          id,
-          firstSentence(lacking.envelope.reason) ?? liveAhoraSlot(id)?.quiet[locale] ?? null,
-        ),
-        lacks: true,
-        fix: fix ? { module: lacking, action: fixToAction(fix) } : null,
-      };
-    }
-    if (id === 'overnight' && scoutQuiet)
-      return line(id, ahoraPlaceCopy(locale).overnight.quietWithScout);
-    const slotQuiet = liveAhoraSlot(id)?.quiet[locale];
-    if (slotQuiet) return line(id, slotQuiet);
-    return line(id, firstSentence(members[0]?.envelope.reason));
+    if (lacking)
+      return { ...withFix(id, lacking, ownWords(lacking) ?? codeWordsOf(lacking)), lacks: true };
+    if (slot?.first) return line(id, slot.quiet[locale]);
+    const unread = members.find((module) => !liveAhoraHasRead(module) && !saysNothing(module));
+    if (unread)
+      return line(id, ownWords(unread) ?? wordsFor(copy.lines.unread, id) ?? codeWordsOf(unread));
+    if (members.length === 0) return line(id, wordsFor(copy.lines.unread, id));
+    if (id === 'overnight' && scoutQuiet) return line(id, copy.overnight.quietWithScout);
+    const empty = members.find(saysNothing);
+    if (empty && (slot?.members.length ?? 1) === 1)
+      return withFix(
+        id,
+        empty,
+        ownWords(empty) ?? wordsFor(copy.lines.empty, id) ?? codeWordsOf(empty),
+      );
+    if (live.slots[id]?.standing === 'signals') return line(id, null);
+    const own = slot ? readOwnWords(id, members, locale) : null;
+    if (own) return line(id, own);
+    return line(id, slot?.quiet[locale] ?? firstSentence(members[0]?.envelope.reason));
   };
   const drawn = new Set(order);
   const quiet = [...new Set([...shown.quiet, ...folded])]

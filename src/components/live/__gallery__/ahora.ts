@@ -1674,11 +1674,13 @@ function boardModules(
       ),
       locale,
     ),
+    // As the Backend's competition mapper answers a brand that follows no one: its one fix.
     moduleOf(
       'competitor-new-ads-alert',
       missing(
         'no_data',
-        s('No competitor is followed yet.', 'Todavía no se sigue a ningún competidor.'),
+        s('No competitor is tracked yet.', 'Todavía no se sigue a ningún competidor.'),
+        { label: s('Track a competitor', 'Seguir un competidor'), action: '/competitor-spy' },
       ),
       locale,
     ),
