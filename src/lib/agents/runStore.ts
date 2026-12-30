@@ -221,6 +221,9 @@ export const selectLiveRuns = (state: AgentRunStoreState): AgentRunDto[] =>
     .map((record) => record.run)
     .filter((run) => !isTerminalAgentRunStatus(run.status) && run.sessionId !== '');
 
+export const selectEndedRuns = (state: AgentRunStoreState): AgentRunRecord[] =>
+  Object.values(state.runs).filter((record) => isTerminalAgentRunStatus(record.run.status));
+
 export const isSessionStreaming = (sessionId: string) => (state: AgentRunStoreState) => {
   const record = selectRunForSession(sessionId)(state);
   return record ? !isTerminalAgentRunStatus(record.run.status) : false;

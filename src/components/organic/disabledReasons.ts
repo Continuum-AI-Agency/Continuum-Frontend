@@ -16,7 +16,6 @@ export type DisabledReasonKey =
   | 'disabledExports'
   | 'disabledExporting'
   | 'disabledWaitAnalytics'
-  | 'disabledAgentResponding'
   | 'disabledWorkspaceLoading';
 export type DisabledReasonTranslator = (
   key: DisabledReasonKey,
@@ -119,20 +118,11 @@ export function describeExportBlock(
   return null;
 }
 
+// A running turn never blocks the composer: what is typed then steers it, or waits its turn.
 export function describeComposerBlock(
-  input: {
-    isStreaming: boolean;
-    hasSession: boolean;
-  },
+  input: { hasSession: boolean },
   translate?: DisabledReasonTranslator,
 ): DisabledHint | null {
-  if (input.isStreaming) {
-    return {
-      reason:
-        translate?.('disabledAgentResponding') ??
-        "The agent is responding. It'll be ready for your next message in a moment.",
-    };
-  }
   if (!input.hasSession) {
     return {
       reason:

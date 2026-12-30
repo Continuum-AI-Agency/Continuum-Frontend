@@ -33,6 +33,8 @@ export const organicChatSessionDtoSchema = z.object({
   lastMessageAt: z.string().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string().nullable().optional(),
+  /** When a person archived the thread; null or absent on an active one. */
+  archivedAt: z.string().nullable().optional(),
   ...agentSessionProvenanceSchema.shape,
 });
 export type OrganicChatSessionDto = z.infer<typeof organicChatSessionDtoSchema>;
@@ -41,6 +43,38 @@ export const organicChatSessionsResponseSchema = z.object({
   sessions: z.array(organicChatSessionDtoSchema),
 });
 export type OrganicChatSessionsResponse = z.infer<typeof organicChatSessionsResponseSchema>;
+
+/** POST /api/organic/agent/sessions/:sessionId/archive?brand_id= — false restores the thread. */
+export const organicSessionArchiveRequestSchema = z.object({ archived: z.boolean() }).strict();
+export type OrganicSessionArchiveRequest = z.infer<typeof organicSessionArchiveRequestSchema>;
+export const organicSessionArchiveResponseSchema = z.object({
+  sessionId: z.string(),
+  archivedAt: z.string().nullable(),
+});
+export type OrganicSessionArchiveResponse = z.infer<typeof organicSessionArchiveResponseSchema>;
+
+/**
+ * POST /api/organic/agent/runs/:runId/steer — a message typed while the agent is working. The
+ * running turn reads it before its next step. A run that already ended answers 409
+ * `run_not_steerable`, and the client sends the same text as an ordinary turn.
+ */
+export const organicSteerRequestSchema = z
+  .object({ text: z.string().trim().min(1).max(8000) })
+  .strict();
+export type OrganicSteerRequest = z.infer<typeof organicSteerRequestSchema>;
+export const organicSteerResponseSchema = z.object({ runId: z.string(), messageId: z.string() });
+export type OrganicSteerResponse = z.infer<typeof organicSteerResponseSchema>;
+export const RUN_NOT_STEERABLE = 'run_not_steerable' as const;
+
+/**
+ * On an assistant message the agent wrote without being asked: it answers this event. No user
+ * message is stored for one, so nothing the application says can read as the person's words.
+ */
+export const organicTurnEventSchema = z.object({
+  kind: z.literal('canvas_run_finished'),
+  runId: z.string(),
+});
+export type OrganicTurnEvent = z.infer<typeof organicTurnEventSchema>;
 
 /**
  * One message row from GET /api/organic/agent/sessions/:sessionId/messages.
@@ -73,3 +107,17 @@ export const organicChatMessagesResponseSchema = z.object({
   nextCursor: z.string().nullable().optional(),
 });
 export type OrganicChatMessagesResponse = z.infer<typeof organicChatMessagesResponseSchema>;
+
+/** First words of what the composer adds under a person's message when it sends it. */
+export const PASTED_TEXT_LEAD =
+  'The user attached the following pasted text as context for this turn.';
+export const CREATIVE_PREFERENCES_LEAD =
+  'User-approved creative preferences (style guidance only): ';
+
+/** The words a person typed, without the files and settings the composer sent along with them. */
+export function typedOrganicText(content: string): string {
+  const added = [PASTED_TEXT_LEAD, '<pasted_text', CREATIVE_PREFERENCES_LEAD]
+    .map((lead) => content.indexOf(lead))
+    .filter((at) => at >= 0);
+  return content.slice(0, Math.min(content.length, ...added)).trim();
+}

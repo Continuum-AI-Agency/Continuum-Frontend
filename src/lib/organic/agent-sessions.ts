@@ -4,6 +4,8 @@ import {
   type OrganicChatSessionDto,
   organicChatMessageDtoSchema,
   organicChatSessionDtoSchema,
+  organicSessionArchiveResponseSchema,
+  organicTurnEventSchema,
   type PersistedOrganicFrame,
   persistedOrganicFrameSchema,
   updateAgentSessionTagsResponseSchema,
@@ -29,6 +31,8 @@ export type OrganicSession = {
   tags: string[];
   /** First user message, truncated — what server-side search matches on. */
   preview: string | null;
+  /** When a person archived it; null on an active conversation. */
+  archivedAt: string | null;
 };
 
 export type OrganicSessionMessage = {
@@ -39,6 +43,8 @@ export type OrganicSessionMessage = {
   metadata?: AgentMentionMetadata;
   /** Persisted card frames stored with the message; replayed on load. */
   uiCardFrames: PersistedOrganicFrame[];
+  /** The agent wrote it on its own, when something finished: it answers no message. */
+  unprompted: boolean;
   createdAt: string;
 };
 
@@ -97,6 +103,7 @@ function mapSession(row: OrganicChatSessionDto): OrganicSession {
     callerSessionId: row.callerSessionId ?? null,
     tags: row.tags ?? [],
     preview: row.preview ?? null,
+    archivedAt: row.archivedAt ?? null,
   };
 }
 
@@ -108,6 +115,15 @@ function narrowMetadata(metadata: unknown): AgentMentionMetadata | undefined {
   if (metadata === undefined || metadata === null) return undefined;
   const parsed = agentMentionMetadataSchema.safeParse(metadata);
   return parsed.success ? parsed.data : undefined;
+}
+
+function isUnprompted(metadata: unknown): boolean {
+  return (
+    metadata !== null &&
+    typeof metadata === 'object' &&
+    'event' in metadata &&
+    organicTurnEventSchema.safeParse(metadata.event).success
+  );
 }
 
 function toPersistedFrames(uiCards: unknown[] | undefined): PersistedOrganicFrame[] {
@@ -130,8 +146,22 @@ function mapMessage(
     content: row.content,
     metadata: narrowMetadata(row.metadata),
     uiCardFrames: toPersistedFrames(row.uiCards),
+    unprompted: isUnprompted(row.metadata),
     createdAt: row.createdAt ?? '',
   };
+}
+
+async function listSessions(query: URLSearchParams): Promise<OrganicSession[]> {
+  const raw = await request({ path: `/api/organic/agent/sessions?${query.toString()}` });
+  return extractSessions(raw)
+    .map((row) => organicChatSessionDtoSchema.safeParse(row))
+    .filter((result) => result.success)
+    .map((result) => mapSession(result.data));
+}
+
+/** Throws on failure: an empty Archived section must mean nothing is archived. */
+export function fetchArchivedOrganicSessions(brandId: string): Promise<OrganicSession[]> {
+  return listSessions(new URLSearchParams({ brand_id: brandId, archived: 'true' }));
 }
 
 export async function fetchOrganicSessions(
@@ -145,13 +175,7 @@ export async function fetchOrganicSessions(
     if (filters?.initiatorAgent) query.set('initiator_agent', filters.initiatorAgent);
     if (filters?.tags && filters.tags.length > 0) query.set('tags', filters.tags.join(','));
 
-    const raw = await request({
-      path: `/api/organic/agent/sessions?${query.toString()}`,
-    });
-    return extractSessions(raw)
-      .map((row) => organicChatSessionDtoSchema.safeParse(row))
-      .filter((result) => result.success)
-      .map((result) => mapSession(result.data));
+    return await listSessions(query);
   } catch (error) {
     console.error('[fetchOrganicSessions] failed:', error);
     return [];
@@ -247,14 +271,28 @@ export async function updateOrganicSessionTags(
   return parsed.success ? parsed.data.tags : tags;
 }
 
+/** Moves a conversation to the Archived section, or back. Throws on failure. */
+export async function archiveOrganicSession(
+  sessionId: string,
+  brandId: string,
+  archived: boolean,
+): Promise<string | null> {
+  const raw = await request({
+    path: `/api/organic/agent/sessions/${encodeURIComponent(sessionId)}/archive?brand_id=${encodeURIComponent(brandId)}`,
+    method: 'POST',
+    body: { archived },
+  });
+  return organicSessionArchiveResponseSchema.parse(raw).archivedAt;
+}
+
 /**
- * Hard-deletes a conversation (messages + session + runs + run-events) on the
- * Backend. Throws on failure so callers can keep the row in the UI; clears the
+ * Erases a conversation (messages + session + runs + run-events) on the Backend: the one call
+ * that says `permanent`. Throws on failure so callers can keep the row in the UI; clears the
  * local message cache on success.
  */
 export async function deleteOrganicSession(sessionId: string, brandId: string): Promise<void> {
   await request({
-    path: `/api/organic/agent/sessions/${encodeURIComponent(sessionId)}?brand_id=${encodeURIComponent(brandId)}`,
+    path: `/api/organic/agent/sessions/${encodeURIComponent(sessionId)}?brand_id=${encodeURIComponent(brandId)}&permanent=true`,
     method: 'DELETE',
   });
   invalidateMessageCache(sessionId);

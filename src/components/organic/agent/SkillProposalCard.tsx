@@ -11,6 +11,7 @@ import {
 } from '@/components/shared/agent-cards/agentCardKit';
 import { createBrandSkill } from '@/lib/organic/skills';
 import type { SkillProposalCardData } from './types';
+import { useCardAction } from './useCardAction';
 
 type Props = {
   proposal: SkillProposalCardData;
@@ -24,15 +25,12 @@ export function SkillProposalCard({ proposal, onSavedAction }: Props) {
   const [name, setName] = useState(proposal.name);
   const [directives, setDirectives] = useState(proposal.directives);
   const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const { pending: saving, accepted: saved, run } = useCardAction();
   const [error, setError] = useState<string | null>(null);
 
   const surfaceLabel = uiText('skillSurface', { surface: proposal.surface });
 
   async function save() {
-    if (saving || saved) return;
-    setSaving(true);
     setError(null);
     try {
       await createBrandSkill({
@@ -44,12 +42,11 @@ export function SkillProposalCard({ proposal, onSavedAction }: Props) {
         directives: directives.trim(),
         tags: proposal.tags,
       });
-      setSaved(true);
       onSavedAction?.();
+      return true;
     } catch {
       setError(uiText('could_not_save_the_skill_try_again_25398f1'));
-    } finally {
-      setSaving(false);
+      return false;
     }
   }
 
@@ -100,7 +97,7 @@ export function SkillProposalCard({ proposal, onSavedAction }: Props) {
               variant="primary"
               loading={saving}
               disabled={!name.trim() || !directives.trim()}
-              onClick={save}
+              onClick={() => run(save)}
             >
               {uiText('save_skill_1d92b78')}
             </AgentButton>

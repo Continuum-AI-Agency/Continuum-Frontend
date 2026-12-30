@@ -13,26 +13,20 @@ import { useTranslations } from 'next-intl';
 // you are on, or whether any panel is mounted at all. Come back and the transcript is
 // whole, because the frames never stopped arriving.
 
-import {
-  type AgentRunDto,
-  activeAgentRunsQuerySchema,
-  activeAgentRunsResponseSchema,
-  isTerminalAgentRunStatus,
-} from '@continuum/contracts';
+import type { AgentRunDto } from '@continuum/contracts';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import { useToast } from '@/components/ui/ToastProvider';
 import { type RunEventAgentKind, useAgentRunStream } from '@/hooks/useAgentRunStream';
 import { useRouter } from '@/i18n/navigation';
+import { followAgentRuns } from '@/lib/agents/activeRuns';
 import {
   browserStorage,
   createAcknowledgedRuns,
   shouldAnnounceRunEnd,
 } from '@/lib/agents/runCompletionToast';
-import { selectLiveRuns, useAgentRunStore } from '@/lib/agents/runStore';
-import { getApiBaseUrl } from '@/lib/api/config';
-import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
+import { selectEndedRuns, selectLiveRuns, useAgentRunStore } from '@/lib/agents/runStore';
 import { jainaSessionHref } from '@/lib/jaina/deepLink';
 import { DurableAiStudioRunTail } from './CanvasComposerRunTail';
 
@@ -91,7 +85,8 @@ function runHref(run: AgentRunDto): string {
 function useCompletionToasts(): void {
   const tUi = useTranslations('common');
 
-  const runs = useAgentRunStore((state) => state.runs);
+  // Only endings wake this: subscribed to every record, it ran once per streamed frame.
+  const ended = useAgentRunStore(useShallow(selectEndedRuns));
   const viewingSessionId = useAgentRunStore((state) => state.viewingSessionId);
   const { show } = useToast();
   const router = useRouter();
@@ -102,8 +97,7 @@ function useCompletionToasts(): void {
     acknowledged.current ??= createAcknowledgedRuns(browserStorage());
     const memory = acknowledged.current;
 
-    for (const { run, events } of Object.values(runs)) {
-      if (!isTerminalAgentRunStatus(run.status)) continue;
+    for (const { run, events } of ended) {
       const announce = shouldAnnounceRunEnd({
         run,
         events,
@@ -135,28 +129,12 @@ function useCompletionToasts(): void {
         dedupeKey: `agent-run:${run.runId}`,
       });
     }
-  }, [runs, show, router, viewingSessionId]);
-}
-
-async function fetchActiveRuns(brandId: string): Promise<AgentRunDto[]> {
-  const token = await getBrowserAccessToken();
-  if (!token) return [];
-
-  const query = activeAgentRunsQuerySchema.parse({ brandId });
-  const params = new URLSearchParams(query);
-  const response = await fetch(`${getApiBaseUrl()}/api/agents/runs/active?${params}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!response.ok) return [];
-
-  const parsed = activeAgentRunsResponseSchema.safeParse(await response.json());
-  return parsed.success ? parsed.data.runs : [];
+  }, [ended, show, router, viewingSessionId]);
 }
 
 export function AgentRunsProvider({ children }: { children: React.ReactNode }) {
   const { activeBrandId, user } = useActiveBrandContext();
   const userId = user?.id;
-  const upsertRun = useAgentRunStore((state) => state.upsertRun);
   const resetRuns = useAgentRunStore((state) => state.reset);
   // useShallow: selectLiveRuns builds a fresh array every call, and an unstable snapshot
   // identity sends Zustand into an infinite re-render loop.
@@ -171,22 +149,11 @@ export function AgentRunsProvider({ children }: { children: React.ReactNode }) {
     resetRuns();
   }, [activeBrandId, userId, resetRuns]);
 
-  // Find only the runs that belong to the active tenant and current identity.
+  // Only the runs that belong to the active tenant and current identity.
   useEffect(() => {
     if (!userId) return;
-    let cancelled = false;
-    void fetchActiveRuns(activeBrandId)
-      .then((runs) => {
-        if (cancelled) return;
-        for (const run of runs) {
-          if (run.brandId === activeBrandId) upsertRun(run);
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [activeBrandId, userId, upsertRun]);
+    return followAgentRuns({ brandId: activeBrandId, userId });
+  }, [activeBrandId, userId]);
 
   return (
     <>

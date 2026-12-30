@@ -34,7 +34,6 @@ export type GateLock =
   | 'busy'
   | 'unsaved'
   | 'unquoted'
-  | 'quoteExpired'
   | 'needsRun'
   | 'needsPlacements'
   | 'waitingForOutputs'
@@ -54,7 +53,6 @@ export type DestinationLock = OrganicDestinationBlockReason | 'checking';
 export type GateContext = {
   busy: boolean;
   dirty: boolean;
-  now: number;
   /** Required: a card that never checked its destinations must not offer to place them. */
   destination: DestinationLock | null;
 };
@@ -70,11 +68,8 @@ const DESTINATION_LOCK: Record<DestinationLock, GateLock> = {
 const RUN_DONE = new Set<CreativeProposal['status']>(['running', 'placed', 'delivered']);
 const PLACE_DONE = new Set<CreativeProposal['status']>(['placed', 'delivered']);
 
-export function isQuoteExpired(quote: PipelineQuote, now: number): boolean {
-  const expiresAt = Date.parse(quote.expires_at);
-  return Number.isFinite(expiresAt) && expiresAt <= now;
-}
-
+// An old price does not close the gate: the server prices the run again and refuses one that
+// would cost more than the price on the button.
 function runGate(proposal: CreativeProposal, context: GateContext): Gate {
   if (RUN_DONE.has(proposal.status)) return { key: 'run', state: 'done', lock: null };
   if (proposal.status !== 'proposed') return closedOrApplying('run', proposal);
@@ -84,9 +79,7 @@ function runGate(proposal: CreativeProposal, context: GateContext): Gate {
       ? 'unsaved'
       : proposal.quote === null || proposal.quote.unknown.length > 0
         ? 'unquoted'
-        : isQuoteExpired(proposal.quote, context.now)
-          ? 'quoteExpired'
-          : null;
+        : null;
   return { key: 'run', state: lock ? 'locked' : 'open', lock };
 }
 
@@ -550,29 +543,24 @@ export type StepFailure = {
   retrySafe: boolean;
 };
 
+const FAILURE_SHOWN_IN: Partial<
+  Record<CreativeProposal['status'], (kind: StepFailure['kind']) => boolean>
+> = {
+  failed: () => true,
+  running: (kind) => kind === 'placement_partial',
+  // Run is open again for what is missing, once there are credits for it.
+  proposed: (kind) => kind === 'credits_ran_out',
+};
+
 /**
  * The failure the Backend recorded on the proposal, read by kind so the card localizes it and
  * never prints the stored sentence. A partial placement is still running: its finished drafts
  * stay, and placing again resumes only the missing slots.
  */
 export function stepFailure(proposal: CreativeProposal): StepFailure | null {
-  if (proposal.status !== 'failed' && proposal.status !== 'running') return null;
   const kind = creativeStepFailureOf(proposal.error);
-  if (!kind || (proposal.status === 'running' && kind !== 'placement_partial')) return null;
+  if (!kind || !FAILURE_SHOWN_IN[proposal.status]?.(kind)) return null;
   return { kind, ...CREATIVE_STEP_FAILURE_GUIDANCE[kind] };
-}
-
-/**
- * The saved revision whose expired price may be refreshed without a click: a priced proposal
- * still under review, with no local edits to lose and no confirmation open. Refreshing only asks
- * for a new price; running stays a separate, confirmed decision. Null when it must not happen.
- */
-export function autoRepriceKey(
-  proposal: Pick<CreativeProposal, 'id' | 'revision' | 'status' | 'quote'>,
-  { now, clean }: { now: number; clean: boolean },
-): string | null {
-  if (proposal.status !== 'proposed' || !proposal.quote || !clean) return null;
-  return isQuoteExpired(proposal.quote, now) ? `${proposal.id}/${proposal.revision}` : null;
 }
 
 export function resultMediaRefs({ input, refToId }: CreativeProposal): string[] {

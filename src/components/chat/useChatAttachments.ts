@@ -229,7 +229,8 @@ export function useChatAttachments({
           dedupeKey: 'chat-ephemeral-doc-notice',
           action: {
             label: tUi('m_4345c3f1ed'),
-            onClick: () => window.open('/settings/brand-intelligence#knowledge', '_blank', 'noopener'),
+            onClick: () =>
+              window.open('/settings/brand-intelligence#knowledge', '_blank', 'noopener'),
           },
         });
       }
@@ -427,5 +428,8 @@ export function useChatAttachments({
   );
   const hasErrors = useMemo(() => files.some((file) => file.status === 'error'), [files]);
 
-  return { files, add, addInlineText, remove, clear, retry, isUploading, hasErrors, scopeKey };
+  return useMemo(
+    () => ({ files, add, addInlineText, remove, clear, retry, isUploading, hasErrors, scopeKey }),
+    [files, add, addInlineText, remove, clear, retry, isUploading, hasErrors, scopeKey],
+  );
 }

@@ -136,7 +136,7 @@ export function answersByQuestion(
       continue;
     }
     const prior = messages[i - 1];
-    if (prior?.role === 'assistant' && !prior.approvalReply && prior.content.includes('?') && text)
+    if (prior?.role === 'assistant' && !prior.unprompted && prior.content.includes('?') && text)
       answers.set(prior.id, text);
   }
   return answers;

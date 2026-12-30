@@ -103,9 +103,10 @@ type PromptInputProps = {
   mentionPlatforms?: MentionPlatformOption[];
   mentionPlatform?: string | null;
   onMentionPlatformChange?: (platformId: string) => void;
-  // While a turn is streaming, the submit button becomes a stop button that
-  // calls onStop (the consumer aborts its stream). Stays enabled so the user
-  // can always interrupt a running turn.
+  // While a turn is streaming, a stop button that calls onStop (the consumer aborts its
+  // stream) takes the submit button's place. It stays enabled so the user can always interrupt.
+  // A host that takes messages mid-turn leaves the composer enabled: Send joins it once there
+  // is something to send.
   isStreaming?: boolean;
   onStop?: () => void;
   /** The brand's skills, for the `/` shortcut menu. Absent switches the menu off. */
@@ -1148,7 +1149,8 @@ export function PromptInput({
                     >
                       <Square className="size-3.5 fill-current" />
                     </Button>
-                  ) : (
+                  ) : null}
+                  {!isStreaming || (canSubmit && !disabled) ? (
                     <Button
                       aria-label={uiText('send_message_93a26b1')}
                       className="h-8 rounded-lg px-2.5"
@@ -1158,7 +1160,7 @@ export function PromptInput({
                     >
                       <ArrowUp className="size-4" />
                     </Button>
-                  )}
+                  ) : null}
                 </div>
               </motion.div>
             </div>

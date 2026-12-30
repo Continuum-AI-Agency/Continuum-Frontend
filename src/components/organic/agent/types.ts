@@ -245,8 +245,11 @@ export type ConversationMessage = {
    * from `afterSeq` — the run never stopped, so re-sending the question would answer it twice.
    */
   resumeRun?: ResumableRun;
-  /** The agent's reply to an approval: it has no user turn of its own to retry or regenerate. */
-  approvalReply?: boolean;
+  /**
+   * The agent wrote it without being asked: a reply to an approval, or picking the thread up when
+   * something it was waiting for finished. There is no user turn to retry or regenerate.
+   */
+  unprompted?: boolean;
 };
 
 /** A durable run the client can re-attach to: its id and the last seq this view folded. */

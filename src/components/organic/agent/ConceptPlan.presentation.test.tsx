@@ -664,6 +664,23 @@ it('does not fetch again or mutate the plan when the UI locale changes', async (
   }
 });
 
+describe('approving one concept', () => {
+  it('is offered again after the server refused it, and sent once per click', async () => {
+    const generate = mock(async () => false);
+    renderRow({ onGenerate: generate });
+    const write = () => screen.getByRole('button', { name: 'Write copy for this concept' });
+    await act(async () => {
+      fireEvent.click(write());
+      fireEvent.click(write());
+    });
+    expect(generate).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      fireEvent.click(write());
+    });
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('the group approve stops waiting once it is answered', () => {
   const twoItemPlan = () =>
     planFixture({ items: [rawItem({ itemId: 'item-a' }), rawItem({ itemId: 'item-b' })] });

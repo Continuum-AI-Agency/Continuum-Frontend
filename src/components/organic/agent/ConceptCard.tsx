@@ -1,7 +1,7 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { ChatMediaCarousel, ChatMediaThumb } from '@/components/chat/media/ChatMedia';
 import type { ChatMedia } from '@/components/chat/media/media';
 import {
@@ -35,6 +35,7 @@ import {
 } from './DraftCardActions';
 import { StatusDetail } from './StatusDetail';
 import type { PipelineCardState, PlanItem, PlanItemStatus } from './types';
+import { type CardAnswer, useCardAction } from './useCardAction';
 
 // --- Vocabulary -------------------------------------------------------------
 // Every one of these fields ships on the wire as a machine token. A person reads
@@ -228,7 +229,7 @@ type Props = {
   locked?: boolean;
   /** Resolved by ConceptPlan against the plan's own items — "Mon 25 · Reel". */
   dependsOnLabel?: string | null;
-  onGenerate: () => void;
+  onGenerate: () => CardAnswer;
   onDismiss?: () => void;
   /** Open the planner on this draft; `null` opens the planner (a draft that is gone). */
   onOpenDraft?: (draftId: string | null) => void;
@@ -260,13 +261,11 @@ export function ConceptCard({
   const uiText = useTranslations('organic');
   const uiLocale = useLocale();
   const commonText = useTranslations('common');
-  const [dispatched, setDispatched] = useState(false);
+  const generate = useCardAction();
+  const dispatched = generate.pending || generate.accepted;
   const [expanded, setExpanded] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const detailId = useId();
-  // Synchronous latch: setDispatched is async and updates too late to stop a fast
-  // double-click, so this ref blocks the second onGenerate immediately.
-  const dispatchInFlightRef = useRef(false);
 
   const caption = pipeline?.preview?.caption ?? null;
   const brief = concept.creativeBrief ?? null;
@@ -329,25 +328,18 @@ export function ConceptCard({
   );
   const isFailed = state.kind === 'failed' || state.kind === 'media_failed';
 
-  // Clear the latch when a job fails so the retry action can dispatch again; a
-  // successful run swaps the row away from the generate action entirely.
-  useEffect(() => {
-    if (isFailed) dispatchInFlightRef.current = false;
-  }, [isFailed]);
-
   const failedJobId = isFailed ? (pipeline?.jobId ?? null) : null;
   const missingJobId = state.kind === 'draft_missing' ? (pipeline?.jobId ?? null) : null;
   const canRetryInPlace = Boolean(failedJobId && onRetryJob);
 
   const handleGenerateClick = () => {
-    if (dispatchInFlightRef.current) return;
-    dispatchInFlightRef.current = true;
-    setDispatched(true);
     if (canRetryInPlace && failedJobId) {
       onRetryJob?.(failedJobId);
       return;
     }
-    onGenerate();
+    // An approved concept is offered again only once its job has failed.
+    if (dispatched && !isFailed) return;
+    generate.run(onGenerate);
   };
 
   // The lead line is whatever the post will actually SAY, at the best fidelity we

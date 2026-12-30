@@ -20,8 +20,8 @@
 
 import { isTerminalAgentRunStatus } from '@continuum/contracts';
 import { useEffect, useRef } from 'react';
-import { useShallow } from 'zustand/react/shallow';
-import { selectRunForSession, useAgentRunStore } from '@/lib/agents/runStore';
+import { selectProjectableRunForSession, useAgentRunStore } from '@/lib/agents/runStore';
+import { AGENT_NOTICE_TEXT } from './agentNotices';
 import { applyOrganicFrame } from './applyOrganicFrame';
 import type { PanelAction } from './useOrganicAgentReducer';
 
@@ -33,6 +33,11 @@ type ProjectedRunParams = {
   isHydrated: boolean;
   /** The run this panel's own live reader is streaming, if any. Never projected. */
   liveRunId: string | null;
+  /**
+   * The panel's reader is on a turn. Realtime can name that turn before its own first frame does,
+   * so until the turn ends nothing is projected.
+   */
+  isReading: boolean;
 };
 
 export function useProjectedRun({
@@ -41,13 +46,17 @@ export function useProjectedRun({
   dispatch,
   isHydrated,
   liveRunId,
+  isReading,
 }: ProjectedRunParams): void {
-  const record = useAgentRunStore(useShallow(selectRunForSession(sessionId ?? '')));
+  const projectable = useAgentRunStore(selectProjectableRunForSession(sessionId ?? '', liveRunId));
+  const record = isReading ? undefined : projectable;
 
   // Highest seq already folded into the reducer, so a growing log only ever appends.
   const projectedSeq = useRef(-1);
   // The run we attached to. Also the guard that stops us re-attaching to a run we declined.
   const attachedRunId = useRef<string | null>(null);
+  // The attached run's own last frame was folded, so its bubble is settled.
+  const settled = useRef(false);
   // Runs we deliberately will NOT project: they were already finished the first time we saw
   // them, which means their assistant message is in the persisted history we just hydrated.
   // Folding them would render the turn a second time.
@@ -66,7 +75,6 @@ export function useProjectedRun({
 
     const { run, events } = record;
     if (run.brandId !== brandId) return;
-    if (run.runId === liveRunId) return;
     if (declined.current.has(run.runId)) return;
 
     if (attachedRunId.current !== run.runId) {
@@ -76,13 +84,25 @@ export function useProjectedRun({
       }
       attachedRunId.current = run.runId;
       projectedSeq.current = -1;
+      settled.current = false;
       dispatch({ type: 'RESUME_STREAMING', messageId: run.runId });
     }
 
     for (const event of events) {
       if (event.seq <= projectedSeq.current) continue;
       projectedSeq.current = event.seq;
-      applyOrganicFrame({ type: event.type, data: event.data }, dispatch, 'chat');
+      if (applyOrganicFrame({ type: event.type, data: event.data }, dispatch, 'chat'))
+        settled.current = true;
     }
-  }, [brandId, sessionId, isHydrated, record, liveRunId, dispatch]);
+
+    // Its row says it ended and its log never did: the bubble would read as working forever.
+    if (!settled.current && isTerminalAgentRunStatus(run.status)) {
+      settled.current = true;
+      dispatch(
+        run.status === 'failed'
+          ? { type: 'STREAM_ERROR', error: AGENT_NOTICE_TEXT.empty_turn }
+          : { type: 'STREAM_COMPLETE', cancelled: run.status === 'cancelled' },
+      );
+    }
+  }, [brandId, sessionId, isHydrated, record, dispatch]);
 }
