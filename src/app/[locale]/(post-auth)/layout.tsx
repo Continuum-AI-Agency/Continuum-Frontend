@@ -9,7 +9,7 @@ import { ToastProvider } from '@/components/ui/ToastProvider';
 import { FeatureMessages } from '@/i18n/FeatureMessages';
 import { resolveAutomationDeploymentEnvironment } from '@/lib/automations/access';
 import { lockedProducts } from '@/lib/billing/productAccess';
-import { toSidebarBilling } from '@/lib/billing/sidebarBilling';
+import { sidebarBillingFor } from '@/lib/billing/sidebarBilling';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 import { getServerChangelog } from '@/lib/changelog/server';
 import { hasLiveOnServer } from '@/lib/live/now.server';
@@ -61,7 +61,10 @@ async function DashboardLayoutContent({ children }: { children: React.ReactNode 
       changelogEntries={changelogEntries}
       automationEnvironment={automationEnvironment}
       lockedProducts={lockedProducts(brandAccess)}
-      billing={toSidebarBilling(brandAccess)}
+      billing={sidebarBillingFor(
+        brandAccess,
+        permissions.find((held) => held.brand_profile_id === activeBrandId)?.role,
+      )}
       // Unawaited: the nav names /dashboard Live once the Backend answers; no page waits on it.
       liveAccess={hasLiveOnServer(activeBrandId)}
     >

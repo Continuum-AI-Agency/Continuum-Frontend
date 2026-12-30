@@ -36,6 +36,18 @@ export type SidebarBillingView =
   | { kind: 'managed'; href: string }
   | { kind: 'no_plan'; href: string; paymentFailed?: true };
 
+/**
+ * The widget for the person reading. Billing words are never shown to a member with the client role
+ * (owner rule): no plan, no credits and no low-credit nudge, whatever the brand holds. The role is
+ * the raw `brand_profiles.permissions` value for the active brand; only `client` narrows.
+ */
+export function sidebarBillingFor(
+  access: Pick<BrandAccess, 'billingLive' | 'entitlements'>,
+  role: string | null | undefined,
+): SidebarBillingView | null {
+  return role?.trim().toLowerCase() === 'client' ? null : toSidebarBilling(access);
+}
+
 export function toSidebarBilling(
   access: Pick<BrandAccess, 'billingLive' | 'entitlements'>,
 ): SidebarBillingView | null {
