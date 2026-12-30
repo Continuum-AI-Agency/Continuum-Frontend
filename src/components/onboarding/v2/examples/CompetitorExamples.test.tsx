@@ -131,6 +131,53 @@ test('says these are not the customer’s, and offers no way to pick one', async
   expect(within(sheet).queryByRole('radio')).toBeNull();
 });
 
+test('says what a brand’s posts have in common, from the posts alone', async () => {
+  const reel = (id: string, caption: string | null) =>
+    post(id, { caption, permalink: `https://www.instagram.com/reel/${id}/` });
+  respond = () =>
+    stream([
+      found('Café Sol'),
+      done('Café Sol', [
+        reel('a', 'Which roast is yours?'),
+        reel('b', `Hot or iced? ${'Tell us below. '.repeat(10)}`),
+        reel('c', null),
+        post('d', { caption: 'Open late' }),
+      ]),
+      complete(1),
+    ]);
+  openExamples();
+
+  expect(
+    await screen.findByText(
+      'In these 4 posts: 3 are Reels · 2 ask a question · 2 keep the caption under 100 characters',
+    ),
+  ).toBeTruthy();
+});
+
+test('one post, or posts with nothing in common, get no summary', async () => {
+  const long = 'A long story about our farm. '.repeat(5);
+  respond = () =>
+    stream([
+      found('Café Sol'),
+      found('Bar Uno', 1),
+      done('Café Sol', [
+        post('a', { caption: 'Which one?', permalink: 'https://www.instagram.com/reel/a/' }),
+      ]),
+      // A photo link says nothing about the format, and a "?" inside a link asks nothing.
+      done('Bar Uno', [
+        post('b', { caption: `${long} bar.uno/menu?day=1` }),
+        post('c', { caption: `${long} bar.uno/menu?day=2` }),
+        post('d', { caption: null, permalink: null }),
+      ]),
+      complete(2),
+    ]);
+  openExamples();
+
+  expect(await screen.findByText('Posts from 2 other brands')).toBeTruthy();
+  expect(screen.getAllByRole('listitem')).toHaveLength(4);
+  expect(screen.queryByText(/In these/)).toBeNull();
+});
+
 test('an unknown count is left out, and a real zero is shown', async () => {
   respond = () =>
     stream([

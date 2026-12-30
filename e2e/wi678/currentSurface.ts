@@ -96,12 +96,13 @@ export const TEXT = {
   readyToReview: say('onboarding.xpFlowReview', { total: SLOTS.length }),
   goInWithout: [onboarding.xpFlowContinueReady, onboarding.xpFlowContinueWithout],
   enter: onboarding.xpLooksGood,
+  planNext: onboarding.xpNextPlan,
   plan: onboarding.m_12a7bc47d4,
   checkAgain: onboarding.m_e185048ce3,
   enterFailed: [onboarding.m_b9b4bbde58, onboarding.m_e6c7d3d651],
 };
 
-export const usePhotosLabel = (count: number) => say('common.starterPhotosUse', { count });
+export const photosActionLabel = (count: number) => say('common.starterPhotosUse', { count });
 export const openPostLabel = (name: string) => say('common.starterCreationOpen', { name });
 
 /** The two sentences under "Is this you?", in order. Only their own words, without a label. */
@@ -130,7 +131,7 @@ const MIME: Record<string, string> = { csv: 'text/csv', md: 'text/markdown' };
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true });
-const valueOf = async (locator: Locator) =>
+const fieldValue = async (locator: Locator) =>
   (await locator.count()) > 0 ? (await locator.inputValue()).trim() : '';
 const textIfShown = async (locator: Locator) =>
   (await locator.count()) > 0 ? (await locator.first().innerText()).replaceAll(/\s+/g, ' ') : null;
@@ -206,7 +207,7 @@ async function sayWhichBusiness({ page, intake }: JourneyControls): Promise<void
   if (theirs !== null) await offers.nth(theirs).click();
   else if (!intake.brandName)
     throw new Error('asked which business is theirs, and what they gave does not settle it');
-  else if ((await valueOf(name)) === intake.brandName)
+  else if ((await fieldValue(name)) === intake.brandName)
     // The field saves only a changed value, so a name already shown is kept with its own button.
     await question
       .getByRole('button', { name: keepNameLabel(intake.brandName), exact: true })
@@ -330,12 +331,18 @@ async function pick(
       .flatMap((state, index) => (state === 'shown' ? [index] : []))
       .slice(0, PHOTOS_TO_PICK);
     if (chosen.length === 0) return skip(`none of ${seen.length} photos could be seen`);
+    const suggestion = picker.locator('button[data-suggested-count]');
+    if (await suggestion.count()) {
+      const count = Number(await suggestion.getAttribute('data-suggested-count'));
+      if (count > 0 && count <= seen.filter((state) => state === 'shown').length)
+        return { send: photosActionLabel(count), choice: 'references:' + count };
+    }
     const tiles = picker.locator(`${PHOTO_LIST} button[aria-pressed]`);
     for (const index of chosen) {
       await tiles.nth(index).click();
       await expect(tiles.nth(index)).toHaveAttribute('aria-pressed', 'true');
     }
-    return { send: usePhotosLabel(chosen.length), choice: `references:${chosen.length}` };
+    return { send: photosActionLabel(chosen.length), choice: `references:${chosen.length}` };
   }
   const styles = picker.getByRole('radio');
   if ((await styles.count()) > 0) {
@@ -406,7 +413,7 @@ export const currentSurface: Surface = {
         // A correction made before saying which business this is could be about another one.
         async () =>
           (await offersOn(page).count()) === 0 &&
-          (await valueOf(field(page, TEXT.overview))) !== '' &&
+          (await fieldValue(field(page, TEXT.overview))) !== '' &&
           ((await page.locator(STATEMENTS.overview).first().isVisible()) ||
             (await field(page, TEXT.overview).isVisible())),
         async () =>
@@ -447,7 +454,7 @@ export const currentSurface: Surface = {
     if (await page.getByRole('region', { name: TEXT.photos, exact: true }).isVisible())
       throw new Error('asked again which photos to use');
     await openDetails(controls.page);
-    return valueOf(field(controls.page, TEXT.overview));
+    return fieldValue(field(controls.page, TEXT.overview));
   },
 
   async confirmIdentity(controls) {
@@ -574,7 +581,7 @@ export const currentSurface: Surface = {
 
   async review(controls) {
     const { page, waitingOn, decide } = controls;
-    const enter = button(page, TEXT.enter);
+    const enter = button(page, TEXT.enter).or(button(page, TEXT.planNext));
     await waitingOn('backend', () =>
       waitUntil(
         controls,
@@ -590,7 +597,7 @@ export const currentSurface: Surface = {
         },
       ),
     );
-    const name = await nameShown(page, onboarding.xpGuideConfirmedNamed);
+    const name = (await page.locator('[data-brand-identity]').innerText()).trim();
     if (!name) throw new Error('the review does not show the brand they confirmed');
     decide('reviewed', name);
   },
@@ -616,7 +623,7 @@ export const currentSurface: Surface = {
           enterFailed,
         ),
       );
-    await button(page, TEXT.enter).click();
+    await button(page, TEXT.enter).or(button(page, TEXT.planNext)).click();
     await arrive(true);
     if (!inApplication(page)) {
       await waitingOn('external', () => need('entitlement'));

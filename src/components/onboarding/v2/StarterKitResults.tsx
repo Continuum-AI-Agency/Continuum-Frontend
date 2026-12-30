@@ -35,7 +35,7 @@ const ElementsPanel = dynamic(() =>
   import('@/components/ai-studio/elements/ElementsPanel').then((module) => module.ElementsPanel),
 );
 
-const SLOT_LABEL_KEY = {
+export const SLOT_LABEL_KEY = {
   product: 'm_dd3b86d1ef',
   character: 'm_3aae608baf',
   style: 'm_bc567f33ca',
@@ -76,9 +76,18 @@ function SlotStatus({
       <p className="text-xs text-muted-foreground">
         {slot.status === 'ready' && !pending
           ? tUi('m_dfa1a003bb')
-          : slot.status === 'running' || pending
-            ? tUi('m_94d7d8ee47')
-            : tUi('m_0bc8a5b243')}
+          : pending
+            ? tUi('xpLoadingImage')
+            : slot.status !== 'running'
+              ? tUi('m_0bc8a5b243')
+              : slot.quality
+                ? tUi('xpStoring')
+                : slot.providerReservations.quality > 0 &&
+                    slot.providerReservations.quality >= slot.providerReservations.image
+                  ? tUi('xpChecking')
+                  : slot.providerReservations.image > 0
+                    ? tUi('xpRendering')
+                    : tUi('xpPlanning')}
       </p>
     );
   }
@@ -133,6 +142,7 @@ export function useStarterCreations(run: OnboardingStarterRun | null | undefined
   // Signing that ends without an address changes no address, so it is watched on its own.
   useIsFetching({ queryKey: signedAssetUrlQueryKey(brandId, '').slice(0, -1) });
   const [images, setImages] = useState<Record<string, 'loaded' | 'failed'>>({});
+  const [inspecting, setInspecting] = useState<StarterCreativeSlot | null>(null);
   const [first, setFirst] = useState<StarterCreativeSlot | null>(null);
 
   const posts = Object.fromEntries(
@@ -171,6 +181,8 @@ export function useStarterCreations(run: OnboardingStarterRun | null | undefined
       : null;
   return {
     posts,
+    inspecting,
+    setInspecting,
     ready: Object.values(posts).filter((post) => post.state === 'loaded').length,
     /**
      * The post in the large place: the first one that was there, or the saved favorite on a later
@@ -262,7 +274,10 @@ function Creation({
         )}
       >
         {post && url && post.state !== 'failed' ? (
-          <Dialog>
+          <Dialog
+            open={view.inspecting === slotKey}
+            onOpenChange={(open) => view.setInspecting(open ? slotKey : null)}
+          >
             <HalftoneReveal shown={loaded}>
               <DialogTrigger
                 disabled={!loaded}
@@ -280,6 +295,9 @@ function Creation({
               </DialogTrigger>
             </HalftoneReveal>
             <CreationInspector
+              key={run.slots[slotKey].assetId}
+              runId={run.id}
+              slotKey={slotKey}
               brandId={run.brandId}
               label={label}
               imageUrl={url}
@@ -292,6 +310,8 @@ function Creation({
               }}
             />
           </Dialog>
+        ) : run.slots[slotKey].status !== 'failed' && post?.state !== 'failed' ? (
+          <ConceptPrint slotKey={slotKey} lead={lead} />
         ) : null}
       </div>
       <p
@@ -416,5 +436,46 @@ function StarterElements({ run, onRetry }: StarterProps) {
         />
       ) : null}
     </>
+  );
+}
+
+const IDEAS = {
+  creative_product: 'xpIdeaOffer',
+  creative_brand_awareness: 'xpIdeaBrand',
+  creative_hybrid: 'xpIdeaStory',
+} as const;
+
+/** A print of the brief, never a stand-in photo. The actual image replaces it in place. */
+function ConceptPrint({ slotKey, lead }: { slotKey: StarterCreativeSlot; lead: boolean }) {
+  const t = useTranslations('onboarding');
+  const anchor =
+    slotKey === 'creative_product'
+      ? '22% 95%'
+      : slotKey === 'creative_brand_awareness'
+        ? '85% 20%'
+        : '15% 15%';
+  return (
+    <div className="relative flex size-full items-end overflow-hidden bg-foreground/[.035] p-4 lg:p-[8%]">
+      <div
+        aria-hidden
+        className="absolute inset-0 text-foreground/35 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300"
+        style={{
+          backgroundImage: 'radial-gradient(currentColor 1px, transparent 1.25px)',
+          backgroundSize: lead ? '6px 6px' : '4px 4px',
+          maskImage:
+            'radial-gradient(ellipse at ' +
+            anchor +
+            ', transparent 0% 24%, black 44%, transparent 70%)',
+        }}
+      />
+      <p
+        className={cn(
+          'relative max-w-[14ch] text-balance leading-tight font-medium tracking-tight',
+          lead ? 'text-2xl lg:text-4xl' : 'text-base lg:text-lg',
+        )}
+      >
+        {t(IDEAS[slotKey])}
+      </p>
+    </div>
   );
 }

@@ -448,6 +448,9 @@
   "accountsMenuLinkedin": "Anuncios y orgánico son inicios de sesión distintos: uno para cuentas publicitarias y otro para tu perfil y tus páginas.",
   "accountsMenuX": "Tu perfil de X y sus publicaciones.",
   "accountsMenuOpenai": "ChatGPT Ads usa una clave de API, no un inicio de sesión. Agrégala después en Configuración, en Integraciones.",
+  "accountsBenefitInstagram": "Buscamos fotos para tus primeras publicaciones en lo que @{handle} comparte en público. Conecta la cuenta y podremos leerlas con tu propio acceso, por si Instagram limita el nuestro.",
+  "accountsBenefitFacebook": "Nos diste una página de Facebook. Si tiene un Instagram vinculado, conéctalo y tus primeras publicaciones podrán partir de sus fotos recientes.",
+  "accountsBenefitNone": "Conecta tu Instagram y tus primeras publicaciones podrán partir de sus fotos recientes.",
   "examplesOpen": "Ver cómo publican otras marcas",
   "examplesOpenHint": "Opcional. Publicaciones públicas recientes de Instagram de competidores que tenemos registrados, no tuyas.",
   "examplesTitle": "Publicaciones de otras marcas",
@@ -461,5 +464,9 @@
   "examplesBrandBusy": "Instagram está limitando las solicitudes. Inténtalo de nuevo en unos minutos.",
   "examplesBrandUnavailable": "No pudimos cargar las publicaciones de esta marca.",
   "examplesPostBy": "Publicación de {name}",
-  "examplesNoCounts": "Me gusta y comentarios no disponibles"
+  "examplesNoCounts": "Me gusta y comentarios no disponibles",
+  "examplesPatterns": "En estas {total} publicaciones: {patterns}",
+  "examplesPatternReels": "{count} son Reels",
+  "examplesPatternQuestions": "{count} hacen una pregunta",
+  "examplesPatternShortCaptions": "{count} tienen un texto de menos de {limit} caracteres"
 }

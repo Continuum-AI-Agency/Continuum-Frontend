@@ -1,7 +1,14 @@
 'use client';
 
-import type { StarterProvenance, StarterSlot } from '@continuum/contracts';
+import type {
+  EditStarterCaption,
+  OnboardingStarterRun,
+  StarterProvenance,
+  StarterSlot,
+} from '@continuum/contracts';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   DialogContent,
@@ -9,7 +16,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
 import { useSignedAssetUrls } from '@/lib/ai-studio/elements';
+import {
+  type StarterCreativeSlot,
+  saveStarterCaption,
+  starterKitQueryKey,
+} from '@/lib/onboarding/starterKit';
 import { FavoriteStar } from './FavoriteStar';
 import { SOURCE_KEYS } from './sourceNames';
 
@@ -29,22 +42,57 @@ export type FavoriteControl = {
 /** One post at full size, with its caption and the pictures it was really made from. */
 export function CreationInspector({
   brandId,
+  runId,
+  slotKey,
   label,
   imageUrl,
   slot,
   favorite,
 }: {
   brandId: string;
+  runId: string;
+  slotKey: StarterCreativeSlot;
   label: string;
   imageUrl: string;
   slot: StarterSlot;
   favorite: FavoriteControl;
 }) {
   const t = useTranslations('common');
+  const onboarding = useTranslations('onboarding');
+  const title =
+    slot.caption?.basis === 'customer' ? onboarding('xpYourCaption') : t('starterCaptionTitle');
+  const client = useQueryClient();
+  const queryKey = starterKitQueryKey(brandId);
+  const [draft, setDraft] = useState<{ original: string; text: string } | null>(null);
+  const save = useMutation({
+    mutationFn: (input: EditStarterCaption) => saveStarterCaption(brandId, input),
+    onSuccess: async (saved) => {
+      await client.cancelQueries({ queryKey });
+      client.setQueryData<OnboardingStarterRun>(queryKey, (current) => {
+        if (
+          !current ||
+          current.id !== saved.id ||
+          current.slots[slotKey].assetId !== saved.slots[slotKey].assetId
+        )
+          return current;
+        return {
+          ...current,
+          slots: {
+            ...current.slots,
+            [slotKey]: { ...current.slots[slotKey], caption: saved.slots[slotKey].caption },
+          },
+        };
+      });
+      setDraft(null);
+    },
+    onError: () => {
+      void client.invalidateQueries({ queryKey });
+    },
+  });
   return (
     <DialogContent
       data-theme="dark"
-      className="dark gap-5 bg-background p-4 text-foreground sm:max-w-5xl sm:p-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-8"
+      className="dark max-h-[92dvh] overflow-y-auto gap-5 bg-background p-4 text-foreground sm:max-w-5xl sm:p-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-8"
     >
       {/* biome-ignore lint/performance/noImgElement: a signed address, shown as it was made */}
       <img
@@ -62,7 +110,7 @@ export function CreationInspector({
             <Button
               variant="outline"
               aria-pressed={favorite.active}
-              disabled={favorite.saving}
+              disabled={favorite.saving || save.isPending}
               aria-busy={favorite.saving}
               onClick={favorite.onToggle}
             >
@@ -86,13 +134,80 @@ export function CreationInspector({
         </div>
         {slot.caption ? (
           <section className="space-y-1.5">
-            <h3 className="text-sm font-medium">{t('starterCaptionTitle')}</h3>
-            <p className="text-sm leading-relaxed break-words whitespace-pre-line">
-              {slot.caption.text}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t(CAPTION_BASIS_KEYS[slot.caption.basis])}
-            </p>
+            <h3 className="text-sm font-medium">{title}</h3>
+            {draft ? (
+              <>
+                <Textarea
+                  aria-label={title}
+                  maxLength={2200}
+                  rows={6}
+                  value={draft.text}
+                  disabled={save.isPending}
+                  onChange={(event) => setDraft({ ...draft, text: event.target.value })}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    className="rounded-full"
+                    disabled={
+                      save.isPending || !draft.text.trim() || draft.text.trim() === draft.original
+                    }
+                    aria-busy={save.isPending}
+                    onClick={() => {
+                      if (slot.assetId)
+                        save.mutate({
+                          runId,
+                          assetId: slot.assetId,
+                          slot: slotKey,
+                          previousText: draft.original,
+                          text: draft.text.trim(),
+                        });
+                    }}
+                  >
+                    {onboarding('xpSaveCaption')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={save.isPending}
+                    onClick={() => {
+                      setDraft(null);
+                      save.reset();
+                    }}
+                  >
+                    {t('cancel')}
+                  </Button>
+                </div>
+                {save.isError && (
+                  <p role="alert" className="text-sm">
+                    {onboarding('xpCaptionError')}
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="text-sm leading-relaxed break-words whitespace-pre-line">
+                  {slot.caption.text}
+                </p>
+                <p role="status" className="text-xs text-muted-foreground">
+                  {save.isSuccess && save.variables.text === slot.caption.text
+                    ? onboarding('xpCaptionSaved')
+                    : t(CAPTION_BASIS_KEYS[slot.caption.basis])}
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="rounded-full"
+                  disabled={favorite.saving || save.isPending}
+                  onClick={() => {
+                    if (slot.caption)
+                      setDraft({ original: slot.caption.text, text: slot.caption.text });
+                  }}
+                >
+                  {onboarding('xpEditCaption')}
+                </Button>
+              </>
+            )}
           </section>
         ) : null}
         {/* A post made before sources were kept says nothing about them. */}

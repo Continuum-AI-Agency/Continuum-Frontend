@@ -230,6 +230,16 @@ export const startOnboardingStarterSchema = z
     message: 'A business confirmation needs a direction.',
     path: ['onboardingChoiceId'],
   });
+export const editStarterCaptionSchema = z
+  .object({
+    runId: z.string().uuid(),
+    assetId: z.string().uuid(),
+    slot: starterCreativeSlotSchema,
+    previousText: starterCaptionSchema.shape.text,
+    text: z.string().trim().min(1).max(2200),
+  })
+  .strict();
+export type EditStarterCaption = z.infer<typeof editStarterCaptionSchema>;
 /** PUT /api/onboarding/starter-kit/:brandId/favorite, answered with the run. Null clears it. */
 export const favoriteOnboardingStarterSchema = z
   .object({ slot: starterCreativeSlotSchema.nullable() })

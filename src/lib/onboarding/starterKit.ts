@@ -13,6 +13,7 @@ const STARTER_LABEL_KEYS = {
 } as const;
 
 import {
+  type EditStarterCaption,
   type OnboardingInspirationSelection,
   type OnboardingStarterRun,
   onboardingStarterRunSchema,
@@ -87,6 +88,15 @@ export function prepareOnboardingStarter(brandId: string) {
 }
 
 /** Keeps the post the customer likes best with the brand. Null clears it. */
+export function saveStarterCaption(brandId: string, input: EditStarterCaption) {
+  return http.request<OnboardingStarterRun>({
+    path: `/api/onboarding/starter-kit/${encodeURIComponent(brandId)}/caption`,
+    method: 'PUT',
+    body: input,
+    schema: onboardingStarterRunSchema,
+  });
+}
+
 export function saveStarterFavorite(brandId: string, slot: StarterCreativeSlot | null) {
   return http.request<OnboardingStarterRun>({
     path: `/api/onboarding/starter-kit/${encodeURIComponent(brandId)}/favorite`,
@@ -110,7 +120,7 @@ export function useOnboardingStarter(brandId: string | null) {
       }),
     refetchInterval: (query) =>
       query.state.data && starterProgress(query.state.data).active ? 2000 : false,
-    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: true,
   });
   const send = useCallback(
     async (

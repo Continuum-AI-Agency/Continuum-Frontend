@@ -117,7 +117,7 @@ export function BrandMaterials({
         >
           <CatalogScreen onBusyChange={trackCatalog} />
         </MaterialRow>
-        <ConnectAccounts />
+        <ConnectAccounts showHint={!offerTeam} />
       </div>
     </div>
   );

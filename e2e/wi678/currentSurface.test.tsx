@@ -6,6 +6,7 @@ import {
 } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { BrandField } from '@/components/onboarding/v2/dna/BrandFields';
 import { DraftProvider } from '@/components/onboarding/v2/drafts';
 import { FlowActions } from '@/components/onboarding/v2/flow/FlowActions';
@@ -25,11 +26,11 @@ import {
   openPostLabel,
   PHOTO_LIST,
   POSTS,
+  photosActionLabel,
   readPhotos,
   STATEMENTS,
   TEXT,
   theirOffer,
-  usePhotosLabel,
 } from './currentSurface';
 import { readPosts } from './observer';
 
@@ -186,7 +187,7 @@ test('photos are picked only once their pixels are there, and a style when there
   showPicker({ references: ['1', '2', '3'].map(photo) });
   expect(screen.getByRole('region', { name: TEXT.photos })).toBeTruthy();
   expect(screen.getByText(TEXT.photosLoading)).toBeTruthy();
-  await screen.findByRole('button', { name: usePhotosLabel(2) });
+  await screen.findByRole('button', { name: photosActionLabel(2) });
   expect(screen.getByRole('button', { name: TEXT.skipPhotos })).toBeTruthy();
   const images = document.querySelectorAll(`${PHOTO_LIST} img`);
   for (const image of images) loadPixels(image, 0);
@@ -208,32 +209,41 @@ function showPosts(
   const slots = emptyStarterSlots();
   change(slots);
   const toggleFavorite = mock((_slot: string) => {});
-  const view: StarterCreationsView = {
-    posts,
-    ready: 0,
-    lead: null,
-    settle: () => {},
-    reload: () => {},
-    favorite,
-    favoriteSaving: false,
-    favoriteFailed: null,
-    toggleFavorite,
-  };
-  const page = (
-    <StarterCreations
-      run={{
-        id: ID,
-        brandId: ID,
-        status: 'running',
-        slots,
-        updatedAt: '2026-12-29T00:00:00Z',
-        fundedBy: 'continuum',
-      }}
-      view={view}
-      onRetry={async () => {}}
-    />
+  function Gallery() {
+    const [inspecting, setInspecting] = useState<StarterCreationsView['inspecting']>(null);
+    const view: StarterCreationsView = {
+      inspecting,
+      setInspecting,
+      posts,
+      ready: 0,
+      lead: null,
+      settle: () => {},
+      reload: () => {},
+      favorite,
+      favoriteSaving: false,
+      favoriteFailed: null,
+      toggleFavorite,
+    };
+    return (
+      <StarterCreations
+        run={{
+          id: ID,
+          brandId: ID,
+          status: 'running',
+          slots,
+          updatedAt: '2026-12-29T00:00:00Z',
+          fundedBy: 'continuum',
+        }}
+        view={view}
+        onRetry={async () => {}}
+      />
+    );
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Gallery />
+    </QueryClientProvider>,
   );
-  render(<QueryClientProvider client={new QueryClient()}>{page}</QueryClientProvider>);
   return toggleFavorite;
 }
 
@@ -296,6 +306,7 @@ test('the way in opens with the review, and is another button when posts are mis
     cleanup();
     render(
       <FlowActions
+        planRequired={false}
         posts={{ outcome, loaded, total: 3 }}
         canSkipPosts={false}
         notice={null}
@@ -308,7 +319,7 @@ test('the way in opens with the review, and is another button when posts are mis
   };
   const enter = () => screen.queryByRole('button', { name: TEXT.enter }) as HTMLButtonElement;
   show('making', 1);
-  expect(enter().disabled).toBe(true);
+  expect(enter()).toBeNull();
   expect(screen.queryByText(TEXT.readyToReview)).toBeNull();
   show('reviewable', 3);
   expect(enter().disabled).toBe(false);

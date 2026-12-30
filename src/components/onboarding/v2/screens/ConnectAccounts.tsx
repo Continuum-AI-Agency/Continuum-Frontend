@@ -8,7 +8,9 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { ChevronRight, Files, Package, Plug } from '@/components/icons';
 import { useOnboarding } from '@/components/onboarding/providers/OnboardingContext';
 import { useBrandAssignedAccountIds } from '@/hooks/useBrandAssignedAccountIds';
+import { detectIntakeKind } from '@/lib/onboarding/detectIntakeKind';
 import { starterReferencesQueryKey } from '@/lib/onboarding/starterDirection';
+import type { OnboardingState } from '@/lib/onboarding/state';
 import { IntegrationsScreen } from './IntegrationsScreen';
 
 import { MATERIAL_REVEAL } from './materialSheet';
@@ -61,11 +63,37 @@ export function MaterialRow({
   );
 }
 
-export function ConnectAccounts() {
+/** The social profile they gave us. Instagram first: its photos are what the first posts use. */
+function suppliedProfile(intake: OnboardingState['intake']) {
+  const links = [intake?.url, intake?.reference_url, ...(intake?.source_urls ?? [])].map((link) =>
+    link ? detectIntakeKind(link) : null,
+  );
+  for (const link of links) {
+    if (link?.kind === 'instagram')
+      return { kind: link.kind, handle: new URL(link.url).pathname.replaceAll('/', '') };
+  }
+  return links.some((link) => link?.kind === 'facebook') ? { kind: 'facebook' as const } : null;
+}
+
+function ConnectBenefit({ intake }: { intake: OnboardingState['intake'] }) {
+  const tUi = useTranslations('competitor');
+  const profile = suppliedProfile(intake);
+  return (
+    <p className="max-w-[60ch] pb-3 pl-6 text-[12px] text-muted-foreground">
+      {profile?.kind === 'instagram'
+        ? tUi('accountsBenefitInstagram', { handle: profile.handle })
+        : profile?.kind === 'facebook'
+          ? tUi('accountsBenefitFacebook')
+          : tUi('accountsBenefitNone')}
+    </p>
+  );
+}
+
+export function ConnectAccounts({ showHint = true }: { showHint?: boolean }) {
   const tUi = useTranslations('onboarding');
-  const { brandId } = useOnboarding();
+  const { brandId, state } = useOnboarding();
   const queryClient = useQueryClient();
-  const { assignedIds, isLoading, refresh } = useBrandAssignedAccountIds(brandId);
+  const { assignedIds, isLoading, isError, refresh } = useBrandAssignedAccountIds(brandId);
   const [open, setOpen] = useState(false);
 
   // Another account can bring other photos to choose the first posts from.
@@ -77,8 +105,10 @@ export function ConnectAccounts() {
       void queryClient.invalidateQueries({ queryKey: starterReferencesQueryKey(brandId) });
     known.current = accounts;
   }, [accounts, brandId, queryClient]);
+  // Said only while we know nothing is connected; the open panel explains itself.
+  const showBenefit = showHint && !open && !isLoading && !isError && assignedIds.length === 0;
   return (
-    <>
+    <div>
       <MaterialRow
         kind="accounts"
         label={tUi('xpAccounts')}
@@ -95,6 +125,7 @@ export function ConnectAccounts() {
       >
         <IntegrationsScreen />
       </MaterialRow>
-    </>
+      {showBenefit ? <ConnectBenefit intake={state.intake} /> : null}
+    </div>
   );
 }

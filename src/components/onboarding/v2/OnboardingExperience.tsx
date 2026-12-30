@@ -42,6 +42,7 @@ import { knownBrandName } from './brandName';
 import { StarterDirectionPicker } from './direction';
 import { clearDrafts, DraftProvider, draftScope } from './drafts';
 import { useBusinessChoice } from './flow/businessChoice';
+import { CreativeGuide } from './flow/CreativeGuide';
 import { FlowActions, hasFlowActions } from './flow/FlowActions';
 import { usePostsOutcome } from './flow/postsOutcome';
 import { useStarterPosts } from './flow/useStarterPosts';
@@ -122,6 +123,30 @@ function ExperienceInner({
   const creations = useStarterCreations(starter.run);
   const posts = usePostsOutcome(starter.run, creations);
 
+  // Measure from an actual user action. A resumed workspace has no local start time.
+  const searchTimer = useRef<ReturnType<typeof timing> | null>(null);
+  const postTimer = useRef<ReturnType<typeof timing> | null>(null);
+  const firstLoaded = useRef(false);
+  useEffect(() => {
+    if (stage !== 'workspace' || !discovery.usable || !searchTimer.current) return;
+    trackOnboardingEvent('onboarding_first_finding', {
+      duration_ms: searchTimer.current.sinceStart(),
+    });
+    searchTimer.current = null;
+  }, [stage, discovery.usable]);
+  useEffect(() => {
+    if (!posts?.loaded || !postTimer.current) return;
+    const duration_ms = postTimer.current.sinceStart();
+    if (!firstLoaded.current) {
+      firstLoaded.current = true;
+      trackOnboardingEvent('onboarding_first_post_loaded', { duration_ms });
+    }
+    if (posts.loaded === posts.total) {
+      postTimer.current = null;
+      trackOnboardingEvent('onboarding_all_posts_loaded', { duration_ms });
+    }
+  }, [posts?.loaded, posts?.total]);
+
   const scope = draftScope(accountId, brandId);
   const [unsaved, handleUnsaved] = useFlags();
   const [holdingFiles, handleHoldingFiles] = useFlags();
@@ -189,6 +214,8 @@ function ExperienceInner({
   };
 
   const handleStart = async (input: UniversalIntakeInput, files: File[]) => {
+    searchTimer.current = timing();
+    postTimer.current = null;
     setPendingFiles(files);
     documentsRead();
     const result = await discovery.submit(input);
@@ -258,7 +285,9 @@ function ExperienceInner({
         trackOnboardingEvent('onboarding_launch_succeeded', {
           duration_ms: launchTimer.sinceStart(),
         });
-        router.push('/dashboard');
+        router.push(
+          posts?.loaded || posts?.outcome === 'slow' ? '/dashboard/starter-kit' : '/dashboard',
+        );
       } catch (error) {
         trackOnboardingEvent('onboarding_launch_failed', {
           duration_ms: launchTimer.sinceStart(),
@@ -331,6 +360,7 @@ function ExperienceInner({
       discovery.status === 'error' ||
       (readingOver && !known));
   const flow = {
+    planRequired,
     posts,
     canSkipPosts,
     onChoosePhotos:
@@ -493,9 +523,6 @@ function ExperienceInner({
                     <h1 tabIndex={-1} className={cn(STAGE_HEADING, 'break-words outline-none')}>
                       {tUi('xpFlowPostsTitle')}
                     </h1>
-                    <p className="max-w-[46ch] text-base text-muted-foreground">
-                      {tUi('xpFlowPostsIntro')}
-                    </p>
                   </div>
                   <StarterDirectionPicker
                     brandId={brandId}
@@ -517,21 +544,27 @@ function ExperienceInner({
                     value={choice.direction}
                     onChange={(direction) => void choice.choose(direction)}
                     onDecide={async (decision) => {
-                      if (choice.id) await starter.decide(choice.id, decision);
+                      if (!choice.id) return;
+                      firstLoaded.current = false;
+                      postTimer.current = timing();
+                      await starter.decide(choice.id, decision);
                     }}
                   />
                 </div>
               ) : null}
+              {starter.run && posts && (
+                <CreativeGuide run={starter.run} view={creations} outcome={posts.outcome} />
+              )}
               <BrandMaterials
                 initialFiles={pendingFiles}
                 onInitialFilesTaken={() => setPendingFiles([])}
                 onDesignSystemBusyChange={setDesignSystemBusy}
                 uploading={workBusy}
                 onWorkBusyChange={setWorkBusy}
-                offerTeam={canSkipPosts || posts !== null}
+                offerTeam={canSkipPosts || (posts?.loaded ?? 0) > 0}
               />
               <div
-                hidden={!posts && !canSkipPosts}
+                hidden={!canSkipPosts && (!posts || posts.outcome === 'making')}
                 className="flex items-center justify-between gap-4"
               >
                 <Label htmlFor="onboarding-email-report">{tUi('m_43ad41c1ac')}</Label>

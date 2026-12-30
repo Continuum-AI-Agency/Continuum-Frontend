@@ -16,8 +16,8 @@ import type { StarterCreationsView } from '../StarterKitResults';
  */
 export type PostsOutcome = 'making' | 'reviewable' | 'incomplete' | 'slow';
 
-/** Longer than one post takes, so only a run that stopped moving gets here. */
-const RUN_STALL_MS = 4 * 60_000;
+/** Offer background completion after one minute of quiet. This never cancels a paid run. */
+const RUN_STALL_MS = 60_000;
 /** The posts are made and only their images are still loading. */
 const IMAGE_STALL_MS = 30_000;
 
@@ -63,7 +63,12 @@ export function usePostsOutcome(
     ? JSON.stringify([
         run.id,
         run.status,
-        STARTER_CREATIVE_SLOTS.map((key) => [run.slots[key].status, run.slots[key].attempts]),
+        STARTER_CREATIVE_SLOTS.map((key) => [
+          run.slots[key].status,
+          run.slots[key].attempts,
+          run.slots[key].providerReservations,
+          Boolean(run.slots[key].quality),
+        ]),
         view.ready,
         loading,
       ])

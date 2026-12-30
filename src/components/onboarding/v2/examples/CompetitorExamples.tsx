@@ -10,6 +10,7 @@ import { useId, useState } from 'react';
 import { ArrowUpRight, ChevronDown } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { observedPatterns, SHORT_CAPTION_LENGTH } from './observedPatterns';
 import { type ExampleBrand, useCompetitorExamples } from './useCompetitorExamples';
 
 const FAILURE_KEYS = {
@@ -94,16 +95,14 @@ export function CompetitorExamples({ brandId }: { brandId: string }) {
             <BrandExamples key={brand.name} brand={brand} />
           ))}
           {canRetry ? (
-            <Button
-              variant="outline"
-              className="h-auto min-h-11"
-              onClick={() => void load()}
-            >
+            <Button variant="outline" className="h-auto min-h-11" onClick={() => void load()}>
               {tUi('try_again_d8b8392')}
             </Button>
           ) : null}
         </motion.section>
-      ) : <div id={panelId} hidden />}
+      ) : (
+        <div id={panelId} hidden />
+      )}
     </div>
   );
 }
@@ -117,11 +116,14 @@ function BrandExamples({ brand }: { brand: ExampleBrand }) {
         {brand.name}
       </h4>
       {brand.status === 'ready' && brand.posts.length > 0 ? (
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
-          {brand.posts.map((post) => (
-            <ExamplePost key={post.id} post={post} brandName={brand.name} />
-          ))}
-        </ul>
+        <>
+          <PatternSummary posts={brand.posts} />
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
+            {brand.posts.map((post) => (
+              <ExamplePost key={post.id} post={post} brandName={brand.name} />
+            ))}
+          </ul>
+        </>
       ) : (
         <p className="text-sm text-muted-foreground">
           {brand.status === 'loading'
@@ -132,6 +134,25 @@ function BrandExamples({ brand }: { brand: ExampleBrand }) {
         </p>
       )}
     </section>
+  );
+}
+
+function PatternSummary({ posts }: { posts: InspirationPost[] }) {
+  const tUi = useTranslations('competitor');
+  const patterns = observedPatterns(posts);
+  if (!patterns) return null;
+  const { total, reels, questions, shortCaptions } = patterns;
+  const seen = [
+    reels === null ? null : tUi('examplesPatternReels', { count: reels }),
+    questions === null ? null : tUi('examplesPatternQuestions', { count: questions }),
+    shortCaptions === null
+      ? null
+      : tUi('examplesPatternShortCaptions', { count: shortCaptions, limit: SHORT_CAPTION_LENGTH }),
+  ].filter((pattern) => pattern !== null);
+  return (
+    <p className="text-sm text-muted-foreground">
+      {tUi('examplesPatterns', { total, patterns: seen.join(' · ') })}
+    </p>
   );
 }
 

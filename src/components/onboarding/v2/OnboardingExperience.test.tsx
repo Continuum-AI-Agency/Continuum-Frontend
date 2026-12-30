@@ -26,7 +26,8 @@ import * as supabase from '@/lib/supabase/client';
 
 const push = mock((_path: string) => undefined);
 // It reads window.location as it loads, which this DOM does not have.
-mock.module('posthog-js', () => ({ default: { capture() {} } }));
+const capture = mock((_event: string, _props: unknown) => {});
+mock.module('posthog-js', () => ({ default: { capture } }));
 mock.module('next/font/local', () => ({
   default: () => ({ className: 'font', style: { fontFamily: 'font' } }),
 }));
@@ -43,9 +44,9 @@ mock.module('./screens/IntegrationsScreen', () => ({ IntegrationsScreen: () => <
 mock.module('./OnboardingBrandSwitcher', () => ({ OnboardingBrandSwitcher: () => null }));
 let materialFiles: File[] = [];
 mock.module('./screens/BrandMaterials', () => ({
-  BrandMaterials: ({ initialFiles }: { initialFiles: File[] }) => {
+  BrandMaterials: ({ initialFiles, offerTeam }: { initialFiles: File[]; offerTeam: boolean }) => {
     materialFiles = initialFiles;
-    return null;
+    return offerTeam ? <p>Want a second opinion?</p> : null;
   },
 }));
 const { OnboardingExperience } = await import('./OnboardingExperience');
@@ -58,6 +59,7 @@ let endStream: () => void = () => {};
 let starterRun: OnboardingStarterRun | null = null;
 /** Answers a start instead of making a run. */
 let refuseStart: (() => Response) | null = null;
+let finishImmediately = false;
 let runUnreadable = false;
 let styles: StarterReferences['styles'] = [];
 let references: StarterReferences['references'] = [];
@@ -110,10 +112,12 @@ const endedRun = (made: readonly (typeof STARTER_CREATIVE_SLOTS)[number][]) => {
 
 beforeEach(() => {
   posts = [];
+  capture.mockClear();
   window.sessionStorage.clear();
   materialFiles = [];
   starterRun = null;
   refuseStart = null;
+  finishImmediately = false;
   runUnreadable = false;
   styles = [];
   references = [];
@@ -154,7 +158,10 @@ beforeEach(() => {
         // The Backend's rule: posts asked for once are never made again for another confirmation.
         if (starterRun && starterRun.onboardingChoiceId !== onboardingChoiceId)
           return refusal(409, 'previews_already_requested')();
-        starterRun ??= { ...newRun(), onboardingChoiceId };
+        starterRun ??= {
+          ...(finishImmediately ? endedRun(STARTER_CREATIVE_SLOTS) : newRun()),
+          onboardingChoiceId,
+        };
       }
       return Response.json(starterRun);
     }
@@ -221,7 +228,7 @@ function open(initial: Partial<OnboardingState> = {}, planRequired = false, acco
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 const give = (text: string) => {
   fireEvent.change(screen.getByLabelText(/^Your brand: a name/), { target: { value: text } });
-  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discover my brand' }));
 };
 const previews = () =>
   posts.filter((post) => post.method === 'POST' && post.path.endsWith('/preview'));
@@ -249,7 +256,8 @@ const loadImages = async () => {
   for (const image of screen.getAllByRole('img', { name: /Promo|Brand values|Customer story/ }))
     fireEvent.load(image);
 };
-const enterButton = () => screen.getByRole('button', { name: 'Looks good' }) as HTMLButtonElement;
+const enterButton = () =>
+  screen.getByRole('button', { name: /Open my workspace|Choose a plan/ }) as HTMLButtonElement;
 const refusal = (status: number, code?: string) => () =>
   Response.json({ error: 'Not this time.', code }, { status });
 
@@ -271,15 +279,18 @@ test('one answer opens the workspace, and posts start only after a yes and a cho
   );
 
   await waitFor(() => expect(heading()).toBe('This is what we found'));
+  expect(capture).toHaveBeenCalledWith('onboarding_first_finding', {
+    duration_ms: expect.any(Number),
+  });
   expect((screen.getByLabelText('What you do') as HTMLTextAreaElement).value).toBe(
     'Roasts coffee.',
   );
-  expect(screen.queryByRole('button', { name: 'Skip photos' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Create 3 posts without photos' })).toBeNull();
   await sayYes();
   await waitFor(() => expect(heading()).toBe('Now, your first posts'));
   expect(starts()).toHaveLength(0);
 
-  await press('Skip photos');
+  await press('Create 3 posts without photos');
   await waitFor(() => expect(starts()).toHaveLength(1));
   expect(starts()[0]?.body).toEqual({
     brandId: BRAND_ID,
@@ -293,12 +304,31 @@ test('one answer opens the workspace, and posts start only after a yes and a cho
   expect(screen.queryByText(/Step \d/)).toBeNull();
 });
 
+test('time to a post starts at the request and counts loaded images once', async () => {
+  finishImmediately = true;
+  open(savedBrand());
+  await sayYes();
+  await press('Create 3 posts without photos');
+  await screen.findByRole('list', { name: 'Your first posts' });
+  const count = (name: string) => capture.mock.calls.filter(([event]) => event === name).length;
+  expect(count('onboarding_first_post_loaded')).toBe(0);
+  fireEvent.load(screen.getByRole('img', { name: 'Promo' }));
+  await screen.findByText('Your first post is ready');
+  expect(count('onboarding_first_post_loaded')).toBe(1);
+  expect(count('onboarding_all_posts_loaded')).toBe(0);
+  await loadImages();
+  await screen.findByText('Your posts are ready');
+  expect(count('onboarding_first_post_loaded')).toBe(1);
+  expect(count('onboarding_all_posts_loaded')).toBe(1);
+});
+
 test('a private brand needs no website, no account and no team to go in', async () => {
   const page = open(savedBrand());
   await sayYes();
-  await press('Skip photos');
+  await press('Create 3 posts without photos');
   await screen.findByRole('list', { name: 'Your first posts' });
-  expect(enterButton().disabled).toBe(true);
+  expect(screen.queryByText('Want a second opinion?')).toBeNull();
+  expect(screen.queryByRole('button', { name: /Open my workspace|Choose a plan/ })).toBeNull();
   cleanup();
 
   // Another visit, once they are made.
@@ -309,10 +339,11 @@ test('a private brand needs no website, no account and no team to go in', async 
   const later = open(page.saved());
   await loadImages();
   await waitFor(() => expect(enterButton().disabled).toBe(false));
+  expect(screen.getByText('Want a second opinion?')).toBeTruthy();
   expect(later.launch).not.toHaveBeenCalled();
   expect(push).not.toHaveBeenCalled();
   fireEvent.click(enterButton());
-  await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard'));
+  await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard/starter-kit'));
   expect(later.launch).toHaveBeenCalledTimes(1);
   expect(starts()).toHaveLength(1);
 });
@@ -321,9 +352,11 @@ test('checkout comes after the posts were on screen, when the brand has no produ
   starterRun = endedRun(STARTER_CREATIVE_SLOTS);
   const page = open(savedBrand(), true);
   await screen.findByRole('list', { name: 'Your first posts' });
-  expect(enterButton().disabled).toBe(true);
+  expect(screen.queryByText('Want a second opinion?')).toBeNull();
+  expect(screen.queryByRole('button', { name: /Open my workspace|Choose a plan/ })).toBeNull();
   await loadImages();
   await waitFor(() => expect(enterButton().disabled).toBe(false));
+  expect(screen.getByText('Want a second opinion?')).toBeTruthy();
   expect(page.approve).not.toHaveBeenCalled();
   fireEvent.click(enterButton());
   await waitFor(() => expect(heading()).toBe('Choose your plan'));
@@ -338,7 +371,7 @@ test('posts asked for on another device are shown: no question, no second start'
   open(savedBrand());
   await screen.findByRole('list', { name: 'Your first posts' });
   expect(screen.queryByRole('button', { name: 'Yes, that’s us' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Skip photos' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Create 3 posts without photos' })).toBeNull();
   expect(starts()).toHaveLength(0);
 });
 
@@ -352,10 +385,10 @@ const onAnotherDevice = (saved: OnboardingState) => {
 test('a yes is there on another device, for the same business and account only', async () => {
   const page = open(savedBrand());
   await sayYes();
-  await screen.findByRole('button', { name: 'Skip photos' });
+  await screen.findByRole('button', { name: 'Create 3 posts without photos' });
   await waitFor(() => expect(page.saved().onboardingChoiceId).toBeString());
   onAnotherDevice(page.saved());
-  expect(await screen.findByRole('button', { name: 'Skip photos' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Create 3 posts without photos' })).toBeTruthy();
   cleanup();
 
   open(savedBrand(), false, 'user-2');
@@ -365,7 +398,7 @@ test('a yes is there on another device, for the same business and account only',
   const { brand } = page.saved();
   open({ ...page.saved(), brand: { ...brand, website: 'https://other.mx/' } });
   expect(await screen.findByRole('button', { name: 'Yes, that’s us' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Skip photos' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Create 3 posts without photos' })).toBeNull();
   expect(starts()).toHaveLength(0);
 });
 
@@ -382,7 +415,7 @@ test('a chosen style is sent with the revision it was offered in, and is there o
   await waitFor(() =>
     expect(screen.getByRole('radio', { name: 'People' }).getAttribute('aria-checked')).toBe('true'),
   );
-  await press('Continue');
+  await press('Create 3 posts');
   await waitFor(() => expect(starts()).toHaveLength(1));
   expect(starts()[0]?.body).toMatchObject({
     direction: { kind: 'style', style: 'people' },
@@ -427,7 +460,7 @@ test('photos picked quickly are all kept, saved as ids only, and restored elsewh
 test('starting over never shows or remakes the posts of the business before', async () => {
   const page = open(savedBrand());
   await sayYes();
-  await press('Skip photos');
+  await press('Create 3 posts without photos');
   await screen.findByRole('list', { name: 'Your first posts' });
   const before = page.saved().onboardingChoiceId;
 
@@ -448,7 +481,7 @@ test('starting over never shows or remakes the posts of the business before', as
   await screen.findByText(/free first posts were already used/);
   expect(page.saved().onboardingChoiceId).not.toBe(before);
   expect(screen.queryByRole('list', { name: 'Your first posts' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Skip photos' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Create 3 posts without photos' })).toBeNull();
   expect(starts()).toHaveLength(1);
 
   // The same on another device, and going on is their own press.
@@ -468,14 +501,16 @@ test('a yes that was not saved asks again and starts nothing', async () => {
   });
   await sayYes();
   expect(await screen.findByRole('button', { name: 'Yes, that’s us' })).toBeTruthy();
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Skip photos' })).toBeNull());
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Create 3 posts without photos' })).toBeNull(),
+  );
   expect(starts()).toHaveLength(0);
 });
 
 test('a tab left open while another one started over spends nothing', async () => {
   const page = open(savedBrand());
   await sayYes();
-  await screen.findByRole('button', { name: 'Skip photos' });
+  await screen.findByRole('button', { name: 'Create 3 posts without photos' });
   await waitFor(() => expect(page.saved().onboardingChoiceId).toBeString());
   spyOn(actions, 'mutateOnboardingStateAction').mockImplementation(async (_brandId, patch) =>
     mergeOnboardingState(
@@ -483,7 +518,7 @@ test('a tab left open while another one started over spends nothing', async () =
       patch,
     ),
   );
-  await press('Skip photos');
+  await press('Create 3 posts without photos');
   expect(await screen.findByRole('button', { name: 'Yes, that’s us' })).toBeTruthy();
   expect(starts()).toHaveLength(0);
 });
@@ -493,7 +528,7 @@ test('without a sponsor the reason is shown and the customer goes on without pos
   const page = open(savedBrand(), true);
   await sayYes();
   expect(screen.queryByRole('button', { name: 'Continue without posts' })).toBeNull();
-  await press('Skip photos');
+  await press('Create 3 posts without photos');
   expect(await screen.findByRole('alert')).toBeTruthy();
   await press('Continue without posts');
   await waitFor(() => expect(heading()).toBe('Choose your plan'));
@@ -504,7 +539,7 @@ test('an outdated choice is made again, and is no reason to go on without posts'
   refuseStart = refusal(409, 'direction_stale');
   open(savedBrand());
   await sayYes();
-  await press('Skip photos');
+  await press('Create 3 posts without photos');
   await screen.findByText(/^Your photos or brand details changed/);
   expect(screen.queryByRole('button', { name: 'Continue without posts' })).toBeNull();
 });
@@ -517,7 +552,7 @@ test('a start whose answer was lost shows the run it made instead of starting ag
   };
   open(savedBrand());
   await sayYes();
-  await press('Skip photos');
+  await press('Create 3 posts without photos');
   expect(await screen.findByRole('list', { name: 'Your first posts' })).toBeTruthy();
   expect(starts()).toHaveLength(1);
 });
@@ -527,7 +562,7 @@ test('when some posts did not finish, going on is a choice of its own', async ()
   const page = open(savedBrand());
   await loadImages();
   expect(await screen.findByText(/^1 of 3 ready. The rest didn’t finish/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Looks good' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Open my workspace|Choose a plan/ })).toBeNull();
   await press('Continue with what’s ready');
   await waitFor(() => expect(page.launch).toHaveBeenCalledTimes(1));
 });
@@ -555,10 +590,11 @@ test('while it is unknown whether posts were made, none are offered and nobody i
   open(savedBrand());
   await sayYes();
   expect(await screen.findByRole('button', { name: 'Continue without posts' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Skip photos' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Create 3 posts without photos' })).toBeNull();
+  finishImmediately = false;
   runUnreadable = false;
   await press('Try again');
-  expect(await screen.findByRole('button', { name: 'Skip photos' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Create 3 posts without photos' })).toBeTruthy();
   expect(starts()).toHaveLength(0);
 });
 
@@ -578,9 +614,9 @@ test('looking back at the details keeps them editable, and waits for what is not
   fireEvent.change(field, { target: { value: 'We import coffee.' } });
   fireEvent.blur(field);
   await press('Choose what to show');
-  expect(screen.queryByRole('button', { name: 'Skip photos' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Create 3 posts without photos' })).toBeNull();
   await act(async () => finishSave());
-  expect(await screen.findByRole('button', { name: 'Skip photos' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Create 3 posts without photos' })).toBeTruthy();
   expect(starts()).toHaveLength(0);
 });
 
@@ -657,7 +693,7 @@ test('when none of the businesses is right, the name already given can be kept',
   await waitFor(() => expect(page.saved().correctedFields).toContain('name'));
   expect(starts()).toHaveLength(0);
   await sayYes();
-  await press('Skip photos');
+  await press('Create 3 posts without photos');
   await waitFor(() => expect(starts()).toHaveLength(1));
   expect(screen.queryByRole('button', { name: /Luna bar/ })).toBeNull();
   expect(screen.queryByRole('button', { name: /Keep Luna/ })).toBeNull();
@@ -684,6 +720,7 @@ test('going in while the brand is still being read waits instead of being refuse
   await waitFor(() => expect(previews()).toHaveLength(1));
   await loadImages();
   await waitFor(() => expect(enterButton().disabled).toBe(false));
+  expect(screen.getByText('Want a second opinion?')).toBeTruthy();
   fireEvent.click(enterButton());
   await screen.findByText(/as soon as we finish reading/);
   expect(page.launch).not.toHaveBeenCalled();
@@ -704,7 +741,7 @@ const driveFile: OnboardingState['documents'][number] = {
 test('a Drive file alone starts the reading, also after a reload before starting', async () => {
   const page = open({ documents: [driveFile] });
   expect(heading()).toBe('Where can we find your brand?');
-  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discover my brand' }));
   await waitFor(() => expect(previews()).toHaveLength(1));
   expect(page.saved().intake).toMatchObject({ kind: 'documents', url: null });
   expect(page.saved().brand.website ?? null).toBeNull();
@@ -776,7 +813,7 @@ test('what was typed comes back after a refresh, for the same account only', asy
   cleanup();
   open();
   expect(box().value).toBe('Café Lu');
-  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discover my brand' }));
   await waitFor(() => expect(previews()).toHaveLength(1));
   await waitFor(() => expect(window.sessionStorage.length).toBe(0));
 });

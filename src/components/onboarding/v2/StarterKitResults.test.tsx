@@ -138,7 +138,7 @@ function showStored(value: OnboardingStarterRun) {
 }
 
 const names = () =>
-  screen.getAllByRole('listitem').map((item) => item.querySelector('p')?.textContent);
+  screen.getAllByRole('listitem').map((item) => item.querySelector(':scope > p')?.textContent);
 
 test('the first post that is there takes the large place and keeps it', () => {
   showStored(
@@ -202,6 +202,40 @@ test('a post whose sources were never recorded claims nothing about them', async
   expect(dialog.queryByText('Suggested caption')).toBeNull();
 });
 
+test('an unsaved caption stays editable and a retry updates the stored post', async () => {
+  const value = ready();
+  value.slots.creative_product.caption = { text: 'Draft', basis: 'ai_draft' };
+  const saved = ready();
+  saved.slots.creative_product.caption = { text: 'Our sunrise walk', basis: 'customer' };
+  const request = spyOn(http, 'request')
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(saved);
+  showStored(value);
+  fireEvent.load(screen.getByRole('img', { name: 'Promo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open Promo' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Promo' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Edit caption' }));
+  fireEvent.change(dialog.getByRole('textbox'), { target: { value: ' Our sunrise walk ' } });
+  const save = dialog.getByRole('button', { name: 'Save caption' });
+  fireEvent.click(save);
+  await dialog.findByRole('alert');
+  expect((dialog.getByRole('textbox') as HTMLTextAreaElement).value).toBe(' Our sunrise walk ');
+  fireEvent.click(save);
+  await dialog.findByText('Our sunrise walk');
+  expect(request.mock.calls[1]?.[0]).toMatchObject({
+    method: 'PUT',
+    path: `/api/onboarding/starter-kit/${ID}/caption`,
+    body: {
+      slot: 'creative_product',
+      assetId: ID,
+      runId: ID,
+      previousText: 'Draft',
+      text: 'Our sunrise walk',
+    },
+  });
+  expect(dialog.queryByRole('alert')).toBeNull();
+});
+
 test('a favorite shows as saved only once the brand has it, and a refusal says so', async () => {
   const value = run((slots) => {
     slots.creative_product = post(slots, ID);
@@ -241,4 +275,26 @@ test('on a later visit the saved favorite has the large place', () => {
   });
   fireEvent.load(screen.getByRole('img', { name: 'Promo' }));
   expect(names()[0]).toContain('Customer story');
+});
+
+test('a provider request, its review and its save are distinct from an available image', () => {
+  show(
+    run(({ creative_product: first, creative_brand_awareness: second, creative_hybrid: third }) => {
+      for (const slot of [first, second, third]) {
+        slot.status = 'running';
+        slot.attempts = 1;
+        slot.providerReservations = { image: 1, quality: 0 };
+      }
+      second.providerReservations.quality = 1;
+      third.quality = APPROVED;
+    }),
+  );
+  for (const status of [
+    'Creating the image',
+    'Reviewing the image and caption',
+    'Saving to your library',
+    '0 of 3 ready',
+  ])
+    expect(screen.getByText(status)).toBeTruthy();
+  expect(screen.queryByRole('img')).toBeNull();
 });

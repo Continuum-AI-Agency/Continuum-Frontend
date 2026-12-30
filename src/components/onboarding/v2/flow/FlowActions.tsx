@@ -24,6 +24,7 @@ export type FlowActionsProps = {
   /** On its way into the product. */
   entering: boolean;
   disabled: boolean;
+  planRequired: boolean;
   onSeePosts: () => void;
   onEnter: () => void;
 };
@@ -46,6 +47,7 @@ export function FlowActions({
   notice,
   entering,
   disabled,
+  planRequired,
   onSeePosts,
   onEnter,
 }: FlowActionsProps) {
@@ -54,11 +56,15 @@ export function FlowActions({
   const missing = posts?.outcome === 'incomplete' || posts?.outcome === 'slow';
   const status =
     notice ??
-    (posts ? t(STATUS[posts.outcome], { ready: posts.loaded, total: posts.total }) : null);
+    (posts?.outcome === 'making' && !posts.loaded
+      ? t('xpWaitingForPost')
+      : posts
+        ? t(STATUS[posts.outcome], { ready: posts.loaded, total: posts.total })
+        : null);
   const label = entering
     ? t('xpFinishing')
     : posts && !missing
-      ? t('xpLooksGood')
+      ? t(planRequired ? 'xpNextPlan' : 'xpLooksGood')
       : t(posts && posts.loaded > 0 ? 'xpFlowContinueReady' : 'xpFlowContinueWithout');
 
   return (
@@ -76,12 +82,16 @@ export function FlowActions({
           {t('xpFlowChoosePhotos')}
         </Button>
       ) : null}
-      {posts || canSkipPosts || entering ? (
+      {(posts && posts.outcome !== 'making') || canSkipPosts || entering ? (
         <Button
           size="lg"
           variant={reviewable || entering || (posts && !missing) ? 'default' : 'outline'}
-          className="h-auto min-h-[44px] w-full whitespace-normal"
-          disabled={disabled || entering || posts?.outcome === 'making'}
+          className={
+            reviewable
+              ? 'h-auto min-h-11 w-full rounded-full bg-orange-500 text-black hover:bg-orange-400'
+              : 'h-auto min-h-11 w-full whitespace-normal'
+          }
+          disabled={disabled || entering}
           aria-busy={entering}
           onClick={onEnter}
         >

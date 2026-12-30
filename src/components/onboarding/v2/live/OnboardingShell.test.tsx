@@ -110,12 +110,12 @@ test('nothing is claimed about a brand before something is known', () => {
   expect(screen.queryByRole('progressbar')).toBeNull();
 });
 
-test('a source is named while it is read and when it cannot be, and is quiet once it is done', () => {
+test('a source is named while it is read and when it cannot be, and reports the source it finished reading', () => {
   const { rerender } = render(shell({ brand: { ...EMPTY, sources: [site('reading')] } }));
   const status = screen.getByRole('status');
   expect(status.textContent).toBe('Reading cafeluna.mx');
   rerender(shell({ brand: { ...EMPTY, sources: [site('ready')] } }));
-  expect(status.textContent).toBe('');
+  expect(status.textContent).toBe('Read cafeluna.mx');
   const unavailable: OnboardingSourceStatus = {
     id: 'ig',
     kind: 'instagram',

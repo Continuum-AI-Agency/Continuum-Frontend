@@ -21,7 +21,8 @@ test('time a run spent standing still before this visit counts, and a wrong cloc
   const now = Date.parse('2026-12-29T12:00:00Z');
   const active = (updatedAt: string) => patienceFor({ active: true, updatedAt }, now);
   const fresh = active('2026-12-29T12:00:00Z');
-  expect(active('2026-12-29T11:59:00Z')).toBe(fresh - 60_000);
+  expect(fresh).toBe(60_000);
+  expect(active('2026-12-29T11:59:40Z')).toBe(fresh - 20_000);
   expect(active('2026-12-29T09:00:00Z')).toBe(0);
   expect(active('2026-12-29T13:00:00Z')).toBe(fresh);
   expect(active('unknown')).toBe(fresh);

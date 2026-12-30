@@ -55,7 +55,7 @@ test.each([
 ])('%s alone is enough', async (typed, kind, url) => {
   const { onSubmit } = open();
   type(typed);
-  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discover my brand' }));
   await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
   expect(await onSubmit.mock.results[0]?.value).toMatchObject({
     ok: true,
@@ -75,7 +75,7 @@ test('files are enough on their own', async () => {
   const file = new File(['guide'], 'brand-guide.pdf', { type: 'application/pdf' });
   attach(view.container, file);
   expect(screen.getByText('brand-guide.pdf')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discover my brand' }));
   await waitFor(() => expect(onSubmit.mock.calls[0]?.[1]).toEqual([file]));
   expect(onSubmit.mock.calls[0]?.[0].hasDocuments).toBe(true);
 });
@@ -84,7 +84,9 @@ test('waiting for Drive keeps Start disabled and does not submit on Enter', () =
   const { onSubmit } = open({ importing: true });
   type('cafeluna.mx');
   fireEvent.keyDown(box(), { key: 'Enter' });
-  expect((screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement).disabled).toBe(true);
+  expect(
+    (screen.getByRole('button', { name: 'Discover my brand' }) as HTMLButtonElement).disabled,
+  ).toBe(true);
   expect(onSubmit).not.toHaveBeenCalled();
 });
 
@@ -98,7 +100,7 @@ test('a repeated file appears once and removing the queue keeps the link', async
   attach(view.container, new File(['copy'], 'notes.docx'));
   fireEvent.click(screen.getByRole('button', { name: 'Remove all' }));
   expect(screen.queryByText('guide.pdf')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discover my brand' }));
   await waitFor(() => expect(onSubmit.mock.calls[0]?.[1]).toEqual([]));
   expect(onSubmit.mock.calls[0]?.[0].text).toBe('cafeluna.mx');
 });
@@ -106,16 +108,16 @@ test('a repeated file appears once and removing the queue keeps the link', async
 test('a finished Drive import is enough on its own', async () => {
   const { onSubmit } = open({ documentCount: 2 });
   expect(screen.getByText('2 files added')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discover my brand' }));
   await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
 });
 
 test('nothing given, or a group link, is explained and not sent', () => {
   const { onSubmit } = open();
-  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discover my brand' }));
   expect(screen.getByRole('alert').textContent).toContain('Paste a link');
   type('facebook.com/groups/acme');
-  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discover my brand' }));
   expect(screen.getByRole('alert').textContent).toContain('Facebook business Page');
   expect(onSubmit).not.toHaveBeenCalled();
 });
@@ -126,16 +128,18 @@ test('a failed save keeps what was typed', async () => {
   });
   open({ onSubmit });
   type('Café Luna');
-  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discover my brand' }));
   await waitFor(() => expect(onSubmit).toHaveBeenCalled());
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy());
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Discover my brand' })).toBeTruthy(),
+  );
   expect(box().value).toBe('Café Luna');
 });
 
 test('an answer that could not be taken explains itself and stays in the box', async () => {
   open({ onSubmit: async () => ({ ok: false, reason: 'too_long' }) });
   type('Café Luna');
-  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Discover my brand' }));
   await screen.findByRole('alert');
   expect(box().value).toBe('Café Luna');
 });

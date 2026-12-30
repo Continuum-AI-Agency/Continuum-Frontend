@@ -101,7 +101,7 @@ export function OnboardingShell({
         </div>
         <main
           ref={panelRef}
-          className="pointer-events-auto flex min-w-0 flex-1 flex-col bg-background/90 lg:backdrop-blur-xl lg:sticky lg:top-0 lg:h-dvh motion-safe:transition-colors motion-safe:duration-300"
+          className="pointer-events-auto flex min-w-0 flex-1 flex-col bg-background lg:sticky lg:top-0 lg:h-dvh motion-safe:transition-colors motion-safe:duration-300"
         >
           <div
             className={cn(

@@ -73,6 +73,7 @@ export function LiveBrandPreview({ brand, identityRef, children }: LiveBrandPrev
             />
           ) : null}
           <p
+            data-brand-identity
             className={cn(
               horizonDisplayFont.className,
               'min-w-0 truncate text-[clamp(2rem,1.25rem+3vw,4rem)] leading-[1.2] tracking-tight',
@@ -129,6 +130,7 @@ function SourceLine({ sources }: { sources: OnboardingSourceStatus[] }) {
         ),
     );
   const reading = named('reading');
+  const ready = named('ready');
   const unreadable = named('unavailable');
 
   return (
@@ -137,7 +139,9 @@ function SourceLine({ sources }: { sources: OnboardingSourceStatus[] }) {
         ? t('liveReading', { source: reading })
         : unreadable
           ? t('liveUnreadable', { source: unreadable })
-          : null}
+          : ready
+            ? t('xpLiveFound', { source: ready })
+            : null}
     </p>
   );
 }

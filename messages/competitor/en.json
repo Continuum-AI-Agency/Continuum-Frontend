@@ -448,6 +448,9 @@
   "accountsMenuLinkedin": "Ads and organic are separate sign-ins: one for ad accounts, one for your profile and Pages.",
   "accountsMenuX": "Your X profile and its posts.",
   "accountsMenuOpenai": "ChatGPT Ads uses an API key, not a sign-in. Add it later in Settings, under Integrations.",
+  "accountsBenefitInstagram": "We look for photos for your first posts in what @{handle} shares publicly. Connect it and we can read them with your own access, in case Instagram limits ours.",
+  "accountsBenefitFacebook": "You gave us a Facebook Page. If it has a linked Instagram, connect it and your first posts can start from its recent photos.",
+  "accountsBenefitNone": "Connect your Instagram and your first posts can start from its recent photos.",
   "examplesOpen": "See how other brands post",
   "examplesOpenHint": "Optional. Recent public Instagram posts from competitors we have on file, not from you.",
   "examplesTitle": "Posts from other brands",
@@ -461,5 +464,9 @@
   "examplesBrandBusy": "Instagram is limiting requests right now. Try again in a few minutes.",
   "examplesBrandUnavailable": "We couldn’t load this brand’s posts.",
   "examplesPostBy": "Post by {name}",
-  "examplesNoCounts": "Likes and comments not available"
+  "examplesNoCounts": "Likes and comments not available",
+  "examplesPatterns": "In these {total} posts: {patterns}",
+  "examplesPatternReels": "{count} are Reels",
+  "examplesPatternQuestions": "{count} ask a question",
+  "examplesPatternShortCaptions": "{count} keep the caption under {limit} characters"
 }
