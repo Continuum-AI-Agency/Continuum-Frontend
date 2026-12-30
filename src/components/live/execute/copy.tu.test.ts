@@ -4,11 +4,11 @@ import { executeCopyFor } from './copy';
 
 // Product copy in Spanish says «tú» (es-MX), never «vos». The Ejecutar card and board said
 // «Elegí responsable», «Pedíselo… aplicalo», «Probá de nuevo», «escribí… aprobalo» (fase1-prod,
-// 2026-12-30). Every Spanish string these two copies hold, functions called with a sample, is read.
+// 2026-12-30), and the client's column said «necesita de vos» and «Aprobado por vos». Every Spanish string these two copies hold, functions called with a sample, is read.
 
 /** Voseo imperatives and present forms these copies used, plus the common ones around them. */
 const VOSEO =
-  /(?<!\p{L})(elegí|pedí(selo|le)?|aplicalo|aprobalo|ejecutalo|probá|escribí|cargá|volvé|revisá|tenés|podés|querés|mirá|tocá|abrí|usá|agregá|hacé|confirmá|esperá|intentá|asigná|fijate|acá)(?!\p{L})/iu;
+  /(?<!\p{L})(elegí|pedí(selo|le)?|aplicalo|aprobalo|ejecutalo|probá|escribí|cargá|volvé|revisá|tenés|podés|querés|mirá|tocá|abrí|usá|agregá|hacé|confirmá|esperá|intentá|asigná|fijate|acá|vos)(?!\p{L})/iu;
 
 function stringsOf(value: unknown, path: string, out: Array<[string, string]>): void {
   if (typeof value === 'string') out.push([path, value]);

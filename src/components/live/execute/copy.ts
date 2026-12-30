@@ -44,7 +44,7 @@ const ES = {
   heroSubAgency:
     'Lo aprobado ya no se pierde en el chat: cada decisión tiene dueño, fecha y un resultado medido.',
   heroSubClient:
-    'Lo que la agencia necesita de vos para avanzar, y cómo van los cambios que aprobaste.',
+    'Lo que la agencia necesita de ti para avanzar, y cómo van los cambios que aprobaste.',
   kpiTodo: 'Por hacer',
   kpiTodoNote: 'pendiente, programado o en curso',
   kpiDone: 'Hecho esta semana',
@@ -89,7 +89,7 @@ const ES = {
   allClear: 'Todo en orden',
   missingChecks: (n: number) => (n === 1 ? 'Falta 1 control' : `Faltan ${n} controles`),
   missingChecksTitle: 'Faltan controles',
-  approvedByYou: 'Aprobado por vos',
+  approvedByYou: 'Aprobado por ti',
   waitsClientApproval: 'Espera aprobación del cliente',
   waitsYourApproval: 'Espera tu aprobación',
   blockers: 'Qué falta del cliente',
