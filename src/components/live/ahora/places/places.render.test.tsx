@@ -3,14 +3,15 @@
 // competencia», drawn from the gallery's invented morning and afternoon (../../__gallery__/ahora.ts,
 // in the Backend's shapes) through the slot router the canvas uses: what each one says, what its
 // buttons run, «En pausa» on the paid ones while the brand waits to pay, and the slot drawing as
-// before (no place) when its module has nothing to say.
+// before (no place) when its module has nothing to say. One board found on a real brand
+// (the gallery's `lacking`, invented data) checks a week whose reach is not measured yet.
 
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
 import type { LiveAction, LiveModule } from '@continuum/contracts';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
-import { ahoraSceneModules } from '../../__gallery__/ahora';
+import { type AhoraScene, ahoraSceneModules } from '../../__gallery__/ahora';
 import { ArchetypeActionsProvider } from '../../archetypes/actions';
 import { LIVE_OPEN_EXECUTE_EVENT } from '../../execute/events';
 import type { LiveStreamSection } from '../../layout/solver';
@@ -32,7 +33,7 @@ function place(
     scene = 'morning',
     paused = false,
     today = '2026-12-30',
-  }: { scene?: 'morning' | 'afternoon'; paused?: boolean; today?: string } = {},
+  }: { scene?: AhoraScene; paused?: boolean; today?: string } = {},
 ) {
   const modules = ahoraSceneModules(scene, 'es');
   const members = types.flatMap((type) => modules.find((module) => module.type === type) ?? []);
@@ -282,9 +283,21 @@ describe('«Semana orgánica» on Ahora', () => {
       'Interacciones3,140+4%',
       // No change for what went out: what it is out of, and what did not go out.
       'Publicadas9 de 156 no salieron',
-      // Followers as counted, no plus sign added; the change says it fell.
-      'Seguidores nuevos212−3%',
+      // New followers are a gain, signed as the approved mockup draws them; the change says it fell.
+      'Seguidores nuevos+212−3%',
     ]);
+  });
+
+  it('a figure not measured yet says so in words, never «—»', () => {
+    place('organicWeek', ['home-organic-week'], { scene: 'lacking' });
+    const figures = screen.getAllByTestId('live-ahora-organic-figure');
+    expect(figures.map((figure) => figure.textContent)).toEqual([
+      'AlcanceSin medir todavía',
+      'InteraccionesSin medir todavía',
+      'Publicadas4 de 12',
+      'Programadas6',
+    ]);
+    expect(figures.some((figure) => figure.textContent?.includes('—'))).toBe(false);
   });
 });
 

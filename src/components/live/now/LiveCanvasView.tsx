@@ -322,6 +322,7 @@ function CanvasLayer({
             locale,
             contentOf: contentSizeOf,
             paused: Boolean(pause),
+            scoutQuiet: Boolean(ahora.scoutNight?.quiet),
           })
         : null,
     [ahora, forLayout, locale, pause],
@@ -470,13 +471,20 @@ function CanvasLayer({
             stream={stream}
             modules={drawn}
             scroll={scroll}
-            lede={call ? call.lede : lede ? <CanvasLede /> : undefined}
+            lede={call ? call.lede : lede ? <CanvasLede scout={!ahora} /> : undefined}
             top={ahora ? <AhoraPill ahora={ahora} /> : undefined}
             dense={Boolean(ahora)}
             renderSection={
               ahora
                 ? (section, tools) =>
-                    ahoraPlaceOf({ section, byId: drawnById, locale, day: ahoraDay, tools })
+                    ahoraPlaceOf({
+                      section,
+                      byId: drawnById,
+                      locale,
+                      day: ahoraDay,
+                      tools,
+                      scoutNight: ahora.scoutNight?.findings,
+                    })
                 : undefined
             }
             sectionTools={

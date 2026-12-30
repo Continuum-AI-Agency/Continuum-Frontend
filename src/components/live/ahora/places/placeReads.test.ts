@@ -1,7 +1,7 @@
 // What Ahora's places read from the modules the Backend serves (the gallery's invented morning and
 // afternoon, ../../__gallery__/ahora.ts, in the Backend's shapes): the month's pace off its first
 // row, the best pieces off each grid, the pieces waiting in the studio, the tiring ad, what ran
-// overnight, the planner's week and the organic week.
+// overnight (Optimizer's and Scout's, one «Anoche»), the planner's week and the organic week.
 
 import { describe, expect, it } from 'bun:test';
 import {
@@ -13,11 +13,13 @@ import {
   kpiStripDataSchema,
   type MediaGridData,
   mediaGridDataSchema,
+  type ScoutFinding,
   type TableData,
   tableDataSchema,
 } from '@continuum/contracts';
 import { ahoraSceneModules } from '../../__gallery__/ahora';
 import {
+  ahoraNightOf,
   bestOf,
   competitionOf,
   daysToMonthEnd,
@@ -191,6 +193,56 @@ describe('overnightOf', () => {
   });
 });
 
+describe('ahoraNightOf', () => {
+  const optimizer = () => {
+    const found = ahoraSceneModules('morning', 'es').find((m) => m.type === 'home-overnight');
+    if (!found) throw new Error('no overnight');
+    return found;
+  };
+  const finding = (id: string, firedAt: string): ScoutFinding =>
+    ({
+      id,
+      firedAt,
+      headline: 'El costo por clase subió 28% anoche',
+      why: 'Dos conjuntos se quedaron sin audiencia.',
+    }) as ScoutFinding;
+
+  it('one night: what Scout found sits among what the Optimizer did, by its time', () => {
+    const night = ahoraNightOf(
+      optimizer(),
+      [finding('f1', '2026-12-30T09:10:00.000Z')],
+      '2026-12-30',
+      'America/Mexico_City',
+    );
+    expect(night?.map((item) => [item.time, item.mark, item.actor])).toEqual([
+      ['02:00', 'meta', expect.anything()],
+      ['03:10', 'scout', 'Scout'],
+      ['06:00', 'organic', expect.anything()],
+      ['06:40', 'meta', expect.anything()],
+    ]);
+    expect(night?.[1]).toMatchObject({
+      id: 'scout:f1',
+      title: 'El costo por clase subió 28% anoche',
+      body: 'Dos conjuntos se quedaron sin audiencia.',
+    });
+  });
+
+  it('Scout alone fills the night when the Optimizer read has nothing, and nothing is null', () => {
+    const scout = [finding('f1', '2026-12-30T09:10:00.000Z')];
+    expect(ahoraNightOf(undefined, scout, '2026-12-30', 'America/Mexico_City')).toHaveLength(1);
+    // A finding from the afternoon is not the night's.
+    expect(
+      ahoraNightOf(
+        undefined,
+        [finding('f2', '2026-12-30T20:00:00.000Z')],
+        '2026-12-30',
+        'America/Mexico_City',
+      ),
+    ).toBeNull();
+    expect(ahoraNightOf(optimizer(), scout, null, 'America/Mexico_City')).toBeNull();
+  });
+});
+
 describe('plannerWeekOf', () => {
   const week = (scene: 'morning' | 'afternoon' = 'morning'): CalendarData =>
     calendarDataSchema.parse(moduleOf(scene, 'planner-week-glance'));
@@ -330,12 +382,32 @@ describe('organicWeekOf', () => {
       ['Alcance', '48,200', null],
       ['Interacciones', '3,140', null],
       ['Publicadas', '9 de 15', '6 no salieron'],
-      ['Seguidores nuevos', '212', null],
+      ['Seguidores nuevos', '+212', null],
     ]);
     expect(
       organicWeekOf(strip(), '2026-12-30', 'es').map((f) => f.figure.delta?.value ?? null),
     ).toEqual([9, 4, null, -3]);
     expect(organicWeekOf(strip(), '2026-12-30', 'en')[2]?.value).toBe('9 of 15');
+  });
+
+  it('draws new followers signed, as the approved S1 does: a gain with «+», no sign on zero or a loss', () => {
+    const data = strip();
+    const followers = data.figures[3];
+    if (!followers) throw new Error('no followers figure');
+    const withValue = (value: number | null, label = followers.label) => ({
+      ...data,
+      figures: [{ ...followers, label, value, delta: undefined }],
+    });
+    const drawn = (read: ReturnType<typeof organicWeekOf>) => read[0]?.value;
+    expect(drawn(organicWeekOf(withValue(1_240), '2026-12-30', 'es'))).toBe('+1,240');
+    expect(drawn(organicWeekOf(withValue(0), '2026-12-30', 'es'))).toBe('0');
+    expect(drawn(organicWeekOf(withValue(-5), '2026-12-30', 'es'))).not.toContain('+');
+    // Not measured yet is said in words, never «—» or a signed zero.
+    expect(drawn(organicWeekOf(withValue(null), '2026-12-30', 'es'))).toBe('Sin medir todavía');
+    // The module's own language may differ from the page's.
+    expect(drawn(organicWeekOf(withValue(40, 'New followers'), '2026-12-30', 'es'))).toBe('+40');
+    // Any other count stays unsigned.
+    expect(drawn(organicWeekOf(withValue(40, 'Interacciones'), '2026-12-30', 'es'))).toBe('40');
   });
 
   it('a figure last read before yesterday says its day, never passing for today', () => {
@@ -370,6 +442,28 @@ describe('organicWeekOf', () => {
     expect(
       organicWeekOf(mixed, '2026-12-30', 'es').map((f) => f.figure.delta?.versus ?? null),
     ).toEqual(['vs semana anterior', 'vs mes anterior', null]);
+  });
+});
+
+describe('organicWeekOf, a figure not measured yet', () => {
+  it('says so in words, never «—» or 0', () => {
+    const week = {
+      window: '2026-12-28 – 2027-01-03',
+      figures: [
+        { label: 'Alcance', value: null, unit: 'count' },
+        { label: 'Interacciones', value: null, unit: 'count' },
+        { label: 'Publicadas', value: 5, unit: 'count', outOf: 16 },
+      ],
+    };
+    const data = kpiStripDataSchema.parse(week);
+    expect(
+      organicWeekOf(data, '2026-12-30', 'es').map(({ value, measured }) => [value, measured]),
+    ).toEqual([
+      ['Sin medir todavía', false],
+      ['Sin medir todavía', false],
+      ['5 de 16', true],
+    ]);
+    expect(organicWeekOf(data, '2026-12-30', 'en')[0]?.value).toBe('Not measured yet');
   });
 });
 

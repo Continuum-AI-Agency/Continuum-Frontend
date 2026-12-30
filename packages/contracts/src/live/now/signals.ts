@@ -174,19 +174,42 @@ const approvals: Reader = (_module, data) => {
   );
 };
 
+/** The night «Anoche» is about: from 22:00 yesterday to 07:00 today, local, in ms. */
+function nightOf(clock: LiveAhoraClock): readonly [number, number] | null {
+  const from = liveAhoraLocalInstant(liveAhoraAddDays(clock.date, -1), '22:00', clock);
+  const to = liveAhoraLocalInstant(clock.date, '07:00', clock);
+  return from === null || to === null ? null : [from, to];
+}
+
 /** M3: one signal per thing that ran on its own between 22:00 and 07:00 local. */
 const overnight: Reader = (_module, data, clock) => {
   const feed = data as FeedData;
-  if (!Array.isArray(feed.items)) return [];
-  const yesterday = liveAhoraAddDays(clock.date, -1);
-  const from = liveAhoraLocalInstant(yesterday, '22:00', clock);
-  const to = liveAhoraLocalInstant(clock.date, '07:00', clock);
-  if (from === null || to === null) return [];
+  const night = nightOf(clock);
+  if (!Array.isArray(feed.items) || !night) return [];
   return feed.items.flatMap((item) => {
     const at = timeOf(item.at);
-    return at >= from && at < to ? [signal('M3', 'overnight', item.id, at)] : [];
+    return at >= night[0] && at < night[1] ? [signal('M3', 'overnight', item.id, at)] : [];
   });
 };
+
+/**
+ * M3 for what Scout found overnight (its own read, not a module of Now): «Anoche» is one place for
+ * what ran on its own and what Scout saw while the brand slept. `from` names the read it came from.
+ */
+export function liveAhoraNightSignals(
+  found: readonly { id: string; at: string }[],
+  clock: LiveAhoraClock,
+  from: string,
+): LiveAhoraSignal[] {
+  const night = nightOf(clock);
+  if (!night) return [];
+  return found.flatMap((item) => {
+    const at = timeOf(item.at);
+    return at >= night[0] && at < night[1]
+      ? [{ ...signal('M3', 'overnight', item.id, at), from }]
+      : [];
+  });
+}
 
 const figureValue = (figure: LiveFigure | undefined): number | null =>
   typeof figure?.value === 'number' && Number.isFinite(figure.value) ? figure.value : null;
