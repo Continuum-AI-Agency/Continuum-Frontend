@@ -52,6 +52,12 @@ type BoardCopy = {
     reconnect: string;
     removed: string;
     removeFailed: string;
+    /** The Backend refused: the person is neither an owner/admin of the brand nor the login's owner. */
+    removeNotAllowed: string;
+    /** The Backend refused: scheduled posts still publish through the link. */
+    removeScheduled: string;
+    /** The Backend refused: reads take this link now (the twins changed since the board loaded). */
+    removeStale: string;
   };
 };
 
@@ -147,6 +153,11 @@ const ES: BoardCopy = {
     reconnect: 'Volver a conectar',
     removed: 'Quitaste la conexión que no se usaba.',
     removeFailed: 'No se pudo quitar la conexión. Prueba de nuevo.',
+    removeNotAllowed:
+      'No se quitó. Solo quien conectó esta cuenta o un administrador de la marca puede quitarla.',
+    removeScheduled:
+      'No se quitó: hay publicaciones programadas que salen por esta conexión. Muévelas primero.',
+    removeStale: 'No se quitó: las conexiones cambiaron. Revisa cuál se lee ahora.',
   },
 };
 
@@ -227,6 +238,11 @@ const EN: BoardCopy = {
     reconnect: 'Reconnect',
     removed: 'You removed the unused connection.',
     removeFailed: 'The connection could not be removed. Try again.',
+    removeNotAllowed:
+      'Not removed. Only the person who connected this account or a brand admin can remove it.',
+    removeScheduled:
+      'Not removed: scheduled posts publish through this connection. Move them first.',
+    removeStale: 'Not removed: the connections changed. Check which one is read now.',
   },
 };
 
