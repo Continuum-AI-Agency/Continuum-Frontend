@@ -14,6 +14,8 @@ export function useExecutableLocale(): ExecutableLocale {
 }
 
 export type ExecutableCopy = {
+  /** The language the copy is in: a value's money is spelled in it (formatLiveMoney). */
+  locale: ExecutableLocale;
   preview: string;
   previewing: string;
   previewAgain: string;
@@ -55,6 +57,7 @@ export type ExecutableCopy = {
 };
 
 const ES: ExecutableCopy = {
+  locale: 'es',
   preview: 'Previsualizar',
   previewing: 'Preparando…',
   previewAgain: 'Previsualizar de nuevo',
@@ -99,6 +102,7 @@ const ES: ExecutableCopy = {
 };
 
 const EN: ExecutableCopy = {
+  locale: 'en',
   preview: 'Preview',
   previewing: 'Preparing…',
   previewAgain: 'Preview again',

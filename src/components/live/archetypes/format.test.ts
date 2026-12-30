@@ -28,8 +28,16 @@ describe('formatFigureValue', () => {
       '$1,234 USD',
     );
     expect(formatFigureValue({ value: 1234, unit: 'currency', currency: 'MXN' }, 'es')).toBe(
-      '$1234 MXN',
+      '$1,234 MXN',
     );
+    expect(formatFigureValue({ value: 80, unit: 'currency', currency: 'MXN' }, 'es')).toBe(
+      '$80.00 MXN',
+    );
+    expect(
+      formatFigureValue({ value: 48_200, unit: 'currency', currency: 'MXN' }, 'es', {
+        compact: true,
+      }),
+    ).toBe('$48.2\u00a0mil MXN');
     expect(
       formatFigureValue({ value: 30_500, unit: 'currency', currency: 'MXN' }, 'en', {
         compact: true,
@@ -41,12 +49,12 @@ describe('formatFigureValue', () => {
   it('reads percent in display units and ratio as a share', () => {
     expect(formatFigureValue({ value: 22, unit: 'percent' }, 'en')).toBe('22%');
     expect(formatFigureValue({ value: 0.253, unit: 'ratio' }, 'en')).toBe('25.3%');
-    expect(formatFigureValue({ value: 22.5, unit: 'percent' }, 'es')).toBe('22,5\u00a0%');
+    expect(formatFigureValue({ value: 22.5, unit: 'percent' }, 'es')).toBe('22.5%');
   });
 
   it('formats multipliers, durations, days, scores and counts per locale', () => {
     expect(formatFigureValue({ value: 2.346, unit: 'multiplier' }, 'en')).toBe('2.35×');
-    expect(formatFigureValue({ value: 2.346, unit: 'multiplier' }, 'es')).toBe('2,35×');
+    expect(formatFigureValue({ value: 2.346, unit: 'multiplier' }, 'es')).toBe('2.35×');
     expect(formatFigureValue({ value: 45, unit: 'seconds' }, 'en')).toBe('45s');
     expect(formatFigureValue({ value: 299, unit: 'seconds' }, 'en')).toBe('4m 59s');
     expect(formatFigureValue({ value: 7500, unit: 'seconds' }, 'en')).toBe('2h 5m');
@@ -100,7 +108,7 @@ describe('dates', () => {
 describe('axis ticks', () => {
   it('keep the symbol and drop the ISO code the legend already names', () => {
     expect(formatAxisValue(45, 'currency', 'MXN', 'en')).toBe('$45');
-    expect(formatAxisValue(2795, 'currency', 'MXN', 'es')).toMatch(/^\$2,8\s?mil$/);
+    expect(formatAxisValue(2795, 'currency', 'MXN', 'es')).toMatch(/^\$2\.8\s?mil$/);
     expect(formatAxisValue(3, 'count', undefined, 'en')).toBe('3');
   });
 });

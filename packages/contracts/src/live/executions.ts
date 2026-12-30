@@ -525,6 +525,11 @@ export const executionMeasurementSchema = z.object({
   metric: z.string().nullable(),
   before: z.number().nullable(),
   after: z.number().nullable(),
+  /**
+   * The ad account's currency (ISO 4217) the reading stated, so a money metric reads «$468 MXN»
+   * (executionMoneyCurrency). Absent on measurements taken before it was recorded.
+   */
+  currency: z.string().min(3).max(3).nullable().optional(),
   note: z.string().nullable(),
 });
 export type ExecutionMeasurement = z.infer<typeof executionMeasurementSchema>;
@@ -1098,7 +1103,20 @@ export function executionVerdictOf(input: {
   return improved ? 'worked' : 'did_not_work';
 }
 
-// ── Rows (public.live_executions / _steps / _events) ─────────────────────────────────────────
+/**
+ * The currency an Execution's measured money is in («$468 MXN»): the one a reading stated, else
+ * the account's currency a step's diff carries. Null when neither says (the figure goes without
+ * its code).
+ */
+export function executionMoneyCurrency(
+  execution: Pick<Execution, 'measurements' | 'steps'>,
+): string | null {
+  const read = execution.measurements.find((m) => m.currency)?.currency;
+  if (read) return read;
+  return execution.steps.find((step) => step.diff.target?.currency)?.diff.target?.currency ?? null;
+}
+
+// ── Rows (public.live_executions / _steps / _events)─────────────────────────────────────────
 
 export const liveExecutionRowSchema = z.object({
   id: z.string(),

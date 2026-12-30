@@ -5,6 +5,7 @@
 // ("$", "K", "%"), then lands on exactly the string the form wrote. A background refresh, the first
 // draw and reduced motion show the new string at once. Nothing moves at rest.
 
+import { liveNumberFormat, liveNumberLocale } from '@continuum/contracts';
 import { animate, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import type { ArchetypeLocale } from '../archetypes/copy';
@@ -12,8 +13,13 @@ import { changeIsIntended, duration, easing } from './motion';
 
 type Parsed = { prefix: string; value: number; digits: number; suffix: string };
 
-function separators(locale: ArchetypeLocale): { group: string; decimal: string } {
-  const parts = new Intl.NumberFormat(locale).formatToParts(12345.6);
+/** The marks a figure's text was written in: the money's country when it ends in an ISO code. */
+function marksOf(text: string, locale: ArchetypeLocale): string {
+  return liveNumberLocale(locale, /\b([A-Z]{3})$/.exec(text.trim())?.[1]);
+}
+
+function separators(tag: string): { group: string; decimal: string } {
+  const parts = liveNumberFormat(tag, {}).formatToParts(12345.6);
   return {
     group: parts.find((part) => part.type === 'group')?.value ?? ',',
     decimal: parts.find((part) => part.type === 'decimal')?.value ?? '.',
@@ -24,7 +30,7 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&
 
 /** A formatted figure as the words around its number and the number itself; null when it has none. */
 export function parseFigure(text: string, locale: ArchetypeLocale): Parsed | null {
-  const { group, decimal } = separators(locale);
+  const { group, decimal } = separators(marksOf(text, locale));
   const pattern = new RegExp(
     `^(.*?)(-?\\d[\\d${escapeRegExp(group)}\\u00a0\\u202f]*(?:${escapeRegExp(decimal)}\\d+)?)(.*)$`,
     'u',
@@ -39,7 +45,7 @@ export function parseFigure(text: string, locale: ArchetypeLocale): Parsed | nul
 }
 
 function spell(parsed: Parsed, value: number, locale: ArchetypeLocale): string {
-  const number = new Intl.NumberFormat(locale, {
+  const number = liveNumberFormat(marksOf(parsed.suffix, locale), {
     minimumFractionDigits: parsed.digits,
     maximumFractionDigits: parsed.digits,
   }).format(value);

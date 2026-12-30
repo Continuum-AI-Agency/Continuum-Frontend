@@ -567,7 +567,7 @@ describe('the kept board', () => {
     // The month turned and its close was not read yet: never the old value as if it were now.
     expect(screen.getByTestId('spend').textContent).toContain('Cómo cerró diciembre se lee con «Actualizar».');
     expect(screen.getByTestId('spend').textContent).not.toContain('El 28 dic:');
-    expect(screen.getByTestId('channels').textContent).toContain('+12 %');
+    expect(screen.getByTestId('channels').textContent).toContain('+12%');
     expect(screen.getByTestId('channels').textContent).not.toContain('Actualizado');
     cleanup();
     const refreshed = fixBoardView('es', {}, { refreshedAt: '2026-12-31T15:00:00.000Z' });
@@ -596,8 +596,8 @@ describe('the kept board', () => {
     render(<div data-testid="spend">{marks.get(FIX_MODULE_SPEND)?.foot}</div>);
     const spend = screen.getByTestId('spend').textContent ?? '';
     expect(spend).toContain('mes nuevo');
-    expect(spend).toContain('Diciembre cerró en $185.900 USD.');
-    expect(spend).toContain('El 28 dic iba en $6300 USD.');
+    expect(spend).toContain('Diciembre cerró en $185,900 USD.');
+    expect(spend).toContain('El 28 dic iba en $6,300 USD.');
     expect(spend).not.toContain('El 28 dic: ');
     cleanup();
 
@@ -697,7 +697,7 @@ describe('the kept board', () => {
       </>,
     );
     const chips = screen.getAllByTestId('call-change');
-    expect(chips.map((chip) => chip.textContent)).toEqual(['−8 %', 'sin comparación', 'reading…']);
+    expect(chips.map((chip) => chip.textContent)).toEqual(['−8%', 'sin comparación', 'reading…']);
     expect(screen.getByTestId('call-kept-note').textContent).toContain('Las notas no se releen');
   });
 });

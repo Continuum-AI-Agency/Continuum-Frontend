@@ -4,6 +4,7 @@
 // stage, with the conversion from the step before written between them. The stage where the most
 // volume is lost (the read's `leakKey`) is named in words and marked.
 
+import { liveNumberFormat } from '@continuum/contracts';
 import { TrendingDown } from '@/components/icons';
 import { funnelStageElement } from '@/components/live/ask/elements';
 import { SelectableRow } from '@/components/live/ask/Selectable';
@@ -14,7 +15,7 @@ import { ArchetypeRoot, FigureValue } from '../primitives';
 import type { ArchetypeViewProps } from '../types';
 
 function conversionLabel(fraction: number, locale: string): string {
-  return new Intl.NumberFormat(locale, {
+  return liveNumberFormat(locale, {
     style: 'percent',
     maximumFractionDigits: fraction < 0.01 ? 2 : 1,
   }).format(fraction);

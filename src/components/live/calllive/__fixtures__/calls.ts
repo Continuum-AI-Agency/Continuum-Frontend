@@ -93,9 +93,9 @@ export function fixNewModule(lang: Lang, patch: Partial<CallCard> = {}): CallCar
 
 export function fixNote(lang: Lang, patch: Partial<CallCard> = {}): CallCard {
   return base(2, {
-    title: say(lang, 'Decisión · 28 dic: subir 20 % el presupuesto en enero', 'Decision · Dec 28: raise the budget 20 % in January'),
+    title: say(lang, 'Decisión · 28 dic: subir 20% el presupuesto en enero', 'Decision · Dec 28: raise the budget 20% in January'),
     quote: {
-      text: say(lang, 'Subamos un 20 % el presupuesto en enero.', "Let's raise the budget 20 % in January."),
+      text: say(lang, 'Subamos un 20% el presupuesto en enero.', "Let's raise the budget 20% in January."),
       speaker: 'Diego',
       side: 'client',
       atSeconds: 640,
@@ -104,7 +104,7 @@ export function fixNote(lang: Lang, patch: Partial<CallCard> = {}): CallCard {
     },
     target: {
       kind: 'note',
-      text: say(lang, 'Subir 20 % el presupuesto en enero', 'Raise the budget 20 % in January'),
+      text: say(lang, 'Subir 20% el presupuesto en enero', 'Raise the budget 20% in January'),
       date: '2026-12-28',
     },
     ...patch,
@@ -259,9 +259,9 @@ export function fixBoard(lang: Lang, patch: Partial<CallBoard> = {}): CallBoard 
     notes: [
       {
         cardId: idOf(2),
-        text: say(lang, 'Decisión · 28 dic: subir 20 % el presupuesto en enero', 'Decision · Dec 28: raise the budget 20 % in January'),
+        text: say(lang, 'Decisión · 28 dic: subir 20% el presupuesto en enero', 'Decision · Dec 28: raise the budget 20% in January'),
         date: '2026-12-28',
-        quote: say(lang, 'Subamos un 20 % el presupuesto en enero.', "Let's raise the budget 20 % in January."),
+        quote: say(lang, 'Subamos un 20% el presupuesto en enero.', "Let's raise the budget 20% in January."),
         speaker: 'Diego',
       },
     ],
@@ -310,7 +310,7 @@ export function fixBoardView(lang: Lang, patch: Partial<CallBoardView> = {}, boa
     leftover: [
       {
         kind: 'decision',
-        title: say(lang, 'Subir 20 % el presupuesto en enero', 'Raise the budget 20 % in January'),
+        title: say(lang, 'Subir 20% el presupuesto en enero', 'Raise the budget 20% in January'),
         owner: null,
         dueAt: null,
         executionId: null,

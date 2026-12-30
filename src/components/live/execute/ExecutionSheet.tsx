@@ -6,7 +6,12 @@
 // step, a person's task marked done, and its result measured. A read-only item (an Optimizer
 // change, a decided Recommended action) is shown, never run.
 
-import { type Execution, type ExecutionStep, executionHasRed } from '@continuum/contracts';
+import {
+  type Execution,
+  type ExecutionStep,
+  executionHasRed,
+  executionMoneyCurrency,
+} from '@continuum/contracts';
 import { useState } from 'react';
 import { Check, Play, RotateCcw, Undo2 } from '@/components/icons';
 import {
@@ -194,6 +199,7 @@ export function ExecutionSheet({
   const events = read.data?.events ?? [];
   const [note, setNote] = useState('');
   const red = execution ? executionHasRed(execution) : false;
+  const money = execution ? executionMoneyCurrency(execution) : null;
   const noteReady = !red || note.trim().length >= 10;
   const now = Date.now();
   const measureDue =
@@ -323,8 +329,8 @@ export function ExecutionSheet({
                         <b className="font-semibold">{copy.measurementAt(m.horizonDays)}</b>
                         {m.measuredAt ? (
                           <span>
-                            {metricValue(m.before, m.metric, locale)} →{' '}
-                            {metricValue(m.after, m.metric, locale)}
+                            {metricValue(m.before, m.metric, locale, money)} →{' '}
+                            {metricValue(m.after, m.metric, locale, money)}
                             {m.verdict ? ` · ${copy.verdict[m.verdict]}` : ''}
                           </span>
                         ) : (

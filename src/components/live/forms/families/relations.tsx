@@ -2,7 +2,7 @@
 // two of its figures; a scatter pairs two series day by day; a funnel follows people from the
 // first stage to the last.
 
-import type { LiveFigure } from '@continuum/contracts';
+import { type LiveFigure, liveNumberFormat } from '@continuum/contracts';
 import type { ArchetypeLocale } from '../../archetypes/copy';
 import { formatFigureValue } from '../../archetypes/format';
 import { prefer } from '../prefers';
@@ -33,7 +33,7 @@ const isNum = (value: number | null | undefined): value is number =>
 function pctText(ratio: number, locale: ArchetypeLocale): string {
   const pct = ratio * 100;
   const digits = pct > 0 && pct < 1 ? 2 : pct < 10 ? 1 : 0;
-  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(pct)}%`;
+  return `${liveNumberFormat(locale, { maximumFractionDigits: digits }).format(pct)}%`;
 }
 
 // --- quadrant --------------------------------------------------------------------------------

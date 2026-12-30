@@ -109,9 +109,9 @@ describe('TabOpening', () => {
     expect(screen.queryByTestId('live-tab-change')).toBeNull();
     fireEvent.click(screen.getByTestId('live-tab-show-change'));
     const change = screen.getByTestId('live-tab-change');
-    expect(change.textContent).toContain('$30.000 MXN');
-    expect(change.textContent).toContain('$27.000 MXN');
-    expect(change.textContent).toContain('$12.000 MXN');
+    expect(change.textContent).toContain('$30,000 MXN');
+    expect(change.textContent).toContain('$27,000 MXN');
+    expect(change.textContent).toContain('$12,000 MXN');
     expect(screen.getByText('Nada cambia hasta que alguien lo apruebe en Ejecutar.')).toBeTruthy();
     expect(asked).toHaveLength(0);
     fireEvent.click(screen.getByTestId('live-tab-prepare'));

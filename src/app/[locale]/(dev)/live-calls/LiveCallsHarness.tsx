@@ -261,9 +261,9 @@ function scenarioOf(screen: Screen, lang: Lang): Scenario {
             },
           }),
           fixPlatform(lang, {
-            title: say('Bajar 10 % el presupuesto de «Remarketing – Carrusel»', 'Lower the “Remarketing – Carousel” budget 10 %'),
+            title: say('Bajar 10% el presupuesto de «Remarketing – Carrusel»', 'Lower the “Remarketing – Carousel” budget 10%'),
             quote: {
-              text: say('Bájale un 10 % al de remarketing, ya está muy arriba.', 'Take 10 % off remarketing, it is running high.'),
+              text: say('Bájale un 10% al de remarketing, ya está muy arriba.', 'Take 10% off remarketing, it is running high.'),
               speaker: 'Diego',
               side: 'client',
               atSeconds: 860,
@@ -321,7 +321,7 @@ function scenarioOf(screen: Screen, lang: Lang): Scenario {
           {
             ...platform,
             id: id(7),
-            title: say('Bajar 10 % «Remarketing – Carrusel»', 'Lower “Remarketing – Carousel” 10 %'),
+            title: say('Bajar 10% «Remarketing – Carrusel»', 'Lower “Remarketing – Carousel” 10%'),
             target: { ...budget, entityName: say('Remarketing – Carrusel', 'Remarketing – Carousel'), field: 'daily_budget', before: '90000', after: '81000', currency: 'MXN' },
             status: 'not_applied',
             approval: fixApproval('Ana', FIX_ANA, 960),
@@ -360,7 +360,7 @@ function scenarioOf(screen: Screen, lang: Lang): Scenario {
             moduleId: M_NEW,
             title: titleOf(modulesOf(lang, [M_NEW]), M_NEW),
             approval: { ...ana, atSeconds: 408 },
-            quote: { text: say('¿Ya se nota el 20 % que subimos?', 'Is the 20 % we raised showing yet?'), speaker: 'Diego', side: 'client', atSeconds: 408, spanStart: 0, spanEnd: 5 },
+            quote: { text: say('¿Ya se nota el 20% que subimos?', 'Is the 20% we raised showing yet?'), speaker: 'Diego', side: 'client', atSeconds: 408, spanStart: 0, spanEnd: 5 },
           }),
           fixNote(lang, {
             aboutModuleId: FIX_MODULE_ADS,
@@ -429,7 +429,7 @@ function keptView(lang: Lang, between: boolean): CallBoardView {
       ...view.leftover,
       {
         kind: 'platform',
-        title: lang === 'es' ? 'Bajar 10 % «Remarketing – Carrusel»' : 'Lower “Remarketing – Carousel” 10 %',
+        title: lang === 'es' ? 'Bajar 10% «Remarketing – Carrusel»' : 'Lower “Remarketing – Carousel” 10%',
         owner: null,
         dueAt: null,
         executionId: null,
@@ -453,7 +453,7 @@ function transcriptOf(lang: Lang): CallTranscriptLine[] {
     line(280, 'client', 'Diego', es ? '¿Y en Google cuánto va?' : 'And how much on Google?'),
     line(461, 'client', 'Diego', es ? '¿Y cuántas clases de prueba nos trae cada canal?' : 'And how many trial classes does each channel bring us?'),
     line(512, 'agency', 'Marco', es ? 'Instagram trae más que Google esta semana.' : 'Instagram brings more than Google this week.'),
-    line(650, 'client', 'Diego', es ? 'Subamos un 20 % el presupuesto en enero.' : "Let's raise the budget 20 % in January."),
+    line(650, 'client', 'Diego', es ? 'Subamos un 20% el presupuesto en enero.' : "Let's raise the budget 20% in January."),
     line(755, 'agency', 'Marco', es ? 'Pauso el video de 15 segundos, ya cansó.' : "I'm pausing the 15-second video, it's worn out."),
     line(1120, 'client', null, es ? 'Mándame el reporte del mes el viernes.' : 'Send me the month report on Friday.'),
   ];

@@ -1,12 +1,13 @@
 // The words Ejecutar says (the owner-approved mockup, 2026-12-15), in the two languages Live ships
 // in. Titles, names, reasons and step summaries arrive from the Backend in the brand's language.
 
-import type {
-  ExecutionCheck,
-  ExecutionSource,
-  ExecutionStatus,
-  ExecutionStepStatus,
-  ExecutorKind,
+import {
+  type ExecutionCheck,
+  type ExecutionSource,
+  type ExecutionStatus,
+  type ExecutionStepStatus,
+  type ExecutorKind,
+  liveNumberFormat,
 } from '@continuum/contracts';
 import { useLocale } from 'next-intl';
 
@@ -16,6 +17,10 @@ export const executeLocaleOf = (locale: string | null | undefined): ExecuteLocal
   locale?.toLowerCase().startsWith('es') ? 'es' : 'en';
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+/** A credit count in Live's digit marks: "1,200" (Spanish as Mexico writes it, and English). */
+const creditCount = (n: number, locale: ExecuteLocale) =>
+  liveNumberFormat(locale, { maximumFractionDigits: 0 }).format(n);
 
 /** A piece of the week's sentence; `em` draws its figure in violet. */
 export type HeroPart = { text: string; em?: boolean };
@@ -161,13 +166,13 @@ const ES = {
   since: (date: string) => `desde el ${date}`,
   today: 'hoy',
   yesterday: 'ayer',
-  credits: (n: number) => `${n} ${plural(n, 'crédito', 'créditos')}`,
+  credits: (n: number) => `${creditCount(n, 'es')} ${plural(n, 'crédito', 'créditos')}`,
   creditsFree: 'Sin costo',
-  creditsEstimate: (n: number) => `Cuesta ${n} ${plural(n, 'crédito', 'créditos')}`,
-  creditsBalance: (n: number) => `te quedan ${n}`,
+  creditsEstimate: (n: number) => `Cuesta ${creditCount(n, 'es')} ${plural(n, 'crédito', 'créditos')}`,
+  creditsBalance: (n: number) => `te quedan ${creditCount(n, 'es')}`,
   creditsShort: 'No alcanzan los créditos para ejecutarlo.',
   creditsUnmetered: 'Sin costo: la marca tiene contrato.',
-  creditsCharged: (n: number) => `Cobrado: ${n}`,
+  creditsCharged: (n: number) => `Cobrado: ${creditCount(n, 'es')}`,
   origin: {
     live_chat: 'Jaina',
     mcp: 'Claude',
@@ -441,13 +446,13 @@ const EN: ExecuteCopy = {
   since: (date) => `since ${date}`,
   today: 'today',
   yesterday: 'yesterday',
-  credits: (n) => `${n} ${plural(n, 'credit', 'credits')}`,
+  credits: (n) => `${creditCount(n, 'en')} ${plural(n, 'credit', 'credits')}`,
   creditsFree: 'No cost',
-  creditsEstimate: (n) => `Costs ${n} ${plural(n, 'credit', 'credits')}`,
-  creditsBalance: (n) => `${n} left`,
+  creditsEstimate: (n) => `Costs ${creditCount(n, 'en')} ${plural(n, 'credit', 'credits')}`,
+  creditsBalance: (n) => `${creditCount(n, 'en')} left`,
   creditsShort: 'Not enough credits to run it.',
   creditsUnmetered: 'No cost: the brand is on a contract.',
-  creditsCharged: (n) => `Charged: ${n}`,
+  creditsCharged: (n) => `Charged: ${creditCount(n, 'en')}`,
   origin: {
     live_chat: 'Jaina',
     mcp: 'Claude',

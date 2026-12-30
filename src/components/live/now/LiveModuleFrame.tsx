@@ -46,16 +46,7 @@ import {
   liveTouchedByLatestTurn,
 } from '@continuum/contracts';
 import { useLocale, useTranslations } from 'next-intl';
-import {
-  type ComponentType,
-  memo,
-  type ReactNode,
-  type RefObject,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type ComponentType, memo, type ReactNode, Suspense, useRef, useState } from 'react';
 import {
   BookOpen,
   Bot,
@@ -75,6 +66,7 @@ import { useArchetypeCopy, useArchetypeLocale } from '@/components/live/archetyp
 import { whenWords } from '@/components/live/archetypes/heldRead';
 import { notReadOf } from '@/components/live/archetypes/notRead';
 import { readContextOf } from '@/components/live/archetypes/readContext';
+import { useOverflows } from '@/components/live/archetypes/useOverflows';
 import { askAboutModule } from '@/components/live/ask/selection';
 import { CallPill } from '@/components/live/calllive/CallCards';
 import { FunnelSalesOffer } from '@/components/live/funnel/FunnelToSale';
@@ -147,23 +139,6 @@ const WINDOW_CHIPS_UNDER_TITLE =
  */
 const FILL =
   'min-h-0 flex-1 [&>[data-body-archetype]]:min-h-0 [&>[data-body-archetype]]:flex-1 [&>[data-body-archetype]>div]:h-full';
-
-/** Whether an element's content is taller than the element (it scrolls). */
-function useOverflows(ref: RefObject<HTMLElement | null>): boolean {
-  const [overflows, setOverflows] = useState(false);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || typeof ResizeObserver === 'undefined') return;
-    const measure = () => setOverflows(element.scrollHeight > element.clientHeight + 1);
-    // No measure here: the observer reports every element once it is laid out, so reading the
-    // box now would only force a layout of the whole canvas between commit and paint.
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    for (const child of Array.from(element.children)) observer.observe(child);
-    return () => observer.disconnect();
-  }, [ref]);
-  return overflows;
-}
 
 export function LiveOriginChip({
   origin,
