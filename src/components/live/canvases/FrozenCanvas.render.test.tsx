@@ -1,8 +1,9 @@
 // A locked board ("Bloqueado": new context does not change it, Jaina does not touch it) wears a
 // lock after its name on its tab (the owner-approved mockup of 2026-12-14 marks it so), and its
 // tab menu offers "Unlock", with an open lock; an unlocked one offers "Lock", with a lock (owner
-// decision 2026-12-15: Lock / Unlock, never freeze or a snowflake). The save dialog's lock switch
-// carries the lock. The HTTP client
+// decision 2026-12-15: Lock / Unlock, never freeze or a snowflake). A starter panel is locked by
+// construction and wears no lock: on its tab a lock read as a paywall (owner, 2026-12-29). The save
+// dialog's lock switch carries the lock. The HTTP client
 // and the brand-role read are the only stand-ins.
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
@@ -19,15 +20,17 @@ const BOARD_ID = '00000000-0000-4000-8000-0000000000c3';
 const READER = '00000000-0000-4000-8000-0000000000d4';
 
 let frozen = true;
+/** The Backend's own starter panel (no maker, a starter's name) instead of a reader's board. */
+let starter = false;
 const board = (boardVisibility: 'private' | 'account', updatedAt = '2026-12-13T00:00:00.000Z') => ({
   id: BOARD_ID,
   brandId: BRAND_ID,
-  name: 'Weekly review',
+  name: starter ? 'Orgánico' : 'Weekly review',
   kind: 'saved',
   locked: frozen,
   moduleIds: [],
   turn: 1,
-  createdBy: READER,
+  createdBy: starter ? null : READER,
   createdAt: '2026-12-13T00:00:00.000Z',
   updatedAt,
   boardVisibility,
@@ -91,6 +94,7 @@ afterEach(() => {
   opAnswer = 'ok';
   role = 'operator';
   frozen = true;
+  starter = false;
 });
 
 const dashboard = (await import('../../../../messages/dashboard/en.json')).default;
@@ -139,6 +143,18 @@ describe('a locked board', () => {
     expect(unlock.textContent).toBe('Unlock');
     expect(unlock.querySelector('svg.icon-lock-open')).toBeTruthy();
     expect(unlock.querySelector('svg.lucide-snowflake, svg.icon-sun')).toBeNull();
+  });
+
+  it('a starter panel, locked by construction, wears no lock on its tab', async () => {
+    starter = true;
+    render(
+      <Providers>
+        <LiveTabs onOpenCanvas={() => {}} />
+      </Providers>,
+    );
+    await screen.findAllByTestId('live-tab');
+    expect(screen.queryByTestId('live-tab-frozen')).toBeNull();
+    expect(document.querySelector('[data-testid="live-tab"] svg.icon-lock')).toBeNull();
   });
 
   it('an unlocked board wears no lock and offers Lock with one', async () => {

@@ -7,7 +7,8 @@
 //                  final» (7 days) and «Quitar de Ahora» (not for the summary nor «Lo que espera de
 //                  ti»). Each is the reader's own arrangement, never the team's.
 //   AhoraLines     «Sin novedades» (each slot with nothing to say, folded to one line with its
-//                  reason), the slots the reader took off Ahora, each with «Volver a Ahora», and
+//                  reason; one that lacks something, an account to connect, offers its one fix),
+//                  the slots the reader took off Ahora, each with «Volver a Ahora», and
 //                  «En pausa hasta que se pague» (S5): each paid slot as one line, no figures.
 // Every slot's line has an element id, so the tab's index can take the reader to it.
 
@@ -24,6 +25,7 @@ import {
   Pause,
   Pin,
   PinOff,
+  Plug,
   Undo2,
 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
@@ -31,6 +33,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
+import { ActionButton } from '../archetypes/primitives';
 import { useLiveErrorText } from '../errorCopy';
 import { LIVE_TYPE } from '../layout/typeScale';
 import { AHORA_WATCH_LINE, type AhoraLine } from './layout';
@@ -286,12 +289,30 @@ export function AhoraLines({
                 id={ahoraLineId(line.id)}
                 key={line.id}
               >
-                <Check className="size-4 shrink-0 text-success-ink" />
+                {line.lacks ? (
+                  <Plug
+                    className="size-4 shrink-0 text-muted-foreground"
+                    data-testid="live-ahora-line-lacks"
+                  />
+                ) : (
+                  <Check className="size-4 shrink-0 text-success-ink" />
+                )}
                 <p className={cn(LIVE_TYPE.text, 'min-w-0 flex-1 truncate')}>
                   <span className="font-medium">{line.title}.</span>
                   {line.note ? <span className="text-muted-foreground"> {line.note}.</span> : null}
                 </p>
-                <AhoraSlotMenu ahora={ahora} slot={line.id} title={line.title} />
+                {line.fix ? (
+                  <ActionButton
+                    action={line.fix.action}
+                    className="shrink-0"
+                    module={line.fix.module}
+                    variant="outline"
+                  />
+                ) : null}
+                {/* The summary and a module no slot draws have no place to pin or move. */}
+                {liveAhoraSlot(line.id) && !liveAhoraSlot(line.id)?.first ? (
+                  <AhoraSlotMenu ahora={ahora} slot={line.id} title={line.title} />
+                ) : null}
               </li>
             ))}
           </ul>

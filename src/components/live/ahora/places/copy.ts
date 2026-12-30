@@ -87,7 +87,11 @@ const ES = {
   competition: { today: 'hoy', yesterday: 'ayer' },
   /** A read taken before yesterday says its day rather than pass for today's. */
   readOn: (day: string) => `lectura del ${day}`,
-  organicWeek: { of: (total: number) => `de ${total.toLocaleString('en-US')}` },
+  organicWeek: {
+    of: (total: number) => `de ${total.toLocaleString('en-US')}`,
+    /** A figure the networks have not measured yet: said in words, never «—». */
+    unmeasured: 'Sin medir todavía',
+  },
   planner: {
     open: 'Abrir el planner',
     today: 'hoy',
@@ -107,6 +111,14 @@ const ES = {
     until: (hour: number) => `hasta las ${hour}:00`,
     foot: 'Lo hecho queda en Ejecutar › Hecho',
     seeAll: 'Ver todo',
+    /** «Anoche» folded once Scout read the night too: one line for both. */
+    quietWithScout: 'Nada corrió solo anoche y Scout no vio cambios',
+  },
+  /** The folded lines of «Sin novedades» that say what is missing (design rule 5). */
+  lines: {
+    connect: 'Conectar',
+    toConnect: (platforms: string) => `Falta conectar ${platforms}`,
+    allConnected: 'Todo está conectado',
   },
   questions: {
     title: 'Tus preguntas',
@@ -206,7 +218,10 @@ const EN: typeof ES = {
   },
   competition: { today: 'today', yesterday: 'yesterday' },
   readOn: (day: string) => `read ${day}`,
-  organicWeek: { of: (total: number) => `of ${total.toLocaleString('en-US')}` },
+  organicWeek: {
+    of: (total: number) => `of ${total.toLocaleString('en-US')}`,
+    unmeasured: 'Not measured yet',
+  },
   planner: {
     open: 'Open the planner',
     today: 'today',
@@ -223,6 +238,12 @@ const EN: typeof ES = {
     until: (hour: number) => `until ${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`,
     foot: 'What was done stays in Execute › Done',
     seeAll: 'See all',
+    quietWithScout: 'Nothing ran on its own overnight and Scout saw no changes',
+  },
+  lines: {
+    connect: 'Connect',
+    toConnect: (platforms: string) => `${platforms} still to connect`,
+    allConnected: 'Everything is connected',
   },
   questions: {
     title: 'Your questions',

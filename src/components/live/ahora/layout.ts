@@ -12,16 +12,27 @@
 // Each slot is one section of the stream, titled with its slot's title; the sections fill rows in
 // the plan's order (`packLiveAhoraRows`: wide + narrow, narrow + wide, narrow + narrow, full
 // alone), one band per row. The summary is the canvas headline.
+//
+// A slot or module with nothing of its own to say is a line under «Sin novedades», never a card
+// (design rule 5): one whose every read says what is missing (no data yet, an account to connect
+// or to choose), the summary when Jaina had nothing to write, and Setup, which says what is still
+// to connect or that everything is. A line that lacks something carries the module's reason and
+// its one fix. This holds for any plan the page is served, whichever contracts built it.
 
 import {
+  LIVE_AHORA_SETUP_TYPE,
+  type LiveAction,
   type LiveAhoraPlan,
   type LiveAhoraWidth,
   type LiveLocale,
   type LiveModule,
   liveAhoraRisen,
   liveAhoraSlot,
+  liveAhoraSlotOrder,
   packLiveAhoraRows,
+  type TableData,
 } from '@continuum/contracts';
+import { fixToAction } from '../archetypes/actions';
 import {
   drawsInFlow,
   type LiveContentOf,
@@ -31,6 +42,7 @@ import {
   type LiveStreamSection,
   moduleNeedsTall,
 } from '../layout/solver';
+import { ahoraPlaceCopy, joinWords } from './places/copy';
 
 /** The part of a plan the layout reads (the page's held plan, or the one the modules give now). */
 export type AhoraPlanView = Pick<
@@ -38,8 +50,18 @@ export type AhoraPlanView = Pick<
   'order' | 'quiet' | 'hidden' | 'pinned' | 'demoted' | 'urgent' | 'slots'
 >;
 
+/** What a line that lacks something offers: the module's own fix (connect, choose an account). */
+export type AhoraLineFix = { module: LiveModule; action: LiveAction };
+
 /** A slot drawn as one line: folded («Sin novedades») or taken off Ahora by the reader. */
-export type AhoraLine = { id: string; title: string; note: string | null };
+export type AhoraLine = {
+  id: string;
+  title: string;
+  note: string | null;
+  /** Something is missing (an account, a connection): the line says so instead of «nothing new». */
+  lacks?: boolean;
+  fix?: AhoraLineFix | null;
+};
 
 /**
  * The paused line for what watches the campaigns: Scout's alerts and Optimizer's night, one line
@@ -79,18 +101,65 @@ function membersOf(id: string, live: AhoraPlanView, shown: AhoraPlanView): strin
   return live.slots[id]?.modules ?? shown.slots[id]?.modules ?? [];
 }
 
-/** A member with no data, inside a slot where another member has something to show. */
-const saysNothing = (module: LiveModule) =>
-  module.envelope.status === 'missing' && module.envelope.reasonCode === 'no_data';
-
 /** Paid, and the brand stopped paying: the Backend serves it without its read. */
 const waitsForPayment = (module: LiveModule) =>
   module.envelope.status === 'missing' && module.envelope.reasonCode === 'payment_required';
+
+/**
+ * A member whose read only says what is missing (no data yet, an account to connect or choose):
+ * inside a slot where another member speaks it is not drawn, and alone it folds to a line.
+ */
+const saysNothing = (module: LiveModule) =>
+  module.envelope.status === 'missing' && !waitsForPayment(module);
+
+const isSetup = (module: LiveModule) => module.type === LIVE_AHORA_SETUP_TYPE;
+const reads = (module: LiveModule) => module.envelope.status === 'pending';
+
+/** A machine code is not a reason a person reads (as the archetypes' own missing state says). */
+const MACHINE_REASON = /^[\w.:/-]+$/;
+
+/** A reason's first sentence, without its full stop (the line adds its own). */
+function firstSentence(text: string | undefined): string | null {
+  const trimmed = text?.trim();
+  if (!trimmed || MACHINE_REASON.test(trimmed)) return null;
+  const sentence = /^(.+?[.!?])(\s|$)/.exec(trimmed)?.[1] ?? trimmed;
+  return sentence.replace(/[.!?]+$/, '');
+}
+
+/** Setup's rows not connected yet: their platforms, and the first one's way to connect. */
+function setupLine(
+  module: LiveModule,
+  locale: LiveLocale,
+): Pick<AhoraLine, 'note' | 'lacks' | 'fix'> {
+  const copy = ahoraPlaceCopy(locale);
+  const data = module.envelope.status === 'ready' ? (module.envelope.data as TableData) : null;
+  const rows = Array.isArray(data?.rows) ? data.rows : [];
+  const missing = rows.filter((row) => {
+    const tone = row.cells.status?.badge?.tone;
+    return tone === 'warning' || tone === 'bad';
+  });
+  if (missing.length === 0) return { note: copy.lines.allConnected, lacks: false, fix: null };
+  const platforms = missing.map((row) => row.cells.platform?.text ?? row.key);
+  const way = missing.find((row) => row.action)?.action;
+  return {
+    note: copy.lines.toConnect(joinWords(platforms, copy.waiting.and)),
+    lacks: true,
+    fix: way ? { module, action: { ...way, label: copy.lines.connect } } : null,
+  };
+}
 
 function widthOfModule(module: LiveModule | undefined): LiveAhoraWidth {
   if (!module) return 'narrow';
   if (module.size === 'XL') return 'full';
   return module.size === 'L' ? 'wide' : 'narrow';
+}
+
+/** Where a line goes among «Sin novedades»: the summary's, Setup's, then the slot table's order. */
+function lineRank(id: string, byId: ReadonlyMap<string, LiveModule>): number {
+  if (liveAhoraSlot(id)?.first) return -2;
+  const module = id.startsWith(MODULE_KEY) ? byId.get(id.slice(MODULE_KEY.length)) : undefined;
+  if (module && isSetup(module)) return -1;
+  return id.startsWith(MODULE_KEY) ? Number.MAX_SAFE_INTEGER : liveAhoraSlotOrder(id);
 }
 
 function titleOf(id: string, locale: LiveLocale, byId: ReadonlyMap<string, LiveModule>): string {
@@ -134,6 +203,7 @@ export function ahoraLayout({
   locale,
   contentOf,
   paused: brandPaused = false,
+  scoutQuiet = false,
 }: {
   shown: AhoraPlanView;
   live: AhoraPlanView;
@@ -146,6 +216,8 @@ export function ahoraLayout({
    * a last read that would look like today's.
    */
   paused?: boolean;
+  /** Scout read the night and found nothing: «Anoche»'s line says so for both. */
+  scoutQuiet?: boolean;
 }): AhoraLayout {
   const byId = new Map(
     modules.filter((module) => module.state !== 'removed').map((module) => [module.id, module]),
@@ -161,8 +233,19 @@ export function ahoraLayout({
     const members = membersHere(id);
     return members.length > 0 && members.every(waitsForPayment);
   };
+  // Held as a card, but with nothing of its own to say: a line. Setup always is once read; a slot
+  // the page now has a signal for (Scout's night in «Anoche») still speaks.
+  const folds = (id: string) => {
+    const members = membersHere(id);
+    if (members.length === 0 || members.some(reads) || isPaused(id)) return false;
+    if (members.every(isSetup)) return true;
+    if (live.slots[id]?.standing === 'signals') return false;
+    return members.every((module) => saysNothing(module) || waitsForPayment(module));
+  };
 
-  const order = drawnOrder(shown, live);
+  const held = drawnOrder(shown, live);
+  const folded = held.filter(folds);
+  const order = held.filter((id) => !folded.includes(id));
   const headline =
     !brandPaused && order.includes(SUMMARY) ? (drawnMembers(SUMMARY)[0]?.id ?? null) : null;
   const ranked = order.filter(
@@ -218,10 +301,38 @@ export function ahoraLayout({
     title: titleOf(id, locale, byId),
     note,
   });
+  // A folded line: what the slot says when it has nothing new, or what its module says is missing
+  // with its one fix (an account to connect or choose); Setup says what is left to connect.
+  const quietLine = (id: string): AhoraLine => {
+    const members = membersHere(id);
+    const setup = members.find(isSetup);
+    if (setup) return { ...line(id, null), ...setupLine(setup, locale) };
+    const lacking = members.find(
+      (module) => saysNothing(module) && module.envelope.reasonCode !== 'no_data',
+    );
+    if (lacking) {
+      const fix = lacking.envelope.fix;
+      return {
+        ...line(
+          id,
+          firstSentence(lacking.envelope.reason) ?? liveAhoraSlot(id)?.quiet[locale] ?? null,
+        ),
+        lacks: true,
+        fix: fix ? { module: lacking, action: fixToAction(fix) } : null,
+      };
+    }
+    if (id === 'overnight' && scoutQuiet)
+      return line(id, ahoraPlaceCopy(locale).overnight.quietWithScout);
+    const slotQuiet = liveAhoraSlot(id)?.quiet[locale];
+    if (slotQuiet) return line(id, slotQuiet);
+    return line(id, firstSentence(members[0]?.envelope.reason));
+  };
   const drawn = new Set(order);
-  const quiet = shown.quiet
+  const quiet = [...new Set([...shown.quiet, ...folded])]
     .filter((id) => !drawn.has(id) && !live.hidden.includes(id) && !isPaused(id))
-    .map((id) => line(id, liveAhoraSlot(id)?.quiet[locale] ?? null));
+    .filter((id) => membersHere(id).length > 0 || liveAhoraSlot(id) !== undefined)
+    .sort((a, b) => lineRank(a, byId) - lineRank(b, byId))
+    .map(quietLine);
   const hidden = [...new Set([...live.hidden])].map((id) => line(id, null));
   // «En pausa hasta que se pague»: the summary first when the brand is paused, then each slot whose
   // every module waits for payment, and each paused module of a slot that still says something (a

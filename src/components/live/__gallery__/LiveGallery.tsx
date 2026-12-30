@@ -11,9 +11,10 @@
 //   which ones its screenshot holds
 //   ?kind=opening  each base tab opening with its conclusion, proof and decision (opening.ts)
 //   ?kind=wait&frame=0..3  the two-beat wait, one frame: chat and canvas side by side (opening.ts)
-//   ?kind=ahora&scene=morning|afternoon|pill|paused  Ahora in its plan's order (ahora.ts), at the
-//   width the canvas has beside the chat; `&plain=1` draws the same canvas solved, as Now drew it
-//   before; on `paused`, `&payer=owner` is a team member who is not the owner
+//   ?kind=ahora&scene=morning|afternoon|pill|paused|first-open|lacking|quiet  Ahora in its plan's
+//   order (ahora.ts), at the width the canvas has beside the chat; `&plain=1` draws the same
+//   canvas solved, as Now drew it before; on `paused`, `&payer=owner` is a team member who is not
+//   the owner. The last three are boards found on real brands, rebuilt with invented data
 //   ?kind=frame-pause  the Live frame paused for non-payment (S5): a tab that is not Ahora with the
 //   frame's banner, beside Jaina's chat waiting; `&plain=1` is before, `&payer=owner` an admin
 
@@ -56,6 +57,7 @@ import {
 } from '../shell/LiveFrameHarness';
 import {
   AHORA_PAUSE,
+  AHORA_BOARD_SCENES,
   AHORA_SCENES,
   AHORA_TIME_ZONE,
   type AhoraScene,
@@ -325,6 +327,10 @@ function GalleryAhora({
       scene === 'paused'
         ? { ...AHORA_PAUSE, payer, canAsk: payer === 'owner', timeZone: AHORA_TIME_ZONE }
         : null,
+    // The real boards: Scout read the night and found nothing, as it did on them.
+    ...((AHORA_BOARD_SCENES as readonly string[]).includes(scene)
+      ? { scoutNight: { findings: [], quiet: true } }
+      : {}),
   };
   return (
     <figure

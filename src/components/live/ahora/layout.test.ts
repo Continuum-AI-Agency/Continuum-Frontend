@@ -313,3 +313,106 @@ describe('paused for non-payment (S5)', () => {
     expect(off.hidden.map((line) => line.id)).toEqual(['pacing']);
   });
 });
+
+// Boards found on real brands on 2026-12-30 (W53 beta check), rebuilt with invented names and
+// figures in the same shapes (../__gallery__/ahora.ts first-open, lacking, quiet).
+describe('real boards: what has nothing of its own is a line', () => {
+  const linesOf = (layout: ReturnType<typeof laidOut>) =>
+    layout.quiet.map((line) => [line.id.startsWith('module:') ? 'setup' : line.id, line.note]);
+
+  it('three empty cards, the summary that found nothing and Setup fold, also from a plan that drew them', () => {
+    const scene = ahoraScene('lacking', 'es');
+    const setup = scene.modules.find((module) => module.type === 'home-setup');
+    const setupKey = `module:${setup?.id}`;
+    // As a Backend still on the earlier contracts serves it: the summary first, Setup under it,
+    // and the empty slots drawn as cards.
+    const drawnBefore = ['summary', setupKey, ...scene.shown.order, 'fading', 'studio', 'best'];
+    const served = {
+      ...scene.shown,
+      order: drawnBefore,
+      quiet: scene.shown.quiet.filter((id) => !drawnBefore.includes(id)),
+    };
+    for (const shown of [served, scene.shown]) {
+      const layout = laidOut(shown, scene.live, scene.modules);
+      expect(layout.stream.headline).toBeNull();
+      expect(slotsOf(layout)).toEqual([
+        'waiting',
+        'organicWeek',
+        expect.stringContaining('ahora:module:'),
+      ]);
+      expect(linesOf(layout)).toEqual([
+        ['summary', 'Sin resumen todavía'],
+        ['setup', 'Todo está conectado'],
+        ['overnight', 'Nada corrió solo anoche'],
+        ['fading', expect.any(String)],
+        ['studio', expect.any(String)],
+        ['best', 'No hay ninguna cuenta publicitaria de Meta vinculada a esta marca'],
+        ['planner', 'Tu semana ya está llena'],
+        ['competition', expect.any(String)],
+      ]);
+      const best = layout.quiet.find((line) => line.id === 'best');
+      expect(best?.lacks).toBe(true);
+      expect(best?.fix?.action).toEqual({
+        label: 'Conectar Meta Ads',
+        kind: 'href',
+        value: '/settings?section=integrations&platform=meta_ads',
+      });
+      expect(layout.quiet.find((line) => line.id === setupKey)?.title).toBe('Configuración');
+    }
+  });
+
+  it('a quiet board: Setup is a titled line that says what is left to connect, with its one action', () => {
+    const scene = ahoraScene('quiet', 'es');
+    const layout = laidOut(scene.shown, scene.live, scene.modules);
+    expect(slotsOf(layout)).toEqual(['best']);
+    const setup = layout.quiet[0];
+    expect(setup?.title).toBe('Configuración');
+    expect(setup?.note).toBe('Falta conectar Google Ads');
+    expect(setup?.lacks).toBe(true);
+    expect(setup?.fix?.action).toEqual({
+      kind: 'href',
+      label: 'Conectar',
+      value: '/settings/integrations',
+    });
+  });
+
+  it('a first opening, settled: «Lo que espera de ti» first, one «Anoche» line for Optimizer and Scout', () => {
+    const scene = ahoraScene('first-open', 'es');
+    const layout = ahoraLayout({
+      shown: scene.shown,
+      live: scene.live,
+      modules: baseOf(scene.modules),
+      locale: 'es',
+      contentOf: contentSizeOf,
+      scoutQuiet: true,
+    });
+    expect(slotsOf(layout)).toEqual(['waiting', 'pacing', 'fading', 'best', 'organicWeek']);
+    expect(linesOf(layout)[0]).toEqual([
+      'overnight',
+      'Nada corrió solo anoche y Scout no vio cambios',
+    ]);
+  });
+
+  it('inside a slot that speaks, a member that only says what is missing is not drawn', () => {
+    const scene = ahoraScene('morning', 'es');
+    const modules = scene.modules.map((module) =>
+      module.type === 'home-creative'
+        ? {
+            ...module,
+            envelope: {
+              status: 'missing',
+              reasonCode: 'no_ad_account',
+              reason: 'Falta la cuenta publicitaria.',
+              source: module.envelope.source,
+            } as LiveEnvelope,
+          }
+        : module,
+    );
+    const layout = laidOut(scene.shown, scene.live, modules);
+    const best = layout.stream.sections.find((section) => section.slot === 'best');
+    const types = best?.placements.map(
+      (placement) => modules.find((module) => module.id === placement.id)?.type,
+    );
+    expect(types).toEqual(['organic-top-posts']);
+  });
+});

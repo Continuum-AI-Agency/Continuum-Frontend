@@ -4,7 +4,15 @@
 // arrangement and the order they saw last time (rank.ts), in the brand's timezone (clock.ts), and
 // serves it as `LiveNowResponse.ahora`. The page draws it and holds that order while it is open:
 // when a module's read lands it ranks again with this same function, holding what is on screen
-// as the order last seen, and says «1 novedad arriba» instead of moving anything.
+// as the order last seen, and says «1 novedad arriba» instead of moving anything. A slot whose
+// first read has not landed yet stands «reading»: its place is not an order anyone has seen, so
+// the page settles it when the read lands (`liveAhoraReading`) and it is never remembered as seen
+// (`liveAhoraSeenOrder`).
+//
+// A module with nothing of its own to say is a line under «Sin novedades», never a card: a read
+// with no signal, or one that says what is missing (no data yet, an account to connect or to
+// choose); the line carries the module's reason and its one fix. Setup is a line too, first after
+// the summary's: what is still to connect, or that everything is connected.
 //
 // Pure. Byte-identical in both contracts copies.
 
@@ -71,9 +79,12 @@ export const liveAhoraPlanSchema = z.object({
   /** When the plan was built (ISO). */
   at: z.string(),
   timeZone: z.string(),
-  /** Drawn slots, top to bottom: the summary, Setup, urgent, pinned, ranked, then «Bajar». */
+  /**
+   * Drawn slots, top to bottom: the summary, Setup while it reads, urgent, pinned, ranked, then
+   * «Bajar».
+   */
   order: z.array(slotKeySchema),
-  /** «Sin novedades», in table order. */
+  /** «Sin novedades»: the summary's line, Setup's, then the slots in table order. */
   quiet: z.array(slotKeySchema),
   /** Off Ahora for this reader («Quitar de Ahora»), restorable. */
   hidden: z.array(slotKeySchema),
@@ -130,17 +141,32 @@ function groupsOf(
   };
 }
 
-/** A member that read and has nothing to say: a ready read, or a read that found no data. */
+/**
+ * A member whose read landed: a ready read, or one that says what is missing (no data yet, an
+ * account to connect or to choose, the brand not paying). Without a signal it has nothing to say.
+ */
 const settled = (module: LiveAhoraModule) =>
-  liveAhoraHasRead(module) ||
-  (module.envelope.status === 'missing' && module.envelope.reasonCode === 'no_data');
+  liveAhoraHasRead(module) || module.envelope.status === 'missing';
 
-function standingOf(group: Group, signals: readonly LiveAhoraSignal[]): LiveAhoraStanding {
+const lacks = (module: LiveAhoraModule) => module.envelope.status === 'missing';
+const reads = (module: LiveAhoraModule) => module.envelope.status === 'pending';
+
+function standingOf(
+  group: Group,
+  signals: readonly LiveAhoraSignal[],
+  heldQuiet: ReadonlySet<string>,
+): LiveAhoraStanding {
   if (signals.length > 0) return 'signals';
-  if (group.id.startsWith('module:')) return 'shown';
-  if (group.members.every(settled)) return 'quiet';
-  if (group.members.some((module) => module.envelope.status === 'pending')) return 'reading';
-  return 'shown';
+  const standing = ((): LiveAhoraStanding => {
+    if (group.members.some(reads)) return 'reading';
+    // The summary and a module no slot draws speak for themselves, unless all they say is what
+    // is missing.
+    if (group.id.startsWith('module:') || liveAhoraSlot(group.id)?.first)
+      return group.members.every(lacks) ? 'quiet' : 'shown';
+    return group.members.every(settled) ? 'quiet' : 'shown';
+  })();
+  // Read again with nothing new: it stays the line the page holds instead of climbing as «Leyendo…».
+  return standing === 'reading' && heldQuiet.has(group.id) ? 'quiet' : standing;
 }
 
 export type LiveAhoraPlanInput = {
@@ -156,6 +182,10 @@ export type LiveAhoraPlanInput = {
    * read again) keeps the signals its stored read gave; every module with a read speaks for itself.
    */
   heldSignals?: readonly LiveAhoraSignal[];
+  /** The slots the page holds folded: one only being read again stays folded. */
+  heldQuiet?: readonly string[];
+  /** Signals read outside Now's modules (what Scout found overnight, `liveAhoraNightSignals`). */
+  extraSignals?: readonly LiveAhoraSignal[];
 };
 
 /** Builds Ahora's plan: the slots on the canvas, their signals and standing, and the order. */
@@ -169,13 +199,15 @@ export function buildLiveAhoraPlan(input: LiveAhoraPlanInput): LiveAhoraPlan {
   const all = liveAhoraOneTop([
     ...liveAhoraSignals(input.modules, clock),
     ...(input.heldSignals ?? []).filter((item) => unread.has(item.from)),
+    ...(input.extraSignals ?? []),
   ]);
+  const heldQuiet = new Set(input.heldQuiet ?? []);
   const signalsOf = (group: Group): LiveAhoraSignal[] =>
     all.filter((item) => item.slot === group.id);
   const candidates: (LiveAhoraCandidate & { group: Group })[] = [...slots, ...others].map(
     (group) => {
       const signals = signalsOf(group);
-      return { id: group.id, standing: standingOf(group, signals), signals, group };
+      return { id: group.id, standing: standingOf(group, signals, heldQuiet), signals, group };
     },
   );
   const ranking: LiveAhoraRanking = rankLiveAhora({
@@ -184,23 +216,26 @@ export function buildLiveAhoraPlan(input: LiveAhoraPlanInput): LiveAhoraPlan {
     lastSeen: input.lastSeen ?? null,
     nowMs: clock.nowMs,
   });
-  // Unslotted base modules keep the room they had, after the ranked slots; Setup leads them all.
+  // Unslotted base modules keep the room they had, after the ranked slots. Setup is a line of «Sin
+  // novedades» once it has read; while it reads it holds its place under the summary.
   const otherIds = new Set(others.map((group) => group.id));
   const ranked = ranking.order.filter((id) => !otherIds.has(id));
   const summary = ranked[0] && liveAhoraSlot(ranked[0])?.first ? [ranked[0]] : [];
+  const setupCandidates = setup.map((group) => ({
+    id: group.id,
+    standing: (group.members.some(reads) ? 'reading' : 'quiet') as LiveAhoraStanding,
+    signals: [] as LiveAhoraSignal[],
+    group,
+  }));
+  const setupReading = setupCandidates.filter((item) => item.standing === 'reading');
+  const setupQuiet = setupCandidates.filter((item) => item.standing === 'quiet');
   const order = [
     ...summary,
-    ...setup.map((group) => group.id),
+    ...setupReading.map((item) => item.id),
     ...ranked.slice(summary.length),
     ...ranking.order.filter((id) => otherIds.has(id)),
   ];
   const plans: Record<string, LiveAhoraSlotPlan> = {};
-  const setupCandidates = setup.map((group) => ({
-    id: group.id,
-    standing: 'shown' as const,
-    signals: [] as LiveAhoraSignal[],
-    group,
-  }));
   for (const candidate of [...candidates, ...setupCandidates]) {
     const score: LiveAhoraScore = ranking.scores[candidate.id] ?? {
       score: 0,
@@ -220,7 +255,12 @@ export function buildLiveAhoraPlan(input: LiveAhoraPlanInput): LiveAhoraPlan {
     at: new Date(clock.nowMs).toISOString(),
     timeZone: clock.timeZone,
     order,
-    quiet: ranking.quiet,
+    // The summary's line (when it has nothing) stays first; Setup's leads the rest.
+    quiet: [
+      ...ranking.quiet.filter((id) => liveAhoraSlot(id)?.first),
+      ...setupQuiet.map((item) => item.id),
+      ...ranking.quiet.filter((id) => !liveAhoraSlot(id)?.first),
+    ],
     hidden: ranking.hidden,
     urgent: ranking.urgent,
     pinned: ranking.pinned,
@@ -232,6 +272,20 @@ export function buildLiveAhoraPlan(input: LiveAhoraPlanInput): LiveAhoraPlan {
       hidden: [...prefs.hidden],
     },
   };
+}
+
+/** The slots drawn where they are only until their first read lands (`reading`). */
+export function liveAhoraReading(plan: Pick<LiveAhoraPlan, 'order' | 'slots'>): string[] {
+  return plan.order.filter((id) => plan.slots[id]?.standing === 'reading');
+}
+
+/**
+ * The order a reader has seen: the plan's, without the slots still waiting on their first read
+ * (their place is provisional). Stored as the order seen last (rank rule 8).
+ */
+export function liveAhoraSeenOrder(plan: Pick<LiveAhoraPlan, 'order' | 'slots'>): string[] {
+  const reading = new Set(liveAhoraReading(plan));
+  return plan.order.filter((id) => !reading.has(id));
 }
 
 /** The slots that would move up against the order on screen (or are new above its end). */
