@@ -544,7 +544,7 @@ describe('after approving', () => {
     render(<Card frame={frameOf(stuck)} />);
     expect(stateText()).toBe('Aplicado en Meta');
     expect(screen.getByTestId('execution-plan-undo-failed').textContent).toBe(
-      'No se pudo deshacer: el cambio sigue aplicado. Probá de nuevo en un momento.',
+      'No se pudo deshacer: el cambio sigue aplicado. Inténtalo de nuevo en un momento.',
     );
     expect(screen.getByTestId('execution-plan-undo').textContent).toBe('Deshacer');
   });
@@ -652,11 +652,11 @@ describe('a task', () => {
 
 describe('refusals', () => {
   const REFUSALS: Array<[string, string, string]> = [
-    ['needs_exception', 'Exception note required.', 'escribí por qué sigue igual'],
+    ['needs_exception', 'Exception note required.', 'escribe por qué sigue igual'],
     [
       'insufficient_credits',
-      'Faltan 3 créditos: tenés 2.',
-      'No alcanzan los créditos para ejecutarlo. Cargá créditos y volvé a intentar. Faltan 3 créditos',
+      'Faltan 3 créditos: tienes 2.',
+      'No alcanzan los créditos para ejecutarlo. Carga créditos y vuelve a intentarlo. Faltan 3 créditos',
     ],
     ['not_yet', 'It is scheduled for later.', 'Está programado para más tarde'],
     [
