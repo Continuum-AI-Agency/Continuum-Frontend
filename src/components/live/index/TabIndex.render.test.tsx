@@ -76,6 +76,34 @@ const MODULES = [
   }),
 ];
 
+const PACING = liveModule(5, { title: 'Ritmo de presupuesto', archetype: 'table' });
+
+/** Ahora as its slots draw it: the pacing slot holds a module the page does not mark by id. */
+function publishAhoraSlot() {
+  return store.publishTabIndex(store.tabIndexKey(BRAND_ID, 'now'), 'base', {
+    stream: {
+      headline: moduleId(1),
+      latestTurn: 3,
+      sections: [
+        {
+          key: 'ahora:pacing',
+          kind: 'ahora',
+          family: null,
+          placements: [{ id: moduleId(5), col: 1, colSpan: 12, row: 1, rowSpan: 1 }],
+          rows: ['short'],
+          columns: 12,
+          band: 0,
+          col: 1,
+          leadId: moduleId(5),
+          updatedAt: '2026-12-01T00:00:00.000Z',
+        },
+      ],
+    } as never,
+    modules: [MODULES[0] as (typeof MODULES)[number], PACING],
+    sectionLabels: { 'ahora:pacing': 'Ritmo del mes' },
+  });
+}
+
 function publishNow() {
   return store.publishTabIndex(store.tabIndexKey(BRAND_ID, 'now'), 'base', {
     stream: {
@@ -159,6 +187,10 @@ function Page() {
               {MODULES.slice(2).map((module) => (
                 <Cell key={module.id} module={module} />
               ))}
+            </section>
+            {/* A section that draws its module itself (an Ahora slot): no cell marks the module. */}
+            <section data-testid="live-canvas-section" data-section="ahora:pacing">
+              Ritmo del mes
             </section>
           </main>
         </LiveContextProvider>
@@ -339,6 +371,34 @@ describe('the keyboard', () => {
     await until(() => !isOpen());
     const cell = document.querySelector(`[data-module-id="${moduleId(2)}"]`) as HTMLElement;
     expect(within(cell).getByTestId('live-index-arrival')).toBeTruthy();
+  });
+
+  it('a part inside a section that draws its modules itself goes to that section', async () => {
+    publishAhoraSlot();
+    render(<Page />);
+    await press(screen.getByTestId('live-tab-now'));
+    const row = rows().find((node) => node.textContent?.includes('Ritmo de presupuesto'));
+    expect(row !== undefined).toBe(true);
+    await press(row as HTMLElement);
+    await until(() => !isOpen());
+    expect(scrolled).toHaveBeenCalled();
+    const section = document.querySelector('[data-section="ahora:pacing"]') as HTMLElement;
+    await until(() => document.activeElement === section);
+  });
+
+  it('that section’s title goes there too', async () => {
+    publishAhoraSlot();
+    render(<Page />);
+    await press(screen.getByTestId('live-tab-now'));
+    const title = within(menu() as HTMLElement)
+      .getAllByTestId('live-tab-index-section')
+      .find((node) => node.getAttribute('data-group') === 'ahora:pacing') as HTMLElement;
+    expect(title.textContent).toBe('Ritmo del mes');
+    await press(title);
+    await until(() => !isOpen());
+    expect(scrolled).toHaveBeenCalled();
+    const section = document.querySelector('[data-section="ahora:pacing"]') as HTMLElement;
+    await until(() => document.activeElement === section);
   });
 
   it('a click on a part goes there too', async () => {

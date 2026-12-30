@@ -32,6 +32,25 @@ export function locateTarget(
   );
 }
 
+/** A page section by its key (`data-section`), or null when it is not drawn. */
+function locateSection(
+  key: string | undefined,
+  root: Pick<Document, 'querySelector'> = document,
+): HTMLElement | null {
+  if (!key) return null;
+  return root.querySelector<HTMLElement>(
+    `[data-testid="live-canvas-section"][data-section="${cssEscape(key)}"]`,
+  );
+}
+
+/** Where a row's part is on the page: the part itself, else the section it sits in. */
+export function locateRow(
+  row: Pick<TabIndexRow, 'target' | 'section'>,
+  root: Pick<Document, 'querySelector' | 'getElementById'> = document,
+): HTMLElement | null {
+  return locateTarget(row.target, root) ?? locateSection(row.section, root);
+}
+
 const reducedMotion = () =>
   typeof window !== 'undefined' &&
   typeof window.matchMedia === 'function' &&
@@ -73,6 +92,19 @@ export function goToTarget(target: TabIndexTarget): HTMLElement | null {
 }
 
 /**
+ * Goes to a row's part: the part itself when the page marks it, else the top of the section it
+ * sits in (Ahora's slots draw their modules themselves). Returns the element, for the focus.
+ */
+export function goToRow(row: Pick<TabIndexRow, 'target' | 'section'>): HTMLElement | null {
+  if (locateTarget(row.target)) return goToTarget(row.target);
+  const section = locateSection(row.section);
+  if (!section) return null;
+  scrollIntoScroller(section, { block: 'start', smooth: !reducedMotion() });
+  markArrival(targetKey(row.target));
+  return section;
+}
+
+/**
  * Goes to the section a group's title names: the canvas scrolls to the top of the section its
  * first part sits in, so the section's title shows, and that first part glows. A group that is not
  * a section on the page (Sin novedades, Tus preguntas) goes to its first part. Returns the first
@@ -82,11 +114,13 @@ export function goToGroup(group: Pick<TabIndexGroup, 'rows'>): HTMLElement | nul
   const first = group.rows[0];
   if (!first) return null;
   const part = locateTarget(first.target);
-  const section = part?.closest<HTMLElement>('[data-testid="live-canvas-section"]') ?? null;
-  if (!part || !section) return goToTarget(first.target);
+  const section =
+    part?.closest<HTMLElement>('[data-testid="live-canvas-section"]') ??
+    (part ? null : locateSection(first.section));
+  if (!section) return goToRow(first);
   scrollIntoScroller(section, { block: 'start', smooth: !reducedMotion() });
   markArrival(targetKey(first.target));
-  return part;
+  return part ?? section;
 }
 
 /** The top of the view the parts scroll under: their scroller's top, or the page's (a phone). */
@@ -100,7 +134,7 @@ export function currentRowOnPage(rows: readonly TabIndexRow[]): string | null {
   if (typeof document === 'undefined') return null;
   const nodes = new Map<string, HTMLElement | null>();
   const nodeOf = (row: TabIndexRow) => {
-    if (!nodes.has(row.key)) nodes.set(row.key, locateTarget(row.target));
+    if (!nodes.has(row.key)) nodes.set(row.key, locateRow(row));
     return nodes.get(row.key) ?? null;
   };
   const first = rows.map(nodeOf).find((node): node is HTMLElement => node !== null);

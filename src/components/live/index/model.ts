@@ -54,6 +54,11 @@ export type TabIndexRow = {
   trail: TabIndexTrail | null;
   /** The note an empty row says ("nada listo"); the chrome's own words when absent. */
   emptyNote?: string;
+  /**
+   * The page section the part sits in (`data-section`). A section that draws its modules itself
+   * (Ahora's slots) does not mark each one, so the row goes to its section instead.
+   */
+  section?: string;
 };
 
 export type TabIndexGroup = {
@@ -152,7 +157,7 @@ function sectionGroups(
       .sort((a, b) => a.row - b.row || a.col - b.col)
       .flatMap((placement) => {
         const module = byId.get(placement.id);
-        return module ? [moduleRow(module, pendingDecisions)] : [];
+        return module ? [{ ...moduleRow(module, pendingDecisions), section: section.key }] : [];
       });
     if (rows.length === 0) return [];
     return [

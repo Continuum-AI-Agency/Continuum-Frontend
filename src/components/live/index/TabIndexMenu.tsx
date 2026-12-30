@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 import { TopbarMenuItem } from '../header/TopbarMenu';
 import { TOPBAR_MENU_ICON, TOPBAR_MENU_LABEL, TOPBAR_MENU_PANEL } from '../header/topbarStyles';
 import { type IndexCopy, useIndexCopy } from './copy';
-import { currentRowOnPage, focusPart, goToGroup, goToTarget } from './go';
+import { currentRowOnPage, focusPart, goToGroup, goToRow } from './go';
 import {
   allRows,
   shownRows,
@@ -275,7 +275,7 @@ export function TabIndexMenu({
   // The part a choice just scrolled to: it takes the focus once the menu has closed.
   const arrived = useRef<HTMLElement | null>(null);
   const go = (row: TabIndexRow) => {
-    arrived.current = goToTarget(row.target);
+    arrived.current = goToRow(row);
   };
   // A section's title goes to its section; the menu closes as it does after a part.
   const goGroup = (group: TabIndexGroup) => {
