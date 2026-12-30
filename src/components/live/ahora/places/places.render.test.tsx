@@ -6,7 +6,7 @@
 // before (no place) when its module has nothing to say.
 
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
-import type { LiveAction, LiveModule } from '@continuum/contracts';
+import type { KpiStripData, LiveAction, LiveModule } from '@continuum/contracts';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -32,10 +32,19 @@ function place(
     scene = 'morning',
     paused = false,
     today = '2026-12-30',
-  }: { scene?: 'morning' | 'afternoon'; paused?: boolean; today?: string } = {},
+    edit = (module: LiveModule) => module,
+  }: {
+    scene?: 'morning' | 'afternoon';
+    paused?: boolean;
+    today?: string;
+    edit?: (module: LiveModule) => LiveModule;
+  } = {},
 ) {
   const modules = ahoraSceneModules(scene, 'es');
-  const members = types.flatMap((type) => modules.find((module) => module.type === type) ?? []);
+  const members = types.flatMap((type) => {
+    const module = modules.find((candidate) => candidate.type === type);
+    return module ? [edit(module)] : [];
+  });
   const section = {
     key: `ahora:${slot}`,
     kind: 'ahora',
@@ -284,6 +293,55 @@ describe('«Semana orgánica» on Ahora', () => {
       'Publicadas9 de 156 no salieron',
       // New followers are a gain, signed as the approved mockup draws them; the change says it fell.
       'Seguidores nuevos+212−3%',
+    ]);
+    expect(screen.queryAllByTestId('live-ahora-organic-left-out')).toEqual([]);
+  });
+
+  it('a platform left out: said once by the title, and a line per platform reconnects it', () => {
+    const reconnect = (platform: string) => ({
+      label: 'Reconectar',
+      kind: 'href' as const,
+      value: `/settings?section=integrations&platform=${platform}`,
+    });
+    const leftOut = {
+      note: 'sin Plataforma A ni Plataforma B',
+      lines: [
+        { label: 'Plataforma A desconectado', reason: 'Venció.', action: reconnect('a') },
+        { label: 'Plataforma B sin permiso', action: reconnect('b') },
+      ],
+    };
+    const { ran } = place('organicWeek', ['home-organic-week'], {
+      edit: (module) => {
+        const data = module.envelope.data as KpiStripData;
+        const figures = data.figures.map((figure) => ({
+          ...figure,
+          note: figure.note ? `${figure.note} · ${leftOut.note}` : leftOut.note,
+        }));
+        return { ...module, envelope: { ...module.envelope, data: { ...data, figures, leftOut } } };
+      },
+    });
+    const card = screen.getByTestId('live-ahora-organic-week');
+    expect(within(card).getByTestId('live-canvas-section-label').parentElement?.textContent).toBe(
+      'Semana orgánica· sin Plataforma A ni Plataforma B',
+    );
+    // Each figure keeps its own note only.
+    expect(
+      screen.getAllByTestId('live-ahora-organic-figure').map((figure) => figure.textContent),
+    ).toEqual([
+      'Alcance48,200+9%vs semana anterior',
+      'Interacciones3,140+4%',
+      'Publicadas9 de 156 no salieron',
+      'Seguidores nuevos+212−3%',
+    ]);
+    const lines = screen.getAllByTestId('live-ahora-organic-left-out');
+    expect(lines.map((line) => line.textContent)).toEqual([
+      'Plataforma A desconectado·Reconectar',
+      'Plataforma B sin permiso·Reconectar',
+    ]);
+    expect(lines[0]?.getAttribute('title')).toBe('Venció.');
+    fireEvent.click(within(lines[1] as HTMLElement).getByRole('button', { name: 'Reconectar' }));
+    expect(ran.map(({ action }) => [action.kind, action.value])).toEqual([
+      ['href', '/settings?section=integrations&platform=b'],
     ]);
   });
 });

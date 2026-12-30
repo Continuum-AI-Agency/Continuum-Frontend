@@ -190,10 +190,34 @@ export const metricHeroDataSchema = z.object({
 });
 export type MetricHeroData = z.infer<typeof metricHeroDataSchema>;
 
+/**
+ * What a strip's figures leave out, said once («sin TikTok»; each figure's `note` carries the same
+ * words for a renderer that draws them one by one), and a line per part left out with what brings
+ * it back («TikTok desconectado · Reconectar»).
+ */
+export const liveLeftOutSchema = z.object({
+  note: z.string().min(1),
+  lines: z
+    .array(
+      z.object({
+        /** «TikTok desconectado». */
+        label: z.string().min(1),
+        /** Why, in one sentence. */
+        reason: z.string().optional(),
+        action: liveActionSchema.optional(),
+      }),
+    )
+    .min(1)
+    .max(8),
+});
+export type LiveLeftOut = z.infer<typeof liveLeftOutSchema>;
+
 export const kpiStripDataSchema = z.object({
   figures: z.array(liveFigureSchema).min(1).max(8),
   /** The window every figure covers, e.g. "Last 7 days". */
   window: z.string().optional(),
+  /** What every figure leaves out (a broken connection's platform), and how to bring it back. */
+  leftOut: liveLeftOutSchema.optional(),
 });
 export type KpiStripData = z.infer<typeof kpiStripDataSchema>;
 

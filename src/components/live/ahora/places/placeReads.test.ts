@@ -366,6 +366,33 @@ describe('organicWeekOf', () => {
     expect(organicWeekOf(old, '2026-12-28', 'es')[0]?.note).toBeNull();
   });
 
+  it('a figure keeps its own note; what the strip leaves out is said once, by the title', () => {
+    const data = strip();
+    const leftOut = {
+      note: 'sin Plataforma B',
+      lines: [
+        {
+          label: 'Plataforma B desconectado',
+          action: { label: 'Reconectar', kind: 'href', value: '/settings?section=integrations' },
+        },
+      ],
+    } as const;
+    const marked = {
+      ...data,
+      figures: data.figures.map((figure) => ({
+        ...figure,
+        note: figure.note ? `${figure.note} · ${leftOut.note}` : leftOut.note,
+      })),
+      leftOut: { ...leftOut, lines: [...leftOut.lines] },
+    };
+    expect(organicWeekOf(marked, '2026-12-30', 'es').map((f) => f.note)).toEqual([
+      null,
+      null,
+      '6 no salieron',
+      null,
+    ]);
+  });
+
   it('says a shared comparison once, on the first, and keeps each one when they differ', () => {
     const data = strip();
     const delta = { value: 9, kind: 'percent', direction: 'up', good: true } as const;
