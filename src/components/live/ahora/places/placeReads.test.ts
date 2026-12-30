@@ -92,11 +92,11 @@ describe('bestOf', () => {
         { badge: '96', video: true },
       ],
     });
-    // A corner badge shortens counts from 1,000 up, as the approved S1 does («12.4 mil»).
+    // The shared figure rule shortens counts from 100 mil up, so reach reads whole here.
     expect(bestOf(grid('organic-top-posts'), 'es')?.tiles.map((tile) => tile.badge)).toEqual([
-      '12.4\u00a0mil',
-      '8.9\u00a0mil',
-      '6.1\u00a0mil',
+      '12,400',
+      '8,900',
+      '6,100',
     ]);
   });
 
@@ -324,9 +324,9 @@ describe('organicWeekOf', () => {
   const shown = (read: ReturnType<typeof organicWeekOf>) =>
     read.map(({ figure, value, note }) => [figure.label, value, note]);
 
-  it('the Backend week as approved S1 reads it: reach in «mil», published out of planned', () => {
+  it('the Backend week as approved S1 reads it: reach, published out of planned', () => {
     expect(shown(organicWeekOf(strip(), '2026-12-30', 'es'))).toEqual([
-      ['Alcance', '48.2\u00a0mil', null],
+      ['Alcance', '48,200', null],
       ['Interacciones', '3,140', null],
       ['Publicadas', '9 de 15', '6 no salieron'],
     ]);
@@ -374,7 +374,7 @@ describe('competitionOf', () => {
 
   it('says what a competitor launched, on which day, and offers the wall', () => {
     const read = competitionOf(news('afternoon'), '2026-12-30', 'es');
-    expect(read).toEqual({
+    expect(read).toMatchObject({
       headline: 'Un competidor lanzó 2 anuncios',
       body: 'Los dos ofrecen la primera clase gratis, como la tuya.',
       when: 'hoy',
@@ -387,6 +387,14 @@ describe('competitionOf', () => {
     expect(competitionOf(news('afternoon'), '2026-12-31', 'es')?.when).toBe('ayer');
     expect(competitionOf(news('afternoon'), '2027-01-04', 'es')?.when).toBe('mié 30 dic');
     expect(competitionOf(news('afternoon'), '2026-12-31', 'en')?.when).toBe('yesterday');
+  });
+
+  it('carries the newest ads the alert has: competitor, headline and picture when stored', () => {
+    const ads = competitionOf(news('afternoon'), '2026-12-30', 'es')?.ads;
+    expect(ads?.map((ad) => [ad.competitor, ad.headline, Boolean(ad.thumbnailUrl)])).toEqual([
+      ['Un competidor', '«Enero sin inscripción»', true],
+      ['Un competidor', '«Clases en grupo 2×1»', false],
+    ]);
   });
 
   it('has nothing to say when no competitor launched', () => {

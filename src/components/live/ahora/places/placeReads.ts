@@ -6,7 +6,6 @@ import {
   type AlertData,
   type CalendarData,
   type FeedData,
-  formatLiveCompact,
   formatLiveDate,
   type KpiStripData,
   type LiveAction,
@@ -101,7 +100,7 @@ export function bestOf(data: MediaGridData, locale: LiveLocale, shown = 3): Best
     window: window ? `${window[1]} ${locale === 'es' ? 'días' : 'days'}` : null,
     tiles: items.map((item) => {
       const figure = measured(item.figures?.[0]);
-      const value = figure ? ahoraFigureValue(figure, locale, 1_000) : null;
+      const value = figure ? formatFigureValue(figure, locale, { compact: true }) : null;
       // The item's own mark («Nuevo 1.º») follows its figure on the corner.
       const mark = item.badge ? lowerFirst(item.badge.label) : null;
       return {
@@ -373,24 +372,9 @@ export function plannerWeekOf(
  * The organic week as Ahora's S1 draws it: up to four figures in a row; a comparison they all
  * share is said once, on the first.
  */
-/**
- * A figure's value as Ahora writes it, as the approved screens do: a count in «mil» from 10,000
- * (48.2 mil), or from 1,000 on a tile's corner badge (8.9 mil); the shared rule compacts counts
- * only from 100,000. Everything else as every board writes it.
- */
-export function ahoraFigureValue(
-  figure: Pick<LiveFigure, 'value' | 'unit' | 'currency'>,
-  locale: LiveLocale,
-  compactFrom = 10_000,
-): string {
-  if (figure.unit === 'count' && figure.value !== null && Math.abs(figure.value) >= compactFrom)
-    return formatLiveCompact(figure.value, locale);
-  return formatFigureValue(figure, locale, { compact: true });
-}
-
 export type OrganicFigure = {
   figure: LiveFigure;
-  /** «48.2 mil», «9 de 15». */
+  /** «48,200», «9 de 15». */
   value: string;
   /** What is under it when it has no change: its own note, or the day an old read was taken. */
   note: string | null;
@@ -421,7 +405,7 @@ export function organicWeekOf(
       }
       said = true;
     }
-    const value = ahoraFigureValue(figure, locale);
+    const value = formatFigureValue(figure, locale, { compact: true });
     const old = readBefore(figure.asOf, yesterday);
     return {
       figure,
@@ -431,6 +415,14 @@ export function organicWeekOf(
   });
 }
 
+/** One of the newest ads: who launched it, its headline, its stored picture when it has one. */
+export type CompetitionAd = {
+  id: string;
+  competitor: string;
+  headline: string;
+  thumbnailUrl: string | null;
+};
+
 export type CompetitionRead = {
   headline: string;
   body: string | null;
@@ -438,7 +430,11 @@ export type CompetitionRead = {
   when: string | null;
   /** The alert's own button («Ver la pared»). */
   action: LiveAction | null;
+  /** Up to 2 of the newest ads, when the alert carries them. */
+  ads: CompetitionAd[];
 };
+
+const SHOWN_COMPETITION_ADS = 2;
 
 /**
  * «Lo nuevo de tu competencia» as Ahora's S2 draws it: what a competitor launched, the day it was
@@ -464,6 +460,12 @@ export function competitionOf(
     body: data.body ?? null,
     when,
     action: data.actions?.[0] ?? null,
+    ads: (data.items ?? []).slice(0, SHOWN_COMPETITION_ADS).map((item) => ({
+      id: item.id,
+      competitor: item.title,
+      headline: item.body,
+      thumbnailUrl: item.thumbnailUrl ?? null,
+    })),
   };
 }
 

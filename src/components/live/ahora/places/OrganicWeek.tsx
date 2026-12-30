@@ -1,7 +1,7 @@
 'use client';
 
 // «Semana orgánica» on Ahora, as the approved S1/S2 draw it: the week's figures in a row with
-// hairlines between them, each with its label, its value («48.2 mil», «9 de 15») and, under it,
+// hairlines between them, each with its label, its value («48,200», «9 de 15») and, under it,
 // its change (a shared comparison said once), its note («6 no salieron») or the day it was read.
 
 import type { ReactNode } from 'react';

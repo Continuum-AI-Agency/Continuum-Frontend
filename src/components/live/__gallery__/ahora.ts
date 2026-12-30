@@ -1012,6 +1012,27 @@ function competition(scene: AhoraScene, locale: GalleryLocale): LiveModule {
       : {}),
     observed: count(s('New ads', 'Anuncios nuevos'), launched),
     firedAt: '2026-12-30T00:00:00.000Z',
+    // The Backend's newest ads (competition/mappers.ts newestAds): a stored picture for an image
+    // ad, none for a video.
+    ...(launched > 0
+      ? {
+          items: [
+            {
+              id: 'gallery-ad-1',
+              title: s('A competitor', 'Un competidor'),
+              body: s('«January with no sign-up fee»', '«Enero sin inscripción»'),
+              tone: 'neutral',
+              thumbnailUrl: swatch(340),
+            },
+            {
+              id: 'gallery-ad-2',
+              title: s('A competitor', 'Un competidor'),
+              body: s('«Group classes 2-for-1»', '«Clases en grupo 2×1»'),
+              tone: 'neutral',
+            },
+          ],
+        }
+      : {}),
     ...(launched > 0
       ? {
           entity: {

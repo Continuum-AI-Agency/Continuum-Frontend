@@ -110,7 +110,7 @@ const ES = {
   },
   questions: {
     title: 'Tus preguntas',
-    count: (n: number) => (n === 1 ? '1 conversación' : `${n} conversaciones`),
+    count: (n: number) => (n === 1 ? '1 pregunta' : `${n} preguntas`),
     note: 'solo tú las ves · cada una abre su tablero',
     readOnly: 'solo lectura',
     seeAll: (n: number) => `Ver las ${n}`,
@@ -226,7 +226,7 @@ const EN: typeof ES = {
   },
   questions: {
     title: 'Your questions',
-    count: (n: number) => (n === 1 ? '1 conversation' : `${n} conversations`),
+    count: (n: number) => (n === 1 ? '1 question' : `${n} questions`),
     note: 'only you see them · each opens its board',
     readOnly: 'read only',
     seeAll: (n: number) => `See all ${n}`,

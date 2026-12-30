@@ -212,7 +212,7 @@ describe('«Lo que mejor funcionó» on Ahora', () => {
       within(posts)
         .getAllByText(/^\d/)
         .map((badge) => badge.textContent),
-    ).toEqual(['12.4\u00a0mil', '8.9\u00a0mil', '6.1\u00a0mil']);
+    ).toEqual(['12,400', '8,900', '6,100']);
   });
 });
 
@@ -273,11 +273,11 @@ describe('«Esta semana en el planner» on Ahora', () => {
 });
 
 describe('«Semana orgánica» on Ahora', () => {
-  it('draws the week as approved S1: reach in «mil», what went out of what was planned', () => {
+  it('draws the week as approved S1: reach, what went out of what was planned', () => {
     place('organicWeek', ['home-organic-week']);
     expect(
       screen.getAllByTestId('live-ahora-organic-figure').map((figure) => figure.textContent),
-    ).toEqual(['Alcance48.2\u00a0mil', 'Interacciones3,140', 'Publicadas9 de 156 no salieron']);
+    ).toEqual(['Alcance48,200', 'Interacciones3,140', 'Publicadas9 de 156 no salieron']);
   });
 });
 
@@ -288,6 +288,14 @@ describe('«Lo nuevo de tu competencia» on Ahora', () => {
     expect(card.textContent).toContain('Lo nuevo de tu competencia· hoy');
     expect(card.textContent).toContain('Un competidor lanzó 2 anuncios');
     expect(card.textContent).toContain('Los dos ofrecen la primera clase gratis, como la tuya.');
+    // The newest ads: the picture when stored (else the competitor's name stands in), the
+    // competitor and the ad's headline.
+    const ads = within(card).getAllByTestId('live-ahora-competition-ad');
+    expect(ads.map((ad) => ad.querySelector('figcaption')?.textContent)).toEqual([
+      'Un competidor · «Enero sin inscripción»',
+      'Un competidor · «Clases en grupo 2×1»',
+    ]);
+    expect(ads.map((ad) => ad.querySelectorAll('img').length)).toEqual([1, 0]);
     fireEvent.click(within(card).getByRole('button', { name: 'Ver la pared' }));
     expect(ran.map(({ action }) => [action.kind, action.value])).toEqual([
       ['ask', 'Muéstrame la pared de la competencia, ordenada por días activos.'],
