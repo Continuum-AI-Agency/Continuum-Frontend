@@ -53,7 +53,15 @@ const reaches = (page: Page, percent: number) =>
     timeout: 120_000,
   });
 
-async function finishes(page: Page, path: string): Promise<Seen> {
+/**
+ * The file arrived whole, and by the way expected: the app falls back to TUS without saying so, so
+ * arriving is not enough.
+ */
+async function finishes(
+  page: Page,
+  path: string,
+  way: 'in pieces' | 'one at a time' = 'in pieces',
+): Promise<Seen> {
   await page.waitForFunction(
     () => ['done', 'error'].includes(window.shown.at(-1)?.status ?? ''),
     null,
@@ -62,6 +70,8 @@ async function finishes(page: Page, path: string): Promise<Seen> {
   expect((await shown(page)).at(-1)).toEqual({ status: 'done', progress: 100 });
   const log = await seen(page);
   const size = statSync(path).size;
+  expect(log.seen.some((call) => call.tus)).toBe(way === 'one at a time');
+  expect(pieces(log).length > 0).toBe(way === 'in pieces');
   expect(log.registered).toHaveLength(1);
   expect(log.registered[0].sizeBytes).toBe(size);
   const service = await (await page.request.get('/service')).text();
@@ -130,7 +140,9 @@ test('continues after a pause without sending a kept piece again', async ({ page
   await seen(page);
   await page.getByTestId('upload-resume').click();
   const log = await finishes(page, path);
-  for (const call of pieces(log)) expect(kept).not.toContain(call.part);
+  const sent = pieces(log).map((call) => call.part);
+  for (const part of sent) expect(kept).not.toContain(part);
+  expect(new Set([...kept, ...sent]).size).toBe(12);
 });
 
 test('continues after a reload when the same file is chosen again', async ({ page }) => {
@@ -146,7 +158,9 @@ test('continues after a reload when the same file is chosen again', async ({ pag
   await seen(page);
   await choose(page, path);
   const log = await finishes(page, path);
-  for (const call of pieces(log)) expect(kept).not.toContain(call.part);
+  const sent = pieces(log).map((call) => call.part);
+  for (const part of sent) expect(kept).not.toContain(part);
+  expect(new Set([...kept, ...sent]).size).toBe(12);
 });
 
 test('waits out a lost connection and continues by itself', async ({ page, context }) => {
@@ -187,9 +201,7 @@ for (const [how, reason] of [
         : route.fulfill({ status: reason, headers: { 'access-control-allow-origin': '*' } }),
     );
     await choose(page, path);
-    const log = await finishes(page, path);
-    expect(pieces(log)).toHaveLength(0);
-    expect(log.seen.filter((call) => call.tus).length).toBeGreaterThan(1);
+    await finishes(page, path, 'one at a time');
   });
 
 test('starts over when the saved upload is gone, and shows no progress it does not have', async ({
