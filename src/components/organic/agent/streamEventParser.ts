@@ -809,6 +809,8 @@ export function parseOrganicStreamEvent(raw: unknown): ParsedOrganicStreamEvent 
     case 'ui.readiness_scorecard':
     case 'ui.brand_book_proposal':
     case 'ui.brand_book_applied':
+    // Live's own question (its project picker): the studio always sends its Canvas room.
+    case 'ui.creative_project_needed':
       return { kind: 'ignored', type };
     default:
       warnUnhandledFrameType(type);

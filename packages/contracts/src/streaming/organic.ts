@@ -1076,6 +1076,22 @@ const uiCreativeProposalSchema = z.object({
   data: creativeProposalFrameDataSchema,
 });
 
+/**
+ * `ui.creative_project_needed`: a turn asked for a creative with no project chosen, so nothing was
+ * read or proposed. Live answers it with its project picker (one Canvas room per project tab) and
+ * sends the choice as `context.canvasRoom` on the next turn. At most once per turn, never stored.
+ */
+export const ORGANIC_CREATIVE_PROJECT_NEEDED_FRAME = 'ui.creative_project_needed' as const;
+export const creativeProjectNeededFrameDataSchema = z
+  .object({ sessionId: z.string().trim().min(1).max(200) })
+  .loose();
+export type CreativeProjectNeededFrameData = z.infer<typeof creativeProjectNeededFrameDataSchema>;
+
+const uiCreativeProjectNeededSchema = z.object({
+  type: z.literal(ORGANIC_CREATIVE_PROJECT_NEEDED_FRAME),
+  data: creativeProjectNeededFrameDataSchema,
+});
+
 const uiAeoSnapshotCardSchema = z.object({
   type: z.literal('ui.aeo_snapshot_card'),
   data: aeoSnapshotCardSchema,
@@ -1335,6 +1351,7 @@ export const organicStreamFrameSchema = z.discriminatedUnion('type', [
   uiPlanStatusSchema,
   z.object({ type: z.literal('ui.video_review'), data: videoEditorReviewSchema }),
   uiCreativeProposalSchema,
+  uiCreativeProjectNeededSchema,
   uiSkillProposalSchema,
   uiBulkRunSchema,
   uiAeoSnapshotCardSchema,

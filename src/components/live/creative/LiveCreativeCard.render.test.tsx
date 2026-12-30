@@ -5,28 +5,44 @@
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import {
   type CreativeProposal,
+  type CreativeSketches,
   creativeProposalSchema,
+  creativeCanvasPath,
+  type LiveProjectCampaign,
   type LiveProjectDecideResponse,
 } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ApiError } from '@/lib/api/errors';
 import {
+  adsIn,
+  CREATIVE_BASE_ASSET_ID,
+  CREATIVE_BASE_VERSION_ID,
   CREATIVE_BRAND_ID,
   CREATIVE_CANVAS_ID,
   CREATIVE_NOW,
+  CREATIVE_ROOM_ID,
   CREATIVE_SESSION_ID,
+  campaignPlan,
   creativeFixtures as fx,
   creativePreviews,
   creativeProject,
 } from './__fixtures__/proposals';
 
 const COLD_IMPORT_TIMEOUT_MS = 30_000;
+const realFetch = globalThis.fetch;
 
 type Sent = { path: string; method: string; body: unknown };
 const sent: Sent[] = [];
 let reads: CreativeProposal[] = [];
 let decideAnswer: Partial<LiveProjectDecideResponse> = {};
+/** The plan as the platform has it now; "Activar" answers `turnOnAnswer`, or fails without one. */
+let campaign: LiveProjectCampaign | null = null;
+let turnOnAnswer: LiveProjectCampaign | null = null;
+let mine = true;
+/** The free sketches each read answers, the last one repeated. */
+let sketches: (CreativeSketches | null)[] = [null];
+let turnOnRefusal: { status: number; body: unknown } | null = null;
 let refusal: { status: number; body: unknown } | null = null;
 /** Holds proposal reads until opened, to look at the card before the read lands. */
 let gate: { promise: Promise<void>; open: () => void } | null = null;
@@ -42,12 +58,28 @@ mock.module('@/lib/api/http', () => {
         outcome: 'applied',
         reason: null,
         proposal: reads[0] ?? null,
+        campaign,
         ...decideAnswer,
       };
     }
+    if (path.endsWith('/turn-on')) {
+      if (turnOnRefusal)
+        throw new ApiError('refused', turnOnRefusal.status, undefined, turnOnRefusal.body as never);
+      if (!turnOnAnswer) throw new ApiError('lost', 500, undefined, {} as never);
+      campaign = turnOnAnswer;
+      return campaign;
+    }
     if (gate) await gate.promise;
     const proposal = reads.length > 1 ? reads.shift() : reads[0];
-    return { project: creativeProject, sessionId: CREATIVE_SESSION_ID, proposal: proposal ?? null };
+    return {
+      project: creativeProject,
+      sessionId: CREATIVE_SESSION_ID,
+      proposal: proposal ?? null,
+      previews: sketches.length > 1 ? sketches.shift() : sketches[0],
+      mine,
+      openUrl: creativeCanvasPath(CREATIVE_ROOM_ID, mine ? CREATIVE_SESSION_ID : null),
+      campaign,
+    };
   };
   return { request, http: { request } };
 });
@@ -70,6 +102,12 @@ afterEach(() => {
   decideAnswer = {};
   refusal = null;
   gate = null;
+  campaign = null;
+  turnOnAnswer = null;
+  mine = true;
+  sketches = [null];
+  turnOnRefusal = null;
+  globalThis.fetch = realFetch;
 });
 
 /** The wired card reads the real clock: give its quotes a far expiry. */
@@ -236,6 +274,157 @@ describe('CreativeCardView', () => {
     expect(screen.getByTestId('creative-sketch-tile').textContent).toBe('Boceto');
   });
 
+  it('a proposal that says what was asked for is read as said, not derived', () => {
+    view(fx.variation, { baseUrl: 'https://signed.example/base.webp' });
+    expect(screen.getByTestId('creative-card-title').textContent).toBe('3 variaciones para probar otro gancho');
+    expect(screen.getByTestId('creative-card-kind').textContent).toBe('Variación de Carrusel de la clase gratis');
+    const base = screen.getByTestId('creative-card-base');
+    expect(base.textContent).toContain('Tu primera clase es gratis. Reserva hoy.');
+    expect(screen.getByTestId('creative-card-base-date').textContent).toBe('12 de diciembre de 2026');
+    expect(screen.getByTestId('creative-base-thumb').getAttribute('src')).toBe('https://signed.example/base.webp');
+    expect([...screen.getByTestId('creative-card-variations').children].map((group) => group.textContent)).toEqual([
+      '1 · 4:5 y 9:16Gancho: Tu primera clase va por nosotros',
+      '2 · 4:5 y 9:16Gancho: Tu primera clase: $0',
+      '3 · 4:5 y 9:16Gancho: ¿Primera vez? Va por nosotrosFoto: Una persona entrando por primera vez',
+    ]);
+    expect(screen.getByTestId('creative-card-keeps').textContent).toBe('el texto');
+  });
+
+  it('a new piece says so and claims no base; an older proposal says neither', () => {
+    view(fx.freshPiece);
+    expect(screen.getByTestId('creative-card-kind').textContent).toBe('Piezas nuevas');
+    expect(screen.queryByTestId('creative-card-base')).toBeNull();
+    expect(screen.getByTestId('creative-card-spec').textContent).toContain('Crea6 imágenes nuevas');
+    cleanup();
+    view(fx.review);
+    expect(screen.queryByTestId('creative-card-kind')).toBeNull();
+    expect(screen.getByTestId('creative-card-base').textContent).toContain('Parte de una pieza de tu Canvas');
+    expect(screen.queryByTestId('creative-card-keeps')).toBeNull();
+  });
+
+  it('says credits as spent only when the proposal carries them; else they stay a maximum', () => {
+    view(fx.campaignReview);
+    expect(screen.getByTestId('creative-card-price').textContent).toContain('24 créditos como máximo');
+    cleanup();
+    view(fx.campaignReady);
+    expect(screen.getByTestId('creative-card-cost').textContent).toBe('21 créditos gastados');
+    cleanup();
+    view(fx.ready);
+    expect(screen.getByTestId('creative-card-cost').textContent).toBe('Crear aprobado · 24 créditos como máximo');
+    expect(screen.getByTestId('creative-card').textContent).not.toContain('gastados');
+  });
+
+  it('does not say nothing was spent on a proposal discarded after it ran', () => {
+    view(creativeProposalSchema.parse({ ...fx.ready, status: 'rejected' }));
+    expect(screen.getByTestId('creative-card').textContent).not.toContain('No se gastó nada');
+    cleanup();
+    view(creativeProposalSchema.parse({ ...fx.review, status: 'rejected' }));
+    expect(screen.getByTestId('creative-card').textContent).toContain('No se gastó nada');
+  });
+
+  it('a teammate’s proposal is named as such and can still be decided', () => {
+    view(fx.review);
+    expect(screen.queryByTestId('creative-card-teammate')).toBeNull();
+    cleanup();
+    view(fx.review, { mine: false });
+    expect(screen.getByTestId('creative-card-teammate').textContent).toContain('alguien de tu equipo');
+    expect((screen.getByTestId('creative-card-create') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('shows the campaign before a run, and one button that says the ads are created paused', () => {
+    view(fx.campaignReview);
+    const spec = screen.getByTestId('creative-card-spec').textContent ?? '';
+    for (const part of ['Reservas enero', 'Mujeres 25-40', '3 anuncios nuevos, en pausa']) expect(spec).toContain(part);
+    expect(screen.getByTestId('creative-card-replaces').textContent).toContain(
+      '“Clase gratis 1” reemplaza al anuncio 120001',
+    );
+    expect(screen.queryByTestId('creative-card-add-to-campaign')).toBeNull();
+    cleanup();
+    view(fx.campaignReady);
+    expect(screen.getByTestId('creative-card-add-to-campaign').textContent).toBe('Subir a la campaña');
+    expect(screen.getByTestId('creative-card-campaign-note').textContent).toContain('se crean en pausa');
+    expect(screen.queryByTestId('creative-card-schedule')).toBeNull();
+    cleanup();
+    view(fx.campaignNotFiled, { locale: 'en' });
+    expect(screen.getByTestId('creative-card-failure').textContent).toContain('Nothing was created in the campaign');
+    expect(screen.getByTestId('creative-card-add-to-campaign').textContent).toBe('Add to campaign');
+  });
+
+  it('lists each ad with its state and a review link in a new tab', () => {
+    view(fx.campaignSent, { campaign: campaignPlan({ ads: adsIn('paused', 'on', 'unverified') }) });
+    const rows = screen.getAllByTestId('creative-card-ad');
+    expect(rows.map((row) => row.querySelector('span')?.textContent)).toEqual(['En pausa', 'Activo', 'Sin verificar']);
+    const link = rows[0]?.querySelector('a');
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toContain('noopener');
+    expect(screen.getByTestId('creative-card-pill').textContent).toBe('Sin verificar');
+    expect(screen.getByTestId('creative-card-campaign-status').textContent).toContain('no pudimos verificar');
+  });
+
+  it('never calls an ad created or on while its plan is open, waiting or unread', () => {
+    const states = [
+      { patch: { status: 'scheduled', waitingFor: 'admin' as const, ads: [] }, pill: 'Espera a un admin', says: 'un admin' },
+      { patch: { status: 'pending_approval', ads: [] }, pill: 'Por aprobar', says: 'con una nota en Ejecutar' },
+      { patch: { status: 'running', ads: adsIn('on') }, pill: 'En curso', says: 'en curso' },
+      { patch: { status: 'unknown', ads: adsIn('on') }, pill: 'Sin verificar', says: 'No pudimos leer el plan' },
+    ];
+    for (const { patch, pill, says } of states) {
+      view(fx.campaignSent, { campaign: campaignPlan(patch), onTurnOn: () => {} });
+      expect(screen.getByTestId('creative-card-pill').textContent).toBe(pill);
+      expect(screen.getByTestId('creative-card-campaign-status').textContent).toContain(says);
+      expect(screen.queryAllByTestId('creative-card-ad').every((row) => row.dataset.state === 'unverified')).toBe(true);
+      expect(screen.queryByTestId('creative-card-turn-on')).toBeNull();
+      expect(screen.getByTestId('creative-card-open-plan').textContent).toBe('Ver en Ejecutar');
+      cleanup();
+    }
+  });
+
+  it('a plan that failed shows the ads it made and points to Ejecutar for the retry', () => {
+    view(fx.campaignSent, { campaign: campaignPlan({ status: 'failed', ads: adsIn('paused') }), onTurnOn: () => {} });
+    expect(screen.getByTestId('creative-card-pill').textContent).toBe('No se completó');
+    expect(screen.getByTestId('creative-card-ad').dataset.state).toBe('paused');
+    expect(screen.getByTestId('creative-card-campaign-status').textContent).toContain('Reinténtalo en Ejecutar');
+    expect(screen.queryByTestId('creative-card-turn-on')).toBeNull();
+  });
+
+  it('turning on that waits for an admin or runs says so in place of the button', () => {
+    const turnOn = { executionId: 'plan-2', status: 'scheduled', waitingFor: 'admin' as const };
+    view(fx.campaignSent, { campaign: campaignPlan({ turnOn }), onTurnOn: () => {} });
+    expect(screen.getByTestId('creative-card-turn-on-status').textContent).toContain('un admin');
+    expect(screen.queryByTestId('creative-card-turn-on')).toBeNull();
+    cleanup();
+    view(fx.campaignSent, {
+      campaign: campaignPlan({ turnOn: { ...turnOn, status: 'running', waitingFor: null } }),
+      onTurnOn: () => {},
+    });
+    expect(screen.getByTestId('creative-card-pill').textContent).toBe('Activando');
+    expect(screen.queryByTestId('creative-card-turn-on')).toBeNull();
+    cleanup();
+    view(fx.campaignSent, {
+      campaign: campaignPlan({ turnOn: { ...turnOn, status: 'undone', waitingFor: null } }),
+      onTurnOn: () => {},
+    });
+    expect(screen.getByTestId('creative-card-turn-on').textContent).toBe('Activar');
+  });
+
+  it('Activar asks first, says the budget is spent from then on, and can be left', () => {
+    let asked = 0;
+    view(fx.campaignSent, { campaign: campaignPlan(), onTurnOn: () => (asked += 1) });
+    fireEvent.click(screen.getByTestId('creative-card-turn-on'));
+    expect(asked).toBe(0);
+    const question = screen.getByRole('alertdialog');
+    expect(question.textContent).toContain('¿Activar los 3 anuncios?');
+    expect(question.textContent).toContain('se gasta el presupuesto de la campaña “Reservas enero”');
+    expect(question.textContent).toContain('se pausa cuando el nuevo esté activo');
+    expect(document.activeElement).toBe(screen.getByTestId('creative-card-turn-on-no'));
+    fireEvent.keyDown(question, { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId('creative-card-turn-on'));
+    fireEvent.click(screen.getByTestId('creative-card-turn-on'));
+    fireEvent.click(screen.getByTestId('creative-card-turn-on-yes'));
+    expect(asked).toBe(1);
+  });
+
   it('speaks English for an English brand', () => {
     view(fx.review, { locale: 'en' });
     expect(screen.getByTestId('creative-card-create').textContent).toBe('Create · 24 credits');
@@ -267,6 +456,9 @@ describe('LiveCreativeCard', () => {
       project: creativeProject,
       sessionId: CREATIVE_SESSION_ID,
       proposal: fresh(fx.review),
+      mine: true,
+      openUrl: creativeCanvasPath(CREATIVE_ROOM_ID, CREATIVE_SESSION_ID),
+      campaign: null,
     });
     let open = () => {};
     gate = { promise: new Promise<void>((resolve) => (open = resolve)), open: () => open() };
@@ -335,5 +527,137 @@ describe('LiveCreativeCard', () => {
     expect(heard).toEqual([
       { canvasId: CREATIVE_CANVAS_ID, proposalId: fx.review.id, revision: 3, title: fx.review.input.title },
     ]);
+  });
+
+  it('opens Canvas with the link the read gives, which for a teammate’s leaves their chat out', async () => {
+    mine = false;
+    reads = [fresh(fx.review)];
+    render(<Wired />);
+    await waitFor(() => screen.getByTestId('creative-card-teammate'));
+    expect(screen.getByTestId('creative-card-open-canvas').getAttribute('href')).toBe(
+      creativeCanvasPath(CREATIVE_ROOM_ID),
+    );
+  });
+
+  it('signs the base’s thumbnail by the exact version reviewed', async () => {
+    const asked: unknown[] = [];
+    globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+      asked.push(JSON.parse(String(init?.body)));
+      return Response.json({ signedUrl: 'https://signed.example/v.webp' });
+    }) as typeof fetch;
+    reads = [fresh(fx.variation)];
+    render(<Wired />);
+    await waitFor(() => screen.getByTestId('creative-base-thumb'));
+    expect(asked).toEqual([
+      { brandId: CREATIVE_BRAND_ID, assetId: CREATIVE_BASE_ASSET_ID, versionId: CREATIVE_BASE_VERSION_ID },
+    ]);
+  });
+
+  it('Subir a la campaña sends campaign, then shows the paused ads the read gives', async () => {
+    reads = [fx.campaignReady, fx.campaignSent];
+    campaign = campaignPlan();
+    render(<Wired />);
+    await waitFor(() => screen.getByTestId('creative-card-add-to-campaign'));
+    await click('creative-card-add-to-campaign');
+    await waitFor(() => expect(screen.getAllByTestId('creative-card-ad')).toHaveLength(3));
+    const decide = sent.find((s) => s.path.endsWith('/decide'));
+    expect((decide?.body as { decision: unknown }).decision).toEqual({
+      id: fx.campaignReady.id,
+      revision: 6,
+      action: 'campaign',
+    });
+    expect(screen.getByTestId('creative-card-pill').textContent).toBe('En pausa');
+    expect(sent.some((s) => s.path.endsWith('/turn-on'))).toBe(false);
+  });
+
+  it('Activar goes to its own route after the question, and says on only from the read', async () => {
+    reads = [fx.campaignSent];
+    campaign = campaignPlan();
+    turnOnAnswer = campaignPlan({
+      ads: adsIn('on', 'on', 'on'),
+      turnOn: { executionId: 'plan-2', status: 'done', waitingFor: null },
+    });
+    render(<Wired />);
+    await waitFor(() => expect((screen.getByTestId('creative-card-turn-on') as HTMLButtonElement).disabled).toBe(false));
+    await click('creative-card-turn-on');
+    expect(sent.some((s) => s.path.endsWith('/turn-on'))).toBe(false);
+    await click('creative-card-turn-on-yes');
+    await waitFor(() => expect(screen.getByTestId('creative-card-pill').textContent).toBe('Activo'));
+    const call = sent.findIndex((s) => s.path.endsWith('/turn-on'));
+    expect(sent[call]).toEqual({
+      path: `/api/live/projects/${CREATIVE_CANVAS_ID}/turn-on`,
+      method: 'POST',
+      body: { brandId: CREATIVE_BRAND_ID, sessionId: CREATIVE_SESSION_ID, proposalId: fx.campaignSent.id },
+    });
+    expect(sent.slice(call + 1).some((s) => s.path.endsWith('/proposal'))).toBe(true);
+  });
+
+  it('a lost answer to Activar is said as not confirmed, and the project is read again', async () => {
+    reads = [fx.campaignSent];
+    campaign = campaignPlan();
+    render(<Wired />);
+    await waitFor(() => expect((screen.getByTestId('creative-card-turn-on') as HTMLButtonElement).disabled).toBe(false));
+    await click('creative-card-turn-on');
+    await click('creative-card-turn-on-yes');
+    await waitFor(() => screen.getByTestId('creative-card-turn-on-failed'));
+    expect(screen.getAllByTestId('creative-card-ad').every((row) => row.dataset.state === 'paused')).toBe(true);
+    const call = sent.findIndex((s) => s.path.endsWith('/turn-on'));
+    await waitFor(() => expect(sent.slice(call + 1).some((s) => s.path.endsWith('/proposal'))).toBe(true));
+  });
+
+  it('"Activar" refused by Ejecutar says why, in the reader’s words', async () => {
+    reads = [fx.campaignSent];
+    campaign = campaignPlan();
+    turnOnRefusal = { status: 409, body: { error: 'too_many_rounds', message: 'raw English' } };
+    render(<Wired />);
+    await waitFor(() => expect((screen.getByTestId('creative-card-turn-on') as HTMLButtonElement).disabled).toBe(false));
+    await click('creative-card-turn-on');
+    await click('creative-card-turn-on-yes');
+    await waitFor(() => screen.getByTestId('creative-card-turn-on-failed'));
+    expect(screen.getByTestId('creative-card-turn-on-failed').textContent).toBe(
+      'Estos anuncios ya se activaron y deshicieron demasiadas veces. Actívalos en Meta.',
+    );
+  });
+
+  it('reads again while the free sketches are drawn, and stops once they are ready', async () => {
+    reads = [fresh(fx.review)];
+    sketches = [{ status: 'pending', items: [] }, creativePreviews];
+    render(<Wired />);
+    await waitFor(() => screen.getByTestId('creative-card-create'));
+    expect(screen.queryByTestId('creative-card-sketches')).toBeNull();
+    await waitFor(() => screen.getByTestId('creative-card-sketches'), { timeout: 5_000 });
+    const calls = sent.length;
+    expect(calls).toBe(2);
+    await new Promise((resolve) => setTimeout(resolve, 1_800));
+    expect(sent).toHaveLength(calls);
+  }, 15_000);
+
+  it('says nothing while the first read is out, and shows the stand-in when there is no proposal', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <LiveCreativeCard
+          brandId={CREATIVE_BRAND_ID}
+          canvasId={CREATIVE_CANVAS_ID}
+          sessionId={CREATIVE_SESSION_ID}
+          fallback={<p>stand-in</p>}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByText('stand-in')).toBeNull();
+    await waitFor(() => screen.getByText('stand-in'));
+  });
+
+  it('the plan opens in Ejecutar, where it is undone', async () => {
+    reads = [fx.campaignSent];
+    campaign = campaignPlan();
+    const heard: unknown[] = [];
+    const listener = (event: Event) => heard.push((event as CustomEvent).detail);
+    window.addEventListener('live:open-execute', listener);
+    render(<Wired />);
+    await waitFor(() => screen.getByTestId('creative-card-open-plan'));
+    expect(screen.getByTestId('creative-card-open-plan').textContent).toBe('Ver o deshacer en Ejecutar');
+    await click('creative-card-open-plan');
+    window.removeEventListener('live:open-execute', listener);
+    expect(heard).toEqual([{ executionId: 'plan-1' }]);
   });
 });

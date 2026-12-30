@@ -32,15 +32,16 @@ const dayIdToDate = (dayId: string): Date => {
 /** «jue 31 dic» in the reader's language; the day id is a calendar day, never shifted by a zone. */
 export function shortDayLabel(dayId: string, locale: string, withMonth = true): string {
   const [year, month, day] = dayId.split('-').map(Number);
-  return new Intl.DateTimeFormat(locale, {
-    weekday: 'short',
-    day: 'numeric',
-    ...(withMonth ? { month: 'short' } : {}),
-    timeZone: 'UTC',
-  })
-    .format(new Date(Date.UTC(year, (month ?? 1) - 1, day ?? 1)))
-    .replace(/\./g, '')
-    .replace(',', '');
+  const date = new Date(Date.UTC(year, (month ?? 1) - 1, day ?? 1));
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' })
+      .format(date)
+      .replace(/\./g, '')
+      .replace(',', '');
+  // Weekday and day alone are joined here: ICU orders that pair «31 Thu» in English.
+  return withMonth
+    ? part({ weekday: 'short', day: 'numeric', month: 'short' })
+    : `${part({ weekday: 'short' })} ${part({ day: 'numeric' })}`;
 }
 
 export function platformName(platform: string): string {

@@ -3,7 +3,7 @@ import { CREATIVE_STEP_FAILURE_TEXT, type CreativeProposal } from '@continuum/co
 import { cleanup, fireEvent } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 import { CreativeResultActions } from './CreativeResultActions';
-import { proposalFixture } from './proposals/proposalFixture';
+import { campaignFixture, proposalFixture } from './proposals/proposalFixture';
 import { resultMediaRefs } from './proposals/proposalModel';
 
 afterEach(cleanup);
@@ -47,6 +47,21 @@ describe('actions on Canvas results', () => {
     fireEvent.click(getByRole('button', { name: 'Create variations' }));
     expect(onPrepare.mock.calls[0]?.[0]).toContain(proposal.input.title);
     expect(onPrepare.mock.calls[0]?.[0]).toContain('hero');
+  });
+
+  it('never offers the Planner for campaign ads', () => {
+    const { queryByRole, getByRole } = results({
+      input: {
+        ...proposalFixture().input,
+        nodes: proposalFixture().input.nodes.map((node) =>
+          node.ref === 'hero' ? { ...node, type: 'nanoGen' } : node,
+        ),
+        placements: [],
+        campaign: campaignFixture,
+      },
+    });
+    expect(queryByRole('button', { name: 'Select for Planner' })).toBeNull();
+    expect(getByRole('button', { name: 'Open on Canvas' })).toBeTruthy();
   });
 
   it('keeps reviewed slots on the placement gate and never replaces an unfinished review', () => {

@@ -5,7 +5,7 @@
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import type { CreativeProposal } from '@continuum/contracts';
-import { creativeProposalSchema } from '@continuum/contracts';
+import { creativeCanvasPath, creativeProposalSchema } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ApiError } from '@/lib/api/errors';
@@ -15,7 +15,9 @@ import {
   CREATIVE_BRAND_ID,
   CREATIVE_CANVAS_ID,
   CREATIVE_NOW,
+  CREATIVE_ROOM_ID,
   CREATIVE_SESSION_ID,
+  campaignPlan,
   creativeFixtures as fx,
   creativePreviews,
   creativeProject,
@@ -39,9 +41,17 @@ mock.module('@/lib/api/http', () => {
     }
     if (path.endsWith('/decide')) {
       current = afterDecide;
-      return { project: creativeProject, sessionId: CREATIVE_SESSION_ID, outcome: 'applied', reason: null, proposal: current };
+      return { project: creativeProject, sessionId: CREATIVE_SESSION_ID, outcome: 'applied', reason: null, proposal: current, campaign: null };
     }
-    return { project: creativeProject, sessionId: CREATIVE_SESSION_ID, proposal: current };
+    return {
+      project: creativeProject,
+      sessionId: CREATIVE_SESSION_ID,
+      proposal: current,
+      previews: current?.status === 'proposed' ? creativePreviews : null,
+      mine: true,
+      openUrl: creativeCanvasPath(CREATIVE_ROOM_ID, CREATIVE_SESSION_ID),
+      campaign: null,
+    };
   };
   return { request, http: { request } };
 });
@@ -174,6 +184,25 @@ describe('CreativeProjectPaneView', () => {
     expect(screen.getByTestId('creative-pane-title').textContent).toBe('Publicado en Instagram y Facebook');
   });
 
+  it('reads the base, each change and what stays when the proposal says them', () => {
+    view(fx.variation, { baseUrl: 'https://signed.example/base.webp' });
+    const base = screen.getByTestId('creative-pane-base');
+    expect(base.textContent).toContain('Carrusel de la clase gratis');
+    expect(base.textContent).toContain('12 de diciembre de 2026');
+    expect(screen.getByTestId('creative-base-thumb').getAttribute('src')).toBe('https://signed.example/base.webp');
+    expect(screen.getByTestId('creative-pane-keeps').textContent).toBe('Igual el texto');
+    expect(screen.getAllByTestId('creative-pane-change')).toHaveLength(4);
+  });
+
+  it('pieces sent to a campaign are never called published: the plan says where they are', () => {
+    view(fx.campaignSent, { campaign: campaignPlan() });
+    expect(screen.getByTestId('creative-pane-title').textContent).toBe('3 variaciones para probar otro gancho');
+    expect(screen.getByTestId('creative-pane-sub').textContent).toContain('en pausa');
+    cleanup();
+    view(fx.campaignSent, { campaign: campaignPlan({ status: 'unknown', ads: [] }) });
+    expect(screen.getByTestId('creative-pane-sub').textContent).toContain('No pudimos leer el plan');
+  });
+
   it('a project without a proposal says how to start one', () => {
     view(null);
     expect(screen.getByTestId('creative-pane-empty').textContent).toContain(
@@ -207,6 +236,8 @@ describe('CreativeProjectPane', () => {
     const read = sent.find((s) => s.path.endsWith('/proposal'));
     expect(read?.path).toBe(`/api/live/projects/${CREATIVE_CANVAS_ID}/proposal`);
     expect(read?.body).toEqual({ brandId: CREATIVE_BRAND_ID });
+    // The read's free sketches are drawn, one per variation.
+    expect(screen.getAllByTestId('creative-sketch-tile')).toHaveLength(3);
     expect(screen.getByTestId('creative-pane-open-canvas').getAttribute('href')).toContain(
       `sessionId=${CREATIVE_SESSION_ID}`,
     );

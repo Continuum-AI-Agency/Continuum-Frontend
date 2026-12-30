@@ -7,6 +7,8 @@
 //   1 · Crear       `run` on the exact revision shown; one price, the engine's maximum
 //   2 · Entregar    organic: "Programar" / "Publicar ahora" — the Backend sends `place`, then
 //                   `schedule` / `publish` on the revision `place` answered with
+//                   campaign: "Subir a la campaña" — `campaign` creates every ad paused through
+//                   Ejecutar, and "Activar" (CampaignPlan) is one more approval, with its own question
 //
 // A chat frame (`ui.creative_proposal`) only points at the proposal: the card reads the project's
 // workspace before it shows a price or an approve button, because the revision may have moved.
@@ -19,13 +21,16 @@
 
 import type {
   CreativeProposal,
+  CreativeSketches,
   CreativeWorkspaceReason,
+  LiveErrorCode,
   LiveLocale,
+  LiveProjectCampaign,
   LiveProjectDecisionAction,
   PublishPlatform,
 } from '@continuum/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -33,11 +38,14 @@ import {
   Clock,
   Coins,
   Eye,
+  Megaphone,
   Pencil,
   Spinner,
   SquareArrowOutUpRight,
+  UsersRound,
   WandSparkles,
 } from '@/components/icons';
+import { campaignStateOf } from '@/lib/live/projectCampaign';
 import {
   liveProjectFailureOf,
   liveProjectKeys,
@@ -45,32 +53,40 @@ import {
   rereadProjectProposals,
   useDecideLiveProject,
   useLiveProjectProposal,
+  useTurnOnLiveProject,
 } from '@/lib/live/projects';
 import { cn } from '@/lib/utils';
+import { liveErrorText } from '../errorCopy';
 import { useLiveCanvasLocale } from '../shell/LiveLocaleProvider';
 import { exButton, exStatus, type StatusTone } from '../execute/styles';
+import { BaseThumb, useCreativeBaseUrl } from './BaseThumb';
+import { CampaignPlan } from './CampaignPlan';
 import {
+  type CampaignPill,
   type CreativeCopy,
+  campaignPillOf,
   creativeCopyFor,
+  dateText,
   formatsText,
+  keepsText,
   PLATFORM_NAME,
   platformsText,
   ratiosText,
   timeText,
   whenText,
 } from './copy';
-import { canvasHrefOf, openCreativeAdjust } from './events';
+import { openCreativeAdjust } from './events';
 import {
   type CreativeFicha,
+  type CreativeFichaCampaign,
   type CreativePhase,
-  type CreativePreviewsHook,
   creativeActionsOf,
   creativeFichaOf,
   plannerHrefOf,
   sketchesOf,
 } from './ficha';
 
-export type CreativeCardPending = LiveProjectDecisionAction | 'reprice' | null;
+export type CreativeCardPending = LiveProjectDecisionAction | 'reprice' | 'turnOn' | null;
 
 export type CreativeCardRefusal = { reason: CreativeWorkspaceReason };
 
@@ -79,12 +95,20 @@ export type CreativeCardViewProps = {
   locale: LiveLocale;
   /** Where "Abrir en Canvas" goes; hidden when null. */
   canvasHref: string | null;
+  /** False when a teammate asked for it: the card says so, and the decisions stay. */
+  mine?: boolean;
+  /** The base's signed Library link; an icon stands in without it. */
+  baseUrl?: string | null;
+  /** The plan that added the pieces to the campaign, as last read. */
+  campaign?: LiveProjectCampaign | null;
+  /** The last "Activar" was refused, for the reason given, or (true) could not be confirmed. */
+  turnOnFailed?: boolean | string;
   pending?: CreativeCardPending;
   refusal?: CreativeCardRefusal | null;
   /** When a read confirmed the delivery (Programado / Publicado). */
   confirmedAt?: string | null;
-  /** Free sketches (option B), when the read carries them: the card notes them (c4-b-boceto). */
-  previews?: CreativePreviewsHook | null;
+  /** Free sketches (option B) of an open proposal: the card notes them (c4-b-boceto). */
+  previews?: CreativeSketches | null;
   /**
    * True until a read made after the card appeared: the proposal on hand may be an older revision,
    * so no price and no approve button are shown yet.
@@ -95,6 +119,7 @@ export type CreativeCardViewProps = {
   onDecide?: (action: LiveProjectDecisionAction) => void;
   onAdjust?: () => void;
   onReprice?: () => void;
+  onTurnOn?: () => void;
 };
 
 const PHASE_TONE: Record<CreativePhase, StatusTone> = {
@@ -106,6 +131,21 @@ const PHASE_TONE: Record<CreativePhase, StatusTone> = {
   delivered: 'prog',
   rejected: 'pend',
   failed: 'bloq',
+};
+
+const CAMPAIGN_TONE: Record<CampaignPill, StatusTone> = {
+  admin: 'curso',
+  approval: 'curso',
+  scheduled: 'prog',
+  running: 'prog',
+  turningOn: 'prog',
+  failed: 'bloq',
+  undone: 'pend',
+  unread: 'curso',
+  unverified: 'curso',
+  mixed: 'curso',
+  on: 'hecho',
+  paused: 'teal',
 };
 
 const PLATFORM_TONE: Partial<Record<PublishPlatform, string>> = {
@@ -165,10 +205,59 @@ function Platforms({ platforms }: { platforms: PublishPlatform[] }) {
 
 const firstLine = (text: string) => text.split('\n')[0]?.trim() ?? '';
 
+/** Where the ads go: the campaign, its ad sets, how many ads, and any live ad they replace. */
+function CampaignRows({ campaign, copy }: { campaign: CreativeFichaCampaign; copy: CreativeCopy }) {
+  return (
+    <>
+      <Row label={copy.row.destination}>{campaign.name ?? copy.campaign.unnamed}</Row>
+      <Row label={copy.row.adSets}>{campaign.adSets.map((set) => set.name).join(' · ')}</Row>
+      <Row label={copy.row.ads}>{copy.campaign.pausedAds(campaign.ads)}</Row>
+      {campaign.replaces.length ? (
+        <Row label={copy.row.replaces}>
+          <span className="grid gap-[1px]" data-testid="creative-card-replaces">
+            {campaign.replaces.map(({ name, adId }) => (
+              <span key={adId}>{copy.campaign.replaces(name, adId)}</span>
+            ))}
+            <span className="text-[11.5px] text-[var(--live-chrome-ink-muted)]">
+              {copy.campaign.replacedLater}
+            </span>
+          </span>
+        </Row>
+      ) : null}
+    </>
+  );
+}
+
+/** Each variation as the proposal describes it: its formats, then every change by its kind. */
+function DescribedVariations({ f, copy }: { f: CreativeFicha; copy: CreativeCopy }) {
+  return (
+    <span className="grid gap-[5px]" data-testid="creative-card-variations">
+      {f.variations.map((variation) => (
+        <span key={variation.index} className="grid gap-[1px]">
+          {f.variations.length > 1 ? (
+            <span className="font-medium">
+              {[variation.index, variation.formats.length ? ratiosText(copy, variation.formats) : null]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          ) : null}
+          {variation.changes?.map((change) => (
+            <span key={`${change.kind}:${change.text}`}>
+              <span className="text-[var(--live-chrome-ink-muted)]">{copy.change[change.kind]}:</span>{' '}
+              {change.text}
+            </span>
+          ))}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /**
- * "Cambia": the engine's edit review (label, then the first line of its summary per edit); else
- * the hook each variation's caption gives it, one line per variation with its formats; else what
- * is new and that it starts from a base.
+ * "Cambia" when the proposal does not describe its variations: the engine's edit review (label,
+ * then the first line of its summary per edit); else the hook each variation's caption gives it,
+ * one line per variation with its formats; else what is new and that it starts from a base. A
+ * new piece has nothing to change from, so it says what it makes.
  */
 function changesOf(copy: CreativeCopy, f: CreativeFicha): { main: string; lines: string[] } | null {
   if (f.edits.length)
@@ -179,7 +268,7 @@ function changesOf(copy: CreativeCopy, f: CreativeFicha): { main: string; lines:
   const hooked = f.variations.filter((v) => v.hook).length;
   if (hooked)
     return {
-      main: copy.hooks(hooked, f.variations.length),
+      main: (f.kind === 'new' && copy.output(f.output)) || copy.hooks(hooked, f.variations.length),
       lines: f.variations.map((v) =>
         [
           f.variations.length > 1 ? String(v.index) : null,
@@ -211,6 +300,8 @@ function deliveredTitle(copy: CreativeCopy, f: CreativeFicha): string | null {
 }
 
 function eyebrowOf(copy: CreativeCopy, f: CreativeFicha): string {
+  if (f.campaign && (f.phase === 'ready' || f.phase === 'delivered'))
+    return f.phase === 'ready' ? copy.eyebrow.campaign : copy.eyebrow.inCampaign;
   if (f.phase === 'delivered' && f.destination)
     return copy.eyebrow.delivered(platformsText(copy, f.destination.platforms));
   if (f.phase === 'ready' || f.phase === 'placed')
@@ -222,6 +313,10 @@ export function CreativeCardView({
   proposal,
   locale,
   canvasHref,
+  mine = true,
+  baseUrl = null,
+  campaign = null,
+  turnOnFailed = false,
   pending = null,
   refusal = null,
   confirmedAt = null,
@@ -232,17 +327,33 @@ export function CreativeCardView({
   onDecide,
   onAdjust,
   onReprice,
+  onTurnOn,
 }: CreativeCardViewProps) {
   const copy = creativeCopyFor(locale);
   const f = creativeFichaOf(proposal, now);
   const actions = creativeActionsOf(f);
   const busy = pending !== null;
   const credits = f.price?.credits ?? null;
-  const pill =
-    f.phase === 'delivered' && f.delivery === 'published' ? copy.published : copy.phase[f.phase];
+  // Once the pieces are sent the card says where Ejecutar's plan is, never "delivered".
+  const plan = f.campaign && f.phase === 'delivered' ? campaignStateOf(campaign) : null;
+  const planPill = plan && campaignPillOf(plan);
+  const pill = planPill
+    ? copy.campaign.pill[planPill]
+    : f.phase === 'delivered' && f.delivery === 'published'
+      ? copy.published
+      : copy.phase[f.phase];
+  const described = f.variations.some((variation) => variation.changes);
   const changes = changesOf(copy, f);
   const when = whenOf(copy, f, locale, timeZone);
   const delivered = f.phase === 'delivered';
+  const finished = f.phase === 'ready' || f.phase === 'placed' || delivered;
+  // What was billed once known; until then the approved maximum, said as a maximum.
+  const cost =
+    f.spent !== null && (finished || f.phase === 'failed')
+      ? copy.spent(f.spent)
+      : finished
+        ? copy.approved(credits)
+        : null;
   const quoted = f.destination?.caption ? `“${f.destination.caption}”` : null;
   const moreTexts = (f.destination?.captions ?? 0) > 1 ? copy.moreTexts((f.destination?.captions ?? 1) - 1) : null;
   const titled = delivered ? deliveredTitle(copy, f) : null;
@@ -274,7 +385,7 @@ export function CreativeCardView({
       <div className="flex items-center gap-[6px]">
         <span className={EYEBROW}>{eyebrowOf(copy, f)}</span>
         <span className="flex-1" />
-        <span className={exStatus(PHASE_TONE[f.phase])} data-testid="creative-card-pill">
+        <span className={exStatus(planPill ? CAMPAIGN_TONE[planPill] : PHASE_TONE[f.phase])} data-testid="creative-card-pill">
           {pill}
         </span>
       </div>
@@ -287,7 +398,22 @@ export function CreativeCardView({
             : f.title}
       </b>
 
-      {(f.phase === 'ready' || f.phase === 'placed' || delivered) && f.destination ? (
+      {!mine ? (
+        <div className={FACTS} data-testid="creative-card-teammate">
+          <span className="inline-flex items-center gap-[4px]">
+            <UsersRound aria-hidden="true" />
+            {copy.teammate}
+          </span>
+        </div>
+      ) : null}
+
+      {f.phase === 'review' && f.kind === 'new' ? (
+        <div className="text-[12px] font-medium" data-testid="creative-card-kind">
+          {copy.fresh(f.variations.length)}
+        </div>
+      ) : null}
+
+      {finished && f.destination ? (
         <div className="flex flex-wrap items-center gap-[5px] text-[11.5px] text-[var(--live-chrome-ink-muted)]">
           <Platforms platforms={f.destination.platforms} />
           {when ? <span>{when}</span> : null}
@@ -298,14 +424,23 @@ export function CreativeCardView({
         <div className="grid grid-cols-[46px_minmax(0,1fr)] items-center gap-[9px]" data-testid="creative-card-base">
           <span
             aria-hidden="true"
-            className="grid aspect-[4/5] place-items-center rounded-[6px] border border-[var(--live-chrome-line)] bg-[var(--live-chrome-side)] text-[var(--live-chrome-ink-faint)] [&_svg]:size-[16px]"
+            className="grid aspect-[4/5] place-items-center overflow-hidden rounded-[6px] border border-[var(--live-chrome-line)] bg-[var(--live-chrome-side)] text-[var(--live-chrome-ink-faint)] [&_svg]:size-[16px]"
           >
-            <WandSparkles />
+            <BaseThumb url={baseUrl} media={f.base.media} />
           </span>
           <div className="text-[12px] leading-[1.4]">
-            <div className="font-semibold">{f.base.label ?? copy.base}</div>
+            <div className="font-semibold" data-testid={f.kind ? 'creative-card-kind' : undefined}>
+              {f.kind === 'variation' && f.base.label
+                ? copy.variationOf(f.base.label)
+                : (f.base.label ?? copy.base)}
+            </div>
             {f.base.summary ? (
               <div className="line-clamp-2 text-[var(--live-chrome-ink-muted)]">{f.base.summary}</div>
+            ) : null}
+            {f.base.date ? (
+              <div className="text-[11.5px] text-[var(--live-chrome-ink-muted)]" data-testid="creative-card-base-date">
+                {dateText(locale, f.base.date, timeZone)}
+              </div>
             ) : null}
           </div>
         </div>
@@ -313,8 +448,12 @@ export function CreativeCardView({
 
       {f.phase === 'review' || f.phase === 'applying' ? (
         <div className={SPEC} data-testid="creative-card-spec">
-          {changes ? (
+          {described ? (
             <Row label={copy.row.changes}>
+              <DescribedVariations f={f} copy={copy} />
+            </Row>
+          ) : changes ? (
+            <Row label={f.kind === 'new' ? copy.row.makes : copy.row.changes}>
               <span data-testid="creative-card-changes">{changes.main}</span>
               {changes.lines.length ? (
                 <span className="mt-[2px] grid gap-[1px] text-[11.5px] text-[var(--live-chrome-ink-muted)]" data-testid="creative-card-variations">
@@ -327,20 +466,35 @@ export function CreativeCardView({
               ) : null}
             </Row>
           ) : null}
+          {f.keeps.length ? (
+            <Row label={copy.row.keeps}>
+              <span data-testid="creative-card-keeps">{keepsText(copy, f.keeps)}</span>
+            </Row>
+          ) : null}
           {f.formats.length ? <Row label={copy.row.formats}>{formatsText(copy, f.formats)}</Row> : null}
-          <Row label={copy.row.destination}>
-            {f.destination ? (
-              <span className="inline-flex flex-wrap items-center gap-[5px]">
-                <Platforms platforms={f.destination.platforms} />
-                {when ? <span>{when}</span> : null}
-                {f.destination.updatesDraft ? (
-                  <span className="text-[var(--live-chrome-ink-muted)]">· {copy.updatesDraft}</span>
-                ) : null}
-              </span>
-            ) : (
-              copy.noDestination
-            )}
-          </Row>
+          {f.campaign ? (
+            <CampaignRows campaign={f.campaign} copy={copy} />
+          ) : (
+            <Row label={copy.row.destination}>
+              {f.destination ? (
+                <span className="inline-flex flex-wrap items-center gap-[5px]">
+                  <Platforms platforms={f.destination.platforms} />
+                  {when ? <span>{when}</span> : null}
+                  {f.destination.updatesDraft ? (
+                    <span className="text-[var(--live-chrome-ink-muted)]">· {copy.updatesDraft}</span>
+                  ) : null}
+                </span>
+              ) : (
+                copy.noDestination
+              )}
+            </Row>
+          )}
+        </div>
+      ) : null}
+
+      {finished && f.campaign ? (
+        <div className={SPEC} data-testid="creative-card-destination">
+          <CampaignRows campaign={f.campaign} copy={copy} />
         </div>
       ) : null}
 
@@ -384,13 +538,17 @@ export function CreativeCardView({
       {f.phase === 'creating' || f.phase === 'applying' ? (
         <div className="flex items-center gap-[8px] text-[12.5px] text-[var(--live-chrome-ink-muted)]" data-testid="creative-card-creating">
           <Spinner aria-hidden="true" className="size-[13px] animate-spin text-[var(--live-chrome-accent)]" />
-          {f.phase === 'applying' ? copy.applying : copy.creating(copy.output(f.output, false))}
+          {f.phase === 'creating'
+            ? copy.creating(copy.output(f.output, false))
+            : f.campaign && f.ran
+              ? copy.campaign.sending
+              : copy.applying}
         </div>
       ) : null}
 
-      {f.phase === 'ready' || f.phase === 'placed' || delivered ? (
+      {cost ? (
         <div className={FACTS}>
-          {delivered && confirmedAt ? (
+          {delivered && f.destination && confirmedAt ? (
             <span className="inline-flex items-center gap-[4px]" data-testid="creative-card-confirmed">
               <Eye aria-hidden="true" />
               {copy.confirmed(timeText(locale, confirmedAt, timeZone))}
@@ -400,13 +558,24 @@ export function CreativeCardView({
               <Check aria-hidden="true" />
               {copy.inPlanner}
             </span>
-          ) : !delivered ? (
-            <span className="inline-flex items-center gap-[4px]">
-              <Check aria-hidden="true" />
-              {copy.approved(credits)}
-            </span>
           ) : null}
+          <span className="inline-flex items-center gap-[4px]" data-testid="creative-card-cost">
+            {f.spent === null ? <Check aria-hidden="true" /> : <Coins aria-hidden="true" />}
+            {cost}
+          </span>
         </div>
+      ) : null}
+
+      {plan ? (
+        <CampaignPlan
+          state={plan}
+          destination={f.campaign}
+          copy={copy}
+          pending={pending === 'turnOn'}
+          disabled={busy || reading}
+          failed={turnOnFailed}
+          onTurnOn={onTurnOn}
+        />
       ) : null}
 
       {sketches && f.phase === 'review' ? (
@@ -459,7 +628,15 @@ export function CreativeCardView({
       ) : null}
 
       {f.phase === 'rejected' ? (
-        <p className="m-0 text-[11.5px] text-[var(--live-chrome-ink-muted)]">{copy.rejected}</p>
+        <p className="m-0 text-[11.5px] text-[var(--live-chrome-ink-muted)]">
+          {f.spent || (f.spent === null && f.ran) ? copy.rejectedAfterRun : copy.rejected}
+        </p>
+      ) : null}
+
+      {actions.campaign && f.campaign && !reading ? (
+        <p className="m-0 text-[11.5px] text-[var(--live-chrome-ink-muted)]" data-testid="creative-card-campaign-note">
+          {copy.campaign.addNote(f.campaign.ads)}
+        </p>
       ) : null}
 
       <div className={FOOT}>
@@ -535,6 +712,22 @@ export function CreativeCardView({
             </button>
           </>
         ) : null}
+        {actions.campaign && !reading ? (
+          <button
+            type="button"
+            className={exButton('pri', BUTTON)}
+            onClick={() => onDecide?.('campaign')}
+            disabled={busy || !onDecide}
+            data-testid="creative-card-add-to-campaign"
+          >
+            {pending === 'campaign' ? (
+              <Spinner aria-hidden="true" className="animate-spin" />
+            ) : (
+              <Megaphone aria-hidden="true" />
+            )}
+            {copy.campaign.add}
+          </button>
+        ) : null}
         {openPlanner}
         {openCanvas}
       </div>
@@ -542,34 +735,59 @@ export function CreativeCardView({
   );
 }
 
+/** Refusals of "Activar" that say why; any other failure may hide a plan that was filed. */
+const TURN_ON_REFUSALS: ReadonlySet<string | null> = new Set<LiveErrorCode>([
+  'discarded',
+  'no_created_ads',
+  'not_finished',
+  'paid_budget_short',
+  'too_many_rounds',
+  'waiting_for_admin',
+]);
+
 /**
  * The card for one project tab, wired to the project routes: reads the project's proposal, sends
  * the person's decision on the revision shown, and re-reads after it so a delivery is shown as
- * confirmed only from a read. Renders nothing until the project has a proposal.
+ * confirmed only from a read. Renders nothing while the first read is out, and `fallback` when it
+ * fails or finds no proposal.
  */
 export function LiveCreativeCard({
   brandId,
   canvasId,
   sessionId,
   fallbackLocale = 'es',
+  fallback = null,
 }: {
   brandId: string;
   canvasId: string;
   /** The Jaina conversation (organic session) the proposal belongs to, when the chat knows it. */
   sessionId: string | null;
   fallbackLocale?: LiveLocale;
+  fallback?: ReactNode;
 }) {
   const locale = useLiveCanvasLocale(fallbackLocale);
   const queryClient = useQueryClient();
   const read = useLiveProjectProposal(brandId, canvasId, sessionId);
   const decide = useDecideLiveProject(brandId, canvasId);
+  const turnOn = useTurnOnLiveProject(brandId, canvasId);
   const [pending, setPending] = useState<CreativeCardPending>(null);
   const [refusal, setRefusal] = useState<CreativeCardRefusal | null>(null);
   const [confirmedAt, setConfirmedAt] = useState<string | null>(null);
+  const [turnOnFailed, setTurnOnFailed] = useState<boolean | string>(false);
   const answer = read.data;
   const proposal = answer?.proposal ?? null;
-  if (!answer || !proposal) return null;
+  const baseUrl = useCreativeBaseUrl(brandId, proposal?.input.base);
+  if (!answer || !proposal) return read.isPending ? null : fallback;
   const session = answer.sessionId ?? proposal.sessionId;
+
+  /** Reads the project again and hands it to every other view of it. */
+  const readAgain = async (options: { sessionId: string; reprice?: boolean }) => {
+    const fresh = await liveProjectsApi.proposal(brandId, canvasId, options);
+    const key = liveProjectKeys.proposal(brandId, canvasId, sessionId);
+    queryClient.setQueryData(key, fresh);
+    void rereadProjectProposals(queryClient, brandId, canvasId, key);
+    return fresh;
+  };
 
   const onDecide = async (action: LiveProjectDecisionAction) => {
     setPending(action);
@@ -581,15 +799,13 @@ export function LiveCreativeCard({
       });
       if (result.outcome === 'refused' && result.reason) setRefusal({ reason: result.reason });
       // "Aplicado" only after a read: read the project's proposal again before saying it is done.
-      const reread = await liveProjectsApi.proposal(brandId, canvasId, {
-        sessionId: result.sessionId,
-      });
-      const key = liveProjectKeys.proposal(brandId, canvasId, sessionId);
-      queryClient.setQueryData(key, reread);
-      void rereadProjectProposals(queryClient, brandId, canvasId, key);
+      const reread = await readAgain({ sessionId: result.sessionId });
       if (reread.proposal?.status === 'delivered') setConfirmedAt(new Date().toISOString());
     } catch (error) {
-      setRefusal({ reason: liveProjectFailureOf(error).error });
+      const { error: reason } = liveProjectFailureOf(error);
+      // The answer may have been lost after the ads were filed: say so, and show what is there now.
+      setRefusal({ reason: action === 'campaign' && reason === 'unknown' ? 'outcome_unknown' : reason });
+      void queryClient.invalidateQueries({ queryKey: liveProjectKeys.proposals(brandId, canvasId) });
     } finally {
       setPending(null);
     }
@@ -599,15 +815,29 @@ export function LiveCreativeCard({
     setPending('reprice');
     setRefusal(null);
     try {
-      const fresh = await liveProjectsApi.proposal(brandId, canvasId, {
-        sessionId: session,
-        reprice: true,
-      });
-      const key = liveProjectKeys.proposal(brandId, canvasId, sessionId);
-      queryClient.setQueryData(key, fresh);
-      void rereadProjectProposals(queryClient, brandId, canvasId, key);
+      await readAgain({ sessionId: session, reprice: true });
     } catch (error) {
       setRefusal({ reason: liveProjectFailureOf(error).error });
+    } finally {
+      setPending(null);
+    }
+  };
+
+  const onTurnOn = async () => {
+    setPending('turnOn');
+    setRefusal(null);
+    setTurnOnFailed(false);
+    try {
+      await turnOn.mutateAsync({ sessionId: session, proposalId: proposal.id });
+      // An ad is only called on once a read says so.
+      await readAgain({ sessionId: session });
+    } catch (error) {
+      const { error: reason, live } = liveProjectFailureOf(error);
+      if (reason === 'access_denied') setRefusal({ reason });
+      // Ejecutar said no, and why (too many rounds, not all created yet): nothing was turned on.
+      else setTurnOnFailed(TURN_ON_REFUSALS.has(live) ? liveErrorText(error, locale) : true);
+      // The answer may have been lost after the plan was filed: show what is there now.
+      void queryClient.invalidateQueries({ queryKey: liveProjectKeys.proposals(brandId, canvasId) });
     } finally {
       setPending(null);
     }
@@ -617,7 +847,12 @@ export function LiveCreativeCard({
     <CreativeCardView
       proposal={proposal}
       locale={locale}
-      canvasHref={canvasHrefOf(answer.project.roomId, session)}
+      canvasHref={answer.openUrl}
+      mine={answer.mine}
+      baseUrl={baseUrl}
+      campaign={answer.campaign}
+      previews={answer.previews}
+      turnOnFailed={turnOnFailed}
       pending={pending}
       refusal={refusal}
       confirmedAt={confirmedAt}
@@ -632,6 +867,7 @@ export function LiveCreativeCard({
         })
       }
       onReprice={() => void onReprice()}
+      onTurnOn={() => void onTurnOn()}
     />
   );
 }

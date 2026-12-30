@@ -158,6 +158,10 @@ export const LIVE_ERROR_COPY: Readonly<Record<LiveErrorCode, Words>> = {
     es: 'No se puede entregar a ese destino.',
     en: 'That destination cannot be delivered to.',
   },
+  discarded: {
+    es: 'Este plan se descartó; no se aplica.',
+    en: 'This plan was discarded; it will not be applied.',
+  },
   draft_not_found: {
     es: 'Ese borrador no es de esta marca.',
     en: 'That draft is not one of this brand’s.',
@@ -368,6 +372,10 @@ export const LIVE_ERROR_COPY: Readonly<Record<LiveErrorCode, Words>> = {
     es: 'La plataforma no devolvió una confirmación. Intenta de nuevo.',
     en: 'The platform did not return a confirmation. Try again.',
   },
+  no_created_ads: {
+    es: 'Este plan no dejó anuncios para activar.',
+    en: 'This plan left no ads to turn on.',
+  },
   no_daily_budget: {
     es: 'Este portafolio no tiene presupuesto diario que mover; configúralo primero.',
     en: 'This portfolio has no daily budget to move; set one first.',
@@ -419,6 +427,10 @@ export const LIVE_ERROR_COPY: Readonly<Record<LiveErrorCode, Words>> = {
     es: 'Solo se puede revertir una acción ejecutada.',
     en: 'Only an executed action can be reverted.',
   },
+  not_finished: {
+    es: 'Los anuncios todavía no están todos creados y verificados.',
+    en: 'The ads are not all created and verified yet.',
+  },
   not_in_review: { es: 'Esto ya no está en revisión.', en: 'This is no longer in review.' },
   not_ready: { es: 'Todavía no está listo.', en: 'It is not ready yet.' },
   not_revertible: { es: 'Esto no se puede revertir.', en: 'This cannot be reverted.' },
@@ -461,6 +473,10 @@ export const LIVE_ERROR_COPY: Readonly<Record<LiveErrorCode, Words>> = {
     en: 'The Now canvas cannot be deleted.',
   },
   pin_not_found: { es: 'Ese pin ya no existe.', en: 'That pin no longer exists.' },
+  paid_budget_short: {
+    es: 'Este plan necesita más llamadas a la plataforma de las que quedan en esta hora. Intenta más tarde.',
+    en: 'This plan needs more platform calls than are left this hour. Try again later.',
+  },
   plan_not_placed: {
     es: 'No se pudo preparar el plan de la semana.',
     en: 'The week plan could not be prepared.',
@@ -583,9 +599,17 @@ export const LIVE_ERROR_COPY: Readonly<Record<LiveErrorCode, Words>> = {
     en: 'This suggestion names no window.',
   },
   suggestion_not_found: { es: 'Esa sugerencia ya no existe.', en: 'That suggestion is gone.' },
+  task_needs_owner: {
+    es: 'Una tarea del plan necesita una persona a cargo.',
+    en: 'A task in the plan needs a person in charge.',
+  },
   team_unavailable: {
     es: 'El servicio del equipo no respondió. Intenta de nuevo.',
     en: 'The team service did not answer. Try again.',
+  },
+  too_many_rounds: {
+    es: 'Estos anuncios ya se activaron y deshicieron demasiadas veces. Actívalos en Meta.',
+    en: 'These ads were turned on and undone too many times. Turn them on in Meta.',
   },
   too_many_rules: {
     es: 'Esta marca llegó al máximo de reglas; quita una primero.',
@@ -635,6 +659,10 @@ export const LIVE_ERROR_COPY: Readonly<Record<LiveErrorCode, Words>> = {
   usecase_unavailable: {
     es: 'Este panel no está disponible para esta marca.',
     en: 'This panel is not available for this brand.',
+  },
+  waiting_for_admin: {
+    es: 'Este cambio espera a que un admin lo apruebe; todavía no se aplicó nada.',
+    en: 'This change waits for an admin to approve it; nothing has been applied yet.',
   },
   waiting_for_team: {
     es: 'Esto espera a alguien del equipo.',
