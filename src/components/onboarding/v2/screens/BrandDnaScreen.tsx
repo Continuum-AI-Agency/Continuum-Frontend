@@ -147,14 +147,11 @@ export function BrandDnaScreen({
       variants={reveal}
       initial="hidden"
       animate="visible"
-      className="mx-auto flex w-full min-h-0 max-w-[1700px] flex-1 flex-col px-4 py-8 md:px-8"
+      className="mx-auto flex w-full min-h-0 max-w-6xl flex-1 flex-col px-4 py-8 md:px-8"
     >
       <motion.header variants={heroEnter} className="mb-6">
         <div className="space-y-2 text-left">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            {tUi('m_087bbcc244')}
-          </p>
-          <h2 className="text-balance text-5xl font-bold leading-[0.95] tracking-tighter text-foreground md:text-7xl">
+          <h2 className="text-balance text-3xl font-semibold leading-tight text-foreground">
             {thinResult ? (
               <>
                 <span className="text-muted-foreground">{tUi('m_919d614004')}</span>

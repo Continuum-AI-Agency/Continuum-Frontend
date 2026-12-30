@@ -9,29 +9,30 @@ import { useUiErrorMessage } from '@/i18n/errors';
 // component onboarding-agnostic: callers supply the brand id, optional header
 // chrome, an optional footer, and an optional telemetry sink.
 
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   type ReactElement,
   type ReactNode,
   useCallback,
+  useId,
   useMemo,
   useState,
   useTransition,
 } from 'react';
 import { applyBrandIntegrationAssignmentsAction } from '@/app/[locale]/(post-auth)/settings/integrations/actions';
-import { Plug, Plus, Spinner } from '@/components/icons';
+import { ChevronDown, Plug, Plus, Spinner } from '@/components/icons';
 import type { PlatformKey } from '@/components/onboarding/platforms';
 import {
   isProviderComingSoon,
   PLATFORM_ICONS,
   PLATFORM_LABELS,
-  PROVIDER_GROUP_DESCRIPTIONS,
   PROVIDER_GROUP_ICONS,
   PROVIDER_GROUP_LABELS,
   PROVIDER_GROUPS,
   type ProviderGroup,
 } from '@/components/settings/shell/platformIcons';
 import {
+  IntegrationItemRow,
   IntegrationSwitcher,
   type IntegrationSwitcherData,
   type IntegrationSwitcherItem,
@@ -112,6 +113,16 @@ type SyncOptions = {
   googleProduct?: GoogleProduct;
 };
 
+/** What signing in to each provider brings. Kept literal so the message scopes find the keys. */
+const PROVIDER_ABOUT_KEYS = {
+  facebook: 'accountsMenuMeta',
+  google: 'accountsMenuGoogle',
+  tiktok: 'accountsMenuTiktok',
+  linkedin: 'accountsMenuLinkedin',
+  x: 'accountsMenuX',
+  openai: 'accountsMenuOpenai',
+} as const satisfies Record<ProviderGroup, string>;
+
 const stagger = {
   hidden: { opacity: 0 },
   visible: { opacity: 1, transition: { staggerChildren: 0.06, delayChildren: 0.05 } },
@@ -149,7 +160,9 @@ function buildAssetItem(
   const name = asset.name?.trim() || asset.external_account_id || t('m_5c0de372dc');
   return {
     id: asset.id,
-    code: asset.external_account_id ?? asset.id.slice(0, 8),
+    // The id goes under the name: beside it, a long one pushes the name out of a phone's width.
+    code: '',
+    subtitle: asset.external_account_id ?? asset.id.slice(0, 8),
     title: asset.type === 'linkedin_member' ? t('linkedin_personal_profile', { name }) : name,
     icon: PLATFORM_ICONS[platform] ?? Plug,
     status: assignedSet.has(asset.id) ? 'checked' : 'copy',
@@ -235,9 +248,12 @@ function buildMetaItems(
         t,
       ),
     );
+    const item = buildAssetItem(adAccount, 'facebook', assignedSet, t);
     items.push({
-      ...buildAssetItem(adAccount, 'facebook', assignedSet, t),
-      subtitle: isReadOnlyMetaRole(adAccount.role) ? t('read_only_72bb908') : undefined,
+      ...item,
+      subtitle: isReadOnlyMetaRole(adAccount.role)
+        ? `${t('read_only_72bb908')} · ${item.subtitle}`
+        : item.subtitle,
       children: childItems.length > 0 ? childItems : undefined,
     });
     if (childItems.length > 0) {
@@ -279,6 +295,7 @@ export function ProviderConnectMenu({
   children?: ReactElement;
 }) {
   const uiText = useTranslations('common');
+  const tCompetitor = useTranslations('competitor');
   return (
     <Popover>
       <PopoverTrigger
@@ -287,166 +304,200 @@ export function ProviderConnectMenu({
             <button
               type="button"
               aria-label={uiText('connect_a_provider_a002b3f')}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-8"
             >
               <Plus className="h-4 w-4" />
             </button>
           )
         }
       />
-      <PopoverContent align="end" className="w-80 p-2">
+      <PopoverContent
+        align="end"
+        collisionPadding={16}
+        aria-label={uiText('connect_a_provider_a002b3f')}
+        className="max-h-(--available-height) w-[min(26rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain p-2"
+      >
         <div className="px-2 py-1.5">
           <p className="text-sm font-semibold text-foreground">
             {uiText('connect_a_provider_a002b3f')}
           </p>
-          <p className="text-xs text-muted-foreground">{uiText('m_25bec73975')}</p>
+          <p className="text-xs text-muted-foreground">{tCompetitor('accountsMenuHint')}</p>
         </div>
         <div className="mt-1 space-y-1">
-          {PROVIDER_GROUPS.map((group) => {
-            const comingSoon = isProviderComingSoon(group);
-            const syncing = syncingGroups.has(group);
-            const Icon = PROVIDER_GROUP_ICONS[group];
-            return (
-              <div
-                key={group}
-                className={cn(
-                  'flex flex-wrap items-center gap-3 rounded-md px-2 py-2',
-                  comingSoon ? 'opacity-60' : 'hover:bg-muted/40',
-                )}
-              >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                  <Icon className="h-4 w-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {PROVIDER_GROUP_LABELS[group]}
-                    </p>
-                    {comingSoon ? (
-                      <Badge variant="secondary" className="h-4 px-1.5 text-2xs">
-                        {uiText('coming_soon_4f7d640')}
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {PROVIDER_GROUP_DESCRIPTIONS[group]}
-                  </p>
-                </div>
-                {comingSoon ? (
-                  <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled>
-                    {uiText('coming_soon_4f7d640')}
-                  </Button>
-                ) : group === 'facebook' ? (
-                  // Instagram only = Business Login for Instagram, for an Instagram
-                  // professional account with no Facebook Page behind it. It cannot
-                  // publish, so Facebook is the primary path.
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="default"
-                      size="sm"
-                      className="h-7 gap-1 px-2 text-xs"
-                      onClick={() => onConnect(group)}
-                      disabled={syncing}
-                    >
-                      {syncing ? (
-                        <Spinner className="h-3 w-3 animate-spin" />
-                      ) : (
-                        <Plus className="h-3 w-3" />
-                      )}
-                      Facebook
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-7 gap-1 px-2 text-xs"
-                      title={uiText('m_cad8dacc5a')}
-                      onClick={() => onConnect(group, { metaMode: 'instagram' })}
-                      disabled={syncing}
-                    >
-                      {uiText('instagram_only_b525f98')}
-                    </Button>
-                  </div>
-                ) : group === 'google' ? (
-                  // YouTube only = a consent for YouTube alone. The Google button keeps every
-                  // product (Ads, YouTube, DV360, Analytics) in one consent.
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-7 gap-1 px-2 text-xs"
-                      onClick={() => onConnect(group)}
-                      disabled={syncing}
-                    >
-                      {syncing ? (
-                        <Spinner className="h-3 w-3 animate-spin" />
-                      ) : (
-                        <Plus className="h-3 w-3" />
-                      )}
-                      Google
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-7 gap-1 px-2 text-xs"
-                      onClick={() => onConnect(group, { googleProduct: 'youtube' })}
-                      disabled={syncing}
-                    >
-                      {uiText('youtube_only_connect')}
-                    </Button>
-                  </div>
-                ) : group === 'linkedin' ? (
-                  // LinkedIn Ads and LinkedIn Organic are separate OAuth apps
-                  // with separate scopes, so neither can stand in for the other.
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-7 gap-1 px-2 text-xs"
-                      onClick={() => onConnect(group, { linkedinMode: 'paid' })}
-                      disabled={syncing}
-                    >
-                      <Plus className="h-3 w-3" />
-                      {uiText('m_13bad3d96f')}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-7 gap-1 px-2 text-xs"
-                      onClick={() => onConnect(group, { linkedinMode: 'organic' })}
-                      disabled={syncing}
-                    >
-                      {uiText('organic_89b8cb6')}
-                    </Button>
-                  </div>
-                ) : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-7 gap-1 px-2 text-xs"
-                    onClick={() => onConnect(group)}
-                    disabled={syncing}
-                  >
-                    {syncing ? (
-                      <Spinner className="h-3 w-3 animate-spin" />
-                    ) : (
-                      <Plus className="h-3 w-3" />
-                    )}
-                    {syncing ? uiText('m_fd3e796994') : uiText('connect_1a2303e')}
-                  </Button>
-                )}
-                {group === 'google' && !comingSoon ? (
-                  // Google has not verified the app yet, so its consent opens on a warning.
-                  // Said before the popup opens, the warning reads as expected, not as a hack.
-                  <p className="basis-full pl-11 text-xs text-muted-foreground">
-                    {uiText('youtube_unverified_app_hint')}
-                  </p>
-                ) : null}
-              </div>
-            );
-          })}
+          {PROVIDER_GROUPS.map((group) => (
+            <ProviderConnectRow
+              key={group}
+              group={group}
+              syncing={syncingGroups.has(group)}
+              onConnect={onConnect}
+            />
+          ))}
         </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** One provider: what signing in brings, and every way to sign in, wrapping instead of clipping. */
+function ProviderConnectRow({
+  group,
+  syncing,
+  onConnect,
+  compact = false,
+}: {
+  group: ProviderGroup;
+  syncing: boolean;
+  onConnect: (group: ProviderGroup, options?: SyncOptions) => void;
+  compact?: boolean;
+}) {
+  const uiText = useTranslations('common');
+  const tCompetitor = useTranslations('competitor');
+  const id = useId();
+  const comingSoon = isProviderComingSoon(group);
+  const Icon = PROVIDER_GROUP_ICONS[group];
+  // No sign-in exists here for a provider that takes an API key, so no button pretends there is.
+  const canSignIn = !comingSoon && group in PROVIDER_GROUP_BY_ID;
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset would change how the row lays out
+    <div
+      role="group"
+      aria-label={compact ? PROVIDER_GROUP_LABELS[group] : undefined}
+      aria-labelledby={compact ? undefined : `${id}-name`}
+      aria-describedby={`${id}-about`}
+      className={cn(
+        compact
+          ? 'space-y-2'
+          : 'grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-md px-2 py-2.5',
+        comingSoon ? 'opacity-60' : !compact && 'hover:bg-muted/40',
+      )}
+    >
+      {!compact ? (
+        <span className="flex h-8 w-8 items-center justify-center rounded-md bg-muted text-muted-foreground">
+          <Icon className="h-4 w-4" />
+        </span>
+      ) : null}
+      <div className="min-w-0">
+        {!compact ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p id={`${id}-name`} className="text-sm font-medium text-foreground">
+              {PROVIDER_GROUP_LABELS[group]}
+            </p>
+            {comingSoon ? (
+              <Badge variant="secondary" className="h-4 px-1.5 text-2xs">
+                {uiText('coming_soon_4f7d640')}
+              </Badge>
+            ) : null}
+          </div>
+        ) : null}
+        <p id={`${id}-about`} className="break-words text-xs text-muted-foreground">
+          {tCompetitor(PROVIDER_ABOUT_KEYS[group])}
+        </p>
+      </div>
+      {canSignIn ? (
+        <div className={cn(!compact && 'col-start-2', 'flex flex-wrap items-center gap-2')}>
+          {group === 'facebook' ? (
+            <>
+              <ConnectButton primary syncing={syncing} onClick={() => onConnect(group)}>
+                Facebook
+              </ConnectButton>
+              <ConnectButton
+                disabled={syncing}
+                describedBy={`${id}-instagram`}
+                onClick={() => onConnect(group, { metaMode: 'instagram' })}
+              >
+                {uiText('instagram_only_b525f98')}
+              </ConnectButton>
+            </>
+          ) : group === 'google' ? (
+            // YouTube only = a consent for YouTube alone. The Google button keeps every
+            // product (Ads, YouTube, DV360, Analytics) in one consent.
+            <>
+              <ConnectButton syncing={syncing} onClick={() => onConnect(group)}>
+                Google
+              </ConnectButton>
+              <ConnectButton
+                disabled={syncing}
+                onClick={() => onConnect(group, { googleProduct: 'youtube' })}
+              >
+                {uiText('youtube_only_connect')}
+              </ConnectButton>
+            </>
+          ) : group === 'linkedin' ? (
+            // LinkedIn Ads and LinkedIn Organic are separate OAuth apps
+            // with separate scopes, so neither can stand in for the other.
+            <>
+              <ConnectButton
+                disabled={syncing}
+                onClick={() => onConnect(group, { linkedinMode: 'paid' })}
+              >
+                {uiText('m_13bad3d96f')}
+              </ConnectButton>
+              <ConnectButton
+                disabled={syncing}
+                onClick={() => onConnect(group, { linkedinMode: 'organic' })}
+              >
+                {uiText('organic_89b8cb6')}
+              </ConnectButton>
+            </>
+          ) : (
+            <ConnectButton syncing={syncing} onClick={() => onConnect(group)}>
+              {syncing ? uiText('m_fd3e796994') : uiText('connect_1a2303e')}
+            </ConnectButton>
+          )}
+        </div>
+      ) : null}
+      {canSignIn && group === 'google' ? (
+        <p className={cn(!compact && 'col-start-2', 'text-xs text-muted-foreground')}>
+          {uiText('youtube_unverified_app_hint')}
+        </p>
+      ) : null}
+      {canSignIn && group === 'facebook' ? (
+        // Instagram only = Business Login for Instagram, for an Instagram professional
+        // account with no Facebook Page behind it. It cannot publish, and that is said
+        // here because a tooltip never shows on a phone.
+        <p
+          id={`${id}-instagram`}
+          className={cn(!compact && 'col-start-2', 'text-xs text-muted-foreground')}
+        >
+          {uiText('m_cad8dacc5a')}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function ConnectButton({
+  children,
+  onClick,
+  primary = false,
+  syncing = false,
+  disabled = syncing,
+  describedBy,
+}: {
+  children: ReactNode;
+  onClick: () => void;
+  primary?: boolean;
+  /** This button's own sign-in is in flight. */
+  syncing?: boolean;
+  disabled?: boolean;
+  describedBy?: string;
+}) {
+  return (
+    <Button
+      variant={primary ? 'default' : 'outline'}
+      className="h-auto min-h-11 max-w-full whitespace-normal px-3 text-xs sm:min-h-8"
+      aria-busy={syncing || undefined}
+      aria-describedby={describedBy}
+      onClick={onClick}
+      disabled={disabled}
+    >
+      {syncing ? (
+        <Spinner className="size-3 motion-safe:animate-spin" />
+      ) : (
+        <Plus className="size-3" />
+      )}
+      {children}
+    </Button>
   );
 }
 
@@ -456,6 +507,7 @@ export type BrandAssetAssignerProps = {
     event: AssignerTrackEvent,
     payload?: Record<string, string | number | boolean | null | undefined>,
   ) => void;
+  inlineProviders?: boolean;
   renderHeader?: (state: AssignerHeaderState) => ReactNode;
   footer?: ReactNode;
   className?: string;
@@ -465,6 +517,7 @@ export function BrandAssetAssigner({
   brandId,
   onTrack,
   renderHeader,
+  inlineProviders = false,
   footer,
   className,
 }: BrandAssetAssignerProps) {
@@ -472,6 +525,7 @@ export function BrandAssetAssigner({
 
   const uiText = useTranslations('common');
   const { show } = useToast();
+  const reduceMotion = useReducedMotion();
 
   const {
     data: userAssets = [],
@@ -842,11 +896,21 @@ export function BrandAssetAssigner({
   );
 
   const isEmpty = !assetsLoading && tabs.length === 0;
+  const [selectedProvider, setSelectedProvider] = useState<ProviderGroup | null>();
+  const providerGroups = useMemo(() => {
+    const rank = (group: ProviderGroup) => {
+      const items = tabs.filter((tab) => PROVIDER_GROUP_BY_ID[tab.id] === group);
+      const linked = (entries: IntegrationSwitcherItem[]): boolean =>
+        entries.some((entry) => entry.status === 'checked' || linked(entry.children ?? []));
+      return items.some((tab) => linked(data[tab.id] ?? [])) ? 2 : items.length ? 1 : 0;
+    };
+    return [...PROVIDER_GROUPS].sort((a, b) => rank(b) - rank(a));
+  }, [tabs, data]);
 
   return (
     <motion.div
       variants={stagger}
-      initial="hidden"
+      initial={reduceMotion ? false : 'hidden'}
       animate="visible"
       className={className ?? 'flex flex-1 flex-col gap-6'}
     >
@@ -863,7 +927,7 @@ export function BrandAssetAssigner({
             className="mb-3 flex items-center gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-xs text-muted-foreground"
           >
             <span
-              className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent"
+              className="h-3 w-3 rounded-full border-2 motion-safe:animate-spin border-current border-t-transparent"
               aria-hidden
             />
             {uiText('m_203e9def72')}
@@ -904,7 +968,7 @@ export function BrandAssetAssigner({
             </Button>
           </div>
         ) : null}
-        {isEmpty ? (
+        {inlineProviders ? null : isEmpty ? (
           <div className="rounded-2xl border border-dashed border-border/60 bg-muted/10 px-5 py-10 text-center">
             <Plug className="mx-auto mb-2 h-5 w-5 text-muted-foreground" aria-hidden />
             <p className="text-sm font-medium text-foreground">{uiText('m_b65a21c8d5')}</p>
@@ -913,7 +977,7 @@ export function BrandAssetAssigner({
             </p>
             <div className="mt-4 flex items-center justify-center">
               <ProviderConnectMenu onConnect={handleSync} syncingGroups={syncingTabIds}>
-                <Button type="button" variant="outline" size="sm" className="gap-2">
+                <Button type="button" variant="outline" className="min-h-11 gap-2">
                   <Plus className="h-3.5 w-3.5" />
                   {uiText('connect_a_provider_a002b3f')}
                 </Button>
@@ -932,14 +996,142 @@ export function BrandAssetAssigner({
             tabBarTrailing={
               <ProviderConnectMenu onConnect={handleSync} syncingGroups={syncingTabIds} />
             }
-            className="max-w-none"
+            // Account names wrap here: two that differ only at the end must stay tellable apart.
+            className="max-w-none [&_[role=tabpanel]_.truncate]:whitespace-normal [&_[role=tabpanel]_.truncate]:[overflow-wrap:anywhere]"
             maxItemHeight="50vh"
             emptyState={<p className="text-xs text-muted-foreground">{uiText('m_61cf24c781')}</p>}
           />
         )}
       </motion.div>
 
+      {inlineProviders ? (
+        <InlineProviderChoices
+          groups={providerGroups}
+          selected={selectedProvider === undefined ? (providerGroups[0] ?? null) : selectedProvider}
+          onSelect={setSelectedProvider}
+          tabs={tabs}
+          data={data}
+          onToggle={handleToggle}
+          pendingIds={pendingIds}
+          syncing={syncingTabIds}
+          onConnect={handleSync}
+        />
+      ) : null}
       {footer ? <motion.div variants={item}>{footer}</motion.div> : null}
     </motion.div>
+  );
+}
+
+export function InlineProviderChoices({
+  groups,
+  selected,
+  onSelect,
+  tabs,
+  data,
+  onToggle,
+  pendingIds,
+  syncing,
+  onConnect,
+}: {
+  groups: readonly ProviderGroup[];
+  selected: ProviderGroup | null;
+  onSelect: (group: ProviderGroup | null) => void;
+  tabs: IntegrationSwitcherTab[];
+  data: IntegrationSwitcherData;
+  onToggle: (tabId: string, assetId: string, next: boolean) => void;
+  pendingIds: Set<string>;
+  syncing: Set<string>;
+  onConnect: (group: ProviderGroup, options?: SyncOptions) => void;
+}) {
+  const t = useTranslations('competitor');
+  const id = useId();
+  const reduceMotion = useReducedMotion();
+  const selectedTabs = tabs.filter((tab) => PROVIDER_GROUP_BY_ID[tab.id] === selected);
+  return (
+    <section
+      aria-label={t('accountsAssignTitle')}
+      className="divide-y divide-border/70 rounded-xl border border-border bg-foreground/[.025] p-1"
+    >
+      {groups.map((group) => {
+        const Icon = PROVIDER_GROUP_ICONS[group];
+        const active = selected === group;
+        const connect = (
+          <ProviderConnectRow
+            group={group}
+            syncing={syncing.has(group)}
+            onConnect={onConnect}
+            compact
+          />
+        );
+        const panelId = `${id}-${group}`;
+        return (
+          <div key={group}>
+            <button
+              type="button"
+              aria-expanded={active}
+              aria-controls={panelId}
+              onClick={() => onSelect(active ? null : group)}
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm font-medium text-foreground outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                <Icon className="size-4" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">{PROVIDER_GROUP_LABELS[group]}</span>
+              <ChevronDown
+                className={cn(
+                  'size-4 text-muted-foreground motion-safe:transition-transform',
+                  active && 'rotate-180',
+                )}
+                aria-hidden
+              />
+            </button>
+            {active ? (
+              <motion.div
+                id={panelId}
+                initial={reduceMotion ? false : { opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2 }}
+                className="space-y-3 px-2 pt-1 pb-4"
+              >
+                {selectedTabs.length ? (
+                  <div className="space-y-2">
+                    {selectedTabs.map((tab) => (
+                      <div
+                        key={tab.id}
+                        className="[&_.truncate]:whitespace-normal [&_.truncate]:[overflow-wrap:anywhere]"
+                      >
+                        {selectedTabs.length > 1 && (
+                          <h3 className="text-xs text-muted-foreground">{tab.name}</h3>
+                        )}
+                        {data[tab.id]?.map((item) => (
+                          <IntegrationItemRow
+                            key={item.id}
+                            item={item}
+                            activeIntegration={tab.id}
+                            depth={0}
+                            onItemToggle={onToggle}
+                            pendingItemIds={pendingIds}
+                          />
+                        ))}
+                      </div>
+                    ))}
+                    <details>
+                      <summary className="cursor-pointer py-1 text-[12px] font-medium text-muted-foreground hover:text-foreground">
+                        {t('accountsAddAnother')}
+                      </summary>
+                      {connect}
+                    </details>
+                  </div>
+                ) : (
+                  connect
+                )}
+              </motion.div>
+            ) : (
+              <div id={panelId} hidden />
+            )}
+          </div>
+        );
+      })}
+    </section>
   );
 }

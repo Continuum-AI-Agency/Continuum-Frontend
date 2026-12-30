@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { isPlaceholderBrandName } from '@/components/onboarding/v2/brandName';
 import { OnboardingExperience } from '@/components/onboarding/v2/OnboardingExperience';
 import { ActiveBrandProvider } from '@/components/providers/ActiveBrandProvider';
 import { claimsIdentityOf } from '@/lib/auth/claims';
@@ -52,45 +53,30 @@ export default async function OnboardingPage({ searchParams }: OnboardingPagePro
     if (completed) redirect('/dashboard');
   }
 
-  const defaultUrl = inferDomainFromEmail(user.email);
+  // Without the name it was created under, the switcher labels this brand with what is known.
+  const emails = user.email ? [user.email] : [];
+  const listed = brandSummaries.filter(
+    (brand) => brand.id !== brandId || !isPlaceholderBrandName(brand.name ?? '', emails),
+  );
 
   return (
     <ActiveBrandProvider
       activeBrandId={brandId}
-      brandSummaries={brandSummaries}
+      brandSummaries={listed}
       user={user}
       permissions={permissions}
     >
       <OnboardingExperience
+        // Another brand starts clean: no state, run or draft of this one carries over.
+        key={brandId}
         brandId={brandId}
         initialState={state}
-        defaultUrl={defaultUrl}
-        planRequired={access.billingLive}
+        accountId={user.id}
+        accountEmail={user.email ?? null}
+        // A brand that already holds a product goes straight in; completion verifies it again.
+        planRequired={access.billingLive && access.products.length === 0}
         staff={isStaffUser(user)}
       />
     </ActiveBrandProvider>
   );
-}
-
-const GENERIC_EMAIL_DOMAINS = new Set([
-  'gmail.com',
-  'googlemail.com',
-  'yahoo.com',
-  'outlook.com',
-  'hotmail.com',
-  'icloud.com',
-  'proton.me',
-  'protonmail.com',
-  'aol.com',
-  'live.com',
-  'me.com',
-]);
-
-function inferDomainFromEmail(email: string | null | undefined): string | null {
-  if (!email) return null;
-  const at = email.lastIndexOf('@');
-  if (at < 0) return null;
-  const domain = email.slice(at + 1).toLowerCase();
-  if (!domain || GENERIC_EMAIL_DOMAINS.has(domain)) return null;
-  return domain;
 }

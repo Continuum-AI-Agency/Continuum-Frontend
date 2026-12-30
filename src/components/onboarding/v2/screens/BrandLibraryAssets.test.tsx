@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, expect, mock, test } from 'bun:test';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { render } from '@/i18n/__tests__/render';
 
 type Outcome = { ok: true; assetId: string } | { ok: false; error: unknown };
@@ -68,7 +69,16 @@ beforeAll(() => {
   });
 });
 
+mock.module('@/components/library/BrandIdentityTagMenu', () => ({ BrandIdentityTagMenu: () => null }));
 const { BrandLibraryAssets } = await import('./BrandLibraryAssets');
+
+function renderLibrary(element: ReactElement) {
+  const result = render(element);
+  const summary = result.container.querySelector('summary');
+  if (!summary) throw new Error('Missing library disclosure');
+  fireEvent.click(summary);
+  return result;
+}
 
 afterEach(() => {
   cleanup();
@@ -84,7 +94,7 @@ const pick = (tag: 'logo' | 'reference', files: File[]) =>
   fireEvent.change(screen.getByTestId(`brand-library-${tag}-input`), { target: { files } });
 
 test('a drop of logos goes up as one tagged batch and previews from the local files', async () => {
-  render(<BrandLibraryAssets brandId="brand-1" brandLogo={noLogo} onBusyChange={() => {}} />);
+  renderLibrary(<BrandLibraryAssets brandId="brand-1" brandLogo={noLogo} onBusyChange={() => {}} />);
   pick('logo', [png('logo-dark.png'), png('logo-icon.png')]);
 
   const zone = screen.getByTestId('brand-library-logo');
@@ -102,7 +112,7 @@ test('a drop of logos goes up as one tagged batch and previews from the local fi
 });
 
 test('reference images are tagged reference', async () => {
-  render(<BrandLibraryAssets brandId="brand-1" brandLogo={noLogo} onBusyChange={() => {}} />);
+  renderLibrary(<BrandLibraryAssets brandId="brand-1" brandLogo={noLogo} onBusyChange={() => {}} />);
   pick('reference', [png('moodboard.png')]);
   await waitFor(() => expect(uploadTaggedLibraryImages).toHaveBeenCalledTimes(1));
   expect(uploadTaggedLibraryImages.mock.calls[0][0].tag).toBe('reference');
@@ -110,13 +120,13 @@ test('reference images are tagged reference', async () => {
 
 test('uploads that landed untagged say so instead of claiming success', async () => {
   tagSucceeds = false;
-  render(<BrandLibraryAssets brandId="brand-1" brandLogo={noLogo} onBusyChange={() => {}} />);
+  renderLibrary(<BrandLibraryAssets brandId="brand-1" brandLogo={noLogo} onBusyChange={() => {}} />);
   pick('logo', [png('logo.png')]);
   expect(await screen.findByText(/Saved to your Library, but not tagged “logo”/)).toBeTruthy();
 });
 
 test('a failed upload shows its reason and the rest of the drop still lands', async () => {
-  render(<BrandLibraryAssets brandId="brand-1" brandLogo={noLogo} onBusyChange={() => {}} />);
+  renderLibrary(<BrandLibraryAssets brandId="brand-1" brandLogo={noLogo} onBusyChange={() => {}} />);
   pick('reference', [png('broken.png'), png('fine.png')]);
   const zone = screen.getByTestId('brand-library-reference');
   await waitFor(() =>
@@ -127,7 +137,7 @@ test('a failed upload shows its reason and the rest of the drop still lands', as
 
 test('Continue is held while an upload is in flight', async () => {
   const onBusyChange = mock((_busy: boolean) => {});
-  render(<BrandLibraryAssets brandId="brand-1" brandLogo={noLogo} onBusyChange={onBusyChange} />);
+  renderLibrary(<BrandLibraryAssets brandId="brand-1" brandLogo={noLogo} onBusyChange={onBusyChange} />);
   pick('logo', [png('slow.png')]);
   await waitFor(() => expect(onBusyChange).toHaveBeenLastCalledWith(true));
   releaseUpload();
@@ -135,7 +145,7 @@ test('Continue is held while an upload is in flight', async () => {
 });
 
 test('held fonts are listed in plain words, with no specimen for a face we only hold', async () => {
-  render(<BrandLibraryAssets brandId="brand-1" brandLogo={noLogo} onBusyChange={() => {}} />);
+  renderLibrary(<BrandLibraryAssets brandId="brand-1" brandLogo={noLogo} onBusyChange={() => {}} />);
   const fonts = screen.getByTestId('brand-library-fonts');
   expect(await within(fonts).findByText('Acme Sans')).toBeTruthy();
   expect(within(fonts).getByText('Saved')).toBeTruthy();
@@ -144,7 +154,7 @@ test('held fonts are listed in plain words, with no specimen for a face we only 
 });
 
 test('a font saved this session is previewed from the file that was picked', async () => {
-  render(<BrandLibraryAssets brandId="brand-1" brandLogo={noLogo} onBusyChange={() => {}} />);
+  renderLibrary(<BrandLibraryAssets brandId="brand-1" brandLogo={noLogo} onBusyChange={() => {}} />);
   const fonts = screen.getByTestId('brand-library-fonts');
   await within(fonts).findByText('Acme Sans');
 
@@ -174,7 +184,7 @@ test('a font saved this session is previewed from the file that was picked', asy
 
 test('the first logo dropped becomes the brand logo when the brand has not chosen one', async () => {
   const onChange = mock(async (_path: string) => {});
-  render(
+  renderLibrary(
     <BrandLibraryAssets
       brandId="brand-1"
       brandLogo={{ path: 'https://acme.com/scraped-logo.png', onChange }}
@@ -194,7 +204,7 @@ test('the first logo dropped becomes the brand logo when the brand has not chose
 
 test('a logo the brand already chose stays until they pick another', async () => {
   const onChange = mock(async (_path: string) => {});
-  render(
+  renderLibrary(
     <BrandLibraryAssets
       brandId="brand-1"
       brandLogo={{ path: 'brand-1/branding/logo.png', onChange }}
@@ -212,7 +222,7 @@ test('a logo the brand already chose stays until they pick another', async () =>
 });
 
 test('reference images never offer to become the brand logo', async () => {
-  render(<BrandLibraryAssets brandId="brand-1" brandLogo={noLogo} onBusyChange={() => {}} />);
+  renderLibrary(<BrandLibraryAssets brandId="brand-1" brandLogo={noLogo} onBusyChange={() => {}} />);
   pick('reference', [png('moodboard.png')]);
   const zone = screen.getByTestId('brand-library-reference');
   await within(zone).findByText('In your Library');
@@ -222,7 +232,7 @@ test('reference images never offer to become the brand logo', async () => {
 
 test('a document or a font dropped on an image zone goes where it is used, not refused', async () => {
   const onDocumentsChange = mock(() => undefined);
-  render(
+  renderLibrary(
     <BrandLibraryAssets
       brandId="brand-1"
       brandLogo={noLogo}

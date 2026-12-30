@@ -22,6 +22,10 @@ mock.module('next/navigation', () => ({
   usePathname: () => '/onboarding',
   useSearchParams: () => new URLSearchParams(),
 }));
+// next/font only exists inside the Next compiler.
+mock.module('next/font/local', () => ({
+  default: () => ({ className: 'font', style: { fontFamily: 'font' } }),
+}));
 mock.module('@/components/ui/ToastProvider', () => ({ useToast: () => ({ show }) }));
 
 let products: ProductCode[] = [];

@@ -3,7 +3,7 @@
 import type { DocumentCategory } from '@continuum/contracts';
 import dynamic from 'next/dynamic';
 import { useLocale, useTranslations } from 'next-intl';
-import { type ComponentProps, type ComponentType, useMemo, useState } from 'react';
+import { type ComponentProps, type ComponentType, useEffect, useMemo, useState } from 'react';
 import type { DocumentView } from '@/components/documents/types';
 import { DocumentSourceIcon } from '@/components/onboarding/PlatformIcons';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,8 @@ export type GoogleDriveImportButtonProps = {
   variant?: ComponentProps<typeof Button>['variant'];
   className?: string;
   onFinished?: (items: readonly DriveQueueItem[]) => void;
+  /** True from the click until the picked files are in, also with the dialog closed. */
+  onBusyChange?: (busy: boolean) => void;
   /** The brand's documents (useDocuments), so the dialog shows each file's parse progress. */
   documents?: readonly DocumentView[];
   /** Google's Picker by default; the dev-preview harness passes a stand-in. */
@@ -36,6 +38,7 @@ export function GoogleDriveImportButton({
   variant = 'outline',
   className,
   onFinished,
+  onBusyChange,
   documents,
   pickerLauncher: Launcher = DrivePickerLauncher,
 }: GoogleDriveImportButtonProps) {
@@ -51,6 +54,10 @@ export function GoogleDriveImportButton({
 
   const pending = drive.phase === 'connecting' || drive.phase === 'opening';
   const running = pending || drive.phase === 'picking' || drive.phase === 'importing';
+  useEffect(() => {
+    onBusyChange?.(running);
+    return () => onBusyChange?.(false);
+  }, [running, onBusyChange]);
   const dialogOpen =
     !hidden && (drive.phase === 'importing' || drive.phase === 'done' || drive.phase === 'failed');
 

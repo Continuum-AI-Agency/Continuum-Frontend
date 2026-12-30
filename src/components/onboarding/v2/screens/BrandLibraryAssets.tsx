@@ -12,6 +12,7 @@
 // saved this session gets a specimen drawn from its local bytes.
 
 import { normalizeTemplateFontFamily } from '@continuum/contracts';
+import { motion, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -85,6 +86,8 @@ export function BrandLibraryAssets({
 }) {
   const tUi = useTranslations('onboarding');
   const [pending, setPending] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  const reduceMotion = useReducedMotion();
   const [fontFiles, setFontFiles] = useState<File[]>([]);
   const [fontRevision, setFontRevision] = useState(0);
   const [localFaces, setLocalFaces] = useState<ReadonlyMap<string, File>>(new Map());
@@ -129,60 +132,71 @@ export function BrandLibraryAssets({
     <section
       aria-labelledby="brand-library-assets-title"
       data-testid="brand-library-assets"
-      className="mt-12 border-t border-border pt-10"
+      className="mt-6 border-t border-border pt-4"
     >
-      <h2
-        id="brand-library-assets-title"
-        className="text-xl font-semibold tracking-tight text-foreground"
-      >
-        {tUi('brandLibraryTitle')}
-      </h2>
-      <p className="mt-1 max-w-xl text-sm text-muted-foreground">{tUi('brandLibraryIntro')}</p>
-
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <TaggedImageUploader
-          brandId={brandId}
-          tag="logo"
-          title={tUi('brandLibraryLogosTitle')}
-          hint={tUi('brandLibraryLogosHint')}
-          brandLogo={brandLogo}
-          onPendingChange={track}
-          routeElsewhere={routeElsewhere}
-        />
-        <TaggedImageUploader
-          brandId={brandId}
-          tag="reference"
-          title={tUi('brandLibraryReferencesTitle')}
-          hint={tUi('brandLibraryReferencesHint')}
-          onPendingChange={track}
-          routeElsewhere={routeElsewhere}
-        />
-      </div>
-
-      <div className="mt-4 rounded-lg border border-border p-4" data-testid="brand-library-fonts">
-        <TypographyPanel
-          key={fontRevision}
-          brandId={brandId}
-          templateSources={[]}
-          onReviewFiles={setFontFiles}
-          renderSpecimen={specimenFor}
-          copy={{
-            title: tUi('brandLibraryFontsTitle'),
-            intro: tUi('brandLibraryFontsIntro'),
-            empty: tUi('brandLibraryFontsEmpty'),
-            held: tUi('brandLibraryFontSaved'),
+      <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
+        <summary className="cursor-pointer rounded-md py-2 text-base font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <span id="brand-library-assets-title">{tUi('brandLibraryTitle')}</span>
+        </summary>
+        <motion.div
+          initial={false}
+          animate={{
+            opacity: expanded || reduceMotion ? 1 : 0,
+            y: expanded || reduceMotion ? 0 : 4,
           }}
-        />
-      </div>
-      {fontFiles.length > 0 ? (
-        <FontUploadReviewDialog
-          key={fontFiles.map((file) => `${file.name}:${file.size}`).join('|')}
-          brandId={brandId}
-          files={fontFiles}
-          onClose={() => setFontFiles([])}
-          onUploaded={rememberFaces}
-        />
-      ) : null}
+          transition={{ duration: 0.18 }}
+        >
+          <p className="mt-1 max-w-xl text-sm text-muted-foreground">{tUi('brandLibraryIntro')}</p>
+
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <TaggedImageUploader
+              brandId={brandId}
+              tag="logo"
+              title={tUi('brandLibraryLogosTitle')}
+              hint={tUi('brandLibraryLogosHint')}
+              brandLogo={brandLogo}
+              onPendingChange={track}
+              routeElsewhere={routeElsewhere}
+            />
+            <TaggedImageUploader
+              brandId={brandId}
+              tag="reference"
+              title={tUi('brandLibraryReferencesTitle')}
+              hint={tUi('brandLibraryReferencesHint')}
+              onPendingChange={track}
+              routeElsewhere={routeElsewhere}
+            />
+          </div>
+
+          <div
+            className="mt-3 rounded-lg border border-border p-3"
+            data-testid="brand-library-fonts"
+          >
+            <TypographyPanel
+              key={fontRevision}
+              brandId={brandId}
+              templateSources={[]}
+              onReviewFiles={setFontFiles}
+              renderSpecimen={specimenFor}
+              copy={{
+                title: tUi('brandLibraryFontsTitle'),
+                intro: tUi('brandLibraryFontsIntro'),
+                empty: tUi('brandLibraryFontsEmpty'),
+                held: tUi('brandLibraryFontSaved'),
+              }}
+            />
+          </div>
+          {fontFiles.length > 0 ? (
+            <FontUploadReviewDialog
+              key={fontFiles.map((file) => `${file.name}:${file.size}`).join('|')}
+              brandId={brandId}
+              files={fontFiles}
+              onClose={() => setFontFiles([])}
+              onUploaded={rememberFaces}
+            />
+          ) : null}
+        </motion.div>
+      </details>
     </section>
   );
 }

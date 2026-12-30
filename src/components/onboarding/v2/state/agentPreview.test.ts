@@ -278,11 +278,17 @@ describe('runAgentPreview', () => {
       return {};
     });
 
-    const input = { ...makeInput(), resumeRunId: 'run-existing', resumeLastEventId: 5 };
+    const held = { ...emptyBuckets(), business: { business_description: 'Held here' } as never };
+    const input = {
+      ...makeInput(),
+      resumeRunId: 'run-existing',
+      resumeFrom: { lastSeq: 5, buckets: held },
+    };
     const outcome = await runAgentPreview(input, new AbortController().signal);
 
     expect(outcome.runId).toBe('run-existing');
     expect(outcome.buckets.voice?.tone).toBe('Resumed');
+    expect(outcome.buckets.business?.business_description).toBe('Held here');
     expect(runOnboardingPreviewMock).not.toHaveBeenCalled();
     expect(resumeOnboardingPreviewMock).toHaveBeenCalledWith(
       'run-existing',

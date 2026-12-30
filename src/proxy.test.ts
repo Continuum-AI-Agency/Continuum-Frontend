@@ -31,6 +31,11 @@ describe('proxy matcher', () => {
     expect(proxyMatches('/manifest.json')).toBe(false);
   });
 
+  it('serves the horizon stills to signed-out visitors instead of redirecting them', () => {
+    for (const size of ['phone', 'tablet', 'wide'])
+      expect(proxyMatches(`/assets/login/horizon-${size}.avif`)).toBe(false);
+  });
+
   it('localizes the anonymous share-link viewer without requiring a session', () => {
     expect(proxyMatches('/share/tok_abc123')).toBe(true);
   });

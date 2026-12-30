@@ -45,17 +45,14 @@ export function EditableProse({
           setDraft(value);
           setEditing(true);
         }}
-        className={`group/edit relative block w-full text-left text-xs leading-[1.75] text-muted-foreground hover:text-foreground ${className ?? ''}`}
+        className={`group/edit relative block w-full text-left text-sm leading-relaxed text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className ?? ''}`}
       >
         <span className="pr-5">
           {value || (
-            <span className="text-muted-foreground/60">{placeholder ?? tUi('m_a133eb007d')}</span>
+            <span className="text-muted-foreground">{placeholder ?? tUi('m_a133eb007d')}</span>
           )}
         </span>
-        <Pencil
-          aria-hidden
-          className="absolute right-0 top-0 h-3 w-3 text-muted opacity-0 transition-opacity group-hover/edit:opacity-100"
-        />
+        <Pencil aria-hidden className="absolute right-0 top-0 h-3 w-3 text-muted-foreground" />
       </button>
     );
   }
@@ -75,7 +72,7 @@ export function EditableProse({
           setDraft(value);
         }
       }}
-      className="min-h-[88px] resize-none border-input bg-background text-xs leading-[1.75] text-foreground focus-visible:border-primary focus-visible:ring-primary/20"
+      className="min-h-[88px] resize-none border-input bg-background text-sm leading-relaxed text-foreground focus-visible:border-primary focus-visible:ring-primary/20"
     />
   );
 }

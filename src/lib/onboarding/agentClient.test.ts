@@ -57,7 +57,7 @@ function sse(payload: Record<string, unknown>, sequence?: number): string {
 }
 
 function runHandshake(runId = 'run-test', reused = false): string {
-  return `event: run\ndata: ${JSON.stringify({ run_id: runId, reused })}\n`;
+  return `event: run\ndata: ${JSON.stringify({ run_id: runId, reused })}\n\n`;
 }
 
 const minimalPayload = {

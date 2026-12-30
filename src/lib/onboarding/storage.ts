@@ -676,6 +676,38 @@ export function ensureActiveBrand(
   return { metadata, brandId, dirty };
 }
 
+/** Brings a brand's state up to date with its document rows and its brand row. */
+async function adoptBrandRows(
+  supabase: SupabaseOnboardingClient,
+  metadata: OnboardingMetadata,
+  brandId: string,
+  owner: BrandMember,
+): Promise<{ resolvedBrandId: string; dirty: boolean }> {
+  // Independent reads: the brand row check only reads the state's name, logo, completion and
+  // email opt-in, none of which the documents sync touches.
+  // Typed by assertion: TS does not see the callback's assignment and would narrow it to never.
+  let existingRow = undefined as
+    | Pick<BrandRecordFields, 'brand_name' | 'logo_path' | 'completed_at'>
+    | undefined;
+  const [documentsDirty, resolvedBrandId] = await Promise.all([
+    syncBrandDocuments(supabase, metadata, brandId),
+    ensureBrandProfileRecord(supabase, brandId, owner, metadata.brands[brandId], {
+      onExistingRow: (row) => {
+        existingRow = row;
+      },
+    }),
+  ]);
+  // Adopted after the documents sync, which replaces this brand's state object.
+  const loadedState = metadata.brands[brandId];
+  if (existingRow !== undefined) {
+    metadata.brands[brandId] = adoptRowCompletion(
+      adoptRowName(adoptRowLogo(loadedState, existingRow.logo_path), existingRow.brand_name),
+      existingRow.completed_at,
+    );
+  }
+  return { resolvedBrandId, dirty: documentsDirty || metadata.brands[brandId] !== loadedState };
+}
+
 async function loadOnboardingContext(requestedBrandId?: string): Promise<OnboardingContext> {
   const { supabase, user, owner } = await getAuthContext();
 
@@ -732,33 +764,16 @@ async function loadOnboardingContext(requestedBrandId?: string): Promise<Onboard
     await persistMetadata(supabase, user, normalizedMetadata);
   }
 
-  // Independent reads: the brand row check only reads the state's name, logo, completion and
-  // email opt-in, none of which the documents sync touches.
-  // Typed by assertion: TS does not see the callback's assignment and would narrow it to never.
-  let existingRow = undefined as
-    | Pick<BrandRecordFields, 'brand_name' | 'logo_path' | 'completed_at'>
-    | undefined;
-  const [documentsDirty, resolvedBrandId] = await Promise.all([
-    syncBrandDocuments(supabase, normalizedMetadata, brandId),
-    ensureBrandProfileRecord(supabase, brandId, owner, normalizedMetadata.brands[brandId], {
-      onExistingRow: (row) => {
-        existingRow = row;
-      },
-    }),
-  ]);
-  // Adopted after the documents sync, which replaces this brand's state object.
-  const loadedState = normalizedMetadata.brands[brandId];
-  if (existingRow !== undefined) {
-    normalizedMetadata.brands[brandId] = adoptRowCompletion(
-      adoptRowName(adoptRowLogo(loadedState, existingRow.logo_path), existingRow.brand_name),
-      existingRow.completed_at,
-    );
-  }
-  const rowAdopted = normalizedMetadata.brands[brandId] !== loadedState;
+  const { resolvedBrandId, dirty: rowsAdopted } = await adoptBrandRows(
+    supabase,
+    normalizedMetadata,
+    brandId,
+    owner,
+  );
 
-  // A documents sync changes this brand's state only. It is dirty on most loads while uploads
-  // finish processing, so it writes that one row rather than re-persisting every brand.
-  if (documentsDirty || rowAdopted) {
+  // This changes one brand's state only. It is dirty on most loads while uploads finish
+  // processing, so it writes that one row rather than re-persisting every brand.
+  if (rowsAdopted) {
     await persistBrandState(supabase, user.id, brandId, normalizedMetadata.brands[brandId]);
   }
 
@@ -815,7 +830,88 @@ export const fetchOnboardingContext = cache(
   },
 );
 
+type BrandDraft = AuthContext & { state: OnboardingState; updatedAt: string };
+
+/**
+ * The caller's own draft of one brand, without reading their other brands. Null when there is
+ * more to settle than this row (no draft yet, not the active brand, a blob to repair or
+ * import, a duplicate brand), which is loadOnboardingContext's work.
+ */
+async function loadActiveBrandDraft(brandId: string): Promise<BrandDraft | null> {
+  const auth = await getAuthContext();
+  const { supabase, user, owner } = auth;
+  if (parseLegacyMetadata(user.user_metadata?.onboarding)) return null;
+
+  const { data, error } = await supabase
+    .schema(ONBOARDING_SCHEMA)
+    .from(ONBOARDING_TABLE)
+    .select('state, is_active, updated_at')
+    .eq('user_id', user.id)
+    .eq('brand_id', brandId)
+    .maybeSingle();
+  if (error && error.code !== 'PGRST116') throw error;
+  if (!data?.is_active) return null;
+
+  const { state, repaired } = repairOnboardingState(data.state, owner);
+  if (repaired) return null;
+
+  const metadata: OnboardingMetadata = { activeBrandId: brandId, brands: { [brandId]: state } };
+  const { resolvedBrandId } = await adoptBrandRows(supabase, metadata, brandId, owner);
+  if (resolvedBrandId !== brandId) return null;
+  return { ...auth, state: metadata.brands[brandId], updatedAt: data.updated_at };
+}
+
+/** Saves a draft only if nobody saved it since it was read. False means somebody did. */
+async function replaceBrandDraft(
+  draft: BrandDraft,
+  brandId: string,
+  state: OnboardingState,
+): Promise<boolean> {
+  // Always later than the row it replaces, so two saves in one millisecond still differ.
+  const updatedAt = new Date(Math.max(Date.now(), (Date.parse(draft.updatedAt) || 0) + 1));
+  const { data, error } = await draft.supabase
+    .schema(ONBOARDING_SCHEMA)
+    .from(ONBOARDING_TABLE)
+    .update({
+      state: state as unknown as NonNullable<Json>,
+      updated_at: updatedAt.toISOString(),
+    })
+    .eq('user_id', draft.user.id)
+    .eq('brand_id', brandId)
+    .eq('updated_at', draft.updatedAt)
+    .select('brand_id')
+    .maybeSingle();
+  if (error && error.code !== 'PGRST116') throw error;
+  return Boolean(data);
+}
+
+const MAX_DRAFT_SAVE_ATTEMPTS = 5;
+
+/**
+ * Applies a change to the draft as it is now. A save that finds the row changed underneath it
+ * (another tab, another device, an analysis landing) reads it again and reapplies the change,
+ * so neither side's edit is written over with an older copy.
+ */
 async function updateBrandState(
+  brandId: string,
+  mutate: (state: OnboardingState) => OnboardingState,
+): Promise<OnboardingState> {
+  for (let attempt = 0; attempt < MAX_DRAFT_SAVE_ATTEMPTS; attempt += 1) {
+    const draft = await loadActiveBrandDraft(brandId);
+    if (!draft) return updateBrandStateFromContext(brandId, mutate);
+    const nextState = mutate(draft.state);
+    if (!(await replaceBrandDraft(draft, brandId, nextState))) continue;
+    // The brand row was just read against the old state; most patches (a step, a document)
+    // leave the row's fields alone and need no second read.
+    if (brandRowFields(nextState) !== brandRowFields(draft.state)) {
+      await ensureBrandProfileRecord(draft.supabase, brandId, draft.owner, nextState);
+    }
+    return nextState;
+  }
+  throw new Error('This brand is being changed somewhere else. Please try again.');
+}
+
+async function updateBrandStateFromContext(
   brandId: string,
   mutate: (state: OnboardingState) => OnboardingState,
 ): Promise<OnboardingState> {
@@ -1046,6 +1142,9 @@ export async function resetOnboardingState(brandId: string): Promise<OnboardingS
   resetState.brand.name = '';
   resetState.members = [];
   resetState.invites = [];
+  // Null, not left out: the brand keeps the posts of what was here before, and they are not shown.
+  resetState.onboardingChoiceId = null;
+  resetState.onboardingChoice = null;
   context.metadata.brands[context.brandId] = resetState;
   await persistMetadata(context.supabase, context.user, context.metadata);
   return resetState;

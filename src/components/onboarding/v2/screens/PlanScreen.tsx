@@ -5,7 +5,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
-import { Check, CreditCard, Handshake, Spinner } from '@/components/icons';
+import { Check, Handshake, Spinner } from '@/components/icons';
 import { CopyButton } from '@/components/paid-media/conversions/CapiShared';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -21,8 +21,9 @@ import {
 } from '@/lib/billing/billingViewModel';
 import { billingOverviewKey } from '@/lib/billing/useBilling';
 import { cn } from '@/lib/utils';
+import { STAGE_HEADING } from './UrlScreen';
 
-// The last onboarding step once billing is live: the brand needs at least one product — a plan
+// Checkout, for a brand that still needs it once billing is live: the brand needs at least one product — a plan
 // bought through Stripe Checkout, or a Contract our team applies — before onboarding completes.
 // Only Continuum staff may skip it; `completeOnboardingAction` refuses anyone else a brand with no
 // product, and re-verifies staff itself.
@@ -149,18 +150,12 @@ export function PlanScreen({
   const busy = completing || products.length > 0 || wait === 'confirming';
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pt-10 pb-32 md:px-8">
-      <header className="mb-8 text-center">
-        <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--primary)_22%,transparent)] bg-[color-mix(in_srgb,var(--primary)_8%,transparent)] px-3 py-1 text-xs font-semibold text-[var(--primary)]">
-          <CreditCard className="h-3 w-3" />
-          {tUi('m_1d09cdfe01')}
-        </div>
-        <h1 className="text-balance text-3xl font-bold leading-tight tracking-tight text-foreground md:text-4xl">
+    <div className="flex w-full flex-col">
+      <header className="mb-8">
+        <h1 tabIndex={-1} className={cn(STAGE_HEADING, 'outline-none')}>
           {tUi('m_12a7bc47d4')}
         </h1>
-        <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted-foreground">
-          {tUi('m_c9586f350e')}
-        </p>
+        <p className="mt-3 max-w-[46ch] text-base text-muted-foreground">{tUi('m_c9586f350e')}</p>
       </header>
 
       {products.length > 0 ? (
@@ -242,7 +237,7 @@ export function PlanScreen({
         </>
       )}
 
-      <footer className="fixed inset-x-0 bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background px-4 py-3 md:px-8">
+      <footer className="sticky bottom-0 z-10 mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background py-3">
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={onBack} disabled={busy || redirecting}>
             {tUi('m_b52b36b726')}

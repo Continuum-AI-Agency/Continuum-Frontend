@@ -1,19 +1,29 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { fetchOnboardingStateAction } from '@/app/[locale]/onboarding/actions';
 import { DocumentManager } from '@/components/documents';
 import { changedDocuments, type DriveQueueItem } from '@/components/integrations/google-drive';
 import { useOnboarding } from '@/components/onboarding/providers/OnboardingContext';
-import { fetchOnboardingStateAction } from '@/app/[locale]/onboarding/actions';
 
 export function DocumentUploader({
   initialFiles,
   onInitialFilesTaken,
+  onHoldingFilesChange,
+  onWorkBusyChange,
 }: {
   initialFiles?: File[];
   onInitialFilesTaken?: () => void;
+  onHoldingFilesChange?: (holding: boolean) => void;
+  onWorkBusyChange?: (busy: boolean) => void;
 }) {
   const { brandId, state, reloadState, adoptDocumentStatuses } = useOnboarding();
+  const [working, setWorking] = useState(false);
+  const [reloading, setReloading] = useState(0);
+  useEffect(() => {
+    onWorkBusyChange?.(working || reloading > 0);
+    return () => onWorkBusyChange?.(false);
+  }, [working, reloading, onWorkBusyChange]);
   // A Drive import writes its documents through the Backend, not an onboarding action, so no
   // state comes back with it; and the live list never adds documents to the wizard's copy.
   // Load the state once instead: the server reconciles it from the document rows, so Continue
@@ -21,9 +31,13 @@ export function DocumentUploader({
   const onDriveImportFinished = useCallback(
     (items: readonly DriveQueueItem[]) => {
       if (!changedDocuments(items)) return;
+      setReloading((count) => count + 1);
       fetchOnboardingStateAction(brandId)
         .then(reloadState)
-        .catch((error: unknown) => console.warn('[onboarding] reload after Drive import failed', error));
+        .catch((error: unknown) =>
+          console.warn('[onboarding] reload after Drive import failed', error),
+        )
+        .finally(() => setReloading((count) => count - 1));
     },
     [brandId, reloadState],
   );
@@ -40,6 +54,8 @@ export function DocumentUploader({
       onDriveImportFinished={onDriveImportFinished}
       initialFiles={initialFiles}
       onInitialFilesTaken={onInitialFilesTaken}
+      onHoldingFilesChange={onHoldingFilesChange}
+      onWorkBusyChange={setWorking}
     />
   );
 }

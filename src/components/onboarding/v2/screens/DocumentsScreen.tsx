@@ -1,77 +1,60 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import { DesignSystemCard } from '@/components/design-system/DesignSystemCard';
-import { FileText } from '@/components/icons';
-import { useOnboarding } from '@/components/onboarding/providers/OnboardingContext';
 import { DocumentUploader } from '@/components/onboarding/shared/DocumentUploader';
-import { HelpPopover } from '../HelpPopover';
+import { useHoldingFiles } from '../drafts';
 
 type DocumentsScreenProps = {
-  totalSteps: number;
   brandId?: string | null;
   /**
    * Raised while a design system is being read.
    *
-   * The parent holds Continue for the duration. A design system is the single
+   * The parent holds the way into the product for the duration. A design system is the single
    * highest-signal input we ever receive about a brand, and everything downstream —
    * the Brand DNA reveal, the creative prewarm, the first generations — is derived
-   * from what we know at the moment it runs. Letting the wizard advance mid-parse
+   * from what we know at the moment it runs. Letting the customer in mid-parse
    * would produce a brand built from the website guess and then quietly contradicted
    * a few seconds later.
    */
   onDesignSystemBusyChange?: (busy: boolean) => void;
-  /** Brand files dropped on the first screen, uploaded as soon as this step mounts. */
+  onWorkBusyChange?: (busy: boolean) => void;
+  /** Brand files given with the first answer, uploaded as soon as this mounts. */
   initialFiles?: File[];
   onInitialFilesTaken?: () => void;
 };
 
 export function DocumentsScreen({
-  totalSteps,
   brandId,
   onDesignSystemBusyChange,
+  onWorkBusyChange,
   initialFiles,
   onInitialFilesTaken,
 }: DocumentsScreenProps) {
   const tUi = useTranslations('onboarding');
-
-  const { state } = useOnboarding();
+  const [holdingFiles, setHoldingFiles] = useState(false);
+  useHoldingFiles('documents', holdingFiles);
   return (
-    <div className="flex flex-1 items-center justify-center px-4 py-12 md:px-8">
-      <div className="w-full max-w-2xl">
-        <div className="mb-8 text-center">
-          <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--primary)_22%,transparent)] bg-[color-mix(in_srgb,var(--primary)_8%,transparent)] px-3 py-1 text-xs font-semibold text-[var(--primary)]">
-            <FileText className="h-3 w-3" />
-            {tUi('m_49353e0ab6')}
-            {totalSteps}
-          </div>
-          <div className="flex items-center justify-center gap-2">
-            <h1 className="text-balance text-[1.75rem] font-bold leading-tight tracking-tight text-foreground md:text-[2.5rem]">
-              {tUi('m_5552971562')}
-            </h1>
-            <HelpPopover label={tUi('m_db21ef550a')}>
-              <p className="font-semibold text-foreground">{tUi('m_db21ef550a')}</p>
-              <p className="text-muted-foreground">{tUi('m_f2e5366fa2')}</p>
-            </HelpPopover>
-          </div>
-          <p className="mx-auto mt-3 max-w-md text-[0.875rem] leading-relaxed text-muted-foreground">
-            {state.intake?.kind === 'documents' ? tUi('m_a3db8fb612') : tUi('m_e4f06fb898')}
-          </p>
-        </div>
-
-        {/* Kept above the generic document list so approved visual rules are clearly
-            distinguished from supporting brand evidence. */}
-        {brandId ? (
+    <div className="space-y-3">
+      <DocumentUploader
+        initialFiles={initialFiles}
+        onInitialFilesTaken={onInitialFilesTaken}
+        onHoldingFilesChange={setHoldingFiles}
+        onWorkBusyChange={onWorkBusyChange}
+      />
+      {brandId && (
+        <details className="text-sm">
+          <summary className="cursor-pointer py-2 text-muted-foreground hover:text-foreground">
+            {tUi('xpGuidelines')}
+          </summary>
           <DesignSystemCard
             brandId={brandId}
             variant="onboarding"
             onBusyChange={onDesignSystemBusyChange}
-            className="mb-6"
           />
-        ) : null}
-
-        <DocumentUploader initialFiles={initialFiles} onInitialFilesTaken={onInitialFilesTaken} />
-      </div>
+        </details>
+      )}
     </div>
   );
 }

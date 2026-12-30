@@ -20,6 +20,7 @@ import { useUiErrorMessage } from '@/i18n/errors';
 // so a second run UPDATES. The summary says "updated", because "imported 4 products"
 // after a re-run is how somebody concludes they now hold eight.
 
+import { motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ArrowUpFromLine, Package, Trash2, TriangleAlert } from '@/components/icons';
 
@@ -50,12 +51,10 @@ type RejectedRow = {
 };
 
 type CatalogScreenProps = {
-  totalSteps: number;
   /**
-   * Raised while images are uploading or an import is in flight. The parent holds
-   * Continue for the duration — the same contract DocumentsScreen has, and for the same
-   * reason: advancing mid-import leaves the brand on another screen while rows are still
-   * landing, with the per-row report rendered to a component that has unmounted.
+   * Raised while images are uploading or an import is in flight. The parent keeps
+   * this open for the duration: closing mid-import would unmount the per-row report while
+   * rows are still landing.
    */
   onBusyChange?: (busy: boolean) => void;
 };
@@ -72,8 +71,9 @@ const newKey = (): string =>
     ? globalThis.crypto.randomUUID()
     : `draft-${Math.random().toString(36).slice(2)}`;
 
-export function CatalogScreen({ totalSteps, onBusyChange }: CatalogScreenProps) {
+export function CatalogScreen({ onBusyChange }: CatalogScreenProps) {
   const uiErrorMessage = useUiErrorMessage();
+  const reduceMotion = useReducedMotion();
 
   const tUi = useTranslations('onboarding');
   const uiLocale = useLocale();
@@ -190,24 +190,19 @@ export function CatalogScreen({ totalSteps, onBusyChange }: CatalogScreenProps) 
     : tUi('importProductCount', { count: drafts.length });
 
   return (
-    <div className="flex flex-1 justify-center px-4 py-12 md:px-8">
-      <div className="w-full max-w-3xl">
-        <div className="mb-8 text-center">
-          <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--primary)_22%,transparent)] bg-[color-mix(in_srgb,var(--primary)_8%,transparent)] px-3 py-1 text-xs font-semibold text-[var(--primary)]">
-            <Package className="h-3 w-3" />
-            {tUi('m_e043eb1430')}
-            {totalSteps}
-          </div>
-          <div className="flex items-center justify-center gap-2">
-            <h1 className="text-balance text-[1.75rem] font-bold leading-tight tracking-tight text-foreground md:text-[2.5rem]">
+    <div className="w-full py-2">
+      <div className="mx-auto w-full max-w-3xl">
+        <div className="mb-6 space-y-2 text-left">
+          <div className="flex items-center gap-2">
+            <h2 className="text-balance text-base font-medium leading-tight text-foreground">
               {tUi('m_bea0eec6ce')}
-            </h1>
+            </h2>
             <HelpPopover label={tUi('m_89e5cd6e70')}>
               <p className="font-semibold text-foreground">{tUi('m_89e5cd6e70')}</p>
               <p className="text-muted-foreground">{tUi('m_b0cb06077a')}</p>
             </HelpPopover>
           </div>
-          <p className="mx-auto mt-3 max-w-lg text-[0.875rem] leading-relaxed text-muted-foreground">
+          <p className="max-w-lg text-sm leading-relaxed text-muted-foreground">
             {tUi('m_5a2327862f')}
           </p>
         </div>
@@ -232,7 +227,7 @@ export function CatalogScreen({ totalSteps, onBusyChange }: CatalogScreenProps) 
             void handleFiles(Array.from(event.dataTransfer.files ?? []));
           }}
           className={cn(
-            'rounded-lg border border-dashed border-border p-6 text-center motion-safe:transition-colors',
+            'rounded-xl border border-dashed border-border bg-muted/20 p-5 text-left motion-safe:transition-colors',
             dragActive &&
               'border-[var(--primary)] bg-[color-mix(in_srgb,var(--primary)_6%,transparent)]',
           )}
@@ -268,7 +263,13 @@ export function CatalogScreen({ totalSteps, onBusyChange }: CatalogScreenProps) 
         </section>
 
         {drafts.length > 0 ? (
-          <ul className="mt-6 space-y-3" data-testid="catalog-draft-list">
+          <motion.ul
+            initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="mt-6 space-y-3"
+            data-testid="catalog-draft-list"
+          >
             {drafts.map((draft, index) => (
               <DraftRow
                 key={draft.key}
@@ -279,7 +280,7 @@ export function CatalogScreen({ totalSteps, onBusyChange }: CatalogScreenProps) 
                 onRemove={() => setDrafts((prev) => prev.filter((row) => row.key !== draft.key))}
               />
             ))}
-          </ul>
+          </motion.ul>
         ) : null}
 
         <div className="mt-6 flex flex-wrap items-center gap-3">

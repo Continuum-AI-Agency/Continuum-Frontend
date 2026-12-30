@@ -1,184 +1,141 @@
 import { afterEach, expect, mock, test } from 'bun:test';
-import type { OnboardingIntake } from '@continuum/contracts';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
-import { UrlScreen } from './UrlScreen';
+import {
+  buildUniversalIntake,
+  type UniversalIntakeInput,
+  type UniversalIntakeResult,
+} from '@/lib/onboarding/universalIntake';
+
+// next/font only exists inside the Next compiler.
+mock.module('next/font/local', () => ({
+  default: () => ({ className: 'font', style: { fontFamily: 'font' } }),
+}));
+const { UrlScreen } = await import('./UrlScreen');
 
 afterEach(cleanup);
+
 const submit = () =>
-  mock<(intake: OnboardingIntake, files?: File[]) => Promise<void>>(async () => {});
-const source = () => screen.getByLabelText(/Website, social profile, or a description/);
-const chip = () => screen.getByTestId('intake-source-chip');
-const type = (value: string) => fireEvent.change(source(), { target: { value } });
-const pressEnter = () => fireEvent.keyDown(source(), { key: 'Enter' });
-
-test('a bare domain is a website, normalized, and Enter analyzes it', async () => {
-  const onSubmit = submit();
-  render(<UrlScreen onSubmit={onSubmit} defaultBrandName="Acme" />);
-  type('acme.example');
-  expect(chip().textContent).toContain('Website');
-  expect(chip().textContent).toContain('acme.example');
-  expect(screen.queryByLabelText('Brand name')).toBeNull();
-  pressEnter();
-  await waitFor(() =>
-    expect(onSubmit).toHaveBeenCalledWith(
-      { kind: 'website', brand_name: 'Acme', url: 'https://acme.example/', description: null },
-      undefined,
-    ),
+  mock<(input: UniversalIntakeInput, files: File[]) => Promise<UniversalIntakeResult>>(
+    async (input) => buildUniversalIntake(input),
   );
-});
-
-test('Shift+Enter does not submit', () => {
+const box = () => screen.getByLabelText(/^Your brand/) as HTMLTextAreaElement;
+const type = (value: string) => fireEvent.change(box(), { target: { value } });
+const open = (props: Partial<Parameters<typeof UrlScreen>[0]> = {}) => {
   const onSubmit = submit();
-  render(<UrlScreen onSubmit={onSubmit} defaultBrandName="Acme" />);
-  type('acme.example');
-  fireEvent.keyDown(source(), { key: 'Enter', shiftKey: true });
-  expect(onSubmit).not.toHaveBeenCalled();
-});
+  const view = render(
+    <UrlScreen fallbackName="Untitled brand" documentCount={0} onSubmit={onSubmit} {...props} />,
+  );
+  return { onSubmit, view };
+};
+const attach = (container: HTMLElement, file: File) =>
+  fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, {
+    target: { files: [file] },
+  });
 
-test('an Instagram handle is a social profile', async () => {
-  const onSubmit = submit();
-  render(<UrlScreen onSubmit={onSubmit} defaultBrandName="Acme" />);
-  type('@ACME');
-  expect(chip().textContent).toContain('@acme');
-  pressEnter();
+test('a name, a link and a sentence go in together, without asking what they are', async () => {
+  const { onSubmit } = open();
+  type('Café Luna, coffee roasted in Oaxaca. cafeluna.mx');
+  fireEvent.keyDown(box(), { key: 'Enter' });
   await waitFor(() =>
     expect(onSubmit).toHaveBeenCalledWith(
       {
-        kind: 'instagram',
-        brand_name: 'Acme',
-        url: 'https://www.instagram.com/acme/',
-        description: null,
+        text: 'Café Luna, coffee roasted in Oaxaca. cafeluna.mx',
+        fallbackName: 'Untitled brand',
+        hasDocuments: false,
       },
-      undefined,
+      [],
     ),
   );
 });
 
-test('a Facebook group link is refused with a plain reason', async () => {
-  const onSubmit = submit();
-  render(<UrlScreen onSubmit={onSubmit} defaultBrandName="Acme" />);
-  type('facebook.com/groups/acme');
-  pressEnter();
-  await waitFor(() =>
-    expect(screen.getByRole('alert').textContent).toContain('Facebook business Page'),
-  );
+test.each([
+  ['cafeluna.mx', 'website', 'https://cafeluna.mx/'],
+  ['@cafeluna', 'instagram', 'https://www.instagram.com/cafeluna/'],
+])('%s alone is enough', async (typed, kind, url) => {
+  const { onSubmit } = open();
+  type(typed);
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+  expect(await onSubmit.mock.results[0]?.value).toMatchObject({
+    ok: true,
+    intake: { kind, url, description: null },
+  });
+});
+
+test('Shift+Enter adds a line instead of starting', () => {
+  const { onSubmit } = open();
+  type('Café Luna');
+  fireEvent.keyDown(box(), { key: 'Enter', shiftKey: true });
   expect(onSubmit).not.toHaveBeenCalled();
 });
 
-test('prose is a description and needs a brand name', async () => {
-  const onSubmit = submit();
-  render(<UrlScreen onSubmit={onSubmit} />);
-  type('Solar installation for homeowners.');
-  expect(chip().textContent).toContain('Description');
-  pressEnter();
-  await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('brand name'));
-  expect(onSubmit).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText('Brand name'), { target: { value: 'Acme' } });
-  pressEnter();
-  await waitFor(() =>
-    expect(onSubmit).toHaveBeenCalledWith(
-      {
-        kind: 'description',
-        brand_name: 'Acme',
-        url: null,
-        description: 'Solar installation for homeowners.',
-      },
-      undefined,
-    ),
-  );
-});
-
-test('empty input explains what to give', async () => {
-  const onSubmit = submit();
-  render(<UrlScreen onSubmit={onSubmit} />);
-  pressEnter();
-  await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Paste a link'));
-  expect(onSubmit).not.toHaveBeenCalled();
-});
-
-test('attached files make it a documents intake and are handed over', async () => {
-  const onSubmit = submit();
-  const view = render(<UrlScreen onSubmit={onSubmit} defaultBrandName="Acme" />);
+test('files are enough on their own', async () => {
+  const { onSubmit, view } = open();
   const file = new File(['guide'], 'brand-guide.pdf', { type: 'application/pdf' });
-  const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
-  fireEvent.change(input, { target: { files: [file] } });
-  expect(chip().textContent).toContain('1 file');
+  attach(view.container, file);
   expect(screen.getByText('brand-guide.pdf')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: /Continue to documents/ }));
-  await waitFor(() =>
-    expect(onSubmit).toHaveBeenCalledWith(
-      { kind: 'documents', brand_name: 'Acme', url: null, description: null },
-      [file],
-    ),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  await waitFor(() => expect(onSubmit.mock.calls[0]?.[1]).toEqual([file]));
+  expect(onSubmit.mock.calls[0]?.[0].hasDocuments).toBe(true);
 });
 
-test('a failed read keeps the link and offers describing it instead', async () => {
-  const onSubmit = submit();
-  const onRetry = mock(() => {});
-  render(
-    <UrlScreen
-      onSubmit={onSubmit}
-      onRetry={onRetry}
-      defaultIntake={{
-        kind: 'facebook',
-        brand_name: 'Acme',
-        url: 'https://facebook.com/acme',
-        description: null,
-      }}
-      error="We couldn’t read that link."
-    />,
-  );
-  expect((source() as HTMLTextAreaElement).value).toBe('https://facebook.com/acme');
-  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  expect(onRetry).toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Describe it instead' }));
-  expect((source() as HTMLTextAreaElement).value).toBe('');
-  expect(chip().textContent).toContain('Description');
-  expect((screen.getByLabelText('Brand name') as HTMLInputElement).value).toBe('Acme');
-  type('Solar installation for homes.');
-  pressEnter();
-  // The link the user first gave stays attached as context.
-  await waitFor(() =>
-    expect(onSubmit).toHaveBeenCalledWith(
-      {
-        kind: 'description',
-        brand_name: 'Acme',
-        url: null,
-        reference_url: 'https://facebook.com/acme',
-        description: 'Solar installation for homes.',
-      },
-      undefined,
-    ),
-  );
+test('waiting for Drive keeps Start disabled and does not submit on Enter', () => {
+  const { onSubmit } = open({ importing: true });
+  type('cafeluna.mx');
+  fireEvent.keyDown(box(), { key: 'Enter' });
+  expect((screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement).disabled).toBe(true);
+  expect(onSubmit).not.toHaveBeenCalled();
 });
 
-test('a link typed beside files is kept as context and says so', async () => {
-  const onSubmit = submit();
-  const view = render(<UrlScreen onSubmit={onSubmit} defaultBrandName="Acme" />);
-  type('www.acme.com');
-  const file = new File(['guide'], 'guide.pdf', { type: 'application/pdf' });
-  const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
-  fireEvent.change(input, { target: { files: [file] } });
-  expect(screen.getByText(/acme\.com as context/)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: /Continue to documents/ }));
-  await waitFor(() =>
-    expect(onSubmit).toHaveBeenCalledWith(
-      {
-        kind: 'documents',
-        brand_name: 'Acme',
-        url: null,
-        reference_url: 'https://www.acme.com/',
-        description: null,
-      },
-      [file],
-    ),
-  );
+test('a repeated file appears once and removing the queue keeps the link', async () => {
+  const { view, onSubmit } = open();
+  type('cafeluna.mx');
+  const file = new File(['guide'], 'guide.pdf');
+  attach(view.container, file);
+  attach(view.container, file);
+  expect(screen.getAllByText('guide.pdf')).toHaveLength(1);
+  attach(view.container, new File(['copy'], 'notes.docx'));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove all' }));
+  expect(screen.queryByText('guide.pdf')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  await waitFor(() => expect(onSubmit.mock.calls[0]?.[1]).toEqual([]));
+  expect(onSubmit.mock.calls[0]?.[0].text).toBe('cafeluna.mx');
 });
 
-test('a post or group link is flagged before Enter', () => {
-  render(<UrlScreen onSubmit={submit()} defaultBrandName="Acme" />);
-  type('instagram.com/p/Cx1');
-  expect(screen.getByText(/looks like a post or group/)).toBeTruthy();
+test('a finished Drive import is enough on its own', async () => {
+  const { onSubmit } = open({ documentCount: 2 });
+  expect(screen.getByText('2 files added')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+});
+
+test('nothing given, or a group link, is explained and not sent', () => {
+  const { onSubmit } = open();
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  expect(screen.getByRole('alert').textContent).toContain('Paste a link');
+  type('facebook.com/groups/acme');
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  expect(screen.getByRole('alert').textContent).toContain('Facebook business Page');
+  expect(onSubmit).not.toHaveBeenCalled();
+});
+
+test('a failed save keeps what was typed', async () => {
+  const onSubmit = mock(async () => {
+    throw new Error('offline');
+  });
+  open({ onSubmit });
+  type('Café Luna');
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Start' })).toBeTruthy());
+  expect(box().value).toBe('Café Luna');
+});
+
+test('an answer that could not be taken explains itself and stays in the box', async () => {
+  open({ onSubmit: async () => ({ ok: false, reason: 'too_long' }) });
+  type('Café Luna');
+  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  await screen.findByRole('alert');
+  expect(box().value).toBe('Café Luna');
 });

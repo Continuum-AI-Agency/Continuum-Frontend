@@ -23,6 +23,8 @@ type OnboardingContextValue = {
   isPending: boolean;
   /** `notify: false` leaves the failure toast to a caller that words its own. */
   updateState: (patch: OnboardingPatch, options?: { notify?: boolean }) => Promise<void>;
+  /** The draft as last saved or sent, for work that waited on a save and must not trust its render. */
+  latestState: () => OnboardingState;
   resetState: () => Promise<void>;
   reloadState: (next: OnboardingState) => void;
   /** Local only: the server reconciles documents from their rows on every load and save. */
@@ -101,6 +103,8 @@ export function OnboardingProvider({ brandId, initialState, children }: Onboardi
     [brandId, show, tUi],
   );
 
+  const latestState = useCallback(() => stateRef.current, []);
+
   const resetState = useCallback(
     () =>
       mutationQueue.current.enqueue(async () => {
@@ -153,6 +157,7 @@ export function OnboardingProvider({ brandId, initialState, children }: Onboardi
         userId,
         isPending,
         updateState,
+        latestState,
         resetState,
         reloadState,
         adoptDocumentStatuses,

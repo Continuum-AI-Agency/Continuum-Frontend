@@ -112,6 +112,11 @@ function createFakeSupabase(userId: string, brand: BrandRow, state: OnboardingSt
       }
       if (this.table !== 'user_onboarding_states') return { data: null, error: null };
       if (this.op === 'select') return { data: [...onboarding.values()], error: null };
+      if (this.op === 'update') {
+        const updated = [...onboarding.values()].filter((row) => matches(row, this.filters));
+        for (const row of updated) Object.assign(row, this.values);
+        return { data: updated, error: null };
+      }
       if (this.op === 'upsert') {
         const incoming = Array.isArray(this.values) ? this.values : [this.values];
         for (const row of incoming as Array<{ brand_id: string; state: OnboardingState }>) {

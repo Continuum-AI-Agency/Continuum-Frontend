@@ -313,7 +313,7 @@ function ToggleAction({
   );
 }
 
-function IntegrationItemRow({
+export function IntegrationItemRow({
   item,
   activeIntegration,
   depth,

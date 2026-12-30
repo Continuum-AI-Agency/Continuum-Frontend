@@ -92,9 +92,23 @@ export type CompetitorInspiration = z.infer<typeof competitorInspirationSchema>;
 // HTTP request / non-streaming result envelopes ----------------------------
 
 export const onboardingInspirationsRequestSchema = z
-  .object({ brandId: z.string().min(1) })
+  .object({
+    brandId: z.string().min(1),
+    // 'examples' only reads: recent public Instagram posts of competitors the brand already has
+    // on file. No discovery, scraper or ads, and nothing is tracked or added to the Library.
+    // Its stream has no `post_pulled` or `ad_pulled`: every `competitor_discovered` is answered
+    // by one `competitor_done`, or one `error` carrying that competitorName.
+    mode: z.literal('examples').optional(),
+  })
   .strict();
 export type OnboardingInspirationsRequest = z.infer<typeof onboardingInspirationsRequestSchema>;
+
+// Why examples could not be read: the `message` of an `error` frame in 'examples' mode.
+//   unreadable  — the profile is private, personal or gone; asking again will not help
+//   busy        — Instagram's limit is reached for now
+//   unavailable — anything else; without a competitorName, the competitor list itself
+export const onboardingExampleFailureSchema = z.enum(['unreadable', 'busy', 'unavailable']);
+export type OnboardingExampleFailure = z.infer<typeof onboardingExampleFailureSchema>;
 
 export const onboardingInspirationsResultSchema = z
   .object({ competitors: z.array(competitorInspirationSchema).default([]) })

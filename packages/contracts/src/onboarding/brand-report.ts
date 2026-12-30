@@ -6,6 +6,7 @@ import { type BrandProfile, brandProfileSchema } from './brand-profile';
 import { brandStrategySchema } from './brand-strategy';
 import { businessSummarySchema } from './business-summary';
 import { type FirstImpression, firstImpressionSchema } from './first-impression';
+import { onboardingEvidenceSchema } from './preview-evidence';
 import { type ReadinessAnalysis, readinessAnalysisSchema } from './readiness';
 import { targetAudienceSchema } from './target-audience';
 import { websiteSummarySchema } from './website-summary';
@@ -195,6 +196,8 @@ export const brandReportResultSchema = z.object({
   deep: brandDeepSchema.nullable().default(null),
   prompt_version: z.number().default(0),
   citations: z.record(z.string(), z.array(groundingCitationSchema)).default({}),
+  // What the sources said and what the customer confirmed. Absent on runs without an intake.
+  evidence: onboardingEvidenceSchema.nullable().optional(),
 });
 export type BrandReportResult = z.infer<typeof brandReportResultSchema>;
 

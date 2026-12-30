@@ -25,6 +25,105 @@ export type StarterErrorCode = (typeof STARTER_ERROR_CODES)[number];
 export const starterSlotKeySchema = z.enum(STARTER_SLOTS);
 export type StarterSlotKey = z.infer<typeof starterSlotKeySchema>;
 export type StarterElementRole = (typeof STARTER_ELEMENT_ROLES)[number];
+export const starterCreativeSlotSchema = z.enum(STARTER_CREATIVE_SLOTS);
+
+/** How many photos one set of previews may be made from. */
+export const STARTER_REFERENCE_LIMIT = 4;
+export const STARTER_REFERENCE_SOURCES = ['instagram', 'website', 'library'] as const;
+export type StarterReferenceSource = (typeof STARTER_REFERENCE_SOURCES)[number];
+/** An address that may be drawn or linked: `url()` alone also accepts `javascript:`. */
+export const starterWebUrlSchema = z.url({ protocol: /^https?$/ }).max(4096);
+/** Names a photo the server offered for one brand. The server resolves it; it is never a URL. */
+export const starterReferenceIdSchema = z
+  .string()
+  .max(120)
+  .regex(/^(?:instagram|website|library):[A-Za-z0-9_:-]+$/);
+
+/** One photo of the brand's own to choose from. */
+export const starterReferenceSchema = z
+  .object({
+    id: starterReferenceIdSchema,
+    source: z.enum(STARTER_REFERENCE_SOURCES),
+    /** Signed and short-lived: draw it, never store it. */
+    imageUrl: starterWebUrlSchema,
+    /** The post or page it was published on. Shown as a link, so never another scheme. */
+    sourceUrl: starterWebUrlSchema.nullable(),
+    title: z.string().max(200).nullable(),
+    publishedAt: z.string().nullable(),
+  })
+  .strict();
+export type StarterReferenceChoice = z.infer<typeof starterReferenceSchema>;
+
+/** What the posts show when the customer picks no photo. */
+export const STARTER_STYLES = ['product_closeup', 'people', 'setting', 'graphic'] as const;
+export const starterStyleSchema = z.enum(STARTER_STYLES);
+export type StarterStyle = z.infer<typeof starterStyleSchema>;
+
+/** Answer of GET /api/onboarding/starter-kit/references?brandId= */
+export const starterReferencesSchema = z
+  .object({
+    brandId: z.string().uuid(),
+    /** The preview run these choices belong to; null when the brand has none. */
+    previewRunId: z.string().uuid().nullable(),
+    /** Names the business, preview and corrections shown. Send it back unchanged with the choice. */
+    revision: z.string().min(1).max(128),
+    references: z.array(starterReferenceSchema),
+    /** Sources that could not be read, which is not the same as having no photos. */
+    unavailable: z.array(z.enum(STARTER_REFERENCE_SOURCES)),
+    /** Directions that need no photo, each with the brand's own words it rests on. */
+    styles: z.array(
+      z.object({ style: starterStyleSchema, basis: z.string().max(200).nullable() }).strict(),
+    ),
+  })
+  .strict();
+export type StarterReferences = z.infer<typeof starterReferencesSchema>;
+
+/** The customer's decision about photos. Skipping is a decision too: no photo is added for them. */
+export const starterDirectionSchema = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('references'),
+      referenceIds: z
+        .array(starterReferenceIdSchema)
+        .min(1)
+        .max(STARTER_REFERENCE_LIMIT)
+        .refine((ids) => new Set(ids).size === ids.length, 'Choose each photo once.'),
+    })
+    .strict(),
+  z.object({ kind: z.literal('style'), style: starterStyleSchema }).strict(),
+  z.object({ kind: z.literal('skipped') }).strict(),
+]);
+export type StarterDirection = z.infer<typeof starterDirectionSchema>;
+
+/** The same decision, whatever order the photos were picked in. */
+export function isSameStarterDirection(a: StarterDirection, b: StarterDirection): boolean {
+  if (a.kind === 'references' && b.kind === 'references')
+    return [...a.referenceIds].sort().join() === [...b.referenceIds].sort().join();
+  if (a.kind === 'style' && b.kind === 'style') return a.style === b.style;
+  return a.kind === b.kind;
+}
+
+/** An image that was really sent to the image model for a post. */
+export const starterProvenanceSchema = z
+  .object({
+    source: z.enum([...STARTER_REFERENCE_SOURCES, 'logo', 'inspiration']),
+    /** The chosen photo; null for the logo and the inspiration. */
+    referenceId: starterReferenceIdSchema.nullable(),
+    assetId: z.string().uuid().nullable(),
+    sourceUrl: starterWebUrlSchema.nullable(),
+    title: z.string().max(200).nullable(),
+  })
+  .strict();
+export type StarterProvenance = z.infer<typeof starterProvenanceSchema>;
+
+/** Quoted material keeps its source. A new draft is explicitly labelled for review. */
+export const starterCaptionSchema = z
+  .object({
+    text: z.string().min(1).max(2200),
+    basis: z.enum(['customer', 'brand_guidance', 'ai_draft']),
+  })
+  .strict();
+export type StarterCaption = z.infer<typeof starterCaptionSchema>;
 
 export const starterProductCandidateSchema = z
   .object({
@@ -60,6 +159,9 @@ export const starterSlotSchema = z
       .object({ sha256: z.string(), score: z.number(), reason: z.string() })
       .nullable()
       .default(null),
+    // Left out, not null, on a run made without a direction: older clients refuse unknown keys.
+    caption: starterCaptionSchema.nullable().optional(),
+    provenance: z.array(starterProvenanceSchema).optional(),
   })
   .strict();
 export type StarterSlot = z.infer<typeof starterSlotSchema>;
@@ -76,6 +178,9 @@ export const starterSlotsSchema = z
   })
   .strict();
 
+/** Names one confirmation of a business: a new one is made each time the customer confirms another. */
+export const onboardingChoiceIdSchema = z.string().uuid();
+
 export const onboardingStarterRunSchema = z
   .object({
     id: z.string().uuid(),
@@ -84,6 +189,15 @@ export const onboardingStarterRunSchema = z
     slots: starterSlotsSchema,
     updatedAt: z.string(),
     fundedBy: z.literal('continuum'),
+    /** The decision the posts are made from. Left out on a run that was started without one. */
+    direction: starterDirectionSchema.optional(),
+    /**
+     * The business confirmation the posts were made for; it never changes once they are asked for.
+     * Left out when the run was started without one: such a run belongs to no known confirmation.
+     */
+    onboardingChoiceId: onboardingChoiceIdSchema.optional(),
+    /** The post the customer likes best. Left out until they pick one. */
+    favorite: starterCreativeSlotSchema.optional(),
   })
   .strict();
 export type OnboardingStarterRun = z.infer<typeof onboardingStarterRunSchema>;
@@ -93,8 +207,50 @@ export const startOnboardingStarterSchema = z
     brandId: z.string().uuid(),
     inspiration: onboardingInspirationSelectionSchema.nullable().optional(),
     prepareOnly: z.boolean().optional(),
+    /** Left out by callers that offer no photos: the server then picks references itself. */
+    direction: starterDirectionSchema.optional(),
+    /** The `revision` the choices were shown with. */
+    directionRevision: z.string().min(1).max(128).optional(),
+    /** The saved confirmation this start is for. Left out by callers from before it existed. */
+    onboardingChoiceId: onboardingChoiceIdSchema.optional(),
   })
+  .strict()
+  // A skip may come before the choices were ever read, so it is the one that needs no revision.
+  .refine(
+    ({ direction, directionRevision }) =>
+      direction ? direction.kind === 'skipped' || Boolean(directionRevision) : !directionRevision,
+    { message: 'A choice needs the revision it was made from.', path: ['directionRevision'] },
+  )
+  .refine(({ direction, prepareOnly }) => !(direction && prepareOnly), {
+    message: 'Preparing takes no direction.',
+    path: ['direction'],
+  })
+  // The confirmation is saved with the direction, so without one it would be silently lost.
+  .refine(({ direction, onboardingChoiceId }) => Boolean(direction) || !onboardingChoiceId, {
+    message: 'A business confirmation needs a direction.',
+    path: ['onboardingChoiceId'],
+  });
+/** PUT /api/onboarding/starter-kit/:brandId/favorite, answered with the run. Null clears it. */
+export const favoriteOnboardingStarterSchema = z
+  .object({ slot: starterCreativeSlotSchema.nullable() })
   .strict();
+/** Why Continuum did not fund a new set of previews. The route answers 409 with `{ error, code }`. */
+export const ONBOARDING_STARTER_REFUSALS = [
+  'mailbox_unproven',
+  'sponsorship_used',
+  'previews_already_requested',
+] as const;
+/** Why a choice was not accepted. Nothing was spent: read the references again and choose. */
+export const STARTER_DIRECTION_REFUSALS = [
+  'direction_stale',
+  'reference_unavailable',
+  'favorite_not_ready',
+] as const;
+export const onboardingStarterRefusalSchema = z.object({
+  error: z.string().min(1),
+  code: z.enum([...ONBOARDING_STARTER_REFUSALS, ...STARTER_DIRECTION_REFUSALS]),
+});
+export type OnboardingStarterRefusal = z.infer<typeof onboardingStarterRefusalSchema>;
 export const retryOnboardingStarterSchema = z
   .object({
     slots: z.array(starterSlotKeySchema).min(1).max(7),
@@ -114,14 +270,30 @@ export function emptyStarterSlots(): OnboardingStarterRun['slots'] {
   };
 }
 
+/** The failed previews a person can still retry. Elements are never made for a kit any more. */
+export function retryableStarterCreatives(run: Pick<OnboardingStarterRun, 'slots'>) {
+  return STARTER_CREATIVE_SLOTS.filter(
+    (key) =>
+      run.slots[key].status === 'failed' &&
+      // An approved image whose save failed resumes without another paid attempt.
+      (run.slots[key].quality !== null ||
+        (run.slots[key].attempts < STARTER_ATTEMPT_LIMIT &&
+          // An unacknowledged call may already have been billed.
+          !(
+            run.slots[key].errorCode === 'timeout' && run.slots[key].providerReservations.image > 0
+          ))),
+  );
+}
+
+/** Counts the three promised creatives. Element slots stay in `slots` for older runs only. */
 export function starterProgress(run: OnboardingStarterRun) {
-  const slots = Object.values(run.slots);
+  const slots = STARTER_CREATIVE_SLOTS.map((key) => run.slots[key]);
   const ready = slots.filter((slot) => slot.status === 'ready').length;
   const failed = slots.filter((slot) => slot.status === 'failed').length;
   return {
     ready,
     failed,
-    total: STARTER_SLOTS.length,
+    total: STARTER_CREATIVE_SLOTS.length,
     active: run.status === 'queued' || run.status === 'running',
   };
 }

@@ -3,7 +3,11 @@ import type {
   BrandStrategy,
   FacebookPageProfile,
   InstagramProfile,
+  OnboardingEvidence,
   OnboardingIntake,
+  OnboardingPreviewCheckpoint,
+  OnboardingPreviewStopReason,
+  OnboardingSourceStatus,
 } from '@continuum/contracts';
 import {
   type AgentBrandProfile,
@@ -24,6 +28,12 @@ import {
   type UnderstandingBrief,
   type WebsiteSummary,
 } from '@/lib/onboarding/agentClient';
+import {
+  isRecoverablePreviewError,
+  PreviewRateLimitedError,
+  PreviewSequenceGapError,
+  PreviewStoppedError,
+} from '@/lib/onboarding/previewErrors';
 import type { ScrapeResult } from '@/lib/onboarding/scrape';
 
 async function trackPreviewRecovery(runId: string, status: string): Promise<void> {
@@ -73,6 +83,14 @@ export type AgentPreviewAuditStatus = Partial<Record<AuditKey, AuditAvailability
 
 export type AgentPreviewBuckets = {
   runId: string | null;
+  /** The sources this run reads, each with how far reading it got. */
+  sources: OnboardingSourceStatus[];
+  /** What is known so far, long before the report. A whole snapshot, never merged. */
+  evidence: OnboardingEvidence | null;
+  /** Documents the run could not read. */
+  skippedDocumentIds: string[];
+  /** Set when the run was cancelled or replaced: it will not produce a report. */
+  stopReason: OnboardingPreviewStopReason | null;
   brandProfile: AgentBrandProfile | null;
   voice: BrandVoice | null;
   audience: TargetAudience | null;
@@ -101,6 +119,10 @@ function makeIdleSectionStatus(): Record<PreviewSection, SectionStatus> {
 export function emptyBuckets(): AgentPreviewBuckets {
   return {
     runId: null,
+    sources: [],
+    evidence: null,
+    skippedDocumentIds: [],
+    stopReason: null,
     brandProfile: null,
     voice: null,
     audience: null,
@@ -133,10 +155,23 @@ export type AgentPreviewInput = {
   inputKey?: string;
   voiceTags: string[];
   scrape?: ScrapeResult | null;
+  /** The run reads the intake's links itself, so no scrape has to finish first. */
+  readSources?: boolean;
   resumeRunId?: string | null;
-  resumeLastEventId?: number;
+  /** Continue `resumeRunId` from what this client already holds. Without it, replay it all. */
+  resumeFrom?: Pick<AgentPreviewCheckpoint, 'lastSeq' | 'buckets'>;
   onRunId?: (runId: string | null) => void;
+  /** Called when something worth keeping has been handled, with the event to resume after. */
+  onCheckpoint?: (checkpoint: AgentPreviewCheckpoint) => void;
   onUpdate: (next: AgentPreviewBuckets) => void;
+};
+
+/** Results and the last event they include. They only make sense together. */
+export type AgentPreviewCheckpoint = {
+  runId: string;
+  inputKey?: string;
+  lastSeq: number;
+  buckets: AgentPreviewBuckets;
 };
 
 export type AgentPreviewOutcome = {
@@ -145,13 +180,43 @@ export type AgentPreviewOutcome = {
   buckets: AgentPreviewBuckets;
 };
 
-function flipRunningToError(buckets: AgentPreviewBuckets): void {
+function settleRunning(buckets: AgentPreviewBuckets, settled: SectionStatus): void {
+  const next = { ...buckets.sectionStatus };
   for (const section of previewSectionSchema.options) {
-    if (buckets.sectionStatus[section] === 'running') {
-      buckets.sectionStatus[section] = 'error';
-    }
+    if (next[section] === 'running') next[section] = settled;
   }
+  buckets.sectionStatus = next;
 }
+
+function flipRunningToError(buckets: AgentPreviewBuckets): void {
+  settleRunning(buckets, 'error');
+}
+
+function adoptEvidence(buckets: AgentPreviewBuckets, evidence: OnboardingEvidence): void {
+  if (buckets.evidence && evidence.revision <= buckets.evidence.revision) return;
+  buckets.evidence = evidence;
+}
+
+function upsertSource(
+  sources: OnboardingSourceStatus[],
+  source: OnboardingSourceStatus,
+): OnboardingSourceStatus[] {
+  return sources.some((known) => known.id === source.id)
+    ? sources.map((known) => (known.id === source.id ? source : known))
+    : [...sources, source];
+}
+
+const SECTION_BUCKET = {
+  brand_profile: 'brandProfile',
+  voice: 'voice',
+  audience: 'audience',
+  website: 'website',
+  business: 'business',
+  strategy: 'strategy',
+  guidelines: 'guidelines',
+  readiness: 'readiness',
+  first_impression: 'firstImpression',
+} as const satisfies Record<PreviewSection, keyof AgentPreviewBuckets>;
 
 function applyEnrichProseSection(
   buckets: AgentPreviewBuckets,
@@ -260,6 +325,17 @@ export function makeEventHandler(buckets: AgentPreviewBuckets, dispatch: () => v
     switch (event.type) {
       case 'run':
         buckets.runId = event.runId;
+        if (event.skippedDocumentIds) buckets.skippedDocumentIds = event.skippedDocumentIds;
+        break;
+      case 'source':
+        buckets.sources = upsertSource(buckets.sources, event.source);
+        break;
+      case 'evidence':
+        adoptEvidence(buckets, event.evidence);
+        break;
+      case 'stopped':
+        buckets.stopReason = event.reason;
+        settleRunning(buckets, 'idle');
         break;
       case 'brand_profile':
         buckets.brandProfile = event.payload;
@@ -289,7 +365,7 @@ export function makeEventHandler(buckets: AgentPreviewBuckets, dispatch: () => v
         buckets.firstImpression = event.payload;
         break;
       case 'status':
-        buckets.sectionStatus[event.section] = event.status;
+        buckets.sectionStatus = { ...buckets.sectionStatus, [event.section]: event.status };
         break;
       case 'spark':
         buckets.latestSpark = { section: event.section, label: event.label };
@@ -333,55 +409,133 @@ function seedBucketsFromResult(
   dispatch: () => void,
 ): void {
   mergeCompleteResult(buckets, result);
+  const next = { ...buckets.sectionStatus };
   for (const section of previewSectionSchema.options) {
-    if (buckets.sectionStatus[section] === 'idle' || buckets.sectionStatus[section] === 'running') {
-      buckets.sectionStatus[section] = 'done';
-    }
+    if (next[section] !== 'idle' && next[section] !== 'running') continue;
+    // A section the finished run has nothing for did not succeed, whatever the run's status.
+    if (buckets[SECTION_BUCKET[section]] !== null) next[section] = 'done';
+    else next[section] = next[section] === 'running' ? 'error' : 'skipped';
   }
+  buckets.sectionStatus = next;
   dispatch();
 }
 
+/** Reconnects in a row that brought no new event before the run is given up on. */
 const MAX_RECONNECT_ATTEMPTS = 10;
-const RECONNECT_DELAY_MS = 1_000;
+const RECONNECT_BASE_DELAY_MS = 1_000;
+const RECONNECT_MAX_DELAY_MS = 10_000;
 
+export function reconnectDelayMs(attempt: number, error?: unknown): number {
+  if (error instanceof PreviewRateLimitedError) return error.retryAfterSeconds * 1_000;
+  return Math.min(RECONNECT_BASE_DELAY_MS * 2 ** (attempt - 1), RECONNECT_MAX_DELAY_MS);
+}
+
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal.addEventListener('abort', done, { once: true });
+  });
+}
+
+/** Events that leave something worth resuming from, unlike a progress label or a delta. */
+const MILESTONE_EVENTS: ReadonlySet<OnboardingPreviewEvent['type']> = new Set([
+  'source',
+  'evidence',
+  'brand_profile',
+  'voice',
+  'audience',
+  'business',
+  'website',
+  'strategy',
+  'guidelines',
+  'readiness',
+  'first_impression',
+  'enrich',
+  'complete',
+] as const);
+
+/**
+ * Follows one preview run to its end. The run lives on the Backend: a dropped connection, a
+ * lost event or a restart is picked up again from the last event handled here, and aborting
+ * `signal` stops listening at once (use cancelOnboardingPreview to stop the run itself).
+ */
 export async function runAgentPreview(
   input: AgentPreviewInput,
   signal: AbortSignal,
 ): Promise<AgentPreviewOutcome> {
-  const buckets = emptyBuckets();
-  const dispatch = () => input.onUpdate({ ...buckets });
+  const buckets = input.resumeFrom ? { ...input.resumeFrom.buckets } : emptyBuckets();
+  const dispatch = () => {
+    if (!signal.aborted) input.onUpdate({ ...buckets });
+  };
   const reducer = makeEventHandler(buckets, dispatch);
 
-  let lastEventAt = Date.now();
-  let lastSeq = input.resumeLastEventId ?? 0;
-  let sawTerminal = false;
-  const handleEvent = (event: OnboardingPreviewEvent) => {
-    // A ping proves the connection is open, not that the run is alive: the Backend keeps
-    // pinging a run whose worker died. Only real events hold off the status check.
-    if (event.type !== 'ping') lastEventAt = Date.now();
-    if (event.type === 'complete' || event.type === 'error') sawTerminal = true;
-    reducer(event);
-  };
-  const onSequence = (n: number) => {
-    if (n > lastSeq) lastSeq = n;
-  };
-
   let runId: string | null = input.resumeRunId ?? null;
+  let lastEventAt = Date.now();
+  let lastSeq = input.resumeFrom?.lastSeq ?? 0;
+  // Source states up to here came from the stored checkpoint; replaying the events behind
+  // them would show finished sources as being read again.
+  let sourcesKnownThrough = 0;
+  let sawTerminal = false;
+  let milestonePending = false;
+  let attempt = 0;
+  // A gap the stream still has after one re-read is real: the missing event was never stored.
+  let gapAcceptedAfter: number | null = null;
   let watchdogResolved = false;
   let needsReconnect = false;
   let activeController = new AbortController();
   let watchdogTimer: ReturnType<typeof setInterval> | null = null;
 
+  const handleEvent = (event: OnboardingPreviewEvent) => {
+    if (signal.aborted) return;
+    // A ping proves the connection is open, not that the run is alive: the Backend keeps
+    // pinging a run whose worker died. Only real events hold off the status check.
+    if (event.type !== 'ping') lastEventAt = Date.now();
+    if (event.type === 'complete' || event.type === 'error' || event.type === 'stopped')
+      sawTerminal = true;
+    if (event.type === 'source' && (event.seq ?? Infinity) <= sourcesKnownThrough) return;
+    if (MILESTONE_EVENTS.has(event.type)) milestonePending = true;
+    reducer(event);
+  };
+  const onSequence = (n: number) => {
+    if (signal.aborted || n <= lastSeq) return;
+    lastSeq = n;
+    attempt = 0;
+    if (!milestonePending || !runId) return;
+    milestonePending = false;
+    input.onCheckpoint?.({ runId, inputKey: input.inputKey, lastSeq, buckets: { ...buckets } });
+  };
+
   const onCallerAbort = () => activeController.abort();
   if (signal.aborted) activeController.abort();
   else signal.addEventListener('abort', onCallerAbort, { once: true });
 
+  const seedFromCheckpoint = (checkpoint: OnboardingPreviewCheckpoint | null | undefined) => {
+    if (!checkpoint || checkpoint.last_seq < lastSeq) return;
+    if (checkpoint.sources.length > 0) {
+      buckets.sources = checkpoint.sources;
+      sourcesKnownThrough = checkpoint.last_seq;
+    }
+    if (checkpoint.evidence) adoptEvidence(buckets, checkpoint.evidence);
+    dispatch();
+  };
+
   // Asks the Backend where the run stands. A finished run seeds the cards from its
   // snapshot and settles; a running run that is ahead of us asks for a reconnect.
-  const syncWithStatus = async (): Promise<'settled' | 'running' | null> => {
-    if (!runId) return null;
-    const snap = await fetchPreviewStatus(runId).catch(() => null);
-    if (!snap) return null;
+  const syncWithStatus = async (): Promise<'settled' | 'running' | 'gone' | 'unknown'> => {
+    if (!runId) return 'gone';
+    let snap: Awaited<ReturnType<typeof fetchPreviewStatus>>;
+    try {
+      snap = await fetchPreviewStatus(runId);
+    } catch (error) {
+      return isRecoverablePreviewError(error) ? 'unknown' : 'gone';
+    }
+    if (!snap) return 'gone';
     if (snap.status === 'running') {
       if (snap.lastSeq != null && snap.lastSeq > lastSeq) {
         void trackPreviewReconnect(runId, snap.lastSeq, lastSeq);
@@ -390,10 +544,13 @@ export async function runAgentPreview(
       return 'running';
     }
     void trackPreviewRecovery(runId, snap.status);
+    seedFromCheckpoint(snap.checkpoint);
     if (snap.result) {
       seedBucketsFromResult(buckets, snap.result, dispatch);
     }
-    if (snap.error) {
+    if (snap.checkpoint?.stop_reason) {
+      reducer({ type: 'stopped', reason: snap.checkpoint.stop_reason });
+    } else if (snap.error) {
       reducer({ type: 'error', message: snap.error.message });
     } else if (snap.status === 'failed') {
       reducer({ type: 'error', message: 'Preview run failed.' });
@@ -421,24 +578,29 @@ export async function runAgentPreview(
     if (runId) {
       input.onRunId?.(runId);
       handleEvent({ type: 'run', runId, reused: true });
+      // What the run already knows shows at once; the replayed events then fill in the rest.
+      const stored = await fetchPreviewStatus(runId).catch(() => null);
+      seedFromCheckpoint(stored?.checkpoint);
     }
     startWatchdog();
 
-    let attempt = 0;
     while (true) {
       if (signal.aborted) throw new Error('Preview aborted');
       needsReconnect = false;
       if (activeController.signal.aborted && !watchdogResolved) {
         activeController = new AbortController();
-        if (signal.aborted) activeController.abort();
       }
 
       try {
+        const stream = {
+          onEvent: handleEvent,
+          onSequence,
+          signal: activeController.signal,
+          detectGaps: { acceptedAfter: gapAcceptedAfter },
+        };
         if (runId) {
           await resumeOnboardingPreview(runId, {
-            onEvent: handleEvent,
-            onSequence,
-            signal: activeController.signal,
+            ...stream,
             lastEventId: lastSeq > 0 ? lastSeq : undefined,
           });
         } else {
@@ -465,35 +627,46 @@ export async function runAgentPreview(
               instagram_profile: input.instagramProfile,
               facebook_profile: input.facebookProfile,
               document_ids: input.documentIds,
+              ...(input.readSources ? { read_sources: true } : {}),
             },
-            signal: activeController.signal,
-            onEvent: handleEvent,
-            onSequence,
+            ...stream,
             onRunId: (next) => {
               runId = next;
-              input.onRunId?.(next);
+              if (!signal.aborted) input.onRunId?.(next);
             },
           });
           if (!runId && result.runId) runId = result.runId;
         }
-        // The stream ended. Without a `complete` or `error` the connection dropped (a proxy
-        // timeout, a Backend deploy) while the run may go on: ask where it stands, and pick
-        // it up from the last event if it is still running.
-        if (!sawTerminal && !watchdogResolved && attempt < MAX_RECONNECT_ATTEMPTS) {
-          if ((await syncWithStatus()) === 'running') {
-            attempt += 1;
-            await new Promise((resolve) => setTimeout(resolve, RECONNECT_DELAY_MS));
-            continue;
-          }
+        // The stream ended. Without a last event the connection dropped (a proxy timeout, a
+        // Backend deploy) while the run may go on: ask where it stands, and pick it up from
+        // the last event if it is still running.
+        if (sawTerminal || watchdogResolved) break;
+        const standing = await syncWithStatus();
+        if (standing === 'settled' || standing === 'gone') break;
+        if (attempt >= MAX_RECONNECT_ATTEMPTS) {
+          throw new Error('The connection to this analysis was lost. Reload to pick it up again.');
         }
-        break;
+        attempt += 1;
+        await pause(reconnectDelayMs(attempt), signal);
       } catch (error) {
         if (watchdogResolved) break;
-        if (needsReconnect && runId && attempt < MAX_RECONNECT_ATTEMPTS) {
+        if (signal.aborted || !runId || attempt >= MAX_RECONNECT_ATTEMPTS) throw error;
+        if (error instanceof PreviewSequenceGapError) {
+          gapAcceptedAfter = error.lastSequence;
           attempt += 1;
           continue;
         }
-        throw error;
+        if (needsReconnect) {
+          attempt += 1;
+          continue;
+        }
+        if (!isRecoverablePreviewError(error)) throw error;
+        // The report is already here, so losing the connection behind it is not a failure.
+        const standing = await syncWithStatus();
+        if (standing === 'settled' || (sawTerminal && standing !== 'running')) break;
+        if (standing === 'gone') throw error;
+        attempt += 1;
+        await pause(reconnectDelayMs(attempt, error), signal);
       }
     }
 
@@ -504,6 +677,7 @@ export async function runAgentPreview(
       dispatch();
     }
 
+    if (buckets.stopReason) throw new PreviewStoppedError(buckets.stopReason);
     if (!hasAnyBucket(buckets)) {
       throw new Error('Brand analysis returned no data. Please retry.');
     }
@@ -526,6 +700,14 @@ export async function runAgentPreview(
   }
 }
 
+/** The job holds the live buckets while it runs, and the outcome that wraps them once done. */
+export function bucketsOf(data: unknown): AgentPreviewBuckets | null {
+  if (!data || typeof data !== 'object') return null;
+  return 'buckets' in data
+    ? (data as { buckets: AgentPreviewBuckets }).buckets
+    : (data as AgentPreviewBuckets);
+}
+
 function hasAnyBucket(b: AgentPreviewBuckets): boolean {
   return Boolean(
     b.voice ||
@@ -534,7 +716,8 @@ function hasAnyBucket(b: AgentPreviewBuckets): boolean {
       b.website ||
       b.readiness ||
       b.brandProfile ||
-      b.firstImpression,
+      b.firstImpression ||
+      b.evidence?.usable,
   );
 }
 

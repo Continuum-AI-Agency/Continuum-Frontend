@@ -21,8 +21,17 @@ import {
   businessSummarySchema,
   type FirstImpression,
   firstImpressionSchema,
+  type OnboardingEvidence,
+  type OnboardingPreviewCancelResponse,
   type OnboardingPreviewEvidence,
+  type OnboardingPreviewStopReason,
+  type OnboardingSourceStatus,
+  onboardingEvidenceEventSchema,
+  onboardingPreviewCancelResponseSchema,
+  onboardingPreviewCheckpointSchema,
   onboardingReportStructuredSchema,
+  onboardingSourceEventSchema,
+  onboardingStoppedEventSchema,
   type ReadinessAnalysis,
   type ReadinessDimensionKey as ReadinessDimension,
   type ReadinessFinding,
@@ -37,6 +46,11 @@ import {
 import { z } from 'zod';
 import { getApiBaseUrl } from '@/lib/api/config';
 import { getBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
+import {
+  PreviewRateLimitedError,
+  PreviewRequestError,
+  PreviewSequenceGapError,
+} from '@/lib/onboarding/previewErrors';
 import type { ScrapeResult } from '@/lib/onboarding/scrape';
 
 export type {
@@ -158,7 +172,10 @@ export const agentRunContextSchema = z.object({
   integration_account_ids: z.array(z.string().uuid()).default([]),
   // A Settings re-analysis replacing the user's Brand DNA edit, named by its SHA-256; the
   // Backend applies it only once the new analysis is stored, and only to that edit.
-  discard_brand_md_edit: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  discard_brand_md_edit: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
 });
 
 export type AgentRunContext = z.infer<typeof agentRunContextSchema>;
@@ -340,7 +357,17 @@ export type SectionStatusValue = 'running' | 'done' | 'skipped' | 'error';
 export type CompleteStatusValue = 'ok' | 'partial' | 'error';
 
 export type OnboardingPreviewEvent =
-  | { type: 'run'; runId: string; reused: boolean; seq?: number }
+  | {
+      type: 'run';
+      runId: string;
+      reused: boolean;
+      /** Documents the run could not read. */
+      skippedDocumentIds?: string[];
+      seq?: number;
+    }
+  | { type: 'source'; source: OnboardingSourceStatus; seq?: number }
+  | { type: 'evidence'; evidence: OnboardingEvidence; seq?: number }
+  | { type: 'stopped'; reason: OnboardingPreviewStopReason }
   | {
       type: 'status';
       section: PreviewSection;
@@ -402,7 +429,7 @@ async function assertOk(response: Response): Promise<void> {
   const base =
     detail && detail.trim().length > 0 ? detail : `${response.status} ${response.statusText}`;
   const message = issues ? `${base} (${issues})` : base;
-  throw new Error(message);
+  throw new PreviewRequestError(message, response.status);
 }
 
 export async function checkOnboardingAgentHealth(options?: {
@@ -427,14 +454,11 @@ export async function checkOnboardingAgentHealth(options?: {
 
 export const PREVIEW_PROMPT_VERSION = 1;
 
-export class PreviewRateLimitedError extends Error {
-  retryAfterSeconds: number;
-  constructor(retryAfterSeconds: number) {
-    super(`Preview rate limited; retry after ${retryAfterSeconds}s`);
-    this.name = 'PreviewRateLimitedError';
-    this.retryAfterSeconds = retryAfterSeconds;
-  }
-}
+export { PreviewRateLimitedError };
+
+// Absent on a Backend from before checkpoints; a malformed one is treated the same way,
+// because the numbered events replay everything it holds.
+const checkpointFieldSchema = onboardingPreviewCheckpointSchema.nullable().optional().catch(null);
 
 const previewRunStatusSchema = z.enum(['running', 'completed', 'partial', 'failed']);
 export type PreviewRunStatus = z.infer<typeof previewRunStatusSchema>;
@@ -448,6 +472,7 @@ export const previewLatestSchema = z
     started_at: z.string(),
     completed_at: z.union([z.string(), z.null()]).optional(),
     input_hash: z.string(),
+    checkpoint: checkpointFieldSchema,
   })
   .passthrough();
 export type PreviewLatest = z.infer<typeof previewLatestSchema>;
@@ -462,6 +487,7 @@ export const previewSnapshotSchema = z
     completed_at: z.union([z.string(), z.null()]).optional(),
     result: previewWorkflowResultSchema.nullable().optional(),
     error: z.object({ message: z.string() }).passthrough().nullable().optional(),
+    checkpoint: checkpointFieldSchema,
   })
   .passthrough();
 export type PreviewSnapshot = z.infer<typeof previewSnapshotSchema>;
@@ -476,9 +502,13 @@ export const previewStatusSnapshotSchema = z
     result: previewWorkflowResultSchema.nullable().optional(),
     error: z.object({ message: z.string() }).passthrough().nullable().optional(),
     commitError: z.string().nullable().optional(),
+    checkpoint: checkpointFieldSchema,
   })
   .passthrough();
 export type PreviewStatusSnapshot = z.infer<typeof previewStatusSnapshotSchema>;
+
+/** `acceptedAfter` names the one gap already known to be real, so it is read past. */
+export type GapDetection = { acceptedAfter: number | null };
 
 type PreviewOptions = {
   payload: AgentRequestPayload;
@@ -486,6 +516,8 @@ type PreviewOptions = {
   onEvent?: (event: OnboardingPreviewEvent) => void;
   onRunId?: (runId: string | null) => void;
   onSequence?: (sequence: number) => void;
+  /** Set to throw PreviewSequenceGapError on a jump in event numbers instead of reading on. */
+  detectGaps?: GapDetection;
 };
 
 export type RunOnboardingPreviewResult = {
@@ -500,51 +532,6 @@ type ConsumerResult = {
   structured?: OnboardingReportStructured;
   complete?: OnboardingPreviewWorkflowResult;
 };
-
-async function readRunHandshake(
-  body: ReadableStream<Uint8Array>,
-): Promise<{ runId: string | null; reused: boolean; stream: ReadableStream<Uint8Array> }> {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const match = buffer.match(/event:\s*run\r?\ndata:\s*(\{[^\n]+\})\r?\n/);
-    if (match) {
-      let runId: string | null = null;
-      let reused = false;
-      try {
-        const parsed = JSON.parse(match[1]) as { run_id?: string; reused?: boolean };
-        runId = parsed.run_id ?? null;
-        reused = Boolean(parsed.reused);
-      } catch {
-        // malformed handshake — proceed without runId
-      }
-      const remainder = buffer.slice((match.index ?? 0) + match[0].length);
-      const remainderBytes = new TextEncoder().encode(remainder);
-      const stream = new ReadableStream<Uint8Array>({
-        start(controller) {
-          if (remainderBytes.length > 0) controller.enqueue(remainderBytes);
-        },
-        pull(controller) {
-          return reader.read().then(({ value: chunk, done: d }) => {
-            if (d) controller.close();
-            else controller.enqueue(chunk);
-          });
-        },
-        cancel() {
-          reader.cancel();
-        },
-      });
-      return { runId, reused, stream };
-    }
-  }
-
-  return { runId: null, reused: false, stream: new ReadableStream({ start: (c) => c.close() }) };
-}
 
 export async function runOnboardingPreview(
   options: PreviewOptions,
@@ -563,6 +550,7 @@ export async function runOnboardingPreview(
       instagram_profile: options.payload.instagram_profile,
       facebook_profile: options.payload.facebook_profile,
       document_ids: options.payload.document_ids,
+      read_sources: options.payload.read_sources,
       richMode: true,
     }),
     cache: 'no-store',
@@ -579,14 +567,18 @@ export async function runOnboardingPreview(
     throw new Error('Preview stream was not available.');
   }
 
-  const { runId, reused, stream } = await readRunHandshake(response.body);
-  options.onRunId?.(runId);
-  if (runId) options.onEvent?.({ type: 'run', runId, reused });
-
-  const result = await consumePreviewStream(stream, {
+  let runId: string | null = null;
+  const result = await consumePreviewStream(response.body, {
     onEvent: options.onEvent,
     onSequence: options.onSequence,
+    detectGaps: options.detectGaps,
+    onHandshake: (handshake) => {
+      runId = handshake.runId;
+      options.onRunId?.(runId);
+      options.onEvent?.({ type: 'run', ...handshake });
+    },
   });
+  if (!runId) options.onRunId?.(null);
   return { runId, ...result };
 }
 
@@ -597,6 +589,7 @@ export async function resumeOnboardingPreview(
     onSequence?: (sequence: number) => void;
     signal?: AbortSignal;
     lastEventId?: number;
+    detectGaps?: GapDetection;
     rich?: boolean;
   } = {},
 ): Promise<ConsumerResult> {
@@ -609,14 +602,37 @@ export async function resumeOnboardingPreview(
     buildUrl(`/onboarding/brand-profiles/preview/${encodeURIComponent(runId)}/events`),
     { method: 'GET', headers, cache: 'no-store', signal: options.signal },
   );
-  if (response.status === 404) throw new Error(`Preview run ${runId} not found`);
+  if (response.status === 404) throw new PreviewRequestError(`Preview run ${runId} not found`, 404);
   if (response.status === 429) {
     const retryAfter = Number(response.headers.get('Retry-After') ?? '10');
     throw new PreviewRateLimitedError(Number.isFinite(retryAfter) ? retryAfter : 10);
   }
   await assertOk(response);
   if (!response.body) throw new Error('Preview resume stream was not available.');
-  return await consumePreviewStream(response.body, options);
+  return await consumePreviewStream(response.body, {
+    onEvent: options.onEvent,
+    onSequence: options.onSequence,
+    detectGaps: options.detectGaps,
+    afterSequence: options.lastEventId,
+  });
+}
+
+/** Stops a run the customer no longer wants. The Backend answers for runs that already ended. */
+export async function cancelOnboardingPreview(
+  runId: string,
+  options?: { signal?: AbortSignal },
+): Promise<OnboardingPreviewCancelResponse> {
+  const response = await fetch(
+    buildUrl(`/onboarding/brand-profiles/preview/${encodeURIComponent(runId)}/cancel`),
+    {
+      method: 'POST',
+      headers: await withOnboardingAuthorization(),
+      cache: 'no-store',
+      signal: options?.signal,
+    },
+  );
+  await assertOk(response);
+  return onboardingPreviewCancelResponseSchema.parse(await response.json());
 }
 
 export async function fetchPreviewLatest(
@@ -764,11 +780,30 @@ export function parseSectionPayload<S extends z.ZodType>(
     : { ok: false, error: first.error };
 }
 
+const previewHandshakeSchema = z
+  .object({
+    run_id: z.string().min(1),
+    reused: z.boolean().optional().default(false),
+    skipped_document_ids: z.array(z.string()).optional(),
+  })
+  .transform((frame) => ({
+    runId: frame.run_id,
+    reused: frame.reused,
+    ...(frame.skipped_document_ids?.length
+      ? { skippedDocumentIds: frame.skipped_document_ids }
+      : {}),
+  }));
+type PreviewHandshake = z.infer<typeof previewHandshakeSchema>;
+
 async function consumePreviewStream(
   body: ReadableStream<Uint8Array>,
   options: {
     onEvent?: (event: OnboardingPreviewEvent) => void;
     onSequence?: (sequence: number) => void;
+    onHandshake?: (handshake: PreviewHandshake) => void;
+    /** The last event already handled; anything up to it is a repeat. */
+    afterSequence?: number;
+    detectGaps?: GapDetection;
   },
 ): Promise<ConsumerResult> {
   const reader = body.getReader();
@@ -777,7 +812,7 @@ async function consumePreviewStream(
   let latestProfile: AgentBrandProfile | undefined;
   let latestStructured: OnboardingReportStructured | undefined;
   let finalResult: OnboardingPreviewWorkflowResult | undefined;
-  let highWater = 0;
+  let highWater = options.afterSequence ?? 0;
 
   const dispatch = (event: OnboardingPreviewEvent) => {
     options.onEvent?.(event);
@@ -926,6 +961,21 @@ async function consumePreviewStream(
           }
           return;
         }
+        case 'source': {
+          const parsed = onboardingSourceEventSchema.parse(parsedPayload);
+          dispatch({ type: 'source', source: parsed.source, seq: parsed.seq });
+          return;
+        }
+        case 'evidence': {
+          const parsed = onboardingEvidenceEventSchema.parse(parsedPayload);
+          dispatch({ type: 'evidence', evidence: parsed.evidence, seq: parsed.seq });
+          return;
+        }
+        case 'stopped': {
+          const parsed = onboardingStoppedEventSchema.parse(parsedPayload);
+          dispatch({ type: 'stopped', reason: parsed.reason });
+          return;
+        }
         case 'spark': {
           try {
             const parsed = previewSparkEventSchema.parse(parsedPayload);
@@ -1058,6 +1108,11 @@ async function consumePreviewStream(
     }
 
     switch (eventName) {
+      case 'run': {
+        const handshake = previewHandshakeSchema.safeParse(parsedPayload);
+        if (handshake.success) options.onHandshake?.(handshake.data);
+        break;
+      }
       case 'voice':
         handleDataEvent({ kind: 'data', section: 'voice', data: parsedPayload } as z.infer<
           typeof previewDataEventSchema
@@ -1144,10 +1199,9 @@ async function consumePreviewStream(
       if (done) break;
       if (!value) continue;
       buffer += decoder.decode(value, { stream: true });
-      let separatorIndex: number;
-      while ((separatorIndex = buffer.indexOf('\n\n')) !== -1) {
-        const rawEvent = buffer.slice(0, separatorIndex);
-        buffer = buffer.slice(separatorIndex + 2);
+      const frames = buffer.split(/\r?\n\r?\n/);
+      buffer = frames.pop() ?? '';
+      for (const rawEvent of frames) {
         if (!rawEvent.trim()) {
           continue;
         }
@@ -1171,14 +1225,24 @@ async function consumePreviewStream(
           if (sequence <= highWater) {
             continue;
           }
+          const jumped = sequence > highWater + 1;
+          if (options.detectGaps && jumped && options.detectGaps.acceptedAfter !== highWater) {
+            throw new PreviewSequenceGapError(highWater, sequence);
+          }
           highWater = sequence;
-          options.onSequence?.(sequence);
         }
-        if (dataLines.length === 0) {
-          continue;
+        if (dataLines.length > 0) {
+          try {
+            handleParsedPayload(dataLines.join('\n'), eventName);
+          } catch (error) {
+            // One frame this build cannot read is skipped. Failing the stream over it would
+            // only fetch the same frame again.
+            if (!(error instanceof z.ZodError)) throw error;
+            console.warn('[agentClient] Malformed SSE event ignored', { eventName, sequence });
+          }
         }
-        const payload = dataLines.join('\n');
-        handleParsedPayload(payload, eventName);
+        // Counted once handled, so a resume never starts after an event nobody saw.
+        if (sequence !== null) options.onSequence?.(sequence);
       }
     }
   } finally {

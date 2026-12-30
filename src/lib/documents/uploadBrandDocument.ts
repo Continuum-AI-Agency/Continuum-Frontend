@@ -18,11 +18,15 @@ import {
   type DocumentRetention,
 } from '@continuum/contracts';
 import { requireBrowserAccessToken } from '@/lib/auth/getBrowserAccessToken';
+import {
+  type ResumableUploadProgress,
+  resumableStorageUpload,
+  TUS_CHUNK_SIZE_BYTES,
+} from '@/lib/library/resumableStorageUpload';
 import type { OnboardingDocument, OnboardingState } from '@/lib/onboarding/state';
 import { createBrandId } from '@/lib/onboarding/state';
 import { sanitizeStorageFileName } from '@/lib/storage/sanitize';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
-import { resumableStorageUpload, TUS_CHUNK_SIZE_BYTES } from '@/lib/library/resumableStorageUpload';
 import {
   DOCUMENT_TOO_LARGE_ERROR,
   isAcceptedDocumentMime,
@@ -53,6 +57,11 @@ export type UploadBrandDocumentParams = {
    * Supply the document's current version so the new object lands on a fresh path.
    */
   replace?: { documentId: string; currentVersion: number };
+  /** Progress counts bytes acknowledged by storage. */
+  onProgress?: (progress: ResumableUploadProgress) => void;
+  /** Once finalization begins, the metadata write must be allowed to settle. */
+  onFinalizing?: () => void;
+  signal?: AbortSignal;
 };
 
 export type UploadBrandDocumentResult = {
@@ -89,6 +98,9 @@ export async function uploadBrandDocument({
   scopeKey,
   syncOnboardingState = false,
   replace,
+  onProgress,
+  onFinalizing,
+  signal,
 }: UploadBrandDocumentParams): Promise<UploadBrandDocumentResult> {
   if (file.size > MAX_DOCUMENT_BYTES) {
     throw new Error(DOCUMENT_TOO_LARGE_ERROR);
@@ -105,14 +117,26 @@ export async function uploadBrandDocument({
   const sanitizedFileName = sanitizeStorageFileName(file.name);
   const storagePath = buildStoragePath(brandId, documentId, version, sanitizedFileName);
 
+  signal?.throwIfAborted();
   const accessToken = await requireBrowserAccessToken();
-  if (file.size > TUS_CHUNK_SIZE_BYTES) {
+  signal?.throwIfAborted();
+  const resumable = file.size > TUS_CHUNK_SIZE_BYTES || (!!onProgress && file.size > 0);
+  if (resumable) {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     if (!supabaseUrl) throw new Error('Document upload is unavailable');
-    await resumableStorageUpload({ file, bucket: BRAND_DOCS_BUCKET, objectPath: storagePath,
-      accessToken, supabaseUrl,
-      anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY });
+    await resumableStorageUpload({
+      file,
+      bucket: BRAND_DOCS_BUCKET,
+      objectPath: storagePath,
+      accessToken,
+      supabaseUrl,
+      anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      signal,
+      onProgress,
+    });
   } else {
+    // The standard SDK upload cannot be aborted safely.
+    onFinalizing?.();
     const { error: uploadError } = await supabase.storage
       .from(BRAND_DOCS_BUCKET)
       .upload(storagePath, file, { contentType: file.type || undefined, upsert: false });
@@ -120,6 +144,8 @@ export async function uploadBrandDocument({
   }
 
   try {
+    signal?.throwIfAborted();
+    if (resumable) onFinalizing?.();
     const response = await fetch('/api/brand-documents', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

@@ -16,14 +16,22 @@ import {
   type OnboardingInspirationSelection,
   type OnboardingStarterRun,
   onboardingStarterRunSchema,
-  STARTER_ATTEMPT_LIMIT,
-  STARTER_SLOTS,
+  retryableStarterCreatives,
+  STARTER_CREATIVE_SLOTS,
   type StarterSlotKey,
   starterProgress,
 } from '@continuum/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { http } from '@/lib/api/http';
+import {
+  isOutdatedChoice,
+  type StarterDecision,
+  starterReferencesQueryKey,
+} from '@/lib/onboarding/starterDirection';
+
+/** One of the three posts of a kit. */
+export type StarterCreativeSlot = (typeof STARTER_CREATIVE_SLOTS)[number];
 
 export const starterKitQueryKey = (brandId: string | null) =>
   ['onboarding-starter-kit', brandId] as const;
@@ -42,15 +50,13 @@ export function starterStateLine(
   t?: ReturnType<typeof useTranslations<'common'>>,
   locale: UiLocale = 'en',
 ) {
-  if (run.status === 'prepared')
-    return t
-      ? t('m_330b432cf3')
-      : 'Your Elements are prepared · Ready to create your first creatives';
+  if (run.status === 'prepared') return t ? t('m_330b432cf3') : 'Ready to create your first posts';
   const progress = starterProgress(run);
-  const working = STARTER_SLOTS.filter((key) => run.slots[key].status === 'running').map((key) =>
-    t
-      ? t(STARTER_LABEL_KEYS[STARTER_LABELS[key] as keyof typeof STARTER_LABEL_KEYS])
-      : STARTER_LABELS[key].toLowerCase(),
+  const working = STARTER_CREATIVE_SLOTS.filter((key) => run.slots[key].status === 'running').map(
+    (key) =>
+      t
+        ? t(STARTER_LABEL_KEYS[STARTER_LABELS[key] as keyof typeof STARTER_LABEL_KEYS])
+        : STARTER_LABELS[key].toLowerCase(),
   );
   if (t)
     return t('m_1012945ef0', {
@@ -68,16 +74,24 @@ export function starterStateLine(
     });
   return `${progress.ready} of ${progress.total} ready${working.length ? ` · Creating ${working.join(' and ')}` : progress.active ? ' · Preparing your kit' : progress.failed ? ` · ${progress.failed} need attention` : ' · Saved to your library'}`;
 }
-export const retryableStarterSlots = (run: OnboardingStarterRun) =>
-  STARTER_SLOTS.filter(
-    (key) => run.slots[key].status === 'failed' && run.slots[key].attempts < STARTER_ATTEMPT_LIMIT,
-  );
+export const retryableStarterSlots = (run: OnboardingStarterRun): StarterSlotKey[] =>
+  retryableStarterCreatives(run);
 
 export function prepareOnboardingStarter(brandId: string) {
   return http.request<OnboardingStarterRun>({
     path: '/api/onboarding/starter-kit',
     method: 'POST',
     body: { brandId, prepareOnly: true },
+    schema: onboardingStarterRunSchema,
+  });
+}
+
+/** Keeps the post the customer likes best with the brand. Null clears it. */
+export function saveStarterFavorite(brandId: string, slot: StarterCreativeSlot | null) {
+  return http.request<OnboardingStarterRun>({
+    path: `/api/onboarding/starter-kit/${encodeURIComponent(brandId)}/favorite`,
+    method: 'PUT',
+    body: { slot },
     schema: onboardingStarterRunSchema,
   });
 }
@@ -98,19 +112,48 @@ export function useOnboardingStarter(brandId: string | null) {
       query.state.data && starterProgress(query.state.data).active ? 2000 : false,
     refetchIntervalInBackground: true,
   });
-  const start = useCallback(
-    async (inspiration: OnboardingInspirationSelection | null) => {
+  const send = useCallback(
+    async (
+      inspiration: OnboardingInspirationSelection | null,
+      decision?: StarterDecision,
+      onboardingChoiceId?: string,
+    ) => {
       if (!brandId) return;
       const run = await http.request<OnboardingStarterRun>({
         path: '/api/onboarding/starter-kit',
         method: 'POST',
-        body: { brandId, inspiration },
+        body: { brandId, inspiration, ...decision, onboardingChoiceId },
         schema: onboardingStarterRunSchema,
       });
       queryClient.setQueryData(starterKitQueryKey(brandId), run);
       return run;
     },
     [brandId, queryClient],
+  );
+  /** For screens that offer no photos: the server then picks the references itself. */
+  const start = useCallback(
+    (inspiration: OnboardingInspirationSelection | null) => send(inspiration),
+    [send],
+  );
+  /**
+   * Starts the posts from the customer's decision, for the business they confirmed. An outdated one
+   * reads the photos again.
+   */
+  const startWithDirection = useCallback(
+    async (
+      inspiration: OnboardingInspirationSelection | null,
+      decision: StarterDecision,
+      onboardingChoiceId?: string,
+    ) => {
+      try {
+        return await send(inspiration, decision, onboardingChoiceId);
+      } catch (error) {
+        if (isOutdatedChoice(error))
+          void queryClient.invalidateQueries({ queryKey: starterReferencesQueryKey(brandId) });
+        throw error;
+      }
+    },
+    [send, brandId, queryClient],
   );
   const retry = useCallback(
     async (slots: StarterSlotKey[]) => {
@@ -125,5 +168,5 @@ export function useOnboardingStarter(brandId: string | null) {
     },
     [brandId, queryClient],
   );
-  return { ...query, run: query.data, start, retry };
+  return { ...query, run: query.data, start, startWithDirection, retry };
 }

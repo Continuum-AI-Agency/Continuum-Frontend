@@ -1,6 +1,10 @@
 'use client';
 
-import { isDocumentLayoutMimeType } from '@continuum/contracts';
+import {
+  DOCUMENT_CATEGORY_VALUES,
+  type DocumentCategory,
+  isDocumentLayoutMimeType,
+} from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import {
@@ -29,7 +33,12 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ACCEPTED_DOCUMENT_EXTENSIONS } from '@/lib/documents/uploadLimits';
@@ -38,21 +47,20 @@ import { DocumentProjectSubmenu } from './DocumentProjectSubmenu';
 import { useOpenDocumentInspector } from './inspector/DocumentInspectorProvider';
 import { RenameDocumentDialog } from './RenameDocumentDialog';
 import type { DocumentView } from './types';
-import { isArchived, isEphemeral } from './types';
+import { categoryLabel, documentCategoryOf, isArchived, isEphemeral } from './types';
 import type { DocumentRowActionHandlers } from './useDocumentActions';
 
-// One overflow menu instead of a growing row of icon buttons. Rename, replace,
-// save-permanently, archive and delete would have made five more always-or-hover
-// visible controls per row; collapsing them keeps the row readable and leaves the
-// category select as the only inline control, which is the one worth glancing at.
 export function DocumentRowActions({
   doc,
   actions,
+  onCategoryChange,
   brandId,
   className,
 }: {
   doc: DocumentView;
   actions: DocumentRowActionHandlers;
+  /** Compact rows put the category in this menu to leave room for the file name. */
+  onCategoryChange?: (category: DocumentCategory) => void;
   /** Needed for the project submenu; absent on the onboarding variant, which has no brand yet. */
   brandId?: string;
   className?: string;
@@ -100,6 +108,23 @@ export function DocumentRowActions({
           <Ellipsis className="h-4 w-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
+          {onCategoryChange && !archived && (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>{uiText('m_582dae82d3')}</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                <DropdownMenuRadioGroup
+                  value={documentCategoryOf(doc)}
+                  onValueChange={onCategoryChange}
+                >
+                  {DOCUMENT_CATEGORY_VALUES.map((category) => (
+                    <DropdownMenuRadioItem key={category} value={category}>
+                      {categoryLabel(category, uiText)}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          )}
           {inspectable ? (
             <DropdownMenuItem
               onSelect={() => openInspector?.({ documentId: doc.id, name: doc.name })}

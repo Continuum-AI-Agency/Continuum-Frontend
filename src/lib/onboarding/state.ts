@@ -1,8 +1,11 @@
 import {
   documentCategorySchema,
   documentRetentionSchema,
+  type OnboardingIntake,
+  onboardingChoiceIdSchema,
   onboardingInspirationSelectionSchema,
   onboardingIntakeSchema,
+  starterDirectionSchema,
 } from '@continuum/contracts';
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from 'lz-string';
 import { z } from 'zod';
@@ -105,6 +108,24 @@ export const brandSchema = z.object({
   audits: auditsSchema.nullable().default(null),
 });
 
+export type BrandField = keyof z.infer<typeof brandSchema>;
+const BRAND_FIELDS = Object.keys(brandSchema.shape) as BrandField[];
+// Unknown names are dropped rather than refused: a field another build knows must not make
+// this one repair, and so rewrite, the whole draft.
+const correctedFieldsSchema = z
+  .array(z.string())
+  .transform((names) => BRAND_FIELDS.filter((field) => names.includes(field)));
+
+/**
+ * Who a brand change comes from.
+ * - `customer`: they typed or picked it. Analysis never replaces it afterwards.
+ * - `analysis`: read or generated. Skips corrected fields, and is ignored once a newer
+ *   request has replaced the one it was made for.
+ * - `system`: bookkeeping that is neither, such as naming a new draft.
+ */
+const patchOriginSchema = z.enum(['customer', 'analysis', 'system']);
+export type PatchOrigin = z.infer<typeof patchOriginSchema>;
+
 const documentSourceSchema = z.enum([
   'upload',
   'canva',
@@ -204,7 +225,23 @@ export const brandInviteSchema = z.object({
 // The last screen index: 8 is "Choose your plan", reached only once billing is live.
 export const LAST_ONBOARDING_STEP = 8;
 
+/** What the customer said yes to. It never holds a link to a photo, only the ids they picked. */
+const businessChoiceSchema = z.object({
+  /** The `businessKey` they were asked about. */
+  business: z.string(),
+  direction: starterDirectionSchema.nullable(),
+  /** No other business was set up in this draft before, so posts the brand already has are theirs. */
+  firstBusiness: z.boolean(),
+});
+
 const onboardingStateSchema = z.object({
+  /**
+   * Names the customer's yes to "is this you?". The posts carry it, which is how we know whose they
+   * are. Null after starting over or naming another business; left out on a draft from before it
+   * existed. The Backend reads this key. Unreadable values ask again instead of repairing the draft.
+   */
+  onboardingChoiceId: onboardingChoiceIdSchema.nullable().optional().catch(null),
+  onboardingChoice: businessChoiceSchema.nullable().optional().catch(null),
   intake: onboardingIntakeSchema.nullable().optional(),
   previewRequest: z
     .object({ inputKey: z.string(), runId: z.string().nullable() })
@@ -213,6 +250,8 @@ const onboardingStateSchema = z.object({
   catalogCompleted: z.boolean().default(false),
   step: z.number().int().min(0).max(LAST_ONBOARDING_STEP),
   brand: brandSchema,
+  /** Brand fields the customer set themselves. */
+  correctedFields: correctedFieldsSchema.default([]),
   documents: z.array(onboardingDocumentSchema),
   connections: z.object(connectionShape),
   members: z.array(brandMemberSchema),
@@ -229,7 +268,19 @@ const onboardingStateSchema = z.object({
     .default(null),
 });
 
-const onboardingPatchSchema = z.object({
+export const onboardingPatchSchema = z.object({
+  /** The customer's yes. Ignored when the draft is about something else by now. */
+  confirmBusiness: z
+    .object({ choiceId: onboardingChoiceIdSchema, business: z.string() })
+    .optional(),
+  /** What the posts should show. Ignored when it belongs to a yes that no longer stands. */
+  chooseDirection: z
+    .object({ choiceId: onboardingChoiceIdSchema, direction: starterDirectionSchema.nullable() })
+    .optional(),
+  /** Left out, it is worked out from the patch: see `originOf`. */
+  origin: patchOriginSchema.optional(),
+  /** The request an `analysis` patch answers. */
+  analysisInputKey: z.string().optional(),
   intake: onboardingIntakeSchema.nullable().optional(),
   previewRequest: z
     .object({ inputKey: z.string(), runId: z.string().nullable() })
@@ -326,6 +377,7 @@ export function createDefaultOnboardingState(owner?: BrandMember): OnboardingSta
       understanding: null,
       audits: null,
     },
+    correctedFields: [],
     documents: [],
     connections: makeDefaultConnections(),
     members: owner ? [owner] : [],
@@ -359,6 +411,7 @@ export function repairOnboardingState(
   if (!isRecord(raw)) {
     return { state, repaired: true, issues };
   }
+  const { onboardingChoiceId, onboardingChoice } = onboardingStateSchema.shape;
 
   const topLevelKeys = [
     'intake',
@@ -388,6 +441,7 @@ export function repairOnboardingState(
       const parsedBrand = candidate.success ? candidate.data.brand : undefined;
       if (parsedBrand && key in parsedBrand) {
         state = mergeOnboardingState(state, {
+          origin: 'system',
           brand: {
             [key]: parsedBrand[key as keyof OnboardingBrand],
           } as OnboardingPatch['brand'],
@@ -395,6 +449,15 @@ export function repairOnboardingState(
       }
     }
   }
+
+  const corrected = correctedFieldsSchema.safeParse(raw.correctedFields);
+  if (corrected.success) state = { ...state, correctedFields: corrected.data };
+  // Set last and directly: the patches above rebuild the business it belongs to piece by piece.
+  state = {
+    ...state,
+    onboardingChoiceId: onboardingChoiceId.parse(raw.onboardingChoiceId),
+    onboardingChoice: onboardingChoice.parse(raw.onboardingChoice),
+  };
 
   if (isRecord(raw.connections)) {
     for (const key of PLATFORM_KEYS) {
@@ -472,11 +535,167 @@ function clampStep(step: number): number {
   return step;
 }
 
-export function mergeOnboardingState(
+// Screens that predate `origin` send a customer's edit as a bare brand patch. The only other
+// writers send the intake along: with a request to analyse it, they carry what was read.
+function originOf(patch: OnboardingPatch): PatchOrigin {
+  if (patch.origin) return patch.origin;
+  if (patch.intake === undefined) return 'customer';
+  return patch.previewRequest ? 'analysis' : 'system';
+}
+
+/**
+ * Whether a new intake is about a different business: it has a link, and the one we had is
+ * gone from it. Corrections describe one business, so they end there.
+ */
+export function namesAnotherBusiness(
+  current: Pick<OnboardingState, 'intake'>,
+  intake: OnboardingState['intake'],
+): boolean {
+  const before = current.intake?.url;
+  if (!before || !intake?.url) return false;
+  return (
+    intake.url !== before &&
+    intake.reference_url !== before &&
+    !intake.source_urls?.includes(before)
+  );
+}
+
+/** What the customer gave us to find them by. Files and a corrected name do not change it. */
+export function businessKey(state: {
+  intake?: OnboardingIntake | null;
+  brand: Pick<OnboardingBrand, 'website'>;
+}): string {
+  const { intake } = state;
+  return JSON.stringify(
+    intake
+      ? [
+          intake.kind,
+          intake.url,
+          intake.reference_url ?? null,
+          intake.description,
+          ...(intake.source_urls ?? []),
+        ]
+      : [state.brand.website],
+  );
+}
+
+function siteOf(link: string): string {
+  const address = /^https?:\/\//i.test(link) ? link : `https://${link}`;
+  return URL.canParse(address) ? new URL(address).hostname.replace(/^www\./, '') : link;
+}
+
+/**
+ * Whether the business was replaced, and not just described better. Stricter than
+ * `namesAnotherBusiness`, because posts made for one business must never be shown to another.
+ */
+function replacesBusiness(current: OnboardingState, intake: OnboardingState['intake']): boolean {
+  if (!intake) return false;
+  const before = current.intake;
+  if (!before) {
+    const { website } = current.brand;
+    return Boolean(
+      website && intake.kind === 'website' && intake.url && siteOf(intake.url) !== siteOf(website),
+    );
+  }
+  if (before.url) return !intake.url || namesAnotherBusiness(current, intake);
+  if (before.description && !intake.description?.includes(before.description)) return true;
+  // One of several businesses with that name was picked: it comes with a link and its own name.
+  return (
+    Boolean(intake.url) &&
+    intake.brand_name !== before.brand_name &&
+    intake.brand_name !== current.brand.name
+  );
+}
+
+type BusinessChoice = Pick<OnboardingState, 'onboardingChoiceId' | 'onboardingChoice'>;
+
+function resolveBusinessChoice(
   current: OnboardingState,
   patch: OnboardingPatch,
+  next: OnboardingState,
+): BusinessChoice {
+  let { onboardingChoiceId, onboardingChoice }: BusinessChoice = replacesBusiness(
+    current,
+    patch.intake,
+  )
+    ? { onboardingChoiceId: null, onboardingChoice: null }
+    : current;
+
+  const yes = patch.confirmBusiness;
+  if (yes && yes.business === businessKey(next)) {
+    // Saying yes again, here or on another device, keeps the first yes and the photos chosen since.
+    onboardingChoice = {
+      business: yes.business,
+      direction: onboardingChoice?.direction ?? null,
+      firstBusiness: onboardingChoice?.firstBusiness ?? onboardingChoiceId === undefined,
+    };
+    onboardingChoiceId ??= yes.choiceId;
+  }
+  const chosen = patch.chooseDirection;
+  if (chosen && onboardingChoice && chosen.choiceId === onboardingChoiceId) {
+    onboardingChoice = { ...onboardingChoice, direction: chosen.direction };
+  }
+  return { onboardingChoiceId, onboardingChoice };
+}
+
+/** The customer's yes, while the business is still the one they said it about. */
+export function confirmedBusiness(state: OnboardingState) {
+  const { onboardingChoiceId: id, onboardingChoice: choice } = state;
+  return id && choice?.business === businessKey(state) ? { id, direction: choice.direction } : null;
+}
+
+/**
+ * Whether posts the brand has were made for the business in this draft. Two ids that differ never
+ * match. Posts from before ids existed belong to the first business set up here, and to no later one.
+ */
+export function ownsPosts(state: OnboardingState, run: { onboardingChoiceId?: string }): boolean {
+  const { onboardingChoiceId: id, onboardingChoice: choice } = state;
+  // A draft from before ids existed, or a teammate's who was never asked, has nothing to compare.
+  if (id === undefined) return true;
+  if (run.onboardingChoiceId === undefined) return choice?.firstBusiness ?? false;
+  return run.onboardingChoiceId === id;
+}
+
+function resolveBrandPatch(
+  current: OnboardingState,
+  patch: OnboardingPatch,
+): Pick<OnboardingState, 'correctedFields'> & { brand: OnboardingPatch['brand'] } {
+  const correctedFields = namesAnotherBusiness(current, patch.intake)
+    ? []
+    : (current.correctedFields ?? []);
+  if (!patch.brand) return { brand: undefined, correctedFields };
+
+  const origin = originOf(patch);
+  const written = BRAND_FIELDS.filter((field) => patch.brand?.[field] !== undefined);
+  if (origin === 'customer') {
+    return {
+      brand: patch.brand,
+      correctedFields: BRAND_FIELDS.filter(
+        (field) => correctedFields.includes(field) || written.includes(field),
+      ),
+    };
+  }
+  if (origin === 'system') return { brand: patch.brand, correctedFields };
+
+  const request = patch.previewRequest ?? current.previewRequest;
+  if (patch.analysisInputKey && patch.analysisInputKey !== request?.inputKey) {
+    return { brand: undefined, correctedFields };
+  }
+  const allowed = written.filter((field) => !correctedFields.includes(field));
+  return {
+    brand: Object.fromEntries(allowed.map((field) => [field, patch.brand?.[field]])),
+    correctedFields,
+  };
+}
+
+export function mergeOnboardingState(
+  current: OnboardingState,
+  incoming: OnboardingPatch,
 ): OnboardingState {
+  const { brand, correctedFields } = resolveBrandPatch(current, incoming);
+  const patch: OnboardingPatch = { ...incoming, brand };
   const next: OnboardingState = {
+    correctedFields,
     intake: patch.intake === undefined ? (current.intake ?? null) : patch.intake,
     previewRequest:
       patch.previewRequest === undefined ? (current.previewRequest ?? null) : patch.previewRequest,
@@ -592,7 +811,10 @@ export function mergeOnboardingState(
     next.preview = patch.preview ?? null;
   }
 
-  return onboardingStateSchema.parse(next);
+  return onboardingStateSchema.parse({
+    ...next,
+    ...resolveBusinessChoice(current, incoming, next),
+  });
 }
 
 export function isOnboardingComplete(state: OnboardingState): boolean {

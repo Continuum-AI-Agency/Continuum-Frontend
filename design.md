@@ -456,6 +456,21 @@ While the default visual direction is the slate/teal Continuum Singularity syste
 
 ---
 
+## Immersive Onboarding
+
+Recorded 2026-12-29 for WI-678, pending owner review. Onboarding is one scene instead of a row of steps, and the only signed-in surface with its own palette. Built in `src/components/onboarding/v2/OnboardingShell.tsx` and `v2/live/`.
+
+- **Ground:** always dark, whatever the app theme: the horizon's night (`#0a0a0c`) with cream text (`#f3efe6`). Once the brand has a color, 14% of it is mixed into the night. The shell sets the theme tokens, so controls inside use `bg-card`, `text-foreground` and `border-border` as anywhere else.
+- **Horizon:** `HorizonBackdrop`, never a second renderer. Full strength while the customer has given nothing, 25% once their brand is on screen. It pulls inward only while something is really being read or created.
+- **Type:** Clash Display (`horizonDisplayFont`) for the brand's name and the one heading of the active step. Geist for everything else.
+- **Brand colors:** round dots, largest first, like the halftone behind them.
+- **Continuity:** the brand preview, the creations and the panel stay mounted from the first input to the plan. Rows that fill in later have their height from the start. On phones the findings fold behind a button, so nothing that arrives moves the active step.
+- **Honesty:** no steps, percentages or progress bars. A source is named while it is read and when it cannot be read. Our own inference is marked "Suggested".
+- **Motion:** 300 ms at most, entrances 200 ms, all behind `motion-safe:`. A finished result is never held back for an animation.
+- **Edge lines:** no app shell here, so the text line is 24px on phones and 40px from `lg`, shared by the header, the preview, the panel and its actions.
+
+---
+
 ## Do's and Don'ts
 
 ### Strategic Guardrails

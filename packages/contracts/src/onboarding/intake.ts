@@ -9,6 +9,19 @@ export const onboardingIntakeSchema = z
     brand_name: z.string().trim().min(1),
     url: httpUrlSchema.nullable().default(null),
     reference_url: httpUrlSchema.nullable().optional(),
+    source_urls: z
+      .array(
+        z
+          .url({ protocol: /^https?$/ })
+          .max(2048)
+          .refine((value) => {
+            if (!URL.canParse(value)) return false;
+            const url = new URL(value);
+            return !url.username && !url.password;
+          }),
+      )
+      .max(4)
+      .optional(),
     description: z.string().trim().min(1).max(8000).nullable().default(null),
   })
   .superRefine((input, ctx) => {
@@ -130,5 +143,10 @@ export const onboardingPreviewEvidenceSchema = z.object({
   instagram_profile: instagramProfileSchema.nullable().optional(),
   facebook_profile: facebookPageProfileSchema.nullable().optional(),
   document_ids: z.array(z.string().uuid()).max(100).optional(),
+  /**
+   * The run reads the intake's own links itself and streams what it finds, so the client can
+   * open the preview at once instead of waiting for POST /scrape first.
+   */
+  read_sources: z.boolean().optional(),
 });
 export type OnboardingPreviewEvidence = z.infer<typeof onboardingPreviewEvidenceSchema>;

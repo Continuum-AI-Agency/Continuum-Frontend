@@ -29,13 +29,16 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
 import type { OnboardingState } from '@/lib/onboarding/state';
 import { cn } from '@/lib/utils';
+import { BrandFileRow, BrandFileTray } from './BrandFileTray';
 import { DocumentCategorySelect } from './DocumentCategorySelect';
 import { DocumentRow, PendingRow, ROW_EASE } from './DocumentRow';
+import { DocumentRowActions } from './DocumentRowActions';
 import { DocumentScopeSelect } from './DocumentScopeSelect';
 import { DocumentInspectorProvider } from './inspector/DocumentInspectorProvider';
 import type { CategoryFilter, DocumentDensity, DocumentView } from './types';
 import {
   categoryLabel,
+  describeStep,
   filterDocumentsByCategory,
   filterDocumentsByScope,
   isEphemeral,
@@ -81,6 +84,9 @@ type DocumentManagerProps = {
   /** A Google Drive import finished; `items` is each picked file's outcome. */
   onDriveImportFinished?: (items: readonly DriveQueueItem[]) => void;
   onInitialFilesTaken?: () => void;
+  /** True while files are on their way, or failed and kept here for a retry. */
+  onHoldingFilesChange?: (holding: boolean) => void;
+  onWorkBusyChange?: (busy: boolean) => void;
 };
 
 export function DocumentManager({
@@ -93,10 +99,13 @@ export function DocumentManager({
   initialFiles,
   onInitialFilesTaken,
   onDriveImportFinished,
+  onHoldingFilesChange,
+  onWorkBusyChange,
 }: DocumentManagerProps) {
   const getUiErrorMessage = useUiErrorMessage();
 
   const uiText = useTranslations('common');
+  const tOnboarding = useTranslations('onboarding');
   const emptyHint = providedEmptyHint ?? uiText('documentDefaultHint');
   const { show } = useToast();
   const reduceMotion = useReducedMotion();
@@ -104,7 +113,7 @@ export function DocumentManager({
   useEffect(() => {
     onDocumentsChange?.(documents);
   }, [documents, onDocumentsChange]);
-  const mutations = useDocumentMutations(brandId);
+  const mutations = useDocumentMutations(brandId, density === 'compact');
   const inputRef = useRef<HTMLInputElement>(null);
   const [pinnedId, setPinnedId] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
@@ -166,7 +175,34 @@ export function DocumentManager({
 
   // Logos, images, SVGs and fonts go where they are used; see useBrandUploadRouting.
   const routing = useBrandUploadRouting({ brandId, uploadDocuments });
-  const handleFiles = routing.route;
+  // Routed images and fonts, and a replaced file, have no upload row, so transfers are counted.
+  const [transfers, setTransfers] = useState(0);
+  const counted = async (transfer: () => Promise<void>) => {
+    setTransfers((count) => count + 1);
+    try {
+      await transfer();
+    } finally {
+      setTransfers((count) => count - 1);
+    }
+  };
+  const handleFiles = (files: File[]) => counted(() => routing.route(files));
+  const rowActions = {
+    ...actions,
+    onReplaceFile: (doc: DocumentView, file: File) =>
+      counted(() => actions.onReplaceFile(doc, file)),
+  };
+  const [driveBusy, setDriveBusy] = useState(false);
+  const holdingFiles =
+    transfers > 0 || driveBusy || mutations.uploads.length > 0 || routing.fontFiles.length > 0;
+  const workBusy = transfers > 0 || driveBusy || anyUploading || routing.fontFiles.length > 0;
+  useEffect(() => {
+    onWorkBusyChange?.(workBusy);
+    return () => onWorkBusyChange?.(false);
+  }, [workBusy, onWorkBusyChange]);
+  useEffect(() => {
+    onHoldingFilesChange?.(holdingFiles);
+    return () => onHoldingFilesChange?.(false);
+  }, [holdingFiles, onHoldingFilesChange]);
 
   const initialFilesTakenRef = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: upload the handed-over files once, on mount.
@@ -279,73 +315,148 @@ export function DocumentManager({
           className="hidden"
           onChange={handleInputChange}
         />
-        <Card
-          className={cn(
-            'w-full gap-4 rounded-lg bg-card p-3 shadow-sm motion-safe:transition-colors',
-            compact ? 'max-w-[560px]' : 'max-w-none',
-            dragActive && 'ring-2 ring-emerald-500/30',
-          )}
-        >
-          <CardContent className="space-y-3 p-0">
-            <SyncBar
-              brandId={brandId}
-              documents={documents}
-              onUploadClick={() => inputRef.current?.click()}
-              uploading={anyUploading}
-              ready={readyCount}
-              processing={processingCount}
-              errors={errorCount}
-              categoryFilter={categoryFilter}
-              onCategoryFilterChange={setCategoryFilter}
-              uploadCategory={uploadCategory}
-              onUploadCategoryChange={setUploadCategory}
-              scope={scope}
-              onScopeChange={setScope}
-              showScope={!compact}
-              onDriveImportFinished={onDriveImportFinished}
-            />
-            <ItemPanel
-              hasItems={hasItems}
-              maxHeight={compact ? 280 : 480}
-              reduceMotion={reduceMotion ?? false}
-              emptyState={
-                <EmptyState
-                  hint={emptyHint}
-                  dragActive={dragActive}
-                  onBrowse={() => inputRef.current?.click()}
+        {compact ? (
+          <BrandFileTray
+            active={dragActive}
+            onBrowse={() => inputRef.current?.click()}
+            sources={
+              <GoogleDriveImportButton
+                brandId={brandId}
+                documents={documents}
+                category={uploadCategory}
+                onFinished={onDriveImportFinished}
+                onBusyChange={setDriveBusy}
+                size="xs"
+                variant="ghost"
+              />
+            }
+          >
+            {mutations.uploads.map((entry) => {
+              const failed = entry.status === 'error';
+              return (
+                <BrandFileRow
+                  key={entry.key}
+                  name={entry.file.name}
+                  bytes={entry.totalBytes ?? entry.file.size}
+                  loaded={entry.loadedBytes}
+                  transferring={!failed}
+                  tone={failed ? 'error' : 'progress'}
+                  statusLabel={
+                    failed
+                      ? (entry.error ?? uiText('failed_031a8f0'))
+                      : entry.loadedBytes == null
+                        ? tOnboarding('xpQueuedFile')
+                        : uiText('uploading_5ce44dd')
+                  }
+                  percent={
+                    !failed && entry.totalBytes && entry.loadedBytes != null
+                      ? (entry.loadedBytes / entry.totalBytes) * 100
+                      : null
+                  }
+                  onRemove={
+                    failed
+                      ? () => mutations.discardUpload(entry.key)
+                      : entry.canCancel
+                        ? () => mutations.cancelUpload(entry.key)
+                        : undefined
+                  }
+                  onRetry={
+                    failed ? () => void mutations.retryUpload(entry.key, onStateChange) : undefined
+                  }
                 />
-              }
-            >
-              <ul className="flex flex-col">
-                <AnimatePresence initial={false}>
-                  {mutations.uploads.map((entry) => (
-                    <PendingRow
-                      key={entry.key}
-                      entry={entry}
-                      onRetry={(key) => void mutations.retryUpload(key, onStateChange)}
-                      onDiscard={mutations.discardUpload}
-                    />
-                  ))}
-                  {visibleDocuments.map((doc) => (
-                    <DocumentRow
-                      key={doc.id}
-                      doc={doc}
-                      isPinned={pinnedId === doc.id}
-                      now={now}
-                      actions={actions}
-                      onPinnedChange={(pinned) => setPinnedId(pinned ? doc.id : null)}
-                      onOpenInline={(storagePath) => void handleOpenInline(storagePath)}
-                      onDownload={handleDownload}
-                      brandId={brandId}
-                      onRemove={(id) => void handleRemove(id)}
-                      onCategoryChange={(id, category) => void handleCategoryChange(id, category)}
-                    />
-                  ))}
-                </AnimatePresence>
-              </ul>
-            </ItemPanel>
-          </CardContent>
-        </Card>
+              );
+            })}
+            {visibleDocuments.map((doc) => {
+              const label = describeStep({ ...doc, progressPercent: undefined }, uiText);
+              return (
+                <BrandFileRow
+                  key={doc.id}
+                  name={doc.name}
+                  bytes={doc.size}
+                  tone={label.tone}
+                  statusLabel={label.text}
+                  percent={label.tone === 'progress' ? doc.progressPercent : null}
+                >
+                  <DocumentRowActions
+                    doc={doc}
+                    actions={rowActions}
+                    brandId={brandId}
+                    onCategoryChange={(category) => void handleCategoryChange(doc.id, category)}
+                  />
+                </BrandFileRow>
+              );
+            })}
+          </BrandFileTray>
+        ) : (
+          <Card
+            className={cn(
+              'w-full gap-4 rounded-lg bg-card p-3 shadow-sm motion-safe:transition-colors',
+              'max-w-none',
+              dragActive && 'ring-2 ring-emerald-500/30',
+            )}
+          >
+            <CardContent className="space-y-3 p-0">
+              <SyncBar
+                brandId={brandId}
+                documents={documents}
+                onUploadClick={() => inputRef.current?.click()}
+                uploading={anyUploading}
+                ready={readyCount}
+                processing={processingCount}
+                errors={errorCount}
+                categoryFilter={categoryFilter}
+                onCategoryFilterChange={setCategoryFilter}
+                uploadCategory={uploadCategory}
+                onUploadCategoryChange={setUploadCategory}
+                scope={scope}
+                onScopeChange={setScope}
+                showScope
+                onDriveImportFinished={onDriveImportFinished}
+                onDriveBusyChange={setDriveBusy}
+              />
+              <ItemPanel
+                hasItems={hasItems}
+                maxHeight={480}
+                reduceMotion={reduceMotion ?? false}
+                emptyState={
+                  <EmptyState
+                    hint={emptyHint}
+                    dragActive={dragActive}
+                    onBrowse={() => inputRef.current?.click()}
+                  />
+                }
+              >
+                <ul className="flex flex-col">
+                  <AnimatePresence initial={false}>
+                    {mutations.uploads.map((entry) => (
+                      <PendingRow
+                        key={entry.key}
+                        entry={entry}
+                        onRetry={(key) => void mutations.retryUpload(key, onStateChange)}
+                        onDiscard={mutations.discardUpload}
+                      />
+                    ))}
+                    {visibleDocuments.map((doc) => (
+                      <DocumentRow
+                        key={doc.id}
+                        doc={doc}
+                        isPinned={pinnedId === doc.id}
+                        now={now}
+                        actions={rowActions}
+                        onPinnedChange={(pinned) => setPinnedId(pinned ? doc.id : null)}
+                        onOpenInline={(storagePath) => void handleOpenInline(storagePath)}
+                        onDownload={handleDownload}
+                        brandId={brandId}
+                        onRemove={(id) => void handleRemove(id)}
+                        onCategoryChange={(id, category) => void handleCategoryChange(id, category)}
+                      />
+                    ))}
+                  </AnimatePresence>
+                </ul>
+              </ItemPanel>
+            </CardContent>
+          </Card>
+        )}
         {routing.fontFiles.length > 0 ? (
           <FontUploadReviewDialog
             key={routing.fontFiles.map((file) => `${file.name}:${file.size}`).join('|')}
@@ -376,6 +487,7 @@ function SyncBar({
   onScopeChange,
   showScope,
   onDriveImportFinished,
+  onDriveBusyChange,
 }: {
   brandId: string;
   documents: readonly DocumentView[];
@@ -393,6 +505,7 @@ function SyncBar({
   /** Hidden in the compact onboarding surface, whose uploads are always permanent. */
   showScope: boolean;
   onDriveImportFinished?: (items: readonly DriveQueueItem[]) => void;
+  onDriveBusyChange: (busy: boolean) => void;
 }) {
   const uiText = useTranslations('common');
   const summary =
@@ -417,6 +530,7 @@ function SyncBar({
           category={uploadCategory}
           documents={documents}
           onFinished={onDriveImportFinished}
+          onBusyChange={onDriveBusyChange}
           size="xs"
           className="shadow-sm"
         />

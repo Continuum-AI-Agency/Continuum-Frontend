@@ -1,7 +1,7 @@
 'use client';
 
 import { DOCUMENT_CATEGORY_DEFAULT, type DocumentCategory } from '@continuum/contracts';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   createInlineDocumentUrlAction,
   createSignedDocumentUrlAction,
@@ -23,6 +23,10 @@ export type UploadEntry = {
   file: File;
   status: 'uploading' | 'error';
   error?: string;
+  loadedBytes?: number;
+  totalBytes?: number;
+  /** False once the metadata write has started or the upload has failed. */
+  canCancel?: boolean;
   category: DocumentCategory;
 };
 
@@ -37,6 +41,8 @@ export type DocumentMutationsHandle = {
   ) => Promise<{ succeeded: number; failed: number }>;
   retryUpload: (key: string, onApplied?: ApplyState) => Promise<boolean>;
   discardUpload: (key: string) => void;
+  /** Stops a queued or transferring upload. Returns false after finalization starts. */
+  cancelUpload: (key: string) => boolean;
   /** Swap a document's bytes, keeping its id, category and history. */
   replaceDocumentFile: (
     documentId: string,
@@ -65,16 +71,39 @@ export type DocumentMutationsHandle = {
   openInlineUrl: (storagePath: string) => Promise<string>;
 };
 
-export function useDocumentMutations(brandId: string): DocumentMutationsHandle {
+export function useDocumentMutations(
+  brandId: string,
+  trackProgress = false,
+): DocumentMutationsHandle {
   const getUiErrorMessage = useUiErrorMessage();
 
   const [uploads, setUploads] = useState<UploadEntry[]>([]);
+  const jobs = useRef(new Map<string, { controller: AbortController; finalizing: boolean }>());
+  const createJob = useCallback((key: string) => {
+    const job = { controller: new AbortController(), finalizing: false };
+    jobs.current.set(key, job);
+    return job;
+  }, []);
 
   const uploadOne = useCallback(
     async (entry: UploadEntry, onApplied?: ApplyState): Promise<boolean> => {
+      const job = jobs.current.get(entry.key) ?? createJob(entry.key);
+      if (job.controller.signal.aborted) {
+        jobs.current.delete(entry.key);
+        return false;
+      }
       setUploads((prev) =>
         prev.map((p) =>
-          p.key === entry.key ? { ...p, status: 'uploading', error: undefined } : p,
+          p.key === entry.key
+            ? {
+                ...p,
+                status: 'uploading',
+                error: undefined,
+                loadedBytes: 0,
+                totalBytes: entry.file.size,
+                canCancel: true,
+              }
+            : p,
         ),
       );
 
@@ -86,51 +115,84 @@ export function useDocumentMutations(brandId: string): DocumentMutationsHandle {
           file: entry.file,
           category: entry.category,
           syncOnboardingState: true,
+          signal: job.controller.signal,
+          onProgress: trackProgress
+            ? ({ uploadedBytes, totalBytes }) => {
+                setUploads((prev) =>
+                  prev.map((p) =>
+                    p.key === entry.key ? { ...p, loadedBytes: uploadedBytes, totalBytes } : p,
+                  ),
+                );
+              }
+            : undefined,
+          onFinalizing: () => {
+            job.finalizing = true;
+            setUploads((prev) =>
+              prev.map((p) => (p.key === entry.key ? { ...p, canCancel: false } : p)),
+            );
+          },
         });
         if (result.state) onApplied?.(result.state);
         setUploads((prev) => prev.filter((p) => p.key !== entry.key));
         return true;
       } catch (err) {
+        if (job.controller.signal.aborted) return false;
         const message = getUiErrorMessage(err);
         setUploads((prev) =>
-          prev.map((p) => (p.key === entry.key ? { ...p, status: 'error', error: message } : p)),
+          prev.map((p) =>
+            p.key === entry.key ? { ...p, status: 'error', error: message, canCancel: false } : p,
+          ),
         );
         return false;
+      } finally {
+        jobs.current.delete(entry.key);
       }
     },
-    [brandId, getUiErrorMessage],
+    [brandId, createJob, getUiErrorMessage, trackProgress],
   );
 
   const uploadFiles = useCallback<DocumentMutationsHandle['uploadFiles']>(
     async (files, onApplied, category = DOCUMENT_CATEGORY_DEFAULT) => {
       if (files.length === 0) return { succeeded: 0, failed: 0 };
-      const fresh: UploadEntry[] = files.map((file, idx) => ({
-        key: `${Date.now()}-${idx}-${file.name}`,
+      const fresh: UploadEntry[] = files.map((file) => ({
+        key: crypto.randomUUID(),
         file,
         status: 'uploading',
+        totalBytes: file.size,
+        canCancel: true,
         category,
       }));
+      for (const entry of fresh) createJob(entry.key);
       setUploads((prev) => [...prev, ...fresh]);
       let succeeded = 0;
       let failed = 0;
       for (const entry of fresh) {
+        const job = jobs.current.get(entry.key);
         const ok = await uploadOne(entry, onApplied);
         if (ok) succeeded += 1;
-        else failed += 1;
+        else if (!job?.controller.signal.aborted) failed += 1;
       }
       return { succeeded, failed };
     },
-    [uploadOne],
+    [createJob, uploadOne],
   );
 
   const retryUpload = useCallback<DocumentMutationsHandle['retryUpload']>(
     async (key, onApplied) => {
       const entry = uploads.find((u) => u.key === key);
-      if (!entry) return false;
+      if (!entry || entry.status !== 'error' || jobs.current.has(key)) return false;
       return uploadOne(entry, onApplied);
     },
     [uploadOne, uploads],
   );
+
+  const cancelUpload = useCallback<DocumentMutationsHandle['cancelUpload']>((key) => {
+    const job = jobs.current.get(key);
+    if (!job || job.finalizing || job.controller.signal.aborted) return false;
+    job.controller.abort();
+    setUploads((prev) => prev.filter((entry) => entry.key !== key));
+    return true;
+  }, []);
 
   const discardUpload = useCallback<DocumentMutationsHandle['discardUpload']>((key) => {
     setUploads((prev) => prev.filter((u) => u.key !== key));
@@ -208,6 +270,7 @@ export function useDocumentMutations(brandId: string): DocumentMutationsHandle {
     uploadFiles,
     retryUpload,
     discardUpload,
+    cancelUpload,
     replaceDocumentFile,
     renameDocument,
     archiveDocument,

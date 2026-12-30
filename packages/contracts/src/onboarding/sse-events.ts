@@ -5,6 +5,11 @@ import type {
   BrandReportSection,
   OnboardingReportStructured,
 } from './brand-report';
+import type {
+  OnboardingEvidenceEvent,
+  OnboardingSourceEvent,
+  OnboardingStoppedEvent,
+} from './preview-evidence';
 
 /**
  * SSE envelope grammar for the brand-report preview stream. Every event carries
@@ -28,13 +33,28 @@ import type {
  * Overwriting state with `complete.result` will blank out anything streamed
  * via prior `data` / `enrich` events.
  *
- * `run` is the handshake — emitted exactly once before any other event.
+ * `run` is the handshake — emitted exactly once before any other event. It, `ping`
+ * and `stopped` carry no SSE id; every other event does, and `Last-Event-ID` replays strictly
+ * after it, in order.
+ * `source` is the state of one source (last one per `source.id` wins); `evidence` is a whole
+ * snapshot of what is known so far (highest `revision` wins); `stopped` ends a run that was
+ * cancelled or replaced, which then never sends `complete`.
  * `ping` is a transport-level heartbeat (~10s cadence) the FE may ignore.
  * `structured` carries the post-comprehension structured-report snapshot.
  * `embedding` reports terminal embedding-target lifecycle (post-`complete`).
  */
 export type BrandReportProgressEvent =
-  | { kind: 'run'; run_id: string; reused: boolean; seq?: number }
+  | OnboardingSourceEvent
+  | OnboardingEvidenceEvent
+  | OnboardingStoppedEvent
+  | {
+      kind: 'run';
+      run_id: string;
+      reused: boolean;
+      /** Intake documents the run could not read. */
+      skipped_document_ids?: string[];
+      seq?: number;
+    }
   | { kind: 'ping'; ts?: string | number; seq?: number }
   | { kind: 'data'; section: BrandReportSection; data: unknown; seq?: number }
   | { kind: 'stream'; section: BrandReportSection; delta: string; seq?: number }

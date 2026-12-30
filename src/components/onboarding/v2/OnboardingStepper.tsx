@@ -2,15 +2,14 @@
 
 import { useTranslations } from 'next-intl';
 import { Stepper } from '@/components/arc/stepper/stepper';
-import type { ShellPillId } from './OnboardingShell';
 
 export type StepperState = 'done' | 'active' | 'pending';
 
-type StepperStep = { id: ShellPillId; label: string; description: string; state: StepperState };
+type StepperStep = { id: string; label: string; description: string; state: StepperState };
 
 type OnboardingStepperProps = {
   steps: StepperStep[];
-  onStepClick?: (id: ShellPillId) => void;
+  onStepClick?: (id: string) => void;
 };
 
 export function OnboardingStepper({ steps, onStepClick }: OnboardingStepperProps) {

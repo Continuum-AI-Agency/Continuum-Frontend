@@ -1,8 +1,17 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useUiErrorMessage } from '@/i18n/errors';
+import { PreviewStoppedError } from '@/lib/onboarding/previewErrors';
 
 export type JobStatus = 'idle' | 'running' | 'done' | 'error';
 
@@ -37,6 +46,8 @@ type ContextValue = {
   jobs: JobsState;
   start: <T>(key: JobKey, runner: JobRunner<T>) => Promise<T | null>;
   patch: (key: JobKey, data: unknown) => void;
+  /** Stops listening to a running job. What it already brought stays. */
+  cancel: (key: JobKey) => void;
   reset: () => void;
 };
 
@@ -69,6 +80,11 @@ export function BackgroundJobsProvider({ children }: { children: React.ReactNode
         return data;
       } catch (error) {
         if (ctrl.signal.aborted || controllers.current[key] !== ctrl) return null;
+        // Ended on purpose, from here or another tab: there is no failure to report.
+        if (error instanceof PreviewStoppedError) {
+          setJobs((prev) => ({ ...prev, [key]: { ...prev[key], status: 'idle', error: null } }));
+          return null;
+        }
         const message = error instanceof Error ? uiErrorMessage(error) : tUi('m_e5fd9aa24c');
         // A job that streamed partial data (the Brand DNA cards) keeps it: one failure must
         // not blank what already arrived.
@@ -91,13 +107,33 @@ export function BackgroundJobsProvider({ children }: { children: React.ReactNode
     setJobs((prev) => ({ ...prev, [key]: { ...prev[key], data } }));
   }, []);
 
+  const cancel = useCallback((key: JobKey) => {
+    controllers.current[key]?.abort();
+    delete controllers.current[key];
+    setJobs((prev) =>
+      prev[key].status === 'running'
+        ? { ...prev, [key]: { ...prev[key], status: 'idle', error: null } }
+        : prev,
+    );
+  }, []);
+
+  useEffect(() => {
+    const running = controllers;
+    return () => {
+      for (const controller of Object.values(running.current)) controller?.abort();
+    };
+  }, []);
+
   const reset = useCallback(() => {
     Object.values(controllers.current).forEach((c) => c?.abort());
     controllers.current = {};
     setJobs(initialState);
   }, []);
 
-  const value = useMemo(() => ({ jobs, start, patch, reset }), [jobs, start, patch, reset]);
+  const value = useMemo(
+    () => ({ jobs, start, patch, cancel, reset }),
+    [jobs, start, patch, cancel, reset],
+  );
 
   return <BackgroundJobsContext.Provider value={value}>{children}</BackgroundJobsContext.Provider>;
 }

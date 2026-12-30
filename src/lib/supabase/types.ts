@@ -9285,6 +9285,66 @@ export type Database = {
         }
         Relationships: []
       }
+      onboarding_conversation_turns: {
+        Row: {
+          answer: Json | null
+          brand_id: string
+          charged_micros: number
+          created_at: string
+          feedback: string | null
+          input_hash: string
+          preview_run_id: string
+          request_id: string
+          reserved_micros: number
+          settled_at: string | null
+          status: string
+          user_id: string | null
+        }
+        Insert: {
+          answer?: Json | null
+          brand_id: string
+          charged_micros: number
+          created_at?: string
+          feedback?: string | null
+          input_hash: string
+          preview_run_id: string
+          request_id: string
+          reserved_micros: number
+          settled_at?: string | null
+          status?: string
+          user_id?: string | null
+        }
+        Update: {
+          answer?: Json | null
+          brand_id?: string
+          charged_micros?: number
+          created_at?: string
+          feedback?: string | null
+          input_hash?: string
+          preview_run_id?: string
+          request_id?: string
+          reserved_micros?: number
+          settled_at?: string | null
+          status?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "onboarding_conversation_turns_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_account_directory"
+            referencedColumns: ["brand_id"]
+          },
+          {
+            foreignKeyName: "onboarding_conversation_turns_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       onboarding_creative_runs: {
         Row: {
           brand_id: string
@@ -9342,6 +9402,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      onboarding_signup_sponsorships: {
+        Row: {
+          brand_id: string
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          brand_id: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          brand_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       ops_signal_deliveries: {
         Row: {
@@ -14763,6 +14841,18 @@ export type Database = {
         }
         Returns: Json
       }
+      reserve_onboarding_conversation_turn: {
+        Args: {
+          p_brand_id: string
+          p_feedback: string
+          p_input_hash: string
+          p_preview_run_id: string
+          p_request_id: string
+          p_user_id: string
+          p_worst_case_micros: number
+        }
+        Returns: Json
+      }
       save_onboarding_creative_run: {
         Args: {
           p_id: string
@@ -14825,6 +14915,27 @@ export type Database = {
       set_publish_strip_ai_metadata: {
         Args: { p_acting_user: string; p_brand_id: string; p_enabled: boolean }
         Returns: boolean
+      }
+      settle_onboarding_conversation_turn: {
+        Args: {
+          p_answer: Json
+          p_brand_id: string
+          p_charged_micros: number
+          p_request_id: string
+        }
+        Returns: boolean
+      }
+      start_onboarding_creative_run: {
+        Args: {
+          p_brand_id: string
+          p_context: Json
+          p_creatives: boolean
+          p_env: string
+          p_inspiration: Json
+          p_slots: Json
+          p_user_id: string
+        }
+        Returns: Json
       }
       sweep_expired_brand_documents: {
         Args: Record<PropertyKey, never>

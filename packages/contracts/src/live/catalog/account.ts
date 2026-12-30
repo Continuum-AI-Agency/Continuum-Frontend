@@ -794,7 +794,7 @@ const TEAM: LiveCatalogEntry[] = [
     product: 'creative',
     archetype: 'executable_form',
     title: ['Kit de inicio', 'Starter kit'],
-    question: ['Crear 4 Elements y 3 creativos gratis', 'Make 4 Elements and 3 creatives for free'],
+    question: ['Crear las 3 primeras publicaciones de la marca', "Make the brand's first 3 posts"],
     size: 'M',
     kind: 'executable',
     source: mcp('onboarding_manage', 'starter_kit'),

@@ -9,6 +9,7 @@ import '../globals.css';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { preconnect } from 'react-dom';
+import { NoFlashScript } from '@/components/no-flash-script';
 import { ClientOnly } from '@/components/ui/ClientOnly';
 import { VersionBanner } from '@/components/version-banner';
 import { PointerOrigin } from '../../components/shared/PointerOrigin';
@@ -46,38 +47,6 @@ export const viewport: Viewport = {
   maximumScale: 5,
   userScalable: true,
 };
-
-function NoFlashScript() {
-  const script = `
-    (function() {
-      try {
-        var storedValue = localStorage.getItem('theme');
-        var stored = storedValue;
-        try { stored = storedValue ? JSON.parse(storedValue) : null; } catch (_) {}
-        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var appearance = stored === 'dark'
-          ? 'dark'
-          : stored === 'system'
-            ? (prefersDark ? 'dark' : 'light')
-            : 'light';
-        var root = document.documentElement;
-        if (appearance === 'dark') {
-          root.setAttribute('data-theme', 'dark');
-          root.style.colorScheme = 'dark';
-          root.classList.remove('light');
-          root.classList.add('dark');
-        } else {
-          root.setAttribute('data-theme', 'light');
-          root.style.colorScheme = 'light';
-          root.classList.remove('dark');
-          root.classList.add('light');
-        }
-      } catch (_) {}
-    })();
-  `;
-  // biome-ignore lint/security/noDangerouslySetInnerHtml: Inline theme bootstrapping prevents auth-page theme flash before React hydrates.
-  return <script dangerouslySetInnerHTML={{ __html: script }} />;
-}
 
 export default async function RootLayout({
   children,

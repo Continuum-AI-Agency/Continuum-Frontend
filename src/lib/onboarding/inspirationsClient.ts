@@ -3,6 +3,7 @@
 // the line-delimited frames through the shared @continuum/contracts schemas.
 
 import {
+  type OnboardingInspirationsRequest,
   type OnboardingInspirationsStreamFrame,
   onboardingInspirationsStreamFrameSchema,
   parseFrame,
@@ -91,4 +92,27 @@ export const streamInspirations = async (params: {
     params.signal,
   );
   await readFrames(response, onboardingInspirationsStreamFrameSchema, params.onFrame);
+};
+
+/**
+ * Recent public posts of competitors already on file: read only, nothing is tracked or generated.
+ * Rejects when the stream ends without `complete`, because what arrived is then only a part.
+ */
+export const streamCompetitorExamples = async (params: {
+  brandId: string;
+  signal: AbortSignal;
+  onFrame: (frame: OnboardingInspirationsStreamFrame) => void;
+}): Promise<void> => {
+  const request: OnboardingInspirationsRequest = { brandId: params.brandId, mode: 'examples' };
+  const response = await postStream('/api/onboarding/inspirations', request, params.signal);
+  let complete = false;
+  await readFrames<OnboardingInspirationsStreamFrame>(
+    response,
+    onboardingInspirationsStreamFrameSchema,
+    (frame) => {
+      if (frame.type === 'complete') complete = true;
+      params.onFrame(frame);
+    },
+  );
+  if (!complete) throw new Error('onboarding_examples_incomplete');
 };
