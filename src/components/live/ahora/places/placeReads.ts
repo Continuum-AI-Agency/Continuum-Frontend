@@ -382,9 +382,26 @@ export type OrganicFigure = {
 };
 
 /**
- * «Semana orgánica» as the approved S1 reads it: the week's first three figures (reach,
- * interactions, what went out of what was planned). A comparison they all share is said once, on
- * the first. A figure last read before yesterday says that day rather than pass for today's.
+ * New followers are what the week added, so the approved S1 draws them signed: «+212». Known by
+ * the label in either language (a module keeps its own language, which may not be the page's).
+ */
+const GAIN_LABELS: ReadonlySet<string> = new Set([
+  ahoraPlaceCopy('es').organicWeek.newFollowers,
+  ahoraPlaceCopy('en').organicWeek.newFollowers,
+]);
+
+/** A gain above zero with its «+» («+212», «+1,240»); zero, a loss and every other figure as is. */
+function signedGain(figure: LiveFigure, value: string): string {
+  return GAIN_LABELS.has(figure.label) && figure.value !== null && figure.value > 0
+    ? `+${value}`
+    : value;
+}
+
+/**
+ * «Semana orgánica» as the approved S1 reads it: up to four of the week's figures (reach,
+ * interactions, what went out of what was planned, new followers signed «+212»). A comparison they
+ * all share is said once, on the first. A figure last read before yesterday says that day rather
+ * than pass for today's.
  */
 export function organicWeekOf(
   data: KpiStripData,
@@ -407,7 +424,7 @@ export function organicWeekOf(
       }
       said = true;
     }
-    const value = formatFigureValue(figure, locale, { compact: true });
+    const value = signedGain(figure, formatFigureValue(figure, locale, { compact: true }));
     const old = readBefore(figure.asOf, yesterday);
     return {
       figure,

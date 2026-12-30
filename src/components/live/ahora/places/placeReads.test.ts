@@ -330,12 +330,31 @@ describe('organicWeekOf', () => {
       ['Alcance', '48,200', null],
       ['Interacciones', '3,140', null],
       ['Publicadas', '9 de 15', '6 no salieron'],
-      ['Seguidores nuevos', '212', null],
+      ['Seguidores nuevos', '+212', null],
     ]);
     expect(
       organicWeekOf(strip(), '2026-12-30', 'es').map((f) => f.figure.delta?.value ?? null),
     ).toEqual([9, 4, null, -3]);
     expect(organicWeekOf(strip(), '2026-12-30', 'en')[2]?.value).toBe('9 of 15');
+  });
+
+  it('draws new followers signed, as the approved S1 does: a gain with «+», no sign on zero or a loss', () => {
+    const data = strip();
+    const followers = data.figures[3];
+    if (!followers) throw new Error('no followers figure');
+    const withValue = (value: number | null, label = followers.label) => ({
+      ...data,
+      figures: [{ ...followers, label, value, delta: undefined }],
+    });
+    const drawn = (read: ReturnType<typeof organicWeekOf>) => read[0]?.value;
+    expect(drawn(organicWeekOf(withValue(1_240), '2026-12-30', 'es'))).toBe('+1,240');
+    expect(drawn(organicWeekOf(withValue(0), '2026-12-30', 'es'))).toBe('0');
+    expect(drawn(organicWeekOf(withValue(-5), '2026-12-30', 'es'))).not.toContain('+');
+    expect(drawn(organicWeekOf(withValue(null), '2026-12-30', 'es'))).toBe('—');
+    // The module's own language may differ from the page's.
+    expect(drawn(organicWeekOf(withValue(40, 'New followers'), '2026-12-30', 'es'))).toBe('+40');
+    // Any other count stays unsigned.
+    expect(drawn(organicWeekOf(withValue(40, 'Interacciones'), '2026-12-30', 'es'))).toBe('40');
   });
 
   it('a figure last read before yesterday says its day, never passing for today', () => {

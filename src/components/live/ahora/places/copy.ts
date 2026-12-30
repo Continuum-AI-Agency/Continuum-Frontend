@@ -87,7 +87,11 @@ const ES = {
   competition: { today: 'hoy', yesterday: 'ayer' },
   /** A read taken before yesterday says its day rather than pass for today's. */
   readOn: (day: string) => `lectura del ${day}`,
-  organicWeek: { of: (total: number) => `de ${total.toLocaleString('en-US')}` },
+  organicWeek: {
+    of: (total: number) => `de ${total.toLocaleString('en-US')}`,
+    /** The figure the week drew as a gain, «+212» (the Backend's label for it). */
+    newFollowers: 'Seguidores nuevos',
+  },
   planner: {
     open: 'Abrir el planner',
     today: 'hoy',
@@ -206,7 +210,10 @@ const EN: typeof ES = {
   },
   competition: { today: 'today', yesterday: 'yesterday' },
   readOn: (day: string) => `read ${day}`,
-  organicWeek: { of: (total: number) => `of ${total.toLocaleString('en-US')}` },
+  organicWeek: {
+    of: (total: number) => `of ${total.toLocaleString('en-US')}`,
+    newFollowers: 'New followers',
+  },
   planner: {
     open: 'Open the planner',
     today: 'today',
