@@ -3,14 +3,15 @@
 // competencia», drawn from the gallery's invented morning and afternoon (../../__gallery__/ahora.ts,
 // in the Backend's shapes) through the slot router the canvas uses: what each one says, what its
 // buttons run, «En pausa» on the paid ones while the brand waits to pay, and the slot drawing as
-// before (no place) when its module has nothing to say.
+// before (no place) when its module has nothing to say. One board found on a real brand
+// (the gallery's `lacking`, invented data) checks a week whose reach is not measured yet.
 
 import { afterEach, describe, expect, it, spyOn } from 'bun:test';
-import type { LiveAction, LiveModule } from '@continuum/contracts';
+import type { KpiStripData, LiveAction, LiveModule } from '@continuum/contracts';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
-import { ahoraSceneModules } from '../../__gallery__/ahora';
+import { type AhoraScene, ahoraSceneModules } from '../../__gallery__/ahora';
 import { ArchetypeActionsProvider } from '../../archetypes/actions';
 import { LIVE_OPEN_EXECUTE_EVENT } from '../../execute/events';
 import type { LiveStreamSection } from '../../layout/solver';
@@ -32,10 +33,19 @@ function place(
     scene = 'morning',
     paused = false,
     today = '2026-12-30',
-  }: { scene?: 'morning' | 'afternoon'; paused?: boolean; today?: string } = {},
+    edit = (module: LiveModule) => module,
+  }: {
+    scene?: AhoraScene;
+    paused?: boolean;
+    today?: string;
+    edit?: (module: LiveModule) => LiveModule;
+  } = {},
 ) {
   const modules = ahoraSceneModules(scene, 'es');
-  const members = types.flatMap((type) => modules.find((module) => module.type === type) ?? []);
+  const members = types.flatMap((type) => {
+    const module = modules.find((candidate) => candidate.type === type);
+    return module ? [edit(module)] : [];
+  });
   const section = {
     key: `ahora:${slot}`,
     kind: 'ahora',
@@ -282,9 +292,70 @@ describe('«Semana orgánica» on Ahora', () => {
       'Interacciones3,140+4%',
       // No change for what went out: what it is out of, and what did not go out.
       'Publicadas9 de 156 no salieron',
-      // Followers as counted, no plus sign added; the change says it fell.
-      'Seguidores nuevos212−3%',
+      // New followers are a gain, signed as the approved mockup draws them; the change says it fell.
+      'Seguidores nuevos+212−3%',
     ]);
+    expect(screen.queryAllByTestId('live-ahora-organic-left-out')).toEqual([]);
+  });
+
+  it('a platform left out: said once by the title, and a line per platform reconnects it', () => {
+    const reconnect = (platform: string) => ({
+      label: 'Reconectar',
+      kind: 'href' as const,
+      value: `/settings?section=integrations&platform=${platform}`,
+    });
+    const leftOut = {
+      note: 'sin Plataforma A ni Plataforma B',
+      lines: [
+        { label: 'Plataforma A desconectado', reason: 'Venció.', action: reconnect('a') },
+        { label: 'Plataforma B sin permiso', action: reconnect('b') },
+      ],
+    };
+    const { ran } = place('organicWeek', ['home-organic-week'], {
+      edit: (module) => {
+        const data = module.envelope.data as KpiStripData;
+        const figures = data.figures.map((figure) => ({
+          ...figure,
+          note: figure.note ? `${figure.note} · ${leftOut.note}` : leftOut.note,
+        }));
+        return { ...module, envelope: { ...module.envelope, data: { ...data, figures, leftOut } } };
+      },
+    });
+    const card = screen.getByTestId('live-ahora-organic-week');
+    expect(within(card).getByTestId('live-canvas-section-label').parentElement?.textContent).toBe(
+      'Semana orgánica· sin Plataforma A ni Plataforma B',
+    );
+    // Each figure keeps its own note only.
+    expect(
+      screen.getAllByTestId('live-ahora-organic-figure').map((figure) => figure.textContent),
+    ).toEqual([
+      'Alcance48,200+9%vs semana anterior',
+      'Interacciones3,140+4%',
+      'Publicadas9 de 156 no salieron',
+      'Seguidores nuevos+212−3%',
+    ]);
+    const lines = screen.getAllByTestId('live-ahora-organic-left-out');
+    expect(lines.map((line) => line.textContent)).toEqual([
+      'Plataforma A desconectado·Reconectar',
+      'Plataforma B sin permiso·Reconectar',
+    ]);
+    expect(lines[0]?.getAttribute('title')).toBe('Venció.');
+    fireEvent.click(within(lines[1] as HTMLElement).getByRole('button', { name: 'Reconectar' }));
+    expect(ran.map(({ action }) => [action.kind, action.value])).toEqual([
+      ['href', '/settings?section=integrations&platform=b'],
+    ]);
+  });
+
+  it('a figure not measured yet says so in words, never «—»', () => {
+    place('organicWeek', ['home-organic-week'], { scene: 'lacking' });
+    const figures = screen.getAllByTestId('live-ahora-organic-figure');
+    expect(figures.map((figure) => figure.textContent)).toEqual([
+      'AlcanceSin medir todavía',
+      'InteraccionesSin medir todavía',
+      'Publicadas4 de 12',
+      'Programadas6',
+    ]);
+    expect(figures.some((figure) => figure.textContent?.includes('—'))).toBe(false);
   });
 });
 

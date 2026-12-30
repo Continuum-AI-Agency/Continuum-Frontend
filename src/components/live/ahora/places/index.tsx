@@ -5,7 +5,7 @@
 // or one whose modules are not in, draws as before (null). Only Ahora uses these; the project tabs
 // and the chat keep the module look they have.
 
-import type { LiveLocale, LiveModule } from '@continuum/contracts';
+import type { LiveLocale, LiveModule, ScoutFinding } from '@continuum/contracts';
 import type { ReactNode } from 'react';
 import type { LiveStreamSection } from '../../layout/solver';
 import { AhoraBest } from './Best';
@@ -17,11 +17,11 @@ import { AhoraOvernight } from './Overnight';
 import { AhoraPacing } from './Pacing';
 import { AhoraPlanner } from './Planner';
 import {
+  ahoraNightOf,
   bestOfModule,
   competitionOfModule,
   fadingOfModule,
   organicWeekOfModule,
-  overnightOfModule,
   pacingOfModule,
   plannerWeekOfModule,
   studioOfModule,
@@ -37,12 +37,15 @@ export function ahoraPlaceOf({
   locale,
   day,
   tools,
+  scoutNight = [],
 }: {
   section: LiveStreamSection;
   byId: ReadonlyMap<string, LiveModule>;
   locale: LiveLocale;
   day: AhoraDay | null;
   tools: ReactNode;
+  /** What Scout found overnight that is not already a row of «Lo que espera de ti». */
+  scoutNight?: readonly ScoutFinding[];
 }): ReactNode | null {
   const members = section.placements.flatMap((placement) => byId.get(placement.id) ?? []);
   if (members.length === 0) return null;
@@ -61,9 +64,7 @@ export function ahoraPlaceOf({
       );
     case 'overnight': {
       const module = members.find((member) => member.type === 'home-overnight');
-      const night = module
-        ? overnightOfModule(module, day?.today ?? null, day?.timeZone ?? null)
-        : null;
+      const night = ahoraNightOf(module, scoutNight, day?.today ?? null, day?.timeZone ?? null);
       return night ? (
         <AhoraOvernight locale={locale} night={night} title={title} tools={tools} />
       ) : null;
@@ -111,9 +112,15 @@ export function ahoraPlaceOf({
     }
     case 'organicWeek': {
       const module = members.find((member) => member.type === 'home-organic-week');
-      const figures = module ? organicWeekOfModule(module, day?.today ?? null, locale) : null;
-      return figures && figures.length > 0 ? (
-        <AhoraOrganicWeek figures={figures} title={title} tools={tools} />
+      const week = module ? organicWeekOfModule(module, day?.today ?? null, locale) : null;
+      return module && week && week.figures.length > 0 ? (
+        <AhoraOrganicWeek
+          figures={week.figures}
+          leftOut={week.leftOut}
+          module={module}
+          title={title}
+          tools={tools}
+        />
       ) : null;
     }
     case 'competition': {

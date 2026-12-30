@@ -18,8 +18,14 @@ import { cn } from '@/lib/utils';
 import { TopbarMenuItem } from '../header/TopbarMenu';
 import { TOPBAR_MENU_ICON, TOPBAR_MENU_LABEL, TOPBAR_MENU_PANEL } from '../header/topbarStyles';
 import { type IndexCopy, useIndexCopy } from './copy';
-import { currentRowOnPage, focusPart, goToTarget } from './go';
-import { allRows, shownRows, type TabIndexModel, type TabIndexRow } from './model';
+import { currentRowOnPage, focusPart, goToGroup, goToRow } from './go';
+import {
+  allRows,
+  shownRows,
+  type TabIndexGroup,
+  type TabIndexModel,
+  type TabIndexRow,
+} from './model';
 import {
   type IndexTab,
   modelSummary,
@@ -54,6 +60,7 @@ function IndexRows({
   expanded,
   onExpand,
   onGo,
+  onGoGroup,
 }: {
   model: TabIndexModel;
   here: string | null;
@@ -61,6 +68,7 @@ function IndexRows({
   expanded: ReadonlySet<string>;
   onExpand: (group: string) => void;
   onGo: (row: TabIndexRow) => void;
+  onGoGroup: (group: TabIndexGroup) => void;
 }) {
   return (
     <>
@@ -81,12 +89,22 @@ function IndexRows({
                   'sticky top-0 z-[1] flex items-center gap-[6px] bg-[var(--live-raised)] pt-[9px]',
                 )}
               >
-                <span className="min-w-0 truncate">{group.label}</span>
-                {group.count !== null ? (
-                  <span className="shrink-0 text-[10.5px] tracking-normal text-[var(--live-chrome-ink-muted)] normal-case">
-                    · {group.count}
-                  </span>
-                ) : null}
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  className="flex min-w-0 cursor-pointer items-center gap-[6px] uppercase hover:text-[var(--live-chrome-accent-ink)]"
+                  title={copy.goToSection(group.label)}
+                  onClick={() => onGoGroup(group)}
+                  data-testid="live-tab-index-section"
+                  data-group={group.key}
+                >
+                  <span className="min-w-0 truncate">{group.label}</span>
+                  {group.count !== null ? (
+                    <span className="shrink-0 text-[10.5px] tracking-normal text-[var(--live-chrome-ink-muted)] normal-case">
+                      · {group.count}
+                    </span>
+                  ) : null}
+                </button>
               </MenuPrimitive.GroupLabel>
             ) : null}
             {rows.map((row) => {
@@ -142,10 +160,12 @@ function IndexBody({
   brandId,
   tab,
   onGo,
+  onGoGroup,
 }: {
   brandId: string;
   tab: IndexTab;
   onGo: (row: TabIndexRow) => void;
+  onGoGroup: (group: TabIndexGroup) => void;
 }) {
   const copy = useIndexCopy();
   const model = useTabIndexModel(brandId, tab.key);
@@ -213,6 +233,7 @@ function IndexBody({
             expanded={expanded}
             onExpand={(group) => setExpanded((now) => new Set([...now, group]))}
             onGo={onGo}
+            onGoGroup={onGoGroup}
           />
         )}
       </div>
@@ -254,7 +275,12 @@ export function TabIndexMenu({
   // The part a choice just scrolled to: it takes the focus once the menu has closed.
   const arrived = useRef<HTMLElement | null>(null);
   const go = (row: TabIndexRow) => {
-    arrived.current = goToTarget(row.target);
+    arrived.current = goToRow(row);
+  };
+  // A section's title goes to its section; the menu closes as it does after a part.
+  const goGroup = (group: TabIndexGroup) => {
+    arrived.current = goToGroup(group);
+    handle.close();
   };
   return (
     <MenuPrimitive.Root handle={handle} modal={false}>
@@ -286,7 +312,13 @@ export function TabIndexMenu({
                 data-testid="live-tab-index"
                 data-tab={tab.key}
               >
-                <IndexBody key={tab.key} brandId={brandId} tab={tab} onGo={go} />
+                <IndexBody
+                  key={tab.key}
+                  brandId={brandId}
+                  tab={tab}
+                  onGo={go}
+                  onGoGroup={goGroup}
+                />
               </MenuPrimitive.Popup>
             </MenuPrimitive.Positioner>
           </MenuPrimitive.Portal>

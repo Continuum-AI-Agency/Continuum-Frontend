@@ -3,6 +3,7 @@
 // The rules, in order:
 //   1. The summary is always first; «Sin novedades» (the slots with nothing to say, folded to one
 //      line each) comes after every module; «Tus preguntas» is always last (the canvas draws it).
+//      A summary with nothing of its own (its read found nothing) folds like any other slot.
 //   2. A slot's score is its strongest signal plus 5 for each other signal, at most +20.
 //   3. Higher score first. A tie goes to the strongest signal, then to more signals, then to the
 //      newest signal, then to the fixed order of the slot table. Never at random.
@@ -159,9 +160,11 @@ export function rankLiveAhora(input: LiveAhoraRankInput): LiveAhoraRanking {
     score: liveAhoraScore(candidate.signals),
   }));
   const scores = Object.fromEntries(scored.map((item) => [item.id, item.score]));
-  const summary = scored.find((item) => liveAhoraSlot(item.id)?.first);
+  const first = scored.find((item) => liveAhoraSlot(item.id)?.first);
+  // Rule 1: the summary leads when it has something to say; with nothing, it is a line too.
+  const summary = first?.standing === 'quiet' ? undefined : first;
   const pins = prefs.pins.slice(0, LIVE_AHORA_MAX_PINS);
-  const hidden = scored.filter((item) => item !== summary && hiddenSet.has(item.id));
+  const hidden = scored.filter((item) => item !== first && hiddenSet.has(item.id));
   const open = scored.filter((item) => item !== summary && !hiddenSet.has(item.id));
   // A pinned slot is drawn where it was pinned even with nothing new: the person asked for it.
   const quiet = open

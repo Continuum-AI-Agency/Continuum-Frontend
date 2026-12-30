@@ -4,7 +4,10 @@
 // (Pagos, Orgánico, Creativos — the Backend's LIVE_STARTER_CANVASES, locked and maker-less), then
 // its saved canvases. They replace the canvas column that used to sit left of the canvas.
 //
-//   - A locked panel wears a lock after its name (the mockup's sign for it).
+//   - A panel a person locked wears a lock after its name (the mockup's sign for it). A starter
+//     panel is locked by construction (its layout does not follow the context), not by anyone's
+//     choice, and a lock there read as a paywall (owner, 2026-12-29: no upsell locks): it wears
+//     none. Its menu still says «Desbloquear».
 //   - Tabs that do not fit go to "N más" (a list of them); the open one always stays in sight.
 //     On a phone the row is one picker: the open tab, which opens the list of every tab and the
 //     "+" menu's entries (one bar, owner decision 2026-12-17).
@@ -185,6 +188,7 @@ type Tab = {
   kind: 'panel' | 'execute';
   label: string;
   icon: ReactNode;
+  /** Wears the lock glyph: a panel a person locked (never a starter, see the header). */
   locked: boolean;
   canvas: LiveCanvas | null;
   /** Ejecutar's open items. */
@@ -410,7 +414,7 @@ export function LiveTabs({
         ) : (
           <LayoutGrid aria-hidden="true" />
         ),
-        locked: canvas.locked,
+        locked: canvas.locked && kind === null,
         canvas,
       };
     };

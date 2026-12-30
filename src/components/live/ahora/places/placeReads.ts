@@ -10,11 +10,13 @@ import {
   type KpiStripData,
   type LiveAction,
   type LiveFigure,
+  type LiveLeftOut,
   type LiveLocale,
   type LiveModule,
   type LiveNowPauseSummary,
   type MediaGridData,
   parseArchetypeData,
+  type ScoutFinding,
   type TableData,
 } from '@continuum/contracts';
 import { formatFigureValue } from '../../archetypes/format';
@@ -207,11 +209,62 @@ export type OvernightItem = {
 const dayBefore = (day: string): string =>
   new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
+type NightEntry = Omit<OvernightItem, 'time'> & { at: string | undefined };
+
 /**
  * What ran on its own last night, as the plan counts it (contracts now/signals.ts M3): between
  * 22:00 the day before and 07:00 today in the brand's time zone, oldest first.
  */
 export function overnightOf(data: FeedData, today: string, timeZone: string): OvernightItem[] {
+  return nightOf(
+    data.items.map((item) => ({
+      id: item.id,
+      at: item.at,
+      title: item.title,
+      body: item.body ?? null,
+      actor: item.actor ?? null,
+      mark: waitingMarkOf(item.entity?.platform ?? null),
+    })),
+    today,
+    timeZone,
+  );
+}
+
+/**
+ * «Anoche» is one place for the night: what ran on its own (Optimizer's feed) and what Scout found
+ * in the same hours, each with its mark, oldest first; null when neither has anything.
+ */
+export function ahoraNightOf(
+  module: LiveModule | undefined,
+  findings: readonly ScoutFinding[],
+  today: string | null,
+  timeZone: string | null,
+): OvernightItem[] | null {
+  if (!today || !timeZone) return null;
+  const data = module ? (dataOf(module, 'feed') as FeedData | null) : null;
+  const entries: NightEntry[] = [
+    ...(data?.items ?? []).map((item) => ({
+      id: item.id,
+      at: item.at,
+      title: item.title,
+      body: item.body ?? null,
+      actor: item.actor ?? null,
+      mark: waitingMarkOf(item.entity?.platform ?? null),
+    })),
+    ...findings.map((finding) => ({
+      id: `scout:${finding.id}`,
+      at: finding.firedAt,
+      title: finding.headline,
+      body: finding.why,
+      actor: 'Scout',
+      mark: 'scout' as const,
+    })),
+  ];
+  const night = nightOf(entries, today, timeZone);
+  return night.length > 0 ? night : null;
+}
+
+function nightOf(entries: readonly NightEntry[], today: string, timeZone: string): OvernightItem[] {
   const yesterday = dayBefore(today);
   const format = new Intl.DateTimeFormat('en-CA', {
     timeZone,
@@ -222,9 +275,9 @@ export function overnightOf(data: FeedData, today: string, timeZone: string): Ov
     minute: '2-digit',
     hourCycle: 'h23',
   });
-  return data.items
-    .flatMap((item) => {
-      const at = Date.parse(item.at ?? '');
+  return entries
+    .flatMap(({ at: iso, ...entry }) => {
+      const at = Date.parse(iso ?? '');
       if (Number.isNaN(at)) return [];
       const parts = format.formatToParts(at);
       const part = (type: string) => parts.find((each) => each.type === type)?.value ?? '';
@@ -235,14 +288,7 @@ export function overnightOf(data: FeedData, today: string, timeZone: string): Ov
       return [
         {
           at,
-          item: {
-            id: item.id,
-            time: `${part('hour')}:${part('minute')}`,
-            title: item.title,
-            body: item.body ?? null,
-            actor: item.actor ?? null,
-            mark: waitingMarkOf(item.entity?.platform ?? null),
-          } satisfies OvernightItem,
+          item: { ...entry, time: `${part('hour')}:${part('minute')}` } satisfies OvernightItem,
         },
       ];
     })
@@ -375,16 +421,46 @@ export function plannerWeekOf(
  */
 export type OrganicFigure = {
   figure: LiveFigure;
-  /** «48,200», «9 de 15». */
+  /** «48,200», «9 de 15»; «Sin medir todavía» for a figure the networks have not measured. */
   value: string;
+  /** False when the networks have not measured it yet: said in words, never as «—». */
+  measured: boolean;
   /** What is under it when it has no change: its own note, or the day an old read was taken. */
   note: string | null;
 };
 
 /**
- * «Semana orgánica» as the approved S1 reads it: the week's first three figures (reach,
- * interactions, what went out of what was planned). A comparison they all share is said once, on
- * the first. A figure last read before yesterday says that day rather than pass for today's.
+ * New followers are what the week added, so the approved S1 draws them signed: «+212». Known by
+ * the label in either language (a module keeps its own language, which may not be the page's).
+ */
+const GAIN_LABELS: ReadonlySet<string> = new Set([
+  ahoraPlaceCopy('es').organicWeek.newFollowers,
+  ahoraPlaceCopy('en').organicWeek.newFollowers,
+]);
+
+/** A gain above zero with its «+» («+212», «+1,240»); zero, a loss and every other figure as is. */
+function signedGain(figure: LiveFigure, value: string): string {
+  return GAIN_LABELS.has(figure.label) && figure.value !== null && figure.value > 0
+    ? `+${value}`
+    : value;
+}
+
+/**
+ * Each figure's own note, without what the strip says it leaves out: Ahora says that once, by the
+ * title («sin TikTok»), not under every figure.
+ */
+function ownNote(note: string | undefined, leftOut: LiveLeftOut | undefined): string | undefined {
+  if (!note || !leftOut) return note;
+  if (note === leftOut.note) return undefined;
+  const suffix = ` · ${leftOut.note}`;
+  return note.endsWith(suffix) ? note.slice(0, -suffix.length) : note;
+}
+
+/**
+ * «Semana orgánica» as the approved S1 reads it: up to four of the week's figures (reach,
+ * interactions, what went out of what was planned, new followers signed «+212»). A comparison they
+ * all share is said once, on the first. A figure last read before yesterday says that day rather
+ * than pass for today's.
  */
 export function organicWeekOf(
   data: KpiStripData,
@@ -407,15 +483,29 @@ export function organicWeekOf(
       }
       said = true;
     }
-    const value = formatFigureValue(figure, locale, { compact: true });
     const old = readBefore(figure.asOf, yesterday);
+    const note =
+      ownNote(figure.note, data.leftOut) ?? (old ? copy.readOn(formatLiveDate(old, locale)) : null);
+    if (typeof figure.value !== 'number' || !Number.isFinite(figure.value))
+      return { figure, value: copy.organicWeek.unmeasured, measured: false, note };
+    const value = signedGain(figure, formatFigureValue(figure, locale, { compact: true }));
     return {
       figure,
       value: figure.outOf === undefined ? value : `${value} ${copy.organicWeek.of(figure.outOf)}`,
-      note: figure.note ?? (old ? copy.readOn(formatLiveDate(old, locale)) : null),
+      measured: true,
+      note,
     };
   });
 }
+
+/**
+ * The week on Ahora: its figures, and what they leave out when a platform's connection broke
+ * («sin TikTok», and a line per platform with its reconnect).
+ */
+export type OrganicWeekRead = {
+  figures: OrganicFigure[];
+  leftOut: LiveLeftOut | null;
+};
 
 /** One of the newest ads: who launched it, its headline, its stored picture when it has one. */
 export type CompetitionAd = {
@@ -561,17 +651,6 @@ export function bestOfModule(module: LiveModule, locale: LiveLocale): BestRead |
   return data ? bestOf(data as MediaGridData, locale) : null;
 }
 
-export function overnightOfModule(
-  module: LiveModule,
-  today: string | null,
-  timeZone: string | null,
-): OvernightItem[] | null {
-  const data = dataOf(module, 'feed') as FeedData | null;
-  if (!data || !today || !timeZone) return null;
-  const night = overnightOf(data, today, timeZone);
-  return night.length > 0 ? night : null;
-}
-
 export function plannerWeekOfModule(
   module: LiveModule,
   today: string | null,
@@ -585,9 +664,11 @@ export function organicWeekOfModule(
   module: LiveModule,
   today: string | null,
   locale: LiveLocale,
-): OrganicFigure[] | null {
+): OrganicWeekRead | null {
   const data = dataOf(module, 'kpi_strip') as KpiStripData | null;
-  return data ? organicWeekOf(data, today, locale) : null;
+  return data
+    ? { figures: organicWeekOf(data, today, locale), leftOut: data.leftOut ?? null }
+    : null;
 }
 
 export function competitionOfModule(

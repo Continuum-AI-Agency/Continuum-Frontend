@@ -11,13 +11,13 @@ import { ChevronDown } from '@/components/icons';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { type IndexCopy, useIndexCopy } from './copy';
-import { currentRowOnPage, focusPart, goToTarget } from './go';
+import { currentRowOnPage, focusPart, goToGroup, goToRow } from './go';
 import {
   allRows,
   shownRows,
+  type TabIndexGroup,
   type TabIndexModel,
   type TabIndexRow,
-  type TabIndexTarget,
 } from './model';
 import {
   type IndexTab,
@@ -49,11 +49,13 @@ function SheetRows({
   here,
   copy,
   onGo,
+  onGoGroup,
 }: {
   model: TabIndexModel;
   here: string | null;
   copy: IndexCopy;
   onGo: (row: TabIndexRow) => void;
+  onGoGroup: (group: TabIndexGroup) => void;
 }) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   return (
@@ -64,14 +66,24 @@ function SheetRows({
         return (
           <div key={group.key}>
             {group.label ? (
-              <div className={cn(LABEL, 'px-[10px] pt-[10px]')}>
+              <button
+                type="button"
+                className={cn(
+                  LABEL,
+                  'w-full cursor-pointer px-[10px] pt-[10px] text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--live-chrome-accent)]',
+                )}
+                aria-label={copy.goToSection(group.label)}
+                onClick={() => onGoGroup(group)}
+                data-testid="live-tab-index-section"
+                data-group={group.key}
+              >
                 <span className="min-w-0 truncate">{group.label}</span>
                 {group.count !== null ? (
                   <span className="text-[11px] tracking-normal text-[var(--live-chrome-ink-muted)] normal-case">
                     · {group.count}
                   </span>
                 ) : null}
-              </div>
+              </button>
             ) : null}
             {rows.map((row) => {
               const current = row.key === here;
@@ -139,10 +151,12 @@ function SheetBody({
   brandId,
   tab,
   onGo,
+  onGoGroup,
 }: {
   brandId: string;
   tab: IndexTab | null;
   onGo: (row: TabIndexRow) => void;
+  onGoGroup: (group: TabIndexGroup) => void;
 }) {
   const copy = useIndexCopy();
   const model = useTabIndexModel(brandId, tab?.key ?? null);
@@ -178,7 +192,13 @@ function SheetBody({
             {copy.emptyTab}
           </p>
         ) : (
-          <SheetRows model={model} here={here ?? null} copy={copy} onGo={onGo} />
+          <SheetRows
+            model={model}
+            here={here ?? null}
+            copy={copy}
+            onGo={onGo}
+            onGoGroup={onGoGroup}
+          />
         )}
       </div>
     </>
@@ -209,7 +229,7 @@ export function TabIndexSheet({
 }) {
   const copy = useIndexCopy();
   // What to do once the sheet has closed: go to a part (the page can scroll again), or an action.
-  const after = useRef<{ target: TabIndexTarget } | { action: () => void } | null>(null);
+  const after = useRef<{ row: TabIndexRow } | { action: () => void } | null>(null);
   const active = tabs.find((tab) => tab.key === activeKey) ?? null;
   const chips = useRef<HTMLDivElement>(null);
   // The open tab's chip in view, also when it sits past the screen's edge.
@@ -236,7 +256,7 @@ export function TabIndexSheet({
           next.action();
           return;
         }
-        const node = goToTarget(next.target);
+        const node = goToRow(next.row);
         if (node) focusPart(node);
       }}
     >
@@ -296,7 +316,16 @@ export function TabIndexSheet({
           brandId={brandId}
           tab={active}
           onGo={(row) => {
-            after.current = { target: row.target };
+            after.current = { row };
+            onOpenChange(false);
+          }}
+          onGoGroup={(group) => {
+            after.current = {
+              action: () => {
+                const node = goToGroup(group);
+                if (node) focusPart(node);
+              },
+            };
             onOpenChange(false);
           }}
         />

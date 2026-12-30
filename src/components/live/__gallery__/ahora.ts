@@ -9,10 +9,18 @@
 //              «Anoche» gone; the tired ad paused; the competition appears; the plan is the one
 //              the reader gets on opening again after seeing the morning's order
 //   pill       09:30 — the morning page still open when a competitor launches: «1 novedad arriba»
+//
+// Three more are boards the beta check of 2026-12-30 found on real brands, rebuilt with invented
+// names and figures in the same shapes (which reads were in, which said what is missing):
+//   first-open  09:18 — a paid + organic brand opened right after Now added Ahora's new modules:
+//               the order once their first reads landed («Lo que espera de ti» first)
+//   lacking     09:22 — an organic brand whose brief and paid reads only say what is missing: lines
+//   quiet       09:18 — a quiet brand, one network still to connect: Setup is a line
 
 import {
   buildLiveAhoraPlan,
   LIVE_RECOMMENDED_ACTIONS_TYPE,
+  liveAhoraSeenOrder,
   type LiveActionsListResponse,
   type LiveAgent,
   type LiveAhoraPlan,
@@ -27,8 +35,19 @@ import { liveCatalogArchetype, liveCatalogSize } from '@/lib/live/catalogIndex';
 import type { GalleryLocale } from './fixtures';
 
 export const AHORA_TIME_ZONE = 'America/Mexico_City';
-export const AHORA_SCENES = ['morning', 'afternoon', 'pill', 'paused'] as const;
+/** The boards found on real brands (see the header), rebuilt without their data. */
+export const AHORA_BOARD_SCENES = ['first-open', 'lacking', 'quiet'] as const;
+export type AhoraBoardScene = (typeof AHORA_BOARD_SCENES)[number];
+export const AHORA_SCENES = [
+  'morning',
+  'afternoon',
+  'pill',
+  'paused',
+  ...AHORA_BOARD_SCENES,
+] as const;
 export type AhoraScene = (typeof AHORA_SCENES)[number];
+const isBoard = (scene: AhoraScene): scene is AhoraBoardScene =>
+  (AHORA_BOARD_SCENES as readonly string[]).includes(scene);
 
 /** The scene's clock: 08:40, 16:20 and 09:30 local; the paused morning is 08:40 too. */
 export const AHORA_SCENE_NOW: Record<AhoraScene, string> = {
@@ -36,6 +55,9 @@ export const AHORA_SCENE_NOW: Record<AhoraScene, string> = {
   afternoon: '2026-12-30T22:20:00.000Z',
   pill: '2026-12-30T15:30:00.000Z',
   paused: '2026-12-30T14:40:00.000Z',
+  'first-open': '2026-12-30T15:18:58.000Z',
+  lacking: '2026-12-30T15:22:10.000Z',
+  quiet: '2026-12-30T15:18:10.000Z',
 };
 
 /**
@@ -126,6 +148,9 @@ const TITLES: Record<string, { en: string; es: string }> = {
   'planner-week-glance': { en: 'The week', es: 'La semana' },
   'home-organic-week': { en: 'Organic week', es: 'Semana orgánica' },
   'competitor-new-ads-alert': { en: 'New competitor ads', es: 'Anuncios nuevos de la competencia' },
+  'home-setup': { en: 'Setup', es: 'Configuración' },
+  'home-brief': { en: 'Jaina brief', es: 'Resumen de Jaina' },
+  'organic-tiktok-account': { en: 'TikTok account', es: 'Cuenta de TikTok' },
 };
 
 let made = 0;
@@ -482,7 +507,14 @@ export function ahoraSceneInbox(scene: AhoraScene, locale: GalleryLocale): LiveA
     sessionRef: { agent: 'mcp', sessionId: 'gallery-session-rule' },
     proposedBy: { agent: 'mcp', userId: READER },
   });
-  const actions = scene === 'afternoon' ? drafts : [pause, budget, ...drafts, rule];
+  // The real boards: drafts waiting for approval, nothing else (none on the quiet one).
+  const actions = isBoard(scene)
+    ? scene === 'quiet'
+      ? []
+      : drafts
+    : scene === 'afternoon'
+      ? drafts
+      : [pause, budget, ...drafts, rule];
   return {
     actions,
     pending: actions.length,
@@ -499,6 +531,14 @@ export function ahoraSceneHistory(
   scene: AhoraScene,
   locale: GalleryLocale,
 ): LiveActionsListResponse {
+  // The real boards had no decided history to show.
+  if (isBoard(scene))
+    return {
+      actions: [],
+      pending: 0,
+      access: { role: 'owner', canApprove: true, canApproveAdmin: true },
+      sources: [],
+    };
   const s = (en: string, es: string) => (locale === 'es' ? es : en);
   const done = (seed: string, title: string, decidedAt: string, session?: [LiveAgent, string]) =>
     inboxAction({
@@ -1235,6 +1275,7 @@ function questions(locale: GalleryLocale): LiveModule[] {
 
 /** The scene's canvas: Ahora's base modules (in their seeded order), then the reader's question. */
 export function ahoraSceneModules(scene: AhoraScene, locale: GalleryLocale): LiveModule[] {
+  if (isBoard(scene)) return boardModules(scene, locale).landed;
   if (scene === 'paused')
     return ahoraSceneModules('morning', locale).map((module) => waitingForPayment(module, locale));
   made = 0;
@@ -1285,6 +1326,7 @@ export function ahoraScene(
   scene: AhoraScene,
   locale: GalleryLocale,
 ): { modules: LiveModule[]; order: string[]; shown: LiveAhoraPlan; live: LiveAhoraPlan } {
+  if (isBoard(scene)) return boardScene(scene, locale);
   const morning = ahoraScenePlan('morning', locale);
   if (scene === 'morning') return { ...morning, shown: morning.plan, live: morning.plan };
   if (scene === 'paused') {
@@ -1297,4 +1339,386 @@ export function ahoraScene(
   }
   const later = ahoraScenePlan('pill', locale, morning.plan.order);
   return { modules: later.modules, order: later.order, shown: morning.plan, live: later.plan };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The boards found on real brands on 2026-12-30, rebuilt with invented names and figures.
+
+const missing = (reasonCode: string, reason: string, fix?: { label: string; action: string }) =>
+  ({ status: 'missing', reasonCode, reason, ...(fix ? { fix } : {}), source }) as LiveEnvelope;
+const firstRead: LiveEnvelope = { status: 'pending', reasonCode: 'job_running', source };
+
+/** Setup as the Backend's settleSeeds fills it: one row per network, its state and since when. */
+function setup(locale: GalleryLocale, toConnect: readonly string[]): LiveModule {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  const networks: [string, string][] = [
+    ['google_ads', 'Google Ads'],
+    ['meta_ads', 'Meta Ads'],
+    ['instagram', 'Instagram'],
+  ];
+  const data = {
+    columns: [
+      { key: 'platform', label: s('Network', 'Red'), kind: 'text' },
+      { key: 'status', label: s('State', 'Estado'), kind: 'badge' },
+      { key: 'since', label: s('Since', 'Desde'), kind: 'date' },
+    ],
+    rows: networks.map(([key, name]) =>
+      toConnect.includes(key)
+        ? {
+            key,
+            cells: {
+              platform: { text: name },
+              status: { badge: { label: s('Not connected', 'Sin conectar'), tone: 'warning' } },
+              since: { text: '—' },
+            },
+            action: {
+              kind: 'href',
+              label: s('Open integrations', 'Abrir integraciones'),
+              value: '/settings/integrations',
+            },
+          }
+        : {
+            key,
+            cells: {
+              platform: { text: name },
+              status: { badge: { label: s('Connected', 'Conectada'), tone: 'good' } },
+              since: { date: '2026-11-10T12:00:00.000Z' },
+            },
+          },
+    ),
+  };
+  return moduleOf('home-setup', ready(data, '2026-12-30T15:18:01.000Z'), locale);
+}
+
+/** A planner week with drafts every day from today: «Lo que espera de ti» counts them (M5). */
+function draftsWeek(locale: GalleryLocale, drafts: number): LiveModule {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  const days = ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'];
+  const published = ['2026-12-28', '2026-12-29'].map((date, index) => ({
+    id: `p-${index}`,
+    date,
+    time: '10:00',
+    title: s('Open class', 'Clase abierta'),
+    channel: 'instagram',
+    status: s('Published', 'Publicada'),
+    tone: 'good',
+  }));
+  const events = Array.from({ length: drafts }, (_, index) => ({
+    id: `d-${index}`,
+    date: days[index % days.length] ?? '2026-12-30',
+    time: '18:00',
+    title: s(`Course tip ${index + 1}`, `Tip del curso ${index + 1}`),
+    channel: 'instagram',
+    status: s('Draft', 'Borrador'),
+    tone: 'neutral',
+  }));
+  return moduleOf(
+    'planner-week-glance',
+    ready(
+      { from: '2026-12-28', to: '2027-01-03', events: [...published, ...events] },
+      '2026-12-30T15:18:00.000Z',
+    ),
+    locale,
+  );
+}
+
+/** A post from weeks ago that did not go out: still a row, no longer a signal (U1 is 48 h). */
+function oldFailure(locale: GalleryLocale, network: 'instagram' | 'tiktok'): LiveModule {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  const tiktok = network === 'tiktok';
+  const item = tiktok
+    ? {
+        id: 'draft-old-tiktok',
+        title: s('«Tip of the week: backups»', '«Tip de la semana: respaldos»'),
+        when: s('Mon 30 Nov · 12:00', 'lun 30 nov · 12:00'),
+        body: s(
+          'We do not know if it went out. Check the account before posting it again.',
+          'No sabemos si salió. Revisa la cuenta antes de volver a publicarla.',
+        ),
+        tone: 'warning',
+        platform: 'tiktok',
+        action: {
+          kind: 'href',
+          label: s('Check in the planner', 'Revisar en el planner'),
+          value: PLANNER,
+        },
+        draftIds: ['draft-old-tiktok'],
+        dayId: '2026-11-30',
+        time: '12:00',
+        failure: {
+          kind: 'unconfirmed',
+          action: 'check_account',
+          tone: 'unconfirmed',
+          platform: 'tiktok',
+          storedReason: null,
+        },
+      }
+    : {
+        id: 'draft-old-instagram',
+        title: s('«October open class»', '«Clase abierta de octubre»'),
+        when: s('Mon 19 Oct · 10:00', 'lun 19 oct · 10:00'),
+        body: s('Meta asked for its permissions again', 'Meta volvió a pedir sus permisos'),
+        tone: 'bad',
+        platform: 'instagram',
+        action: {
+          kind: 'href',
+          label: s('Connect with Facebook', 'Conectar con Facebook'),
+          value: '/settings/integrations',
+        },
+        draftIds: ['draft-old-instagram'],
+        dayId: '2026-10-19',
+        time: '10:00',
+        failure: {
+          kind: 'meta_permission',
+          action: 'reconnect',
+          tone: 'error',
+          platform: 'instagram',
+          storedReason: null,
+        },
+      };
+  return moduleOf(
+    'publish-failed-alert',
+    ready(
+      {
+        severity: 'warning',
+        headline: s('1 post did not go out', '1 publicación no salió'),
+        items: [item],
+      },
+      '2026-12-30T15:18:59.000Z',
+    ),
+    locale,
+  );
+}
+
+/** The week's organic figures with reach and interactions not measured yet (null, never 0). */
+function unmeasuredWeek(locale: GalleryLocale): LiveModule {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  const data = {
+    window: '2026-12-28 – 2027-01-03',
+    figures: [
+      { label: s('Reach', 'Alcance'), value: null, unit: 'count' },
+      { label: s('Interactions', 'Interacciones'), value: null, unit: 'count' },
+      count(s('Published', 'Publicadas'), 4, { outOf: 12 }),
+      count(s('Scheduled', 'Programadas'), 6),
+      count(s('Drafts', 'Borradores'), 2),
+      count(s('With reach measured', 'Con alcance medido'), 0),
+    ],
+  };
+  return moduleOf('home-organic-week', ready(data, '2026-12-30T10:29:05.000Z'), locale);
+}
+
+function boardModules(
+  scene: AhoraBoardScene,
+  locale: GalleryLocale,
+): { served: LiveModule[]; landed: LiveModule[] } {
+  const s = (en: string, es: string) => (locale === 'es' ? es : en);
+  made = 0;
+  const nothingOvernight = missing(
+    'no_data',
+    s(
+      'The Optimizer did nothing in the last 24 hours.',
+      'El Optimizer no registró ninguna acción en las últimas 24 horas.',
+    ),
+  );
+  const nothingToReview = missing(
+    'no_data',
+    s('Nothing is waiting for review.', 'Nada está esperando revisión.'),
+  );
+  const nothingApproved = missing(
+    'no_data',
+    s(
+      'No recommended action is waiting for your approval.',
+      'No hay ninguna acción recomendada esperando tu aprobación.',
+    ),
+  );
+  if (scene === 'first-open') {
+    // What the stores held before the deploy, then Ahora's new modules: on the first opening they
+    // were frames with no read yet, and their reads landed a few seconds later.
+    const kept = [
+      brief('morning', locale),
+      moduleOf('home-overnight', nothingOvernight, locale),
+      topPieces('home-creative', locale, [14, 252, 158], false, 'morning'),
+      organicWeek(locale),
+    ];
+    const added = [
+      oldFailure(locale, 'instagram'),
+      pacing('morning', locale),
+      fading('morning', locale),
+      moduleOf('library-review-queue', nothingToReview, locale),
+      topPieces('organic-top-posts', locale, [214, 330, 38], false, 'morning'),
+      draftsWeek(locale, 9),
+      competition('morning', locale),
+    ];
+    const asked = questions(locale);
+    return {
+      served: [...kept, ...added.map((module) => ({ ...module, envelope: firstRead })), ...asked],
+      landed: [...kept, ...added, ...asked],
+    };
+  }
+  if (scene === 'lacking') {
+    const noAccount = s(
+      'No Meta ad account is linked to this brand. Connect Meta Ads and this module will answer: which creatives are winning?',
+      'No hay ninguna cuenta publicitaria de Meta vinculada a esta marca. Conecta Meta Ads y este módulo responderá: ¿Qué creativos están ganando?',
+    );
+    const board = [
+      setup(locale, []),
+      moduleOf(
+        'home-brief',
+        missing(
+          'no_data',
+          s(
+            'No stored result, Optimizer read or portfolio summary yet.',
+            'Ningún resultado guardado, lectura del Optimizer ni resumen de cartera todavía.',
+          ),
+        ),
+        locale,
+      ),
+      moduleOf(LIVE_RECOMMENDED_ACTIONS_TYPE, nothingApproved, locale, {
+        title: s('Recommended actions', 'Acciones recomendadas'),
+      }),
+      oldFailure(locale, 'tiktok'),
+      moduleOf('home-overnight', nothingOvernight, locale),
+      moduleOf(
+        'fading-creative-alert',
+        missing('no_data', noAccount.split('. ')[0] ?? noAccount),
+        locale,
+      ),
+      moduleOf('library-review-queue', nothingToReview, locale),
+      moduleOf(
+        'home-creative',
+        missing('no_ad_account', noAccount, {
+          label: s('Connect Meta Ads', 'Conectar Meta Ads'),
+          action: '/settings?section=integrations&platform=meta_ads',
+        }),
+        locale,
+      ),
+      draftsWeek(locale, 10),
+      unmeasuredWeek(locale),
+      moduleOf(
+        'competitor-new-ads-alert',
+        ready(
+          {
+            severity: 'info',
+            headline: s(
+              '3 competitors launched 28 new ads in the last 7 days',
+              '3 competidores lanzaron 28 anuncios nuevos en los últimos 7 días',
+            ),
+            observed: count(s('New ads', 'Anuncios nuevos'), 28),
+            firedAt: '2026-12-26T00:00:00.000Z',
+          },
+          '2026-12-30T15:22:08.000Z',
+        ),
+        locale,
+      ),
+      moduleOf(
+        'organic-tiktok-account',
+        ready(
+          {
+            window: s('TikTok · last 30 days', 'TikTok · últimos 30 días'),
+            figures: [
+              count(s('Followers', 'Seguidores'), 24),
+              count(s('Likes', 'Me gusta'), 310),
+              count(s('Videos', 'Videos'), 41),
+            ],
+          },
+          '2026-12-30T00:26:25.000Z',
+        ),
+        locale,
+      ),
+    ];
+    return { served: board, landed: board };
+  }
+  const board = [
+    setup(locale, ['google_ads']),
+    moduleOf(LIVE_RECOMMENDED_ACTIONS_TYPE, nothingApproved, locale, {
+      title: s('Recommended actions', 'Acciones recomendadas'),
+    }),
+    moduleOf(
+      'publish-failed-alert',
+      missing(
+        'no_data',
+        s(
+          'No post failed among the latest drafts.',
+          'Ninguna publicación falló entre los últimos borradores.',
+        ),
+      ),
+      locale,
+    ),
+    moduleOf('home-overnight', nothingOvernight, locale),
+    moduleOf(
+      'fading-creative-alert',
+      missing(
+        'no_data',
+        s(
+          'No ad of the linked account is wearing out.',
+          'Ningún anuncio de la cuenta vinculada se está cansando.',
+        ),
+      ),
+      locale,
+    ),
+    moduleOf('library-review-queue', nothingToReview, locale),
+    topPieces('organic-top-posts', locale, [24, 190, 300], false, 'morning'),
+    moduleOf(
+      'planner-week-glance',
+      missing('no_data', s('Nothing is planned this week.', 'No hay nada planeado esta semana.')),
+      locale,
+    ),
+    moduleOf(
+      'home-organic-week',
+      missing(
+        'no_data',
+        s(
+          'Nothing was posted, scheduled or drafted this week.',
+          'No se publicó, programó ni redactó nada esta semana.',
+        ),
+      ),
+      locale,
+    ),
+    // As the Backend's competition mapper answers a brand that follows no one: its one fix.
+    moduleOf(
+      'competitor-new-ads-alert',
+      missing(
+        'no_data',
+        s('No competitor is tracked yet.', 'Todavía no se sigue a ningún competidor.'),
+        { label: s('Track a competitor', 'Seguir un competidor'), action: '/competitor-spy' },
+      ),
+      locale,
+    ),
+  ];
+  return { served: board, landed: board };
+}
+
+/**
+ * A real board's scene: the plan as the page draws it. On the first opening that is the order the
+ * landed reads give, the slots that were still reading ranked from scratch (useAhora's settling);
+ * `served` is what the Backend answered with them still reading.
+ */
+function boardScene(
+  scene: AhoraBoardScene,
+  locale: GalleryLocale,
+): { modules: LiveModule[]; order: string[]; shown: LiveAhoraPlan; live: LiveAhoraPlan } {
+  const { served, landed } = boardModules(scene, locale);
+  const now = Date.parse(AHORA_SCENE_NOW[scene]);
+  const order = landed.map((module) => module.id);
+  const plan = (modules: LiveModule[], lastSeen: readonly string[] | null) =>
+    buildLiveAhoraPlan({ modules, order, now, timeZone: AHORA_TIME_ZONE, lastSeen });
+  const first = plan(served, null);
+  const settled = plan(landed, liveAhoraSeenOrder(first));
+  return { modules: landed, order, shown: settled, live: settled };
+}
+
+/** What the Backend served on a real board's first opening (its modules still reading). */
+export function ahoraBoardServed(
+  scene: AhoraBoardScene,
+  locale: GalleryLocale,
+): { modules: LiveModule[]; landed: LiveModule[]; order: string[]; plan: LiveAhoraPlan } {
+  const { served, landed } = boardModules(scene, locale);
+  const order = served.map((module) => module.id);
+  const plan = buildLiveAhoraPlan({
+    modules: served,
+    order,
+    now: Date.parse(AHORA_SCENE_NOW[scene]),
+    timeZone: AHORA_TIME_ZONE,
+  });
+  return { modules: served, landed, order, plan };
 }

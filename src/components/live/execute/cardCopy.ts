@@ -31,7 +31,7 @@ const ES = {
   retry: 'Reintentar',
   giveBack: 'Deshacer lo que sí se aplicó',
   notAppliedFallback: 'La plataforma no tomó el cambio. No se cobró nada.',
-  undoNotApplied: 'No se pudo deshacer: el cambio sigue aplicado. Probá de nuevo en un momento.',
+  undoNotApplied: 'No se pudo deshacer: el cambio sigue aplicado. Inténtalo de nuevo en un momento.',
   due: (date: string) => `Para el ${date}`,
   discarded: 'Descartado: no se aplica.',
   applyGeneric: 'Aprobar y ejecutar',

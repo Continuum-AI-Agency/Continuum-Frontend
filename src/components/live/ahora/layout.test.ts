@@ -313,3 +313,361 @@ describe('paused for non-payment (S5)', () => {
     expect(off.hidden.map((line) => line.id)).toEqual(['pacing']);
   });
 });
+
+// Boards found on real brands on 2026-12-30 (W53 beta check), rebuilt with invented names and
+// figures in the same shapes (../__gallery__/ahora.ts first-open, lacking, quiet).
+describe('real boards: what has nothing of its own is a line', () => {
+  const linesOf = (layout: ReturnType<typeof laidOut>) =>
+    layout.quiet.map((line) => [line.id.startsWith('module:') ? 'setup' : line.id, line.note]);
+
+  it('three empty cards, the summary that found nothing and Setup fold, also from a plan that drew them', () => {
+    const scene = ahoraScene('lacking', 'es');
+    const setup = scene.modules.find((module) => module.type === 'home-setup');
+    const setupKey = `module:${setup?.id}`;
+    // As a Backend still on the earlier contracts serves it: the summary first, Setup under it,
+    // and the empty slots drawn as cards.
+    const drawnBefore = ['summary', setupKey, ...scene.shown.order, 'fading', 'studio', 'best'];
+    const served = {
+      ...scene.shown,
+      order: drawnBefore,
+      quiet: scene.shown.quiet.filter((id) => !drawnBefore.includes(id)),
+    };
+    for (const shown of [served, scene.shown]) {
+      const layout = laidOut(shown, scene.live, scene.modules);
+      expect(layout.stream.headline).toBeNull();
+      expect(slotsOf(layout)).toEqual([
+        'waiting',
+        'organicWeek',
+        expect.stringContaining('ahora:module:'),
+      ]);
+      expect(linesOf(layout)).toEqual([
+        ['summary', 'Sin resumen todavía'],
+        ['setup', 'Todo está conectado'],
+        ['overnight', 'El Optimizer no registró ninguna acción en las últimas 24 horas'],
+        ['fading', 'No hay ninguna cuenta publicitaria de Meta vinculada a esta marca'],
+        ['studio', expect.any(String)],
+        ['best', 'No hay ninguna cuenta publicitaria de Meta vinculada a esta marca'],
+        ['planner', 'Tu semana ya está llena'],
+        ['competition', expect.any(String)],
+      ]);
+      const best = layout.quiet.find((line) => line.id === 'best');
+      expect(best?.lacks).toBe(true);
+      expect(best?.fix?.action).toEqual({
+        label: 'Conectar Meta Ads',
+        kind: 'href',
+        value: '/settings?section=integrations&platform=meta_ads',
+      });
+      expect(layout.quiet.find((line) => line.id === setupKey)?.title).toBe('Configuración');
+    }
+  });
+
+  it('a quiet board: Setup is a titled line that says what is left to connect, with its one action', () => {
+    const scene = ahoraScene('quiet', 'es');
+    const layout = laidOut(scene.shown, scene.live, scene.modules);
+    expect(slotsOf(layout)).toEqual(['best']);
+    const setup = layout.quiet[0];
+    expect(setup?.title).toBe('Configuración');
+    expect(setup?.note).toBe('Falta conectar Google Ads');
+    expect(setup?.lacks).toBe(true);
+    expect(setup?.fix?.action).toEqual({
+      kind: 'href',
+      label: 'Conectar',
+      value: '/settings/integrations',
+    });
+  });
+
+  it('a first opening, settled: «Lo que espera de ti» first, one «Anoche» line for Optimizer and Scout', () => {
+    const scene = ahoraScene('first-open', 'es');
+    const layout = ahoraLayout({
+      shown: scene.shown,
+      live: scene.live,
+      modules: baseOf(scene.modules),
+      locale: 'es',
+      contentOf: contentSizeOf,
+      scoutQuiet: true,
+    });
+    expect(slotsOf(layout)).toEqual(['waiting', 'pacing', 'fading', 'best', 'organicWeek']);
+    expect(linesOf(layout)[0]).toEqual([
+      'overnight',
+      'Nada corrió solo anoche y Scout no vio cambios',
+    ]);
+  });
+
+  it('inside a slot that speaks, a member that only says what is missing is not drawn', () => {
+    const scene = ahoraScene('morning', 'es');
+    const modules = scene.modules.map((module) =>
+      module.type === 'home-creative'
+        ? {
+            ...module,
+            envelope: {
+              status: 'missing',
+              reasonCode: 'no_ad_account',
+              reason: 'Falta la cuenta publicitaria.',
+              source: module.envelope.source,
+            } as LiveEnvelope,
+          }
+        : module,
+    );
+    const layout = laidOut(scene.shown, scene.live, modules);
+    const best = layout.stream.sections.find((section) => section.slot === 'best');
+    const types = best?.placements.map(
+      (placement) => modules.find((module) => module.id === placement.id)?.type,
+    );
+    expect(types).toEqual(['organic-top-posts']);
+  });
+});
+
+// A folded line says only what the page knows (2026-12-30 beta: «Esta semana en el planner. Tu
+// semana ya está llena.» over a week with nothing scheduled, «Nada nuevo en los últimos 3 días»
+// for a brand that follows no competitor). The quiet board rebuilds that brand with invented names
+// and the stored rows' shapes; the variants swap one module's read for another the page can hold.
+describe('a folded line says only what the page knows', () => {
+  const source = { surface: 'http', endpoint: '/x' } as const;
+  const scene = ahoraScene('quiet', 'es');
+  const english = ahoraScene('quiet', 'en');
+  const missing = (reasonCode: string, reason?: string, fix?: { label: string; action: string }) =>
+    ({
+      status: 'missing',
+      reasonCode,
+      ...(reason ? { reason } : {}),
+      ...(fix ? { fix } : {}),
+      source,
+    }) as LiveEnvelope;
+  const ready = (data: unknown) =>
+    ({ status: 'ready', data, asOf: '2026-12-30T15:18:00.000Z', source }) as LiveEnvelope;
+  const reading: LiveEnvelope = { status: 'pending', reasonCode: 'job_running', source };
+  const swap = (modules: readonly LiveModule[], type: string, envelope: LiveEnvelope) =>
+    modules.map((module) => (module.type === type ? { ...module, envelope } : module));
+  // The plan the page builds again over the modules on screen, holding the quiet board it opened.
+  const liveOf = (modules: readonly LiveModule[], from = scene) =>
+    buildLiveAhoraPlan({
+      modules,
+      order: from.order,
+      now: Date.parse(AHORA_SCENE_NOW.quiet),
+      timeZone: AHORA_TIME_ZONE,
+      lastSeen: from.shown.order,
+      heldQuiet: from.shown.quiet,
+    });
+  const lineOf = (
+    modules: readonly LiveModule[],
+    id: string,
+    from = scene,
+    locale: 'es' | 'en' = 'es',
+  ) =>
+    laidOut(from.shown, liveOf(modules, from), modules, locale).quiet.find(
+      (line) => line.id === id,
+    );
+  const week = (dates: readonly string[]) =>
+    ready({
+      from: '2026-12-28',
+      to: '2027-01-03',
+      events: dates.map((date, index) => ({
+        id: `e-${index}`,
+        date,
+        time: '10:00',
+        title: `Post ${index + 1}`,
+        channel: 'instagram',
+        status: 'Programada',
+        tone: 'neutral',
+      })),
+    });
+
+  it('the quiet board: each line is the read’s own words, the empty queue keeps its own', () => {
+    expect(scene.shown.quiet).toEqual(expect.arrayContaining(['planner', 'competition']));
+    const layout = laidOut(scene.shown, scene.live, scene.modules);
+    expect(
+      layout.quiet.map((line) => [line.id.startsWith('module:') ? 'setup' : line.id, line.note]),
+    ).toEqual([
+      ['setup', 'Falta conectar Google Ads'],
+      ['waiting', 'Nada espera tu decisión'],
+      ['overnight', 'El Optimizer no registró ninguna acción en las últimas 24 horas'],
+      ['fading', 'Ningún anuncio de la cuenta vinculada se está cansando'],
+      ['studio', 'Nada está esperando revisión'],
+      ['planner', 'No hay nada planeado esta semana'],
+      ['organicWeek', 'No se publicó, programó ni redactó nada esta semana'],
+      ['competition', 'Todavía no se sigue a ningún competidor'],
+    ]);
+  });
+
+  it('the planner whose read found the week empty says so, never «Tu semana ya está llena»', () => {
+    // The stored row, as the Backend serves it in the brand's language.
+    const stored = missing('no_data', 'No hay nada planeado del 2026-12-28 al 2027-01-03.');
+    expect(lineOf(swap(scene.modules, 'planner-week-glance', stored), 'planner')?.note).toBe(
+      'No hay nada planeado del 2026-12-28 al 2027-01-03',
+    );
+    const bare = swap(scene.modules, 'planner-week-glance', missing('no_data'));
+    expect(lineOf(bare, 'planner')).toEqual({
+      id: 'planner',
+      title: 'Esta semana en el planner',
+      note: 'No hay nada programado esta semana',
+    });
+  });
+
+  it('a slot still being read claims nothing: «Todavía no leí tu semana»', () => {
+    const modules = swap(scene.modules, 'planner-week-glance', reading);
+    expect(lineOf(modules, 'planner')?.note).toBe('Todavía no leí tu semana');
+    const competition = swap(scene.modules, 'competitor-new-ads-alert', reading);
+    expect(lineOf(competition, 'competition')?.note).toBe('Todavía no leí a tu competencia');
+  });
+
+  it('a read that did not land says why', () => {
+    const failed = {
+      status: 'unavailable',
+      reasonCode: 'read_failed',
+      reason: 'No se pudo leer este módulo ahora; el resto del lienzo no cambia.',
+      source,
+    } as LiveEnvelope;
+    expect(lineOf(swap(scene.modules, 'planner-week-glance', failed), 'planner')?.note).toBe(
+      'No se pudo leer este módulo ahora; el resto del lienzo no cambia',
+    );
+  });
+
+  it('a week with something on every day left keeps «Tu semana ya está llena»', () => {
+    const full = week(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']);
+    expect(lineOf(swap(scene.modules, 'planner-week-glance', full), 'planner')?.note).toBe(
+      'Tu semana ya está llena',
+    );
+  });
+
+  it('a week the planner read with no events is never full', () => {
+    const empty = ready({ from: '2026-12-21', to: '2026-12-27', events: [] });
+    expect(lineOf(swap(scene.modules, 'planner-week-glance', empty), 'planner')?.note).toBe(
+      'No hay nada programado esta semana',
+    );
+  });
+
+  it('a held line whose read now has something new has no words: the pill counts it', () => {
+    const modules = swap(scene.modules, 'planner-week-glance', week(['2026-12-30']));
+    const live = liveOf(modules);
+    expect(live.slots.planner?.standing).toBe('signals');
+    expect(risenSlots(scene.shown, live)).toContain('planner');
+    expect(lineOf(modules, 'planner')?.note).toBeNull();
+  });
+
+  it('no competitor followed: the read’s reason with the Backend’s one fix', () => {
+    const line = lineOf(scene.modules, 'competition');
+    expect(line?.note).toBe('Todavía no se sigue a ningún competidor');
+    expect(line?.lacks).toBe(true);
+    expect(line?.fix?.action).toEqual({
+      label: 'Seguir un competidor',
+      kind: 'href',
+      value: '/competitor-spy',
+    });
+    const bare = swap(scene.modules, 'competitor-new-ads-alert', missing('no_data'));
+    expect(lineOf(bare, 'competition')).toEqual({
+      id: 'competition',
+      title: 'Lo nuevo de tu competencia',
+      note: 'Todavía no sigues a ningún competidor',
+    });
+  });
+
+  it('a competition read with no new ad keeps «Nada nuevo en los últimos 3 días»', () => {
+    const none = ready({
+      severity: 'info',
+      headline: 'Ningún competidor lanzó anuncios en los últimos 7 días',
+      observed: { label: 'Anuncios nuevos', value: 0, unit: 'count' },
+    });
+    expect(lineOf(swap(scene.modules, 'competitor-new-ads-alert', none), 'competition')?.note).toBe(
+      'Nada nuevo en los últimos 3 días',
+    );
+  });
+
+  it('a slot that lacks an account with no words of its own says its reason code’s', () => {
+    const modules = swap(
+      scene.modules,
+      'fading-creative-alert',
+      missing('no_ad_account', 'no_ad_account'),
+    );
+    const line = lineOf(modules, 'fading');
+    expect(line?.note).toBe('No hay una cuenta publicitaria conectada');
+    expect(line?.lacks).toBe(true);
+  });
+
+  it('says it in the canvas language', () => {
+    const at = (modules: readonly LiveModule[], id: string) =>
+      lineOf(modules, id, english, 'en')?.note;
+    expect(at(swap(english.modules, 'planner-week-glance', missing('no_data')), 'planner')).toBe(
+      'Nothing is scheduled this week',
+    );
+    expect(at(swap(english.modules, 'planner-week-glance', reading), 'planner')).toBe(
+      'I have not read your week yet',
+    );
+    expect(
+      at(swap(english.modules, 'competitor-new-ads-alert', missing('no_data')), 'competition'),
+    ).toBe('You do not follow any competitor yet');
+  });
+});
+
+// «Vas en línea con el plan» is the plan's own «En línea con el plan». The month folds whenever
+// it is not 10% off (signal M1), so a month with no plan, or 5–10% under it, folds too: its line
+// says the read's own status. Away from the month's last two days, which always raise it.
+describe('the month folded: its line says where it stands', () => {
+  const source = { surface: 'http', endpoint: '/x' } as const;
+  const scene = ahoraScene('quiet', 'es');
+  const now = Date.parse('2026-12-15T15:18:10.000Z');
+  const money = (label: string, value: number | null) => ({
+    label,
+    value,
+    unit: 'currency',
+    currency: 'MXN',
+  });
+  const month = (status: { label: string; tone: string } | null, plan: number | null) => {
+    const expected = plan === null ? null : plan / 2;
+    const spent = plan === null ? 4_000 : (expected as number) * 0.93;
+    return {
+      ...(scene.modules[1] as LiveModule),
+      id: '00000000-0000-4000-8000-0000000000aa',
+      type: 'paid-budget-pacing',
+      title: 'Ritmo del mes',
+      envelope: {
+        status: 'ready',
+        data: {
+          columns: [{ key: 'scope', label: 'Cuenta o campaña', kind: 'text' }],
+          rows: [
+            {
+              key: 'account',
+              cells: {
+                scope: { text: 'Cuenta' },
+                ...(status ? { status: { badge: status } } : {}),
+                spent: { figure: money('Gastado', spent) },
+                expected: { figure: money('Esperado a hoy', expected) },
+                projected: { figure: money('Cierre proyectado', spent * 2) },
+                plan: { figure: money('Plan del periodo', plan) },
+              },
+            },
+          ],
+        },
+        asOf: '2026-12-15T15:00:00.000Z',
+        source,
+      } as LiveEnvelope,
+    } as LiveModule;
+  };
+  const lineOf = (pacing: LiveModule) => {
+    const modules = [...scene.modules, pacing];
+    const plan = buildLiveAhoraPlan({
+      modules,
+      order: modules.map((module) => module.id),
+      now,
+      timeZone: AHORA_TIME_ZONE,
+    });
+    expect(plan.quiet).toContain('pacing');
+    return laidOut(plan, plan, modules).quiet.find((line) => line.id === 'pacing')?.note;
+  };
+
+  it('on plan: «Vas en línea con el plan»', () => {
+    expect(lineOf(month({ label: 'En línea con el plan', tone: 'good' }, 10_000))).toBe(
+      'Vas en línea con el plan',
+    );
+  });
+
+  it('with no spend plan: «Sin plan», never «on plan»', () => {
+    expect(lineOf(month({ label: 'Sin plan', tone: 'neutral' }, null))).toBe('Sin plan');
+    expect(lineOf(month(null, null))).toBe('Sin plan de gasto para este mes');
+  });
+
+  it('under the plan by less than 10%: the read’s own «Por debajo del plan»', () => {
+    expect(lineOf(month({ label: 'Por debajo del plan', tone: 'warning' }, 10_000))).toBe(
+      'Por debajo del plan',
+    );
+  });
+});

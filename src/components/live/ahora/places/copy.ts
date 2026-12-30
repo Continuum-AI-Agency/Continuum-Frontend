@@ -97,7 +97,13 @@ const ES = {
   competition: { today: 'hoy', yesterday: 'ayer' },
   /** A read taken before yesterday says its day rather than pass for today's. */
   readOn: (day: string) => `lectura del ${day}`,
-  organicWeek: { of: (total: number) => `de ${total.toLocaleString('en-US')}` },
+  organicWeek: {
+    of: (total: number) => `de ${total.toLocaleString('en-US')}`,
+    /** A figure the networks have not measured yet: said in words, never «—». */
+    unmeasured: 'Sin medir todavía',
+    /** The figure the week drew as a gain, «+212» (the Backend's label for it). */
+    newFollowers: 'Seguidores nuevos',
+  },
   planner: {
     open: 'Abrir el planner',
     today: 'hoy',
@@ -117,6 +123,38 @@ const ES = {
     until: (hour: number) => `hasta las ${hour}:00`,
     foot: 'Lo hecho queda en Ejecutar › Hecho',
     seeAll: 'Ver todo',
+    /** «Anoche» folded once Scout read the night too: one line for both. */
+    quietWithScout: 'Nada corrió solo anoche y Scout no vio cambios',
+  },
+  /** The folded lines of «Sin novedades» that say what is missing (design rule 5). */
+  lines: {
+    connect: 'Conectar',
+    toConnect: (platforms: string) => `Falta conectar ${platforms}`,
+    allConnected: 'Todo está conectado',
+    /** A slot whose read has not landed yet: it claims nothing about the account. */
+    unread: {
+      waiting: 'Todavía no leí lo que espera de ti',
+      overnight: 'Todavía no leí la noche',
+      pacing: 'Todavía no leí el ritmo del mes',
+      fading: 'Todavía no leí tus anuncios',
+      studio: 'Todavía no leí tu estudio',
+      best: 'Todavía no leí lo que mejor funcionó',
+      planner: 'Todavía no leí tu semana',
+      organicWeek: 'Todavía no leí tu semana orgánica',
+      competition: 'Todavía no leí a tu competencia',
+    },
+    /** A one-product slot whose read found no data and gave no words of its own. */
+    empty: {
+      overnight: 'Anoche no quedó nada registrado',
+      pacing: 'Todavía no hay datos de gasto este mes',
+      fading: 'Todavía no hay anuncios con datos que revisar',
+      studio: 'Nada espera tu revisión',
+      planner: 'No hay nada programado esta semana',
+      organicWeek: 'Sin publicaciones medidas esta semana',
+      competition: 'Todavía no sigues a ningún competidor',
+    },
+    /** The month read without a spend plan to compare against (and no status of its own). */
+    noPlan: 'Sin plan de gasto para este mes',
   },
   questions: {
     title: 'Tus preguntas',
@@ -222,7 +260,11 @@ const EN: typeof ES = {
   },
   competition: { today: 'today', yesterday: 'yesterday' },
   readOn: (day: string) => `read ${day}`,
-  organicWeek: { of: (total: number) => `of ${total.toLocaleString('en-US')}` },
+  organicWeek: {
+    of: (total: number) => `of ${total.toLocaleString('en-US')}`,
+    unmeasured: 'Not measured yet',
+    newFollowers: 'New followers',
+  },
   planner: {
     open: 'Open the planner',
     today: 'today',
@@ -239,6 +281,33 @@ const EN: typeof ES = {
     until: (hour: number) => `until ${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`,
     foot: 'What was done stays in Execute › Done',
     seeAll: 'See all',
+    quietWithScout: 'Nothing ran on its own overnight and Scout saw no changes',
+  },
+  lines: {
+    connect: 'Connect',
+    toConnect: (platforms: string) => `${platforms} still to connect`,
+    allConnected: 'Everything is connected',
+    unread: {
+      waiting: 'I have not read what is waiting on you yet',
+      overnight: 'I have not read the night yet',
+      pacing: 'I have not read the month pacing yet',
+      fading: 'I have not read your ads yet',
+      studio: 'I have not read your studio yet',
+      best: 'I have not read what worked best yet',
+      planner: 'I have not read your week yet',
+      organicWeek: 'I have not read your organic week yet',
+      competition: 'I have not read your competitors yet',
+    },
+    empty: {
+      overnight: 'Nothing was logged overnight',
+      pacing: 'No spend data this month yet',
+      fading: 'No ads with data to check yet',
+      studio: 'Nothing is waiting for review',
+      planner: 'Nothing is scheduled this week',
+      organicWeek: 'No measured posts this week',
+      competition: 'You do not follow any competitor yet',
+    },
+    noPlan: 'No spend plan for this month',
   },
   questions: {
     title: 'Your questions',

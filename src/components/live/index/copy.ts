@@ -26,6 +26,7 @@ const ES = {
   menuLabel: (tab: string) => `Partes de ${tab}`,
   tabs: 'Pestañas',
   inTab: (tab: string) => `En ${tab}`,
+  goToSection: (section: string) => `Ir a ${section}`,
   executeHero: 'La semana en una frase',
   executeEmpty: {
     acciones: 'nada aún',
@@ -55,6 +56,7 @@ const EN: IndexCopy = {
   menuLabel: (tab) => `Parts of ${tab}`,
   tabs: 'Tabs',
   inTab: (tab) => `In ${tab}`,
+  goToSection: (section) => `Go to ${section}`,
   executeHero: 'The week in one sentence',
   executeEmpty: {
     acciones: 'nothing yet',

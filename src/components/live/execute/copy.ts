@@ -148,8 +148,8 @@ const ES = {
   missingApproval: 'Falta aprobación',
   /** A chat task filed before the card applied changes (legacyChatTaskOf): shown, never rewritten. */
   legacyAsksChange: 'No se aplicó: era un cambio',
-  legacyAsksChangeHint: 'Pedíselo a Jaina en el chat y aplicalo desde su tarjeta.',
-  legacyNeedsOwner: 'Elegí responsable',
+  legacyAsksChangeHint: 'Pídeselo a Jaina en el chat y aplícalo desde su tarjeta.',
+  legacyNeedsOwner: 'Elige responsable',
   taskWaitingOn: (name: string) => `Pendiente de ${name}`,
   missingYourOk: 'Falta tu OK',
   approve: 'Aprobar',
@@ -234,7 +234,7 @@ const ES = {
   measurements: 'Mediciones',
   measurementAt: (days: number) => `A ${days} días`,
   measurementDue: (date: string) => `se mide el ${date}`,
-  readOnly: 'Solo lectura: ya se decidió en su origen; acá se muestra, no se ejecuta.',
+  readOnly: 'Solo lectura: ya se decidió en su origen; aquí se muestra, no se ejecuta.',
   undoUnavailable: 'No se puede deshacer',
   exceptionLabel: 'Hay un control en rojo. ¿Por qué sigue igual?',
   exceptionHint: 'Queda en el registro junto con tu aprobación (mínimo 10 letras).',
@@ -245,30 +245,30 @@ const ES = {
   open: 'Ver detalle',
   error: {
     needs_exception:
-      'Este plan tiene un control en rojo: escribí por qué sigue igual (mínimo 10 letras) y aprobalo otra vez.',
+      'Este plan tiene un control en rojo: escribe por qué sigue igual (mínimo 10 letras) y apruébalo otra vez.',
     insufficient_credits:
-      'No alcanzan los créditos para ejecutarlo. Cargá créditos y volvé a intentar.',
+      'No alcanzan los créditos para ejecutarlo. Carga créditos y vuelve a intentarlo.',
     not_yet: 'Está programado para más tarde: se ejecuta solo a esa hora.',
     invalid_transition:
-      'Este plan cambió mientras lo mirabas. Ya lo actualizamos: revisá su estado.',
+      'Este plan cambió mientras lo mirabas. Ya lo actualizamos: revisa su estado.',
     cannot_approve: 'Tu rol no aprueba ni ejecuta cambios.',
     waiting_for_team:
       'Lo hace el equipo: nadie con permiso para hacer este cambio puede correrlo ahora.',
     needs_own_session:
-      'Este cambio corre solo en la sesión de quien lo ejecuta: aprobalo sin fecha y ejecutalo ahora.',
+      'Este cambio corre solo en la sesión de quien lo ejecuta: apruébalo sin fecha y ejecútalo ahora.',
     not_deployed: 'Ejecutar todavía no está disponible para esta marca.',
     waiting_for_admin:
       'Este cambio espera a que un administrador lo apruebe; no se aplicó nada todavía.',
     paid_budget_short:
-      'Esta hora ya no alcanzan las llamadas a la plataforma para todo el plan. Probá cuando se renueve.',
-    task_needs_owner: 'Una tarea necesita quién la hace: elegí a la persona y la fecha.',
+      'Esta hora ya no alcanzan las llamadas a la plataforma para todo el plan. Prueba cuando se renueve.',
+    task_needs_owner: 'Una tarea necesita quién la hace: elige a la persona y la fecha.',
     discarded: 'Este plan se descartó: no se aplica.',
-    failed: 'No se pudo. Probá de nuevo en un momento.',
+    failed: 'No se pudo. Inténtalo de nuevo en un momento.',
   },
   notDeployedTitle: 'Ejecutar todavía no está disponible',
   notDeployedBody:
-    'Cuando se active para esta marca, acá vas a ver lo aprobado, el plan de la semana, lo que está listo para salir, lo que falta del cliente y si cada cambio funcionó.',
-  loadFailed: 'No pudimos leer Ejecutar. Probá de nuevo en un momento.',
+    'Cuando se active para esta marca, aquí vas a ver lo aprobado, el plan de la semana, lo que está listo para salir, lo que falta del cliente y si cada cambio funcionó.',
+  loadFailed: 'No pudimos leer Ejecutar. Inténtalo de nuevo en un momento.',
   tryAgain: 'Reintentar',
   done: {
     approved: 'Aprobado.',
