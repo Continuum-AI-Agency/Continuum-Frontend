@@ -322,6 +322,8 @@ export const tableDataSchema = z.object({
       key: z.string().min(1),
       cells: z.record(z.string(), liveTableCellSchema),
       action: liveActionSchema.optional(),
+      /** The row's picture (a Library piece); stored, it may have expired. */
+      thumbnailUrl: z.string().optional(),
     }),
   ),
   more: z.number().int().nonnegative().optional(),

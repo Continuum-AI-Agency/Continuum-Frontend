@@ -170,11 +170,14 @@ describe('«Anuncios que se cansan» on Ahora', () => {
 });
 
 describe('«Tu estudio» on Ahora', () => {
-  it('shows each piece waiting for review and opens the review', () => {
+  it('shows each piece ready with its picture, the one still being made apart, and opens the review', () => {
     const { ran } = place('studio', ['library-review-queue']);
     const card = screen.getByTestId('live-ahora-studio');
     expect(within(card).getByText('· 1 lista para revisar')).toBeTruthy();
-    expect(within(card).getByText('Reel «Reto de enero»')).toBeTruthy();
+    expect(within(card).getByRole('img', { name: 'Reel «Rutina de 15 min»' })).toBeTruthy();
+    expect(within(card).getByTestId('live-ahora-studio-making').textContent).toBe(
+      'Reel «Reto de enero»Se está haciendo',
+    );
     fireEvent.click(within(card).getByText('Revisar'));
     expect(ran.map(({ action }) => [action.kind, action.value])).toEqual([
       ['execute', 'review-decision'],

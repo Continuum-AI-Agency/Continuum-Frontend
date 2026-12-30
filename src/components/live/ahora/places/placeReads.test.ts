@@ -111,11 +111,18 @@ describe('bestOf', () => {
 });
 
 describe('studioOf', () => {
-  it('lists the pieces waiting for review, by name', () => {
-    expect(studioOf(table('morning', 'library-review-queue'))).toEqual({
-      pieces: [{ key: 'asset-1', name: 'Reel «Reto de enero»', video: true }],
-    });
-    expect(studioOf(table('afternoon', 'library-review-queue')).pieces).toHaveLength(3);
+  it('lists the pieces ready for review with their pictures, and what is still being made apart', () => {
+    const read = studioOf(table('morning', 'library-review-queue'));
+    expect(read.pieces.map((piece) => [piece.key, piece.name, piece.video])).toEqual([
+      ['asset-1', 'Reel «Rutina de 15 min»', true],
+    ]);
+    expect(read.pieces[0]?.thumbnailUrl?.startsWith('data:image/svg+xml')).toBe(true);
+    expect(read.making).toEqual([
+      { key: 'making-job-1', name: 'Reel «Reto de enero»', note: 'Se está haciendo' },
+    ]);
+    const afternoon = studioOf(table('afternoon', 'library-review-queue'));
+    expect(afternoon.pieces).toHaveLength(3);
+    expect(afternoon.making).toEqual([]);
   });
 });
 

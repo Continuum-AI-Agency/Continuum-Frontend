@@ -785,21 +785,39 @@ function studio(scene: AhoraScene, locale: GalleryLocale): LiveModule {
       },
       { key: 'added', label: s('Added', 'Agregada'), kind: 'date' },
     ],
-    rows: Array.from({ length: n }, (_, index) => ({
-      key: `asset-${index + 1}`,
-      cells: {
-        asset: {
-          text:
-            n === 1
-              ? s('Reel «New year challenge»', 'Reel «Reto de enero»')
-              : s(`«Video 15s» variation ${index + 1}`, `Variación ${index + 1} de «Video 15s»`),
+    rows: [
+      ...Array.from({ length: n }, (_, index) => ({
+        key: `asset-${index + 1}`,
+        cells: {
+          asset: {
+            text:
+              n === 1
+                ? s('Reel «15-minute routine»', 'Reel «Rutina de 15 min»')
+                : s(`«Video 15s» variation ${index + 1}`, `Variación ${index + 1} de «Video 15s»`),
+          },
+          kind: { badge: { label: 'video', tone: 'neutral' } },
+          comments: { figure: count(s('Open comments', 'Comentarios abiertos'), 0) },
+          added: { date: '2026-12-30T15:00:00.000Z' },
         },
-        kind: { badge: { label: 'video', tone: 'neutral' } },
-        comments: { figure: count(s('Open comments', 'Comentarios abiertos'), 0) },
-        added: { date: '2026-12-30T15:00:00.000Z' },
-      },
-      action: { label: s('Review', 'Revisar'), kind: 'execute', value: 'review-decision' },
-    })),
+        action: { label: s('Review', 'Revisar'), kind: 'execute', value: 'review-decision' },
+        thumbnailUrl: swatch(n === 1 ? 150 : 200 + index * 24),
+      })),
+      // The Backend's piece still being made (creative/library.ts): a render job, never «Lista».
+      ...(scene === 'afternoon'
+        ? []
+        : [
+            {
+              key: 'making-job-1',
+              cells: {
+                asset: { text: s('Reel «New year challenge»', 'Reel «Reto de enero»') },
+                making: {
+                  badge: { label: s('Being made', 'Se está haciendo'), tone: 'info' },
+                },
+                added: { date: '2026-12-30T21:00:00.000Z' },
+              },
+            },
+          ]),
+    ],
   };
   return moduleOf('library-review-queue', ready(data, AHORA_SCENE_NOW[scene]), locale);
 }

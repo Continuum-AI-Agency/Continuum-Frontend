@@ -117,17 +117,35 @@ export function bestOf(data: MediaGridData, locale: LiveLocale, shown = 3): Best
   };
 }
 
-export type StudioPiece = { key: string; name: string; video: boolean };
+export type StudioPiece = {
+  key: string;
+  name: string;
+  video: boolean;
+  /** Its picture (a video's poster); stored, so the tile must survive it having expired. */
+  thumbnailUrl: string | null;
+};
 
-/** The Library pieces waiting for review, by name. */
-export function studioOf(data: TableData): { pieces: StudioPiece[] } {
-  return {
-    pieces: data.rows.flatMap((row) => {
-      const name = row.cells.asset?.text;
-      if (!name) return [];
-      return [{ key: row.key, name, video: row.cells.kind?.badge?.label === 'video' }];
-    }),
-  };
+/** A piece still being made: its name and how far along it is («Se está haciendo · 62%»). */
+export type StudioMaking = { key: string; name: string; note: string };
+
+/** The Library pieces ready for review with their pictures, and the pieces still being made. */
+export function studioOf(data: TableData): { pieces: StudioPiece[]; making: StudioMaking[] } {
+  const pieces: StudioPiece[] = [];
+  const making: StudioMaking[] = [];
+  for (const row of data.rows) {
+    const name = row.cells.asset?.text;
+    if (!name) continue;
+    const note = row.cells.making?.badge?.label;
+    if (note) making.push({ key: row.key, name, note });
+    else
+      pieces.push({
+        key: row.key,
+        name,
+        video: row.cells.kind?.badge?.label === 'video',
+        thumbnailUrl: row.thumbnailUrl ?? null,
+      });
+  }
+  return { pieces, making };
 }
 
 export type FadingRead = {
@@ -473,13 +491,18 @@ export function fadingOfModule(
   return read?.tiring ? read : null;
 }
 
-export function studioOfModule(
-  module: LiveModule,
-): { pieces: StudioPiece[]; review: LiveAction | null } | null {
+export type StudioRead = {
+  pieces: StudioPiece[];
+  making: StudioMaking[];
+  review: LiveAction | null;
+};
+
+export function studioOfModule(module: LiveModule): StudioRead | null {
   const data = dataOf(module, 'table') as TableData | null;
   if (!data) return null;
-  const { pieces } = studioOf(data);
-  return pieces.length > 0 ? { pieces, review: data.rows[0]?.action ?? null } : null;
+  const { pieces, making } = studioOf(data);
+  if (pieces.length === 0 && making.length === 0) return null;
+  return { pieces, making, review: data.rows.find((row) => row.action)?.action ?? null };
 }
 
 export function bestOfModule(module: LiveModule, locale: LiveLocale): BestRead | null {

@@ -227,11 +227,13 @@ const fading: Reader = (module, data) => {
   ];
 };
 
-/** M4: every piece waiting for review in the studio. */
+/** M4: every piece waiting for review in the studio; a piece still being made (`making`) is not. */
 const reviewQueue: Reader = (_module, data) => {
   const table = data as TableData;
   if (!Array.isArray(table.rows)) return [];
-  return table.rows.map((row) => signal('M4', 'studio', row.key, timeOf(row.cells.added?.date)));
+  return table.rows.flatMap((row) =>
+    row.cells.making ? [] : [signal('M4', 'studio', row.key, timeOf(row.cells.added?.date))],
+  );
 };
 
 /** C1: what worked best, 45 when a new piece is in the top 3, 30 otherwise. */
