@@ -17,6 +17,15 @@ const KILL_AFTER_MS = 5_000;
 const BESIDE = ['bun', 'run', 'i18n:check'];
 const STEPS = [
   ['next', 'typegen'], // first, so the typecheck sees the generated route types
+  [
+    // Seconds, and an upload that breaks loses people's files. e2e/library-upload has the full run.
+    'bun',
+    'test',
+    'src/lib/library/multipartStorageUpload.test.ts',
+    'src/lib/library/resumableStorageUpload.test.ts',
+    'src/lib/library/uploadMediaAsset.test.ts',
+    'src/components/library/useMediaUpload.test.ts',
+  ],
   ['bun', 'run', 'typecheck:build'],
   ['next', 'build'],
   ['node', 'scripts/compile-hints.mjs'],
