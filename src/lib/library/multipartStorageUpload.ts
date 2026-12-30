@@ -227,7 +227,9 @@ export async function multipartStorageUpload(
         });
         uploadId = tag(await response.text(), 'UploadId');
       } catch (error) {
-        if (!(error instanceof StorageRefusal) || error.status === 413) throw error;
+        // Refused or out of reach: TUS may still get through. A file too large is too large there too.
+        const tooLarge = error instanceof StorageRefusal && error.status === 413;
+        if (halt.signal.aborted || tooLarge) throw error;
       }
       if (!uploadId) return null;
       params.onUploadUrl?.(uploadUrl());
@@ -236,7 +238,8 @@ export async function multipartStorageUpload(
 
     let sent = 0;
     for (const part of held.keys()) sent += slice(part).size;
-    report(sent);
+    // Pieces from an earlier run count once Storage answers for the upload: it may have expired.
+    if (!saved) report(0);
     const waiting = Array.from({ length: partCount }, (_, index) => index + 1).filter(
       (part) => !held.has(part),
     );
@@ -284,6 +287,7 @@ export async function multipartStorageUpload(
     // S3 can answer 200 and then report a failure in the body.
     if ((await response.text()).includes('<Error>'))
       throw new Error('joining the parts failed; try again');
+    report(file.size);
     return { uploadUrl: uploadUrl() };
   } catch (error) {
     // Storage no longer knows the upload: it was joined and the answer was lost, or it expired.
