@@ -303,6 +303,21 @@ describe('waitingRows', () => {
     expect(facebook?.button).toMatchObject({ kind: 'href', tone: 'warn', icon: 'open' });
   });
 
+  it("production's old `body` and `actions` (the first post again) add no row", () => {
+    const first = posts.items?.[0];
+    if (!first) throw new Error('the fixture names a first post');
+    const withOld: AlertData = {
+      ...posts,
+      body: `${first.title}: ${first.body}`,
+      ...(first.action ? { actions: [first.action] } : {}),
+    };
+    const keys = (data: AlertData) =>
+      waitingRows(
+        input({ posts: { module: module('m-posts', 'publish-failed-alert'), data } }),
+      ).map((row) => row.key);
+    expect(keys(withOld)).toEqual(keys(posts));
+  });
+
   it('is empty with nothing waiting', () => {
     expect(waitingRows(input({ posts: null, scouts: [], actions: [] }))).toEqual([]);
   });

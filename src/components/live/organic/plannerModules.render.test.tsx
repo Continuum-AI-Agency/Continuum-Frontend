@@ -256,6 +256,20 @@ describe('Publicaciones que no salieron', () => {
     expect(sent).toEqual([]);
   });
 
+  it('production also names the first post in the old `body` and `actions`: it is drawn once', () => {
+    const first = FAILED.items?.[0];
+    if (!first?.action) throw new Error('the fixture names a first post with a button');
+    drawFailed(true, {
+      ...FAILED,
+      body: `${first.title}: ${first.body}`,
+      actions: [first.action],
+    });
+    expect(screen.getAllByText('LinkedIn · 2 publicaciones')).toHaveLength(1);
+    expect(screen.queryByText(`${first.title}: ${first.body}`)).toBeNull();
+    expect(screen.getAllByText('Reconectar LinkedIn')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-failure-row]')).toHaveLength(3);
+  });
+
   it('a read without rows draws as the alert it always was', () => {
     drawFailed(true, { severity: 'warning', headline: 'Old read' });
     expect(screen.getByText('fallback')).toBeTruthy();
