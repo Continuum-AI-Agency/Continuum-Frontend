@@ -28,6 +28,7 @@ export const FIX_LIB_NOW = new Date('2026-12-29T03:00:00.000Z');
 const id = (n: number) => `00000000-0000-4000-8000-0000000ca${String(n).padStart(3, '0')}`;
 export const FIX_CALL_REVIEW = id(1);
 export const FIX_CALL_KICKOFF = id(7);
+export const FIX_CALL_NOVEMBER = id(5);
 
 const ANA: CallParticipant = { name: 'Ana López', side: 'agency' };
 const MARCO: CallParticipant = { name: 'Marco Ruiz', side: 'agency' };
@@ -394,6 +395,103 @@ export function fixKickoffPage(): CallPageResponse {
   };
 }
 
+/**
+ * L6 / L6b: «Revisión mensual de noviembre» (25 Nov, pasted by Ana), the call a chat answer cites at
+ * «min 22:02». Kept: its lines from 18:02 to 26:40, the mockup's nine around the decision. Gone: the
+ * brand keeps the words 2 weeks, so they went on 10 Dec; the decision stays, with who and the minute.
+ */
+export function fixNovemberPage({ gone = false }: { gone?: boolean } = {}): CallPageResponse {
+  const base = FIX_LIB_CALLS[4] as CallLibraryRow;
+  const said: [string, 'Ana' | 'Diego' | 'Laura', string, CallPageLine['mark']][] = [
+    ['18:02', 'Diego', 'Google no nos trae clases, bájale a la mitad en diciembre.', 'platform'],
+    ['18:30', 'Ana', 'Va, lo preparo para que lo apruebes.', null],
+    ['19:10', 'Laura', '¿Y el Buen Fin cómo nos fue al final?', null],
+    ['19:45', 'Ana', 'Ahora lo vemos, traje los números de la semana.', null],
+    ['20:34', 'Ana', 'Pasemos a lo del Buen Fin.', null],
+    ['20:51', 'Laura', 'Entraron 140 inscripciones esa semana.', null],
+    ['21:15', 'Diego', 'El descuento del Buen Fin nos llenó de gente que no se quedó.', null],
+    ['21:40', 'Ana', 'Lo vimos: 6 de cada 10 que entraron con descuento no renovaron.', null],
+    [
+      '22:02',
+      'Diego',
+      'Entonces el año que viene nada de descuento. Mejor clase gratis.',
+      'decision',
+    ],
+    ['22:30', 'Ana', 'Va, lo dejo anotado como decisión.', null],
+    ['23:05', 'Laura', '¿Y lo de Google cómo quedó?', null],
+    ['23:12', 'Ana', 'Lo bajo a la mitad a partir del 1 de diciembre.', null],
+    ['24:40', 'Diego', 'Perfecto. ¿Qué más traes para enero?', null],
+    ['25:30', 'Ana', 'Dos ideas: el reel de rutina y una clase gratis por inscripción.', null],
+    ['26:40', 'Ana', 'Para enero probemos el reel de rutina como anuncio.', 'request'],
+  ];
+  const lines: CallPageLine[] = said.map(([clock, speaker, text, mark], idx) => ({
+    idx,
+    atSeconds: s(clock),
+    side: speaker === 'Ana' ? 'agency' : 'client',
+    speaker,
+    text,
+    mark,
+  }));
+  const kept = (over: Partial<CallPageItem> & Pick<CallPageItem, 'title'>) =>
+    item(gone ? { ...over, lineIdx: null, quote: null } : over);
+  return {
+    call: {
+      ...base,
+      language: 'es',
+      byName: 'Ana',
+      ...(gone
+        ? {
+            words: {
+              state: 'gone' as const,
+              at: '2026-12-10T10:20:00.000Z',
+              reason: 'retention' as const,
+              byName: null,
+            },
+          }
+        : {}),
+    },
+    retention: gone ? { ...FIX_RETENTION, retainDays: 14 } : FIX_RETENTION,
+    canDelete: true,
+    lines: gone ? [] : lines,
+    decisions: [
+      kept({
+        title: 'No repetir el descuento del Buen Fin',
+        who: 'Diego',
+        side: 'client',
+        atSeconds: s('22:02'),
+        lineIdx: 8,
+        quote: 'Entonces el año que viene nada de descuento. Mejor clase gratis.',
+      }),
+    ],
+    platform: [
+      kept({
+        title: 'Bajar Google a la mitad en diciembre',
+        who: 'Diego',
+        side: 'client',
+        atSeconds: s('18:02'),
+        lineIdx: 0,
+        quote: 'Google no nos trae clases, bájale a la mitad en diciembre.',
+        state: 'done',
+        cardStatus: 'applied',
+        platform: 'google',
+      }),
+    ],
+    tasks: [
+      kept({
+        title: 'Probar el reel de rutina como anuncio en enero',
+        who: 'Ana',
+        side: 'agency',
+        atSeconds: s('26:40'),
+        lineIdx: 14,
+        quote: 'Para enero probemos el reel de rutina como anuncio.',
+        state: 'not_yet',
+        executionState: 'to_approve',
+      }),
+    ],
+    board: null,
+  };
+}
+
 /** Marks every word that starts with the search (and its plural), as the Backend's search does. */
 export function marksOf(text: string, q: string): CallTextMark[] {
   const marks: CallTextMark[] = [];
@@ -524,7 +622,13 @@ export function fixSearch(q = 'descuento'): CallSearchResponse {
 
 /** An in-page Backend over the fixtures: what the harness and the render tests read. */
 export function fixCallLibraryApi(
-  opts: { canChange?: boolean; delayMs?: number; calls?: CallLibraryRow[] } = {},
+  opts: {
+    canChange?: boolean;
+    delayMs?: number;
+    calls?: CallLibraryRow[];
+    /** L6b: the November call's words are gone (the brand keeps them 2 weeks). */
+    novemberGone?: boolean;
+  } = {},
 ): CallLibraryApi {
   let retention = FIX_RETENTION;
   let calls = opts.calls ?? FIX_LIB_CALLS;
@@ -538,6 +642,7 @@ export function fixCallLibraryApi(
     page: (_brandId, callId) => {
       if (callId === FIX_CALL_KICKOFF) return wait(fixKickoffPage());
       if (callId === FIX_CALL_REVIEW) return wait(fixReviewPage());
+      if (callId === FIX_CALL_NOVEMBER) return wait(fixNovemberPage({ gone: opts.novemberGone }));
       const found = calls.find((call) => call.id === callId);
       if (!found) return Promise.reject(new ApiError('not found', 404));
       return wait({

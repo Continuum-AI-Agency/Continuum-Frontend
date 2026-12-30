@@ -35,11 +35,15 @@ import {
   clockTime,
   dayLabel,
   durationLabel,
+  lineAt,
   minuteClock,
   personColors,
   personKey,
   shortDate,
 } from './format';
+
+export { lineAt };
+
 import { Avatar, itemPill, Marked, PLATFORM_NAME, SourceIcon, StatePill } from './parts';
 
 export type CallPageProps = {
@@ -438,18 +442,6 @@ const MARK_STYLE = {
   request: 'bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200',
   platform: 'bg-[var(--live-chrome-good-soft)] text-[var(--live-chrome-good)]',
 } as const;
-
-/** The line a second falls on: the last one that starts at or before it. */
-export function lineAt(lines: readonly CallPageLine[], atSeconds: number | null): number | null {
-  if (atSeconds === null) return null;
-  let found: number | null = null;
-  for (const line of lines) {
-    if (line.atSeconds === null) continue;
-    if (line.atSeconds <= atSeconds) found = line.idx;
-    else break;
-  }
-  return found ?? lines.find((line) => line.atSeconds !== null)?.idx ?? null;
-}
 
 function foldMarks(text: string, q: string) {
   const needle = q.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

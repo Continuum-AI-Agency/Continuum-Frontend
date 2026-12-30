@@ -19,7 +19,13 @@ import {
 import { type ReactNode, type Ref, Suspense } from 'react';
 import { SafeMarkdown } from '@/components/ui/SafeMarkdownLazy';
 import { lazyPart } from '../now/lazyPart';
-import { type AskFromChat, ChatNotices, ChatOptions, ChatPosts } from './ChatLines';
+import {
+  type AskFromChat,
+  ChatCallsNotices,
+  ChatNotices,
+  ChatOptions,
+  ChatPosts,
+} from './ChatLines';
 import { useChatCopy } from './copy';
 import { SENTENCE_END } from './shortAnswer';
 
@@ -93,6 +99,10 @@ export function ChatAnswer({
   const { lead, rest } = splitLead(dropProcessOpener(text));
   const { open, detail } = splitChatDetail(rest);
   const done = mode === 'static';
+  // A call whose words are gone is said under the answer's first sentence (L6b); the other notices
+  // close the answer, as before.
+  const callsNotices = notices.filter((notice) => notice.about === 'calls');
+  const otherNotices = notices.filter((notice) => notice.about !== 'calls');
   const prose = (
     <>
       {lead ? (
@@ -100,6 +110,7 @@ export function ChatAnswer({
           <SafeMarkdown className={INHERIT_SIZE} content={lead} mode={mode} variant="chat" />
         </div>
       ) : null}
+      <ChatCallsNotices notices={callsNotices} />
       {open ? (
         <div className="text-foreground text-sm leading-relaxed" data-chat-body="">
           <SafeMarkdown content={open} mode={mode} variant="chat" />
@@ -119,7 +130,7 @@ export function ChatAnswer({
         prose
       )}
       {fold}
-      {done ? <ChatNotices brandId={brandId} notices={notices} /> : null}
+      {done ? <ChatNotices brandId={brandId} notices={otherNotices} /> : null}
       {done ? <ChatPosts onAsk={onAsk} posts={posts} /> : null}
       {done ? <ChatOptions onAsk={onAsk} options={options} /> : null}
       {actions.length > 0 && done ? (

@@ -53,7 +53,7 @@ import { CallRetentionDialog } from './CallRetentionDialog';
 import { type CallsSearchOnly, CallsSearchResults } from './CallsSearchResults';
 import { CallsTable } from './CallsTable';
 import { callsCopy } from './copy';
-import { type CallsLang, personColors } from './format';
+import { type CallsLang, personColors, saveText } from './format';
 import { CALLS_SCRIM, SourceIcon } from './parts';
 
 type Origin = 'all' | 'listen' | 'file' | 'granola';
@@ -535,13 +535,4 @@ function uniquePeople(calls: readonly CallLibraryRow[]): CallParticipant[] {
   for (const call of calls)
     for (const p of call.participants) if (!seen.has(p.name)) seen.set(p.name, p);
   return [...seen.values()];
-}
-
-function saveText(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

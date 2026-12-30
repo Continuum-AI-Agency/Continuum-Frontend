@@ -2,7 +2,7 @@
 // «lun 28 dic», «12:15», «28 mar», «08:12», «34 min». No trailing dots on the short names (the
 // approved screens write «dic», never «dic.»).
 
-import type { CallParticipant } from '@continuum/contracts';
+import type { CallPageLine, CallParticipant } from '@continuum/contracts';
 
 export type CallsLang = 'es' | 'en';
 
@@ -98,3 +98,25 @@ export function personColors(people: readonly CallParticipant[]): Map<string, st
 
 export const personKey = (person: Pick<CallParticipant, 'name' | 'side'>) =>
   `${person.side ?? ''}:${person.name.toLowerCase()}`;
+
+/** The line a second falls on: the last one that starts at or before it (the first, before any). */
+export function lineAt(lines: readonly CallPageLine[], atSeconds: number | null): number | null {
+  if (atSeconds === null) return null;
+  let found: number | null = null;
+  for (const line of lines) {
+    if (line.atSeconds === null) continue;
+    if (line.atSeconds <= atSeconds) found = line.idx;
+    else break;
+  }
+  return found ?? lines.find((line) => line.atSeconds !== null)?.idx ?? null;
+}
+
+/** Hands the person a text file (the transcript's .txt). */
+export function saveText(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

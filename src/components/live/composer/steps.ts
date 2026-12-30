@@ -20,6 +20,7 @@ const PLATFORMS: readonly [string, string][] = [
 
 /** The first subject whose words a name carries; order matters ("ad sets" before "ads"). */
 const SUBJECTS: readonly [(words: readonly string[]) => boolean, Words][] = [
+  [(w) => w.includes('call') || w.includes('calls'), { es: 'llamadas', en: 'calls' }],
   [(w) => w.includes('competitor'), { es: 'la competencia', en: 'competitors' }],
   [
     (w) => w.includes('keyword') || w.includes('keywords') || w.includes('search'),
@@ -104,6 +105,23 @@ export function stepLabel(tool: string, locale: ChatLocale): string {
   return `${locale === 'es' ? 'Leyó' : 'Read'} ${what}${where}`;
 }
 
+/**
+ * A read of the brand's calls that names them (L6): «Leyó 1 llamada: Revisión mensual de
+ * noviembre». Two are named; more are counted.
+ */
+export function callsStepLabel(titles: readonly string[], locale: ChatLocale): string {
+  const n = titles.length;
+  const named = titles.slice(0, 2).join(' · ');
+  const more = n > 2 ? (locale === 'es' ? ` y ${n - 2} más` : ` and ${n - 2} more`) : '';
+  if (locale === 'es') return `Leyó ${n} ${n === 1 ? 'llamada' : 'llamadas'}: ${named}${more}`;
+  return `Read ${n} ${n === 1 ? 'call' : 'calls'}: ${named}${more}`;
+}
+
+const isCallsTool = (tool: string) => {
+  const words = wordsOf(tool);
+  return words.includes('call') || words.includes('calls');
+};
+
 /** The verb of a finished step, as the step still running ("Leyó" → "Leyendo"). */
 const DOING: Record<string, string> = {
   Leyó: 'Leyendo',
@@ -132,11 +150,16 @@ export function turnSteps(
   tools: readonly string[],
   pending: readonly string[],
   locale: ChatLocale,
+  /** The calls the turn read, by title (`call_library` read): the step names them. */
+  callTitles: readonly string[] = [],
 ): TurnStep[] {
   const running = new Set(pending);
   const steps = new Map<string, boolean>();
   for (const tool of tools) {
-    const label = stepLabel(tool, locale);
+    const label =
+      callTitles.length > 0 && isCallsTool(tool)
+        ? callsStepLabel(callTitles, locale)
+        : stepLabel(tool, locale);
     const done = !running.has(tool);
     steps.set(label, (steps.get(label) ?? true) && done);
   }

@@ -210,6 +210,76 @@ export function callsCopy(lang: CallsLang) {
         ? `Las palabras de esta llamada se borraron el ${when}${byName ? ` (las borró ${byName})` : ''}. Lo que quedó de la llamada sigue aquí.`
         : `This call’s words were deleted on ${when}${byName ? ` (by ${byName})` : ''}. What stayed of the call is still here.`,
     atTime: (date: string, time: string) => (es ? `${date} a las ${time}` : `${date} at ${time}`),
+    // a «min» link of a chat answer, opened beside the chat (L6 / L6b)
+    sheet: {
+      kicker: (minute: string | null, kept: boolean) =>
+        minute
+          ? kept
+            ? es
+              ? `Transcripción · abierta en el ${minute}`
+              : `Transcript · opened at ${minute}`
+            : es
+              ? `Transcripción · ${minute}`
+              : `Transcript · ${minute}`
+          : es
+            ? 'Transcripción'
+            : 'Transcript',
+      pastedBy: (name: string | null) =>
+        es ? `pegada${name ? ` por ${name}` : ''}` : `pasted${name ? ` by ${name}` : ''}`,
+      uploadedBy: (name: string | null) =>
+        es ? `subida${name ? ` por ${name}` : ''}` : `uploaded${name ? ` by ${name}` : ''}`,
+      heardBy: (name: string | null) =>
+        es
+          ? `escuchada en Live${name ? ` por ${name}` : ''}`
+          : `heard in Live${name ? ` by ${name}` : ''}`,
+      fromGranola: es ? 'de Granola' : 'from Granola',
+      people: (names: readonly string[]) =>
+        names.length <= 1
+          ? (names[0] ?? '')
+          : `${names.slice(0, -1).join(', ')} ${es ? 'y' : 'and'} ${names.at(-1)}`,
+      footKept: (date: string | null) =>
+        date
+          ? es
+            ? `Solo la agencia · guardada hasta el ${date}`
+            : `Agency only · kept until ${date}`
+          : es
+            ? 'Solo la agencia · guardada sin vencimiento'
+            : 'Agency only · kept with no expiry',
+      footGone: es ? 'Solo la agencia' : 'Agency only',
+      openInLibrary: es ? 'Abrir en la Biblioteca' : 'Open in the Library',
+      txt: '.txt',
+      downloadTxt: es ? 'Descargar la transcripción (.txt)' : 'Download the transcript (.txt)',
+      close: es ? 'Cerrar' : 'Close',
+      goneBody: (when: string) =>
+        es
+          ? `Las palabras de esta llamada se borraron el ${when}. Lo que quedó sigue aquí.`
+          : `This call’s words were deleted on ${when}. What stayed is still here.`,
+      itemKicker: (kind: 'decision' | 'platform' | 'task', minute: string | null) => {
+        const what = es
+          ? kind === 'decision'
+            ? 'Decisión'
+            : kind === 'platform'
+              ? 'Cambio'
+              : 'Tarea'
+          : kind === 'decision'
+            ? 'Decision'
+            : kind === 'platform'
+              ? 'Change'
+              : 'Task';
+        return minute ? `${what} · ${minute}` : what;
+      },
+      whatStayed: es ? 'Lo que quedó' : 'What stayed',
+      loading: es ? 'Abriendo la llamada…' : 'Opening the call…',
+      missing: es
+        ? 'Esta llamada ya no está en la Biblioteca.'
+        : 'This call is no longer in the Library.',
+      refused: es
+        ? 'Las llamadas son del equipo de la agencia: no las puedes abrir.'
+        : 'The calls belong to the agency team: you cannot open them.',
+      failed: es
+        ? 'No pude abrir la llamada. Inténtalo de nuevo.'
+        : 'The call did not open. Try again.',
+    },
     keptList: {
       title: es ? 'Título, fecha y duración' : 'Title, date and length',
       people: es ? 'Quién participó' : 'Who took part',
