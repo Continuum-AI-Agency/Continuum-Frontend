@@ -283,8 +283,8 @@ describe('«Semana orgánica» on Ahora', () => {
       'Interacciones3,140+4%',
       // No change for what went out: what it is out of, and what did not go out.
       'Publicadas9 de 156 no salieron',
-      // Followers as counted, no plus sign added; the change says it fell.
-      'Seguidores nuevos212−3%',
+      // New followers are a gain, signed as the approved mockup draws them; the change says it fell.
+      'Seguidores nuevos+212−3%',
     ]);
   });
 

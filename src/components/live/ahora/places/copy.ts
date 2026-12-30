@@ -91,6 +91,8 @@ const ES = {
     of: (total: number) => `de ${total.toLocaleString('en-US')}`,
     /** A figure the networks have not measured yet: said in words, never «—». */
     unmeasured: 'Sin medir todavía',
+    /** The figure the week drew as a gain, «+212» (the Backend's label for it). */
+    newFollowers: 'Seguidores nuevos',
   },
   planner: {
     open: 'Abrir el planner',
@@ -221,6 +223,7 @@ const EN: typeof ES = {
   organicWeek: {
     of: (total: number) => `of ${total.toLocaleString('en-US')}`,
     unmeasured: 'Not measured yet',
+    newFollowers: 'New followers',
   },
   planner: {
     open: 'Open the planner',
