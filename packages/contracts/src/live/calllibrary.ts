@@ -299,6 +299,8 @@ export const callPageItemSchema = z.object({
   executionState: z.enum(EXECUTION_CARD_STATES).nullable(),
   /** A platform change's card status (Aplicado en Meta · No se aplicó). */
   cardStatus: callCardStatusSchema.nullable(),
+  /** The platform a platform change is on («Cambios en Meta»); null for every other item. */
+  platform: z.enum(['meta', 'google']).nullable(),
   /** A task's day (ISO date). */
   dueAt: z.string().nullable(),
 });

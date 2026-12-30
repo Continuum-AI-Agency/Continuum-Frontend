@@ -2,6 +2,7 @@
 // languages Live ships in, with «tú». Every quote, title and figure on a card arrives from the
 // Backend's reading of the call's own words; only the frame around them is written here.
 
+import { CALL_WORDS_RETAIN_DAYS, type CallWordsRetainDays, callRetentionLabel } from '@continuum/contracts';
 import { useLocale } from 'next-intl';
 
 export type CallLiveLocale = 'es' | 'en';
@@ -11,6 +12,11 @@ export function callLiveLocaleOf(locale: string | null | undefined): CallLiveLoc
 }
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many.replace('#', String(n)));
+// The brand's retention in its setting's own words (3 meses, not 90 días), when it is one of them.
+const keptFor = (days: number, lang: 'es' | 'en') =>
+  (CALL_WORDS_RETAIN_DAYS as readonly number[]).includes(days)
+    ? callRetentionLabel(days as CallWordsRetainDays, lang)
+    : null;
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const ES = {
@@ -176,7 +182,7 @@ const ES = {
   seeTranscript: 'Ver la transcripción',
   transcriptGone: (days: number | null) =>
     days
-      ? `La transcripción ya no está guardada: se guarda ${plural(days, '1 día', '# días')}.`
+      ? `La transcripción ya no está guardada: se guarda ${keptFor(days, 'es') ?? plural(days, '1 día', '# días')}.`
       : 'La transcripción ya no está guardada.',
   transcriptTitle: 'Transcripción',
   transcriptLead: 'Solo lectura: así quedó guardada, con quién habló y en qué minuto.',
@@ -408,7 +414,7 @@ const EN: CallLiveCopy = {
   seeTranscript: 'See the transcript',
   transcriptGone: (days) =>
     days
-      ? `The transcript is no longer saved: transcripts are kept ${days === 1 ? '1 day' : `${days} days`}.`
+      ? `The transcript is no longer saved: transcripts are kept ${keptFor(days, 'en') ?? (days === 1 ? '1 day' : `${days} days`)}.`
       : 'The transcript is no longer saved.',
   transcriptTitle: 'Transcript',
   transcriptLead: 'Read-only: as it was saved, with who spoke and at what minute.',

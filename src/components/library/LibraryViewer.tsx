@@ -107,6 +107,7 @@ import { useProjects } from '@/lib/projects';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { LibraryBoardView } from './board/LibraryBoardView';
+import { LibraryCallsPane } from './calls/LibraryCallsPane';
 import AssetDetailModal from './detail/AssetDetailMessages';
 import { FigmaImportDialog } from './FigmaImportDialog';
 import { FontUploadReviewDialog } from './FontUploadReviewDialog';
@@ -192,6 +193,8 @@ type Props = {
   initialSavedViews: LibrarySavedView[];
   captionStyle: CaptionStyle;
   section: LibrarySection;
+  /** The brand's name, which «Llamadas» says in its subtitle and its retention setting. */
+  brandName?: string;
   initialDeepLink?: CommentDeepLink;
   /** The user's saved layout + card options (media.library_view_preferences). */
   initialViewConfig?: CollectionViewConfig;
@@ -209,6 +212,7 @@ export function LibraryViewer({
   initialSavedViews,
   captionStyle,
   section,
+  brandName = '',
   initialDeepLink,
   initialViewConfig = {},
   initialTrashOpen = false,
@@ -423,6 +427,8 @@ export function LibraryViewer({
   const showTemplates = initialBrowseQuery.templateOnly;
   const showTypography = section === 'typography';
   const showPipelines = section === 'pipelines';
+  // «Llamadas» has its own header, search and list: the media column stays mounted but hidden.
+  const showCalls = section === 'calls';
   const showElements = initialBrowseQuery.destination === 'elements';
   // Only fetched for the two panels that read it — the creative grid must not pay for a
   // template list nobody asked for.
@@ -1028,6 +1034,21 @@ export function LibraryViewer({
             {browseRail}
           </div>
 
+          {showCalls ? (
+            <div className="relative flex min-w-0 flex-1 flex-col gap-[var(--app-shell-gap)] overflow-y-auto p-[var(--card-pad)]">
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2 self-start md:hidden"
+                onClick={() => setBrowseOpen(true)}
+              >
+                <Menu className="size-4" />
+                {translateUi('browse_3227aa96')}
+              </Button>
+              <LibraryCallsPane brandId={brandId} brandName={brandName} />
+            </div>
+          ) : null}
+
           {/* biome-ignore lint/a11y/noStaticElementInteractions: full-area drag-and-drop upload surface; the keyboard-accessible path is the Upload button above */}
           <div
             className={cn(
@@ -1036,6 +1057,7 @@ export function LibraryViewer({
               // wide enough to spare it; below that the panel floats over the
               // grid (still scrollable — there is no scrim and no scroll lock).
               detailAsset && 'min-[1500px]:pr-[58rem]',
+              showCalls && 'hidden',
             )}
             onDragEnter={handleDragEnter}
             onDragOver={(e) => e.preventDefault()}

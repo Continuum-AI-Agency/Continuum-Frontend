@@ -15,6 +15,7 @@ mock.module('@/lib/brands/active-brand-context', () => ({
   getActiveBrandContext: async () => ({
     activeBrandId: BRAND_ID,
     permissions: [],
+    brandSummaries: [],
     brandAccess: { billingLive: false, products: [], entitlements: null, legacyTier: 0 },
   }),
 }));

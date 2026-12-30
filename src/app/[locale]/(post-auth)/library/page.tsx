@@ -272,6 +272,7 @@ async function LibraryContent({ searchParams }: { searchParams: LibrarySearchPar
       initialSavedViews={savedViews}
       captionStyle={buildCaptionStyle(brandStyle)}
       section={parseLibrarySection(first(searchParams.section))}
+      brandName={context.brandSummaries.find((brand) => brand.id === activeBrandId)?.name ?? ''}
       initialBrowseQuery={initialBrowseQuery}
       initialDetailAsset={requestedAssets[0] ?? null}
       initialDeepLink={initialDeepLink}
