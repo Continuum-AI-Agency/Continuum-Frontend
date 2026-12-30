@@ -11,14 +11,13 @@ import { ChevronDown } from '@/components/icons';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { type IndexCopy, useIndexCopy } from './copy';
-import { currentRowOnPage, focusPart, goToGroup, goToTarget } from './go';
+import { currentRowOnPage, focusPart, goToGroup, goToRow } from './go';
 import {
   allRows,
   shownRows,
   type TabIndexGroup,
   type TabIndexModel,
   type TabIndexRow,
-  type TabIndexTarget,
 } from './model';
 import {
   type IndexTab,
@@ -230,7 +229,7 @@ export function TabIndexSheet({
 }) {
   const copy = useIndexCopy();
   // What to do once the sheet has closed: go to a part (the page can scroll again), or an action.
-  const after = useRef<{ target: TabIndexTarget } | { action: () => void } | null>(null);
+  const after = useRef<{ row: TabIndexRow } | { action: () => void } | null>(null);
   const active = tabs.find((tab) => tab.key === activeKey) ?? null;
   const chips = useRef<HTMLDivElement>(null);
   // The open tab's chip in view, also when it sits past the screen's edge.
@@ -257,7 +256,7 @@ export function TabIndexSheet({
           next.action();
           return;
         }
-        const node = goToTarget(next.target);
+        const node = goToRow(next.row);
         if (node) focusPart(node);
       }}
     >
@@ -317,7 +316,7 @@ export function TabIndexSheet({
           brandId={brandId}
           tab={active}
           onGo={(row) => {
-            after.current = { target: row.target };
+            after.current = { row };
             onOpenChange(false);
           }}
           onGoGroup={(group) => {
