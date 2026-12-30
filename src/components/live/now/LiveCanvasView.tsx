@@ -42,6 +42,7 @@ import {
 } from '../ahora/AhoraParts';
 import { type AhoraLine, ahoraLayout } from '../ahora/layout';
 import { LivePauseBanner } from '../ahora/PauseBanner';
+import { AhoraPauseSummary } from '../ahora/PauseSummary';
 import { LivePauseProvider, useFramePause } from '../ahora/paused';
 import { ahoraPlaceOf, ahoraToday } from '../ahora/places';
 import { AhoraQuestions } from '../ahora/places/Questions';
@@ -449,8 +450,21 @@ function CanvasLayer({
             // The Live frame draws the banner on every tab; drawn without a frame (the gallery, a
             // test), Ahora draws it itself.
             banner={
-              pause && framePause === undefined ? (
-                <LivePauseBanner locale={locale} pause={pause} />
+              pause && (framePause === undefined || (ahora && pause.summary)) ? (
+                <>
+                  {framePause === undefined ? (
+                    <LivePauseBanner locale={locale} pause={pause} />
+                  ) : null}
+                  {/* S5's summary opens Ahora while paused: what waits, from stored counts. */}
+                  {ahora && pause.summary ? (
+                    <AhoraPauseSummary
+                      className="mt-4"
+                      locale={locale}
+                      summary={pause.summary}
+                      today={ahoraDay?.today ?? null}
+                    />
+                  ) : null}
+                </>
               ) : undefined
             }
             stream={stream}

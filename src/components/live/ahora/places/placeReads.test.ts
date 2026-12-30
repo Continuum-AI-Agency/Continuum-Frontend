@@ -25,6 +25,7 @@ import {
   organicWeekOf,
   overnightOf,
   pacingOf,
+  pauseSummaryRead,
   plannerWeekOf,
   studioOf,
 } from './placeReads';
@@ -399,5 +400,32 @@ describe('competitionOf', () => {
 
   it('has nothing to say when no competitor launched', () => {
     expect(competitionOf(news('morning'), '2026-12-30', 'es')).toBeNull();
+  });
+});
+
+describe('pauseSummaryRead', () => {
+  const summary = {
+    postsWaiting: 4,
+    week: { from: '2026-12-28', to: '2027-01-03' },
+    approvalsWaiting: 5,
+    campaignsRunning: { count: 3, platforms: ['meta', 'google'], asOf: '2026-12-29T09:00:00.000Z' },
+  };
+
+  it('says the week, and a sync from yesterday is not an old read', () => {
+    expect(pauseSummaryRead(summary, '2026-12-30', 'es')).toEqual({
+      postsWaiting: 4,
+      span: 'lun 28 dic – dom 3 ene',
+      approvalsWaiting: 5,
+      campaigns: { count: 3, platforms: 'Meta y Google', readOn: null },
+    });
+  });
+
+  it('a sync from before yesterday says its day; no campaign running is no campaigns figure', () => {
+    expect(pauseSummaryRead(summary, '2027-01-02', 'es').campaigns?.readOn).toBe('29 dic');
+    const none = { ...summary, campaignsRunning: { ...summary.campaignsRunning, count: 0 } };
+    expect(pauseSummaryRead(none, '2026-12-30', 'es').campaigns).toBeNull();
+    expect(
+      pauseSummaryRead({ ...summary, campaignsRunning: null }, '2026-12-30', 'es').campaigns,
+    ).toBeNull();
   });
 });

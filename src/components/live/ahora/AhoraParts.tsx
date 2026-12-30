@@ -219,7 +219,11 @@ export function AhoraLines({
         : t('live_ahora_paused_watch_note_undated');
     if (line.id === 'best') return t('live_ahora_paused_note_best');
     if (line.id === 'organicWeek') return t('live_ahora_paused_note_organic');
-    if (line.id === 'planner') return t('live_ahora_paused_note_planner');
+    // The planner's line says how many posts wait, from the pause's own counts when it has them.
+    if (line.id === 'planner')
+      return pause?.summary
+        ? t('live_ahora_paused_note_planner_count', { count: pause.summary.postsWaiting })
+        : t('live_ahora_paused_note_planner');
     return t('live_ahora_paused_note');
   };
   const arrange = useArrange(ahora);

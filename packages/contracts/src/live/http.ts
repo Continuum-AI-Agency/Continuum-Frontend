@@ -146,6 +146,32 @@ const brandIdSchema = z.string().uuid();
  * «Actualizar tarjeta») or `owner` (anyone else on the team asks the owner). A client never gets it:
  * the client view says no billing words.
  */
+/**
+ * What the pause holds back, counted from stored rows (S5's summary; no platform is called). The
+ * planner's paused line says the same `postsWaiting`.
+ */
+export const liveNowPauseSummarySchema = z.object({
+  /** Posts scheduled this week (the brand's Monday to Sunday): none goes out until it is paid. */
+  postsWaiting: z.number().int().nonnegative(),
+  /** The week counted, as the brand's day ids. */
+  week: z.object({ from: z.string(), to: z.string() }),
+  /** Changes waiting for approval (posts going out aside); they apply once it is paid. */
+  approvalsWaiting: z.number().int().nonnegative(),
+  /**
+   * Campaigns with an ad still running on the platform as the last stored sync saw them, which
+   * nobody watches while paused; `asOf` is that sync, so an old read is never said as today's.
+   * Null when no recent sync holds one.
+   */
+  campaignsRunning: z
+    .object({
+      count: z.number().int().nonnegative(),
+      platforms: z.array(z.string().min(1)).max(6),
+      asOf: z.string(),
+    })
+    .nullable(),
+});
+export type LiveNowPauseSummary = z.infer<typeof liveNowPauseSummarySchema>;
+
 export const liveNowPauseSchema = z.object({
   since: z.string().nullable(),
   paidThrough: z.string().nullable(),
@@ -156,6 +182,8 @@ export const liveNowPauseSchema = z.object({
   askedToday: z.boolean().optional(),
   /** The brand's timezone, so every tab says the day as the brand lives it. */
   timeZone: z.string().optional(),
+  /** What the pause holds back; absent when the counts could not be read in time. */
+  summary: liveNowPauseSummarySchema.optional(),
 });
 export type LiveNowPause = z.infer<typeof liveNowPauseSchema>;
 

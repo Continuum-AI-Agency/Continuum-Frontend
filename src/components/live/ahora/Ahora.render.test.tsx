@@ -343,13 +343,49 @@ describe('Ahora on Now', () => {
       document.querySelector(`[data-ahora-paused="${id}"]`)?.textContent ?? null;
     expect(lineOf('best')).toBe('What worked best · your ads and posts are read again once paid');
     expect(lineOf('organicWeek')).toBe('Organic week · read again once paid');
+    // The planner's line says how many posts wait, from the pause's own counts.
     expect(lineOf('planner')).toBe(
-      'This week in the planner · what is scheduled waits until it is paid' +
-        'See the planner (read only)',
+      'This week in the planner · 4 posts waiting' + 'See the planner (read only)',
     );
     const planner = document.querySelector('[data-ahora-paused="planner"] a');
     expect(planner?.getAttribute('href')).toContain('/organic?tab=planner');
     expect(lineOf('pacing')).toBe('Month pacing · your last read is kept and comes back once paid');
+  });
+
+  it('paused: the summary counts what the pause holds back, from the stored counts', async () => {
+    drawNow(servedNow({ pause: 'you' }));
+    await opened();
+    const summary = screen.getByTestId('live-ahora-pause-summary');
+    expect(within(summary).getByTestId('live-ahora-pause-summary-title').textContent).toBe(
+      '4 posts this week will not go out until it is paid',
+    );
+    expect(
+      within(summary)
+        .getAllByTestId('live-ahora-pause-summary-figure')
+        .map((figure) => figure.textContent),
+    ).toEqual([
+      'Posts waiting4Mon Dec 28 – Sun Jan 3',
+      // The campaigns are as the last stored sync saw them, and say that day: never today's.
+      'Unwatched campaigns3still running on Meta · read Dec 26',
+      'Changes to approve5they apply once it is paid',
+    ]);
+    expect(summary.textContent).toContain(
+      'Your ads keep running on Meta. What is paused is what Continuum does for you',
+    );
+  });
+
+  it('paused with no counts read: no summary, and the planner line keeps its general note', async () => {
+    const served = servedNow({ pause: 'you' });
+    drawNow({ ...served, pause: { ...served.pause, summary: undefined } } as typeof served);
+    await opened();
+    expect(screen.queryByTestId('live-ahora-pause-summary')).toBeNull();
+    expect(
+      document
+        .querySelector('[data-ahora-paused="planner"]')
+        ?.textContent?.startsWith(
+          'This week in the planner · what is scheduled waits until it is paid',
+        ),
+    ).toBe(true);
   });
 
   it('paused, for anyone on the team who is not the owner: told who can pay, no pay button', async () => {

@@ -45,6 +45,14 @@ export const AHORA_SCENE_NOW: Record<AhoraScene, string> = {
 export const AHORA_PAUSE: Omit<LiveNowPause, 'payer'> = {
   since: '2026-12-20T15:00:00.000Z',
   paidThrough: '2026-12-26T06:00:00.000Z',
+  // The Backend's counts from stored rows (now/pauseSummary.ts): the campaigns as the last stored
+  // sync, four days old, saw them.
+  summary: {
+    postsWaiting: 4,
+    week: { from: '2026-12-28', to: '2027-01-03' },
+    approvalsWaiting: 5,
+    campaignsRunning: { count: 3, platforms: ['meta'], asOf: '2026-12-26T09:00:00.000Z' },
+  },
 };
 // What the Backend's plan gate (App/live/catalog/planGate.ts) serves without its read for a locked
 // brand: Scout and Optimizer's night (Performance Plus), the planner's week (Organic), and the reads

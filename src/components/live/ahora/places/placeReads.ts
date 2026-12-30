@@ -12,6 +12,7 @@ import {
   type LiveFigure,
   type LiveLocale,
   type LiveModule,
+  type LiveNowPauseSummary,
   type MediaGridData,
   parseArchetypeData,
   type TableData,
@@ -435,6 +436,53 @@ export type CompetitionRead = {
 };
 
 const SHOWN_COMPETITION_ADS = 2;
+
+export type PauseSummaryRead = {
+  postsWaiting: number;
+  /** The week counted, «lun 28 dic – dom 3 ene». */
+  span: string;
+  approvalsWaiting: number;
+  /** The campaigns still running, on which platforms, and the day of an old read; null when none. */
+  campaigns: { count: number; platforms: string; readOn: string | null } | null;
+};
+
+const PLATFORM_NAMES: Record<string, string> = {
+  meta: 'Meta',
+  google: 'Google',
+  tiktok: 'TikTok',
+  linkedin: 'LinkedIn',
+};
+
+/**
+ * S5's summary as Ahora says it, from the pause's stored counts. A campaigns read from before
+ * yesterday says its day (fresh-data rule); no campaign running is no campaigns figure.
+ */
+export function pauseSummaryRead(
+  summary: LiveNowPauseSummary,
+  today: string | null,
+  locale: LiveLocale,
+): PauseSummaryRead {
+  const running = summary.campaignsRunning;
+  const names = (running?.platforms ?? []).map((id) => PLATFORM_NAMES[id] ?? id);
+  const joined =
+    names.length > 1
+      ? `${names.slice(0, -1).join(', ')} ${locale === 'es' ? 'y' : 'and'} ${names.at(-1)}`
+      : (names[0] ?? '');
+  const old = running ? readBefore(running.asOf, today ? dayBefore(today) : null) : null;
+  return {
+    postsWaiting: summary.postsWaiting,
+    span: `${liveDayLabel(summary.week.from, locale)} – ${liveDayLabel(summary.week.to, locale)}`,
+    approvalsWaiting: summary.approvalsWaiting,
+    campaigns:
+      running && running.count > 0 && joined
+        ? {
+            count: running.count,
+            platforms: joined,
+            readOn: old ? formatLiveDate(old, locale) : null,
+          }
+        : null,
+  };
+}
 
 /**
  * «Lo nuevo de tu competencia» as Ahora's S2 draws it: what a competitor launched, the day it was
