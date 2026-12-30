@@ -46,7 +46,7 @@ import {
 import { GALLERY_CANVAS_TURN, galleryCanvas, galleryCanvasId, galleryLede } from './canvas';
 import { galleryChatAnswers } from './chat';
 import type { GalleryLocale } from './fixtures';
-import { type GalleryItem, galleryItems } from './items';
+import { type GalleryItem, galleryItems, OWN_PAGE_STATES } from './items';
 import { GALLERY_OPENING_TABS, galleryOpening, galleryWait } from './opening';
 import '../tokens.generated.css';
 
@@ -404,7 +404,7 @@ export function LiveGallery({
   const wait = kind === 'wait' ? Number(params.get('frame') ?? 0) : null;
   const filter = (item: GalleryItem) =>
     (!kind || item.kind === kind) &&
-    (!state || item.state === state) &&
+    (state ? item.state === state : !OWN_PAGE_STATES.has(item.state)) &&
     (!only || item.id.includes(only));
   const locales = LOCALES.filter((locale) => !lang || locale === lang);
   if (!mounted) return null;

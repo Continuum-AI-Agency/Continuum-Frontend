@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 import type { BrandIntegrationSummary } from '@/lib/integrations/brandProfile';
 
@@ -59,6 +59,19 @@ mock.module('@tanstack/react-query', () => ({
   useQuery: () => ({ data: salesSources, isError: false }),
 }));
 
+let twins: Array<Record<string, unknown>> = [];
+mock.module('./connectionTwins', () => ({
+  useConnectionTwins: () => ({ data: twins, refetch: () => Promise.resolve() }),
+}));
+
+const unlinked: Array<{ brandId: string; ids: string[] }> = [];
+mock.module('@/app/[locale]/(post-auth)/settings/integrations/actions', () => ({
+  applyBrandIntegrationAssignmentsAction: async (brandId: string, ids: string[]) => {
+    unlinked.push({ brandId, ids });
+    return { linked: ids.length };
+  },
+}));
+
 import { BrandIntegrationsSwitcher } from './BrandIntegrationsSwitcher';
 
 function createSummary(): BrandIntegrationSummary {
@@ -89,6 +102,8 @@ describe('BrandIntegrationsSwitcher', () => {
     integrations = createSummary();
     lights = null;
     salesSources = [];
+    twins = [];
+    unlinked.length = 0;
     refreshMock.mockClear();
   });
 
@@ -115,7 +130,7 @@ describe('BrandIntegrationsSwitcher', () => {
     const instagram = screen.getByTestId('connection-row-instagram');
     expect(instagram.getAttribute('data-status')).toBe('off');
     expect(instagram.textContent).toContain('No account chosen for this brand');
-    expect(instagram.textContent).toContain("This brand has no Instagram connected");
+    expect(instagram.textContent).toContain('This brand has no Instagram connected');
     fireEvent.click(screen.getByRole('button', { name: 'Connect · Instagram' }));
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
@@ -214,5 +229,61 @@ describe('BrandIntegrationsSwitcher', () => {
     );
 
     expect(screen.queryByText('Your Meta connection isn’t shared with this brand yet')).toBeNull();
+  });
+
+  it('marks an account linked twice and takes the unused link off the brand, keeping the rest', async () => {
+    const page = (id: string, over: Record<string, unknown> = {}) => ({
+      assignmentId: `as-${id}`,
+      integrationAccountId: id,
+      name: '@shop',
+      alias: null,
+      externalAccountId: 'ig-1',
+      status: 'active',
+      linkedAt: null,
+      providerIntegrationId: `conn-${id}`,
+      type: 'instagram_account',
+      settings: null,
+      ...over,
+    });
+    integrations = {
+      ...createSummary(),
+      instagram: { accounts: [page('ig-new'), page('ig-old', { ownerUserId: 'user-2' })] },
+    } as unknown as BrandIntegrationSummary;
+    twins = [
+      {
+        integrationAccountId: 'ig-new',
+        platform: 'instagram',
+        externalAccountId: 'ig-1',
+        readFrom: true,
+        supersededBy: null,
+        readGrant: 'granted',
+        needsReconnect: false,
+        renewedAt: '2026-12-21T10:00:00.000Z',
+      },
+      {
+        integrationAccountId: 'ig-old',
+        platform: 'instagram',
+        externalAccountId: 'ig-1',
+        readFrom: false,
+        supersededBy: 'ig-new',
+        readGrant: 'lacking',
+        needsReconnect: false,
+        renewedAt: '2025-12-09T10:00:00.000Z',
+      },
+    ];
+    render(
+      <BrandIntegrationsSwitcher
+        initialSummary={integrations}
+        members={[]}
+        currentUserId="user-1"
+      />,
+    );
+
+    expect(screen.getByText('Connected twice')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove this connection' }));
+    await waitFor(() => expect(unlinked).toHaveLength(1));
+    expect(unlinked[0]?.brandId).toBe('brand-1');
+    expect([...(unlinked[0]?.ids ?? [])].sort()).toEqual(['asset-1', 'ig-new']);
+    await waitFor(() => expect(refreshMock).toHaveBeenCalled());
   });
 });

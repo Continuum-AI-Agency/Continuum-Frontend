@@ -375,14 +375,19 @@ function footNote(card: CallCard, copy: CallLiveCopy): string {
   }
 }
 
-/** The red box of a failure: what happened, in the card's language, first words in bold. */
-export function FailureBox({ text }: { text: string }) {
+/**
+ * The red box of a failure: what happened, in the card's language, first words in bold. `detail`
+ * (a module's raw reason, when the box says it in other words) rides as its tooltip and marks the
+ * box as the module's reason.
+ */
+export function FailureBox({ text, detail }: { text: string; detail?: string }) {
   const [first, ...rest] = text.split(/(?<=\.)\s/);
   return (
     <p
       className="flex items-start gap-2 rounded-[var(--live-radius-md)] bg-[color-mix(in_oklab,var(--live-bad)_10%,transparent)] px-3 py-2.5 text-[13px] text-[var(--live-bad-ink)]"
       data-testid="call-failure"
       role="status"
+      {...(detail === undefined ? {} : { 'data-envelope-reason': '', title: detail })}
     >
       <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <span>
