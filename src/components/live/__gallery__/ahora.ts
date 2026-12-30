@@ -418,16 +418,7 @@ function inboxAction(
  * recommendation's status and effect), a budget raise Jaina proposed in a conversation, two drafts
  * the planner holds for Thursday and a rule Claude asked for. By the afternoon only the drafts wait.
  */
-/** An empty approval queue: the real boards had nothing waiting there. */
-const EMPTY_QUEUE: LiveActionsListResponse = {
-  actions: [],
-  pending: 0,
-  access: { role: 'owner', canApprove: true, canApproveAdmin: true },
-  sources: [],
-};
-
 export function ahoraSceneInbox(scene: AhoraScene, locale: GalleryLocale): LiveActionsListResponse {
-  if (isBoard(scene)) return EMPTY_QUEUE;
   const s = (en: string, es: string) => (locale === 'es' ? es : en);
   const pause = inboxAction({
     id: actionId('pause'),
@@ -516,7 +507,14 @@ export function ahoraSceneInbox(scene: AhoraScene, locale: GalleryLocale): LiveA
     sessionRef: { agent: 'mcp', sessionId: 'gallery-session-rule' },
     proposedBy: { agent: 'mcp', userId: READER },
   });
-  const actions = scene === 'afternoon' ? drafts : [pause, budget, ...drafts, rule];
+  // The real boards: drafts waiting for approval, nothing else (none on the quiet one).
+  const actions = isBoard(scene)
+    ? scene === 'quiet'
+      ? []
+      : drafts
+    : scene === 'afternoon'
+      ? drafts
+      : [pause, budget, ...drafts, rule];
   return {
     actions,
     pending: actions.length,
@@ -533,7 +531,14 @@ export function ahoraSceneHistory(
   scene: AhoraScene,
   locale: GalleryLocale,
 ): LiveActionsListResponse {
-  if (isBoard(scene)) return EMPTY_QUEUE;
+  // The real boards had no decided history to show.
+  if (isBoard(scene))
+    return {
+      actions: [],
+      pending: 0,
+      access: { role: 'owner', canApprove: true, canApproveAdmin: true },
+      sources: [],
+    };
   const s = (en: string, es: string) => (locale === 'es' ? es : en);
   const done = (seed: string, title: string, decidedAt: string, session?: [LiveAgent, string]) =>
     inboxAction({
