@@ -6,7 +6,7 @@ import {
   type OrganicStatusTone,
 } from '@continuum/contracts';
 import { cva } from 'class-variance-authority';
-import type { OrganicDraftStatus } from './types';
+import type { OrganicDraftStatus, PlannerPublishPause } from './types';
 
 // The planner encodes exactly two facts on a draft, on two orthogonal axes:
 //
@@ -115,16 +115,37 @@ type DraftStatusTranslator = (key: DraftStatusMessageKey) => string;
 export function draftStatusPresentation(
   status: OrganicDraftStatus,
   translate?: DraftStatusTranslator,
+  pause?: PlannerPublishPause,
 ): DraftStatusPresentation {
   const resolved = DRAFT_STATUS_PRESENTATION[status] ? status : 'draft';
   const presentation = DRAFT_STATUS_PRESENTATION[resolved];
-  return translate
+  const shown = translate
     ? {
         ...presentation,
         label: translate(`draftStatus_${resolved}`),
         hint: translate(`draftHint_${resolved}`),
       }
     : presentation;
+  return pause ? pausedPresentation(shown, pause) : shown;
+}
+
+/**
+ * A post the payment lock holds (billing, owner 2026-12-29): the Backend's words in place of the
+ * status word, in the hue the planner already gives a post that is waiting. The frame stays the
+ * status's own; only the chip and its words change.
+ */
+function pausedPresentation(
+  shown: DraftStatusPresentation,
+  pause: PlannerPublishPause,
+): DraftStatusPresentation {
+  const { pillClassName: _status, ...rest } = shown;
+  return {
+    ...rest,
+    label: pause.label,
+    hint: pause.label,
+    tone: TONE_BADGE.active,
+    strip: TONE_STRIP.active,
+  };
 }
 
 /**

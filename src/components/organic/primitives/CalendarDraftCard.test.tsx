@@ -634,6 +634,52 @@ describe('CalendarDraftCard', () => {
     expect(screen.getByText('Instagram permission missing')).toBeTruthy();
   });
 
+  // Billing lock (owner, 2026-12-29): the Backend's words replace «Scheduled» on the chip and in
+  // the compact card's screen-reader status.
+  it('shows a paused post as paused, in the words the Backend sent', () => {
+    const { container } = render(
+      <CalendarDraftCard
+        draft={{
+          ...draft,
+          status: 'scheduled',
+          publishPause: { state: 'paused', label: 'En pausa hasta que se pague' },
+        }}
+        isSelected={false}
+        isMultiSelected={false}
+        onSelect={mock()}
+        onToggleSelection={mock()}
+      />,
+    );
+
+    expect(screen.getAllByText('En pausa hasta que se pague').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Scheduled')).toBeNull();
+    expect(
+      Array.from(container.querySelectorAll('.sr-only')).some(
+        (node) => node.textContent === 'En pausa hasta que se pague',
+      ),
+    ).toBe(true);
+  });
+
+  it('names a post sent back for a new time by its action, the whole sentence as the hint', () => {
+    const long = 'Estuvo en pausa por el pago más de un día: elige una nueva fecha';
+    const { container } = render(
+      <CalendarDraftCard
+        draft={{
+          ...draft,
+          status: 'draft',
+          publishPause: { state: 'needs_new_time', label: long, short: 'Elige una nueva fecha' },
+        }}
+        isSelected={false}
+        isMultiSelected={false}
+        onSelect={mock()}
+        onToggleSelection={mock()}
+      />,
+    );
+
+    expect(screen.getByText('Elige una nueva fecha')).toBeTruthy();
+    expect(container.querySelector(`[title="${long}"]`)).toBeTruthy();
+  });
+
   it('keeps a published card free of an old publish failure', () => {
     render(
       <CalendarDraftCard

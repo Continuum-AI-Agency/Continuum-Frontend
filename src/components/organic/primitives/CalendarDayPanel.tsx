@@ -51,7 +51,9 @@ export function CalendarEntryRow({
     posted ? entry.integrationAccountId : entry.targetAccountId,
   );
   const accountLabel = account ? accountName(account) : posted ? entry.accountLabel : undefined;
-  const status = draftStatusPresentation(posted ? 'published' : entry.status, uiText);
+  const status = posted
+    ? draftStatusPresentation('published', uiText)
+    : draftStatusPresentation(entry.status, uiText, entry.publishPause);
   const kind = posted ? entry.mediaType?.toLowerCase() : undefined;
   const format = !posted
     ? organicPublishFormatLabel(entry.format, uiText)

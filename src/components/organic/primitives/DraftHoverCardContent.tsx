@@ -44,7 +44,7 @@ export function DraftHoverCardContent({ draft }: { draft: CalendarDestination })
         >
           {delivery.state === 'unconfirmed'
             ? uiText('deliveryUnconfirmedLabel')
-            : draftStatusPresentation(draft.status, uiText).label}
+            : draftStatusPresentation(draft.status, uiText, draft.publishPause).label}
         </span>
         <span className="truncate text-muted-foreground">
           {draft.platforms.map(postPlatformLabel).join(', ') || uiText('unassigned_14d33bd')}
