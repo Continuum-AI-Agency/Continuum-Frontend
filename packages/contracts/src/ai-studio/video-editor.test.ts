@@ -414,3 +414,68 @@ describe('first cuts from a brief', () => {
     expect(restore.brief).toBeUndefined();
   });
 });
+
+// What the Backend sends once an export or a generation settles (editorOps/ship.ts and
+// sources/generate.ts). The workspace parses these with the strict op output, so a key
+// missing here fails the read: E14 (2026-12-19) stuck every export at its last progress
+// on `unrecognized_keys: sha256` and left Apply Back to Planner disabled.
+describe('settled job reads the Backend sends', () => {
+  const sha256 = '72163ab235d0384d93649d6eafcb7538d1a9e3a48aec4d60a0fbe7f0870771c5';
+
+  test('export_status: a completed export with its sha256', () => {
+    const completed = {
+      jobId: '99cc8801-84e2-4b36-a77c-361861b3739d',
+      state: 'completed',
+      progress: 1,
+      assetId: 'be6326ac-8eae-4e6b-a201-ce4696995e09',
+      downloadUrl: 'https://example.supabase.co/storage/v1/object/sign/a.mp4?token=t&download=',
+      sha256,
+    };
+    expect(VIDEO_EDITOR_OPS.export_status.output.parse(completed)).toEqual(completed);
+  });
+
+  test('export_status: a failed export says whether a retry may fix it', () => {
+    const failed = {
+      jobId: 'j',
+      state: 'failed',
+      progress: 0.34,
+      error: 'timeout',
+      retryable: true,
+    };
+    expect(VIDEO_EDITOR_OPS.export_status.output.parse(failed)).toEqual(failed);
+  });
+
+  test('generate_status: a completed generation with its sha256 and what it was billed', () => {
+    const completed = {
+      jobId: 'g',
+      state: 'completed',
+      asset: { assetId: 'a', versionId: 'v', kind: 'video', title: 'Clip', origin: 'generated' },
+      sha256,
+      clipId: 'c',
+      charged: { credits: 120, billed_usd: 1.2, generations: 1 },
+    };
+    expect(VIDEO_EDITOR_OPS.generate_status.output.parse(completed)).toEqual(completed);
+    const failed = { jobId: 'g', state: 'failed', error: 'outage', retryable: true };
+    expect(VIDEO_EDITOR_OPS.generate_status.output.parse(failed)).toEqual(failed);
+  });
+
+  test('generate: a replayed job with its price', () => {
+    const started = {
+      jobId: 'g',
+      state: 'queued',
+      replayed: true,
+      cost: { expected_usd: 1.2, expected_credits: 120, unpriced: [] },
+    };
+    expect(VIDEO_EDITOR_OPS.generate.output.parse(started)).toEqual(started);
+  });
+
+  test('a key the Backend never sends is still refused', () => {
+    expect(
+      VIDEO_EDITOR_OPS.export_status.output.safeParse({
+        jobId: 'j',
+        state: 'queued',
+        checksum: 'x',
+      }).success,
+    ).toBe(false);
+  });
+});
