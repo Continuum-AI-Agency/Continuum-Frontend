@@ -608,33 +608,74 @@ export async function importDesignTemplate(
   return parseResponse(designImportResponseSchema, await unwrap(response, 'Design import'));
 }
 
-export async function uploadBrandFont(input: {
+/**
+ * A font file as base64, for a JSON body. Base64 in JSON, not multipart: the backend registers no
+ * multipart parser, and a font is small enough that the encoding overhead is cheaper than adding
+ * one. Chunked so a large face cannot blow the argument limit of String.fromCharCode.
+ */
+async function fontFileBase64(file: File): Promise<string> {
+  const buffer = new Uint8Array(await file.arrayBuffer());
+  let binary = '';
+  for (let i = 0; i < buffer.length; i += 0x8000) {
+    binary += String.fromCharCode(...buffer.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+type FontFace = {
   brandId: string;
   family: string;
   file: File;
   weight?: number;
   style?: 'normal' | 'italic';
-}): Promise<{ family: string; format: string; bytes: number }> {
-  // Base64 in JSON, not multipart: the backend registers no multipart parser, and a font is
-  // small enough that the encoding overhead is cheaper than adding one. Chunked so a large
-  // face cannot blow the argument limit of String.fromCharCode.
-  const buffer = new Uint8Array(await input.file.arrayBuffer());
-  let binary = '';
-  for (let i = 0; i < buffer.length; i += 0x8000) {
-    binary += String.fromCharCode(...buffer.subarray(i, i + 0x8000));
-  }
+};
+
+const faceFields = (input: FontFace) => ({
+  family: input.family,
+  ...(input.weight === undefined ? {} : { weight: input.weight }),
+  ...(input.style === undefined ? {} : { style: input.style }),
+});
+
+/** The brand settings' upload: any face, so the Backend asks for an edit role. */
+export async function uploadBrandFont(
+  input: FontFace,
+): Promise<{ family: string; format: string; bytes: number }> {
   const response = await authorizedFetch('/brand-knowledge/fonts', {
     method: 'POST',
     body: JSON.stringify({
       brand_id: input.brandId,
-      family: input.family,
-      base64: btoa(binary),
-      ...(input.weight === undefined ? {} : { weight: input.weight }),
-      ...(input.style === undefined ? {} : { style: input.style }),
+      base64: await fontFileBase64(input.file),
+      ...faceFields(input),
     }),
   });
   return unwrap(response, 'Font upload');
 }
+
+/** The template being rendered, whose missing faces a render's own upload may store. */
+export type RenderFontScope = { templateKey: string; bindingId?: string | null };
+
+/**
+ * A render's own upload (cq B61): any brand member, client included, may store a face the
+ * template being rendered is missing (owner decision 2026-12-30). The Backend refuses any other
+ * face, and a file whose own names say it is another face.
+ */
+export async function uploadRenderMissingFont(
+  input: FontFace & RenderFontScope,
+): Promise<{ family: string; format: string; bytes: number }> {
+  const response = await authorizedFetch('/api/ai-studio/renders/fonts', {
+    method: 'POST',
+    body: JSON.stringify({
+      brandId: input.brandId,
+      templateKey: input.templateKey,
+      ...(input.bindingId ? { bindingId: input.bindingId } : {}),
+      base64: await fontFileBase64(input.file),
+      ...faceFields(input),
+    }),
+  });
+  return unwrap(response, 'Font upload');
+}
+
+const failure = (error: unknown) => error as { status?: unknown; code?: unknown } | null;
 
 /**
  * Store font files a person handed Forge, each under the PostScript name its file carries.
@@ -642,32 +683,52 @@ export async function uploadBrandFont(input: {
  * Package fonts arrive with hashed filenames, and a template asks for `PlusJakartaSans-Bold`,
  * so a family guessed from the filename can never match. The PostScript name is also unique per
  * face, which keeps two weights of one family from overwriting each other in the store.
+ *
+ * With `render`, the files go through the render's own upload, open to every brand member. A
+ * Backend that does not have that route yet (Fastify's 404) gets the brand settings' upload, and
+ * only then can a role be refused (`forbidden`).
  */
 export async function uploadTemplateFontFiles(
   brandId: string,
   files: readonly File[],
-): Promise<{ stored: string[]; refused: string[] }> {
+  render?: RenderFontScope,
+): Promise<{ stored: string[]; refused: string[]; forbidden?: boolean }> {
   const stored: string[] = [];
   const refused: string[] = [];
+  // The brand's role refused the upload (403): one sentence about the role, not one per file.
+  let forbidden = false;
+  let renderRoute = Boolean(render);
   for (const file of files) {
     const names = readFontNames(await file.arrayBuffer());
     if (!names?.postScriptName) {
       refused.push(`${file.name} (not a TrueType or OpenType font)`);
       continue;
     }
+    const face: FontFace = {
+      brandId,
+      family: names.postScriptName,
+      file,
+      ...(/italic|oblique/i.test(names.subfamily ?? '') ? { style: 'italic' as const } : {}),
+    };
     try {
-      await uploadBrandFont({
-        brandId,
-        family: names.postScriptName,
-        file,
-        ...(/italic|oblique/i.test(names.subfamily ?? '') ? { style: 'italic' as const } : {}),
-      });
+      if (render && renderRoute) {
+        try {
+          await uploadRenderMissingFont({ ...face, ...render });
+        } catch (error) {
+          if (failure(error)?.status !== 404 || failure(error)?.code !== 'Not Found') throw error;
+          renderRoute = false;
+          await uploadBrandFont(face);
+        }
+      } else await uploadBrandFont(face);
       stored.push(names.postScriptName);
     } catch (error) {
+      const refusal = failure(error);
+      // A face the template does not miss is a per-file answer, not a role.
+      if (refusal?.status === 403 && refusal.code !== 'render_font_not_missing') forbidden = true;
       refused.push(`${file.name} (${error instanceof Error ? error.message : 'upload failed'})`);
     }
   }
-  return { stored, refused };
+  return { stored, refused, ...(forbidden ? { forbidden } : {}) };
 }
 
 /** Look for this template's missing faces in its package, then on Google Fonts. */

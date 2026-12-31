@@ -38,7 +38,7 @@ const COPY_KEYS = {
 export function templateCheckPresentation(
   input: TemplateChecksInput,
   t: ForgeText,
-  locale: UiLocale,
+  _locale: UiLocale,
 ): TemplateCheck[] {
   const state = input.run?.state ?? input.forgeState ?? '';
   const result = (check: TemplateCheck): string => {
@@ -62,14 +62,9 @@ export function templateCheckPresentation(
         if (!readiness) return t('checking_your_fonts_5935c2e9');
         const missing = readiness.fonts.filter((font) => !font.held).map((font) => font.family);
         if (!readiness.fonts.length) return t('no_fonts_used_d273750e');
+        // The faces themselves are listed in the row's detail, each with its layers (cq B61).
         return missing.length
-          ? t('templateFontsMissing', {
-              count: missing.length,
-              total: readiness.fonts.length,
-              fonts: new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(
-                missing,
-              ),
-            })
+          ? t('templateFontsMissing', { count: missing.length, total: readiness.fonts.length })
           : t('templateFontsFound', { count: readiness.fonts.length });
       }
       case 'build': {

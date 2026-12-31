@@ -1,7 +1,10 @@
 'use client';
 
 import { useTranslations as useUiTranslations } from 'next-intl';
+import { MissingFontsChoices } from '@/components/forge/MissingFontsChoices';
+import { missingFontsOfRefusal, unheldFonts } from '@/components/forge/missingFonts';
 import { useForgePresentationText } from '@/components/forge/useForgePresentationText';
+import { useMissingFontsUpload } from '@/components/forge/useMissingFontsUpload';
 import { useUiErrorMessage } from '@/i18n/errors';
 
 export { describeRenderDiscoveryFailure } from './api-render/renderDiscoveryCopy';
@@ -101,6 +104,7 @@ export function ApiRenderBlock({
   const uiErrorText = useUiErrorMessage();
 
   const translateUi = useUiTranslations('studio');
+  const translateForge = useUiTranslations('forge');
 
   const brandId = useStudioStore((state) => state.brandId);
   const { nodes, edges } = useNodeNeighborhood(id);
@@ -111,6 +115,14 @@ export function ApiRenderBlock({
   const [inputSets, setInputSets] = useState<ApiRenderInputSet[]>([]);
   const [busy, setBusy] = useState(false);
   const [acceptMissingFonts, setAcceptMissingFonts] = useState(false);
+  // The faces the last render refusal named (cq B61): shown with its two ways past, in place of
+  // the error line. Null when the last refusal, if any, was about something else.
+  const [fontRefusal, setFontRefusal] = useState<string[] | null>(null);
+  const fontUpload = useMissingFontsUpload(
+    brandId,
+    () => setFontRefusal(null),
+    data.templateKey ? { templateKey: data.templateKey, bindingId: data.bindingId ?? null } : null,
+  );
   const [final, setFinal] = useState(false);
   const role = useActiveBrandContext().permissions.find(
     (permission) => permission.brand_profile_id === brandId,
@@ -280,6 +292,7 @@ export function ApiRenderBlock({
       const templateKey = template.key;
       setBusy(true);
       setError(null);
+      setFontRefusal(null);
       try {
         // The binding comes OFF THE ROW, not from a separate choice: a key is unique only within
         // a sub-app, so the template the author clicked already names the only binding whose
@@ -497,6 +510,7 @@ export function ApiRenderBlock({
     };
     setBusy(true);
     setError(null);
+    setFontRefusal(null);
     patchData({ status: 'submitting' });
     try {
       if (batchIds.length > 0 || (!data.inputSetId && variations.records.length > 1)) {
@@ -546,6 +560,21 @@ export function ApiRenderBlock({
       }
       await refreshJobs();
     } catch (cause) {
+      const named = missingFontsOfRefusal(cause);
+      if (named) {
+        const faces = named.length ? named : unheldFonts(data.templateFonts ?? []);
+        setFontRefusal(faces);
+        patchData({
+          status: 'failed',
+          error: faces.length
+            ? translateForge('fontCheckMissingSentence', {
+                count: faces.length,
+                fonts: faces.join(', '),
+              })
+            : translateForge('missingFontsUnnamedTitle'),
+        });
+        return;
+      }
       const message =
         cause instanceof Error
           ? describeRenderDiscoveryFailure(cause.message, presentForge)
@@ -573,6 +602,7 @@ export function ApiRenderBlock({
     variations,
 
     translateUi,
+    translateForge,
     presentForge,
   ]);
 
@@ -783,19 +813,33 @@ export function ApiRenderBlock({
                   {translateUi('a_brand_owner_or_admin_can_render_a_cf35a130')}
                 </p>
               ) : null}
-              <Label className="text-xs">
-                <Checkbox
-                  checked={acceptMissingFonts}
-                  onCheckedChange={(checked) => setAcceptMissingFonts(checked === true)}
-                />{' '}
-                {translateUi('allow_font_substitution_for_this_re_d183df9e')}
-              </Label>
-              {acceptMissingFonts ? (
+              {fontRefusal ? null : (
+                <Label className="text-xs">
+                  <Checkbox
+                    checked={acceptMissingFonts}
+                    onCheckedChange={(checked) => setAcceptMissingFonts(checked === true)}
+                  />{' '}
+                  {translateUi('allow_font_substitution_for_this_re_d183df9e')}
+                </Label>
+              )}
+              {acceptMissingFonts && !fontRefusal ? (
                 <p role="status" className="text-warning">
                   {translateUi('the_worker_may_substitute_typefaces_9ae2b04e')}
                 </p>
               ) : null}
             </section>
+          ) : null}
+          {fontRefusal ? (
+            <MissingFontsChoices
+              compact
+              className="nodrag rounded-md border border-warning/40 bg-warning/5 p-2"
+              missing={fontRefusal}
+              accepted={acceptMissingFonts}
+              onAcceptedChange={setAcceptMissingFonts}
+              onUpload={fontUpload.upload}
+              uploading={fontUpload.uploading}
+              disabled={busy}
+            />
           ) : null}
           {error ? (
             <p className="rounded-md bg-destructive/10 px-2 py-1 text-2xs text-destructive">

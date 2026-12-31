@@ -95,9 +95,10 @@ export function FontSubstitutions({
               >
                 <SelectValue placeholder={translateUi('skip_for_now_b58eb52c')}>
                   {(value: string) => {
-                    if (value === UNRESOLVED) return 'Skip for now';
+                    const skip = translateUi('skip_for_now_b58eb52c');
+                    if (value === UNRESOLVED) return skip;
                     const hit = row.candidates.find((option) => option.fontId === value);
-                    return hit ? `${hit.family} · ${hit.why}` : 'Skip for now';
+                    return hit ? `${hit.family} · ${hit.why}` : skip;
                   }}
                 </SelectValue>
               </SelectTrigger>

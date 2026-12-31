@@ -668,8 +668,6 @@ function CheckpointPicker({
   );
 }
 
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
-
 /**
  * `Render 4 rows · 12 files`, with the files per ratio on hover. A disabled button takes no
  * pointer, so while it waits the reason remains visible beside it.
@@ -714,10 +712,7 @@ function RenderButton({
       {heldLabel
         ? heldLabel
         : selectedCount
-          ? translateUi('render_value0_value1_efa99af8', {
-              value0: String(plural(selectedCount, 'row')),
-              value1: String(plural(files.total, 'file')),
-            })
+          ? translateUi('renderRowsFiles', { rows: selectedCount, files: files.total })
           : translateUi('render_6d89eb7d')}
     </Button>
   );
@@ -738,7 +733,7 @@ function RenderButton({
           {files.replacements ? (
             <span>
               {files.byRatio.length ? '· ' : ''}
-              {plural(files.replacements, 'ad replacement')}
+              {translateUi('adReplacementsCount', { count: files.replacements })}
               {translateUi('one_file_each_940efb14')}
             </span>
           ) : null}
