@@ -1083,6 +1083,12 @@ export const apiRenderTemplateContractSchema = z.object({
     .object({
       stored: encodeBlockResponseSchema.nullable(),
       defaults: z.object({ mp4: encodeSettingsResponseSchema, mov: encodeSettingsResponseSchema }),
+      /**
+       * The stored block's version (opaque). Send it back as `expectedVersion` on
+       * `PUT /templates/:templateKey/encode` to be refused 409 `encode_changed` instead of
+       * overwriting someone's save. Absent on a forge too old to keep one.
+       */
+      version: z.string().optional(),
     })
     .optional(),
 });
