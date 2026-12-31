@@ -487,6 +487,48 @@ export type TemplateControl = z.infer<typeof templateControlSchema>;
 
 export const templateParseSchema = z
   .object({
+    /** Derived at ingestion by Forge, never accepted as a Part save argument. */
+    reuse: z
+      .union([
+        z.object({ unavailable: z.literal(true), reason: z.string() }),
+        z.object({
+          sourceAepChecksum: z.string().regex(/^[a-f0-9]{64}$/),
+          document: z.object({
+            protocol: z.literal('continuum-comp/0.1'),
+            comps: z
+              .array(
+                z
+                  .object({
+                    id: z.string(),
+                    layers: z.array(
+                      z
+                        .object({
+                          id: z.string(),
+                          source: z.object({ kind: z.string() }).catchall(z.unknown()),
+                          transform: z.record(z.string(), z.unknown()),
+                          visible: z.boolean(),
+                          slots: z.array(z.string()).default([]),
+                        })
+                        .passthrough(),
+                    ),
+                  })
+                  .passthrough(),
+              )
+              .max(4096),
+            unmapped: z.array(z.unknown()).default([]),
+          }),
+          template: z.object({
+            slots: z.array(
+              z.object({
+                key: z.string(),
+                kind: z.string(),
+                label: z.string(),
+              }),
+            ),
+          }),
+        }),
+      ])
+      .optional(),
     presentation: presentationDocumentSchema.optional(),
     parser: z.string().min(1),
     sourceFamily: templateSourceFamilySchema,
