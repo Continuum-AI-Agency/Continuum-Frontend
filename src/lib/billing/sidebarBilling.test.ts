@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { type BrandEntitlements, brandEntitlementsSchema } from '@continuum/contracts';
-import { sidebarBillingFor, toSidebarBilling } from './sidebarBilling';
+import { toSidebarBilling } from './sidebarBilling';
 
 const BRAND_ID = '00000000-0000-4000-8000-0000000000b2';
 
@@ -238,23 +238,5 @@ describe('toSidebarBilling', () => {
 
   test('no products and no plan reads "No plan" and links to Billing', () => {
     expect(live(entitlements({}))).toEqual({ kind: 'no_plan', href: '/settings/billing' });
-  });
-});
-
-describe('sidebarBillingFor', () => {
-  const access = { billingLive: true, entitlements: organicPlus() };
-
-  test('a member with the client role gets no plan, credits or nudge, whatever the brand holds', () => {
-    expect(sidebarBillingFor(access, 'client')).toBeNull();
-    expect(sidebarBillingFor(access, ' Client ')).toBeNull();
-    expect(
-      sidebarBillingFor({ billingLive: true, entitlements: organicPlus({ billingModel: 'contract' }) }, 'client'),
-    ).toBeNull();
-  });
-
-  test('every other reader gets the widget the brand holds', () => {
-    for (const role of ['owner', 'admin', 'operator', 'editor', 'viewer', null, undefined]) {
-      expect(sidebarBillingFor(access, role)).toEqual(toSidebarBilling(access));
-    }
   });
 });

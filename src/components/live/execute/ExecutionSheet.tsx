@@ -24,7 +24,7 @@ import {
 import { useExecution } from './api';
 import { useExecuteCopy, useExecuteLocale } from './copy';
 import { dayMonth, dayTime, diffRowWords, metricValue } from './format';
-import { type Audience, canUndo, checkNameKeyOf, checksFor } from './model';
+import { canUndo, checkNameKeyOf } from './model';
 import { CreditsChip, InternalChip, OriginChip, type Runner, StatusPill } from './parts';
 import { exButton, exStatus } from './styles';
 
@@ -37,12 +37,10 @@ function StepRow({
   execution,
   step,
   runner,
-  audience,
 }: {
   execution: Execution;
   step: ExecutionStep;
   runner: Runner;
-  audience: Audience;
 }) {
   const copy = useExecuteCopy();
   const locale = useExecuteLocale();
@@ -68,7 +66,7 @@ function StepRow({
       <span className="text-[11px] text-[var(--live-chrome-ink-muted)]">
         {copy.kind[step.kind]}
         {step.diff.target ? ` · ${step.diff.target.name}` : ''}
-        {step.credits > 0 && audience !== 'client' ? ` · ${copy.credits(step.credits)}` : ''}
+        {step.credits > 0 ? ` · ${copy.credits(step.credits)}` : ''}
       </span>
       {step.diff.rows.length > 0 ? (
         <ul
@@ -182,7 +180,6 @@ export function ExecutionSheet({
   fallback,
   canApprove,
   canPropose,
-  audience = 'agency',
   runner,
   onClose,
 }: {
@@ -192,8 +189,6 @@ export function ExecutionSheet({
   fallback: Execution | null;
   canApprove: boolean;
   canPropose: boolean;
-  /** The client's view reads no billing words: no credits here or among the checks. */
-  audience?: Audience;
   runner: Runner;
   onClose: () => void;
 }) {
@@ -204,7 +199,6 @@ export function ExecutionSheet({
   const events = read.data?.events ?? [];
   const [note, setNote] = useState('');
   const red = execution ? executionHasRed(execution) : false;
-  const checks = execution ? checksFor(execution, audience) : [];
   const money = execution ? executionMoneyCurrency(execution) : null;
   const noteReady = !red || note.trim().length >= 10;
   const now = Date.now();
@@ -242,7 +236,7 @@ export function ExecutionSheet({
                 <StatusPill status={execution.status} />
                 <OriginChip source={execution.source} />
                 <InternalChip execution={execution} />
-                <CreditsChip execution={execution} audience={audience} />
+                <CreditsChip execution={execution} />
               </div>
               {execution.summary ? (
                 <SheetDescription className="text-[12px] text-[var(--live-chrome-ink-muted)]">
@@ -262,7 +256,7 @@ export function ExecutionSheet({
                   <span>{execution.expectedImpact.text}</span>
                 </div>
               ) : null}
-              {!execution.readOnly && audience !== 'client' ? (
+              {!execution.readOnly ? (
                 <div className="grid gap-[2px] text-[11.5px]" data-testid="execute-sheet-credits">
                   <span>
                     {execution.credits.unmetered
@@ -290,21 +284,15 @@ export function ExecutionSheet({
                 <span className={H4}>{copy.steps}</span>
                 <ol className="m-0 grid list-none gap-[6px] p-0">
                   {execution.steps.map((step) => (
-                    <StepRow
-                      key={step.id}
-                      execution={execution}
-                      step={step}
-                      runner={runner}
-                      audience={audience}
-                    />
+                    <StepRow key={step.id} execution={execution} step={step} runner={runner} />
                   ))}
                 </ol>
               </div>
-              {checks.length > 0 ? (
+              {execution.checks.length > 0 ? (
                 <div className="grid gap-[6px]">
                   <span className={H4}>{copy.checks}</span>
                   <ul className={`${BOX} m-0 list-none`}>
-                    {checks.map((check, index) => (
+                    {execution.checks.map((check, index) => (
                       <li
                         // biome-ignore lint/suspicious/noArrayIndexKey: a check repeats per step
                         key={`${check.key}-${index}`}

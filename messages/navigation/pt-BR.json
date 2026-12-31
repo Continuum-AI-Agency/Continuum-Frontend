@@ -104,8 +104,6 @@
   "profile_language": "Idioma",
   "profile_agency": "Agência",
   "profile_billing": "Plano e créditos",
-  "profile_view_as_client": "Ver como cliente",
-  "profile_view_as_client_exit": "Sair da visão do cliente",
   "profile_sign_out": "Sair",
   "forge_renders_ready": "{label}: {count, plural, one {# render pronto} other {# renders prontos}}",
   "profile_billing_top_up": "Comprar créditos"

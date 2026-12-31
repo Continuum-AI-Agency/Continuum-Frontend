@@ -111,7 +111,7 @@ describe('LiveHeader — what it reads, and when', () => {
 });
 
 describe('LiveHeader — on Ejecutar', () => {
-  it('holds no view switch (it lives in the profile menu) and no context ring', async () => {
+  it('holds no view switch and no context ring', async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <NextIntlClientProvider locale="en" timeZone="UTC" messages={messages}>
@@ -119,7 +119,6 @@ describe('LiveHeader — on Ejecutar', () => {
             <LiveHeader
               brandId={BRAND_ID}
               tab="execute"
-              executeAudience="agency"
               executeUpdatedAt={Date.now() - 4 * 60_000}
             />
           </LiveContextProvider>
@@ -173,7 +172,9 @@ describe('LiveHeader — the "…" menu', () => {
     expect(screen.queryByText(dashboard.live_topbar_share ?? '')).toBeNull();
     const panel = await openMenu();
     const groups = [...panel.querySelectorAll('[role="group"]')];
-    const labels = groups.map((group) => group.querySelector(':scope > div:first-child')?.textContent);
+    const labels = groups.map(
+      (group) => group.querySelector(':scope > div:first-child')?.textContent,
+    );
     expect(labels[0]).toBe(dashboard.live_topbar_section_share);
     expect(labels[1]?.startsWith(dashboard.live_topbar_section_panel ?? '')).toBe(true);
     expect(labels.at(-1)).toBe(dashboard.live_topbar_section_tools);

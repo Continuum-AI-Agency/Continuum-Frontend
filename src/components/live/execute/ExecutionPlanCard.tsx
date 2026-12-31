@@ -74,8 +74,8 @@ export function ExecutionPlanCard({ data }: { data: unknown }) {
 }
 
 function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
-  const { brandId, audience = 'agency' } = useLiveContext();
-  const runner = useExecuteRunner(brandId, audience);
+  const { brandId } = useLiveContext();
+  const runner = useExecuteRunner(brandId);
   const [answer, setAnswer] = useState<Execution | null>(null);
   const execution = answer ?? frame.execution;
   // "Aplicar" answers once the change is written and read back (seconds; up to ~35 s when the
@@ -274,8 +274,7 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
           </b>
         </p>
       ) : null}
-      {/* A client reads no billing words: no credits under the plan. */}
-      {state === 'to_approve' && audience !== 'client' ? (
+      {state === 'to_approve' ? (
         <p className={line} data-testid="execution-plan-credits">
           {credits.unmetered
             ? copy.creditsUnmetered

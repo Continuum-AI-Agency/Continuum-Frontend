@@ -1,19 +1,19 @@
 'use client';
 
 // The "Ejecutar" tab's count: what waits for a person's approval — the same total the brief, the
-// chat's summary and "Acciones recomendadas" say. For the agency: the open proposals plus the
-// Executions waiting for approval; the client view counts only the Executions it can see. It rides
+// chat's summary and "Acciones recomendadas" say: the open proposals plus the Executions waiting for
+// approval, the same for every role. A role the inbox refuses (403) counts the Executions. It rides
 // in bar 1 on every Live page, so it reads once the page is idle, takes only the fields it counts
 // and never loads the tab's schemas; the tab body's own reads are a chunk of their own.
 // Not deployed (503) or unreadable: no count, the tab stays.
 
 import { LIVE_ACTIONS_HTTP_PATHS, liveExecutionsHttpPath } from '@continuum/contracts';
 import { useQuery } from '@tanstack/react-query';
+import { ApiError } from '@/lib/api/errors';
 import { request } from '@/lib/api/http';
 import { inboxQueryKeys } from '../inbox/keys';
 import { useInboxSync } from '../inbox/sync';
 import { executeQueryKeys } from './keys';
-import type { Audience } from './model';
 
 type CountedItem = { status: string; source: string };
 
@@ -28,21 +28,16 @@ function itemsOf(raw: unknown): CountedItem[] {
   });
 }
 
-/** The Executions waiting for approval that this view shows. */
-export function countWaiting(items: readonly CountedItem[], audience: Audience): number {
-  return items.filter(
-    (item) =>
-      item.status === 'pending_approval' && (audience === 'agency' || item.source !== 'optimizer'),
-  ).length;
+/** The Executions waiting for approval. */
+export function countWaiting(items: readonly CountedItem[]): number {
+  return items.filter((item) => item.status === 'pending_approval').length;
 }
 
-export function useExecuteTabCount(
-  brandId: string,
-  audience: Audience,
-  enabled: boolean,
-): number | null {
+/** The inbox is not this reader's (their role is refused it): its proposals are no part of the count. */
+const inboxRefused = (error: unknown) => error instanceof ApiError && error.status === 403;
+
+export function useExecuteTabCount(brandId: string, enabled: boolean): number | null {
   const on = enabled && Boolean(brandId);
-  const agency = audience === 'agency';
   const executions = useQuery({
     queryKey: executeQueryKeys.count(brandId),
     queryFn: async () =>
@@ -56,21 +51,21 @@ export function useExecuteTabCount(
     refetchOnWindowFocus: true,
     retry: false,
   });
-  useInboxSync(brandId, on && agency);
+  useInboxSync(brandId, on);
   const proposals = useQuery({
     queryKey: inboxQueryKeys.count(brandId),
     queryFn: () =>
       request<{ pending: number }>({
         path: `${LIVE_ACTIONS_HTTP_PATHS.count}?${new URLSearchParams({ brandId })}`,
       }),
-    enabled: on && agency,
+    enabled: on,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
     retry: false,
   });
   if (!executions.data) return null;
-  const waiting = countWaiting(executions.data, audience);
-  if (!agency) return waiting;
+  const waiting = countWaiting(executions.data);
+  if (inboxRefused(proposals.error)) return waiting;
   // A total that misses half of itself would be a different wrong number: no count instead.
   return proposals.data ? waiting + proposals.data.pending : null;
 }

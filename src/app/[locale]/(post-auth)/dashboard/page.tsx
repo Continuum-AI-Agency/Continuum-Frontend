@@ -42,8 +42,11 @@ const single = (value: SearchValue): string | null =>
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
-  const [params, { activeBrandId, brandSummaries, permissions, user }, cookieStore] =
-    await Promise.all([searchParams, getActiveBrandContext(), cookies()]);
+  const [params, { activeBrandId, brandSummaries, user }, cookieStore] = await Promise.all([
+    searchParams,
+    getActiveBrandContext(),
+    cookies(),
+  ]);
   if (!activeBrandId) {
     redirect('/onboarding');
   }
@@ -88,10 +91,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         initialTab={tab}
         initialCanvasId={canvasParam && UUID.test(canvasParam) ? canvasParam : null}
         initialSessionId={single(params?.session)}
-        // The view is the reader's role on the brand, from this session: a client gets the client's.
-        readerRole={
-          permissions.find((held) => held.brand_profile_id === activeBrandId)?.role ?? null
-        }
       />
     </LiveMessages>
   );

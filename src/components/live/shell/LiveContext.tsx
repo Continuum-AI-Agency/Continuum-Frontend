@@ -6,7 +6,6 @@
 
 import type { LiveSessionRef } from '@continuum/contracts';
 import { createContext, type ReactNode, useContext } from 'react';
-import type { Audience } from '../execute/model';
 
 export type LiveContextValue = {
   brandId: string;
@@ -25,12 +24,6 @@ export type LiveContextValue = {
   /** The signed-in person: a module they place on Now lands in their layer (drawn there at once). */
   readerId?: string | null;
   onOpenSession?: (ref: LiveSessionRef) => void;
-  /**
-   * The view the reader gets: the client's for a member with the client role and for an owner or
-   * admin previewing it (src/lib/live/clientView.ts); absent is the agency's. What the agency alone
-   * has (calls, the review studio) is not drawn in the client's.
-   */
-  audience?: Audience;
 };
 
 const LiveCanvasContext = createContext<LiveContextValue | null>(null);

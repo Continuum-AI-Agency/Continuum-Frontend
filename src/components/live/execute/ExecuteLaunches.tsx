@@ -9,7 +9,7 @@ import type { Execution, ExecutionCheck } from '@continuum/contracts';
 import { CalendarClock, Check, Hammer, Megaphone, Minus, Rocket, Sprout } from '@/components/icons';
 import { useExecuteCopy, useExecuteLocale } from './copy';
 import { dayTime } from './format';
-import { type Audience, launchChecks, launchesOf, missingChecks } from './model';
+import { launchChecks, launchesOf, missingChecks } from './model';
 import { CreditsChip, type Runner } from './parts';
 import {
   type CheckTone,
@@ -67,20 +67,18 @@ function kindOf(execution: Execution) {
 
 function LaunchCard({
   execution,
-  audience,
   canApprove,
   runner,
   onOpen,
 }: {
   execution: Execution;
-  audience: Audience;
   canApprove: boolean;
   runner: Runner;
   onOpen: (id: string) => void;
 }) {
   const copy = useExecuteCopy();
   const locale = useExecuteLocale();
-  const checks = launchChecks(execution, audience);
+  const checks = launchChecks(execution);
   const missing = missingChecks(checks);
   const { Icon, target } = kindOf(execution);
   const step = execution.steps[0];
@@ -109,7 +107,7 @@ function LaunchCard({
           onClick={() => onOpen(execution.id)}
         >
           {execution.title}
-          {audience === 'agency' && target && target.name !== execution.title ? (
+          {target && target.name !== execution.title ? (
             <code
               className="block font-[inherit] text-[11.5px] font-medium text-[var(--live-chrome-ink-muted)]"
               data-testid="execute-launch-code"
@@ -120,16 +118,14 @@ function LaunchCard({
         </button>
         <span className="flex flex-wrap items-center gap-[8px] text-[11px] text-[var(--live-chrome-ink-muted)] [&_svg]:size-[13px] [&_svg]:stroke-[1.75]">
           {waiting ? (
-            <span className={exStatus('teal')}>
-              {audience === 'client' ? copy.waitsYourApproval : copy.waitsClientApproval}
-            </span>
+            <span className={exStatus('teal')}>{copy.waitsClientApproval}</span>
           ) : execution.scheduledFor ? (
             <>
               <CalendarClock aria-hidden="true" />
               {dayTime(execution.scheduledFor, locale)}
             </>
           ) : null}
-          <CreditsChip execution={execution} audience={audience} />
+          <CreditsChip execution={execution} />
         </span>
       </div>
       <ul className="m-0 list-none px-[12px] py-[4px]">
@@ -170,39 +166,17 @@ function LaunchCard({
         >
           {missing > 0 ? copy.missingChecks(missing) : copy.allClear}
         </span>
-        {audience === 'client' ? (
-          waiting && canApprove ? (
-            <button
-              type="button"
-              className={exButton('pri')}
-              onClick={() =>
-                void runner.run(
-                  { kind: 'approve', id: execution.id, execute: false },
-                  copy.done.approved,
-                )
-              }
-              disabled={runner.pending}
-              data-testid="execute-launch-approve"
-            >
-              <Check aria-hidden="true" />
-              {copy.approve}
-            </button>
-          ) : (
-            <span className={exStatus('prog')}>{copy.status[execution.status]}</span>
-          )
-        ) : (
-          <button
-            type="button"
-            className={exButton('pri')}
-            disabled={missing > 0 || runner.pending || !canApprove}
-            title={missing > 0 ? copy.missingChecksTitle : undefined}
-            onClick={() => void launch()}
-            data-testid="execute-launch-go"
-          >
-            <Rocket aria-hidden="true" />
-            {copy.launch}
-          </button>
-        )}
+        <button
+          type="button"
+          className={exButton('pri')}
+          disabled={missing > 0 || runner.pending || !canApprove}
+          title={missing > 0 ? copy.missingChecksTitle : undefined}
+          onClick={() => void launch()}
+          data-testid="execute-launch-go"
+        >
+          <Rocket aria-hidden="true" />
+          {copy.launch}
+        </button>
       </div>
     </div>
   );
@@ -210,19 +184,17 @@ function LaunchCard({
 
 export function ExecuteLaunches({
   executions,
-  audience,
   canApprove,
   runner,
   onOpen,
 }: {
   executions: readonly Execution[];
-  audience: Audience;
   canApprove: boolean;
   runner: Runner;
   onOpen: (id: string) => void;
 }) {
   const copy = useExecuteCopy();
-  const launches = launchesOf(executions, audience);
+  const launches = launchesOf(executions);
   return (
     <section className={EX_SEC} id="execute-lanzamientos" data-testid="execute-launches">
       <div className={EX_SH}>
@@ -233,9 +205,7 @@ export function ExecuteLaunches({
           {copy.launches}
         </h3>
         <span className={EX_SH_COUNT}>{launches.length}</span>
-        <span className={EX_SH_SUB}>
-          {audience === 'client' ? copy.launchesSubClient : copy.launchesSubAgency}
-        </span>
+        <span className={EX_SH_SUB}>{copy.launchesSubAgency}</span>
       </div>
       {launches.length === 0 ? (
         <p
@@ -249,7 +219,6 @@ export function ExecuteLaunches({
             <LaunchCard
               key={execution.id}
               execution={execution}
-              audience={audience}
               canApprove={canApprove}
               runner={runner}
               onOpen={onOpen}

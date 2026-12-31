@@ -15,16 +15,12 @@ const FOCUS =
 export const EX_ROOT =
   '@container/execute relative min-h-0 min-w-0 flex-1 text-[12.5px] leading-[1.5] text-[var(--live-chrome-ink)] antialiased md:overflow-y-auto';
 
-/** `.canvas`: the sections' grid. `client` swaps the two middle columns' weight. */
-export function exCanvas(client: boolean): string {
-  return cn(
-    'grid min-w-0 content-start gap-[16px] px-[22px] pt-[20px] pb-[28px]',
-    client
-      ? 'grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)]'
-      : 'grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]',
-    '@max-[900px]/execute:grid-cols-[minmax(0,1fr)] @max-[600px]/execute:px-[12px] @max-[600px]/execute:pt-[14px] @max-[600px]/execute:pb-[20px]',
-  );
-}
+/** `.canvas`: the sections' grid. */
+export const EX_CANVAS = cn(
+  'grid min-w-0 content-start gap-[16px] px-[22px] pt-[20px] pb-[28px]',
+  'grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]',
+  '@max-[900px]/execute:grid-cols-[minmax(0,1fr)] @max-[600px]/execute:px-[12px] @max-[600px]/execute:pt-[14px] @max-[600px]/execute:pb-[20px]',
+);
 export const EX_SPAN = 'col-span-2 @max-[900px]/execute:col-span-1';
 
 // ── Hero ─────────────────────────────────────────────────────────────────────────────────────
@@ -40,12 +36,6 @@ export const EX_KPI =
 export const EX_KPI_LABEL = 'block text-[10.5px] text-[var(--live-chrome-ink-muted)]';
 export const EX_KPI_VALUE = 'text-[15px] font-bold tabular-nums';
 export const EX_KPI_NOTE = 'mt-px block text-[10px] text-[var(--live-chrome-ink-faint)]';
-
-// ── Client banner ────────────────────────────────────────────────────────────────────────────
-export const EX_BANNER =
-  'flex items-center gap-[12px] rounded-[10px] border border-[color-mix(in_srgb,var(--live-chrome-accent)_22%,transparent)] bg-[var(--live-chrome-accent-soft)] px-[12px] py-[10px] text-[var(--live-chrome-accent-ink)] @max-[600px]/execute:items-start';
-export const EX_BANNER_ICON =
-  'grid size-[30px] shrink-0 place-items-center rounded-[8px] bg-[var(--live-chrome-app)] [&_svg]:size-[16px] [&_svg]:stroke-[1.75]';
 
 // ── Section head ─────────────────────────────────────────────────────────────────────────────
 export const EX_SEC = 'grid min-w-0 scroll-mt-[16px] content-start gap-[10px]';

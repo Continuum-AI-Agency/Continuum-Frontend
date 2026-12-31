@@ -27,15 +27,11 @@ const PAUSED: LiveNowPause = {
 };
 let served: LiveNowPause | null = null;
 let asks: unknown[] = [];
-let reads: string[] = [];
 
 mock.module('@/lib/api/http', () => {
   const request = async (options: { path: string; method?: string; body?: unknown }) => {
     const method = options.method ?? 'GET';
-    if (method === 'GET') reads.push(options.path);
-    // The Backend serves the client's read (`as=client`) no pause, as it serves a client.
-    if (method === 'GET' && options.path.startsWith('/api/live/pause?'))
-      return { pause: options.path.includes('as=client') ? null : served };
+    if (method === 'GET' && options.path.startsWith('/api/live/pause?')) return { pause: served };
     if (method === 'POST' && options.path === '/api/live/pause/ask') {
       asks.push(options.body);
       return { outcome: 'asked' };
@@ -74,19 +70,14 @@ mock.module('next/navigation', () => ({
 
 let LiveShell: typeof import('./LiveShell').LiveShell;
 let ToastProvider: typeof import('@/components/ui/ToastProvider').ToastProvider;
-let startClientPreview: typeof import('@/lib/live/clientView').startClientPreview;
-let stopClientPreview: typeof import('@/lib/live/clientView').stopClientPreview = () => {};
 beforeAll(async () => {
   ({ LiveShell } = await import('./LiveShell'));
-  ({ startClientPreview, stopClientPreview } = await import('@/lib/live/clientView'));
   ({ ToastProvider } = await import('@/components/ui/ToastProvider'));
 }, COLD_IMPORT_TIMEOUT_MS);
 afterEach(() => {
   cleanup();
   served = null;
   asks = [];
-  reads = [];
-  stopClientPreview();
   window.localStorage.clear();
   window.history.replaceState(null, '', '/');
 });
@@ -100,7 +91,7 @@ const MESSAGES = Object.fromEntries(
   ),
 ) as Record<string, Record<string, string>>;
 
-function renderShell(initialTab: LiveTab, readerRole = 'owner') {
+function renderShell(initialTab: LiveTab) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
@@ -114,7 +105,6 @@ function renderShell(initialTab: LiveTab, readerRole = 'owner') {
             brandName="Marca de prueba"
             initialNow={nowCanvas([liveModule(1), liveModule(2)])}
             initialTab={initialTab}
-            readerRole={readerRole}
             userId={null}
           />
         </ToastProvider>
@@ -180,54 +170,5 @@ describe('the Live frame, paused for non-payment (S5)', () => {
     expect(screen.queryByTestId('live-chat-paused')).toBeNull();
     expect((screen.getByTestId('live-chat-input') as HTMLTextAreaElement).disabled).toBe(false);
     expect(document.body.textContent ?? '').not.toMatch(/tarjeta|pago|pague/i);
-  });
-
-  it('a client role: no billing words even if a pause were served', async () => {
-    served = PAUSED;
-    renderShell('sessions', 'client');
-    await waitFor(() => expect(screen.getByTestId('live-chat-input')).toBeTruthy());
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(screen.queryByTestId('live-ahora-pause')).toBeNull();
-    expect(screen.queryByTestId('live-chat-paused')).toBeNull();
-    expect(screen.queryByTestId('live-client-preview')).toBeNull();
-    expect(document.body.textContent ?? '').not.toMatch(/tarjeta|pago|pague/i);
-  });
-
-  it('the owner previewing the client view: the banner says so, no pause, and leaving restores it', async () => {
-    served = PAUSED;
-    renderShell('sessions');
-    await banner();
-    await act(async () => {
-      startClientPreview(BRAND_ID);
-    });
-    const preview = await screen.findByTestId('live-client-preview');
-    expect(preview.textContent).toContain('Estás viendo Live como tu cliente');
-    expect(preview.textContent).toContain('Se quita al recargar la página');
-    expect(screen.queryByTestId('live-ahora-pause')).toBeNull();
-    expect(screen.queryByTestId('live-chat-paused')).toBeNull();
-    // Every read the preview makes asks for the client's answer.
-    await waitFor(() => expect(reads.some((path) => path.includes('as=client'))).toBe(true));
-    expect(
-      reads
-        .filter((path) => path.includes('as=client'))
-        .every((path) => path.startsWith('/api/live/')),
-    ).toBe(true);
-    await act(async () => {
-      fireEvent.click(within(preview).getByTestId('live-client-preview-exit'));
-    });
-    expect(screen.queryByTestId('live-client-preview')).toBeNull();
-    // The agency's Live as it was: its pause, at once, from its own cache.
-    expect(await banner()).toBeTruthy();
-  });
-
-  it('a viewer cannot take the preview: the switch is ignored', async () => {
-    served = { ...PAUSED, payer: 'owner', canAsk: false };
-    renderShell('sessions', 'viewer');
-    await banner();
-    await act(async () => {
-      startClientPreview(BRAND_ID);
-    });
-    expect(screen.queryByTestId('live-client-preview')).toBeNull();
-    expect(screen.getByTestId('live-ahora-pause')).toBeTruthy();
   });
 });

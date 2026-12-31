@@ -1,8 +1,7 @@
 // The profile menu on the rail's avatar: the mockup's rows (name, Novedades, Idioma, Agencia, Plan y
-// créditos, Ver como cliente, Salir), the light/dark switch on the name row, Plan y créditos opening
-// the plan and credits breakdown the rail's widget used to preview, named as that widget was. The
-// view is the reader's role (2026-12-30): an owner or admin gets «Ver como cliente» (on: «Salir de
-// la vista cliente»); a member with the client role gets neither Agencia nor Plan y créditos.
+// créditos, Vista, Salir), the light/dark switch on the name row, Plan y créditos opening the plan and
+// credits breakdown the rail's widget used to preview, named as that widget was, and Vista choosing
+// Live's agency or client view (it used to sit beside Live's Chat button).
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -45,20 +44,7 @@ const METERED: SidebarBillingView = {
   exhausted: false,
 };
 
-function Menu({
-  onToggleTheme = () => {},
-  onBilling = () => {},
-  reader = 'owner',
-  previewing = false,
-  onClientPreview = (_on: boolean) => {},
-}: {
-  onToggleTheme?: () => void;
-  onBilling?: () => void;
-  /** As the wired menu passes it: the owner (preview offered), a member, or the client. */
-  reader?: 'owner' | 'operator' | 'client';
-  previewing?: boolean;
-  onClientPreview?: (on: boolean) => void;
-}) {
+function Menu({ onToggleTheme = () => {}, onBilling = () => {} }) {
   return (
     <NextIntlClientProvider locale="en" timeZone="UTC" messages={{ navigation, common }}>
       <ProfileMenuView
@@ -68,8 +54,9 @@ function Menu({
         locale="en"
         onLocale={() => {}}
         onNews={() => {}}
-        {...(reader === 'client' ? {} : { onAgency: () => {}, billing: METERED, onBilling })}
-        {...(reader === 'owner' ? { onClientPreview, clientPreview: previewing } : {})}
+        onAgency={() => {}}
+        billing={METERED}
+        onBilling={onBilling}
         onSignOut={() => {}}
         appearance="light"
         onToggleTheme={onToggleTheme}
@@ -124,7 +111,6 @@ describe('ProfileMenuView', () => {
       `${navigation.profile_language}English`,
       navigation.profile_agency,
       navigation.profile_billing,
-      navigation.profile_view_as_client,
       navigation.profile_sign_out,
     ]);
     expect(screen.getByTestId('profile-menu-name').textContent).toContain('Sam');
@@ -159,50 +145,10 @@ describe('ProfileMenuView', () => {
     expect(opened).toBe(1);
   });
 
-  it('offers the owner «View as client» under Plan y créditos, and turns it on', async () => {
-    const asked: boolean[] = [];
-    render(<Menu onClientPreview={(on) => asked.push(on)} />);
-    const row = await screen.findByTestId('profile-client-preview');
-    expect(row.textContent?.trim()).toBe(navigation.profile_view_as_client);
-    expect(row.getAttribute('data-on')).toBeNull();
-    await act(async () => {
-      fireEvent.click(row);
-    });
-    expect(asked).toEqual([true]);
-  });
-
-  it('while the owner previews, the row says how to leave and turns it off', async () => {
-    const asked: boolean[] = [];
-    render(<Menu previewing onClientPreview={(on) => asked.push(on)} />);
-    const row = await screen.findByTestId('profile-client-preview');
-    expect(row.textContent?.trim()).toBe(navigation.profile_view_as_client_exit);
-    expect(row.getAttribute('data-on')).toBe('true');
-    await act(async () => {
-      fireEvent.click(row);
-    });
-    expect(asked).toEqual([false]);
-  });
-
-  it('a member of the agency below admin: Agencia and Plan y créditos, no preview', async () => {
-    render(<Menu reader="operator" />);
-    const menu = await screen.findByTestId('profile-menu');
-    expect(screen.getByTestId('profile-agency')).toBeTruthy();
-    expect(screen.getByTestId('profile-billing')).toBeTruthy();
-    expect(screen.queryByTestId('profile-client-preview')).toBeNull();
-    expect(menu.textContent).not.toContain(navigation.profile_view_as_client);
-  });
-
-  it('the client: no Agencia, no billing words, no preview', async () => {
-    render(<Menu reader="client" />);
-    const menu = await screen.findByTestId('profile-menu');
-    const rows = [...menu.querySelectorAll('[role="menuitem"]')]
-      .filter((row) => row.getAttribute('data-testid') !== 'profile-theme-toggle')
-      .map((row) => row.textContent?.trim());
-    expect(rows).toEqual([
-      navigation.profile_whats_new,
-      `${navigation.profile_language}English`,
-      navigation.profile_sign_out,
-    ]);
-    expect(menu.textContent ?? '').not.toMatch(/credit|plan/i);
+  it('has no view to choose: Live is one page for every role (owner 2026-12-30)', async () => {
+    render(<Menu />);
+    await screen.findByTestId('profile-menu');
+    expect(screen.queryByTestId('profile-view')).toBeNull();
+    expect(screen.queryByTestId('profile-view-client')).toBeNull();
   });
 });

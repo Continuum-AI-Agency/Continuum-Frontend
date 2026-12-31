@@ -6,12 +6,12 @@
 
 import type { Execution } from '@continuum/contracts';
 import { useState } from 'react';
-import { BadgeCheck, Check, Copy, Hourglass, Send } from '@/components/icons';
+import { BadgeCheck, Copy, Hourglass, Send } from '@/components/icons';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useExecuteCopy, useExecuteLocale } from './copy';
 import { shortDay } from './format';
-import { type Audience, blockersOf, daysSince, isLate, taskOf } from './model';
-import { Person, type Runner } from './parts';
+import { blockersOf, daysSince, isLate, taskOf } from './model';
+import { Person } from './parts';
 import {
   EX_EMPTY,
   EX_MOD,
@@ -28,17 +28,11 @@ const MANY_DAYS = 3;
 
 function BlockerRow({
   execution,
-  audience,
-  canApprove,
   now,
-  runner,
   onOpen,
 }: {
   execution: Execution;
-  audience: Audience;
-  canApprove: boolean;
   now: Date;
-  runner: Runner;
   onOpen: (id: string) => void;
 }) {
   const copy = useExecuteCopy();
@@ -46,9 +40,6 @@ function BlockerRow({
   const toast = useToastContext();
   const [asking, setAsking] = useState(false);
   const task = taskOf(execution);
-  const waitingStep = execution.steps.find(
-    (step) => step.params.kind === 'human_task' && step.status === 'waiting',
-  );
   const days = daysSince(execution.createdAt, now);
   const late = isLate(execution, now);
   const due = task?.dueAt ? shortDay(task.dueAt, locale) : null;
@@ -103,50 +94,16 @@ function BlockerRow({
           {due ? ` · ${late ? copy.overdueSince(due) : copy.dueOn(due)}` : ''}
         </span>
         <div className="mt-[4px] flex flex-wrap items-center gap-[6px]">
-          {audience === 'agency' ? (
-            <button
-              type="button"
-              className={exButton('out')}
-              aria-expanded={asking}
-              onClick={() => setAsking((value) => !value)}
-              data-testid="execute-ask-client"
-            >
-              <Send aria-hidden="true" />
-              {copy.askClient}
-            </button>
-          ) : approval && canApprove ? (
-            <button
-              type="button"
-              className={exButton('pri')}
-              onClick={() =>
-                void runner.run(
-                  { kind: 'approve', id: execution.id, execute: false },
-                  copy.done.approved,
-                )
-              }
-              disabled={runner.pending}
-              data-testid="execute-blocker-approve"
-            >
-              <Check aria-hidden="true" />
-              {copy.approve}
-            </button>
-          ) : waitingStep ? (
-            <button
-              type="button"
-              className={exButton('pri')}
-              onClick={() =>
-                void runner.run(
-                  { kind: 'complete', id: execution.id, stepId: waitingStep.id },
-                  copy.done.completed,
-                )
-              }
-              disabled={runner.pending}
-              data-testid="execute-blocker-complete"
-            >
-              <Check aria-hidden="true" />
-              {copy.markDone}
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className={exButton('out')}
+            aria-expanded={asking}
+            onClick={() => setAsking((value) => !value)}
+            data-testid="execute-ask-client"
+          >
+            <Send aria-hidden="true" />
+            {copy.askClient}
+          </button>
         </div>
         {asking ? (
           <div
@@ -186,21 +143,15 @@ function BlockerRow({
 
 export function ExecuteBlockers({
   executions,
-  audience,
-  canApprove,
   now,
-  runner,
   onOpen,
 }: {
   executions: readonly Execution[];
-  audience: Audience;
-  canApprove: boolean;
   now: Date;
-  runner: Runner;
   onOpen: (id: string) => void;
 }) {
   const copy = useExecuteCopy();
-  const blockers = blockersOf(executions, audience);
+  const blockers = blockersOf(executions);
   return (
     <section className={EX_SEC} id="execute-falta" data-testid="execute-blockers">
       <div className={EX_SH}>
@@ -208,27 +159,17 @@ export function ExecuteBlockers({
           <span className={exSectionIcon('bad')}>
             <Hourglass aria-hidden="true" />
           </span>
-          {audience === 'client' ? copy.blockersClient : copy.blockers}
+          {copy.blockers}
         </h3>
         <span className={EX_SH_COUNT}>{blockers.length}</span>
-        <span className={EX_SH_SUB}>
-          {audience === 'client' ? copy.blockersSubClient : copy.blockersSub}
-        </span>
+        <span className={EX_SH_SUB}>{copy.blockersSub}</span>
       </div>
       <div className={EX_MOD}>
         {blockers.length === 0 ? (
           <p className={EX_EMPTY}>{copy.blockersEmpty}</p>
         ) : (
           blockers.map((execution) => (
-            <BlockerRow
-              key={execution.id}
-              execution={execution}
-              audience={audience}
-              canApprove={canApprove}
-              now={now}
-              runner={runner}
-              onOpen={onOpen}
-            />
+            <BlockerRow key={execution.id} execution={execution} now={now} onOpen={onOpen} />
           ))
         )}
       </div>

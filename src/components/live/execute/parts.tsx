@@ -23,7 +23,7 @@ import {
   useExecuteAction,
 } from './api';
 import { type ExecuteCopy, useExecuteCopy } from './copy';
-import { type Audience, initialsOf, isInternal } from './model';
+import { initialsOf, isInternal } from './model';
 import { EX_INTERNAL, EX_ORIGIN, exAvatar, exStatus, exWho, type StatusTone } from './styles';
 
 const ORIGIN_ICON: Record<ExecutionSource, IconComponent> = {
@@ -118,16 +118,9 @@ export function creditsLabel(execution: Pick<Execution, 'credits'>, copy: Execut
   return copy.credits(execution.credits.total);
 }
 
-/** What an item costs; none for a client, who reads no billing words. */
-export function CreditsChip({
-  execution,
-  audience = 'agency',
-}: {
-  execution: Pick<Execution, 'credits' | 'readOnly'>;
-  audience?: Audience;
-}) {
+export function CreditsChip({ execution }: { execution: Pick<Execution, 'credits' | 'readOnly'> }) {
   const copy = useExecuteCopy();
-  if (execution.readOnly || audience === 'client') return null;
+  if (execution.readOnly) return null;
   return (
     <span
       className="inline-flex h-[20px] items-center whitespace-nowrap rounded-full px-[2px] text-[10.5px] font-medium tabular-nums text-[var(--live-chrome-ink-muted)]"
@@ -139,14 +132,7 @@ export function CreditsChip({
 }
 
 /** What a refusal means, in the person's words (the Backend's own sentence for credits). */
-export function refusalText(
-  code: ExecuteErrorCode,
-  error: unknown,
-  copy: ExecuteCopy,
-  audience: Audience = 'agency',
-): string {
-  // A client reads no billing words: what is missing is the agency's to sort out.
-  if (audience === 'client' && code === 'insufficient_credits') return copy.clientCannotRunYet;
+export function refusalText(code: ExecuteErrorCode, error: unknown, copy: ExecuteCopy): string {
   const said = executeErrorDetail(error);
   if (code === 'insufficient_credits' && said) return `${copy.error.insufficient_credits} ${said}`;
   // The Backend's sentence says how many calls are left and when the hour resets.
@@ -163,7 +149,7 @@ export type Runner = {
 };
 
 /** Every Ejecutar write: says how it went, and keeps the last refusal for the form that sent it. */
-export function useExecuteRunner(brandId: string, audience: Audience = 'agency'): Runner {
+export function useExecuteRunner(brandId: string): Runner {
   const copy = useExecuteCopy();
   const toast = useToastContext();
   const mutation = useExecuteAction(brandId);
@@ -188,13 +174,13 @@ export function useExecuteRunner(brandId: string, audience: Audience = 'agency')
         const code = executeErrorOf(error);
         setRefused(code);
         toast?.show({
-          title: refusalText(code, error, copy, audience),
+          title: refusalText(code, error, copy),
           variant: code === 'not_yet' ? 'info' : 'error',
         });
         return null;
       }
     },
-    [audience, copy, mutation, toast],
+    [copy, mutation, toast],
   );
   return {
     run,

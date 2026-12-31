@@ -122,30 +122,6 @@ export const READY_BLOCKED = readyIn('es', {
   cost: { ...(READY_ES.status === 'ready' ? READY_ES.cost : {}), balance: 100, affordable: false },
 });
 
-/** The read the client role gets: the structure, no cost, balance or plan, and nothing to confirm. */
-export const READY_CLIENT = readyIn('es', {
-  canConfirm: false,
-  blocked: 'Tu agencia confirma esta versión antes de hacerla.',
-  cost: {
-    credits: null,
-    usd: null,
-    spends: true,
-    balance: null,
-    unmetered: false,
-    billingLive: false,
-    planCode: '',
-    affordable: null,
-  },
-  draft: {
-    tool: 'content_reference',
-    action: 'recreate',
-    mode: 'confirm',
-    engine: 'headless_guided',
-    maxUsd: null,
-    delivers: 'headless_run',
-  },
-});
-
 export const FAILED: RemakeInspectionResponse = remakeInspectionResponseSchema.parse({
   inspectionId: SYNTHETIC_INSPECTION_ID,
   status: 'failed',

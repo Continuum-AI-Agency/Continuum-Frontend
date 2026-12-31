@@ -109,7 +109,6 @@ function renderShell() {
             brandId={BRAND_ID}
             brandName="Test brand"
             initialNow={nowCanvas([liveModule(1), liveModule(2)])}
-            readerRole="owner"
             userId={null}
           />
         </ToastProvider>

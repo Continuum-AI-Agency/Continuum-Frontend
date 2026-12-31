@@ -119,10 +119,6 @@ export function UpsellCard({ card, brandId }: { card: CreativeUpsellResponse; br
     }
   };
 
-  // A locked card with nothing to buy is the client's (the Backend never names a plan, price or
-  // credits to the client role): it says the module is not on yet, and offers nothing.
-  const forClient = card.locked && card.kind === null;
-
   return (
     <div
       className="relative overflow-hidden rounded-lg border border-border/70"
@@ -132,11 +128,9 @@ export function UpsellCard({ card, brandId }: { card: CreativeUpsellResponse; br
       <GenericPreview archetype={card.archetype} />
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/70 p-4 text-center backdrop-blur-[1px]">
         <Lock className="size-4 text-muted-foreground" aria-hidden />
-        <p className="text-sm font-medium">
-          {forClient ? copy.lockedForClientTitle : copy.lockedTitle}
-        </p>
+        <p className="text-sm font-medium">{copy.lockedTitle}</p>
         <p className="max-w-sm text-xs text-muted-foreground">{card.message}</p>
-        {forClient ? null : card.kind === 'upgrade_plan' && card.planName ? (
+        {card.kind === 'upgrade_plan' && card.planName ? (
           <Button
             size="sm"
             onClick={() => void checkout()}

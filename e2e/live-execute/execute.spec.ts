@@ -6,12 +6,12 @@ import { expect, type Page, test } from '@playwright/test';
 // src/app/[locale]/(dev)/live-execute) from invented data.
 //
 //   1. The mockup comparison (needs EXECUTE_REFERENCE): the mockup's app frame and the harness's,
-//      both 1288px wide at a 1440px viewport, in "Vista agencia" and "Vista cliente", screenshotted
-//      whole and diffed region by region (the two bars, the week's summary, the full frame) with
+//      both 1288px wide at a 1440px viewport, in the mockup's "Vista agencia" (Ejecutar is one page
+//      for every role since 2026-12-30), screenshotted whole and diffed region by region (the two bars, the week's summary, the full frame) with
 //      pixelmatch's YIQ distance. The harness draws invented content, so the full-frame figure
 //      measures layout and rhythm, not words. Each diff PNG is reference | harness | difference.
-//   2. The audit, at 390, 768, 1024, 1280, 1440 and 1920px, light and dark, Spanish and English,
-//      agency and client view: inside the bars and the tab body no two visible siblings in normal
+//   2. The audit, at 390, 768, 1024, 1280, 1440 and 1920px, light and dark, Spanish and English:
+//      inside the bars and the tab body no two visible siblings in normal
 //      flow intersect, no text is clipped without an ellipsis, every button is ≥ 24px tall (the
 //      mockup's 26px buttons; ≥ 44px on a phone), a text link (no fill, no border) is at least its
 //      own 16px line, and the page never scrolls sideways.
@@ -126,12 +126,10 @@ async function diff(page: Page, a: Buffer, b: Buffer, region: Rect): Promise<Dif
   );
 }
 
-const VIEWS = [
-  { id: 'agencia', query: 'view=agencia' },
-  { id: 'cliente', query: 'view=cliente' },
-] as const;
+/** The mockup's agency view: Ejecutar has one page for every role (owner 2026-12-30). */
+const VIEWS = [{ id: 'agencia', query: '' }] as const;
 
-test('Ejecutar matches the approved mockup, in both views', async ({ page }) => {
+test('Ejecutar matches the approved mockup', async ({ page }) => {
   test.skip(!REFERENCE, 'EXECUTE_REFERENCE (the approved mockup) is outside the repo');
   await page.setViewportSize({ width: 1440, height: 1000 });
   const results: Record<string, unknown> = {};
@@ -148,7 +146,7 @@ test('Ejecutar matches the approved mockup, in both views', async ({ page }) => 
     const refBox = await refApp.boundingBox();
     fs.writeFileSync(path.join(SHOTS, `ref-${view.id}.png`), ref);
 
-    await openHarness(page, `lang=es&frame=mockup&${view.query}`, 'light');
+    await openHarness(page, `lang=es&frame=mockup${view.query}`, 'light');
     const frame = page.getByTestId('harness-frame');
     const real = await frame.screenshot({ animations: 'disabled', caret: 'hide' });
     const realBox = await frame.boundingBox();
@@ -317,21 +315,11 @@ test('Ejecutar passes the overlap audit at six widths', async ({ page }) => {
   for (const width of WIDTHS) {
     for (const theme of ['light', 'dark'] as const) {
       for (const lang of ['es', 'en'] as const) {
-        // One load per width, theme and language; the view switch in bar 2 flips the view.
+        // One load per width, theme and language.
         await page.setViewportSize({ width, height: 900 });
-        await openHarness(page, `lang=${lang}&view=agencia`, theme);
+        await openHarness(page, `lang=${lang}`, theme);
         for (const view of VIEWS) {
           const config = `${width}-${theme}-${lang}-${view.id}`;
-          if (view.id === 'cliente') {
-            // The view is the reader's role; the harness flips it on its own event, without a reload.
-            await page.evaluate(() =>
-              window.dispatchEvent(new CustomEvent('live:execute-audience', { detail: 'client' })),
-            );
-            await page.locator('[data-testid="execute-view"][data-audience="client"]').waitFor({
-              timeout: 10_000,
-            });
-            await page.waitForTimeout(150);
-          }
           const failures = await page.evaluate(auditPage, width < 640);
           results.push({ config, failures });
           if (lang === 'es' && theme === 'light') {

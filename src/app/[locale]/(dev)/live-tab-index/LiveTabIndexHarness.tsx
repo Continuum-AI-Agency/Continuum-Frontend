@@ -159,7 +159,7 @@ function TabBody({
     return null;
   }, [tab, locale]);
   if (tab === 'execute') {
-    return <ExecuteView brandId={TOPBAR_BRAND_ID} audience="agency" />;
+    return <ExecuteView brandId={TOPBAR_BRAND_ID} />;
   }
   if (!content) return null;
   return (
@@ -234,7 +234,6 @@ function Harness() {
                     onRemake={() => undefined}
                     onOpenExecute={() => setTab('execute')}
                     inExecute={tab === 'execute'}
-                    executeAudience="agency"
                     canvases={canvases}
                     // As LiveShell does: the open panel's tools ride in the tabs' row (one bar).
                     tools={
@@ -245,7 +244,6 @@ function Harness() {
                         onOpenCanvas={openCanvas}
                         chatOpen={false}
                         onChatOpenChange={() => undefined}
-                        executeAudience="agency"
                         {...(tab === 'execute' ? { tab: 'execute' as const } : {})}
                       />
                     }

@@ -4,7 +4,8 @@ import { executeCopyFor } from './copy';
 
 // Product copy in Spanish says «tú» (es-MX), never «vos». The Ejecutar card and board said
 // «Elegí responsable», «Pedíselo… aplicalo», «Probá de nuevo», «escribí… aprobalo» (fase1-prod,
-// 2026-12-30), and the client's column said «necesita de vos» and «Aprobado por vos». Every Spanish string these two copies hold, functions called with a sample, is read.
+// 2026-12-30), and the board said «Aprobado por vos». Every Spanish string these two copies hold,
+// functions called with a sample, is read.
 
 /** Voseo imperatives and present forms these copies used, plus the common ones around them. */
 const VOSEO =

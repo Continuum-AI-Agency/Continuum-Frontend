@@ -73,7 +73,6 @@ import { BoardPrivacyMenuItems, useCanSetBoardPrivacy } from '../canvases/BoardP
 import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
 import { useNavCopy } from '../canvases/navCopy';
 import { useExecuteTabCount } from '../execute/count';
-import type { Audience } from '../execute/model';
 import { createTabIndexHandle, TabIndexMenu, tabIndexTriggerId } from '../index/TabIndexMenu';
 import { type SheetAction, TabIndexSheet } from '../index/TabIndexSheet';
 import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
@@ -350,8 +349,6 @@ export type LiveTabsProps = {
   onOpenExecute?: () => void;
   /** Ejecutar is on screen: its tab is the open one. */
   inExecute?: boolean;
-  /** The view Ejecutar's count follows (the client view counts fewer items). */
-  executeAudience?: Audience;
 };
 
 export function LiveTabs({
@@ -362,7 +359,6 @@ export function LiveTabs({
   canvases,
   onOpenExecute,
   inExecute = false,
-  executeAudience = 'agency',
 }: LiveTabsProps) {
   const t = useTranslations('dashboard');
   const nav = useNavCopy();
@@ -381,11 +377,7 @@ export function LiveTabs({
   const [indexHandle] = useState(createTabIndexHandle);
   const [sheetOpen, setSheetOpen] = useState(false);
   const idle = useAfterIdle();
-  const executeCount = useExecuteTabCount(
-    brandId,
-    executeAudience,
-    idle && onOpenExecute !== undefined,
-  );
+  const executeCount = useExecuteTabCount(brandId, idle && onOpenExecute !== undefined);
 
   // A board a call runs on shows the red dot; a board kept for the next call, a bookmark (calllive).
   const callMarks = useCallTabMarks(brandId, idle && canvases === undefined);

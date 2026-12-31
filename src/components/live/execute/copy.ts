@@ -36,15 +36,8 @@ const ES = {
     { text: String(waiting), em: true },
     { text: ` ${plural(waiting, 'espera', 'esperan')} al cliente` },
   ],
-  heroClient: (open: number): HeroPart[] => [
-    { text: `${plural(open, 'Te toca', 'Te tocan')} ` },
-    { text: String(open), em: true },
-    { text: ` ${plural(open, 'cosa', 'cosas')} esta semana` },
-  ],
   heroSubAgency:
     'Lo aprobado ya no se pierde en el chat: cada decisión tiene dueño, fecha y un resultado medido.',
-  heroSubClient:
-    'Lo que la agencia necesita de ti para avanzar, y cómo van los cambios que aprobaste.',
   kpiTodo: 'Por hacer',
   kpiTodoNote: 'pendiente, programado o en curso',
   kpiDone: 'Hecho esta semana',
@@ -83,7 +76,6 @@ const ES = {
   late: (date: string) => `vencida, ${date}`,
   launches: 'Lanzamientos',
   launchesSubAgency: 'Listo para salir. "Lanzar" se activa cuando pasan todos los controles.',
-  launchesSubClient: 'Lo que sale pronto. Algunos esperan tu aprobación.',
   launchesEmpty: 'Nada listo para salir.',
   launch: 'Lanzar',
   allClear: 'Todo en orden',
@@ -91,11 +83,8 @@ const ES = {
   missingChecksTitle: 'Faltan controles',
   approvedByYou: 'Aprobado por ti',
   waitsClientApproval: 'Espera aprobación del cliente',
-  waitsYourApproval: 'Espera tu aprobación',
   blockers: 'Qué falta del cliente',
-  blockersClient: 'Qué falta de tu lado',
   blockersSub: 'Lo que frena el trabajo y no depende de la agencia.',
-  blockersSubClient: 'Sin esto, la agencia no puede avanzar.',
   blockersEmpty: 'No falta nada del cliente.',
   askedAgo: (days: number) =>
     days === 0 ? 'Pedido hoy' : `Pedido hace ${days} ${plural(days, 'día', 'días')}`,
@@ -135,10 +124,6 @@ const ES = {
   legendMetric: 'Métrica, antes, a 7 y a 14 días',
   legendChange: 'Día del cambio',
   trendAria: (before: string, after: string) => `De ${before} a ${after}`,
-  clientBanner: 'Así lo ve el cliente.',
-  clientBannerNote: (n: number) =>
-    `Se ${plural(n, 'oculta', 'ocultan')} ${n} ${plural(n, 'elemento interno', 'elementos internos')} (ajustes del Optimizer y nombres técnicos). Arriba van sus aprobaciones y lo que falta de su lado.`,
-  clientCannotRunYet: 'Todavía no se puede ejecutar: tu agencia tiene que resolver algo antes. Avísale.',
   internal: 'Interno',
   expectedImpact: 'Impacto esperado',
   resultAt14: 'Resultado a 14 días',
@@ -151,7 +136,6 @@ const ES = {
   legacyAsksChangeHint: 'Pídeselo a Jaina en el chat y aplícalo desde su tarjeta.',
   legacyNeedsOwner: 'Elige responsable',
   taskWaitingOn: (name: string) => `Pendiente de ${name}`,
-  missingYourOk: 'Falta tu OK',
   approve: 'Aprobar',
   approveAndRun: 'Aprobar y ejecutar',
   sendToExecute: 'Mandar a Ejecutar',
@@ -168,7 +152,8 @@ const ES = {
   yesterday: 'ayer',
   credits: (n: number) => `${creditCount(n, 'es')} ${plural(n, 'crédito', 'créditos')}`,
   creditsFree: 'Sin costo',
-  creditsEstimate: (n: number) => `Cuesta ${creditCount(n, 'es')} ${plural(n, 'crédito', 'créditos')}`,
+  creditsEstimate: (n: number) =>
+    `Cuesta ${creditCount(n, 'es')} ${plural(n, 'crédito', 'créditos')}`,
   creditsBalance: (n: number) => `te quedan ${creditCount(n, 'es')}`,
   creditsShort: 'No alcanzan los créditos para ejecutarlo.',
   creditsUnmetered: 'Sin costo: la marca tiene contrato.',
@@ -317,15 +302,8 @@ const EN: ExecuteCopy = {
     { text: String(waiting), em: true },
     { text: ` ${plural(waiting, 'waits', 'wait')} on the client` },
   ],
-  heroClient: (open) => [
-    { text: 'You have ' },
-    { text: String(open), em: true },
-    { text: ` ${plural(open, 'thing', 'things')} to do this week` },
-  ],
   heroSubAgency:
     'What gets approved is no longer lost in the chat: every decision has an owner, a date and a measured result.',
-  heroSubClient:
-    'What the agency needs from you to move forward, and how the changes you approved are doing.',
   kpiTodo: 'To do',
   kpiTodoNote: 'pending, scheduled or in progress',
   kpiDone: 'Done this week',
@@ -364,7 +342,6 @@ const EN: ExecuteCopy = {
   late: (date) => `overdue, ${date}`,
   launches: 'Launches',
   launchesSubAgency: 'Ready to go. "Launch" turns on once every check passes.',
-  launchesSubClient: 'What goes out soon. Some wait for your approval.',
   launchesEmpty: 'Nothing ready to go.',
   launch: 'Launch',
   allClear: 'All clear',
@@ -372,11 +349,8 @@ const EN: ExecuteCopy = {
   missingChecksTitle: 'Checks missing',
   approvedByYou: 'Approved by you',
   waitsClientApproval: "Waits for the client's approval",
-  waitsYourApproval: 'Waits for your approval',
   blockers: 'What the client still owes',
-  blockersClient: 'What is missing on your side',
   blockersSub: 'What holds the work up and does not depend on the agency.',
-  blockersSubClient: 'Without this, the agency cannot move forward.',
   blockersEmpty: 'Nothing is missing from the client.',
   askedAgo: (days) =>
     days === 0 ? 'Asked today' : `Asked ${days} ${plural(days, 'day', 'days')} ago`,
@@ -416,10 +390,6 @@ const EN: ExecuteCopy = {
   legendMetric: 'Metric, before, at 7 and at 14 days',
   legendChange: 'Day of the change',
   trendAria: (before, after) => `From ${before} to ${after}`,
-  clientBanner: 'This is how the client sees it.',
-  clientBannerNote: (n) =>
-    `${n} internal ${plural(n, 'item is', 'items are')} hidden (Optimizer adjustments and technical names). Their approvals and what is missing on their side come first.`,
-  clientCannotRunYet: 'It cannot run yet: your agency has something to sort out first. Let them know.',
   internal: 'Internal',
   expectedImpact: 'Expected impact',
   resultAt14: 'Result at 14 days',
@@ -431,7 +401,6 @@ const EN: ExecuteCopy = {
   legacyAsksChangeHint: 'Ask Jaina for it in the chat and apply it from her card.',
   legacyNeedsOwner: 'Pick an owner',
   taskWaitingOn: (name) => `Waiting on ${name}`,
-  missingYourOk: 'Needs your OK',
   approve: 'Approve',
   approveAndRun: 'Approve and run',
   sendToExecute: 'Send to Execute',
@@ -536,7 +505,8 @@ const EN: ExecuteCopy = {
     needs_own_session:
       'This change runs only in the session of whoever runs it: approve it without a date and run it now.',
     not_deployed: 'Execute is not available for this brand yet.',
-    waiting_for_admin: 'This change waits for an admin to approve it; nothing has been applied yet.',
+    waiting_for_admin:
+      'This change waits for an admin to approve it; nothing has been applied yet.',
     paid_budget_short:
       'Not enough platform calls are left this hour for the whole plan. Try again when it resets.',
     task_needs_owner: 'A task needs someone to do it: pick the person and the date.',

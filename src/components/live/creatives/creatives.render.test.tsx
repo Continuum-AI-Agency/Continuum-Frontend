@@ -341,33 +341,6 @@ describe('UpsellCard', () => {
     );
     expect(view.getByTestId('upsell-credits').textContent).toContain('Buy credits');
   });
-
-  it('the client’s card (locked, nothing to buy) names no plan and offers no checkout', () => {
-    const card = creativeUpsellResponseSchema.parse(
-      upsellCard({
-        kind: null,
-        product: null,
-        productName: null,
-        planCode: null,
-        planName: null,
-        monthlyPriceUsd: null,
-        current: { billingLive: false, planCode: '', products: [], creditsAvailable: null },
-        creditPack: { credits: 0, priceUsd: 0 },
-        message: 'Esto todavía no está activo para la marca. Tu agencia puede activarlo.',
-      }),
-    );
-    const view = render(
-      <Providers>
-        <UpsellCard card={card} brandId={SYNTHETIC_BRAND} />
-      </Providers>,
-    );
-    const text = view.getByTestId('upsell-card').textContent ?? '';
-    expect(text).toContain('Todavía no está activo');
-    expect(text).toContain('Tu agencia puede activarlo.');
-    expect(text).not.toMatch(/plan|cr[eé]dit|USD|Escr[ií]benos/i);
-    expect(view.queryByRole('button')).toBeNull();
-    expect(view.queryByRole('link')).toBeNull();
-  });
 });
 
 describe('hasCreativesBody', () => {

@@ -137,12 +137,9 @@ export function RemakeReadyView({
   error,
   onConfirm,
   onCancel,
-  forClient = false,
 }: {
   brandId: string;
   ready: Ready;
-  /** The client's view (or an owner's preview of it): billing is the agency's, so no cost block. */
-  forClient?: boolean;
   confirming: boolean;
   error: string | null;
   onConfirm: () => void;
@@ -172,7 +169,7 @@ export function RemakeReadyView({
             </section>
           ))}
         </div>
-        {forClient ? null : <RemakeCost ready={ready} />}
+        <RemakeCost ready={ready} />
         {ready.blocked ? (
           <Notice testId="remake-blocked" tone="warning">
             {ready.blocked}
@@ -217,11 +214,8 @@ export function RemakeDialog({
   source,
   open,
   onOpenChange,
-  forClient = false,
 }: {
   brandId: string;
-  /** The client's view (or an owner's preview of it): the read is drawn without its cost. */
-  forClient?: boolean;
   /** What was dropped; changing it (while open) reads the new reference. */
   source: RemakeSource | null;
   open: boolean;
@@ -304,7 +298,6 @@ export function RemakeDialog({
     body = (
       <RemakeReadyView
         brandId={brandId}
-        forClient={forClient}
         confirming={confirm.isPending}
         error={confirm.error ? liveErrorText(confirm.error, locale, copy.requestFailed) : null}
         onCancel={() => onOpenChange(false)}

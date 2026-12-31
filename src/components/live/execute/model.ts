@@ -11,8 +11,7 @@
 //   Qué falta         the blockers view: what the client still owes.
 //   ¿Funcionó?        done Executions with their 7- and 14-day measurements.
 //
-// The client view hides what is internal to the agency: the Optimizer's own changes. It reads no
-// billing words either: no credits on a card, in the detail or among the checks.
+// The client view hides what is internal to the agency: the Optimizer's own changes.
 
 import {
   EXECUTION_ACTIVE_STATUSES,
@@ -24,23 +23,14 @@ import {
   isPlannerFixStep,
 } from '@continuum/contracts';
 
-export type Audience = 'agency' | 'client';
-
 export type BoardColumn = 'pending' | 'scheduled' | 'running' | 'done';
 export const BOARD_COLUMNS: readonly BoardColumn[] = ['pending', 'scheduled', 'running', 'done'];
 
 const DAY_MS = 86_400_000;
 
-/** What only the agency sees: the Optimizer's own adjustments. */
+/** The Optimizer's own adjustments, which carry the «Interno» chip. */
 export const isInternal = (execution: Pick<Execution, 'source'>) =>
   execution.source === 'optimizer';
-
-export function forAudience<T extends Pick<Execution, 'source'>>(
-  executions: readonly T[],
-  audience: Audience,
-): T[] {
-  return audience === 'client' ? executions.filter((e) => !isInternal(e)) : [...executions];
-}
 
 export const isOpen = (execution: Pick<Execution, 'status'>) =>
   EXECUTION_ACTIVE_STATUSES.includes(execution.status);
@@ -78,7 +68,6 @@ export const DONE_ON_BOARD = 3;
 
 export function boardOf(
   executions: readonly Execution[],
-  audience: Audience,
   now: Date = new Date(),
   source: Execution['source'] | null = null,
 ): Record<BoardColumn, Execution[]> {
@@ -88,7 +77,7 @@ export function boardOf(
     running: [],
     done: [],
   };
-  for (const execution of forAudience(executions, audience)) {
+  for (const execution of executions) {
     if (execution.category !== 'change') continue;
     if (source && execution.source !== source) continue;
     board[boardColumnOf(execution)].push(execution);
@@ -118,7 +107,12 @@ export type LegacyChatTask = 'asks_change' | 'needs_owner';
 const CHANGE_WORDS =
   /(?<!\p{L})(pausar|pausa|pause|reactivar|activar|bajar|baja|subir|sube|aumentar|aumenta|reducir|reduce|recortar|presupuesto|puja|budget|bid|raise|lower|increase|decrease)(?!\p{L})/iu;
 
-const OPEN_STATUSES: readonly Execution['status'][] = ['draft', 'pending_approval', 'scheduled', 'running'];
+const OPEN_STATUSES: readonly Execution['status'][] = [
+  'draft',
+  'pending_approval',
+  'scheduled',
+  'running',
+];
 
 export function legacyChatTaskOf(
   execution: Pick<Execution, 'source' | 'status' | 'steps' | 'title'>,
@@ -130,8 +124,8 @@ export function legacyChatTaskOf(
   return CHANGE_WORDS.test(execution.title) ? 'asks_change' : 'needs_owner';
 }
 
-export function weekTasks(executions: readonly Execution[], audience: Audience): Execution[] {
-  return forAudience(executions, audience)
+export function weekTasks(executions: readonly Execution[]): Execution[] {
+  return executions
     .filter((e) => e.category === 'weekly_task' || e.category === 'client_blocker')
     .sort((a, b) => dueOf(a).localeCompare(dueOf(b)));
 }
@@ -144,8 +138,8 @@ export function dueOf(execution: Execution): string {
 export const isLate = (execution: Execution, now: Date) =>
   !['done', 'undone'].includes(execution.status) && Date.parse(dueOf(execution)) < now.getTime();
 
-export function launchesOf(executions: readonly Execution[], audience: Audience): Execution[] {
-  return forAudience(executions, audience).filter((e) => e.category === 'launch' && isOpen(e));
+export function launchesOf(executions: readonly Execution[]): Execution[] {
+  return executions.filter((e) => e.category === 'launch' && isOpen(e));
 }
 
 /** The preflight checks the launch card lists first, in the mockup's order. */
@@ -169,23 +163,10 @@ const SEVERITY: Record<ExecutionCheck['status'], number> = {
   red: 3,
 };
 
-/** The checks this view reads: a client's leaves out the credits one (no billing words). */
-export function checksFor(
-  execution: Pick<Execution, 'checks'>,
-  audience: Audience = 'agency',
-): ExecutionCheck[] {
-  return audience === 'client'
-    ? execution.checks.filter((check) => check.key !== 'credits')
-    : [...execution.checks];
-}
-
 /** One line per check key, the worst status across the plan's steps winning. */
-export function launchChecks(
-  execution: Pick<Execution, 'checks'>,
-  audience: Audience = 'agency',
-): ExecutionCheck[] {
+export function launchChecks(execution: Pick<Execution, 'checks'>): ExecutionCheck[] {
   const byKey = new Map<ExecutionCheck['key'], ExecutionCheck>();
-  for (const check of checksFor(execution, audience)) {
+  for (const check of execution.checks) {
     const held = byKey.get(check.key);
     if (!held || SEVERITY[check.status] > SEVERITY[held.status]) byKey.set(check.key, check);
   }
@@ -199,8 +180,8 @@ export function launchChecks(
 export const missingChecks = (checks: readonly ExecutionCheck[]) =>
   checks.filter((check) => check.status === 'yellow' || check.status === 'red').length;
 
-export function blockersOf(executions: readonly Execution[], audience: Audience): Execution[] {
-  return forAudience(executions, audience).filter((e) => isOpen(e));
+export function blockersOf(executions: readonly Execution[]): Execution[] {
+  return executions.filter((e) => isOpen(e));
 }
 
 export type Measured = {
@@ -212,8 +193,8 @@ export type Measured = {
   before: number | null;
 };
 
-export function measuredOf(executions: readonly Execution[], audience: Audience): Measured[] {
-  return forAudience(executions, audience)
+export function measuredOf(executions: readonly Execution[]): Measured[] {
+  return executions
     .filter((e) => e.status === 'done' && e.measurements.length > 0)
     .map((execution) => {
       const at7 = execution.measurements.find((m) => m.horizonDays === 7) ?? null;
@@ -262,17 +243,16 @@ export function summaryOf(
     history: readonly Execution[];
     blockers: readonly Execution[];
   },
-  audience: Audience,
   now: Date,
 ): ExecuteSummary {
-  const active = forAudience(reads.active, audience).filter(isOpen);
-  const history = forAudience(reads.history, audience);
-  const blockers = blockersOf(reads.blockers, audience);
+  const active = reads.active.filter(isOpen);
+  const history = reads.history;
+  const blockers = blockersOf(reads.blockers);
   const { from } = weekOf(now);
   const doneThisWeek = history.filter(
     (e) => e.status === 'done' && Date.parse(e.executedAt ?? e.updatedAt) >= from.getTime(),
   );
-  const measured = measuredOf(reads.history, audience).filter((m) => m.at14?.verdict);
+  const measured = measuredOf(reads.history).filter((m) => m.at14?.verdict);
   const oldest = blockers.reduce<number | null>((max, e) => {
     const days = daysSince(e.createdAt, now);
     return max === null || days > max ? days : max;
@@ -289,14 +269,9 @@ export function summaryOf(
   };
 }
 
-/** The tab's count: the open items the audience sees. */
-export function openCount(executions: readonly Execution[] | undefined, audience: Audience) {
-  return forAudience(executions ?? [], audience).filter(isOpen).length;
-}
-
-/** How many items the client view hides. */
-export function hiddenForClient(executions: readonly Execution[]): number {
-  return executions.filter(isInternal).length;
+/** The tab's count: the open items. */
+export function openCount(executions: readonly Execution[] | undefined) {
+  return (executions ?? []).filter(isOpen).length;
 }
 
 /** Initials for an avatar: "Ana R." → "AR". */

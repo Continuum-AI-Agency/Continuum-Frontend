@@ -1,7 +1,6 @@
 // How the rest of Live reaches Ejecutar without holding it: the chat card's "Mandar a Ejecutar"
-// fires a window event the Live shell listens for (as the organic calendar opens the inbox). Which
-// view Ejecutar draws (agency or client) is the reader's role, not a choice kept in the browser:
-// src/lib/live/clientView.ts.
+// fires a window event the Live shell listens for (as the organic calendar opens the inbox).
+// Ejecutar has one view for every role (owner decision 2026-12-30): there is no view to choose.
 
 export const LIVE_OPEN_EXECUTE_EVENT = 'live:open-execute';
 
