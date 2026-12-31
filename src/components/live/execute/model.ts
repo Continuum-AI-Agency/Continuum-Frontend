@@ -20,6 +20,7 @@ import {
   type ExecutionMeasurement,
   type ExecutionStep,
   type HumanTaskParams,
+  isLegacyChatTask,
   isPlannerFixStep,
 } from '@continuum/contracts';
 
@@ -107,20 +108,11 @@ export type LegacyChatTask = 'asks_change' | 'needs_owner';
 const CHANGE_WORDS =
   /(?<!\p{L})(pausar|pausa|pause|reactivar|activar|bajar|baja|subir|sube|aumentar|aumenta|reducir|reduce|recortar|presupuesto|puja|budget|bid|raise|lower|increase|decrease)(?!\p{L})/iu;
 
-const OPEN_STATUSES: readonly Execution['status'][] = [
-  'draft',
-  'pending_approval',
-  'scheduled',
-  'running',
-];
-
 export function legacyChatTaskOf(
   execution: Pick<Execution, 'source' | 'status' | 'steps' | 'title'>,
 ): LegacyChatTask | null {
-  if (execution.source !== 'live_chat' || !OPEN_STATUSES.includes(execution.status)) return null;
-  const [only, ...more] = execution.steps;
-  if (!only || more.length > 0 || only.params.kind !== 'human_task') return null;
-  if (only.params.owner.userId !== null) return null;
+  // The same rule the Backend checks before a new plan may replace the task (contracts).
+  if (!isLegacyChatTask(execution)) return null;
   return CHANGE_WORDS.test(execution.title) ? 'asks_change' : 'needs_owner';
 }
 

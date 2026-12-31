@@ -279,6 +279,7 @@ export function ExecuteView({
         unavailable={unavailable}
         now={now}
         runner={runner}
+        canPropose={access.canPropose}
         onOpen={setOpenId}
         onOpenInbox={() => window.dispatchEvent(new Event(LIVE_OPEN_INBOX_EVENT))}
       />

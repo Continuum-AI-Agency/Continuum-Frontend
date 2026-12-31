@@ -33,6 +33,8 @@ export type ChatTurn = {
   scope?: string;
   /** Ads the person attached (dragged in or "Ask Jaina"), told to the agent as typed fields. */
   references?: LiveChatReference[];
+  /** The old chat task this turn asks Jaina to propose again (Ejecutar's «Proponer de nuevo»). */
+  reproposes?: string;
   status: 'sent' | 'failed';
   error?: string;
   /** This turn is the n-th (0-based) user message in Jaina's transcript. */

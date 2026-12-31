@@ -5,12 +5,18 @@
 // write) and the toast.
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
-import { liveExecutionsHttpPath } from '@continuum/contracts';
+import { type Execution, liveExecutionsHttpPath } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { ApiError } from '@/lib/api/errors';
-import { EXECUTE_BRAND_ID, EXECUTE_NOW, executeViews } from './__fixtures__/executions';
+import {
+  EXECUTE_BRAND_ID,
+  EXECUTE_NOW,
+  execution,
+  executeViews,
+  humanTask,
+} from './__fixtures__/executions';
 
 const COLD_IMPORT_TIMEOUT_MS = 30_000;
 
@@ -18,6 +24,13 @@ type Sent = { path: string; method: string; body: unknown };
 const sent: Sent[] = [];
 let mode: 'ok' | 'not_deployed' = 'ok';
 let access = { canApprove: true, canPropose: true };
+/** Rows a test adds to a view, after the fixtures' own. */
+let extra: { active: Execution[]; history: Execution[] } = { active: [], history: [] };
+const viewOf = (view: keyof ReturnType<typeof executeViews>) => {
+  const base = executeViews(access)[view];
+  const more = view === 'active' || view === 'history' ? extra[view] : [];
+  return { ...base, executions: [...base.executions, ...more] };
+};
 
 mock.module('@/lib/api/http', () => {
   const request = async ({
@@ -38,10 +51,14 @@ mock.module('@/lib/api/http', () => {
     const url = new URL(path, 'http://x');
     if (url.pathname === liveExecutionsHttpPath('list') && method === 'GET') {
       const view = url.searchParams.get('view') as keyof ReturnType<typeof executeViews>;
-      return executeViews(access)[view];
+      return viewOf(view);
     }
     if (url.pathname.startsWith('/api/live/actions')) return { pending: 2 };
-    const all = Object.values(executeViews(access)).flatMap((v) => v.executions);
+    const all = [
+      ...Object.values(executeViews(access)).flatMap((v) => v.executions),
+      ...extra.active,
+      ...extra.history,
+    ];
     const id = url.pathname.split('/')[5] ?? '';
     const execution = all.find((e) => e.id === id) ?? all[0];
     return { execution, events: [], access };
@@ -68,6 +85,7 @@ afterEach(() => {
   toasts.length = 0;
   mode = 'ok';
   access = { canApprove: true, canPropose: true };
+  extra = { active: [], history: [] };
 });
 
 function Page() {
@@ -159,6 +177,105 @@ describe('Ejecutar — the sections', () => {
     });
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0]?.path).toMatch(/\/undo$/);
+  });
+});
+
+// «Proponer de nuevo» (owner 2026-12-30): an old chat task that asked for a change is proposed again
+// from the chat with today's values; once the new plan applies, the old task closes and links to it.
+describe('Ejecutar — «Proponer de nuevo»', () => {
+  const OLD_TITLE = 'Bajar a $800 al día el presupuesto de la campaña Remarketing';
+  const oldTask = (title = OLD_TITLE): Execution =>
+    execution({
+      id: '00000000-0000-4000-8000-0000000000f1',
+      title,
+      source: 'live_chat',
+      status: 'pending_approval',
+      steps: [humanTask(title, 'Por asignar', 'team', 2, 'Bajar el presupuesto.', 'pending')],
+    });
+
+  it('a task that asked for a change offers it, and the button writes the request in the chat', async () => {
+    extra.active = [oldTask()];
+    const asked: unknown[] = [];
+    const listener = (event: Event) => asked.push((event as CustomEvent).detail);
+    window.addEventListener('live:repropose', listener);
+    try {
+      render(<Page />);
+      const pending = await screen.findByTestId('execute-column-pending');
+      const card = within(pending)
+        .getAllByTestId('execute-card')
+        .find((c) => c.getAttribute('data-execution-id') === oldTask().id) as HTMLElement;
+      expect(within(card).getByTestId('execute-card-legacy').textContent).toBe(
+        'No se aplicó: era un cambio',
+      );
+      expect(card.textContent).toContain('Jaina te la propone otra vez con los valores de hoy');
+      await act(async () => {
+        fireEvent.click(within(card).getByTestId('execute-card-repropose'));
+      });
+      expect(asked).toEqual([
+        {
+          brandId: EXECUTE_BRAND_ID,
+          executionId: oldTask().id,
+          text: `${OLD_TITLE}. Propónmelo con los valores de hoy.`,
+        },
+      ]);
+      // It only writes in the chat: nothing is sent, and the card's own detail does not open.
+      expect(writes()).toEqual([]);
+      expect(screen.queryByTestId('execute-sheet')).toBeNull();
+    } finally {
+      window.removeEventListener('live:repropose', listener);
+    }
+  });
+
+  it('is not offered on a task that needs its person, nor to a role that may not propose', async () => {
+    extra.active = [oldTask('Grabar tres videos nuevos para enero')];
+    render(<Page />);
+    await screen.findByTestId('execute-column-pending');
+    expect(screen.getByTestId('execute-card-legacy').textContent).toBe('Elige responsable');
+    expect(screen.queryByTestId('execute-card-repropose')).toBeNull();
+    cleanup();
+    access = { canApprove: true, canPropose: false };
+    extra.active = [oldTask()];
+    render(<Page />);
+    await screen.findByTestId('execute-card-legacy');
+    expect(screen.queryByTestId('execute-card-repropose')).toBeNull();
+  });
+
+  it('the old task, closed by the plan that replaced it, is done and opens that plan', async () => {
+    const NEW_ID = '00000000-0000-4000-8000-0000000000f2';
+    const NEW_TITLE = 'Bajar el presupuesto diario de Remarketing a $800';
+    extra.history = [
+      {
+        ...oldTask(),
+        status: 'done',
+        executedAt: EXECUTE_NOW.toISOString(),
+        steps: oldTask().steps.map((s) => ({ ...s, status: 'skipped' as const })),
+        replacedBy: { executionId: NEW_ID, title: NEW_TITLE },
+      },
+      execution({
+        id: NEW_ID,
+        title: NEW_TITLE,
+        status: 'done',
+        executedAt: EXECUTE_NOW.toISOString(),
+        replaces: { executionId: oldTask().id, title: OLD_TITLE },
+      }),
+    ];
+    render(<Page />);
+    const done = await screen.findByTestId('execute-column-done');
+    const card = await waitFor(() => {
+      const found = within(done)
+        .getAllByTestId('execute-card')
+        .find((c) => c.getAttribute('data-execution-id') === oldTask().id);
+      if (!found) throw new Error('not on the board yet');
+      return found;
+    });
+    expect(within(card).queryByTestId('execute-card-legacy')).toBeNull();
+    const link = within(card).getByTestId('execute-card-replaced-by');
+    expect(link.textContent).toBe(`Reemplazada por ${NEW_TITLE}`);
+    await act(async () => {
+      fireEvent.click(within(link).getByRole('button'));
+    });
+    const sheet = await screen.findByTestId('execute-sheet');
+    expect(sheet.textContent).toContain(NEW_TITLE);
   });
 });
 

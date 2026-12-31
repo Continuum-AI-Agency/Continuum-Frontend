@@ -12,3 +12,17 @@ export function openExecute(executionId: string | null = null): void {
     new CustomEvent<OpenExecuteDetail>(LIVE_OPEN_EXECUTE_EVENT, { detail: { executionId } }),
   );
 }
+
+/**
+ * «Proponer de nuevo» on an old chat task that asked for a change (owner 2026-12-30): the board asks
+ * the chat to write the request in its composer, naming the task, so the plan Jaina files from it
+ * replaces the task. The person sends it; nothing is sent from here.
+ */
+export const LIVE_REPROPOSE_EVENT = 'live:repropose';
+
+export type ReproposeDetail = { brandId: string; executionId: string; text: string };
+
+export function reproposeInChat(detail: ReproposeDetail): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent<ReproposeDetail>(LIVE_REPROPOSE_EVENT, { detail }));
+}
