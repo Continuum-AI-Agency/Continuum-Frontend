@@ -11,7 +11,8 @@
 //   Qué falta         the blockers view: what the client still owes.
 //   ¿Funcionó?        done Executions with their 7- and 14-day measurements.
 //
-// The client view hides what is internal to the agency: the Optimizer's own changes.
+// Every role reads the same sections (owner 2026-12-30): what differs is what a role may do. The
+// Optimizer's pending recommendations wait in Pendiente with the time they may expire.
 
 import {
   EXECUTION_ACTIVE_STATUSES,
@@ -28,9 +29,12 @@ export const BOARD_COLUMNS: readonly BoardColumn[] = ['pending', 'scheduled', 'r
 
 const DAY_MS = 86_400_000;
 
-/** The Optimizer's own adjustments, which carry the «Interno» chip. */
-export const isInternal = (execution: Pick<Execution, 'source'>) =>
-  execution.source === 'optimizer';
+/**
+ * The Optimizer's own adjustments, which carry the «Interno» chip. A recommendation it makes is
+ * not one: it waits for the brand's approval like any proposal.
+ */
+export const isInternal = (execution: Pick<Execution, 'source' | 'sourceRef'>) =>
+  execution.source === 'optimizer' && execution.sourceRef?.kind !== 'optimizer_recommendation';
 
 export const isOpen = (execution: Pick<Execution, 'status'>) =>
   EXECUTION_ACTIVE_STATUSES.includes(execution.status);

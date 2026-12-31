@@ -17,6 +17,7 @@ import {
   changePercent,
   checkNameKeyOf,
   initialsOf,
+  isInternal,
   launchChecks,
   legacyChatTaskOf,
   measuredOf,
@@ -68,6 +69,38 @@ describe('the counts', () => {
       { status: 'draft', source: 'live_chat' },
     ];
     expect(countWaiting(items)).toBe(2);
+  });
+});
+
+describe("the Optimizer's recommendations (owner 2026-12-30)", () => {
+  const recommendation = execution({
+    title: 'Pausar el conjunto «Retargeting 30d»',
+    source: 'optimizer',
+    status: 'pending_approval',
+    sourceRef: { kind: 'optimizer_recommendation', id: 'rec-1' },
+    expiry: { at: '2026-12-30T18:15:00.000Z', why: 'review' },
+  });
+  const automatic = execution({
+    title: 'El Optimizer movió presupuesto',
+    source: 'optimizer',
+    status: 'done',
+    readOnly: true,
+    sourceRef: { kind: 'optimizer_action', id: 'act-1' },
+  });
+
+  it('wait in Pendiente like any proposal; only the automatic changes carry «Interno»', () => {
+    expect(boardColumnOf(recommendation)).toBe('pending');
+    expect(isInternal(recommendation)).toBe(false);
+    expect(isInternal(automatic)).toBe(true);
+  });
+
+  it('count once in the tab, for every role', () => {
+    expect(
+      countWaiting([
+        { status: 'pending_approval', source: 'optimizer' },
+        { status: 'pending_approval', source: 'live_chat' },
+      ]),
+    ).toBe(2);
   });
 });
 

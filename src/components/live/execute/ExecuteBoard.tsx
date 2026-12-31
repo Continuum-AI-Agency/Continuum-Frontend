@@ -4,11 +4,18 @@
 // decided Recommended actions and the Optimizer's automatic changes among the done ones. A card
 // opens its detail; a pending one the client may approve says so, a done one can be undone.
 
-import type { Execution } from '@continuum/contracts';
+import { type Execution, executionExpiryIsNear } from '@continuum/contracts';
 import { type KeyboardEvent, type MouseEvent, useState } from 'react';
-import { CalendarClock, ChevronDown, ListChecks, ListFilter, Undo2 } from '@/components/icons';
+import {
+  CalendarClock,
+  ChevronDown,
+  Hourglass,
+  ListChecks,
+  ListFilter,
+  Undo2,
+} from '@/components/icons';
 import { useExecuteCopy, useExecuteLocale } from './copy';
-import { dayTime, relativeDay, shortDay, signedPercent } from './format';
+import { dayTime, relativeDay, shortDay, signedPercent, untilDay } from './format';
 import {
   BOARD_COLUMNS,
   type BoardColumn,
@@ -42,6 +49,7 @@ import {
   EX_SH_SUB,
   EX_SH_TITLE,
   EX_WHEN,
+  EX_WHEN_WARN,
   exButton,
   exCard,
   exSectionIcon,
@@ -86,6 +94,21 @@ function ActionCard({
     !legacy && task?.owner.userId && execution.steps.every((s) => s.kind === 'human_task')
       ? task.owner.name
       : null;
+
+  // An Optimizer recommendation: when it may stop being offered, in the warning tone near it.
+  const near = waiting && executionExpiryIsNear(execution.expiry, now);
+  const expiry =
+    waiting && execution.expiry ? (
+      <span
+        className={near ? EX_WHEN_WARN : EX_WHEN}
+        title={copy.expiresHint}
+        data-testid="execute-card-expiry"
+        data-near={near}
+      >
+        <Hourglass aria-hidden="true" />
+        {copy.expires(untilDay(execution.expiry.at, locale, now, copy))}
+      </span>
+    ) : null;
 
   let when: React.ReactNode = null;
   if (execution.status === 'scheduled' && execution.scheduledFor) {
@@ -164,6 +187,7 @@ function ActionCard({
             {copy.missingApproval}
           </span>
         ) : null}
+        {expiry}
         {execution.status === 'failed' || execution.status === 'undone' ? (
           <StatusPill status={execution.status} />
         ) : null}

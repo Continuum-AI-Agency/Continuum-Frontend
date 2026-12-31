@@ -383,6 +383,7 @@ export function ExecuteView({
         fallback={selected}
         canApprove={access.canApprove}
         canPropose={access.canPropose}
+        canRun={access.canRun ?? access.canPropose}
         runner={runner}
         onClose={() => setOpenId(null)}
       />

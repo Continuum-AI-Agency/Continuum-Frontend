@@ -53,7 +53,11 @@ export function OriginChip({ source }: { source: ExecutionSource }) {
   );
 }
 
-export function InternalChip({ execution }: { execution: Pick<Execution, 'source'> }) {
+export function InternalChip({
+  execution,
+}: {
+  execution: Pick<Execution, 'source' | 'sourceRef'>;
+}) {
   const copy = useExecuteCopy();
   if (!isInternal(execution)) return null;
   return (
