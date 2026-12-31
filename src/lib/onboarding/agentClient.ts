@@ -23,6 +23,10 @@ import {
   firstImpressionSchema,
   type OnboardingPreviewEvidence,
   onboardingReportStructuredSchema,
+  previewLatestSchema,
+  type previewRunStatusSchema,
+  previewSnapshotEnvelopeSchema,
+  previewStatusEnvelopeSchema,
   type ReadinessAnalysis,
   type ReadinessDimensionKey as ReadinessDimension,
   type ReadinessFinding,
@@ -158,7 +162,10 @@ export const agentRunContextSchema = z.object({
   integration_account_ids: z.array(z.string().uuid()).default([]),
   // A Settings re-analysis replacing the user's Brand DNA edit, named by its SHA-256; the
   // Backend applies it only once the new analysis is stored, and only to that edit.
-  discard_brand_md_edit: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  discard_brand_md_edit: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
 });
 
 export type AgentRunContext = z.infer<typeof agentRunContextSchema>;
@@ -436,48 +443,18 @@ export class PreviewRateLimitedError extends Error {
   }
 }
 
-const previewRunStatusSchema = z.enum(['running', 'completed', 'partial', 'failed']);
+export { previewLatestSchema };
 export type PreviewRunStatus = z.infer<typeof previewRunStatusSchema>;
-
-export const previewLatestSchema = z
-  .object({
-    run_id: z.string(),
-    brand_id: z.string(),
-    status: previewRunStatusSchema,
-    prompt_version: z.number().int().nonnegative(),
-    started_at: z.string(),
-    completed_at: z.union([z.string(), z.null()]).optional(),
-    input_hash: z.string(),
-  })
-  .passthrough();
 export type PreviewLatest = z.infer<typeof previewLatestSchema>;
 
-export const previewSnapshotSchema = z
-  .object({
-    run_id: z.string(),
-    brand_id: z.string(),
-    status: previewRunStatusSchema,
-    prompt_version: z.number().int().nonnegative(),
-    started_at: z.string(),
-    completed_at: z.union([z.string(), z.null()]).optional(),
-    result: previewWorkflowResultSchema.nullable().optional(),
-    error: z.object({ message: z.string() }).passthrough().nullable().optional(),
-  })
-  .passthrough();
+const previewResult = previewWorkflowResultSchema.nullable().optional();
+export const previewSnapshotSchema = previewSnapshotEnvelopeSchema.extend({
+  result: previewResult,
+});
 export type PreviewSnapshot = z.infer<typeof previewSnapshotSchema>;
-
-export const previewStatusSnapshotSchema = z
-  .object({
-    runId: z.string(),
-    status: previewRunStatusSchema,
-    lastSeq: z.number().int().nonnegative().nullable().optional(),
-    startedAt: z.string().optional(),
-    completedAt: z.union([z.string(), z.null()]).optional(),
-    result: previewWorkflowResultSchema.nullable().optional(),
-    error: z.object({ message: z.string() }).passthrough().nullable().optional(),
-    commitError: z.string().nullable().optional(),
-  })
-  .passthrough();
+export const previewStatusSnapshotSchema = previewStatusEnvelopeSchema.extend({
+  result: previewResult,
+});
 export type PreviewStatusSnapshot = z.infer<typeof previewStatusSnapshotSchema>;
 
 type PreviewOptions = {
