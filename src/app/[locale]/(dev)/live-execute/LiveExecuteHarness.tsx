@@ -2,11 +2,11 @@
 
 // Ejecutar drawn from invented data, for e2e/live-execute (the mockup comparison and the overlap
 // audit). Everything in the frame is real: the app header (AppTopBar) with the brand switcher and
-// the bell, the panel tabs with "Ejecutar" open and its count, bar 2 with "Vista agencia | Vista
-// cliente", and the tab body (ExecuteView), all reading a React Query cache seeded with the
+// the bell, the panel tabs with "Ejecutar" open and its count, bar 2, and the tab body
+// (ExecuteView, one page for every role), all reading a React Query cache seeded with the
 // fixtures (no query fetches). Stand-in: the rail.
 //
-//   ?lang=es|en  ?view=agencia|cliente  ?state=empty|not_deployed
+//   ?lang=es|en  ?state=empty|not_deployed
 //   ?frame=mockup  draws the mockup's frame (1288px wide, border, radius) instead of the viewport
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -37,9 +37,7 @@ import {
   listResponse,
 } from '@/components/live/execute/__fixtures__/executions';
 import { ExecuteView } from '@/components/live/execute/ExecuteView';
-import { subscribeAudience } from '@/components/live/execute/events';
 import { executeQueryKeys } from '@/components/live/execute/keys';
-import type { Audience } from '@/components/live/execute/model';
 import { LiveHeader } from '@/components/live/header/LiveHeader';
 import { LiveTabsInHeader } from '@/components/live/header/LiveTabs';
 import { TOPBAR_COUNT_DOT } from '@/components/live/header/topbarStyles';
@@ -203,11 +201,6 @@ function Harness() {
         : 'full';
   const mockupFrame = params.get('frame') === 'mockup';
   const [client] = useState(() => seededClient(locale, state));
-  const [audience, setAudience] = useState<Audience>(
-    params.get('view') === 'cliente' ? 'client' : 'agency',
-  );
-  // The view is chosen in the profile menu; the harness hears it as Live does.
-  useEffect(() => subscribeAudience(setAudience), []);
 
   return (
     <QueryClientProvider client={client}>
@@ -230,7 +223,6 @@ function Harness() {
                     : 'min-h-dvh w-full overflow-x-clip',
                 )}
                 data-testid="harness-frame"
-                data-view={audience}
               >
                 <RailStandIn monogram={brandMonogram(TOPBAR_BRAND_NAME)} />
                 <div className="flex min-w-0 flex-1 flex-col">
@@ -253,7 +245,6 @@ function Harness() {
                     onRemake={() => undefined}
                     onOpenExecute={() => undefined}
                     inExecute
-                    executeAudience={audience}
                     canvases={tabsFixture('mockup', locale)}
                   />
                   <LiveHeader
@@ -263,19 +254,13 @@ function Harness() {
                     chatOpen={false}
                     onChatOpenChange={() => undefined}
                     tab="execute"
-                    executeAudience={audience}
                     executeUpdatedAt={EXECUTE_NOW.getTime() - 4 * 60_000}
                   />
                   <div
                     className="flex min-h-0 flex-1 bg-[radial-gradient(#e6e4ee_1px,transparent_1px)] [background-size:16px_16px] dark:bg-[radial-gradient(rgba(255,255,255,0.06)_1px,transparent_1px)]"
                     data-testid="harness-body"
                   >
-                    <ExecuteView
-                      brandId={TOPBAR_BRAND_ID}
-                      audience={audience}
-                      onAudienceChange={setAudience}
-                      now={EXECUTE_NOW}
-                    />
+                    <ExecuteView brandId={TOPBAR_BRAND_ID} now={EXECUTE_NOW} />
                   </div>
                 </div>
               </div>

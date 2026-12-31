@@ -18,7 +18,7 @@ import { useToastContext } from '@/components/ui/ToastProvider';
 import { executeErrorOf, useCreateExecution } from './api';
 import { useExecuteCopy, useExecuteLocale } from './copy';
 import { shortDay } from './format';
-import { type Audience, dueOf, isLate, taskOf, weekTasks } from './model';
+import { dueOf, isLate, taskOf, weekTasks } from './model';
 import { InternalChip, Person, refusalText, SideBadge, StatusPill } from './parts';
 import {
   EX_EMPTY,
@@ -253,7 +253,6 @@ function NewTaskDialog({
 export function ExecutePlan({
   brandId,
   executions,
-  audience,
   canPropose,
   now,
   onOpen,
@@ -261,7 +260,6 @@ export function ExecutePlan({
 }: {
   brandId: string;
   executions: readonly Execution[];
-  audience: Audience;
   canPropose: boolean;
   now: Date;
   onOpen: (id: string) => void;
@@ -269,7 +267,7 @@ export function ExecutePlan({
 }) {
   const copy = useExecuteCopy();
   const [adding, setAdding] = useState(false);
-  const tasks = weekTasks(executions, audience);
+  const tasks = weekTasks(executions);
   return (
     <section className={EX_SEC} id="execute-plan" data-testid="execute-plan">
       <div className={EX_SH}>

@@ -70,18 +70,13 @@ afterEach(() => {
   access = { canApprove: true, canPropose: true };
 });
 
-function Page({ audience = 'agency' as 'agency' | 'client' }) {
+function Page() {
   return (
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <NextIntlClientProvider locale="es" timeZone="UTC" messages={{ dashboard, common }}>
-        <ExecuteView
-          brandId={EXECUTE_BRAND_ID}
-          audience={audience}
-          onAudienceChange={() => {}}
-          now={EXECUTE_NOW}
-        />
+        <ExecuteView brandId={EXECUTE_BRAND_ID} now={EXECUTE_NOW} />
       </NextIntlClientProvider>
     </QueryClientProvider>
   );
@@ -167,26 +162,20 @@ describe('Ejecutar — the sections', () => {
   });
 });
 
-describe('Ejecutar — the client view', () => {
-  it('hides the internal items, says so, and puts the client side first', async () => {
-    render(<Page audience="client" />);
-    await screen.findByTestId('execute-view');
-    expect(screen.getByTestId('execute-client-banner').textContent).toContain(
-      'Así lo ve el cliente',
-    );
-    expect(screen.queryAllByTestId('execute-internal')).toEqual([]);
-    expect(
-      within(screen.getByTestId('execute-column-pending')).getAllByTestId('execute-card'),
-    ).toHaveLength(1);
-    expect(screen.getByTestId('execute-blockers').textContent).toContain('Qué falta de tu lado');
-    expect(screen.queryByTestId('execute-launch-code')).toBeNull();
-    expect(screen.queryByTestId('execute-ask-client')).toBeNull();
-    expect(screen.queryByTestId('execute-open-inbox')).toBeNull();
-    // The client's side comes before the board.
+// One Ejecutar for every role (owner 2026-12-30): no view switch, no client banner, nothing hidden.
+// What a role may not do reads as a disabled action, from the Backend's `access`.
+describe('Ejecutar — one page for every role', () => {
+  it('draws no client banner and keeps the Optimizer’s own items and the board first', async () => {
+    render(<Page />);
+    const view = await screen.findByTestId('execute-view');
+    expect(view.hasAttribute('data-audience')).toBe(false);
+    expect(screen.queryByTestId('execute-client-banner')).toBeNull();
+    expect(screen.queryAllByTestId('execute-internal').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('execute-blockers').textContent).toContain('Qué falta del cliente');
     const order = [
-      screen.getByTestId('execute-blockers'),
-      screen.getByTestId('execute-plan'),
       screen.getByTestId('execute-actions'),
+      screen.getByTestId('execute-plan'),
+      screen.getByTestId('execute-blockers'),
     ];
     for (let i = 1; i < order.length; i += 1) {
       expect(
@@ -196,15 +185,15 @@ describe('Ejecutar — the client view', () => {
     }
   });
 
-  it('lets a client approve what waits for their OK', async () => {
-    render(<Page audience="client" />);
-    const approve = await screen.findByTestId('execute-card-approve');
-    await act(async () => {
-      fireEvent.click(approve);
-    });
-    await waitFor(() => expect(writes()).toHaveLength(1));
-    expect(writes()[0]?.path).toMatch(/\/approve$/);
-    expect(writes()[0]?.body).toMatchObject({ brandId: EXECUTE_BRAND_ID, execute: false });
+  it('a role the Backend does not let approve reads the same page, with "Lanzar" off', async () => {
+    access = { canApprove: false, canPropose: false };
+    render(<Page />);
+    const launches = await screen.findAllByTestId('execute-launch');
+    expect(screen.queryByTestId('execute-client-banner')).toBeNull();
+    const buttons = launches.map(
+      (card) => within(card).getByTestId('execute-launch-go') as HTMLButtonElement,
+    );
+    expect(buttons.map((button) => button.disabled)).toEqual([true, true, true]);
   });
 });
 

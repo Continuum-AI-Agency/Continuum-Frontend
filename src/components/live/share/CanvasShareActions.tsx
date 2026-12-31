@@ -24,7 +24,6 @@ import {
 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { useIsClientReader } from '../canvases/BoardPrivacy';
 import { ClientsDialog } from '../clients/ClientsDialog';
 import { ClientLinksDialog } from './ClientLinksDialog';
 import { useShareCopy } from './copy';
@@ -161,8 +160,6 @@ export function CanvasShareDialogs({
 }) {
   const copy = useShareCopy();
   const canvasName = canvas.kind === 'now' ? copy.nowCanvas : canvas.name;
-  // A client presents what a client may see, with no switch to turn it off.
-  const clientReader = useIsClientReader(brandId);
   const toggle = (which: Exclude<CanvasShareDialog, null>) => (next: boolean) =>
     onOpenChange(next ? which : null);
   return (
@@ -173,7 +170,6 @@ export function CanvasShareDialogs({
         title={canvasName}
         modules={modules}
         order={canvas.moduleIds}
-        clientSafe={clientReader}
       />
       <ShareDialog
         brandId={brandId}

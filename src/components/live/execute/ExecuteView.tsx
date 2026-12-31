@@ -3,8 +3,9 @@
 // Ejecutar — where what was decided gets done (the owner-approved mockup, 2026-12-15). A Live
 // tab beside the panels, drawn in place of the canvas. Top to bottom: the week in one sentence
 // and four figures, then Acciones (the board), Plan de la semana, Qué falta del cliente,
-// Lanzamientos and ¿Funcionó?. The client view hides the agency's internal items and puts the
-// client's side first. Its sections, in page order and with their counts, are the tab's index
+// Lanzamientos and ¿Funcionó?. Every role reads the same page (owner 2026-12-30); what a role may
+// not do reads as a disabled action, from the Backend's `access`. Its sections, in page order and
+// with their counts, are the tab's index
 // (../index; the jump row it had above them is gone, owner 2026-12-28).
 //
 // It reads the Backend's four views (active, history, week, blockers); while the migration is
@@ -13,7 +14,6 @@
 
 import type { Execution } from '@continuum/contracts';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, EyeOff } from '@/components/icons';
 import { scrollIntoScroller } from '@/lib/live/scrollInto';
 import { useInboxCount } from '../inbox/api';
 import { ArrivalMark } from '../index/ArrivalMark';
@@ -32,11 +32,9 @@ import { ExecuteWorked } from './ExecuteWorked';
 import { ExecutionSheet } from './ExecutionSheet';
 import { weekRange } from './format';
 import {
-  type Audience,
   BOARD_COLUMNS,
   blockersOf,
   boardOf,
-  hiddenForClient,
   launchesOf,
   measuredOf,
   summaryOf,
@@ -46,10 +44,9 @@ import {
 } from './model';
 import { useExecuteRunner } from './parts';
 import {
-  EX_BANNER,
-  EX_BANNER_ICON,
   EX_BIG,
   EX_BIG_EM,
+  EX_CANVAS,
   EX_EYEBROW,
   EX_HERO_SUB,
   EX_KPI,
@@ -60,13 +57,10 @@ import {
   EX_ROOT,
   EX_SPAN,
   exButton,
-  exCanvas,
 } from './styles';
 
 export type ExecuteViewProps = {
   brandId: string;
-  audience: Audience;
-  onAudienceChange: (audience: Audience) => void;
   /** An Execution to open on arrival ("Mandar a Ejecutar" from the chat card). */
   focusId?: string | null;
   onFocusConsumed?: () => void;
@@ -143,8 +137,6 @@ function Loading() {
 
 export function ExecuteView({
   brandId,
-  audience,
-  onAudienceChange,
   focusId = null,
   onFocusConsumed,
   onUpdatedAt,
@@ -206,29 +198,25 @@ export function ExecuteView({
   const weekList = week.data?.executions ?? [];
   const blockerList = blockers.data?.executions ?? [];
   const historyList = history.data?.executions ?? [];
-  const client = audience === 'client';
   const summary = summaryOf(
     { active: active.data.executions, history: historyList, blockers: blockerList },
-    audience,
     now,
   );
   const { from, to } = weekOf(now);
-  const boardCounts = boardOf(board, audience, now);
+  const boardCounts = boardOf(board, now);
   const counts = {
     acciones: BOARD_COLUMNS.reduce((sum, column) => sum + boardCounts[column].length, 0),
-    plan: weekTasks(weekList, audience).length,
-    lanzamientos: launchesOf(active.data.executions, audience).length,
-    falta: blockersOf(blockerList, audience).length,
-    funciono: measuredOf(historyList, audience).length,
+    plan: weekTasks(weekList).length,
+    lanzamientos: launchesOf(active.data.executions).length,
+    falta: blockersOf(blockerList).length,
+    funciono: measuredOf(historyList).length,
   };
   const unavailable = [
     ...(active.data.unavailable ?? []),
     ...(history.data?.unavailable ?? []),
   ].map((gap) => copy.origin[gap.source]);
   const selected: Execution | null = all.find((execution) => execution.id === openId) ?? null;
-  const hero = client
-    ? copy.heroClient(summary.open)
-    : copy.heroAgency(summary.open, summary.waiting);
+  const hero = copy.heroAgency(summary.open, summary.waiting);
   const toDecide = inbox.data?.pending ?? 0;
 
   // The index lists the sections in the order the page draws them, each with its count.
@@ -250,7 +238,7 @@ export function ExecuteView({
     falta: {
       id: 'execute-falta',
       icon: 'execute-falta',
-      label: client ? copy.blockersClient : copy.blockers,
+      label: copy.blockers,
       count: counts.falta,
       hot: counts.falta > 0,
       emptyNote: indexCopy.executeEmpty.falta,
@@ -274,9 +262,9 @@ export function ExecuteView({
     hero: { id: EXECUTE_HERO_ID, label: indexCopy.executeHero },
     sectionsLabel: copy.sections,
     sections: [
-      ...(client
-        ? [indexSections.falta, indexSections.plan, indexSections.acciones]
-        : [indexSections.acciones, indexSections.plan, indexSections.falta]),
+      indexSections.acciones,
+      indexSections.plan,
+      indexSections.falta,
       indexSections.lanzamientos,
       indexSections.funciono,
     ],
@@ -287,9 +275,7 @@ export function ExecuteView({
       <SectionMark id="execute-acciones" />
       <ExecuteBoard
         executions={board}
-        audience={audience}
-        canApprove={access.canApprove}
-        toDecide={client ? 0 : toDecide}
+        toDecide={toDecide}
         unavailable={unavailable}
         now={now}
         runner={runner}
@@ -304,7 +290,6 @@ export function ExecuteView({
       <ExecutePlan
         brandId={brandId}
         executions={weekList}
-        audience={audience}
         canPropose={access.canPropose}
         now={now}
         onOpen={setOpenId}
@@ -315,21 +300,14 @@ export function ExecuteView({
   const falta = (
     <div className="relative min-w-0" key="falta">
       <SectionMark id="execute-falta" />
-      <ExecuteBlockers
-        executions={blockerList}
-        audience={audience}
-        canApprove={access.canApprove}
-        now={now}
-        runner={runner}
-        onOpen={setOpenId}
-      />
+      <ExecuteBlockers executions={blockerList} now={now} onOpen={setOpenId} />
     </div>
   );
 
   return (
-    <div className={EX_ROOT} data-testid="execute-view" data-audience={audience}>
+    <div className={EX_ROOT} data-testid="execute-view">
       <PublishExecuteIndex brandId={brandId} input={indexInput} />
-      <div className={exCanvas(client)}>
+      <div className={EX_CANVAS}>
         <div
           id={EXECUTE_HERO_ID}
           className={`${EX_SPAN} relative grid gap-[12px]`}
@@ -351,7 +329,7 @@ export function ExecuteView({
                 ),
               )}
             </div>
-            <div className={EX_HERO_SUB}>{client ? copy.heroSubClient : copy.heroSubAgency}</div>
+            <div className={EX_HERO_SUB}>{copy.heroSubAgency}</div>
           </div>
           <div className={EX_KPIS}>
             <div className={EX_KPI}>
@@ -383,39 +361,12 @@ export function ExecuteView({
           </div>
         </div>
 
-        {client ? (
-          <div
-            className={`${EX_SPAN} ${EX_BANNER}`}
-            role="note"
-            data-testid="execute-client-banner"
-          >
-            <span className={EX_BANNER_ICON}>
-              <EyeOff aria-hidden="true" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <b className="text-[var(--live-chrome-ink)]">{copy.clientBanner}</b>
-              <small className="block text-[11.5px] text-[var(--live-chrome-ink-muted)]">
-                {copy.clientBannerNote(hiddenForClient(all))}
-              </small>
-            </div>
-            <button
-              type="button"
-              className={exButton('plain', '@max-[600px]/execute:hidden')}
-              onClick={() => onAudienceChange('agency')}
-            >
-              <ArrowLeft aria-hidden="true" />
-              {copy.backToAgency}
-            </button>
-          </div>
-        ) : null}
-
-        {client ? [falta, plan, boardSection] : [boardSection, plan, falta]}
+        {[boardSection, plan, falta]}
 
         <div className={`${EX_SPAN} relative`}>
           <SectionMark id="execute-lanzamientos" />
           <ExecuteLaunches
             executions={active.data.executions}
-            audience={audience}
             canApprove={access.canApprove}
             runner={runner}
             onOpen={setOpenId}
@@ -423,7 +374,7 @@ export function ExecuteView({
         </div>
         <div className={`${EX_SPAN} relative`}>
           <SectionMark id="execute-funciono" />
-          <ExecuteWorked executions={historyList} audience={audience} runner={runner} />
+          <ExecuteWorked executions={historyList} runner={runner} />
         </div>
       </div>
       <ExecutionSheet

@@ -68,7 +68,6 @@ import { useNavCopy } from '../canvases/navCopy';
 import { useCompetitionFreshCount } from '../competition/freshCount';
 import { useContextMeter } from '../context/api';
 import { useContextLocale } from '../context/copy';
-import type { Audience } from '../execute/model';
 import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { useScoutOvernight } from '../scout/api';
 import type { CanvasShareDialog } from '../share/CanvasShareActions';
@@ -130,8 +129,6 @@ type LiveHeaderProps = {
   onChatOpenChange?: (open: boolean) => void;
   /** The view under the header: the canvas, Sessions or Ejecutar. */
   tab?: LiveTab;
-  /** Ejecutar's view (agency or client); it is chosen in the profile menu's "Vista". */
-  executeAudience?: Audience;
   /** When Ejecutar's views were last read. */
   executeUpdatedAt?: number | null;
 };
@@ -347,7 +344,6 @@ export function LiveHeader({
   chatOpen = false,
   onChatOpenChange,
   tab = 'now',
-  executeAudience = 'agency',
   executeUpdatedAt = null,
 }: LiveHeaderProps) {
   const t = useTranslations('dashboard');
@@ -450,7 +446,7 @@ export function LiveHeader({
       data-testid="live-header-tools"
     >
       <h1 className="sr-only">{t('live_title')}</h1>
-      {onReviewStudio && executeAudience !== 'client' ? (
+      {onReviewStudio ? (
         <StudioSwitch key={brandId} brandId={brandId} tab={tab} onReviewStudio={onReviewStudio} />
       ) : null}
       {inExecute ? null : (

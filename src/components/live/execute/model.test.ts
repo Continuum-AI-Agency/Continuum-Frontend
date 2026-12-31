@@ -16,8 +16,6 @@ import {
   canUndo,
   changePercent,
   checkNameKeyOf,
-  forAudience,
-  hiddenForClient,
   initialsOf,
   launchChecks,
   legacyChatTaskOf,
@@ -40,7 +38,7 @@ describe('the board', () => {
   });
 
   it('holds only changes, the mirrors among the done ones', () => {
-    const board = boardOf(uniqueById(activeExecutions(), historyExecutions()), 'agency');
+    const board = boardOf(uniqueById(activeExecutions(), historyExecutions()));
     expect(board.pending).toHaveLength(3);
     expect(board.scheduled).toHaveLength(2);
     expect(board.running).toHaveLength(2);
@@ -53,15 +51,15 @@ describe('the board', () => {
   });
 });
 
-describe('the client view', () => {
-  it('hides the Optimizer items and counts what it hid', () => {
+// One Ejecutar for every role (owner 2026-12-30): the Optimizer's own items count for everyone.
+describe('the counts', () => {
+  it('count every open item, the Optimizer included', () => {
     const all = activeExecutions();
-    expect(forAudience(all, 'client').some((e) => e.source === 'optimizer')).toBe(false);
-    expect(hiddenForClient(all)).toBe(3);
-    expect(openCount(all, 'client')).toBe(openCount(all, 'agency') - 3);
+    const withoutOptimizer = all.filter((e) => e.source !== 'optimizer');
+    expect(openCount(all) - openCount(withoutOptimizer)).toBe(3);
   });
 
-  it('the tab counts only what waits for approval, and the client never the Optimizer', () => {
+  it('the tab counts only what waits for approval, the Optimizer included', () => {
     const items = [
       { status: 'pending_approval', source: 'live_chat' },
       { status: 'pending_approval', source: 'optimizer' },
@@ -69,8 +67,7 @@ describe('the client view', () => {
       { status: 'scheduled', source: 'live_chat' },
       { status: 'draft', source: 'live_chat' },
     ];
-    expect(countWaiting(items, 'agency')).toBe(2);
-    expect(countWaiting(items, 'client')).toBe(1);
+    expect(countWaiting(items)).toBe(2);
   });
 });
 
@@ -98,7 +95,7 @@ describe('launch checks', () => {
 
 describe('verdicts and the week', () => {
   it('measures done changes at 7 and 14 days', () => {
-    const rows = measuredOf(historyExecutions(), 'agency');
+    const rows = measuredOf(historyExecutions());
     expect(rows.map((r) => r.verdict)).toEqual([
       'worked',
       null,
@@ -113,7 +110,6 @@ describe('verdicts and the week', () => {
   it('sums the week for the hero and the four figures', () => {
     const summary = summaryOf(
       { active: activeExecutions(), history: historyExecutions(), blockers: blockerExecutions() },
-      'agency',
       EXECUTE_NOW,
     );
     expect(summary).toMatchObject({ waiting: 4, oldestWaitingDays: 4, worked: 2, measured14: 4 });
@@ -149,7 +145,9 @@ describe('chat tasks filed before the card applied changes', () => {
     });
 
   it('one that reads as a platform change did not happen: it asks Jaina again', () => {
-    expect(legacyChatTaskOf(chatTask('Bajar el presupuesto de Video A a $400'))).toBe('asks_change');
+    expect(legacyChatTaskOf(chatTask('Bajar el presupuesto de Video A a $400'))).toBe(
+      'asks_change',
+    );
     expect(legacyChatTaskOf(chatTask('Pausar el anuncio con CTR bajo'))).toBe('asks_change');
     expect(legacyChatTaskOf(chatTask('Raise the bid on the brand campaign'))).toBe('asks_change');
   });
@@ -161,10 +159,14 @@ describe('chat tasks filed before the card applied changes', () => {
   });
 
   it('a task with its person, a closed one, or one from elsewhere is not one of them', () => {
-    expect(legacyChatTaskOf(chatTask('Bajar el presupuesto', '00000000-0000-4000-8000-0000000000a1'))).toBeNull();
+    expect(
+      legacyChatTaskOf(chatTask('Bajar el presupuesto', '00000000-0000-4000-8000-0000000000a1')),
+    ).toBeNull();
     expect(legacyChatTaskOf({ ...chatTask('Bajar el presupuesto'), status: 'done' })).toBeNull();
     expect(legacyChatTaskOf({ ...chatTask('Bajar el presupuesto'), source: 'manual' })).toBeNull();
-    expect(legacyChatTaskOf(execution({ title: 'Bajar el presupuesto', source: 'live_chat' }))).toBeNull();
+    expect(
+      legacyChatTaskOf(execution({ title: 'Bajar el presupuesto', source: 'live_chat' })),
+    ).toBeNull();
   });
 });
 

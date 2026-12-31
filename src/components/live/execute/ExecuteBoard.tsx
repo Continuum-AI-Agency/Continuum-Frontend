@@ -10,13 +10,11 @@ import { CalendarClock, ChevronDown, ListChecks, ListFilter, Undo2 } from '@/com
 import { useExecuteCopy, useExecuteLocale } from './copy';
 import { dayTime, relativeDay, shortDay, signedPercent } from './format';
 import {
-  type Audience,
   BOARD_COLUMNS,
   type BoardColumn,
   boardOf,
   canUndo,
   changePercent,
-  forAudience,
   legacyChatTaskOf,
   measuredOf,
   taskOf,
@@ -61,15 +59,11 @@ const stop = (event: MouseEvent | KeyboardEvent) => event.stopPropagation();
 
 function ActionCard({
   execution,
-  audience,
-  canApprove,
   now,
   runner,
   onOpen,
 }: {
   execution: Execution;
-  audience: Audience;
-  canApprove: boolean;
   now: Date;
   runner: Runner;
   onOpen: (id: string) => void;
@@ -79,7 +73,7 @@ function ActionCard({
   const waiting = execution.status === 'pending_approval';
   const steps = execution.steps.length;
   const doneSteps = execution.steps.filter((step) => step.status === 'done').length;
-  const measured = measuredOf([execution], 'agency')[0];
+  const measured = measuredOf([execution])[0];
   const result14 = measured?.at14?.measuredAt
     ? changePercent(measured.at14.before, measured.at14.after)
     : null;
@@ -167,7 +161,7 @@ function ActionCard({
           </span>
         ) : waiting ? (
           <span className={exStatus('teal')} data-testid="execute-card-needs-ok">
-            {audience === 'client' ? copy.missingYourOk : copy.missingApproval}
+            {copy.missingApproval}
           </span>
         ) : null}
         {execution.status === 'failed' || execution.status === 'undone' ? (
@@ -233,25 +227,7 @@ function ActionCard({
             {approver ? copy.approvedBy(approver) : copy.requestedBy(copy.origin[execution.source])}
           </span>
         </span>
-        {waiting && audience === 'client' && canApprove ? (
-          <button
-            type="button"
-            className={exButton('pri')}
-            onClick={(event) => {
-              stop(event);
-              void runner.run(
-                { kind: 'approve', id: execution.id, execute: false },
-                copy.done.scheduled,
-              );
-            }}
-            disabled={runner.pending}
-            data-testid="execute-card-approve"
-          >
-            {copy.approve}
-          </button>
-        ) : (
-          when
-        )}
+        {when}
       </div>
     </div>
   );
@@ -259,8 +235,6 @@ function ActionCard({
 
 export function ExecuteBoard({
   executions,
-  audience,
-  canApprove,
   toDecide,
   unavailable,
   now,
@@ -269,8 +243,6 @@ export function ExecuteBoard({
   onOpenInbox,
 }: {
   executions: readonly Execution[];
-  audience: Audience;
-  canApprove: boolean;
   /** Recommended actions still waiting for a decision (the queue the old "Acciones" chip opened). */
   toDecide: number;
   unavailable: readonly string[];
@@ -281,8 +253,8 @@ export function ExecuteBoard({
 }) {
   const copy = useExecuteCopy();
   const [source, setSource] = useState<Execution['source'] | null>(null);
-  const sources = [...new Set(forAudience(executions, audience).map((e) => e.source))];
-  const board = boardOf(executions, audience, now, source);
+  const sources = [...new Set(executions.map((e) => e.source))];
+  const board = boardOf(executions, now, source);
   const total = BOARD_COLUMNS.reduce((sum, column) => sum + board[column].length, 0);
   return (
     <section className={EX_SEC} id="execute-acciones" data-testid="execute-actions">
@@ -354,8 +326,6 @@ export function ExecuteBoard({
                 <ActionCard
                   key={execution.id}
                   execution={execution}
-                  audience={audience}
-                  canApprove={canApprove}
                   now={now}
                   runner={runner}
                   onOpen={onOpen}

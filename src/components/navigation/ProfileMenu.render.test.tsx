@@ -44,11 +44,7 @@ const METERED: SidebarBillingView = {
   exhausted: false,
 };
 
-function Menu({
-  onToggleTheme = () => {},
-  onBilling = () => {},
-  onAudience = (_audience: 'agency' | 'client') => {},
-}) {
+function Menu({ onToggleTheme = () => {}, onBilling = () => {} }) {
   return (
     <NextIntlClientProvider locale="en" timeZone="UTC" messages={{ navigation, common }}>
       <ProfileMenuView
@@ -61,8 +57,6 @@ function Menu({
         onAgency={() => {}}
         billing={METERED}
         onBilling={onBilling}
-        audience="agency"
-        onAudience={onAudience}
         onSignOut={() => {}}
         appearance="light"
         onToggleTheme={onToggleTheme}
@@ -117,7 +111,6 @@ describe('ProfileMenuView', () => {
       `${navigation.profile_language}English`,
       navigation.profile_agency,
       navigation.profile_billing,
-      `${navigation.profile_view}${navigation.profile_view_agency}`,
       navigation.profile_sign_out,
     ]);
     expect(screen.getByTestId('profile-menu-name').textContent).toContain('Sam');
@@ -152,17 +145,10 @@ describe('ProfileMenuView', () => {
     expect(opened).toBe(1);
   });
 
-  it('chooses the agency or client view under Plan y créditos', async () => {
-    const chosen: string[] = [];
-    render(<Menu onAudience={(next) => chosen.push(next)} />);
-    const row = await screen.findByTestId('profile-view');
-    expect(row.textContent).toContain(navigation.profile_view_agency);
-    await act(async () => {
-      fireEvent.click(row);
-    });
-    await act(async () => {
-      fireEvent.click(await screen.findByTestId('profile-view-client'));
-    });
-    expect(chosen).toEqual(['client']);
+  it('has no view to choose: Live is one page for every role (owner 2026-12-30)', async () => {
+    render(<Menu />);
+    await screen.findByTestId('profile-menu');
+    expect(screen.queryByTestId('profile-view')).toBeNull();
+    expect(screen.queryByTestId('profile-view-client')).toBeNull();
   });
 });

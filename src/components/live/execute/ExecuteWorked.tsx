@@ -8,7 +8,7 @@ import { type Execution, executionMoneyCurrency } from '@continuum/contracts';
 import { Activity, CircleCheck, CircleX, Minus, Undo2 } from '@/components/icons';
 import { useExecuteCopy, useExecuteLocale } from './copy';
 import { dayMonth, metricName, metricValue, signedPercent } from './format';
-import { type Audience, canUndo, changePercent, type Measured, measuredOf } from './model';
+import { canUndo, changePercent, type Measured, measuredOf } from './model';
 import { InternalChip, OriginChip, type Runner } from './parts';
 import {
   type DeltaTone,
@@ -113,15 +113,7 @@ function Figure({ label, value, note }: { label: string; value: string; note: Re
   );
 }
 
-function WorkedRow({
-  measured,
-  audience,
-  runner,
-}: {
-  measured: Measured;
-  audience: Audience;
-  runner: Runner;
-}) {
+function WorkedRow({ measured, runner }: { measured: Measured; runner: Runner }) {
   const copy = useExecuteCopy();
   const locale = useExecuteLocale();
   const { execution, at7, at14, verdict, before } = measured;
@@ -200,7 +192,7 @@ function WorkedRow({
           <VerdictIcon aria-hidden="true" />
           {verdict ? copy.verdict[verdict] : copy.verdict.pending}
         </span>
-        {verdict === 'did_not_work' && audience === 'agency' && canUndo(execution) ? (
+        {verdict === 'did_not_work' && canUndo(execution) ? (
           <button
             type="button"
             className={EX_LINK}
@@ -219,15 +211,13 @@ function WorkedRow({
 
 export function ExecuteWorked({
   executions,
-  audience,
   runner,
 }: {
   executions: readonly Execution[];
-  audience: Audience;
   runner: Runner;
 }) {
   const copy = useExecuteCopy();
-  const rows = measuredOf(executions, audience);
+  const rows = measuredOf(executions);
   return (
     <section className={EX_SEC} id="execute-funciono" data-testid="execute-worked">
       <div className={EX_SH}>
@@ -257,12 +247,7 @@ export function ExecuteWorked({
               <span>{copy.workedHead.verdict}</span>
             </div>
             {rows.map((measured) => (
-              <WorkedRow
-                key={measured.execution.id}
-                measured={measured}
-                audience={audience}
-                runner={runner}
-              />
+              <WorkedRow key={measured.execution.id} measured={measured} runner={runner} />
             ))}
             <div className="flex flex-wrap items-center gap-[8px] border-t border-[var(--live-chrome-line)] bg-[var(--live-chrome-side)] px-[12px] py-[8px] text-[11px] text-[var(--live-chrome-ink-muted)]">
               <span className="inline-flex items-center gap-[5px]">

@@ -82,14 +82,7 @@ import { LiveCanvasBackdrop } from '../backdrop/LiveCanvasBackdrop';
 import { LiveCanvasSky } from '../backdrop/LiveSky';
 import { CallBoardLayer } from '../calllive/CallBoardLayer';
 import { LiveProjectTabBody } from '../creative/pane/LiveProjectTabBody';
-import {
-  LIVE_OPEN_EXECUTE_EVENT,
-  type OpenExecuteDetail,
-  readAudience,
-  subscribeAudience,
-  writeAudience,
-} from '../execute/events';
-import type { Audience } from '../execute/model';
+import { LIVE_OPEN_EXECUTE_EVENT, type OpenExecuteDetail } from '../execute/events';
 import { LiveHeader, type LiveTab } from '../header/LiveHeader';
 import { LiveTabsInHeader } from '../header/LiveTabs';
 import { InboxSheet } from '../inbox/InboxSheet';
@@ -342,19 +335,10 @@ export function LiveShell({
     window.addEventListener(LIVE_OPEN_INBOX_EVENT, open);
     return () => window.removeEventListener(LIVE_OPEN_INBOX_EVENT, open);
   }, []);
-  // Ejecutar: its view (agency or client, the viewer's own), the plan the chat card sent to it,
-  // and when its views were last read (bar 2's "Actualizado hace…").
-  const [executeAudience, setExecuteAudienceState] = useState<Audience>('agency');
+  // Ejecutar: the plan the chat card sent to it, and when its views were last read (bar 2's
+  // "Actualizado hace…"). It is one page for every role (owner 2026-12-30).
   const [executeFocus, setExecuteFocus] = useState<string | null>(null);
   const [executeUpdatedAt, setExecuteUpdatedAt] = useState<number | null>(null);
-  useEffect(() => {
-    setExecuteAudienceState(readAudience());
-    return subscribeAudience(setExecuteAudienceState);
-  }, []);
-  const setExecuteAudience = useCallback((next: Audience) => {
-    setExecuteAudienceState(next);
-    writeAudience(next);
-  }, []);
   useEffect(() => {
     const open = (event: Event) => {
       const detail = (event as CustomEvent<OpenExecuteDetail>).detail;
@@ -523,7 +507,6 @@ export function LiveShell({
                   inSessions={tab === 'sessions'}
                   onOpenExecute={showExecute}
                   inExecute={tab === 'execute'}
-                  executeAudience={executeAudience}
                   tools={
                     <LiveHeader
                       onReviewStudio={
@@ -542,7 +525,6 @@ export function LiveShell({
                       chatOpen={chatOpen}
                       onChatOpenChange={setChatOpen}
                       tab={tab}
-                      executeAudience={executeAudience}
                       executeUpdatedAt={executeUpdatedAt}
                     />
                   }
@@ -617,8 +599,6 @@ export function LiveShell({
                           <Suspense fallback={<LiveShimmer className="m-5 h-48" />}>
                             <ExecuteViewPart.Component
                               brandId={brandId}
-                              audience={executeAudience}
-                              onAudienceChange={setExecuteAudience}
                               focusId={executeFocus}
                               onFocusConsumed={clearExecuteFocus}
                               onUpdatedAt={setExecuteUpdatedAt}
