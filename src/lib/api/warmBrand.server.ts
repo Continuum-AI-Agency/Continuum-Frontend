@@ -1,7 +1,5 @@
-'use server';
-
 import 'server-only';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 
 // Fire-and-forget warm: invokes the warm-brand-now Edge Function, which populates
 // the same dashboard caches (organic analytics -> insights, paid metrics + insights,
@@ -9,25 +7,15 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 // completion means the report is full without waiting for the user to open the
 // dashboard. warm-brand-now is lease-guarded and idempotent, so this is purely a
 // lead-time optimization over the email worker's own defensive warm.
+//
+// Runs inside after(), once the request is over, so it must not touch the request:
+// the cookie-bound server client calls connection(), which Next.js refuses there.
+// The service-role client is request-free and warm-brand-now accepts its bearer;
+// callers pass a brandId the user was already authorized for. Not a server action —
+// a client-callable service-role warm of any brandId would be an open door.
 export async function warmBrandNowServer(brandId: string): Promise<void> {
-  const supabase = await createSupabaseServerClient();
-
-  let headers: Record<string, string> | undefined;
-  try {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    if (session?.access_token) {
-      headers = { Authorization: `Bearer ${session.access_token}` };
-    }
-  } catch {
-    // Best-effort: warm-brand-now also accepts a service-role bearer, and the
-    // caller runs this inside after() with its own error handling.
-  }
-
-  const { error } = await supabase.functions.invoke('warm-brand-now', {
+  const { error } = await createSupabaseAdminClient().functions.invoke('warm-brand-now', {
     body: { brandId },
-    headers,
   });
 
   if (error) {
