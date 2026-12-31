@@ -440,15 +440,17 @@ describe('whenever something waits, «Lo que espera de ti» is a card at the top
         ...item,
       })),
     });
-  const weeksAgo = ready({
+  // A week ago: past the 48 h that make it urgent, inside the 14 days the Backend lists a failure
+  // for (older ones leave the alert, so they no longer wait).
+  const lastWeek = ready({
     severity: 'warning',
     headline: '1 publicación no salió',
     items: [
       {
         id: 'draft-old',
-        title: '«Clase abierta de octubre»',
+        title: '«Clase abierta de diciembre»',
         tone: 'bad',
-        dayId: '2026-10-19',
+        dayId: '2026-12-23',
         time: '10:00',
         failure: {
           kind: 'meta_permission',
@@ -499,9 +501,9 @@ describe('whenever something waits, «Lo que espera de ti» is a card at the top
       envelope: queue([{ kind: 'budget', title: 'Subir presupuesto' }]),
     },
     {
-      name: 'a post that did not go out weeks ago',
+      name: 'a post that did not go out a week ago',
       type: 'publish-failed-alert',
-      envelope: weeksAgo,
+      envelope: lastWeek,
     },
   ])('$name: a card at the top, never the line', ({ type, envelope }) => {
     const modules = swap(scene.modules, type, envelope);
