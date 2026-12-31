@@ -32,14 +32,6 @@ let answer: (change: { add: string[]; remove: string[] }) => unknown = (change) 
   unchanged: [],
   refused: [],
 });
-mock.module('@/lib/api/http', () => {
-  const request = async (options: Sent) => {
-    sent.push(options);
-    return answer(options.body ?? { add: [], remove: [] });
-  };
-  return { request, http: { request } };
-});
-
 const toasts: Array<{ title: string; description?: string; variant?: string }> = [];
 
 let userAssets: UserIntegrationAssetRow[] = [];
@@ -56,6 +48,14 @@ mock.module('@/lib/api/integrations', () => ({
     mutateAsync: mock(async () => ({ updated: [], failed: [] })),
   }),
 }));
+
+mock.module('@/lib/api/http', () => {
+  const request = async (options: Sent) => {
+    sent.push(options);
+    return answer(options.body ?? { add: [], remove: [] });
+  };
+  return { request, http: { request } };
+});
 
 mock.module('@/app/[locale]/(post-auth)/settings/integrations/actions', () => ({
   applyBrandIntegrationAssignmentsAction: replaceAllMock,
