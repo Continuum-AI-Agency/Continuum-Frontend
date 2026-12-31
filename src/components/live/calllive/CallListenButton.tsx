@@ -3,7 +3,9 @@
 // «Escuchar llamada» on the board's top bar, beside Chat (screen 1a), for the roles that start a
 // call (operator and above; the Backend checks again). Its tooltip says what it does and that
 // nothing changes without an approval. It opens the start dialog (1b / 11); once the call runs on
-// this computer the banner takes over and the button steps aside.
+// this computer the banner takes over and the button steps aside. A viewer sees the same chip
+// disabled, with the one line that says who can (owner 2026-12-30: one Live, roles are
+// permissions); the brand's client never sees it (a call never reaches the client, 2026-12-17).
 
 import { useState } from 'react';
 import { Radio } from '@/components/icons';
@@ -35,11 +37,14 @@ export function CallListenChip({
   onClick,
   className,
   tipOpen,
+  locked = false,
 }: {
   copy: ReturnType<typeof callLiveCopy>;
   onClick(): void;
   className?: string;
   tipOpen?: boolean;
+  /** The reader's role starts no call: the chip shows disabled, its tooltip the one line why. */
+  locked?: boolean;
 }) {
   return (
     <Tooltip {...(tipOpen ? { defaultOpen: true } : {})}>
@@ -50,25 +55,43 @@ export function CallListenChip({
             className={cn(
               topbarChip('outline'),
               'border-[color-mix(in_oklab,var(--live-bad)_45%,transparent)] text-[var(--live-chrome-ink)]',
+              locked && 'cursor-not-allowed opacity-60 hover:bg-transparent',
               className,
             )}
-            onClick={onClick}
+            onClick={locked ? undefined : onClick}
+            aria-disabled={locked ? 'true' : undefined}
+            data-editable={locked ? 'false' : undefined}
             data-testid="call-listen"
           />
         }
       >
         <Radio className="text-[var(--live-bad)]" aria-hidden="true" />
         <span className="max-sm:sr-only">{copy.listen}</span>
+        {locked ? (
+          <span className="sr-only" data-testid="call-listen-why">
+            {copy.listenRole}
+          </span>
+        ) : null}
       </TooltipTrigger>
-      <TooltipContent className="max-w-[280px]">{copy.listenTip}</TooltipContent>
+      <TooltipContent className="max-w-[280px]">
+        {locked ? copy.listenRole : copy.listenTip}
+      </TooltipContent>
     </Tooltip>
   );
 }
 
 export function CallListenButton(props: CallListenButtonProps) {
-  const role = useBrandRole(props.brandId);
-  if (!role || !STARTERS.has(role)) return null;
+  // Widened as BoardPrivacy reads it: brand_role also answers `client`.
+  const role: string | null | undefined = useBrandRole(props.brandId);
+  if (!role || role === 'client') return null;
+  if (!STARTERS.has(role)) return <CallListenLocked className={props.className} />;
   return <CallListen {...props} />;
+}
+
+/** A viewer's chip: the same place and words, disabled under the one line that says who can. */
+function CallListenLocked({ className }: { className?: string }) {
+  const copy = callLiveCopy(useCallLiveLocale());
+  return <CallListenChip copy={copy} onClick={() => {}} className={className} locked />;
 }
 
 function CallListen({ brandId, openBoard, onOpenCanvas, onListening, className }: CallListenButtonProps) {

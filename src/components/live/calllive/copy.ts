@@ -25,6 +25,7 @@ const ES = {
   listen: 'Escuchar llamada',
   listenTip:
     'Live oye la llamada y propone tarjetas en este tablero. Nada cambia hasta que alguien las aprueba.',
+  listenRole: 'Escuchar una llamada es de un operador o un admin.',
   // 1b / 11 — the start dialog
   dialogTitle: 'Escuchar llamada',
   dialogLead:
@@ -269,6 +270,7 @@ const EN: CallLiveCopy = {
   locale: 'en',
   listen: 'Listen to call',
   listenTip: 'Live hears the call and proposes cards on this board. Nothing changes until someone approves them.',
+  listenRole: 'Listening to a call is for an operator or an admin.',
   dialogTitle: 'Listen to call',
   dialogLead:
     'Live hears the call and proposes cards on a board. Anyone on the call with access to the brand can approve them, from their computer or their phone.',
