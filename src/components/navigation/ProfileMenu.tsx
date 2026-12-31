@@ -3,8 +3,7 @@
 // The profile menu on the avatar at the bottom of the rail (owner-approved mockup, 2026-12-14):
 // who is signed in, then Novedades (a dot while something is new), Idioma (the whole app's
 // language, Live's included), Agencia (the agency sheet, for a brand with Live), Plan y créditos
-// (the plan and credits breakdown, Top up and Billing), Vista (agency or client view of Live's
-// Ejecutar, for a brand with Live; it used to sit beside Live's Chat button), and Salir. A sun/moon on the name row
+// (the plan and credits breakdown, Top up and Billing), and Salir. A sun/moon on the name row
 // switches light and dark. Novedades, the language and Agencia used to sit in
 // the top bars; the credits widget used to sit in the rail.
 
