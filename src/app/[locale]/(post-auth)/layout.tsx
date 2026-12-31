@@ -13,6 +13,7 @@ import { toSidebarBilling } from '@/lib/billing/sidebarBilling';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 import { getServerChangelog } from '@/lib/changelog/server';
 import { hasLiveOnServer } from '@/lib/live/now.server';
+import { readClassicHomeUntil } from '@/lib/live/rollout.server';
 import { ReactQueryProvider } from '@/lib/react-query/provider';
 import { StudioRenderProvider } from '@/lib/studio-render/StudioRenderProvider';
 import DashboardLayoutShell from '../../../components/DashboardLayoutShell';
@@ -64,6 +65,8 @@ async function DashboardLayoutContent({ children }: { children: React.ReactNode 
       billing={toSidebarBilling(brandAccess)}
       // Unawaited: the nav names /dashboard Live once the Backend answers; no page waits on it.
       liveAccess={hasLiveOnServer(activeBrandId)}
+      // Unawaited too: until when the menu keeps «Inicio anterior» beside Live (rollout switch).
+      classicHome={readClassicHomeUntil()}
     >
       {/* Global: a blocked Backend or an impersonated session must be visible on every page. */}
       <AppNotices userId={user?.id ?? null} email={user?.email ?? null} />

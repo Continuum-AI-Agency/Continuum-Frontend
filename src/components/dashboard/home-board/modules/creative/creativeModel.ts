@@ -14,7 +14,11 @@
 // Verdicts carry no ad account and the report is brand-wide, so a cost is printed only when every
 // Meta account of the brand shares one stored currency. Otherwise each ad keeps only its ratio to
 // the cohort median, which has no currency.
+//
+// Its sentences are in the brand's language (the reading's), like the rest of the old Home; the
+// stored reason on each verdict stays in the language it was written in.
 import type {
+  HomeBoardLanguage,
   PaidCreativeReport,
   PaidCreativeVerdict,
   PaidCreativeVerdictKind,
@@ -46,16 +50,55 @@ export const STANDING_LABEL: Record<CreativeStanding, string> = {
   early: 'Too early',
 };
 
+const CREATIVE_WORDS = {
+  es: {
+    noMetaAccount:
+      'Los veredictos creativos leen anuncios de Meta, y esta marca no tiene una cuenta publicitaria de Meta conectada.',
+    noReport:
+      'Todavía no hay reporte creativo: aparece cuando la lectura creativa de Continuum etiqueta los anuncios de Meta de esta marca.',
+    noLabeledAds:
+      'Todavía no hay ningún anuncio de Meta etiquetado: los veredictos aparecen cuando la lectura creativa etiqueta los anuncios de la marca.',
+    assemblyFailed:
+      'La última lectura creativa falló antes de guardar un reporte; vuelve a correr con la próxima sincronización de anuncios.',
+    unreadable:
+      'El reporte creativo guardado tiene un formato que esta versión de la app no puede leer.',
+    ad: (id: string) => `Anuncio ${id}`,
+    vsCohort: (ratio: string) => `${ratio}× la mediana del grupo`,
+    standing: {
+      winning: ['ganador', 'ganadores'],
+      losing: ['con bajo rendimiento', 'con bajo rendimiento'],
+      iterate: ['necesita un nuevo enfoque', 'necesitan un nuevo enfoque'],
+      early: ['demasiado pronto', 'demasiado pronto'],
+    },
+  },
+  en: {
+    noMetaAccount:
+      'Creative verdicts read Meta ads, and this brand has no Meta ad account connected.',
+    noReport:
+      'No creative report yet — it appears after Continuum’s creative read labels this brand’s Meta ads.',
+    noLabeledAds:
+      'No Meta ad has been labeled yet — verdicts appear after the creative read labels the brand’s ads.',
+    assemblyFailed:
+      'The last creative read failed before it stored a report; it runs again with the next ad sync.',
+    unreadable: 'The stored creative report is in a shape this version of the app cannot read.',
+    ad: (id: string) => `Ad ${id}`,
+    vsCohort: (ratio: string) => `${ratio}× cohort median`,
+    standing: {
+      winning: ['winning', 'winning'],
+      losing: ['underperforming', 'underperforming'],
+      iterate: ['needs a new angle', 'need a new angle'],
+      early: ['too early', 'too early'],
+    },
+  },
+} as const;
+
+/** Why the tile has nothing to judge, in English (the Spanish lives beside it). */
 export const CREATIVE_MISSING = {
-  noMetaAccount:
-    'Creative verdicts read Meta ads, and this brand has no Meta ad account connected.',
-  noReport:
-    'No creative report yet — it appears after Continuum’s creative read labels this brand’s Meta ads.',
-  noLabeledAds:
-    'No Meta ad has been labeled yet — verdicts appear after the creative read labels the brand’s ads.',
-  assemblyFailed:
-    'The last creative read failed before it stored a report; it runs again with the next ad sync.',
-  unreadable: 'The stored creative report is in a shape this version of the app cannot read.',
+  noMetaAccount: CREATIVE_WORDS.en.noMetaAccount,
+  noReport: CREATIVE_WORDS.en.noReport,
+  noLabeledAds: CREATIVE_WORDS.en.noLabeledAds,
+  assemblyFailed: CREATIVE_WORDS.en.assemblyFailed,
+  unreadable: CREATIVE_WORDS.en.unreadable,
 } as const;
 
 /** Where the Home sends someone for what it does not do itself. */
@@ -131,10 +174,12 @@ function cardOf(
   verdict: PaidCreativeVerdict,
   currency: string | null,
   briefTitles: Map<string, string>,
+  language: HomeBoardLanguage,
 ): CreativeCard {
+  const words = CREATIVE_WORDS[language];
   return {
     adId: verdict.adId,
-    adName: verdict.adName ?? `Ad ${verdict.adId}`,
+    adName: verdict.adName ?? words.ad(verdict.adId),
     standing: standingOfVerdict(verdict.verdict),
     reason: verdict.reason,
     thumbnailUrl: httpUrl(verdict.thumbnailUrl),
@@ -144,7 +189,7 @@ function cardOf(
     vsCohort:
       verdict.cpaVsCohortMedian === null
         ? null
-        : `${verdict.cpaVsCohortMedian.toFixed(2)}× cohort median`,
+        : words.vsCohort(verdict.cpaVsCohortMedian.toFixed(2)),
     briefTitle: briefTitles.get(verdict.adId) ?? null,
     optimizerRecommendationId: verdict.optimizerRecommendationId,
   };
@@ -156,11 +201,12 @@ function spotlightOf(
   report: PaidCreativeReport,
   accounts: HomeAdAccount[],
   refreshFailed: boolean,
+  language: HomeBoardLanguage,
 ): CreativeSpotlight {
   const currency = verdictCurrency(accounts);
   const briefTitles = new Map(report.iterationBriefs.map((brief) => [brief.adId, brief.title]));
   const cards = report.verdicts
-    .map((verdict) => cardOf(verdict, currency, briefTitles))
+    .map((verdict) => cardOf(verdict, currency, briefTitles, language))
     .sort(
       (a, b) =>
         STANDING_ORDER.indexOf(a.standing) - STANDING_ORDER.indexOf(b.standing) || bySpend(a, b),
@@ -181,30 +227,32 @@ function spotlightOf(
 export function creativeTileState(
   read: CreativeRead,
   accounts: HomeAdAccount[],
+  language: HomeBoardLanguage,
 ): CreativeTileState {
+  const words = CREATIVE_WORDS[language];
   if (!accounts.some((account) => account.platform === 'meta')) {
-    return { state: 'missing', sentence: CREATIVE_MISSING.noMetaAccount };
+    return { state: 'missing', sentence: words.noMetaAccount };
   }
   if (read.report) {
     if (read.report.verdicts.length === 0) {
-      return { state: 'missing', sentence: CREATIVE_MISSING.noLabeledAds };
+      return { state: 'missing', sentence: words.noLabeledAds };
     }
     return {
       state: 'ready',
-      spotlight: spotlightOf(read.report, accounts, read.status === 'error'),
+      spotlight: spotlightOf(read.report, accounts, read.status === 'error', language),
     };
   }
   if (read.isLoading) return { state: 'loading' };
   if (read.isError) return { state: 'error' };
   switch (read.status) {
     case 'assembling':
-      return { state: 'missing', sentence: CREATIVE_MISSING.noReport };
+      return { state: 'missing', sentence: words.noReport };
     case 'empty':
-      return { state: 'missing', sentence: CREATIVE_MISSING.noLabeledAds };
+      return { state: 'missing', sentence: words.noLabeledAds };
     case 'error':
-      return { state: 'missing', sentence: CREATIVE_MISSING.assemblyFailed };
+      return { state: 'missing', sentence: words.assemblyFailed };
     case 'ready':
-      return { state: 'missing', sentence: CREATIVE_MISSING.unreadable };
+      return { state: 'missing', sentence: words.unreadable };
   }
 }
 
@@ -215,17 +263,10 @@ export function needsNewCreative(spotlight: CreativeSpotlight): CreativeCard[] {
     .sort(bySpend);
 }
 
-const STANDING_COUNT_WORDS: Record<CreativeStanding, [one: string, many: string]> = {
-  winning: ['winning', 'winning'],
-  losing: ['underperforming', 'underperforming'],
-  iterate: ['needs a new angle', 'need a new angle'],
-  early: ['too early', 'too early'],
-};
-
-export function standingLine(counts: StandingCounts): string {
+export function standingLine(counts: StandingCounts, language: HomeBoardLanguage): string {
   return STANDING_ORDER.filter((standing) => counts[standing] > 0)
     .map((standing) => {
-      const [one, many] = STANDING_COUNT_WORDS[standing];
+      const [one, many] = CREATIVE_WORDS[language].standing[standing];
       return `${counts[standing]} ${counts[standing] === 1 ? one : many}`;
     })
     .join(' · ');

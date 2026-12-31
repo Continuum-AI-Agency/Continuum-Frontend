@@ -33,20 +33,32 @@ export async function readReaderLiveLocale(): Promise<LiveLocale> {
 
 export const readLiveReaderLocale = cache(readReaderLiveLocale);
 
-/** The language the active brand's canvas is in: the brand account's, whoever reads. */
-export async function readCanvasLiveLocale(): Promise<LiveLocale> {
+/** The language one brand's pages are written in: its account's, whoever reads (the old Inicio
+ *  reads it for the brand it renders, Live's canvas for the active brand). */
+async function readBrandContentLocale(brandId: string): Promise<LiveLocale> {
   try {
-    const { activeBrandId } = await getActiveBrandContext();
-    if (!activeBrandId) return liveLocaleOfContentLanguage(null);
     const supabase = await createSupabaseServerClient();
     const { data } = await supabase
       .schema('brand_profiles')
       .from('brand_profiles')
       .select('content_language')
-      .eq('id', activeBrandId)
+      .eq('id', brandId)
       .maybeSingle();
     const language = (data as { content_language?: unknown } | null)?.content_language;
     return liveLocaleOfContentLanguage(typeof language === 'string' ? language : null);
+  } catch {
+    return liveLocaleOfContentLanguage(null);
+  }
+}
+
+export const readBrandLocale = cache(readBrandContentLocale);
+
+/** The language the active brand's canvas is in: the brand account's, whoever reads. */
+export async function readCanvasLiveLocale(): Promise<LiveLocale> {
+  try {
+    const { activeBrandId } = await getActiveBrandContext();
+    if (!activeBrandId) return liveLocaleOfContentLanguage(null);
+    return await readBrandLocale(activeBrandId);
   } catch {
     return liveLocaleOfContentLanguage(null);
   }

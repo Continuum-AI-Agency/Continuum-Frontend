@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  FIXED_RUN,
   MARCA_UNO_FLIGHT,
   MARCA_UNO_RUN,
-  FIXED_RUN,
   NO_FLIGHT,
   OCTOBER_FLIGHT,
   ready,
   USD_FLIGHT,
   USD_RUN,
 } from './__fixtures__/pacing';
+import { dayLabel, gapLabel } from './pacingFormat';
 import { PACING_MISSING, type PacingRunRead, pacingView } from './pacingModel';
 
 const ACCOUNTS = [
@@ -27,6 +28,7 @@ describe('pacingView', () => {
       runs: runs([[MARCA_UNO_FLIGHT.id, ready(MARCA_UNO_RUN)]]),
       accounts: ACCOUNTS,
       today: '2026-11-03',
+      language: 'en',
     });
     expect(view.state).toBe('ready');
     if (view.state !== 'ready') return;
@@ -74,6 +76,7 @@ describe('pacingView', () => {
       ]),
       accounts: ACCOUNTS,
       today: '2026-11-03',
+      language: 'en',
     });
     if (view.state !== 'ready') throw new Error(view.state);
     expect(view.groups.map((group) => group.currency)).toEqual(['MXN', 'USD']);
@@ -103,6 +106,7 @@ describe('pacingView', () => {
       ]),
       accounts: ACCOUNTS,
       today: '2026-11-03',
+      language: 'en',
     });
     if (view.state !== 'ready') throw new Error(view.state);
     expect(view.headline.currency).toBe('MXN');
@@ -135,6 +139,7 @@ describe('pacingView', () => {
       runs: runs([[MARCA_UNO_FLIGHT.id, ready(MARCA_UNO_RUN)]]),
       accounts: ACCOUNTS,
       today: '2026-11-03',
+      language: 'en',
     });
     if (view.state !== 'ready') throw new Error(view.state);
     expect(view.rows.map((row) => [row.name, row.kind])).toEqual([
@@ -152,8 +157,9 @@ describe('pacingView', () => {
       runs: runs([]),
       accounts: ACCOUNTS,
       today: '2026-11-03',
+      language: 'en',
     });
-    expect(view).toEqual({ state: 'missing', reason: PACING_MISSING.noPlan });
+    expect(view).toEqual({ state: 'missing', reason: PACING_MISSING.en.noPlan });
   });
 
   it('never reads the flat fallback or a verdict about an earlier plan as spend', () => {
@@ -166,8 +172,9 @@ describe('pacingView', () => {
       ]),
       accounts: ACCOUNTS,
       today: '2026-11-03',
+      language: 'en',
     });
-    expect(view).toEqual({ state: 'missing', reason: PACING_MISSING.notPaced });
+    expect(view).toEqual({ state: 'missing', reason: PACING_MISSING.en.notPaced });
   });
 
   it('shows the read flights when another flight is still unpaced', () => {
@@ -179,6 +186,7 @@ describe('pacingView', () => {
       ]),
       accounts: ACCOUNTS,
       today: '2026-11-03',
+      language: 'en',
     });
     if (view.state !== 'ready') throw new Error(view.state);
     expect(view.headline.spent).toBe(1541.36);
@@ -194,6 +202,7 @@ describe('pacingView', () => {
         runs: runs([]),
         accounts: ACCOUNTS,
         today: '2026-11-03',
+        language: 'en',
       }).state,
     ).toBe('loading');
     expect(
@@ -202,6 +211,7 @@ describe('pacingView', () => {
         runs: runs([[MARCA_UNO_FLIGHT.id, { status: 'pending' }]]),
         accounts: ACCOUNTS,
         today: '2026-11-03',
+        language: 'en',
       }).state,
     ).toBe('loading');
   });
@@ -213,6 +223,7 @@ describe('pacingView', () => {
         runs: runs([]),
         accounts: ACCOUNTS,
         today: '2026-11-03',
+        language: 'en',
       }).state,
     ).toBe('error');
     expect(
@@ -221,6 +232,7 @@ describe('pacingView', () => {
         runs: runs([[MARCA_UNO_FLIGHT.id, { status: 'error' }]]),
         accounts: ACCOUNTS,
         today: '2026-11-03',
+        language: 'en',
       }).state,
     ).toBe('error');
   });
@@ -231,7 +243,51 @@ describe('pacingView', () => {
       runs: runs([[MARCA_UNO_FLIGHT.id, ready(MARCA_UNO_RUN)]]),
       accounts: ACCOUNTS,
       today: '2026-11-03',
+      language: 'en',
     });
     expect(view.state).toBe('missing');
+  });
+});
+
+// 2026-12-30: a Spanish brand's pacing tile read «No portfolio has a budget plan for this
+// period — set one in the Optimizer.»
+describe('pacing in the brand language', () => {
+  it('tells a Spanish brand in Spanish why there is no figure', () => {
+    expect(
+      pacingView({
+        portfolios: { status: 'ready', rows: [NO_FLIGHT, OCTOBER_FLIGHT] },
+        runs: runs([]),
+        accounts: ACCOUNTS,
+        today: '2026-11-03',
+        language: 'es',
+      }),
+    ).toEqual({
+      state: 'missing',
+      reason:
+        'Ninguna cartera tiene un plan de presupuesto para este periodo: define uno en el Optimizador.',
+    });
+    expect(
+      pacingView({
+        portfolios: { status: 'ready', rows: [MARCA_UNO_FLIGHT] },
+        runs: runs([[MARCA_UNO_FLIGHT.id, ready(FIXED_RUN)]]),
+        accounts: ACCOUNTS,
+        today: '2026-11-03',
+        language: 'es',
+      }),
+    ).toEqual({
+      state: 'missing',
+      reason:
+        'El Optimizador todavía no lee el gasto contra el plan de este periodo: lo hace en su próximo ciclo diario.',
+    });
+  });
+
+  it('names days and the gap in Spanish for a Spanish brand, in English for an English one', () => {
+    expect(dayLabel('2026-11-02', 'es')).toBe('2 nov');
+    expect(dayLabel('2026-11-02', 'en')).toBe('Nov 2');
+    expect(gapLabel(-4458.64, -74, 'MXN', 'es')).toBe('$4,459 MXN por debajo (74%)');
+    expect(gapLabel(-4458.64, -74, 'MXN', 'en')).toBe('$4,459 MXN behind (74%)');
+    expect(gapLabel(5, 3, 'USD', 'es')).toBe('$5.00 USD por encima (3%)');
+    expect(gapLabel(0, 0, 'MXN', 'es')).toBe('Justo en el plan');
+    expect(gapLabel(0, null, 'MXN', 'es')).toBe('Todavía no se esperaba gasto');
   });
 });

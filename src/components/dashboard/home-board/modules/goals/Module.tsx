@@ -10,6 +10,7 @@
 
 import {
   HOME_PROFILE_BRAND_SCOPE,
+  type HomeBoardLanguage,
   type HomeObjective,
   resolveHomeObjectives,
 } from '@continuum/contracts';
@@ -43,6 +44,8 @@ export type GoalModuleProps = {
   targets: GoalTargetsApi;
   /** The tile's reading of the primary goal against its target; null with no figure to hold. */
   targetStatus: GoalTargetStatus | null;
+  /** The brand's language (the reading's): the module's dates, pace and refusals. */
+  language: HomeBoardLanguage;
 };
 
 const PLATFORM_LABELS: Record<HomeAdAccount['platform'], string> = {
@@ -82,7 +85,8 @@ function TargetSection({
   primary,
   defaultCurrency,
   atBrandScope,
-}: Pick<GoalModuleProps, 'brandId' | 'accounts' | 'targets' | 'targetStatus'> & {
+  language,
+}: Pick<GoalModuleProps, 'brandId' | 'accounts' | 'targets' | 'targetStatus' | 'language'> & {
   primary: HomeObjective | null;
   defaultCurrency: string | null;
   atBrandScope: boolean;
@@ -102,7 +106,7 @@ function TargetSection({
   if (load.status === 'unreadable') {
     return (
       <p className={noteClass} data-testid="home-goals-target-note">
-        {goalTargetNote({ kind: 'unreadable' }, uiText, uiLocale)}
+        {goalTargetNote({ kind: 'unreadable' }, uiText, uiLocale, language)}
       </p>
     );
   }
@@ -116,7 +120,7 @@ function TargetSection({
   if (!primary) return null;
   const existing = goalTargetFor(load.targets, primary);
   const compared = targetStatus?.kind === 'compared' ? targetStatus : null;
-  const note = targetStatus ? goalTargetNote(targetStatus, uiText, uiLocale) : null;
+  const note = targetStatus ? goalTargetNote(targetStatus, uiText, uiLocale, language) : null;
   const currencies = [
     ...new Set(accounts.flatMap((account) => (account.currency ? [account.currency] : []))),
   ];
@@ -126,7 +130,7 @@ function TargetSection({
         <div className="flex flex-col gap-2">
           <GoalRing status={compared} />
           <p className="text-center text-muted-foreground text-xs">
-            {goalPaceLine(compared, uiText)}
+            {goalPaceLine(compared, uiText, language)}
           </p>
         </div>
       ) : null}
@@ -137,6 +141,7 @@ function TargetSection({
         defaultCurrency={defaultCurrency}
         existing={existing}
         key={`${primary.id}|${primary.metric}`}
+        language={language}
         objective={primary}
         targets={targets}
       />
@@ -153,6 +158,7 @@ export default function GoalModule({
   suggested,
   targets,
   targetStatus,
+  language,
 }: GoalModuleProps) {
   const uiText = useTranslations('dashboard');
   const draft = useHomeDraft();
@@ -204,6 +210,7 @@ export default function GoalModule({
         atBrandScope={atBrandScope}
         brandId={brandId}
         defaultCurrency={strips[0]?.currency ?? accounts[0]?.currency ?? null}
+        language={language}
         primary={primary}
         targets={targets}
         targetStatus={targetStatus}
@@ -212,7 +219,9 @@ export default function GoalModule({
         <div className="flex min-w-0 flex-col">
           <span className="font-medium text-foreground text-xs">
             {monthWindow
-              ? uiText('month_to_date_dates_5a85f65', { dates: goalWindowLabel(monthWindow) })
+              ? uiText('month_to_date_dates_5a85f65', {
+                  dates: goalWindowLabel(monthWindow, language),
+                })
               : uiText('month_to_date_baa1edb')}
           </span>
           <span className="text-2xs text-muted-foreground">

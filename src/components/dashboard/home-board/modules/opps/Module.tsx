@@ -6,7 +6,12 @@
 // Optimizer already wires. Only the open portfolio reads its queue, so the module costs one
 // portfolio's reads at a time. Platform cards (Google, TikTok) ride in as on the Actions page.
 
-import type { AccountCandidate, HomeOpportunitiesData, PlatformId } from '@continuum/contracts';
+import type {
+  AccountCandidate,
+  HomeBoardLanguage,
+  HomeOpportunitiesData,
+  PlatformId,
+} from '@continuum/contracts';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -60,8 +65,11 @@ export default function OppsModule({
   brandId,
   portfolios,
   stack,
+  language = 'en',
 }: {
   brandId: string;
+  /** The brand's language (the reading's), for the stack's figures. */
+  language?: HomeBoardLanguage;
   portfolios: WaitingPortfolio[];
   /** The Backend's Opportunity stack; null until it is deployed or when it holds nothing. */
   stack: HomeOpportunitiesData | null;
@@ -76,7 +84,7 @@ export default function OppsModule({
   if (portfolios.length === 0) {
     return (
       <div className="space-y-4 text-sm" data-testid="home-opps-module">
-        {priced ? <OppStack stack={priced} /> : null}
+        {priced ? <OppStack language={language} stack={priced} /> : null}
         <p>{uiText('nothing_waits_for_a_decision_right_now_e5b7556')}</p>
         {!draft ? (
           <Link className={cn(ROW_LINK, 'text-xs')} href={OPTIMIZER_LINKS.actions}>
@@ -90,7 +98,7 @@ export default function OppsModule({
   return (
     <div className={cn('space-y-4', boardPaletteClass)} data-testid="home-opps-module">
       {priced ? (
-        <OppStack stack={priced} />
+        <OppStack language={language} stack={priced} />
       ) : (
         <p className="text-muted-foreground text-xs" data-testid="home-opps-goal-units">
           {uiText('impact_in_goal_units_is_not_readable_yet_a_de_062b585')}

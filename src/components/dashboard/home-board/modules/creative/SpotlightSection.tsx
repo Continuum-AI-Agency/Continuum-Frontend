@@ -4,12 +4,15 @@
 // stored Meta URLs that expire: CreativeThumb falls back to the creative report's copy, then to a
 // labeled placeholder. The Home never re-resolves one from the Graph.
 
-import type { HomeCreativeSpotlightData, HomeCreativeVerdict } from '@continuum/contracts';
+import type {
+  HomeBoardLanguage,
+  HomeCreativeSpotlightData,
+  HomeCreativeVerdict,
+} from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
 import { Badge } from '@/components/ui/badge';
 import { CreativeThumb } from './CreativeThumb';
 import {
-  SPOTLIGHT_VERDICT_LABEL,
   spotlightAgeLine,
   spotlightCostLine,
   spotlightFormatLabel,
@@ -17,6 +20,7 @@ import {
   spotlightHookLine,
   spotlightName,
   spotlightSpendLine,
+  spotlightVerdictLabel,
 } from './spotlightRead';
 
 const VERDICT_BADGE: Record<HomeCreativeVerdict, 'success' | 'warning' | 'muted'> = {
@@ -29,8 +33,11 @@ const VERDICT_BADGE: Record<HomeCreativeVerdict, 'success' | 'warning' | 'muted'
 export function SpotlightSection({
   data,
   reportThumbs,
+  language,
 }: {
   data: HomeCreativeSpotlightData;
+  /** The brand's language (the reading's): every line the section writes. */
+  language: HomeBoardLanguage;
   /** The creative report's stored thumbnail per ad, tried when the read's own has expired. */
   reportThumbs: ReadonlyMap<string, string | null>;
 }) {
@@ -41,12 +48,12 @@ export function SpotlightSection({
         {uiText('top_ads_by_spend_last_days_days_4002502', { days: data.window === '7d' ? 7 : 14 })}
       </h4>
       <p className="text-2xs text-muted-foreground" data-testid="creative-spotlight-age">
-        {spotlightAgeLine(data)}
+        {spotlightAgeLine(data, language)}
         {data.currency ? ` · ${uiText('in_currency_e15ed2f', { currency: data.currency })}` : ''}
       </p>
       <ul className="flex min-w-0 snap-x gap-2.5 overflow-x-auto pb-2">
         {data.ads.map((ad) => {
-          const name = spotlightName(ad);
+          const name = spotlightName(ad, language);
           return (
             <li
               className="flex w-44 shrink-0 snap-start flex-col gap-1.5 rounded-xl border bg-card p-1.5"
@@ -68,17 +75,17 @@ export function SpotlightSection({
               </p>
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-1 px-1">
                 <Badge variant={VERDICT_BADGE[ad.verdict]}>
-                  {SPOTLIGHT_VERDICT_LABEL[ad.verdict]}
+                  {spotlightVerdictLabel(ad.verdict, language)}
                 </Badge>
                 <span className="text-2xs text-muted-foreground">
-                  {spotlightFormatLabel(ad.format)}
+                  {spotlightFormatLabel(ad.format, language)}
                 </span>
               </div>
               <ul className="space-y-0.5 px-1 text-2xs tabular-nums leading-snug">
-                <li className="font-semibold">{spotlightCostLine(ad, data.currency)}</li>
-                <li>{spotlightHookLine(ad)}</li>
-                <li>{spotlightSpendLine(ad)}</li>
-                <li>{spotlightFrequencyLine(ad)}</li>
+                <li className="font-semibold">{spotlightCostLine(ad, data.currency, language)}</li>
+                <li>{spotlightHookLine(ad, language)}</li>
+                <li>{spotlightSpendLine(ad, language)}</li>
+                <li>{spotlightFrequencyLine(ad, language)}</li>
               </ul>
               <p className="line-clamp-4 px-1 text-2xs text-muted-foreground leading-snug">
                 {ad.verdictWhy}

@@ -72,6 +72,21 @@ export const HOME_OBJECTIVE_METRICS: Record<HomeObjectiveMetric, MetricMeta> = {
   spend: { label: 'Spend', costLabel: null, unit: 'currency' },
 };
 
+/** A result's name in the brand's language, for sentences the Home writes about the brand. */
+const METRIC_LABELS_ES: Record<HomeObjectiveMetric, string> = {
+  purchase_value: 'Ingresos',
+  purchases: 'Compras',
+  leads: 'Contactos',
+  conversations: 'Conversaciones iniciadas',
+  clicks: 'Clics',
+  impressions: 'Impresiones',
+  spend: 'Inversión',
+};
+
+export function homeObjectiveLabel(metric: HomeObjectiveMetric, language: 'es' | 'en'): string {
+  return language === 'es' ? METRIC_LABELS_ES[metric] : HOME_OBJECTIVE_METRICS[metric].label;
+}
+
 /** Account totals the inference reads: one number per result kind over the same window. */
 export type HomeResultTotals = Partial<Record<HomeObjectiveMetric, number>>;
 

@@ -22,7 +22,7 @@ function runLine(run: PortfolioRun, uiText: DashboardText): string {
     return uiText('mode_writes_off_the_client_applies_the_change_90b7233', { mode: run.mode });
   }
   const parts = [run.mode];
-  if (run.mode === 'Autopilot' && run.paused) parts.push(uiText('paused_a7a9dc5'));
+  if (run.autopilot && run.paused) parts.push(uiText('paused_a7a9dc5'));
   if (run.maxChange)
     parts.push(uiText('up_to_amount_per_cycle_30bcb94', { amount: run.maxChange }));
   if (run.maxDaily) parts.push(uiText('up_to_amount_a_day_77c3892', { amount: run.maxDaily }));

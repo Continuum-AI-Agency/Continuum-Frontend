@@ -64,7 +64,7 @@ describe('trends — the latest completed generation', () => {
 });
 
 describe('marketTileView — what the tile can show', () => {
-  const settled = { loading: false, failed: false };
+  const settled = { loading: false, failed: false, language: 'en' as const };
 
   it('is missing, pointing at Brand Spy, when neither source has anything', () => {
     const view = marketTileView({ ...settled, reportExists: false, moves: [], trends: [] });
@@ -91,11 +91,24 @@ describe('marketTileView — what the tile can show', () => {
 
   it('loads while a read is on its way and fails when a read failed', () => {
     expect(
-      marketTileView({ loading: true, failed: false, reportExists: false, moves: [], trends: [] })
-        .state,
+      marketTileView({
+        language: 'en',
+        loading: true,
+        failed: false,
+        reportExists: false,
+        moves: [],
+        trends: [],
+      }).state,
     ).toBe('loading');
     expect(
-      marketTileView({ loading: false, failed: true, reportExists: true, moves, trends }).state,
+      marketTileView({
+        language: 'en',
+        loading: false,
+        failed: true,
+        reportExists: true,
+        moves,
+        trends,
+      }).state,
     ).toBe('error');
   });
 });
@@ -105,16 +118,37 @@ describe('moveSentence — one line per group', () => {
   if (!burst || !single) throw new Error('fixture has two groups');
 
   it('names the competitor when the module has read the names', () => {
-    expect(moveSentence(burst, 'Smart Fit Mexico')).toBe('Smart Fit Mexico · 3 new ad variants');
-    expect(moveSentence(single, 'Sport City')).toBe('Sport City launched a new ad');
+    expect(moveSentence(burst, 'Smart Fit Mexico', 'en')).toBe(
+      'Smart Fit Mexico · 3 new ad variants',
+    );
+    expect(moveSentence(single, 'Sport City', 'en')).toBe('Sport City launched a new ad');
   });
 
   it('counts without a name on the tile', () => {
-    expect(moveSentence(burst, null)).toBe('3 new ad variants');
-    expect(moveSentence(single, null)).toBe('1 new ad');
+    expect(moveSentence(burst, null, 'en')).toBe('3 new ad variants');
+    expect(moveSentence(single, null, 'en')).toBe('1 new ad');
   });
 
   it('dates a group by its UTC day', () => {
-    expect(shortDay('2026-11-03')).toBe('Nov 3');
+    expect(shortDay('2026-11-03', 'en')).toBe('Nov 3');
+  });
+});
+
+// 2026-12-30: a Spanish brand's market radar spoke English.
+describe('the market radar in the brand language', () => {
+  const [burst, single] = groupMoves(moves);
+  if (!burst || !single) throw new Error('fixture has two groups');
+
+  it('says the moves, the day and the empty tile in Spanish for a Spanish brand', () => {
+    expect(moveSentence(burst, 'Smart Fit Mexico', 'es')).toBe(
+      'Smart Fit Mexico · 3 variantes de anuncio nuevas',
+    );
+    expect(moveSentence(single, 'Sport City', 'es')).toBe('Sport City lanzó un anuncio nuevo');
+    expect(moveSentence(single, null, 'es')).toBe('1 anuncio nuevo');
+    expect(shortDay('2026-11-03', 'es')).toBe('3 nov');
+    const empty = { loading: false, failed: false, moves: [], trends: [], language: 'es' as const };
+    expect(marketTileView({ ...empty, reportExists: false }).missing).toBe(
+      'Todavía no sigues a ningún competidor: agrégalos en Monitor de marcas.',
+    );
   });
 });

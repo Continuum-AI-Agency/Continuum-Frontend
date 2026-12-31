@@ -6,6 +6,7 @@
 import {
   HOME_OBJECTIVE_METRICS,
   HOME_PROFILE_BRAND_SCOPE,
+  type HomeBoardLanguage,
   type HomeGoalPeriod,
   type HomeGoalTarget,
   type HomeObjective,
@@ -41,6 +42,7 @@ export function GoalTargetForm({
   defaultCurrency,
   currencies,
   targets,
+  language,
 }: {
   brandId: string;
   objective: HomeObjective;
@@ -49,6 +51,8 @@ export function GoalTargetForm({
   defaultCurrency: string | null;
   currencies: string[];
   targets: Pick<GoalTargetsApi, 'save' | 'remove'>;
+  /** The brand's language, for what the form refuses. */
+  language: HomeBoardLanguage;
 }) {
   const uiText = useTranslations('dashboard');
   const draft = useHomeDraft();
@@ -65,15 +69,18 @@ export function GoalTargetForm({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (draft) return;
-    const built = goalTargetRequest({
-      brandId,
-      objective,
-      target,
-      period,
-      periodStart,
-      periodEnd,
-      currency,
-    });
+    const built = goalTargetRequest(
+      {
+        brandId,
+        objective,
+        target,
+        period,
+        periodStart,
+        periodEnd,
+        currency,
+      },
+      language,
+    );
     if (!built.ok) {
       setOutcome({ kind: 'failed', message: built.message });
       return;

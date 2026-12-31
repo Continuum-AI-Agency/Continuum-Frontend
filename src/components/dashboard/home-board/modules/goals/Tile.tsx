@@ -11,6 +11,7 @@
 // targets route is not deployed the tile is exactly that, with no form: its figure is real and
 // nothing is wrong. Never a projection.
 
+import type { HomeBoardLanguage } from '@continuum/contracts';
 import { useLocale, useTranslations } from 'next-intl';
 import { lazy, useMemo, useState } from 'react';
 import { Sparkline } from '@/components/paid-media/optimizer/components/Sparkline';
@@ -84,17 +85,19 @@ function TargetFooter({
   size,
   target,
   onSetGoal,
+  language,
 }: {
   size: 'l' | 'm' | 's';
   target: GoalTargetStatus;
   onSetGoal: () => void;
+  language: HomeBoardLanguage;
 }) {
   const uiText = useTranslations('dashboard');
   const uiLocale = useLocale();
   const draft = useHomeDraft();
   const hasTarget =
     target.kind === 'compared' || target.kind === 'mismatch' || target.kind === 'not-running';
-  const note = goalTargetNote(target, uiText, uiLocale);
+  const note = goalTargetNote(target, uiText, uiLocale, language);
   return (
     <>
       {note ? (
@@ -125,10 +128,12 @@ function ReadyBody({
   view,
   size,
   onSetGoal,
+  language,
 }: {
   view: Extract<GoalTileView, { state: 'ready' }>;
   size: 'l' | 'm' | 's';
   onSetGoal: () => void;
+  language: HomeBoardLanguage;
 }) {
   const uiText = useTranslations('dashboard');
   const uiLocale = useLocale();
@@ -189,7 +194,7 @@ function ReadyBody({
   );
   const windowLine = (
     <p className={draft ? styles.goalMeta : 'text-muted-foreground text-xs'}>
-      {goalWindowLabel(view.figureWindow)} · {uiText(SOURCE_LABEL_KEYS[view.source])}
+      {goalWindowLabel(view.figureWindow, language)} · {uiText(SOURCE_LABEL_KEYS[view.source])}
     </p>
   );
   return (
@@ -206,7 +211,7 @@ function ReadyBody({
         <div className={styles.goalPlot}>
           <HomeDots
             empty={uiText('not_enough_reported_daily_history_to_plot_in__ee5ad6f')}
-            items={goalDotItems(view, uiText)}
+            items={goalDotItems(view, uiText, language)}
             label={uiText('goal_last_seven_reported_daily_observations_b85a242', { goal: label })}
             title={uiText('goal_per_day_last_seven_reported_observations_77c283a', {
               goal: label,
@@ -220,7 +225,7 @@ function ReadyBody({
         <>
           <GoalProgressBar label={label} status={compared} />
           <p className="text-muted-foreground text-xs" data-testid="home-tile-goals-pace">
-            {goalPaceLine(compared, uiText)}
+            {goalPaceLine(compared, uiText, language)}
           </p>
         </>
       ) : null}
@@ -267,7 +272,7 @@ function ReadyBody({
           ))}
         </ul>
       ) : null}
-      <TargetFooter onSetGoal={onSetGoal} size={size} target={target} />
+      <TargetFooter language={language} onSetGoal={onSetGoal} size={size} target={target} />
     </div>
   );
 }
@@ -279,7 +284,8 @@ export default function GoalsTile({ ctx, tile }: HomeTileProps) {
   const monthWindow = useMemo(() => monthToDateWindow(now), [now]);
   const [attempt, setAttempt] = useState(0);
   const profiles = useGoalProfiles(ctx.brandId, ctx.profileRows);
-  const targets = useGoalTargets(ctx.brandId, ctx.adAccounts.length > 0);
+  const { language } = ctx.reading;
+  const targets = useGoalTargets(ctx.brandId, ctx.adAccounts.length > 0, language);
   const load = useGoalRead(ctx.brandId, ctx.adAccounts, monthWindow, attempt);
   const suggested = ctx.reading.goal.suggested;
   const active = useMemo(
@@ -310,8 +316,19 @@ export default function GoalsTile({ ctx, tile }: HomeTileProps) {
         targets: targets.load,
         active,
         periodLoad,
+        language,
       }),
-    [ctx.adAccounts, monthWindow, load, profiles.rows, suggested, targets.load, active, periodLoad],
+    [
+      ctx.adAccounts,
+      monthWindow,
+      load,
+      profiles.rows,
+      suggested,
+      targets.load,
+      active,
+      periodLoad,
+      language,
+    ],
   );
   // "Set a goal" opens the same sheet as the frame's own "Open".
   const [moduleOpen, setModuleOpen] = useState(false);
@@ -341,6 +358,7 @@ export default function GoalsTile({ ctx, tile }: HomeTileProps) {
           monthWindow={monthWindow}
           profiles={profiles}
           suggested={suggested}
+          language={language}
           targets={targets}
           targetStatus={view.state === 'ready' ? view.target : null}
         />
@@ -353,7 +371,7 @@ export default function GoalsTile({ ctx, tile }: HomeTileProps) {
         {state === 'loading' ? (
           <Skeleton className="h-24 w-full bg-muted/70" />
         ) : view.state === 'ready' ? (
-          <ReadyBody onSetGoal={openModule} size={tile.size} view={view} />
+          <ReadyBody language={language} onSetGoal={openModule} size={tile.size} view={view} />
         ) : view.state === 'missing' ? (
           <div className="flex min-w-0 flex-col gap-2">
             {view.reason === 'no-account' ? (

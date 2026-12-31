@@ -38,7 +38,8 @@ export default function BriefTile({ ctx, tile }: HomeTileProps) {
   const uiText = useTranslations('dashboard');
   const { reads, retry } = useBriefReads(ctx.brandId, ctx.adAccounts);
   const today = new Date();
-  const view = briefView(reads, today);
+  const { language } = ctx.reading;
+  const view = briefView(reads, today, language);
   const load = useHomeGoalRead<HomeBriefData>(ctx, {
     name: 'brief',
     schema: homeBriefReadSchema,
@@ -67,6 +68,7 @@ export default function BriefTile({ ctx, tile }: HomeTileProps) {
             brief={brief}
             entries={entries}
             failed={view.state === 'ready' ? view.failed : 0}
+            language={language}
           />
         }
         expandedDescription={uiText('the_brief_with_the_source_of_each_figure_and__0a64925')}
@@ -80,7 +82,7 @@ export default function BriefTile({ ctx, tile }: HomeTileProps) {
             data-testid="home-tile-brief-headline"
             data-value={day}
           >
-            <time dateTime={day}>{readOnLabel({ day }, today)}</time>
+            <time dateTime={day}>{readOnLabel({ day }, today, language)}</time>
           </p>
           <div
             className={cn('space-y-1 break-words text-sm leading-snug', CLAMP[tile.size])}
@@ -120,7 +122,7 @@ export default function BriefTile({ ctx, tile }: HomeTileProps) {
 
   const [lead] = view.entries;
   if (!lead) return null;
-  const age = staleLabel(lead);
+  const age = staleLabel(lead, language);
   const others = view.entries.length - 1;
 
   return (
@@ -128,7 +130,9 @@ export default function BriefTile({ ctx, tile }: HomeTileProps) {
       badge={uiText('count_plural_one_stored_read_other_stored_rea_d22c0df', {
         count: view.entries.length,
       })}
-      expanded={<Module brief={null} entries={view.entries} failed={view.failed} />}
+      expanded={
+        <Module brief={null} entries={view.entries} failed={view.failed} language={language} />
+      }
       expandedDescription={uiText('the_daily_read_jaina_stored_for_each_ad_accou_a1cde20')}
       state="ready"
       tile={tile}

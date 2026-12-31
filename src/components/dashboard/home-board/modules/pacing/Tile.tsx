@@ -8,7 +8,7 @@
 // Headline: `data-value` = spend to date of the lead currency's running flights (the engine's
 // figure, cents); the direct read is in pacingModel.ts's header (the bench anchor).
 
-import { daysBetween } from '@continuum/contracts';
+import { daysBetween, type HomeBoardLanguage } from '@continuum/contracts';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { lazy } from 'react';
@@ -31,11 +31,13 @@ function ReadyBody({
   others,
   size,
   today,
+  language,
 }: {
   headline: PacingCurrencyGroup;
   others: PacingCurrencyGroup[];
   size: HomeTileProps['tile']['size'];
   today: string;
+  language: HomeBoardLanguage;
 }) {
   const uiText = useTranslations('dashboard');
   const draft = useHomeDraft();
@@ -59,10 +61,10 @@ function ReadyBody({
             ? uiText('date_not_reported_ac99f24')
             : daysOld > 1
               ? uiText('through_day_days_old_5f1c2a7', {
-                  day: dayLabel(headline.through),
+                  day: dayLabel(headline.through, language),
                   count: daysOld,
                 })
-              : uiText('through_day_9e48c64', { day: dayLabel(headline.through) })}{' '}
+              : uiText('through_day_9e48c64', { day: dayLabel(headline.through, language) })}{' '}
           · {currency ?? uiText('currency_not_recorded_b6f3038')}
         </p>
       ) : null}
@@ -71,12 +73,12 @@ function ReadyBody({
           ? uiText('of_plan_plan_expected_expected_by_day_97ad0d7', {
               plan: formatMoney(headline.plan, currency),
               expected: formatMoney(headline.expected, currency),
-              day: dayLabel(headline.through),
+              day: dayLabel(headline.through, language),
             })
           : uiText('of_plan_plan_7c0b019', { plan: formatMoney(headline.plan, currency) })}
       </p>
       <p className={cn('font-medium text-xs', PACE_TONE[headline.pace])}>
-        {gapLabel(headline.gap, headline.gapPct, currency)}
+        {gapLabel(headline.gap, headline.gapPct, currency, language)}
       </p>
       {size !== 's'
         ? others.map((group) => (
@@ -88,7 +90,7 @@ function ReadyBody({
               {uiText('also_spent_of_plan_plan_gap_a76de72', {
                 spent: formatMoney(group.spent, group.currency),
                 plan: formatMoney(group.plan, group.currency),
-                gap: gapLabel(group.gap, group.gapPct, group.currency),
+                gap: gapLabel(group.gap, group.gapPct, group.currency, language),
               })}
             </p>
           ))
@@ -105,6 +107,7 @@ export default function PacingTile({ ctx, tile }: HomeTileProps) {
     runs: reads.runs,
     accounts: ctx.adAccounts,
     today: reads.today,
+    language: ctx.reading.language,
   });
 
   if (view.state === 'loading') {
@@ -151,12 +154,18 @@ export default function PacingTile({ ctx, tile }: HomeTileProps) {
       badge={uiText('count_plural_one_plan_running_other_plans_run_d8e3be6', {
         count: view.headline.portfolios,
       })}
-      expanded={<Module view={view} />}
+      expanded={<Module language={ctx.reading.language} view={view} />}
       expandedDescription={uiText('spend_to_date_against_each_portfolio_s_budget_3530762')}
       state="ready"
       tile={tile}
     >
-      <ReadyBody headline={view.headline} others={others} size={tile.size} today={reads.today} />
+      <ReadyBody
+        headline={view.headline}
+        language={ctx.reading.language}
+        others={others}
+        size={tile.size}
+        today={reads.today}
+      />
     </HomeTileFrame>
   );
 }

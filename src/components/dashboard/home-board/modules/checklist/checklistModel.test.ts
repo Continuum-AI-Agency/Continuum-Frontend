@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import {
-  MARCA_UNO_PORTFOLIOS,
   MARCA_ROSA_PORTFOLIOS,
+  MARCA_UNO_PORTFOLIOS,
   portfolioWith,
 } from '../opps/__fixtures__/portfolios';
 import {
-  MARCA_UNO_SIZED_AND_UNSIZED,
   MARCA_ROSA_RECOMMENDATIONS,
+  MARCA_UNO_SIZED_AND_UNSIZED,
 } from './__fixtures__/recommendations';
 import {
   CHECKLIST_MISSING,
@@ -118,6 +118,16 @@ describe('the exported checklist', () => {
     );
     expect(checklistFileName(null, new Date('2026-11-03T20:00:00Z'))).toBe(
       'client-checklist-2026-11-03.csv',
+    );
+  });
+});
+
+// The exported checklist goes to the client: a Spanish brand's file is in Spanish (2026-12-30).
+describe('the exported checklist in the brand language', () => {
+  it('heads and names a Spanish brand’s file in Spanish', () => {
+    expect(checklistCsv([], 'es')).toBe('Cartera,Acción,Por qué,Impacto por día,Propuesta el\r\n');
+    expect(checklistFileName('Marca Rosa', new Date('2026-11-03T20:00:00Z'), 'es')).toBe(
+      'marca-rosa-lista-del-cliente-2026-11-03.csv',
     );
   });
 });

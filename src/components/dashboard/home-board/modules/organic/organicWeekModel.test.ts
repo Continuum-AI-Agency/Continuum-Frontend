@@ -144,6 +144,22 @@ describe('organicTileView — what the tile can show', () => {
     );
   });
 
+  // 2026-12-30: a Spanish brand's empty Organic tile said why in English.
+  it('says why it is missing in the brand language', () => {
+    expect(
+      organicTileView({ hasAccounts: false, loading: false, failed: false, week: null }, 'es')
+        .missing,
+    ).toBe(
+      'No hay ninguna cuenta orgánica conectada: conecta Instagram o Facebook en Integraciones.',
+    );
+    expect(
+      organicTileView({ hasAccounts: true, loading: false, failed: false, week: empty }, 'es')
+        .missing,
+    ).toBe(
+      'Nada publicado, programado ni en borrador esta semana: planea publicaciones en el calendario de Orgánico.',
+    );
+  });
+
   it('is ready with the week', () => {
     expect(
       organicTileView({ hasAccounts: true, loading: false, failed: false, week: ready }).state,

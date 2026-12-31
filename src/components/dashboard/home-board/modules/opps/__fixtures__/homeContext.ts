@@ -21,6 +21,7 @@ export function homeContext(brandId: string, mode: HomeMode = 'approve'): HomeBo
     profileRows: [],
     reading: {
       mode,
+      language: 'en',
       modeLabel: mode,
       modeReason: '',
       goal: { source: 'results', suggested: [], label: 'From your results', detail: '' },

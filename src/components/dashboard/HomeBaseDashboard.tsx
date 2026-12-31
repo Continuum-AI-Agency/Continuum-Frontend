@@ -15,6 +15,11 @@ type Props = {
   // Present + incomplete = surface the first-run guided setup.
   setup?: DashboardSetupState;
   brandBookRefreshedAt?: string | null;
+  /** Where the views live: /dashboard, or /dashboard/classic while the old Inicio sits beside
+   *  Live (the view switch keeps the reader on the page they are on). */
+  basePath?: string;
+  /** A line above the page (the old Inicio's notice that Live is the home now). */
+  notice?: React.ReactNode;
 };
 
 type DashboardView = 'overview' | 'paid' | 'organic' | 'all';
@@ -48,6 +53,8 @@ export function HomeBaseDashboard({
   activeViewSlot,
   setup,
   brandBookRefreshedAt = null,
+  basePath = '/dashboard',
+  notice = null,
 }: Props) {
   const uiText = useTranslations('dashboard');
   const router = useRouter();
@@ -74,21 +81,22 @@ export function HomeBaseDashboard({
       }
       const query = params.toString();
       startTransition(() => {
-        router.replace(query ? `/dashboard?${query}` : '/dashboard', { scroll: false });
+        router.replace(query ? `${basePath}?${query}` : basePath, { scroll: false });
       });
     },
-    [activeView, router],
+    [activeView, basePath, router],
   );
 
   React.useEffect(() => {
-    router.prefetch(activeView === 'overview' ? '/dashboard?view=paid' : '/dashboard');
-  }, [activeView, router]);
+    router.prefetch(activeView === 'overview' ? `${basePath}?view=paid` : basePath);
+  }, [activeView, basePath, router]);
 
   return (
     <section
       data-tour-id="dashboard-overview"
       className="flex h-[var(--app-content-h)] min-h-[var(--workspace-min-height,600px)] w-full min-w-0 flex-col overflow-hidden bg-background"
     >
+      {notice}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-[var(--app-shell-gap)] border-b border-border bg-muted/20 px-[var(--card-pad)] py-[var(--app-shell-pad-block)]">
         {hasData ? (
           <>

@@ -27,12 +27,16 @@
 //
 // Headline (bench anchor): `data-value` = the passing count, `data-total` = the readable count
 // (passing + failing); see the reads above for the direct SQL of each check.
+//
+// Every sentence written here is in the brand's language (the reading's, `inputs.language`): a
+// Spanish brand's Home read «Open in the Optimizer» under Spanish titles (2026-12-30).
 
 import {
   ACCOUNT_DETECTOR_META,
   type AccountCandidate,
   HOME_STALE_AD_DAYS,
   type HomeAccountHygieneData,
+  type HomeBoardLanguage,
   type HomeHygieneCheck,
   type HomeHygieneCheckId,
   type HomeHygieneExample,
@@ -78,6 +82,8 @@ export type DoctorInputs = {
   googleCards: PlatformCardsState | null;
   setup: DashboardSetupState | null;
   hygiene: HomeReadLoad<HomeAccountHygieneData>;
+  /** The brand's language (the reading's): every sentence the checks write is in it. */
+  language: HomeBoardLanguage;
 };
 
 export type DoctorCheckStatus = 'pass' | 'fail' | 'loading' | 'unreadable';
@@ -101,18 +107,109 @@ export type DoctorView =
   | { state: 'missing'; reason: string }
   | { state: 'ready'; checks: DoctorCheck[]; passing: number; failing: number; total: number };
 
-export const DOCTOR_MISSING =
-  'Nothing here can be checked yet — connect an ad account in Settings.';
+type DoctorWords = {
+  missing: string;
+  openOptimizer: string;
+  openGoogleAds: string;
+  portfolioIssue: string;
+  portfoliosLabel: string;
+  portfoliosUnread: string;
+  portfoliosFresh: string;
+  portfoliosFreshDetail: (active: number) => string;
+  deliveryLabel: (account: string) => string;
+  deliveryUnread: string;
+  deliveryUnwatched: string;
+  deliveryPass: string;
+  measurementLabel: (account: string) => string;
+  measurementUnread: string;
+  measurementNoRead: string;
+  measurementPass: string;
+  hygieneLabel: Record<HomeHygieneCheckId, string>;
+  hygienePending: Record<HomeHygieneCheckId, string>;
+  notReadableYet: string;
+  noMetaAccount: string;
+  metaNotSynced: string;
+};
 
-const NOT_READ = 'could not be read right now.';
-const PHASE_B_DETAIL = 'not readable yet: Continuum does not read this across the account yet.';
+const PHASE_B_EN = 'not readable yet: Continuum does not read this across the account yet.';
 
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
+const WORDS: Record<HomeBoardLanguage, DoctorWords> = {
+  en: {
+    missing: 'Nothing here can be checked yet — connect an ad account in Settings.',
+    openOptimizer: 'Open in the Optimizer',
+    openGoogleAds: 'Open in Google Ads',
+    portfolioIssue: 'The Optimizer cannot rely on this portfolio until it is fixed there.',
+    portfoliosLabel: 'Optimizer portfolios',
+    portfoliosUnread: 'The Optimizer’s portfolios could not be read right now.',
+    portfoliosFresh: 'Every active portfolio reads fresh data',
+    portfoliosFreshDetail: (active) =>
+      `${active} ${active === 1 ? 'active portfolio' : 'active portfolios'}: none has gone stale or lost its campaigns, and autopilot runs wherever it is on.`,
+    deliveryLabel: (account) => `${account}: Google shows this account’s ads`,
+    deliveryUnread: 'The Optimizer’s Google findings could not be read right now.',
+    deliveryUnwatched:
+      'No Optimizer portfolio watches this account’s delivery, so it is not readable yet. Group its campaigns in a portfolio to have it checked daily.',
+    deliveryPass: 'The Optimizer’s daily check finds campaigns serving on this account.',
+    measurementLabel: (account) => `${account}: measurement guards pass`,
+    measurementUnread: 'This account’s daily read could not be read right now.',
+    measurementNoRead:
+      'No daily read is stored for this account yet, so its measurement is not readable.',
+    measurementPass: 'Today’s read found nothing wrong with how results are counted.',
+    hygieneLabel: {
+      naming: 'Campaign and ad names follow the naming convention',
+      stale_ads: `No ad has run longer than ${HOME_STALE_AD_DAYS} days`,
+    },
+    hygienePending: {
+      naming: `Naming violations are ${PHASE_B_EN}`,
+      stale_ads: `Ad age is ${PHASE_B_EN}`,
+    },
+    notReadableYet: PHASE_B_EN,
+    noMetaAccount: 'The brand has no Meta ad account to check.',
+    metaNotSynced: 'The brand’s Meta ads have not synced recently enough to check.',
+  },
+  es: {
+    missing:
+      'Todavía no hay nada que revisar aquí: conecta una cuenta publicitaria en Configuración.',
+    openOptimizer: 'Abrir en el Optimizador',
+    openGoogleAds: 'Abrir en Google Ads',
+    portfolioIssue: 'El Optimizador no puede confiar en esta cartera hasta que la arregles ahí.',
+    portfoliosLabel: 'Carteras del Optimizador',
+    portfoliosUnread: 'Las carteras del Optimizador no se pudieron leer en este momento.',
+    portfoliosFresh: 'Todas las carteras activas leen datos al día',
+    portfoliosFreshDetail: (active) =>
+      `${active} ${active === 1 ? 'cartera activa' : 'carteras activas'}: ninguna se quedó sin datos nuevos ni perdió sus campañas, y el piloto automático corre donde está encendido.`,
+    deliveryLabel: (account) => `${account}: Google muestra los anuncios de esta cuenta`,
+    deliveryUnread: 'Los hallazgos de Google del Optimizador no se pudieron leer en este momento.',
+    deliveryUnwatched:
+      'Ninguna cartera del Optimizador vigila la entrega de esta cuenta, así que todavía no se puede leer. Agrupa sus campañas en una cartera para que se revise a diario.',
+    deliveryPass:
+      'La revisión diaria del Optimizador encuentra campañas publicándose en esta cuenta.',
+    measurementLabel: (account) => `${account}: la medición pasa sus controles`,
+    measurementUnread: 'La lectura diaria de esta cuenta no se pudo leer en este momento.',
+    measurementNoRead:
+      'Todavía no hay una lectura diaria guardada para esta cuenta, así que su medición no se puede leer.',
+    measurementPass: 'La lectura de hoy no encontró nada mal en cómo se cuentan los resultados.',
+    hygieneLabel: {
+      naming: 'Los nombres de campañas y anuncios siguen la convención de nombres',
+      stale_ads: `Ningún anuncio lleva más de ${HOME_STALE_AD_DAYS} días activo`,
+    },
+    hygienePending: {
+      naming:
+        'Las infracciones de nombres todavía no se pueden leer: Continuum aún no las lee en toda la cuenta.',
+      stale_ads:
+        'La antigüedad de los anuncios todavía no se puede leer: Continuum aún no la lee en toda la cuenta.',
+    },
+    notReadableYet: 'Todavía no se puede leer: Continuum aún no lo lee en toda la cuenta.',
+    noMetaAccount: 'La marca no tiene una cuenta publicitaria de Meta que revisar.',
+    metaNotSynced:
+      'Los anuncios de Meta de la marca no se sincronizaron lo bastante recientemente para revisarlos.',
+  },
+};
 
-function optimizerFix(adAccountId: string | null): DoctorFix {
-  return { label: 'Open in the Optimizer', href: optimizerHref(adAccountId), external: false };
+/** The English "nothing to check" sentence (the Spanish one is in WORDS). */
+export const DOCTOR_MISSING = WORDS.en.missing;
+
+function optimizerFix(adAccountId: string | null, words: DoctorWords): DoctorFix {
+  return { label: words.openOptimizer, href: optimizerHref(adAccountId), external: false };
 }
 
 function sameAccount(a: string | null, b: string): boolean {
@@ -122,28 +219,32 @@ function sameAccount(a: string | null, b: string): boolean {
 function portfolioChecks(
   issues: readonly HomeIssue[],
   portfolios: DoctorPortfoliosRead,
+  words: DoctorWords,
 ): DoctorCheck[] {
   const rows = portfolios.status === 'ready' ? portfolios.rows : [];
   if (issues.length > 0) {
     return issues.map((issue, index) => ({
       id: `issue:${issue.portfolioId}:${index}`,
       label: issue.title,
-      detail: 'The Optimizer cannot rely on this portfolio until it is fixed there.',
+      detail: words.portfolioIssue,
       status: 'fail',
-      fix: optimizerFix(rows.find((row) => row.id === issue.portfolioId)?.ad_account_id ?? null),
+      fix: optimizerFix(
+        rows.find((row) => row.id === issue.portfolioId)?.ad_account_id ?? null,
+        words,
+      ),
     }));
   }
   if (portfolios.status === 'pending') {
     return [
-      { id: 'portfolios', label: 'Optimizer portfolios', detail: '', status: 'loading', fix: null },
+      { id: 'portfolios', label: words.portfoliosLabel, detail: '', status: 'loading', fix: null },
     ];
   }
   if (portfolios.status === 'error') {
     return [
       {
         id: 'portfolios',
-        label: 'Optimizer portfolios',
-        detail: `The Optimizer’s portfolios ${NOT_READ}`,
+        label: words.portfoliosLabel,
+        detail: words.portfoliosUnread,
         status: 'unreadable',
         fix: null,
       },
@@ -154,10 +255,10 @@ function portfolioChecks(
   return [
     {
       id: 'portfolios',
-      label: 'Every active portfolio reads fresh data',
-      detail: `${plural(acting.length, 'active portfolio', 'active portfolios')}: none has gone stale or lost its campaigns, and autopilot runs wherever it is on.`,
+      label: words.portfoliosFresh,
+      detail: words.portfoliosFreshDetail(acting.length),
       status: 'pass',
-      fix: optimizerFix(null),
+      fix: optimizerFix(null, words),
     },
   ];
 }
@@ -196,9 +297,10 @@ function deliveryCheck(
   cards: PlatformCardsState | null,
   portfolios: DoctorPortfoliosRead,
   googleAccounts: number,
+  words: DoctorWords,
 ): DoctorCheck {
   const id = `delivery:${account.id}`;
-  const label = `${account.name}: Google shows this account’s ads`;
+  const label = words.deliveryLabel(account.name);
   if (!cards || cards.status === 'loading' || portfolios.status === 'pending') {
     return { id, label, detail: '', status: 'loading', fix: null };
   }
@@ -206,7 +308,7 @@ function deliveryCheck(
     return {
       id,
       label,
-      detail: `The Optimizer’s Google findings ${NOT_READ}`,
+      detail: words.deliveryUnread,
       status: 'unreadable',
       fix: null,
     };
@@ -220,39 +322,38 @@ function deliveryCheck(
       label: `${account.name}: ${status.title}`,
       detail: status.detail,
       status: 'fail',
-      fix: { label: 'Open in Google Ads', href: status.href, external: true },
+      fix: { label: words.openGoogleAds, href: status.href, external: true },
     };
   }
   if (!watched(account, portfolios.rows, googleAccounts)) {
     return {
       id,
       label,
-      detail:
-        'No Optimizer portfolio watches this account’s delivery, so it is not readable yet. Group its campaigns in a portfolio to have it checked daily.',
+      detail: words.deliveryUnwatched,
       status: 'unreadable',
-      fix: optimizerFix(account.id),
+      fix: optimizerFix(account.id, words),
     };
   }
   return {
     id,
     label,
-    detail: 'The Optimizer’s daily check finds campaigns serving on this account.',
+    detail: words.deliveryPass,
     status: 'pass',
     fix: null,
   };
 }
 
-function measurementChecks(read: DoctorAccountRead): DoctorCheck[] {
+function measurementChecks(read: DoctorAccountRead, words: DoctorWords): DoctorCheck[] {
   const { account } = read;
   const id = `measurement:${account.id}`;
-  const label = `${account.name}: measurement guards pass`;
+  const label = words.measurementLabel(account.name);
   if (read.status === 'pending') return [{ id, label, detail: '', status: 'loading', fix: null }];
   if (read.status === 'error') {
     return [
       {
         id,
         label,
-        detail: `This account’s daily read ${NOT_READ}`,
+        detail: words.measurementUnread,
         status: 'unreadable',
         fix: null,
       },
@@ -264,7 +365,7 @@ function measurementChecks(read: DoctorAccountRead): DoctorCheck[] {
       {
         id,
         label,
-        detail: 'No daily read is stored for this account yet, so its measurement is not readable.',
+        detail: words.measurementNoRead,
         status: 'unreadable',
         fix: null,
       },
@@ -275,7 +376,7 @@ function measurementChecks(read: DoctorAccountRead): DoctorCheck[] {
       {
         id,
         label,
-        detail: 'Today’s read found nothing wrong with how results are counted.',
+        detail: words.measurementPass,
         status: 'pass',
         fix: null,
       },
@@ -286,7 +387,7 @@ function measurementChecks(read: DoctorAccountRead): DoctorCheck[] {
     label: `${account.name}: ${ACCOUNT_DETECTOR_META[guard.detector].label}`,
     detail: guard.title ? titleText(guard.title) : guard.impact_basis,
     status: 'fail',
-    fix: optimizerFix(account.id),
+    fix: optimizerFix(account.id, words),
   }));
 }
 
@@ -303,24 +404,19 @@ function setupChecks(setup: DashboardSetupState | null): DoctorCheck[] {
     }));
 }
 
-const HYGIENE_LABEL: Record<HomeHygieneCheckId, string> = {
-  naming: 'Campaign and ad names follow the naming convention',
-  stale_ads: `No ad has run longer than ${HOME_STALE_AD_DAYS} days`,
-};
-
-const PENDING_DETAIL: Record<HomeHygieneCheckId, string> = {
-  naming: `Naming violations are ${PHASE_B_DETAIL}`,
-  stale_ads: `Ad age is ${PHASE_B_DETAIL}`,
-};
-
-const MISSING_DETAIL: Record<HomeReadMissingReason, string> = {
-  no_ad_account: 'The brand has no Meta ad account to check.',
-  no_organic_account: 'The brand has no Meta ad account to check.',
-  no_portfolio: 'The brand has no Meta ad account to check.',
-  no_data: 'The brand’s Meta ads have not synced recently enough to check.',
-  not_deployed: PHASE_B_DETAIL,
-  no_goal_target: PHASE_B_DETAIL,
-};
+function missingDetail(reason: HomeReadMissingReason, words: DoctorWords): string {
+  switch (reason) {
+    case 'no_ad_account':
+    case 'no_organic_account':
+    case 'no_portfolio':
+      return words.noMetaAccount;
+    case 'no_data':
+      return words.metaNotSynced;
+    case 'not_deployed':
+    case 'no_goal_target':
+      return words.notReadableYet;
+  }
+}
 
 const HYGIENE_IDS: readonly HomeHygieneCheckId[] = ['naming', 'stale_ads'];
 
@@ -331,28 +427,33 @@ const HYGIENE_STATUS: Record<HomeHygieneStatus, DoctorCheckStatus> = {
   unknown: 'unreadable',
 };
 
-function hygieneCheck(check: HomeHygieneCheck): DoctorCheck {
+function hygieneCheck(check: HomeHygieneCheck, words: DoctorWords): DoctorCheck {
   const status = HYGIENE_STATUS[check.status];
   return {
     id: `hygiene:${check.id}`,
-    label: HYGIENE_LABEL[check.id],
+    label: words.hygieneLabel[check.id],
     detail: check.detail,
     status,
     hygiene: check.status,
     examples: check.examples,
-    fix: status === 'fail' && check.id === 'stale_ads' ? optimizerFix(null) : null,
+    fix: status === 'fail' && check.id === 'stale_ads' ? optimizerFix(null, words) : null,
   };
 }
 
-function hygieneChecks(hygiene: HomeReadLoad<HomeAccountHygieneData>): DoctorCheck[] {
-  if (hygiene.status === 'ready') return hygiene.data.checks.map(hygieneCheck);
+function hygieneChecks(
+  hygiene: HomeReadLoad<HomeAccountHygieneData>,
+  words: DoctorWords,
+): DoctorCheck[] {
+  if (hygiene.status === 'ready') {
+    return hygiene.data.checks.map((check) => hygieneCheck(check, words));
+  }
   const unread = (
     id: HomeHygieneCheckId,
     detail: string,
     status: DoctorCheckStatus,
   ): DoctorCheck => ({
     id: `hygiene:${id}`,
-    label: HYGIENE_LABEL[id],
+    label: words.hygieneLabel[id],
     detail,
     status,
     fix: null,
@@ -360,9 +461,9 @@ function hygieneChecks(hygiene: HomeReadLoad<HomeAccountHygieneData>): DoctorChe
   return HYGIENE_IDS.map((id) => {
     if (hygiene.status === 'loading') return unread(id, '', 'loading');
     if (hygiene.status === 'missing') {
-      return unread(id, MISSING_DETAIL[hygiene.missing.reason], 'unreadable');
+      return unread(id, missingDetail(hygiene.missing.reason, words), 'unreadable');
     }
-    return unread(id, PENDING_DETAIL[id], 'unreadable');
+    return unread(id, words.hygienePending[id], 'unreadable');
   });
 }
 
@@ -379,21 +480,22 @@ function everyRemoteReadFailed(inputs: DoctorInputs): boolean {
 }
 
 export function doctorView(inputs: DoctorInputs): DoctorView {
+  const words = WORDS[inputs.language];
   const googleAccounts = inputs.adAccounts.filter((account) => account.platform === 'google_ads');
   const checks: DoctorCheck[] = [
-    ...portfolioChecks(inputs.issues, inputs.portfolios),
+    ...portfolioChecks(inputs.issues, inputs.portfolios, words),
     ...googleAccounts.map((account) =>
-      deliveryCheck(account, inputs.googleCards, inputs.portfolios, googleAccounts.length),
+      deliveryCheck(account, inputs.googleCards, inputs.portfolios, googleAccounts.length, words),
     ),
-    ...inputs.accountReads.flatMap(measurementChecks),
+    ...inputs.accountReads.flatMap((read) => measurementChecks(read, words)),
     ...setupChecks(inputs.setup),
-    ...hygieneChecks(inputs.hygiene),
+    ...hygieneChecks(inputs.hygiene, words),
   ];
   if (checks.some((check) => check.status === 'loading')) return { state: 'loading' };
   if (everyRemoteReadFailed(inputs)) return { state: 'error' };
   const passing = checks.filter((check) => check.status === 'pass').length;
   const failing = checks.filter((check) => check.status === 'fail').length;
-  if (passing + failing === 0) return { state: 'missing', reason: DOCTOR_MISSING };
+  if (passing + failing === 0) return { state: 'missing', reason: words.missing };
   return { state: 'ready', checks, passing, failing, total: passing + failing };
 }
 

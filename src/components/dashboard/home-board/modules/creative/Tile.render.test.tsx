@@ -75,7 +75,7 @@ afterEach(() => {
 const frame = () => screen.getByTestId('home-tile-creative');
 
 function readySpotlight(accounts = [MARCA_UNO_ACCOUNT]) {
-  const view = creativeTileState({ ...reportRead }, accounts);
+  const view = creativeTileState({ ...reportRead }, accounts, 'en');
   if (view.state !== 'ready') throw new Error('fixture is not ready');
   return view.spotlight;
 }

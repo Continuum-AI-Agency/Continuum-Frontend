@@ -1,16 +1,24 @@
 'use client';
 
-import Link from 'next/link';
 // H12 Market radar, expanded: competitor moves on top (named, newest first), trends below
 // (stored text in the account's language, newest first, then most confident). It reads the
 // same two stored sources as the tile, plus the brand's competitor list for the names.
+import type { HomeBoardLanguage } from '@continuum/contracts';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { useCompetitors } from '@/lib/api/competitorSpy';
 import { groupMoves, moveSentence, orderTrends, shortDay } from './marketRadarModel';
 import { useMarketRadar } from './useMarketRadar';
 
-export default function MarketRadarModule({ brandId }: { brandId: string }) {
+export default function MarketRadarModule({
+  brandId,
+  language,
+}: {
+  brandId: string;
+  /** The brand's language (the reading's): a move's words and its day. */
+  language: HomeBoardLanguage;
+}) {
   const uiText = useTranslations('dashboard');
   const confidenceLabel = (confidence: number | null): string | null =>
     confidence === null
@@ -57,9 +65,9 @@ export default function MarketRadarModule({ brandId }: { brandId: string }) {
               >
                 <i aria-hidden="true" className="mt-1 size-2.5 rounded-full bg-chart-5" />
                 <span className="min-w-0">
-                  {moveSentence(group, nameById.get(group.competitorId) ?? null)}
+                  {moveSentence(group, nameById.get(group.competitorId) ?? null, language)}
                   <small className="block text-2xs text-muted-foreground">
-                    {uiText('competitor_day_45da08c', { day: shortDay(group.day) })}
+                    {uiText('competitor_day_45da08c', { day: shortDay(group.day, language) })}
                   </small>
                 </span>
               </li>
@@ -96,7 +104,11 @@ export default function MarketRadarModule({ brandId }: { brandId: string }) {
                       <span className="mt-0.5 block text-muted-foreground">{trend.relevance}</span>
                     ) : null}
                     <small className="mt-0.5 block text-2xs text-muted-foreground tabular-nums">
-                      {[uiText('trend_9e21771'), trend.day ? shortDay(trend.day) : null, confidence]
+                      {[
+                        uiText('trend_9e21771'),
+                        trend.day ? shortDay(trend.day, language) : null,
+                        confidence,
+                      ]
                         .filter(Boolean)
                         .join(' · ')}
                     </small>

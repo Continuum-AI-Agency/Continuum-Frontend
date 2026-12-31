@@ -32,21 +32,22 @@ export default function MarketTile({ ctx, tile }: HomeTileProps) {
       count,
     });
   const radar = useMarketRadar(ctx.brandId);
-  const view = marketTileView(radar);
+  const { language } = ctx.reading;
+  const view = marketTileView({ ...radar, language });
   const ready = view.state === 'ready';
   const headline = movesInLastDays(radar.moves, new Date());
   const lines: Line[] = ready
     ? [
         ...groupMoves(radar.moves).map((group) => ({
           key: group.key,
-          text: moveSentence(group, null),
-          meta: uiText('competitor_day_45da08c', { day: shortDay(group.day) }),
+          text: moveSentence(group, null, language),
+          meta: uiText('competitor_day_45da08c', { day: shortDay(group.day, language) }),
         })),
         ...orderTrends(radar.trends).map((trend) => ({
           key: trend.id,
           text: trend.title,
           meta: trend.day
-            ? uiText('trend_day_2c5b27b', { day: shortDay(trend.day) })
+            ? uiText('trend_day_2c5b27b', { day: shortDay(trend.day, language) })
             : uiText('trend_9e21771'),
         })),
       ].slice(0, tile.size === 'l' ? 3 : 1)
@@ -55,7 +56,7 @@ export default function MarketTile({ ctx, tile }: HomeTileProps) {
   return (
     <HomeTileFrame
       badge={ready ? `${formatCount(headline, uiLocale)} ${movesLabel(headline)}` : null}
-      expanded={ready ? <Module brandId={ctx.brandId} /> : undefined}
+      expanded={ready ? <Module brandId={ctx.brandId} language={language} /> : undefined}
       expandedDescription={uiText('competitor_moves_first_then_trends_newest_fir_1f44d89')}
       state={view.state}
       tile={tile}

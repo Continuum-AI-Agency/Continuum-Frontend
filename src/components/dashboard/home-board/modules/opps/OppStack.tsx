@@ -4,11 +4,18 @@
 // with its figure and why the figure is in those units. Read-only: the decisions themselves stay
 // in the Optimizer's queue below it.
 
-import type { HomeOpportunitiesData } from '@continuum/contracts';
+import type { HomeBoardLanguage, HomeOpportunitiesData } from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
 import { oppConfidenceLine, oppImpactLine } from './oppsStack';
 
-export function OppStack({ stack }: { stack: HomeOpportunitiesData }) {
+export function OppStack({
+  stack,
+  language = 'en',
+}: {
+  stack: HomeOpportunitiesData;
+  /** The brand's language (the reading's): the figures' words follow it. */
+  language?: HomeBoardLanguage;
+}) {
   const uiText = useTranslations('dashboard');
   return (
     <section className="space-y-2" data-testid="home-opps-stack">
@@ -23,13 +30,13 @@ export function OppStack({ stack }: { stack: HomeOpportunitiesData }) {
       </h4>
       <ul className="space-y-3">
         {stack.opportunities.map((card) => {
-          const confidence = oppConfidenceLine(card);
+          const confidence = oppConfidenceLine(card, language);
           return (
             <li className="space-y-0.5 text-xs" data-testid="home-opps-stack-row" key={card.id}>
               <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3">
                 <span className="min-w-0 font-medium text-sm">{card.label}</span>
                 <span className="shrink-0 font-semibold tabular-nums">
-                  {oppImpactLine(card, stack.goal)}
+                  {oppImpactLine(card, stack.goal, language)}
                 </span>
               </p>
               {card.basis ? (

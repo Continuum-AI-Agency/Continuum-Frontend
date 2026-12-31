@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type HomeBoardLanguage,
   type HomeCreativeSpotlightData,
   homeCreativeSpotlightReadSchema,
 } from '@continuum/contracts';
@@ -33,7 +34,13 @@ const CreativeModule = lazy(() => import('./Module'));
 
 const THUMBS_BY_SIZE = { s: 0, m: 4, l: 5 } as const;
 
-function SpotlightLine({ data }: { data: HomeCreativeSpotlightData }) {
+function SpotlightLine({
+  data,
+  language,
+}: {
+  data: HomeCreativeSpotlightData;
+  language: HomeBoardLanguage;
+}) {
   const uiText = useTranslations('dashboard');
   const draft = useHomeDraft();
   return (
@@ -44,12 +51,12 @@ function SpotlightLine({ data }: { data: HomeCreativeSpotlightData }) {
     >
       {uiText('top_count_by_spend_verdicts_eb26d4a', {
         count: data.ads.length,
-        verdicts: spotlightVerdictLine(data),
+        verdicts: spotlightVerdictLine(data, language),
       })}
       {draft ? (
         <>
           {' '}
-          · {data.window} · {spotlightAgeLine(data)}
+          · {data.window} · {spotlightAgeLine(data, language)}
         </>
       ) : null}
     </p>
@@ -59,9 +66,11 @@ function SpotlightLine({ data }: { data: HomeCreativeSpotlightData }) {
 function SpotlightOnlyBody({
   data,
   size,
+  language,
 }: {
   data: HomeCreativeSpotlightData;
   size: 's' | 'm' | 'l';
+  language: HomeBoardLanguage;
 }) {
   const uiText = useTranslations('dashboard');
   const draft = useHomeDraft();
@@ -86,7 +95,7 @@ function SpotlightOnlyBody({
         <div className="flex min-w-0 gap-1.5">
           {data.ads.slice(0, THUMBS_BY_SIZE[size]).map((ad) => (
             <CreativeThumb
-              alt={spotlightName(ad)}
+              alt={spotlightName(ad, language)}
               className="aspect-[4/5] w-10 shrink-0"
               compact
               key={ad.adId}
@@ -95,7 +104,7 @@ function SpotlightOnlyBody({
           ))}
         </div>
       ) : null}
-      <SpotlightLine data={data} />
+      <SpotlightLine data={data} language={language} />
     </div>
   );
 }
@@ -122,10 +131,12 @@ function ReadyBody({
   spotlight,
   read,
   size,
+  language,
 }: {
   spotlight: CreativeSpotlight;
   read: HomeCreativeSpotlightData | null;
   size: 's' | 'm' | 'l';
+  language: HomeBoardLanguage;
 }) {
   const uiText = useTranslations('dashboard');
   const draft = useHomeDraft();
@@ -169,8 +180,10 @@ function ReadyBody({
           ))}
         </div>
       ) : null}
-      <p className="text-muted-foreground text-xs leading-snug">{standingLine(spotlight.counts)}</p>
-      {read ? <SpotlightLine data={read} /> : null}
+      <p className="text-muted-foreground text-xs leading-snug">
+        {standingLine(spotlight.counts, language)}
+      </p>
+      {read ? <SpotlightLine data={read} language={language} /> : null}
     </div>
   );
 }
@@ -178,7 +191,8 @@ function ReadyBody({
 export default function CreativeTile({ ctx, tile }: HomeTileProps) {
   const uiText = useTranslations('dashboard');
   const read = usePaidCreativeReport(ctx.brandId);
-  const view = creativeTileState(read, ctx.adAccounts);
+  const { language } = ctx.reading;
+  const view = creativeTileState(read, ctx.adAccounts, language);
   const spotlightRead = readyDataOf(
     useHomeRead<HomeCreativeSpotlightData>({
       name: 'creativeSpotlight',
@@ -204,7 +218,12 @@ export default function CreativeTile({ ctx, tile }: HomeTileProps) {
         state="ready"
         tile={tile}
       >
-        <ReadyBody read={spotlightRead} size={tile.size} spotlight={spotlight} />
+        <ReadyBody
+          language={language}
+          read={spotlightRead}
+          size={tile.size}
+          spotlight={spotlight}
+        />
       </HomeTileFrame>
     );
   }
@@ -220,7 +239,7 @@ export default function CreativeTile({ ctx, tile }: HomeTileProps) {
         state="ready"
         tile={tile}
       >
-        <SpotlightOnlyBody data={spotlightRead} size={tile.size} />
+        <SpotlightOnlyBody data={spotlightRead} language={language} size={tile.size} />
       </HomeTileFrame>
     );
   }

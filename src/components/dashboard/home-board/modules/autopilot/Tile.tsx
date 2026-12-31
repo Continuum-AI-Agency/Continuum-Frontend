@@ -66,8 +66,8 @@ export default function AutopilotTile({ ctx, tile }: HomeTileProps) {
   const inWindow = useMemo(() => actionsInWindow(actions.data, now), [actions.data, now]);
   const accounts = useMemo(() => accountRefsOf(ctx.adAccounts), [ctx.adAccounts]);
   const rows = useMemo(
-    () => overnightRowsOf(inWindow, portfolios.brandPortfolios, accounts),
-    [inWindow, portfolios.brandPortfolios, accounts],
+    () => overnightRowsOf(inWindow, portfolios.brandPortfolios, accounts, ctx.reading.language),
+    [inWindow, portfolios.brandPortfolios, accounts, ctx.reading.language],
   );
 
   const failed =
@@ -108,10 +108,13 @@ export default function AutopilotTile({ ctx, tile }: HomeTileProps) {
     );
   }
 
-  const runs = portfolioRunsOf(portfolios.brandPortfolios, accounts);
+  const { language } = ctx.reading;
+  const runs = portfolioRunsOf(portfolios.brandPortfolios, accounts, language);
   const count = log ? log.total : quietNight ? 0 : inWindow.length;
-  const summary = log ? overnightCountsLine(log.counts) : overnightSummary(inWindow);
-  const logRows = log ? overnightRowsOfRead(log.entries) : [];
+  const summary = log
+    ? overnightCountsLine(log.counts, language)
+    : overnightSummary(inWindow, language);
+  const logRows = log ? overnightRowsOfRead(log.entries, language) : [];
   const allRows = fallsBack ? rows : logRows;
   const shown = allRows.slice(0, ROWS_AT_SIZE[tile.size]);
   const skippedByCap = log?.capSkipped.count ?? 0;

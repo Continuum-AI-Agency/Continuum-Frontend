@@ -79,3 +79,31 @@ describe('weeklyStory', () => {
     expect(keys(slides)).not.toContain('waiting');
   });
 });
+
+// 2026-12-30: a Spanish brand's weekly story put English kickers over Spanish titles.
+describe('weeklyStory in the brand language', () => {
+  it('heads every slide in Spanish for a Spanish brand', () => {
+    const { reading } = readingFor('approve', 'es');
+    const slides = weeklyStory({ reading, brief: null, today: BRIEF_TODAY });
+    expect(slides.map((slide) => slide.kicker)).toEqual([
+      'Cómo trabaja Continuum la marca',
+      'Meta',
+      'Mayor oportunidad',
+      'También esperan',
+    ]);
+    expect(slides[0]).toMatchObject({ title: 'Tú apruebas' });
+  });
+
+  it("dates Jaina's latest read in Spanish", () => {
+    const { reading } = readingFor('operate', 'es');
+    const [brief] = briefEntries(
+      [{ account: GOOGLE_ACCOUNT, status: 'success', data: GOOGLE_READ_STALE }],
+      BRIEF_TODAY,
+    );
+    const slides = weeklyStory({ reading, brief: brief ?? null, today: BRIEF_TODAY });
+    expect(slides.find((slide) => slide.key === 'brief')).toMatchObject({
+      kicker: 'La lectura más reciente de Jaina',
+      title: 'Leída el 30 oct · hace 4 días',
+    });
+  });
+});

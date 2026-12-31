@@ -1,4 +1,4 @@
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { localizeDashboardCopy } from '@/i18n/dashboardCopy';
 // Guided setup checklist (IMP-001) with in-context "Connect / Assign" CTAs
 // (IMP-003). Tracked steps (connect / assign / brand book) show a done/todo
@@ -10,7 +10,7 @@ import { ArrowRight, Circle, CircleCheck } from '@/components/icons';
 import { buttonVariants } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
-import type { DashboardSetupState, DashboardSetupStep } from './setupState';
+import { type DashboardSetupState, type DashboardSetupStep, setupCtaInLocale } from './setupState';
 
 function StepIcon({ status }: { status: DashboardSetupStep['status'] }) {
   if (status === 'done') {
@@ -21,6 +21,7 @@ function StepIcon({ status }: { status: DashboardSetupStep['status'] }) {
 
 function ChecklistRow({ step }: { step: DashboardSetupStep }) {
   const uiText = useTranslations('dashboard');
+  const locale = useLocale();
   const isDone = step.status === 'done';
   return (
     <li className="flex items-start gap-3 py-2.5">
@@ -46,7 +47,7 @@ function ChecklistRow({ step }: { step: DashboardSetupStep }) {
           'shrink-0',
         )}
       >
-        {localizeDashboardCopy(step.cta, uiText)}
+        {setupCtaInLocale(step.cta, locale) ?? localizeDashboardCopy(step.cta, uiText)}
         <ArrowRight aria-hidden="true" className="size-3" />
       </Link>
     </li>

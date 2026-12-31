@@ -181,11 +181,11 @@ describe('goalTargetComparison', () => {
 
 describe('goalPaceWords', () => {
   it('says ahead from 3%, below from 6%, on pace between', () => {
-    expect(goalPaceWords(1.03)).toBe('3% ahead of pace');
-    expect(goalPaceWords(1.02)).toBe('On pace');
-    expect(goalPaceWords(0.95)).toBe('On pace');
-    expect(goalPaceWords(0.94)).toBe('6% below pace');
-    expect(goalPaceWords(0.8)).toBe('20% below pace');
+    expect(goalPaceWords(1.03, 'en')).toBe('3% ahead of pace');
+    expect(goalPaceWords(1.02, 'en')).toBe('On pace');
+    expect(goalPaceWords(0.95, 'en')).toBe('On pace');
+    expect(goalPaceWords(0.94, 'en')).toBe('6% below pace');
+    expect(goalPaceWords(0.8, 'en')).toBe('20% below pace');
   });
 });
 
@@ -207,7 +207,7 @@ describe('goalTargetRequest', () => {
   };
 
   it('builds a count target the upsert schema accepts, with no currency or dates', () => {
-    const built = goalTargetRequest(fields);
+    const built = goalTargetRequest(fields, 'en');
     if (!built.ok) throw new Error(built.message);
     expect(homeGoalTargetUpsertRequestSchema.safeParse(built.request).success).toBe(true);
     expect(built.request).toEqual({
@@ -224,17 +224,20 @@ describe('goalTargetRequest', () => {
   });
 
   it('names the currency of a money target, in capitals', () => {
-    const built = goalTargetRequest({ ...fields, objective: REVENUE, currency: 'mxn' });
+    const built = goalTargetRequest({ ...fields, objective: REVENUE, currency: 'mxn' }, 'en');
     expect(built.ok && built.request.currency).toBe('MXN');
   });
 
   it('keeps the dates of a custom period', () => {
-    const built = goalTargetRequest({
-      ...fields,
-      period: 'custom',
-      periodStart: '2026-11-01',
-      periodEnd: '2026-11-15',
-    });
+    const built = goalTargetRequest(
+      {
+        ...fields,
+        period: 'custom',
+        periodStart: '2026-11-01',
+        periodEnd: '2026-11-15',
+      },
+      'en',
+    );
     expect(built.ok && [built.request.periodStart, built.request.periodEnd]).toEqual([
       '2026-11-01',
       '2026-11-15',
@@ -242,17 +245,20 @@ describe('goalTargetRequest', () => {
   });
 
   it('drops stale dates when the period is no longer custom', () => {
-    const built = goalTargetRequest({
-      ...fields,
-      periodStart: '2026-11-01',
-      periodEnd: '2026-11-15',
-    });
+    const built = goalTargetRequest(
+      {
+        ...fields,
+        periodStart: '2026-11-01',
+        periodEnd: '2026-11-15',
+      },
+      'en',
+    );
     expect(built.ok && built.request.periodStart).toBeNull();
   });
 
   it('refuses what the Backend would refuse, in the contract’s words', () => {
     const refused = (overrides: Partial<typeof fields>) => {
-      const built = goalTargetRequest({ ...fields, ...overrides });
+      const built = goalTargetRequest({ ...fields, ...overrides }, 'en');
       return built.ok ? null : built.message;
     };
     expect(refused({ target: '' })).toBe('Enter a target above zero.');
@@ -263,5 +269,39 @@ describe('goalTargetRequest', () => {
       'The period ends before it starts.',
     );
     expect(refused({ objective: REVENUE })).toBe('A money target names its currency.');
+  });
+});
+
+// 2026-12-30: a Spanish brand's goal tile spoke English around its own figures.
+describe('goal targets in the brand language', () => {
+  it('says the pace in Spanish for a Spanish brand', () => {
+    expect(goalPaceWords(1.03, 'es')).toBe('3% adelante del ritmo');
+    expect(goalPaceWords(1.0, 'es')).toBe('Al ritmo');
+    expect(goalPaceWords(0.8, 'es')).toBe('20% por debajo del ritmo');
+  });
+
+  it('refuses in Spanish, the contract’s refusals included', () => {
+    const fields = {
+      brandId: BRAND_ID,
+      objective: LEADS,
+      target: '70',
+      period: 'week' as const,
+      periodStart: '',
+      periodEnd: '',
+      currency: '',
+    };
+    const REVENUE: HomeObjective = { ...LEADS, id: 'purchase_value', metric: 'purchase_value' };
+    const refused = (overrides: Partial<typeof fields>) => {
+      const built = goalTargetRequest({ ...fields, ...overrides }, 'es');
+      return built.ok ? null : built.message;
+    };
+    expect(refused({ target: '0' })).toBe('Escribe un objetivo mayor que cero.');
+    expect(refused({ period: 'custom' })).toBe(
+      'Un periodo personalizado necesita fecha de inicio y de fin.',
+    );
+    expect(refused({ period: 'custom', periodStart: '2026-11-15', periodEnd: '2026-11-01' })).toBe(
+      'El periodo termina antes de empezar.',
+    );
+    expect(refused({ objective: REVENUE })).toBe('Un objetivo en dinero necesita su moneda.');
   });
 });

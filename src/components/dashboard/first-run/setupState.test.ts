@@ -8,6 +8,7 @@ import {
   hasAnyAccount,
   SETTINGS_BRAND_BOOK_HREF,
   SETTINGS_INTEGRATIONS_HREF,
+  setupCtaInLocale,
 } from './setupState';
 
 function readyBook(overallScore: number): BrandBookResponse {
@@ -123,5 +124,25 @@ describe('hasAnyAccount', () => {
     expect(
       hasAnyAccount({ instagram: { accounts: [{ id: 'a' }] }, youtube: { accounts: [] } }),
     ).toBe(true);
+  });
+});
+
+// 2026-12-30: five setup buttons had no catalog key and read English on a Spanish brand.
+describe('setupCtaInLocale', () => {
+  it('names every step button of a fresh brand in Spanish on a Spanish page', () => {
+    const setup = deriveDashboardSetup({
+      hasConnectedProviders: false,
+      hasAssignedAccounts: false,
+      brandBook: null,
+    });
+    const unmapped = setup.steps
+      .map((step) => setupCtaInLocale(step.cta, 'es'))
+      .filter((cta): cta is string => cta !== null);
+    expect(unmapped).toEqual(['Conectar Meta', 'Asignar cuenta', 'Crear un plan']);
+    expect(setupCtaInLocale('Manage providers', 'es')).toBe('Administrar proveedores');
+  });
+
+  it('leaves the catalog to answer for an English page', () => {
+    expect(setupCtaInLocale('Connect Meta', 'en')).toBeNull();
   });
 });

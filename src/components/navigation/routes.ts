@@ -45,6 +45,9 @@ export type AppNavigationItem = {
   disabled?: boolean;
   // Renders a lock affordance on a disabled entry (coming-soon, gated surface).
   locked?: boolean;
+  // A short muted word after the label ("until Feb 7"), and the sentence its tooltip says.
+  note?: string;
+  noteHint?: string;
   // User-facing explanation for why a disabled entry is inert (surfaced as a
   // tooltip + accessible name). Required reading for disabled items so they
   // never read as an unexplained dead affordance.
@@ -128,6 +131,14 @@ const JAINA: AppNavigationItem = {
 // every other brand on the classic Home. The Backend's allowlist decides which; the post-auth layout
 // reads its answer and the nav swaps this entry in only when it says Live is on (`withLanding`).
 const LIVE: AppNavigationItem = { label: 'Live', href: '/dashboard', icon: Radio };
+// The old Inicio once Live is the home (owner, 2026-12-30): beside Live, for 30 days after the
+// rollout switch, then gone (lib/live/rollout.ts). useNavigation adds the date it leaves.
+export const CLASSIC_HOME_HREF = '/dashboard/classic';
+const CLASSIC_HOME: AppNavigationItem = {
+  label: 'Previous Home',
+  href: CLASSIC_HOME_HREF,
+  icon: House,
+};
 const CANVAS: AppNavigationItem = {
   label: 'Canvas',
   href: '/ai-studio',
@@ -250,12 +261,19 @@ export const APP_NAVIGATION_FOOTER: AppNavigationItem[] = [
   },
 ];
 
-/** `items` with the landing entry named Live when the active brand has Live, untouched otherwise. */
+/**
+ * `items` with the landing entry named Live when the active brand has Live, untouched otherwise.
+ * While the old Inicio is still offered (`classicHome`), it follows Live as its own entry.
+ */
 export function withLanding(
   items: readonly AppNavigationItem[],
   hasLive: boolean,
+  classicHome = false,
 ): AppNavigationItem[] {
-  return items.map((item) => (hasLive && item === HOME ? LIVE : item));
+  return items.flatMap((item) => {
+    if (!hasLive || item !== HOME) return [item];
+    return classicHome ? [LIVE, CLASSIC_HOME] : [LIVE];
+  });
 }
 
 type SearchParamsLike = { get(key: string): string | null };
@@ -351,7 +369,11 @@ const CONTEXTUAL_SUGGESTIONS: Record<string, CommandSuggestion[]> = {
   '/settings': [
     { label: 'Generate Brand Book', href: '/settings/brand-intelligence', icon: BookOpen },
     { label: 'Connect Meta', href: '/settings/integrations', icon: Plug },
-    { label: 'Manage knowledge base', href: '/settings/brand-intelligence#knowledge', icon: BookOpen },
+    {
+      label: 'Manage knowledge base',
+      href: '/settings/brand-intelligence#knowledge',
+      icon: BookOpen,
+    },
   ],
   '/competitor-spy': [
     { label: 'Analyze ROAS drop', href: '/scale?tab=dashboard', icon: Activity },

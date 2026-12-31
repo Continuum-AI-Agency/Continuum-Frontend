@@ -172,7 +172,7 @@ function contextFor(input: {
     portfolios: [],
     approvalRequired: false,
   };
-  const reading = readBrand(signals);
+  const reading = readBrand(signals, 'en');
   return {
     brandId: BRAND_ID,
     brandName: 'Marca Uno',

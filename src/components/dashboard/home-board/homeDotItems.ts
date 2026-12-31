@@ -1,5 +1,9 @@
 // Presentation adapters shared by the tiles and the independent live-read bench.
-import type { HomeCreativeSpotlightData, HomeCreativeVerdict } from '@continuum/contracts';
+import type {
+  HomeBoardLanguage,
+  HomeCreativeSpotlightData,
+  HomeCreativeVerdict,
+} from '@continuum/contracts';
 import type { useTranslations } from 'next-intl';
 import { formatFigure } from '@/lib/home/format';
 import type { HomeDot } from './HomeDots';
@@ -31,6 +35,7 @@ export const SPOTLIGHT_VERDICT_KEYS = {
 export function goalDotItems(
   view: Extract<GoalTileView, { state: 'ready' }>,
   uiText: DashboardText,
+  language: HomeBoardLanguage = 'en',
 ): HomeDot[] {
   const { headline, primary } = view;
   return headline.series
@@ -38,14 +43,14 @@ export function goalDotItems(
       (value, index): HomeDot => ({
         id: headline.seriesDates?.[index] ?? String(index),
         label: headline.seriesDates?.[index]
-          ? goalDayLabel(headline.seriesDates[index])
+          ? goalDayLabel(headline.seriesDates[index], language)
           : uiText('reported_observation_index_cc5bf87', { index: index + 1 }),
         value: formatFigure(value, primary.unit, headline.currency),
         number: value,
         x: headline.seriesDates?.[index]
           ? Date.parse(`${headline.seriesDates[index]}T00:00:00Z`)
           : undefined,
-        period: goalWindowLabel(view.figureWindow),
+        period: goalWindowLabel(view.figureWindow, language),
         detail: `${primary.objective.label}${headline.currency ? ` · ${headline.currency}` : ''}`,
       }),
     )

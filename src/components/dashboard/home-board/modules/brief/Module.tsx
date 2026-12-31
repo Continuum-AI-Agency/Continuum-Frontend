@@ -4,7 +4,7 @@
 // (until it deploys the module says so), then every ad account's stored read, newest first, each
 // dated and in the words the worker wrote, with a link to the account's Optimizer.
 
-import type { HomeBriefData, HomeBriefFigure } from '@continuum/contracts';
+import type { HomeBoardLanguage, HomeBriefData, HomeBriefFigure } from '@continuum/contracts';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { jainaPromptHref } from '@/lib/jaina/deepLink';
@@ -17,10 +17,10 @@ const PLATFORM_LABEL: Record<BriefEntry['platform'], string> = {
   google_ads: 'Google Ads',
 };
 
-function FigureRow({ figure }: { figure: HomeBriefFigure }) {
+function FigureRow({ figure, language }: { figure: HomeBriefFigure; language: HomeBoardLanguage }) {
   const uiText = useTranslations('dashboard');
   const href = briefFigureHref(figure);
-  const covers = briefFigureWindow(figure);
+  const covers = briefFigureWindow(figure, language);
   return (
     <li
       className="flex min-w-0 gap-2 text-xs"
@@ -36,7 +36,7 @@ function FigureRow({ figure }: { figure: HomeBriefFigure }) {
           <span className="font-semibold tabular-nums">{figure.display}</span> · {figure.label}
         </span>
         <span className="block text-2xs text-muted-foreground">
-          {briefFigureSource(figure)}
+          {briefFigureSource(figure, language)}
           {covers ? ` · ${covers}` : ''}
           {href ? (
             <>
@@ -52,7 +52,7 @@ function FigureRow({ figure }: { figure: HomeBriefFigure }) {
   );
 }
 
-function NumberedBrief({ brief }: { brief: HomeBriefData }) {
+function NumberedBrief({ brief, language }: { brief: HomeBriefData; language: HomeBoardLanguage }) {
   return (
     <section className="flex flex-col gap-3" data-testid="home-brief-numbered">
       <div className="space-y-1.5 text-sm leading-relaxed">
@@ -66,7 +66,7 @@ function NumberedBrief({ brief }: { brief: HomeBriefData }) {
         {brief.sentences
           .flatMap((sentence) => sentence.figures)
           .map((figure) => (
-            <FigureRow figure={figure} key={figure.n} />
+            <FigureRow figure={figure} key={figure.n} language={language} />
           ))}
       </ol>
     </section>
@@ -77,19 +77,22 @@ export default function BriefModule({
   brief,
   entries,
   failed,
+  language,
 }: {
   brief: HomeBriefData | null;
   entries: readonly BriefEntry[];
   failed: number;
+  /** The brand's language (the reading's): the dates and sources around the stored words. */
+  language: HomeBoardLanguage;
 }) {
   const uiText = useTranslations('dashboard');
   const today = new Date();
   return (
     <div className="flex flex-col gap-4" data-testid="home-brief-module">
-      {brief ? <NumberedBrief brief={brief} /> : null}
+      {brief ? <NumberedBrief brief={brief} language={language} /> : null}
       {entries.map((entry) => {
-        const age = staleLabel(entry);
-        const readOn = readOnLabel(entry, today);
+        const age = staleLabel(entry, language);
+        const readOn = readOnLabel(entry, today, language);
         return (
           <article
             className="flex flex-col gap-2 rounded-lg border p-3"

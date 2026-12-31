@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { HomeHygieneCheck } from '@continuum/contracts';
 import { deriveDashboardSetup } from '@/components/dashboard/first-run/setupState';
+import { readingFor } from '../ask/__fixtures__/readings';
 import { MARCA_UNO_GOOGLE, MARCA_UNO_META } from '../pacing/__fixtures__/ctx';
 import {
   GOOGLE_PORTFOLIO,
@@ -30,6 +31,7 @@ function inputs(overrides: Partial<DoctorInputs> = {}): DoctorInputs {
     googleCards: { status: 'ready', cards: [] },
     setup: SETUP_NO_BOOK,
     hygiene: { status: 'unavailable' },
+    language: 'en',
     ...overrides,
   };
 }
@@ -194,6 +196,7 @@ describe('doctorView', () => {
       googleCards: null,
       setup: null,
       hygiene: { status: 'unavailable' },
+      language: 'en',
     });
     expect(view).toEqual({ state: 'missing', reason: DOCTOR_MISSING });
   });
@@ -294,5 +297,73 @@ describe('doctorView with the Account hygiene read', () => {
 
   it('waits for the read', () => {
     expect(doctorView(inputs({ hygiene: { status: 'loading' } })).state).toBe('loading');
+  });
+});
+
+// 2026-12-30: a Spanish brand's Home read «Open in the Optimizer» under Spanish titles.
+describe('doctorView in the brand language', () => {
+  const spanish = (overrides: Partial<DoctorInputs> = {}) =>
+    ready(doctorView(inputs({ language: 'es', setup: null, ...overrides })));
+
+  it('writes a Spanish brand its checks, their details and their fixes in Spanish', () => {
+    const view = spanish({
+      issues: readingFor('fix', 'es').reading.issues,
+      portfolios: { status: 'ready', rows: [META_PORTFOLIO] },
+    });
+    const issue = view.checks.find((check) => check.id.startsWith('issue:'));
+    expect(issue?.label).toBe('Leads // Google Ads only perdió las campañas que administra');
+    expect(issue?.detail).toBe(
+      'El Optimizador no puede confiar en esta cartera hasta que la arregles ahí.',
+    );
+    expect(issue?.fix?.label).toBe('Abrir en el Optimizador');
+    const google = view.checks.find((check) => check.id === `delivery:${MARCA_UNO_GOOGLE.id}`);
+    expect(google?.label).toBe('Marca Uno Google: Google muestra los anuncios de esta cuenta');
+    expect(google?.detail).toBe(
+      'Ninguna cartera del Optimizador vigila la entrega de esta cuenta, así que todavía no se puede leer. Agrupa sus campañas en una cartera para que se revise a diario.',
+    );
+    expect(view.checks.find((check) => check.id === 'hygiene:naming')?.label).toBe(
+      'Los nombres de campañas y anuncios siguen la convención de nombres',
+    );
+  });
+
+  it('leaves no English sentence in any check it writes for a Spanish brand', () => {
+    const english = /\b(the|this|has|not|yet|read|with|every|open|account|portfolio)\b/i;
+    const views = [
+      spanish(),
+      spanish({ portfolios: { status: 'error' } }),
+      spanish({ googleCards: { status: 'error' } }),
+      spanish({ hygiene: { status: 'missing', missing: { reason: 'no_data', detail: '' } } }),
+      spanish({
+        accountReads: [
+          { account: MARCA_UNO_META, status: 'error', data: undefined },
+          { account: MARCA_UNO_GOOGLE, status: 'success', data: null },
+        ],
+      }),
+    ];
+    for (const view of views) {
+      for (const check of view.checks) {
+        expect(check.label).not.toMatch(english);
+        expect(check.detail).not.toMatch(english);
+        if (check.fix && !check.fix.external) expect(check.fix.label).not.toMatch(english);
+      }
+    }
+  });
+
+  it('says in Spanish that nothing can be checked yet', () => {
+    const view = doctorView(
+      inputs({
+        language: 'es',
+        portfolios: { status: 'ready', rows: [] },
+        adAccounts: [],
+        accountReads: [],
+        googleCards: null,
+        setup: null,
+      }),
+    );
+    expect(view).toEqual({
+      state: 'missing',
+      reason:
+        'Todavía no hay nada que revisar aquí: conecta una cuenta publicitaria en Configuración.',
+    });
   });
 });

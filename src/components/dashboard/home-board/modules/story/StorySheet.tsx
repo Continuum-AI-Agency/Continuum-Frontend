@@ -50,7 +50,7 @@ export default function StorySheet({ ctx }: { ctx: HomeBoardContext }) {
   const draft = useHomeDraft();
   const today = new Date();
   const { reads } = useBriefReads(ctx.brandId, ctx.adAccounts);
-  const brief = briefView(reads, today);
+  const brief = briefView(reads, today, ctx.reading.language);
   const slides = weeklyStory({
     reading: ctx.reading,
     brief: brief.state === 'ready' ? (brief.entries[0] ?? null) : null,
