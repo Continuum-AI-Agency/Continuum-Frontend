@@ -714,8 +714,9 @@ describe('RenderRequestsGrid', () => {
     fireEvent.click(screen.getAllByLabelText('Select row')[0]!);
     fireEvent.click(screen.getByRole('button', { name: /Render 1/ }));
     const dialog = await screen.findByRole('dialog', { name: /Render 1 row/ });
+    // The fonts call is the approved choice (cq B61): upload the faces, or tick the replacement.
     const tick = await within(dialog).findByRole('checkbox', {
-      name: /Render anyway — a typeface isn’t held/,
+      name: /I accept rendering with replacement fonts/,
     });
     // A refusal a tick overrides is asked of no row's own preflight.
     expect(preflightMock).not.toHaveBeenCalled();

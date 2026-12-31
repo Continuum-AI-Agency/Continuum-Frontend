@@ -38,6 +38,7 @@ import { fullSrc, OutputFile } from '@/components/forge/renderOutputMedia';
 import { SourceRebindPanel } from '@/components/forge/SourceRebindPanel';
 import { TemplateActivity, templateEventsKey } from '@/components/forge/TemplateActivity';
 import { TemplateAuthoringEditor } from '@/components/forge/TemplateAuthoringEditor';
+import { TemplateFontsCheck } from '@/components/forge/TemplateFontsCheck';
 import { forgeHistoryGraph, TemplateHistoryPanel } from '@/components/forge/TemplateHistoryPanel';
 import { TemplateLayerEditor } from '@/components/forge/TemplateLayerEditor';
 import { TemplateMappingReviewPanel } from '@/components/forge/TemplateMappingReview';
@@ -516,6 +517,8 @@ export function TemplateDetail({
   const [fontReadiness, setFontReadiness] = useState<TemplateFontReadiness | null>(null);
   const [fontCandidates, setFontCandidates] = useState<TemplateFontCandidatesResponse | null>(null);
   const [fontCheckFailed, setFontCheckFailed] = useState(false);
+  // When the readiness on screen was read: reading it is a check too (cq B61), so this is its time.
+  const [fontCheckedAt, setFontCheckedAt] = useState<number | null>(null);
   const [fontPlan, setFontPlan] = useState<Extract<
     TemplateFontPushResponse,
     { fired: false }
@@ -571,7 +574,9 @@ export function TemplateDetail({
           queryFn: () => fetchTemplateFonts(brandId, assetId),
           staleTime: FORGE_STALE_MS.lists,
         });
-        if (isCurrent()) setFontReadiness(readiness);
+        if (!isCurrent()) return;
+        setFontReadiness(readiness);
+        setFontCheckedAt(queryClient.getQueryState(fontsKey)?.dataUpdatedAt || Date.now());
       } catch {
         if (isCurrent()) setFontCheckFailed(true);
       }
@@ -858,13 +863,16 @@ export function TemplateDetail({
   const missingFonts = fontReadiness?.fonts.filter((font) => !font.held).length ?? 0;
   const fontsFact =
     fontParseState === 'pending'
-      ? 'Not known yet'
+      ? translateUi('fontsFactPending')
       : fontParseState !== 'parsed'
-        ? 'Not known'
+        ? translateUi('fontsFactUnknown')
         : fontCheckFailed
-          ? "Couldn't check"
+          ? translateUi('fontsFactFailed')
           : fontReadiness
-            ? `${fontReadiness.fonts.length}${missingFonts ? ` · ${missingFonts} missing` : ''}`
+            ? translateUi('fontsFactCount', {
+                total: fontReadiness.fonts.length,
+                missing: missingFonts,
+              })
             : '…';
 
   const jobs = recentJobs ?? [];
@@ -910,12 +918,13 @@ export function TemplateDetail({
     if (!files.length) return;
     setFontBusy(true);
     try {
-      const { stored, refused } = await uploadTemplateFontFiles(brandId, files);
+      const { stored, refused, forbidden } = await uploadTemplateFontFiles(brandId, files);
       if (stored.length)
         toast.success(
           translateUi('fonts_added_value0_664da924', { value0: String(stored.join(', ')) }),
         );
-      if (refused.length)
+      if (forbidden) toast.error(translateUi('missingFontsUploadForbidden'));
+      else if (refused.length)
         toast.error(
           translateUi('fonts_not_added_value0_aec8462a', { value0: String(refused.join('; ')) }),
         );
@@ -1045,71 +1054,22 @@ export function TemplateDetail({
 
   const fontsDetail =
     (fontReadiness?.parseState === 'parsed' && fontReadiness.fonts.length > 0) || fontResult ? (
-      <div className="flex flex-col gap-2">
-        {fontReadiness?.fonts.length ? (
-          <ul className="flex flex-wrap gap-1" aria-label={translateUi('typefaces_a6abd3ff')}>
-            {fontReadiness.fonts.map((font) => (
-              <li key={font.family}>
-                <Pill
-                  variant={font.held ? 'success' : 'warning'}
-                  title={
-                    font.via === 'substitute'
-                      ? translateUi('we_don_t_have_value0_it_will_render_94b7179c', {
-                          value0: String(font.family),
-                          value1: String(
-                            font.substitutedBy?.family ??
-                              translateUi('the_font_you_chose_7084c19e'),
-                          ),
-                        })
-                      : font.held
-                        ? font.scope === 'house'
-                          ? translateUi('from_continuum_s_shared_font_librar_8f1a6e0d')
-                          : translateUi('in_this_brand_s_fonts_cf30420f')
-                        : translateUi('not_in_your_upload_your_brand_fonts_dfe97e23')
-                  }
-                >
-                  {/* A substitution never reads as a plain "uploaded". A green tick over a
-                      typeface somebody quietly swapped is the 2026-09-15 failure exactly. */}
-                  {font.family} ·{' '}
-                  {font.via === 'substitute'
-                    ? translateUi('value0_substituted_64afc5e6', {
-                        value0: String(font.substitutedBy?.family ?? 'substituted'),
-                      })
-                    : font.held
-                      ? translateUi('found_bcc649cf')
-                      : translateUi('missing_ffa63583')}
-                </Pill>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        <p className="text-muted-foreground">
-          {translateUi('we_look_for_missing_fonts_in_your_u_948e8eb5')}
-        </p>
-        {/* Always mounted, not gated on `missingFonts`: once a face is substituted the count is
-            zero while the panel still offers "Add the real files", and a button wired to an
-            input that is no longer in the tree silently does nothing. */}
-        {missingFonts > 0 ? (
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            className="w-fit"
-            disabled={fontBusy}
-            onClick={() => fontInput.current?.click()}
-          >
-            {fontBusy ? <Spinner className="size-3 animate-spin" aria-hidden /> : null}{' '}
-            {translateUi('add_font_files_7ad2d46a')}
-          </Button>
-        ) : null}
-        {!editingText && fontCandidates && fontCandidates.missing.length > 0 ? (
-          <FontSubstitutions
-            candidates={fontCandidates}
-            busy={fontBusy}
-            onUpload={() => fontInput.current?.click()}
-            onApply={applyFontSubstitutions}
-          />
-        ) : null}
+      <TemplateFontsCheck
+        readiness={fontReadiness ?? { fonts: [], missing: 0, parseState: fontParseState }}
+        checkedAt={fontReadiness ? fontCheckedAt : null}
+        busy={fontBusy}
+        onUpload={() => fontInput.current?.click()}
+        substitutions={
+          !editingText && fontCandidates?.missing.some((row) => row.candidates.length > 0) ? (
+            <FontSubstitutions
+              candidates={fontCandidates}
+              busy={fontBusy}
+              onUpload={() => fontInput.current?.click()}
+              onApply={applyFontSubstitutions}
+            />
+          ) : null
+        }
+      >
         {templateKey && heldFamilies.length > 0 ? (
           <Button
             type="button"
@@ -1144,7 +1104,7 @@ export function TemplateDetail({
             ))}
           </div>
         ) : null}
-      </div>
+      </TemplateFontsCheck>
     ) : undefined;
 
   const buildDetail = (

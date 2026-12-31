@@ -33,6 +33,8 @@ import {
   replaceOutputId,
   useResolveAdTargets,
 } from '@/components/forge/DeliveryTargetPicker';
+import { MissingFontsChoices } from '@/components/forge/MissingFontsChoices';
+import { missingFontsOfRefusal, unheldFonts } from '@/components/forge/missingFonts';
 import { forgeQueryKeys } from '@/components/forge/queryKeys';
 import { useSetApprovalRooms } from '@/components/forge/RenderSetSettingsDialog';
 import { explainFinding, readinessLine } from '@/components/forge/readinessCopy';
@@ -68,6 +70,7 @@ import {
 import { RatioChips } from '@/components/forge/requestCells';
 import type { SlackPickerState } from '@/components/forge/SlackDestinationPicker';
 import { useForgePresentationText } from '@/components/forge/useForgePresentationText';
+import { useMissingFontsUpload } from '@/components/forge/useMissingFontsUpload';
 import { Check, Play, Spinner, TriangleAlert } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -325,6 +328,7 @@ export function RenderConfirmDialog({
   const templateName = contract.template.displayName ?? templateDisplayName(contract.template.name);
   const [check, setCheck] = useState<Verdict>({ state: 'loading' });
   const [accepted, setAccepted] = useState<ReadonlySet<RenderOverride>>(new Set());
+  const [namedMissingFonts, setNamedMissingFonts] = useState<string[]>([]);
   const [final, setFinal] = useState(settings.final && finalBlocked === null);
   const [renderer, setRenderer] = useState<Renderer>('after_effects');
   const [firing, setFiring] = useState(false);
@@ -474,6 +478,10 @@ export function RenderConfirmDialog({
         setCheck({ state: 'failed', message: failure.message });
         return null;
       }
+      // The faces a fonts refusal names (cq B61), kept while the person decides: ticking the
+      // replacement turns the next check ready, and the choice must still say which faces.
+      const named = missingFontsOfRefusal(error);
+      if (named?.length) setNamedMissingFonts(named);
       // Rows found refused leave the batch, and the batch that is left is checked again.
       const found = failure.override ? 0 : await findRefusedRows();
       if (found || mine !== latest.current) return null;
@@ -491,6 +499,7 @@ export function RenderConfirmDialog({
   useEffect(() => {
     if (!open) return;
     setAccepted(new Set());
+    setNamedMissingFonts([]);
     setFinal(settings.final && finalBlocked === null);
     setRenderer('after_effects');
     setProblem(null);
@@ -501,6 +510,16 @@ export function RenderConfirmDialog({
     if (!open || held || resolving || !rooms.ready) return;
     void runCheck();
   }, [open, resolving, rooms.ready, runCheck]);
+
+  // «Subir fuentes»: once a face lands, the batch is checked again and may need no call at all.
+  const fontUpload = useMissingFontsUpload(brandId, () => void runCheck(), {
+    templateKey,
+    bindingId,
+  });
+  // The faces the refusal named; an older server names none, and the contract still knows them.
+  const missingFonts = namedMissingFonts.length
+    ? namedMissingFonts
+    : unheldFonts(contract.fonts ?? []);
 
   const toggle = (flag: RenderOverride, on: boolean) =>
     setAccepted((current) => {
@@ -673,8 +692,7 @@ export function RenderConfirmDialog({
       >
         <DialogHeader>
           <DialogTitle>
-            {translateUi('render_6d89eb7d')} {plural(rows.length, 'row')} ·{' '}
-            {plural(fileCount, 'file')}
+            {translateUi('renderRowsFiles', { rows: rows.length, files: fileCount })}
           </DialogTitle>
           <DialogDescription>{templateName}</DialogDescription>
         </DialogHeader>
@@ -775,33 +793,46 @@ export function RenderConfirmDialog({
           {callKinds.size ? (
             <Section title={translateUi('needs_your_call_a33293c8')}>
               <ul className="flex flex-col gap-2">
-                {[...callKinds].map(([flag, messages]) => (
-                  <li
-                    key={flag}
-                    className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/5 p-2"
-                  >
-                    <Checkbox
-                      id={`override-${flag}`}
-                      checked={accepted.has(flag)}
-                      onCheckedChange={(on) => toggle(flag, on === true)}
-                    />
-                    <div className="flex min-w-0 flex-col gap-0.5">
-                      <Label htmlFor={`override-${flag}`} className="text-xs font-medium">
-                        {translateUi('render_anyway_34a5c500')}{' '}
-                        {renderOverrideCopy(flag, translateUi).title.toLowerCase()}
-                      </Label>
-                      {[...new Set(messages)].slice(0, 3).map((message) => (
-                        <p key={message} className="text-muted-foreground">
-                          {message}
+                {[...callKinds].map(([flag, messages]) =>
+                  flag === 'acceptMissingFonts' ? (
+                    <li key={flag}>
+                      <MissingFontsChoices
+                        missing={missingFonts}
+                        accepted={accepted.has(flag)}
+                        onAcceptedChange={(on) => toggle(flag, on)}
+                        onUpload={fontUpload.upload}
+                        uploading={fontUpload.uploading}
+                        disabled={firing}
+                      />
+                    </li>
+                  ) : (
+                    <li
+                      key={flag}
+                      className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/5 p-2"
+                    >
+                      <Checkbox
+                        id={`override-${flag}`}
+                        checked={accepted.has(flag)}
+                        onCheckedChange={(on) => toggle(flag, on === true)}
+                      />
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <Label htmlFor={`override-${flag}`} className="text-xs font-medium">
+                          {translateUi('render_anyway_34a5c500')}{' '}
+                          {renderOverrideCopy(flag, translateUi).title.toLowerCase()}
+                        </Label>
+                        {[...new Set(messages)].slice(0, 3).map((message) => (
+                          <p key={message} className="text-muted-foreground">
+                            {message}
+                          </p>
+                        ))}
+                        <p className="text-muted-foreground">
+                          {renderOverrideCopy(flag, translateUi).consequence}{' '}
+                          {translateUi('applies_to_this_batch_only_and_is_r_ca6e3af8')}
                         </p>
-                      ))}
-                      <p className="text-muted-foreground">
-                        {renderOverrideCopy(flag, translateUi).consequence}{' '}
-                        {translateUi('applies_to_this_batch_only_and_is_r_ca6e3af8')}
-                      </p>
-                    </div>
-                  </li>
-                ))}
+                      </div>
+                    </li>
+                  ),
+                )}
               </ul>
             </Section>
           ) : null}
@@ -920,13 +951,15 @@ export function RenderConfirmDialog({
             ) : check.state === 'refused' ? (
               <span className={cn(check.override ? 'text-warning' : 'text-destructive')}>
                 <TriangleAlert className="mr-1 inline size-3.5" aria-hidden />
-                {check.override
-                  ? translateUi('tick_render_anyway_above_or_fix_the_bf6ed098')
-                  : `${check.message}${check.details.length ? ` ${check.details.join(' ')}` : ''}${
-                      check.wholeBatch
-                        ? translateUi('no_row_is_refused_on_its_own_so_non_8dfdcc25')
-                        : translateUi('fix_the_row_in_the_grid_then_render_07f4780d')
-                    }`}
+                {check.override === 'acceptMissingFonts'
+                  ? translateUi('missingFontsFooter')
+                  : check.override
+                    ? translateUi('tick_render_anyway_above_or_fix_the_bf6ed098')
+                    : `${check.message}${check.details.length ? ` ${check.details.join(' ')}` : ''}${
+                        check.wholeBatch
+                          ? translateUi('no_row_is_refused_on_its_own_so_non_8dfdcc25')
+                          : translateUi('fix_the_row_in_the_grid_then_render_07f4780d')
+                      }`}
               </span>
             ) : check.state === 'failed' ? (
               <span className="flex items-center gap-2 text-destructive">
@@ -964,7 +997,7 @@ export function RenderConfirmDialog({
             ) : (
               <Play data-icon="inline-start" aria-hidden />
             )}{' '}
-            {translateUi('render_6d89eb7d')} {plural(fileCount, 'file')}
+            {translateUi('renderFiles', { files: fileCount })}
           </Button>
         </DialogFooter>
       </DialogContent>

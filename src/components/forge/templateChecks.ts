@@ -87,12 +87,14 @@ function fontsCheck(input: TemplateChecksInput): TemplateCheck {
   if (!readiness) return { ...base, state: 'running', result: 'Checking your fonts…' };
   const total = readiness.fonts.length;
   if (total === 0) return { ...base, state: 'pass', result: 'No fonts used' };
-  const ticks = readiness.fonts.map((font): CheckTick => (font.held ? 'pass' : 'fail'));
+  // A missing face is a warning, not a failure (cq B61, mockup «fuente faltante»): the render
+  // offers two ways past it, uploading the face or accepting a replacement.
+  const ticks = readiness.fonts.map((font): CheckTick => (font.held ? 'pass' : 'warn'));
   const missing = readiness.fonts.filter((font) => !font.held).map((font) => font.family);
   return missing.length
     ? {
         ...base,
-        state: 'fail',
+        state: 'warn',
         ticks,
         result: `${missing.length} of ${total} missing: ${missing.join(', ')}`,
       }

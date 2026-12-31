@@ -55,6 +55,17 @@ const ROOM = {
 mock.module('@/lib/library/renderApprovals', () => ({
   fetchApprovalDestinations: async () => ({ destinations: [ROOM] }),
 }));
+// «Subir fuentes» stores the files, then the dialog asks the batch again (useMissingFontsUpload).
+const uploadFontsMock = mock(async (_files: File[]) => undefined);
+mock.module('@/components/forge/useMissingFontsUpload', () => ({
+  useMissingFontsUpload: (_brandId: string, onStored: () => void) => ({
+    upload: async (files: File[]) => {
+      await uploadFontsMock(files);
+      onStored();
+    },
+    uploading: false,
+  }),
+}));
 
 import { installPickerDomGlobals } from '@/components/automations/workspace/pickers/pickerTestHarness';
 import {
@@ -266,6 +277,66 @@ describe('RenderConfirmDialog', () => {
       }),
     );
     await waitFor(() => expect(renderButton().disabled).toBe(false));
+  });
+
+  // cq B61: the refusal names the faces; the two ways past them are upload and the replacement tick.
+  const fontsRefusal = () =>
+    new ApiError('render_fonts_missing', 422, undefined, {
+      error: 'render_fonts_missing',
+      detail:
+        '2 fonts this template uses aren’t available to the render engine: Acme Display Bold, Northwind Serif Italic.',
+      missingFonts: 'Acme Display Bold, Northwind Serif Italic',
+      missingFontCount: 2,
+      fontChoices: 'upload_font,accept_missing_fonts',
+    });
+
+  test('a fonts refusal names the faces and both ways past them; only the tick re-signs', async () => {
+    batchPreflightMock.mockImplementation(async (request) => {
+      if (!request.acceptMissingFonts) throw fontsRefusal();
+      return signed();
+    });
+    const { dialog } = setup();
+    const choices = await within(dialog).findByRole('region', { name: '2 fonts are missing' });
+    expect(within(choices).getByText('Acme Display Bold, Northwind Serif Italic')).toBeTruthy();
+    expect(within(choices).getByRole('button', { name: 'Upload fonts' })).toBeTruthy();
+    expect(
+      within(dialog).getByText('Upload the fonts or accept the replacement to render.'),
+    ).toBeTruthy();
+    expect(renderButton().disabled).toBe(true);
+    expect(createBatchMock).not.toHaveBeenCalled();
+
+    fireEvent.click(within(choices).getByText('I accept rendering with replacement fonts'));
+    await waitFor(() =>
+      expect(batchPreflightMock.mock.calls.at(-1)?.[0]).toMatchObject({
+        acceptMissingFonts: true,
+      }),
+    );
+    await waitFor(() => expect(renderButton().disabled).toBe(false));
+    // The faces stay named once the tick turned the check ready.
+    expect(
+      within(within(dialog).getByRole('region', { name: '2 fonts are missing' })).getByText(
+        'Acme Display Bold, Northwind Serif Italic',
+      ),
+    ).toBeTruthy();
+  });
+
+  test('uploading the faces asks the batch again, and held faces need no call', async () => {
+    let uploaded = false;
+    uploadFontsMock.mockImplementation(async () => {
+      uploaded = true;
+    });
+    batchPreflightMock.mockImplementation(async () => {
+      if (!uploaded) throw fontsRefusal();
+      return signed();
+    });
+    const { dialog } = setup();
+    const choices = await within(dialog).findByRole('region', { name: '2 fonts are missing' });
+    const face = new File([new Uint8Array([0, 1, 0, 0])], 'acme.ttf', { type: 'font/ttf' });
+    fireEvent.change(within(choices).getByLabelText('Font files'), { target: { files: [face] } });
+    await waitFor(() => expect(uploadFontsMock).toHaveBeenCalledWith([face]));
+    await waitFor(() => expect(renderButton().disabled).toBe(false));
+    expect(batchPreflightMock.mock.calls.at(-1)?.[0].acceptMissingFonts).toBeUndefined();
+    expect(within(dialog).queryByRole('region', { name: '2 fonts are missing' })).toBeNull();
   });
 
   test('a refusal no tick can override says why, and renders nothing', async () => {
