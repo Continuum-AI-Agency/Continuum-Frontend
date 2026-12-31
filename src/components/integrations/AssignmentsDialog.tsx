@@ -3,7 +3,7 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
-import { applyBrandIntegrationAssignmentsAction } from '@/app/[locale]/(post-auth)/settings/integrations/actions';
+import { refreshBrandIntegrationsAction } from '@/app/[locale]/(post-auth)/settings/integrations/actions';
 import { Plug, Search, Spinner, TriangleAlert, X } from '@/components/icons';
 import { AssignmentAccountList } from '@/components/integrations/internal/AssignmentAccountList';
 import type { PlatformKey } from '@/components/onboarding/platforms';
@@ -14,10 +14,16 @@ import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/compon
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useMetaAutoResync } from '@/hooks/useMetaAutoResync';
-import { accountAssignDeniedError, useUiErrorMessage } from '@/i18n/errors';
+import { useUiErrorMessage } from '@/i18n/errors';
 import { Link, useRouter } from '@/i18n/navigation';
 import { type UserIntegrationAssetRow, useUserIntegrationAssets } from '@/lib/api/integrations';
 import { getMemberDisplayName } from '@/lib/brands/memberDisplay';
+import {
+  type AssignmentRefusal,
+  assignmentChangeOf,
+  hasAssignmentChange,
+  saveAssignmentChanges,
+} from '@/lib/integrations/assignmentChanges';
 import { buildAssignmentSections, platformFirst } from '@/lib/integrations/assignmentGroups';
 import type { BrandIntegrationSummary } from '@/lib/integrations/brandProfile';
 import {
@@ -237,11 +243,41 @@ export function AssignmentsDialog({
     return Array.from(new Set([...ownedSelected, ...teammateAssignedIds]));
   }, [selectedById, teammateAssignedIds]);
 
-  const hasChanges = useMemo(() => {
-    const assignedSet = new Set(assignedIds);
-    if (desiredAssetIds.length !== assignedSet.size) return true;
-    return desiredAssetIds.some((id) => !assignedSet.has(id));
-  }, [assignedIds, desiredAssetIds]);
+  // Only what the person changed is saved; a link the dialog holds no choice for never moves.
+  const change = useMemo(
+    () => assignmentChangeOf(assignedIds, selectedById, memberIdsByPrimaryId),
+    [assignedIds, selectedById, memberIdsByPrimaryId],
+  );
+  const hasChanges = hasAssignmentChange(change);
+
+  // The name a refusal shows: the row's, also for a link the row stands for through another login.
+  const nameById = useMemo(() => {
+    const names = new Map<string, string>();
+    (Object.keys(summary) as PlatformKey[]).forEach((platformKey) => {
+      summary[platformKey]?.accounts.forEach((account) => {
+        names.set(account.integrationAccountId, account.alias || account.name);
+      });
+    });
+    selectableAssets.forEach((asset: SelectableAsset) => {
+      const id = getAssetSelectionId(asset);
+      if (!id || !asset.name) return;
+      for (const linkId of memberIdsByPrimaryId.get(id) ?? [id]) names.set(linkId, asset.name);
+    });
+    return names;
+  }, [summary, selectableAssets, memberIdsByPrimaryId]);
+
+  const refusalText = (refused: AssignmentRefusal[]): string => {
+    const lines = refused.slice(0, 3).map(({ integrationAccountId, code }) => {
+      const v0 = nameById.get(integrationAccountId) ?? uiText('assign_account_fallback');
+      if (code === 'assign_not_allowed') return uiText('assign_refused_add_not_allowed', { v0 });
+      if (code === 'account_not_found') return uiText('assign_refused_not_found', { v0 });
+      if (code === 'remove_not_allowed') return uiText('assign_refused_remove_not_allowed', { v0 });
+      return uiText('assign_refused_scheduled', { v0 });
+    });
+    if (refused.length > 3)
+      lines.push(uiText('assign_refused_more', { v0: String(refused.length - 3) }));
+    return lines.join(' ');
+  };
 
   const handleToggle = (id: string, checked: boolean) => {
     if (isLockedForCaller(id)) return;
@@ -259,16 +295,26 @@ export function AssignmentsDialog({
   };
 
   const handleSave = async () => {
+    if (!hasChanges) return;
     setIsSaving(true);
     try {
-      const result = await applyBrandIntegrationAssignmentsAction(brandProfileId, desiredAssetIds);
-      if ('denied' in result) throw accountAssignDeniedError();
+      const result = await saveAssignmentChanges(brandProfileId, change);
+      // Drawing it again is not part of saving: a cache that does not clear expires within the hour.
+      await refreshBrandIntegrationsAction(brandProfileId).catch(() => undefined);
       onOpenChange(false);
       router.refresh();
       await onSaved?.();
+      if (result.refused.length > 0) {
+        show({
+          title: uiText('assign_refused_title'),
+          description: refusalText(result.refused),
+          variant: 'error',
+        });
+        return;
+      }
       show({
         title: uiText('m_e97aa7e024'),
-        description: uiText('m_ad382123ec', { v0: String(result.linked) }),
+        description: uiText('m_ad382123ec', { v0: String(desiredAssetIds.length) }),
         variant: 'success',
       });
     } catch (error: unknown) {

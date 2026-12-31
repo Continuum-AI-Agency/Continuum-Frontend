@@ -1525,5 +1525,12 @@
   "skillArchiveConfirm": "Los agentes y el lienzo dejarán de aplicarla.",
   "skillArchiveFailed": "No se pudo archivar la habilidad. Vuelve a intentarlo.",
   "skillsSearch": "Buscar habilidades",
-  "skillsPickOne": "Elige una habilidad para leer sus directrices."
+  "skillsPickOne": "Elige una habilidad para leer sus directrices.",
+  "assign_refused_title": "Algunos cambios no se guardaron",
+  "assign_refused_add_not_allowed": "No se agregó {v0}: solo un dueño o admin de la marca, o quien la conectó, puede agregarla.",
+  "assign_refused_not_found": "No se agregó {v0}: esa cuenta ya no está conectada. Vuelve a conectarla.",
+  "assign_refused_remove_not_allowed": "No se quitó {v0}: solo un dueño o admin de la marca, o quien la conectó, puede quitarla.",
+  "assign_refused_scheduled": "No se quitó {v0}: hay publicaciones programadas que salen por esta cuenta. Muévelas primero.",
+  "assign_refused_more": "Y {v0} más.",
+  "assign_account_fallback": "una cuenta"
 }
