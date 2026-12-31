@@ -1957,6 +1957,8 @@ export const apiRenderBatchReadinessSchema = z.object({
 export type ApiRenderBatchReadiness = z.infer<typeof apiRenderBatchReadinessSchema>;
 
 export const apiRenderBatchPreflightResponseSchema = z.object({
+  /** Total Continuum credits across this whole batch. Absent when no quote is available. */
+  estimatedCredits: z.number().int().nonnegative().optional(),
   batchId: z.string().uuid(),
   /** Every record's render — under render-advisories-v2, the ready records' only. */
   confirmationToken: z.string().min(1),
