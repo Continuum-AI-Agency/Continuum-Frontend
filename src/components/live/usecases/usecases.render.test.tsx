@@ -121,7 +121,8 @@ mock.module('@/lib/api/http', () => {
   };
   return { request, http: { request } };
 });
-mock.module('@/lib/library/useBrandRole', () => ({ useBrandRole: () => 'operator' }));
+let role: string | null | undefined = 'operator';
+mock.module('@/lib/library/useBrandRole', () => ({ useBrandRole: () => role }));
 mock.module('next/navigation', () => ({
   useRouter: () => ({ push: () => {}, replace: () => {}, prefetch: () => {}, refresh: () => {} }),
   useSearchParams: () => new URLSearchParams(),
@@ -152,6 +153,7 @@ afterEach(() => {
   toasts.length = 0;
   openAnswer = 'ok';
   signals = [];
+  role = 'operator';
 });
 
 const dashboard = (await import('../../../../messages/dashboard/en.json')).default;
@@ -309,4 +311,49 @@ describe('Fatiga creativa → Nuevo creativo', () => {
     window.removeEventListener(LIVE_OPEN_EXECUTE_EVENT, listen);
     expect(heard).toEqual([{ executionId: EXECUTION_ID }]);
   });
+});
+
+// One Live (owner 2026-12-30): every member sees the flagged creatives; filing the draft is an
+// operator's or above, so a viewer and the brand's client read them disabled under one line why.
+describe('FatigueAction for a role that cannot file the draft', () => {
+  const panel = canvas(PANEL_ID, 'Creative fatigue');
+  const flagged = {
+    moduleId: 'm-1',
+    type: 'paid-fatigue-watch',
+    name: 'Summer video',
+    entityId: '1',
+    level: 'ad',
+    headline: 'CTR fell 40% in a week',
+    severity: 'warning',
+  };
+
+  for (const reader of ['viewer', 'client']) {
+    it(`shows a ${reader} the flagged creatives disabled, with the one line why`, async () => {
+      role = reader;
+      signals = [flagged];
+      render(
+        <Providers>
+          <FatigueAction brandId={BRAND_ID} canvas={panel as never} />
+        </Providers>,
+      );
+      const chip = await screen.findByTestId('live-fatigue-action');
+      expect(chip.getAttribute('data-editable')).toBe('false');
+      expect(chip.getAttribute('title')).toBe(dashboard.live_usecases_fatigue_role);
+      await act(async () => {
+        fireEvent.click(chip);
+      });
+      expect((await screen.findByTestId('live-fatigue-why')).textContent).toBe(
+        dashboard.live_usecases_fatigue_role,
+      );
+      const item = screen.getByTestId('live-fatigue-signal');
+      expect(item.textContent).toContain('Summer video');
+      expect(item.getAttribute('aria-disabled')).toBe('true');
+      await act(async () => {
+        fireEvent.click(item);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect(sent.some((r) => r.path === '/api/live/usecase-fatigue/propose')).toBe(false);
+      expect(toasts.length).toBe(0);
+    });
+  }
 });
