@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { readForgeHistory, writeForgeHistory } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS } from '../queryKeys';
 import { Refusal, type RefusalMeaning } from './refusals';
-import { type HistoryScope, useHistoryKeys } from './shared';
+import { type HistoryScope, useHistoryAccess, useHistoryKeys } from './shared';
 
 /**
  * The template's protection (`GET …/protection`): the refs (or `<prefix>.*`) only an approved
@@ -38,6 +38,7 @@ export function ProtectionPanel({
   ready,
   onPropose,
 }: HistoryScope & { ready: boolean; onPropose: () => void }) {
+  const { access, canEdit } = useHistoryAccess();
   const translateUi = useUiTranslations('forge');
   const { key, refresh } = useHistoryKeys({ brandId, assetId });
   const protection = useQuery({
@@ -55,7 +56,7 @@ export function ProtectionPanel({
     onSuccess: () => setEdited(null),
     onSettled: refresh,
   });
-  const notOwner = protection.data?.canChange === false;
+  const notOwner = access !== 'owner' || protection.data?.canChange === false;
   const toggle = (ref: string) =>
     setEdited(checked.includes(ref) ? checked.filter((r) => r !== ref) : [...checked, ref]);
   const label = (ref: string) =>
@@ -90,7 +91,7 @@ export function ProtectionPanel({
           </li>
         ))}
       </ul>
-      {protect.includes(PUBLISHED) ? (
+      {canEdit && protect.includes(PUBLISHED) ? (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="flex-1">
             {translateUi('published_is_protected_a_change_rea_2622aa45')}

@@ -22,6 +22,7 @@ import {
   type ForgeResolution,
   type HistoryScope,
   rowControl,
+  useHistoryAccess,
   useHistoryKeys,
 } from './shared';
 
@@ -79,6 +80,7 @@ export function ProposalList({
   ready,
   versions,
 }: HistoryScope & { ready: boolean; versions: ForgeGraphVersion[] }) {
+  const { canEdit } = useHistoryAccess();
   const translateUi = useUiTranslations('forge');
   // Each proposal's Merge is named after its proposal.
   const rowId = useId();
@@ -167,18 +169,20 @@ export function ProposalList({
               <code id={`${rowId}-${p.id}-refs`} className="text-xs">
                 {typeof p.from === 'string' ? p.from : p.from.ref} → {p.into}
               </code>
-              <Button
-                {...rowControl(
-                  `${rowId}-${p.id}-merge`,
-                  `${rowId}-${p.id}-title`,
-                  `${rowId}-${p.id}-refs`,
-                )}
-                size="sm"
-                onClick={() => merge.mutate({ p })}
-                disabled={merge.isPending}
-              >
-                {translateUi('merge_8851aaa7')}
-              </Button>
+              {canEdit && (
+                <Button
+                  {...rowControl(
+                    `${rowId}-${p.id}-merge`,
+                    `${rowId}-${p.id}-title`,
+                    `${rowId}-${p.id}-refs`,
+                  )}
+                  size="sm"
+                  onClick={() => merge.mutate({ p })}
+                  disabled={merge.isPending}
+                >
+                  {translateUi('merge_8851aaa7')}
+                </Button>
+              )}
             </li>
           ))}
         </ul>

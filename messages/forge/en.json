@@ -1,4 +1,6 @@
 {
+  "templateAccess": "{access, select, owner {Owner · Manage members, releases and protected branches} admin {Admin · Manage members and releases} editor {Editor · Edit, review and merge} commenter {Commenter · View and comment} other {Viewer · Read only}}",
+  "workspaceMembers": "Members and invitations",
   "1_other_variant_da69703f": "1 other variant",
   "a_client_channel_gets_a_post_only_a_bfea5f73": "A client channel gets a post only after the render passes its check.",
   "a_draft_is_already_running_0e3244ee": "A draft is already running",

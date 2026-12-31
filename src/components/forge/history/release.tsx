@@ -18,7 +18,13 @@ import {
 } from '@/lib/library/templateSources';
 import { FORGE_STALE_MS } from '../queryKeys';
 import { Refusal, type RefusalMeaning } from './refusals';
-import { type ForgeGraphVersion, type HistoryScope, short, useHistoryKeys } from './shared';
+import {
+  type ForgeGraphVersion,
+  type HistoryScope,
+  short,
+  useHistoryAccess,
+  useHistoryKeys,
+} from './shared';
 
 const PUBLISHED = 'published';
 // The release routes' plan check answers FORBIDDEN: on a release it is the plan that refuses, not a
@@ -42,6 +48,7 @@ export function ReleaseList({
   ready,
   versions,
 }: HistoryScope & { ready: boolean; versions: ForgeGraphVersion[] }) {
+  const { canRelease } = useHistoryAccess();
   const translateUi = useUiTranslations('forge');
   const { key, refresh } = useHistoryKeys({ brandId, assetId });
   const releases = useQuery({
@@ -114,7 +121,7 @@ export function ReleaseList({
               </span>
               {headOf(r) === r.id ? (
                 <Badge variant="outline">{translateUi('current_e0d1b682')}</Badge>
-              ) : (
+              ) : canRelease ? (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -123,7 +130,7 @@ export function ReleaseList({
                 >
                   {translateUi('roll_back_to_this_4070b3ee')}
                 </Button>
-              )}
+              ) : null}
             </li>
           ))}
         </ul>
@@ -137,7 +144,7 @@ export function ReleaseList({
           {translateUi('there_is_nowhere_to_release_this_te_4f4ac614')}
         </p>
       ) : null}
-      {targets.length ? (
+      {canRelease && targets.length ? (
         <form
           className="flex flex-wrap items-center gap-2"
           onSubmit={(event) => {

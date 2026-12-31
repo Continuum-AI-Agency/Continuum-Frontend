@@ -2389,6 +2389,7 @@
     "take_the_update_from_the_template_t_6f0b48fd": "Tomar la actualización de la plantilla de la que se bifurcó",
     "take_the_update_now_56de87fa": "Tomar la actualización ahora",
     "take_updates_b9985973": "Tomar actualizaciones",
+    "templateAccess": "{access, select, owner {Propietario · Gestiona miembros, versiones y ramas protegidas} admin {Administrador · Gestiona miembros y versiones} editor {Editor · Edita, revisa y fusiona} commenter {Comentarista · Consulta y comenta} other {Lector · Solo lectura}}",
     "templateCanvasRole": "lienzo de la plantilla",
     "templateFontsFound": "Se encontraron las {count, number}",
     "templateFontsMissing": "Faltan {count, number} de {total, number}: {fonts}",

@@ -21,6 +21,7 @@ import {
   type HistoryScope,
   refusalCode,
   short,
+  useHistoryAccess,
   useHistoryKeys,
 } from './shared';
 
@@ -262,6 +263,7 @@ export function ForkPanel({
   ready,
   versions,
 }: HistoryScope & { ready: boolean; versions: ForgeGraphVersion[] }) {
+  const { access } = useHistoryAccess();
   const translateUi = useUiTranslations('forge');
   const scope = { brandId, assetId };
   const { refresh } = useHistoryKeys(scope);
@@ -340,7 +342,11 @@ export function ForkPanel({
                 onChange={(event) => setPolicy(event.target.value as UpstreamPolicy)}
               >
                 {POLICIES.map((p) => (
-                  <option key={p.policy} value={p.policy}>
+                  <option
+                    key={p.policy}
+                    value={p.policy}
+                    disabled={p.policy === 'auto' && access !== 'owner'}
+                  >
                     {translateUi(p.key)}
                   </option>
                 ))}

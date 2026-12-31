@@ -2389,6 +2389,7 @@
     "take_the_update_from_the_template_t_6f0b48fd": "Receber a atualização do template do qual este foi bifurcado",
     "take_the_update_now_56de87fa": "Receber a atualização agora",
     "take_updates_b9985973": "Receber atualizações",
+    "templateAccess": "{access, select, owner {Proprietário · Gerencie membros, lançamentos e ramificações protegidas} admin {Administrador · Gerencie membros e lançamentos} editor {Editor · Edite, revise e mescle} commenter {Comentarista · Veja e comente} other {Leitor · Somente leitura}}",
     "templateCanvasRole": "tela do modelo",
     "templateFontsFound": "Todas as {count, number} encontradas",
     "templateFontsMissing": "{count, number} de {total, number} ausentes: {fonts}",
