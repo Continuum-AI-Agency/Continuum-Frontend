@@ -33,6 +33,17 @@ describe('buildJainaTurnRequest', () => {
     expect('leg' in request).toBe(false);
   });
 
+  it("carries the old chat task a «Proponer de nuevo» turn asks Jaina to propose again", () => {
+    const OLD = '00000000-0000-4000-8000-0000000000d1';
+    const request = buildJainaTurnRequest({
+      query: 'Bajar a $800 al día el presupuesto de Remarketing. Propónmelo con los valores de hoy.',
+      brandId: BRAND,
+      sessionId: 'thread-1',
+      live: { canvasId: null, locale: 'es', reproposes: OLD },
+    });
+    expect(request.context.live).toEqual({ canvasId: null, locale: 'es', reproposes: OLD });
+  });
+
   it('names the Canvas room of the selected project tab', () => {
     const canvasRoom = { roomId: CANVAS, selection: [] };
     const request = buildJainaTurnRequest({

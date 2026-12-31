@@ -617,6 +617,7 @@ export function LiveChat({
                 canvasId: onScreen,
                 locale,
                 ...(pointedAt && UUID.test(pointedAt) ? { selectedModuleId: pointedAt } : {}),
+                ...(turn.reproposes ? { reproposes: turn.reproposes } : {}),
               },
             }
           : {}),
@@ -634,6 +635,7 @@ export function LiveChat({
       selection?: LiveSelection,
       scope?: string,
       references?: LiveChatReference[],
+      reproposes?: string,
     ) => {
       // Paused for non-payment: Jaina waits for the payment (the notice above the box says so).
       if (pausedRef.current) return;
@@ -644,6 +646,7 @@ export function LiveChat({
         ...(selection ? { selection } : {}),
         ...(scope ? { scope } : {}),
         ...(references?.length ? { references } : {}),
+        ...(reproposes ? { reproposes } : {}),
         status: 'sent',
         index: jainaTurnCount(messagesRef.current),
       };
@@ -681,9 +684,14 @@ export function LiveChat({
     },
   });
 
+  // «Proponer de nuevo» (Ejecutar): the old task the request in the composer was written for. The
+  // next question sent names it, once; a fresh conversation forgets it.
+  const reproposesRef = useRef<string | null>(null);
+
   const startFresh = useCallback(() => {
     setLines([]);
     setSessionId(newId());
+    reproposesRef.current = null;
     onStartFresh?.();
   }, [onStartFresh]);
 
@@ -700,6 +708,13 @@ export function LiveChat({
         ...current,
         { kind: 'note', id: newId(), moduleId: line.moduleId, note: line.note },
       ]);
+    },
+    // Written in the composer, not sent: the person reads the request and sends it.
+    onRepropose: (detail) => {
+      reproposesRef.current = detail.executionId;
+      setText(detail.text);
+      setOpen(true);
+      window.setTimeout(() => inputRef.current?.focus(), 0);
     },
   });
 
@@ -931,7 +946,9 @@ export function LiveChat({
     if (!question || busy || paused) return;
     setText('');
     chatReferences.clear();
-    ask(question, undefined, undefined, attached.length ? attached : undefined);
+    const reproposes = reproposesRef.current ?? undefined;
+    reproposesRef.current = null;
+    ask(question, undefined, undefined, attached.length ? attached : undefined, reproposes);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {

@@ -6,8 +6,16 @@
 
 import type { Execution } from '@continuum/contracts';
 import { type KeyboardEvent, type MouseEvent, useState } from 'react';
-import { CalendarClock, ChevronDown, ListChecks, ListFilter, Undo2 } from '@/components/icons';
+import {
+  CalendarClock,
+  ChevronDown,
+  ListChecks,
+  ListFilter,
+  MessageSquarePlus,
+  Undo2,
+} from '@/components/icons';
 import { useExecuteCopy, useExecuteLocale } from './copy';
+import { reproposeInChat } from './events';
 import { dayTime, relativeDay, shortDay, signedPercent } from './format';
 import {
   BOARD_COLUMNS,
@@ -61,11 +69,13 @@ function ActionCard({
   execution,
   now,
   runner,
+  canPropose,
   onOpen,
 }: {
   execution: Execution;
   now: Date;
   runner: Runner;
+  canPropose: boolean;
   onOpen: (id: string) => void;
 }) {
   const copy = useExecuteCopy();
@@ -186,6 +196,20 @@ function ActionCard({
       ) : null}
       {legacy === 'asks_change' ? (
         <div className={EX_CARD_IMPACT}>{copy.legacyAsksChangeHint}</div>
+      ) : execution.replacedBy ? (
+        <div className={`${EX_CARD_IMPACT} justify-start`} data-testid="execute-card-replaced-by">
+          {copy.replacedBy}{' '}
+          <button
+            type="button"
+            className="min-w-0 truncate font-medium text-[var(--live-chrome-ink)] underline underline-offset-2"
+            onClick={(event) => {
+              stop(event);
+              if (execution.replacedBy) onOpen(execution.replacedBy.executionId);
+            }}
+          >
+            {execution.replacedBy.title}
+          </button>
+        </div>
       ) : result14 !== null ? (
         <div className={EX_CARD_IMPACT}>
           {copy.resultAt14}
@@ -227,7 +251,28 @@ function ActionCard({
             {approver ? copy.approvedBy(approver) : copy.requestedBy(copy.origin[execution.source])}
           </span>
         </span>
-        {when}
+        {legacy === 'asks_change' && canPropose ? (
+          // «Proponer de nuevo» (owner 2026-12-30): the request goes to the chat, written, not
+          // sent; the plan Jaina files from it names this task and closes it once applied.
+          <button
+            type="button"
+            className={exButton('pri')}
+            onClick={(event) => {
+              stop(event);
+              reproposeInChat({
+                brandId: execution.brandId,
+                executionId: execution.id,
+                text: copy.reproposeRequest(execution.title),
+              });
+            }}
+            data-testid="execute-card-repropose"
+          >
+            <MessageSquarePlus aria-hidden="true" />
+            {copy.legacyRepropose}
+          </button>
+        ) : (
+          when
+        )}
       </div>
     </div>
   );
@@ -239,6 +284,7 @@ export function ExecuteBoard({
   unavailable,
   now,
   runner,
+  canPropose,
   onOpen,
   onOpenInbox,
 }: {
@@ -248,6 +294,8 @@ export function ExecuteBoard({
   unavailable: readonly string[];
   now: Date;
   runner: Runner;
+  /** Whether the reader may propose a plan (the Backend's `access`): «Proponer de nuevo» asks it. */
+  canPropose: boolean;
   onOpen: (id: string) => void;
   onOpenInbox: () => void;
 }) {
@@ -328,6 +376,7 @@ export function ExecuteBoard({
                   execution={execution}
                   now={now}
                   runner={runner}
+                  canPropose={canPropose}
                   onOpen={onOpen}
                 />
               ))

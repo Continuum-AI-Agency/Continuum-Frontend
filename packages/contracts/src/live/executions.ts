@@ -545,6 +545,14 @@ export const executionMeasurementSchema = z.object({
 });
 export type ExecutionMeasurement = z.infer<typeof executionMeasurementSchema>;
 
+/**
+ * The link between an old chat task and the plan that proposed it again (Ejecutar's «Proponer de
+ * nuevo», owner 2026-12-30): the new plan names the task it replaces; once the new plan is applied
+ * and read back, the old task closes as done and names the plan that replaced it.
+ */
+export const executionLinkSchema = z.object({ executionId: uuid, title: z.string().min(1) });
+export type ExecutionLink = z.infer<typeof executionLinkSchema>;
+
 export const executionActorSchema = z.object({
   agent: z.enum(['jaina', 'mcp', 'user', 'optimizer', 'system']),
   userId: uuid.nullable(),
@@ -581,8 +589,31 @@ export const executionSchema = z.object({
   updatedAt: z.string(),
   /** The brand's language (brand_profiles.content_language): the card speaks it to every reader. */
   language: z.enum(['es', 'en']).optional(),
+  /** The old chat task this plan proposes again; it closes when this plan is applied. */
+  replaces: executionLinkSchema.optional(),
+  /** The plan that replaced this old chat task (it closed as done when that plan applied). */
+  replacedBy: executionLinkSchema.optional(),
 });
 export type Execution = z.infer<typeof executionSchema>;
+
+/**
+ * A chat action filed before the card applied changes (spec 2026-12-25 §2): an open task from the
+ * chat, one human task with nobody's id on it. These rows are never rewritten; one can be proposed
+ * again («Proponer de nuevo») and is closed by the plan that replaces it.
+ */
+export function isLegacyChatTask(
+  execution: Pick<Execution, 'source' | 'status' | 'steps'>,
+): boolean {
+  if (execution.source !== 'live_chat' || !EXECUTION_ACTIVE_STATUSES.includes(execution.status))
+    return false;
+  const [only, ...more] = execution.steps;
+  return (
+    !!only &&
+    more.length === 0 &&
+    only.params.kind === 'human_task' &&
+    only.params.owner.userId === null
+  );
+}
 
 export const EXECUTION_EVENT_KINDS = [
   'proposed',
@@ -636,6 +667,8 @@ export const executionProposalSchema = z.object({
   sessionRef: liveSessionRefSchema.optional(),
   /** The click's own key: the same key files the same Execution once. */
   idempotencyKey: z.string().trim().min(8).max(120).optional(),
+  /** The old chat task this plan proposes again (the service checks it and names it). */
+  replaces: z.object({ executionId: uuid }).optional(),
 });
 export type ExecutionProposal = z.input<typeof executionProposalSchema>;
 export type ExecutionProposalParsed = z.infer<typeof executionProposalSchema>;
@@ -1161,6 +1194,8 @@ export const liveExecutionBodySchema = executionSchema.pick({
   requestedBy: true,
   measurements: true,
   language: true,
+  replaces: true,
+  replacedBy: true,
 });
 export type LiveExecutionBody = z.infer<typeof liveExecutionBodySchema>;
 
@@ -1226,6 +1261,8 @@ export function liveExecutionToRow(
     requestedBy: execution.requestedBy,
     measurements: execution.measurements,
     ...(execution.language ? { language: execution.language } : {}),
+    ...(execution.replaces ? { replaces: execution.replaces } : {}),
+    ...(execution.replacedBy ? { replacedBy: execution.replacedBy } : {}),
   };
   return {
     id: execution.id,

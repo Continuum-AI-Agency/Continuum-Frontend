@@ -37,3 +37,14 @@ describe('Ejecutar speaks Spanish with «tú»', () => {
     });
   }
 });
+
+describe('«Proponer de nuevo» writes the old request', () => {
+  it("starts with the task's title, without its full stop, and asks for today's values", () => {
+    expect(executeCopyFor('es').reproposeRequest('Pausar el anuncio con CTR bajo.')).toBe(
+      'Pausar el anuncio con CTR bajo. Propónmelo con los valores de hoy.',
+    );
+    expect(executeCopyFor('en').reproposeRequest('Raise the bid on the brand campaign')).toBe(
+      "Raise the bid on the brand campaign. Propose it with today's values.",
+    );
+  });
+});

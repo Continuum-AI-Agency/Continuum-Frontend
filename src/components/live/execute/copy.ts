@@ -25,6 +25,9 @@ const creditCount = (n: number, locale: ExecuteLocale) =>
 /** A piece of the week's sentence; `em` draws its figure in violet. */
 export type HeroPart = { text: string; em?: boolean };
 
+/** A title as the start of a sentence: without the full stop it may end in. */
+const untilPeriod = (title: string) => title.trim().replace(/[.。]+$/u, '');
+
 const ES = {
   tab: 'Ejecutar',
   updated: (ago: string) => `Actualizado ${ago}`,
@@ -133,8 +136,13 @@ const ES = {
   missingApproval: 'Falta aprobación',
   /** A chat task filed before the card applied changes (legacyChatTaskOf): shown, never rewritten. */
   legacyAsksChange: 'No se aplicó: era un cambio',
-  legacyAsksChangeHint: 'Pídeselo a Jaina en el chat y aplícalo desde su tarjeta.',
+  legacyAsksChangeHint: 'Ya no se aplica sola. Jaina te la propone otra vez con los valores de hoy.',
   legacyNeedsOwner: 'Elige responsable',
+  /** «Proponer de nuevo»: the button, and the request it writes in the chat. */
+  legacyRepropose: 'Proponer de nuevo',
+  reproposeRequest: (title: string) => `${untilPeriod(title)}. Propónmelo con los valores de hoy.`,
+  /** An old chat task closed by the plan that replaced it. */
+  replacedBy: 'Reemplazada por',
   taskWaitingOn: (name: string) => `Pendiente de ${name}`,
   approve: 'Aprobar',
   approveAndRun: 'Aprobar y ejecutar',
@@ -398,8 +406,11 @@ const EN: ExecuteCopy = {
   requestedBy: (who) => `Asked by ${who}`,
   missingApproval: 'Needs approval',
   legacyAsksChange: 'Not applied: it was a change',
-  legacyAsksChangeHint: 'Ask Jaina for it in the chat and apply it from her card.',
+  legacyAsksChangeHint: "It no longer applies by itself. Jaina proposes it again with today's values.",
   legacyNeedsOwner: 'Pick an owner',
+  legacyRepropose: 'Propose again',
+  reproposeRequest: (title: string) => `${untilPeriod(title)}. Propose it with today's values.`,
+  replacedBy: 'Replaced by',
   taskWaitingOn: (name) => `Waiting on ${name}`,
   approve: 'Approve',
   approveAndRun: 'Approve and run',

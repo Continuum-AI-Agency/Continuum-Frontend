@@ -994,6 +994,36 @@ describe('LiveChat: one Jaina', () => {
     expect(screen.getByTestId('live-chat-new').textContent).toBe('Start fresh');
   });
 
+  it("«Proponer de nuevo» writes the old task's request, opens the chat, and the turn names the task", async () => {
+    const { reproposeInChat } = await import('@/components/live/execute/events');
+    const OLD = '00000000-0000-4000-8000-0000000000d1';
+    const REQUEST = 'Bajar a $800 al día el presupuesto de Remarketing. Propónmelo con los valores de hoy.';
+    const opened: boolean[] = [];
+    renderChat({ open: false, onOpenChange: (next) => opened.push(next) });
+    // Another brand's task never reaches this chat.
+    await act(async () => {
+      reproposeInChat({ brandId: 'other-brand', executionId: OLD, text: 'otra marca' });
+    });
+    expect((screen.getByTestId('live-chat-input') as HTMLTextAreaElement).value).toBe('');
+    await act(async () => {
+      reproposeInChat({ brandId: BRAND, executionId: OLD, text: REQUEST });
+    });
+    expect(opened).toContain(true);
+    expect((screen.getByTestId('live-chat-input') as HTMLTextAreaElement).value).toBe(REQUEST);
+    // Written, not sent: the person sends it.
+    expect(sent).toHaveLength(0);
+    await act(async () => {
+      fireEvent.submit(screen.getByTestId('live-chat-form'));
+    });
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.query).toBe(REQUEST);
+    expect(sent[0]?.live).toEqual({ canvasId: null, locale: 'es', reproposes: OLD });
+    // Only that turn: the next question names no task.
+    await askText('¿Y el costo por resultado?');
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]?.live).toEqual({ canvasId: null, locale: 'es' });
+  });
+
   it('writes a linked question into the composer without sending it', async () => {
     renderChat({ surface: 'page', draft: { id: 'link', text: '¿Dónde se va el presupuesto?' } });
     await waitFor(() =>

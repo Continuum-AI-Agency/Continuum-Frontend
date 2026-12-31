@@ -22,6 +22,8 @@ export type JainaTurnLive = {
   canvasId: string | null;
   selectedModuleId?: string;
   locale?: 'es' | 'en';
+  /** The old chat task this turn asks Jaina to propose again (Ejecutar's «Proponer de nuevo»). */
+  reproposes?: string;
 };
 
 export type OrganicPlanVerdict = {
@@ -85,6 +87,7 @@ export function buildJainaTurnRequest(input: JainaTurnInput): JainaTurnRequest {
         canvasId: input.live.canvasId,
         ...(input.live.selectedModuleId ? { selectedModuleId: input.live.selectedModuleId } : {}),
         ...(input.live.locale ? { locale: input.live.locale } : {}),
+        ...(input.live.reproposes ? { reproposes: input.live.reproposes } : {}),
       }
     : undefined;
   return jainaTurnRequestSchema.parse({

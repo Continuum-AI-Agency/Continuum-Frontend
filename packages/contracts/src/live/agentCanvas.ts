@@ -24,6 +24,11 @@ export const jainaLiveContextSchema = z.object({
    * rule 2026-12-16 / 2026-12-25; backend shared/language/resolve.ts). English when absent.
    */
   locale: liveLocaleSchema.optional(),
+  /**
+   * The old chat task this question asks Jaina to propose again (Ejecutar's «Proponer de nuevo»):
+   * the plan she files names it, and closes it once applied.
+   */
+  reproposes: z.string().uuid().optional(),
 });
 export type JainaLiveContext = z.infer<typeof jainaLiveContextSchema>;
 
