@@ -1,7 +1,8 @@
 // Who sees the open panel: the first chip of the Live header's second bar (owner-approved mockup,
 // 2026-12-14). Its maker opens it and switches Private / Team through the same canvas-ops route
-// the tab menu uses; anyone else reads the state as plain text; Now is always the team's; a
-// client-role reader sees nothing. Stand-ins: the HTTP client (serves the canvas read and
+// the tab menu uses; anyone else reads the state disabled, under one line why; Now is always the
+// team's. A client-role reader reads the same (one Live, owner 2026-12-30), and still never the
+// call controls (owner 2026-12-17). Stand-ins: the HTTP client (serves the canvas read and
 // canvas-ops, holds every other read open), the brand-role read, realtime and the brand switcher.
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
@@ -88,14 +89,20 @@ afterEach(() => {
   role = 'operator';
 });
 
-function Page({ canvasId }: { canvasId: string | null }) {
+function Page({
+  canvasId,
+  onOpenCanvas,
+}: {
+  canvasId: string | null;
+  onOpenCanvas?: (canvasId: string | null) => void;
+}) {
   return (
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <NextIntlClientProvider locale="en" timeZone="UTC" messages={messages}>
         <LiveContextProvider value={{ brandId: BRAND_ID, canvasId, canvasLocked: false }}>
-          <LiveHeader brandId={BRAND_ID} />
+          <LiveHeader brandId={BRAND_ID} onOpenCanvas={onOpenCanvas} />
         </LiveContextProvider>
       </NextIntlClientProvider>
     </QueryClientProvider>
@@ -118,13 +125,38 @@ describe('LiveHeader — who sees the open panel', () => {
     await canvasRead();
     expect(screen.queryByTestId('live-header-privacy')).toBeNull();
   });
+});
 
-  it('shows a client-role reader no panel actions', async () => {
+describe('LiveHeader — a client-role reader', () => {
+  it("reads the panel's privacy disabled, under the one line why", async () => {
+    mine = false;
     role = 'client';
     render(<Page canvasId={BOARD_ID} />);
     await canvasRead();
-    expect(screen.queryByTestId('live-header-privacy')).toBeNull();
-    expect(screen.queryByTestId('live-fatigue-action')).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('live-header-menu'));
+    });
+    await act(async () => {
+      fireEvent.click(await screen.findByTestId('live-menu-panel-more'));
+    });
+    const group = await screen.findByTestId('live-board-privacy');
+    expect(group.getAttribute('data-editable')).toBe('false');
+    expect(screen.getByTestId('live-board-privacy-why').textContent).toBe(
+      dashboard.live_board_privacy_read_only,
+    );
+    expect(screen.getByTestId('live-board-privacy-account').getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+  });
+
+  it('never sees «Escuchar llamada», which an operator on the same board does', async () => {
+    const { unmount } = render(<Page canvasId={null} onOpenCanvas={() => {}} />);
+    expect(await screen.findByTestId('call-listen')).toBeTruthy();
+    unmount();
+    role = 'client';
+    render(<Page canvasId={null} onOpenCanvas={() => {}} />);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByTestId('call-listen')).toBeNull();
   });
 });
 

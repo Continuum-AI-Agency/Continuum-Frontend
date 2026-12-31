@@ -287,12 +287,8 @@ function SavedTabMenu({
       >
         {canvas.locked ? t('live_canvases_unlock') : t('live_canvases_lock')}
       </TopbarMenuItem>
-      {canSetPrivacy ? (
-        <>
-          <TopbarMenuSeparator />
-          <BoardPrivacyMenuItems brandId={brandId} canvas={canvas} />
-        </>
-      ) : null}
+      <TopbarMenuSeparator />
+      <BoardPrivacyMenuItems brandId={brandId} canvas={canvas} canSet={canSetPrivacy} />
       <TopbarMenuSeparator />
       <TopbarMenuItem
         icon={<Share2 />}

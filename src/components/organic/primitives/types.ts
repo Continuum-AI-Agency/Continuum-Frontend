@@ -49,7 +49,7 @@ export type OrganicDraftGroupMember = {
  * The Backend's `publish_pause` (billing lock, owner 2026-12-29): the brand's last payment failed,
  * so this post waits. `paused` is a scheduled post that goes out once the brand pays;
  * `needs_new_time` went back to the planner after waiting over a day. The label is already in the
- * brand's language and the caller's role: a client reads no billing words.
+ * brand's language, the same for every member.
  */
 export type PlannerPublishPause = {
   state: 'paused' | 'needs_new_time';

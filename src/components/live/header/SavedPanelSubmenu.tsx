@@ -2,8 +2,9 @@
 
 // "Más de este panel ›" at the end of the "…" menu's Este panel, for a saved panel: the same
 // actions its tab's right-click menu holds (LiveTabs), so they are found without knowing about
-// the right-click — rename, use as a template, the read-only link and who sees it. Archivar and
-// Bloquear stay rows of Este panel, as the mockup draws them.
+// the right-click — rename, use as a template, the read-only link and who sees it (disabled, with
+// one line why, for whoever may not switch it). Archivar and Bloquear stay rows of Este panel, as
+// the mockup draws them.
 
 import type { LiveCanvas } from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
@@ -49,12 +50,8 @@ export function SavedPanelSubmenu({
         <TopbarMenuItem icon={<Share2 />} onClick={onShareLink} data-testid="live-menu-share-link">
           {shareCopy.share}
         </TopbarMenuItem>
-        {canSetPrivacy ? (
-          <>
-            <TopbarMenuSeparator />
-            <BoardPrivacyMenuItems brandId={brandId} canvas={canvas} />
-          </>
-        ) : null}
+        <TopbarMenuSeparator />
+        <BoardPrivacyMenuItems brandId={brandId} canvas={canvas} canSet={canSetPrivacy} />
       </TopbarSubmenuContent>
     </TopbarSubmenu>
   );

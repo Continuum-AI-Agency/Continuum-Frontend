@@ -1,8 +1,10 @@
 // Who sees a saved board, drawn as a person meets it: saving starts private (the request says so),
 // and its tab menu switches it to the whole account through the canvas-ops route, after which the
 // menu reads the new state. A Backend refusal is
-// read out in its own words. A client-role reader is offered neither the menu choice nor the
-// save-dialog choice. The HTTP client and the brand-role read are the only stand-ins.
+// read out in its own words. Every member reads the same controls (one Live, owner 2026-12-30): a
+// client-role reader sees the menu choice disabled under the one line why, and the save dialog
+// with its save button disabled under its own line. The HTTP client and the brand-role read are
+// the only stand-ins.
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -17,6 +19,7 @@ const BRAND_ID = '00000000-0000-4000-8000-0000000000b2';
 const BOARD_ID = '00000000-0000-4000-8000-0000000000c3';
 const READER = '00000000-0000-4000-8000-0000000000d4';
 
+let mine = true;
 const board = (boardVisibility: 'private' | 'account', updatedAt = '2026-12-13T00:00:00.000Z') => ({
   id: BOARD_ID,
   brandId: BRAND_ID,
@@ -29,7 +32,7 @@ const board = (boardVisibility: 'private' | 'account', updatedAt = '2026-12-13T0
   createdAt: '2026-12-13T00:00:00.000Z',
   updatedAt,
   boardVisibility,
-  mine: true,
+  mine,
 });
 
 type Sent = { path: string; method: string; body?: unknown };
@@ -88,6 +91,7 @@ afterEach(() => {
   toasts.length = 0;
   opAnswer = 'ok';
   role = 'operator';
+  mine = true;
 });
 
 const dashboard = (await import('../../../../messages/dashboard/en.json')).default;
@@ -215,27 +219,63 @@ describe('the tab menu and a private board', () => {
 });
 
 describe('a client-role reader', () => {
-  it('is offered no privacy control in the tab menu', async () => {
+  it('sees the privacy control in the tab menu, disabled under the one line why', async () => {
     role = 'client';
+    mine = false;
     render(
       <Providers>
         <LiveTabs onOpenCanvas={() => {}} />
       </Providers>,
     );
     await openRowMenu();
-    expect(await screen.findByTestId('live-tab-share')).toBeTruthy();
-    expect(screen.queryByTestId('live-board-privacy')).toBeNull();
-    expect(screen.queryByTestId('live-board-privacy-account')).toBeNull();
+    const group = await screen.findByTestId('live-board-privacy');
+    expect(group.getAttribute('data-editable')).toBe('false');
+    expect(screen.getByTestId('live-board-privacy-why').textContent).toBe(
+      dashboard.live_board_privacy_read_only,
+    );
+    const account = screen.getByTestId('live-board-privacy-account');
+    expect(account.getAttribute('aria-disabled')).toBe('true');
+    await act(async () => {
+      fireEvent.click(account);
+    });
+    await settle();
+    expect(sent.some((r) => r.path === '/api/live/canvas-ops')).toBe(false);
   });
 
-  it('is offered no privacy choice when saving', () => {
+  it('sees the same save dialog, its save button disabled under the one line why', async () => {
     role = 'client';
     render(
       <Providers>
         <SaveCanvasDialog brandId={BRAND_ID} open onOpenChange={() => {}} onSaved={() => {}} />
       </Providers>,
     );
-    expect(screen.getByLabelText(dashboard.live_canvases_name)).toBeTruthy();
-    expect(screen.queryByTestId('live-board-privacy-choice')).toBeNull();
+    expect(screen.getByTestId('live-board-privacy-choice')).toBeTruthy();
+    expect(screen.getByTestId('live-canvas-save-why').textContent).toBe(
+      dashboard.live_canvases_save_role,
+    );
+    fireEvent.change(screen.getByLabelText(dashboard.live_canvases_name), {
+      target: { value: 'Mine' },
+    });
+    const save = screen.getByRole('button', { name: dashboard.live_canvases_save });
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => {
+      fireEvent.submit(save.closest('form') as HTMLFormElement);
+    });
+    await settle();
+    expect(sent.some((r) => r.method === 'POST')).toBe(false);
+  });
+});
+
+describe('a viewer', () => {
+  it('sees the same save dialog, its save button disabled under the one line why', () => {
+    role = 'viewer';
+    render(
+      <Providers>
+        <SaveCanvasDialog brandId={BRAND_ID} open onOpenChange={() => {}} onSaved={() => {}} />
+      </Providers>,
+    );
+    expect(screen.getByTestId('live-canvas-save-why').textContent).toBe(
+      dashboard.live_canvases_save_role,
+    );
   });
 });

@@ -62,12 +62,12 @@ import { useAfterIdle } from '@/lib/live/useAfterIdle';
 import { cn } from '@/lib/utils';
 import { chooseLiveBackdrop, LIVE_BACKDROPS, useLiveBackdrop } from '../backdrop/liveBackdrop';
 import { CallListenButton } from '../calllive/CallListenButton';
-import { useIsClientReader } from '../canvases/BoardPrivacy';
 import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
 import { useNavCopy } from '../canvases/navCopy';
 import { useCompetitionFreshCount } from '../competition/freshCount';
 import { useContextMeter } from '../context/api';
 import { useContextLocale } from '../context/copy';
+import { useIsClientReader } from '../liveRoles';
 import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { useScoutOvernight } from '../scout/api';
 import type { CanvasShareDialog } from '../share/CanvasShareActions';
@@ -451,7 +451,7 @@ export function LiveHeader({
       ) : null}
       {inExecute ? null : (
         <>
-          {saved && !isClient ? <FatigueAction brandId={brandId} canvas={saved} /> : null}
+          {saved ? <FatigueAction brandId={brandId} canvas={saved} /> : null}
           {idle ? (
             <LiveContextChip brandId={brandId} onOpen={() => setSheet('context')} />
           ) : (
@@ -460,7 +460,8 @@ export function LiveHeader({
         </>
       )}
       <span className={cn(TOPBAR_VSEP, 'mx-[4px] max-sm:hidden')} />
-      {/* «Escuchar llamada» (calllive, 2026-12-28): on every board, beside Chat, operator and above. */}
+      {/* «Escuchar llamada» (calllive, 2026-12-28): on every board, beside Chat, operator and above.
+          A call never reaches the brand's client (owner 2026-12-17), so a client never sees it. */}
       {tab === 'now' && !isClient && onOpenCanvas ? (
         <CallListenButton
           brandId={brandId}

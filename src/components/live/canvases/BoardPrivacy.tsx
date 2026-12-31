@@ -4,8 +4,9 @@
 // new board starts here) — or `account` — everyone on the brand. The maker, or an admin / the
 // owner, switches it from the board's tab menu ("Privado / Toda la cuenta") or from the chip that
 // opens the Live header's second bar; anyone else's switch is refused by the Backend, whose own
-// sentence is what the person reads. A client-role reader only ever sees the account's boards, so the control never shows for them. The role is read for
-// presentation only: the Backend decides.
+// sentence is what the person reads. Every member, the brand's client too, sees the control (one
+// Live, owner 2026-12-30); whoever may not switch it sees it disabled, with one line saying why.
+// The role is read for presentation only: the Backend decides.
 
 import {
   type LiveBoardVisibility,
@@ -43,23 +44,13 @@ import { FatigueAction } from '../usecases/FatigueAction';
 
 const BOARD_VISIBILITIES: readonly LiveBoardVisibility[] = ['private', 'account'];
 
-/** The reader's role on the brand, widened: the brand_role read also answers `client`. */
-function useReaderRole(brandId: string): string | null | undefined {
-  return useBrandRole(brandId);
-}
-
-/** A client-role reader: sees Now's base and the account's boards, and never the privacy control. */
-export function useIsClientReader(brandId: string): boolean {
-  return useReaderRole(brandId) === 'client';
-}
-
 /**
- * Whether the reader may be offered the switch on this board: its maker, or an admin / the owner.
- * Waits for the role (undefined) so a client never sees it flash.
+ * Whether the reader may switch this board's privacy: its maker, or an admin / the owner. Waits
+ * for the role (undefined) so the switch never flashes on for someone who may not use it.
  */
 export function useCanSetBoardPrivacy(brandId: string, canvas: LiveCanvas): boolean {
-  const role = useReaderRole(brandId);
-  if (role === undefined || role === 'client') return false;
+  const role = useBrandRole(brandId);
+  if (role === undefined) return false;
   return canvas.mine === true || role === 'owner' || role === 'admin';
 }
 
@@ -118,28 +109,44 @@ function VisibilityGlyph({
   );
 }
 
-/** "Privado / Toda la cuenta" inside a board's row menu. */
+/**
+ * "Privado / Toda la cuenta" inside a board's row menu. Whoever may not switch it reads the two
+ * choices disabled, under the one line that says who can.
+ */
 export function BoardPrivacyMenuItems({
   brandId,
   canvas,
+  canSet = true,
 }: {
   brandId: string;
   canvas: LiveCanvas;
+  canSet?: boolean;
 }) {
   const t = useTranslations('dashboard');
   const { current, choose } = useSwitchBoardPrivacy(brandId, canvas);
   return (
-    <DropdownMenuGroup data-testid="live-board-privacy">
+    <DropdownMenuGroup data-testid="live-board-privacy" data-editable={canSet ? 'true' : 'false'}>
       <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
         {t('live_board_privacy_label')}
       </DropdownMenuLabel>
+      {canSet ? null : (
+        <p
+          className="px-2 pb-1 text-xs leading-snug text-muted-foreground"
+          data-testid="live-board-privacy-why"
+        >
+          {t('live_board_privacy_read_only')}
+        </p>
+      )}
       {BOARD_VISIBILITIES.map((visibility) => (
         <DropdownMenuItem
           key={visibility}
           aria-checked={visibility === current}
           role="menuitemradio"
           data-testid={`live-board-privacy-${visibility}`}
-          onClick={() => choose(visibility)}
+          disabled={!canSet}
+          onClick={() => {
+            if (canSet) choose(visibility);
+          }}
         >
           <VisibilityGlyph visibility={visibility} />
           {visibility === 'private'
@@ -157,8 +164,9 @@ export function BoardPrivacyMenuItems({
 /**
  * Who sees the open panel, first in the Live header's second bar (owner-approved mockup,
  * 2026-12-14): a quiet chip, "Privado" or "Equipo", that opens the choice for whoever may switch
- * it (the tab menu's rule) and is plain text for anyone else. Now is always the team's: its base is
- * shared and each reader's own questions stay theirs. A client-role reader sees nothing here.
+ * it (the tab menu's rule) and, for anyone else, is the same chip disabled with one line saying who
+ * can. Now is always the team's: its base is shared and each reader's own questions stay theirs.
+ * Every member reads it, the brand's client too (one Live, owner 2026-12-30).
  */
 export function BoardPrivacyChip({
   brandId,
@@ -169,13 +177,11 @@ export function BoardPrivacyChip({
   canvas: LiveCanvas | null;
   className?: string;
 }) {
-  const isClient = useIsClientReader(brandId);
-  if (isClient) return null;
   if (!canvas || canvas.kind !== 'saved') return <NowPrivacyChip className={className} />;
   return (
     <>
       <SavedPrivacyChip brandId={brandId} canvas={canvas} className={className} />
-      {/* A use-case panel's own action ("Fatiga creativa" → a new creative), team readers only. */}
+      {/* A use-case panel's own action ("Fatiga creativa" → a new creative). */}
       <FatigueAction brandId={brandId} canvas={canvas} />
     </>
   );
@@ -218,13 +224,15 @@ function SavedPrivacyChip({
     return (
       <span
         className={topbarChip('ghost', cn('cursor-default hover:bg-transparent', className))}
-        title={t('live_board_privacy_label')}
+        title={t('live_board_privacy_read_only')}
+        aria-disabled="true"
         data-testid="live-header-privacy"
         data-editable="false"
         data-visibility={current}
       >
         <Icon aria-hidden="true" />
         <span className="max-sm:sr-only">{label(current)}</span>
+        <span className="sr-only">{t('live_board_privacy_read_only')}</span>
       </span>
     );
   }

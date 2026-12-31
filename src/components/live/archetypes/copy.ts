@@ -145,7 +145,7 @@ const EN: Copy = {
     no_goal_target: 'No goal is set.',
     not_deployed: 'This read is not live yet.',
     needs_plan: 'Your plan does not include this.',
-    // No billing words: a client view reads it too.
+    // The fallback when a paused card carries no reason of its own; the reason names the payment.
     payment_required: 'This read is paused.',
     needs_integration: 'This needs an integration that is not connected.',
     needs_input: 'This needs an answer from you first.',

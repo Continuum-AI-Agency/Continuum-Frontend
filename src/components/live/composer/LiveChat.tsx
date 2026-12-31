@@ -449,7 +449,7 @@ export function LiveChat({
   className,
 }: LiveChatProps) {
   const copy = useChatCopy();
-  // Paused for non-payment (S5): the Live frame's pause; none outside a frame and for a client.
+  // Paused for non-payment (S5): the Live frame's pause, for every member; none outside a frame.
   const pause = useFramePause() ?? null;
   const paused = Boolean(pause);
   const pausedRef = useRef(paused);

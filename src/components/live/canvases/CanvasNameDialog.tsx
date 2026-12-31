@@ -4,7 +4,8 @@
 // menu's way to save the canvas being viewed as a named copy, which then opens. It may be locked
 // on save ("Bloqueado": a lock, as its tab wears).
 // A new board is private (only its maker sees it) unless the person picks "Toda la cuenta" while
-// saving; a client-role reader is not offered the choice (BoardPrivacy.tsx).
+// saving. Every member sees the same dialog (one Live, owner 2026-12-30); saving is an operator's or
+// above, so anyone else reads it with the save button disabled, under one line saying why.
 
 import { LIVE_DEFAULT_BOARD_VISIBILITY, type LiveBoardVisibility } from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
@@ -24,8 +25,9 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useSaveLiveCanvas } from '@/lib/live/api';
+import { useLiveWriter } from '../liveRoles';
 import { UseCasePicker } from '../usecases/UseCasePicker';
-import { BoardPrivacyChoice, useIsClientReader } from './BoardPrivacy';
+import { BoardPrivacyChoice } from './BoardPrivacy';
 
 export type CanvasNameDialogProps = {
   open: boolean;
@@ -40,6 +42,8 @@ export type CanvasNameDialogProps = {
   onSubmit: (name: string, locked: boolean, boardVisibility: LiveBoardVisibility) => void;
   /** Drawn above the name field (the panel picker's use cases). */
   lead?: ReactNode;
+  /** Why this reader may not save (their role): the save button is disabled under this line. */
+  refusal?: string;
 };
 
 export function CanvasNameDialog({
@@ -53,6 +57,7 @@ export function CanvasNameDialog({
   pending,
   onSubmit,
   lead,
+  refusal,
 }: CanvasNameDialogProps) {
   const t = useTranslations('dashboard');
   const [name, setName] = useState(initialName);
@@ -69,7 +74,7 @@ export function CanvasNameDialog({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const trimmed = name.trim();
-    if (trimmed) onSubmit(trimmed, locked, boardVisibility);
+    if (trimmed && !refusal) onSubmit(trimmed, locked, boardVisibility);
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -110,11 +115,16 @@ export function CanvasNameDialog({
           {withPrivacy ? (
             <BoardPrivacyChoice value={boardVisibility} onChange={setBoardVisibility} />
           ) : null}
+          {refusal ? (
+            <p className="text-xs text-muted-foreground" data-testid="live-canvas-save-why">
+              {refusal}
+            </p>
+          ) : null}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               {t('live_canvases_cancel')}
             </Button>
-            <Button type="submit" disabled={pending || !name.trim()}>
+            <Button type="submit" disabled={pending || !name.trim() || Boolean(refusal)}>
               {pending ? t('live_canvases_saving') : t('live_canvases_save')}
             </Button>
           </DialogFooter>
@@ -145,7 +155,7 @@ export function SaveCanvasDialog({
   const t = useTranslations('dashboard');
   const toast = useToastContext();
   const save = useSaveLiveCanvas(brandId);
-  const client = useIsClientReader(brandId);
+  const canSave = useLiveWriter(brandId);
   return (
     <CanvasNameDialog
       open={open}
@@ -154,10 +164,11 @@ export function SaveCanvasDialog({
       description={t('live_canvases_save_body')}
       initialName=""
       withLock
-      withPrivacy={!client}
+      withPrivacy
       pending={save.isPending}
+      refusal={canSave ? undefined : t('live_canvases_save_role')}
       lead={
-        withUseCases && !client ? (
+        withUseCases ? (
           <>
             <UseCasePicker
               brandId={brandId}
