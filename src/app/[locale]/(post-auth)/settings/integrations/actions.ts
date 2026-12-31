@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath, updateTag } from 'next/cache';
+import { getClaimsIdentity } from '@/lib/auth/claims';
 import { appCacheKeys } from '@/lib/cache/keys';
 import { invalidateCachePrefix } from '@/lib/cache/redis.server.ts';
 import { tags } from '@/lib/cache/tags';
@@ -43,6 +44,16 @@ export async function revokeIntegrationFromBrandAction(
   if (!brandProfileId) throw new Error('brandProfileId is required');
 
   await revokeIntegrationFromBrand(grantId);
+  await revalidateBrandIntegrationConsumers(brandProfileId);
+}
+
+/**
+ * After the Backend changed the brand's links (Ajustes · Conexiones «Quitar esta conexión»), drops
+ * the cached integration views so every member reads the change. Signed-in callers only.
+ */
+export async function refreshBrandIntegrationsAction(brandProfileId: string): Promise<void> {
+  if (!brandProfileId) throw new Error('brandProfileId is required');
+  if (!(await getClaimsIdentity())) throw new Error('Sign in to refresh the brand integrations');
   await revalidateBrandIntegrationConsumers(brandProfileId);
 }
 

@@ -15,7 +15,7 @@ import { useQuery } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
-import { applyBrandIntegrationAssignmentsAction } from '@/app/[locale]/(post-auth)/settings/integrations/actions';
+import { refreshBrandIntegrationsAction } from '@/app/[locale]/(post-auth)/settings/integrations/actions';
 import { TriangleAlert } from '@/components/icons';
 import { AssignmentsDialog } from '@/components/integrations/AssignmentsDialog';
 import { useConnectionHealth } from '@/components/live/suggest/connectionHealth';
@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useBrandIntegrations } from '@/hooks/useBrandIntegrations';
 import { capiQueryKeys, fetchCapiSources } from '@/lib/api/conversionsApi';
+import { ApiError } from '@/lib/api/errors';
 import { getMemberDisplayName } from '@/lib/brands/memberDisplay';
 import type { BrandIntegrationSummary } from '@/lib/integrations/brandProfile';
 import { needsMetaShareWarning } from '@/lib/integrations/metaShareWarning';
@@ -34,7 +35,7 @@ import type { BrandMemberRow } from '@/lib/brands/members';
 import { BrandConnectionsBoard } from './BrandConnectionsBoard';
 import { type BoardRowId, buildConnectionBoard, pickerPlatform } from './connectionBoard';
 import { useBoardCopy } from './connectionBoardCopy';
-import { useConnectionTwins } from './connectionTwins';
+import { removeConnectionTwin, useConnectionTwins } from './connectionTwins';
 
 // The person's own Granola (every user): loaded on its own so /settings' first load does not
 // carry Live's contracts.
@@ -65,6 +66,25 @@ function extractAssignedIntegrationAccountIds(summary?: BrandIntegrationSummary)
   });
 
   return Array.from(ids);
+}
+
+type TwinCopy = ReturnType<typeof useBoardCopy>['copy']['twin'];
+
+/** The words for a removal the Backend refused, by its code; anything else is «Prueba de nuevo». */
+function removeRefusal(error: unknown, copy: TwinCopy): string {
+  const code = error instanceof ApiError ? error.payload?.error : undefined;
+  switch (code) {
+    case 'twin_remove_not_allowed':
+      return copy.removeNotAllowed;
+    case 'twin_has_scheduled_posts':
+      return copy.removeScheduled;
+    case 'twin_is_read':
+    case 'twin_not_found':
+    case 'twin_already_removed':
+      return copy.removeStale;
+    default:
+      return copy.removeFailed;
+  }
 }
 
 export function BrandIntegrationsSwitcher({
@@ -131,23 +151,28 @@ export function BrandIntegrationsSwitcher({
     [ownedConnections, resolvedSummary],
   );
 
-  /** Takes one link off the brand (the unused twin): every other assigned account stays. */
+  /**
+   * Takes one link off the brand (the unused twin) through the Backend, which deletes that one row
+   * after checking who asks and that reads do not take it. It used to send the board's whole list
+   * to the replace-all assignment action, whose delete RLS filters to the login's owner: a brand
+   * admin removing a teammate's link deleted nothing and still read «Quitaste…».
+   */
   const removeLink = async (accountId: string) => {
     if (!activeBrandId || removing) return;
     setRemoving(true);
     try {
-      const result = await applyBrandIntegrationAssignmentsAction(
-        activeBrandId,
-        assignedIds.filter((id) => id !== accountId),
-      );
-      if ('denied' in result) throw new Error('denied');
-      await Promise.all([refresh(), twins.refetch()]);
-      toast?.show({ title: boardCopy.twin.removed, variant: 'success' });
-    } catch {
-      toast?.show({ title: boardCopy.twin.removeFailed, variant: 'error' });
-    } finally {
+      await removeConnectionTwin(activeBrandId, accountId);
+    } catch (error) {
+      toast?.show({ title: removeRefusal(error, boardCopy.twin), variant: 'error' });
+      await twins.refetch().catch(() => undefined);
       setRemoving(false);
+      return;
     }
+    // Removed. What is left only draws the board again, so it never reads as a failure.
+    await refreshBrandIntegrationsAction(activeBrandId).catch(() => undefined);
+    await Promise.all([refresh(), twins.refetch()]).catch(() => undefined);
+    toast?.show({ title: boardCopy.twin.removed, variant: 'success' });
+    setRemoving(false);
   };
 
   const openAssignments = (row?: BoardRowId) => {
