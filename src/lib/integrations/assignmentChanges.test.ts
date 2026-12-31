@@ -15,6 +15,7 @@ import {
   assignmentChangeOf,
   hasAssignmentChange,
   LIVE_CONNECTION_ASSIGNMENTS_PATH,
+  ownLinkedIds,
   saveAssignmentChanges,
 } from './assignmentChanges';
 
@@ -48,6 +49,20 @@ describe('assignmentChangeOf', () => {
       add: ['ig-new-login'],
       remove: [],
     });
+  });
+});
+
+describe('ownLinkedIds («Quitar todo»)', () => {
+  it("names the person's own linked accounts, through every login, and never anyone else's", () => {
+    const ownRows = new Map([
+      ['ig-new-login', ['ig-new-login', 'ig-old-login']],
+      ['page-own', ['page-own']],
+      ['ads-own', ['ads-own']],
+    ]);
+    expect(
+      ownLinkedIds(['ig-old-login', 'page-own', 'teammate-page', 'hidden-ads'], ownRows),
+    ).toEqual(['ig-old-login', 'page-own']);
+    expect(ownLinkedIds(['teammate-page', 'hidden-ads'], ownRows)).toEqual([]);
   });
 });
 

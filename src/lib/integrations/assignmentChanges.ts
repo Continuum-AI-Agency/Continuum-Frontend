@@ -18,6 +18,7 @@ export const assignmentRefusalCodes = [
   'account_not_found',
   'remove_not_allowed',
   'has_scheduled_posts',
+  'twin_is_read',
 ] as const;
 
 export const assignmentChangesSchema = z.object({
@@ -57,6 +58,18 @@ export function assignmentChangeOf(
     if (!selected) remove.push(...linked);
   }
   return { add, remove: [...new Set(remove)] };
+}
+
+/**
+ * What onboarding's «Quitar todo» asks to remove: the person's own accounts the brand links, through
+ * every one of their logins. A teammate's link, which the assigner never lists, is never in it.
+ */
+export function ownLinkedIds(
+  assignedIds: readonly string[],
+  linksOfOwnRow: ReadonlyMap<string, readonly string[]>,
+): string[] {
+  const own = new Set([...linksOfOwnRow.values()].flat());
+  return assignedIds.filter((id) => own.has(id));
 }
 
 export function hasAssignmentChange({ add, remove }: AssignmentChange): boolean {

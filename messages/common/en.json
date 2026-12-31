@@ -1532,5 +1532,6 @@
   "assign_refused_remove_not_allowed": "{v0} wasn't removed: only a brand owner or admin, or the person who connected it, can remove it.",
   "assign_refused_scheduled": "{v0} wasn't removed: scheduled posts publish through it. Move them first.",
   "assign_refused_more": "And {v0} more.",
-  "assign_account_fallback": "An account"
+  "assign_account_fallback": "An account",
+  "assign_refused_twin_is_read": "{v0} wasn't removed: Live reads from it and another connection to the same account stays. Remove that one first."
 }

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { refreshBrandIntegrationsAction } from '@/app/[locale]/(post-auth)/settings/integrations/actions';
 import { Plug, Search, Spinner, TriangleAlert, X } from '@/components/icons';
 import { AssignmentAccountList } from '@/components/integrations/internal/AssignmentAccountList';
+import { useAssignmentRefusalText } from '@/components/integrations/useAssignmentRefusalText';
 import type { PlatformKey } from '@/components/onboarding/platforms';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -18,8 +19,8 @@ import { useUiErrorMessage } from '@/i18n/errors';
 import { Link, useRouter } from '@/i18n/navigation';
 import { type UserIntegrationAssetRow, useUserIntegrationAssets } from '@/lib/api/integrations';
 import { getMemberDisplayName } from '@/lib/brands/memberDisplay';
+import type { BrandMemberRow } from '@/lib/brands/members';
 import {
-  type AssignmentRefusal,
   assignmentChangeOf,
   hasAssignmentChange,
   saveAssignmentChanges,
@@ -35,7 +36,6 @@ import {
   getSelectableAssetsFlatList,
   mergeSelectableAssetsWithBrandSummary,
 } from '@/lib/integrations/selectableAssets';
-import type { BrandMemberRow } from '@/lib/brands/members';
 import type { SelectableAsset } from '@/lib/schemas/integrations';
 
 export type AssignmentsDialogProps = {
@@ -73,6 +73,7 @@ export function AssignmentsDialog({
   const uiText = useTranslations('common');
   const uiLocale = useLocale();
   const { show } = useToast();
+  const refusalText = useAssignmentRefusalText();
   const router = useRouter();
   const userAssetsQuery = useUserIntegrationAssets();
   const [isSaving, setIsSaving] = useState(false);
@@ -266,19 +267,6 @@ export function AssignmentsDialog({
     return names;
   }, [summary, selectableAssets, memberIdsByPrimaryId]);
 
-  const refusalText = (refused: AssignmentRefusal[]): string => {
-    const lines = refused.slice(0, 3).map(({ integrationAccountId, code }) => {
-      const v0 = nameById.get(integrationAccountId) ?? uiText('assign_account_fallback');
-      if (code === 'assign_not_allowed') return uiText('assign_refused_add_not_allowed', { v0 });
-      if (code === 'account_not_found') return uiText('assign_refused_not_found', { v0 });
-      if (code === 'remove_not_allowed') return uiText('assign_refused_remove_not_allowed', { v0 });
-      return uiText('assign_refused_scheduled', { v0 });
-    });
-    if (refused.length > 3)
-      lines.push(uiText('assign_refused_more', { v0: String(refused.length - 3) }));
-    return lines.join(' ');
-  };
-
   const handleToggle = (id: string, checked: boolean) => {
     if (isLockedForCaller(id)) return;
     setSelectedById((prev) => ({ ...prev, [id]: checked }));
@@ -305,11 +293,7 @@ export function AssignmentsDialog({
       router.refresh();
       await onSaved?.();
       if (result.refused.length > 0) {
-        show({
-          title: uiText('assign_refused_title'),
-          description: refusalText(result.refused),
-          variant: 'error',
-        });
+        show({ ...refusalText(result.refused, (id) => nameById.get(id)), variant: 'error' });
         return;
       }
       show({

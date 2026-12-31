@@ -1532,5 +1532,6 @@
   "assign_refused_remove_not_allowed": "No se quitó {v0}: solo un dueño o admin de la marca, o quien la conectó, puede quitarla.",
   "assign_refused_scheduled": "No se quitó {v0}: hay publicaciones programadas que salen por esta cuenta. Muévelas primero.",
   "assign_refused_more": "Y {v0} más.",
-  "assign_account_fallback": "una cuenta"
+  "assign_account_fallback": "una cuenta",
+  "assign_refused_twin_is_read": "No se quitó {v0}: Live lee de esta conexión y queda otra a la misma cuenta. Quita primero la otra."
 }
