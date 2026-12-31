@@ -14,7 +14,7 @@ import {
 import type { EmailCodeInput, MagicLinkInput, PasswordSignInInput } from '@/lib/auth/schemas';
 import { clearPersistedLive } from '@/lib/live/persistStore';
 import { buildOAuthStartUrl } from '@/lib/oauth';
-import { openCenteredPopup, waitForPopupMessage } from '@/lib/popup';
+import { openCenteredPopup, waitForPopupClosed, waitForPopupMessage } from '@/lib/popup';
 import { purgeStorageForLogout } from '@/lib/storage/brandScopedStorage';
 import { teardownAll } from '@/lib/storage/storeRegistry';
 
@@ -111,6 +111,8 @@ export function useAuth() {
   const signInWithGooglePopup = async (redirectTo?: string): Promise<void> => {
     setError(null);
     setIsGooglePending(true);
+    const closeWatch = new AbortController();
+    let released = false;
 
     try {
       const url = buildOAuthStartUrl('google', 'login', { popup: true });
@@ -125,6 +127,16 @@ export function useAuth() {
         router.push(result.data.url);
         return;
       }
+
+      // A closed window frees the button but does not end the wait: a sign-in can still report after
+      // it, and a browser that isolates Google's window reads it as closed from the start.
+      waitForPopupClosed(popup, { signal: closeWatch.signal }).then(
+        () => {
+          released = true;
+          setIsGooglePending(false);
+        },
+        () => undefined,
+      );
 
       type OAuthSuccess = {
         type: 'oauth:success';
@@ -161,9 +173,10 @@ export function useAuth() {
 
       router.replace(redirectTo ?? '/dashboard');
     } catch {
-      setError(uiText('authPopupFailed'));
+      if (!released) setError(uiText('authPopupFailed'));
     } finally {
-      setIsGooglePending(false);
+      closeWatch.abort();
+      if (!released) setIsGooglePending(false);
     }
   };
 

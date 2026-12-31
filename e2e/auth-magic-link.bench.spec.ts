@@ -1,11 +1,17 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 
 // Runs against the local Supabase stack: GoTrue sends the real magic-link template
 // (supabase/templates/magic_link.html) into Mailpit, and the specs read it back.
 const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://127.0.0.1:54324';
 const BENCH_EMAIL = 'local@continuum.test';
-const DASHBOARD = '[data-tour-id="dashboard-overview"]';
+
+// /dashboard is Live or the classic Home, as the Backend decides for the brand, and Live adds its
+// chat to the URL. The profile menu is on every signed-in page and needs no Backend.
+async function expectSignedInOnDashboard(page: Page) {
+  await expect(page).toHaveURL((url) => url.pathname === '/dashboard');
+  await expect(page.getByRole('button', { name: 'Your profile' })).toBeVisible();
+}
 
 type MailpitSummary = { ID: string; Created: string };
 type MailpitMessage = { HTML: string; Text: string };
@@ -59,8 +65,7 @@ test('a magic link signs in from a fresh browser session', async ({ browser, bas
     confirm.searchParams.set('redirect_to', callback.toString());
 
     await page.goto(confirm.toString());
-    await expect(page).toHaveURL(new URL('/dashboard', baseURL).toString());
-    await expect(page.locator(DASHBOARD)).toBeVisible();
+    await expectSignedInOnDashboard(page);
   } finally {
     await context.close();
   }
@@ -94,13 +99,11 @@ test('the emailed code signs in, and the spent link explains itself', async ({
 
     await page.getByLabel('Code from the email').fill(code);
     await page.getByRole('button', { name: 'Sign in with code' }).click();
-    await expect(page).toHaveURL(new URL('/dashboard', baseURL).toString());
-    await expect(page.locator(DASHBOARD)).toBeVisible();
+    await expectSignedInOnDashboard(page);
 
     // The code spent the token. Reopening the link where the session lives still lands.
     await page.goto(localLink.toString());
-    await expect(page).toHaveURL(new URL('/dashboard', baseURL).toString());
-    await expect(page.locator(DASHBOARD)).toBeVisible();
+    await expectSignedInOnDashboard(page);
 
     // Anywhere else, the spent link says what happened instead of "Authentication failed".
     const elsewhere = await otherBrowser.newPage();
