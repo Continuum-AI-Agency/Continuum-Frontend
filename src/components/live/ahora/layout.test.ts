@@ -146,9 +146,11 @@ describe('the afternoon (S2), opened again after seeing the morning', () => {
     expect(slotsOf(layout).indexOf('waiting')).toBeLessThan(slotsOf(layout).indexOf('pacing'));
   });
 
-  it('on a first opening, the month goes first, as the approved S2 draws it', () => {
+  // The approved S2 drew the month first here; since 2026-12-30 (owner) «Lo que espera de ti»
+  // stays on top whenever something waits.
+  it('on a first opening too, «Lo que espera de ti» stays on top while something waits', () => {
     const fresh = ahoraScenePlan('afternoon', 'es').plan;
-    expect(fresh.order.slice(0, 4)).toEqual(['summary', 'pacing', 'waiting', 'studio']);
+    expect(fresh.order.slice(0, 4)).toEqual(['summary', 'waiting', 'pacing', 'studio']);
   });
 
   it('draws only the members that have something to say (the resolved Scout alert leaves)', () => {
@@ -414,6 +416,119 @@ describe('real boards: what has nothing of its own is a line', () => {
       (placement) => modules.find((module) => module.id === placement.id)?.type,
     );
     expect(types).toEqual(['organic-top-posts']);
+  });
+});
+
+// Owner 2026-12-30: whenever something waits, «Lo que espera de ti» is a card at the top and never
+// folds to «Nada espera tu decisión». Waiting is drafts whose day passed, drafts for next week and
+// anything else pending approval; it folds to its line only when nothing at all waits. The quiet
+// board has nothing waiting; each case swaps one stored read for one that waits, as the inbox and
+// the planner store them.
+describe('whenever something waits, «Lo que espera de ti» is a card at the top', () => {
+  const source = { surface: 'http', endpoint: '/x' } as const;
+  const scene = ahoraScene('quiet', 'es');
+  const ready = (data: unknown) =>
+    ({ status: 'ready', data, asOf: '2026-12-30T15:18:00.000Z', source }) as LiveEnvelope;
+  const swap = (modules: readonly LiveModule[], type: string, envelope: LiveEnvelope) =>
+    modules.map((module) => (module.type === type ? { ...module, envelope } : module));
+  const queue = (items: readonly { kind: string; body?: string; title?: string }[]) =>
+    ready({
+      items: items.map((item, index) => ({
+        id: `act-${index}`,
+        at: '2026-12-30T15:00:00.000Z',
+        title: `Borrador ${index + 1}`,
+        ...item,
+      })),
+    });
+  const weeksAgo = ready({
+    severity: 'warning',
+    headline: '1 publicación no salió',
+    items: [
+      {
+        id: 'draft-old',
+        title: '«Clase abierta de octubre»',
+        tone: 'bad',
+        dayId: '2026-10-19',
+        time: '10:00',
+        failure: {
+          kind: 'meta_permission',
+          action: 'reconnect',
+          tone: 'error',
+          platform: 'instagram',
+          storedReason: null,
+        },
+      },
+    ],
+  });
+  // A first opening over these reads: the plan the Backend serves is the one the page draws.
+  const opened = (modules: readonly LiveModule[]) => {
+    const plan = buildLiveAhoraPlan({
+      modules,
+      order: scene.order,
+      now: Date.parse(AHORA_SCENE_NOW.quiet),
+      timeZone: AHORA_TIME_ZONE,
+    });
+    return laidOut(plan, plan, modules);
+  };
+
+  it('with nothing waiting it is the line «Nada espera tu decisión»', () => {
+    const layout = opened(scene.modules);
+    expect(slotsOf(layout)).not.toContain('waiting');
+    expect(layout.quiet.find((line) => line.id === 'waiting')?.note).toBe(
+      'Nada espera tu decisión',
+    );
+  });
+
+  it.each([
+    {
+      name: 'drafts whose day passed (the inbox stores them as «publicado»)',
+      type: 'actions-recommended',
+      envelope: queue([
+        { kind: 'publish', body: 'publicado' },
+        { kind: 'publish', body: 'publicado' },
+      ]),
+    },
+    {
+      name: 'a draft for next week',
+      type: 'actions-recommended',
+      envelope: queue([{ kind: 'schedule', body: 'programado para 2027-01-05 01:00' }]),
+    },
+    {
+      name: 'a change to approve',
+      type: 'actions-recommended',
+      envelope: queue([{ kind: 'budget', title: 'Subir presupuesto' }]),
+    },
+    {
+      name: 'a post that did not go out weeks ago',
+      type: 'publish-failed-alert',
+      envelope: weeksAgo,
+    },
+  ])('$name: a card at the top, never the line', ({ type, envelope }) => {
+    const modules = swap(scene.modules, type, envelope);
+    const layout = opened(modules);
+    expect(slotsOf(layout)[0]).toBe('waiting');
+    expect(layout.quiet.map((line) => line.id)).not.toContain('waiting');
+    const waiting = layout.stream.sections.find((section) => section.slot === 'waiting');
+    const member = modules.find((module) => module.type === type);
+    expect(waiting?.placements.map((placement) => placement.id)).toContain(member?.id);
+  });
+
+  it('drafts that land while the page is open come up as the pill, not a jump', () => {
+    const modules = swap(
+      scene.modules,
+      'actions-recommended',
+      queue([{ kind: 'publish', body: 'publicado' }]),
+    );
+    const live = buildLiveAhoraPlan({
+      modules,
+      order: scene.order,
+      now: Date.parse(AHORA_SCENE_NOW.quiet),
+      timeZone: AHORA_TIME_ZONE,
+      lastSeen: scene.shown.order,
+      heldQuiet: scene.shown.quiet,
+    });
+    expect(live.order[0]).toBe('waiting');
+    expect(risenSlots(scene.shown, live)).toContain('waiting');
   });
 });
 

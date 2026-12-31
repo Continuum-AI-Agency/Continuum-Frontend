@@ -15,6 +15,9 @@
 //   8. Stability: to move above the slot that was right above it the last time the person saw
 //      Ahora, a slot must lead it by 10 points or more. New slots take their place by score.
 //   9. A slot with hours («Anoche», 06:00–12:00) is not there at all outside them.
+//  10. «Lo que espera de ti» leads whenever something waits on you (owner 2026-12-30): right under
+//      the summary, above urgent, pins, «Bajar al final» and the order seen, whatever its score.
+//      It folds to its line only when nothing at all waits.
 // The order is built once per opening; the page holds it while open (the Frontend's pill).
 //
 // Pure. Byte-identical in both contracts copies.
@@ -172,22 +175,26 @@ export function rankLiveAhora(input: LiveAhoraRankInput): LiveAhoraRanking {
     .sort((a, b) => tableOrder(a.id) - tableOrder(b.id));
   const drawn = open.filter((item) => !quiet.includes(item));
 
+  // Rule 10: a slot that leads goes first whenever it has something to say.
+  const leads = drawn.filter(
+    (item) => item.standing === 'signals' && liveAhoraSlot(item.id)?.leads === true,
+  );
   const urgent = drawn
     .filter((item) => item.score.strongest >= LIVE_AHORA_URGENT)
     .sort(liveAhoraCompare);
+  const placed = (item: (typeof drawn)[number]) => leads.includes(item) || urgent.includes(item);
   const pinned = pins.flatMap((id) => {
     const item = drawn.find((other) => other.id === id);
-    return item && !urgent.includes(item) ? [item] : [];
+    return item && !placed(item) ? [item] : [];
   });
   const demotedUntil = (id: string) => Date.parse(prefs.demoted[id] ?? '');
   const demoted = drawn
     .filter(
-      (item) =>
-        !urgent.includes(item) && !pinned.includes(item) && demotedUntil(item.id) > input.nowMs,
+      (item) => !placed(item) && !pinned.includes(item) && demotedUntil(item.id) > input.nowMs,
     )
     .sort(liveAhoraCompare);
   const rest = drawn
-    .filter((item) => !urgent.includes(item) && !pinned.includes(item) && !demoted.includes(item))
+    .filter((item) => !placed(item) && !pinned.includes(item) && !demoted.includes(item))
     .sort(liveAhoraCompare);
   const settled = input.lastSeen ? keepSeenOrder(rest, input.lastSeen) : rest;
 
@@ -195,7 +202,8 @@ export function rankLiveAhora(input: LiveAhoraRankInput): LiveAhoraRanking {
   return {
     order: [
       ...(summary ? [summary.id] : []),
-      ...ids(urgent),
+      ...ids(leads),
+      ...ids(urgent.filter((item) => !leads.includes(item))),
       ...ids(pinned),
       ...ids(settled),
       ...ids(demoted),

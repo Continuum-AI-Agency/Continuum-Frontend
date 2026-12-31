@@ -1422,7 +1422,10 @@ function draftsWeek(locale: GalleryLocale, drafts: number): LiveModule {
   );
 }
 
-/** A post from weeks ago that did not go out: still a row, no longer a signal (U1 is 48 h). */
+/**
+ * A post from weeks ago that did not go out: still a row, and still waiting on you (owner
+ * 2026-12-30), at 35 points, not urgent (U1 is 100 only within 48 h).
+ */
 function oldFailure(locale: GalleryLocale, network: 'instagram' | 'tiktok'): LiveModule {
   const s = (en: string, es: string) => (locale === 'es' ? es : en);
   const tiktok = network === 'tiktok';
