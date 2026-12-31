@@ -33,6 +33,11 @@ function PostedActions({
   const platformLabel = postPlatformLabel(post.platform);
   return (
     <>
+      {post.sourceVideoPreview ? (
+        <p className="text-xs text-muted-foreground">
+          {uiText('postedSourceVideo', { platform: platformLabel })}
+        </p>
+      ) : null}
       {post.permalink ? (
         <a
           href={post.permalink}

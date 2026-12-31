@@ -2277,6 +2277,7 @@
   "traceRetry": "Tentar de novo",
   "traceSent": "Enviado ao {platform} ({count, plural, one {# solicitação} other {# solicitações}})",
   "traceShowRequests": "Ver o que foi enviado",
+  "postedSourceVideo": "Este é o vídeo sem a música. Abra a publicação no {platform} para ouvi-la.",
   "traceSomeone": "alguém",
   "traceStatusChanged": "{status, select, draft {Voltou a rascunho} approved {Aprovado} scheduled {Agendado} failed {A publicação falhou} other {O status mudou}}",
   "traceSteps": "O que aconteceu",

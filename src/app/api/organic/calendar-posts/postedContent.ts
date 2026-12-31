@@ -1,3 +1,4 @@
+import { savedPublishOptions } from '@continuum/contracts';
 import { resolveMediaKind } from '@/components/chat/media/media';
 import type { OrganicCalendarPostedContent } from '@/components/organic/primitives/types';
 import type { SignablePath } from '@/lib/media/signed-urls';
@@ -119,6 +120,11 @@ export function mapPublishedPost(
   const media = freshMedia ?? readMedia(row.media_urls) ?? readMedia(snapshot.mediaUrls);
   const { dayId, timeLabel } = mapTimestampToPostFields(timestamp, timeZone);
   const platform = normalizeCalendarPlatform(row.platform);
+  // Meta adds the song when it publishes, so our stored video never has it.
+  const songMissing =
+    media?.kind === 'video' &&
+    platform === 'instagram' &&
+    Boolean(savedPublishOptions(snapshot.publishOptions, platform)?.audio);
 
   return {
     id: `published:${platform}:${row.platform_post_id}`,
@@ -137,6 +143,7 @@ export function mapPublishedPost(
     mediaUrl: media?.url ?? null,
     thumbnailUrl: media?.kind === 'image' ? media.url : null,
     mediaKind: media?.kind,
+    ...(songMissing ? { sourceVideoPreview: true } : {}),
   };
 }
 

@@ -383,6 +383,8 @@ export type OrganicCalendarPostedContent = {
   thumbnailUrl?: string | null;
   /** What `mediaUrl` points at, when the source says. */
   mediaKind?: 'image' | 'video';
+  /** `mediaUrl` is the video we sent; the song chosen for the post plays only on the platform. */
+  sourceVideoPreview?: boolean;
 };
 
 export type OrganicCreationStepStatus = 'complete' | 'active' | 'upcoming';
