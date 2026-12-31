@@ -1533,5 +1533,6 @@
   "assign_refused_scheduled": "No se quitó {v0}: hay publicaciones programadas que salen por esta cuenta. Muévelas primero.",
   "assign_refused_more": "Y {v0} más.",
   "assign_account_fallback": "una cuenta",
-  "assign_refused_twin_is_read": "No se quitó {v0}: Live lee de esta conexión y queda otra a la misma cuenta. Quita primero la otra."
+  "assign_refused_twin_is_read": "No se quitó {v0}: Live lee de esta conexión y queda otra a la misma cuenta. Quita primero la otra.",
+  "assign_refused_link_hidden": "No se quitó {v0}: esta conexión perdió el acceso a la marca y está oculta, así que se queda como está."
 }

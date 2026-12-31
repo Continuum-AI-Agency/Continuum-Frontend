@@ -19,6 +19,7 @@ export const assignmentRefusalCodes = [
   'remove_not_allowed',
   'has_scheduled_posts',
   'twin_is_read',
+  'link_hidden',
 ] as const;
 
 export const assignmentChangesSchema = z.object({

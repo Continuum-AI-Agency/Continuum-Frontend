@@ -115,7 +115,7 @@ describe('BrandAssetAssigner «Quitar todo»', () => {
     answer = (change) => ({ added: [], removed: change.remove, unchanged: [], refused: [] });
   });
 
-  it("sends only the person's own links, never a teammate's or a hidden one", async () => {
+  it("sends only the person's own links, never a teammate's", async () => {
     await clearAll();
     expect(sent.map((request) => [request.method, request.path, request.body])).toEqual([
       [
@@ -133,16 +133,19 @@ describe('BrandAssetAssigner «Quitar todo»', () => {
   it('says which account stayed and why', async () => {
     answer = () => ({
       added: [],
-      removed: ['ig-own'],
+      removed: [],
       unchanged: [],
-      refused: [{ integrationAccountId: 'page-own', change: 'remove', code: 'twin_is_read' }],
+      refused: [
+        { integrationAccountId: 'page-own', change: 'remove', code: 'twin_is_read' },
+        { integrationAccountId: 'ig-own', change: 'remove', code: 'link_hidden' },
+      ],
     });
     await clearAll();
     expect(toasts).toEqual([
       {
         title: "Some changes weren't saved",
         description:
-          "Shop Page wasn't removed: Live reads from it and another connection to the same account stays. Remove that one first.",
+          "Shop Page wasn't removed: Live reads from it and another connection to the same account stays. Remove that one first. Shop IG wasn't removed: this connection lost its access to the brand and is hidden, so it stays as it is.",
         variant: 'error',
       },
     ]);

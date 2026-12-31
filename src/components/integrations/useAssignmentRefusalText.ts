@@ -28,8 +28,10 @@ export function useAssignmentRefusalText(): (
             return uiText('assign_refused_remove_not_allowed', { v0 });
           case 'has_scheduled_posts':
             return uiText('assign_refused_scheduled', { v0 });
-          default: // 'twin_is_read'
+          case 'twin_is_read':
             return uiText('assign_refused_twin_is_read', { v0 });
+          default: // 'link_hidden'
+            return uiText('assign_refused_link_hidden', { v0 });
         }
       });
       if (refused.length > 3)
