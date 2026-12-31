@@ -618,6 +618,22 @@ describe('mergeGraphs', () => {
     expect(agent?.position.y).toBeGreaterThan(500);
   });
 
+  it('drops new work clear of a base node the incoming graph makes taller', () => {
+    const base = { nodes: [positioned('shared', 'nanoGen', 0, 0)], edges: [] };
+    const incoming = {
+      nodes: [
+        { ...positioned('shared', 'nanoGen', 0, 0), style: { width: 320, height: 1200 } },
+        positioned('new-work', 'string', 0, 0),
+      ],
+      edges: [],
+    };
+
+    const graph = mergeGraphs(base, incoming);
+
+    expect(graph.nodes.find((n) => n.id === 'shared')?.position).toEqual({ x: 0, y: 0 });
+    expect(graph.nodes.find((n) => n.id === 'new-work')?.position.y).toBeGreaterThanOrEqual(1200);
+  });
+
   it('updates a colliding node in place rather than duplicating or dropping it', () => {
     const base = { nodes: [positioned('prompt', 'string', 12, 34)], edges: [] };
     const incoming = buildWorkflowGraph([
