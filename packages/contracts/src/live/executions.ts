@@ -551,6 +551,43 @@ export const executionActorSchema = z.object({
 });
 export type ExecutionActor = z.infer<typeof executionActorSchema>;
 
+export const EXECUTION_SOURCE_REF_KINDS = [
+  'live_action',
+  'optimizer_action',
+  'optimizer_recommendation',
+] as const;
+export const executionSourceRefSchema = z.object({
+  kind: z.enum(EXECUTION_SOURCE_REF_KINDS),
+  id: z.string().min(1),
+});
+export type ExecutionSourceRef = z.infer<typeof executionSourceRefSchema>;
+
+/**
+ * When an Optimizer recommendation may stop being offered. `review`: the Optimizer's next cycle
+ * (portfolios.next_realloc_at), which drops it unless it still sees the reason — then it stays,
+ * with a new time. `backstop`: 7 days after the Optimizer last raised it, when no cycle ran
+ * (optimizer_expire_stale_recommendations). The earlier of the two.
+ */
+export const executionExpirySchema = z.object({
+  at: z.string(),
+  why: z.enum(['review', 'backstop']),
+});
+export type ExecutionExpiry = z.infer<typeof executionExpirySchema>;
+
+/** How long before it may go a recommendation reads as about to go (the card's warning). */
+export const EXECUTION_EXPIRY_WARN_HOURS = 6;
+
+/** Whether the card warns that the recommendation is about to go (or may already be gone). */
+export function executionExpiryIsNear(
+  expiry: ExecutionExpiry | null | undefined,
+  now: Date,
+  hours: number = EXECUTION_EXPIRY_WARN_HOURS,
+): boolean {
+  if (!expiry) return false;
+  const at = Date.parse(expiry.at);
+  return Number.isFinite(at) && at - now.getTime() <= hours * 3_600_000;
+}
+
 export const executionSchema = z.object({
   id: uuid,
   brandId: uuid,
@@ -572,10 +609,16 @@ export const executionSchema = z.object({
   measurements: z.array(executionMeasurementSchema),
   /** An Optimizer change or a decided Recommended action: shown, never run from here. */
   readOnly: z.boolean(),
-  /** The row a read-only item mirrors. */
-  sourceRef: z
-    .object({ kind: z.enum(['live_action', 'optimizer_action']), id: z.string().min(1) })
-    .nullable(),
+  /**
+   * The row an item comes from: a read-only mirror's (`live_action`, `optimizer_action`), or the
+   * Optimizer recommendation a plan applies (`optimizer_recommendation`, owner 2026-12-30): its
+   * id is optimizer.recommendations.id, marked applied once the change reads back.
+   */
+  sourceRef: executionSourceRefSchema.nullable(),
+  /**
+   * An Optimizer recommendation nobody decided yet: when it may stop being offered (only on those).
+   */
+  expiry: executionExpirySchema.nullable().optional(),
   executedAt: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -688,6 +731,11 @@ export const executionAccessSchema = z.object({
   canPropose: z.boolean(),
   /** An admin or owner: approves a change that waits for an admin. */
   canApproveAdmin: z.boolean().optional(),
+  /**
+   * Runs a change on a platform (the team: operator and up). Anyone else's approval of one waits
+   * for the team, and the page shows «Ejecutar» disabled with the reason (owner 2026-12-30).
+   */
+  canRun: z.boolean().optional(),
 });
 export type ExecutionAccess = z.infer<typeof executionAccessSchema>;
 
@@ -865,9 +913,7 @@ export function executionCardStateOf(
 }
 
 /** Where the plan's changes land: Meta, Google, or neither (a task, a Forge render, a post). */
-export function executionPlatformOf(
-  execution: Pick<Execution, 'steps'>,
-): 'meta' | 'google' | null {
+export function executionPlatformOf(execution: Pick<Execution, 'steps'>): 'meta' | 'google' | null {
   for (const step of execution.steps) {
     if (step.params.kind !== 'platform_change') continue;
     return step.params.write === 'google_ads' || step.diff.target?.platform === 'google_ads'
@@ -1152,16 +1198,21 @@ export const liveExecutionRowSchema = z.object({
 export type LiveExecutionRow = z.infer<typeof liveExecutionRowSchema>;
 
 /** What `body` holds: every Execution field the columns do not (steps live in their own rows). */
-export const liveExecutionBodySchema = executionSchema.pick({
-  summary: true,
-  checks: true,
-  credits: true,
-  approval: true,
-  expectedImpact: true,
-  requestedBy: true,
-  measurements: true,
-  language: true,
-});
+export const liveExecutionBodySchema = executionSchema
+  .pick({
+    summary: true,
+    checks: true,
+    credits: true,
+    approval: true,
+    expectedImpact: true,
+    requestedBy: true,
+    measurements: true,
+    language: true,
+  })
+  .extend({
+    /** The recommendation a plan applies; absent on rows stored before it was kept. */
+    sourceRef: executionSourceRefSchema.nullable().optional(),
+  });
 export type LiveExecutionBody = z.infer<typeof liveExecutionBodySchema>;
 
 export const liveExecutionStepRowSchema = z.object({
@@ -1226,6 +1277,7 @@ export function liveExecutionToRow(
     requestedBy: execution.requestedBy,
     measurements: execution.measurements,
     ...(execution.language ? { language: execution.language } : {}),
+    ...(execution.sourceRef ? { sourceRef: execution.sourceRef } : {}),
   };
   return {
     id: execution.id,
@@ -1325,7 +1377,7 @@ export function liveExecutionFromRows(
       r.session_agent && r.session_id ? { agent: r.session_agent, sessionId: r.session_id } : null,
     scheduledFor: r.scheduled_for,
     readOnly: false,
-    sourceRef: null,
+    sourceRef: body.data.sourceRef ?? null,
     executedAt: r.executed_at,
     createdAt: r.created_at,
     updatedAt: r.updated_at,

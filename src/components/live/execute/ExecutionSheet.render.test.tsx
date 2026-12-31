@@ -4,12 +4,12 @@
 // the plan is a read-only mirror, so the sheet draws the list's copy without a read).
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
+import type { Execution } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import commonEn from '../../../../messages/common/en.json';
 import commonEs from '../../../../messages/common/es.json';
-import type { Execution } from '@continuum/contracts';
 import { check, EXECUTE_BRAND_ID, execution, step } from './__fixtures__/executions';
 import type { Runner } from './parts';
 
@@ -28,7 +28,12 @@ beforeAll(async () => {
 }, COLD_IMPORT_TIMEOUT_MS);
 afterEach(cleanup);
 
-const runner: Runner = { run: async () => null, pending: false, refused: null, clearRefusal: () => {} };
+const runner: Runner = {
+  run: async () => null,
+  pending: false,
+  refused: null,
+  clearRefusal: () => {},
+};
 
 const plan = execution({
   title: 'Subir el presupuesto',
@@ -61,6 +66,7 @@ function Sheet({ locale, shown = plan }: { locale: 'es' | 'en'; shown?: Executio
           fallback={shown}
           canApprove
           canPropose
+          canRun
           runner={runner}
           onClose={() => {}}
         />
@@ -70,7 +76,9 @@ function Sheet({ locale, shown = plan }: { locale: 'es' | 'en'; shown?: Executio
 }
 
 const rows = () =>
-  Array.from(screen.getByTestId('execute-step-diff').querySelectorAll('li')).map((li) => li.textContent);
+  Array.from(screen.getByTestId('execute-step-diff').querySelectorAll('li')).map(
+    (li) => li.textContent,
+  );
 
 describe('the Execute sheet says the change as a person reads it', () => {
   it('a zero-decimal currency in English: yen are not divided by 100', () => {

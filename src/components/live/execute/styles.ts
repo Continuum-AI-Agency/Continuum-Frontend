@@ -152,6 +152,8 @@ export const EX_CARD_FOOT =
 export const EX_PEOPLE = 'inline-flex min-w-0 items-center gap-[6px] whitespace-nowrap';
 export const EX_WHEN =
   'inline-flex items-center gap-[4px] whitespace-nowrap text-[11px] text-[var(--live-chrome-ink-muted)] [&_svg]:size-[12px] [&_svg]:stroke-[1.75]';
+/** A recommendation in its last hours before it may go (EXECUTION_EXPIRY_WARN_HOURS). */
+export const EX_WHEN_WARN = `${EX_WHEN} font-medium text-[var(--live-chrome-warn)]`;
 export const EX_PBAR = 'h-[4px] overflow-hidden rounded-[2px] bg-[var(--live-chrome-line)]';
 export const EX_PBAR_FILL = 'block h-full rounded-[2px] bg-[var(--live-chrome-warn)]';
 

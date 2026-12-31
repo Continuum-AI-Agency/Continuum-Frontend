@@ -150,6 +150,12 @@ const ES = {
   since: (date: string) => `desde el ${date}`,
   today: 'hoy',
   yesterday: 'ayer',
+  tomorrow: 'mañana',
+  expires: (when: string) => `Vence ${when}`,
+  expiresHint:
+    'Si en su próxima revisión el Optimizer ya no ve el motivo, la recomendación se va. Apruébala o descártala antes.',
+  teamRuns:
+    'Solo el equipo hace cambios en la plataforma: queda en espera hasta que alguien del equipo lo ejecute.',
   credits: (n: number) => `${creditCount(n, 'es')} ${plural(n, 'crédito', 'créditos')}`,
   creditsFree: 'Sin costo',
   creditsEstimate: (n: number) =>
@@ -415,6 +421,12 @@ const EN: ExecuteCopy = {
   since: (date) => `since ${date}`,
   today: 'today',
   yesterday: 'yesterday',
+  tomorrow: 'tomorrow',
+  expires: (when) => `Expires ${when}`,
+  expiresHint:
+    'If the Optimizer no longer sees the reason at its next review, the recommendation goes. Approve or discard it before then.',
+  teamRuns:
+    'Only the team makes changes on the platform: it waits until someone on the team runs it.',
   credits: (n) => `${creditCount(n, 'en')} ${plural(n, 'credit', 'credits')}`,
   creditsFree: 'No cost',
   creditsEstimate: (n) => `Costs ${creditCount(n, 'en')} ${plural(n, 'credit', 'credits')}`,

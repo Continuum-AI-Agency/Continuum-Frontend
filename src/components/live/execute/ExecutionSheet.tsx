@@ -9,6 +9,7 @@
 import {
   type Execution,
   type ExecutionStep,
+  executionExpiryIsNear,
   executionHasRed,
   executionMoneyCurrency,
 } from '@continuum/contracts';
@@ -23,7 +24,7 @@ import {
 } from '@/components/ui/sheet';
 import { useExecution } from './api';
 import { useExecuteCopy, useExecuteLocale } from './copy';
-import { dayMonth, dayTime, diffRowWords, metricValue } from './format';
+import { dayMonth, dayTime, diffRowWords, metricValue, untilDay } from './format';
 import { canUndo, checkNameKeyOf } from './model';
 import { CreditsChip, InternalChip, OriginChip, type Runner, StatusPill } from './parts';
 import { exButton, exStatus } from './styles';
@@ -180,6 +181,7 @@ export function ExecutionSheet({
   fallback,
   canApprove,
   canPropose,
+  canRun,
   runner,
   onClose,
 }: {
@@ -189,6 +191,8 @@ export function ExecutionSheet({
   fallback: Execution | null;
   canApprove: boolean;
   canPropose: boolean;
+  /** Runs a platform change (the team). Anyone else approves it, and it waits for the team. */
+  canRun: boolean;
   runner: Runner;
   onClose: () => void;
 }) {
@@ -201,6 +205,8 @@ export function ExecutionSheet({
   const red = execution ? executionHasRed(execution) : false;
   const money = execution ? executionMoneyCurrency(execution) : null;
   const noteReady = !red || note.trim().length >= 10;
+  // A platform change only the team runs: shown to everyone, disabled with the reason for the rest.
+  const teamRuns = !canRun && (execution?.steps.some((s) => s.kind === 'platform_change') ?? false);
   const now = Date.now();
   const measureDue =
     execution?.status === 'done' &&
@@ -248,6 +254,19 @@ export function ExecutionSheet({
               {execution.readOnly ? (
                 <p className="m-0 rounded-[8px] bg-[var(--live-chrome-neutral-soft)] px-[10px] py-[8px] text-[11.5px] text-[var(--live-chrome-ink-muted)]">
                   {copy.readOnly}
+                </p>
+              ) : null}
+              {execution.status === 'pending_approval' && execution.expiry ? (
+                <p
+                  className={
+                    executionExpiryIsNear(execution.expiry, new Date())
+                      ? 'm-0 rounded-[8px] bg-[var(--live-chrome-warn-soft)] px-[10px] py-[8px] text-[11.5px] text-[var(--live-chrome-ink)]'
+                      : 'm-0 rounded-[8px] bg-[var(--live-chrome-neutral-soft)] px-[10px] py-[8px] text-[11.5px] text-[var(--live-chrome-ink-muted)]'
+                  }
+                  data-testid="execute-sheet-expiry"
+                >
+                  <b>{copy.expires(untilDay(execution.expiry.at, locale, new Date(), copy))}.</b>{' '}
+                  {copy.expiresHint}
                 </p>
               ) : null}
               {execution.expectedImpact ? (
@@ -399,7 +418,7 @@ export function ExecutionSheet({
                         type="button"
                         className={exButton('pri')}
                         onClick={() => approve(true)}
-                        disabled={runner.pending || !noteReady}
+                        disabled={runner.pending || !noteReady || teamRuns}
                         data-testid="execute-sheet-approve-run"
                       >
                         <Play aria-hidden="true" />
@@ -423,7 +442,7 @@ export function ExecutionSheet({
                       onClick={() =>
                         void runner.run({ kind: 'execute', id: execution.id }, copy.done.ran)
                       }
-                      disabled={runner.pending}
+                      disabled={runner.pending || teamRuns}
                       data-testid="execute-sheet-run"
                     >
                       <Play aria-hidden="true" />
@@ -458,6 +477,16 @@ export function ExecutionSheet({
                     </button>
                   ) : null}
                 </div>
+                {teamRuns &&
+                canApprove &&
+                (execution.status === 'pending_approval' || execution.status === 'scheduled') ? (
+                  <p
+                    className="text-[11px] text-[var(--live-chrome-ink-muted)]"
+                    data-testid="execute-sheet-team-runs"
+                  >
+                    {copy.teamRuns}
+                  </p>
+                ) : null}
               </div>
             ) : null}
           </>

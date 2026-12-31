@@ -3,7 +3,7 @@
 // («1.21%», «−10%»).
 
 import { describe, expect, it } from 'bun:test';
-import { metricValue, signedPercent } from './format';
+import { metricValue, signedPercent, untilDay } from './format';
 
 describe('Ejecutar figures', () => {
   it('says a change as a signed percent with no space before the sign', () => {
@@ -24,9 +24,20 @@ describe('Ejecutar figures', () => {
     expect(metricValue(8, 'cpc', 'es')).toBe('8.00');
   });
 
-  it('says a rate as a percent and a count in Mexico\'s marks', () => {
+  it("says a rate as a percent and a count in Mexico's marks", () => {
     expect(metricValue(1.21, 'ctr', 'es')).toBe('1.21%');
     expect(metricValue(1200, 'leads', 'es')).toBe('1,200');
     expect(metricValue(null, 'cpc', 'es', 'MXN')).toBe('—');
+  });
+});
+
+describe('when a recommendation may go', () => {
+  const words = { today: 'hoy', tomorrow: 'mañana' };
+  const now = new Date(2026, 11, 30, 9, 0);
+  const at = (d: Date) => d.toISOString();
+  it('says today or tomorrow with the hour, else the day', () => {
+    expect(untilDay(at(new Date(2026, 11, 30, 18, 15)), 'es', now, words)).toBe('hoy 18:15');
+    expect(untilDay(at(new Date(2026, 11, 31, 9, 5)), 'es', now, words)).toBe('mañana 09:05');
+    expect(untilDay(at(new Date(2027, 0, 5, 9, 0)), 'es', now, words)).toBe('5 ene');
   });
 });

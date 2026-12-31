@@ -47,6 +47,25 @@ const sameDay = (a: Date, b: Date) =>
   a.getMonth() === b.getMonth() &&
   a.getDate() === b.getDate();
 
+/** "hoy 18:15", "mañana 09:05", else "5 ene": when an Optimizer recommendation may go. */
+export function untilDay(
+  iso: string,
+  locale: ExecuteLocale,
+  now: Date,
+  words: { today: string; tomorrow: string },
+): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return '';
+  const time = at.toLocaleTimeString(intlLocale(locale), {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  if (sameDay(at, now)) return `${words.today} ${time}`;
+  if (sameDay(at, new Date(now.getTime() + 86_400_000))) return `${words.tomorrow} ${time}`;
+  return dayMonth(iso, locale);
+}
+
 /** "hoy", "ayer", else "mié 17". */
 export function relativeDay(
   iso: string,
