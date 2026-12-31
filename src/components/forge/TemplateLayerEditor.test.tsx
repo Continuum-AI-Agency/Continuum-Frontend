@@ -4322,6 +4322,29 @@ describe('TemplateLayerEditor', () => {
     ).toBeTruthy();
   });
 
+  test('coalesces edits while the previous composition is in flight', async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    revisionPreviews.mockImplementationOnce(async (id, request) => {
+      await held;
+      return composeRevision(id, request);
+    });
+    editor();
+    const input = await screen.findByLabelText('Position X');
+    fireEvent.change(input, { target: { value: '140' } });
+    await waitFor(() => expect(revisionPreviews).toHaveBeenCalledTimes(1));
+    fireEvent.change(input, { target: { value: '150' } });
+    fireEvent.change(input, { target: { value: '160' } });
+    await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+    expect(revisionPreviews).toHaveBeenCalledTimes(1);
+    release();
+    await screen.findByText('Composed preview');
+    expect(revisionPreviews).toHaveBeenCalledTimes(2);
+    expect(revisionPreviews.mock.calls[1]![1].edits.layers[0]?.x).toBe(160);
+  });
+
   test('a failed composition is a local estimate with a retry, not a successful preview', async () => {
     revisionPreviews.mockImplementation(async () => {
       throw new Error('Composition unavailable');
