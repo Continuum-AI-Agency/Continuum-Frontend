@@ -2,9 +2,11 @@ import { expect, test } from '@playwright/test';
 
 // One baseline per screen and language: the planner's failure screens as the owner approved them
 // (o1 week, o2 unconfirmed send, o3 one action per failure, o4 reschedule, o5 video-only post,
-// o6 image proportion). Captured once and compared as a buffer, like the Live gallery.
+// o6 image proportion), and o7: the o3 cards with the reasons the publish worker names since
+// 31 Dec (a refusal the platform does not explain, a temporary failure that outlasted its retries,
+// files outside a platform's limits). Captured once and compared as a buffer, like the Live gallery.
 
-const SHOTS = ['o1', 'o2', 'o3', 'o4', 'o5', 'o6'] as const;
+const SHOTS = ['o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7'] as const;
 const LANGS = ['es', 'en'] as const;
 /** Wednesday 30 Dec, 12:00 in Mexico City: the TikTok post of the 29th reschedules to the 31st. */
 const FROZEN_NOW = new Date('2026-12-30T18:00:00.000Z');

@@ -99,6 +99,9 @@ const PLANNER_COPY = {
   unconfirmed: ['plannerFailureUnconfirmedReason', 'plannerFailureUnconfirmedNext'],
   format_choice: ['plannerFailureFormatChoiceReason', 'plannerFailureFormatChoiceNext'],
   aspect_ratio: ['plannerFailureAspectReason', 'plannerFailureAspectNext'],
+  // Only the Backend's notice names it: a temporary failure that outlasted its retries, or a
+  // refusal the platform did not explain. The button reschedules.
+  platform_error: ['plannerFailurePlatformErrorReason', 'plannerFailurePlatformErrorNext'],
 } as const;
 
 type FailureCopy =
@@ -106,7 +109,10 @@ type FailureCopy =
   | (typeof PUBLISH_FAILURE_COPY)[keyof typeof PUBLISH_FAILURE_COPY];
 
 export function plannerFailureCopy(kind: PlannerFailureKind): FailureCopy {
-  return kind === 'unconfirmed' || kind === 'format_choice' || kind === 'aspect_ratio'
+  return kind === 'unconfirmed' ||
+    kind === 'format_choice' ||
+    kind === 'aspect_ratio' ||
+    kind === 'platform_error'
     ? PLANNER_COPY[kind]
     : PUBLISH_FAILURE_COPY[kind];
 }

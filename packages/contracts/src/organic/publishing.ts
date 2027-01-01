@@ -405,6 +405,9 @@ export const publishErrorCodeSchema = z.enum([
   // The caller expected another account than the draft's stamp: what the UI showed is stale.
   'account_mismatch',
   'media_missing',
+  // A file outside the platform's documented limits (format, size, duration, frame rate), found
+  // before anything was sent: the person changes the file (publisher `mediaPreflight.ts`).
+  'media_out_of_spec',
   // The draft resolved to no caption at all. A platform accepts a container with no caption
   // param and posts it blank, so this fails closed rather than publishing an empty post.
   'caption_missing',
@@ -473,6 +476,9 @@ export const publishFailureKindSchema = z.enum([
   'unconfirmed',
   // The post's only media is a video: the person picks Reel or another file (`choices`).
   'format_choice',
+  // The platform failed on its own side: a temporary fault that outlasted the retries, or a
+  // refusal it does not explain. Nothing on the post needs fixing: reschedule it.
+  'platform_error',
 ]);
 export type PublishFailureKind = z.infer<typeof publishFailureKindSchema>;
 

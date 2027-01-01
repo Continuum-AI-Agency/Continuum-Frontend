@@ -36,14 +36,19 @@ export const PLANNER_FAILURE_KINDS = [
   'format_choice',
   // An Instagram image outside 4:5 to 1.91:1.
   'aspect_ratio',
+  // The platform failed on its own side (retried until it gave up, or refused without a reason).
+  'platform_error',
 ] as const;
 export const plannerFailureKindSchema = z.enum(PLANNER_FAILURE_KINDS);
 export type PlannerFailureKind = z.infer<typeof plannerFailureKindSchema>;
 
-/** The kinds the free-text reading names (everything but the planner's own three). */
+/**
+ * The kinds the free-text reading names: everything but the planner's own three, and
+ * `platform_error`, which only the Backend's notice names.
+ */
 export type PublishFailureReadingKind = Exclude<
   PlannerFailureKind,
-  'unconfirmed' | 'format_choice' | 'aspect_ratio'
+  'unconfirmed' | 'format_choice' | 'aspect_ratio' | 'platform_error'
 >;
 
 export const PLANNER_FAILURE_ACTIONS = [
@@ -101,6 +106,8 @@ export const PLANNER_FAILURE_ACTION_BY_KIND: Record<
   tiktok_format: 'edit',
   linkedin_ads_only: 'integrations',
   unknown: 'support',
+  // Nothing on the post to fix: try another time.
+  platform_error: 'reschedule',
 };
 
 export function plannerFailureTone(kind: PlannerFailureKind): PlannerFailureTone {
@@ -134,6 +141,8 @@ const READING_KIND_BY_CODE: Partial<Record<PublishErrorCode, PublishFailureReadi
   media_missing: 'media',
   // An Instagram feed image outside 4:5 to 1.91:1: the person changes the image.
   media_aspect_out_of_range: 'media',
+  // A file outside the platform's limits, refused before it was sent.
+  media_out_of_spec: 'media',
   hyperframe_mp4_not_ready: 'media',
   caption_missing: 'not_ready',
   // A video-only post waits for the person to pick Reel or another file; nothing was sent.
@@ -254,6 +263,7 @@ export const PLANNER_FAILURE_WORDS: Readonly<Record<'es' | 'en', PlannerWords>> 
         'Esta publicación solo tiene un video. Elige cómo seguir; no se publica hasta que decidas.',
       aspect_ratio:
         'Instagram no acepta la proporción de esta imagen: usa una entre 4:5 (vertical) y 1.91:1 (horizontal).',
+      platform_error: 'La plataforma falló de su lado y no publicó esto',
     },
     next: {
       meta_permission: 'Vuelve a conectar con Facebook y acepta todos los permisos.',
@@ -276,6 +286,8 @@ export const PLANNER_FAILURE_WORDS: Readonly<Record<'es' | 'en', PlannerWords>> 
       unconfirmed: 'Revisa la cuenta antes de volver a publicarla.',
       format_choice: 'Elige si sale como Reel o cambia el archivo.',
       aspect_ratio: 'Cambia la imagen; hasta entonces no se publica.',
+      platform_error:
+        'No se publicó nada: vuelve a programarla; si se repite, contacta a soporte.',
     },
     action: {
       reconnect: 'Reconectar {platform}',
@@ -310,6 +322,7 @@ export const PLANNER_FAILURE_WORDS: Readonly<Record<'es' | 'en', PlannerWords>> 
         'This post only has a video. Choose how to continue; it won’t publish until you decide.',
       aspect_ratio:
         'Instagram doesn’t accept this image’s proportions: use one between 4:5 (vertical) and 1.91:1 (horizontal).',
+      platform_error: 'The platform failed on its side and did not post this',
     },
     next: {
       meta_permission: 'Reconnect with Facebook and accept all permissions.',
@@ -329,6 +342,8 @@ export const PLANNER_FAILURE_WORDS: Readonly<Record<'es' | 'en', PlannerWords>> 
       unconfirmed: 'Check the account before you publish it again.',
       format_choice: 'Choose to post it as a Reel or change the file.',
       aspect_ratio: 'Change the image; it won’t publish until then.',
+      platform_error:
+        'Nothing was posted: schedule it again; if it happens again, contact support.',
     },
     action: {
       reconnect: 'Reconnect {platform}',

@@ -2303,6 +2303,8 @@
   "plannerFailureFormatChoiceNext": "Choose to post it as a Reel or change the file.",
   "plannerFailureAspectReason": "Instagram doesn’t accept this image’s proportions: use one between 4:5 (vertical) and 1.91:1 (horizontal).",
   "plannerFailureAspectNext": "Change the image; it won’t publish until then.",
+  "plannerFailurePlatformErrorReason": "The platform failed on its side and did not post this",
+  "plannerFailurePlatformErrorNext": "Nothing was posted: schedule it again; if it happens again, contact support.",
   "reconnectBannerTitle": "Reconnect {platform}: {count, plural, one {# post is waiting} other {# posts are waiting}}",
   "reconnectBannerBody": "The connection expired, so they didn’t go out. Schedule them again afterwards.",
   "plannerRailFailed": "{count, plural, one {# post didn’t go out this week} other {# posts didn’t go out this week}}. Each card says what happened and what to do.",
