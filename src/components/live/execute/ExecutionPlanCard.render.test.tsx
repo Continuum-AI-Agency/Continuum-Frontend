@@ -63,6 +63,16 @@ const appliedOf = (e: Execution, init: Partial<ExecutionStep> = {}): Execution =
   })),
 });
 const applied = appliedOf(plan);
+/** The plan undone, the platform read back at the earlier value. */
+const undoneRead = (e: Execution): Execution => ({
+  ...e,
+  status: 'undone',
+  steps: e.steps.map((s) => ({
+    ...s,
+    status: 'undone',
+    result: s.result ? { ...s.result, undoVerified: verified } : s.result,
+  })),
+});
 const redPlan = execution({
   title: 'Programar el carrusel ayer',
   language: 'es',
@@ -549,13 +559,17 @@ describe('after approving', () => {
     expect(sent[0]?.path).toContain(liveExecutionsHttpPath('one', plan.id));
   });
 
-  it('a done step whose read-back did not match is "No se aplicó", never "Aplicado"', () => {
+  it('a done step whose read-back found another value is "No se aplicó", never "Aplicado"', () => {
     const unmatched = appliedOf(plan, {
       result: {
         summary: 'Aplicado.',
         platformRef: 'c-1',
         at: AT,
-        verified: { ...verified, matched: false },
+        verified: {
+          ...verified,
+          matched: false,
+          rows: [{ field: 'daily_budget', label: 'daily_budget', expected: 50000, actual: 40000 }],
+        },
       },
     });
     render(<Card frame={frameOf(unmatched)} />);
@@ -563,12 +577,79 @@ describe('after approving', () => {
     expect(screen.getByTestId('execution-plan-card').textContent).not.toContain('Aplicado en');
   });
 
-  it('"Deshacer" undoes the whole change and the card says "Deshecho"', async () => {
-    reply = {
+  it('sent and not read back is «Enviado · sin confirmar», with «Deshacer» still there (QE-02)', async () => {
+    const sentOnly = appliedOf(plan, {
+      result: {
+        summary: 'Aplicado.',
+        platformRef: 'c-1',
+        at: AT,
+        verified: { at: AT, method: 'receipt', matched: false, rows: [] },
+      },
+    });
+    reply = undoneRead(sentOnly);
+    render(<Card frame={frameOf(sentOnly)} />);
+    expect(stateText()).toBe('Enviado · sin confirmar');
+    const card = screen.getByTestId('execution-plan-card').textContent ?? '';
+    expect(card).not.toContain('Aplicado');
+    expect(card).not.toContain('Confirmado');
+    expect(screen.getByTestId('execution-plan-unconfirmed').textContent).toBe(
+      'Meta recibió el cambio, pero al releerlo no se pudo confirmar. Revísalo en Meta o deshazlo.',
+    );
+    expect(screen.queryByTestId('execution-plan-confirmed')).toBeNull();
+    await click('execution-plan-undo');
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(sent[0]?.path).toBe(liveExecutionsHttpPath('undo', plan.id));
+    await waitFor(() => expect(stateText()).toBe('Deshecho'));
+  });
+
+  it("an old row confirmed by Meta's own receipt is not «Aplicado» either (QE-02)", () => {
+    const legacy = appliedOf(plan, {
+      result: {
+        summary: 'Aplicado.',
+        platformRef: 'c-1',
+        at: AT,
+        verified: { at: AT, method: 'receipt', matched: true, rows: [] },
+      },
+    });
+    render(<Card frame={frameOf(legacy, MEMBER)} locale="en" />);
+    expect(stateText()).toBe('Enviado · sin confirmar');
+  });
+
+  it('an undo sent and not read back says so, and never «Volvió al valor anterior» (QE-02)', () => {
+    const undoneSent: Execution = {
       ...applied,
       status: 'undone',
-      steps: applied.steps.map((s) => ({ ...s, status: 'undone' })),
+      steps: applied.steps.map((s) => ({
+        ...s,
+        status: 'undone',
+        result: s.result
+          ? { ...s.result, undoVerified: { at: AT, method: 'receipt', matched: false, rows: [] } }
+          : s.result,
+      })),
     };
+    render(<Card frame={frameOf(undoneSent)} />);
+    expect(stateText()).toBe('Deshacer enviado · sin confirmar');
+    expect(screen.getByTestId('execution-plan-undo-unconfirmed').textContent).toBe(
+      'Se pidió volver al valor anterior; al releerlo no se pudo confirmar. Revísalo en Meta.',
+    );
+    expect(screen.queryByTestId('execution-plan-undone')).toBeNull();
+    expect(screen.queryByTestId('execution-plan-undo')).toBeNull();
+  });
+
+  it('an English brand reads the new states in English', () => {
+    const english = { ...plan, language: 'en' as const };
+    const sentOnly = appliedOf(english, {
+      result: { summary: 'Applied.', platformRef: 'c-1', at: AT, verified: null },
+    });
+    render(<Card frame={frameOf(sentOnly)} />);
+    expect(stateText()).toBe('Sent · not confirmed');
+    expect(screen.getByTestId('execution-plan-unconfirmed').textContent).toBe(
+      'Meta took the change, but reading it back could not confirm it. Check it in Meta or undo it.',
+    );
+  });
+
+  it('"Deshacer" undoes the whole change and the card says "Deshecho"', async () => {
+    reply = undoneRead(applied);
     render(<Card frame={frameOf(applied)} />);
     await click('execution-plan-undo');
     await waitFor(() => expect(writes()).toHaveLength(1));
@@ -617,11 +698,7 @@ describe('after approving', () => {
 
   it('a Google creation offers "Pausar", and a paused one says so', async () => {
     const created = appliedOf(plan, { undo: { available: true, reason: null, verb: 'pause' } });
-    reply = {
-      ...created,
-      status: 'undone',
-      steps: created.steps.map((s) => ({ ...s, status: 'undone' })),
-    };
+    reply = undoneRead(created);
     render(<Card frame={frameOf(created)} />);
     expect(screen.getByTestId('execution-plan-undo').textContent).toBe('Pausar');
     await click('execution-plan-undo');

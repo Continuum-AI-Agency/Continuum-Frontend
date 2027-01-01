@@ -669,6 +669,7 @@ export function callLeftoverStateOf(state: ExecutionCardState | null): CallLefto
     case 'to_approve':
     case 'applying':
     case 'waiting_admin':
+    case 'sent_unconfirmed':
       return 'in_progress';
     default:
       return 'not_yet';

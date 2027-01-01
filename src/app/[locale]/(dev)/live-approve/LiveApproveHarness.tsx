@@ -3,9 +3,11 @@
 // The Ejecutar card as the Live chat draws it (ExecutionPlanCard, the real component, its real
 // buttons and copy), on invented data in the brand's language. Stand-in: the Backend. The
 // executions routes are answered in the page: "Aplicar en Meta" answers after a pause with the
-// change applied and read back, "Deshacer" with it undone; nothing leaves the browser.
+// change applied and read back, "Deshacer" with it undone and read back; nothing leaves the browser.
 //
-//   ?lang=es|en   the brand's language (the card's words follow it)
+//   ?lang=es|en            the brand's language (the card's words follow it)
+//   ?unread=apply,undo     Meta takes the write but nothing reads it back: «Enviado · sin
+//                          confirmar» / «Deshacer enviado · sin confirmar» (QE-02)
 
 import {
   type Execution,
@@ -74,7 +76,10 @@ function planOf(language: 'es' | 'en'): Execution {
 
 const at = () => new Date().toISOString();
 
-function appliedOf(plan: Execution): Execution {
+/** Nothing read the platform back: the platform only took the write. */
+const sentOnly = () => ({ at: at(), method: 'receipt' as const, matched: false, rows: [] });
+
+function appliedOf(plan: Execution, read: boolean): Execution {
   const field = plan.steps[0]?.diff.rows[0]?.label ?? 'daily_budget';
   return {
     ...plan,
@@ -88,12 +93,14 @@ function appliedOf(plan: Execution): Execution {
           summary: 'Applied.',
           platformRef: 'c-1',
           at: at(),
-          verified: {
-            at: at(),
-            method: 'platform_read',
-            matched: true,
-            rows: [{ field: 'daily_budget', label: field, expected: 50000, actual: 50000 }],
-          },
+          verified: read
+            ? {
+                at: at(),
+                method: 'platform_read',
+                matched: true,
+                rows: [{ field: 'daily_budget', label: field, expected: 50000, actual: 50000 }],
+              }
+            : sentOnly(),
         },
         finishedAt: at(),
       }),
@@ -101,16 +108,33 @@ function appliedOf(plan: Execution): Execution {
   };
 }
 
-function undoneOf(applied: Execution): Execution {
+function undoneOf(applied: Execution, read: boolean): Execution {
+  const field = applied.steps[0]?.diff.rows[0]?.label ?? 'daily_budget';
   return {
     ...applied,
     status: 'undone',
-    steps: applied.steps.map((s): ExecutionStep => ({ ...s, status: 'undone' })),
+    steps: applied.steps.map(
+      (s): ExecutionStep => ({
+        ...s,
+        status: 'undone',
+        result: s.result && {
+          ...s.result,
+          undoVerified: read
+            ? {
+                at: at(),
+                method: 'platform_read',
+                matched: true,
+                rows: [{ field: 'daily_budget', label: field, expected: 40000, actual: 40000 }],
+              }
+            : sentOnly(),
+        },
+      }),
+    ),
   };
 }
 
 /** The executions routes, answered in the page from the plan's own state. */
-function installStandInBackend(plan: Execution) {
+function installStandInBackend(plan: Execution, unread: ReadonlySet<string>) {
   let current = plan;
   const approve = liveExecutionsHttpPath('approve', plan.id);
   const undo = liveExecutionsHttpPath('undo', plan.id);
@@ -125,12 +149,12 @@ function installStandInBackend(plan: Execution) {
     const url = new URL(href, window.location.href);
     if (url.pathname === approve) {
       await new Promise((resolve) => setTimeout(resolve, APPLY_MS));
-      current = appliedOf(current);
+      current = appliedOf(current, !unread.has('apply'));
       return reply();
     }
     if (url.pathname === undo) {
       await new Promise((resolve) => setTimeout(resolve, UNDO_MS));
-      current = undoneOf(current);
+      current = undoneOf(current, !unread.has('undo'));
       return reply();
     }
     if (url.pathname === one) return reply();
@@ -142,10 +166,11 @@ function installStandInBackend(plan: Execution) {
 export function LiveApproveHarness() {
   const params = useSearchParams();
   const language = params.get('lang') === 'en' ? 'en' : 'es';
+  const unread = params.get('unread') ?? '';
   const words = WORDS[language];
   const { client, frame } = useMemo(() => {
     const plan = planOf(language);
-    if (typeof window !== 'undefined') installStandInBackend(plan);
+    if (typeof window !== 'undefined') installStandInBackend(plan, new Set(unread.split(',')));
     const frame: LiveExecutionPlanFrame = {
       partId: `execution:${plan.id}`,
       execution: plan,
@@ -154,7 +179,7 @@ export function LiveApproveHarness() {
     };
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return { client, frame };
-  }, [language]);
+  }, [language, unread]);
 
   return (
     <NextIntlClientProvider locale={language} messages={{}} timeZone="UTC">

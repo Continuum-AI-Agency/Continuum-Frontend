@@ -161,6 +161,12 @@ export const liveActionReceiptSchema = z.object({
   revertUnavailableReason: z.string().optional(),
   /** The platform's (or the source's) id for the write: an operation id, a rule id, a job id. */
   platformRef: z.string().nullable(),
+  /**
+   * The source read the platform again and it holds the approved value: only then the receipt says
+   * «Aplicado». Absent or false: the write was sent and taken, not confirmed («Enviado · sin
+   * confirmar»; QE-03, 2026-12-31). Receipts stored before it carry none.
+   */
+  verified: z.boolean().optional(),
 });
 export type LiveActionReceipt = z.infer<typeof liveActionReceiptSchema>;
 
@@ -400,6 +406,8 @@ export const liveActionOutcomeSchema = z.object({
   error: z.string().optional(),
   /** The refusal's code (`needs_admin`, `read_only`, `preview_expired`, `tool_conflict`…). */
   code: z.string().optional(),
+  /** Executed and read back (the receipt's `verified`): the count says «aplicadas» only for these. */
+  verified: z.boolean().optional(),
 });
 export type LiveActionOutcome = z.infer<typeof liveActionOutcomeSchema>;
 

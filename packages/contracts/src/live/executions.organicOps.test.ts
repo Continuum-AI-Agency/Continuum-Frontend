@@ -104,7 +104,8 @@ const execution = (
 
 describe('the card on a planner fix', () => {
   it('says applied only after the planner read it back', () => {
-    expect(executionCardStateOf(execution({}))).toBe('not_applied');
+    // Done with no read of the planner: sent, not confirmed (never "Aplicado").
+    expect(executionCardStateOf(execution({}))).toBe('sent_unconfirmed');
     expect(
       executionCardStateOf(
         execution({
@@ -114,6 +115,14 @@ describe('the card on a planner fix', () => {
         }),
       ),
     ).toBe('applied');
+    // Production files the planner row's read under `receipt` (plannerFix.ts PLANNER_METHOD): a
+    // read that matched confirms the fix; one that did not match does not.
+    const planner = (matched: boolean) =>
+      execution({
+        result: { verified: { at: 'now', method: 'receipt', matched, rows: [] } } as never,
+      });
+    expect(executionCardStateOf(planner(true))).toBe('applied');
+    expect(executionCardStateOf(planner(false))).toBe('sent_unconfirmed');
   });
 
   it('keeps an approve step applied on its own word, as before', () => {

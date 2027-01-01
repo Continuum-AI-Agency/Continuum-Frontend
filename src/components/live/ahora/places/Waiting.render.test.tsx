@@ -25,13 +25,28 @@ const COLD_IMPORT_TIMEOUT_MS = 30_000;
 let answer: (action: LiveInboxAction) => LiveActionDecisionResponse;
 let scene: 'morning' | 'afternoon' | 'paused' = 'morning';
 const approved: string[] = [];
+/** «Deshacer»: the reverse Action the Backend files, and how approving it answers. */
+const reverses = new Map<string, LiveInboxAction>();
+let undoAnswer: (reverse: LiveInboxAction) => LiveActionDecisionResponse;
+const REVERSE_ID = '00000000-0000-4000-8000-0000000000e1';
 
 mock.module('@/lib/api/http', () => {
   const request = async ({ path, method = 'GET' }: { path: string; method?: string }) => {
+    const revert = /^\/api\/live\/actions\/([^/]+)\/revert$/.exec(path);
+    if (revert && method === 'POST') {
+      const id = decodeURIComponent(revert[1] ?? '');
+      const action = ahoraSceneInbox('morning', 'es').actions.find((one) => one.id === id);
+      if (!action) throw new ApiError('not found', 404);
+      const reverse = { ...action, id: REVERSE_ID, title: `Deshacer: ${action.title}` };
+      reverses.set(REVERSE_ID, reverse);
+      return { action: reverse };
+    }
     const approve = /^\/api\/live\/actions\/([^/]+)\/approve$/.exec(path);
     if (approve && method === 'POST') {
       const id = decodeURIComponent(approve[1] ?? '');
       approved.push(id);
+      const reverse = reverses.get(id);
+      if (reverse) return undoAnswer(reverse);
       const action = ahoraSceneInbox('morning', 'es').actions.find((one) => one.id === id);
       if (!action) throw new ApiError('not found', 404);
       return answer(action);
@@ -70,6 +85,7 @@ beforeAll(async () => {
 afterEach(() => {
   cleanup();
   approved.length = 0;
+  reverses.clear();
 });
 
 const messages = Object.fromEntries(
@@ -81,21 +97,33 @@ const messages = Object.fromEntries(
   ),
 ) as Record<string, Record<string, string>>;
 
-const executed = (action: LiveInboxAction): LiveActionDecisionResponse => ({
-  outcome: { id: action.id, ok: true, status: 'executed' },
-  action: {
-    ...action,
-    status: 'executed',
-    receipt: {
-      before: action.before,
-      after: action.after,
-      executedAt: '2026-12-30T15:00:00.000Z',
-      summary: 'Leído de vuelta en Meta: en pausa',
-      revertPayload: null,
-      platformRef: 'op-1',
+/** The source ran it; `verified` = the Backend read the platform back and it held (QE-03). */
+const executedAs =
+  (verified: boolean, undoable = false) =>
+  (action: LiveInboxAction): LiveActionDecisionResponse => ({
+    outcome: { id: action.id, ok: true, status: 'executed', verified },
+    action: {
+      ...action,
+      status: 'executed',
+      receipt: {
+        before: action.before,
+        after: action.after,
+        executedAt: '2026-12-30T15:00:00.000Z',
+        summary: 'Leído de vuelta en Meta: en pausa',
+        revertPayload: undoable
+          ? {
+              tool: 'paid_manage',
+              action: 'update_entity',
+              args: { status: 'ACTIVE' },
+              label: 'Vuelve a activarla',
+            }
+          : null,
+        platformRef: 'op-1',
+        verified,
+      },
     },
-  },
-});
+  });
+const executed = executedAs(true);
 
 function draw({
   at = 'morning',
@@ -183,6 +211,88 @@ describe('«Lo que espera de ti» on Ahora', () => {
       expect(within(row).getByTestId('live-ahora-applied').textContent).toBe('Aplicado en Meta'),
     );
     expect(approved).toEqual([ahoraSceneInbox('morning', 'es').actions[0]?.id]);
+  });
+
+  it('sent and not read back says «Enviado · sin confirmar», never «Aplicado» (QE-03)', async () => {
+    answer = executedAs(false);
+    draw();
+    const row = rowOf('Pausar «Prospección');
+    fireEvent.click(within(row).getByTestId('live-ahora-apply'));
+    await waitFor(() =>
+      expect(within(row).getByTestId('live-ahora-sent').textContent).toBe(
+        'Enviado · sin confirmar',
+      ),
+    );
+    expect(within(row).queryByTestId('live-ahora-applied')).toBeNull();
+    expect(row.textContent).not.toContain('Aplicado');
+  });
+
+  it('«Deshacer» after «Aplicado» files the reverse, approves it and says «Deshecho» once read back (QE-26)', async () => {
+    answer = executedAs(true, true);
+    undoAnswer = executedAs(true);
+    draw();
+    const row = rowOf('Pausar «Prospección');
+    fireEvent.click(within(row).getByTestId('live-ahora-apply'));
+    await waitFor(() =>
+      expect(within(row).getByTestId('live-ahora-undo').textContent).toBe('Deshacer'),
+    );
+    fireEvent.click(within(row).getByTestId('live-ahora-undo'));
+    await waitFor(() =>
+      expect(within(row).getByTestId('live-ahora-undone').textContent).toBe('Deshecho'),
+    );
+    expect(approved).toEqual([ahoraSceneInbox('morning', 'es').actions[0]?.id, REVERSE_ID]);
+    expect(within(row).queryByTestId('live-ahora-undo')).toBeNull();
+  });
+
+  it('«Deshacer» of a change only sent, and an undo not read back, say so (QE-26)', async () => {
+    answer = executedAs(false, true);
+    undoAnswer = executedAs(false);
+    draw();
+    const row = rowOf('Pausar «Prospección');
+    fireEvent.click(within(row).getByTestId('live-ahora-apply'));
+    await waitFor(() => expect(within(row).getByTestId('live-ahora-sent')).toBeTruthy());
+    fireEvent.click(within(row).getByTestId('live-ahora-undo'));
+    await waitFor(() =>
+      expect(within(row).getByTestId('live-ahora-undone').textContent).toBe(
+        'Deshacer enviado · sin confirmar',
+      ),
+    );
+    // Told like «Enviado · sin confirmar» (the warning tone), not like a quiet «Deshecho».
+    expect(within(row).getByTestId('live-ahora-undone').getAttribute('data-state')).toBe(
+      'undo_sent',
+    );
+  });
+
+  it('an undo the platform refused keeps «Deshacer» and says why (QE-26)', async () => {
+    answer = executedAs(true, true);
+    undoAnswer = (reverse) => ({
+      outcome: {
+        id: reverse.id,
+        ok: false,
+        code: 'upstream_error',
+        error: 'Meta no tomó el cambio.',
+      },
+      action: reverse,
+    });
+    draw();
+    const row = rowOf('Pausar «Prospección');
+    fireEvent.click(within(row).getByTestId('live-ahora-apply'));
+    await waitFor(() => expect(within(row).getByTestId('live-ahora-undo')).toBeTruthy());
+    fireEvent.click(within(row).getByTestId('live-ahora-undo'));
+    await waitFor(() =>
+      expect(within(row).getByRole('alert').textContent).toBe('Meta no tomó el cambio.'),
+    );
+    expect(within(row).getByTestId('live-ahora-applied').textContent).toBe('Aplicado en Meta');
+    expect(within(row).getByTestId('live-ahora-undo')).toBeTruthy();
+  });
+
+  it('offers no «Deshacer» when the change has no way back', async () => {
+    answer = executed;
+    draw();
+    const row = rowOf('Pausar «Prospección');
+    fireEvent.click(within(row).getByTestId('live-ahora-apply'));
+    await waitFor(() => expect(within(row).getByTestId('live-ahora-applied')).toBeTruthy());
+    expect(within(row).queryByTestId('live-ahora-undo')).toBeNull();
   });
 
   it('says it was approved, not applied, when the source has not run it yet', async () => {

@@ -461,17 +461,30 @@ function Receipt({
         dateStyle: 'medium',
         timeStyle: 'short',
       });
+  // «Aplicado» only after a confirming re-read (QE-03): a platform write the Backend could not read
+  // back says it was sent. A change inside Continuum has no platform to read.
+  const confirmed = receipt.verified || !data.writesPlatform;
   return (
     <section
-      className="flex flex-col gap-1.5 rounded-md border border-success/30 px-3 py-2.5"
+      className={cn(
+        'flex flex-col gap-1.5 rounded-md border px-3 py-2.5',
+        confirmed ? 'border-success/30' : 'border-warning/40',
+      )}
+      data-state={confirmed ? 'applied' : 'sent_unconfirmed'}
       data-testid="executable-receipt"
     >
       <div className="flex items-center justify-between gap-2">
-        <h4 className="flex items-center gap-1.5 font-medium text-success-ink text-xs">
-          <Check className="size-3.5" aria-hidden />
-          {copy.receiptTitle}
-        </h4>
-        <span className="text-muted-foreground text-xs">{copy.doneAt(time)}</span>
+        {confirmed ? (
+          <h4 className="flex items-center gap-1.5 font-medium text-success-ink text-xs">
+            <Check className="size-3.5" aria-hidden />
+            {copy.receiptTitle}
+          </h4>
+        ) : (
+          <h4 className="font-medium text-warning text-xs">{copy.unconfirmedTitle}</h4>
+        )}
+        <span className="text-muted-foreground text-xs">
+          {confirmed ? copy.doneAt(time) : copy.sentAt(time)}
+        </span>
       </div>
       <p className="text-xs leading-snug">{receipt.summary}</p>
       <div className="flex flex-wrap items-center justify-between gap-2">

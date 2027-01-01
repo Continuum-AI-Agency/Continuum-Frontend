@@ -287,6 +287,50 @@ describe('executable form on recorded beta-brand modules', () => {
     expect(sent[1]?.body.moduleId).toBe(recorded.guardrailUndoPreview.id);
   });
 
+  // «Aplicado» only after a confirming re-read (QE-03): a form that writes to the platform says
+  // «Enviado · sin confirmar» until the Backend read the new value back.
+  const platformReceipt = (verified: boolean | undefined): LiveModule => {
+    const module = recorded.guardrailReceipt;
+    const data = module.envelope.data as { receipt: Record<string, unknown> };
+    return {
+      ...module,
+      envelope: {
+        ...module.envelope,
+        data: {
+          ...data,
+          writesPlatform: true,
+          receipt: { ...data.receipt, ...(verified === undefined ? {} : { verified }) },
+        },
+      },
+    } as LiveModule;
+  };
+
+  it('a platform write read back says «Aplicado»; one only sent says «Enviado · sin confirmar»', () => {
+    const { unmount } = render(
+      <Providers locale="es">
+        <Executable.ExecutableForm module={platformReceipt(true)} />
+      </Providers>,
+    );
+    const read = screen.getByTestId('executable-receipt');
+    expect(within(read).getByRole('heading').textContent).toBe('Hecho');
+    expect(read.textContent).toContain('Aplicado ');
+    unmount();
+    for (const verified of [false, undefined]) {
+      const { unmount: drop } = render(
+        <Providers locale="es">
+          <Executable.ExecutableForm module={platformReceipt(verified)} />
+        </Providers>,
+      );
+      const receipt = screen.getByTestId('executable-receipt');
+      expect(within(receipt).getByRole('heading').textContent).toBe('Enviado · sin confirmar');
+      expect(receipt.textContent).not.toContain('Aplicado');
+      expect(receipt.textContent).toContain('Enviado ');
+      // The way back stays: an unconfirmed change may still have landed.
+      expect(within(receipt).getByTestId('executable-undo')).toBeTruthy();
+      drop();
+    }
+  });
+
   it('asks to preview again once a value changes after the preview', async () => {
     render(
       <Providers locale="en">
