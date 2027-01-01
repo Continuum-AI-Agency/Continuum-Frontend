@@ -32,15 +32,30 @@ import {
   liveExecutionPlanFrameSchema,
 } from '@continuum/contracts';
 import { useEffect, useState } from 'react';
-import { Check, ListChecks, Pause, Pencil, Play, RotateCcw, X } from '@/components/icons';
+import {
+  ArrowUpRight,
+  Check,
+  Circle,
+  Coins,
+  Eye,
+  ListChecks,
+  Lock,
+  Pause,
+  Pencil,
+  Play,
+  RotateCcw,
+  Spinner,
+  X,
+} from '@/components/icons';
 import { useLiveContext } from '../shell/LiveContext';
 import { useExecution } from './api';
 import { cardCopyFor, cardDateOf, cardTimeOf } from './cardCopy';
 import { executeCopyFor } from './copy';
+import { openExecute } from './events';
 import { diffRowWords } from './format';
 import { wasReadBack } from './model';
 import { InternalChip, OriginChip, useExecuteRunner } from './parts';
-import { exButton, exStatus, type StatusTone } from './styles';
+import { EX_LINK, exButton, exStatus, type StatusTone } from './styles';
 
 const MAX_STEPS = 3;
 const MAX_ROWS = 2;
@@ -129,6 +144,24 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
     .filter((step) => isPlatformStep(step) || isPlannerFixStep(step.params))
     .find((step) => step.result?.verified?.matched);
   const verified = verifiedStep?.result?.verified;
+  // The approved card (approve-card, 2026-12-28): where the change lands (the platform and the
+  // object, under the title; who proposed it keeps its chip), whether it can be undone, how far
+  // "Aplicando…" got, and the way to Ejecutar.
+  const platformSteps = execution.steps.filter(isPlatformStep);
+  const landsOn = where ? (platformSteps[0]?.diff.target ?? null) : null;
+  const reversible =
+    where !== null &&
+    platformSteps.length > 0 &&
+    platformSteps.every((s) => s.changeClass === 'reversible' || s.changeClass === 'needs_admin');
+  // The write answered and the read-back is what is left (the card follows the plan while it runs).
+  const rereading = platformSteps.length > 0 && platformSteps.every((s) => s.status === 'done');
+  const backTo = (() => {
+    if (undonePaused) return null;
+    const rows = platformSteps.flatMap((s) => s.diff.rows.map((row) => ({ row, target: s.diff.target })));
+    const only = rows.length === 1 ? rows[0] : undefined;
+    return only ? diffRowWords(only.row, only.target, language).before : null;
+  })();
+  const seesExecute = state === 'waiting_admin' || state === 'applied' || state === 'undone';
 
   const settle = (next: Execution | null) => {
     if (next) setAnswer(next);
@@ -187,7 +220,11 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
     >
       <div className="flex flex-wrap items-center gap-[6px]">
         <span className="text-[10px] tracking-[0.07em] text-[var(--live-chrome-ink-muted)] uppercase">
-          {state === 'task_open' || state === 'task_done' ? words.taskEyebrow : words.eyebrow}
+          {state === 'task_open' || state === 'task_done'
+            ? words.taskEyebrow
+            : where
+              ? words.eyebrowOn(where)
+              : words.eyebrow}
         </span>
         <span className="flex-1" />
         <span className={exStatus(STATE_TONE[state])} data-testid="execution-plan-state">
@@ -223,6 +260,20 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
         </div>
       )}
       <div className="flex flex-wrap items-center gap-[6px]">
+        {landsOn ? (
+          <span
+            className="flex min-w-0 items-center gap-[6px]"
+            data-testid="execution-plan-where"
+          >
+            <span className="inline-flex h-[20px] items-center gap-[5px] whitespace-nowrap rounded-full bg-[var(--live-chrome-accent-soft)] px-[7px] text-[10.5px] font-semibold text-[var(--live-chrome-accent-ink)]">
+              <span aria-hidden="true" className="size-[6px] rounded-full bg-current" />
+              {where}
+            </span>
+            <span className="min-w-0 truncate text-[11.5px] text-[var(--live-chrome-ink-muted)]">
+              {landsOn.name}
+            </span>
+          </span>
+        ) : null}
         <OriginChip source={execution.source} />
         <InternalChip execution={execution} />
         {reds > 0 ? (
@@ -243,6 +294,8 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
             <span className="font-medium">{step.title}</span>
             {step.diff.rows.slice(0, MAX_ROWS).map((row) => {
               const said = diffRowWords(row, step.diff.target, language);
+              // Undone, the row reads the way it went: from the new value back to the old one.
+              const back = state === 'undone' && !undonePaused;
               return (
                 <span
                   key={row.field}
@@ -251,10 +304,18 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
                 >
                   <span className="text-[var(--live-chrome-ink-muted)]">{said.label}</span>
                   <span className="line-through decoration-[var(--live-chrome-ink-faint)]">
-                    {said.before}
+                    {back ? said.after : said.before}
                   </span>
                   <span aria-hidden="true">→</span>
-                  <b className="font-semibold">{said.after}</b>
+                  <b
+                    className={
+                      state === 'applied'
+                        ? 'font-semibold text-[var(--live-chrome-good)]'
+                        : 'font-semibold'
+                    }
+                  >
+                    {back ? said.before : said.after}
+                  </b>
                 </span>
               );
             })}
@@ -275,6 +336,7 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
         </p>
       ) : null}
       {state === 'to_approve' ? (
+        <div className="flex flex-wrap items-center gap-x-[10px] gap-y-[2px]">
         <p className={line} data-testid="execution-plan-credits">
           {credits.unmetered
             ? copy.creditsUnmetered
@@ -290,11 +352,39 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
             </b>
           ) : null}
         </p>
+        {noWayBack ? (
+          <span
+            className="inline-flex items-center gap-[4px] text-[11.5px] font-semibold text-[var(--live-chrome-bad)]"
+            data-testid="execution-plan-reversible"
+          >
+            <Lock aria-hidden="true" className="size-[12px]" />
+            {words.irreversible}
+          </span>
+        ) : reversible ? (
+          <span
+            className="inline-flex items-center gap-[4px] text-[11.5px] text-[var(--live-chrome-ink-muted)]"
+            data-testid="execution-plan-reversible"
+          >
+            <RotateCcw aria-hidden="true" className="size-[12px]" />
+            {words.reversible}
+          </span>
+        ) : null}
+        </div>
       ) : null}
 
-      {state === 'applying' ? (
+      {state === 'applying' && where ? (
+        <ol
+          className="m-0 grid list-none gap-[4px] p-0 text-[11.5px]"
+          role="status"
+          data-testid="execution-plan-applying"
+        >
+          <ApplyStep phase="done">{words.stepPreview}</ApplyStep>
+          <ApplyStep phase={rereading ? 'done' : 'now'}>{words.stepApply(where)}</ApplyStep>
+          <ApplyStep phase={rereading ? 'now' : 'next'}>{words.stepReread(where)}</ApplyStep>
+        </ol>
+      ) : state === 'applying' ? (
         <p className={line} role="status" data-testid="execution-plan-applying">
-          {words.applying(where ?? 'Continuum')}
+          {words.applying('Continuum')}
         </p>
       ) : null}
       {state === 'waiting_admin' ? (
@@ -303,14 +393,21 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
         </p>
       ) : null}
       {state === 'applied' ? (
-        <p
-          className="m-0 flex items-center gap-[5px] text-[11.5px] font-medium text-[var(--live-chrome-good)]"
-          data-testid="execution-plan-confirmed"
-        >
-          <Check aria-hidden="true" className="size-[13px]" />
-          {verified && verifiedStep && wasReadBack(verifiedStep)
-            ? words.readBack(cardTimeOf(verified.at, language))
-            : words.receipt(where ?? 'Continuum', cardTimeOf(verified?.at ?? execution.updatedAt, language))}
+        <p className="m-0 flex flex-wrap items-center gap-x-[10px] gap-y-[2px] text-[11.5px] text-[var(--live-chrome-ink-muted)]">
+          <span className="inline-flex items-center gap-[5px]" data-testid="execution-plan-confirmed">
+            <Eye aria-hidden="true" className="size-[13px]" />
+            {verified && verifiedStep && wasReadBack(verifiedStep)
+              ? where
+                ? words.readBackOn(where, cardTimeOf(verified.at, language))
+                : words.readBack(cardTimeOf(verified.at, language))
+              : words.receipt(where ?? 'Continuum', cardTimeOf(verified?.at ?? execution.updatedAt, language))}
+          </span>
+          {!credits.unmetered && credits.total > 0 ? (
+            <span className="inline-flex items-center gap-[4px]" data-testid="execution-plan-charged">
+              <Coins aria-hidden="true" className="size-[12px]" />
+              {copy.credits(credits.total)}
+            </span>
+          ) : null}
         </p>
       ) : null}
       {state === 'applied' && undoFailed?.error ? (
@@ -333,7 +430,7 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
       ) : null}
       {state === 'undone' ? (
         <p className={line} data-testid="execution-plan-undone">
-          {undonePaused ? words.paused : words.undone}
+          {undonePaused ? words.paused : backTo ? words.undoneTo(backTo) : words.undone}
         </p>
       ) : null}
       {state === 'discarded' ? <p className={line}>{words.discarded}</p> : null}
@@ -511,10 +608,53 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
                 {words.discard}
               </button>
             ) : null}
+            {seesExecute ? (
+              <button
+                type="button"
+                className={`${EX_LINK} ml-auto`}
+                onClick={() => openExecute(execution.id)}
+                data-testid="execution-plan-see-execute"
+              >
+                {words.seeInExecute}
+                <ArrowUpRight aria-hidden="true" />
+              </button>
+            ) : null}
           </>
         )}
       </Actions>
     </div>
+  );
+}
+
+/** One line of "Aplicando…": done (✓), going now (spinner), or still to come (○). */
+function ApplyStep({
+  phase,
+  children,
+}: {
+  phase: 'done' | 'now' | 'next';
+  children: React.ReactNode;
+}) {
+  const Icon = phase === 'done' ? Check : phase === 'now' ? Spinner : Circle;
+  const tone =
+    phase === 'now'
+      ? 'font-medium text-[var(--live-chrome-accent-ink)]'
+      : phase === 'done'
+        ? 'text-[var(--live-chrome-ink)]'
+        : 'text-[var(--live-chrome-ink-muted)]';
+  return (
+    <li className={`flex items-center gap-[6px] ${tone}`} data-phase={phase}>
+      <Icon
+        aria-hidden="true"
+        className={
+          phase === 'now'
+            ? 'size-[13px] shrink-0 animate-spin motion-reduce:animate-none'
+            : phase === 'done'
+              ? 'size-[13px] shrink-0 text-[var(--live-chrome-good)]'
+              : 'size-[13px] shrink-0'
+        }
+      />
+      {children}
+    </li>
   );
 }
 
