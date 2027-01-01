@@ -64,7 +64,7 @@ import {
   WandSparkles,
 } from '@/components/icons';
 import { useArchetypeCopy, useArchetypeLocale } from '@/components/live/archetypes/copy';
-import { notUpdated, whenWords } from '@/components/live/archetypes/heldRead';
+import { notUpdated } from '@/components/live/archetypes/heldRead';
 import { notReadOf } from '@/components/live/archetypes/notRead';
 import { readContextOf } from '@/components/live/archetypes/readContext';
 import { useOverflows } from '@/components/live/archetypes/useOverflows';
@@ -75,6 +75,7 @@ import { useKnowledgeHighlight } from '@/components/live/knowledge/highlight';
 import { useRecipe, useRecipeQuestion } from '@/components/live/recipe/api';
 import { LIVE_RECIPE_CHAT_EVENT, type RecipeChatNote } from '@/components/live/recipe/chatNote';
 import { RecipeHighlight } from '@/components/live/recipe/RecipeHighlight';
+import { useReaderWhen } from '@/components/live/readerClock';
 import { ScoutModuleWatch, ScoutWatchMenuItem } from '@/components/live/scout/ScoutModuleWatch';
 import { ModuleConnectionNotice } from '@/components/live/suggest/ModuleConnectionNotice';
 import { ModuleSuggestion } from '@/components/live/suggest/ModuleSuggestion';
@@ -262,7 +263,8 @@ function FrozenBadge({ module }: { module: LiveModule }) {
   const copy = useArchetypeCopy();
   const locale = useArchetypeLocale();
   const asOf = agedAsOf(module, Date.now());
-  const when = asOf ? whenWords(asOf, locale) : null;
+  // On the reader's clock, once hydrated: the server draws in UTC (React's hydration error 418).
+  const when = useReaderWhen(asOf ?? undefined, locale);
   if (!when || (!module.locked && notUpdated(module.envelope))) return null;
   const words = module.locked ? copy.frozen(when) : copy.aged(when);
   return (
