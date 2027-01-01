@@ -1,5 +1,5 @@
 import type { UiLocale } from '@/i18n/config';
-import { intlNumberLocale } from '@/lib/format/numberLocale';
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 
 export type RangeOption = '7d' | '14d' | '30d' | 'all';
 export type BudgetRangeOption = Readonly<{
@@ -23,7 +23,7 @@ const dayFormatters = new Map<UiLocale, Intl.NumberFormat>();
 export function formatBudgetPacingCurrency(value: number, locale: UiLocale = 'en'): string {
   let formatter = currencyFormatters.get(locale);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(intlNumberLocale(locale), {
+    formatter = intlNumberFormat(locale, {
       style: 'currency',
       currency: 'USD',
       maximumFractionDigits: 0,

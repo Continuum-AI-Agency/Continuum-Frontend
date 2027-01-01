@@ -35,7 +35,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { intlNumberLocale } from '@/lib/format/numberLocale';
+import { intlNumberFormat } from '@/lib/format/numberLocale';
 
 // Programme administration for staff (the city programme's weekly enrol / remove / swap /
 // merge / trial requests). Every write is preview → confirm → applied by the same SQL
@@ -143,7 +143,7 @@ export function ProgramsTab({ brands }: ProgramsTabProps) {
   const [pending, startTransition] = useTransition();
 
   const money = useMemo(
-    () => new Intl.NumberFormat(intlNumberLocale(locale), { style: 'currency', currency: 'USD' }),
+    () => intlNumberFormat(locale, { style: 'currency', currency: 'USD' }),
     [locale],
   );
   const names = useMemo(() => {

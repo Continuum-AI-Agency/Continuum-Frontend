@@ -40,7 +40,7 @@ import {
   DEFAULT_DATE_RANGE_DAYS,
   getDateRangeFromDays,
 } from '@/lib/dco/dateRange';
-import { intlNumberLocale } from '@/lib/format/numberLocale';
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 import type {
   ActionLog,
   ActionStatus,
@@ -113,7 +113,7 @@ const CURRENCY_KEYS = ['spend', 'budget', 'cost', 'price', 'bid', 'cpc', 'cpm', 
 function formatCurrency(value: number | string, locale = 'en'): string {
   const num = Number(value);
   if (isNaN(num)) return String(value);
-  return new Intl.NumberFormat(intlNumberLocale(locale), {
+  return intlNumberFormat(locale, {
     style: 'currency',
     currency: 'USD',
   }).format(num);

@@ -218,19 +218,27 @@ function isScreenTag(locale: Node | undefined): boolean {
   return bare?.type === 'CallExpression' && nameOf(bare.callee as Node) === 'intlNumberLocale';
 }
 
-function isCompact(options: Node | undefined): boolean {
-  let compact = false;
+function hasOption(options: Node | undefined, key: string, value: string): boolean {
+  let found = false;
   if (options)
     walk(options, (node) => {
       if (
         node.type === 'ObjectProperty' &&
-        nameOf(node.key as Node) === 'notation' &&
+        nameOf(node.key as Node) === key &&
         (node.value as Node).type === 'StringLiteral' &&
-        (node.value as Node).value === 'compact'
+        (node.value as Node).value === value
       )
-        compact = true;
+        found = true;
     });
-  return compact;
+  return found;
+}
+
+/** What Intl's Mexican data spells differently from the product, which intlNumberFormat fixes:
+ *  compact thousands ("12.5 k" for "12.5 mil") and foreign money ("USD 2.50" for "$2.50 USD"). */
+function misspelled(options: Node | undefined): string | null {
+  if (hasOption(options, 'notation', 'compact')) return 'compact';
+  if (hasOption(options, 'style', 'currency')) return 'currency';
+  return null;
 }
 
 function isIntlNumberFormat(callee: Node): boolean {
@@ -271,8 +279,7 @@ export function rawNumberFormatsIn(source: string, file: string): RawNumberForma
     const args = node.arguments as Node[];
     if (isIntlNumberFormat(callee)) {
       if (!scope.safeLocale(args[0])) report(node, 'Intl.NumberFormat');
-      // Compact Spanish from Intl reads "12.5 k"; intlNumberFormat spells it "12.5 mil".
-      else if (isScreenTag(args[0]) && isCompact(args[1])) report(node, 'compact');
+      else if (isScreenTag(args[0]) && misspelled(args[1])) report(node, misspelled(args[1]) ?? '');
       return;
     }
     if (node.type !== 'CallExpression' || callee.type !== 'MemberExpression') return;
@@ -281,6 +288,7 @@ export function rawNumberFormatsIn(source: string, file: string): RawNumberForma
       const receiver = callee.object as Node;
       if (scope.isDate(receiver) || hasDateOptions(args[1])) return;
       if (!scope.safeLocale(args[0])) report(node, 'toLocaleString');
+      else if (isScreenTag(args[0]) && misspelled(args[1]) === 'currency') report(node, 'currency');
       return;
     }
     if (method === 'number' && scope.formatters.has(nameOf(callee.object as Node) ?? ''))

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { currencyGlyph } from '@continuum/contracts';
 import { intlNumberFormat, intlNumberLocale } from './numberLocale';
 
 describe('intlNumberLocale', () => {
@@ -38,5 +39,57 @@ describe('intlNumberFormat', () => {
     const options = { notation: 'compact', maximumFractionDigits: 1 } as const;
     expect(intlNumberFormat('en', options).format(12_500)).toBe('12.5K');
     expect(intlNumberFormat('pt-BR', options).format(12_500)).toBe('12,5\u00a0mil');
+  });
+
+  it('spells foreign money on a Spanish screen "$2.50 USD", not Intl\'s "USD 2.50"', () => {
+    const money = (currency: string, options: Intl.NumberFormatOptions = {}) =>
+      intlNumberFormat('es', { style: 'currency', currency, ...options });
+    expect(money('USD').format(2.5)).toBe('$2.50 USD');
+    expect(money('USD', { maximumFractionDigits: 0 }).format(30_000)).toBe('$30,000 USD');
+    expect(money('EUR').format(40)).toBe('€40.00 EUR');
+    expect(money('BRL').format(60.12)).toBe('R$60.12 BRL');
+    expect(money('usd').format(2.5)).toBe('$2.50 USD');
+  });
+
+  it("keeps a debit's sign outside the symbol and the code last", () => {
+    const money = intlNumberFormat('es', { style: 'currency', currency: 'USD' });
+    expect(money.format(-1_234.5)).toBe('-$1,234.50 USD');
+    expect(money.formatToParts(-1_234.5).at(-1)).toEqual({ type: 'currency', value: 'USD' });
+  });
+
+  it('writes a currency with no symbol of its own with its code alone', () => {
+    expect(intlNumberFormat('es', { style: 'currency', currency: 'CHF' }).format(2.5)).toBe(
+      '2.50 CHF',
+    );
+  });
+
+  it('spells compact foreign money "$48 mil USD"', () => {
+    const options = { style: 'currency', currency: 'USD', notation: 'compact' } as const;
+    expect(intlNumberFormat('es', options).format(48_200)).toBe('$48\u00a0mil USD');
+  });
+
+  it('leaves pesos as Intl writes them on a Spanish screen: "$2.50"', () => {
+    expect(intlNumberFormat('es', { style: 'currency', currency: 'MXN' }).format(2.5)).toBe(
+      '$2.50',
+    );
+  });
+
+  it('leaves English and Portuguese money to Intl', () => {
+    const options = { style: 'currency', currency: 'USD' } as const;
+    expect(intlNumberFormat('en', options).format(2.5)).toBe('$2.50');
+    expect(intlNumberFormat('pt-BR', options).format(2.5)).toBe('US$\u00a02,50');
+  });
+
+  it("keeps format bound, as Intl's own getter is", () => {
+    const { format } = intlNumberFormat('es', { style: 'currency', currency: 'USD' });
+    expect([1, 2].map(format)).toEqual(['$1.00 USD', '$2.00 USD']);
+  });
+
+  it("uses the same symbol as the contracts' money spelling", () => {
+    for (const code of ['USD', 'EUR', 'BRL', 'COP', 'GBP', 'JPY', 'CHF']) {
+      const parts = intlNumberFormat('es', { style: 'currency', currency: code }).formatToParts(1);
+      const symbol = parts.length > 2 && parts[0]?.type === 'currency' ? parts[0].value : null;
+      expect(symbol).toBe(currencyGlyph(code));
+    }
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { intlNumberLocale } from '@/lib/format/numberLocale';
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 import {
   deltaTone,
   formatDeltaPct,
@@ -155,15 +155,16 @@ describe('localized presentation preserves metric meaning', () => {
     it(`${locale}: keeps USD, thresholds, precision and signed percentage rounding`, () => {
       const money = formatMetric('cpc', 2.5, locale);
       expect(money).toBe(
-        new Intl.NumberFormat(intlNumberLocale(locale), {
+        intlNumberFormat(locale, {
           style: 'currency',
           currency: 'USD',
           maximumFractionDigits: 2,
         }).format(2.5),
       );
       expect(money).not.toMatch(/R\$/);
+      if (locale === 'es') expect(money).toBe('$2.50 USD');
       expect(formatMetric('spend', 1500.49, locale)).toBe(
-        new Intl.NumberFormat(intlNumberLocale(locale), {
+        intlNumberFormat(locale, {
           style: 'currency',
           currency: 'USD',
           maximumFractionDigits: 0,
