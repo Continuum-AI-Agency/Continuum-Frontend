@@ -11,6 +11,7 @@ import {
 } from '@continuum/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { confirmedAdWrite } from '@/lib/api/adWrite';
 import { http } from '@/lib/api/http';
 
 const winnersKey = (brandId: string | undefined) => ['organic-winners', brandId] as const;
@@ -41,6 +42,17 @@ export function usePromotionAdsets(brandId: string | undefined, enabled: boolean
   });
 }
 
+export function promoteWinner(
+  brandId: string | undefined,
+  input: Omit<PromoteOrganicWinnerRequest, 'brandId'>,
+): Promise<PromoteOrganicWinnerResponse> {
+  return confirmedAdWrite<PromoteOrganicWinnerResponse>({
+    path: '/api/organic/winners/promote',
+    body: { ...input, brandId },
+    schema: promoteOrganicWinnerResponseSchema,
+  });
+}
+
 export function usePromoteWinner(brandId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation<
@@ -48,13 +60,8 @@ export function usePromoteWinner(brandId: string | undefined) {
     Error,
     Omit<PromoteOrganicWinnerRequest, 'brandId'>
   >({
-    mutationFn: (input) =>
-      http.request({
-        path: '/api/organic/winners/promote',
-        method: 'POST',
-        body: { ...input, brandId },
-        schema: promoteOrganicWinnerResponseSchema,
-      }),
+    // A write to Meta: a preview, then a confirm (`confirmedAdWrite`).
+    mutationFn: (input) => promoteWinner(brandId, input),
     // Not awaited: a slow refetch must not keep the dialog spinning after the ad exists.
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: winnersKey(brandId) }),
   });

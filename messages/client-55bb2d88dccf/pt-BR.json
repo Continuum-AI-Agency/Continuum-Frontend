@@ -24,6 +24,10 @@
   "common": {
     "accountAlreadyExists": "Já existe uma conta com este e-mail.",
     "accountAssignDenied": "Somente quem conectou esta conta, ou um administrador com quem ela foi compartilhada, pode atribuí-la.",
+    "adWriteConfirmationChanged": "A mudança não é mais a que você revisou. Nada foi alterado; confira e tente de novo.",
+    "adWriteConfirmationExpired": "A confirmação expirou ou já foi usada. Nada foi alterado; tente de novo.",
+    "adWriteConfirmationNotYours": "Esta confirmação é de outra pessoa. Nada foi alterado; tente de novo pela sua conta.",
+    "adWriteNeedsAdmin": "Esta mudança precisa da aprovação de um admin da marca. Nada foi alterado; peça a um admin que a faça.",
     "add_media_d5d5d26": "Adicionar mídia",
     "apply_31e392d": "Aplicar",
     "approve_6007acb": "Aprovar",
