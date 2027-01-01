@@ -30,14 +30,17 @@ describe('parseFigure', () => {
       digits: 0,
       suffix: ' MXN',
     });
-    // Money in another country's currency reads in that country's marks.
-    expect(parseFigure('$1.200,50 ARS', 'es')).toEqual({
+    // Every Spanish figure reads in Mexico's marks, whatever its currency (owner, 2026-12-29).
+    expect(parseFigure('$1,200.50 ARS', 'es')).toEqual({
       prefix: '$',
       value: 1200.5,
       digits: 2,
       suffix: ' ARS',
     });
     expect(parseFigure('-3', 'en')).toEqual({ prefix: '', value: -3, digits: 0, suffix: '' });
+    // The minus sign the formatter writes («−», U+2212) is a minus, not a word around the number.
+    expect(parseFigure('−3', 'es')).toEqual({ prefix: '', value: -3, digits: 0, suffix: '' });
+    expect(parseFigure('−10%', 'es')).toEqual({ prefix: '', value: -10, digits: 0, suffix: '%' });
     expect(parseFigure('—', 'en')).toBeNull();
   });
 });

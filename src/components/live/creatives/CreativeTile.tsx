@@ -9,6 +9,7 @@ import type { CreativePiece, LiveTone } from '@continuum/contracts';
 import { useState } from 'react';
 import { Film, ImageOff, Layers2 } from '@/components/icons';
 import { cn } from '@/lib/utils';
+import { formatFigureValue } from '../archetypes/format';
 import { referenceDragProps } from '../composer/references';
 import { LiveThumbnail } from '../media/LiveThumbnail';
 import { useCreativeMedia } from './api';
@@ -97,14 +98,7 @@ export function CreativeTile({ piece, brandId, locale, onOpen, className }: Crea
         {piece.format === 'video' ? <Film className="size-3" aria-hidden /> : null}
         {piece.format === 'carousel' ? <Layers2 className="size-3" aria-hidden /> : null}
         <span className="tabular-nums">
-          {piece.spend.value === null
-            ? '—'
-            : new Intl.NumberFormat(locale === 'es' ? 'es-MX' : 'en-US', {
-                style: piece.spend.currency ? 'currency' : 'decimal',
-                ...(piece.spend.currency ? { currency: piece.spend.currency } : {}),
-                notation: 'compact',
-                maximumFractionDigits: 1,
-              }).format(piece.spend.value)}
+          {formatFigureValue(piece.spend, locale, { compact: true })}
         </span>
       </span>
       <span className="sr-only">{piece.name}</span>
