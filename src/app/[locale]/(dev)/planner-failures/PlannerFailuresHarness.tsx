@@ -6,6 +6,9 @@
 // except the brand's posting accounts, which come from the page; nothing leaves the browser.
 //
 //   ?shot=o1|o2|o3|o4|o5|o6   which screen (o4 opens its popover with a click: e2e does it)
+//   ?shot=o7                  the o3 board with the reasons the publish worker names since 31 Dec:
+//                             a platform refusal it does not explain, a temporary failure that
+//                             outlasted its retries, and files outside a platform's limits
 //   ?shot=p2b                 the week with two posts placed from Live, one open in the preview
 //   ?lang=es|en               the brand's language (the stored reasons follow it)
 
@@ -274,6 +277,69 @@ function fixtures(lang: Lang): Fixture[] {
   ];
 }
 
+/** o7: one failed post per new reason, on the same days as the week's others. */
+function newReasons(lang: Lang): Fixture[] {
+  const es = lang === 'es';
+  const at = (
+    id: string,
+    dayId: string,
+    platform: PublishFailureNotice['platform'],
+    title: string,
+    format: string,
+    kind: PublishFailureNotice['kind'],
+    action: PublishFailureNotice['action'],
+    reason: string,
+    code: string,
+  ): Fixture =>
+    ({
+      id,
+      backendDraftId: `00000000-0000-4000-8000-000000000${id}`,
+      dayId,
+      title,
+      summary: '',
+      status: 'failed',
+      timeLabel: '10:00 AM',
+      platforms: [platform],
+      format,
+      objective: 'engagement',
+      captionPreview: title,
+      tags: [],
+      mediaCount: 1,
+      updatedAt: '2026-12-28T10:00:00.000Z',
+      targetAccountId: `acct-${platform}`,
+      mediaSuggestion: {
+        mediaStatus: 'user_supplied',
+        assetUrl: svg('#9333ea', 1080, 1350),
+        mimeType: 'image/png',
+        width: 1080,
+        height: 1350,
+      },
+      publishError: REASONS[reason]?.en,
+      publishErrorCode: code,
+      publishFailure: notice(lang, kind, action, platform, reason),
+      dateLabel: shortDayLabel(dayId, lang),
+    }) as Fixture;
+  return [
+    at('701', '2026-12-30', 'tiktok', es ? 'Carrusel: 5 ejercicios' : 'Carousel: 5 exercises', 'Carousel', 'platform_error', 'reschedule', 'unexplained', 'api_error'),
+    at('702', '2026-12-30', 'instagram', es ? 'Horario de fin de año' : 'Year-end schedule', 'Post', 'platform_error', 'reschedule', 'temporary', 'api_error'),
+    at('703', '2026-12-31', 'facebook', es ? 'Nuestro equipo de coaches' : 'Our coaching team', 'Post', 'media', 'edit', 'photoTooHeavy', 'media_out_of_spec'),
+    at('704', '2027-01-01', 'facebook', es ? 'Recorrido por el estudio' : 'A tour of the studio', 'Reel', 'media', 'edit', 'reelTooLong', 'media_out_of_spec'),
+    at('705', '2027-01-01', 'instagram', es ? 'Rutina de movilidad' : 'Mobility routine', 'Reel', 'media', 'edit', 'stillProcessing', 'api_error'),
+    at('706', '2027-01-02', 'tiktok', es ? 'Reto 15 min: día 3' : '15 min challenge: day 3', 'Video', 'media', 'edit', 'frameRate', 'media_out_of_spec'),
+  ];
+}
+
+/** o7: the new reasons, on the o3 board's wide cards. */
+function NewReasons() {
+  return (
+    <div className="grid grid-cols-3 gap-4">
+      {['701', '702', '703', '704', '705', '706'].map((id) => (
+        <Card key={id} id={id} wide />
+      ))}
+    </div>
+  );
+}
+
 /** Every planner request waits; the page answers nothing on the Backend's behalf. */
 function installStandInBackend() {
   const marker = window as unknown as { __plannerStandIn?: boolean };
@@ -292,7 +358,12 @@ function installStandInBackend() {
 }
 
 function seed(lang: Lang, shot: string) {
-  const all = shot === 'p2b' ? fromLive(lang, fixtures(lang)) : fixtures(lang);
+  const all =
+    shot === 'p2b'
+      ? fromLive(lang, fixtures(lang))
+      : shot === 'o7'
+        ? [...fixtures(lang), ...newReasons(lang)]
+        : fixtures(lang);
   useCalendarStore.setState({
     days: WEEK.map((id) => ({
       id,
@@ -508,6 +579,7 @@ export function PlannerFailuresHarness({
                 <Week lang={lang} aside={<LivePreview id="204" />} />
               ) : null}
               {ready && shot === 'o3' ? <Board lang={lang} /> : null}
+              {ready && shot === 'o7' ? <NewReasons /> : null}
               {ready && shot === 'o4' ? (
                 <div className="pb-[420px]">
                   <Card id="301" wide />

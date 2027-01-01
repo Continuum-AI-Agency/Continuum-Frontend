@@ -2303,6 +2303,8 @@
   "plannerFailureFormatChoiceNext": "Elige si sale como Reel o cambia el archivo.",
   "plannerFailureAspectReason": "Instagram no acepta la proporción de esta imagen: usa una entre 4:5 (vertical) y 1.91:1 (horizontal).",
   "plannerFailureAspectNext": "Cambia la imagen; hasta entonces no se publica.",
+  "plannerFailurePlatformErrorReason": "La plataforma falló de su lado y no publicó esto",
+  "plannerFailurePlatformErrorNext": "No se publicó nada: vuelve a programarla; si se repite, contacta a soporte.",
   "reconnectBannerTitle": "Reconecta {platform}: {count, plural, one {# publicación espera} other {# publicaciones esperan}}",
   "reconnectBannerBody": "La conexión venció, así que no salieron. Después vuelve a programarlas.",
   "plannerRailFailed": "{count, plural, one {# publicación no salió esta semana} other {# publicaciones no salieron esta semana}}. Cada tarjeta dice qué pasó y qué hacer.",

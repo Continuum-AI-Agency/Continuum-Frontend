@@ -119,6 +119,51 @@ describe('readPlannerFailure', () => {
     expect(failure?.tone).toBe('prepublish');
   });
 
+  it('reads a platform that failed on its side as a post to reschedule, with the reason it gave', () => {
+    const failure = readPlannerFailure(
+      draft({
+        status: 'failed',
+        platforms: ['tiktok'],
+        publishError: 'The request parameter type is incorrect.',
+        publishErrorCode: 'api_error',
+        publishFailure: {
+          kind: 'platform_error',
+          action: 'reschedule',
+          platform: 'tiktok',
+          locale: 'es',
+          reason:
+            'TikTok rechazó esta publicación sin decir por qué (código 40002), así que no salió. Vuelve a programarla; si vuelve a pasar, contacta a soporte.',
+        },
+      }),
+    );
+    expect(failure).toMatchObject({ kind: 'platform_error', action: 'reschedule', tone: 'error' });
+    expect(plannerFailureCopy('platform_error')).toEqual([
+      'plannerFailurePlatformErrorReason',
+      'plannerFailurePlatformErrorNext',
+    ]);
+  });
+
+  it('reads a file outside the platform limits as a post to edit, naming the limit', () => {
+    const failure = readPlannerFailure(
+      draft({
+        status: 'failed',
+        platforms: ['facebook'],
+        publishErrorCode: 'media_out_of_spec',
+        publishFailure: {
+          kind: 'media',
+          action: 'edit',
+          platform: 'facebook',
+          locale: 'es',
+          reason:
+            'Facebook acepta fotos de hasta 4 MB y esta pesa 6.2 MB, así que no se envió. Exporta una versión más liviana (JPG) y vuelve a programarla.',
+        },
+      }),
+    );
+    // Not the proportion case: that one is read from `replace_media`.
+    expect(failure).toMatchObject({ kind: 'media', action: 'edit', tone: 'error' });
+    expect(failure?.storedReason?.text).toContain('4 MB');
+  });
+
   it('reads a send that may have landed as unconfirmed, whatever its code says', () => {
     const failure = readPlannerFailure(
       draft({

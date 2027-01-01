@@ -54,6 +54,33 @@ describe('readStoredPlannerFailure', () => {
     expect(failure?.action).toBe('replace_media');
   });
 
+  it('reads a platform that failed on its side as a post to reschedule, with the sentence the Backend wrote', () => {
+    const failure = readStoredPlannerFailure({
+      status: 'failed',
+      platform: 'tiktok',
+      publishError: 'The request parameter type is incorrect.',
+      publishErrorCode: 'api_error',
+      publishFailure: notice({
+        kind: 'platform_error',
+        reason:
+          'TikTok rechazó esta publicación sin decir por qué (código 40002), así que no salió. Vuelve a programarla; si vuelve a pasar, escríbenos a soporte.',
+      }),
+    });
+    expect(failure).toMatchObject({ kind: 'platform_error', action: 'reschedule', tone: 'error' });
+    expect(failure?.storedReason?.text).toContain('código 40002');
+  });
+
+  it('reads a file outside the platform limits as a media failure, even without a notice', () => {
+    expect(
+      readStoredPlannerFailure({
+        status: 'failed',
+        platform: 'facebook',
+        publishError: 'Facebook takes photos up to 4 MB',
+        publishErrorCode: 'media_out_of_spec',
+      }),
+    ).toMatchObject({ kind: 'media', action: 'edit', tone: 'error' });
+  });
+
   it('reads the unconfirmed marker before any code', () => {
     const failure = readStoredPlannerFailure({
       status: 'failed',
@@ -146,6 +173,9 @@ describe('the cause → button table', () => {
     expect(PLANNER_FAILURE_ACTION_BY_KIND.connection_expired).toBe('reconnect');
     expect(PLANNER_FAILURE_ACTION_BY_KIND.credits).toBeNull();
     expect(PLANNER_FAILURE_ACTION_BY_KIND.unknown).toBe('support');
+    // A platform that failed on its own side: nothing to fix on the post, try another time.
+    expect(PLANNER_FAILURE_ACTION_BY_KIND.platform_error).toBe('reschedule');
+    expect(plannerFailureTone('platform_error')).toBe('error');
   });
 
   it('offers outside the planner what can be done there, and opens the planner for the rest', () => {
@@ -266,6 +296,19 @@ describe('the planner words', () => {
       plannerFailureSentence(failure({ kind: 'format_choice', tone: 'prepublish' }), 'en'),
     ).toBe(
       'This post only has a video. Choose how to continue; it won’t publish until you decide.',
+    );
+  });
+
+  it('says in plain words that the platform failed on its side, and what to do', () => {
+    expect(
+      plannerFailureSentence(failure({ kind: 'platform_error', action: 'reschedule' }), 'es'),
+    ).toBe(
+      'La plataforma falló de su lado y no publicó esto. No se publicó nada: vuelve a programarla; si se repite, contacta a soporte.',
+    );
+    expect(
+      plannerFailureSentence(failure({ kind: 'platform_error', action: 'reschedule' }), 'en'),
+    ).toBe(
+      'The platform failed on its side and did not post this. Nothing was posted: schedule it again; if it happens again, contact support.',
     );
   });
 

@@ -8,6 +8,7 @@ import {
   organicPlatformSchema,
   PLATFORM_CAPABILITIES,
   publishEventSchema,
+  publishErrorCodeSchema,
   publishFailureNoticeSchema,
   publishPlatformSchema,
   publishResultSchema,
@@ -169,6 +170,14 @@ describe('publish failure notice schema', () => {
   it('refuses a notice with no reason, an unknown kind or a language the brand cannot have', () => {
     expect(publishFailureNoticeSchema.safeParse({ ...notice, reason: '' }).success).toBe(false);
     expect(publishFailureNoticeSchema.safeParse({ ...notice, kind: 'oops' }).success).toBe(false);
+    // A file outside the platform's limits, refused before anything is sent.
+    expect(publishErrorCodeSchema.safeParse('media_out_of_spec').success).toBe(true);
+    // The platform failed on its own side (a temporary fault that outlasted the retries, or a
+    // refusal it does not explain): the post is rescheduled, nothing on it needs fixing.
+    expect(
+      publishFailureNoticeSchema.safeParse({ ...notice, kind: 'platform_error', action: 'reschedule' })
+        .success,
+    ).toBe(true);
     expect(publishFailureNoticeSchema.safeParse({ ...notice, locale: 'fr' }).success).toBe(false);
   });
 });

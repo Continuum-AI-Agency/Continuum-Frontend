@@ -19379,6 +19379,8 @@
         "plannerFailureAspectReason",
         "plannerFailureFormatChoiceNext",
         "plannerFailureFormatChoiceReason",
+        "plannerFailurePlatformErrorNext",
+        "plannerFailurePlatformErrorReason",
         "plannerFailureSeeBanner",
         "plannerFailureTonePrepublish",
         "plannerFailureToneUnconfirmed",
