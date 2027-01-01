@@ -45,3 +45,26 @@ describe('retired product names', () => {
     expect(found).toEqual([]);
   });
 });
+
+// Owner rule M12 (2026-12-31): the menu entry and the way to the chat page say «Chat»; the
+// assistant still signs, speaks and authors as Jaina everywhere else.
+describe('Chat names the page, Jaina stays the speaker', () => {
+  it('the chat page and the links that open it say Chat', async () => {
+    const { jainaPageCopy } = await import('@/components/jaina/copy');
+    const { chatCopy } = await import('@/components/live/composer/copy');
+    expect([jainaPageCopy('es').title, jainaPageCopy('en').title]).toEqual(['Chat', 'Chat']);
+    expect([chatCopy('es').openInJaina, chatCopy('en').openInJaina]).toEqual(['Abrir en Chat', 'Open in Chat']);
+    for (const locale of ['en', 'es', 'pt-BR']) {
+      const messages = await Bun.file(`${ROOT}messages/dashboard/${locale}.json`).json();
+      expect(messages.live_sessions_open_jaina).toContain('Chat');
+    }
+  });
+
+  it('the assistant still introduces itself and its work as Jaina', async () => {
+    const { jainaPageCopy } = await import('@/components/jaina/copy');
+    expect(jainaPageCopy('es').skillsTitle).toContain('Jaina');
+    expect(jainaPageCopy('en').skillsTitle).toContain('Jaina');
+    const messages = await Bun.file(`${ROOT}messages/dashboard/es.json`).json();
+    expect(messages.live_origin_jaina).toBe('Jaina');
+  });
+});

@@ -150,6 +150,12 @@ const click = async (testId: string) => {
 };
 const stateText = () => screen.getByTestId('execution-plan-state').textContent;
 const writes = () => sent.filter((s) => s.method !== 'GET');
+/** "Aplicando…" as [phase, words] per line: done ✓, going now, still to come. */
+const applyingSteps = () =>
+  [...screen.getByTestId('execution-plan-applying').querySelectorAll('li')].map((li) => [
+    li.dataset.phase,
+    li.textContent,
+  ]);
 
 describe('the chat part', () => {
   it('reads one card per Execution, the latest version of each', () => {
@@ -218,6 +224,49 @@ describe('Por aprobar', () => {
     expect(screen.getByTestId('execution-plan-discard').textContent).toBe('Descartar');
   });
 
+  // The approved card (approve-card, 2026-12-28), row 1: "Cambio en Meta", the platform and the
+  // object the change lands on, the credits and whether it can be undone.
+  it('says where the change lands and that it can be undone, as the approved card does', () => {
+    render(<Card />);
+    const card = screen.getByTestId('execution-plan-card');
+    expect(card.textContent).toContain('Cambio en Meta');
+    expect(screen.getByTestId('execution-plan-where').textContent).toBe('MetaDEMO_PROSP');
+    // Who proposed it keeps its chip beside the place (the assistant signs its own work).
+    expect(screen.getByTestId('execute-origin')).toBeTruthy();
+    expect(screen.getByTestId('execution-plan-reversible').textContent).toBe('Se puede deshacer');
+    expect(screen.queryByTestId('execution-plan-see-execute')).toBeNull();
+  });
+
+  it('a change with no way back says so before anyone applies it', () => {
+    const archive = execution({
+      title: 'Archivar el anuncio «Video 3»',
+      language: 'es',
+      steps: [budgetStep({ title: 'Archivar', changeClass: 'irreversible' })],
+    });
+    render(<Card frame={frameOf(archive)} />);
+    expect(screen.getByTestId('execution-plan-reversible').textContent).toBe('No se puede deshacer');
+  });
+
+  it('an English brand reads the same card in English', () => {
+    render(<Card frame={frameOf({ ...plan, language: 'en' })} />);
+    expect(screen.getByTestId('execution-plan-card').textContent).toContain('Change in Meta');
+    expect(screen.getByTestId('execution-plan-reversible').textContent).toBe('Can be undone');
+  });
+
+  it('"Ver en Ejecutar" on an applied card opens Ejecutar on that plan', async () => {
+    const opened: Array<string | null> = [];
+    const listen = (event: Event) =>
+      opened.push((event as CustomEvent<{ executionId: string | null }>).detail.executionId);
+    window.addEventListener('live:open-execute', listen);
+    try {
+      render(<Card frame={frameOf(applied)} />);
+      await click('execution-plan-see-execute');
+      expect(opened).toEqual([plan.id]);
+    } finally {
+      window.removeEventListener('live:open-execute', listen);
+    }
+  });
+
   it('has no "Mandar a Ejecutar": approving is the one way a change lands', () => {
     render(<Card />);
     expect(screen.queryByTestId('execution-plan-send')).toBeNull();
@@ -235,8 +284,10 @@ describe('Por aprobar', () => {
     });
     await waitFor(() => expect(stateText()).toBe('Aplicado en Meta'));
     expect(screen.getByTestId('execution-plan-confirmed').textContent).toMatch(
-      /^Confirmado al releer · \d{2}:\d{2}$/,
+      /^Confirmado al releer Meta · \d{2}:\d{2}$/,
     );
+    // The approved card: the new value in green and what it cost, beside the read-back.
+    expect(screen.getByTestId('execution-plan-charged').textContent).toBe('5 créditos');
   });
 
   it('a planner fix says «Aplicado» with the time the planner was read back', () => {
@@ -465,10 +516,24 @@ describe('after approving', () => {
     reply = running;
     render(<Card frame={frameOf(running)} />);
     expect(stateText()).toBe('Aplicando…');
-    expect(screen.getByTestId('execution-plan-applying').textContent).toBe(
-      'Aplicando en Meta y releyendo el valor…',
-    );
+    expect(applyingSteps()).toEqual([
+      ['done', 'Vista previa revisada'],
+      ['now', 'Aplicando en Meta'],
+      ['next', 'Releyendo Meta para confirmar'],
+    ]);
     expect(screen.queryByTestId('execution-plan-approve-run')).toBeNull();
+  });
+
+  it('Aplicando… moves to the read-back once the write answered', () => {
+    const written: Execution = {
+      ...plan,
+      status: 'running',
+      steps: plan.steps.map((s) => ({ ...s, status: 'done' })),
+    };
+    reply = written;
+    render(<Card frame={frameOf(written)} />);
+    expect(stateText()).toBe('Aplicando…');
+    expect(applyingSteps().map(([phase]) => phase)).toEqual(['done', 'done', 'now']);
   });
 
   it('the card follows the run until the read-back confirms it', async () => {
@@ -513,9 +578,12 @@ describe('after approving', () => {
       body: { brandId: EXECUTE_BRAND_ID },
     });
     await waitFor(() => expect(stateText()).toBe('Deshecho'));
-    expect(screen.getByTestId('execution-plan-undone').textContent).toBe(
-      'Volvió al valor anterior.',
+    // The approved card: the row reads the way it went back, and the line names the value.
+    expect(screen.getByTestId('execution-plan-diff-row').textContent).toBe(
+      'Presupuesto diario$500 USD→$400 USD',
     );
+    expect(screen.getByTestId('execution-plan-undone').textContent).toBe('Volvió a $400 USD.');
+    expect(screen.getByTestId('execution-plan-see-execute').textContent).toBe('Ver en Ejecutar');
   });
 
   it('says "Aplicando…" from the click until the answer comes back', async () => {
@@ -527,9 +595,7 @@ describe('after approving', () => {
     render(<Card />);
     fireEvent.click(screen.getByTestId('execution-plan-approve-run'));
     await waitFor(() => expect(stateText()).toBe('Aplicando…'));
-    expect(screen.getByTestId('execution-plan-applying').textContent).toBe(
-      'Aplicando en Meta y releyendo el valor…',
-    );
+    expect(applyingSteps().map(([phase]) => phase)).toEqual(['done', 'now', 'next']);
     expect(screen.queryByTestId('execution-plan-approve-run')).toBeNull();
     expect(screen.queryByTestId('execution-plan-edit')).toBeNull();
     expect(screen.queryByTestId('execution-plan-discard')).toBeNull();

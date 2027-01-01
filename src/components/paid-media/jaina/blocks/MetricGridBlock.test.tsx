@@ -200,7 +200,7 @@ describe('MetricGridBlock — the J2 tile: this period, the prior, and the read'
   it('prints the prior period under the figure, in the metric’s own format and window', () => {
     renderIn('es', [j2({})]);
     expect(screen.getByTestId('metric-prior').textContent).toBe(
-      'vs $35,10 MXN · 1 al 27 de agosto',
+      'vs $35.10 MXN · 1 al 27 de agosto',
     );
   });
 

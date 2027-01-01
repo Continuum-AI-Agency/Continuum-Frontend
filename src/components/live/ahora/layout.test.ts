@@ -352,6 +352,11 @@ describe('real boards: what has nothing of its own is a line', () => {
       ]);
       const best = layout.quiet.find((line) => line.id === 'best');
       expect(best?.lacks).toBe(true);
+      expect(best?.nodata).toBeUndefined();
+      expect(layout.quiet.find((line) => line.id === 'fading')?.nodata).toBe(true);
+      // «Sin resumen todavía»: the summary folds only when it has no brief.
+      expect(layout.quiet.find((line) => line.id === 'summary')?.nodata).toBe(true);
+      expect(layout.quiet.find((line) => line.id === 'overnight')?.nodata).toBeUndefined();
       expect(best?.fix?.action).toEqual({
         label: 'Conectar Meta Ads',
         kind: 'href',
@@ -481,12 +486,75 @@ describe('a folded line says only what the page knows', () => {
       ['setup', 'Falta conectar Google Ads'],
       ['waiting', 'Nada espera tu decisión'],
       ['overnight', 'El Optimizer no registró ninguna acción en las últimas 24 horas'],
-      ['fading', 'Ningún anuncio de la cuenta vinculada se está cansando'],
+      ['fading', 'Ningún anuncio se está cansando'],
       ['studio', 'Nada está esperando revisión'],
       ['planner', 'No hay nada planeado esta semana'],
       ['organicWeek', 'No se publicó, programó ni redactó nada esta semana'],
-      ['competition', 'Todavía no se sigue a ningún competidor'],
+      ['competition', 'Todavía no sigues a ningún competidor'],
     ]);
+  });
+
+  // Owner 2026-12-30 (question 2, b): a line with nothing read to vouch for draws a neutral grey
+  // dot, never the green ✓ of «Sin novedades». The ✓ stays for a read that landed with nothing
+  // that needs the reader; the plug for what is left to connect.
+  const marks = (layout: ReturnType<typeof laidOut>) =>
+    layout.quiet.map((line) => [
+      line.id.startsWith('module:') ? 'setup' : line.id,
+      line.lacks ? 'lacks' : line.nodata ? 'nodata' : 'quiet',
+    ]);
+
+  it('a line with no data draws the grey dot; a read with nothing new keeps the ✓', () => {
+    expect(marks(laidOut(scene.shown, scene.live, scene.modules))).toEqual([
+      ['setup', 'lacks'],
+      ['waiting', 'quiet'],
+      ['overnight', 'quiet'],
+      ['fading', 'quiet'],
+      ['studio', 'quiet'],
+      ['planner', 'nodata'],
+      ['organicWeek', 'nodata'],
+      ['competition', 'nodata'],
+    ]);
+  });
+
+  it('an empty review queue and a night with nothing logged are answers: the ✓', () => {
+    const layout = laidOut(scene.shown, scene.live, scene.modules);
+    for (const id of ['studio', 'overnight']) {
+      const line = layout.quiet.find((one) => one.id === id);
+      expect(line?.nodata).toBeUndefined();
+      expect(line?.lacks).toBeUndefined();
+    }
+  });
+
+  it('a slot still being read, or whose read did not land, draws the grey dot', () => {
+    const failed = {
+      status: 'unavailable',
+      reasonCode: 'read_failed',
+      reason: 'No se pudo leer este módulo ahora; el resto del lienzo no cambia.',
+      source,
+    } as LiveEnvelope;
+    for (const envelope of [reading, failed]) {
+      for (const [type, id] of [
+        ['planner-week-glance', 'planner'],
+        ['competitor-new-ads-alert', 'competition'],
+        ['library-review-queue', 'studio'],
+      ] as const) {
+        expect(lineOf(swap(scene.modules, type, envelope), id)?.nodata).toBe(true);
+      }
+    }
+  });
+
+  it('ads with no data to read draw the grey dot, as does a week the planner read empty', () => {
+    const noAds = missing('no_data', 'El resumen de creativos no tiene nada que mostrar.');
+    const line = lineOf(swap(scene.modules, 'fading-creative-alert', noAds), 'fading');
+    expect(line?.note).toBe('El resumen de creativos no tiene nada que mostrar');
+    expect(line?.nodata).toBe(true);
+    // A past week read empty (this week's empty days are signal C2, a card).
+    const empty = ready({ from: '2026-12-21', to: '2026-12-27', events: [] });
+    expect(lineOf(swap(scene.modules, 'planner-week-glance', empty), 'planner')?.nodata).toBe(true);
+    const full = week(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']);
+    expect(
+      lineOf(swap(scene.modules, 'planner-week-glance', full), 'planner')?.nodata,
+    ).toBeUndefined();
   });
 
   it('the planner whose read found the week empty says so, never «Tu semana ya está llena»', () => {
@@ -500,6 +568,7 @@ describe('a folded line says only what the page knows', () => {
       id: 'planner',
       title: 'Esta semana en el planner',
       note: 'No hay nada programado esta semana',
+      nodata: true,
     });
   });
 
@@ -544,12 +613,14 @@ describe('a folded line says only what the page knows', () => {
     expect(lineOf(modules, 'planner')?.note).toBeNull();
   });
 
-  it('no competitor followed: the read’s reason with the Backend’s one fix', () => {
+  it('no competitor followed: the read’s reason with the Backend’s one button, the grey dot', () => {
     const line = lineOf(scene.modules, 'competition');
-    expect(line?.note).toBe('Todavía no se sigue a ningún competidor');
-    expect(line?.lacks).toBe(true);
+    expect(line?.note).toBe('Todavía no sigues a ningún competidor');
+    // Following a competitor is not a connection: no plug.
+    expect(line?.lacks).toBeUndefined();
+    expect(line?.nodata).toBe(true);
     expect(line?.fix?.action).toEqual({
-      label: 'Seguir un competidor',
+      label: 'Agregar competidores',
       kind: 'href',
       value: '/competitor-spy',
     });
@@ -558,6 +629,7 @@ describe('a folded line says only what the page knows', () => {
       id: 'competition',
       title: 'Lo nuevo de tu competencia',
       note: 'Todavía no sigues a ningún competidor',
+      nodata: true,
     });
   });
 
@@ -581,6 +653,7 @@ describe('a folded line says only what the page knows', () => {
     const line = lineOf(modules, 'fading');
     expect(line?.note).toBe('No hay una cuenta publicitaria conectada');
     expect(line?.lacks).toBe(true);
+    expect(line?.nodata).toBeUndefined();
   });
 
   it('says it in the canvas language', () => {
@@ -651,23 +724,28 @@ describe('the month folded: its line says where it stands', () => {
       timeZone: AHORA_TIME_ZONE,
     });
     expect(plan.quiet).toContain('pacing');
-    return laidOut(plan, plan, modules).quiet.find((line) => line.id === 'pacing')?.note;
+    return laidOut(plan, plan, modules).quiet.find((line) => line.id === 'pacing');
   };
 
   it('on plan: «Vas en línea con el plan»', () => {
-    expect(lineOf(month({ label: 'En línea con el plan', tone: 'good' }, 10_000))).toBe(
-      'Vas en línea con el plan',
-    );
+    const line = lineOf(month({ label: 'En línea con el plan', tone: 'good' }, 10_000));
+    expect(line?.note).toBe('Vas en línea con el plan');
+    expect(line?.nodata).toBeUndefined();
   });
 
   it('with no spend plan: «Sin plan», never «on plan»', () => {
-    expect(lineOf(month({ label: 'Sin plan', tone: 'neutral' }, null))).toBe('Sin plan');
-    expect(lineOf(month(null, null))).toBe('Sin plan de gasto para este mes');
+    const labelled = lineOf(month({ label: 'Sin plan', tone: 'neutral' }, null));
+    expect(labelled?.note).toBe('Sin plan');
+    const bare = lineOf(month(null, null));
+    expect(bare?.note).toBe('Sin plan de gasto para este mes');
+    // Nothing to compare the spend against: the grey dot (owner 2026-12-30).
+    expect(labelled?.nodata).toBe(true);
+    expect(bare?.nodata).toBe(true);
   });
 
   it('under the plan by less than 10%: the read’s own «Por debajo del plan»', () => {
-    expect(lineOf(month({ label: 'Por debajo del plan', tone: 'warning' }, 10_000))).toBe(
-      'Por debajo del plan',
-    );
+    const line = lineOf(month({ label: 'Por debajo del plan', tone: 'warning' }, 10_000));
+    expect(line?.note).toBe('Por debajo del plan');
+    expect(line?.nodata).toBeUndefined();
   });
 });

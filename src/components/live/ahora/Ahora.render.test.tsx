@@ -512,6 +512,41 @@ describe('Ahora on Now', () => {
     );
   });
 
+  // Owner 2026-12-30 (question 2, b): a line with no data is a neutral grey dot, the green ✓ is
+  // a read that landed with nothing that needs the reader, the plug what is left to connect.
+  it('the quiet board: a grey dot on each line with no data, the ✓ on «nothing new»', async () => {
+    setSystemTime(new Date(AHORA_SCENE_NOW.quiet));
+    const { modules, order, plan } = ahoraBoardServed('quiet', 'en');
+    drawNow(nowOf(modules, order, plan));
+    const quiet = await screen.findByTestId('live-ahora-quiet');
+    const markOf = (line: Element) => {
+      if (line.querySelector('[data-testid="live-ahora-line-lacks"]')) return 'plug';
+      if (line.querySelector('[data-testid="live-ahora-line-nodata"]')) return 'dot';
+      return line.querySelector('[data-testid="live-ahora-line-quiet"]') ? 'check' : null;
+    };
+    const drawn = Object.fromEntries(
+      [...quiet.querySelectorAll('[data-ahora-quiet]')].map((line) => [
+        line.getAttribute('data-ahora-quiet'),
+        markOf(line),
+      ]),
+    );
+    expect(drawn).toMatchObject({
+      waiting: 'check',
+      overnight: 'check',
+      fading: 'check',
+      studio: 'check',
+      planner: 'dot',
+      organicWeek: 'dot',
+      competition: 'dot',
+    });
+    // The dot says nothing a screen reader needs: the line's own words do.
+    const dot = quiet.querySelector('[data-testid="live-ahora-line-nodata"]');
+    expect(dot?.getAttribute('aria-hidden')).toBe('true');
+    // Its one button stays: «Add competitors».
+    const competition = quiet.querySelector('[data-ahora-quiet="competition"]') as HTMLElement;
+    expect(within(competition).getByText('Add competitors')).toBeTruthy();
+  });
+
   it('draws the canvas as before when the Backend served no plan (a client view)', async () => {
     drawNow(servedNow({ ahora: false }));
     await waitFor(() => expect(screen.getAllByTestId('live-cell').length).toBeGreaterThan(0));

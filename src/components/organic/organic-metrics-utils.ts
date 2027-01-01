@@ -1,5 +1,6 @@
 import { compareTrials, type PostTrial } from '@continuum/contracts';
 import type { UiLocale } from '@/i18n/config';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type {
   MetricComparison,
   OrganicPost,
@@ -32,7 +33,7 @@ function formatWatchUnit(
   const key = `${locale}:${unit}:${digits}`;
   let formatter = watchUnitFormatters.get(key);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, {
+    formatter = new Intl.NumberFormat(intlNumberLocale(locale), {
       style: 'unit',
       unit,
       unitDisplay: 'narrow',

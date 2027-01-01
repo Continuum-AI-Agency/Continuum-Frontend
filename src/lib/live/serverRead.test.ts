@@ -53,6 +53,23 @@ describe('answerFromServerRead', () => {
   });
 });
 
+describe('isLiveNotDeployed', () => {
+  it("reads only the server's bare 404 as Live missing, never a board that is not found", () => {
+    expect(api.isLiveNotDeployed(new ApiError('Not Found', 404))).toBe(true);
+    const bare = {
+      message: 'Route GET:/api/live/x not found',
+      error: 'Not Found',
+      statusCode: 404,
+    };
+    expect(api.isLiveNotDeployed(new ApiError('Not Found', 404, undefined, bare))).toBe(true);
+    // Another brand's board (a brand switch) or a deleted one: a refusal about that board only.
+    const board = { error: 'canvas_not_found', message: 'No canvas for this brand.' };
+    expect(api.isLiveNotDeployed(new ApiError('No canvas', 404, undefined, board))).toBe(false);
+    expect(api.isLiveNotDeployed(new ApiError('No canvas', 404, 'canvas_not_found'))).toBe(false);
+    expect(api.isLiveNotDeployed(new ApiError('Forbidden', 403, 'live_not_enabled'))).toBe(false);
+  });
+});
+
 describe('readLiveCanvas with a primed read', () => {
   it("takes the server's Now read once, then reads the Backend itself", async () => {
     const promise = ready(fromServer);

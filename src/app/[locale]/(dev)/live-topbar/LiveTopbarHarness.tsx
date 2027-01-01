@@ -10,6 +10,7 @@
 //
 //   ?lang=es|en  ?state=nuevo|menu|perfil  ?tabs=mockup|starters|one|twelve  ?brand=long
 //   ?frame=mockup  draws the mockup's 1100×540 frame (border, radius) instead of the full viewport
+//   ?execute=1    adds the Ejecutar tab, as the page draws it (off by default: the e2e baselines)
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
@@ -187,6 +188,7 @@ function Harness() {
     STATE_TABS[state];
   const brandName = params.get('brand') === 'long' ? TOPBAR_LONG_BRAND_NAME : TOPBAR_BRAND_NAME;
   const mockupFrame = params.get('frame') === 'mockup';
+  const withExecute = params.get('execute') === '1';
   const canvasId = state === 'menu' ? (tabsFixture(tabs, locale)[0]?.id ?? null) : null;
   const [{ client }] = useState(() => seededClient(locale, canvasId, tabs));
   const [activeCanvas, setActiveCanvas] = useState<string | null>(canvasId);
@@ -281,6 +283,7 @@ function Harness() {
                         onOpenCanvas={setActiveCanvas}
                         onShowSessions={() => undefined}
                         onRemake={() => undefined}
+                        {...(withExecute ? { onOpenExecute: () => undefined } : {})}
                         canvases={tabsFixture(tabs, locale)}
                       />
                       <LiveHeader

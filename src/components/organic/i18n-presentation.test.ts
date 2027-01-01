@@ -108,7 +108,8 @@ for (const locale of locales) {
       );
       expect(scheduled).toContain(locale === 'en' ? '9:00 AM PST' : '9:00');
       expect(original.label).toBe('Wed');
-      expect(formatWatchTime(1250, locale)).toContain(locale === 'en' ? '1.3' : '1,3');
+      // Spanish digits are Mexican (es-MX, owner 2026-12-29); Portuguese keeps its comma.
+      expect(formatWatchTime(1250, locale)).toContain(locale === 'pt-BR' ? '1,3' : '1.3');
     });
   });
 }
