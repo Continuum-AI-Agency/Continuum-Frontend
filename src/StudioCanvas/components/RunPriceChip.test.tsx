@@ -93,7 +93,7 @@ describe('RunPriceChip', () => {
     renderChip();
 
     const chip = await screen.findByTestId('run-price-chip');
-    await waitFor(() => expect(chip.textContent).toContain('$0.20'));
+    await waitFor(() => expect(chip.textContent).toContain('$0.20 USD'));
     expect(bodies()).toEqual([{ brandProfileId: 'brand-1', roomId: 'room-1', quote: true }]);
 
     fireEvent.click(chip);
@@ -111,7 +111,7 @@ describe('RunPriceChip', () => {
     renderChip();
 
     const chip = await screen.findByTestId('run-price-chip');
-    await waitFor(() => expect(chip.textContent).toContain('$0.20 + ?'));
+    await waitFor(() => expect(chip.textContent).toContain('$0.20 USD + ?'));
 
     fireEvent.click(chip);
     expect(await screen.findByText(/No list price for this model\./)).toBeDefined();
@@ -144,7 +144,7 @@ describe('RunPriceChip', () => {
     });
     renderChip();
 
-    const approve = await screen.findByRole('button', { name: 'Run, up to $8.00' });
+    const approve = await screen.findByRole('button', { name: 'Run, up to $8.00 USD' });
     requestMock.mockResolvedValue({
       status: 'queued',
       run_request_id: 'run-1',

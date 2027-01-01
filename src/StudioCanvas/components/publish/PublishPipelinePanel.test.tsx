@@ -314,9 +314,9 @@ describe('PublishPipelinePanel', () => {
     renderPanel();
 
     expect(await screen.findByText('7 of 7 passing', undefined, SLOW)).toBeDefined();
-    // The expected total and the one node's line.
-    expect(screen.getAllByText('$0.20')).toHaveLength(2);
-    expect(screen.getByText('$0.40')).toBeDefined();
+    // The expected total and the one node's line, in the house money spelling («$0.20 USD»).
+    expect(screen.getAllByText('$0.20 USD')).toHaveLength(2);
+    expect(screen.getByText('$0.40 USD')).toBeDefined();
     expect(screen.getByLabelText(/Creative brief/)).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Run pipeline' })).toBeNull();
 
