@@ -52,7 +52,7 @@ export type AppNavigationItem = {
   // The billing product the destination needs. A brand without it sees a lock on
   // the entry, but the link still goes to the page — which sends it to Billing.
   product?: ProductCode;
-  // Any one of these opens the destination (Jaina: either plan). Locked only without all of them.
+  // Any one of these opens the destination (Chat: either plan). Locked only without all of them.
   anyOfProducts?: readonly ProductCode[];
 };
 
@@ -65,7 +65,7 @@ export type AppNavigationGroup = {
 // "Organic" section header (Hessian-style), and reused as the parent's items
 // for breadcrumb resolution. Labels are area-qualified so "Organic Analytics" never
 // collides with a Performance + label when read outside its section header (breadcrumb,
-// command palette, tooltip). The Organic agent is Jaina now (one entry, below).
+// command palette, tooltip). The Organic agent lives in the chat now (one entry, below).
 const ORGANIC_ITEMS: AppNavigationItem[] = [
   {
     label: 'Organic Analytics',
@@ -89,7 +89,7 @@ const ORGANIC_ITEMS: AppNavigationItem[] = [
   },
 ];
 
-// Sub-routes for Performance +, in the order a person works. Jaina has her own entry (below).
+// Sub-routes for Performance +, in the order a person works. The chat has its own entry (below).
 // "Dashboards" (/scale?tab=dashboard) is unfinished and stays out of the sidebar until it ships;
 // the route still works for a direct link. Under the "Performance +" header the names need no
 // area prefix, and none of them collides with an Organic + label.
