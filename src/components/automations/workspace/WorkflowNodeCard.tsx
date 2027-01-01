@@ -37,6 +37,7 @@ import { localizeAutomationsCopy } from '@/i18n/automationsCopy';
 import type { ResolvedNodeCapability } from '@/lib/automations/capability-lifecycle';
 import { automationSourceLabel } from '@/lib/automations/source-options';
 import { formatAutomationWallClock } from '@/lib/automations/wall-clock';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { automationControlLabel } from './automationControlLabels';
 import {
@@ -80,7 +81,7 @@ const nodeDetail = (
     case 'trigger.event':
       return node.config.eventType;
     case 'trigger.metric':
-      return `${node.config.metric} ${automationControlLabel(node.config.operator, t)} ${new Intl.NumberFormat(locale, { maximumSignificantDigits: 21 }).format(node.config.value)}`;
+      return `${node.config.metric} ${automationControlLabel(node.config.operator, t)} ${new Intl.NumberFormat(intlNumberLocale(locale), { maximumSignificantDigits: 21 }).format(node.config.value)}`;
     case 'trigger.webhook':
       return node.config.hookId
         ? t('m_16c5f2eb62', { id: node.config.hookId })

@@ -24,6 +24,7 @@ import {
 
 import type { useTranslations } from 'next-intl';
 import type { UiLocale } from '@/i18n/config';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 
 type AttributionText = ReturnType<typeof useTranslations<'scale'>>;
 const attributionCopyKeys = {
@@ -74,7 +75,10 @@ export function formatAttributionPercent(ratio: number, locale: UiLocale = 'en')
   if (locale === 'en') return `${rounded}%`;
   let formatter = percentFormatters.get(locale);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 });
+    formatter = new Intl.NumberFormat(intlNumberLocale(locale), {
+      style: 'percent',
+      maximumFractionDigits: 0,
+    });
     percentFormatters.set(locale, formatter);
   }
   return formatter.format(rounded === 0 ? 0 : rounded / 100);

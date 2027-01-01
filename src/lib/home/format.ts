@@ -2,11 +2,16 @@
 // under the product's money rule (M1, `@/lib/money/display`): "$30.5K MXN", "$966 USD"; when
 // the currency is unknown the figure goes out bare rather than with a guessed "$".
 
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 import { joinMoney, moneyParts } from '@/lib/money/display';
 
 const compactFor = (locale: string) =>
-  new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
-const wholeFor = (locale: string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+  intlNumberFormat(locale, {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  });
+const wholeFor = (locale: string) =>
+  new Intl.NumberFormat(intlNumberLocale(locale), { maximumFractionDigits: 0 });
 
 export function formatCount(value: number, locale = 'en'): string {
   return Math.abs(value) >= 10_000
@@ -19,7 +24,7 @@ export function formatMoney(value: number, currency: string | null, locale = 'en
   const body =
     magnitude >= 10_000
       ? compactFor(locale).format(magnitude)
-      : new Intl.NumberFormat(locale, {
+      : new Intl.NumberFormat(intlNumberLocale(locale), {
           minimumFractionDigits: magnitude >= 100 ? 0 : 2,
           maximumFractionDigits: magnitude >= 100 ? 0 : 2,
         }).format(magnitude);
@@ -27,7 +32,7 @@ export function formatMoney(value: number, currency: string | null, locale = 'en
 }
 
 export function formatRatio(value: number, locale = 'en'): string {
-  return `${new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)}x`;
+  return `${new Intl.NumberFormat(intlNumberLocale(locale), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)}x`;
 }
 
 export function formatFigure(

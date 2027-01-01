@@ -17,6 +17,7 @@ type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 // 'convert') must still render as something honest rather than crash the page.
 
 import { type AdAccount, currencyMinorOffset, type PortfolioListItem } from '@continuum/contracts';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { bareAccountId } from '@/lib/paid-media/accountId';
 import { normalizeCurrency } from '../format';
 import type { OptimizerActionFeedRow } from '../useOptimizerData';
@@ -229,9 +230,10 @@ export function readActionChange(
         if (typeof raw !== 'number' || !Number.isFinite(raw)) return null;
         // tCPA travels in micros of the account currency; tROAS is a ratio.
         return roas
-          ? new Intl.NumberFormat(uiLocale, { style: 'percent', maximumFractionDigits: 0 }).format(
-              Math.round(raw * 100) / 100,
-            )
+          ? new Intl.NumberFormat(intlNumberLocale(uiLocale), {
+              style: 'percent',
+              maximumFractionDigits: 0,
+            }).format(Math.round(raw * 100) / 100)
           : uiTranslate
             ? formatCurrencyExact(raw / 1_000_000, currency, 2, uiLocale)
             : formatDecimal(raw / 1_000_000, 2, uiLocale);

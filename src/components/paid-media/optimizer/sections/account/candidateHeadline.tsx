@@ -19,6 +19,7 @@ import type { UiLocale } from '@/i18n/config';
 import type { AccountCandidate, CandidateHeadline } from '@continuum/contracts';
 import { perPeriod } from '@continuum/contracts';
 import { motion, useReducedMotion, type Variants } from 'motion/react';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { HeroFigure, type HeroFigureKind } from '../../components/HeroFigure';
 import {
@@ -87,7 +88,7 @@ function sideFigure(
 ) {
   if (unit === 'percent') return formatPercent(value, undefined, uiLocale);
   if (unit === 'currency_per_day') return formatCurrency(value, currency, uiLocale);
-  return value.toLocaleString(uiLocale);
+  return value.toLocaleString(intlNumberLocale(uiLocale));
 }
 
 /** The headline's unit in the figure-provenance vocabulary (see `figureProps`). */

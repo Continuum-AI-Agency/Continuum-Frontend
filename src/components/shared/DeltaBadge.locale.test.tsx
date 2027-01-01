@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { cleanup, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import en from '../../../messages/common/en.json';
 import es from '../../../messages/common/es.json';
 import pt from '../../../messages/common/pt-BR.json';
@@ -35,7 +36,10 @@ describe('delta presentation language boundaries', () => {
         { en: 'good', 'pt-BR': 'positivo', es: 'positivo' }[locale],
       );
       expect(figure.textContent).toBe(
-        new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(0.07),
+        new Intl.NumberFormat(intlNumberLocale(locale), {
+          style: 'percent',
+          maximumFractionDigits: 0,
+        }).format(0.07),
       );
       expect(figure.className).toContain('text-success');
       expect(figure.querySelector('svg')?.getAttribute('class')).toContain('arrow-down-right');

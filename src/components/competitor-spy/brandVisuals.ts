@@ -1,3 +1,5 @@
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
+
 // Shared visual helpers for competitor "brand" rows across the rail, the smart
 // search palette, and saved boards. Avatars are derived deterministically from
 // the name (no stored logo): dark ink on a pale tint keeps contrast high.
@@ -27,7 +29,7 @@ export function compactCount(value: number | null | undefined, locale = 'en'): s
     const key = `${locale}:${digits}`;
     let formatter = localizedCounts.get(key);
     if (!formatter) {
-      formatter = new Intl.NumberFormat(locale, {
+      formatter = intlNumberFormat(locale, {
         notation: 'compact',
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
@@ -45,7 +47,7 @@ const displayNumbers = new Map<string, Intl.NumberFormat>();
 export function formatCompetitorNumber(value: number, locale: string): string {
   let formatter = displayNumbers.get(locale);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, { maximumSignificantDigits: 21 });
+    formatter = new Intl.NumberFormat(intlNumberLocale(locale), { maximumSignificantDigits: 21 });
     displayNumbers.set(locale, formatter);
   }
   return formatter.format(value);

@@ -13,6 +13,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { AdSnapshotGrid } from '../AdSnapshotGrid';
 import { CountList } from '../AwarenessReportView';
 import type { CompetitorSummary } from './CompetitorSummaryStrip';
@@ -46,7 +47,7 @@ export function CompetitorProfileSheet({
                 items={[
                   {
                     label: uiText('ads_live_9dd74f2'),
-                    value: competitor.adsLive.toLocaleString(uiLocale),
+                    value: competitor.adsLive.toLocaleString(intlNumberLocale(uiLocale)),
                   },
                   ...(competitor.topHook
                     ? [{ label: uiText('top_hook_b8a3d72'), value: humanize(competitor.topHook) }]

@@ -7,6 +7,7 @@ import { useLocale } from 'next-intl';
 
 import NumberFlow from '@number-flow/react';
 import { useEffect, useMemo, useState } from 'react';
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 
 /** Subset of `Intl.NumberFormatOptions` supported by NumberFlow. */
@@ -32,7 +33,7 @@ export function formatNumberFlowValue(
   suffix?: string,
   locale?: string,
 ): string {
-  return `${prefix ?? ''}${new Intl.NumberFormat(locale, formatOptions).format(value)}${suffix ?? ''}`;
+  return `${prefix ?? ''}${intlNumberFormat(locale ?? 'en-US', formatOptions).format(value)}${suffix ?? ''}`;
 }
 
 /**
@@ -98,7 +99,7 @@ export function NumberFlowValue({
     <span className={cn('tabular-nums', className)} data-slot="number-flow-value">
       {ready ? (
         <NumberFlow
-          locales={uiLocale}
+          locales={intlNumberLocale(uiLocale)}
           format={formatOptions}
           isolate
           prefix={prefix}

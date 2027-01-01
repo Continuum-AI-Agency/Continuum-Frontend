@@ -9,6 +9,7 @@ import type {
   ShareLinkEventKind,
 } from '@continuum/contracts';
 import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 
 const VERB_KEYS = {
   open: 'shareOpened',
@@ -31,7 +32,7 @@ type Counts = { views: number; plays: number; downloads: number; comments: numbe
 
 function CountCells({ counts }: { counts: Counts }) {
   const locale = useUiLocale();
-  const format = new Intl.NumberFormat(locale);
+  const format = new Intl.NumberFormat(intlNumberLocale(locale));
   return (
     <>
       {(['views', 'plays', 'downloads', 'comments'] as const).map((key) => (

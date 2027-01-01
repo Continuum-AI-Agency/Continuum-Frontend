@@ -5,3 +5,38 @@
 export function intlNumberLocale(locale: string): string {
   return locale === 'es' ? 'es-MX' : locale;
 }
+
+// Mexico's marks, with compact thousands spelled "mil" as Live spells them ("48.2 mil",
+// `formatLiveCompact` in the contracts) where Intl's Latin American data writes "48.2 k".
+// `format` stays bound, as Intl's own getter is, so `values.map(formatter.format)` still works.
+class SpanishCompactFormat extends Intl.NumberFormat {
+  constructor(locale: string, options?: Intl.NumberFormatOptions) {
+    super(locale, options);
+    this.format = this.format.bind(this);
+  }
+
+  override format(value: number | bigint): string {
+    return this.formatToParts(value)
+      .map((part) => part.value)
+      .join('');
+  }
+
+  override formatToParts(value: number | bigint): Intl.NumberFormatPart[] {
+    return super
+      .formatToParts(value)
+      .map((part) =>
+        part.type === 'compact' && /^k$/i.test(part.value) ? { ...part, value: 'mil' } : part,
+      );
+  }
+}
+
+/** `new Intl.NumberFormat` in the screen's marks (intlNumberLocale), for compact figures too. */
+export function intlNumberFormat(
+  locale: string,
+  options?: Intl.NumberFormatOptions,
+): Intl.NumberFormat {
+  const tag = intlNumberLocale(locale);
+  return options?.notation === 'compact' && tag.toLowerCase().startsWith('es')
+    ? new SpanishCompactFormat(tag, options)
+    : new Intl.NumberFormat(tag, options);
+}

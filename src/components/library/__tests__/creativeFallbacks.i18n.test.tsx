@@ -75,7 +75,8 @@ describe('creative fallback presentation', () => {
         audio: { layout: 'stereo' },
       };
       const result = describeEncodeSettingsUi(settings, 'mp4', translate(locale), locale);
-      expect(result).toContain('29,97 fps');
+      // Portuguese writes a decimal comma; Spanish, Mexico's decimal point (owner, 2026-12-29).
+      expect(result).toContain(locale === 'es' ? '29.97 fps' : '29,97 fps');
       expect(result).toContain('MP4 + MXF');
       expect(result).toContain('48 kHz');
       expect(result).toContain('PCM');

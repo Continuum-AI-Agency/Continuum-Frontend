@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from 'next-intl';
 
 import type { ReactNode } from 'react';
 import { Eye, Heart, MessageCircle } from '@/components/icons';
+import { intlNumberFormat } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { type CompetitorPostView, formatOutlier } from './competitorPostView';
 
@@ -16,7 +17,10 @@ export function formatCount(value: number | null | undefined, locale = 'en'): st
   if (typeof value !== 'number') return '–';
   let formatter = countFormatters.get(locale);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    formatter = intlNumberFormat(locale, {
+      notation: 'compact',
+      maximumFractionDigits: 1,
+    });
     countFormatters.set(locale, formatter);
   }
   return formatter.format(value);

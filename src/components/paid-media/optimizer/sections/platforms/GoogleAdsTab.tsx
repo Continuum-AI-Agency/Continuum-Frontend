@@ -20,6 +20,7 @@ import { useLocale, useTranslations } from 'next-intl';
 // campaign type, the campaign explorer, the bidding panel), then Google's own views.
 
 import type { ReactNode } from 'react';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { KpiTile } from '../../components/KpiTile';
 import { figureProps, formatCurrency } from '../../format';
 import * as typeScale from '../../typeScale';
@@ -50,16 +51,17 @@ import { type GoogleAdsOverviewState, useGoogleAdsOverview } from './useGoogleAd
 const UNKNOWN_CURRENCY = 'currency not reported by Google';
 
 function signedPct(pct: number, locale: UiLocale = 'en'): string {
-  return new Intl.NumberFormat(locale, {
+  return new Intl.NumberFormat(intlNumberLocale(locale), {
     style: 'percent',
     maximumFractionDigits: 0,
     signDisplay: pct > 0 ? 'always' : 'auto',
   }).format(pct / 100);
 }
 function percent(value: number, locale: UiLocale): string {
-  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(
-    value / 100,
-  );
+  return new Intl.NumberFormat(intlNumberLocale(locale), {
+    style: 'percent',
+    maximumFractionDigits: 0,
+  }).format(value / 100);
 }
 
 /** "$33.07 MXN per lead · no sign-up yet": each result type's own cost, when counted apart. */
@@ -344,7 +346,7 @@ function Tiles({ overview, currency }: { overview: GoogleOverview; currency: str
             percentage: formatDecimal(overview.ctr, 2, uiLocale) + '%',
           })}
           testId="google-tile-clicks"
-          value={overview.clicks.toLocaleString(uiLocale)}
+          value={overview.clicks.toLocaleString(intlNumberLocale(uiLocale))}
         />
       ) : null}
     </div>

@@ -21,6 +21,7 @@ import type {
   ReviewCustomState,
 } from '@continuum/contracts';
 import { customFieldChoiceOptions, mediaReviewStatusSchema } from '@continuum/contracts';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { ratingMax } from '@/lib/library/customFields';
 import { REVIEW_STATUS_META, REVIEW_STATUS_ORDER } from '@/lib/library/reviewStatus';
 import type { BrandRole } from '@/lib/library/useBrandRole';
@@ -163,11 +164,14 @@ function numberRanges(
   const max = Math.max(...values);
   if (values.length === 0 || min === max) {
     const label =
-      values.length === 0 ? (ui?.t('boardAny') ?? 'Any') : Number(min).toLocaleString(ui?.locale);
+      values.length === 0
+        ? (ui?.t('boardAny') ?? 'Any')
+        : Number(min).toLocaleString(intlNumberLocale(ui?.locale ?? 'en-US'));
     return { lanes: [{ key: 'r0', label }], keyOf: () => 'r0' };
   }
   const width = (max - min) / 4;
-  const fmt = (n: number) => Number(n.toFixed(2)).toLocaleString(ui?.locale ?? 'en-US');
+  const fmt = (n: number) =>
+    Number(n.toFixed(2)).toLocaleString(intlNumberLocale(ui?.locale ?? 'en-US'));
   const lanes = [0, 1, 2, 3].map((index) => ({
     key: `r${index}`,
     label: `${fmt(min + width * index)} – ${fmt(index === 3 ? max : min + width * (index + 1))}`,

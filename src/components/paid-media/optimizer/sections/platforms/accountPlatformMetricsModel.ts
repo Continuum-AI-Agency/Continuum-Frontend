@@ -19,6 +19,7 @@ import type {
   PlatformKindResult,
   PlatformTotals,
 } from '@continuum/contracts';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { type FigureWindow, figureProps, formatCurrency } from '../../format';
 import {
   accountHeadlineSegments,
@@ -61,8 +62,8 @@ function platformName(platform: AdPlatform): string {
 
 export function formatResults(count: number, uiLocale: UiLocale = 'en'): string {
   return Number.isInteger(count)
-    ? count.toLocaleString(uiLocale)
-    : count.toLocaleString(uiLocale, { maximumFractionDigits: 1 });
+    ? count.toLocaleString(intlNumberLocale(uiLocale))
+    : count.toLocaleString(intlNumberLocale(uiLocale), { maximumFractionDigits: 1 });
 }
 
 /** Every currency the account spent in, each its own figure: "23,911 MXN and 1,200 USD". */

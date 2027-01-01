@@ -137,6 +137,7 @@ import {
   placementLabels,
 } from '@/CampaignCanvas/types/nodeOptions';
 import { formatCurrency } from '@/components/paid-media/optimizer/format';
+import { intlNumberFormat } from '@/lib/format/numberLocale';
 import {
   openingDailyBudgetOf,
   type PaidScaffoldNodeRow,
@@ -200,7 +201,7 @@ function numberFormat(locale: UiLocale, compact = false): Intl.NumberFormat {
   const key = `${locale}:${compact}`;
   let formatter = localizedNumbers.get(key);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, {
+    formatter = intlNumberFormat(locale, {
       ...(compact ? { notation: 'compact' } : {}),
       maximumFractionDigits: compact ? 1 : 2,
     });

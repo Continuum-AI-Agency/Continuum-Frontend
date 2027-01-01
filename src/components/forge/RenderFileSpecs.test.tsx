@@ -32,9 +32,10 @@ const output = apiRenderOutputSchema.parse({
   width: 1920,
   height: 1080,
 });
-for (const [locale, forge] of [
-  ['pt-BR', pt],
-  ['es', es],
+// Portuguese writes a decimal comma; Spanish, Mexico's decimal point (owner, 2026-12-29).
+for (const [locale, forge, rate, sampleRate] of [
+  ['pt-BR', pt, '29,97 fps', '44,1 kHz'],
+  ['es', es, '29.97 fps', '44.1 kHz'],
 ] as const) {
   describe(locale, () => {
     it('localizes measured rates without parsing localized decimals back into stored numbers', async () => {
@@ -48,8 +49,8 @@ for (const [locale, forge] of [
             </QueryClientProvider>
           </NextIntlClientProvider>,
         );
-        await waitFor(() => expect(view.container.textContent).toContain('29,97 fps'));
-        expect(view.container.textContent).toContain('44,1 kHz');
+        await waitFor(() => expect(view.container.textContent).toContain(rate));
+        expect(view.container.textContent).toContain(sampleRate);
         expect(view.container.textContent).not.toContain('NaN');
         expect(view.container.textContent).toContain('Authored creative.mp4');
         expect(specs.video?.frameRate).toBe(29.97);

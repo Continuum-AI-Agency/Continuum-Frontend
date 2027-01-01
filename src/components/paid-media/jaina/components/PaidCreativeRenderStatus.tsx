@@ -10,6 +10,7 @@ import { LocalizedUiError, useUiErrorMessage } from '@/i18n/errors';
 import { getClientRenderJob } from '@/lib/api/clientRenderJobs.client';
 import { ApiError } from '@/lib/api/errors';
 import { useClientRenderQueueIfMounted } from '@/lib/client-render/ClientRenderProvider';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type { CreativeArtifact } from '@/lib/jaina/schemas';
 import { fetchPaidScaffoldTreeRows } from '@/lib/paid-media/scaffold-tree-client';
 import { coalesceRefresh } from '@/lib/supabase/coalesceRefresh';
@@ -218,9 +219,10 @@ function RenderStatus({ render, onCreativeReady, viewerId }: Props & { viewerId?
           <span className="text-muted-foreground">
             {' '}
             ·{' '}
-            {new Intl.NumberFormat(uiLocale, { style: 'percent', maximumFractionDigits: 0 }).format(
-              progress / 100,
-            )}
+            {new Intl.NumberFormat(intlNumberLocale(uiLocale), {
+              style: 'percent',
+              maximumFractionDigits: 0,
+            }).format(progress / 100)}
           </span>
         ) : null}
       </div>

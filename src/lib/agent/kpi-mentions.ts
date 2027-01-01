@@ -261,7 +261,7 @@ export function kpiMetricToMentionSuggestion(metric: KpiMetricSnapshot): AgentMe
       ? '—'
       : metric.unit === 'percent' || metric.unit === '%'
         ? `${metric.value.toFixed(1)}%`
-        : metric.value.toLocaleString();
+        : metric.value.toLocaleString('en-US');
   const deltaLabel =
     typeof metric.percentageChange === 'number'
       ? `${metric.percentageChange >= 0 ? '+' : ''}${metric.percentageChange.toFixed(1)}%`
@@ -347,7 +347,7 @@ export function metricCatalogToKpiSuggestions(input?: {
     });
     const groupLabel = COMPARABLE_GROUP_LABEL[entry.comparableGroup] ?? entry.comparableGroup;
     const liveBits = [
-      live?.value != null ? `now ${live.value.toLocaleString()}` : null,
+      live?.value != null ? `now ${live.value.toLocaleString('en-US')}` : null,
       typeof live?.percentageChange === 'number'
         ? `${live.percentageChange >= 0 ? '+' : ''}${live.percentageChange.toFixed(1)}%`
         : null,

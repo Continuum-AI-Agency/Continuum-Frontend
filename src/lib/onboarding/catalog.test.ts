@@ -164,7 +164,30 @@ describe('rejectionDetail', () => {
 });
 
 describe('locale-specific price input', () => {
-  for (const locale of ['pt-BR', 'es'] as const) {
+  // Spanish reads Mexico's marks (owner, 2026-12-29): a decimal point, a comma between thousands.
+  it('es: reads a decimal point and refuses a decimal comma', () => {
+    expect(readPrice('19.99', 'USD', 'es')).toEqual({
+      ok: true,
+      price: { amountMinor: 1999, currency: 'USD' },
+    });
+    expect(readPrice('1,234.56', 'USD', 'es')).toEqual({
+      ok: true,
+      price: { amountMinor: 123456, currency: 'USD' },
+    });
+    expect(readPrice('$0.01', 'USD', 'es')).toEqual({
+      ok: true,
+      price: { amountMinor: 1, currency: 'USD' },
+    });
+    expect(readPrice('19,99', 'USD', 'es')).toEqual({
+      ok: false,
+      raw: '19,99',
+      reason: 'priceDecimalSeparator',
+    });
+    for (const value of ['1.234,56', '12.34,56', '1,23', '-19.99', '19x99']) {
+      expect(readPrice(value, 'USD', 'es').ok).toBe(false);
+    }
+  });
+  for (const locale of ['pt-BR'] as const) {
     it(`${locale}: reads decimal commas without changing USD identity`, () => {
       expect(readPrice('19,99', 'USD', locale)).toEqual({
         ok: true,

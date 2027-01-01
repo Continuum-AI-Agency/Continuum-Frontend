@@ -19,6 +19,7 @@ import * as React from 'react';
 import { PillDelta } from '@/components/kibo-ui/pill';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useOrganicPostDetail } from '@/hooks/useOrganicPostDetail';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type { OrganicPost } from '@/lib/schemas/organicMetrics';
 import { cn } from '@/lib/utils';
 import { AwarenessTopPostRow } from './awareness/AwarenessTopPostRow';
@@ -84,7 +85,7 @@ function SummaryBlock({ data }: { data: Record<string, unknown> }) {
       {metrics.map((metric) => (
         <div key={metric.label} className="rounded-lg bg-muted/40 px-3 py-2">
           <span className="block text-xl font-semibold tabular-nums tracking-tight leading-tight">
-            {metric.value.toLocaleString(uiLocale)}
+            {metric.value.toLocaleString(intlNumberLocale(uiLocale))}
           </span>
           <span className="block text-xs text-muted-foreground leading-none">{metric.label}</span>
           <SummaryDelta delta={metric.delta} />
@@ -182,7 +183,7 @@ function ContentTypeBlock({ rows }: { rows: AwarenessContentTypeRow[] }) {
                       />
                     </span>
                     <span className="w-14 shrink-0 text-right text-xs tabular-nums">
-                      {views.toLocaleString(uiLocale)}
+                      {views.toLocaleString(intlNumberLocale(uiLocale))}
                     </span>
                     <span className="w-8 shrink-0 text-right text-2xs text-muted-foreground tabular-nums">
                       {share}%

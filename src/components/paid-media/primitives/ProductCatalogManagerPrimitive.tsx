@@ -62,6 +62,7 @@ import {
   listProductCatalogs,
   updateProductCatalog,
 } from '@/lib/api/productCatalogs.client';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import {
   getSelectableAssetLabel,
   getSelectableAssetsFlatListForProvider,
@@ -1117,7 +1118,7 @@ export function ProductCatalogManagerPrimitive({ brandId }: ProductCatalogManage
                         </div>
                         <div className="shrink-0 text-right">
                           <div className="text-xs font-semibold text-white/80">
-                            {catalog.productCount.toLocaleString(uiLocale)}
+                            {catalog.productCount.toLocaleString(intlNumberLocale(uiLocale))}
                           </div>
                           <div className="text-2xs text-white/30">
                             {uiText.rich('sentence_315395431e0c', {
@@ -1184,7 +1185,7 @@ export function ProductCatalogManagerPrimitive({ brandId }: ProductCatalogManage
                 {[
                   {
                     label: uiText('products_4edc8bf'),
-                    value: activeCatalog.productCount.toLocaleString(uiLocale),
+                    value: activeCatalog.productCount.toLocaleString(intlNumberLocale(uiLocale)),
                   },
                   { label: uiText('feeds_06a7b16'), value: String(activeCatalog.feedCount) },
                   {

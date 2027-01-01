@@ -25,6 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
 import { cn } from '@/lib/utils';
 import {
@@ -99,7 +100,7 @@ const ROW_ACTION = cn(
 function minorUnitDivisor(currency: string | null, uiLocale: UiLocale = 'en'): number {
   if (!currency) return 100;
   try {
-    const digits = new Intl.NumberFormat(uiLocale, {
+    const digits = new Intl.NumberFormat(intlNumberLocale(uiLocale), {
       style: 'currency',
       currency,
     }).resolvedOptions().maximumFractionDigits;

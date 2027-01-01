@@ -49,6 +49,7 @@ import { ArrowDown, ArrowRight, ArrowUp, FileText, Plus, Sparkles } from '@/comp
 
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { jainaPromptHref } from '@/lib/jaina/deepLink';
 import { bareAccountId } from '@/lib/paid-media/accountId';
 import { cn } from '@/lib/utils';
@@ -659,7 +660,7 @@ export function OptimizerOverview({
                 </>
               }
               testId={`tile-kind-${kind.kind}`}
-              value={kind.results.toLocaleString(uiLocale)}
+              value={kind.results.toLocaleString(intlNumberLocale(uiLocale))}
               variant="inline"
             />
           ))}
@@ -682,7 +683,7 @@ export function OptimizerOverview({
               count: pendingCount > 0 ? portfoliosWithDecisions : 0,
             })}
             testId="tile-decisions"
-            value={pendingCount.toLocaleString(uiLocale)}
+            value={pendingCount.toLocaleString(intlNumberLocale(uiLocale))}
             variant="inline"
           />
           <KpiTile

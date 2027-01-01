@@ -6,6 +6,7 @@ import type {
 import type { useTranslations } from 'next-intl';
 import { calculateHookRate, sortPosts } from '@/components/organic/organic-metrics-utils';
 import type { UiLocale } from '@/i18n/config';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type { OrganicPost } from '@/lib/schemas/organicMetrics';
 
 const AWARENESS_TOP_POSTS_CATEGORY = 'top_posts';
@@ -58,7 +59,7 @@ function insightPercent(value: number, locale: UiLocale, signed = false): string
   const key = `${locale}:${signed}`;
   let formatter = percentFormats.get(key);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, {
+    formatter = new Intl.NumberFormat(intlNumberLocale(locale), {
       style: 'percent',
       maximumFractionDigits: 0,
       useGrouping: false,

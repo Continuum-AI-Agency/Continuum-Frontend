@@ -40,6 +40,7 @@ import {
   DEFAULT_DATE_RANGE_DAYS,
   getDateRangeFromDays,
 } from '@/lib/dco/dateRange';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type {
   ActionLog,
   ActionStatus,
@@ -112,7 +113,7 @@ const CURRENCY_KEYS = ['spend', 'budget', 'cost', 'price', 'bid', 'cpc', 'cpm', 
 function formatCurrency(value: number | string, locale = 'en'): string {
   const num = Number(value);
   if (isNaN(num)) return String(value);
-  return new Intl.NumberFormat(locale, {
+  return new Intl.NumberFormat(intlNumberLocale(locale), {
     style: 'currency',
     currency: 'USD',
   }).format(num);
@@ -126,7 +127,9 @@ function formatDetailValue(key: string, value: unknown, locale = 'en'): string {
     if (isCurrencyKey) {
       return formatCurrency(value, locale);
     }
-    return new Intl.NumberFormat(locale, { maximumFractionDigits: 20 }).format(value);
+    return new Intl.NumberFormat(intlNumberLocale(locale), { maximumFractionDigits: 20 }).format(
+      value,
+    );
   }
 
   if (typeof value === 'string') {
@@ -251,7 +254,7 @@ function ProductSwapSection({
                     v0: () =>
                       replacement.similarity_score === undefined
                         ? ''
-                        : new Intl.NumberFormat(uiLocale, {
+                        : new Intl.NumberFormat(intlNumberLocale(uiLocale), {
                             minimumFractionDigits: 1,
                             maximumFractionDigits: 1,
                           }).format(replacement.similarity_score),
@@ -264,7 +267,7 @@ function ProductSwapSection({
                     v0: () =>
                       replacement.quality_score === undefined
                         ? ''
-                        : new Intl.NumberFormat(uiLocale, {
+                        : new Intl.NumberFormat(intlNumberLocale(uiLocale), {
                             minimumFractionDigits: 2,
                             maximumFractionDigits: 2,
                           }).format(replacement.quality_score),

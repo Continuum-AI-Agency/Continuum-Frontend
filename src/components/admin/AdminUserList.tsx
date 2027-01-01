@@ -111,6 +111,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DEFAULT_SEARCH_DEBOUNCE_MS, useDebounce } from '@/hooks/useDebounce';
 import { LocalizedUiError, useUiErrorMessage } from '@/i18n/errors';
 import { useRouter } from '@/i18n/navigation';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { fuzzyMatches } from '@/lib/search/fuzzy';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { readEdgeErrorMessage } from '@/lib/supabase/edgeErrorMessage';
@@ -393,7 +394,7 @@ export function AdminUserList({
   const safePage =
     pagination.totalPages > 0 ? Math.min(pagination.page, pagination.totalPages) : pagination.page;
   const totalPages = Math.max(pagination.totalPages, 1);
-  const totalCountLabel = pagination.totalCount.toLocaleString(uiLocale);
+  const totalCountLabel = pagination.totalCount.toLocaleString(intlNumberLocale(uiLocale));
   const trimmedQuery = query.trim();
   const serverQueryActive = searchQuery.trim().length > 0;
   const isDirectoryUpdating = isNavPending || trimmedQuery !== searchQuery.trim();

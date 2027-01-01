@@ -1,6 +1,6 @@
 'use client';
 
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useUiErrorMessage } from '@/i18n/errors';
 
 // The product-catalog step — the front door of `POST /api/media/elements/catalog`.
@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/ToastProvider';
 import { importElementCatalog, listElements } from '@/lib/ai-studio/elements';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { uploadMediaAsset } from '@/lib/library/uploadMediaAsset';
 import {
   buildCatalogRow,
@@ -38,7 +39,6 @@ import {
   summarizeImport,
 } from '@/lib/onboarding/catalog';
 import { cn } from '@/lib/utils';
-
 import { HelpPopover } from '../HelpPopover';
 import { BrandLibraryAssets } from './BrandLibraryAssets';
 
@@ -405,8 +405,10 @@ function DraftRow({
 }) {
   const tUi = useTranslations('onboarding');
   const uiLocale = useLocale();
-  const format = useFormatter();
-  const priceExample = format.number(19.99, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const priceExample = new Intl.NumberFormat(intlNumberLocale(uiLocale), {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(19.99);
 
   const priceReading = readPrice(draft.price, undefined, uiLocale);
   return (

@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   type MentionAnalyticsContext,
   MentionSuggestionHover,
@@ -26,6 +26,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import type { AgentMentionSuggestion } from '@/lib/agent-references';
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 
 export type MentionPlatformOption = {
@@ -83,6 +84,7 @@ function SuggestionThumb({ suggestion }: { suggestion: AgentMentionSuggestion })
 
 /** Compact live KPI readout: `12.4k` + green/red Δ% — stays small in the list. */
 function MetricInlineStat({ suggestion }: { suggestion: AgentMentionSuggestion }) {
+  const numberLocale = intlNumberLocale(useLocale());
   if (suggestion.type !== 'kpi') return null;
   if (suggestion.reference?.metadata?.isPack === true || suggestion.badge === 'pack') return null;
   const meta = (suggestion.reference?.metadata ?? {}) as Record<string, unknown>;
@@ -97,11 +99,11 @@ function MetricInlineStat({ suggestion }: { suggestion: AgentMentionSuggestion }
       : unit === 'percent' || unit === '%'
         ? `${value.toFixed(1)}%`
         : value >= 1000
-          ? new Intl.NumberFormat(undefined, {
+          ? intlNumberFormat(numberLocale, {
               notation: 'compact',
               maximumFractionDigits: 1,
             }).format(value)
-          : value.toLocaleString();
+          : value.toLocaleString(numberLocale);
 
   return (
     <span className="flex shrink-0 flex-col items-end gap-0.5 leading-none">
