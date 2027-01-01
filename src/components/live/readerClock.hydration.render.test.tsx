@@ -101,6 +101,14 @@ afterAll(() => {
   process.env.TZ = zone;
 });
 
+const HYDRATION_DEADLINE_MS = 10_000;
+
+/** Elements of the served HTML that React has not hydrated yet. */
+const unclaimed = (root: HTMLElement) =>
+  [...root.querySelectorAll('*')].filter(
+    (element) => !Object.keys(element).some((key) => key.startsWith('__reactFiber$')),
+  );
+
 /** Renders on the server's clock, hydrates on the reader's; what React said about the mismatch. */
 async function serveThenHydrate(
   now: LiveNowResponse,
@@ -136,12 +144,18 @@ async function serveThenHydrate(
       });
       unmount = () => hydrated.unmount();
     });
-    // Boundaries the server finished late hydrate in later passes; let every one of them settle.
-    for (let pass = 0; pass < 5; pass += 1) {
+    // Boundaries the server finished late hydrate in later passes: the week board's took from
+    // 50 ms to over 220 ms, so a fixed number of passes read the server's «today» about one run in
+    // three. Wait instead until React has claimed every element the server drew (a hydrated
+    // element carries React's fiber key), which is also when a late boundary's mismatch is said.
+    const deadline = performance.now() + HYDRATION_DEADLINE_MS;
+    do {
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 20));
       });
-    }
+      if (performance.now() > deadline)
+        throw new Error(`${unclaimed(root).length} served elements never hydrated`);
+    } while (unclaimed(root).length > 0);
   } finally {
     console.error = original;
   }

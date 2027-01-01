@@ -244,7 +244,9 @@ describe('OrganicMonitor', () => {
   it.each(['es', 'pt-BR'] as const)('renders in %s', async (locale) => {
     show({ locale });
     openMonitor(new RegExp(packet[locale].monitorTitle));
-    await waitFor(() => expect(screen.getByText(/1000|1\.000/)).toBeTruthy());
+    // Spanish writes numbers the Mexican way (owner 2026-12-29), Portuguese the Brazilian way.
+    const previous = locale === 'es' ? /1,000/ : /1\.000/;
+    await waitFor(() => expect(screen.getByText(previous)).toBeTruthy());
   });
 
   it('has the same keys in every locale', () => {

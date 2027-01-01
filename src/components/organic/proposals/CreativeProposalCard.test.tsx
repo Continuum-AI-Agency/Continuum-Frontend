@@ -57,6 +57,18 @@ const account = (id: string, handle: string, overrides: Partial<PublishAccount> 
   }) satisfies PublishAccount;
 
 /** The Live project tab whose Canvas room the fixture's proposal is in. */
+// The slot as the card writes it, on the browser's clock. The word between date and time is the
+// runtime's ICU data, not the card's: «Jan 5, 2027, 3:00 PM UTC» with ICU 78, «Jan 5, 2027 at
+// 3:00 PM UTC» with the ICU 74 Bun ships.
+const SLOT_TIME = new Intl.DateTimeFormat('en', {
+  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
+}).format(new Date('2027-01-05T15:00:00.000Z'));
 const LIVE_TAB = '99999999-9999-4999-8999-999999999999';
 const STUDIO = account('ig-account-1', 'studio');
 const OTHER = account('ig-other', 'other');
@@ -158,7 +170,10 @@ describe('CreativeProposalCard for campaign ads', () => {
       const section = container.querySelector('[data-section="campaign"]');
       expect(section?.textContent).toContain('This proposal makes 2 ads');
       expect(section?.textContent).toContain('“January bookings”');
-      const href = new URL(getByRole('link', { name: 'Open in Live' }).getAttribute('href') ?? '', 'https://app.example');
+      const href = new URL(
+        getByRole('link', { name: 'Open in Live' }).getAttribute('href') ?? '',
+        'https://app.example',
+      );
       expect(href.pathname).toEndWith('/dashboard');
       expect(href.searchParams.get('canvas')).toBe(LIVE_TAB);
       expect(href.searchParams.get('chat')).toBe('session-1');
@@ -468,9 +483,8 @@ describe('CreativeProposalCard', () => {
 
     const slot = container.querySelector('[data-slot-index="0"]') as HTMLElement;
     expect(slot.textContent).toContain('Instagram');
-    expect(slot.querySelector('[data-field="slot-time"]')?.textContent).toBe(
-      'Jan 5, 2027, 3:00 PM UTC',
-    );
+    expect(SLOT_TIME).toMatch(/^Jan 5, 2027(,| at) 3:00 PM UTC$/);
+    expect(slot.querySelector('[data-field="slot-time"]')?.textContent).toBe(SLOT_TIME);
     expect(slot.textContent).toContain('From hero');
 
     expect(slot.querySelector('[data-field="slot-stage"]')).toBeNull();
@@ -639,7 +653,7 @@ describe('CreativeProposalCard', () => {
   it('edits and removes a tentative slot, and discards edits back to the proposal', () => {
     const { getByRole, onRevise, container } = renderCard();
     const caption = getByRole('textbox', {
-      name: 'Caption for the Instagram post at Jan 5, 2027, 3:00 PM UTC',
+      name: `Caption for the Instagram post at ${SLOT_TIME}`,
     });
     fireEvent.change(caption, { target: { value: 'New caption' } });
     fireEvent.click(getByRole('button', { name: 'Discard edits' }));
@@ -647,9 +661,7 @@ describe('CreativeProposalCard', () => {
       (getByRole('textbox', { name: /Caption for the Instagram post/ }) as HTMLTextAreaElement)
         .value,
     ).toBe('Spring is here.');
-    fireEvent.click(
-      getByRole('button', { name: 'Remove the Instagram post at Jan 5, 2027, 3:00 PM UTC' }),
-    );
+    fireEvent.click(getByRole('button', { name: `Remove the Instagram post at ${SLOT_TIME}` }));
     expect(container.textContent).toContain('No calendar slots yet.');
     fireEvent.click(getByRole('button', { name: 'Save revision' }));
     expect(onRevise.mock.calls[0]?.[0].placements).toEqual([]);
