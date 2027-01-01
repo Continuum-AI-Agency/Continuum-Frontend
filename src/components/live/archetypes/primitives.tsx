@@ -15,6 +15,7 @@ import type {
   LiveTone,
 } from '@continuum/contracts';
 import Link from 'next/link';
+import { useLocale } from 'next-intl';
 import type { ReactNode } from 'react';
 import { ArrowDown, ArrowRight, ArrowUp, Minus, SquareArrowOutUpRight } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +24,7 @@ import { cn } from '@/lib/utils';
 import { LiveEmpty } from '../states/LiveStates';
 import { useArchetypeAction, useHasActionHandler } from './actions';
 import { useArchetypeCopy, useArchetypeLocale } from './copy';
+import { entityLevelWord, levelLocaleOf } from './entityLevel';
 import { deltaTone, figureAttributes, formatDelta, formatFigureValue } from './format';
 import { livePaletteClass } from './palette';
 import type { ArchetypeSize } from './types';
@@ -226,7 +228,8 @@ export function EntityLabel({
    *  a long name with no spaces still breaks instead of running into the next column. */
   stacked?: boolean;
 }) {
-  const context = [entity.platform ? platformLabel(entity.platform) : null, entity.level]
+  const level = entityLevelWord(entity.level, levelLocaleOf(useLocale()));
+  const context = [entity.platform ? platformLabel(entity.platform) : null, level]
     .filter(Boolean)
     .join(' · ');
   if (stacked) {

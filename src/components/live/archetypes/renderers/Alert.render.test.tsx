@@ -66,10 +66,15 @@ const NEW_ADS: AlertData = {
   ],
 };
 
-function draw(data: AlertData, size: ArchetypeSize = 'M', onAction?: (action: unknown) => void) {
+function draw(
+  data: AlertData,
+  size: ArchetypeSize = 'M',
+  onAction?: (action: unknown) => void,
+  locale = 'es',
+) {
   const view = <AlertView data={data} module={MODULE} size={size} />;
   return render(
-    <NextIntlClientProvider locale="es" messages={{}} timeZone="UTC">
+    <NextIntlClientProvider locale={locale} messages={{}} timeZone="UTC">
       {onAction ? (
         <ArchetypeActionsProvider value={{ onAction: (_, action) => onAction(action) }}>
           {view}
@@ -196,5 +201,32 @@ describe('AlertView cases', () => {
     expect(container.querySelector('[data-alert-picture]')).toBeNull();
     expect(container.textContent).not.toContain('Anuncio 1');
     expect(container.querySelector('[data-more]')?.getAttribute('data-more')).toBe('2');
+  });
+});
+
+describe('AlertView level words', () => {
+  const context = (container: HTMLElement) =>
+    container.querySelector('[data-entity-id] span:last-child')?.textContent;
+
+  it('says what the alert is about in the page language, never the level key', () => {
+    expect(context(draw(TIRING).container)).toBe('Meta · anuncio');
+    cleanup();
+    expect(context(draw(TIRING, 'M', undefined, 'en').container)).toBe('Meta · ad');
+    cleanup();
+    expect(context(draw(TIRING, 'M', undefined, 'pt-BR').container)).toBe('Meta · anúncio');
+  });
+
+  it('says an ad set, a campaign and a competitor in Spanish', () => {
+    const at = (level: string) =>
+      context(draw({ ...TIRING, entity: { ...TIRING.entity!, level } }).container);
+    expect(at('adset')).toBe('Meta · conjunto');
+    cleanup();
+    expect(at('campaign')).toBe('Meta · campaña');
+    cleanup();
+    const { container } = draw({
+      ...NEW_ADS,
+      entity: { level: 'competitor', id: 'comp-1', name: 'Competidor Uno' },
+    });
+    expect(context(container)).toBe('competidor');
   });
 });
