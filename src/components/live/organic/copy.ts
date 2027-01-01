@@ -46,7 +46,7 @@ const ES: OrganicCopy = {
   weekAria: 'Semana orgánica',
   dayEmpty: 'Sin piezas',
   dayPast: 'Ya pasó',
-  trayHint: 'Arrastrá la pieza a un día para darle fecha.',
+  trayHint: 'Arrastra la pieza a un día para darle fecha.',
   readiness: {
     ready: 'Lista para publicar',
     blocked: 'Con bloqueos: no se publicaría',
@@ -87,10 +87,10 @@ const ES: OrganicCopy = {
     read_only: 'Tu rol solo lee el calendario: un operador o admin mueve piezas.',
     live_not_enabled: 'Live todavía no está activo para esta marca.',
     preview_pending: 'La semana todavía se está planeando.',
-    proposal_failed: 'El agente orgánico no pudo armar la semana. Probá de nuevo.',
+    proposal_failed: 'El agente orgánico no pudo armar la semana. Prueba de nuevo.',
     proposal_incomplete: 'El agente orgánico no devolvió piezas para aprobar.',
   },
-  fallbackError: 'Probá de nuevo en un momento.',
+  fallbackError: 'Prueba de nuevo en un momento.',
 };
 
 const EN: OrganicCopy = {

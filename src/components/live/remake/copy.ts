@@ -58,19 +58,19 @@ type Copy = {
 
 const ES: Copy = {
   dropTitle: 'Rehacer con un gesto',
-  dropHint: 'Arrastrá acá un post o reel público de Instagram y recibí la versión de tu marca.',
-  dropActive: 'Soltalo para leerlo',
+  dropHint: 'Arrastra aquí un post o reel público de Instagram y recibe la versión de tu marca.',
+  dropActive: 'Suéltalo para leerlo',
   inputLabel: 'Enlace del post o reel',
   inputPlaceholder: 'https://www.instagram.com/reel/…',
   submit: 'Rehacer',
-  notALink: 'Eso no es un enlace. Arrastrá el enlace de un post o reel, o pegalo abajo.',
+  notALink: 'Eso no es un enlace. Arrastra el enlace de un post o reel, o pégalo abajo.',
   dialogTitle: 'Rehacer para tu marca',
   dialogDescription:
     'Misma estructura, palabras propias: el texto nuevo sale de los datos y la voz de tu marca.',
   reading: 'Leyendo la referencia…',
   readingHint: 'Se descarga el post y se analiza su estructura. Puede tardar un minuto.',
   failedTitle: 'No se pudo leer la referencia',
-  expired: 'La lectura venció. Soltá la referencia de nuevo.',
+  expired: 'La lectura venció. Suelta la referencia de nuevo.',
   reference: (account) => `Referencia de @${account}`,
   kind: { post: 'Post', reel: 'Reel', carousel: 'Carrusel' },
   engine: {
@@ -96,7 +96,7 @@ const ES: Copy = {
   refusedTitle: 'No se creó nada',
   close: 'Cerrar',
   tryAgain: 'Probar con otra referencia',
-  requestFailed: 'No se pudo completar el pedido. Probá de nuevo.',
+  requestFailed: 'No se pudo completar el pedido. Prueba de nuevo.',
 };
 
 const EN: Copy = {
