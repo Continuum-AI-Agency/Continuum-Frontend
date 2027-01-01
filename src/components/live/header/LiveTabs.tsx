@@ -11,7 +11,8 @@
 //   - Tabs that do not fit go to "N más" (a list of them); the open one always stays in sight.
 //     On a phone the row is one picker: the open tab, which opens the list of every tab and the
 //     "+" menu's entries (one bar, owner decision 2026-12-17). It shrinks and truncates its name
-//     before it would run under the tools beside it (launch-0108, 390px).
+//     before it would run under the tools beside it (launch-0108, 390px); at 400px and below it
+//     drops the tab's icon so «Ahora» still fits beside the ring, the call button and "…".
 //   - "+" opens a new panel or the module library, and holds the places the column used to keep:
 //     Conversaciones (the sessions view), Archivo and "Rehacer desde un enlace".
 //   - A saved panel's own actions (rename, lock, who sees it, share its link, use it as a
@@ -682,7 +683,7 @@ export function LiveTabs({
         className={topbarTab(
           true,
           cn(
-            'min-w-0 max-w-[210px] shrink [&>svg:last-child]:transition-transform',
+            'min-w-0 max-w-[210px] shrink max-[400px]:px-[8px] max-[400px]:[&>svg:first-child]:hidden [&>svg:last-child]:transition-transform',
             sheetOpen && '[&>svg:last-child]:rotate-180',
           ),
         )}

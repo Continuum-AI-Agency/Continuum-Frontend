@@ -343,3 +343,18 @@ describe('«Herramientas» in the phone’s sheet', () => {
     expect(within(sheet() as HTMLElement).queryByTestId('live-tab-index-tools')).toBeNull();
   });
 });
+
+// launch-0108: at 390px the tools beside the picker ran over it. It may shrink and truncate its
+// name now, and at 400px and below it drops the tab's icon to keep the name.
+describe('the phone’s picker beside the bar’s tools', () => {
+  it('shrinks instead of running under them', () => {
+    render(<Page />);
+    const picker = screen.getByTestId('live-tabs-picker');
+    const classes = picker.className.split(/\s+/);
+    expect(classes).toContain('min-w-0');
+    expect(classes).toContain('shrink');
+    expect(classes).not.toContain('shrink-0');
+    expect(classes).toContain('max-[400px]:[&>svg:first-child]:hidden');
+    expect(picker.querySelector('span')?.className.split(/\s+/)).toContain('min-w-0');
+  });
+});
