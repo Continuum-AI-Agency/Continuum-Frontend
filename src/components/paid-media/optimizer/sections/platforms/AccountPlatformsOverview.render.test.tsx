@@ -11,6 +11,13 @@ import {
   META_UNREAD,
 } from './__fixtures__/accountPlatformMetrics';
 import {
+  RECORDED_FRAME,
+  RECORDED_META_ACCOUNT,
+  RECORDED_META_OVERVIEW,
+  RECORDED_PORTFOLIOS,
+} from './__fixtures__/metaAccountRead.recorded';
+import { metaKindOf, pausedMetaPortfolios, withMetaAccountRead } from './metaAccountRead';
+import {
   AllPlatformsHeadline,
   AllPlatformsSubline,
   AllPlatformsTiles,
@@ -378,5 +385,67 @@ describe('the All frame with a connected platform the producer did not read', ()
       'Meta is read from active portfolios that cycled in the window, and none did',
     );
     expect(container.textContent).toContain('1 Meta portfolio not counted: 1 without a cycle yet');
+  });
+});
+
+describe('the All frame when Meta was read from the ad account', () => {
+  const frame = withMetaAccountRead(
+    RECORDED_FRAME,
+    [{ accountId: RECORDED_META_ACCOUNT, overview: RECORDED_META_OVERVIEW }],
+    metaKindOf(RECORDED_PORTFOLIOS),
+  );
+  const paused = pausedMetaPortfolios(RECORDED_PORTFOLIOS);
+
+  it('before: the sentence gives Google’s $0.00 and says Meta was not read', () => {
+    const { getByTestId } = render(
+      <AllPlatformsHeadline metrics={RECORDED_FRAME} pendingCount={0} />,
+    );
+    expect(getByTestId('overview-headline').textContent).toContain('Google spent $0.00 MXN');
+    expect(getByTestId('overview-headline').textContent).toContain('Meta was not read');
+  });
+
+  it('after: the sentence gives the account’s spend, with no "not read"', () => {
+    const { getByTestId } = render(<AllPlatformsHeadline metrics={frame} pendingCount={0} />);
+    const headline = getByTestId('overview-headline');
+    expect(headline.textContent).toContain('The account spent $10,866 MXN in 7 days');
+    expect(headline.textContent).not.toContain('not read');
+  });
+
+  it('after: the spend tile moves against both platforms’ prior week', () => {
+    const { container } = render(
+      <AllPlatformsTiles metrics={frame} pendingCount={0} onOpenActions={() => {}} />,
+    );
+    const spend = tile(container, 'tile-spend');
+    expect(spend).toContain('$10,866 MXN');
+    expect(spend).toContain('▼ 57% vs prior 7 days · Meta 100%');
+  });
+
+  it('before: the spend tile holds Google’s $0.00 and its −100%', () => {
+    const { container } = render(
+      <AllPlatformsTiles metrics={RECORDED_FRAME} pendingCount={0} onOpenActions={() => {}} />,
+    );
+    const spend = tile(container, 'tile-spend');
+    expect(spend).toContain('Spend · Google · 7 days');
+    expect(spend).toContain('$0.00 MXN');
+    expect(spend).toContain('▼ 100% vs prior 7 days');
+  });
+
+  it('says where Meta was read from and names the paused portfolio', () => {
+    const { container } = render(<AllPlatformsSubline metrics={frame} pausedPortfolios={paused} />);
+    const text = container.textContent ?? '';
+    expect(text).toContain(
+      'Meta read from the whole ad account, since no portfolio cycled in the window',
+    );
+    expect(text).toContain('1 paused Meta portfolio: Tours // Meta B');
+    expect(text).not.toContain('none did');
+    expect(text).not.toContain('not counted');
+  });
+
+  it('names a paused portfolio even when the producer read Meta', () => {
+    const { container } = render(
+      <AllPlatformsSubline metrics={MARCA_UNO_MP1} pausedPortfolios={['A', 'B']} />,
+    );
+    expect(container.textContent).toContain('2 paused Meta portfolios: A and B');
+    expect(container.textContent).not.toContain('whole ad account');
   });
 });

@@ -6,9 +6,21 @@ import { useUiErrorMessage } from '@/i18n/errors';
 // RPC is not deployed yet (a known state until the migration ships, never retried); the read
 // failed or came back in a shape the contract refuses; and ready.
 
-import { type AccountPlatformMetrics, AccountPlatformMetricsSchema } from '@continuum/contracts';
-import { useQuery } from '@tanstack/react-query';
+import {
+  type AccountPlatformMetrics,
+  AccountPlatformMetricsSchema,
+  type PaidAccountOverview,
+} from '@continuum/contracts';
+import { useQueries, useQuery } from '@tanstack/react-query';
+import { fetchPaidAccountOverview } from '@/lib/paid-media/paid-overview.client';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import {
+  type MetaAccountRead,
+  type MetaPortfolioRef,
+  metaAccountsToRead,
+  metaKindOf,
+  withMetaAccountRead,
+} from './metaAccountRead';
 import { isMissingRpcError, MissingRpcError } from './multiplatformRead';
 
 const FIVE_MINUTES = 5 * 60 * 1000;
@@ -85,4 +97,74 @@ export function useAccountPlatformMetrics(
     retry: (failures, error) => !(error instanceof MissingRpcError) && failures < 1,
   });
   return metricsStateOf(query, formatUiError);
+}
+
+type AccountReadQuery = { data: PaidAccountOverview | undefined; isPending: boolean };
+
+/**
+ * The frame the overview draws: the producer's, with Meta read from its ad accounts when no
+ * Meta portfolio cycled in the window (metaAccountRead.ts). While those reads are out the frame
+ * stays loading, so the page never says "Meta was not read" and then, a second later, a figure.
+ * A read that fails, or a fold the contract refuses, leaves the producer's frame as it is.
+ */
+export function overviewMetricsState(
+  base: AccountPlatformMetricsState,
+  accounts: readonly string[],
+  reads: readonly AccountReadQuery[],
+  kind: string | null,
+): AccountPlatformMetricsState {
+  if (base.status !== 'ready' || accounts.length === 0) return base;
+  if (reads.some((read) => read.isPending)) return { status: 'loading' };
+  const landed: MetaAccountRead[] = [];
+  accounts.forEach((accountId, index) => {
+    const overview = reads[index]?.data;
+    if (overview) landed.push({ accountId, overview });
+  });
+  if (landed.length !== accounts.length) return base;
+  const parsed = AccountPlatformMetricsSchema.safeParse(
+    withMetaAccountRead(base.metrics, landed, kind),
+  );
+  return parsed.success ? { status: 'ready', metrics: parsed.data } : base;
+}
+
+export const metaAccountReadKey = (
+  brandId: string,
+  accountId: string,
+  since: string,
+  until: string,
+) => ['optimizer', 'meta-account-read', brandId, accountId, since, until] as const;
+
+export function useOverviewPlatformMetrics(
+  brandId: string,
+  portfolios: readonly MetaPortfolioRef[],
+  window: MetricsWindowLabel = 'd7',
+): AccountPlatformMetricsState {
+  const base = useAccountPlatformMetrics(brandId, window);
+  const metrics = base.status === 'ready' ? base.metrics : null;
+  const accounts = metrics ? metaAccountsToRead(metrics, portfolios) : [];
+  const reads = useQueries({
+    queries: accounts.map((accountId) => ({
+      queryKey: metaAccountReadKey(
+        brandId,
+        accountId,
+        metrics?.window.since ?? '',
+        metrics?.window.until ?? '',
+      ),
+      queryFn: () =>
+        fetchPaidAccountOverview({
+          brandId,
+          adAccountId: accountId,
+          platform: 'meta',
+          range: {
+            preset: 'custom',
+            since: metrics?.window.since ?? '',
+            until: metrics?.window.until ?? '',
+          },
+        }),
+      enabled: metrics != null,
+      staleTime: FIVE_MINUTES,
+      retry: false,
+    })),
+  });
+  return overviewMetricsState(base, accounts, reads, metaKindOf(portfolios));
 }

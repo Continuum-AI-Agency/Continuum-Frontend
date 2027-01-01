@@ -5013,5 +5013,7 @@
   "platformMetaUnreadWhy": "A Meta é lida dos portfólios ativos que tiveram ciclo no período, e nenhum teve",
   "platformComparisonUnread": "{count, plural, one {{unread} não foi lido no período, então as plataformas não são comparadas.} other {{unread} não foram lidos no período, então as plataformas não são comparadas.}}",
   "platformNotRead": "sem leitura",
-  "platformTotalsUnread": "{count, plural, one {Sem totais: {unread} não foi lido no período.} other {Sem totais: {unread} não foram lidos no período.}}"
+  "platformTotalsUnread": "{count, plural, one {Sem totais: {unread} não foi lido no período.} other {Sem totais: {unread} não foram lidos no período.}}",
+  "platformMetaAccountRead": "Meta lida da conta de anúncios inteira, porque nenhum portfólio teve ciclo no período",
+  "platformMetaPaused": "{count, plural, one {# portfólio da Meta pausado: {names}} other {# portfólios da Meta pausados: {names}}}"
 }

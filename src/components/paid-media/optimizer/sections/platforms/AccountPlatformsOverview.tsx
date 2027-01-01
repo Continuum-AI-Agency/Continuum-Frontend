@@ -29,6 +29,7 @@ import {
   kindWords,
   MAX_KIND_TILES,
   MIN_TILES,
+  metaCoverageNotes,
   metaUnreadReason,
   oneCurrency,
   platformKindSub,
@@ -67,7 +68,14 @@ export function AllPlatformsHeadline({
 }
 
 /** The sub-line's facts: the producer's window, the top-spend fact, and what was left out. */
-export function AllPlatformsSubline({ metrics }: { metrics: AccountPlatformMetrics }) {
+export function AllPlatformsSubline({
+  metrics,
+  pausedPortfolios = [],
+}: {
+  metrics: AccountPlatformMetrics;
+  /** Names of the brand's paused Meta portfolios (metaAccountRead.pausedMetaPortfolios). */
+  pausedPortfolios?: readonly string[];
+}) {
   const uiLocale = useLocale();
   const uiText = useTranslations('scale');
   const facts = [
@@ -75,6 +83,7 @@ export function AllPlatformsSubline({ metrics }: { metrics: AccountPlatformMetri
     topSpendLabel(metrics, uiText),
     uiText('platformAttribution'),
     metaUnreadReason(metrics, uiText),
+    ...metaCoverageNotes(metrics, pausedPortfolios, uiText, uiLocale),
     coverageNote(metrics, uiText, uiLocale),
   ].filter((fact): fact is string => Boolean(fact));
   return (

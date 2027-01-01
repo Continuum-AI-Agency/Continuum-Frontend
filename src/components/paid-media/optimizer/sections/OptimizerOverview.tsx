@@ -127,9 +127,10 @@ import {
 } from './platforms/platformTabsModel';
 import { memberPlatforms, usePortfolioMemberStates } from './platforms/portfolioPlatforms';
 import { TikTokAdsTab } from './platforms/TikTokAdsTab';
+import { pausedMetaPortfolios } from './platforms/metaAccountRead';
 import {
   type AccountPlatformMetricsState,
-  useAccountPlatformMetrics,
+  useOverviewPlatformMetrics,
 } from './platforms/useAccountPlatformMetrics';
 import { type PortfolioFigure, portfolioFigureFromReads } from './portfolioFigure';
 import { portfolioPlanPerDay } from './portfolioPlan';
@@ -298,7 +299,8 @@ export function OptimizerOverview({
   const requestRead = useRequestAccountRead(brandId, adAccountId);
   const { platform: platformTab, setPlatform } = useOptimizerUrlState();
   const adAccounts = useOptimizerAdAccounts(brandId);
-  const platformMetrics = useAccountPlatformMetrics(brandId);
+  const platformMetrics = useOverviewPlatformMetrics(brandId, portfolios);
+  const pausedMeta = useMemo(() => pausedMetaPortfolios(portfolios), [portfolios]);
   const connected = useMemo(() => {
     const granted = connectedPlatforms(adAccounts.data);
     // The producer knows TikTok too; the grant list does not. Either one saying "connected"
@@ -534,7 +536,7 @@ export function OptimizerOverview({
           data-testid="overview-subline"
         >
           {multiplatform ? (
-            <AllPlatformsSubline metrics={multiplatform} />
+            <AllPlatformsSubline metrics={multiplatform} pausedPortfolios={pausedMeta} />
           ) : producerLoading ? (
             <SublineFactsSkeleton platforms={connectedCount} />
           ) : window ? (

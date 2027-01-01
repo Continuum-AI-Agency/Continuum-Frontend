@@ -97,7 +97,8 @@ export function connectedTotals(metrics: AccountPlatformMetrics): PlatformTotals
  * Connected platforms the producer read nothing from in this window. Meta's figures come only
  * from the portfolios it counted (`coverage: 'portfolios'`), so with none counted — the one
  * Meta portfolio that cycles is paused, the active one has not cycled yet — Meta is unread,
- * whatever Meta itself spent. Another platform is unread when it has no spend and none of its
+ * whatever Meta itself spent — unless its ad accounts were then read whole (metaAccountRead.ts,
+ * `coverage: 'account'`). Another platform is unread when it has no spend and none of its
  * accounts was ever ingested. An unread platform is absent from `spend_by_currency`, so a
  * total over that list is the read platforms' total, never the account's.
  */
@@ -105,7 +106,7 @@ export function unreadPlatforms(metrics: AccountPlatformMetrics): AdPlatform[] {
   return connectedTotals(metrics)
     .filter((row) =>
       row.platform === 'meta'
-        ? metrics.portfolios.counted === 0
+        ? row.coverage === 'portfolios' && metrics.portfolios.counted === 0
         : row.spend == null && row.accounts.every((account) => !account.ingested),
     )
     .map((row) => row.platform);
@@ -217,6 +218,38 @@ export function metaUnreadReason(
   return uiTranslate
     ? uiTranslate('platformMetaUnreadWhy')
     : 'Meta is read from active portfolios that cycled in the window, and none did';
+}
+
+/** What the meta line says about Meta's coverage: read from the whole ad account (no portfolio
+ *  cycled, metaAccountRead.ts), and which Meta portfolios are paused — the producer leaves a
+ *  paused portfolio out of the frame without a word, so the page names it. */
+export function metaCoverageNotes(
+  metrics: AccountPlatformMetrics,
+  pausedPortfolios: readonly string[] = [],
+  uiTranslate?: ScaleCopy,
+  uiLocale: UiLocale = 'en',
+): string[] {
+  const meta = metrics.totals_by_platform.find((row) => row.platform === 'meta');
+  if (!meta?.connected) return [];
+  const notes: string[] = [];
+  if (meta.coverage === 'account') {
+    notes.push(
+      uiTranslate
+        ? uiTranslate('platformMetaAccountRead')
+        : 'Meta read from the whole ad account, since no portfolio cycled in the window',
+    );
+  }
+  if (pausedPortfolios.length > 0) {
+    const names = new Intl.ListFormat(uiLocale, { style: 'long', type: 'conjunction' }).format(
+      pausedPortfolios,
+    );
+    notes.push(
+      uiTranslate
+        ? uiTranslate('platformMetaPaused', { count: pausedPortfolios.length, names })
+        : `${pausedPortfolios.length === 1 ? '1 paused Meta portfolio' : `${pausedPortfolios.length} paused Meta portfolios`}: ${names}`,
+    );
+  }
+  return notes;
 }
 
 /** The account's kinds, largest spend first: what the tiles and the sentence lead with. */
@@ -461,6 +494,9 @@ export function coverageNote(
 ): string | null {
   const { excluded } = metrics.portfolios;
   if (excluded.length === 0) return null;
+  // Meta read from the whole ad account leaves no portfolio's spend out of the figures.
+  const meta = metrics.totals_by_platform.find((row) => row.platform === 'meta');
+  if (meta?.coverage === 'account') return null;
   const noCycle = excluded.filter((row) => row.reason === 'no_cycle').length;
   if (uiTranslate) {
     const reasons = [

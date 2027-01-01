@@ -5013,5 +5013,7 @@
   "platformMetaUnreadWhy": "Meta se lee de las carteras activas que tuvieron ciclo en el período, y ninguna lo tuvo",
   "platformComparisonUnread": "{count, plural, one {{unread} no se leyó en el período, así que las plataformas no se comparan.} other {{unread} no se leyeron en el período, así que las plataformas no se comparan.}}",
   "platformNotRead": "sin leer",
-  "platformTotalsUnread": "{count, plural, one {Sin totales: {unread} no se leyó en el período.} other {Sin totales: {unread} no se leyeron en el período.}}"
+  "platformTotalsUnread": "{count, plural, one {Sin totales: {unread} no se leyó en el período.} other {Sin totales: {unread} no se leyeron en el período.}}",
+  "platformMetaAccountRead": "Meta leída de la cuenta publicitaria completa, porque ninguna cartera tuvo ciclo en el período",
+  "platformMetaPaused": "{count, plural, one {# cartera de Meta pausada: {names}} other {# carteras de Meta pausadas: {names}}}"
 }

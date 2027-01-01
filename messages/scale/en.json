@@ -5013,5 +5013,7 @@
   "platformMetaUnreadWhy": "Meta is read from active portfolios that cycled in the window, and none did",
   "platformComparisonUnread": "{count, plural, one {{unread} was not read in the window, so the platforms are not compared.} other {{unread} were not read in the window, so the platforms are not compared.}}",
   "platformNotRead": "not read",
-  "platformTotalsUnread": "{count, plural, one {No totals: {unread} was not read in the window.} other {No totals: {unread} were not read in the window.}}"
+  "platformTotalsUnread": "{count, plural, one {No totals: {unread} was not read in the window.} other {No totals: {unread} were not read in the window.}}",
+  "platformMetaAccountRead": "Meta read from the whole ad account, since no portfolio cycled in the window",
+  "platformMetaPaused": "{count, plural, one {# paused Meta portfolio: {names}} other {# paused Meta portfolios: {names}}}"
 }

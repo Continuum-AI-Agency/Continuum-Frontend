@@ -75,6 +75,7 @@ const realMetrics = await import('./platforms/useAccountPlatformMetrics');
 mock.module('./platforms/useAccountPlatformMetrics', () => ({
   ...realMetrics,
   useAccountPlatformMetrics: () => metricsState,
+  useOverviewPlatformMetrics: () => metricsState,
 }));
 const { MARCA_UNO_MP1, META_ONLY } = await import(
   './platforms/__fixtures__/accountPlatformMetrics'
