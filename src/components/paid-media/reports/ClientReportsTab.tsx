@@ -67,7 +67,7 @@ import {
   useClientReportTargets,
 } from '@/hooks/useClientReports';
 import { ApiError } from '@/lib/api/errors';
-import { intlNumberLocale } from '@/lib/format/numberLocale';
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 
 const K = {
   title: 'weekly_client_report_07d976a',
@@ -145,7 +145,7 @@ function useFormat(report: WeeklyClientReport | undefined): Format {
           value,
         );
       if (metric.unit === 'money')
-        return new Intl.NumberFormat(digits, {
+        return intlNumberFormat(locale, {
           style: 'currency',
           currency: report.brand.currency,
           // Cents only where they matter: a USD 0.36 cost per lead is not "$0".

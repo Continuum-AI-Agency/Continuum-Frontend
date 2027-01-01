@@ -3,7 +3,7 @@ import { cleanup, fireEvent } from '@testing-library/react';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { render, renderToStaticMarkup } from '@/i18n/__tests__/render';
-import { intlNumberLocale } from '@/lib/format/numberLocale';
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 import { BudgetPacingResponseSchema } from '@/lib/schemas/budgetPacing';
 import commonEn from '../../../../messages/common/en.json';
 import commonEs from '../../../../messages/common/es.json';
@@ -115,8 +115,9 @@ for (const [locale, messages, common] of [
       expect(columns.remaining).toBe(t('budgetWindowRemaining', { days: 14 }));
     });
     test('preserves USD identity, whole-dollar precision and toFixed percentage rounding', () => {
+      if (locale === 'es') expect(formatBudgetPacingCurrency(1000.49, locale)).toBe('$1,000 USD');
       expect(formatBudgetPacingCurrency(1000.49, locale)).toBe(
-        new Intl.NumberFormat(intlNumberLocale(locale), {
+        intlNumberFormat(locale, {
           style: 'currency',
           currency: 'USD',
           maximumFractionDigits: 0,

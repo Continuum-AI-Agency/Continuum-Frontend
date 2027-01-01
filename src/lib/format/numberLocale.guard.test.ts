@@ -68,6 +68,26 @@ describe('rawNumberFormatsIn', () => {
     expect(kinds("intlNumberFormat(locale, { notation: 'compact' })")).toEqual([]);
   });
 
+  it('reports money in the screen tag, which Spanish Intl writes "USD 2.50" for dollars', () => {
+    expect(
+      kinds(
+        "new Intl.NumberFormat(intlNumberLocale(locale), { style: 'currency', currency: 'USD' })",
+      ),
+    ).toEqual(['currency']);
+    expect(
+      kinds(
+        "new Intl.NumberFormat(intlNumberLocale(locale), kind === 'money' ? { style: 'currency', currency } : {})",
+      ),
+    ).toEqual(['currency']);
+    expect(
+      kinds("n.toLocaleString(intlNumberLocale(locale), { style: 'currency', currency: 'EUR' })"),
+    ).toEqual(['currency']);
+    expect(kinds("intlNumberFormat(locale, { style: 'currency', currency: 'USD' })")).toEqual([]);
+    expect(kinds("new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })")).toEqual(
+      [],
+    );
+  });
+
   it('still reports a ternary with a Spain branch', () => {
     expect(kinds("new Intl.NumberFormat(locale === 'es' ? 'es-ES' : 'en-US')")).toEqual([
       'Intl.NumberFormat',

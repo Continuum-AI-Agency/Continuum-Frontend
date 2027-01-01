@@ -16,7 +16,7 @@ import { IntegrationErrorBanner } from '@/components/ui/IntegrationErrorBanner';
 import type { UiLocale } from '@/i18n/config';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { formatDecimal } from '@/lib/format/decimal';
-import { intlNumberLocale } from '@/lib/format/numberLocale';
+import { intlNumberFormat } from '@/lib/format/numberLocale';
 import type { PaidMediaPlatform } from '@/lib/paid-media/performance-types';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { humanizeStatus } from '../campaigns/EntityStatusPill';
@@ -72,7 +72,7 @@ type AdSetLoadState = {
 const META_RATE_LIMIT_COOLDOWN_MS = 60000;
 
 function formatCurrency(value: number, uiLocale: UiLocale = 'en'): string {
-  return new Intl.NumberFormat(intlNumberLocale(uiLocale), {
+  return intlNumberFormat(uiLocale, {
     style: 'currency',
     currency: 'USD',
     minimumFractionDigits: 2,

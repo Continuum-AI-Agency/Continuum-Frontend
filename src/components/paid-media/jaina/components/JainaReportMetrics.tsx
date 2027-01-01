@@ -1,6 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { Pill } from '@/components/kibo-ui/pill';
-import { intlNumberLocale } from '@/lib/format/numberLocale';
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 import type { FrontendCheckpointReport } from '@/lib/jaina/schemas';
 import { useAnswerLanguage } from '../answerLanguageContext';
 
@@ -143,7 +143,7 @@ function formatMetricValue(
 
   let rendered: string;
   if (resolvedFormat === 'currency') {
-    rendered = new Intl.NumberFormat(intlNumberLocale(reportLocale), {
+    rendered = intlNumberFormat(reportLocale, {
       style: 'currency',
       currency: 'USD',
     }).format(value);

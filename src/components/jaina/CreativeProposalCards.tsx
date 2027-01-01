@@ -20,7 +20,7 @@ import { type ChatLocale, useChatLocale } from '@/components/live/composer/copy'
 import { buildStudioSearch } from '@/components/organic/workspace/workspaceLayout';
 import { buttonVariants } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
-import { intlNumberLocale } from '@/lib/format/numberLocale';
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 
 type CardCopy = {
@@ -95,7 +95,7 @@ export function costLineOf(
     return copy.upToCredits(new Intl.NumberFormat(intlNumberLocale(locale)).format(minor), minor);
   }
   try {
-    const amount = new Intl.NumberFormat(intlNumberLocale(locale), {
+    const amount = intlNumberFormat(locale, {
       style: 'currency',
       currency,
     }).format(minor / 100);

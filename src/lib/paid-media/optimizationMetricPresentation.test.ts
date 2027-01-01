@@ -19,6 +19,7 @@ import {
   recommendationLabel,
   upperBoundNote,
 } from '@/components/paid-media/optimizer/reportModel';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import en from '../../../messages/scale/en.json';
 import es from '../../../messages/scale/es.json';
 import pt from '../../../messages/scale/pt-BR.json';
@@ -133,7 +134,7 @@ for (const { locale, messages } of [
       const { note: originalNote, ...originalData } = original;
       const { note: shownNote, ...shownData } = shown;
       expect(shownData).toEqual(originalData);
-      expect(shownNote).toContain(new Intl.NumberFormat(locale).format(1250));
+      expect(shownNote).toContain(new Intl.NumberFormat(intlNumberLocale(locale)).format(1250));
       if (locale !== 'en') expect(shownNote).not.toBe(originalNote);
       expect(upperBoundNote({ hi: null, events: 1 }, translate)).toContain('1');
       expect(upperBoundNote({ hi: 2, events: 1 }, translate)).toBeNull();

@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/table';
 import type { UiLocale } from '@/i18n/config';
 import { formatDecimal } from '@/lib/format/decimal';
-import { intlNumberLocale } from '@/lib/format/numberLocale';
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import {
   type PaidMetricsComparison,
@@ -88,7 +88,7 @@ type SortField = 'name' | 'spend' | 'roas' | 'ctr' | 'impressions' | 'clicks';
 type SortDirection = 'asc' | 'desc';
 
 function formatCurrency(value: number, locale: UiLocale = 'en'): string {
-  return new Intl.NumberFormat(intlNumberLocale(locale), {
+  return intlNumberFormat(locale, {
     style: 'currency',
     currency: 'USD',
     minimumFractionDigits: 2,
