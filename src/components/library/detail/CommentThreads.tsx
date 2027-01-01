@@ -66,7 +66,6 @@ import type { CommentThread, CommentThreadGroups } from '@/lib/library/comments'
 import {
   type CommentAttachmentPreview,
   commentExportHref,
-  displayNameFromEmail,
   downloadFromRoute,
   editorViewHref,
   initialsFor,
@@ -74,12 +73,14 @@ import {
   patchCommentMetadata,
   type ReactionSummary,
 } from '@/lib/library/comments';
+import type { LibraryMessageKey } from '@/lib/media/filters';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
 import { cn } from '@/lib/utils';
 import { AttachmentPreviewList } from '../review/AttachmentPreviewList';
 import { formatStageRange, useTimecodeDisplay } from '../review/timecodeDisplay';
 import { useAssetTiming } from '../review/useAssetTiming';
 import { CommentComposer, type ComposerExtras } from './CommentComposer';
+import { commentAuthor } from './stageAnnotations';
 
 type Props = {
   /** Brand context enables @mention autocomplete in reply composers. */
@@ -219,10 +220,6 @@ function threadHashtags(thread: CommentThread): string[] {
   );
 }
 
-function authorLabel(comment: MediaComment): string {
-  return comment.authorName ?? displayNameFromEmail(comment.authorEmail) ?? 'Member';
-}
-
 // Mention tokens render as chips; everything else stays verbatim text.
 function CommentBodyText({ body }: { body: string }) {
   const segments = splitCommentBodyForRender(body);
@@ -268,19 +265,16 @@ function VisibilityMark({ visibility }: { visibility: CommentVisibility }) {
   );
 }
 
-const TIMELINE_LABELS: Record<TimelineStart, string> = {
-  hour: '01:00:00:00',
-  source: 'Clip timecode',
-};
+const HOUR_START = '01:00:00:00';
 
-const EXPORT_LABELS: Record<CommentExportFormat, string> = {
-  csv: 'CSV (spreadsheet)',
-  edl: 'EDL (DaVinci Resolve markers)',
-  fcpxml: 'FCPXML (Final Cut Pro)',
-  premiere: 'XML (Premiere Pro markers)',
-  otio: 'OTIO (OpenTimelineIO: Resolve, Avid, Hiero)',
-  vtt: 'WebVTT (notes as player captions)',
-};
+const EXPORT_KEYS = {
+  csv: 'commentExportCsv',
+  edl: 'commentExportEdl',
+  fcpxml: 'commentExportFcpxml',
+  premiere: 'commentExportPremiere',
+  otio: 'commentExportOtio',
+  vtt: 'commentExportVtt',
+} as const satisfies Record<CommentExportFormat, LibraryMessageKey>;
 
 // Attachments are Library assets; previews are signed on demand and cached per
 // comment for the life of the card.
@@ -324,7 +318,8 @@ function CommentBody({
 }) {
   const currentUiLocale = useUiLocale();
 
-  const name = authorLabel(comment);
+  const translateUi = useUiTranslations('library');
+  const name = commentAuthor(comment, translateUi('member_7c968fb7'));
   return (
     <div
       className={cn('flex gap-2.5', pending && 'opacity-60')}
@@ -761,7 +756,7 @@ export function CommentThreads({
                       className="text-xs"
                       data-timeline-start={start}
                     >
-                      {TIMELINE_LABELS[start]}
+                      {start === 'source' ? translateUi('commentClipTimecode') : HOUR_START}
                     </DropdownMenuRadioItem>
                   ))}
                 </DropdownMenuRadioGroup>
@@ -790,7 +785,7 @@ export function CommentThreads({
                     );
                   }}
                 >
-                  {EXPORT_LABELS[format]}
+                  {translateUi(EXPORT_KEYS[format])}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>

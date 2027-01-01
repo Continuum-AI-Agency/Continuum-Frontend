@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { displayCollectionName } from '@/lib/library/seededLabels';
 import { useLibraryCollectionSource } from './defaultPickerSources';
 import { isUnsetId, type PickerSource, RawIdFallbackField } from './pickerSource';
 
@@ -35,6 +36,7 @@ export function LibraryCollectionPicker({
   useSource?: PickerSource<MediaCollection>;
 }) {
   const uiText = useTranslations('automations');
+  const libraryText = useTranslations('library');
   const id = useId();
   const { items, isLoading, isError } = useSource(brandId);
   const selected = isUnsetId(value) ? null : (value as string);
@@ -54,7 +56,10 @@ export function LibraryCollectionPicker({
 
   // A collection deleted after the step was configured must still be visible,
   // otherwise selecting anything else would silently discard the stored target.
-  const options = items.map((collection) => ({ value: collection.id, label: collection.name }));
+  const options = items.map((collection) => ({
+    value: collection.id,
+    label: displayCollectionName(collection, libraryText),
+  }));
   if (selected && !options.some((option) => option.value === selected)) {
     options.push({ value: selected, label: uiText('m_b6b77d6615', { id: selected }) });
   }

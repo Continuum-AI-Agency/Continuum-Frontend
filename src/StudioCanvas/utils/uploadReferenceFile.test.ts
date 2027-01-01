@@ -240,3 +240,63 @@ describe('uploadReferenceFile with a file the brand already stores', () => {
     expect(triggerSave).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('uploadReferenceFile with an iPhone photo', () => {
+  const photo = () => new File([new Uint8Array([1, 2, 3])], 'IMG_1.HEIC');
+  const uploadAsset = async () => ({
+    assetId: 'photo-1',
+    versionId: 'photo-version-1',
+    storagePath: 'brand-1/photo-1/IMG_1.HEIC',
+    signedUrl: 'https://signed.example/IMG_1.HEIC',
+  });
+  const run = async (resolveStill: () => Promise<never> | Promise<Record<string, string>>) => {
+    const patches: Record<string, unknown>[] = [];
+    const triggerSave = mock(() => {});
+    const result = await uploadReferenceFile(
+      { nodeId: 'n1', file: photo(), brandId: 'brand-1', field: 'image' },
+      {
+        updateNodeData: (_id, patch) => patches.push(patch as Record<string, unknown>),
+        triggerSave,
+        uploadAsset,
+        findExisting: noExistingAsset,
+        resolveStill: resolveStill as never,
+      },
+    );
+    return { patches, triggerSave, result };
+  };
+
+  it('shows the converted still and keeps the pointer to the photo', async () => {
+    const { patches, triggerSave, result } = await run(async () => ({
+      signedUrl: 'https://signed.example/still.webp',
+      storagePath: 'brand-1/photo-1/still.webp',
+      bucket: 'media-previews',
+      renditionRole: 'preview_image',
+    }));
+    expect(patches[0]).toMatchObject({ referenceStatus: 'processing' });
+    expect(patches.at(-1)).toMatchObject({
+      image: 'https://signed.example/still.webp',
+      assetId: 'photo-1',
+      assetVersionId: 'photo-version-1',
+      sourcePath: 'brand-1/photo-1/still.webp',
+      bucket: 'media-previews',
+      renditionRole: 'preview_image',
+      referenceStatus: 'ready',
+    });
+    expect(result?.signedUrl).toBe('https://signed.example/still.webp');
+    expect(JSON.stringify(patches)).not.toContain('IMG_1.HEIC');
+    expect(triggerSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails without ever pointing the node at the raw photo', async () => {
+    const { patches, triggerSave, result } = await run(async () => {
+      throw new Error('The photo could not be converted');
+    });
+    expect(result).toBeNull();
+    expect(patches.at(-1)).toEqual({
+      referenceStatus: 'error',
+      referenceError: 'The photo could not be converted',
+    });
+    expect(patches.some((patch) => 'image' in patch || 'assetId' in patch)).toBe(false);
+    expect(triggerSave).not.toHaveBeenCalled();
+  });
+});

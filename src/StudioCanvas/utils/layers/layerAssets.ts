@@ -1,8 +1,9 @@
 'use client';
 
+import { type MediaAsset, needsConvertedStill } from '@continuum/contracts';
+import { awaitConvertedStill } from '@/lib/library/convertedStill';
 import { MEDIA_LIBRARY_BUCKET, uploadMediaAsset } from '@/lib/library/uploadMediaAsset';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
-import type { MediaAsset } from '@continuum/contracts';
 import type { LayerEditorLayer } from '../../types';
 
 /**
@@ -34,19 +35,29 @@ export interface UploadedLayerAsset extends LayerAssetCoordinates {
 }
 
 /** Images only — this is a stills compositor, and `drawImage` cannot take a video. */
-export const isPlaceableImage = (file: File): boolean => file.type.startsWith('image/');
+export const isPlaceableImage = (file: File): boolean =>
+  file.type.startsWith('image/') ||
+  needsConvertedStill({ fileName: file.name, mimeType: file.type });
 
 export async function uploadLayerAsset(params: {
   file: File;
   brandId: string;
 }): Promise<UploadedLayerAsset> {
   const result = await uploadMediaAsset({ file: params.file, brandId: params.brandId });
+  // `drawImage` cannot take an iPhone HEIC either: that layer draws the photo's converted still.
+  const source = needsConvertedStill({ fileName: params.file.name, mimeType: params.file.type })
+    ? await awaitConvertedStill({
+        brandId: params.brandId,
+        assetId: result.assetId,
+        assetVersionId: result.versionId,
+      })
+    : { ...result, bucket: MEDIA_LIBRARY_BUCKET };
   return {
     assetId: result.assetId,
     versionId: result.versionId,
-    bucket: MEDIA_LIBRARY_BUCKET,
-    storagePath: result.storagePath,
-    signedUrl: result.signedUrl,
+    bucket: source.bucket,
+    storagePath: source.storagePath,
+    signedUrl: source.signedUrl,
     // The extension is noise in a layers panel; "hero-shot" reads better than
     // "hero-shot.png", and the name is the AE join key, not a filename.
     name: params.file.name.replace(/\.[^.]+$/, '') || params.file.name,

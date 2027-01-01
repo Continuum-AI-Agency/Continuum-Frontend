@@ -194,7 +194,7 @@ describe('InstagramMediaBrowser', () => {
     await search('ghost');
 
     await waitFor(() => {
-      expect(screen.getByText(/no public business or creator account/i)).toBeDefined();
+      expect(screen.getByText(/only shares Business and Creator accounts/i)).toBeDefined();
     });
   });
 });

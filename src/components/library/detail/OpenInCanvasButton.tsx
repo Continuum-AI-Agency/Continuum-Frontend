@@ -50,17 +50,17 @@ function useLocalTemplateRowsMessages() {
       {
         template: 'brand-align',
         label: translateConfig('brand_align_6769804d'),
-        hint: 'Reference → brand-enforced image node',
+        hint: translateConfig('canvasHintBrandAlign'),
       },
       {
         template: 'resize-pack',
         label: translateConfig('resize_pack_b131a6c0'),
-        hint: 'One node per placement ratio',
+        hint: translateConfig('canvasHintResizePack'),
       },
       {
         template: 'blank',
         label: translateConfig('blank_canvas_d719689d'),
-        hint: 'Drop the asset in and wire it yourself',
+        hint: translateConfig('canvasHintBlank'),
       },
     ];
     return value;
@@ -239,8 +239,7 @@ export function OpenInCanvasButton({ brandId, asset, onAssetChanged }: OpenInCan
       {derived.length > 0 ? (
         <span className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
           <SquareArrowOutUpRight className="size-3" aria-hidden />
-          {derived.length} {translateUi('canvas_output_6ea6c6b3')}
-          {derived.length === 1 ? '' : 's'}
+          {translateUi('canvasOutputCount', { count: derived.length })}
         </span>
       ) : null}
 

@@ -14,7 +14,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CircleCheck, FileUp, FolderUp, Spinner, TriangleAlert } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { uploadDesignSystem } from '@/lib/brands/designSystem.client';
+import {
+  applyDesignDocument,
+  type UnappliedDesignDocument,
+  uploadDesignSystem,
+} from '@/lib/brands/designSystem.client';
 import { cn } from '@/lib/utils';
 import { useDesignSystem } from './useDesignSystem';
 
@@ -101,6 +105,22 @@ export function DesignSystemCard({
     [brandId, state],
   );
 
+  const handleApply = useCallback(
+    async (documentId: string) => {
+      setUploadError(null);
+      setUploadStage('starting');
+      try {
+        await applyDesignDocument(brandId, documentId);
+        await state.refresh();
+      } catch (error) {
+        setUploadError((error as Error).message);
+      } finally {
+        setUploadStage(null);
+      }
+    },
+    [brandId, state],
+  );
+
   const snapshot = state.snapshot;
 
   return (
@@ -145,6 +165,14 @@ export function DesignSystemCard({
 
       {snapshot ? <SystemSummary snapshot={snapshot} version={state.version} /> : null}
 
+      {state.unappliedDocuments.length > 0 ? (
+        <UnappliedDocuments
+          documents={state.unappliedDocuments}
+          disabled={busy}
+          onApply={(documentId) => void handleApply(documentId)}
+        />
+      ) : null}
+
       {!busy ? (
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => folderInputRef.current?.click()}>
@@ -180,6 +208,50 @@ export function DesignSystemCard({
         onChange={(event) => void handleFiles(event.target.files)}
       />
     </section>
+  );
+}
+
+/** Documents the brand filed as its design system and generation does not follow yet. */
+function UnappliedDocuments({
+  documents,
+  disabled,
+  onApply,
+}: {
+  documents: UnappliedDesignDocument[];
+  disabled: boolean;
+  onApply: (documentId: string) => void;
+}) {
+  const uiText = useTranslations('common');
+  return (
+    <div className="mt-4 flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
+      <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-500" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="font-medium text-foreground">{uiText('design_documents_not_applied')}</p>
+        <ul className="mt-2 space-y-2">
+          {documents.map((document) => (
+            <li key={document.id} className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-foreground">{document.name}</p>
+                {document.detail ? <p className="text-secondary">{document.detail}</p> : null}
+                {document.can_apply ? null : (
+                  <p className="text-secondary">{uiText('design_document_upload_again')}</p>
+                )}
+              </div>
+              {document.can_apply ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={disabled}
+                  onClick={() => onApply(document.id)}
+                >
+                  {uiText('design_document_apply')}
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
   );
 }
 

@@ -177,10 +177,13 @@ export const LIBRARY_FORMATS: readonly LibraryFormatDefinition[] = [
     previewStrategy: 'browser_raster',
   },
   {
+    // A phone photo: an image to everyone, though only Safari paints one, so what is shown is
+    // its converted still (needsConvertedStill). The family stays with the design sources: that
+    // is where media.library_format_group files the rows stored as `file` before this.
     family: 'design_source',
     extensions: ['heic', 'heif'],
     mimeTypes: ['image/heic', 'image/heif'],
-    originalKind: 'file',
+    originalKind: 'image',
     previewStrategy: 'browser_raster',
   },
   {
@@ -470,6 +473,16 @@ export function libraryStorageBucket(
   );
 }
 
+/**
+ * An image no browser but Safari paints and no provider decodes (an iPhone HEIC/HEIF): show or
+ * send its converted still (`preview_image`, or a JPEG of it), never the stored bytes. The name
+ * decides, so a photo the browser sent with no MIME type counts too.
+ */
+export function needsConvertedStill(file: { fileName: string; mimeType?: string | null }): boolean {
+  const format = classifyLibraryFile(file);
+  return format.accepted && format.originalKind === 'image' && format.previewStrategy !== 'native';
+}
+
 const PLAYABLE_SIDECAR_EXTENSIONS = new Set(['mp4', 'mov', 'webm', 'm4v']);
 const SIDECAR_SOURCE_FAMILIES = new Set([
   'after_effects',
@@ -703,7 +716,7 @@ const STORED_IMAGE_PREVIEW_MIME_TYPES = new Set([
  * proxy for any video (small browser MP4s included — a share never signs the original), none
  * for anything else (GIF keeps its animation, documents and audio have their own viewers).
  * A known extension decides; a name with none, or an unknown one ('gemini-file-…' — 325 of
- * prod's 8,634 photos), falls back to the MIME type. An iPhone HEIC is a design source Chrome
+ * prod's 8,634 photos), falls back to the MIME type. An iPhone HEIC is an image Chrome
  * cannot decode; the Backend converts it with libheif, so its still is made there.
  */
 export function sharePreviewRoleFor(file: {

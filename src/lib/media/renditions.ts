@@ -1,4 +1,5 @@
 import type { AssetPreview, AssetPreviewState, AssetRenditionRole } from '@continuum/contracts';
+import { needsConvertedStill } from '@continuum/contracts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { MediaAssetRow } from './schema';
 import type { SignablePath } from './signed-urls';
@@ -58,6 +59,29 @@ export function renditionSignablePaths(rows: readonly AssetRenditionRow[]): Sign
   );
 }
 
+/** The stored still that stands in for a version no browser paints (needsConvertedStill), or null. */
+export async function loadConvertedStill(
+  client: SupabaseClient,
+  versionId: string,
+): Promise<{
+  bucket: string;
+  storagePath: string;
+  mimeType: string;
+  version: string;
+} | null> {
+  const still = (await loadAssetRenditions(client, [versionId])).find(
+    (row) => row.role === 'preview_image' && row.state === 'ready',
+  );
+  return still?.bucket && still.storage_path
+    ? {
+        bucket: still.bucket,
+        storagePath: still.storage_path,
+        mimeType: still.mime_type ?? 'image/webp',
+        version: still.updated_at,
+      }
+    : null;
+}
+
 const CARD_ROLES: AssetRenditionRole[] = ['thumbnail', 'poster', 'model_poster', 'preview_image'];
 
 export function buildAssetPreview(
@@ -100,6 +124,10 @@ export function buildAssetPreview(
       signedUrl: null,
       errorCode: explicit.error_code,
     };
+  }
+  // No browser but Safari paints an iPhone HEIC: until its still is stored there is nothing to show.
+  if (needsConvertedStill({ fileName: asset.storage_path, mimeType: asset.mime_type })) {
+    return { assetVersionId: versionId, state: 'pending', kind: null, signedUrl: null };
   }
   if (asset.kind === 'image' || asset.kind === 'video') {
     return {

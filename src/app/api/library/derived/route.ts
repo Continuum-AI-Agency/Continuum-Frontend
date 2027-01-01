@@ -1,7 +1,12 @@
-import { claimsIdentityOf } from '@/lib/auth/claims';
 import { assetUsageSchema } from '@continuum/contracts';
 import { NextResponse } from 'next/server';
-import { rowToMediaAsset } from '@/lib/media/mapper';
+import { claimsIdentityOf } from '@/lib/auth/claims';
+import { rowToSignedMediaAsset } from '@/lib/media/mapper';
+import {
+  buildAssetPreview,
+  loadAssetRenditions,
+  renditionSignablePaths,
+} from '@/lib/media/renditions';
 import { MEDIA_ASSET_SELECT, type MediaAssetRow } from '@/lib/media/schema';
 import { mintSignedUrls } from '@/lib/media/signed-urls';
 import { mediaSchema } from '@/lib/media/supabase-media';
@@ -75,11 +80,22 @@ export async function GET(request: Request) {
   }
 
   const rows = (data ?? []) as unknown as MediaAssetRow[];
-  const signedUrls = await mintSignedUrls(
-    rows.map((row) => ({ path: row.storage_path, bucket: row.bucket, version: row.updated_at })),
+  const renditions = await loadAssetRenditions(
+    client,
+    rows.flatMap((row) => row.head_version_id ?? []),
   );
+  const signedUrls = await mintSignedUrls([
+    ...rows.map((row) => ({
+      path: row.storage_path,
+      bucket: row.bucket,
+      version: row.updated_at,
+    })),
+    ...renditionSignablePaths(renditions),
+  ]);
 
   return NextResponse.json({
-    assets: rows.map((row) => rowToMediaAsset(row, signedUrls.get(row.storage_path) ?? null)),
+    assets: rows.map((row) =>
+      rowToSignedMediaAsset(row, signedUrls, buildAssetPreview(row, renditions, signedUrls)),
+    ),
   });
 }

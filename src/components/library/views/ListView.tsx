@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/table';
 import { formatCustomFieldValue } from '@/lib/library/customFieldValue';
 import { normalizeReviewStatus } from '@/lib/library/reviewStatus';
+import { useDisplayCustomFields } from '@/lib/library/useSeededLabels';
 import { useMentionTargets } from '../detail/useMentionTargets';
 import { reviewDisplay } from '../review/reviewDisplay';
 import { useReviewCustomStates, useReviewStateLabels } from '../review/useReviewStateLabels';
@@ -52,7 +53,7 @@ const DEFAULT_COLUMN_KEYS: ReadonlySet<string> = new Set([
 export function ListView({
   assets,
   card,
-  customFields,
+  customFields: storedFields,
   fieldValues,
   serverSort,
   onServerSort,
@@ -81,6 +82,7 @@ export function ListView({
   emptyHint?: string;
 }) {
   const translateUi = useUiTranslations('library');
+  const customFields = useDisplayCustomFields(storedFields);
   const fieldDisplay = useCardFieldDisplay();
   const { fields: BUILT_IN_CARD_FIELDS, columns: BUILT_IN_LIST_COLUMNS } = useLibraryFieldOptions();
 

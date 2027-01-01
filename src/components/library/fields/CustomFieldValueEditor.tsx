@@ -45,9 +45,9 @@ import { useMentionTargets } from '../detail/useMentionTargets';
 const CLEAR_VALUE = '__clear__';
 
 // Base UI's Select shows the raw value unless it is told each value's label.
-function choiceLabels(field: CustomField): Record<string, string> {
+function choiceLabels(field: CustomField, notSet: string): Record<string, string> {
   return {
-    [CLEAR_VALUE]: 'Not set',
+    [CLEAR_VALUE]: notSet,
     ...Object.fromEntries(
       customFieldChoiceOptions(field).map((option) => [option.id, option.label]),
     ),
@@ -72,7 +72,10 @@ function SingleSelectEditor({ field, value, disabled, onChange }: CustomFieldVal
       onValueChange={(next) => onChange(next === CLEAR_VALUE ? null : next)}
     >
       <SelectTrigger size="sm" className="h-8 w-full text-xs" aria-label={field.name}>
-        <SelectValue placeholder={translateUi('not_set_4895f731')} items={choiceLabels(field)} />
+        <SelectValue
+          placeholder={translateUi('not_set_4895f731')}
+          items={choiceLabels(field, translateUi('not_set_4895f731'))}
+        />
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={CLEAR_VALUE} className="text-xs text-muted-foreground">
@@ -247,7 +250,10 @@ function StatusEditor({ field, value, disabled, onChange }: CustomFieldValueEdit
       onValueChange={(next) => onChange(next === CLEAR_VALUE ? null : next)}
     >
       <SelectTrigger size="sm" className="h-8 w-full text-xs" aria-label={field.name}>
-        <SelectValue placeholder={translateUi('not_set_4895f731')} items={choiceLabels(field)} />
+        <SelectValue
+          placeholder={translateUi('not_set_4895f731')}
+          items={choiceLabels(field, translateUi('not_set_4895f731'))}
+        />
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={CLEAR_VALUE} className="text-xs text-muted-foreground">
@@ -377,8 +383,10 @@ function UserEditor({ field, value, disabled, onChange }: CustomFieldValueEditor
               : translateUi('unassigned_14d33bd0')
           }
           items={{
-            [CLEAR_VALUE]: 'Unassigned',
-            ...(selected && !knownSelected ? { [selected]: 'Former member' } : {}),
+            [CLEAR_VALUE]: translateUi('unassigned_14d33bd0'),
+            ...(selected && !knownSelected
+              ? { [selected]: translateUi('former_member_1ef15417') }
+              : {}),
             ...Object.fromEntries((members ?? []).map((member) => [member.userId, member.label])),
           }}
         />

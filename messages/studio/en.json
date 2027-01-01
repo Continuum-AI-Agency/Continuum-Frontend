@@ -1,4 +1,8 @@
 {
+  "photoConvertFailed": "Couldn't show this photo",
+  "photoConvertFailedHint": "Try again, or choose another image.",
+  "photoConverting": "Converting your photo…",
+  "photoConvertingHint": "It will show here in a few seconds.",
   "resetDetails": "Reset mask, text and retouching",
   "mixerTab": "Mixer",
   "mixSolo": "Solo",
@@ -3103,5 +3107,12 @@
   "proposalSlotChangeAccountShort": "Change",
   "proposalSlotIssue": "{reason, select, checking {Checking this {platform} account…} missing {No “Post to” account for {platform} yet. Choose one before placing.} ambiguous {{platform} has several accounts. Choose one in “Post to” before placing.} reconnect {Reconnect this {platform} account before placing.} changed {“Post to” for {platform} is now {chosen}. This post still goes to the account above; change one of them to continue.} rechoose {“Post to” for {platform} needs choosing again before placing.} gone {This {platform} account is no longer connected. Choose another before placing.} other {Check where this posts before placing.}}",
   "proposalDestinationCount": "{platform} {account} · {count, plural, one {# post} other {# posts}}",
-  "proposalLockDestination": "{lock, select, destinationChecking {Checking where these posts go…} destinationMissing {Choose an account in “Post to” first.} destinationNotReviewed {A destination changed. Review it before placing or publishing.} destinationReconnect {Reconnect the account first.} destinationAmbiguous {Several accounts on one network. Choose one in “Post to” first.} other {Check where these posts go first.}}"
+  "proposalLockDestination": "{lock, select, destinationChecking {Checking where these posts go…} destinationMissing {Choose an account in “Post to” first.} destinationNotReviewed {A destination changed. Review it before placing or publishing.} destinationReconnect {Reconnect the account first.} destinationAmbiguous {Several accounts on one network. Choose one in “Post to” first.} other {Check where these posts go first.}}",
+  "instagram_lookup_account_required": "Connect an Instagram business account to this brand to import from Instagram.",
+  "instagram_lookup_permission_denied": "Instagram refused this lookup because the connected account is missing a permission. Reconnecting will not fix it. Meta has to approve the app's Instagram permissions for this account.",
+  "instagram_lookup_facebook_login_required": "Looking up other Instagram accounts needs this brand's Instagram connected through Facebook. It is connected with Instagram only, and Meta does not let that connection read other accounts.",
+  "instagram_lookup_rate_limited": "Instagram is limiting requests from your account. Nothing needs reconnecting. Try again in a few minutes.",
+  "instagram_lookup_unavailable": "Instagram lookup is temporarily unavailable. Reconnect the Instagram business account or try again shortly.",
+  "instagram_lookup_not_found": "Instagram did not share that account. It only shares Business and Creator accounts, so a personal, private or misspelled username looks the same from here. Check the spelling.",
+  "instagram_lookup_failed": "Couldn't load Instagram media. Please try again."
 }

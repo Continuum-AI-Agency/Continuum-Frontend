@@ -40,7 +40,7 @@ import { EMPTY_SELECTION, selectionWithin } from '../hooks/useCalendarSelection'
 import { AddPostContextMenu } from './AddPostContextMenu';
 import { AddPostMenu } from './AddPostMenu';
 import { CalendarDayPanel } from './CalendarDayPanel';
-import { formatDayId, formatWallClockLabel } from './calendar-utils';
+import { buildMonthGrid, formatDayId, formatWallClockLabel } from './calendar-utils';
 import { CardTargets, StatusDot } from './DraftCardBadges';
 import { resolveDraftMediaAssetUrl } from './DraftCardMedia';
 import { DraftHoverCardContent } from './DraftHoverCardContent';
@@ -92,28 +92,6 @@ type OrganicMonthlyCalendarProps = {
   onRegenerate?: (draftId: string) => void;
   onDeleteDraft?: (draftId: string) => void;
 };
-
-function buildMonthGrid(weekStart: Date): Date[] {
-  const month = weekStart.getMonth();
-  const year = weekStart.getFullYear();
-
-  const firstDay = new Date(year, month, 1);
-  const startOffset = firstDay.getDay();
-  const gridStart = new Date(firstDay);
-  gridStart.setDate(1 - startOffset);
-
-  const lastDay = new Date(year, month + 1, 0);
-  const endOffset = 6 - lastDay.getDay();
-  const totalDays = startOffset + lastDay.getDate() + endOffset;
-
-  const cells: Date[] = [];
-  for (let i = 0; i < totalDays; i++) {
-    const cell = new Date(gridStart);
-    cell.setDate(gridStart.getDate() + i);
-    cells.push(cell);
-  }
-  return cells;
-}
 
 const DraftChip = React.memo(function DraftChip({
   draft,

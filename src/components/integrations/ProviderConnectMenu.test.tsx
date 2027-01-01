@@ -24,6 +24,22 @@ async function openMenu(onConnect = mock(() => {})) {
   return onConnect;
 }
 
+describe('ProviderConnectMenu Meta connect', () => {
+  it('says in visible text that the Instagram-only login cannot publish', async () => {
+    const onConnect = await openMenu();
+
+    const notice = screen.getByText(common.m_cad8dacc5a);
+    const metaRow = screen.getByText('Meta').closest('div.rounded-md');
+    expect(metaRow?.contains(notice)).toBe(true);
+    const instagramOnly = screen.getByRole('button', { name: common.instagram_only_b525f98 });
+    expect(instagramOnly.getAttribute('aria-describedby')).toBe(notice.id);
+
+    fireEvent.click(instagramOnly);
+    fireEvent.click(screen.getByRole('button', { name: 'Facebook' }));
+    expect(onConnect.mock.calls).toEqual([['facebook', { metaMode: 'instagram' }], ['facebook']]);
+  });
+});
+
 describe('ProviderConnectMenu YouTube connect', () => {
   it('shows the unverified-app hint once, on the Google/YouTube row only', async () => {
     await openMenu();

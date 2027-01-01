@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import React, { type ComponentProps, type ReactNode, useMemo, useState } from 'react';
+import React, { type ComponentProps, type ReactNode, useId, useMemo, useState } from 'react';
 import { applyBrandIntegrationAssignmentsAction } from '@/app/[locale]/(post-auth)/settings/integrations/actions';
 import { ChevronDown, RefreshCw, TriangleAlert } from '@/components/icons';
 import { Pill } from '@/components/kibo-ui/pill';
@@ -102,6 +102,7 @@ export function BrandIntegrationsManager({
   emptyHint,
 }: BrandIntegrationsManagerProps) {
   const uiText = useTranslations('common');
+  const cannotPublishId = useId();
   const { show } = useToast();
 
   const fetched = useBrandIntegrations(summary ? undefined : brandProfileId, summary);
@@ -459,13 +460,21 @@ export function BrandIntegrationsManager({
                         <Button
                           size="sm"
                           variant="outline"
-                          title={uiText('m_cad8dacc5a')}
+                          aria-describedby={cannotPublishId}
                           onClick={() => handleConnect(group.key, 'instagram')}
                           disabled={isSyncing || isLoading}
                           className="ml-1 h-6 text-2xs font-bold uppercase tracking-wider px-2"
                         >
                           {uiText('instagram_only_b525f98')}
                         </Button>
+                      ) : null}
+                      {group.key === 'meta' && !comingSoon ? (
+                        <p
+                          id={cannotPublishId}
+                          className="mt-1.5 ml-auto max-w-64 whitespace-normal text-xs text-muted-foreground"
+                        >
+                          {uiText('m_cad8dacc5a')}
+                        </p>
                       ) : null}
                     </ShadcnTableCell>
                   </ShadcnTableRow>

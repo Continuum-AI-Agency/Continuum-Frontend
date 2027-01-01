@@ -15,6 +15,8 @@ export const instagramMusicSchema = instagramSongSchema
   })
   .strict();
 export type InstagramMusic = z.infer<typeof instagramMusicSchema>;
+/** The mix a song starts at, on the web and in chat: under the video's own sound. */
+export const INSTAGRAM_MUSIC_DEFAULT_MIX = { songVolume: 35, videoVolume: 100 } as const;
 
 export const organicMusicSettingsSchema = z
   .object({

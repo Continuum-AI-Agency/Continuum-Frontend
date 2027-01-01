@@ -1,44 +1,70 @@
 'use client';
 
 import {
+  INSTAGRAM_MUSIC_DEFAULT_MIX,
   type InstagramMusic,
   type OrganicAudioCatalogResponse,
+  type OrganicMusicSettings,
   organicAudioCatalogResponseSchema,
   organicMusicSettingsSchema,
 } from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { INTEGRATIONS_SETTINGS_HREF } from '@/components/organic/primitives/DraftReviewChrome';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { request } from '@/lib/api/http';
+
+/** Why this post cannot take a song yet, before its account or the catalog is even asked. */
+export type MusicBlock = 'unsaved' | 'not_draft' | 'published';
 
 type Props = {
   brandId?: string;
   accountId?: string;
   canSelect: boolean;
   disabled?: boolean;
+  blocked?: MusicBlock;
+  /** Opens the post's account picker. */
+  onChooseAccount?: () => void;
+  /** Returns the post to draft, in the words the preview uses for it. */
+  moveToDraft?: { label: string; run: () => void };
   value?: InstagramMusic;
   onChange: (audio?: InstagramMusic) => void;
 };
+
+function needsReconnect(error: unknown): boolean {
+  const payload = (error as { payload?: { error?: unknown } } | null)?.payload;
+  return payload?.error === 'music_reconnect_required';
+}
 
 export function InstagramMusicPicker({
   brandId,
   accountId,
   canSelect,
-  disabled,
+  disabled: readOnly,
+  blocked,
+  onChooseAccount,
+  moveToDraft,
   value,
   onChange,
 }: Props) {
+  const disabled = readOnly || blocked !== undefined;
   const t = useTranslations('organic');
   const [catalog, setCatalog] = useState<OrganicAudioCatalogResponse>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [reconnect, setReconnect] = useState(false);
+  const [brandEnabled, setBrandEnabled] = useState<boolean>();
   const [term, setTerm] = useState('');
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
-  const [songVolume, setSongVolume] = useState(value?.songVolume ?? 35);
-  const [videoVolume, setVideoVolume] = useState(value?.videoVolume ?? 100);
+  const [songVolume, setSongVolume] = useState(
+    value?.songVolume ?? INSTAGRAM_MUSIC_DEFAULT_MIX.songVolume,
+  );
+  const [videoVolume, setVideoVolume] = useState(
+    value?.videoVolume ?? INSTAGRAM_MUSIC_DEFAULT_MIX.videoVolume,
+  );
   const pending = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => pending.current?.abort(), []);
   // Apply an async pick to the latest options only while the same draft is still editable.
@@ -48,6 +74,27 @@ export function InstagramMusicPicker({
   });
   const selected = catalog?.tracks[index];
   const eligible = catalog?.settings.enabled && catalog.eligibility.eligible;
+  const musicOff = brandEnabled === false && !catalog;
+
+  // The brand's setting is ours to read, so "music is off" is said before anyone picks a song.
+  const readsSetting = canSelect && !disabled && !value && brandEnabled === undefined;
+  useEffect(() => {
+    if (!readsSetting || !brandId || !accountId) return;
+    const controller = new AbortController();
+    request<OrganicMusicSettings>({
+      path: `/api/organic/audio/settings?${new URLSearchParams({ brandId })}`,
+      cache: 'no-store',
+      signal: controller.signal,
+      schema: organicMusicSettingsSchema,
+    }).then(
+      (settings) => {
+        if (!controller.signal.aborted) setBrandEnabled(settings.enabled);
+      },
+      // Unknown is not "off": the catalog call reads the setting again and says what is wrong.
+      () => {},
+    );
+    return () => controller.abort();
+  }, [readsSetting, brandId, accountId]);
 
   async function load(q: string, action?: boolean | 'top') {
     if (!brandId || !accountId || disabled || busy) return;
@@ -56,6 +103,7 @@ export function InstagramMusicPicker({
     pending.current = controller;
     setBusy(true);
     setError('');
+    setReconnect(false);
     setQuery(q);
     let saving = typeof action === 'boolean';
     try {
@@ -67,6 +115,7 @@ export function InstagramMusicPicker({
           schema: organicMusicSettingsSchema,
         });
         if (controller.signal.aborted) return;
+        setBrandEnabled(action === true);
         saving = false;
       }
       const params = new URLSearchParams({ brandId, accountId, platform: 'instagram' });
@@ -88,12 +137,13 @@ export function InstagramMusicPicker({
     } catch (e) {
       if (controller.signal.aborted) return;
       if (!saving) setCatalog(undefined);
+      setReconnect(!saving && needsReconnect(e));
       setError(
         saving
           ? e && typeof e === 'object' && 'status' in e && e.status === 403
             ? t('musicSettingsForbidden')
             : t('musicSettingsSaveFailed')
-          : t('musicCatalogError'),
+          : t(needsReconnect(e) ? 'musicPermissionError' : 'musicCatalogError'),
       );
     } finally {
       if (!controller.signal.aborted) setBusy(false);
@@ -106,6 +156,27 @@ export function InstagramMusicPicker({
     setCatalog(undefined);
     setTerm('');
   }
+  const connectionsLink = (
+    <a
+      className="self-start underline underline-offset-2"
+      href={INTEGRATIONS_SETTINGS_HREF}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {t('musicOpenConnections')}
+    </a>
+  );
+  const brandSwitch = (enabled: boolean) => (
+    <div className="flex items-center justify-between gap-2">
+      {t('music_for_this_brand_ed6f636')}
+      <Switch
+        aria-label={t('music_for_this_brand_ed6f636')}
+        disabled={busy}
+        checked={enabled}
+        onCheckedChange={(next) => void load(query, next)}
+      />
+    </div>
+  );
   return (
     <div className="flex flex-col gap-2 text-xs">
       {value && (
@@ -130,20 +201,51 @@ export function InstagramMusicPicker({
           )}
         </>
       )}
+      {canSelect && blocked && (
+        <>
+          <p className="text-muted-foreground">
+            {t(
+              blocked === 'unsaved'
+                ? 'musicSaveFirst'
+                : blocked === 'published'
+                  ? 'musicPublished'
+                  : 'musicDraftOnly',
+            )}
+          </p>
+          {blocked === 'not_draft' && moveToDraft && (
+            <Button type="button" size="sm" variant="outline" onClick={moveToDraft.run}>
+              {moveToDraft.label}
+            </Button>
+          )}
+        </>
+      )}
       {canSelect &&
         !disabled &&
         (!brandId ? (
           <p>{t('musicChooseBrand')}</p>
         ) : !accountId ? (
-          <p>{t('musicChooseAccount')}</p>
+          <>
+            <p>{t('musicChooseAccount')}</p>
+            {onChooseAccount && (
+              <Button type="button" size="sm" variant="outline" onClick={onChooseAccount}>
+                {t('musicChooseAccountAction')}
+              </Button>
+            )}
+          </>
         ) : (
           <>
-            {!value && !catalog && !busy && !error && (
+            {musicOff && (
+              <>
+                <p>{t('musicOffForBrand')}</p>
+                {brandSwitch(false)}
+              </>
+            )}
+            {!musicOff && !value && !catalog && !busy && !error && (
               <Button type="button" size="sm" onClick={() => void load('', 'top')}>
                 {t('useTopTrendingTrack')}
               </Button>
             )}
-            {!catalog && !busy && (
+            {!musicOff && !catalog && !busy && (
               <Button
                 type="button"
                 size="sm"
@@ -162,22 +264,24 @@ export function InstagramMusicPicker({
                 {error}
               </p>
             )}
+            {reconnect && connectionsLink}
             {busy && <p role="status">{t('loading_music_329f2ad')}</p>}
             {catalog && (
               <>
-                <div className="flex items-center justify-between gap-2">
-                  {t('music_for_this_brand_ed6f636')}
-                  <Switch
-                    aria-label={t('music_for_this_brand_ed6f636')}
-                    disabled={busy}
-                    checked={catalog.settings.enabled}
-                    onCheckedChange={(enabled) => void load(query, enabled)}
-                  />
-                </div>
+                {brandSwitch(catalog.settings.enabled)}
                 {!catalog.settings.enabled ? (
                   <p>{t('music_is_disabled_for_this_brand_an_authorize_c10f1aa')}</p>
                 ) : !eligible ? (
-                  <p>{t('musicPermissionError')}</p>
+                  <>
+                    <p>
+                      {t(
+                        catalog.eligibility.authMode === 'instagram'
+                          ? 'musicReconnectFacebook'
+                          : 'musicPermissionError',
+                      )}
+                    </p>
+                    {connectionsLink}
+                  </>
                 ) : (
                   <>
                     <p className="text-muted-foreground">

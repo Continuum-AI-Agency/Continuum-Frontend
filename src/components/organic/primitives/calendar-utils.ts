@@ -1,5 +1,6 @@
 import { PUBLISH_PLATFORM_LABELS } from '@continuum/contracts';
 import type { UiLocale } from '@/i18n/config';
+import type { PlannerLens } from '@/lib/organic/calendarVisibility';
 import { isPostPlatform } from '@/lib/organic/postPlatforms';
 import { parseTimeLabel } from '@/lib/organic/scheduling';
 import type {
@@ -128,6 +129,43 @@ export function buildDayRange(
     cursor.setDate(cursor.getDate() + 1);
   }
   return days;
+}
+
+/** Every date the month grid draws: whole weeks, so the ends belong to the months beside it. */
+export function buildMonthGrid(monthAnchor: Date): Date[] {
+  const month = monthAnchor.getMonth();
+  const year = monthAnchor.getFullYear();
+
+  const firstDay = new Date(year, month, 1);
+  const startOffset = firstDay.getDay();
+  const gridStart = new Date(firstDay);
+  gridStart.setDate(1 - startOffset);
+
+  const lastDay = new Date(year, month + 1, 0);
+  const endOffset = 6 - lastDay.getDay();
+  const totalDays = startOffset + lastDay.getDate() + endOffset;
+
+  const cells: Date[] = [];
+  for (let i = 0; i < totalDays; i++) {
+    const cell = new Date(gridStart);
+    cell.setDate(gridStart.getDate() + i);
+    cells.push(cell);
+  }
+  return cells;
+}
+
+/**
+ * The days whose posts a Planner view draws, for counting what is on screen. Month draws its
+ * whole grid and has no place for a post with no day; week (its dock) and list both show those.
+ */
+export function drawnDayIds(
+  viewMode: PlannerLens['viewMode'],
+  monthAnchor: Date,
+  visibleDayIds: readonly string[],
+): string[] {
+  return viewMode === 'month'
+    ? buildMonthGrid(monthAnchor).map(formatDayId)
+    : [...visibleDayIds, UNSCHEDULED_DAY_ID];
 }
 
 export function buildWeekDays(weekStart: Date, locale: UiLocale = 'en'): OrganicCalendarDay[] {

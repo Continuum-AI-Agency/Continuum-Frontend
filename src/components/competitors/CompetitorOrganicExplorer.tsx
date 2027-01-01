@@ -63,7 +63,8 @@ const SEARCH_ERROR_COPY: Record<InstagramLookupErrorKind, string> = {
     'Instagram is rate-limiting your account — nothing needs reconnecting, try again in a few minutes.',
   lookup_unavailable:
     'That account is too large or temporarily unavailable — try again or pick another handle.',
-  not_found: 'No public business or creator account was found for that username.',
+  not_found:
+    'Instagram did not share that account. It only shares Business and Creator accounts, so a personal, private or misspelled username looks the same from here. Check the spelling.',
   generic: "Couldn't load that competitor — try the exact @handle (e.g. @nike).",
 };
 

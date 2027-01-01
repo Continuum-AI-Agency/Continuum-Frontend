@@ -114,7 +114,7 @@ export function QuickLookButton({ brandId, asset, onAssetChanged }: QuickLookBut
         file,
         note: 'Brand quick look',
       });
-      setNotice(`Saved as version ${versionNumber}.`);
+      setNotice(translateUi('savedAsVersion', { version: versionNumber }));
       onAssetChanged?.();
     } catch (err) {
       setError(uiErrorText(err));
@@ -131,7 +131,7 @@ export function QuickLookButton({ brandId, asset, onAssetChanged }: QuickLookBut
     try {
       const file = await studioResultToFile(result, suffixFileName(asset.fileName, 'brand'));
       await uploadMediaAsset({ file, brandId });
-      setNotice('Saved to the library as a new asset.');
+      setNotice(translateUi('savedAsNewAsset'));
       onAssetChanged?.();
     } catch (err) {
       setError(uiErrorText(err));

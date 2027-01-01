@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/dialog';
 import { useRouter } from '@/i18n/navigation';
 import { useClientRenderQueue } from '@/lib/client-render/ClientRenderProvider';
+import type { LibraryMessageKey } from '@/lib/media/filters';
 
 const VISIBLE_STATES = new Set<ClientRenderJob['state']>([
   'ready',
@@ -33,13 +34,22 @@ const VISIBLE_STATES = new Set<ClientRenderJob['state']>([
   'failed',
 ]);
 
-const KIND_LABEL: Record<ClientRenderJob['kind'], string> = {
-  hyperframes_agent: 'HyperFrames',
-  organic_hyperframe: 'Organic HyperFrame',
-  planner_reel: 'Planner reel',
-  mcp_clip_batch: 'UGC clip batch',
-  timeline_editor: 'Video Editor master',
-  creative_ops: 'Creative edit',
+const KIND_KEYS = {
+  hyperframes_agent: 'sourceHyperframe',
+  organic_hyperframe: 'renderKindOrganicHyperframe',
+  planner_reel: 'renderKindPlannerReel',
+  mcp_clip_batch: 'renderKindClipBatch',
+  timeline_editor: 'renderKindTimelineEditor',
+  creative_ops: 'renderKindCreativeEdit',
+} as const satisfies Record<ClientRenderJob['kind'], LibraryMessageKey>;
+
+// The other states never reach the list (VISIBLE_STATES).
+const STATE_KEYS: Partial<Record<ClientRenderJob['state'], LibraryMessageKey>> = {
+  ready: 'waiting_for_an_operator_55735fa7',
+  claimed: 'renderStateClaimed',
+  rendering: 'renderStateRendering',
+  saving: 'renderStateSaving',
+  failed: 'renderStateFailed',
 };
 
 export function LibraryRenderQueue() {
@@ -107,6 +117,7 @@ export function LibraryRenderQueue() {
           {jobs.map((job) => {
             const active = ['claimed', 'rendering', 'saving'].includes(job.state);
             const local = queue.isRunningLocally(job);
+            const stateKey = STATE_KEYS[job.state];
             return (
               <article key={job.id} className="overflow-hidden rounded-xl border bg-card">
                 <div className="relative flex aspect-video items-center justify-center bg-muted/60">
@@ -116,7 +127,7 @@ export function LibraryRenderQueue() {
                     <Film className="size-8 text-muted-foreground/45" />
                   )}
                   <span className="absolute left-2 top-2 rounded-full bg-background/90 px-2 py-0.5 text-2xs font-medium shadow-sm">
-                    {KIND_LABEL[job.kind]}
+                    {translateUi(KIND_KEYS[job.kind])}
                   </span>
                 </div>
 
@@ -124,12 +135,8 @@ export function LibraryRenderQueue() {
                   <div>
                     <h3 className="truncate text-sm font-semibold">{job.title}</h3>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {job.inputs.length} {translateUi('durable_input_4de54763')}
-                      {job.inputs.length === 1 ? '' : 's'} ·{' '}
-                      {job.phase ??
-                        (job.state === 'ready'
-                          ? translateUi('waiting_for_an_operator_55735fa7')
-                          : job.state)}
+                      {translateUi('renderDurableInputs', { count: job.inputs.length })} ·{' '}
+                      {job.phase ?? (stateKey ? translateUi(stateKey) : job.state)}
                     </p>
                   </div>
 

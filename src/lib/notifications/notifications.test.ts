@@ -147,6 +147,36 @@ describe('localized notification presentation', () => {
   });
 });
 
+describe('an alert the Backend wrote in every language', () => {
+  const alert = (payload: Record<string, unknown>) =>
+    notification({ kind: 'watchman_alert', payload });
+  const written = {
+    message: 'Una publicación no saldrá',
+    detail: 'Vuelve a conectar',
+    messageEn: 'A post will not publish',
+    detailEn: 'Reconnect',
+    messagePt: 'Uma publicação não sairá',
+    detailPt: 'Reconecte',
+    href: '/settings?section=integrations',
+  };
+
+  it('reads in the language of the person reading the bell', () => {
+    const read = (locale: string) =>
+      describeNotificationLocalized(alert(written), translate, locale);
+    expect(read('en')).toMatchObject({ title: written.messageEn, detail: written.detailEn });
+    expect(read('pt-BR')).toMatchObject({ title: written.messagePt, detail: written.detailPt });
+    expect(read('es')).toMatchObject({ title: written.message, detail: written.detail });
+  });
+
+  it('keeps one language when an alert translates only its title', () => {
+    const { detailEn: _detail, ...titleOnly } = written;
+    expect(describeNotificationLocalized(alert(titleOnly), translate, 'en')).toMatchObject({
+      title: written.message,
+      detail: written.detail,
+    });
+  });
+});
+
 describe('selectablePingTargets', () => {
   const members: ReviewPingTarget[] = [
     { id: 'user-1', email: 'self@example.com', role: 'owner' },

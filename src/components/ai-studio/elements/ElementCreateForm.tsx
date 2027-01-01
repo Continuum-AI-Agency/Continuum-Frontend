@@ -34,7 +34,7 @@ import {
   type ElementCategory,
   elementRequiresRightsNote,
 } from '@/lib/ai-studio/elements';
-import { uploadMediaAsset } from '@/lib/library/uploadMediaAsset';
+import { uploadMediaAssetForDisplay } from '@/lib/library/convertedStill';
 import { elementCategoryGuidance, elementCategoryLabel } from './elementPresentation';
 
 export interface StagedElementMember {
@@ -89,7 +89,7 @@ export function ElementCreateForm({
   const [members, setMembers] = React.useState<StagedElementMember[]>([]);
   const [uploading, setUploading] = React.useState(false);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
-  const upload = uploadAsset ?? ((params) => uploadMediaAsset(params));
+  const upload = uploadAsset ?? ((params) => uploadMediaAssetForDisplay(params));
 
   const form = useForm<CreateElementFormValues>({
     resolver: zodResolver(createElementSchema(translateUi), { error: validationErrorMap }),

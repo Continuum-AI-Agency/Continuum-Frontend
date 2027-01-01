@@ -25,7 +25,7 @@ import { Switch } from '@/components/ui/switch';
 import { uploadDraftCreative } from '@/lib/creative-assets/uploadDraftCreative';
 import { POST_PLATFORMS } from '@/lib/organic/postPlatforms';
 import { cn } from '@/lib/utils';
-import { InstagramMusicPicker } from './InstagramMusicPicker';
+import { InstagramMusicPicker, type MusicBlock } from './InstagramMusicPicker';
 import { formatOffset, withPlatformOptions } from './publishOptionsMap';
 
 export type PublishOptionsChange = (
@@ -44,8 +44,20 @@ type Props = {
   brandId?: string;
   disabled?: boolean;
   optionsSaving?: boolean;
+  /** Opens the post's account picker. */
+  onChooseAccount?: () => void;
+  /** Returns the post to draft; absent when there is no schedule to cancel. */
+  moveToDraft?: { label: string; run: () => void };
   onChange: PublishOptionsChange;
 };
+
+/** A song belongs to the approved version of a post, so only a saved draft can take one. */
+function musicBlockOf(draft: OrganicCalendarDraft): MusicBlock | undefined {
+  if (draft.status === 'published') return 'published';
+  if (!draft.backendDraftId || draft.status === 'streaming' || draft.status === 'placeholder')
+    return 'unsaved';
+  return draft.status === 'draft' ? undefined : 'not_draft';
+}
 
 const FIRST_COMMENT_MAX = 2200;
 
@@ -86,6 +98,8 @@ export function PublishOptionsPanel({
   brandId,
   disabled: readOnly,
   optionsSaving,
+  onChooseAccount,
+  moveToDraft,
   onChange,
 }: Props) {
   const uiText = useTranslations('organic');
@@ -156,10 +170,18 @@ export function PublishOptionsPanel({
             accountId={draft.targetAccountId}
             brandId={brandId}
             value={saved.audio}
-            disabled={disabled || draft.status !== 'draft' || !draft.backendDraftId}
+            disabled={disabled}
+            blocked={musicBlockOf(draft)}
+            onChooseAccount={onChooseAccount}
+            moveToDraft={moveToDraft}
             canSelect={isVideo}
             onChange={(audio) => save({ ...saved, audio }, 'discrete')}
           />
+        </Section>
+      )}
+      {platform === 'tiktok' && isVideo && (
+        <Section title={uiText('music_6eb00b4')}>
+          <Unsupported>{uiText('musicTikTokApp')}</Unsupported>
         </Section>
       )}
       <Section title={uiText('cover_fa8d845')}>
@@ -320,9 +342,7 @@ function AiLabelToggle({
     <Section title={uiText('ai_generated_content_871cd7d')}>
       <div className="flex items-start justify-between gap-3">
         <p id={descriptionId} className="text-xs text-muted-foreground">
-          {generated
-            ? uiText('aiLabelAutomatic', { platform })
-            : uiText('aiLabelManual')}
+          {generated ? uiText('aiLabelAutomatic', { platform }) : uiText('aiLabelManual')}
         </p>
         <Switch
           aria-label={uiText('ai_generated_content_871cd7d')}

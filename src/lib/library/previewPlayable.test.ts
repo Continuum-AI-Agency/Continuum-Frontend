@@ -6,6 +6,14 @@ import {
   officeDocumentType,
 } from './previewPlayable';
 
+describe('an iPhone photo', () => {
+  it('waits on its converted still, never the HEIC', () => {
+    expect(formatUsesCompanionPreview('IMG_1.HEIC', 'image/heic')).toBe(true);
+    expect(formatUsesCompanionPreview('IMG_1.heif', '')).toBe(true);
+    expect(formatUsesCompanionPreview('photo.jpg', 'image/jpeg')).toBe(false);
+  });
+});
+
 describe('assetShowsCompanionStage', () => {
   it('does not try to play an MXF original', () => {
     expect(
@@ -35,7 +43,9 @@ describe('assetShowsCompanionStage', () => {
 
 describe('office documents', () => {
   it('never wait on a companion', () => {
-    expect(formatUsesCompanionPreview('deck.pptx')).toBe(false);
+    expect(formatUsesCompanionPreview('brief.docx')).toBe(false);
+    // Except a .pptx: it has a converter, so it waits on its rendered preview.
+    expect(formatUsesCompanionPreview('deck.pptx')).toBe(true);
     expect(
       assetShowsCompanionStage({ fileName: 'old.xls', mimeType: 'application/vnd.ms-excel' }),
     ).toBe(false);
@@ -46,7 +56,7 @@ describe('office documents', () => {
     expect(officeDocumentType('old.doc', 'application/msword')).toBe('document');
     expect(officeDocumentType('budget.xlsx')).toBe('spreadsheet');
     expect(officeDocumentType('Old.XLS')).toBe('spreadsheet');
-    expect(officeDocumentType('deck.pptx')).toBe('presentation');
+    expect(officeDocumentType('deck.pptx')).toBeNull();
     expect(officeDocumentType('old.ppt')).toBe('presentation');
     expect(officeDocumentType('upload', 'application/vnd.ms-powerpoint')).toBe('presentation');
   });

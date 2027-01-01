@@ -224,6 +224,47 @@ describe('GET /api/library/timeline-drafts', () => {
     expect(eqFilters(queries, 'media.assets')).toEqual({ brand_id: BRAND_ID });
   });
 
+  it('signs the converted still of a HEIC known only by its MIME type', async () => {
+    const { client } = createClientStub({
+      'media.timeline_drafts': [{ data: DRAFT_ROW, error: null }],
+      'media.assets': [
+        {
+          data: [
+            {
+              ...HERO_ASSET_ROW,
+              kind: 'image',
+              file_name: 'photo',
+              storage_path: 'original/photo',
+              mime_type: 'image/heic',
+              head_version_id: 'version-1',
+            },
+          ],
+          error: null,
+        },
+      ],
+      'media.asset_renditions': [
+        {
+          data: [
+            {
+              asset_version_id: 'version-1',
+              role: 'preview_image',
+              state: 'ready',
+              bucket: 'media-previews',
+              storage_path: 'still.webp',
+              updated_at: '2026-07-11T00:05:00.000Z',
+            },
+          ],
+          error: null,
+        },
+      ],
+    });
+    hooks.__testCreateSupabaseServerClient = () => Promise.resolve(client);
+
+    const body = getTimelineDraftResponseSchema.parse(await (await GET(getRequest())).json());
+
+    expect(body.poolMedia[0]?.signedUrl).toBe('https://signed/still.webp');
+  });
+
   it('returns a null draft when the caller has never cut this asset', async () => {
     const { client } = createClientStub({
       'media.timeline_drafts': [{ data: null, error: null }],

@@ -56,9 +56,9 @@ export function RequestReviewButton({
     try {
       setTargets(await fetchReviewPingTargets(brandId));
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : 'Failed to load teammates');
+      setLoadError(uiErrorText(error));
     }
-  }, [brandId]);
+  }, [brandId, uiErrorText]);
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);

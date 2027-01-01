@@ -212,6 +212,9 @@
   "send_message_93a26b1": "Send message",
   "shortcuts_46e978d": "Shortcuts",
   "ready_to_render_6f40bb0": "Ready to render",
+  "design_document_apply": "Apply rules",
+  "design_document_upload_again": "Upload this file again here to use its rules.",
+  "design_documents_not_applied": "Uploaded as brand rules, but not in use",
   "design_system_4a86610": "Design system",
   "working_a92f044": "Working",
   "brand_documents_7bc955e": "Brand documents",
@@ -1506,5 +1509,6 @@
   "driveHandoffTitle": "Import from Google Drive",
   "driveHandoffBody": "Pick files from your Google Drive to add them to {brand}'s knowledge. Continuum can open only the files you pick.",
   "driveHandoffDone": "Done. You can go back to your chat.",
-  "relinkDraftsNotice": "Relinking does not restart cancelled posts. Choose a new time and approve each draft again."
+  "relinkDraftsNotice": "Relinking does not restart cancelled posts. Choose a new time and approve each draft again.",
+  "photoStoredNotConverted": "This photo is saved in your Library, but it could not be prepared for the chat. Try again."
 }

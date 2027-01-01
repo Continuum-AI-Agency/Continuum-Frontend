@@ -1,15 +1,27 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test';
-import { cleanup, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import { render as rtlRender } from '@/i18n/__tests__/render';
 import type { GoalWorkspaceView } from '@/lib/goals/models';
-import {
+
+// The Library stores the photo; no still of it could be made.
+mock.module('@/lib/library/convertedStill', () => ({
+  convertedStillUrl: async () => '',
+  uploadMediaAssetForDisplay: async () => ({
+    assetId: 'asset-1',
+    versionId: 'version-1',
+    storagePath: 'brand_1/asset-1/photo.heic',
+    signedUrl: '',
+  }),
+}));
+
+const {
   buildStructuredGoalFormResponse,
   buildStructuredGoalResponse,
   GoalEvidenceRail,
   parseGoalNumericInput,
-} from './GoalEvidenceRail';
+} = await import('./GoalEvidenceRail');
 
 afterEach(cleanup);
 
@@ -141,6 +153,37 @@ describe('GoalEvidenceRail', () => {
     expect(requestTitle.closest('li')?.className).toContain('ring-primary/40');
     expect(getByText('In-app fallback')).toBeTruthy();
     expect(getByText(/No routable Slack or Teams identity/)).toBeTruthy();
+  });
+
+  it('shares a stored photo as evidence even when no still of it could be made', async () => {
+    const onRegisterEvidence = mock(async () => 'attachment_1');
+    const request = { ...goal.inputRequests[0], expectedResponse: { kind: 'evidence' as const } };
+    render(
+      <GoalEvidenceRail
+        goal={{ ...goal, inputRequests: [request] as GoalWorkspaceView['inputRequests'] }}
+        currentUserId="user_1"
+        focusedRequestId="request_1"
+        onAskTeammate={mock(async () => true)}
+        onRespondToRequest={mock(async () => true)}
+        onRegisterEvidence={onRegisterEvidence}
+      />,
+    );
+    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: 'Respond' })));
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [new File(['x'], 'photo.heic')] } });
+    });
+    await waitFor(() => screen.getByText('photo.heic · ready'));
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Share response' }));
+    });
+
+    expect(onRegisterEvidence).toHaveBeenCalledWith({
+      requestId: 'request_1',
+      sourceStoragePath: 'brand_1/asset-1/photo.heic',
+      filename: 'photo.heic',
+    });
   });
 });
 
