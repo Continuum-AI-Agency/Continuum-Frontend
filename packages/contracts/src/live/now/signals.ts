@@ -166,7 +166,11 @@ const scoutAlert: Reader = (module, data, clock) => {
 // A post going out (a draft to schedule or publish) is not a money change: it is a draft (M5).
 const POST_KINDS: ReadonlySet<string> = new Set(['schedule', 'publish']);
 
-/** When an inbox draft goes out, as the inbox writes it («programado para 2026-12-31 18:00», UTC). */
+/**
+ * When an inbox draft goes out, as the inbox writes it («programado para 2026-12-31 18:00»), on the
+ * brand's clock (Backend #380 writes the planner's local day and time). Read as UTC, a Mexico City
+ * draft came out 6 h early and counted again as one whose day passed (pr-review X-1).
+ */
 const SCHEDULED_AT = /(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/;
 
 /** The ref suffixes of the queue's drafts with no day of their own (see `draftsOnce`). */
@@ -211,7 +215,7 @@ const approvals: Reader = (module, data, clock) => {
       continue;
     }
     const named = SCHEDULED_AT.exec(item.body ?? '');
-    const at = named ? Date.parse(`${named[1]}T${named[2]}:00Z`) : Number.NaN;
+    const at = named ? (liveAhoraLocalInstant(named[1], named[2], clock) ?? Number.NaN) : Number.NaN;
     const day = Number.isFinite(at) ? liveAhoraLocalDate(new Date(at).toISOString(), clock) : null;
     if (day && at >= clock.nowMs) hold(day, at, day);
     else if (item.kind === 'publish' || day) hold(DUE, timeOf(item.at));
