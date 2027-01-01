@@ -1,7 +1,7 @@
 'use client';
 
 import { type ChatMediaRef, chatMediaRefKey, chatMediaRefSchema } from '@continuum/contracts';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import React from 'react';
 import {
   BookOpen,
@@ -16,6 +16,7 @@ import {
   Workflow,
 } from '@/components/icons';
 import type { AgentMentionReference } from '@/lib/agent-references';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import {
   type SignedChatMediaTile,
   useChatMediaTiles,
@@ -194,6 +195,7 @@ function MentionHoverBody({
   onStillError?: () => void;
 }) {
   const uiText = useTranslations('common');
+  const numberLocale = intlNumberLocale(useLocale());
   const meta = (reference.metadata ?? {}) as Record<string, unknown>;
   const preview = previewFromReference(reference);
   const poster = preview.kind === 'video' ? (still ?? posterFromReference(reference)) : null;
@@ -338,7 +340,9 @@ function MentionHoverBody({
             <span className="font-medium text-foreground">{metricLabel ?? metricKey}</span>
           ) : null}
           {value != null ? (
-            <span className="tabular-nums text-muted-foreground">{value.toLocaleString()}</span>
+            <span className="tabular-nums text-muted-foreground">
+              {value.toLocaleString(numberLocale)}
+            </span>
           ) : null}
           {delta != null ? (
             <span

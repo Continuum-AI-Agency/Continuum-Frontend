@@ -30,6 +30,7 @@ import { useBrandIntegrations } from '@/hooks/useBrandIntegrations';
 import type { UiLocale } from '@/i18n/config';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { formatDecimal } from '@/lib/format/decimal';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { integrationErrorCodeOf } from '@/lib/paid-media/integrationErrorCode';
 import { lastCompleteDays } from '@/lib/paid-media/reportingWindow';
 import type { PaidMetricsResponse } from '@/lib/schemas/paidMetrics';
@@ -137,7 +138,7 @@ function formatValue(
 ) {
   if (type === 'currency') return formatCurrency(value, currency, locale);
   if (type === 'percent') return `${formatDecimal(value, 2, locale)}%`;
-  return new Intl.NumberFormat(locale).format(value);
+  return new Intl.NumberFormat(intlNumberLocale(locale)).format(value);
 }
 
 /** Whole-number metrics print as counts and are stamped as such; ROAS is a 'number' card that

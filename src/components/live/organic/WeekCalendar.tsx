@@ -21,16 +21,17 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { CalendarCheck, Inbox, Sparkles, Spinner, X } from '@/components/icons';
 import { ArchetypeBody } from '@/components/live/archetypes/ArchetypeBody';
 import { Button } from '@/components/ui/button';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { cn } from '@/lib/utils';
+import { useReaderToday } from '../readerClock';
 import { LiveEmpty } from '../states/LiveStates';
 import { openInbox, refusalCodeOf, usePlanWeek, useProposeMove } from './api';
 import { useOrganicCopy } from './copy';
-import { type DisplayDay, layoutWeek, localToday, type PendingMoves, refusalOfDrop } from './model';
+import { type DisplayDay, layoutWeek, type PendingMoves, refusalOfDrop } from './model';
 import { PieceCard } from './PieceCard';
 
 type DayColumnProps = {
@@ -126,7 +127,11 @@ function WeekCalendarBody({
   const propose = useProposeMove(brandId);
   const plan = usePlanWeek(brandId);
   const [planDismissed, setPlanDismissed] = useState(false);
-  const today = localToday();
+  // The reader's day, once hydrated; the server draws the UTC day (readerClock.ts).
+  const today = useReaderToday();
+  // dnd-kit numbers its ids from a module counter, which the server and the browser count apart;
+  // React's id is the same on both, so the cards' aria-describedby hydrates as the server drew it.
+  const dndId = useId();
 
   const proposals = plan.state.status === 'proposed' && !planDismissed ? plan.state.placements : [];
   const layout = useMemo(
@@ -277,7 +282,7 @@ function WeekCalendarBody({
         </div>
       ) : null}
 
-      <DndContext onDragEnd={onDragEnd} sensors={sensors}>
+      <DndContext id={dndId} onDragEnd={onDragEnd} sensors={sensors}>
         <section
           aria-label={copy.weekAria}
           className="relative grid auto-cols-[minmax(11rem,1fr)] grid-flow-col gap-2 overflow-x-auto pb-1"

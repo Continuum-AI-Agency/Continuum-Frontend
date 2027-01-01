@@ -9,12 +9,13 @@
 // «Aplicar en Meta») says «En pausa» while the brand's paid features wait for it to pay; reconnecting
 // a network and opening the queue are not paid and stay.
 
-import type {
-  AlertData,
-  LiveAlertItem,
-  LiveInboxAction,
-  LiveLocale,
-  LiveModule,
+import {
+  type AlertData,
+  formatFigureValue,
+  type LiveAlertItem,
+  type LiveInboxAction,
+  type LiveLocale,
+  type LiveModule,
 } from '@continuum/contracts';
 import { platformLabel } from '../../archetypes/primitives';
 import { type AhoraPlaceCopy, ahoraPlaceCopy, joinWords, lowerFirst } from './copy';
@@ -189,9 +190,15 @@ function scoutRow(
 /**
  * What the change does, before → after. The Optimizer's own fields are its recommendation's status
  * (pending → approved) and its effect in words, so a pause reads as the ad it turns off: running →
- * paused. Any other source states the field it moves (a budget, a status).
+ * paused. Any other source states the field it moves (a budget, a status). A budget the Action's
+ * spend effect also states reads in the shared money spelling with its code («$1,200 MXN →
+ * $1,440 MXN»), as the rows beside it do; the source's field text carries no currency.
  */
-function changeOf(action: LiveInboxAction, copy: AhoraPlaceCopy['waiting']): WaitingWhy['change'] {
+function changeOf(
+  action: LiveInboxAction,
+  copy: AhoraPlaceCopy['waiting'],
+  locale: LiveLocale,
+): WaitingWhy['change'] {
   if (action.origin === 'optimizer') {
     return action.kind === 'pause'
       ? { before: copy.running, after: copy.pausedState, words: true }
@@ -202,6 +209,11 @@ function changeOf(action: LiveInboxAction, copy: AhoraPlaceCopy['waiting']): Wai
     const before = action.before.find((field) => field.label === after.label);
     if (!before?.value || !after.value || before.value === after.value) continue;
     const words = !/\d/.test(after.value);
+    const spend = action.spendEffect;
+    if (!words && spend?.currency && spend.before !== null && spend.label === after.label) {
+      const money = (value: number) => formatFigureValue(value, 'currency', spend.currency, locale);
+      return { before: money(spend.before), after: money(spend.after), words, ...per };
+    }
     return { before: before.value, after: after.value, words, ...(words ? {} : per) };
   }
   return undefined;
@@ -238,12 +250,13 @@ function actionRow(
   decidable: boolean,
   impact: WaitingImpact | undefined,
   copy: AhoraPlaceCopy['waiting'],
+  locale: LiveLocale,
 ): WaitingRow {
   // «Aplicar en organic» named a key, not a network: an Action that writes nowhere is approved.
   const platform = action.writesPlatform ? applyPlatformOf(action) : null;
   const fromChat = action.sessionRef !== null;
   const agent = action.sessionRef?.agent === 'mcp' ? copy.claude : copy.jaina;
-  const change = changeOf(action, copy);
+  const change = changeOf(action, copy, locale);
   // A change that lands on a platform sits with the Optimizer's; anything else a conversation
   // asked for (a rule, a setting) waits at the end.
   const onPlatform = action.writesPlatform;
@@ -302,12 +315,18 @@ const isLate = (draft: LiveInboxAction): boolean =>
 function draftNames(drafts: readonly LiveInboxAction[], copy: AhoraPlaceCopy['waiting']): string {
   const names = drafts.slice(0, 2).map((draft) => `«${draft.target.name}»`);
   const rest = drafts.length - names.length;
-  return rest > 0 ? joinWords([...names, copy.andMore(rest)], copy.and) : joinWords(names, copy.and);
+  return rest > 0
+    ? joinWords([...names, copy.andMore(rest)], copy.and)
+    : joinWords(names, copy.and);
 }
 
 /** «28 dic» / «Dec 28». */
 function shortDate(day: string, copy: AhoraPlaceCopy['waiting']): string {
-  return new Intl.DateTimeFormat(copy.dateLocale, { day: 'numeric', month: 'short', timeZone: 'UTC' })
+  return new Intl.DateTimeFormat(copy.dateLocale, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  })
     .format(new Date(`${day}T12:00:00Z`))
     .replace(/\./g, '');
 }
@@ -454,7 +473,9 @@ export function waitingRows(input: WaitingInput): WaitingRow[] {
   const drafts = input.actions.filter(isDraft);
   for (const action of input.actions) {
     if (isDraft(action)) continue;
-    rows.push(actionRow(action, input.decidable(action), input.impactOf(action), copy));
+    rows.push(
+      actionRow(action, input.decidable(action), input.impactOf(action), copy, input.locale),
+    );
   }
   const due = drafts.filter((draft) => !isLate(draft));
   const late = drafts.filter(isLate);

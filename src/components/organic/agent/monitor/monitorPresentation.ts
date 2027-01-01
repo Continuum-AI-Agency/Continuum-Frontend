@@ -5,6 +5,7 @@ import { plannerDayIdInZone } from '@continuum/contracts';
 import type { useTranslations } from 'next-intl';
 import type { OrganicCalendarDraft } from '@/components/organic/primitives/types';
 import type { AgentMentionReference, AgentMentionSuggestion } from '@/lib/agent-references';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { organicPlatformLabel } from '@/lib/organic/platforms';
 import { PUBLISH_FAILURE_COPY } from '@/lib/organic/publishFailure';
 import type { OrganicPost } from '@/lib/schemas/organicMetrics';
@@ -79,9 +80,9 @@ function shorten(text: string, max = 60): string {
 
 export function presentFinding(finding: MonitorFinding, t: Translate, locale: string): FindingView {
   const number = (value: number) =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
+    new Intl.NumberFormat(intlNumberLocale(locale), { maximumFractionDigits: 0 }).format(value);
   const ratio = (value: number) =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value);
+    new Intl.NumberFormat(intlNumberLocale(locale), { maximumFractionDigits: 1 }).format(value);
   const list = (items: string[]) =>
     new Intl.ListFormat(locale, { type: 'conjunction' }).format(items);
   // Day ids name a calendar day, so they are printed in UTC whatever the reader's zone.

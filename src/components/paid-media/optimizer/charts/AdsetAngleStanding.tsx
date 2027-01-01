@@ -21,6 +21,7 @@ import type { UiLocale } from '@/i18n/config';
 // next (coloured by the call), and the one-sentence action. Hairlines between rows, no boxes.
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { formatCpa } from '../format';
 import { type AdsetAngleRow, type AngleVerdict, angleName, sortAngleRows } from './angleStanding';
@@ -34,9 +35,10 @@ type AdsetAngleStandingProps = {
 };
 
 function pct(value: number, locale: UiLocale): string {
-  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(
-    Math.round(value * 100) / 100,
-  );
+  return new Intl.NumberFormat(intlNumberLocale(locale), {
+    style: 'percent',
+    maximumFractionDigits: 0,
+  }).format(Math.round(value * 100) / 100);
 }
 
 function AngleRow({ row, currency }: { row: AdsetAngleRow; currency?: string | null }) {

@@ -8,6 +8,7 @@ import type { GoalForecast, PaidGoalStatus } from '@continuum/contracts';
 import { useLocale, useTranslations } from 'next-intl';
 import { Pill } from '@/components/kibo-ui/pill';
 import { Button } from '@/components/ui/button';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { formatCurrency } from '../../format';
 import type { HeroSetting } from '../detail/heroHeaderModel';
@@ -58,9 +59,11 @@ export function GoalPanel({ read, resultWord, currency, onEditSetting }: GoalPan
   if (read.kind === 'unsupported') return null;
 
   const count = (value: number) =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
+    new Intl.NumberFormat(intlNumberLocale(locale), { maximumFractionDigits: 0 }).format(value);
   const perDay = (value: number) =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits: value < 10 ? 1 : 0 }).format(value);
+    new Intl.NumberFormat(intlNumberLocale(locale), {
+      maximumFractionDigits: value < 10 ? 1 : 0,
+    }).format(value);
   const money = (value: number) => formatCurrency(value, currency, locale);
   const day = (date: string) =>
     new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(

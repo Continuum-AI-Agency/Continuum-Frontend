@@ -1,3 +1,5 @@
+import { intlNumberLocale } from '@/lib/format/numberLocale';
+
 export const shortDateFmt = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
@@ -33,6 +35,6 @@ export function createChartFormatters(locale: string) {
       second: '2-digit',
       hour12: false,
     }),
-    intFmt: new Intl.NumberFormat(locale).format,
+    intFmt: new Intl.NumberFormat(intlNumberLocale(locale)).format,
   };
 }

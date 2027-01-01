@@ -96,7 +96,13 @@ const sharedThread = {
   title: 'Reels de la semana',
   legs: ['organic', 'paid'],
   messages: [
-    { id: 'organic:1', leg: 'organic', role: 'user', content: '¿Qué reels grabamos?', author: { name: 'Ana' } },
+    {
+      id: 'organic:1',
+      leg: 'organic',
+      role: 'user',
+      content: '¿Qué reels grabamos?',
+      author: { name: 'Ana' },
+    },
     { id: 'organic:2', leg: 'organic', role: 'assistant', content: 'Dos reels con el coach.' },
     { id: 'paid:3', leg: 'paid', role: 'user', content: '¿Y cuánto gastamos?' },
     { id: 'paid:4', leg: 'paid', role: 'assistant', content: 'Llevas lo previsto este mes.' },
@@ -144,12 +150,26 @@ const proposalReads: { path: string; body: unknown }[] = [];
 mock.module('@/lib/api/http', () => ({
   request: async ({ path, method, body }: { path: string; method?: string; body?: unknown }) => {
     httpCalls.push(path);
-    if (path.startsWith('/api/jaina/chat/threads/thread-creative-1/messages')) return creativeThread;
+    if (path.startsWith('/api/jaina/chat/threads/thread-creative-1/messages'))
+      return creativeThread;
     if (path.startsWith('/api/live/projects?')) return { projects: projectTabs };
     if (path === '/api/live/projects' && method === 'POST') {
       const made = { ...projectOf('Rebajas'), canvasId: '00000000-0000-4000-8000-00000000c0f9' };
       projectTabs = [...projectTabs, made];
-      return { project: made, canvas: {} };
+      // Read with contracts' schema, as the Backend's answer is: a whole saved canvas.
+      const canvas = {
+        id: made.canvasId,
+        brandId: made.brandId,
+        name: made.name,
+        kind: 'saved',
+        locked: false,
+        moduleIds: [],
+        turn: 0,
+        createdBy: null,
+        createdAt: '2026-12-31T12:00:00.000Z',
+        updatedAt: '2026-12-31T12:00:00.000Z',
+      };
+      return { project: made, canvas };
     }
     if (path.endsWith('/proposal')) {
       proposalReads.push({ path, body });
@@ -689,7 +709,9 @@ describe('LiveChat: one Jaina', () => {
       projectTabs = [inRoom(), other];
       projectProposal = priced();
       renderChat({ viewed: { canvasId: other.canvasId, locked: false } });
-      await waitFor(() => expect(screen.getByTestId('live-chat-project').textContent).toContain('Otro'));
+      await waitFor(() =>
+        expect(screen.getByTestId('live-chat-project').textContent).toContain('Otro'),
+      );
       await askText(CREATIVE_Q);
       // The open project tab goes with the turn, as its room.
       expect(sent[0]?.canvasRoom).toEqual({ roomId: other.roomId, selection: [] });
@@ -765,13 +787,17 @@ describe('LiveChat: one Jaina', () => {
       await act(async () => {
         fireEvent.click(await screen.findByTestId('project-tab-picker-new'));
       });
-      fireEvent.change(screen.getByTestId('project-tab-picker-name'), { target: { value: 'Rebajas' } });
+      fireEvent.change(screen.getByTestId('project-tab-picker-name'), {
+        target: { value: 'Rebajas' },
+      });
       await act(async () => {
         fireEvent.click(screen.getByTestId('project-tab-picker-make'));
       });
       await waitFor(() => expect(sent).toHaveLength(2));
       expect(sent[1]?.query).toBe('In “Rebajas”.');
-      expect(screen.getByTestId('project-tab-chosen').textContent).toBe('Tab · Rebajas · new project');
+      expect(screen.getByTestId('project-tab-chosen').textContent).toBe(
+        'Tab · Rebajas · new project',
+      );
     });
 
     it('a later turn puts an unanswered picker away', async () => {
@@ -814,7 +840,9 @@ describe('LiveChat: one Jaina', () => {
     it('a conversation opened again shows its card from the stored frame', async () => {
       const realFetch = globalThis.fetch;
       globalThis.fetch = (async () =>
-        new Response(JSON.stringify({ sessions: [], uiMessages: [] }), { status: 200 })) as typeof fetch;
+        new Response(JSON.stringify({ sessions: [], uiMessages: [] }), {
+          status: 200,
+        })) as typeof fetch;
       try {
         projectTabs = [inRoom()];
         projectProposal = priced();
@@ -1121,12 +1149,12 @@ describe('LiveChat: one Jaina', () => {
     // It says what is behind it: three parts and how long they take to read.
     expect(unfold.textContent).toContain('Ver respuesta completa');
     expect(unfold.textContent).toContain('3 partes · ');
-    expect(unfold.querySelector('[data-chat-fold-meta]')?.textContent).toMatch(/^3 partes · \d+ s$/);
+    expect(unfold.querySelector('[data-chat-fold-meta]')?.textContent).toMatch(
+      /^3 partes · \d+ s$/,
+    );
     // Right under the summary and above the answer's lines (its options here).
     const options = within(text).getByTestId('live-chat-options');
-    expect(
-      fold.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(fold.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const summary = text.querySelector('[data-chat-prose]');
     expect(summary).not.toBeNull();
     expect(
@@ -1264,7 +1292,9 @@ describe('LiveChat: one Jaina', () => {
   it('a shared thread says who asked a teammate’s question, and nothing above the reader’s own', async () => {
     const realFetch = globalThis.fetch;
     globalThis.fetch = (async () =>
-      new Response(JSON.stringify({ sessions: [], uiMessages: [] }), { status: 200 })) as typeof fetch;
+      new Response(JSON.stringify({ sessions: [], uiMessages: [] }), {
+        status: 200,
+      })) as typeof fetch;
     try {
       renderChat({ sessionId: 'thread-shared-1' });
       await waitFor(() => expect(screen.getAllByTestId('live-chat-turn')).toHaveLength(2));

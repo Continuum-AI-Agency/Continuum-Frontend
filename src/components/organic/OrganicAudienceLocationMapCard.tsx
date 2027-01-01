@@ -20,6 +20,7 @@ import {
   MarkerTooltip,
   useMap,
 } from '@/components/ui/map';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 
 type DemographicEntry = {
@@ -549,7 +550,7 @@ export function OrganicAudienceLocationMapCard({ countryEntries, cityEntries, ti
                         : entry.label}
                     </span>
                     <span className="text-sm font-medium">
-                      {entry.value.toLocaleString(uiLocale)}
+                      {entry.value.toLocaleString(intlNumberLocale(uiLocale))}
                     </span>
                   </div>
                 ))

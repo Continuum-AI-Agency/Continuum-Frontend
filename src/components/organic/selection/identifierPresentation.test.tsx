@@ -3,6 +3,7 @@ import { cleanup, fireEvent } from '@testing-library/react';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { render } from '@/i18n/__tests__/render';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import commonEn from '../../../../messages/common/en.json';
 import commonEs from '../../../../messages/common/es.json';
 import commonPt from '../../../../messages/common/pt-BR.json';
@@ -103,7 +104,7 @@ for (const [locale, organic, common] of [
       const view = render(wrap(<GenerationProgressPanel status="running" {...source} />));
       expect(view.getByText(t('generationStage', { stage: 'drafting' }))).toBeTruthy();
       expect(view.container.textContent).toContain(
-        new Intl.NumberFormat(locale, {
+        new Intl.NumberFormat(intlNumberLocale(locale), {
           style: 'percent',
           maximumFractionDigits: 20,
           useGrouping: false,

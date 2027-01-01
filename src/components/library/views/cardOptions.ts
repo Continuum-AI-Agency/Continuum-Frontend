@@ -13,6 +13,7 @@ import type {
   MediaAsset,
   MediaKind,
 } from '@continuum/contracts';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { SOURCE_LABEL } from '@/lib/media/filters';
 import { fileExtension, formatBytes } from '../detail/assetFileMeta';
 
@@ -157,7 +158,7 @@ function displayNumber(value: number, digits: number, locale: UiLocale = 'en'): 
   const key = `${locale}:${digits}`;
   let formatter = numberFormats.get(key);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, {
+    formatter = new Intl.NumberFormat(intlNumberLocale(locale), {
       maximumFractionDigits: digits,
       useGrouping: false,
     });

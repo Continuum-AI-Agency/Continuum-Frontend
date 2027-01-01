@@ -25,6 +25,7 @@ import { createOptimizerDisplayTranslate } from '@/lib/paid-media/optimizerTrans
 import type { AccountCandidate, PacingStamp, PortfolioListItem } from '@continuum/contracts';
 import { getOptimizationMetricDefinition, rankAccountCandidates } from '@continuum/contracts';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { ApplyModePill } from '../ApplyModePill';
 import {
@@ -491,7 +492,11 @@ export function PortfolioRowCard({
             raw={window?.results ?? null}
             testId="portfolio-row-results"
             text={
-              window ? window.results.toLocaleString(uiLocale, { maximumFractionDigits: 0 }) : '—'
+              window
+                ? window.results.toLocaleString(intlNumberLocale(uiLocale), {
+                    maximumFractionDigits: 0,
+                  })
+                : '—'
             }
             unit="count"
             window="d7"

@@ -1,5 +1,6 @@
 import type { useTranslations } from 'next-intl';
 import type { Formatters, Labels, Modifiers } from 'react-day-picker';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 /** Native Intl uses the calendar's original timezone and does not import locale dictionaries. */
 export function createCalendarLocale(
   locale: string,
@@ -22,7 +23,7 @@ export function createCalendarLocale(
       formatDay: (date) => format(date, { day: 'numeric' }),
       formatMonthDropdown: (date) => format(date, { month: 'long' }),
       formatWeekdayName: (date) => format(date, { weekday: 'short' }),
-      formatWeekNumber: (number) => new Intl.NumberFormat(locale).format(number),
+      formatWeekNumber: (number) => new Intl.NumberFormat(intlNumberLocale(locale)).format(number),
       formatWeekNumberHeader: () => t('m_904d9d11da'),
       formatYearDropdown: (date) => format(date, { year: 'numeric' }),
       formatYearCaption: (date) => format(date, { year: 'numeric' }),

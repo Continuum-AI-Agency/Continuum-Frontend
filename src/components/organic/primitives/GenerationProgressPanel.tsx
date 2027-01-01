@@ -1,9 +1,10 @@
 'use client';
 
-import { useFormatter, useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Check, RotateCw, X } from '@/components/icons';
 import { Pill } from '@/components/kibo-ui/pill';
 import { Progress } from '@/components/ui/progress';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type { GridStatus } from '@/lib/organic/store';
 import { friendlyStreamError } from '@/lib/organic/streamErrorMessage';
 import { cn } from '@/lib/utils';
@@ -34,7 +35,7 @@ export function GenerationProgressPanel({
   error,
 }: GenerationProgressPanelProps) {
   const uiText = useTranslations('organic');
-  const format = useFormatter();
+  const numberLocale = intlNumberLocale(useLocale());
   if (status === 'idle') {
     return null;
   }
@@ -92,11 +93,11 @@ export function GenerationProgressPanel({
 
             {!isError && (
               <span className="text-xl font-semibold text-muted-foreground">
-                {format.number(percent / 100, {
+                {new Intl.NumberFormat(numberLocale, {
                   style: 'percent',
                   maximumFractionDigits: 20,
                   useGrouping: false,
-                })}
+                }).format(percent / 100)}
               </span>
             )}
           </div>

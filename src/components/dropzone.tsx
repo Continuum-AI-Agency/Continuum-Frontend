@@ -7,6 +7,7 @@ import { ArrowUpFromLine, CircleCheck, File, Spinner, X } from '@/components/ico
 import { Button } from '@/components/ui/button';
 import type { UseSupabaseUploadReturn } from '@/hooks/use-supabase-upload';
 import { useUiErrorMessage } from '@/i18n/errors';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 
 export const formatBytes = (
@@ -70,7 +71,9 @@ const DropzoneContent = ({ className }: { className?: string }) => {
   const getUiErrorMessage = useUiErrorMessage();
   const formatSize = (bytes: number) =>
     formatBytes(bytes, 2).replace(/^[\d.]+/, (n) =>
-      new Intl.NumberFormat(uiLocale, { maximumFractionDigits: 2 }).format(Number(n)),
+      new Intl.NumberFormat(intlNumberLocale(uiLocale), { maximumFractionDigits: 2 }).format(
+        Number(n),
+      ),
     );
   const {
     files,
@@ -211,7 +214,9 @@ const DropzoneEmptyState = ({ className }: { className?: string }) => {
   const uiLocale = useLocale();
   const formatSize = (bytes: number) =>
     formatBytes(bytes, 2).replace(/^[\d.]+/, (n) =>
-      new Intl.NumberFormat(uiLocale, { maximumFractionDigits: 2 }).format(Number(n)),
+      new Intl.NumberFormat(intlNumberLocale(uiLocale), { maximumFractionDigits: 2 }).format(
+        Number(n),
+      ),
     );
 
   const { maxFiles, maxFileSize, inputRef, isSuccess } = useDropzoneContext();

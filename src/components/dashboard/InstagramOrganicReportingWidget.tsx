@@ -37,6 +37,7 @@ import {
   fetchOrganicAnalytics,
   isOrganicAnalyticsCancellation,
 } from '@/lib/api/organicAnalytics.client';
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 import { useAccountSelectionStore } from '@/lib/integrations/accountSelectionStore';
 import { resolveSelectedAccountId } from '@/lib/integrations/resolveSelectedAccountId';
 import { organicPlatformLabel } from '@/lib/organic/platforms';
@@ -111,9 +112,10 @@ const METRIC_LABELS: Record<string, string> = {
 };
 
 function formatCompact(value: number, locale = 'en') {
-  return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(
-    value,
-  );
+  return intlNumberFormat(locale, {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(value);
 }
 
 function rangeLabel(
@@ -135,7 +137,7 @@ function rangeLabel(
 
 function formatPercent(value?: number, locale = 'en') {
   if (value === undefined) return null;
-  const rounded = new Intl.NumberFormat(locale, {
+  const rounded = new Intl.NumberFormat(intlNumberLocale(locale), {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   }).format(Math.abs(value));
@@ -710,7 +712,7 @@ function MetricsPanel({
                         width={40}
                         tickFormatter={(value) => {
                           if (typeof value !== 'number') return String(value);
-                          return new Intl.NumberFormat(
+                          return intlNumberFormat(
                             uiLocale,
                             value >= 1000
                               ? { notation: 'compact', maximumFractionDigits: 1 }

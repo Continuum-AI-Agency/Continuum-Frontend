@@ -22,6 +22,7 @@ import type {
   PortfolioWithdrawnReason,
 } from '@continuum/contracts';
 import { pacingPlanFreshness } from '@continuum/contracts';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { entityOf, isMetaEntity } from '../entityNoun';
 
 export type StalenessRead = Pick<
@@ -159,10 +160,10 @@ function describePlan(version: string, uiTranslate?: ScaleCopy, uiLocale: UiLoca
     ? uiTranslate('helper_2b517f76ffb5', {
         v0: day(start as string),
         v1: day(end as string),
-        v2: Number.isFinite(amount) ? amount.toLocaleString(uiLocale) : budget,
+        v2: Number.isFinite(amount) ? amount.toLocaleString(intlNumberLocale(uiLocale)) : budget,
       })
     : `${day(start as string)}–${day(end as string)} at ${
-        Number.isFinite(amount) ? amount.toLocaleString(uiLocale) : budget
+        Number.isFinite(amount) ? amount.toLocaleString(intlNumberLocale(uiLocale)) : budget
       }`;
 }
 

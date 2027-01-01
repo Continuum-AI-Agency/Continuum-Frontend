@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTiktokTrends } from '@/lib/api/competitorSpy';
 import { ApiError } from '@/lib/api/errors';
+import { intlNumberFormat } from '@/lib/format/numberLocale';
 
 const VIDEO_ROWS = 10;
 
@@ -42,7 +43,7 @@ function HashtagRow({
 }) {
   const tUi = useTranslations('common');
 
-  const compact = new Intl.NumberFormat(useLocale(), {
+  const compact = intlNumberFormat(useLocale(), {
     notation: 'compact',
     maximumFractionDigits: 1,
   });

@@ -7,6 +7,7 @@ import {
   RANKABLE_CHART_TYPES,
   singleSeriesKeyOf,
 } from '@continuum/contracts';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { formatValue } from '@/lib/jaina/formatValue';
 import type { ChartBlockV2 } from '@/lib/jaina/schemas';
 
@@ -41,7 +42,10 @@ const shareFormats = new Map<UiLocale, Intl.NumberFormat>();
 function shareFormat(locale: UiLocale) {
   let formatter = shareFormats.get(locale);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, { style: 'percent', maximumSignificantDigits: 2 });
+    formatter = new Intl.NumberFormat(intlNumberLocale(locale), {
+      style: 'percent',
+      maximumSignificantDigits: 2,
+    });
     shareFormats.set(locale, formatter);
   }
   return formatter;

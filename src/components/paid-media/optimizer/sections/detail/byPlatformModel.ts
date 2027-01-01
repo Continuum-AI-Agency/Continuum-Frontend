@@ -18,6 +18,7 @@ import {
   type PlatformMetricTotals,
   type PortfolioMetrics,
 } from '@continuum/contracts';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { PLATFORM_NAMES } from '../platforms/platformTabsModel';
 
 /** Within ±5% of the target reads as on target: a cent's difference is not news. */
@@ -165,14 +166,15 @@ export function noBlendNote(
 export function formatShare(share: number | null, uiLocale: UiLocale = 'en'): string {
   return share === null
     ? '—'
-    : new Intl.NumberFormat(uiLocale, { style: 'percent', maximumFractionDigits: 0 }).format(
-        Math.round(share * 100) / 100,
-      );
+    : new Intl.NumberFormat(intlNumberLocale(uiLocale), {
+        style: 'percent',
+        maximumFractionDigits: 0,
+      }).format(Math.round(share * 100) / 100);
 }
 
 /** Results print whole unless the platform reports fractions (Google's conversions). */
 export function formatResults(value: number, uiLocale: UiLocale = 'en'): string {
   return Number.isInteger(value)
-    ? value.toLocaleString(uiLocale)
-    : value.toLocaleString(uiLocale, { maximumFractionDigits: 1 });
+    ? value.toLocaleString(intlNumberLocale(uiLocale))
+    : value.toLocaleString(intlNumberLocale(uiLocale), { maximumFractionDigits: 1 });
 }

@@ -1,5 +1,6 @@
 import type { useTranslations } from 'next-intl';
 import type { z } from 'zod';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type { UiLocale } from './config';
 
 type ValidationText = ReturnType<typeof useTranslations<'common'>>;
@@ -11,7 +12,7 @@ export function createValidationErrorMap(
 ): z.core.$ZodErrorMap {
   let numbers: Intl.NumberFormat | undefined;
   const limit = (value: number | bigint) => {
-    numbers ??= new Intl.NumberFormat(locale, { maximumFractionDigits: 20 });
+    numbers ??= new Intl.NumberFormat(intlNumberLocale(locale), { maximumFractionDigits: 20 });
     return numbers.format(value);
   };
   return (issue) => {

@@ -202,6 +202,20 @@ describe('«Lo que espera de ti» on Ahora', () => {
     expect(screen.queryByTestId('live-ahora-waiting-more')).toBeNull();
   });
 
+  it('keeps a signed impact on one line and spells a budget change with its currency', () => {
+    draw();
+    const [pause, raise] = [rows()[3], rows()[4]];
+    const impact = within(pause as HTMLElement).getByTestId('live-ahora-impact');
+    // «−» (U+2212) and «$» are both prefix marks, so a line may break between them: nowrap holds
+    // «−$11.00 MXN» together instead of stranding the sign at the end of a line.
+    expect(impact.textContent).toBe('\u2212$11.00 MXN');
+    expect(impact.className).toContain('whitespace-nowrap');
+    expect(within(raise as HTMLElement).getByTestId('live-ahora-change').textContent).toBe(
+      '$1,200 MXN→$1,440 MXN',
+    );
+    expect(raise?.textContent).toContain('$1,440 MXN diarios');
+  });
+
   it('says «Aplicado en Meta» only when the answer carries the executed receipt', async () => {
     answer = executed;
     draw();

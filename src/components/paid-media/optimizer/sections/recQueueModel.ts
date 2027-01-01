@@ -16,6 +16,7 @@ import type {
   RecommendationRow,
 } from '@continuum/contracts';
 import { candidateHeadlineSchema } from '@continuum/contracts';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { formatCurrency, formatHeadline, formatPercent, formatPerPeriod } from '../format';
 import { recommendationLabel } from '../reportModel';
 
@@ -46,9 +47,9 @@ function formatMetricValue(
     case 'ctr':
       return formatPercent(value * 100, { fractionDigits: 2 }, locale);
     case 'reach_expansion':
-      return `${new Intl.NumberFormat(locale, { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)}×`;
+      return `${new Intl.NumberFormat(intlNumberLocale(locale), { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)}×`;
     default:
-      return new Intl.NumberFormat(locale, {
+      return new Intl.NumberFormat(intlNumberLocale(locale), {
         useGrouping: false,
         minimumFractionDigits: Number.isInteger(value) ? 0 : 1,
         maximumFractionDigits: Number.isInteger(value) ? 0 : 1,
@@ -315,7 +316,7 @@ export function withHonestCapBinding<
     (item) => Math.abs(Math.abs(item.change_pct as number) - cap) <= CAP_EPS,
   ).length;
   const n = moved.length;
-  const capWords = new Intl.NumberFormat(locale, {
+  const capWords = new Intl.NumberFormat(intlNumberLocale(locale), {
     useGrouping: false,
     maximumFractionDigits: 20,
   }).format(capPct);
@@ -568,9 +569,9 @@ export function formatEvidenceValue(
     case 'percent':
       return formatPercent(value * 100, { fractionDigits: 2 }, locale);
     case 'multiple':
-      return `${new Intl.NumberFormat(locale, { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)}×`;
+      return `${new Intl.NumberFormat(intlNumberLocale(locale), { useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)}×`;
     default:
-      return new Intl.NumberFormat(locale, {
+      return new Intl.NumberFormat(intlNumberLocale(locale), {
         useGrouping: false,
         minimumFractionDigits: Number.isInteger(value) ? 0 : 1,
         maximumFractionDigits: Number.isInteger(value) ? 0 : 1,

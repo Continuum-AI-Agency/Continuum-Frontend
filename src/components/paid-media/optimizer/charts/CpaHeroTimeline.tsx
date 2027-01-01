@@ -40,6 +40,7 @@ import { ChartTooltip } from '@/components/charts/tooltip';
 import { XAxis } from '@/components/charts/x-axis';
 import { YAxis } from '@/components/charts/y-axis';
 import { type IconComponent, Pause, Settings, Wallet, Zap } from '@/components/icons';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import {
   currencyColumnSuffix,
   figureProps,
@@ -326,7 +327,7 @@ function HeroTooltip({
           })}
         </span>
         <span>
-          {new Intl.NumberFormat(uiLocale, { maximumFractionDigits: 0 }).format(
+          {new Intl.NumberFormat(intlNumberLocale(uiLocale), { maximumFractionDigits: 0 }).format(
             Math.round(point.conv),
           )}{' '}
           {resultLabel.toLowerCase()}
@@ -350,9 +351,9 @@ function HeroTooltip({
                   {group.count > 1 ? (
                     <span className="ml-1 rounded-sm bg-chart-tooltip-border px-1 text-xs text-chart-tooltip-foreground tabular-nums">
                       ×
-                      {new Intl.NumberFormat(uiLocale, { maximumFractionDigits: 0 }).format(
-                        group.count,
-                      )}
+                      {new Intl.NumberFormat(intlNumberLocale(uiLocale), {
+                        maximumFractionDigits: 0,
+                      }).format(group.count)}
                     </span>
                   ) : null}
                   {group.detail ? (

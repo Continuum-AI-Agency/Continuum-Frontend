@@ -13,6 +13,7 @@ import {
   type InstagramMediaItem,
   type InstagramPost,
 } from '@continuum/contracts';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 
 export type CompetitorPostView = CompetitorInspirationPost;
 
@@ -67,7 +68,7 @@ export function formatOutlier(score: number | null | undefined, locale = 'en'): 
   if (typeof score !== 'number' || !Number.isFinite(score)) return null;
   const digits = score >= 10 ? 0 : 1;
   const rounded = digits === 0 ? Math.round(score) : Number(score.toFixed(1));
-  return `${new Intl.NumberFormat(locale, { useGrouping: false, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(rounded)}x`;
+  return `${new Intl.NumberFormat(intlNumberLocale(locale), { useGrouping: false, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(rounded)}x`;
 }
 
 const outlierOf = (view: CompetitorPostView): number => view.post.outlierScore ?? -1;

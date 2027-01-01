@@ -38,6 +38,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { http } from '@/lib/api/http';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 
 const PAGE_SIZE = 50;
 
@@ -75,7 +76,7 @@ function formatTimestamp(value: string, locale: string): string {
 
 function formatDuration(ms: number | null, locale: string): string {
   if (ms === null || !Number.isFinite(ms)) return '—';
-  return new Intl.NumberFormat(locale, {
+  return new Intl.NumberFormat(intlNumberLocale(locale), {
     style: 'unit',
     unit: ms >= 1000 ? 'second' : 'millisecond',
     unitDisplay: 'short',

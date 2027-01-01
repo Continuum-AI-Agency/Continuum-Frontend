@@ -1,4 +1,5 @@
 import type { useTranslations } from 'next-intl';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 
 const keys = {
   tracked: 'm_903f50e21f',
@@ -30,5 +31,9 @@ export function scanCountLabel(
 ): string {
   return Object.hasOwn(keys, code)
     ? t(keys[code as keyof typeof keys], { count })
-    : new Intl.NumberFormat(locale, { maximumSignificantDigits: 21 }).format(count) + ' ' + code;
+    : new Intl.NumberFormat(intlNumberLocale(locale), { maximumSignificantDigits: 21 }).format(
+        count,
+      ) +
+        ' ' +
+        code;
 }

@@ -18,6 +18,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useAdTimeline } from '@/lib/api/competitorSpy';
 import { adStatusBadge } from '@/lib/competitor-spy/competitor-spy-rows';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
 import { cn } from '@/lib/utils';
 import { CompetitorSpyLink } from './CompetitorSpyLink';
@@ -27,7 +28,7 @@ function compactDays(firstSeenAt: string, lastSeenAt: string, locale: string): s
   const last = Date.parse(lastSeenAt);
   if (Number.isNaN(first) || Number.isNaN(last)) return '-';
   const days = Math.max(0, Math.round((last - first) / 86_400_000));
-  return new Intl.NumberFormat(locale, {
+  return new Intl.NumberFormat(intlNumberLocale(locale), {
     style: 'unit',
     unit: 'day',
     unitDisplay: 'narrow',
@@ -69,9 +70,11 @@ function formatList(values: string[] | undefined): string {
 function formatObservedLive(row: TimelineEntry, locale: string): string {
   const days = row.publicMetadata?.observedActiveDays;
   return typeof days === 'number'
-    ? new Intl.NumberFormat(locale, { style: 'unit', unit: 'day', unitDisplay: 'narrow' }).format(
-        days,
-      )
+    ? new Intl.NumberFormat(intlNumberLocale(locale), {
+        style: 'unit',
+        unit: 'day',
+        unitDisplay: 'narrow',
+      }).format(days)
     : compactDays(row.firstSeenAt, row.lastSeenAt, locale);
 }
 

@@ -148,7 +148,8 @@ describe('localized structured goal amounts', () => {
   for (const [locale, money, number, foreign] of [
     ['en', '1,250.75', '-1,250.75', '1250,75'],
     ['pt-BR', '1.250,75', '-1.250,75', '1250.75'],
-    ['es', '1.250,75', '-1.250,75', '1250.75'],
+    // Spanish reads and writes Mexico's marks (owner, 2026-12-29).
+    ['es', '1,250.75', '-1,250.75', '1250,75'],
   ] as const) {
     it(`preserves currency and stored values for ${locale}`, () => {
       expect(

@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { UiLocale } from '@/i18n/config';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { formatDecimal } from '@/lib/format/decimal';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type { PaidMetricsComparison } from './PerformanceDetails';
 import { type PaidMediaTimeRange, toMetricsRange } from './timeRange';
 
@@ -38,7 +39,7 @@ type PaidMetricsPayload = {
 };
 
 function formatCurrency(value: number, locale: UiLocale = 'en'): string {
-  return new Intl.NumberFormat(locale, {
+  return new Intl.NumberFormat(intlNumberLocale(locale), {
     style: 'currency',
     currency: 'USD',
     maximumFractionDigits: 0,

@@ -1,4 +1,5 @@
 import type { UiLocale } from '@/i18n/config';
+import { intlNumberFormat } from '@/lib/format/numberLocale';
 export type MetricPresentationState = 'loading' | 'not_connected' | 'no_data' | 'ready' | 'error';
 
 export type MetricPresentation = {
@@ -16,7 +17,7 @@ type ResolveMetricPresentationInput = {
 };
 
 function formatCompact(value: number, locale: UiLocale): string {
-  return new Intl.NumberFormat(locale, {
+  return intlNumberFormat(locale, {
     notation: 'compact',
     maximumFractionDigits: 1,
   }).format(value);

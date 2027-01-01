@@ -34,6 +34,7 @@ import {
   summarizeTargetingSpec,
 } from '@continuum/contracts';
 import { formatDecimal } from '@/lib/format/decimal';
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 import { formatCurrency } from '../format';
 
 export const AUDIENCE_TRIGGERS = new Set(['F2_audience_saturation', 'F3_audience_exhausted']);
@@ -978,14 +979,15 @@ function compact(n: number, locale: UiLocale = 'en'): string {
   const digits = divisor === 1_000_000 ? 1 : 0;
   const value = divisor === 1_000_000 ? n / divisor : Math.round(n / divisor);
   if (divisor === 1)
-    return new Intl.NumberFormat(locale, { maximumFractionDigits: 0, useGrouping: false }).format(
-      value,
-    );
+    return new Intl.NumberFormat(intlNumberLocale(locale), {
+      maximumFractionDigits: 0,
+      useGrouping: false,
+    }).format(value);
   const key = `${locale}:${divisor}`;
   let unit = compactUnits.get(key);
   if (!unit) {
     unit =
-      new Intl.NumberFormat(locale, { notation: 'compact' })
+      intlNumberFormat(locale, { notation: 'compact' })
         .formatToParts(divisor)
         .find((part) => part.type === 'compact')?.value ?? '';
     compactUnits.set(key, unit);
@@ -1017,7 +1019,7 @@ export function reachChange(
   const ratio = to / from;
   if (ratio >= 2) return { label: `×${formatDecimal(ratio, 1, uiLocale)}`, up: true };
   const pct = Math.round((ratio - 1) * 100);
-  const percent = new Intl.NumberFormat(uiLocale, {
+  const percent = new Intl.NumberFormat(intlNumberLocale(uiLocale), {
     style: 'percent',
     maximumFractionDigits: 0,
   }).format(Math.abs(pct) / 100);
@@ -1061,7 +1063,7 @@ export function implementedRows(
         label: uiTranslate ? uiTranslate('daily_budget_7b0a1f0') : 'Daily budget',
         value: uiTranslate
           ? uiTranslate('audienceImplementedBudget', {
-              amount: new Intl.NumberFormat(uiLocale, {
+              amount: new Intl.NumberFormat(intlNumberLocale(uiLocale), {
                 maximumFractionDigits: 2,
                 useGrouping: false,
               }).format(majorUnits(Number(a.daily_budget))),
@@ -1104,7 +1106,7 @@ export function implementedRows(
       if (s.customAudienceCount)
         rows.push({
           label: uiTranslate ? uiTranslate('custom_audiences_563723a') : 'Custom audiences',
-          value: new Intl.NumberFormat(uiLocale, {
+          value: new Intl.NumberFormat(intlNumberLocale(uiLocale), {
             maximumFractionDigits: 0,
             useGrouping: false,
           }).format(s.customAudienceCount),

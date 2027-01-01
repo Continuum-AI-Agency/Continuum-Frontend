@@ -23,6 +23,7 @@ import {
   receiptPhase,
 } from '@/lib/billing/billingViewModel';
 import type { CheckoutReceiptState } from '@/lib/billing/useBilling';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 
 const getSTATUS = (
@@ -61,7 +62,7 @@ const makeDateFormat = (locale: string) =>
   });
 
 function money(minor: number, currency: string, locale: string): string {
-  return new Intl.NumberFormat(locale, {
+  return new Intl.NumberFormat(intlNumberLocale(locale), {
     style: 'currency',
     currency: currency.toUpperCase(),
   }).format(minor / 100);

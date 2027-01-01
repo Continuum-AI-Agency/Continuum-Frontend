@@ -6,6 +6,7 @@ import { ChevronDown, SearchCheck } from '@/components/icons';
 import { AgentReceipt } from '@/components/shared/agent-cards/agentCardKit';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import type { UiLocale } from '@/i18n/config';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import type { UiTrendChart } from './types';
 
@@ -33,7 +34,11 @@ export function formatTrendWindowDays(days: number, locale?: UiLocale): string {
   const key = `${locale}:${unit}`;
   let formatter = windowFormatters.get(key);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'narrow' });
+    formatter = new Intl.NumberFormat(intlNumberLocale(locale), {
+      style: 'unit',
+      unit,
+      unitDisplay: 'narrow',
+    });
     windowFormatters.set(key, formatter);
   }
   return formatter.format(years ? days / 365 : days);
@@ -50,7 +55,7 @@ function formatConfidence(confidence: number | null, locale: UiLocale): string |
   const clamped = Math.max(0, Math.min(100, normalized));
   let formatter = percentFormatters.get(locale);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, {
+    formatter = new Intl.NumberFormat(intlNumberLocale(locale), {
       style: 'percent',
       maximumFractionDigits: 0,
       useGrouping: false,

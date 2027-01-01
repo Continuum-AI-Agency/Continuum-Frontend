@@ -21,6 +21,7 @@ import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from '@/co
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { localizeAdminCopy } from '@/i18n/adminCopy';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { readPrice } from '@/lib/onboarding/catalog';
 
 type BrandAccessEditorProps = {
@@ -55,7 +56,7 @@ export function BrandAccessEditor({
 }: BrandAccessEditorProps) {
   const uiText = useTranslations('admin');
   const uiLocale = useLocale();
-  const credits = new Intl.NumberFormat(uiLocale);
+  const credits = new Intl.NumberFormat(intlNumberLocale(uiLocale));
   const disabled = !live || pending;
   const isContract = access?.billingModel === 'contract';
   const contractId = `access-${brandId}-contract`;

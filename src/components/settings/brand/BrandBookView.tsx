@@ -17,12 +17,9 @@ import type {
   DocumentCategory,
   ReadinessAnalysis,
 } from '@continuum/contracts';
-import {
-  DOCUMENT_CATEGORY_LABELS,
-  deriveReadinessSummary,
-  readinessBandForScore,
-} from '@continuum/contracts';
+import { deriveReadinessSummary, readinessBandForScore } from '@continuum/contracts';
 import type { ReactNode } from 'react';
+import { categoryLabel } from '@/components/documents/types';
 import {
   AudioLines,
   Check,
@@ -41,7 +38,6 @@ import {
   Users,
   X,
 } from '@/components/icons';
-
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -569,6 +565,7 @@ type BookDocument = BrandBookResponse['documents'][number];
 
 function DocumentsCard({ documents }: { documents: BookDocument[] }) {
   const tUi = useTranslations('settings');
+  const tCommon = useTranslations('common');
 
   const byCategory = new Map<DocumentCategory, BookDocument[]>();
   for (const doc of documents) {
@@ -582,7 +579,7 @@ function DocumentsCard({ documents }: { documents: BookDocument[] }) {
         {[...byCategory.entries()].map(([category, docs]) => (
           <div key={category} className="flex flex-col gap-2">
             <Badge variant="outline" className="w-fit font-normal">
-              {DOCUMENT_CATEGORY_LABELS[category]}
+              {categoryLabel(category, tCommon)}
             </Badge>
             <ul className="flex flex-col gap-2">
               {docs.map((doc) => (
@@ -716,11 +713,7 @@ export function BrandBookView({
               </div>
               <div className="flex items-center gap-2">
                 {badge ? <Badge variant={badge.variant}>{badge.label}</Badge> : null}
-                <BrandBookActions
-                  brandBook={brandBook}
-                  brandName={brandName}
-                  canEdit={canEdit}
-                />
+                <BrandBookActions brandBook={brandBook} brandName={brandName} canEdit={canEdit} />
               </div>
             </div>
           </CardHeader>

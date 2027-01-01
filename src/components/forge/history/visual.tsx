@@ -2,9 +2,10 @@
 
 // Family "visual" (L05): the parts a compare changed, by name, beside where the two versions' stills
 // differ.
-import { useFormatter, useTranslations as useUiTranslations } from 'next-intl';
+import { useLocale, useTranslations as useUiTranslations } from 'next-intl';
 import { type Ref, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { ChangeList } from './changes';
 import { FOCUS_RING, type ForgeChange } from './shared';
 
@@ -53,11 +54,11 @@ const refusal = (diff: VisualDiff) =>
 export const stillPending = (diff: VisualDiff | null | undefined) =>
   Boolean(
     diff &&
-    !diff.visual &&
-    !refusal(diff) &&
-    (diff.stills
-      ? [diff.stills.from, diff.stills.to].some((side) => side?.state === 'pending')
-      : diff.from?.tree && diff.to?.tree),
+      !diff.visual &&
+      !refusal(diff) &&
+      (diff.stills
+        ? [diff.stills.from, diff.stills.to].some((side) => side?.state === 'pending')
+        : diff.from?.tree && diff.to?.tree),
   );
 
 /** A compare that has, or is making, its visual part. */
@@ -158,7 +159,7 @@ export function VisualCompare({
 
 function StillsCompared({ visual }: { visual: ForgeVisual }) {
   const translateUi = useUiTranslations('forge');
-  const format = useFormatter();
+  const numberLocale = intlNumberLocale(useLocale());
   const width = visual.width ?? visual.to.width ?? 1;
   const height = visual.height ?? visual.to.height ?? 1;
   const boxes = visual.boxes ?? [];
@@ -169,11 +170,11 @@ function StillsCompared({ visual }: { visual: ForgeVisual }) {
           ? // The plural sits in its own message: next-intl types ICU arguments, and a plural inside
             // a sentence with other arguments made tsc need over 14 GB (the 8 GB Vercel build hung).
             translateUi('changed_pixels_changed_percent_in_areas_3b9c51e4', {
-              changed: format.number(visual.changed),
-              percent: format.number(visual.ratio ?? 0, {
+              changed: new Intl.NumberFormat(numberLocale).format(visual.changed),
+              percent: new Intl.NumberFormat(numberLocale, {
                 style: 'percent',
                 maximumFractionDigits: 2,
-              }),
+              }).format(visual.ratio ?? 0),
               areas: translateUi('count_areas_8f2d6a10', {
                 count: boxes.length,
               }),

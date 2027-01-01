@@ -122,7 +122,7 @@ const ES: AgencyCopy = {
   rulesTitle: 'Regla hablada',
   rulesDescription:
     'Dila como la dirías en voz alta. Antes de activarla verás cuántas veces se habría disparado en los últimos 30 días.',
-  rulesPlaceholder: 'Si el CPL pasa de 20 y la frecuencia de 3, pausá y lanzá una variante',
+  rulesPlaceholder: 'Si el CPL pasa de 20 y la frecuencia de 3, pausa y lanza una variante',
   rulesParse: 'Armar el diagrama',
   rulesParsing: 'Leyendo la regla…',
   rulesWhen: 'Cuando',
@@ -242,8 +242,7 @@ const EN: AgencyCopy = {
   rulesArm: 'Send to the Inbox',
   rulesArmApprove: 'Arm now (approve in the Inbox)',
   rulesArming: 'Sending…',
-  rulesArmed: (n) =>
-    n === 1 ? '1 Scout rule in the Inbox' : `${n} Scout rules in the Inbox`,
+  rulesArmed: (n) => (n === 1 ? '1 Scout rule in the Inbox' : `${n} Scout rules in the Inbox`),
   rulesWillWatch: 'Scout will watch',
   rulesWritesNote:
     'Pausing or changing budget arrives as a proposal in the Inbox every time; nothing is written on its own.',

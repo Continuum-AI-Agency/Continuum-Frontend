@@ -1,5 +1,6 @@
 import type { useTranslations as ScaleTranslationHook } from 'next-intl';
 import type { UiLocale } from '@/i18n/config';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 
 type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 // Pure readers for the optimizer SERVER LOG feed. The feed is lifecycle-only now — the
@@ -89,7 +90,8 @@ function counts(
   const facts: LifecycleFact[] = [];
   for (const [key, label] of spec) {
     const value = readNumber(fields[key]);
-    if (value != null) facts.push({ label, value: value.toLocaleString(uiLocale) });
+    if (value != null)
+      facts.push({ label, value: value.toLocaleString(intlNumberLocale(uiLocale)) });
   }
   return facts;
 }

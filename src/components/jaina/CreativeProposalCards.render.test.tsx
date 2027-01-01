@@ -53,8 +53,9 @@ describe('creativeProposalsOf', () => {
 
 describe('costLineOf', () => {
   it('a USD quote reads in credits; another currency as money; no quote says where it is priced', () => {
-    expect(costLineOf(proposal(), 'es')).toBe('Hasta 1250 créditos');
-    expect(costLineOf(proposal({ worstCaseMinor: 12500 }), 'es')).toBe('Hasta 12.500 créditos');
+    // Spanish groups thousands Mexico's way (owner, 2026-12-29: "1,200").
+    expect(costLineOf(proposal(), 'es')).toBe('Hasta 1,250 créditos');
+    expect(costLineOf(proposal({ worstCaseMinor: 12500 }), 'es')).toBe('Hasta 12,500 créditos');
     expect(costLineOf(proposal({ worstCaseMinor: 1 }), 'en')).toBe('Up to 1 credit');
     expect(costLineOf(proposal({ currency: 'EUR', worstCaseMinor: 1250 }), 'en')).toBe(
       'Up to €12.50',

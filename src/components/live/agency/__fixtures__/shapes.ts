@@ -69,7 +69,7 @@ export const HANDOFF: HandoffPlan = {
 };
 
 export const RULE: SpokenRule = {
-  spoken: 'si el CPL pasa de 20 y la frecuencia de 3, pausá y lanzá una variante',
+  spoken: 'si el CPL pasa de 20 y la frecuencia de 3, pausa y lanza una variante',
   match: 'all',
   conditions: [
     {

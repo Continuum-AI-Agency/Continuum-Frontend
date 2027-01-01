@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/table';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { capiQueryKeys, fetchCapiDeliveries, fetchCapiSources } from '@/lib/api/conversionsApi';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { Panel, PanelError } from './CapiShared';
 import { capiErrorMessage } from './capiHelpers';
 
@@ -72,7 +73,7 @@ export function CapiDeliveriesTable({ brandId }: { brandId: string }) {
                   </TableCell>
                   <TableCell>{sourceName(delivery)}</TableCell>
                   <TableCell title={delivery.eventNames.join(', ')}>
-                    {delivery.eventCount.toLocaleString(uiLocale)}
+                    {delivery.eventCount.toLocaleString(intlNumberLocale(uiLocale))}
                   </TableCell>
                   <TableCell>{delivery.eventsReceived?.toLocaleString(uiLocale) ?? '—'}</TableCell>
                   <TableCell>

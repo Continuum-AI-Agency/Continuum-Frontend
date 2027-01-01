@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { type CSSProperties, useContext, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { intlNumberFormat } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { type HomeInspection, HomeInspectionContext } from './HomePresentationContext';
 import styles from './homeDots.module.css';
@@ -55,9 +56,10 @@ export function HomeDots({
   const formatValue =
     valueLabel ??
     ((value: number) =>
-      new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(
-        value,
-      ));
+      intlNumberFormat(locale, {
+        notation: 'compact',
+        maximumFractionDigits: 1,
+      }).format(value));
   const [own, setOwn] = useState<HomeInspection>(null);
   const [listSelected, setListView] = useState(false);
   const listView = rows || listSelected;

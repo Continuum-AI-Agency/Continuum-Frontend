@@ -89,7 +89,7 @@ import {
 } from './ChatReferences';
 import { CreativeCardSlot } from './CreativeCardSlot';
 import { say, useChatCopy, useChatLocale } from './copy';
-import { asksForTab, creativeCardsOf } from './creativeCards';
+import { asksForTab, creativeCardsOf, useCreativeFrameReaders } from './creativeCards';
 import { useLiveChatEvents } from './events';
 import { FoldedAnswer } from './FoldedAnswer';
 import { FullAnswerSheet } from './FullAnswer';
@@ -748,14 +748,17 @@ export function LiveChat({
 
   // Each creative proposal is drawn once, at the turn that filed its latest revision, against the
   // project tab whose room it names.
-  const creative = creativeCardsOf(
-    turns.map(({ id }) => ({ id, frames: answers.get(id)?.facts?.organic ?? [] })),
-  );
+  const creativeTurns = turns.map(({ id }) => ({
+    id,
+    frames: answers.get(id)?.facts?.organic ?? [],
+  }));
+  const creativeReaders = useCreativeFrameReaders(creativeTurns);
+  const creative = creativeCardsOf(creativeTurns, creativeReaders);
   /** The last answer asks which project tab: a later turn, or a tab chosen meanwhile, settles it. */
   const asking = turns.find((turn) => {
     const answer = answers.get(turn.id);
     if (!onLive || !answer || answer.streaming || turn.index !== lastIndex) return false;
-    return asksForTab(answer.facts?.organic ?? []);
+    return asksForTab(answer.facts?.organic ?? [], creativeReaders);
   });
   const chatProject = useChatProject({
     brandId,

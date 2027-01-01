@@ -1,6 +1,7 @@
 import { type EncodeSettings, encodeFilesOf, FILE_LABEL } from '@continuum/contracts';
 import type { useTranslations } from 'next-intl';
 import type { UiLocale } from '@/i18n/config';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 
 type ForgeText = ReturnType<typeof useTranslations<'forge'>>;
 
@@ -33,7 +34,7 @@ export function describeEncodeSettingsUi(
             const [numerator, denominator] = String(fps).split('/').map(Number);
             const value = denominator ? (numerator ?? 0) / denominator : Number(fps);
             // Match the canonical three-decimal rounding, without introducing grouping.
-            return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 3, useGrouping: false }).format(Number(value.toFixed(3)))} fps`;
+            return `${new Intl.NumberFormat(intlNumberLocale(locale), { maximumFractionDigits: 3, useGrouping: false }).format(Number(value.toFixed(3)))} fps`;
           })();
   const parts = [
     rate,

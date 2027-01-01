@@ -1,6 +1,7 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { translateControlLabel } from '@/lib/ui/controlLabels';
 
 /**
@@ -181,6 +182,7 @@ function MetricSeriesBlock({
   fallbackDelta?: number | null;
 }) {
   const uiText = useTranslations('common');
+  const numberLocale = intlNumberLocale(useLocale());
   const series = useMetricTrendSeries({
     enabled: open,
     analytics,
@@ -202,7 +204,7 @@ function MetricSeriesBlock({
             <p className="text-sm font-semibold tabular-nums leading-none">
               {typeof current === 'number' && current < 1 && current > 0
                 ? `${(current * 100).toFixed(1)}%`
-                : current.toLocaleString()}
+                : current.toLocaleString(numberLocale)}
             </p>
           ) : series.isLoading ? (
             <Skeleton className="ml-auto h-4 w-12" />
@@ -241,6 +243,7 @@ function MetricSeriesBlock({
 
 function CreativeInsightHover({ meta, label }: { meta: Record<string, unknown>; label: string }) {
   const tUi = useTranslations('common');
+  const numberLocale = intlNumberLocale(useLocale());
 
   const thumbs = Array.isArray(meta.exemplarThumbnails)
     ? (meta.exemplarThumbnails as unknown[]).filter((u): u is string => typeof u === 'string')
@@ -278,7 +281,9 @@ function CreativeInsightHover({ meta, label }: { meta: Record<string, unknown>; 
         {metricName && metricValue != null ? (
           <Badge variant="outline" className="font-normal tabular-nums">
             {metricName.replace(/_/g, ' ')}{' '}
-            {metricValue < 1 ? `${(metricValue * 100).toFixed(0)}%` : metricValue.toLocaleString()}
+            {metricValue < 1
+              ? `${(metricValue * 100).toFixed(0)}%`
+              : metricValue.toLocaleString(numberLocale)}
           </Badge>
         ) : null}
         {confidence != null ? (

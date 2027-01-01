@@ -10,6 +10,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import * as React from 'react';
 import { Textarea } from '@/components/ui/textarea';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 
 // All user-supplied text is HTML-escaped before being inserted into the HTML
@@ -96,7 +97,8 @@ export function CaptionCharCount({
               : 'text-muted-foreground/50',
         )}
       >
-        {len.toLocaleString(uiLocale)} / {limit.toLocaleString(uiLocale)}
+        {len.toLocaleString(intlNumberLocale(uiLocale))} /{' '}
+        {limit.toLocaleString(intlNumberLocale(uiLocale))}
       </span>
     </div>
   );

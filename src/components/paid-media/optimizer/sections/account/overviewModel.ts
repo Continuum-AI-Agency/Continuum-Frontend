@@ -533,7 +533,7 @@ export function decisionsSegment(
   return {
     kind: 'decisions',
     count,
-    figure: count.toLocaleString(uiLocale),
+    figure: count.toLocaleString(intlNumberLocale(uiLocale)),
     words: count === 1 ? ' decision waiting.' : ' decisions waiting.',
   };
 }
