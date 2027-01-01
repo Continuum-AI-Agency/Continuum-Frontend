@@ -194,6 +194,7 @@ function fromTable(data: TableData): ItemsShape | null {
       figure,
       extra,
       ...(tone ? { tone } : {}),
+      ...(row.thumbnailUrl ? { thumbnailUrl: row.thumbnailUrl } : {}),
     });
   }
   return itemsShape(items, data.more ?? 0);

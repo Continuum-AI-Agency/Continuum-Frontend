@@ -167,6 +167,28 @@ describe('items shapes', () => {
       expect(shape.items[0]?.extra.map((extra) => extra.label)).toEqual(['Cost per result']);
     }
   });
+
+  it("keeps a table row's picture on its item, so a form can draw it (QE-23)", () => {
+    const shape = shapeOf('table', {
+      columns: [
+        { key: 'name', label: 'Ad', kind: 'text' },
+        { key: 'spend', label: 'Spend', kind: 'figure' },
+      ],
+      rows: [
+        {
+          key: 'r1',
+          cells: { name: { text: 'North' }, spend: { figure: figure('Spend', 200) } },
+          thumbnailUrl: 'https://img.example/north.jpg',
+        },
+        { key: 'r2', cells: { name: { text: 'South' }, spend: { figure: figure('Spend', 100) } } },
+      ],
+    });
+    if (shape?.kind !== 'items') throw new Error('expected items');
+    expect(shape.items.map((item) => item.thumbnailUrl ?? null)).toEqual([
+      'https://img.example/north.jpg',
+      null,
+    ]);
+  });
 });
 
 describe('metricOf — honest colour', () => {

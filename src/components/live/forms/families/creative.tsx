@@ -114,7 +114,12 @@ const gallery = defineForm({
   family: 'creative',
   rank: 110,
   prefers: (shape) => prefer(4, Math.min(withThumbs(shape).length, GALLERY_MAX) * 2, 'x'),
-  fits: (shape) => withThumbs(shape).length >= 3,
+  // Three pictures, or every item's when there are only two (QA 2026-12-31, QE-23: two pictured
+  // ads drew as bars without them).
+  fits: (shape) => {
+    const count = measuredItems(shape).length;
+    return count >= 2 && withThumbs(shape).length >= Math.min(3, count);
+  },
   Chart: GalleryChart,
   read: bestRead,
 });
