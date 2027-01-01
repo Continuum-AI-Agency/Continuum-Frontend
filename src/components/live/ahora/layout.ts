@@ -64,8 +64,21 @@ export type AhoraLine = {
   note: string | null;
   /** Something is missing (an account, a connection): the line says so instead of «nothing new». */
   lacks?: boolean;
+  /**
+   * Nothing read vouches for the line: a read not in yet, or one that found no data to read («Todavía
+   * no leí tu semana», «No hay nada programado esta semana»). A neutral grey dot, never the green ✓
+   * of «Sin novedades» (owner 2026-12-30).
+   */
+  nodata?: boolean;
   fix?: AhoraLineFix | null;
 };
+
+/**
+ * Slots whose read is a log or a queue: an empty one is the answer («Anoche no quedó nada
+ * registrado», «Nada espera tu revisión»), so their no-data read keeps the ✓. The other one-product
+ * slots read the brand's spend, ads, week and competitors, where no data means nothing to read.
+ */
+const EMPTY_IS_AN_ANSWER: ReadonlySet<string> = new Set(['overnight', 'studio']);
 
 /**
  * The paused line for what watches the campaigns: Scout's alerts and Optimizer's night, one line
@@ -166,23 +179,31 @@ const planned = (figure: LiveFigure | undefined) =>
  * own status is on plan (its «En línea con el plan», good); without a plan, or off it by less than
  * the 10% that raises the slot, the read's status says where it stands («Sin plan», «Por debajo
  * del plan»). The week: «Tu semana ya está llena» never for a week the planner read empty.
+ * `nodata` when there was nothing to read: no spend rows, no plan to compare against, an empty week.
  */
-function readOwnWords(id: string, members: readonly LiveModule[], locale: LiveLocale) {
+function readOwnWords(
+  id: string,
+  members: readonly LiveModule[],
+  locale: LiveLocale,
+): { note: string; nodata?: true } | null {
   const copy = ahoraPlaceCopy(locale).lines;
   const read = members.find(liveAhoraHasRead);
   if (!read) return null;
+  const nothing = (note: string | null) => (note ? { note, nodata: true as const } : null);
   if (id === 'pacing') {
     const rows = (read.envelope.data as TableData).rows;
     const head = Array.isArray(rows) ? rows[0] : undefined;
-    if (!head?.cells) return wordsFor(copy.empty, id);
+    if (!head?.cells) return nothing(wordsFor(copy.empty, id));
     const status = head.cells.status?.badge;
     if (status?.tone === 'good') return null;
-    if (status?.label?.trim()) return status.label.trim();
-    return planned(head.cells.plan?.figure) ? null : copy.noPlan;
+    const unplanned = !planned(head.cells.plan?.figure);
+    const label = status?.label?.trim();
+    if (label) return unplanned ? nothing(label) : { note: label };
+    return unplanned ? nothing(copy.noPlan) : null;
   }
   if (id === 'planner') {
     const events = (read.envelope.data as CalendarData).events;
-    return Array.isArray(events) && events.length === 0 ? wordsFor(copy.empty, id) : null;
+    return Array.isArray(events) && events.length === 0 ? nothing(wordsFor(copy.empty, id)) : null;
   }
   return null;
 }
@@ -352,6 +373,16 @@ export function ahoraLayout({
       ? { ...line(id, note), lacks: true, fix: { module, action: fixToAction(fix) } }
       : line(id, note);
   };
+  // Nothing read to vouch for it: the grey dot, with the read's one fix when it has one (a
+  // competitor to follow is not a connection, so no plug).
+  const noData = (id: string, note: string | null, module?: LiveModule): AhoraLine => {
+    const fix = module?.envelope.fix;
+    return {
+      ...line(id, note),
+      nodata: true,
+      ...(module && fix ? { fix: { module, action: fixToAction(fix) } } : {}),
+    };
+  };
   // A folded line says only what the page knows (owner 2026-12-30: «Tu semana ya está llena» with
   // nothing scheduled, «Nada nuevo en los últimos 3 días» with no competitor followed). In order:
   // Setup says what is left to connect; a member that lacks something (an account to connect or
@@ -362,6 +393,9 @@ export function ahoraLayout({
   // one's «no data» is «none of this kind», which the slot's own words say for all of them. A read
   // that brought something new since the page opened has no words (the pill counts it). Only then
   // the slot's own words, unless the read itself says less than they claim (readOwnWords).
+  // A line nothing read vouches for draws the grey dot (`nodata`, owner 2026-12-30): the summary
+  // with no brief, a member not read yet, a one-product read with no data — but for a log or a
+  // queue, whose emptiness is the answer — and a read with nothing to read (readOwnWords).
   const quietLine = (id: string): AhoraLine => {
     const members = membersHere(id).filter((module) => !waitsForPayment(module));
     const setup = members.find(isSetup);
@@ -372,22 +406,21 @@ export function ahoraLayout({
     );
     if (lacking)
       return { ...withFix(id, lacking, ownWords(lacking) ?? codeWordsOf(lacking)), lacks: true };
-    if (slot?.first) return line(id, slot.quiet[locale]);
+    // The summary folds only when it has no brief: «Sin resumen todavía».
+    if (slot?.first) return noData(id, slot.quiet[locale]);
     const unread = members.find((module) => !liveAhoraHasRead(module) && !saysNothing(module));
     if (unread)
-      return line(id, ownWords(unread) ?? wordsFor(copy.lines.unread, id) ?? codeWordsOf(unread));
-    if (members.length === 0) return line(id, wordsFor(copy.lines.unread, id));
+      return noData(id, ownWords(unread) ?? wordsFor(copy.lines.unread, id) ?? codeWordsOf(unread));
+    if (members.length === 0) return noData(id, wordsFor(copy.lines.unread, id));
     if (id === 'overnight' && scoutQuiet) return line(id, copy.overnight.quietWithScout);
     const empty = members.find(saysNothing);
-    if (empty && (slot?.members.length ?? 1) === 1)
-      return withFix(
-        id,
-        empty,
-        ownWords(empty) ?? wordsFor(copy.lines.empty, id) ?? codeWordsOf(empty),
-      );
+    if (empty && (slot?.members.length ?? 1) === 1) {
+      const note = ownWords(empty) ?? wordsFor(copy.lines.empty, id) ?? codeWordsOf(empty);
+      return EMPTY_IS_AN_ANSWER.has(id) ? withFix(id, empty, note) : noData(id, note, empty);
+    }
     if (live.slots[id]?.standing === 'signals') return line(id, null);
     const own = slot ? readOwnWords(id, members, locale) : null;
-    if (own) return line(id, own);
+    if (own) return own.nodata ? noData(id, own.note) : line(id, own.note);
     return line(id, slot?.quiet[locale] ?? firstSentence(members[0]?.envelope.reason));
   };
   const drawn = new Set(order);

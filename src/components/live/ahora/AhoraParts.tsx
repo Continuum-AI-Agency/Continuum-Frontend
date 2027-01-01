@@ -7,7 +7,8 @@
 //                  final» (7 days) and «Quitar de Ahora» (not for the summary nor «Lo que espera de
 //                  ti»). Each is the reader's own arrangement, never the team's.
 //   AhoraLines     «Sin novedades» (each slot with nothing to say, folded to one line with its
-//                  reason; one that lacks something, an account to connect, offers its one fix),
+//                  reason; one that lacks something, an account to connect, offers its one fix;
+//                  one nothing read vouches for draws a grey dot instead of the ✓),
 //                  the slots the reader took off Ahora, each with «Volver a Ahora», and
 //                  «En pausa hasta que se pague» (S5): each paid slot as one line, no figures.
 // Every slot's line has an element id, so the tab's index can take the reader to it.
@@ -294,8 +295,20 @@ export function AhoraLines({
                     className="size-4 shrink-0 text-muted-foreground"
                     data-testid="live-ahora-line-lacks"
                   />
+                ) : line.nodata ? (
+                  // Nothing read vouches for the line: a neutral grey dot, not «nothing new»'s ✓.
+                  <span
+                    aria-hidden="true"
+                    className="grid size-4 shrink-0 place-items-center"
+                    data-testid="live-ahora-line-nodata"
+                  >
+                    <span className="size-2 rounded-full bg-muted-foreground/60" />
+                  </span>
                 ) : (
-                  <Check className="size-4 shrink-0 text-success-ink" />
+                  <Check
+                    className="size-4 shrink-0 text-success-ink"
+                    data-testid="live-ahora-line-quiet"
+                  />
                 )}
                 <p className={cn(LIVE_TYPE.text, 'min-w-0 flex-1 truncate')}>
                   <span className="font-medium">{line.title}.</span>
