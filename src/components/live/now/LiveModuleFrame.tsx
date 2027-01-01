@@ -272,7 +272,8 @@ function FrozenBadge({ module }: { module: LiveModule }) {
       data-testid={module.locked ? 'live-module-frozen' : 'live-module-aged'}
       title={words}
     >
-      {words}
+      {/* A bare text node in the centred flex badge clips at both ends; a span ellipsizes. */}
+      <span className="min-w-0 truncate">{words}</span>
     </Badge>
   );
 }
