@@ -1422,7 +1422,11 @@ function draftsWeek(locale: GalleryLocale, drafts: number): LiveModule {
   );
 }
 
-/** A post from weeks ago that did not go out: still a row, no longer a signal (U1 is 48 h). */
+/**
+ * A post from weeks ago that did not go out, as a stored read from before 2026-12-30 held it: a
+ * row, waiting at 35 points, not urgent (U1 is 100 only within 48 h). Since then the Backend lists
+ * only the last 14 days (owner 2026-12-30), so a fresh read leaves it out.
+ */
 function oldFailure(locale: GalleryLocale, network: 'instagram' | 'tiktok'): LiveModule {
   const s = (en: string, es: string) => (locale === 'es' ? es : en);
   const tiktok = network === 'tiktok';

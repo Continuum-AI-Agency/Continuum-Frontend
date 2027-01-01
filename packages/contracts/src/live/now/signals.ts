@@ -50,8 +50,8 @@ export type LiveAhoraSignalCode = (typeof LIVE_AHORA_SIGNAL_CODES)[number];
 
 /** The points of each signal at its base (§3.2); the rules below raise or lower a few. */
 export const LIVE_AHORA_POINTS: Readonly<Record<LiveAhoraSignalCode, number>> = {
-  U1: 100, // a post that did not go out or is unconfirmed (≤ 48 h)
-  U2: 100, // a dead connection with something scheduled on it
+  U1: 100, // a post that did not go out or is unconfirmed (≤ 48 h; older: 35, it still waits)
+  U2: 100, // a dead connection with something scheduled on it (≤ 48 h; older: 35)
   U3: 90, // a Scout alert not resolved (≤ 24 h)
   U4: 80, // a money change to approve (Optimizer, a conversation)
   U5: 80, // an execution waiting for approval
@@ -59,7 +59,7 @@ export const LIVE_AHORA_POINTS: Readonly<Record<LiveAhoraSignalCode, number>> = 
   M2: 65, // an ad wearing out
   M3: 75, // something ran on its own between 22:00 and 07:00
   M4: 55, // pieces ready to review
-  M5: 55, // drafts that go out within 48 h (later: 35; +10 after 15:00 when they go out tomorrow)
+  M5: 55, // drafts that go out within 48 h or whose day passed (later: 35; +10 after 15:00 when they go out tomorrow)
   C1: 45, // a new winner in the top 3 (base 30)
   C2: 40, // gaps in this week's planner, Monday to Wednesday (Thursday to Sunday: 25)
   C3: 30, // the organic week (+20 on Mondays and Fridays)
@@ -70,6 +70,8 @@ export const LIVE_AHORA_POINTS: Readonly<Record<LiveAhoraSignalCode, number>> = 
 /** Lower and raised points the rules use besides the base. */
 export const LIVE_AHORA_DRAFTS_LATER = 35;
 export const LIVE_AHORA_DRAFTS_TOMORROW_AFTERNOON = 10;
+/** A post that did not go out more than 48 h ago: it still waits on you, it is not urgent. */
+export const LIVE_AHORA_FAILED_OLDER = 35;
 export const LIVE_AHORA_TOP_BASE = 30;
 export const LIVE_AHORA_GAPS_LATE_WEEK = 25;
 export const LIVE_AHORA_WEEK_EDGE = 20;
@@ -131,16 +133,25 @@ const CONNECTION_FAILURES: ReadonlySet<string> = new Set([
   'account_missing',
 ]);
 
-/** U1 / U2: one signal per post that did not go out in the last 48 h. */
+/**
+ * U1 / U2: one signal per post that did not go out. In the last 48 h it is urgent; an older one
+ * still waits on you (owner 2026-12-30: the card lists it, so it never folds to «Nada espera tu
+ * decisión»), at 35.
+ */
 const failedPosts: Reader = (module, data, clock) => {
   const alert = data as AlertData;
   const asOf = timeOf(module.envelope.asOf);
   return (Array.isArray(alert.items) ? alert.items : []).flatMap((item) => {
     const day = item.dayId && /^\d{4}-\d{2}-\d{2}$/.test(item.dayId) ? item.dayId : null;
-    if (day && liveAhoraDaysBetween(day, clock.date) > 2) return [];
+    const older = day !== null && liveAhoraDaysBetween(day, clock.date) > 2;
     const at = day ? (liveAhoraLocalInstant(day, item.time, clock) ?? asOf) : asOf;
     const code = item.failure && CONNECTION_FAILURES.has(item.failure.kind) ? 'U2' : 'U1';
-    return [signal(code, 'waiting', item.id, at, day ? { day } : {})];
+    return [
+      signal(code, 'waiting', item.id, at, {
+        ...(day ? { day } : {}),
+        ...(older ? { points: LIVE_AHORA_FAILED_OLDER } : {}),
+      }),
+    ];
   });
 };
 
@@ -152,26 +163,79 @@ const scoutAlert: Reader = (module, data, clock) => {
   return [signal('U3', 'waiting', module.id, at)];
 };
 
-// A post going out (a draft to schedule or publish) is not a money change: the planner's drafts
-// rule (M5) scores it, once.
+// A post going out (a draft to schedule or publish) is not a money change: it is a draft (M5).
 const POST_KINDS: ReadonlySet<string> = new Set(['schedule', 'publish']);
 
-/** U4 / U5: every change waiting for approval in the inbox queue, but posts going out (M5). */
-const approvals: Reader = (_module, data) => {
+/**
+ * When an inbox draft goes out, as the inbox writes it («programado para 2026-12-31 18:00»), on the
+ * brand's clock (Backend #380 writes the planner's local day and time). Read as UTC, a Mexico City
+ * draft came out 6 h early and counted again as one whose day passed (pr-review X-1).
+ */
+const SCHEDULED_AT = /(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/;
+
+/** The ref suffixes of the queue's drafts with no day of their own (see `draftsOnce`). */
+const DUE = 'due';
+const UNDATED = 'undated';
+
+/** M5's points for drafts that go out at `at`, on the local `day` (§3.2). */
+function draftPoints(at: number, day: string, clock: LiveAhoraClock): number {
+  const soon = at - clock.nowMs <= 48 * HOUR;
+  const afternoon = clock.hour >= 15 && day === liveAhoraAddDays(clock.date, 1);
+  return (
+    (soon ? LIVE_AHORA_POINTS.M5 : LIVE_AHORA_DRAFTS_LATER) +
+    (afternoon ? LIVE_AHORA_DRAFTS_TOMORROW_AFTERNOON : 0)
+  );
+}
+
+/**
+ * U4 / U5: every change waiting for approval in the inbox queue. A draft in it waits too (owner
+ * 2026-12-30), as M5: one per local day it goes out on; one for the drafts whose day passed or never
+ * was (they go out on approval, at 55); one for those whose day the queue does not name (35). The
+ * days the planner's drafts already count are left to it (`draftsOnce`).
+ */
+const approvals: Reader = (module, data, clock) => {
   const feed = data as FeedData;
   if (!Array.isArray(feed.items)) return [];
-  return feed.items.flatMap((item) =>
-    item.kind && POST_KINDS.has(item.kind)
-      ? []
-      : [
-          signal(
-            item.kind?.includes('execution') ? 'U5' : 'U4',
-            'waiting',
-            item.id,
-            timeOf(item.at),
-          ),
-        ],
-  );
+  const out: Draft[] = [];
+  const drafts = new Map<string, { at: number; count: number; day?: string }>();
+  // A day's drafts go out with its first one; the others are as new as the newest proposal.
+  const hold = (key: string, at: number, day?: string) => {
+    const held = drafts.get(key);
+    drafts.set(key, {
+      at: held ? (day ? Math.min(held.at, at) : Math.max(held.at, at)) : at,
+      count: (held?.count ?? 0) + 1,
+      ...(day ? { day } : {}),
+    });
+  };
+  for (const item of feed.items) {
+    if (!item.kind || !POST_KINDS.has(item.kind)) {
+      out.push(
+        signal(item.kind?.includes('execution') ? 'U5' : 'U4', 'waiting', item.id, timeOf(item.at)),
+      );
+      continue;
+    }
+    const named = SCHEDULED_AT.exec(item.body ?? '');
+    const at = named ? (liveAhoraLocalInstant(named[1], named[2], clock) ?? Number.NaN) : Number.NaN;
+    const day = Number.isFinite(at) ? liveAhoraLocalDate(new Date(at).toISOString(), clock) : null;
+    if (day && at >= clock.nowMs) hold(day, at, day);
+    else if (item.kind === 'publish' || day) hold(DUE, timeOf(item.at));
+    else hold(UNDATED, timeOf(item.at));
+  }
+  for (const [key, { at, count, day }] of drafts) {
+    const points = day
+      ? draftPoints(at, day, clock)
+      : key === DUE
+        ? LIVE_AHORA_POINTS.M5
+        : LIVE_AHORA_DRAFTS_LATER;
+    out.push(
+      signal('M5', 'waiting', `${module.id}:${key}`, at, {
+        points,
+        count,
+        ...(day ? { day } : {}),
+      }),
+    );
+  }
+  return out;
 };
 
 /** The night «Anoche» is about: from 22:00 yesterday to 07:00 today, local, in ms. */
@@ -279,7 +343,6 @@ const planner: Reader = (module, data, clock) => {
   const week = data as CalendarData;
   if (!Array.isArray(week.events)) return [];
   const out: Draft[] = [];
-  const tomorrow = liveAhoraAddDays(clock.date, 1);
   const drafts = new Map<string, { at: number; count: number }>();
   for (const event of week.events) {
     if (!event.status || !DRAFT_WORDS.has(event.status)) continue;
@@ -288,14 +351,14 @@ const planner: Reader = (module, data, clock) => {
     const held = drafts.get(event.date);
     drafts.set(event.date, { at: Math.min(held?.at ?? at, at), count: (held?.count ?? 0) + 1 });
   }
-  for (const [day, { at, count }] of drafts) {
-    const soon = at - clock.nowMs <= 48 * HOUR;
-    const afternoon = clock.hour >= 15 && day === tomorrow;
-    const points =
-      (soon ? LIVE_AHORA_POINTS.M5 : LIVE_AHORA_DRAFTS_LATER) +
-      (afternoon ? LIVE_AHORA_DRAFTS_TOMORROW_AFTERNOON : 0);
-    out.push(signal('M5', 'waiting', `${module.id}:${day}`, at, { points, count, day }));
-  }
+  for (const [day, { at, count }] of drafts)
+    out.push(
+      signal('M5', 'waiting', `${module.id}:${day}`, at, {
+        points: draftPoints(at, day, clock),
+        count,
+        day,
+      }),
+    );
   if (clock.date >= week.from && clock.date <= week.to) {
     const busy = new Set(week.events.map((event) => event.date));
     let gaps = 0;
@@ -378,7 +441,29 @@ export function liveAhoraSignals(
       // A stored read of another shape says nothing to the order; it never breaks Ahora.
     }
   }
-  return liveAhoraOneTop(out);
+  return liveAhoraOneTop(draftsOnce(out, modules));
+}
+
+/**
+ * Drafts count once (M5): a day the planner's drafts count is not counted again from the approval
+ * queue, and the queue's drafts with no day it names are the planner's when it counts any. Drafts
+ * whose day passed are only the queue's (the planner counts what is still to go out).
+ */
+function draftsOnce(
+  signals: readonly LiveAhoraSignal[],
+  modules: readonly LiveAhoraModule[],
+): LiveAhoraSignal[] {
+  const typeOf = new Map(modules.map((module) => [module.id, module.type]));
+  const from = (item: LiveAhoraSignal, type: string) =>
+    item.code === 'M5' && typeOf.get(item.from) === type;
+  const planned = new Set(
+    signals.filter((item) => from(item, 'planner-week-glance')).map((item) => item.day),
+  );
+  return signals.filter((item) => {
+    if (!from(item, 'actions-recommended')) return true;
+    if (item.day) return !planned.has(item.day);
+    return !(item.ref.endsWith(`:${UNDATED}`) && planned.size > 0);
+  });
 }
 
 /** One C1 per slot (the strongest): the two halves of «Lo que mejor funcionó» are one top. */

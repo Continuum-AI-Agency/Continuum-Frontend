@@ -80,8 +80,8 @@ export const liveAhoraPlanSchema = z.object({
   at: z.string(),
   timeZone: z.string(),
   /**
-   * Drawn slots, top to bottom: the summary, Setup while it reads, urgent, pinned, ranked, then
-   * «Bajar».
+   * Drawn slots, top to bottom: the summary, Setup while it reads, «Lo que espera de ti» when
+   * something waits, urgent, pinned, ranked, then «Bajar».
    */
   order: z.array(slotKeySchema),
   /** «Sin novedades»: the summary's line, Setup's, then the slots in table order. */

@@ -46,6 +46,11 @@ export type LiveAhoraSlot = {
   first?: true;
   /** «Quitar de Ahora» does not apply (the summary and «Lo que espera de ti»). */
   kept?: true;
+  /**
+   * Whenever it has something (a signal), it goes right under the summary: above urgent, pins,
+   * «Bajar al final» and the order seen («Lo que espera de ti», owner 2026-12-30).
+   */
+  leads?: true;
   /** What the slot's folded line says when it has nothing to say («Sin novedades»). */
   quiet: Record<LiveLocale, string>;
 };
@@ -68,6 +73,7 @@ export const LIVE_AHORA_SLOTS: readonly LiveAhoraSlot[] = [
     members: ['actions-recommended', 'publish-failed-alert', 'watchman-paid-alert'],
     width: 'wide',
     kept: true,
+    leads: true,
     quiet: { es: 'Nada espera tu decisión', en: 'Nothing is waiting on you' },
   },
   {
