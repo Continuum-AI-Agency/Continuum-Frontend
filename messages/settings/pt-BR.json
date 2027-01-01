@@ -1315,5 +1315,12 @@
   "settingsSearchNotShown": "\"{label}\" não aparece nesta página para você.",
   "membersCardDescription": "Convide pessoas para esta marca e defina o que cada uma pode fazer. Os proprietários não podem ser removidos.",
   "invitationsCardDescription": "Convites já enviados. Reenvie um ou revogue-o antes que seja aceito.",
-  "skillsLoadFailed": "As habilidades não carregaram."
+  "skillsLoadFailed": "As habilidades não carregaram.",
+  "googleConversionsReconnectTitle": "Reconecte o Google para enviar conversões",
+  "googleConversionsReconnectBody": "Para o Google Ads aprender quais cliques viram agendamento ou venda, sua conexão do Google precisa de uma nova permissão para enviar conversões. Reconecte o Google e deixe marcada a caixa “dados de clientes no Google Ads”.",
+  "googleConversionsReconnectCta": "Reconectar Google",
+  "googleConversionsLoginExpiredBody": "O Google deixou de aceitar o login do Google que envia as conversões desta marca. Reconecte o Google para que seus agendamentos e vendas continuem chegando ao Google Ads.",
+  "googleConversionsHeldBack": "{count, plural, one {{waiting} conversão aguarda} other {{waiting} conversões aguardam}} dos últimos 30 dias.",
+  "googleConversionsTeammateNote": "Esta conexão do Google é de outra pessoa da equipe. Ela pode reconectá-la, ou você pode conectar seu próprio Google Ads aqui.",
+  "googleConversionsCallbackNote": "Conectado, mas sem permissão para enviar conversões. Reconecte o Google e deixe marcada a caixa “dados de clientes no Google Ads”."
 }

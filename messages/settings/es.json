@@ -1315,5 +1315,12 @@
   "settingsSearchNotShown": "\"{label}\" no aparece en esta página para ti.",
   "membersCardDescription": "Invita a personas a esta marca y define qué puede hacer cada una. Los propietarios no se pueden eliminar.",
   "invitationsCardDescription": "Invitaciones ya enviadas. Reenvía una o revócala antes de que la acepten.",
-  "skillsLoadFailed": "No se cargaron las habilidades."
+  "skillsLoadFailed": "No se cargaron las habilidades.",
+  "googleConversionsReconnectTitle": "Reconecta Google para enviar conversiones",
+  "googleConversionsReconnectBody": "Para que Google Ads aprenda qué clics terminan en cita o venta, tu conexión de Google necesita un permiso nuevo para enviar conversiones. Reconecta Google y deja marcada la casilla «datos de clientes en Google Ads».",
+  "googleConversionsReconnectCta": "Reconectar Google",
+  "googleConversionsLoginExpiredBody": "Google dejó de aceptar la cuenta de Google que envía las conversiones de esta marca. Reconecta Google para que tus citas y ventas sigan llegando a Google Ads.",
+  "googleConversionsHeldBack": "{count, plural, one {{waiting} conversión espera} other {{waiting} conversiones esperan}} de los últimos 30 días.",
+  "googleConversionsTeammateNote": "Esta conexión de Google es de otra persona del equipo. Puede reconectarla, o puedes conectar tu propio Google Ads aquí.",
+  "googleConversionsCallbackNote": "Se conectó, pero sin permiso para enviar conversiones. Reconecta Google y deja marcada la casilla «datos de clientes en Google Ads»."
 }

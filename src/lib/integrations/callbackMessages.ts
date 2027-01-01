@@ -28,6 +28,14 @@ export function successMessage(reason?: string | null, present?: PresentCallback
       present,
     );
   }
+  // A Google Ads connect asked for the Data Manager permission and the person unticked it: the
+  // connection reads fine, but the brand's funnel conversions cannot reach Google Ads.
+  if (reason === 'datamanager_scope_missing') {
+    return presentMessage(
+      'Connected, but without permission to send conversions. Reconnect Google and keep the “customer data in Google Ads” box ticked.',
+      present,
+    );
+  }
   // The user switched off Meta's publish permissions on the consent screen: the
   // connection works for reading, but every publish would fail.
   if (reason === 'meta_missing_publish_permission') {

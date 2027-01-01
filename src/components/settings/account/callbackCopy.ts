@@ -6,6 +6,8 @@ const keys = {
     'm_8640a406f4',
   "Connected, but we could not load your YouTube channels. We'll retry on the next sync.":
     'm_42db83697a',
+  'Connected, but without permission to send conversions. Reconnect Google and keep the “customer data in Google Ads” box ticked.':
+    'googleConversionsCallbackNote',
   "Connected, but some Meta accounts may be missing. We'll keep trying to load them.":
     'm_efee455b09',
   'Connected, but this connection cannot publish. To publish, reconnect with Facebook, choose the Page linked to your Instagram business account, and keep every permission switched on.':

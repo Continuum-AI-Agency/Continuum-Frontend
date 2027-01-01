@@ -1,4 +1,5 @@
 import { getLocale, getTranslations } from 'next-intl/server';
+import { BrandGoogleConversionsNotice } from '@/components/integrations/BrandGoogleConversionsNotice';
 import { BrandMetaReconnectNotice } from '@/components/integrations/BrandMetaReconnectNotice';
 import { RevokeGrantButton } from '@/components/integrations/RevokeGrantButton';
 import { GlassPanel } from '@/components/ui/GlassPanel';
@@ -45,9 +46,13 @@ export async function BrandGrantsSection({ brandProfileId }: BrandGrantsSectionP
 
   const callerId = user?.id ?? null;
   // A Meta login Meta stopped accepting is fixed by reconnecting it; the banner sits with the
-  // connections shared with the brand because that is what it is about.
+  // connections shared with the brand because that is what it is about. So does the Google one:
+  // the login that sends the brand's conversions lacks the permission to send them.
   const reconnectNotice = (
-    <BrandMetaReconnectNotice brandProfileId={brandProfileId} viewerId={callerId} />
+    <>
+      <BrandMetaReconnectNotice brandProfileId={brandProfileId} viewerId={callerId} />
+      <BrandGoogleConversionsNotice brandProfileId={brandProfileId} />
+    </>
   );
 
   if (grants.length === 0) {

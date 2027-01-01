@@ -16,6 +16,9 @@ describe('successMessage', () => {
       'Connected, but no Google Ads accounts were found.',
     );
     expect(successMessage('meta_partial_sync')).toContain('some Meta accounts may be missing');
+    expect(successMessage('datamanager_scope_missing')).toContain(
+      'keep the “customer data in Google Ads” box ticked',
+    );
     expect(successMessage('linkedin_no_admin_pages')).toContain(
       "isn't a Super admin or Content admin of any Company Page",
     );

@@ -1315,5 +1315,12 @@
   "settingsSearchNotShown": "\"{label}\" is not shown on this page for you.",
   "membersCardDescription": "Invite people to this brand and set what each one can do. Owners cannot be removed.",
   "invitationsCardDescription": "Invites already sent. Resend one, or revoke it before it is accepted.",
-  "skillsLoadFailed": "Skills didn't load."
+  "skillsLoadFailed": "Skills didn't load.",
+  "googleConversionsReconnectTitle": "Reconnect Google to send conversions",
+  "googleConversionsReconnectBody": "So Google Ads can learn which clicks turn into a booking or a sale, your Google connection needs one new permission to send conversions. Reconnect Google and keep the “customer data in Google Ads” box ticked.",
+  "googleConversionsReconnectCta": "Reconnect Google",
+  "googleConversionsLoginExpiredBody": "Google stopped accepting the Google login that sends this brand's conversions. Reconnect Google so your bookings and sales keep reaching Google Ads.",
+  "googleConversionsHeldBack": "{waiting} {count, plural, one {conversion is} other {conversions are}} waiting from the last 30 days.",
+  "googleConversionsTeammateNote": "This Google connection belongs to a teammate. They can reconnect it, or you can connect your own Google Ads here.",
+  "googleConversionsCallbackNote": "Connected, but without permission to send conversions. Reconnect Google and keep the “customer data in Google Ads” box ticked."
 }

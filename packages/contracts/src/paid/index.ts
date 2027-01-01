@@ -6,6 +6,9 @@ export * from './audience-groups';
 export * from './conversions-api';
 // Google Ads API v25 wire shapes: the pinned version and the GoogleAdsFailure decoder.
 export * from './google-ads';
+// Google Ads offline conversions through the Data Manager API: its OAuth scope, and the brand's
+// access state the reconnect notices read.
+export * from './google-data-manager';
 // Google Ads change history (change_event) as the edge's change_history scope returns it.
 export * from './google-change-history';
 // The Optimizer's Google tab: the google-ads scopes the browser reads, and the G07/G11 constants.
