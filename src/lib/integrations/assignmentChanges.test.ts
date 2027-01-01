@@ -13,6 +13,7 @@ mock.module('@/lib/api/http', () => {
 
 import {
   assignmentChangeOf,
+  assignmentChangesSchema,
   hasAssignmentChange,
   LIVE_CONNECTION_ASSIGNMENTS_PATH,
   ownLinkedIds,
@@ -74,5 +75,20 @@ describe('saveAssignmentChanges', () => {
     expect(sent[0]?.method).toBe('POST');
     expect(sent[0]?.path).toBe(`${LIVE_CONNECTION_ASSIGNMENTS_PATH}?brandId=brand-1`);
     expect(sent[0]?.body).toEqual({ add: ['ig-new'], remove: [] });
+  });
+});
+
+describe('assignmentChangesSchema', () => {
+  it('reads a removal the Backend could not save as a refusal, not a failed answer', () => {
+    // BE #396 (review 396-1): a removal that fails mid-save comes back refused as `remove_failed`,
+    // next to the adds that were saved, instead of a 500.
+    const answer = assignmentChangesSchema.parse({
+      added: ['ig-new'],
+      removed: [],
+      unchanged: [],
+      refused: [{ integrationAccountId: 'page-1', change: 'remove', code: 'remove_failed' }],
+    });
+    expect(answer.added).toEqual(['ig-new']);
+    expect(answer.refused[0]?.code).toBe('remove_failed');
   });
 });

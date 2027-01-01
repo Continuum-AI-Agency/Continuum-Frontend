@@ -30,8 +30,10 @@ export function useAssignmentRefusalText(): (
             return uiText('assign_refused_scheduled', { v0 });
           case 'twin_is_read':
             return uiText('assign_refused_twin_is_read', { v0 });
-          default: // 'link_hidden'
+          case 'link_hidden':
             return uiText('assign_refused_link_hidden', { v0 });
+          default: // 'remove_failed'
+            return uiText('assign_refused_remove_failed', { v0 });
         }
       });
       if (refused.length > 3)
