@@ -9,11 +9,18 @@
 // and has no LiveCanvasView to publish one, so the pane publishes an empty canvas for its tab:
 // the index says the tab has no parts instead of reading it forever.
 
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, Suspense, useEffect } from 'react';
 import { useLiveProjects } from '@/lib/live/projects';
 import type { CanvasLayerIndex } from '../../index/model';
 import { publishTabIndex, tabIndexKey } from '../../index/store';
-import { CreativeProjectPane } from './CreativeProjectPane';
+import { lazyPart } from '../../now/lazyPart';
+import { LiveShimmer } from '../../states/LiveStates';
+
+// The pane (the ficha, its proposal and its campaign) is a chunk of its own: most tabs are boards,
+// and it reads with contracts' creative-workspace schemas, which stay out of Live's first load.
+const CreativeProjectPanePart = lazyPart('CreativeProjectPane', () =>
+  import('./CreativeProjectPane').then((loaded) => loaded.CreativeProjectPane),
+);
 
 /** What a ficha tab's index reads: no stream, no modules, no sections. */
 const FICHA_TAB_INDEX: CanvasLayerIndex = {
@@ -47,7 +54,9 @@ export function LiveProjectTabBody({
       className="bg-[var(--live-chrome-app)] md:absolute md:inset-0 md:overflow-y-auto"
       data-testid="live-project-tab-body"
     >
-      <CreativeProjectPane brandId={brandId} project={project} />
+      <Suspense fallback={<LiveShimmer className="m-5 h-48" />}>
+        <CreativeProjectPanePart.Component brandId={brandId} project={project} />
+      </Suspense>
     </div>
   );
 }

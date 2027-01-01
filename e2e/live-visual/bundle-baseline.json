@@ -5,7 +5,7 @@
       "name": "Live (/dashboard)",
       "route": "/dashboard",
       "source": "routeFirstLoad",
-      "baselineBytes": 4094298
+      "baselineBytes": 3783344
     },
     {
       "name": "Live share (/live-share/[token])",

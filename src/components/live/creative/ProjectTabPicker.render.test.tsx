@@ -13,12 +13,38 @@ const sent: { path: string; method: string; body: unknown }[] = [];
 let createFails: { status: number; body: unknown } | null = null;
 
 mock.module('@/lib/api/http', () => {
-  const request = async ({ path, method = 'GET', body }: { path: string; method?: string; body?: unknown }) => {
+  const request = async ({
+    path,
+    method = 'GET',
+    body,
+  }: {
+    path: string;
+    method?: string;
+    body?: unknown;
+  }) => {
     sent.push({ path, method, body });
     if (method === 'GET') return { projects: [creativeProject] };
-    if (createFails) throw new ApiError('refused', createFails.status, undefined, createFails.body as never);
-    const made = { ...creativeProject, canvasId: '00000000-0000-4000-8000-00000000c0c9', name: 'Rebajas' };
-    return { project: made, canvas: {} };
+    if (createFails)
+      throw new ApiError('refused', createFails.status, undefined, createFails.body as never);
+    const made = {
+      ...creativeProject,
+      canvasId: '00000000-0000-4000-8000-00000000c0c9',
+      name: 'Rebajas',
+    };
+    // The answer is read with contracts' schema, as the Backend's is: a whole saved canvas.
+    const canvas = {
+      id: made.canvasId,
+      brandId: CREATIVE_BRAND_ID,
+      name: made.name,
+      kind: 'saved',
+      locked: false,
+      moduleIds: [],
+      turn: 0,
+      createdBy: null,
+      createdAt: '2026-12-31T12:00:00.000Z',
+      updatedAt: '2026-12-31T12:00:00.000Z',
+    };
+    return { project: made, canvas };
   };
   return { request, http: { request } };
 });
@@ -37,7 +63,9 @@ afterEach(() => {
 
 function Picker({ suggestedName }: { suggestedName: string | null }) {
   return (
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <ProjectTabPicker brandId={CREATIVE_BRAND_ID} suggestedName={suggestedName} />
     </QueryClientProvider>
   );
@@ -47,7 +75,9 @@ describe('ProjectTabPicker', () => {
   it('offers the suggested new project and the brand’s project tabs', async () => {
     render(<Picker suggestedName="Rebajas" />);
     expect(screen.getByText('Va. ¿En qué pestaña lo armo?')).toBeTruthy();
-    expect(screen.getByTestId('project-tab-picker-new').textContent).toContain('Proyecto nuevo: “Rebajas”');
+    expect(screen.getByTestId('project-tab-picker-new').textContent).toContain(
+      'Proyecto nuevo: “Rebajas”',
+    );
     await waitFor(() => screen.getByTestId('project-tab-picker-project'));
     expect(screen.getByTestId('project-tab-picker-project').textContent).toBe('Promo enero');
   });
@@ -63,7 +93,10 @@ describe('ProjectTabPicker', () => {
     await waitFor(() => expect(heard).toHaveLength(1));
     window.removeEventListener(LIVE_PROJECT_SELECTED_EVENT, listener);
     expect(heard[0]).toMatchObject({ created: true, project: { name: 'Rebajas' } });
-    expect(sent.find((s) => s.method === 'POST')?.body).toEqual({ brandId: CREATIVE_BRAND_ID, name: 'Rebajas' });
+    expect(sent.find((s) => s.method === 'POST')?.body).toEqual({
+      brandId: CREATIVE_BRAND_ID,
+      name: 'Rebajas',
+    });
   });
 
   it('picking an existing tab announces it without making anything', async () => {

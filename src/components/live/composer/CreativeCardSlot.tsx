@@ -10,13 +10,17 @@
 import type { CreativeProposalFrameData, LiveProject } from '@continuum/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { memo, Suspense, useEffect } from 'react';
-import { CreativeProposalCards } from '@/components/jaina/CreativeProposalCards';
 import { liveProjectKeys, rereadProjectProposals } from '@/lib/live/projects';
 import { lazyPart } from '../now/lazyPart';
 import { type ChatLocale, useChatLocale } from './copy';
 import type { PlacedProposal } from './creativeCards';
 import type { ChosenTab } from './transcript';
 
+// The pointer card is the chat's own chunk too: it reads with the frames' schemas, which stay out
+// of Live's first-load JS (creativeCards.ts loads them with this module once a frame arrives).
+const CreativeProposalCardsPart = lazyPart('CreativeProposalCards', () =>
+  import('@/components/jaina/CreativeProposalCards').then((loaded) => loaded.CreativeProposalCards),
+);
 const LiveCreativeCardPart = lazyPart('LiveCreativeCard', () =>
   import('../creative/LiveCreativeCard').then((loaded) => loaded.LiveCreativeCard),
 );
@@ -25,44 +29,46 @@ const ProjectTabPickerPart = lazyPart('ProjectTabPicker', () =>
 );
 
 /** One proposal of a project. Keyed by revision: a newer frame mounts it again, so it reads again. */
-const ProjectProposal = memo(function ProjectProposal({
-  brandId,
-  canvasId,
-  proposal,
-  locale,
-}: {
-  brandId: string;
-  canvasId: string;
-  proposal: CreativeProposalFrameData;
-  locale: ChatLocale;
-}) {
-  const queryClient = useQueryClient();
-  const { sessionId } = proposal;
-  // The tab's pane shows the same proposal and has no other word that it changed.
-  useEffect(() => {
-    void rereadProjectProposals(
-      queryClient,
-      brandId,
-      canvasId,
-      liveProjectKeys.proposal(brandId, canvasId, sessionId),
+const ProjectProposal = memo(
+  function ProjectProposal({
+    brandId,
+    canvasId,
+    proposal,
+    locale,
+  }: {
+    brandId: string;
+    canvasId: string;
+    proposal: CreativeProposalFrameData;
+    locale: ChatLocale;
+  }) {
+    const queryClient = useQueryClient();
+    const { sessionId } = proposal;
+    // The tab's pane shows the same proposal and has no other word that it changed.
+    useEffect(() => {
+      void rereadProjectProposals(
+        queryClient,
+        brandId,
+        canvasId,
+        liveProjectKeys.proposal(brandId, canvasId, sessionId),
+      );
+    }, [queryClient, brandId, canvasId, sessionId]);
+    return (
+      <Suspense fallback={null}>
+        <LiveCreativeCardPart.Component
+          brandId={brandId}
+          canvasId={canvasId}
+          sessionId={sessionId}
+          fallbackLocale={locale}
+          fallback={<CreativeProposalCardsPart.Component proposals={[proposal]} />}
+        />
+      </Suspense>
     );
-  }, [queryClient, brandId, canvasId, sessionId]);
-  return (
-    <Suspense fallback={null}>
-      <LiveCreativeCardPart.Component
-        brandId={brandId}
-        canvasId={canvasId}
-        sessionId={sessionId}
-        fallbackLocale={locale}
-        fallback={<CreativeProposalCards proposals={[proposal]} />}
-      />
-    </Suspense>
-  );
-}, (a, b) =>
-  a.brandId === b.brandId &&
-  a.canvasId === b.canvasId &&
-  a.locale === b.locale &&
-  a.proposal.sessionId === b.proposal.sessionId,
+  },
+  (a, b) =>
+    a.brandId === b.brandId &&
+    a.canvasId === b.canvasId &&
+    a.locale === b.locale &&
+    a.proposal.sessionId === b.proposal.sessionId,
 );
 
 export function CreativeCardSlot({
@@ -88,7 +94,11 @@ export function CreativeCardSlot({
   }
   return (
     <>
-      <CreativeProposalCards proposals={pointers} />
+      {pointers.length > 0 ? (
+        <Suspense fallback={null}>
+          <CreativeProposalCardsPart.Component proposals={pointers} />
+        </Suspense>
+      ) : null}
       {cards.map(({ proposal, canvasId }) => (
         <ProjectProposal
           key={`${proposal.proposalId}:${proposal.revision}`}
