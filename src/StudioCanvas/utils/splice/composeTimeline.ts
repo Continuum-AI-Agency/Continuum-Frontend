@@ -42,7 +42,7 @@ import type { SpliceProgress, SpliceResult } from './spliceClips';
 import { resolveTimelineAudioEnvelope } from './timelineAudioEnvelope';
 import { feedTimelineAudio } from './timelineAudioWindows';
 import { absolutePlacements, scheduleTimeline, snapshotRun } from './timelineSchedule';
-import { type TimelineVideoEncoding, timelineVideoEncoding } from './timelineVideoSource';
+import { type TimelineVideoTrack, timelineVideoTrack } from './timelineVideoTrack';
 
 // Timeline renderer for the Video Editor (timelineEditor) node. Sibling to
 // spliceClips concatenates video clips; this higher-level renderer composes an
@@ -255,6 +255,8 @@ type PreparedItem = {
   | {
       kind: 'video';
       source: AudioSourceLease;
+      /** The same file, opened again for the sound, which plays through it at its own pace. */
+      sound: AudioSourceLease;
       range: { startSec: number; endSec: number; durationSec: number; decodableEndSec?: number };
       // Output seconds this clip occupies after speed (range.durationSec / speed).
       outputDurationSec: number;
@@ -442,7 +444,7 @@ async function prepareOverlays(
           ? overlay.durationSec
           : Math.max(0.1, (trimEnd - trimStart) / speed),
       sourceStartSec: trimStart,
-      audioSource: source,
+      audioSource: media.source(overlay.blob),
       sourceEndSec: trimEnd,
       muteAudio: Boolean(overlay.muteAudio),
       volume: typeof overlay.volume === 'number' && overlay.volume >= 0 ? overlay.volume : 1,
@@ -603,7 +605,10 @@ export async function renderTimeline(
   mb: MediabunnyModule,
   options: ComposeTimelineOptions,
 ): Promise<SpliceResult> {
-  const { items, signal } = options;
+  const { items } = options;
+  // The picture and the sound are made side by side: when one fails, this stops the other.
+  const stop = new AbortController();
+  const signal = options.signal ? AbortSignal.any([options.signal, stop.signal]) : stop.signal;
   throwIfAborted(signal);
   // Anything this render cannot do is refused before a single source is opened.
   const authored = authoredPlacements(items);
@@ -626,7 +631,9 @@ export async function renderTimeline(
   let targetHeight = 0;
   let cancelOutput: (() => Promise<void>) | undefined;
   let outputFinalized = false;
-  let videoEncoding: TimelineVideoEncoding | undefined;
+  let video: TimelineVideoTrack | undefined;
+  let sound: Promise<void> | undefined;
+  let soundFailure: { error: unknown } | undefined;
 
   try {
     for (let i = 0; i < items.length; i += 1) {
@@ -716,6 +723,7 @@ export async function renderTimeline(
       prepared.push({
         kind: 'video',
         source,
+        sound: media.source(item.blob),
         range: {
           startSec: trimStart,
           endSec: authoredEnd,
@@ -755,18 +763,17 @@ export async function renderTimeline(
       target: new mb.BufferTarget(),
     });
     cancelOutput = () => output.cancel();
-    // Limited-range BT.709 4:2:0, converted on the GPU: the browser's own RGB conversion is full range.
-    videoEncoding = timelineVideoEncoding(
+    // Limited-range BT.709 4:2:0: the browser's own RGB conversion is full range.
+    video = timelineVideoTrack(
       mb,
       {
         codec: options.videoCodec ?? 'avc',
         bitrate: options.videoBitrate ?? DEFAULT_VIDEO_BITRATE,
       },
-      targetWidth,
-      targetHeight,
+      offscreen,
     );
-    const videoSource = new mb.CanvasSource(offscreen, videoEncoding.config);
-    output.addVideoTrack(videoSource, {
+    const videoSource = video.frames;
+    output.addVideoTrack(video.track, {
       ...(options.frameRate !== undefined ? { frameRate: options.frameRate } : {}),
     });
     const audioBitrate = options.audioBitrate ?? DEFAULT_AUDIO_BITRATE;
@@ -909,6 +916,60 @@ export async function renderTimeline(
       });
     };
 
+    // Audio: one PCM mix for the whole timeline, a window at a time, made while the picture is
+    // drawn. Base video clips build the plan here; overlay and bed tracks add themselves below.
+    // Cross-dissolve overlaps sum via complementary fade envelopes (= a crossfade); color-ramp
+    // transitions (fade/dip) fade audio to silence over the same window. Always fed (a silent
+    // master when nothing has audio) so the audio track spans the video.
+    const audioPlan: AudioPlanItem[] = [];
+    for (let i = 0; i < prepared.length; i += 1) {
+      const item = prepared[i];
+      if (item.kind !== 'video' || item.muteAudio) continue;
+      const src = items[i];
+      const place = placements[i];
+      const envelope = resolveTimelineAudioEnvelope({
+        gain: src.volume,
+        audioFadeClock: src.audioFadeClock,
+        manualFadeInSec: src.audioFadeInSec,
+        manualFadeOutSec: src.audioFadeOutSec,
+        transitionFadeInSec: Math.max(place.inOverlapSec, item.headFade?.durationSec ?? 0),
+        transitionFadeOutSec: Math.max(place.outOverlapSec, item.tailFade?.durationSec ?? 0),
+      });
+      audioPlan.push({
+        input: item.sound,
+        sourceStartSec: item.range.startSec,
+        sourceEndSec: item.range.endSec,
+        speed: item.range.durationSec / item.outputDurationSec,
+        ...(item.clock ? { clock: item.clock } : {}),
+        outputStartSec: place.outputStartSec,
+        volumeKeyframes: src.volumeKeyframes,
+        keyframeOffsetSec: src.keyframeOffsetSec,
+        ...envelope,
+      });
+    }
+    // Overlay-track audio floats on top at each overlay's absolute startSec.
+    for (const overlay of preparedOverlays) {
+      if (!overlay.audioSource || overlay.muteAudio) continue;
+      audioPlan.push({
+        input: overlay.audioSource,
+        sourceStartSec: overlay.sourceStartSec,
+        sourceEndSec: overlay.sourceEndSec,
+        speed: overlay.speed,
+        outputStartSec: overlay.startSec,
+        gain: overlay.volume,
+        fadeInSec: overlay.audioFadeInSec,
+        fadeOutSec: overlay.audioFadeOutSec,
+      });
+    }
+    audioPlan.push(...buildAudioBedPlanItems(preparedAudio));
+    if (options.frameTimeSec === undefined) {
+      sound = feedTimelineAudio(mb, audioSource, audioPlan, totalDuration, signal);
+      sound.catch((error) => {
+        soundFailure ??= { error };
+        stop.abort();
+      });
+    }
+
     let releasedItems = 0;
     /** Let go of the main-track media before item `index`: runs only move forward. */
     const releaseItemsBefore = (index: number) => {
@@ -1002,53 +1063,8 @@ export async function renderTimeline(
       };
     }
 
-    // Audio: one PCM mix for the whole timeline, a window at a time. Base video clips build the
-    // plan here; overlay and bed tracks add themselves below. Cross-dissolve
-    // overlaps sum via complementary fade envelopes (= a crossfade); color-ramp
-    // transitions (fade/dip) fade audio to silence over the same window. Always fed
-    // (a silent master when nothing has audio) so the audio track spans the video.
-    const audioPlan: AudioPlanItem[] = [];
-    for (let i = 0; i < prepared.length; i += 1) {
-      const item = prepared[i];
-      if (item.kind !== 'video' || item.muteAudio) continue;
-      const src = items[i];
-      const place = placements[i];
-      const envelope = resolveTimelineAudioEnvelope({
-        gain: src.volume,
-        audioFadeClock: src.audioFadeClock,
-        manualFadeInSec: src.audioFadeInSec,
-        manualFadeOutSec: src.audioFadeOutSec,
-        transitionFadeInSec: Math.max(place.inOverlapSec, item.headFade?.durationSec ?? 0),
-        transitionFadeOutSec: Math.max(place.outOverlapSec, item.tailFade?.durationSec ?? 0),
-      });
-      audioPlan.push({
-        input: item.source,
-        sourceStartSec: item.range.startSec,
-        sourceEndSec: item.range.endSec,
-        speed: item.range.durationSec / item.outputDurationSec,
-        ...(item.clock ? { clock: item.clock } : {}),
-        outputStartSec: place.outputStartSec,
-        volumeKeyframes: src.volumeKeyframes,
-        keyframeOffsetSec: src.keyframeOffsetSec,
-        ...envelope,
-      });
-    }
-    // Overlay-track audio floats on top at each overlay's absolute startSec.
-    for (const overlay of preparedOverlays) {
-      if (!overlay.audioSource || overlay.muteAudio) continue;
-      audioPlan.push({
-        input: overlay.audioSource,
-        sourceStartSec: overlay.sourceStartSec,
-        sourceEndSec: overlay.sourceEndSec,
-        speed: overlay.speed,
-        outputStartSec: overlay.startSec,
-        gain: overlay.volume,
-        fadeInSec: overlay.audioFadeInSec,
-        fadeOutSec: overlay.audioFadeOutSec,
-      });
-    }
-    audioPlan.push(...buildAudioBedPlanItems(preparedAudio));
-    await feedTimelineAudio(mb, audioSource, audioPlan, totalDuration, signal);
+    await videoSource.flush();
+    await sound;
     throwIfAborted(signal);
 
     await output.finalize();
@@ -1080,15 +1096,21 @@ export async function renderTimeline(
       width: targetWidth,
       height: targetHeight,
       color: {
-        path: videoEncoding.path,
-        ...(videoEncoding.reason ? { reason: videoEncoding.reason } : {}),
+        path: video.path,
+        ...(video.reason ? { reason: video.reason } : {}),
       },
     };
+  } catch (error) {
+    // Stopping the picture for a failed sound throws an AbortError; the sound's own error says why.
+    throw soundFailure ? soundFailure.error : error;
   } finally {
+    // The sound ends before the output it writes to and the sources it reads are closed.
+    stop.abort();
+    await sound?.catch(() => undefined);
     if (cancelOutput && !outputFinalized) {
       await cancelOutput().catch(() => undefined);
     }
-    videoEncoding?.dispose();
+    video?.dispose();
     // Decoders close before the sources they read.
     for (const overlay of preparedOverlays) await releaseOverlays([overlay]).catch(() => undefined);
     for (const group of preparedGroups) await releaseGroup(group).catch(() => undefined);
