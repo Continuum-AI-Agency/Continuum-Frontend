@@ -186,7 +186,7 @@ const ES: ChatCopy = {
   },
   thinking: 'Leyendo…',
   reads: 'Leyó',
-  openInJaina: 'Abrir en Jaina',
+  openInJaina: 'Abrir en Chat',
   failed: 'No llegó la pregunta. Intenta de nuevo.',
   reading: {
     paid: 'Leyendo tu pauta',
@@ -328,7 +328,7 @@ const EN: ChatCopy = {
   },
   thinking: 'Reading…',
   reads: 'Read',
-  openInJaina: 'Open in Jaina',
+  openInJaina: 'Open in Chat',
   failed: 'The question did not arrive. Try again.',
   reading: {
     paid: 'Reading your ads',

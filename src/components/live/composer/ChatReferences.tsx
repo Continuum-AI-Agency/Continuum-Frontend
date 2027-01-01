@@ -25,7 +25,7 @@ const WORDS = {
   es: {
     attached: 'Adjunto',
     remove: (title: string) => `Quitar ${title}`,
-    drop: 'Soltá el anuncio para preguntarle a Jaina sobre él',
+    drop: 'Suelta el anuncio para preguntarle a Jaina sobre él',
     placeholder: 'Pregunta sobre este anuncio (o envía para saber por qué funciona)',
     defaultQuestion: '¿Por qué funciona este anuncio y cómo hacemos nuestra versión de su ángulo?',
     competitor: 'Anuncio de competidor',
