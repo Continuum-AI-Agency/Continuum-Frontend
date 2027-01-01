@@ -12,6 +12,7 @@
   "scripts": {
     "dev": "bun run --bun next dev --turbopack",
     "build": "node scripts/build.mjs",
+    "build:i420": "node scripts/build-i420.mjs",
     "start": "next start",
     "lint": "cd .. && bun run agent:check -- --scope Continuum-Frontend",
     "check:client-ids": "node scripts/check-client-ids.mjs",

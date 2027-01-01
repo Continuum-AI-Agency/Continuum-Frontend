@@ -45,7 +45,7 @@ import {
 //
 // Usage (from Continuum-Frontend):
 //   PLAYWRIGHT_BASE_URL=https://app.beta.trycontinuum.ai bun run app:sweep:bench
-//   SWEEP_ONLY=<route name substring>  SWEEP_VIEWPORTS=390,1440  SWEEP_THEME=light|dark
+//   SWEEP_ONLY=<route name substring>  SWEEP_VIEWPORTS=390,1440  SWEEP_THEME=light|dark  SWEEP_LOCALE=en|pt-BR|es
 // Without PLAYWRIGHT_BASE_URL the config starts a dev server on :3118.
 // ---------------------------------------------------------------------------
 
@@ -68,6 +68,11 @@ const VIEWPORT_WIDTHS = (process.env.SWEEP_VIEWPORTS ?? '390,1440')
   .map((w) => Number.parseInt(w.trim(), 10))
   .filter((w) => Number.isFinite(w) && w > 0);
 const THEME = process.env.SWEEP_THEME === 'dark' ? 'dark' : 'light';
+/** The app's language for this run: en, pt-BR or es. Unset keeps the account's own. */
+const LOCALE = process.env.SWEEP_LOCALE?.trim() || null;
+/** A deployment that is not live yet. The browser stays on PLAYWRIGHT_BASE_URL, the only origin
+ *  the API answers, while the app's own files and routes come from this one. */
+const SERVE_FROM = process.env.SWEEP_SERVE_FROM?.trim().replace(/\/$/, '') || null;
 const ONLY = process.env.SWEEP_ONLY?.trim().toLowerCase() || null;
 /** How long a landing may keep loading before the sweep calls it undefined. */
 const SETTLE_MS = Number.parseInt(process.env.SWEEP_SETTLE_MS ?? '45000', 10);
@@ -208,6 +213,7 @@ async function newContext(
   await installVisualProbes(context);
   await seedTheme(context, THEME);
   const origin = new URL(process.env.PLAYWRIGHT_BASE_URL as string).origin;
+  if (LOCALE) await context.addCookies([{ name: 'NEXT_LOCALE', value: LOCALE, url: origin }]);
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = request.url();
@@ -234,6 +240,15 @@ async function newContext(
     ) {
       guardHits.push(`${request.method()} ${url.slice(0, 160)}`);
       await route.abort('blockedbyclient');
+      return;
+    }
+    if (SERVE_FROM && new URL(url).origin === origin) {
+      const response = await route.fetch({
+        url: SERVE_FROM + url.slice(origin.length),
+        maxRedirects: 0,
+        timeout: 60_000,
+      });
+      await route.fulfill({ response });
       return;
     }
     await route.continue();

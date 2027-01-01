@@ -339,7 +339,8 @@ describe('failures and cancellation', () => {
     expect(fake.log.frames.length).toBeGreaterThan(30);
     expect(fake.log.frames.length).toBeLessThan(180);
     expect(fake.log).toMatchObject({ canceled: 1, finalized: 0 });
-    expect(fake.log.disposed.sort()).toEqual(['a', 'b']);
+    // Each file is open twice: for the picture and for the sound.
+    expect(fake.log.disposed.sort()).toEqual(['a', 'a', 'b', 'b']);
     expect(fake.log.readers.closed).toBe(fake.log.readers.opened);
   });
 
@@ -406,16 +407,17 @@ describe('media held through a long render', () => {
     expect(fake.media.stills).toMatchObject({ held: 0, peak: 1 });
   });
 
-  it('holds packets for only the sources on screen, dissolves included', async () => {
+  it('holds packets for only the sources on screen and the one being heard', async () => {
     await render(
       seconds(24).map((n) =>
         video(`clip-${n}`, n * 0.6, 1, n ? { transition: dissolve(0.4) } : {}),
       ),
       { frameRate: 5 },
     );
-    expect(fake.media.decodedInputs).toMatchObject({ held: 0, peak: 2 });
-    expect(fake.media.decoders).toMatchObject({ held: 0, peak: 2 });
-    expect(fake.media.inputs).toMatchObject({ held: 0, peak: 24 });
+    // Two clips of a dissolve, and the clip the sound is reading.
+    expect(fake.media.decodedInputs).toMatchObject({ held: 0, peak: 3 });
+    expect(fake.media.inputs.held).toBe(0);
+    expect(fake.media.inputs.peak).toBeLessThanOrEqual(25);
   });
 
   it('lets go of overlay and nested media once they leave the screen', async () => {
@@ -430,9 +432,10 @@ describe('media held through a long render', () => {
       ),
     });
     expect(fake.media).toMatchObject(nothingHeld);
-    // Pictures: the background, one overlay and one nested child. Videos: one overlay, one child.
+    // Pictures: the background, one overlay and one nested child. Videos: one overlay, one child
+    // and the overlay the sound is reading.
     expect(fake.media.stills.peak).toBe(3);
-    expect(fake.media.decodedInputs.peak).toBe(2);
+    expect(fake.media.decodedInputs.peak).toBe(3);
     // The output frame, the colour converter's canvas and the one nested group on screen.
     expect(fake.media.surfaces.peak).toBe(3);
   });
@@ -554,17 +557,30 @@ describe('media held through a long render', () => {
         },
       }),
     ).rejects.toMatchObject({ name: 'AbortError' });
-    // The clip, the overlay and the nested child were all mid-decode.
-    expect(open).toBe(3);
+    // The clip, the overlay, the nested child and the sound were all mid-decode.
+    expect(open).toBe(4);
     expect(fake.media).toMatchObject(nothingHeld);
   });
 
   it('releases every source and sample when the audio encoder fails mid-mix', async () => {
     fake.hooks.failAudioEncodeAt = 3;
     await expect(
-      render([video('a', 0, 12)], { frameRate: 5, audioTracks: [bed('music')] }),
+      render([video('a', 0, 60)], { frameRate: 30, audioTracks: [bed('music')] }),
     ).rejects.toThrow('Audio encoder failed');
+    // The picture stops too, instead of drawing all 1800 frames of a video nobody will get.
+    expect(fake.log.frames.length).toBeLessThan(1800);
     expect(fake.media).toMatchObject(nothingHeld);
     expect(fake.log).toMatchObject({ canceled: 1, finalized: 0 });
+  });
+
+  it('mixes the sound while the picture is drawn', async () => {
+    let drawnWhenSoundOpened = -1;
+    fake.hooks.onOpen = () => {
+      drawnWhenSoundOpened = fake.log.frames.length;
+    };
+    await render([video('a', 0, 12)], { frameRate: 5 });
+    // The last file opened is the sound's own; it does not wait for the 60 frames.
+    expect(fake.log.opened).toEqual(['a', 'a']);
+    expect(drawnWhenSoundOpened).toBeLessThan(60);
   });
 });

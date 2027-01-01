@@ -6,8 +6,11 @@
 // composed frame goes through one WebGL2 draw into limited-range BT.709 I420 (Y 16-235,
 // Cb/Cr 16-240, 2x2 chroma average) that is read back once and handed to the encoder as YUV,
 // labelled bt709 / bt709 / bt709 / limited. The encoder then has nothing to convert. Where WebGL2
-// is software (Continuum Render has no GPU) the same sums run directly on the CPU. Without WebGL2
+// is software (Continuum Render has no GPU) the same sums run on the CPU, in a worker of their own
+// (timelineVideoTrack.ts). Without WebGL2
 // (or past its size limits) the export keeps the RGB path and says so once.
+
+import { type CpuI420, createSimdI420, SIMD_WEIGHT_BITS } from './i420Simd';
 
 type MediabunnyModule = typeof import('mediabunny');
 type VideoEncodingConfig = import('mediabunny').VideoEncodingConfig;
@@ -144,7 +147,7 @@ void main() {
 
 export type Converter = {
   /** The frame's I420 bytes in `i420Layout` order; the buffer is reused by the next call. */
-  convert: (frame: VideoSample) => Uint8Array | Promise<Uint8Array>;
+  convert: (frame: VideoSample) => Uint8Array;
   dispose: () => void;
 };
 
@@ -165,25 +168,53 @@ const ONE = 1 << FRACTION_BITS;
 const HALF = ONE / 2 + 2;
 /** A 2x2 block adds up to 4 x 255. */
 const BLOCK_STEPS = 4 * 255 + 1;
-/** What one channel adds to a sum, at each value the channel (or a block's total of it) takes. */
-const channelTable = (steps: number, weight: number): Int32Array =>
-  Int32Array.from({ length: steps }, (_, value) =>
-    Math.round((value * weight * ONE) / (steps - 1)),
+/** One step of a channel (or of a block's total of it) in a sum, in `SIMD_WEIGHT_BITS` bits. */
+const stepWeight = (steps: number, weight: number): number =>
+  Math.round((weight * 2 ** SIMD_WEIGHT_BITS) / (steps - 1));
+/** What one channel adds to a sum, at each value it takes. i420Simd.rs works out the same numbers. */
+const channelTable = (steps: number, weight: number): Int32Array => {
+  const step = stepWeight(steps, weight);
+  return Int32Array.from({ length: steps }, (_, value) =>
+    Math.round((value * step) / 2 ** (SIMD_WEIGHT_BITS - FRACTION_BITS)),
   );
-type ChannelTables = [r: Int32Array, g: Int32Array, b: Int32Array];
+};
+type PerChannel<T> = [r: T, g: T, b: T];
+type ChannelTables = PerChannel<Int32Array>;
+const cbScale = 224 / (2 * (1 - BT709_KB));
+const crScale = 224 / (2 * (1 - BT709_KR));
+/** Each sum's red, green and blue weights. */
+const Y_WEIGHTS: PerChannel<number> = [219 * BT709_KR, 219 * BT709_KG, 219 * BT709_KB];
+const CB_WEIGHTS: PerChannel<number> = [
+  -cbScale * BT709_KR,
+  -cbScale * BT709_KG,
+  cbScale * (1 - BT709_KB),
+];
+const CR_WEIGHTS: PerChannel<number> = [
+  crScale * (1 - BT709_KR),
+  -crScale * BT709_KG,
+  -crScale * BT709_KB,
+];
+/** In the order of a pixel's bytes: low, middle, high. */
+const byByte = <T>([r, g, b]: PerChannel<T>, order: 'RGBA' | 'BGRA'): PerChannel<T> =>
+  order === 'RGBA' ? [r, g, b] : [b, g, r];
+/** What i420Simd.rs is handed for a pixel order: Y's, Cb's and Cr's step weights. */
+export const simdWeights = (order: 'RGBA' | 'BGRA'): Int32Array =>
+  Int32Array.from([
+    ...byByte(Y_WEIGHTS, order).map((weight) => stepWeight(256, weight)),
+    ...byByte(CB_WEIGHTS, order).map((weight) => stepWeight(BLOCK_STEPS, weight)),
+    ...byByte(CR_WEIGHTS, order).map((weight) => stepWeight(BLOCK_STEPS, weight)),
+  ]);
 let tables: { y: ChannelTables; cb: ChannelTables; cr: ChannelTables } | undefined;
 function colourTables() {
-  const cbScale = 224 / (2 * (1 - BT709_KB));
-  const crScale = 224 / (2 * (1 - BT709_KR));
-  const of = (steps: number, r: number, g: number, b: number): ChannelTables => [
+  const of = (steps: number, [r, g, b]: PerChannel<number>): ChannelTables => [
     channelTable(steps, r),
     channelTable(steps, g),
     channelTable(steps, b),
   ];
   tables ??= {
-    y: of(256, 219 * BT709_KR, 219 * BT709_KG, 219 * BT709_KB),
-    cb: of(BLOCK_STEPS, -cbScale * BT709_KR, -cbScale * BT709_KG, cbScale * (1 - BT709_KB)),
-    cr: of(BLOCK_STEPS, crScale * (1 - BT709_KR), -crScale * BT709_KG, -crScale * BT709_KB),
+    y: of(256, Y_WEIGHTS),
+    cb: of(BLOCK_STEPS, CB_WEIGHTS),
+    cr: of(BLOCK_STEPS, CR_WEIGHTS),
   };
   return tables;
 }
@@ -202,12 +233,9 @@ export function rgbToI420(
   const { width, height } = layout;
   const [yPlane, uPlane, vPlane] = layout.planes;
   const { y, cb, cr } = colourTables();
-  // By the byte each one reads: low, middle, high.
-  const byByte = ([r, g, b]: ChannelTables): ChannelTables =>
-    order === 'RGBA' ? [r, g, b] : [b, g, r];
-  const [y0, y1, y2] = byByte(y);
-  const [cb0, cb1, cb2] = byByte(cb);
-  const [cr0, cr1, cr2] = byByte(cr);
+  const [y0, y1, y2] = byByte(y, order);
+  const [cb0, cb1, cb2] = byByte(cb, order);
+  const [cr0, cr1, cr2] = byByte(cr, order);
   const luma = 16 * ONE + HALF;
   const chroma = 128 * ONE + HALF;
   for (let row = 0; row < height; row += 2) {
@@ -243,24 +271,24 @@ export function rgbToI420(
 /** Chrome's stand-in for a missing GPU: it runs the shader on the CPU, one pixel at a time. */
 const SOFTWARE_GL = /swiftshader/i;
 
-/** The converter for a browser whose WebGL2 is itself software: the same picture for less work. */
-function createCpuConverter(layout: I420Layout): Converter {
+/** `rgbToI420` with buffers of its own, in the shape `createSimdI420` has. */
+export function tableConverter(layout: I420Layout): CpuI420 {
   const pixels = new Uint32Array(layout.width * layout.height);
   const bytes = new Uint8Array(layout.byteLength);
   return {
-    async convert(frame) {
-      // Chrome keeps a canvas frame as BGRA; asking for its own order is a plain copy.
-      const order = frame.format === 'BGRA' ? 'BGRA' : 'RGBA';
-      await frame.copyTo(pixels, order === frame.format ? {} : { format: order });
+    pixels,
+    convert: (order) => {
       rgbToI420(pixels, order, layout, bytes);
       return bytes;
     },
-    dispose: () => undefined,
   };
 }
 
+/** WebGL2 is itself software here: the CPU makes the same picture for less work. */
+export const ON_CPU = Symbol('convert on the CPU');
+
 /** The RGB → limited BT.709 I420 converter, or the reason there is none. */
-function createConverter(layout: I420Layout): Converter | string {
+export function createConverter(layout: I420Layout): Converter | typeof ON_CPU | string {
   if (typeof OffscreenCanvas === 'undefined') return 'OffscreenCanvas is unavailable';
   const gl = new OffscreenCanvas(1, 1).getContext('webgl2', {
     alpha: false,
@@ -273,7 +301,7 @@ function createConverter(layout: I420Layout): Converter | string {
   const driver = gl.getExtension('WEBGL_debug_renderer_info');
   if (driver && SOFTWARE_GL.test(String(gl.getParameter(driver.UNMASKED_RENDERER_WEBGL)))) {
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return createCpuConverter(layout);
+    return ON_CPU;
   }
   const limit = Math.min(
     gl.getParameter(gl.MAX_TEXTURE_SIZE) as number,
@@ -387,7 +415,7 @@ export function timelineVideoEncoding(
   base: VideoEncodingConfig,
   width: number,
   height: number,
-  converterFactory: (layout: I420Layout) => Converter | string = createConverter,
+  converterFactory: (layout: I420Layout) => Converter | string,
 ): TimelineVideoEncoding {
   const layout = i420Layout(width, height);
   const converter = converterFactory(layout);
@@ -400,12 +428,12 @@ export function timelineVideoEncoding(
     }
     return { config: base, path: 'rgb', reason: converter, dispose: () => undefined };
   }
-  const toI420 = async (sample: VideoSample): Promise<VideoSample> => {
+  const toI420 = (sample: VideoSample): VideoSample => {
     if (sample.codedWidth !== width || sample.codedHeight !== height)
       throw new Error(
         `Timeline frame is ${sample.codedWidth}x${sample.codedHeight}, the export ${width}x${height}.`,
       );
-    const bytes = await converter.convert(sample);
+    const bytes = converter.convert(sample);
     return new mb.VideoSample(bytes, {
       format: 'I420',
       codedWidth: width,
