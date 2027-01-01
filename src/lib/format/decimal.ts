@@ -1,4 +1,5 @@
 import type { UiLocale } from '@/i18n/config';
+import { intlNumberLocale } from './numberLocale';
 
 let formatters: Map<string, Intl.NumberFormat> | undefined;
 
@@ -9,7 +10,7 @@ export function formatDecimal(value: number, digits: number, locale: UiLocale = 
   const key = `${locale}:${precision}`;
   let formatter = formatters?.get(key);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, {
+    formatter = new Intl.NumberFormat(intlNumberLocale(locale), {
       minimumFractionDigits: precision,
       maximumFractionDigits: precision,
       useGrouping: false,

@@ -67,6 +67,7 @@ import {
   useClientReportTargets,
 } from '@/hooks/useClientReports';
 import { ApiError } from '@/lib/api/errors';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 
 const K = {
   title: 'weekly_client_report_07d976a',
@@ -137,18 +138,20 @@ function useFormat(report: WeeklyClientReport | undefined): Format {
   return React.useCallback(
     (metric, value) => {
       if (value === null || !report) return '—';
+      // Digits in the reader's marks: a Spanish report reads "12,424", not "12.424" (es-MX).
+      const digits = intlNumberLocale(locale);
       if (metric.unit === 'ratio')
-        return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(
+        return new Intl.NumberFormat(digits, { style: 'percent', maximumFractionDigits: 1 }).format(
           value,
         );
       if (metric.unit === 'money')
-        return new Intl.NumberFormat(locale, {
+        return new Intl.NumberFormat(digits, {
           style: 'currency',
           currency: report.brand.currency,
           // Cents only where they matter: a USD 0.36 cost per lead is not "$0".
           maximumFractionDigits: Math.abs(value) < 100 ? 2 : 0,
         }).format(value);
-      return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
+      return new Intl.NumberFormat(digits, { maximumFractionDigits: 0 }).format(value);
     },
     [locale, report],
   );

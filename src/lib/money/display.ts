@@ -13,6 +13,7 @@
 
 import { currencyGlyph, normalizeCurrencyCode } from '@continuum/contracts';
 import type { UiLocale } from '@/i18n/config';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 
 export { currencyGlyph };
 
@@ -72,7 +73,7 @@ export function formatCurrencyInColumn(
 
 function digitRuleBody(value: number, locale: string): string {
   const digits = Math.abs(value) >= 100 ? 0 : 2;
-  return new Intl.NumberFormat(locale, {
+  return new Intl.NumberFormat(intlNumberLocale(locale), {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   }).format(Math.abs(value));

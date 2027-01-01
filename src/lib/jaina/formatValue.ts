@@ -1,4 +1,5 @@
 import { matchBrowserLocale } from '@/i18n/browserLocale';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { formatCurrency as formatUiCurrency } from '@/lib/money/display';
 
 export type ValueFormat =
@@ -66,7 +67,7 @@ export function formatValue(
   format?: ValueFormat | string,
   options?: FormatOptions,
 ): string {
-  const locale = options?.locale ?? 'en-US';
+  const locale = intlNumberLocale(options?.locale ?? 'en-US');
 
   if (typeof value === 'string' && !format) return value;
 

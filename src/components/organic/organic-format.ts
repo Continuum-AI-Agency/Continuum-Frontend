@@ -5,6 +5,7 @@
 
 import type { UiLocale } from '@/i18n/config';
 import { formatDecimal } from '@/lib/format/decimal';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { formatValue } from '@/lib/jaina/formatValue';
 
 // The one token for "there is no number here", used by every formatter below and
@@ -24,7 +25,7 @@ const YMD_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 // Full grouped number (e.g. 12,431).
 export function formatNumber(value: number | undefined, locale: UiLocale = 'en'): string {
   if (value === undefined || !Number.isFinite(value)) return NO_DATA;
-  return new Intl.NumberFormat(locale).format(value);
+  return new Intl.NumberFormat(intlNumberLocale(locale)).format(value);
 }
 
 // Compact number (e.g. 12.4K).

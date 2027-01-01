@@ -1,5 +1,6 @@
 import type { useTranslations as ScaleTranslationHook } from 'next-intl';
 import type { UiLocale } from '@/i18n/config';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 
 type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 
@@ -457,7 +458,8 @@ export function decisionsSegment(
 ): HeadlineSegment {
   if (uiTranslate) {
     const text = uiTranslate('overviewDecisions', { count });
-    const figure = count === 0 ? null : new Intl.NumberFormat(uiLocale).format(count);
+    const figure =
+      count === 0 ? null : new Intl.NumberFormat(intlNumberLocale(uiLocale)).format(count);
     return { kind: 'decisions', count, figure, words: figure ? text.slice(figure.length) : text };
   }
   if (count === 0)
