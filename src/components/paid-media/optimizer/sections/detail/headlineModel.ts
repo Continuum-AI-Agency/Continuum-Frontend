@@ -34,6 +34,7 @@ import type {
   PortfolioBrief,
 } from '@continuum/contracts';
 import { heroMinImpact, heroThresholdMet, rankCandidates } from '@continuum/contracts';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type { KpiTileState } from '../../components/KpiTile';
 import { type FigureUnit, type FigureWindow, formatCurrency } from '../../format';
 import { spendState, windowState } from '../account/overviewModel';
@@ -1092,9 +1093,9 @@ const PRIOR_SHORT_KEYS = {
   d14: 'priorFortnightShort',
 } as const;
 const nativeCount = (value: number, locale: UiLocale) =>
-  new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
+  new Intl.NumberFormat(intlNumberLocale(locale), { maximumFractionDigits: 0 }).format(value);
 const nativePercent = (value: number, locale: UiLocale) =>
-  `${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Math.abs(value))}%`;
+  `${new Intl.NumberFormat(intlNumberLocale(locale), { maximumFractionDigits: 0 }).format(Math.abs(value))}%`;
 const nativeSignedPercent = (ratio: number, locale: UiLocale) =>
   `${ratio >= 0 ? '+' : '−'}${nativePercent(Math.round(ratio * 100), locale)}`;
 
@@ -1383,7 +1384,7 @@ function localizedTiles(
               : pct === 0
                 ? translate('onAmountTarget', { amount: money(target) })
                 : translate('costTargetComparison', {
-                    percent: `${pct !== null && pct > 0 ? '+' : ''}${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(pct ?? 0)}%`,
+                    percent: `${pct !== null && pct > 0 ? '+' : ''}${new Intl.NumberFormat(intlNumberLocale(locale), { maximumFractionDigits: 0 }).format(pct ?? 0)}%`,
                     direction: pct !== null && pct > 0 ? 'over' : 'under',
                     target: money(target),
                   }),

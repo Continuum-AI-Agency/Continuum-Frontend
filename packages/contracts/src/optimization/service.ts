@@ -1612,6 +1612,10 @@ export const SpendByObjectiveRowSchema = z.object({
   /** When the snapshot behind this row was taken — the panel's "as of". Absent from rows
    *  served by the RPC before it carried the column. */
   snapshot_ts: z.string().nullable().optional(),
+  /** The portfolios' currency (optimizer.portfolios.currency): the RPC sums each currency apart,
+   *  so two currencies are never one amount. Null when a portfolio has none yet; absent from rows
+   *  served by the RPC before 20261231220000_optimizer_spend_by_objective_currency. */
+  currency: z.string().nullable().optional(),
 });
 export type SpendByObjectiveRow = z.infer<typeof SpendByObjectiveRowSchema>;
 

@@ -91,7 +91,7 @@ const ES: Copy = {
   isNew: 'Nuevo',
   openAdLibrary: 'Ver en la Biblioteca de anuncios',
   askJaina: 'Preguntar a Jaina',
-  askJainaHint: 'Arrastrá el anuncio al chat, o usá este botón, para preguntar sobre él',
+  askJainaHint: 'Arrastra el anuncio al chat, o usa este botón, para preguntar sobre él',
   open: 'Abrir',
   noPreview: 'Sin vista previa',
   noCopy: 'Sin texto',

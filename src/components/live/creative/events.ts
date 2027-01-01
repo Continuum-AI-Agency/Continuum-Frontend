@@ -10,7 +10,18 @@
 // Both are window events, the pattern Ejecutar uses (execute/events.ts), so the shell and the chat
 // subscribe once and the card stays a leaf.
 
-import { creativeCanvasPath, type LiveProject } from '@continuum/contracts';
+import type { LiveProject } from '@continuum/contracts';
+
+/**
+ * The room in Canvas; without a session the reader's own conversation opens. The same path as
+ * contracts' `creativeCanvasPath` (events.test.ts holds them equal), spelled here because that
+ * one lives in organic/creative-workspace.ts, whose schemas would ride into Live's first load.
+ */
+export function creativeCanvasPath(roomId: string, sessionId?: string | null): string {
+  const query = new URLSearchParams({ roomId, panes: 'chat,canvas' });
+  if (sessionId) query.set('sessionId', sessionId);
+  return `/organic?${query.toString()}`;
+}
 
 export const LIVE_CREATIVE_ADJUST_EVENT = 'live:creative-adjust';
 export const LIVE_PROJECT_SELECTED_EVENT = 'live:project-selected';

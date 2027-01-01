@@ -23,6 +23,7 @@ import {
   type GoogleTopCampaigns,
   GoogleTopCampaignsSchema,
 } from '@continuum/contracts';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type { FigureWindow } from '../../format';
 
 // The two reads' shapes are contracts (paid/google-tab), shared with the tab's own views.
@@ -337,7 +338,7 @@ export function percentAgainst(value: number | null, base: number | null): numbe
  *  screen counts them whole, as the Overview's leads tile does; the raw value rides on the
  *  figure node. */
 export function formatConversions(value: number, uiLocale: UiLocale = 'en'): string {
-  return value.toLocaleString(uiLocale, { maximumFractionDigits: 0 });
+  return value.toLocaleString(intlNumberLocale(uiLocale), { maximumFractionDigits: 0 });
 }
 
 /** "Sep 1 – Sep 30" from the read's own window. */

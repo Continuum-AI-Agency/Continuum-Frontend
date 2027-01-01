@@ -6,6 +6,7 @@ import type { UiLocale } from '@/i18n/config';
 // duration arithmetic live here so the two surfaces cannot drift apart.
 
 import type { AutomationRun, AutomationRunTrigger } from '@continuum/contracts';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 
 export type AutomationRunStatusPill = {
   label: string;
@@ -47,7 +48,7 @@ export function formatAutomationRunDuration(
   const seconds = Math.round((Date.parse(run.completedAt) - Date.parse(run.startedAt)) / 1000);
   if (locale !== 'en') {
     const unit = (value: number, kind: 'second' | 'minute') =>
-      new Intl.NumberFormat(locale, {
+      new Intl.NumberFormat(intlNumberLocale(locale), {
         style: 'unit',
         unit: kind,
         unitDisplay: 'narrow',

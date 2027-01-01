@@ -24,6 +24,7 @@ import { useGenerationJobsRealtime } from '@/components/organic/hooks/useGenerat
 import { useToast } from '@/components/ui/ToastProvider';
 import { type ReportJob, useReportJobsRealtime } from '@/hooks/useReportJobsRealtime';
 import { http } from '@/lib/api/http';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import {
   retryableStarterSlots,
   starterStateLine,
@@ -131,9 +132,10 @@ function fromGeneration(
       : null,
     translateLabel(display.label, t),
     active && typeof summary.pct === 'number'
-      ? new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(
-          summary.pct / 100,
-        )
+      ? new Intl.NumberFormat(intlNumberLocale(locale), {
+          style: 'percent',
+          maximumFractionDigits: 0,
+        }).format(summary.pct / 100)
       : null,
   ]
     .filter(Boolean)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { createTranslator } from 'next-intl';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import en from '../../../../../../messages/scale/en.json';
 import es from '../../../../../../messages/scale/es.json';
 import pt from '../../../../../../messages/scale/pt-BR.json';
@@ -64,7 +65,10 @@ describe('attribution UI language boundaries', () => {
       expect(header.fallback).toBeTruthy();
       expect(JSON.stringify(metrics)).toBe(before);
       expect(formatAttributionPercent(0.805, locale)).toBe(
-        new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(0.81),
+        new Intl.NumberFormat(intlNumberLocale(locale), {
+          style: 'percent',
+          maximumFractionDigits: 0,
+        }).format(0.81),
       );
       const read = '2026-09-28T10:00:01Z';
       expect(formatReadAge(read, FIXTURE_NOW, locale, t)).toBe(

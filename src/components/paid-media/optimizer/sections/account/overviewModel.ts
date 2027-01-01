@@ -1,5 +1,6 @@
 import type { useTranslations as ScaleTranslationHook } from 'next-intl';
 import type { UiLocale } from '@/i18n/config';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 
 type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 
@@ -404,17 +405,38 @@ export type HeadlineSegment =
 
 export type HeadlineSpend = { text: string; figure: FigureProps };
 
+/**
+ * The sentence when the spend covers only some of the connected platforms: the ones read say
+ * what they spent, the ones not read are named as such. `spends` is then the read platforms'
+ * spend, and `span` is unused by the partial wording. With nothing read there are no spends
+ * and the sentence says there are no figures yet.
+ */
+export type HeadlinePartial = {
+  /** The platforms whose spend the figures are ("Google"), already listed. */
+  platforms: string;
+  readCount: number;
+  /** The platforms not read in the window ("Meta"), already listed. */
+  unread: string;
+  unreadCount: number;
+  /** "7 days": the producer's window. */
+  window: string;
+};
+
 export function accountHeadlineSegments(
   {
     spends,
     span,
     decisions,
+    partial,
   }: {
     /** The account's spend, one figure per currency — never one sum across two. */
     spends: readonly HeadlineSpend[];
     /** What follows the spend: "in 7 days", "in 7 days across two platforms". */
     span: string;
     decisions: number;
+    /** Set when a connected platform was not read: the sentence then never calls the read
+     *  platforms' spend the account's (an "account spent $0.00" that left Meta out). */
+    partial?: HeadlinePartial;
   },
   uiLocale: UiLocale = 'en',
   uiTranslate?: ScaleCopy,
@@ -428,15 +450,60 @@ export function accountHeadlineSegments(
     });
     const decisionsMarker = '\uFFF0decisions\uFFF1';
     slots.set(decisionsMarker, decisionsSegment(decisions, uiLocale, uiTranslate));
-    const value = uiTranslate('overviewHeadline', {
-      spends: new Intl.ListFormat(uiLocale, { style: 'long', type: 'conjunction' }).format(markers),
-      span,
-      decisions: decisionsMarker,
-    });
+    const listedSpends = new Intl.ListFormat(uiLocale, {
+      style: 'long',
+      type: 'conjunction',
+    }).format(markers);
+    const value = !partial
+      ? uiTranslate('overviewHeadline', {
+          spends: listedSpends,
+          span,
+          decisions: decisionsMarker,
+        })
+      : partial.readCount > 0 && spends.length > 0
+        ? uiTranslate('overviewHeadlinePartial', {
+            platforms: partial.platforms,
+            readCount: partial.readCount,
+            spends: listedSpends,
+            window: partial.window,
+            unread: partial.unread,
+            unreadCount: partial.unreadCount,
+            decisions: decisionsMarker,
+          })
+        : uiTranslate('overviewHeadlineUnread', {
+            window: partial.window,
+            unread: partial.unread,
+            unreadCount: partial.unreadCount,
+            decisions: decisionsMarker,
+          });
     return value
       .split(/(\uFFF0(?:spend\d+|decisions)\uFFF1)/g)
       .filter(Boolean)
       .map((part) => slots.get(part) ?? { kind: 'text', text: part });
+  }
+  if (partial) {
+    const were = partial.unreadCount === 1 ? 'was' : 'were';
+    if (partial.readCount === 0 || spends.length === 0) {
+      return [
+        {
+          kind: 'text',
+          text: `No figures for the last ${partial.window} yet: ${partial.unread} ${were} not read in that window. `,
+        },
+        decisionsSegment(decisions, uiLocale),
+      ];
+    }
+    const segments: HeadlineSegment[] = [{ kind: 'text', text: `${partial.platforms} spent ` }];
+    spends.forEach((spend, index) => {
+      if (index > 0)
+        segments.push({ kind: 'text', text: index === spends.length - 1 ? ' and ' : ', ' });
+      segments.push({ kind: 'figure', text: spend.text, figure: spend.figure });
+    });
+    segments.push({
+      kind: 'text',
+      text: ` in ${partial.window}. ${partial.unread} ${were} not read in that window. `,
+    });
+    segments.push(decisionsSegment(decisions, uiLocale));
+    return segments;
   }
   const segments: HeadlineSegment[] = [{ kind: 'text', text: 'The account spent ' }];
   spends.forEach((spend, index) => {
@@ -457,7 +524,8 @@ export function decisionsSegment(
 ): HeadlineSegment {
   if (uiTranslate) {
     const text = uiTranslate('overviewDecisions', { count });
-    const figure = count === 0 ? null : new Intl.NumberFormat(uiLocale).format(count);
+    const figure =
+      count === 0 ? null : new Intl.NumberFormat(intlNumberLocale(uiLocale)).format(count);
     return { kind: 'decisions', count, figure, words: figure ? text.slice(figure.length) : text };
   }
   if (count === 0)
@@ -465,7 +533,7 @@ export function decisionsSegment(
   return {
     kind: 'decisions',
     count,
-    figure: count.toLocaleString(uiLocale),
+    figure: count.toLocaleString(intlNumberLocale(uiLocale)),
     words: count === 1 ? ' decision waiting.' : ' decisions waiting.',
   };
 }

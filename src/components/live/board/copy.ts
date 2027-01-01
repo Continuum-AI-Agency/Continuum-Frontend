@@ -49,7 +49,7 @@ const ES: BoardCopy = {
     no_version: 'El documento no tiene una versión que aceptar todavía.',
     live_not_enabled: 'Live no está activo para esta marca.',
   },
-  fallbackError: 'Probá de nuevo en un momento.',
+  fallbackError: 'Prueba de nuevo en un momento.',
 };
 
 const EN: BoardCopy = {

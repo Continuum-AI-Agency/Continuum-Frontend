@@ -200,6 +200,7 @@ const SCAFFOLD_GATE_BY_TOOL_NAME: Record<string, PaidScaffoldGate> = {
 };
 
 import type { PlanStatus } from '@/components/ai-elements/plan';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { jainaAccountForPlatform, jainaAccountOptions, jainaTurnAccounts } from './accountOptions';
 import type { PlanFeedbackPayload } from './components/PlanSection';
 import { deriveJainaAnchors, milestonesForJainaMessage } from './deriveJainaAnchors';
@@ -462,8 +463,10 @@ function formatMetricHint(
   if (typeof spend === 'number') {
     parts.push(
       uiTranslate
-        ? uiTranslate('helper_a87b7e181295', { v0: Math.round(spend).toLocaleString(uiLocale) })
-        : `$${Math.round(spend).toLocaleString(uiLocale)} spend`,
+        ? uiTranslate('helper_a87b7e181295', {
+            v0: Math.round(spend).toLocaleString(intlNumberLocale(uiLocale)),
+          })
+        : `$${Math.round(spend).toLocaleString(intlNumberLocale(uiLocale))} spend`,
     );
   }
   if (typeof roas === 'number') {

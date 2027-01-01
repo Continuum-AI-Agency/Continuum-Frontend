@@ -10,6 +10,7 @@ import type { UiLocale } from '@/i18n/config';
 
 import type { OptimizationMetricDefinition } from '@continuum/contracts';
 import type { InsightColumn } from '@/components/dashboard/datatable/InsightDataTable';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { formatCpa } from '../../format';
 import type { OptimizerAdsetRow } from '../../kpiColumns';
@@ -31,7 +32,7 @@ const signedPercent = (ratio: number, locale: UiLocale = 'en'): string => {
   if (locale === 'en') return delta > 0 ? `+${delta}%` : `${delta}%`;
   let formatter = percentFormatters.get(locale);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, {
+    formatter = new Intl.NumberFormat(intlNumberLocale(locale), {
       style: 'percent',
       maximumFractionDigits: 0,
       signDisplay: 'exceptZero',

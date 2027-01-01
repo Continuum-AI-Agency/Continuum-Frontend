@@ -38,6 +38,20 @@ const waiting = {
 };
 /** The reverse changes Undo filed, by id. */
 const reverses = new Set<string>();
+/** Whether the Backend read the platform back after running a change (QE-03). */
+let readBack = true;
+/** The queue with its first change writing to the platform (the recording's are all internal). */
+let firstOnPlatform = false;
+const served = () =>
+  firstOnPlatform
+    ? {
+        ...pending,
+        actions: pending.actions.map((action, i) =>
+          i === 0 ? { ...action, writesPlatform: true } : action,
+        ),
+      }
+    : pending;
+const onPlatform = (id: string) => served().actions.find((a) => a.id === id)?.writesPlatform;
 
 mock.module('@/lib/api/http', () => ({
   request: async ({
@@ -57,10 +71,15 @@ mock.module('@/lib/api/http', () => ({
       return { sources: [], changed: syncChanged };
     }
     if (route === '/api/live/actions/count') return { pending: pending.actions.length, waiting };
-    if (route === '/api/live/actions') return params.get('view') === 'history' ? history : pending;
+    if (route === '/api/live/actions') return params.get('view') === 'history' ? history : served();
     if (route === '/api/live/actions/bulk') {
       const ids = (body?.ids ?? []) as string[];
-      const results: LiveActionOutcome[] = ids.map((id) => ({ id, ok: true, status: 'executed' }));
+      const results: LiveActionOutcome[] = ids.map((id) => ({
+        id,
+        ok: true,
+        status: 'executed',
+        ...(onPlatform(id) ? { verified: readBack } : {}),
+      }));
       return { results, actions: [] };
     }
     const decide = route?.match(/^\/api\/live\/actions\/([^/]+)\/(approve|revert)$/);
@@ -74,7 +93,12 @@ mock.module('@/lib/api/http', () => ({
       }
       if (verb === 'approve' && (action || reverses.has(id)))
         return {
-          outcome: { id, ok: true, status: 'executed' },
+          outcome: {
+            id,
+            ok: true,
+            status: 'executed',
+            ...(onPlatform(id) ? { verified: readBack } : {}),
+          },
           action: { ...(action ?? pending.actions[0]), id, status: 'executed' },
         };
     }
@@ -95,6 +119,8 @@ afterEach(() => {
   calls.length = 0;
   syncChanged = 0;
   syncFails = false;
+  readBack = true;
+  firstOnPlatform = false;
 });
 
 function Providers({ children }: { children: ReactNode }) {
@@ -223,6 +249,24 @@ describe('Recommended actions', () => {
     fireEvent.click(screen.getByTestId('recommended-approve-all'));
     await waitFor(() => expect(posts('/bulk')).toHaveLength(2));
     expect((posts('/bulk')[1]?.body?.ids as string[]).length).toBe(pending.actions.length);
+  });
+
+  it('counts «aplicadas» only for changes the platform read back (QE-03)', async () => {
+    firstOnPlatform = true;
+    readBack = false;
+    drawn();
+    const [first] = await screen.findAllByTestId('recommended-action');
+    if (!first) throw new Error('no row');
+    fireEvent.click(within(first).getByTestId('recommended-action-approve'));
+    await waitFor(() => expect(screen.getByText('1 enviada sin confirmar.')).toBeTruthy());
+    expect(screen.queryByText(/aplicada/)).toBeNull();
+    // Read back: «aplicada». A change inside Continuum has no platform to read and counts as done.
+    fireEvent.click(screen.getByTestId('recommended-approve-all'));
+    await waitFor(() => expect(posts('/bulk')).toHaveLength(1));
+    const total = pending.actions.length;
+    await waitFor(() =>
+      expect(screen.getByText(`${total - 1} aplicadas, 1 enviada sin confirmar.`)).toBeTruthy(),
+    );
   });
 
   it('paused for non-payment (S5): every approve button says «En pausa» and approves nothing', async () => {

@@ -38,6 +38,7 @@ import {
   type DocumentScope,
   toDocumentRetention,
 } from '@continuum/contracts';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type {
   DocumentErrorCode,
   DocumentKind,
@@ -63,7 +64,7 @@ export function describeStep(doc: DocumentView, t?: Translator, locale = 'en'): 
     (doc.status === 'ready' ? 'ready' : doc.status === 'error' ? 'error' : 'extracting');
   const percent =
     typeof doc.progressPercent === 'number'
-      ? ` ${new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(doc.progressPercent / 100)}`
+      ? ` ${new Intl.NumberFormat(intlNumberLocale(locale), { style: 'percent', maximumFractionDigits: 0 }).format(doc.progressPercent / 100)}`
       : '';
   switch (step) {
     case 'uploading':
@@ -257,8 +258,8 @@ export function formatRetentionCountdown(
 }
 
 export function formatBytes(bytes: number, locale = 'en'): string {
-  if (bytes < 1024) return `${new Intl.NumberFormat(locale).format(bytes)} B`;
+  if (bytes < 1024) return `${new Intl.NumberFormat(intlNumberLocale(locale)).format(bytes)} B`;
   if (bytes < 1024 * 1024)
-    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(bytes / 1024)} KB`;
-  return `${new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(bytes / (1024 * 1024))} MB`;
+    return `${new Intl.NumberFormat(intlNumberLocale(locale), { maximumFractionDigits: 0 }).format(bytes / 1024)} KB`;
+  return `${new Intl.NumberFormat(intlNumberLocale(locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(bytes / (1024 * 1024))} MB`;
 }

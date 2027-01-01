@@ -49,6 +49,9 @@ export type ExecutableCopy = {
   noChanges: string;
   receiptTitle: string;
   doneAt: (time: string) => string;
+  /** A platform write nothing read back yet (QE-03): never «Aplicado». */
+  unconfirmedTitle: string;
+  sentAt: (time: string) => string;
   operation: (id: string) => string;
   on: string;
   off: string;
@@ -93,6 +96,8 @@ const ES: ExecutableCopy = {
   noChanges: 'Sin cambios todavía',
   receiptTitle: 'Hecho',
   doneAt: (time) => `Aplicado ${time}`,
+  unconfirmedTitle: 'Enviado · sin confirmar',
+  sentAt: (time) => `Enviado ${time}`,
   operation: (id) => `Operación ${id}`,
   on: 'Sí',
   off: 'No',
@@ -136,6 +141,8 @@ const EN: ExecutableCopy = {
   noChanges: 'No changes yet',
   receiptTitle: 'Done',
   doneAt: (time) => `Applied ${time}`,
+  unconfirmedTitle: 'Sent · not confirmed',
+  sentAt: (time) => `Sent ${time}`,
   operation: (id) => `Operation ${id}`,
   on: 'On',
   off: 'Off',

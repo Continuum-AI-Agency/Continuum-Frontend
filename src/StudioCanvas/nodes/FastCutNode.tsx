@@ -52,6 +52,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useSignedAssetUrls } from '@/lib/ai-studio/elements';
 import { formatDecimal } from '@/lib/format/decimal';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { GenerationPulseLoader } from '../components/GenerationPulseLoader';
 import { useNodeSelection } from '../contexts/PresenceContext';
@@ -100,7 +101,10 @@ export function FastCutNode({ id, data, selected }: NodeProps<ReactFlowNode<Fast
   const decimalLocale = useUiLocale();
   const number = useMemo(
     () =>
-      new Intl.NumberFormat(decimalLocale, { maximumSignificantDigits: 21, useGrouping: false }),
+      new Intl.NumberFormat(intlNumberLocale(decimalLocale), {
+        maximumSignificantDigits: 21,
+        useGrouping: false,
+      }),
     [decimalLocale],
   );
   const rungItems = useMemo(

@@ -105,9 +105,10 @@ import {
 import { DraftsTrashControls } from './DraftsTrashControls';
 import { MissingDraftPanel } from './MissingDraftPanel';
 import { PlannerAttentionDock } from './PlannerAttentionDock';
+import { PlannerViewBoundary, waitsForFirstDrafts } from './PlannerDraftsGate';
 import { PlannerFailureActionsProvider } from './PlannerFailureActions';
 import { PlannerReconnectBanner } from './PlannerReconnectBanner';
-import { ListViewSkeleton, MonthGridSkeleton, PlannerViewSkeleton } from './PlannerViewSkeletons';
+import { ListViewSkeleton, MonthGridSkeleton } from './PlannerViewSkeletons';
 import { PlannerWorkflowRail, resolvePlannerStage } from './PlannerWorkflowRail';
 import { usePlannerDateAnchors } from './planner-date-anchor';
 import {
@@ -817,6 +818,19 @@ function OrganicCalendarWorkspaceInner({
   }, [monthAnchorDate, setFocusedDayId]);
 
   const drafts = React.useMemo(() => calendarDays.flatMap((day) => day.slots), [calendarDays]);
+  // Until the brand's first drafts read lands the grid holds only the week scaffold: the view's
+  // skeleton stands in for an empty month (PlannerDraftsGate.tsx).
+  const waitingForDrafts = waitsForFirstDrafts({
+    brandProfileId,
+    isHydrated: isCalendarHydrated,
+    draftCount: drafts.length,
+  });
+  // The view's chunk loads alongside the drafts, not after them.
+  React.useEffect(() => {
+    if (!waitingForDrafts) return;
+    if (viewMode === 'month') void import('./OrganicMonthlyCalendar');
+    if (viewMode === 'list') void import('./OrganicListView');
+  }, [waitingForDrafts, viewMode]);
 
   // Two calendar lenses, both applied on the way to the SCREEN and never to `days`:
   //   "Planned" — when off, hide bulk-plan drafts from the week/month grids (the list view
@@ -1918,7 +1932,7 @@ function OrganicCalendarWorkspaceInner({
                         : 'grid-rows-[minmax(0,1fr)]',
                     )}
                   >
-                    <React.Suspense fallback={<PlannerViewSkeleton view={viewMode} />}>
+                    <PlannerViewBoundary waiting={waitingForDrafts} view={viewMode}>
                       <motion.div
                         key={`view-${viewMode}`}
                         initial={{ opacity: 0 }}
@@ -2008,7 +2022,7 @@ function OrganicCalendarWorkspaceInner({
                           />
                         )}
                       </motion.div>
-                    </React.Suspense>
+                    </PlannerViewBoundary>
                     {showDock ? (
                       <PlannerAttentionDock
                         dock={plannerDock}

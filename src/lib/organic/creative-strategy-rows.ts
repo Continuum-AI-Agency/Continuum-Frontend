@@ -16,6 +16,7 @@ import type {
 
 import type { UiLocale } from '@/i18n/config';
 import { formatDecimal } from '@/lib/format/decimal';
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 
 type EvidenceMetric = NonNullable<CreativeEvidenceItem['metric']>;
 
@@ -52,7 +53,10 @@ const compactNumbers = new Map<UiLocale, Intl.NumberFormat>();
 function compactNumber(locale: UiLocale) {
   let formatter = compactNumbers.get(locale);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    formatter = intlNumberFormat(locale, {
+      notation: 'compact',
+      maximumFractionDigits: 1,
+    });
     compactNumbers.set(locale, formatter);
   }
   return formatter;
@@ -67,7 +71,7 @@ export function audienceLine(
   if (audience.note) return audience.note;
   const seg = audience.segments[0];
   return seg
-    ? `${seg.label}${seg.sharePct !== null ? ` (${new Intl.NumberFormat(locale, { maximumFractionDigits: 20 }).format(seg.sharePct)}%)` : ''}`
+    ? `${seg.label}${seg.sharePct !== null ? ` (${new Intl.NumberFormat(intlNumberLocale(locale), { maximumFractionDigits: 20 }).format(seg.sharePct)}%)` : ''}`
     : null;
 }
 
@@ -86,9 +90,9 @@ export function formatMetricValue(
   const { value, unit } = metric;
   switch (unit) {
     case 'pct':
-      return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(Math.round(value * 10) / 10)}%`;
+      return `${new Intl.NumberFormat(intlNumberLocale(locale), { maximumFractionDigits: 1 }).format(Math.round(value * 10) / 10)}%`;
     case 'rate':
-      return `${new Intl.NumberFormat(locale).format(Math.round(value * 100))}%`;
+      return `${new Intl.NumberFormat(intlNumberLocale(locale)).format(Math.round(value * 100))}%`;
     case 'ratio':
       return `${formatDecimal(value, 2, locale)}×`;
     default:

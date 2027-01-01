@@ -1,5 +1,5 @@
 // Scout on the Now canvas: "Qué cambió anoche" draws each finding with before → after and why it
-// matters (or the empty sentence), and a module's "Avisame si esto cambia" form opens prefilled,
+// matters (or the empty sentence), and a module's "Avísame si esto cambia" form opens prefilled,
 // creates the watch through POST /api/live/scout/watches and shows "Scout vigila esto".
 // Synthetic brand and figures only.
 

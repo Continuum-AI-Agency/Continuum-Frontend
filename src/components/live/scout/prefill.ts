@@ -1,4 +1,4 @@
-// "Avisame si esto cambia" — what a module already says about itself, read as a Scout rule draft:
+// "Avísame si esto cambia" — what a module already says about itself, read as a Scout rule draft:
 // the metric it shows, the account / portfolio / campaign / ad set it reads, and its window. Pure;
 // a person confirms every field in the form before anything is created (AI suggests, owner approves).
 
@@ -107,9 +107,7 @@ export function scopeOfModule(module: Pick<LiveModule, 'params'>): ScoutScopeRef
 }
 
 /** A Scout rule draft from a module: alert when the metric moves 20% the wrong way. */
-export function draftFromModule(
-  module: Pick<LiveModule, 'params' | 'type' | 'spec'>,
-): ScoutDraft {
+export function draftFromModule(module: Pick<LiveModule, 'params' | 'type' | 'spec'>): ScoutDraft {
   const metric = metricOfModule(module);
   const scope = scopeOfModule(module);
   const window = windowOfModule(module);

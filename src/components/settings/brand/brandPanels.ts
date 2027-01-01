@@ -35,6 +35,7 @@ import {
   projectSectionsToBrandTokens,
   readDesignCurve,
 } from '@continuum/contracts';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 
 /** `label — note — value`. The note is what tells the reader what the number MEANS. */
 export interface SpecRow {
@@ -46,7 +47,7 @@ export interface SpecRow {
 // Three decimals: enough to reproduce a measurement, few enough to compare in a column.
 const ratio = (value: number, locale?: string): string =>
   locale
-    ? new Intl.NumberFormat(locale, {
+    ? new Intl.NumberFormat(intlNumberLocale(locale), {
         minimumFractionDigits: 3,
         maximumFractionDigits: 3,
         useGrouping: false,
@@ -54,7 +55,7 @@ const ratio = (value: number, locale?: string): string =>
     : value.toFixed(3);
 const percent = (fraction: number, locale?: string): string =>
   locale
-    ? new Intl.NumberFormat(locale, {
+    ? new Intl.NumberFormat(intlNumberLocale(locale), {
         style: 'percent',
         minimumFractionDigits: 1,
         maximumFractionDigits: 1,
@@ -442,7 +443,7 @@ const DISPLAY_LABEL_KEYS = {
   Logo: 'm_83fce83274',
   Formats: 'm_2804d9f16a',
 } as const;
-function displayLabel(value: string, t?: ReturnType<typeof useTranslations<'settings'>>) {
+export function displayLabel(value: string, t?: ReturnType<typeof useTranslations<'settings'>>) {
   return t && Object.hasOwn(DISPLAY_LABEL_KEYS, value)
     ? t(DISPLAY_LABEL_KEYS[value as keyof typeof DISPLAY_LABEL_KEYS])
     : value;

@@ -81,7 +81,11 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
   return (
     <LiveMessages>
+      {/* Keyed by brand: a brand switch (here or in another tab) re-renders this page in place, and
+          the shell's board, tab and chat state belong to the brand it was opened for. Without the
+          key the next brand asks for the previous brand's board (404) and shows «not enabled». */}
       <LiveShell
+        key={activeBrandId}
         brandId={activeBrandId}
         brandName={brandName ?? ''}
         userId={user?.id ?? null}

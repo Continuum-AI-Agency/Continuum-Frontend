@@ -1,3 +1,4 @@
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type { AnswerLanguage } from './answerLanguage';
 import { JUDGEMENT_LABEL, type Judgement, judgeDelta } from './reading';
 
@@ -8,7 +9,7 @@ export function reportSourceLabel(
   description: string | undefined,
   language: AnswerLanguage,
 ): string {
-  const shown = new Intl.NumberFormat(language).format(index);
+  const shown = new Intl.NumberFormat(intlNumberLocale(language)).format(index);
   return language === 'es'
     ? `Fuente ${shown}: ${title}${description ? ` — ${description}` : ''}`
     : `Source ${shown}: ${title}${description ? ` — ${description}` : ''}`;
@@ -31,11 +32,11 @@ export function reportMarkerLabel(
   return language === 'es' ? `Marcador ${label} en ${category}` : `Marker ${label} at ${category}`;
 }
 export function reportSeriesLabel(index: number, language: AnswerLanguage): string {
-  const shown = new Intl.NumberFormat(language).format(index);
+  const shown = new Intl.NumberFormat(intlNumberLocale(language)).format(index);
   return language === 'es' ? `Serie ${shown}` : `Series ${shown}`;
 }
 export function reportColumnLabel(index: number, language: AnswerLanguage): string {
-  const shown = new Intl.NumberFormat(language).format(index);
+  const shown = new Intl.NumberFormat(intlNumberLocale(language)).format(index);
   return language === 'es' ? `Columna ${shown}` : `Column ${shown}`;
 }
 
@@ -55,7 +56,7 @@ export function reportDeltaPresentation(
   language: AnswerLanguage,
 ): { amount: string; ariaLabel: string } {
   const magnitude = Math.abs(Math.round(value));
-  const amount = new Intl.NumberFormat(language).format(magnitude) + '%';
+  const amount = new Intl.NumberFormat(intlNumberLocale(language)).format(magnitude) + '%';
   const direction = value > 0 ? 'up' : value < 0 ? 'down' : 'neutral';
   const movement =
     direction === 'neutral'

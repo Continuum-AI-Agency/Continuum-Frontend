@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { Pill } from '@/components/kibo-ui/pill';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type { FrontendCheckpointReport } from '@/lib/jaina/schemas';
 import { useAnswerLanguage } from '../answerLanguageContext';
 
@@ -64,7 +65,7 @@ function MetricCard({ item }: { item: FrontendCheckpointReport['performance_snap
               {hasChange ? (
                 <>
                   {numericChange > 0 ? '+' : ''}
-                  {new Intl.NumberFormat(reportLocale, {
+                  {new Intl.NumberFormat(intlNumberLocale(reportLocale), {
                     style: 'percent',
                     maximumFractionDigits: 20,
                   }).format(numericChange / 100)}
@@ -142,17 +143,17 @@ function formatMetricValue(
 
   let rendered: string;
   if (resolvedFormat === 'currency') {
-    rendered = new Intl.NumberFormat(reportLocale, {
+    rendered = new Intl.NumberFormat(intlNumberLocale(reportLocale), {
       style: 'currency',
       currency: 'USD',
     }).format(value);
   } else if (resolvedFormat === 'percentage') {
-    rendered = new Intl.NumberFormat(reportLocale, {
+    rendered = new Intl.NumberFormat(intlNumberLocale(reportLocale), {
       style: 'percent',
       maximumFractionDigits: 20,
     }).format(value / 100);
   } else {
-    rendered = value.toLocaleString(reportLocale, { maximumFractionDigits: 2 });
+    rendered = value.toLocaleString(intlNumberLocale(reportLocale), { maximumFractionDigits: 2 });
   }
 
   if (prefix && resolvedFormat !== 'currency') {

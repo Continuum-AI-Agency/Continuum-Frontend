@@ -1,18 +1,16 @@
 'use client';
 
 import type { PipelineQuote } from '@continuum/contracts';
-import { useFormatter, useTranslations as useUiTranslations } from 'next-intl';
+import { useLocale, useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback } from 'react';
 import { CircleQuestionMark } from '@/components/icons';
+import { formatCurrency } from '@/lib/money/display';
 import { useNodeTitles } from '../../hooks/useNodeTitles';
 
-/** Credits (1 = USD $0.01 billed) as the money a person reads. */
+/** Credits (1 = USD $0.01 billed) as the money a person reads ("$2.30 USD"). */
 export function useBilledMoney(): (minor: number) => string {
-  const format = useFormatter();
-  return useCallback(
-    (minor: number) => format.number(minor / 100, { style: 'currency', currency: 'USD' }),
-    [format],
-  );
+  const locale = useLocale();
+  return useCallback((minor: number) => formatCurrency(minor / 100, 'USD', locale), [locale]);
 }
 
 const VISIBLE_NODES = 6;

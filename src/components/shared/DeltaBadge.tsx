@@ -2,6 +2,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { ArrowDownRight, ArrowUpRight, Minus } from '@/components/icons';
 import { judgeDelta } from '@/components/paid-media/jaina/reading';
 import type { UiLocale } from '@/i18n/config';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 
 type DeltaPresentation = { amount: string; ariaLabel: string };
@@ -27,7 +28,7 @@ function formatMagnitude(magnitude: number, isPercent: boolean, locale: UiLocale
   const key = `${locale}:${isPercent}`;
   let formatter = formats.get(key);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, {
+    formatter = new Intl.NumberFormat(intlNumberLocale(locale), {
       style: isPercent ? 'percent' : 'decimal',
       maximumFractionDigits: 0,
     });

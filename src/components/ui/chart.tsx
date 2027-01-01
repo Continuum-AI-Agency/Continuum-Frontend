@@ -3,7 +3,7 @@ import { useLocale } from 'next-intl';
 
 import * as React from 'react';
 import * as RechartsPrimitive from 'recharts';
-
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 
 const THEMES = { light: '', dark: ':is(.dark, [data-theme="dark"])' } as const;
@@ -140,7 +140,10 @@ function ChartTooltipContent({
 }) {
   const { config } = useChart();
   const locale = useLocale();
-  const numberFormat = React.useMemo(() => new Intl.NumberFormat(locale), [locale]);
+  const numberFormat = React.useMemo(
+    () => new Intl.NumberFormat(intlNumberLocale(locale)),
+    [locale],
+  );
 
   const tooltipLabel = React.useMemo(() => {
     if (hideLabel || !payload?.length) {
@@ -242,7 +245,7 @@ function ChartTooltipContent({
                         <span className="text-foreground font-mono font-medium tabular-nums">
                           {typeof item.value === 'number'
                             ? numberFormat.format(item.value)
-                            : item.value.toLocaleString()}
+                            : String(item.value)}
                         </span>
                       )}
                     </div>

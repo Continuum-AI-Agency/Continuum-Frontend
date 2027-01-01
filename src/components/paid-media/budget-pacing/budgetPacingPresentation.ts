@@ -1,4 +1,5 @@
 import type { UiLocale } from '@/i18n/config';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 
 export type RangeOption = '7d' | '14d' | '30d' | 'all';
 export type BudgetRangeOption = Readonly<{
@@ -22,7 +23,7 @@ const dayFormatters = new Map<UiLocale, Intl.NumberFormat>();
 export function formatBudgetPacingCurrency(value: number, locale: UiLocale = 'en'): string {
   let formatter = currencyFormatters.get(locale);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, {
+    formatter = new Intl.NumberFormat(intlNumberLocale(locale), {
       style: 'currency',
       currency: 'USD',
       maximumFractionDigits: 0,
@@ -36,7 +37,7 @@ export function formatBudgetPacingCurrency(value: number, locale: UiLocale = 'en
 export function formatBudgetPacingPercent(value: number, locale: UiLocale = 'en'): string {
   let formatter = percentFormatters.get(locale);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, {
+    formatter = new Intl.NumberFormat(intlNumberLocale(locale), {
       style: 'percent',
       minimumFractionDigits: 1,
       maximumFractionDigits: 1,
@@ -54,7 +55,7 @@ export function getBudgetPacingRangeOptions(
 ): ReadonlyArray<BudgetRangeOption> {
   let day = locale === 'en' ? undefined : dayFormatters.get(locale);
   if (locale !== 'en' && !day) {
-    day = new Intl.NumberFormat(locale, {
+    day = new Intl.NumberFormat(intlNumberLocale(locale), {
       style: 'unit',
       unit: 'day',
       unitDisplay: 'narrow',

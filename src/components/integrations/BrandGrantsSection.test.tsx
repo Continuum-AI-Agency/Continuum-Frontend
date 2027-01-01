@@ -15,6 +15,7 @@ mock.module('server-only', () => ({}));
 const intlServer = await import('next-intl/server');
 mock.module('next-intl/server', () => ({
   ...intlServer,
+  getLocale: async () => 'en',
   getTranslations: async (namespace?: string) =>
     createTranslator({ locale: 'en', messages: connectionTestMessages, namespace }),
 }));

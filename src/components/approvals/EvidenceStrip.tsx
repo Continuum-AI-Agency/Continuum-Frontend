@@ -2,6 +2,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { useApprovalFormatters } from './formatters';
 
@@ -155,7 +156,7 @@ function computeDeltas(
     }
     out[actualKey] = {
       label: t('m_644defb39b', {
-        value: new Intl.NumberFormat(locale, {
+        value: new Intl.NumberFormat(intlNumberLocale(locale), {
           style: 'percent',
           signDisplay: 'exceptZero',
           maximumFractionDigits: 0,

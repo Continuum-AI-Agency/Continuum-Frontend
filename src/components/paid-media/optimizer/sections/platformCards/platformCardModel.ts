@@ -15,6 +15,7 @@ import {
   type PlatformCard,
   PlatformCardSchema,
 } from '@continuum/contracts';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { formatCurrency } from '../../format';
 import { type AdPlatform, PLATFORM_NAMES } from '../platforms/platformTabsModel';
 
@@ -298,7 +299,9 @@ export function budgetProjectionLabel(
 }
 
 export function countLabel(value: number, uiLocale: UiLocale = 'en'): string {
-  return new Intl.NumberFormat(uiLocale, { maximumFractionDigits: 1 }).format(value);
+  return new Intl.NumberFormat(intlNumberLocale(uiLocale), { maximumFractionDigits: 1 }).format(
+    value,
+  );
 }
 
 function plural(count: number, one: string, many: string, uiLocale: UiLocale = 'en'): string {

@@ -222,7 +222,7 @@ export function usecaseStatuses(): LiveUseCaseStatus[] {
       canvasId: null,
       archived: false,
       available: false,
-      reason: { es: 'Conectá una cuenta de anuncios.', en: 'Connect an ad account.' },
+      reason: { es: 'Conecta una cuenta de anuncios.', en: 'Connect an ad account.' },
     },
   ];
 }

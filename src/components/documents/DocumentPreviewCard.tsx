@@ -22,6 +22,7 @@ import {
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import type { DocumentView, ProgressLabel } from './types';
 import { describeStep, formatBytes, kindLabel } from './types';
@@ -249,7 +250,7 @@ function MetaGrid({ doc }: { doc: DocumentView }) {
     [docT('m_b7152342a2'), typeof doc.size === 'number' ? formatBytes(doc.size, uiLocale) : '—'],
     [
       docT('m_600584c2d5'),
-      doc.pageCount ? new Intl.NumberFormat(uiLocale).format(doc.pageCount) : '—',
+      doc.pageCount ? new Intl.NumberFormat(intlNumberLocale(uiLocale)).format(doc.pageCount) : '—',
     ],
     [docT('m_6da13addb0'), sourceLabel(doc.source, docT)],
     [docT('m_b68734c259'), formatDate(doc.createdAt, uiLocale)],

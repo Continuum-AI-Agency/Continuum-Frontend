@@ -1,6 +1,6 @@
 'use client';
 
-// "Avisame si esto cambia" on a Live module.
+// "Avísame si esto cambia" on a Live module.
 //
 //   ScoutWatchMenuItem  one line in the module's "…" menu: it asks the module's frame to open the
 //                       form (a window event), so the form outlives the menu closing.
@@ -41,7 +41,7 @@ export const SCOUT_WATCH_EVENT = 'continuum:scout-watch-module';
 
 type WatchEventDetail = { moduleId: string };
 
-/** Asks the frame of `moduleId` to open its "Avisame si esto cambia" form. */
+/** Asks the frame of `moduleId` to open its "Avísame si esto cambia" form. */
 export function requestModuleWatch(moduleId: string): void {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(

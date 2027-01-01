@@ -262,6 +262,8 @@ const ES = {
     waitingTeam: 'Aprobado. Lo ejecuta el equipo.',
     submitted: 'Enviado a aprobar.',
     undone: 'Deshecho.',
+    /** The undo ran and nothing read the platform back (QE-02): never «Deshecho». */
+    undoSent: 'Deshacer enviado · sin confirmar.',
     retried: 'Se está reintentando.',
     completed: 'Marcado como hecho.',
     measured: 'Medido.',
@@ -525,6 +527,7 @@ const EN: ExecuteCopy = {
     waitingTeam: 'Approved. The team runs it.',
     submitted: 'Sent for approval.',
     undone: 'Undone.',
+    undoSent: 'Undo sent · not confirmed.',
     retried: 'Retrying.',
     completed: 'Marked as done.',
     measured: 'Measured.',

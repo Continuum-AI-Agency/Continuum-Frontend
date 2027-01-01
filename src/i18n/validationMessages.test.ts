@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { createTranslator } from 'next-intl';
 import { z } from 'zod';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import en from '../../messages/common/en.json';
 import es from '../../messages/common/es.json';
 import pt from '../../messages/common/pt-BR.json';
@@ -56,7 +57,9 @@ describe('per-parse validation localization', () => {
       const minimum = 9007199254740993n;
       const big = z.bigint().min(minimum).safeParse(0n, { error });
       expect(big.error?.issues[0].message).toContain(
-        new Intl.NumberFormat(locale, { maximumFractionDigits: 20 }).format(minimum),
+        new Intl.NumberFormat(intlNumberLocale(locale), { maximumFractionDigits: 20 }).format(
+          minimum,
+        ),
       );
     });
   }

@@ -822,7 +822,8 @@ describe('audience card model — every label is English', () => {
 for (const [locale, messages, reach, trigger] of [
   ['en', en, '1.1M–1.3M', 'Reach exhausted'],
   ['pt-BR', pt, '1,1 mi–1,3 mi', 'Alcance esgotado'],
-  ['es', es, '1,1 M–1,3 M', 'Alcance agotado'],
+  // Spanish writes Mexico's marks (owner, 2026-12-29).
+  ['es', es, '1.1 M–1.3 M', 'Alcance agotado'],
 ] as const) {
   it(`keeps source targeting and reach math intact in ${locale}`, () => {
     const t = createTranslator({
@@ -840,9 +841,7 @@ for (const [locale, messages, reach, trigger] of [
     expect(proposed.words).toContain('Gimnasios');
     expect(proposed.words).toContain('Lookalike 1–3% · compradores');
     expect(audienceComparison(plan, null, t, locale).reachChange?.up).toBe(false);
-    expect(audienceComparison(plan, null, t, locale).reachChange?.label).toBe(
-      locale === 'es' ? '−65\u00a0%' : '−65%',
-    );
+    expect(audienceComparison(plan, null, t, locale).reachChange?.label).toBe('−65%');
     expect(triggerLabel('F3_audience_exhausted', t)).toBe(trigger);
     expect(triggerLabel('rule:customer-authored', t)).toBe('rule:customer-authored');
     expect(JSON.stringify(plan)).toBe(before);

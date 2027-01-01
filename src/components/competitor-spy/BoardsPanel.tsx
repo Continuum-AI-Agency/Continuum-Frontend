@@ -14,6 +14,7 @@ import {
   useRemoveBoardItem,
   useSavedBoards,
 } from '@/lib/api/competitorSpy';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { compactCount } from './brandVisuals';
 
@@ -63,7 +64,7 @@ function SavedItemCard({ item, onRemove }: { item: SavedItem; onRemove: () => vo
         <div className="mt-auto flex items-center justify-between gap-2 pt-1 font-mono text-2xs text-muted-foreground">
           <span>
             {isPaid
-              ? `${(item.payload.observedActiveDays ?? 0).toLocaleString(uiLocale)}d · ${item.payload.status === 'active' ? localizeCompetitorCopy('Active', uiText) : item.payload.status === 'paused' ? localizeCompetitorCopy('Paused', uiText) : uiText('saved_d81c55f')}`
+              ? `${(item.payload.observedActiveDays ?? 0).toLocaleString(intlNumberLocale(uiLocale))}d · ${item.payload.status === 'active' ? localizeCompetitorCopy('Active', uiText) : item.payload.status === 'paused' ? localizeCompetitorCopy('Paused', uiText) : uiText('saved_d81c55f')}`
               : [
                   likes
                     ? uiText('m_e272abed60', { count: item.payload.likeCount ?? 0, amount: likes })

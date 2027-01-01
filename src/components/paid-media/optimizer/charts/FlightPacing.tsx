@@ -15,6 +15,7 @@ import type { UiLocale } from '@/i18n/config';
 
 import { CalendarPlus } from '@/components/icons';
 import { Button } from '@/components/ui/button';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { ExplainPopover, ExplainRow } from '../components/ExplainPopover';
 import { StatusChip, type StatusTone } from '../components/StatusChip';
@@ -68,7 +69,7 @@ function Bar({
         <span className="font-medium text-foreground tabular-nums">{detail}</span>
       </div>
       <div
-        aria-label={`${label}: ${new Intl.NumberFormat(uiLocale, { style: 'percent', maximumFractionDigits: 0 }).format(Math.round(clamped) / 100)}`}
+        aria-label={`${label}: ${new Intl.NumberFormat(intlNumberLocale(uiLocale), { style: 'percent', maximumFractionDigits: 0 }).format(Math.round(clamped) / 100)}`}
         aria-valuemax={100}
         aria-valuemin={0}
         aria-valuenow={Math.round(clamped)}
@@ -198,7 +199,7 @@ export function FlightPacing({ model, currency, onSetFlight }: FlightPacingProps
           day: model.dayIndex,
           total: model.periodDays,
           hasPercentage: 'yes',
-          percentage: new Intl.NumberFormat(uiLocale, {
+          percentage: new Intl.NumberFormat(intlNumberLocale(uiLocale), {
             style: 'percent',
             maximumFractionDigits: 0,
           }).format(Math.round(model.timePct) / 100),
@@ -212,7 +213,7 @@ export function FlightPacing({ model, currency, onSetFlight }: FlightPacingProps
           spent: formatCurrency(model.spent, currency, uiLocale),
           budget: formatCurrency(model.budget, currency, uiLocale),
           hasPercentage: 'yes',
-          percentage: new Intl.NumberFormat(uiLocale, {
+          percentage: new Intl.NumberFormat(intlNumberLocale(uiLocale), {
             style: 'percent',
             maximumFractionDigits: 0,
           }).format(Math.round(model.spentPct) / 100),

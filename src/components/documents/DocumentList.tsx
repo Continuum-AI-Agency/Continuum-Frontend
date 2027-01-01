@@ -450,6 +450,13 @@ function CategoryFilterSelect({
   onChange: (filter: CategoryFilter) => void;
 }) {
   const tUi = useTranslations('common');
+  // Base UI's SelectValue prints the raw value unless it is handed the labels.
+  const labels: Record<string, string> = {
+    all: tUi('m_060be00f4f'),
+    ...Object.fromEntries(
+      DOCUMENT_CATEGORY_VALUES.map((category) => [category, categoryLabel(category, tUi)]),
+    ),
+  };
 
   return (
     <Select value={value} onValueChange={(next) => onChange(next as CategoryFilter)}>
@@ -458,15 +465,15 @@ function CategoryFilterSelect({
         aria-label={tUi('m_4c37133b5a')}
         className="h-7 gap-1 rounded-full px-2.5 text-xs font-medium"
       >
-        <SelectValue />
+        <SelectValue items={labels} />
       </SelectTrigger>
       <SelectContent>
         <SelectItem value="all" className="text-xs">
-          {tUi('m_060be00f4f')}
+          {labels.all}
         </SelectItem>
         {DOCUMENT_CATEGORY_VALUES.map((category) => (
           <SelectItem key={category} value={category} className="text-xs">
-            {categoryLabel(category, tUi)}
+            {labels[category]}
           </SelectItem>
         ))}
       </SelectContent>

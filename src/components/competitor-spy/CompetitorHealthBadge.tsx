@@ -14,6 +14,7 @@ import { useUiErrorMessage } from '@/i18n/errors';
 import type { Competitor, CompetitorHealthTone } from '@continuum/contracts';
 import { useId } from 'react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
 import { cn } from '@/lib/utils';
 import { competitorHealthChip, competitorHealthGuidance } from './competitorHealth';
@@ -86,7 +87,9 @@ export function CompetitorHealthBadge({
             {typeof adsFound === 'number' ? (
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">{uiText('ads_found_7f50683')}</dt>
-                <dd className="tabular-nums">{adsFound.toLocaleString(uiLocale)}</dd>
+                <dd className="tabular-nums">
+                  {adsFound.toLocaleString(intlNumberLocale(uiLocale))}
+                </dd>
               </div>
             ) : null}
             {error ? (

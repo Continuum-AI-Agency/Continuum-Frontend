@@ -6,23 +6,22 @@
 // The proposal is the Organic engine's (Canvas V2). Live reads it and sends the person's
 // decisions; the Backend re-reads before acting and, on a refusal, answers with the proposal read
 // again (re-priced when the price moved), so the card always shows what the engine holds now.
+//
+// Only types come from contracts here. Its live/projects.ts reads a proposal with the whole
+// creative-workspace graph, and the project tabs (LiveProjectTabBody, the chat's tab picker) sit in
+// Live's first load: the schemas load as their own chunk (projectContracts.ts) alongside the
+// first read, and a refusal's words come from projectFailure.ts. The paths are spelled here,
+// typed by contracts' table, so a route that moves fails the build.
 
-import {
-  type CreativeWorkspaceError,
-  creativeWorkspaceErrorFrom,
-  type LiveProject,
-  type LiveProjectCampaign,
-  type LiveProjectDecideResponse,
-  type LiveProjectDecisionAction,
-  type LiveProjectProposalResponse,
-  type LiveProjectResponse,
-  type LiveProjectsResponse,
-  liveProjectCampaignSchema,
-  liveProjectDecideResponseSchema,
-  liveProjectHttpPath,
-  liveProjectProposalResponseSchema,
-  liveProjectResponseSchema,
-  liveProjectsResponseSchema,
+import type {
+  LIVE_PROJECT_HTTP_PATHS,
+  LiveProject,
+  LiveProjectCampaign,
+  LiveProjectDecideResponse,
+  LiveProjectDecisionAction,
+  LiveProjectProposalResponse,
+  LiveProjectResponse,
+  LiveProjectsResponse,
 } from '@continuum/contracts';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -30,6 +29,40 @@ import { ApiError } from '@/lib/api/errors';
 import { request } from '@/lib/api/http';
 import { liveQueryKeys } from './cache';
 import { campaignIsMoving } from './projectCampaign';
+
+const PATHS: typeof LIVE_PROJECT_HTTP_PATHS = {
+  projects: '/api/live/projects',
+  proposal: '/api/live/projects/:id/proposal',
+  decide: '/api/live/projects/:id/decide',
+  turnOn: '/api/live/projects/:id/turn-on',
+};
+
+/** contracts' `liveProjectHttpPath`, over the same table (projects.test.ts holds them equal). */
+export function liveProjectPath(name: keyof typeof PATHS, id?: string): string {
+  const path: string = PATHS[name];
+  return id === undefined ? path : path.replace(':id', encodeURIComponent(id));
+}
+
+type ProjectContracts = typeof import('./projectContracts');
+let contracts: Promise<ProjectContracts> | null = null;
+
+/** The response schemas' chunk, once; one that failed (a deploy in between) is fetched again. */
+export function loadProjectContracts(): Promise<ProjectContracts> {
+  contracts ??= import('./projectContracts').catch((error: unknown) => {
+    contracts = null;
+    throw error;
+  });
+  return contracts;
+}
+
+/** Sends the call and loads the schemas at once, then reads the answer with its schema. */
+async function read<T>(
+  call: Parameters<typeof request>[0],
+  schemaOf: (loaded: ProjectContracts) => { parse: (value: unknown) => T },
+): Promise<T> {
+  const [json, loaded] = await Promise.all([request<unknown>(call), loadProjectContracts()]);
+  return schemaOf(loaded).parse(json);
+}
 
 export const liveProjectKeys = {
   list: (brandId: string) => ['live', brandId, 'projects'] as const,
@@ -58,70 +91,58 @@ export function rereadProjectProposals(
 }
 
 export const liveProjectsApi = {
-  list: (brandId: string) =>
-    request<LiveProjectsResponse>({
-      path: `${liveProjectHttpPath('projects')}?brandId=${encodeURIComponent(brandId)}`,
-      schema: liveProjectsResponseSchema,
-    }),
-  create: (brandId: string, name: string) =>
-    request<LiveProjectResponse>({
-      path: liveProjectHttpPath('projects'),
-      method: 'POST',
-      body: { brandId, name },
-      schema: liveProjectResponseSchema,
-    }),
+  list: (brandId: string): Promise<LiveProjectsResponse> =>
+    read(
+      { path: `${liveProjectPath('projects')}?brandId=${encodeURIComponent(brandId)}` },
+      (loaded) => loaded.liveProjectsResponseSchema,
+    ),
+  create: (brandId: string, name: string): Promise<LiveProjectResponse> =>
+    read(
+      { path: liveProjectPath('projects'), method: 'POST', body: { brandId, name } },
+      (loaded) => loaded.liveProjectResponseSchema,
+    ),
   proposal: (
     brandId: string,
     canvasId: string,
     options: { sessionId?: string | null; reprice?: boolean } = {},
-  ) =>
-    request<LiveProjectProposalResponse>({
-      path: liveProjectHttpPath('proposal', canvasId),
-      method: 'POST',
-      body: {
-        brandId,
-        ...(options.sessionId ? { sessionId: options.sessionId } : {}),
-        ...(options.reprice ? { reprice: true } : {}),
+  ): Promise<LiveProjectProposalResponse> =>
+    read(
+      {
+        path: liveProjectPath('proposal', canvasId),
+        method: 'POST',
+        body: {
+          brandId,
+          ...(options.sessionId ? { sessionId: options.sessionId } : {}),
+          ...(options.reprice ? { reprice: true } : {}),
+        },
       },
-      schema: liveProjectProposalResponseSchema,
-    }),
+      (loaded) => loaded.liveProjectProposalResponseSchema,
+    ),
   decide: (
     brandId: string,
     canvasId: string,
     sessionId: string,
     decision: { id: string; revision: number; action: LiveProjectDecisionAction },
-  ) =>
-    request<LiveProjectDecideResponse>({
-      path: liveProjectHttpPath('decide', canvasId),
-      method: 'POST',
-      body: { brandId, sessionId, decision },
-      schema: liveProjectDecideResponseSchema,
-    }),
+  ): Promise<LiveProjectDecideResponse> =>
+    read(
+      {
+        path: liveProjectPath('decide', canvasId),
+        method: 'POST',
+        body: { brandId, sessionId, decision },
+      },
+      (loaded) => loaded.liveProjectDecideResponseSchema,
+    ),
   /** Turns on the paused ads the project created: from here the campaign's budget is spent. */
-  turnOn: (brandId: string, canvasId: string, input: { sessionId: string; proposalId: string }) =>
-    request<LiveProjectCampaign>({
-      path: liveProjectHttpPath('turnOn', canvasId),
-      method: 'POST',
-      body: { brandId, ...input },
-      schema: liveProjectCampaignSchema,
-    }),
+  turnOn: (
+    brandId: string,
+    canvasId: string,
+    input: { sessionId: string; proposalId: string },
+  ): Promise<LiveProjectCampaign> =>
+    read(
+      { path: liveProjectPath('turnOn', canvasId), method: 'POST', body: { brandId, ...input } },
+      (loaded) => loaded.liveProjectCampaignSchema,
+    ),
 };
-
-/**
- * Why a project call failed, in the workspace's own terms (credits, plan, access, stale…). A Live
- * refusal (`canvas_not_found`, `not_deployed`, `canvas_room_limit`…) keeps its code as `live`.
- */
-export type LiveProjectFailure = CreativeWorkspaceError & { live: string | null };
-
-export function liveProjectFailureOf(error: unknown): LiveProjectFailure {
-  if (error instanceof ApiError) {
-    const payload = error.payload as Record<string, unknown> | undefined;
-    const typed = creativeWorkspaceErrorFrom(error.status, payload);
-    const live = typeof payload?.error === 'string' && payload.error !== typed.error ? payload.error : null;
-    return { ...typed, live };
-  }
-  return { ...creativeWorkspaceErrorFrom(0, null), live: null };
-}
 
 const noRetryOnAnswer = (count: number, error: unknown) =>
   !(error instanceof ApiError) && count < 2;

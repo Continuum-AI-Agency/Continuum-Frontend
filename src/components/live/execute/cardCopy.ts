@@ -32,7 +32,10 @@ const ES = {
   approveAsAdmin: 'Aprobar como administrador',
   readBack: (time: string) => `Confirmado al releer · ${time}`,
   readBackOn: (platform: string, time: string) => `Confirmado al releer ${platform} · ${time}`,
-  receipt: (platform: string, time: string) => `Confirmado por ${platform} · ${time}`,
+  sentUnconfirmed: (platform: string) =>
+    `${platform} recibió el cambio, pero al releerlo no se pudo confirmar. Revísalo en ${platform} o deshazlo.`,
+  undoUnconfirmed: (platform: string) =>
+    `Se pidió volver al valor anterior; al releerlo no se pudo confirmar. Revísalo en ${platform}.`,
   undo: 'Deshacer',
   pause: 'Pausar',
   undone: 'Volvió al valor anterior.',
@@ -71,7 +74,10 @@ const EN: typeof ES = {
   approveAsAdmin: 'Approve as admin',
   readBack: (time) => `Confirmed on read-back · ${time}`,
   readBackOn: (platform, time) => `Confirmed on reading ${platform} back · ${time}`,
-  receipt: (platform, time) => `Confirmed by ${platform} · ${time}`,
+  sentUnconfirmed: (platform) =>
+    `${platform} took the change, but reading it back could not confirm it. Check it in ${platform} or undo it.`,
+  undoUnconfirmed: (platform) =>
+    `The earlier value was asked for; reading it back could not confirm it. Check it in ${platform}.`,
   undo: 'Undo',
   pause: 'Pause',
   undone: 'Back to the earlier value.',

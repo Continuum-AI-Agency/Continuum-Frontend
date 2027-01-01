@@ -7,6 +7,7 @@ import { localizeCompetitorCopy } from '@/i18n/competitorCopy';
 // modes (source, sort) and a chip row for filters, where each chip carries how
 // many posts it would return.
 
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 
 export function Segmented<T extends string>({
@@ -94,7 +95,7 @@ export function FilterChips<T extends string>({
           >
             {localizeCompetitorCopy(chip.label, uiText)}
             <span className={cn('tabular-nums', active ? 'opacity-70' : 'opacity-60')}>
-              {chip.count.toLocaleString(uiLocale)}
+              {chip.count.toLocaleString(intlNumberLocale(uiLocale))}
             </span>
           </button>
         );

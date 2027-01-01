@@ -35,6 +35,7 @@ function label(value: string, t?: Translator) {
 }
 
 import type { RuleAction } from '@/lib/approvals/types';
+import { intlNumberFormat } from '@/lib/format/numberLocale';
 import { formatRelativeTime as formatRelativeTimeShared } from '@/lib/time/relativeTime';
 
 // Shared formatter for QueueTable/LaneStrip/FocusComposer/QueueList. Delegates to
@@ -56,10 +57,7 @@ const METRIC_FORMAT: Record<string, Intl.NumberFormatOptions> = {
 };
 
 export function formatMetric(key: string, value: number, locale: UiLocale = 'en'): string {
-  const formatter = new Intl.NumberFormat(
-    locale,
-    METRIC_FORMAT[key] ?? { maximumFractionDigits: 2 },
-  );
+  const formatter = intlNumberFormat(locale, METRIC_FORMAT[key] ?? { maximumFractionDigits: 2 });
   // CTR comes in as 0.71 meaning 0.71% per APPROVALS_API.md fixtures; treat as a raw percent.
   if (key === 'ctr') return formatter.format(value / 100);
   return formatter.format(value);

@@ -11,6 +11,7 @@ import { useUiErrorMessage } from '@/i18n/errors';
 import { useCompetitorSearch, useCompetitors, useCreateCompetitor } from '@/lib/api/competitorSpy';
 import { streamCompetitorSync } from '@/lib/api/competitorSpyStream';
 import { instagramLookupErrorKind } from '@/lib/api/errors';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 
 const TAG_LIMIT = 5;
 
@@ -352,7 +353,7 @@ export function CompetitorTagInput({ brandId }: { brandId: string }) {
                           }`}
                         >
                           {page.pageName} ·{' '}
-                          {new Intl.NumberFormat(uiLocale, {
+                          {new Intl.NumberFormat(intlNumberLocale(uiLocale), {
                             style: 'percent',
                             maximumFractionDigits: 0,
                           }).format(Math.round(page.confidence * 100) / 100)}

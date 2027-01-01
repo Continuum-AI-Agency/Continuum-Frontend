@@ -8,6 +8,7 @@ import { buildEntityPathLabel } from '@continuum/contracts';
 import { formatCurrency } from '@/components/paid-media/optimizer/format';
 import type { UiLocale } from '@/i18n/config';
 import { formatDecimal } from '@/lib/format/decimal';
+import { intlNumberFormat } from '@/lib/format/numberLocale';
 import type { PersistedCampaignInsight } from '@/lib/paid-media/insight-history-client';
 
 export type PaidLeaderboardRow = {
@@ -43,7 +44,7 @@ export function formatKpiValue(
       return `${formatDecimal(value, 2, locale)}x`;
     case 'number':
     default:
-      return new Intl.NumberFormat(locale, {
+      return intlNumberFormat(locale, {
         notation: 'compact',
         maximumFractionDigits: 1,
       }).format(value);

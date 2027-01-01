@@ -27,11 +27,12 @@ import {
 import { Link } from '@/i18n/navigation';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
+import { formatFigureValue } from '../archetypes/format';
 import { askJainaAbout, referenceDragProps } from '../composer/references';
 import { LiveEmpty, LiveError, LiveLoading, LiveShimmer } from '../states/LiveStates';
 import { type CompetitionFilters, useCompetitionWall } from './api';
 import type { CompetitionWallAd, CompetitionWallOwnAd, CompetitionWallResponse } from './contract';
-import { useCompetitionCopy, useCompetitionLocale } from './copy';
+import { type CompetitionLocale, useCompetitionCopy, useCompetitionLocale } from './copy';
 
 /** Where a person goes to follow a competitor (Brand Spy). */
 export const TRACK_COMPETITOR_HREF = '/competitor-spy';
@@ -116,7 +117,11 @@ export function competitorAdReference(brandId: string, ad: CompetitionWallAd): L
 }
 
 /** One of the brand's own ads as the typed reference the Live chat hands Jaina. */
-export function ownAdReference(brandId: string, ad: CompetitionWallOwnAd): LiveChatReference {
+export function ownAdReference(
+  brandId: string,
+  ad: CompetitionWallOwnAd,
+  locale: CompetitionLocale,
+): LiveChatReference {
   return {
     kind: 'own_ad',
     brandId,
@@ -126,9 +131,7 @@ export function ownAdReference(brandId: string, ad: CompetitionWallOwnAd): LiveC
     angle: ad.angle?.label ?? null,
     verdict: ad.verdict,
     figure:
-      ad.spend.value === null
-        ? null
-        : `${ad.spend.label}: ${formatSpend(ad.spend.value, ad.spend.currency)}`,
+      ad.spend.value === null ? null : `${ad.spend.label}: ${formatFigureValue(ad.spend, locale)}`,
     permalinkUrl: httpUrl(ad.permalinkUrl),
     thumbnailUrl: ad.thumbnailUrl,
   };
@@ -222,7 +225,8 @@ export function CompetitorAdCard({
 
 export function OwnAdCard({ ad, brandId }: { ad: CompetitionWallOwnAd; brandId?: string }) {
   const copy = useCompetitionCopy();
-  const reference = brandId ? ownAdReference(brandId, ad) : null;
+  const locale = useCompetitionLocale();
+  const reference = brandId ? ownAdReference(brandId, ad, locale) : null;
   return (
     <li
       {...(reference ? referenceDragProps(reference) : {})}
@@ -239,7 +243,7 @@ export function OwnAdCard({ ad, brandId }: { ad: CompetitionWallOwnAd; brandId?:
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="truncate text-sm font-medium">{ad.name}</p>
         <p className="text-muted-foreground text-xs tabular-nums">
-          {ad.spend.label}: {formatSpend(ad.spend.value, ad.spend.currency)}
+          {ad.spend.label}: {formatFigureValue(ad.spend, locale)}
         </p>
         <div className="flex flex-wrap gap-1">
           {ad.format ? <Badge variant="outline">{ad.format.label}</Badge> : null}
@@ -260,17 +264,6 @@ export function OwnAdCard({ ad, brandId }: { ad: CompetitionWallOwnAd; brandId?:
       </div>
     </li>
   );
-}
-
-function formatSpend(value: number | null, currency: string | undefined): string {
-  if (value === null) return '—';
-  return currency
-    ? new Intl.NumberFormat(undefined, {
-        style: 'currency',
-        currency,
-        maximumFractionDigits: 0,
-      }).format(value)
-    : new Intl.NumberFormat().format(value);
 }
 
 function FilterSelect({

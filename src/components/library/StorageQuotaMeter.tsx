@@ -7,6 +7,7 @@ import { Progress } from '@/components/ui/progress';
 import type { UiLocale } from '@/i18n/config';
 import { Link } from '@/i18n/navigation';
 import { http } from '@/lib/api/http';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 
 // The brand's Library storage allowance. Reserved bytes (uploads in flight) count as used,
@@ -16,7 +17,7 @@ import { cn } from '@/lib/utils';
 export const STORAGE_ALLOWANCE_HREF = '/settings/apps#storage';
 
 export function formatGb(bytes: number, locale: UiLocale = 'en'): string {
-  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }).format(Number((bytes / 1e9).toFixed(1)))} GB`;
+  return `${new Intl.NumberFormat(intlNumberLocale(locale), { maximumFractionDigits: 1, useGrouping: false }).format(Number((bytes / 1e9).toFixed(1)))} GB`;
 }
 
 /** `onUpgrade` lets a page that already holds the allowance explainer open it in place. */

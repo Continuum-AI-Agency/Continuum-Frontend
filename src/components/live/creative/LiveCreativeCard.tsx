@@ -46,8 +46,8 @@ import {
   WandSparkles,
 } from '@/components/icons';
 import { campaignStateOf } from '@/lib/live/projectCampaign';
+import { liveProjectFailureOf } from '@/lib/live/projectFailure';
 import {
-  liveProjectFailureOf,
   liveProjectKeys,
   liveProjectsApi,
   rereadProjectProposals,
@@ -57,8 +57,8 @@ import {
 } from '@/lib/live/projects';
 import { cn } from '@/lib/utils';
 import { liveErrorText } from '../errorCopy';
-import { useLiveCanvasLocale } from '../shell/LiveLocaleProvider';
 import { exButton, exStatus, type StatusTone } from '../execute/styles';
+import { useLiveCanvasLocale } from '../shell/LiveLocaleProvider';
 import { BaseThumb, useCreativeBaseUrl } from './BaseThumb';
 import { CampaignPlan } from './CampaignPlan';
 import {
@@ -163,7 +163,8 @@ const CARD =
   'grid gap-[8px] rounded-[10px] border border-[var(--live-chrome-line)] bg-[var(--live-chrome-app)] p-[11px] text-[12.5px] text-[var(--live-chrome-ink)] shadow-[0_1px_2px_color-mix(in_srgb,var(--live-chrome-ink)_4%,transparent)]';
 const EYEBROW = 'text-[10px] tracking-[0.07em] text-[var(--live-chrome-ink-muted)] uppercase';
 const SPEC = 'grid gap-[5px] rounded-[8px] bg-[var(--live-chrome-side)] px-[10px] py-[8px]';
-const ROW = 'grid grid-cols-[62px_minmax(0,1fr)] items-baseline gap-[8px] text-[12px] leading-[1.4]';
+const ROW =
+  'grid grid-cols-[62px_minmax(0,1fr)] items-baseline gap-[8px] text-[12px] leading-[1.4]';
 const ROW_LABEL = 'text-[11px] text-[var(--live-chrome-ink-muted)]';
 const FACTS =
   'flex flex-wrap items-center gap-x-[12px] gap-y-[4px] text-[11.5px] text-[var(--live-chrome-ink-muted)] [&_svg]:size-[12px] [&_svg]:stroke-[1.75]';
@@ -236,14 +237,19 @@ function DescribedVariations({ f, copy }: { f: CreativeFicha; copy: CreativeCopy
         <span key={variation.index} className="grid gap-[1px]">
           {f.variations.length > 1 ? (
             <span className="font-medium">
-              {[variation.index, variation.formats.length ? ratiosText(copy, variation.formats) : null]
+              {[
+                variation.index,
+                variation.formats.length ? ratiosText(copy, variation.formats) : null,
+              ]
                 .filter(Boolean)
                 .join(' · ')}
             </span>
           ) : null}
           {variation.changes?.map((change) => (
             <span key={`${change.kind}:${change.text}`}>
-              <span className="text-[var(--live-chrome-ink-muted)]">{copy.change[change.kind]}:</span>{' '}
+              <span className="text-[var(--live-chrome-ink-muted)]">
+                {copy.change[change.kind]}:
+              </span>{' '}
               {change.text}
             </span>
           ))}
@@ -285,7 +291,12 @@ function changesOf(copy: CreativeCopy, f: CreativeFicha): { main: string; lines:
 }
 
 /** When the posts go out: the first time, "desde el …" when the slots name several. */
-function whenOf(copy: CreativeCopy, f: CreativeFicha, locale: LiveLocale, timeZone?: string): string | null {
+function whenOf(
+  copy: CreativeCopy,
+  f: CreativeFicha,
+  locale: LiveLocale,
+  timeZone?: string,
+): string | null {
   const d = f.destination;
   if (!d?.scheduledAt) return null;
   const when = whenText(locale, d.scheduledAt, timeZone);
@@ -355,7 +366,8 @@ export function CreativeCardView({
         ? copy.approved(credits)
         : null;
   const quoted = f.destination?.caption ? `“${f.destination.caption}”` : null;
-  const moreTexts = (f.destination?.captions ?? 0) > 1 ? copy.moreTexts((f.destination?.captions ?? 1) - 1) : null;
+  const moreTexts =
+    (f.destination?.captions ?? 0) > 1 ? copy.moreTexts((f.destination?.captions ?? 1) - 1) : null;
   const titled = delivered ? deliveredTitle(copy, f) : null;
   const sketches = sketchesOf(previews);
 
@@ -385,7 +397,10 @@ export function CreativeCardView({
       <div className="flex items-center gap-[6px]">
         <span className={EYEBROW}>{eyebrowOf(copy, f)}</span>
         <span className="flex-1" />
-        <span className={exStatus(planPill ? CAMPAIGN_TONE[planPill] : PHASE_TONE[f.phase])} data-testid="creative-card-pill">
+        <span
+          className={exStatus(planPill ? CAMPAIGN_TONE[planPill] : PHASE_TONE[f.phase])}
+          data-testid="creative-card-pill"
+        >
           {pill}
         </span>
       </div>
@@ -421,7 +436,10 @@ export function CreativeCardView({
       ) : null}
 
       {f.phase === 'review' && f.base ? (
-        <div className="grid grid-cols-[46px_minmax(0,1fr)] items-center gap-[9px]" data-testid="creative-card-base">
+        <div
+          className="grid grid-cols-[46px_minmax(0,1fr)] items-center gap-[9px]"
+          data-testid="creative-card-base"
+        >
           <span
             aria-hidden="true"
             className="grid aspect-[4/5] place-items-center overflow-hidden rounded-[6px] border border-[var(--live-chrome-line)] bg-[var(--live-chrome-side)] text-[var(--live-chrome-ink-faint)] [&_svg]:size-[16px]"
@@ -435,10 +453,15 @@ export function CreativeCardView({
                 : (f.base.label ?? copy.base)}
             </div>
             {f.base.summary ? (
-              <div className="line-clamp-2 text-[var(--live-chrome-ink-muted)]">{f.base.summary}</div>
+              <div className="line-clamp-2 text-[var(--live-chrome-ink-muted)]">
+                {f.base.summary}
+              </div>
             ) : null}
             {f.base.date ? (
-              <div className="text-[11.5px] text-[var(--live-chrome-ink-muted)]" data-testid="creative-card-base-date">
+              <div
+                className="text-[11.5px] text-[var(--live-chrome-ink-muted)]"
+                data-testid="creative-card-base-date"
+              >
                 {dateText(locale, f.base.date, timeZone)}
               </div>
             ) : null}
@@ -456,7 +479,10 @@ export function CreativeCardView({
             <Row label={f.kind === 'new' ? copy.row.makes : copy.row.changes}>
               <span data-testid="creative-card-changes">{changes.main}</span>
               {changes.lines.length ? (
-                <span className="mt-[2px] grid gap-[1px] text-[11.5px] text-[var(--live-chrome-ink-muted)]" data-testid="creative-card-variations">
+                <span
+                  className="mt-[2px] grid gap-[1px] text-[11.5px] text-[var(--live-chrome-ink-muted)]"
+                  data-testid="creative-card-variations"
+                >
                   {changes.lines.map((line) => (
                     <span key={line} className="truncate" title={line}>
                       {line}
@@ -471,7 +497,9 @@ export function CreativeCardView({
               <span data-testid="creative-card-keeps">{keepsText(copy, f.keeps)}</span>
             </Row>
           ) : null}
-          {f.formats.length ? <Row label={copy.row.formats}>{formatsText(copy, f.formats)}</Row> : null}
+          {f.formats.length ? (
+            <Row label={copy.row.formats}>{formatsText(copy, f.formats)}</Row>
+          ) : null}
           {f.campaign ? (
             <CampaignRows campaign={f.campaign} copy={copy} />
           ) : (
@@ -481,7 +509,9 @@ export function CreativeCardView({
                   <Platforms platforms={f.destination.platforms} />
                   {when ? <span>{when}</span> : null}
                   {f.destination.updatesDraft ? (
-                    <span className="text-[var(--live-chrome-ink-muted)]">· {copy.updatesDraft}</span>
+                    <span className="text-[var(--live-chrome-ink-muted)]">
+                      · {copy.updatesDraft}
+                    </span>
                   ) : null}
                 </span>
               ) : (
@@ -502,7 +532,9 @@ export function CreativeCardView({
         <div className={SPEC}>
           <Row label={copy.row.text}>
             <span className="line-clamp-3">{quoted}</span>
-            {moreTexts ? <span className="text-[var(--live-chrome-ink-muted)]">{moreTexts}</span> : null}
+            {moreTexts ? (
+              <span className="text-[var(--live-chrome-ink-muted)]">{moreTexts}</span>
+            ) : null}
           </Row>
         </div>
       ) : null}
@@ -526,7 +558,9 @@ export function CreativeCardView({
           ) : (
             <span className="inline-flex items-center gap-[4px]">
               <Coins aria-hidden="true" />
-              <b className="font-semibold text-[var(--live-chrome-ink)]">{copy.creditsMax(f.price.credits)}</b>
+              <b className="font-semibold text-[var(--live-chrome-ink)]">
+                {copy.creditsMax(f.price.credits)}
+              </b>
               {!f.price.bounded ? <span>· {copy.priceUnbounded}</span> : null}
               {f.price.bounded && f.price.expired ? <span>· {copy.priceExpired}</span> : null}
             </span>
@@ -536,8 +570,14 @@ export function CreativeCardView({
       ) : null}
 
       {f.phase === 'creating' || f.phase === 'applying' ? (
-        <div className="flex items-center gap-[8px] text-[12.5px] text-[var(--live-chrome-ink-muted)]" data-testid="creative-card-creating">
-          <Spinner aria-hidden="true" className="size-[13px] animate-spin text-[var(--live-chrome-accent)]" />
+        <div
+          className="flex items-center gap-[8px] text-[12.5px] text-[var(--live-chrome-ink-muted)]"
+          data-testid="creative-card-creating"
+        >
+          <Spinner
+            aria-hidden="true"
+            className="size-[13px] animate-spin text-[var(--live-chrome-accent)]"
+          />
           {f.phase === 'creating'
             ? copy.creating(copy.output(f.output, false))
             : f.campaign && f.ran
@@ -549,7 +589,10 @@ export function CreativeCardView({
       {cost ? (
         <div className={FACTS}>
           {delivered && f.destination && confirmedAt ? (
-            <span className="inline-flex items-center gap-[4px]" data-testid="creative-card-confirmed">
+            <span
+              className="inline-flex items-center gap-[4px]"
+              data-testid="creative-card-confirmed"
+            >
               <Eye aria-hidden="true" />
               {copy.confirmed(timeText(locale, confirmedAt, timeZone))}
             </span>
@@ -580,7 +623,10 @@ export function CreativeCardView({
 
       {sketches && f.phase === 'review' ? (
         <div
-          className={cn(NOTE, 'bg-[var(--live-chrome-accent-soft)] text-[var(--live-chrome-accent-ink)]')}
+          className={cn(
+            NOTE,
+            'bg-[var(--live-chrome-accent-soft)] text-[var(--live-chrome-accent-ink)]',
+          )}
           data-testid="creative-card-sketches"
         >
           <Eye aria-hidden="true" />
@@ -588,7 +634,10 @@ export function CreativeCardView({
             {sketches.drawn ? copy.sketches(sketches.provisional) : null}
             {sketches.skippedVideos ? (
               <span
-                className={cn('text-[var(--live-chrome-ink-muted)]', sketches.drawn && 'mt-[2px] block')}
+                className={cn(
+                  'text-[var(--live-chrome-ink-muted)]',
+                  sketches.drawn && 'mt-[2px] block',
+                )}
                 data-testid="creative-card-skipped-videos"
               >
                 {copy.skippedVideos(sketches.skippedVideos)}
@@ -599,7 +648,9 @@ export function CreativeCardView({
       ) : null}
 
       {f.reviewNotes > 0 && f.phase === 'review' ? (
-        <div className={cn(NOTE, 'bg-[var(--live-chrome-warn-soft)] text-[var(--live-chrome-warn)]')}>
+        <div
+          className={cn(NOTE, 'bg-[var(--live-chrome-warn-soft)] text-[var(--live-chrome-warn)]')}
+        >
           <CircleAlert aria-hidden="true" />
           <span>{copy.reviewNotes(f.reviewNotes)}</span>
         </div>
@@ -607,13 +658,18 @@ export function CreativeCardView({
 
       {refusal ? (
         <div
-          className={cn(NOTE, 'bg-[var(--live-chrome-accent-soft)] text-[var(--live-chrome-accent-ink)]')}
+          className={cn(
+            NOTE,
+            'bg-[var(--live-chrome-accent-soft)] text-[var(--live-chrome-accent-ink)]',
+          )}
           role="status"
           data-testid="creative-card-refusal"
           data-reason={refusal.reason}
         >
           <CircleAlert aria-hidden="true" />
-          <span>{copy.refusal(refusal.reason, refusal.reason === 'price_changed' ? credits : null)}</span>
+          <span>
+            {copy.refusal(refusal.reason, refusal.reason === 'price_changed' ? credits : null)}
+          </span>
         </div>
       ) : null}
 
@@ -634,7 +690,10 @@ export function CreativeCardView({
       ) : null}
 
       {actions.campaign && f.campaign && !reading ? (
-        <p className="m-0 text-[11.5px] text-[var(--live-chrome-ink-muted)]" data-testid="creative-card-campaign-note">
+        <p
+          className="m-0 text-[11.5px] text-[var(--live-chrome-ink-muted)]"
+          data-testid="creative-card-campaign-note"
+        >
           {copy.campaign.addNote(f.campaign.ads)}
         </p>
       ) : null}
@@ -804,8 +863,12 @@ export function LiveCreativeCard({
     } catch (error) {
       const { error: reason } = liveProjectFailureOf(error);
       // The answer may have been lost after the ads were filed: say so, and show what is there now.
-      setRefusal({ reason: action === 'campaign' && reason === 'unknown' ? 'outcome_unknown' : reason });
-      void queryClient.invalidateQueries({ queryKey: liveProjectKeys.proposals(brandId, canvasId) });
+      setRefusal({
+        reason: action === 'campaign' && reason === 'unknown' ? 'outcome_unknown' : reason,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: liveProjectKeys.proposals(brandId, canvasId),
+      });
     } finally {
       setPending(null);
     }
@@ -837,7 +900,9 @@ export function LiveCreativeCard({
       // Ejecutar said no, and why (too many rounds, not all created yet): nothing was turned on.
       else setTurnOnFailed(TURN_ON_REFUSALS.has(live) ? liveErrorText(error, locale) : true);
       // The answer may have been lost after the plan was filed: show what is there now.
-      void queryClient.invalidateQueries({ queryKey: liveProjectKeys.proposals(brandId, canvasId) });
+      void queryClient.invalidateQueries({
+        queryKey: liveProjectKeys.proposals(brandId, canvasId),
+      });
     } finally {
       setPending(null);
     }

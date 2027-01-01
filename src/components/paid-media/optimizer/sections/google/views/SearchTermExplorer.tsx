@@ -17,6 +17,7 @@ import type { GoogleSignalsRead, PlatformCard } from '@continuum/contracts';
 import { useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { jainaPromptHref } from '@/lib/jaina/deepLink';
 import { ChartEmpty } from '../../../charts/ChartStates';
 import { formatCurrency } from '../../../format';
@@ -60,10 +61,10 @@ function figures(
   return uiTranslate
     ? uiTranslate('helper_0b3f2bbc8887', {
         v0: formatCurrency(spend, currency, uiLocale),
-        v1: clicks.toLocaleString(uiLocale),
+        v1: clicks.toLocaleString(intlNumberLocale(uiLocale)),
         v2: resultsText(conversions, uiLocale),
       })
-    : `${formatCurrency(spend, currency, uiLocale)} · ${clicks.toLocaleString(uiLocale)} clicks · ${resultsText(conversions, uiLocale)} conv.`;
+    : `${formatCurrency(spend, currency, uiLocale)} · ${clicks.toLocaleString(intlNumberLocale(uiLocale))} clicks · ${resultsText(conversions, uiLocale)} conv.`;
 }
 
 function TermRow({
@@ -225,7 +226,7 @@ function SearchTermBody({
       <ScopeLine>
         {uiText.rich('sentence_538c7ab1692b', {
           range: windowRangeLabel(window.since, window.until, uiLocale),
-          terms: terms.length.toLocaleString(uiLocale),
+          terms: terms.length.toLocaleString(intlNumberLocale(uiLocale)),
           roots: groups.length,
         })}
       </ScopeLine>

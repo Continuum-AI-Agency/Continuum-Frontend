@@ -1,6 +1,6 @@
 'use client';
 
-// The "Avisame si esto cambia" form (ScoutModuleWatch opens it in a dialog), a chunk of its own: its
+// The "Avísame si esto cambia" form (ScoutModuleWatch opens it in a dialog), a chunk of its own: its
 // selects and toggles load only when someone reaches for the form, never with the canvas.
 
 import type {

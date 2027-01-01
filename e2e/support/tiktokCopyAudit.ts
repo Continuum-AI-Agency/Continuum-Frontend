@@ -11,9 +11,14 @@ const SRC_DIR = resolve(__dirname, '../../src');
 /** Out of the audit by path, with the reason: tests and fixtures; API routes and schemas (not
  *  copy); the TikTok tab's own connected-only render and Ask Jaina questions, the platform cards
  *  and the cross-platform
- *  move (they exist only for a connected advertiser) and the entity noun table behind them. */
+ *  move (they exist only for a connected advertiser) and the entity noun table behind them;
+ *  the `(dev)` route group, whose pages are `page.dev.tsx` and which next.config's
+ *  `pageExtensions` builds only in development; and the Live catalog's generated title table,
+ *  which carries every module type's title — whether a brand is OFFERED a TikTok Ads module is
+ *  the Backend library's decision (`App/live/library/service.ts` `isOfferedTo`: only to a brand
+ *  with a TikTok Ads account), pinned by `App/live/library/library.test.ts`. */
 const SKIP_PATH =
-  /\.(test|bench|stories)\.|__tests__|__fixtures__|\/app\/api\/|\/lib\/api\/|\/lib\/schemas\/|platforms\/(?:TikTokAdsTab|useTikTokAdsOverview|tiktokAdsOverviewModel|tiktokAdsEntryPrompts)\.|platformCards\/|crossPlatformMove\/|optimizer\/entityNoun\.ts/;
+  /\.(test|bench|stories)\.|__tests__|__fixtures__|\/app\/api\/|\/lib\/api\/|\/lib\/schemas\/|platforms\/(?:TikTokAdsTab|useTikTokAdsOverview|tiktokAdsOverviewModel|tiktokAdsEntryPrompts)\.|platformCards\/|crossPlatformMove\/|optimizer\/entityNoun\.ts|\/\(dev\)\/|\/lib\/live\/catalogTitles\.generated\.ts$/;
 const COMMENT_LINE = /^\s*(?:\/\/|\*|\/\*)/;
 /** A string literal or JSX text that names TikTok. */
 const USER_VISIBLE = /['"`][^'"`\n]*TikTok[^'"`\n]*['"`]|>[^<{]*TikTok|TikTok[^<{]*</;
@@ -30,6 +35,18 @@ const CONNECTED_ONLY_LINES: readonly { file: string; pattern: RegExp; reason: st
     pattern: /^tiktokAds: 'TikTok Ads',$/,
     reason:
       "the tab label of a brand's TikTok advertiser accounts; BrandIntegrationsSwitcher lists a tab only for a key with accounts",
+  },
+  {
+    file: 'src/components/live/library/copy.ts',
+    pattern: /^tiktok_ads: 'TikTok Ads',$/,
+    reason:
+      "the name of a platform a library entry reads; the Backend lists a TikTok Ads entry only to a brand with a TikTok Ads account (App/live/library/service.ts isOfferedTo)",
+  },
+  {
+    file: 'src/components/paid-media/optimizer/sections/goalCostCap/goalCostCapModel.ts',
+    pattern: /^tiktok_ads: 'TikTok cost cap \(bid setting\) of each ad group',$/,
+    reason:
+      'a Record over every PlatformId; the phrase renders only for GOAL_AS_COST_CAP_PLATFORMS, which is google_ads and meta (contracts optimization/service.test.ts pins it)',
   },
 ];
 /** The one affordance frontend.html §2 asks for: a WARN row, not a FAIL. */

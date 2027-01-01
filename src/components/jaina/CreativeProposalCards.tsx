@@ -20,6 +20,7 @@ import { type ChatLocale, useChatLocale } from '@/components/live/composer/copy'
 import { buildStudioSearch } from '@/components/organic/workspace/workspaceLayout';
 import { buttonVariants } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 
 type CardCopy = {
@@ -91,16 +92,19 @@ export function costLineOf(
   if (minor === undefined) return copy.unpriced;
   const currency = proposal.currency?.toUpperCase() ?? 'USD';
   if (currency === 'USD') {
-    return copy.upToCredits(new Intl.NumberFormat(locale).format(minor), minor);
+    return copy.upToCredits(new Intl.NumberFormat(intlNumberLocale(locale)).format(minor), minor);
   }
   try {
-    const amount = new Intl.NumberFormat(locale, { style: 'currency', currency }).format(
-      minor / 100,
-    );
+    const amount = new Intl.NumberFormat(intlNumberLocale(locale), {
+      style: 'currency',
+      currency,
+    }).format(minor / 100);
     return copy.upTo(amount);
   } catch {
     // A currency code Intl does not know: the figure with its code.
-    return copy.upTo(`${new Intl.NumberFormat(locale).format(minor / 100)} ${currency}`);
+    return copy.upTo(
+      `${new Intl.NumberFormat(intlNumberLocale(locale)).format(minor / 100)} ${currency}`,
+    );
   }
 }
 

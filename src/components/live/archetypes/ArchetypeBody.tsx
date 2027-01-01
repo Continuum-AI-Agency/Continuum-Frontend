@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { useFormFor } from '../forms/FormsProvider';
 import { shapeOf } from '../forms/shape';
 import { VisualCard } from '../forms/VisualCard';
+import { useReaderWhen } from '../readerClock';
 import { BodyBoundary } from './BodyBoundary';
 import { useArchetypeLocale } from './copy';
 import { heldLabel, heldReadFor, notUpdated, notUpdatedLabel } from './heldRead';
@@ -115,6 +116,8 @@ export function ArchetypeBody({
   }, [module]);
   const held = holdLastRead ? heldReadFor(module, lastReady.current) : null;
   const stale = notUpdated(module.envelope);
+  // The failed refresh's time is the reader's clock, which the server cannot draw (readerClock.ts).
+  const staleWhen = useReaderWhen(module.envelope.asOf, locale);
   return (
     <div
       className={cn('@container/body min-w-0', className)}
@@ -164,7 +167,7 @@ export function ArchetypeBody({
                 data-testid="live-not-updated"
                 title={module.envelope.reason}
               >
-                {notUpdatedLabel(module.envelope, locale)}
+                {notUpdatedLabel(module.envelope, locale, staleWhen)}
               </p>
             ) : null}
             <BodyBoundary

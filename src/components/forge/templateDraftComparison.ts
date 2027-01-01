@@ -1,9 +1,10 @@
 import type { useTranslations } from 'next-intl';
 import type { UiLocale } from '@/i18n/config';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 
 const draftNumberFormats: Partial<Record<UiLocale, Intl.NumberFormat>> = {};
 function formatDraftNumber(value: number, locale: UiLocale): string {
-  const format = (draftNumberFormats[locale] ??= new Intl.NumberFormat(locale, {
+  const format = (draftNumberFormats[locale] ??= new Intl.NumberFormat(intlNumberLocale(locale), {
     maximumSignificantDigits: 21,
     useGrouping: false,
   }));

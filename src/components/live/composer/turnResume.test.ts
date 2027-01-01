@@ -222,17 +222,24 @@ describe('Live chat resumes after a dropped connection', () => {
           true,
         );
       }
-      // What the Backend's resume sends for cursor 1: the message the reader had, as a snapshot,
-      // then frames 2.. once each.
-      return sse([
-        { type: 'start', messageId },
-        { type: 'text-start', id: 't' },
-        { type: 'text-delta', id: 't', delta: 'Spend is up 12% ' },
+      // What the Backend's resume sends (Jaina core/turnResume.ts): the frames up to the cursor
+      // as one snapshot the SDK rebuilds the message from, then the frames after it once each.
+      const resumedFrom = Number(headers.get(STREAM_RESUME_HEADER)?.split(':')[1]);
+      const after = [
+        { type: 'text-delta', id: 't', delta: 'up 12% ' },
+        notice(1),
         { type: 'text-delta', id: 't', delta: 'this week.' },
         notice(2),
         { type: 'text-end', id: 't' },
         { type: 'finish' },
         notice(3, true),
+      ];
+      const seen = resumedFrom >= 1 ? 'Spend is up 12% ' : 'Spend is ';
+      return sse([
+        { type: 'start', messageId },
+        { type: 'text-start', id: 't' },
+        { type: 'text-delta', id: 't', delta: seen },
+        ...(resumedFrom >= 1 ? after.slice(2) : after),
       ]);
     };
 
@@ -261,6 +268,12 @@ describe('Live chat resumes after a dropped connection', () => {
 
     await chat.sendMessage({ text: 'How is spend this week?' });
     expect(chat.status).toBe('error');
+    // The AI SDK (v7) discards the chunk still in its pipeline when the body errors, so the last
+    // cursor notice before a drop may never reach onData (cq B81). The resume asks from the last
+    // cursor the reader DID get; the Backend's snapshot makes re-reading a frame safe.
+    const atDrop = controller.cursor();
+    expect(atDrop?.runId).toBe(RUN);
+    expect([0, 1]).toContain(atDrop?.seq ?? -1);
     controller.onStatus(chat.status, chat.error);
     await env.fire();
     // The SDK's resume settles after the stream is consumed.
@@ -270,7 +283,7 @@ describe('Live chat resumes after a dropped connection', () => {
 
     expect(requests).toEqual([
       { method: 'POST', resumeFrom: null },
-      { method: 'GET', resumeFrom: `${RUN}:1` },
+      { method: 'GET', resumeFrom: `${RUN}:${atDrop?.seq}` },
     ]);
     expect(chat.status).toBe('ready');
     const assistants = chat.messages.filter((message) => message.role === 'assistant');

@@ -18,6 +18,7 @@ import type {
 } from '@continuum/contracts';
 import { GLOBAL_ANGLE_LABELS, type GlobalAngleId, PlatformCardSchema } from '@continuum/contracts';
 import { z } from 'zod';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type { EvidenceSeries } from './recQueueModel';
 
 export const CREATIVE_KINDS = new Set([
@@ -358,9 +359,10 @@ export function angleChipText(
       hasShare: angle.status === 'leaning' && angle.share != null ? 'yes' : 'no',
       share:
         angle.status === 'leaning' && angle.share != null
-          ? new Intl.NumberFormat(uiLocale, { style: 'percent', maximumFractionDigits: 0 }).format(
-              Math.round(angle.share * 100) / 100,
-            )
+          ? new Intl.NumberFormat(intlNumberLocale(uiLocale), {
+              style: 'percent',
+              maximumFractionDigits: 0,
+            }).format(Math.round(angle.share * 100) / 100)
           : '',
     });
   switch (angle.status) {
@@ -552,7 +554,7 @@ export const wearOutMetricTitle = (metric: string, uiTranslate?: ScaleCopy): str
 /** "+31%" / "−29%", rounded to whole percent. */
 export function signedPercent(pct: number, uiLocale: UiLocale = 'en'): string {
   const rounded = Math.round(pct);
-  const body = new Intl.NumberFormat(uiLocale, {
+  const body = new Intl.NumberFormat(intlNumberLocale(uiLocale), {
     style: 'percent',
     maximumFractionDigits: 0,
   }).format(Math.abs(rounded) / 100);
