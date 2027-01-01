@@ -5,8 +5,6 @@ import { rawNumberFormats, rawNumberFormatsIn } from './numberLocale.guard';
 // Files another agent's open branch was changing on 2026-12-31, left for that branch to land.
 // A count may only go down: a new raw format anywhere else, or one more here, fails.
 const KNOWN: Record<string, number> = {
-  // qa-fix-money rewrites the competition wall's figures.
-  'src/components/live/competition/CompetitionWall.tsx': 2,
   // FE #269 (organic agent flow) changes this card.
   'src/components/organic/agent/BulkPlanCard.tsx': 1,
   // `formatMetric` takes next-intl's formatter and is shared with OrganicResultCard (FE #292).
