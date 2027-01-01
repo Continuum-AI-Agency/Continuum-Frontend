@@ -4,7 +4,7 @@
 // tick where the complete days say the figure should be), and the lines that say what the two show.
 // No projection: where the goal stands, never where it would land.
 
-import { HOME_OBJECTIVE_METRICS } from '@continuum/contracts';
+import { HOME_OBJECTIVE_METRICS, type HomeBoardLanguage } from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
 import { formatFigure } from '@/lib/home/format';
 import { cn } from '@/lib/utils';
@@ -47,16 +47,20 @@ export function goalTargetFigure(target: Compared['target']): string {
 
 /** Where the goal stands: its period, the complete days, what they owe and the pace; once the
  *  period is over, how much of the target it reached. */
-export function goalPaceLine(status: Compared, uiText: DashboardText): string {
+export function goalPaceLine(
+  status: Compared,
+  uiText: DashboardText,
+  language: HomeBoardLanguage,
+): string {
   const { period, target } = status;
-  const dates = goalWindowLabel({ since: period.since, until: period.until });
+  const dates = goalWindowLabel({ since: period.since, until: period.until }, language);
   if (period.phase === 'ended')
     return uiText('dates_ended_percent_of_target_a5998ed', {
       dates,
       percent: percentOf(status.progress),
     });
   const owed = formatFigure(status.expectedToDate, unitOf({ target }), target.currency);
-  const pace = status.paceRatio === null ? null : goalPaceWords(status.paceRatio);
+  const pace = status.paceRatio === null ? null : goalPaceWords(status.paceRatio, language);
   return [
     uiText('dates_day_day_of_days_da8e5e0', {
       dates,
@@ -75,6 +79,7 @@ export function goalTargetNote(
   status: GoalTargetStatus,
   uiText: DashboardText,
   locale: string,
+  language: HomeBoardLanguage,
 ): string | null {
   switch (status.kind) {
     case 'unreadable':
@@ -83,7 +88,7 @@ export function goalTargetNote(
       return status.period.phase === 'upcoming'
         ? uiText('target_target_its_period_starts_day_so_there__644c176', {
             target: goalTargetFigure(status.target),
-            day: goalDayLabel(status.period.since),
+            day: goalDayLabel(status.period.since, language),
           })
         : uiText('target_target_its_period_started_today_so_no__8a74c13', {
             target: goalTargetFigure(status.target),

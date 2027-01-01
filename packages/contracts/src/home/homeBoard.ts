@@ -55,7 +55,7 @@ export type HomeBoardTile = {
 };
 
 export type HomeBoardVerb = {
-  /** The label of every tile's main button in this mode (product chrome, English). */
+  /** The label of every tile's main button in this mode, in the brand's language. */
   label: string;
   /** What happened, said in a toast after the button is used. */
   done: string;
@@ -87,12 +87,21 @@ export const HOME_TILE_LABELS: Record<HomeTileId, string> = {
 /** The order the board uses when sorted by module. */
 export const HOME_TILE_MODULE_ORDER: readonly HomeTileId[] = homeTileIdSchema.options;
 
-const VERBS: Record<HomeMode, HomeBoardVerb> = {
-  operate: { label: 'Create paused', done: 'Created paused: review it before it spends.' },
-  approve: { label: 'Send for approval', done: 'Sent for approval: it waits for your team.' },
-  recommend: { label: 'Add to checklist', done: 'Added to the client checklist.' },
-  fix: { label: 'Open fix', done: 'Fix opened.' },
-  setup: { label: 'Start', done: 'Step started.' },
+const VERBS: Record<HomeBoardLanguage, Record<HomeMode, HomeBoardVerb>> = {
+  es: {
+    operate: { label: 'Crear en pausa', done: 'Creado en pausa: revísalo antes de que gaste.' },
+    approve: { label: 'Enviar a aprobación', done: 'Enviado a aprobación: espera a tu equipo.' },
+    recommend: { label: 'Agregar a la lista', done: 'Agregado a la lista del cliente.' },
+    fix: { label: 'Abrir arreglo', done: 'Arreglo abierto.' },
+    setup: { label: 'Empezar', done: 'Paso iniciado.' },
+  },
+  en: {
+    operate: { label: 'Create paused', done: 'Created paused: review it before it spends.' },
+    approve: { label: 'Send for approval', done: 'Sent for approval: it waits for your team.' },
+    recommend: { label: 'Add to checklist', done: 'Added to the client checklist.' },
+    fix: { label: 'Open fix', done: 'Fix opened.' },
+    setup: { label: 'Start', done: 'Step started.' },
+  },
 };
 
 /** The tile the mode opens with, when the brand has it. A recommend brand has a client checklist
@@ -177,8 +186,8 @@ export function readHomeBoard(
   signals: HomeBrandSignals,
   options: { reading?: HomeBrandReading; language?: HomeBoardLanguage } = {},
 ): HomeBoard {
-  const reading = options.reading ?? readBrand(signals);
-  const language = options.language ?? 'es';
+  const language = options.language ?? options.reading?.language ?? 'es';
+  const reading = options.reading ?? readBrand(signals, language);
   const leadTile = LEAD_BY_MODE[reading.mode];
   const scored = candidatesOf(signals, reading).map((candidate) => ({
     ...candidate,
@@ -199,7 +208,7 @@ export function readHomeBoard(
     score: Math.min(100, candidate.score),
     why: homeBoardWhy(candidate.id, signals, reading, language),
   }));
-  return { mode: reading.mode, verb: VERBS[reading.mode], language, tiles };
+  return { mode: reading.mode, verb: VERBS[language][reading.mode], language, tiles };
 }
 
 export type HomeBoardSort = 'impact' | 'urgency' | 'module';

@@ -4,8 +4,10 @@ import {
   spotlightAgeLine,
   spotlightCostLine,
   spotlightFormatLabel,
+  spotlightFrequencyLine,
   spotlightHookLine,
   spotlightName,
+  spotlightSpendLine,
   spotlightVerdictLine,
 } from './spotlightRead';
 
@@ -67,15 +69,15 @@ describe('spotlightHookLine', () => {
 
 describe('spotlightFormatLabel', () => {
   it('names the formats, and an unknown one stays unknown', () => {
-    expect(spotlightFormatLabel('video')).toBe('Video');
-    expect(spotlightFormatLabel('carousel')).toBe('Carousel');
-    expect(spotlightFormatLabel('unknown')).toBe('Format unknown');
+    expect(spotlightFormatLabel('video', 'en')).toBe('Video');
+    expect(spotlightFormatLabel('carousel', 'en')).toBe('Carousel');
+    expect(spotlightFormatLabel('unknown', 'en')).toBe('Format unknown');
   });
 });
 
 describe('spotlightCostLine', () => {
   it('prints the cost in the read’s currency and its own words', () => {
-    expect(spotlightCostLine(ad(), 'MXN')).toBe('$28.29 MXN cost per conversation');
+    expect(spotlightCostLine(ad(), 'MXN', 'en')).toBe('$28.29 MXN cost per conversation');
   });
 
   it('an ad with no result says so', () => {
@@ -83,12 +85,13 @@ describe('spotlightCostLine', () => {
       spotlightCostLine(
         ad({ costPerResult: { value: null, results: 0, kpi: 'leads', label: 'cost per lead' } }),
         'MXN',
+        'en',
       ),
     ).toBe('No result yet');
   });
 
   it('a currency the account never reported stays out', () => {
-    expect(spotlightCostLine(ad(), null)).toBe('28.29 cost per conversation');
+    expect(spotlightCostLine(ad(), null, 'en')).toBe('28.29 cost per conversation');
   });
 });
 
@@ -104,6 +107,7 @@ describe('spotlightVerdictLine', () => {
           ad({ adId: '5', verdict: 'steady' }),
         ],
       }),
+      'en',
     );
     expect(line).toBe('2 fading · 1 winner · 1 new · 1 steady');
   });
@@ -123,5 +127,30 @@ describe('spotlightName', () => {
     expect(spotlightName(ad())).toBe('¡Primer mes a $31 pesos!');
     expect(spotlightName(ad({ title: null }))).toBe('CAÑADAS // 2 VIDEO');
     expect(spotlightName(ad({ title: null, adName: null }))).toBe('Ad 1');
+  });
+});
+
+// 2026-12-30: a Spanish brand's spotlight spoke English around its ads.
+describe('the spotlight in the brand language', () => {
+  it('writes every line in Spanish for a Spanish brand', () => {
+    expect(spotlightFormatLabel('carousel', 'es')).toBe('Carrusel');
+    expect(spotlightHookLine(ad(), 'es')).toBe('Tasa de enganche 1.6%');
+    expect(spotlightSpendLine(ad({ spendShare: 0.42 }), 'es')).toBe('42% de la inversión');
+    expect(spotlightFrequencyLine(ad({ frequency: null }), 'es')).toBe('Frecuencia no reportada');
+    expect(spotlightName(ad({ title: null, adName: null }), 'es')).toBe('Anuncio 1');
+    expect(spotlightAgeLine(data({ asOf: '2026-10-14T05:00:00Z', ageDays: 21 }), 'es')).toBe(
+      'Al 14 oct · 21 días de antigüedad',
+    );
+    const line = spotlightVerdictLine(
+      data({
+        ads: [
+          ad({ adId: '1', verdict: 'winner' }),
+          ad({ adId: '2', verdict: 'winner' }),
+          ad({ adId: '3', verdict: 'fading' }),
+        ],
+      }),
+      'es',
+    );
+    expect(line).toBe('1 en declive · 2 ganadores');
   });
 });

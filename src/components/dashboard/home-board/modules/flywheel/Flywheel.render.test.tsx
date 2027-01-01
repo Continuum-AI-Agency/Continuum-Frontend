@@ -45,6 +45,7 @@ const { FLYWHEEL_SENTENCES } = await import('./flywheelModel');
 const view = creativeTileState(
   { status: 'ready', report: MARCA_UNO_REPORT, isLoading: false, isError: false },
   [MARCA_UNO_ACCOUNT],
+  'en',
 );
 if (view.state !== 'ready') throw new Error('fixture is not ready');
 const candidates = needsNewCreative(view.spotlight);
@@ -65,6 +66,7 @@ describe('Flywheel', () => {
       <HomePresentationContext value="dots">
         <Flywheel
           brandId={BRAND}
+          language="en"
           mode="operate"
           refreshCandidates={candidates}
           verbLabel="Create paused"
@@ -85,6 +87,7 @@ describe('Flywheel', () => {
     render(
       <Flywheel
         brandId={BRAND}
+        language="en"
         mode="operate"
         refreshCandidates={candidates}
         verbLabel="Create paused"
@@ -101,6 +104,7 @@ describe('Flywheel', () => {
     render(
       <Flywheel
         brandId={BRAND}
+        language="en"
         mode="operate"
         refreshCandidates={candidates}
         verbLabel="Create paused"
@@ -127,6 +131,7 @@ describe('Flywheel', () => {
     render(
       <Flywheel
         brandId={BRAND}
+        language="en"
         mode="recommend"
         refreshCandidates={candidates}
         verbLabel="Add to checklist"
@@ -146,6 +151,7 @@ describe('Flywheel', () => {
     render(
       <Flywheel
         brandId={BRAND}
+        language="en"
         mode="operate"
         refreshCandidates={candidates}
         verbLabel="Create paused"
@@ -162,6 +168,7 @@ describe('Flywheel', () => {
     render(
       <Flywheel
         brandId={BRAND}
+        language="en"
         mode="operate"
         refreshCandidates={candidates}
         verbLabel="Create paused"
@@ -176,6 +183,7 @@ describe('Flywheel', () => {
     render(
       <Flywheel
         brandId={BRAND}
+        language="en"
         mode="operate"
         refreshCandidates={candidates}
         verbLabel="Create paused"
@@ -192,7 +200,13 @@ describe('Flywheel', () => {
 
   it('says the paid lane is empty when the report flags nothing', () => {
     render(
-      <Flywheel brandId={BRAND} mode="operate" refreshCandidates={[]} verbLabel="Create paused" />,
+      <Flywheel
+        brandId={BRAND}
+        language="en"
+        mode="operate"
+        refreshCandidates={[]}
+        verbLabel="Create paused"
+      />,
     );
     lane(/Paid → Creative/);
     expect(screen.getByTestId('flywheel-lane-empty').textContent).toBe(
@@ -204,6 +218,7 @@ describe('Flywheel', () => {
     render(
       <Flywheel
         brandId={BRAND}
+        language="en"
         mode="operate"
         refreshCandidates={candidates}
         verbLabel="Create paused"

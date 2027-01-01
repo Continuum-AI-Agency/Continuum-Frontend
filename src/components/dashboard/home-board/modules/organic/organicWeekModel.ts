@@ -12,7 +12,7 @@
 // scheduled row is one per platform too, so "posts this week" is publications. A draft waiting
 // for approval counts once per CARD — one post on three platforms is one approval.
 
-import { plannerDayIdInZone } from '@continuum/contracts';
+import { type HomeBoardLanguage, plannerDayIdInZone } from '@continuum/contracts';
 import {
   buildWeekDays,
   formatDayId,
@@ -129,22 +129,39 @@ export function buildOrganicWeek(input: {
   };
 }
 
-export const ORGANIC_NO_ACCOUNT =
-  'No organic account is connected — connect Instagram or Facebook in Integrations.';
-export const ORGANIC_EMPTY_WEEK =
-  'Nothing published, scheduled or drafted this week — plan posts in the Organic calendar.';
+// Why the tile has nothing to show, in the brand's language (the reading's).
+const MISSING = {
+  es: {
+    noAccount:
+      'No hay ninguna cuenta orgánica conectada: conecta Instagram o Facebook en Integraciones.',
+    emptyWeek:
+      'Nada publicado, programado ni en borrador esta semana: planea publicaciones en el calendario de Orgánico.',
+  },
+  en: {
+    noAccount: 'No organic account is connected — connect Instagram or Facebook in Integrations.',
+    emptyWeek:
+      'Nothing published, scheduled or drafted this week — plan posts in the Organic calendar.',
+  },
+} satisfies Record<HomeBoardLanguage, Record<string, string>>;
+
+export const ORGANIC_NO_ACCOUNT = MISSING.en.noAccount;
+export const ORGANIC_EMPTY_WEEK = MISSING.en.emptyWeek;
 
 export type OrganicTileView = { state: ModuleFrameState; missing: string | null };
 
-export function organicTileView(input: {
-  hasAccounts: boolean;
-  loading: boolean;
-  failed: boolean;
-  week: OrganicWeek | null;
-}): OrganicTileView {
-  if (!input.hasAccounts) return { state: 'missing', missing: ORGANIC_NO_ACCOUNT };
+export function organicTileView(
+  input: {
+    hasAccounts: boolean;
+    loading: boolean;
+    failed: boolean;
+    week: OrganicWeek | null;
+  },
+  language: HomeBoardLanguage = 'en',
+): OrganicTileView {
+  const words = MISSING[language];
+  if (!input.hasAccounts) return { state: 'missing', missing: words.noAccount };
   if (input.failed) return { state: 'error', missing: null };
   if (input.loading || !input.week) return { state: 'loading', missing: null };
-  if (input.week.isEmpty) return { state: 'missing', missing: ORGANIC_EMPTY_WEEK };
+  if (input.week.isEmpty) return { state: 'missing', missing: words.emptyWeek };
   return { state: 'ready', missing: null };
 }

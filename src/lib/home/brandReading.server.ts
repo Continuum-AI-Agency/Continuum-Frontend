@@ -12,6 +12,7 @@ import {
   readBrand,
   readHomeBoard,
 } from '@continuum/contracts';
+import { readBrandLocale } from '@/lib/live/readerLocale.server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import {
   type AccountBuckets,
@@ -99,7 +100,10 @@ async function loadBrandSignals(input: ReadingInput): Promise<HomeBrandSignals> 
 export async function loadHomeBoard(
   input: ReadingInput,
 ): Promise<{ reading: HomeBrandReading; board: HomeBoard }> {
-  const signals = await loadBrandSignals(input);
-  const reading = readBrand(signals);
-  return { reading, board: readHomeBoard(signals, { reading }) };
+  const [signals, language] = await Promise.all([
+    loadBrandSignals(input),
+    readBrandLocale(input.brandId),
+  ]);
+  const reading = readBrand(signals, language);
+  return { reading, board: readHomeBoard(signals, { reading, language }) };
 }

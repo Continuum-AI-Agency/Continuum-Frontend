@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { OrganicComputedInsight } from '@/lib/organic/organic-insights.types';
-import { isZeroDataInsightSet } from './organicInsightPresentation';
+import { isZeroDataInsightSet, zeroDataInsightCopy } from './organicInsightPresentation';
 
 const insight = (value: number, delta: number): OrganicComputedInsight =>
   ({
@@ -19,5 +19,16 @@ describe('isZeroDataInsightSet', () => {
 
   it('preserves stable insights backed by a non-zero metric', () => {
     expect(isZeroDataInsightSet([insight(120, 0), insight(0, 0)])).toBe(false);
+  });
+});
+
+describe('zeroDataInsightCopy', () => {
+  it('speaks Spanish on a Spanish page and English otherwise', () => {
+    expect(zeroDataInsightCopy('es').text).toBe(
+      'Publica tu primer contenido para ver qué funciona.',
+    );
+    expect(zeroDataInsightCopy('en').text).toBe(
+      'Publish your first posts to unlock performance insights.',
+    );
   });
 });

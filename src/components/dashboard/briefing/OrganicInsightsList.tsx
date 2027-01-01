@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import { DASHBOARD_PANEL_MAX_HEIGHT } from '@/components/dashboard/briefing/panelLayout';
 import { type InsightListItem, InsightsList } from '@/components/dashboard/datatable/InsightsList';
@@ -10,7 +10,7 @@ import { ModuleShortcutLink } from '@/components/shared/ModuleShortcutLink';
 import { useOrganicInsights } from '@/hooks/useOrganicInsights';
 import { resolveOrganicAccount } from '@/lib/organic/resolve-organic-account';
 import { cn } from '@/lib/utils';
-import { isZeroDataInsightSet } from './organicInsightPresentation';
+import { isZeroDataInsightSet, zeroDataInsightCopy } from './organicInsightPresentation';
 
 const RANGE_PRESET = 'last_7d' as const;
 
@@ -27,6 +27,7 @@ export function OrganicInsightsList({
   youtubeAccounts?: InstagramAccountOption[];
 }) {
   const uiText = useTranslations('dashboard');
+  const locale = useLocale();
   const resolved = resolveOrganicAccount(brandId, accounts, youtubeAccounts);
   const integrationAccountId = resolved?.account.integrationAccountId ?? null;
   const platform = resolved?.platform ?? 'instagram';
@@ -44,10 +45,9 @@ export function OrganicInsightsList({
       return [
         {
           id: 'organic-zero-data',
-          text: 'Publish your first posts to unlock performance insights.',
+          ...zeroDataInsightCopy(locale),
           severity: 'neutral',
           label: uiText('getting_started_831d0f7'),
-          detail: 'Continuum will surface reach, engagement, and content patterns as data arrives.',
         },
       ];
     }
@@ -58,7 +58,7 @@ export function OrganicInsightsList({
       label: insight.category,
       detail: insight.recommendation,
     }));
-  }, [insights, uiText]);
+  }, [insights, locale, uiText]);
 
   return (
     <InsightsList

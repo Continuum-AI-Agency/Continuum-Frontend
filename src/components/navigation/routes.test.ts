@@ -232,6 +232,37 @@ describe('the landing entry', () => {
     expect(withLanding(APP_NAVIGATION, true).slice(1)).toEqual(APP_NAVIGATION.slice(1));
   });
 
+  // Owner, 2026-12-30: once Live is every brand's home, the old Inicio stays one entry away for
+  // 30 days («Inicio anterior»), then goes.
+  it('keeps the old Inicio beside Live while it is offered, and only then', () => {
+    const first = APP_NAVIGATION_GROUPS[0]?.items ?? [];
+    expect(withLanding(first, true, true).map((item) => [item.label, item.href])).toEqual([
+      ['Live', '/dashboard'],
+      ['Previous Home', '/dashboard/classic'],
+      ['Chat', '/chat'],
+      ['Automations', '/automations'],
+      ['Ad watches', '/watches'],
+    ]);
+    expect(withLanding(first, true, true)[1]?.icon).toBe(House);
+    expect(withLanding(first, true, false).map((item) => item.label)).not.toContain(
+      'Previous Home',
+    );
+    // A brand without Live already lands on the old Inicio: no second entry for it.
+    expect(withLanding(first, false, true).map((item) => item.label)).toEqual([
+      'Home',
+      'Chat',
+      'Automations',
+      'Ad watches',
+    ]);
+  });
+
+  it('marks the old Inicio, not Live, as the page you are on at /dashboard/classic', () => {
+    expect(isRouteActive('/dashboard/classic', params(), { href: '/dashboard/classic' })).toBe(
+      true,
+    );
+    expect(isRouteActive('/dashboard/classic', params(), { href: '/dashboard' })).toBe(false);
+  });
+
   it('lets the header name /dashboard for what the brand lands on', () => {
     expect(headerRouteFor('/dashboard', true)).toMatchObject({ label: 'Live', icon: Radio });
     expect(headerRouteFor('/dashboard', false)).toMatchObject({ label: 'Home', icon: House });

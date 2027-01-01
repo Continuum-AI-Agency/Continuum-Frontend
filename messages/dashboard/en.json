@@ -1570,5 +1570,7 @@
   "live_usecases_fatigue_failed": "Could not propose it.",
   "live_review_studio": "Review canvas run",
   "liveAdOpen": "Create variations in Canvas",
-  "liveAdFailed": "Couldn’t open this ad. Try again."
+  "liveAdFailed": "Couldn’t open this ad. Try again.",
+  "classic_home_notice": "<strong>You're on the previous Home.</strong> Your main page is Live now; this Home stays available until {date}.",
+  "classic_home_go_live": "Go to Live"
 }

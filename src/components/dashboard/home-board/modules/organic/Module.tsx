@@ -1,5 +1,6 @@
 'use client';
 
+import type { HomeBoardLanguage } from '@continuum/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 // H11 Organic week, expanded: the seven days with every published, scheduled and waiting post,
@@ -201,7 +202,7 @@ function ReachRollup({
   );
 }
 
-function ReachPerPost({ read }: { read: OrganicWeekRead }) {
+function ReachPerPost({ read, language }: { read: OrganicWeekRead; language: HomeBoardLanguage }) {
   const uiText = useTranslations('dashboard');
   if (!read.data) {
     return read.unavailable ? (
@@ -210,8 +211,8 @@ function ReachPerPost({ read }: { read: OrganicWeekRead }) {
       </p>
     ) : null;
   }
-  const rows = reachRowsOf(read.data);
-  const topPost = topPostLine(read.data);
+  const rows = reachRowsOf(read.data, language);
+  const topPost = topPostLine(read.data, language);
   return (
     <section className="flex min-w-0 flex-col gap-1.5" data-testid="home-organic-reach">
       <h4 className="font-medium text-xs">{uiText('reach_per_post_this_week_90e3dca')}</h4>
@@ -264,10 +265,13 @@ export default function OrganicWeekModule({
   brandId,
   organicAccounts,
   brandTimeZone,
+  language = 'en',
 }: {
   brandId: string;
   organicAccounts: SnapshotAccountRef[];
   brandTimeZone?: string;
+  /** The brand's language (the reading's), for the reach lines. */
+  language?: HomeBoardLanguage;
 }) {
   const uiText = useTranslations('dashboard');
   const uiLocale = useLocale();
@@ -321,7 +325,7 @@ export default function OrganicWeekModule({
         <div aria-hidden="true" className="h-40 w-full animate-pulse rounded-md bg-muted/60" />
       )}
       <ReachRollup brandId={brandId} organicAccounts={organicAccounts} />
-      <ReachPerPost read={read} />
+      <ReachPerPost language={language} read={read} />
       <Link className="text-xs underline underline-offset-2" href="/organic?tab=planner">
         {uiText('open_the_organic_calendar_0af9705')}
       </Link>

@@ -7,13 +7,18 @@
 // unit everywhere, so it is summed across every account. When the team set a target for the
 // primary goal, its figure is read over the target's period instead (goalTargetModel.ts);
 // secondaries stay on the month.
+//
+// Its sentences and dates are in the brand's language (the reading's), like the rest of the old
+// Home: a Spanish brand's goal tile spoke English until 2026-12-30.
 
 import {
   HOME_OBJECTIVE_METRICS,
   HOME_PROFILE_BRAND_SCOPE,
+  type HomeBoardLanguage,
   type HomeObjective,
   type HomeObjectiveMetric,
   type HomeProfileRow,
+  homeObjectiveLabel,
   resolveHomeObjectives,
 } from '@continuum/contracts';
 import type { AccountReadFailure, HomeAdAccount } from '@/lib/home/homeAccounts';
@@ -45,21 +50,27 @@ export function monthToDateWindow(now: Date = new Date(), timeZone?: string): Go
   return { since, until: shiftDay(today, -1) };
 }
 
-const dayLabel = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-});
+/** The calendar the Home writes dates and numbers in, for the brand's language. */
+export function homeDateLocale(language: HomeBoardLanguage): 'es-MX' | 'en-US' {
+  return language === 'es' ? 'es-MX' : 'en-US';
+}
 
-/** "Nov 1", for a `YYYY-MM-DD` day. */
-export function goalDayLabel(day: string): string {
-  return dayLabel.format(new Date(`${day}T00:00:00Z`));
+const dayLabels: Record<HomeBoardLanguage, Intl.DateTimeFormat> = {
+  es: new Intl.DateTimeFormat('es-MX', { month: 'short', day: 'numeric', timeZone: 'UTC' }),
+  en: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }),
+};
+
+/** "Nov 1" ("1 nov" in Spanish), for a `YYYY-MM-DD` day. */
+export function goalDayLabel(day: string, language: HomeBoardLanguage = 'en'): string {
+  return dayLabels[language].format(new Date(`${day}T00:00:00Z`));
 }
 
 /** "Nov 1 – Nov 2", or "Nov 1" for a single day: the days a figure covers. */
-export function goalWindowLabel(window: GoalWindow): string {
-  const since = goalDayLabel(window.since);
-  return window.since === window.until ? since : `${since} – ${goalDayLabel(window.until)}`;
+export function goalWindowLabel(window: GoalWindow, language: HomeBoardLanguage = 'en'): string {
+  const since = goalDayLabel(window.since, language);
+  return window.since === window.until
+    ? since
+    : `${since} – ${goalDayLabel(window.until, language)}`;
 }
 
 /** One ad account's month to date, in the Home's words (Google already through its buckets). */
@@ -254,16 +265,38 @@ export type GoalTileView =
 /** The honest line wherever a target would go while the targets route is not deployed. */
 export const TARGETS_LATER = 'Targets and periods arrive with the goals update.';
 
-export const NO_ACCOUNT_SENTENCE =
-  'No ad account is connected, so there is nothing to measure yet. Connect Meta or Google Ads in Settings → Integrations.';
-export const MONTH_START_SENTENCE =
-  'The month started today, so there is no complete day to count yet. The first figure lands tomorrow.';
+const GOAL_SENTENCES = {
+  es: {
+    noAccount:
+      'No hay ninguna cuenta publicitaria conectada, así que todavía no hay nada que medir. Conecta Meta o Google Ads en Configuración → Integraciones.',
+    monthStart:
+      'El mes empezó hoy, así que todavía no hay un día completo que contar. La primera cifra llega mañana.',
+    unreported: (goal: string) =>
+      `Google Ads no cuenta ${goal}, así que esta meta no tiene cifra para estas cuentas publicitarias.`,
+    notYet: (goal: string) => `Ninguna cuenta publicitaria ha contado ${goal} este mes todavía.`,
+  },
+  en: {
+    noAccount:
+      'No ad account is connected, so there is nothing to measure yet. Connect Meta or Google Ads in Settings → Integrations.',
+    monthStart:
+      'The month started today, so there is no complete day to count yet. The first figure lands tomorrow.',
+    unreported: (goal: string) =>
+      `Google Ads doesn’t count ${goal}, so this goal has no figure for these ad accounts.`,
+    notYet: (goal: string) => `No ad account has counted ${goal} this month yet.`,
+  },
+} as const;
 
-function notCountedSentence(figure: GoalFigure): string {
-  const goal = figure.objective.label.toLowerCase();
-  return figure.unreported
-    ? `Google Ads doesn’t count ${goal}, so this goal has no figure for these ad accounts.`
-    : `No ad account has counted ${goal} this month yet.`;
+/** A goal's name in a sentence: the team's own word as they wrote it, a built-in metric's name in
+ *  the brand's language. */
+export function goalNameIn(objective: HomeObjective, language: HomeBoardLanguage): string {
+  const builtIn = objective.label === HOME_OBJECTIVE_METRICS[objective.metric].label;
+  return builtIn ? homeObjectiveLabel(objective.metric, language) : objective.label;
+}
+
+function notCountedSentence(figure: GoalFigure, language: HomeBoardLanguage): string {
+  const words = GOAL_SENTENCES[language];
+  const goal = goalNameIn(figure.objective, language).toLowerCase();
+  return figure.unreported ? words.unreported(goal) : words.notYet(goal);
 }
 
 /** The primary goal's target and its period, once what names the primary has settled: the saved
@@ -316,9 +349,12 @@ export function goalTileView(input: {
   targets: GoalTargetsLoad;
   active: GoalActiveTarget | null;
   periodLoad: GoalLoad;
+  /** The brand's language: the reading's. */
+  language: HomeBoardLanguage;
 }): GoalTileView {
+  const words = GOAL_SENTENCES[input.language];
   if (input.accounts.length === 0) {
-    return { state: 'missing', reason: 'no-account', sentence: NO_ACCOUNT_SENTENCE };
+    return { state: 'missing', reason: 'no-account', sentence: words.noAccount };
   }
   const { load, active } = input;
   // Until the targets are in, the figure's window is not known: it never shows and then swaps.
@@ -329,7 +365,7 @@ export function goalTileView(input: {
   const running = active?.period.readWindow ? active : null;
   const figureWindow = running?.period.readWindow ?? input.window;
   if (!figureWindow) {
-    return { state: 'missing', reason: 'month-start', sentence: MONTH_START_SENTENCE };
+    return { state: 'missing', reason: 'month-start', sentence: words.monthStart };
   }
   const source = goalPeriodReadWindow(active, input.window) ? input.periodLoad : load;
   if (source.status === 'error') return { state: 'error' };
@@ -344,7 +380,11 @@ export function goalTileView(input: {
   });
   const primary = goalFigure(goals.primary, source.reads);
   if (primary.amounts.length === 0) {
-    return { state: 'missing', reason: 'not-counted', sentence: notCountedSentence(primary) };
+    return {
+      state: 'missing',
+      reason: 'not-counted',
+      sentence: notCountedSentence(primary, input.language),
+    };
   }
   const target: GoalTargetStatus = running
     ? goalTargetComparison(running, primary.amounts)
@@ -357,7 +397,11 @@ export function goalTileView(input: {
     ? [compared, ...primary.amounts.filter((amount) => amount !== compared)]
     : primary.amounts;
   if (!first) {
-    return { state: 'missing', reason: 'not-counted', sentence: notCountedSentence(primary) };
+    return {
+      state: 'missing',
+      reason: 'not-counted',
+      sentence: notCountedSentence(primary, input.language),
+    };
   }
   return {
     state: 'ready',

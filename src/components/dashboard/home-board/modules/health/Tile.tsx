@@ -43,6 +43,7 @@ export default function HealthTile({ ctx, tile }: HomeTileProps) {
     googleCards: reads.googleCards,
     setup: ctx.setup,
     hygiene,
+    language: ctx.reading.language,
   });
 
   if (view.state === 'loading') {

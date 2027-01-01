@@ -29,6 +29,7 @@
   "navLive": "Live",
   "navClassicHome": "Inicio anterior",
   "navClassicHomeUntil": "hasta {date}",
+  "navClassicHomeHint": "Disponible hasta el {date}",
   "navCanvas": "Lienzo",
   "navAutomations": "Automatizaciones",
   "navAutomationsHint": "Crea y administra flujos de trabajo de agentes.",

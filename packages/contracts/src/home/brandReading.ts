@@ -6,9 +6,15 @@
 // results yet is read from what onboarding learned about the business (the call to action and the
 // description in its Brand Book), so a new brand's Home is already its own before the first ad
 // account is connected. Pure: every sentence on screen can be checked against its inputs.
+//
+// Every sentence is written in the brand's language (brand_profiles.content_language, resolved by
+// the caller), never the reader's: the Home is the brand's page, as a Live canvas is (owner rule
+// 2026-12-16, extended to the old Inicio 2026-12-30). `language` is required, so a caller that
+// does not know it cannot compile.
 
 import { z } from 'zod';
-import { HOME_OBJECTIVE_METRICS, type HomeObjective, type HomeObjectiveMetric } from './objectives';
+import type { HomeBoardLanguage } from './homeBoardCopy';
+import { type HomeObjective, type HomeObjectiveMetric, homeObjectiveLabel } from './objectives';
 
 export const homeModeSchema = z.enum(['setup', 'fix', 'operate', 'approve', 'recommend']);
 export type HomeMode = z.infer<typeof homeModeSchema>;
@@ -64,6 +70,8 @@ export type HomeGoalSource = 'team' | 'results' | 'business' | 'none';
 
 export type HomeBrandReading = {
   mode: HomeMode;
+  /** The language every sentence of this reading is written in (the brand's). */
+  language: HomeBoardLanguage;
   modeLabel: string;
   /** One sentence: why the Home runs in this mode. */
   modeReason: string;
@@ -89,13 +97,168 @@ export const HOME_MODULE_LABELS: Record<HomeModuleId, string> = {
   creative: 'Creative +',
 };
 
-const MODE_LABELS: Record<HomeMode, string> = {
-  setup: 'Setting up',
-  fix: 'Fix first',
-  operate: 'Autopilot',
-  approve: 'You approve',
-  recommend: 'Continuum recommends',
+type Count = (n: number) => string;
+const counted =
+  (one: string, many: string): Count =>
+  (n) =>
+    `${n} ${n === 1 ? one : many}`;
+
+/** The sentences the reading writes, per language. Slots are the reading's own figures and names. */
+type ReadingWords = {
+  modes: Record<HomeMode, string>;
+  businessNouns: Record<HomeBusinessModel, string>;
+  rosterAbsent: (portfolio: string) => string;
+  stale: (portfolio: string, days: number) => string;
+  autopilotPaused: (portfolio: string) => string;
+  recommendations: Count;
+  budgetMoves: Count;
+  waitingIn: (parts: string[], total: number, portfolio: string) => string;
+  noAccount: string;
+  problemsBlock: (issues: number) => string;
+  operates: (portfolios: number) => string;
+  propose: (portfolios: number) => string;
+  clientApplies: string;
+  approvalChain: string;
+  readsAndRecommends: string;
+  goalTeam: string;
+  goalResultsLabel: string;
+  goalResultsDetail: string;
+  goalBusiness: (noun: string) => string;
+  goalNoneLabel: string;
+  goalNoneDetail: string;
+  setupReason: string;
+  needFixing: (issues: number) => string;
+  waitingDecision: (waiting: number) => string;
+  nothingWaiting: string;
+  performanceFrom: (goal: string | null) => string;
+  noAdAccount: string;
+  creativeNoAccount: string;
+  creativeStore: string;
+  creativeWeek: string;
+  organicNone: string;
+  organicOnly: string;
+  organicWeek: string;
+  bestResult: string;
+  groupPortfolios: (toward: string) => string;
 };
+
+const WORDS: Record<HomeBoardLanguage, ReadingWords> = {
+  es: {
+    modes: {
+      setup: 'Configurando',
+      fix: 'Corregir primero',
+      operate: 'Piloto automático',
+      approve: 'Tú apruebas',
+      recommend: 'Continuum recomienda',
+    },
+    businessNouns: {
+      store: 'una tienda',
+      leads: 'un negocio que consigue contactos',
+      conversations: 'un negocio que vende por conversación',
+      audience: 'un negocio de audiencia',
+    },
+    rosterAbsent: (p) => `${p} perdió las campañas que administra`,
+    stale: (p, days) => `${p} no lee datos nuevos desde hace ${counted('día', 'días')(days)}`,
+    autopilotPaused: (p) => `El piloto automático está en pausa en ${p}`,
+    recommendations: counted('recomendación', 'recomendaciones'),
+    budgetMoves: counted('movimiento de presupuesto', 'movimientos de presupuesto'),
+    waitingIn: (parts, total, p) =>
+      `${parts.join(' y ')} ${total === 1 ? 'espera' : 'esperan'} en ${p}`,
+    noAccount: 'Esta marca todavía no tiene ninguna cuenta asignada.',
+    problemsBlock: (n) =>
+      `${counted('problema frena', 'problemas frenan')(n)} los resultados antes que nada.`,
+    operates: (n) =>
+      `Continuum mueve el presupuesto por su cuenta en ${counted('cartera', 'carteras')(n)}.`,
+    propose: (n) => `${counted('cartera propone', 'carteras proponen')(n)} cambios para tu OK.`,
+    clientApplies: 'Continuum recomienda; tu equipo o tu cliente aplica los cambios.',
+    approvalChain: 'Cada cambio pasa primero por tu cadena de aprobación.',
+    readsAndRecommends: 'Continuum lee las cuentas y recomienda; tu equipo hace los cambios.',
+    goalTeam: 'Lo eligió tu equipo',
+    goalResultsLabel: 'Según tus resultados',
+    goalResultsDetail:
+      'Hasta que tu equipo elija una meta, el Inicio sigue el resultado que más traen tus anuncios',
+    goalBusiness: (noun) => `Leído de tu Brand Book: describe ${noun}`,
+    goalNoneLabel: 'Sin definir todavía',
+    goalNoneDetail:
+      'Conecta una cuenta publicitaria o termina el Brand Book para que el Inicio sepa qué contar',
+    setupReason: 'No hay nada que leer hasta que entre una cuenta',
+    needFixing: (n) => `${counted('cosa por arreglar', 'cosas por arreglar')(n)}`,
+    waitingDecision: (n) => `${n} ${n === 1 ? 'espera' : 'esperan'} una decisión`,
+    nothingWaiting: 'Nada espera por ahora',
+    performanceFrom: (goal) =>
+      `Qué campañas trajeron ${goal ? goal.toLowerCase() : 'resultados'} esta semana`,
+    noAdAccount: 'Todavía no hay cuenta publicitaria',
+    creativeNoAccount: 'Ordena los anuncios cuando entre una cuenta publicitaria',
+    creativeStore: 'Una tienda vende con sus anuncios: el mejor y el peor primero',
+    creativeWeek: 'El mejor y el peor anuncio de la semana',
+    organicNone: 'Todavía no hay Instagram ni página',
+    organicOnly: 'Tu único canal conectado',
+    organicWeek: 'Alcance e interacción de esta semana',
+    bestResult: 'tu mejor resultado',
+    groupPortfolios: (toward) =>
+      `Agrupa tus campañas en una cartera para que Continuum mueva el presupuesto hacia ${toward}`,
+  },
+  en: {
+    modes: {
+      setup: 'Setting up',
+      fix: 'Fix first',
+      operate: 'Autopilot',
+      approve: 'You approve',
+      recommend: 'Continuum recommends',
+    },
+    businessNouns: {
+      store: 'a store',
+      leads: 'a business that books leads',
+      conversations: 'a business that sells in conversations',
+      audience: 'an audience business',
+    },
+    rosterAbsent: (p) => `${p} lost the campaigns it manages`,
+    stale: (p, days) => `${p} has read no new data for ${counted('day', 'days')(days)}`,
+    autopilotPaused: (p) => `Autopilot is paused on ${p}`,
+    recommendations: counted('recommendation', 'recommendations'),
+    budgetMoves: counted('budget move', 'budget moves'),
+    waitingIn: (parts, _total, p) => `${parts.join(' and ')} waiting in ${p}`,
+    noAccount: 'No account is assigned to this brand yet.',
+    problemsBlock: (n) =>
+      `${counted('problem blocks', 'problems block')(n)} results before anything else.`,
+    operates: (n) =>
+      `Continuum moves budget on its own in ${counted('portfolio', 'portfolios')(n)}.`,
+    propose: (n) =>
+      `${counted('portfolio proposes', 'portfolios propose')(n)} changes for your OK.`,
+    clientApplies: 'Continuum recommends; your team or client applies the changes.',
+    approvalChain: 'Every change goes through your approval chain first.',
+    readsAndRecommends: 'Continuum reads the accounts and recommends; your team makes the changes.',
+    goalTeam: 'Set by your team',
+    goalResultsLabel: 'From your results',
+    goalResultsDetail:
+      'Until your team picks a goal, the Home follows the result your ads bring most',
+    goalBusiness: (noun) => `Read from your Brand Book: it describes ${noun}`,
+    goalNoneLabel: 'Not set yet',
+    goalNoneDetail:
+      'Connect an ad account or finish the Brand Book so the Home knows what to count',
+    setupReason: 'Nothing to read until an account is in',
+    needFixing: (n) => `${counted('thing needs', 'things need')(n)} fixing`,
+    waitingDecision: (n) => `${n} waiting for a decision`,
+    nothingWaiting: 'Nothing waiting right now',
+    performanceFrom: (goal) =>
+      `Where this week's ${goal ? goal.toLowerCase() : 'results'} came from`,
+    noAdAccount: 'No ad account yet',
+    creativeNoAccount: 'Ranks ads once an ad account is in',
+    creativeStore: 'A store sells through its ads: best and worst first',
+    creativeWeek: 'Best and worst ad this week',
+    organicNone: 'No Instagram or Page yet',
+    organicOnly: 'Your only connected channel',
+    organicWeek: 'Reach and engagement this week',
+    bestResult: 'your best result',
+    groupPortfolios: (toward) =>
+      `Group your campaigns in a portfolio so Continuum can move budget toward ${toward}`,
+  },
+};
+
+/** The reading's sentences in `language`. */
+export function homeReadingWords(language: HomeBoardLanguage): ReadingWords {
+  return WORDS[language];
+}
 
 // The words a business uses for what it sells and the action it wants from a visitor, matched
 // without accents or case. A word ending in * matches as a prefix ("envio*" → "envios"). A call to
@@ -280,13 +443,6 @@ const SUGGESTED_GOALS: Record<HomeBusinessModel, [HomeObjectiveMetric, HomeObjec
   audience: ['impressions', 'clicks'],
 };
 
-const BUSINESS_NOUNS: Record<HomeBusinessModel, string> = {
-  store: 'a store',
-  leads: 'a business that books leads',
-  conversations: 'a business that sells in conversations',
-  audience: 'an audience business',
-};
-
 const MIN_BUSINESS_SCORE = 2;
 
 function normalized(text: string): string {
@@ -319,49 +475,49 @@ export function readBusinessModel(
   return best && best.score >= MIN_BUSINESS_SCORE ? best.model : null;
 }
 
-function objectiveFor(metric: HomeObjectiveMetric, role: HomeObjective['role']): HomeObjective {
-  return { id: metric, label: HOME_OBJECTIVE_METRICS[metric].label, metric, role };
+function objectiveFor(
+  metric: HomeObjectiveMetric,
+  role: HomeObjective['role'],
+  language: HomeBoardLanguage,
+): HomeObjective {
+  return { id: metric, label: homeObjectiveLabel(metric, language), metric, role };
 }
 
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
-function issuesOf(portfolios: HomePortfolioSignal[]): HomeIssue[] {
+function issuesOf(portfolios: HomePortfolioSignal[], words: ReadingWords): HomeIssue[] {
   const issues: HomeIssue[] = [];
   for (const portfolio of portfolios) {
     if (portfolio.status !== 'active' || portfolio.applyMode === 'observe') continue;
     if (portfolio.rosterAbsent) {
       issues.push({
         portfolioId: portfolio.id,
-        title: `${portfolio.name} lost the campaigns it manages`,
+        title: words.rosterAbsent(portfolio.name),
       });
     } else if (portfolio.staleForDays !== null && portfolio.staleForDays >= 3) {
       issues.push({
         portfolioId: portfolio.id,
-        title: `${portfolio.name} has read no new data for ${plural(portfolio.staleForDays, 'day', 'days')}`,
+        title: words.stale(portfolio.name, portfolio.staleForDays),
       });
     }
     if (portfolio.applyMode === 'autopilot' && portfolio.autopilotPaused) {
-      issues.push({ portfolioId: portfolio.id, title: `Autopilot is paused on ${portfolio.name}` });
+      issues.push({ portfolioId: portfolio.id, title: words.autopilotPaused(portfolio.name) });
     }
   }
   return issues;
 }
 
-function waitingOf(portfolios: HomePortfolioSignal[]): HomeOpportunity[] {
+function waitingOf(portfolios: HomePortfolioSignal[], words: ReadingWords): HomeOpportunity[] {
   return portfolios
     .filter((portfolio) => portfolio.status === 'active' && portfolio.applyMode !== 'observe')
     .map((portfolio) => {
       const recommendations = portfolio.pendingRecommendations;
       const moves = portfolio.pendingBudgetMoves;
       const parts = [
-        recommendations > 0 ? plural(recommendations, 'recommendation', 'recommendations') : null,
-        moves > 0 ? plural(moves, 'budget move', 'budget moves') : null,
-      ].filter(Boolean);
+        recommendations > 0 ? words.recommendations(recommendations) : null,
+        moves > 0 ? words.budgetMoves(moves) : null,
+      ].filter((part): part is string => part !== null);
       return {
         portfolioId: portfolio.id,
-        title: `${parts.join(' and ')} waiting in ${portfolio.name}`,
+        title: words.waitingIn(parts, recommendations + moves, portfolio.name),
         count: recommendations + moves,
       };
     })
@@ -372,15 +528,16 @@ function waitingOf(portfolios: HomePortfolioSignal[]): HomeOpportunity[] {
 function modeOf(
   signals: HomeBrandSignals,
   issues: HomeIssue[],
+  words: ReadingWords,
 ): { mode: HomeMode; reason: string } {
   const { accounts, portfolios, approvalRequired } = signals;
   if (accounts.ads + accounts.organic === 0) {
-    return { mode: 'setup', reason: 'No account is assigned to this brand yet.' };
+    return { mode: 'setup', reason: words.noAccount };
   }
   if (issues.length > 0) {
     return {
       mode: 'fix',
-      reason: `${plural(issues.length, 'problem blocks', 'problems block')} results before anything else.`,
+      reason: words.problemsBlock(issues.length),
     };
   }
   const acting = portfolios.filter(
@@ -393,38 +550,40 @@ function modeOf(
   if (autopilot.length > 0) {
     return {
       mode: 'operate',
-      reason: `Continuum moves budget on its own in ${plural(autopilot.length, 'portfolio', 'portfolios')}.`,
+      reason: words.operates(autopilot.length),
     };
   }
   if (writable.length > 0) {
     return {
       mode: 'approve',
-      reason: `${plural(writable.length, 'portfolio proposes', 'portfolios propose')} changes for your OK.`,
+      reason: words.propose(writable.length),
     };
   }
   if (acting.length > 0) {
     return {
       mode: 'recommend',
-      reason: 'Continuum recommends; your team or client applies the changes.',
+      reason: words.clientApplies,
     };
   }
   if (approvalRequired) {
-    return { mode: 'approve', reason: 'Every change goes through your approval chain first.' };
+    return { mode: 'approve', reason: words.approvalChain };
   }
   return {
     mode: 'recommend',
-    reason: 'Continuum reads the accounts and recommends; your team makes the changes.',
+    reason: words.readsAndRecommends,
   };
 }
 
 function goalOf(
   signals: HomeBrandSignals,
   businessModel: HomeBusinessModel | null,
+  language: HomeBoardLanguage,
 ): HomeBrandReading['goal'] {
+  const words = WORDS[language];
   const suggested = businessModel
     ? [
-        objectiveFor(SUGGESTED_GOALS[businessModel][0], 'primary'),
-        objectiveFor(SUGGESTED_GOALS[businessModel][1], 'secondary'),
+        objectiveFor(SUGGESTED_GOALS[businessModel][0], 'primary', language),
+        objectiveFor(SUGGESTED_GOALS[businessModel][1], 'secondary', language),
       ]
     : [];
   if (signals.savedGoal) {
@@ -432,15 +591,15 @@ function goalOf(
       source: 'team',
       suggested,
       label: signals.savedGoal.label,
-      detail: 'Set by your team',
+      detail: words.goalTeam,
     };
   }
   if (signals.accounts.ads > 0) {
     return {
       source: 'results',
       suggested,
-      label: 'From your results',
-      detail: 'Until your team picks a goal, the Home follows the result your ads bring most',
+      label: words.goalResultsLabel,
+      detail: words.goalResultsDetail,
     };
   }
   const [first] = suggested;
@@ -449,14 +608,14 @@ function goalOf(
       source: 'business',
       suggested,
       label: first.label,
-      detail: `Read from your Brand Book: it describes ${BUSINESS_NOUNS[businessModel]}`,
+      detail: words.goalBusiness(words.businessNouns[businessModel]),
     };
   }
   return {
     source: 'none',
     suggested,
-    label: 'Not set yet',
-    detail: 'Connect an ad account or finish the Brand Book so the Home knows what to count',
+    label: words.goalNoneLabel,
+    detail: words.goalNoneDetail,
   };
 }
 
@@ -466,47 +625,38 @@ function moduleReasons(
   opportunities: HomeOpportunity[],
   goal: HomeBrandReading['goal'],
   businessModel: HomeBusinessModel | null,
+  words: ReadingWords,
 ): Record<HomeModuleId, { score: number; reason: string } | null> {
   const { ads, organic } = signals.accounts;
-  const goalWord = goal.source === 'team' || goal.source === 'business' ? goal.label : 'results';
+  const goalWord = goal.source === 'team' || goal.source === 'business' ? goal.label : null;
   const waiting = opportunities.reduce((sum, opportunity) => sum + opportunity.count, 0);
   const hasPortfolios = signals.portfolios.some((portfolio) => portfolio.status === 'active');
   return {
-    setup:
-      ads + organic === 0 ? { score: 100, reason: 'Nothing to read until an account is in' } : null,
-    health:
-      issues.length > 0
-        ? { score: 95, reason: `${plural(issues.length, 'thing needs', 'things need')} fixing` }
-        : null,
+    setup: ads + organic === 0 ? { score: 100, reason: words.setupReason } : null,
+    health: issues.length > 0 ? { score: 95, reason: words.needFixing(issues.length) } : null,
     opportunities:
       opportunities.length > 0 || hasPortfolios
         ? {
             score: waiting > 0 ? 80 : 30,
-            reason: waiting > 0 ? `${waiting} waiting for a decision` : 'Nothing waiting right now',
+            reason: waiting > 0 ? words.waitingDecision(waiting) : words.nothingWaiting,
           }
         : null,
     performance: {
       score: ads > 0 ? 70 : 10,
-      reason:
-        ads > 0 ? `Where this week's ${goalWord.toLowerCase()} came from` : 'No ad account yet',
+      reason: ads > 0 ? words.performanceFrom(goalWord) : words.noAdAccount,
     },
     creative: {
       score: ads > 0 ? (businessModel === 'store' ? 76 : 60) : 5,
       reason:
         ads === 0
-          ? 'Ranks ads once an ad account is in'
+          ? words.creativeNoAccount
           : businessModel === 'store'
-            ? 'A store sells through its ads: best and worst first'
-            : 'Best and worst ad this week',
+            ? words.creativeStore
+            : words.creativeWeek,
     },
     organic: {
       score: organic > 0 ? (ads === 0 ? 90 : businessModel === 'audience' ? 74 : 50) : 8,
-      reason:
-        organic === 0
-          ? 'No Instagram or Page yet'
-          : ads === 0
-            ? 'Your only connected channel'
-            : 'Reach and engagement this week',
+      reason: organic === 0 ? words.organicNone : ads === 0 ? words.organicOnly : words.organicWeek,
     },
   };
 }
@@ -519,15 +669,19 @@ const FIRST_BY_MODE: Record<HomeMode, HomeModuleId | null> = {
   recommend: null,
 };
 
-/** The Home's reading of one brand, from its signals alone. */
-export function readBrand(signals: HomeBrandSignals): HomeBrandReading {
+/** The Home's reading of one brand, from its signals alone, in the brand's language. */
+export function readBrand(
+  signals: HomeBrandSignals,
+  language: HomeBoardLanguage,
+): HomeBrandReading {
+  const words = WORDS[language];
   const businessModel = readBusinessModel(signals.business);
-  const issues = issuesOf(signals.portfolios);
-  const opportunities = waitingOf(signals.portfolios);
-  const { mode, reason } = modeOf(signals, issues);
-  const goal = goalOf(signals, businessModel);
+  const issues = issuesOf(signals.portfolios, words);
+  const opportunities = waitingOf(signals.portfolios, words);
+  const { mode, reason } = modeOf(signals, issues, words);
+  const goal = goalOf(signals, businessModel, language);
 
-  const scored = moduleReasons(signals, issues, opportunities, goal, businessModel);
+  const scored = moduleReasons(signals, issues, opportunities, goal, businessModel, words);
   const present = homeModuleIdSchema.options.flatMap((id) => {
     const entry = scored[id];
     return entry ? [{ id, ...entry }] : [];
@@ -542,17 +696,18 @@ export function readBrand(signals: HomeBrandSignals): HomeBrandReading {
     .map(({ id, reason: moduleReason }) => ({ id, reason: moduleReason }));
 
   if (signals.accounts.ads > 0 && !signals.portfolios.some((p) => p.status === 'active')) {
-    const toward = goal.source === 'results' ? 'your best result' : goal.label.toLowerCase();
+    const toward = goal.source === 'results' ? words.bestResult : goal.label.toLowerCase();
     opportunities.push({
       portfolioId: null,
-      title: `Group your campaigns in a portfolio so Continuum can move budget toward ${toward}`,
+      title: words.groupPortfolios(toward),
       count: 0,
     });
   }
 
   return {
     mode,
-    modeLabel: MODE_LABELS[mode],
+    language,
+    modeLabel: words.modes[mode],
     modeReason: reason,
     goal,
     businessModel,

@@ -6,11 +6,13 @@
 // runs through today would always read a little behind. There is no projection: the Home says
 // where a goal stands, never where it would land.
 //
-// Targets are matched at brand scope, the scope the tile measures.
+// Targets are matched at brand scope, the scope the tile measures. What it says (the pace, a
+// refused field) is in the brand's language, like the rest of the old Home.
 
 import {
   HOME_OBJECTIVE_METRICS,
   HOME_PROFILE_BRAND_SCOPE,
+  type HomeBoardLanguage,
   type HomeGoalPeriod,
   type HomeGoalTarget,
   type HomeGoalTargetUpsertRequest,
@@ -159,12 +161,26 @@ export function goalTargetComparison(
   };
 }
 
+const PACE_WORDS = {
+  es: {
+    ahead: (percent: number) => `${percent}% adelante del ritmo`,
+    behind: (percent: number) => `${percent}% por debajo del ritmo`,
+    onPace: 'Al ritmo',
+  },
+  en: {
+    ahead: (percent: number) => `${percent}% ahead of pace`,
+    behind: (percent: number) => `${percent}% below pace`,
+    onPace: 'On pace',
+  },
+} as const;
+
 /** The figure against the straight line, in the design's bands. */
-export function goalPaceWords(paceRatio: number): string {
+export function goalPaceWords(paceRatio: number, language: HomeBoardLanguage): string {
+  const words = PACE_WORDS[language];
   const percent = Math.round((paceRatio - 1) * 100);
-  if (percent >= 3) return `${percent}% ahead of pace`;
-  if (percent <= -6) return `${-percent}% below pace`;
-  return 'On pace';
+  if (percent >= 3) return words.ahead(percent);
+  if (percent <= -6) return words.behind(-percent);
+  return words.onPace;
 }
 
 export const GOAL_PERIOD_LABELS: Record<HomeGoalPeriod, string> = {
@@ -188,12 +204,35 @@ export type GoalTargetRequestResult =
   | { ok: true; request: HomeGoalTargetUpsertRequest }
   | { ok: false; message: string };
 
+const ABOVE_ZERO = 'Enter a target above zero.';
+const CANNOT_SAVE = 'This target cannot be saved.';
+
+/** The contract's refusals (homeGoalTargetUpsertRequestSchema) and this form's own, in Spanish.
+ *  A refusal not listed here is said as the contract wrote it. */
+const REFUSALS_ES: Record<string, string> = {
+  [ABOVE_ZERO]: 'Escribe un objetivo mayor que cero.',
+  [CANNOT_SAVE]: 'Este objetivo no se puede guardar.',
+  'A custom period needs a start and an end date.':
+    'Un periodo personalizado necesita fecha de inicio y de fin.',
+  'The period ends before it starts.': 'El periodo termina antes de empezar.',
+  'A money target names its currency.': 'Un objetivo en dinero necesita su moneda.',
+  'Only a custom period carries its own dates.': 'Solo un periodo personalizado lleva sus fechas.',
+  'A count target has no currency.': 'Un objetivo de conteo no lleva moneda.',
+};
+
+function refusal(message: string, language: HomeBoardLanguage): GoalTargetRequestResult {
+  return { ok: false, message: language === 'es' ? (REFUSALS_ES[message] ?? message) : message };
+}
+
 /** The form's fields as the PUT's body, refused here in the contract's words when it would be
- *  refused there. */
-export function goalTargetRequest(fields: GoalTargetFields): GoalTargetRequestResult {
+ *  refused there, said in the brand's language. */
+export function goalTargetRequest(
+  fields: GoalTargetFields,
+  language: HomeBoardLanguage,
+): GoalTargetRequestResult {
   const target = Number(fields.target);
   if (fields.target.trim() === '' || !Number.isFinite(target) || target <= 0) {
-    return { ok: false, message: 'Enter a target above zero.' };
+    return refusal(ABOVE_ZERO, language);
   }
   const { metric, id } = fields.objective;
   const custom = fields.period === 'custom';
@@ -211,5 +250,5 @@ export function goalTargetRequest(fields: GoalTargetFields): GoalTargetRequestRe
   });
   return parsed.success
     ? { ok: true, request: parsed.data }
-    : { ok: false, message: parsed.error.issues[0]?.message ?? 'This target cannot be saved.' };
+    : refusal(parsed.error.issues[0]?.message ?? CANNOT_SAVE, language);
 }

@@ -30,6 +30,7 @@ export function homeContext(
     profileRows: [],
     reading: {
       mode,
+      language: 'en',
       modeLabel: mode,
       modeReason: '',
       goal: { source: 'none', suggested: [], label: '', detail: '' },

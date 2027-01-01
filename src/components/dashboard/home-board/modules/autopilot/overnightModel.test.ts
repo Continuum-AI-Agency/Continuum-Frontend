@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import type { OptimizerActionFeedRow } from '@/components/paid-media/optimizer/useOptimizerData';
 import {
-  MARCA_UNO_PORTFOLIOS,
   MARCA_ROSA_PORTFOLIOS,
+  MARCA_UNO_PORTFOLIOS,
   portfolioWith,
 } from '../opps/__fixtures__/portfolios';
 import {
@@ -17,6 +17,7 @@ import {
   OUTCOME_NOTE,
   outcomeOf,
   overnightRowsOf,
+  overnightSummary,
   portfolioRunsOf,
 } from './overnightModel';
 
@@ -63,7 +64,7 @@ describe('the 24 h window', () => {
 
 describe('a write is applied only when its own row proves it', () => {
   it('says applied for a Meta write whose receipt carries a clean read-back', () => {
-    expect(outcomeOf(VERIFIED_META)).toEqual({
+    expect(outcomeOf(VERIFIED_META, 'en')).toEqual({
       kind: 'applied',
       label: 'Applied · confirmed by read-back',
     });
@@ -71,11 +72,11 @@ describe('a write is applied only when its own row proves it', () => {
 
   it('says sent, outcome not readable, for a receipt with no read-back', () => {
     for (const action of [EMPTY_RECEIPT, GOOGLE_WRITE]) {
-      const outcome = outcomeOf(action);
+      const outcome = outcomeOf(action, 'en');
       expect(outcome).toEqual({ kind: 'sent', label: 'Sent · outcome not readable yet' });
     }
     const acceptedOnly = { ...VERIFIED_META, receipt: { success: true, fbtraceId: 'x' } };
-    expect(outcomeOf(acceptedOnly).kind).toBe('sent');
+    expect(outcomeOf(acceptedOnly, 'en').kind).toBe('sent');
   });
 
   it('never says applied when the read-back disagreed', () => {
@@ -84,23 +85,28 @@ describe('a write is applied only when its own row proves it', () => {
         ...VERIFIED_META,
         receipt: { success: true, verification: { state, detail: 'x' } },
       };
-      const outcome = outcomeOf(action);
+      const outcome = outcomeOf(action, 'en');
       expect(outcome.kind).toBe('unconfirmed');
       expect(outcome.label.toLowerCase()).not.toContain('applied');
     }
   });
 
   it('says failed when the receipt says the platform refused', () => {
-    expect(outcomeOf({ ...VERIFIED_META, receipt: { success: false } }).kind).toBe('failed');
+    expect(outcomeOf({ ...VERIFIED_META, receipt: { success: false } }, 'en').kind).toBe('failed');
   });
 
   it('labels settings and decisions by what they recorded, never as a write', () => {
-    expect(outcomeOf(SETTING)).toEqual({ kind: 'recorded', label: 'Setting changed' });
-    expect(outcomeOf(DECISION)).toEqual({ kind: 'recorded', label: 'Recommendation dismissed' });
+    expect(outcomeOf(SETTING, 'en')).toEqual({ kind: 'recorded', label: 'Setting changed' });
+    expect(outcomeOf(DECISION, 'en')).toEqual({
+      kind: 'recorded',
+      label: 'Recommendation dismissed',
+    });
   });
 
   it('says applied for no row of the fixture without proof', () => {
-    const applied = MARCA_UNO_ACTIONS.filter((action) => outcomeOf(action).kind === 'applied');
+    const applied = MARCA_UNO_ACTIONS.filter(
+      (action) => outcomeOf(action, 'en').kind === 'applied',
+    );
     for (const action of applied) {
       expect(action.receipt?.success).toBe(true);
       expect((action.receipt?.verification as { state?: string } | undefined)?.state).toBe(
@@ -120,6 +126,7 @@ describe('the rows the Overnight log draws', () => {
       actionsInWindow(MARCA_UNO_ACTIONS, OVERNIGHT_NOW),
       MARCA_UNO_PORTFOLIOS,
       [],
+      'en',
     );
     expect(first).toMatchObject({
       id: 'df088128-ecf8-4c37-ab45-d39fdc1cc7e3',
@@ -131,7 +138,7 @@ describe('the rows the Overnight log draws', () => {
   });
 
   it('prints bare amounts when no currency is recorded, never a guessed one', () => {
-    const [only] = overnightRowsOf([GOOGLE_WRITE], [], []);
+    const [only] = overnightRowsOf([GOOGLE_WRITE], [], [], 'en');
     expect(only?.change).toBe('Daily budget: 600 → 750');
   });
 });
@@ -144,12 +151,14 @@ describe('how each portfolio runs', () => {
         portfolioWith(MARCA_ROSA_PORTFOLIOS[0] as never, { status: 'archived' }),
       ],
       [],
+      'en',
     );
     expect(runs).toEqual([
       {
         id: '94ca5d79-77cd-4973-9d9d-4ae55ccd7ec4',
         name: 'Leads // Google Ads only',
         mode: 'Recommend',
+        autopilot: false,
         paused: false,
         writesOff: false,
         maxChange: null,
@@ -159,6 +168,7 @@ describe('how each portfolio runs', () => {
         id: '0fd6f383-6a70-4ce1-baf8-c869bc5d4aec',
         name: 'Conversaciones Whatsapp',
         mode: 'Autopilot',
+        autopilot: true,
         paused: false,
         writesOff: false,
         maxChange: '20%',
@@ -168,11 +178,12 @@ describe('how each portfolio runs', () => {
   });
 
   it('says when every write is off, and when autopilot is paused', () => {
-    const [pink] = portfolioRunsOf(MARCA_ROSA_PORTFOLIOS, []);
+    const [pink] = portfolioRunsOf(MARCA_ROSA_PORTFOLIOS, [], 'en');
     expect(pink?.writesOff).toBe(true);
     const [paused] = portfolioRunsOf(
       [portfolioWith(MARCA_UNO_PORTFOLIOS[1] as never, { autopilot_paused: true })],
       [],
+      'en',
     );
     expect(paused?.paused).toBe(true);
   });
@@ -182,8 +193,47 @@ describe('how each portfolio runs', () => {
     expect(hasActingPortfolio(MARCA_ROSA_PORTFOLIOS)).toBe(false);
     expect(
       hasActingPortfolio(
-        MARCA_UNO_PORTFOLIOS.map((portfolio) => portfolioWith(portfolio, { apply_mode: 'observe' })),
+        MARCA_UNO_PORTFOLIOS.map((portfolio) =>
+          portfolioWith(portfolio, { apply_mode: 'observe' }),
+        ),
       ),
     ).toBe(false);
+  });
+});
+
+// 2026-12-30: a Spanish brand's Overnight named its portfolios' modes and outcomes in
+// English.
+describe('the Overnight in the brand language', () => {
+  it('names each portfolio’s mode as the Optimizer does in Spanish', () => {
+    const runs = portfolioRunsOf(MARCA_UNO_PORTFOLIOS, [], 'es');
+    expect(runs.map((run) => [run.mode, run.autopilot])).toEqual([
+      ['Recomendar', false],
+      ['Piloto automático', true],
+    ]);
+    const observing = portfolioRunsOf(
+      [portfolioWith(MARCA_UNO_PORTFOLIOS[0] as never, { apply_mode: 'observe' })],
+      [],
+      'es',
+    );
+    expect(observing[0]?.mode).toBe('Observar');
+  });
+
+  it('says each outcome, and the night’s summary, in Spanish', () => {
+    expect(outcomeOf(VERIFIED_META, 'es')).toEqual({
+      kind: 'applied',
+      label: 'Aplicado · confirmado al releerlo',
+    });
+    expect(outcomeOf(SETTING, 'es')).toEqual({ kind: 'recorded', label: 'Ajuste cambiado' });
+    expect(outcomeOf(DECISION, 'es')).toEqual({
+      kind: 'recorded',
+      label: 'Recomendación descartada',
+    });
+    expect(outcomeOf({ ...VERIFIED_META, receipt: { success: false } }, 'es').label).toBe('Falló');
+    expect(outcomeOf({ ...VERIFIED_META, receipt: null }, 'es').label).toBe(
+      'Enviado · el resultado todavía no se puede leer',
+    );
+    expect(
+      overnightSummary([{ family: 'money' }, { family: 'money' }, { family: 'decision' }], 'es'),
+    ).toBe('2 escrituras · 1 decisión');
   });
 });

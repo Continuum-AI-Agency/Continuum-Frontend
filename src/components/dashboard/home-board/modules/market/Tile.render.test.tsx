@@ -47,7 +47,10 @@ afterEach(() => {
   reset();
 });
 
-const ctx = { brandId: '00000000-0000-4000-8000-0000000c1e01' } as HomeBoardContext;
+const ctx = {
+  brandId: '00000000-0000-4000-8000-0000000c1e01',
+  reading: { language: 'en' },
+} as HomeBoardContext;
 const tileOf = (size: HomeBoardTile['size'] = 's'): HomeBoardTile => ({
   id: 'market',
   size,
@@ -116,7 +119,9 @@ describe('Market radar tile', () => {
 
 describe('Market radar module (expanded)', () => {
   it('names the competitors, newest move first, and puts trends below', () => {
-    const { getAllByTestId, getByText } = render(<MarketRadarModule brandId={ctx.brandId} />);
+    const { getAllByTestId, getByText } = render(
+      <MarketRadarModule brandId={ctx.brandId} language="en" />,
+    );
     expect(getAllByTestId('home-market-move').map((row) => row.textContent)).toEqual([
       'Smart Fit Mexico · 3 new ad variantsCompetitor · Nov 3',
       'Sport City launched a new adCompetitor · Nov 1',

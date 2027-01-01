@@ -46,46 +46,53 @@ describe('sentenceParts', () => {
 
 describe('briefFigureSource', () => {
   it('names each stored source in words', () => {
-    expect(briefFigureSource(figure())).toBe('The Optimizer’s daily read');
+    expect(briefFigureSource(figure(), 'en')).toBe('The Optimizer’s daily read');
     expect(
       briefFigureSource(
         figure({ source: { ...figure().source, kind: 'optimizer.portfolio_daily_briefs' } }),
+        'en',
       ),
     ).toBe('The portfolio’s daily brief');
     expect(
       briefFigureSource(
         figure({ source: { ...figure().source, kind: 'brand_profiles.reporting_cache' } }),
+        'en',
       ),
     ).toBe('The account’s results, as last read from the platform');
     expect(
       briefFigureSource(
         figure({ source: { ...figure().source, kind: 'brand_profiles.home_goal_targets' } }),
+        'en',
       ),
     ).toBe('Your team’s goal target');
   });
 
   it('a source this version does not know is named as it came', () => {
-    expect(briefFigureSource(figure({ source: { ...figure().source, kind: 'x.y' } }))).toBe('x.y');
+    expect(briefFigureSource(figure({ source: { ...figure().source, kind: 'x.y' } }), 'en')).toBe(
+      'x.y',
+    );
   });
 });
 
 describe('briefFigureWindow', () => {
   it('names the days a figure covers, once when they are one', () => {
-    expect(briefFigureWindow(figure())).toBe('Nov 4');
+    expect(briefFigureWindow(figure(), 'en')).toBe('Nov 4');
     expect(
       briefFigureWindow(
         figure({ source: { ...figure().source, since: '2026-11-01', until: '2026-11-03' } }),
+        'en',
       ),
     ).toBe('Nov 1 – Nov 3');
   });
 
   it('a source that states no window says nothing', () => {
     expect(
-      briefFigureWindow(figure({ source: { ...figure().source, since: null, until: null } })),
+      briefFigureWindow(figure({ source: { ...figure().source, since: null, until: null } }), 'en'),
     ).toBeNull();
     expect(
       briefFigureWindow(
         figure({ source: { ...figure().source, since: null, until: '2026-11-04' } }),
+        'en',
       ),
     ).toBe('Through Nov 4');
   });
@@ -112,5 +119,24 @@ describe('briefFigureHref', () => {
         figure({ source: { ...figure().source, kind: 'brand_profiles.home_goal_targets' } }),
       ),
     ).toBeNull();
+  });
+});
+
+// 2026-12-30: a Spanish brand's brief named its sources and days in English.
+describe('the brief evidence in the brand language', () => {
+  it('names the source and the days in Spanish for a Spanish brand', () => {
+    expect(briefFigureSource(figure(), 'es')).toBe('La lectura diaria del Optimizador');
+    expect(
+      briefFigureWindow(
+        figure({ source: { ...figure().source, since: '2026-11-01', until: '2026-11-03' } }),
+        'es',
+      ),
+    ).toBe('1 nov – 3 nov');
+    expect(
+      briefFigureWindow(
+        figure({ source: { ...figure().source, since: null, until: '2026-11-04' } }),
+        'es',
+      ),
+    ).toBe('Hasta el 4 nov');
   });
 });

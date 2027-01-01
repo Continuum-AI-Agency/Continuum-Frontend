@@ -55,7 +55,7 @@ export function homeCtx(
     approvalRequired: false,
     ...options.signals,
   };
-  const reading = readBrand(signals);
+  const reading = readBrand(signals, 'en');
   return {
     brandId: '00000000-0000-4000-8000-0000000c1e02',
     brandName: 'Marca Uno',

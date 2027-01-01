@@ -5,7 +5,7 @@
 // write: export the list as a CSV written in the browser, and send the brand's existing
 // Continuum Report email (SendContinuumReportDialog, used as is).
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SendContinuumReportDialog } from '@/components/dashboard/SendContinuumReportDialog';
 import { ArrowDownToLine, Send } from '@/components/icons';
@@ -127,6 +127,8 @@ export default function ChecklistModule({
   adAccounts: HomeAdAccount[];
 }) {
   const uiText = useTranslations('dashboard');
+  // The old Inicio renders in the brand's language (BrandLanguageMessages), so the file does too.
+  const language = useLocale() === 'es' ? 'es' : 'en';
   const draft = useHomeDraft();
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [emailOpen, setEmailOpen] = useState(false);
@@ -152,7 +154,12 @@ export default function ChecklistModule({
         <Button
           disabled={items == null || items.length === 0}
           onClick={() => {
-            if (items) downloadCsv(checklistCsv(items), checklistFileName(brandName, new Date()));
+            if (items) {
+              downloadCsv(
+                checklistCsv(items, language),
+                checklistFileName(brandName, new Date(), language),
+              );
+            }
           }}
           size="sm"
           type="button"

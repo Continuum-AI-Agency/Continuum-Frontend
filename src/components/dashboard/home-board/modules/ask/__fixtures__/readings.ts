@@ -2,6 +2,7 @@
 // fixtures can never drift from what the server hands the board. Shaped on production brands:
 // Marca Uno (an autopilot portfolio, leads), Marca Rosa (the client applies the changes).
 import {
+  type HomeBoardLanguage,
   type HomeBrandSignals,
   type HomeMode,
   type HomePortfolioSignal,
@@ -85,9 +86,9 @@ export const SIGNALS: Record<HomeMode, HomeBrandSignals> = {
   },
 };
 
-export function readingFor(mode: HomeMode) {
-  const reading = readBrand(SIGNALS[mode]);
-  const board = readHomeBoard(SIGNALS[mode], { reading, language: 'es' });
+export function readingFor(mode: HomeMode, language: HomeBoardLanguage = 'en') {
+  const reading = readBrand(SIGNALS[mode], language);
+  const board = readHomeBoard(SIGNALS[mode], { reading, language });
   return { reading, board };
 }
 

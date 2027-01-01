@@ -1,6 +1,6 @@
 'use client';
 
-import type { HomeMode, OrganicWinner } from '@continuum/contracts';
+import type { HomeBoardLanguage, HomeMode, OrganicWinner } from '@continuum/contracts';
 import Link from 'next/link';
 // H10 Flywheel: a section of the Creative expanded module, never a board tile. Three lanes, each
 // from a read that exists or honestly marked as not available (see flywheelModel.ts). The organic
@@ -60,6 +60,8 @@ export type FlywheelProps = {
   verbLabel: string;
   /** Ads the stored creative report says need a new creative (needsNewCreative). */
   refreshCandidates: CreativeCard[];
+  /** The brand's language (the reading's): a winner's name and lift line. */
+  language: HomeBoardLanguage;
 };
 
 function LaneEmpty({ children }: { children: ReactNode }) {
@@ -70,9 +72,17 @@ function LaneEmpty({ children }: { children: ReactNode }) {
   );
 }
 
-function WinnerItem({ winner, action }: { winner: OrganicWinner; action: ReactNode }) {
-  const title = winnerTitle(winner);
-  const lifts = liftLine(winner);
+function WinnerItem({
+  winner,
+  action,
+  language,
+}: {
+  winner: OrganicWinner;
+  action: ReactNode;
+  language: HomeBoardLanguage;
+}) {
+  const title = winnerTitle(winner, language);
+  const lifts = liftLine(winner, language);
   return (
     <li
       className="flex min-w-0 items-start justify-between gap-3 border-t py-2 first:border-t-0"
@@ -98,7 +108,12 @@ function WinnerItem({ winner, action }: { winner: OrganicWinner; action: ReactNo
   );
 }
 
-function OrganicToPaid({ brandId, mode, verbLabel }: Omit<FlywheelProps, 'refreshCandidates'>) {
+function OrganicToPaid({
+  brandId,
+  mode,
+  verbLabel,
+  language,
+}: Omit<FlywheelProps, 'refreshCandidates'>) {
   const uiText = useTranslations('dashboard');
   const draft = useHomeDraft();
   const winners = useOrganicWinners(brandId);
@@ -157,7 +172,12 @@ function OrganicToPaid({ brandId, mode, verbLabel }: Omit<FlywheelProps, 'refres
     <>
       <ul>
         {list.map((winner) => (
-          <WinnerItem action={actionFor(winner)} key={winner.mediaId} winner={winner} />
+          <WinnerItem
+            action={actionFor(winner)}
+            key={winner.mediaId}
+            language={language}
+            winner={winner}
+          />
         ))}
       </ul>
       {!draft && promoting ? (
@@ -220,7 +240,13 @@ function PaidToCreative({ candidates }: { candidates: CreativeCard[] }) {
   );
 }
 
-export default function Flywheel({ brandId, mode, verbLabel, refreshCandidates }: FlywheelProps) {
+export default function Flywheel({
+  brandId,
+  mode,
+  verbLabel,
+  refreshCandidates,
+  language,
+}: FlywheelProps) {
   const uiText = useTranslations('dashboard');
   const [laneId, setLaneId] = useState<FlywheelLaneId>('organic-to-paid');
   const winners = useOrganicWinners(brandId);
@@ -267,7 +293,7 @@ export default function Flywheel({ brandId, mode, verbLabel, refreshCandidates }
           {uiText(LANE_KEYS[lane.id].description)}
         </p>
         {lane.id === 'organic-to-paid' ? (
-          <OrganicToPaid brandId={brandId} mode={mode} verbLabel={verbLabel} />
+          <OrganicToPaid brandId={brandId} language={language} mode={mode} verbLabel={verbLabel} />
         ) : null}
         {lane.id === 'paid-to-creative' ? <PaidToCreative candidates={refreshCandidates} /> : null}
         {lane.id === 'creative-to-organic' ? (

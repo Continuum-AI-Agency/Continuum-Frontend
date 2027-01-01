@@ -3,7 +3,9 @@
 // as stored. No model call happens here. Every read carries its own date, so a brief the worker
 // stopped writing days ago can never pass for today's.
 //
-// Pure: the tile, the expanded module and the weekly story all draw from these entries.
+// Pure: the tile, the expanded module and the weekly story all draw from these entries. The
+// stored narrative stays in the words the worker wrote; the dates around it are in the brand's
+// language, like the rest of the old Home.
 //
 // The headline's direct read (data-value = the ISO day of the newest composed read across the
 // brand's ad accounts; optimizer_get_account_read picks each account's row the same way):
@@ -17,6 +19,7 @@
 //   where nullif(btrim(read ->> 'narrative'), '') is not null
 //   order by ready_at desc limit 1;
 
+import type { HomeBoardLanguage } from '@continuum/contracts';
 import type { AccountReadEnvelope } from '@/components/paid-media/optimizer/useOptimizerData';
 import type { HomeAdAccount } from '@/lib/home/homeAccounts';
 import { bareAccountId } from '@/lib/paid-media/accountId';
@@ -104,25 +107,51 @@ export function briefEntries(reads: readonly BriefRead[], today: Date): BriefEnt
   return [...latest.values()].sort((a, b) => Date.parse(b.readyAt) - Date.parse(a.readyAt));
 }
 
-/** "Read on Nov 2" — the year only when it is not this year. Read in UTC, as the day is. */
-export function readOnLabel(entry: Pick<BriefEntry, 'day'>, today: Date): string {
+const READ_WORDS = {
+  es: {
+    locale: 'es-MX',
+    readOn: (day: string) => `Leído el ${day}`,
+    daysOld: (days: number) => `${days} días de antigüedad`,
+  },
+  en: {
+    locale: 'en-US',
+    readOn: (day: string) => `Read on ${day}`,
+    daysOld: (days: number) => `${days} days old`,
+  },
+} as const;
+
+/** "Read on Nov 2" ("Leído el 2 nov") — the year only when it is not this year. Read in UTC, as
+ *  the day is. */
+export function readOnLabel(
+  entry: Pick<BriefEntry, 'day'>,
+  today: Date,
+  language: HomeBoardLanguage = 'en',
+): string {
+  const words = READ_WORDS[language];
   const date = new Date(`${entry.day}T00:00:00Z`);
   const sameYear = date.getUTCFullYear() === today.getUTCFullYear();
-  const formatted = date.toLocaleDateString('en-US', {
+  const formatted = date.toLocaleDateString(words.locale, {
     month: 'short',
     day: 'numeric',
     ...(sameYear ? {} : { year: 'numeric' }),
     timeZone: 'UTC',
   });
-  return `Read on ${formatted}`;
+  return words.readOn(formatted);
 }
 
 /** "4 days old" for a stale read; null while it is current. */
-export function staleLabel(entry: Pick<BriefEntry, 'stale' | 'daysOld'>): string | null {
-  return entry.stale ? `${entry.daysOld} days old` : null;
+export function staleLabel(
+  entry: Pick<BriefEntry, 'stale' | 'daysOld'>,
+  language: HomeBoardLanguage = 'en',
+): string | null {
+  return entry.stale ? READ_WORDS[language].daysOld(entry.daysOld) : null;
 }
 
-export function briefView(reads: readonly BriefRead[], today: Date): BriefView {
+export function briefView(
+  reads: readonly BriefRead[],
+  today: Date,
+  language: HomeBoardLanguage = 'en',
+): BriefView {
   if (reads.some((read) => read.status === 'pending')) return { state: 'loading' };
   const entries = briefEntries(reads, today);
   const failed = reads.filter((read) => read.status === 'error').length;
@@ -130,7 +159,7 @@ export function briefView(reads: readonly BriefRead[], today: Date): BriefView {
   if (!latest) return failed > 0 ? { state: 'error' } : { state: 'missing' };
   return {
     state: 'ready',
-    headline: { day: latest.day, label: readOnLabel(latest, today) },
+    headline: { day: latest.day, label: readOnLabel(latest, today, language) },
     entries,
     failed,
   };
