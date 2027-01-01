@@ -23,6 +23,7 @@ import {
   figureWindowOfMetrics,
   formatResults,
   kindWords,
+  platformList,
   windowDaysLabel,
 } from './accountPlatformMetricsModel';
 import { readComparisonHidden, writeComparisonHidden } from './comparisonPreference';
@@ -91,7 +92,11 @@ function Row({
             className={cn('size-2 shrink-0 rounded-full', platformColor(column.platform).dot)}
           />
           {PLATFORM_NAMES[column.platform]}
-          {row.currency == null ? (
+          {column.unread ? (
+            <span className="text-muted-foreground text-xs" data-testid="comparison-unread">
+              {uiText('platformNotRead')}
+            </span>
+          ) : row.currency == null ? (
             <span className="text-muted-foreground text-xs" data-testid="comparison-currency">
               {column.currency ?? uiText('several_currencies_084d637')}
             </span>
@@ -107,13 +112,21 @@ function Row({
         className={NUMBER_CELL}
         {...figureProps(key('spend'), column.spend, column.currency, window, 'currency', codeIn)}
       >
-        {column.spend == null ? uiText('not_added_up_dc18bbe') : money(column.spend)}
+        {column.unread
+          ? '—'
+          : column.spend == null
+            ? uiText('not_added_up_dc18bbe')
+            : money(column.spend)}
       </td>
       <td
         className={NUMBER_CELL}
         {...figureProps(key('results'), column.results ?? 0, null, window, 'count')}
       >
-        {column.results == null ? '0' : formatResults(column.results, uiLocale)}
+        {column.unread
+          ? '—'
+          : column.results == null
+            ? '0'
+            : formatResults(column.results, uiLocale)}
       </td>
       <td
         className={NUMBER_CELL}
@@ -152,7 +165,12 @@ function TotalsLine({
   if (!row.totals) {
     return (
       <p className="text-muted-foreground text-xs" data-testid="comparison-no-totals">
-        {uiText('no_totals_the_platforms_bill_in_different_cur_d2a8836')}
+        {row.unread.length > 0
+          ? uiText('platformTotalsUnread', {
+              unread: platformList(row.unread, uiLocale),
+              count: row.unread.length,
+            })
+          : uiText('no_totals_the_platforms_bill_in_different_cur_d2a8836')}
       </p>
     );
   }

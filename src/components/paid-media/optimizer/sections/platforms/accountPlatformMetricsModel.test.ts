@@ -2,10 +2,14 @@ import { describe, expect, it } from 'bun:test';
 import { headlineText } from '../account/overviewModel';
 import {
   buildMetrics,
-  MARCA_UNO_MP1,
+  GOOGLE_QUIET_TOTALS,
   GOOGLE_TOTALS,
+  MARCA_UNO_MP1,
   META_ONLY,
+  META_ONLY_UNREAD,
   META_TOTALS,
+  META_UNREAD,
+  META_UNREAD_TOTALS,
   TIKTOK_TOTALS,
 } from './__fixtures__/accountPlatformMetrics';
 import {
@@ -17,14 +21,18 @@ import {
   kindPriorMove,
   kindTileLabel,
   kindTileSub,
+  metaUnreadReason,
   platformCountLabel,
   platformKindSub,
   platformSpendFigure,
   platformSpendSub,
   rankedKinds,
+  readPlatforms,
   spendByCurrencyLabel,
   spendSplitLabel,
+  spendTileLabel,
   topSpendLabel,
+  unreadPlatforms,
   windowDaysLabel,
 } from './accountPlatformMetricsModel';
 
@@ -211,5 +219,101 @@ describe("kindPlatformSplit — a result tile's per-platform line", () => {
     const frame = buildMetrics([META_TOTALS, GOOGLE_TOTALS]);
     const leads = rankedKinds(frame).find((row) => row.kind === 'leads');
     expect(leads && kindPlatformSplit(leads)).toBe('Meta · 78 · Google · 118');
+  });
+});
+
+describe('a connected platform the producer did not read', () => {
+  it('marks Meta unread when the producer counted no portfolio, and only then', () => {
+    expect(unreadPlatforms(META_UNREAD)).toEqual(['meta']);
+    expect(readPlatforms(META_UNREAD)).toEqual(['google_ads']);
+    expect(unreadPlatforms(META_ONLY_UNREAD)).toEqual(['meta']);
+    expect(readPlatforms(META_ONLY_UNREAD)).toEqual([]);
+    expect(unreadPlatforms(MARCA_UNO_MP1)).toEqual([]);
+    expect(readPlatforms(MARCA_UNO_MP1)).toEqual(['meta', 'google_ads', 'tiktok_ads']);
+  });
+
+  it('marks another platform unread only when it has no spend and no ingested account', () => {
+    const neverIngested = {
+      ...GOOGLE_QUIET_TOTALS,
+      currency: null,
+      spend: null,
+      prior_spend: null,
+      spend_delta_pct: null,
+      unclassified_spend: null,
+      results_by_kind: [],
+      accounts: [{ account_id: '7000002009', currency: 'MXN', ingested: false }],
+    };
+    const frame = buildMetrics([META_TOTALS, neverIngested], {
+      spend_by_currency: [{ currency: 'MXN', spend: 23911 }],
+    });
+    expect(unreadPlatforms(frame)).toEqual(['google_ads']);
+    // No spend figure but an ingested account: read, in a currency the frame keeps apart.
+    const ingested = {
+      ...neverIngested,
+      accounts: [{ ...neverIngested.accounts[0], ingested: true }],
+    };
+    const mixed = buildMetrics([META_TOTALS, ingested], {
+      spend_by_currency: [{ currency: 'MXN', spend: 23911 }],
+    });
+    expect(unreadPlatforms(mixed)).toEqual([]);
+  });
+
+  it("never calls the read platforms' spend the account's", () => {
+    const text = headlineText(allPlatformsHeadlineSegments(META_UNREAD, 0));
+    expect(text).toBe(
+      'Google spent $0.00 MXN in 7 days. Meta was not read in that window. No decisions waiting.',
+    );
+    expect(text).not.toContain('The account spent');
+    expect(text).not.toContain('across two platforms');
+  });
+
+  it('says there are no figures yet when nothing was read, with no $0.00', () => {
+    const text = headlineText(allPlatformsHeadlineSegments(META_ONLY_UNREAD, 2));
+    expect(text).toBe(
+      'No figures for the last 7 days yet: Meta was not read in that window. 2 decisions waiting.',
+    );
+    expect(text).not.toContain('$0.00');
+  });
+
+  it('leaves the sentence of a fully read account as it was', () => {
+    expect(headlineText(allPlatformsHeadlineSegments(MARCA_UNO_MP1, 6))).toBe(
+      'The account spent $38,411 MXN in 7 days across three platforms. 6 decisions waiting.',
+    );
+  });
+
+  it('keeps the figure stamp on the read spend', () => {
+    const segments = allPlatformsHeadlineSegments(META_UNREAD, 0);
+    const figure = segments.find((segment) => segment.kind === 'figure');
+    expect(figure?.kind === 'figure' ? figure.figure['data-figure'] : null).toBe(
+      'overview.spend.MXN',
+    );
+  });
+
+  it('names the read platforms on the spend tile, and the unread one under it', () => {
+    expect(spendTileLabel(META_UNREAD)).toBe('Spend · Google · 7 days');
+    expect(spendTileLabel(MARCA_UNO_MP1)).toBe('Spend · 7 days');
+    expect(spendTileLabel(META_ONLY_UNREAD)).toBe('Spend · 7 days');
+    expect(spendSplitLabel(META_UNREAD)).toBe('Google: no spend in the window · Meta not read');
+    expect(spendSplitLabel(META_ONLY_UNREAD)).toBe('Meta not read');
+    expect(spendSplitLabel(MARCA_UNO_MP1)).toBe('Meta 62% · Google 29% · TikTok 9%');
+  });
+
+  it('keeps the spend move to the read platforms, the ones the tile names', () => {
+    // Google alone: 1,200 the week before, 0 this week. Meta has no prior to add.
+    expect(accountSpendDeltaPct(META_UNREAD)).toBe(-100);
+    expect(accountSpendDeltaPct(META_ONLY_UNREAD)).toBeNull();
+  });
+
+  it('says why Meta is not in the figures', () => {
+    expect(metaUnreadReason(META_UNREAD)).toBe(
+      'Meta is read from active portfolios that cycled in the window, and none did',
+    );
+    expect(metaUnreadReason(MARCA_UNO_MP1)).toBeNull();
+    expect(metaUnreadReason(buildMetrics([GOOGLE_TOTALS]))).toBeNull();
+  });
+
+  it('reads the fixture the way the producer wrote it', () => {
+    expect(META_UNREAD.totals_by_platform[0]).toEqual(META_UNREAD_TOTALS);
+    expect(META_UNREAD.spend_by_currency).toEqual([{ currency: 'MXN', spend: 0 }]);
   });
 });
