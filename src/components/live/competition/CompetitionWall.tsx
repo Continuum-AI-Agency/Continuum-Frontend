@@ -43,10 +43,13 @@ function Preview({
   url,
   kind,
   alt,
+  poster,
 }: {
   url: string | null;
   kind: 'image' | 'video' | null;
   alt: string;
+  /** A video's still, shown before it plays (the Backend keeps it at ingest). */
+  poster?: string | null;
 }) {
   const copy = useCompetitionCopy();
   const [failed, setFailed] = useState(false);
@@ -61,6 +64,7 @@ function Preview({
             muted
             onError={() => setFailed(true)}
             playsInline
+            poster={poster ?? undefined}
             preload="metadata"
             src={url}
           />
@@ -112,7 +116,8 @@ export function competitorAdReference(brandId: string, ad: CompetitionWallAd): L
     probableWinner: ad.probableWinner,
     mediaType: ad.mediaType,
     adLibraryUrl: httpUrl(ad.adLibraryUrl),
-    thumbnailUrl: ad.creativeUrl,
+    // A video's file is no picture: the chat shows its poster frame when there is one.
+    thumbnailUrl: ad.mediaType === 'video' ? (ad.posterUrl ?? null) : ad.creativeUrl,
   };
 }
 
@@ -183,7 +188,12 @@ export function CompetitorAdCard({
       data-winner={ad.probableWinner}
       data-new={ad.isNew}
     >
-      <Preview alt={ad.hook ?? ad.competitor} kind={ad.mediaType} url={ad.creativeUrl} />
+      <Preview
+        alt={ad.hook ?? ad.competitor}
+        kind={ad.mediaType}
+        poster={ad.posterUrl}
+        url={ad.creativeUrl}
+      />
       <div className="flex flex-wrap items-center gap-1.5">
         <span
           className="text-lg font-semibold tabular-nums leading-none"
