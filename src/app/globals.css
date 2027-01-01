@@ -1065,6 +1065,11 @@ body {
     animation: skeleton-glint 1.6s ease-in-out infinite;
   }
 
+  /* SkeletonText's sizing words, drawn here so they never become page text (ui/skeleton.tsx). */
+  .skeleton-words::before {
+    content: attr(data-words);
+  }
+
   /* A skeleton line that wraps like the sentence it stands in for (SkeletonText wrap). An
      inline box can't hold the pseudo-element above, so the glint is the host's own background,
      moved by position. With box-decoration-clone each line fragment gets its own sweep. */

@@ -450,6 +450,25 @@ afterEach(() => {
 });
 efficiency = { series: MARCA_UNO_SERIES, pending: false, failed: 0, retryFailed };
 
+/** A placeholder as it lays out: its text plus the words its bars are drawn from (data-words),
+ *  which SkeletonText keeps out of the text layer. */
+function placeholderWords(node: Element): string {
+  let out = '';
+  const walk = (current: Node) => {
+    if (current.nodeType === Node.TEXT_NODE) {
+      out += current.textContent ?? '';
+      return;
+    }
+    if (current instanceof Element && current.hasAttribute('data-words')) {
+      out += current.getAttribute('data-words') ?? '';
+      return;
+    }
+    current.childNodes.forEach(walk);
+  };
+  walk(node);
+  return out;
+}
+
 describe('OptimizerOverview — the order above the fold', () => {
   it('renders the sentence, the sub-line, the Jaina band, the tiles, the cards, then the rows', () => {
     accountReadData = envelope({ candidates: [candidate()], guards: [], model: 'deterministic' });
@@ -1301,7 +1320,7 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
     const { getByTestId, getAllByTestId, queryByTestId } = mount();
     const tiles = getByTestId('account-tiles-skeleton');
     expect(getAllByTestId('tile-skeleton')).toHaveLength(5);
-    expect(getByTestId('platform-comparison-skeleton').textContent).toContain(
+    expect(placeholderWords(getByTestId('platform-comparison-skeleton'))).toContain(
       'Platforms side by side',
     );
     expect(
@@ -1326,7 +1345,7 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
       { platform: 'google_ads', account_id: '1', name: null, status: 'active', currency: 'MXN' },
     ];
     const { getByTestId } = mount();
-    expect(getByTestId('platform-comparison-skeleton').textContent).toBe(
+    expect(placeholderWords(getByTestId('platform-comparison-skeleton'))).toBe(
       'Show platforms side by side',
     );
   });
@@ -1395,10 +1414,17 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
   it('shapes the placeholders for one platform when only one is connected', () => {
     metricsState = { status: 'loading' };
     const { getByTestId, getAllByTestId } = mount();
-    expect(getByTestId('overview-headline').textContent).toContain('on Meta');
-    expect(getByTestId('overview-headline').textContent).not.toContain('two platforms');
-    expect(getByTestId('overview-subline').textContent).not.toMatch(/takes \d+% of the spend/);
-    expect(getAllByTestId('tile-skeleton')[0].textContent).not.toMatch(/Meta \d+% · Google/);
+    expect(placeholderWords(getByTestId('overview-headline'))).toContain('on Meta');
+    expect(placeholderWords(getByTestId('overview-headline'))).not.toContain('two platforms');
+    expect(placeholderWords(getByTestId('overview-subline'))).not.toMatch(
+      /takes \d+% of the spend/,
+    );
+    expect(placeholderWords(getAllByTestId('tile-skeleton')[0])).not.toMatch(/Meta \d+% · Google/);
+    // The words that size the bars are never page text: nothing reads a figure before the read.
+    expect(getByTestId('overview-headline').textContent).toBe(
+      'Reading the account across platforms…',
+    );
+    expect(getByTestId('account-tiles-skeleton').textContent).not.toMatch(/\d/);
   });
 
   it("writes the spend placeholder's line as the platforms split it, so it wraps where it will", () => {
@@ -1408,9 +1434,9 @@ describe('OptimizerOverview — the multi-platform frame (MP1)', () => {
       { platform: 'google_ads', account_id: '1', name: null, status: 'active', currency: 'MXN' },
     ];
     const { getAllByTestId, getByTestId } = mount();
-    expect(getByTestId('overview-subline').textContent).toMatch(/takes \d+% of the spend/);
+    expect(placeholderWords(getByTestId('overview-subline'))).toMatch(/takes \d+% of the spend/);
     const spend = getAllByTestId('tile-skeleton')[0];
-    expect(spend.textContent).toMatch(/Meta \d+% · Google \d+%/);
+    expect(placeholderWords(spend)).toMatch(/Meta \d+% · Google \d+%/);
     const sub = spend.querySelector('p.mt-1 [data-slot="skeleton-text"]');
     expect(sub?.className).toContain('box-decoration-clone');
   });
