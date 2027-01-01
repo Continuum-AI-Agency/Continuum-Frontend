@@ -156,6 +156,9 @@ export const competitionWallAdSchema = z.object({
   angle: idLabelSchema.nullable(),
   creativeUrl: z.string().nullable(),
   mediaType: z.enum(['image', 'video']).nullable(),
+  /** A video's poster frame, the still Meta shows before it plays (kept at ingest since
+   *  2026-12-31; older videos have none). */
+  posterUrl: z.string().nullable().optional(),
   adLibraryUrl: z.string().min(1),
 });
 export type CompetitionWallAd = z.infer<typeof competitionWallAdSchema>;
