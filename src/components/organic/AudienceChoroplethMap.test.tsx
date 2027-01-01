@@ -7,6 +7,7 @@ import {
   ChoroplethTooltip,
 } from '@/components/charts/choropleth';
 import { render } from '@/i18n/__tests__/render';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { buildAudienceChoropleth } from '@/lib/geo/worldChoropleth';
 import commonEn from '../../../messages/common/en.json';
 import commonEs from '../../../messages/common/es.json';
@@ -107,7 +108,9 @@ for (const [locale, messages, common] of [
           value > 0 ? t('audienceFollowers', { count: value }) : t('audienceNoData'),
         );
         if (value > 0)
-          expect(document.body.textContent).toContain(new Intl.NumberFormat(locale).format(value));
+          expect(document.body.textContent).toContain(
+            new Intl.NumberFormat(intlNumberLocale(locale)).format(value),
+          );
         expect(context.featureCollection).toEqual(before);
       });
     }

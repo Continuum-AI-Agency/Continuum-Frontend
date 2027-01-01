@@ -178,4 +178,19 @@ const withNextIntl = createNextIntlPlugin({
   },
 });
 
-export default withNextIntl(nextConfig);
+const intlConfig = withNextIntl(nextConfig);
+
+// Numbers inside Spanish messages ("12,000 publicaciones") are written the Mexican way. The plugin
+// points use-intl's `use-intl/format-message` import at its precompiled formatter; this points it
+// at a wrapper of that same formatter that writes numbers in Mexican marks
+// (src/i18n/formatMessage.ts). It runs after the plugin because the plugin's alias wins a merge.
+export default {
+  ...intlConfig,
+  turbopack: {
+    ...intlConfig.turbopack,
+    resolveAlias: {
+      ...intlConfig.turbopack?.resolveAlias,
+      'use-intl/format-message': './src/i18n/formatMessage.ts',
+    },
+  },
+} satisfies NextConfig;

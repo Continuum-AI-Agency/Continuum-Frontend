@@ -7,6 +7,15 @@ mock.module('server-only', () => {
   return {};
 });
 
+// The app formats every message through src/i18n/formatMessage.ts (next.config.ts aliases
+// `use-intl/format-message` to it), so Spanish numbers in messages read "12,000". Tests compile
+// messages at run time instead of precompiling them; wrap that runtime formatter the same way so
+// a Spanish test reads what a Spanish screen shows.
+const { default: formatAtRuntime } = await import('use-intl/format-message');
+const { inScreenNumberMarks } = await import('./src/i18n/formatMessage');
+const formatOnScreen = inScreenNumberMarks(formatAtRuntime);
+mock.module('use-intl/format-message', () => ({ default: formatOnScreen }));
+
 const window = new Window({
   url: 'http://localhost:3000',
   width: 1024,
