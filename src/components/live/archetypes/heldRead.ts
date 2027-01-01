@@ -89,9 +89,15 @@ export function heldLabel(held: LiveModule, locale: ArchetypeLocale): string {
   return window ? copy.heldWindow(window) : copy.heldPrevious;
 }
 
-/** The line over a read kept through a failed refresh. */
-export function notUpdatedLabel(envelope: LiveEnvelope<unknown>, locale: ArchetypeLocale): string {
+/**
+ * The line over a read kept through a failed refresh. `when` is the read's time on the reader's
+ * clock; a card drawn on the server passes null (readerClock.ts) and says it without the time.
+ */
+export function notUpdatedLabel(
+  envelope: LiveEnvelope<unknown>,
+  locale: ArchetypeLocale,
+  when: string | null = whenWords(envelope.asOf, locale),
+): string {
   const copy = ARCHETYPE_COPY[locale];
-  const when = whenWords(envelope.asOf, locale);
   return when ? copy.notUpdated(when) : copy.notUpdatedShort;
 }

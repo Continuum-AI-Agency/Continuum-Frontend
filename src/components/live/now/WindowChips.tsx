@@ -20,6 +20,7 @@ import { useToastContext } from '@/components/ui/ToastProvider';
 import { useLiveOp } from '@/lib/live/api';
 import { liveCatalogReadsMonths, liveCatalogWindows } from '@/lib/live/catalogIndex';
 import { cn } from '@/lib/utils';
+import { readerDayOf, useReaderToday } from '../readerClock';
 import { useLiveContext } from '../shell/LiveContext';
 import { COARSE_TAP_IN_ROW } from './touchTarget';
 
@@ -47,16 +48,10 @@ const COPY = {
   },
 } as const;
 
-/** The reader's calendar day, as an ISO date. */
-function todayIso(now = new Date()): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
 /** The month windows this module offers today, with their days; none when it reads no dates. */
 export function monthsOf(
   module: Pick<LiveModule, 'type'>,
-  today = todayIso(),
+  today = readerDayOf(new Date()),
 ): Array<{ window: LiveMonthWindow; since: string; until: string }> {
   if (!liveCatalogReadsMonths(module.type)) return [];
   return LIVE_MONTH_WINDOWS.flatMap((window) => {
@@ -98,6 +93,9 @@ export function WindowChips({
   const copy = COPY[useLocale().startsWith('es') ? 'es' : 'en'];
   const toast = useToastContext();
   const op = useLiveOp(brandId);
+  // The month chips end yesterday on the reader's clock, which the server cannot know: it draws the
+  // UTC day and the chips move to the reader's the render after hydration (readerClock.ts).
+  const today = useReaderToday();
   if (!switchesWindow(module)) return null;
   const current = currentWindow(module);
   const busy = op.isPending || module.envelope.status === 'pending';
@@ -143,7 +141,7 @@ export function WindowChips({
           </button>
         );
       })}
-      {monthsOf(module).map((month) => {
+      {monthsOf(module, today).map((month) => {
         const on = module.params.since === month.since && module.params.until === month.until;
         return (
           <button
