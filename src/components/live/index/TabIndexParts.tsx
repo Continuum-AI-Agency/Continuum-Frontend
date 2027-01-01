@@ -37,6 +37,7 @@ import {
   TriangleAlert,
   Waypoints,
 } from '@/components/icons';
+import type { LiveToolTab } from '@/components/navigation/toolCatalog';
 import { cn } from '@/lib/utils';
 import { relativeTimeShort } from '../header/relativeTimeShort';
 import { inboxQueryKeys } from '../inbox/keys';
@@ -50,8 +51,16 @@ import {
 } from './model';
 import { tabIndexKey, useTabIndexEntry } from './store';
 
-/** The tab an index is for, as its tab draws it. */
-export type IndexTab = { key: string; label: string; icon: ReactNode };
+/**
+ * The tab an index is for, as its tab draws it. `tools`: the default tab whose «Herramientas» the
+ * index ends with (Ahora, a starter panel, Ejecutar); absent for a tab a person made.
+ */
+export type IndexTab = {
+  key: string;
+  label: string;
+  icon: ReactNode;
+  tools?: LiveToolTab | null;
+};
 
 const ICONS: Record<TabIndexIcon, IconComponent> = {
   opening: Quote,

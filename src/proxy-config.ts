@@ -31,6 +31,7 @@ const PROTECTED_SEGMENTS: ReadonlySet<string> = new Set([
   'ai-studio',
   'automations',
   'brand-profiles',
+  'chat',
   'competitor-spy',
   'dashboard',
   'forge',

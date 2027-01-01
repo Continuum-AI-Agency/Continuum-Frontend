@@ -19,7 +19,7 @@ describe('navigation structure', () => {
   it('keeps a flat list of navigable areas for breadcrumb + command palette', () => {
     expect(APP_NAVIGATION.map((i) => i.label)).toEqual([
       'Home',
-      'Jaina',
+      'Chat',
       'Canvas',
       'Automations',
       'Ad watches',
@@ -31,7 +31,7 @@ describe('navigation structure', () => {
     ]);
     expect(APP_NAVIGATION.map((i) => i.href)).toEqual([
       '/dashboard',
-      '/jaina',
+      '/chat',
       '/ai-studio',
       '/automations',
       '/watches',
@@ -67,10 +67,10 @@ describe('navigation structure', () => {
     const lead = APP_NAVIGATION_GROUPS[0];
     expect(lead.label).toBeNull();
     // Canvas moved into Creative +; the lead group is what is not a product.
-    // Jaina belongs to both products, so she sits with Home, not under one of them.
+    // The chat belongs to both products, so it sits with Home, not under one of them.
     expect(lead.items.map((i) => i.href)).toEqual([
       '/dashboard',
-      '/jaina',
+      '/chat',
       '/automations',
       '/watches',
     ]);
@@ -180,18 +180,19 @@ describe('navigation structure', () => {
     }
   });
 
-  it('has ONE Jaina entry, opened by either plan, and no Organic agent entry', () => {
+  it('has ONE Chat entry, opened by either plan, and no Organic agent entry', () => {
     const items = APP_NAVIGATION_GROUPS.flatMap((g) => g.items);
-    const jaina = items.filter((i) => i.label === 'Jaina');
-    expect(jaina).toHaveLength(1);
-    expect(jaina[0]?.href).toBe('/jaina');
-    expect(jaina[0]?.product).toBeUndefined();
-    expect(jaina[0]?.anyOfProducts).toEqual(['paid_media', 'organic_agent']);
+    const chat = items.filter((i) => i.label === 'Chat');
+    expect(chat).toHaveLength(1);
+    expect(chat[0]?.href).toBe('/chat');
+    expect(chat[0]?.product).toBeUndefined();
+    expect(chat[0]?.anyOfProducts).toEqual(['paid_media', 'organic_agent']);
     expect(items.some((i) => i.label === 'Organic Agent' || i.href.includes('tab=agent'))).toBe(
       false,
     );
     expect(items.some((i) => i.href.includes('tab=jaina'))).toBe(false);
-    expect(APP_NAVIGATION.filter((i) => i.href === '/jaina')).toHaveLength(1);
+    expect(APP_NAVIGATION.filter((i) => i.href === '/chat')).toHaveLength(1);
+    expect(items.some((i) => /jaina/i.test(`${i.label} ${i.href}`))).toBe(false);
   });
 
   it('footer is Settings + admin-gated Admin', () => {
@@ -212,7 +213,7 @@ describe('the landing entry', () => {
     expect(landing).toMatchObject({ label: 'Home', href: '/dashboard', icon: House });
     expect(withLanding(APP_NAVIGATION_GROUPS[0].items, false).map((i) => i.label)).toEqual([
       'Home',
-      'Jaina',
+      'Chat',
       'Automations',
       'Ad watches',
     ]);
@@ -223,7 +224,7 @@ describe('the landing entry', () => {
     expect(landing).toMatchObject({ label: 'Live', href: '/dashboard', icon: Radio });
     expect(withLanding(APP_NAVIGATION_GROUPS[0].items, true).map((i) => i.label)).toEqual([
       'Live',
-      'Jaina',
+      'Chat',
       'Automations',
       'Ad watches',
     ]);
@@ -267,14 +268,14 @@ describe('isRouteActive', () => {
 describe('getContextualSuggestions', () => {
   it('offers Scale-specific actions on /scale', () => {
     const labels = getContextualSuggestions('/scale').map((s) => s.label);
-    expect(labels).toEqual(['Ask Jaina', 'Analyze ROAS drop', 'Optimize campaigns']);
+    expect(labels).toEqual(['Ask in Chat', 'Analyze ROAS drop', 'Optimize campaigns']);
   });
 
   it('offers Organic-specific actions on /organic', () => {
     const labels = getContextualSuggestions('/organic').map((s) => s.label);
     expect(labels).toContain('Create reel plan');
-    // One Jaina: the Organic area asks her too.
-    expect(labels).toContain('Ask Jaina');
+    // One chat: the Organic area asks it too.
+    expect(labels).toContain('Ask in Chat');
     expect(labels).not.toContain('Ask the Organic Agent');
   });
 

@@ -61,6 +61,7 @@ import {
 } from '@/components/icons';
 import { useShareCopy } from '@/components/live/share/copy';
 import { APP_HEADER_MODULE_SLOT_ID } from '@/components/navigation/routes';
+import type { LiveToolTab } from '@/components/navigation/toolCatalog';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRouter } from '@/i18n/navigation';
@@ -193,6 +194,13 @@ type Tab = {
   /** Ejecutar's open items. */
   count?: number | null;
 };
+
+/** The default tab whose «Herramientas» a tab's index ends with; null for a tab a person made. */
+export function toolTabOf(tab: Pick<Tab, 'id' | 'kind' | 'canvas'>): LiveToolTab | null {
+  if (tab.kind === 'execute') return 'execute';
+  if (tab.canvas) return starterKindOf(tab.canvas);
+  return tab.id === null ? 'now' : null;
+}
 
 /** Ejecutar's count (`.tc`): violet on soft violet, beside the label. */
 const TAB_COUNT =
@@ -699,6 +707,7 @@ export function LiveTabs({
           icon: tab.icon,
           count: tab.count ?? null,
           locked: tab.locked ? <Lock aria-label={frozenLabel} role="img" /> : undefined,
+          tools: toolTabOf(tab),
         }))}
         activeKey={activeKey}
         onOpenTab={(key) => {
@@ -810,7 +819,9 @@ export function LiveTabs({
               brandId={brandId}
               tabOf={(key) => {
                 const tab = tabs.find((candidate) => tabKey(candidate) === key);
-                return tab ? { key, label: tab.label, icon: tab.icon } : null;
+                return tab
+                  ? { key, label: tab.label, icon: tab.icon, tools: toolTabOf(tab) }
+                  : null;
               }}
             />
           </>

@@ -1,5 +1,5 @@
 export const navigationMessageKeys = {
-  Jaina: 'navJaina',
+  Chat: 'navChat',
   'Organic Analytics': 'navAnalytics',
   Calendar: 'navCalendar',
   'Comment Rules': 'navComments',
@@ -23,7 +23,7 @@ export const navigationMessageKeys = {
   'Connect Meta': 'navMetaConnect',
   'Create reel plan': 'navPlanReel',
   'Analyze ROAS drop': 'navAnalyzeRoas',
-  'Ask Jaina': 'navAskJaina',
+  'Ask in Chat': 'navAskChat',
   'Open media Library': 'navOpenLibrary',
   'Review Organic Analytics': 'navReviewOrganic',
   'Optimize campaigns': 'navOptimize',

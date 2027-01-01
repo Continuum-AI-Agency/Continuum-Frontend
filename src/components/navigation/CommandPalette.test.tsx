@@ -111,7 +111,7 @@ describe('CommandPalette contextual suggestions', () => {
     const { container } = render(<CommandPalette />);
 
     expect(container.textContent).toContain('Suggested for this page');
-    expect(container.textContent).toContain('Ask Jaina');
+    expect(container.textContent).toContain('Ask in Chat');
     expect(container.textContent).toContain('Analyze ROAS drop');
     expect(container.textContent).toContain('Optimize campaigns');
   });
@@ -122,8 +122,8 @@ describe('CommandPalette contextual suggestions', () => {
 
     expect(container.textContent).toContain('Suggested for this page');
     expect(container.textContent).toContain('Create reel plan');
-    // One Jaina for paid and organic: the Organic page asks her too.
-    expect(container.textContent).toContain('Ask Jaina');
+    // One chat for paid and organic: the Organic page asks it too.
+    expect(container.textContent).toContain('Ask in Chat');
     expect(container.textContent).not.toContain('Organic Agent');
   });
 
@@ -132,10 +132,10 @@ describe('CommandPalette contextual suggestions', () => {
     const { container } = render(<CommandPalette />);
 
     await act(async () => {
-      fireEvent.click(buttonByText(container, 'Ask Jaina'));
+      fireEvent.click(buttonByText(container, 'Ask in Chat'));
     });
 
-    expect(pushMock).toHaveBeenCalledWith('/jaina');
+    expect(pushMock).toHaveBeenCalledWith('/chat');
   });
 
   it('omits the suggestions group on a route with no curated actions', () => {

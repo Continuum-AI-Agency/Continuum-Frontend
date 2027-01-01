@@ -1,8 +1,9 @@
-// One Jaina (2026-12-20): the old Jaina tab on Scale and the Agent tab on Organic redirect to
-// /jaina. The tab lives in the query string, so each page redirects itself, and it must do so
-// before its own plan gate: an Organic-only brand opening /scale?tab=jaina would otherwise land on
-// the Performance Plus gate instead of Jaina, who opens with either plan. /jaina gates on its own
-// rule ('jaina', any of the two plans). legacyRedirect.test.ts covers which links redirect where.
+// One chat (2026-12-20): the old Jaina tab on Scale and the Agent tab on Organic redirect to
+// /jaina, which sends them on to /chat. The tab lives in the query string, so each page redirects
+// itself, and it must do so before its own plan gate: an Organic-only brand opening
+// /scale?tab=jaina would otherwise land on the Performance Plus gate instead of the chat, which
+// opens with either plan. /chat gates on its own rule ('jaina', any of the two plans).
+// legacyRedirect.test.ts covers which links redirect where.
 
 import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
@@ -36,7 +37,7 @@ describe('the old Jaina tabs redirect to /jaina before any plan gate', () => {
     });
   }
 
-  it('/jaina sits behind its own gate, which opens with either plan', () => {
-    expect(source('jaina/page.tsx')).toMatch(/await ProductGate\(\s*'jaina'\s*\)/);
+  it('/chat sits behind its own gate, which opens with either plan', () => {
+    expect(source('chat/page.tsx')).toMatch(/await ProductGate\(\s*'jaina'\s*\)/);
   });
 });

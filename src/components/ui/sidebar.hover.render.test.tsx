@@ -1,21 +1,29 @@
-import { afterEach, describe, expect, it } from 'bun:test';
-import { cleanup, fireEvent, waitFor } from '@testing-library/react';
+// The app sidebar opens and closes only on an explicit choice (owner, 2026-12-31): hovering the
+// rail no longer widens the whole panel (a group's own panel opens on hover instead), ⌘B toggles
+// it, and each person's choice is remembered in localStorage. The page makes room for the open
+// menu and nothing else (PP-DT-H-sidebar-hover-pushes-page). An active row paints: Base UI writes
+// a true `active` state as `data-active=""`, which `data-[active=true]` never matched.
+
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { act, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 
-import { Sidebar, SidebarProvider } from './sidebar';
+import { Sidebar, SidebarMenuButton, SidebarMenuSubButton, SidebarProvider } from './sidebar';
 
-// PP-DT-H-sidebar-hover-pushes-page (deep test 2026-10-31, lane H): hovering the collapsed app
-// sidebar moved the whole page right (content x 43.5 -> 217.5). The panel expands over the page on
-// hover, as designed, but the spacer that reserves the sidebar's width and --app-sidebar-width
-// (what every fixed full-height surface offsets by) followed the hover too. They follow the pinned
-// state only: the page moves when the sidebar is pinned open, never on a hover. It added +0.30 to
-// +1.40 to lane E's CLS readings and moved a pill out from under lane C's pointer.
+const KEY = 'continuum:test-sidebar';
+// Motion animates --app-sidebar-width on a toggle and checks `instanceof NodeList`, which the
+// test DOM keeps on window only.
+(globalThis as { NodeList?: unknown }).NodeList ??= window.NodeList;
 
 afterEach(cleanup);
+beforeEach(() => {
+  window.localStorage.removeItem(KEY);
+  document.documentElement.style.removeProperty('--app-sidebar-width');
+});
 
-function renderShell(defaultOpen: boolean) {
+function renderShell(defaultOpen: boolean, storageKey?: string) {
   const view = render(
-    <SidebarProvider defaultOpen={defaultOpen}>
+    <SidebarProvider defaultOpen={defaultOpen} storageKey={storageKey}>
       <Sidebar collapsible="icon">
         <nav>Home</nav>
       </Sidebar>
@@ -33,30 +41,79 @@ function renderShell(defaultOpen: boolean) {
 }
 
 const reservedWidth = () => document.documentElement.style.getPropertyValue('--app-sidebar-width');
+const pressCommandB = () =>
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', metaKey: true }));
+  });
 
-describe('hovering the collapsed sidebar', () => {
-  it('expands the panel over the page and leaves the page where it is', async () => {
+describe('the app sidebar', () => {
+  it('stays closed while the pointer rests on it', async () => {
     const { group, panel, spacer } = renderShell(false);
     const before = reservedWidth();
     expect(before).toBe('var(--shell-sidebar-w-icon)');
 
-    // The hover-open timer re-checks :hover so a pointer that only crossed the rail does not open
-    // it; the DOM here has no real pointer, so the panel reports the hover a real one would.
     const matches = panel.matches.bind(panel);
     panel.matches = (selector: string) => selector === ':hover' || matches(selector);
     fireEvent.mouseEnter(panel);
-    await waitFor(() => expect(group.getAttribute('data-state')).toBe('expanded'));
+    await new Promise((resolve) => setTimeout(resolve, 250));
 
+    expect(group.getAttribute('data-state')).toBe('collapsed');
     expect(reservedWidth()).toBe(before);
-    expect(group.getAttribute('data-pinned')).toBe('collapsed');
-    // The spacer is as wide as --app-sidebar-width, which follows the pinned state, never the hover.
     expect(spacer.className).toContain('w-[var(--app-sidebar-width,var(--sidebar-width-icon))]');
-    expect(spacer.className).not.toContain('group-data-[state=expanded]:w-(--sidebar-width)');
   });
 
-  it('makes room for the sidebar when it is pinned open', () => {
+  it('makes room for the menu when it is open', () => {
     const { group } = renderShell(true);
+    expect(group.getAttribute('data-state')).toBe('expanded');
     expect(group.getAttribute('data-pinned')).toBe('expanded');
     expect(reservedWidth()).toBe('var(--shell-sidebar-w)');
+  });
+
+  it('toggles with ⌘B', () => {
+    const { group } = renderShell(false);
+    pressCommandB();
+    expect(group.getAttribute('data-state')).toBe('expanded');
+    pressCommandB();
+    expect(group.getAttribute('data-state')).toBe('collapsed');
+  });
+
+  it('remembers each choice and restores it on the next visit', async () => {
+    const first = renderShell(false, KEY);
+    pressCommandB();
+    expect(first.group.getAttribute('data-state')).toBe('expanded');
+    expect(window.localStorage.getItem(KEY)).toBe('open');
+    cleanup();
+
+    const second = renderShell(false, KEY);
+    await waitFor(() => expect(second.group.getAttribute('data-state')).toBe('expanded'));
+    pressCommandB();
+    expect(window.localStorage.getItem(KEY)).toBe('closed');
+  });
+
+  it('starts closed with nothing remembered, or with storage that cannot be read', async () => {
+    window.localStorage.setItem(KEY, 'garbage');
+    const { group } = renderShell(false, KEY);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(group.getAttribute('data-state')).toBe('collapsed');
+  });
+});
+
+describe('an active sidebar row', () => {
+  it('carries the attribute its active classes target', () => {
+    const view = render(
+      <SidebarProvider>
+        <SidebarMenuButton isActive>Live</SidebarMenuButton>
+        <SidebarMenuButton>Chat</SidebarMenuButton>
+        <SidebarMenuSubButton isActive>Metas</SidebarMenuSubButton>
+      </SidebarProvider>,
+    );
+    const [live, chat] = view.container.querySelectorAll('[data-sidebar="menu-button"]');
+    const goals = view.container.querySelector('[data-sidebar="menu-sub-button"]');
+    expect(live?.hasAttribute('data-active')).toBe(true);
+    expect(live?.className).toContain('data-active:bg-sidebar-accent');
+    expect(live?.className).not.toContain('data-[active=true]');
+    expect(chat?.hasAttribute('data-active')).toBe(false);
+    expect(goals?.hasAttribute('data-active')).toBe(true);
+    expect(goals?.className).toContain('data-active:bg-sidebar-accent');
   });
 });

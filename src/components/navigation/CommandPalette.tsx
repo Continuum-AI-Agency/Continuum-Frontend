@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import React from 'react';
 import { z } from 'zod';
 import { Building2, Moon, Spinner, Sun } from '@/components/icons';
+import { liveSheetHref, requestLiveSheet } from '@/components/live/tools/events';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import {
   ACCOUNT_SECTIONS,
@@ -33,6 +34,8 @@ import { getLocalStorageJSON, setLocalStorageJSON } from '@/lib/storage';
 import { brandStorageKeyRecentPages, migrateLegacyRecentPages } from '@/lib/storage-keys';
 import { useCommandPalette } from './CommandPaletteProvider';
 import { runAfterForgeExit } from './guardedNavigation';
+import { buildMenuModel } from './menu/menuModel';
+import { useToolAccess } from './toolAccess';
 import { useNavigation } from './useNavigation';
 
 const recentPagesSchema = z.array(
@@ -64,7 +67,7 @@ export function CommandPalette({
   const uiText = useTranslations('navigation');
   const settingsText = useTranslations('settings');
   const navigation = useNavigation();
-  const { items: APP_NAVIGATION, footer: APP_NAVIGATION_FOOTER } = navigation;
+  const { footer: APP_NAVIGATION_FOOTER } = navigation;
   const { open, setOpen } = useCommandPalette();
   const router = useRouter();
   const pathname = usePathname();
@@ -77,6 +80,28 @@ export function CommandPalette({
     isAdmin,
     environment: automationEnvironment,
   });
+  // The menu's own entries (Live, Chat, then every tool the brand's plan includes), from the shared
+  // catalog, so the palette never offers a page the menu hides.
+  const toolAccess = useToolAccess();
+  const menu = buildMenuModel({
+    t: (key, values) => uiText(key as Parameters<typeof uiText>[0], values),
+    access: { ...toolAccess, automations: hasAutomationAccess },
+    pathname: pathname ?? '',
+    params: { get: () => null },
+    rendersReady: 0,
+    isAdmin,
+  });
+  const navigationItems = [
+    { id: 'home', label: menu.home.label, icon: menu.home.icon, href: menu.home.href },
+    { id: 'chat', label: menu.chat.label, icon: menu.chat.icon, href: menu.chat.href },
+    ...menu.groups.flatMap((group) =>
+      group.sections.flatMap((section) =>
+        section.rows
+          .filter((row) => !row.soon)
+          .map((row) => ({ id: row.id, label: row.label, icon: row.icon, href: row.href })),
+      ),
+    ),
+  ];
 
   // Page-specific suggestions, resolved from the current route (static map, no
   // backend). Teaches the user what is worth doing from where they already are.
@@ -118,9 +143,6 @@ export function CommandPalette({
   );
   const visibleSuggestions = suggestions.filter(
     (suggestion) => hasAutomationAccess || !suggestion.href.startsWith('/automations'),
-  );
-  const navigationItems = APP_NAVIGATION.filter(
-    (item) => hasAutomationAccess || item.href !== '/automations',
   );
   const switchableBrands = listedBrands.filter((b) => b.id !== activeBrandId && !b.isPending);
 
@@ -183,12 +205,19 @@ export function CommandPalette({
           <CommandGroup heading={uiText('navigation_3db65f8')}>
             {navigationItems.map((item) => {
               const Icon = item.icon;
+              const href = item.href;
               return (
                 <CommandItem
-                  key={item.href}
+                  key={item.id}
                   value={item.label}
                   onSelect={() =>
-                    leave(() => router.push(item.href), { href: item.href, label: item.label })
+                    href
+                      ? leave(() => router.push(href), { href, label: item.label })
+                      : // Escucha is a Live sheet: opened in place on Live, or on arrival there.
+                        leave(() => {
+                          if (!requestLiveSheet('listening'))
+                            router.push(liveSheetHref('listening'));
+                        })
                   }
                 >
                   <Icon />

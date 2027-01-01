@@ -49,6 +49,7 @@ beforeAll(async () => {
 
 const dashboard = (await import('../../../../messages/dashboard/es.json')).default;
 const common = (await import('../../../../messages/common/es.json')).default;
+const navigation = (await import('../../../../messages/navigation/es.json')).default;
 
 const board: LiveCanvas = {
   id: BOARD_ID,
@@ -156,18 +157,29 @@ function Cell({ module }: { module: (typeof MODULES)[number] }) {
   );
 }
 
+/** Canales pagos as the Backend makes it: a starter panel, so its index ends with its tools. */
+const PAID: LiveCanvas = {
+  ...board,
+  id: '00000000-0000-4000-8000-0000000000ca',
+  name: 'Canales pagos',
+};
+
 /** The tab bar over a page that draws Ahora's cells, as the canvas would. */
-function Page() {
+function Page({ canvases = [board] }: { canvases?: LiveCanvas[] }) {
   const [canvasId, setCanvasId] = useState<string | null>(null);
   const [inExecute, setInExecute] = useState(false);
   return (
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <NextIntlClientProvider locale="es" timeZone="UTC" messages={{ dashboard, common }}>
+      <NextIntlClientProvider
+        locale="es"
+        timeZone="UTC"
+        messages={{ dashboard, common, navigation }}
+      >
         <LiveContextProvider value={{ brandId: BRAND_ID, canvasId, canvasLocked: false }}>
           <LiveTabs
-            canvases={[board]}
+            canvases={canvases}
             inExecute={inExecute}
             onOpenCanvas={(id) => {
               opened.push(id);
@@ -486,5 +498,117 @@ describe('the other tabs', () => {
       'Lanzamientosnada listo',
     ]);
     expect(rows()[4]?.getAttribute('data-state')).toBe('empty');
+  });
+});
+
+// Each default tab's index ends with its «Herramientas» (owner, 2026-12-31 night): links to the
+// tool pages of the tab, in the same keyboard list as the parts. A tab a person made has none.
+describe('«Herramientas» at the end of a default tab’s index', () => {
+  const tools = () => within(menu() as HTMLElement).queryAllByTestId('live-tab-index-tool');
+
+  it('Ahora ends with its tools, after every part: icon, name, one line and a link', async () => {
+    publishNow();
+    render(<Page />);
+    await press(screen.getByTestId('live-tab-now'));
+    const group = within(menu() as HTMLElement).getByTestId('live-tab-index-tools');
+    expect(group.textContent?.startsWith('Herramientas')).toBe(true);
+    expect(tools().map((tool) => tool.getAttribute('data-tool'))).toEqual([
+      'goals',
+      'reports',
+      'competition',
+      'listening',
+    ]);
+    expect(tools()[0]?.textContent).toBe('MetasTus objetivos del mes');
+    expect(tools()[0]?.getAttribute('href')).toBe('/goals');
+    expect(tools()[1]?.getAttribute('href')).toBe('/scale?tab=reports');
+    // Escucha has no page: it is a menu item that opens Live's sheet.
+    expect(tools()[3]?.tagName).not.toBe('A');
+    // The group comes after the last part, in the menu's one list of items.
+    const items = Array.from((menu() as HTMLElement).querySelectorAll('[role="menuitem"]'));
+    const lastPart = items.indexOf(rows().at(-1) as HTMLElement);
+    expect(items.indexOf(tools()[0] as HTMLElement)).toBe(lastPart + 1);
+    expect(within(menu() as HTMLElement).getByTestId('live-tab-index-keys').textContent).toContain(
+      'ir o abrir',
+    );
+  });
+
+  it('↓ runs from the last part into the tools as one list', async () => {
+    publishNow();
+    render(<Page />);
+    await press(screen.getByTestId('live-tab-now'));
+    act(() => (rows().at(-1) as HTMLElement).focus());
+    await key('ArrowDown');
+    expect(document.activeElement?.getAttribute('data-tool')).toBe('goals');
+    await key('ArrowDown');
+    expect(document.activeElement?.getAttribute('data-tool')).toBe('reports');
+    await key('ArrowUp');
+    await key('ArrowUp');
+    expect(document.activeElement?.textContent).toBe('Salud de la cuentaleyendo');
+  });
+
+  it('Escucha asks Live’s header for its sheet and closes the index', async () => {
+    publishNow();
+    const asked: string[] = [];
+    const listener = (event: Event) => {
+      asked.push(String((event as CustomEvent).detail));
+      event.preventDefault();
+    };
+    window.addEventListener('live:open-sheet', listener);
+    try {
+      render(<Page />);
+      await press(screen.getByTestId('live-tab-now'));
+      await press(tools()[3] as HTMLElement);
+      expect(asked).toEqual(['listening']);
+      await until(() => !isOpen());
+    } finally {
+      window.removeEventListener('live:open-sheet', listener);
+    }
+  });
+
+  it('a starter panel lists its own tools; a tab a person made has none', async () => {
+    store.publishTabIndex(store.tabIndexKey(BRAND_ID, PAID.id), 'base', {
+      stream: { headline: moduleId(3), latestTurn: null, sections: [] },
+      modules: [MODULES[2] as (typeof MODULES)[number]],
+      sectionLabels: {},
+    });
+    store.publishTabIndex(store.tabIndexKey(BRAND_ID, BOARD_ID), 'base', {
+      stream: { headline: moduleId(3), latestTurn: null, sections: [] },
+      modules: [MODULES[2] as (typeof MODULES)[number]],
+      sectionLabels: {},
+    });
+    render(<Page canvases={[PAID, board]} />);
+    const [paidTab, boardTab] = screen.getAllByTestId('live-tab');
+    await press(paidTab as HTMLElement);
+    await until(() => menu()?.getAttribute('data-tab') === PAID.id);
+    expect(tools().map((tool) => tool.getAttribute('data-tool'))).toEqual([
+      'optimizer',
+      'reports',
+      'adWatches',
+    ]);
+    expect(tools()[0]?.textContent).toBe('OptimizadorAjustes de presupuesto por portafolio');
+    await press(paidTab as HTMLElement);
+    await until(() => !isOpen());
+    await press(boardTab as HTMLElement);
+    await until(() => menu()?.getAttribute('data-tab') === BOARD_ID);
+    expect(within(menu() as HTMLElement).queryByTestId('live-tab-index-tools')).toBeNull();
+    expect(
+      within(menu() as HTMLElement).getByTestId('live-tab-index-keys').textContent,
+    ).not.toContain('abrir');
+  });
+
+  it('Ejecutar ends with its tools, without Automatizaciones where it cannot be used', async () => {
+    store.publishTabIndex(store.tabIndexKey(BRAND_ID, 'execute'), 'execute', {
+      hero: { id: 'execute-hero', label: 'La semana en una frase' },
+      sectionsLabel: 'Secciones',
+      sections: [],
+    });
+    render(<Page />);
+    await press(screen.getByTestId('live-tab-execute'));
+    await until(() => menu()?.getAttribute('data-tab') === 'execute');
+    expect(tools().map((tool) => tool.getAttribute('data-tool'))).toEqual([
+      'optimizer',
+      'adWatches',
+      'commentRules',
+    ]);
   });
 });

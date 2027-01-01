@@ -3,7 +3,6 @@ import {
   Activity,
   BellRing,
   BookOpen,
-  Bot,
   CalendarDays,
   ChartColumn,
   Eye,
@@ -14,6 +13,7 @@ import {
   House,
   type IconComponent,
   Images,
+  MessageCircle,
   MessageSquare,
   Plug,
   Radio,
@@ -115,12 +115,13 @@ const SCALE_ITEMS: AppNavigationItem[] = [
 export const APP_HEADER_MODULE_SLOT_ID = 'app-header-module-slot';
 
 const HOME: AppNavigationItem = { label: 'Home', href: '/dashboard', icon: House };
-// One Jaina for paid and organic (owner, 2026-12-20): her own page, opened by either plan. It
-// sits outside the product sections because it belongs to both.
-const JAINA: AppNavigationItem = {
-  label: 'Jaina',
-  href: '/jaina',
-  icon: Bot,
+// The chat, for paid and organic: its own page, opened by either plan. Jaina is only the engine's
+// internal name; users see «Chat» (owner, 2026-12-31), and /jaina redirects here. It sits outside
+// the product sections because it belongs to both.
+const CHAT: AppNavigationItem = {
+  label: 'Chat',
+  href: '/chat',
+  icon: MessageCircle,
   accentColor: 'text-violet-500',
   anyOfProducts: ['paid_media', 'organic_agent'],
 };
@@ -215,7 +216,7 @@ const FORGE: AppNavigationItem = {
 // the ads themselves, which feed briefs and angles. It informs paid decisions too, so if it
 // reads better under Performance + it is a one-line move.
 export const APP_NAVIGATION_GROUPS: AppNavigationGroup[] = [
-  { label: null, items: [HOME, JAINA, AUTOMATIONS, WATCHES] },
+  { label: null, items: [HOME, CHAT, AUTOMATIONS, WATCHES] },
   { label: 'Organic +', items: ORGANIC_ITEMS },
   { label: 'Performance +', items: SCALE_ITEMS },
   { label: 'Creative +', items: [CANVAS, LIBRARY, BRAND_SPY, FORGE] },
@@ -225,7 +226,7 @@ export const APP_NAVIGATION_GROUPS: AppNavigationGroup[] = [
 // palette). Parent areas only — sub-routes are reached from the sidebar.
 export const APP_NAVIGATION: AppNavigationItem[] = [
   HOME,
-  JAINA,
+  CHAT,
   CANVAS,
   AUTOMATIONS,
   WATCHES,
@@ -327,16 +328,16 @@ const CONTEXTUAL_SUGGESTIONS: Record<string, CommandSuggestion[]> = {
     { label: 'Analyze ROAS drop', href: '/scale?tab=dashboard', icon: Activity },
   ],
   '/goals': [
-    { label: 'Ask Jaina', href: '/jaina', icon: Bot },
+    { label: 'Ask in Chat', href: '/chat', icon: MessageCircle },
     { label: 'Open media Library', href: '/library', icon: Images },
   ],
   '/organic': [
     { label: 'Create reel plan', href: '/organic?tab=planner', icon: CalendarDays },
-    { label: 'Ask Jaina', href: '/jaina', icon: Bot },
+    { label: 'Ask in Chat', href: '/chat', icon: MessageCircle },
     { label: 'Review Organic Analytics', href: '/organic?tab=metrics', icon: ChartColumn },
   ],
   '/scale': [
-    { label: 'Ask Jaina', href: '/jaina', icon: Bot },
+    { label: 'Ask in Chat', href: '/chat', icon: MessageCircle },
     { label: 'Analyze ROAS drop', href: '/scale?tab=dashboard', icon: Activity },
     { label: 'Optimize campaigns', href: '/scale?tab=performance', icon: Gauge },
   ],
@@ -351,7 +352,11 @@ const CONTEXTUAL_SUGGESTIONS: Record<string, CommandSuggestion[]> = {
   '/settings': [
     { label: 'Generate Brand Book', href: '/settings/brand-intelligence', icon: BookOpen },
     { label: 'Connect Meta', href: '/settings/integrations', icon: Plug },
-    { label: 'Manage knowledge base', href: '/settings/brand-intelligence#knowledge', icon: BookOpen },
+    {
+      label: 'Manage knowledge base',
+      href: '/settings/brand-intelligence#knowledge',
+      icon: BookOpen,
+    },
   ],
   '/competitor-spy': [
     { label: 'Analyze ROAS drop', href: '/scale?tab=dashboard', icon: Activity },

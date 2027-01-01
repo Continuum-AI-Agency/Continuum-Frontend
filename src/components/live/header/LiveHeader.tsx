@@ -75,6 +75,7 @@ import { useShareCopy } from '../share/copy';
 import { livePrintHref } from '../share/printHref';
 import { useLiveContext } from '../shell/LiveContext';
 import { useConnectionHealth } from '../suggest/api';
+import { listenForLiveSheets } from '../tools/events';
 import { FatigueAction } from '../usecases/FatigueAction';
 import type { LiveHeaderSheet } from './LiveHeaderSheets';
 import { TOPBAR_PHONE_QUERY } from './LiveTabs';
@@ -367,6 +368,15 @@ export function LiveHeader({
   }, []);
   const badges = useMenuBadges(brandId, reached);
   const [sheet, setSheet] = useState<LiveHeaderSheet>(null);
+  // Escucha from the left menu, ⌘K or a tab's «Herramientas»: the same sheet as its menu row.
+  useEffect(
+    () =>
+      listenForLiveSheets((asked) => {
+        reach();
+        setSheet(asked);
+      }),
+    [reach],
+  );
   const [shareDialog, setShareDialog] = useState<CanvasShareDialog>(null);
   const [saving, setSaving] = useState(false);
   const [renaming, setRenaming] = useState(false);

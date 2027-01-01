@@ -28,10 +28,6 @@ const SIDEBAR_WIDTH = 'var(--shell-sidebar-w)';
 const SIDEBAR_WIDTH_MOBILE = '18rem';
 const SIDEBAR_WIDTH_ICON = 'var(--shell-sidebar-w-icon)';
 const SIDEBAR_KEYBOARD_SHORTCUT = 'b';
-// How long the pointer rests on the rail before it opens: longer than a pass on the way elsewhere.
-const HOVER_OPEN_DELAY_MS = 150;
-// A menu, popover or dialog opened from inside the panel: its trigger stays marked while it is open.
-const OPEN_MENU_TRIGGER = '[aria-haspopup][aria-expanded="true"]';
 // One spring for the panel and for the room the page makes for it, so a pin moves both edges together.
 const SIDEBAR_SPRING = { type: 'spring', bounce: 0, duration: 0.3 } as const;
 
@@ -46,21 +42,34 @@ function resolveWidth(value: string) {
 type SidebarContextProps = {
   state: 'expanded' | 'collapsed';
   open: boolean;
-  /** The explicit choice (click, keyboard), hover aside: the width the page makes room for. */
+  /** The explicit choice (click, ⌘B): the width the page makes room for. Same as `open`. */
   pinnedOpen: boolean;
   setOpen: (open: boolean) => void;
   openMobile: boolean;
   setOpenMobile: (open: boolean) => void;
   isMobile: boolean;
   toggleSidebar: () => void;
-  // Ephemeral hover-expand is tracked separately from the pinned (click/keyboard)
-  // open state so a swallowed `mouseleave` (e.g. a same-document ViewTransition
-  // eating the pointer event mid-nav) can be force-reset on route change without
-  // disturbing an intentionally pinned-open sidebar. See BUG-198.
-  hoverExpanded: boolean;
-  setHoverExpanded: (value: boolean) => void;
-  collapseHover: () => void;
+  /** False until a remembered choice is restored: that first change jumps instead of animating. */
+  settled: boolean;
 };
+
+/** A remembered choice in localStorage ('open' / 'closed'), or null when none or unreadable. */
+function readStoredOpen(key: string): boolean | null {
+  try {
+    const value = window.localStorage.getItem(key);
+    return value === 'open' ? true : value === 'closed' ? false : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeOpen(key: string, open: boolean) {
+  try {
+    window.localStorage.setItem(key, open ? 'open' : 'closed');
+  } catch {
+    // Private mode or blocked storage: the choice lasts for this page only.
+  }
+}
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
 
@@ -79,12 +88,19 @@ const SidebarProvider = React.forwardRef<
     defaultOpen?: boolean;
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
+    /**
+     * Remember each person's open/closed choice in localStorage under this key. The first render
+     * uses `defaultOpen` (the server cannot read the browser), and the remembered choice is applied
+     * right after mount without an animation.
+     */
+    storageKey?: string;
   }
 >(
   (
     {
       defaultOpen = true,
       open: openProp,
+      storageKey,
       onOpenChange: setOpenProp,
       className,
       style,
@@ -110,32 +126,37 @@ const SidebarProvider = React.forwardRef<
     const setOpen = React.useCallback(
       (value: boolean | ((value: boolean) => boolean)) => {
         const openState = typeof value === 'function' ? value(pinnedOpen) : value;
+        if (storageKey) storeOpen(storageKey, openState);
         if (setOpenProp) {
           setOpenProp(openState);
         } else {
           _setOpen(openState);
         }
       },
-      [setOpenProp, pinnedOpen],
+      [setOpenProp, pinnedOpen, storageKey],
     );
 
-    // Ephemeral hover-expand state, kept distinct from pinnedOpen so a lost
-    // `mouseleave` can be reset independently (see the type note above).
-    const [hoverExpanded, setHoverExpanded] = React.useState(false);
-    const collapseHover = React.useCallback(() => setHoverExpanded(false), []);
+    // The remembered choice, applied once after mount. `settled` stays false for that commit so the
+    // panel and the page jump to it instead of animating on every page load.
+    const [settled, setSettled] = React.useState(!storageKey);
+    React.useEffect(() => {
+      if (!storageKey) return;
+      const stored = readStoredOpen(storageKey);
+      if (stored !== null && openProp === undefined) _setOpen(stored);
+      const frame = requestAnimationFrame(() => setSettled(true));
+      return () => cancelAnimationFrame(frame);
+    }, [storageKey, openProp]);
 
-    // Effective open = pinned OR transiently hovered.
-    const open = pinnedOpen || hoverExpanded;
+    // There is no hover expand (owner, 2026-12-31): hovering a group opens only that group's
+    // panel, and the whole menu opens and closes on an explicit choice.
+    const open = pinnedOpen;
 
-    // Helper to toggle the sidebar. Toggling commits an explicit pinned choice
-    // and clears any transient hover-expand so the two states never disagree.
     const toggleSidebar = React.useCallback(() => {
       if (isMobile) {
         setOpenMobile((value) => !value);
         return;
       }
       setOpen(!pinnedOpen);
-      setHoverExpanded(false);
     }, [isMobile, setOpen, setOpenMobile, pinnedOpen]);
 
     // Adds a keyboard shortcut to toggle the sidebar.
@@ -155,24 +176,30 @@ const SidebarProvider = React.forwardRef<
     // This makes it easier to style the sidebar with Tailwind classes.
     const state = open ? 'expanded' : 'collapsed';
 
-    // The width the page makes room for follows the pinned state only: a hover expands the panel
-    // OVER the page, so the fixed surfaces that offset by this width stay where they are
-    // (PP-DT-H-sidebar-hover-pushes-page: a hover moved the whole page 174 px right). A pin
-    // animates it on the panel's own spring: the page edge and every fixed surface placed with
-    // --app-sidebar-width travel with the panel edge instead of jumping ahead of it.
+    // The width the page makes room for follows the open state (PP-DT-H-sidebar-hover-pushes-page:
+    // nothing but an explicit choice ever moves the page). It animates on the panel's own spring:
+    // the page edge and every fixed surface placed with --app-sidebar-width travel with the panel
+    // edge instead of jumping ahead of it.
     React.useEffect(() => {
       const root = document.documentElement;
       const nextWidth = isMobile
         ? '0px'
         : resolveWidth(pinnedOpen ? providedSidebarWidth : providedSidebarWidthIcon);
       const current = root.style.getPropertyValue('--app-sidebar-width');
-      if (!current || isMobile || reduceMotion || current === nextWidth) {
+      if (!current || isMobile || reduceMotion || !settled || current === nextWidth) {
         root.style.setProperty('--app-sidebar-width', nextWidth);
         return;
       }
       const controls = animate(root, { '--app-sidebar-width': nextWidth }, SIDEBAR_SPRING);
       return () => controls.stop();
-    }, [isMobile, pinnedOpen, providedSidebarWidth, providedSidebarWidthIcon, reduceMotion]);
+    }, [
+      isMobile,
+      pinnedOpen,
+      providedSidebarWidth,
+      providedSidebarWidthIcon,
+      reduceMotion,
+      settled,
+    ]);
 
     React.useEffect(() => {
       return () => {
@@ -190,9 +217,7 @@ const SidebarProvider = React.forwardRef<
         openMobile,
         setOpenMobile,
         toggleSidebar,
-        hoverExpanded,
-        setHoverExpanded,
-        collapseHover,
+        settled,
       }),
       [
         state,
@@ -203,8 +228,7 @@ const SidebarProvider = React.forwardRef<
         openMobile,
         setOpenMobile,
         toggleSidebar,
-        hoverExpanded,
-        collapseHover,
+        settled,
       ],
     );
 
@@ -241,6 +265,13 @@ const Sidebar = React.forwardRef<
     side?: 'left' | 'right';
     variant?: 'sidebar' | 'floating' | 'inset';
     collapsible?: 'offcanvas' | 'icon' | 'none';
+    /** The phone drawer's width. */
+    mobileWidth?: string;
+    /**
+     * The phone drawer's own close button, outside the panel over the scrim. Off when the panel
+     * draws its own (it then marks it `data-sidebar="mobile-close"`).
+     */
+    mobileCloseButton?: boolean;
   }
 >(
   (
@@ -248,6 +279,8 @@ const Sidebar = React.forwardRef<
       side = 'left',
       variant = 'sidebar',
       collapsible = 'offcanvas',
+      mobileWidth = SIDEBAR_WIDTH_MOBILE,
+      mobileCloseButton = true,
       className,
       children,
       ...props
@@ -256,80 +289,12 @@ const Sidebar = React.forwardRef<
   ) => {
     const tUi = useTranslations('common');
 
-    const {
-      isMobile,
-      state,
-      pinnedOpen,
-      openMobile,
-      setOpenMobile,
-      hoverExpanded,
-      setHoverExpanded,
-    } = useSidebar();
+    const { isMobile, state, pinnedOpen, openMobile, setOpenMobile, settled } = useSidebar();
     const reduce = useReducedMotion();
     const isIconCollapsible = collapsible === 'icon';
-    // Hover-expand rail: a fixed icon-width footprint with an overlay panel
-    // whose width is animated by Motion. Only for the standard icon variant.
-    const useHoverWidth = isIconCollapsible && variant !== 'floating' && variant !== 'inset';
-
-    // Hover intent is bound to the panel element itself (below) rather than to
-    // document-level pointer geometry: the collapsed rail is always present at
-    // left-0, so mouseenter/leave fire reliably. Entering opens only once the
-    // pointer has rested on the rail, so passing over it on the way to the top bar
-    // does not throw the panel over the page; leave starts a short grace timer so a
-    // quick re-entry cancels the collapse without flicker. A menu opened from the panel
-    // renders outside it, so while one is open the panel stays open under it, and closes
-    // when that menu does if the pointer is no longer on the panel.
-    const panelRef = React.useRef<HTMLDivElement | null>(null);
-    const openTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-    const collapseTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-    const cancelTimers = React.useCallback(() => {
-      for (const timer of [openTimerRef, collapseTimerRef]) {
-        if (timer.current) {
-          clearTimeout(timer.current);
-          timer.current = null;
-        }
-      }
-    }, []);
-    const handleHoverEnter = React.useCallback(
-      (event: React.MouseEvent<HTMLDivElement>) => {
-        cancelTimers();
-        const panel = event.currentTarget;
-        panelRef.current = panel;
-        openTimerRef.current = setTimeout(() => {
-          openTimerRef.current = null;
-          if (panel.matches(':hover')) setHoverExpanded(true);
-        }, HOVER_OPEN_DELAY_MS);
-      },
-      [cancelTimers, setHoverExpanded],
-    );
-    const scheduleCollapse = React.useCallback(() => {
-      cancelTimers();
-      collapseTimerRef.current = setTimeout(() => {
-        collapseTimerRef.current = null;
-        setHoverExpanded(false);
-      }, 180);
-    }, [cancelTimers, setHoverExpanded]);
-    const handleHoverLeave = React.useCallback(
-      (event: React.MouseEvent<HTMLDivElement>) => {
-        cancelTimers();
-        if (!event.currentTarget.querySelector(OPEN_MENU_TRIGGER)) scheduleCollapse();
-      },
-      [cancelTimers, scheduleCollapse],
-    );
-    React.useEffect(() => {
-      const panel = panelRef.current;
-      if (!hoverExpanded || !panel) return;
-      const watch = new MutationObserver(() => {
-        if (!panel.querySelector(OPEN_MENU_TRIGGER) && !panel.matches(':hover')) scheduleCollapse();
-      });
-      watch.observe(panel, { subtree: true, attributeFilter: ['aria-expanded'] });
-      return () => watch.disconnect();
-    }, [hoverExpanded, scheduleCollapse]);
-    React.useEffect(() => cancelTimers, [cancelTimers]);
-    const hoverHandlers =
-      useHoverWidth && !isMobile
-        ? { onMouseEnter: handleHoverEnter, onMouseLeave: handleHoverLeave }
-        : undefined;
+    // The standard icon variant: a rail that widens into the open menu, its width animated by
+    // Motion. The panel draws the rail or the open menu by `data-state`, so nothing is clipped.
+    const useAnimatedWidth = isIconCollapsible && variant !== 'floating' && variant !== 'inset';
 
     if (collapsible === 'none') {
       return (
@@ -355,7 +320,7 @@ const Sidebar = React.forwardRef<
             className="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0"
             style={
               {
-                '--sidebar-width': SIDEBAR_WIDTH_MOBILE,
+                '--sidebar-width': mobileWidth,
               } as React.CSSProperties
             }
             side={side}
@@ -367,19 +332,21 @@ const Sidebar = React.forwardRef<
               <SheetDescription>{tUi('m_5800c600e6')}</SheetDescription>
             </SheetHeader>
             {/* Outside the panel, over the scrim: the header's own top-right holds the search button. */}
-            <SheetClose
-              data-sidebar="mobile-close"
-              render={
-                <Button
-                  variant="secondary"
-                  size="icon"
-                  className={cn('absolute top-3', side === 'left' ? '-right-12' : '-left-12')}
-                />
-              }
-            >
-              <X />
-              <span className="sr-only">{tUi('close_7d9eb7a')}</span>
-            </SheetClose>
+            {mobileCloseButton ? (
+              <SheetClose
+                data-sidebar="mobile-close"
+                render={
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className={cn('absolute top-3', side === 'left' ? '-right-12' : '-left-12')}
+                  />
+                }
+              >
+                <X />
+                <span className="sr-only">{tUi('close_7d9eb7a')}</span>
+              </SheetClose>
+            ) : null}
             {/* Picking a destination closes the sheet, so the page it opened is visible. */}
             {/* biome-ignore lint/a11y/noStaticElementInteractions: delegation for the links inside, which keep their own roles */}
             {/* biome-ignore lint/a11y/useKeyWithClickEvents: a link activated from the keyboard fires click, so it bubbles here too */}
@@ -406,8 +373,8 @@ const Sidebar = React.forwardRef<
         data-variant={variant}
         data-side={side}
       >
-        {/* This is what handles the sidebar gap on desktop. On the hover rail it follows the pinned
-          state: a hover expands the panel over the page and never moves the page. */}
+        {/* This is what handles the sidebar gap on desktop. On the animated rail it follows
+          --app-sidebar-width, which moves with the panel's own spring. */}
         <div
           className={cn(
             'relative bg-transparent',
@@ -425,18 +392,21 @@ const Sidebar = React.forwardRef<
         />
         <motion.div
           animate={
-            useHoverWidth
-              ? { width: state === 'expanded' ? SIDEBAR_WIDTH : SIDEBAR_WIDTH_ICON }
+            useAnimatedWidth
+              ? {
+                  width:
+                    state === 'expanded' ? 'var(--sidebar-width)' : 'var(--sidebar-width-icon)',
+                }
               : undefined
           }
           initial={false}
-          transition={reduce ? { duration: 0 } : SIDEBAR_SPRING}
+          transition={reduce || !settled ? { duration: 0 } : SIDEBAR_SPRING}
           className={cn(
             'fixed inset-y-0 z-[45] hidden h-svh md:flex',
-            // The rail is the open panel clipped to the icon column, so opening only reveals it: nothing
-            // inside re-lays out, and every icon stays where it is.
-            useHoverWidth
-              ? 'w-(--sidebar-width-icon) overflow-hidden group-data-[state=expanded]:shadow-2xl group-data-[state=expanded]:shadow-black/40'
+            // While it widens, the open menu is drawn at its full width and revealed, so nothing
+            // inside re-lays out mid-animation.
+            useAnimatedWidth
+              ? 'w-(--sidebar-width-icon) overflow-hidden'
               : 'w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear',
             side === 'left'
               ? 'left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]'
@@ -445,17 +415,18 @@ const Sidebar = React.forwardRef<
             variant === 'floating' || variant === 'inset'
               ? 'p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]'
               : 'group-data-[side=left]:border-r group-data-[side=right]:border-l',
-            !useHoverWidth && 'group-data-[collapsible=icon]:w-(--sidebar-width-icon)',
+            !useAnimatedWidth && 'group-data-[collapsible=icon]:w-(--sidebar-width-icon)',
             className,
           )}
           {...(props as unknown as React.ComponentProps<typeof motion.div>)}
-          {...hoverHandlers}
         >
           <div
             data-sidebar="sidebar"
             className={cn(
               'bg-sidebar group-data-[variant=floating]:border-sidebar-border flex h-full flex-col overflow-x-hidden group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:shadow-sm',
-              useHoverWidth ? 'w-(--sidebar-width) shrink-0' : 'w-full',
+              useAnimatedWidth
+                ? 'w-(--sidebar-width) shrink-0 group-data-[state=collapsed]:w-(--sidebar-width-icon)'
+                : 'w-full',
             )}
           >
             {children}
@@ -722,7 +693,7 @@ const SidebarMenuItem = React.forwardRef<HTMLLIElement, React.ComponentProps<'li
 SidebarMenuItem.displayName = 'SidebarMenuItem';
 
 const sidebarMenuButtonVariants = cva(
-  'peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-hidden ring-sidebar-ring transition-[width,height,padding] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-has-data-[sidebar=menu-badge]/menu-item:pr-7 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[state=open]:hover:bg-sidebar-accent data-[state=open]:hover:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0',
+  'peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-hidden ring-sidebar-ring transition-[width,height,padding] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-has-data-[sidebar=menu-badge]/menu-item:pr-7 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground data-[state=open]:hover:bg-sidebar-accent data-[state=open]:hover:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0',
   {
     variants: {
       variant: {
@@ -827,7 +798,7 @@ const SidebarMenuAction = React.forwardRef<
           'peer-data-[size=lg]/menu-button:top-2.5',
           'group-data-[collapsible=icon]:invisible',
           showOnHover &&
-            'peer-data-[active=true]/menu-button:text-sidebar-accent-foreground group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 data-[state=open]:opacity-100 md:opacity-0',
+            'peer-data-active/menu-button:text-sidebar-accent-foreground group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 data-[state=open]:opacity-100 md:opacity-0',
           className,
         ),
       },
@@ -848,7 +819,7 @@ const SidebarMenuBadge = React.forwardRef<HTMLDivElement, React.ComponentProps<'
         data-sidebar="menu-badge"
         className={cn(
           'text-sidebar-foreground pointer-events-none absolute right-1 flex h-5 min-w-5 items-center justify-center rounded-md px-1 text-xs font-medium tabular-nums select-none',
-          'peer-hover/menu-button:text-sidebar-accent-foreground peer-data-[active=true]/menu-button:text-sidebar-accent-foreground',
+          'peer-hover/menu-button:text-sidebar-accent-foreground peer-data-active/menu-button:text-sidebar-accent-foreground',
           'peer-data-[size=sm]/menu-button:top-1',
           'peer-data-[size=default]/menu-button:top-1.5',
           'peer-data-[size=lg]/menu-button:top-2.5',
@@ -935,7 +906,7 @@ const SidebarMenuSubButton = React.forwardRef<
       {
         className: cn(
           'text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:bg-sidebar-accent active:text-sidebar-accent-foreground [&>svg]:text-sidebar-accent-foreground flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 outline-hidden focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0',
-          'data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground',
+          'data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground',
           size === 'sm' && 'text-xs',
           size === 'md' && 'text-sm',
           'group-data-[collapsible=icon]:invisible',

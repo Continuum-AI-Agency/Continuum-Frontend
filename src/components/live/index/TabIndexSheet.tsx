@@ -5,11 +5,15 @@
 // entries (Nuevo panel, Conversaciones, Archivo…). A chip switches tabs and the list follows while
 // the sheet stays open; choosing a part closes the sheet, then the page scrolls to the part, which
 // glows once and takes the focus. Every row and chip is at least 44px tall.
+//
+// A default tab's parts end with its «Herramientas» (owner, 2026-12-31 night): links to the tool
+// pages that belong to the tab. A tab a person made has none.
 
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown } from '@/components/icons';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
+import { IndexToolsSheetGroup } from '../tools/IndexTools';
 import { type IndexCopy, useIndexCopy } from './copy';
 import { currentRowOnPage, focusPart, goToGroup, goToRow } from './go';
 import {
@@ -152,11 +156,17 @@ function SheetBody({
   tab,
   onGo,
   onGoGroup,
+  onLeave,
+  onAfterClose,
 }: {
   brandId: string;
   tab: IndexTab | null;
   onGo: (row: TabIndexRow) => void;
   onGoGroup: (group: TabIndexGroup) => void;
+  /** A tool's link was followed: the sheet closes. */
+  onLeave: () => void;
+  /** Runs once the sheet has closed (a tool that opens Live's own sheet). */
+  onAfterClose: (run: () => void) => void;
 }) {
   const copy = useIndexCopy();
   const model = useTabIndexModel(brandId, tab?.key ?? null);
@@ -200,6 +210,9 @@ function SheetBody({
             onGoGroup={onGoGroup}
           />
         )}
+        {tab.tools ? (
+          <IndexToolsSheetGroup tab={tab.tools} onLeave={onLeave} onAfterClose={onAfterClose} />
+        ) : null}
       </div>
     </>
   );
@@ -326,6 +339,11 @@ export function TabIndexSheet({
                 if (node) focusPart(node);
               },
             };
+            onOpenChange(false);
+          }}
+          onLeave={() => onOpenChange(false)}
+          onAfterClose={(run) => {
+            after.current = { action: run };
             onOpenChange(false);
           }}
         />
