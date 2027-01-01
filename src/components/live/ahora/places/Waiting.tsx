@@ -106,7 +106,11 @@ const alertOf = (module: LiveModule): AlertData | null => {
   return parsed.ok ? parsed.data : null;
 };
 
-/** The signed figure of an Action's own estimate, and what it counts when it says so briefly. */
+/**
+ * The signed figure of an Action's own estimate, and what it counts when it says so briefly. The
+ * sign is «−» (U+2212) and stays with its amount: «−$11.00 MXN» is drawn nowrap (Why), because a
+ * line may otherwise break between «−» and «$», both prefix marks.
+ */
 function impactOf(action: LiveInboxAction, locale: LiveLocale): WaitingImpact | undefined {
   const figure = action.projectedImpact?.figures[0];
   if (!figure) return undefined;
@@ -147,10 +151,11 @@ function Why({ why, source }: { why: WaitingWhy; source: string }) {
           {' · '}
           <span
             className={cn(
-              'font-semibold',
+              'whitespace-nowrap font-semibold',
               why.impact.tone === 'good' && 'text-[var(--live-good-ink)]',
               why.impact.tone === 'bad' && 'text-[var(--live-bad-ink)]',
             )}
+            data-testid="live-ahora-impact"
           >
             {why.impact.value}
           </span>
