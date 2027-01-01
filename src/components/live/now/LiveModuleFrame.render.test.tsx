@@ -283,14 +283,28 @@ describe('LiveModuleFrame — a card holds no prose besides its why chip', () =>
     expect(tag.textContent).toContain('Congelado · cifras del');
     unmount();
 
-    // Unlocked, the open reads it again: no tag. Locked but just read: no tag either.
+    // Unlocked, the open reads it again; until it does, or when it did not, the old read says its
+    // date (QE-24). Locked but just read: no tag.
     const { unmount: second } = render(
       <Providers>
         <LiveModuleFrame module={moduleOf(old)} state="active" />
       </Providers>,
     );
     expect(screen.queryByTestId('live-module-frozen')).toBeNull();
+    expect(screen.getByTestId('live-module-aged').textContent).toContain('Cifras del');
     second();
+    // A refresh that failed says the date over the body already: no second tag.
+    const failed = {
+      ...old,
+      envelope: { ...old.envelope, reasonCode: 'platform_error' as const },
+    };
+    const { unmount: third } = render(
+      <Providers>
+        <LiveModuleFrame module={moduleOf(failed)} state="active" />
+      </Providers>,
+    );
+    expect(screen.queryByTestId('live-module-aged')).toBeNull();
+    third();
     const fresh = { ...ready, envelope: { ...ready.envelope, asOf: new Date().toISOString() } };
     render(
       <Providers>
@@ -298,6 +312,7 @@ describe('LiveModuleFrame — a card holds no prose besides its why chip', () =>
       </Providers>,
     );
     expect(screen.queryByTestId('live-module-frozen')).toBeNull();
+    expect(screen.queryByTestId('live-module-aged')).toBeNull();
   });
 
   it('what a read is over is the title tooltip, never a caption line', () => {

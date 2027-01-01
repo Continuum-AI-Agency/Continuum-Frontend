@@ -31,6 +31,8 @@ type Copy = {
   reconnect: (platform: string | null) => string;
   /** Why, when a broken connection came with no words of its own. */
   reconnectReason: (platform: string | null) => string;
+  /** Any other figure past its time: the date it is from (fresh-data rule, QE-24). */
+  aged: (when: string) => string;
   /** A locked module's figure past its time: frozen, with the date it was read. */
   frozen: (when: string) => string;
   invalidTitle: string;
@@ -133,6 +135,7 @@ const EN: Copy = {
     platform
       ? `The ${platform} connection expired. Reconnect it to read its figures.`
       : 'A connection of this brand expired. Reconnect it to read its figures.',
+  aged: (when) => `Figures from ${when}`,
   frozen: (when) => `Frozen · figures from ${when}`,
   invalidTitle: 'This module could not be drawn',
   invalidBody:
@@ -254,6 +257,7 @@ const ES: Copy = {
     platform
       ? `Se venció la conexión con ${platform}. Vuelve a conectarla para leer sus cifras.`
       : 'Se venció una conexión de esta marca. Vuelve a conectarla para leer sus cifras.',
+  aged: (when) => `Cifras del ${when}`,
   frozen: (when) => `Congelado · cifras del ${when}`,
   invalidTitle: 'No se pudo dibujar este módulo',
   invalidBody:

@@ -338,7 +338,14 @@ function CanvasLayer({
   );
   const drawnById = useMemo(() => new Map(drawn.map((module) => [module.id, module])), [drawn]);
   const ahoraDay = useMemo(
-    () => (ahora ? { today: ahoraToday(ahora.live), timeZone: ahora.live.timeZone } : null),
+    () =>
+      ahora
+        ? {
+            today: ahoraToday(ahora.live),
+            timeZone: ahora.live.timeZone,
+            now: Number.isNaN(Date.parse(ahora.live.at)) ? null : Date.parse(ahora.live.at),
+          }
+        : null,
     [ahora],
   );
   // A paired original keeps the width its pair needs: its content alone would size it smaller.
@@ -461,6 +468,7 @@ function CanvasLayer({
                     <AhoraPauseSummary
                       className="mt-4"
                       locale={locale}
+                      now={ahoraDay?.now ?? null}
                       summary={pause.summary}
                       today={ahoraDay?.today ?? null}
                     />

@@ -64,7 +64,7 @@ import {
   WandSparkles,
 } from '@/components/icons';
 import { useArchetypeCopy, useArchetypeLocale } from '@/components/live/archetypes/copy';
-import { whenWords } from '@/components/live/archetypes/heldRead';
+import { notUpdated, whenWords } from '@/components/live/archetypes/heldRead';
 import { notReadOf } from '@/components/live/archetypes/notRead';
 import { readContextOf } from '@/components/live/archetypes/readContext';
 import { useOverflows } from '@/components/live/archetypes/useOverflows';
@@ -97,7 +97,7 @@ import { LIVE_TYPE } from '../layout/typeScale';
 import { useLiveContext } from '../shell/LiveContext';
 import { useRemoveModule } from '../shell/useRemoveModule';
 import { ChangeThis } from './ChangeThis';
-import { frozenAsOf } from './frozenRead';
+import { agedAsOf } from './frozenRead';
 import { LiveModuleBody } from './LiveModuleBody';
 import { lazyPart, preloadWhenIdle } from './lazyPart';
 import { AddedByAgent, ModuleHistory } from './ModuleHistory';
@@ -253,21 +253,26 @@ function StateBadge({ module }: { module: LiveModule }) {
   return <FrozenBadge module={module} />;
 }
 
-/** A locked figure past its time keeps drawing, named as frozen with its date (owner 2026-12-29). */
+/**
+ * A figure past its time keeps drawing and says the date it is from (owner 2026-12-29): a locked one
+ * named as frozen, any other with its date (QE-24). A refresh that failed already says so, with the
+ * same date, over the body.
+ */
 function FrozenBadge({ module }: { module: LiveModule }) {
   const copy = useArchetypeCopy();
   const locale = useArchetypeLocale();
-  const asOf = frozenAsOf(module, Date.now());
+  const asOf = agedAsOf(module, Date.now());
   const when = asOf ? whenWords(asOf, locale) : null;
-  if (!when) return null;
+  if (!when || (!module.locked && notUpdated(module.envelope))) return null;
+  const words = module.locked ? copy.frozen(when) : copy.aged(when);
   return (
     <Badge
       variant="muted"
       className="h-4 min-w-0 shrink truncate px-1.5 text-[10px]"
-      data-testid="live-module-frozen"
-      title={copy.frozen(when)}
+      data-testid={module.locked ? 'live-module-frozen' : 'live-module-aged'}
+      title={words}
     >
-      {copy.frozen(when)}
+      {words}
     </Badge>
   );
 }

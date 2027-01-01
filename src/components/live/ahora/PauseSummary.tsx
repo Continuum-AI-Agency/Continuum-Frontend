@@ -31,16 +31,19 @@ function Figure({ label, value, note }: { label: string; value: number; note: st
 export function AhoraPauseSummary({
   summary,
   today,
+  now = null,
   locale,
   className,
 }: {
   summary: LiveNowPauseSummary;
   today: string | null;
+  /** The plan's clock (ms): a campaigns read older than a paid read's cadence says its date. */
+  now?: number | null;
   locale: LiveLocale;
   className?: string;
 }) {
   const t = useTranslations('dashboard');
-  const read = pauseSummaryRead(summary, today, locale);
+  const read = pauseSummaryRead(summary, today, now, locale);
   const campaigns = read.campaigns;
   return (
     <section

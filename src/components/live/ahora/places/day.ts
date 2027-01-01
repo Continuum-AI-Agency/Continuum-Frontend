@@ -1,7 +1,10 @@
 // The brand's day on Ahora: the plan's clock read in the brand's time zone («hoy», «mañana»).
 
-/** The brand's day: its date (YYYY-MM-DD) at the plan's clock, and its time zone. */
-export type AhoraDay = { today: string | null; timeZone: string };
+/**
+ * The brand's day: its date (YYYY-MM-DD) at the plan's clock, its time zone, and the plan's clock
+ * itself (ms), what a read's age is measured against (null or absent: no age is said).
+ */
+export type AhoraDay = { today: string | null; timeZone: string; now?: number | null };
 
 /** A moment's date (YYYY-MM-DD) in the brand's time zone. */
 export function ahoraDayOf(at: string, timeZone: string): string | null {

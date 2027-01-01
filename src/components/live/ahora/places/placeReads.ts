@@ -20,6 +20,7 @@ import {
   type TableData,
 } from '@continuum/contracts';
 import { formatFigureValue } from '../../archetypes/format';
+import { FROZEN_CADENCE_MS, pastCadence } from '../../now/frozenRead';
 import { liveDayLabel } from '../../organic/FailedPostsAlert';
 import { ahoraPlaceCopy, joinWords, lowerFirst } from './copy';
 import { type WaitingMark, waitingMarkOf } from './waitingRows';
@@ -158,7 +159,7 @@ export type FadingRead = {
   figures: LiveFigure[];
   /** The reason in a sentence, said only when the figures do not tell the case. */
   body: string | null;
-  /** «lectura del 27 dic» when the read is from before yesterday; null when it is current. */
+  /** «lectura del 27 dic» («… 30 dic, 08:10» today) once the read is past its time; else null. */
   readOn: string | null;
   /** The window the case is read over («7 días»), off what it spent. */
   window: string | null;
@@ -169,25 +170,50 @@ export type FadingRead = {
 
 const FADING_WINDOW = /·\s*(\d+\s*(?:d[ií]as|days))\s*$/i;
 
-/** A day (YYYY-MM-DD) read before `yesterday`, or null when it is current or unknown. */
-function readBefore(at: string | undefined, yesterday: string | null): string | null {
-  const day = at?.slice(0, 10) ?? null;
-  return day && yesterday && day < yesterday ? day : null;
+// A read is as current as what it reads changes (QA 2026-12-31, QE-24; the same cadences as a
+// module's frame, now/frozenRead.ts): a creative or organic read 3 h, the campaigns a paid sync saw
+// 1 h. Past that it says when it is from, never passing for now's.
+const CREATIVE_CADENCE_MS = FROZEN_CADENCE_MS.content;
+const ORGANIC_CADENCE_MS = FROZEN_CADENCE_MS.content;
+const CAMPAIGNS_CADENCE_MS = FROZEN_CADENCE_MS.performance;
+
+/**
+ * When a read past its cadence at `now` is from: its day when before `today` (or when the read is
+ * dated by its day alone), else its day and time; null while it is current or the clock unknown.
+ */
+function agedOn(
+  at: string | undefined,
+  cadenceMs: number,
+  today: string | null,
+  now: number | null,
+  locale: LiveLocale,
+): string | null {
+  const aged = pastCadence(at, cadenceMs, now);
+  if (!aged) return null;
+  const day = aged.slice(0, 10);
+  return day === aged || (today !== null && day < today)
+    ? formatLiveDate(day, locale)
+    : formatLiveDate(aged, locale, { withTime: true });
 }
 
-export function fadingOf(data: AlertData, today: string | null, locale: LiveLocale): FadingRead {
+export function fadingOf(
+  data: AlertData,
+  today: string | null,
+  now: number | null,
+  locale: LiveLocale,
+): FadingRead {
   const told = (data.figures ?? []).flatMap((figure) => measured(figure) ?? []);
   const figures =
     told.length > 0
       ? told
       : [data.observed, data.threshold].flatMap((figure) => measured(figure) ?? []);
-  const old = readBefore(data.firedAt ?? data.observed?.asOf, today ? dayBefore(today) : null);
+  const old = agedOn(data.firedAt ?? data.observed?.asOf, CREATIVE_CADENCE_MS, today, now, locale);
   return {
     name: data.entity?.name ?? data.headline,
     thumbnailUrl: data.thumbnailUrl ?? null,
     figures,
     body: told.length > 0 ? null : (data.body ?? null),
-    readOn: old ? ahoraPlaceCopy(locale).readOn(formatLiveDate(old, locale)) : null,
+    readOn: old ? ahoraPlaceCopy(locale).readOn(old) : null,
     window: FADING_WINDOW.exec(data.observed?.label ?? '')?.[1] ?? null,
     actions: data.actions ?? [],
     tiring: data.severity !== 'info' && data.entity !== undefined,
@@ -459,12 +485,13 @@ function ownNote(note: string | undefined, leftOut: LiveLeftOut | undefined): st
 /**
  * «Semana orgánica» as the approved S1 reads it: up to four of the week's figures (reach,
  * interactions, what went out of what was planned, new followers signed «+212»). A comparison they
- * all share is said once, on the first. A figure last read before yesterday says that day rather
- * than pass for today's.
+ * all share is said once, on the first. A figure read longer ago than an organic read stays current
+ * says when it is from rather than pass for today's.
  */
 export function organicWeekOf(
   data: KpiStripData,
   today: string | null,
+  now: number | null,
   locale: LiveLocale,
   // Up to four figures, as approved S1 draws the week.
   shown = 4,
@@ -472,7 +499,6 @@ export function organicWeekOf(
   const copy = ahoraPlaceCopy(locale);
   const figures = data.figures.slice(0, shown);
   const versus = new Set(figures.flatMap((figure) => figure.delta?.versus ?? []));
-  const yesterday = today ? dayBefore(today) : null;
   let said = false;
   return figures.map((original) => {
     let figure = original;
@@ -483,9 +509,8 @@ export function organicWeekOf(
       }
       said = true;
     }
-    const old = readBefore(figure.asOf, yesterday);
-    const note =
-      ownNote(figure.note, data.leftOut) ?? (old ? copy.readOn(formatLiveDate(old, locale)) : null);
+    const old = agedOn(figure.asOf, ORGANIC_CADENCE_MS, today, now, locale);
+    const note = ownNote(figure.note, data.leftOut) ?? (old ? copy.readOn(old) : null);
     if (typeof figure.value !== 'number' || !Number.isFinite(figure.value))
       return { figure, value: copy.organicWeek.unmeasured, measured: false, note };
     const value = signedGain(figure, formatFigureValue(figure, locale, { compact: true }));
@@ -545,12 +570,13 @@ const PLATFORM_NAMES: Record<string, string> = {
 };
 
 /**
- * S5's summary as Ahora says it, from the pause's stored counts. A campaigns read from before
- * yesterday says its day (fresh-data rule); no campaign running is no campaigns figure.
+ * S5's summary as Ahora says it, from the pause's stored counts. A campaigns read past a paid
+ * read's cadence says when it is from (fresh-data rule); no campaign running is no campaigns figure.
  */
 export function pauseSummaryRead(
   summary: LiveNowPauseSummary,
   today: string | null,
+  now: number | null,
   locale: LiveLocale,
 ): PauseSummaryRead {
   const running = summary.campaignsRunning;
@@ -559,7 +585,7 @@ export function pauseSummaryRead(
     names.length > 1
       ? `${names.slice(0, -1).join(', ')} ${locale === 'es' ? 'y' : 'and'} ${names.at(-1)}`
       : (names[0] ?? '');
-  const old = running ? readBefore(running.asOf, today ? dayBefore(today) : null) : null;
+  const old = running ? agedOn(running.asOf, CAMPAIGNS_CADENCE_MS, today, now, locale) : null;
   return {
     postsWaiting: summary.postsWaiting,
     span: `${liveDayLabel(summary.week.from, locale)} – ${liveDayLabel(summary.week.to, locale)}`,
@@ -569,7 +595,7 @@ export function pauseSummaryRead(
         ? {
             count: running.count,
             platforms: joined,
-            readOn: old ? formatLiveDate(old, locale) : null,
+            readOn: old,
           }
         : null,
   };
@@ -625,10 +651,11 @@ export function pacingOfModule(module: LiveModule): PacingRead | null {
 export function fadingOfModule(
   module: LiveModule,
   today: string | null,
+  now: number | null,
   locale: LiveLocale,
 ): FadingRead | null {
   const data = dataOf(module, 'alert');
-  const read = data ? fadingOf(data as AlertData, today, locale) : null;
+  const read = data ? fadingOf(data as AlertData, today, now, locale) : null;
   return read?.tiring ? read : null;
 }
 
@@ -663,11 +690,12 @@ export function plannerWeekOfModule(
 export function organicWeekOfModule(
   module: LiveModule,
   today: string | null,
+  now: number | null,
   locale: LiveLocale,
 ): OrganicWeekRead | null {
   const data = dataOf(module, 'kpi_strip') as KpiStripData | null;
   return data
-    ? { figures: organicWeekOf(data, today, locale), leftOut: data.leftOut ?? null }
+    ? { figures: organicWeekOf(data, today, now, locale), leftOut: data.leftOut ?? null }
     : null;
 }
 
