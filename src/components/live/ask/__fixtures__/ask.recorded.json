@@ -113,7 +113,7 @@
         "range": "last_7d",
         "customerId": "1000000002"
       },
-      "contextText": "Sobre \"Plataforma contra plataforma\": Google Ads = 3929.198316 MXN",
+      "contextText": "Sobre \"Plataforma contra plataforma\": Google Ads = $3,929 MXN",
       "suggestedType": "paid-google-period-compare",
       "sameType": false,
       "narrowed": [
@@ -259,7 +259,7 @@
         "since": "2026-12-02",
         "until": "2026-12-02"
       },
-      "contextText": "Sobre \"Inversión por día\": 2026-12-02 = 3268.2 MXN (2026-12-02)",
+      "contextText": "Sobre \"Inversión por día\": 2026-12-02 = $3,268 MXN (2026-12-02)",
       "suggestedType": "paid-cross-platform-spend",
       "sameType": true,
       "narrowed": [
@@ -452,7 +452,7 @@
         "range": "last_30d",
         "campaignId": "120000000000000055"
       },
-      "contextText": "Sobre \"Campañas principales\": Campaign E = 31625.69 MXN",
+      "contextText": "Sobre \"Campañas principales\": Campaign E = $31,626 MXN",
       "suggestedType": "paid-campaign-trend",
       "sameType": false,
       "narrowed": [
@@ -687,7 +687,7 @@
         "platform": "instagram",
         "accountId": "a19a6912-f3df-42ae-a1b6-f08c88a588b4"
       },
-      "contextText": "Sobre \"Plataforma contra plataforma\": Instagram @brand_account = 10098 count",
+      "contextText": "Sobre \"Plataforma contra plataforma\": Instagram @brand_account = 10,098",
       "suggestedType": "organic-daily-trend",
       "sameType": false,
       "narrowed": [

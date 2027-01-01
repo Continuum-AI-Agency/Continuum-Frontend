@@ -327,3 +327,59 @@ describe('a wall ad handed to the Live chat', () => {
     }
   });
 });
+
+// A competitor's video showed a blank frame until it loaded: the wall had only the video file. The
+// Backend now keeps the still Meta shows before the video plays (`posterUrl`).
+describe('a competitor video', () => {
+  const [first, ...rest] = SYNTHETIC_WALL.ads;
+  const VIDEO_WALL = {
+    ...SYNTHETIC_WALL,
+    ads: [
+      {
+        ...(first as (typeof SYNTHETIC_WALL.ads)[number]),
+        creativeUrl: 'https://example.com/ad-1.mp4',
+        posterUrl: 'https://example.com/ad-1.poster',
+      },
+      ...rest,
+    ],
+  };
+
+  it('shows its poster frame before it plays', () => {
+    render(
+      <Providers>
+        <Competition.CompetitionWallView filters={{}} onFilters={() => undefined} wall={VIDEO_WALL} />
+      </Providers>,
+    );
+    const card = screen.getAllByTestId('competition-ad')[0] as HTMLElement;
+    const video = card.querySelector('video');
+    expect(video?.getAttribute('src')).toBe('https://example.com/ad-1.mp4');
+    expect(video?.getAttribute('poster')).toBe('https://example.com/ad-1.poster');
+  });
+
+  it('hands the chat its poster as the picture, never the video file', async () => {
+    const { LIVE_REFERENCE_EVENT } = await import('../composer/references');
+    const { parseLiveReference } = await import('@continuum/contracts');
+    const sent: unknown[] = [];
+    const listen = (event: Event) => sent.push((event as CustomEvent).detail);
+    window.addEventListener(LIVE_REFERENCE_EVENT, listen);
+    try {
+      render(
+        <Providers>
+          <Competition.CompetitionWallView
+            filters={{}}
+            onFilters={() => undefined}
+            wall={VIDEO_WALL}
+          />
+        </Providers>,
+      );
+      const card = screen.getAllByTestId('competition-ad')[0] as HTMLElement;
+      fireEvent.click(within(card).getByTestId('competition-ask-jaina'));
+      expect(parseLiveReference(sent[0])).toMatchObject({
+        kind: 'competitor_ad',
+        thumbnailUrl: 'https://example.com/ad-1.poster',
+      });
+    } finally {
+      window.removeEventListener(LIVE_REFERENCE_EVENT, listen);
+    }
+  });
+});

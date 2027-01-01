@@ -2,6 +2,7 @@
 // chat as structured context. Shared by the web app and the Live panel inside Claude (MCP App), so
 // both surfaces hand the agent the same shape. Byte-identical in both contracts copies.
 import { z } from 'zod';
+import { formatLiveSelectionValue } from './format';
 
 export const liveSelectionElementKindSchema = z.enum([
   'bar',
@@ -50,7 +51,11 @@ export const liveSelectionSchema = z.object({
 });
 export type LiveSelection = z.infer<typeof liveSelectionSchema>;
 
-/** The one-line context the agent receives, in the brand's language. */
+/**
+ * The one-line context the agent receives, in the brand's language. Each value is spelled as the
+ * module drew it (formatLiveSelectionValue). Shipped as source in the Claude card, with
+ * LIVE_FORMAT_FUNCTIONS beside it.
+ */
 export function describeLiveSelection(selection: LiveSelection, locale: 'es' | 'en'): string {
   const parts = selection.elements.map((element) => {
     const measured =
@@ -58,7 +63,7 @@ export function describeLiveSelection(selection: LiveSelection, locale: 'es' | '
     const figure =
       element.value === undefined
         ? ''
-        : ` = ${element.value}${element.unit ? ` ${element.unit}` : ''}`;
+        : ` = ${formatLiveSelectionValue(element.value, element.unit, locale)}`;
     const span = element.from
       ? ` (${element.from}${element.to && element.to !== element.from ? ` → ${element.to}` : ''})`
       : '';
