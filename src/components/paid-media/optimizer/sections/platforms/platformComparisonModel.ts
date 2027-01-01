@@ -230,7 +230,7 @@ export function cheapestSentence(
           v3: words.one,
           v4: listed(others, uiTranslate),
         })
-      : `${PLATFORM_NAMES[best.platform]} buys ${words.many} cheapest: ${formatCurrency(best.costPerResult, row.currency, uiLocale)} per ${words.one}, against ${listed(others, uiTranslate)}.`;
+      : `${PLATFORM_NAMES[best.platform]} gets ${words.many} cheapest: ${formatCurrency(best.costPerResult, row.currency, uiLocale)} per ${words.one}, against ${listed(others, uiTranslate)}.`;
   }
   const buyer = row.columns.find((column) => column.costPerResult != null);
   if (uiTranslate)
@@ -241,6 +241,6 @@ export function cheapestSentence(
         })
       : uiTranslate('platformNoBuyer', { kind: words.many });
   return buyer
-    ? `Only ${PLATFORM_NAMES[buyer.platform]} bought ${words.many} at a cost in the window.`
-    : `No platform bought ${words.many} at a cost in the window.`;
+    ? `Only ${PLATFORM_NAMES[buyer.platform]} had ${words.many} at a cost in the window.`
+    : `No platform had ${words.many} at a cost in the window.`;
 }

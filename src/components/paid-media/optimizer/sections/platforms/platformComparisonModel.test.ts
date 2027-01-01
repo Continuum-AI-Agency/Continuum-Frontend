@@ -1,4 +1,10 @@
 import { describe, expect, it } from 'bun:test';
+import { purchaseWordsOf } from '@continuum/contracts';
+import { createTranslator } from 'next-intl';
+import { messagesWithPurchaseWords } from '@/lib/paid-media/purchaseWords';
+import en from '../../../../../../messages/scale/en.json';
+import es from '../../../../../../messages/scale/es.json';
+import pt from '../../../../../../messages/scale/pt-BR.json';
 import {
   buildMetrics,
   GOOGLE_TOTALS,
@@ -72,7 +78,7 @@ describe('buildPlatformComparison', () => {
       'google_ads',
     ]);
     expect(cheapestSentence(row)).toBe(
-      'Google buys leads cheapest: $31.40 MXN per lead, against $41.30 MXN on Meta and $53.00 MXN on TikTok.',
+      'Google gets leads cheapest: $31.40 MXN per lead, against $41.30 MXN on Meta and $53.00 MXN on TikTok.',
     );
   });
 
@@ -128,7 +134,7 @@ describe('buildPlatformComparison', () => {
     );
   });
 
-  it('says when only one platform bought the result at a cost', () => {
+  it('says when only one platform had the result at a cost', () => {
     const row = comparison(
       buildMetrics([
         META_TOTALS,
@@ -140,7 +146,7 @@ describe('buildPlatformComparison', () => {
       ]),
     );
     expect(row.cheapest).toBeNull();
-    expect(cheapestSentence(row)).toBe('Only Meta bought conversations at a cost in the window.');
+    expect(cheapestSentence(row)).toBe('Only Meta had conversations at a cost in the window.');
   });
 });
 
@@ -187,12 +193,83 @@ describe('a platform the producer did not read', () => {
     expect(row.cheapest?.platform).toBe('google_ads');
     expect(row.totals).toBeNull();
     expect(cheapestSentence(row)).toBe(
-      'Google buys leads cheapest: $31.40 MXN per lead, against $53.00 MXN on TikTok.',
+      'Google gets leads cheapest: $31.40 MXN per lead, against $53.00 MXN on TikTok.',
     );
   });
 
   it('marks no column unread on a fully read account', () => {
     expect(comparison().unread).toEqual([]);
     expect(comparison().columns.every((column) => !column.unread)).toBe(true);
+  });
+});
+
+describe('the comparison sentence reads for every result kind', () => {
+  type Copy = (key: string, values?: Record<string, string | number>) => string;
+  const catalogs = { en, es, 'pt-BR': pt } as const;
+  const copy = (locale: keyof typeof catalogs, brandPurchase?: string): Copy => {
+    let scale = catalogs[locale] as Record<string, string>;
+    const words = brandPurchase ? purchaseWordsOf(brandPurchase) : null;
+    if (words) {
+      scale = messagesWithPurchaseWords({ scale } as never, words, locale).scale as Record<
+        string,
+        string
+      >;
+    }
+    return createTranslator({
+      locale,
+      messages: { scale } as never,
+      namespace: 'scale' as never,
+    }) as unknown as Copy;
+  };
+  const onlyMeta = (kind: string): PlatformComparison => ({
+    ...comparison(
+      buildMetrics([
+        META_TOTALS,
+        { ...GOOGLE_TOTALS, results_by_kind: [], unclassified_spend: 11200 },
+      ]),
+    ),
+    kind,
+  });
+  const cheapest = (kind: string): PlatformComparison => ({ ...comparison(), kind });
+  const kinds = ['purchases', 'leads', 'conversations'] as const;
+
+  it('names the only platform with a cost, never "bought purchases"', () => {
+    const said = kinds.flatMap((kind) =>
+      (['es', 'en', 'pt-BR'] as const).map((locale) =>
+        cheapestSentence(onlyMeta(kind), copy(locale) as never, locale),
+      ),
+    );
+    expect(said).toEqual([
+      'Solo Meta tuvo compras con costo en el período.',
+      'Only Meta had purchases at a cost in the window.',
+      'Somente Meta teve compras com custo no período.',
+      'Solo Meta tuvo clientes potenciales con costo en el período.',
+      'Only Meta had leads at a cost in the window.',
+      'Somente Meta teve leads com custo no período.',
+      'Solo Meta tuvo conversaciones con costo en el período.',
+      'Only Meta had conversations at a cost in the window.',
+      'Somente Meta teve conversas com custo no período.',
+    ]);
+  });
+
+  it('names the cheapest platform without "buys purchases"', () => {
+    expect(cheapestSentence(cheapest('purchases'), copy('es') as never, 'es')).toStartWith(
+      'Google consigue compras al menor costo: ',
+    );
+    expect(cheapestSentence(cheapest('purchases'), copy('en') as never, 'en')).toStartWith(
+      'Google gets purchases cheapest: ',
+    );
+    expect(cheapestSentence(cheapest('purchases'), copy('pt-BR') as never, 'pt-BR')).toStartWith(
+      'Google consegue compras pelo menor custo: ',
+    );
+  });
+
+  it('uses the brand’s name for a Meta purchase (its Live result setting)', () => {
+    expect(
+      cheapestSentence(onlyMeta('purchases'), copy('es', 'Tours programados') as never, 'es'),
+    ).toBe('Solo Meta tuvo tours programados con costo en el período.');
+    expect(
+      cheapestSentence(cheapest('purchases'), copy('es', 'Tours programados') as never, 'es'),
+    ).toContain('al menor costo: $31.40 MXN por cada tour programado');
   });
 });

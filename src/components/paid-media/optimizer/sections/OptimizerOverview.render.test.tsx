@@ -1588,7 +1588,7 @@ describe('OptimizerOverview — the platforms side by side (feature 23)', () => 
     expect(follows(getByTestId('account-tiles'), row)).toBe(true);
     expect(follows(row, getByTestId('portfolio-rows'))).toBe(true);
     expect(getByTestId('comparison-sentence').textContent).toStartWith(
-      'Google buys leads cheapest',
+      'Google gets leads cheapest',
     );
   });
 
