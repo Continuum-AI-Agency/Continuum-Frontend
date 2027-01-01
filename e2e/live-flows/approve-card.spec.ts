@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expect, type LiveFlow, test } from './fixtures';
 import { planAnswer } from './support/chat';
 import {
@@ -22,25 +22,6 @@ const PLAN_ID = '00000000-0000-4000-8000-0000000ea001';
 const ASK = '¿Subimos el presupuesto de prospección?';
 const ANSWER = 'Sí: la campaña de prospección trae el mejor costo por resultado de la cuenta.';
 
-/**
- * Types the question. Sometimes the chat misses text typed right after it opens: the text shows,
- * React's value stays empty, «Enviar» stays off (e2e-live.md, finding B; the fixme below). Then one
- * more keystroke hands it over, as a person would do; the test notes that it happened.
- */
-async function typeQuestion(field: Locator, send: Locator) {
-  await field.fill(ASK);
-  const taken = await expect(send)
-    .toBeEnabled({ timeout: 3_000 })
-    .then(() => true)
-    .catch(() => false);
-  if (taken) return;
-  test.info().annotations.push({ type: 'chat-missed-text', description: 'retyped one key' });
-  console.log('LIVE-FLOWS chat-missed-text: the chat missed the typed text; retyped one key');
-  await field.press('End');
-  await field.press('Space');
-  await field.press('Backspace');
-}
-
 async function askForPlan(live: LiveFlow, page: Page, phone = false) {
   const scenario = await live.signIn('both');
   const plan = budgetPlan(PLAN_ID, scenario.brand.id);
@@ -54,13 +35,13 @@ async function askForPlan(live: LiveFlow, page: Page, phone = false) {
   await expect(page.getByTestId('live-tabs-bar').first()).toBeVisible({ timeout: 90_000 });
   if (phone) {
     const send = page.getByTestId('live-mobile-peek-send');
-    await typeQuestion(page.getByTestId('live-mobile-peek-input'), send);
+    await page.getByTestId('live-mobile-peek-input').fill(ASK);
     await expect(send, 'the chat takes the question').toBeEnabled();
     await send.click();
   } else {
     await page.getByTestId('live-chat-toggle').click();
     const send = page.getByTestId('live-chat-form').locator('button[type="submit"]');
-    await typeQuestion(page.getByTestId('live-chat-input'), send);
+    await page.getByTestId('live-chat-input').fill(ASK);
     await expect(send, 'the chat takes the question').toBeEnabled();
     await send.click();
   }
@@ -191,14 +172,28 @@ test.describe('approve card in the chat', () => {
 });
 
 test.describe('the chat takes a question', () => {
-  // Bug, intermittent (~1 in 10 dev loads): text typed right after the chat opens shows, but React
-  // keeps an empty value and «Enviar» stays off (diagnostic: DOM value set, React value "").
-  test.fixme('typed as soon as the chat opens, «Enviar» turns on', async ({ live, page }) => {
+  // Typed while the page is still revealing its parts. Each reveal used to start a view transition,
+  // and React drops every event until the browser runs it: the text showed, React kept "" and
+  // «Enviar» stayed off until one more key (NavigationTransition.tsx).
+  test('typed as soon as the chat opens, «Enviar» turns on', async ({ live, page }) => {
     await live.open('both');
     await page.getByTestId('live-chat-toggle').click();
     await page.getByTestId('live-chat-input').fill(ASK);
     const send = page.getByTestId('live-chat-form').locator('button[type="submit"]');
     await expect(send).toBeEnabled({ timeout: 3_000 });
+  });
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+    test('typed in the bar at the foot as the page opens, «Enviar» turns on', async ({
+      live,
+      page,
+    }) => {
+      await live.open('both');
+      await page.getByTestId('live-mobile-peek-input').fill(ASK);
+      await expect(page.getByTestId('live-mobile-peek-send')).toBeEnabled({ timeout: 3_000 });
+    });
   });
 });
 
