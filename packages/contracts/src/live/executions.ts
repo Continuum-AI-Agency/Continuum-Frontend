@@ -201,6 +201,12 @@ export const executionTargetSchema = z.object({
    * this currency (executionDiffRowWords). Null or absent: not known, the figure goes bare.
    */
   currency: z.string().min(3).max(3).nullable().optional(),
+  /**
+   * The connected ad account's name (its alias in Continuum, else the platform's name), read when
+   * the plan is built: the card says it before the object («Cuenta de prueba · Campaña A»).
+   * Absent on plans built before it was kept: the card names the object alone.
+   */
+  accountName: z.string().min(1).max(200).nullable().optional(),
 });
 export type ExecutionTarget = z.infer<typeof executionTargetSchema>;
 
@@ -603,6 +609,21 @@ export const executionActorSchema = z.object({
 });
 export type ExecutionActor = z.infer<typeof executionActorSchema>;
 
+/** The longest reason the card prints after «Por qué:» (executionWhyOf clips to it). */
+export const EXECUTION_WHY_MAX = 400;
+
+/**
+ * The reason a plan gives, as the card prints it after «Por qué:»: one trimmed line, clipped to
+ * EXECUTION_WHY_MAX with an ellipsis; undefined when there is none.
+ */
+export function executionWhyOf(text: string | null | undefined): string | undefined {
+  const line = (text ?? '').replace(/\s+/g, ' ').trim();
+  if (!line) return undefined;
+  return line.length > EXECUTION_WHY_MAX
+    ? `${line.slice(0, EXECUTION_WHY_MAX - 1).trimEnd()}…`
+    : line;
+}
+
 export const executionSchema = z.object({
   id: uuid,
   brandId: uuid,
@@ -617,6 +638,12 @@ export const executionSchema = z.object({
   credits: executionCreditsSchema,
   approval: executionApprovalSchema,
   expectedImpact: executionImpactSchema.nullable(),
+  /**
+   * Why this change, in one line from the figures read (the recommendation's reason or the
+   * agent's): the card prints it after «Por qué:». Absent on older plans: the card shows
+   * «Impacto esperado» instead.
+   */
+  why: z.string().min(1).max(EXECUTION_WHY_MAX).optional(),
   requestedBy: executionActorSchema,
   sessionRef: liveSessionRefSchema.nullable(),
   /** When it runs; null = as soon as it is approved. */
@@ -685,6 +712,8 @@ export const executionProposalSchema = z.object({
   steps: z.array(executionStepDraftSchema).min(1).max(EXECUTION_MAX_STEPS),
   scheduledFor: isoInstant.optional(),
   expectedImpact: executionImpactSchema.optional(),
+  /** Why, in one line from the figures read: the card's «Por qué:» (executionWhyOf clips it). */
+  why: z.string().trim().max(2000).optional(),
   sessionRef: liveSessionRefSchema.optional(),
   /** The click's own key: the same key files the same Execution once. */
   idempotencyKey: z.string().trim().min(8).max(120).optional(),
@@ -1235,6 +1264,7 @@ export const liveExecutionBodySchema = executionSchema.pick({
   credits: true,
   approval: true,
   expectedImpact: true,
+  why: true,
   requestedBy: true,
   measurements: true,
   language: true,
@@ -1300,6 +1330,7 @@ export function liveExecutionToRow(
     credits: execution.credits,
     approval: execution.approval,
     expectedImpact: execution.expectedImpact,
+    ...(execution.why ? { why: execution.why } : {}),
     requestedBy: execution.requestedBy,
     measurements: execution.measurements,
     ...(execution.language ? { language: execution.language } : {}),

@@ -120,6 +120,7 @@ import { retryUnlessTimeout } from '@/lib/react-query/retry';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { dedupeById, type FeedPage, pageOnTimestamp } from './feedPaging';
 import { recommendationInsightKey } from './insightKey';
+import { edgeNeedsAdmin, rpcNeedsAdmin } from './optimizerWriteRefusal';
 import { hasPendingWork } from './reportModel';
 import { isMissingRpcError, MissingRpcError } from './sections/platforms/multiplatformRead';
 import { accountPlatform, accountsOn } from './sections/platforms/platformTabsModel';
@@ -633,6 +634,8 @@ async function createPortfolio(request: CreatePortfolioRequest): Promise<{ portf
     p_config: request.config,
   });
   if (error) {
+    const needsAdmin = rpcNeedsAdmin(error);
+    if (needsAdmin) throw needsAdmin;
     const code = pgErrorCode(error);
     // 42501 = insufficient_privilege — the RPC raises it when the ad account is
     // not assigned to this brand. Surface a clean inline message, not a stack.
@@ -806,6 +809,7 @@ export type RunUnavailableKind =
   | 'not_configured' // 501 — OPTIMIZER_SERVICE_URL is unset on the edge
   | 'timeout' // 504 — the edge gave up waiting on the service
   | 'forbidden' // 403 — the ad account is not connected to this brand
+  | 'needs_admin' // 403 needs_admin — an armed autopilot cycle waits for a brand admin
   | 'malformed' // 200, but the body did not match the contract → drift
   | 'unknown';
 
@@ -863,7 +867,11 @@ async function runCycle(
       ...(accountId ? { accountId } : {}),
     },
   });
-  if (error) return unavailableFromError(error);
+  if (error) {
+    // A cycle on an armed autopilot writes on its own, so the edge asks for a brand admin.
+    if (await edgeNeedsAdmin(error)) return { status: 'unavailable', kind: 'needs_admin' };
+    return unavailableFromError(error);
+  }
 
   const parsed = RunCycleResponseSchema.safeParse(data);
   if (!parsed.success) {
@@ -974,7 +982,7 @@ async function applyRunBudgets(request: ApplyRunRequest): Promise<ApplyRunRespon
       ...(request.authorized_by ? { authorized_by: request.authorized_by } : {}),
     },
   });
-  if (error) throw new Error('optimizer-apply-run unreachable');
+  if (error) throw (await edgeNeedsAdmin(error)) ?? new Error('optimizer-apply-run unreachable');
   const parsed = ApplyRunResponseSchema.safeParse(data);
   return parsed.success ? parsed.data : null;
 }
@@ -1009,7 +1017,9 @@ async function applyApprovedBudgets(request: ApplyRunRequest): Promise<ApplyRunR
       dryRun: request.dryRun ?? true,
     },
   });
-  if (error) throw new Error('optimizer-apply-approved unreachable');
+  if (error) {
+    throw (await edgeNeedsAdmin(error)) ?? new Error('optimizer-apply-approved unreachable');
+  }
   const parsed = ApplyRunResponseSchema.safeParse(data);
   return parsed.success ? parsed.data : null;
 }
@@ -1052,6 +1062,8 @@ async function updatePortfolio(input: {
     p_patch: input.patch,
   });
   if (error) {
+    const needsAdmin = rpcNeedsAdmin(error);
+    if (needsAdmin) throw needsAdmin;
     const code = pgErrorCode(error);
     // 23505 = unique_violation on (brand, account, name) among non-archived rows.
     const message =
@@ -1098,7 +1110,7 @@ async function setAutopilotPaused(input: {
     p_paused: input.paused,
     p_reason: input.reason ?? null,
   });
-  if (error) throw new Error('Could not update the autopilot kill-switch.');
+  if (error) throw rpcNeedsAdmin(error) ?? new Error('Could not update the autopilot kill-switch.');
 }
 
 /** Approve one proposed budget change (per-item apply). Records the approval intent +
@@ -1109,7 +1121,7 @@ async function requestApplyItem(input: { run_id: string; adset_id: string }): Pr
     p_run_id: input.run_id,
     p_adset_id: input.adset_id,
   });
-  if (error) throw new Error('Could not approve this budget change.');
+  if (error) throw rpcNeedsAdmin(error) ?? new Error('Could not approve this budget change.');
 }
 
 /** Approve MANY proposed budget changes in ONE round-trip (the Action Log's multi-select
@@ -1123,7 +1135,7 @@ async function requestApplyItemsBatch(
     p_run_id: input.run_id,
     p_adset_ids: input.adset_ids,
   });
-  if (error) throw new Error('Could not approve these budget changes.');
+  if (error) throw rpcNeedsAdmin(error) ?? new Error('Could not approve these budget changes.');
   const parsed = z.number().int().nonnegative().safeParse(data);
   return { approved: parsed.success ? parsed.data : 0 };
 }
@@ -1970,7 +1982,11 @@ async function implementFlashCreative(input: ImplementFlashCreativeInput): Promi
     p_predecessor_ad_id: input.predecessorAdId,
     p_manifest: input.manifest,
   } as never);
-  if (error) throw new Error(`Could not implement the creative: ${rpcErrorText(error)}`);
+  if (error) {
+    throw (
+      rpcNeedsAdmin(error) ?? new Error(`Could not implement the creative: ${rpcErrorText(error)}`)
+    );
+  }
   return String(data);
 }
 
@@ -2049,7 +2065,7 @@ export function useOptimizerAudienceProposals(brandId: string) {
 
 async function rpcVoid(name: string, args: Record<string, unknown>, what: string): Promise<void> {
   const { error } = await getClient().rpc(name as never, args as never);
-  if (error) throw new Error(`${what}: ${rpcErrorText(error)}`);
+  if (error) throw rpcNeedsAdmin(error) ?? new Error(`${what}: ${rpcErrorText(error)}`);
 }
 
 export function useAudienceProposalMutations(brandId: string) {

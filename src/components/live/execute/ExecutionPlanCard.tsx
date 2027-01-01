@@ -155,6 +155,9 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
   // "Aplicando…" got, and the way to Ejecutar.
   const platformSteps = execution.steps.filter(isPlatformStep);
   const landsOn = where ? (platformSteps[0]?.diff.target ?? null) : null;
+  // P3 a (owner 2027-01-01): «Por qué:» with the plan's reason, when the server sends one; a server
+  // that does not keeps «Impacto esperado» (the ad account beside the object is the same: optional).
+  const why = execution.why?.trim() || null;
   const reversible =
     where !== null &&
     platformSteps.length > 0 &&
@@ -267,7 +270,8 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
       ) : (
         <div className="grid gap-[3px]">
           <b className="leading-[1.35] font-semibold">{execution.title}</b>
-          {execution.summary ? <p className={line}>{execution.summary}</p> : null}
+          {/* With «Por qué:» the approved card has no summary line: the reason is said once. */}
+          {execution.summary && !why ? <p className={line}>{execution.summary}</p> : null}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-[6px]">
@@ -280,6 +284,22 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
               <span aria-hidden="true" className="size-[6px] rounded-full bg-current" />
               {where}
             </span>
+            {landsOn.accountName ? (
+              <>
+                <span
+                  className="min-w-0 max-w-[45%] truncate text-[11.5px] text-[var(--live-chrome-ink-muted)]"
+                  data-testid="execution-plan-account"
+                >
+                  {landsOn.accountName}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="text-[11.5px] text-[var(--live-chrome-ink-muted)]"
+                >
+                  ·
+                </span>
+              </>
+            ) : null}
             <span className="min-w-0 truncate text-[11.5px] text-[var(--live-chrome-ink-muted)]">
               {landsOn.name}
             </span>
@@ -338,7 +358,14 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
           </li>
         ) : null}
       </ol>
-      {state === 'to_approve' && execution.expectedImpact ? (
+      {state === 'to_approve' && why ? (
+        <p
+          className="m-0 text-[11.5px] text-[var(--live-chrome-ink-muted)]"
+          data-testid="execution-plan-why"
+        >
+          <b className="font-medium text-[var(--live-chrome-ink)]">{copy.card.why}</b> {why}
+        </p>
+      ) : state === 'to_approve' && execution.expectedImpact ? (
         <p className="m-0 text-[11.5px]">
           <span className="text-[var(--live-chrome-ink-muted)]">{copy.card.impact}: </span>
           <b className="font-semibold text-[var(--live-chrome-good)]">

@@ -18,7 +18,11 @@ export type UiErrorKey =
   | 'emailNotConfirmed'
   | 'accountAlreadyExists'
   | 'codeExpired'
-  | 'accountAssignDenied';
+  | 'accountAssignDenied'
+  | 'adWriteNeedsAdmin'
+  | 'adWriteConfirmationExpired'
+  | 'adWriteConfirmationChanged'
+  | 'adWriteConfirmationNotYours';
 
 const errorKeys: Record<string, UiErrorKey> = {
   invalid_credentials: 'invalidCredentials',
@@ -33,6 +37,11 @@ const errorKeys: Record<string, UiErrorKey> = {
   network_error: 'networkError',
   draft_not_found: 'resourceNotFound',
   account_assign_denied: 'accountAssignDenied',
+  // A write to an ad platform (promote a winner, OpenAI Ads): the Backend's two-call rule.
+  needs_admin: 'adWriteNeedsAdmin',
+  confirmation_required: 'adWriteConfirmationExpired',
+  confirmation_mismatch: 'adWriteConfirmationChanged',
+  confirmation_not_yours: 'adWriteConfirmationNotYours',
 };
 
 /**

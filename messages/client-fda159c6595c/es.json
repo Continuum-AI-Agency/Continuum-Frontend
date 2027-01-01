@@ -8,6 +8,10 @@
   "common": {
     "accountAlreadyExists": "Ya existe una cuenta con este correo.",
     "accountAssignDenied": "Solo la persona que conectó esta cuenta, o un administrador con quien la compartió, puede asignarla.",
+    "adWriteConfirmationChanged": "El cambio ya no es el que revisaste. No se cambió nada; revísalo e inténtalo de nuevo.",
+    "adWriteConfirmationExpired": "La confirmación venció o ya se usó. No se cambió nada; inténtalo de nuevo.",
+    "adWriteConfirmationNotYours": "Esta confirmación es de otra persona. No se cambió nada; inténtalo de nuevo desde tu cuenta.",
+    "adWriteNeedsAdmin": "Este cambio lo aprueba un admin de la marca. No se cambió nada; pídele a un admin que lo haga.",
     "archive": "Archivar",
     "authenticationRequired": "Inicia sesión para continuar.",
     "close_7d9eb7a": "Cerrar",

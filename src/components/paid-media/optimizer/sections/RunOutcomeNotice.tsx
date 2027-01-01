@@ -41,6 +41,7 @@ const TONE_CLASS: Record<Tone, string> = {
 function describe(
   outcome: RunCycleOutcome,
   uiTranslate?: ScaleCopy,
+  needsAdminSentence?: string,
 ): { tone: Tone; message: string } {
   // One run per portfolio per UTC day: the service returned the run already on screen, so
   // nothing new was scored and no card changed. "Cycle complete" would promise fresh cards.
@@ -124,6 +125,14 @@ function describe(
           ? uiTranslate('that_ad_account_isn_t_connected_to_this_brand_e2ad7a0')
           : "That ad account isn't connected to this brand.",
       };
+    // The shared refusal copy every ad-platform write uses when it waits for an admin.
+    case 'needs_admin':
+      return {
+        tone: 'warning',
+        message:
+          needsAdminSentence ??
+          'An admin of the brand approves this change. Nothing was changed; ask an admin to make it.',
+      };
     case 'malformed':
       return {
         tone: 'destructive',
@@ -155,6 +164,7 @@ export function RunOutcomeNotice({
   isPending: boolean;
 }) {
   const uiText = useTranslations('scale');
+  const commonText = useTranslations('common');
   if (isPending) {
     return (
       <p
@@ -169,7 +179,7 @@ export function RunOutcomeNotice({
 
   if (!outcome) return null;
 
-  const { tone, message } = describe(outcome, uiText);
+  const { tone, message } = describe(outcome, uiText, commonText('adWriteNeedsAdmin'));
   const Icon = ICON[tone];
 
   return (
