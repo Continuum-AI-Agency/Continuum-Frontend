@@ -243,6 +243,11 @@ export const executionCheckSchema = z.object({
 });
 export type ExecutionCheck = z.infer<typeof executionCheckSchema>;
 
+/** The roles of a brand's team (Settings → Miembros), as the server names them. */
+export const EXECUTION_TEAM_ROLES = ['owner', 'admin', 'operator', 'viewer', 'client'] as const;
+export const executionTeamRoleSchema = z.enum(EXECUTION_TEAM_ROLES);
+export type ExecutionTeamRole = z.infer<typeof executionTeamRoleSchema>;
+
 /** Who must approve. Today any member of the brand may (owner decision 2026-12-15). */
 export const executionApprovalSchema = z.object({
   rule: z.literal('any_member'),
@@ -250,6 +255,19 @@ export const executionApprovalSchema = z.object({
   reasons: z.array(z.string()),
   approvedBy: uuid.nullable(),
   approvedByName: z.string().nullable().optional(),
+  /**
+   * The approver's role on the brand's team, filled on a read as the name is: the approve card
+   * says «Lo aprobó Ana (operador)». Null when the name is hidden (a hidden staff account) or the
+   * approver is no longer on the team; absent from a server that does not send it. Never stored.
+   */
+  approvedByRole: executionTeamRoleSchema.nullable().optional(),
+  /**
+   * Whether the reader may withdraw the plan now («Descartar» while it waits for an admin): it
+   * waits for an admin, no step has run (nothing reached the platform), and the reader approved it
+   * or is an admin. Filled on a read, for that reader; absent from a server that does not take a
+   * withdrawal, so a card shows no «Descartar» there. Never stored.
+   */
+  withdrawable: z.boolean().optional(),
   approvedAt: z.string().nullable(),
   note: z.string().nullable(),
   /** The note that let the reds through, when there were reds. */

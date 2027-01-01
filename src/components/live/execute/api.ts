@@ -51,6 +51,10 @@ export type ExecuteErrorCode =
   | 'paid_budget_short'
   | 'task_needs_owner'
   | 'discarded'
+  // Withdrawing a change that waits for an admin (the card's «Descartar»): only its approver or an
+  // admin, and only before any step ran.
+  | 'cannot_withdraw'
+  | 'already_started'
   | 'failed';
 
 const KNOWN: readonly ExecuteErrorCode[] = [
@@ -67,6 +71,8 @@ const KNOWN: readonly ExecuteErrorCode[] = [
   'paid_budget_short',
   'task_needs_owner',
   'discarded',
+  'cannot_withdraw',
+  'already_started',
 ];
 
 export function executeErrorOf(error: unknown): ExecuteErrorCode {

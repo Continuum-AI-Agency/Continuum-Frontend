@@ -250,6 +250,10 @@ const ES = {
       'Esta hora ya no alcanzan las llamadas a la plataforma para todo el plan. Prueba cuando se renueve.',
     task_needs_owner: 'Una tarea necesita quién la hace: elige a la persona y la fecha.',
     discarded: 'Este plan se descartó: no se aplica.',
+    cannot_withdraw:
+      'Mientras espera a un administrador, lo descarta quien lo aprobó o un administrador.',
+    already_started:
+      'Una parte ya llegó a la plataforma: ya no se puede descartar. Lo que falta espera a un administrador.',
     failed: 'No se pudo. Inténtalo de nuevo en un momento.',
   },
   notDeployedTitle: 'Ejecutar todavía no está disponible',
@@ -518,6 +522,9 @@ const EN: ExecuteCopy = {
       'Not enough platform calls are left this hour for the whole plan. Try again when it resets.',
     task_needs_owner: 'A task needs someone to do it: pick the person and the date.',
     discarded: 'This plan was discarded: it will not be applied.',
+    cannot_withdraw: 'While it waits for an admin, whoever approved it or an admin discards it.',
+    already_started:
+      'Part of it already reached the platform: it can no longer be discarded. The rest waits for an admin.',
     failed: 'That did not work. Try again in a moment.',
   },
   notDeployedTitle: 'Execute is not available yet',

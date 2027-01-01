@@ -149,7 +149,17 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
     frame.actions.includes('edit') &&
     access.canPropose &&
     (execution.status === 'pending_approval' || execution.status === 'draft');
-  const canDiscard = frame.actions.includes('discard') && access.canApprove && canAdjust;
+  // While it waits for an admin, «Descartar» withdraws it (approve-card mockup) — only when the
+  // server says this reader may (approval.withdrawable: its approver or an admin, nothing run yet).
+  // A server that does not say so refuses the discard, so the card offers none; nor after a refusal.
+  const canWithdraw =
+    planState === 'waiting_admin' &&
+    frame.actions.includes('discard') &&
+    execution.approval.withdrawable === true &&
+    runner.refused !== 'already_started' &&
+    runner.refused !== 'cannot_withdraw';
+  const canDiscard =
+    (frame.actions.includes('discard') && access.canApprove && canAdjust) || canWithdraw;
   const noWayBack = execution.steps.some((step) => step.changeClass === 'irreversible');
   const failed = execution.steps.find((step) => step.status === 'failed');
   const doneUndoable = execution.steps.filter(
@@ -243,6 +253,8 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
   // names the approver on its reads (approvedByName); a payload without the name leaves the line out.
   const adminWhy = state === 'waiting_admin' ? adminWhyOf(execution, language) : [];
   const approver = execution.approval.approvedByName?.trim() || null;
+  // «(operador)» after the name, when the server sends the approver's role.
+  const approverRole = execution.approval.approvedByRole ?? null;
 
   return (
     <div
@@ -473,6 +485,7 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
                 execution.approval.approvedAt
                   ? cardTimeOf(execution.approval.approvedAt, language)
                   : null,
+                approverRole,
               )}
             </span>
           ) : null}

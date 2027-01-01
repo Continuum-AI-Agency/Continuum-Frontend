@@ -854,9 +854,80 @@ describe('a change only an admin may make', () => {
     );
     expect(screen.getByTestId('execution-plan-cost').textContent).toBe('5 créditos');
     expect(screen.queryByTestId('execution-plan-admin-approve')).toBeNull();
-    // The server refuses to discard a plan once it is approved (scheduled), so the card offers none.
+    // A server that does not say the reader may withdraw it (today's) gets no «Descartar»: it
+    // refuses to discard a plan once it is approved.
     expect(screen.queryByTestId('execution-plan-discard')).toBeNull();
     expect(screen.getByTestId('execution-plan-see-execute')).toBeTruthy();
+  });
+
+  it("names the approver's role when the server sends it, in the brand's language", () => {
+    const withRole: Execution = {
+      ...waiting,
+      approval: { ...waiting.approval, approvedByRole: 'operator' },
+    };
+    render(<Card frame={frameOf(withRole, MEMBER)} />);
+    expect(screen.getByTestId('execution-plan-approved-by').textContent).toMatch(
+      /^Lo aprobó Ana \(operador\) · \d{2}:\d{2}$/,
+    );
+    cleanup();
+    render(<Card frame={frameOf({ ...withRole, language: 'en' }, MEMBER)} />);
+    expect(screen.getByTestId('execution-plan-approved-by').textContent).toMatch(
+      /^Approved by Ana \(operator\) · \d{2}:\d{2}\s?[AP]M$/,
+    );
+  });
+
+  it('«Descartar» withdraws it when the server says this reader may, and the card says «Descartado»', async () => {
+    const mayWithdraw: Execution = {
+      ...waiting,
+      approval: { ...waiting.approval, approvedByRole: 'operator', withdrawable: true },
+    };
+    reply = {
+      ...mayWithdraw,
+      approval: { ...mayWithdraw.approval, withdrawable: false, discardedAt: AT },
+    };
+    render(<Card frame={frameOf(mayWithdraw, MEMBER)} />);
+    expect(screen.getByTestId('execution-plan-discard').textContent).toBe('Descartar');
+    await click('execution-plan-discard');
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(sent[0]).toMatchObject({
+      method: 'POST',
+      path: liveExecutionsHttpPath('discard', plan.id),
+      body: { brandId: EXECUTE_BRAND_ID },
+    });
+    await waitFor(() => expect(stateText()).toBe('Descartado'));
+    expect(screen.getByText('Descartado: no se aplica.')).toBeTruthy();
+    expect(screen.queryByTestId('execution-plan-waiting-admin')).toBeNull();
+    expect(screen.queryByTestId('execution-plan-discard')).toBeNull();
+  });
+
+  it('no «Descartar» when the server says this reader may not withdraw it', () => {
+    const notYours: Execution = {
+      ...waiting,
+      approval: { ...waiting.approval, approvedByRole: 'operator', withdrawable: false },
+    };
+    render(<Card frame={frameOf(notYours, MEMBER)} />);
+    expect(screen.queryByTestId('execution-plan-discard')).toBeNull();
+  });
+
+  it('a withdrawal the server refuses (a step already ran) says why and takes «Descartar» away', async () => {
+    refusal = {
+      status: 409,
+      error: 'already_started',
+      message: 'Part of it already reached the platform: it cannot be discarded.',
+    };
+    const mayWithdraw: Execution = {
+      ...waiting,
+      approval: { ...waiting.approval, withdrawable: true },
+    };
+    render(<Card frame={frameOf(mayWithdraw, MEMBER)} />);
+    await click('execution-plan-discard');
+    await waitFor(() =>
+      expect(toasts).toEqual([
+        'Una parte ya llegó a la plataforma: ya no se puede descartar. Lo que falta espera a un administrador.',
+      ]),
+    );
+    expect(stateText()).toBe('Espera a un administrador');
+    expect(screen.queryByTestId('execution-plan-discard')).toBeNull();
   });
 
   it("speaks the brand's language", () => {
