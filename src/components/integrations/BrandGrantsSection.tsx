@@ -1,7 +1,8 @@
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { BrandMetaReconnectNotice } from '@/components/integrations/BrandMetaReconnectNotice';
 import { RevokeGrantButton } from '@/components/integrations/RevokeGrantButton';
 import { GlassPanel } from '@/components/ui/GlassPanel';
+import { isUiLocale } from '@/i18n/config';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 import { withDistinctAccountLabels } from '@/lib/integrations/distinctAccountLabels';
 import { fetchBrandIntegrationGrants } from '@/lib/integrations/grants';
@@ -34,6 +35,8 @@ type BrandGrantsSectionProps = {
 
 export async function BrandGrantsSection({ brandProfileId }: BrandGrantsSectionProps) {
   const tUi = await getTranslations('common');
+  const locale = await getLocale();
+  const uiLocale = isUiLocale(locale) ? locale : 'en';
 
   const [{ user, permissions }, grants] = await Promise.all([
     getActiveBrandContext(),
@@ -101,7 +104,7 @@ export async function BrandGrantsSection({ brandProfileId }: BrandGrantsSectionP
                 <div className="flex flex-col">
                   <span className="text-sm font-medium text-foreground">{label}</span>
                   <span className="text-xs text-muted-foreground">
-                    {inheritedLabel} · {formatRelativeTime(grant.grantedAt)}
+                    {inheritedLabel} · {formatRelativeTime(grant.grantedAt, undefined, uiLocale)}
                   </span>
                 </div>
                 {canRevoke ? (
