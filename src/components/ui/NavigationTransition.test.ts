@@ -12,7 +12,7 @@ describe('pageUpdatesAnimate', () => {
 
   it('stays on everywhere else, including pages whose name only starts like Live', () => {
     expect(pageUpdatesAnimate('/jaina')).toBe(true);
-    expect(pageUpdatesAnimate('/settings/brand')).toBe(true);
+    expect(pageUpdatesAnimate('/settings/general')).toBe(true);
     expect(pageUpdatesAnimate('/dashboards')).toBe(true);
     expect(pageUpdatesAnimate('/')).toBe(true);
   });
