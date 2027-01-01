@@ -2,7 +2,7 @@
 //   bun test --preload ./bun-test-setup.ts <this file>
 // (mirrors AdminUserList.test.tsx / OrganicWorkspaceTabs.test.tsx; the focused
 // agent-validate runner does not apply this preload, so run it in the batch).
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, mock, setSystemTime } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
@@ -17,6 +17,7 @@ const render = (ui: ReactElement) =>
 
 // Mutable route + navigation spy, controlled per test.
 let pathnameState = '/scale';
+let activeBrandIdState = '';
 const pushMock = mock((_href: string) => {});
 
 mock.module('next/navigation', () => ({
@@ -41,7 +42,7 @@ mock.module('@/components/providers/ActiveBrandProvider', () => ({
     user: null,
     brandSummaries: [],
     permissions: [],
-    activeBrandId: '',
+    activeBrandId: activeBrandIdState,
     selectBrand: async () => ({}),
     updateBrandName: () => {},
     isSwitching: false,
@@ -86,7 +87,9 @@ mock.module('motion/react', () => ({
   ),
 }));
 
+import { brandStorageKeyRecentPages } from '@/lib/storage-keys';
 import { CommandPalette } from './CommandPalette';
+import { LiveNavProvider } from './LiveNavProvider';
 
 function buttonByText(root: HTMLElement, text: string): HTMLButtonElement {
   const match = Array.from(root.querySelectorAll('button')).find(
@@ -154,5 +157,96 @@ describe('CommandPalette contextual suggestions', () => {
 
     const preview = render(<CommandPalette automationEnvironment="preview" />);
     expect(preview.container.textContent).toContain('Automations');
+  });
+});
+
+// Owner decision M11 a: the old Inicio is not in the menu, but ⌘K opens it through 7 February 2027
+// (Mexico City) for a brand whose home is Live. Its last second there is 2027-02-08 05:59:59 UTC.
+describe('CommandPalette «Inicio anterior»', () => {
+  const LAST_SECOND = new Date('2027-02-08T05:59:59Z');
+  const FIRST_SECOND_AFTER = new Date('2027-02-08T06:00:00Z');
+
+  async function renderPalette(hasLive: boolean) {
+    const view = render(
+      <LiveNavProvider brandId="brand-1" liveAccess={Promise.resolve(hasLive)}>
+        <CommandPalette />
+      </LiveNavProvider>,
+    );
+    // The provider settles the Backend's Live answer after mount.
+    await act(async () => {
+      await Promise.resolve();
+    });
+    return view;
+  }
+
+  beforeEach(() => {
+    pushMock.mockReset();
+    pathnameState = '/dashboard';
+    activeBrandIdState = '';
+  });
+
+  afterEach(() => {
+    cleanup();
+    setSystemTime();
+    window.localStorage.clear();
+  });
+
+  it('offers it, with its last day, on the last second of 7 February in Mexico City', async () => {
+    setSystemTime(LAST_SECOND);
+    const { container } = await renderPalette(true);
+
+    const entry = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.startsWith('Previous Home'),
+    );
+    expect(entry?.textContent).toBe('Previous Homeuntil Feb 7');
+    await act(async () => {
+      fireEvent.click(entry as HTMLButtonElement);
+    });
+    expect(pushMock).toHaveBeenCalledWith('/dashboard/classic');
+  });
+
+  it('puts it right after Live in the Navigation group', async () => {
+    setSystemTime(LAST_SECOND);
+    const { container } = await renderPalette(true);
+    const labels = Array.from(container.querySelectorAll('button')).map((b) => b.textContent);
+    const live = labels.indexOf('Live');
+    expect(live).toBeGreaterThanOrEqual(0);
+    expect(labels[live + 1]).toBe('Previous Homeuntil Feb 7');
+    expect(labels[live + 2]).toBe('Chat');
+  });
+
+  it('is gone from midnight of 8 February in Mexico City', async () => {
+    setSystemTime(FIRST_SECOND_AFTER);
+    const { container } = await renderPalette(true);
+    expect(container.textContent).toContain('Live');
+    expect(container.textContent).not.toContain('Previous Home');
+  });
+
+  it('is not offered to a brand without Live, whose home is the old Inicio already', async () => {
+    setSystemTime(LAST_SECOND);
+    const { container } = await renderPalette(false);
+    expect(container.textContent).toContain('Home');
+    expect(container.textContent).not.toContain('Previous Home');
+  });
+
+  it('drops a recent visit to it once it is gone, and keeps it until then', async () => {
+    activeBrandIdState = 'brand-1';
+    window.localStorage.setItem(
+      brandStorageKeyRecentPages('brand-1'),
+      JSON.stringify([
+        { href: '/dashboard/classic', label: 'Previous Home' },
+        { href: '/library', label: 'Library' },
+      ]),
+    );
+
+    setSystemTime(LAST_SECOND);
+    const before = await renderPalette(true);
+    expect(before.container.textContent).toContain('↩Previous Home');
+    before.unmount();
+
+    setSystemTime(FIRST_SECOND_AFTER);
+    const after = await renderPalette(true);
+    expect(after.container.textContent).toContain('↩Library');
+    expect(after.container.textContent).not.toContain('Previous Home');
   });
 });

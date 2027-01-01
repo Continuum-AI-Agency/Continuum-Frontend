@@ -27,6 +27,8 @@
   "nav_15cdaaf423": "Jaina",
   "navHome": "Início",
   "navLive": "Live",
+  "navClassicHome": "Início anterior",
+  "navClassicHomeUntil": "até {date}",
   "navCanvas": "Canvas",
   "navAutomations": "Automações",
   "navAutomationsHint": "Crie e gerencie fluxos de trabalho de agentes.",

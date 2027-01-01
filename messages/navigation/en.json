@@ -27,6 +27,8 @@
   "nav_15cdaaf423": "Jaina",
   "navHome": "Home",
   "navLive": "Live",
+  "navClassicHome": "Previous Home",
+  "navClassicHomeUntil": "until {date}",
   "navCanvas": "Canvas",
   "navAutomations": "Automations",
   "navAutomationsHint": "Build and operate agent workflows.",
