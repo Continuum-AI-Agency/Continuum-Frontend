@@ -1020,6 +1020,8 @@ const FIELD_WORDS: Readonly<Record<string, { es: string; en: string }>> = {
   targeting: { es: 'Segmentación', en: 'Targeting' },
   placements: { es: 'Ubicaciones', en: 'Placements' },
   owner: { es: 'Responsable', en: 'Owner' },
+  // A task's date (human_task dueAt), said as a day: «Para cuándo: vie 8 ene».
+  due: { es: 'Para cuándo', en: 'Due' },
   // A planner fix (contracts organic ops): the post's day and time, and its format.
   day: { es: 'Día', en: 'Day' },
   format: { es: 'Formato', en: 'Format' },
@@ -1104,6 +1106,11 @@ function valueWords(
   }
   if (row.field === 'day' && typeof value === 'string') {
     const said = plannerDayWords(value, language);
+    if (said) return said;
+  }
+  // A task's due instant ("2027-01-08T18:00:00.000Z") as its day: never the ISO instant.
+  if (row.field === 'due' && typeof value === 'string') {
+    const said = plannerDayWords(value.slice(0, 10), language);
     if (said) return said;
   }
   if (row.field === 'format' && typeof value === 'string' && FORMAT_WORDS[value])
