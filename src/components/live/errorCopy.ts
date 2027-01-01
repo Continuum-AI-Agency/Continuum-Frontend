@@ -724,6 +724,69 @@ export const LIVE_ERROR_COPY: Readonly<Record<LiveErrorCode, Words>> = {
     es: 'Demasiadas solicitudes. Espera un momento.',
     en: 'Too many requests. Wait a moment.',
   },
+  // Ajustes · Conexiones «Quitar esta conexión»: one link of an account linked twice.
+  invalid_account_id: {
+    es: 'No reconocemos esa conexión. Recarga Conexiones e intenta de nuevo.',
+    en: 'That connection is not one we recognize. Reload Connections and try again.',
+  },
+  twin_not_found: {
+    es: 'Esta cuenta ya no está conectada dos veces a la marca. Recarga Conexiones para ver cómo quedó.',
+    en: 'This account is no longer linked twice to the brand. Reload Connections to see how it stands.',
+  },
+  twin_remove_not_allowed: {
+    es: 'Solo los dueños y admins de la marca, o quien conectó la cuenta, pueden quitar esta conexión. Pídeselo a alguno de ellos.',
+    en: 'Only the brand’s owners and admins, or whoever connected the account, can remove this connection. Ask one of them.',
+  },
+  twin_is_read: {
+    es: 'Live lee los datos de la cuenta por esta conexión, así que no se puede quitar. Quita la otra.',
+    en: 'Live reads the account’s data through this connection, so it cannot be removed. Remove the other one.',
+  },
+  twin_has_scheduled_posts: {
+    es: 'Todavía hay publicaciones programadas que salen por esta conexión. Cámbialas a la otra conexión o espera a que se publiquen, y luego quítala.',
+    en: 'Scheduled posts still publish through this connection. Move them to the other connection or wait until they publish, then remove it.',
+  },
+  twin_already_removed: {
+    es: 'Esta conexión ya se quitó. Recarga Conexiones para ver cómo quedó.',
+    en: 'This connection was already removed. Reload Connections to see how it stands.',
+  },
+  // Ejecutar's Optimizer recommendations.
+  optimizer_unavailable: {
+    es: 'El Optimizer no respondió y no cambió nada. Intenta de nuevo en un momento.',
+    en: 'The Optimizer did not answer, and nothing changed. Try again in a moment.',
+  },
+  recommendation_gone: {
+    es: 'Esta recomendación ya no está pendiente: venció o alguien más la decidió. Recarga Ejecutar para ver las actuales.',
+    en: 'This recommendation is no longer pending: it expired or someone else decided it. Reload Execute to see the current ones.',
+  },
+  // Calls.
+  owner_or_admin_only: {
+    es: 'Solo los dueños o admins de la marca cambian cuánto tiempo se guardan las llamadas o borran una. Pídeselo a alguno de ellos.',
+    en: 'Only the brand’s owners or admins change how long calls are kept or delete one. Ask one of them.',
+  },
+  call_words_gone: {
+    es: 'Las palabras de esta llamada ya no se guardan (se borraron o venció el tiempo que se conservan), así que no hay texto que descargar. Recarga la lista de llamadas para ver cómo quedó.',
+    en: 'This call’s words are no longer kept (they were deleted or their keeping time ran out), so there is no text to download. Reload the call list to see how it stands.',
+  },
+  call_is_live: {
+    es: 'La llamada todavía se está escuchando. Ciérrala primero y luego vuelve a intentarlo.',
+    en: 'The call is still being heard. Close it first, then try again.',
+  },
+  consent_required: {
+    es: 'Sin confirmar que las personas de la llamada saben que se transcribe y se guarda, no la guardamos. Marca esa confirmación y vuelve a enviarla.',
+    en: 'Without confirming that the people on the call know it is transcribed and kept, it is not kept. Tick that confirmation and send it again.',
+  },
+  reached_platform: {
+    es: 'La plataforma pudo haber tomado este cambio. Revísalo en Ejecutar antes de descartarlo.',
+    en: 'The platform may have taken this change. Check it in Execute before you discard it.',
+  },
+  live_store_failed: {
+    es: 'No se pudieron leer los módulos de Live. Intenta de nuevo en un momento.',
+    en: 'Live’s modules could not be read. Try again in a moment.',
+  },
+  payment_required: {
+    es: 'La marca tiene un pago pendiente, así que esto queda en pausa. Quien lleva la facturación lo resuelve en Facturación; luego vuelve a intentarlo.',
+    en: 'The brand has a payment due, so this is paused. Whoever handles billing can settle it in Billing; then try again.',
+  },
 };
 
 /** A refusal whose code is not known here, said by the kind of answer. */

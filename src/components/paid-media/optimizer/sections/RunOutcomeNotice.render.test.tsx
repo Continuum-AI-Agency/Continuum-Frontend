@@ -27,6 +27,13 @@ function renderOutcome(outcome: RunCycleOutcome | undefined, isPending = false) 
 }
 
 describe('RunOutcomeNotice', () => {
+  it('says an armed autopilot cycle waits for an admin, in the shared refusal copy', () => {
+    renderOutcome({ status: 'unavailable', kind: 'needs_admin' });
+    expect(screen.getByRole('status').textContent).toBe(
+      'An admin of the brand approves this change. Nothing was changed; ask an admin to make it.',
+    );
+  });
+
   it('renders nothing before a run has been attempted', () => {
     const { container } = renderOutcome(undefined);
     expect(container.innerHTML).toBe('');

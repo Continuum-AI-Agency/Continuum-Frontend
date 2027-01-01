@@ -24,6 +24,10 @@
   "common": {
     "accountAlreadyExists": "An account with this email already exists.",
     "accountAssignDenied": "Only the person who connected this account, or an admin they shared it with, can assign it.",
+    "adWriteConfirmationChanged": "The change is no longer the one you reviewed. Nothing was changed; check it and try again.",
+    "adWriteConfirmationExpired": "The confirmation expired or was already used. Nothing was changed; try again.",
+    "adWriteConfirmationNotYours": "This confirmation belongs to someone else. Nothing was changed; try again from your account.",
+    "adWriteNeedsAdmin": "An admin of the brand approves this change. Nothing was changed; ask an admin to make it.",
     "add_media_d5d5d26": "Add media",
     "apply_31e392d": "Apply",
     "approve_6007acb": "Approve",

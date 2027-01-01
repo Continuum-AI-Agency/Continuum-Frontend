@@ -37,6 +37,7 @@ import {
 } from '@continuum/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
+import { confirmedAdWrite } from '@/lib/api/adWrite';
 import { http } from '@/lib/api/http';
 
 export type OpenAiAdsScope = { brandId: string; adAccountId: string };
@@ -125,12 +126,10 @@ export function useResolveOpenAiFavicon(scope: Partial<OpenAiAdsScope>) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: { imageUrl: string; name?: string }) =>
-      http.request<OpenAiAdsAccountResponse>({
+      confirmedAdWrite<OpenAiAdsAccountResponse>({
         path: '/paid/openai/account/favicon',
-        method: 'POST',
         body: { ...scope, ...input },
         schema: openAiAdsAccountResponseSchema,
-        cache: 'no-store',
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({
@@ -202,12 +201,10 @@ export function useOpenAiInsights(
 export async function uploadOpenAiImage(scope: OpenAiAdsScope, imageUrl: string): Promise<string> {
   // Annotated: `request<TResponse = unknown>` only infers TResponse from the expected
   // type, and a bare `const` gives it none.
-  const result = await http.request<{ file_id: string }>({
+  const result = await confirmedAdWrite<{ file_id: string }>({
     path: '/paid/openai/uploads',
-    method: 'POST',
     body: { ...scope, image_url: imageUrl },
     schema: z.object({ file_id: z.string() }),
-    cache: 'no-store',
   });
   return result.file_id;
 }
@@ -216,12 +213,10 @@ export async function createOpenAiCampaign(
   scope: OpenAiAdsScope,
   body: OpenAiAdsCampaignCreateRequest,
 ): Promise<OpenAiAdsCampaign> {
-  return http.request<OpenAiAdsCampaign>({
+  return confirmedAdWrite<OpenAiAdsCampaign>({
     path: '/paid/openai/campaigns',
-    method: 'POST',
     body: { ...scope, ...body },
     schema: openAiAdsCampaignSchema,
-    cache: 'no-store',
   });
 }
 
@@ -230,12 +225,10 @@ export async function updateOpenAiCampaign(
   campaignId: string,
   body: OpenAiAdsCampaignUpdateRequest,
 ): Promise<OpenAiAdsCampaign> {
-  return http.request<OpenAiAdsCampaign>({
+  return confirmedAdWrite<OpenAiAdsCampaign>({
     path: `/paid/openai/campaigns/${encodeURIComponent(campaignId)}`,
-    method: 'POST',
     body: { ...scope, ...body },
     schema: openAiAdsCampaignSchema,
-    cache: 'no-store',
   });
 }
 
@@ -243,12 +236,10 @@ export async function createOpenAiAdGroup(
   scope: OpenAiAdsScope,
   body: OpenAiAdsAdGroupCreateRequest,
 ): Promise<OpenAiAdsAdGroup> {
-  return http.request<OpenAiAdsAdGroup>({
+  return confirmedAdWrite<OpenAiAdsAdGroup>({
     path: '/paid/openai/ad-groups',
-    method: 'POST',
     body: { ...scope, ...body },
     schema: openAiAdsAdGroupSchema,
-    cache: 'no-store',
   });
 }
 
@@ -257,12 +248,10 @@ export async function updateOpenAiAdGroup(
   adGroupId: string,
   body: OpenAiAdsAdGroupUpdateRequest,
 ): Promise<OpenAiAdsAdGroup> {
-  return http.request<OpenAiAdsAdGroup>({
+  return confirmedAdWrite<OpenAiAdsAdGroup>({
     path: `/paid/openai/ad-groups/${encodeURIComponent(adGroupId)}`,
-    method: 'POST',
     body: { ...scope, ...body },
     schema: openAiAdsAdGroupSchema,
-    cache: 'no-store',
   });
 }
 
@@ -270,12 +259,10 @@ export async function createOpenAiAd(
   scope: OpenAiAdsScope,
   body: OpenAiAdsAdCreateRequest,
 ): Promise<OpenAiAdsAd> {
-  return http.request<OpenAiAdsAd>({
+  return confirmedAdWrite<OpenAiAdsAd>({
     path: '/paid/openai/ads',
-    method: 'POST',
     body: { ...scope, ...body },
     schema: openAiAdsAdSchema,
-    cache: 'no-store',
   });
 }
 
@@ -284,18 +271,17 @@ export async function updateOpenAiAd(
   adId: string,
   body: OpenAiAdsAdUpdateRequest,
 ): Promise<OpenAiAdsAd> {
-  return http.request<OpenAiAdsAd>({
+  return confirmedAdWrite<OpenAiAdsAd>({
     path: `/paid/openai/ads/${encodeURIComponent(adId)}`,
-    method: 'POST',
     body: { ...scope, ...body },
     schema: openAiAdsAdSchema,
-    cache: 'no-store',
   });
 }
 
 /**
  * The only call that can make something serve, and the only one that can archive it.
  * Kept separate from every update path so "what can spend money?" has one answer.
+ * Every write here is a preview, then a confirm (`confirmedAdWrite`); activating needs an admin.
  */
 export async function setOpenAiEntityState(
   scope: OpenAiAdsScope,
@@ -303,10 +289,8 @@ export async function setOpenAiEntityState(
   entityId: string,
   action: OpenAiAdsStateAction,
 ): Promise<unknown> {
-  return http.request({
+  return confirmedAdWrite({
     path: `/paid/openai/${kind}/${encodeURIComponent(entityId)}/${action}`,
-    method: 'POST',
     body: scope,
-    cache: 'no-store',
   });
 }

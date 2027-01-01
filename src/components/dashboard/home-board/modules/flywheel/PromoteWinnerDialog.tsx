@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { usePromoteWinner, usePromotionAdsets } from '@/hooks/useOrganicWinners';
+import { useUiErrorMessage } from '@/i18n/errors';
 
 function resultLine(
   ad: PromoteOrganicWinnerResponse['ad'],
@@ -47,6 +48,8 @@ export function PromoteWinnerDialog({
   const uiText = useTranslations('dashboard');
   const adsets = usePromotionAdsets(brandId, true);
   const promote = usePromoteWinner(brandId);
+  // A refusal (an admin must approve, the confirmation expired) reads in the reader's words.
+  const formatUiError = useUiErrorMessage();
   const [adsetId, setAdsetId] = useState('');
   const refused = adsets.data?.refused;
   const done = Boolean(promote.data) || Boolean(refused);
@@ -102,7 +105,7 @@ export function PromoteWinnerDialog({
               </span>
             ) : null}
             {promote.isError ? (
-              <span className="block text-destructive text-xs">{promote.error?.message}</span>
+              <span className="block text-destructive text-xs">{formatUiError(promote.error)}</span>
             ) : null}
           </div>
         )}

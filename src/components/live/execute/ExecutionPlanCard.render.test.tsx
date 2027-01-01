@@ -497,6 +497,83 @@ describe('Por aprobar', () => {
   });
 });
 
+// P3 a (owner 2027-01-01): the card «Por aprobar» is the approved one (approve-card, 2026-12-28):
+// the ad account before the object, and «Por qué:» with the plan's reason under the change. A
+// server that sends neither (today's) keeps today's card: the object alone and «Impacto esperado».
+describe('«Por qué:» and the ad account (P3 a)', () => {
+  const WHY = 'el costo por resultado subió 18% en 7 días.';
+  const withAccount = (e: Execution): Execution => ({
+    ...e,
+    steps: e.steps.map((s) =>
+      s.diff?.target
+        ? {
+            ...s,
+            diff: { ...s.diff, target: { ...s.diff.target, accountName: 'Cuenta de prueba' } },
+          }
+        : s,
+    ),
+  });
+  const told = withAccount({ ...plan, why: WHY });
+
+  it('names the ad account before the object, as the approved card does', () => {
+    render(<Card frame={frameOf(told)} />);
+    const where = screen.getByTestId('execution-plan-where');
+    expect(where.textContent).toBe('MetaCuenta de prueba·DEMO_PROSP');
+    expect(screen.getByTestId('execution-plan-account').textContent).toBe('Cuenta de prueba');
+  });
+
+  it('says «Por qué:» with the reason where «Impacto esperado» was, and no second summary', () => {
+    render(<Card frame={frameOf(told)} />);
+    expect(screen.getByTestId('execution-plan-why').textContent).toBe(`Por qué: ${WHY}`);
+    const card = screen.getByTestId('execution-plan-card').textContent ?? '';
+    expect(card).not.toContain('Impacto esperado');
+    expect(card).not.toContain('Un paso, en la campaña de prospección.');
+  });
+
+  it('an English brand reads «Why:»', () => {
+    render(
+      <Card
+        frame={frameOf({ ...told, language: 'en', why: 'cost per result rose 18% in 7 days.' })}
+      />,
+    );
+    expect(screen.getByTestId('execution-plan-why').textContent).toBe(
+      'Why: cost per result rose 18% in 7 days.',
+    );
+  });
+
+  it('a server that sends neither keeps the object alone and «Impacto esperado»', () => {
+    render(<Card />);
+    expect(screen.getByTestId('execution-plan-where').textContent).toBe('MetaDEMO_PROSP');
+    expect(screen.queryByTestId('execution-plan-account')).toBeNull();
+    expect(screen.queryByTestId('execution-plan-why')).toBeNull();
+    const card = screen.getByTestId('execution-plan-card').textContent ?? '';
+    expect(card).toContain('Impacto esperado: +12 resultados por semana');
+    expect(card).toContain('Un paso, en la campaña de prospección.');
+  });
+
+  it('only one of them: the account alone, or the reason alone', () => {
+    render(<Card frame={frameOf(withAccount(plan))} />);
+    expect(screen.getByTestId('execution-plan-where').textContent).toBe(
+      'MetaCuenta de prueba·DEMO_PROSP',
+    );
+    expect(screen.queryByTestId('execution-plan-why')).toBeNull();
+    expect(screen.getByTestId('execution-plan-card').textContent).toContain('Impacto esperado');
+    cleanup();
+    render(<Card frame={frameOf({ ...plan, why: WHY })} />);
+    expect(screen.getByTestId('execution-plan-where').textContent).toBe('MetaDEMO_PROSP');
+    expect(screen.getByTestId('execution-plan-why').textContent).toBe(`Por qué: ${WHY}`);
+  });
+
+  it('once applied, the card keeps the account and drops «Por qué:», as the approved card does', () => {
+    render(<Card frame={frameOf(appliedOf(told))} />);
+    expect(stateText()).toBe('Aplicado en Meta');
+    expect(screen.getByTestId('execution-plan-where').textContent).toBe(
+      'MetaCuenta de prueba·DEMO_PROSP',
+    );
+    expect(screen.queryByTestId('execution-plan-why')).toBeNull();
+  });
+});
+
 describe('the brand language', () => {
   it('an English brand gets an English card, whatever the reader\'s locale', () => {
     render(<Card frame={frameOf({ ...plan, language: 'en' })} locale="es" />);
