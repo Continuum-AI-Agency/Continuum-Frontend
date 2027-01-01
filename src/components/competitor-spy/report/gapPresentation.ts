@@ -8,6 +8,7 @@ import type {
   GapCategory,
 } from '@continuum/contracts';
 import type { useTranslations } from 'next-intl';
+import { intlNumberFormat } from '@/lib/format/numberLocale';
 
 type Translator = ReturnType<typeof useTranslations<'competitor'>>;
 const numberFormats = new Map<string, Intl.NumberFormat>();
@@ -15,7 +16,7 @@ function numericFormat(locale: string, kind: 'money' | 'percent') {
   const key = `${locale}:${kind}`;
   let formatter = numberFormats.get(key);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(
+    formatter = intlNumberFormat(
       locale,
       kind === 'money'
         ? {

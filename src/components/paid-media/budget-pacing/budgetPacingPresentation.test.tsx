@@ -3,6 +3,7 @@ import { cleanup, fireEvent } from '@testing-library/react';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { render, renderToStaticMarkup } from '@/i18n/__tests__/render';
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 import { BudgetPacingResponseSchema } from '@/lib/schemas/budgetPacing';
 import commonEn from '../../../../messages/common/en.json';
 import commonEs from '../../../../messages/common/es.json';
@@ -114,15 +115,16 @@ for (const [locale, messages, common] of [
       expect(columns.remaining).toBe(t('budgetWindowRemaining', { days: 14 }));
     });
     test('preserves USD identity, whole-dollar precision and toFixed percentage rounding', () => {
+      if (locale === 'es') expect(formatBudgetPacingCurrency(1000.49, locale)).toBe('$1,000 USD');
       expect(formatBudgetPacingCurrency(1000.49, locale)).toBe(
-        new Intl.NumberFormat(locale, {
+        intlNumberFormat(locale, {
           style: 'currency',
           currency: 'USD',
           maximumFractionDigits: 0,
         }).format(1000.49),
       );
       expect(formatBudgetPacingPercent(0.15, locale)).toBe(
-        new Intl.NumberFormat(locale, {
+        new Intl.NumberFormat(intlNumberLocale(locale), {
           style: 'percent',
           minimumFractionDigits: 1,
           maximumFractionDigits: 1,
@@ -130,7 +132,7 @@ for (const [locale, messages, common] of [
         }).format(Number((0.15).toFixed(1)) / 100),
       );
       expect(formatBudgetPacingPercent(999.95, locale)).toBe(
-        new Intl.NumberFormat(locale, {
+        new Intl.NumberFormat(intlNumberLocale(locale), {
           style: 'percent',
           minimumFractionDigits: 1,
           maximumFractionDigits: 1,

@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/table';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { formatDecimal } from '@/lib/format/decimal';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 type Campaign = {
@@ -156,7 +157,9 @@ export function CampaignList({ brandId, adAccountId, onSelectCampaign }: Campaig
                 </Pill>
               </TableCell>
               <TableCell className="text-right">
-                {campaign.spend ? `$${campaign.spend.toLocaleString(uiLocale)}` : '-'}
+                {campaign.spend
+                  ? `$${campaign.spend.toLocaleString(intlNumberLocale(uiLocale))}`
+                  : '-'}
               </TableCell>
               <TableCell className="text-right">
                 {campaign.roas ? formatDecimal(campaign.roas, 2, uiLocale) : '-'}

@@ -24,6 +24,7 @@ import {
   type PaidMetricWindow,
 } from '@continuum/contracts';
 import { z } from 'zod';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 
 /** What an unmeasured metric looks like. Never "0", never "0.0×". */
 export const NOT_MEASURED = '—';
@@ -75,12 +76,14 @@ export function isMeasured(value: Metric): value is number {
 }
 
 export function formatCount(value: Metric, locale: UiLocale = 'en'): string {
-  return isMeasured(value) ? Math.round(value).toLocaleString(locale) : NOT_MEASURED;
+  return isMeasured(value)
+    ? Math.round(value).toLocaleString(intlNumberLocale(locale))
+    : NOT_MEASURED;
 }
 
 export function formatMoney(value: Metric, locale: UiLocale = 'en'): string {
   if (!isMeasured(value)) return NOT_MEASURED;
-  return `$${value.toLocaleString(locale, {
+  return `$${value.toLocaleString(intlNumberLocale(locale), {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;

@@ -12,8 +12,10 @@
 //                    sees "Aprobar como administrador".
 //   Aplicado en Meta only once the platform's own read matched: "Confirmado al releer · 14:05",
 //                    then "Deshacer" (or "Pausar" for a Google creation).
+//   Enviado · sin confirmar   the platform took it and nothing read it back (QE-02): never
+//                    "Aplicado"; "Deshacer" stays.
 //   No se aplicó     the platform's reason, "Reintentar", and the way back for what did apply.
-//   Deshecho · Pendiente de Ana · Hecha · Descartado
+//   Deshecho (read back) · Deshacer enviado · sin confirmar · Pendiente de Ana · Hecha · Descartado
 //
 // The card speaks the brand's language (Execution.language), whoever reads it (owner, 2026-12-28).
 // The part is not replayed on a reload, so the tab is where the plan stays.
@@ -27,6 +29,7 @@ import {
   executionHasRed,
   executionLanguageOf,
   executionPlatformOf,
+  executionStepConfirmed,
   isPlannerFixStep,
   type LiveExecutionPlanFrame,
   liveExecutionPlanFrameSchema,
@@ -53,7 +56,6 @@ import { cardCopyFor, cardDateOf, cardTimeOf } from './cardCopy';
 import { executeCopyFor } from './copy';
 import { openExecute } from './events';
 import { diffRowWords } from './format';
-import { wasReadBack } from './model';
 import { InternalChip, OriginChip, useExecuteRunner } from './parts';
 import { EX_LINK, exButton, exStatus, type StatusTone } from './styles';
 
@@ -65,8 +67,10 @@ const STATE_TONE: Record<ExecutionCardState, StatusTone> = {
   applying: 'curso',
   waiting_admin: 'prog',
   applied: 'hecho',
+  sent_unconfirmed: 'curso',
   not_applied: 'bloq',
   undone: 'pend',
+  undo_unconfirmed: 'curso',
   task_open: 'prog',
   task_done: 'hecho',
   discarded: 'pend',
@@ -139,11 +143,13 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
   const undonePaused = execution.steps.some((s) => s.status === 'undone' && s.undo.verb === 'pause');
   // An undo that did not go through leaves the step done, with why on it.
   const undoFailed = execution.steps.find((s) => s.status === 'done' && s.error);
-  // A platform change is read back on the platform; a planner fix on the planner.
-  const verifiedStep = execution.steps
+  // A platform change is read back on the platform; a planner fix on the planner. "Aplicado" is
+  // only ever drawn over such a read (executionCardStateOf), so its line names the read's time.
+  const verified = execution.steps
     .filter((step) => isPlatformStep(step) || isPlannerFixStep(step.params))
-    .find((step) => step.result?.verified?.matched);
-  const verified = verifiedStep?.result?.verified;
+    .find(executionStepConfirmed)?.result?.verified;
+  // Sent and not read back keeps the way back: the change may well have landed (QE-02).
+  const undoable = state === 'applied' || state === 'sent_unconfirmed';
   // The approved card (approve-card, 2026-12-28): where the change lands (the platform and the
   // object, under the title; who proposed it keeps its chip), whether it can be undone, how far
   // "Aplicando…" got, and the way to Ejecutar.
@@ -161,7 +167,12 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
     const only = rows.length === 1 ? rows[0] : undefined;
     return only ? diffRowWords(only.row, only.target, language).before : null;
   })();
-  const seesExecute = state === 'waiting_admin' || state === 'applied' || state === 'undone';
+  const seesExecute =
+    state === 'waiting_admin' ||
+    state === 'applied' ||
+    state === 'sent_unconfirmed' ||
+    state === 'undone' ||
+    state === 'undo_unconfirmed';
 
   const settle = (next: Execution | null) => {
     if (next) setAnswer(next);
@@ -295,7 +306,7 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
             {step.diff.rows.slice(0, MAX_ROWS).map((row) => {
               const said = diffRowWords(row, step.diff.target, language);
               // Undone, the row reads the way it went: from the new value back to the old one.
-              const back = state === 'undone' && !undonePaused;
+              const back = (state === 'undone' || state === 'undo_unconfirmed') && !undonePaused;
               return (
                 <span
                   key={row.field}
@@ -396,11 +407,9 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
         <p className="m-0 flex flex-wrap items-center gap-x-[10px] gap-y-[2px] text-[11.5px] text-[var(--live-chrome-ink-muted)]">
           <span className="inline-flex items-center gap-[5px]" data-testid="execution-plan-confirmed">
             <Eye aria-hidden="true" className="size-[13px]" />
-            {verified && verifiedStep && wasReadBack(verifiedStep)
-              ? where
-                ? words.readBackOn(where, cardTimeOf(verified.at, language))
-                : words.readBack(cardTimeOf(verified.at, language))
-              : words.receipt(where ?? 'Continuum', cardTimeOf(verified?.at ?? execution.updatedAt, language))}
+            {where
+              ? words.readBackOn(where, cardTimeOf(verified?.at ?? execution.updatedAt, language))
+              : words.readBack(cardTimeOf(verified?.at ?? execution.updatedAt, language))}
           </span>
           {!credits.unmetered && credits.total > 0 ? (
             <span className="inline-flex items-center gap-[4px]" data-testid="execution-plan-charged">
@@ -410,7 +419,12 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
           ) : null}
         </p>
       ) : null}
-      {state === 'applied' && undoFailed?.error ? (
+      {state === 'sent_unconfirmed' ? (
+        <p className={line} role="status" data-testid="execution-plan-unconfirmed">
+          {words.sentUnconfirmed(where ?? 'Continuum')}
+        </p>
+      ) : null}
+      {undoable && undoFailed?.error ? (
         <p
           className="m-0 text-[11.5px] font-medium text-[var(--live-chrome-bad)]"
           role="alert"
@@ -431,6 +445,11 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
       {state === 'undone' ? (
         <p className={line} data-testid="execution-plan-undone">
           {undonePaused ? words.paused : backTo ? words.undoneTo(backTo) : words.undone}
+        </p>
+      ) : null}
+      {state === 'undo_unconfirmed' ? (
+        <p className={line} role="status" data-testid="execution-plan-undo-unconfirmed">
+          {words.undoUnconfirmed(where ?? 'Continuum')}
         </p>
       ) : null}
       {state === 'discarded' ? <p className={line}>{words.discarded}</p> : null}
@@ -530,7 +549,7 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
                 {words.approveAsAdmin}
               </button>
             ) : null}
-            {state === 'applied' && access.canApprove && doneUndoable.length > 0 ? (
+            {undoable && access.canApprove && doneUndoable.length > 0 ? (
               <button
                 type="button"
                 className={exButton('plain')}

@@ -50,7 +50,7 @@ const ES: NavCopy = {
   archiveHint: 'Lienzos y conversaciones archivados',
   archiveTitle: 'Archivo',
   archiveBody:
-    'Lo que archivás sale de la lista, pero no se borra: podés abrirlo o restaurarlo cuando quieras.',
+    'Lo que archivas sale de la lista, pero no se borra: puedes abrirlo o restaurarlo cuando quieras.',
   archiveBoards: 'Lienzos',
   archiveConversations: 'Conversaciones',
   archiveEmpty: 'No hay nada archivado.',
@@ -60,7 +60,7 @@ const ES: NavCopy = {
   open: 'Abrir',
   archived: (name) => `“${name}” se movió al Archivo.`,
   restored: (name) => `“${name}” volvió a la lista.`,
-  archiveFailed: 'No se pudo cambiar el Archivo. Probá de nuevo.',
+  archiveFailed: 'No se pudo cambiar el Archivo. Prueba de nuevo.',
   archiveUnavailable: 'El Archivo todavía no está disponible.',
   savedIn: 'Guardado en',
   savedInNowMine: 'Ahora · Tus preguntas',

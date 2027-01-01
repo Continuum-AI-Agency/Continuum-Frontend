@@ -31,6 +31,7 @@ import {
   MAX_CUSTOM_FIELD_URL_LENGTH,
   MAX_CUSTOM_FIELD_USERS,
 } from '@continuum/contracts';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { isEmptyFieldValue, ratingMax, validateFieldValue } from './customFields';
 
 export const ORPHANED_OPTION_LABEL = 'Removed option';
@@ -128,7 +129,9 @@ export function formatCustomFieldValue(
       return iso ? formatDateValue(iso, display?.locale) : '';
     }
     case 'number':
-      return typeof value === 'number' ? value.toLocaleString(display?.locale ?? 'en-US') : '';
+      return typeof value === 'number'
+        ? value.toLocaleString(intlNumberLocale(display?.locale ?? 'en-US'))
+        : '';
     case 'checkbox':
       return value === true
         ? (display?.translate('fieldFilterYes') ?? 'Yes')

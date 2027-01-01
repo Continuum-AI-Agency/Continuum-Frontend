@@ -95,7 +95,7 @@ mock.module('@/lib/api/http', () => {
             canvasId: null,
             archived: false,
             available: false,
-            reason: { es: 'Conectá Meta Ads.', en: 'Connect Meta Ads.' },
+            reason: { es: 'Conecta Meta Ads.', en: 'Connect Meta Ads.' },
           },
           { key: 'cost', canvasId: PANEL_ID, archived: true, available: true, reason: null },
         ],

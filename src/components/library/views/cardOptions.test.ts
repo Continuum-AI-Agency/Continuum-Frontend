@@ -179,9 +179,10 @@ describe('memberNameLookup', () => {
 });
 
 describe('localized technical field display', () => {
-  for (const [locale, messages, video, no] of [
-    ['pt-BR', pt, 'Vídeo', 'Não'],
-    ['es', es, 'Video', 'No'],
+  // Portuguese writes a decimal comma; Spanish, Mexico's decimal point (owner, 2026-12-29).
+  for (const [locale, messages, video, no, rate, bitRate] of [
+    ['pt-BR', pt, 'Vídeo', 'Não', '29,97 fps', '184,3 Mb/s'],
+    ['es', es, 'Video', 'No', '29.97 fps', '184.3 Mb/s'],
   ] as const) {
     it(`${locale}: localizes facts while preserving technical and authored values`, () => {
       const translate = createTranslator({
@@ -192,8 +193,8 @@ describe('localized technical field display', () => {
       const lookups = { locale, translate };
       expect(cardFieldValue(VIDEO, 'kind', lookups)).toBe(video);
       expect(cardFieldValue(VIDEO, 'hasAlpha', lookups)).toBe(no);
-      expect(cardFieldValue(VIDEO, 'frameRate', lookups)).toBe('29,97 fps');
-      expect(cardFieldValue(VIDEO, 'bitRate', lookups)).toBe('184,3 Mb/s');
+      expect(cardFieldValue(VIDEO, 'frameRate', lookups)).toBe(rate);
+      expect(cardFieldValue(VIDEO, 'bitRate', lookups)).toBe(bitRate);
       expect(cardFieldValue(VIDEO, 'audioChannels', lookups)).toBe('Estéreo');
       expect(cardFieldValue(VIDEO, 'created', lookups)).toBe(
         new Date(VIDEO.createdAt).toLocaleDateString(locale, {

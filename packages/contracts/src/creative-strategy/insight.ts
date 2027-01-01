@@ -115,6 +115,10 @@ export const creativeLeaderboardEntrySchema = z.object({
   count: z.number().int().nonnegative(),
   avgMetric: z.number().nullable().default(null),
   metricName: z.string().nullable().default(null),
+  // The unit of avgMetric (rate 0..1, count, pct, ratio = a lift ×). Each row carries its own: a
+  // leaderboard may hold organic lifts beside paid CTRs and purchase counts (cq W53 QE-11). Null on
+  // reports stored before it.
+  metricUnit: angleEvidenceMetricUnitEnum.nullable().default(null),
 });
 export type CreativeLeaderboardEntry = z.infer<typeof creativeLeaderboardEntrySchema>;
 

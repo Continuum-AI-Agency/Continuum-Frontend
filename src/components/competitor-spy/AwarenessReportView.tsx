@@ -8,6 +8,7 @@ import { MetricStrip } from '@/components/shared/MetricStrip';
 import { SectionHeader } from '@/components/shared/SectionHeader';
 import { EmptyState } from '@/components/shared/state';
 import { competitorStateLabel } from '@/i18n/competitorCopy';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 
 interface Metric {
   label: string;
@@ -32,7 +33,9 @@ function MetricGrid({ metrics }: { metrics: Metric[] }) {
         label: m.label,
         value:
           typeof m.value === 'number'
-            ? new Intl.NumberFormat(uiLocale, { maximumSignificantDigits: 21 }).format(m.value)
+            ? new Intl.NumberFormat(intlNumberLocale(uiLocale), {
+                maximumSignificantDigits: 21,
+              }).format(m.value)
             : String(m.value),
       }))}
     />

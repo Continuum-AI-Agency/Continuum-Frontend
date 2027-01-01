@@ -6,6 +6,7 @@
 // on a duplicate, an unknown archetype, or a source that names a tool/action that does not exist.
 
 import type { LiveCatalogEntry } from '../catalog';
+import type { LiveRetiredNote } from '../http';
 import { LIVE_ACCOUNT_CATALOG } from './account';
 import { LIVE_ACTIONS_CATALOG } from './actions';
 import { LIVE_AGENCY_CATALOG } from './agency';
@@ -94,34 +95,70 @@ export type LiveCatalogPart = keyof typeof LIVE_CATALOG_PARTS;
 
 /**
  * Types no longer offered (owner decision 2026-12-11, one catalog): copies of another type's
- * figures, or of an Optimizer board card. They still read and draw wherever a canvas or the
- * Optimizer board already holds them; the gallery and catalog search leave them out.
+ * figures, or of an Optimizer board card. Each names the offered type that draws its figures now,
+ * or null when none does. A module already on a board keeps reading and drawing where it is; a new
+ * place of a retired type lands as its replacement, or places nothing and says so
+ * (liveRetiredNote). Each line is a decision: change it and the places follow.
  */
-export const LIVE_RETIRED_TYPES: ReadonlySet<string> = new Set([
-  'paid-result-hero',
-  'paid-cost-per-result',
-  'paid-account-kpis',
-  'paid-period-compare',
-  'paid-platforms-overview',
-  'paid-platform-comparison',
-  'paid-spend-share',
-  'paid-results-by-kind',
-  'paid-decisions-waiting',
-  'paid-account-coverage',
-  'opt-result',
-  'opt-decisions',
-  'opt-portfolios',
-  'opt-google-terms',
-  'opt-google-quality',
-  'opt-google-pmax',
-  'opt-google-signal',
-  'opt-meta-events',
-  'opt-meta-structure',
-]);
+export const LIVE_RETIRED_REPLACEMENTS: Readonly<Record<string, string | null>> = {
+  // The account's figures from the Optimizer's account frame, each a slice of what «Canales de un
+  // vistazo» shows per connected platform (spend, its leading result and that result's cost,
+  // against the window before), the one summary of every account (owner, 2026-12-17).
+  'paid-result-hero': 'paid-channels-glance',
+  'paid-cost-per-result': 'paid-channels-glance',
+  'paid-account-kpis': 'paid-channels-glance',
+  'paid-period-compare': 'paid-channels-glance',
+  'paid-platforms-overview': 'paid-channels-glance',
+  'paid-platform-comparison': 'paid-channels-glance',
+  'paid-spend-share': 'paid-channels-glance',
+  'paid-results-by-kind': 'paid-channels-glance',
+  // A count of the Optimizer decisions waiting; «Decisiones» lists them, by money.
+  'paid-decisions-waiting': 'paid-decisions-queue',
+  // Which ad accounts the Optimizer reads: nothing offered lists them.
+  'paid-account-coverage': null,
+  // The Optimizer board's cards: each but the last three runs an offered module's own mapper
+  // (Backend optimizerBoard.ts `twin`), so that module draws the same figures.
+  'opt-result': 'paid-channels-glance',
+  'opt-decisions': 'paid-decisions-queue',
+  'opt-portfolios': 'paid-portfolio-lanes',
+  'opt-google-terms': 'paid-google-wasted-terms',
+  'opt-google-quality': 'paid-google-quality',
+  'opt-meta-events': 'paid-campaign-results-mix',
+  'opt-meta-structure': 'paid-campaign-hierarchy',
+  'opt-google-pmax': null,
+  'opt-google-signal': null,
+};
+
+export const LIVE_RETIRED_TYPES: ReadonlySet<string> = new Set(
+  Object.keys(LIVE_RETIRED_REPLACEMENTS),
+);
 
 /** Whether a person or an agent may still pick this entry from the catalog. */
 export function liveCatalogOffers(entry: Pick<LiveCatalogEntry, 'type'>): boolean {
   return !LIVE_RETIRED_TYPES.has(entry.type);
+}
+
+/**
+ * What a new place of `type` lands as: `type` itself when it is not retired, the offered type the
+ * catalog names for a retired one, or null for a retired type nothing offered replaces.
+ */
+export function liveOfferedTypeOf(type: string): string | null {
+  if (!Object.hasOwn(LIVE_RETIRED_REPLACEMENTS, type)) return type;
+  return LIVE_RETIRED_REPLACEMENTS[type] ?? null;
+}
+
+/** The note (http.ts liveRetiredNoteSchema) for a place of `type`, or null when `type` is not
+ *  retired: one line, English, for agents and logs (a page says it in its own words). */
+export function liveRetiredNote(type: string): LiveRetiredNote | null {
+  if (!Object.hasOwn(LIVE_RETIRED_REPLACEMENTS, type)) return null;
+  const replacedBy = LIVE_RETIRED_REPLACEMENTS[type] ?? null;
+  return {
+    type,
+    replacedBy,
+    note: replacedBy
+      ? `${type} is retired from the Live catalog; ${replacedBy} was placed instead, with the same figures.`
+      : `${type} is retired from the Live catalog and no offered module draws its figures, so nothing was placed.`,
+  };
 }
 
 export const LIVE_CATALOG: readonly LiveCatalogEntry[] = [

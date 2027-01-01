@@ -12,7 +12,8 @@
 import type { LiveLocale, LiveProject } from '@continuum/contracts';
 import { useState } from 'react';
 import { Plus, Spinner, WandSparkles } from '@/components/icons';
-import { liveProjectFailureOf, useCreateLiveProject, useLiveProjects } from '@/lib/live/projects';
+import { liveProjectFailureOf } from '@/lib/live/projectFailure';
+import { useCreateLiveProject, useLiveProjects } from '@/lib/live/projects';
 import { cn } from '@/lib/utils';
 import { useLiveCanvasLocale } from '../shell/LiveLocaleProvider';
 import { creativeCopyFor } from './copy';
@@ -64,8 +65,14 @@ export function ProjectTabPickerView({
           onClick={() => (suggestedName ? onCreate(suggestedName) : setNaming(true))}
           data-testid="project-tab-picker-new"
         >
-          {creating ? <Spinner aria-hidden="true" className="animate-spin" /> : <Plus aria-hidden="true" />}
-          <span className="truncate">{suggestedName ? copy.fresh(suggestedName) : copy.freshBlank}</span>
+          {creating ? (
+            <Spinner aria-hidden="true" className="animate-spin" />
+          ) : (
+            <Plus aria-hidden="true" />
+          )}
+          <span className="truncate">
+            {suggestedName ? copy.fresh(suggestedName) : copy.freshBlank}
+          </span>
           {suggestedName ? (
             <small className="text-[10.5px] font-semibold text-[var(--live-chrome-accent-ink)]">
               {copy.suggested}

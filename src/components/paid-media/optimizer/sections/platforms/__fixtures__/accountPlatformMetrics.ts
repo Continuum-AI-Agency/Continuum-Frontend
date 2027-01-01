@@ -197,3 +197,79 @@ export const MARCA_UNO_MP1 = buildMetrics([META_TOTALS, GOOGLE_TOTALS, TIKTOK_TO
 
 /** Meta alone: Google and TikTok not connected, still in the frame with null figures. */
 export const META_ONLY = buildMetrics([{ ...META_TOTALS, share_of_spend: 1 }]);
+
+/** Meta connected but not read: no active Meta portfolio cycled in the window (the one that
+ *  cycles is paused, the other has not started), so the producer counted none and Meta has no
+ *  figures, and its linked accounts bill in two currencies. It sends Meta nowhere in
+ *  `spend_by_currency`. Synthetic figures in the shape the producer emits. */
+export const META_UNREAD_TOTALS: PlatformTotals = {
+  platform: 'meta',
+  connected: true,
+  coverage: 'portfolios',
+  currency: null,
+  accounts: [
+    { account_id: '700000000002001', currency: 'USD', ingested: false },
+    { account_id: '700000000002002', currency: 'MXN', ingested: false },
+  ],
+  spend: null,
+  share_of_spend: null,
+  prior_spend: null,
+  spend_delta_pct: null,
+  unclassified_spend: null,
+  results_by_kind: [],
+};
+
+/** Google read, and quiet this week after spending the week before. */
+export const GOOGLE_QUIET_TOTALS: PlatformTotals = {
+  platform: 'google_ads',
+  connected: true,
+  coverage: 'account',
+  currency: 'MXN',
+  accounts: [{ account_id: '7000002003', currency: 'MXN', ingested: true }],
+  spend: 0,
+  share_of_spend: null,
+  prior_spend: 1200,
+  spend_delta_pct: -1,
+  unclassified_spend: 0,
+  results_by_kind: [
+    {
+      kind: 'leads',
+      results: 0,
+      spend: 0,
+      cost_per_result: null,
+      prior_results: 150,
+      prior_cost_per_result: 8,
+    },
+  ],
+};
+
+/** Meta unread beside a Google that spent nothing: the frame that printed "The account spent
+ *  $0.00 MXN in 7 days across two platforms" while Meta had spent all week. */
+export const META_UNREAD = buildMetrics([META_UNREAD_TOTALS, GOOGLE_QUIET_TOTALS], {
+  spend_by_currency: [{ currency: 'MXN', spend: 0 }],
+  results_by_kind: [
+    {
+      kind: 'leads',
+      currency: 'MXN',
+      results: 0,
+      spend: 0,
+      cost_per_result: null,
+      platforms: [{ platform: 'google_ads', results: 0, spend: 0, cost_per_result: null }],
+    },
+  ],
+  headline_facts: { top_spend: null, cheapest: [] },
+  decisions_waiting: 0,
+  autopilot: { on: 0, total: 2 },
+  portfolios: {
+    counted: 0,
+    excluded: [{ portfolio_id: '4f7c2d1e-8a3b-4c5d-9e6f-0a1b2c3d4e5f', reason: 'no_cycle' }],
+  },
+});
+
+/** Meta alone, not read: nothing in the frame has a figure. */
+export const META_ONLY_UNREAD = buildMetrics([META_UNREAD_TOTALS], {
+  spend_by_currency: [],
+  results_by_kind: [],
+  headline_facts: { top_spend: null, cheapest: [] },
+  portfolios: { counted: 0, excluded: [] },
+});

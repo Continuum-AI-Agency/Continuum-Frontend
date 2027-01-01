@@ -96,6 +96,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from '@/components/ui/toast-imperative';
 import type { UiLocale } from '@/i18n/config';
 import { useUiErrorSentence } from '@/i18n/errors';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { downloadLibraryAsset } from '@/lib/library/assetDownload';
 import {
   advanceTemplateForgeBundle,
@@ -2153,7 +2154,7 @@ export function TemplateDetail({
           <ul className="flex flex-col gap-1 text-xs">
             {fontPlan?.files.map((file) => (
               <li key={file.filename} className="break-all">
-                {file.filename} · {file.bytes.toLocaleString(currentUiLocale)}{' '}
+                {file.filename} · {file.bytes.toLocaleString(intlNumberLocale(currentUiLocale))}{' '}
                 {translateUi('bytes_277089d9')}
               </li>
             ))}

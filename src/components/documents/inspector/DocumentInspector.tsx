@@ -45,6 +45,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { DocumentPage } from './DocumentPage';
 import { REGION_STYLE } from './regionStyle';
@@ -478,7 +479,9 @@ function RegionRow({
 
 function RegionCard({ region, uiText }: { region: DocumentRegion; uiText: Translate }) {
   const locale = useLocale();
-  const confidence = new Intl.NumberFormat(locale, { style: 'percent' }).format(region.confidence);
+  const confidence = new Intl.NumberFormat(intlNumberLocale(locale), { style: 'percent' }).format(
+    region.confidence,
+  );
   return (
     <div className="flex flex-col gap-3 border-t px-3 pt-3 pb-3">
       {region.table ? (
@@ -591,7 +594,7 @@ function StatusBanner({
     });
     detail = state.cached
       ? uiText('inspectorSaved')
-      : `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(layout.durationMs / 1000)}s`;
+      : `${new Intl.NumberFormat(intlNumberLocale(locale), { maximumFractionDigits: 1 }).format(layout.durationMs / 1000)}s`;
   } else if (state.status !== 'parsing') {
     ({ icon, text } = tone[state.status]);
   }

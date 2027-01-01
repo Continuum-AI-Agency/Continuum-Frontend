@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 import {
   deltaTone,
   formatDeltaPct,
@@ -155,30 +155,31 @@ describe('localized presentation preserves metric meaning', () => {
     it(`${locale}: keeps USD, thresholds, precision and signed percentage rounding`, () => {
       const money = formatMetric('cpc', 2.5, locale);
       expect(money).toBe(
-        new Intl.NumberFormat(locale, {
+        intlNumberFormat(locale, {
           style: 'currency',
           currency: 'USD',
           maximumFractionDigits: 2,
         }).format(2.5),
       );
       expect(money).not.toMatch(/R\$/);
+      if (locale === 'es') expect(money).toBe('$2.50 USD');
       expect(formatMetric('spend', 1500.49, locale)).toBe(
-        new Intl.NumberFormat(locale, {
+        intlNumberFormat(locale, {
           style: 'currency',
           currency: 'USD',
           maximumFractionDigits: 0,
         }).format(1500.49),
       );
       expect(formatMetric('ctr', 4.205, locale)).toBe(
-        new Intl.NumberFormat(locale, {
+        new Intl.NumberFormat(intlNumberLocale(locale), {
           style: 'percent',
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         }).format(0.0421),
       );
-      expect(formatMetric('roas', 1.005, locale)).toBe(locale === 'en' ? '1.00' : '1,00');
+      expect(formatMetric('roas', 1.005, locale)).toBe(locale === 'pt-BR' ? '1,00' : '1.00');
       expect(formatDeltaPct(12.5, locale)).toBe(
-        `+${new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(0.13)}`,
+        `+${new Intl.NumberFormat(intlNumberLocale(locale), { style: 'percent', maximumFractionDigits: 0 }).format(0.13)}`,
       );
       expect(formatMetric('cpa', Number.NaN, locale)).toBe('—');
     });

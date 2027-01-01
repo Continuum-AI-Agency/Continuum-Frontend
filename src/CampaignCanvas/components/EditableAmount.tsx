@@ -4,6 +4,7 @@ import { useLocale } from 'next-intl';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Input } from '@/components/ui/input';
+import { intlNumberFormat } from '@/lib/format/numberLocale';
 
 interface EditableAmountProps {
   value: number;
@@ -76,7 +77,7 @@ export const EditableAmount = ({
 
   return (
     <h3 onDoubleClick={handleDoubleClick} className={className}>
-      {new Intl.NumberFormat(uiLocale, { style: 'currency', currency }).format(value)}
+      {intlNumberFormat(uiLocale, { style: 'currency', currency }).format(value)}
     </h3>
   );
 };

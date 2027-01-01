@@ -27,6 +27,7 @@ import { uiDateFormat } from '@/lib/paid-media/uiDateFormat';
 import type { AccountChart } from '@continuum/contracts';
 import { motion, useReducedMotion, type Variants } from 'motion/react';
 import * as React from 'react';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { formatCurrency } from '../../format';
 
@@ -73,7 +74,10 @@ const chartNumberFormats = new Map<UiLocale, Intl.NumberFormat>();
 function chartNumberFormat(locale: UiLocale): Intl.NumberFormat {
   let formatter = chartNumberFormats.get(locale);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 2 });
+    formatter = new Intl.NumberFormat(intlNumberLocale(locale), {
+      useGrouping: false,
+      maximumFractionDigits: 2,
+    });
     chartNumberFormats.set(locale, formatter);
   }
   return formatter;
@@ -89,9 +93,10 @@ const fmtFor = (
 };
 
 const pctText = (share: number, locale: UiLocale = 'en'): string =>
-  new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(
-    Math.round(share * 100) / 100,
-  );
+  new Intl.NumberFormat(intlNumberLocale(locale), {
+    style: 'percent',
+    maximumFractionDigits: 0,
+  }).format(Math.round(share * 100) / 100);
 
 /** A column whose height is a share of the tallest value in its own chart. */
 function Bar({

@@ -6,13 +6,16 @@
 //
 // Every button keeps the concept's rules. «Aplicar en Meta» approves the Action through the inbox
 // (the source applies it and the Backend reads it back); the row says «Aplicado» only when the
-// answer carries the executed receipt, and the queue is read again. «Reprogramar» is the planner's
+// executed receipt says the platform was read back (QE-03), «Enviado · sin confirmar» when it ran
+// and nothing confirmed it, and the queue is read again. A change with a way back offers
+// «Deshacer»: the reverse Action is filed and approved in one step, as the inbox's «Aplicadas» do. «Reprogramar» is the planner's
 // own window (FailedPostsAlert's): «Reprogramada» only once the Backend read the post back
 // scheduled. «Preguntar por qué» asks Jaina; «Revisar» opens the approval queue. While the brand
 // waits to pay, the paid buttons say «En pausa»; reconnecting a network stays.
 
 import {
   type AlertData,
+  type LiveActionDecisionResponse,
   type LiveInboxAction,
   type LiveLocale,
   type LiveModule,
@@ -25,6 +28,7 @@ import {
   Eye,
   Play,
   Plug,
+  RotateCcw,
   Sparkles,
   SquareArrowOutUpRight,
 } from '@/components/icons';
@@ -34,7 +38,7 @@ import { cn } from '@/lib/utils';
 import { useArchetypeAction, useHasActionHandler } from '../../archetypes/actions';
 import { liveErrorText } from '../../errorCopy';
 import { prelaunchTargetOfAction } from '../../inbox/ActionCard';
-import { useApproveAction, useInboxList } from '../../inbox/api';
+import { useApproveAction, useInboxList, useRevertAction } from '../../inbox/api';
 import { inboxCopyFor } from '../../inbox/copy';
 import { canDecide, formatFigure } from '../../inbox/format';
 import { LIVE_OPEN_INBOX_EVENT } from '../../organic/api';
@@ -73,9 +77,28 @@ export const WAITING_SHOWN = 5;
 
 type Decided = {
   action: LiveInboxAction;
-  state: 'applying' | 'applied' | 'approved' | 'failed';
+  /** `sent`: the source ran it and nothing read the platform back (QE-03). */
+  state: 'applying' | 'applied' | 'sent' | 'approved' | 'failed';
   error?: string;
+  /** The executed receipt left a way back. */
+  undoable?: boolean;
+  undo?: 'undoing' | 'undone' | 'undo_sent' | 'undo_approved';
+  undoError?: string;
 };
+
+/** What the approve route answered, as the row says it. */
+function decidedOf(
+  action: LiveInboxAction,
+  answer: LiveActionDecisionResponse,
+): Pick<Decided, 'state' | 'error' | 'undoable'> {
+  if (!answer.outcome.ok)
+    return { state: 'failed', error: answer.outcome.error ?? answer.outcome.code };
+  const receipt = answer.action.status === 'executed' ? answer.action.receipt : null;
+  if (!receipt) return { state: 'approved' };
+  // «Aplicado» only over a confirming re-read; a change off the networks has nothing to read.
+  const confirmed = receipt.verified === true || !action.writesPlatform;
+  return { state: confirmed ? 'applied' : 'sent', undoable: receipt.revertPayload !== null };
+}
 
 const alertOf = (module: LiveModule): AlertData | null => {
   if (module.envelope.status !== 'ready') return null;
@@ -83,7 +106,11 @@ const alertOf = (module: LiveModule): AlertData | null => {
   return parsed.ok ? parsed.data : null;
 };
 
-/** The signed figure of an Action's own estimate, and what it counts when it says so briefly. */
+/**
+ * The signed figure of an Action's own estimate, and what it counts when it says so briefly. The
+ * sign is «−» (U+2212) and stays with its amount: «−$11.00 MXN» is drawn nowrap (Why), because a
+ * line may otherwise break between «−» and «$», both prefix marks.
+ */
 function impactOf(action: LiveInboxAction, locale: LiveLocale): WaitingImpact | undefined {
   const figure = action.projectedImpact?.figures[0];
   if (!figure) return undefined;
@@ -124,10 +151,11 @@ function Why({ why, source }: { why: WaitingWhy; source: string }) {
           {' · '}
           <span
             className={cn(
-              'font-semibold',
+              'whitespace-nowrap font-semibold',
               why.impact.tone === 'good' && 'text-[var(--live-good-ink)]',
               why.impact.tone === 'bad' && 'text-[var(--live-bad-ink)]',
             )}
+            data-testid="live-ahora-impact"
           >
             {why.impact.value}
           </span>
@@ -312,11 +340,13 @@ function Row({
   copy,
   decided,
   onApply,
+  onUndo,
 }: {
   row: WaitingRow;
   copy: AhoraPlaceCopy['waiting'];
   decided: Decided | undefined;
   onApply: (action: LiveInboxAction) => void;
+  onUndo: (action: LiveInboxAction) => void;
 }) {
   const paused = useLivePaused();
   if (row.item)
@@ -332,6 +362,10 @@ function Row({
         <span className="block text-[var(--live-bad-ink)]" role="alert">
           {decided.error ?? copy.failed}
         </span>
+      ) : decided?.undoError ? (
+        <span className="block text-[var(--live-bad-ink)]" role="alert">
+          {decided.undoError}
+        </span>
       ) : null}
     </>
   );
@@ -343,31 +377,74 @@ function Row({
     node = <AskButton module={row.module} row={row} />;
   } else if (button.kind === 'apply' && row.action) {
     const action = row.action;
-    node =
-      decided?.state === 'applied' ? (
-        <span
-          className="inline-flex items-center gap-1 font-semibold text-[12.5px] text-[var(--live-good-ink)]"
-          data-testid="live-ahora-applied"
-          role="status"
-        >
-          <Check aria-hidden="true" className="size-3.5" />
-          {button.platform ? copy.applied(button.platform) : copy.done}
-        </span>
-      ) : decided?.state === 'approved' ? (
-        <span className={PLACE_QUIET} role="status">
-          {copy.approvedOnly}
-        </span>
-      ) : (
-        <PlaceButton
-          data-testid="live-ahora-apply"
-          disabled={decided?.state === 'applying'}
-          look="apply"
-          onClick={() => onApply(action)}
-        >
-          <Play aria-hidden="true" />
-          {decided?.state === 'applying' ? copy.applying : button.label}
-        </PlaceButton>
-      );
+    const undone =
+      decided?.undo === 'undone'
+        ? copy.undone
+        : decided?.undo === 'undo_sent'
+          ? copy.undoSent
+          : decided?.undo === 'undo_approved'
+            ? copy.undoApproved
+            : null;
+    node = undone ? (
+      <span
+        className={
+          decided?.undo === 'undo_sent'
+            ? 'font-semibold text-[12.5px] text-[var(--live-warn-ink)]'
+            : PLACE_QUIET
+        }
+        data-state={decided?.undo}
+        data-testid="live-ahora-undone"
+        role="status"
+      >
+        {undone}
+      </span>
+    ) : decided?.state === 'applied' || decided?.state === 'sent' ? (
+      <span className="inline-flex flex-wrap items-center gap-2">
+        {decided.state === 'applied' ? (
+          <span
+            className="inline-flex items-center gap-1 font-semibold text-[12.5px] text-[var(--live-good-ink)]"
+            data-testid="live-ahora-applied"
+            role="status"
+          >
+            <Check aria-hidden="true" className="size-3.5" />
+            {button.platform ? copy.applied(button.platform) : copy.done}
+          </span>
+        ) : (
+          <span
+            className="font-semibold text-[12.5px] text-[var(--live-warn-ink)]"
+            data-testid="live-ahora-sent"
+            role="status"
+          >
+            {copy.sent}
+          </span>
+        )}
+        {decided.undoable ? (
+          <PlaceButton
+            data-testid="live-ahora-undo"
+            disabled={decided.undo === 'undoing'}
+            look="plain"
+            onClick={() => onUndo(action)}
+          >
+            <RotateCcw aria-hidden="true" />
+            {decided.undo === 'undoing' ? copy.undoing : copy.undo}
+          </PlaceButton>
+        ) : null}
+      </span>
+    ) : decided?.state === 'approved' ? (
+      <span className={PLACE_QUIET} role="status">
+        {copy.approvedOnly}
+      </span>
+    ) : (
+      <PlaceButton
+        data-testid="live-ahora-apply"
+        disabled={decided?.state === 'applying'}
+        look="apply"
+        onClick={() => onApply(action)}
+      >
+        <Play aria-hidden="true" />
+        {decided?.state === 'applying' ? copy.applying : button.label}
+      </PlaceButton>
+    );
   } else {
     node = (
       <PlaceButton
@@ -405,6 +482,7 @@ export function AhoraWaiting({
   const paused = useLivePaused();
   const list = useInboxList(brandId, 'pending', Boolean(brandId));
   const approve = useApproveAction(brandId);
+  const revert = useRevertAction(brandId);
   const [decided, setDecided] = useState<Record<string, Decided>>({});
   const [all, setAll] = useState(false);
 
@@ -454,21 +532,40 @@ export function AhoraWaiting({
     setDecided((held) => ({ ...held, [action.id]: { action, state: 'applying' } }));
     try {
       const answer = await approve.mutateAsync({ id: action.id });
-      const executed =
-        answer.outcome.ok && answer.action.status === 'executed' && answer.action.receipt !== null;
-      setDecided((held) => ({
-        ...held,
-        [action.id]: {
-          action,
-          state: executed ? 'applied' : answer.outcome.ok ? 'approved' : 'failed',
-          ...(answer.outcome.ok ? {} : { error: answer.outcome.error ?? answer.outcome.code }),
-        },
-      }));
+      setDecided((held) => ({ ...held, [action.id]: { action, ...decidedOf(action, answer) } }));
     } catch (error) {
       setDecided((held) => ({
         ...held,
         [action.id]: { action, state: 'failed', error: liveErrorText(error, locale, copy.failed) },
       }));
+    }
+  };
+
+  /** «Deshacer»: the reverse Action is the person's decision, filed and approved in one step. */
+  const undo = async (action: LiveInboxAction) => {
+    const settle = (next: Partial<Decided>) =>
+      setDecided((held) => {
+        const entry = held[action.id];
+        return entry ? { ...held, [action.id]: { ...entry, ...next } } : held;
+      });
+    settle({ undo: 'undoing', undoError: undefined });
+    try {
+      const reverse = await revert.mutateAsync(action.id);
+      const answer = await approve.mutateAsync({ id: reverse.action.id });
+      const back = decidedOf(reverse.action, answer);
+      if (back.state === 'failed')
+        settle({ undo: undefined, undoError: back.error ?? copy.failed });
+      else
+        settle({
+          undo:
+            back.state === 'applied'
+              ? 'undone'
+              : back.state === 'sent'
+                ? 'undo_sent'
+                : 'undo_approved',
+        });
+    } catch (error) {
+      settle({ undo: undefined, undoError: liveErrorText(error, locale, copy.failed) });
     }
   };
 
@@ -519,6 +616,7 @@ export function AhoraWaiting({
               decided={row.action ? decided[row.action.id] : undefined}
               key={row.key}
               onApply={(action) => void apply(action)}
+              onUndo={(action) => void undo(action)}
               row={row}
             />
           ))

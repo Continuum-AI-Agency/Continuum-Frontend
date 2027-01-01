@@ -83,8 +83,8 @@ for (const { locale, messages } of [
     });
     it('formats confidence, evidence and request counts without exposing raw diagnostics', () => {
       const message = goalChecklistBlocker('Confidence 0.50 is below the required 0.80.', t);
-      expect(message).toContain(locale === 'en' ? '0.50' : '0,50');
-      expect(message).toContain(locale === 'en' ? '0.80' : '0,80');
+      expect(message).toContain(locale === 'pt-BR' ? '0,50' : '0.50');
+      expect(message).toContain(locale === 'pt-BR' ? '0,80' : '0.80');
       expect(goalChecklistBlocker('Raw provider diagnostic in English', t)).not.toContain(
         'Raw provider',
       );

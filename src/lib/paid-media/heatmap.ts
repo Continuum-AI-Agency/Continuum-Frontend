@@ -1,6 +1,7 @@
 import type { useTranslations } from 'next-intl';
 import type { UiLocale } from '@/i18n/config';
 import { formatDecimal } from '@/lib/format/decimal';
+import { intlNumberFormat } from '@/lib/format/numberLocale';
 import type { CampaignPerformanceMetricKey } from '@/lib/paid-media/performance-types';
 
 export type MatrixMetricDirection = 'higher' | 'lower' | 'neutral';
@@ -111,7 +112,7 @@ function numberFormatter(
               ...(kind === 'compact' ? { notation: 'compact' as const } : {}),
               maximumFractionDigits: 1,
             };
-    formatter = new Intl.NumberFormat(locale, options);
+    formatter = intlNumberFormat(locale, options);
     formatters.set(key, formatter);
   }
   return formatter;

@@ -11,7 +11,8 @@ afterEach(cleanup);
 const locales = [
   { locale: 'en', admin: en, valid: '125.75', foreign: '125,75', over: '1,000.01' },
   { locale: 'pt-BR', admin: pt, valid: '125,75', foreign: '125.75', over: '1.000,01' },
-  { locale: 'es', admin: es, valid: '125,75', foreign: '125.75', over: '1.000,01' },
+  // Spanish reads and writes Mexico's marks (owner, 2026-12-29).
+  { locale: 'es', admin: es, valid: '125.75', foreign: '125,75', over: '1,000.01' },
 ] as const;
 describe('BrandAccessEditor locale and USD identity', () => {
   for (const { locale, admin, valid, foreign, over } of locales)

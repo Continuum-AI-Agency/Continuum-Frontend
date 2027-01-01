@@ -556,6 +556,7 @@ export function ahoraSceneHistory(
         summary: s('Read back on Meta', 'Leído de vuelta en Meta'),
         revertPayload: null,
         platformRef: `done-${seed}`,
+        verified: true,
       },
       updatedAt: decidedAt,
     });

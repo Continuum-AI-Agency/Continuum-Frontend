@@ -16,6 +16,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import * as React from 'react';
 import { useTheme } from '@/components/theme-provider';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type { ActionStatus } from '@/lib/types/dco';
 import { cn } from '@/lib/utils';
 import { type DashboardText, dashboardScopeLabel } from './dashboardPresentation';
@@ -543,7 +544,7 @@ export function ObservabilityLightweightChart({
             id: entry.id,
             label: entry.label,
             color: entry.color,
-            value: value.toLocaleString(uiLocale, { maximumFractionDigits: 2 }),
+            value: value.toLocaleString(intlNumberLocale(uiLocale), { maximumFractionDigits: 2 }),
           };
         })
         .filter((row): row is { id: string; label: string; color: string; value: string } =>

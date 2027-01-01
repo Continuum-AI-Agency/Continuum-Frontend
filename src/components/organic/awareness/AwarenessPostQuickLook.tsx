@@ -12,6 +12,7 @@ import { formatDecimal } from '@/lib/format/decimal';
 import { SquareArrowOutUpRight } from '@/components/icons';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { UiLocale } from '@/i18n/config';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { hookRateTextColor } from '@/lib/organic/hook-rate-color';
 import { type AwarenessTopPost, postKindLabel } from './types';
 
@@ -69,7 +70,7 @@ export function AwarenessPostQuickLook({
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-xs text-muted-foreground">{uiText('views_69c4045')}</span>
           <span className="text-sm font-semibold tabular-nums">
-            {post.views.toLocaleString(uiLocale)}
+            {post.views.toLocaleString(intlNumberLocale(uiLocale))}
           </span>
         </div>
       ) : null}

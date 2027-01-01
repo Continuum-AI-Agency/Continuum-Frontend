@@ -28,6 +28,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SkeletonText } from '@/components/ui/skeleton';
 import { READ_TIMEOUT_MS } from '@/lib/api/timeout';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { deriveEfficiency, formatCpa, formatCurrency, humanize } from '../../format';
 import * as typeScale from '../../typeScale';
@@ -266,7 +267,7 @@ function SuggestionCardSkeleton() {
   const uiLocale = useLocale();
   const exampleAmount = useMemo(
     () =>
-      new Intl.NumberFormat(uiLocale, {
+      new Intl.NumberFormat(intlNumberLocale(uiLocale), {
         minimumIntegerDigits: 3,
         useGrouping: false,
         maximumFractionDigits: 0,

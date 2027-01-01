@@ -7,6 +7,7 @@ import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
 import { paidDeltaIsGood } from '@/components/paid-media/metricDelta';
 import type { UiLocale } from '@/i18n/config';
 import { formatDecimal } from '@/lib/format/decimal';
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import type { DailyMetric } from '@/types/timeline';
 
@@ -29,7 +30,7 @@ type PerformanceDetailsProps = {
 };
 
 function formatCurrency(value: number, locale: UiLocale = 'en'): string {
-  return new Intl.NumberFormat(locale, {
+  return intlNumberFormat(locale, {
     style: 'currency',
     currency: 'USD',
     minimumFractionDigits: 2,
@@ -37,7 +38,7 @@ function formatCurrency(value: number, locale: UiLocale = 'en'): string {
 }
 
 function formatNumber(value: number, locale: UiLocale = 'en'): string {
-  return new Intl.NumberFormat(locale).format(value);
+  return new Intl.NumberFormat(intlNumberLocale(locale)).format(value);
 }
 
 function formatPercent(value: number, locale: UiLocale = 'en'): string {

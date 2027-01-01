@@ -19,6 +19,7 @@ import {
   type PaidCreativeVerdict,
 } from '@continuum/contracts';
 import { formatCurrency } from '@/components/paid-media/optimizer/format';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { creativeAngleLabel } from '@/lib/paid-media/creativeDisplayLabels';
 
 // The funnel filter, the thin-evidence rule and the two selectors moved into
@@ -86,9 +87,10 @@ export const categoryValueLabel = (
 export const percent = (value: number | null, locale: UiLocale = 'en'): string =>
   value === null
     ? '—'
-    : new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(
-        Math.round(value * 100) / 100,
-      );
+    : new Intl.NumberFormat(intlNumberLocale(locale), {
+        style: 'percent',
+        maximumFractionDigits: 0,
+      }).format(Math.round(value * 100) / 100);
 
 // Money in the AD ACCOUNT's currency, through the optimizer's formatter: an unknown code
 // prints the bare figure rather than "$", because "$" on a peso account misreads by ~20x.

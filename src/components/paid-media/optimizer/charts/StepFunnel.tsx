@@ -26,6 +26,7 @@ import { createOptimizerDisplayTranslate } from '@/lib/paid-media/optimizerTrans
 import { getOptimizationMetricDefinition } from '@continuum/contracts';
 import { useChartFormatters } from '@/components/charts/use-chart-formatters';
 import type { UiLocale } from '@/i18n/config';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { ChartEmpty } from './ChartStates';
 import { buildConversionFunnel, type FunnelStageOut, type FunnelWindow } from './vizData';
@@ -61,8 +62,14 @@ function formatRate(rate: number, locale: UiLocale): string {
   let formatters = RATE_FORMATTERS.get(locale);
   if (!formatters) {
     formatters = {
-      precise: new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }),
-      rounded: new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }),
+      precise: new Intl.NumberFormat(intlNumberLocale(locale), {
+        style: 'percent',
+        maximumFractionDigits: 1,
+      }),
+      rounded: new Intl.NumberFormat(intlNumberLocale(locale), {
+        style: 'percent',
+        maximumFractionDigits: 0,
+      }),
     };
     RATE_FORMATTERS.set(locale, formatters);
   }

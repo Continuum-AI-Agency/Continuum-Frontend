@@ -221,6 +221,8 @@ export const LIVE_ERROR_CODES = [
   'tool_unavailable',
   'transcript_too_long',
   'trend_not_found',
+  // A place named only retired catalog types that nothing offered replaces (catalog/index.ts).
+  'type_retired',
   'unauthorized',
   'undo_expired',
   'unknown_entity',

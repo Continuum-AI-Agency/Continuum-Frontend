@@ -5,6 +5,7 @@ import {
   executionCardStateOf,
   executionDiffRowWords,
   executionVerificationSchema,
+  isOrganicPublishStep,
   organicParamsSchema,
 } from './executions';
 
@@ -104,7 +105,8 @@ const execution = (
 
 describe('the card on a planner fix', () => {
   it('says applied only after the planner read it back', () => {
-    expect(executionCardStateOf(execution({}))).toBe('not_applied');
+    // Done with no read of the planner: sent, not confirmed (never "Aplicado").
+    expect(executionCardStateOf(execution({}))).toBe('sent_unconfirmed');
     expect(
       executionCardStateOf(
         execution({
@@ -114,6 +116,14 @@ describe('the card on a planner fix', () => {
         }),
       ),
     ).toBe('applied');
+    // Production files the planner row's read under `receipt` (plannerFix.ts PLANNER_METHOD): a
+    // read that matched confirms the fix; one that did not match does not.
+    const planner = (matched: boolean) =>
+      execution({
+        result: { verified: { at: 'now', method: 'receipt', matched, rows: [] } } as never,
+      });
+    expect(executionCardStateOf(planner(true))).toBe('applied');
+    expect(executionCardStateOf(planner(false))).toBe('sent_unconfirmed');
   });
 
   it('keeps an approve step applied on its own word, as before', () => {
@@ -122,6 +132,30 @@ describe('the card on a planner fix', () => {
         execution({ params: { kind: 'organic', draftId: DRAFT, publish: false } as never }),
       ),
     ).toBe('applied');
+  });
+
+  it('calls a published post applied only once it was read back (apply-reread-3)', () => {
+    const publish = { kind: 'organic', draftId: DRAFT, publish: true } as never;
+    const post = (verified: unknown) =>
+      execution({ params: publish, result: { verified } as never });
+    const read = (matched: boolean, actual: string | null, method = 'platform_read') => ({
+      at: 'now',
+      method,
+      matched,
+      rows: [{ field: 'post', label: 'Post', expected: '180001', actual }],
+    });
+    // The platform showed the post: «Aplicado».
+    expect(executionCardStateOf(post(read(true, '180001')))).toBe('applied');
+    // The publish was taken, but no read showed it (a failed read, or one that found nothing):
+    // «Enviado · sin confirmar», never «No se aplicó» — saying it failed invites a second post.
+    expect(executionCardStateOf(post(read(false, null)))).toBe('sent_unconfirmed');
+    expect(executionCardStateOf(post(read(false, null, 'receipt')))).toBe('sent_unconfirmed');
+    // A publish stored before read-backs carries none.
+    expect(executionCardStateOf(post(null))).toBe('sent_unconfirmed');
+    expect(isOrganicPublishStep(publish)).toBe(true);
+    expect(isOrganicPublishStep({ kind: 'organic', op: 'delivery_check', publish: true })).toBe(
+      false,
+    );
   });
 
   it('does not name Meta for a plan with no paid change', () => {

@@ -20,6 +20,7 @@ type CatalogTranslator = ReturnType<typeof useTranslations<'onboarding'>>;
 // zero, because a zero is a fact and "we could not read this" is not.
 
 import type { CampaignMoney, ImportElementCatalogResponse } from '@continuum/contracts';
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 
 export const CATALOG_DEFAULT_CURRENCY = 'USD';
 
@@ -57,14 +58,14 @@ export function readPrice(
   if (!typed) return { ok: true, price: null };
   const invalid = (reason: PriceIssueCode): PriceReading => ({ ok: false, raw: typed, reason });
   if (typed.length > 100) return invalid('priceOutOfRange');
-  const parts = new Intl.NumberFormat(locale).formatToParts(1234567.89);
+  const parts = new Intl.NumberFormat(intlNumberLocale(locale)).formatToParts(1234567.89);
   const decimal = parts.find((part) => part.type === 'decimal')?.value ?? '.';
   const group = parts.find((part) => part.type === 'group')?.value ?? ',';
   let bare = typed;
   try {
     const symbols = new Set([
       currency.toUpperCase(),
-      ...new Intl.NumberFormat(locale, { style: 'currency', currency })
+      ...intlNumberFormat(locale, { style: 'currency', currency })
         .formatToParts(1)
         .filter((part) => part.type === 'currency')
         .map((part) => part.value),

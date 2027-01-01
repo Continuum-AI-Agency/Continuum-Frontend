@@ -16,6 +16,7 @@ import { MetricStrip } from '@/components/shared/MetricStrip';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCompetitiveReport } from '@/lib/api/competitorSpy';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
 import { CompetitorAngleMatrix } from './CompetitorAngleMatrix';
 import { CompetitorPatternTable } from './CompetitorPatternTable';
@@ -189,15 +190,17 @@ function ReportSections({
             items={[
               {
                 label: uiText('competitors_e699b0b'),
-                value: report.sourceCounts.competitors.toLocaleString(uiLocale),
+                value: report.sourceCounts.competitors.toLocaleString(intlNumberLocale(uiLocale)),
               },
               {
                 label: uiText('ads_analyzed_beec826'),
-                value: report.sourceCounts.competitorSnapshots.toLocaleString(uiLocale),
+                value: report.sourceCounts.competitorSnapshots.toLocaleString(
+                  intlNumberLocale(uiLocale),
+                ),
               },
               {
                 label: uiText('gaps_found_a19d80e'),
-                value: report.gaps.length.toLocaleString(uiLocale),
+                value: report.gaps.length.toLocaleString(intlNumberLocale(uiLocale)),
               },
             ]}
           />

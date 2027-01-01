@@ -105,7 +105,7 @@ export function syntheticWeek(start = '2099-01-05', opts: { withTray?: boolean }
     badge: { label: 'Sugerencia', tone: 'info' },
     tone: 'info',
     entity: { level: 'suggestion', id: days[5] as string, name: 'Pilar: Calidad de ejemplo' },
-    action: { label: 'Pedir esta pieza', kind: 'ask', value: 'Armá una pieza para el sábado' },
+    action: { label: 'Pedir esta pieza', kind: 'ask', value: 'Arma una pieza para el sábado' },
   });
   if (opts.withTray) {
     columns.push({

@@ -9,6 +9,7 @@ import {
 } from 'next-intl';
 import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { apiRendersApi } from '@/StudioCanvas/nodes/api-render/apiRendersApi';
 
 function audioText(
@@ -57,7 +58,11 @@ export function RenderFileSpecs({
 
   const translateUi = useUiTranslations('forge');
   const number = useMemo(
-    () => new Intl.NumberFormat(decimalLocale, { maximumFractionDigits: 3, useGrouping: false }),
+    () =>
+      new Intl.NumberFormat(intlNumberLocale(decimalLocale), {
+        maximumFractionDigits: 3,
+        useGrouping: false,
+      }),
     [decimalLocale],
   );
 

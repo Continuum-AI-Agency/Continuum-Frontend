@@ -17,6 +17,7 @@ import { formatCount } from '@/components/competitors/postStats';
 import { renderToStaticMarkup } from '@/i18n/__tests__/render';
 import { competitorStateLabel, localizeCompetitorCopy } from '@/i18n/competitorCopy';
 import { ApiError } from '@/lib/api/errors';
+import { intlNumberFormat } from '@/lib/format/numberLocale';
 import commonEn from '../../../messages/common/en.json';
 import commonEs from '../../../messages/common/es.json';
 import commonPt from '../../../messages/common/pt-BR.json';
@@ -24,7 +25,7 @@ import en from '../../../messages/competitor/en.json';
 import es from '../../../messages/competitor/es.json';
 import pt from '../../../messages/competitor/pt-BR.json';
 import { AdSnapshotCard } from './AdSnapshotCard';
-import { formatCompetitorNumber } from './brandVisuals';
+import { compactCount, formatCompetitorNumber } from './brandVisuals';
 import { competitorHealthChip, competitorHealthGuidance } from './competitorHealth';
 import { GapBadge } from './report/GapBadge';
 import {
@@ -124,12 +125,10 @@ for (const [locale, messages, common] of locales) {
     });
     test('formats native counts, percentages, USD precision and country names independently of stored values', () => {
       expect(formatCount(12500, locale)).toBe(
-        new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(
-          12500,
-        ),
+        intlNumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(12500),
       );
       expect(formatOutlier(3.25, locale)).toBe(
-        new Intl.NumberFormat(locale, {
+        intlNumberFormat(locale, {
           useGrouping: false,
           minimumFractionDigits: 1,
           maximumFractionDigits: 1,
@@ -138,13 +137,13 @@ for (const [locale, messages, common] of locales) {
       expect(formatOutlier(12.5, locale)).toBe('13x');
       expect(formatOutlier(null, locale)).toBeNull();
       expect(formatCompetitorNumber(0.00000001, locale)).toBe(
-        new Intl.NumberFormat(locale, { maximumSignificantDigits: 21 }).format(0.00000001),
+        intlNumberFormat(locale, { maximumSignificantDigits: 21 }).format(0.00000001),
       );
       expect(percent(0.375, locale)).toBe(
-        new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(0.38),
+        intlNumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(0.38),
       );
       expect(money(12.5, locale)).toBe(
-        new Intl.NumberFormat(locale, {
+        intlNumberFormat(locale, {
           style: 'currency',
           currency: 'USD',
           minimumFractionDigits: 2,
@@ -274,3 +273,13 @@ for (const [locale, messages, common] of locales) {
     });
   });
 }
+
+describe("Brand Monitor figures in Spanish read Mexico's marks (owner, 2026-12-29)", () => {
+  test('outliers, counts and compact figures use a decimal point and a comma between thousands', () => {
+    expect(formatOutlier(0.3, 'es')).toBe('0.3x');
+    expect(formatOutlier(3.25, 'es')).toBe('3.3x');
+    expect(formatCompetitorNumber(10615, 'es')).toBe('10,615');
+    expect(formatCount(12500, 'es')).toBe('12.5\u00a0mil');
+    expect(compactCount(25000, 'es')).toBe('25\u00a0mil');
+  });
+});

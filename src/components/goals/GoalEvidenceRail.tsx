@@ -44,6 +44,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import type { UiLocale } from '@/i18n/config';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type { GoalWorkspaceView } from '@/lib/goals/models';
 import { readPrice } from '@/lib/onboarding/catalog';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
@@ -68,7 +69,7 @@ type GoalEvidenceRailProps = {
 };
 
 export function parseGoalNumericInput(raw: string, locale: UiLocale = 'en'): number | null {
-  const parts = new Intl.NumberFormat(locale).formatToParts(12345.6);
+  const parts = new Intl.NumberFormat(intlNumberLocale(locale)).formatToParts(12345.6);
   const group = parts.find((p) => p.type === 'group')?.value ?? ',';
   const decimal = parts.find((p) => p.type === 'decimal')?.value ?? '.';
   const escape = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -744,7 +745,7 @@ export function GoalEvidenceRail({
                   inputMode="decimal"
                   value={response}
                   onChange={(event) => setResponse(event.target.value)}
-                  placeholder={new Intl.NumberFormat(uiLocale, {
+                  placeholder={new Intl.NumberFormat(intlNumberLocale(uiLocale), {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
                   }).format(0)}

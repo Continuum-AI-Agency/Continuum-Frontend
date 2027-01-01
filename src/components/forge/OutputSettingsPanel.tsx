@@ -19,7 +19,7 @@ import {
   unflattenEncodeSettings,
 } from '@continuum/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import { useFormatter, useTranslations as useUiTranslations } from 'next-intl';
+import { useLocale, useTranslations as useUiTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { RotateCcw, Spinner, X } from '@/components/icons';
 import { Button } from '@/components/ui/button';
@@ -34,6 +34,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from '@/components/ui/toast-imperative';
 import { http } from '@/lib/api/http';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { apiRendersApi } from '@/StudioCanvas/nodes/api-render/apiRendersApi';
 import { FORGE_STALE_MS, forgeQueryKeys } from './queryKeys';
 
@@ -241,8 +242,10 @@ export function EncodeSettingsFields({
   onClear?: (key: EncodeSettingKey) => void;
 }) {
   const translateUi = useUiTranslations('forge');
-  const formatter = useFormatter();
-  const formatNumber = (value: number) => formatter.number(value, { maximumFractionDigits: 3 });
+  const numberFormat = new Intl.NumberFormat(intlNumberLocale(useLocale()), {
+    maximumFractionDigits: 3,
+  });
+  const formatNumber = (value: number) => numberFormat.format(value);
   const fileLabel = (file: EncodeFileContainer) =>
     file === 'gif' ? translateUi('gifLoop') : FILE_LABEL[file];
 

@@ -9,6 +9,7 @@ import { formatDecimal } from '@/lib/format/decimal';
 
 import { ORGANIC_BEST_TIMES_MIN_POSTS, type OrganicBestTimes } from '@continuum/contracts';
 import type { UiLocale } from '@/i18n/config';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
@@ -74,7 +75,8 @@ export function BestTimeTiles({ bestTimes }: { bestTimes: OrganicBestTimes }) {
             </p>
             <p className="text-xs text-muted-foreground tabular-nums">
               {uiText.rich('sentence_04450c246971', {
-                interactions: () => Math.round(top.medianInteractions).toLocaleString(uiLocale),
+                interactions: () =>
+                  Math.round(top.medianInteractions).toLocaleString(intlNumberLocale(uiLocale)),
                 count: top.postCount,
               })}
             </p>

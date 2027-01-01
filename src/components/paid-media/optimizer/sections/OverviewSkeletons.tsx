@@ -11,6 +11,7 @@ import { useMemo } from 'react';
 // below never move. Borderless: bars on the page, never a card-shaped box (redesign constraint).
 
 import { SkeletonText } from '@/components/ui/skeleton';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { KpiRow } from '../components/KpiTile';
 import * as typeScale from '../typeScale';
@@ -124,7 +125,8 @@ export function PlatformComparisonSkeleton({
   const uiText = useTranslations('scale');
   const uiLocale = useLocale();
   const exampleAmount = useMemo(
-    () => new Intl.NumberFormat(uiLocale, { maximumFractionDigits: 0 }).format(19598),
+    () =>
+      new Intl.NumberFormat(intlNumberLocale(uiLocale), { maximumFractionDigits: 0 }).format(19598),
     [uiLocale],
   );
   if (hidden) {

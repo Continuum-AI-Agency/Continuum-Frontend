@@ -69,6 +69,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { resolveAdsetName } from '../adsetName';
 import { attributeTransfers, type TransferAttribution } from '../charts/chartData';
@@ -1303,7 +1304,7 @@ export function OptimizerActionsPortfolioGroup({
             {headerLead}
             <h3 className="font-semibold text-base tracking-tight">{portfolio.name}</h3>
             <span className="font-mono font-semibold text-primary-ink text-sm tabular-nums">
-              {waitingCount.toLocaleString(uiLocale)}
+              {waitingCount.toLocaleString(intlNumberLocale(uiLocale))}
               <span className="sr-only"> {uiText('waiting_80cfa3e')}</span>
             </span>
           </div>
@@ -1779,7 +1780,10 @@ export function queueSentence(
         : groups
             .map((group) =>
               uiTranslate('queueSentenceGroup', {
-                count: slot({ text: group.count.toLocaleString(uiLocale), figure: true }),
+                count: slot({
+                  text: group.count.toLocaleString(intlNumberLocale(uiLocale)),
+                  figure: true,
+                }),
                 label: group.label.toLocaleLowerCase(uiLocale),
                 reason: triggerReason(group.trigger, createOptimizerDisplayTranslate(uiTranslate)),
                 hasImpact: group.impactPerDay > 0 ? 'yes' : 'no',
@@ -1798,7 +1802,7 @@ export function queueSentence(
             )
             .join('; ');
     const message = uiTranslate('queueSentence', {
-      count: slot({ text: waiting.toLocaleString(uiLocale), figure: true }),
+      count: slot({ text: waiting.toLocaleString(intlNumberLocale(uiLocale)), figure: true }),
       hasGroups: groups.length > 1 ? 'yes' : 'no',
       details,
     });

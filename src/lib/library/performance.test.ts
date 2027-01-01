@@ -61,6 +61,20 @@ describe('performance formatters — null is not zero', () => {
   });
 });
 
+describe("performance formatters — Spanish reads Mexico's marks (owner, 2026-12-29)", () => {
+  it('groups with a comma and writes a decimal point, never Spain\'s "32.270" or "9,70 %"', () => {
+    expect(formatCount(32270, 'es')).toBe('32,270');
+    expect(formatMoney(1234.5, 'es')).toBe('$1,234.50');
+    expect(formatRate(0.097, 'es')).toBe('9.70%');
+    expect(formatMultiple(2.41, 'es')).toBe('2.41×');
+  });
+
+  it('leaves Portuguese on its own marks', () => {
+    expect(formatCount(32270, 'pt-BR')).toBe('32.270');
+    expect(formatMoney(1234.5, 'pt-BR')).toBe('$1.234,50');
+  });
+});
+
 describe('leadingRollup', () => {
   it('names the highest measured ROAS as the leader', () => {
     const winner = rollup({ versionNumber: 2, roas: 3.1 });

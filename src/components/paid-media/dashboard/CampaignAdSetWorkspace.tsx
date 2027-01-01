@@ -103,6 +103,7 @@ const ObservabilityLightweightChart = dynamic(
   { ssr: false },
 );
 
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type { PaidMediaPlatform } from '@/lib/paid-media/performance-types';
 import type { PaidMetricsComparison, PaidMetricsTrendPoint } from './PerformanceDetails';
 import { type PaidMediaTimeRange, resolveTimeRangeWindow, toMetricsRange } from './timeRange';
@@ -219,7 +220,7 @@ const RAIL_SCROLL_HEIGHT_CLASS = 'h-full';
 const HOURLY_SLICE_OPTIONS: HourlySliceOption[] = [6, 12, 24, 48, 'all'];
 
 function formatNumber(value: number, uiLocale: UiLocale = 'en'): string {
-  return new Intl.NumberFormat(uiLocale).format(value);
+  return new Intl.NumberFormat(intlNumberLocale(uiLocale)).format(value);
 }
 
 function formatPercent(value: number, uiLocale: UiLocale = 'en'): string {

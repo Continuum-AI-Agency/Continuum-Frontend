@@ -110,6 +110,29 @@ describe('CompetitionWallView', () => {
     expect(within(own).getByText(/Gasto 30 días/)).toBeTruthy();
   });
 
+  // Money on the wall reads as every Live figure does (symbol, ISO code, Mexico's marks in
+  // Spanish), never in the browser's own locale ("MX$1,500", "1.500 $").
+  it('spells the own ads’ spend with the shared Live money form', async () => {
+    render(
+      <Providers>
+        <Competition.CompetitionWallView
+          filters={{}}
+          onFilters={() => undefined}
+          wall={SYNTHETIC_WALL}
+        />
+      </Providers>,
+    );
+    const own = screen.getByTestId('competition-own-ads');
+    expect(within(own).getByText('Gasto 30 días: $1,500 MXN')).toBeTruthy();
+    const { ownAdReference } = await import('./CompetitionWall');
+    const reference = ownAdReference(
+      SYNTHETIC_BRAND_ID,
+      SYNTHETIC_WALL.own[0] as (typeof SYNTHETIC_WALL.own)[number],
+      'en',
+    );
+    expect(reference.figure).toBe('Gasto 30 días: $1,500 MXN');
+  });
+
   it('announces the new launches, by competitor', () => {
     render(
       <Providers>
@@ -299,6 +322,62 @@ describe('a wall ad handed to the Live chat', () => {
       const own = screen.getAllByTestId('competition-own-ad')[0] as HTMLElement;
       fireEvent.click(within(own).getByTestId('competition-ask-jaina'));
       expect(parseLiveReference(sent[1])).toMatchObject({ kind: 'own_ad' });
+    } finally {
+      window.removeEventListener(LIVE_REFERENCE_EVENT, listen);
+    }
+  });
+});
+
+// A competitor's video showed a blank frame until it loaded: the wall had only the video file. The
+// Backend now keeps the still Meta shows before the video plays (`posterUrl`).
+describe('a competitor video', () => {
+  const [first, ...rest] = SYNTHETIC_WALL.ads;
+  const VIDEO_WALL = {
+    ...SYNTHETIC_WALL,
+    ads: [
+      {
+        ...(first as (typeof SYNTHETIC_WALL.ads)[number]),
+        creativeUrl: 'https://example.com/ad-1.mp4',
+        posterUrl: 'https://example.com/ad-1.poster',
+      },
+      ...rest,
+    ],
+  };
+
+  it('shows its poster frame before it plays', () => {
+    render(
+      <Providers>
+        <Competition.CompetitionWallView filters={{}} onFilters={() => undefined} wall={VIDEO_WALL} />
+      </Providers>,
+    );
+    const card = screen.getAllByTestId('competition-ad')[0] as HTMLElement;
+    const video = card.querySelector('video');
+    expect(video?.getAttribute('src')).toBe('https://example.com/ad-1.mp4');
+    expect(video?.getAttribute('poster')).toBe('https://example.com/ad-1.poster');
+  });
+
+  it('hands the chat its poster as the picture, never the video file', async () => {
+    const { LIVE_REFERENCE_EVENT } = await import('../composer/references');
+    const { parseLiveReference } = await import('@continuum/contracts');
+    const sent: unknown[] = [];
+    const listen = (event: Event) => sent.push((event as CustomEvent).detail);
+    window.addEventListener(LIVE_REFERENCE_EVENT, listen);
+    try {
+      render(
+        <Providers>
+          <Competition.CompetitionWallView
+            filters={{}}
+            onFilters={() => undefined}
+            wall={VIDEO_WALL}
+          />
+        </Providers>,
+      );
+      const card = screen.getAllByTestId('competition-ad')[0] as HTMLElement;
+      fireEvent.click(within(card).getByTestId('competition-ask-jaina'));
+      expect(parseLiveReference(sent[0])).toMatchObject({
+        kind: 'competitor_ad',
+        thumbnailUrl: 'https://example.com/ad-1.poster',
+      });
     } finally {
       window.removeEventListener(LIVE_REFERENCE_EVENT, listen);
     }

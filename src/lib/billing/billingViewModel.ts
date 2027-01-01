@@ -13,6 +13,7 @@ import {
   planCodeSchema,
   usdToCredits,
 } from '@continuum/contracts';
+import { intlNumberFormat, intlNumberLocale } from '@/lib/format/numberLocale';
 
 // Pure mapping from the billing-api overview to what Settings → Billing renders. No React,
 // no fetching — so every state the panel can be in is decided (and unit-tested) here.
@@ -139,7 +140,7 @@ export type ContractBillingView = {
 export type BillingView = SelfServeBillingView | ContractBillingView;
 
 export function formatUsd(amount: number, currency = 'usd', locale = 'en-US'): string {
-  return new Intl.NumberFormat(locale, {
+  return intlNumberFormat(locale, {
     style: 'currency',
     currency: currency.toUpperCase(),
     minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
@@ -148,7 +149,7 @@ export function formatUsd(amount: number, currency = 'usd', locale = 'en-US'): s
 }
 
 export function formatCredits(credits: number, locale = 'en-US'): string {
-  return credits.toLocaleString(locale);
+  return credits.toLocaleString(intlNumberLocale(locale));
 }
 
 function featuresFor(

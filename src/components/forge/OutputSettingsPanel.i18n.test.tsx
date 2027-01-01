@@ -20,11 +20,14 @@ describe('localized encode settings', () => {
       locale: 'pt-BR' as const,
       messages: { common: commonPt, forge: forgePt },
       frameRate: 'Taxa de quadros',
+      rate: '29,97 fps',
     },
     {
       locale: 'es' as const,
       messages: { common: commonEs, forge: forgeEs },
       frameRate: 'Frecuencia de fotogramas',
+      // Spanish writes Mexico's decimal point (owner, 2026-12-29).
+      rate: '29.97 fps',
     },
   ]) {
     test(`${entry.locale}: formats rates without changing the encoder value`, async () => {
@@ -40,7 +43,7 @@ describe('localized encode settings', () => {
       );
 
       const trigger = screen.getByRole('combobox', { name: entry.frameRate });
-      expect(trigger.textContent).toContain('29,97 fps');
+      expect(trigger.textContent).toContain(entry.rate);
       fireEvent.click(trigger);
       await screen.findByRole('option', { name: '24 fps' });
       chooseOption('24 fps');

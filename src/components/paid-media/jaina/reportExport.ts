@@ -838,7 +838,7 @@ export function formatMetricValueForPdf(
   if (typedMetric.format === 'percentage' || typedMetric.suffix === '%') {
     return `${value}%`;
   }
-  const formatted = value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const formatted = value.toLocaleString('en-US', { maximumFractionDigits: 2 });
   return `${typedMetric.prefix || ''}${formatted}${typedMetric.suffix || ''}`;
 }
 

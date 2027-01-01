@@ -18,8 +18,10 @@ import { formatCurrency } from '../../format';
 import {
   connectedTotals,
   kindWords,
+  platformList,
   platformSpendFigure,
   rankedKinds,
+  unreadPlatforms,
 } from './accountPlatformMetricsModel';
 import { AD_PLATFORMS, type AdPlatform, PLATFORM_NAMES } from './platformTabsModel';
 
@@ -36,6 +38,8 @@ export type ComparisonColumn = {
    *  (`results_by_kind[kind].results`) — only when the whole row is one currency. */
   shareOfResults: number | null;
   cheapest: boolean;
+  /** The producer read nothing from this platform in the window: no figure, not "0". */
+  unread: boolean;
 };
 
 export type PlatformComparison = {
@@ -51,7 +55,9 @@ export type PlatformComparison = {
   /** The row's one currency, or null when the columns do not share one. */
   currency: string | null;
   cheapest: { platform: AdPlatform; costPerResult: number } | null;
-  /** Only when the row is one currency. */
+  /** Connected platforms the producer did not read in the window, in column order. */
+  unread: AdPlatform[];
+  /** Only when the row is one currency and every column was read. */
   totals: {
     currency: string;
     spend: number;
@@ -87,12 +93,17 @@ export function buildPlatformComparison(
   const rows = [...connectedTotals(metrics)].sort(byPlatformOrder);
   if (rows.length < 2) return null;
   const kind = comparedKind(metrics, rows);
+  // A platform that was not read has no figures to bill: its accounts' currencies (a Meta
+  // brand with USD and MXN accounts linked) never make the read columns "several currencies".
+  const unreadSet = new Set(unreadPlatforms(metrics));
+  const unread = rows.map((row) => row.platform).filter((platform) => unreadSet.has(platform));
+  const billed = rows.filter((row) => !unreadSet.has(row.platform));
 
   const currencies = [
-    ...new Set(rows.flatMap((row) => (row.currency == null ? [] : [row.currency]))),
+    ...new Set(billed.flatMap((row) => (row.currency == null ? [] : [row.currency]))),
   ];
   const oneCurrency =
-    rows.every((row) => row.currency != null) && currencies.length === 1
+    billed.length > 0 && billed.every((row) => row.currency != null) && currencies.length === 1
       ? (currencies[0] ?? null)
       : null;
 
@@ -116,24 +127,27 @@ export function buildPlatformComparison(
     .sort((a, b) => a.costPerResult - b.costPerResult);
   const cheapest = oneCurrency != null && priced.length >= 2 ? (priced[0] ?? null) : null;
 
+  // A share of results leaves out what the unread platform bought: none is given then.
+  const shares = oneCurrency != null && totalResults > 0 && unread.length === 0;
   const columns = rows.map((row): ComparisonColumn => {
     const entry = kindOf(row);
+    const notRead = unreadSet.has(row.platform);
     return {
       platform: row.platform,
-      currency: row.currency,
-      spend: platformSpendFigure(row),
-      results: entry?.results ?? null,
-      costPerResult: entry?.cost_per_result ?? null,
-      shareOfResults:
-        oneCurrency != null && totalResults > 0 ? (entry?.results ?? 0) / totalResults : null,
+      currency: notRead ? null : row.currency,
+      spend: notRead ? null : platformSpendFigure(row),
+      results: notRead ? null : (entry?.results ?? null),
+      costPerResult: notRead ? null : (entry?.cost_per_result ?? null),
+      shareOfResults: shares ? (entry?.results ?? 0) / totalResults : null,
       cheapest: cheapest?.platform === row.platform,
+      unread: notRead,
     };
   });
 
   const kindSpend = rows.reduce((sum, row) => sum + (kindOf(row)?.spend ?? 0), 0);
   const accountSpend = metrics.spend_by_currency[0]?.spend ?? 0;
   const totals =
-    oneCurrency != null && metrics.spend_by_currency.length === 1
+    oneCurrency != null && metrics.spend_by_currency.length === 1 && unread.length === 0
       ? {
           currency: oneCurrency,
           spend: accountSpend,
@@ -142,8 +156,8 @@ export function buildPlatformComparison(
         }
       : null;
 
-  const shareOf = oneCurrency != null && kindTotal != null ? kind : null;
-  return { kind, shareOf, columns, currencies, currency: oneCurrency, cheapest, totals };
+  const shareOf = shares && kindTotal != null ? kind : null;
+  return { kind, shareOf, columns, currencies, currency: oneCurrency, cheapest, unread, totals };
 }
 
 function listed(parts: string[], uiTranslate?: ScaleCopy): string {
@@ -162,21 +176,31 @@ export function cheapestSentence(
   uiTranslate?: ScaleCopy,
   uiLocale: UiLocale = 'en',
 ): string {
+  // With fewer than two platforms read there is nothing to compare: say which one was not read
+  // rather than a billing sentence about the accounts of a platform that has no figures.
+  if (row.unread.length > 0 && row.columns.length - row.unread.length < 2) {
+    const unread = platformList(row.unread, uiLocale);
+    return uiTranslate
+      ? uiTranslate('platformComparisonUnread', { unread, count: row.unread.length })
+      : `${unread} ${row.unread.length === 1 ? 'was' : 'were'} not read in the window, so the platforms are not compared.`;
+  }
   if (row.currency == null) {
-    const bills = row.columns.map((column, index) => {
-      const where =
-        column.currency ??
-        (uiTranslate ? uiTranslate('several_currencies_084d637') : 'several currencies');
-      if (uiTranslate)
-        return uiTranslate('platformBillingPart', {
-          first: index === 0 ? 'yes' : 'no',
-          platform: PLATFORM_NAMES[column.platform],
-          currency: where,
-        });
-      return index === 0
-        ? `${PLATFORM_NAMES[column.platform]} bills in ${where}`
-        : `${PLATFORM_NAMES[column.platform]} in ${where}`;
-    });
+    const bills = row.columns
+      .filter((column) => !column.unread)
+      .map((column, index) => {
+        const where =
+          column.currency ??
+          (uiTranslate ? uiTranslate('several_currencies_084d637') : 'several currencies');
+        if (uiTranslate)
+          return uiTranslate('platformBillingPart', {
+            first: index === 0 ? 'yes' : 'no',
+            platform: PLATFORM_NAMES[column.platform],
+            currency: where,
+          });
+        return index === 0
+          ? `${PLATFORM_NAMES[column.platform]} bills in ${where}`
+          : `${PLATFORM_NAMES[column.platform]} in ${where}`;
+      });
     return uiTranslate
       ? uiTranslate('helper_3ba1c64b76da', { v0: listed(bills, uiTranslate) })
       : `${listed(bills, uiTranslate)}, so their costs are not compared and nothing is added up.`;
@@ -206,7 +230,7 @@ export function cheapestSentence(
           v3: words.one,
           v4: listed(others, uiTranslate),
         })
-      : `${PLATFORM_NAMES[best.platform]} buys ${words.many} cheapest: ${formatCurrency(best.costPerResult, row.currency, uiLocale)} per ${words.one}, against ${listed(others, uiTranslate)}.`;
+      : `${PLATFORM_NAMES[best.platform]} gets ${words.many} cheapest: ${formatCurrency(best.costPerResult, row.currency, uiLocale)} per ${words.one}, against ${listed(others, uiTranslate)}.`;
   }
   const buyer = row.columns.find((column) => column.costPerResult != null);
   if (uiTranslate)
@@ -217,6 +241,6 @@ export function cheapestSentence(
         })
       : uiTranslate('platformNoBuyer', { kind: words.many });
   return buyer
-    ? `Only ${PLATFORM_NAMES[buyer.platform]} bought ${words.many} at a cost in the window.`
-    : `No platform bought ${words.many} at a cost in the window.`;
+    ? `Only ${PLATFORM_NAMES[buyer.platform]} had ${words.many} at a cost in the window.`
+    : `No platform had ${words.many} at a cost in the window.`;
 }

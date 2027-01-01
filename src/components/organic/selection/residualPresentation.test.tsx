@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent } from '@testing-library/react';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { render } from '@/i18n/__tests__/render';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { buildSeriesSet } from '@/lib/organic/blendAccounts';
 import type { SnapshotAccountResult } from '@/lib/organic/brandOrganicSnapshot';
 import { summarizeDraftMedia } from '@/lib/organic/draftMediaSummary';
@@ -115,7 +116,7 @@ for (const [locale, organic, common] of [
       expect(summary.windowLabel).toBe(t('trendWindowCurrent'));
       for (const days of [7, 365, 730])
         expect(formatTrendWindowDays(days, locale)).toBe(
-          new Intl.NumberFormat(locale, {
+          new Intl.NumberFormat(intlNumberLocale(locale), {
             style: 'unit',
             unit: days >= 365 ? 'year' : 'day',
             unitDisplay: 'narrow',
@@ -126,7 +127,7 @@ for (const [locale, organic, common] of [
       expect(view.getByText('Authored signal title')).toBeTruthy();
       expect(view.getByText(t('trendSignalType', { kind: 'question' }))).toBeTruthy();
       expect(view.container.textContent).toContain(
-        new Intl.NumberFormat(locale, {
+        new Intl.NumberFormat(intlNumberLocale(locale), {
           style: 'percent',
           maximumFractionDigits: 0,
           useGrouping: false,
@@ -205,14 +206,14 @@ for (const [locale, organic, common] of [
       expect(actual[0].name).toBe('Untitled post');
       expect(actual[1].name).toBe(t('creativeUntitledPost'));
       expect(actual[0].insightLine).toContain(
-        new Intl.NumberFormat(locale, {
+        new Intl.NumberFormat(intlNumberLocale(locale), {
           style: 'percent',
           maximumFractionDigits: 0,
           useGrouping: false,
         }).format(0.4),
       );
       expect(actual[0].insightLine).toContain(
-        new Intl.NumberFormat(locale, {
+        new Intl.NumberFormat(intlNumberLocale(locale), {
           style: 'percent',
           maximumFractionDigits: 0,
           useGrouping: false,

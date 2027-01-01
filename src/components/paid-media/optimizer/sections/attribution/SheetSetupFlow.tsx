@@ -18,6 +18,7 @@ import type {
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { PLATFORM_NAMES } from '../platforms/platformTabsModel';
 import {
@@ -288,7 +289,6 @@ function MappingFields({
 function MatchCheck({ state, kind }: { state: CheckState; kind: SheetMatchKeyKind | null }) {
   const uiText = useTranslations('scale');
   const uiLocale = useLocale();
-  const formatter = useFormatter();
   if (state.status === 'idle') return null;
   if (state.status === 'checking') {
     return (
@@ -334,7 +334,10 @@ function MatchCheck({ state, kind }: { state: CheckState; kind: SheetMatchKeyKin
         <p className="text-muted-foreground text-xs">
           {uiText('attributionInvalidRows', {
             count: report.rowsInvalid,
-            row: report.errors[0]?.row === undefined ? '—' : formatter.number(report.errors[0].row),
+            row:
+              report.errors[0]?.row === undefined
+                ? '—'
+                : new Intl.NumberFormat(intlNumberLocale(uiLocale)).format(report.errors[0].row),
             guidance: attributionCopy(
               'Check the date, conversion count, and mapped columns for this row.',
               uiText,

@@ -578,7 +578,7 @@ describe('localized platform actions preserve wire data', () => {
       expect(refusal.text).toContain('20%');
       expect(refusal.text).not.toContain('max_change_pct_per_cycle');
       expect(cardActionChange(write(RAISE_GOOGLE_BUDGET), 'MXN', t, locale)).toContain(
-        locale === 'en' ? '1,473.75' : locale === 'pt-BR' ? '1.473,75' : '1473,75',
+        locale === 'pt-BR' ? '1.473,75' : '1,473.75',
       );
       const original = JSON.stringify(RAISE_GOOGLE_BUDGET);
       expect(cardActionTitle(write(RAISE_GOOGLE_BUDGET), t, locale)).toContain('AGENCIA');

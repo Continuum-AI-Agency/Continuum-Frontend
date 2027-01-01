@@ -15,6 +15,7 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/h
 import { useOrganicInsights } from '@/hooks/useOrganicInsights';
 import { useOrganicPostDetail } from '@/hooks/useOrganicPostDetail';
 import { fetchOrganicAnalytics } from '@/lib/api/organicAnalytics.client';
+import { intlNumberFormat } from '@/lib/format/numberLocale';
 import { hookRateTextColor } from '@/lib/organic/hook-rate-color';
 import {
   buildOrganicCreativeRows,
@@ -44,9 +45,10 @@ type OrganicCreativesTableProps = {
 type DisplayRow = OrganicCreativeRow & { rank: number };
 
 function formatCompact(value: number, locale = 'en'): string {
-  return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(
-    value,
-  );
+  return intlNumberFormat(locale, {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(value);
 }
 
 // Top organic creatives ranked by reach (views for YouTube) as a dense, sortable

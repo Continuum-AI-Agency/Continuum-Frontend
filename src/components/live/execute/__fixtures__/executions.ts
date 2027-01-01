@@ -497,13 +497,13 @@ export function blockerExecutions(): Execution[] {
       '6 fotos nuevas del local',
       1,
       2,
-      'Hola, para la campaña de enero nos faltan 6 fotos nuevas. ¿Llegás para el viernes?',
+      'Hola, para la campaña de enero nos faltan 6 fotos nuevas. ¿Llegas para el viernes?',
     ),
     blocker(
       'Aprobar el copy y el creativo de enero',
       2,
       1,
-      'Hola, ya está listo el reel de enero con el copy nuevo. ¿Lo podés aprobar?',
+      'Hola, ya está listo el reel de enero con el copy nuevo. ¿Lo puedes aprobar?',
     ),
     blocker(
       'Precios de los planes nuevos',

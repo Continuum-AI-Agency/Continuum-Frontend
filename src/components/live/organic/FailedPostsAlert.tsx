@@ -14,12 +14,10 @@ import {
   organicRescheduleFailedResponseSchema,
   parseArchetypeData,
 } from '@continuum/contracts';
-import { format } from 'date-fns';
 import { useLocale } from 'next-intl';
 import * as React from 'react';
 import { OctagonAlert, TriangleAlert } from '@/components/icons';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Link } from '@/i18n/navigation';
@@ -29,6 +27,7 @@ import { cn } from '@/lib/utils';
 import { useArchetypeAction } from '../archetypes/actions';
 import { ActionButton, ArchetypeRoot, platformLabel } from '../archetypes/primitives';
 import type { ArchetypeRenderer, ArchetypeRendererProps } from '../archetypes/types';
+import { lazyPart } from '../now/lazyPart';
 import { useOptionalLiveContext } from '../shell/LiveContext';
 import { organicLocaleOf } from './copy';
 import { type PlannerLiveCopy, usePlannerLiveCopy } from './plannerLiveCopy';
@@ -55,7 +54,15 @@ const addDays = (dayId: string, days: number): string => {
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 };
-const localToday = (): string => format(new Date(), 'yyyy-MM-dd');
+/** The reader's own calendar day of a date, as a day id («2026-12-31»). */
+const localDayId = (date: Date): string =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const localToday = (): string => localDayId(new Date());
+// The date picker (react-day-picker and its locales, ~80 KB) only opens on «Otro momento», so it
+// is a chunk of its own rather than part of Ahora's first load.
+const CalendarPart = lazyPart('Calendar', () =>
+  import('@/components/ui/calendar').then((loaded) => loaded.Calendar),
+);
 const dayIdToDate = (dayId: string): Date => {
   const [year, month, day] = dayId.split('-').map(Number);
   return new Date(year ?? 2000, (month ?? 1) - 1, day ?? 1);
@@ -176,16 +183,20 @@ export function RescheduleWindow({
       </RadioGroup>
       {choice === 'other' ? (
         <div className="space-y-2">
-          <Calendar
-            className="rounded-lg border border-border/60 p-2"
-            defaultMonth={dayIdToDate(otherDay)}
-            disabled={{ before: dayIdToDate(today) }}
-            mode="single"
-            onSelect={(date) => {
-              if (date) setOtherDay(format(date, 'yyyy-MM-dd'));
-            }}
-            selected={dayIdToDate(otherDay)}
-          />
+          <React.Suspense
+            fallback={<div className="h-[17rem] rounded-lg border border-border/60" />}
+          >
+            <CalendarPart.Component
+              className="rounded-lg border border-border/60 p-2"
+              defaultMonth={dayIdToDate(otherDay)}
+              disabled={{ before: dayIdToDate(today) }}
+              mode="single"
+              onSelect={(date: Date | undefined) => {
+                if (date) setOtherDay(localDayId(date));
+              }}
+              selected={dayIdToDate(otherDay)}
+            />
+          </React.Suspense>
           <label className="flex items-center justify-between gap-2 font-medium text-muted-foreground text-xs">
             {copy.time}
             <select
@@ -334,7 +345,15 @@ function FailureRow({
         ) : null}
       </div>
       {done ? null : reschedulable ? (
-        <Popover onOpenChange={(next) => !busy && setOpen(next)} open={open}>
+        <Popover
+          onOpenChange={(next) => {
+            if (busy) return;
+            // The picker's chunk starts loading as the window opens, before «Otro momento».
+            if (next) CalendarPart.preload().catch(() => {});
+            setOpen(next);
+          }}
+          open={open}
+        >
           <PopoverTrigger
             render={
               <Button

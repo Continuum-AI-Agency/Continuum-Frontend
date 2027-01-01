@@ -18,6 +18,7 @@ import { useLocale, useTranslations } from 'next-intl';
 // in ./cardVisual; this file only draws it.
 
 import type * as React from 'react';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { cn } from '@/lib/utils';
 import { HeroFigure } from '../../../components/HeroFigure';
 import { figureProps, formatCurrency, formatPercent } from '../../../format';
@@ -658,7 +659,7 @@ function Strip({
             <HeroFigure className="text-foreground" kind="tile">
               {cell.kind === 'money'
                 ? formatCurrency(cell.value, currency, uiLocale)
-                : cell.value.toLocaleString(uiLocale)}
+                : cell.value.toLocaleString(intlNumberLocale(uiLocale))}
             </HeroFigure>
             <span className="text-muted-foreground text-xs">{cell.label}</span>
           </div>

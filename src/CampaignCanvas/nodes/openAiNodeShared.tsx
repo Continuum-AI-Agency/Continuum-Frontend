@@ -22,7 +22,7 @@ export const unitsToMicros = (units: number): number => Math.round(units * MICRO
 export const formatMicros = (micros: number | undefined, currency = 'USD'): string => {
   if (typeof micros !== 'number') return '—';
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency,
       maximumFractionDigits: 2,

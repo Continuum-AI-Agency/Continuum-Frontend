@@ -171,6 +171,30 @@ const input = (over: Partial<Parameters<typeof waitingRows>[0]> = {}) => ({
 });
 
 describe('waitingRows', () => {
+  it('spells a budget change in money with its code, and keeps the field text without one', () => {
+    const rowOf = (over: Partial<LiveInboxAction>, locale: 'es' | 'en' = 'es') =>
+      waitingRows({ ...input({ actions: [{ ...budget, ...over }] }), locale }).find(
+        (row) => row.key === 'action:budget',
+      );
+    expect(rowOf({}, 'en')?.why.change).toMatchObject({
+      before: '$1,200 MXN',
+      after: '$1,440 MXN',
+    });
+    expect(
+      rowOf({ spendEffect: { ...budget.spendEffect!, before: 85.5, after: 102.6 } })?.why.change,
+    ).toMatchObject({ before: '$85.50 MXN', after: '$103 MXN' });
+    // No currency, no opening figure, or another field: the source's own text stays.
+    for (const spendEffect of [
+      { ...budget.spendEffect!, currency: null },
+      { ...budget.spendEffect!, before: null },
+      { ...budget.spendEffect!, label: 'Presupuesto total' },
+    ])
+      expect(rowOf({ spendEffect })?.why.change).toMatchObject({
+        before: '$1,200',
+        after: '$1,440',
+      });
+  });
+
   it('orders a refused post, Scout, the changes to apply, an unconfirmed post, drafts, a conversation', () => {
     const rows = waitingRows(input());
     expect(rows.map((row) => row.key)).toEqual([
@@ -216,7 +240,10 @@ describe('waitingRows', () => {
     });
     expect(raised).toMatchObject({
       source: 'Jaina',
-      why: { change: { before: '$1,200', after: '$1,440', words: false, per: 'diarios' } },
+      // The field text carries no currency; the spend effect's figures read with their code.
+      why: {
+        change: { before: '$1,200 MXN', after: '$1,440 MXN', words: false, per: 'diarios' },
+      },
     });
   });
 
@@ -375,7 +402,12 @@ describe('waitingRows', () => {
         '1 aprobación de tu conversación con Claude y 3 borradores con la fecha vencida',
       );
       const en = waitingRows(
-        input({ posts: null, scouts: [], actions: [late('l-3', 'Anteayer', '2026-12-28 13:00')], locale: 'en' }),
+        input({
+          posts: null,
+          scouts: [],
+          actions: [late('l-3', 'Anteayer', '2026-12-28 13:00')],
+          locale: 'en',
+        }),
       );
       expect(en[0]).toMatchObject({
         title: '1 draft past its date',

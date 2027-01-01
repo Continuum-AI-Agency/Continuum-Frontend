@@ -7,6 +7,8 @@ import type { DragEvent, ReactNode } from 'react';
 import { ASSET_DRAG_MIME } from '@/components/library/views/assetDrag';
 import * as brandContext from '@/components/providers/ActiveBrandProvider';
 import { render, renderHook } from '@/i18n/__tests__/render';
+import { uiErrorSentence } from '@/i18n/errorMessages';
+import { intlNumberFormat } from '@/lib/format/numberLocale';
 import * as activity from '@/lib/paid-media/jaina-activity-client';
 import commonEn from '../../../messages/common/en.json';
 import commonEs from '../../../messages/common/es.json';
@@ -233,7 +235,7 @@ for (const [locale, messages, common] of [
       const view = render(wrap(<OpenAiCampaignNode {...props('openai-campaign', data)} />));
       expect(view.getByText('Clicks (CPC)').textContent).toBe('Clicks (CPC)');
       expect(view.container.textContent).toContain(
-        new Intl.NumberFormat(locale, { style: 'currency', currency: 'BRL' }).format(60.123456),
+        intlNumberFormat(locale, { style: 'currency', currency: 'BRL' }).format(60.123456),
       );
       const trigger = view.container.querySelector('[data-slot="context-menu-trigger"]');
       expect(trigger).not.toBeNull();
@@ -327,8 +329,10 @@ for (const [locale, messages, common] of [
       expect(useCampaignStore.getState().nodes).toBe(originalNodes);
     });
 
-    test('retains failed asset diagnostics while showing safe localized feedback', async () => {
-      const raw = new Error('provider private diagnostic: secret-account-123');
+    test('retains the failed lookup and says it the way every surface says an error', async () => {
+      // Since 8ec2ed380 an error shows its own sentence (the Backend's reason) and only a known
+      // code or a bare one gets fixed copy: the node says what uiErrorSentence says.
+      const raw = new Error('The asset lookup timed out.');
       fetchSpy = spyOn(activity, 'fetchAssetKinds').mockRejectedValue(raw);
       const originalNodes = useCampaignStore.getState().nodes;
       const { result } = renderHook(() => useCreativeAssetPlacement('node-1'), {
@@ -336,9 +340,9 @@ for (const [locale, messages, common] of [
       });
       await act(async () => result.current.dropHandlers.onDrop(dropEvent('brand-1')));
       await waitFor(() => expect(result.current.lookupError).toBe(raw));
-      expect(result.current.notice).toBeTruthy();
-      expect(result.current.notice).not.toContain('provider private');
-      expect(result.current.notice).not.toContain('secret-account');
+      const commonT = createTranslator({ locale, namespace: 'common', messages: { common } });
+      expect(result.current.notice).toBe(uiErrorSentence(raw, commonT));
+      expect(result.current.notice).toBe('The asset lookup timed out.');
       expect(fetchSpy).toHaveBeenCalledWith({ brandId: 'brand-1', assetIds: ['asset-1'] });
       expect(useCampaignStore.getState().nodes).toBe(originalNodes);
     });
