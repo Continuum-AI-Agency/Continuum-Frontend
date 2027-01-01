@@ -44,6 +44,7 @@ import {
   liveSessionsResponseSchema,
 } from '@continuum/contracts';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { useOptionalLiveContext } from '@/components/live/shell/LiveContext';
 import { useLiveCanvasLocale } from '@/components/live/shell/LiveLocaleProvider';
 import { ApiError } from '@/lib/api/errors';
@@ -72,9 +73,11 @@ export const liveApi = {
       path: withBrand(liveHttpPath('now'), brandId),
       schema: liveNowResponseSchema,
     }),
-  canvas: (brandId: string, canvasId: string) =>
+  /** `prefetch`: a read ahead of a click (a tab under the pointer), which the Backend does not
+   *  count as opening the board. An older Backend ignores the flag. */
+  canvas: (brandId: string, canvasId: string, options: { prefetch?: boolean } = {}) =>
     request<LiveNowResponse>({
-      path: withBrand(liveHttpPath('canvas', canvasId), brandId),
+      path: `${withBrand(liveHttpPath('canvas', canvasId), brandId)}${options.prefetch ? '&prefetch=1' : ''}`,
       schema: liveNowResponseSchema,
     }),
   canvases: (brandId: string) =>
@@ -192,6 +195,27 @@ export function isLiveNotDeployed(error: unknown): boolean {
 const noRetryOnRefusal = (failures: number, error: unknown) =>
   !isLiveNotEnabled(error) && !isLiveNotDeployed(error) && failures < 1;
 
+// A saved board Claude's reads made expires unless someone opens it in Live (Backend #408), and a
+// hover's prefetch (?prefetch=1) is not an open. The open shares the prefetch's cached read, so a
+// board first drawn from a prefetch is read once more when it is really opened. Once per board per
+// page: an open keeps a board for good.
+const boardKey = (brandId: string, canvasId: string) => `${brandId}:${canvasId}`;
+const openedBoards = new Set<string>();
+const prefetchedBoards = new Set<string>();
+const reopeningBoards = new Set<string>();
+
+function noteBoardRead(brandId: string, canvasId: string, prefetch: boolean): void {
+  const key = boardKey(brandId, canvasId);
+  if (!prefetch) {
+    openedBoards.add(key);
+    prefetchedBoards.delete(key);
+  } else if (!openedBoards.has(key)) prefetchedBoards.add(key);
+}
+
+/** The Backend keeps only a board a person or an agent made (openCanvas): not Now, not a starter. */
+const keptByOpening = (response: LiveNowResponse | undefined) =>
+  response?.canvas.kind === 'saved' && response.canvas.createdBy !== null;
+
 /**
  * Reads one board: the saved canvas, or Now. Now's first read takes the one the server started for
  * this page when there is one (serverRead.ts), so it is not asked again after hydration.
@@ -199,8 +223,14 @@ const noRetryOnRefusal = (failures: number, error: unknown) =>
 export async function readLiveCanvas(
   brandId: string,
   canvasId: string | null,
+  options: { prefetch?: boolean } = {},
 ): Promise<LiveNowResponse> {
-  if (canvasId) return liveApi.canvas(brandId, canvasId);
+  if (canvasId) {
+    const prefetch = options.prefetch === true;
+    const answer = await liveApi.canvas(brandId, canvasId, { prefetch });
+    noteBoardRead(brandId, canvasId, prefetch);
+    return answer;
+  }
   const served = await answerFromServerRead<LiveNowResponse>(takeLiveServerRead(brandId, 'now'));
   return served ?? liveApi.now(brandId);
 }
@@ -229,7 +259,7 @@ export function prefetchLiveCanvas(
 ): Promise<void> {
   return queryClient.prefetchQuery({
     queryKey: canvasQueryKey(brandId, canvasId),
-    queryFn: () => readLiveCanvas(brandId, canvasId),
+    queryFn: () => readLiveCanvas(brandId, canvasId, { prefetch: true }),
     staleTime: LIVE_CANVAS_STALE_MS,
     retry: false,
   });
@@ -242,7 +272,7 @@ export function useLiveCanvas(
   initialNow?: LiveNowResponse | null,
   enabled = true,
 ) {
-  return useQuery({
+  const query = useQuery({
     queryKey: canvasQueryKey(brandId, canvasId),
     queryFn: () => readLiveCanvas(brandId, canvasId),
     ...(initialNow && !canvasId
@@ -252,6 +282,16 @@ export function useLiveCanvas(
     enabled,
     retry: noRetryOnRefusal,
   });
+  const { data, refetch } = query;
+  // Drawn from a hover's prefetch: read it once more, as an open (see noteBoardRead).
+  useEffect(() => {
+    if (!enabled || !canvasId || !keptByOpening(data)) return;
+    const key = boardKey(brandId, canvasId);
+    if (!prefetchedBoards.has(key) || reopeningBoards.has(key)) return;
+    reopeningBoards.add(key);
+    void refetch({ cancelRefetch: false }).finally(() => reopeningBoards.delete(key));
+  }, [brandId, canvasId, data, enabled, refetch]);
+  return query;
 }
 
 export function useLiveCanvases(brandId: string, enabled = true) {

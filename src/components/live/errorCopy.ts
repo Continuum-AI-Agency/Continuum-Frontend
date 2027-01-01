@@ -624,6 +624,10 @@ export const LIVE_ERROR_COPY: Readonly<Record<LiveErrorCode, Words>> = {
     en: 'The call is longer than a transcript can hold.',
   },
   trend_not_found: { es: 'Esa tendencia ya no existe.', en: 'That trend no longer exists.' },
+  type_retired: {
+    es: 'Ese módulo ya no está en el catálogo y ningún otro muestra sus cifras.',
+    en: 'That module is no longer in the catalog, and no other module shows its figures.',
+  },
   unauthorized: { es: 'Inicia sesión de nuevo.', en: 'Sign in again.' },
   undo_expired: { es: 'Ya pasó el tiempo para deshacer.', en: 'The time to undo has passed.' },
   unknown_entity: {

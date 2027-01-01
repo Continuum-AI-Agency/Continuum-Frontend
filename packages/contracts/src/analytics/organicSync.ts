@@ -3,8 +3,8 @@
 // (edge code cannot import this package); keep the constants equal.
 import { z } from 'zod';
 
-/** Organic analytics older than this refresh on the next read. */
-export const ORGANIC_ANALYTICS_MAX_AGE_HOURS = 24;
+/** Organic analytics older than this refresh on the next read (owner: organic every 3 h). */
+export const ORGANIC_ANALYTICS_MAX_AGE_HOURS = 3;
 /** One user-forced refresh per cached view per this many seconds. */
 export const ORGANIC_REFRESH_COOLDOWN_SECONDS = 300;
 /** The posts page every reader asks for (app feed, MCP top_posts, warm). */
@@ -54,6 +54,8 @@ export const organicSyncStatusResponseSchema = z.object({
 });
 export type OrganicSyncStatusResponse = z.infer<typeof organicSyncStatusResponseSchema>;
 
-export function organicFailureNeedsReconnect(failure: Pick<OrganicSyncFailure, 'status'> | null): boolean {
+export function organicFailureNeedsReconnect(
+  failure: Pick<OrganicSyncFailure, 'status'> | null,
+): boolean {
   return failure?.status === 'reconnect_needed' || failure?.status === 'permission_missing';
 }
