@@ -1645,17 +1645,9 @@ function boardModules(
       locale,
     ),
     moduleOf('home-overnight', nothingOvernight, locale),
-    moduleOf(
-      'fading-creative-alert',
-      missing(
-        'no_data',
-        s(
-          'No ad of the linked account is wearing out.',
-          'Ningún anuncio de la cuenta vinculada se está cansando.',
-        ),
-      ),
-      locale,
-    ),
+    // No ad wearing out is a ready read that signals nothing, as the Backend writes it
+    // (creative/strategy.ts fadingCreativeAlert); its no_data is a spotlight with nothing to read.
+    fading('afternoon', locale),
     moduleOf('library-review-queue', nothingToReview, locale),
     topPieces('organic-top-posts', locale, [24, 190, 300], false, 'morning'),
     moduleOf(
@@ -1679,8 +1671,8 @@ function boardModules(
       'competitor-new-ads-alert',
       missing(
         'no_data',
-        s('No competitor is tracked yet.', 'Todavía no se sigue a ningún competidor.'),
-        { label: s('Track a competitor', 'Seguir un competidor'), action: '/competitor-spy' },
+        s('You do not follow any competitor yet.', 'Todavía no sigues a ningún competidor.'),
+        { label: s('Add competitors', 'Agregar competidores'), action: '/competitor-spy' },
       ),
       locale,
     ),

@@ -24,7 +24,7 @@ export type JainaPageCopy = {
 };
 
 const ES: JainaPageCopy = {
-  title: 'Jaina',
+  title: 'Chat',
   subtitle: 'Tu pauta y tu contenido orgánico, en una sola conversación.',
   threads: 'Conversaciones',
   newThread: 'Nueva conversación',
@@ -57,7 +57,7 @@ const ES: JainaPageCopy = {
 };
 
 const EN: JainaPageCopy = {
-  title: 'Jaina',
+  title: 'Chat',
   subtitle: 'Your ads and your organic content, in one conversation.',
   threads: 'Conversations',
   newThread: 'New conversation',

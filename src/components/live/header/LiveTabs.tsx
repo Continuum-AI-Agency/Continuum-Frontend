@@ -150,36 +150,36 @@ export function tabCanvases(canvases: readonly LiveCanvas[] | undefined): LiveCa
 
 /**
  * How many tabs fit before "N más": the open one always stays, taking the last visible place when
- * it would otherwise fall into the list. Widths are the tabs' own, measured; `room` is the row
- * minus "+" (and minus "N más" once something overflows).
+ * it would otherwise fall into the list, and so does every `pinned` tab (Ejecutar: every approved
+ * mockup keeps it, with its count, in the row). Widths are the tabs' own, measured; `room` is the
+ * row minus "+" (and minus "N más" once something overflows). The others fill what is left, in
+ * their order.
  */
 export function fitTabs(
   widths: readonly number[],
   room: number,
   moreWidth: number,
   activeIndex: number,
+  pinned: readonly number[] = [],
 ): { visible: number[]; hidden: number[] } {
   const all = widths.map((_, index) => index);
   const total = widths.reduce((sum, width) => sum + width, 0);
   if (total <= room) return { visible: all, hidden: [] };
   const budget = room - moreWidth;
-  const visible: number[] = [];
-  let used = 0;
+  const kept = new Set(pinned.filter((index) => index >= 0 && index < widths.length));
+  if (activeIndex >= 0 && activeIndex < widths.length) kept.add(activeIndex);
+  let used = [...kept].reduce((sum, index) => sum + (widths[index] ?? 0), 0);
   for (const index of all) {
+    if (kept.has(index)) continue;
     const width = widths[index] ?? 0;
     if (used + width > budget) break;
-    visible.push(index);
+    kept.add(index);
     used += width;
   }
-  if (activeIndex >= 0 && !visible.includes(activeIndex)) {
-    const activeWidth = widths[activeIndex] ?? 0;
-    while (visible.length > 0 && used + activeWidth > budget) {
-      const dropped = visible.pop() ?? 0;
-      used -= widths[dropped] ?? 0;
-    }
-    visible.push(activeIndex);
-  }
-  return { visible, hidden: all.filter((index) => !visible.includes(index)) };
+  return {
+    visible: all.filter((index) => kept.has(index)),
+    hidden: all.filter((index) => !kept.has(index)),
+  };
 }
 
 type Tab = {
@@ -482,7 +482,8 @@ export function LiveTabs({
     if (phone || room === null || room <= 0 || widths.length !== tabs.length) {
       return { visible: tabs.map((_, index) => index), hidden: [] as number[] };
     }
-    return fitTabs(widths, room - extras.plus, extras.more, activeIndex);
+    const execute = tabs.findIndex((tab) => tab.kind === 'execute');
+    return fitTabs(widths, room - extras.plus, extras.more, activeIndex, [execute]);
   }, [phone, room, widths, tabs, extras, activeIndex]);
 
   const frozenLabel = t('live_canvases_locked');

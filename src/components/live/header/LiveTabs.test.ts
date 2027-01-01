@@ -73,4 +73,24 @@ describe('fitTabs', () => {
   it('drops as many as it takes for a wide open tab', () => {
     expect(fitTabs([80, 80, 80, 200], 300, 70, 3)).toEqual({ visible: [3], hidden: [0, 1, 2] });
   });
+
+  // The owner's own screen (1209 px wide, 2026-12-31): the row had 524 px, and Ejecutar, after the
+  // three base tabs, fell into "N más" on every panel. Every approved mockup keeps it in the row.
+  it('keeps a pinned tab (Ejecutar) in the row, in its place, and drops the others first', () => {
+    // Ahora 79, Canales pagos 130, Orgánico 98, Creativos 100, Ejecutar 110, a saved panel 226.
+    const widths = [79, 130, 98, 100, 110, 226];
+    expect(fitTabs(widths, 486, 88, 0)).toEqual({ visible: [0, 1, 2], hidden: [3, 4, 5] });
+    expect(fitTabs(widths, 486, 88, 0, [4])).toEqual({ visible: [0, 1, 4], hidden: [2, 3, 5] });
+  });
+
+  it('keeps both the open tab and the pinned one', () => {
+    expect(fitTabs([80, 80, 80, 80, 80], 300, 70, 4, [2])).toEqual({
+      visible: [2, 4],
+      hidden: [0, 1, 3],
+    });
+  });
+
+  it('a pinned index that is not a tab changes nothing', () => {
+    expect(fitTabs([80, 80, 80, 80], 300, 70, 0, [-1])).toEqual({ visible: [0, 1], hidden: [2, 3] });
+  });
 });
