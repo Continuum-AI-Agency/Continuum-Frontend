@@ -620,6 +620,11 @@ export const executableFormDataSchema = z.object({
       undoable: z.boolean(),
       undoAction: z.string().optional(),
       operationId: z.string().optional(),
+      /**
+       * The form read again after the write shows every changed value as confirmed: «Hecho ·
+       * Aplicado». Absent or false: sent and taken, not confirmed («Enviado · sin confirmar»).
+       */
+      verified: z.boolean().optional(),
     })
     .optional(),
 });

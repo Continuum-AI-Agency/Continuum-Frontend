@@ -77,10 +77,16 @@ const COPY = {
     applied: 'Aprobadas',
     undo: 'Deshacer',
     undoing: 'Deshaciendo…',
-    result: (ok: number, failed: number) =>
-      failed === 0
-        ? `${ok} ${ok === 1 ? 'aplicada' : 'aplicadas'}.`
-        : `${ok} ${ok === 1 ? 'aplicada' : 'aplicadas'}, ${failed} sin aplicar.`,
+    /** «aplicadas» only for changes read back on the platform (QE-03). */
+    result: ({ applied, sent, approved, failed }: DecisionCount) =>
+      `${[
+        applied > 0 ? `${applied} ${applied === 1 ? 'aplicada' : 'aplicadas'}` : null,
+        sent > 0 ? `${sent} ${sent === 1 ? 'enviada' : 'enviadas'} sin confirmar` : null,
+        approved > 0 ? `${approved} ${approved === 1 ? 'aprobada' : 'aprobadas'}` : null,
+        failed > 0 ? `${failed} sin aplicar` : null,
+      ]
+        .filter(Boolean)
+        .join(', ')}.`,
     readOnly: 'Tu rol puede leer estas acciones, pero no aprobarlas.',
   },
   en: {
@@ -119,8 +125,15 @@ const COPY = {
     applied: 'Approved',
     undo: 'Undo',
     undoing: 'Undoing…',
-    result: (ok: number, failed: number) =>
-      failed === 0 ? `${ok} applied.` : `${ok} applied, ${failed} not applied.`,
+    result: ({ applied, sent, approved, failed }: DecisionCount) =>
+      `${[
+        applied > 0 ? `${applied} applied` : null,
+        sent > 0 ? `${sent} sent, not confirmed` : null,
+        approved > 0 ? `${approved} approved` : null,
+        failed > 0 ? `${failed} not applied` : null,
+      ]
+        .filter(Boolean)
+        .join(', ')}.`,
     readOnly: 'Your role can read these actions, but not approve them.',
   },
 } as const;
@@ -147,6 +160,28 @@ export function waitingBreakdown(
 }
 
 /** The actions "Approve all" decides: the ones this person may decide that need no per-item review. */
+/** Decisions as the summary counts them. */
+export type DecisionCount = { applied: number; sent: number; approved: number; failed: number };
+
+/**
+ * «Aplicada» only when the change ran and the platform was read back (the outcome's `verified`), or
+ * when it changes nothing on a platform; one that ran unread was sent, not confirmed (QE-03).
+ */
+export function decisionCount(
+  outcomes: readonly LiveActionOutcome[],
+  actions: readonly Pick<LiveInboxAction, 'id' | 'writesPlatform'>[],
+): DecisionCount {
+  const onPlatform = new Set(actions.filter((a) => a.writesPlatform).map((a) => a.id));
+  const count: DecisionCount = { applied: 0, sent: 0, approved: 0, failed: 0 };
+  for (const outcome of outcomes) {
+    if (!outcome.ok) count.failed += 1;
+    else if (outcome.status !== 'executed') count.approved += 1;
+    else if (outcome.verified === true || !onPlatform.has(outcome.id)) count.applied += 1;
+    else count.sent += 1;
+  }
+  return count;
+}
+
 export function bulkApprovable(
   actions: readonly LiveInboxAction[],
   access: { canApprove: boolean; canApproveAdmin: boolean },
@@ -440,8 +475,7 @@ export function RecommendedActions({ brandId }: { brandId: string }) {
       }
       return next;
     });
-    const failed = outcomes.filter((outcome) => !outcome.ok).length;
-    setSummary(copy.result(outcomes.length - failed, failed));
+    setSummary(copy.result(decisionCount(outcomes, data.actions)));
   };
   const approveOne = async (id: string) => {
     setBusy(id);
