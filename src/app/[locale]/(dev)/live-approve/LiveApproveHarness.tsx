@@ -8,6 +8,8 @@
 //   ?lang=es|en            the brand's language (the card's words follow it)
 //   ?unread=apply,undo     Meta takes the write but nothing reads it back: «Enviado · sin
 //                          confirmar» / «Deshacer enviado · sin confirmar» (QE-02)
+//   ?server=old            a server without «Por qué:» and the ad account name (P3 a): the card
+//                          keeps «Impacto esperado» and names the object alone
 
 import {
   type Execution,
@@ -39,6 +41,8 @@ const WORDS = {
     summary: 'Un paso, en la campaña de prospección.',
     stepTitle: 'Subir el presupuesto diario',
     impact: '+12 resultados por semana',
+    why: 'es la que mejor convierte esta semana.',
+    account: 'Cuenta de prueba',
   },
   en: {
     ask: 'Can we raise the prospecting budget to $500 a day?',
@@ -47,15 +51,20 @@ const WORDS = {
     summary: 'One step, on the prospecting campaign.',
     stepTitle: 'Raise the daily budget',
     impact: '+12 results a week',
+    why: 'it converts best this week.',
+    account: 'Test account',
   },
 } as const;
 
-function planOf(language: 'es' | 'en'): Execution {
+function planOf(language: 'es' | 'en', oldServer: boolean): Execution {
   const words = WORDS[language];
+  // P3 a: the server says why and names the ad account; an older one sends neither.
+  const account = oldServer ? {} : { accountName: words.account };
   return execution({
     id: PLAN_ID,
     title: words.title,
     summary: words.summary,
+    ...(oldServer ? {} : { why: words.why }),
     language,
     steps: [
       step({
@@ -65,7 +74,14 @@ function planOf(language: 'es' | 'en'): Execution {
         undo: { available: true, reason: null },
         diff: {
           // As the Backend sends it: Meta's own field and minor units, with the account currency.
-          target: { platform: 'meta', level: 'campaign', id: 'c-1', name: 'DEMO_PROSPECTING', currency: 'USD' },
+          target: {
+            platform: 'meta',
+            level: 'campaign',
+            id: 'c-1',
+            name: 'DEMO_PROSPECTING',
+            currency: 'USD',
+            ...account,
+          },
           rows: [{ field: 'daily_budget', label: 'daily_budget', before: 40000, after: 50000 }],
         },
       }),
@@ -167,9 +183,10 @@ export function LiveApproveHarness() {
   const params = useSearchParams();
   const language = params.get('lang') === 'en' ? 'en' : 'es';
   const unread = params.get('unread') ?? '';
+  const oldServer = params.get('server') === 'old';
   const words = WORDS[language];
   const { client, frame } = useMemo(() => {
-    const plan = planOf(language);
+    const plan = planOf(language, oldServer);
     if (typeof window !== 'undefined') installStandInBackend(plan, new Set(unread.split(',')));
     const frame: LiveExecutionPlanFrame = {
       partId: `execution:${plan.id}`,
@@ -179,7 +196,7 @@ export function LiveApproveHarness() {
     };
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return { client, frame };
-  }, [language, unread]);
+  }, [language, unread, oldServer]);
 
   return (
     <NextIntlClientProvider locale={language} messages={{}} timeZone="UTC">

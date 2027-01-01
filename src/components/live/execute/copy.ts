@@ -273,6 +273,8 @@ const ES = {
   card: {
     eyebrow: 'Plan para ejecutar',
     impact: 'Impacto esperado',
+    /** The approved card's reason line (P3 a): «Por qué: el costo por resultado subió 18%…». */
+    why: 'Por qué:',
     redChecks: (n: number) => `${n} ${plural(n, 'control en rojo', 'controles en rojo')}`,
     yellowChecks: (n: number) => `${n} para mirar`,
     inTab: 'Quedó en Ejecutar, pendiente de aprobación.',
@@ -537,6 +539,7 @@ const EN: ExecuteCopy = {
   card: {
     eyebrow: 'Plan to execute',
     impact: 'Expected impact',
+    why: 'Why:',
     redChecks: (n) => `${n} red ${plural(n, 'check', 'checks')}`,
     yellowChecks: (n) => `${n} to look at`,
     inTab: 'It is in Execute, waiting for approval.',
