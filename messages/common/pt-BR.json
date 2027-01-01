@@ -1525,5 +1525,15 @@
   "skillArchiveConfirm": "Os agentes e o canvas deixam de aplicá-la.",
   "skillArchiveFailed": "Não foi possível arquivar a habilidade. Tente novamente.",
   "skillsSearch": "Buscar habilidades",
-  "skillsPickOne": "Escolha uma habilidade para ler suas diretrizes."
+  "skillsPickOne": "Escolha uma habilidade para ler suas diretrizes.",
+  "assign_refused_title": "Algumas alterações não foram salvas",
+  "assign_refused_add_not_allowed": "{v0} não foi adicionada: só um dono ou admin da marca, ou quem a conectou, pode adicioná-la.",
+  "assign_refused_not_found": "{v0} não foi adicionada: essa conta não está mais conectada. Conecte-a de novo.",
+  "assign_refused_remove_not_allowed": "{v0} não foi removida: só um dono ou admin da marca, ou quem a conectou, pode removê-la.",
+  "assign_refused_scheduled": "{v0} não foi removida: há publicações agendadas que saem por ela. Mova-as primeiro.",
+  "assign_refused_more": "E mais {v0}.",
+  "assign_account_fallback": "Uma conta",
+  "assign_refused_twin_is_read": "{v0} não foi removida: o Live lê desta conexão e outra para a mesma conta continua. Remova a outra primeiro.",
+  "assign_refused_link_hidden": "{v0} não foi removida: esta conexão perdeu o acesso à marca e está oculta, então fica como está.",
+  "assign_refused_remove_failed": "{v0} não foi removida: não foi possível salvar a alteração. Tente de novo."
 }

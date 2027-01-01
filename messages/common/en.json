@@ -1525,5 +1525,15 @@
   "skillArchiveConfirm": "Agents and the canvas stop applying it.",
   "skillArchiveFailed": "Couldn't archive the skill. Try again.",
   "skillsSearch": "Search skills",
-  "skillsPickOne": "Pick a skill to read its directives."
+  "skillsPickOne": "Pick a skill to read its directives.",
+  "assign_refused_title": "Some changes weren't saved",
+  "assign_refused_add_not_allowed": "{v0} wasn't added: only a brand owner or admin, or the person who connected it, can add it.",
+  "assign_refused_not_found": "{v0} wasn't added: that account isn't connected any more. Connect it again.",
+  "assign_refused_remove_not_allowed": "{v0} wasn't removed: only a brand owner or admin, or the person who connected it, can remove it.",
+  "assign_refused_scheduled": "{v0} wasn't removed: scheduled posts publish through it. Move them first.",
+  "assign_refused_more": "And {v0} more.",
+  "assign_account_fallback": "An account",
+  "assign_refused_twin_is_read": "{v0} wasn't removed: Live reads from it and another connection to the same account stays. Remove that one first.",
+  "assign_refused_link_hidden": "{v0} wasn't removed: this connection lost its access to the brand and is hidden, so it stays as it is.",
+  "assign_refused_remove_failed": "{v0} wasn't removed: the change couldn't be saved. Try again."
 }

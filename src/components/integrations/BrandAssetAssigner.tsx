@@ -18,8 +18,9 @@ import {
   useState,
   useTransition,
 } from 'react';
-import { applyBrandIntegrationAssignmentsAction } from '@/app/[locale]/(post-auth)/settings/integrations/actions';
+import { refreshBrandIntegrationsAction } from '@/app/[locale]/(post-auth)/settings/integrations/actions';
 import { Plug, Plus, Spinner } from '@/components/icons';
+import { useAssignmentRefusalText } from '@/components/integrations/useAssignmentRefusalText';
 import type { PlatformKey } from '@/components/onboarding/platforms';
 import {
   isProviderComingSoon,
@@ -57,6 +58,7 @@ import {
   unassignBrandIntegrationAccount,
   useUserIntegrationAssets,
 } from '@/lib/api/integrations';
+import { ownLinkedIds, saveAssignmentChanges } from '@/lib/integrations/assignmentChanges';
 import { collapseUserIntegrationAssets } from '@/lib/integrations/externalAccountDedup';
 import { isHigherPrivilegeRole, isReadOnlyMetaRole } from '@/lib/integrations/metaRole';
 import { mapIntegrationTypeToPlatformKey } from '@/lib/integrations/platform';
@@ -472,6 +474,7 @@ export function BrandAssetAssigner({
 
   const uiText = useTranslations('common');
   const { show } = useToast();
+  const refusalText = useAssignmentRefusalText();
 
   const {
     data: userAssets = [],
@@ -812,12 +815,22 @@ export function BrandAssetAssigner({
     ],
   );
 
+  // «Quitar todo» takes off the person's own links this assigner lists, each checked by the
+  // Backend; a teammate's link, never listed here, is never sent, and a refusal names the account.
   const handleClearAll = useCallback(() => {
     startClearing(async () => {
+      const remove = ownLinkedIds(assignedIds, memberIdsById);
+      if (remove.length === 0) return;
       try {
-        await applyBrandIntegrationAssignmentsAction(brandId, []);
+        const result = await saveAssignmentChanges(brandId, { add: [], remove });
+        await refreshBrandIntegrationsAction(brandId).catch(() => undefined);
         await refreshAssigned();
         onTrack?.('assets_cleared');
+        if (result.refused.length > 0) {
+          const nameOf = (id: string) =>
+            userAssets.find((asset) => asset.id === id)?.name ?? undefined;
+          show({ ...refusalText(result.refused, nameOf), variant: 'error' });
+        }
       } catch (error) {
         show({
           title: uiText('m_4976ab5fe9'),
@@ -826,7 +839,18 @@ export function BrandAssetAssigner({
         });
       }
     });
-  }, [brandId, refreshAssigned, show, onTrack, uiText, getUiErrorMessage]);
+  }, [
+    brandId,
+    assignedIds,
+    memberIdsById,
+    userAssets,
+    refreshAssigned,
+    refusalText,
+    show,
+    onTrack,
+    uiText,
+    getUiErrorMessage,
+  ]);
 
   const syncLabel = useCallback(
     (tabId: string, hasItems: boolean) => {
