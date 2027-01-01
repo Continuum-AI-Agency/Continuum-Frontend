@@ -42,6 +42,8 @@ const table = (scene: 'morning' | 'afternoon', type: string): TableData =>
 const grid = (type: string): MediaGridData => mediaGridDataSchema.parse(moduleOf('morning', type));
 const alert = (scene: 'morning' | 'afternoon'): AlertData =>
   alertDataSchema.parse(moduleOf(scene, 'fading-creative-alert'));
+// The plan's clock on a day, at the gallery morning's hour (AHORA_SCENE_NOW.morning).
+const at = (day: string) => Date.parse(`${day}T14:40:00.000Z`);
 
 describe('pacingOf', () => {
   it('reads the head row: spent, plan, the close at this pace and how far off the plan', () => {
@@ -131,7 +133,7 @@ describe('studioOf', () => {
 
 describe('fadingOf', () => {
   it('reads the ad, its picture, the figures of its case and the buttons', () => {
-    const read = fadingOf(alert('morning'), '2026-12-30', 'es');
+    const read = fadingOf(alert('morning'), '2026-12-30', at('2026-12-30'), 'es');
     expect(read).toMatchObject({
       name: 'Prospección – Video 15s',
       body: null,
@@ -156,7 +158,7 @@ describe('fadingOf', () => {
   it('an older alert with only what it spent keeps its reason, and an old read says its day', () => {
     const data = alert('morning');
     const { figures: _figures, thumbnailUrl: _picture, ...older } = data;
-    const read = fadingOf(older, '2027-01-02', 'es');
+    const read = fadingOf(older, '2027-01-02', at('2027-01-02'), 'es');
     expect(read.figures.map((figure) => figure.label)).toEqual(['Inversión · 7 días']);
     expect(read.body).toBe(
       'Frecuencia 4.6 y costo por clase 18% más alto en 7 días, y sigue gastando.',
@@ -165,8 +167,18 @@ describe('fadingOf', () => {
     expect(read.readOn).toBe('lectura del 30 dic');
   });
 
+  it('a read from today past its cadence says its time; within it, nothing (QE-24)', () => {
+    const data = alert('morning');
+    // Read at 12:00 UTC: at 14:40 it is current (3 h), at 17:30 it is not, and says so.
+    expect(fadingOf(data, '2026-12-30', at('2026-12-30'), 'es').readOn).toBeNull();
+    const later = fadingOf(data, '2026-12-30', Date.parse('2026-12-30T17:30:00.000Z'), 'es');
+    expect(later.readOn).toMatch(/^lectura del 30 dic, \d{2}:\d{2}$/);
+    // With no clock the age is not known, and nothing is said.
+    expect(fadingOf(data, '2027-01-02', null, 'es').readOn).toBeNull();
+  });
+
   it('says nothing is tiring when the alert is only information', () => {
-    expect(fadingOf(alert('afternoon'), '2026-12-30', 'es')?.tiring).toBe(false);
+    expect(fadingOf(alert('afternoon'), '2026-12-30', at('2026-12-30'), 'es')?.tiring).toBe(false);
   });
 });
 
@@ -378,16 +390,18 @@ describe('organicWeekOf', () => {
     read.map(({ figure, value, note }) => [figure.label, value, note]);
 
   it('the week as approved S1 reads it: four figures, published out of planned', () => {
-    expect(shown(organicWeekOf(strip(), '2026-12-30', 'es'))).toEqual([
+    expect(shown(organicWeekOf(strip(), '2026-12-30', at('2026-12-30'), 'es'))).toEqual([
       ['Alcance', '48,200', null],
       ['Interacciones', '3,140', null],
       ['Publicadas', '9 de 15', '6 no salieron'],
       ['Seguidores nuevos', '+212', null],
     ]);
     expect(
-      organicWeekOf(strip(), '2026-12-30', 'es').map((f) => f.figure.delta?.value ?? null),
+      organicWeekOf(strip(), '2026-12-30', at('2026-12-30'), 'es').map(
+        (f) => f.figure.delta?.value ?? null,
+      ),
     ).toEqual([9, 4, null, -3]);
-    expect(organicWeekOf(strip(), '2026-12-30', 'en')[2]?.value).toBe('9 of 15');
+    expect(organicWeekOf(strip(), '2026-12-30', at('2026-12-30'), 'en')[2]?.value).toBe('9 of 15');
   });
 
   it('draws new followers signed, as the approved S1 does: a gain with «+», no sign on zero or a loss', () => {
@@ -399,24 +413,41 @@ describe('organicWeekOf', () => {
       figures: [{ ...followers, label, value, delta: undefined }],
     });
     const drawn = (read: ReturnType<typeof organicWeekOf>) => read[0]?.value;
-    expect(drawn(organicWeekOf(withValue(1_240), '2026-12-30', 'es'))).toBe('+1,240');
-    expect(drawn(organicWeekOf(withValue(0), '2026-12-30', 'es'))).toBe('0');
-    expect(drawn(organicWeekOf(withValue(-5), '2026-12-30', 'es'))).not.toContain('+');
+    expect(drawn(organicWeekOf(withValue(1_240), '2026-12-30', at('2026-12-30'), 'es'))).toBe(
+      '+1,240',
+    );
+    expect(drawn(organicWeekOf(withValue(0), '2026-12-30', at('2026-12-30'), 'es'))).toBe('0');
+    expect(drawn(organicWeekOf(withValue(-5), '2026-12-30', at('2026-12-30'), 'es'))).not.toContain(
+      '+',
+    );
     // Not measured yet is said in words, never «—» or a signed zero.
-    expect(drawn(organicWeekOf(withValue(null), '2026-12-30', 'es'))).toBe('Sin medir todavía');
+    expect(drawn(organicWeekOf(withValue(null), '2026-12-30', at('2026-12-30'), 'es'))).toBe(
+      'Sin medir todavía',
+    );
     // The module's own language may differ from the page's.
-    expect(drawn(organicWeekOf(withValue(40, 'New followers'), '2026-12-30', 'es'))).toBe('+40');
+    expect(
+      drawn(organicWeekOf(withValue(40, 'New followers'), '2026-12-30', at('2026-12-30'), 'es')),
+    ).toBe('+40');
     // Any other count stays unsigned.
-    expect(drawn(organicWeekOf(withValue(40, 'Interacciones'), '2026-12-30', 'es'))).toBe('40');
+    expect(
+      drawn(organicWeekOf(withValue(40, 'Interacciones'), '2026-12-30', at('2026-12-30'), 'es')),
+    ).toBe('40');
   });
 
-  it('a figure last read before yesterday says its day, never passing for today', () => {
+  it('a figure past an organic read’s cadence says its day, never passing for today (QE-24)', () => {
     const data = strip();
     const [reach, ...rest] = data.figures;
     if (!reach) throw new Error('no reach');
     const old = { ...data, figures: [{ ...reach, asOf: '2026-12-27' }, ...rest] };
-    expect(organicWeekOf(old, '2026-12-30', 'es')[0]?.note).toBe('lectura del 27 dic');
-    expect(organicWeekOf(old, '2026-12-28', 'es')[0]?.note).toBeNull();
+    expect(organicWeekOf(old, '2026-12-30', at('2026-12-30'), 'es')[0]?.note).toBe(
+      'lectura del 27 dic',
+    );
+    // Yesterday's figures, well into today, are no longer today's (it said nothing before).
+    expect(organicWeekOf(old, '2026-12-28', at('2026-12-28'), 'es')[0]?.note).toBe(
+      'lectura del 27 dic',
+    );
+    // A figure dated today holds today's: current.
+    expect(organicWeekOf(old, '2026-12-27', at('2026-12-27'), 'es')[0]?.note).toBeNull();
   });
 
   it('a figure keeps its own note; what the strip leaves out is said once, by the title', () => {
@@ -438,7 +469,7 @@ describe('organicWeekOf', () => {
       })),
       leftOut: { ...leftOut, lines: [...leftOut.lines] },
     };
-    expect(organicWeekOf(marked, '2026-12-30', 'es').map((f) => f.note)).toEqual([
+    expect(organicWeekOf(marked, '2026-12-30', at('2026-12-30'), 'es').map((f) => f.note)).toEqual([
       null,
       null,
       '6 no salieron',
@@ -456,7 +487,9 @@ describe('organicWeekOf', () => {
       figures: [a, b, c].map((f) => ({ ...f, delta: { ...delta, versus: 'vs semana anterior' } })),
     };
     expect(
-      organicWeekOf(same, '2026-12-30', 'es').map((f) => f.figure.delta?.versus ?? null),
+      organicWeekOf(same, '2026-12-30', at('2026-12-30'), 'es').map(
+        (f) => f.figure.delta?.versus ?? null,
+      ),
     ).toEqual(['vs semana anterior', null, null]);
     const mixed = {
       ...data,
@@ -467,7 +500,9 @@ describe('organicWeekOf', () => {
       ],
     };
     expect(
-      organicWeekOf(mixed, '2026-12-30', 'es').map((f) => f.figure.delta?.versus ?? null),
+      organicWeekOf(mixed, '2026-12-30', at('2026-12-30'), 'es').map(
+        (f) => f.figure.delta?.versus ?? null,
+      ),
     ).toEqual(['vs semana anterior', 'vs mes anterior', null]);
   });
 });
@@ -484,13 +519,18 @@ describe('organicWeekOf, a figure not measured yet', () => {
     };
     const data = kpiStripDataSchema.parse(week);
     expect(
-      organicWeekOf(data, '2026-12-30', 'es').map(({ value, measured }) => [value, measured]),
+      organicWeekOf(data, '2026-12-30', at('2026-12-30'), 'es').map(({ value, measured }) => [
+        value,
+        measured,
+      ]),
     ).toEqual([
       ['Sin medir todavía', false],
       ['Sin medir todavía', false],
       ['5 de 16', true],
     ]);
-    expect(organicWeekOf(data, '2026-12-30', 'en')[0]?.value).toBe('Not measured yet');
+    expect(organicWeekOf(data, '2026-12-30', at('2026-12-30'), 'en')[0]?.value).toBe(
+      'Not measured yet',
+    );
   });
 });
 
@@ -536,8 +576,9 @@ describe('pauseSummaryRead', () => {
     campaignsRunning: { count: 3, platforms: ['meta', 'google'], asOf: '2026-12-29T09:00:00.000Z' },
   };
 
-  it('says the week, and a sync from yesterday is not an old read', () => {
-    expect(pauseSummaryRead(summary, '2026-12-30', 'es')).toEqual({
+  it('says the week, and a sync within the hour is not an old read', () => {
+    const fresh = Date.parse('2026-12-29T09:40:00.000Z');
+    expect(pauseSummaryRead(summary, '2026-12-29', fresh, 'es')).toEqual({
       postsWaiting: 4,
       span: 'lun 28 dic – dom 3 ene',
       approvalsWaiting: 5,
@@ -545,12 +586,21 @@ describe('pauseSummaryRead', () => {
     });
   });
 
+  it('a sync from yesterday is past a paid read’s hour and says its day (QE-24)', () => {
+    expect(pauseSummaryRead(summary, '2026-12-30', at('2026-12-30'), 'es').campaigns?.readOn).toBe(
+      '29 dic',
+    );
+  });
+
   it('a sync from before yesterday says its day; no campaign running is no campaigns figure', () => {
-    expect(pauseSummaryRead(summary, '2027-01-02', 'es').campaigns?.readOn).toBe('29 dic');
+    expect(pauseSummaryRead(summary, '2027-01-02', at('2027-01-02'), 'es').campaigns?.readOn).toBe(
+      '29 dic',
+    );
     const none = { ...summary, campaignsRunning: { ...summary.campaignsRunning, count: 0 } };
-    expect(pauseSummaryRead(none, '2026-12-30', 'es').campaigns).toBeNull();
+    expect(pauseSummaryRead(none, '2026-12-30', at('2026-12-30'), 'es').campaigns).toBeNull();
     expect(
-      pauseSummaryRead({ ...summary, campaignsRunning: null }, '2026-12-30', 'es').campaigns,
+      pauseSummaryRead({ ...summary, campaignsRunning: null }, '2026-12-30', at('2026-12-30'), 'es')
+        .campaigns,
     ).toBeNull();
   });
 });

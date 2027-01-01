@@ -656,6 +656,26 @@ describe('a folded line says only what the page knows', () => {
     expect(line?.nodata).toBeUndefined();
   });
 
+  it('a Meta login that broke says so, with «Reconectar Meta» as its one button (QE-24)', () => {
+    const broken = missing(
+      'needs_integration',
+      'El acceso de Meta de esta marca se venció, así que sus anuncios no se pueden leer. Reconecta Meta.',
+      { label: 'Reconectar Meta', action: '/settings/integrations' },
+    );
+    // The board a brand with no ad read opens (2026-12-30), its ads read now a broken login.
+    const lacking = ahoraScene('lacking', 'es');
+    const line = lineOf(swap(lacking.modules, 'home-creative', broken), 'best', lacking);
+    expect(line?.note).toBe(
+      'El acceso de Meta de esta marca se venció, así que sus anuncios no se pueden leer',
+    );
+    expect(line?.lacks).toBe(true);
+    expect(line?.fix?.action).toEqual({
+      label: 'Reconectar Meta',
+      kind: 'href',
+      value: '/settings/integrations',
+    });
+  });
+
   it('says it in the canvas language', () => {
     const at = (modules: readonly LiveModule[], id: string) =>
       lineOf(modules, id, english, 'en')?.note;

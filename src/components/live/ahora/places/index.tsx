@@ -84,7 +84,9 @@ export function ahoraPlaceOf({
     }
     case 'fading': {
       const module = members.find((member) => member.type === 'fading-creative-alert');
-      const fading = module ? fadingOfModule(module, day?.today ?? null, locale) : null;
+      const fading = module
+        ? fadingOfModule(module, day?.today ?? null, day?.now ?? null, locale)
+        : null;
       return module && fading ? (
         <AhoraFading fading={fading} locale={locale} module={module} title={title} tools={tools} />
       ) : null;
@@ -112,7 +114,9 @@ export function ahoraPlaceOf({
     }
     case 'organicWeek': {
       const module = members.find((member) => member.type === 'home-organic-week');
-      const week = module ? organicWeekOfModule(module, day?.today ?? null, locale) : null;
+      const week = module
+        ? organicWeekOfModule(module, day?.today ?? null, day?.now ?? null, locale)
+        : null;
       return module && week && week.figures.length > 0 ? (
         <AhoraOrganicWeek
           figures={week.figures}

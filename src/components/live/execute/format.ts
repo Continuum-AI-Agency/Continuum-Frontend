@@ -65,6 +65,12 @@ const METRIC_WORDS: Record<string, { es: string; en: string; money?: boolean; pe
   {
     cost_per_result: { es: 'Costo por resultado', en: 'Cost per result', money: true },
     cpa: { es: 'Costo por resultado', en: 'Cost per result', money: true },
+    cost_per_lead: { es: 'Costo por lead', en: 'Cost per lead', money: true },
+    cpl: { es: 'Costo por lead', en: 'Cost per lead', money: true },
+    cost_per_purchase: { es: 'Costo por compra', en: 'Cost per purchase', money: true },
+    cost_per_conversion: { es: 'Costo por conversión', en: 'Cost per conversion', money: true },
+    purchases: { es: 'Compras', en: 'Purchases' },
+    frequency: { es: 'Frecuencia', en: 'Frequency' },
     spend: { es: 'Inversión', en: 'Spend', money: true },
     results: { es: 'Resultados', en: 'Results' },
     conversions: { es: 'Conversiones', en: 'Conversions' },

@@ -115,4 +115,33 @@ describe('a ranking of ads that carries their pictures', () => {
     // A second pictured ranking on the same canvas still shows its pictures.
     expect(chooseForm(shape, new Set(['gallery']))?.id).toBe('gallery');
   });
+
+  it('draws a table of two pictured rows with its pictures (QE-23)', () => {
+    const row = (key: string, value: number) => ({
+      key,
+      cells: {
+        name: { text: `Ad ${key}` },
+        spend: { figure: { label: 'Spend', value, unit: 'currency', currency: 'USD' } },
+      },
+      thumbnailUrl: `https://img.example/${key}.jpg`,
+    });
+    const module = {
+      id: 'pictured-table',
+      archetype: 'table',
+      envelope: {
+        status: 'ready',
+        data: {
+          columns: [
+            { key: 'name', label: 'Ad', kind: 'text' },
+            { key: 'spend', label: 'Spend', kind: 'figure' },
+          ],
+          rows: [row('a', 500), row('b', 300)],
+        },
+        source: { surface: 'http' },
+      },
+    } as Parameters<typeof shapeOfModule>[0];
+    const shape = shapeOfModule(module);
+    if (!shape) throw new Error('the table has no shape');
+    expect(chooseForm(shape)?.id).toBe('gallery');
+  });
 });

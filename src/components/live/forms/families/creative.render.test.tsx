@@ -34,9 +34,12 @@ const spendAds = ads('Spend', [500, 300, 200, 100], 4);
 const fewThumbs = ads('Spend', [500, 300, 200, 100], 2);
 
 describe('creative forms fit', () => {
-  it('gallery needs three thumbnails', () => {
+  it('gallery needs three thumbnails, or every item pictured when there are only two', () => {
     expect(form('gallery').fits(costAds)).toBe(true);
     expect(form('gallery').fits(fewThumbs)).toBe(false);
+    // Two ads, both pictured: their pictures, not bars (QE-23). One picture of two is not enough.
+    expect(form('gallery').fits(ads('Spend', [500, 300], 2))).toBe(true);
+    expect(form('gallery').fits(ads('Spend', [500, 300], 1))).toBe(false);
   });
 
   it('mosaic needs thumbnails and an additive metric', () => {

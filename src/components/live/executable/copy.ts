@@ -80,8 +80,7 @@ const ES: ExecutableCopy = {
   platformBadge: 'Escribe en la plataforma',
   internalBadge: 'Solo en Continuum',
   adminBadge: 'Requiere admin',
-  adminNeeded:
-    'Un admin debe aprobar este cambio antes de confirmarlo (mcp_approval_grant con el token).',
+  adminNeeded: 'Un admin de la marca tiene que aprobar este cambio antes de confirmarlo.',
   raiseNotice: (pct) =>
     `Sube ${pct}% sobre el valor actual: la vista previa lo compara con el límite de la marca.`,
   activationWarning: 'Activar inicia la entrega (y el gasto): necesita la aprobación de un admin.',
@@ -127,8 +126,7 @@ const EN: ExecutableCopy = {
   platformBadge: 'Writes to the platform',
   internalBadge: 'Continuum only',
   adminBadge: 'Needs an admin',
-  adminNeeded:
-    'An admin must approve this change before it can be confirmed (mcp_approval_grant with the token).',
+  adminNeeded: 'A brand admin has to approve this change before it can be confirmed.',
   raiseNotice: (pct) =>
     `Raises ${pct}% over the current value: the preview checks it against the brand's limit.`,
   activationWarning: 'Activating starts delivery (and spend): it needs an admin’s approval.',
