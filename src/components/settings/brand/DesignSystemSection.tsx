@@ -30,6 +30,7 @@ import {
 } from '@/lib/brands/designSystem.client';
 import { downloadDesignSystemBundle } from '@/lib/brands/designSystemExport';
 import { BrandEnginePanels } from './BrandEnginePanels';
+import { displayLabel } from './brandPanels';
 
 export interface DesignSystemSectionProps {
   brandId: string;
@@ -74,7 +75,7 @@ export function DesignSystemSection({ brandId }: DesignSystemSectionProps) {
  * notices its site colour has stopped appearing should be able to find out why here
  * rather than concluding the platform is broken.
  */
-function ConflictBar({
+export function ConflictBar({
   brandId,
   snapshot,
   onResolved,
@@ -105,7 +106,7 @@ function ConflictBar({
             <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-500" aria-hidden />
             <div className="text-sm">
               <p className="font-medium text-foreground">
-                {DESIGN_SECTION_LABELS[conflict.section]} · {conflict.field}
+                {displayLabel(DESIGN_SECTION_LABELS[conflict.section], tUi)} · {conflict.field}
               </p>
               <p className="mt-0.5 text-secondary">{conflict.detail}</p>
             </div>
@@ -127,7 +128,12 @@ function ConflictBar({
 }
 
 const TIERS = ['strict', 'guided', 'loose'] as const;
-const TIER_LABELS = { strict: 'Lock', guided: 'Guide', loose: 'Explore' } as const;
+// «Bloquear», «Guiar», «Explorar»: the names DesignSystemCard gives the same tiers.
+const TIER_LABEL_KEYS = {
+  strict: 'm_891ebccd5b',
+  guided: 'm_bf073fae64',
+  loose: 'm_b965ae66fc',
+} as const;
 
 /**
  * The rigor control.
@@ -137,7 +143,7 @@ const TIER_LABELS = { strict: 'Lock', guided: 'Guide', loose: 'Explore' } as con
  * wants loose application is making a legitimate choice; a brand that cannot see why
  * we called it strict is just being told what to do.
  */
-function RigorControl({
+export function RigorControl({
   brandId,
   snapshot,
   onChanged,
@@ -147,6 +153,7 @@ function RigorControl({
   onChanged: () => Promise<void>;
 }) {
   const tUi = useTranslations('settings');
+  const tCommon = useTranslations('common');
 
   const [saving, setSaving] = useState(false);
   const active = snapshot.rigor.override ?? snapshot.rigor.tier;
@@ -159,7 +166,7 @@ function RigorControl({
           <p className="text-sm font-medium text-foreground">{tUi('m_c1b9470f5f')}</p>
           <p className="mt-0.5 text-xs text-secondary">
             {tUi('m_c9667eaa05')}
-            <span className="font-medium">{TIER_LABELS[snapshot.rigor.tier]}</span>{' '}
+            <span className="font-medium">{tCommon(TIER_LABEL_KEYS[snapshot.rigor.tier])}</span>{' '}
             {tUi('m_585af9b232')}
             {evidence.tokenCount}
             {tUi('m_db835814b2')}
@@ -190,7 +197,7 @@ function RigorControl({
                 }
               }}
             >
-              {TIER_LABELS[tier]}
+              {tCommon(TIER_LABEL_KEYS[tier])}
             </Button>
           ))}
         </div>

@@ -443,7 +443,7 @@ const DISPLAY_LABEL_KEYS = {
   Logo: 'm_83fce83274',
   Formats: 'm_2804d9f16a',
 } as const;
-function displayLabel(value: string, t?: ReturnType<typeof useTranslations<'settings'>>) {
+export function displayLabel(value: string, t?: ReturnType<typeof useTranslations<'settings'>>) {
   return t && Object.hasOwn(DISPLAY_LABEL_KEYS, value)
     ? t(DISPLAY_LABEL_KEYS[value as keyof typeof DISPLAY_LABEL_KEYS])
     : value;
