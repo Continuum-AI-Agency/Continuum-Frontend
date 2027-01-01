@@ -46,6 +46,8 @@ export type ExecuteErrorCode =
   | 'waiting_for_team'
   | 'needs_own_session'
   | 'waiting_for_admin'
+  // The brand's ad writes are an admin's (perms, 2027-01-01): a member is refused with `needs_admin`.
+  | 'needs_admin'
   | 'paid_budget_short'
   | 'task_needs_owner'
   | 'discarded'
@@ -61,6 +63,7 @@ const KNOWN: readonly ExecuteErrorCode[] = [
   'waiting_for_team',
   'needs_own_session',
   'waiting_for_admin',
+  'needs_admin',
   'paid_budget_short',
   'task_needs_owner',
   'discarded',

@@ -818,19 +818,67 @@ describe('after approving', () => {
 });
 
 describe('a change only an admin may make', () => {
+  // A raise past the brand's limit: the step needs an admin, and its access check says why in both
+  // languages (the server's words). approval.adminReasons is English only, so the card never shows it.
+  const adminCheck = check(
+    'access',
+    'yellow',
+    'Un admin debe aprobar este cambio en la plataforma: sube 40% y el límite de la marca es 30%.',
+    "An admin must approve this platform change: it rises 40% and the brand's limit is 30%.",
+  );
   const waiting: Execution = {
     ...plan,
+    steps: [budgetStep({ changeClass: 'needs_admin', checks: [adminCheck] })],
     status: 'scheduled',
-    approval: { ...plan.approval, waitingFor: 'admin', adminReasons: ['budget_raise_over_cap'] },
+    approval: {
+      ...plan.approval,
+      approvedBy: '6b0c2a52-3c1e-4f0a-9d7e-1a2b3c4d5e6f',
+      approvedByName: 'Ana',
+      approvedAt: AT,
+      waitingFor: 'admin',
+      adminReasons: ['Subir el presupuesto diario: An admin must approve this platform change.'],
+    },
   };
+  const box = () => screen.getByTestId('execution-plan-waiting-admin').textContent;
 
-  it('a member who approved it sees it waits for an admin, with nothing to press', () => {
+  it('a member who approved it sees why it waits, that nothing changed, and who approved it', () => {
     render(<Card frame={frameOf(waiting, MEMBER)} />);
     expect(stateText()).toBe('Espera a un administrador');
-    expect(screen.getByTestId('execution-plan-waiting-admin').textContent).toContain(
-      'No se aplicó nada',
+    // The mockup's pill is amber, like «Aplicando…»: something is still on its way.
+    expect(screen.getByTestId('execution-plan-state').className).toContain('--live-chrome-warn-soft');
+    expect(box()).toBe(
+      'Un admin debe aprobar este cambio en la plataforma: sube 40% y el límite de la marca es 30%. Nada cambió en Meta.',
     );
+    expect(screen.getByTestId('execution-plan-approved-by').textContent).toMatch(
+      /^Lo aprobó Ana · \d{2}:\d{2}$/,
+    );
+    expect(screen.getByTestId('execution-plan-cost').textContent).toBe('5 créditos');
     expect(screen.queryByTestId('execution-plan-admin-approve')).toBeNull();
+    // The server refuses to discard a plan once it is approved (scheduled), so the card offers none.
+    expect(screen.queryByTestId('execution-plan-discard')).toBeNull();
+    expect(screen.getByTestId('execution-plan-see-execute')).toBeTruthy();
+  });
+
+  it("speaks the brand's language", () => {
+    render(<Card frame={frameOf({ ...waiting, language: 'en' }, MEMBER)} />);
+    expect(stateText()).toBe('Waiting for an admin');
+    expect(box()).toBe(
+      "An admin must approve this platform change: it rises 40% and the brand's limit is 30%. Nothing changed in Meta.",
+    );
+    expect(screen.getByTestId('execution-plan-approved-by').textContent).toMatch(
+      /^Approved by Ana · \d{2}:\d{2}\s?[AP]M$/,
+    );
+  });
+
+  it('a payload without the reason or the name keeps the box and leaves those lines out', () => {
+    const bare: Execution = {
+      ...plan,
+      status: 'scheduled',
+      approval: { ...plan.approval, waitingFor: 'admin' },
+    };
+    render(<Card frame={frameOf(bare, MEMBER)} />);
+    expect(box()).toBe('Nada cambió en Meta: lo aprueba un administrador de la marca.');
+    expect(screen.queryByTestId('execution-plan-approved-by')).toBeNull();
   });
 
   it('an admin approves it from the card', async () => {
@@ -842,6 +890,18 @@ describe('a change only an admin may make', () => {
       body: { execute: true },
     });
     expect(toasts).toEqual([]);
+  });
+
+  it("the server's needs_admin refusal (#337) says an admin approves it, and the card stays to approve", async () => {
+    refusal = { status: 403, error: 'needs_admin', message: 'An admin of the brand approves this change.' };
+    render(<Card frame={frameOf(plan, MEMBER)} />);
+    await click('execution-plan-approve-run');
+    await waitFor(() =>
+      expect(toasts).toEqual([
+        'Este cambio lo aprueba un admin de la marca. No se cambió nada; pídele a un admin que lo haga.',
+      ]),
+    );
+    expect(stateText()).toBe('Por aprobar');
   });
 });
 

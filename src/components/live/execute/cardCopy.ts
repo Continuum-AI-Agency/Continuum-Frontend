@@ -28,7 +28,15 @@ const ES = {
   reversible: 'Se puede deshacer',
   irreversible: 'No se puede deshacer',
   seeInExecute: 'Ver en Ejecutar',
-  waitingAdmin: 'Lo aprobaste; espera a que un administrador lo apruebe también. No se aplicó nada.',
+  // «Espera a un administrador» (approve-card mockup): why, nothing changed, who approved it.
+  adminWaits: (platform: string | null) =>
+    platform
+      ? `Nada cambió en ${platform}: lo aprueba un administrador de la marca.`
+      : 'No se aplicó nada: lo aprueba un administrador de la marca.',
+  adminNothingChanged: (platform: string | null) =>
+    platform ? `Nada cambió en ${platform}.` : 'No se aplicó nada.',
+  approvedBy: (name: string, time: string | null) =>
+    time ? `Lo aprobó ${name} · ${time}` : `Lo aprobó ${name}`,
   approveAsAdmin: 'Aprobar como administrador',
   readBack: (time: string) => `Confirmado al releer · ${time}`,
   readBackOn: (platform: string, time: string) => `Confirmado al releer ${platform} · ${time}`,
@@ -70,7 +78,13 @@ const EN: typeof ES = {
   reversible: 'Can be undone',
   irreversible: 'Cannot be undone',
   seeInExecute: 'See in Execute',
-  waitingAdmin: 'You approved it; it waits for an admin to approve it too. Nothing was applied.',
+  adminWaits: (platform) =>
+    platform
+      ? `Nothing changed in ${platform}: a brand admin approves it.`
+      : 'Nothing was applied: a brand admin approves it.',
+  adminNothingChanged: (platform) =>
+    platform ? `Nothing changed in ${platform}.` : 'Nothing was applied.',
+  approvedBy: (name, time) => (time ? `Approved by ${name} · ${time}` : `Approved by ${name}`),
   approveAsAdmin: 'Approve as admin',
   readBack: (time) => `Confirmed on read-back · ${time}`,
   readBackOn: (platform, time) => `Confirmed on reading ${platform} back · ${time}`,

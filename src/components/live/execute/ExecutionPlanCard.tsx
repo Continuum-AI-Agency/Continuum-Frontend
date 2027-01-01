@@ -8,8 +8,9 @@
 //                    no way back asks a second time on the card. "Ajustar" → PATCH /:id.
 //                    "Descartar" → POST /:id/discard.
 //   Aplicando…       the run is going: the card re-reads the plan until it ends.
-//   Espera a un administrador   a member approved a change only an admin may make; an admin
-//                    sees "Aprobar como administrador".
+//   Espera a un administrador   a member approved a change only an admin may make: a yellow box
+//                    with why (the steps' access checks), that nothing changed, and who approved
+//                    it when the server names them; an admin sees "Aprobar como administrador".
 //   Aplicado en Meta only once the platform's own read matched: "Confirmado al releer · 14:05",
 //                    then "Deshacer" (or "Pausar" for a Google creation).
 //   Enviado · sin confirmar   the platform took it and nothing read it back (QE-02): never
@@ -47,7 +48,9 @@ import {
   Pencil,
   Play,
   RotateCcw,
+  ShieldAlert,
   Spinner,
+  UserRound,
   X,
 } from '@/components/icons';
 import { useLiveContext } from '../shell/LiveContext';
@@ -65,7 +68,7 @@ const MAX_ROWS = 2;
 const STATE_TONE: Record<ExecutionCardState, StatusTone> = {
   to_approve: 'pend',
   applying: 'curso',
-  waiting_admin: 'prog',
+  waiting_admin: 'curso',
   applied: 'hecho',
   sent_unconfirmed: 'curso',
   not_applied: 'bloq',
@@ -85,6 +88,19 @@ const ownerOf = (execution: Execution) => {
   const task = firstTask(execution);
   return task?.params.kind === 'human_task' ? task.params.owner.name : null;
 };
+
+/**
+ * Why an admin must approve it, in the card's language: each step that needs one carries a yellow
+ * access check the server wrote in both languages. (`approval.adminReasons` is English only.)
+ */
+export function adminWhyOf(execution: Execution, language: 'es' | 'en'): string[] {
+  const reasons = execution.steps.flatMap((step) =>
+    step.checks
+      .filter((check) => check.key === 'access' && check.status === 'yellow')
+      .map((check) => check.reason[language].trim()),
+  );
+  return [...new Set(reasons.filter(Boolean))];
+}
 
 /** The chat's part, parsed at the boundary: a frame that does not read draws nothing. */
 export function ExecutionPlanCard({ data }: { data: unknown }) {
@@ -221,7 +237,12 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
     'w-full rounded-[7px] border border-[var(--live-chrome-line)] bg-[var(--live-chrome-app)] px-[9px] py-[5px] text-[12.5px] text-[var(--live-chrome-ink)] outline-none focus-visible:border-[var(--live-chrome-accent)]';
   const line = 'm-0 text-[11.5px] text-[var(--live-chrome-ink-muted)]';
   const credits = execution.credits;
+  const charges = !credits.unmetered && credits.total > 0;
   const task = firstTask(execution);
+  // «Espera a un administrador»: why, in the brand's language, and who approved it. The server
+  // names the approver on its reads (approvedByName); a payload without the name leaves the line out.
+  const adminWhy = state === 'waiting_admin' ? adminWhyOf(execution, language) : [];
+  const approver = execution.approval.approvedByName?.trim() || null;
 
   return (
     <div
@@ -426,8 +447,41 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
         </p>
       ) : null}
       {state === 'waiting_admin' ? (
-        <p className={line} role="status" data-testid="execution-plan-waiting-admin">
-          {words.waitingAdmin}
+        <div
+          className="flex items-start gap-[7px] rounded-[8px] bg-[var(--live-chrome-warn-soft)] px-[9px] py-[7px] text-[11.5px] leading-[1.45] text-[var(--live-chrome-ink)]"
+          role="status"
+          data-testid="execution-plan-waiting-admin"
+        >
+          <ShieldAlert
+            aria-hidden="true"
+            className="mt-px size-[14px] flex-none text-[var(--live-chrome-warn)]"
+          />
+          <p className="m-0">
+            {adminWhy.length > 0
+              ? `${adminWhy.join(' ')} ${words.adminNothingChanged(where)}`
+              : words.adminWaits(where)}
+          </p>
+        </div>
+      ) : null}
+      {state === 'waiting_admin' && (approver || charges) ? (
+        <p className="m-0 flex flex-wrap items-center gap-x-[10px] gap-y-[2px] text-[11px] text-[var(--live-chrome-ink-muted)]">
+          {approver ? (
+            <span className="inline-flex items-center gap-[4px]" data-testid="execution-plan-approved-by">
+              <UserRound aria-hidden="true" className="size-[12px]" />
+              {words.approvedBy(
+                approver,
+                execution.approval.approvedAt
+                  ? cardTimeOf(execution.approval.approvedAt, language)
+                  : null,
+              )}
+            </span>
+          ) : null}
+          {charges ? (
+            <span className="inline-flex items-center gap-[4px]" data-testid="execution-plan-cost">
+              <Coins aria-hidden="true" className="size-[12px]" />
+              {copy.credits(credits.total)}
+            </span>
+          ) : null}
         </p>
       ) : null}
       {state === 'applied' ? (
