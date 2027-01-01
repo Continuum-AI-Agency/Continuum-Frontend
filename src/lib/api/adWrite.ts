@@ -9,6 +9,9 @@
  * carries the Backend's code (`needs_admin`), so `uiErrorSentence` shows the reader's own copy.
  *
  * A first answer that is no preview is the write itself: a Backend without the rule wrote it.
+ * A Backend older still refuses the preview's `mode` key (its request schemas are strict, 400
+ * `invalid_payload`); that one gets the plain request once, which is how it always wrote, so
+ * this Frontend can ship before the Backend that asks for the confirm.
  */
 
 import { z } from 'zod';
@@ -30,17 +33,41 @@ type AdWriteOptions<TResponse> = Pick<RequestOptions<TResponse>, 'path' | 'schem
   body: object;
 };
 
+/** The 400 a strict request schema gives for a key it does not know, naming `mode`. */
+function refusesPreviewKey(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.status !== 400) return false;
+  const details = error.payload?.details;
+  if (error.payload?.error !== 'invalid_payload' || !Array.isArray(details)) return false;
+  return details.some((issue: unknown) => {
+    const { code, keys } = (issue ?? {}) as { code?: unknown; keys?: unknown };
+    return code === 'unrecognized_keys' && Array.isArray(keys) && keys.includes('mode');
+  });
+}
+
 export async function confirmedAdWrite<TResponse = unknown>(
   options: AdWriteOptions<TResponse>,
 ): Promise<TResponse> {
   const { path, body, schema, signal } = options;
-  const first = await http.request<unknown>({
-    path,
-    method: 'POST',
-    body: { ...body, mode: 'preview' },
-    cache: 'no-store',
-    signal,
-  });
+  let first: unknown;
+  try {
+    first = await http.request<unknown>({
+      path,
+      method: 'POST',
+      body: { ...body, mode: 'preview' },
+      cache: 'no-store',
+      signal,
+    });
+  } catch (error) {
+    if (!refusesPreviewKey(error)) throw error;
+    return http.request<TResponse>({
+      path,
+      method: 'POST',
+      body,
+      schema,
+      cache: 'no-store',
+      signal,
+    });
+  }
   const preview = adWritePreviewSchema.safeParse(first);
   if (!preview.success) return schema ? schema.parse(first) : (first as TResponse);
 

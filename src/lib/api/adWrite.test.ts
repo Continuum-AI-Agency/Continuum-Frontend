@@ -69,6 +69,48 @@ describe('confirmedAdWrite: every ad-platform write is a preview, then a confirm
   });
 });
 
+describe('confirmedAdWrite on a Backend that predates the preview', () => {
+  beforeEach(() => requestMock.mockReset());
+
+  /** What an older Backend's strict request schema answers for the preview's extra key. */
+  const unknownKey = (keys: string[]) =>
+    new ApiError('Request failed', 400, undefined, {
+      error: 'invalid_payload',
+      details: [
+        {
+          code: 'unrecognized_keys',
+          keys,
+          path: [],
+          message: `Unrecognized key(s) in object: ${keys.map((k) => `'${k}'`).join(', ')}`,
+        },
+      ],
+    });
+
+  it('sends the plain request once when the preview is refused for its mode key', async () => {
+    requestMock
+      .mockRejectedValueOnce(unknownKey(['mode']))
+      .mockResolvedValueOnce({ ok: true, id: 'x-3' });
+
+    const result = await confirmedAdWrite({
+      path: '/api/some/write',
+      body: { brandId: 'b-1' },
+      schema: z.object({ ok: z.boolean(), id: z.string() }),
+    });
+
+    expect(result).toEqual({ ok: true, id: 'x-3' });
+    expect(bodies()).toEqual([{ brandId: 'b-1', mode: 'preview' }, { brandId: 'b-1' }]);
+  });
+
+  it('does not resend for any other 400', async () => {
+    requestMock.mockRejectedValueOnce(unknownKey(['colour']));
+
+    await expect(confirmedAdWrite({ path: '/api/some/write', body: {} })).rejects.toBeInstanceOf(
+      ApiError,
+    );
+    expect(requestMock).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('OpenAI Ads writes go through the two calls', () => {
   beforeEach(() => requestMock.mockReset());
   const scope = { brandId: 'b-1', adAccountId: 'acct-1' };

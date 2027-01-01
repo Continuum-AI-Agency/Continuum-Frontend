@@ -30,7 +30,12 @@ describe('promoting an organic winner writes to Meta in two calls', () => {
       '/api/organic/winners/promote',
       '/api/organic/winners/promote',
     ]);
-    expect(calls[0]?.body).toEqual({ mediaId: 'm-1', adsetId: 'as-1', brandId: 'brand-1', mode: 'preview' });
+    expect(calls[0]?.body).toEqual({
+      mediaId: 'm-1',
+      adsetId: 'as-1',
+      brandId: 'brand-1',
+      mode: 'preview',
+    });
     expect(calls[1]?.body).toEqual({
       mediaId: 'm-1',
       adsetId: 'as-1',
@@ -47,5 +52,26 @@ describe('promoting an organic winner writes to Meta in two calls', () => {
     expect(requestMock).toHaveBeenCalledTimes(1);
     expect(failure).toBeInstanceOf(ApiError);
     expect((failure as ApiError).payload?.error).toBe('needs_admin');
+  });
+
+  it('on a Backend that predates the preview (400 for the mode key) it promotes with the plain body', async () => {
+    requestMock
+      .mockRejectedValueOnce(
+        new ApiError('Request failed', 400, undefined, {
+          error: 'invalid_payload',
+          details: [
+            { code: 'unrecognized_keys', keys: ['mode'], path: [], message: 'Unrecognized key' },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce({});
+
+    await promoteWinner('brand-1', input).catch(() => undefined);
+
+    const bodies = requestMock.mock.calls.map(([options]) => options.body);
+    expect(bodies).toEqual([
+      { mediaId: 'm-1', adsetId: 'as-1', brandId: 'brand-1', mode: 'preview' },
+      { mediaId: 'm-1', adsetId: 'as-1', brandId: 'brand-1' },
+    ]);
   });
 });
