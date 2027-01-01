@@ -110,6 +110,29 @@ describe('CompetitionWallView', () => {
     expect(within(own).getByText(/Gasto 30 días/)).toBeTruthy();
   });
 
+  // Money on the wall reads as every Live figure does (symbol, ISO code, Mexico's marks in
+  // Spanish), never in the browser's own locale ("MX$1,500", "1.500 $").
+  it('spells the own ads’ spend with the shared Live money form', async () => {
+    render(
+      <Providers>
+        <Competition.CompetitionWallView
+          filters={{}}
+          onFilters={() => undefined}
+          wall={SYNTHETIC_WALL}
+        />
+      </Providers>,
+    );
+    const own = screen.getByTestId('competition-own-ads');
+    expect(within(own).getByText('Gasto 30 días: $1,500 MXN')).toBeTruthy();
+    const { ownAdReference } = await import('./CompetitionWall');
+    const reference = ownAdReference(
+      SYNTHETIC_BRAND_ID,
+      SYNTHETIC_WALL.own[0] as (typeof SYNTHETIC_WALL.own)[number],
+      'en',
+    );
+    expect(reference.figure).toBe('Gasto 30 días: $1,500 MXN');
+  });
+
   it('announces the new launches, by competitor', () => {
     render(
       <Providers>

@@ -114,7 +114,12 @@ export function RemakeCost({ ready }: { ready: Ready }) {
             {copy.credits(cost.credits)}
           </span>
           {cost.usd !== null ? (
-            <span className="text-sm text-muted-foreground tabular-nums">{copy.usd(cost.usd)}</span>
+            <span
+              className="text-sm text-muted-foreground tabular-nums"
+              data-testid="remake-cost-usd"
+            >
+              {copy.usd(cost.usd)}
+            </span>
           ) : null}
         </p>
       )}
