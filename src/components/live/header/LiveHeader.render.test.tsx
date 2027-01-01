@@ -212,3 +212,67 @@ describe('LiveHeader — the "…" menu', () => {
     }
   });
 });
+
+// launch-0108: at 390px the Live | Canvas switch covered the tab picker. On a phone it is a row
+// of "…" (beside Chat), so the bar keeps its room; a wider screen keeps the switch in the bar.
+describe('LiveHeader — the Live | Canvas switch on a phone', () => {
+  const realMatchMedia = window.matchMedia;
+  const phoneMatchMedia = ((query: string) => {
+    const max = /max-width:\s*(\d+(?:\.\d+)?)px/.exec(query);
+    const min = /min-width:\s*(\d+(?:\.\d+)?)px/.exec(query);
+    const matches = (max ? 390 <= Number(max[1]) : true) && (min ? 390 >= Number(min[1]) : true);
+    return {
+      matches,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    } as MediaQueryList;
+  }) as typeof window.matchMedia;
+  const common = messages.common as Record<string, string>;
+
+  function StudioPage() {
+    return (
+      <QueryClientProvider client={new QueryClient()}>
+        <NextIntlClientProvider locale="en" timeZone="UTC" messages={messages}>
+          <LiveContextProvider value={{ brandId: BRAND_ID, canvasId: null, canvasLocked: false }}>
+            <LiveHeader
+              brandId={BRAND_ID}
+              onOpenCanvas={() => {}}
+              onChatOpenChange={() => {}}
+              onReviewStudio={() => {}}
+            />
+          </LiveContextProvider>
+        </NextIntlClientProvider>
+      </QueryClientProvider>
+    );
+  }
+  const switchInBar = () => screen.queryByRole('button', { name: common.m_a3f80b87a4 as string });
+
+  it('stays in the bar on a wide screen, and "…" has no Canvas row', async () => {
+    render(<StudioPage />);
+    expect(switchInBar()).not.toBeNull();
+    const panel = await openMenu();
+    expect(panel.querySelector('[data-testid="live-menu-studio"]')).toBeNull();
+  });
+
+  it('leaves the bar on a phone and opens from the top of "…", after Chat', async () => {
+    window.matchMedia = phoneMatchMedia;
+    try {
+      render(<StudioPage />);
+      expect(switchInBar()).toBeNull();
+      const panel = await openMenu();
+      const studio = panel.querySelector('[data-testid="live-menu-studio"]');
+      expect(studio?.textContent).toContain(common.m_a3f80b87a4 as string);
+      const rows = Array.from(panel.querySelectorAll('[data-testid^="live-menu-"]')).map((row) =>
+        row.getAttribute('data-testid'),
+      );
+      expect(rows.slice(0, 2)).toEqual(['live-menu-chat', 'live-menu-studio']);
+    } finally {
+      window.matchMedia = realMatchMedia;
+    }
+  });
+});

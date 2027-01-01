@@ -12,6 +12,8 @@ import { DashboardHeader } from './dashboard-header';
 import { AppSidebar } from './navigation/AppSidebar';
 import { CommandPaletteProvider } from './navigation/CommandPaletteProvider';
 import { LiveNavProvider } from './navigation/LiveNavProvider';
+import { MENU_STORAGE_KEY, OPEN_WIDTH, RAIL_WIDTH } from './navigation/menu/navStyles';
+import { ToolAccessProvider } from './navigation/toolAccess';
 import { ActiveBrandProvider } from './providers/ActiveBrandProvider';
 
 // Cache Components: `next/dynamic` with `ssr: false` throws BAILOUT_TO_CLIENT_SIDE_RENDERING
@@ -58,12 +60,22 @@ const BrandWelcomeBanner = dynamic(
 );
 
 import type { AuthIdentity } from '@/lib/auth/identity';
-import type { AutomationDeploymentEnvironment } from '@/lib/automations/access';
+import {
+  type AutomationDeploymentEnvironment,
+  canAccessAutomations,
+} from '@/lib/automations/access';
 import { isBrandOwner } from '@/lib/billing/billingViewModel';
 import { LockedProductsProvider } from '@/lib/billing/lockedProducts';
 import { ShellBillingProvider } from '@/lib/billing/shellBilling';
 import type { SidebarBillingView } from '@/lib/billing/sidebarBilling';
+import { isAdminUser } from '@/lib/brands/brand-switcher-utils';
 import type { ChangelogEntry } from '@/lib/changelog/schema';
+
+// The left menu: an 80 px rail with names, 248 px open (owner-approved, 2026-12-31).
+const MENU_WIDTHS = {
+  '--sidebar-width': OPEN_WIDTH,
+  '--sidebar-width-icon': RAIL_WIDTH,
+} as React.CSSProperties;
 
 export type BrandSummary = {
   id: string;
@@ -92,7 +104,7 @@ type DashboardLayoutShellProps = {
   permissions: BrandPermission[];
   changelogEntries: ChangelogEntry[];
   automationEnvironment: AutomationDeploymentEnvironment;
-  /** Billing products the active brand lacks — their sidebar entries carry a lock. */
+  /** Billing products the active brand lacks: the menu and the Live tab indexes hide their tools. */
   lockedProducts: ProductCode[];
   /** The sidebar's plan + credits widget. Null while billing is not live. */
   billing: SidebarBillingView | null;
@@ -135,42 +147,48 @@ export default function DashboardLayoutShell({
             value={{ view: billing, owner: isBrandOwner(permissions, activeBrandId) }}
           >
             <LiveNavProvider brandId={activeBrandId} liveAccess={liveAccess}>
-              <AgentRunsProvider>
-                <ClientRenderProvider>
-                  <CommandPaletteProvider>
-                    <StrategicAnalysisRealtimeListener brandId={activeBrandId} />
-                    <StrategicAnalysisStatusPill brandId={activeBrandId} />
-                    <div className="relative">
-                      <div className="particle-layer top" aria-hidden="true" />
-                      <div className="particle-layer bottom" aria-hidden="true" />
+              <ToolAccessProvider
+                automations={canAccessAutomations({
+                  isAdmin: isAdminUser(user),
+                  environment: automationEnvironment,
+                })}
+              >
+                <AgentRunsProvider>
+                  <ClientRenderProvider>
+                    <CommandPaletteProvider>
+                      <StrategicAnalysisRealtimeListener brandId={activeBrandId} />
+                      <StrategicAnalysisStatusPill brandId={activeBrandId} />
+                      <div className="relative">
+                        <div className="particle-layer top" aria-hidden="true" />
+                        <div className="particle-layer bottom" aria-hidden="true" />
 
-                      <SidebarProvider defaultOpen={false}>
-                        <AppSidebar
-                          automationEnvironment={automationEnvironment}
-                          lockedProducts={lockedProducts}
-                          billing={billing}
-                          changelogEntries={changelogEntries}
-                        />
-                        <SidebarInset
-                          ref={insetRef}
-                          className="flex h-dvh flex-col overflow-hidden bg-transparent"
+                        <SidebarProvider
+                          defaultOpen={false}
+                          storageKey={MENU_STORAGE_KEY}
+                          style={MENU_WIDTHS}
                         >
-                          <DashboardHeader />
-                          {/* No inline gutter: surfaces are full-bleed panes and the
+                          <AppSidebar billing={billing} changelogEntries={changelogEntries} />
+                          <SidebarInset
+                            ref={insetRef}
+                            className="flex h-dvh flex-col overflow-hidden bg-transparent"
+                          >
+                            <DashboardHeader />
+                            {/* No inline gutter: surfaces are full-bleed panes and the
                         sidebar's own border-r is the separation. */}
-                          <main className="@container/app-main min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[var(--shell-stack-gap)]">
-                            <ClientOnly>
-                              <BrandWelcomeBanner />
-                            </ClientOnly>
-                            {children}
-                          </main>
-                        </SidebarInset>
-                      </SidebarProvider>
-                    </div>
-                    <CommandPalette automationEnvironment={automationEnvironment} />
-                  </CommandPaletteProvider>
-                </ClientRenderProvider>
-              </AgentRunsProvider>
+                            <main className="@container/app-main min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-[var(--shell-stack-gap)]">
+                              <ClientOnly>
+                                <BrandWelcomeBanner />
+                              </ClientOnly>
+                              {children}
+                            </main>
+                          </SidebarInset>
+                        </SidebarProvider>
+                      </div>
+                      <CommandPalette automationEnvironment={automationEnvironment} />
+                    </CommandPaletteProvider>
+                  </ClientRenderProvider>
+                </AgentRunsProvider>
+              </ToolAccessProvider>
             </LiveNavProvider>
           </ShellBillingProvider>
         </LockedProductsProvider>

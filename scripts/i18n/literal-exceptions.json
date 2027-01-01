@@ -624,6 +624,18 @@
     "reason": "Dev-only Live gallery (404 in production) used for screenshot baselines; never shown to users."
   },
   {
+    "file": "src/components/navigation/menu/NavGroupMenu.tsx",
+    "kind": "text",
+    "text": "Enter",
+    "reason": "Keyboard key name in the shortcut legend; the action label beside it is translated."
+  },
+  {
+    "file": "src/components/navigation/menu/NavGroupMenu.tsx",
+    "kind": "text",
+    "text": "Esc",
+    "reason": "Keyboard key name in the shortcut legend; the action label beside it is translated."
+  },
+  {
     "file": "src/components/live/index/TabIndexMenu.tsx",
     "kind": "text",
     "text": "Enter",

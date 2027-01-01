@@ -60,6 +60,7 @@ beforeAll(async () => {
 
 const dashboard = (await import('../../../../messages/dashboard/es.json')).default;
 const common = (await import('../../../../messages/common/es.json')).default;
+const navigation = (await import('../../../../messages/navigation/es.json')).default;
 
 const board: LiveCanvas = {
   id: BOARD_ID,
@@ -121,7 +122,11 @@ function Page() {
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <NextIntlClientProvider locale="es" timeZone="UTC" messages={{ dashboard, common }}>
+      <NextIntlClientProvider
+        locale="es"
+        timeZone="UTC"
+        messages={{ dashboard, common, navigation }}
+      >
         <LiveContextProvider value={{ brandId: BRAND_ID, canvasId, canvasLocked: false }}>
           <LiveTabs
             canvases={[board]}
@@ -272,5 +277,84 @@ describe('the phone’s tab sheet', () => {
     const cell = document.querySelector(`[data-module-id="${moduleId(2)}"]`) as HTMLElement;
     expect(within(cell).queryByTestId('live-index-arrival') !== null).toBe(true);
     expect(opened).toEqual([]);
+  });
+});
+
+// A default tab's parts end with its «Herramientas» (owner, 2026-12-31 night); a tab a person
+// made has none.
+describe('«Herramientas» in the phone’s sheet', () => {
+  const tools = () => within(sheet() as HTMLElement).queryAllByTestId('live-tab-index-tool');
+
+  it('Ahora’s parts end with its tools, each a link with its name and one line', async () => {
+    render(<Page />);
+    await tap(screen.getByTestId('live-tabs-picker'));
+    await until(() => sheet() !== null);
+    const group = within(sheet() as HTMLElement).getByTestId('live-tab-index-tools');
+    expect(group.getAttribute('aria-label')).toBe('Herramientas');
+    expect(tools().map((tool) => tool.getAttribute('data-tool'))).toEqual([
+      'goals',
+      'reports',
+      'competition',
+      'listening',
+    ]);
+    expect(tools()[0]?.getAttribute('href')).toBe('/goals');
+    expect(tools()[0]?.textContent).toBe('MetasTus objetivos del mes');
+    expect(tools().every((tool) => tool.className.includes('min-h-[52px]'))).toBe(true);
+    // After the parts, inside the same list.
+    const list = within(sheet() as HTMLElement).getByTestId('live-tab-index-list');
+    expect(list.lastElementChild).toBe(group);
+  });
+
+  it('following a tool closes the sheet', async () => {
+    render(<Page />);
+    await tap(screen.getByTestId('live-tabs-picker'));
+    await until(() => sheet() !== null);
+    await tap(tools()[0] as HTMLElement);
+    await until(() => sheet() === null);
+  });
+
+  it('Escucha closes the sheet, then asks Live’s header for its own sheet', async () => {
+    const asked: string[] = [];
+    const listener = (event: Event) => {
+      asked.push(String((event as CustomEvent).detail));
+      event.preventDefault();
+    };
+    window.addEventListener('live:open-sheet', listener);
+    try {
+      render(<Page />);
+      await tap(screen.getByTestId('live-tabs-picker'));
+      await until(() => sheet() !== null);
+      await tap(tools()[3] as HTMLElement);
+      await until(() => sheet() === null);
+      await until(() => asked.length > 0);
+      expect(asked).toEqual(['listening']);
+    } finally {
+      window.removeEventListener('live:open-sheet', listener);
+    }
+  });
+
+  it('a tab a person made has no tools', async () => {
+    render(<Page />);
+    await tap(screen.getByTestId('live-tabs-picker'));
+    await until(() => sheet() !== null);
+    const chips = within(sheet() as HTMLElement).getAllByTestId('live-tabs-picker-item');
+    await tap(chips[1] as HTMLElement);
+    await until(() => rowTitles().join() === 'Campañas principales');
+    expect(within(sheet() as HTMLElement).queryByTestId('live-tab-index-tools')).toBeNull();
+  });
+});
+
+// launch-0108: at 390px the tools beside the picker ran over it. It may shrink and truncate its
+// name now, and at 400px and below it drops the tab's icon to keep the name.
+describe('the phone’s picker beside the bar’s tools', () => {
+  it('shrinks instead of running under them', () => {
+    render(<Page />);
+    const picker = screen.getByTestId('live-tabs-picker');
+    const classes = picker.className.split(/\s+/);
+    expect(classes).toContain('min-w-0');
+    expect(classes).toContain('shrink');
+    expect(classes).not.toContain('shrink-0');
+    expect(classes).toContain('max-[400px]:[&>svg:first-child]:hidden');
+    expect(picker.querySelector('span')?.className.split(/\s+/)).toContain('min-w-0');
   });
 });

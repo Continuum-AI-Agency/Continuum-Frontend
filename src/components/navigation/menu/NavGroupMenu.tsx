@@ -1,0 +1,225 @@
+'use client';
+
+// A rail group (Crear, Medir, Automatizar, Ajustes) and the panel it opens, shaped like a Live tab
+// index: a head with the group's name and tool count, labelled sections, rows with a trailing
+// note, and the keys at the foot. Base UI Menu gives the roles and the keyboard: the group is a
+// button with aria-haspopup="menu" and aria-expanded; its panel is role="menu" with ↑ ↓ Enter Esc.
+// → on the group opens it and ← inside closes it, back to the group. Hovering the group opens only
+// its own panel (the rail never widens on hover). The panel is portalled, so the rail's edge never
+// clips it.
+
+import { Menu } from '@base-ui/react/menu';
+import { useTranslations } from 'next-intl';
+import { type KeyboardEvent, useState } from 'react';
+import {
+  TOPBAR_MENU_ICON,
+  TOPBAR_MENU_ITEM,
+  TOPBAR_MENU_LABEL,
+  TOPBAR_MENU_PANEL,
+  TOPBAR_MENU_TRAIL,
+} from '@/components/live/header/topbarStyles';
+import { Link } from '@/i18n/navigation';
+import { intentProps } from '@/lib/intent';
+import { cn } from '@/lib/utils';
+import type { MenuGroup, MenuRow } from './menuModel';
+import { HOT_TRAIL, NAV_CURRENT_ROW, NAV_DOT, NAV_GLYPH, NAV_KBD, railItem } from './navStyles';
+import '@/components/live/tokens.generated.css';
+
+const HOVER_OPEN_MS = 120;
+const HOVER_CLOSE_MS = 150;
+
+export type RowHandlers = {
+  /** A row without a page (Escucha): what it does. */
+  onAction: (row: MenuRow) => void;
+  /** Any row picked: Forge also opens the render inbox when renders are ready. */
+  onPick?: (row: MenuRow) => void;
+  /** Navigation intent: warm the destination's shell and first reads. */
+  onIntent?: (row: MenuRow) => void;
+};
+
+function RowBody({ row }: { row: MenuRow }) {
+  const Icon = row.icon;
+  return (
+    <>
+      <span className={cn('inline-flex', TOPBAR_MENU_ICON)}>
+        <Icon aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1 truncate">{row.label}</span>
+      {row.trail ? (
+        <span className={cn(TOPBAR_MENU_TRAIL, row.hot && HOT_TRAIL)}>{row.trail}</span>
+      ) : null}
+    </>
+  );
+}
+
+function PanelRow({ row, handlers }: { row: MenuRow; handlers: RowHandlers }) {
+  const className = cn(
+    TOPBAR_MENU_ITEM,
+    'cursor-pointer',
+    row.current && NAV_CURRENT_ROW,
+    row.soon && 'cursor-default [&>span]:opacity-55',
+  );
+  if (row.soon) {
+    return (
+      <Menu.Item disabled className={className} data-testid={`nav-row-${row.id}`}>
+        <RowBody row={row} />
+      </Menu.Item>
+    );
+  }
+  if (row.href) {
+    return (
+      <Menu.LinkItem
+        closeOnClick
+        render={<Link href={row.href} />}
+        className={className}
+        aria-current={row.current ? 'page' : undefined}
+        onClick={() => handlers.onPick?.(row)}
+        data-testid={`nav-row-${row.id}`}
+        {...(handlers.onIntent ? intentProps(() => handlers.onIntent?.(row)) : {})}
+      >
+        <RowBody row={row} />
+      </Menu.LinkItem>
+    );
+  }
+  return (
+    <Menu.Item
+      className={className}
+      onClick={() => {
+        handlers.onPick?.(row);
+        handlers.onAction(row);
+      }}
+      data-testid={`nav-row-${row.id}`}
+    >
+      <RowBody row={row} />
+    </Menu.Item>
+  );
+}
+
+/** The panel's head: the group's glyph and name, and how many tools it holds. */
+function PanelHead({ group }: { group: MenuGroup }) {
+  const Icon = group.icon;
+  return (
+    <div className="flex items-center gap-[8px] border-b border-[var(--live-chrome-line)] px-[14px] pt-[10px] pb-[8px] text-[12.5px] [&_svg]:size-[16px] [&_svg]:shrink-0 [&_svg]:stroke-[1.75]">
+      <span className={cn('inline-flex', TOPBAR_MENU_ICON)}>
+        <Icon aria-hidden="true" />
+      </span>
+      <b className="min-w-0 truncate font-semibold">{group.label}</b>
+      {group.note ? (
+        <span className="ml-auto shrink-0 text-[11px] text-[var(--live-chrome-ink-muted)]">
+          {group.note}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function KeysFoot() {
+  const t = useTranslations('navigation');
+  return (
+    <div
+      className="flex items-center gap-[12px] border-t border-[var(--live-chrome-line)] px-[14px] py-[7px] text-[11px] text-[var(--live-chrome-ink-faint)]"
+      aria-hidden="true"
+    >
+      <span>
+        <kbd className={NAV_KBD}>↑</kbd> <kbd className={NAV_KBD}>↓</kbd> {t('navKeysMove')}
+      </span>
+      <span>
+        <kbd className={NAV_KBD}>Enter</kbd> {t('navKeysGo')}
+      </span>
+      <span className="flex-1" />
+      <span>
+        <kbd className={NAV_KBD}>Esc</kbd> {t('navKeysClose')}
+      </span>
+    </div>
+  );
+}
+
+/** The panel's sections and rows, also drawn alone by tests and the screens harness. */
+export function NavGroupRows({ group, handlers }: { group: MenuGroup; handlers: RowHandlers }) {
+  return (
+    <div className="flex flex-col gap-px px-[6px] pt-[2px] pb-[6px]">
+      {group.sections.map((section, index) => (
+        <Menu.Group key={section.label ?? `section-${index}`} className="flex flex-col gap-px">
+          {section.label ? (
+            <Menu.GroupLabel className={cn(TOPBAR_MENU_LABEL, 'pt-[9px]')}>
+              {section.label}
+            </Menu.GroupLabel>
+          ) : null}
+          {section.rows.map((row) => (
+            <PanelRow key={row.id} row={row} handlers={handlers} />
+          ))}
+        </Menu.Group>
+      ))}
+    </div>
+  );
+}
+
+export function NavGroupMenu({
+  group,
+  handlers,
+  defaultOpen,
+}: {
+  group: MenuGroup;
+  handlers: RowHandlers;
+  /** Screens and tests open a panel from the start. */
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(Boolean(defaultOpen));
+  const Icon = group.icon;
+  // → on the group opens its panel with the first row focused, as ↓ does.
+  const openFromKeyboard = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== 'ArrowRight' || open) return;
+    event.preventDefault();
+    event.currentTarget.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+    );
+  };
+  // ← inside the panel closes it; focus goes back to the group.
+  const closeFromKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft') return;
+    event.preventDefault();
+    setOpen(false);
+  };
+  return (
+    <Menu.Root modal={false} open={open} onOpenChange={setOpen}>
+      <Menu.Trigger
+        openOnHover
+        delay={HOVER_OPEN_MS}
+        closeDelay={HOVER_CLOSE_MS}
+        className={railItem(group.current)}
+        onKeyDown={openFromKeyboard}
+        aria-label={group.news ?? group.label}
+        data-current={group.current ? 'true' : undefined}
+        data-testid={`nav-group-${group.id}`}
+      >
+        <Icon className={NAV_GLYPH} aria-hidden="true" />
+        <span className="max-w-[66px] truncate">{group.label}</span>
+        {group.news ? <span aria-hidden="true" className={NAV_DOT} /> : null}
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner
+          className="isolate z-50 outline-none"
+          side="right"
+          align="start"
+          sideOffset={6}
+          alignOffset={-8}
+          collisionPadding={8}
+        >
+          <Menu.Popup
+            aria-label={group.label}
+            onKeyDown={closeFromKeyboard}
+            className={cn(
+              TOPBAR_MENU_PANEL,
+              'max-h-(--available-height) w-[300px] gap-0 overflow-y-auto p-0',
+            )}
+            data-testid={`nav-panel-${group.id}`}
+          >
+            <PanelHead group={group} />
+            <NavGroupRows group={group} handlers={handlers} />
+            <KeysFoot />
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}

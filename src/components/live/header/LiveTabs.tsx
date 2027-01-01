@@ -10,7 +10,9 @@
 //     none. Its menu still says «Desbloquear».
 //   - Tabs that do not fit go to "N más" (a list of them); the open one always stays in sight.
 //     On a phone the row is one picker: the open tab, which opens the list of every tab and the
-//     "+" menu's entries (one bar, owner decision 2026-12-17).
+//     "+" menu's entries (one bar, owner decision 2026-12-17). It shrinks and truncates its name
+//     before it would run under the tools beside it (launch-0108, 390px); at 400px and below it
+//     drops the tab's icon so «Ahora» still fits beside the ring, the call button and "…".
 //   - "+" opens a new panel or the module library, and holds the places the column used to keep:
 //     Conversaciones (the sessions view), Archivo and "Rehacer desde un enlace".
 //   - A saved panel's own actions (rename, lock, who sees it, share its link, use it as a
@@ -61,6 +63,7 @@ import {
 } from '@/components/icons';
 import { useShareCopy } from '@/components/live/share/copy';
 import { APP_HEADER_MODULE_SLOT_ID } from '@/components/navigation/routes';
+import type { LiveToolTab } from '@/components/navigation/toolCatalog';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRouter } from '@/i18n/navigation';
@@ -194,6 +197,13 @@ type Tab = {
   count?: number | null;
 };
 
+/** The default tab whose «Herramientas» a tab's index ends with; null for a tab a person made. */
+export function toolTabOf(tab: Pick<Tab, 'id' | 'kind' | 'canvas'>): LiveToolTab | null {
+  if (tab.kind === 'execute') return 'execute';
+  if (tab.canvas) return starterKindOf(tab.canvas);
+  return tab.id === null ? 'now' : null;
+}
+
 /** Ejecutar's count (`.tc`): violet on soft violet, beside the label. */
 const TAB_COUNT =
   'rounded-full bg-[var(--live-chrome-accent-soft)] px-[6px] text-[10.5px] leading-[1.5] font-semibold tabular-nums text-[var(--live-chrome-accent-ink)]';
@@ -223,7 +233,7 @@ function TabLabel({
   return (
     <>
       {tab.icon}
-      <span className="max-w-[180px] truncate">{tab.label}</span>
+      <span className="min-w-0 max-w-[180px] truncate">{tab.label}</span>
       {tab.count !== undefined && tab.count !== null && tab.count > 0 ? (
         <span
           className={TAB_COUNT}
@@ -673,7 +683,7 @@ export function LiveTabs({
         className={topbarTab(
           true,
           cn(
-            'max-w-[210px] [&>svg:last-child]:transition-transform',
+            'min-w-0 max-w-[210px] shrink max-[400px]:px-[8px] max-[400px]:[&>svg:first-child]:hidden [&>svg:last-child]:transition-transform',
             sheetOpen && '[&>svg:last-child]:rotate-180',
           ),
         )}
@@ -700,6 +710,7 @@ export function LiveTabs({
           icon: tab.icon,
           count: tab.count ?? null,
           locked: tab.locked ? <Lock aria-label={frozenLabel} role="img" /> : undefined,
+          tools: toolTabOf(tab),
         }))}
         activeKey={activeKey}
         onOpenTab={(key) => {
@@ -811,7 +822,9 @@ export function LiveTabs({
               brandId={brandId}
               tabOf={(key) => {
                 const tab = tabs.find((candidate) => tabKey(candidate) === key);
-                return tab ? { key, label: tab.label, icon: tab.icon } : null;
+                return tab
+                  ? { key, label: tab.label, icon: tab.icon, tools: toolTabOf(tab) }
+                  : null;
               }}
             />
           </>

@@ -30,6 +30,8 @@ type ClassicHomeProps = {
   userId: string | null;
   view: string | string[] | undefined;
   homeDraft: string | string[] | undefined;
+  /** /dashboard/classic while the old Inicio stays reachable beside Live; /dashboard otherwise. */
+  basePath?: string;
 };
 
 export async function ClassicHome({
@@ -38,6 +40,7 @@ export async function ClassicHome({
   userId,
   view,
   homeDraft,
+  basePath,
 }: ClassicHomeProps) {
   const presentation = resolveHomePresentation(homeDraft, process.env.NODE_ENV);
   // fetchBrandIntegrationSummary is React-cache()d and is called again inside
@@ -91,6 +94,7 @@ export async function ClassicHome({
       activeViewSlot={activeViewSlot}
       setup={setup}
       brandBookRefreshedAt={brandBook?.refreshed_at ?? null}
+      basePath={basePath}
     />
   );
 }

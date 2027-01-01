@@ -10,6 +10,10 @@
 // opened it and lists that tab's parts. Long lists scroll inside the menu with their section titles
 // pinned; "Tus preguntas" shows its newest few and "Ver las N preguntas" opens the rest in place.
 // The parts come from what the page drew (useTabIndexModel), never from a request.
+//
+// A default tab's index ends with its «Herramientas» (owner, 2026-12-31 night): rows of the same
+// menu, so ↑ ↓ run through the parts and the tools as one list, and Enter goes to the part or
+// opens the tool's page. A tab a person made has none.
 
 import { Menu as MenuPrimitive } from '@base-ui/react/menu';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -17,6 +21,7 @@ import { ChevronDown } from '@/components/icons';
 import { cn } from '@/lib/utils';
 import { TopbarMenuItem } from '../header/TopbarMenu';
 import { TOPBAR_MENU_ICON, TOPBAR_MENU_LABEL, TOPBAR_MENU_PANEL } from '../header/topbarStyles';
+import { IndexToolsMenuGroup } from '../tools/IndexTools';
 import { type IndexCopy, useIndexCopy } from './copy';
 import { currentRowOnPage, focusPart, goToGroup, goToRow } from './go';
 import {
@@ -236,6 +241,7 @@ function IndexBody({
             onGoGroup={onGoGroup}
           />
         )}
+        {tab.tools ? <IndexToolsMenuGroup tab={tab.tools} /> : null}
       </div>
       <div
         className="flex items-center gap-[12px] border-t border-[var(--live-chrome-line)] px-[14px] py-[7px] text-[11px] text-[var(--live-chrome-ink-faint)] pointer-coarse:hidden"
@@ -246,7 +252,7 @@ function IndexBody({
           <kbd className={KBD}>↑</kbd> <kbd className={KBD}>↓</kbd> {copy.move}
         </span>
         <span>
-          <kbd className={KBD}>Enter</kbd> {copy.go}
+          <kbd className={KBD}>Enter</kbd> {tab.tools ? copy.goOrOpen : copy.go}
         </span>
         <span className="flex-1" />
         <span>
