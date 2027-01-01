@@ -343,9 +343,11 @@ export const LIVE_ORGANIC_CATALOG: readonly LiveCatalogEntry[] = [
     product: 'organic',
     archetype: 'media_grid',
     title: { es: 'Mejores publicaciones', en: 'Top posts' },
+    // The module ranks by its `metric` param (engagement rate, reach, saves…): the question names
+    // no metric, so it never says «por tasa de interacción» above a ranking by reach (cq W53 QE-25).
     question: {
-      es: '¿Cuáles fueron nuestras mejores publicaciones por tasa de interacción?',
-      en: 'Which posts had the best engagement rate?',
+      es: '¿Cuáles fueron nuestras mejores publicaciones?',
+      en: 'Which posts performed best?',
     },
     size: 'L',
     kind: 'read',
