@@ -116,9 +116,7 @@ test.describe('tab row and tab index on a phone', () => {
     const picker = page.getByTestId('live-tabs-picker');
     await expect(picker).toBeVisible();
     await expect(picker).toContainText('Ahora');
-    // Opened from the keyboard: a tap can land on the header tools that cover it (the fixme below).
-    await picker.focus();
-    await page.keyboard.press('Enter');
+    await picker.tap();
 
     const chips = page.getByTestId('live-tabs-picker-item');
     for (const name of ['Ahora', ...STARTERS, 'Ejecutar']) {
@@ -149,24 +147,35 @@ test.describe('tab row and tab index on a phone', () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
-  test.fixme('a tap on the picker reaches it: the header tools do not cover it', async ({
+  test('a tap on the picker reaches it: the tools wrap to their own row, none covers it', async ({
     live,
     page,
   }) => {
-    // Bug: at 390 px the header tools («Live | Canvas», LiveHeader.tsx:318) sit over the picker.
+    // At 390 px the tools («Live | Canvas», the ring, the call, "…") used to run over the picker.
     await openLive(live);
     const picker = page.getByTestId('live-tabs-picker');
     await expect(picker).toBeVisible();
     const tools = page.getByTestId('live-header-tools');
     await expect(tools.getByRole('button', { name: 'Canvas' })).toBeVisible();
+    await expect(page.getByTestId('live-topbar-tools-row')).toContainText('Canvas');
+
     const reached = await picker.evaluate((button) => {
       const box = button.getBoundingClientRect();
       const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
       return !!hit && button.contains(hit);
     });
-    expect(reached).toBe(true);
+    expect(reached, 'the centre of the picker is the picker').toBe(true);
     const pickerBox = await picker.boundingBox();
     const toolsBox = await tools.boundingBox();
-    expect((toolsBox?.x ?? 0) >= (pickerBox?.x ?? 0) + (pickerBox?.width ?? 0)).toBe(true);
+    expect(toolsBox?.y ?? 0, 'the tools sit under the picker').toBeGreaterThanOrEqual(
+      (pickerBox?.y ?? 0) + (pickerBox?.height ?? 0),
+    );
+    for (const button of await tools.getByRole('button').all()) {
+      if (!(await button.isVisible())) continue;
+      await expect(button).toBeInViewport({ ratio: 1 });
+    }
+
+    await picker.tap();
+    await expect(page.getByTestId('live-tabs-picker-item').first()).toBeVisible();
   });
 });

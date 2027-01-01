@@ -896,32 +896,54 @@ type SlotLookup =
 /**
  * The tabs and the open panel's tools in the app header's slot: one bar. Without a header (a host that renders none) they
  * stand as the page's own first row, in the same bar, so nothing they carry is lost.
+ * A phone's bar has no room for both: at 390 px the tools (Live | Canvas, the ring, the call, "…") ran over the tab
+ * picker and took its taps. There the tools wrap to a row of their own, right under the bar, in the same order, and
+ * it stays in sight while the page scrolls, as the bar does.
  */
 export function LiveTabsInHeader(props: LiveTabsProps) {
   const [lookup, setLookup] = useState<SlotLookup>({ status: 'pending' });
+  const phone = useMediaQuery(TOPBAR_PHONE_QUERY);
   useEffect(() => {
     const slot = document.getElementById(APP_HEADER_MODULE_SLOT_ID);
     setLookup(slot ? { status: 'found', slot } : { status: 'none' });
   }, []);
   if (lookup.status === 'pending') return null;
   const { tools, ...tabProps } = props;
+  const wrapTools = phone && tools != null;
   const row = (
     <div
       className="flex h-full min-w-0 flex-1 items-center gap-[8px]"
       data-testid="live-topbar-row"
     >
       <LiveTabs {...tabProps} />
-      {tools}
+      {wrapTools ? null : tools}
     </div>
   );
-  if (lookup.status === 'found') return createPortal(row, lookup.slot);
-  return (
+  const toolsRow = wrapTools ? (
     <div
-      className={cn(
-        'flex h-[43px] shrink-0 items-center border-b border-[var(--live-chrome-line)] bg-[var(--live-surface)] px-[12px]',
-      )}
+      className="sticky top-0 z-20 flex h-[48px] shrink-0 items-center justify-end border-b border-[var(--live-chrome-line)] bg-[var(--live-surface)] px-[8px]"
+      data-testid="live-topbar-tools-row"
     >
-      {row}
+      {tools}
     </div>
+  ) : null;
+  if (lookup.status === 'found')
+    return (
+      <>
+        {createPortal(row, lookup.slot)}
+        {toolsRow}
+      </>
+    );
+  return (
+    <>
+      <div
+        className={cn(
+          'flex h-[43px] shrink-0 items-center border-b border-[var(--live-chrome-line)] bg-[var(--live-surface)] px-[12px]',
+        )}
+      >
+        {row}
+      </div>
+      {toolsRow}
+    </>
   );
 }
