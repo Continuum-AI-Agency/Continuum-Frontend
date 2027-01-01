@@ -3,7 +3,12 @@
 // The small pieces every Ejecutar section draws: where an item came from, its status, a person,
 // its credits, and the one runner every button goes through (it says what a refusal means).
 
-import type { Execution, ExecutionSource, ExecutionStatus } from '@continuum/contracts';
+import {
+  type Execution,
+  type ExecutionSource,
+  type ExecutionStatus,
+  executionCardStateOf,
+} from '@continuum/contracts';
 import { useCallback, useState } from 'react';
 import {
   Bot,
@@ -167,7 +172,11 @@ export function useExecuteRunner(brandId: string): Runner {
           answer.execution.approval.waitingFor !== 'admin' &&
           (!answer.execution.scheduledFor ||
             Date.parse(answer.execution.scheduledFor) <= Date.now());
+        // An undo nothing read back is not "Deshecho" (QE-02).
+        const undoUnread =
+          action.kind === 'undo' && executionCardStateOf(answer.execution) === 'undo_unconfirmed';
         if (waiting) toast?.show({ title: copy.done.waitingTeam, variant: 'info' });
+        else if (done && undoUnread) toast?.show({ title: copy.done.undoSent, variant: 'info' });
         else if (done) toast?.show({ title: done, variant: 'success' });
         return answer.execution;
       } catch (error) {

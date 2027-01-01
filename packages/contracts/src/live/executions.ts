@@ -417,6 +417,17 @@ export const organicParamsSchema = z
 export const isPlannerFixStep = (params: { kind: string; op?: OrganicStepOp }): boolean =>
   params.kind === 'organic' && params.op !== undefined && params.op !== 'approve';
 
+/**
+ * Whether a step's change was confirmed by reading it back: the platform for a platform change
+ * (executionReadConfirms), the planner row for a planner fix — which production files under
+ * `receipt` so an older Frontend keeps reading the list (Backend plannerFix.ts PLANNER_METHOD).
+ */
+export function executionStepConfirmed(step: Pick<ExecutionStep, 'params' | 'result'>): boolean {
+  const verification = step.result?.verified;
+  if (isPlannerFixStep(step.params)) return verification?.matched === true;
+  return executionReadConfirms(verification);
+}
+
 /** A task for a person: done when its owner marks it done. */
 export const humanTaskParamsSchema = z.object({
   kind: z.literal('human_task'),
@@ -453,8 +464,11 @@ export type ExecutionStepDraft = z.infer<typeof executionStepDraftSchema>;
 
 /**
  * The platform read again after the write (spec §4): each changed field as approved and as read.
- * `receipt` = the platform offers no read for this write (keywords added in Google): the receipt's
- * own resource names are what confirms it.
+ * `receipt` = nothing read the value back (a write the platform offers no read for, a field a read
+ * cannot compare): the platform only answered that it took the change. That is never "Aplicado"
+ * (firm rule: «Aplicado» only after a confirming re-read) — the card says «Enviado · sin confirmar»
+ * — and the executor stores it with `matched: false` (QE-02, 2026-12-31). Rows stored before that
+ * carry `matched: true` on a receipt; executionReadConfirms ignores it either way.
  */
 export const executionVerificationSchema = z.object({
   at: z.string(),
@@ -472,13 +486,40 @@ export const executionVerificationSchema = z.object({
 });
 export type ExecutionVerification = z.infer<typeof executionVerificationSchema>;
 
+/**
+ * Whether a read-back confirms the write: the platform (or, for a planner fix, the planner) was read
+ * again and held the approved value. The platform's own answer (a receipt) never does.
+ */
+export function executionReadConfirms(
+  verification: ExecutionVerification | null | undefined,
+): boolean {
+  return (
+    verification?.matched === true &&
+    (verification.method === 'platform_read' || verification.method === 'planner_read')
+  );
+}
+
+/**
+ * Whether a read-back found another value than the one sent (a re-read mismatch, "No se aplicó"),
+ * as opposed to a read that could not confirm it. A field the read did not return does not count.
+ */
+export function executionReadDiffers(
+  verification: ExecutionVerification | null | undefined,
+): boolean {
+  return (verification?.rows ?? []).some(
+    (row) => row.actual !== null && row.actual !== row.expected,
+  );
+}
+
 export const executionStepResultSchema = z.object({
   summary: z.string().min(1),
   /** The platform's (or the source's) id for the write. */
   platformRef: z.string().nullable(),
   at: z.string(),
-  /** A platform change is "Aplicado" only with this read-back, matched. */
+  /** A platform change is "Aplicado" only with this read-back, matched (executionReadConfirms). */
   verified: executionVerificationSchema.nullable().optional(),
+  /** The platform read again after the step was undone: "Deshecho" only with it, matched. */
+  undoVerified: executionVerificationSchema.nullable().optional(),
   /** create_ad: the ad it made, read back paused in the ad set that was asked. */
   createdAdId: z.string().min(1).optional(),
 });
@@ -820,8 +861,12 @@ export const EXECUTION_CARD_STATES = [
   'applying',
   'waiting_admin',
   'applied',
+  /** Done on the platform's word, but nothing read it back: «Enviado · sin confirmar». */
+  'sent_unconfirmed',
   'not_applied',
   'undone',
+  /** The undo was sent and taken, but nothing read it back. */
+  'undo_unconfirmed',
   'task_open',
   'task_done',
   'discarded',
@@ -833,7 +878,9 @@ const isTaskOnly = (execution: Pick<Execution, 'steps'>) =>
 
 /**
  * What the card says, from the Execution alone. "Aplicado" needs every platform change read back
- * and matched; a task is open until its owner marks it done — never "applying" or "in progress".
+ * and matched; one whose read found another value is "No se aplicó"; one that ran on the platform's
+ * word alone is «Enviado · sin confirmar», never "Aplicado" nor "No se aplicó" (it was sent). "Deshecho" likewise needs the undo read back. A task
+ * is open until its owner marks it done — never "applying" or "in progress".
  */
 export function executionCardStateOf(
   execution: Pick<Execution, 'status' | 'steps' | 'approval'>,
@@ -850,16 +897,23 @@ export function executionCardStateOf(
       return 'applying';
     case 'failed':
       return 'not_applied';
-    case 'undone':
-      return 'undone';
+    case 'undone': {
+      const unconfirmed = execution.steps.some(
+        (step) =>
+          step.kind === 'platform_change' &&
+          step.status === 'undone' &&
+          !executionReadConfirms(step.result?.undoVerified),
+      );
+      return unconfirmed ? 'undo_unconfirmed' : 'undone';
+    }
     case 'done': {
-      const unverified = execution.steps.some(
+      const written = execution.steps.filter(
         (step) =>
           (step.kind === 'platform_change' || isPlannerFixStep(step.params)) &&
-          step.status === 'done' &&
-          step.result?.verified?.matched !== true,
+          step.status === 'done',
       );
-      return unverified ? 'not_applied' : 'applied';
+      if (written.some((step) => executionReadDiffers(step.result?.verified))) return 'not_applied';
+      return written.every(executionStepConfirmed) ? 'applied' : 'sent_unconfirmed';
     }
   }
 }
@@ -894,8 +948,10 @@ export function executionCardLabel(
     applied: where
       ? { es: `Aplicado en ${where}`, en: `Applied in ${where}` }
       : { es: 'Aplicado', en: 'Applied' },
+    sent_unconfirmed: { es: 'Enviado · sin confirmar', en: 'Sent · not confirmed' },
     not_applied: { es: 'No se aplicó', en: 'Not applied' },
     undone: { es: 'Deshecho', en: 'Undone' },
+    undo_unconfirmed: { es: 'Deshacer enviado · sin confirmar', en: 'Undo sent · not confirmed' },
     task_open: { es: `Pendiente de ${owner}`, en: `Waiting on ${owner}` },
     task_done: { es: 'Hecha', en: 'Done' },
     discarded: { es: 'Descartado', en: 'Discarded' },

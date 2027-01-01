@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { executionStepConfirmed } from '@continuum/contracts';
 import {
   activeExecutions,
   blockerExecutions,
@@ -24,7 +25,6 @@ import {
   openCount,
   summaryOf,
   uniqueById,
-  wasReadBack,
   weekOf,
 } from './model';
 
@@ -195,15 +195,15 @@ describe('a planner fix as production stores it', () => {
 
   it('a planner fix confirmed as a receipt was read back on the planner', () => {
     const fix = fixOf('reschedule_failed');
-    expect(wasReadBack({ ...fix, result: verifiedBy('receipt') })).toBe(true);
-    expect(wasReadBack({ ...fix, result: verifiedBy('planner_read') })).toBe(true);
+    expect(executionStepConfirmed({ ...fix, result: verifiedBy('receipt') })).toBe(true);
+    expect(executionStepConfirmed({ ...fix, result: verifiedBy('planner_read') })).toBe(true);
   });
 
-  it('a platform change confirmed by a receipt was not read back', () => {
+  it('a platform change confirmed by a receipt was not read back (QE-02)', () => {
     const change = step({ title: 'Agregar palabras clave' });
-    expect(wasReadBack({ ...change, result: verifiedBy('receipt') })).toBe(false);
-    expect(wasReadBack({ ...change, result: verifiedBy('platform_read') })).toBe(true);
-    expect(wasReadBack({ ...change, result: null })).toBe(false);
+    expect(executionStepConfirmed({ ...change, result: verifiedBy('receipt') })).toBe(false);
+    expect(executionStepConfirmed({ ...change, result: verifiedBy('platform_read') })).toBe(true);
+    expect(executionStepConfirmed({ ...change, result: null })).toBe(false);
   });
 
   it("a planner fix's `format` check is named the planner's, unless the fix is a format choice", () => {

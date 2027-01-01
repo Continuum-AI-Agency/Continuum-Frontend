@@ -71,6 +71,8 @@ export type LiveActionDone = {
   summary: string;
   platformRef: string | null;
   revert: LiveActionRevertability;
+  /** Read back and matched: the only receipt that says «Aplicado» (QE-03). */
+  verified: boolean;
 };
 
 /** Pairs before and after by label, in the order the labels first appear. */
@@ -204,6 +206,7 @@ export function liveActionReceiptOfExecutable(data: ExecutableFormData): LiveAct
     revert: receipt.undoable
       ? { status: 'available', reason: null }
       : { status: 'unavailable', reason: null },
+    verified: receipt.verified === true,
   };
 }
 
@@ -215,5 +218,6 @@ export function liveActionDoneOf(action: LiveInboxAction): LiveActionDone | null
     summary: action.receipt.summary,
     platformRef: action.receipt.platformRef,
     revert: liveActionRevertabilityOf(action),
+    verified: action.receipt.verified === true,
   };
 }
