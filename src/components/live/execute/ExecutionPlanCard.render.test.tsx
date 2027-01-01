@@ -844,6 +844,8 @@ describe('a change only an admin may make', () => {
   it('a member who approved it sees why it waits, that nothing changed, and who approved it', () => {
     render(<Card frame={frameOf(waiting, MEMBER)} />);
     expect(stateText()).toBe('Espera a un administrador');
+    // The mockup's pill is amber, like «Aplicando…»: something is still on its way.
+    expect(screen.getByTestId('execution-plan-state').className).toContain('--live-chrome-warn-soft');
     expect(box()).toBe(
       'Un admin debe aprobar este cambio en la plataforma: sube 40% y el límite de la marca es 30%. Nada cambió en Meta.',
     );

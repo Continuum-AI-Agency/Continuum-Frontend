@@ -68,7 +68,7 @@ const MAX_ROWS = 2;
 const STATE_TONE: Record<ExecutionCardState, StatusTone> = {
   to_approve: 'pend',
   applying: 'curso',
-  waiting_admin: 'prog',
+  waiting_admin: 'curso',
   applied: 'hecho',
   sent_unconfirmed: 'curso',
   not_applied: 'bloq',
