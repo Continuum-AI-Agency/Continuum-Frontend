@@ -4,7 +4,24 @@
 // (executionCardLabel); these are the buttons and lines around them. The strings the card shares
 // with the tab (credits, checks, the exception note) come from executeCopyFor(language).
 
+import type { ExecutionTeamRole } from '@continuum/contracts';
+
 export type CardLanguage = 'es' | 'en';
+
+const ROLE_ES: Record<ExecutionTeamRole, string> = {
+  owner: 'propietario',
+  admin: 'administrador',
+  operator: 'operador',
+  viewer: 'lector',
+  client: 'cliente',
+};
+const ROLE_EN: Record<ExecutionTeamRole, string> = {
+  owner: 'owner',
+  admin: 'admin',
+  operator: 'operator',
+  viewer: 'viewer',
+  client: 'client',
+};
 
 const ES = {
   eyebrow: 'Cambio propuesto',
@@ -35,8 +52,11 @@ const ES = {
       : 'No se aplicó nada: lo aprueba un administrador de la marca.',
   adminNothingChanged: (platform: string | null) =>
     platform ? `Nada cambió en ${platform}.` : 'No se aplicó nada.',
-  approvedBy: (name: string, time: string | null) =>
-    time ? `Lo aprobó ${name} · ${time}` : `Lo aprobó ${name}`,
+  // The role in Settings → Miembros' words, lowercase inside the line: «Lo aprobó Ana (operador)».
+  approvedBy: (name: string, time: string | null, role: ExecutionTeamRole | null = null) => {
+    const who = role ? `${name} (${ROLE_ES[role]})` : name;
+    return time ? `Lo aprobó ${who} · ${time}` : `Lo aprobó ${who}`;
+  },
   approveAsAdmin: 'Aprobar como administrador',
   readBack: (time: string) => `Confirmado al releer · ${time}`,
   readBackOn: (platform: string, time: string) => `Confirmado al releer ${platform} · ${time}`,
@@ -84,7 +104,10 @@ const EN: typeof ES = {
       : 'Nothing was applied: a brand admin approves it.',
   adminNothingChanged: (platform) =>
     platform ? `Nothing changed in ${platform}.` : 'Nothing was applied.',
-  approvedBy: (name, time) => (time ? `Approved by ${name} · ${time}` : `Approved by ${name}`),
+  approvedBy: (name, time, role = null) => {
+    const who = role ? `${name} (${ROLE_EN[role]})` : name;
+    return time ? `Approved by ${who} · ${time}` : `Approved by ${who}`;
+  },
   approveAsAdmin: 'Approve as admin',
   readBack: (time) => `Confirmed on read-back · ${time}`,
   readBackOn: (platform, time) => `Confirmed on reading ${platform} back · ${time}`,
