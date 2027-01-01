@@ -10,7 +10,8 @@
 //     none. Its menu still says «Desbloquear».
 //   - Tabs that do not fit go to "N más" (a list of them); the open one always stays in sight.
 //     On a phone the row is one picker: the open tab, which opens the list of every tab and the
-//     "+" menu's entries (one bar, owner decision 2026-12-17).
+//     "+" menu's entries (one bar, owner decision 2026-12-17). It shrinks and truncates its name
+//     before it would run under the tools beside it (launch-0108, 390px).
 //   - "+" opens a new panel or the module library, and holds the places the column used to keep:
 //     Conversaciones (the sessions view), Archivo and "Rehacer desde un enlace".
 //   - A saved panel's own actions (rename, lock, who sees it, share its link, use it as a
@@ -231,7 +232,7 @@ function TabLabel({
   return (
     <>
       {tab.icon}
-      <span className="max-w-[180px] truncate">{tab.label}</span>
+      <span className="min-w-0 max-w-[180px] truncate">{tab.label}</span>
       {tab.count !== undefined && tab.count !== null && tab.count > 0 ? (
         <span
           className={TAB_COUNT}
@@ -681,7 +682,7 @@ export function LiveTabs({
         className={topbarTab(
           true,
           cn(
-            'max-w-[210px] [&>svg:last-child]:transition-transform',
+            'min-w-0 max-w-[210px] shrink [&>svg:last-child]:transition-transform',
             sheetOpen && '[&>svg:last-child]:rotate-180',
           ),
         )}

@@ -16,7 +16,8 @@
 // and for a saved panel "Más de este panel ›": rename, use as a template, its read-only link and
 // who sees it, as on its tab's right-click), Herramientas (Scout, the competition wall, trends,
 // listening, the brand's dates, the connection lights) and Créditos (the meter and Top up).
-// On a phone (≤ 640px) Chat moves to the top of "…".
+// On a phone (≤ 640px) Chat and the Live | Canvas switch move to the top of "…", so the bar keeps
+// room for the tab picker (launch-0108: at 390px the switch covered it).
 //
 // Speed: the header never competes with the canvas's first paint. The meter reads once the
 // browser goes idle after the canvas painted; the menu's badges read when the person
@@ -33,6 +34,7 @@ import {
   Ellipsis,
   Eye,
   FileDown,
+  Frame,
   LayoutGrid,
   Lock,
   LockOpen,
@@ -336,6 +338,23 @@ function StudioSwitch({
   );
 }
 
+/** The switch's phone form: «Canvas» as a row of "…", for the same people the switch shows to. */
+function StudioMenuItem({ brandId }: { brandId: string }) {
+  const role = useBrandRole(brandId);
+  const t = useTranslations('common');
+  const router = useRouter();
+  if (role !== 'operator' && role !== 'admin' && role !== 'owner' && role !== 'viewer') return null;
+  return (
+    <TopbarMenuItem
+      icon={<Frame />}
+      onClick={() => router.push(studioHref(readStudioBookmark(brandId)))}
+      data-testid="live-menu-studio"
+    >
+      {t('m_a3f80b87a4')}
+    </TopbarMenuItem>
+  );
+}
+
 export function LiveHeader({
   onReviewStudio,
   brandId,
@@ -456,7 +475,7 @@ export function LiveHeader({
       data-testid="live-header-tools"
     >
       <h1 className="sr-only">{t('live_title')}</h1>
-      {onReviewStudio ? (
+      {onReviewStudio && !phone ? (
         <StudioSwitch key={brandId} brandId={brandId} tab={tab} onReviewStudio={onReviewStudio} />
       ) : null}
       {inExecute ? null : (
@@ -508,16 +527,19 @@ export function LiveHeader({
           className="w-[314px] max-w-[calc(100vw-16px)]"
           data-testid="live-header-menu-panel"
         >
-          {phone && onChatOpenChange ? (
+          {phone && (onChatOpenChange || onReviewStudio) ? (
             <>
               <TopbarMenuGroup>
-                <TopbarMenuItem
-                  icon={<MessageSquare />}
-                  onClick={() => onChatOpenChange(!chatOpen)}
-                  data-testid="live-menu-chat"
-                >
-                  {t('live_chat_toggle')}
-                </TopbarMenuItem>
+                {onChatOpenChange ? (
+                  <TopbarMenuItem
+                    icon={<MessageSquare />}
+                    onClick={() => onChatOpenChange(!chatOpen)}
+                    data-testid="live-menu-chat"
+                  >
+                    {t('live_chat_toggle')}
+                  </TopbarMenuItem>
+                ) : null}
+                {onReviewStudio ? <StudioMenuItem brandId={brandId} /> : null}
               </TopbarMenuGroup>
               <TopbarMenuSeparator />
             </>
