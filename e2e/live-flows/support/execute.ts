@@ -146,11 +146,41 @@ export function unconfirmedOf(plan: Execution, matched: false | null): Execution
   };
 }
 
-export function undoneOf(plan: Execution): Execution {
+/** Undone; with `reread`, Meta was read again and holds the old value (what «Deshecho» needs). */
+export function undoneOf(plan: Execution, reread = true): Execution {
+  const now = at();
   return {
     ...plan,
     status: 'undone',
-    steps: plan.steps.map((s): ExecutionStep => ({ ...s, status: 'undone' })),
+    steps: plan.steps.map(
+      (s): ExecutionStep => ({
+        ...s,
+        status: 'undone',
+        result: {
+          summary: 'Deshecho.',
+          platformRef: 'c-1',
+          at: now,
+          ...(s.result?.verified ? { verified: s.result.verified } : {}),
+          ...(reread
+            ? {
+                undoVerified: {
+                  at: now,
+                  method: 'platform_read' as const,
+                  matched: true,
+                  rows: [
+                    {
+                      field: 'daily_budget',
+                      label: 'daily_budget',
+                      expected: 40_000,
+                      actual: 40_000,
+                    },
+                  ],
+                },
+              }
+            : {}),
+        },
+      }),
+    ),
   };
 }
 

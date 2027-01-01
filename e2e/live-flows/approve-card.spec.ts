@@ -8,6 +8,7 @@ import {
   Gate,
   runningOf,
   unconfirmedOf,
+  undoneOf,
   writtenOf,
 } from './support/execute';
 
@@ -130,20 +131,34 @@ test.describe('approve card in the chat', () => {
     await expect(card.getByTestId('execution-plan-applying')).toHaveCount(0);
   });
 
-  for (const [what, matched] of [
-    ['the read-back never came', null],
-    ['the read-back found another value', false],
-  ] as const) {
-    test(`«Aplicado» never shows without the re-read: ${what}`, async ({ live, page }) => {
-      const { backend, card } = await askForPlan(live, page);
-      backend.onApprove = (current) => unconfirmedOf(current, matched);
-      await card.getByTestId('execution-plan-approve-run').click();
-      await expect(card).toHaveAttribute('data-card-state', 'not_applied');
-      await expect(card.getByTestId('execution-plan-state')).toHaveText('No se aplicó');
-      await expect(card).not.toContainText('Aplicado');
-      await expect(card.getByTestId('execution-plan-confirmed')).toHaveCount(0);
-    });
-  }
+  test('«Aplicado» never shows without the re-read: the read-back never came', async ({
+    live,
+    page,
+  }) => {
+    // Meta took the write but nothing read it back: «sin confirmar», never «Aplicado» (QE-02).
+    const { backend, card } = await askForPlan(live, page);
+    backend.onApprove = (current) => unconfirmedOf(current, null);
+    await card.getByTestId('execution-plan-approve-run').click();
+    await expect(card).toHaveAttribute('data-card-state', 'sent_unconfirmed');
+    await expect(card.getByTestId('execution-plan-unconfirmed')).toContainText(
+      'Meta recibió el cambio, pero al releerlo no se pudo confirmar',
+    );
+    await expect(card).not.toContainText('Aplicado');
+    await expect(card.getByTestId('execution-plan-confirmed')).toHaveCount(0);
+  });
+
+  test('«Aplicado» never shows without the re-read: the read-back found another value', async ({
+    live,
+    page,
+  }) => {
+    const { backend, card } = await askForPlan(live, page);
+    backend.onApprove = (current) => unconfirmedOf(current, false);
+    await card.getByTestId('execution-plan-approve-run').click();
+    await expect(card).toHaveAttribute('data-card-state', 'not_applied');
+    await expect(card.getByTestId('execution-plan-state')).toHaveText('No se aplicó');
+    await expect(card).not.toContainText('Aplicado');
+    await expect(card.getByTestId('execution-plan-confirmed')).toHaveCount(0);
+  });
 
   test('undone: «Deshacer» brings the old budget back', async ({ live, page }) => {
     const { backend, card } = await askForPlan(live, page);
@@ -155,6 +170,23 @@ test.describe('approve card in the chat', () => {
     await expect(card.getByTestId('execution-plan-undone')).toContainText('$400 MXN');
     await expect(card.getByTestId('execution-plan-undo')).toHaveCount(0);
     expect(backend.undos).toEqual([PLAN_ID]);
+  });
+
+  test('«Deshecho» needs the re-read too: an undo nothing read back is «sin confirmar»', async ({
+    live,
+    page,
+  }) => {
+    const { backend, card } = await askForPlan(live, page);
+    backend.onUndo = (current) => undoneOf(current, false);
+    await card.getByTestId('execution-plan-approve-run').click();
+    await expect(card).toHaveAttribute('data-card-state', 'applied');
+    await card.getByTestId('execution-plan-undo').click();
+    await expect(card).toHaveAttribute('data-card-state', 'undo_unconfirmed');
+    await expect(card.getByTestId('execution-plan-undo-unconfirmed')).toContainText(
+      'al releerlo no se pudo confirmar',
+    );
+    await expect(card.getByTestId('execution-plan-state')).not.toHaveText('Deshecho');
+    await expect(card.getByTestId('execution-plan-undone')).toHaveCount(0);
   });
 });
 
