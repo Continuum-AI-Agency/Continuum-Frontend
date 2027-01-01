@@ -70,9 +70,25 @@ export const crossPlatformSpendTotalsSchema = z.object({
 });
 export type CrossPlatformSpendTotals = z.infer<typeof crossPlatformSpendTotalsSchema>;
 
+/**
+ * Why the job has no rows for a platform it was asked for — every status the handler writes
+ * (App/jobs/handlers/cross_platform_spend.ts UnsupportedRow): `no_reader` (TikTok has no spend
+ * reader), `needs_account` (asked without its account id), `error` (its read failed; one platform
+ * failing does not fail the others), `not_implemented` (older jobs).
+ */
+export const crossPlatformSpendUnsupportedStatusSchema = z.enum([
+  "not_implemented",
+  "no_reader",
+  "needs_account",
+  "error",
+]);
+export type CrossPlatformSpendUnsupportedStatus = z.infer<
+  typeof crossPlatformSpendUnsupportedStatusSchema
+>;
+
 export const crossPlatformSpendUnsupportedRowSchema = z.object({
   platform: paidDiagnosticsPlatformSchema,
-  status: z.literal("not_implemented"),
+  status: crossPlatformSpendUnsupportedStatusSchema,
   hint: z.string(),
 });
 export type CrossPlatformSpendUnsupportedRow = z.infer<

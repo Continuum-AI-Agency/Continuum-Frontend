@@ -14,7 +14,7 @@
 // paramsFromArgs), plus the window spellings below (`jainaModuleWindowArgs`).
 
 import type { LiveCatalogEntry } from './catalog';
-import { LIVE_CATALOG } from './catalog/index';
+import { LIVE_CATALOG, liveCatalogOffers } from './catalog/index';
 
 /** The flat inputs `show_modules` takes per module besides `type` and `reason`. */
 export const JAINA_MODULE_INPUT_KEYS = [
@@ -103,6 +103,8 @@ const OFF_WINDOW_TYPES: ReadonlySet<string> = new Set([
 /** True when Jaina may show this entry in an answer (see the header). */
 export function isJainaModuleEntry(entry: LiveCatalogEntry): boolean {
   if (entry.product !== 'performance') return false;
+  // A retired type is never placed again (catalog/index.ts LIVE_RETIRED_REPLACEMENTS).
+  if (!liveCatalogOffers(entry)) return false;
   if (entry.kind !== 'read' && entry.kind !== 'alert') return false;
   if (entry.executable) return false;
   if (OFF_WINDOW_TYPES.has(entry.type)) return false;

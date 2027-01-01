@@ -236,7 +236,20 @@ export type LiveAhoraPrefsRequest = z.infer<typeof liveAhoraPrefsRequestSchema>;
 export const liveAhoraPrefsResponseSchema = z.object({ prefs: liveAhoraPrefsSchema });
 export type LiveAhoraPrefsResponse = z.infer<typeof liveAhoraPrefsResponseSchema>;
 
-export const liveOpsResponseSchema = z.object({ modules: z.array(liveModuleSchema) });
+/** What the caller of a place is told when it named a retired catalog type (catalog/index.ts
+ *  liveRetiredNote): the type, what was placed instead (null: nothing), and that in one line. */
+export const liveRetiredNoteSchema = z.object({
+  type: z.string().min(1),
+  replacedBy: z.string().min(1).nullable(),
+  note: z.string().min(1),
+});
+export type LiveRetiredNote = z.infer<typeof liveRetiredNoteSchema>;
+
+export const liveOpsResponseSchema = z.object({
+  modules: z.array(liveModuleSchema),
+  /** Places that named a retired type: each landed as its replacement or placed nothing. */
+  retired: z.array(liveRetiredNoteSchema).optional(),
+});
 export type LiveOpsResponse = z.infer<typeof liveOpsResponseSchema>;
 
 export const liveModuleResponseSchema = z.object({ module: liveModuleSchema });
