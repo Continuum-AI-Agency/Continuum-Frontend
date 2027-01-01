@@ -355,6 +355,36 @@ export function formatLiveTick(
 }
 
 /**
+ * A pointed-at element's value ("ask about this"), spelled the way the module drew it. The
+ * selection carries the unit as the surface names it: an ISO code for money ("MXN"), the web's
+ * unit names ("count", "percent"), or the Claude card's marks ("%", "x"). Any other unit is said
+ * after the number. Before this, the agent's context line carried the raw value, with every
+ * decimal the read had and no currency symbol, where the module drew it rounded and with its «$».
+ */
+export function formatLiveSelectionValue(
+  value: number,
+  unit: string | null | undefined,
+  locale: string,
+): string {
+  if (!unit) return formatFigureValue(value, 'count', null, locale);
+  if (/^[A-Z]{3}$/.test(unit)) return formatFigureValue(value, 'currency', unit, locale);
+  if (unit === '%') return formatFigureValue(value, 'percent', null, locale);
+  if (unit === 'x') return formatFigureValue(value, 'multiplier', null, locale);
+  if (
+    unit === 'count' ||
+    unit === 'currency' ||
+    unit === 'percent' ||
+    unit === 'ratio' ||
+    unit === 'multiplier' ||
+    unit === 'seconds' ||
+    unit === 'days' ||
+    unit === 'score'
+  )
+    return formatFigureValue(value, unit, null, locale);
+  return `${formatFigureValue(value, 'count', null, locale)} ${unit}`;
+}
+
+/**
  * Every function above, for a view that ships them as source (the MCP card). Order does not
  * matter: they are function declarations, hoisted in the script that carries them.
  */
@@ -374,6 +404,7 @@ export const LIVE_FORMAT_FUNCTIONS: ReadonlyArray<(...args: never[]) => unknown>
   liveDurationPart,
   formatLiveDuration,
   formatFigureValue,
+  formatLiveSelectionValue,
   formatLiveDelta,
   formatLiveAxisValue,
   isLiveDay,
