@@ -31,6 +31,7 @@ type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 import { type CandidateHeadline, perPeriod } from '@continuum/contracts';
 import type { UiLocale } from '@/i18n/config';
 import { formatDecimal } from '@/lib/format/decimal';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import {
   currencyGlyph,
   formatCurrency,
@@ -58,7 +59,7 @@ export function formatCurrencyExact(
   locale: UiLocale = 'en',
 ): string {
   if (value == null || !Number.isFinite(value)) return '—';
-  const body = new Intl.NumberFormat(locale, {
+  const body = new Intl.NumberFormat(intlNumberLocale(locale), {
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
   }).format(Math.abs(value));
@@ -268,7 +269,10 @@ export function formatHeadline(
     case 'currency_per_day':
       return { figure: formatCurrency(headline.value, currency, locale), label: headline.label };
     case 'count':
-      return { figure: headline.value.toLocaleString(locale), label: headline.label };
+      return {
+        figure: headline.value.toLocaleString(intlNumberLocale(locale)),
+        label: headline.label,
+      };
   }
 }
 

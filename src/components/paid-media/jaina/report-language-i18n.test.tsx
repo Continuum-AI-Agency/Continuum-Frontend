@@ -74,7 +74,8 @@ function LocalizedReport({ language }: { language: AnswerLanguage }) {
 describe('Jaina report language remains independent of UI locale', () => {
   it.each([
     ['en', '1,234.5'],
-    ['es', '1234,5'],
+    // Spanish figures are written the Mexican way (es-MX, owner 2026-12-29).
+    ['es', '1,234.5'],
   ] as const)('prints report figures in %s while the UI is pt-BR', (language, expected) => {
     render(<LocalizedReport language={language} />);
     expect(screen.getByText(expected)).toBeTruthy();

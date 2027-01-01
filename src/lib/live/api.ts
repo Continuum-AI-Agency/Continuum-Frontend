@@ -176,9 +176,17 @@ export function isLiveNotEnabled(error: unknown): boolean {
   return error.code === 'live_not_enabled' || error.payload?.error === 'live_not_enabled';
 }
 
-/** The Live routes are not deployed on the Backend this Frontend talks to. */
+const LIVE_REFUSAL_CODE = /^[a-z]+(?:_[a-z]+)+$/;
+
+/**
+ * The Live routes are not deployed on the Backend this Frontend talks to: the server's own 404.
+ * A 404 that names a Live code (`canvas_not_found`: a deleted board, or another brand's) is a
+ * refusal about that one thing, not about Live, and never reads as «Live is not on».
+ */
 export function isLiveNotDeployed(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 404;
+  if (!(error instanceof ApiError) || error.status !== 404) return false;
+  const named = error.code ?? error.payload?.error;
+  return !(typeof named === 'string' && LIVE_REFUSAL_CODE.test(named));
 }
 
 const noRetryOnRefusal = (failures: number, error: unknown) =>
