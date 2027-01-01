@@ -418,6 +418,17 @@ export const isPlannerFixStep = (params: { kind: string; op?: OrganicStepOp }): 
   params.kind === 'organic' && params.op !== undefined && params.op !== 'approve';
 
 /**
+ * Whether an organic step publishes a post: a write to the platform, which the card calls applied
+ * only once the post is read back (Backend organic_draft_publish `read_back`, apply-reread-3).
+ * An approve that only schedules writes nothing to a platform yet.
+ */
+export const isOrganicPublishStep = (params: {
+  kind: string;
+  op?: OrganicStepOp;
+  publish?: boolean;
+}): boolean => params.kind === 'organic' && !isPlannerFixStep(params) && params.publish === true;
+
+/**
  * Whether a step's change was confirmed by reading it back: the platform for a platform change
  * (executionReadConfirms), the planner row for a planner fix — which production files under
  * `receipt` so an older Frontend keeps reading the list (Backend plannerFix.ts PLANNER_METHOD).
@@ -877,10 +888,11 @@ const isTaskOnly = (execution: Pick<Execution, 'steps'>) =>
   execution.steps.length > 0 && execution.steps.every((step) => step.kind === 'human_task');
 
 /**
- * What the card says, from the Execution alone. "Aplicado" needs every platform change read back
- * and matched; one whose read found another value is "No se aplicó"; one that ran on the platform's
- * word alone is «Enviado · sin confirmar», never "Aplicado" nor "No se aplicó" (it was sent). "Deshecho" likewise needs the undo read back. A task
- * is open until its owner marks it done — never "applying" or "in progress".
+ * What the card says, from the Execution alone. "Aplicado" needs every platform change (a
+ * published post included) read back and matched; one whose read found another value is "No se
+ * aplicó"; one that ran on the platform's word alone is «Enviado · sin confirmar», never
+ * "Aplicado" nor "No se aplicó" (it was sent). "Deshecho" likewise needs the undo read back. A
+ * task is open until its owner marks it done — never "applying" or "in progress".
  */
 export function executionCardStateOf(
   execution: Pick<Execution, 'status' | 'steps' | 'approval'>,
@@ -909,7 +921,9 @@ export function executionCardStateOf(
     case 'done': {
       const written = execution.steps.filter(
         (step) =>
-          (step.kind === 'platform_change' || isPlannerFixStep(step.params)) &&
+          (step.kind === 'platform_change' ||
+            isPlannerFixStep(step.params) ||
+            isOrganicPublishStep(step.params)) &&
           step.status === 'done',
       );
       if (written.some((step) => executionReadDiffers(step.result?.verified))) return 'not_applied';
