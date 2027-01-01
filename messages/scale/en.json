@@ -3722,6 +3722,8 @@
   "portfolioGoogleSummary": "{count, plural, one {# campaign} other {# campaigns}}, {spend} spent over {range}{conversionState, select, positive {, {cost} per conversion} zero {, no conversion yet} other {}}{hasGoal, select, yes { against the {goal} goal} other {}}{hasBand, select, yes { ({band})} other {}}.",
   "overviewResultWord": "{kind, select, purchases {{many, select, yes {purchases} other {purchase}}} appInstalls {{many, select, yes {installs} other {install}}} signups {{many, select, yes {sign-ups} other {sign-up}}} leads {{many, select, yes {leads} other {lead}}} landingPageViews {{many, select, yes {visits} other {visit}}} impressions {thousand impressions} conversations {{many, select, yes {conversations} other {conversation}}} linkClicks {{many, select, yes {clicks} other {click}}} thruplays {{many, select, yes {plays} other {play}}} postEngagement {{many, select, yes {engagements} other {engagement}}} other {{many, select, yes {clicks} other {click}}}}",
   "overviewHeadline": "The account spent {spends} {span}. {decisions}",
+  "overviewHeadlinePartial": "{readCount, plural, one {{platforms} spent} other {{platforms} spent}} {spends} in {window}. {unreadCount, plural, one {{unread} was not read in that window.} other {{unread} were not read in that window.}} {decisions}",
+  "overviewHeadlineUnread": "No figures for the last {window} yet: {unreadCount, plural, one {{unread} was not read in that window.} other {{unread} were not read in that window.}} {decisions}",
   "overviewDecisions": "{count, plural, =0 {No decisions waiting.} one {# decision waiting.} other {# decisions waiting.}}",
   "overviewDecisionLabel": "{count, plural, =0 {no decisions waiting} one {# decision waiting} other {# decisions waiting}}",
   "overviewDaySpan": "in {count, plural, one {# day} other {# days}}",
@@ -5004,5 +5006,12 @@
   "goalPace": "needs {needed} a day, running at {current}",
   "goalObstacleCost": "Each result is likely to cost more than your {cost} limit.",
   "goalObstaclePace": "The cost is fine, but results are coming in too slowly to get there in time.",
-  "goalArmNeedsCost": "Set a cost limit per result first. Without one, autopilot can't tell a good result from an expensive one."
+  "goalArmNeedsCost": "Set a cost limit per result first. Without one, autopilot can't tell a good result from an expensive one.",
+  "platformUnreadShort": "{unread} not read",
+  "platformReadNoSpend": "{platforms}: no spend in the window",
+  "platformSpendTileOf": "Spend · {platforms} · {window}",
+  "platformMetaUnreadWhy": "Meta is read from active portfolios that cycled in the window, and none did",
+  "platformComparisonUnread": "{count, plural, one {{unread} was not read in the window, so the platforms are not compared.} other {{unread} were not read in the window, so the platforms are not compared.}}",
+  "platformNotRead": "not read",
+  "platformTotalsUnread": "{count, plural, one {No totals: {unread} was not read in the window.} other {No totals: {unread} were not read in the window.}}"
 }

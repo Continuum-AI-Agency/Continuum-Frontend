@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import {
   buildMetrics,
-  MARCA_UNO_MP1,
   GOOGLE_TOTALS,
+  MARCA_UNO_MP1,
   META_ONLY,
   META_TOTALS,
+  META_UNREAD,
+  META_UNREAD_TOTALS,
   TIKTOK_TOTALS,
 } from './__fixtures__/accountPlatformMetrics';
 import {
@@ -139,5 +141,58 @@ describe('buildPlatformComparison', () => {
     );
     expect(row.cheapest).toBeNull();
     expect(cheapestSentence(row)).toBe('Only Meta bought conversations at a cost in the window.');
+  });
+});
+
+describe('a platform the producer did not read', () => {
+  it('keeps its column with no figures, marked unread, not as several currencies', () => {
+    const row = comparison(META_UNREAD);
+    expect(row.unread).toEqual(['meta']);
+    const meta = row.columns.find((column) => column.platform === 'meta');
+    expect(meta).toEqual({
+      platform: 'meta',
+      currency: null,
+      spend: null,
+      results: null,
+      costPerResult: null,
+      shareOfResults: null,
+      cheapest: false,
+      unread: true,
+    });
+    expect(row.columns.find((column) => column.platform === 'google_ads')?.unread).toBe(false);
+  });
+
+  it('bills the read columns alone: one currency, but no totals and no shares that leave Meta out', () => {
+    const row = comparison(META_UNREAD);
+    expect(row.currency).toBe('MXN');
+    expect(row.totals).toBeNull();
+    expect(row.shareOf).toBeNull();
+    expect(row.columns.every((column) => column.shareOfResults == null)).toBe(true);
+    expect(row.cheapest).toBeNull();
+  });
+
+  it('says which platform was not read instead of a billing sentence about its accounts', () => {
+    const sentence = cheapestSentence(comparison(META_UNREAD));
+    expect(sentence).toBe('Meta was not read in the window, so the platforms are not compared.');
+    expect(sentence).not.toContain('several currencies');
+  });
+
+  it('still compares two read platforms when a third was not read', () => {
+    const frame = buildMetrics([META_UNREAD_TOTALS, GOOGLE_TOTALS, TIKTOK_TOTALS], {
+      spend_by_currency: [{ currency: 'MXN', spend: 14500 }],
+      portfolios: { counted: 0, excluded: [] },
+    });
+    const row = comparison(frame);
+    expect(row.unread).toEqual(['meta']);
+    expect(row.cheapest?.platform).toBe('google_ads');
+    expect(row.totals).toBeNull();
+    expect(cheapestSentence(row)).toBe(
+      'Google buys leads cheapest: $31.40 MXN per lead, against $53.00 MXN on TikTok.',
+    );
+  });
+
+  it('marks no column unread on a fully read account', () => {
+    expect(comparison().unread).toEqual([]);
+    expect(comparison().columns.every((column) => !column.unread)).toBe(true);
   });
 });

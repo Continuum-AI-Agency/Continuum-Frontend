@@ -3,10 +3,11 @@ import { act, cleanup, fireEvent } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 import {
   buildMetrics,
-  MARCA_UNO_MP1,
   GOOGLE_TOTALS,
+  MARCA_UNO_MP1,
   META_ONLY,
   META_TOTALS,
+  META_UNREAD,
 } from './__fixtures__/accountPlatformMetrics';
 import {
   COMPARISON_PREFERENCE_KEY,
@@ -239,5 +240,34 @@ describe('comparisonPreference', () => {
     expect(readComparisonHidden(broken)).toBe(false);
     expect(() => writeComparisonHidden(true, broken)).not.toThrow();
     expect(readComparisonHidden(null)).toBe(false);
+  });
+});
+
+describe('PlatformComparisonRow — a platform that was not read', () => {
+  it('marks the row "not read" with dashes, not "several currencies · not added up · 0"', () => {
+    const { container, getByTestId } = render(<PlatformComparisonRow metrics={META_UNREAD} />);
+    const meta = container.querySelector('[data-testid="comparison-column"][data-platform="meta"]');
+    if (!meta) throw new Error('no Meta row');
+    expect(meta.querySelector('[data-testid="comparison-unread"]')?.textContent).toBe('not read');
+    expect(meta.querySelector('[data-testid="comparison-currency"]')).toBeNull();
+    expect(meta.textContent).not.toContain('not added up');
+    const cells = [...meta.querySelectorAll('td')].map((cell) => cell.textContent);
+    expect(cells).toEqual(['—', '—', '—', '—']);
+    expect(meta.getAttribute('data-idle')).toBe('true');
+    expect(getByTestId('comparison-sentence').textContent).toBe(
+      'Meta was not read in the window, so the platforms are not compared.',
+    );
+    expect(getByTestId('comparison-no-totals').textContent).toBe(
+      'No totals: Meta was not read in the window.',
+    );
+  });
+
+  it('keeps the read row as it was', () => {
+    const { container } = render(<PlatformComparisonRow metrics={META_UNREAD} />);
+    const google = container.querySelector(
+      '[data-testid="comparison-column"][data-platform="google_ads"]',
+    );
+    expect(google?.querySelector('[data-testid="comparison-unread"]')).toBeNull();
+    expect(google?.textContent).toContain('$0.00');
   });
 });

@@ -29,6 +29,7 @@ import {
   kindWords,
   MAX_KIND_TILES,
   MIN_TILES,
+  metaUnreadReason,
   oneCurrency,
   platformKindSub,
   platformKinds,
@@ -36,7 +37,9 @@ import {
   platformSpendSub,
   platformTotals,
   rankedKinds,
+  readPlatforms,
   spendSplitLabel,
+  spendTileLabel,
   topSpendLabel,
   windowDaysLabel,
 } from './accountPlatformMetricsModel';
@@ -71,6 +74,7 @@ export function AllPlatformsSubline({ metrics }: { metrics: AccountPlatformMetri
     windowRangeLabel(metrics.window.since, metrics.window.until, uiLocale),
     topSpendLabel(metrics, uiText),
     uiText('platformAttribution'),
+    metaUnreadReason(metrics, uiText),
     coverageNote(metrics, uiText, uiLocale),
   ].filter((fact): fact is string => Boolean(fact));
   return (
@@ -168,8 +172,12 @@ export function AllPlatformsTiles({
   // One spend row is one figure, whether or not the producer named its currency: the stamp
   // carries the raw spend the tile prints, and `none` when the code is unknown. Only several
   // currencies have no single total.
+  // Nothing read: no figure at all, rather than a $0.00 that reads as "spent nothing".
+  const nothingRead = readPlatforms(metrics).length === 0;
   const total =
-    metrics.spend_by_currency.length === 1 ? (metrics.spend_by_currency[0]?.spend ?? null) : null;
+    !nothingRead && metrics.spend_by_currency.length === 1
+      ? (metrics.spend_by_currency[0]?.spend ?? null)
+      : null;
   const kinds = rankedKinds(metrics).slice(0, MAX_KIND_TILES);
   const connected = connectedTotals(metrics).length;
   const showPlatforms = 3 + kinds.length < MIN_TILES;
@@ -178,15 +186,17 @@ export function AllPlatformsTiles({
       <KpiTile
         emphasis="hero"
         figure={figureProps('tiles.spend', total, currency, window)}
-        label={uiText('template_d02860d6eac6', { v0: windowDaysLabel(metrics, uiText) })}
+        label={spendTileLabel(metrics, uiText, uiLocale)}
         sub={<SpendSub metrics={metrics} />}
         testId="tile-spend"
         value={
-          metrics.spend_by_currency.length > 1
-            ? metrics.spend_by_currency
-                .map((row) => formatCurrency(row.spend, row.currency, uiLocale))
-                .join(' · ')
-            : formatCurrency(total, currency, uiLocale)
+          nothingRead
+            ? '—'
+            : metrics.spend_by_currency.length > 1
+              ? metrics.spend_by_currency
+                  .map((row) => formatCurrency(row.spend, row.currency, uiLocale))
+                  .join(' · ')
+              : formatCurrency(total, currency, uiLocale)
         }
         variant="inline"
       />

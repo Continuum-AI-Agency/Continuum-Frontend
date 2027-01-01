@@ -3,10 +3,12 @@ import { cleanup, fireEvent, within } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 import {
   buildMetrics,
-  MARCA_UNO_MP1,
   GOOGLE_TOTALS,
+  MARCA_UNO_MP1,
   META_ONLY,
+  META_ONLY_UNREAD,
   META_TOTALS,
+  META_UNREAD,
 } from './__fixtures__/accountPlatformMetrics';
 import {
   AllPlatformsHeadline,
@@ -323,5 +325,58 @@ describe('MultiPlatformUnavailable', () => {
     expect(getByTestId('multiplatform-unavailable').textContent).toBe(
       "Multi-platform numbers aren't available yet. Meta's are below.",
     );
+  });
+});
+
+describe('the All frame with a connected platform the producer did not read', () => {
+  it('names the read platform in the sentence and Meta as not read, never "the account spent"', () => {
+    const { getByTestId } = render(<AllPlatformsHeadline metrics={META_UNREAD} pendingCount={0} />);
+    const headline = getByTestId('overview-headline');
+    expect(headline.textContent).toBe(
+      'Google spent $0.00 MXN in 7 days. Meta was not read in that window. No decisions waiting.',
+    );
+    expect(headline.querySelector('[data-figure="overview.spend.MXN"]')?.textContent).toBe(
+      '$0.00 MXN',
+    );
+  });
+
+  it('prints no spend figure when nothing was read', () => {
+    const { getByTestId } = render(
+      <AllPlatformsHeadline metrics={META_ONLY_UNREAD} pendingCount={1} />,
+    );
+    const headline = getByTestId('overview-headline');
+    expect(headline.textContent).toBe(
+      'No figures for the last 7 days yet: Meta was not read in that window. 1 decision waiting.',
+    );
+    expect(headline.querySelector('[data-figure]')).toBeNull();
+  });
+
+  it('labels the spend tile with the platform it covers and says Meta was not read', () => {
+    const { container } = render(
+      <AllPlatformsTiles metrics={META_UNREAD} pendingCount={0} onOpenActions={() => {}} />,
+    );
+    const spend = tile(container, 'tile-spend');
+    expect(spend).toContain('Spend · Google · 7 days');
+    expect(spend).toContain('$0.00');
+    expect(spend).toContain('Google: no spend in the window · Meta not read');
+    expect(spend).not.toContain('no platform spent in the window');
+  });
+
+  it('shows a dash, not $0.00, on the spend tile when nothing was read', () => {
+    const { container } = render(
+      <AllPlatformsTiles metrics={META_ONLY_UNREAD} pendingCount={0} onOpenActions={() => {}} />,
+    );
+    const spend = tile(container, 'tile-spend');
+    expect(spend).toContain('—');
+    expect(spend).not.toContain('$0.00');
+    expect(spend).toContain('Meta not read');
+  });
+
+  it('says on the meta line why Meta is not in the figures', () => {
+    const { container } = render(<AllPlatformsSubline metrics={META_UNREAD} />);
+    expect(container.textContent).toContain(
+      'Meta is read from active portfolios that cycled in the window, and none did',
+    );
+    expect(container.textContent).toContain('1 Meta portfolio not counted: 1 without a cycle yet');
   });
 });

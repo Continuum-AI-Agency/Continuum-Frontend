@@ -3722,6 +3722,8 @@
   "portfolioGoogleSummary": "{count, plural, one {# campaña} other {# campañas}}, {spend} invertidos en {range}{conversionState, select, positive {, {cost} por conversión} zero {, sin conversiones todavía} other {}}{hasGoal, select, yes { frente a la meta de {goal}} other {}}{hasBand, select, yes { ({band})} other {}}.",
   "overviewResultWord": "{kind, select, purchases {{many, select, yes {compras} other {compra}}} appInstalls {{many, select, yes {instalaciones} other {instalación}}} signups {{many, select, yes {registros} other {registro}}} leads {{many, select, yes {clientes potenciales} other {cliente potencial}}} landingPageViews {{many, select, yes {visitas} other {visita}}} impressions {mil impresiones} conversations {{many, select, yes {conversaciones} other {conversación}}} linkClicks {{many, select, yes {clics} other {clic}}} thruplays {{many, select, yes {reproducciones} other {reproducción}}} postEngagement {{many, select, yes {interacciones} other {interacción}}} other {{many, select, yes {clics} other {clic}}}}",
   "overviewHeadline": "La cuenta invirtió {spends} {span}. {decisions}",
+  "overviewHeadlinePartial": "{readCount, plural, one {{platforms} invirtió} other {{platforms} invirtieron}} {spends} en {window}. {unreadCount, plural, one {{unread} no se leyó en ese período.} other {{unread} no se leyeron en ese período.}} {decisions}",
+  "overviewHeadlineUnread": "Aún no hay cifras de los últimos {window}: {unreadCount, plural, one {{unread} no se leyó en ese período.} other {{unread} no se leyeron en ese período.}} {decisions}",
   "overviewDecisions": "{count, plural, =0 {No hay decisiones pendientes.} one {# decisión pendiente.} other {# decisiones pendientes.}}",
   "overviewDecisionLabel": "{count, plural, =0 {no hay decisiones pendientes} one {# decisión pendiente} other {# decisiones pendientes}}",
   "overviewDaySpan": "en {count, plural, one {# día} other {# días}}",
@@ -5004,5 +5006,12 @@
   "goalPace": "necesita {needed} por día, va a {current}",
   "goalObstacleCost": "Es probable que cada resultado cueste más que tu límite de {cost}.",
   "goalObstaclePace": "El costo está bien, pero los resultados llegan demasiado lento para lograrlo a tiempo.",
-  "goalArmNeedsCost": "Primero define un límite de costo por resultado. Sin él, el piloto automático no distingue un buen resultado de uno caro."
+  "goalArmNeedsCost": "Primero define un límite de costo por resultado. Sin él, el piloto automático no distingue un buen resultado de uno caro.",
+  "platformUnreadShort": "{unread} sin leer",
+  "platformReadNoSpend": "{platforms}: sin gasto en el período",
+  "platformSpendTileOf": "Gasto · {platforms} · {window}",
+  "platformMetaUnreadWhy": "Meta se lee de las carteras activas que tuvieron ciclo en el período, y ninguna lo tuvo",
+  "platformComparisonUnread": "{count, plural, one {{unread} no se leyó en el período, así que las plataformas no se comparan.} other {{unread} no se leyeron en el período, así que las plataformas no se comparan.}}",
+  "platformNotRead": "sin leer",
+  "platformTotalsUnread": "{count, plural, one {Sin totales: {unread} no se leyó en el período.} other {Sin totales: {unread} no se leyeron en el período.}}"
 }

@@ -93,6 +93,39 @@ export function connectedTotals(metrics: AccountPlatformMetrics): PlatformTotals
   return metrics.totals_by_platform.filter((row) => row.connected);
 }
 
+/**
+ * Connected platforms the producer read nothing from in this window. Meta's figures come only
+ * from the portfolios it counted (`coverage: 'portfolios'`), so with none counted — the one
+ * Meta portfolio that cycles is paused, the active one has not cycled yet — Meta is unread,
+ * whatever Meta itself spent. Another platform is unread when it has no spend and none of its
+ * accounts was ever ingested. An unread platform is absent from `spend_by_currency`, so a
+ * total over that list is the read platforms' total, never the account's.
+ */
+export function unreadPlatforms(metrics: AccountPlatformMetrics): AdPlatform[] {
+  return connectedTotals(metrics)
+    .filter((row) =>
+      row.platform === 'meta'
+        ? metrics.portfolios.counted === 0
+        : row.spend == null && row.accounts.every((account) => !account.ingested),
+    )
+    .map((row) => row.platform);
+}
+
+/** Connected platforms whose figures are in the frame. */
+export function readPlatforms(metrics: AccountPlatformMetrics): AdPlatform[] {
+  const unread = new Set(unreadPlatforms(metrics));
+  return connectedTotals(metrics)
+    .map((row) => row.platform)
+    .filter((platform) => !unread.has(platform));
+}
+
+/** "Meta", "Meta and TikTok", in the reader's language. */
+export function platformList(platforms: readonly AdPlatform[], uiLocale: UiLocale = 'en'): string {
+  return new Intl.ListFormat(uiLocale, { style: 'long', type: 'conjunction' }).format(
+    platforms.map(platformName),
+  );
+}
+
 export function platformTotals(
   metrics: AccountPlatformMetrics,
   platform: AdPlatform,
@@ -121,21 +154,69 @@ export function spendSplitLabel(
   uiTranslate?: ScaleCopy,
   uiLocale: UiLocale = 'en',
 ): string {
+  const unread = unreadPlatforms(metrics);
+  const read = readPlatforms(metrics);
+  const unreadPart =
+    unread.length === 0
+      ? null
+      : uiTranslate
+        ? uiTranslate('platformUnreadShort', { unread: platformList(unread, uiLocale) })
+        : `${platformList(unread, uiLocale)} not read`;
   const spending = connectedTotals(metrics).filter((row) => row.spend != null && row.spend > 0);
-  if (spending.length === 0)
-    return uiTranslate
-      ? uiTranslate('no_platform_spent_in_the_window_4b5a1f6')
-      : 'no platform spent in the window';
-  if (oneCurrency(metrics) != null && spending.every((row) => row.share_of_spend != null)) {
-    return spending
-      .map((row) => `${platformName(row.platform)} ${pct(row.share_of_spend as number)}`)
-      .join(' · ');
+  if (spending.length === 0) {
+    // A platform that was not read may well have spent: "no platform spent" would say it did not.
+    if (unreadPart == null)
+      return uiTranslate
+        ? uiTranslate('no_platform_spent_in_the_window_4b5a1f6')
+        : 'no platform spent in the window';
+    if (read.length === 0) return unreadPart;
+    const quiet = uiTranslate
+      ? uiTranslate('platformReadNoSpend', { platforms: platformList(read, uiLocale) })
+      : `${platformList(read, uiLocale)}: no spend in the window`;
+    return `${quiet} · ${unreadPart}`;
   }
-  return spending
-    .map(
-      (row) => `${platformName(row.platform)} ${formatCurrency(row.spend, row.currency, uiLocale)}`,
-    )
-    .join(' · ');
+  const split =
+    oneCurrency(metrics) != null && spending.every((row) => row.share_of_spend != null)
+      ? spending
+          .map((row) => `${platformName(row.platform)} ${pct(row.share_of_spend as number)}`)
+          .join(' · ')
+      : spending
+          .map(
+            (row) =>
+              `${platformName(row.platform)} ${formatCurrency(row.spend, row.currency, uiLocale)}`,
+          )
+          .join(' · ');
+  return unreadPart == null ? split : `${split} · ${unreadPart}`;
+}
+
+/** The spend tile's label: "Spend · 7 days", or "Spend · Google · 7 days" when a connected
+ *  platform was not read, so the figure under it is never taken for the account's. */
+export function spendTileLabel(
+  metrics: AccountPlatformMetrics,
+  uiTranslate?: ScaleCopy,
+  uiLocale: UiLocale = 'en',
+): string {
+  const window = windowDaysLabel(metrics, uiTranslate);
+  const read = readPlatforms(metrics);
+  if (unreadPlatforms(metrics).length === 0 || read.length === 0) {
+    return uiTranslate ? uiTranslate('template_d02860d6eac6', { v0: window }) : `Spend · ${window}`;
+  }
+  const platforms = platformList(read, uiLocale);
+  return uiTranslate
+    ? uiTranslate('platformSpendTileOf', { platforms, window })
+    : `Spend · ${platforms} · ${window}`;
+}
+
+/** Why Meta is not in the figures, for the meta line: its figures come from active portfolios
+ *  that cycled in the window, and there was none. Null when Meta was read or is not connected. */
+export function metaUnreadReason(
+  metrics: AccountPlatformMetrics,
+  uiTranslate?: ScaleCopy,
+): string | null {
+  if (!unreadPlatforms(metrics).includes('meta')) return null;
+  return uiTranslate
+    ? uiTranslate('platformMetaUnreadWhy')
+    : 'Meta is read from active portfolios that cycled in the window, and none did';
 }
 
 /** The account's kinds, largest spend first: what the tiles and the sentence lead with. */
@@ -244,8 +325,20 @@ export function allPlatformsHeadlineSegments(
   uiLocale: UiLocale = 'en',
 ): HeadlineSegment[] {
   const window = figureWindowOfMetrics(metrics);
+  const unread = unreadPlatforms(metrics);
+  const read = readPlatforms(metrics);
   return accountHeadlineSegments(
     {
+      partial:
+        unread.length === 0
+          ? undefined
+          : {
+              platforms: platformList(read, uiLocale),
+              readCount: read.length,
+              unread: platformList(unread, uiLocale),
+              unreadCount: unread.length,
+              window: windowDaysLabel(metrics, uiTranslate),
+            },
       spends: metrics.spend_by_currency.map((row) => ({
         text: formatCurrency(row.spend, row.currency, uiLocale),
         figure: figureProps(
