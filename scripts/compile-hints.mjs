@@ -7,7 +7,8 @@
 // (written after a script's top-level run) never catches them. With `//# allFunctionsCalledOnLoad`
 // as its first line, V8 compiles the whole file on a background thread while it streams in.
 //
-// Only the runtime and the root and (post-auth) layout chunks get the hint: every page runs them.
+// Only the runtime and the root ([locale]) and (post-auth) layout chunks get the hint: every page
+// runs them.
 // Hinting a page's chunks would also compile its closed dialogs and unused branches for nothing.
 //
 // Measured in the monorepo's docs/hillclimb/dom-render.md (round 6, 4x CPU throttle): main-thread
@@ -17,12 +18,16 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { compileFunction } from 'node:vm';
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const projectDirectory = path.resolve(scriptDirectory, '..');
 
 export const COMPILE_HINT = '//# allFunctionsCalledOnLoad\n';
-const SHARED_LAYOUTS = ['[project]/src/app/layout', '[project]/src/app/(post-auth)/layout'];
+const SHARED_LAYOUTS = [
+  '[project]/src/app/[locale]/layout',
+  '[project]/src/app/[locale]/(post-auth)/layout',
+];
 
 function* clientReferenceManifests(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -30,6 +35,20 @@ function* clientReferenceManifests(directory) {
     if (entry.isDirectory()) yield* clientReferenceManifests(file);
     else if (entry.name === 'page_client-reference-manifest.js') yield file;
   }
+}
+
+// Next 16.5 writes the manifest as a script that builds the object from shared path tables
+// (`entryJSFiles: {"…/layout": r(172,3,178,26)}`), so it is no longer JSON. Run it the way Next's own
+// loader does (next/dist/server/load-manifest.external.js): as a function body whose `globalThis`
+// shadows the real one, so it writes only to the object passed in. Older, plain-object manifests
+// load the same way.
+function evaluateManifest(file) {
+  const manifestGlobal = {};
+  compileFunction(readFileSync(file, 'utf8'), ['globalThis', 'process'], { filename: file })(
+    manifestGlobal,
+    { env: {} },
+  );
+  return Object.values(manifestGlobal.__RSC_MANIFEST ?? {});
 }
 
 // rootMainFiles is the runtime; a page's client reference manifest lists the eager chunks of every
@@ -41,14 +60,12 @@ export function sharedChunks(distDirectory) {
   const chunks = new Set(buildManifest.rootMainFiles ?? []);
   const pending = new Set(SHARED_LAYOUTS);
   for (const file of clientReferenceManifests(path.join(distDirectory, 'server', 'app'))) {
-    const source = readFileSync(file, 'utf8');
-    const { entryJSFiles = {} } = JSON.parse(
-      source.slice(source.indexOf('= {') + 2).replace(/;\s*$/, ''),
-    );
-    for (const layout of pending) {
-      if (!entryJSFiles[layout]) continue;
-      for (const chunk of entryJSFiles[layout]) chunks.add(chunk);
-      pending.delete(layout);
+    for (const { entryJSFiles = {} } of evaluateManifest(file)) {
+      for (const layout of pending) {
+        if (!entryJSFiles[layout]) continue;
+        for (const chunk of entryJSFiles[layout]) chunks.add(chunk);
+        pending.delete(layout);
+      }
     }
     if (pending.size === 0) return [...chunks];
   }
