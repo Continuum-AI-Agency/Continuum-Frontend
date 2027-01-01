@@ -244,6 +244,8 @@ const ES = {
     not_deployed: 'Ejecutar todavía no está disponible para esta marca.',
     waiting_for_admin:
       'Este cambio espera a que un administrador lo apruebe; no se aplicó nada todavía.',
+    needs_admin:
+      'Este cambio lo aprueba un admin de la marca. No se cambió nada; pídele a un admin que lo haga.',
     paid_budget_short:
       'Esta hora ya no alcanzan las llamadas a la plataforma para todo el plan. Prueba cuando se renueve.',
     task_needs_owner: 'Una tarea necesita quién la hace: elige a la persona y la fecha.',
@@ -511,6 +513,7 @@ const EN: ExecuteCopy = {
     not_deployed: 'Execute is not available for this brand yet.',
     waiting_for_admin:
       'This change waits for an admin to approve it; nothing has been applied yet.',
+    needs_admin: 'An admin of the brand approves this change. Nothing was changed; ask an admin to make it.',
     paid_budget_short:
       'Not enough platform calls are left this hour for the whole plan. Try again when it resets.',
     task_needs_owner: 'A task needs someone to do it: pick the person and the date.',
