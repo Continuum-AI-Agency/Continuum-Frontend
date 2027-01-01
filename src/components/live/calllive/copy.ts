@@ -85,7 +85,7 @@ const ES = {
   notHearMicGood: 'Tu micrófono: bien',
   notHearFix: 'Para que Live oiga a todos:',
   notHearSteps: [
-    'Abre el link de la llamada en Chrome.',
+    'Abre el enlace de la llamada en Chrome.',
     'Entra desde el navegador, no desde la app.',
     'Toca «Elegir la pestaña» y elige esa pestaña.',
   ],

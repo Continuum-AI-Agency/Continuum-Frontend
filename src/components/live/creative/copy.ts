@@ -116,7 +116,7 @@ const ES = {
   reprice: 'Actualizar precio',
   adjust: 'Ajustar',
   openCanvas: 'Abrir en Canvas',
-  openPlanner: 'Ver en el planner',
+  openPlanner: 'Ver en el Planner',
   schedule: 'Programar',
   publishNow: 'Publicar ahora',
   creating: (what: string) => `Creando ${what}. Puedes seguir en el chat.`,

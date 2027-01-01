@@ -4,7 +4,7 @@
 // ringed in violet, a day with nothing dashed and saying so), each post with its picture (or its
 // network's mark when the planner sends none), its title and its time or where it stands, and a
 // sentence under the week on the days ahead that hold nothing and the next drafts waiting for
-// approval. To read only: each post opens the planner on it, and «Abrir el planner» opens the week.
+// approval. To read only: each post opens the planner on it, and «Abrir el Planner» opens the week.
 // Nothing here moves a post (owner, 28 Dec).
 
 import type { LiveLocale } from '@continuum/contracts';
