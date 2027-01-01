@@ -3,6 +3,7 @@
 // and month names in one move. Money is always MXN — the locale changes the digits'
 // grouping, never the currency.
 
+import { currencySymbol } from '../format';
 import type { DashboardLocale } from './i18n/useDashboardLocale';
 
 const INTL_LOCALE: Record<DashboardLocale, string> = { es: 'es-MX', en: 'en-US' };
@@ -25,10 +26,11 @@ export function formatNumber(
   });
 }
 
-/** "$1,234" — pesos without cents, as the pilot reports them. */
+/** "$1,234" — pesos without cents, as the pilot reports them. The glyph comes from the MXN code
+ *  (optimizer/format.ts), the one place the optimizer may spell a "$". */
 export function formatMxn(value: number | null | undefined, locale: DashboardLocale): string {
   const digits = formatNumber(value == null ? value : Math.round(value), locale);
-  return digits === EMPTY_VALUE ? digits : `$${digits}`;
+  return digits === EMPTY_VALUE ? digits : `${currencySymbol('MXN')}${digits}`;
 }
 
 export function formatPct(

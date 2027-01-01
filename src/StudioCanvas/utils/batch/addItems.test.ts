@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import type { BatchItem } from '@continuum/contracts';
+import { type BatchItem, MAX_BATCH_ITEMS } from '@continuum/contracts';
 import { createTranslator } from 'next-intl';
 import es from '../../../../messages/studio/es.json';
 import pt from '../../../../messages/studio/pt-BR.json';
@@ -53,17 +53,18 @@ describe('addBatchItems', () => {
     expect(result.refused.join(' ')).toContain('1 text item');
   });
 
-  it('refuses past the 100 cap and says how many were left out', () => {
-    const existing = Array.from({ length: 98 }, (_, index) => image(`e${index}`));
+  it('refuses past the cap and says how many were left out', () => {
+    // The cap is the contracts' (500 since the batch node took agent-built lists), not a copy.
+    const existing = Array.from({ length: MAX_BATCH_ITEMS - 2 }, (_, index) => image(`e${index}`));
     const result = addBatchItems({ items: existing, itemType: 'image' }, [
       image('x'),
       image('y'),
       image('z'),
     ]);
-    expect(result.items).toHaveLength(100);
+    expect(result.items).toHaveLength(MAX_BATCH_ITEMS);
     expect(result.added).toBe(2);
     expect(result.refused).toHaveLength(1);
-    expect(result.refused[0]).toContain('at most 100 items');
+    expect(result.refused[0]).toContain(`at most ${MAX_BATCH_ITEMS} items`);
     expect(result.refused[0]).toContain('1 more was not added');
   });
 
@@ -115,7 +116,10 @@ describe('batch localized guidance', () => {
     expect(batchItemLabel(text('b', 'English source'), 2, t)).toBe('English source');
     const p = createTranslator({ locale: 'pt-BR', messages: { studio: pt }, namespace: 'studio' });
     const result = addBatchItems(
-      { items: Array.from({ length: 100 }, (_, i) => image(String(i))), itemType: 'image' },
+      {
+        items: Array.from({ length: MAX_BATCH_ITEMS }, (_, i) => image(String(i))),
+        itemType: 'image',
+      },
       [image('last')],
     );
     expect(workflowUiText(result.uiRefusals[0], p)).toContain('mais 1 item não foi adicionado');
