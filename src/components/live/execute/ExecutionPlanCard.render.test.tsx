@@ -195,7 +195,7 @@ describe('Por aprobar', () => {
     cleanup();
     // A zero-decimal currency: Meta's minor unit IS the peso, nothing is divided by 100.
     render(<Card frame={frameOf(rows('es', 'COP', '150000', 200000))} />);
-    expect(texts()[0]).toBe('Presupuesto diario$150.000 COP→$200.000 COP');
+    expect(texts()[0]).toBe('Presupuesto diario$150,000 COP→$200,000 COP');
   });
 
   it('draws nothing for a part that does not read as a plan', () => {

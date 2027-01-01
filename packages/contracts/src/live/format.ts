@@ -2,8 +2,10 @@
 // Claude MCP card share, so a number never reads two ways. Byte-identical in both contracts copies.
 //
 // Words and marks follow different things. The words ("mil", "días", "M") are the language's; the
-// marks — how digits group and which sign is the decimal — are the brand's country's
-// (liveNumberLocale): a Mexican brand reads "1,200", "30,000", "$80.00 MXN" and "48.2 mil".
+// marks — how digits group and which sign is the decimal — are Mexico's for every Spanish read,
+// whatever the brand's country or currency (owner, 2026-12-29): "1,200", "30,000", "$80.00 MXN",
+// "$1,200 ARS", "48.2 mil", "−10%". A negative reads with the minus sign «−» (U+2212), never the
+// hyphen, and a value that rounds to zero carries no sign (liveMinus).
 //
 // Units (LiveUnit):
 //   count      — a whole count; compact from 100,000 when asked ("152.3K" / "152.3 mil")
@@ -39,57 +41,25 @@ export function liveFormatLocale(locale: string | null | undefined): LiveFormatL
 
 /**
  * The Intl tag a figure's digits are written in — its grouping and decimal marks, never its words.
- * English reads "en" ("1,200", "$80.00"). Spanish reads, in this order:
- * 1. the money's country when its currency has one: MXN → es-MX, ARS → es-AR, EUR → es-ES,
- *    COP → es-CO, CLP → es-CL, PEN → es-PE, UYU → es-UY, PYG → es-PY, BOB → es-BO, VES → es-VE,
- *    CRC → es-CR, GTQ → es-GT, DOP → es-DO, HNL → es-HN, NIO → es-NI, PAB → es-PA;
- * 2. else the country in the tag ("es-AR", "es-CO", "es-419");
- * 3. else Mexico ("1,200", "7,450", "30,000", "$80.00 USD"): most brands are Mexican, and a
- *    Spanish brand that bills in dollars writes them the Mexican way.
- * The currency comes first because callers pass "es-MX" as a generic Spanish tag (the MCP card
- * does), not as a statement about the brand's country.
+ * English reads "en" ("1,200", "$80.00"). Spanish reads Mexico's marks for every brand, whatever
+ * its country or currency ("1,200", "30,000", "$80.00 USD", "$1,200 ARS", "€25.50 EUR"): the
+ * owner's rule of 2026-12-29, which replaced a country picked by the money (ARS read "$1.200").
+ * The currency stays in the signature so every caller keeps passing what it has.
  */
 export function liveNumberLocale(
   locale: string | null | undefined,
-  currency?: string | null,
+  _currency?: string | null,
 ): string {
-  if (liveFormatLocale(locale) !== 'es') return 'en';
-  switch (liveCurrencyCode(currency)) {
-    case 'MXN':
-      return 'es-MX';
-    case 'ARS':
-      return 'es-AR';
-    case 'EUR':
-      return 'es-ES';
-    case 'COP':
-      return 'es-CO';
-    case 'CLP':
-      return 'es-CL';
-    case 'PEN':
-      return 'es-PE';
-    case 'UYU':
-      return 'es-UY';
-    case 'PYG':
-      return 'es-PY';
-    case 'BOB':
-      return 'es-BO';
-    case 'VES':
-      return 'es-VE';
-    case 'CRC':
-      return 'es-CR';
-    case 'GTQ':
-      return 'es-GT';
-    case 'DOP':
-      return 'es-DO';
-    case 'HNL':
-      return 'es-HN';
-    case 'NIO':
-      return 'es-NI';
-    case 'PAB':
-      return 'es-PA';
-  }
-  const country = /^es[-_]([a-z]{2}|\d{3})(?![a-z\d])/i.exec(String(locale))?.[1];
-  return country ? `es-${country.toUpperCase()}` : 'es-MX';
+  return liveFormatLocale(locale) === 'es' ? 'es-MX' : 'en';
+}
+
+/**
+ * A formatted figure with the minus sign «−» (U+2212) in place of Intl's hyphen; a figure that
+ * rounds to zero ("-0", "-0.00", "-$0") loses its sign, so nothing reads "−0".
+ */
+export function liveMinus(text: string): string {
+  if (text.charAt(0) !== '-') return text;
+  return /[1-9]/.test(text) ? `\u2212${text.slice(1)}` : text.slice(1);
 }
 
 /** A cached Intl.NumberFormat in the locale's marks (cached on globalThis: self-contained). */
@@ -147,7 +117,7 @@ export function liveCurrencyGlyph(code: string): string | null {
   }
 }
 
-/** Money around an already-formatted magnitude: "-" + symbol + body + " CODE" (code optional). */
+/** Money around an already-formatted magnitude: "−" + symbol + body + " CODE" (code optional). */
 export function liveJoinMoney(
   negative: boolean,
   body: string,
@@ -156,7 +126,8 @@ export function liveJoinMoney(
 ): string {
   const code = liveCurrencyCode(currency);
   const glyph = code ? liveCurrencyGlyph(code) : null;
-  return `${negative ? '-' : ''}${glyph ?? ''}${body}${code && withCode ? ` ${code}` : ''}`;
+  const sign = negative && /[1-9]/.test(body) ? '\u2212' : '';
+  return `${sign}${glyph ?? ''}${body}${code && withCode ? ` ${code}` : ''}`;
 }
 
 /** Money: the digit rule (two decimals under 100, none at or above); compact from 10,000. */
@@ -180,37 +151,41 @@ export function formatLiveMoney(
 }
 
 /**
- * Compact notation, one decimal at most: "1.2K" in English; "1.2 mil" and "3.4 M" in Spanish, in
- * the locale's marks ("1,2 mil" in es-AR). Spanish is spelled here rather than by Intl, whose
- * Latin American locales write "1.2 k" — the word stays "mil" whatever the country.
+ * Compact notation, one decimal at most: "1.2K" in English; "1.2 mil" and "3.4 M" in Spanish.
+ * Spanish is spelled here rather than by Intl, whose Latin American locales write "1.2 k" — the
+ * word stays "mil".
  */
 export function formatLiveCompact(value: number, locale: string): string {
   if (liveFormatLocale(locale) !== 'es')
-    return liveNumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(
-      value,
+    return liveMinus(
+      liveNumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value),
     );
   const tenths = (n: number) => Math.round(n * 10) / 10;
   const magnitude = Math.abs(value);
   const scale = tenths(magnitude / 1000) >= 1000 ? 1_000_000 : tenths(magnitude) >= 1000 ? 1000 : 1;
   const body = liveNumberFormat(locale, { maximumFractionDigits: 1 }).format(value / scale);
-  return scale === 1 ? body : `${body}\u00a0${scale === 1000 ? 'mil' : 'M'}`;
+  return liveMinus(scale === 1 ? body : `${body}\u00a0${scale === 1000 ? 'mil' : 'M'}`);
 }
 
 /** A count: whole up to six digits (14,956), compact beyond 100,000 when asked. */
 export function formatLiveCount(value: number, locale: string, compact = false): string {
   if (compact && Math.abs(value) >= 100_000) return formatLiveCompact(value, locale);
-  return liveNumberFormat(locale, {
-    maximumFractionDigits: Number.isInteger(value) ? 0 : Math.abs(value) < 10 ? 2 : 1,
-  }).format(value);
+  return liveMinus(
+    liveNumberFormat(locale, {
+      maximumFractionDigits: Number.isInteger(value) ? 0 : Math.abs(value) < 10 ? 2 : 1,
+    }).format(value),
+  );
 }
 
 /** A share 0..1 as a percent: one decimal, two under 1 %. */
 export function formatLivePercent(fraction: number, locale: string): string {
   const magnitude = Math.abs(fraction * 100);
-  return liveNumberFormat(locale, {
-    style: 'percent',
-    maximumFractionDigits: magnitude > 0 && magnitude < 1 ? 2 : 1,
-  }).format(fraction);
+  return liveMinus(
+    liveNumberFormat(locale, {
+      style: 'percent',
+      maximumFractionDigits: magnitude > 0 && magnitude < 1 ? 2 : 1,
+    }).format(fraction),
+  );
 }
 
 /** One part of a duration ("45s", "4m", "2h"). */
@@ -231,17 +206,17 @@ export function liveDurationPart(
 export function formatLiveDuration(seconds: number, locale: string): string {
   const sign = seconds < 0 ? '-' : '';
   const total = Math.abs(seconds);
-  if (total < 60) return `${sign}${liveDurationPart(total, 'second', locale)}`;
+  if (total < 60) return liveMinus(`${sign}${liveDurationPart(total, 'second', locale)}`);
   if (total < 3600) {
     const minutes = Math.floor(total / 60);
     const rest = Math.round(total - minutes * 60);
     const tail = rest > 0 ? ` ${liveDurationPart(rest, 'second', locale)}` : '';
-    return `${sign}${liveDurationPart(minutes, 'minute', locale)}${tail}`;
+    return liveMinus(`${sign}${liveDurationPart(minutes, 'minute', locale)}${tail}`);
   }
   const hours = Math.floor(total / 3600);
   const minutes = Math.round((total - hours * 3600) / 60);
   const tail = minutes > 0 ? ` ${liveDurationPart(minutes, 'minute', locale)}` : '';
-  return `${sign}${liveDurationPart(hours, 'hour', locale)}${tail}`;
+  return liveMinus(`${sign}${liveDurationPart(hours, 'hour', locale)}${tail}`);
 }
 
 /** A figure's value in its unit; the em dash when it was not measured. */
@@ -263,18 +238,20 @@ export function formatFigureValue(
     case 'ratio':
       return formatLivePercent(value, tag);
     case 'multiplier':
-      return `${liveNumberFormat(tag, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)}×`;
+      return `${liveMinus(liveNumberFormat(tag, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value))}×`;
     case 'seconds':
       return formatLiveDuration(value, tag);
     case 'days':
-      return liveNumberFormat(tag, {
-        style: 'unit',
-        unit: 'day',
-        unitDisplay: 'long',
-        maximumFractionDigits: 1,
-      }).format(value);
+      return liveMinus(
+        liveNumberFormat(tag, {
+          style: 'unit',
+          unit: 'day',
+          unitDisplay: 'long',
+          maximumFractionDigits: 1,
+        }).format(value),
+      );
     case 'score':
-      return liveNumberFormat(tag, { maximumFractionDigits: 0 }).format(value);
+      return liveMinus(liveNumberFormat(tag, { maximumFractionDigits: 0 }).format(value));
     default:
       return formatLiveCount(value, tag, compact);
   }
@@ -384,6 +361,7 @@ export function formatLiveTick(
 export const LIVE_FORMAT_FUNCTIONS: ReadonlyArray<(...args: never[]) => unknown> = [
   liveFormatLocale,
   liveNumberLocale,
+  liveMinus,
   liveNumberFormat,
   liveDateFormat,
   liveCurrencyCode,

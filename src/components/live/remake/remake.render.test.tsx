@@ -170,7 +170,10 @@ describe('RemakeDialog', () => {
       'Pregunta directa al problema',
     );
     expect(screen.getByTestId('remake-cost-credits').textContent).toBe('230 créditos');
-    expect(screen.getByTestId('remake-balance').textContent).toBe('Tu saldo: 5000 créditos');
+    // Numbers and money as every Live figure reads them: Mexico's marks, the symbol and the ISO
+    // code ("$2.30 USD", never "US$ 2.30"; "5,000", never "5000").
+    expect(screen.getByTestId('remake-cost-usd').textContent).toBe('$2.30 USD');
+    expect(screen.getByTestId('remake-balance').textContent).toBe('Tu saldo: 5,000 créditos');
     expect(screen.getByTestId('remake-draft-note').textContent).toContain(
       'Nunca se publica sin pasar por la bandeja',
     );
@@ -267,7 +270,8 @@ describe('RemakeDialog', () => {
     );
     const button = await screen.findByTestId('remake-confirm');
     expect(button.textContent).toBe('Create draft for 230 credits');
-    expect(screen.getByTestId('remake-balance').textContent).toBe('Your balance: 5000 credits');
+    expect(screen.getByTestId('remake-cost-usd').textContent).toBe('$2.30 USD');
+    expect(screen.getByTestId('remake-balance').textContent).toBe('Your balance: 5,000 credits');
     expect(screen.getByTestId('remake-draft-note').textContent).toContain(
       'never published without going through the inbox',
     );

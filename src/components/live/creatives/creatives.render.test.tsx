@@ -463,3 +463,27 @@ describe('LiveModuleBody mounts the creative canvas', () => {
     upsell.mockRestore();
   });
 });
+
+describe('CreativeTile money', () => {
+  // The tile's spend reads as every Live figure does — the currency's symbol and ISO code,
+  // Mexico's marks in Spanish, «mil» for thousands — never Intl's compact currency ("12.3 k$",
+  // "MX$12K").
+  it('spells the spend with the shared Live money form, compact', async () => {
+    const { CreativeTile } = await import('./CreativeTile');
+    const piece = pieceOf(0, {
+      spend: { label: 'Gasto (7 días)', value: 12_300, unit: 'currency', currency: 'MXN' },
+    });
+    for (const [locale, text] of [
+      ['es', '$12.3\u00a0mil MXN'],
+      ['en', '$12.3K MXN'],
+    ] as const) {
+      const view = render(
+        <Providers locale={locale}>
+          <CreativeTile piece={piece} brandId={SYNTHETIC_BRAND} locale={locale} onOpen={() => {}} />
+        </Providers>,
+      );
+      expect(view.getByTestId('creative-tile').textContent).toContain(text);
+      cleanup();
+    }
+  });
+});

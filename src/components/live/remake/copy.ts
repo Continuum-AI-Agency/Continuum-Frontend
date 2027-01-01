@@ -1,10 +1,16 @@
 // The words the remake gesture says, in the two languages Live ships in. The structure's labels and
 // the Backend's own sentences (why, blocked, refusals) arrive already in the reader's language; the
-// figures (credits, balance) arrive as numbers. Nothing here carries a number.
+// figures (credits, balance, dollars) arrive as numbers and are spelled by the shared Live
+// formatter (contracts live/format.ts): "5,000 créditos", "$2.30 USD" (cq 2026-W53 QE-22).
 
+import { formatFigureValue } from '@continuum/contracts';
 import { useLocale } from 'next-intl';
 
 export type RemakeLocale = 'es' | 'en';
+
+/** A count of credits in the language's marks. */
+const count = (value: number, locale: RemakeLocale): string =>
+  formatFigureValue(value, 'count', null, locale);
 
 export function remakeLocaleOf(locale: string | null | undefined): RemakeLocale {
   return locale?.toLowerCase().startsWith('es') ? 'es' : 'en';
@@ -74,15 +80,16 @@ const ES: Copy = {
     organic_draft: 'Borrador orgánico, texto primero',
   },
   costTitle: 'Costo',
-  credits: (credits) => `${credits} ${credits === 1 ? 'crédito' : 'créditos'}`,
-  usd: (usd) => `US$ ${usd.toFixed(2)}`,
-  balance: (balance) => `Tu saldo: ${balance} créditos`,
+  credits: (credits) => `${count(credits, 'es')} ${credits === 1 ? 'crédito' : 'créditos'}`,
+  usd: (usd) => formatFigureValue(usd, 'currency', 'USD', 'es'),
+  balance: (balance) => `Tu saldo: ${count(balance, 'es')} créditos`,
   balanceUnmetered: 'Tu marca no tiene saldo medido: no se cobra ni se bloquea.',
   balanceUnknown: 'No se pudo leer tu saldo.',
   costUnread: 'No se pudo leer el costo, así que todavía no se puede confirmar.',
   draftNote: 'La pieza llega como borrador. Nunca se publica sin pasar por la bandeja.',
   cancel: 'Cancelar',
-  confirm: (credits) => `Crear borrador por ${credits} ${credits === 1 ? 'crédito' : 'créditos'}`,
+  confirm: (credits) =>
+    `Crear borrador por ${count(credits, 'es')} ${credits === 1 ? 'crédito' : 'créditos'}`,
   confirmFree: 'Crear borrador',
   confirming: 'Creando…',
   startedTitle: 'Borrador en marcha',
@@ -116,15 +123,16 @@ const EN: Copy = {
     organic_draft: 'Organic draft, text first',
   },
   costTitle: 'Cost',
-  credits: (credits) => `${credits} ${credits === 1 ? 'credit' : 'credits'}`,
-  usd: (usd) => `$${usd.toFixed(2)}`,
-  balance: (balance) => `Your balance: ${balance} credits`,
+  credits: (credits) => `${count(credits, 'en')} ${credits === 1 ? 'credit' : 'credits'}`,
+  usd: (usd) => formatFigureValue(usd, 'currency', 'USD', 'en'),
+  balance: (balance) => `Your balance: ${count(balance, 'en')} credits`,
   balanceUnmetered: 'Your brand has no metered balance: nothing is charged or blocked.',
   balanceUnknown: 'Your balance could not be read.',
   costUnread: 'The cost could not be read, so this cannot be confirmed yet.',
   draftNote: 'The piece arrives as a draft. It is never published without going through the inbox.',
   cancel: 'Cancel',
-  confirm: (credits) => `Create draft for ${credits} ${credits === 1 ? 'credit' : 'credits'}`,
+  confirm: (credits) =>
+    `Create draft for ${count(credits, 'en')} ${credits === 1 ? 'credit' : 'credits'}`,
   confirmFree: 'Create draft',
   confirming: 'Creating…',
   startedTitle: 'Draft under way',
