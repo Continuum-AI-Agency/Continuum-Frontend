@@ -3,7 +3,7 @@
 // The reader's clock, drawn only once the page has hydrated. The server does not know the
 // reader's time zone (it draws in UTC) and its "now" is a moment earlier, so an hour, a day or a
 // "today" it prints differs from the browser's and React throws the server's tree away (minified
-// error #418 on /dashboard). Until hydration settles these hooks give what the server drew; the
+// error 418 on /dashboard). Until hydration settles these hooks give what the server drew; the
 // render right after it gives the reader's (useHydrated flips in one commit).
 
 import { useHydrated } from '@/hooks/useHydrated';
