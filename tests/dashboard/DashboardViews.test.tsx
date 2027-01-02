@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, screen } from '@testing-library/react';
 import type React from 'react';
 import { OrganicDashboardView } from '@/components/dashboard/views/OrganicDashboardView';
@@ -86,7 +87,12 @@ describe('DashboardViews', () => {
 
   describe('PaidDashboardView', () => {
     test('renders paid overview and DCO actions rail', () => {
-      render(<PaidDashboardView brandId="test-brand-id" />);
+      // The view reads the ad account's currency through React Query.
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <PaidDashboardView brandId="test-brand-id" />
+        </QueryClientProvider>,
+      );
 
       expect(screen.getByText('Overview')).toBeTruthy();
       expect(screen.getByLabelText('Hide DCO actions')).toBeTruthy();

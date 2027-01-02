@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import { AUDIENCE_HANDLE_ID } from '@/CampaignCanvas/types';
 import { getNodeTypeToCreateFromHandle } from '@/CampaignCanvas/types/hierarchyNavigation';
 
 describe('hierarchy navigation by handle direction', () => {
@@ -14,7 +15,10 @@ describe('hierarchy navigation by handle direction', () => {
     expect(getNodeTypeToCreateFromHandle('ad-set', 'target')).toBe('campaign');
     expect(getNodeTypeToCreateFromHandle('ad', 'target')).toBe('ad-set');
     expect(getNodeTypeToCreateFromHandle('creative', 'target')).toBe('ad');
-    expect(getNodeTypeToCreateFromHandle('audience', 'target')).toBe('ad-set');
+    // An audience has one handle, its source, and it feeds the ad set's audience handle.
+    expect(getNodeTypeToCreateFromHandle('audience', 'target')).toBeNull();
+    expect(getNodeTypeToCreateFromHandle('audience', 'source')).toBe('ad-set');
+    expect(getNodeTypeToCreateFromHandle('ad-set', 'target', AUDIENCE_HANDLE_ID)).toBe('audience');
     expect(getNodeTypeToCreateFromHandle('campaign', 'target')).toBeNull();
   });
 });
