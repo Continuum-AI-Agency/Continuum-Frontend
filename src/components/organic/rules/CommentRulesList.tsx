@@ -27,19 +27,23 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { PANEL_HEADER_FRAME, PANEL_TITLE } from './panelHeader';
 
-/** Live, scheduled, expired or off — the four states a person needs to tell apart at a glance. */
-type RuleState = 'live' | 'scheduled' | 'expired' | 'off';
+/**
+ * Live, blocked, scheduled, expired or off — the states a person needs to tell apart at a glance.
+ * Blocked is a rule that would be live on a brand whose accounts send us no comments.
+ */
+type RuleState = 'live' | 'blocked' | 'scheduled' | 'expired' | 'off';
 
-export function ruleState(rule: CommentTriggerRule, now: Date): RuleState {
+export function ruleState(rule: CommentTriggerRule, now: Date, canDeliver = true): RuleState {
   if (!rule.enabled) return 'off';
   const at = now.getTime();
   if (rule.activeFrom !== null && at < Date.parse(rule.activeFrom)) return 'scheduled';
   if (rule.activeUntil !== null && at > Date.parse(rule.activeUntil)) return 'expired';
-  return 'live';
+  return canDeliver ? 'live' : 'blocked';
 }
 
 const STATE_LABEL = {
   live: 'ruleStateActive',
+  blocked: 'ruleStateBlocked',
   scheduled: 'ruleStateScheduled',
   expired: 'ruleStateEnded',
   off: 'ruleStateOff',
@@ -47,6 +51,7 @@ const STATE_LABEL = {
 
 const STATE_CLASS: Record<RuleState, string> = {
   live: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+  blocked: 'border-warning/40 bg-warning/10 text-warning',
   scheduled: 'border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-400',
   expired: 'border-muted-foreground/30 bg-muted text-muted-foreground',
   off: 'border-muted-foreground/30 bg-muted text-muted-foreground',
@@ -81,20 +86,19 @@ function clicksFor(rule: CommentTriggerRule, stats: Map<string, TrackedLinkStats
 
 function RuleRow({
   rule,
-  now,
+  state,
   clicks,
   isEditing,
   onEdit,
 }: {
   rule: CommentTriggerRule;
-  now: Date;
+  state: RuleState;
   clicks: number | null;
   isEditing: boolean;
   onEdit: (rule: CommentTriggerRule) => void;
 }) {
   const uiText = useTranslations('organic');
   const uiLocale = useLocale();
-  const state = ruleState(rule, now);
   const window = windowLabel(rule, uiLocale, uiText);
 
   return (
@@ -158,6 +162,7 @@ export function CommentRulesList({
   onEdit,
   onDisableAll,
   isDisablingAll,
+  canDeliver = true,
   now = new Date(),
 }: {
   rules: CommentTriggerRule[];
@@ -169,10 +174,15 @@ export function CommentRulesList({
   onEdit: (rule: CommentTriggerRule) => void;
   onDisableAll: () => void;
   isDisablingAll: boolean;
+  /** False when none of the brand's accounts receives comments, so no rule can fire. */
+  canDeliver?: boolean;
   now?: Date;
 }) {
   const uiText = useTranslations('organic');
-  const liveCount = rules.filter((rule) => ruleState(rule, now) === 'live').length;
+  const states = rules.map((rule) => ruleState(rule, now, canDeliver));
+  const liveCount = states.filter((state) => state === 'live').length;
+  // A blocked rule starts sending the day its account is connected right, so it can be stopped too.
+  const canDisable = liveCount > 0 || states.includes('blocked');
   const statsByLink = React.useMemo(
     () => new Map(linkStats.map((entry) => [entry.linkId, entry])),
     [linkStats],
@@ -202,7 +212,7 @@ export function CommentRulesList({
           ) : null}
         </div>
         <div className="flex items-center gap-2">
-          {liveCount > 0 ? (
+          {canDisable ? (
             <Button
               variant="outline"
               size="sm"
@@ -239,11 +249,11 @@ export function CommentRulesList({
             </Button>
           </div>
         ) : (
-          rules.map((rule) => (
+          rules.map((rule, index) => (
             <RuleRow
               key={rule.id}
               rule={rule}
-              now={now}
+              state={states[index]}
               clicks={clicksFor(rule, statsByLink)}
               isEditing={rule.id === selectedRuleId}
               onEdit={onEdit}

@@ -73,6 +73,36 @@ describe('ruleState', () => {
   });
 });
 
+// Rules on an account Meta sends no comments for read "Active" and counted as sending.
+describe('on an account that receives no comments', () => {
+  it('never calls a rule live', () => {
+    expect(ruleState(rule(), NOW, false)).toBe('blocked');
+    expect(ruleState(rule({ enabled: false }), NOW, false)).toBe('off');
+    expect(ruleState(rule({ activeUntil: '2026-09-01T00:00:00.000Z' }), NOW, false)).toBe(
+      'expired',
+    );
+  });
+
+  it('marks the rule, counts nothing as sending, and can still switch it off', () => {
+    render(
+      <CommentRulesList
+        rules={[rule()]}
+        canDeliver={false}
+        isLoading={false}
+        onCreate={noop}
+        onEdit={noop}
+        onDisableAll={noop}
+        isDisablingAll={false}
+        now={NOW}
+      />,
+    );
+    expect(screen.getByText("Can't send")).toBeDefined();
+    expect(screen.queryByText('Active')).toBeNull();
+    expect(screen.queryByText('1 sending automatically')).toBeNull();
+    expect(screen.getByText('Turn all off')).toBeDefined();
+  });
+});
+
 describe('CommentRulesList', () => {
   it('explains what a rule is when there are none yet', () => {
     renderList();

@@ -30,6 +30,22 @@ describe('explainPublishFailure', () => {
     });
   });
 
+  it.each([
+    ['Instagram no longer offers this song to this account. Choose another song.', 'music_song'],
+    [
+      "Instagram no longer offers this Reel's song to this account, so it did not post: choose another song, or remove it, and schedule it again.",
+      'music_song',
+    ],
+    ['Choose an available song on the selected Instagram account.', 'music_song'],
+    [
+      "Music is off for this brand. A brand editor turns it on in the post's platform options, under Music.",
+      'music_off',
+    ],
+  ])('reads %p as %p and offers no retry shortcut', (reason, kind) => {
+    for (const code of [undefined, 'unknown'])
+      expect(explainPublishFailure(reason, 'instagram', code)).toEqual({ kind, action: null });
+  });
+
   it('reads a TikTok format refusal and offers no retry shortcut', () => {
     expect(
       explainPublishFailure('TikTok publish failed: file_format_check_failed', 'tiktok'),

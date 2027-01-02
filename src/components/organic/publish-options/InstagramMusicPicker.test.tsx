@@ -188,6 +188,31 @@ it('keeps edits made to sibling options while a trend is loading', async () => {
   expect(after).toHaveBeenCalledTimes(1);
 });
 
+it("lists creators' original audio, trending first and then by search, and pins the chosen one", async () => {
+  const original = { ...track, audioId: '777', title: 'Original audio', artist: '@creator.mx' };
+  request.mockResolvedValueOnce(catalog).mockResolvedValue({ ...catalog, tracks: [original] });
+  const onChange = mock();
+  render(<InstagramMusicPicker {...props} onChange={onChange} />);
+  fireEvent.click(screen.getByText('Add music'));
+  fireEvent.click(await screen.findByRole('button', { name: "Creators' original audio" }));
+  await screen.findByText('@creator.mx');
+  const base = '/api/organic/audio/search?brandId=brand&accountId=ig1&platform=instagram';
+  expect(request.mock.lastCall?.[0].path).toBe(`${base}&audioType=original_sound`);
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'dance' } });
+  fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+  await screen.findByText('@creator.mx');
+  expect(request.mock.lastCall?.[0].path).toBe(`${base}&q=dance&audioType=original_sound`);
+  fireEvent.click(screen.getByText('Use'));
+  expect(onChange).toHaveBeenCalledWith({
+    accountId: 'ig1',
+    audioId: '777',
+    title: 'Original audio',
+    artist: '@creator.mx',
+    songVolume: 35,
+    videoVolume: 100,
+  });
+});
+
 describe('what the Music row says when a song cannot be chosen yet', () => {
   const reel = (overrides: Partial<OrganicCalendarDraft> = {}): OrganicCalendarDraft => ({
     id: '1',

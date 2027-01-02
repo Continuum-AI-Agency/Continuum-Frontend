@@ -8,6 +8,7 @@ import {
   type PublishPlatform,
   plannerDayIdInZone,
   resolvePlannerTimeZone,
+  toPlannerTimeLabel,
 } from '@continuum/contracts';
 import { motion } from 'motion/react';
 import dynamic from 'next/dynamic';
@@ -43,7 +44,12 @@ import { draftCopyGap, evaluateDraftReadiness } from '@/lib/organic/draftReadine
 import { restoreDrafts } from '@/lib/organic/drafts-trash';
 import { findDraftInDays } from '@/lib/organic/groupDraft';
 import { writePlannerUrlState } from '@/lib/organic/plannerUrlState';
-import { nextPostingInstant, planAnchorDay, planPlaceholdersFrom } from '@/lib/organic/planSlots';
+import {
+  newDraftSlot,
+  nextPostingInstant,
+  planAnchorDay,
+  planPlaceholdersFrom,
+} from '@/lib/organic/planSlots';
 import type { OrganicPlatformKey } from '@/lib/organic/platforms';
 import { isPostPlatform } from '@/lib/organic/postPlatforms';
 import { defaultPublishAccount } from '@/lib/organic/publish-utils';
@@ -1198,7 +1204,15 @@ function OrganicCalendarWorkspaceInner({
       // only holds the loaded week scaffold plus days that already carry drafts. A
       // "+" on any other cell must still create there, so derive the day from its id
       // rather than bailing — `addDraft` materializes it in the store the same way.
-      const targetDayId = context?.dayId ?? resolveDefaultCreateDayId();
+      const requestedDayId = context?.dayId ?? resolveDefaultCreateDayId();
+      const requestedDay = useCalendarStore
+        .getState()
+        .days.find((day) => day.id === requestedDayId);
+      const { dayId: targetDayId, timeOfDay } = newDraftSlot(
+        requestedDayId,
+        requestedDay?.suggestedTimes[0],
+        { nowMs: Date.now(), timeZone: plannerTimeZone },
+      );
       // Read from the store, not closed over, for the same reason as the default day: every
       // draft edit would otherwise hand every memoised cell a new onCreatePost.
       const targetDay =
@@ -1222,7 +1236,7 @@ function OrganicCalendarWorkspaceInner({
             ? uiText('contentIdea')
             : uiText('newPlatformPost', { platform: PUBLISH_PLATFORM_LABELS[selectedPlatform] }),
         summary: '',
-        timeLabel: targetDay.suggestedTimes[0] ?? '9:00 AM',
+        timeLabel: toPlannerTimeLabel(timeOfDay),
         dateLabel: `${targetDay.label}, ${targetDay.dateLabel}`,
         status,
         platforms: [selectedPlatform],
@@ -1250,6 +1264,7 @@ function OrganicCalendarWorkspaceInner({
       addDraft,
       draftAccountIds,
       handleSelect,
+      plannerTimeZone,
       publishAccounts,
       resolveDefaultCreateDayId,
       uiText,

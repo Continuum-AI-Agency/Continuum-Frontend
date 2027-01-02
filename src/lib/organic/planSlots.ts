@@ -20,6 +20,7 @@ import {
   parsePlannerTimeOfDay,
   plannerDayIdInZone,
   plannerInstantFromDayTime,
+  plannerTimeOfDayInZone,
   publishAccountLabel,
   resolvePlannerTimeZone,
 } from '@continuum/contracts';
@@ -191,6 +192,23 @@ export function nextPostingInstant(dayId: string | null, input: ClockInput): str
     viableInstant(tomorrow, input) ??
     (plannerInstantFromDayTime({ dayId: tomorrow, timeZone: input.timeZone }) as string)
   );
+}
+
+/** Where a new draft on `dayId` starts: the suggested time while it is ahead, never the past. */
+export function newDraftSlot(
+  dayId: string,
+  suggestedTime: string | undefined,
+  clock: Omit<ClockInput, 'timeOfDay'>,
+): { dayId: string; timeOfDay: string } {
+  const suggested = parsePlannerTimeOfDay(suggestedTime);
+  const timeOfDay = suggested ? formatPlannerTimeOfDay(suggested) : PLANNER_DEFAULT_TIME_OF_DAY;
+  // The undated bucket is not a day, so it has no past to avoid.
+  if (!parsePlannerDayId(dayId)) return { dayId, timeOfDay };
+  const instant = nextPostingInstant(dayId, { ...clock, timeOfDay });
+  return {
+    dayId: plannerDayIdInZone(instant, clock.timeZone) ?? dayId,
+    timeOfDay: plannerTimeOfDayInZone(instant, clock.timeZone) ?? PLANNER_DEFAULT_TIME_OF_DAY,
+  };
 }
 
 /** A slot the user sketched into the week ("I want a post here"). */

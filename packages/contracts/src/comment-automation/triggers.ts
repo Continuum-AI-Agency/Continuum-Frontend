@@ -256,6 +256,27 @@ export type SaveCommentTriggerRuleRequest = z.infer<typeof saveCommentTriggerRul
  */
 export const PRIVATE_REPLY_COOLDOWN_MINUTES = 24 * 60;
 
+/**
+ * Whether Instagram sends us the comments on one of the brand's accounts. A rule cannot fire on an
+ * account where it does not, however healthy the connection looks.
+ */
+export const commentDeliverySchema = z.object({
+  igAccountId: z.string().min(1),
+  username: z.string().nullable(),
+  /**
+   * `subscribed`: comments arrive. `not_subscribed`: the permission is there, the subscription is
+   * not. `missing_permission`: the login was never granted what comments need. `unknown`: Meta did
+   * not answer, which is not a no.
+   */
+  status: z.enum(['subscribed', 'not_subscribed', 'missing_permission', 'unknown']),
+  /** The login the answer is about; null when no login granted to the brand reaches the account. */
+  login: z.enum(['facebook', 'instagram']).nullable(),
+  missingScopes: z.array(z.string()),
+  /** The reason and the fix in English, for API and agent callers. The app words its own. */
+  detail: z.string(),
+});
+export type CommentDelivery = z.infer<typeof commentDeliverySchema>;
+
 export const listCommentTriggerRulesResponseSchema = z.object({
   rules: z.array(commentTriggerRuleSchema),
   /**
@@ -268,5 +289,10 @@ export const listCommentTriggerRulesResponseSchema = z.object({
    * only uses to draw a number.
    */
   linkStats: z.array(trackedLinkStatsSchema).default([]),
+  /**
+   * One entry per Instagram account on the brand, empty when it has none. Absent when it could not
+   * be read, or from a Backend that predates it: absent never means the comments arrive.
+   */
+  commentDelivery: z.array(commentDeliverySchema).optional(),
 });
 export type ListCommentTriggerRulesResponse = z.infer<typeof listCommentTriggerRulesResponseSchema>;

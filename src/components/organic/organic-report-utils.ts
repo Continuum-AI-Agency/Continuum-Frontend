@@ -299,8 +299,9 @@ export function buildOrganicReportCsv(params: {
         post.mediaProductType ?? '',
         lifetime.reach,
         lifetime.views,
-        lifetime.engagement,
-        lifetime.comments,
+        // A figure the platform refused is an empty cell, never a zero.
+        post.metrics?.totalInteractions ?? '',
+        post.metrics?.comments ?? '',
         toNumber(post.metrics?.likes),
         toNumber(post.metrics?.shares),
         toNumber(post.metrics?.saved),

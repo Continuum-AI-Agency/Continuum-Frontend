@@ -37,10 +37,15 @@ export const organicMusicSettingsPatchSchema = organicMusicSettingsSchema
     'Choose at least one setting to update',
   );
 
+/** Instagram's two catalogs: licensed songs, and the original audio of other creators' Reels. */
+export const organicAudioTypeSchema = z.enum(['music', 'original_sound']);
+export type OrganicAudioType = z.infer<typeof organicAudioTypeSchema>;
 export const organicAudioCatalogQuerySchema = organicMusicSettingsQuerySchema.extend({
   accountId: accountIdSchema,
   platform: z.literal('instagram'),
   q: z.string().trim().max(200).optional(),
+  /** Absent means licensed music. */
+  audioType: organicAudioTypeSchema.optional(),
 });
 export type OrganicAudioCatalogQuery = z.infer<typeof organicAudioCatalogQuerySchema>;
 export const organicAudioCatalogResponseSchema = z.object({

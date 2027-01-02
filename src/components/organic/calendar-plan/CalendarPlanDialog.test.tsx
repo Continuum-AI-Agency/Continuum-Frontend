@@ -8,6 +8,11 @@ import { render as renderInDom } from '@/i18n/__tests__/render';
 import { http } from '@/lib/api/http';
 import { publishAccountsKey } from '@/lib/organic/publishTargets';
 import { CreativeWorkspaceProvider, useCreativeWorkspace } from '../CreativeWorkspaceContext';
+import {
+  readStoredAccountScope,
+  resetAccountScopeStore,
+  saveAccountScope,
+} from '../hooks/useOrganicAccountScope';
 import { CalendarPlanDialog, type CalendarPlanDialogProps } from './CalendarPlanDialog';
 
 global.MutationObserver = window.MutationObserver;
@@ -90,6 +95,8 @@ describe('CalendarPlanDialog', () => {
   afterEach(() => {
     cleanup();
     mock.restore();
+    window.localStorage.clear();
+    resetAccountScopeStore();
   });
 
   it('opens on the first week still ahead, listing only future Bogotá dates', () => {
@@ -126,6 +133,43 @@ describe('CalendarPlanDialog', () => {
     expect(brief).toContain('Colombia');
     expect(brief).not.toContain('ig-1');
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  // INMEDIA E13: the accounts ticked here never reached "Publish to", so the server refused every
+  // new calendar slot and the approved plan paid for images that landed nowhere.
+  it('makes the ticked accounts the ones the agent may publish to', () => {
+    renderDialog([IG, LI]);
+    fireEvent.click(confirmButton());
+    expect(readStoredAccountScope(BRAND)?.postingAccountIds).toEqual({
+      instagram: 'ig-1',
+      linkedin: 'li-1',
+    });
+  });
+
+  describe('with an account already chosen in "Publish to"', () => {
+    const IG2 = candidate({ id: 'ig-2', handle: 'turismo', isDefault: false });
+    const chooseInChat = (accountId: string) =>
+      saveAccountScope(BRAND, {
+        platformAccountIds: {},
+        postingAccountIds: { instagram: accountId },
+      });
+
+    it('ticks that account, not the Planner default, and keeps it on confirm', () => {
+      chooseInChat('ig-2');
+      renderDialog([IG, IG2], { plannerAccountIds: { instagram: 'ig-1' } });
+      fireEvent.click(confirmButton());
+      expect(text(screen.getByTestId('brief'))).toContain('Instagram @turismo');
+      expect(readStoredAccountScope(BRAND)?.postingAccountIds).toEqual({ instagram: 'ig-2' });
+    });
+
+    it('falls back to the Planner account when the chosen one must be reconnected', () => {
+      chooseInChat('ig-2');
+      renderDialog([IG, { ...IG2, needsReauth: true }], {
+        plannerAccountIds: { instagram: 'ig-1' },
+      });
+      fireEvent.click(confirmButton());
+      expect(text(screen.getByTestId('brief'))).toContain('Instagram @alcaldia');
+    });
   });
 
   it('proposes nothing when every account is unticked', () => {

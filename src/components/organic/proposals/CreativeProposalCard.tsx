@@ -57,6 +57,7 @@ import {
 import { cn } from '@/lib/utils';
 import { CreativeResultActions } from '../CreativeResultActions';
 import { type CreativeWorkspaceNotice, useCreativeWorkspace } from '../CreativeWorkspaceContext';
+import type { CreativeHandoffTarget } from '../hooks/useAiStudioHandoff';
 import { useStoredAccountScope } from '../hooks/useOrganicAccountScope';
 import { AccountPicker } from '../primitives/DraftReviewChrome';
 import {
@@ -122,7 +123,7 @@ export type CreativeProposalCardProps = {
   onFocus: (ref: string, review?: boolean) => void;
   onPrepare?: (brief: string) => void;
   /** The Planner rows the handoff selected; any the proposal leaves out is named on the card. */
-  selectedTargets?: readonly { draftId: string; label: string }[];
+  selectedTargets?: readonly CreativeHandoffTarget[];
 };
 
 const primaryAction =
@@ -130,7 +131,7 @@ const primaryAction =
 const usd = (minor: number, locale: UiLocale) => `$${formatDecimal(minor / 100, 2, locale)}`;
 
 export const CreativeProposalCard = memo(CreativeProposalView);
-const NO_TARGETS: readonly { draftId: string; label: string }[] = [];
+const NO_TARGETS: readonly CreativeHandoffTarget[] = [];
 const NO_POSTING = {};
 
 function CreativeProposalView({
@@ -202,6 +203,7 @@ function CreativeProposalView({
     dirty,
     now: Date.now(),
     destination: destinationLock(destinationsOf(proposal.input.placements)),
+    wantsPosts: selectedTargets.length > 0,
   };
   const reviewable =
     expires !== null && !Number.isFinite(expires) ? { ...proposal, quote: null } : proposal;

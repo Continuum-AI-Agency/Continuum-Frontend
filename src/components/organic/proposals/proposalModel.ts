@@ -57,6 +57,8 @@ export type GateContext = {
   now: number;
   /** Required: a card that never checked its destinations must not offer to place them. */
   destination: DestinationLock | null;
+  /** The Planner asked for these pieces as posts: a run that would place none is not offered. */
+  wantsPosts?: boolean;
 };
 
 const DESTINATION_LOCK: Record<DestinationLock, GateLock> = {
@@ -82,11 +84,13 @@ function runGate(proposal: CreativeProposal, context: GateContext): Gate {
     ? 'busy'
     : context.dirty
       ? 'unsaved'
-      : proposal.quote === null || proposal.quote.unknown.length > 0
-        ? 'unquoted'
-        : isQuoteExpired(proposal.quote, context.now)
-          ? 'quoteExpired'
-          : null;
+      : context.wantsPosts && proposal.input.placements.length === 0
+        ? 'needsPlacements'
+        : proposal.quote === null || proposal.quote.unknown.length > 0
+          ? 'unquoted'
+          : isQuoteExpired(proposal.quote, context.now)
+            ? 'quoteExpired'
+            : null;
   return { key: 'run', state: lock ? 'locked' : 'open', lock };
 }
 
@@ -316,13 +320,29 @@ export function placementSplit(input: Pick<CreativeInput, 'placements'>): {
   return { updates, created: input.placements.length - updates };
 }
 
-/** The selected Planner rows this proposal does not put anything on, in selection order. */
-export function missingHandoffTargets<T extends { draftId: string }>(
-  input: Pick<CreativeInput, 'placements'>,
-  selected: readonly T[],
-): T[] {
+/** The Planner posts this proposal does not put anything on, in the order they were asked for. */
+export function missingHandoffTargets<
+  T extends { draftId: string; slot?: { platform: PublishPlatform; scheduledAt: string } },
+>(input: Pick<CreativeInput, 'placements'>, selected: readonly T[]): T[] {
   const covered = new Set(input.placements.flatMap((p) => (p.draftId ? [p.draftId] : [])));
-  return selected.filter((target) => !covered.has(target.draftId));
+  // Each new slot covers one post on its network. The time only decides which post is named when
+  // there are fewer slots than posts: a slot the person moved still covers its post.
+  const fresh = input.placements.filter((p) => !p.draftId);
+  const take = (matches: (slot: Placement) => boolean) => {
+    const at = fresh.findIndex(matches);
+    return at >= 0 && fresh.splice(at, 1).length > 0;
+  };
+  return selected
+    .filter(({ draftId, slot }) =>
+      slot
+        ? !take(
+            (p) =>
+              p.platform === slot.platform &&
+              Date.parse(p.scheduledAt) === Date.parse(slot.scheduledAt),
+          )
+        : !covered.has(draftId),
+    )
+    .filter(({ slot }) => !slot || !take((p) => p.platform === slot.platform));
 }
 
 export function withoutPlacement(input: CreativeInput, index: number): CreativeInput {

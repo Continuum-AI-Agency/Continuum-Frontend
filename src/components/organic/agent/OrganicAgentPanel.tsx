@@ -82,7 +82,7 @@ import { useBrandSkills } from '@/lib/organic/skills';
 import { useCalendarStore } from '@/lib/organic/store';
 import { useStudioStore } from '@/StudioCanvas/stores/useStudioStore';
 import type { StudioNode } from '@/StudioCanvas/types';
-import { useCreativeWorkspace } from '../CreativeWorkspaceContext';
+import { useBriefDelivery, useCreativeWorkspace } from '../CreativeWorkspaceContext';
 import { DisabledControl } from '../DisabledControl';
 import { describeComposerBlock } from '../disabledReasons';
 import type { OrganicCalendarDraft } from '../primitives/types';
@@ -565,16 +565,11 @@ export function OrganicAgentPanel({
     updateSessionTags,
   } = useOrganicSessions(brandId, user?.id ?? null, initialSessionId);
 
-  const { bindSession, refresh, prepareTurn, brief, setBrief } = creative ?? {};
+  const { bindSession, refresh, prepareTurn } = creative ?? {};
   useEffect(() => {
     if (activeSessionId) bindSession?.(activeSessionId);
   }, [activeSessionId, bindSession]);
-  useEffect(() => {
-    if (brief) {
-      setQueuedPromptText(brief);
-      setBrief?.('');
-    }
-  }, [brief, setBrief]);
+  useBriefDelivery(activeSessionId, setQueuedPromptText);
   const wasStreaming = useRef(false);
   useEffect(() => {
     if (wasStreaming.current && !isStreaming) void refresh?.();

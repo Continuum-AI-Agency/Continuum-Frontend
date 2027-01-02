@@ -4,8 +4,10 @@ import {
   INSTAGRAM_MUSIC_DEFAULT_MIX,
   type InstagramMusic,
   type OrganicAudioCatalogResponse,
+  type OrganicAudioType,
   type OrganicMusicSettings,
   organicAudioCatalogResponseSchema,
+  organicAudioTypeSchema,
   organicMusicSettingsSchema,
 } from '@continuum/contracts';
 import { useTranslations } from 'next-intl';
@@ -14,6 +16,7 @@ import { INTEGRATIONS_SETTINGS_HREF } from '@/components/organic/primitives/Draf
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { request } from '@/lib/api/http';
 
 /** Why this post cannot take a song yet, before its account or the catalog is even asked. */
@@ -58,6 +61,7 @@ export function InstagramMusicPicker({
   const [brandEnabled, setBrandEnabled] = useState<boolean>();
   const [term, setTerm] = useState('');
   const [query, setQuery] = useState('');
+  const [audioType, setAudioType] = useState<OrganicAudioType>('music');
   const [index, setIndex] = useState(0);
   const [songVolume, setSongVolume] = useState(
     value?.songVolume ?? INSTAGRAM_MUSIC_DEFAULT_MIX.songVolume,
@@ -96,7 +100,7 @@ export function InstagramMusicPicker({
     return () => controller.abort();
   }, [readsSetting, brandId, accountId]);
 
-  async function load(q: string, action?: boolean | 'top') {
+  async function load(q: string, action?: boolean | 'top', type = audioType) {
     if (!brandId || !accountId || disabled || busy) return;
     const controller = new AbortController();
     pending.current?.abort();
@@ -105,6 +109,7 @@ export function InstagramMusicPicker({
     setError('');
     setReconnect(false);
     setQuery(q);
+    setAudioType(type);
     let saving = typeof action === 'boolean';
     try {
       if (saving) {
@@ -120,6 +125,7 @@ export function InstagramMusicPicker({
       }
       const params = new URLSearchParams({ brandId, accountId, platform: 'instagram' });
       if (q) params.set('q', q);
+      if (type !== 'music') params.set('audioType', type);
       const result = await request<OrganicAudioCatalogResponse>({
         path: '/api/organic/audio/search?' + params,
         cache: 'no-store',
@@ -241,7 +247,7 @@ export function InstagramMusicPicker({
               </>
             )}
             {!musicOff && !value && !catalog && !busy && !error && (
-              <Button type="button" size="sm" onClick={() => void load('', 'top')}>
+              <Button type="button" size="sm" onClick={() => void load('', 'top', 'music')}>
                 {t('useTopTrendingTrack')}
               </Button>
             )}
@@ -287,6 +293,23 @@ export function InstagramMusicPicker({
                     <p className="text-muted-foreground">
                       {t('the_selected_account_supplies_this_catalog_mu_b1e11c6')}
                     </p>
+                    <ToggleGroup
+                      type="single"
+                      variant="outline"
+                      size="sm"
+                      aria-label={t('musicTypeLabel')}
+                      value={audioType}
+                      disabled={busy}
+                      onValueChange={(next) => {
+                        const type = organicAudioTypeSchema.safeParse(next);
+                        if (type.success) void load(term.trim(), undefined, type.data);
+                      }}
+                    >
+                      <ToggleGroupItem value="music">{t('musicTypeLicensed')}</ToggleGroupItem>
+                      <ToggleGroupItem value="original_sound">
+                        {t('musicTypeOriginal')}
+                      </ToggleGroupItem>
+                    </ToggleGroup>
                     <Input
                       aria-label={t('search_music_cbf6f22')}
                       placeholder={t('search_by_song_or_artist_1a60471')}

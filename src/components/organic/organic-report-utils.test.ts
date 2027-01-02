@@ -56,6 +56,20 @@ describe('buildOrganicReportCsv', () => {
     expect(csv).toContain(',4,600,');
   });
 
+  it('leaves a figure the platform refused empty, never zero', () => {
+    const csv = buildOrganicReportCsv({
+      platform: 'facebook',
+      accountName: 'Acme',
+      generatedAt: '2026-06-09',
+      accountRangeSince: '2026-05-10',
+      accountRangeUntil: '2026-06-09',
+      accountMetrics,
+      posts: [reel('p1', { reach: 10, views: 50 }, '2026-06-08T00:00:00Z')],
+    });
+    // reach, views, then engagement and comments with nothing in them.
+    expect(csv).toContain(',10,50,,,');
+  });
+
   it('reports a footer count of posts with no insights', () => {
     const csv = buildOrganicReportCsv({
       platform: 'instagram',

@@ -62,3 +62,46 @@ export const DisconnectResultSchema = z.object({
   draftsRelinked: z.number().int(),
 });
 export type DisconnectResult = z.infer<typeof DisconnectResultSchema>;
+
+/** The LinkedIn Page roles that can publish as the Page: Super admin and Content admin. */
+export const LinkedInPostingRoleSchema = z.enum(['ADMINISTRATOR', 'CONTENT_ADMINISTRATOR']);
+
+/**
+ * `POST /integrations/linkedin/connections/:id/pages/refresh`: a saved LinkedIn organic login
+ * asked again which Pages it can publish to. An empty `pages` says why in `outcome`.
+ */
+export const LinkedInPagesRefreshSchema = z.object({
+  integrationId: z.string(),
+  /** The LinkedIn profile behind the login, as recorded when it connected. */
+  profileName: z.string().nullable(),
+  /**
+   * `no_posting_role`: the profile holds a role on some Page, but none that can publish.
+   * `no_page_role`: LinkedIn lists no role for the profile on any Page.
+   */
+  outcome: z.enum(['pages_found', 'no_posting_role', 'no_page_role']),
+  pages: z.array(
+    z.object({
+      organizationId: z.string(),
+      name: z.string().nullable(),
+      role: LinkedInPostingRoleSchema,
+    }),
+  ),
+  /** Pages where the profile's only roles cannot publish (Analyst, Curator…). */
+  pagesWithoutPostingRole: z.array(
+    z.object({
+      organizationId: z.string(),
+      name: z.string().nullable(),
+      roles: z.array(z.string()),
+    }),
+  ),
+});
+export type LinkedInPagesRefresh = z.infer<typeof LinkedInPagesRefreshSchema>;
+
+/** Why the refresh could not read the Pages at all, as the `error` code of its refusal. */
+export const LinkedInPagesRefreshErrorSchema = z.enum([
+  'connection_not_found',
+  'linkedin_organic_login_required',
+  'linkedin_reconnect_required',
+  'linkedin_unavailable',
+]);
+export type LinkedInPagesRefreshError = z.infer<typeof LinkedInPagesRefreshErrorSchema>;

@@ -61,6 +61,13 @@ mock.module('@/components/integrations/ShareConnectionButton', () => ({
     </button>
   ),
 }));
+mock.module('@/components/integrations/LinkedInPagesButton', () => ({
+  LinkedInPagesButton: ({ integrationId }: { integrationId: string }) => (
+    <button type="button" data-login={integrationId}>
+      Find my Pages
+    </button>
+  ),
+}));
 mock.module('@/components/integrations/RemoveConnectionButton', () => ({
   RemoveConnectionButton: ({ integrationLabel }: { integrationLabel: string }) => (
     <button type="button" data-label={integrationLabel}>
@@ -135,6 +142,22 @@ describe('MyConnectionsSharingSection', () => {
     expect(secondLabel).toBe('Meta (Facebook & Instagram) — ads@acme.test · …1234');
     expect(first.textContent).toContain('ads@acme.test · …0001');
     expect(second.textContent).toContain('Dec 1, 2026');
+  });
+
+  it('offers to find Pages on the LinkedIn login that holds them, and on no other', async () => {
+    const organic = '00000000-0000-4000-8000-0000000000b1';
+    const paid = '00000000-0000-4000-8000-0000000000b2';
+    const linkedin = { provider: 'linkedin', status: 'active', createdAt: null };
+    extraConnections = [
+      { ...linkedin, id: organic, identity: 'li-1:organic' },
+      { ...linkedin, id: paid, identity: 'ads@acme.test' },
+    ];
+    await renderSection();
+
+    expect(screen.getAllByText('Find my Pages')).toHaveLength(1);
+    expect(within(row(organic)).getByText('Find my Pages').getAttribute('data-login')).toBe(
+      organic,
+    );
   });
 
   it('leaves a single login of a provider unlabelled by id', async () => {

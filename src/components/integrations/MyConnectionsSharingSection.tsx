@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { LinkedInPagesButton } from '@/components/integrations/LinkedInPagesButton';
 import { RemoveConnectionButton } from '@/components/integrations/RemoveConnectionButton';
 import { ShareConnectionButton } from '@/components/integrations/ShareConnectionButton';
 import { Pill } from '@/components/kibo-ui/pill';
@@ -11,6 +12,7 @@ import {
 import { SettingsSection } from '@/components/settings/shell/SettingsSection';
 import { withDistinctAccountLabels } from '@/lib/integrations/distinctAccountLabels';
 import { fetchMyConnectionGrants } from '@/lib/integrations/grants';
+import { isLinkedInOrganicLogin } from '@/lib/integrations/linkedinPages';
 import { fetchOwnedConnections } from '@/lib/integrations/ownedConnections';
 import { mapIntegrationTypeToPlatformKey } from '@/lib/integrations/platform';
 
@@ -158,17 +160,22 @@ export async function MyConnectionsSharingSection({ userId }: MyConnectionsShari
                   </p>,
                 ]}
                 actions={
-                  <>
-                    <ShareConnectionButton
-                      integrationId={connection.id}
-                      integrationLabel={label}
-                      alreadyGrantedBrandIds={grantedTo.map((g) => g.brandProfileId)}
-                    />
-                    <RemoveConnectionButton
-                      integrationId={connection.id}
-                      integrationLabel={label}
-                    />
-                  </>
+                  <div className="flex flex-col items-start gap-1 sm:items-end">
+                    <div className="flex items-center gap-1">
+                      <ShareConnectionButton
+                        integrationId={connection.id}
+                        integrationLabel={label}
+                        alreadyGrantedBrandIds={grantedTo.map((g) => g.brandProfileId)}
+                      />
+                      <RemoveConnectionButton
+                        integrationId={connection.id}
+                        integrationLabel={label}
+                      />
+                    </div>
+                    {isLinkedInOrganicLogin(connection) ? (
+                      <LinkedInPagesButton integrationId={connection.id} />
+                    ) : null}
+                  </div>
                 }
                 detail={
                   grantedTo.length === 0 ? (
