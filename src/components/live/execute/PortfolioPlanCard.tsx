@@ -9,7 +9,7 @@
 //   Por aprobar      objective, mode and daily total; the ad sets with their 7-day spend and cost
 //                    per result; «Quedan fuera»; the mode's note (contracts); «Por qué»; autopilot's
 //                    limits. «Crear portafolio» → approve {execute: true}.
-//   Ajustar          name, mode (autopilot only where an admin may turn it on, or said so) and the
+//   Ajustar          name, mode (the three of them; a member's autopilot waits for an admin) and the
 //                    ad sets, the total following them; saved with PATCH /:id (its step replaced),
 //                    then created when the reader may approve.
 //   Espera a un administrador   the brand's rule or autopilot's; who approved or asked; «Descartar»
@@ -368,13 +368,10 @@ export function PortfolioPlanCard({ frame }: { frame: LiveExecutionPlanFrame }) 
             draft={draft}
             onMode={(mode) => setDraft((current) => current && { ...current, mode })}
             words={words}
-            modes={[
-              'recommend',
-              'observe',
-              // A member's autopilot waits for an admin on the server: not offered to a reader
-              // known to be a member, unless the card already is on autopilot.
-              ...(access.canApproveAdmin === false && !autopilot ? [] : (['autopilot'] as const)),
-            ]}
+            // The three modes for every reader (mockups 2-ajustar and 6-modo, owner PC11 a): a
+            // member picks autopilot too, is told an admin turns it on, and the server holds the
+            // request for one («Espera a un administrador»).
+            modes={['recommend', 'observe', 'autopilot']}
             said={said}
           />
           {draft.mode === 'autopilot' ? (
@@ -389,14 +386,8 @@ export function PortfolioPlanCard({ frame }: { frame: LiveExecutionPlanFrame }) 
             >
               {[
                 words.hintObserve,
-                access.canApproveAdmin === false && !autopilot
-                  ? null
-                  : isAdmin
-                    ? words.hintAutopilotAdmin
-                    : words.hintAutopilotMember,
-              ]
-                .filter(Boolean)
-                .join(' ')}
+                isAdmin ? words.hintAutopilotAdmin : words.hintAutopilotMember,
+              ].join(' ')}
             </p>
           )}
           <SetList

@@ -304,7 +304,9 @@ describe('Ajustar', () => {
     expect((screen.getByTestId('portfolio-save') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('shows autopilot to an admin, and not to a member', async () => {
+  // Mockups 2-ajustar and 6-modo (PC1 a), owner PC11 a: a member picks autopilot too, is told an
+  // admin turns it on, and the request waits for one (the server holds it: «Espera a un admin»).
+  it('offers autopilot to an admin and to a member, who is told an admin turns it on', async () => {
     render(<Card frame={frameOf(plan, ADMIN)} />);
     await click('execution-plan-edit');
     expect(screen.getAllByRole('radio').map(modeName)).toEqual([
@@ -321,8 +323,29 @@ describe('Ajustar', () => {
     expect(screen.getAllByRole('radio').map(modeName)).toEqual([
       'Recomendar',
       'Solo observar',
+      'Piloto automático',
     ]);
-    expect(text('portfolio-mode-hint')).toBe('Solo observar: mide y no propone movimientos.');
+    expect(text('portfolio-mode-hint')).toBe(
+      'Solo observar: mide y no propone movimientos. Piloto automático: lo activa un admin.',
+    );
+  });
+
+  it('a member who picks autopilot sends it to wait for an admin, with its limits', async () => {
+    const edited = portfolioPlan({ id: plan.id, params: autopilotParams() });
+    respond = (call) => (call.method === 'PATCH' ? edited : waitingAdmin(edited, AT));
+    render(<Card frame={frameOf(plan, MEMBER)} />);
+    await click('execution-plan-edit');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: 'Piloto automático' }));
+    });
+    expect(text('portfolio-facts')).toContain('Lo activa un admin');
+    expect(text('portfolio-save')).toBe('Crear en piloto automático');
+    await click('portfolio-save');
+    const saved = portfolioParamsOf(writes()[0]?.body)?.params;
+    expect(saved?.applyMode).toBe('autopilot');
+    expect(saved?.autopilot).toEqual({ maxChangePct: 0.3, maxDailyApply: 1650 });
+    expect(writes().map((s) => s.method)).toEqual(['PATCH', 'POST']);
+    expect(text('execution-plan-state')).toBe('Espera a un administrador');
   });
 
   it('«Crear con 5 conjuntos» saves the plan with its new step, then creates it', async () => {
