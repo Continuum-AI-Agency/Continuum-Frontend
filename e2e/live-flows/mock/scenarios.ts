@@ -112,9 +112,9 @@ function placed(module: LiveModule, brandId: string, canvasId: string, asOf: str
   };
 }
 
-function appShell(brand: { id: string; name: string }) {
+function appShell(brand: { id: string; name: string }, role: 'owner' | 'viewer' = 'owner') {
   return {
-    permissions: [{ brand_profile_id: brand.id, role: 'owner' }],
+    permissions: [{ brand_profile_id: brand.id, role }],
     brands: [
       {
         id: brand.id,
@@ -362,13 +362,35 @@ type Init = {
   ahora: AhoraKind;
   pause?: LiveNowPause;
   health?: LiveSuggestHealthResponse;
+  /** false: the Backend has not opened Live to this brand (every Live route: 403 live_not_enabled). */
+  live?: boolean;
+  /** The person's role on the brand (default owner); a client is a viewer. */
+  role?: 'owner' | 'viewer';
+  /** Continuum staff. */
+  staff?: boolean;
 };
+
+/** What the Backend answers on every Live route for a brand off the allowlist. */
+const liveNotEnabled = (): MockAnswer => ({
+  status: 403,
+  body: JSON.stringify({
+    error: 'live_not_enabled',
+    message: 'Live is not enabled for this brand.',
+  }),
+  mocked: true,
+});
 
 const NO_HEALTH: LiveSuggestHealthResponse = { lights: [], affectedModules: [] };
 
 function brandScenario(init: Init): Scenario {
   const { n } = init;
-  const user: MockUser = { id: e2eUserId(n), email: `owner-${n}@example.test`, uiLocale: 'es' };
+  const role = init.role ?? 'owner';
+  const user: MockUser = {
+    id: e2eUserId(n),
+    email: `${role}-${n}@example.test`,
+    uiLocale: 'es',
+    ...(init.staff ? { staff: true } : {}),
+  };
   const brand = { id: e2eBrandId(n), name: 'Estudio Demo' };
   const { modules: drawn, scene } = ahoraModules(init.ahora);
   const clock = AHORA_SCENE_NOW[scene];
@@ -445,9 +467,9 @@ function brandScenario(init: Init): Scenario {
     executions,
     rest: (key, request) => {
       const table = key.slice(key.indexOf('.') + 1);
-      if (table === 'rpc/app_shell') return appShell(brand);
+      if (table === 'rpc/app_shell') return appShell(brand, role);
       if (table === 'rpc/list_brand_ad_accounts') return [];
-      if (table === 'rpc/brand_role') return 'owner';
+      if (table === 'rpc/brand_role') return role;
       if (table === 'rpc/has_brand_access') return true;
       if (table.startsWith('whats_new')) return [];
       if (table.startsWith('notifications')) return [];
@@ -462,6 +484,7 @@ function brandScenario(init: Init): Scenario {
     api: (request) => {
       const path = request.url.pathname;
       const view = request.url.searchParams.get('view');
+      if (init.live === false && path.startsWith('/api/live/')) return liveNotEnabled();
       switch (path) {
         case '/api/live/now':
           return now;
@@ -554,6 +577,12 @@ const SCENARIOS: Scenario[] = [
       affectedModules: [],
     },
   }),
+  // A brand the Backend has not opened Live to, as its owner, as a client and as Continuum staff;
+  // and a Live brand as a client.
+  brandScenario({ n: 8, key: 'no-live', ahora: 'both', live: false }),
+  brandScenario({ n: 9, key: 'no-live-client', ahora: 'both', live: false, role: 'viewer' }),
+  brandScenario({ n: 10, key: 'no-live-staff', ahora: 'both', live: false, staff: true }),
+  brandScenario({ n: 11, key: 'live-client', ahora: 'both', role: 'viewer' }),
 ];
 
 export function scenarioByUserId(userId: string): Scenario | null {
