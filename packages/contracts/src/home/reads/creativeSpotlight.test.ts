@@ -93,6 +93,29 @@ describe('homeCreativeSpotlightReadSchema', () => {
     expect(homeCreativeSpotlightAdSchema.safeParse(fake).success).toBe(false);
   });
 
+  // Owner ML1 b (2027-01-01): the alert also names the metrics that explain the fatigue, the
+  // Optimizer fatigue rules that fired on the ad, each with its figures; two at most.
+  it('a fading ad carries the fatigue rules that fired, two at most', () => {
+    const fatigue = { ctrBefore: 0.012, ctrNow: 0.008, costBefore: 300, costNow: 363.94 };
+    const signals = [
+      { metric: 'frequency', value: 4.5, cap: 3 },
+      { metric: 'ctr', from: 0.012, to: 0.008 },
+    ];
+    const withSignals = (list: unknown[]) =>
+      homeCreativeSpotlightAdSchema.safeParse({
+        ...videoAd,
+        verdict: 'fading',
+        fatigue: { ...fatigue, signals: list },
+      });
+    const parsed = withSignals(signals);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.fatigue?.signals).toEqual(signals);
+    expect(withSignals([{ metric: 'reach', from: 12_000, to: 12_480 }]).success).toBe(true);
+    expect(withSignals([...signals, { metric: 'reach', from: 1, to: 1 }]).success).toBe(false);
+    expect(withSignals([{ metric: 'cpm', from: 50, to: 80 }]).success).toBe(false);
+    expect(withSignals([{ metric: 'frequency', value: 4.5, cap: 0 }]).success).toBe(false);
+  });
+
   it('refuses a spend share above one', () => {
     expect(homeCreativeSpotlightAdSchema.safeParse({ ...videoAd, spendShare: 1.2 }).success).toBe(
       false,
