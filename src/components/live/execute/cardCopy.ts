@@ -75,6 +75,8 @@ const ES = {
   undoNotApplied: 'No se pudo deshacer: el cambio sigue aplicado. Inténtalo de nuevo en un momento.',
   due: (date: string) => `Para el ${date}`,
   discarded: 'Descartado: no se aplica.',
+  /** A person's «Descartar», when the server names them. */
+  discardedBy: (name: string) => `Descartado por ${name}`,
   applyGeneric: 'Aprobar y ejecutar',
 };
 
@@ -126,6 +128,7 @@ const EN: typeof ES = {
   undoNotApplied: 'It could not be undone: the change still stands. Try again in a moment.',
   due: (date) => `Due ${date}`,
   discarded: 'Discarded: it will not be applied.',
+  discardedBy: (name) => `Discarded by ${name}`,
   applyGeneric: 'Approve and run',
 };
 

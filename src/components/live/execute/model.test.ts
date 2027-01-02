@@ -24,6 +24,7 @@ import {
   missingChecks,
   isOpen,
   openCount,
+  shortNameOf,
   summaryOf,
   uniqueById,
   weekOf,
@@ -134,6 +135,16 @@ describe('verdicts and the week', () => {
     expect(canUndo(done as never)).toBe(true);
     expect(canUndo(mirror as never)).toBe(false);
     expect(initialsOf('Ana R.')).toBe('AR');
+  });
+
+  it('names a person by first name and initial, never by an address', () => {
+    expect(shortNameOf('Ana Rodríguez')).toBe('Ana R.');
+    expect(shortNameOf('  María José   López ')).toBe('María L.');
+    expect(shortNameOf('Ana R.')).toBe('Ana R.');
+    expect(shortNameOf('Ana')).toBe('Ana');
+    expect(shortNameOf('ana@example.com')).toBeNull();
+    expect(shortNameOf('  ')).toBeNull();
+    expect(shortNameOf(null)).toBeNull();
   });
 });
 

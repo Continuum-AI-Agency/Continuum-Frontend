@@ -4,7 +4,7 @@
 // decided Recommended actions and the Optimizer's automatic changes among the done ones. A card
 // opens its detail; a pending one the client may approve says so, a done one can be undone.
 
-import { type Execution, executionSettledNoteOf, executionWaitNoteOf } from '@continuum/contracts';
+import { type Execution, executionWaitNoteOf } from '@continuum/contracts';
 import { type KeyboardEvent, type MouseEvent, useState } from 'react';
 import {
   CalendarClock,
@@ -24,6 +24,7 @@ import {
   changePercent,
   legacyChatTaskOf,
   measuredOf,
+  setAsideLineOf,
   taskOf,
 } from './model';
 import { CreditsChip, InternalChip, OriginChip, Person, type Runner, StatusPill } from './parts';
@@ -78,9 +79,7 @@ function ActionCard({
   const copy = useExecuteCopy();
   const locale = useExecuteLocale();
   // Set aside (expired, replaced, no longer applies, discarded): it says why and waits for nobody.
-  const setAside = execution.approval.discardedAt
-    ? (executionSettledNoteOf(execution, locale) ?? copy.error.discarded)
-    : null;
+  const setAside = setAsideLineOf(execution, locale, copy);
   const waiting = execution.status === 'pending_approval' && !setAside;
   const steps = execution.steps.length;
   const doneSteps = execution.steps.filter((step) => step.status === 'done').length;

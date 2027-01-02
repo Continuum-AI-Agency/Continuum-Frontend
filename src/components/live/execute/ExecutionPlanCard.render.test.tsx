@@ -498,6 +498,33 @@ describe('Por aprobar', () => {
     );
   });
 
+  // Follow-up 2027-01-02: the server names who discarded it; the card says so in its language.
+  it('a plan a person discarded names them under «Descartado»; with no name it keeps its line', () => {
+    const discarded = {
+      ...plan,
+      approval: {
+        ...plan.approval,
+        discardedAt: AT,
+        discardedBy: '22222222-2222-4222-8222-222222222222',
+        discardedByName: 'Ana Rodríguez',
+      },
+    };
+    render(<Card frame={frameOf(discarded)} />);
+    expect(stateText()).toBe('Descartado');
+    expect(screen.getByTestId('execution-plan-discarded').textContent).toBe(
+      'Descartado por Ana R.',
+    );
+    cleanup();
+    render(
+      <Card
+        frame={frameOf({ ...discarded, approval: { ...discarded.approval, discardedByName: null } })}
+      />,
+    );
+    expect(screen.getByTestId('execution-plan-discarded').textContent).toBe(
+      'Descartado: no se aplica.',
+    );
+  });
+
   it('a stale card tapped after it expired or was replaced re-reads the plan: the reason, not its old buttons', async () => {
     const cases = [
       {

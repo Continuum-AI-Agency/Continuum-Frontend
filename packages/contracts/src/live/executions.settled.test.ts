@@ -115,6 +115,23 @@ describe('a plan that left the board with nobody deciding it', () => {
   });
 });
 
+// «Descartado por Ana R.» (follow-up, 2027-01-02): a read names the person who discarded a plan,
+// from the id the row keeps.
+describe('who discarded it', () => {
+  it('keeps the name a read fills in', () => {
+    const discarded = plan({
+      discardedAt: AT,
+      discardedBy: '22222222-2222-4222-8222-222222222222',
+      discardedByName: 'Ana Rodríguez',
+    });
+    const parsed = executionApprovalSchema.safeParse(discarded.approval);
+    expect(parsed.success && parsed.data.discardedByName).toBe('Ana Rodríguez');
+    expect(
+      executionApprovalSchema.safeParse({ ...discarded.approval, discardedByName: null }).success,
+    ).toBe(true);
+  });
+});
+
 // A member approved it and it waits for an admin (owner via coordinator, 2027-01-02, F9): the 48 h
 // restart from that approval, and whoever reads the card sees how long is left.
 describe('the wait for an admin', () => {

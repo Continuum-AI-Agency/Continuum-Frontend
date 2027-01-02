@@ -181,6 +181,8 @@ const ES = {
     no_longer_applies: 'Ya no aplica',
     discarded: 'Descartado',
   },
+  /** A person's «Descartar», when the server names them: «Descartado por Ana R.». */
+  discardedBy: (name: string) => `Descartado por ${name}`,
   blocked: 'Bloqueada',
   stepStatus: {
     pending: 'Pendiente',
@@ -191,6 +193,8 @@ const ES = {
     skipped: 'Salteado',
     undone: 'Deshecho',
   } satisfies Record<ExecutionStepStatus, string>,
+  /** A step of a plan set aside that never ran: it reads so, never «Pendiente». */
+  stepNotApplied: 'No se aplicó',
   kind: {
     platform_change: 'Cambio en la plataforma',
     forge_render: 'Creativo · Forge',
@@ -465,6 +469,7 @@ const EN: ExecuteCopy = {
     no_longer_applies: 'No longer applies',
     discarded: 'Discarded',
   },
+  discardedBy: (name) => `Discarded by ${name}`,
   blocked: 'Blocked',
   stepStatus: {
     pending: 'Pending',
@@ -475,6 +480,7 @@ const EN: ExecuteCopy = {
     skipped: 'Skipped',
     undone: 'Undone',
   },
+  stepNotApplied: 'Not applied',
   kind: {
     platform_change: 'Platform change',
     forge_render: 'Creative · Forge',

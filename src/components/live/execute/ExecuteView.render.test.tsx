@@ -11,7 +11,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { ApiError } from '@/lib/api/errors';
-import { EXECUTE_BRAND_ID, EXECUTE_NOW, executeViews, execution } from './__fixtures__/executions';
+import {
+  EXECUTE_BRAND_ID,
+  EXECUTE_NOW,
+  executeViews,
+  execution,
+  step,
+} from './__fixtures__/executions';
 
 const COLD_IMPORT_TIMEOUT_MS = 30_000;
 
@@ -303,5 +309,74 @@ describe('Ejecutar — a plan set aside', () => {
       expect(pill.className).not.toContain('--live-chrome-neutral-soft');
       cleanup();
     }
+  });
+
+  // Follow-up 2027-01-02: a step of a plan set aside never ran, so it does not read «Pendiente».
+  it('its detail says «No se aplicó» on each step, in a grey outline, never «Pendiente»', async () => {
+    const aside = setAside({ code: 'expired' });
+    extraActive = [
+      {
+        ...aside,
+        steps: [step({ title: 'Bajar el presupuesto a $700' }), step({ title: 'Pausar el anuncio' })],
+      },
+    ];
+    render(<Page />);
+    const done = await screen.findByTestId('execute-column-done');
+    fireEvent.click(await within(done).findByTestId('execute-card-set-aside'));
+    const sheet = await screen.findByTestId('execute-sheet');
+    await waitFor(() => expect(within(sheet).getAllByTestId('execute-step-status')).toHaveLength(2));
+    for (const pill of within(sheet).getAllByTestId('execute-step-status')) {
+      expect(pill.textContent).toBe('No se aplicó');
+      expect(pill.getAttribute('data-step-pill')).toBe('not_applied');
+      expect(pill.className).toContain('bg-transparent');
+      expect(pill.className).not.toContain('--live-chrome-neutral-soft');
+    }
+  });
+
+  // Follow-up 2027-01-02: the server names who discarded it (discardedByName); the tab says
+  // «Descartado por Ana R.», and today's line when it does not know the name.
+  it('a person’s «Descartar» names them, first name and initial, on its card and its detail', async () => {
+    const aside = setAside();
+    extraActive = [
+      {
+        ...aside,
+        approval: {
+          ...aside.approval,
+          discardedBy: '22222222-2222-4222-8222-222222222222',
+          discardedByName: 'Ana Rodríguez',
+        },
+      },
+    ];
+    render(<Page />);
+    const done = await screen.findByTestId('execute-column-done');
+    await waitFor(() =>
+      expect(within(done).getByTestId('execute-card-set-aside').textContent).toBe(
+        'Descartado por Ana R.',
+      ),
+    );
+    fireEvent.click(within(done).getByTestId('execute-card-set-aside'));
+    await waitFor(() =>
+      expect(screen.getByTestId('execute-sheet-set-aside').textContent).toBe(
+        'Descartado por Ana R.',
+      ),
+    );
+  });
+
+  it('a person’s «Descartar» with no name keeps today’s line', async () => {
+    const aside = setAside();
+    extraActive = [{ ...aside, approval: { ...aside.approval, discardedByName: null } }];
+    render(<Page />);
+    const done = await screen.findByTestId('execute-column-done');
+    await waitFor(() =>
+      expect(within(done).getByTestId('execute-card-set-aside').textContent).toBe(
+        'Este plan se descartó: no se aplica.',
+      ),
+    );
+    fireEvent.click(within(done).getByTestId('execute-card-set-aside'));
+    await waitFor(() =>
+      expect(screen.getByTestId('execute-sheet-set-aside').textContent).toBe(
+        'Este plan se descartó: no se aplica.',
+      ),
+    );
   });
 });
