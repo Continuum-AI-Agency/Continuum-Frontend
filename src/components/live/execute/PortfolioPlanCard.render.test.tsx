@@ -17,6 +17,7 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
+import { renderToString } from 'react-dom/server';
 import { EXECUTE_BRAND_ID, execution, step } from './__fixtures__/executions';
 import {
   AUTOPILOT_LIMITS,
@@ -669,6 +670,45 @@ describe('Aplicado', () => {
       'Crearlo no tocó Meta. Desde ahora el Optimizador aplica los movimientos en Meta por sí solo, dentro de estos límites.',
     );
     expect(AUTOPILOT_LIMITS.maxChangePct).toBe(0.3);
+  });
+});
+
+describe('drawn on the server', () => {
+  // The server draws in its own time zone and the browser in the reader's, so a clock time drawn
+  // on both differs («10:40» / «11:40») and React throws the server's tree away. The server leaves
+  // the times out; the render right after hydration adds them on the reader's clock.
+  const onServer = (frame: LiveExecutionPlanFrame) => {
+    const host = document.createElement('div');
+    host.innerHTML = renderToString(<Card frame={frame} />);
+    return (testId: string) =>
+      [...host.querySelectorAll(`[data-testid="${testId}"]`)].map((node) => ({
+        field: (node as HTMLElement).dataset.field,
+        text: node.textContent,
+      }));
+  };
+
+  it('says who approved it, or asked for it, without the time', () => {
+    const waiting = onServer(frameOf(waitingAdmin(plan, AT), MEMBER));
+    expect(waiting('execution-plan-approved-by')[0]?.text).toBe('Lo aprobó Diego (operador)');
+    const asked = onServer(
+      frameOf(waitingAdmin(portfolioPlan({ params: autopilotParams() }), AT), MEMBER),
+    );
+    expect(asked('execution-plan-approved-by')[0]?.text).toBe('Lo pidió Diego (operador)');
+    const failed = onServer(frameOf(portfolioFailed(plan, AT, { es: 'No.', en: 'No.' }, 4)));
+    expect(failed('execution-plan-approved-by')[0]?.text).toBe('Lo aprobó Ana (operador)');
+  });
+
+  it('an applied card says it was confirmed and names the first analysis, without a clock time', () => {
+    const applied = onServer(
+      frameOf(portfolioApplied(plan, AT, optimizerRead(PORTFOLIO_PARAMS, AT))),
+    );
+    expect(applied('portfolio-confirmed')[0]?.text).toBe(
+      'Creado en Continuum · confirmado al releer el Optimizador',
+    );
+    const firstRun = applied('portfolio-kv-row').find(
+      (row) => row.field === 'portfolio_next_cycle',
+    );
+    expect(firstRun?.text).toBe('Primer análisis');
   });
 });
 

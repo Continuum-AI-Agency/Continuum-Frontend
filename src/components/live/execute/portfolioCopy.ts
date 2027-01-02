@@ -154,7 +154,9 @@ const ES = {
     at(`Lo pidió ${who(name, role, ROLE_ES)}`, time),
   turnedOnBy: (name: string, role: ExecutionTeamRole | null, time: string | null) =>
     at(`Lo activó ${who(name, role, ROLE_ES)}`, time),
-  created: (time: string) => `Creado en Continuum · confirmado al releer el Optimizador · ${time}`,
+  // A null time is a card drawn on the server, which cannot say the reader's clock (readerClock.ts).
+  created: (time: string | null) =>
+    at('Creado en Continuum · confirmado al releer el Optimizador', time),
   appliedNote: {
     recommend: 'Crearlo no tocó Meta. Cada movimiento que apruebes se aplica en Meta y se relee.',
     observe: 'Crearlo no tocó Meta. Solo observa: mide y no propone movimientos.',
@@ -242,7 +244,7 @@ const EN: typeof ES = {
   approvedBy: (name, role, time) => at(`Approved by ${who(name, role, ROLE_EN)}`, time),
   requestedBy: (name, role, time) => at(`Asked for by ${who(name, role, ROLE_EN)}`, time),
   turnedOnBy: (name, role, time) => at(`Turned on by ${who(name, role, ROLE_EN)}`, time),
-  created: (time) => `Created in Continuum · confirmed on reading the Optimizer back · ${time}`,
+  created: (time) => at('Created in Continuum · confirmed on reading the Optimizer back', time),
   appliedNote: {
     recommend:
       'Creating it did not touch Meta. Every move you approve is applied in Meta and read back.',

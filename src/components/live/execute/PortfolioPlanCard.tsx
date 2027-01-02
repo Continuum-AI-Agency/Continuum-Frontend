@@ -61,6 +61,7 @@ import {
   TriangleAlert,
   UserRound,
 } from '@/components/icons';
+import { useHydrated } from '@/hooks/useHydrated';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
 import { useLiveContext } from '../shell/LiveContext';
@@ -173,6 +174,7 @@ export function PortfolioPlanCard({ frame }: { frame: LiveExecutionPlanFrame }) 
   const words = portfolioCopyFor(language);
   const card = cardCopyFor(language);
   const copy = executeCopyFor(language);
+  const hydrated = useHydrated();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [showSets, setShowSets] = useState(false);
@@ -234,9 +236,10 @@ export function PortfolioPlanCard({ frame }: { frame: LiveExecutionPlanFrame }) 
   const held = typeof heldRow?.actual === 'number' ? heldRow.actual : null;
   const approver = execution.approval.approvedByName?.trim() || null;
   const approverRole = execution.approval.approvedByRole ?? null;
-  const approvedAt = execution.approval.approvedAt
-    ? cardTimeOf(execution.approval.approvedAt, language)
-    : null;
+  // Clock times are the reader's, drawn once hydrated: the server draws in its own time zone, and a
+  // time that differs from the browser's makes React throw the server's tree away (readerClock.ts).
+  const clockOf = (iso: string) => (hydrated ? cardTimeOf(iso, language) : null);
+  const approvedAt = execution.approval.approvedAt ? clockOf(execution.approval.approvedAt) : null;
   const autopilot = params.applyMode === 'autopilot';
 
   const settle = (next: Execution | null) => {
@@ -585,14 +588,14 @@ export function PortfolioPlanCard({ frame }: { frame: LiveExecutionPlanFrame }) 
             </KvRow>
             {nextCycleAt ? (
               <KvRow field="portfolio_next_cycle" label={words.firstRun[params.applyMode]}>
-                {words.when(nextCycleAt)}
+                {hydrated ? words.when(nextCycleAt) : null}
               </KvRow>
             ) : null}
           </Kv>
           {limitsOf(params)}
           <Facts>
             <Fact icon={CircleCheck} good testId="portfolio-confirmed">
-              {words.created(cardTimeOf(verified?.at ?? execution.updatedAt, language))}
+              {words.created(clockOf(verified?.at ?? execution.updatedAt))}
             </Fact>
             {approver ? (
               <Fact icon={UserRound} testId="execution-plan-approved-by">
