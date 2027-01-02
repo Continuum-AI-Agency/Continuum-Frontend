@@ -851,7 +851,7 @@ function KvRow({
 }) {
   return (
     <div className="flex items-baseline gap-[8px]" data-testid="portfolio-kv-row" data-field={field}>
-      <span className="w-[92px] flex-none text-[11.5px] text-[var(--live-chrome-ink-muted)]">
+      <span className="w-[92px] flex-none text-[11.5px] text-[var(--live-chrome-ink-muted)] max-sm:w-[84px]">
         {label}
       </span>
       <span
