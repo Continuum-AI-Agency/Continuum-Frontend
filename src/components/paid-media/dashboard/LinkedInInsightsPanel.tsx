@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { UiLocale } from '@/i18n/config';
-import { useUiErrorMessage } from '@/i18n/errors';
+import { LocalizedUiError, useUiErrorMessage } from '@/i18n/errors';
 import { formatDecimal } from '@/lib/format/decimal';
 import { intlNumberFormat } from '@/lib/format/numberLocale';
 import type { PaidMetricsComparison } from './PerformanceDetails';
@@ -120,6 +120,8 @@ export function LinkedInInsightsPanel({
   const fetchErrorRef = React.useRef(formatUiError);
   fetchErrorRef.current = formatUiError;
   const uiText = useTranslations('scale');
+  const copyRef = React.useRef({ uiText, uiLocale });
+  copyRef.current = { uiText, uiLocale };
   const [payload, setPayload] = React.useState<PaidMetricsPayload | null>(null);
   const [isLoading, setIsLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -143,9 +145,10 @@ export function LinkedInInsightsPanel({
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        throw new Error(
-          typeof body.error === 'string' ? body.error : 'Failed to load LinkedIn insights',
-        );
+        // The route writes its `error` in English: only an English reader gets it.
+        const copy = copyRef.current;
+        if (copy.uiLocale === 'en' && typeof body.error === 'string') throw new Error(body.error);
+        throw new LocalizedUiError(copy.uiText('linkedinInsightsLoadFailed'));
       }
       setPayload((await response.json()) as PaidMetricsPayload);
     } catch (err) {

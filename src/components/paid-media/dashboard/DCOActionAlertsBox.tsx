@@ -195,6 +195,39 @@ export function DCOActionAlertsBox({
     }),
     [uiText],
   );
+  // The triggers' labels: without them a trigger paints the stored value ("all", "FAILED").
+  const STATUS_FILTER_LABEL: Record<StatusFilter, string> = useMemo(
+    () => ({
+      all: uiText('all_status_32b9b2c'),
+      FAILED: uiText('failed_031a8f0'),
+      PENDING: uiText('pending_331551b'),
+      REJECTED: uiText('rejected_aea4a04'),
+      APPROVED: uiText('approved_87b42e4'),
+      SUCCESS: uiText('success_c88a0b9'),
+      EXECUTED: uiText('executed_3aa8b68'),
+    }),
+    [uiText],
+  );
+  const SCOPE_FILTER_LABEL: Record<ScopeFilter, string> = useMemo(
+    () => ({
+      all: uiText('all_scope_1f811cf'),
+      GLOBAL: uiText('global_a258b30'),
+      ACCOUNT: uiText('account_7e1b0d5'),
+      CAMPAIGN: uiText('campaign_268286d'),
+      ADSET: uiText('ad_set_8fa52e4'),
+      AD: uiText('ad_1d97c9f'),
+    }),
+    [uiText],
+  );
+  const SORT_MODE_LABEL: Record<SortMode, string> = useMemo(
+    () => ({
+      newest: uiText('newest_d15efa1'),
+      oldest: uiText('oldest_505dc45'),
+      severity: uiText('severity_5e9f981'),
+      action: uiText('action_type_03af15a'),
+    }),
+    [uiText],
+  );
 
   const [search, setSearch] = React.useState('');
   const [commandOpen, setCommandOpen] = React.useState(false);
@@ -310,16 +343,14 @@ export function DCOActionAlertsBox({
             onValueChange={(value) => setStatusFilter(value as StatusFilter)}
           >
             <SelectTrigger className="h-8 w-[8.5rem] text-xs">
-              <SelectValue placeholder={uiText('status_920e413')} />
+              <SelectValue items={STATUS_FILTER_LABEL} placeholder={uiText('status_920e413')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">{uiText('all_status_32b9b2c')}</SelectItem>
-              <SelectItem value="FAILED">{uiText('failed_031a8f0')}</SelectItem>
-              <SelectItem value="PENDING">{uiText('pending_331551b')}</SelectItem>
-              <SelectItem value="REJECTED">{uiText('rejected_aea4a04')}</SelectItem>
-              <SelectItem value="APPROVED">{uiText('approved_87b42e4')}</SelectItem>
-              <SelectItem value="SUCCESS">{uiText('success_c88a0b9')}</SelectItem>
-              <SelectItem value="EXECUTED">{uiText('executed_3aa8b68')}</SelectItem>
+              {(Object.keys(STATUS_FILTER_LABEL) as StatusFilter[]).map((value) => (
+                <SelectItem key={value} value={value}>
+                  {STATUS_FILTER_LABEL[value]}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
 
@@ -328,27 +359,27 @@ export function DCOActionAlertsBox({
             onValueChange={(value) => setScopeFilter(value as ScopeFilter)}
           >
             <SelectTrigger className="h-8 w-[8rem] text-xs">
-              <SelectValue placeholder={uiText('scope_b073f6c')} />
+              <SelectValue items={SCOPE_FILTER_LABEL} placeholder={uiText('scope_b073f6c')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">{uiText('all_scope_1f811cf')}</SelectItem>
-              <SelectItem value="GLOBAL">{uiText('global_a258b30')}</SelectItem>
-              <SelectItem value="ACCOUNT">{uiText('account_7e1b0d5')}</SelectItem>
-              <SelectItem value="CAMPAIGN">{uiText('campaign_268286d')}</SelectItem>
-              <SelectItem value="ADSET">{uiText('ad_set_8fa52e4')}</SelectItem>
-              <SelectItem value="AD">{uiText('ad_1d97c9f')}</SelectItem>
+              {(Object.keys(SCOPE_FILTER_LABEL) as ScopeFilter[]).map((value) => (
+                <SelectItem key={value} value={value}>
+                  {SCOPE_FILTER_LABEL[value]}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
 
           <Select value={sortMode} onValueChange={(value) => setSortMode(value as SortMode)}>
             <SelectTrigger className="h-8 w-[8.5rem] text-xs">
-              <SelectValue placeholder={uiText('sort_bec6903')} />
+              <SelectValue items={SORT_MODE_LABEL} placeholder={uiText('sort_bec6903')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="newest">{uiText('newest_d15efa1')}</SelectItem>
-              <SelectItem value="oldest">{uiText('oldest_505dc45')}</SelectItem>
-              <SelectItem value="severity">{uiText('severity_5e9f981')}</SelectItem>
-              <SelectItem value="action">{uiText('action_type_03af15a')}</SelectItem>
+              {(Object.keys(SORT_MODE_LABEL) as SortMode[]).map((value) => (
+                <SelectItem key={value} value={value}>
+                  {SORT_MODE_LABEL[value]}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
