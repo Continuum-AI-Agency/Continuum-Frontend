@@ -33274,6 +33274,7 @@
         "notificationAssignedOne",
         "notificationMention",
         "notificationOverdue",
+        "notificationPreferencesLoadFailed",
         "notificationPrepaymentActive",
         "notificationPrepaymentActiveAs",
         "notificationPrepaymentClaimed",

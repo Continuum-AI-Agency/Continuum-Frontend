@@ -1136,6 +1136,7 @@
   "m_1226fa963f": "Removido de {v0}",
   "m_c73d760bf0": "Adicionado a {v0}",
   "m_672128c9fc": "Não foi possível salvar a preferência",
+  "notificationPreferencesLoadFailed": "Não foi possível carregar suas preferências de notificação. Tente novamente.",
   "m_4d3fa746ef": "As notificações push estão ativadas neste navegador",
   "m_ce19a7debe": "Sincronizar mais contas",
   "m_4cc5238906": "Conectar este provedor",

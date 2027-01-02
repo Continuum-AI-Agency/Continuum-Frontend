@@ -1136,6 +1136,7 @@
   "m_1226fa963f": "Removed from {v0}",
   "m_c73d760bf0": "Added to {v0}",
   "m_672128c9fc": "Saving the preference failed",
+  "notificationPreferencesLoadFailed": "Could not load your notification preferences. Try again.",
   "m_4d3fa746ef": "Push notifications are on for this browser",
   "m_ce19a7debe": "Sync more accounts",
   "m_4cc5238906": "Connect this provider",
