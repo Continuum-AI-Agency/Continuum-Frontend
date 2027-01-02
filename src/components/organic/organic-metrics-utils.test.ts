@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, setSystemTime } from 'bun:test';
 
 import type { OrganicPost } from '@/lib/schemas/organicMetrics';
 import {
   buildDateAlignedSeries,
+  buildPostMetricSeries,
   calculateHookRate,
   countNumericTrendPoints,
   dayOverDayComparisonFromTrends,
@@ -650,5 +651,162 @@ describe('resolveReportViewState', () => {
     expect(resolveReportViewState({ status: 'success', hasAccount: true, hasData: false })).toBe(
       'loading',
     );
+  });
+});
+
+describe('buildPostMetricSeries', () => {
+  function day(n: number) {
+    return `2026-03-${String(n).padStart(2, '0')}`;
+  }
+
+  function postWithDays(count: number, key: 'breakdown7d' | 'breakdown30d' = 'breakdown7d') {
+    return {
+      id: 'post-series',
+      [key]: Array.from({ length: count }, (_, index) => ({
+        date: day(index + 1),
+        views: index + 1,
+        reach: (index + 1) * 10,
+        engagement: (index + 1) * 2,
+        comments: index,
+      })),
+    } as OrganicPost;
+  }
+
+  it('returns an empty series when there is no post or no daily breakdown', () => {
+    expect(buildPostMetricSeries({ post: null, metricKey: 'views' })).toEqual([]);
+    expect(buildPostMetricSeries({ post: { id: 'bare' }, metricKey: 'views' })).toEqual([]);
+    expect(
+      buildPostMetricSeries({ post: { id: 'empty', breakdown7d: [] }, metricKey: 'views' }),
+    ).toEqual([]);
+  });
+
+  it('maps each day to the chosen metric, oldest first', () => {
+    const post = postWithDays(3);
+    expect(buildPostMetricSeries({ post, metricKey: 'views' })).toEqual([
+      { date: '2026-03-01', value: 1 },
+      { date: '2026-03-02', value: 2 },
+      { date: '2026-03-03', value: 3 },
+    ]);
+    expect(
+      buildPostMetricSeries({ post, metricKey: 'reach' }).map((point) => point.value),
+    ).toEqual([10, 20, 30]);
+    expect(
+      buildPostMetricSeries({ post, metricKey: 'engagement' }).map((point) => point.value),
+    ).toEqual([2, 4, 6]);
+    expect(
+      buildPostMetricSeries({ post, metricKey: 'comments' }).map((point) => point.value),
+    ).toEqual([0, 1, 2]);
+  });
+
+  it('keeps only the latest seven days', () => {
+    const series = buildPostMetricSeries({ post: postWithDays(10), metricKey: 'views' });
+    expect(series.map((point) => point.value)).toEqual([4, 5, 6, 7, 8, 9, 10]);
+    expect(series[0].date).toBe('2026-03-04');
+    expect(series[6].date).toBe('2026-03-10');
+  });
+
+  it('reads the 7-day breakdown first and falls back to the 30-day one', () => {
+    const both = {
+      id: 'both',
+      breakdown7d: [{ date: '2026-03-02', views: 7 }],
+      breakdown30d: [{ date: '2026-03-01', views: 30 }],
+    } as OrganicPost;
+    expect(buildPostMetricSeries({ post: both, metricKey: 'views' })).toEqual([
+      { date: '2026-03-02', value: 7 },
+    ]);
+
+    const fallback = buildPostMetricSeries({
+      post: postWithDays(10, 'breakdown30d'),
+      metricKey: 'views',
+    });
+    expect(fallback.map((point) => point.value)).toEqual([4, 5, 6, 7, 8, 9, 10]);
+  });
+
+  it('sorts unordered days and does not mutate the post', () => {
+    const post = {
+      id: 'unordered',
+      breakdown7d: [
+        { date: '2026-03-03', views: 3 },
+        { date: '2026-03-01', views: 1 },
+        { date: '2026-03-02', views: 2 },
+      ],
+    } as OrganicPost;
+    const before = JSON.stringify(post);
+    expect(
+      buildPostMetricSeries({ post, metricKey: 'views' }).map((point) => point.date),
+    ).toEqual(['2026-03-01', '2026-03-02', '2026-03-03']);
+    expect(JSON.stringify(post)).toBe(before);
+  });
+
+  it('takes the day from the timestamp when a point has no date, and drops undated points', () => {
+    const post = {
+      id: 'timestamps',
+      breakdown7d: [
+        { timestamp: '2026-03-02T18:30:00.000Z', views: 5 },
+        { views: 99 },
+        { date: '2026-03-01', views: 4 },
+      ],
+    } as OrganicPost;
+    expect(buildPostMetricSeries({ post, metricKey: 'views' })).toEqual([
+      { date: '2026-03-01', value: 4 },
+      { date: '2026-03-02', value: 5 },
+    ]);
+  });
+
+  it('leaves a day the platform did not report as undefined and keeps a real zero', () => {
+    const post = {
+      id: 'gaps',
+      breakdown7d: [
+        { date: '2026-03-01', views: 0 },
+        { date: '2026-03-02', reach: 40 },
+        { date: '2026-03-03', views: 12 },
+      ],
+    } as OrganicPost;
+    expect(buildPostMetricSeries({ post, metricKey: 'views' })).toEqual([
+      { date: '2026-03-01', value: 0 },
+      { date: '2026-03-02', value: undefined },
+      { date: '2026-03-03', value: 12 },
+    ]);
+  });
+
+  it('returns undefined values for a metric key it does not chart', () => {
+    const series = buildPostMetricSeries({
+      post: postWithDays(2),
+      metricKey: 'likes' as unknown as 'views',
+    });
+    expect(series).toEqual([
+      { date: '2026-03-01', value: undefined },
+      { date: '2026-03-02', value: undefined },
+    ]);
+  });
+
+  it('includes today (UTC) and drops days that have not happened yet', () => {
+    setSystemTime(new Date('2026-03-05T23:30:00.000Z'));
+    try {
+      const post = {
+        id: 'future',
+        breakdown7d: [
+          { date: '2026-03-04', views: 4 },
+          { date: '2026-03-05', views: 5 },
+          { date: '2026-03-06', views: 6 },
+        ],
+      } as OrganicPost;
+      expect(buildPostMetricSeries({ post, metricKey: 'views' })).toEqual([
+        { date: '2026-03-04', value: 4 },
+        { date: '2026-03-05', value: 5 },
+      ]);
+    } finally {
+      setSystemTime();
+    }
+  });
+
+  it('counts the seven-day cap after future days are dropped', () => {
+    setSystemTime(new Date('2026-03-08T12:00:00.000Z'));
+    try {
+      const series = buildPostMetricSeries({ post: postWithDays(10), metricKey: 'views' });
+      expect(series.map((point) => point.value)).toEqual([2, 3, 4, 5, 6, 7, 8]);
+    } finally {
+      setSystemTime();
+    }
   });
 });
