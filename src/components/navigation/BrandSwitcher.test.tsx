@@ -101,6 +101,23 @@ describe('BrandSwitcher', () => {
   // stays in the document and the popover queries below resolve against stale markup.
   afterEach(cleanup);
 
+  // Navigation v2, screen 09: on a phone the bar's chip is the brand's square alone (name and
+  // chevron hidden), still a 44px target, so Live's tabs keep their room.
+  it('on a phone the bar chip is the square alone, with a 44px target', () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SidebarProvider>
+          <BrandSwitcher variant="bar" />
+        </SidebarProvider>
+      </QueryClientProvider>,
+    );
+    const chip = screen.getByTestId('brand-switcher-bar');
+    expect(chip.className).toMatch(/max-sm:min-w-\[44px\]/);
+    expect(chip.className).toMatch(/max-sm:min-h-\[44px\]/);
+    const chevron = chip.querySelector('svg.icon-chevron-down');
+    expect(chevron?.getAttribute('class')).toMatch(/max-sm:hidden/);
+  });
+
   it('opens the brand list from the sidebar trigger', async () => {
     renderSwitcher();
     await openSwitcher();

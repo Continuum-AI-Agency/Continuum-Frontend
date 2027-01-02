@@ -360,6 +360,17 @@ describe('the phone’s bar', () => {
     expect(within(strip).queryByTestId('live-tab-now')).toBeNull();
   });
 
+  // Room on a 390px bar: «+N» (or its chevron) is the sheet's one door, so no tab wears a chevron,
+  // and the strip fades at its end while tabs run past it (the mockup's fade).
+  it('no tab wears a chevron; the strip fades while tabs run past its end', () => {
+    render(<Page />);
+    const bar = screen.getByTestId('live-tabs');
+    expect(
+      bar.querySelector('[role="tab"] svg.lucide-chevron-down, [role="tab"] svg.icon-chevron-down'),
+    ).toBeNull();
+    expect(screen.getByTestId('live-tabs-strip').getAttribute('data-fade')).toBe('true');
+  });
+
   it('«+N» counts the tabs out of view and opens the sheet', async () => {
     render(<Page />);
     // No layout here: the one tab of the strip counts as out of view.

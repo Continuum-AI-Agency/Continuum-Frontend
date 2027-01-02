@@ -46,9 +46,9 @@ export const NAV_BADGE =
 export const NAV_COUNT =
   'shrink-0 rounded-full bg-[var(--live-chrome-accent-soft)] px-[6px] text-[10.5px] leading-[1.5] font-semibold tabular-nums text-[var(--live-chrome-accent-ink)]';
 
-/** The «Live» row's chevron: it only folds the board's parts. */
+/** The «Live» row's chevron: it only folds the board's parts (boxed while open, as the mockups). */
 export const NAV_FOLD =
-  'absolute top-1/2 right-[4px] grid size-[26px] -translate-y-1/2 cursor-pointer place-items-center rounded-[7px] border border-[var(--live-chrome-line)] bg-[var(--live-surface)] text-[var(--live-chrome-ink-muted)] hover:text-[var(--live-chrome-ink)] [&_svg]:size-[14px]';
+  'absolute top-1/2 right-[4px] grid size-[26px] -translate-y-1/2 cursor-pointer place-items-center rounded-[7px] border border-[var(--live-chrome-line)] bg-[var(--live-surface)] text-[var(--live-chrome-ink-muted)] hover:text-[var(--live-chrome-ink)] aria-[expanded=false]:not-hover:border-transparent aria-[expanded=false]:not-hover:bg-transparent [&_svg]:size-[14px]';
 
 export const NAV_KBD =
   'inline-block rounded-[4px] border border-[var(--live-chrome-line)] bg-[var(--live-surface)] px-[4px] font-mono text-[10px] leading-[15px] text-[var(--live-chrome-ink-muted)]';

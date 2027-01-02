@@ -29,6 +29,9 @@ const CHEVRON = 'size-[16px] shrink-0 text-[var(--live-chrome-ink-faint)]';
 const BoardPartsList = lazy(() =>
   import('./BoardParts').then((loaded) => ({ default: loaded.BoardPartsList })),
 );
+const BoardPartsCount = lazy(() =>
+  import('./BoardParts').then((loaded) => ({ default: loaded.BoardPartsCount })),
+);
 
 function EntryLink({
   entry,
@@ -147,7 +150,11 @@ function BoardWideRow({
           <span className="min-w-0 flex-1 truncate font-medium">{board.label}</span>
           {board.count ? (
             <span className={NAV_COUNT}>{board.count > 99 ? '99+' : board.count}</span>
-          ) : null}
+          ) : (
+            <Suspense fallback={null}>
+              <BoardPartsCount brandId={brandId} board={board} className={WIDE_TRAIL} />
+            </Suspense>
+          )}
         </Link>
         <button
           type="button"

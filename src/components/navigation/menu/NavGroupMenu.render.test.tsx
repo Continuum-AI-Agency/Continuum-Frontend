@@ -187,6 +187,28 @@ describe('a rail section', () => {
     expect(picked).toEqual(['board:Live · Canales Pagos>Conclusión y qué haría']);
   });
 
+  // Screens 01 and 05: «Live · 7 partes», folded or not, once the board's parts are known.
+  it('«Live» says how many parts its board has, while still folded', async () => {
+    publishTabIndex(`${BRAND}|${PAID}`, 'base', {
+      stream: { headline: null, sections: [] } as never,
+      modules: [],
+      sectionLabels: {},
+      opening: { label: 'Conclusión y qué haría' },
+    });
+    renderGroup('paid');
+    await openPanel('paid');
+    expect(screen.getByTestId('nav-board-fold-paid').getAttribute('aria-expanded')).toBe('false');
+    await until(() => screen.queryByTestId('nav-board-parts-count') !== null);
+    expect(screen.getByTestId('nav-board-parts-count').textContent).toBe('1 parte');
+  });
+
+  it('Ejecutar’s «Live» shows what waits, not its parts', async () => {
+    renderGroup('execute');
+    await openPanel('execute');
+    expect(screen.getByTestId('nav-board-execute').textContent).toContain('4');
+    expect(screen.queryByTestId('nav-board-parts-count')).toBeNull();
+  });
+
   it('clicking «Live» opens the section’s board', async () => {
     renderGroup('paid');
     await openPanel('paid');

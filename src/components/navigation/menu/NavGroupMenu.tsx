@@ -46,6 +46,9 @@ const HOVER_CLOSE_MS = 150;
 const BoardPartsMenu = lazy(() =>
   import('./BoardParts').then((loaded) => ({ default: loaded.BoardPartsMenu })),
 );
+const BoardPartsCount = lazy(() =>
+  import('./BoardParts').then((loaded) => ({ default: loaded.BoardPartsCount })),
+);
 
 /** Something that can keep a link from navigating: the board opened in place. */
 type Preventable = Pick<MouseEvent<HTMLElement>, 'preventDefault'>;
@@ -241,7 +244,11 @@ function BoardRow({
           <span className="min-w-0 flex-1 truncate font-medium">{board.label}</span>
           {board.count ? (
             <span className={NAV_COUNT}>{board.count > 99 ? '99+' : board.count}</span>
-          ) : null}
+          ) : (
+            <Suspense fallback={null}>
+              <BoardPartsCount brandId={brandId} board={board} className={TOPBAR_MENU_TRAIL} />
+            </Suspense>
+          )}
         </Menu.LinkItem>
         <button
           type="button"

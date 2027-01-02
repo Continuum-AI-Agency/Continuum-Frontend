@@ -462,7 +462,8 @@ export function LiveTabs({
       'data-active': active ? 'true' : undefined,
       ...prefetchOf(tab, active),
     };
-    // A phone has no index menu: a tab opens its panel, and the open one opens the sheet.
+    // A phone has no index menu: a tab opens its panel, and the open one opens the sheet. No
+    // chevron: «+N» at the bar's end is the sheet's door, and the strip needs the room.
     const button = phone ? (
       <button
         key={key}
@@ -471,7 +472,7 @@ export function LiveTabs({
         onClick={() => (active ? setSheetOpen(true) : openTab(tab))}
         className={topbarTab(active, 'shrink-0')}
       >
-        <TabLabel tab={tab} frozenLabel={frozenLabel} chevron={active} />
+        <TabLabel tab={tab} frozenLabel={frozenLabel} />
       </button>
     ) : (
       // A tab opens its panel and, on the same press, its index (the menu's own trigger behaviour:
@@ -615,7 +616,8 @@ export function LiveTabs({
           <div
             ref={stripRef}
             role="presentation"
-            className="flex h-full min-w-0 flex-1 items-center gap-[2px] overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex h-full min-w-0 flex-1 items-center gap-[2px] overflow-x-auto overscroll-x-contain [scrollbar-width:none] data-[fade=true]:[mask-image:linear-gradient(to_right,black_calc(100%-28px),transparent)] [&::-webkit-scrollbar]:hidden"
+            data-fade={outOfView > 0 ? 'true' : undefined}
             data-testid="live-tabs-strip"
           >
             {tabs.slice(1).map((tab, index) => tabButton(tab, index + 1))}
@@ -629,9 +631,10 @@ export function LiveTabs({
         aria-expanded={sheetOpen}
         className={topbarTab(
           false,
-          'shrink-0 tabular-nums font-semibold data-[open=true]:text-[var(--live-chrome-ink)]',
+          'shrink-0 tabular-nums font-semibold data-[count=true]:rounded-full data-[count=true]:bg-[color-mix(in_srgb,var(--live-chrome-ink)_6%,transparent)] data-[count=true]:text-[var(--live-chrome-ink)] data-[open=true]:text-[var(--live-chrome-ink)]',
         )}
         data-open={sheetOpen ? 'true' : undefined}
+        data-count={outOfView > 0 ? 'true' : undefined}
         onClick={() => setSheetOpen(true)}
         data-testid="live-tabs-picker"
       >

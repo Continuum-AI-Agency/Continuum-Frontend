@@ -19,8 +19,8 @@
 // Navigation v2 (owner, 2027-01-01 night): the Live | Canvas switch is gone (Creativos › Lienzo in
 // the left menu reopens the room you left, NV3 a), and "…" opens with «Escuchar llamada» (it left
 // the bar: NV4 a, ../calllive/CallListenRow), red with a red dot on "…" while a call is live on the
-// brand, then «Revisar ejecución» when a studio room is remembered. On a phone (≤ 640px) Chat joins
-// them at the top of "…", so the bar keeps room for the tabs.
+// brand, then «Revisar ejecución» when a studio room is remembered. On a phone (≤ 640px) Chat and
+// the context ring join them at the top of "…", so the bar keeps room for the tabs.
 //
 // Speed: the header never competes with the canvas's first paint. The meter reads once the
 // browser goes idle after the canvas painted; the menu's badges read when the person
@@ -38,6 +38,7 @@ import {
   Eye,
   FileDown,
   Frame,
+  Gauge,
   LayoutGrid,
   Lock,
   LockOpen,
@@ -200,7 +201,15 @@ export function ContextRing({ score }: { score: number | null }) {
   );
 }
 
-function ContextChip({ score, onOpen }: { score: number | null; onOpen?: () => void }) {
+function ContextChip({
+  score,
+  onOpen,
+  className,
+}: {
+  score: number | null;
+  onOpen?: () => void;
+  className?: string;
+}) {
   const t = useTranslations('dashboard');
   const label =
     score === null ? t('live_topbar_context_hint') : t('live_topbar_context_aria', { score });
@@ -212,6 +221,7 @@ function ContextChip({ score, onOpen }: { score: number | null; onOpen?: () => v
       className={cn(
         'inline-flex h-[30px] min-w-[30px] shrink-0 cursor-pointer items-center justify-center rounded-[7px] transition-colors hover:bg-[var(--live-chrome-accent-soft)] disabled:cursor-default disabled:hover:bg-transparent max-sm:size-[44px] pointer-coarse:h-[44px] pointer-coarse:min-w-[44px]',
         TOPBAR_FOCUS,
+        className,
       )}
       aria-label={label}
       title={label}
@@ -224,10 +234,37 @@ function ContextChip({ score, onOpen }: { score: number | null; onOpen?: () => v
 }
 
 /** The meter's read starts once the page is idle; before that the same chip holds its place. */
-function LiveContextChip({ brandId, onOpen }: { brandId: string; onOpen: () => void }) {
+function LiveContextChip({
+  brandId,
+  onOpen,
+  className,
+}: {
+  brandId: string;
+  onOpen: () => void;
+  className?: string;
+}) {
   const locale = useContextLocale();
   const meter = useContextMeter(brandId, locale);
-  return <ContextChip score={meter.data?.meter.score ?? null} onOpen={onOpen} />;
+  return (
+    <ContextChip score={meter.data?.meter.score ?? null} onOpen={onOpen} className={className} />
+  );
+}
+
+/** On a phone the ring leaves the bar for "…" (navigation v2), so the tabs keep their room. */
+function ContextMenuRow({ brandId, onOpen }: { brandId: string; onOpen: () => void }) {
+  const t = useTranslations('dashboard');
+  const meter = useContextMeter(brandId, useContextLocale());
+  const score = meter.data?.meter.score;
+  return (
+    <TopbarMenuItem
+      icon={<Gauge />}
+      trail={score === undefined ? null : `${Math.round(score)}%`}
+      onClick={onOpen}
+      data-testid="live-menu-context"
+    >
+      {t('live_topbar_context_hint')}
+    </TopbarMenuItem>
+  );
 }
 
 /** "Actualizado hace 4 min", kept current while the page is open. */
@@ -453,9 +490,13 @@ export function LiveHeader({
         <>
           {saved ? <FatigueAction brandId={brandId} canvas={saved} /> : null}
           {idle ? (
-            <LiveContextChip brandId={brandId} onOpen={() => setSheet('context')} />
+            <LiveContextChip
+              brandId={brandId}
+              onOpen={() => setSheet('context')}
+              className="max-sm:hidden"
+            />
           ) : (
-            <ContextChip score={null} />
+            <ContextChip score={null} className="max-sm:hidden" />
           )}
         </>
       )}
@@ -497,7 +538,7 @@ export function LiveHeader({
           className="w-[314px] max-w-[calc(100vw-16px)]"
           data-testid="live-header-menu-panel"
         >
-          {callRow || (phone && onChatOpenChange) || review ? (
+          {callRow || (phone && (onChatOpenChange || !inExecute)) || review ? (
             <>
               {callRow ? (
                 <CallListenRow
@@ -514,6 +555,9 @@ export function LiveHeader({
                 >
                   {t('live_chat_toggle')}
                 </TopbarMenuItem>
+              ) : null}
+              {phone && !inExecute ? (
+                <ContextMenuRow brandId={brandId} onOpen={() => setSheet('context')} />
               ) : null}
               {review && studio ? (
                 <TopbarMenuItem

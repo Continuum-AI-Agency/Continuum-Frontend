@@ -278,17 +278,44 @@ describe('LiveHeader — no Live | Canvas switch', () => {
     expect(panel.querySelector('[data-testid="live-menu-studio"]')).toBeNull();
   });
 
-  it('a phone’s "…" opens with the call, then Chat, and no Canvas row', async () => {
+  it('a phone’s "…" opens with the call, Chat and the brand context, and no Canvas row', async () => {
     window.matchMedia = phoneMatchMedia;
     try {
       render(<Page onReviewStudio={() => {}} />);
       expect(switchInBar()).toBeNull();
       const panel = await openMenu();
-      expect(menuRowIds(panel).slice(0, 2)).toEqual(['live-menu-call', 'live-menu-chat']);
+      expect(menuRowIds(panel).slice(0, 3)).toEqual([
+        'live-menu-call',
+        'live-menu-chat',
+        'live-menu-context',
+      ]);
       expect(panel.querySelector('[data-testid="live-menu-studio"]')).toBeNull();
     } finally {
       window.matchMedia = realMatchMedia;
     }
+  });
+
+  // The phone's bar keeps its room for the tabs (the mockup's bar: menu, brand, tabs, «+N», "…").
+  it('on a phone the context ring leaves the bar for "…", with its score', async () => {
+    answer = (path) => (path === METER ? { meter: { score: 72, criteria: [] } } : undefined);
+    window.matchMedia = phoneMatchMedia;
+    try {
+      render(<Page />);
+      expect(screen.getByTestId('context-meter-button').className).toMatch(/max-sm:hidden/);
+      const panel = await openMenu();
+      const row = within(panel).getByTestId('live-menu-context');
+      expect(row.textContent).toContain(dashboard.live_topbar_context_hint);
+      await waitFor(() => expect(row.textContent).toContain('72%'));
+    } finally {
+      window.matchMedia = realMatchMedia;
+    }
+  });
+
+  it('a wide screen keeps the ring in the bar and no context row in "…"', async () => {
+    render(<Page />);
+    const panel = await openMenu();
+    expect(panel.querySelector('[data-testid="live-menu-context"]')).toBeNull();
+    expect(screen.getByTestId('context-meter-button')).toBeTruthy();
   });
 
   it('«Revisar ejecución» is a row of "…" once a room is remembered, and runs it', async () => {

@@ -95,6 +95,29 @@ export function BoardPartsMenu({
   );
 }
 
+/**
+ * «7 partes» on a «Live» row (screens 01 and 05), folded or not: the same parts its fold lists,
+ * read when the section's menu opens. Nothing while they are still unknown.
+ */
+export function BoardPartsCount({
+  brandId,
+  board,
+  className,
+}: {
+  brandId: string;
+  board: MenuBoard;
+  className: string;
+}) {
+  const t = useTranslations('navigation');
+  const { state, parts } = useBoardParts(brandId, board.target);
+  if (state !== 'ready' || parts.length === 0) return null;
+  return (
+    <span className={className} data-testid="nav-board-parts-count">
+      {t('navBoardParts', { count: parts.length })}
+    </span>
+  );
+}
+
 /** In the open accordion and the phone drawer: links under the «Live» row. */
 export function BoardPartsList({
   brandId,
