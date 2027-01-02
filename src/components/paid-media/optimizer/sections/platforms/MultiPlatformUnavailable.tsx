@@ -1,8 +1,9 @@
 // The honest state of a multi-platform surface whose RPC is not deployed yet. One line, no
 // figures: a zero here would read as "nothing happened", and nothing was measured.
 
+import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
-import { MULTIPLATFORM_UNAVAILABLE_TITLE } from './multiplatformRead';
+import { multiplatformUnavailableTitle } from './multiplatformRead';
 
 export function MultiPlatformUnavailable({
   detail,
@@ -12,6 +13,7 @@ export function MultiPlatformUnavailable({
   detail?: string;
   className?: string;
 }) {
+  const uiText = useTranslations('scale');
   return (
     <p
       className={cn(
@@ -21,7 +23,9 @@ export function MultiPlatformUnavailable({
       data-testid="multiplatform-unavailable"
       role="status"
     >
-      <span className="font-semibold text-foreground">{MULTIPLATFORM_UNAVAILABLE_TITLE}.</span>
+      <span className="font-semibold text-foreground">
+        {multiplatformUnavailableTitle(uiText)}.
+      </span>
       {detail ? ` ${detail}` : null}
     </p>
   );

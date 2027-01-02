@@ -157,7 +157,8 @@ export const AdNode = memo(({ id, data, selected }: CampaignNodeProps<'ad'>) => 
             <Separator className="my-1.5 opacity-50" />
             <div className="text-xs font-medium text-foreground italic mb-1">
               <EditableLabel
-                value={data.headline || 'Add compelling headline...'}
+                value={data.headline || ''}
+                placeholder={uiText('adHeadlinePlaceholder')}
                 onSave={handleHeadlineSave}
                 className="cursor-text"
               />

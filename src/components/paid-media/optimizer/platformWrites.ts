@@ -35,15 +35,19 @@ export function proposalsOnlyNote(
   portfolio: WritesSource,
   items: readonly CycleItemRow[],
   uiTranslate?: ScaleCopy,
+  uiLocale = 'en',
 ): string | null {
   const held = items.filter(
     (item) =>
       item.apply_status == null && (item.change_abs ?? 0) !== 0 && !itemWritable(portfolio, item),
   );
   if (held.length === 0) return null;
-  const names = [
+  const platforms = [
     ...new Set(held.map((item) => platformName({ platform: itemPlatform(item), level: null }))),
-  ].join(' and ');
+  ];
+  const names = uiTranslate
+    ? new Intl.ListFormat(uiLocale, { style: 'long', type: 'conjunction' }).format(platforms)
+    : platforms.join(' and ');
   const moves = held.length === 1 ? '1 budget move' : `${held.length} budget moves`;
   return uiTranslate
     ? uiTranslate('helper_929147865122', {

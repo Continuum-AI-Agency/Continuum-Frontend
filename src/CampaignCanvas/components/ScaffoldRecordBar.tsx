@@ -28,6 +28,7 @@ import {
   saveScaffoldVersion,
 } from '@/lib/campaign-canvas/saveVersion';
 import {
+  canvasReadFailureReason,
   fetchBrandScaffolds,
   fetchCanvasScaffoldRead,
   type ScaffoldSummary,
@@ -243,7 +244,9 @@ export function ScaffoldRecordBar({
         .catch((cause: unknown) => {
           if (!isCurrent()) return;
           setError(
-            uiText('couldn_t_load_this_proposal_reason_7cfded2', { reason: formatUiError(cause) }),
+            uiText('couldn_t_load_this_proposal_reason_7cfded2', {
+              reason: canvasReadFailureReason(cause, uiText) ?? formatUiError(cause),
+            }),
           );
           return false;
         })
@@ -273,7 +276,7 @@ export function ScaffoldRecordBar({
     try {
       const saved = await saveScaffoldVersion({
         scaffoldId: current.scaffoldId,
-        body: buildScaffoldSaveRequest({ nodes, edges, hydration: current }),
+        body: buildScaffoldSaveRequest({ nodes, edges, hydration: current, uiTranslate: uiText }),
       });
       const now = useCampaignStore.getState();
       if (graphFingerprint(now.nodes, now.edges) !== snapshot) {
@@ -368,7 +371,7 @@ export function ScaffoldRecordBar({
         setScaffolds([]);
         setError(
           uiText('couldn_t_load_this_brand_s_proposals_reason_845c89d', {
-            reason: formatUiError(cause),
+            reason: canvasReadFailureReason(cause, uiText) ?? formatUiError(cause),
           }),
         );
       });

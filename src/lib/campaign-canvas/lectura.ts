@@ -16,6 +16,7 @@ import {
   type StructureDiffEntry,
   type StructureNode,
 } from '@continuum/contracts';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
 import type {
   AdData,
   AdSetData,
@@ -28,12 +29,26 @@ import type {
 } from '@/CampaignCanvas/types';
 import { liveChangeFieldLabel, liveChangeValueText } from './liveChange';
 import {
+  type CampaignLevelWord,
   type CampaignPlatform,
   type PlatformLabels,
   platformLabelsOf,
   platformOfLiveChange,
   platformOfSource,
 } from './platformLabels';
+
+/** The `scale` catalog's translator; every builder takes it optionally and words English without. */
+export type LecturaCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
+
+/** The platform's word for a level, as the select value the catalog's messages switch on. */
+export type LevelNoun = 'campaign' | 'adSet' | 'adGroup' | 'assetGroup' | 'ad' | 'asset';
+
+export const levelNounOf = (labels: PlatformLabels, level: CampaignLevelWord): LevelNoun => {
+  if (level === 'campaign') return 'campaign';
+  if (level === 'ad') return labels.hasAds ? 'ad' : 'asset';
+  if (labels.platform === 'meta') return 'adSet';
+  return labels.hasAds ? 'adGroup' : 'assetGroup';
+};
 
 /**
  * What a node is in the view. `removed` exists only when two versions are compared: a node the
@@ -151,6 +166,22 @@ export const prefersLecturaTable = (model: LecturaModel): boolean =>
 export const lecturaMoney = (minor: number | null, currency: string | null): string | null =>
   minor === null ? null : formatMoney(minor / 100, currency);
 
+const STATUS_KEYS = {
+  ACTIVE: 'entityActive',
+  PAUSED: 'entityPaused',
+  ARCHIVED: 'entityArchived',
+  DELETED: 'entityDeleted',
+  DISAPPROVED: 'entityDisapproved',
+  IN_PROCESS: 'entityProcessing',
+  PENDING_REVIEW: 'entityPendingReview',
+  WITH_ISSUES: 'entityWithIssues',
+  CAMPAIGN_PAUSED: 'entityCampaignPaused',
+  ADSET_PAUSED: 'entityAdSetPaused',
+  PENDING_BILLING_INFO: 'entityPendingBilling',
+  PREAPPROVED: 'entityPreapproved',
+  INACTIVE: 'entityInactive',
+} as const;
+
 const STATUS_WORDS: Record<string, string> = {
   ACTIVE: 'Active',
   PAUSED: 'Paused',
@@ -165,8 +196,15 @@ const STATUS_WORDS: Record<string, string> = {
 };
 
 /** Meta's "ACTIVE" / "CAMPAIGN_PAUSED" as a person reads it: "Active", "Campaign paused". */
-export const humanStatus = (status: string | null | undefined): string | null => {
+export const humanStatus = (
+  status: string | null | undefined,
+  uiTranslate?: LecturaCopy,
+): string | null => {
   if (!status) return null;
+  if (uiTranslate) {
+    const key = STATUS_KEYS[status.toUpperCase() as keyof typeof STATUS_KEYS];
+    return uiTranslate(key ?? 'entityUnknown');
+  }
   const known = STATUS_WORDS[status.toUpperCase()];
   if (known) return known;
   const words = status.toLowerCase().replace(/_/g, ' ').trim();
@@ -185,12 +223,16 @@ const sum = (values: number[]): number => values.reduce((total, value) => total 
 // From a live change preview
 // ---------------------------------------------------------------------------
 
-const rowsOfLive = (node: LiveChangeNode, currency: string | null): LecturaRow[] =>
+const rowsOfLive = (
+  node: LiveChangeNode,
+  currency: string | null,
+  uiTranslate?: LecturaCopy,
+): LecturaRow[] =>
   node.changes.map((row) => ({
     field: row.field,
-    label: liveChangeFieldLabel(row.field),
-    before: liveChangeValueText(row, 'before', currency),
-    after: liveChangeValueText(row, 'after', currency),
+    label: liveChangeFieldLabel(row.field, uiTranslate),
+    before: liveChangeValueText(row, 'before', currency, uiTranslate),
+    after: liveChangeValueText(row, 'after', currency, uiTranslate),
   }));
 
 /** The budget a node will have after the change, in minor units. */
@@ -211,15 +253,31 @@ const basisOf = (node: LiveChangeNode): string | null => {
   return typeof basis === 'string' && basis.trim().length > 0 ? basis.trim() : null;
 };
 
-const titleOf = (node: LiveChangeNode, rows: LecturaRow[], labels: PlatformLabels): string => {
+const titleOf = (
+  node: LiveChangeNode,
+  rows: LecturaRow[],
+  labels: PlatformLabels,
+  uiTranslate?: LecturaCopy,
+): string => {
   const level = labels.singular[node.level];
-  if (node.mark === 'paused') return `Pause the ${level}`;
-  if (node.mark === 'added') return `New ${level}, created paused`;
+  const noun = levelNounOf(labels, node.level);
+  if (node.mark === 'paused') {
+    return uiTranslate ? uiTranslate('lecturaTitlePause', { noun }) : `Pause the ${level}`;
+  }
+  if (node.mark === 'added') {
+    return uiTranslate
+      ? uiTranslate('lecturaTitleNewCreatedPaused', { noun })
+      : `New ${level}, created paused`;
+  }
   const fields = rows.filter((row) => row.field !== 'status').map((row) => row.label);
-  return fields.length > 0 ? fields.join(' · ') : `Change the ${level}`;
+  if (fields.length > 0) return fields.join(' · ');
+  return uiTranslate ? uiTranslate('lecturaTitleChange', { noun }) : `Change the ${level}`;
 };
 
-export const lecturaFromLiveChange = (payload: LiveChangePreviewPayload): LecturaModel => {
+export const lecturaFromLiveChange = (
+  payload: LiveChangePreviewPayload,
+  uiTranslate?: LecturaCopy,
+): LecturaModel => {
   const { currency } = payload;
   const platform = platformOfLiveChange(payload);
   const labels = platformLabelsOf(platform);
@@ -235,7 +293,7 @@ export const lecturaFromLiveChange = (payload: LiveChangePreviewPayload): Lectur
   const campaigns = payload.nodes
     .filter((node) => node.level === 'campaign')
     .map((campaign): LecturaCampaign => {
-      const campaignRows = rowsOfLive(campaign, currency);
+      const campaignRows = rowsOfLive(campaign, currency, uiTranslate);
       const campaignBudget = campaign.dailyBudgetMinor !== null;
       const campaignStops = campaign.mark === 'paused';
       if (campaign.mark !== 'unchanged') {
@@ -245,7 +303,7 @@ export const lecturaFromLiveChange = (payload: LiveChangePreviewPayload): Lectur
           mark: campaign.mark,
           campaignName: campaign.name,
           adSetName: null,
-          title: titleOf(campaign, campaignRows, labels),
+          title: titleOf(campaign, campaignRows, labels, uiTranslate),
           rows: campaignRows,
           basis: basisOf(campaign),
           adSetId: null,
@@ -269,7 +327,7 @@ export const lecturaFromLiveChange = (payload: LiveChangePreviewPayload): Lectur
       const adSets = childrenOf(campaign.id)
         .filter((node) => node.level === 'adset')
         .map((adSet): LecturaAdSet => {
-          const rows = rowsOfLive(adSet, currency);
+          const rows = rowsOfLive(adSet, currency, uiTranslate);
           const stopsWithParent = campaignStops && adSet.mark === 'unchanged';
           const adSetStops = adSet.mark === 'paused' || stopsWithParent;
           const budgetBefore = adSet.mark === 'added' ? null : adSet.dailyBudgetMinor;
@@ -313,7 +371,7 @@ export const lecturaFromLiveChange = (payload: LiveChangePreviewPayload): Lectur
                 mark: ad.mark,
                 status: ad.status,
                 budgetMinor: ad.dailyBudgetMinor,
-                rows: rowsOfLive(ad, currency),
+                rows: rowsOfLive(ad, currency, uiTranslate),
                 stops: ad.mark === 'unchanged' && adSetStops,
                 thumbnailUrl: null,
                 creativeKind: null,
@@ -328,7 +386,7 @@ export const lecturaFromLiveChange = (payload: LiveChangePreviewPayload): Lectur
               mark: adSet.mark,
               campaignName: campaign.name,
               adSetName: adSet.name,
-              title: titleOf(adSet, rows, labels),
+              title: titleOf(adSet, rows, labels, uiTranslate),
               rows,
               basis: basisOf(adSet),
               adSetId: adSet.id,
@@ -336,14 +394,14 @@ export const lecturaFromLiveChange = (payload: LiveChangePreviewPayload): Lectur
           }
           for (const ad of childrenOf(adSet.id).filter((node) => node.level === 'ad')) {
             if (ad.mark === 'unchanged' || adSet.mark === 'added') continue;
-            const adRows = rowsOfLive(ad, currency);
+            const adRows = rowsOfLive(ad, currency, uiTranslate);
             changes.push({
               id: ad.id,
               level: 'ad',
               mark: ad.mark,
               campaignName: campaign.name,
               adSetName: adSet.name,
-              title: `${ad.name}: ${titleOf(ad, adRows, labels).toLowerCase()}`,
+              title: `${ad.name}: ${titleOf(ad, adRows, labels, uiTranslate).toLowerCase()}`,
               rows: adRows,
               basis: basisOf(ad),
               adSetId: adSet.id,
@@ -359,7 +417,12 @@ export const lecturaFromLiveChange = (payload: LiveChangePreviewPayload): Lectur
             budgetBefore,
             budgetAfter,
             rows,
-            basedOnName: adSet.basedOnId ? (nameOf.get(adSet.basedOnId) ?? 'an ad set') : null,
+            basedOnName: adSet.basedOnId
+              ? (nameOf.get(adSet.basedOnId) ??
+                (uiTranslate
+                  ? uiTranslate('lecturaAnAdSet', { noun: levelNounOf(labels, 'adset') })
+                  : 'an ad set'))
+              : null,
             audience: null,
             audienceId: null,
             assetSummary: assetSummaryOf(adSet),
@@ -410,25 +473,47 @@ const GENDER_LABEL: Record<number, string> = { 1: 'men', 2: 'women' };
  * "MX, CO · 25-44 · women · 3 interests", from the audience node the ad set reads — a copied
  * audience too, whose source the ad set names apart (`basedOnName`).
  */
-export const audienceLineOf = (audience: AudienceData | null): string | null => {
+export const audienceLineOf = (
+  audience: AudienceData | null,
+  uiTranslate?: LecturaCopy,
+): string | null => {
   if (!audience) return null;
   const parts: string[] = [];
   if (audience.locations?.length) parts.push(audience.locations.join(', '));
   if (audience.ageMin || audience.ageMax) {
     parts.push(`${audience.ageMin ?? 18}-${audience.ageMax ?? 65}`);
   }
-  const genders = (audience.genders ?? []).map((gender) => GENDER_LABEL[gender]).filter(Boolean);
-  if (genders.length === 1) parts.push(genders[0] as string);
-  const interests = (audience.interests?.length ?? 0) + (audience.behaviors?.length ?? 0);
-  if (interests > 0) parts.push(`${interests} interest${interests === 1 ? '' : 's'}`);
-  if (audience.customAudiences?.length) {
+  const genders = (audience.genders ?? []).filter((gender) => GENDER_LABEL[gender]);
+  if (genders.length === 1) {
+    const gender = genders[0] as number;
     parts.push(
-      `${audience.customAudiences.length} custom audience${audience.customAudiences.length === 1 ? '' : 's'}`,
+      uiTranslate
+        ? uiTranslate('lecturaAudienceGender', { gender: gender === 1 ? 'men' : 'women' })
+        : (GENDER_LABEL[gender] as string),
+    );
+  }
+  const interests = (audience.interests?.length ?? 0) + (audience.behaviors?.length ?? 0);
+  if (interests > 0) {
+    parts.push(
+      uiTranslate
+        ? uiTranslate('lecturaAudienceInterests', { count: interests })
+        : `${interests} interest${interests === 1 ? '' : 's'}`,
+    );
+  }
+  const custom = audience.customAudiences?.length ?? 0;
+  if (custom > 0) {
+    parts.push(
+      uiTranslate
+        ? uiTranslate('lecturaAudienceCustom', { count: custom })
+        : `${custom} custom audience${custom === 1 ? '' : 's'}`,
     );
   }
   if (parts.length > 0) return parts.join(' · ');
   // Where a copy came from is the ad set's own line ("Based on …"); this one reads targeting.
-  return audience.mode === 'copied' ? 'Copied targeting' : audience.label || null;
+  if (audience.mode === 'copied') {
+    return uiTranslate ? uiTranslate('lecturaAudienceCopied') : 'Copied targeting';
+  }
+  return audience.label || null;
 };
 
 const countProvenance = (
@@ -464,8 +549,15 @@ const DIFF_MARK: Record<StructureDiffEntry['change'], LecturaMark | null> = {
   removed: null,
 };
 
-const diffValueText = (value: string | number | boolean | null): string =>
-  value === null || value === '' ? 'none' : String(value);
+const diffValueText = (
+  value: string | number | boolean | null,
+  uiTranslate?: LecturaCopy,
+): string =>
+  value === null || value === ''
+    ? uiTranslate
+      ? uiTranslate('none_140bedb')
+      : 'none'
+    : String(value);
 
 /**
  * The Backend's per-node diff of a campaign copy (`paid.campaign_structure`, layout 'diff'),
@@ -477,6 +569,7 @@ const diffValueText = (value: string | number | boolean | null): string =>
  */
 export const marksFromStructureDiff = (
   diff: StructureDiff | null | undefined,
+  uiTranslate?: LecturaCopy,
 ): Map<string, ScaffoldMark> => {
   const marks = new Map<string, ScaffoldMark>();
   for (const entry of diff?.entries ?? []) {
@@ -487,9 +580,12 @@ export const marksFromStructureDiff = (
       .filter((field) => field.key !== 'status' && !(mark === 'added' && field.key === 'name'))
       .map((field) => ({
         field: field.key,
-        label: field.label,
-        before: diffValueText(field.before),
-        after: diffValueText(field.after),
+        // The Backend's label, unless the field is one the catalog words.
+        label: uiTranslate
+          ? uiTranslate('lecturaFieldLabel', { field: field.key, label: field.label })
+          : field.label,
+        before: diffValueText(field.before, uiTranslate),
+        after: diffValueText(field.after, uiTranslate),
       }));
     const settled: LecturaMark = mark === 'changed' && rows.length === 0 ? 'unchanged' : mark;
     marks.set(entry.path_key, {
@@ -521,9 +617,10 @@ export const scaffoldMarksOf = (
   nodes: readonly CampaignCanvasNode[],
   edges: readonly CampaignCanvasEdge[],
   diff: StructureDiff | null = null,
+  uiTranslate?: LecturaCopy,
 ): Map<string, ScaffoldMark> => {
   const marks = new Map<string, ScaffoldMark>();
-  const byPath = marksFromStructureDiff(diff);
+  const byPath = marksFromStructureDiff(diff, uiTranslate);
   if (byPath.size > 0) {
     for (const node of nodes) {
       const path = pathKeyOf(node);
@@ -607,7 +704,19 @@ export const changeTitle = (
   level: keyof PlatformLabels['singular'],
   mark: Exclude<LecturaMark, 'unchanged'>,
   rows: LecturaRow[],
+  uiTranslate?: LecturaCopy,
 ): string => {
+  const noun = levelNounOf(labels, level);
+  if (uiTranslate) {
+    if (mark === 'added') return uiTranslate('lecturaTitleNew', { noun });
+    if (mark === 'paused') return uiTranslate('lecturaTitlePause', { noun });
+    if (mark === 'removed') return uiTranslate('lecturaTitleRemoved', { noun });
+    return rows.length > 0
+      ? rows
+          .map((row) => (row.field === 'name' ? uiTranslate('lecturaTitleRenamed') : row.label))
+          .join(' · ')
+      : uiTranslate('lecturaTitleChange', { noun });
+  }
   if (mark === 'added') return `New ${labels.singular[level]}`;
   if (mark === 'paused') return `Pause the ${labels.singular[level]}`;
   if (mark === 'removed') return `Removed ${labels.singular[level]}`;
@@ -623,6 +732,7 @@ const NO_MARK: ScaffoldMark = { mark: 'unchanged', rows: [] };
 const modelFromPlainScaffold = (
   scaffold: PlainScaffold,
   markOf: (id: string) => ScaffoldMark,
+  uiTranslate?: LecturaCopy,
 ): LecturaModel => {
   const labels = platformLabelsOf(scaffold.platform);
   let total = 0;
@@ -649,7 +759,7 @@ const modelFromPlainScaffold = (
         mark: campaignMark.mark,
         campaignName: campaign.name,
         adSetName: null,
-        title: changeTitle(labels, 'campaign', campaignMark.mark, campaignMark.rows),
+        title: changeTitle(labels, 'campaign', campaignMark.mark, campaignMark.rows, uiTranslate),
         rows: campaignMark.rows,
         basis: null,
         adSetId: null,
@@ -674,9 +784,13 @@ const modelFromPlainScaffold = (
           mark: adSetMark.mark,
           campaignName: campaign.name,
           adSetName: adSet.name,
-          title: changeTitle(labels, 'adset', adSetMark.mark, adSetMark.rows),
+          title: changeTitle(labels, 'adset', adSetMark.mark, adSetMark.rows, uiTranslate),
           rows: adSetMark.rows,
-          basis: adSetMark.basedOnName ? `Based on ${adSetMark.basedOnName}` : null,
+          basis: adSetMark.basedOnName
+            ? uiTranslate
+              ? uiTranslate('based_on_name_9a7e4af', { name: adSetMark.basedOnName })
+              : `Based on ${adSetMark.basedOnName}`
+            : null,
           adSetId: adSet.id,
         });
       }
@@ -690,7 +804,7 @@ const modelFromPlainScaffold = (
             mark: adMark.mark,
             campaignName: campaign.name,
             adSetName: adSet.name,
-            title: `${ad.name}: ${changeTitle(labels, 'ad', adMark.mark, adMark.rows).toLowerCase()}`,
+            title: `${ad.name}: ${changeTitle(labels, 'ad', adMark.mark, adMark.rows, uiTranslate).toLowerCase()}`,
             rows: adMark.rows,
             basis: null,
             adSetId: adSet.id,
@@ -772,6 +886,25 @@ const OBJECTIVE_LABEL: Record<CampaignData['objective'], string> = {
   OUTCOME_APP_PROMOTION: 'App promotion',
 };
 
+// The same keys the inspector's objective picker reads (`nodeOptionPresentation`).
+const OBJECTIVE_KEY = {
+  OUTCOME_SALES: 'canvasOption_2',
+  OUTCOME_LEADS: 'leads_2f10a26',
+  OUTCOME_ENGAGEMENT: 'canvasOption_1',
+  OUTCOME_AWARENESS: 'canvasOption_0',
+  OUTCOME_TRAFFIC: 'traffic_4876efb',
+  OUTCOME_APP_PROMOTION: 'scaffoldCopy_c0b2a5b322',
+} as const satisfies Record<CampaignData['objective'], string>;
+
+const objectiveLabelOf = (
+  objective: CampaignData['objective'],
+  uiTranslate?: LecturaCopy,
+): string | null => {
+  const key = OBJECTIVE_KEY[objective];
+  if (uiTranslate && key) return uiTranslate(key);
+  return OBJECTIVE_LABEL[objective] ?? null;
+};
+
 /**
  * The companion canvas's own graph (the scaffold store). `marks` default to what the graph
  * itself says (`scaffoldMarksOf`): nothing for a new campaign, the new ad sets of a copy.
@@ -781,6 +914,7 @@ export const lecturaFromCanvasGraph = (
   edges: readonly CampaignCanvasEdge[],
   marks: ReadonlyMap<string, ScaffoldMark> = scaffoldMarksOf(nodes, edges),
   platform: CampaignPlatform = 'meta',
+  uiTranslate?: LecturaCopy,
 ): LecturaModel => {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const targetsOf = (id: string) =>
@@ -830,7 +964,7 @@ export const lecturaFromCanvasGraph = (
             name: adSet.label,
             status: adSet.provenance?.metaStatus ?? null,
             budgetMinor: cbo ? null : toMinor(adSet.budgetAmount),
-            audience: audienceLineOf(audience),
+            audience: audienceLineOf(audience, uiTranslate),
             audienceId: audienceNode?.id ?? null,
             copiedFromName:
               audience?.mode === 'copied' ? (audience.copiedFromAdSetName ?? null) : null,
@@ -845,7 +979,7 @@ export const lecturaFromCanvasGraph = (
         status: campaign.provenance?.metaStatus ?? null,
         cbo,
         budgetMinor: cbo ? toMinor(campaign.campaignBudgetAmount) : null,
-        objective: OBJECTIVE_LABEL[campaign.objective] ?? null,
+        objective: objectiveLabelOf(campaign.objective, uiTranslate),
         adSets,
       };
     });
@@ -853,6 +987,7 @@ export const lecturaFromCanvasGraph = (
   return modelFromPlainScaffold(
     { campaigns, currency, platform, truncated: false },
     (id) => marks.get(id) ?? NO_MARK,
+    uiTranslate,
   );
 };
 
@@ -879,9 +1014,15 @@ export type ScaffoldTreeSource = {
  */
 export const campaignViewFromScaffoldRows = (
   tree: ScaffoldTreeSource,
-  options: { currency: string | null; diff?: StructureDiff | null; platform?: CampaignPlatform },
+  options: {
+    currency: string | null;
+    diff?: StructureDiff | null;
+    platform?: CampaignPlatform;
+    uiTranslate?: LecturaCopy;
+  },
 ): LecturaModel => {
-  const marks = marksFromStructureDiff(options.diff);
+  const { uiTranslate } = options;
+  const marks = marksFromStructureDiff(options.diff, uiTranslate);
   const campaign = tree.campaign;
   const adSets = tree.adSets.map(
     (adSet): PlainAdSet => ({
@@ -909,7 +1050,7 @@ export const campaignViewFromScaffoldRows = (
       campaigns: [
         {
           id: campaign?.pathKey ?? 'c0',
-          name: campaign?.name ?? 'Campaign',
+          name: campaign?.name ?? (uiTranslate ? uiTranslate('campaign_268286d') : 'Campaign'),
           status: null,
           cbo: campaign?.budgetMinor !== null && campaign?.budgetMinor !== undefined,
           budgetMinor: campaign?.budgetMinor ?? null,
@@ -922,6 +1063,7 @@ export const campaignViewFromScaffoldRows = (
       truncated: false,
     },
     (id) => marks.get(id) ?? NO_MARK,
+    uiTranslate,
   );
 };
 
@@ -956,8 +1098,11 @@ const fieldValue = (node: StructureNode, key: string): StructureNode['fields'][n
  * and a copy's `diff` marks them. A truncated frame carries the campaigns only — the model
  * says so, and the scaffold card and canvas hold the rest.
  */
-export const campaignViewFromStructure = (structure: CampaignStructurePayload): LecturaModel => {
-  const marks = marksFromStructureDiff(structure.diff);
+export const campaignViewFromStructure = (
+  structure: CampaignStructurePayload,
+  uiTranslate?: LecturaCopy,
+): LecturaModel => {
+  const marks = marksFromStructureDiff(structure.diff, uiTranslate);
   let currency: string | null = null;
   const budgetOf = (node: StructureNode, key: string): number | null => {
     const money = minorFromWordedMoney(fieldValue(node, key)?.value);
@@ -1019,6 +1164,7 @@ export const campaignViewFromStructure = (structure: CampaignStructurePayload): 
   return modelFromPlainScaffold(
     { campaigns, currency, platform: platformOfSource(structure), truncated: structure.truncated },
     (id) => marks.get(id) ?? NO_MARK,
+    uiTranslate,
   );
 };
 

@@ -85,15 +85,25 @@ const SKIP_REASONS: Record<string, string> = {
 function counts(
   fields: Fields,
   spec: [string, string][],
+  uiTranslate?: ScaleCopy,
   uiLocale: UiLocale = 'en',
 ): LifecycleFact[] {
   const facts: LifecycleFact[] = [];
   for (const [key, label] of spec) {
     const value = readNumber(fields[key]);
     if (value != null)
-      facts.push({ label, value: value.toLocaleString(intlNumberLocale(uiLocale)) });
+      facts.push({
+        label: uiTranslate ? uiTranslate('lifecycleFactLabel', { fact: key }) : label,
+        value: value.toLocaleString(intlNumberLocale(uiLocale)),
+      });
   }
   return facts;
+}
+
+/** Why a cycle skipped, in words; an engine reason nothing here knows is named as it came. */
+function skipReason(reason: string, uiTranslate?: ScaleCopy): string {
+  if (uiTranslate) return uiTranslate('lifecycleSkipReason', { reason, raw: reason });
+  return SKIP_REASONS[reason] ?? `Skipped: ${reason}.`;
 }
 
 /** The drifted ad sets a roster_drift_detected row carries, as "name (id)" lines. Names,
@@ -162,7 +172,7 @@ export function readLifecycleRow(
       if (skipped) {
         return {
           title: uiTranslate ? uiTranslate('cycle_skipped_c2c666a') : 'Cycle skipped',
-          summary: SKIP_REASONS[skipped] ?? `Skipped: ${skipped}.`,
+          summary: skipReason(skipped, uiTranslate),
           facts: [],
           detail: [],
         };
@@ -170,14 +180,18 @@ export function readLifecycleRow(
       return {
         title: uiTranslate ? uiTranslate('cycle_complete_716f25e') : 'Cycle complete',
         summary: null,
-        facts: counts(fields, [
-          ['snapshotCount', 'Ad sets scored'],
-          ['recommendations', 'Recommendations'],
-          ['applied', 'Applied'],
-          ['held', 'Held for approval'],
-          ['deduped', 'Already applied'],
-          ['failed', 'Failed'],
-        ]),
+        facts: counts(
+          fields,
+          [
+            ['snapshotCount', 'Ad sets scored'],
+            ['recommendations', 'Recommendations'],
+            ['applied', 'Applied'],
+            ['held', 'Held for approval'],
+            ['deduped', 'Already applied'],
+            ['failed', 'Failed'],
+          ],
+          uiTranslate,
+        ),
         detail: [],
       };
     }
@@ -186,7 +200,7 @@ export function readLifecycleRow(
       const reason = readText(fields.reason);
       return {
         title: uiTranslate ? uiTranslate('cycle_skipped_c2c666a') : 'Cycle skipped',
-        summary: (reason && SKIP_REASONS[reason]) ?? (reason ? `Skipped: ${reason}.` : null),
+        summary: reason ? skipReason(reason, uiTranslate) : null,
         facts: [],
         detail: [],
       };
@@ -195,7 +209,11 @@ export function readLifecycleRow(
     case 'cycle_failed':
       return {
         title: uiTranslate ? uiTranslate('cycle_failed_8b702bf') : 'Cycle failed',
-        summary: readText(fields.error) ?? 'The cycle threw before it finished.',
+        summary:
+          readText(fields.error) ??
+          (uiTranslate
+            ? uiTranslate('lifecycleSummary', { event: 'cycle_failed' })
+            : 'The cycle threw before it finished.'),
         facts: [],
         detail: [],
       };
@@ -205,14 +223,22 @@ export function readLifecycleRow(
       const adsets = driftedAdsets(fields);
       return {
         title: uiTranslate ? uiTranslate('roster_drift_d0f7096') : 'Roster drift',
-        summary:
-          missing == null
+        summary: uiTranslate
+          ? uiTranslate('lifecycleRosterDriftSummary', {
+              hasCount: missing == null ? 'no' : 'yes',
+              missing: missing ?? 0,
+            })
+          : missing == null
             ? 'Enrolled ad sets no longer appear in the account’s live fleet.'
             : `${missing} enrolled ad set${missing === 1 ? '' : 's'} no longer appear${missing === 1 ? 's' : ''} in the account’s live fleet — paused, deleted, or moved to campaign budget. Only a human can release them from the roster.`,
-        facts: counts(fields, [
-          ['seen', 'Still present'],
-          ['missing', 'Missing'],
-        ]),
+        facts: counts(
+          fields,
+          [
+            ['seen', 'Still present'],
+            ['missing', 'Missing'],
+          ],
+          uiTranslate,
+        ),
         detail: adsets,
       };
     }
@@ -221,11 +247,17 @@ export function readLifecycleRow(
       const failures = applyFailures(fields);
       return {
         title: uiTranslate ? uiTranslate('some_writes_failed_10c7e11') : 'Some writes failed',
-        summary: 'The cycle wrote part of what it decided; these did not land on Meta.',
-        facts: counts(fields, [
-          ['applied', 'Applied'],
-          ['failed', 'Failed'],
-        ]),
+        summary: uiTranslate
+          ? uiTranslate('lifecycleSummary', { event: 'apply_partial_failure' })
+          : 'The cycle wrote part of what it decided; these did not land on Meta.',
+        facts: counts(
+          fields,
+          [
+            ['applied', 'Applied'],
+            ['failed', 'Failed'],
+          ],
+          uiTranslate,
+        ),
         detail: failures,
       };
     }
@@ -237,7 +269,9 @@ export function readLifecycleRow(
           : 'Results could not be saved',
         summary:
           readText(fields.error) ??
-          'The writes happened on Meta but recording them failed. The apply ledger is still authoritative.',
+          (uiTranslate
+            ? uiTranslate('lifecycleSummary', { event: 'apply_results_persist_failed' })
+            : 'The writes happened on Meta but recording them failed. The apply ledger is still authoritative.'),
         facts: [],
         detail: [],
       };
@@ -249,14 +283,23 @@ export function readLifecycleRow(
         title: uiTranslate
           ? uiTranslate('malformed_snapshots_skipped_cd039fd')
           : 'Malformed snapshots skipped',
-        summary:
-          malformed != null && total != null
+        summary: uiTranslate
+          ? uiTranslate('lifecycleMalformedSummary', {
+              hasCount: malformed != null && total != null ? 'yes' : 'no',
+              malformed: malformed ?? 0,
+              total: total ?? 0,
+            })
+          : malformed != null && total != null
             ? `${malformed} of ${total} snapshot rows could not be read and were dropped before scoring.`
             : 'Some snapshot rows could not be read and were dropped before scoring.',
-        facts: counts(fields, [
-          ['malformed', 'Dropped'],
-          ['total', 'Rows read'],
-        ]),
+        facts: counts(
+          fields,
+          [
+            ['malformed', 'Dropped'],
+            ['total', 'Rows read'],
+          ],
+          uiTranslate,
+        ),
         detail: [],
       };
     }

@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { ChartError, ChartSkeleton } from '../../../charts/ChartStates';
 import * as typeScale from '../../../typeScale';
 import { useOptimizerAdAccounts, useOptimizerPlatformCards } from '../../../useOptimizerData';
+import { useBoardText } from '../../board/boardText';
 import type { ModuleFrameState } from '../../board/ModuleFrame';
 import { platformCardOf } from '../../platformCards/platformCardModel';
 import { windowRangeLabel } from '../../platforms/googleAdsOverviewModel';
@@ -145,14 +146,15 @@ export function LensBody<T>({
   testId: string;
   children: (data: T) => ReactNode;
 }) {
+  const word = useBoardText();
   if (state.status === 'loading') return <ChartSkeleton className={SKELETON_HEIGHT[size]} />;
   if (state.status === 'error') {
-    return <ChartError message={state.message} onRetry={state.retry} />;
+    return <ChartError message={word(state.message)} onRetry={state.retry} />;
   }
   if (state.status === 'missing') {
     return (
       <p className="text-muted-foreground text-xs" data-testid={`${testId}-missing`}>
-        {state.reason}
+        {word(state.reason)}
       </p>
     );
   }

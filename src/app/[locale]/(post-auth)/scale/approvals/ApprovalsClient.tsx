@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import * as React from 'react';
 import { FocusComposer } from '@/components/approvals/FocusComposer';
 import { KeymapHint } from '@/components/approvals/KeymapHint';
@@ -13,7 +13,7 @@ import { PageHeader } from '@/components/shared/PageHeader';
 import { ErrorRetryState } from '@/components/shared/state/ErrorRetryState';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { loadFailureMessage } from '@/lib/api/loadFailure';
+import { loadFailureCause, loadFailureMessage } from '@/lib/api/loadFailure';
 import { useDryRunMode, usePendingActions } from '@/lib/approvals/queries';
 import { useApprovalsStore } from '@/lib/approvals/store';
 
@@ -24,6 +24,7 @@ type Props = {
 
 export default function ApprovalsClient({ brandProfileId, brandName }: Props) {
   const uiText = useTranslations('scale');
+  const uiLocale = useLocale();
   const status = useApprovalsStore((s) => s.statusFilter);
   const viewMode = useApprovalsStore((s) => s.viewMode);
   const setViewMode = useApprovalsStore((s) => s.setViewMode);
@@ -102,7 +103,8 @@ export default function ApprovalsClient({ brandProfileId, brandName }: Props) {
         }
         description={
           <span className="font-data">
-            {brandName} <span className="opacity-50">·</span> {total} {status.toLowerCase()}
+            {brandName} <span className="opacity-50">·</span>{' '}
+            {uiText('approvalsStatusCount', { count: total, status })}
           </span>
         }
         action={<KeymapHint />}
@@ -111,7 +113,12 @@ export default function ApprovalsClient({ brandProfileId, brandName }: Props) {
       {queueUnavailable ? (
         <ErrorRetryState
           className="min-h-[220px]"
-          message={loadFailureMessage('the approvals queue', list.error)}
+          message={
+            // The server's own sentence is English: only an English reader gets it.
+            uiLocale === 'en'
+              ? loadFailureMessage('the approvals queue', list.error)
+              : uiText('approvalsQueueLoadFailure', { cause: loadFailureCause(list.error) })
+          }
           onRetry={() => void list.refetch()}
           title={uiText('couldn_t_load_the_approvals_queue_baf6f42')}
         />

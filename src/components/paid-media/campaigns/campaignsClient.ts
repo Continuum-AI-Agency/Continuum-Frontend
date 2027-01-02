@@ -12,11 +12,15 @@ import {
   type JainaOperatorAction,
   jainaMetaEntityStatusReadBackSchema,
 } from '@continuum/contracts';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
 import { z } from 'zod';
 import type { OperatorActionResult } from '@/hooks/useJainaOperatorAction';
-import { loadFailureWhy } from '@/lib/api/loadFailure';
+import { LocalizedUiError } from '@/i18n/errorMessages';
+import { type LoadFailureCause, loadFailureCause, loadFailureWhy } from '@/lib/api/loadFailure';
 import { createConversationSessionResponseSchema } from '@/lib/jaina/conversations';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 
 export type EntityLevel = 'campaign' | 'adset' | 'ad';
 
@@ -131,13 +135,45 @@ export const CAMPAIGN_STATUSES = 'ACTIVE,ARCHIVED,CAMPAIGN_PAUSED,IN_PROCESS,PAU
 export class ScaleLoadError extends Error {
   readonly errorCode?: string;
   readonly retryAfter?: number;
+  /** What kind of failure the transport reported, for readers who do not get `message`. */
+  readonly failure: LoadFailureCause;
 
-  constructor(message: string, errorCode?: string, retryAfter?: number) {
+  constructor(
+    message: string,
+    errorCode?: string,
+    retryAfter?: number,
+    failure: LoadFailureCause = 'unknown',
+  ) {
     super(message);
     this.name = 'ScaleLoadError';
     this.errorCode = errorCode;
     this.retryAfter = retryAfter;
+    this.failure = failure;
   }
+}
+
+const LOAD_FAILURE_WHY = {
+  timeout: 'the_server_didn_t_answer_in_time_6d9fda3',
+  offline: 'no_connection_to_the_server_b6b599e',
+  server_error: 'the_service_answered_with_an_error_0727d89',
+  unexpected_shape: 'the_data_came_back_in_an_unexpected_shape_3316716',
+  refused: 'the_request_was_refused_c436166',
+} as const satisfies Record<Exclude<LoadFailureCause, 'unknown'>, string>;
+
+/**
+ * The "why" under "Couldn't load campaigns", in the reader's language. The function writes its
+ * own sentence in English, so only an English reader gets `message` word for word; anyone else
+ * reads the kind of failure in their own words.
+ */
+export function scaleLoadFailureWhy(
+  error: ScaleLoadError,
+  uiTranslate: ScaleCopy,
+  uiLocale: string,
+): string {
+  if (uiLocale === 'en') return error.message;
+  return error.failure === 'unknown'
+    ? uiTranslate('metaDidNotAnswer')
+    : uiTranslate(LOAD_FAILURE_WHY[error.failure]);
 }
 
 /**
@@ -158,7 +194,7 @@ async function toLoadError(error: { message: string; context?: unknown }): Promi
     (typeof payload?.error === 'string' ? loadFailureWhy(new Error(payload.error)) : null) ??
     loadFailureWhy(error) ??
     'Meta did not answer.';
-  return new ScaleLoadError(why, payload?.errorCode, payload?.retryAfter);
+  return new ScaleLoadError(why, payload?.errorCode, payload?.retryAfter, loadFailureCause(error));
 }
 
 const budgetSchema = z
@@ -341,9 +377,17 @@ const LEVEL_NOUN: Record<EntityLevel, string> = { campaign: 'campaign', adset: '
 
 export const levelNoun = (level: EntityLevel): string => LEVEL_NOUN[level];
 
-export const DEFAULT_PAUSE_REASON = 'Paused from Scale › Campaigns';
-export const DEFAULT_UNPAUSE_REASON = 'Unpaused from Scale › Campaigns';
+export const DEFAULT_PAUSE_REASON = 'Paused from Paid › Campaigns';
+export const DEFAULT_UNPAUSE_REASON = 'Unpaused from Paid › Campaigns';
 const REASON_MAX = 500;
+
+/** The reason the sheet pre-fills and a blank reason falls back to, in the reader's language. */
+export function defaultStatusReason(pause: boolean, uiTranslate?: ScaleCopy): string {
+  if (uiTranslate) {
+    return uiTranslate('entityStatusDefaultReason', { action: pause ? 'pause' : 'unpause' });
+  }
+  return pause ? DEFAULT_PAUSE_REASON : DEFAULT_UNPAUSE_REASON;
+}
 
 /**
  * The ONE place a row becomes an operator action. `expected_status` is the status the row was
@@ -354,6 +398,7 @@ export function buildEntityStatusAction(
   row: Pick<ScaleEntityRow, 'id' | 'status'>,
   level: EntityLevel,
   reason?: string,
+  uiTranslate?: ScaleCopy,
 ): JainaOperatorAction | null {
   const written = reason?.trim().slice(0, REASON_MAX);
   const status = row.status.toUpperCase();
@@ -361,13 +406,21 @@ export function buildEntityStatusAction(
   if (status === 'ACTIVE') {
     return {
       tool: 'pause_meta_entity',
-      input: { ...base, reason: written || DEFAULT_PAUSE_REASON, expected_status: 'ACTIVE' },
+      input: {
+        ...base,
+        reason: written || defaultStatusReason(true, uiTranslate),
+        expected_status: 'ACTIVE',
+      },
     };
   }
   if (status === 'PAUSED') {
     return {
       tool: 'activate_meta_entity',
-      input: { ...base, reason: written || DEFAULT_UNPAUSE_REASON, expected_status: 'PAUSED' },
+      input: {
+        ...base,
+        reason: written || defaultStatusReason(false, uiTranslate),
+        expected_status: 'PAUSED',
+      },
     };
   }
   return null;
@@ -378,14 +431,23 @@ export function describeEntityStatusAction(
   action: JainaOperatorAction,
   row: Pick<ScaleEntityRow, 'name'>,
   level: EntityLevel,
+  uiTranslate?: ScaleCopy,
 ): string {
-  const verb = action.tool === 'pause_meta_entity' ? 'Pause' : 'Unpause';
-  return `${verb} ${levelNoun(level)} "${row.name}"`;
+  const pause = action.tool === 'pause_meta_entity';
+  if (uiTranslate) {
+    return uiTranslate('entityStatusAsk', {
+      action: pause ? 'pause' : 'unpause',
+      level,
+      name: row.name,
+    });
+  }
+  return `${pause ? 'Pause' : 'Unpause'} ${levelNoun(level)} "${row.name}"`;
 }
 
 export type EntityStatusOutcome =
   | { kind: 'read_back'; readBack: JainaMetaEntityStatusReadBack }
-  | { kind: 'refused'; code: string | null; message: string }
+  /** `message` is the tool's own words; null when it gave none. */
+  | { kind: 'refused'; code: string | null; message: string | null }
   | { kind: 'unreported' };
 
 /** Reads the tool's result honestly: Meta's read-back, the tool's refusal, or neither. */
@@ -405,10 +467,7 @@ export function readEntityStatusOutcome(result: OperatorActionResult): EntitySta
     return {
       kind: 'refused',
       code: typeof error.code === 'string' ? error.code : null,
-      message:
-        typeof error.message === 'string' && error.message.length > 0
-          ? error.message
-          : 'Meta refused the change.',
+      message: typeof error.message === 'string' && error.message.length > 0 ? error.message : null,
     };
   }
   return { kind: 'unreported' };
@@ -422,6 +481,8 @@ export async function ensureOperationsSession(args: {
   brandId: string;
   adAccountId: string;
   sessionId: string;
+  /** When given, a failure is thrown in the reader's language. */
+  uiTranslate?: ScaleCopy;
 }): Promise<string> {
   const response = await fetch('/api/agents/jaina/chat/conversations', {
     method: 'POST',
@@ -433,11 +494,19 @@ export async function ensureOperationsSession(args: {
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => '');
+    if (args.uiTranslate) {
+      console.error('[campaignsClient] Jaina session failed', response.status, detail);
+      throw new LocalizedUiError(args.uiTranslate('jainaSessionOpenFailed'));
+    }
     throw new Error(detail || 'Could not open a Jaina session for this action.');
   }
   const parsed = createConversationSessionResponseSchema.safeParse(
     await response.json().catch(() => null),
   );
-  if (!parsed.success) throw new Error('Jaina returned an invalid session.');
+  if (!parsed.success) {
+    throw args.uiTranslate
+      ? new LocalizedUiError(args.uiTranslate('jainaSessionInvalid'))
+      : new Error('Jaina returned an invalid session.');
+  }
   return parsed.data.session_id;
 }

@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
 import { ProductGate } from '@/components/billing/ProductGate';
 import { resolveAutomationDeploymentEnvironment } from '@/lib/automations/access';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
@@ -27,7 +28,7 @@ export default async function PaidMediaPage({
   if (denied) return denied;
 
   const activeBrand = brandSummaries.find((brand) => brand.id === activeBrandId);
-  const brandName = activeBrand?.name ?? 'Untitled brand';
+  const brandName = activeBrand?.name ?? (await getTranslations('scale'))('untitledBrand');
 
   // Campaign indexes load client-side after account selection to avoid a sequential
   // server waterfall.

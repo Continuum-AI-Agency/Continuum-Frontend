@@ -444,11 +444,16 @@ export type OpenAiPublishStepTranslate = (
 export function describeOpenAiPublishStep(
   step: OpenAiPublishStep,
   translate?: OpenAiPublishStepTranslate,
+  /** Words one changed field ("start time") in the reader's language. */
+  translateField?: (field: string) => string,
 ): string {
   if (translate)
     return translate(step.kind, {
       label: step.label,
-      changed: 'changed' in step ? step.changed.join(', ') : '',
+      changed:
+        'changed' in step
+          ? step.changed.map((field) => (translateField ? translateField(field) : field)).join(', ')
+          : '',
       entity: step.kind === 'archive' ? step.entity : '',
     });
   switch (step.kind) {

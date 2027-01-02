@@ -15,7 +15,6 @@ import { SetupAdvisor } from '../../advisor/SetupAdvisor';
 import { formatCpa, formatCurrency, humanize } from '../../format';
 import { applyModePill } from '../../reportModel';
 import * as typeScale from '../../typeScale';
-import { TIER_COPY } from '../fields/TierCards';
 import { PLATFORM_NAMES } from '../platforms/platformTabsModel';
 import {
   channelTypeSummary,
@@ -44,9 +43,14 @@ type WizardSummaryProps = {
 };
 
 /** " (Search 1 · Performance Max 1)" for a platform's ticked campaigns, or nothing. */
-function channelTypesOf(draft: WizardDraft, platform: string): string {
+function channelTypesOf(
+  draft: WizardDraft,
+  platform: string,
+  uiTranslate?: ReturnType<typeof useTranslations<'scale'>>,
+): string {
   const summary = channelTypeSummary(
     selectedMembers(draft).filter((member) => member.platform === platform),
+    uiTranslate,
   );
   return summary ? ` (${summary})` : '';
 }
@@ -119,11 +123,11 @@ export function WizardSummary({
           <p className={`${typeScale.label} font-medium text-muted-foreground`}>
             {uiText('manages_930f87c')}
           </p>
-          {selectionByPlatform(draft).length === 0 ? (
+          {selectionByPlatform(draft, uiText).length === 0 ? (
             <p className="text-foreground text-sm">{uiText('nothing_selected_yet_09245a7')}</p>
           ) : (
             <ul className="space-y-0.5">
-              {selectionByPlatform(draft).map((entry) => (
+              {selectionByPlatform(draft, uiText).map((entry) => (
                 <li
                   className="text-foreground text-sm tabular-nums"
                   data-platform={entry.platform}
@@ -131,7 +135,7 @@ export function WizardSummary({
                   key={entry.platform}
                 >
                   {PLATFORM_NAMES[entry.platform]} · {entry.label}
-                  {entry.platform === 'meta' ? '' : channelTypesOf(draft, entry.platform)}
+                  {entry.platform === 'meta' ? '' : channelTypesOf(draft, entry.platform, uiText)}
                   {entry.platform === 'meta' && selectedBudgetSum > 0
                     ? uiText('template_1642ab5261f5', {
                         v0: formatCurrency(selectedBudgetSum, currency, uiLocale),
@@ -188,7 +192,8 @@ export function WizardSummary({
           : uiText('unpaced_246d20a')}
       </Row>
       <Row label={uiText('applies_moves_31a3b21')} pending={planPending}>
-        {applyModePill(draft.applyMode, optimizerText)?.label ?? TIER_COPY[draft.applyMode].title}
+        {applyModePill(draft.applyMode, optimizerText)?.label ??
+          uiText('wizardTierTitle', { mode: draft.applyMode })}
         {draft.applyMode === 'autopilot' && draft.maxChangePct
           ? uiText('template_553611db9e7c', { v0: draft.maxChangePct })
           : ''}

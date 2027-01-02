@@ -330,9 +330,9 @@ export function CreativeSection({ node }: { node: CampaignCanvasNodeMap['creativ
       }) !== null,
   );
   const generateBlockedBecause = isDirty
-    ? 'Save first — Jaina fills the saved version.'
+    ? uiText('save_first_jaina_fills_the_saved_version_ff4e5ad')
     : !feedsSavedAd
-      ? 'Connect this creative to a saved ad first.'
+      ? uiText('canvasConnectCreativeToSavedAd')
       : null;
 
   const format = data.assetType ?? 'image';

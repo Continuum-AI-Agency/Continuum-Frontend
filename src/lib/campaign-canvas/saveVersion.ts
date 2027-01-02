@@ -30,6 +30,7 @@ import {
   paidScaffoldVersionSaveResponseSchema,
   toMinorUnits,
 } from '@continuum/contracts';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
 import type {
   AdData,
   AdSetData,
@@ -39,12 +40,19 @@ import type {
   CampaignData,
   CreativeData,
 } from '@/CampaignCanvas/types';
-import { collectOrphanNodes } from '@/CampaignCanvas/validation/orphanRelationships';
+import { localizeNodeOptionCopy } from '@/CampaignCanvas/types/nodeOptionPresentation';
+import { bidStrategyLabel } from '@/CampaignCanvas/types/nodeOptions';
+import {
+  collectOrphanNodes,
+  ORPHAN_REASON_TEXT,
+} from '@/CampaignCanvas/validation/orphanRelationships';
 import { ApiError } from '@/lib/api/errors';
 import { http } from '@/lib/api/http';
 import type { PaidScaffoldNodeRow } from '@/lib/paid-media/scaffoldTree';
 import { AUDIENCE_MARK, CREATIVE_MARK, draftFieldProvenance } from './fieldProvenance';
 import type { CanvasHydration } from './hydrate';
+
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 
 /** A save the canvas cannot even send, named per node so the person can fix it. */
 export class CanvasSaveError extends Error {
@@ -94,11 +102,16 @@ export function isHttpUrl(value: string): boolean {
 }
 
 /** A link field: blank is "not set"; anything else must be http(s) or the save names it. */
-const linkOf = (value: string | undefined, field: string, issues: string[]): string | null => {
+const linkOf = (
+  value: string | undefined,
+  field: string,
+  issues: string[],
+  worded?: (link: string) => string,
+): string | null => {
   const trimmed = value?.trim();
   if (!trimmed) return null;
   if (!isHttpUrl(trimmed)) {
-    issues.push(`${field} "${trimmed}" is not an http(s) link.`);
+    issues.push(worded ? worded(trimmed) : `${field} "${trimmed}" is not an http(s) link.`);
     return null;
   }
   return trimmed;
@@ -143,13 +156,26 @@ export const broadTargetingOf = (audience: AudienceData): PaidScaffoldBroadTarge
 export const creativeOf = (
   creative: CreativeData | undefined,
   issues: string[] = [],
+  uiTranslate?: ScaleCopy,
 ): PaidScaffoldCreative | null => {
   if (!creative) return null;
   if (creative.assetType === 'carousel') {
     const cards = (creative.cards ?? []).map((card, index) => ({
       asset_id: card.mediaId,
       headline: text(card.headline, 255),
-      link: linkOf(card.linkUrl, `${creative.label}: card ${index + 1} link`, issues),
+      link: linkOf(
+        card.linkUrl,
+        `${creative.label}: card ${index + 1} link`,
+        issues,
+        uiTranslate
+          ? (link) =>
+              uiTranslate('canvasSaveCardLinkInvalid', {
+                name: creative.label,
+                index: index + 1,
+                link,
+              })
+          : undefined,
+      ),
     }));
     return cards.length > 0 ? { format: 'carousel', cards } : null;
   }
@@ -261,8 +287,7 @@ export const campaignFieldsOf = (
   data: CampaignData,
   row: PaidScaffoldNodeRow | undefined,
   currency: string | null | undefined,
-): Pick<PaidScaffoldDraftNode, 'budget_mode' | 'campaign_daily_budget_minor_units'> &
-  BidKeys => {
+): Pick<PaidScaffoldDraftNode, 'budget_mode' | 'campaign_daily_budget_minor_units'> & BidKeys => {
   const budgetMode = kept(data.budgetMode, row?.budgetMode);
   if (budgetMode !== 'cbo') {
     return { budget_mode: budgetMode, campaign_daily_budget_minor_units: null, ...NO_BID };
@@ -315,6 +340,7 @@ export const adSetFieldsOf = (
 export const namedFieldIssues = (
   nodes: readonly Pick<PaidScaffoldDraftNode, 'level' | 'path_key' | 'name'>[],
   issues: readonly string[],
+  uiTranslate?: ScaleCopy,
 ): string[] => {
   const wheres = nodes
     .map((node) => ({ where: `${node.level} ${node.path_key}`, name: node.name }))
@@ -324,8 +350,104 @@ export const namedFieldIssues = (
       ({ where }) => issue.startsWith(where) && /^[\s:]/.test(issue.slice(where.length)),
     );
     if (!match) return issue;
-    return `${match.name}: ${issue.slice(match.where.length).replace(/^:?\s*/, '')}`;
+    const rule = issue.slice(match.where.length).replace(/^:?\s*/, '');
+    const worded = uiTranslate ? fieldIssueWords(rule, uiTranslate) : null;
+    return `${match.name}: ${worded?.text ?? rule}`;
   });
+};
+
+const FORBID_REASONS: Record<string, string> = {
+  'campaign only': 'campaign_only',
+  'ad set only': 'adset_only',
+  'ad only': 'ad_only',
+  'an ad carries no bid': 'ad_no_bid',
+  'only a CBO campaign holds a budget': 'cbo_only_budget',
+  'under ABO each ad set holds its own bid': 'abo_adset_bid',
+  'its campaign uses CBO and holds the budget': 'cbo_budget',
+  'its campaign uses CBO and holds the bid strategy': 'cbo_bid',
+};
+
+/**
+ * One of the contract's field rules (`paidScaffoldFullFieldIssues`, its subject already cut off:
+ * "uses COST_CAP and needs bid_amount_minor_units") in the reader's language. `standalone`: the
+ * sentence names its own field and reads without a subject. Null for a rule this does not know,
+ * so the caller keeps the contract's own words.
+ */
+export const fieldIssueWords = (
+  rule: string,
+  uiTranslate: ScaleCopy,
+): { text: string; standalone: boolean } | null => {
+  const strategy = (value: string) => localizeNodeOptionCopy(bidStrategyLabel(value), uiTranslate);
+  const said = (text: string) => ({ text, standalone: false });
+  if (rule === 'uses campaign budget (CBO) and needs campaign_daily_budget_minor_units') {
+    return said(uiTranslate('canvasFieldIssueCboNeedsBudget'));
+  }
+  if (rule === "names bid_amount_minor_units but its CBO campaign's strategy takes no amount") {
+    return said(uiTranslate('canvasFieldIssueCboBidAmount'));
+  }
+  if (rule === 'uses LOWEST_COST_WITH_MIN_ROAS and needs roas_floor') {
+    return said(
+      uiTranslate('canvasFieldIssueNeedsRoasFloor', {
+        strategy: strategy('LOWEST_COST_WITH_MIN_ROAS'),
+      }),
+    );
+  }
+  if (rule === 'names roas_floor but its bid strategy is not LOWEST_COST_WITH_MIN_ROAS') {
+    return said(
+      uiTranslate('canvasFieldIssueRoasWrongStrategy', {
+        strategy: strategy('LOWEST_COST_WITH_MIN_ROAS'),
+      }),
+    );
+  }
+  if (rule === 'bids a ROAS floor and must optimize for VALUE') {
+    return said(uiTranslate('canvasFieldIssueRoasNeedsValue'));
+  }
+  if (rule === 'ends at or before it starts; end_time must be after start_time') {
+    return said(uiTranslate('canvasFieldIssueEndBeforeStart'));
+  }
+  if (rule === 'has an end_time already in the past') {
+    return said(uiTranslate('canvasFieldIssueEndInPast'));
+  }
+  if (rule.startsWith('url_tags is a bare query string')) {
+    return { text: uiTranslate('canvasFieldIssueUrlTags'), standalone: true };
+  }
+  const needsAmount = /^uses ([A-Z_]+) and needs bid_amount_minor_units$/.exec(rule);
+  if (needsAmount) {
+    return said(
+      uiTranslate('canvasFieldIssueNeedsBidAmount', {
+        strategy: strategy(needsAmount[1] ?? ''),
+      }),
+    );
+  }
+  const noAmount = /^names bid_amount_minor_units but (.+) takes no amount$/.exec(rule);
+  if (noAmount) {
+    const named = noAmount[1] ?? '';
+    return said(
+      uiTranslate('canvasFieldIssueNoBidAmount', {
+        strategy:
+          named === 'an uncapped bid'
+            ? uiTranslate('canvasFieldIssueUncappedBid')
+            : strategy(named),
+      }),
+    );
+  }
+  const omit = /^must omit ([a-z_]+) \((.+)\)$/.exec(rule);
+  if (omit) {
+    const reason = omit[2] ?? '';
+    return said(
+      uiTranslate('canvasFieldIssueMustOmit', {
+        field: omit[1] ?? '',
+        reason: FORBID_REASONS[reason] ?? reason,
+      }),
+    );
+  }
+  return null;
+};
+
+/** An orphan's reason ("this ad is not under an ad set…") as the catalog words it. */
+const orphanReasonText = (reason: string, uiTranslate: ScaleCopy): string => {
+  const kind = Object.entries(ORPHAN_REASON_TEXT).find(([, text]) => text === reason)?.[0];
+  return kind ? uiTranslate('canvasOrphanReason', { kind: kind.replaceAll('-', '_') }) : reason;
 };
 
 const nonEmpty = (values: string[] | undefined): string[] | null =>
@@ -447,8 +569,11 @@ export function buildScaffoldSaveRequest(params: {
   hydration: CanvasHydration;
   /** The clock an end date is judged against. */
   now?: number;
+  /** Words the refusals in the reader's language; English without. */
+  uiTranslate?: ScaleCopy;
 }): PaidScaffoldVersionSaveRequest {
-  const { nodes, edges, hydration, now = Date.now() } = params;
+  const { nodes, edges, hydration, now = Date.now(), uiTranslate } = params;
+  const notYet = uiTranslate ? uiTranslate('canvasSaveNotYet') : 'This canvas cannot be saved yet.';
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const rowOf = (node: CampaignCanvasNode): PaidScaffoldNodeRow | undefined =>
     node.data.provenance ? hydration.sourceRows[node.data.provenance.sourceId] : undefined;
@@ -466,9 +591,14 @@ export function buildScaffoldSaveRequest(params: {
 
   const campaigns = nodes.filter((node) => node.type === 'campaign');
   if (campaigns.length !== 1) {
-    throw new CanvasSaveError('A scaffold saves exactly one campaign.', [
-      `The canvas has ${campaigns.length} campaigns.`,
-    ]);
+    throw new CanvasSaveError(
+      uiTranslate ? uiTranslate('canvasSaveOneCampaign') : 'A scaffold saves exactly one campaign.',
+      [
+        uiTranslate
+          ? uiTranslate('canvasSaveCampaignCount', { count: campaigns.length })
+          : `The canvas has ${campaigns.length} campaigns.`,
+      ],
+    );
   }
   const campaign = campaigns[0] as CampaignCanvasNode & { data: CampaignData };
   const campaignRow = rowOf(campaign);
@@ -476,7 +606,8 @@ export function buildScaffoldSaveRequest(params: {
   // Everything the walk below cannot reach would vanish from the saved version — refused by
   // name instead, so "Saved as vN" always means the whole canvas.
   const issues: string[] = collectOrphanNodes(nodes, edges).map(
-    (orphan) => `${orphan.label}: ${orphan.reason}.`,
+    (orphan) =>
+      `${orphan.label}: ${uiTranslate ? orphanReasonText(orphan.reason, uiTranslate) : orphan.reason}.`,
   );
   const objective = campaign.data.objective;
   // A drawn ad set has no product of its own; it belongs to the version's product, which
@@ -510,7 +641,9 @@ export function buildScaffoldSaveRequest(params: {
   };
   /** A feeding node (audience, creative) a person drew or edited gives its keys to its target. */
   const gaveThrough = (feeder: CampaignCanvasNode | undefined, mark: string) =>
-    Boolean(feeder && (!feeder.data.provenance || feeder.data.fieldProvenance?.[mark] === 'user_gave'));
+    Boolean(
+      feeder && (!feeder.data.provenance || feeder.data.fieldProvenance?.[mark] === 'user_gave'),
+    );
 
   const campaignDraft: PaidScaffoldDraftNode = {
     ...EMPTY_NODE,
@@ -539,15 +672,20 @@ export function buildScaffoldSaveRequest(params: {
     // A copied audience is a live ad set's targeting verbatim; no draft field can hold it, so
     // saving would quietly re-target the ad set. Refused by name, with where to edit it.
     if (audience?.mode === 'copied') {
+      const source = audience.copiedFromAdSetName ?? audience.label;
       issues.push(
-        paidScaffoldCopiedAudienceSaveIssue(audience.copiedFromAdSetName ?? audience.label),
+        uiTranslate
+          ? uiTranslate('canvasSaveCopiedAudience', { name: source })
+          : paidScaffoldCopiedAudienceSaveIssue(source),
       );
     }
     // A group node with no group picked would otherwise fall through to broad targeting built
     // from whatever the hidden broad fields still held.
     if (audience && isGroup && !audience.audienceGroupVersionId) {
       issues.push(
-        `${audience.label}: pick a published audience group, or switch the audience to Broad.`,
+        uiTranslate
+          ? uiTranslate('canvasSavePickGroup', { name: audience.label })
+          : `${audience.label}: pick a published audience group, or switch the audience to Broad.`,
       );
     }
 
@@ -603,12 +741,19 @@ export function buildScaffoldSaveRequest(params: {
         product_key: productKey,
         angle_key: angleKey,
         concept_key: adRow?.conceptKey ?? slug(ad.label),
-        link: linkOf(ad.linkUrl, `${ad.label}: destination URL`, issues),
+        link: linkOf(
+          ad.linkUrl,
+          `${ad.label}: destination URL`,
+          issues,
+          uiTranslate
+            ? (link) => uiTranslate('canvasSaveDestinationInvalid', { name: ad.label, link })
+            : undefined,
+        ),
         message: text(ad.primaryText, 2_200),
         headline: text(ad.headline, 255),
         description: text(ad.description, 255),
         call_to_action_type: ad.callToAction || null,
-        creative: creativeOf(creative, issues),
+        creative: creativeOf(creative, issues, uiTranslate),
         url_tags: keptText(ad.urlTags, adRow?.urlTags),
       };
       adDraft.field_provenance = provenanceFor(
@@ -620,10 +765,10 @@ export function buildScaffoldSaveRequest(params: {
     });
   });
 
-  issues.push(...namedFieldIssues(draft, paidScaffoldFullFieldIssues(draft, now)));
+  issues.push(...namedFieldIssues(draft, paidScaffoldFullFieldIssues(draft, now), uiTranslate));
 
   if (issues.length > 0) {
-    throw new CanvasSaveError('This canvas cannot be saved yet.', issues);
+    throw new CanvasSaveError(notYet, issues);
   }
 
   const parsed = paidScaffoldVersionSaveRequestSchema.safeParse({
@@ -641,9 +786,16 @@ export function buildScaffoldSaveRequest(params: {
     const issues = parsed.error.issues.map((issue) => {
       const [, index, field] = issue.path;
       const node = typeof index === 'number' ? draft[index] : undefined;
+      if (uiTranslate) {
+        // The schema's own message is the library's English; the reader gets which field.
+        return uiTranslate('canvasSaveFieldInvalid', {
+          name: node?.name ?? hydration.scaffoldName,
+          field: String(field ?? index ?? ''),
+        });
+      }
       return node ? `${node.name}: ${String(field ?? '')} ${issue.message}`.trim() : issue.message;
     });
-    throw new CanvasSaveError('This canvas cannot be saved yet.', issues);
+    throw new CanvasSaveError(notYet, issues);
   }
   return parsed.data;
 }

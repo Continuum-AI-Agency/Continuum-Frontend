@@ -53,6 +53,7 @@ export function useVersionLine(
   line: VersionLine | null | undefined,
   currentId: string | null = null,
 ): VersionLineState {
+  const uiText = useTranslations('scale');
   const shown = showsVersionLine(line) ? line : null;
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [compare, setCompare] = React.useState(false);
@@ -66,8 +67,8 @@ export function useVersionLine(
   const current =
     currentId && shown?.versions.some((version) => version.id === currentId) ? currentId : null;
   const view = React.useMemo(
-    () => (shown ? versionViewOf(shown, selectedId ?? current, compare) : null),
-    [shown, selectedId, current, compare],
+    () => (shown ? versionViewOf(shown, selectedId ?? current, compare, uiText) : null),
+    [shown, selectedId, current, compare, uiText],
   );
   const drawnByPane = current ?? shown?.versions.at(-1)?.id ?? null;
   const reset = React.useCallback(() => {
@@ -151,7 +152,7 @@ export function VersionLineBar({ state }: { state: VersionLineState }) {
               data-applied={applied ? 'true' : 'false'}
             >
               {applied ? <Check className="size-3" aria-hidden /> : null}
-              {applied ? appliedLabelOf(view.model) : uiText('not_applied_yet_72470b1')}
+              {applied ? appliedLabelOf(view.model, uiText) : uiText('not_applied_yet_72470b1')}
             </button>
           </li>
         </ol>
@@ -180,7 +181,7 @@ export function VersionLineBar({ state }: { state: VersionLineState }) {
           {uiText.rich('version_against_previous_strong_summary_stron_18ab93d', {
             version: view.version.label,
             previous: view.previous.label,
-            summary: comparisonSummaryOf(view.comparison),
+            summary: comparisonSummaryOf(view.comparison, uiText),
             strong: (chunks) => <span className="font-medium text-foreground">{chunks}</span>,
           })}
         </p>
@@ -208,7 +209,8 @@ export function CampaignModelBody({
   mapTestIdPrefix?: string;
   mapHeader?: React.ReactNode;
 }) {
-  const map = React.useMemo(() => columnMapFromView(model), [model]);
+  const uiText = useTranslations('scale');
+  const map = React.useMemo(() => columnMapFromView(model, uiText), [model, uiText]);
   if (view === 'lectura') return <LecturaView key={drawKey} model={model} />;
   return (
     <ReactFlowProvider>

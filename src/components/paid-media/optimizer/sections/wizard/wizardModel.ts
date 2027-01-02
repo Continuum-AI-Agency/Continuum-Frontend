@@ -31,6 +31,7 @@ import {
   getOptimizationMetricDefinition,
   toMinorUnits,
 } from '@continuum/contracts';
+import type { UiLocale } from '@/i18n/config';
 import { humanize } from '../../format';
 import { goalCostCapAvailability } from '../goalCostCap/goalCostCapModel';
 import { PLATFORM_NAMES } from '../platforms/platformTabsModel';
@@ -189,27 +190,36 @@ const CHANNEL_TYPE_WORDS: Readonly<Record<string, string>> = {
 
 /** A campaign's type ("Search", "Performance Max"), or null when the member carries none: a
  *  Meta or TikTok member, or one from a suggest edge older than the field. */
-export function channelTypeLabel(channelType: string | null | undefined): string | null {
+export function channelTypeLabel(
+  channelType: string | null | undefined,
+  uiTranslate?: ScaleCopy,
+): string | null {
   if (!channelType) return null;
-  return CHANNEL_TYPE_WORDS[channelType] ?? humanize(channelType.toLowerCase());
+  const fallback = humanize(channelType.toLowerCase());
+  if (uiTranslate) return uiTranslate('wizardChannelType', { type: channelType, fallback });
+  return CHANNEL_TYPE_WORDS[channelType] ?? fallback;
 }
 
 /** The members' campaign types and how many of each, in the order first seen. A member with no
  *  type is not counted, so a suggestion from an older edge yields none. */
 export function channelTypeCounts(
   members: readonly SuggestionMember[],
+  uiTranslate?: ScaleCopy,
 ): { label: string; count: number }[] {
   const counts = new Map<string, number>();
   for (const member of members) {
-    const label = channelTypeLabel(member.channel_type);
+    const label = channelTypeLabel(member.channel_type, uiTranslate);
     if (label) counts.set(label, (counts.get(label) ?? 0) + 1);
   }
   return [...counts.entries()].map(([label, count]) => ({ label, count }));
 }
 
 /** "Search 2 · Performance Max 1", or null when no member carries a type. */
-export function channelTypeSummary(members: readonly SuggestionMember[]): string | null {
-  const counts = channelTypeCounts(members);
+export function channelTypeSummary(
+  members: readonly SuggestionMember[],
+  uiTranslate?: ScaleCopy,
+): string | null {
+  const counts = channelTypeCounts(members, uiTranslate);
   return counts.length > 0
     ? counts.map(({ label, count }) => `${label} ${count}`).join(' · ')
     : null;
@@ -394,28 +404,40 @@ function counted(count: number, singular: string, plural: string) {
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
+/** "3 ad sets" / "2 campaigns" in the page's language when a translator is given. */
+function entityCount(kind: 'campaign' | 'adset', count: number, uiTranslate?: ScaleCopy) {
+  if (uiTranslate) return uiTranslate('wizardEntityCount', { kind, count });
+  return kind === 'campaign'
+    ? counted(count, 'campaign', 'campaigns')
+    : counted(count, 'ad set', 'ad sets');
+}
+
 /** What the portfolio will hold, per platform, in each platform's own unit. */
 export function selectionByPlatform(
   draft: Pick<
     WizardDraft,
     'adsetIds' | 'campaignIds' | 'assetMode' | 'proposedMembers' | 'memberKeys'
   >,
+  uiTranslate?: ScaleCopy,
 ): { platform: PlatformId; label: string }[] {
   const out: { platform: PlatformId; label: string }[] = [];
   if (draft.campaignIds.length > 0) {
     out.push({
       platform: 'meta',
-      label: `${counted(draft.campaignIds.length, 'campaign', 'campaigns')} · ${counted(draft.adsetIds.length, 'ad set', 'ad sets')}`,
+      label: `${entityCount('campaign', draft.campaignIds.length, uiTranslate)} · ${entityCount('adset', draft.adsetIds.length, uiTranslate)}`,
     });
   } else if (draft.adsetIds.length > 0) {
-    out.push({ platform: 'meta', label: counted(draft.adsetIds.length, 'ad set', 'ad sets') });
+    out.push({
+      platform: 'meta',
+      label: entityCount('adset', draft.adsetIds.length, uiTranslate),
+    });
   }
   const counts = new Map<PlatformId, number>();
   for (const member of selectedMembers(draft)) {
     counts.set(member.platform, (counts.get(member.platform) ?? 0) + 1);
   }
   for (const [platform, count] of counts) {
-    out.push({ platform, label: counted(count, 'campaign', 'campaigns') });
+    out.push({ platform, label: entityCount('campaign', count, uiTranslate) });
   }
   return out;
 }
@@ -427,14 +449,18 @@ export function enrollLabel(
 ): string {
   const parts: string[] = [];
   if (draft.adsetIds.length > 0 || draft.proposedMembers.length === 0) {
-    parts.push(counted(draft.adsetIds.length, 'ad set', 'ad sets'));
+    parts.push(entityCount('adset', draft.adsetIds.length, uiTranslate));
   }
   const counts = new Map<PlatformId, number>();
   for (const member of selectedMembers(draft)) {
     counts.set(member.platform, (counts.get(member.platform) ?? 0) + 1);
   }
   for (const [platform, count] of counts) {
-    parts.push(`${count} ${PLATFORM_NAMES[platform]} ${count === 1 ? 'campaign' : 'campaigns'}`);
+    parts.push(
+      uiTranslate
+        ? uiTranslate('wizardPlatformCampaigns', { count, platform: PLATFORM_NAMES[platform] })
+        : `${count} ${PLATFORM_NAMES[platform]} ${count === 1 ? 'campaign' : 'campaigns'}`,
+    );
   }
   return uiTranslate
     ? uiTranslate('helper_91ec10708dae', { v0: parts.join(' + ') })
@@ -463,6 +489,7 @@ export function membersByAccount(members: readonly SuggestionMember[]): {
  *  a Meta-only suggestion — whose card is unchanged. */
 export function suggestionPlatformCounts(
   suggestion: PortfolioSuggestion,
+  uiTranslate?: ScaleCopy,
 ): { platform: PlatformId; count: number; label: string }[] | null {
   if (!suggestion.by_platform || suggestion.by_platform.length === 0) return null;
   const counts = new Map<PlatformId, number>();
@@ -471,6 +498,13 @@ export function suggestionPlatformCounts(
   }
   return [...counts.entries()].map(([platform, count]) => {
     const adsets = platform === 'meta' && suggestion.level !== 'campaign';
+    if (uiTranslate) {
+      return {
+        platform,
+        count,
+        label: entityCount(adsets ? 'adset' : 'campaign', count, uiTranslate),
+      };
+    }
     const noun = adsets
       ? count === 1
         ? 'ad set'
@@ -515,6 +549,7 @@ export function stepIssues(
   step: WizardStep,
   ctx: StepContext,
   uiTranslate?: ScaleCopy,
+  uiLocale: UiLocale = 'en',
 ): string[] {
   const issues: string[] = [];
   switch (step) {
@@ -551,7 +586,9 @@ export function stepIssues(
         if (mixed.length > 0) {
           issues.push(
             uiTranslate
-              ? uiTranslate('helper_3777c19ab104', { v0: mixed.join(' and ') })
+              ? uiTranslate('helper_3777c19ab104', {
+                  v0: new Intl.ListFormat(uiLocale, { type: 'conjunction' }).format(mixed),
+                })
               : `A portfolio holds one currency, and this selection bills in ${mixed.join(' and ')}. Untick one side.`,
           );
         }
@@ -635,7 +672,9 @@ export function stepIssues(
         );
       if (draft.applyMode === 'autopilot' && platformHost(draft) != null) {
         issues.push(
-          'Autopilot writes only to Meta: a portfolio with no Meta ad set runs on recommendations.',
+          uiTranslate
+            ? uiTranslate('wizardAutopilotMetaOnly')
+            : 'Autopilot writes only to Meta: a portfolio with no Meta ad set runs on recommendations.',
         );
       } else if (draft.applyMode === 'autopilot') {
         if (num(draft.maxDailyApply) == null)

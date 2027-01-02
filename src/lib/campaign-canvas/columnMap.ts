@@ -13,16 +13,20 @@ import {
   type CampaignViewModel,
   humanStatus,
   type LecturaAd,
+  type LecturaCopy,
   type LecturaMark,
   type LecturaRow,
   lecturaFromCanvasGraph,
   lecturaFromLiveChange,
   lecturaMoney,
+  levelNounOf,
   type ScaffoldMark,
 } from './lectura';
 import { type CampaignPlatform, type PlatformLabels, platformLabelsOf } from './platformLabels';
 
 export type MapCardLevel = 'campaign' | 'adset' | 'ad';
+
+export type MapCardNoteKind = 'copy' | 'stops' | 'renamed';
 
 /** One box on the Map. Every line is already worded; the height follows from them. */
 export type MapCard = {
@@ -40,6 +44,8 @@ export type MapCard = {
   rows: LecturaRow[];
   /** "copy of X", "stops with its campaign". */
   note: string | null;
+  /** What the note says, so a view can style it without reading its (translated) words. */
+  noteKind?: MapCardNoteKind;
   thumbnailUrl: string | null;
   /** Store nodes this card stands for besides itself (the folded audience / creative). */
   folded: { audienceId: string | null; creativeId: string | null };
@@ -443,22 +449,51 @@ const factLine = (...parts: (string | null | undefined)[]): string[] => {
   return line ? [line] : [];
 };
 
-const perDay = (minor: number | null, currency: string | null): string | null => {
+const perDay = (
+  minor: number | null,
+  currency: string | null,
+  uiTranslate?: LecturaCopy,
+): string | null => {
   const text = lecturaMoney(minor, currency);
-  return text ? `${text}/day` : null;
+  if (!text) return null;
+  return uiTranslate ? uiTranslate('amount_day_b6ffd42', { amount: text }) : `${text}/day`;
 };
 
 /** The title already carries a new name; a 168 px row cannot hold two long names anyway. */
 const shownRows = (rows: LecturaRow[]): LecturaRow[] =>
   rows.filter((row) => row.field !== 'status' && row.field !== 'name');
 
-const renamedNote = (rows: LecturaRow[]): string | null =>
-  rows.some((row) => row.field === 'name') ? 'renamed' : null;
+const renamedNote = (
+  rows: LecturaRow[],
+  uiTranslate?: LecturaCopy,
+): Pick<MapCard, 'note' | 'noteKind'> =>
+  rows.some((row) => row.field === 'name')
+    ? {
+        note: uiTranslate ? uiTranslate('columnMapRenamedNote') : 'renamed',
+        noteKind: 'renamed',
+      }
+    : { note: null };
 
-const creativeLine = (ad: LecturaAd): string =>
-  ad.creativeKind
-    ? ad.creativeKind.charAt(0).toUpperCase() + ad.creativeKind.slice(1)
-    : 'No creative yet';
+const creativeLine = (ad: LecturaAd, uiTranslate?: LecturaCopy): string => {
+  if (!ad.creativeKind) {
+    return uiTranslate ? uiTranslate('no_creative_yet_7c2ca6e') : 'No creative yet';
+  }
+  return uiTranslate
+    ? uiTranslate('columnMapCreativeKind', { kind: ad.creativeKind })
+    : ad.creativeKind.charAt(0).toUpperCase() + ad.creativeKind.slice(1);
+};
+
+/** "stops with its campaign" / "stops with its ad set", in the platform's word. */
+const stopsNote = (
+  labels: PlatformLabels,
+  parent: 'campaign' | 'adset',
+  uiTranslate?: LecturaCopy,
+): Pick<MapCard, 'note' | 'noteKind'> => ({
+  note: uiTranslate
+    ? uiTranslate('columnMapStopsWith', { noun: levelNounOf(labels, parent) })
+    : `stops with its ${parent === 'campaign' ? 'campaign' : labels.singular.adset}`,
+  noteKind: 'stops',
+});
 
 /**
  * The Map's cards for a campaign model. The status is its own dimmed word ("Active"), not a
@@ -466,7 +501,10 @@ const creativeLine = (ad: LecturaAd): string =>
  * campaign; a scaffold's audience and creative fold into their ad set and ad, which keep the
  * store ids so a click still opens them.
  */
-export const columnMapFromView = (model: CampaignViewModel): ColumnMapModel => {
+export const columnMapFromView = (
+  model: CampaignViewModel,
+  uiTranslate?: LecturaCopy,
+): ColumnMapModel => {
   const { currency } = model;
   const live = model.source === 'live';
   const labels = platformLabelsOf(model.platform);
@@ -478,11 +516,11 @@ export const columnMapFromView = (model: CampaignViewModel): ColumnMapModel => {
         level: 'campaign',
         mark: campaign.mark,
         title: campaign.name,
-        status: humanStatus(campaign.status),
-        lines: factLine(campaign.objective, perDay(campaign.budgetMinor, currency)),
+        status: humanStatus(campaign.status, uiTranslate),
+        lines: factLine(campaign.objective, perDay(campaign.budgetMinor, currency, uiTranslate)),
         audienceLine: null,
         rows: shownRows(campaign.rows),
-        note: renamedNote(campaign.rows),
+        ...renamedNote(campaign.rows, uiTranslate),
         thumbnailUrl: null,
         folded: NO_FOLD,
         adSets: campaign.adSets.map(
@@ -491,30 +529,37 @@ export const columnMapFromView = (model: CampaignViewModel): ColumnMapModel => {
             level: 'adset',
             mark: adSet.mark,
             title: adSet.name,
-            status: humanStatus(adSet.status),
-            lines: factLine(perDay(adSet.budgetMinor, currency)),
+            status: humanStatus(adSet.status, uiTranslate),
+            lines: factLine(perDay(adSet.budgetMinor, currency, uiTranslate)),
             audienceLine: adSet.audience,
             rows: shownRows(adSet.rows),
-            note: adSet.basedOnName
-              ? `copy of ${adSet.basedOnName}`
+            ...(adSet.basedOnName
+              ? {
+                  note: uiTranslate
+                    ? uiTranslate('columnMapCopyOf', { name: adSet.basedOnName })
+                    : `copy of ${adSet.basedOnName}`,
+                  noteKind: 'copy' as const,
+                }
               : adSet.stopsWithParent
-                ? 'stops with its campaign'
-                : null,
+                ? stopsNote(labels, 'campaign', uiTranslate)
+                : { note: null }),
             thumbnailUrl: null,
             folded: { audienceId: adSet.audienceId, creativeId: null },
             ads: !labels.hasAds
-              ? assetCardsOf(adSet, labels)
+              ? assetCardsOf(adSet, labels, uiTranslate)
               : adSet.ads.map(
                   (ad): MapCard => ({
                     id: ad.id,
                     level: 'ad',
                     mark: ad.mark,
                     title: ad.name,
-                    status: humanStatus(ad.status),
-                    lines: live ? factLine(perDay(ad.budgetMinor, currency)) : [creativeLine(ad)],
+                    status: humanStatus(ad.status, uiTranslate),
+                    lines: live
+                      ? factLine(perDay(ad.budgetMinor, currency, uiTranslate))
+                      : [creativeLine(ad, uiTranslate)],
                     audienceLine: null,
                     rows: shownRows(ad.rows),
-                    note: ad.stops ? `stops with its ${labels.singular.adset}` : null,
+                    ...(ad.stops ? stopsNote(labels, 'adset', uiTranslate) : { note: null }),
                     thumbnailUrl: ad.thumbnailUrl,
                     folded: { audienceId: null, creativeId: ad.creativeId },
                   }),
@@ -535,6 +580,7 @@ const NO_FOLD = { audienceId: null, creativeId: null } as const;
 const assetCardsOf = (
   adSet: CampaignViewModel['campaigns'][number]['adSets'][number],
   labels: PlatformLabels,
+  uiTranslate?: LecturaCopy,
 ): MapCard[] =>
   adSet.assetSummary
     ? [
@@ -548,10 +594,9 @@ const assetCardsOf = (
           lines: [],
           audienceLine: null,
           rows: [],
-          note:
-            adSet.mark === 'paused' || adSet.stopsWithParent
-              ? `stops with its ${labels.singular.adset}`
-              : null,
+          ...(adSet.mark === 'paused' || adSet.stopsWithParent
+            ? stopsNote(labels, 'adset', uiTranslate)
+            : { note: null }),
           thumbnailUrl: null,
           folded: NO_FOLD,
         },
@@ -559,8 +604,10 @@ const assetCardsOf = (
     : [];
 
 /** A pending edit to a live campaign, with Meta's own marks. */
-export const columnMapFromLiveChange = (preview: LiveChangePreviewPayload): ColumnMapModel =>
-  columnMapFromView(lecturaFromLiveChange(preview));
+export const columnMapFromLiveChange = (
+  preview: LiveChangePreviewPayload,
+  uiTranslate?: LecturaCopy,
+): ColumnMapModel => columnMapFromView(lecturaFromLiveChange(preview, uiTranslate), uiTranslate);
 
 /**
  * The companion's own graph (the scaffold store). A new campaign carries no marks — what it
@@ -571,7 +618,12 @@ export const columnMapFromCanvasGraph = (
   nodes: readonly CampaignCanvasNode[],
   edges: readonly CampaignCanvasEdge[],
   marks?: ReadonlyMap<string, ScaffoldMark>,
-): ColumnMapModel => columnMapFromView(lecturaFromCanvasGraph(nodes, edges, marks));
+  uiTranslate?: LecturaCopy,
+): ColumnMapModel =>
+  columnMapFromView(
+    lecturaFromCanvasGraph(nodes, edges, marks, undefined, uiTranslate),
+    uiTranslate,
+  );
 
 /** Every card of the model by id, for the node components. */
 export const cardsById = (model: ColumnMapModel): Map<string, MapCard> => {

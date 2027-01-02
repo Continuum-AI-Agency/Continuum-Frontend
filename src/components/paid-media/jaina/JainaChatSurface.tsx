@@ -3026,9 +3026,9 @@ export function JainaChatSurface({
       latestScaffold.parentScaffoldId,
       historyMessageIds.has(latestScaffold.messageId) ? 'thread' : 'proposed',
       latestScaffold.diff,
-      scaffoldVersionsOf(messages, latestScaffold.parentScaffoldId),
+      scaffoldVersionsOf(messages, latestScaffold.parentScaffoldId, uiText),
     );
-  }, [historyMessageIds, latestScaffold, messages, onScaffoldFocus]);
+  }, [historyMessageIds, latestScaffold, messages, onScaffoldFocus, uiText]);
 
   // The companion canvas follows the thread's newest live edit too: it opens on the campaign
   // a pending pause, budget or copy touches, and tracks the approval's decision after.
@@ -3074,7 +3074,7 @@ export function JainaChatSurface({
     const { preview, decision, index } = latestLiveChange;
     const message = messages[index];
     // A turn that changes several campaigns opens its portfolio instead (below).
-    const inPortfolio = Boolean(message && portfolioOfMessage(message));
+    const inPortfolio = Boolean(message && portfolioOfMessage(message, uiText));
     const fresh =
       !inPortfolio &&
       openedLiveChangeRef.current !== preview.partId &&
@@ -3085,27 +3085,27 @@ export function JainaChatSurface({
       preview,
       decision,
       opened: fresh,
-      versions: campaignId ? liveChangeVersionsOf(messages, campaignId) : null,
+      versions: campaignId ? liveChangeVersionsOf(messages, campaignId, uiText) : null,
       ...confirmFocusOf(preview, decision, messages),
     });
-  }, [confirmFocusOf, historyMessageIds, latestLiveChange, messages, onLiveChangeFocus]);
+  }, [confirmFocusOf, historyMessageIds, latestLiveChange, messages, onLiveChangeFocus, uiText]);
 
   // A turn that changes several campaigns opens the canvas on its portfolio, once, live.
   const portfolioFocusOf = React.useCallback(
     (messageId: string, opened: boolean) => {
       const message = messages.find((entry) => entry.id === messageId);
-      const portfolio = message ? portfolioOfMessage(message) : null;
+      const portfolio = message ? portfolioOfMessage(message, uiText) : null;
       if (!portfolio) return null;
       const versionsByRow: Record<string, VersionLine> = {};
       for (const row of portfolio.rows) {
         versionsByRow[row.id] =
           row.source.kind === 'live'
-            ? liveChangeVersionsOf(messages, row.source.campaignId)
-            : scaffoldVersionsOf(messages, row.source.parentScaffoldId);
+            ? liveChangeVersionsOf(messages, row.source.campaignId, uiText)
+            : scaffoldVersionsOf(messages, row.source.parentScaffoldId, uiText);
       }
       return { messageId, portfolio, versionsByRow, opened };
     },
-    [messages],
+    [messages, uiText],
   );
   const openedPortfolioRef = React.useRef<{ messageId: string; parts: string } | null>(null);
   React.useEffect(() => {
@@ -3141,7 +3141,7 @@ export function JainaChatSurface({
                 parentScaffoldId,
                 'expand',
                 latestStructureDiffFor(liveChangeMessagesRef.current, parentScaffoldId),
-                scaffoldVersionsOf(liveChangeMessagesRef.current, parentScaffoldId),
+                scaffoldVersionsOf(liveChangeMessagesRef.current, parentScaffoldId, uiText),
               ),
           }
         : {}),
@@ -3160,7 +3160,7 @@ export function JainaChatSurface({
                   ),
                   opened: true,
                   versions: campaignId
-                    ? liveChangeVersionsOf(liveChangeMessagesRef.current, campaignId)
+                    ? liveChangeVersionsOf(liveChangeMessagesRef.current, campaignId, uiText)
                     : null,
                 });
             },
@@ -3175,7 +3175,7 @@ export function JainaChatSurface({
           }
         : {}),
     }),
-    [onLiveChangeFocus, onPortfolioFocus, onScaffoldFocus, sessionId],
+    [onLiveChangeFocus, onPortfolioFocus, onScaffoldFocus, sessionId, uiText],
   );
 
   const consumedOperatorRequestRef = React.useRef<string | null>(null);

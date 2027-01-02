@@ -46,7 +46,7 @@ import {
   fetchCapiSources,
   updateCapiSource,
 } from '@/lib/api/conversionsApi';
-import { ACTION_SOURCE_LABELS, ActionSourceSelect, EventNameInput } from './CapiSendPanels';
+import { ActionSourceSelect, actionSourceLabels, EventNameInput } from './CapiSendPanels';
 import {
   CopyBlock,
   CopyButton,
@@ -287,7 +287,7 @@ function SourceRow({
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">{source.name}</p>
           <p className="text-xs text-muted-foreground">
-            {source.eventName} · {ACTION_SOURCE_LABELS[source.actionSource]} ·{' '}
+            {source.eventName} · {actionSourceLabels(uiText)[source.actionSource]} ·{' '}
             {mappedCount
               ? uiText('template_8877f77d012e', { count: mappedCount })
               : uiText('native_format_7fab526')}{' '}
@@ -426,7 +426,7 @@ export function FieldMapEditor({
     ]),
   ];
   const pathLabels = {
-    [NOT_MAPPED]: 'Not mapped',
+    [NOT_MAPPED]: uiText('not_mapped_9ea5619'),
     ...Object.fromEntries(paths.map((p) => [p, p])),
   };
   const preview = sample?.ok

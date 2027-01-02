@@ -2,7 +2,8 @@
 
 import { Fragment } from 'react';
 import type { CheckpointBlockV2, CheckpointReportV2 } from '@/lib/jaina/schemas';
-import { answerLanguage } from '../answerLanguage';
+import { type AnswerLanguage, answerLanguage } from '../answerLanguage';
+import { AnswerLanguageProvider } from '../answerLanguageContext';
 import { BlockRenderer } from '../blocks/BlockRenderer';
 import { countBlockCitations } from '../blocks/citations';
 import { EntityNamesProvider, entityNamesOf } from '../blocks/entityNames';
@@ -72,10 +73,35 @@ export function resolveEntityLabel(blocks: CheckpointBlockV2[]): string | null {
   return labels.size === 1 ? [...labels][0] : null;
 }
 
+/** The document's own chrome, in the answer's language (the blocks follow it too). */
+const DOCUMENT_TEXT: Record<
+  AnswerLanguage,
+  {
+    title: string;
+    generated: (day: string) => string;
+    computed: (computed: number, total: number) => string;
+    citations: (count: number) => string;
+  }
+> = {
+  es: {
+    title: 'Informe de rendimiento',
+    generated: (day) => `Generado el ${day}`,
+    computed: (computed, total) =>
+      `${computed} de ${total} ${total === 1 ? 'módulo calculado' : 'módulos calculados'} con datos en vivo`,
+    citations: (count) => `${count} ${count === 1 ? 'cita' : 'citas'}`,
+  },
+  en: {
+    title: 'Performance Report',
+    generated: (day) => `Generated ${day}`,
+    computed: (computed, total) => `${computed} of ${total} modules computed from live data`,
+    citations: (count) => `${count} citations`,
+  },
+};
+
 export function JainaReportDocument({
   report,
   blocks,
-  title = 'Performance Report',
+  title,
   generatedAt = new Date(),
 }: JainaReportDocumentProps) {
   const period = resolvePeriod(blocks);
@@ -90,6 +116,7 @@ export function JainaReportDocument({
     (block) => block.category === 'narrative' && narrativeThreeOf(block) !== null,
   );
   const language = answerLanguage(report);
+  const text = DOCUMENT_TEXT[language];
   const entityNames = entityNamesOf(blocks);
   const renderExportBlock = (block: CheckpointBlockV2) => (
     <section
@@ -110,14 +137,14 @@ export function JainaReportDocument({
     <div className="jaina-export-root" lang={report.language}>
       <header className="jaina-export-header">
         <div>
-          <h1 className="jaina-export-title">{title}</h1>
+          <h1 className="jaina-export-title">{title ?? text.title}</h1>
           <p className="jaina-export-subtitle">
             {[entityLabel, report._meta.primary_scope].filter(Boolean).join(' · ')}
           </p>
         </div>
         <div className="jaina-export-meta">
           {periodLabel ? <div>{periodLabel}</div> : null}
-          <div>Generated {generatedAt.toISOString().split('T')[0]}</div>
+          <div>{text.generated(generatedAt.toISOString().split('T')[0])}</div>
         </div>
       </header>
 
@@ -170,18 +197,21 @@ export function JainaReportDocument({
 
       <footer className="jaina-export-footer">
         <span>
-          {computedCount} of {blocks.length} modules computed from live data
-          {citationCount > 0 ? ` · ${citationCount} citations` : ''}
+          {text.computed(computedCount, blocks.length)}
+          {citationCount > 0 ? ` · ${text.citations(citationCount)}` : ''}
         </span>
         <span>Continuum · Jaina</span>
       </footer>
     </div>
   );
 
-  if (!hasMedia) return document;
+  // The blocks read their words from this context; the export mounts its own React root, so
+  // without it every block fell back to English under a Spanish report.
+  const localized = <AnswerLanguageProvider language={language}>{document}</AnswerLanguageProvider>;
+  if (!hasMedia) return localized;
   return (
     <MediaMapProvider mediaMap={report.media_map}>
-      <EntityNamesProvider names={entityNames}>{document}</EntityNamesProvider>
+      <EntityNamesProvider names={entityNames}>{localized}</EntityNamesProvider>
     </MediaMapProvider>
   );
 }

@@ -243,7 +243,8 @@ export function PortfolioHero({
     : [];
   const hasModule = Boolean(header || headline || beforeAfter || jaina);
   const asOf =
-    asOfLine(view.asOf, nextCycleAt, stale, optimizerText, uiLocale) ?? 'Awaiting the first cycle';
+    asOfLine(view.asOf, nextCycleAt, stale, optimizerText, uiLocale) ??
+    uiText('portfolioHeroAwaitingFirstCycle');
   const findingCount = cards.length;
 
   return (

@@ -18,7 +18,6 @@ import {
   countLabel,
   negativesClipboardText,
   percentLabel,
-  RECOMMEND_ONLY_BADGE,
 } from './platformCardModel';
 
 type AccountFindingCard = Extract<PlatformCard, { variant: 'google_account_finding' }>;
@@ -114,6 +113,7 @@ function Bars({ card }: { card: AccountFindingCard }) {
 }
 
 function Checklist({ items }: { items: AccountFindingCard['checklist'] }) {
+  const uiText = useTranslations('scale');
   if (items.length === 0) return null;
   return (
     <ol className="list-decimal space-y-1 pl-5 text-sm" data-testid="account-finding-checklist">
@@ -133,7 +133,8 @@ function Checklist({ items }: { items: AccountFindingCard['checklist'] }) {
                   className={cn('text-xs', STATUS_TONE[item.status])}
                   data-testid="account-finding-step-status"
                 >
-                  <span aria-hidden="true">{status.glyph}</span> {status.label}
+                  <span aria-hidden="true">{status.glyph}</span>{' '}
+                  {uiText('accountFindingStepStatus', { status: item.status })}
                 </span>
               ) : null}
             </span>
@@ -210,15 +211,16 @@ function Negatives({ groups }: { groups: NonNullable<AccountFindingCard['negativ
 }
 
 export function AccountFindingEvidence({ card }: { card: AccountFindingCard }) {
+  const uiText = useTranslations('scale');
   return (
     <div className="space-y-3" data-idea={card.idea} data-testid="account-finding">
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-muted-foreground text-xs" data-testid="account-finding-scope">
-          {accountFindingScope(card)}
+          {accountFindingScope(card, uiText)}
         </p>
         {card.recommend_only ? (
           <Pill className="text-xs" data-testid="account-finding-recommend-only" variant="outline">
-            {RECOMMEND_ONLY_BADGE}
+            {uiText('accountFindingRecommendOnly')}
           </Pill>
         ) : null}
       </div>

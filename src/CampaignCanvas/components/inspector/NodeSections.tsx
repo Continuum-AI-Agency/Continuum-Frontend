@@ -23,7 +23,7 @@ import {
   type PaidScaffoldConversionEvent,
 } from '@continuum/contracts';
 import { useMemo } from 'react';
-import { inlineFieldIssues } from '@/lib/campaign-canvas/saveVersion';
+import { fieldIssueWords, inlineFieldIssues } from '@/lib/campaign-canvas/saveVersion';
 import { usePersonEdit } from '../../hooks/usePersonEdit';
 import { useCampaignStore } from '../../stores/useCampaignStore';
 import type {
@@ -101,8 +101,20 @@ function FieldIssues({ nodeId, kind }: { nodeId: string; kind: IssueSubject }) {
   const edges = useCampaignStore((store) => store.edges);
   const hydration = useCampaignStore((store) => store.hydration);
   const issues = useMemo(
-    () => inlineFieldIssues({ nodeId, nodes, edges, hydration }).map(inWords),
-    [nodeId, nodes, edges, hydration],
+    () =>
+      inlineFieldIssues({ nodeId, nodes, edges, hydration }).map((rule) => {
+        // The catalog's words for a rule it knows; the contract's, in the fields' words, if not.
+        const worded = fieldIssueWords(rule, uiText);
+        if (worded?.standalone) return { key: rule, text: worded.text };
+        return {
+          key: rule,
+          text: uiText('kind_select_campaign_this_campaign_adset_this_1411ca2', {
+            kind,
+            issue: worded?.text ?? inWords(rule),
+          }),
+        };
+      }),
+    [nodeId, nodes, edges, hydration, kind, uiText],
   );
   if (issues.length === 0) return null;
   return (
@@ -112,11 +124,7 @@ function FieldIssues({ nodeId, kind }: { nodeId: string; kind: IssueSubject }) {
       role="alert"
     >
       {issues.map((issue) => (
-        <li key={issue}>
-          {issue.startsWith('URL tags')
-            ? issue
-            : uiText('kind_select_campaign_this_campaign_adset_this_1411ca2', { kind, issue })}
-        </li>
+        <li key={issue.key}>{issue.text}</li>
       ))}
     </ul>
   );

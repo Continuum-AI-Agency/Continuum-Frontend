@@ -1,9 +1,10 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import * as React from 'react';
 import type { PaidMediaTimeRange } from '@/components/paid-media/dashboard/timeRange';
 import { type LoadFailureCause, loadFailureCause } from '@/lib/api/loadFailure';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type {
   AccountInsightsResponse,
   ComputedInsight,
@@ -44,24 +45,28 @@ function buildRequestBody(params: UseAccountInsightsParams) {
   };
 }
 
-function fmt(n: number): string {
-  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+type ScaleCopy = ReturnType<typeof useTranslations<'scale'>>;
+
+function money(n: number, uiLocale: string): string {
+  return `$${n.toLocaleString(intlNumberLocale(uiLocale), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-function deriveBudgetInsights(pacing: BudgetPacingResponse): ComputedInsight[] {
+export function deriveBudgetInsights(
+  pacing: BudgetPacingResponse,
+  uiText: ScaleCopy,
+  uiLocale: string,
+): ComputedInsight[] {
   const insights: ComputedInsight[] = [];
   const { summary, campaigns } = pacing;
 
-  const statusLabel =
-    summary.paceStatus === 'on_pace'
-      ? 'on pace'
-      : summary.paceStatus === 'overspending'
-        ? 'overspending'
-        : 'underspending';
-
   insights.push({
     category: 'budget',
-    text: `Account is ${statusLabel} at ${summary.overallPacePct.toFixed(0)}% — ${fmt(summary.totalBudgetRemaining)} of ${fmt(summary.totalBudget)} total budget remaining`,
+    text: uiText('insightAccountPace', {
+      status: summary.paceStatus,
+      pct: summary.overallPacePct.toFixed(0),
+      remaining: money(summary.totalBudgetRemaining, uiLocale),
+      total: money(summary.totalBudget, uiLocale),
+    }),
     severity:
       summary.paceStatus === 'on_pace'
         ? 'positive'
@@ -79,14 +84,18 @@ function deriveBudgetInsights(pacing: BudgetPacingResponse): ComputedInsight[] {
       .slice(0, 3)
       .map((c) => c.campaignName)
       .join(', ');
-    const extra = overspending.length > 3 ? ` +${overspending.length - 3} more` : '';
     insights.push({
       category: 'budget',
-      text: `${overspending.length} campaign${overspending.length !== 1 ? 's' : ''} overspending: ${names}${extra}`,
+      text: uiText('insightAccountCampaigns', {
+        status: 'over',
+        count: overspending.length,
+        names,
+        extra: Math.max(0, overspending.length - 3),
+      }),
       severity: 'negative',
       source: 'computed',
       metric: 'spend',
-      recommendation: 'Review and adjust budgets for overspending campaigns',
+      recommendation: uiText('insightBudgetRecommendation', { kind: 'review' }),
     });
   }
 
@@ -94,12 +103,16 @@ function deriveBudgetInsights(pacing: BudgetPacingResponse): ComputedInsight[] {
   if (underspending.length > 0) {
     insights.push({
       category: 'budget',
-      text: `${underspending.length} campaign${underspending.length !== 1 ? 's' : ''} underspending`,
+      text: uiText('insightAccountCampaigns', {
+        status: 'under',
+        count: underspending.length,
+        names: '',
+        extra: 0,
+      }),
       severity: 'neutral',
       source: 'computed',
       metric: 'spend',
-      recommendation:
-        'Consider increasing bids or expanding targeting for underdelivering campaigns',
+      recommendation: uiText('insightBudgetRecommendation', { kind: 'underdelivering' }),
     });
   }
 
@@ -108,9 +121,11 @@ function deriveBudgetInsights(pacing: BudgetPacingResponse): ComputedInsight[] {
 
 export function useAccountInsights(params: UseAccountInsightsParams): UseAccountInsightsReturn {
   const uiText = useTranslations('scale');
+  const uiLocale = useLocale();
   const { brandId, adAccountId, timeRange, enabled = true } = params;
 
   const [data, setData] = React.useState<AccountInsightsResponse | null>(null);
+  const [pacing, setPacing] = React.useState<BudgetPacingResponse | null>(null);
   const [isLoading, setIsLoading] = React.useState(false);
   const [errorCause, setError] = React.useState<LoadFailureCause | null>(null);
   const [refreshTick, setRefreshTick] = React.useState(0);
@@ -125,6 +140,7 @@ export function useAccountInsights(params: UseAccountInsightsParams): UseAccount
   React.useEffect(() => {
     if (!enabled || !adAccountId) {
       setData(null);
+      setPacing(null);
       setError(null);
       setIsLoading(false);
       return;
@@ -171,11 +187,8 @@ export function useAccountInsights(params: UseAccountInsightsParams): UseAccount
     Promise.all([insightsFetch, pacingFetch])
       .then(([insightsResp, pacingResp]) => {
         if (requestId !== requestIdRef.current) return;
-        const budgetInsights = pacingResp ? deriveBudgetInsights(pacingResp) : [];
-        setData({
-          ...insightsResp,
-          insights: [...insightsResp.insights, ...budgetInsights],
-        });
+        setData(insightsResp);
+        setPacing(pacingResp);
         setError(null);
       })
       .catch((err: unknown) => {
@@ -200,8 +213,15 @@ export function useAccountInsights(params: UseAccountInsightsParams): UseAccount
     setRefreshTick((t) => t + 1);
   }, []);
 
+  // The pacing lines are worded here, at render, so they follow the page's language.
+  const insights = React.useMemo(() => {
+    if (!data) return [];
+    const budgetInsights = pacing ? deriveBudgetInsights(pacing, uiText, uiLocale) : [];
+    return [...data.insights, ...budgetInsights];
+  }, [data, pacing, uiText, uiLocale]);
+
   return {
-    insights: data?.insights ?? [],
+    insights,
     generatedAt: data?.generated_at ?? null,
     expiresAt: data?.expires_at ?? null,
     isLoading,

@@ -55,7 +55,8 @@ export function SaveDashboardButton({
   if (!scope) return null;
   // A V2 report carries no title of its own; the first module's title is the closest thing
   // to what the person asked for.
-  const defaultTitle = blocks[0]?.title ?? report.blocks[0]?.title ?? 'Jaina report';
+  const defaultTitle =
+    blocks[0]?.title ?? report.blocks[0]?.title ?? uiText('jainaReportFallbackTitle');
   // The report's own `data_scope` frame rides along whether or not it is visible, and it
   // names the window; a report with no frame has no window to name, and the dialog says so
   // instead of saving naked numbers.

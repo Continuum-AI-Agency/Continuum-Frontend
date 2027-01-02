@@ -9,6 +9,9 @@ import {
   type LiveChangePreviewPayload,
   type LiveChangeRow,
 } from '@continuum/contracts';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
+
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 
 // `proposal`: Jaina proposed the change in her answer; no gated edit was called, so there is
 // nothing to approve on the canvas.
@@ -47,8 +50,21 @@ export const adStopsWithParent = (adSet: LiveChangeAdSet, ad: LiveChangeNode): b
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 /** "1 pause · 1 change · 3 new, paused" — the line above the tree. */
-export const liveChangeSummaryOf = (payload: LiveChangePreviewPayload): string => {
+export const liveChangeSummaryOf = (
+  payload: LiveChangePreviewPayload,
+  uiTranslate?: ScaleCopy,
+): string => {
   const { paused, changed, added } = payload.counts;
+  if (uiTranslate) {
+    const worded = [
+      paused > 0 ? uiTranslate('liveChangePauses', { count: paused }) : null,
+      changed > 0
+        ? uiTranslate('total_plural_one_change_other_changes_2c7ce12', { total: changed })
+        : null,
+      added > 0 ? uiTranslate('liveChangeNewPaused', { count: added }) : null,
+    ].filter((part): part is string => part !== null);
+    return worded.length > 0 ? worded.join(' · ') : uiTranslate('liveChangeNoChange');
+  }
   const parts = [
     paused > 0 ? plural(paused, 'pause', 'pauses') : null,
     changed > 0 ? plural(changed, 'change', 'changes') : null,
@@ -75,19 +91,35 @@ const FIELD_LABELS: Record<string, string> = {
   optimization_goal: 'Optimization goal',
 };
 
-export const liveChangeFieldLabel = (field: string): string =>
-  FIELD_LABELS[field] ?? field.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+export const liveChangeFieldLabel = (field: string, uiTranslate?: ScaleCopy): string => {
+  const label =
+    FIELD_LABELS[field] ?? field.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+  return uiTranslate ? uiTranslate('lecturaFieldLabel', { field, label }) : label;
+};
+
+// Meta's effective_status, as the entity pills word it.
+const STATUS_VALUE_KEYS = {
+  ACTIVE: 'entityActive',
+  PAUSED: 'entityPaused',
+  ARCHIVED: 'entityArchived',
+  DELETED: 'entityDeleted',
+} as const;
 
 /** A before or after cell. Budgets travel in minor units and read as money. */
 export const liveChangeValueText = (
   row: LiveChangeRow,
   side: 'before' | 'after',
   currency: string | null,
+  uiTranslate?: ScaleCopy,
 ): string => {
   const value = row[side];
-  if (value === null || value === '') return 'none';
+  if (value === null || value === '') return uiTranslate ? uiTranslate('none_140bedb') : 'none';
   if (MONEY_FIELDS.has(row.field) && typeof value === 'number') {
     return formatMoney(value / 100, currency);
+  }
+  if (uiTranslate && row.field === 'status' && typeof value === 'string') {
+    const key = STATUS_VALUE_KEYS[value.toUpperCase() as keyof typeof STATUS_VALUE_KEYS];
+    if (key) return uiTranslate(key);
   }
   return String(value);
 };
@@ -96,10 +128,12 @@ export const liveChangeValueText = (
 export const liveChangeBudgetText = (
   node: LiveChangeNode,
   currency: string | null,
-): string | null =>
-  node.dailyBudgetMinor === null
-    ? null
-    : `${formatMoney(node.dailyBudgetMinor / 100, currency)}/day`;
+  uiTranslate?: ScaleCopy,
+): string | null => {
+  if (node.dailyBudgetMinor === null) return null;
+  const amount = formatMoney(node.dailyBudgetMinor / 100, currency);
+  return uiTranslate ? uiTranslate('amount_day_b6ffd42', { amount }) : `${amount}/day`;
+};
 
 type LiveChangeThreadMessage = {
   liveChangePreviews?: readonly LiveChangePreviewPayload[];
