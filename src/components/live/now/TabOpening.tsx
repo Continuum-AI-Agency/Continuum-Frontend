@@ -72,6 +72,10 @@ const CHANNEL_TONE: Record<string, string> = {
 };
 const toneOf = (key: string, index: number) =>
   CHANNEL_TONE[key] ?? `var(--live-series-${(index % 5) + 1})`;
+/** A lone channel's window before (P2 a) is the same channel, muted: «…:before» keeps its tone. */
+const EARLIER_OPACITY = 0.45;
+const channelOf = (bar: { key: string; earlier?: boolean }) =>
+  bar.earlier ? bar.key.replace(/:before$/, '') : bar.key;
 
 /** The sentence, its figure (`emphasis`) in violet. */
 function Sentence({ text, emphasis }: { text: string; emphasis?: string }): ReactNode {
@@ -130,10 +134,12 @@ function ChannelsProof({
           <div className="flex min-w-0 flex-col justify-end" key={bar.key} style={grow(bar)}>
             <div
               className="w-full rounded-[var(--live-radius-sm)]"
+              data-earlier={bar.earlier ? 'true' : undefined}
               data-testid="live-tab-bar"
               style={{
                 height: `${Math.max(6, Math.round(((bar.height.value ?? 0) / tallest) * 100))}%`,
-                background: toneOf(bar.key, index),
+                background: toneOf(channelOf(bar), index),
+                ...(bar.earlier ? { opacity: EARLIER_OPACITY } : {}),
               }}
             />
           </div>

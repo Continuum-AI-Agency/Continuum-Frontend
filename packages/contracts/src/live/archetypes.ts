@@ -79,6 +79,9 @@ export const liveDeltaSchema = z.object({
   good: z.boolean().nullable().optional(),
   /** What the delta compares against, e.g. "vs previous 7 days". */
   versus: z.string().optional(),
+  /** The value it is compared against, in the figure's own unit, exact (`value` is rounded). Only
+   *  where a drawing needs the window before itself (P2 a: a lone paid channel against its own). */
+  baseline: z.number().optional(),
 });
 export type LiveDelta = z.infer<typeof liveDeltaSchema>;
 
@@ -351,6 +354,9 @@ export const tableDataSchema = z.object({
     }),
   ),
   more: z.number().int().nonnegative().optional(),
+  /** The window the rows were read over, as a window param names it ('d30'). Absent: the module's
+   *  own default, as the read before it served it (ML3 a, 2027-01-01). */
+  window: z.string().min(1).optional(),
 });
 export type TableData = z.infer<typeof tableDataSchema>;
 
