@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'bun:test';
+import { createTranslator } from 'next-intl';
 
 import type { OrganicMetrics, OrganicPost, OrganicTrendPoint } from '@/lib/schemas/organicMetrics';
+import es from '../../../messages/organic/es.json';
 import {
   buildOrganicReportCsv,
+  buildOrganicReportHtml,
   countPostsWithoutInsights,
   summarizePostWindowBreakdown,
   summarizeReelsWatchTime,
@@ -67,6 +70,45 @@ describe('buildOrganicReportCsv', () => {
       posts: [reel('z1', { reach: 0, views: 0 }, '2026-06-08T00:00:00Z')],
     });
     expect(csv).toContain('Posts with no insights available,1');
+  });
+});
+
+describe('the report exported from a Spanish screen', () => {
+  const translate = createTranslator({ locale: 'es', messages: es });
+  const params = {
+    platform: 'instagram' as const,
+    accountName: 'Acme',
+    generatedAt: '2026-06-09',
+    accountRangeSince: '2026-05-10',
+    accountRangeUntil: '2026-06-09',
+    accountMetrics,
+    posts: [reel('z1', { reach: 0, views: 0 }, '2026-06-08T00:00:00Z')],
+    trends,
+    translate,
+    locale: 'es' as const,
+  };
+
+  it('writes the CSV headings, columns and footer in Spanish', () => {
+    const csv = buildOrganicReportCsv(params);
+    expect(csv).toContain('Informe de analíticas orgánicas de Continuum');
+    expect(csv).toContain('Periodo de la cuenta,2026-05-10 a 2026-06-09');
+    expect(csv).toContain('Desglose diario de la cuenta (7 días)');
+    expect(csv).toContain('Cuentas que interactuaron,0');
+    expect(csv).toContain('Tiempo medio de reproducción (s)');
+    expect(csv).toContain('Publicaciones sin métricas disponibles,1');
+    expect(csv).not.toContain('Account 7-Day Daily Breakdown');
+    expect(csv).not.toContain('Avg Watch Time');
+    expect(csv).not.toContain('Posts with no insights available');
+  });
+
+  it('marks the HTML page as Spanish and titles it in Spanish', () => {
+    const html = buildOrganicReportHtml(params);
+    expect(html).toContain('<html lang="es">');
+    expect(html).toContain('<title>Informe de analíticas orgánicas de Continuum</title>');
+    expect(html).toContain('Resumen de la cuenta');
+    expect(html).toContain('Publicaciones de los últimos 30 días');
+    expect(html).not.toContain('Account Overview');
+    expect(html).not.toContain('Posts Published in Last 30 Days');
   });
 });
 

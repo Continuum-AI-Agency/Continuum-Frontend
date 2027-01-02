@@ -1271,7 +1271,12 @@ function YoutubeTypeSummaryStrip({
   const uiLocale = useLocale();
   const uiText = useTranslations('organic');
   const summary = summarizeYoutubeTypeMetrics(posts);
-  const countLabel = filter === 'shorts' ? 'Shorts' : filter === 'videos' ? 'Videos' : 'Posts';
+  const countLabel =
+    filter === 'shorts'
+      ? uiText('shorts_3c784a1')
+      : filter === 'videos'
+        ? uiText('videos_c9a9639')
+        : uiText('posts_a80811c');
   const stats: Array<{ label: string; value: string }> = [
     { label: countLabel, value: `${summary.count}` },
     { label: uiText('views_69c4045'), value: formatNumber(summary.views, uiLocale) },
@@ -2722,6 +2727,8 @@ export function OrganicMetricsDashboard({
           accountMetrics: accountData.metrics,
           posts: reportPosts,
           trends: accountData.trends,
+          translate: uiText,
+          locale: uiLocale,
         };
 
         const dateTag = new Date().toISOString().slice(0, 10);
@@ -2747,7 +2754,7 @@ export function OrganicMetricsDashboard({
         setExportingReportFormat(null);
       }
     },
-    [brandId, exportTarget, formatUiError],
+    [brandId, exportTarget, formatUiError, uiText, uiLocale],
   );
 
   React.useEffect(() => {

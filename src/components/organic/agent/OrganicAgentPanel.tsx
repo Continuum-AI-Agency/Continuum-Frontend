@@ -2,7 +2,7 @@
 
 import type { OrganicPerformanceSignal, Skill } from '@continuum/contracts';
 import { AnimatePresence } from 'motion/react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Suggestion } from '@/components/ai-elements/suggestion';
@@ -81,10 +81,11 @@ import type { StudioNode } from '@/StudioCanvas/types';
 import { useCreativeWorkspace } from '../CreativeWorkspaceContext';
 import { DisabledControl } from '../DisabledControl';
 import { describeComposerBlock } from '../disabledReasons';
+import { formatWallClockLabel } from '../primitives/calendar-utils';
 import type { OrganicCalendarDraft } from '../primitives/types';
 import { CreativeProposalCard } from '../proposals/CreativeProposalCard';
-import { agentNoticeOf } from './agentNotices';
 import { AgentWorkingIndicator } from './AgentWorkingIndicator';
+import { agentNoticeOf } from './agentNotices';
 import { BackgroundWork } from './BackgroundWork';
 import { CanvasDirection } from './CanvasDirection';
 import { answersByQuestion } from './ClarificationChoices';
@@ -110,6 +111,7 @@ import { type RestoredSession, restoreSessionFromMessages } from './restoreSessi
 import { SkillPickerButton } from './SkillPickerButton';
 import { organicSessionContent } from './sessionContent';
 import { ToolApprovalCard } from './ToolApprovalCard';
+import { studioTurnLimit, studioWireMessage } from './turnLength';
 import type {
   AgentJobState,
   ConversationMessage,
@@ -117,11 +119,10 @@ import type {
   PlanApprovalDecision,
   ToolApproval,
 } from './types';
+import { refusedSignedOut } from './unsentDraft';
 import type { ChatSelection } from './useChatDrag';
 import { initialPanelState, panelReducer } from './useOrganicAgentReducer';
 import { useOrganicSessions } from './useOrganicSessions';
-import { studioTurnLimit, studioWireMessage } from './turnLength';
-import { refusedSignedOut } from './unsentDraft';
 import { useProjectedRun } from './useProjectedRun';
 import { useUnsentQuestion } from './useUnsentQuestion';
 import { WorkingContext } from './working/WorkingContext';
@@ -226,9 +227,21 @@ function createOrganicSuggestion(
   };
 }
 
+/** How the picker's secondary line words a draft's status and wall-clock time for the reader. */
+export type DraftMentionWords = {
+  status: (status: OrganicCalendarDraft['status']) => string;
+  time: (timeLabel: string) => string;
+};
+
 export function organicDraftToMentionSuggestion(
   draft: OrganicCalendarDraft,
-  options: { dayId?: string; dateLabel?: string; isSelected?: boolean; location?: string } = {},
+  options: {
+    dayId?: string;
+    dateLabel?: string;
+    isSelected?: boolean;
+    location?: string;
+    words?: DraftMentionWords;
+  } = {},
 ): AgentMentionSuggestion {
   const backendDraftId = draft.backendDraftId ?? draft.id;
   const media = draft.mediaSuggestion;
@@ -266,7 +279,13 @@ export function organicDraftToMentionSuggestion(
       isSelected: options.isSelected ?? false,
     },
   } satisfies AgentMentionReference;
-  const description = [options.dateLabel, draft.timeLabel, draft.platforms.join(', '), draft.status]
+  const words = options.words;
+  const description = [
+    options.dateLabel,
+    words ? words.time(draft.timeLabel) : draft.timeLabel,
+    draft.platforms.join(', '),
+    words ? words.status(draft.status) : draft.status,
+  ]
     .filter(Boolean)
     .join(' · ');
 
@@ -322,6 +341,14 @@ export function OrganicAgentPanel({
 }: OrganicAgentPanelProps) {
   const formatUiError = useUiErrorMessage();
   const uiText = useTranslations('organic');
+  const uiLocale = useLocale();
+  const draftMentionWords = useMemo<DraftMentionWords>(
+    () => ({
+      status: (status) => uiText('chatPostStatus', { status }),
+      time: (timeLabel) => formatWallClockLabel(timeLabel, uiLocale),
+    }),
+    [uiText, uiLocale],
+  );
   const libraryText = useTranslations('library');
   const libraryTextRef = useRef(libraryText);
   useEffect(() => {
@@ -980,7 +1007,8 @@ export function OrganicAgentPanel({
         .then((result) => {
           // Refused before it reached the conversation: the words and the pasted text go back
           // where they were given, and stay for the tab, so signing in again does not lose them.
-          if (refusedSignedOut(result)) questionRefused(currentSessionId, value, submittedAttachments);
+          if (refusedSignedOut(result))
+            questionRefused(currentSessionId, value, submittedAttachments);
           debouncedRefreshSessions();
         })
         .catch(() => {});
@@ -1073,9 +1101,7 @@ export function OrganicAgentPanel({
         const notice = agentNoticeOf(error);
         show({
           title: uiText('could_not_apply_the_plan_decision_49a00dc'),
-          description: notice
-            ? uiText('agentNotice', { notice })
-            : formatUiError(new Error(error)),
+          description: notice ? uiText('agentNotice', { notice }) : formatUiError(new Error(error)),
           variant: 'error',
         });
       });
@@ -1259,7 +1285,7 @@ export function OrganicAgentPanel({
     if (!result.ok) {
       show({
         title: uiText('could_not_stop_the_run_b9bb8dc'),
-        description: result.error,
+        description: uiText('stopRunFailedDescription'),
         variant: 'error',
       });
       return;
@@ -1287,11 +1313,12 @@ export function OrganicAgentPanel({
                 dayId: day?.id,
                 dateLabel: day?.dateLabel ?? draft.dateLabel,
                 location: day ? undefined : 'backlog',
+                words: draftMentionWords,
               });
             });
       setQueuedMentionSuggestions((current) => [...current, ...items]);
     },
-    [calendarDays],
+    [calendarDays, draftMentionWords],
   );
   useEffect(() => {
     const panel = panelRef.current;
@@ -1336,6 +1363,7 @@ export function OrganicAgentPanel({
           dayId: day.id,
           dateLabel: day.dateLabel,
           isSelected: draft.id === selectedDraftId,
+          words: draftMentionWords,
         }),
       ),
     );
@@ -1344,6 +1372,7 @@ export function OrganicAgentPanel({
       organicDraftToMentionSuggestion(draft, {
         isSelected: draft.id === selectedDraftId,
         location: 'backlog',
+        words: draftMentionWords,
       }),
     );
 
@@ -1483,6 +1512,7 @@ export function OrganicAgentPanel({
     canvasSuggestions,
     brandSkills,
     brandSkillTemplates,
+    draftMentionWords,
     mentionContext,
     selectedDraftId,
     selectedTrendIds,

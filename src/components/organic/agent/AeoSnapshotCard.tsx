@@ -1,7 +1,7 @@
 'use client';
 
 import type { AeoSnapshotCard as AeoSnapshotCardData } from '@continuum/contracts';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Bot, Lightbulb, Search, SquareArrowOutUpRight } from '@/components/icons';
 import {
   AgentArtifactCard,
@@ -21,10 +21,10 @@ function scoreTone(score: number): string {
   return 'text-destructive';
 }
 
-function formatDate(value: string): string {
+function formatDate(value: string, locale: string, justNow: string): string {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'just now';
-  return new Intl.DateTimeFormat(undefined, {
+  if (Number.isNaN(date.getTime())) return justNow;
+  return new Intl.DateTimeFormat(locale, {
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
@@ -54,6 +54,7 @@ function MetricBlock({
 
 export function AeoSnapshotCard({ snapshot }: { snapshot: AeoSnapshotCardData }) {
   const uiText = useTranslations('organic');
+  const uiLocale = useLocale();
   const narratives = snapshot.topNarratives.slice(0, 5);
   const citations = snapshot.citations.slice(0, 4);
   const topOpportunities = snapshot.opportunities.slice(0, 4);
@@ -71,7 +72,7 @@ export function AeoSnapshotCard({ snapshot }: { snapshot: AeoSnapshotCardData })
           label={uiText('aeo_snapshot_e13a7e7')}
           right={
             <span className="text-xs text-muted-foreground">
-              {formatDate(snapshot.generatedAt)}
+              {formatDate(snapshot.generatedAt, uiLocale, uiText('aeoSnapshotJustNow'))}
             </span>
           }
         />
