@@ -87,7 +87,7 @@ export function NotificationPreferences() {
   useEffect(() => {
     fetch('/api/notifications/preferences')
       .then(async (response) => {
-        if (!response.ok) throw new Error(`Loading preferences failed (${response.status})`);
+        if (!response.ok) throw new Error(tUi('notificationPreferencesLoadFailed'));
         const body = (await response.json()) as { preferences: NotificationPreference[] };
         setGrid(
           new Map(body.preferences.map((row) => [cellKey(row.kind, row.channel), row.frequency])),

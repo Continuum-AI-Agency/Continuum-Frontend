@@ -237,13 +237,18 @@ function ToastList() {
 }
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const tUi = useTranslations('common');
   return (
     <ToastPrimitive.Provider>
       <ToastBridge>{children}</ToastBridge>
       <ToastPrimitive.Portal>
         {/* Phone widths: the viewport spans the screen minus the gutters instead of a 360px box
             that sits over the controls under the hero at 375px. From 26rem up it is the box. */}
-        <ToastPrimitive.Viewport className="fixed inset-x-4 bottom-4 z-[9999] flex flex-col gap-4 outline-none min-[26rem]:inset-x-auto min-[26rem]:right-4 min-[26rem]:w-[360px] min-[26rem]:max-w-[90vw]">
+        <ToastPrimitive.Viewport
+          // The library names the region "Notifications" in English whatever the reader's language.
+          aria-label={tUi('notificationsTitle')}
+          className="fixed inset-x-4 bottom-4 z-[9999] flex flex-col gap-4 outline-none min-[26rem]:inset-x-auto min-[26rem]:right-4 min-[26rem]:w-[360px] min-[26rem]:max-w-[90vw]"
+        >
           <ToastList />
         </ToastPrimitive.Viewport>
       </ToastPrimitive.Portal>

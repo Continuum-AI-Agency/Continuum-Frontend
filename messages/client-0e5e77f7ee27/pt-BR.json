@@ -43,6 +43,7 @@
     "m_bcad1a7ce7": "Cores da marca: {v0}",
     "m_f3cd0d79dd": "Fechar notificação",
     "networkError": "Verifique sua conexão e tente novamente.",
+    "notificationsTitle": "Notificações",
     "paymentRequired": "Verifique seu plano ou saldo de créditos para continuar.",
     "paymentRequiredCreditsTitle": "Sem créditos do Canvas",
     "paymentRequiredProduct": "{product, select, studio {AI Canvas} organic_agent {Orgânico} paid_media {Mídia paga} trends {Trends} mcp {Conexões MCP} listening {Escuta da marca} other {Este produto}}",
