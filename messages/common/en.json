@@ -1,4 +1,9 @@
 {
+  "canvasControls": "View controls",
+  "canvasZoomIn": "Zoom in",
+  "canvasZoomOut": "Zoom out",
+  "canvasFitView": "Fit view",
+  "canvasToggleInteractive": "Lock or unlock editing",
   "chatMediaPosition": "{position} of {count}",
   "chatOwnPost": "Your post",
   "chatCompetitorPost": "Competitor post",

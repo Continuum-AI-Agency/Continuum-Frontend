@@ -1366,8 +1366,9 @@ describe('RenderPreviewPanel for a web component', () => {
           renderSetId={null}
         />,
       );
+      // The status code stays on the line: it is what tells an expired link (403) from a gone one.
       expect((await screen.findByRole('alert')).textContent).toContain(
-        'The preview could not be loaded.',
+        'The preview could not be loaded (403).',
       );
     } finally {
       fetchSpy.mockRestore();

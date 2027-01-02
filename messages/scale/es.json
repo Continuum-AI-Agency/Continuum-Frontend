@@ -695,6 +695,7 @@
   "highlight_07ccd15": "Resaltado",
   "memory_c3963ae": "Memoria",
   "reasoning_d8211e2": "Razonamiento",
+  "reasoningTrace": "Rastro del razonamiento",
   "error_ca00fcc": "error",
   "thinking_a02f1ce": "Pensando…",
   "evidence_03867ae": "Evidencia",
