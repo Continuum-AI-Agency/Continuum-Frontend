@@ -20,10 +20,10 @@ export type TimecodeDisplayMode = (typeof TIMECODE_DISPLAY_MODES)[number];
 
 /** Button label per mode: `m:ss` stays literal, the rest are library catalog keys. */
 export const TIMECODE_MODE_LABELS = {
-  clock: null,
+  clock: 'timecodeModeClock',
   smpte: 'timecodeModeTimecode',
   frames: 'frames_2c447e8d',
-} as const satisfies Record<TimecodeDisplayMode, string | null>;
+} as const satisfies Record<TimecodeDisplayMode, string>;
 
 const STORAGE_KEY = 'library.review.timecodeDisplay';
 const listeners = new Set<() => void>();
