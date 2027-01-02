@@ -95,6 +95,7 @@ import {
   TurnReferences,
   useChatReferences,
 } from './ChatReferences';
+import { DRAWN_PLAN_KINDS } from '../execute/planKinds';
 import { CreativeCardSlot } from './CreativeCardSlot';
 import { say, useChatCopy, useChatLocale } from './copy';
 import { asksForTab, creativeCardsOf, useCreativeFrameReaders } from './creativeCards';
@@ -579,6 +580,8 @@ export function LiveChat({
       timezone: browserTimezone(),
       locale: jainaTurnLocaleOf(uiLocale),
       weekStart: weekStartIso(),
+      // The plan cards this chat draws (the portfolio card), on Live and on /chat alike.
+      planKinds: DRAWN_PLAN_KINDS,
       ...(adAccountId ? { adAccountId } : {}),
       ...(projectRef.current ? { canvasRoom: canvasRoomOf(projectRef.current) } : {}),
     }),

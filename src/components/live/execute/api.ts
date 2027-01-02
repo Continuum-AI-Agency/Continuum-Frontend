@@ -6,7 +6,8 @@
 // There is no realtime for Executions: a list polls every 10s while something in it is running,
 // and otherwise re-reads when the window regains focus and after every write. Until the
 // migration is applied every route answers 503 not_deployed; that is a state the tab draws
-// calmly, never retried.
+// calmly, never retried. The reads name the opt-in plan kinds this Frontend draws (planKinds.ts):
+// a server that files them leaves them out of a reader that does not.
 
 import {
   type Execution,
@@ -27,6 +28,7 @@ import { ApiError } from '@/lib/api/errors';
 import { request } from '@/lib/api/http';
 import { inboxQueryKeys } from '../inbox/keys';
 import { executeQueryKeys } from './keys';
+import { drawnPlanKindsParam } from './planKinds';
 
 export { executeQueryKeys };
 
@@ -94,12 +96,19 @@ export const isNotDeployed = (error: unknown) => executeErrorOf(error) === 'not_
 export const executeApi = {
   list: (brandId: string, view: ExecutionListView) =>
     request<ExecutionListResponse>({
-      path: withQuery(liveExecutionsHttpPath('list'), { brandId, view }),
+      path: withQuery(liveExecutionsHttpPath('list'), {
+        brandId,
+        view,
+        planKinds: drawnPlanKindsParam(),
+      }),
       schema: executionListResponseSchema,
     }),
   get: (brandId: string, id: string) =>
     request<ExecutionResponse>({
-      path: withQuery(liveExecutionsHttpPath('one', id), { brandId }),
+      path: withQuery(liveExecutionsHttpPath('one', id), {
+        brandId,
+        planKinds: drawnPlanKindsParam(),
+      }),
       schema: executionResponseSchema,
     }),
   create: (brandId: string, proposal: ExecutionProposal, submit = true) =>
@@ -223,7 +232,9 @@ export type ExecuteAction =
   | { kind: 'retry'; id: string; stepId: string }
   | { kind: 'complete'; id: string; stepId: string }
   | { kind: 'edit'; id: string; patch: Omit<ExecutionEditRequest, 'brandId'> }
-  | { kind: 'discard'; id: string };
+  | { kind: 'discard'; id: string }
+  // A new plan filed from a card (the portfolio card's «Ajustar» after «No se aplicó», PC2).
+  | { kind: 'create'; proposal: ExecutionProposal };
 
 export function runExecuteAction(brandId: string, action: ExecuteAction) {
   switch (action.kind) {
@@ -248,6 +259,8 @@ export function runExecuteAction(brandId: string, action: ExecuteAction) {
       return executeApi.edit(brandId, action.id, action.patch);
     case 'discard':
       return executeApi.discard(brandId, action.id);
+    case 'create':
+      return executeApi.create(brandId, action.proposal, true);
   }
 }
 

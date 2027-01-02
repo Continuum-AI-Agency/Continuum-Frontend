@@ -189,6 +189,7 @@ const ES = {
     forge_render: 'Creativo · Forge',
     organic: 'Orgánico',
     human_task: 'Tarea',
+    optimizer_portfolio: 'Portafolio del Optimizador',
   } satisfies Record<ExecutorKind, string>,
   level: {
     campaign: 'Campaña',
@@ -198,6 +199,7 @@ const ES = {
     creative: 'Creativo',
     post: 'Post orgánico',
     draft: 'Post orgánico',
+    portfolio: 'Portafolio',
   } as Record<string, string>,
   checkName: {
     naming: 'Nombres',
@@ -211,6 +213,7 @@ const ES = {
     access: 'Accesos',
     credits: 'Créditos',
     planner: 'Planner',
+    optimizer_claims: 'Otros portafolios',
   } satisfies Record<ExecutionCheck['key'], string>,
   detailTitle: 'Detalle del plan',
   steps: 'Pasos',
@@ -463,6 +466,7 @@ const EN: ExecuteCopy = {
     forge_render: 'Creative · Forge',
     organic: 'Organic',
     human_task: 'Task',
+    optimizer_portfolio: 'Optimizer portfolio',
   },
   level: {
     campaign: 'Campaign',
@@ -472,6 +476,7 @@ const EN: ExecuteCopy = {
     creative: 'Creative',
     post: 'Organic post',
     draft: 'Organic post',
+    portfolio: 'Portfolio',
   },
   checkName: {
     naming: 'Naming',
@@ -485,6 +490,7 @@ const EN: ExecuteCopy = {
     access: 'Access',
     credits: 'Credits',
     planner: 'Planner',
+    optimizer_claims: 'Other portfolios',
   },
   detailTitle: 'Plan detail',
   steps: 'Steps',

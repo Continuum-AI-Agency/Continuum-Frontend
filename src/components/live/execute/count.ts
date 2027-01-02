@@ -14,6 +14,7 @@ import { request } from '@/lib/api/http';
 import { inboxQueryKeys } from '../inbox/keys';
 import { useInboxSync } from '../inbox/sync';
 import { executeQueryKeys } from './keys';
+import { drawnPlanKindsParam } from './planKinds';
 
 type CountedItem = { status: string; source: string };
 
@@ -43,7 +44,11 @@ export function useExecuteTabCount(brandId: string, enabled: boolean): number | 
     queryFn: async () =>
       itemsOf(
         await request<unknown>({
-          path: `${liveExecutionsHttpPath('list')}?${new URLSearchParams({ brandId, view: 'active' })}`,
+          path: `${liveExecutionsHttpPath('list')}?${new URLSearchParams({
+            brandId,
+            view: 'active',
+            planKinds: drawnPlanKindsParam(),
+          })}`,
         }),
       ),
     enabled: on,

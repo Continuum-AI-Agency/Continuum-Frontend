@@ -31,8 +31,9 @@
 import { z } from 'zod';
 import { billedCreditsForBaseCost } from '../billing/usage';
 import { metaCurrencyOffset } from '../optimization/currency';
+import { OptimizationObjectiveSchema } from '../optimization/engine-contracts';
 import { formatMoney } from '../optimization/money';
-import { liveLocalizedSchema } from './catalog';
+import { type LiveLocalized, liveLocalizedSchema } from './catalog';
 import { liveSessionRefSchema } from './module';
 
 const uuid = z.string().uuid();
@@ -108,9 +109,48 @@ export const EXECUTION_STEP_STATUSES = [
 export const executionStepStatusSchema = z.enum(EXECUTION_STEP_STATUSES);
 export type ExecutionStepStatus = z.infer<typeof executionStepStatusSchema>;
 
-export const EXECUTOR_KINDS = ['platform_change', 'forge_render', 'organic', 'human_task'] as const;
+export const EXECUTOR_KINDS = [
+  'platform_change',
+  'forge_render',
+  'organic',
+  'human_task',
+  'optimizer_portfolio',
+] as const;
 export const executorKindSchema = z.enum(EXECUTOR_KINDS);
 export type ExecutorKind = z.infer<typeof executorKindSchema>;
+
+/**
+ * Step kinds a reader draws only once it says so. A Frontend parses the whole Ejecutar list
+ * against its own EXECUTOR_KINDS, so one plan of a kind it does not know would empty the brand's
+ * list and hide the card in the chat. A reader names what it draws (`planKinds`: the list's query,
+ * the chat's context); a plan holding another opt-in kind is left out for it, and Jaina proposes
+ * such a plan only in a chat that named it.
+ */
+export const EXECUTION_OPT_IN_KINDS = [
+  'optimizer_portfolio',
+] as const satisfies readonly ExecutorKind[];
+export const executionPlanKindSchema = z.enum(EXECUTION_OPT_IN_KINDS);
+export type ExecutionPlanKind = z.infer<typeof executionPlanKindSchema>;
+const OPT_IN_KINDS: ReadonlySet<string> = new Set(EXECUTION_OPT_IN_KINDS);
+
+/** Whether a reader that draws `planKinds` can read this plan: every opt-in step kind is named. */
+export function executionReadableWith(
+  execution: { steps: readonly { kind: string }[] },
+  planKinds: readonly string[],
+): boolean {
+  return execution.steps.every(
+    (step) => !OPT_IN_KINDS.has(step.kind) || planKinds.includes(step.kind),
+  );
+}
+
+/** The opt-in kinds a query names (`planKinds=optimizer_portfolio,…`); unknown words are dropped. */
+export function executionPlanKindsOf(value: string | undefined): ExecutionPlanKind[] {
+  if (!value) return [];
+  return value
+    .split(',')
+    .map((word) => word.trim())
+    .filter((word): word is ExecutionPlanKind => OPT_IN_KINDS.has(word));
+}
 
 /** Where an Execution came from. `optimizer` and `recommended_actions` items are read-only here. */
 export const EXECUTION_SOURCES = [
@@ -145,6 +185,9 @@ export const EXECUTION_STEP_BASE_USD: Readonly<Record<ExecutorKind, number>> = {
   forge_render: 0.02,
   organic: 0.02,
   human_task: 0,
+  // A portfolio is created in Continuum and writes nothing to Meta: the Optimizer's own cycles
+  // are billed as they are today (owner A1 a). Nothing is metered, so no price row is needed.
+  optimizer_portfolio: 0,
 };
 
 /** The billing.model_pricing key a step of this kind is metered under. */
@@ -229,6 +272,8 @@ export const EXECUTION_CHECK_KEYS = [
   'credits',
   /** A planner fix: the post still stands where the fix expects it (failed, not unconfirmed…). */
   'planner',
+  /** An Optimizer portfolio: none of its ad sets is held by another portfolio (it would move). */
+  'optimizer_claims',
 ] as const;
 export const executionCheckKeySchema = z.enum(EXECUTION_CHECK_KEYS);
 export type ExecutionCheckKey = z.infer<typeof executionCheckKeySchema>;
@@ -476,17 +521,114 @@ export const humanTaskParamsSchema = z.object({
   instructions: z.string().min(1).max(2000),
 });
 
+/**
+ * What an Optimizer portfolio may do once created: propose moves for a person to approve
+ * (`recommend`), only measure (`observe`), or apply its moves in Meta by itself within the limits
+ * it carries (`autopilot`, owner PC11 a: only an admin turns it on).
+ */
+export const OPTIMIZER_PORTFOLIO_APPLY_MODES = ['recommend', 'observe', 'autopilot'] as const;
+export const OPTIMIZER_PORTFOLIO_MAX_ADSETS = 50;
+
+/**
+ * A portfolio for the Optimizer, created in Continuum from the chat («Arma un portafolio con…»):
+ * the Meta account, its name, the objective it is scored on, and the ad sets it enrolls. Creating
+ * it groups the ad sets in Continuum and does not touch Meta; it is «Aplicado» once the Optimizer
+ * is read again and holds the portfolio with exactly these ad sets (`optimizer_read`).
+ */
+/** Why a running ad set stayed out of a proposed portfolio. */
+export const OPTIMIZER_PORTFOLIO_LEFT_OUT_REASONS = [
+  'campaign_budget',
+  'in_portfolio',
+  'other_result',
+] as const;
+
+export const optimizerPortfolioParamsSchema = z
+  .object({
+    kind: z.literal('optimizer_portfolio'),
+    adAccountId: z.string().regex(/^act_\d+$/),
+    name: z.string().trim().min(1).max(120),
+    objective: OptimizationObjectiveSchema,
+    applyMode: z.enum(OPTIMIZER_PORTFOLIO_APPLY_MODES),
+    /** The sum of today's budgets of its ad sets, in the account's major units. */
+    dailyTotal: z.number().nonnegative(),
+    adsets: z
+      .array(
+        z.object({
+          id: z.string().regex(/^\d+$/),
+          name: z.string().trim().min(1).max(400),
+          /** What it spent in the 7 days the proposal read, in the account's major units. */
+          spend7d: z.number().nonnegative().nullable().optional(),
+          /** Its cost per result over those days; null when it had no result. */
+          costPerResult7d: z.number().nonnegative().nullable().optional(),
+          /** Today's daily budget, in the account's major units; null when unread. */
+          dailyBudget: z.number().nonnegative().nullable().optional(),
+        }),
+      )
+      .min(1)
+      .max(OPTIMIZER_PORTFOLIO_MAX_ADSETS)
+      .refine((adsets) => new Set(adsets.map((adset) => adset.id)).size === adsets.length, {
+        message: 'An ad set is listed twice.',
+      }),
+    /**
+     * The running ad sets the proposal left out, and why (the card's «Quedan fuera»): its budget is
+     * the campaign's, another portfolio holds it, or it buys another result. Never enrolled.
+     */
+    leftOut: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1).max(400),
+          reason: z.enum(OPTIMIZER_PORTFOLIO_LEFT_OUT_REASONS),
+          /** The portfolio that holds it (reason in_portfolio), when the reader may see its name. */
+          portfolio: z.string().trim().min(1).max(120).nullable().optional(),
+        }),
+      )
+      .max(OPTIMIZER_PORTFOLIO_MAX_ADSETS)
+      .optional(),
+    /**
+     * The limits autopilot applies within (the Optimizer's own guardrails, both required to arm it):
+     * the largest share one cycle moves an ad set's budget, over which a move waits for a person;
+     * and the most the portfolio applies a day, in the account's major units.
+     */
+    autopilot: z
+      .object({
+        maxChangePct: z.number().gt(0).max(1),
+        maxDailyApply: z.number().positive(),
+      })
+      .optional(),
+  })
+  .superRefine((params, ctx) => {
+    if (params.applyMode === 'autopilot' && !params.autopilot)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['autopilot'],
+        message: 'Autopilot needs the limits it applies within.',
+      });
+  });
+
+/**
+ * The daily total a portfolio is created with: the sum of its ad sets' own budgets when every one
+ * carries it, so a card adjusted before approval («Ajustar» takes an ad set out) never keeps the
+ * proposal's total; otherwise the total the proposal stated.
+ */
+export function optimizerPortfolioDailyTotalOf(params: OptimizerPortfolioParams): number {
+  const budgets = params.adsets.map((adset) => adset.dailyBudget);
+  if (budgets.some((budget) => budget === null || budget === undefined)) return params.dailyTotal;
+  return Math.round(budgets.reduce<number>((sum, budget) => sum + (budget ?? 0), 0) * 100) / 100;
+}
+
 export const executionStepParamsSchema = z.discriminatedUnion('kind', [
   platformChangeParamsSchema,
   forgeRenderParamsSchema,
   organicParamsSchema,
   humanTaskParamsSchema,
+  optimizerPortfolioParamsSchema,
 ]);
 export type ExecutionStepParams = z.infer<typeof executionStepParamsSchema>;
 export type PlatformChangeParams = z.infer<typeof platformChangeParamsSchema>;
 export type ForgeRenderParams = z.infer<typeof forgeRenderParamsSchema>;
 export type OrganicParams = z.infer<typeof organicParamsSchema>;
 export type HumanTaskParams = z.infer<typeof humanTaskParamsSchema>;
+export type OptimizerPortfolioParams = z.infer<typeof optimizerPortfolioParamsSchema>;
 
 /** A step as the proposer states it, before the plan is checked. */
 export const executionStepDraftSchema = z.object({
@@ -507,8 +649,11 @@ export type ExecutionStepDraft = z.infer<typeof executionStepDraftSchema>;
  */
 export const executionVerificationSchema = z.object({
   at: z.string(),
-  /** `planner_read` = the planner's own row read back after a planner fix (no platform write). */
-  method: z.enum(['platform_read', 'receipt', 'planner_read']),
+  /**
+   * `planner_read` = the planner's own row read back after a planner fix (no platform write).
+   * `optimizer_read` = the Optimizer's own rows read back after a portfolio step (no platform write).
+   */
+  method: z.enum(['platform_read', 'receipt', 'planner_read', 'optimizer_read']),
   matched: z.boolean(),
   rows: z.array(
     z.object({
@@ -530,7 +675,9 @@ export function executionReadConfirms(
 ): boolean {
   return (
     verification?.matched === true &&
-    (verification.method === 'platform_read' || verification.method === 'planner_read')
+    (verification.method === 'platform_read' ||
+      verification.method === 'planner_read' ||
+      verification.method === 'optimizer_read')
   );
 }
 
@@ -959,7 +1106,7 @@ export function executionCardStateOf(
     case 'undone': {
       const unconfirmed = execution.steps.some(
         (step) =>
-          step.kind === 'platform_change' &&
+          (step.kind === 'platform_change' || step.kind === 'optimizer_portfolio') &&
           step.status === 'undone' &&
           !executionReadConfirms(step.result?.undoVerified),
       );
@@ -969,6 +1116,7 @@ export function executionCardStateOf(
       const written = execution.steps.filter(
         (step) =>
           (step.kind === 'platform_change' ||
+            step.kind === 'optimizer_portfolio' ||
             isPlannerFixStep(step.params) ||
             isOrganicPublishStep(step.params)) &&
           step.status === 'done',
@@ -1072,6 +1220,77 @@ const FIELD_WORDS: Readonly<Record<string, { es: string; en: string }>> = {
   // A planner fix (contracts organic ops): the post's day and time, and its format.
   day: { es: 'Día', en: 'Day' },
   format: { es: 'Formato', en: 'Format' },
+  // An Optimizer portfolio (optimizerPortfolioParamsSchema).
+  portfolio_name: { es: 'Nombre', en: 'Name' },
+  portfolio_objective: { es: 'Objetivo', en: 'Objective' },
+  portfolio_mode: { es: 'Modo', en: 'Mode' },
+  portfolio_daily_total: { es: 'Total diario', en: 'Daily total' },
+  portfolio_adsets: { es: 'Conjuntos', en: 'Ad sets' },
+  portfolio_max_change_pct: { es: 'Cambio máximo por ciclo', en: 'Largest change per cycle' },
+  portfolio_max_daily_apply: { es: 'Tope diario', en: 'Daily cap' },
+};
+
+const PORTFOLIO_MODE_WORDS: Readonly<Record<string, { es: string; en: string }>> = {
+  recommend: { es: 'Recomendar', en: 'Recommend' },
+  observe: { es: 'Solo observar', en: 'Observe only' },
+  autopilot: { es: 'Piloto automático', en: 'Autopilot' },
+};
+
+/**
+ * What a portfolio's mode does in Meta, said the same way on the card and in Jaina's answer.
+ * Creating the portfolio only groups the ad sets in Continuum; what reaches Meta is each move a
+ * person approves afterwards, which the Optimizer applies and reads back.
+ */
+const PORTFOLIO_MODE_NOTES: Readonly<
+  Record<(typeof OPTIMIZER_PORTFOLIO_APPLY_MODES)[number], LiveLocalized>
+> = {
+  recommend: {
+    es: 'Crear el portafolio no toca Meta. Cada movimiento que apruebes después se aplica en Meta y se relee.',
+    en: 'Creating the portfolio does not touch Meta. Every move you approve afterwards is applied in Meta and read back.',
+  },
+  observe: {
+    es: 'Crear el portafolio no toca Meta. Solo observa: mide y no propone movimientos.',
+    en: 'Creating the portfolio does not touch Meta. It only observes: it measures and proposes no moves.',
+  },
+  autopilot: {
+    es: 'Crear el portafolio no toca Meta. En piloto automático, el Optimizador aplica los movimientos en Meta por sí solo, dentro de sus límites.',
+    en: 'Creating the portfolio does not touch Meta. On autopilot, the Optimizer applies the moves in Meta by itself, within its limits.',
+  },
+};
+
+/**
+ * What the Optimizer holds to on autopilot whatever the caps: a cycle every 24 h (`cycle_interval`'s
+ * default, migration 20260624090000) and at most an 8% cut on an ad set still learning
+ * (`learningReductionCapPct`, packages/optimization-engine/src/config.ts). The card says it under
+ * the two caps it carries.
+ */
+export const optimizerPortfolioAutopilotRules = (language: 'es' | 'en'): string =>
+  language === 'es'
+    ? 'Revisa cada 24 h y, en fase de aprendizaje, recorta como máximo 8%.'
+    : 'It reviews every 24 h and, while an ad set is learning, cuts 8% at most.';
+
+/** Autopilot applies moves in Meta by itself: only an admin turns it on (RR1 a, owner PC11 a). */
+export const optimizerPortfolioNeedsAdmin = (params: Pick<OptimizerPortfolioParams, 'applyMode'>) =>
+  params.applyMode === 'autopilot';
+
+export const optimizerPortfolioModeNote = (
+  mode: (typeof OPTIMIZER_PORTFOLIO_APPLY_MODES)[number],
+): LiveLocalized => PORTFOLIO_MODE_NOTES[mode];
+
+/** The objective a portfolio is scored on, as the Optimizer's own pages name it. */
+const PORTFOLIO_OBJECTIVE_WORDS: Readonly<Record<string, { es: string; en: string }>> = {
+  purchase: { es: 'Compras', en: 'Purchases' },
+  lead: { es: 'Leads', en: 'Leads' },
+  conversations: { es: 'Conversaciones', en: 'Conversations' },
+  app_install: { es: 'Instalaciones', en: 'App installs' },
+  signup: { es: 'Registros', en: 'Sign-ups' },
+  traffic: { es: 'Tráfico', en: 'Traffic' },
+  link_clicks: { es: 'Clics en el enlace', en: 'Link clicks' },
+  clicks: { es: 'Clics', en: 'Clicks' },
+  awareness: { es: 'Alcance', en: 'Awareness' },
+  thruplays: { es: 'Reproducciones', en: 'ThruPlays' },
+  post_engagement: { es: 'Interacción', en: 'Engagement' },
+  custom: { es: 'Conversión propia', en: 'Custom conversion' },
 };
 
 /** Spanish agrees with the object: la campaña (feminine); el conjunto, el anuncio, el grupo. */
@@ -1131,6 +1350,12 @@ function majorOf(
   if (GOOGLE_MICROS_FIELDS.has(field) && platform.startsWith('google')) return amount / 1_000_000;
   if (META_MONEY_FIELDS.has(field) && (platform === 'meta' || platform === 'meta_ads'))
     return amount / metaCurrencyOffset(target?.currency ?? null);
+  // The Optimizer keeps a portfolio's daily total in major units already.
+  if (
+    (field === 'portfolio_daily_total' || field === 'portfolio_max_daily_apply') &&
+    platform === 'optimizer'
+  )
+    return amount;
   return null;
 }
 
@@ -1162,6 +1387,16 @@ function valueWords(
   }
   if (row.field === 'format' && typeof value === 'string' && FORMAT_WORDS[value])
     return FORMAT_WORDS[value] as string;
+  if (row.field === 'portfolio_max_change_pct' && typeof value === 'number')
+    return `${Math.round(value * 100)}%`;
+  if (row.field === 'portfolio_mode' && typeof value === 'string' && PORTFOLIO_MODE_WORDS[value])
+    return PORTFOLIO_MODE_WORDS[value][language];
+  if (
+    row.field === 'portfolio_objective' &&
+    typeof value === 'string' &&
+    PORTFOLIO_OBJECTIVE_WORDS[value]
+  )
+    return PORTFOLIO_OBJECTIVE_WORDS[value][language];
   if (typeof value === 'boolean') return value ? '✓' : '✗';
   return String(value);
 }
