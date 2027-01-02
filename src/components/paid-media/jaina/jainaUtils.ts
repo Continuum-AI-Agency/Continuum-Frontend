@@ -4,6 +4,7 @@ import {
   hasReportContent,
   type ReportPayload,
 } from '@/lib/jaina/schemas';
+import { type AnswerLanguage, answerLanguage } from './answerLanguage';
 import { parsePersistedReportValue } from './persistedReport';
 import type { JainaChatMessage } from './types';
 
@@ -269,6 +270,25 @@ function pushUniqueLine(lines: string[], line: string): void {
   if (!lines.includes(normalized)) lines.push(normalized);
 }
 
+/** The fallback's own headings, in the language the report is written in. */
+const FALLBACK_HEADINGS: Record<
+  AnswerLanguage,
+  { snapshot: string; section: string; actions: string; followUps: string }
+> = {
+  es: {
+    snapshot: 'Panorama del rendimiento',
+    section: 'Sección',
+    actions: 'Acciones recomendadas',
+    followUps: 'Preguntas de seguimiento',
+  },
+  en: {
+    snapshot: 'Performance snapshot',
+    section: 'Section',
+    actions: 'Recommended actions',
+    followUps: 'Follow-up questions',
+  },
+};
+
 function extractRenderableLinesFromRecord(record: Record<string, unknown>): string[] {
   const lines: string[] = [];
   const title =
@@ -295,6 +315,13 @@ function extractRenderableLinesFromRecord(record: Record<string, unknown>): stri
         : null;
     })();
   if (summary) pushUniqueLine(lines, summary);
+  const headings =
+    FALLBACK_HEADINGS[
+      answerLanguage({
+        language: toNonEmptyString(record.language),
+        executive_summary: summary ?? title,
+      })
+    ];
 
   const metricCandidates = [
     ...(Array.isArray(record.performance_snapshot) ? record.performance_snapshot : []),
@@ -305,7 +332,7 @@ function extractRenderableLinesFromRecord(record: Record<string, unknown>): stri
     .filter((candidate): candidate is string => Boolean(candidate))
     .slice(0, 4);
   if (metricCandidates.length > 0) {
-    pushUniqueLine(lines, '**Performance snapshot**');
+    pushUniqueLine(lines, `**${headings.snapshot}**`);
     for (const metric of metricCandidates) {
       pushUniqueLine(lines, `- ${metric}`);
     }
@@ -316,7 +343,9 @@ function extractRenderableLinesFromRecord(record: Record<string, unknown>): stri
     const sectionRecord = asRecord(sectionValue);
     if (!sectionRecord) continue;
     const heading =
-      toNonEmptyString(sectionRecord.heading) ?? toNonEmptyString(sectionRecord.title) ?? 'Section';
+      toNonEmptyString(sectionRecord.heading) ??
+      toNonEmptyString(sectionRecord.title) ??
+      headings.section;
     const sectionSummary =
       toNonEmptyString(sectionRecord.summary) ??
       toNonEmptyString(sectionRecord.content) ??
@@ -340,7 +369,7 @@ function extractRenderableLinesFromRecord(record: Record<string, unknown>): stri
     .filter((candidate): candidate is string => Boolean(candidate))
     .slice(0, 4);
   if (recommendationCandidates.length > 0) {
-    pushUniqueLine(lines, '**Recommended actions**');
+    pushUniqueLine(lines, `**${headings.actions}**`);
     for (const recommendation of recommendationCandidates) {
       pushUniqueLine(lines, `- ${recommendation}`);
     }
@@ -353,7 +382,7 @@ function extractRenderableLinesFromRecord(record: Record<string, unknown>): stri
     .filter((candidate): candidate is string => Boolean(candidate))
     .slice(0, 3);
   if (followUpQuestions.length > 0) {
-    pushUniqueLine(lines, '**Follow-up questions**');
+    pushUniqueLine(lines, `**${headings.followUps}**`);
     for (const question of followUpQuestions) {
       pushUniqueLine(lines, `- ${question}`);
     }

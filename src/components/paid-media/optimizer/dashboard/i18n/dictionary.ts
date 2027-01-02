@@ -8,7 +8,7 @@ import type { DashboardLocale } from './useDashboardLocale';
 const es = {
   tab: 'Dashboard',
   header: {
-    title: 'Easy Fit · Altas',
+    title: (brand: string | null) => (brand ? `${brand} · Altas` : 'Altas'),
     pilot: 'Piloto nov 2026 – ene 2027',
     updated: (when: string) => `Actualizado ${when} (CDMX)`,
     sourceAsOf: (source: string, day: string) => `${source}: datos al ${day}`,
@@ -155,7 +155,7 @@ const es = {
       'Cohortes por mes de clic. Conversaciones iniciadas y tours son indicadores adelantados: el alta llega en promedio 10 días después.',
     cohortTitle: 'Cohortes por mes de clic',
     cohortSub:
-      'Cuenta Easyfit. Sigue a los contactos de cada mes hasta que se inscriben (por eso el costo difiere del costo por mes de alta). Una cohorte madura a los 30 días.',
+      'Cuenta de la marca. Sigue a los contactos de cada mes hasta que se inscriben (por eso el costo difiere del costo por mes de alta). Una cohorte madura a los 30 días.',
     colClickMonth: 'Mes de clic',
     colSpend: 'Inversión',
     colConversations: 'Conversaciones Meta',
@@ -299,7 +299,7 @@ const es = {
   },
   medicion: {
     lead: 'Cómo se mide y qué falta',
-    leadBody: 'Una sola versión de los números para Easy Fit y Continuum.',
+    leadBody: 'Una sola versión de los números para la marca y Continuum.',
     rulesTitle: 'Reglas del piloto',
     rules: [
       {
@@ -350,9 +350,9 @@ const es = {
     weeklySub:
       'Por semana. La otra cuenta (anuncios con ID terminado en 0434) no es ninguna de las cuentas de Meta conectadas.',
     week: (label: string) => `Sem ${label}`,
-    accountEasyfit: 'Cuenta Easyfit',
+    accountOwn: 'Cuenta de la marca',
     accountOther: 'Otra cuenta (0434)',
-    qualityTitle: 'Calidad: cuenta Easyfit vs la otra cuenta',
+    qualityTitle: 'Calidad: cuenta de la marca vs la otra cuenta',
     qualitySub: 'Contactos del periodo reciente.',
     colAccount: 'Cuenta',
     colContacts: 'Contactos',
@@ -430,7 +430,8 @@ const es = {
     invalid: 'Hay valores inválidos: revisa los campos marcados.',
     loadError: 'No se pudo leer la configuración.',
   },
-  footer: 'Módulo de atribución Easy Fit × Continuum. Todo es agregado: sin nombres ni teléfonos.',
+  footer:
+    'Módulo de atribución de la marca × Continuum. Todo es agregado: sin nombres ni teléfonos.',
 };
 
 export type DashboardDictionary = typeof es;
@@ -438,7 +439,7 @@ export type DashboardDictionary = typeof es;
 const en: DashboardDictionary = {
   tab: 'Dashboard',
   header: {
-    title: 'Easy Fit · Sign-ups',
+    title: (brand) => (brand ? `${brand} · Sign-ups` : 'Sign-ups'),
     pilot: 'Pilot Nov 2026 – Jan 2027',
     updated: (when) => `Updated ${when} (Mexico City)`,
     sourceAsOf: (source, day) => `${source}: data as of ${day}`,
@@ -584,7 +585,7 @@ const en: DashboardDictionary = {
       'Cohorts by click month. Started conversations and tours are leading indicators: the sign-up arrives about 10 days later.',
     cohortTitle: 'Cohorts by click month',
     cohortSub:
-      'Easyfit account. Follows each month’s contacts until they sign up (which is why the cost differs from the cost by sign-up month). A cohort matures after 30 days.',
+      'The brand’s account. Follows each month’s contacts until they sign up (which is why the cost differs from the cost by sign-up month). A cohort matures after 30 days.',
     colClickMonth: 'Click month',
     colSpend: 'Spend',
     colConversations: 'Meta conversations',
@@ -727,7 +728,7 @@ const en: DashboardDictionary = {
   },
   medicion: {
     lead: 'How it is measured and what is missing',
-    leadBody: 'One version of the numbers for Easy Fit and Continuum.',
+    leadBody: 'One version of the numbers for the brand and Continuum.',
     rulesTitle: 'Pilot rules',
     rules: [
       {
@@ -778,9 +779,9 @@ const en: DashboardDictionary = {
     weeklySub:
       'By week. The other account (ad ids ending in 0434) is none of the connected Meta accounts.',
     week: (label) => `Wk ${label}`,
-    accountEasyfit: 'Easyfit account',
+    accountOwn: 'The brand’s account',
     accountOther: 'Other account (0434)',
-    qualityTitle: 'Quality: Easyfit account vs the other account',
+    qualityTitle: 'Quality: the brand’s account vs the other account',
     qualitySub: 'Contacts from the recent period.',
     colAccount: 'Account',
     colContacts: 'Contacts',
@@ -858,7 +859,7 @@ const en: DashboardDictionary = {
     loadError: 'The configuration could not be read.',
   },
   footer:
-    'Easy Fit × Continuum attribution module. Everything is aggregated: no names or phone numbers.',
+    'The brand × Continuum attribution module. Everything is aggregated: no names or phone numbers.',
 };
 
 export const DASHBOARD_DICTIONARIES: Record<DashboardLocale, DashboardDictionary> = { es, en };

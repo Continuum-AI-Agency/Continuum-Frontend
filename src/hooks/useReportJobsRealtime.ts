@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 // sonner's <Toaster/> is never mounted in this app, so every toast.*() call here was a
@@ -31,6 +32,9 @@ export function useReportJobsRealtime(brandProfileId: string) {
   // provider re-render from tearing down and re-opening the realtime channel.
   const showRef = useRef(show);
   showRef.current = show;
+  const tUi = useTranslations('common');
+  const tRef = useRef(tUi);
+  tRef.current = tUi;
 
   useEffect(() => {
     setJobs(emptyJobs);
@@ -54,15 +58,17 @@ export function useReportJobsRealtime(brandProfileId: string) {
       if (!removed && prevStatus !== undefined && prevStatus !== job.status) {
         if (job.status === 'done') {
           showRef.current({
-            title: 'Report ready',
-            description: 'Your performance report has been generated.',
+            title: tRef.current('reportReadyToastTitle'),
+            description: tRef.current('reportReadyToastDescription'),
             variant: 'success',
             dedupeKey: `report-job:${job.job_id}`,
           });
         } else if (job.status === 'failed') {
+          // The job's own error_message is engineer-facing; the toast says it in the screen's
+          // language, as the in-flight list does.
           showRef.current({
-            title: 'Report failed',
-            description: job.error_message ?? 'Report generation failed.',
+            title: tRef.current('reportFailedToastTitle'),
+            description: tRef.current('reportFailed'),
             variant: 'error',
             dedupeKey: `report-job:${job.job_id}`,
           });

@@ -21,6 +21,8 @@ import {
   useOptimizerPlatformCards,
 } from '../../../useOptimizerData';
 import { cardActionsOf } from '../../platformCards/platformCardActionModel';
+import { platformCardTitle } from '../../platformCards/platformCardModel';
+import { useBoardLocale } from '../boardText';
 import { ModuleFrame, ModuleFrameSkeleton, type ModuleFrameState } from '../ModuleFrame';
 import type { BoardModuleProps } from '../types';
 import type { DismissState } from './decisions/DecisionControls';
@@ -107,6 +109,7 @@ function ReviewAll({ onOpenActions }: { onOpenActions: () => void }) {
 
 function DecisionsModule({ ctx, slot, source }: BoardModuleProps & { source: DecisionsSource }) {
   const uiText = useTranslations('scale');
+  const uiLocale = useBoardLocale();
   const { dismiss, stateOf } = useDismiss(ctx.brandId, ctx.adAccountId);
   const cards = useMemo(
     () =>
@@ -129,11 +132,16 @@ function DecisionsModule({ ctx, slot, source }: BoardModuleProps & { source: Dec
     return <ModuleFrameSkeleton size={slot.size} testId={TEST_ID} />;
   }
 
+  const firstFix = cards.find((card) => card.group === 'fix');
+  const firstFixTitle = firstFix?.platformCard
+    ? platformCardTitle(firstFix.platformCard, uiText, uiLocale)
+    : firstFix?.title;
   const context: ControlContext = {
     mode: ctx.reading.mode,
     platform: ctx.platform,
     adAccountId: ctx.adAccountId,
-    firstFix: cards.find((card) => card.group === 'fix')?.title ?? null,
+    firstFix: firstFixTitle ?? null,
+    uiTranslate: uiText,
   };
   const nothingWaits = source.status === 'ready' && cards.length === 0;
 

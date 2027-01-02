@@ -377,7 +377,7 @@ export function TemplateLayerEditor({
   );
   const [compId, setCompId] = useState<number | null>(null);
   const [draftArtboardId, setDraftArtboardId] = useState<string | null>(null);
-  const [newArtboardName, setNewArtboardName] = useState('New composition');
+  const [newArtboardName, setNewArtboardName] = useState(() => translateUi('newCompositionName'));
   const [search, setSearch] = useState('');
   const [artboardWidth, setArtboardWidth] = useState('');
   const [artboardHeight, setArtboardHeight] = useState('');
@@ -1784,7 +1784,7 @@ export function TemplateLayerEditor({
     recordAuthoringCommand({
       type: 'artboard.create',
       artboardId,
-      name: newArtboardName.trim() || 'New composition',
+      name: newArtboardName.trim() || translateUi('newCompositionName'),
       width: Math.round(selectedAuthoringComposition?.width ?? 1080),
       height: Math.round(selectedAuthoringComposition?.height ?? 1080),
       frameRate: selectedAuthoringComposition?.frameRate ?? 30,
@@ -1793,7 +1793,7 @@ export function TemplateLayerEditor({
     setDraftArtboardId(artboardId);
     setCompId(null);
     setSelected(null);
-    setNewArtboardName('New composition');
+    setNewArtboardName(translateUi('newCompositionName'));
   };
   const duplicateArtboard = () => {
     if (
@@ -1814,7 +1814,9 @@ export function TemplateLayerEditor({
       type: 'artboard.duplicate',
       artboardId,
       ...source,
-      name: `${selectedAuthoringComposition.name ?? 'Composition'} copy`.slice(0, 180),
+      name: translateUi('duplicateCopyLabel', {
+        name: selectedAuthoringComposition.name ?? translateUi('composition_47fca483'),
+      }).slice(0, 180),
     });
     setDraftArtboardId(artboardId);
     setCompId(selectedAuthoringComposition.compId ?? selectedAuthoringComposition.sourceCompId);
@@ -2105,7 +2107,9 @@ export function TemplateLayerEditor({
       type: 'layer.duplicate',
       nodeId,
       sourceNodeId: selectedNode.nodeId,
-      name: `${selectedNode.name ?? selectedNode.textContent ?? 'Layer'} copy`,
+      name: translateUi('duplicateCopyLabel', {
+        name: selectedNode.name ?? selectedNode.textContent ?? translateUi('layer_ac9ffcb2'),
+      }),
     });
     setSelected(nodeId);
   };
@@ -2231,7 +2235,7 @@ export function TemplateLayerEditor({
   const draftState: LayerDraftState = {
     dirty: authoringDraft.dirty,
     busy: !authoringDraft.ready || authoringDraft.status === 'saving',
-    saveLabel: 'Save private draft',
+    saveLabel: translateUi('savePrivateDraft'),
     save: saveDraft,
     discard,
     status: authoringDraft.status,
@@ -2454,7 +2458,7 @@ export function TemplateLayerEditor({
             ) : null}
             {seedImportError ? (
               <p role="alert" className="mt-2 text-destructive">
-                {seedImportError}
+                {presentForge(seedImportError)}
               </p>
             ) : null}
             <Button
@@ -3092,7 +3096,10 @@ export function TemplateLayerEditor({
                           repairFootageItemId === null
                             ? translateUi('choose_a_png_or_jpeg_version_alread_5552979d')
                             : translateUi('choose_a_verified_library_image_wit_4791ceed'),
-                        confirm: repairFootageItemId === null ? 'Add image' : 'Relink dependency',
+                        confirm:
+                          repairFootageItemId === null
+                            ? translateUi('add_image_04136060')
+                            : translateUi('relinkDependencyConfirm'),
                       }}
                       onPickAssets={handleLibraryAssetPick}
                     />
@@ -3554,7 +3561,7 @@ export function TemplateLayerEditor({
                       />
                       {artworkMessage ? (
                         <p role="status" className="mt-2 text-2xs text-muted-foreground">
-                          {artworkMessage}
+                          {presentForge(artworkMessage)}
                           {artworkRetryFootageItemId !== null ||
                           (!artworkMessage
                             .toLowerCase()

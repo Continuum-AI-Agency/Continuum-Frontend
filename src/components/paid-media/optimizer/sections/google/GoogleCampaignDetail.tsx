@@ -109,6 +109,7 @@ function CampaignTrendSection({
   window: { since: string; until: string };
 }) {
   const uiText = useTranslations('scale');
+  const uiLocale = useLocale();
   if (daily.status === 'loading') return <ChartSkeleton className="h-40" />;
   if (daily.status === 'error') {
     return (
@@ -123,8 +124,8 @@ function CampaignTrendSection({
   return (
     <CampaignTrendChart
       currency={currency}
-      marks={changeMarks(history, campaign.id, window)}
-      trend={campaignTrend(daily.data, window, campaign.band.goal)}
+      marks={changeMarks(history, campaign.id, window, uiText, uiLocale)}
+      trend={campaignTrend(daily.data, window, campaign.band.goal, uiText)}
     />
   );
 }
@@ -156,7 +157,7 @@ export function GoogleCampaignDetailBody({
       ? history.history.changes.filter((change) => change.campaignId === campaign.id)
       : [];
   const share = (value: number) => percentLabel(value, uiLocale);
-  const auction = kind === 'search' || kind === 'pmax' ? auctionSlices(campaign) : null;
+  const auction = kind === 'search' || kind === 'pmax' ? auctionSlices(campaign, uiText) : null;
   const since = dayLabel(window.since, uiLocale);
   const until = dayLabel(window.until, uiLocale);
   return (
@@ -166,7 +167,7 @@ export function GoogleCampaignDetailBody({
       data-testid="google-campaign-detail"
     >
       <CampaignHeader campaign={campaign} currency={currency} />
-      <CampaignKpiTiles tiles={campaignKpis(campaign, currency)} />
+      <CampaignKpiTiles tiles={campaignKpis(campaign, currency, uiText, uiLocale)} />
       {daily ? (
         <CampaignTrendSection
           campaign={campaign}

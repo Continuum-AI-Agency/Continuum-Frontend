@@ -125,6 +125,7 @@ function SceneRenderRow({
   const currentUiLocale = useUiLocale();
 
   const translateUi = useUiTranslations('forge');
+  const translateLibrary = useUiTranslations('library');
 
   const output = outputs.find((candidate) => candidate.id === render.outputId);
   const label = output?.label ?? render.outputId ?? translateUi('render_6d89eb7d');
@@ -143,7 +144,7 @@ function SceneRenderRow({
       ) : null}
       {render.error ? (
         <p className="m-0 text-xs text-destructive" title={render.error}>
-          {sceneErrorSentence(render.error)}
+          {sceneErrorSentence(render.error, translateLibrary)}
         </p>
       ) : null}
       {render.state === 'completed'

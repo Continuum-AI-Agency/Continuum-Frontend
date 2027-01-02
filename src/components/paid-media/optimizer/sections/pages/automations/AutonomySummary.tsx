@@ -5,8 +5,9 @@
 // a figure lives. The levels are one ordered scale, so they take one ramp of the brand violet.
 
 import { motion, useReducedMotion } from 'motion/react';
+import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
-import { AUTONOMY_LEVELS, type AutonomyLevel, LEVEL_COPY } from './autonomyModel';
+import { AUTONOMY_LEVELS, type AutonomyLevel } from './autonomyModel';
 
 const LEVEL_TONE: Record<AutonomyLevel, string> = {
   observe: 'bg-muted-foreground/35',
@@ -17,6 +18,7 @@ const LEVEL_TONE: Record<AutonomyLevel, string> = {
 
 export function AutonomySummary({ counts }: { counts: Record<AutonomyLevel, number> }) {
   const reduce = useReducedMotion();
+  const uiText = useTranslations('scale');
   const total = AUTONOMY_LEVELS.reduce((sum, level) => sum + counts[level], 0);
   if (total === 0) return null;
   return (
@@ -44,7 +46,7 @@ export function AutonomySummary({ counts }: { counts: Record<AutonomyLevel, numb
             key={level}
           >
             <span aria-hidden="true" className={cn('size-2 rounded-full', LEVEL_TONE[level])} />
-            {LEVEL_COPY[level].label}
+            {uiText('autonomyLevelLabel', { level })}
             <span className="font-mono font-semibold tabular-nums">{counts[level]}</span>
           </li>
         ))}

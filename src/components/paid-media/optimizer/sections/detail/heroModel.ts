@@ -490,7 +490,7 @@ export function ctaForCandidate(
     candidate.module === 'pause'
       ? optimizerDisplayCopy('reviewPause', translate)
       : candidate.kind === 'pause_ad'
-        ? 'Review the ad pause'
+        ? optimizerDisplayCopy('reviewAdPause', translate)
         : candidate.module === 'budget'
           ? optimizerDisplayCopy('reviewBudget', translate)
           : candidate.module === 'creative'

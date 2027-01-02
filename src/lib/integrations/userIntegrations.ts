@@ -30,8 +30,8 @@ export type UserIntegrationSummary = Record<
 
 export type ProviderReconnectPrompt = {
   provider: 'google';
-  title: string;
-  description: string;
+  /** The access the connection predates; the popover words it in the screen's language. */
+  reason: 'analytics_access';
 };
 
 // A Google connection authorized before analytics.readonly joined GOOGLE_SCOPES
@@ -68,9 +68,7 @@ export async function fetchProviderReconnectPrompts(
   return [
     {
       provider: 'google',
-      title: 'Reconnect for Analytics',
-      description:
-        'This Google connection predates Analytics access. Reconnect to grant it and sync your GA4 properties.',
+      reason: 'analytics_access',
     },
   ];
 }

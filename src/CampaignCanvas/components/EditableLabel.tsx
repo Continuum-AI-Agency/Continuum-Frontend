@@ -7,9 +7,11 @@ interface EditableLabelProps {
   value: string;
   onSave: (newValue: string) => void;
   className?: string;
+  /** Shown while the value is empty; never saved as the value. */
+  placeholder?: string;
 }
 
-export const EditableLabel = ({ value, onSave, className }: EditableLabelProps) => {
+export const EditableLabel = ({ value, onSave, className, placeholder }: EditableLabelProps) => {
   const [isEditing, setIsEditing] = useState(false);
   const [inputValue, setInputValue] = useState(value);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -53,14 +55,16 @@ export const EditableLabel = ({ value, onSave, className }: EditableLabelProps) 
         onChange={(e) => setInputValue(e.target.value)}
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
+        placeholder={placeholder}
         className="h-6 px-1 py-0 text-inherit font-inherit border-none focus-visible:ring-1 focus-visible:ring-ring bg-background/50"
       />
     );
   }
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the existing double-click-to-edit shortcut; the node's fields stay editable in the inspector.
     <span onDoubleClick={handleDoubleClick} className={className}>
-      {value}
+      {value || placeholder}
     </span>
   );
 };

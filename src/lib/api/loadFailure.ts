@@ -101,7 +101,10 @@ const ownMessage = (error: unknown): string | null => {
  * server-written sentence stands in for the generic clause only when it reads as one
  * (`isPlainSentence`); null when nothing can be said beyond "it failed".
  */
-export function loadFailureWhy(error: unknown): string | null {
+export function loadFailureWhy(
+  error: unknown,
+  words: (cause: Exclude<LoadFailureCause, 'unknown'>) => string = (cause) => WHY[cause],
+): string | null {
   // A client's own Error around the library's ("rule-actions edge function failed") is the
   // developer's wording; the library error underneath is what happened.
   const source =
@@ -116,7 +119,7 @@ export function loadFailureWhy(error: unknown): string | null {
     // As the server wrote it (a leading "Meta" is a name, not a sentence start), one period.
     return `${own.trim().replace(/[.]+$/, '')}.`;
   }
-  return cause === 'unknown' ? null : WHY[cause];
+  return cause === 'unknown' ? null : words(cause);
 }
 
 /**
@@ -126,4 +129,18 @@ export function loadFailureWhy(error: unknown): string | null {
 export function loadFailureMessage(noun: string, error: unknown): string {
   const why = loadFailureWhy(error);
   return why ? `Couldn't load ${noun} — ${why}` : `Couldn't load ${noun}.`;
+}
+
+/**
+ * `loadFailureMessage` in the reader's language: `headline` is the surface's translated "Couldn't
+ * load <thing>" and `words` its translated "why" clauses. A server-written sentence stays as the
+ * server wrote it.
+ */
+export function localizedLoadFailure(
+  headline: string,
+  error: unknown,
+  words: (cause: Exclude<LoadFailureCause, 'unknown'>) => string,
+): string {
+  const why = loadFailureWhy(error, words);
+  return why ? `${headline} — ${why}` : `${headline}.`;
 }

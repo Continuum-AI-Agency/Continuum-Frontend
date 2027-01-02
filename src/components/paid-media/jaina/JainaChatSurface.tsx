@@ -113,7 +113,11 @@ import type {
 } from '@/lib/agent-references';
 import { isSessionStreaming, useAgentRunStore } from '@/lib/agents/runStore';
 import { http } from '@/lib/api/http';
-import { type LoadFailureCause, loadFailureCause, loadFailureMessage } from '@/lib/api/loadFailure';
+import {
+  type LoadFailureCause,
+  loadFailureCause,
+  localizedLoadFailure,
+} from '@/lib/api/loadFailure';
 import { READ_TIMEOUT_MS } from '@/lib/api/timeout';
 import {
   campaignCanvasActionsEnvelopeSchema,
@@ -1141,8 +1145,8 @@ export function JainaChatSurface({
   const viewedSessionStreaming = useAgentRunStore(isSessionStreaming(sessionId));
   // How this reader's last turn failed, as the transcript says it.
   const chatFailure = React.useMemo(
-    () => (chatError ? jainaRunFailureNotice(chatError) : null),
-    [chatError],
+    () => (chatError ? jainaRunFailureNotice(chatError, uiText) : null),
+    [chatError, uiText],
   );
   // A run this reader saw end in an error it cannot resume is over for this reader, whatever its
   // row still says. A row a killed process left `running` would otherwise hold Stop and the
@@ -2098,7 +2102,11 @@ export function JainaChatSurface({
         console.error('[jaina] conversation history failed', error);
         // Said once, where it happened: the sidebar names the failure and offers Retry. A toast
         // repeating it sat over the composer's controls for its whole life.
-        setHistoryError(loadFailureMessage('conversations', error));
+        setHistoryError(
+          localizedLoadFailure(uiText('chatHistoryLoadFailed'), error, (cause) =>
+            uiText('loadFailureWhy', { cause }),
+          ),
+        );
         // History failing is no reason to drop a question the reader already asked: the queued
         // turn drains into the session this surface mounted with once loading ends.
         setShaderState('visible');
@@ -2123,6 +2131,7 @@ export function JainaChatSurface({
     setEarlierCursor,
     showConversation,
     historyAttempt,
+    uiText,
   ]);
 
   React.useEffect(() => {
@@ -2910,7 +2919,7 @@ export function JainaChatSurface({
         actionPending: pendingOperatorRef.current !== null,
       });
       if (busy) {
-        settle({ ok: false, reason: busy });
+        settle({ ok: false, reason: uiText('chatStillAnswering') });
         return;
       }
       pendingOperatorRef.current = { start: messages.length, tool: action.tool, settle };
@@ -3017,9 +3026,9 @@ export function JainaChatSurface({
       latestScaffold.parentScaffoldId,
       historyMessageIds.has(latestScaffold.messageId) ? 'thread' : 'proposed',
       latestScaffold.diff,
-      scaffoldVersionsOf(messages, latestScaffold.parentScaffoldId),
+      scaffoldVersionsOf(messages, latestScaffold.parentScaffoldId, uiText),
     );
-  }, [historyMessageIds, latestScaffold, messages, onScaffoldFocus]);
+  }, [historyMessageIds, latestScaffold, messages, onScaffoldFocus, uiText]);
 
   // The companion canvas follows the thread's newest live edit too: it opens on the campaign
   // a pending pause, budget or copy touches, and tracks the approval's decision after.
@@ -3065,7 +3074,7 @@ export function JainaChatSurface({
     const { preview, decision, index } = latestLiveChange;
     const message = messages[index];
     // A turn that changes several campaigns opens its portfolio instead (below).
-    const inPortfolio = Boolean(message && portfolioOfMessage(message));
+    const inPortfolio = Boolean(message && portfolioOfMessage(message, uiText));
     const fresh =
       !inPortfolio &&
       openedLiveChangeRef.current !== preview.partId &&
@@ -3076,27 +3085,27 @@ export function JainaChatSurface({
       preview,
       decision,
       opened: fresh,
-      versions: campaignId ? liveChangeVersionsOf(messages, campaignId) : null,
+      versions: campaignId ? liveChangeVersionsOf(messages, campaignId, uiText) : null,
       ...confirmFocusOf(preview, decision, messages),
     });
-  }, [confirmFocusOf, historyMessageIds, latestLiveChange, messages, onLiveChangeFocus]);
+  }, [confirmFocusOf, historyMessageIds, latestLiveChange, messages, onLiveChangeFocus, uiText]);
 
   // A turn that changes several campaigns opens the canvas on its portfolio, once, live.
   const portfolioFocusOf = React.useCallback(
     (messageId: string, opened: boolean) => {
       const message = messages.find((entry) => entry.id === messageId);
-      const portfolio = message ? portfolioOfMessage(message) : null;
+      const portfolio = message ? portfolioOfMessage(message, uiText) : null;
       if (!portfolio) return null;
       const versionsByRow: Record<string, VersionLine> = {};
       for (const row of portfolio.rows) {
         versionsByRow[row.id] =
           row.source.kind === 'live'
-            ? liveChangeVersionsOf(messages, row.source.campaignId)
-            : scaffoldVersionsOf(messages, row.source.parentScaffoldId);
+            ? liveChangeVersionsOf(messages, row.source.campaignId, uiText)
+            : scaffoldVersionsOf(messages, row.source.parentScaffoldId, uiText);
       }
       return { messageId, portfolio, versionsByRow, opened };
     },
-    [messages],
+    [messages, uiText],
   );
   const openedPortfolioRef = React.useRef<{ messageId: string; parts: string } | null>(null);
   React.useEffect(() => {
@@ -3132,7 +3141,7 @@ export function JainaChatSurface({
                 parentScaffoldId,
                 'expand',
                 latestStructureDiffFor(liveChangeMessagesRef.current, parentScaffoldId),
-                scaffoldVersionsOf(liveChangeMessagesRef.current, parentScaffoldId),
+                scaffoldVersionsOf(liveChangeMessagesRef.current, parentScaffoldId, uiText),
               ),
           }
         : {}),
@@ -3151,7 +3160,7 @@ export function JainaChatSurface({
                   ),
                   opened: true,
                   versions: campaignId
-                    ? liveChangeVersionsOf(liveChangeMessagesRef.current, campaignId)
+                    ? liveChangeVersionsOf(liveChangeMessagesRef.current, campaignId, uiText)
                     : null,
                 });
             },
@@ -3166,7 +3175,7 @@ export function JainaChatSurface({
           }
         : {}),
     }),
-    [onLiveChangeFocus, onPortfolioFocus, onScaffoldFocus, sessionId],
+    [onLiveChangeFocus, onPortfolioFocus, onScaffoldFocus, sessionId, uiText],
   );
 
   const consumedOperatorRequestRef = React.useRef<string | null>(null);

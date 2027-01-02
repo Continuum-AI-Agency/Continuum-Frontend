@@ -8,6 +8,7 @@
 // which leg it is.
 
 import {
+  type ExecutionPlanKind,
   type JainaCanvasRoom,
   type JainaLeg,
   type JainaTurnDataScope,
@@ -46,6 +47,11 @@ export type JainaTurnInput = {
   weekStart?: string;
   /** The Canvas room creative is proposed in (Live's selected project tab). */
   canvasRoom?: JainaCanvasRoom;
+  /**
+   * The opt-in Ejecutar cards this chat draws (the portfolio card): Jaina files such a plan only
+   * for a chat that names it. A facade that predates the field strips it.
+   */
+  planKinds?: readonly ExecutionPlanKind[];
   references?: AgentMentionReference[];
   /** The leg(s) of the previous turn: a bare follow-up stays where it was. */
   lastLeg?: JainaLeg;
@@ -101,6 +107,7 @@ export function buildJainaTurnRequest(input: JainaTurnInput): JainaTurnRequest {
       ...(input.projectId ? { projectId: input.projectId } : {}),
       ...(input.weekStart ? { weekStart: input.weekStart } : {}),
       ...(input.canvasRoom ? { canvasRoom: input.canvasRoom } : {}),
+      ...(input.planKinds?.length ? { planKinds: [...input.planKinds] } : {}),
       ...(references.length > 0 ? { references } : {}),
     },
     ...(input.lastLeg ? { lastLeg: input.lastLeg } : {}),

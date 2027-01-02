@@ -704,7 +704,7 @@ export function CompareDialog({
                 [
                   ['a', a.label, 'compare-audio-a'],
                   ['b', b.label, 'compare-audio-b'],
-                  ['off', 'Off', 'compare-audio-off'],
+                  ['off', translateUi('compareAudioOff'), 'compare-audio-off'],
                 ] as const
               ).map(([value, label, testId]) => (
                 <Button

@@ -97,6 +97,21 @@ describe('ThinkingWindow', () => {
     expect(getByText('Thought for 3s')).toBeTruthy();
   });
 
+  it('when finished without a measurable duration, the header says "Reasoning trace", not the step title', () => {
+    const { getByText, queryAllByText } = render(
+      <ThinkingWindow
+        reasoning={[thought('One quick look')]}
+        toolCalls={[]}
+        toolResults={[]}
+        isStreaming={false}
+      />,
+    );
+
+    expect(getByText('Reasoning trace')).toBeTruthy();
+    // The collapsed header is not the inner step's "Reasoning" title.
+    expect(queryAllByText('Reasoning')).toHaveLength(0);
+  });
+
   it('renders nothing once finished with no reasoning to show', () => {
     const { container } = render(
       <ThinkingWindow reasoning={[]} toolCalls={[]} toolResults={[]} isStreaming={false} />,

@@ -88,9 +88,12 @@ const configuredOrigins = new Set([
 ]);
 const networkFetch = globalThis.fetch;
 
+// auth-js reads a 5xx as a network failure: it drops the body (the message becomes "{}") and
+// retries. A 400 reaches the caller with the reason, so auth calls say why like the rest.
 const unstubbed = (url: URL) => {
   const message = `unit test reached Supabase (${url.pathname}): stub this call`;
-  return Response.json({ message, error: message, code: 'unstubbed_supabase' }, { status: 500 });
+  const status = url.pathname.startsWith('/auth/') ? 400 : 500;
+  return Response.json({ message, error: message, code: 'unstubbed_supabase' }, { status });
 };
 
 const guardedFetch = (input: string | URL | Request, init?: RequestInit) => {

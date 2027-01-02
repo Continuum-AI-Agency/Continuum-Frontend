@@ -301,6 +301,7 @@ export function ClientRenderProvider({ children }: { children: ReactNode }) {
               leaseToken: claimed.leaseToken,
               capabilities,
               signal,
+              text: uiText,
               update: async (patch) => {
                 if (patch.state === 'rendering') setPhase('rendering');
                 if (patch.state === 'saving') setPhase('saving');

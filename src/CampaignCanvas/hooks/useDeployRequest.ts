@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useCallback, useRef, useState } from 'react';
 import type { OperatorActionRequestProp } from '@/components/paid-media/jaina/JainaChatSurface';
 import type { OperatorActionOutcome } from '@/lib/jaina/operatorOutcome';
@@ -20,27 +21,35 @@ export type CanvasDeployRequest = {
  * so the record bar can say it.
  */
 export function useDeployRequest() {
+  const uiText = useTranslations('scale');
   const [request, setRequest] = useState<OperatorActionRequestProp | null>(null);
   const [inFlight, setInFlight] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const inFlightId = useRef<string | null>(null);
 
-  const requestDeploy = useCallback((deploy: CanvasDeployRequest): boolean => {
-    const id = `deploy:${deploy.versionId}:${deploy.contentHash}`;
-    if (inFlightId.current) return false;
-    inFlightId.current = id;
-    setInFlight(true);
-    setRefusal(null);
-    setRequest({
-      id,
-      action: {
-        tool: 'paid_scaffold_deploy',
-        input: { scaffold_version_id: deploy.versionId, content_hash: deploy.contentHash },
-      },
-      displayText: `Deploy paused: ${deploy.name} v${deploy.version}`,
-    });
-    return true;
-  }, []);
+  const requestDeploy = useCallback(
+    (deploy: CanvasDeployRequest): boolean => {
+      const id = `deploy:${deploy.versionId}:${deploy.contentHash}`;
+      if (inFlightId.current) return false;
+      inFlightId.current = id;
+      setInFlight(true);
+      setRefusal(null);
+      setRequest({
+        id,
+        action: {
+          tool: 'paid_scaffold_deploy',
+          input: { scaffold_version_id: deploy.versionId, content_hash: deploy.contentHash },
+        },
+        displayText: uiText('canvasDeployPausedRequest', {
+          name: deploy.name,
+          hasVersion: 'yes',
+          version: deploy.version,
+        }),
+      });
+      return true;
+    },
+    [uiText],
+  );
 
   /** The panel took the request; it stays in flight until it settles. */
   const consumed = useCallback(() => setRequest(null), []);

@@ -2,11 +2,11 @@
 
 import {
   LIBRARY_ASPECT_RATIO_BINS,
-  LIBRARY_ASPECT_RATIO_LABEL,
   type LibraryAspectRatioBin,
   libraryAspectRatioBin,
   type MediaAsset,
 } from '@continuum/contracts';
+import { useTranslations } from 'next-intl';
 import type { ComponentProps } from 'react';
 import { MediaGrid } from './MediaGrid';
 
@@ -33,11 +33,20 @@ export function shelfFirstIndexes(groups: readonly { assets: readonly unknown[] 
   });
 }
 
+const SHELF_LABEL_KEYS = {
+  '9:16': 'ratioShelfStory',
+  '4:5': 'ratioShelfFeed',
+  '1:1': 'square_c11092bc',
+  '16:9': 'ratioShelfLandscape',
+  other: 'boardOther',
+} as const satisfies Record<LibraryAspectRatioBin, string>;
+
 type Props = ComponentProps<typeof MediaGrid> & {
   onSelectBin?: (bin: LibraryAspectRatioBin) => void;
 };
 
 export function RatioShelves({ onSelectBin, ...gridProps }: Props) {
+  const t = useTranslations('library');
   const grouped = groupAssetsByRatio(gridProps.assets);
 
   if (grouped.length === 0) {
@@ -57,10 +66,10 @@ export function RatioShelves({ onSelectBin, ...gridProps }: Props) {
                 className="hover:text-foreground"
                 onClick={() => onSelectBin(group.bin)}
               >
-                {LIBRARY_ASPECT_RATIO_LABEL[group.bin]}
+                {t(SHELF_LABEL_KEYS[group.bin])}
               </button>
             ) : (
-              LIBRARY_ASPECT_RATIO_LABEL[group.bin]
+              t(SHELF_LABEL_KEYS[group.bin])
             )}
             <span className="ml-2 text-xs font-normal tabular-nums">{group.assets.length}</span>
           </h2>

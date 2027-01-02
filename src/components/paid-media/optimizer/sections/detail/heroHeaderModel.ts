@@ -222,13 +222,21 @@ export function buildHeroHeader(
   const updated = dateTime(args.lastCycleAt, args.timeZone, uiLocale);
   const roster = rosterLine(portfolio, uiTranslate, uiLocale);
   const rosterColour = rosterTone(portfolio);
+  // With a translator the metric's own result word leads: the growth read's `result_label` is
+  // the English metric label ("Leads"), and "$35 / lead" on a Spanish screen is a leak.
+  // resultWords answers a kind it has no word for with the label itself, which keeps the
+  // growth read's label as before.
+  const fallbackLabel = args.growth?.result_label ?? metric.resultLabel;
+  const found = uiTranslate ? resultWords(metric.kpiField, fallbackLabel, uiTranslate) : null;
+  const words = found && found.many !== fallbackLabel ? found : null;
   const resultLabel =
+    words?.many ??
     args.growth?.result_label ??
-    (uiTranslate
-      ? resultWords(metric.kpiField, metric.resultLabel, uiTranslate).many
-      : metric.resultLabel.toLowerCase());
-  const per =
-    metric.denominatorMultiplier === 1
+    (found ? found.many : metric.resultLabel.toLowerCase());
+  // A per-thousand kind's word already says so ("thousand impressions").
+  const per = words
+    ? words.one
+    : metric.denominatorMultiplier === 1
       ? singular(resultLabel)
       : `${count(metric.denominatorMultiplier)} ${resultLabel}`;
   // The target is stored per result; the screen reads it in the metric's display unit.

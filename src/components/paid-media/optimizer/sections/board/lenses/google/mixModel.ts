@@ -13,7 +13,9 @@ import {
   mixLineSentence,
   mixSplitSentence,
 } from '@continuum/contracts';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
 import { formatCurrency } from '../../../../format';
+import { googleCopy } from '../../../google/googlePresentation';
 import {
   CAMPAIGN_TYPE_LABELS,
   type CampaignTypeKey,
@@ -24,6 +26,8 @@ import {
   resultTypesOf,
 } from '../../../platforms/googleAdsOverviewModel';
 import { type FindingCard, maxBy, shareLabel } from './mixAuctionSignalModel';
+
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 
 /** The channel a row is coloured by; every type outside the three channels is `other`. */
 export type MixChannel = 'search' | 'pmax' | 'video' | 'other';
@@ -159,6 +163,7 @@ export function mixByType(
   overview: GoogleOverview,
   bucket: GoogleResultBucket | null,
   goal: number | null,
+  uiTranslate?: ScaleCopy,
 ): MixSplit | null {
   if (!overview.byType) return null;
   const counter = counterFor(overview.resultsDefined, overview.resultTypes, bucket);
@@ -167,17 +172,18 @@ export function mixByType(
     const type = isTypeKey(group.key) ? group.key : null;
     const channel = channelOf(type);
     const results = counter ? counter.count(group) : null;
+    const label = googleCopy(group.label, uiTranslate);
     const row = folded.get(channel);
     if (row) {
-      row.labels.push(group.label);
+      row.labels.push(label);
       row.campaigns += group.campaigns;
       row.spend += group.spend;
       row.results = row.results == null || results == null ? null : row.results + results;
     } else {
       folded.set(channel, {
         key: channel,
-        label: group.label,
-        labels: [group.label],
+        label,
+        labels: [label],
         channel,
         campaigns: group.campaigns,
         spend: group.spend,
@@ -203,6 +209,7 @@ export function mixByCampaign(
   read: GoogleTopCampaigns,
   bucket: GoogleResultBucket | null,
   goal: number | null,
+  uiTranslate?: ScaleCopy,
 ): MixSplit | null {
   const spending = read.rows
     .filter((row) => row.metrics.spend > 0)
@@ -229,7 +236,9 @@ export function mixByCampaign(
     const tailResults = tail.map((row) => (counter ? counter.count(row.metrics) : null));
     head.push({
       key: MORE_KEY,
-      label: `${tail.length} more ${tail.length === 1 ? 'campaign' : 'campaigns'}`,
+      label: uiTranslate
+        ? uiTranslate('googleMixMoreCampaigns', { count: tail.length })
+        : `${tail.length} more ${tail.length === 1 ? 'campaign' : 'campaigns'}`,
       channel: 'other',
       campaigns: tail.length,
       spend: tail.reduce((sum, row) => sum + row.metrics.spend, 0),
@@ -279,17 +288,26 @@ export type MixInput = {
   lineCard: FindingCard | null;
   bucket: GoogleResultBucket | null;
   goal: number | null;
+  /** Names the campaign types and the folded tail in the page's language. */
+  uiTranslate?: ScaleCopy;
 };
 
 /** The agreed lines first (they are what the client reads the account by), then the split by
  *  type, then by campaign; with fewer than two parts there is no mix to draw. */
-export function buildMix({ overview, campaigns, lineCard, bucket, goal }: MixInput): MixModel {
+export function buildMix({
+  overview,
+  campaigns,
+  lineCard,
+  bucket,
+  goal,
+  uiTranslate,
+}: MixInput): MixModel {
   const lines = lineCard ? mixByLine(lineCard) : null;
   if (lines) return lines;
   if (!overview) return { kind: 'empty', reason: 'The Google Ads read has no campaigns yet.' };
   const split =
-    mixByType(overview, bucket, goal) ??
-    (campaigns ? mixByCampaign(campaigns, bucket, goal) : null);
+    mixByType(overview, bucket, goal, uiTranslate) ??
+    (campaigns ? mixByCampaign(campaigns, bucket, goal, uiTranslate) : null);
   if (split) return split;
   const spending = overview.groups.reduce((sum, group) => sum + group.campaigns, 0);
   return {

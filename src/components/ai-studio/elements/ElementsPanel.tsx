@@ -28,7 +28,6 @@ import {
 } from '@/components/ui/sheet';
 import {
   ELEMENT_CATEGORIES,
-  ELEMENT_CEILING_COPY,
   type ElementCategory,
   type ElementRecord,
   elementDefaultReferenceAssetId,
@@ -95,7 +94,7 @@ export function ElementsPanel({
       <SheetContent side="right" className="z-[110] w-[52rem] max-w-full gap-0 px-4 py-5">
         <SheetHeader className="px-0">
           <SheetTitle>{translateUi('elements_e1ff7a90')}</SheetTitle>
-          <SheetDescription>{ELEMENT_CEILING_COPY}</SheetDescription>
+          <SheetDescription>{translateUi('elementCeilingGuidance')}</SheetDescription>
         </SheetHeader>
 
         <div className="mt-3 min-h-0 flex-1 overflow-y-auto pr-2">

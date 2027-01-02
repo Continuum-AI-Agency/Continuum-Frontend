@@ -46,7 +46,7 @@ const COPY = {
       n === 1 ? '1 acción espera tu aprobación' : `${n} acciones esperan tu aprobación`,
     made: {
       posts: ['publicación', 'publicaciones'],
-      optimizer: 'del Optimizer',
+      optimizer: 'del Optimizador',
       executions: 'en Ejecutar',
       other: 'más',
       and: 'y',
@@ -144,7 +144,7 @@ export function recommendedActionsCopy(locale: InboxLocale): RecommendedActionsC
   return COPY[locale];
 }
 
-/** What the total is made of: "31 publicaciones, 11 del Optimizer, 2 en Ejecutar y 1 más". */
+/** What the total is made of: "31 publicaciones, 11 del Optimizador, 2 en Ejecutar y 1 más". */
 export function waitingBreakdown(
   waiting: LiveApprovalsWaiting,
   { made }: RecommendedActionsCopy,

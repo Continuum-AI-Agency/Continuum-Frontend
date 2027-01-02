@@ -30,7 +30,7 @@ const report: WeeklyClientReport = {
       key: 'leads',
       unit: 'count',
       lower_is_better: false,
-      source: { tool: 'easyfit_fact_contact', definition: 'New Peaking contacts' },
+      source: { tool: 'crm_fact_contact', definition: 'New Peaking contacts' },
       data_through: '2026-11-18',
       cadence: 'daily',
       week: {

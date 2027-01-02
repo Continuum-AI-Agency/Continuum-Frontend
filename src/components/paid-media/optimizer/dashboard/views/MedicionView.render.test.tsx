@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { payloadFixture } from '../__fixtures__/easyfitPayload';
+import { payloadFixture } from '../__fixtures__/clientCrmPayload';
 import { MedicionView } from './MedicionView';
 
 afterEach(cleanup);
@@ -18,9 +18,9 @@ describe('MedicionView', () => {
 
     expect(screen.getByRole('img', { name: 'Contactos por cuenta publicitaria' })).toBeTruthy();
     const quality = screen.getByRole('table', {
-      name: 'Calidad: cuenta Easyfit vs la otra cuenta',
+      name: 'Calidad: cuenta de la marca vs la otra cuenta',
     });
-    expect(within(quality).getByText('Cuenta Easyfit')).toBeTruthy();
+    expect(within(quality).getByText('Cuenta de la marca')).toBeTruthy();
     expect(within(quality).getByText('Otra cuenta (0434)')).toBeTruthy();
   });
 });

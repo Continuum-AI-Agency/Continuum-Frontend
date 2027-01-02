@@ -48,3 +48,35 @@ test('off-grid rhythmic accents retain their measured timing', () => {
     markers.every((marker) => hits.some((hit) => Math.abs(hit - marker.timeSec) < 1 / 60)),
   ).toBe(true);
 });
+
+// A beat that is not a whole number of analysis frames (128 samples each) splits its
+// autocorrelation peak across two lags; the exact double must not win. 120 BPM is 62.5 frames
+// at 16 kHz, and every tempo here is fractional at one of the two rates.
+function steadyClicks(bpm: number, sampleRate: number, offsetSec = 0.2, durationSec = 8) {
+  const pcm = new Float32Array(sampleRate * durationSec);
+  const clickSamples = Math.round(sampleRate * 0.0075);
+  const times: number[] = [];
+  for (let time = offsetSec; time < durationSec; time += 60 / bpm) {
+    times.push(time);
+    const start = Math.round(time * sampleRate);
+    for (let sample = 0; sample < clickSamples && start + sample < pcm.length; sample++) {
+      pcm[start + sample] = 1 - sample / clickSamples;
+    }
+  }
+  return { pcm, times };
+}
+
+for (const sampleRate of [16_000, 44_100]) {
+  for (const bpm of [60, 90, 120, 128]) {
+    test(`a ${bpm} BPM click track at ${sampleRate / 1000} kHz reads ${bpm} BPM, one marker per click`, () => {
+      const { pcm, times } = steadyClicks(bpm, sampleRate);
+      const result = analyzePcmBeats(pcm, sampleRate);
+      expect(result.bpm).toBe(bpm);
+      expect(Math.abs(result.offsetSec - 0.2)).toBeLessThan(1 / 60);
+      expect(result.markers.length).toBe(times.length);
+      for (let index = 0; index < times.length; index++) {
+        expect(Math.abs(result.markers[index]!.timeSec - times[index]!)).toBeLessThan(1 / 60);
+      }
+    });
+  }
+}

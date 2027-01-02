@@ -28,7 +28,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { useBrandIntegrations } from '@/hooks/useBrandIntegrations';
 import type { UiLocale } from '@/i18n/config';
-import { useUiErrorMessage } from '@/i18n/errors';
+import { LocalizedUiError, useUiErrorMessage } from '@/i18n/errors';
 import { formatDecimal } from '@/lib/format/decimal';
 import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { integrationErrorCodeOf } from '@/lib/paid-media/integrationErrorCode';
@@ -95,6 +95,12 @@ class IntegrationLoadError extends Error {
     this.name = 'IntegrationLoadError';
   }
 }
+
+/** The platform's "reconnect this account" refusal, read from its own (English) words. */
+const needsReconnect = (message: unknown): boolean => {
+  const said = typeof message === 'string' ? message.toLowerCase() : '';
+  return said.includes('account not configured') || said.includes('access token missing');
+};
 
 export type PaidPerformanceMetricKey = keyof PaidMetricsResponse['metrics'];
 type MetricKey = PaidPerformanceMetricKey;
@@ -343,6 +349,7 @@ export function PaidMediaReportingWidget({
 }: Props) {
   const formatUiError = useUiErrorMessage();
   const uiText = useTranslations('scale');
+  const uiLocale = useLocale();
   const [platform, setPlatform] = useState<Platform>('meta');
   const [viewMode, setViewMode] = React.useState<ViewMode>('overview');
   const [state, setState] = React.useState<LoadState>({ status: 'idle' });
@@ -371,10 +378,10 @@ export function PaidMediaReportingWidget({
     return platformAccounts
       .map((acc) => ({
         id: acc.externalAccountId ?? acc.integrationAccountId ?? '',
-        name: acc.name ?? 'Unnamed account',
+        name: acc.name ?? uiText('unnamedAccount'),
       }))
       .filter((acc) => acc.id.length > 0);
-  }, [integrations, platform]);
+  }, [integrations, platform, uiText]);
 
   // Auto-select first account if none selected
   React.useEffect(() => {
@@ -383,6 +390,14 @@ export function PaidMediaReportingWidget({
       onAccountChange?.(adAccounts[0].id);
     }
   }, [selectedAdAccount, adAccounts, onAccountChange]);
+
+  const reconnectText = useCallback(
+    () =>
+      uiText('reportingReconnect', {
+        platform: platforms.find((p) => p.id === platform)?.name ?? platform,
+      }),
+    [platform, uiText],
+  );
 
   // Fetch campaigns for selected ad account
   const fetchCampaigns = useCallback(
@@ -395,7 +410,7 @@ export function PaidMediaReportingWidget({
         } = await supabase.auth.getSession();
 
         if (!session?.access_token) {
-          throw new Error('No authentication token available');
+          throw new LocalizedUiError(uiText('reportingNoAuthToken'));
         }
 
         const url = `/api/campaigns?brandId=${encodeURIComponent(brandId)}&adAccountId=${encodeURIComponent(adAccountId)}&platform=${platform}`;
@@ -425,35 +440,34 @@ export function PaidMediaReportingWidget({
           const integrationCode = integrationErrorCodeOf(parsedError);
           if (integrationCode) {
             throw new IntegrationLoadError(
-              parsedError?.error ?? 'Failed to load campaigns',
+              parsedError?.error ?? uiText('reportingCampaignsLoadFailed'),
               integrationCode,
             );
           }
 
           // Handle different error scenarios
           if (response.status === 404) {
-            throw new Error(
-              'Campaigns not found. This ad account may not have active campaigns or the account configuration may be incorrect.',
-            );
+            throw new LocalizedUiError(uiText('reportingCampaignsNotFound'));
           } else if (response.status === 500 && parsedError?.error) {
             // Extract nested error message from edge function
             const nestedError = parsedError.error;
             if (nestedError.includes('404')) {
-              throw new Error(
-                'Unable to retrieve campaign data. The ad account may not be properly connected or campaigns may not exist.',
-              );
+              throw new LocalizedUiError(uiText('reportingCampaignDataUnavailable'));
             } else {
-              throw new Error(
-                'Server error occurred while fetching campaigns. Please try again later.',
-              );
+              throw new LocalizedUiError(uiText('reportingCampaignsServerError'));
             }
           } else if (response.status === 401 || response.status === 403) {
-            throw new Error(
-              parsedError?.error ??
-                'Authentication failed. Please reconfigure your ad account connection.',
+            // The server's words pick the copy; they are English, so only an English reader sees them.
+            const said = typeof parsedError?.error === 'string' ? parsedError.error : '';
+            throw new LocalizedUiError(
+              needsReconnect(said)
+                ? reconnectText()
+                : (uiLocale === 'en' && said) || uiText('reportingAuthFailed'),
             );
           } else {
-            throw new Error(`Failed to fetch campaigns: ${response.status} ${response.statusText}`);
+            throw new LocalizedUiError(
+              uiText('reportingCampaignsFetchFailed', { status: response.status }),
+            );
           }
         }
         const data = await response.json();
@@ -469,24 +483,21 @@ export function PaidMediaReportingWidget({
           setState({ status: 'error', message: error.message, errorCode: error.errorCode });
           return;
         }
-        const errorMessage = error instanceof Error ? error.message : 'Failed to load campaigns';
-
-        // Check if it's an access token issue
-        if (
-          errorMessage.toLowerCase().includes('account not configured') ||
-          errorMessage.toLowerCase().includes('access token missing')
-        ) {
-          const platformName = platforms.find((p) => p.id === platform)?.name || 'selected';
-          setState({
-            status: 'error',
-            message: `This ${platformName} account needs to be reconnected. Please contact support or reconfigure your integration.`,
-          });
-        } else {
-          setState({ status: 'error', message: errorMessage });
+        if (error instanceof LocalizedUiError) {
+          setState({ status: 'error', message: error.message });
+          return;
         }
+        // Check if it's an access token issue
+        const errorMessage = error instanceof Error ? error.message : '';
+        setState({
+          status: 'error',
+          message: needsReconnect(errorMessage)
+            ? reconnectText()
+            : (uiLocale === 'en' && errorMessage) || uiText('reportingCampaignsLoadFailed'),
+        });
       }
     },
-    [brandId, platform, selectedCampaign],
+    [brandId, platform, selectedCampaign, uiLocale, uiText, reconnectText],
   );
 
   // Fetch metrics for selected campaign
@@ -509,7 +520,7 @@ export function PaidMediaReportingWidget({
         });
 
         if (!response.ok) {
-          throw new Error('Failed to fetch metrics');
+          throw new LocalizedUiError(uiText('reportingMetricsFetchFailed'));
         }
 
         const data = await response.json();
@@ -522,7 +533,7 @@ export function PaidMediaReportingWidget({
         });
       }
     },
-    [brandId, platform, selectedAdAccount, formatUiError],
+    [brandId, platform, selectedAdAccount, formatUiError, uiText],
   );
 
   // Load campaigns when ad account changes

@@ -2,7 +2,7 @@
 // optimizer's ad-level attribution, and it mirrors the edge snapshot's taxonomy
 // (supabase/functions/paid-media-metrics/meta), so the two count a lead the same way.
 //
-// The row shape is Easy Fit's (act_521903353286118, a QUALITY_LEAD ad set, 2026-09-19): Meta
+// The row shape is Marca Uno's (act_521903353286118, a QUALITY_LEAD ad set, 2026-09-19): Meta
 // reports the same 2 leads as `lead` AND as its on-Facebook part `onsite_conversion.lead_grouped`.
 // Summing every lead-like key scored 4 leads, halving the cost per lead the engine judges on
 // (ledger DC-leads-double-counted).

@@ -1,5 +1,8 @@
 'use client';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
 import { useLocale, useTranslations } from 'next-intl';
+
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 
 // The button a platform card hands a person, and the approval it opens (frontend.html §7,
 // feature 09). Opening it asks the platform first — a dry run through /apply/actions, Google's
@@ -72,10 +75,14 @@ const TONE_CLASS: Record<CardActionVerdict['tone'], string> = {
   failed: 'border-destructive/40 bg-destructive/10 text-destructive',
 };
 
-const UNREACHABLE: CardActionVerdict = {
-  tone: 'failed',
-  text: 'We could not reach the optimizer. Nothing was written.',
-};
+function unreachable(uiTranslate?: ScaleCopy): CardActionVerdict {
+  return {
+    tone: 'failed',
+    text: uiTranslate
+      ? uiTranslate('moveUnreachable')
+      : 'We could not reach the optimizer. Nothing was written.',
+  };
+}
 
 function Pending({ children }: { children: string }) {
   return (
@@ -180,7 +187,7 @@ export function PlatformCardActionControl({
       setPreview(previewVerdict(response, currency, uiText, uiLocale, write.ref.platform));
       setCanConfirm(response?.results[0]?.status === 'would_apply');
     } catch {
-      setPreview(UNREACHABLE);
+      setPreview(unreachable(uiText));
     }
     setPhase('checked');
   };
@@ -192,7 +199,7 @@ export function PlatformCardActionControl({
       setResult(resultVerdict(response, currency, uiText, uiLocale));
       setUndoAuditId(undoAuditIdOf(response));
     } catch {
-      setResult(UNREACHABLE);
+      setResult(unreachable(uiText));
     }
     setPhase('done');
   };
@@ -222,7 +229,7 @@ export function PlatformCardActionControl({
           : null,
       });
     } catch {
-      setUndo({ ...UNDO_START, phase: 'checked', preview: UNREACHABLE });
+      setUndo({ ...UNDO_START, phase: 'checked', preview: unreachable(uiText) });
     }
   };
 
@@ -235,7 +242,7 @@ export function PlatformCardActionControl({
       verdict = undoResultVerdict(response, uiText);
       if (response?.result.status === 'reverted') setUndoAuditId(null);
     } catch {
-      verdict = UNREACHABLE;
+      verdict = unreachable(uiText);
     }
     setUndo((state) => ({ ...state, phase: 'done', result: verdict }));
   };
@@ -447,7 +454,7 @@ export function PlatformUndoControl({
           : null,
       });
     } catch {
-      setUndo({ ...UNDO_START, phase: 'checked', preview: UNREACHABLE });
+      setUndo({ ...UNDO_START, phase: 'checked', preview: unreachable(uiText) });
     }
   };
 
@@ -457,7 +464,7 @@ export function PlatformUndoControl({
     try {
       verdict = undoResultVerdict(await send(false), uiText);
     } catch {
-      verdict = UNREACHABLE;
+      verdict = unreachable(uiText);
     }
     setUndo((state) => ({ ...state, phase: 'done', result: verdict }));
   };

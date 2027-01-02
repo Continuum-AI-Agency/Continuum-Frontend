@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { configFixture } from '../__fixtures__/easyfitPayload';
+import { configFixture } from '../__fixtures__/clientCrmPayload';
 import { PlanView } from './PlanView';
 
 afterEach(cleanup);

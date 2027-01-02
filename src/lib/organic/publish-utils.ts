@@ -89,8 +89,12 @@ export function groupPublishBlocker(
 // The publish SSE frames and their failure codes are parsed here rather than in the hook, so the
 // stream parser and the user-facing error copy exist once.
 
-export function publishPlatformLabel(platform: PublishPlatform | undefined | null): string {
-  return platform ? POST_PLATFORMS[platform].label : 'the platform';
+/** `fallback` names an unknown platform in the reader's language. */
+export function publishPlatformLabel(
+  platform: PublishPlatform | undefined | null,
+  fallback = 'the platform',
+): string {
+  return platform ? POST_PLATFORMS[platform].label : fallback;
 }
 
 /**

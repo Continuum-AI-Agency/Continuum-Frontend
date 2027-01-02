@@ -35,6 +35,7 @@ import {
   downloadFile,
   downloadJainaReportV2Html,
   downloadJainaReportV2Pdf,
+  EXPORT_TEXT,
   exportJainaReportToSheets,
   openJainaReportMailDraft,
   shareJainaReportFile,
@@ -314,6 +315,7 @@ export function JainaReportV2({
     try {
       const result = await exportJainaReportToSheets(
         buildJainaReportV2SheetsExportRequest({ report, visibleBlocks }),
+        uiText,
       );
       window.open(result.url, '_blank', 'noopener,noreferrer');
       show({
@@ -335,10 +337,11 @@ export function JainaReportV2({
     setExporting('share');
     try {
       const file = await createJainaReportV2HtmlFile({ report, blocks: visibleBlocks });
-      const result = await shareJainaReportFile(file, 'Jaina performance report');
+      const shareTitle = EXPORT_TEXT[language].shareTitle;
+      const result = await shareJainaReportFile(file, shareTitle, language);
       if (result === 'unsupported') {
         downloadFile(file);
-        openJainaReportMailDraft('Jaina performance report');
+        openJainaReportMailDraft(shareTitle, language);
         show({
           title: uiText('attach_the_downloaded_report_ffa76ca'),
           description: uiText('your_email_draft_is_open_attach_the_downloade_6ecced3'),
@@ -353,7 +356,7 @@ export function JainaReportV2({
     } finally {
       setExporting(null);
     }
-  }, [report, show, visibleBlocks, uiText]);
+  }, [language, report, show, visibleBlocks, uiText]);
 
   // An answer is modules separated by space: no card around it, no rule between its parts.
   // The section is the container the modules query, so the same answer lays its reading out

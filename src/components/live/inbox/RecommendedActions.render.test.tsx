@@ -171,7 +171,7 @@ describe('Recommended actions', () => {
       ),
     );
     expect(screen.getByTestId('recommended-waiting-parts').textContent).toBe(
-      `: 1 publicación, ${waiting.optimizer} del Optimizer y 2 en Ejecutar`,
+      `: 1 publicación, ${waiting.optimizer} del Optimizador y 2 en Ejecutar`,
     );
     expect(screen.getByTestId('recommended-actions').textContent).toContain(
       'Nada cambia en tus cuentas hasta que lo apruebas.',

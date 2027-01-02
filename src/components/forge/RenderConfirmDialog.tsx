@@ -355,7 +355,7 @@ export function RenderConfirmDialog({
     onDeliveryChange,
   });
   const blockers = [
-    ...metaDeliveryProblems(rows, outputs, {}, meta),
+    ...metaDeliveryProblems(rows, outputs, {}, meta, translateUi),
     ...Object.values(resolveErrors),
   ];
 

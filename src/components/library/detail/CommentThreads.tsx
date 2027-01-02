@@ -268,18 +268,20 @@ function VisibilityMark({ visibility }: { visibility: CommentVisibility }) {
   );
 }
 
-const TIMELINE_LABELS: Record<TimelineStart, string> = {
-  hour: '01:00:00:00',
-  source: 'Clip timecode',
-};
+const TIMELINE_HOUR_LABEL = '01:00:00:00';
 
-const EXPORT_LABELS: Record<CommentExportFormat, string> = {
-  csv: 'CSV (spreadsheet)',
-  edl: 'EDL (DaVinci Resolve markers)',
-  fcpxml: 'FCPXML (Final Cut Pro)',
-  premiere: 'XML (Premiere Pro markers)',
-  otio: 'OTIO (OpenTimelineIO: Resolve, Avid, Hiero)',
-  vtt: 'WebVTT (notes as player captions)',
+// FCPXML and OTIO read the same in every language; the rest carry a translated hint.
+const EXPORT_LABELS: Record<
+  CommentExportFormat,
+  | { key: 'commentExportCsv' | 'commentExportEdl' | 'commentExportPremiere' | 'commentExportVtt' }
+  | { text: string }
+> = {
+  csv: { key: 'commentExportCsv' },
+  edl: { key: 'commentExportEdl' },
+  fcpxml: { text: 'FCPXML (Final Cut Pro)' },
+  premiere: { key: 'commentExportPremiere' },
+  otio: { text: 'OTIO (OpenTimelineIO: Resolve, Avid, Hiero)' },
+  vtt: { key: 'commentExportVtt' },
 };
 
 // Attachments are Library assets; previews are signed on demand and cached per
@@ -761,7 +763,9 @@ export function CommentThreads({
                       className="text-xs"
                       data-timeline-start={start}
                     >
-                      {TIMELINE_LABELS[start]}
+                      {start === 'hour'
+                        ? TIMELINE_HOUR_LABEL
+                        : translateUi('commentTimelineClipTimecode')}
                     </DropdownMenuRadioItem>
                   ))}
                 </DropdownMenuRadioGroup>
@@ -790,7 +794,9 @@ export function CommentThreads({
                     );
                   }}
                 >
-                  {EXPORT_LABELS[format]}
+                  {'key' in EXPORT_LABELS[format]
+                    ? translateUi(EXPORT_LABELS[format].key)
+                    : EXPORT_LABELS[format].text}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>

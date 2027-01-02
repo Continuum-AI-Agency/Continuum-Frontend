@@ -25,6 +25,7 @@ const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
 /** The type as a quiet chip: its board colour on a dot, the words in the foreground. */
 export function CampaignTypeChip({ channelType }: { channelType: string | null }) {
+  const uiText = useTranslations('scale');
   const kind = campaignKind(channelType);
   return (
     <span
@@ -37,7 +38,7 @@ export function CampaignTypeChip({ channelType }: { channelType: string | null }
         className="size-2 shrink-0 rounded-full"
         style={{ background: KIND_COLOR[kind] }}
       />
-      {kindLabel(kind)}
+      {kindLabel(kind, uiText)}
     </span>
   );
 }

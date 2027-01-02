@@ -262,14 +262,17 @@ export function OmniGenBlock({ id, data, selected }: NodeProps<ReactFlowNode<Omn
         },
       }));
 
-      const result = await omniEditTurn({
-        brandId,
-        turn: 'edit',
-        prompt: instruction,
-        aspectRatio,
-        resolution,
-        previousInteractionId: base.interactionId,
-      }).catch(
+      const result = await omniEditTurn(
+        {
+          brandId,
+          turn: 'edit',
+          prompt: instruction,
+          aspectRatio,
+          resolution,
+          previousInteractionId: base.interactionId,
+        },
+        translateUi,
+      ).catch(
         (error: unknown): AssistFailure => ({
           ok: false,
           error: error instanceof Error ? error.message : String(error),

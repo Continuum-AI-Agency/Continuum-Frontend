@@ -265,7 +265,7 @@ const ES: Copy = {
   reasons: {
     no_ad_account: 'No hay una cuenta publicitaria conectada.',
     no_organic_account: 'No hay una cuenta social conectada.',
-    no_portfolio: 'El Optimizer aún no tiene un portafolio para esta marca.',
+    no_portfolio: 'El Optimizador aún no tiene un portafolio para esta marca.',
     no_data: 'No hay datos en esta ventana.',
     no_goal_target: 'No hay una meta definida.',
     not_deployed: 'Esta lectura aún no está activa.',

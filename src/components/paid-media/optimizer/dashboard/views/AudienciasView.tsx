@@ -1,7 +1,10 @@
 // Audiencias: cost per sign-up to date by audience type, and age — share of spend against
 // share of Meta sign-ups (docs/05 §6).
 
-import type { EasyfitChipThresholds, EasyfitDashboardPayload } from '@continuum/contracts';
+import type {
+  ClientCrmChipThresholds,
+  ClientCrmDashboardPayload,
+} from '@/lib/api/clientCrm.contracts';
 import { formatMxn, formatNumber, formatPct } from '../dashboardFormat';
 import { useDashboardCopy } from '../i18n/useDashboardLocale';
 import { ColumnChart } from '../parts/ColumnChart';
@@ -14,8 +17,8 @@ export function AudienciasView({
   payload,
   thresholds,
 }: {
-  payload: EasyfitDashboardPayload;
-  thresholds: EasyfitChipThresholds;
+  payload: ClientCrmDashboardPayload;
+  thresholds: ClientCrmChipThresholds;
 }) {
   const { locale, t } = useDashboardCopy();
   const count = (value: number | null) => formatNumber(value, locale);

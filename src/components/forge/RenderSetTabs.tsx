@@ -399,15 +399,15 @@ export function RenderSetTabs({
           id: 'open',
           label: translateUi('open_ed077f3d'),
           icon: FolderOpen,
-          disabledReason: active ? 'Already open' : null,
+          disabledReason: active ? translateUi('setAlreadyOpen') : null,
           run: () => open(set),
         },
         {
           id: 'settings',
           label: translateUi('settings_7a04083b'),
           icon: Settings2,
-          hint: 'Where this set’s renders go: a default ad set, Slack, approval, Proof or Final',
-          disabledReason: active ? null : 'Open the set first',
+          hint: translateUi('setSettingsHint'),
+          disabledReason: active ? null : translateUi('setOpenFirst'),
           run: () => onSettings(set),
         },
         {
@@ -420,7 +420,7 @@ export function RenderSetTabs({
           id: 'describe',
           label: translateUi('edit_description_3495f1b0'),
           icon: TextAlignStart,
-          disabledReason: active ? null : 'Open the set first',
+          disabledReason: active ? null : translateUi('setOpenFirst'),
           run: () => setDescribing((current) => current + 1),
         },
         {
@@ -433,14 +433,14 @@ export function RenderSetTabs({
           id: 'download',
           label: translateUi('download_set_5bfdcac2'),
           icon: ArrowDownToLine,
-          hint: 'One zip of every row’s newest render, with a manifest',
+          hint: translateUi('setDownloadHint'),
           run: () => void downloadRenderSet(brandId, set, translateUi),
         },
         {
           id: 'share',
           label: translateUi('share_render_set_ecf2c04f'),
           icon: Share2,
-          hint: 'Copies a link to its renders in the Library',
+          hint: translateUi('setShareHint'),
           run: () => void shareRenderSet(brandId, set, translateUi),
         },
         {
@@ -526,8 +526,8 @@ export function RenderSetTabs({
                         title={[
                           set.name,
                           set.description,
-                          older ? 'Saved for an earlier version of this template' : null,
-                          unsaved ? 'Unsaved changes' : null,
+                          older ? translateUi('setSavedForEarlierVersion') : null,
+                          unsaved ? translateUi('unsaved_changes_a710c2b9') : null,
                         ]
                           .filter(Boolean)
                           .join(' — ')}

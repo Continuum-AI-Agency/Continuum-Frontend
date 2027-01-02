@@ -1,9 +1,10 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import * as React from 'react';
 import type { PaidMediaTimeRange } from '@/components/paid-media/dashboard/timeRange';
 import { type LoadFailureCause, loadFailureCause } from '@/lib/api/loadFailure';
+import { intlNumberLocale } from '@/lib/format/numberLocale';
 import type {
   CampaignInsightsResponse,
   ComputedInsight,
@@ -51,30 +52,47 @@ function buildRequestBody(params: UseCampaignInsightsParams) {
   };
 }
 
-function fmt(n: number): string {
-  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+type ScaleCopy = ReturnType<typeof useTranslations<'scale'>>;
+
+function money(n: number, uiLocale: string): string {
+  return `$${n.toLocaleString(intlNumberLocale(uiLocale), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-function deriveBudgetInsights(pacing: BudgetPacingEntry): ComputedInsight[] {
+export function deriveBudgetInsights(
+  pacing: BudgetPacingEntry,
+  uiText: ScaleCopy,
+  uiLocale: string,
+): ComputedInsight[] {
   const insights: ComputedInsight[] = [];
-  const budgetLabel = pacing.budgetType === 'daily' ? 'daily budget' : 'lifetime budget';
+  const pct = pacing.pacePct.toFixed(0);
+  const budget = pacing.budgetType === 'daily' ? 'daily' : 'lifetime';
+  const remaining = money(pacing.budgetRemaining, uiLocale);
 
   if (pacing.paceStatus === 'overspending') {
     insights.push({
       category: 'budget',
-      text: `Campaign is overspending at ${pacing.pacePct.toFixed(0)}% of target pace`,
+      text: uiText('insightCampaignPace', {
+        status: 'over',
+        pct,
+        remaining,
+        budget,
+        hasDays: 'no',
+        days: 0,
+      }),
       severity: 'negative',
       source: 'computed',
       metric: 'pace',
       value: pacing.pacePct,
-      recommendation: 'Consider reducing daily budget or pausing underperforming ad sets',
+      recommendation: uiText('insightBudgetRecommendation', { kind: 'reduce' }),
     });
 
     const overspendAmt = pacing.projectedEndSpend - pacing.totalBudget;
     if (overspendAmt > 0) {
       insights.push({
         category: 'budget',
-        text: `Projected to overspend by ${fmt(overspendAmt)} at current pace`,
+        text: uiText('insightCampaignOverspendProjected', {
+          amount: money(overspendAmt, uiLocale),
+        }),
         severity: 'negative',
         source: 'computed',
         metric: 'spend',
@@ -82,23 +100,33 @@ function deriveBudgetInsights(pacing: BudgetPacingEntry): ComputedInsight[] {
       });
     }
   } else if (pacing.paceStatus === 'underspending') {
-    const daysMsg =
-      pacing.daysRemaining !== null
-        ? ` with ${pacing.daysRemaining} day${pacing.daysRemaining !== 1 ? 's' : ''} remaining`
-        : '';
     insights.push({
       category: 'budget',
-      text: `Campaign is underspending at ${pacing.pacePct.toFixed(0)}% of target pace — ${fmt(pacing.budgetRemaining)} of ${budgetLabel} unspent${daysMsg}`,
+      text: uiText('insightCampaignPace', {
+        status: 'under',
+        pct,
+        remaining,
+        budget,
+        hasDays: pacing.daysRemaining !== null ? 'yes' : 'no',
+        days: pacing.daysRemaining ?? 0,
+      }),
       severity: 'neutral',
       source: 'computed',
       metric: 'pace',
       value: pacing.pacePct,
-      recommendation: 'Consider increasing bids or expanding targeting to improve delivery',
+      recommendation: uiText('insightBudgetRecommendation', { kind: 'improve' }),
     });
   } else {
     insights.push({
       category: 'budget',
-      text: `Campaign is on pace at ${pacing.pacePct.toFixed(0)}% — ${fmt(pacing.budgetRemaining)} ${budgetLabel} remaining`,
+      text: uiText('insightCampaignPace', {
+        status: 'on',
+        pct,
+        remaining,
+        budget,
+        hasDays: 'no',
+        days: 0,
+      }),
       severity: 'positive',
       source: 'computed',
       metric: 'pace',
@@ -111,6 +139,7 @@ function deriveBudgetInsights(pacing: BudgetPacingEntry): ComputedInsight[] {
 
 export function useCampaignInsights(params: UseCampaignInsightsParams): UseCampaignInsightsReturn {
   const uiText = useTranslations('scale');
+  const uiLocale = useLocale();
   const { brandId, adAccountId, campaignId, timeRange, enabled = true } = params;
 
   const [data, setData] = React.useState<CampaignInsightsResponse | null>(null);
@@ -178,19 +207,10 @@ export function useCampaignInsights(params: UseCampaignInsightsParams): UseCampa
     Promise.all([insightsFetch, pacingFetch])
       .then(([insightsResp, pacingEntry]) => {
         if (requestId !== requestIdRef.current) return;
-        const budgetInsights = pacingEntry
-          ? deriveBudgetInsights(pacingEntry).map((i) => ({
-              ...i,
-              campaign_id: campaignId ?? undefined,
-            }))
-          : [];
         const stampedInsights = insightsResp.insights.map((i) =>
           i.campaign_id ? i : { ...i, campaign_id: campaignId ?? undefined },
         );
-        setData({
-          ...insightsResp,
-          insights: [...budgetInsights, ...stampedInsights],
-        });
+        setData({ ...insightsResp, insights: stampedInsights });
         setPacing(pacingEntry);
         setError(null);
       })
@@ -216,8 +236,20 @@ export function useCampaignInsights(params: UseCampaignInsightsParams): UseCampa
     setRefreshTick((t) => t + 1);
   }, []);
 
+  // The pacing lines are worded here, at render, so they follow the page's language.
+  const insights = React.useMemo(() => {
+    if (!data) return [];
+    const budgetInsights = pacing
+      ? deriveBudgetInsights(pacing, uiText, uiLocale).map((i) => ({
+          ...i,
+          campaign_id: campaignId ?? undefined,
+        }))
+      : [];
+    return [...budgetInsights, ...data.insights];
+  }, [data, pacing, uiText, uiLocale, campaignId]);
+
   return {
-    insights: data?.insights ?? [],
+    insights,
     generatedAt: data?.generated_at ?? null,
     expiresAt: data?.expires_at ?? null,
     pacing,

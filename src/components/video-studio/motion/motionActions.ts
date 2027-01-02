@@ -23,7 +23,7 @@ import type { RunVideoEditorOp } from '../types';
 import type { MotionMenuActions } from './ClipMotionMenus';
 import type { TemplatePlacement } from './TextTemplateShelf';
 import { DEFAULT_TRANSITION_SEC, SEAM_TRANSITIONS, TRANSITION_LABELS } from './TransitionSeam';
-import { templateLines } from './textPreview';
+import { localizedTemplateSamples, templateLines } from './textPreview';
 
 export const animates = (clip: EditorClip | undefined): boolean =>
   clip?.kind === 'video' || clip?.kind === 'overlay' || clip?.kind === 'text';
@@ -106,12 +106,17 @@ export function motionPaletteGroups({
         ...TEXT_TEMPLATE_IDS.map((template) => ({
           id: `text-${template}`,
           label:
-            ui?.t('paletteAddTemplate', { name: TEXT_TEMPLATES[template].label }) ??
-            `Add ${TEXT_TEMPLATES[template].label} at playhead`,
+            ui?.t('paletteAddTemplate', {
+              name: ui.t('textTemplateLabel', { template }),
+            }) ?? `Add ${TEXT_TEMPLATES[template].label} at playhead`,
           run: () =>
             placeTemplate({
               template,
-              ...templateLines(template, { text: '', secondaryText: '' }),
+              ...templateLines(
+                template,
+                { text: '', secondaryText: '' },
+                ui ? localizedTemplateSamples(ui.t) : undefined,
+              ),
             }),
         })),
       ],

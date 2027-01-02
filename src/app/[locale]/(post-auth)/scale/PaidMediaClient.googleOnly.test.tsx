@@ -9,6 +9,7 @@
  */
 
 import { afterEach, describe, expect, it, mock } from 'bun:test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import { render } from '@/i18n/__tests__/render';
 
@@ -94,15 +95,15 @@ afterEach(() => {
 
 describe('Scale on a brand whose ad accounts are all Google', () => {
   it('opens Performance + on the Google account instead of the connect gate', async () => {
-    assignedAccounts = [
-      { platform: 'google_ads', account_id: '7000001005', name: 'Marca Rosa' },
-    ];
+    assignedAccounts = [{ platform: 'google_ads', account_id: '7000001005', name: 'Marca Rosa' }];
     render(
-      <PaidMediaClientPage
-        brandProfileId="brand-pink"
-        brandName="Marca Rosa"
-        initialAdAccountId={null}
-      />,
+      <QueryClientProvider client={new QueryClient()}>
+        <PaidMediaClientPage
+          brandProfileId="brand-pink"
+          brandName="Marca Rosa"
+          initialAdAccountId={null}
+        />
+      </QueryClientProvider>,
     );
     await waitFor(() => expect(screen.getByTestId('optimizer-tab')).toBeTruthy());
     expect(screen.queryByTestId('paid-setup-diagnostics')).toBeNull();
@@ -115,11 +116,13 @@ describe('Scale on a brand whose ad accounts are all Google', () => {
       { platform: 'meta_ads', account_id: 'act_700000000001009', name: 'Marca Uno' },
     ];
     render(
-      <PaidMediaClientPage
-        brandProfileId="brand-pink"
-        brandName="Marca Uno"
-        initialAdAccountId={null}
-      />,
+      <QueryClientProvider client={new QueryClient()}>
+        <PaidMediaClientPage
+          brandProfileId="brand-pink"
+          brandName="Marca Uno"
+          initialAdAccountId={null}
+        />
+      </QueryClientProvider>,
     );
     await waitFor(() => expect(screen.getByTestId('optimizer-tab')).toBeTruthy());
     expect(optimizerTabProps.at(-1)?.platform).toBe('meta');

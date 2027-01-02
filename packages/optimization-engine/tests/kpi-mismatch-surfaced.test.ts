@@ -1,6 +1,6 @@
 // A portfolio whose every ad set buys a different result than the portfolio prices.
 //
-// The live case (Easy Fit, "Septiembre - Tours Programados", 2026-09-24): the portfolio was
+// The live case (Marca Uno, "Septiembre - Tours Programados", 2026-09-24): the portfolio was
 // created with objective `conversations`, but all 12 ad sets are Meta OUTCOME_SALES /
 // OFFSITE_CONVERSIONS optimizing the pixel PURCHASE event, delivered to WhatsApp
 // (destination_type WHATSAPP). Read from the Graph API on 2026-09-26. The ad sets bid for

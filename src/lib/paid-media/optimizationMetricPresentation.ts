@@ -52,6 +52,7 @@ export const OPTIMIZER_DISPLAY_EN = {
   notBeingDelivered: 'Not being delivered',
   applySetting: 'Apply setting',
   pauseAd: 'Pause ad',
+  reviewAdPause: 'Review the ad pause',
   requestCreative: 'Request creative',
   trackThis: 'Track this',
   approve: 'Approve',

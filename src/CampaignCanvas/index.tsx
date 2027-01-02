@@ -84,8 +84,9 @@ const CampaignFlowCanvasPage = ({
 
   const { activeBrandId, brandSummaries, user } = useActiveBrandContext();
   const brandName = useMemo(
-    () => brandSummaries.find((brand) => brand.id === activeBrandId)?.name ?? 'Untitled brand',
-    [activeBrandId, brandSummaries],
+    () =>
+      brandSummaries.find((brand) => brand.id === activeBrandId)?.name ?? uiText('untitledBrand'),
+    [activeBrandId, brandSummaries, uiText],
   );
 
   /**
@@ -104,9 +105,9 @@ const CampaignFlowCanvasPage = ({
   const { cancel: cancelDeploy, inFlight: deployInFlight } = deploy;
   React.useEffect(() => {
     if (!isJainaOpen && deployInFlight) {
-      cancelDeploy('The Jaina panel was closed before the approval opened. Deploy again.');
+      cancelDeploy(uiText('canvasDeployPanelClosed'));
     }
-  }, [cancelDeploy, deployInFlight, isJainaOpen]);
+  }, [cancelDeploy, deployInFlight, isJainaOpen, uiText]);
 
   const handleGenerateCreative = useCallback(
     async (nodeId: string) => {

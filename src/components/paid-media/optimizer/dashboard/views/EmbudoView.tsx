@@ -1,7 +1,10 @@
 // Embudo a altas: click cohorts from spend to sign-up, the tour lever, the two Peaking tour
 // readings next to Meta's Purchase, and the click→sign-up / click→tour lags (docs/05 §3).
 
-import type { EasyfitChipThresholds, EasyfitDashboardPayload } from '@continuum/contracts';
+import type {
+  ClientCrmChipThresholds,
+  ClientCrmDashboardPayload,
+} from '@/lib/api/clientCrm.contracts';
 import {
   axisMonthLabels,
   formatMonth,
@@ -21,8 +24,8 @@ export function EmbudoView({
   payload,
   thresholds,
 }: {
-  payload: EasyfitDashboardPayload;
-  thresholds: EasyfitChipThresholds;
+  payload: ClientCrmDashboardPayload;
+  thresholds: ClientCrmChipThresholds;
 }) {
   const { locale, t } = useDashboardCopy();
   const count = (value: number | null) => formatNumber(value, locale);

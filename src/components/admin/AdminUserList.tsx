@@ -373,7 +373,10 @@ export function AdminUserList({
   // it are for finding existing rows, where an empty brand is a legitimate thing to look
   // at and finding nothing is the answer.
   const transferTargetBrands = useMemo(() => brandsWithWorkflows(brands), [brands]);
-  const auditBrandFilterOptions = useMemo(() => [AUDIT_ALL_BRANDS_OPTION, ...brands], [brands]);
+  const auditBrandFilterOptions = useMemo(
+    () => [{ ...AUDIT_ALL_BRANDS_OPTION, brand_name: uiText('auditAllBrands') }, ...brands],
+    [brands, uiText],
+  );
   const debouncedAuditSearch = useDebounce(auditSearch);
   const debouncedAuditActor = useDebounce(auditActorQuery);
   // One filter object, one dependency. Every audit call site reads this, so a
@@ -1726,7 +1729,7 @@ export function AdminUserList({
                           </div>
                           <BrandAccessEditor
                             brandId={membership.brand_profile_id}
-                            brandName={membership.brand_name ?? 'this brand'}
+                            brandName={membership.brand_name ?? uiText('this_brand_c31b658')}
                             access={
                               accessOverrides[membership.brand_profile_id] ??
                               membership.brand_access

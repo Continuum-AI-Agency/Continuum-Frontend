@@ -6,6 +6,8 @@
 // is a "—" with its reason, never a zero.
 
 import type { GoogleChange, PaidAccountOverview } from '@continuum/contracts';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
+import type { UiLocale } from '@/i18n/config';
 import { formatCurrency } from '../../../format';
 import { BOARD_COLOR } from '../../board/palette';
 import {
@@ -14,6 +16,7 @@ import {
   type Figure,
   type HistoryRead,
 } from '../../google/campaignExplorerModel';
+import { googleCopy } from '../../google/googlePresentation';
 import { percentLabel } from '../../platformCards/platformCardModel';
 import {
   CAMPAIGN_TYPE_LABELS,
@@ -25,14 +28,17 @@ import {
   ownResultsLabel,
 } from '../../platforms/googleAdsOverviewModel';
 
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
+
 export type CampaignKind = CampaignTypeKey;
 
 export function campaignKind(channelType: string | null): CampaignKind {
   return campaignTypeOf(channelType ?? undefined) ?? 'other';
 }
 
-export function kindLabel(kind: CampaignKind): string {
-  return kind === 'other' ? 'Other campaign' : CAMPAIGN_TYPE_LABELS[kind];
+export function kindLabel(kind: CampaignKind, uiTranslate?: ScaleCopy): string {
+  if (kind === 'other') return uiTranslate ? uiTranslate('googleOtherCampaign') : 'Other campaign';
+  return googleCopy(CAMPAIGN_TYPE_LABELS[kind], uiTranslate);
 }
 
 /** The board's channel colours: Search, Performance Max, YouTube / Demand Gen; the rest mid. */
@@ -68,17 +74,31 @@ const KIND_TILES: Record<CampaignKind, readonly TileKey[]> = {
   other: ['spend', 'clicks', 'ctr', 'conversions'],
 };
 
-function tile(key: TileKey, campaign: CampaignView, currency: string | null): KpiTile {
+function tile(
+  key: TileKey,
+  campaign: CampaignView,
+  currency: string | null,
+  uiTranslate?: ScaleCopy,
+  uiLocale: UiLocale = 'en',
+): KpiTile {
   const { metrics } = campaign.row;
   switch (key) {
     case 'spend':
-      return { key, label: 'Spend', figure: known(formatCurrency(campaign.spend, currency)) };
+      return {
+        key,
+        label: uiTranslate ? uiTranslate('spend_85f3d55') : 'Spend',
+        figure: known(formatCurrency(campaign.spend, currency, uiLocale)),
+      };
     case 'clicks':
-      return { key, label: 'Clicks', figure: known(metrics.clicks.toLocaleString('en-US')) };
+      return {
+        key,
+        label: uiTranslate ? uiTranslate('clicks_921fc98') : 'Clicks',
+        figure: known(metrics.clicks.toLocaleString('en-US')),
+      };
     case 'impressions':
       return {
         key,
-        label: 'Impressions',
+        label: uiTranslate ? uiTranslate('impressions_c6310e9') : 'Impressions',
         figure: known(metrics.impressions.toLocaleString('en-US')),
       };
     case 'ctr':
@@ -96,7 +116,7 @@ function tile(key: TileKey, campaign: CampaignView, currency: string | null): Kp
         label: 'CPC',
         figure:
           metrics.clicks > 0
-            ? known(formatCurrency(campaign.spend / metrics.clicks, currency))
+            ? known(formatCurrency(campaign.spend / metrics.clicks, currency, uiLocale))
             : missing(NO_CLICKS),
       };
     case 'cpm':
@@ -105,17 +125,22 @@ function tile(key: TileKey, campaign: CampaignView, currency: string | null): Kp
         label: 'CPM',
         figure:
           metrics.impressions > 0
-            ? known(formatCurrency((campaign.spend / metrics.impressions) * 1000, currency))
+            ? known(
+                formatCurrency((campaign.spend / metrics.impressions) * 1000, currency, uiLocale),
+              )
             : missing(NO_IMPRESSIONS),
       };
     case 'conversions': {
-      const apart = campaign.conversions == null ? ownResultsLabel(campaign.byResult) : null;
+      const apart =
+        campaign.conversions == null
+          ? ownResultsLabel(campaign.byResult, uiLocale, uiTranslate)
+          : null;
       return {
         key,
-        label: 'Conversions',
+        label: uiTranslate ? uiTranslate('conversions_236c262') : 'Conversions',
         figure:
           campaign.conversions != null
-            ? known(formatConversions(campaign.conversions))
+            ? known(formatConversions(campaign.conversions, uiLocale))
             : apart
               ? known(apart)
               : missing(NO_SINGLE_RESULT),
@@ -124,10 +149,10 @@ function tile(key: TileKey, campaign: CampaignView, currency: string | null): Kp
     case 'cost':
       return {
         key,
-        label: 'Cost / conv.',
+        label: uiTranslate ? uiTranslate('cost_conv_c39a57f') : 'Cost / conv.',
         figure:
           campaign.cost != null
-            ? known(formatCurrency(campaign.cost, currency))
+            ? known(formatCurrency(campaign.cost, currency, uiLocale))
             : missing(
                 campaign.conversions == null
                   ? NO_SINGLE_RESULT
@@ -137,8 +162,15 @@ function tile(key: TileKey, campaign: CampaignView, currency: string | null): Kp
   }
 }
 
-export function campaignKpis(campaign: CampaignView, currency: string | null): KpiTile[] {
-  return KIND_TILES[campaignKind(campaign.channelType)].map((key) => tile(key, campaign, currency));
+export function campaignKpis(
+  campaign: CampaignView,
+  currency: string | null,
+  uiTranslate?: ScaleCopy,
+  uiLocale: UiLocale = 'en',
+): KpiTile[] {
+  return KIND_TILES[campaignKind(campaign.channelType)].map((key) =>
+    tile(key, campaign, currency, uiTranslate, uiLocale),
+  );
 }
 
 // ── The trend ────────────────────────────────────────────────────────────────────────────────
@@ -181,6 +213,7 @@ export function campaignTrend(
   read: PaidAccountOverview,
   window: { since: string; until: string },
   goal: number | null,
+  uiTranslate?: ScaleCopy,
 ): CampaignTrend {
   const byDay = new Map((read.trends ?? []).flatMap((row) => (row.date ? [[row.date, row]] : [])));
   const days = isoDays(window.since, window.until).map((day) => {
@@ -213,7 +246,13 @@ export function campaignTrend(
   const lastPriced = [...points].reverse().find((point) => point.value != null);
   return {
     metric: byConversion ? 'cost_per_conversion' : 'cpc',
-    label: byConversion ? `Cost per conversion, trailing ${TRAILING_DAYS} days` : 'Cost per click',
+    label: byConversion
+      ? uiTranslate
+        ? uiTranslate('campaignTrendCostPerConversion', { days: TRAILING_DAYS })
+        : `Cost per conversion, trailing ${TRAILING_DAYS} days`
+      : uiTranslate
+        ? uiTranslate('optimizer_metricCostPerClick')
+        : 'Cost per click',
     days: points,
     goal: byConversion && goal != null && goal > 0 ? goal : null,
     last: lastPriced?.value != null ? { day: lastPriced.day, value: lastPriced.value } : null,
@@ -244,6 +283,11 @@ export const ACTOR_WORDS: Record<ChangeActor, string> = {
   google: "Google's automation",
 };
 
+/** Who made a change, in the page's language. */
+export function actorWords(actor: ChangeActor, uiTranslate?: ScaleCopy): string {
+  return uiTranslate ? uiTranslate('campaignChangeActor', { actor }) : ACTOR_WORDS[actor];
+}
+
 export const ACTOR_COLOR: Record<ChangeActor, string> = {
   api: BOARD_COLOR.search,
   person: BOARD_COLOR.pmax,
@@ -264,6 +308,8 @@ export function changeMarks(
   history: HistoryRead,
   campaignId: string,
   window: { since: string; until: string },
+  uiTranslate?: ScaleCopy,
+  uiLocale: UiLocale = 'en',
 ): ChangeMark[] {
   if (history.status !== 'ready') return [];
   const marks = new Map<string, { day: string; actor: ChangeActor; whats: string[] }>();
@@ -274,7 +320,7 @@ export function changeMarks(
     const actor = changeActor(change);
     const key = `${day}:${actor}`;
     const mark = marks.get(key) ?? { day, actor, whats: [] };
-    mark.whats.push(changeLine(change).what);
+    mark.whats.push(changeLine(change, uiTranslate, uiLocale).what);
     marks.set(key, mark);
   }
   return [...marks.values()]
@@ -284,7 +330,12 @@ export function changeMarks(
       count: mark.whats.length,
       label:
         mark.whats.length > 1
-          ? `${mark.whats[mark.whats.length - 1]} +${mark.whats.length - 1} more`
+          ? uiTranslate
+            ? uiTranslate('campaignChangeMarkMore', {
+                what: mark.whats[mark.whats.length - 1] ?? '',
+                count: mark.whats.length - 1,
+              })
+            : `${mark.whats[mark.whats.length - 1]} +${mark.whats.length - 1} more`
           : (mark.whats[0] ?? ''),
     }))
     .sort((a, b) => a.day.localeCompare(b.day));
@@ -304,16 +355,24 @@ export type AuctionSlice = {
  * Where the campaign's Search auctions went: shown, lost to budget, lost to rank, and what the
  * read does not split. Null when Google reported no impression share for it.
  */
-export function auctionSlices(campaign: CampaignView): AuctionSlice[] | null {
+export function auctionSlices(
+  campaign: CampaignView,
+  uiTranslate?: ScaleCopy,
+): AuctionSlice[] | null {
   const shown = campaign.impressionShare.value;
   if (shown == null) return null;
   const slices: AuctionSlice[] = [
-    { key: 'shown', label: 'Shown', share: shown, color: BOARD_COLOR.search },
+    {
+      key: 'shown',
+      label: uiTranslate ? uiTranslate('shown_6ba2a0e') : 'Shown',
+      share: shown,
+      color: BOARD_COLOR.search,
+    },
   ];
   if (campaign.budgetLost.value != null) {
     slices.push({
       key: 'budget',
-      label: 'Lost to budget',
+      label: uiTranslate ? uiTranslate('lost_to_budget_d856931') : 'Lost to budget',
       share: campaign.budgetLost.value,
       color: BOARD_COLOR.pmax,
     });
@@ -321,14 +380,19 @@ export function auctionSlices(campaign: CampaignView): AuctionSlice[] | null {
   if (campaign.rankLost.value != null) {
     slices.push({
       key: 'rank',
-      label: 'Lost to rank',
+      label: uiTranslate ? uiTranslate('lost_to_rank_3029ccc') : 'Lost to rank',
       share: campaign.rankLost.value,
       color: BOARD_COLOR.video,
     });
   }
   const rest = 1 - slices.reduce((sum, slice) => sum + slice.share, 0);
   if (rest > 0.005) {
-    slices.push({ key: 'unread', label: 'Not split', share: rest, color: BOARD_COLOR.mid });
+    slices.push({
+      key: 'unread',
+      label: uiTranslate ? uiTranslate('campaignAuctionNotSplit') : 'Not split',
+      share: rest,
+      color: BOARD_COLOR.mid,
+    });
   }
   return slices;
 }
@@ -340,14 +404,6 @@ export function shareText(share: number): string {
 // ── The tabs ─────────────────────────────────────────────────────────────────────────────────
 
 export type CampaignTabKey = 'keywords' | 'terms' | 'quality' | 'groups' | 'channels';
-
-export const TAB_LABEL: Record<CampaignTabKey, string> = {
-  keywords: 'Keywords',
-  terms: 'Search terms',
-  quality: 'Quality Score',
-  groups: 'Asset groups',
-  channels: 'Channels',
-};
 
 /** The tabs a campaign's page opens on, by its type. */
 export function campaignTabs(kind: CampaignKind): CampaignTabKey[] {

@@ -58,7 +58,7 @@ export function BrandScorecard({ result, brandId }: Props) {
     <ReadinessHero
       readiness={readiness}
       status="settled"
-      legacyHint={brandId ? 'Recalculate to see what earned each score.' : undefined}
+      legacyHint={brandId ? tUi('scorecardLegacyHint') : undefined}
       action={
         <>
           {strategyAudit ? (

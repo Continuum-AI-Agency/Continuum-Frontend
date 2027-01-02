@@ -11,7 +11,11 @@ export const executeMcpClipBatchClientRender: ClientRenderExecutor = async (cont
     throw new Error('The UGC clip executor received the wrong render job kind.');
   }
 
-  await context.update({ state: 'rendering', progress: 0, phase: 'Loading source video' });
+  await context.update({
+    state: 'rendering',
+    progress: 0,
+    phase: context.text('renderPhaseLoadingSourceVideo'),
+  });
   const query = new URLSearchParams({
     brandId: context.job.brandId,
     assetId: spec.sourceAssetId,
@@ -30,7 +34,11 @@ export const executeMcpClipBatchClientRender: ClientRenderExecutor = async (cont
   }
   const sourceBlob = await sourceResponse.blob();
 
-  await context.update({ state: 'rendering', progress: 0.05, phase: 'Extracting audio' });
+  await context.update({
+    state: 'rendering',
+    progress: 0.05,
+    phase: context.text('renderPhaseExtractingAudio'),
+  });
   const { audioBucket, audioStoragePath } = await extractAndUploadAudio({
     brandId: context.job.brandId,
     sourceAssetId: spec.sourceAssetId,
@@ -74,7 +82,10 @@ export const executeMcpClipBatchClientRender: ClientRenderExecutor = async (cont
       await context.update({
         state: 'rendering',
         progress: 0.1 + (position / Math.max(1, frame.plan.sections.length)) * 0.8,
-        phase: `Cutting clip ${position + 1} of ${frame.plan.sections.length}`,
+        phase: context.text('renderPhaseCuttingClip', {
+          position: position + 1,
+          total: frame.plan.sections.length,
+        }),
       });
       const persisted = await cutAndPersistSection({
         brandId: context.job.brandId,
@@ -90,10 +101,14 @@ export const executeMcpClipBatchClientRender: ClientRenderExecutor = async (cont
   if (!sawPlan || resultAssetIds.length === 0) {
     throw new Error('No UGC clips were produced.');
   }
-  await context.update({ state: 'saving', progress: 1, phase: 'Saving clips' });
+  await context.update({
+    state: 'saving',
+    progress: 1,
+    phase: context.text('renderPhaseSavingClips'),
+  });
   return {
     resultAssetIds,
-    title: 'UGC clips finished',
-    description: `${resultAssetIds.length} clip${resultAssetIds.length === 1 ? '' : 's'} saved to Library.`,
+    title: context.text('renderDoneUgcClipsTitle'),
+    description: context.text('renderDoneUgcClips', { count: resultAssetIds.length }),
   };
 };

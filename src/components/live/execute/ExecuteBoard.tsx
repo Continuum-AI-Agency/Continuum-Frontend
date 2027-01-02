@@ -15,7 +15,7 @@ import {
   Undo2,
 } from '@/components/icons';
 import { useExecuteCopy, useExecuteLocale } from './copy';
-import { dayTime, relativeDay, shortDay, signedPercent } from './format';
+import { dayTime, relativeDay, signedPercent, sinceDay } from './format';
 import {
   BOARD_COLUMNS,
   type BoardColumn,
@@ -118,9 +118,7 @@ function ActionCard({
     );
   } else if (execution.status === 'running' || execution.status === 'failed') {
     const since = execution.steps.find((step) => step.startedAt)?.startedAt ?? execution.updatedAt;
-    when = (
-      <span className={EX_WHEN}>{copy.since(shortDay(since, locale).split(' ')[1] ?? '')}</span>
-    );
+    when = <span className={EX_WHEN}>{copy.since(sinceDay(since, locale))}</span>;
   } else if (execution.status === 'done' || execution.status === 'undone') {
     when = canUndo(execution) ? (
       <button

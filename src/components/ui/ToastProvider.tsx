@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import type React from 'react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { CircleCheck, Info, TriangleAlert, X } from '@/components/icons';
-import { registerToastSink } from './toast-imperative';
+import { registerToastSink, registerToastTranslator } from './toast-imperative';
 
 export const TOAST_VARIANTS = ['success', 'info', 'warning', 'error'] as const;
 
@@ -152,6 +152,8 @@ function ToastBridge({ children }: { children: React.ReactNode }) {
   // Publish `show` to the imperative entry point so non-React callers (stores, plain
   // modules) reach this same provider instead of a toast system nothing renders.
   useEffect(() => registerToastSink(show), [show]);
+  const tUi = useTranslations('common');
+  useEffect(() => registerToastTranslator(tUi), [tUi]);
 
   const value = useMemo<ToastContextValue>(() => ({ show }), [show]);
   return <ToastContext.Provider value={value}>{children}</ToastContext.Provider>;
@@ -235,13 +237,18 @@ function ToastList() {
 }
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
+  const tUi = useTranslations('common');
   return (
     <ToastPrimitive.Provider>
       <ToastBridge>{children}</ToastBridge>
       <ToastPrimitive.Portal>
         {/* Phone widths: the viewport spans the screen minus the gutters instead of a 360px box
             that sits over the controls under the hero at 375px. From 26rem up it is the box. */}
-        <ToastPrimitive.Viewport className="fixed inset-x-4 bottom-4 z-[9999] flex flex-col gap-4 outline-none min-[26rem]:inset-x-auto min-[26rem]:right-4 min-[26rem]:w-[360px] min-[26rem]:max-w-[90vw]">
+        <ToastPrimitive.Viewport
+          // The library names the region "Notifications" in English whatever the reader's language.
+          aria-label={tUi('notificationsTitle')}
+          className="fixed inset-x-4 bottom-4 z-[9999] flex flex-col gap-4 outline-none min-[26rem]:inset-x-auto min-[26rem]:right-4 min-[26rem]:w-[360px] min-[26rem]:max-w-[90vw]"
+        >
           <ToastList />
         </ToastPrimitive.Viewport>
       </ToastPrimitive.Portal>

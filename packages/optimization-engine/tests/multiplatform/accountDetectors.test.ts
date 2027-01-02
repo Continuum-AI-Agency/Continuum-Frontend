@@ -281,7 +281,7 @@ describe('P8 account detectors', () => {
   });
 
   test('paused beat active: a paused campaign at half the active cost fires', () => {
-    const old = campaign('2', 'Easy Fit (old PMax)', {
+    const old = campaign('2', 'Marca Uno (old PMax)', {
       status: 'PAUSED',
       totals: { ...zero, conversions_value: 0 },
       totals_60d: { ...totals(5578, 270), conversions_value: 0 },

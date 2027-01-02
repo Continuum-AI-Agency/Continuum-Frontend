@@ -16,6 +16,7 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
+import { renderToString } from 'react-dom/server';
 import { ApiError } from '@/lib/api/errors';
 import { check, EXECUTE_BRAND_ID, execution, humanTask, step } from './__fixtures__/executions';
 
@@ -351,6 +352,13 @@ describe('Por aprobar', () => {
     ).toEqual(['EstadoNo salió→Programada', 'Díamar 29 dic · 19:00→jue 31 dic · 19:00']);
     expect(screen.getByTestId('execution-plan-confirmed').textContent).toBe(
       'Confirmado al releer · 15:07',
+    );
+    // The server draws in its own time zone: it says the read-back without the clock time, which
+    // the render after hydration adds on the reader's clock.
+    const host = document.createElement('div');
+    host.innerHTML = renderToString(<Card frame={frameOf(done)} />);
+    expect(host.querySelector('[data-testid="execution-plan-confirmed"]')?.textContent).toBe(
+      'Confirmado al releer',
     );
   });
 
@@ -943,6 +951,29 @@ describe('a change only an admin may make', () => {
     expect(screen.getByTestId('execution-plan-expires').textContent).toBe(
       'Vence en 46 h si nadie lo aprueba',
     );
+  });
+
+  it('drawn on the server, says who approved it without the time (the reader’s clock comes after hydration)', () => {
+    const host = document.createElement('div');
+    host.innerHTML = renderToString(<Card frame={frameOf(waiting, MEMBER)} />);
+    expect(host.querySelector('[data-testid="execution-plan-approved-by"]')?.textContent).toBe(
+      'Lo aprobó Ana',
+    );
+  });
+
+  it('drawn on the server, leaves «Vence en X h» for after hydration (it reads the reader’s clock)', () => {
+    const since = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    const host = document.createElement('div');
+    host.innerHTML = renderToString(
+      <Card
+        frame={frameOf(
+          { ...waiting, approval: { ...waiting.approval, approvedAt: since, waitingSince: since } },
+          MEMBER,
+        )}
+      />,
+    );
+    expect(host.querySelector('[data-testid="execution-plan-approved-by"]')).toBeTruthy();
+    expect(host.querySelector('[data-testid="execution-plan-expires"]')).toBeNull();
   });
 
   it("names the approver's role when the server sends it, in the brand's language", () => {

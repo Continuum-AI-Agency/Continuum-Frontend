@@ -30,6 +30,13 @@ export function dayMonth(iso: string, locale: ExecuteLocale): string {
   return locale === 'es' ? `${at.getDate()} ${month}` : `${month} ${at.getDate()}`;
 }
 
+/** Since when a card has run, as its copy reads it: «desde el 17» / "since Dec 17". */
+export function sinceDay(iso: string, locale: ExecuteLocale): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return '';
+  return locale === 'es' ? String(at.getDate()) : dayMonth(iso, locale);
+}
+
 /** "mié 17 · 10:00". */
 export function dayTime(iso: string, locale: ExecuteLocale): string {
   const at = new Date(iso);

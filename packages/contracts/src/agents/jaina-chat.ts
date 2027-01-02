@@ -10,6 +10,7 @@
 
 import { z } from 'zod';
 import { jainaLiveContextSchema } from '../live/agentCanvas';
+import { executionPlanKindSchema } from '../live/executions';
 // Ad-account identity is a paid-domain concept and is defined once there. Redefining it
 // here would export two `normalizeAdAccountId` symbols from the root barrel.
 import { normalizeAdAccountId } from '../paid/multi-account';
@@ -93,6 +94,12 @@ export const jainaChatContextSchema = z
      * brand, so naming another brand's canvas buys nothing.
      */
     live: jainaLiveContextSchema.optional(),
+    /**
+     * The opt-in Ejecutar cards this chat draws (contracts EXECUTION_OPT_IN_KINDS). Jaina files a
+     * plan of such a kind (an Optimizer portfolio) only for a chat that names it; an older chat
+     * keeps the answer it had.
+     */
+    planKinds: z.array(executionPlanKindSchema).max(8).optional(),
     /**
      * The other runtime's last turns in this same thread, compacted by the Jaina facade
      * (`App/Agents/jaina`), so a follow-up that crosses from posts to campaigns keeps its

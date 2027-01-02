@@ -18,6 +18,8 @@ import type {
   PortfolioListItem,
   UpdatePortfolioPatch,
 } from '@continuum/contracts';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
+import type { UiLocale } from '@/i18n/config';
 import { formatCurrency } from '../../../format';
 import { platformWritable } from '../../../platformWrites';
 import {
@@ -28,6 +30,8 @@ import {
 import { toInput } from '../../portfolioFields';
 import { staleLine } from '../../portfolioStaleness';
 
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
+
 export type AutonomyLevel = 'observe' | 'recommend' | 'approve' | 'autopilot';
 
 export const AUTONOMY_LEVELS = [
@@ -36,16 +40,6 @@ export const AUTONOMY_LEVELS = [
   'approve',
   'autopilot',
 ] as const satisfies readonly AutonomyLevel[];
-
-export const LEVEL_COPY: Record<AutonomyLevel, { label: string; hint: string }> = {
-  observe: { label: 'Observe', hint: 'Scores every cycle and changes nothing.' },
-  recommend: {
-    label: 'Recommend',
-    hint: 'Proposes each change; someone applies it on the platform.',
-  },
-  approve: { label: 'Approve', hint: 'Writes each change once a person approves it.' },
-  autopilot: { label: 'Autopilot', hint: 'Writes on its own, inside the caps.' },
-};
 
 /** The apply mode each level is stored as. */
 export const LEVEL_APPLY_MODE: Record<AutonomyLevel, ApplyMode> = {
@@ -111,8 +105,10 @@ type AutonomySource = Pick<
   | 'last_actual_cycle_at'
 >;
 
-const names = (platforms: readonly AdPlatform[]) =>
-  platforms.map((platform) => PLATFORM_NAMES[platform]).join(' and ');
+const names = (platforms: readonly AdPlatform[], uiLocale: UiLocale = 'en') =>
+  new Intl.ListFormat(uiLocale, { style: 'long', type: 'conjunction' }).format(
+    platforms.map((platform) => PLATFORM_NAMES[platform]),
+  );
 
 const UNIT = (currency: string | null | undefined) => ({ currency, denominatorMultiplier: 1 });
 
@@ -134,20 +130,39 @@ function dailyCapOf(stored: number | null | undefined, currency: string | null |
 }
 
 /** The caps autopilot writes inside, the two it needs first. */
-export function autonomyCaps(portfolio: AutonomySource): AutonomyCap[] {
+export function autonomyCaps(
+  portfolio: AutonomySource,
+  uiTranslate?: ScaleCopy,
+  uiLocale: UiLocale = 'en',
+): AutonomyCap[] {
   const perCycle = percentOf('max_change_pct_per_cycle', portfolio.max_change_pct_per_cycle);
   const daily = dailyCapOf(portfolio.max_daily_apply_minor, portfolio.currency);
   const perAdset = percentOf('velocity_cap_pct', portfolio.velocity_cap_pct);
+  const amount = daily == null ? '' : formatCurrency(daily, portfolio.currency, uiLocale);
+  const word = (
+    cap: 'noPerCycle' | 'perCycle' | 'noDaily' | 'daily' | 'perAdset' | 'paused',
+    pct: number | null,
+    english: string,
+  ) => (uiTranslate ? uiTranslate('autonomyCapLabel', { cap, pct: pct ?? 0, amount }) : english);
   const caps: AutonomyCap[] = [
     perCycle == null
-      ? { key: 'per-cycle', label: 'No max change per cycle', missing: true }
-      : { key: 'per-cycle', label: `Max ${perCycle}% per cycle` },
+      ? {
+          key: 'per-cycle',
+          label: word('noPerCycle', null, 'No max change per cycle'),
+          missing: true,
+        }
+      : { key: 'per-cycle', label: word('perCycle', perCycle, `Max ${perCycle}% per cycle`) },
     daily == null
-      ? { key: 'daily', label: 'No daily cap', missing: true }
-      : { key: 'daily', label: `Max ${formatCurrency(daily, portfolio.currency)}/day` },
+      ? { key: 'daily', label: word('noDaily', null, 'No daily cap'), missing: true }
+      : { key: 'daily', label: word('daily', null, `Max ${amount}/day`) },
   ];
-  if (perAdset != null) caps.push({ key: 'per-adset', label: `Max ${perAdset}% per ad set` });
-  caps.push({ key: 'paused', label: 'New objects created PAUSED' });
+  if (perAdset != null) {
+    caps.push({
+      key: 'per-adset',
+      label: word('perAdset', perAdset, `Max ${perAdset}% per ad set`),
+    });
+  }
+  caps.push({ key: 'paused', label: word('paused', null, 'New objects created PAUSED') });
   return caps;
 }
 
@@ -158,21 +173,46 @@ const WITHDRAWN_WORDS: Record<'roster_absent' | 'no_members', string> = {
 
 /** A portfolio whose latest cycle no longer stands because it has nothing left to manage. A
  *  missed cycle alone withdraws its moves but leaves its roster, so it locks nothing. */
-function withdrawnWords(portfolio: AutonomySource): string | null {
+function withdrawnWords(portfolio: AutonomySource, uiTranslate?: ScaleCopy): string | null {
   if (portfolio.last_cycle_current !== false) return null;
   const reason = portfolio.withdrawn_reason;
-  return reason === 'roster_absent' || reason === 'no_members' ? WITHDRAWN_WORDS[reason] : null;
+  if (reason !== 'roster_absent' && reason !== 'no_members') return null;
+  return uiTranslate ? uiTranslate('autonomyWithdrawnReason', { reason }) : WITHDRAWN_WORDS[reason];
 }
 
-export function readAutonomy(portfolio: AutonomySource): AutonomyRead {
+export function readAutonomy(
+  portfolio: AutonomySource,
+  uiTranslate?: ScaleCopy,
+  uiLocale: UiLocale = 'en',
+): AutonomyRead {
   const platforms = portfolioPlatforms(portfolio.platforms);
   const writable = platforms.filter((platform) => platformWritable(portfolio, platform));
   const blocked = platforms.filter((platform) => !platformWritable(portfolio, platform));
   const canWrite = writable.length > 0;
   const level = levelOf(portfolio.apply_mode, canWrite);
-  const caps = autonomyCaps(portfolio);
+  const caps = autonomyCaps(portfolio, uiTranslate, uiLocale);
   const capsReady = caps.every((cap) => !cap.missing);
-  const withdrawn = withdrawnWords(portfolio);
+  const withdrawn = withdrawnWords(portfolio, uiTranslate);
+  const lockWords = (
+    lock: 'recommend' | 'writesOff' | 'withdrawn' | 'caps',
+    platforms: readonly AdPlatform[],
+    english: string,
+  ) =>
+    uiTranslate
+      ? uiTranslate('autonomyLockReason', {
+          lock,
+          platforms: names(platforms, uiLocale),
+          reason: withdrawn ?? '',
+        })
+      : english;
+  const noteWords = (
+    note: 'stopped' | 'nothingToMove' | 'autopilotOff' | 'partlyOff' | 'stale',
+    english: string,
+    reason = '',
+  ) =>
+    uiTranslate
+      ? uiTranslate('autonomyNote', { note, platforms: names(blocked, uiLocale), reason })
+      : english;
   const stopped = level === 'autopilot' && portfolio.autopilot_paused === true;
 
   // The first reason that blocks a level is the one it gives; the level it is on is never locked.
@@ -183,19 +223,31 @@ export function readAutonomy(portfolio: AutonomySource): AutonomyRead {
   if (canWrite) {
     lock(
       'recommend',
-      `Continuum may write ${names(writable)} here, so a change you approve is written: that is Approve. Observe writes nothing.`,
+      lockWords(
+        'recommend',
+        writable,
+        `Continuum may write ${names(writable)} here, so a change you approve is written: that is Approve. Observe writes nothing.`,
+      ),
     );
   } else {
-    const off = `Writes to ${names(blocked)} are switched off for this portfolio, so Continuum only recommends.`;
+    const off = lockWords(
+      'writesOff',
+      blocked,
+      `Writes to ${names(blocked)} are switched off for this portfolio, so Continuum only recommends.`,
+    );
     lock('approve', off);
     lock('autopilot', off);
   }
-  lock('autopilot', withdrawn ? `Withdrawn: ${withdrawn}.` : null);
+  lock('autopilot', withdrawn ? lockWords('withdrawn', [], `Withdrawn: ${withdrawn}.`) : null);
   lock(
     'autopilot',
     capsReady
       ? null
-      : 'Needs both caps first: a max change per cycle and a daily cap. Set them in Manage.',
+      : lockWords(
+          'caps',
+          [],
+          'Needs both caps first: a max change per cycle and a daily cap. Set them in Manage.',
+        ),
   );
 
   const at = AUTONOMY_LEVELS.indexOf(level);
@@ -206,17 +258,33 @@ export function readAutonomy(portfolio: AutonomySource): AutonomyRead {
   }).filter((blocker, index, all) => all.findIndex((b) => b.reason === blocker.reason) === index);
 
   const notes: string[] = [];
-  if (stopped) notes.push('Stopped by a person: no autonomous write until it is resumed.');
+  if (stopped) {
+    notes.push(
+      noteWords('stopped', 'Stopped by a person: no autonomous write until it is resumed.'),
+    );
+  }
   if (level === 'autopilot' && withdrawn)
-    notes.push(`Autopilot has nothing to move: ${withdrawn}.`);
+    notes.push(
+      noteWords('nothingToMove', `Autopilot has nothing to move: ${withdrawn}.`, withdrawn),
+    );
   if (level === 'autopilot' && !canWrite) {
-    notes.push(`Autopilot writes nothing here: writes to ${names(blocked)} are switched off.`);
+    notes.push(
+      noteWords(
+        'autopilotOff',
+        `Autopilot writes nothing here: writes to ${names(blocked)} are switched off.`,
+      ),
+    );
   }
   if (canWrite && blocked.length > 0 && level !== 'observe') {
-    notes.push(`Writes to ${names(blocked)} are switched off here: its changes stay proposals.`);
+    notes.push(
+      noteWords(
+        'partlyOff',
+        `Writes to ${names(blocked)} are switched off here: its changes stay proposals.`,
+      ),
+    );
   }
-  const stale = staleLine(portfolio);
-  if (stale) notes.push(`Stale: ${stale}.`);
+  const stale = staleLine(portfolio, uiTranslate);
+  if (stale) notes.push(noteWords('stale', `Stale: ${stale}.`, stale));
 
   return {
     level,
@@ -254,9 +322,19 @@ const CHECK_VIOLATION = '23514';
 
 /** What a refused write says on the card. The database refuses autopilot without both caps
  *  (optimizer_portfolios_autopilot_guardrails_chk); every other refusal keeps its own words. */
-export function autonomyErrorText(error: unknown, level: AutonomyLevel | null): string {
+export function autonomyErrorText(
+  error: unknown,
+  level: AutonomyLevel | null,
+  uiTranslate?: ScaleCopy,
+): string {
   const code =
     typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : null;
+  if (uiTranslate) {
+    const message = error instanceof Error && error.message ? error.message : '';
+    const kind =
+      level === 'autopilot' && code === CHECK_VIOLATION ? 'caps' : message ? 'message' : 'failed';
+    return uiTranslate('autonomyWriteError', { kind, message });
+  }
   if (level === 'autopilot' && code === CHECK_VIOLATION) {
     return 'The database refused autopilot: it needs both caps above 0. Nothing was changed.';
   }

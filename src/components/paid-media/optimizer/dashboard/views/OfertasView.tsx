@@ -3,10 +3,10 @@
 // (docs/05 §5).
 
 import type {
-  EasyfitChipThresholds,
-  EasyfitDashboardPayload,
-  EasyfitOfertasConfig,
-} from '@continuum/contracts';
+  ClientCrmChipThresholds,
+  ClientCrmDashboardPayload,
+  ClientCrmOfertasConfig,
+} from '@/lib/api/clientCrm.contracts';
 import { formatMxn, formatNumber, formatPct } from '../dashboardFormat';
 import { useDashboardCopy } from '../i18n/useDashboardLocale';
 import { CostChip } from '../parts/CostChip';
@@ -22,10 +22,10 @@ export function OfertasView({
   offers,
   thresholds,
 }: {
-  payload: EasyfitDashboardPayload;
-  thresholds: EasyfitChipThresholds;
+  payload: ClientCrmDashboardPayload;
+  thresholds: ClientCrmChipThresholds;
   /** The pilot's offer config; the promotions table waits for it. */
-  offers: EasyfitOfertasConfig | null;
+  offers: ClientCrmOfertasConfig | null;
 }) {
   const { locale, t } = useDashboardCopy();
   const count = (value: number | null) => formatNumber(value, locale);

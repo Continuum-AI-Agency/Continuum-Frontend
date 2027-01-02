@@ -595,6 +595,20 @@ describe('LiveChat: one Jaina', () => {
     );
   });
 
+  // cq 2026-W53 portfolio-card: the chat draws the portfolio card, so every turn asks the server for
+  // that plan kind, in Live and on the Jaina page alike (a server that does not know it drops it).
+  it('asks for the portfolio plan kind on every turn, in Live and on the Jaina page', async () => {
+    renderChat();
+    await askText(PAID_Q);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.planKinds).toEqual(['optimizer_portfolio']);
+    cleanup();
+    renderChat({ surface: 'page' });
+    await askText(PAID_Q);
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]?.planKinds).toEqual(['optimizer_portfolio']);
+  });
+
   it('names what is being read from the first part, before any runtime answers, then folds it', async () => {
     stream.hold = true;
     let answered = 0;

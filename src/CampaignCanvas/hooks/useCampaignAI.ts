@@ -48,7 +48,7 @@ export const useCampaignAI = () => {
       addNode(
         'campaign',
         {
-          label: `New ${objective} Campaign`,
+          label: uiText('canvasNewCampaignLabel', { objective }),
           objective,
           buyingType: 'AUCTION',
           specialAdCategories: [],

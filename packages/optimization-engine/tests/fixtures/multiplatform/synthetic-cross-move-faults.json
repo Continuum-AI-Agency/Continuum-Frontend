@@ -2,7 +2,7 @@
   "_source": {
     "kind": "SYNTHETIC",
     "label": "synthetic, composed for the scenario — not a recording",
-    "anchoredTo": "meta-easyfit-portfolio-formularios-todos.json; tiktok-adgroup-get.json; google-easyfit2026-budgets.json",
+    "anchoredTo": "meta-marcauno-portfolio-formularios-todos.json; tiktok-adgroup-get.json; google-marcauno2026-budgets.json",
     "invented": [
       "injected errors",
       "TikTok receipts"
@@ -15,7 +15,7 @@
       "order": "preflight both legs → leg 1 (decrease) → leg 2 (increase) → read-back"
     },
     "compensated": {
-      "move": "TikTok 7000000000000000202 → Google campaign 24274603133 (Easy Fit | Search | Leads formulario)",
+      "move": "TikTok 7000000000000000202 → Google campaign 24274603133 (Marca Uno | Search | Leads formulario)",
       "leg1": {
         "platform": "tiktok",
         "op": "set_budget",

@@ -113,7 +113,9 @@ export function jainaAccountEntryPrompts(
     ? [
         {
           key: 'expensive',
-          label: `Why is ${account.worstOverTarget} expensive?`,
+          label: uiTranslate
+            ? uiTranslate('jainaEntryWhyExpensive', { name: account.worstOverTarget })
+            : `Why is ${account.worstOverTarget} expensive?`,
           prompt: `For ${who}: why is "${account.worstOverTarget}" expensive? It is the portfolio furthest above its target cost. Compare its cost per result over the last 7 days against the target and against the 14 days before, name the ad sets pushing the cost up with their evidence, and tell me what to change. ${scopeAndActions}`,
         },
       ]
@@ -122,7 +124,9 @@ export function jainaAccountEntryPrompts(
   const silentOrRisks: JainaEntry = account.noResults
     ? {
         key: 'silent',
-        label: `How is ${account.noResults} doing?`,
+        label: uiTranslate
+          ? uiTranslate('jainaEntryHowIsItDoing', { name: account.noResults })
+          : `How is ${account.noResults} doing?`,
         prompt: `For ${who}: how is "${account.noResults}" doing? It is spending with no results. Check the delivery, the tracking, the audience and the creatives of its ad sets, say whether the problem is measurement or performance, and what to do today. ${scopeAndActions}`,
       }
     : {
@@ -278,6 +282,6 @@ export function jainaTabEntryPrompts(
     case 'google_ads':
       return jainaGoogleAdsEntryPrompts(account, uiTranslate);
     case 'tiktok_ads':
-      return jainaTikTokEntryPrompts(account);
+      return jainaTikTokEntryPrompts(account, uiTranslate);
   }
 }

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { readUIMessageStream, type UIMessageChunk } from 'ai';
+import { createTranslator } from 'next-intl';
+import en from '../../../messages/scale/en.json';
+import es from '../../../messages/scale/es.json';
 import {
   CANCELLED_RUN_TEXT,
   INTERRUPTED_RUN_TEXT,
@@ -49,5 +52,45 @@ describe('jainaRunFailureNotice', () => {
     const notice = jainaRunFailureNotice(new TypeError('Failed to fetch'));
     expect(notice.canResume).toBe(true);
     expect(notice.text.startsWith("Couldn't load Jaina's answer")).toBe(true);
+  });
+});
+
+// The chat in Spanish says its failures in Spanish (i18n sweep, 2027-01-01): before, a failed run
+// printed the English sentence whatever the reader's language.
+describe('jainaRunFailureNotice in the reader’s language', () => {
+  // The chat's `useTranslations('scale')`, built from the shipped catalogs.
+  type ChatCopy = NonNullable<Parameters<typeof jainaRunFailureNotice>[1]>;
+  const copyOf = (locale: string, scale: typeof en) =>
+    createTranslator({ locale, messages: { scale }, namespace: 'scale' }) as unknown as ChatCopy;
+  const spanish = copyOf('es', es);
+  const english = copyOf('en', en);
+  const ENGLISH = /\b(run|answer|couldn't|load|server|the)\b/i;
+
+  it('says an interrupted, a stopped and a failed run in Spanish', async () => {
+    const interrupted = jainaRunFailureNotice(await orphanToolError(), spanish);
+    expect(interrupted).toEqual({
+      text: 'Esta respuesta se interrumpió antes de que Jaina terminara. Vuelve a preguntar para obtener una respuesta nueva.',
+      canResume: false,
+    });
+    const stopped = jainaRunFailureNotice(new Error('Run cancelled.'), spanish);
+    expect(stopped.text).toBe(
+      'Esta respuesta se detuvo antes de que Jaina terminara. Vuelve a preguntar para obtener una respuesta nueva.',
+    );
+    const failed = jainaRunFailureNotice(new TypeError('Failed to fetch'), spanish);
+    expect(failed).toEqual({
+      text: 'No se pudo cargar la respuesta de Jaina — no hay conexión con el servidor.',
+      canResume: true,
+    });
+    for (const notice of [interrupted, stopped, failed]) expect(notice.text).not.toMatch(ENGLISH);
+  });
+
+  it('keeps the English words for an English reader', async () => {
+    expect(jainaRunFailureNotice(await orphanToolError(), english).text).toBe(INTERRUPTED_RUN_TEXT);
+    expect(jainaRunFailureNotice(new Error('Run cancelled.'), english).text).toBe(
+      CANCELLED_RUN_TEXT,
+    );
+    expect(jainaRunFailureNotice(new TypeError('Failed to fetch'), english).text).toBe(
+      jainaRunFailureNotice(new TypeError('Failed to fetch')).text,
+    );
   });
 });

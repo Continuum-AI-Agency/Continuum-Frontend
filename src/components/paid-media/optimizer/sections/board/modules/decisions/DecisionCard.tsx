@@ -29,6 +29,7 @@ import {
   type DecisionCard,
   type DecisionStep,
   type DecisionTier,
+  figureOf,
 } from './decisionsModel';
 import { EvidenceBars } from './EvidenceBars';
 import { useWriteLanded } from './landedWrite';
@@ -46,6 +47,7 @@ const TIER_BADGE: Record<DecisionTier, 'destructive' | 'warning' | 'muted'> = {
 };
 
 function StepItem({ step }: { step: DecisionStep }) {
+  const uiText = useTranslations('scale');
   const status = step.status ? CHECKLIST_STATUS[step.status] : null;
   return (
     <li data-status={step.status ?? 'none'} data-testid="decision-step">
@@ -55,7 +57,8 @@ function StepItem({ step }: { step: DecisionStep }) {
       {status ? (
         <span className="text-muted-foreground">
           {' '}
-          · <span aria-hidden="true">{status.glyph}</span> {status.label}
+          · <span aria-hidden="true">{status.glyph}</span>{' '}
+          {uiText('accountFindingStepStatus', { status: step.status ?? 'pending' })}
         </span>
       ) : null}
       {step.detail ? <span className="block text-muted-foreground">{step.detail}</span> : null}
@@ -101,7 +104,9 @@ export function DecisionCardView({
   const figure =
     uiLocale !== 'en' && card.platformCard?.variant === 'google_budget_limited'
       ? null
-      : card.figure;
+      : card.platformCard?.variant === 'google_delivery_issue'
+        ? figureOf(card.candidate, card.platformCard, uiText, uiLocale)
+        : card.figure;
   const [stepsOpen, setStepsOpen] = useState(false);
   const stepsId = useId();
   const hasSteps = card.steps.length > 0;

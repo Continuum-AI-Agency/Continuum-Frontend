@@ -237,7 +237,7 @@ describe('SceneTemplateDetail', () => {
     expect(signLibraryAsset).toHaveBeenCalledWith(BRAND, OUT_ASSET, OUT_VERSION);
     expect(within(recent).getByText('Completed')).toBeTruthy();
     expect(within(recent).getByText('Failed')).toBeTruthy();
-    expect(within(recent).getByText('Scene render failed')).toBeTruthy();
+    expect(within(recent).getByText('The render failed.')).toBeTruthy();
   });
 
   test('a .blend still being read asks for no scene', async () => {

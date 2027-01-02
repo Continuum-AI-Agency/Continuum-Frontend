@@ -413,6 +413,7 @@ function Workspace({ automation: initialAutomation }: { automation: Automation }
       const workflowNode = createAutomationWorkflowNode({
         type,
         position: position ?? nextNodePosition(nodes.length),
+        translate: uiText,
       });
       setNodes((current) => [
         ...current,
@@ -426,7 +427,7 @@ function Workspace({ automation: initialAutomation }: { automation: Automation }
       setSelectedId(workflowNode.id);
       setRightOpen(true);
     },
-    [locked, nodes.length, setNodes],
+    [locked, nodes.length, setNodes, uiText],
   );
 
   const addConnectedNode = useCallback(
@@ -442,6 +443,7 @@ function Workspace({ automation: initialAutomation }: { automation: Automation }
           x: sourceNode.position.x + 320,
           y: sourceNode.position.y + outgoingCount * 72,
         },
+        translate: uiText,
       });
       const nextNode: WorkflowCanvasNode = {
         id: workflowNode.id,
@@ -537,7 +539,7 @@ function Workspace({ automation: initialAutomation }: { automation: Automation }
       const workflowNode = {
         ...structuredClone(original.data.workflowNode),
         id: nextId,
-        label: `${original.data.workflowNode.label} copy`,
+        label: uiText('duplicateNodeLabel', { label: original.data.workflowNode.label }),
         position: {
           x: original.position.x + 48,
           y: original.position.y + 48,
@@ -555,7 +557,7 @@ function Workspace({ automation: initialAutomation }: { automation: Automation }
       setSelectedId(nextId);
       setRightOpen(true);
     },
-    [locked, nodes, setNodes],
+    [locked, nodes, setNodes, uiText],
   );
 
   const toggleNodeDisabled = useCallback(

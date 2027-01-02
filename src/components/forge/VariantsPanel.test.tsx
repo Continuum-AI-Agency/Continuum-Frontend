@@ -1,6 +1,7 @@
 import { afterEach, expect, mock, test } from 'bun:test';
 import { type TemplateRevisionVariant, templateVariantSchema } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { NextIntlClientProvider } from 'next-intl';
 import {
   cleanup,
   fireEvent,
@@ -8,6 +9,8 @@ import {
   screen,
   within,
 } from '@/components/library/__tests__/renderWithCreativeI18n';
+import { englishMessages } from '@/i18n/__tests__/render';
+import forgeEs from '../../../messages/forge/es.json';
 import { forgeQueryKeys } from './queryKeys';
 import { VariantsPanel } from './VariantsPanel';
 
@@ -151,6 +154,34 @@ const renderPanel = (sourceKind: TemplateRevisionVariant['sourceKind']) => {
   );
   return onEditLayers;
 };
+
+test('in Spanish the design-file sentence is one Spanish sentence, with no English article left in it', () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  seed(client, registry('illustrator'));
+  render(
+    <NextIntlClientProvider
+      locale="es"
+      timeZone="UTC"
+      messages={{ ...englishMessages, forge: forgeEs }}
+    >
+      <QueryClientProvider client={client}>
+        <VariantsPanel
+          brandId={brandId}
+          assetId={grandchild}
+          expectedVersionId={versionId}
+          onEditLayers={() => undefined}
+        />
+      </QueryClientProvider>
+    </NextIntlClientProvider>,
+  );
+  expect(
+    screen.getByText(
+      'Esta plantilla se creó a partir de un archivo Illustrator. Crea una variante cambiando sus capas y guardándolas como una nueva variante.',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/an Illustrator/)).toBeNull();
+  expect(screen.getByRole('button', { name: forgeEs.edit_layers_589e52a5 })).toBeTruthy();
+});
 
 test('a design import makes variants from its layers, never from an uploaded After Effects project', () => {
   const onEditLayers = renderPanel('illustrator');

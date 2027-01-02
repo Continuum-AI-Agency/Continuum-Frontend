@@ -28,9 +28,6 @@ import { cn } from '@/lib/utils';
 import { WhatsWorkingSynopsis } from './WhatsWorkingSynopsis';
 import {
   categoryValueLabel,
-  DIMENSION_LABEL,
-  FLAG_LABEL,
-  FLAG_TOOLTIP,
   FUNNEL_TABS,
   type FunnelTab,
   groupWinRatesByDimension,
@@ -43,8 +40,6 @@ import {
 } from './whatsWorkingModel';
 
 const ROWS_PER_GROUP = 4;
-
-const GENERIC_FLAG_TOOLTIP = 'Treat this win-rate with care — see the attribution note below.';
 
 function FlagPills({ flags }: { flags: CreativeWinRateFlag[] }) {
   const uiText = useTranslations('scale');
@@ -192,7 +187,7 @@ function ExplorerBody({ brandId }: { brandId: string }) {
           <TabsList className="h-7">
             {FUNNEL_TABS.map((tab) => (
               <TabsTrigger className="px-2 text-xs uppercase" key={tab} value={tab}>
-                {tab}
+                {tab === 'all' ? uiText('all_a52ace4') : tab}
               </TabsTrigger>
             ))}
           </TabsList>

@@ -1,7 +1,7 @@
 // A cost in a table cell, coloured against its thresholds: a green or red chip at the ends,
 // plain figure in between (docs/05). A missing cost says why in words.
 
-import type { EasyfitChipThreshold } from '@continuum/contracts';
+import type { ClientCrmChipThreshold } from '@/lib/api/clientCrm.contracts';
 import { formatMxn } from '../dashboardFormat';
 import { costTone } from '../dashboardModel';
 import { useDashboardLocale } from '../i18n/useDashboardLocale';
@@ -13,7 +13,7 @@ export function CostChip({
   emptyLabel,
 }: {
   value: number | null;
-  threshold: EasyfitChipThreshold;
+  threshold: ClientCrmChipThreshold;
   emptyLabel: string;
 }) {
   const locale = useDashboardLocale();

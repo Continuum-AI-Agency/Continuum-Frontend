@@ -202,7 +202,7 @@ export const CampaignCanvas = ({
 
   const handleConnect = useCallback<OnConnect>(
     (connection) => {
-      const reason = connectionBlockReason(connection);
+      const reason = connectionBlockReason(connection, uiText);
       if (reason) {
         toast({ title: uiText('connection_blocked_e312a28'), description: reason });
         return;
@@ -275,7 +275,7 @@ export const CampaignCanvas = ({
       // left stranded when its edge is refused.
       const childRefusal =
         connectStart.handleType === 'source'
-          ? childBlockReason(startNode.id, nodeTypeToCreate)
+          ? childBlockReason(startNode.id, nodeTypeToCreate, uiText)
           : null;
       if (childRefusal) {
         toast({ title: uiText('connection_blocked_e312a28'), description: childRefusal });
@@ -321,7 +321,7 @@ export const CampaignCanvas = ({
     selectedNodes.forEach((n) => removeNode(n.id));
     toast({
       title: uiText('nodes_deleted_f2aeda3'),
-      description: `Removed ${selectedNodes.length} node(s) from the canvas.`,
+      description: uiText('canvasNodesRemoved', { count: selectedNodes.length }),
     });
 
     setShowDeleteDialog(false);
@@ -347,7 +347,7 @@ export const CampaignCanvas = ({
     if (!validationResult.payloadValid) {
       toast({
         title: uiText('validation_failed_23a86f5'),
-        description: validationResult.payloadError ?? 'Payload schema check failed.',
+        description: uiText('canvasPayloadSchemaFailed'),
       });
       return;
     }
@@ -355,7 +355,7 @@ export const CampaignCanvas = ({
     if (validationResult.invalidNodeCount > 0) {
       toast({
         title: uiText('validation_warnings_d423e07'),
-        description: `Found ${validationResult.invalidNodeCount} node(s) with errors. Payload schema passed.`,
+        description: uiText('canvasNodesWithErrors', { count: validationResult.invalidNodeCount }),
       });
       return;
     }
@@ -372,9 +372,9 @@ export const CampaignCanvas = ({
   const columnModel = useMemo(
     () =>
       layout === 'columns' && platform !== 'openai'
-        ? columnMapFromCanvasGraph(nodes, edges, marks)
+        ? columnMapFromCanvasGraph(nodes, edges, marks, uiText)
         : null,
-    [edges, layout, marks, nodes, platform],
+    [edges, layout, marks, nodes, platform, uiText],
   );
   const inColumns = columnModel !== null && columnsShowEveryNode(columnModel, nodes);
   // "Fit to screen" in columns fits the WIDTH: the map grows downward, and fitting its height

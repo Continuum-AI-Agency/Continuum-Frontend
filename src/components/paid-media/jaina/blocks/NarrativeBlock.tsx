@@ -5,13 +5,8 @@ import type { NarrativeBlockV2 } from '@/lib/jaina/schemas';
 import { cn } from '@/lib/utils';
 import { SECTION_LABELS } from '../answerLanguage';
 import { useAnswerLanguage } from '../answerLanguageContext';
-import {
-  JAINA_EVIDENCE_PROSE,
-  JAINA_TYPE,
-  JUDGEMENT_LABEL,
-  JUDGEMENT_TEXT,
-  judgeValue,
-} from '../reading';
+import { JAINA_EVIDENCE_PROSE, JAINA_TYPE, JUDGEMENT_TEXT, judgeValue } from '../reading';
+import { reportJudgementLabel } from '../reportChrome';
 import { BlockHeading } from './BlockHeading';
 import { BlockSourcesFooter } from './citations';
 import { MediaText } from './mediaText';
@@ -96,6 +91,7 @@ function NarrativeThreeBoxes({
 
 export default function NarrativeBlock({ block, isStreaming }: NarrativeBlockProps) {
   const uiText = useTranslations('scale');
+  const language = useAnswerLanguage();
   const three = narrativeThreeOf(block);
   // A reading in one body is one neutral module; a three-box reading is three modules, so
   // the block around them takes no fill.
@@ -123,7 +119,7 @@ export default function NarrativeBlock({ block, isStreaming }: NarrativeBlockPro
               <li
                 key={index}
                 className="flex gap-2.5 py-1"
-                title={`${highlight.category || uiText('highlight_07ccd15')}: ${JUDGEMENT_LABEL[judgement]}`}
+                title={`${highlight.category || uiText('highlight_07ccd15')}: ${reportJudgementLabel(judgement, language)}`}
               >
                 <span
                   aria-hidden="true"

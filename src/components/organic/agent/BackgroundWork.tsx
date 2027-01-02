@@ -11,7 +11,7 @@ import {
   type OrganicPerformanceSignal,
   type OrganicPostingAccounts,
 } from '@continuum/contracts';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { request } from '@/lib/api/http';
 import { isActive, type KnownAssignments, watchAssignments } from './assignmentEvents';
@@ -68,6 +68,7 @@ function JobRow({
   busy: boolean;
 }) {
   const t = useTranslations('organic');
+  const uiLocale = useLocale();
   const [direction, setDirection] = useState('');
   const [limit, setLimit] = useState('');
   const cents = parseLimit(limit);
@@ -244,7 +245,7 @@ function JobRow({
           )}
           {job.activity.map((a, i) => (
             <p key={a.at + a.detail + i}>
-              {new Date(a.at).toLocaleTimeString()} · {a.detail}
+              {new Date(a.at).toLocaleTimeString(uiLocale)} · {a.detail}
             </p>
           ))}
         </details>

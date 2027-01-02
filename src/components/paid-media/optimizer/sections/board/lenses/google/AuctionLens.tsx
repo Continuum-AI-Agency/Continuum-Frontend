@@ -195,6 +195,7 @@ export function auctionLensState({
 
 export default function AuctionLens({ ctx, slot }: BoardModuleProps) {
   const uiLocale = useBoardLocale();
+  const uiText = useTranslations('scale');
   const readWindow = useLensWindow();
   const google = useGoogleAdsOverview(ctx.brandId, readWindow);
   const cards = useLensCards(ctx.brandId);
@@ -202,9 +203,9 @@ export default function AuctionLens({ ctx, slot }: BoardModuleProps) {
   const dark = useMemo(
     () =>
       cards.status === 'ready'
-        ? buildAuctionDark(cards.candidates, cards.cards, readWindow, today)
+        ? buildAuctionDark(cards.candidates, cards.cards, readWindow, today, uiText, uiLocale)
         : null,
-    [cards, readWindow, today],
+    [cards, readWindow, today, uiText, uiLocale],
   );
   const ready = google.status === 'ready' && !dark ? google : null;
   const campaigns = useGoogleCampaigns({
