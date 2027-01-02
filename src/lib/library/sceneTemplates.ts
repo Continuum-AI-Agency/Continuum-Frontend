@@ -113,7 +113,9 @@ export function sceneProblem(error: unknown): { code: string | null; message: st
 export type SceneText = ReturnType<typeof useTranslations<'library'>>;
 
 /** The forge's refusal codes (`blend-library` `Refusal`); it reads Blender 2.80 to 5.2. */
-const BLEND_REFUSALS = new Map([
+type SceneKey = Parameters<SceneText>[0];
+
+const BLEND_REFUSALS = new Map<string, SceneKey>([
   ['too_old', 'blendRefusalTooOld'],
   ['too_new', 'blendRefusalTooNew'],
   ['big_endian', 'blendRefusalOldBuild'],
@@ -121,7 +123,7 @@ const BLEND_REFUSALS = new Map([
   ['not_blend', 'blendRefusalNotBlend'],
   ['too_large', 'blendRefusalTooLarge'],
   ['malformed', 'blendRefusalMalformed'],
-] as const satisfies readonly (readonly [string, Parameters<SceneText>[0]])[]);
+]);
 
 /**
  * Why a .blend did not parse, for a person. The stored error ends with the forge's code
@@ -142,12 +144,12 @@ export function parseErrorSentence(parseError: string, t: SceneText): string {
 }
 
 /** The render worker's stored error codes (`scene_render_crashed`…) that have their own sentence. */
-const SCENE_RENDER_ERRORS = new Map([
+const SCENE_RENDER_ERRORS = new Map<string, SceneKey>([
   ['scene_render_crashed', 'sceneRenderErrorCrashed'],
   ['scene_render_refused', 'sceneRenderErrorRefused'],
   ['scene_render_start_failed', 'sceneRenderErrorStartFailed'],
   ['scene_job_unconfigured', 'sceneRenderErrorUnavailable'],
-] as const satisfies readonly (readonly [string, Parameters<SceneText>[0]])[]);
+]);
 
 /** A render's stored error is a code only; a code without its own sentence reads as a failed render. */
 export function sceneErrorSentence(code: string, t: SceneText): string {

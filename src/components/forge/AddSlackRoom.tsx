@@ -160,7 +160,11 @@ export function AddSlackRoom({
                 size="sm"
                 className="w-full"
               >
-                <SelectValue items={ROLE_BLURB} />
+                <SelectValue
+                  items={Object.fromEntries(
+                    roles.map((option) => [option, presentForge(ROLE_BLURB[option])]),
+                  )}
+                />
               </SelectTrigger>
               <SelectContent>
                 {roles.map((option) => (

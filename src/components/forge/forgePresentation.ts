@@ -119,6 +119,30 @@ export const FORGE_PRESENTATION_KEYS: Readonly<Record<string, keyof typeof Forge
   'Native motion details are still being verified.': 'presentation_e438a13c43f7',
   'This channel is preserved and locked until its native motion can be verified.':
     'presentation_53bd1d0c8513',
+  'Loading previews for pinned image versions…': 'artworkLoadingPreviews',
+  'Pinned image preview unavailable.': 'artworkPreviewUnavailable',
+  'The pinned image preview could not be loaded.': 'artworkPreviewLoadFailed',
+  'A private preview for this exact image version is unavailable.':
+    'artworkExactPreviewUnavailable',
+  'Verifying the selected image version…': 'artworkVerifyingVersion',
+  'Verifying the selected image version and dimensions…': 'artworkVerifyingDimensions',
+  'Image added from its pinned Library version.': 'artworkAdded',
+  'Could not verify the selected image version.': 'artworkVerifyFailed',
+  'Could not verify the selected Library image.': 'artworkLibraryVerifyFailed',
+  'This Library image has no verified immutable version checksum. Choose a versioned image.':
+    'artworkNoChecksum',
+  'This Library image has no verified immutable version checksum. Choose a versioned PNG or JPEG.':
+    'artworkNoChecksumPngJpeg',
+  'This package dependency is no longer available for relinking. Refresh the draft and review its exact package target.':
+    'artworkDependencyGone',
+  'The pinned Library version is queued for this private package. Forge will verify the relink during compilation.':
+    'artworkRelinkQueued',
+  'The selected image has no readable dimensions.': 'artworkNoDimensions',
+  'This composition has no verified dimensions for image placement.':
+    'artworkCompositionNoDimensions',
+  'Forge returned an artifact that is not a private workspace seed.': 'seedNotWorkspaceSeed',
+  'The private workspace draft is not saved yet.': 'seedDraftNotSaved',
+  'Could not attach the private composition.': 'seedAttachFailed',
   'Ops — your team, every render': 'presentation_13df6dfca8b5',
   'Client — posts only after the render passes its check': 'presentation_294295be51a5',
   'Alerts — delivery problems and approvals nobody has answered': 'presentation_8423bb506cb4',
