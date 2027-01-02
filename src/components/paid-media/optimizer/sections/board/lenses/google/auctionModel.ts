@@ -15,6 +15,8 @@ import {
   type GoogleTopCampaigns,
   type PlatformCard,
 } from '@continuum/contracts';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
+import type { UiLocale } from '@/i18n/config';
 import { formatCurrency } from '../../../../format';
 import { campaignField } from '../../../google/googleReads';
 import { shareText } from '../../../google/views/cell';
@@ -28,6 +30,8 @@ import { addDays, factOf, findingsOf, leadingNumber, maxBy } from './mixAuctionS
 /** V3 (capped_budget_locked) fires from half the impressions lost to budget: the engine's
  *  CAPPED_MIN_BUDGET_LOST. The lens marks the same rows. */
 export const V3_BUDGET_LOST = 0.5;
+
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 
 export type AuctionChannel = 'search' | 'pmax';
 
@@ -266,6 +270,8 @@ export function buildAuctionDark(
   cards: readonly PlatformCard[],
   window: { since: string; until: string },
   today: string,
+  uiTranslate?: ScaleCopy,
+  uiLocale: UiLocale = 'en',
 ): AuctionDark | null {
   const delivery = accountDeliveryCardOf(candidates);
   const continuity = findingsOf(cards, 'continuity_calendar')[0] ?? null;
@@ -304,7 +310,7 @@ export function buildAuctionDark(
     darkDays: dark.length > 0 ? dark.length : (delivery?.dark_days ?? 0),
     runs: runsOf(dark),
     maxSpend: spends.length > 0 ? Math.max(...spends) : 0,
-    status: googleDeliveryStatusOf(candidates),
+    status: googleDeliveryStatusOf(candidates, uiTranslate, uiLocale),
     suspended: delivery?.reasons.includes(SUSPENDED) ?? false,
     darkSince: delivery?.dark_since ?? null,
     budgetPerDay: delivery?.budget_per_day ?? null,

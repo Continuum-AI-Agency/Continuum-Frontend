@@ -147,8 +147,12 @@ export function humanize(value: string | null | undefined, uiTranslate?: ScaleCo
 
 /** A portfolio's reallocation level → a short badge label. Loose DB string
  *  (default 'adset'); anything other than 'campaign' reads as ad sets. */
-export function portfolioLevelLabel(level: string | null | undefined): string {
-  return level === 'campaign' ? 'Campaigns' : 'Ad sets';
+export function portfolioLevelLabel(
+  level: string | null | undefined,
+  uiTranslate?: ScaleCopy,
+): string {
+  if (level === 'campaign') return uiTranslate ? uiTranslate('campaigns_30e9a08') : 'Campaigns';
+  return uiTranslate ? uiTranslate('ad_sets_f59ed42') : 'Ad sets';
 }
 
 /** When the next scheduled cycle lands, in words. "After the next optimization
@@ -165,7 +169,7 @@ export function nextCycleLabel(
   if (Number.isNaN(at.getTime())) return null;
 
   const minutes = Math.round((at.getTime() - now.getTime()) / 60_000);
-  if (minutes <= 1) return 'shortly';
+  if (minutes <= 1) return uiTranslate ? uiTranslate('nextCycleShortly') : 'shortly';
   if (minutes < 60)
     return uiTranslate
       ? uiTranslate('helper_27c639d19ee0', { v0: minutes })
@@ -174,12 +178,12 @@ export function nextCycleLabel(
   const hours = Math.round(minutes / 60);
   if (hours < 24)
     return uiTranslate
-      ? uiTranslate('helper_0d8dba8e4477', { v0: hours, v1: hours === 1 ? 'hour' : 'hours' })
+      ? uiTranslate('helper_0d8dba8e4477', { v0: hours })
       : `in about ${hours} ${hours === 1 ? 'hour' : 'hours'}`;
 
   const days = Math.round(hours / 24);
   return uiTranslate
-    ? uiTranslate('helper_0d8dba8e4477', { v0: days, v1: days === 1 ? 'day' : 'days' })
+    ? uiTranslate('nextCycleInDays', { v0: days })
     : `in about ${days} ${days === 1 ? 'day' : 'days'}`;
 }
 

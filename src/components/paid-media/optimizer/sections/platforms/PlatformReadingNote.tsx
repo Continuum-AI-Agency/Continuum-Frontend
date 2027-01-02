@@ -15,13 +15,12 @@ export function platformReadingNoteText(
   uiTranslate?: ScaleCopy,
 ): string {
   const name = PLATFORM_NAMES[platform];
+  if (uiTranslate) return uiTranslate('platformReadingNote', { where, name });
   const figures =
     where === 'below'
       ? `The live figures below come straight from ${name}.`
       : `These figures come straight from ${name}.`;
-  return uiTranslate
-    ? uiTranslate('helper_59ece050d39d', { v0: figures, v1: name, v2: name })
-    : `${figures} The Optimizer's own reading of ${name} starts once a portfolio holds ${name} campaigns.`;
+  return `${figures} The Optimizer's own reading of ${name} starts once a portfolio holds ${name} campaigns.`;
 }
 
 export function PlatformReadingNote({

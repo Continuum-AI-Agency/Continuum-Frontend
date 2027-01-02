@@ -222,11 +222,10 @@ export function DriftedEnrollments({
   const uiText = useTranslations('scale');
   const drifted = rows.filter((row) => Boolean(row.missing_since));
   if (drifted.length === 0) return null;
-  const label = drifted.length === 1 ? 'ad set is' : 'ad sets are';
   return (
     <div className="rounded-md bg-warning/10 px-3 py-2 text-xs" role="status">
       <p className="font-medium text-warning">
-        {uiText.rich('sentence_1d1744d24fad', { v0: drifted.length, v1: label })}
+        {uiText.rich('sentence_1d1744d24fad', { v0: drifted.length })}
       </p>
       <ul className="mt-1 space-y-0.5 text-muted-foreground">
         {drifted.slice(0, 5).map((row) => (
@@ -696,7 +695,8 @@ export function PortfolioManagePanel({
   const symbol = normalizeCurrency(currency);
   const unit = currencyFieldSuffix(currency);
   const mismatchLabel =
-    freezeLabel('kpi_mismatch', undefined, optimizerText)?.label ?? 'Held · different goal';
+    freezeLabel('kpi_mismatch', undefined, optimizerText)?.label ??
+    optimizerText('heldDifferentGoal');
   const rootError = form.formState.errors.root?.message;
 
   // One definition per field, shared by the chip and the Tab accelerator so the value the
@@ -908,7 +908,7 @@ export function PortfolioManagePanel({
                     <SelectTrigger>
                       <SelectValue
                         items={{
-                          inferred: 'Work it out from the answers above',
+                          inferred: uiText('work_it_out_from_the_answers_above_eb59ad7'),
                           ...selectLabels(analogObjectiveSchema.options, (value) =>
                             uiText('conversionLikeAnalog', { analog: analogLabel(value, uiText) }),
                           ),

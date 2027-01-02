@@ -484,7 +484,7 @@ function BucketLegend({
               key={bucket}
             >
               <span className="font-medium text-foreground">{word(TERM_BUCKET_LABEL[bucket])}</span>{' '}
-              — {figure.unknown}
+              — {word(figure.unknown)}
             </li>
           );
         }

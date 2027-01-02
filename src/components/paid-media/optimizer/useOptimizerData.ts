@@ -9,6 +9,8 @@ import type {
 } from '@continuum/contracts';
 import { useLocale, useTranslations } from 'next-intl';
 
+type ScaleCopy = ReturnType<typeof useTranslations<'scale'>>;
+
 // Data layer for the Paid Media Optimizer surface. Every authenticated RPC and
 // Edge read is owned by React Query: the cache has deliberate freshness windows,
 // errors remain visible, and mutations invalidate the same query keys. There is
@@ -627,7 +629,10 @@ async function fetchAdDailyTrends(
 
 // ── Writes (throw on failure so the mutation surfaces an error) ───────────────
 
-async function createPortfolio(request: CreatePortfolioRequest): Promise<{ portfolio_id: string }> {
+async function createPortfolio(
+  request: CreatePortfolioRequest,
+  uiTranslate?: ScaleCopy,
+): Promise<{ portfolio_id: string }> {
   const { data, error } = await getClient().rpc('optimizer_create_portfolio', {
     p_brand_id: request.brand_id,
     p_ad_account_id: request.ad_account_id,
@@ -639,10 +644,16 @@ async function createPortfolio(request: CreatePortfolioRequest): Promise<{ portf
     const code = pgErrorCode(error);
     // 42501 = insufficient_privilege — the RPC raises it when the ad account is
     // not assigned to this brand. Surface a clean inline message, not a stack.
+    // The sentence is said in the page's language here: formatUiError shows an
+    // OptimizerRpcError's message as it is.
     const message =
       code === '42501'
-        ? "This ad account isn't assigned to this brand. Assign it in Settings → Integrations."
-        : 'Could not create the portfolio. The optimizer backend may not be reachable yet.';
+        ? uiTranslate
+          ? uiTranslate('optimizerRpcAccountNotAssigned')
+          : "This ad account isn't assigned to this brand. Assign it in Settings → Integrations."
+        : uiTranslate
+          ? uiTranslate('optimizerRpcCreateFailed')
+          : 'Could not create the portfolio. The optimizer backend may not be reachable yet.';
     throw new OptimizerRpcError(message, code);
   }
   const parsed = z.string().uuid().safeParse(data);
@@ -684,6 +695,7 @@ function memberRefusal(error: { message?: string }, fallback: string): string {
 
 async function createPlatformPortfolio(
   request: CreatePlatformPortfolioRequest,
+  uiTranslate?: ScaleCopy,
 ): Promise<{ portfolio_id: string }> {
   const { data, error } = await getClient().rpc('optimizer_create_platform_portfolio', {
     p_brand_id: request.brand_id,
@@ -695,8 +707,15 @@ async function createPlatformPortfolio(
     const code = pgErrorCode(error);
     throw new OptimizerRpcError(
       code === '42501'
-        ? "This account isn't assigned to this brand. Assign it in Settings → Integrations."
-        : memberRefusal(error, 'Could not create the portfolio.'),
+        ? uiTranslate
+          ? uiTranslate('optimizerRpcPlatformAccountNotAssigned')
+          : "This account isn't assigned to this brand. Assign it in Settings → Integrations."
+        : memberRefusal(
+            error,
+            uiTranslate
+              ? uiTranslate('optimizerRpcCreatePlatformFailed')
+              : 'Could not create the portfolio.',
+          ),
       code,
     );
   }
@@ -707,6 +726,7 @@ async function createPlatformPortfolio(
 
 async function addPortfolioMembers(
   request: AddPortfolioMembersRequest,
+  uiTranslate?: ScaleCopy,
 ): Promise<z.infer<typeof AddPortfolioMembersResultSchema>> {
   const { data, error } = await getClient().rpc('optimizer_add_portfolio_members', {
     p_portfolio_id: request.portfolio_id,
@@ -716,8 +736,15 @@ async function addPortfolioMembers(
     const code = pgErrorCode(error);
     throw new OptimizerRpcError(
       code === '42501'
-        ? "One of these campaigns' accounts isn't assigned to this brand. Assign it in Settings → Integrations."
-        : memberRefusal(error, 'Could not add these campaigns.'),
+        ? uiTranslate
+          ? uiTranslate('optimizerRpcMemberAccountNotAssigned')
+          : "One of these campaigns' accounts isn't assigned to this brand. Assign it in Settings → Integrations."
+        : memberRefusal(
+            error,
+            uiTranslate
+              ? uiTranslate('optimizerRpcAddMembersFailed')
+              : 'Could not add these campaigns.',
+          ),
       code,
     );
   }
@@ -726,7 +753,10 @@ async function addPortfolioMembers(
   return parsed.data;
 }
 
-async function enrollAdsets(request: EnrollRequest): Promise<EnrollResult> {
+async function enrollAdsets(
+  request: EnrollRequest,
+  uiTranslate?: ScaleCopy,
+): Promise<EnrollResult> {
   const { data, error } = await getClient().functions.invoke('optimizer-enroll', {
     body: request,
   });
@@ -738,7 +768,11 @@ async function enrollAdsets(request: EnrollRequest): Promise<EnrollResult> {
     // every enrollment failure read as one generic sentence no matter what actually happened.
     const detail = await readEdgeErrorMessage(error);
     throw new OptimizerRpcError(
-      detail.trim().length > 0 ? detail : 'Could not enroll these ad sets.',
+      detail.trim().length > 0
+        ? detail
+        : uiTranslate
+          ? uiTranslate('optimizerRpcEnrollFailed')
+          : 'Could not enroll these ad sets.',
       pgErrorCode(error),
     );
   }
@@ -1053,10 +1087,13 @@ async function setRenewalTaskStatus(taskId: string, status: string): Promise<voi
   if (error) throw new Error('Failed to update renewal task');
 }
 
-async function updatePortfolio(input: {
-  portfolio_id: string;
-  patch: UpdatePortfolioPatch;
-}): Promise<void> {
+async function updatePortfolio(
+  input: {
+    portfolio_id: string;
+    patch: UpdatePortfolioPatch;
+  },
+  uiTranslate?: ScaleCopy,
+): Promise<void> {
   const { error } = await getClient().rpc('optimizer_update_portfolio', {
     p_portfolio_id: input.portfolio_id,
     p_patch: input.patch,
@@ -1068,8 +1105,12 @@ async function updatePortfolio(input: {
     // 23505 = unique_violation on (brand, account, name) among non-archived rows.
     const message =
       code === '23505'
-        ? 'A portfolio with that name already exists for this ad account.'
-        : 'Could not update the portfolio. The optimizer backend may not be reachable yet.';
+        ? uiTranslate
+          ? uiTranslate('optimizerRpcNameTaken')
+          : 'A portfolio with that name already exists for this ad account.'
+        : uiTranslate
+          ? uiTranslate('optimizerRpcUpdateFailed')
+          : 'Could not update the portfolio. The optimizer backend may not be reachable yet.';
     throw new OptimizerRpcError(message, code);
   }
 }
@@ -1187,13 +1228,21 @@ async function archivePortfolio(portfolioId: string): Promise<void> {
 
 /** Restore = flip status back to active. Surfaces the name-collision case (an
  *  active portfolio already owns this name) as a clean, actionable message. */
-async function restorePortfolio(input: { portfolio_id: string; name: string }): Promise<void> {
+async function restorePortfolio(
+  input: { portfolio_id: string; name: string },
+  uiTranslate?: ScaleCopy,
+): Promise<void> {
   try {
-    await updatePortfolio({ portfolio_id: input.portfolio_id, patch: { status: 'active' } });
+    await updatePortfolio(
+      { portfolio_id: input.portfolio_id, patch: { status: 'active' } },
+      uiTranslate,
+    );
   } catch (err) {
     if (err instanceof OptimizerRpcError && err.code === '23505') {
       throw new OptimizerRpcError(
-        `A portfolio named "${input.name}" already exists — rename it before restoring.`,
+        uiTranslate
+          ? uiTranslate('optimizerRpcRestoreNameTaken', { name: input.name })
+          : `A portfolio named "${input.name}" already exists — rename it before restoring.`,
         '23505',
       );
     }
@@ -2819,31 +2868,34 @@ export function useWarmActionsQueue(brandId: string) {
 
 export function useOptimizerMutations(brandId: string, adAccountId: string | null) {
   const queryClient = useQueryClient();
+  // The write failures below are said in the page's language where they are thrown.
+  const uiText = useTranslations('scale');
   const invalidateOptimizer = () =>
     queryClient.invalidateQueries({ queryKey: optimizerQueryKeys.root });
 
   const create = useMutation({
-    mutationFn: createPortfolio,
+    mutationFn: (request: CreatePortfolioRequest) => createPortfolio(request, uiText),
     onSuccess: invalidateOptimizer,
   });
 
   const enroll = useMutation({
-    mutationFn: enrollAdsets,
+    mutationFn: (request: EnrollRequest) => enrollAdsets(request, uiText),
     onSuccess: invalidateOptimizer,
   });
 
   const createPlatform = useMutation({
-    mutationFn: createPlatformPortfolio,
+    mutationFn: (request: CreatePlatformPortfolioRequest) =>
+      createPlatformPortfolio(request, uiText),
     onSuccess: invalidateOptimizer,
   });
 
   const addMembers = useMutation({
-    mutationFn: addPortfolioMembers,
+    mutationFn: (request: AddPortfolioMembersRequest) => addPortfolioMembers(request, uiText),
     onSuccess: invalidateOptimizer,
   });
 
   const update = useMutation({
-    mutationFn: updatePortfolio,
+    mutationFn: (input: Parameters<typeof updatePortfolio>[0]) => updatePortfolio(input, uiText),
     onSuccess: invalidateOptimizer,
   });
 
@@ -2858,7 +2910,7 @@ export function useOptimizerMutations(brandId: string, adAccountId: string | nul
   });
 
   const restore = useMutation({
-    mutationFn: restorePortfolio,
+    mutationFn: (input: { portfolio_id: string; name: string }) => restorePortfolio(input, uiText),
     onSuccess: invalidateOptimizer,
   });
 

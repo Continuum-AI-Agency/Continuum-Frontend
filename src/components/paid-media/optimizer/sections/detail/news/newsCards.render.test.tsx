@@ -164,11 +164,11 @@ describe('the figures each card draws', () => {
     );
   });
 
-  it('Tours: the neutral strip names what is missing in the engine’s words', () => {
+  it('Tours: the neutral strip names what is missing, the engine’s reason said in words', () => {
     const [strip] = cardsOf('tours').map(bandOf);
     expect(strip?.getAttribute('data-visual')).toBe('strip');
     expect(strip?.querySelector('[data-testid="band-strip-label"]')?.textContent).toBe(
-      '12 of 12 ad sets frozen · kpi_mismatch',
+      '12 of 12 ad sets frozen · different goal',
     );
     expect(strip?.textContent).toContain('155spent');
     expect(strip?.textContent).toContain('0conversations');

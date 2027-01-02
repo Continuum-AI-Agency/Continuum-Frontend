@@ -258,12 +258,13 @@ export function PmaxHealth({
   window,
   ...target
 }: GoogleReadTarget & { currency: string | null; window: GoogleReadWindow }) {
+  const uiText = useTranslations('scale');
   const signals = useGoogleSignals({ ...target, blocks: PMAX_BLOCKS });
   const campaigns = useGoogleCampaigns({ ...target, window });
   const names = new Map((campaigns.data?.rows ?? []).map((row) => [row.id, row.name]));
   return (
     <PmaxHealthView
-      campaignName={(id) => names.get(id) ?? `Campaign ${id}`}
+      campaignName={(id) => names.get(id) ?? uiText('template_5c38ac1ad61f', { v0: id })}
       network={(campaignId, name) => (
         <PmaxNetworkSplit
           {...target}

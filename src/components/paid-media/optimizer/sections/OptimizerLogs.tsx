@@ -123,7 +123,7 @@ export function OptimizerLogs({ brandId, windowDays = 7, controls, footer }: Opt
         </p>
       ) : visible.length === 0 ? null : (
         <div data-testid="server-log-timeline">
-          {groupByDay(visible, (row) => row.ts, undefined, uiLocale).map((day) => (
+          {groupByDay(visible, (row) => row.ts, undefined, uiLocale, uiText).map((day) => (
             <TimelineDay key={day.label} label={day.label}>
               {day.items.map((row) => (
                 <LifecycleLogRow key={`${row.id}-${row.ts}`} row={row} />

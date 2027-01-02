@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useUiErrorMessage } from '@/i18n/errors';
 
 // The four-step portfolio wizard. Owns the draft, the step, and the one create+enroll
@@ -97,7 +97,7 @@ function stepValues(
   draft: WizardDraft,
   uiText: ReturnType<typeof useTranslations<'scale'>>,
 ): Partial<Record<WizardStep, string>> {
-  const selection = selectionByPlatform(draft)
+  const selection = selectionByPlatform(draft, uiText)
     .map((entry) => entry.label)
     .join(' + ');
   return {
@@ -128,6 +128,7 @@ export function PortfolioWizard({
 }: PortfolioWizardProps) {
   const formatUiError = useUiErrorMessage();
   const uiText = useTranslations('scale');
+  const uiLocale = useLocale();
   const [step, setStep] = useState<WizardStep>('start');
   const [draft, setDraft] = useState<WizardDraft>(emptyDraft);
   const [completed, setCompleted] = useState<Set<WizardStep>>(new Set());
@@ -202,6 +203,7 @@ export function PortfolioWizard({
       metaCurrency: currency,
     },
     uiText,
+    uiLocale,
   );
   const stepIndex = STEP_ORDER.indexOf(step);
   const isLast = stepIndex === STEP_ORDER.length - 1;

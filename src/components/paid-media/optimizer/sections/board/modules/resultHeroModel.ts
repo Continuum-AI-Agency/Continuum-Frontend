@@ -17,6 +17,7 @@
 // synthesised: a figure no read carried is null, and the hero says which one is missing.
 
 import type { AdAccountResult, EfficiencySeriesPoint } from '@continuum/contracts';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
 import type { UiLocale } from '@/i18n/config';
 import type { ResultKind } from '../../account/overviewModel';
 import {
@@ -26,6 +27,8 @@ import {
 } from '../../platforms/googleAdsOverviewModel';
 import { figureAsOfText, type PortfolioFigure } from '../../portfolioFigure';
 import type { TrendPoint } from '../marksModel';
+
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 
 /** The days the trend covers. */
 export const RESULT_TREND_DAYS = 30;
@@ -153,12 +156,17 @@ export function resultFromGoogle(args: {
 }
 
 /** The window the portfolios' figures cover: "Last 7 days", and when one of them is the last
- *  cycle's rather than live, the oldest date among them ("as of Oct 14 · 19 days old"). */
-export function portfolioWindowLabel(figures: readonly PortfolioFigure[]): string {
+ *  cycle's rather than live, the oldest date among them ("as of Oct 14 · 19 days old"). The
+ *  frame stays English for the board's `word()`, which says it in the page's language; the
+ *  figure's age is said here, with the translator, since `word()` passes it through as is. */
+export function portfolioWindowLabel(
+  figures: readonly PortfolioFigure[],
+  uiTranslate?: ScaleCopy,
+): string {
   const oldest = figures
     .filter((figure) => figure.source === 'snapshot')
     .sort((a, b) => b.ageDays - a.ageDays)[0];
-  const asOf = figureAsOfText(oldest);
+  const asOf = figureAsOfText(oldest, uiTranslate);
   return asOf ? `Last ${RESULT_ROLLING_DAYS} days · ${asOf}` : `Last ${RESULT_ROLLING_DAYS} days`;
 }
 
@@ -167,6 +175,7 @@ export function resultWindowLabel(
   figures: ResultFigures,
   context: { portfolios: readonly PortfolioFigure[]; google: GoogleOverview | null },
   uiLocale: UiLocale = 'en',
+  uiTranslate?: ScaleCopy,
 ): string {
   if (figures.source === 'reading') {
     return `Last ${figures.windowDays} days · as the conversion card counts them`;
@@ -174,7 +183,7 @@ export function resultWindowLabel(
   if (figures.source === 'google' && context.google) {
     return `${windowRangeLabel(context.google.since, context.google.until, uiLocale)} · Google's read of the whole account`;
   }
-  return portfolioWindowLabel(context.portfolios);
+  return portfolioWindowLabel(context.portfolios, uiTranslate);
 }
 
 /** What the ring measures the count against, or null when there is nothing to measure it by. */

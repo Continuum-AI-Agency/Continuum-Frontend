@@ -49,19 +49,19 @@ function MoneyLeftBody({
     },
     {
       id: 'share',
-      header: 'Impr. share',
+      header: uiText('impr_share_11c5b87'),
       align: 'right',
       cell: (row) => <CellText cell={row.share} />,
     },
     {
       id: 'budget-lost',
-      header: 'Lost · budget',
+      header: uiText('lost_budget_387aa04'),
       align: 'right',
       cell: (row) => <CellText cell={row.lostToBudget} />,
     },
     {
       id: 'rank-lost',
-      header: 'Lost · rank',
+      header: uiText('lost_rank_e914df8'),
       align: 'right',
       cell: (row) => <CellText cell={row.lostToRank} />,
     },
@@ -73,7 +73,7 @@ function MoneyLeftBody({
     },
     {
       id: 'buys',
-      header: 'More budget buys',
+      header: uiText('more_budget_buys_c08a670'),
       sortValue: (row) => row.extraSpendPerDay ?? -1,
       cell: (row) => (
         <span className="block min-w-44" data-testid="money-left-buys">

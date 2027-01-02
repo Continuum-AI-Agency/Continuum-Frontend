@@ -5,7 +5,7 @@
 // fires every day is a block people learn to scroll past. The words are googleDeliveryStatusOf's.
 
 import type { AccountCandidate } from '@continuum/contracts';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { TriangleAlert } from '@/components/icons';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -14,7 +14,8 @@ import { googleDeliveryStatusOf } from './googleDeliveryStatusModel';
 
 export function GoogleDeliveryStatus({ cards }: { cards: readonly AccountCandidate[] }) {
   const uiText = useTranslations('scale');
-  const status = googleDeliveryStatusOf(cards);
+  const uiLocale = useLocale();
+  const status = googleDeliveryStatusOf(cards, uiText, uiLocale);
   if (!status) return null;
   return (
     <section

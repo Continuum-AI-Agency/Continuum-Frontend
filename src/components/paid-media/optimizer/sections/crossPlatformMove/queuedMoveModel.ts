@@ -116,12 +116,16 @@ export function moveWritesOffNote(
   portfolio: Pick<PortfolioListItem, 'platform_writes'>,
   move: Pick<QueuedMove, 'legs'>,
   uiTranslate?: ScaleCopy,
+  uiLocale = 'en',
 ): string | null {
   const held = distinct(move.legs.map((leg) => leg.platform)).filter(
     (platform) => !platformWritable(portfolio, platform),
   );
   if (held.length === 0) return null;
-  const names = held.map((platform) => platformName({ platform, level: null })).join(' and ');
+  const platforms = held.map((platform) => platformName({ platform, level: null }));
+  const names = uiTranslate
+    ? new Intl.ListFormat(uiLocale, { style: 'long', type: 'conjunction' }).format(platforms)
+    : platforms.join(' and ');
   return uiTranslate
     ? uiTranslate('helper_daae3b287bf3', { v0: names })
     : `This move is a proposal only — writes to ${names} are switched off for this portfolio.`;

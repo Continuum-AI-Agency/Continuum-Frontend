@@ -96,7 +96,7 @@ export function PortfolioAutonomyCard({
     apply_mode: confirmed?.applyMode ?? portfolio.apply_mode,
     autopilot_paused: confirmed?.paused ?? portfolio.autopilot_paused,
   };
-  const read = readAutonomy(shown);
+  const read = readAutonomy(shown, uiText, uiLocale);
   const busy = pending !== null || savingScope !== null;
 
   const writeLevel = (level: AutonomyLevel) => {
@@ -111,7 +111,7 @@ export function PortfolioAutonomyCard({
           applyMode: LEVEL_APPLY_MODE[level],
         })),
       )
-      .catch((failure: unknown) => setError(autonomyErrorText(failure, level)))
+      .catch((failure: unknown) => setError(autonomyErrorText(failure, level, uiText)))
       .finally(() => setPending(null));
   };
 
@@ -132,7 +132,7 @@ export function PortfolioAutonomyCard({
       .then(() =>
         setWritten((prev) => ({ ...(prev?.row === over ? prev : {}), row: over, paused: next })),
       )
-      .catch((failure: unknown) => setError(autonomyErrorText(failure, null)))
+      .catch((failure: unknown) => setError(autonomyErrorText(failure, null, uiText)))
       .finally(() => setPending(null));
   };
 
@@ -152,7 +152,7 @@ export function PortfolioAutonomyCard({
         // A key the database does not take yet is the field's own message; any other refusal
         // is the card's.
         if ((failure as { code?: unknown } | null)?.code !== '23514') {
-          setError(autonomyErrorText(failure, null));
+          setError(autonomyErrorText(failure, null, uiText));
         }
       })
       .finally(() => setSavingScope(null));

@@ -98,14 +98,19 @@ type OptimizerPortfoliosProps = {
   onOpenAcrossAccounts: (plan: PortfolioOpenPlan) => void;
 };
 
-const TABLE_LABELS = [
-  'Portfolio',
-  'Cost vs target',
-  'Per day',
-  'Members',
-  'Pending',
-  'Status',
-] as const;
+/** The column labels over the rows, in the page's language. */
+function tableLabels(
+  uiText: ReturnType<typeof useTranslations<'scale'>>,
+): readonly [string, string, string, string, string, string] {
+  return [
+    uiText('portfolio_1853eb2'),
+    uiText('portfolioTableCostVsTarget'),
+    uiText('per_day_5b9e193'),
+    uiText('members_1044a4c'),
+    uiText('pending_331551b'),
+    uiText('status_920e413'),
+  ];
+}
 
 /** Today's finding inside the portfolio, compressed to the one muted line under its name: the
  *  detector's name, then its own figure in its own words. Money stays on the Overview's card. */
@@ -251,7 +256,7 @@ function PortfolioTableRow({
                   {humanize(portfolio.mode, uiText)}
                 </Badge>
                 <Badge variant="muted" className="text-xs">
-                  {portfolioLevelLabel(portfolio.level)}
+                  {portfolioLevelLabel(portfolio.level, uiText)}
                 </Badge>
                 <ApplyModePill
                   applyMode={portfolio.apply_mode}
@@ -461,7 +466,7 @@ export function OptimizerPortfolios({
             data-figures-pending={figuresPending || efficiency.pending ? 'true' : 'false'}
             data-testid="portfolio-table"
           >
-            {portfolios.length > 0 ? <PortfolioTableHeader labels={TABLE_LABELS} /> : null}
+            {portfolios.length > 0 ? <PortfolioTableHeader labels={tableLabels(uiText)} /> : null}
             {portfolios.map((portfolio) => (
               <PortfolioTableRow
                 key={portfolio.id}

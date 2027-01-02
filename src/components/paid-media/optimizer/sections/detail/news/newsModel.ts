@@ -165,7 +165,7 @@ function tagFor(
       };
     case 'budget':
       return visual.kind === 'budget_move' && visual.to > visual.from
-        ? { label: 'Scale', tone: 'good', detail: null }
+        ? { label: uiTranslate ? uiTranslate('newsTagScale') : 'Scale', tone: 'good', detail: null }
         : {
             label: uiTranslate
               ? uiTranslate('newsModule', { module: 'budget' })
@@ -175,7 +175,7 @@ function tagFor(
           };
     case 'none':
       return {
-        label: 'Today',
+        label: uiTranslate ? uiTranslate('today_2b065c7') : 'Today',
         tone: 'muted',
         detail: uiTranslate ? uiTranslate('newsKind', { kind: 'none' }) : 'nothing to change',
       };
@@ -269,8 +269,9 @@ export function buildPortfolioNews(
     resultLabel,
   };
 
+  const optimizerText = uiTranslate ? createOptimizerDisplayTranslate(uiTranslate) : undefined;
   const heroCandidate = brief.candidates.find((c) => c.id === hero.candidate_id) ?? null;
-  const heroVisual = visualForCard({ ...shared, candidate: heroCandidate });
+  const heroVisual = visualForCard({ ...shared, candidate: heroCandidate }, uiTranslate);
   const calm = hero.module === 'none';
   const displayHero =
     uiTranslate && view.source === 'fallback' && brief.model === 'deterministic'
@@ -279,7 +280,9 @@ export function buildPortfolioNews(
   const lead: NewsCardModel = {
     id: hero.candidate_id ?? 'hero',
     eyebrow: calm
-      ? 'Today · nothing to change'
+      ? uiTranslate
+        ? `${uiTranslate('today_2b065c7')} · ${uiTranslate('newsKind', { kind: 'none' })}`
+        : 'Today · nothing to change'
       : eyebrowFor(hero.module, heroVisual, resultLabel, uiTranslate),
     tag: tagFor(hero.module, heroVisual, resultLabel, uiTranslate),
     subject: calm
@@ -311,7 +314,7 @@ export function buildPortfolioNews(
   for (const id of brief.secondary) {
     const candidate = brief.candidates.find((c) => c.id === id);
     if (!candidate || candidate.id === hero.candidate_id) continue;
-    const visual = visualForCard({ ...shared, candidate });
+    const visual = visualForCard({ ...shared, candidate }, uiTranslate);
     const claim = claimFor(candidate, uiTranslate);
     insights.push({
       id: candidate.id,
@@ -333,7 +336,7 @@ export function buildPortfolioNews(
         uiTranslate,
       ),
       tone: toneForVisual(visual),
-      cta: ctaForCandidate(candidate, view.observe),
+      cta: ctaForCandidate(candidate, view.observe, optimizerText),
     });
   }
   return { lead, insights, cards: rankCards(lead, insights, brief.candidates) };
