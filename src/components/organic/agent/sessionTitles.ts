@@ -10,11 +10,12 @@ const UUID_PATTERN =
 export function toShortSessionTitle(
   session: OrganicSession,
   untitled = 'New conversation',
+  draftWord = 'draft',
 ): string {
   const source =
     session.title?.trim() || session.preview?.trim() || session.lastMessagePreview?.trim() || '';
   const compact = source
-    .replace(UUID_PATTERN, 'draft')
+    .replace(UUID_PATTERN, draftWord)
     .replace(/[*_`#>]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -26,16 +27,20 @@ export function toShortSessionTitle(
   return shortened || untitled;
 }
 
-/** `untitled` names a session with nothing to title it by, in the reader's language. */
+/**
+ * `untitled` names a session with nothing to title it by, and `draftWord` stands in for a
+ * draft id inside a title, both in the reader's language.
+ */
 export function presentSessionTitles(
   sessions: readonly OrganicSession[],
   untitled?: string,
+  draftWord?: string,
 ): Map<string, string> {
   const counts = new Map<string, number>();
   const titles = new Map<string, string>();
 
   for (const session of sessions) {
-    const title = toShortSessionTitle(session, untitled);
+    const title = toShortSessionTitle(session, untitled, draftWord);
     const key = title.toLocaleLowerCase();
     const occurrence = (counts.get(key) ?? 0) + 1;
     counts.set(key, occurrence);

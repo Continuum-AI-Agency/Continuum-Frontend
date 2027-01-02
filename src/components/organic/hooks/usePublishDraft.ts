@@ -73,14 +73,17 @@ type PublishMember = {
   intent: PublishIntent;
 };
 
-function memberLabel(member: PublishMember): string {
+type Translator = ReturnType<typeof useTranslations<'organic'>>;
+
+function memberLabel(member: PublishMember, translate: Translator): string {
   const label = PUBLISH_PLATFORM_LABELS[member.platform];
   return member.intent.account.id
-    ? `${label} (${intentAccountName(member.intent.account)})`
+    ? `${label} (${intentAccountName(member.intent.account, {
+        noAccount: translate('publishNoAccount'),
+        unknownAccount: translate('publishUnknownAccount'),
+      })})`
     : label;
 }
-
-type Translator = ReturnType<typeof useTranslations<'organic'>>;
 
 /** The localized reason and safe next step; the platform's own words never reach the customer. */
 function failureSentence(
@@ -121,7 +124,7 @@ function describeOutcome(
   for (const result of complete.results) {
     const member = byId.get(result.id);
     const name = member
-      ? memberLabel(member)
+      ? memberLabel(member, translate)
       : result.platform
         ? PUBLISH_PLATFORM_LABELS[result.platform]
         : translate('publishOnePlatform');

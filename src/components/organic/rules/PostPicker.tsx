@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 
 // Choosing which posts a rule watches, by looking at them.
 //
@@ -34,12 +34,12 @@ import { cn } from '@/lib/utils';
 
 const SKELETON_KEYS = ['a', 'b', 'c', 'd', 'e', 'f'];
 
-function postDay(post: OrganicPost): string {
+function postDay(post: OrganicPost, locale: string): string {
   if (post.timestamp === undefined) return '';
   const at = new Date(post.timestamp);
   return Number.isNaN(at.getTime())
     ? ''
-    : at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    : at.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
 }
 
 function postKind(post: OrganicPost): string | null {
@@ -86,9 +86,10 @@ function PostTile({
   onToggle: () => void;
 }) {
   const uiText = useTranslations('organic');
+  const uiLocale = useLocale();
   const thumbnail = post.thumbnailUrl ?? post.mediaUrl ?? null;
   const kind = postKind(post);
-  const day = postDay(post);
+  const day = postDay(post, uiLocale);
 
   return (
     <button

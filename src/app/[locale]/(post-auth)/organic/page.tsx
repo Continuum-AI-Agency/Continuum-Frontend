@@ -218,10 +218,7 @@ async function OrganicContent({
     selectorTrends = brandTrends.map((trend) => ({
       id: trend.id,
       title: trend.title,
-      summary:
-        trend.description ??
-        trend.relevanceToBrand ??
-        'High-signal topic identified for your brand.',
+      summary: trend.description ?? trend.relevanceToBrand ?? uiText('trendSummaryFallback'),
       momentum: trend.isSelected ? 'rising' : 'stable',
       platforms: fallbackPlatforms,
       tags: trend.source ? [trend.source] : [],
@@ -247,7 +244,7 @@ async function OrganicContent({
       return {
         id: q.id,
         title: q.question,
-        summary: q.whyRelevant ?? q.contentTypeSuggestion ?? 'Audience question',
+        summary: q.whyRelevant ?? q.contentTypeSuggestion ?? uiText('questionSummaryFallback'),
         momentum: 'stable' as const,
         platforms: [platformKey] as OrganicPlatformKey[],
         tags: ['question', q.niche],
@@ -291,7 +288,7 @@ async function OrganicContent({
     const mappedEvents = insights.data.trendsAndEvents.events.map((e) => ({
       id: e.id,
       title: e.title,
-      summary: e.description ?? e.opportunity ?? 'Seasonal event or holiday',
+      summary: e.description ?? e.opportunity ?? uiText('eventSummaryFallback'),
       momentum: 'rising' as const,
       platforms: fallbackPlatforms,
       tags: ['event', e.date ?? ''],
@@ -356,9 +353,8 @@ async function OrganicContent({
         : []),
     ];
   } else if (insightsResult.status === 'rejected') {
-    const reason = insightsResult.reason;
-    insightsError =
-      reason instanceof Error ? reason.message : 'Unable to load brand insights for this brand.';
+    // The rejection's own message is a technical English string; the toast says it plainly.
+    insightsError = uiText('brandInsightsLoadFailed');
   }
 
   // If insights failed (or had no data), still surface documents if available.
@@ -379,6 +375,14 @@ async function OrganicContent({
       instagram: onboarding.connections.instagram,
       facebook: onboarding.connections.facebook,
       tiktok: onboarding.connections.tiktok,
+    },
+    fallbackLabels: {
+      instagram: uiText('metricAccountFallback', { platform: 'instagram' }),
+      facebook: uiText('metricAccountFallback', { platform: 'facebook' }),
+      tiktok: uiText('metricAccountFallback', { platform: 'tiktok' }),
+      youtube: uiText('metricAccountFallback', { platform: 'youtube' }),
+      linkedin: uiText('metricAccountFallback', { platform: 'linkedin' }),
+      x: uiText('metricAccountFallback', { platform: 'x' }),
     },
   });
   const initialMetricsPlatform: OrganicMetricPlatform =

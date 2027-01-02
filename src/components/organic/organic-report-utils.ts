@@ -1,4 +1,5 @@
 import type { OrganicMetricPlatform } from '@continuum/contracts';
+import type { UiLocale } from '@/i18n/config';
 import type {
   OrganicMetrics,
   OrganicPost,
@@ -160,7 +161,7 @@ export function countPostsWithoutInsights(posts: OrganicPost[]): number {
   }).length;
 }
 
-const TREND_BREAKDOWN_ROWS: Array<{ label: string; key: keyof OrganicTrendPoint }> = [
+const TREND_BREAKDOWN_ROWS: Array<{ label: string; key: keyof OrganicTrendPoint & string }> = [
   { label: 'Reach', key: 'reach' },
   { label: 'Views', key: 'views' },
   { label: 'Reels Views', key: 'reelsViews' },
@@ -184,7 +185,7 @@ function csvRows(rows: Array<Array<string | number>>) {
   return rows.map((row) => row.map(csvCell).join(',')).join('\n');
 }
 
-const ACCOUNT_METRIC_ROWS: Array<{ label: string; key: keyof OrganicMetrics }> = [
+const ACCOUNT_METRIC_ROWS: Array<{ label: string; key: keyof OrganicMetrics & string }> = [
   { label: 'Engaged Accounts', key: 'accountsEngaged' },
   { label: 'Reach', key: 'reach' },
   { label: 'Views', key: 'views' },
@@ -202,7 +203,125 @@ const ACCOUNT_METRIC_ROWS: Array<{ label: string; key: keyof OrganicMetrics }> =
   { label: 'Total Interactions', key: 'totalInteractions' },
 ];
 
-export function buildOrganicReportCsv(params: {
+/**
+ * The report's own words. The dashboard passes the `organic` translator so a file exported
+ * from a Spanish screen reads in Spanish; without one the report keeps its English words.
+ */
+export type OrganicReportKey =
+  | 'reportTitle'
+  | 'reportPlatform'
+  | 'reportAccount'
+  | 'reportGeneratedAt'
+  | 'reportAccountRange'
+  | 'reportAccountOverview'
+  | 'reportMetric'
+  | 'reportValue'
+  | 'reportDailyBreakdown'
+  | 'reportDate'
+  | 'reportReelsWatch'
+  | 'reportReelsCounted'
+  | 'reportNote'
+  | 'reportWatchNote'
+  | 'reportPostsLast30Days'
+  | 'reportPostsNoInsights'
+  | 'reportOpen';
+
+type ReportColumn =
+  | 'postId'
+  | 'publishedAt'
+  | 'title'
+  | 'permalink'
+  | 'mediaType'
+  | 'productType'
+  | 'lifetimeReach'
+  | 'lifetimeViews'
+  | 'lifetimeEngagement'
+  | 'lifetimeComments'
+  | 'lifetimeLikes'
+  | 'lifetimeShares'
+  | 'lifetimeSaved'
+  | 'avgWatch'
+  | 'totalWatch'
+  | 'views24h'
+  | 'engagement24h'
+  | 'comments24h'
+  | 'views7d'
+  | 'engagement7d'
+  | 'comments7d'
+  | 'views30d'
+  | 'engagement30d'
+  | 'comments30d'
+  | 'breakdownDays';
+
+export type OrganicReportTranslator = (
+  key: OrganicReportKey | 'reportRangeValue' | 'reportColumn' | 'reportMetricLabel',
+  values?: { since?: string; until?: string; column?: string; metric?: string },
+) => string;
+
+const REPORT_ENGLISH: Record<OrganicReportKey, string> = {
+  reportTitle: 'Continuum Organic Analytics Report',
+  reportPlatform: 'Platform',
+  reportAccount: 'Account',
+  reportGeneratedAt: 'Generated At',
+  reportAccountRange: 'Account Range',
+  reportAccountOverview: 'Account Overview',
+  reportMetric: 'Metric',
+  reportValue: 'Value',
+  reportDailyBreakdown: 'Account 7-Day Daily Breakdown',
+  reportDate: 'Date',
+  reportReelsWatch: 'Reels Watch Time (last 7 days)',
+  reportReelsCounted: 'Reels Counted',
+  reportNote: 'Note',
+  reportWatchNote: 'Meta provides watch time per reel, not as an account daily series.',
+  reportPostsLast30Days: 'Posts Published in Last 30 Days',
+  reportPostsNoInsights: 'Posts with no insights available',
+  reportOpen: 'Open',
+};
+
+const COLUMN_ENGLISH: Record<ReportColumn, string> = {
+  postId: 'Post ID',
+  publishedAt: 'Published At',
+  title: 'Title',
+  permalink: 'Permalink',
+  mediaType: 'Media Type',
+  productType: 'Product Type',
+  lifetimeReach: 'Lifetime Reach',
+  lifetimeViews: 'Lifetime Views',
+  lifetimeEngagement: 'Lifetime Engagement',
+  lifetimeComments: 'Lifetime Comments',
+  lifetimeLikes: 'Lifetime Likes',
+  lifetimeShares: 'Lifetime Shares',
+  lifetimeSaved: 'Lifetime Saved',
+  avgWatch: 'Avg Watch Time',
+  totalWatch: 'Total Watch Time',
+  views24h: '24h Views',
+  engagement24h: '24h Engagement',
+  comments24h: '24h Comments',
+  views7d: '7d Views',
+  engagement7d: '7d Engagement',
+  comments7d: '7d Comments',
+  views30d: '30d Views',
+  engagement30d: '30d Engagement',
+  comments30d: '30d Comments',
+  breakdownDays: 'Breakdown Days',
+};
+
+function reportWords(translate?: OrganicReportTranslator) {
+  return {
+    say: (key: OrganicReportKey) => (translate ? translate(key) : REPORT_ENGLISH[key]),
+    range: (since: string, until: string) =>
+      translate ? translate('reportRangeValue', { since, until }) : `${since} to ${until}`,
+    column: (column: ReportColumn) =>
+      translate ? translate('reportColumn', { column }) : COLUMN_ENGLISH[column],
+    metric: (row: { label: string; key: string }) =>
+      translate ? translate('reportMetricLabel', { metric: row.key }) : row.label,
+  };
+}
+
+// CSV cells carry raw seconds, so their watch-time headers name the unit.
+const SECONDS = ' (s)';
+
+type OrganicReportParams = {
   platform: OrganicMetricPlatform;
   accountName: string;
   generatedAt: string;
@@ -211,26 +330,34 @@ export function buildOrganicReportCsv(params: {
   accountMetrics: OrganicMetrics;
   posts: OrganicPost[];
   trends?: OrganicTrendPoint[];
-}) {
+  translate?: OrganicReportTranslator;
+  locale?: UiLocale;
+};
+
+export function buildOrganicReportCsv(params: OrganicReportParams) {
+  const words = reportWords(params.translate);
   const rows: Array<Array<string | number>> = [];
 
-  rows.push(['Continuum Organic Analytics Report']);
-  rows.push(['Platform', params.platform]);
-  rows.push(['Account', params.accountName]);
-  rows.push(['Generated At', params.generatedAt]);
-  rows.push(['Account Range', `${params.accountRangeSince} to ${params.accountRangeUntil}`]);
+  rows.push([words.say('reportTitle')]);
+  rows.push([words.say('reportPlatform'), params.platform]);
+  rows.push([words.say('reportAccount'), params.accountName]);
+  rows.push([words.say('reportGeneratedAt'), params.generatedAt]);
+  rows.push([
+    words.say('reportAccountRange'),
+    words.range(params.accountRangeSince, params.accountRangeUntil),
+  ]);
   rows.push([]);
-  rows.push(['Account Overview']);
-  rows.push(['Metric', 'Value']);
+  rows.push([words.say('reportAccountOverview')]);
+  rows.push([words.say('reportMetric'), words.say('reportValue')]);
   ACCOUNT_METRIC_ROWS.forEach((metric) => {
-    rows.push([metric.label, toNumber(params.accountMetrics[metric.key])]);
+    rows.push([words.metric(metric), toNumber(params.accountMetrics[metric.key])]);
   });
 
   const dailyTrends = last7Trends(params.trends);
   if (dailyTrends.length > 0) {
     rows.push([]);
-    rows.push(['Account 7-Day Daily Breakdown']);
-    rows.push(['Date', ...TREND_BREAKDOWN_ROWS.map((row) => row.label)]);
+    rows.push([words.say('reportDailyBreakdown')]);
+    rows.push([words.say('reportDate'), ...TREND_BREAKDOWN_ROWS.map((row) => words.metric(row))]);
     dailyTrends.forEach((point) => {
       rows.push([
         point.date,
@@ -241,43 +368,43 @@ export function buildOrganicReportCsv(params: {
 
   const reelsWatch = summarizeReelsWatchTime(params.posts);
   rows.push([]);
-  rows.push(['Reels Watch Time (last 7 days)']);
-  rows.push(['Reels Counted', reelsWatch.count]);
-  rows.push(['Total Watch Time (s)', watchSecondsCell(reelsWatch.totalWatchMs)]);
-  rows.push(['Avg Watch Time (s)', watchSecondsCell(reelsWatch.avgWatchMs)]);
-  rows.push(['Note', 'Meta provides watch time per reel, not as an account daily series.']);
+  rows.push([words.say('reportReelsWatch')]);
+  rows.push([words.say('reportReelsCounted'), reelsWatch.count]);
+  rows.push([words.column('totalWatch') + SECONDS, watchSecondsCell(reelsWatch.totalWatchMs)]);
+  rows.push([words.column('avgWatch') + SECONDS, watchSecondsCell(reelsWatch.avgWatchMs)]);
+  rows.push([words.say('reportNote'), words.say('reportWatchNote')]);
 
   rows.push([]);
-  rows.push(['Posts Published in Last 30 Days']);
+  rows.push([words.say('reportPostsLast30Days')]);
   // No windowed (24h/7d/30d) Reach column: Reach is a unique-viewer count, and
   // summing daily reach deltas across a window overcounts it. Only the lifetime
   // total is a valid Reach figure.
   rows.push([
-    'Post ID',
-    'Published At',
-    'Title',
-    'Permalink',
-    'Media Type',
-    'Product Type',
-    'Lifetime Reach',
-    'Lifetime Views',
-    'Lifetime Engagement',
-    'Lifetime Comments',
-    'Lifetime Likes',
-    'Lifetime Shares',
-    'Lifetime Saved',
-    'Avg Watch Time (s)',
-    'Total Watch Time (s)',
-    '24h Views',
-    '24h Engagement',
-    '24h Comments',
-    '7d Views',
-    '7d Engagement',
-    '7d Comments',
-    '30d Views',
-    '30d Engagement',
-    '30d Comments',
-    'Breakdown Days',
+    words.column('postId'),
+    words.column('publishedAt'),
+    words.column('title'),
+    words.column('permalink'),
+    words.column('mediaType'),
+    words.column('productType'),
+    words.column('lifetimeReach'),
+    words.column('lifetimeViews'),
+    words.column('lifetimeEngagement'),
+    words.column('lifetimeComments'),
+    words.column('lifetimeLikes'),
+    words.column('lifetimeShares'),
+    words.column('lifetimeSaved'),
+    words.column('avgWatch') + SECONDS,
+    words.column('totalWatch') + SECONDS,
+    words.column('views24h'),
+    words.column('engagement24h'),
+    words.column('comments24h'),
+    words.column('views7d'),
+    words.column('engagement7d'),
+    words.column('comments7d'),
+    words.column('views30d'),
+    words.column('engagement30d'),
+    words.column('comments30d'),
+    words.column('breakdownDays'),
   ]);
 
   params.posts
@@ -321,7 +448,7 @@ export function buildOrganicReportCsv(params: {
 
   const missingInsights = countPostsWithoutInsights(params.posts);
   rows.push([]);
-  rows.push(['Posts with no insights available', missingInsights]);
+  rows.push([words.say('reportPostsNoInsights'), missingInsights]);
 
   return csvRows(rows);
 }
@@ -339,19 +466,13 @@ function fmtNumber(value: number) {
   return new Intl.NumberFormat('en-US').format(value);
 }
 
-export function buildOrganicReportHtml(params: {
-  platform: OrganicMetricPlatform;
-  accountName: string;
-  generatedAt: string;
-  accountRangeSince: string;
-  accountRangeUntil: string;
-  accountMetrics: OrganicMetrics;
-  posts: OrganicPost[];
-  trends?: OrganicTrendPoint[];
-}) {
+export function buildOrganicReportHtml(params: OrganicReportParams) {
+  const words = reportWords(params.translate);
+  const locale = params.locale ?? 'en';
+  const watch = (ms: number | undefined) => formatWatchTime(ms, locale);
   const accountRows = ACCOUNT_METRIC_ROWS.map((metric) => {
     const value = toNumber(params.accountMetrics[metric.key]);
-    return `<tr><th>${htmlCell(metric.label)}</th><td>${htmlCell(fmtNumber(value))}</td></tr>`;
+    return `<tr><th>${htmlCell(words.metric(metric))}</th><td>${htmlCell(fmtNumber(value))}</td></tr>`;
   }).join('');
 
   const dailyTrends = last7Trends(params.trends);
@@ -359,10 +480,10 @@ export function buildOrganicReportHtml(params: {
     dailyTrends.length === 0
       ? ''
       : `
-    <h2>Account 7-Day Daily Breakdown</h2>
+    <h2>${htmlCell(words.say('reportDailyBreakdown'))}</h2>
     <div class="card">
       <table>
-        <thead><tr><th>Date</th>${TREND_BREAKDOWN_ROWS.map((row) => `<th>${htmlCell(row.label)}</th>`).join('')}</tr></thead>
+        <thead><tr><th>${htmlCell(words.say('reportDate'))}</th>${TREND_BREAKDOWN_ROWS.map((row) => `<th>${htmlCell(words.metric(row))}</th>`).join('')}</tr></thead>
         <tbody>${dailyTrends
           .map(
             (point) =>
@@ -377,16 +498,16 @@ export function buildOrganicReportHtml(params: {
 
   const reelsWatch = summarizeReelsWatchTime(params.posts);
   const reelsWatchSection = `
-    <h2>Reels Watch Time (last 7 days)</h2>
+    <h2>${htmlCell(words.say('reportReelsWatch'))}</h2>
     <div class="card">
       <table>
         <tbody>
-          <tr><th>Reels Counted</th><td>${htmlCell(fmtNumber(reelsWatch.count))}</td></tr>
-          <tr><th>Total Watch Time</th><td>${htmlCell(formatWatchTime(reelsWatch.totalWatchMs))}</td></tr>
-          <tr><th>Avg Watch Time</th><td>${htmlCell(formatWatchTime(reelsWatch.avgWatchMs))}</td></tr>
+          <tr><th>${htmlCell(words.say('reportReelsCounted'))}</th><td>${htmlCell(fmtNumber(reelsWatch.count))}</td></tr>
+          <tr><th>${htmlCell(words.column('totalWatch'))}</th><td>${htmlCell(watch(reelsWatch.totalWatchMs))}</td></tr>
+          <tr><th>${htmlCell(words.column('avgWatch'))}</th><td>${htmlCell(watch(reelsWatch.avgWatchMs))}</td></tr>
         </tbody>
       </table>
-      <p style="color:#64748b;font-size:12px;margin:8px 2px 0;">Meta provides watch time per reel, not as an account daily series.</p>
+      <p style="color:#64748b;font-size:12px;margin:8px 2px 0;">${htmlCell(words.say('reportWatchNote'))}</p>
     </div>`;
 
   const missingInsights = countPostsWithoutInsights(params.posts);
@@ -406,15 +527,15 @@ export function buildOrganicReportHtml(params: {
         <td>${htmlCell(post.id)}</td>
         <td>${htmlCell(post.timestamp ?? '')}</td>
         <td>${htmlCell(post.title ?? '')}</td>
-        <td><a href="${htmlCell(post.permalink ?? '')}" target="_blank" rel="noopener noreferrer">Open</a></td>
+        <td><a href="${htmlCell(post.permalink ?? '')}" target="_blank" rel="noopener noreferrer">${htmlCell(words.say('reportOpen'))}</a></td>
         <td>${htmlCell(post.mediaType ?? '')}</td>
         <td>${htmlCell(post.mediaProductType ?? '')}</td>
         <td>${htmlCell(fmtNumber(lifetime.reach))}</td>
         <td>${htmlCell(fmtNumber(lifetime.views))}</td>
         <td>${htmlCell(fmtNumber(lifetime.engagement))}</td>
         <td>${htmlCell(fmtNumber(lifetime.comments))}</td>
-        <td>${htmlCell(isReelPost(post) ? formatWatchTime(post.metrics?.reelsAvgWatchTime) : '-')}</td>
-        <td>${htmlCell(isReelPost(post) ? formatWatchTime(post.metrics?.reelsVideoViewTotalTime) : '-')}</td>
+        <td>${htmlCell(isReelPost(post) ? watch(post.metrics?.reelsAvgWatchTime) : '-')}</td>
+        <td>${htmlCell(isReelPost(post) ? watch(post.metrics?.reelsVideoViewTotalTime) : '-')}</td>
         <td>${htmlCell(fmtNumber(windows.window24h.views))}</td>
         <td>${htmlCell(fmtNumber(windows.window24h.engagement))}</td>
         <td>${htmlCell(fmtNumber(windows.window24h.comments))}</td>
@@ -430,11 +551,11 @@ export function buildOrganicReportHtml(params: {
     .join('');
 
   return `<!doctype html>
-<html lang="en">
+<html lang="${htmlCell(locale)}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Continuum Organic Analytics Report</title>
+  <title>${htmlCell(words.say('reportTitle'))}</title>
   <style>
     :root { color-scheme: light; }
     body { margin: 0; font-family: ui-sans-serif, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; color: #0f172a; background: #f8fafc; }
@@ -461,57 +582,57 @@ export function buildOrganicReportHtml(params: {
 </head>
 <body>
   <div class="page">
-    <h1>Continuum Organic Analytics Report</h1>
+    <h1>${htmlCell(words.say('reportTitle'))}</h1>
     <div class="meta">
-      <div class="meta-card"><div class="k">Platform</div><div class="v">${htmlCell(params.platform)}</div></div>
-      <div class="meta-card"><div class="k">Account</div><div class="v">${htmlCell(params.accountName)}</div></div>
-      <div class="meta-card"><div class="k">Generated At</div><div class="v">${htmlCell(params.generatedAt)}</div></div>
-      <div class="meta-card"><div class="k">Account Range</div><div class="v">${htmlCell(`${params.accountRangeSince} to ${params.accountRangeUntil}`)}</div></div>
+      <div class="meta-card"><div class="k">${htmlCell(words.say('reportPlatform'))}</div><div class="v">${htmlCell(params.platform)}</div></div>
+      <div class="meta-card"><div class="k">${htmlCell(words.say('reportAccount'))}</div><div class="v">${htmlCell(params.accountName)}</div></div>
+      <div class="meta-card"><div class="k">${htmlCell(words.say('reportGeneratedAt'))}</div><div class="v">${htmlCell(params.generatedAt)}</div></div>
+      <div class="meta-card"><div class="k">${htmlCell(words.say('reportAccountRange'))}</div><div class="v">${htmlCell(words.range(params.accountRangeSince, params.accountRangeUntil))}</div></div>
     </div>
 
-    <h2>Account Overview</h2>
+    <h2>${htmlCell(words.say('reportAccountOverview'))}</h2>
     <div class="card">
       <table>
-        <thead><tr><th>Metric</th><th>Value</th></tr></thead>
+        <thead><tr><th>${htmlCell(words.say('reportMetric'))}</th><th>${htmlCell(words.say('reportValue'))}</th></tr></thead>
         <tbody>${accountRows}</tbody>
       </table>
     </div>
 ${trendSection}
 ${reelsWatchSection}
 
-    <h2>Posts Published in Last 30 Days</h2>
+    <h2>${htmlCell(words.say('reportPostsLast30Days'))}</h2>
     <div class="card">
       <table>
         <thead>
           <tr>
-            <th>Post ID</th>
-            <th>Published At</th>
-            <th>Title</th>
-            <th>Permalink</th>
-            <th>Media Type</th>
-            <th>Product Type</th>
-            <th>Lifetime Reach</th>
-            <th>Lifetime Views</th>
-            <th>Lifetime Engagement</th>
-            <th>Lifetime Comments</th>
-            <th>Avg Watch Time</th>
-            <th>Total Watch Time</th>
-            <th>24h Views</th>
-            <th>24h Engagement</th>
-            <th>24h Comments</th>
-            <th>7d Views</th>
-            <th>7d Engagement</th>
-            <th>7d Comments</th>
-            <th>30d Views</th>
-            <th>30d Engagement</th>
-            <th>30d Comments</th>
-            <th>Breakdown Days</th>
+            <th>${htmlCell(words.column('postId'))}</th>
+            <th>${htmlCell(words.column('publishedAt'))}</th>
+            <th>${htmlCell(words.column('title'))}</th>
+            <th>${htmlCell(words.column('permalink'))}</th>
+            <th>${htmlCell(words.column('mediaType'))}</th>
+            <th>${htmlCell(words.column('productType'))}</th>
+            <th>${htmlCell(words.column('lifetimeReach'))}</th>
+            <th>${htmlCell(words.column('lifetimeViews'))}</th>
+            <th>${htmlCell(words.column('lifetimeEngagement'))}</th>
+            <th>${htmlCell(words.column('lifetimeComments'))}</th>
+            <th>${htmlCell(words.column('avgWatch'))}</th>
+            <th>${htmlCell(words.column('totalWatch'))}</th>
+            <th>${htmlCell(words.column('views24h'))}</th>
+            <th>${htmlCell(words.column('engagement24h'))}</th>
+            <th>${htmlCell(words.column('comments24h'))}</th>
+            <th>${htmlCell(words.column('views7d'))}</th>
+            <th>${htmlCell(words.column('engagement7d'))}</th>
+            <th>${htmlCell(words.column('comments7d'))}</th>
+            <th>${htmlCell(words.column('views30d'))}</th>
+            <th>${htmlCell(words.column('engagement30d'))}</th>
+            <th>${htmlCell(words.column('comments30d'))}</th>
+            <th>${htmlCell(words.column('breakdownDays'))}</th>
           </tr>
         </thead>
         <tbody>${postRows}</tbody>
       </table>
     </div>
-    <p style="color:#64748b;font-size:12px;margin:12px 2px 0;">Posts with no insights available: ${htmlCell(fmtNumber(missingInsights))}</p>
+    <p style="color:#64748b;font-size:12px;margin:12px 2px 0;">${htmlCell(words.say('reportPostsNoInsights'))}: ${htmlCell(fmtNumber(missingInsights))}</p>
   </div>
 </body>
 </html>`;

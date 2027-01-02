@@ -234,7 +234,7 @@ export function CalendarDraftCard({
   const publishDestination =
     publishMemberCount > 1
       ? uiText('platformCount', { count: publishMemberCount })
-      : publishPlatformLabel(publishPlatform);
+      : publishPlatformLabel(publishPlatform, uiText('publishThePlatform'));
   const caption = useCardCaption(draft);
 
   const accentColor = resolvePlatformAccentColor(platform);

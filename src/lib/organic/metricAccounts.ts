@@ -90,6 +90,18 @@ function fromIntegrationSummary(
   );
 }
 
+/** What an account with no name of its own is called, per platform, in the reader's language. */
+export type MetricAccountFallbackLabels = Record<keyof OrganicMetricAccountsByPlatform, string>;
+
+const ENGLISH_FALLBACK_LABELS: MetricAccountFallbackLabels = {
+  instagram: 'Instagram account',
+  facebook: 'Facebook Page',
+  tiktok: 'TikTok account',
+  youtube: 'YouTube channel',
+  linkedin: 'LinkedIn organization',
+  x: 'X account',
+};
+
 export function deriveMetricAccountsByPlatform(params: {
   integrationSummary: MetricIntegrationSummary | null;
   onboardingConnections: {
@@ -97,40 +109,42 @@ export function deriveMetricAccountsByPlatform(params: {
     facebook: OnboardingConnectionState;
     tiktok?: OnboardingConnectionState;
   };
+  fallbackLabels?: MetricAccountFallbackLabels;
 }): OrganicMetricAccountsByPlatform {
+  const labels = params.fallbackLabels ?? ENGLISH_FALLBACK_LABELS;
   const summaryInstagram = params.integrationSummary
-    ? fromIntegrationSummary(params.integrationSummary.instagram, 'Instagram account')
+    ? fromIntegrationSummary(params.integrationSummary.instagram, labels.instagram)
     : [];
   const summaryFacebook = params.integrationSummary
-    ? fromIntegrationSummary(params.integrationSummary.facebook, 'Facebook Page')
+    ? fromIntegrationSummary(params.integrationSummary.facebook, labels.facebook)
     : [];
   const summaryTikTok = params.integrationSummary
-    ? fromIntegrationSummary(params.integrationSummary.tiktok, 'TikTok account')
+    ? fromIntegrationSummary(params.integrationSummary.tiktok, labels.tiktok)
     : [];
   const summaryYouTube = params.integrationSummary
-    ? fromIntegrationSummary(params.integrationSummary.youtube, 'YouTube channel')
+    ? fromIntegrationSummary(params.integrationSummary.youtube, labels.youtube)
     : [];
   const summaryLinkedIn = params.integrationSummary
-    ? fromIntegrationSummary(params.integrationSummary.linkedin, 'LinkedIn organization')
+    ? fromIntegrationSummary(params.integrationSummary.linkedin, labels.linkedin)
     : [];
   const summaryX = params.integrationSummary
-    ? fromIntegrationSummary(params.integrationSummary.x, 'X account')
+    ? fromIntegrationSummary(params.integrationSummary.x, labels.x)
     : [];
 
   return {
     instagram:
       summaryInstagram.length > 0
         ? summaryInstagram
-        : toMetricAccountOptions(params.onboardingConnections.instagram, 'Instagram account'),
+        : toMetricAccountOptions(params.onboardingConnections.instagram, labels.instagram),
     facebook:
       summaryFacebook.length > 0
         ? summaryFacebook
-        : toMetricAccountOptions(params.onboardingConnections.facebook, 'Facebook Page'),
+        : toMetricAccountOptions(params.onboardingConnections.facebook, labels.facebook),
     tiktok:
       summaryTikTok.length > 0
         ? summaryTikTok
         : params.onboardingConnections.tiktok
-          ? toMetricAccountOptions(params.onboardingConnections.tiktok, 'TikTok account')
+          ? toMetricAccountOptions(params.onboardingConnections.tiktok, labels.tiktok)
           : [],
     // YouTube is connected via Google OAuth (no onboarding-connection lane), so it
     // is sourced from the integration summary only.

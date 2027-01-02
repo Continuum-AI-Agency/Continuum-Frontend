@@ -1185,7 +1185,7 @@
     "publishErrorRateLimited": "La plataforma está limitando temporalmente las solicitudes. Espera unos minutos e inténtalo de nuevo.",
     "publishErrorStaging": "No se pudo preparar tu contenido multimedia para publicar. Vuelve a adjuntar la creatividad e inténtalo de nuevo.",
     "publishErrorToken": "VUELVE A CONECTAR LA CUENTA: La conexión de la cuenta seleccionada venció o se revocó. Vuelve a conectarla en Integraciones e inténtalo de nuevo. Siempre publicamos en la cuenta que seleccionaste, sin cambiarla por otra cuenta de la marca.",
-    "publishErrorTrashed": "Esta publicación está en la papelera. Restáurala desde la papelera del planificador y luego publícala.",
+    "publishErrorTrashed": "Esta publicación está en la papelera. Restáurala desde la papelera del Planner y luego publícala.",
     "publishErrorUnknown": "Error al publicar. Revisa la publicación e inténtalo de nuevo.",
     "publishErrorUpload": "No se pudo subir tu contenido multimedia a la plataforma. Inténtalo de nuevo en un momento.",
     "publishFormatCAROUSEL": "Carrusel",

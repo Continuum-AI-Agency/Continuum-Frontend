@@ -60,10 +60,7 @@ import { useApproveScheduleDraft } from '../hooks/useApproveScheduleDraft';
 import { useAttachCreative } from '../hooks/useAttachCreative';
 import { useCalendarDnD } from '../hooks/useCalendarDnD';
 import { useCalendarDraftPersistence } from '../hooks/useCalendarDraftPersistence';
-import {
-  POSTED_CONTENT_LOAD_ERROR,
-  useCalendarPostedContent,
-} from '../hooks/useCalendarPostedContent';
+import { useCalendarPostedContent } from '../hooks/useCalendarPostedContent';
 import { useCalendarRealtimeSync } from '../hooks/useCalendarRealtimeSync';
 import {
   findSelectionFocusTarget,
@@ -87,6 +84,7 @@ import {
   buildDayRange,
   buildWeekDays,
   formatDayId,
+  formatWallClockLabel,
   formatWeekHeading,
   formatWeekRange,
   localizeCalendarDay,
@@ -229,7 +227,7 @@ function formatPostedWhen(
     month: 'short',
     day: 'numeric',
   });
-  return `${day} · ${post.timeLabel}`;
+  return `${day} · ${formatWallClockLabel(post.timeLabel, locale)}`;
 }
 
 /** The first platform, in the contracts order, with an account that can take a post now. */
@@ -1958,9 +1956,9 @@ function OrganicCalendarWorkspaceInner({
                               onNextWeek={handleNextWeek}
                               isLoadingPostedContent={isLoadingPostedContent}
                               postedContentError={
-                                postedContentError === POSTED_CONTENT_LOAD_ERROR
+                                postedContentError
                                   ? uiText('unable_to_load_posted_content_acce70c')
-                                  : postedContentError
+                                  : null
                               }
                               onRetryPostedContent={retryPostedContent}
                               onCreatePost={handleGoDraft}
