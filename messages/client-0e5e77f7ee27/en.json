@@ -43,6 +43,7 @@
     "m_bcad1a7ce7": "Brand colors: {v0}",
     "m_f3cd0d79dd": "Dismiss toast",
     "networkError": "Check your connection and try again.",
+    "notificationsTitle": "Notifications",
     "paymentRequired": "Review your plan or credit balance to continue.",
     "paymentRequiredCreditsTitle": "Out of Canvas credits",
     "paymentRequiredProduct": "{product, select, studio {AI Canvas} organic_agent {Organic} paid_media {Paid media} trends {Trends} mcp {MCP connections} listening {Brand listening} other {This product}}",
