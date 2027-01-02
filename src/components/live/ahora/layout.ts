@@ -87,7 +87,7 @@ const EMPTY_IS_AN_ANSWER: ReadonlySet<string> = new Set(['overnight', 'studio'])
 export const AHORA_WATCH_LINE = 'watch';
 const WATCH_TYPES = new Set(['watchman-paid-alert', 'home-overnight']);
 const WATCH_TITLE: Record<LiveLocale, string> = {
-  es: 'Scout y Optimizer',
+  es: 'Scout y Optimizador',
   en: 'Scout and Optimizer',
 };
 

@@ -109,7 +109,7 @@ const ES: Copy = {
   emptyAlerts: 'Ninguna regla se ha disparado todavía.',
   emptyPins: 'Nada fijado.',
   emptyPinsHint:
-    'Jaina, el Optimizer o tú pueden fijar métricas, módulos o alertas para tenerlos a la vista.',
+    'Jaina, el Optimizador o tú pueden fijar métricas, módulos o alertas para tenerlos a la vista.',
   loading: 'Cargando…',
   failed: 'No se pudo leer Scout.',
   notEnabled: 'Scout en Live aún no está activo para esta marca.',
@@ -123,7 +123,7 @@ const ES: Copy = {
   save: 'Guardar',
   saving: 'Guardando…',
   create: 'Crear regla',
-  origin: { user: 'Tu chat', jaina: 'Jaina', optimizer: 'Optimizer' },
+  origin: { user: 'Tu chat', jaina: 'Jaina', optimizer: 'Optimizador' },
   metric: {
     cpa: 'CPA (costo por compra)',
     cpl: 'CPL (costo por lead)',
@@ -161,9 +161,9 @@ const ES: Copy = {
   actionDetail: {
     notify: 'Te avisa con la cifra y la ventana.',
     recommend:
-      'Te avisa y pide al Optimizer una sugerencia para ese portafolio; queda pendiente en su cola hasta que la adoptes. No aplica nada.',
+      'Te avisa y pide al Optimizador una sugerencia para ese portafolio; queda pendiente en su cola hasta que la adoptes. No aplica nada.',
     run_cycle:
-      'Te avisa con la vista previa del último ciclo del Optimizer: los movimientos de presupuesto que propone. No aplica nada.',
+      'Te avisa con la vista previa del último ciclo del Optimizador: los movimientos de presupuesto que propone. No aplica nada.',
     report: 'Te avisa con la evidencia completa.',
   },
   channel: { live: 'Live', bell: 'Campana', slack: 'Slack', email: 'Correo' },
@@ -176,7 +176,7 @@ const ES: Copy = {
     'Lee tus métricas reales cada hora (días completos, hasta ayer).',
     'Te avisa una sola vez por ventana y respeta una pausa de 12 h tras cada aviso.',
     'Pone la alerta en Live, en la campana y, si lo pides, en Slack o correo.',
-    'Si la regla lo pide, pide una sugerencia al Optimizer o te muestra la vista previa de su ciclo.',
+    'Si la regla lo pide, pide una sugerencia al Optimizador o te muestra la vista previa de su ciclo.',
   ],
   aloneNever:
     'Nunca cambia una campaña, un presupuesto ni un anuncio. Lo que propone lo confirmas tú.',

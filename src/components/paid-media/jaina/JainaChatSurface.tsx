@@ -113,7 +113,11 @@ import type {
 } from '@/lib/agent-references';
 import { isSessionStreaming, useAgentRunStore } from '@/lib/agents/runStore';
 import { http } from '@/lib/api/http';
-import { type LoadFailureCause, loadFailureCause, loadFailureMessage } from '@/lib/api/loadFailure';
+import {
+  type LoadFailureCause,
+  loadFailureCause,
+  localizedLoadFailure,
+} from '@/lib/api/loadFailure';
 import { READ_TIMEOUT_MS } from '@/lib/api/timeout';
 import {
   campaignCanvasActionsEnvelopeSchema,
@@ -1141,8 +1145,8 @@ export function JainaChatSurface({
   const viewedSessionStreaming = useAgentRunStore(isSessionStreaming(sessionId));
   // How this reader's last turn failed, as the transcript says it.
   const chatFailure = React.useMemo(
-    () => (chatError ? jainaRunFailureNotice(chatError) : null),
-    [chatError],
+    () => (chatError ? jainaRunFailureNotice(chatError, uiText) : null),
+    [chatError, uiText],
   );
   // A run this reader saw end in an error it cannot resume is over for this reader, whatever its
   // row still says. A row a killed process left `running` would otherwise hold Stop and the
@@ -2098,7 +2102,11 @@ export function JainaChatSurface({
         console.error('[jaina] conversation history failed', error);
         // Said once, where it happened: the sidebar names the failure and offers Retry. A toast
         // repeating it sat over the composer's controls for its whole life.
-        setHistoryError(loadFailureMessage('conversations', error));
+        setHistoryError(
+          localizedLoadFailure(uiText('chatHistoryLoadFailed'), error, (cause) =>
+            uiText('loadFailureWhy', { cause }),
+          ),
+        );
         // History failing is no reason to drop a question the reader already asked: the queued
         // turn drains into the session this surface mounted with once loading ends.
         setShaderState('visible');
@@ -2123,6 +2131,7 @@ export function JainaChatSurface({
     setEarlierCursor,
     showConversation,
     historyAttempt,
+    uiText,
   ]);
 
   React.useEffect(() => {
@@ -2910,7 +2919,7 @@ export function JainaChatSurface({
         actionPending: pendingOperatorRef.current !== null,
       });
       if (busy) {
-        settle({ ok: false, reason: busy });
+        settle({ ok: false, reason: uiText('chatStillAnswering') });
         return;
       }
       pendingOperatorRef.current = { start: messages.length, tool: action.tool, settle };
