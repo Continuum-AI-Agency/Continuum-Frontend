@@ -1,3 +1,4 @@
+import { type ApiRenderTemplateSummary, isMotion } from '@continuum/contracts';
 import type ForgeMessages from '../../../messages/forge/en.json';
 
 /** Canonical application-owned display metadata only. Never pass source labels or authored text. */
@@ -43,6 +44,10 @@ export const FORGE_PRESENTATION_KEYS: Readonly<Record<string, keyof typeof Forge
   Animated: 'presentation_d1d632796f8a',
   Static: 'presentation_1d2c73dc01f2',
   'All source types': 'presentation_8558732b0b03',
+  Presentation: 'sourceKindPresentation',
+  'Web component': 'web_component_a1d3232a',
+  Other: 'sourceKindOther',
+  'Shared workspace': 'sourceKindSharedWorkspace',
   Template: 'presentation_0575f29df888',
   Source: 'presentation_0e570ca6fabe',
   Status: 'presentation_920e413c7d41',
@@ -195,4 +200,15 @@ export function presentForgeMetadata(
 ): string {
   const key = FORGE_PRESENTATION_KEYS[source];
   return key ? translate(key) : source;
+}
+
+/** `Still · 1 frame` for a still, `6.0s · 30 fps` for a video (the contract's `motionLabel`, worded). */
+export function forgeMotionLabel(
+  motion: ApiRenderTemplateSummary['motion'],
+  translate: (key: 'motionStillOneFrame') => string,
+): string | null {
+  if (!motion) return null;
+  return !isMotion(motion.durationSec, motion.frameRate)
+    ? translate('motionStillOneFrame')
+    : `${motion.durationSec.toFixed(1)}s · ${Math.round(motion.frameRate)} fps`;
 }

@@ -183,7 +183,7 @@ function TemplateCard({
         <p className="text-xs text-muted-foreground">
           {source.parseState === 'failed'
             ? source.parseError
-              ? parseErrorSentence(source.parseError)
+              ? parseErrorSentence(source.parseError, translateUi)
               : translateUi('this_file_could_not_be_read_f338e18f')
             : translateUi('uploaded_and_queued_for_unpacking_r_a900bb54')}
         </p>

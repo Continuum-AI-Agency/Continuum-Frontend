@@ -5,7 +5,6 @@ import {
   type ApiRenderTemplateSummary,
   type ApiRenderVariable,
   isWebTemplateKey,
-  motionLabel,
   readableLayerName,
   TEMPLATE_SOURCE_KIND_LABELS,
   type TemplateSourceKind,
@@ -60,6 +59,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
 import { cn } from '@/lib/utils';
+import { forgeMotionLabel, presentForgeMetadata } from './forgePresentation';
 import type { CheckpointGraph } from './templateCheckpoints';
 import { shortSha } from './templateVersion';
 
@@ -112,7 +112,7 @@ export function TemplatePicker({
   // upload here came from the shared render workspace, which is a fact; one the registry does not
   // know is Other, never After Effects by default. A `web:` key says what it is by itself.
   const groups = useMemo(() => {
-    if (!sourceKinds) return [{ heading: null, templates }];
+    if (!sourceKinds) return [{ key: 'all', heading: null, templates }];
     const order = [...Object.values(TEMPLATE_SOURCE_KIND_LABELS), 'Shared workspace'];
     const byHeading = new Map<string, ApiRenderTemplateSummary[]>();
     for (const template of templates) {
@@ -129,8 +129,12 @@ export function TemplatePicker({
     }
     return [...byHeading]
       .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
-      .map(([heading, members]) => ({ heading, templates: members }));
-  }, [sourceKinds, templates]);
+      .map(([heading, members]) => ({
+        key: heading,
+        heading: presentForgeMetadata(heading, translateUi),
+        templates: members,
+      }));
+  }, [sourceKinds, templates, translateUi]);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -164,14 +168,17 @@ export function TemplatePicker({
           />
           <CommandList>
             <CommandEmpty>{translateUi('no_template_matches_7e5eeb05')}</CommandEmpty>
-            {groups.map(({ heading, templates: members }) => (
-              <CommandGroup key={heading ?? 'all'} heading={heading ?? undefined}>
+            {groups.map(({ key, heading, templates: members }) => (
+              <CommandGroup key={key} heading={heading ?? undefined}>
                 {/* Keyed and valued by the REF. Two templates can share a key — 133 exists in two
                   sub-apps — and React silently drops the second child of a duplicated key, so a
                   person would see one row where they hold two and render the wrong tenant's comp. */}
                 {members.map((template) => {
                   const ref = templateRefOf(template);
-                  const facts = [template.ratios.join(' '), motionLabel(template.motion)]
+                  const facts = [
+                    template.ratios.join(' '),
+                    forgeMotionLabel(template.motion, translateUi),
+                  ]
                     .filter(Boolean)
                     .join(' · ');
                   return (

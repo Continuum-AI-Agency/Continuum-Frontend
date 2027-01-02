@@ -387,6 +387,7 @@ export function TemplateGallery({
   const decimalLocale = useUiLocale();
 
   const translateUi = useUiTranslations('forge');
+  const translateLibrary = useUiTranslations('library');
   const templateSortLocale = useUiLocale();
   const templateCollator = useMemo(
     () => new Intl.Collator(templateSortLocale),
@@ -867,7 +868,10 @@ export function TemplateGallery({
                                         </dl>
                                         {source.parseError ? (
                                           <p className="text-destructive">
-                                            {parseErrorSentence(source.parseError)}
+                                            {parseErrorSentence(
+                                              source.parseError,
+                                              translateLibrary,
+                                            )}
                                           </p>
                                         ) : null}
                                         <Button

@@ -57,6 +57,7 @@ export function SceneTemplateDetail({
   onRemove: () => void;
 }) {
   const translateUi = useUiTranslations('forge');
+  const translateLibrary = useUiTranslations('library');
 
   const { assetId } = source;
   const name = source.displayName ?? templateDisplayName(source.parse?.filename);
@@ -147,7 +148,7 @@ export function SceneTemplateDetail({
           className="m-0 p-[var(--card-pad)] text-sm text-muted-foreground"
         >
           {source.parseState !== 'pending'
-            ? blendParseProblem(source.parseError)
+            ? blendParseProblem(source.parseError, translateLibrary)
             : translateUi('reading_the_blend_40f8b768')}
         </p>
       ) : view.isError ? (

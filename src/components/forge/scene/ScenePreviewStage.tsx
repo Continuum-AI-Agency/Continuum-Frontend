@@ -15,12 +15,6 @@ import { sceneProblem } from '@/lib/library/sceneTemplates';
 // picker. The previous draft stays up while the next is drawn — a blank well between every edit
 // would hide exactly the change a person is judging.
 
-/**
- * A draft only LOWERS the samples the file stores. A file that stores none renders at Cycles' own
- * default, so its drafts are as slow as a final render.
- */
-export const SAMPLES_HINT = 'Set render samples in Blender to make previews fast';
-
 /** Each output as a Forge format: its camera stands in for the comp, so twins read by name. */
 export function sceneFormats(outputs: readonly BlendOutput[]): PreviewFormat[] {
   return previewFormats({
@@ -77,9 +71,11 @@ export function ScenePreviewStage({
         value={outputId}
         onValueChange={onOutputChange}
         wellClassName={wellClassName}
+        // A draft only LOWERS the samples the file stores. A file that stores none renders at
+        // Cycles' own default, so its drafts are as slow as a final render.
         warning={(format) =>
           outputs.find((candidate) => candidate.id === format.id)?.samples === null
-            ? SAMPLES_HINT
+            ? translateUi('sceneSamplesHint')
             : null
         }
         frame={() =>
@@ -87,7 +83,9 @@ export function ScenePreviewStage({
             ? {
                 mode: 'rendered',
                 at: final.at,
-                caption: `Last final render of ${output?.label ?? outputId}; the editor changes it.`,
+                caption: translateUi('sceneLastFinalCaption', {
+                  output: String(output?.label ?? outputId),
+                }),
                 node: final.node,
               }
             : draft
@@ -97,12 +95,18 @@ export function ScenePreviewStage({
                   basedOn: null,
                   pending: preview.updating,
                   badge: preview.updating
-                    ? 'Draft · updating…'
-                    : `Draft · ${draft.width}×${draft.height}${draft.cached ? ' · cached' : ''}`,
+                    ? translateUi('sceneDraftUpdating')
+                    : translateUi('sceneDraftBadge', {
+                        width: String(draft.width),
+                        height: String(draft.height),
+                        cached: draft.cached ? 'yes' : 'no',
+                      }),
                   caption:
                     output?.mediaType === 'video'
-                      ? `Preview of frame ${draft.frame}`
-                      : `Draft of ${output?.label ?? outputId}; Render final draws it at full quality.`,
+                      ? translateUi('scenePreviewOfFrame', { frame: String(draft.frame) })
+                      : translateUi('sceneDraftCaption', {
+                          output: String(output?.label ?? outputId),
+                        }),
                   node: (
                     // biome-ignore lint/performance/noImgElement: a short-lived signed PNG the image optimizer cannot cache
                     <img
