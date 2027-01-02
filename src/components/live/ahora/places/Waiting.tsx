@@ -77,8 +77,11 @@ export const WAITING_SHOWN = 5;
 
 type Decided = {
   action: LiveInboxAction;
-  /** `sent`: the source ran it and nothing read the platform back (QE-03). */
-  state: 'applying' | 'applied' | 'sent' | 'approved' | 'failed';
+  /**
+   * `sent`: the source ran it and nothing read the platform back (QE-03). `scheduled`: it only put
+   * a draft on the planner's clock, and the planner read back says so (RR2).
+   */
+  state: 'applying' | 'applied' | 'scheduled' | 'sent' | 'approved' | 'failed';
   error?: string;
   /** The executed receipt left a way back. */
   undoable?: boolean;
@@ -95,6 +98,8 @@ function decidedOf(
     return { state: 'failed', error: answer.outcome.error ?? answer.outcome.code };
   const receipt = answer.action.status === 'executed' ? answer.action.receipt : null;
   if (!receipt) return { state: 'approved' };
+  // A draft put on the planner's clock is «Programado», never «Aplicado»: nothing went out yet.
+  if (receipt.scheduledFor) return { state: 'scheduled', undoable: receipt.revertPayload !== null };
   // «Aplicado» only over a confirming re-read; a change off the networks has nothing to read.
   const confirmed = receipt.verified === true || !action.writesPlatform;
   return { state: confirmed ? 'applied' : 'sent', undoable: receipt.revertPayload !== null };
@@ -398,9 +403,19 @@ function Row({
       >
         {undone}
       </span>
-    ) : decided?.state === 'applied' || decided?.state === 'sent' ? (
+    ) : decided?.state === 'applied' ||
+      decided?.state === 'scheduled' ||
+      decided?.state === 'sent' ? (
       <span className="inline-flex flex-wrap items-center gap-2">
-        {decided.state === 'applied' ? (
+        {decided.state === 'scheduled' ? (
+          <span
+            className="font-semibold text-[12.5px] text-[var(--live-good-ink)]"
+            data-testid="live-ahora-scheduled"
+            role="status"
+          >
+            {copy.scheduled}
+          </span>
+        ) : decided.state === 'applied' ? (
           <span
             className="inline-flex items-center gap-1 font-semibold text-[12.5px] text-[var(--live-good-ink)]"
             data-testid="live-ahora-applied"
@@ -560,7 +575,7 @@ export function AhoraWaiting({
           undo:
             back.state === 'applied'
               ? 'undone'
-              : back.state === 'sent'
+              : back.state === 'sent' || back.state === 'scheduled'
                 ? 'undo_sent'
                 : 'undo_approved',
         });

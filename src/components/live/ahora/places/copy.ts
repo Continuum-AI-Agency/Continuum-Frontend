@@ -36,6 +36,8 @@ const ES = {
     paused: 'En pausa',
     /** The platform took it and nothing read it back (QE-03): never «Aplicado». */
     sent: 'Enviado · sin confirmar',
+    /** A draft put on the planner's clock, read back there (RR2): nothing went out yet. */
+    scheduled: 'Programado',
     undo: 'Deshacer',
     undoing: 'Deshaciendo…',
     undone: 'Deshecho',
@@ -209,6 +211,7 @@ const EN: typeof ES = {
     reviewApprove: 'Review and approve',
     paused: 'Paused',
     sent: 'Sent · not confirmed',
+    scheduled: 'Scheduled',
     undo: 'Undo',
     undoing: 'Undoing…',
     undone: 'Undone',

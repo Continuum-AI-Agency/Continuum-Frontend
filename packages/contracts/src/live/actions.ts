@@ -167,6 +167,13 @@ export const liveActionReceiptSchema = z.object({
    * confirmar»; QE-03, 2026-12-31). Receipts stored before it carry none.
    */
   verified: z.boolean().optional(),
+  /**
+   * The change only SCHEDULED a draft (a Scout proposal to publish, a dated draft approved): the
+   * time the planner, read again after the approval, holds it for. The receipt then says
+   * «Programado», never «Aplicado»: nothing has reached a platform yet. Absent when the read did not
+   * show it scheduled, which keeps «Enviado · sin confirmar» (RR2, 2027-01-01).
+   */
+  scheduledFor: z.string().optional(),
 });
 export type LiveActionReceipt = z.infer<typeof liveActionReceiptSchema>;
 
@@ -408,6 +415,8 @@ export const liveActionOutcomeSchema = z.object({
   code: z.string().optional(),
   /** Executed and read back (the receipt's `verified`): the count says «aplicadas» only for these. */
   verified: z.boolean().optional(),
+  /** Executed as a schedule the planner confirmed (the receipt's `scheduledFor`): «programadas». */
+  scheduledFor: z.string().optional(),
 });
 export type LiveActionOutcome = z.infer<typeof liveActionOutcomeSchema>;
 

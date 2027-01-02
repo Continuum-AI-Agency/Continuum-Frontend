@@ -70,6 +70,8 @@ export type InboxCopy = {
   originHint: Record<LiveActionOrigin, string>;
   kind: Record<LiveActionKind, string>;
   status: Record<LiveActionStatus, string>;
+  /** An executed change that only scheduled a draft, read back on the planner (RR2). */
+  scheduled: string;
   agent: Record<'jaina' | 'organic' | 'mcp' | 'optimizer' | 'watchman' | 'user', string>;
   platform: (platform: string) => string;
   level: (level: string) => string;
@@ -182,6 +184,7 @@ const ES: InboxCopy = {
     failed: 'Falló',
     reverted: 'Revertido',
   },
+  scheduled: 'Programado',
   agent: {
     jaina: 'Jaina',
     organic: 'Jaina',
@@ -297,6 +300,7 @@ const EN: InboxCopy = {
     failed: 'Failed',
     reverted: 'Reverted',
   },
+  scheduled: 'Scheduled',
   agent: {
     jaina: 'Jaina',
     organic: 'Jaina',

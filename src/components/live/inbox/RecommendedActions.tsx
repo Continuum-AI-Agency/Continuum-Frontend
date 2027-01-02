@@ -78,9 +78,10 @@ const COPY = {
     undo: 'Deshacer',
     undoing: 'Deshaciendo…',
     /** «aplicadas» only for changes read back on the platform (QE-03). */
-    result: ({ applied, sent, approved, failed }: DecisionCount) =>
+    result: ({ applied, scheduled, sent, approved, failed }: DecisionCount) =>
       `${[
         applied > 0 ? `${applied} ${applied === 1 ? 'aplicada' : 'aplicadas'}` : null,
+        scheduled > 0 ? `${scheduled} ${scheduled === 1 ? 'programada' : 'programadas'}` : null,
         sent > 0 ? `${sent} ${sent === 1 ? 'enviada' : 'enviadas'} sin confirmar` : null,
         approved > 0 ? `${approved} ${approved === 1 ? 'aprobada' : 'aprobadas'}` : null,
         failed > 0 ? `${failed} sin aplicar` : null,
@@ -125,9 +126,10 @@ const COPY = {
     applied: 'Approved',
     undo: 'Undo',
     undoing: 'Undoing…',
-    result: ({ applied, sent, approved, failed }: DecisionCount) =>
+    result: ({ applied, scheduled, sent, approved, failed }: DecisionCount) =>
       `${[
         applied > 0 ? `${applied} applied` : null,
+        scheduled > 0 ? `${scheduled} scheduled` : null,
         sent > 0 ? `${sent} sent, not confirmed` : null,
         approved > 0 ? `${approved} approved` : null,
         failed > 0 ? `${failed} not applied` : null,
@@ -161,21 +163,29 @@ export function waitingBreakdown(
 
 /** The actions "Approve all" decides: the ones this person may decide that need no per-item review. */
 /** Decisions as the summary counts them. */
-export type DecisionCount = { applied: number; sent: number; approved: number; failed: number };
+export type DecisionCount = {
+  applied: number;
+  scheduled: number;
+  sent: number;
+  approved: number;
+  failed: number;
+};
 
 /**
  * «Aplicada» only when the change ran and the platform was read back (the outcome's `verified`), or
- * when it changes nothing on a platform; one that ran unread was sent, not confirmed (QE-03).
+ * when it changes nothing on a platform; one that ran unread was sent, not confirmed (QE-03). One
+ * that only put a draft on the planner's clock, read back there, is «programada» (RR2).
  */
 export function decisionCount(
   outcomes: readonly LiveActionOutcome[],
   actions: readonly Pick<LiveInboxAction, 'id' | 'writesPlatform'>[],
 ): DecisionCount {
   const onPlatform = new Set(actions.filter((a) => a.writesPlatform).map((a) => a.id));
-  const count: DecisionCount = { applied: 0, sent: 0, approved: 0, failed: 0 };
+  const count: DecisionCount = { applied: 0, scheduled: 0, sent: 0, approved: 0, failed: 0 };
   for (const outcome of outcomes) {
     if (!outcome.ok) count.failed += 1;
     else if (outcome.status !== 'executed') count.approved += 1;
+    else if (outcome.scheduledFor) count.scheduled += 1;
     else if (outcome.verified === true || !onPlatform.has(outcome.id)) count.applied += 1;
     else count.sent += 1;
   }

@@ -206,6 +206,20 @@ describe('the receipt offers Revert only when the platform allows it', () => {
     expect(reverts).toEqual([budgetAction.id]);
   });
 
+  it('a change that only scheduled a draft is «Scheduled», not «Executed» (RR2)', () => {
+    const base = executed(false);
+    renderReceipt({
+      ...base,
+      receipt: base.receipt
+        ? { ...base.receipt, verified: false, scheduledFor: '2027-01-08T19:00:00+00:00' }
+        : undefined,
+    });
+    const card = screen.getByTestId('inbox-receipt');
+    expect(card.getAttribute('data-status')).toBe('scheduled');
+    expect(card.textContent).toContain('Scheduled');
+    expect(card.textContent).not.toContain('Executed');
+  });
+
   it('says it cannot be reverted, and why, when the platform keeps none', () => {
     renderReceipt(executed(false));
     expect(screen.queryByTestId('inbox-receipt-revert')).toBeNull();
