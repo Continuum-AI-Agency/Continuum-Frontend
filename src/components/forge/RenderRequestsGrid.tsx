@@ -360,20 +360,21 @@ function readinessSummary(
     checking: number;
   },
   total: number,
+  translateUi: ReturnType<typeof useUiTranslations<'forge'>>,
 ): string {
-  const needs = (count: number, what: string) =>
-    count ? `${count} ${count === 1 ? 'needs' : 'need'} ${what}` : null;
+  const needs = (count: number, what: 'input' | 'fixing' | 'call' | 'review') =>
+    count ? translateUi('readinessNeeds', { count, what }) : null;
   return [
     total === 0
-      ? 'No rows to render'
+      ? translateUi('readinessNoRows')
       : counts.ready === total
-        ? `${total === 1 ? 'The row is' : `All ${total} rows are`} ready to render`
-        : `${counts.ready} of ${total} ${total === 1 ? 'row' : 'rows'} ready to render`,
+        ? translateUi('readinessAllReady', { total })
+        : translateUi('readinessSomeReady', { ready: counts.ready, total }),
     needs(counts.needsInput, 'input'),
     needs(counts.blocked, 'fixing'),
-    needs(counts.call, 'your call'),
-    needs(counts.review, 'a review'),
-    counts.checking ? `${counts.checking} still checking` : null,
+    needs(counts.call, 'call'),
+    needs(counts.review, 'review'),
+    counts.checking ? translateUi('readinessChecking', { count: counts.checking }) : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -507,9 +508,7 @@ export function RenderRequestsGrid({
     (permission) => permission.brand_profile_id === brandId,
   )?.role;
   const finalBlocked =
-    brandRole === 'owner' || brandRole === 'admin'
-      ? null
-      : 'Only a brand owner or admin can render a Final.';
+    brandRole === 'owner' || brandRole === 'admin' ? null : translateUi('finalOwnerOnly');
   const [templates, setTemplates] = useState<ApiRenderTemplateSummary[]>([]);
   // Which template, and optionally which saved set, the rows come from. A new object is a new
   // load, so an intent for another set of the same template still reloads.
@@ -1564,8 +1563,8 @@ export function RenderRequestsGrid({
     setNameRequest({
       title: translateUi('save_as_inputs_b47d5e52'),
       description: translateUi('saves_what_this_row_renders_with_it_5c518632'),
-      initialName: row.label || 'Untitled inputs',
-      confirmLabel: 'Save inputs',
+      initialName: row.label || translateUi('untitledInputs'),
+      confirmLabel: translateUi('saveInputsConfirm'),
       onConfirm: async (name) => {
         try {
           const created = await apiRendersApi.createInputSet({
@@ -2181,8 +2180,8 @@ export function RenderRequestsGrid({
         description: renderSetLoad.initialFailed
           ? translateUi('saved_sets_could_not_be_checked_giv_db4c1545')
           : translateUi('your_edited_rows_are_not_assigned_t_b75d0d1a'),
-        initialName: 'New set',
-        confirmLabel: 'Save set',
+        initialName: translateUi('newSetName'),
+        confirmLabel: translateUi('saveSetConfirm'),
         onConfirm: async (name) => {
           const created = await createSet(name, latestRows.current, {
             revisionRef: templateRevision ?? undefined,
@@ -2570,7 +2569,7 @@ export function RenderRequestsGrid({
       status.state === 'invalid' ? (Object.entries(status.errors)[0] ?? []) : [];
     return key && message
       ? `${variables?.find((variable) => variable.key === key)?.label ?? key}: ${message}`
-      : 'Fix this row before rendering.';
+      : translateUi('fixRowBeforeRendering');
   };
   // What Render will make, counted the way the render confirmation counts it.
   const files = { total: 0, byRatio: new Map<string, number>(), replacements: 0 };
@@ -2614,18 +2613,18 @@ export function RenderRequestsGrid({
     useSensor(KeyboardSensor, { coordinateGetter: rowStepCoordinates }),
   );
   const labelOf = (id: string | number) =>
-    latestRows.current.find((row) => row.id === id)?.label || 'Untitled';
+    latestRows.current.find((row) => row.id === id)?.label || translateUi('untitled_f59ab8d1');
   const announcements: Announcements = {
-    onDragStart: ({ active }) => `Picked up ${labelOf(active.id)}.`,
+    onDragStart: ({ active }) => translateUi('dragPickedUp', { row: labelOf(active.id) }),
     onDragOver: ({ active, over }) =>
       over
-        ? `${labelOf(active.id)} is over ${labelOf(over.id)}.`
-        : `${labelOf(active.id)} is not over a row.`,
+        ? translateUi('dragOver', { row: labelOf(active.id), target: labelOf(over.id) })
+        : translateUi('dragNotOverRow', { row: labelOf(active.id) }),
     onDragEnd: ({ active, over }) =>
       over
-        ? `${labelOf(active.id)} was dropped on ${labelOf(over.id)}.`
-        : `${labelOf(active.id)} was not moved.`,
-    onDragCancel: ({ active }) => `Moving ${labelOf(active.id)} was cancelled.`,
+        ? translateUi('dragDropped', { row: labelOf(active.id), target: labelOf(over.id) })
+        : translateUi('dragNotMoved', { row: labelOf(active.id) }),
+    onDragCancel: ({ active }) => translateUi('dragCancelled', { row: labelOf(active.id) }),
   };
   const onDragMove = (event: DragMoveEvent) => {
     const next = dropFor(event);
@@ -3388,7 +3387,11 @@ export function RenderRequestsGrid({
                         ...(row.delivery ? { delivery: toPreflightDelivery(row.delivery) } : {}),
                       }))}
                       outputs={replaceFormats}
-                      fallback={setSettings.metaTarget ? 'Set default ad set' : 'Library only'}
+                      fallback={
+                        setSettings.metaTarget
+                          ? translateUi('setDefaultAdSet')
+                          : translateUi('library_only_c143238b')
+                      }
                       onDeliveryChange={changeDelivery}
                       onFormatChange={(rowId, outputId) =>
                         actions.updateRow(rowId, (current) => ({
@@ -3533,7 +3536,7 @@ export function RenderRequestsGrid({
                 aria-hidden
               />
               <span className="min-w-0 truncate font-medium">
-                {readinessSummary(readiness, rows.length)}
+                {readinessSummary(readiness, rows.length, translateUi)}
               </span>
               {fit.state === 'unmeasured' && rows.length ? (
                 <span className="min-w-0 truncate text-muted-foreground">

@@ -100,8 +100,10 @@ mock.module('next/link', () => ({
   ),
 }));
 
+import { createTranslator } from 'next-intl';
 import type React from 'react';
 import { useState } from 'react';
+import forgeEnMessages from '../../../messages/forge/en.json';
 import {
   chooseOption,
   installPickerDomGlobals,
@@ -124,6 +126,11 @@ import {
   replaceTargetFor,
 } from './DeliveryTargetPicker';
 
+const forgeEn = createTranslator({
+  locale: 'en',
+  messages: { forge: forgeEnMessages },
+  namespace: 'forge',
+});
 const BRAND = '22222222-2222-4222-8222-222222222222';
 const OUTPUTS = [
   { id: 'square', label: 'Square', ratio: '1:1' },
@@ -188,6 +195,7 @@ describe('parseAdIdLines', () => {
     const { assignments, errors } = parseAdIdLines(
       ['root / spain\t1202', '', '1201', 'Italy\t1300', 'Root\t', '1400', '1500'].join('\n'),
       ROWS,
+      forgeEn,
     );
     expect(assignments).toEqual([
       { line: 1, rowId: 'spain', adId: '1202' },
@@ -225,23 +233,29 @@ describe('replace rules', () => {
       { ...ROWS[0]!, delivery: replace },
       { ...ROWS[1]!, delivery: replace },
     ];
-    expect(metaDeliveryProblems(rows, OUTPUTS, {}, CONNECTED)).toEqual([
+    expect(metaDeliveryProblems(rows, OUTPUTS, {}, CONNECTED, forgeEn)).toEqual([
       'Choose one format for each ad replacement.',
     ]);
     // Spain already renders one format, so only Root needs the choice.
-    expect(metaDeliveryProblems(rows, OUTPUTS, { root: 'square' }, CONNECTED)).toEqual([]);
+    expect(metaDeliveryProblems(rows, OUTPUTS, { root: 'square' }, CONNECTED, forgeEn)).toEqual([]);
     expect(
-      metaDeliveryProblems(rows, OUTPUTS, { root: 'square' }, { ...CONNECTED, connected: false }),
+      metaDeliveryProblems(
+        rows,
+        OUTPUTS,
+        { root: 'square' },
+        { ...CONNECTED, connected: false },
+        forgeEn,
+      ),
     ).toEqual(['Clear the ad targets — this brand has no ad account connected.']);
   });
 
   test('ad targets wait for the ad account check; rows without one never do', () => {
     const replace = replaceTargetFor('act_1', AD_ONE) as ApiRenderDeliveryTarget;
     const rows = [{ ...ROWS[0]!, delivery: replace }, ROWS[1]!];
-    expect(metaDeliveryProblems(rows, OUTPUTS, { root: 'square' }, 'loading')).toEqual([
+    expect(metaDeliveryProblems(rows, OUTPUTS, { root: 'square' }, 'loading', forgeEn)).toEqual([
       'Checking for an ad account…',
     ]);
-    expect(metaDeliveryProblems([ROWS[0]!, ROWS[1]!], OUTPUTS, {}, 'loading')).toEqual([]);
+    expect(metaDeliveryProblems([ROWS[0]!, ROWS[1]!], OUTPUTS, {}, 'loading', forgeEn)).toEqual([]);
   });
 });
 
@@ -269,11 +283,15 @@ describe('DeliveryTargetPicker', () => {
     expect(screen.getByText('Hero story')).toBeTruthy();
 
     // Root renders every format, so replacing an ad asks for exactly one.
-    expect(metaDeliveryProblems(latest.rows, OUTPUTS, latest.formats, CONNECTED)).toHaveLength(1);
+    expect(
+      metaDeliveryProblems(latest.rows, OUTPUTS, latest.formats, CONNECTED, forgeEn),
+    ).toHaveLength(1);
     openSelect('Format for Root');
     chooseOption('Story');
     expect(latest.formats).toEqual({ root: 'story' });
-    expect(metaDeliveryProblems(latest.rows, OUTPUTS, latest.formats, CONNECTED)).toEqual([]);
+    expect(metaDeliveryProblems(latest.rows, OUTPUTS, latest.formats, CONNECTED, forgeEn)).toEqual(
+      [],
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove the ad target for Root' }));
     expect(latest.rows[0]?.delivery).toBeUndefined();
@@ -304,7 +322,7 @@ describe('DeliveryTargetPicker', () => {
     expect(screen.getByText('New paused ad in Summer launch › Spain 18–34')).toBeTruthy();
     // Root renders two formats; a new ad takes both, so nothing asks for one.
     expect(screen.queryByRole('combobox', { name: 'Format for Root' })).toBeNull();
-    expect(metaDeliveryProblems(latest.rows, OUTPUTS, {}, CONNECTED)).toEqual([]);
+    expect(metaDeliveryProblems(latest.rows, OUTPUTS, {}, CONNECTED, forgeEn)).toEqual([]);
   }, 30_000);
 
   test('one format to swap in is chosen already; a replace with none left says so and blocks', async () => {
@@ -315,12 +333,12 @@ describe('DeliveryTargetPicker', () => {
     render(<Harness meta={CONNECTED} rows={rows} outputs={oneComp} />);
     expect(screen.getByText('1:1 · Promo 1:1 only')).toBeTruthy();
     expect(screen.queryByRole('combobox', { name: 'Format for Root' })).toBeNull();
-    expect(metaDeliveryProblems(latest.rows, oneComp, {}, CONNECTED)).toEqual([]);
+    expect(metaDeliveryProblems(latest.rows, oneComp, {}, CONNECTED, forgeEn)).toEqual([]);
     cleanup();
 
     render(<Harness meta={CONNECTED} rows={rows} outputs={[]} />);
     expect(screen.getByText('This template has no named format to swap in')).toBeTruthy();
-    expect(metaDeliveryProblems(latest.rows, [], {}, CONNECTED)).toEqual([
+    expect(metaDeliveryProblems(latest.rows, [], {}, CONNECTED, forgeEn)).toEqual([
       'Choose one format for each ad replacement.',
     ]);
     // A new paused ad needs no format, so the drill-down still opens.
@@ -387,12 +405,14 @@ describe('DeliveryTargetPicker', () => {
       adsetId: '',
     };
     render(<Harness meta={CONNECTED} rows={[{ ...ROWS[1]!, delivery: bare }]} />);
-    expect(metaDeliveryProblems(latest.rows, OUTPUTS, {}, CONNECTED)).toEqual(['Resolve 1 ad ID.']);
+    expect(metaDeliveryProblems(latest.rows, OUTPUTS, {}, CONNECTED, forgeEn)).toEqual([
+      'Resolve 1 ad ID.',
+    ]);
     await waitFor(() =>
       expect(latest.rows[0]?.delivery).toEqual(replaceTargetFor('act_1', AD_ONE)),
     );
     expect(screen.getByText('Hero story')).toBeTruthy();
-    expect(metaDeliveryProblems(latest.rows, OUTPUTS, {}, CONNECTED)).toEqual([]);
+    expect(metaDeliveryProblems(latest.rows, OUTPUTS, {}, CONNECTED, forgeEn)).toEqual([]);
   }, 30_000);
 
   test('an unknown spreadsheet ad id stays unresolved with an inline error', async () => {
@@ -407,7 +427,9 @@ describe('DeliveryTargetPicker', () => {
     expect(
       await screen.findByText('Ad 4040 isn’t a paused or active ad in this account.'),
     ).toBeTruthy();
-    expect(metaDeliveryProblems(latest.rows, OUTPUTS, {}, CONNECTED)).toEqual(['Resolve 1 ad ID.']);
+    expect(metaDeliveryProblems(latest.rows, OUTPUTS, {}, CONNECTED, forgeEn)).toEqual([
+      'Resolve 1 ad ID.',
+    ]);
   }, 30_000);
 
   test('no ad account is a clear empty state, and a stale target must be cleared', async () => {
@@ -429,6 +451,6 @@ describe('DeliveryTargetPicker', () => {
     expect(screen.getByText(/1 row asks to replace an ad/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Clear ad targets' }));
     expect(latest.rows.every((row) => !row.delivery)).toBe(true);
-    expect(metaDeliveryProblems(latest.rows, OUTPUTS, {}, notConnected)).toEqual([]);
+    expect(metaDeliveryProblems(latest.rows, OUTPUTS, {}, notConnected, forgeEn)).toEqual([]);
   }, 30_000);
 });
