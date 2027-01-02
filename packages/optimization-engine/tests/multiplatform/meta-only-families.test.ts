@@ -24,7 +24,7 @@ const window = (spend: number, leads: number) => ({
   leads,
 });
 
-/** Easy Fit's Google shape: Search campaigns on a lead goal, in MXN. */
+/** Marca Uno's Google shape: Search campaigns on a lead goal, in MXN. */
 function google(
   id: string,
   windows: MultiPlatformSnapshot['windows'],

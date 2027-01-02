@@ -4,7 +4,7 @@
     "platform": "google",
     "api": "Google Ads API v25 googleAds:search (read-only GAQL)",
     "customerId": "5251780631",
-    "customerName": "Easy Fit 2026",
+    "customerName": "Marca Uno 2026",
     "via": "user_integrations 969c4213 (Ramiro's Google login), login-customer-id 5251780631",
     "recordedAt": "2026-10-01T23:30:49.313Z",
     "query": "SELECT campaign_budget.id, campaign_budget.name, campaign_budget.amount_micros, campaign_budget.total_amount_micros, campaign_budget.explicitly_shared, campaign_budget.reference_count, campaign_budget.delivery_method, campaign_budget.period, campaign_budget.status, campaign_budget.type FROM campaign_budget WHERE campaign_budget.status != 'REMOVED'",
@@ -89,7 +89,7 @@
         "period": "CUSTOM_PERIOD",
         "type": "STANDARD",
         "id": "13036329087",
-        "name": "Easyfit video Youtube",
+        "name": "Marcauno video Youtube",
         "totalAmountMicros": "6000000000",
         "explicitlyShared": false,
         "referenceCount": "1"
@@ -131,7 +131,7 @@
         "period": "DAILY",
         "type": "STANDARD",
         "id": "15892914141",
-        "name": "Easy Fit | Search | Leads formulario",
+        "name": "Marca Uno | Search | Leads formulario",
         "amountMicros": "700000000",
         "explicitlyShared": false,
         "referenceCount": "1"
@@ -159,7 +159,7 @@
         "period": "DAILY",
         "type": "STANDARD",
         "id": "15913240795",
-        "name": "Easy Fit",
+        "name": "Marca Uno",
         "amountMicros": "500000000",
         "explicitlyShared": false,
         "referenceCount": "1"

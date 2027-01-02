@@ -4,7 +4,7 @@
     "platform": "google",
     "api": "Google Ads API v25 googleAds:search (read-only GAQL)",
     "customerId": "5251780631",
-    "customerName": "Easy Fit 2026",
+    "customerName": "Marca Uno 2026",
     "via": "user_integrations 969c4213 (Ramiro's Google login), login-customer-id 5251780631",
     "recordedAt": "2026-10-20T20:22:25.812Z",
     "query": "SELECT campaign.id, asset_group.id, asset_group.name, asset_group_asset.field_type, asset_group_asset.primary_status, asset.id, asset.text_asset.text, metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions FROM asset_group_asset WHERE segments.date BETWEEN '2026-09-20' AND '2026-10-19' AND campaign.status = 'ENABLED' AND asset_group.status = 'ENABLED' AND asset_group_asset.status = 'ENABLED'",
@@ -28,7 +28,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -51,13 +51,13 @@
       "asset": {
         "resourceName": "customers/5251780631/assets/423660057998",
         "textAsset": {
-          "text": "Promociones Easy Fit"
+          "text": "Promociones Marca Uno"
         },
         "id": "423660057998"
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -86,7 +86,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -112,7 +112,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -138,7 +138,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -161,13 +161,13 @@
       "asset": {
         "resourceName": "customers/5251780631/assets/425419651861",
         "textAsset": {
-          "text": "Easy Fit: Tu Gimnasio"
+          "text": "Marca Uno: Tu Gimnasio"
         },
         "id": "425419651861"
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -196,7 +196,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -222,7 +222,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -248,7 +248,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -274,7 +274,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -300,7 +300,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -326,7 +326,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -352,7 +352,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -378,7 +378,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -404,7 +404,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -427,13 +427,13 @@
       "asset": {
         "resourceName": "customers/5251780631/assets/428183517047",
         "textAsset": {
-          "text": "Gimnasio familiar con múltiples sucursales en Easy Fit."
+          "text": "Gimnasio familiar con múltiples sucursales en Marca Uno."
         },
         "id": "428183517047"
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -456,13 +456,13 @@
       "asset": {
         "resourceName": "customers/5251780631/assets/428183517047",
         "textAsset": {
-          "text": "Gimnasio familiar con múltiples sucursales en Easy Fit."
+          "text": "Gimnasio familiar con múltiples sucursales en Marca Uno."
         },
         "id": "428183517047"
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -491,7 +491,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -520,7 +520,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -543,13 +543,13 @@
       "asset": {
         "resourceName": "customers/5251780631/assets/428183548637",
         "textAsset": {
-          "text": "Gimnasio económico para toda la familia | Easy Fit"
+          "text": "Gimnasio económico para toda la familia | Marca Uno"
         },
         "id": "428183548637"
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -575,7 +575,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -601,7 +601,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -627,7 +627,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -653,7 +653,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -679,7 +679,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -705,7 +705,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -731,7 +731,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -754,13 +754,13 @@
       "asset": {
         "resourceName": "customers/5251780631/assets/428282764651",
         "textAsset": {
-          "text": "Easy Fit: Seguridad Infantil"
+          "text": "Marca Uno: Seguridad Infantil"
         },
         "id": "428282764651"
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -783,13 +783,13 @@
       "asset": {
         "resourceName": "customers/5251780631/assets/428282764657",
         "textAsset": {
-          "text": "Gimnasio con las mejores instalaciones | Easy Fit"
+          "text": "Gimnasio con las mejores instalaciones | Marca Uno"
         },
         "id": "428282764657"
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -818,7 +818,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -847,7 +847,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -870,13 +870,13 @@
       "asset": {
         "resourceName": "customers/5251780631/assets/428282799301",
         "textAsset": {
-          "text": "Visitas Guiadas Easy Fit"
+          "text": "Visitas Guiadas Marca Uno"
         },
         "id": "428282799301"
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -905,7 +905,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -928,13 +928,13 @@
       "asset": {
         "resourceName": "customers/5251780631/assets/428282810263",
         "textAsset": {
-          "text": "Easy Fit: Comodidad Familiar"
+          "text": "Marca Uno: Comodidad Familiar"
         },
         "id": "428282810263"
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -957,13 +957,13 @@
       "asset": {
         "resourceName": "customers/5251780631/assets/428282810266",
         "textAsset": {
-          "text": "Easy Fit: Instalaciones"
+          "text": "Marca Uno: Instalaciones"
         },
         "id": "428282810266"
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -992,7 +992,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -1021,7 +1021,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -1050,7 +1050,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -1073,13 +1073,13 @@
       "asset": {
         "resourceName": "customers/5251780631/assets/428282810302",
         "textAsset": {
-          "text": "Easy Fit: la manera de hacer ejercicio de manera cómoda y familiar."
+          "text": "Marca Uno: la manera de hacer ejercicio de manera cómoda y familiar."
         },
         "id": "428282810302"
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -1108,7 +1108,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -1137,7 +1137,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -1163,7 +1163,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -1189,7 +1189,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -1215,7 +1215,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -1241,7 +1241,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -1267,7 +1267,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -1293,7 +1293,7 @@
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -1316,13 +1316,13 @@
       "asset": {
         "resourceName": "customers/5251780631/assets/428371267437",
         "textAsset": {
-          "text": "Planes de Membresía Easy Fit"
+          "text": "Planes de Membresía Marca Uno"
         },
         "id": "428371267437"
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {
@@ -1345,13 +1345,13 @@
       "asset": {
         "resourceName": "customers/5251780631/assets/428371267455",
         "textAsset": {
-          "text": "Gimnasios e inscripción en gimnasio en Easy Fit."
+          "text": "Gimnasios e inscripción en gimnasio en Marca Uno."
         },
         "id": "428371267455"
       },
       "assetGroup": {
         "resourceName": "customers/5251780631/assetGroups/6756486895",
-        "name": "PMax | Octubre | Easy Fit | Leads",
+        "name": "PMax | Octubre | Marca Uno | Leads",
         "id": "6756486895"
       },
       "assetGroupAsset": {

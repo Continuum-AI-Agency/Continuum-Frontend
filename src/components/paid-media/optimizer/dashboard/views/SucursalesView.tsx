@@ -1,7 +1,10 @@
 // Sucursales: sign-ups, Meta sign-ups and cost per branch ordered cheapest first, and the
 // ad-branch × tour-branch matrix in row percentages (docs/05 §7).
 
-import type { EasyfitChipThresholds, EasyfitDashboardPayload } from '@continuum/contracts';
+import type {
+  ClientCrmChipThresholds,
+  ClientCrmDashboardPayload,
+} from '@/lib/api/clientCrm.contracts';
 import { formatMxn, formatNumber, formatPct } from '../dashboardFormat';
 import { useDashboardCopy } from '../i18n/useDashboardLocale';
 import { CostChip } from '../parts/CostChip';
@@ -11,13 +14,13 @@ import { SERIES_COLOR } from '../parts/palette';
 
 /** Cheapest Meta sign-up first; branches with no Meta sign-up go last. */
 function byMetaCost(
-  a: EasyfitDashboardPayload['sucursales'][number],
-  b: EasyfitDashboardPayload['sucursales'][number],
+  a: ClientCrmDashboardPayload['sucursales'][number],
+  b: ClientCrmDashboardPayload['sucursales'][number],
 ): number {
   return (a.cpa_meta ?? Number.POSITIVE_INFINITY) - (b.cpa_meta ?? Number.POSITIVE_INFINITY);
 }
 
-function CrossMatrix({ payload }: { payload: EasyfitDashboardPayload }) {
+function CrossMatrix({ payload }: { payload: ClientCrmDashboardPayload }) {
   const { locale, t } = useDashboardCopy();
   const { filas, columnas, valores } = payload.cruce_sucursal;
   return (
@@ -82,8 +85,8 @@ export function SucursalesView({
   payload,
   thresholds,
 }: {
-  payload: EasyfitDashboardPayload;
-  thresholds: EasyfitChipThresholds;
+  payload: ClientCrmDashboardPayload;
+  thresholds: ClientCrmChipThresholds;
 }) {
   const { locale, t } = useDashboardCopy();
   const count = (value: number | null) => formatNumber(value, locale);

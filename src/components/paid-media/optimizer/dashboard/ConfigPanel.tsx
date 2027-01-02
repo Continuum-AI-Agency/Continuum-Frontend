@@ -3,16 +3,8 @@
 // The pilot config editor: goals and budget per month, the active offers and the Plan's
 // actions. Validation is the contract's own schema (React Hook Form + Zod), and the save is
 // a PUT of the whole config; a 403 or a server refusal is said in words, never swallowed.
-// Rendered only for roles that may edit (useCanEditEasyfitConfig).
+// Rendered only for roles that may edit (useCanEditClientCrmConfig).
 
-import {
-  type EasyfitPilotConfig,
-  easyfitOfertasConfigSchema,
-  easyfitOfferClassSchema,
-  easyfitPilotoConfigSchema,
-  easyfitPlanItemSchema,
-  easyfitPlanTagSchema,
-} from '@continuum/contracts';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useId } from 'react';
 import { type FieldPath, type UseFormRegister, useFieldArray, useForm } from 'react-hook-form';
@@ -20,20 +12,28 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { isEasyfitForbidden } from '@/lib/api/easyfit.client';
+import { isClientCrmForbidden } from '@/lib/api/clientCrm.client';
+import {
+  type ClientCrmPilotConfig,
+  clientCrmOfertasConfigSchema,
+  clientCrmOfferClassSchema,
+  clientCrmPilotoConfigSchema,
+  clientCrmPlanItemSchema,
+  clientCrmPlanTagSchema,
+} from '@/lib/api/clientCrm.contracts';
 import { formatMonth } from './dashboardFormat';
 import { useDashboardCopy } from './i18n/useDashboardLocale';
 import { Block } from './parts/layout';
-import { useSaveEasyfitConfig } from './useEasyfitDashboardData';
+import { useSaveClientCrmConfig } from './useClientCrmDashboardData';
 
 const editableConfigSchema = z.object({
-  meses: easyfitPilotoConfigSchema.shape.piloto.shape.meses,
-  activas: easyfitOfertasConfigSchema.shape.activas,
-  plan: z.array(easyfitPlanItemSchema),
+  meses: clientCrmPilotoConfigSchema.shape.piloto.shape.meses,
+  activas: clientCrmOfertasConfigSchema.shape.activas,
+  plan: z.array(clientCrmPlanItemSchema),
 });
 type EditableConfig = z.infer<typeof editableConfigSchema>;
-const PLAN_TAGS = easyfitPlanTagSchema.options;
-const OFFER_CLASSES = easyfitOfferClassSchema.options;
+const PLAN_TAGS = clientCrmPlanTagSchema.options;
+const OFFER_CLASSES = clientCrmOfferClassSchema.options;
 
 const MONTH_FIELDS = [
   ['presupuesto', 'budget'],
@@ -44,7 +44,7 @@ const MONTH_FIELDS = [
   ['costo_alta_meta_obj', 'metaCostGoal'],
 ] as const;
 
-function editable(config: EasyfitPilotConfig): EditableConfig {
+function editable(config: ClientCrmPilotConfig): EditableConfig {
   return {
     meses: config.piloto.piloto.meses,
     activas: config.ofertas.activas,
@@ -52,7 +52,7 @@ function editable(config: EasyfitPilotConfig): EditableConfig {
   };
 }
 
-function merged(config: EasyfitPilotConfig, values: EditableConfig): EasyfitPilotConfig {
+function merged(config: ClientCrmPilotConfig, values: EditableConfig): ClientCrmPilotConfig {
   return {
     ...config,
     piloto: { ...config.piloto, piloto: { ...config.piloto.piloto, meses: values.meses } },
@@ -156,11 +156,11 @@ export function ConfigPanel({
   onClose,
 }: {
   brandId: string;
-  config: EasyfitPilotConfig;
+  config: ClientCrmPilotConfig;
   onClose: () => void;
 }) {
   const { locale, t } = useDashboardCopy();
-  const save = useSaveEasyfitConfig(brandId);
+  const save = useSaveClientCrmConfig(brandId);
   const form = useForm<EditableConfig>({
     resolver: zodResolver(editableConfigSchema),
     defaultValues: editable(config),
@@ -176,13 +176,13 @@ export function ConfigPanel({
   });
 
   const saveMessage = save.isError
-    ? isEasyfitForbidden(save.error)
+    ? isClientCrmForbidden(save.error)
       ? t.config.forbidden
       : t.config.saveError
     : null;
 
   return (
-    <Block subtitle={t.config.description} testId="easyfit-config-panel" title={t.config.title}>
+    <Block subtitle={t.config.description} testId="client-crm-config-panel" title={t.config.title}>
       <form className="space-y-5" noValidate onSubmit={submit}>
         <fieldset className="space-y-3">
           {months.map((month, index) => (

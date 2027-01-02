@@ -1,7 +1,10 @@
 // Altas de Meta: sign-ups matched to a Meta ad, by sign-up month, their cost against the
 // goal, the last month by fortnight and the share on an annual plan (docs/05 §2).
 
-import type { EasyfitChipThresholds, EasyfitDashboardPayload } from '@continuum/contracts';
+import type {
+  ClientCrmChipThresholds,
+  ClientCrmDashboardPayload,
+} from '@/lib/api/clientCrm.contracts';
 import { axisMonthLabels, formatMxn, formatNumber, formatPct } from '../dashboardFormat';
 import { useDashboardCopy } from '../i18n/useDashboardLocale';
 import { ColumnChart } from '../parts/ColumnChart';
@@ -14,8 +17,8 @@ export function AltasMetaView({
   payload,
   thresholds,
 }: {
-  payload: EasyfitDashboardPayload;
-  thresholds: EasyfitChipThresholds;
+  payload: ClientCrmDashboardPayload;
+  thresholds: ClientCrmChipThresholds;
 }) {
   const { locale, t } = useDashboardCopy();
   const { piloto, historico, mes_en_curso: current } = payload;
