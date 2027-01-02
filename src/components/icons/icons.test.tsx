@@ -25,7 +25,8 @@ describe('icon set boundary', () => {
       .filter((file) => ICON_PACKAGE_IMPORT.test(readFileSync(file, 'utf8')))
       .map((file) => path.relative(FRONTEND_ROOT, file));
     expect(offenders).toEqual([]);
-  });
+    // Reads every source file (about 3 s on an idle machine), so the 5 s default is too close.
+  }, 30_000);
 });
 
 describe('Rune glyph modules', () => {
