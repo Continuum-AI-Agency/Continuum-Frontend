@@ -8,7 +8,6 @@ import {
   type BillingPlanChangeResponse,
   type BillingPortalResponse,
   billingApiErrorSchema,
-  type CreditWallet,
   billingCheckoutReceiptSchema,
   billingCheckoutRequestSchema,
   billingCheckoutResponseSchema,
@@ -22,6 +21,7 @@ import {
   billingPlanChangeResponseSchema,
   billingPortalRequestSchema,
   billingPortalResponseSchema,
+  type CreditWallet,
   type PlanCode,
 } from '@continuum/contracts';
 import { FunctionsHttpError } from '@supabase/supabase-js';
@@ -53,13 +53,30 @@ export function isBillingManagerRequired(error: unknown): boolean {
   );
 }
 
-/** A refused promo code, in the words the Redeem field shows under the input. */
-export function promoErrorMessage(error: unknown): string {
+const PROMO_ERROR_SOURCE = {
+  promoCodeNotFound: "That code isn't valid for this brand.",
+  promoCodeUsed: 'This code has already been used.',
+  promoCodeMissing: 'Enter a promo code.',
+  promoCodeCheckFailed: "Couldn't check that code. Try again.",
+} as const;
+
+type PromoErrorKey = keyof typeof PROMO_ERROR_SOURCE;
+
+/**
+ * A refused promo code, in the words the Redeem field shows under the input. `t` is the `common`
+ * translator of the screen; without one the source words come back.
+ */
+export function promoErrorMessage(error: unknown, t?: (key: PromoErrorKey) => string): string {
   const code = error instanceof BillingApiRequestError ? error.code : null;
-  if (code === 'promo_code_not_found') return "That code isn't valid for this brand.";
-  if (code === 'promo_code_used') return 'This code has already been used.';
-  if (code === 'invalid_request') return 'Enter a promo code.';
-  return "Couldn't check that code. Try again.";
+  const key: PromoErrorKey =
+    code === 'promo_code_not_found'
+      ? 'promoCodeNotFound'
+      : code === 'promo_code_used'
+        ? 'promoCodeUsed'
+        : code === 'invalid_request'
+          ? 'promoCodeMissing'
+          : 'promoCodeCheckFailed';
+  return t ? t(key) : PROMO_ERROR_SOURCE[key];
 }
 
 async function toRequestError(path: string, error: unknown): Promise<BillingApiRequestError> {

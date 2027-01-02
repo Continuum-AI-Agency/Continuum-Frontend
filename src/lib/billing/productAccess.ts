@@ -33,6 +33,14 @@ export type GatedSurface =
   | 'forge'
   | 'jaina';
 
+/** The `common` messages the tier-era gate shows, one per gated page. */
+export type LegacyGateMessageKey =
+  | 'legacyGateAiStudio'
+  | 'legacyGatePaidMedia'
+  | 'legacyGateApprovals'
+  | 'legacyGateCampaignCanvas'
+  | 'legacyGateForge';
+
 type SurfaceRule = {
   /** The product the page needs; Billing highlights it for a brand without it. */
   product: ProductCode;
@@ -42,7 +50,8 @@ type SurfaceRule = {
   path: string;
   // Today's tier rule for this page; `null` = the page had no gate before billing. billing-cutover:
   // used only while billing is not live — except Forge's, which grandfathered brands keep (below).
-  legacy: { minTier: number; description: string } | null;
+  // `descriptionKey` is the `common` message the gate's toast says.
+  legacy: { minTier: number; descriptionKey: LegacyGateMessageKey } | null;
   /** grandfathered: the tier rule outlives go-live for a grandfathered brand (Forge, tier 3). */
   keepsTierForGrandfathered?: true;
 };
@@ -51,43 +60,28 @@ const SURFACES: Record<GatedSurface, SurfaceRule> = {
   'ai-studio': {
     product: 'studio',
     path: '/ai-studio',
-    legacy: {
-      minTier: 1,
-      description: 'AI Studio is a paid feature. Please contact an Administrator.',
-    },
+    legacy: { minTier: 1, descriptionKey: 'legacyGateAiStudio' },
   },
   organic: { product: 'organic_agent', path: '/organic', legacy: null },
   scale: {
     product: 'paid_media',
     path: '/scale',
-    legacy: {
-      minTier: 1,
-      description: 'Paid Media is a paid feature. Please contact an Administrator.',
-    },
+    legacy: { minTier: 1, descriptionKey: 'legacyGatePaidMedia' },
   },
   approvals: {
     product: 'paid_media',
     path: '/scale/approvals',
-    legacy: {
-      minTier: 1,
-      description: 'Approvals is a paid feature. Please contact an Administrator.',
-    },
+    legacy: { minTier: 1, descriptionKey: 'legacyGateApprovals' },
   },
   'campaign-canvas': {
     product: 'paid_media',
     path: '/scale/campaign-canvas',
-    legacy: {
-      minTier: 1,
-      description: 'Campaign Canvas is a paid feature. Please contact an Administrator.',
-    },
+    legacy: { minTier: 1, descriptionKey: 'legacyGateCampaignCanvas' },
   },
   forge: {
     product: 'paid_media',
     path: '/forge',
-    legacy: {
-      minTier: 3,
-      description: 'Forge is available on Tier 3. Please contact an Administrator.',
-    },
+    legacy: { minTier: 3, descriptionKey: 'legacyGateForge' },
     keepsTierForGrandfathered: true,
   },
   // One Jaina for both plans (owner, 2026-12-20): either opens the page, and each skill the brand
@@ -170,7 +164,7 @@ export type ProductGateDecision =
   | { kind: 'allow' }
   | { kind: 'billing'; href: string }
   // The tier-era toast + redirect to the dashboard: not live, or a grandfathered brand's Forge.
-  | { kind: 'legacy'; description: string };
+  | { kind: 'legacy'; descriptionKey: LegacyGateMessageKey };
 
 export function decideProductGate(
   surface: GatedSurface,
@@ -188,7 +182,7 @@ export function decideProductGate(
   }
   // Not live ⇒ exactly the tier gate each page had before billing; live ⇒ a grandfathered Forge.
   if (legacy && access.legacyTier < legacy.minTier) {
-    return { kind: 'legacy', description: legacy.description };
+    return { kind: 'legacy', descriptionKey: legacy.descriptionKey };
   }
   return { kind: 'allow' };
 }

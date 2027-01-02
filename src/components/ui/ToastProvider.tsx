@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import type React from 'react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { CircleCheck, Info, TriangleAlert, X } from '@/components/icons';
-import { registerToastSink } from './toast-imperative';
+import { registerToastSink, registerToastTranslator } from './toast-imperative';
 
 export const TOAST_VARIANTS = ['success', 'info', 'warning', 'error'] as const;
 
@@ -152,6 +152,8 @@ function ToastBridge({ children }: { children: React.ReactNode }) {
   // Publish `show` to the imperative entry point so non-React callers (stores, plain
   // modules) reach this same provider instead of a toast system nothing renders.
   useEffect(() => registerToastSink(show), [show]);
+  const tUi = useTranslations('common');
+  useEffect(() => registerToastTranslator(tUi), [tUi]);
 
   const value = useMemo<ToastContextValue>(() => ({ show }), [show]);
   return <ToastContext.Provider value={value}>{children}</ToastContext.Provider>;
