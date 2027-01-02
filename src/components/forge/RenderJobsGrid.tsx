@@ -59,7 +59,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { pluralize } from '@/lib/format/pluralize';
 import { useLibraryStill } from '@/lib/media/libraryStills';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
@@ -307,7 +306,7 @@ export function RenderJobsGrid({
   const setOf = (job: ApiRenderJob) =>
     job.renderSetName ??
     sets.find((set) => set.id === job.renderSetId)?.name ??
-    (templateKey ? 'No set' : 'Unassigned');
+    (templateKey ? translateUi('noRenderSet') : translateUi('unassigned_14d33bd0'));
   const nameOf = (job: ApiRenderJob) => job.label ?? job.labelPath.at(-1) ?? templateOf(job);
   // Prefer the first format that actually rendered; older jobs can lack their first format.
   const firstFileOf = (job: ApiRenderJob) => {
@@ -587,7 +586,7 @@ export function RenderJobsGrid({
         enableSorting: false,
         cell: ({ row: { original: batch } }) => (
           <span className="whitespace-nowrap tabular-nums">
-            {pluralize(batch.jobs.length, 'render')} · {pluralize(batch.files, 'file')}
+            {translateUi('batchPieces', { renders: batch.jobs.length, files: batch.files })}
           </span>
         ),
       },
@@ -596,7 +595,7 @@ export function RenderJobsGrid({
         header: translateUi('status_920e413c'),
         enableSorting: false,
         cell: ({ row: { original: batch } }) => {
-          const status = batchStatus(batch);
+          const status = batchStatus(batch, translateUi);
           return (
             <span className="flex items-center gap-1.5">
               <Badge variant={status.tone}>
@@ -612,7 +611,7 @@ export function RenderJobsGrid({
       {
         id: 'createdBy',
         accessorFn: (batch) => batch.createdByEmail ?? '',
-        header: 'By',
+        header: translateUi('renderedBy'),
         enableSorting: true,
         cell: ({ getValue }) => (
           <span className="text-muted-foreground">{getValue<string>() || '—'}</span>
@@ -818,7 +817,10 @@ export function RenderJobsGrid({
       {showBatches ? (
         <DataGrid
           table={batchTable}
-          groupHeader={`${pluralize(batches.length, 'batch', 'batches')} • ${pluralize(jobs.length, 'render')} loaded`}
+          groupHeader={translateUi('batchesLoaded', {
+            batches: batches.length,
+            renders: jobs.length,
+          })}
           onRowClick={(batch) => {
             setRowSelection({});
             setOpenBatchId(batch.id);
@@ -827,7 +829,7 @@ export function RenderJobsGrid({
             !loaded
               ? translateUi('loading_ba3bbbe1')
               : needle && jobs.length
-                ? `No loaded renders match “${search.trim()}”.${hasMore ? translateUi('load_older_renders_to_search_furthe_2c86f732') : ''}`
+                ? `${translateUi('noLoadedRendersMatch', { query: search.trim() })}${hasMore ? translateUi('load_older_renders_to_search_furthe_2c86f732') : ''}`
                 : translateUi('no_renders_yet_set_some_up_on_the_r_d81125e6')
           }
         />
@@ -837,8 +839,13 @@ export function RenderJobsGrid({
           columnVisibility
           groupHeader={
             needle
-              ? `${visible.length} of ${jobs.length} loaded render${jobs.length === 1 ? '' : 's'} match • ${finished} finished • ${inFlight} in flight`
-              : `${jobs.length} render${jobs.length === 1 ? '' : 's'} • ${finished} finished • ${inFlight} in flight`
+              ? translateUi('ledgerHeaderMatching', {
+                  visible: visible.length,
+                  total: jobs.length,
+                  finished,
+                  inFlight,
+                })
+              : translateUi('ledgerHeader', { total: jobs.length, finished, inFlight })
           }
           collapsedGroups={collapsedGroups}
           onCollapsedGroupsChange={setCollapsedGroups}
@@ -853,9 +860,15 @@ export function RenderJobsGrid({
                   {counts ? (
                     <span className="font-normal text-muted-foreground">
                       {[
-                        counts.finished ? `${counts.finished} finished` : null,
-                        counts.inFlight ? `${counts.inFlight} in flight` : null,
-                        counts.failed ? `${counts.failed} failed` : null,
+                        counts.finished
+                          ? translateUi('ledgerGroupFinished', { count: counts.finished })
+                          : null,
+                        counts.inFlight
+                          ? translateUi('ledgerGroupInFlight', { count: counts.inFlight })
+                          : null,
+                        counts.failed
+                          ? translateUi('ledgerGroupFailed', { count: counts.failed })
+                          : null,
                       ]
                         .filter(Boolean)
                         .join(' · ')}
@@ -870,7 +883,7 @@ export function RenderJobsGrid({
             !loaded
               ? translateUi('loading_ba3bbbe1')
               : needle && jobs.length
-                ? `No loaded renders match “${search.trim()}”.${hasMore ? translateUi('load_older_renders_to_search_furthe_2c86f732') : ''}`
+                ? `${translateUi('noLoadedRendersMatch', { query: search.trim() })}${hasMore ? translateUi('load_older_renders_to_search_furthe_2c86f732') : ''}`
                 : templateKey
                   ? translateUi('no_renders_of_this_template_yet_2f5e3dd3')
                   : translateUi('no_renders_yet_set_some_up_on_the_r_d81125e6')

@@ -1323,7 +1323,7 @@ export function RenderRequestsGrid({
           // A copy never inherits where the original delivers: two renders replacing one ad race.
           ...structuredClone(row),
           id: newRowId(),
-          label: duplicateLabel(row.label),
+          label: duplicateLabel(row.label, translateUi),
         })),
     );
 
@@ -2248,7 +2248,7 @@ export function RenderRequestsGrid({
       source.filter((row) => !proposed.has(row.id)).map(({ delivery: _delivery, ...row }) => row),
       contract,
     ).rows;
-    const created = await createSet(duplicateLabel(set.name), copy, {
+    const created = await createSet(duplicateLabel(set.name, translateUi), copy, {
       announce: false,
       description: set.description,
       settings: set.settings,

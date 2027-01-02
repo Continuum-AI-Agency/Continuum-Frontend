@@ -52,7 +52,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { formatDecimal } from '@/lib/format/decimal';
-import { pluralize } from '@/lib/format/pluralize';
 import { parseErrorSentence } from '@/lib/library/sceneTemplates';
 import { cn } from '@/lib/utils';
 import { apiRendersApi } from '@/StudioCanvas/nodes/api-render/apiRendersApi';
@@ -1014,9 +1013,9 @@ export function TemplateGallery({
                                     name={name}
                                     detail={translateUi('revision_value0_value1_b4613ba2', {
                                       value0: String(draft.number),
-                                      value1: String(
-                                        pluralize(variant.revisions.length, 'revision'),
-                                      ),
+                                      value1: translateUi('revisionCount', {
+                                        count: variant.revisions.length,
+                                      }),
                                     })}
                                     source={presentForge(SOURCE_TYPES[variant.sourceKind])}
                                     ratios={draft.source.ratios}
