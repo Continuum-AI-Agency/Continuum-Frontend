@@ -115,10 +115,11 @@ export const TOPBAR_PHONE_QUERY = '(max-width: 639.98px)';
 
 export type StarterKind = 'paid' | 'organic' | 'creative';
 
+// The Backend's names today (App/live/starters.ts: «Creativos» / "Creatives") and the older ones.
 const STARTER_NAMES: Record<StarterKind, readonly string[]> = {
   paid: ['canales pagos', 'paid channels', 'pagos', 'paid'],
   organic: ['organico', 'organic'],
-  creative: ['creativos', 'creative'],
+  creative: ['creativos', 'creatives', 'creative'],
 };
 const STARTER_ORDER: readonly StarterKind[] = ['paid', 'organic', 'creative'];
 
