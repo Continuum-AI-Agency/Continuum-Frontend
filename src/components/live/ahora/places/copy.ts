@@ -110,7 +110,7 @@ const ES = {
     newFollowers: 'Seguidores nuevos',
   },
   planner: {
-    open: 'Abrir el planner',
+    open: 'Abrir el Planner',
     today: 'hoy',
     empty: 'Sin nada programado',
     /** «Sábado y domingo no tienen nada programado.» (the days are already joined). */

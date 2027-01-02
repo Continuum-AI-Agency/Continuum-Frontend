@@ -462,7 +462,7 @@ function plannerDraftOf(
   return draftId ? { draftId, dayId: localDayOf(slots[index]?.scheduledAt) } : null;
 }
 
-/** Where «Ver en el planner» opens: the planner on that draft, in its week. */
+/** Where «Ver en el Planner» opens: the planner on that draft, in its week. */
 export function plannerHrefOf(draft: CreativeFicha['plannerDraft']): string | null {
   return draft ? plannerDraftHref(draft.draftId, { weekStartId: draft.dayId }) : null;
 }

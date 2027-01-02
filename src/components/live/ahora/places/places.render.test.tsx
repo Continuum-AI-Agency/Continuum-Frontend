@@ -264,7 +264,7 @@ describe('«Esta semana en el planner» on Ahora', () => {
     fireEvent.error(picture);
     expect(first?.querySelectorAll('img').length).toBe(0);
     expect(first?.getAttribute('href')).toContain('draftId=gallery-w-1');
-    expect(screen.getByRole('link', { name: 'Abrir el planner' }).getAttribute('href')).toContain(
+    expect(screen.getByRole('link', { name: 'Abrir el Planner' }).getAttribute('href')).toContain(
       'weekStartId=2026-12-28',
     );
     expect(screen.getByTestId('live-ahora-planner-caption').textContent).toBe(
