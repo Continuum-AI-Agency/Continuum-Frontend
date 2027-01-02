@@ -4,13 +4,16 @@
 // back to the section. It lists the section's tools, then «Live» — the section's board — whose
 // chevron folds the board's parts in place: the label opens the board, a part opens it there. A
 // grey row is disabled, the page the person is on says so, and a section with news is named by it.
-// Invented data; stand-in: navigation.
+// Invented data; stand-ins: navigation and the HTTP client (Ejecutar's four lists).
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
+import { liveExecutionsHttpPath } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { useState } from 'react';
+import { executeViews } from '@/components/live/execute/__fixtures__/executions';
+import { ApiError } from '@/lib/api/errors';
 import navigation from '../../../../messages/navigation/es.json';
 
 const COLD_IMPORT_TIMEOUT_MS = 30_000;
@@ -21,6 +24,22 @@ mock.module('next/navigation', () => ({
   usePathname: () => '/dashboard',
   useParams: () => ({ locale: 'es' }),
 }));
+
+// Ejecutar's four lists, answered from the invented views its page's tests use; anything else is
+// not served (a board's own read is not needed here: the paid board's parts are published).
+const executeReads: string[] = [];
+mock.module('@/lib/api/http', () => {
+  const request = async ({ path }: { path: string }) => {
+    const url = new URL(path, 'http://x');
+    if (url.pathname === liveExecutionsHttpPath('list')) {
+      const view = url.searchParams.get('view') as keyof ReturnType<typeof executeViews>;
+      executeReads.push(view);
+      return executeViews()[view];
+    }
+    throw new ApiError(`${path} is not served here`, 404);
+  };
+  return { request, http: { request } };
+});
 
 let NavGroupMenu: typeof import('./NavGroupMenu').NavGroupMenu;
 let buildMenuModel: typeof import('./menuModel').buildMenuModel;
@@ -98,6 +117,7 @@ function renderGroup(
 afterEach(() => {
   cleanup();
   picked.length = 0;
+  executeReads.length = 0;
 });
 
 const trigger = (id: string) => screen.getByTestId(`nav-group-${id}`);
@@ -200,6 +220,29 @@ describe('a rail section', () => {
     expect(screen.getByTestId('nav-board-fold-paid').getAttribute('aria-expanded')).toBe('false');
     await until(() => screen.queryByTestId('nav-board-parts-count') !== null);
     expect(screen.getByTestId('nav-board-parts-count').textContent).toBe('1 parte');
+  });
+
+  // Screen 06: «Acciones 10 · Plan de la semana 6 · Qué falta del cliente 4 (red)…» before the page
+  // draws; its four lists are read when the row unfolds, never when the menu only opens.
+  it('Ejecutar’s parts carry its sections’ counts once unfolded, what the client owes in red', async () => {
+    renderGroup('execute');
+    await openPanel('execute');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(executeReads).toEqual([]);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('nav-board-fold-execute'));
+    });
+    const part = (title: string) =>
+      screen.queryAllByTestId('nav-board-part').find((row) => row.textContent?.startsWith(title)) ??
+      null;
+    await until(() => part('Plan de la semana')?.textContent === 'Plan de la semana6');
+    expect(part('Lanzamientos')?.textContent).toBe('Lanzamientos3');
+    const owed = part('Qué falta del cliente') as HTMLElement;
+    expect(owed.textContent).toBe('Qué falta del cliente4');
+    expect(owed.lastElementChild?.className).toContain('text-[var(--live-chrome-bad)]');
+    expect([...executeReads].sort()).toEqual(['active', 'blockers', 'history', 'week']);
   });
 
   it('Ejecutar’s «Live» shows what waits, not its parts', async () => {

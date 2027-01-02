@@ -4,13 +4,16 @@
 // own index — the opening, its modules by section, Ejecutar's sections with their counts — as the
 // board's tab index lists them. Read from what the board published while it is on screen (no
 // request); a board drawn earlier in this visit lists what it had then; a board not drawn yet is
-// read once, when its row is unfolded (the same read a tab's hover already warms), and Ejecutar
-// lists its sections without counts until it draws.
+// read once, when its row is unfolded (the same read a tab's hover already warms). Ejecutar, not
+// drawn yet, reads its four lists when its row unfolds (the reads its page makes, so it then opens
+// at once) and counts its sections as its page does (screen 06).
 
 import type { LiveNowResponse } from '@continuum/contracts';
 import { useLocale } from 'next-intl';
 import { useMemo } from 'react';
+import { useExecutions } from '@/components/live/execute/api';
 import { executeCopyFor, executeLocaleOf } from '@/components/live/execute/copy';
+import { type SectionCounts, sectionCountsOf } from '@/components/live/execute/model';
 import {
   type IndexCopy,
   indexCopyFor,
@@ -87,8 +90,11 @@ export function partsFromCanvas(response: LiveNowResponse): BoardPart[] {
   return parts;
 }
 
-/** Ejecutar before it draws: its sentence and sections, named as its page names them. */
-export function executeParts(locale: string): BoardPart[] {
+/**
+ * Ejecutar before it draws: its sentence and sections, named as its page names them, with their
+ * counts once its lists are read (an empty section grey with its note, what the client owes red).
+ */
+export function executeParts(locale: string, counts: SectionCounts | null = null): BoardPart[] {
   const copy = executeCopyFor(executeLocaleOf(locale));
   const index = indexCopyFor(indexLocaleOf(locale));
   const part = (id: string, title: string): BoardPart => ({
@@ -99,14 +105,41 @@ export function executeParts(locale: string): BoardPart[] {
     tone: null,
     quiet: false,
   });
+  const section = (key: keyof SectionCounts, title: string): BoardPart => {
+    const base = part(`execute-${key}`, title);
+    if (!counts) return base;
+    const count = counts[key];
+    if (count === 0) return { ...base, trail: index.executeEmpty[key], quiet: true };
+    return { ...base, trail: String(count), tone: key === 'falta' ? 'hot' : null };
+  };
   return [
     part('execute-hero', index.executeHero),
-    part('execute-acciones', copy.actions),
-    part('execute-plan', copy.plan),
-    part('execute-falta', copy.blockers),
-    part('execute-lanzamientos', copy.launches),
-    part('execute-funciono', copy.worked),
+    section('acciones', copy.actions),
+    section('plan', copy.plan),
+    section('falta', copy.blockers),
+    section('lanzamientos', copy.launches),
+    section('funciono', copy.worked),
   ];
+}
+
+/** Ejecutar's section counts from its four lists (shared with its page's reads), once all are in. */
+function useExecuteCounts(brandId: string, enabled: boolean): SectionCounts | null {
+  const active = useExecutions(brandId, 'active', enabled);
+  const history = useExecutions(brandId, 'history', enabled);
+  const week = useExecutions(brandId, 'week', enabled);
+  const blockers = useExecutions(brandId, 'blockers', enabled);
+  return useMemo(() => {
+    if (!active.data || !history.data || !week.data || !blockers.data) return null;
+    return sectionCountsOf(
+      {
+        active: active.data.executions,
+        history: history.data.executions,
+        week: week.data.executions,
+        blockers: blockers.data.executions,
+      },
+      new Date(active.dataUpdatedAt || Date.now()),
+    );
+  }, [active.data, active.dataUpdatedAt, history.data, week.data, blockers.data]);
 }
 
 // What each board listed the last time it was on screen in this visit, by brand and board.
@@ -115,8 +148,15 @@ const remembered = new Map<string, BoardPart[]>();
 export const boardKeyOf = (board: LiveBoard): string =>
   board.kind === 'execute' ? 'execute' : board.canvasId;
 
-/** The parts of a section's board, while its row is unfolded. */
-export function useBoardParts(brandId: string, board: LiveBoard): BoardParts {
+/**
+ * The parts of a section's board. `withCounts`: the row is unfolded, so Ejecutar may read its lists
+ * (its «Live» row's «N partes» alone never does).
+ */
+export function useBoardParts(
+  brandId: string,
+  board: LiveBoard,
+  { withCounts = false }: { withCounts?: boolean } = {},
+): BoardParts {
   const locale = useLocale();
   const key = boardKeyOf(board);
   const model = useTabIndexModel(brandId, key);
@@ -130,8 +170,9 @@ export function useBoardParts(brandId: string, board: LiveBoard): BoardParts {
   const canvasId = board.kind === 'canvas' ? board.canvasId : null;
   const read = useLiveCanvas(brandId, canvasId, null, canvasId !== null && kept === null);
   const fromRead = useMemo(() => (read.data ? partsFromCanvas(read.data) : null), [read.data]);
+  const counts = useExecuteCounts(brandId, withCounts && board.kind === 'execute' && kept === null);
   if (kept) return { state: 'ready', parts: kept };
-  if (board.kind === 'execute') return { state: 'ready', parts: executeParts(locale) };
+  if (board.kind === 'execute') return { state: 'ready', parts: executeParts(locale, counts) };
   if (fromRead) return { state: 'ready', parts: fromRead };
   return { state: read.isError ? 'ready' : 'loading', parts: [] };
 }

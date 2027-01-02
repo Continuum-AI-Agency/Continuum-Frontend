@@ -54,7 +54,7 @@ export function BoardPartsMenu({
   onFold: () => void;
   testId: string;
 }) {
-  const { state, parts } = useBoardParts(brandId, board.target);
+  const { state, parts } = useBoardParts(brandId, board.target, { withCounts: true });
   const note = useNotes(state, parts.length === 0);
   const fold = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'ArrowLeft') return;
@@ -132,7 +132,7 @@ export function BoardPartsList({
   onPick: PartPick;
   testId: string;
 }) {
-  const { state, parts } = useBoardParts(brandId, board.target);
+  const { state, parts } = useBoardParts(brandId, board.target, { withCounts: true });
   const note = useNotes(state, parts.length === 0);
   return (
     <div className={cn(GUIDE, 'ml-[50px] pb-[2px]')} data-testid={testId}>
