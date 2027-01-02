@@ -1130,7 +1130,11 @@ export const executeTimelineEditorClientRender: ClientRenderExecutor = async (co
   if (spec.kind !== 'timeline_editor') {
     throw new Error('The Video Editor executor received the wrong render job kind.');
   }
-  await context.update({ state: 'rendering', progress: 0, phase: 'Refreshing timeline media' });
+  await context.update({
+    state: 'rendering',
+    progress: 0,
+    phase: context.text('renderPhaseRefreshingTimelineMedia'),
+  });
   const signedUrls = await signedUrlsFor(context.job.brandId, context.job.inputs);
   const plan = await buildTimelineEditorRenderPlan({
     project: spec.project,
@@ -1150,12 +1154,16 @@ export const executeTimelineEditorClientRender: ClientRenderExecutor = async (co
     signal: context.signal,
     onProgress: ({ progress }) => {
       void context
-        .update({ state: 'rendering', progress, phase: 'Rendering master' })
+        .update({ state: 'rendering', progress, phase: context.text('renderPhaseRenderingMaster') })
         .catch(() => undefined);
     },
   });
   try {
-    await context.update({ state: 'saving', progress: 1, phase: 'Saving master to Library' });
+    await context.update({
+      state: 'saving',
+      progress: 1,
+      phase: context.text('renderPhaseSavingMaster'),
+    });
     const persisted = await persistTimelineRender({
       blob: rendered.blob,
       brandId: context.job.brandId,
@@ -1163,8 +1171,8 @@ export const executeTimelineEditorClientRender: ClientRenderExecutor = async (co
     });
     return {
       resultAssetIds: [persisted.assetId],
-      title: 'Video master finished',
-      description: 'The approved 1080p edit is saved to Library.',
+      title: context.text('renderDoneVideoMasterTitle'),
+      description: context.text('renderDoneVideoMaster'),
     };
   } finally {
     URL.revokeObjectURL(rendered.objectUrl);

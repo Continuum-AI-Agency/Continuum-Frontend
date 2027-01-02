@@ -3,12 +3,17 @@ import type {
   ClientRenderJob,
   ClientRenderJobKind,
 } from '@continuum/contracts';
+import type { useTranslations } from 'next-intl';
+
+/** The operator's UI language: phases and the finished toast read in it. */
+export type ClientRenderText = ReturnType<typeof useTranslations<'common'>>;
 
 export type ClientRenderExecutorContext = {
   job: ClientRenderJob;
   leaseToken: string;
   capabilities: ClientRenderCapabilities;
   signal: AbortSignal;
+  text: ClientRenderText;
   update(input: {
     state?: 'claimed' | 'rendering' | 'saving';
     progress?: number;

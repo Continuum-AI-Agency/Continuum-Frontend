@@ -36,7 +36,7 @@ import { Dialog, DialogContent, DialogDescription } from '@/components/ui/dialog
 import { buildCommentThreads, summarizeReactions } from '@/lib/library/comments';
 import { enrichOnOpen } from '@/lib/library/enrichment';
 import { useLibraryPlayback } from '@/lib/library/libraryPlayback';
-import { SOURCE_LABEL } from '@/lib/media/filters';
+import { type LibraryMessageKey, libraryKindLabel, librarySourceLabel } from '@/lib/media/filters';
 import { cn } from '@/lib/utils';
 import { AssetDownloadButton } from '../AssetDownloadButton';
 import { BrandIdentityTagMenu } from '../BrandIdentityTagMenu';
@@ -79,9 +79,9 @@ import { type PostCommentInput, useAssetComments } from './useAssetComments';
 import { useAssetTranscript } from './useAssetTranscript';
 import { useAssetVersions } from './useAssetVersions';
 import { useCommentReactions } from './useCommentReactions';
-import { useRenamedCopy } from './useRenamedCopy';
 import { useMarkAssetSeen } from './useMarkAssetSeen';
 import { useOpportunisticPoster } from './useOpportunisticPoster';
+import { useRenamedCopy } from './useRenamedCopy';
 import { VersionRail } from './VersionRail';
 import { VideoAnnotationPlayer } from './VideoAnnotationPlayer';
 import { VideoInsightsPanel } from './VideoInsightsPanel';
@@ -106,10 +106,16 @@ export type AssetDetailModalProps = {
 // they widen the tab union here rather than in transcriptSegments.
 type DetailSidebarTab = SidebarTab | 'performance' | 'fields' | 'insights' | 'info' | 'turn';
 
-function assetMetaLine(asset: MediaAsset, locale: UiLocale = 'en'): string {
+function assetMetaLine(
+  asset: MediaAsset,
+  locale: UiLocale,
+  translate: (key: LibraryMessageKey) => string,
+): string {
   const parts: string[] = [
-    asset.kind === 'file' ? (fileExtension(asset.fileName) ?? 'FILE') : asset.kind.toUpperCase(),
-    SOURCE_LABEL[asset.source],
+    asset.kind === 'file'
+      ? (fileExtension(asset.fileName) ?? translate('file_50009ce1').toLocaleUpperCase(locale))
+      : libraryKindLabel(asset.kind, translate).toLocaleUpperCase(locale),
+    librarySourceLabel(asset.source, translate),
   ];
   if (asset.width && asset.height) parts.push(`${asset.width} × ${asset.height}`);
   if (asset.sizeBytes) parts.push(formatBytes(asset.sizeBytes));
@@ -533,7 +539,7 @@ function AssetDetailDialog({
               }}
             />
             <DialogDescription className="truncate text-xs text-muted-foreground">
-              {assetMetaLine(asset, calendarLocale)}
+              {assetMetaLine(asset, calendarLocale, (key) => translateUi(key))}
               {previewFrame !== 'native' && previewFrameSpec(previewFrame)
                 ? translateUi('as_value0_value1_a7b0a826', {
                     value0: String(previewFrameSpec(previewFrame)?.label),

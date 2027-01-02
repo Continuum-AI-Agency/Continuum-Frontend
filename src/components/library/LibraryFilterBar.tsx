@@ -6,6 +6,7 @@ import {
   HDR_DYNAMIC_RANGES,
   LIBRARY_FORMAT_GROUP_LABELS,
   LIBRARY_FORMAT_GROUPS,
+  type LibraryFormatGroup,
   type LibraryMediaType,
   type LibraryNumericRange,
   type LibraryPlacement,
@@ -145,6 +146,7 @@ export function LibraryFilterBar({
 }: Props) {
   const translateUi = useUiTranslations('library');
   const translateLabel = (key: LibraryMessageKey) => translateUi(key);
+  const chipLocale = useLocale();
   const sourceOptions = SOURCE_FILTERS.map((option) => ({
     ...option,
     label: libraryLabel(option.label, translateLabel),
@@ -159,7 +161,10 @@ export function LibraryFilterBar({
   const layoutId = variant === 'compact' ? 'studio-filter-pill' : 'library-filter-pill';
 
   if (variant === 'page' && mediaType && onMediaTypeChange && onCreatedWithChange) {
-    const structuredChips = structuredFilterChips(structuredFilters, customFields);
+    const structuredChips = structuredFilterChips(structuredFilters, customFields, {
+      translate: (key, values) => translateUi(key, values),
+      locale: chipLocale,
+    });
     return (
       <div className={cn('flex flex-wrap items-center gap-2', className)}>
         <AdvancedFilterPopover
@@ -423,6 +428,8 @@ function AdvancedFilterPopover({
   const normalized = query.trim().toLocaleLowerCase(locale);
   const matches = (label: string) =>
     !normalized || label.toLocaleLowerCase(locale).includes(normalized);
+  const groupLabel = (group: LibraryFormatGroup) =>
+    libraryLabel(LIBRARY_FORMAT_GROUP_LABELS[group], (key) => translateUi(key));
   const creationMethods = CREATION_METHOD_GROUPS.map((option) => ({
     ...option,
     label: libraryLabel(option.label, (key) => translateUi(key)),
@@ -492,26 +499,26 @@ function AdvancedFilterPopover({
           </div>
         </div>
         <div className="max-h-[min(65vh,32rem)] space-y-4 overflow-y-auto p-3">
-          {LIBRARY_FORMAT_GROUPS.some((group) => matches(LIBRARY_FORMAT_GROUP_LABELS[group])) ||
+          {LIBRARY_FORMAT_GROUPS.some((group) => matches(groupLabel(group))) ||
           matches('Carousels') ? (
             <FilterSection label={translateUi('format_2f343666')}>
               {onStructuredFiltersChange
-                ? LIBRARY_FORMAT_GROUPS.filter((group) =>
-                    matches(LIBRARY_FORMAT_GROUP_LABELS[group]),
-                  ).map((group) => (
-                    <FilterChoice
-                      key={group}
-                      label={LIBRARY_FORMAT_GROUP_LABELS[group]}
-                      count={familyCounts?.[group]}
-                      selected={families.includes(group)}
-                      onClick={() =>
-                        onStructuredFiltersChange({
-                          ...structuredFilters,
-                          families: toggleValue(families, group),
-                        })
-                      }
-                    />
-                  ))
+                ? LIBRARY_FORMAT_GROUPS.filter((group) => matches(groupLabel(group))).map(
+                    (group) => (
+                      <FilterChoice
+                        key={group}
+                        label={groupLabel(group)}
+                        count={familyCounts?.[group]}
+                        selected={families.includes(group)}
+                        onClick={() =>
+                          onStructuredFiltersChange({
+                            ...structuredFilters,
+                            families: toggleValue(families, group),
+                          })
+                        }
+                      />
+                    ),
+                  )
                 : null}
               {/* A carousel is a set of images or videos, not a file format, so it stays a
                   media-type choice beside the groups. */}
