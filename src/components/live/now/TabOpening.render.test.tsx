@@ -103,6 +103,38 @@ describe('TabOpening', () => {
     expect(screen.getAllByTestId('live-tab-bar')).toHaveLength(2);
   });
 
+  // P2 a (owner 2027-01-01): a lone channel is drawn against its own window before: the same
+  // channel's colour, that window's block muted, this window's block as always.
+  it('draws a lone channel against its own window before, that block muted', () => {
+    const lone = row('meta_ads', 'Meta', 5_000, 50, 100);
+    const delta = (value: number, baseline: number) => ({
+      value,
+      kind: 'percent' as const,
+      direction: value < 0 ? ('down' as const) : ('up' as const),
+      baseline,
+    });
+    lone.cells.results.figure = { ...count('Contactos', 50), delta: delta(25, 40) };
+    lone.cells.cpr.figure = { ...money('Costo por contacto', 100), delta: delta(-20, 125) };
+    draw([
+      moduleOf('paid-channels-glance', {
+        columns: [{ key: 'platform', label: 'Canal', kind: 'text' }],
+        rows: [lone],
+      }),
+    ]);
+    const bars = screen.getAllByTestId('live-tab-bar');
+    expect(bars).toHaveLength(2);
+    expect(bars.map((bar) => bar.dataset.earlier)).toEqual(['true', undefined]);
+    expect(bars.map((bar) => bar.style.background)).toEqual([
+      'var(--live-platform-meta)',
+      'var(--live-platform-meta)',
+    ]);
+    expect(bars[0]?.style.opacity).toBe('0.45');
+    expect(bars[1]?.style.opacity).toBe('');
+    const proof = screen.getByTestId('live-tab-proof');
+    expect(proof.textContent).toContain('Semana anterior');
+    expect(proof.textContent).toContain('Últimos 7 días');
+  });
+
   it('shows the change before → after only when asked, and asks Jaina to prepare it, nothing more', () => {
     const { asked, headline } = draw(paidModules());
     expect(screen.getByText('Pasar 10% de la inversión de Meta a Google')).toBeTruthy();
