@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { cardCopyFor } from './cardCopy';
 import { executeCopyFor } from './copy';
+import { portfolioCopyFor } from './portfolioCopy';
 
 // Product copy in Spanish says «tú» (es-MX), never «vos». The Ejecutar card and board said
 // «Elegí responsable», «Pedíselo… aplicalo», «Probá de nuevo», «escribí… aprobalo» (fase1-prod,
@@ -28,6 +29,7 @@ describe('Ejecutar speaks Spanish with «tú»', () => {
   for (const [name, copy] of [
     ['executeCopyFor(es)', executeCopyFor('es')],
     ['cardCopyFor(es)', cardCopyFor('es')],
+    ['portfolioCopyFor(es)', portfolioCopyFor('es')],
   ] as const) {
     it(`${name} has no voseo`, () => {
       const strings: Array<[string, string]> = [];

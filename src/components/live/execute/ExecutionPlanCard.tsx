@@ -60,6 +60,7 @@ import { executeCopyFor } from './copy';
 import { openExecute } from './events';
 import { diffRowWords } from './format';
 import { InternalChip, OriginChip, useExecuteRunner } from './parts';
+import { isPortfolioPlan, PortfolioPlanCard } from './PortfolioPlanCard';
 import { EX_LINK, exButton, exStatus, type StatusTone } from './styles';
 
 const MAX_STEPS = 3;
@@ -102,10 +103,18 @@ export function adminWhyOf(execution: Execution, language: 'es' | 'en'): string[
   return [...new Set(reasons.filter(Boolean))];
 }
 
-/** The chat's part, parsed at the boundary: a frame that does not read draws nothing. */
+/**
+ * The chat's part, parsed at the boundary: a frame that does not read draws nothing. A plan whose
+ * one step is an Optimizer portfolio draws the «Armar portafolio» layout (PortfolioPlanCard).
+ */
 export function ExecutionPlanCard({ data }: { data: unknown }) {
   const frame = liveExecutionPlanFrameSchema.safeParse(data);
-  return frame.success ? <PlanCard frame={frame.data} /> : null;
+  if (!frame.success) return null;
+  return isPortfolioPlan(frame.data.execution) ? (
+    <PortfolioPlanCard frame={frame.data} />
+  ) : (
+    <PlanCard frame={frame.data} />
+  );
 }
 
 function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
