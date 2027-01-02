@@ -7,13 +7,25 @@ import { externalPathname, isLocalizedPage } from './paths';
 import { resolveUiLocale } from './routing';
 
 describe('UI locale resolution', () => {
-  it('uses explicit browser preference, account preference, browser negotiation, then English', () => {
-    expect(resolveUiLocale({ cookie: 'es', account: 'pt-BR', acceptLanguage: 'en' })).toBe('es');
+  it('uses the account choice, then this browser, then browser negotiation, then English', () => {
+    expect(resolveUiLocale({ cookie: 'es', account: 'pt-BR', acceptLanguage: 'en' })).toBe('pt-BR');
     expect(resolveUiLocale({ cookie: 'invalid', account: 'pt-BR', acceptLanguage: 'es' })).toBe(
       'pt-BR',
     );
+    expect(resolveUiLocale({ cookie: 'es', account: 'invalid', acceptLanguage: 'en' })).toBe('es');
     expect(resolveUiLocale({ acceptLanguage: 'fr, es-MX;q=0.9, en;q=0.5' })).toBe('es');
     expect(resolveUiLocale({ cookie: '__proto__', account: null })).toBe('en');
+  });
+  it('lets a stale browser cookie never outvote the account (one language for app and Live)', () => {
+    // A cookie pinned on a first visit (or on another device) used to win over the account,
+    // so the app read English while Live, reading the account, read Spanish.
+    expect(resolveUiLocale({ cookie: 'en', account: 'es', acceptLanguage: 'en-US' })).toBe('es');
+  });
+  it('reads the old Live cookie only while the account holds no choice', () => {
+    expect(resolveUiLocale({ account: 'en', liveCookie: 'es', cookie: 'en' })).toBe('en');
+    expect(resolveUiLocale({ liveCookie: 'es', cookie: 'en', acceptLanguage: 'en' })).toBe('es');
+    expect(resolveUiLocale({ liveCookie: 'pt-BR', cookie: 'en' })).toBe('en');
+    expect(resolveUiLocale({ liveCookie: 'fr', acceptLanguage: 'es' })).toBe('es');
   });
   it('handles weighted regional preferences, exclusions, malformed values and unsupported languages', () => {
     expect(matchBrowserLocale('es;q=0, pt-PT;q=0.5, en;q=0.9')).toBe('en');

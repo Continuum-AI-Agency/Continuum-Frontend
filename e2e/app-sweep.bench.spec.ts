@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
+  assertBenchLocale,
   type MintedSession,
   mintSessionBundleForEmail,
   type PlaywrightStorageState,
@@ -388,6 +389,7 @@ test.describe('app:sweep — every navigable screen, per brand, phone and deskto
   test.beforeAll(async () => {
     session = await mintSessionBundleForEmail(SWEEP_EMAIL);
     latestState = session.state;
+    if (LOCALE) assertBenchLocale(session.accessToken, LOCALE, SWEEP_EMAIL);
     knownVisual = loadBaseline();
     notes.push(
       `user ${SWEEP_EMAIL}, theme ${THEME}, widths ${VIEWPORT_WIDTHS.join('/')}, settle ${SETTLE_MS} ms, base ${process.env.PLAYWRIGHT_BASE_URL}`,

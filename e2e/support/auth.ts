@@ -258,6 +258,30 @@ export function sessionClaimsOf(accessToken: string): {
 }
 
 /**
+ * The account's own interface language in a GoTrue access token (user_metadata.ui_locale), or null.
+ * It wins over a NEXT_LOCALE cookie (src/i18n/routing.ts resolveUiLocale), so a bench that forces
+ * a language with the cookie only gets it on an account without one.
+ */
+export function accountUiLocaleOf(accessToken: string): string | null {
+  const payload = accessToken.split('.')[1] ?? '';
+  const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+    user_metadata?: { ui_locale?: unknown };
+  };
+  const locale = claims.user_metadata?.ui_locale;
+  return typeof locale === 'string' ? locale : null;
+}
+
+/** Fails a bench whose forced language the account's own language would override. */
+export function assertBenchLocale(accessToken: string, wanted: string, who: string): void {
+  const own = accountUiLocaleOf(accessToken);
+  if (own && own !== wanted) {
+    throw new Error(
+      `[e2e/auth] ${who} reads in its own language (${own}), which wins over NEXT_LOCALE=${wanted}: use an account without a language, or give this one ${wanted}`,
+    );
+  }
+}
+
+/**
  * Pins the brand ONE session renders (brand_profiles.user_session_brands, tier 1 of
  * resolve_active_brand_for_session), the row the app itself writes on a session's first render.
  * Written with the service role so it works for the whole run: the bench's own access token
