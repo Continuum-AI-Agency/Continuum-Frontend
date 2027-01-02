@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'bun:test';
+import { createTranslator } from 'next-intl';
 
-import { deriveLiveStatusLabel, formatThoughtDuration, humanizeStage } from './thinkingUtils';
+import en from '../../../../../messages/scale/en.json';
+import es from '../../../../../messages/scale/es.json';
+import {
+  deriveLiveStatusLabel,
+  formatThoughtDuration,
+  formatToolLabel,
+  humanizeStage,
+} from './thinkingUtils';
 
 function entry(stage: string, data: Record<string, unknown> = {}) {
   return { stage, at: '2026-06-10T00:00:00.000Z', data };
@@ -72,5 +80,41 @@ describe('formatThoughtDuration', () => {
   it('ignores unparseable timestamps', () => {
     const reasoning = [entryAt('not-a-date'), entryAt('also-bad')];
     expect(formatThoughtDuration(reasoning)).toBeNull();
+  });
+});
+
+describe('formatToolLabel', () => {
+  const translators = {
+    en: createTranslator({ locale: 'en', messages: { scale: en }, namespace: 'scale' }),
+    es: createTranslator({ locale: 'es', messages: { scale: es }, namespace: 'scale' }),
+  };
+
+  it('uses the worded display name when the tool call carries one', () => {
+    expect(formatToolLabel('get_key_metrics', undefined, 'Key metrics')).toBe('Key metrics');
+    expect(formatToolLabel('router', translators.es, 'Elegir especialista')).toBe(
+      'Elegir especialista',
+    );
+  });
+
+  it('falls back to the tool name when the display name is missing or blank', () => {
+    expect(formatToolLabel('get_key_metrics')).toBe('get key metrics');
+    expect(formatToolLabel('get_key_metrics', undefined, null)).toBe('get key metrics');
+    expect(formatToolLabel('get_key_metrics', undefined, '')).toBe('get key metrics');
+    expect(formatToolLabel('get_key_metrics', undefined, '   ')).toBe('get key metrics');
+  });
+
+  it('names the router in English when no translator is given', () => {
+    expect(formatToolLabel('router')).toBe('Consulting the Council');
+  });
+
+  it('names the router in the reader\'s language', () => {
+    expect(formatToolLabel('router', translators.en)).toBe('Consulting the Council');
+    expect(formatToolLabel('router', translators.es)).toBe('Consultando al Consejo');
+  });
+
+  it('keeps the tool\'s own name in every language', () => {
+    expect(formatToolLabel('get_campaign_insights', translators.es)).toBe('get campaign insights');
+    expect(formatToolLabel('search', translators.en)).toBe('search');
+    expect(formatToolLabel('', translators.es)).toBe('');
   });
 });
