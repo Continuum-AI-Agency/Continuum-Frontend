@@ -51,6 +51,8 @@ describe('an Optimizer portfolio step', () => {
       { name: 'Remarketing 30 días', reason: 'in_portfolio', portfolio: 'Remarketing · CPA' },
       { name: 'Prospección Advantage', reason: 'campaign_budget' },
       { name: 'Tienda · Catálogo', reason: 'other_result' },
+      // Its own budget is a whole-flight total: the Optimizer only moves a daily budget.
+      { name: 'Verano · Presupuesto total', reason: 'lifetime_budget' },
     ];
     expect(optimizerPortfolioParamsSchema.parse({ ...PARAMS, leftOut }).leftOut).toEqual(leftOut);
     expect(

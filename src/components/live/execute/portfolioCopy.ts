@@ -79,7 +79,9 @@ const ES = {
         : `«${row.name}» ya está en otro portafolio`
       : row.reason === 'campaign_budget'
         ? `«${row.name}» tiene presupuesto de campaña`
-        : `«${row.name}» busca otro resultado`,
+        : row.reason === 'lifetime_budget'
+          ? `«${row.name}» tiene presupuesto total, no diario`
+          : `«${row.name}» busca otro resultado`,
   free: 'Sin costo en créditos',
   reversible: 'Se puede deshacer',
   adminTurnsOn: 'Lo activa un admin',
@@ -161,7 +163,9 @@ const EN: typeof ES = {
         : `“${row.name}” is already in another portfolio`
       : row.reason === 'campaign_budget'
         ? `“${row.name}” has a campaign budget`
-        : `“${row.name}” buys another result`,
+        : row.reason === 'lifetime_budget'
+          ? `“${row.name}” has a lifetime budget, not a daily one`
+          : `“${row.name}” buys another result`,
   free: 'No credit cost',
   reversible: 'Can be undone',
   adminTurnsOn: 'An admin turns it on',

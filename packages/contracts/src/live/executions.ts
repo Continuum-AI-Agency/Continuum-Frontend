@@ -540,6 +540,9 @@ export const OPTIMIZER_PORTFOLIO_LEFT_OUT_REASONS = [
   'campaign_budget',
   'in_portfolio',
   'other_result',
+  /** Its own budget is a whole-flight total: the Optimizer moves daily budgets only, and the
+   *  total would be counted as one day's in the card's «Total diario» and autopilot's daily cap. */
+  'lifetime_budget',
 ] as const;
 
 export const optimizerPortfolioParamsSchema = z
@@ -571,7 +574,8 @@ export const optimizerPortfolioParamsSchema = z
       }),
     /**
      * The running ad sets the proposal left out, and why (the card's «Quedan fuera»): its budget is
-     * the campaign's, another portfolio holds it, or it buys another result. Never enrolled.
+     * the campaign's, another portfolio holds it, it buys another result, or its budget is a
+     * whole-flight total. Never enrolled.
      */
     leftOut: z
       .array(

@@ -191,6 +191,23 @@ describe('Por aprobar', () => {
     expect(screen.queryByTestId('execution-plan-see-execute')).toBeNull();
   });
 
+  it('names an ad set left out for its lifetime budget, in Spanish and in English', () => {
+    const leftOut = [{ name: 'Verano · Presupuesto total', reason: 'lifetime_budget' as const }];
+    render(<Card frame={frameOf(portfolioPlan({ params: { ...PORTFOLIO_PARAMS, leftOut } }))} />);
+    expect(text('portfolio-left-out')).toBe(
+      'Quedan fuera: «Verano · Presupuesto total» tiene presupuesto total, no diario.',
+    );
+    cleanup();
+    render(
+      <Card
+        frame={frameOf(portfolioPlan({ params: { ...PORTFOLIO_PARAMS, leftOut }, language: 'en' }))}
+      />,
+    );
+    expect(text('portfolio-left-out')).toBe(
+      'Left out: “Verano · Presupuesto total” has a lifetime budget, not a daily one.',
+    );
+  });
+
   it('says an ad set with no result, an unread spend, and no «Quedan fuera» when none stayed out', () => {
     const [first, second] = PORTFOLIO_PARAMS.adsets;
     const bare = portfolioPlan({
