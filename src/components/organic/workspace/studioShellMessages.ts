@@ -42,8 +42,8 @@ const en = {
 export type StudioShellMessages = typeof en;
 
 const es: StudioShellMessages = {
-  tabStudio: 'Studio',
-  panesLabel: 'Paneles de Studio',
+  tabStudio: 'Estudio',
+  panesLabel: 'Paneles del estudio',
   paneChat: 'Chat',
   paneCanvas: 'Lienzo',
   panePlanner: 'Planificador',

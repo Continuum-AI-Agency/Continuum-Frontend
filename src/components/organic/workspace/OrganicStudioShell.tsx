@@ -14,6 +14,7 @@ import {
 import type { GroupImperativeHandle, Layout } from 'react-resizable-panels';
 import {
   CalendarDays,
+  Check,
   Columns2,
   Maximize2,
   MessageSquare,
@@ -21,6 +22,7 @@ import {
   Shapes,
   X,
 } from '@/components/icons';
+import { TopbarMenuItem } from '@/components/live/header/TopbarMenu';
 import { Button } from '@/components/ui/button';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
@@ -194,7 +196,10 @@ export function StudioPaneToggles({
   onOpenChat?: () => void;
 }) {
   const uiText = useTranslations('organic.studioShell');
-  const { layout, togglePane, available } = controller;
+  const { layout, togglePane, available, dispatch, sheetOpen } = controller;
+  // Narrow, one pane shows at a time: the switch brings a pane on screen (chat opens its sheet)
+  // instead of opening or closing it, as the narrow studio's own row used to.
+  const shown = narrow ? narrowMainPane(layout, layout.stage ?? null) : null;
   return (
     <fieldset
       aria-label={uiText('panesLabel')}
@@ -202,9 +207,12 @@ export function StudioPaneToggles({
     >
       {available.map((pane) => {
         const Icon = PANE_ICONS[pane];
-        const open =
-          layout.panes.includes(pane) &&
-          (pane === 'chat' || !layout.stage || layout.stage === pane);
+        const open = narrow
+          ? pane === 'chat'
+            ? sheetOpen
+            : shown === pane
+          : layout.panes.includes(pane) &&
+            (pane === 'chat' || !layout.stage || layout.stage === pane);
         const label = uiText(PANE_LABEL_KEYS[pane]);
         return (
           <button
@@ -212,9 +220,14 @@ export function StudioPaneToggles({
             type="button"
             aria-label={label}
             aria-pressed={open}
-            title={open ? uiText('hidePane', { pane: label }) : uiText('showPane', { pane: label })}
+            title={
+              open && !narrow
+                ? uiText('hidePane', { pane: label })
+                : uiText('showPane', { pane: label })
+            }
             onClick={() => {
               if (narrow && pane === 'chat' && onOpenChat) onOpenChat();
+              else if (narrow) dispatch({ type: 'focus', pane });
               else void togglePane(pane);
             }}
             className={cn(
@@ -244,12 +257,44 @@ export function StudioPaneToggles({
   );
 }
 
+/**
+ * The same switches as rows of the top bar's «…», for a phone (Live's pattern: what does not fit
+ * the bar goes there). Chat opens its sheet; Canvas and Planner bring that pane on screen, the
+ * one showing carries a check.
+ */
+export function StudioPaneMenuItems({ controller }: { controller: StudioLayoutController }) {
+  const uiText = useTranslations('organic.studioShell');
+  const { layout, available, dispatch } = controller;
+  const shown = narrowMainPane(layout, layout.stage ?? null);
+  return available.map((pane) => {
+    const Icon = PANE_ICONS[pane];
+    return (
+      <TopbarMenuItem
+        key={pane}
+        icon={<Icon />}
+        trail={pane === shown ? <Check aria-hidden="true" /> : undefined}
+        onClick={() => dispatch({ type: 'focus', pane })}
+        data-testid={`organic-menu-pane-${pane}`}
+        data-active={pane === shown ? 'true' : undefined}
+      >
+        {uiText(PANE_LABEL_KEYS[pane])}
+      </TopbarMenuItem>
+    );
+  });
+}
+
 type OrganicStudioShellProps = {
   brandId: string;
   controller: StudioLayoutController;
   chatSlot?: ReactNode;
   plannerSlot: ReactNode;
   initialRoomId?: string | null;
+  /**
+   * The narrow studio's own row (the Canvas | Planner switch and «Abrir chat»). Off where the
+   * page's top bar already carries those switches (its pane switch, or «…» on a phone), so the
+   * page keeps one bar.
+   */
+  paneRow?: boolean;
 };
 
 export function OrganicStudioShell({
@@ -258,6 +303,7 @@ export function OrganicStudioShell({
   chatSlot,
   plannerSlot,
   initialRoomId,
+  paneRow = true,
 }: OrganicStudioShellProps) {
   const narrow = useMediaQuery(NARROW_STUDIO_QUERY);
   const workspace = useStudioWorkspace();
@@ -283,6 +329,7 @@ export function OrganicStudioShell({
       chatSlot={chatSlot}
       plannerSlot={plannerSlot}
       initialRoomId={initialRoomId}
+      paneRow={paneRow}
     />
   ) : (
     <WideStudio
@@ -583,6 +630,7 @@ function NarrowStudio({
   chatSlot,
   plannerSlot,
   initialRoomId,
+  paneRow,
 }: StudioViewProps) {
   const uiText = useTranslations('organic.studioShell');
   const { layout, dispatch, sheetOpen, setSheetOpen } = controller;
@@ -592,7 +640,7 @@ function NarrowStudio({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {mains.length > 1 || chatOpen ? (
+      {paneRow && (mains.length > 1 || chatOpen) ? (
         <div className="flex h-10 shrink-0 items-center gap-2 border-b px-[var(--card-pad)]">
           {mains.length > 1 ? (
             <div className="inline-flex rounded-lg border bg-muted/40 p-0.5">
