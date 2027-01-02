@@ -80,7 +80,6 @@ import { useConnectionHealth } from '../suggest/api';
 import { listenForLiveSheets } from '../tools/events';
 import { FatigueAction } from '../usecases/FatigueAction';
 import type { LiveHeaderSheet } from './LiveHeaderSheets';
-import { TOPBAR_PHONE_QUERY } from './LiveTabs';
 import { relativeTimeShort } from './relativeTimeShort';
 import { SavedPanelSubmenu } from './SavedPanelSubmenu';
 import {
@@ -97,7 +96,13 @@ import {
   TopbarSubmenuTrigger,
 } from './TopbarMenu';
 import '../tokens.generated.css';
-import { TOPBAR_FOCUS, TOPBAR_VSEP, topbarChip, topbarIconButton } from './topbarStyles';
+import {
+  TOPBAR_FOCUS,
+  TOPBAR_PHONE_QUERY,
+  TOPBAR_VSEP,
+  topbarChip,
+  topbarIconButton,
+} from './topbarStyles';
 
 const SheetsPart = lazyPart('LiveHeaderSheets', () =>
   import('./LiveHeaderSheets').then((loaded) => loaded.LiveHeaderSheets),

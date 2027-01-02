@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import React, { startTransition } from 'react';
 import { CreativeWorkspaceProvider } from '@/components/organic/CreativeWorkspaceContext';
 import { useGenerationJobsRealtime } from '@/components/organic/hooks/useGenerationJobsRealtime';
+import { OrganicTopBar, type OrganicTopBarSection } from '@/components/organic/OrganicTopBar';
 import {
   OpenPlannerDraftProvider,
   useWorkspaceOpenPlannerDraft,
@@ -13,6 +14,7 @@ import {
 import {
   NARROW_STUDIO_QUERY,
   OrganicStudioShell,
+  StudioPaneMenuItems,
   StudioPaneToggles,
   useStudioLayoutController,
 } from '@/components/organic/workspace/OrganicStudioShell';
@@ -176,62 +178,52 @@ function OrganicWorkspace({
     rules: rulesSlot,
   };
 
+  // The studio's pane switch belongs to the studio: it shows only while the studio is open.
+  const studioOpen = activeView === 'studio' && Boolean(brandId);
+  const sections: OrganicTopBarSection<OrganicView>[] = (
+    ['studio', ...secondaryViews] as OrganicView[]
+  ).map((view) => ({
+    view,
+    label: view === 'studio' ? uiText('studioShell.tabStudio') : uiText(SECONDARY_LABELS[view]),
+    buttonProps:
+      view === 'metrics'
+        ? {
+            onPointerEnter: warmMetrics,
+            onFocus: warmMetrics,
+            'data-tour-id': 'organic-metrics-tab',
+          }
+        : // Rules mounts (hidden) on intent, so its chunk and rules load before the click.
+          view === 'rules'
+          ? intentProps(() => markShown('rules'))
+          : undefined,
+  }));
+
   return (
     <OpenPlannerDraftProvider value={openPlannerDraft}>
-      <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-background">
-        <div className="flex min-h-10 items-center justify-between gap-[var(--app-shell-gap)] border-b px-[var(--card-pad)] py-[var(--app-shell-pad-block)]">
-          <h1 className="truncate text-sm font-semibold tracking-tight sm:text-base">
-            {uiText('organic_89b8cb6')}
-          </h1>
-
-          {/* At phone width the tabs scroll inside their own strip: overflowing the header
-            lets a focus or click scroll the whole workspace sideways under the planner. */}
-          <div className="flex min-w-0 items-center gap-2">
-            {activeView === 'studio' && brandId ? (
+      {/* A column, not a grid: the bar is portalled into the app header, so it usually takes
+        no place here; only without a header does it stand as this page's first row. */}
+      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
+        <OrganicTopBar
+          sections={sections}
+          active={activeView}
+          onSelect={showView}
+          label={uiText('organic_workspace_d0b8421')}
+          moreLabel={uiText('workspaceMore')}
+          tools={
+            studioOpen ? (
               <StudioPaneToggles
                 controller={studio}
                 narrow={narrow}
                 onOpenChat={() => dispatchLayout({ type: 'focus', pane: 'chat' })}
               />
-            ) : null}
-            <nav
-              className="inline-flex min-w-0 overflow-x-auto rounded-lg border bg-muted/40 p-0.5"
-              aria-label={uiText('organic_workspace_d0b8421')}
-            >
-              {(['studio', ...secondaryViews] as OrganicView[]).map((view) => {
-                const isActive = activeView === view;
-                return (
-                  <button
-                    key={view}
-                    type="button"
-                    onPointerEnter={view === 'metrics' ? warmMetrics : undefined}
-                    onFocus={view === 'metrics' ? warmMetrics : undefined}
-                    data-tour-id={view === 'metrics' ? 'organic-metrics-tab' : undefined}
-                    // Rules mounts (hidden) on intent, so its chunk and rules load before the click.
-                    {...(view === 'rules' ? intentProps(() => markShown('rules')) : {})}
-                    onClick={() => showView(view)}
-                    className={cn(
-                      'h-7 shrink-0 rounded-md px-3 text-xs font-medium transition-colors sm:h-8 sm:px-3.5 sm:text-sm',
-                      isActive
-                        ? 'bg-background text-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground',
-                    )}
-                    aria-pressed={isActive}
-                  >
-                    {view === 'studio'
-                      ? uiText('studioShell.tabStudio')
-                      : uiText(SECONDARY_LABELS[view])}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
-        </div>
-
+            ) : null
+          }
+          menuItems={studioOpen ? <StudioPaneMenuItems controller={studio} /> : null}
+        />
         <ViewTransition>
           {/* Inline padding lives on each slot, not here: the metrics tab and the studio's
             panes are full-bleed and must not pay the shell gutter a second time. */}
-          <div className="min-h-0 overflow-hidden py-[var(--app-shell-pad-block)]">
+          <div className="min-h-0 flex-1 overflow-hidden py-[var(--app-shell-pad-block)]">
             {/* The studio is always mounted: the planner is the default surface, and a chat
               or canvas mid-task must survive a look at metrics. */}
             <div
@@ -246,6 +238,7 @@ function OrganicWorkspace({
                   chatSlot={agentSlot}
                   plannerSlot={plannerSlot}
                   initialRoomId={initialRoomId}
+                  paneRow={false}
                 />
               ) : (
                 <div className="h-full w-full min-h-0 overflow-hidden px-[var(--card-pad)]">

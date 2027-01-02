@@ -39,7 +39,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 import {
   Archive,
   Bookmark,
@@ -62,7 +61,7 @@ import {
   Sprout,
 } from '@/components/icons';
 import { useShareCopy } from '@/components/live/share/copy';
-import { APP_HEADER_MODULE_SLOT_ID } from '@/components/navigation/routes';
+import { AppHeaderSlot } from '@/components/navigation/AppHeaderSlot';
 import type { LiveToolTab } from '@/components/navigation/toolCatalog';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -92,7 +91,7 @@ import {
   TopbarMenuSeparator,
   TopbarMenuTrigger,
 } from './TopbarMenu';
-import { topbarTab } from './topbarStyles';
+import { TOPBAR_PHONE_QUERY, topbarTab } from './topbarStyles';
 import { useTabPrefetch } from './useTabPrefetch';
 
 const ShareDialogPart = lazyPart('ShareDialog', () =>
@@ -110,9 +109,6 @@ const ArchiveDialogPart = lazyPart('ArchiveDialog', () =>
   import('../canvases/ArchiveDialog').then((loaded) => loaded.ArchiveDialog),
 );
 preloadWhenIdle([ShareDialogPart, TemplateDialogPart, SaveCanvasDialogPart, ArchiveDialogPart]);
-
-/** The phone layout: the tabs scroll sideways and every target is 44px tall. */
-export const TOPBAR_PHONE_QUERY = '(max-width: 639.98px)';
 
 export { type StarterKind, starterKindOf, tabCanvases } from '../canvases/starters';
 
@@ -867,40 +863,21 @@ export function LiveTabs({
   );
 }
 
-type SlotLookup =
-  | { status: 'pending' }
-  | { status: 'found'; slot: HTMLElement }
-  | { status: 'none' };
-
 /**
  * The tabs and the open panel's tools in the app header's slot: one bar. Without a header (a host that renders none) they
  * stand as the page's own first row, in the same bar, so nothing they carry is lost.
  */
 export function LiveTabsInHeader(props: LiveTabsProps) {
-  const [lookup, setLookup] = useState<SlotLookup>({ status: 'pending' });
-  useEffect(() => {
-    const slot = document.getElementById(APP_HEADER_MODULE_SLOT_ID);
-    setLookup(slot ? { status: 'found', slot } : { status: 'none' });
-  }, []);
-  if (lookup.status === 'pending') return null;
   const { tools, ...tabProps } = props;
-  const row = (
-    <div
-      className="flex h-full min-w-0 flex-1 items-center gap-[8px]"
-      data-testid="live-topbar-row"
-    >
-      <LiveTabs {...tabProps} />
-      {tools}
-    </div>
-  );
-  if (lookup.status === 'found') return createPortal(row, lookup.slot);
   return (
-    <div
-      className={cn(
-        'flex h-[43px] shrink-0 items-center border-b border-[var(--live-chrome-line)] bg-[var(--live-surface)] px-[12px]',
-      )}
-    >
-      {row}
-    </div>
+    <AppHeaderSlot fallbackClassName="flex h-[43px] shrink-0 items-center border-b border-[var(--live-chrome-line)] bg-[var(--live-surface)] px-[12px]">
+      <div
+        className="flex h-full min-w-0 flex-1 items-center gap-[8px]"
+        data-testid="live-topbar-row"
+      >
+        <LiveTabs {...tabProps} />
+        {tools}
+      </div>
+    </AppHeaderSlot>
   );
 }
