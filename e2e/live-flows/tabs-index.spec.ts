@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, type LiveFlow, test } from './fixtures';
-import { PROJECT_TABS } from './mock/scenarios';
+import { CLAUDE_BOARD_NAME, e2eCanvasId, PROJECT_TABS } from './mock/scenarios';
 
 // The Live tab row and each tab's index (tab-index-build, owner pick A 12-28; navigation v2,
 // 2027-01-01): the row holds Ahora and the tabs people made, and pressing Ahora opens its index.
@@ -211,6 +211,20 @@ test.describe('tab row and tab index on a phone', () => {
     const box = await panel.boundingBox();
     expect(box?.y ?? 0).toBeGreaterThan(40);
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+  });
+});
+
+test.describe('a board Claude opened', () => {
+  test('shows as new in the row, and the notice’s «Abrir» opens it', async ({ live, page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await live.open('claude-board');
+    const fresh = page.locator('[data-testid="live-tab"][data-fresh="true"]');
+    await expect(fresh).toHaveText(CLAUDE_BOARD_NAME);
+    await expect(fresh.getByTestId('live-tab-fresh')).toBeVisible();
+    await expect(page.getByText(`Claude abrió un tablero: «${CLAUDE_BOARD_NAME}»`)).toBeVisible();
+    await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`canvas=${e2eCanvasId(8, 7)}`));
+    await expect(page.getByTestId('live-tab-fresh')).toHaveCount(0);
   });
 });
 

@@ -362,7 +362,12 @@ type Init = {
   ahora: AhoraKind;
   pause?: LiveNowPause;
   health?: LiveSuggestHealthResponse;
+  /** A board a Claude conversation made five minutes ago (navigation v2, mockups 08/12). */
+  claudeBoard?: boolean;
 };
+
+/** The Backend's name for a Claude conversation's board (App/mcp/shared/liveConversation.ts). */
+export const CLAUDE_BOARD_NAME = 'Claude · 1 ene · Ventas por ciudad';
 
 const NO_HEALTH: LiveSuggestHealthResponse = { lights: [], affectedModules: [] };
 
@@ -431,6 +436,11 @@ function brandScenario(init: Init): Scenario {
     ),
     ...PROJECT_TABS.map((name, index) => tab(index + 4, name, tabModules('organic'), user.id)),
   ];
+  if (init.claudeBoard) {
+    const claude = tab(7, CLAUDE_BOARD_NAME, tabModules('paid'), user.id);
+    claude.canvas.createdAt = new Date(Date.parse(clock) - 5 * 60_000).toISOString();
+    tabs.push(claude);
+  }
   const executions = executeViewsOf(brand.id);
   const pause = init.pause ?? null;
   const health = init.health ?? NO_HEALTH;
@@ -537,6 +547,7 @@ const SCENARIOS: Scenario[] = [
   brandScenario({ n: 4, key: 'neither', ahora: 'neither' }),
   brandScenario({ n: 5, key: 'quiet', ahora: 'quiet' }),
   brandScenario({ n: 6, key: 'paused', ahora: 'paused', pause: PAUSE }),
+  brandScenario({ n: 8, key: 'claude-board', ahora: 'both', claudeBoard: true }),
   brandScenario({
     n: 7,
     key: 'broken',

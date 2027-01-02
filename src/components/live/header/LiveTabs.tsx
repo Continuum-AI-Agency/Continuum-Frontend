@@ -58,6 +58,7 @@ import { useRouter } from '@/i18n/navigation';
 import { useLiveCanvases, useRenameLiveCanvas, useSetLiveCanvasLock } from '@/lib/live/api';
 import { isArchiveUnavailable, useSetLiveCanvasArchived } from '@/lib/live/archive';
 import { useAfterIdle } from '@/lib/live/useAfterIdle';
+import { cn } from '@/lib/utils';
 import { useCallTabMarks } from '../calllive/hooks';
 import { BoardPrivacyMenuItems, useCanSetBoardPrivacy } from '../canvases/BoardPrivacy';
 import { CanvasNameDialog } from '../canvases/CanvasNameDialog';
@@ -68,6 +69,7 @@ import { type SheetAction, TabIndexSheet } from '../index/TabIndexSheet';
 import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { useLiveContext } from '../shell/LiveContext';
 import { USECASE_ICON } from '../usecases/UseCasePicker';
+import { useFreshBoards } from './freshBoards';
 import {
   TopbarContextMenu,
   TopbarContextMenuContent,
@@ -141,6 +143,8 @@ type Tab = {
   /** Wears the lock glyph: a panel a person locked. */
   locked: boolean;
   canvas: LiveCanvas | null;
+  /** A board a Claude conversation opened, not opened here yet (freshBoards): outlined, a dot. */
+  fresh?: boolean;
 };
 
 /** The «Herramientas» a tab's index ends with: Ahora's; a tab a person made has none. */
@@ -152,11 +156,13 @@ const TAB_CHEVRON = 'size-[13px]! -mr-[3px] -ml-[2px] opacity-75 transition-tran
 function TabLabel({
   tab,
   frozenLabel,
+  newLabel,
   measure = false,
   chevron = false,
 }: {
   tab: Tab;
   frozenLabel: string;
+  newLabel?: string;
   /** The invisible copy that is only measured: no name, no test id. */
   measure?: boolean;
   /** The open tab wears the chevron of its index. */
@@ -174,10 +180,22 @@ function TabLabel({
             : { 'aria-label': frozenLabel, role: 'img', 'data-testid': 'live-tab-frozen' })}
         />
       ) : null}
+      {tab.fresh ? (
+        <span
+          className="size-[6px] shrink-0 rounded-full bg-[var(--live-chrome-accent)]"
+          {...(measure
+            ? { 'aria-hidden': true }
+            : { role: 'img', 'aria-label': newLabel, 'data-testid': 'live-tab-fresh' })}
+        />
+      ) : null}
       {chevron ? <ChevronDown aria-hidden="true" className={TAB_CHEVRON} /> : null}
     </>
   );
 }
+
+/** A new board's tab (mockups 08/12): outlined in violet until it is opened. */
+const FRESH_TAB =
+  'data-[fresh=true]:shadow-[inset_0_0_0_1.5px_var(--live-chrome-accent)] data-[fresh=true]:text-[var(--live-chrome-ink)]';
 
 /** A saved panel's own menu, on its tab. */
 function SavedTabMenu({
@@ -308,6 +326,29 @@ export function LiveTabs({
   // A board a call runs on shows the red dot; a board kept for the next call, a bookmark (calllive).
   const callMarks = useCallTabMarks(brandId, idle && canvases === undefined);
 
+  // A board a Claude conversation opened is new until it is opened here (mockups 08/12).
+  const customs = useMemo(() => customTabCanvases(canvases ?? read.data), [canvases, read.data]);
+  const { fresh, toAnnounce, announced } = useFreshBoards(
+    brandId,
+    customs,
+    inSessions || inExecute ? null : canvasId,
+  );
+  useEffect(() => {
+    for (const id of toAnnounce) {
+      const board = customs.find((canvas) => canvas.id === id);
+      if (!board) continue;
+      announced(id);
+      toast?.show({
+        title: t('live_claude_board_title', { name: board.name }),
+        description: t('live_claude_board_body'),
+        variant: 'info',
+        durationMs: 10_000,
+        dedupeKey: `claude-board:${id}`,
+        action: { label: t('live_claude_board_open'), onClick: () => onOpenCanvas(id) },
+      });
+    }
+  }, [toAnnounce, customs, announced, toast, t, onOpenCanvas]);
+
   const tabs = useMemo<Tab[]>(() => {
     const panel = (canvas: LiveCanvas): Tab => {
       const useCase = liveUseCaseOf(canvas);
@@ -329,8 +370,16 @@ export function LiveTabs({
         ),
         locked: canvas.locked,
         canvas,
+        fresh: fresh.has(canvas.id),
       };
     };
+    // A phone puts a new board right after Ahora, where the strip shows it (mockup 12).
+    const ordered = phone
+      ? [
+          ...customs.filter((canvas) => fresh.has(canvas.id)),
+          ...customs.filter((canvas) => !fresh.has(canvas.id)),
+        ]
+      : customs;
     return [
       {
         id: null,
@@ -339,9 +388,9 @@ export function LiveTabs({
         locked: false,
         canvas: null,
       },
-      ...customTabCanvases(canvases ?? read.data).map(panel),
+      ...ordered.map(panel),
     ];
-  }, [canvases, read.data, t, callMarks]);
+  }, [customs, fresh, phone, t, callMarks]);
   // A starter board or Ejecutar (the left menu's) on screen: none of these tabs is the open one.
   const activeIndex = inSessions || inExecute ? -1 : tabs.findIndex((tab) => tab.id === canvasId);
 
@@ -379,7 +428,9 @@ export function LiveTabs({
     if (phone || room === null || room <= 0 || widths.length !== tabs.length) {
       return { visible: tabs.map((_, index) => index), hidden: [] as number[] };
     }
-    return fitTabs(widths, room - extras.plus, extras.more, activeIndex, [0]);
+    // Ahora and a new Claude board stay in sight (mockup 08).
+    const pinned = tabs.flatMap((tab, index) => (index === 0 || tab.fresh ? [index] : []));
+    return fitTabs(widths, room - extras.plus, extras.more, activeIndex, pinned);
   }, [phone, room, widths, tabs, extras, activeIndex]);
 
   // The phone's strip: «+N» counts its tabs out of view, and the open tab scrolls into it.
@@ -408,6 +459,7 @@ export function LiveTabs({
   }, [phone, tabs]);
 
   const frozenLabel = t('live_canvases_locked');
+  const newLabel = t('live_tab_new');
   const prefetch = useTabPrefetch();
   // A board tab other than the open one reads ahead of its click (useTabPrefetch).
   const prefetchOf = (tab: Tab, active: boolean) => (active ? undefined : prefetch(tab.id));
@@ -460,6 +512,7 @@ export function LiveTabs({
       'data-testid': tab.id ? 'live-tab' : 'live-tab-now',
       'data-canvas-id': tab.id ?? undefined,
       'data-active': active ? 'true' : undefined,
+      'data-fresh': tab.fresh && !active ? 'true' : undefined,
       ...prefetchOf(tab, active),
     };
     // A phone has no index menu: a tab opens its panel, and the open one opens the sheet. No
@@ -470,9 +523,9 @@ export function LiveTabs({
         type="button"
         {...common}
         onClick={() => (active ? setSheetOpen(true) : openTab(tab))}
-        className={topbarTab(active, 'shrink-0')}
+        className={topbarTab(active, cn('shrink-0', FRESH_TAB))}
       >
-        <TabLabel tab={tab} frozenLabel={frozenLabel} />
+        <TabLabel tab={tab} frozenLabel={frozenLabel} newLabel={newLabel} />
       </button>
     ) : (
       // A tab opens its panel and, on the same press, its index (the menu's own trigger behaviour:
@@ -488,9 +541,12 @@ export function LiveTabs({
           pressedKey.current = key;
           openTab(tab);
         }}
-        className={topbarTab(active, 'data-[popup-open]:[&>svg:last-child]:rotate-180')}
+        className={topbarTab(
+          active,
+          cn('data-[popup-open]:[&>svg:last-child]:rotate-180', FRESH_TAB),
+        )}
       >
-        <TabLabel tab={tab} frozenLabel={frozenLabel} chevron={active} />
+        <TabLabel tab={tab} frozenLabel={frozenLabel} newLabel={newLabel} chevron={active} />
       </TopbarMenuTrigger>
     );
     if (!tab.canvas) return button;

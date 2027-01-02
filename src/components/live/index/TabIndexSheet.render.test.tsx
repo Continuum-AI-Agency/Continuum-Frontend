@@ -45,8 +45,14 @@ mock.module('next/navigation', () => ({
   usePathname: () => '',
   useParams: () => ({ locale: 'es' }),
 }));
+type ShownToast = {
+  title: string;
+  description?: string;
+  action?: { label: string; onClick: () => void };
+};
+const toasts: ShownToast[] = [];
 mock.module('@/components/ui/ToastProvider', () => ({
-  useToastContext: () => ({ show: () => {} }),
+  useToastContext: () => ({ show: (toast: ShownToast) => toasts.push(toast) }),
 }));
 
 let LiveTabs: typeof import('../header/LiveTabs').LiveTabs;
@@ -181,6 +187,8 @@ afterEach(() => {
   store.resetTabIndexStore();
   scrolled.mockRestore();
   opened.length = 0;
+  toasts.length = 0;
+  window.localStorage.clear();
 });
 
 const sheet = () => screen.queryByTestId('live-tabs-picker-menu');
@@ -406,5 +414,41 @@ describe('the phone’s bar', () => {
     expect(more.textContent).toBe('');
     await tap(more);
     await until(() => sheet() !== null);
+  });
+});
+
+// Mockups 08/12: a board a Claude conversation just opened is new until it is opened here.
+describe('a board Claude opened', () => {
+  const claudeBoard: LiveCanvas = {
+    ...board,
+    id: '5c1e0b9a-7d2f-4e3a-9b8c-1f2e3d4c5b6a',
+    name: 'Claude · 1 ene · Ventas por ciudad',
+    createdBy: '00000000-0000-4000-8000-0000000000aa',
+    createdAt: new Date().toISOString(),
+  };
+
+  it('comes right after Ahora on a phone, outlined with a dot, and the page says so once', async () => {
+    render(<Page canvases={[board, claudeBoard]} />);
+    await until(() => screen.queryByTestId('live-tab-fresh') !== null);
+    const tabs = within(screen.getByTestId('live-tabs-strip')).getAllByTestId('live-tab');
+    expect(tabs.map((tab) => tab.textContent?.startsWith('Claude'))).toEqual([true, false]);
+    expect(tabs[0]?.getAttribute('data-fresh')).toBe('true');
+    expect(within(tabs[0] as HTMLElement).getByTestId('live-tab-fresh')).toBeTruthy();
+    await until(() => toasts.length === 1);
+    expect(toasts[0]?.title).toBe('Claude abrió un tablero: «Claude · 1 ene · Ventas por ciudad»');
+    expect(toasts[0]?.description).toBe(dashboard.live_claude_board_body);
+    expect(toasts[0]?.action?.label).toBe(dashboard.live_claude_board_open);
+    await act(async () => toasts[0]?.action?.onClick());
+    expect(opened).toEqual([claudeBoard.id]);
+    await until(() => screen.queryByTestId('live-tab-fresh') === null);
+    expect(toasts).toHaveLength(1);
+  });
+
+  it('stays last in the row on a wide screen', async () => {
+    window.matchMedia = realMatchMedia;
+    render(<Page canvases={[board, claudeBoard]} />);
+    await until(() => screen.queryByTestId('live-tab-fresh') !== null);
+    const tabs = screen.getAllByTestId('live-tab');
+    expect(tabs.at(-1)?.textContent?.startsWith('Claude')).toBe(true);
   });
 });
