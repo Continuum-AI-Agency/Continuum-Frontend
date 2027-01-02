@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import React, { Suspense } from 'react';
 import { ClientRenderInbox } from '@/components/client-render/ClientRenderInbox';
+import { Menu } from '@/components/icons';
 import { ClientOnly } from '@/components/ui/ClientOnly';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { useToastContext } from '@/components/ui/ToastProvider';
@@ -76,14 +77,20 @@ export function AppTopBar({
       )}
       data-testid="app-top-bar"
     >
-      <SidebarTrigger className="-ml-1 self-center max-sm:size-[44px] md:hidden" />
+      <SidebarTrigger icon={<Menu />} className="-ml-1 self-center max-sm:size-[44px] md:hidden" />
       {brand}
       <span className={TOPBAR_VSEP} aria-hidden="true" />
       <div
         id={APP_HEADER_MODULE_SLOT_ID}
         className="flex h-full min-w-0 flex-1 items-center gap-2"
       />
-      {bell}
+      {/* Live's «…» carries the bell on a phone (navigation v2, mockups 09/11). */}
+      <span
+        className="contents max-sm:group-has-[[data-bell-in-menu]]/app-header:hidden"
+        data-testid="app-top-bar-bell"
+      >
+        {bell}
+      </span>
       {children}
     </header>
   );

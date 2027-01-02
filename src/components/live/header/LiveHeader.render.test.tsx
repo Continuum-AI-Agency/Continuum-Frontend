@@ -311,10 +311,38 @@ describe('LiveHeader — no Live | Canvas switch', () => {
     }
   });
 
+  // Navigation v2 (mockups 09/11): the phone's bar has no bell; «…» carries «Notificaciones».
+  it('on a phone "…" carries «Notificaciones» with the bell’s count, and opens the bell', async () => {
+    const { publishBellCount, onBellOpenRequest } = await import('../../notifications/bellBridge');
+    publishBellCount(3);
+    let opened = 0;
+    const stop = onBellOpenRequest(() => {
+      opened += 1;
+    });
+    window.matchMedia = phoneMatchMedia;
+    try {
+      render(<Page />);
+      expect(screen.getByTestId('live-header-menu').hasAttribute('data-bell-in-menu')).toBe(true);
+      const panel = await openMenu();
+      const row = within(panel).getByTestId('live-menu-notifications');
+      expect(row.textContent).toContain(common.notificationsTitle as string);
+      expect(row.textContent).toContain('3');
+      await act(async () => {
+        fireEvent.click(row);
+      });
+      await waitFor(() => expect(opened).toBe(1));
+    } finally {
+      stop();
+      publishBellCount(0);
+      window.matchMedia = realMatchMedia;
+    }
+  });
+
   it('a wide screen keeps the ring in the bar and no context row in "…"', async () => {
     render(<Page />);
     const panel = await openMenu();
     expect(panel.querySelector('[data-testid="live-menu-context"]')).toBeNull();
+    expect(panel.querySelector('[data-testid="live-menu-notifications"]')).toBeNull();
     expect(screen.getByTestId('context-meter-button')).toBeTruthy();
   });
 

@@ -191,4 +191,36 @@ test.describe('tab row and tab index on a phone', () => {
     const toolsBox = await tools.boundingBox();
     expect((toolsBox?.x ?? 0) >= (moreBox?.x ?? 0) + (moreBox?.width ?? 0)).toBe(true);
   });
+
+  // Mockups 04/09/11: ☰ opens the drawer; the bell leaves the bar and «…» carries it.
+  test('the bar holds ☰ and no bell; «…» › Notificaciones opens the bell’s panel', async ({
+    live,
+    page,
+  }) => {
+    await openLive(live);
+    const trigger = page.locator('[data-sidebar="trigger"]');
+    await expect(trigger).toBeVisible();
+    await expect(trigger.locator('.icon-menu')).toHaveCount(1);
+    await expect(page.getByTestId('notifications-trigger')).toBeHidden();
+    await page.getByTestId('live-header-menu').click();
+    await page.getByTestId('live-menu-notifications').click();
+    const panel = page
+      .locator('[data-slot="popover-content"]')
+      .filter({ hasText: 'Notificaciones' });
+    await expect(panel).toBeVisible();
+    const box = await panel.boundingBox();
+    expect(box?.y ?? 0).toBeGreaterThan(40);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+  });
+});
+
+test.describe('the bell on a wide screen', () => {
+  test('stays in the bar, and «…» has no Notificaciones row', async ({ live, page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openLive(live);
+    await expect(page.getByTestId('notifications-trigger')).toBeVisible();
+    await page.getByTestId('live-header-menu').click();
+    await expect(page.getByTestId('live-header-menu-panel')).toBeVisible();
+    await expect(page.getByTestId('live-menu-notifications')).toHaveCount(0);
+  });
 });

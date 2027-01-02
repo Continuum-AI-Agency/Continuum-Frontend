@@ -28,9 +28,10 @@
 
 import { type LiveCanvas, type LiveNowResponse, liveCanvasIsFixed } from '@continuum/contracts';
 import { useLocale, useTranslations } from 'next-intl';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Archive,
+  Bell,
   Calendar,
   Copy,
   Ear,
@@ -53,6 +54,7 @@ import {
   UserRoundCheck,
   UsersRound,
 } from '@/components/icons';
+import { requestBellOpen, useBellCount } from '@/components/notifications/bellBridge';
 import { useToastContext } from '@/components/ui/ToastProvider';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRouter } from '@/i18n/navigation';
@@ -267,6 +269,26 @@ function ContextMenuRow({ brandId, onOpen }: { brandId: string; onOpen: () => vo
   );
 }
 
+/**
+ * The bell on a phone (navigation v2, mockups 09/11): the bar has no room for it, so «…» carries
+ * it with the unread count. The bell opens once the menu has closed and handed focus back
+ * (`onPick`), or the returning focus would close it again.
+ */
+function NotificationsMenuRow({ onPick }: { onPick: () => void }) {
+  const t = useTranslations('common');
+  const unread = useBellCount();
+  return (
+    <TopbarMenuItem
+      icon={<Bell />}
+      trail={unread > 0 ? (unread > 9 ? '9+' : String(unread)) : null}
+      onClick={onPick}
+      data-testid="live-menu-notifications"
+    >
+      {t('notificationsTitle')}
+    </TopbarMenuItem>
+  );
+}
+
 /** "Actualizado hace 4 min", kept current while the page is open. */
 function useUpdatedAgo(iso: string | null | undefined): string | null {
   const locale = useLocale();
@@ -420,6 +442,7 @@ export function LiveHeader({
   const call = useCallListenState(brandId, idle && callOn);
   const callCopy = callLiveCopy(useCallLiveLocale());
   const [callStarting, setCallStarting] = useState(false);
+  const bellAfterClose = useRef(false);
   const callRow = callOn && call.access !== 'hidden';
   const callLive = callRow && call.live !== null;
   const review = onReviewStudio && canRun && studio && tab === 'now' ? onReviewStudio : null;
@@ -513,7 +536,14 @@ export function LiveHeader({
           {t('live_chat_toggle')}
         </button>
       ) : null}
-      <TopbarMenu onOpenChange={(open) => (open ? reach() : undefined)}>
+      <TopbarMenu
+        onOpenChange={(open) => (open ? reach() : undefined)}
+        onOpenChangeComplete={(open) => {
+          if (open || !bellAfterClose.current) return;
+          bellAfterClose.current = false;
+          window.requestAnimationFrame(requestBellOpen);
+        }}
+      >
         <TopbarMenuTrigger
           className={topbarIconButton(true)}
           aria-label={t('live_header_menu')}
@@ -521,6 +551,7 @@ export function LiveHeader({
           onPointerEnter={reach}
           onFocus={reach}
           data-testid="live-header-menu"
+          data-bell-in-menu=""
         >
           <Ellipsis aria-hidden="true" />
           {callLive ? (
@@ -538,7 +569,7 @@ export function LiveHeader({
           className="w-[314px] max-w-[calc(100vw-16px)]"
           data-testid="live-header-menu-panel"
         >
-          {callRow || (phone && (onChatOpenChange || !inExecute)) || review ? (
+          {callRow || phone || review ? (
             <>
               {callRow ? (
                 <CallListenRow
@@ -558,6 +589,13 @@ export function LiveHeader({
               ) : null}
               {phone && !inExecute ? (
                 <ContextMenuRow brandId={brandId} onOpen={() => setSheet('context')} />
+              ) : null}
+              {phone ? (
+                <NotificationsMenuRow
+                  onPick={() => {
+                    bellAfterClose.current = true;
+                  }}
+                />
               ) : null}
               {review && studio ? (
                 <TopbarMenuItem

@@ -440,8 +440,8 @@ Sidebar.displayName = 'Sidebar';
 
 const SidebarTrigger = React.forwardRef<
   React.ElementRef<typeof Button>,
-  React.ComponentProps<typeof Button>
->(({ className, onClick, ...props }, ref) => {
+  React.ComponentProps<typeof Button> & { icon?: React.ReactNode }
+>(({ className, onClick, icon, ...props }, ref) => {
   const uiText = useTranslations('common');
   const { toggleSidebar } = useSidebar();
 
@@ -458,7 +458,7 @@ const SidebarTrigger = React.forwardRef<
       }}
       {...props}
     >
-      <PanelLeft />
+      {icon ?? <PanelLeft />}
       <span className="sr-only">{uiText('toggle_sidebar_1d4c17d')}</span>
     </Button>
   );
