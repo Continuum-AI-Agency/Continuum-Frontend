@@ -69,6 +69,10 @@ describe('timeline edit names', () => {
     );
   });
 
+  it('names a placed text template by its Spanish name', () => {
+    expect(timelineEditLabel('Add Lower third', spanish, 'es')).toBe('Agregar Rótulo inferior');
+  });
+
   it('never shows an unknown English name in another language', () => {
     expect(timelineEditLabel('Reticulate splines', spanish, 'es')).toBe('Editar');
   });

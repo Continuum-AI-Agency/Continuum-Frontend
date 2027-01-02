@@ -6,6 +6,7 @@
 // this table, so the dozens of builders stay pure and a new builder that is not listed here
 // shows the generic "Edit" instead of leaking its English name.
 
+import { TEXT_TEMPLATES, type TextTemplateId } from '@continuum/contracts';
 import type { useTranslations } from 'next-intl';
 import { translateStudioMetadata } from '../../../utils/studioPresentation';
 
@@ -77,6 +78,11 @@ const OPS = new Set([
   'undo',
 ]);
 
+/** A placed text template names itself by its English label ("Add Lower third"). */
+const TEMPLATE_BY_LABEL = new Map(
+  (Object.keys(TEXT_TEMPLATES) as TextTemplateId[]).map((id) => [TEXT_TEMPLATES[id].label, id]),
+);
+
 const KEYFRAME_CHANNELS = new Set(['position', 'scale', 'rotation', 'opacity', 'volume']);
 
 const channel = (name: string, t: StudioText): string | null =>
@@ -142,7 +148,13 @@ function localized(label: string, t: StudioText): string | null {
   if (match) return t('timelineEditDeleteTrack', { name: match[1] });
 
   match = /^Add (.+)$/.exec(label);
-  if (match) return t('timelineEditAdd', { name: translateStudioMetadata(match[1], t) });
+  if (match) {
+    const template = TEMPLATE_BY_LABEL.get(match[1]);
+    const name = template
+      ? t('textTemplateLabel', { template })
+      : translateStudioMetadata(match[1], t);
+    return t('timelineEditAdd', { name });
+  }
 
   const registry = translateStudioMetadata(label, t);
   return registry === label ? null : registry;
