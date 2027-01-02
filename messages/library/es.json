@@ -1245,5 +1245,6 @@
   "reviewHeadMoved": "La solicitud se aplicó a una versión más reciente. No se envió un aviso.",
   "rename_asset": "Cambiar nombre",
   "asset_name": "Nombre del archivo",
-  "rename_failed": "No se pudo cambiar el nombre"
+  "rename_failed": "No se pudo cambiar el nombre",
+  "sectionMedia": "Medios"
 }

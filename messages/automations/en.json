@@ -980,5 +980,7 @@
   "first_seen_when_5a41ed5": "First seen {when}",
   "preview_next_run_e4886ed": "Preview next run",
   "count_plural_one_needs_attention_other_need_a_032132d": "{count, plural, one {# needs attention} other {# need attention}}",
-  "attempt_attempt_139950f": "Attempt {attempt}"
+  "attempt_attempt_139950f": "Attempt {attempt}",
+  "topbarWorkflows": "Workflows",
+  "topbarSections": "Automation sections"
 }

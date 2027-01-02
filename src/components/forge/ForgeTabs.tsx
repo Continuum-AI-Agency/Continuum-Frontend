@@ -3,8 +3,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
 import { useTranslations as useUiTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { ForgeWorkbench } from '@/components/forge/ForgeWorkbench';
+import { MetaWritesSwitch } from '@/components/forge/MetaWritesSwitch';
 import {
   PendingApprovals,
   useRenderApprovals,
@@ -13,8 +14,9 @@ import {
 import { templateListQuery } from '@/components/forge/queryKeys';
 import type { ForgeRenderIntent, ForgeTemplateIntent } from '@/components/forge/RenderRequestsGrid';
 import { confirmForgeExit } from '@/components/forge/useForgeExitGuard';
+import { PageTopBar } from '@/components/navigation/PageTopBar';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { intentProps } from '@/lib/intent';
 
 // Each tab's grid downloads on first visit, warmed when a pointer or focus lands on its tab.
@@ -32,6 +34,9 @@ const RenderJobsGrid = dynamic(() => loadJobsGrid().then((module) => module.Rend
 //
 // Approvals are the ledger's: a finished render waits there for a person before it becomes an ad.
 // The ledger tab carries the waiting count, so nothing waits unseen from the Templates tab.
+//
+// One bar (owner, 2027-01-01): the three tabs and the brand's Meta switch sit in the app header
+// (PageTopBar), not in a strip under the page's title; the panels stay here.
 
 type ForgeTab = 'templates' | 'render' | 'renders';
 
@@ -43,11 +48,14 @@ export function ForgeTabs({
   brandId,
   brandName,
   metaWritesAllowed,
+  metaWritesEditable,
 }: {
   brandId: string;
   brandName?: string;
   /** The brand's arming switch for real Meta writes, read by the page beside its control. */
   metaWritesAllowed?: boolean;
+  /** Whether this member may flip that switch (owner or admin); without it, no switch shows. */
+  metaWritesEditable?: boolean;
 }) {
   const translateUi = useUiTranslations('forge');
 
@@ -95,65 +103,97 @@ export function ForgeTabs({
       : approvalQuery.isError
         ? 'stale'
         : null;
+  let ledgerBadge: ReactNode = null;
+  if (approvalCountUnavailable)
+    ledgerBadge = (
+      <Badge
+        variant="warning"
+        className="ml-1.5"
+        title={translateUi('approval_count_unavailable_7836cd6e')}
+      >
+        {' '}
+        {translateUi('approval_count_unavailable_7836cd6e')}
+      </Badge>
+    );
+  else if (waiting)
+    ledgerBadge = (
+      <Badge variant="warning" className="ml-1.5 tabular-nums">
+        {waiting}
+        <span className="sr-only"> {translateUi('waiting_for_approval_fbb059ed')}</span>
+      </Badge>
+    );
+  const ledgerStatus =
+    approvalStatus === 'unavailable' ? (
+      <Badge
+        variant="destructive"
+        className="ml-1.5"
+        title={translateUi('approval_count_unavailable_open_the_88de0461')}
+      >
+        ?<span className="sr-only"> {translateUi('approval_count_unavailable_7836cd6e')}</span>
+      </Badge>
+    ) : approvalStatus === 'checking' ? (
+      <Badge
+        variant="muted"
+        className="ml-1.5"
+        title={translateUi('checking_approval_count_3a1e2271')}
+      >
+        …<span className="sr-only"> {translateUi('checking_approval_count_3a1e2271')}</span>
+      </Badge>
+    ) : approvalStatus === 'stale' ? (
+      <span
+        className="ml-1.5 text-xs text-muted-foreground"
+        title={translateUi('approval_count_may_be_stale_894f8955')}
+      >
+        {' '}
+        {translateUi('stale_a03f2386')}
+      </span>
+    ) : null;
+  const metaSwitch = (variant: 'bar' | 'phone') =>
+    metaWritesEditable === undefined ? null : (
+      <MetaWritesSwitch
+        brandId={brandId}
+        allowed={metaWritesAllowed === true}
+        canEdit={metaWritesEditable}
+        variant={variant}
+      />
+    );
+
   return (
-    // Bounded by the page: the strip stays put and each panel scrolls on its own.
+    // Bounded by the page: each panel scrolls on its own under the app header's one bar.
     <Tabs
       value={tab}
       onValueChange={(next) => activate(next as ForgeTab)}
       className="min-h-0 min-w-0 flex-1"
     >
-      <TabsList className="shrink-0">
-        <TabsTrigger value="templates">{translateUi('templates_56b564b7')}</TabsTrigger>
-        <TabsTrigger value="render" {...intentProps(loadRenderGrid)}>
-          {translateUi('render_6d89eb7d')}
-        </TabsTrigger>
-        <TabsTrigger value="renders" {...intentProps(loadJobsGrid)}>
-          {translateUi('render_ledger_8068f2c7')}{' '}
-          {approvalCountUnavailable ? (
-            <Badge
-              variant="warning"
-              className="ml-1.5"
-              title={translateUi('approval_count_unavailable_7836cd6e')}
-            >
-              {' '}
-              {translateUi('approval_count_unavailable_7836cd6e')}
-            </Badge>
-          ) : waiting ? (
-            <Badge variant="warning" className="ml-1.5 tabular-nums">
-              {waiting}
-              <span className="sr-only"> {translateUi('waiting_for_approval_fbb059ed')}</span>
-            </Badge>
-          ) : null}
-          {approvalStatus === 'unavailable' ? (
-            <Badge
-              variant="destructive"
-              className="ml-1.5"
-              title={translateUi('approval_count_unavailable_open_the_88de0461')}
-            >
-              ?
-              <span className="sr-only"> {translateUi('approval_count_unavailable_7836cd6e')}</span>
-            </Badge>
-          ) : null}
-          {approvalStatus === 'checking' ? (
-            <Badge
-              variant="muted"
-              className="ml-1.5"
-              title={translateUi('checking_approval_count_3a1e2271')}
-            >
-              …<span className="sr-only"> {translateUi('checking_approval_count_3a1e2271')}</span>
-            </Badge>
-          ) : null}
-          {approvalStatus === 'stale' ? (
-            <span
-              className="ml-1.5 text-xs text-muted-foreground"
-              title={translateUi('approval_count_may_be_stale_894f8955')}
-            >
-              {' '}
-              {translateUi('stale_a03f2386')}
-            </span>
-          ) : null}
-        </TabsTrigger>
-      </TabsList>
+      <PageTopBar
+        semantics="tabs"
+        label={translateUi('forge_8899ecd1')}
+        testIdPrefix="forge"
+        sections={[
+          { view: 'templates', label: translateUi('templates_56b564b7') },
+          {
+            view: 'render',
+            label: translateUi('render_6d89eb7d'),
+            buttonProps: intentProps(loadRenderGrid),
+          },
+          {
+            view: 'renders',
+            label: translateUi('render_ledger_8068f2c7'),
+            buttonProps: intentProps(loadJobsGrid),
+            badge:
+              ledgerBadge || ledgerStatus ? (
+                <>
+                  {ledgerBadge}
+                  {ledgerStatus}
+                </>
+              ) : undefined,
+          },
+        ]}
+        active={tab}
+        onSelect={(next) => activate(next)}
+        tools={metaSwitch('bar')}
+        phoneTools={metaSwitch('phone')}
+      />
       <TabsContent value="templates" className={PANEL}>
         <ForgeWorkbench
           key={brandId}

@@ -4,10 +4,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 export function SettingsSectionSkeleton() {
   return (
     <div className="space-y-[var(--page-section-gap)]" aria-busy="true">
-      <div className="space-y-2">
-        <Skeleton className="h-6 w-40" />
-        <Skeleton className="h-4 w-80 max-w-full" />
-      </div>
+      {/* The section's name is in the app header's bar; its one-line description stays here. */}
+      <Skeleton className="h-4 w-80 max-w-full" />
       {[0, 1].map((card) => (
         <div key={card} className="space-y-3 rounded-lg border border-border/70 p-4">
           <Skeleton className="h-4 w-36" />

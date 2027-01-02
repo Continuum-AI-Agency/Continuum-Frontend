@@ -1,6 +1,15 @@
 'use client';
 
+// A settings section's header. One bar (owner, 2027-01-01): the section's name and its action sit
+// in the app header (PageTopBar), and so does the opener of the section nav when the frame has
+// folded it into a sheet. The h1 stays in the page for screen readers and focus; the one-line
+// description stays as the section's first line, because it says what the section is for.
+
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import { Menu } from '@/components/icons';
+import { topbarIconButton } from '@/components/live/header/topbarStyles';
+import { PageTopBar } from '@/components/navigation/PageTopBar';
+import { useSettingsNav } from './SettingsNavContext';
 
 // The first header to mount is the page load: focus stays where the browser put it. Every later
 // one is a section the member navigated to, so focus moves to its heading, which screen readers
@@ -17,6 +26,7 @@ export function SettingsPageHeader({
   action?: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const nav = useSettingsNav();
 
   // Before paint, so a search that then moves focus to one setting (revealSetting) goes last.
   useLayoutEffect(() => {
@@ -30,20 +40,33 @@ export function SettingsPageHeader({
   }, []);
 
   return (
-    <header className="flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0 space-y-1">
-        <h1
-          ref={heading}
-          tabIndex={-1}
-          className="text-lg font-semibold tracking-tight text-foreground outline-none"
-        >
-          {title}
-        </h1>
-        {description ? (
-          <p className="max-w-prose text-pretty text-sm text-muted-foreground">{description}</p>
-        ) : null}
-      </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+    <header>
+      <PageTopBar
+        testIdPrefix="settings"
+        title={title}
+        leading={
+          nav?.narrow ? (
+            <button
+              type="button"
+              className={topbarIconButton(false)}
+              aria-label={nav.navLabel}
+              title={nav.navLabel}
+              onClick={nav.openNav}
+              data-testid="settings-nav-open"
+            >
+              <Menu aria-hidden="true" />
+            </button>
+          ) : null
+        }
+        tools={action}
+        phoneTools={action}
+      />
+      <h1 ref={heading} tabIndex={-1} className="sr-only">
+        {title}
+      </h1>
+      {description ? (
+        <p className="max-w-prose text-pretty text-sm text-muted-foreground">{description}</p>
+      ) : null}
     </header>
   );
 }

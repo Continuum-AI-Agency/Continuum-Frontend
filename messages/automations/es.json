@@ -980,5 +980,7 @@
   "first_seen_when_5a41ed5": "Detectada por primera vez {when}",
   "preview_next_run_e4886ed": "Previsualizar la próxima ejecución",
   "count_plural_one_needs_attention_other_need_a_032132d": "{count, plural, one {# requiere atención} other {# requieren atención}}",
-  "attempt_attempt_139950f": "Intento {attempt}"
+  "attempt_attempt_139950f": "Intento {attempt}",
+  "topbarWorkflows": "Flujos",
+  "topbarSections": "Secciones de automatizaciones"
 }

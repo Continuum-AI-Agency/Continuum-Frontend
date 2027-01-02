@@ -3,18 +3,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 const TEMPLATE_CARD_COUNT = 2;
 const WORKFLOW_CARD_COUNT = 3;
 
+// No title row: the area's sections sit in the app header's one bar.
 export default function AutomationsLoading() {
   return (
     <div className="min-h-dvh bg-background px-6 py-8 md:px-10">
       <div className="mx-auto max-w-6xl">
-        <div className="space-y-3">
-          <Skeleton className="h-3 w-28 bg-muted/70" />
-          <Skeleton className="h-8 w-72 bg-muted/70" />
-          <Skeleton className="h-3 w-full max-w-2xl bg-muted/70" />
-          <Skeleton className="h-3 w-2/3 max-w-xl bg-muted/70" />
-        </div>
-
-        <div className="mt-8">
+        <div>
           <Skeleton className="h-3 w-44 bg-muted/70" />
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             {Array.from({ length: TEMPLATE_CARD_COUNT }).map((_, index) => (

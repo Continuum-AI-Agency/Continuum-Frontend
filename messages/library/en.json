@@ -1245,5 +1245,6 @@
   "reviewHeadMoved": "A newer version received the request. No reminder was sent.",
   "rename_asset": "Rename",
   "asset_name": "File name",
-  "rename_failed": "Couldn't rename the file"
+  "rename_failed": "Couldn't rename the file",
+  "sectionMedia": "Media"
 }

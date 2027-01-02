@@ -18,15 +18,21 @@ import { useRouter } from '@/i18n/navigation';
  *
  * Read-only for anyone who is not an owner or admin: RLS refuses their write,
  * so the control says so up front instead of failing after the click.
+ *
+ * `page` is the full control (name, what the state does, switch). In the app header's one bar
+ * (`bar`) the name and the switch show and what the state does is the control's title; on a phone
+ * (`phone`) only the switch, with both in its title.
  */
 export function MetaWritesSwitch({
   brandId,
   allowed,
   canEdit,
+  variant = 'page',
 }: {
   brandId: string;
   allowed: boolean;
   canEdit: boolean;
+  variant?: 'page' | 'bar' | 'phone';
 }) {
   const uiErrorText = useUiErrorSentence();
 
@@ -63,18 +69,25 @@ export function MetaWritesSwitch({
     });
   };
 
+  const name = translateUi('allow_real_meta_writes_daeb0841');
+  const effect = allowed
+    ? translateUi('approved_renders_publish_to_this_br_64b42e67')
+    : translateUi('approved_renders_are_previewed_only_2588ddad');
+
   return (
-    <div className="flex items-center gap-3">
-      <div className="text-right">
-        <p className="text-sm font-medium leading-none">
-          {translateUi('allow_real_meta_writes_daeb0841')}
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {allowed
-            ? translateUi('approved_renders_publish_to_this_br_64b42e67')
-            : translateUi('approved_renders_are_previewed_only_2588ddad')}
-        </p>
-      </div>
+    <div
+      className={variant === 'page' ? 'flex items-center gap-3' : 'flex items-center gap-2'}
+      title={variant === 'bar' ? effect : variant === 'phone' ? `${name}. ${effect}` : undefined}
+      data-testid="meta-writes-switch"
+    >
+      {variant === 'page' ? (
+        <div className="text-right">
+          <p className="text-sm font-medium leading-none">{name}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{effect}</p>
+        </div>
+      ) : variant === 'bar' ? (
+        <span className="whitespace-nowrap text-xs font-medium text-muted-foreground">{name}</span>
+      ) : null}
       <Switch
         checked={allowed}
         onCheckedChange={handleChange}
