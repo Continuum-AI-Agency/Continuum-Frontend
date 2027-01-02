@@ -436,7 +436,7 @@ export function LibrarySidebar({
   }
 
   async function removeCollection(collection: MediaCollection) {
-    if (!window.confirm(`Delete “${collection.name}”? Assets will stay in Library.`)) return;
+    if (!window.confirm(translateUi('deleteCollectionConfirm', { name: collection.name }))) return;
     try {
       await deleteLibraryCollectionOperation(createSupabaseBrowserClient(), {
         brandId,

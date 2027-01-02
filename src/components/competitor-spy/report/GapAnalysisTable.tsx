@@ -43,7 +43,7 @@ export function GapAnalysisTable({ report }: { report: CompetitiveGapReport }) {
       },
       {
         id: 'gap',
-        header: localizeCompetitorCopy('Gap', uiText),
+        header: uiText('gapHeader'),
         cell: (row) => <GapBadge category={row.category} />,
       },
       {

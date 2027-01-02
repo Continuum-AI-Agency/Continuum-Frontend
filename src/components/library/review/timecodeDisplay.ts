@@ -18,11 +18,12 @@ import {
 export const TIMECODE_DISPLAY_MODES = ['clock', 'smpte', 'frames'] as const;
 export type TimecodeDisplayMode = (typeof TIMECODE_DISPLAY_MODES)[number];
 
-export const TIMECODE_MODE_LABELS: Record<TimecodeDisplayMode, string> = {
-  clock: 'm:ss',
-  smpte: 'Timecode',
-  frames: 'Frames',
-};
+/** Button label per mode: `m:ss` stays literal, the rest are library catalog keys. */
+export const TIMECODE_MODE_LABELS = {
+  clock: null,
+  smpte: 'timecodeModeTimecode',
+  frames: 'frames_2c447e8d',
+} as const satisfies Record<TimecodeDisplayMode, string | null>;
 
 const STORAGE_KEY = 'library.review.timecodeDisplay';
 const listeners = new Set<() => void>();

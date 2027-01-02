@@ -30,13 +30,13 @@ import { type BrandRole, useBrandRole } from '@/lib/library/useBrandRole';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { useMentionTargets } from '../detail/useMentionTargets';
 
-const ROLE_LABEL: Record<CollectionRole, string> = {
-  manager: 'Manager',
-  editor: 'Editor',
-  commenter: 'Commenter',
-  viewer: 'Viewer',
-};
-const ROLES = Object.keys(ROLE_LABEL) as CollectionRole[];
+const ROLE_LABEL_KEYS = {
+  manager: 'collectionRoleManager',
+  editor: 'collectionRoleEditor',
+  commenter: 'collectionRoleCommenter',
+  viewer: 'collectionRoleViewer',
+} as const satisfies Record<CollectionRole, string>;
+const ROLES = Object.keys(ROLE_LABEL_KEYS) as CollectionRole[];
 
 type MembersState = {
   access: CollectionAccess;
@@ -76,6 +76,9 @@ export function CollectionMembersDialog({
   onOpenChange,
 }: Props) {
   const translateUi = useUiTranslations('library');
+  const roleLabels = Object.fromEntries(
+    ROLES.map((role) => [role, translateUi(ROLE_LABEL_KEYS[role])]),
+  ) as Record<CollectionRole, string>;
 
   const brandRole = useBrandRole(brandId);
   const people = useMentionTargets(open ? brandId : null);
@@ -170,7 +173,10 @@ export function CollectionMembersDialog({
                       onValueChange={(next) =>
                         void change(
                           { userId: member.userId, role: next },
-                          `${labelFor(member.userId)} is now ${ROLE_LABEL[next as CollectionRole]}`,
+                          translateUi('collectionMemberRoleChanged', {
+                            name: labelFor(member.userId),
+                            role: roleLabels[next as CollectionRole],
+                          }),
                         )
                       }
                     >
@@ -181,12 +187,12 @@ export function CollectionMembersDialog({
                           value0: String(labelFor(member.userId)),
                         })}
                       >
-                        <SelectValue items={ROLE_LABEL} />
+                        <SelectValue items={roleLabels} />
                       </SelectTrigger>
                       <SelectContent>
                         {ROLES.map((role) => (
                           <SelectItem key={role} value={role} className="text-xs">
-                            {ROLE_LABEL[role]}
+                            {roleLabels[role]}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -204,7 +210,9 @@ export function CollectionMembersDialog({
                         onClick={() =>
                           void change(
                             { userId: member.userId, role: null },
-                            `${labelFor(member.userId)} removed`,
+                            translateUi('collectionMemberRemoved', {
+                              name: labelFor(member.userId),
+                            }),
                           )
                         }
                       >
@@ -246,12 +254,12 @@ export function CollectionMembersDialog({
                     className="h-8 w-28 text-xs"
                     aria-label={translateUi('new_member_role_a2d0c7d4')}
                   >
-                    <SelectValue items={ROLE_LABEL} />
+                    <SelectValue items={roleLabels} />
                   </SelectTrigger>
                   <SelectContent>
                     {ROLES.map((role) => (
                       <SelectItem key={role} value={role} className="text-xs">
-                        {ROLE_LABEL[role]}
+                        {roleLabels[role]}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -264,7 +272,7 @@ export function CollectionMembersDialog({
                   onClick={() =>
                     void change(
                       { userId: addUserId, role: addRole },
-                      `${labelFor(addUserId)} added`,
+                      translateUi('collectionMemberAdded', { name: labelFor(addUserId) }),
                     ).then(() => setAddUserId(''))
                   }
                 >

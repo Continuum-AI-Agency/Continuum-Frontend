@@ -991,7 +991,7 @@ function AssetDetailDialog({
           copy={{
             title: translateUi('compare_with_another_asset_a2ac164b'),
             description: translateUi('pick_an_image_video_or_audio_file_t_e9b326c2'),
-            confirm: 'Compare',
+            confirm: translateUi('compare_e888155d'),
           }}
           open={comparePickerOpen}
           onOpenChange={setComparePickerOpen}

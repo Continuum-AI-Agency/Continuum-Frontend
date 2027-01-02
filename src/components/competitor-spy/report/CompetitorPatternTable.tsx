@@ -98,7 +98,7 @@ export function CompetitorPatternTable({
       },
       {
         id: 'share',
-        header: localizeCompetitorCopy('Share', uiText),
+        header: uiText('patternShareHeader'),
         align: 'right',
         cell: (row) => (
           <span className="text-xs tabular-nums">
@@ -109,7 +109,7 @@ export function CompetitorPatternTable({
       },
       {
         id: 'variants',
-        header: localizeCompetitorCopy('Variants', uiText),
+        header: uiText('patternVariantsHeader'),
         align: 'right',
         cell: (row) => <span className="text-xs tabular-nums">{row.variantFamilies}</span>,
         sortValue: (row) => row.variantFamilies,
