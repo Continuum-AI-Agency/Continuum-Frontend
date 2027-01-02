@@ -72,6 +72,20 @@ export const homeCreativeCostPerResultSchema = z
     message: 'A cost per result exists exactly when there are results.',
   });
 
+/**
+ * A fading ad's week over week, this week (d7) against the week before (d14 − d7): the CTR and the
+ * cost per result in `data.currency` on each side, the figures its `fading` verdict rests on. The
+ * tiring-ad alert says the cost move with them, «de $300 a $364» (owner M-c b, 2027-01-01). Only
+ * a `fading` ad carries it; a tile stored before it has none.
+ */
+export const homeCreativeFatigueSchema = z.object({
+  ctrBefore: z.number().nonnegative(),
+  ctrNow: z.number().nonnegative(),
+  costBefore: money,
+  costNow: money,
+});
+export type HomeCreativeFatigue = z.infer<typeof homeCreativeFatigueSchema>;
+
 export const homeCreativeSpotlightAdSchema = z
   .object({
     adId: z.string().min(1),
@@ -98,6 +112,8 @@ export const homeCreativeSpotlightAdSchema = z
     verdict: homeCreativeVerdictSchema,
     /** One sentence, citing a figure, saying why the verdict is what it is. */
     verdictWhy: z.string().min(1),
+    /** A `fading` ad's CTR and cost the week before and this week. */
+    fatigue: homeCreativeFatigueSchema.optional(),
     intelVerdict: homeCreativeIntelVerdictSchema.nullable(),
     /** The intel verdict's own figure-bearing reason, verbatim. */
     intelReason: z.string().nullable(),
