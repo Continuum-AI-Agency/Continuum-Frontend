@@ -25,12 +25,14 @@ import type { AdsetAngleRow } from '@/components/paid-media/optimizer/charts/ang
 import { SkeletonText } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
-import type {
-  AccountAngleRow,
-  AccountAngleVerdict,
-  AngleReadLine,
-  AngleReadPart,
-  InsightsWindow,
+import {
+  type AccountAngleRow,
+  type AccountAngleVerdict,
+  type AngleReadLine,
+  type AngleReadPart,
+  displayAngleLabel,
+  type InsightsWindow,
+  localizeAngleLabel,
 } from './creativeInsightsModel';
 
 /** Win rate is only coloured once the sample can carry it. */
@@ -198,7 +200,9 @@ function AngleTableRow({ row }: { row: AccountAngleRow }) {
       data-testid="creative-insights-angle-row"
     >
       <div className="min-w-0">
-        <p className="truncate font-semibold text-foreground text-xs">{row.label}</p>
+        <p className="truncate font-semibold text-foreground text-xs">
+          {displayAngleLabel(row.angleId, row.label, uiText)}
+        </p>
         {row.exampleAdName ? (
           <p className="truncate text-xs text-muted-foreground">{row.exampleAdName}</p>
         ) : null}
@@ -306,7 +310,7 @@ function CommunicationAngles({
                 className="rounded-full bg-muted/60 px-2.5 py-1 text-xs text-foreground/80"
                 key={angle.angleId}
               >
-                {angle.label}
+                {displayAngleLabel(angle.angleId, angle.label, uiText)}
               </span>
             ))}
           </div>
@@ -318,6 +322,18 @@ function CommunicationAngles({
 
 function AdsSection({ ads, currency }: { ads: CreativeInsightsAdsState; currency: string | null }) {
   const uiText = useTranslations('scale');
+  const angleLabelByAd = useMemo(
+    () =>
+      ads.status === 'ready'
+        ? new Map<string, string>(
+            [...ads.angleLabelByAd].map(([adId, label]): [string, string] => [
+              adId,
+              localizeAngleLabel(label, uiText),
+            ]),
+          )
+        : undefined,
+    [ads, uiText],
+  );
   return (
     <section className="space-y-3" data-testid="creative-insights-ads">
       <SectionHeading sub={uiText('creativeAdsReadHint')} title={uiText('ads_9210f3b')} />
@@ -337,7 +353,7 @@ function AdsSection({ ads, currency }: { ads: CreativeInsightsAdsState; currency
         <>
           <WhatsWorkingSynopsis synopsis={ads.synopsis} />
           <VerdictColumns
-            angleLabelByAd={ads.angleLabelByAd}
+            angleLabelByAd={angleLabelByAd}
             currency={currency}
             freshUrlById={ads.freshUrlById}
             onRecover={ads.onRecover}

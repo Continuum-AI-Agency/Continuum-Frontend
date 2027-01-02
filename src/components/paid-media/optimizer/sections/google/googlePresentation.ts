@@ -37,11 +37,13 @@ const copyKeys = {
   Excluded: 'googleCopy_bef1fd9e5c',
   Good: 'platformStrengthGood',
   'Google TV': 'googleCopy_43fd18de81',
+  'Google did not report it': 'googleDidNotReportIt',
   'Google did not report it for this campaign':
     'google_did_not_report_it_for_this_campaign_93972a2',
   'Google has not rated this asset group': 'googleCopy_64e22f9f9e',
   'Google has not scored it yet: too little traffic': 'googleCopy_d4ad0a8ad8',
   'Google reported no conversion value for the window': 'googleCopy_d5f0670ff7',
+  'Google reported no impression share won': 'googleNoImpressionShareWon',
   'Google reported no status': 'googleCopy_a9cbd8dd52',
   "Google's asset read failed for this account": 'googleCopy_31d0a0f2e8',
   "Google's change history could not be read": 'googleCopy_c88ab90d6d',
@@ -69,7 +71,11 @@ const copyKeys = {
   'Maximize conversion value': 'googleCopy_bbcfd1aee5',
   'Maximize conversions': 'googleCopy_5abe54f918',
   'No bid target to change': 'no_bid_target_to_change_69c27c8',
+  'No clicks in the window': 'googleNoClicksInWindow',
+  'No conversion in the window to price': 'googleNoConversionToPrice',
   'No conversions on this network in the window': 'googleCopy_0f25bec1ce',
+  'No goal': 'boardNoGoal',
+  'No impressions in the window': 'googleNoImpressionsInWindow',
   'No keyword has a Quality Score yet': 'googleCopy_5a158184c2',
   'No portfolio holds it': 'no_portfolio_holds_it_7a88bf6',
   'No target on the campaign itself: none is set, or a portfolio bid strategy holds it':
@@ -77,6 +83,7 @@ const copyKeys = {
   'Not in this read yet: it was cached before Google bidding and impression share were read, and refreshes within 12 hours':
     'googleCopy_8275c41304',
   'Nothing lost to budget': 'googleCopy_9395945f8c',
+  'Other campaigns': 'googleOtherCampaigns',
   Paused: 'entityPaused',
   Pending: 'pending_331551b',
   Poor: 'platformStrengthPoor',

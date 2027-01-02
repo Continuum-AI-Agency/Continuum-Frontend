@@ -18,6 +18,7 @@ import { accountAssignDeniedError, useUiErrorMessage } from '@/i18n/errors';
 import { Link, useRouter } from '@/i18n/navigation';
 import { type UserIntegrationAssetRow, useUserIntegrationAssets } from '@/lib/api/integrations';
 import { getMemberDisplayName } from '@/lib/brands/memberDisplay';
+import type { BrandMemberRow } from '@/lib/brands/members';
 import { buildAssignmentSections, platformFirst } from '@/lib/integrations/assignmentGroups';
 import type { BrandIntegrationSummary } from '@/lib/integrations/brandProfile';
 import {
@@ -29,7 +30,6 @@ import {
   getSelectableAssetsFlatList,
   mergeSelectableAssetsWithBrandSummary,
 } from '@/lib/integrations/selectableAssets';
-import type { BrandMemberRow } from '@/lib/brands/members';
 import type { SelectableAsset } from '@/lib/schemas/integrations';
 
 export type AssignmentsDialogProps = {
@@ -132,8 +132,15 @@ export function AssignmentsDialog({
   );
 
   const sections = useMemo(
-    () => platformFirst(buildAssignmentSections(selectableAssetsData, metaBundles), platform),
-    [selectableAssetsData, metaBundles, platform],
+    () =>
+      platformFirst(
+        buildAssignmentSections(selectableAssetsData, metaBundles, {
+          metaStandaloneTitle: uiText('metaStandaloneAccountsTitle'),
+          metaStandaloneSubtitle: uiText('metaStandaloneAccountsSubtitle'),
+        }),
+        platform,
+      ),
+    [selectableAssetsData, metaBundles, platform, uiText],
   );
 
   const totalSelectable = useMemo(() => {

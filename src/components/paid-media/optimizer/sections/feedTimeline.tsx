@@ -1,6 +1,9 @@
 'use client';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
 import { useLocale } from 'next-intl';
 import type { UiLocale } from '@/i18n/config';
+
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 
 // The timeline both account feeds render as: events grouped under their day ("Today",
 // "Yesterday", "Oct 3"), each on a hairline-free line of its own — a clock time in mono, a small
@@ -27,12 +30,17 @@ function startOfDay(date: Date): number {
 }
 
 /** "Today", "Yesterday", or the short date — with the year only when it is not this one. */
-export function dayLabel(ts: string, now: Date = new Date(), uiLocale: UiLocale = 'en'): string {
+export function dayLabel(
+  ts: string,
+  now: Date = new Date(),
+  uiLocale: UiLocale = 'en',
+  uiTranslate?: ScaleCopy,
+): string {
   const at = new Date(ts);
-  if (!Number.isFinite(at.getTime())) return 'Undated';
+  if (!Number.isFinite(at.getTime())) return uiTranslate ? uiTranslate('feedUndated') : 'Undated';
   const days = Math.round((startOfDay(now) - startOfDay(at)) / 86_400_000);
-  if (days === 0) return 'Today';
-  if (days === 1) return 'Yesterday';
+  if (days === 0) return uiTranslate ? uiTranslate('today_2b065c7') : 'Today';
+  if (days === 1) return uiTranslate ? uiTranslate('feedYesterday') : 'Yesterday';
   return at.toLocaleDateString(uiLocale, {
     month: 'short',
     day: 'numeric',
@@ -54,10 +62,11 @@ export function groupByDay<T>(
   tsOf: (item: T) => string,
   now: Date = new Date(),
   uiLocale: UiLocale = 'en',
+  uiTranslate?: ScaleCopy,
 ): { label: string; items: T[] }[] {
   const groups: { label: string; items: T[] }[] = [];
   for (const item of items) {
-    const label = dayLabel(tsOf(item), now, uiLocale);
+    const label = dayLabel(tsOf(item), now, uiLocale, uiTranslate);
     const last = groups.at(-1);
     if (last && last.label === label) last.items.push(item);
     else groups.push({ label, items: [item] });

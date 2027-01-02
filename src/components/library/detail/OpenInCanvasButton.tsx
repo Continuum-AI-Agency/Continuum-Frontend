@@ -50,17 +50,17 @@ function useLocalTemplateRowsMessages() {
       {
         template: 'brand-align',
         label: translateConfig('brand_align_6769804d'),
-        hint: 'Reference → brand-enforced image node',
+        hint: translateConfig('brandAlignHint'),
       },
       {
         template: 'resize-pack',
         label: translateConfig('resize_pack_b131a6c0'),
-        hint: 'One node per placement ratio',
+        hint: translateConfig('resizePackHint'),
       },
       {
         template: 'blank',
         label: translateConfig('blank_canvas_d719689d'),
-        hint: 'Drop the asset in and wire it yourself',
+        hint: translateConfig('blankCanvasHint'),
       },
     ];
     return value;

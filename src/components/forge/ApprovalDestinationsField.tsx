@@ -31,9 +31,6 @@ export const approvalRoomName = (destination: RenderApprovalDestination) =>
 
 /** Said wherever a Meta-bound render has no room: it is still gated, just decided here. */
 
-const approverCount = (count: number) =>
-  count ? `${count} approver${count === 1 ? '' : 's'}` : 'no approvers yet';
-
 export function ApprovalDestinationsField({
   brandId,
   value,
@@ -134,7 +131,7 @@ export function ApprovalDestinationsField({
                     destination.activeApprovers ? 'text-muted-foreground' : 'text-warning',
                   )}
                 >
-                  {approverCount(destination.activeApprovers)}
+                  {translateUi('approverCount', { count: destination.activeApprovers })}
                   {destination.requestedApprovers
                     ? translateUi('value0_asking_3ca740ff', {
                         count: Number(destination.requestedApprovers),

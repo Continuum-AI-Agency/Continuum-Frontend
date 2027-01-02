@@ -133,7 +133,7 @@ export type BrandLogoResolution =
   | { status: 'ready'; source: 'storage'; bucket: string; storagePath: string }
   /** Already an absolute URL — use it as-is. Signing it would produce a 400. */
   | { status: 'ready'; source: 'url'; url: string }
-  | { status: 'missing'; reason: string };
+  | { status: 'missing'; cause: 'no_brand_book' | 'no_logo'; reason: string };
 
 /**
  * Where a brand's logo lives, or WHY it does not.
@@ -156,12 +156,17 @@ export function resolveBrandLogoSource(
   bucket: string,
 ): BrandLogoResolution {
   if (!tokens) {
-    return { status: 'missing', reason: 'This brand has no brand book yet.' };
+    return {
+      status: 'missing',
+      cause: 'no_brand_book',
+      reason: 'This brand has no brand book yet.',
+    };
   }
   const storagePath = tokens.logo?.storage_path?.trim();
   if (!storagePath) {
     return {
       status: 'missing',
+      cause: 'no_logo',
       reason: 'This brand book has no logo — add one in Brand Settings to burn it in.',
     };
   }

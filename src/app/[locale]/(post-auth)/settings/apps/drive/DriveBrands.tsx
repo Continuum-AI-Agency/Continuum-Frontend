@@ -39,8 +39,6 @@ function formatStorage(bytes: number): string {
   return bytes >= 1e9 ? formatGb(bytes) : `${Math.round(bytes / 1e6)} MB`;
 }
 
-// Brand · storage meter · free · mount location · open — the at-a-glance columns of each row.
-const DRIVE_COLUMNS = ['Brand', 'Storage', 'Free', 'Mount URL', ''] as const;
 const DRIVE_GRID =
   'grid-cols-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,1.3fr)_8.5rem]';
 
@@ -54,6 +52,14 @@ export function DriveBrands({ email }: { email: string }) {
     retry: false,
   });
   const [allowanceOpen, setAllowanceOpen] = useState(false);
+  // Brand · storage meter · free · mount location · open — the at-a-glance columns of each row.
+  const columns = [
+    tUi('m_62b4aa574f'),
+    tUi('driveColumnStorage'),
+    tUi('m_75f527181b'),
+    tUi('m_fd32b9a355'),
+    '',
+  ];
 
   // "Upgrade storage" in the Library lands on #storage; answer the question it asked.
   useEffect(() => {
@@ -89,7 +95,7 @@ export function DriveBrands({ email }: { email: string }) {
       ) : whoami.data.brands.length === 0 ? (
         <p className="text-sm text-muted-foreground">{tUi('m_af91861806')}</p>
       ) : (
-        <SettingsRowList data-testid="drive-brand-list" grid={DRIVE_GRID} columns={DRIVE_COLUMNS}>
+        <SettingsRowList data-testid="drive-brand-list" grid={DRIVE_GRID} columns={columns}>
           {whoami.data.brands.map((brand) => (
             <DriveBrandRow
               key={brand.brandId}

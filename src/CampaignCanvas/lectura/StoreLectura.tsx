@@ -16,8 +16,9 @@ export function useStoreScaffoldMarks(structureDiff: ScaffoldStructureDiff | nul
   const nodes = useCampaignStore((store) => store.nodes);
   const edges = useCampaignStore((store) => store.edges);
   const hydration = useCampaignStore((store) => store.hydration);
+  const uiText = useTranslations('scale');
   const diff = diffForCanvas(structureDiff, hydration);
-  return useMemo(() => scaffoldMarksOf(nodes, edges, diff), [nodes, edges, diff]);
+  return useMemo(() => scaffoldMarksOf(nodes, edges, diff, uiText), [nodes, edges, diff, uiText]);
 }
 
 /**
@@ -37,8 +38,8 @@ export function StoreLectura({
   const edges = useCampaignStore((store) => store.edges);
   const marks = useStoreScaffoldMarks(structureDiff);
   const model = useMemo(
-    () => campaignViewFromCanvasGraph(nodes, edges, marks),
-    [nodes, edges, marks],
+    () => campaignViewFromCanvasGraph(nodes, edges, marks, undefined, uiText),
+    [nodes, edges, marks, uiText],
   );
   if (model.campaigns.length === 0) {
     return (

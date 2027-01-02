@@ -25,19 +25,30 @@ import {
 } from '@/lib/library/templateSources';
 import { invalidateForgeBrand } from './queryKeys';
 
-export const BRAND_ALIGNED_VARIANT_NAME = 'Brand-aligned';
-
-function describe(report: BrandAlignmentReport): string {
+function describe(
+  report: BrandAlignmentReport,
+  translateUi: ReturnType<typeof useUiTranslations<'forge'>>,
+): string {
   const type =
     report.retyped && report.display
-      ? `${report.retyped} text ${report.retyped === 1 ? 'layer' : 'layers'} set in ${report.display}${report.body && report.body !== report.display ? ` and ${report.body}` : ''}.`
+      ? report.body && report.body !== report.display
+        ? translateUi('designRetypedTwoFaces', {
+            count: report.retyped,
+            display: report.display,
+            body: report.body,
+          })
+        : translateUi('designRetyped', { count: report.retyped, display: report.display })
       : null;
   const first = report.skipped[0];
   const kept = first
-    ? `${report.skipped.length} kept their face — ${first.layerName}: ${first.reason}`
+    ? translateUi('designKeptFace', {
+        count: report.skipped.length,
+        layer: first.layerName,
+        reason: first.reason,
+      })
     : null;
   return [
-    report.palette.length ? 'Accents moved to your brand colours.' : 'No brand colours to apply.',
+    report.palette.length ? translateUi('designAccentsMoved') : translateUi('designNoBrandColours'),
     type,
     kept,
   ]
@@ -107,7 +118,7 @@ export function ApplyDesignSystemButton({
         parentRevisionId: revision.id,
         expectedHeadRevisionId: revision.id,
         idempotencyKey: intent.current.key,
-        name: BRAND_ALIGNED_VARIANT_NAME,
+        name: translateUi('brandAlignedVariantName'),
         tags: ['brand_aligned'],
         edits,
       });
@@ -115,7 +126,7 @@ export function ApplyDesignSystemButton({
       await invalidateForgeBrand(queryClient, brandId);
       show({
         title: translateUi('brand_aligned_variant_created_1f537d12'),
-        description: describe(report),
+        description: describe(report, translateUi),
         variant: report.skipped.length ? 'warning' : 'success',
       });
       await onCreated(saved);

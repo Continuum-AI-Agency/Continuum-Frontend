@@ -9,7 +9,11 @@ export const executePlannerReelClientRender: ClientRenderExecutor = async (conte
   const sourceAssetId = context.job.inputs.find(
     (input) => input.kind === 'video' && input.sourceAssetId,
   )?.sourceAssetId;
-  await context.update({ state: 'rendering', progress: 0, phase: 'Refreshing clips' });
+  await context.update({
+    state: 'rendering',
+    progress: 0,
+    phase: context.text('renderPhaseRefreshingClips'),
+  });
   const result = await stitchPlannerReel({
     brandId: context.job.brandId,
     draftId: spec.draftId,
@@ -34,9 +38,9 @@ export const executePlannerReelClientRender: ClientRenderExecutor = async (conte
   });
   return {
     resultAssetIds: [result.reel.assetId],
-    title: 'Planner reel finished',
+    title: context.text('renderDonePlannerReelTitle'),
     description: result.reel.signedUrl
-      ? 'The stitched reel is attached to the Planner draft.'
-      : 'The stitched reel was saved.',
+      ? context.text('renderDonePlannerReelAttached')
+      : context.text('renderDonePlannerReelSaved'),
   };
 };

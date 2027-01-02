@@ -60,7 +60,7 @@ const grandfathered = (legacyTier: number) =>
   });
 const FORGE_TOAST = {
   kind: 'legacy',
-  description: 'Forge is available on Tier 3. Please contact an Administrator.',
+  descriptionKey: 'legacyGateForge',
 };
 
 const SURFACES: GatedSurface[] = ['ai-studio', 'organic', 'scale', 'approvals', 'forge'];
@@ -185,20 +185,20 @@ describe('decideProductGate — billing NOT live (PGRST106): exactly the tier ga
     expect(decide(notLive(0))).toEqual({
       'ai-studio': {
         kind: 'legacy',
-        description: 'AI Studio is a paid feature. Please contact an Administrator.',
+        descriptionKey: 'legacyGateAiStudio',
       },
       organic: { kind: 'allow' },
       scale: {
         kind: 'legacy',
-        description: 'Paid Media is a paid feature. Please contact an Administrator.',
+        descriptionKey: 'legacyGatePaidMedia',
       },
       approvals: {
         kind: 'legacy',
-        description: 'Approvals is a paid feature. Please contact an Administrator.',
+        descriptionKey: 'legacyGateApprovals',
       },
       forge: {
         kind: 'legacy',
-        description: 'Forge is available on Tier 3. Please contact an Administrator.',
+        descriptionKey: 'legacyGateForge',
       },
     });
   });

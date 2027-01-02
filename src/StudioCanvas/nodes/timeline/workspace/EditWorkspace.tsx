@@ -11,7 +11,7 @@ import {
   type VideoEditorOpOutput,
   type VideoEditorPoolAsset,
 } from '@continuum/contracts';
-import { useTranslations as useUiTranslations } from 'next-intl';
+import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -87,6 +87,7 @@ import { AudioMixer } from './AudioMixer';
 import { CommandPalette, type PaletteAction } from './CommandPalette';
 import { EditStage } from './EditStage';
 import { EditTimeline, type TimelineDrop } from './EditTimeline';
+import { timelineEditLabel } from './editLabels';
 import { importMediaFile } from './importMedia';
 import { type ImportInFlight, MediaPanel, projectSources } from './MediaPanel';
 import { createPlayheadStore, useSettledPlayhead } from './playheadStore';
@@ -133,8 +134,8 @@ const GraphPanel = memo(GraphPoolPanel);
 const GeneratePanel = memo(QuickStartPanel);
 const TextShelf = memo(TextTemplateShelf);
 
-const errorText = (error: unknown): string =>
-  error instanceof Error ? error.message : 'The request failed.';
+const errorText = (error: unknown, fallback: string): string =>
+  error instanceof Error ? error.message : fallback;
 
 const acceptsDrag = (event: React.DragEvent) =>
   event.dataTransfer.types.includes('Files') ||
@@ -176,6 +177,11 @@ export function EditWorkspace({
   const registryText = useStudioMetadata();
 
   const translateUi = useUiTranslations('studio');
+  const locale = useUiLocale();
+  const editLabel = useCallback(
+    (label: string) => timelineEditLabel(label, translateUi, locale),
+    [translateUi, locale],
+  );
 
   const { project, apply, runOp, undo, redo, canUndo, canRedo, busy, refresh } = controller;
   const { show } = useToast();
@@ -364,7 +370,7 @@ export function EditWorkspace({
           if (offerFor.current === asset.assetId) offerFor.current = null;
           show({
             title: translateUi('could_not_add_value0_1e1a11d7', { value0: String(asset.title) }),
-            description: errorText(error),
+            description: errorText(error, translateUi('timelineRequestFailed')),
             variant: 'error',
           });
         }
@@ -406,7 +412,7 @@ export function EditWorkspace({
       if (!workspaceOpen.current) return;
       show({
         title: translateUi('could_not_add_the_clips_wired_on_th_51bd513b'),
-        description: errorText(error),
+        description: errorText(error, translateUi('timelineRequestFailed')),
         variant: 'error',
       });
     });
@@ -428,7 +434,7 @@ export function EditWorkspace({
           .catch((error) =>
             show({
               title: translateUi('could_not_import_value0_ec2b3e9a', { value0: String(file.name) }),
-              description: errorText(error),
+              description: errorText(error, translateUi('timelineRequestFailed')),
               variant: 'error',
             }),
           )
@@ -445,14 +451,14 @@ export function EditWorkspace({
         return await run();
       } catch (error) {
         show({
-          title: translateUi('value0_failed_afc83119', { value0: String(label) }),
-          description: errorText(error),
+          title: translateUi('value0_failed_afc83119', { value0: editLabel(label) }),
+          description: errorText(error, translateUi('timelineRequestFailed')),
           variant: 'error',
         });
         return undefined;
       }
     },
-    [show, translateUi],
+    [show, translateUi, editLabel],
   );
 
   const placeTemplate = useCallback(
@@ -498,18 +504,18 @@ export function EditWorkspace({
       try {
         const output = (await run()) as { commit?: { summary?: string } } | undefined;
         show({
-          title: label,
+          title: editLabel(label),
           description: output?.commit?.summary ?? translateUi('done_ed251864'),
         });
       } catch (error) {
         show({
-          title: translateUi('value0_failed_afc83119', { value0: String(label) }),
-          description: errorText(error),
+          title: translateUi('value0_failed_afc83119', { value0: editLabel(label) }),
+          description: errorText(error, translateUi('timelineRequestFailed')),
           variant: 'error',
         });
       }
     },
-    [show, translateUi],
+    [show, translateUi, editLabel],
   );
   const detectBeats = useCallback(
     (clipId?: string) =>
@@ -1113,7 +1119,7 @@ export function EditWorkspace({
           <h1 className="truncate text-sm font-semibold tracking-tight">{project.title}</h1>
           <p className="text-2xs text-muted-foreground" data-testid="project-revision">
             {translateUi('revision_2e516d68')} {project.revision}
-            {busy ? ` · ${busy.replaceAll('_', ' ')}…` : ''}
+            {busy ? ` · ${editLabel(busy).replaceAll('_', ' ')}…` : ''}
           </p>
         </div>
         <div className="ml-2 flex items-center">

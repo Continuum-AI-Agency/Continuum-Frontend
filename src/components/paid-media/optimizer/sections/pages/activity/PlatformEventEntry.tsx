@@ -5,7 +5,7 @@
 // started showing ads (read off its daily spend). A day has no clock time, so a day event says
 // "day" where a write prints its time.
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import { TimelineEntry } from '../../feedTimeline';
 import { type ActivityPlatformItem, deliveryWords, SOURCE_COLOR } from './activityModel';
@@ -19,6 +19,7 @@ export function PlatformEventEntry({
   highlighted: boolean;
 }) {
   const uiText = useTranslations('scale');
+  const uiLocale = useLocale();
   if (item.kind === 'log') {
     return <LifecycleLogRow eventId={item.id} highlighted={highlighted} row={item.row} />;
   }
@@ -46,7 +47,7 @@ export function PlatformEventEntry({
       </TimelineEntry>
     );
   }
-  const words = deliveryWords(item.event);
+  const words = deliveryWords(item.event, uiText, uiLocale);
   return (
     <li
       className={cn(

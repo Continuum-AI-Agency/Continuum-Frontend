@@ -157,7 +157,7 @@ export function PromoCodeRedeem({
     onSuccess: (session) => window.location.assign(session.url),
   });
   const redirecting = redeem.isPending || redeem.isSuccess;
-  const error = redeem.isError ? promoErrorMessage(redeem.error) : null;
+  const error = redeem.isError ? promoErrorMessage(redeem.error, (key) => uiText(key)) : null;
 
   if (!open) {
     return (

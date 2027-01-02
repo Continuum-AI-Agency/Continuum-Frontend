@@ -241,7 +241,7 @@ export function CampaignExplorer({
                       {row.name}
                     </button>
                     <span className="block text-muted-foreground text-xs">
-                      {row.typeLabel ? `${row.typeLabel} · ` : ''}
+                      {row.typeLabel ? `${googleCopy(row.typeLabel, uiText)} · ` : ''}
                       {statusWords(row.status, uiText) ?? (
                         <Missing reason={row.status.reason ?? 'Google did not report it'} />
                       )}

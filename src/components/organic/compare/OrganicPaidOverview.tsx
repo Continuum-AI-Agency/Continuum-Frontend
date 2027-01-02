@@ -42,8 +42,8 @@ type Loaded = {
   paid: PaidResult[];
 };
 
-function formatDay(day: string): string {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, {
+function formatDay(day: string, locale: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString(locale, {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -100,6 +100,7 @@ export function OrganicPaidOverview({
 }) {
   const formatUiError = useUiErrorMessage();
   const uiText = useTranslations('organic');
+  const uiLocale = useLocale();
   const [preset, setPreset] = React.useState<Preset>('last_7d');
   const [state, setState] = React.useState<
     { status: 'loading' } | { status: 'ready'; data: Loaded } | { status: 'error'; message: string }
@@ -142,7 +143,7 @@ export function OrganicPaidOverview({
             data-period={period ? `${period.since}..${period.until}` : ''}
           >
             {period
-              ? `${formatDay(period.since)} – ${formatDay(period.until)}`
+              ? `${formatDay(period.since, uiLocale)} – ${formatDay(period.until, uiLocale)}`
               : uiText('loading_the_period_b35c488')}
           </p>
         </div>

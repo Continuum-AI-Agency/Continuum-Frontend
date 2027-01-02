@@ -28,10 +28,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import {
-  describeSkillForGeneration,
-  presentBrandBookPiece,
-} from '@/lib/brands/generationConfigPresentation';
+import { describeSkillForGeneration } from '@/lib/brands/generationConfigPresentation';
 import { useBrandBook } from '@/lib/brands/useBrandBook.client';
 import { useBrandSkills } from '@/lib/organic/skills';
 import { cn } from '@/lib/utils';
@@ -43,6 +40,7 @@ import {
   groundingChipLabel,
   isBrandEnforced,
   isEntireBookEnforced,
+  localizedBrandBookPiece,
 } from '../utils/brandEnforcement';
 import {
   type DesignGroundingContext,
@@ -131,11 +129,12 @@ export function GroundingChip({
     brandBookPieces,
     ids.length,
     brandDirectionPieces?.length ?? null,
+    translateUi,
   );
   const enforced = isBrandEnforced(brandBookPieces);
   const pieces = enforcedConcretePieces(brandBookPieces);
   const brandPresentations = (isEntireBookEnforced(brandBookPieces) ? ['full' as const] : pieces)
-    .map((piece) => presentBrandBookPiece(brandTokens, piece))
+    .map((piece) => localizedBrandBookPiece(brandTokens, piece, translateUi))
     .filter((piece) => piece !== null);
 
   const tooltip = (
@@ -180,7 +179,9 @@ export function GroundingChip({
             ? translateUi('everything_this_brand_has_approved_128db47f')
             : effectiveSections.length === 0
               ? translateUi('off_ca7981b4')
-              : `${effectiveSections.join(', ')}${
+              : `${effectiveSections
+                  .map((section) => translateUi('groundingDesignSection', { section }))
+                  .join(', ')}${
                   designSystemSections === undefined
                     ? translateUi('automatic_for_this_node_91354caf')
                     : ''
@@ -188,7 +189,10 @@ export function GroundingChip({
         </p>
         {contextual && contextual.wired.length > 0 ? (
           <p className="opacity-70">
-            {translateUi('wired_6f076d29')} {contextual.wired.join(', ')}{' '}
+            {translateUi('wired_6f076d29')}{' '}
+            {contextual.wired
+              .map((section) => translateUi('groundingDesignSection', { section }))
+              .join(', ')}{' '}
             {translateUi('from_a_design_reference_3a0f601f')}
           </p>
         ) : null}
@@ -249,7 +253,7 @@ export function GroundingChip({
             type="button"
             className="nodrag nopan cursor-pointer"
             title={translateUi('brand_book_value0_3c963218', {
-              value0: String(brandBookModeDetail(brandBookPieces)),
+              value0: String(brandBookModeDetail(brandBookPieces, translateUi)),
             })}
           >
             {chipInner}

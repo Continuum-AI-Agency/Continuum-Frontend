@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useUiErrorMessage } from '@/i18n/errors';
 
 // Pause / Unpause one campaign, ad set or ad — through Jaina's approval gate and nothing else.
@@ -31,12 +31,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { useJainaOperatorAction } from '@/hooks/useJainaOperatorAction';
 import {
   buildEntityStatusAction,
-  DEFAULT_PAUSE_REASON,
-  DEFAULT_UNPAUSE_REASON,
+  defaultStatusReason,
   describeEntityStatusAction,
   type EntityLevel,
   type EntityStatusOutcome,
-  levelNoun,
   readEntityStatusOutcome,
   type ScaleEntityRow,
   type ScaleScope,
@@ -97,6 +95,12 @@ export function EntityStatusSheet({
 
 type Request = { nonce: number; sessionId: string; action: JainaOperatorAction };
 
+const LEVEL_LABEL_KEY = {
+  campaign: 'campaign_268286d',
+  adset: 'ad_set_639a64f',
+  ad: 'ad_1d97c9f',
+} as const satisfies Record<EntityLevel, string>;
+
 function EntityStatusFlow({
   target,
   scope,
@@ -107,19 +111,16 @@ function EntityStatusFlow({
   const formatUiError = useUiErrorMessage();
   const uiText = useTranslations('scale');
   const { row, level } = target;
-  const noun = levelNoun(level);
   const isPause = row.status === 'ACTIVE';
   const nextStatus = isPause ? 'PAUSED' : 'ACTIVE';
-  const [reason, setReason] = React.useState(
-    isPause ? DEFAULT_PAUSE_REASON : DEFAULT_UNPAUSE_REASON,
-  );
+  const [reason, setReason] = React.useState(() => defaultStatusReason(isPause, uiText));
   const [request, setRequest] = React.useState<Request | null>(null);
   const [opening, setOpening] = React.useState(false);
   const [sessionError, setSessionError] = React.useState<string | null>(null);
   const [settled, setSettled] = React.useState(false);
 
   const requestApproval = async () => {
-    const action = buildEntityStatusAction(row, level, reason);
+    const action = buildEntityStatusAction(row, level, reason, uiText);
     if (!action) return;
     setOpening(true);
     setSessionError(null);
@@ -145,7 +146,7 @@ function EntityStatusFlow({
     <>
       <SheetHeader className="gap-1 border-border/70 border-b px-5 pt-5 pr-12 pb-4">
         <SheetTitle>
-          {isPause ? uiText('pause_858e4ba') : uiText('unpause_ccf1af7')} {noun}
+          {uiText('entityStatusActionLabel', { action: isPause ? 'pause' : 'unpause', level })}
         </SheetTitle>
         <SheetDescription>
           {uiText('jaina_opens_an_approval_for_this_change_nothi_26ccc2d')}
@@ -154,7 +155,7 @@ function EntityStatusFlow({
 
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
         <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-2.5 text-sm">
-          <dt className="text-muted-foreground capitalize">{noun}</dt>
+          <dt className="text-muted-foreground">{uiText(LEVEL_LABEL_KEY[level])}</dt>
           <dd className="font-medium break-words">{row.name}</dd>
           <dt className="text-muted-foreground">ID</dt>
           <dd className="font-mono text-muted-foreground text-xs">{row.id}</dd>
@@ -180,7 +181,7 @@ function EntityStatusFlow({
             key={request.nonce}
             scope={scope}
             request={request}
-            displayText={describeEntityStatusAction(request.action, row, level)}
+            displayText={describeEntityStatusAction(request.action, row, level, uiText)}
             nextStatus={nextStatus}
             level={level}
             onSettled={handleSettled}
@@ -337,6 +338,7 @@ function OutcomeReport({
   level: EntityLevel;
 }) {
   const uiText = useTranslations('scale');
+  const uiLocale = useLocale();
   if (outcome.kind === 'read_back') {
     const { status, effective_status: effective } = outcome.readBack;
     const applied = status.toUpperCase() === nextStatus;
@@ -355,10 +357,13 @@ function OutcomeReport({
     );
   }
   if (outcome.kind === 'refused') {
+    const drifted = outcome.code === 'status_drifted';
+    // The tool writes its refusal in English: only an English reader gets its words.
+    const said = uiLocale === 'en' ? outcome.message : null;
     return (
       <OutcomeLine testId="scale-status-refused" icon="warning">
-        {outcome.code === 'status_drifted' ? uiText('entity_status_drifted', { level }) : null}
-        {outcome.message}
+        {drifted ? uiText('entity_status_drifted', { level }) : null}
+        {said ?? (drifted ? null : uiText('metaRefusedTheChange'))}
       </OutcomeLine>
     );
   }

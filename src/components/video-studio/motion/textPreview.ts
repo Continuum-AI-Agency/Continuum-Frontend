@@ -9,6 +9,7 @@ import {
   type TextTemplateId,
   type TextTemplateLayer,
 } from '@continuum/contracts';
+import type { useTranslations } from 'next-intl';
 import { captionAnimationFromEditorId } from '@/lib/clips/captionAnimation';
 import type { CaptionStyle } from '@/lib/clips/clipCaptionStyle';
 import { type CaptionCue, wordsForCaptionText } from '@/StudioCanvas/utils/splice/captionCues';
@@ -29,13 +30,33 @@ export const TEMPLATE_SAMPLES: Record<TextTemplateId, Required<TemplateLines>> =
   subtitle_bar: { text: 'One line says it all', secondaryText: '' },
 };
 
+/** The same sample lines in the reader's language: the card previews them and places them. */
+export function localizedTemplateSamples(
+  t: ReturnType<typeof useTranslations<'studio'>>,
+): Record<TextTemplateId, Required<TemplateLines>> {
+  const sample = (template: TextTemplateId, line: 'text' | 'secondary') => {
+    const english = TEMPLATE_SAMPLES[template][line === 'text' ? 'text' : 'secondaryText'];
+    return english ? t('textTemplateSample', { template, line }) : '';
+  };
+  return Object.fromEntries(
+    (Object.keys(TEMPLATE_SAMPLES) as TextTemplateId[]).map((template) => [
+      template,
+      { text: sample(template, 'text'), secondaryText: sample(template, 'secondary') },
+    ]),
+  ) as Record<TextTemplateId, Required<TemplateLines>>;
+}
+
 /** Whether a template has a second line to fill. */
 export const takesSecondLine = (templateId: TextTemplateId): boolean =>
   TEXT_TEMPLATES[templateId].layers.some((layer) => layer.role === 'secondary');
 
 /** The lines a placement sends: typed text, else the sample; a second line only where one fits. */
-export function templateLines(templateId: TextTemplateId, typed: TemplateLines): TemplateLines {
-  const sample = TEMPLATE_SAMPLES[templateId];
+export function templateLines(
+  templateId: TextTemplateId,
+  typed: TemplateLines,
+  samples: Record<TextTemplateId, Required<TemplateLines>> = TEMPLATE_SAMPLES,
+): TemplateLines {
+  const sample = samples[templateId];
   const text = typed.text.trim() || sample.text;
   if (!takesSecondLine(templateId)) return { text };
   const secondaryText = typed.secondaryText?.trim() || sample.secondaryText;

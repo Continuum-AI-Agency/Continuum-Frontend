@@ -157,7 +157,7 @@ function SuggestionCard({
   const dots = useMemo(() => costDots(suggestion, snapshotById), [suggestion, snapshotById]);
   const noConversions =
     CONVERSION_OBJECTIVES.has(suggestion.objective) && suggestion.summary.conv14 === 0;
-  const platformCounts = suggestionPlatformCounts(suggestion);
+  const platformCounts = suggestionPlatformCounts(suggestion, uiText);
 
   return (
     <article className="flex flex-col gap-2.5 py-4">
@@ -184,6 +184,7 @@ function SuggestionCard({
               <span className="text-muted-foreground tabular-nums">{entry.label}</span>
               {channelTypeCounts(
                 (suggestion.members ?? []).filter((member) => member.platform === entry.platform),
+                uiText,
               ).map(({ label, count }) => (
                 <Badge data-testid="suggestion-channel-type" key={label} variant="muted">
                   {label} {count}

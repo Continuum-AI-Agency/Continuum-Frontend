@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'bun:test';
 import type { LiveCanvas } from '@continuum/contracts';
-import { customTabCanvases } from '../canvases/starters';
+import { customTabCanvases, starterBoardsOf } from '../canvases/starters';
 import { fitTabs, starterKindOf, tabCanvases } from './LiveTabs';
 import { tabsOutOfView } from './tabStrip';
 
@@ -34,9 +34,31 @@ describe('starterKindOf', () => {
     expect(starterKindOf({ name: 'Creative', createdBy: null })).toBe('creative');
   });
 
+  it('knows each starter under the name the Backend gives it today, in both languages', () => {
+    // Backend App/live/starters.ts: «Canales pagos» / "Paid channels", «Orgánico» / "Organic",
+    // «Creativos» / "Creatives". An English brand's creative tab is "Creatives", plural.
+    expect(starterKindOf({ name: 'Paid channels', createdBy: null })).toBe('paid');
+    expect(starterKindOf({ name: 'Organic', createdBy: null })).toBe('organic');
+    expect(starterKindOf({ name: 'Creativos', createdBy: null })).toBe('creative');
+    expect(starterKindOf({ name: 'Creatives', createdBy: null })).toBe('creative');
+  });
+
   it('is not a starter when a person made it, whatever its name', () => {
     expect(starterKindOf({ name: 'Pagos', createdBy: 'someone' })).toBeNull();
     expect(starterKindOf({ name: 'Pagos Q4', createdBy: null })).toBeNull();
+  });
+});
+
+describe('starterBoardsOf', () => {
+  // Navigation v2: the starters are the left menu's section boards, where the section's tools sit.
+  it("makes an English brand's Creatives board the Creativos section's «Live», not a top-bar tab", () => {
+    const list = [
+      board('a', 'January launch'),
+      board('c', 'Creatives', { createdBy: null }),
+      board('p', 'Paid channels', { createdBy: null }),
+    ];
+    expect(starterBoardsOf(list)).toEqual({ paid: 'p', creative: 'c' });
+    expect(customTabCanvases(list).map((canvas) => canvas.id)).toEqual(['a']);
   });
 });
 
@@ -51,6 +73,16 @@ describe('tabCanvases', () => {
       board('e', 'Orgánico', { createdBy: null }),
     ];
     expect(tabCanvases(list).map((canvas) => canvas.id)).toEqual(['c', 'e', 'b', 'a', 'd']);
+  });
+
+  it("puts an English brand's starters first too", () => {
+    const list = [
+      board('a', 'January launch'),
+      board('b', 'Creatives', { createdBy: null }),
+      board('c', 'Paid channels', { createdBy: null }),
+      board('e', 'Organic', { createdBy: null }),
+    ];
+    expect(tabCanvases(list).map((canvas) => canvas.id)).toEqual(['c', 'e', 'b', 'a']);
   });
 
   it('leaves archived boards to the Archivo', () => {

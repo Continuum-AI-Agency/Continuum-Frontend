@@ -191,8 +191,11 @@ export function platformCardActionLabel(
         : `${direction} the Google Ads bid target (${name}) to ${bidTargetLabel(card.proposed_target, card.strategy, card.currency, uiLocale)}`;
     }
     case 'meta_cost_cap': {
-      const direction = card.proposed_cap < card.current_cap ? 'Lower' : 'Raise';
-      return `${direction} the Meta cost cap (bid setting) to ${formatCurrency(card.proposed_cap, card.currency)}`;
+      const lower = card.proposed_cap < card.current_cap;
+      const amount = formatCurrency(card.proposed_cap, card.currency, uiLocale);
+      return uiTranslate
+        ? uiTranslate('platformCostCapAction', { direction: lower ? 'lower' : 'raise', amount })
+        : `${lower ? 'Lower' : 'Raise'} the Meta cost cap (bid setting) to ${amount}`;
     }
     case 'google_low_quality_keyword':
       return uiTranslate ? uiTranslate('pause_keyword_ecc15fd') : 'Pause keyword';
@@ -225,7 +228,9 @@ export function bidCooldownNote(
   }
   const ago =
     daysSinceLastChange === 0
-      ? 'today'
+      ? uiTranslate
+        ? uiTranslate('platformBidChangedToday')
+        : 'today'
       : uiTranslate
         ? uiTranslate('helper_4338c9096862', {
             v0: daysSinceLastChange,
@@ -247,7 +252,17 @@ export function bidCooldownNote(
 export const COST_CAP_COOLDOWN_DAYS = 7;
 
 /** The Meta cost cap's cooldown in plain words, from the days since this service last changed it. */
-export function costCapCooldownNote(daysSinceLastChange: number | null): string {
+export function costCapCooldownNote(
+  daysSinceLastChange: number | null,
+  uiTranslate?: ScaleCopy,
+): string {
+  if (uiTranslate) {
+    return uiTranslate('platformCostCapCooldown', {
+      when: daysSinceLastChange == null ? 'never' : daysSinceLastChange === 0 ? 'today' : 'ago',
+      ago: daysSinceLastChange ?? 0,
+      wait: COST_CAP_COOLDOWN_DAYS,
+    });
+  }
   if (daysSinceLastChange == null) {
     return `Continuum has not changed this cost cap before. It waits ${COST_CAP_COOLDOWN_DAYS} days between changes.`;
   }
@@ -261,7 +276,17 @@ export function costCapCooldownNote(daysSinceLastChange: number | null): string 
 type MetaCostCapCard = Extract<PlatformCard, { variant: 'meta_cost_cap' }>;
 
 /** Whether the proposal reaches the portfolio CPA goal now or is a capped step toward it. */
-export function costCapStepNote(card: MetaCostCapCard): string {
+export function costCapStepNote(
+  card: MetaCostCapCard,
+  uiTranslate?: ScaleCopy,
+  uiLocale: UiLocale = 'en',
+): string {
+  if (uiTranslate) {
+    return uiTranslate('platformCostCapStep', {
+      reached: card.proposed_cap === card.portfolio_goal ? 'yes' : 'no',
+      limit: percentLabel(card.max_change_pct, uiLocale),
+    });
+  }
   if (card.proposed_cap === card.portfolio_goal) {
     return 'The proposed cost cap is the portfolio CPA goal.';
   }
@@ -786,8 +811,13 @@ function platformCardTitleBase(
     }
     case 'google_account_finding':
       return card.headline;
-    case 'meta_cost_cap':
-      return `${card.ad_set_name}: Meta cost cap (bid setting) ${formatCurrency(card.current_cap, card.currency)}, portfolio CPA goal ${formatCurrency(card.portfolio_goal, card.currency)}`;
+    case 'meta_cost_cap': {
+      const current = formatCurrency(card.current_cap, card.currency, uiLocale);
+      const goal = formatCurrency(card.portfolio_goal, card.currency, uiLocale);
+      return uiTranslate
+        ? uiTranslate('platformCostCapTitle', { adSet: card.ad_set_name, current, goal })
+        : `${card.ad_set_name}: Meta cost cap (bid setting) ${current}, portfolio CPA goal ${goal}`;
+    }
   }
 }
 
@@ -799,7 +829,14 @@ export type AccountFindingStatus = AccountFindingCard['checklist'][number]['stat
 export const RECOMMEND_ONLY_BADGE = 'Client executes · recommend only';
 
 /** "Search | Marca · last 30 days", or the whole account when no campaign is named. */
-export function accountFindingScope(card: AccountFindingCard): string {
+export function accountFindingScope(card: AccountFindingCard, uiTranslate?: ScaleCopy): string {
+  if (uiTranslate) {
+    return uiTranslate('accountFindingScope', {
+      hasCampaign: card.campaign_name ? 'yes' : 'no',
+      campaign: card.campaign_name ?? '',
+      days: card.window_days,
+    });
+  }
   return `${card.campaign_name ?? 'Whole account'} · last ${plural(card.window_days, 'day', 'days')}`;
 }
 

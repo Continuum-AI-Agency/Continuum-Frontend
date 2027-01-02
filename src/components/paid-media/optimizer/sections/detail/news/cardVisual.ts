@@ -314,12 +314,15 @@ function cycleRow(
 /** Step 3: what the cycle holds, named by what is missing. Without a growth read (null: the
  *  hero has none for the portfolio, HeroView.unread) it carries no spend and no result count —
  *  a zero there would mean "not read", and printed it reads "$0 spent · 0 leads". */
-function strip(args: {
-  item: CycleItemRow | null;
-  items: readonly CycleItemRow[];
-  growth: BriefGrowth | null;
-  resultLabel: string;
-}): CardVisual {
+function strip(
+  args: {
+    item: CycleItemRow | null;
+    items: readonly CycleItemRow[];
+    growth: BriefGrowth | null;
+    resultLabel: string;
+  },
+  uiTranslate?: ScaleCopy,
+): CardVisual {
   const { item, items, growth, resultLabel } = args;
   const reasons = new Map<string, number>();
   let held = 0;
@@ -333,8 +336,39 @@ function strip(args: {
   for (const [reason, count] of reasons) {
     if (heldReason === null || count > (reasons.get(heldReason) ?? 0)) heldReason = reason;
   }
-  const words = resultLabel.toLowerCase();
   const ownReason = item?.diagnostics?.freezeReason ?? null;
+  const cells: StripCell[] = [];
+  if (uiTranslate) {
+    // The engine's reason codes (kpi_mismatch, no_spend…) said in words, never printed raw.
+    const reasonWords = (reason: string) => uiTranslate('newsStripReason', { reason });
+    const results = resultWords(resultLabel, uiTranslate).many;
+    const frozen = uiTranslate('newsStripAdSetsFrozen', { held, total: items.length });
+    const label = ownReason
+      ? uiTranslate('newsStripAdSetFrozen', { reason: reasonWords(ownReason) })
+      : held > 0
+        ? heldReason
+          ? `${frozen} · ${reasonWords(heldReason)}`
+          : frozen
+        : !growth
+          ? uiTranslate('newsStripNotRead', { results })
+          : growth.results === 0
+            ? uiTranslate('newsStripZeroResults', {
+                results,
+                days: WINDOW_DAYS[growth.window] ?? 14,
+              })
+            : uiTranslate('newsStripNoCost', { result: resultNoun(resultLabel, uiTranslate) });
+    if (growth && finite(growth.spend)) {
+      cells.push({ kind: 'money', value: growth.spend, label: uiTranslate('newsStripSpent') });
+    }
+    if (growth && finite(growth.results)) {
+      cells.push({ kind: 'count', value: growth.results, label: results });
+    }
+    if (items.length > 0) {
+      cells.push({ kind: 'count', value: items.length, label: uiTranslate('ad_sets_5d00190') });
+    }
+    return { kind: 'strip', label, cells };
+  }
+  const words = resultLabel.toLowerCase();
   const label = ownReason
     ? `ad set frozen · ${ownReason}`
     : held > 0
@@ -344,7 +378,6 @@ function strip(args: {
         : growth.results === 0
           ? `0 ${words} in ${WINDOW_DAYS[growth.window] ?? 14} days`
           : `no cost per ${resultNoun(resultLabel)} measured`;
-  const cells: StripCell[] = [];
   if (growth && finite(growth.spend)) {
     cells.push({ kind: 'money', value: growth.spend, label: 'spent' });
   }
@@ -397,12 +430,12 @@ export type CardVisualArgs = {
 };
 
 /** The visual a card draws. Always one — the strip is the floor, never an empty band. */
-export function visualForCard(args: CardVisualArgs): CardVisual {
+export function visualForCard(args: CardVisualArgs, uiTranslate?: ScaleCopy): CardVisual {
   const { candidate, recommendations, items, growth, series, target, resultLabel } = args;
   if (!candidate) {
     return (
       calmLine({ series, items, growth, target }) ??
-      strip({ item: null, items, growth, resultLabel })
+      strip({ item: null, items, growth, resultLabel }, uiTranslate)
     );
   }
   const item = items.find((row) => row.adset_id === candidate.adset_id) ?? null;
@@ -410,7 +443,7 @@ export function visualForCard(args: CardVisualArgs): CardVisual {
   return (
     (candidate.module === 'budget' ? budgetMoveOf(item) : ownEvidence(candidate, rec, item)) ??
     cycleRow(candidate.module, item, target, rec) ??
-    strip({ item, items, growth, resultLabel })
+    strip({ item, items, growth, resultLabel }, uiTranslate)
   );
 }
 

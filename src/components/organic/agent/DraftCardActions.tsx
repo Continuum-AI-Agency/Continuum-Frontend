@@ -5,7 +5,7 @@
 // their own way, and neither knew a finished job could have lost its draft.
 
 import { hasApprovablePreview } from '@continuum/contracts';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import {
   CalendarDays,
@@ -88,6 +88,8 @@ export function FailureNotice({
   error?: { code?: string; message: string } | null;
   className?: string;
 }) {
+  const uiText = useTranslations('organic');
+  const uiLocale = useLocale();
   if (!isFailureKind(status.kind)) return null;
   const raw = [error?.code, error?.message].filter(Boolean).join(': ');
   return (
@@ -96,7 +98,13 @@ export function FailureNotice({
       title={raw || undefined}
       className={cn('max-w-[68ch] text-destructive/85 text-pretty', className)}
     >
-      {describeOrganicFailure({ phase: status.kind, code: error?.code, message: error?.message })}
+      {describeOrganicFailure({
+        phase: status.kind,
+        code: error?.code,
+        message: error?.message,
+        translate: uiText,
+        locale: uiLocale,
+      })}
     </p>
   );
 }

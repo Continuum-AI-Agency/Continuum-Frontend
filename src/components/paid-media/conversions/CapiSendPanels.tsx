@@ -37,9 +37,17 @@ import {
   writeFailure,
 } from './capiHelpers';
 
-export const ACTION_SOURCE_LABELS = Object.fromEntries(
-  capiActionSourceSchema.options.map((value) => [value, value.replace(/_/g, ' ')]),
-) as Record<CapiActionSource, string>;
+/** Each action source in the page's language, for the select and the source rows. */
+export function actionSourceLabels(
+  uiText: ReturnType<typeof useTranslations<'scale'>>,
+): Record<CapiActionSource, string> {
+  return Object.fromEntries(
+    capiActionSourceSchema.options.map((value) => [
+      value,
+      uiText('capiActionSourceLabel', { source: value }),
+    ]),
+  ) as Record<CapiActionSource, string>;
+}
 
 export function ActionSourceSelect({
   value,
@@ -51,15 +59,16 @@ export function ActionSourceSelect({
   disabled?: boolean;
 }) {
   const uiText = useTranslations('scale');
+  const labels = actionSourceLabels(uiText);
   return (
     <Select value={value} onValueChange={onChange} disabled={disabled}>
       <SelectTrigger className="w-48" aria-label={uiText('action_source_771ead1')}>
-        <SelectValue items={ACTION_SOURCE_LABELS} />
+        <SelectValue items={labels} />
       </SelectTrigger>
       <SelectContent>
         {capiActionSourceSchema.options.map((option) => (
           <SelectItem key={option} value={option}>
-            {ACTION_SOURCE_LABELS[option]}
+            {labels[option]}
           </SelectItem>
         ))}
       </SelectContent>

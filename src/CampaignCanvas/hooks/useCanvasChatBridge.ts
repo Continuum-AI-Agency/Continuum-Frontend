@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import { buildCampaignCanvasPayload } from '@/lib/campaign-canvas/payload';
@@ -7,15 +8,14 @@ import { canvasJainaSending } from '../canvasJaina';
 import { useCampaignStore } from '../stores/useCampaignStore';
 import { type CanvasDeployRequest, useDeployRequest } from './useDeployRequest';
 
-/**
- * The ask that "Propose via Jaina" puts in the composer.
+/*
+ * The ask that "Propose via Jaina" puts in the composer (`canvasProposePrompt`, in the
+ * reader's language: they read it there).
  *
  * It is PRE-FILLED, not auto-sent. The canvas is a human's edit of a record, and the
  * turn it produces is the one thing that can reach Meta — so the person doing it reads
  * the request before it leaves, and can say more about what changed.
  */
-const PROPOSE_PROMPT =
-  'Propose the campaign on my canvas as a new paid scaffold. Use the structure and names in the canvas block below exactly as given.';
 
 /**
  * What a host needs to seat a Jaina chat beside a canvas: the graph as the chat reads it,
@@ -32,6 +32,7 @@ export function useCanvasChatBridge({
   adAccountId: string | null;
   openChat: () => void;
 }) {
+  const uiText = useTranslations('scale');
   const { activeBrandId } = useActiveBrandContext();
   const nodes = useCampaignStore((store) => store.nodes);
   const edges = useCampaignStore((store) => store.edges);
@@ -59,12 +60,17 @@ export function useCanvasChatBridge({
 
   const propose = useCallback(() => {
     openChat();
+    const prompt = uiText('canvasProposePrompt');
     setInitialPrompt(
       hydration
-        ? `${PROPOSE_PROMPT} It started as "${hydration.scaffoldName}" v${hydration.version}.`
-        : PROPOSE_PROMPT,
+        ? uiText('canvasProposePromptStartedAs', {
+            prompt,
+            name: hydration.scaffoldName,
+            version: hydration.version,
+          })
+        : prompt,
     );
-  }, [hydration, openChat]);
+  }, [hydration, openChat, uiText]);
 
   const { requestDeploy } = deploy;
   const deployInChat = useCallback(

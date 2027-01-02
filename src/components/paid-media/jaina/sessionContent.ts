@@ -30,7 +30,11 @@ export function jainaSessionContent(
       if (!assetId) continue;
       const kind = creative.format === 'video' ? 'video' : 'image';
       const copy = creative.headline || creative.post_copy || creative.description;
-      const label = copy ? shorten(copy) : `Creative ${ordinal}`;
+      const label = copy
+        ? shorten(copy)
+        : uiTranslate
+          ? uiTranslate('jainaSessionCreativeLabel', { ordinal })
+          : `Creative ${ordinal}`;
       // Folded into the sent metadata by PromptInput, so never a data: URL.
       const previewUrl = [creative.thumbnail_url, creative.url].find((url) =>
         /^https?:\/\//.test(url ?? ''),

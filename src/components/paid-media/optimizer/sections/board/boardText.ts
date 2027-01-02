@@ -89,10 +89,17 @@ const BOARD_KEYS = {
     'boardGooglesDeliveryStatusFromTheOptimizers',
   'No campaign served on Search in this window.': 'boardNoCampaignServedOnSearchIn',
   'No campaign spent in this window.': 'boardNoCampaignSpentInThisWindow',
+  'The Google Ads read has no campaigns yet.': 'boardGoogleReadNoCampaigns',
   'One campaign spent in this window: there is no mix to compare.':
     'boardOneCampaignSpentInThisWindow',
   "The Optimizer's findings on this account could not be read.":
     'boardTheOptimizersFindingsOnThisAccount',
+  "the Optimizer's cards couldn't be read": 'boardCardsUnread',
+  "the account profile wasn't read with the terms": 'boardTermsProfileUnread',
+  'no brand terms are known for this account': 'boardTermsNoBrandTerms',
+  'no Optimizer intent card this cycle (it opens at 3% of the term spend)':
+    'boardTermsNoIntentCard',
+  'The Google read came back incomplete': 'the_google_read_came_back_incomplete_e9e31a9',
   "The Optimizer's findings are not served for this account yet.":
     'boardTheOptimizersFindingsAreNotServed',
   "Google's campaign read failed": 'boardGooglesCampaignReadFailed',
@@ -102,11 +109,16 @@ const BOARD_KEYS = {
   "Google's search-term read failed": 'boardGooglesSearchTermReadFailed',
   'Search terms were not read for this account': 'boardSearchTermsWereNotReadFor',
   'Google Ads could not be read.': 'boardGoogleAdsCouldNotBeRead',
+  'The Google Ads read did not answer.': 'boardGoogleReadNoAnswer',
   "Google Ads isn't connected, so no result is counted.": 'boardGoogleAdsIsntConnectedSoNo',
   'No Google Ads account is granted to this brand yet.': 'boardNoGoogleAdsAccountIsGranted',
   'Reading Google Ads needs the Operator, Admin or Owner role.':
     'boardReadingGoogleAdsNeedsTheOperator',
   'No live Google grant reaches this account.': 'boardNoLiveGoogleGrantReachesThis',
+  "No live Google grant reaches this account, or this role can't read Google Ads.":
+    'boardGoogleNoAccess',
+  'Could not read which ad accounts this brand is granted.':
+    'could_not_read_which_ad_accounts_this_brand_i_d05f8c7',
   'Google refused the login: reconnect Google to read the result.':
     'boardGoogleRefusedTheLoginReconnectGoogle',
   'Google Ads is not connected for this brand.': 'boardGoogleAdsIsNotConnectedFor',
@@ -164,6 +176,10 @@ const BOARD_PATTERNS = [
   { match: /^Google's read failed: (.+)$/, key: 'boardGooglesReadFailed' },
   { match: /^Google Ads could not be read: (.+)$/, key: 'boardGoogleAdsCouldNotBeReadc6a95' },
   { match: /^The campaigns could not be read: (.+)$/, key: 'boardTheCampaignsCouldNotBeRead' },
+  {
+    match: /^The Google read came back incomplete: (.+)$/,
+    key: 'boardGoogleReadIncompleteDetails',
+  },
   { match: /^No live Google grant reaches (.+)\.$/, key: 'boardNoLiveGoogleGrantReaches' },
 ] as const;
 

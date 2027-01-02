@@ -485,9 +485,9 @@ export function ConnectProviderPopover({
                     <div className="mx-2 mb-1 flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-amber-700 dark:text-amber-300">
                       <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-medium">{reconnectPrompt.title}</p>
+                        <p className="text-xs font-medium">{tUi('reconnectAnalyticsTitle')}</p>
                         <p className="text-2xs leading-snug opacity-90">
-                          {reconnectPrompt.description}
+                          {tUi('reconnectAnalyticsDescription')}
                         </p>
                       </div>
                     </div>

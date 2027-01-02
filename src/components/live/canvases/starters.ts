@@ -7,10 +7,11 @@ import { type LiveCanvas, liveCanvasIsArchived } from '@continuum/contracts';
 
 export type StarterKind = 'paid' | 'organic' | 'creative';
 
+// The Backend's names today (App/live/starters.ts: «Creativos» / "Creatives") and the older ones.
 const STARTER_NAMES: Record<StarterKind, readonly string[]> = {
   paid: ['canales pagos', 'paid channels', 'pagos', 'paid'],
   organic: ['organico', 'organic'],
-  creative: ['creativos', 'creative'],
+  creative: ['creativos', 'creatives', 'creative'],
 };
 export const STARTER_ORDER: readonly StarterKind[] = ['paid', 'organic', 'creative'];
 

@@ -5,6 +5,7 @@
 // after, and "Open in canvas". Approving stays on the approval card below it.
 
 import type { LiveChangePreviewPayload } from '@continuum/contracts';
+import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { campaignViewFromLiveChange } from '@/lib/campaign-canvas/lectura';
 import { LecturaView } from './LecturaView';
@@ -17,6 +18,7 @@ export function LiveChangeChatCard({
   /** Absent where no canvas sits beside the chat: the card then only reads. */
   onOpen?: () => void;
 }) {
-  const model = React.useMemo(() => campaignViewFromLiveChange(preview), [preview]);
+  const uiText = useTranslations('scale');
+  const model = React.useMemo(() => campaignViewFromLiveChange(preview, uiText), [preview, uiText]);
   return <LecturaView size="chat" model={model} title={preview.subject} onOpen={onOpen} />;
 }

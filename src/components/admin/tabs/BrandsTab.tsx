@@ -16,6 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { localizeAdminCopy } from '@/i18n/adminCopy';
 import { fuzzyMatches } from '@/lib/search/fuzzy';
 
 type BrandsTabProps = {
@@ -143,7 +144,10 @@ export function BrandsTab({ brands, isLoading, onRefresh, onViewWorkflows }: Bra
                           ) : (
                             brand.access.products.map((grant) => (
                               <Badge key={grant.product} variant="outline">
-                                {PRODUCT_LABEL.get(grant.product) ?? grant.product}
+                                {localizeAdminCopy(
+                                  PRODUCT_LABEL.get(grant.product) ?? grant.product,
+                                  uiText,
+                                )}
                                 {grant.source === 'stripe' ? uiText('m_df3c870cc6') : ''}
                               </Badge>
                             ))

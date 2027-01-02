@@ -95,7 +95,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from '@/components/ui/toast-imperative';
 import type { UiLocale } from '@/i18n/config';
-import { useUiErrorSentence } from '@/i18n/errors';
+import { LocalizedUiError, useUiErrorSentence } from '@/i18n/errors';
 import { intlNumberLocale } from '@/lib/format/numberLocale';
 import { downloadLibraryAsset } from '@/lib/library/assetDownload';
 import {
@@ -221,8 +221,8 @@ function buildNameSuggestion(source: TemplateSourceSummary): string {
 
 // A design import is changed through its layers; only an After Effects source takes an uploaded project.
 const DESIGN_SOURCE: Partial<Record<TemplateRevisionVariant['sourceKind'], string>> = {
-  photoshop: 'a Photoshop',
-  illustrator: 'an Illustrator',
+  photoshop: 'Photoshop',
+  illustrator: 'Illustrator',
 };
 
 // The font picker's "no override" item: a Select item needs a non-empty value.
@@ -289,7 +289,9 @@ export function TemplateDetail({
     setRemovingFromWorkspace(true);
     try {
       const result = await setTemplateAdoption({ brandId, templateKey: key, enabled: false });
-      if (!result.granted) throw new Error(result.reason ?? 'Render access stayed on.');
+      if (!result.granted) {
+        throw new Error(result.reason ?? translateUi('renderAccessStayedOn'));
+      }
       await queryClient.invalidateQueries({ queryKey: forgeQueryKeys.workspaceTemplates(brandId) });
       await onChanged();
       toast.success(translateUi('removed_from_the_render_workspace_53d7c334'));
@@ -457,9 +459,11 @@ export function TemplateDetail({
         assetId,
         baseVersionId: source.versionId,
         file,
-        note: `Repaired ${moves.length} text layer${moves.length === 1 ? '' : 's'} in Forge`,
+        note: translateUi('repairedTextLayersNote', { count: moves.length }),
       });
-      if (!registered.versionId) throw new Error('The Library did not return the repaired version');
+      if (!registered.versionId) {
+        throw new LocalizedUiError(translateUi('libraryReturnedNoRepairedVersion'));
+      }
       uploaded = true;
       savedVersionId = registered.versionId;
       const inspected = await previewTemplateRebind({
@@ -1586,8 +1590,7 @@ export function TemplateDetail({
                           }
                         />
                       ),
-                      caption:
-                        'Drag text to move it, drag a corner to resize, or drop a font onto it. Arrow keys also work. Font appearance needs a test render after Save.',
+                      caption: translateUi('textRepairCaption'),
                     };
                   const estimate =
                     picked.ratio && drawnRatios.has(picked.ratio) ? (
@@ -1727,7 +1730,7 @@ export function TemplateDetail({
                     >
                       <SelectValue
                         items={Object.fromEntries([
-                          [KEEP_FONT, 'Keep current font'],
+                          [KEEP_FONT, translateUi('keep_current_font_9fd078f9')],
                           ...editableFonts.flatMap((font) =>
                             font.postScriptName
                               ? [[font.postScriptName, `${font.family} · ${font.style}`]]
@@ -1772,7 +1775,7 @@ export function TemplateDetail({
                     draggable
                     className="h-auto cursor-grab px-2 py-1 text-left font-normal active:cursor-grabbing"
                     title={translateUi('drag_onto_text_or_click_to_apply_to_86f00a58', {
-                      value0: String(selectedTextBox?.label ?? 'selected text'),
+                      value0: String(selectedTextBox?.label ?? translateUi('selectedTextFallback')),
                     })}
                     onDragStart={(event) => {
                       event.dataTransfer.setData(TEXT_REPAIR_FONT_MIME, font.postScriptName ?? '');

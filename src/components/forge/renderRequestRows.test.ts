@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import type { ApiRenderFitVerdict, ApiRenderVariable } from '@continuum/contracts';
+import { createTranslator } from 'next-intl';
+import forgeEnMessages from '../../../messages/forge/en.json';
+import forgeEsMessages from '../../../messages/forge/es.json';
 import {
   addSibling,
   applyAssistOps,
@@ -57,6 +60,17 @@ import {
   toVariableMap,
   validateRow,
 } from './renderRequestRows';
+
+const forgeEn = createTranslator({
+  locale: 'en',
+  messages: { forge: forgeEnMessages },
+  namespace: 'forge',
+});
+const forgeEs = createTranslator({
+  locale: 'es',
+  messages: { forge: forgeEsMessages },
+  namespace: 'forge',
+});
 
 const variable = (over: Partial<ApiRenderVariable>): ApiRenderVariable => ({
   key: 'headline',
@@ -502,7 +516,9 @@ describe('names, order and parentage', () => {
     expect(c.label).toBe('Summer · C');
     b.label = 'Renamed';
     expect(forkLabel([root, b, c], root.id)).toBe('Summer · B');
-    expect(duplicateLabel('Summer')).toBe('Summer copy');
+    expect(duplicateLabel('Summer', forgeEn)).toBe('Summer copy');
+    expect(duplicateLabel('Summer', forgeEs)).toBe('Copia de Summer');
+    expect(duplicateLabel('  ', forgeEs)).toBe('Copia de Sin título');
   });
 
   const tree = () => {

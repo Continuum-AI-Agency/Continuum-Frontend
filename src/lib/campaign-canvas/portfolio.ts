@@ -18,6 +18,7 @@ import {
   type CampaignViewModel,
   campaignViewFromLiveChange,
   campaignViewFromStructure,
+  type LecturaCopy,
 } from './lectura';
 import type { CampaignPlatform } from './platformLabels';
 
@@ -195,13 +196,17 @@ const countsOfModel = (model: CampaignViewModel): PortfolioMarkCounts => ({
 const liveRowOf = (
   campaignId: string,
   previews: readonly LiveChangePreviewPayload[],
+  uiTranslate?: LecturaCopy,
 ): PortfolioRow => {
   const merged = mergePreviews(previews.map((preview) => previewForCampaign(preview, campaignId)));
-  const model = campaignViewFromLiveChange(merged);
+  const model = campaignViewFromLiveChange(merged, uiTranslate);
   const counts = countsOfModel(model);
   return {
     id: `live:${campaignId}`,
-    name: model.campaigns[0]?.name ?? merged.subject ?? 'Campaign',
+    name:
+      model.campaigns[0]?.name ??
+      merged.subject ??
+      (uiTranslate ? uiTranslate('campaign_268286d') : 'Campaign'),
     platform: model.platform,
     currency: model.currency,
     source: { kind: 'live', campaignId, partIds: previews.map((preview) => preview.partId) },
@@ -214,8 +219,11 @@ const liveRowOf = (
   };
 };
 
-const scaffoldRowOf = (structure: CampaignStructurePayload): PortfolioRow => {
-  const model = campaignViewFromStructure(structure);
+const scaffoldRowOf = (
+  structure: CampaignStructurePayload,
+  uiTranslate?: LecturaCopy,
+): PortfolioRow => {
+  const model = campaignViewFromStructure(structure, uiTranslate);
   const counts = countsOfModel(model);
   return {
     id: `scaffold:${scaffoldKeyOf(structure)}`,
@@ -248,7 +256,10 @@ const sumOrNull = (values: (number | null)[]): number | null => {
  * Every campaign the parts touch, one row each: the live campaigns first (in the order their
  * first preview arrived), then the proposed scaffolds (in the order they were drawn).
  */
-export const portfolioOfParts = (parts: PortfolioParts): PortfolioViewModel => {
+export const portfolioOfParts = (
+  parts: PortfolioParts,
+  uiTranslate?: LecturaCopy,
+): PortfolioViewModel => {
   const previewsByCampaign = new Map<string, LiveChangePreviewPayload[]>();
   for (const preview of parts.liveChangePreviews ?? []) {
     for (const campaignId of campaignIdsOfPreview(preview)) {
@@ -265,10 +276,12 @@ export const portfolioOfParts = (parts: PortfolioParts): PortfolioViewModel => {
     structuresByScaffold.set(key, list);
   }
   const rows: PortfolioRow[] = [
-    ...[...previewsByCampaign].map(([campaignId, previews]) => liveRowOf(campaignId, previews)),
+    ...[...previewsByCampaign].map(([campaignId, previews]) =>
+      liveRowOf(campaignId, previews, uiTranslate),
+    ),
     ...[...structuresByScaffold.values()].flatMap((structures) => {
       const picked = pickStructure(structures);
-      return picked ? [scaffoldRowOf(picked)] : [];
+      return picked ? [scaffoldRowOf(picked, uiTranslate)] : [];
     }),
   ];
   const currencies = new Set(rows.map((row) => row.currency).filter(Boolean));
@@ -296,28 +309,59 @@ export const portfolioOfParts = (parts: PortfolioParts): PortfolioViewModel => {
 };
 
 /** The message's portfolio, or null when it touches fewer than two campaigns. */
-export const portfolioOfMessage = (message: PortfolioParts): PortfolioViewModel | null => {
+export const portfolioOfMessage = (
+  message: PortfolioParts,
+  uiTranslate?: LecturaCopy,
+): PortfolioViewModel | null => {
   if ((message.campaignStructures?.length ?? 0) + (message.liveChangePreviews?.length ?? 0) < 2) {
     return null;
   }
-  const portfolio = portfolioOfParts(message);
+  const portfolio = portfolioOfParts(message, uiTranslate);
   return portfolio.campaignCount >= PORTFOLIO_MIN_CAMPAIGNS ? portfolio : null;
 };
 
 /** "4 campaigns · 9 changes" — the portfolio's headline. */
-export const portfolioHeadline = (portfolio: PortfolioViewModel): string =>
-  `${plural(portfolio.campaignCount, 'campaign', 'campaigns')} · ${plural(portfolio.changeCount, 'change', 'changes')}`;
+export const portfolioHeadline = (
+  portfolio: PortfolioViewModel,
+  uiTranslate?: LecturaCopy,
+): string =>
+  uiTranslate
+    ? `${uiTranslate('campaign_count', { count: portfolio.campaignCount })} · ${uiTranslate(
+        'total_plural_one_change_other_changes_2c7ce12',
+        { total: portfolio.changeCount },
+      )}`
+    : `${plural(portfolio.campaignCount, 'campaign', 'campaigns')} · ${plural(portfolio.changeCount, 'change', 'changes')}`;
 
 /** A row's counts as short words, strongest first: "1 pause · 2 changes · 3 new". */
 export const portfolioCountWords = (
   counts: PortfolioMarkCounts,
+  uiTranslate?: LecturaCopy,
 ): { mark: keyof PortfolioMarkCounts; text: string }[] =>
   [
     counts.paused > 0
-      ? { mark: 'paused' as const, text: plural(counts.paused, 'pause', 'pauses') }
+      ? {
+          mark: 'paused' as const,
+          text: uiTranslate
+            ? uiTranslate('liveChangePauses', { count: counts.paused })
+            : plural(counts.paused, 'pause', 'pauses'),
+        }
       : null,
     counts.changed > 0
-      ? { mark: 'changed' as const, text: plural(counts.changed, 'change', 'changes') }
+      ? {
+          mark: 'changed' as const,
+          text: uiTranslate
+            ? uiTranslate('total_plural_one_change_other_changes_2c7ce12', {
+                total: counts.changed,
+              })
+            : plural(counts.changed, 'change', 'changes'),
+        }
       : null,
-    counts.added > 0 ? { mark: 'added' as const, text: `${counts.added} new` } : null,
+    counts.added > 0
+      ? {
+          mark: 'added' as const,
+          text: uiTranslate
+            ? uiTranslate('portfolioNewCount', { count: counts.added })
+            : `${counts.added} new`,
+        }
+      : null,
   ].filter((entry): entry is { mark: keyof PortfolioMarkCounts; text: string } => entry !== null);

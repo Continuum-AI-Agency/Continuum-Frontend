@@ -23,10 +23,6 @@ type StalenessChipsProps = {
   >;
 };
 
-const STALE_HINT =
-  'The scheduler keeps claiming this portfolio, but no cycle has landed on it in at least two intervals.';
-const ROSTER_HINT = 'These enrolled ad sets are no longer on Meta, so no cycle can score them.';
-
 export function StalenessChips({ portfolio }: StalenessChipsProps) {
   const uiText = useTranslations('scale');
   const uiLocale = useLocale();

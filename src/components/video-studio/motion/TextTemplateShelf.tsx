@@ -13,7 +13,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { TextPreviewCanvas } from './TextPreviewCanvas';
-import { type TemplateLines, templateLines, templatePreviewLayers } from './textPreview';
+import {
+  localizedTemplateSamples,
+  type TemplateLines,
+  templateLines,
+  templatePreviewLayers,
+} from './textPreview';
 
 /** `dataTransfer` type for dragging a text template onto the timeline. */
 export const TEXT_TEMPLATE_DRAG_TYPE = 'application/x-continuum-text-template';
@@ -52,7 +57,9 @@ function TemplateCard({
 
   const [playing, setPlaying] = useState(false);
   const template = TEXT_TEMPLATES[templateId];
-  const { text, secondaryText } = templateLines(templateId, lines);
+  const samples = useMemo(() => localizedTemplateSamples(translateUi), [translateUi]);
+  const { text, secondaryText } = templateLines(templateId, lines, samples);
+  const templateLabel = translateUi('textTemplateLabel', { template: templateId });
   const layers = useMemo(
     () => templatePreviewLayers(templateId, { text, secondaryText }),
     [templateId, text, secondaryText],
@@ -70,7 +77,7 @@ function TemplateCard({
             type="button"
             draggable
             data-text-template={templateId}
-            aria-label={translateUi('add_value0_641cf336', { value0: String(template.label) })}
+            aria-label={translateUi('add_value0_641cf336', { value0: templateLabel })}
             className="flex min-w-0 flex-col gap-1 rounded-lg border border-border/60 p-1 text-left transition-colors hover:border-primary/60 focus-visible:border-primary focus-visible:outline-none active:scale-[0.98]"
             onClick={() => onPlace(placement)}
             onDragStart={(event) => {
@@ -90,12 +97,12 @@ function TemplateCard({
           aspect={aspect}
           playing={playing}
           restSec={template.defaultDurationSec * 0.6}
-          label={translateUi('value0_preview_1fd3bf3c', { value0: String(template.label) })}
+          label={translateUi('value0_preview_1fd3bf3c', { value0: templateLabel })}
         />
-        <span className="truncate px-0.5 text-2xs font-medium">{template.label}</span>
+        <span className="truncate px-0.5 text-2xs font-medium">{templateLabel}</span>
       </TooltipTrigger>
       <TooltipContent side="right" className="max-w-56">
-        {template.description}
+        {translateUi('textTemplateDescription', { template: templateId })}
       </TooltipContent>
     </Tooltip>
   );

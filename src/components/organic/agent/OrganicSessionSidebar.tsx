@@ -92,7 +92,12 @@ export function OrganicSessionSidebar({
   // list (with streaming markers) keeps rendering.
   const visibleSessions = search.isActive ? search.results : sessions;
   const sessionTitles = useMemo(
-    () => presentSessionTitles(visibleSessions, uiText('new_conversation_396c946')),
+    () =>
+      presentSessionTitles(
+        visibleSessions,
+        uiText('new_conversation_396c946'),
+        uiText('sessionTitleDraftWord'),
+      ),
     [visibleSessions, uiText],
   );
   const availableTags = useMemo(() => collectSessionTags(sessions), [sessions]);

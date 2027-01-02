@@ -1,9 +1,10 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import createIntlMiddleware from 'next-intl/middleware';
-import { localeCookieName } from './i18n/config';
+import { liveLocaleCookieName, localeCookieName } from './i18n/config';
 import { externalPathname, isLocalizedPage } from './i18n/paths';
 import { resolveUiLocale, routing } from './i18n/routing';
+import { isImpersonationMarked } from './lib/auth/impersonation';
 import { applySupabaseCookies, getSupabaseCookieOptions } from './lib/supabase/cookies';
 import { authedAuthPageDestination, authRedirectTarget, isProtectedRoute } from './proxy-config';
 
@@ -84,10 +85,16 @@ export async function proxy(request: NextRequest) {
   }
 
   if (!isLocalizedPage(pathname)) return supabaseResponse;
+  // One language for the app and Live (routing.ts resolveUiLocale): the account's choice wins,
+  // and this browser's cookie is rewritten to it, so a cookie pinned on an old visit or another
+  // device cannot hold the app in one language while Live reads another. Live's old cookie is
+  // folded in once, then cleared.
   const metadata = user?.user_metadata as { ui_locale?: unknown } | undefined;
+  const liveCookie = request.cookies.get(liveLocaleCookieName)?.value;
   const locale = resolveUiLocale({
+    account: isImpersonationMarked(request.cookies) ? undefined : metadata?.ui_locale,
+    liveCookie,
     cookie: request.cookies.get(localeCookieName)?.value,
-    account: metadata?.ui_locale,
     acceptLanguage: request.headers.get('accept-language'),
   });
   request.cookies.set(localeCookieName, locale);
@@ -98,6 +105,17 @@ export async function proxy(request: NextRequest) {
     maxAge: 31_536_000,
     secure: process.env.NODE_ENV === 'production',
   });
+  // The past date goes with Max-Age=0: the dev server sends a proxy's cookies a second time, without
+  // Max-Age, and that header alone put an empty cookie back for the session, cleared again on
+  // every page.
+  if (liveCookie !== undefined)
+    response.cookies.set(liveLocaleCookieName, '', {
+      path: '/',
+      sameSite: 'lax',
+      maxAge: 0,
+      expires: new Date(0),
+      secure: process.env.NODE_ENV === 'production',
+    });
   return response;
 }
 

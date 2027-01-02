@@ -60,6 +60,7 @@ import {
   VERNE_TITLE_BOLD_SIZE,
   VERNE_TITLE_LIGHT_SIZE,
 } from '@continuum/contracts';
+import type { useTranslations } from 'next-intl';
 import {
   captionFontFaceCss,
   captionFontSpec,
@@ -68,6 +69,9 @@ import {
 } from '@/lib/clips/captionFonts';
 import { type BlockExtent, blockOrigin, blockRect, headlineBlockExtent } from './burnInPlacement';
 import type { DrawableImage } from './imageOps';
+
+/** The canvas's translator; without one the face and ink sentences keep their English wording. */
+type StudioText = ReturnType<typeof useTranslations<'studio'>>;
 
 // ── Ink ──────────────────────────────────────────────────────────────────────────────────
 
@@ -220,10 +224,23 @@ export function shippedFaces(family: string): HeadlineFaces {
  * Shared so the two surfaces cannot drift into saying different things about one render. A
  * substitute face is fine; an unlabelled substitute is the lie this product does not tell.
  */
-export const describeHeadlineFaces = (faces: HeadlineFaces): string =>
-  faces.source === 'fallback'
+export const describeHeadlineFaces = (faces: HeadlineFaces, translate?: StudioText): string => {
+  if (translate) {
+    return faces.source === 'fallback'
+      ? translate('burnInFaceFallback', { family: faces.family })
+      : translate('burnInFaceFrom', {
+          family: faces.family,
+          from: brandTypeFrom(faces.source, translate),
+        });
+  }
+  return faces.source === 'fallback'
     ? `${faces.family} — no brand face found`
     : `${faces.family} — from ${BRAND_TYPE_SOURCE_LABEL[faces.source]}`;
+};
+
+/** «from the design system» in the reader's language, for the sentences that name a rung. */
+export const brandTypeFrom = (source: BrandTypeSource, translate: StudioText): string =>
+  translate('brandTypeFrom', { source: source.replaceAll('-', '_') });
 
 /**
  * The same sentence for the INK, and the reason it is a separate function rather than a
@@ -231,7 +248,20 @@ export const describeHeadlineFaces = (faces: HeadlineFaces): string =>
  * ship; a fallback INK is a measurement, so the label has to say what was measured and why,
  * not just that nothing was found.
  */
-export const describeHeadlineInk = (ink: HeadlineInk): string => {
+export const describeHeadlineInk = (ink: HeadlineInk, translate?: StudioText): string => {
+  if (translate) {
+    if (ink.source === 'custom') return translate('burnInInkCustom', { hex: rgbToHex(ink.rgb) });
+    if (ink.source === 'fallback') {
+      return translate('burnInInkFallback', { ink: ink.fallbackName ?? 'black' });
+    }
+    const named = translate('burnInInkFrom', {
+      name: ink.tokenName ?? rgbToHex(ink.rgb),
+      from: brandTypeFrom(ink.source, translate),
+    });
+    return ink.substitutedFor
+      ? translate('burnInInkSubstituted', { named, token: ink.substitutedFor })
+      : named;
+  }
   if (ink.source === 'custom') {
     return `${rgbToHex(ink.rgb)} — picked by hand, not from the palette`;
   }
@@ -1014,7 +1044,11 @@ export async function renderHeadline(args: {
   });
   const first = planned[0];
   if (!first) throw new Error('Nothing is connected to this action\'s "text-in" input');
-  if (args.settings.refuseSplit) refuseSplitWords(args.headline, planned.map(({ plan }) => plan));
+  if (args.settings.refuseSplit)
+    refuseSplitWords(
+      args.headline,
+      planned.map(({ plan }) => plan),
+    );
 
   // Every treatment and plate first, then every glyph run: a lower paragraph's plate must never
   // be painted over the words of the one above it.
@@ -1037,7 +1071,9 @@ export async function renderHeadline(args: {
  * keeps drawing. `wordFitScale` should make this unreachable; this is what makes it certain.
  */
 export function refuseSplitWords(text: string, plans: readonly PlacementPlan[]): void {
-  const whole = new Set(parseHeadline(text.replace(/\n/g, ' ')).flatMap((token) => token.text.split(/\s+/)));
+  const whole = new Set(
+    parseHeadline(text.replace(/\n/g, ' ')).flatMap((token) => token.text.split(/\s+/)),
+  );
   const pieces = plans.flatMap((plan) =>
     plan.lines.flatMap((line) => line.words.map((word) => word.text)),
   );

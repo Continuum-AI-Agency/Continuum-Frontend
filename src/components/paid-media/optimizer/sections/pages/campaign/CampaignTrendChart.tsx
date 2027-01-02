@@ -13,7 +13,7 @@ import { BOARD_COLOR } from '../../board/palette';
 import { dayLabel } from '../../google/campaignExplorerModel';
 import {
   ACTOR_COLOR,
-  ACTOR_WORDS,
+  actorWords,
   type CampaignTrend,
   type ChangeActor,
   type ChangeMark,
@@ -160,7 +160,7 @@ export function CampaignTrendChart({
               initial={reduce ? false : { scale: 0 }}
               key={`${mark.day}:${mark.actor}`}
               style={{ left: pctX(xOf(index)), background: ACTOR_COLOR[mark.actor] }}
-              title={`${day(mark.day)} · ${ACTOR_WORDS[mark.actor]}: ${mark.label}`}
+              title={`${day(mark.day)} · ${actorWords(mark.actor, uiText)}: ${mark.label}`}
               transition={{
                 type: 'spring',
                 visualDuration: 0.35,
@@ -224,7 +224,7 @@ export function CampaignTrendChart({
                 className="size-2 rounded-full"
                 style={{ background: ACTOR_COLOR[actor] }}
               />
-              {ACTOR_WORDS[actor]}
+              {actorWords(actor, uiText)}
             </span>
           ))}
         </p>

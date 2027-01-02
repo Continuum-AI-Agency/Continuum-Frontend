@@ -8,6 +8,8 @@
 // card). A single dark campaign is that campaign's card, never the account's status.
 
 import type { AccountCandidate, PlatformCard } from '@continuum/contracts';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
+import type { UiLocale } from '@/i18n/config';
 import { formatCurrency } from '../../format';
 import {
   googleDeliveryHref,
@@ -15,6 +17,8 @@ import {
   platformCardOf,
 } from '../platformCards/platformCardModel';
 import { windowRangeLabel } from './googleAdsOverviewModel';
+
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 
 type DeliveryCard = Extract<PlatformCard, { variant: 'google_delivery_issue' }>;
 
@@ -43,16 +47,42 @@ function daysLabel(days: number): string {
 }
 
 /** "Oct 26" — the day as the tab names every other day. */
-function dayLabel(day: string): string {
-  return windowRangeLabel(day, day).split(' – ')[0] ?? day;
+function dayLabel(day: string, uiLocale: UiLocale = 'en'): string {
+  return windowRangeLabel(day, day, uiLocale).split(' – ')[0] ?? day;
 }
 
 export function googleDeliveryStatusOf(
   cards: readonly AccountCandidate[],
+  uiTranslate?: ScaleCopy,
+  uiLocale: UiLocale = 'en',
 ): GoogleDeliveryStatus | null {
   const card = accountDeliveryCardOf(cards);
   if (!card) return null;
   const suspended = card.reasons.includes(SUSPENDED);
+  if (uiTranslate) {
+    const otherReasons = suspended
+      ? card.reasons.filter((reason) => reason !== SUSPENDED)
+      : card.reasons;
+    const tone = suspended ? 'suspended' : 'not_delivering';
+    return {
+      tone,
+      title: uiTranslate('googleDeliveryStatusTitle', { tone }),
+      detail: uiTranslate('googleDeliveryStatusDetail', {
+        tone,
+        hasSince: card.dark_since ? 'yes' : 'no',
+        since: card.dark_since ? dayLabel(card.dark_since, uiLocale) : '',
+        days: card.dark_days,
+        hasBudget: card.budget_per_day != null ? 'yes' : 'no',
+        budget:
+          card.budget_per_day != null
+            ? formatCurrency(card.budget_per_day, card.currency, uiLocale)
+            : '',
+        hasReasons: otherReasons.length > 0 ? 'yes' : 'no',
+        reasons: otherReasons.map((code) => googleReasonInWords(code, uiTranslate)).join('; '),
+      }),
+      href: googleDeliveryHref(card.disapproved_ads),
+    };
+  }
   const when = card.dark_since
     ? `No ad shown since ${dayLabel(card.dark_since)} (${daysLabel(card.dark_days)})`
     : `No ad shown for ${daysLabel(card.dark_days)}`;

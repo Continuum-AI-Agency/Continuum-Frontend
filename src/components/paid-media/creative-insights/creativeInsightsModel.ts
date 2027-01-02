@@ -36,6 +36,7 @@ import {
   buildAdsetAngleStanding,
   sortAngleRows,
 } from '@/components/paid-media/optimizer/charts/angleStanding';
+import { creativeAngleLabel } from '@/lib/paid-media/creativeDisplayLabels';
 
 export type InsightsWindow = 'd7' | 'd30';
 
@@ -87,8 +88,37 @@ const MIN_COMPARED_ADS = 2;
 const isGlobalAngleId = (value: string | null | undefined): value is GlobalAngleId =>
   typeof value === 'string' && Object.hasOwn(GLOBAL_ANGLE_LABELS, value);
 
-export const angleLabel = (value: string | null | undefined): string | null =>
-  isGlobalAngleId(value) ? GLOBAL_ANGLE_LABELS[value] : null;
+export const angleLabel = (
+  value: string | null | undefined,
+  uiTranslate?: ScaleCopy,
+): string | null =>
+  isGlobalAngleId(value)
+    ? uiTranslate
+      ? creativeAngleLabel(value, uiTranslate)
+      : GLOBAL_ANGLE_LABELS[value]
+    : null;
+
+/**
+ * A row's angle label in the reader's language. A label still in the vocabulary's English
+ * (GLOBAL_ANGLE_LABELS) is translated; any other label (already localized, or authored) is kept.
+ */
+export function displayAngleLabel(angleId: string, label: string, uiTranslate?: ScaleCopy): string {
+  return uiTranslate && isGlobalAngleId(angleId) && label === GLOBAL_ANGLE_LABELS[angleId]
+    ? creativeAngleLabel(angleId, uiTranslate)
+    : label;
+}
+
+const ANGLE_ID_BY_LABEL = new Map<string, GlobalAngleId>(
+  (Object.entries(GLOBAL_ANGLE_LABELS) as Array<[GlobalAngleId, string]>).map(
+    ([id, label]): [string, GlobalAngleId] => [label, id],
+  ),
+);
+
+/** An angle label that may still be the vocabulary's English, in the reader's language. */
+export function localizeAngleLabel(label: string, uiTranslate: ScaleCopy): string {
+  const angleId = ANGLE_ID_BY_LABEL.get(label);
+  return angleId ? creativeAngleLabel(angleId, uiTranslate) : label;
+}
 
 const inScope = (adsetId: string | null | undefined, scope: ReadonlySet<string> | null): boolean =>
   scope === null || (typeof adsetId === 'string' && scope.has(adsetId));
@@ -157,6 +187,8 @@ export type BuildAccountAnglesInput = {
   /** From angleIdByAd, same scope. */
   angleByAd: ReadonlyMap<string, GlobalAngleId>;
   verdicts: readonly PaidCreativeVerdict[];
+  /** Labels in the reader's language; without it they are the vocabulary's English. */
+  uiTranslate?: ScaleCopy;
 };
 
 /**
@@ -172,7 +204,7 @@ export type BuildAccountAnglesInput = {
  * arithmetic, not evidence. Their ads and spend still count in "Ads" and "Share of spend".
  */
 export function buildAccountAngleRows(input: BuildAccountAnglesInput): AccountAngleRow[] {
-  const { scopedRows, standing, angleByAd, verdicts } = input;
+  const { scopedRows, standing, angleByAd, verdicts, uiTranslate } = input;
 
   type Bucket = {
     ads: number;
@@ -220,7 +252,7 @@ export function buildAccountAngleRows(input: BuildAccountAnglesInput): AccountAn
   return [...buckets.entries()]
     .map(([angleId, bucket]) => ({
       angleId,
-      label: GLOBAL_ANGLE_LABELS[angleId],
+      label: uiTranslate ? creativeAngleLabel(angleId, uiTranslate) : GLOBAL_ANGLE_LABELS[angleId],
       exampleAdName: exampleByAngle.get(angleId)?.name ?? null,
       ads: bucket.ads,
       spend: bucket.spend,
@@ -250,12 +282,16 @@ export function buildAccountAngleRows(input: BuildAccountAnglesInput): AccountAn
 export function neverTestedAngles(
   angleByAd: ReadonlyMap<string, GlobalAngleId>,
   scopedRows: readonly AdsetCreativeWinRateRow[],
+  uiTranslate?: ScaleCopy,
 ): Array<{ angleId: GlobalAngleId; label: string }> {
   if (angleByAd.size === 0) return [];
   const seen = new Set<string>([...angleByAd.values(), ...scopedRows.map((row) => row.value)]);
   return globalAngleIdSchema.options
     .filter((angleId) => angleId !== 'unknown' && !seen.has(angleId))
-    .map((angleId) => ({ angleId, label: GLOBAL_ANGLE_LABELS[angleId] }));
+    .map((angleId) => ({
+      angleId,
+      label: uiTranslate ? creativeAngleLabel(angleId, uiTranslate) : GLOBAL_ANGLE_LABELS[angleId],
+    }));
 }
 
 const pct = (value: number): string => `${Math.round(value * 100)}%`;
@@ -333,7 +369,7 @@ function findingParts(rows: readonly AccountAngleRow[], uiTranslate?: ScaleCopy)
         ...localizedAngleParts((tags) =>
           uiTranslate.markup('angleReadBest', {
             ...tags,
-            label: best.label,
+            label: displayAngleLabel(best.angleId, best.label, uiTranslate),
             winners: best.winners,
             compared: best.comparedAds,
             sets: best.adsetsCompared,
@@ -376,20 +412,20 @@ function findingParts(rows: readonly AccountAngleRow[], uiTranslate?: ScaleCopy)
             ? topSpend.adsetsLosing === 0
               ? uiTranslate.markup('angleReadAllWin', {
                   ...tags,
-                  label: topSpend.label,
+                  label: displayAngleLabel(topSpend.angleId, topSpend.label, uiTranslate),
                   share,
                   sets: topSpend.adsetsCompared,
                 })
               : uiTranslate.markup('angleReadLosing', {
                   ...tags,
-                  label: topSpend.label,
+                  label: displayAngleLabel(topSpend.angleId, topSpend.label, uiTranslate),
                   share,
                   sets: topSpend.adsetsCompared,
                   losing: topSpend.adsetsLosing,
                 })
             : uiTranslate.markup('angleReadSpendOnly', {
                 ...tags,
-                label: topSpend.label,
+                label: displayAngleLabel(topSpend.angleId, topSpend.label, uiTranslate),
                 share,
                 ads: topSpend.ads,
               }),
@@ -429,10 +465,13 @@ function findingParts(rows: readonly AccountAngleRow[], uiTranslate?: ScaleCopy)
 }
 
 /** The angle most of these ad sets are told to run, and how many of them. */
-function commonRecommendation(rows: readonly AdsetAngleRow[]): { label: string; count: number } {
+function commonRecommendation(
+  rows: readonly AdsetAngleRow[],
+  uiTranslate?: ScaleCopy,
+): { label: string; count: number } {
   const byAngle = new Map<string, number>();
   for (const row of rows) {
-    const label = angleLabel(row.recommendedAngle?.value);
+    const label = angleLabel(row.recommendedAngle?.value, uiTranslate);
     if (label) byAngle.set(label, (byAngle.get(label) ?? 0) + 1);
   }
   const [label, count] = [...byAngle.entries()].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
@@ -445,7 +484,7 @@ function nextParts(standing: readonly AdsetAngleRow[], uiTranslate?: ScaleCopy):
   const withVerdict = (verdict: AdsetAngleRow['verdict']) =>
     standing.filter((row) => row.verdict === verdict);
 
-  const doubleDown = commonRecommendation(withVerdict('double_down'));
+  const doubleDown = commonRecommendation(withVerdict('double_down'), uiTranslate);
   if (doubleDown.count > 0) {
     if (uiTranslate)
       return localizedAngleParts((tags) =>
@@ -463,7 +502,7 @@ function nextParts(standing: readonly AdsetAngleRow[], uiTranslate?: ScaleCopy):
       text(` ${adSetWord(doubleDown.count)} where its own ads prove it.`),
     ];
   }
-  const rebuild = commonRecommendation(withVerdict('rebuild_craft'));
+  const rebuild = commonRecommendation(withVerdict('rebuild_craft'), uiTranslate);
   if (rebuild.count > 0) {
     if (uiTranslate)
       return localizedAngleParts((tags) =>
@@ -481,7 +520,7 @@ function nextParts(standing: readonly AdsetAngleRow[], uiTranslate?: ScaleCopy):
       text(` ${adSetWord(rebuild.count)}, where it carries the spend without beating the median.`),
     ];
   }
-  const introduce = commonRecommendation(withVerdict('introduce'));
+  const introduce = commonRecommendation(withVerdict('introduce'), uiTranslate);
   if (introduce.count > 0) {
     if (uiTranslate)
       return localizedAngleParts((tags) =>

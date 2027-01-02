@@ -7,7 +7,7 @@
 
 import type { OptimizerFeedWindowDays } from '@continuum/contracts';
 import { useReducedMotion } from 'motion/react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { type ReactNode, useMemo, useRef, useState } from 'react';
 import {
   Select,
@@ -107,6 +107,7 @@ export function ActivityActionsView({
   footer?: ReactNode;
 }) {
   const uiText = useTranslations('scale');
+  const uiLocale = useLocale();
   const reduce = useReducedMotion();
   const [source, setSource] = useState<ActivitySourceFilter>('all');
   const [portfolio, setPortfolio] = useState<string>(ALL_PORTFOLIOS);
@@ -137,7 +138,7 @@ export function ActivityActionsView({
       : accountsRead.isError && accounts.length === 0
         ? {
             status: 'error',
-            message: "the brand's ad accounts could not be read.",
+            message: uiText('activityAccountsUnreadable'),
             retry: () => void accountsRead.refetch(),
           }
         : spendRead;
@@ -159,10 +160,20 @@ export function ActivityActionsView({
   const everyHand = { source: 'all' as const, portfolio: effectivePortfolio };
 
   const counts = sourceCounts(
-    activityEvents(filterActions(actions, everyHand), filterPlatformItems(platform, everyHand)),
+    activityEvents(
+      filterActions(actions, everyHand),
+      filterPlatformItems(platform, everyHand),
+      uiText,
+      uiLocale,
+    ),
   );
   const { markers, overflow } = layoutMarkers(
-    activityEvents(filterActions(actions, filter), filterPlatformItems(platform, filter)),
+    activityEvents(
+      filterActions(actions, filter),
+      filterPlatformItems(platform, filter),
+      uiText,
+      uiLocale,
+    ),
     days,
   );
 

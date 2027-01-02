@@ -185,7 +185,7 @@ export function PresentationInspector({
             series.values.some((value) => !Number.isFinite(value)),
         )
       )
-        return onError('Each chart series needs one numeric value for every category.');
+        return onError(translateUi('presentationChartSeriesInvalid'));
       if (JSON.stringify(data) !== JSON.stringify(chart.data))
         commands.push({ type: 'chart.data', ...target, data });
     }
@@ -201,8 +201,7 @@ export function PresentationInspector({
         right: values.cropRight / 100,
         bottom: values.cropBottom / 100,
       });
-      if (!crop.success)
-        return onError('The crop must keep some of the image visible. Reduce opposing margins.');
+      if (!crop.success) return onError(translateUi('presentationCropInvalid'));
       commands.push({ type: 'object.crop', ...target, crop: crop.data });
     }
     if (commands.length) await onCommands(commands);
@@ -213,7 +212,9 @@ export function PresentationInspector({
       const data = await readPresentationImage(file);
       await onCommands([{ type: 'object.image', ...target, data }]);
     } catch (reason) {
-      onError(reason instanceof Error ? reason.message : 'The image could not be replaced.');
+      onError(
+        reason instanceof Error ? reason.message : translateUi('presentationImageReplaceFailed'),
+      );
     }
   };
 
@@ -521,11 +522,11 @@ export function PresentationInspector({
               <SelectTrigger id={`${prefix}-property`}>
                 <SelectValue
                   items={{
-                    all: 'Entire object',
+                    all: translateUi('entire_object_66174dec'),
                     text: translateUi('text_71988c4d'),
-                    bounds: 'Position and size',
-                    style: 'Style',
-                    data: 'Data and image',
+                    bounds: translateUi('position_and_size_274bbcde'),
+                    style: translateUi('style_7e744141'),
+                    data: translateUi('data_and_image_7bdf4e56'),
                   }}
                 />
               </SelectTrigger>

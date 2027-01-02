@@ -7,6 +7,7 @@ import type {
 } from '@continuum/contracts';
 import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import { useForgePresentationText } from '@/components/forge/useForgePresentationText';
 import { CircleAlert } from '@/components/icons';
 import {
   applyPreviewOverrides,
@@ -45,6 +46,7 @@ export function WebComponentPreview({
   values: Readonly<Record<string, ApiRenderInputValue>>;
 }) {
   const translateUi = useUiTranslations('forge');
+  const presentForge = useForgePresentationText();
 
   const decimalLocale = useUiLocale();
 
@@ -71,7 +73,7 @@ export function WebComponentPreview({
     setError(null);
     fetch(web.previewUrl, { signal: controller.signal })
       .then((response) => {
-        if (!response.ok) throw new Error(`The preview could not be loaded (${response.status}).`);
+        if (!response.ok) throw new Error('The preview could not be loaded.');
         return response.text();
       })
       .then((html) => {
@@ -149,7 +151,7 @@ export function WebComponentPreview({
             className="absolute inset-x-3 top-3 flex items-start gap-2 rounded-md border border-destructive/50 bg-background p-2.5 text-xs text-destructive"
           >
             <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            {error}
+            {presentForge(error)}
           </div>
         ) : null}
       </div>

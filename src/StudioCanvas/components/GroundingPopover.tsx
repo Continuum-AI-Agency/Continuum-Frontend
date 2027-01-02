@@ -50,11 +50,7 @@ import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Link } from '@/i18n/navigation';
-import {
-  BRAND_BOOK_PIECE_LABELS,
-  describeSkillForGeneration,
-  presentBrandBookPiece,
-} from '@/lib/brands/generationConfigPresentation';
+import { describeSkillForGeneration } from '@/lib/brands/generationConfigPresentation';
 import { useBrandBook } from '@/lib/brands/useBrandBook.client';
 import { useBrandDesignSections } from '@/lib/brands/useBrandDesignSections.client';
 import { useBrandDirectionPieces } from '@/lib/brands/useBrandDirectionPieces.client';
@@ -68,6 +64,7 @@ import {
   CONCRETE_BRAND_BOOK_PIECES,
   isBrandEnforced,
   isPieceEnforced,
+  localizedBrandBookPiece,
 } from '../utils/brandEnforcement';
 
 /**
@@ -77,21 +74,10 @@ import {
  * as "Colour behaviour" either way, but `brand-integration` is "Where the mark goes" to
  * somebody briefing a poster, and a mechanical transform cannot know that.
  */
-const DIRECTION_PIECE_LABELS: Record<BrandDirectionPiece, string> = {
-  'visual-thesis': 'Visual thesis',
-  composition: 'Composition',
-  'typography-behaviour': 'Typography behaviour',
-  'colour-behaviour': 'Colour behaviour',
-  photography: 'Photography',
-  'illustration-graphic': 'Illustration and graphics',
-  motion: 'Motion',
-  'people-characters': 'People and characters',
-  'product-world': 'The product in the world',
-  'brand-integration': 'Where the mark goes',
-  'brand-signature': 'Brand signature',
-  prohibition: 'Refusals',
-  'unclassified-direction': 'Unclassified direction',
-};
+const directionPieceLabel = (
+  piece: BrandDirectionPiece,
+  translate: ReturnType<typeof useUiTranslations<'studio'>>,
+): string => translate('directionPieceLabel', { piece: piece.replaceAll('-', '_') });
 
 /** How many skill rows the inspector shows before "Show all". */
 const SKILL_PREVIEW_ROWS = 8;
@@ -204,14 +190,14 @@ function useGroundingModel({
 
   const brandEnforced = isBrandEnforced(brandBookPieces);
   const brandMode = brandBookMode(brandBookPieces);
-  const brandModeLabel = brandBookModeLabel(brandBookPieces);
+  const brandModeLabel = brandBookModeLabel(brandBookPieces, translateUi);
 
   const effectiveSections = React.useMemo(
     () => effectiveDesignSections(designSystemSections, contextual),
     [designSystemSections, contextual],
   );
   const wiredSections = React.useMemo(() => new Set(contextual?.wired ?? []), [contextual]);
-  const fullBook = presentBrandBookPiece(brandTokens, 'full');
+  const fullBook = localizedBrandBookPiece(brandTokens, 'full', translateUi);
 
   const enforceRow: GroundingRow = {
     key: 'full',
@@ -227,17 +213,17 @@ function useGroundingModel({
 
   const bookRows: GroundingRow[] | null = availability.full
     ? CONCRETE_BRAND_BOOK_PIECES.map((kind) => {
-        const presentation = presentBrandBookPiece(brandTokens, kind);
+        const presentation = localizedBrandBookPiece(brandTokens, kind, translateUi);
         return {
           key: kind,
           checked: isPieceEnforced(brandBookPieces, kind),
           disabled: !presentation,
           onToggle: () => onTogglePiece(kind),
-          label: presentation?.label ?? BRAND_BOOK_PIECE_LABELS[kind],
+          label: presentation?.label ?? translateUi('brandBookPieceLabel', { kind }),
           description: presentation?.description,
           ...(presentation
             ? { preview: <BrandBookPiecePreview presentation={presentation} /> }
-            : { hint: 'not in brand book' }),
+            : { hint: translateUi('groundingHintNotInBrandBook') }),
         };
       })
     : null;
@@ -249,18 +235,20 @@ function useGroundingModel({
           /* `undefined` is "no preference", which means every piece is in play. */
           checked: brandDirectionPieces === undefined || brandDirectionPieces.includes(entry.piece),
           onToggle: () => onToggleDirectionPiece(entry.piece),
-          label: DIRECTION_PIECE_LABELS[entry.piece],
+          label: directionPieceLabel(entry.piece, translateUi),
           description:
             entry.approvedCount === 0
               ? translateUi('written_but_not_approved_switching__e772c3f5')
               : entry.gates
                 ? translateUi('approved_and_hard_enough_to_reject__00327315')
                 : translateUi('approved_shapes_the_prompt_does_not_4bb6cdae'),
-          ...(entry.approvedCount === 0 ? { hint: 'not approved' } : {}),
+          ...(entry.approvedCount === 0 ? { hint: translateUi('groundingHintNotApproved') } : {}),
         }))
       : null;
   const directionCount =
-    brandDirectionPieces === undefined ? 'all on' : `${brandDirectionPieces.length} on`;
+    brandDirectionPieces === undefined
+      ? translateUi('groundingCountAllOn')
+      : translateUi('groundingEnabledSummary', { count: brandDirectionPieces.length });
 
   const designRows: GroundingRow[] | null =
     onToggleDesignSection && designSections.length > 0
@@ -277,7 +265,7 @@ function useGroundingModel({
                straight back out, so the control says so instead of pretending to work. */
             disabled: wired,
             onToggle: () => onToggleDesignSection(entry.section),
-            label: entry.title,
+            label: translateUi('groundingDesignSection', { section: entry.section }),
             description: wired
               ? translateUi('supplied_by_a_connected_design_refe_f2a1bfe9')
               : entry.ruleCount === 0
@@ -289,21 +277,24 @@ function useGroundingModel({
                   : translateUi('value0_rules_shapes_the_prompt_does_ac9cd774', {
                       count: Number(entry.ruleCount),
                     }),
-            ...(wired ? { hint: 'wired' } : entry.ruleCount === 0 ? { hint: 'empty' } : {}),
+            ...(wired
+              ? { hint: translateUi('groundingHintWired') }
+              : entry.ruleCount === 0
+                ? { hint: translateUi('groundingHintEmpty') }
+                : {}),
           };
         })
       : null;
   const designCount =
     effectiveSections === null
-      ? 'all on'
+      ? translateUi('groundingCountAllOn')
       : designSystemSections === undefined
-        ? `${effectiveSections.length} auto`
-        : `${effectiveSections.length} on`;
-  const designCaption = `The brand's approved system. Outranks the brand book where they disagree.${
+        ? translateUi('groundingCountAuto', { count: effectiveSections.length })
+        : translateUi('groundingEnabledSummary', { count: effectiveSections.length });
+  const designCaption =
     designSystemSections === undefined && effectiveSections !== null
-      ? ' Switched on by default for this kind of node.'
-      : ''
-  }`;
+      ? translateUi('groundingDesignCaptionAuto')
+      : translateUi('groundingDesignCaption');
 
   const skillRows: GroundingRow[] = creativeSkills.map((skill) => ({
     key: skill.id,
@@ -320,7 +311,7 @@ function useGroundingModel({
     brandModeLabel,
     brandSummary:
       brandMode === 'light' || brandMode === 'custom'
-        ? `${brandModeLabel} · ${brandBookModeDetail(brandBookPieces)}`
+        ? `${brandModeLabel} · ${brandBookModeDetail(brandBookPieces, translateUi)}`
         : brandModeLabel,
     directionRows,
     directionCount,
@@ -332,7 +323,9 @@ function useGroundingModel({
     skillCount: skillIds.length,
     shortcutHint:
       shortcutCount > 0
-        ? `Type / in the prompt for ${shortcutCount >= 100 ? '100+' : shortcutCount} style shortcuts`
+        ? translateUi('groundingShortcutHint', {
+            count: shortcutCount >= 100 ? '100+' : String(shortcutCount),
+          })
         : null,
   };
 }
@@ -469,7 +462,11 @@ export function GroundingMenuSections(props: GroundingEditorProps) {
         <DropdownMenuSub>
           <SectionSubTrigger
             title={translateUi('creative_skills_49562c60')}
-            count={model.skillCount > 0 ? `${model.skillCount} on` : null}
+            count={
+              model.skillCount > 0
+                ? translateUi('groundingEnabledSummary', { count: model.skillCount })
+                : null
+            }
           />
           <DropdownMenuSubContent className={SUB_CONTENT_CLASS}>
             <DropdownMenuGroup>

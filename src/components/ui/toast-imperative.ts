@@ -8,6 +8,7 @@
 //
 // Prefer `useToast()` inside components. Reach for this only from non-React code.
 
+import type { useTranslations } from 'next-intl';
 import type { ToastOptions } from './ToastProvider';
 
 type Sink = (options: ToastOptions) => void;
@@ -35,6 +36,25 @@ function emit(options: ToastOptions): void {
     return;
   }
   if (pending.length < PENDING_LIMIT) pending.push(options);
+}
+
+// The `common` catalog in the screen's language, published by ToastProvider beside the sink, so
+// a toast raised outside React (a billing 402 caught in the http layer) can word itself.
+export type ToastTranslator = ReturnType<typeof useTranslations<'common'>>;
+
+let translator: ToastTranslator | null = null;
+
+/** Called by ToastProvider with its `common` translator. */
+export function registerToastTranslator(next: ToastTranslator): () => void {
+  translator = next;
+  return () => {
+    if (translator === next) translator = null;
+  };
+}
+
+/** The mounted provider's `common` translator; null before it mounts. */
+export function toastTranslator(): ToastTranslator | null {
+  return translator;
 }
 
 type Extras = Omit<ToastOptions, 'title' | 'variant'>;

@@ -14,6 +14,8 @@
 // its events but no point on the line.
 
 import type { OptimizerLogRow, PaidAccountOverview } from '@continuum/contracts';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
+import type { UiLocale } from '@/i18n/config';
 import { calendarDayIn, shiftDay } from '@/lib/paid-media/reportingWindow';
 import type { OptimizerActionFeedRow } from '../../../useOptimizerData';
 import { readActionChange } from '../../actionRows';
@@ -30,14 +32,7 @@ export const ACTIVITY_SOURCES = [
   'platform',
 ] as const satisfies readonly ActivitySource[];
 
-export const SOURCE_COPY: Record<ActivitySource, { label: string; hint: string }> = {
-  optimizer: { label: 'Optimizer', hint: 'What autopilot and the cycles wrote.' },
-  team: { label: 'Team', hint: 'What a person approved or changed.' },
-  platform: {
-    label: 'Platform',
-    hint: 'What happened on the ad platform outside Continuum: changes made there, days without ads, ad sets that left.',
-  },
-};
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 
 /** The board's three validated categorical slots, one per hand. */
 export const SOURCE_COLOR: Record<ActivitySource, string> = {
@@ -71,16 +66,22 @@ export function dayKeyOf(ts: string): string | null {
   return Number.isFinite(at.getTime()) ? calendarDayIn(at) : null;
 }
 
-const DAY_FMT = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-});
+const DAY_FMTS = new Map<string, Intl.DateTimeFormat>();
 
-/** "Oct 26" from a `YYYY-MM-DD` day key. */
-export function dayKeyLabel(key: string): string {
+function dayFormat(locale: string): Intl.DateTimeFormat {
+  const tag = locale === 'en' ? 'en-US' : locale;
+  let format = DAY_FMTS.get(tag);
+  if (!format) {
+    format = new Intl.DateTimeFormat(tag, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    DAY_FMTS.set(tag, format);
+  }
+  return format;
+}
+
+/** "Oct 26" (or "26 oct" on a Spanish screen) from a `YYYY-MM-DD` day key. */
+export function dayKeyLabel(key: string, locale = 'en'): string {
   const at = new Date(`${key}T00:00:00Z`);
-  return Number.isFinite(at.getTime()) ? DAY_FMT.format(at) : key;
+  return Number.isFinite(at.getTime()) ? dayFormat(locale).format(at) : key;
 }
 
 /** The local midnight a day key starts at, as an instant: where a whole-day event sorts. */
@@ -192,8 +193,30 @@ export function deliveryEvents(series: SpendSeries): DeliveryEvent[] {
   return events;
 }
 
-/** The words a delivery edge is listed with — product chrome, so English. */
-export function deliveryWords(event: DeliveryEvent): { title: string; detail: string } {
+/** The words a delivery edge is listed with, in the screen's language when a translator is given. */
+export function deliveryWords(
+  event: DeliveryEvent,
+  uiTranslate?: ScaleCopy,
+  uiLocale: UiLocale = 'en',
+): { title: string; detail: string } {
+  if (uiTranslate) {
+    const state =
+      event.kind === 'resumed'
+        ? 'resumed'
+        : event.ongoing
+          ? 'ongoing'
+          : event.key === event.through
+            ? 'day'
+            : 'span';
+    return {
+      title: uiTranslate('activityDeliveryTitle', { kind: event.kind }),
+      detail: uiTranslate('activityDeliveryDetail', {
+        state,
+        from: dayKeyLabel(event.kind === 'resumed' ? event.through : event.key, uiLocale),
+        to: dayKeyLabel(event.through, uiLocale),
+      }),
+    };
+  }
   if (event.kind === 'resumed') {
     return {
       title: 'Ads showing again',
@@ -313,12 +336,16 @@ export function filterPlatformItems(
   return items.filter((item) => item.portfolioName === filter.portfolio);
 }
 
-function platformLabel(item: ActivityPlatformItem): string {
-  if (item.kind === 'delivery') return deliveryWords(item.event).title;
+function platformLabel(
+  item: ActivityPlatformItem,
+  uiTranslate?: ScaleCopy,
+  uiLocale: UiLocale = 'en',
+): string {
+  if (item.kind === 'delivery') return deliveryWords(item.event, uiTranslate, uiLocale).title;
   if (item.kind === 'change') {
     return `${item.change.what}${item.change.where ? ` · ${item.change.where}` : ''}`;
   }
-  return `${readLifecycleRow(item.row).title}${item.portfolioName ? ` · ${item.portfolioName}` : ''}`;
+  return `${readLifecycleRow(item.row, uiTranslate).title}${item.portfolioName ? ` · ${item.portfolioName}` : ''}`;
 }
 
 /** One event on the chart: where it sits and what it says when pointed at. */
@@ -334,6 +361,8 @@ export type ActivityEvent = {
 export function activityEvents(
   rows: OptimizerActionFeedRow[],
   platform: readonly ActivityPlatformItem[],
+  uiTranslate?: ScaleCopy,
+  uiLocale: UiLocale = 'en',
 ): ActivityEvent[] {
   const events: ActivityEvent[] = [];
   for (const item of groupActionFeed(rows)) {
@@ -344,13 +373,13 @@ export function activityEvents(
         id: moveEventId(item.move.moveId),
         source: actionSource(item.move.actorRow),
         dayKey,
-        label: `Budget move between platforms${item.move.portfolioName ? ` · ${item.move.portfolioName}` : ''}`,
+        label: `${uiTranslate ? uiTranslate('activityMoveLabel') : 'Budget move between platforms'}${item.move.portfolioName ? ` · ${item.move.portfolioName}` : ''}`,
       });
       continue;
     }
     const dayKey = dayKeyOf(item.row.ts);
     if (!dayKey) continue;
-    const change = readActionChange(item.row);
+    const change = readActionChange(item.row, uiTranslate, uiLocale);
     events.push({
       id: actionEventId(item.row),
       source: actionSource(item.row),
@@ -365,7 +394,7 @@ export function activityEvents(
       id: item.id,
       source: 'platform',
       dayKey,
-      label: platformLabel(item),
+      label: platformLabel(item, uiTranslate, uiLocale),
     });
   }
   return events;

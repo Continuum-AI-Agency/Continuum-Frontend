@@ -730,7 +730,7 @@ export function VideoAnnotationPlayer({
             title={translateUi('show_time_as_m_ss_source_timecode_o_5016cc71')}
             onClick={() => setTimecodeDisplay(nextTimecodeDisplay(timecodeMode))}
           >
-            {TIMECODE_MODE_LABELS[timecodeMode]}
+            {translateUi(TIMECODE_MODE_LABELS[timecodeMode])}
           </Button>
           <span className="text-xs tabular-nums text-muted-foreground">
             <span data-testid="player-time">{stageTime(currentMs)}</span> /{' '}

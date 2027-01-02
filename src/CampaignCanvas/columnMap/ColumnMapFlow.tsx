@@ -204,9 +204,7 @@ export function MapCardBox({
         <div
           className={cn(
             'truncate text-[11px] leading-[15px]',
-            card.note.startsWith('copy of')
-              ? 'text-[color:var(--success)]'
-              : 'text-muted-foreground',
+            card.noteKind === 'copy' ? 'text-[color:var(--success)]' : 'text-muted-foreground',
           )}
         >
           {card.note}

@@ -48,13 +48,6 @@ const displayValue = (
   });
 };
 
-const temporalBasisLabel = (basis: PaidCreativeAudienceEvidence['temporalBasis']): string => {
-  if (basis === 'as_of_performance_day') return 'As-of performance-day targeting';
-  if (basis === 'current') return 'Current targeting';
-  if (basis === 'mixed') return 'Mixed as-of and current targeting';
-  return 'Targeting timing unknown';
-};
-
 function SegmentEvidence({
   segment,
   currency,
@@ -160,7 +153,7 @@ function AudienceEvidence({
     );
   }
 
-  const coverage = `${audience.coverage[0].toUpperCase()}${audience.coverage.slice(1)}`;
+  const coverage = uiText('jainaAudienceCoverage', { coverage: audience.coverage });
   return (
     <details className="mt-1 text-left text-xs">
       <summary className="cursor-pointer font-medium text-primary-ink">
@@ -182,7 +175,7 @@ function AudienceEvidence({
                 : ` (${formatValue(audience.spendCoverage, 'percent', { locale: reportLocale })})`,
           })}
         </p>
-        <p>{temporalBasisLabel(audience.temporalBasis)}</p>
+        <p>{uiText('jainaAudienceTargetingBasis', { basis: audience.temporalBasis })}</p>
         {audience.label ? <p>{audience.label}</p> : null}
         {audience.source ? (
           <p>{uiText.rich('sentence_39489fc9d95e', { v0: audience.source })}</p>

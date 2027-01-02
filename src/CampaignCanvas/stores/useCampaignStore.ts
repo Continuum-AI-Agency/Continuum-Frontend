@@ -9,6 +9,7 @@ import {
   type OnEdgesChange,
   type OnNodesChange,
 } from '@xyflow/react';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
 import { v4 as uuidv4 } from 'uuid';
 import { create } from 'zustand';
 import { registerBrandScopedStore } from '@/lib/brands/brand-switch';
@@ -105,12 +106,16 @@ interface CampaignStore {
    * The canvas toasts this; React Flow uses it to refuse the snap.
    * Silent `console.warn` was why a blocked edge looked like "can't connect".
    */
-  connectionBlockReason: (connection: Connection) => string | null;
+  connectionBlockReason: (connection: Connection, uiTranslate?: ScaleCopy) => string | null;
   /**
    * Why a NEW child of `childType` may not hang off `parentId` — asked before a node is drawn
    * off a handle, so a refused connection never leaves a stranded node behind.
    */
-  childBlockReason: (parentId: string, childType: CampaignNodeType) => string | null;
+  childBlockReason: (
+    parentId: string,
+    childType: CampaignNodeType,
+    uiTranslate?: ScaleCopy,
+  ) => string | null;
   addNode: (
     type: CampaignNodeType,
     data: Partial<CampaignCanvasNodeData>,
@@ -142,6 +147,8 @@ interface CampaignStore {
   setEdgeStyle: (style: 'curved' | 'straight') => void;
   resetForBrandSwitch: () => void;
 }
+
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 
 const CONNECTED_NODE_VERTICAL_OFFSET = 300;
 const CONNECTED_NODE_SIBLING_HORIZONTAL_SPACING = 180;
@@ -417,26 +424,37 @@ export const useCampaignStore = create<CampaignStore>((set, get) => ({
     );
   },
 
-  connectionBlockReason: (connection: Connection) => {
+  connectionBlockReason: (connection: Connection, uiTranslate?: ScaleCopy) => {
     const { nodes, edges } = get();
     const sourceNode = nodes.find((n) => n.id === connection.source);
     const targetNode = nodes.find((n) => n.id === connection.target);
 
     if (sourceNode && targetNode) {
       if (!validateConnection(sourceNode.type, targetNode.type)) {
-        return `${sourceNode.type} cannot connect to ${targetNode.type}. Campaign → ad set → ad → creative, and an audience feeds an ad set from the side.`;
+        return uiTranslate
+          ? uiTranslate('canvasConnectNotAllowed', {
+              source: sourceNode.type.replaceAll('-', '_'),
+              target: targetNode.type.replaceAll('-', '_'),
+            })
+          : `${sourceNode.type} cannot connect to ${targetNode.type}. Campaign → ad set → ad → creative, and an audience feeds an ad set from the side.`;
       }
 
       const landsOnAudienceHandle = connection.targetHandle === AUDIENCE_HANDLE_ID;
       if (sourceNode.type === 'audience' && !landsOnAudienceHandle) {
-        return "An audience feeds an ad set from the side. Drop it on the ad set's left handle.";
+        return uiTranslate
+          ? uiTranslate('canvasAudienceSideOnly')
+          : "An audience feeds an ad set from the side. Drop it on the ad set's left handle.";
       }
       if (sourceNode.type !== 'audience' && landsOnAudienceHandle) {
-        return `${NODE_LABELS_FOR_REASONS[sourceNode.type]} cannot use an ad set's side handle. Only an audience feeds an ad set from the side.`;
+        return uiTranslate
+          ? uiTranslate('canvasSideHandleAudienceOnly', {
+              source: sourceNode.type.replaceAll('-', '_'),
+            })
+          : `${NODE_LABELS_FOR_REASONS[sourceNode.type]} cannot use an ad set's side handle. Only an audience feeds an ad set from the side.`;
       }
 
       if (sourceNode.type === 'ad' && targetNode.type === 'creative') {
-        const secondCreative = get().childBlockReason(sourceNode.id, 'creative');
+        const secondCreative = get().childBlockReason(sourceNode.id, 'creative', uiTranslate);
         const alreadyThis = edges.some(
           (edge) => edge.source === sourceNode.id && edge.target === targetNode.id,
         );
@@ -446,15 +464,23 @@ export const useCampaignStore = create<CampaignStore>((set, get) => ({
         if (!isAdFormatCompatibleWithCreativeType(adFormat, assetType)) {
           const ad = (adFormat ?? 'IMAGE').toLowerCase();
           const creative = assetType ?? 'image';
+          if (uiTranslate) {
+            return uiTranslate('canvasFormatMismatch', {
+              ad,
+              creative,
+              switchTo: creativeTypeForAdFormat(adFormat),
+              adFor: adFormatForCreativeType(assetType).toLowerCase(),
+            });
+          }
           return `${withArticle(ad, true)} ad cannot use ${withArticle(creative)} creative. Switch the creative to ${creativeTypeForAdFormat(adFormat)}, or connect it to ${withArticle(adFormatForCreativeType(assetType).toLowerCase())} ad.`;
         }
       }
     }
 
-    return getSingleParentConnectionViolationMessage(connection, nodes, edges);
+    return getSingleParentConnectionViolationMessage(connection, nodes, edges, uiTranslate);
   },
 
-  childBlockReason: (parentId, childType) => {
+  childBlockReason: (parentId, childType, uiTranslate) => {
     const { nodes, edges } = get();
     const parent = nodes.find((node) => node.id === parentId);
     if (parent?.type !== 'ad' || childType !== 'creative') return null;
@@ -463,9 +489,10 @@ export const useCampaignStore = create<CampaignStore>((set, get) => ({
         edge.source === parentId &&
         nodes.find((node) => node.id === edge.target)?.type === 'creative',
     );
-    return hasCreative
-      ? 'An ad takes one creative. For several images or videos, switch its creative to a carousel.'
-      : null;
+    if (!hasCreative) return null;
+    return uiTranslate
+      ? uiTranslate('canvasOneCreativePerAd')
+      : 'An ad takes one creative. For several images or videos, switch its creative to a carousel.';
   },
 
   onConnect: (connection: Connection) => {

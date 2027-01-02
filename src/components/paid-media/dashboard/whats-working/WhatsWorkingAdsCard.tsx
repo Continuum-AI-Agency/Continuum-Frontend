@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 
 // The Scale / Iterate / Kill calls for the (unlinked) paid dashboard. The Scale bar's view of
 // the same calls is Creative Insights, which adds the account's angles above them; both render
@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePaidCreativeRecovery } from '@/hooks/usePaidCreativeRecovery';
 import { usePaidCreativeReport } from '@/hooks/usePaidCreativeReport';
-import { loadFailureMessage } from '@/lib/api/loadFailure';
+import { loadFailureCause, loadFailureMessage } from '@/lib/api/loadFailure';
 import { VerdictColumns } from './VerdictColumns';
 import { WhatsWorkingSynopsis } from './WhatsWorkingSynopsis';
 import { FUNNEL_TABS, type FunnelTab, selectVerdictsByKind } from './whatsWorkingModel';
@@ -26,6 +26,7 @@ export function WhatsWorkingAdsCard({
   adAccountId: string | null;
 }) {
   const uiText = useTranslations('scale');
+  const uiLocale = useLocale();
   const { status, report, isLoading, isError, error, refetch } = usePaidCreativeReport(brandId);
   const [funnel, setFunnel] = useState<FunnelTab>('all');
   const { freshUrlById, recover } = usePaidCreativeRecovery({ brandId, adAccountId });
@@ -43,7 +44,10 @@ export function WhatsWorkingAdsCard({
           data-testid="creative-intelligence-error"
           role="alert"
         >
-          {loadFailureMessage('creative intelligence', error)}{' '}
+          {/* The server's own sentence is English: only an English reader gets it. */}
+          {uiLocale === 'en'
+            ? loadFailureMessage('creative intelligence', error)
+            : uiText('creativeIntelligenceLoadFailure', { cause: loadFailureCause(error) })}{' '}
           <Button
             className="h-5 px-1 text-xs"
             onClick={() => void refetch()}
@@ -98,7 +102,7 @@ export function WhatsWorkingAdsCard({
           <TabsList className="h-7">
             {FUNNEL_TABS.map((tab) => (
               <TabsTrigger className="px-2 text-xs uppercase" key={tab} value={tab}>
-                {tab}
+                {tab === 'all' ? uiText('all_a52ace4') : tab}
               </TabsTrigger>
             ))}
           </TabsList>

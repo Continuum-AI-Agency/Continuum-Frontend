@@ -9,6 +9,8 @@
 // set is said as not set, never as passed.
 
 import type { CycleItemRow, PortfolioListItem } from '@continuum/contracts';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
+import type { UiLocale } from '@/i18n/config';
 import { formatCurrency } from '../../../format';
 import { minorToMajor } from '../../actionRows';
 import { portfolioPlatforms } from '../../platforms/platformTabsModel';
@@ -103,13 +105,93 @@ type MoveForChecks = Pick<CycleItemRow, 'change_pct'>;
 
 const AUTOPILOT_NEEDS_IT = 'Autopilot writes nothing until one is set';
 
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
+
+type CheckLabel =
+  | { check: 'noCap' | 'noDaily' | 'paused' | 'undo' }
+  | { check: 'maxChange'; pct: number }
+  | { check: 'maxDaily'; amount: string };
+
+type CheckDetail =
+  | {
+      detail:
+        | 'autopilotNeeds'
+        | 'personApproves'
+        | 'biggerWaits'
+        | 'nothingCaps'
+        | 'notRead'
+        | 'createsNothing'
+        | 'undoOneClick';
+    }
+  | { detail: 'inside' | 'aboveWaits' | 'aboveHeld'; count: number }
+  | { detail: 'totalAbove' | 'totalInside'; amount: string };
+
+/** The checks' words: the catalog's when a translator is given, English otherwise. */
+type CheckWords = { label: (copy: CheckLabel) => string; detail: (copy: CheckDetail) => string };
+
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
+}
+
+const ENGLISH_WORDS: CheckWords = {
+  label: (copy) => {
+    switch (copy.check) {
+      case 'noCap':
+        return 'No cap per cycle';
+      case 'maxChange':
+        return `Max ${copy.pct}% per cycle`;
+      case 'noDaily':
+        return 'No daily cap';
+      case 'maxDaily':
+        return `Max ${copy.amount}/day applied`;
+      case 'paused':
+        return 'New objects are created PAUSED';
+      case 'undo':
+        return 'Undo the same day';
+    }
+  },
+  detail: (copy) => {
+    switch (copy.detail) {
+      case 'autopilotNeeds':
+        return AUTOPILOT_NEEDS_IT;
+      case 'personApproves':
+        return 'A person approves every move here';
+      case 'biggerWaits':
+        return 'A bigger move waits for a person';
+      case 'inside':
+        return `${copy.count === 1 ? 'The move is' : 'Every move is'} inside it`;
+      case 'aboveWaits':
+        return `${plural(copy.count, 'move is', 'moves are')} above it and ${copy.count === 1 ? 'waits' : 'wait'} for a person`;
+      case 'aboveHeld':
+        return `${plural(copy.count, 'move is', 'moves are')} above it: autopilot would hold ${copy.count === 1 ? 'it' : 'them'} too`;
+      case 'nothingCaps':
+        return 'Nothing caps what one day applies';
+      case 'notRead':
+        return 'The daily total is not read yet';
+      case 'totalAbove':
+        return `The daily total, ${copy.amount}, is above it: nothing is written`;
+      case 'totalInside':
+        return `The daily total, ${copy.amount}, is inside it`;
+      case 'createsNothing':
+        return 'These moves change budgets and create nothing';
+      case 'undoOneClick':
+        return 'Recently applied puts the prior budget back in one click';
+    }
+  },
+};
+
+function checkWords(uiTranslate?: ScaleCopy): CheckWords {
+  if (!uiTranslate) return ENGLISH_WORDS;
+  return {
+    label: (copy) => uiTranslate('writePreviewCheckLabel', { pct: 0, amount: '', ...copy }),
+    detail: (copy) => uiTranslate('writePreviewCheckDetail', { count: 0, amount: '', ...copy }),
+  };
 }
 
 function maxChangeCheck(
   portfolio: GuardrailPortfolio,
   moves: readonly MoveForChecks[],
+  words: CheckWords,
 ): GuardrailCheck {
   const cap = portfolio.max_change_pct_per_cycle;
   const autopilot = portfolio.apply_mode === 'autopilot';
@@ -117,17 +199,17 @@ function maxChangeCheck(
     return {
       id: 'max_change',
       state: autopilot ? 'fail' : 'off',
-      label: 'No cap per cycle',
-      detail: autopilot ? AUTOPILOT_NEEDS_IT : 'A person approves every move here',
+      label: words.label({ check: 'noCap' }),
+      detail: words.detail({ detail: autopilot ? 'autopilotNeeds' : 'personApproves' }),
     };
   }
-  const label = `Max ${Math.round(cap * 100)}% per cycle`;
+  const label = words.label({ check: 'maxChange', pct: Math.round(cap * 100) });
   if (moves.length === 0) {
     return {
       id: 'max_change',
       state: 'pass',
       label,
-      detail: autopilot ? 'A bigger move waits for a person' : 'A person approves every move here',
+      detail: words.detail({ detail: autopilot ? 'biggerWaits' : 'personApproves' }),
     };
   }
   const above = moves.filter((move) => Math.abs(move.change_pct ?? 0) > cap + 1e-9).length;
@@ -136,48 +218,55 @@ function maxChangeCheck(
       id: 'max_change',
       state: 'pass',
       label,
-      detail: `${moves.length === 1 ? 'The move is' : 'Every move is'} inside it`,
+      detail: words.detail({ detail: 'inside', count: moves.length }),
     };
   }
   return {
     id: 'max_change',
     state: 'wait',
     label,
-    detail: autopilot
-      ? `${plural(above, 'move is', 'moves are')} above it and ${above === 1 ? 'waits' : 'wait'} for a person`
-      : `${plural(above, 'move is', 'moves are')} above it: autopilot would hold ${above === 1 ? 'it' : 'them'} too`,
+    detail: words.detail({ detail: autopilot ? 'aboveWaits' : 'aboveHeld', count: above }),
   };
 }
 
-function dailyCapCheck(portfolio: GuardrailPortfolio, currency: string | null): GuardrailCheck {
+function dailyCapCheck(
+  portfolio: GuardrailPortfolio,
+  currency: string | null,
+  words: CheckWords,
+  uiLocale: UiLocale,
+): GuardrailCheck {
   const capMinor = portfolio.max_daily_apply_minor;
   const autopilot = portfolio.apply_mode === 'autopilot';
   if (capMinor == null || capMinor <= 0) {
     return {
       id: 'daily_cap',
       state: autopilot ? 'fail' : 'off',
-      label: 'No daily cap',
-      detail: autopilot ? AUTOPILOT_NEEDS_IT : 'Nothing caps what one day applies',
+      label: words.label({ check: 'noDaily' }),
+      detail: words.detail({ detail: autopilot ? 'autopilotNeeds' : 'nothingCaps' }),
     };
   }
   const cap = minorToMajor(capMinor, currency);
-  const label = `Max ${formatCurrency(cap, currency)}/day applied`;
+  const label = words.label({
+    check: 'maxDaily',
+    amount: formatCurrency(cap, currency, uiLocale),
+  });
   const total = portfolio.daily_total;
   if (total == null || !Number.isFinite(total)) {
-    return { id: 'daily_cap', state: 'wait', label, detail: 'The daily total is not read yet' };
+    return { id: 'daily_cap', state: 'wait', label, detail: words.detail({ detail: 'notRead' }) };
   }
+  const amount = formatCurrency(total, currency, uiLocale);
   return total > cap
     ? {
         id: 'daily_cap',
         state: 'fail',
         label,
-        detail: `The daily total, ${formatCurrency(total, currency)}, is above it: nothing is written`,
+        detail: words.detail({ detail: 'totalAbove', amount }),
       }
     : {
         id: 'daily_cap',
         state: 'pass',
         label,
-        detail: `The daily total, ${formatCurrency(total, currency)}, is inside it`,
+        detail: words.detail({ detail: 'totalInside', amount }),
       };
 }
 
@@ -186,21 +275,24 @@ export function guardrailChecks(input: {
   portfolio: GuardrailPortfolio;
   moves: readonly MoveForChecks[];
   currency: string | null;
+  uiTranslate?: ScaleCopy;
+  uiLocale?: UiLocale;
 }): GuardrailCheck[] {
+  const words = checkWords(input.uiTranslate);
   return [
-    maxChangeCheck(input.portfolio, input.moves),
-    dailyCapCheck(input.portfolio, input.currency),
+    maxChangeCheck(input.portfolio, input.moves, words),
+    dailyCapCheck(input.portfolio, input.currency, words, input.uiLocale ?? 'en'),
     {
       id: 'created_paused',
       state: 'pass',
-      label: 'New objects are created PAUSED',
-      detail: 'These moves change budgets and create nothing',
+      label: words.label({ check: 'paused' }),
+      detail: words.detail({ detail: 'createsNothing' }),
     },
     {
       id: 'undo',
       state: 'pass',
-      label: 'Undo the same day',
-      detail: 'Recently applied puts the prior budget back in one click',
+      label: words.label({ check: 'undo' }),
+      detail: words.detail({ detail: 'undoOneClick' }),
     },
   ];
 }

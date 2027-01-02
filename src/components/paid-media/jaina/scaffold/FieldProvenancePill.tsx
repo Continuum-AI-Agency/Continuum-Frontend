@@ -1,6 +1,7 @@
 'use client';
 
 import type { FieldProvenance } from '@continuum/contracts';
+import { useTranslations } from 'next-intl';
 import { Pill, PillIndicator } from '@/components/kibo-ui/pill';
 
 /**
@@ -12,29 +13,17 @@ import { Pill, PillIndicator } from '@/components/kibo-ui/pill';
  * The caller passes the label `effectiveFieldProvenance` resolved, so a stored 'jaina_asks'
  * that has since been answered is never shown as an open question.
  */
-const PRESENTATION: Record<
-  FieldProvenance,
-  { label: string; tone: 'success' | 'info' | 'warning'; hint: string }
-> = {
-  user_gave: {
-    label: 'You gave this',
-    tone: 'success',
-    hint: 'You set this — in the chat or on the canvas.',
-  },
-  jaina_filled: {
-    label: 'Jaina filled this',
-    tone: 'info',
-    hint: 'Jaina chose this from the account’s data. Change it on the canvas if it is wrong.',
-  },
-  jaina_asks: {
-    label: 'Jaina asks',
-    tone: 'warning',
-    hint: 'Nobody has set this yet. Tell Jaina, or set it on the canvas.',
-  },
+const TONE: Record<FieldProvenance, 'success' | 'info' | 'warning'> = {
+  user_gave: 'success',
+  jaina_filled: 'info',
+  jaina_asks: 'warning',
 };
 
 export function FieldProvenancePill({ provenance }: { provenance: FieldProvenance }) {
-  const { label, tone, hint } = PRESENTATION[provenance];
+  const uiText = useTranslations('scale');
+  const tone = TONE[provenance];
+  const label = uiText('fieldProvenanceLabel', { provenance });
+  const hint = uiText('fieldProvenanceHint', { provenance });
   return (
     <Pill
       className="shrink-0 whitespace-nowrap"

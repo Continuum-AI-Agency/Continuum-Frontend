@@ -103,13 +103,14 @@ export function goalBand(
   if (conversions == null) {
     return { kind: 'unpriced', label: '—', goal: null, reason: NO_SINGLE_RESULT };
   }
+  const noTarget = uiTranslate ? uiTranslate('no_target_8581bd7') : NO_TARGET;
   if (!goal) {
-    return { kind: 'no_target', label: NO_TARGET, goal: null, reason: 'No portfolio holds it' };
+    return { kind: 'no_target', label: noTarget, goal: null, reason: 'No portfolio holds it' };
   }
   if (goal.goal == null) {
     return {
       kind: 'no_target',
-      label: NO_TARGET,
+      label: noTarget,
       goal: null,
       reason: uiTranslate
         ? uiTranslate('googlePortfolioNoGoal', { name: goal.portfolioName })
@@ -119,7 +120,7 @@ export function goalBand(
   if (goal.currency && currency && goal.currency !== currency) {
     return {
       kind: 'no_target',
-      label: NO_TARGET,
+      label: noTarget,
       goal: null,
       reason: uiTranslate
         ? uiTranslate('googleGoalCurrencyMismatch', {
@@ -510,7 +511,10 @@ export function bidCardFor(
 }
 
 /** The campaign's bid strategy and Google's target for it, from the read's E1 block. */
-function bidTargetOf(row: GoogleCampaignRow): {
+function bidTargetOf(
+  row: GoogleCampaignRow,
+  uiTranslate?: ScaleCopy,
+): {
   strategy: Figure<string>;
   targetKind: 'cpa' | 'roas' | null;
   target: Figure;
@@ -528,7 +532,9 @@ function bidTargetOf(row: GoogleCampaignRow): {
     targetKind: null,
     target: missing(
       code
-        ? `${strategyWords(code)} bids without a target to move`
+        ? uiTranslate
+          ? uiTranslate('googleStrategyNoTarget', { strategy: strategyWords(code, uiTranslate) })
+          : `${strategyWords(code)} bids without a target to move`
         : (strategy.reason ?? 'Google did not report it'),
     ),
   };
@@ -546,7 +552,7 @@ export function biddingViews(
     .filter((campaign) => campaign.spend > 0 || campaign.status.value === 'ENABLED')
     .map((campaign): BiddingView => {
       const { row } = campaign;
-      const { strategy, targetKind, target } = bidTargetOf(row);
+      const { strategy, targetKind, target } = bidTargetOf(row, uiTranslate);
       const status = figureOf(row, 'bidding_strategy_system_status');
       const value = row.metrics.conversionValue;
       const actual: Figure =
@@ -684,7 +690,7 @@ export function portfolioCampaignViews(
       const name = view?.name ?? member.name ?? member.entityId;
       const type = campaignTypeOf(member.channelType ?? view?.channelType ?? undefined);
       const budgetCard = budgetCardFor({ id: member.entityId, name }, cards);
-      const bid = view ? bidTargetOf(view.row) : null;
+      const bid = view ? bidTargetOf(view.row, uiTranslate) : null;
       const bidCard = bidCardFor({ id: member.entityId, name }, cards);
       const budgetBefore: Figure =
         view?.budgetPerDay.value != null

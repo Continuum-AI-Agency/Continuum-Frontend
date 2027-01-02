@@ -116,6 +116,7 @@ import { readComparisonHidden } from './platforms/comparisonPreference';
 import { GoogleAdsTab } from './platforms/GoogleAdsTab';
 import { GoogleDeliveryStatus } from './platforms/GoogleDeliveryStatus';
 import { MultiPlatformUnavailable } from './platforms/MultiPlatformUnavailable';
+import { pausedMetaPortfolios } from './platforms/metaAccountRead';
 import { PlatformComparisonRow } from './platforms/PlatformComparisonRow';
 import { PlatformTabs } from './platforms/PlatformTabs';
 import {
@@ -128,7 +129,6 @@ import {
 } from './platforms/platformTabsModel';
 import { memberPlatforms, usePortfolioMemberStates } from './platforms/portfolioPlatforms';
 import { TikTokAdsTab } from './platforms/TikTokAdsTab';
-import { pausedMetaPortfolios } from './platforms/metaAccountRead';
 import {
   type AccountPlatformMetricsState,
   useOverviewPlatformMetrics,
@@ -257,14 +257,23 @@ export function KindTargetDistance({ kind }: { kind: ResultKind }) {
 export function autopilotTileSub(
   summary: ReturnType<typeof autopilotSummary>,
   uiTranslate?: ScaleCopy,
+  uiLocale: string = 'en',
 ): string {
   if (summary.paused > 0)
     return uiTranslate
       ? uiTranslate('helper_b6968c9bb359', { v0: summary.paused })
       : `${summary.paused} paused`;
-  if (summary.recommending.length === 0) return 'all apply on their own';
+  if (summary.recommending.length === 0)
+    return uiTranslate ? uiTranslate('platformAllAutopilot') : 'all apply on their own';
   if (summary.recommending.length <= 2)
-    return `${summary.recommending.join(' and ')} ${summary.recommending.length === 1 ? 'recommends, does not apply' : 'recommend, do not apply'}`;
+    return uiTranslate
+      ? uiTranslate('overviewAutopilotRecommendNamed', {
+          names: new Intl.ListFormat(uiLocale, { style: 'long', type: 'conjunction' }).format(
+            summary.recommending,
+          ),
+          count: summary.recommending.length,
+        })
+      : `${summary.recommending.join(' and ')} ${summary.recommending.length === 1 ? 'recommends, does not apply' : 'recommend, do not apply'}`;
   return uiTranslate
     ? uiTranslate('helper_ad155f8a02cf', { v0: summary.recommending.length })
     : `${summary.recommending.length} recommend, do not apply`;
@@ -692,7 +701,7 @@ export function OptimizerOverview({
             figure={figureProps('tiles.on-autopilot', autopilot.autopilot, null, 'none', 'count')}
             label={uiText('autopilot_0c62cfc')}
             state={autopilot.paused > 0 ? 'warn' : 'none'}
-            sub={autopilotTileSub(autopilot, uiText)}
+            sub={autopilotTileSub(autopilot, uiText, uiLocale)}
             testId="tile-autopilot"
             value={String(autopilot.autopilot)}
             valueSuffix={`/${autopilot.total}`}
@@ -1191,6 +1200,7 @@ function PlatformTab({
   // When Google shows no ad anywhere in the account, that leads the tab — before any figure,
   // every one of which assumes the account serves. The same cards read the sections below hold
   // (one query); nothing renders while they load or when the account serves.
+  const uiText = useTranslations('scale');
   const cards = useOptimizerPlatformCards(brandId, platform);
   const status =
     platform === 'google_ads' && cards.status === 'ready' ? (
@@ -1222,9 +1232,7 @@ function PlatformTab({
     return withStatus(
       <>
         <MultiPlatformUnavailable
-          detail={
-            platform === 'google_ads' ? "Below is Google's own read of the account." : undefined
-          }
+          detail={platform === 'google_ads' ? uiText('overviewGoogleOwnReadBelow') : undefined}
         />
         {fallback}
       </>,

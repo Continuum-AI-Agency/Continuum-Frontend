@@ -77,7 +77,11 @@ export function PresentationExportPanel({
             setPreview(await presentationsApi.previewExport(scope, revision, formats));
             setOutputs([]);
           } catch (reason) {
-            onError(reason instanceof Error ? reason.message : 'Export could not be prepared.');
+            onError(
+              reason instanceof Error
+                ? reason.message
+                : translateUi('presentationExportPrepareFailed'),
+            );
           } finally {
             setBusy(false);
           }
@@ -145,7 +149,7 @@ export function PresentationExportPanel({
             onClick={async () => {
               if (Date.parse(preview.expiresAt) <= Date.now()) {
                 setPreview(null);
-                return onError('Export approval expired. Review the export again.');
+                return onError(translateUi('presentationExportExpired'));
               }
               setBusy(true);
               try {
@@ -159,7 +163,7 @@ export function PresentationExportPanel({
                 onError(
                   reason instanceof Error
                     ? reason.message
-                    : 'Export failed. Your presentation remains saved.',
+                    : translateUi('presentationExportFailed'),
                 );
               } finally {
                 setBusy(false);

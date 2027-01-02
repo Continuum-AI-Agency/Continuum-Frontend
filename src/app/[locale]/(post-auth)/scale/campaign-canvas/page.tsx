@@ -1,12 +1,17 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
 import CampaignFlowCanvasPage from '@/CampaignCanvas';
 import { ProductGate } from '@/components/billing/ProductGate';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 
-export const metadata = {
-  title: 'Campaign Flow Canvas | Continuum',
-  description: 'Build and manage your Meta advertising campaigns visually with AI assistance.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const uiText = await getTranslations('scale');
+  return {
+    title: uiText('campaignCanvasMetadataTitle'),
+    description: uiText('campaignCanvasMetadataDescription'),
+  };
+}
 
 type CampaignCanvasPageProps = {
   /**

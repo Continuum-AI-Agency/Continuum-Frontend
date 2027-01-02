@@ -10,6 +10,9 @@ import {
   type ProjectionEntity,
   type ProjectionFigures,
 } from '@continuum/contracts';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
+
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 
 export const PROJECTION_UNKNOWN = '—';
 export const PROJECTION_NOT_PROJECTED = 'Not projected';
@@ -29,9 +32,7 @@ export type ProjectionRowView = {
 };
 
 const numberText = (value: number | null): string =>
-  value === null
-    ? PROJECTION_UNKNOWN
-    : value.toLocaleString('en-US', { maximumFractionDigits: 1 });
+  value === null ? PROJECTION_UNKNOWN : value.toLocaleString('en-US', { maximumFractionDigits: 1 });
 
 const moneyText = (value: number | null, currency: string | null): string =>
   value === null ? PROJECTION_UNKNOWN : formatMoney(value, currency);
@@ -39,13 +40,18 @@ const moneyText = (value: number | null, currency: string | null): string =>
 const shareText = (value: number | null): string =>
   value === null ? PROJECTION_UNKNOWN : `${Math.round(value * 1000) / 10}%`;
 
-const rangeText = (entity: ProjectionEntity): string | null => {
+const rangeText = (entity: ProjectionEntity, uiTranslate?: ScaleCopy): string | null => {
   const range = entity.afterRange;
   if (!range || range.resultsLow === null || range.resultsHigh === null) return null;
-  return `${numberText(range.resultsLow)} to ${numberText(range.resultsHigh)}`;
+  const low = numberText(range.resultsLow);
+  const high = numberText(range.resultsHigh);
+  return uiTranslate ? uiTranslate('projectionRange', { low, high }) : `${low} to ${high}`;
 };
 
-export const projectionRowsOf = (projection: ChangeProjection): ProjectionRowView[] =>
+export const projectionRowsOf = (
+  projection: ChangeProjection,
+  uiTranslate?: ScaleCopy,
+): ProjectionRowView[] =>
   projection.entities.map((entity) => ({
     id: entity.id,
     name: entity.name,
@@ -58,8 +64,12 @@ export const projectionRowsOf = (projection: ChangeProjection): ProjectionRowVie
     results: {
       before: numberText(entity.before.results),
       after:
-        entity.after.results === null ? PROJECTION_NOT_PROJECTED : numberText(entity.after.results),
-      range: rangeText(entity),
+        entity.after.results === null
+          ? uiTranslate
+            ? uiTranslate('projectionNotProjected')
+            : PROJECTION_NOT_PROJECTED
+          : numberText(entity.after.results),
+      range: rangeText(entity, uiTranslate),
     },
     cost: {
       before: moneyText(entity.before.costPerResult, projection.currency),
@@ -99,8 +109,20 @@ export const projectionBarsOf = (projection: ChangeProjection): ProjectionBar[] 
   }));
 };
 
-export const projectionWindowText = (projection: ChangeProjection): string => {
+export const projectionWindowText = (
+  projection: ChangeProjection,
+  uiTranslate?: ScaleCopy,
+): string => {
   const { since, until, days, label } = projection.window;
+  if (uiTranslate) {
+    return uiTranslate('projectionWindow', {
+      hasSpan: since && until ? 'yes' : 'no',
+      since: since ?? '',
+      until: until ?? '',
+      label: label ?? uiTranslate('projectionWindowRead'),
+      days,
+    });
+  }
   const span = since && until ? `${since} to ${until}` : (label ?? 'the window read');
   return `${span} · ${days} days`;
 };
@@ -108,9 +130,26 @@ export const projectionWindowText = (projection: ChangeProjection): string => {
 const totalText = (figures: ProjectionFigures): string => numberText(figures.results);
 
 /** One line over the table: the totals, or what stops the total from being stated. */
-export const projectionHeadlineOf = (projection: ChangeProjection): string => {
+export const projectionHeadlineOf = (
+  projection: ChangeProjection,
+  uiTranslate?: ScaleCopy,
+): string => {
   const { before, after, afterRange } = projection.totals;
   const label = projection.resultLabel.toLowerCase();
+  if (uiTranslate) {
+    if (after.results === null) return uiTranslate('projectionHeadlineNone', { label });
+    const low = afterRange?.resultsLow ?? null;
+    const high = afterRange?.resultsHigh ?? null;
+    const hasRange = low !== null && high !== null;
+    return uiTranslate('projectionHeadline', {
+      label,
+      before: totalText(before),
+      after: totalText(after),
+      hasRange: hasRange ? 'yes' : 'no',
+      low: hasRange ? numberText(low) : '',
+      high: hasRange ? numberText(high) : '',
+    });
+  }
   if (after.results === null) {
     return `Projected ${label}: not projected for every entity, so no total is stated.`;
   }

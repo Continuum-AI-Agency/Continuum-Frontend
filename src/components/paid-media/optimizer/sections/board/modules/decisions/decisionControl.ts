@@ -6,6 +6,7 @@
 // did not happen.
 
 import type { AdAccountMode } from '@continuum/contracts';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
 import { bareAccountId } from '@/lib/paid-media/accountId';
 import {
   type CardWrite,
@@ -23,6 +24,8 @@ import {
 } from '../../../platformCards/platformCardModel';
 import type { BoardPlatform } from '../../types';
 import type { DecisionCard } from './decisionsModel';
+
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 
 export type DecisionControl =
   /** The engine's write, approved through the platform card's own dialog. */
@@ -47,6 +50,8 @@ export type ControlContext = {
   adAccountId: string | null;
   /** The first fix on the account: in fix mode every other write waits for it. */
   firstFix: string | null;
+  /** The page's translator: the write's own words (its verb, why it cannot run) in its language. */
+  uiTranslate?: ScaleCopy;
 };
 
 export const FIX_LABEL: Record<BoardPlatform, string> = {
@@ -111,13 +116,13 @@ export function readyWriteOf(
 
 /** Why a write the card carries cannot run: TikTok is not connected, or writes to the platform
  *  are switched off for the portfolio. Null when there is no such write. */
-function blockedWriteReason(card: DecisionCard): string | null {
+function blockedWriteReason(card: DecisionCard, uiTranslate?: ScaleCopy): string | null {
   if (card.platformCard == null || card.action == null) return null;
   const write = cardWriteOf(card.action);
   if (write == null) return null;
   const availability = cardActionAvailability(card.platformCard, card.action);
   if (availability !== 'tiktok_not_connected' && availability !== 'apply_disabled') return null;
-  return cardActionUnavailableNote(availability, write);
+  return cardActionUnavailableNote(availability, write, uiTranslate);
 }
 
 function fixControl(card: DecisionCard, context: ControlContext): DecisionControl {
@@ -135,7 +140,7 @@ function writeControl(card: DecisionCard, context: ControlContext): DecisionCont
   if (context.mode === 'operate' && card.autopilot) return { kind: 'queued' };
   const ready = readyWriteOf(card);
   if (ready) return { kind: 'approve', ...ready };
-  const blocked = blockedWriteReason(card);
+  const blocked = blockedWriteReason(card, context.uiTranslate);
   if (blocked) return { kind: 'unavailable', label: 'Approve', reason: blocked };
   if (card.group === 'fix' || (card.platformCard != null && isReadOnly(card.platformCard))) {
     return fixControl(card, context);
@@ -160,7 +165,7 @@ export function controlOf(card: DecisionCard, context: ControlContext): Decision
       if (ready && card.group !== 'fix') {
         return {
           kind: 'locked',
-          label: cardActionLabel(ready.write),
+          label: cardActionLabel(ready.write, context.uiTranslate),
           reason: context.firstFix
             ? `Waits for the fix first: ${context.firstFix}`
             : WAITS_FOR_FIX_REASON,

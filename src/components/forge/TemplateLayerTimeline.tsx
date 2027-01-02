@@ -269,7 +269,7 @@ export function TemplateLayerTimeline({
       outSec <= inSec ||
       outSec > durationSec!
     ) {
-      setStatus('Set a valid in and out time within the composition.');
+      setStatus(translateUi('timelineInvalidInOut'));
       return;
     }
     setStatus(null);
@@ -283,7 +283,7 @@ export function TemplateLayerTimeline({
     const existing = selectedFrames.find((frame) => Math.abs(frame.timeSec - timeSec) < 1e-7);
     if (existing) {
       setSelectedFrameId(existing.keyframeId);
-      setStatus('A keyframe already exists at this frame.');
+      setStatus(translateUi('timelineKeyframeExists'));
       return;
     }
     const sample = sampleMotionChannel(selectedChannel, timeSec);
@@ -292,24 +292,24 @@ export function TemplateLayerTimeline({
     if (value === null) {
       setStatus(
         selectedChannel.keyframes.length === 0
-          ? 'A verified native starting value is unavailable for this channel.'
+          ? translateUi('timelineNoStartingValue')
           : sample.value === null
             ? sample.reason
-            : 'The current motion value cannot be evaluated faithfully.',
+            : translateUi('timelineValueNotEvaluable'),
       );
       return;
     }
     let commandValue: CommandFrame['value'];
     if (typeof value !== 'number') {
       if (!isNativeVector3(value)) {
-        setStatus('The native channel did not provide an exact three-value vector.');
+        setStatus(translateUi('timelineNotThreeValues'));
         return;
       }
       commandValue = [value[0], value[1], value[2]];
     } else if (Number.isFinite(value)) {
       commandValue = value;
     } else {
-      setStatus('The native channel value is not finite.');
+      setStatus(translateUi('timelineValueNotFinite'));
       return;
     }
     const keyframeId = `draft:${crypto.randomUUID()}` as const;
@@ -334,7 +334,7 @@ export function TemplateLayerTimeline({
       .map((frame) => (frame.keyframeId === keyframeId ? { ...frame, ...change } : frame))
       .sort((left, right) => left.timeSec - right.timeSec);
     if (new Set(next.map((frame) => frame.timeSec)).size !== next.length) {
-      setStatus('Two keyframes cannot use the same frame.');
+      setStatus(translateUi('timelineSameFrame'));
       return;
     }
     setStatus(null);
@@ -353,12 +353,12 @@ export function TemplateLayerTimeline({
     const draft = keyframeTimeDraftRef.current.trim();
     const value = Number(draft);
     if (!draft || !Number.isFinite(value)) {
-      setStatus('Enter a finite keyframe time within the composition.');
+      setStatus(translateUi('timelineEnterKeyframeTime'));
       return;
     }
     const timeSec = snapMotionTime(value, selectedChannel.frameRate);
     if (timeSec < 0 || (durationSec != null && timeSec > durationSec)) {
-      setStatus('Keyframe time must stay within the composition.');
+      setStatus(translateUi('timelineKeyframeOutside'));
       return;
     }
     if (
@@ -367,7 +367,7 @@ export function TemplateLayerTimeline({
           frame.keyframeId !== selectedFrame.keyframeId && Math.abs(frame.timeSec - timeSec) < 1e-7,
       )
     ) {
-      setStatus('Two keyframes cannot use the same frame.');
+      setStatus(translateUi('timelineSameFrame'));
       return;
     }
     keyframeTimeDraftRef.current = String(timeSec);
@@ -457,7 +457,7 @@ export function TemplateLayerTimeline({
     suppressKeyframeClickRef.current = true;
     const next = moveMotionKeyframe(selectedFrames, drag.keyframeId, frameDelta, drag.frameRate);
     if (!next) {
-      setStatus('That move would place two keyframes on the same frame.');
+      setStatus(translateUi('timelineMoveSameFrame'));
       return;
     }
     replaceFrames(next);
@@ -530,7 +530,7 @@ export function TemplateLayerTimeline({
       selectedChannel.frameRate,
     );
     if (!next) {
-      setStatus('That move would place two keyframes on the same frame.');
+      setStatus(translateUi('timelineMoveSameFrame'));
       return;
     }
     replaceFrames(next);

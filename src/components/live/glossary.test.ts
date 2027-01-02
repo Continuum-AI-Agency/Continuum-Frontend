@@ -4,7 +4,8 @@
 // "Biblioteca de anuncios", the hook rate the "tasa de gancho", and the Planner keeps its product
 // name, capitalized. «Canvas», capitalized, is a product name too (owner Q4 a, 2027-01-01: the
 // creative engine's Canvas stays as it is named); a lowercase "canvas" in a sentence is a
-// "lienzo". A Spanish string in a Live copy file that uses the English term fails here.
+// "lienzo". The Optimizer is the "Optimizador" in Spanish, as the menu names it (i18n sweep,
+// 2027-01-01). A Spanish string in a Live copy file that uses the English term fails here.
 
 import { describe, expect, it } from 'bun:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -20,6 +21,7 @@ const GLOSSARY: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bAd Library\b/i, 'Biblioteca de anuncios'],
   [/\bhook rate\b/i, 'tasa de gancho'],
   [/\bplanner\b/, 'Planner (product name, capitalized)'],
+  [/\bOptimizer\b/, 'Optimizador'],
 ];
 
 /** A string literal that reads as Spanish. */
@@ -29,7 +31,8 @@ function copyFiles(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) copyFiles(path, out);
-    else if (name === 'copy.ts') out.push(path);
+    // copy.ts and its siblings (errorCopy.ts, actionCopy.ts, cardCopy.ts, navCopy.ts…).
+    else if (/(^c|C)opy\.ts$/.test(name)) out.push(path);
   }
   return out;
 }
@@ -47,6 +50,12 @@ describe('Live’s Spanish product words (surfaces-16)', () => {
     expect(englishTermsIn('Abre el canvas de la marca.')).toEqual([
       'lienzo («Canvas», capitalized, is the product name)',
     ]);
+  });
+
+  it('the Optimizer is the «Optimizador» in a Spanish sentence; English keeps its name', () => {
+    expect(englishTermsIn('Cambios pendientes del Optimizer.')).toEqual(['Optimizador']);
+    expect(englishTermsIn('Cambios pendientes del Optimizador.')).toEqual([]);
+    expect(englishTermsIn("The Optimizer's pending recommendations.")).toEqual([]);
   });
 
   it('no Spanish string in a Live copy file uses an English product term', () => {

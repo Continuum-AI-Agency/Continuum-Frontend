@@ -40,6 +40,7 @@ export function WebComponentTemplateDetail({
   onOpenRender?: (intent: ForgeRenderIntent) => void;
 }) {
   const translateUi = useUiTranslations('forge');
+  const translateLibrary = useUiTranslations('library');
 
   const { assetId } = source;
   const templateKey = webTemplateKey(assetId);
@@ -110,7 +111,7 @@ export function WebComponentTemplateDetail({
           {source.parseState === 'pending'
             ? translateUi('reading_the_component_884bc9bf')
             : source.parseError
-              ? parseErrorSentence(source.parseError)
+              ? parseErrorSentence(source.parseError, translateLibrary)
               : translateUi('this_web_component_could_not_be_rea_00020011')}
         </p>
       ) : contract.isError ? (
