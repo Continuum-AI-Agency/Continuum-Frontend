@@ -1,7 +1,6 @@
-// /dashboard/classic, the old Inicio's address while ⌘K offers it (owner decision M11 a): it renders
-// the old Inicio through 7 February 2027 on Mexico City's calendar, and from the first second of
-// the 8th it sends the reader to Live (/dashboard) instead of an error page. The page's real code
-// runs; only the brand read, the old Inicio's own tree and Next's redirect are stand-ins.
+// /dashboard/classic, the old Inicio's address. Owner 2027-01-01 (supersedes M11 a): the old Inicio
+// is gone, so the address sends every reader to Live (/dashboard) at once, on any day, with no
+// error page. The page's real code runs; only the brand read and Next's redirect are stand-ins.
 
 import { afterEach, beforeEach, describe, expect, it, mock, setSystemTime } from 'bun:test';
 import type { ReactElement } from 'react';
@@ -36,9 +35,6 @@ mock.module('../ClassicHome', () => ({ ClassicHome: ClassicHomeStandIn }));
 
 const { default: ClassicHomePage } = await import('./page');
 
-const LAST_SECOND = new Date('2027-02-08T05:59:59Z');
-const FIRST_SECOND_AFTER = new Date('2027-02-08T06:00:00Z');
-
 async function open(search: Record<string, string> = {}): Promise<ReactElement | string> {
   try {
     return await ClassicHomePage({ searchParams: Promise.resolve(search) });
@@ -61,37 +57,21 @@ describe('/dashboard/classic', () => {
     setSystemTime();
   });
 
-  it('shows the old Inicio on the last second of 7 February, keeping its views on this page', async () => {
-    setSystemTime(LAST_SECOND);
-    const page = await open({ view: 'paid' });
-    expect(typeof page).toBe('object');
-    const element = page as ReactElement<Record<string, unknown>>;
-    expect(element.type).toBe(ClassicHomeStandIn);
-    expect(element.props).toEqual({
-      brandId: 'brand-1',
-      brandName: 'Demo brand',
-      userId: 'user-1',
-      view: 'paid',
-      homeDraft: undefined,
-      basePath: '/dashboard/classic',
-    });
+  it('sends the reader to Live today, before the old last day, keeping no classic view', async () => {
+    setSystemTime(new Date('2027-01-02T18:00:00Z'));
+    expect(await open({ view: 'paid' })).toBe('/dashboard');
+    expect(await open({ homeDraft: '1' })).toBe('/dashboard');
   });
 
-  it('sends the reader to Live from midnight of 8 February in Mexico City', async () => {
-    setSystemTime(FIRST_SECOND_AFTER);
-    expect(await open({ view: 'paid' })).toBe('/dashboard');
+  it('sends the reader to Live on the old last second of 7 February and after it', async () => {
+    setSystemTime(new Date('2027-02-08T05:59:59Z'));
+    expect(await open()).toBe('/dashboard');
     setSystemTime(new Date('2027-03-15T18:00:00Z'));
     expect(await open()).toBe('/dashboard');
   });
 
-  it('still shows it at 19:00 of the 7th in Mexico City, when UTC is already the 8th', async () => {
-    setSystemTime(new Date('2027-02-08T01:00:00Z'));
-    expect(typeof (await open())).toBe('object');
-  });
-
-  it('sends a person with no brand yet to onboarding, as /dashboard does', async () => {
-    setSystemTime(LAST_SECOND);
+  it('sends a person with no brand yet to Live too, which sends them on to onboarding', async () => {
     brandContext = { activeBrandId: null, brandSummaries: [], user: { id: 'user-1' } };
-    expect(await open()).toBe('/onboarding');
+    expect(await open()).toBe('/dashboard');
   });
 });

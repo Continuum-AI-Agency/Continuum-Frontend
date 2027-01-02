@@ -160,11 +160,10 @@ describe('CommandPalette contextual suggestions', () => {
   });
 });
 
-// Owner decision M11 a: the old Inicio is not in the menu, but ⌘K opens it through 7 February 2027
-// (Mexico City) for a brand whose home is Live. Its last second there is 2027-02-08 05:59:59 UTC.
-describe('CommandPalette «Inicio anterior»', () => {
-  const LAST_SECOND = new Date('2027-02-08T05:59:59Z');
-  const FIRST_SECOND_AFTER = new Date('2027-02-08T06:00:00Z');
+// Owner 2027-01-01 (supersedes M11 a): the old Inicio is gone. ⌘K never offers «Inicio anterior»,
+// on any day and for any brand, and a recent visit to its old address is not listed.
+describe('CommandPalette without «Inicio anterior»', () => {
+  const BEFORE_OLD_LAST_DAY = new Date('2027-01-02T18:00:00Z');
 
   async function renderPalette(hasLive: boolean) {
     const view = render(
@@ -191,45 +190,20 @@ describe('CommandPalette «Inicio anterior»', () => {
     window.localStorage.clear();
   });
 
-  it('offers it, with its last day, on the last second of 7 February in Mexico City', async () => {
-    setSystemTime(LAST_SECOND);
-    const { container } = await renderPalette(true);
-
-    const entry = Array.from(container.querySelectorAll('button')).find((b) =>
-      b.textContent?.startsWith('Previous Home'),
-    );
-    expect(entry?.textContent).toBe('Previous Homeuntil Feb 7');
-    await act(async () => {
-      fireEvent.click(entry as HTMLButtonElement);
+  for (const hasLive of [true, false]) {
+    it(`offers Live then Chat, and no old Inicio, ${hasLive ? 'with' : 'without'} the Live gate open`, async () => {
+      setSystemTime(BEFORE_OLD_LAST_DAY);
+      const { container } = await renderPalette(hasLive);
+      const labels = Array.from(container.querySelectorAll('button')).map((b) => b.textContent);
+      const live = labels.indexOf('Live');
+      expect(live).toBeGreaterThanOrEqual(0);
+      expect(labels[live + 1]).toBe('Chat');
+      expect(container.textContent).not.toContain('Previous Home');
+      expect(labels).not.toContain('Home');
     });
-    expect(pushMock).toHaveBeenCalledWith('/dashboard/classic');
-  });
+  }
 
-  it('puts it right after Live in the Navigation group', async () => {
-    setSystemTime(LAST_SECOND);
-    const { container } = await renderPalette(true);
-    const labels = Array.from(container.querySelectorAll('button')).map((b) => b.textContent);
-    const live = labels.indexOf('Live');
-    expect(live).toBeGreaterThanOrEqual(0);
-    expect(labels[live + 1]).toBe('Previous Homeuntil Feb 7');
-    expect(labels[live + 2]).toBe('Chat');
-  });
-
-  it('is gone from midnight of 8 February in Mexico City', async () => {
-    setSystemTime(FIRST_SECOND_AFTER);
-    const { container } = await renderPalette(true);
-    expect(container.textContent).toContain('Live');
-    expect(container.textContent).not.toContain('Previous Home');
-  });
-
-  it('is not offered to a brand without Live, whose home is the old Inicio already', async () => {
-    setSystemTime(LAST_SECOND);
-    const { container } = await renderPalette(false);
-    expect(container.textContent).toContain('Home');
-    expect(container.textContent).not.toContain('Previous Home');
-  });
-
-  it('drops a recent visit to it once it is gone, and keeps it until then', async () => {
+  it('drops a recent visit to the old address', async () => {
     activeBrandIdState = 'brand-1';
     window.localStorage.setItem(
       brandStorageKeyRecentPages('brand-1'),
@@ -238,15 +212,9 @@ describe('CommandPalette «Inicio anterior»', () => {
         { href: '/library', label: 'Library' },
       ]),
     );
-
-    setSystemTime(LAST_SECOND);
-    const before = await renderPalette(true);
-    expect(before.container.textContent).toContain('↩Previous Home');
-    before.unmount();
-
-    setSystemTime(FIRST_SECOND_AFTER);
-    const after = await renderPalette(true);
-    expect(after.container.textContent).toContain('↩Library');
-    expect(after.container.textContent).not.toContain('Previous Home');
+    setSystemTime(BEFORE_OLD_LAST_DAY);
+    const { container } = await renderPalette(true);
+    expect(container.textContent).toContain('↩Library');
+    expect(container.textContent).not.toContain('Previous Home');
   });
 });

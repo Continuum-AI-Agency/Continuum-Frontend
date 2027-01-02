@@ -36,7 +36,8 @@ export function useNavigation() {
         badge: value.badge ? { ...value.badge, label: label(value.badge.label) } : undefined,
       };
     }
-    const items = withLanding(APP_NAVIGATION, hasLive).map(item);
+    // /dashboard is Live for every brand (owner, 2027-01-01), whatever the gate answers.
+    const items = withLanding(APP_NAVIGATION, true).map(item);
     const footer = APP_NAVIGATION_FOOTER.map(item);
     const all = [...items, ...footer, ...items.flatMap((entry) => entry.items ?? [])];
     return {
@@ -46,7 +47,7 @@ export function useNavigation() {
       groups: APP_NAVIGATION_GROUPS.map((group) => ({
         ...group,
         label: group.label ? label(group.label) : null,
-        items: withLanding(group.items, hasLive).map(item),
+        items: withLanding(group.items, true).map(item),
       })),
       getSuggestions: (pathname: string) =>
         getContextualSuggestions(pathname).map((entry) => ({

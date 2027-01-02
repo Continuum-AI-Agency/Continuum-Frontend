@@ -24,7 +24,8 @@ for (const locale of ['en', 'pt-BR', 'es'] as const) {
           </NextIntlClientProvider>
         ),
       });
-      expect(result.current.labelForHref('/dashboard', 'fallback')).toBe(messages.navHome);
+      // /dashboard is Live for every brand, settled Live answer or not (owner, 2027-01-01).
+      expect(result.current.labelForHref('/dashboard', 'fallback')).toBe(messages.navLive);
       expect(result.current.labelForHref('/forge', 'fallback')).toBe('Forge');
       expect(result.current.items.find((item) => item.href === '/chat')?.label).toBe(
         messages.navChat,

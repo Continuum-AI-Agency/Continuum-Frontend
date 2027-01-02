@@ -2,7 +2,8 @@
 
 // F41 — the agency's portfolio: one card per brand with its traffic light, active alerts and
 // pending Actions, ordered by urgency by the Backend. A tap enters the brand and opens its Live; a
-// brand off the Live beta shows its card but opens the classic Home instead.
+// brand off the Live beta says so and opens Live too, whose not-yet state it draws (owner,
+// 2027-01-01: the old Inicio is gone).
 
 import type { LiveTone, PortfolioCard } from '@continuum/contracts';
 import type { ReactNode } from 'react';
@@ -25,10 +26,8 @@ const LIGHT: Record<LiveTone, string> = {
 };
 
 export type AgencyPortfolioProps = {
-  /** Enter a Live brand: switch to it and open its Live. */
+  /** Enter a brand: switch to it and open its Live. */
   onOpenBrand: (brandId: string) => void;
-  /** Enter a brand off the beta: switch to it and open the classic Home. */
-  onOpenClassic?: (brandId: string) => void;
   className?: string;
 };
 
@@ -36,15 +35,13 @@ export function PortfolioCardView({
   card,
   copy,
   onOpenBrand,
-  onOpenClassic,
 }: {
   card: PortfolioCard;
   copy: AgencyCopy;
   onOpenBrand: (brandId: string) => void;
-  onOpenClassic?: (brandId: string) => void;
 }) {
   const locale = useAgencyLocale();
-  const open = () => (card.liveEnabled ? onOpenBrand(card.brandId) : onOpenClassic?.(card.brandId));
+  const open = () => onOpenBrand(card.brandId);
   return (
     <Card
       data-testid="portfolio-card"
@@ -88,28 +85,25 @@ export function PortfolioCardView({
             ))}
           </dl>
         ) : null}
-        <div className="mt-auto">
-          {card.liveEnabled ? (
-            <Button size="sm" className="w-full" onClick={open}>
-              {copy.openLive}
-            </Button>
-          ) : (
-            <div className="flex flex-col gap-1.5">
-              <p className="text-xs text-muted-foreground">{copy.liveOff}</p>
-              {onOpenClassic ? (
-                <Button size="sm" variant="outline" className="w-full" onClick={open}>
-                  {copy.openClassic}
-                </Button>
-              ) : null}
-            </div>
+        <div className="mt-auto flex flex-col gap-1.5">
+          {card.liveEnabled ? null : (
+            <p className="text-xs text-muted-foreground">{copy.liveOff}</p>
           )}
+          <Button
+            size="sm"
+            variant={card.liveEnabled ? 'default' : 'outline'}
+            className="w-full"
+            onClick={open}
+          >
+            {copy.openLive}
+          </Button>
         </div>
       </CardContent>
     </Card>
   );
 }
 
-export function AgencyPortfolio({ onOpenBrand, onOpenClassic, className }: AgencyPortfolioProps) {
+export function AgencyPortfolio({ onOpenBrand, className }: AgencyPortfolioProps) {
   const copy = useAgencyCopy();
   const locale = useAgencyLocale();
   const portfolio = usePortfolio(locale);
@@ -138,12 +132,7 @@ export function AgencyPortfolio({ onOpenBrand, onOpenClassic, className }: Agenc
       <ul className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-3">
         {portfolio.data.cards.map((card) => (
           <li key={card.brandId} className="min-w-0">
-            <PortfolioCardView
-              card={card}
-              copy={copy}
-              onOpenBrand={onOpenBrand}
-              {...(onOpenClassic ? { onOpenClassic } : {})}
-            />
+            <PortfolioCardView card={card} copy={copy} onOpenBrand={onOpenBrand} />
           </li>
         ))}
       </ul>

@@ -1,4 +1,4 @@
-// The left menu as one person sees it: Live (or Inicio without Live) and Chat, the three verb
+// The left menu as one person sees it: Live (every brand's home) and Chat, the three verb
 // groups with what the plan includes, Automatizaciones grey where it cannot be used, the current
 // page, Forge's «N listos» with the group's dot, and Ajustes.
 
@@ -38,8 +38,10 @@ describe('buildMenuModel', () => {
     expect(build({ pathname: '/chat' }).chat.current).toBe(true);
   });
 
-  it('says Inicio for a brand without Live', () => {
-    expect(build({ access: { ...OPEN, hasLive: false } }).home.label).toBe(messages.navHome);
+  it('says Live for a brand without Live too: /dashboard is Live for every brand (2027-01-01)', () => {
+    const home = build({ access: { ...OPEN, hasLive: false } }).home;
+    expect(home).toMatchObject({ label: messages.navLive, href: '/dashboard', current: true });
+    expect(home.icon).toBe(LiveIcon);
   });
 
   it('draws Crear, Medir and Automatizar with their sections, rows and counts', () => {

@@ -3,7 +3,7 @@
 // hidden, M6 a), Automatizaciones grey where it cannot be used (M7 a), the current page, and the
 // render inbox's count on Forge («3 listos») with a dot on Crear.
 
-import { House, type IconComponent, MessageCircle, Settings } from '@/components/icons';
+import { type IconComponent, MessageCircle, Settings } from '@/components/icons';
 import { CHAT_PATH } from '../chatRoute';
 import { LiveIcon } from '../navIcons';
 import {
@@ -132,19 +132,13 @@ export function buildMenuModel({
   );
 
   return {
-    home: access.hasLive
-      ? {
-          label: t('navLive'),
-          href: '/dashboard',
-          icon: LiveIcon,
-          current: pathname === '/dashboard',
-        }
-      : {
-          label: t('navHome'),
-          href: '/dashboard',
-          icon: House,
-          current: pathname === '/dashboard',
-        },
+    // /dashboard is Live for every brand (owner, 2027-01-01): Live, or its not-yet state.
+    home: {
+      label: t('navLive'),
+      href: '/dashboard',
+      icon: LiveIcon,
+      current: pathname === '/dashboard',
+    },
     chat: {
       label: t('navChat'),
       href: CHAT_PATH,

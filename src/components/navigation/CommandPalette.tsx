@@ -1,10 +1,10 @@
 'use client';
 
 import { motion } from 'motion/react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import React from 'react';
 import { z } from 'zod';
-import { Building2, House, type IconComponent, Moon, Spinner, Sun } from '@/components/icons';
+import { Building2, type IconComponent, Moon, Spinner, Sun } from '@/components/icons';
 import { liveSheetHref, requestLiveSheet } from '@/components/live/tools/events';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import {
@@ -30,11 +30,6 @@ import {
 } from '@/lib/automations/access';
 import { isAdminUser } from '@/lib/brands/brand-switcher-utils';
 import { useBrandLogos } from '@/lib/brands/useBrandLogos.client';
-import {
-  CLASSIC_HOME_HREF,
-  classicHomeLastDayLabel,
-  classicHomeOffered,
-} from '@/lib/live/classicHome';
 import { getLocalStorageJSON, setLocalStorageJSON } from '@/lib/storage';
 import { brandStorageKeyRecentPages, migrateLegacyRecentPages } from '@/lib/storage-keys';
 import { useCommandPalette } from './CommandPaletteProvider';
@@ -64,13 +59,16 @@ function saveRecent(brandId: string, pages: RecentPage[]) {
   setLocalStorageJSON(brandStorageKeyRecentPages(brandId), pages);
 }
 
+// The old Inicio's address (owner 2027-01-01: the old Inicio is gone). It redirects to Live, so a
+// recent visit to it is not listed.
+const RETIRED_CLASSIC_HOME_HREF = '/dashboard/classic';
+
 export function CommandPalette({
   automationEnvironment = 'development',
 }: {
   automationEnvironment?: AutomationDeploymentEnvironment;
 }) {
   const uiText = useTranslations('navigation');
-  const locale = useLocale();
   const settingsText = useTranslations('settings');
   const navigation = useNavigation();
   const { footer: APP_NAVIGATION_FOOTER } = navigation;
@@ -97,9 +95,6 @@ export function CommandPalette({
     rendersReady: 0,
     isAdmin,
   });
-  // «Inicio anterior» (owner M11 a): not in the menu, one ⌘K entry away through 7 Feb for a brand
-  // whose home is Live. A brand without Live already lands on the old Inicio.
-  const classicHome = toolAccess.hasLive && classicHomeOffered(new Date());
   const navigationItems: {
     id: string;
     label: string;
@@ -108,17 +103,6 @@ export function CommandPalette({
     note?: string;
   }[] = [
     { id: 'home', label: menu.home.label, icon: menu.home.icon, href: menu.home.href },
-    ...(classicHome
-      ? [
-          {
-            id: 'classicHome',
-            label: uiText('navClassicHome'),
-            icon: House,
-            href: CLASSIC_HOME_HREF,
-            note: uiText('navClassicHomeUntil', { date: classicHomeLastDayLabel(locale) }),
-          },
-        ]
-      : []),
     { id: 'chat', label: menu.chat.label, icon: menu.chat.icon, href: menu.chat.href },
     ...menu.groups.flatMap((group) =>
       group.sections.flatMap((section) =>
@@ -167,7 +151,7 @@ export function CommandPalette({
   const visibleRecentPages = recentPages.filter(
     (page) =>
       (hasAutomationAccess || !page.href.startsWith('/automations')) &&
-      (classicHome || !page.href.startsWith(CLASSIC_HOME_HREF)),
+      !page.href.startsWith(RETIRED_CLASSIC_HOME_HREF),
   );
   const visibleSuggestions = suggestions.filter(
     (suggestion) => hasAutomationAccess || !suggestion.href.startsWith('/automations'),

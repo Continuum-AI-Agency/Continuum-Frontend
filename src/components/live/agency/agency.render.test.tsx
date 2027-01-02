@@ -69,15 +69,13 @@ describe('fixtures hold their contracts', () => {
 });
 
 describe('AgencyPortfolio', () => {
-  it('keeps the urgency order and enters Live only for beta brands', async () => {
+  it('keeps the urgency order and enters every brand through Live, beta or not', async () => {
+    // Owner 2027-01-01: the old Inicio is gone, so a brand off the beta opens Live too (its
+    // not-yet state), never a classic Home.
     const opened: string[] = [];
-    const classic: string[] = [];
     render(
       <Providers>
-        <Agency.AgencyPortfolio
-          onOpenBrand={(id) => opened.push(id)}
-          onOpenClassic={(id) => classic.push(id)}
-        />
+        <Agency.AgencyPortfolio onOpenBrand={(id) => opened.push(id)} />
       </Providers>,
     );
     const cards = await screen.findAllByTestId('portfolio-card');
@@ -94,11 +92,10 @@ describe('AgencyPortfolio', () => {
       within(cards[2] as HTMLElement).getByText('Live no está activo para esta marca'),
     ).toBeTruthy();
     expect(
-      within(cards[2] as HTMLElement).queryByRole('button', { name: 'Abrir Live' }),
+      within(cards[2] as HTMLElement).queryByRole('button', { name: 'Abrir Inicio' }),
     ).toBeNull();
-    fireEvent.click(within(cards[2] as HTMLElement).getByRole('button', { name: 'Abrir Inicio' }));
-    expect(opened).toEqual([PORTFOLIO[0]?.brandId]);
-    expect(classic).toEqual([PORTFOLIO[2]?.brandId]);
+    fireEvent.click(within(cards[2] as HTMLElement).getByRole('button', { name: 'Abrir Live' }));
+    expect(opened).toEqual([PORTFOLIO[0]?.brandId, PORTFOLIO[2]?.brandId]);
   });
 
   it('speaks English', async () => {
@@ -107,7 +104,7 @@ describe('AgencyPortfolio', () => {
         <Agency.AgencyPortfolio onOpenBrand={() => undefined} />
       </Providers>,
     );
-    await waitFor(() => expect(screen.getAllByText('Open Live')).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByText('Open Live')).toHaveLength(3));
     expect(screen.getByText('Your brands')).toBeTruthy();
   });
 });
