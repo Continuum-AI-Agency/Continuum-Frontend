@@ -154,6 +154,7 @@ export function DesignRefNode({ id, data, selected }: NodeProps<ReactFlowNode<De
           designSystemSections: [],
           brandBookPieces: [],
         }),
+        translateUi,
       );
 
       if (!result.ok) {

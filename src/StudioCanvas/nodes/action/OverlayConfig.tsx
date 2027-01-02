@@ -216,6 +216,10 @@ export function OverlayConfig({
     () => resolveBrandLogoSource(brandTokens, getCreativeAssetsBucket()),
     [brandTokens],
   );
+  const logoMissing =
+    logo.status === 'missing'
+      ? translateUi('overlayLogoMissing', { cause: logo.cause })
+      : undefined;
 
   const write = (key: string, value: unknown) => {
     patch(nodeId, 'action', { config: { ...current, [key]: value } });
@@ -241,7 +245,7 @@ export function OverlayConfig({
   const useBrandLogo = useCallback(async () => {
     setLogoError(null);
     if (logo.status !== 'ready') {
-      setLogoError(logo.reason);
+      setLogoError(logoMissing ?? null);
       return;
     }
     try {
@@ -249,12 +253,12 @@ export function OverlayConfig({
         logo.source === 'url'
           ? logo.url
           : await createSignedAssetUrl(logo.storagePath, LOGO_URL_TTL_SEC, logo.bucket);
-      attachImage(url, 'Brand logo');
+      attachImage(url, translateUi('brand_logo_e458e2b5'));
       patch(nodeId, 'action', { config: { ...current, ...BRAND_LOGO_PRESET } });
     } catch (error) {
-      setLogoError(error instanceof Error ? error.message : 'Could not read the brand logo');
+      setLogoError(error instanceof Error ? error.message : translateUi('overlayLogoUnreadable'));
     }
-  }, [attachImage, current, logo, nodeId, patch]);
+  }, [attachImage, current, logo, logoMissing, nodeId, patch, translateUi]);
 
   const onUpload = (file: File | undefined) => {
     if (!file) return;
@@ -292,7 +296,7 @@ export function OverlayConfig({
             size="sm"
             className="h-7 flex-1 text-xs"
             disabled={logo.status !== 'ready'}
-            title={logo.status === 'ready' ? undefined : logo.reason}
+            title={logoMissing}
             onClick={() => void useBrandLogo()}
           >
             <Sparkles className="mr-1 size-3" /> {translateUi('brand_logo_e458e2b5')}
@@ -311,7 +315,7 @@ export function OverlayConfig({
         {logo.status === 'missing' ? (
           <p className="flex items-start gap-1 text-2xs text-muted-foreground">
             <ImageUp className="mt-0.5 size-3 shrink-0" />
-            {logo.reason}
+            {logoMissing}
           </p>
         ) : null}
         {logoError ? <p className="text-2xs text-destructive">{logoError}</p> : null}

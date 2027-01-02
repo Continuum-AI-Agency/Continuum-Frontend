@@ -167,7 +167,11 @@ export function StringNode({ id, data, selected }: NodeProps<ReactFlowNode<Strin
           ignoreLiteralMode: true,
         });
         if (!payload) return fail(translateUi('enrich_prompt_failed_7c9fc9b4'));
-        const result = await enrichPrompt(payload, (text) => updateNodeData(id, { value: text }));
+        const result = await enrichPrompt(
+          payload,
+          (text) => updateNodeData(id, { value: text }),
+          translateUi,
+        );
         if (!result.ok) return fail(result.error, result.billingRefused);
         updateNodeData(id, { isExecuting: false, isComplete: true });
         debouncedSave();
