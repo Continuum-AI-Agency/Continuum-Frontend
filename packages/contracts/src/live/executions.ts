@@ -303,6 +303,13 @@ export const executionApprovalSchema = z.object({
    * limit, a brand with an approval chain): nothing runs until an admin approves it as well.
    */
   waitingFor: z.enum(['admin']).nullable().optional(),
+  /** When it began to wait for an admin: its 48 h restart there (F9, 2027-01-02). */
+  waitingSince: z.string().nullable().optional(),
+  /**
+   * When a draft was sent for a decision, when that came after it was proposed: what a newer plan
+   * is measured against for a replacement. Absent = sent when proposed (`createdAt`).
+   */
+  submittedAt: z.string().nullable().optional(),
   /** paid_manage's own reasons the admin is asked for. */
   adminReasons: z.array(z.string()).optional(),
   /** The admin who approved it (the steps run as them). */
@@ -1046,6 +1053,43 @@ export function executionCardLabel(
     discarded: { es: 'Descartado', en: 'Discarded' },
   };
   return words[state][context.language];
+}
+
+/**
+ * Where an open plan's 48 h count from: when it began to wait for an admin once a member approved
+ * it (F9: the approver gets a full 48 h for the admin), otherwise when it was proposed.
+ */
+export function executionOpenSinceOf(
+  execution: Pick<Execution, 'status' | 'approval' | 'createdAt'>,
+): string {
+  const { approval } = execution;
+  return execution.status === 'scheduled' && approval.waitingFor === 'admin'
+    ? (approval.waitingSince ?? approval.approvedAt ?? execution.createdAt)
+    : execution.createdAt;
+}
+
+/**
+ * «Vence en X h si nadie lo aprueba»: a recommended plan a member approved that waits for an admin,
+ * with nothing run yet, says how long is left. Null for anything else, a person's own plan (it never
+ * expires) or once past (the server sets it aside on its next read).
+ */
+export function executionWaitNoteOf(
+  execution: Pick<Execution, 'status' | 'approval' | 'createdAt' | 'source' | 'readOnly' | 'steps'>,
+  language: 'es' | 'en',
+  now: Date,
+): string | null {
+  const { approval } = execution;
+  if (execution.source === 'manual' || execution.readOnly || approval.discardedAt) return null;
+  if (execution.status !== 'scheduled' || approval.waitingFor !== 'admin') return null;
+  if (!execution.steps.every((step) => step.status === 'pending' && step.result === null))
+    return null;
+  const left =
+    Date.parse(executionOpenSinceOf(execution)) + EXECUTION_OPEN_HOURS * 3_600_000 - now.getTime();
+  if (!Number.isFinite(left) || left <= 0) return null;
+  const hours = Math.ceil(left / 3_600_000);
+  return language === 'es'
+    ? `Vence en ${hours} h si nadie lo aprueba`
+    : `Expires in ${hours} h unless someone approves it`;
 }
 
 /**

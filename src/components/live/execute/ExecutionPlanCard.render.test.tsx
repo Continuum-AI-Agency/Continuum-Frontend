@@ -930,6 +930,21 @@ describe('a change only an admin may make', () => {
     expect(screen.getByTestId('execution-plan-see-execute')).toBeTruthy();
   });
 
+  it('says how long is left before it expires, from the member’s approval (F9)', () => {
+    const since = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    render(
+      <Card
+        frame={frameOf(
+          { ...waiting, approval: { ...waiting.approval, approvedAt: since, waitingSince: since } },
+          MEMBER,
+        )}
+      />,
+    );
+    expect(screen.getByTestId('execution-plan-expires').textContent).toBe(
+      'Vence en 46 h si nadie lo aprueba',
+    );
+  });
+
   it("names the approver's role when the server sends it, in the brand's language", () => {
     const withRole: Execution = {
       ...waiting,

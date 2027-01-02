@@ -4,9 +4,16 @@
 // decided Recommended actions and the Optimizer's automatic changes among the done ones. A card
 // opens its detail; a pending one the client may approve says so, a done one can be undone.
 
-import type { Execution } from '@continuum/contracts';
+import { type Execution, executionWaitNoteOf } from '@continuum/contracts';
 import { type KeyboardEvent, type MouseEvent, useState } from 'react';
-import { CalendarClock, ChevronDown, ListChecks, ListFilter, Undo2 } from '@/components/icons';
+import {
+  CalendarClock,
+  ChevronDown,
+  Hourglass,
+  ListChecks,
+  ListFilter,
+  Undo2,
+} from '@/components/icons';
 import { useExecuteCopy, useExecuteLocale } from './copy';
 import { dayTime, relativeDay, shortDay, signedPercent } from './format';
 import {
@@ -87,8 +94,18 @@ function ActionCard({
       ? task.owner.name
       : null;
 
+  // Approved by a member, it waits for an admin: how long before it expires (F9, 2027-01-02).
+  const expires = executionWaitNoteOf(execution, locale, now);
+
   let when: React.ReactNode = null;
-  if (execution.status === 'scheduled' && execution.scheduledFor) {
+  if (expires) {
+    when = (
+      <span className={EX_WHEN} data-testid="execute-card-expires">
+        <Hourglass aria-hidden="true" />
+        {expires}
+      </span>
+    );
+  } else if (execution.status === 'scheduled' && execution.scheduledFor) {
     when = (
       <span className={EX_WHEN}>
         <CalendarClock aria-hidden="true" />

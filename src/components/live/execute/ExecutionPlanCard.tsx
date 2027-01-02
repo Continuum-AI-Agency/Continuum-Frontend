@@ -31,6 +31,7 @@ import {
   executionLanguageOf,
   executionPlatformOf,
   executionSettledNoteOf,
+  executionWaitNoteOf,
   executionStepConfirmed,
   isPlannerFixStep,
   type LiveExecutionPlanFrame,
@@ -269,6 +270,9 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
   // «Espera a un administrador»: why, in the brand's language, and who approved it. The server
   // names the approver on its reads (approvedByName); a payload without the name leaves the line out.
   const adminWhy = state === 'waiting_admin' ? adminWhyOf(execution, language) : [];
+  // «Vence en X h si nadie lo aprueba»: the 48 h restart from the member's approval (F9).
+  const expires =
+    state === 'waiting_admin' ? executionWaitNoteOf(execution, language, new Date()) : null;
   const approver = execution.approval.approvedByName?.trim() || null;
   // «(operador)» after the name, when the server sends the approver's role.
   const approverRole = execution.approval.approvedByRole ?? null;
@@ -491,6 +495,11 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
               : words.adminWaits(where)}
           </p>
         </div>
+      ) : null}
+      {state === 'waiting_admin' && expires ? (
+        <p className={line} data-testid="execution-plan-expires">
+          {expires}
+        </p>
       ) : null}
       {state === 'waiting_admin' && (approver || charges) ? (
         <p className="m-0 flex flex-wrap items-center gap-x-[10px] gap-y-[2px] text-[11px] text-[var(--live-chrome-ink-muted)]">

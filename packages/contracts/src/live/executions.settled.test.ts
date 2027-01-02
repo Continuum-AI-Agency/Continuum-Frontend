@@ -9,7 +9,9 @@ import {
   type Execution,
   executionApprovalSchema,
   executionCardStateOf,
+  executionOpenSinceOf,
   executionSettledNoteOf,
+  executionWaitNoteOf,
   liveExecutionFromRows,
   liveExecutionToRow,
 } from './executions';
@@ -110,5 +112,40 @@ describe('a plan that left the board with nobody deciding it', () => {
   it('says nothing for a person’s «Descartar» or an open plan', () => {
     expect(executionSettledNoteOf(plan({ discardedAt: AT, discardedBy: null }), 'es')).toBeNull();
     expect(executionSettledNoteOf(plan({ discardReason: { code: 'expired' } }), 'es')).toBeNull();
+  });
+});
+
+// A member approved it and it waits for an admin (owner via coordinator, 2027-01-02, F9): the 48 h
+// restart from that approval, and whoever reads the card sees how long is left.
+describe('the wait for an admin', () => {
+  const waiting = (approval: Partial<Execution['approval']>, over: Partial<Execution> = {}) => ({
+    ...plan({ approvedAt: AT, waitingFor: 'admin', ...approval }),
+    status: 'scheduled' as const,
+    createdAt: '2026-12-30T12:00:00.000Z',
+    ...over,
+  });
+  const hoursLater = (h: number) => new Date(Date.parse(AT) + h * 3_600_000);
+
+  it('counts from when it began to wait, not from the proposal', () => {
+    expect(executionOpenSinceOf(waiting({ waitingSince: AT }))).toBe(AT);
+    expect(executionOpenSinceOf(waiting({}))).toBe(AT);
+    expect(executionOpenSinceOf(plan())).toBe(plan().createdAt);
+  });
+
+  it('says «Vence en X h si nadie lo aprueba», rounded up, in the brand language', () => {
+    expect(executionWaitNoteOf(waiting({ waitingSince: AT }), 'es', hoursLater(2.5))).toBe(
+      'Vence en 46 h si nadie lo aprueba',
+    );
+    expect(executionWaitNoteOf(waiting({ waitingSince: AT }), 'en', hoursLater(47.9))).toBe(
+      'Expires in 1 h unless someone approves it',
+    );
+  });
+
+  it('says nothing once past, for a person’s own plan, or when it does not wait', () => {
+    expect(executionWaitNoteOf(waiting({ waitingSince: AT }), 'es', hoursLater(48))).toBeNull();
+    expect(
+      executionWaitNoteOf(waiting({ waitingSince: AT }, { source: 'manual' }), 'es', hoursLater(1)),
+    ).toBeNull();
+    expect(executionWaitNoteOf(plan(), 'es', hoursLater(1))).toBeNull();
   });
 });

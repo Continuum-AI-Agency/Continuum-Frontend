@@ -5,12 +5,13 @@
 // write) and the toast.
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
+import type { Execution } from '@continuum/contracts';
 import { liveExecutionsHttpPath } from '@continuum/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { ApiError } from '@/lib/api/errors';
-import { EXECUTE_BRAND_ID, EXECUTE_NOW, executeViews } from './__fixtures__/executions';
+import { EXECUTE_BRAND_ID, EXECUTE_NOW, executeViews, execution } from './__fixtures__/executions';
 
 const COLD_IMPORT_TIMEOUT_MS = 30_000;
 
@@ -18,6 +19,7 @@ type Sent = { path: string; method: string; body: unknown };
 const sent: Sent[] = [];
 let mode: 'ok' | 'not_deployed' = 'ok';
 let access = { canApprove: true, canPropose: true };
+let extraActive: Execution[] = [];
 
 mock.module('@/lib/api/http', () => {
   const request = async ({
@@ -38,7 +40,10 @@ mock.module('@/lib/api/http', () => {
     const url = new URL(path, 'http://x');
     if (url.pathname === liveExecutionsHttpPath('list') && method === 'GET') {
       const view = url.searchParams.get('view') as keyof ReturnType<typeof executeViews>;
-      return executeViews(access)[view];
+      const listed = executeViews(access)[view];
+      return view === 'active' && extraActive.length > 0
+        ? { ...listed, executions: [...listed.executions, ...extraActive] }
+        : listed;
     }
     if (url.pathname.startsWith('/api/live/actions')) return { pending: 2 };
     const all = Object.values(executeViews(access)).flatMap((v) => v.executions);
@@ -68,6 +73,7 @@ afterEach(() => {
   toasts.length = 0;
   mode = 'ok';
   access = { canApprove: true, canPropose: true };
+  extraActive = [];
 });
 
 function Page() {
@@ -204,5 +210,29 @@ describe('Ejecutar — not deployed yet', () => {
     const calm = await screen.findByTestId('execute-not-deployed');
     expect(calm.textContent).toContain('todavía no está disponible');
     expect(screen.queryByTestId('execute-failed')).toBeNull();
+  });
+});
+
+// A member approved it and it waits for an admin: the 48 h restart from that approval, and the board
+// says how long is left (F9, 2027-01-02).
+describe('Ejecutar — a plan waiting for an admin', () => {
+  it('says «Vence en X h si nadie lo aprueba» on its card', async () => {
+    const since = new Date(EXECUTE_NOW.getTime() - 2 * 3_600_000).toISOString();
+    const base = execution({ title: 'Subir el presupuesto del conjunto' });
+    extraActive = [
+      {
+        ...base,
+        source: 'live_chat',
+        status: 'scheduled',
+        scheduledFor: null,
+        approval: { ...base.approval, approvedAt: since, waitingFor: 'admin', waitingSince: since },
+      },
+    ];
+    render(<Page />);
+    await waitFor(() =>
+      expect(screen.getByTestId('execute-card-expires').textContent).toBe(
+        'Vence en 46 h si nadie lo aprueba',
+      ),
+    );
   });
 });
