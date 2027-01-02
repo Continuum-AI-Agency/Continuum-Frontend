@@ -148,6 +148,41 @@ describe('the paid tab opening', () => {
     expect(out.decision).toBeUndefined();
   });
 
+  // ML3 a (owner 2027-01-01): Canales pagos reads 30 days by default, like mockup 4B, so a lone
+  // channel is drawn against the month before. The server names the window it read on the glance
+  // (`window: 'd30'`); a glance that names none is today's server, which read 7 days.
+  it('says the window the glance read: 30 days and the month before (ML3 a)', () => {
+    const row = channelRow('meta_ads', 'Meta', 5_000, 50, 100);
+    const delta = (value: number, baseline: number) => ({
+      value,
+      kind: 'percent' as const,
+      direction: value > 0 ? ('up' as const) : ('down' as const),
+      good: true,
+      versus: 'vs 30 días anteriores',
+      baseline,
+    });
+    row.cells.results.figure = { ...count('Clases de prueba', 50), delta: delta(25, 40) };
+    row.cells.cpr.figure = { ...money('Costo por clase de prueba', 100), delta: delta(-20, 125) };
+    const monthly = channels([row]);
+    monthly.envelope = ready({ ...(monthly.envelope as { data: object }).data, window: 'd30' });
+    const es = liveTabHeadline({ tab: 'paid', modules: [monthly], locale: 'es' });
+    expect(es.kicker).toBe('Canales pagos · Últimos 30 días');
+    expect(es.proof?.kind === 'channels' && es.proof.bars.map((b) => b.label)).toEqual([
+      'Mes anterior',
+      'Últimos 30 días',
+    ]);
+    const en = liveTabHeadline({ tab: 'paid', modules: [monthly], locale: 'en' });
+    expect(en.kicker).toBe('Paid channels · Last 30 days');
+    // The module's own window param still outranks what the data says.
+    monthly.params = { window: 'd7' };
+    expect(liveTabHeadline({ tab: 'paid', modules: [monthly], locale: 'es' }).kicker).toBe(
+      'Canales pagos · Últimos 7 días',
+    );
+    // Today's server names no window on the glance: it read 7 days.
+    const today = liveTabHeadline({ tab: 'paid', modules: [channels([row])], locale: 'es' });
+    expect(today.kicker).toBe('Canales pagos · Últimos 7 días');
+  });
+
   it('says plainly when nothing was spent, still reading, or unreadable', () => {
     const none = liveTabHeadline({
       tab: 'paid',

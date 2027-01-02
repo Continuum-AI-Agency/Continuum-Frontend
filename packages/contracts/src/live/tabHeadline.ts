@@ -167,6 +167,10 @@ const WINDOW_WORDS: Record<
     es: { label: 'Últimos 14 días', inside: 'en 14 días', before: '14 días antes' },
     en: { label: 'Last 14 days', inside: 'over 14 days', before: 'Previous 14 days' },
   },
+  d30: {
+    es: { label: 'Últimos 30 días', inside: 'en 30 días', before: 'Mes anterior' },
+    en: { label: 'Last 30 days', inside: 'over 30 days', before: 'Previous month' },
+  },
   last_7d: {
     es: { label: 'Últimos 7 días', inside: 'en 7 días', before: 'Semana anterior' },
     en: { label: 'Last 7 days', inside: 'over 7 days', before: 'Previous week' },
@@ -185,7 +189,8 @@ const WINDOW_WORDS: Record<
   },
 };
 
-/** The window each tab's source module reads when its params name none. */
+/** The window each tab's source module reads when neither its params nor its data name one: what
+ *  a server from before the data named it read (the paid glance names `d30` since ML3 a). */
 const DEFAULT_WINDOW: Record<LiveTabKey, string | null> = {
   paid: 'd7',
   organic: 'last_30d',
@@ -397,9 +402,15 @@ function shareWords(share: number, kind: string, locale: LiveLocale): string {
   return copy.shareOf(percent(share), kind);
 }
 
+/** The window the source was read over: its own param, else the one its data names (ML3 a), else
+ *  the tab's default. */
 function windowOf(tab: LiveTabKey, source: LiveModule | null, locale: LiveLocale) {
+  const known = (value: unknown): value is string =>
+    typeof value === 'string' && WINDOW_WORDS[value] !== undefined;
   const param = source?.params?.window;
-  const key = typeof param === 'string' && WINDOW_WORDS[param] ? param : DEFAULT_WINDOW[tab];
+  const data = source?.envelope.status === 'ready' ? source.envelope.data : null;
+  const read = data && typeof data === 'object' ? (data as { window?: unknown }).window : undefined;
+  const key = known(param) ? param : known(read) ? read : DEFAULT_WINDOW[tab];
   return key ? (WINDOW_WORDS[key]?.[locale] ?? null) : null;
 }
 

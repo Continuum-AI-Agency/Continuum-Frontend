@@ -354,6 +354,9 @@ export const tableDataSchema = z.object({
     }),
   ),
   more: z.number().int().nonnegative().optional(),
+  /** The window the rows were read over, as a window param names it ('d30'). Absent: the module's
+   *  own default, as the read before it served it (ML3 a, 2027-01-01). */
+  window: z.string().min(1).optional(),
 });
 export type TableData = z.infer<typeof tableDataSchema>;
 
