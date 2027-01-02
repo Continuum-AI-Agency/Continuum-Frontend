@@ -1245,5 +1245,6 @@
   "reviewHeadMoved": "Uma versão mais recente recebeu a solicitação. Nenhum lembrete foi enviado.",
   "rename_asset": "Renomear",
   "asset_name": "Nome do arquivo",
-  "rename_failed": "Não foi possível renomear o arquivo"
+  "rename_failed": "Não foi possível renomear o arquivo",
+  "sectionMedia": "Mídia"
 }

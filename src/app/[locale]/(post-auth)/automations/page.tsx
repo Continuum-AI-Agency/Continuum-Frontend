@@ -1,7 +1,9 @@
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { automationSections } from '@/components/automations/automationSections';
 import { AutomationTemplateGallery } from '@/components/automations/workspace/AutomationTemplateGallery';
 import { Workflow, Zap } from '@/components/icons';
+import { PageTopBar } from '@/components/navigation/PageTopBar';
 import { Link } from '@/i18n/navigation';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -26,34 +28,15 @@ export default async function AutomationsPage() {
 
   return (
     <main className="min-h-dvh bg-background px-[var(--page-pad-inline)] py-8 md:px-10">
+      {/* One bar: the area's sections live in the app header, not in a title row here. */}
+      <PageTopBar
+        sections={automationSections(uiText)}
+        active="workflows"
+        label={uiText('topbarSections')}
+        testIdPrefix="automations"
+      />
       <div className="mx-auto max-w-6xl">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-[0.16em] text-violet-500">
-              {uiText('automations_ad1fb9e')}
-            </p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-              {uiText('workflow_operations_5224579')}
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-              {uiText('connect_triggers_live_brand_context_agents_lo_bb83e15')}
-            </p>
-          </div>
-          <div className="flex shrink-0 gap-2">
-            <Link
-              href="/watches"
-              className="rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:border-violet-500/40 hover:bg-violet-500/[0.03]"
-            >
-              {uiText('watch_open_watches')}
-            </Link>
-            <Link
-              href="/automations/scout"
-              className="rounded-lg border border-border px-3 py-2 text-sm font-medium transition-colors hover:border-violet-500/40 hover:bg-violet-500/[0.03]"
-            >
-              {uiText('watch_agents_title')}
-            </Link>
-          </div>
-        </div>
+        <h1 className="sr-only">{uiText('workflow_operations_5224579')}</h1>
         <AutomationTemplateGallery brandId={activeBrandId} />
         {data?.length ? (
           <div className="mt-8 grid gap-3 md:grid-cols-2 xl:grid-cols-3">

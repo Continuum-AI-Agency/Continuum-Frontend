@@ -5015,5 +5015,6 @@
   "platformNotRead": "sin leer",
   "platformTotalsUnread": "{count, plural, one {Sin totales: {unread} no se leyó en el período.} other {Sin totales: {unread} no se leyeron en el período.}}",
   "platformMetaAccountRead": "Meta leída de la cuenta publicitaria completa, porque ninguna cartera tuvo ciclo en el período",
-  "platformMetaPaused": "{count, plural, one {# cartera de Meta pausada: {names}} other {# carteras de Meta pausadas: {names}}}"
+  "platformMetaPaused": "{count, plural, one {# cartera de Meta pausada: {names}} other {# carteras de Meta pausadas: {names}}}",
+  "approvalsTopbarCount": "{count, number} {status, select, PENDING {{count, plural, one {pendiente} other {pendientes}}} EXECUTED {{count, plural, one {ejecutada} other {ejecutadas}}} FAILED {{count, plural, one {fallida} other {fallidas}}} REJECTED {{count, plural, one {rechazada} other {rechazadas}}} EXPIRED {{count, plural, one {vencida} other {vencidas}}} other {}}"
 }

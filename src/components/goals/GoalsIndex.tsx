@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { ArrowRight, FileText, Target } from '@/components/icons';
-import { PageHeader } from '@/components/shared/PageHeader';
+import { PageTopBar } from '@/components/navigation/PageTopBar';
 import { Link } from '@/i18n/navigation';
 import type { GoalSummaryView } from '@/lib/goals/models';
 import { formatRelativeTime } from '@/lib/time/relativeTime';
@@ -11,20 +11,25 @@ import { GoalStatusPill } from './GoalStatusPill';
 
 type GoalsIndexProps = {
   brandId: string;
-  brandName: string;
+  /** Shown by the app header's brand switcher; kept for the callers that pass it. */
+  brandName?: string;
   goals: GoalSummaryView[];
 };
 
-export function GoalsIndex({ brandId, brandName, goals }: GoalsIndexProps) {
+export function GoalsIndex({ brandId, goals }: GoalsIndexProps) {
   const uiLocale = useLocale();
 
   const uiText = useTranslations('dashboard');
   return (
     <div className="flex h-[var(--app-content-h)] min-h-[var(--workspace-min-height,600px)] min-w-0 flex-col gap-[var(--app-shell-gap)] px-[var(--page-pad-inline)] py-[var(--page-pad-block)]">
-      <PageHeader
+      {/* One bar: the name and the create action live in the app header. The brand the goals
+        belong to is the header's brand switcher, so the old «…for <brand>» line is not repeated. */}
+      <h1 className="sr-only">{uiText('goals_116cd39')}</h1>
+      <PageTopBar
         title={uiText('goals_116cd39')}
-        description={uiText('m_6c257227b1', { v0: String(brandName) })}
-        action={<CreateCampaignGoalDialog brandId={brandId} />}
+        testIdPrefix="goals"
+        tools={<CreateCampaignGoalDialog brandId={brandId} />}
+        phoneTools={<CreateCampaignGoalDialog brandId={brandId} compact />}
       />
 
       <section className="min-h-0 flex-1 overflow-hidden rounded-lg border border-border/70 bg-background/35">

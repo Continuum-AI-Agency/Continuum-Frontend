@@ -8,7 +8,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, RefreshCw } from '@/components/icons';
 import { Pill } from '@/components/kibo-ui/pill';
-import { PageHeader } from '@/components/shared/PageHeader';
+import { PageTopBar } from '@/components/navigation/PageTopBar';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Link } from '@/i18n/navigation';
@@ -128,29 +128,24 @@ export function GoalWorkspace({
 
   return (
     <div className="flex h-[var(--app-content-h)] min-h-[var(--workspace-min-height,600px)] min-w-0 flex-col gap-[var(--app-shell-gap)] py-[var(--page-pad-block)]">
-      <PageHeader
-        title={
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate">{goal.title}</span>
-            <GoalStatusPill status={goal.status} />
-          </span>
+      {/* One bar: the way back, the goal's name and state, its progress and Refresh live in the
+        app header. Who answers for it and when it last moved stay as the page's first line. */}
+      <h1 className="sr-only">{goal.title}</h1>
+      <PageTopBar
+        testIdPrefix="goal"
+        leading={
+          <Link
+            href="/goals"
+            aria-label={uiText('m_1f4dc475bf')}
+            title={uiText('m_1f4dc475bf')}
+            className={buttonVariants({ size: 'icon-sm', variant: 'ghost' })}
+          >
+            <ArrowLeft className="size-3.5" />
+          </Link>
         }
-        description={
-          <span className="flex flex-wrap items-center gap-x-2">
-            <span>
-              {goal.accountableHumanName
-                ? uiText('m_14727aeefa', { v0: String(goal.accountableHumanName) })
-                : uiText('no_accountable_teammate_assigned_f79cdb1')}
-            </span>
-            <span aria-hidden>·</span>
-            <span>
-              {uiText.rich('sentence_5f1f7fcaedd2', {
-                v0: () => formatRelativeTime(goal.updatedAt, Date.now(), uiLocale),
-              })}
-            </span>
-          </span>
-        }
-        action={
+        title={goal.title}
+        titleAddon={<GoalStatusPill status={goal.status} />}
+        tools={
           <>
             <Pill variant="secondary" className="font-mono">
               {uiText.rich('sentence_0c1650969955', {
@@ -162,13 +157,34 @@ export function GoalWorkspace({
               <RefreshCw className="size-3.5" />
               {uiText('refresh_0e91610')}
             </Button>
-            <Link href="/goals" className={buttonVariants({ size: 'sm', variant: 'ghost' })}>
-              <ArrowLeft className="size-3.5" />
-              {uiText('m_1f4dc475bf')}
-            </Link>
           </>
         }
+        phoneTools={
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            onClick={onRefresh}
+            aria-label={uiText('refresh_0e91610')}
+            title={uiText('refresh_0e91610')}
+          >
+            <RefreshCw className="size-3.5" />
+          </Button>
+        }
       />
+      <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+        <span>
+          {goal.accountableHumanName
+            ? uiText('m_14727aeefa', { v0: String(goal.accountableHumanName) })
+            : uiText('no_accountable_teammate_assigned_f79cdb1')}
+        </span>
+        <span aria-hidden>·</span>
+        <span>
+          {uiText.rich('sentence_5f1f7fcaedd2', {
+            v0: () => formatRelativeTime(goal.updatedAt, Date.now(), uiLocale),
+          })}
+        </span>
+      </p>
 
       <GoalExecutionStatus goal={goal} onSaveCapabilityRoute={onSaveCapabilityRoute} />
 

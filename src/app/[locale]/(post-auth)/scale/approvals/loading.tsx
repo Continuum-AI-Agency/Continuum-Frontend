@@ -1,19 +1,9 @@
 import { Skeleton } from '@/components/ui/skeleton';
 
+// No title row: Approvals keeps its name and count in the app header's one bar.
 export default function ApprovalsLoading() {
   return (
     <div className="flex h-full min-h-0 w-full flex-col gap-6 p-4">
-      <div className="flex items-baseline justify-between">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <Skeleton className="h-7 w-32" />
-            <Skeleton className="h-2 w-2 rounded-full" />
-          </div>
-          <Skeleton className="h-3 w-48" />
-        </div>
-        <Skeleton className="h-7 w-7 rounded-md" />
-      </div>
-
       <div className="flex items-center gap-2">
         <div className="flex flex-1 gap-1.5">
           {Array.from({ length: 5 }).map((_, i) => (

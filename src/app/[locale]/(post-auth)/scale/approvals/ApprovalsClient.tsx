@@ -9,7 +9,7 @@ import { LiveStatusDot } from '@/components/approvals/LiveStatusDot';
 import { QueueList } from '@/components/approvals/QueueList';
 import { QueueTable } from '@/components/approvals/QueueTable';
 import { List, Table as TableIcon } from '@/components/icons';
-import { PageHeader } from '@/components/shared/PageHeader';
+import { PageTopBar } from '@/components/navigation/PageTopBar';
 import { ErrorRetryState } from '@/components/shared/state/ErrorRetryState';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -19,10 +19,11 @@ import { useApprovalsStore } from '@/lib/approvals/store';
 
 type Props = {
   brandProfileId: string;
-  brandName: string;
+  /** Shown by the app header's brand switcher; kept for the callers that pass it. */
+  brandName?: string;
 };
 
-export default function ApprovalsClient({ brandProfileId, brandName }: Props) {
+export default function ApprovalsClient({ brandProfileId }: Props) {
   const uiText = useTranslations('scale');
   const status = useApprovalsStore((s) => s.statusFilter);
   const viewMode = useApprovalsStore((s) => s.viewMode);
@@ -92,20 +93,26 @@ export default function ApprovalsClient({ brandProfileId, brandName }: Props) {
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col gap-6 p-4">
-      <PageHeader
-        title={
-          <span className="flex items-center gap-2">
-            {uiText.rich('sentence_991fd304164d', {
-              v0: () => <LiveStatusDot isDryRun={isDryRun} isFetching={list.isFetching} />,
-            })}
+      {/* One bar: the name, the live dot and the count sit in the app header. The brand is the
+        header's brand switcher, so it is not repeated. */}
+      <h1 className="sr-only">{uiText.rich('sentence_991fd304164d', { v0: () => null })}</h1>
+      <PageTopBar
+        testIdPrefix="approvals"
+        title={uiText.rich('sentence_991fd304164d', { v0: () => null })}
+        titleAddon={<LiveStatusDot isDryRun={isDryRun} isFetching={list.isFetching} />}
+        tools={
+          <>
+            <span className="font-data text-xs text-muted-foreground">
+              {uiText('approvalsTopbarCount', { count: total, status })}
+            </span>
+            <KeymapHint />
+          </>
+        }
+        phoneTools={
+          <span className="font-data pr-1 text-xs text-muted-foreground">
+            {uiText('approvalsTopbarCount', { count: total, status })}
           </span>
         }
-        description={
-          <span className="font-data">
-            {brandName} <span className="opacity-50">·</span> {total} {status.toLowerCase()}
-          </span>
-        }
-        action={<KeymapHint />}
       />
 
       {queueUnavailable ? (

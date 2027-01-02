@@ -5015,5 +5015,6 @@
   "platformNotRead": "not read",
   "platformTotalsUnread": "{count, plural, one {No totals: {unread} was not read in the window.} other {No totals: {unread} were not read in the window.}}",
   "platformMetaAccountRead": "Meta read from the whole ad account, since no portfolio cycled in the window",
-  "platformMetaPaused": "{count, plural, one {# paused Meta portfolio: {names}} other {# paused Meta portfolios: {names}}}"
+  "platformMetaPaused": "{count, plural, one {# paused Meta portfolio: {names}} other {# paused Meta portfolios: {names}}}",
+  "approvalsTopbarCount": "{count, number} {status, select, PENDING {pending} EXECUTED {executed} FAILED {failed} REJECTED {rejected} EXPIRED {expired} other {}}"
 }
