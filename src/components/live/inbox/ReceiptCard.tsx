@@ -25,6 +25,7 @@ const STATUS_VARIANT = {
   reverted: 'violet',
   approved: 'secondary',
   proposed: 'secondary',
+  scheduled: 'secondary',
 } as const;
 
 type ReceiptCardProps = {
@@ -57,16 +58,21 @@ export function ReceiptCard({
   const when = action.decidedAt ? formatRelativeTime(action.decidedAt, Date.now(), locale) : null;
   const canRevert =
     action.status === 'executed' && Boolean(receipt?.revertPayload) && access.canApprove;
+  // A draft put on the planner's clock and read back there is «Programado», not «Ejecutado» (RR2).
+  const shownStatus =
+    action.status === 'executed' && receipt?.scheduledFor ? 'scheduled' : action.status;
 
   return (
     <li
       className="space-y-2 rounded-lg border border-border/70 bg-card px-3 py-3"
       data-testid="inbox-receipt"
       data-action-id={action.id}
-      data-status={action.status}
+      data-status={shownStatus}
     >
       <div className="flex flex-wrap items-center gap-1.5">
-        <Badge variant={STATUS_VARIANT[action.status]}>{copy.status[action.status]}</Badge>
+        <Badge variant={STATUS_VARIANT[shownStatus]}>
+          {shownStatus === 'scheduled' ? copy.scheduled : copy.status[shownStatus]}
+        </Badge>
         <Badge variant="secondary">{copy.kind[action.kind]}</Badge>
         <span className="text-xs text-muted-foreground">{copy.origin[action.origin]}</span>
       </div>

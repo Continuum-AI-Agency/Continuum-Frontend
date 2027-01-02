@@ -241,6 +241,29 @@ describe('«Lo que espera de ti» on Ahora', () => {
     expect(row.textContent).not.toContain('Aplicado');
   });
 
+  it('a change that only scheduled a draft says «Programado», never «Aplicado» (RR2)', async () => {
+    answer = (action) => {
+      const sent = executedAs(false)(action);
+      const scheduledFor = '2027-01-08T19:00:00+00:00';
+      return {
+        outcome: { ...sent.outcome, scheduledFor },
+        action: {
+          ...sent.action,
+          receipt: sent.action.receipt ? { ...sent.action.receipt, scheduledFor } : undefined,
+        },
+      };
+    };
+    draw();
+    const row = rowOf('Pausar «Prospección');
+    fireEvent.click(within(row).getByTestId('live-ahora-apply'));
+    await waitFor(() =>
+      expect(within(row).getByTestId('live-ahora-scheduled').textContent).toBe('Programado'),
+    );
+    expect(within(row).queryByTestId('live-ahora-applied')).toBeNull();
+    expect(within(row).queryByTestId('live-ahora-sent')).toBeNull();
+    expect(row.textContent).not.toContain('Aplicado');
+  });
+
   it('«Deshacer» after «Aplicado» files the reverse, approves it and says «Deshecho» once read back (QE-26)', async () => {
     answer = executedAs(true, true);
     undoAnswer = executedAs(true);
