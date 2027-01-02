@@ -31,17 +31,7 @@ import { ExecutePlan } from './ExecutePlan';
 import { ExecuteWorked } from './ExecuteWorked';
 import { ExecutionSheet } from './ExecutionSheet';
 import { weekRange } from './format';
-import {
-  BOARD_COLUMNS,
-  blockersOf,
-  boardOf,
-  launchesOf,
-  measuredOf,
-  summaryOf,
-  uniqueById,
-  weekOf,
-  weekTasks,
-} from './model';
+import { sectionCountsOf, summaryOf, uniqueById, weekOf } from './model';
 import { useExecuteRunner } from './parts';
 import {
   EX_BIG,
@@ -203,14 +193,15 @@ export function ExecuteView({
     now,
   );
   const { from, to } = weekOf(now);
-  const boardCounts = boardOf(board, now);
-  const counts = {
-    acciones: BOARD_COLUMNS.reduce((sum, column) => sum + boardCounts[column].length, 0),
-    plan: weekTasks(weekList).length,
-    lanzamientos: launchesOf(active.data.executions).length,
-    falta: blockersOf(blockerList).length,
-    funciono: measuredOf(historyList).length,
-  };
+  const counts = sectionCountsOf(
+    {
+      active: active.data.executions,
+      history: historyList,
+      week: weekList,
+      blockers: blockerList,
+    },
+    now,
+  );
   const unavailable = [
     ...(active.data.unavailable ?? []),
     ...(history.data?.unavailable ?? []),

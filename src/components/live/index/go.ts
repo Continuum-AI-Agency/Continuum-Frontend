@@ -152,3 +152,33 @@ export function currentRowOnPage(rows: readonly TabIndexRow[]): string | null {
     viewTop,
   );
 }
+
+/**
+ * Goes to a part once the page draws it (navigation v2: a board the left menu just opened reads
+ * before it draws): looks every `everyMs` for up to `withinMs`, then scrolls there, marks the
+ * arrival and moves focus to it (after the menu that asked has handed focus back). Returns the
+ * cancel.
+ */
+export function goWhenThere(
+  target: TabIndexTarget,
+  { everyMs = 100, withinMs = 8_000 }: { everyMs?: number; withinMs?: number } = {},
+): () => void {
+  const started = Date.now();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const attempt = () => {
+    const node = goToTarget(target);
+    if (node) {
+      timer = setTimeout(() => {
+        timer = null;
+        focusPart(node);
+      }, 0);
+      return;
+    }
+    timer = Date.now() - started < withinMs ? setTimeout(attempt, everyMs) : null;
+  };
+  attempt();
+  return () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+  };
+}

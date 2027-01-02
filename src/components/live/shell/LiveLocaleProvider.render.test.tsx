@@ -82,7 +82,7 @@ function Page({ brandLocale }: { brandLocale: 'es' | 'en' }) {
         <AccountChrome />
         <LiveLocaleProvider locale={brandLocale} messages={brandLocale === 'es' ? ES : EN}>
           <LiveContextProvider value={{ brandId: BRAND_ID, canvasId: null, canvasLocked: false }}>
-            <LiveTabs onOpenCanvas={() => {}} onShowSessions={() => {}} onOpenExecute={() => {}} />
+            <LiveTabs onOpenCanvas={() => {}} onShowSessions={() => {}} />
             <LiveHeader brandId={BRAND_ID} onOpenCanvas={() => {}} onChatOpenChange={() => {}} />
             <LiveProbe />
           </LiveContextProvider>
@@ -101,7 +101,6 @@ describe('LiveLocaleProvider', () => {
     expect(text('account-chrome')).toBe('Now');
     // The panel tabs, bar 2's tools and its "…" menu.
     expect(text('live-tab-now')).toBe('Ahora');
-    expect(text('live-tab-execute')).toBe('Ejecutar');
     expect(screen.getByTestId('live-tabs').getAttribute('aria-label')).toBe('Paneles');
     expect(screen.getByTestId('live-header-tools').getAttribute('aria-label')).toBe(
       'Herramientas de Live',
@@ -152,7 +151,7 @@ function TwoLanguages({ reader, brand }: { reader: 'es' | 'en'; brand: 'es' | 'e
         canvas={{ locale: brand, messages: brand === 'es' ? ES : EN }}
       >
         <LiveContextProvider value={{ brandId: BRAND_ID, canvasId: null, canvasLocked: false }}>
-          <LiveTabs onOpenCanvas={() => {}} onShowSessions={() => {}} onOpenExecute={() => {}} />
+          <LiveTabs onOpenCanvas={() => {}} onShowSessions={() => {}} />
           <CanvasLocaleProbe />
           <div data-testid="canvas">
             <LiveCanvasLanguage>

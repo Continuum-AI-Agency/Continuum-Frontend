@@ -3,9 +3,10 @@
 // Live is `chispa_doble` (owner, 2026-12-31 evening): an open ring of about 290° with a four-point
 // spark in its gap at the top right and a small second spark just outside it, on the 24 grid,
 // stroked in currentColor (monochrome, like the other rail glyphs). To change it, paste the new
-// inner SVG markup into LIVE_GLYPH. Crear is the painter's palette (final), the set's own `Palette`.
+// inner SVG markup into LIVE_GLYPH. The sections (navigation v2) wear their Live tabs' own icons,
+// from the shared set (toolCatalog.ts).
 
-import { createIcon, type IconElement, Palette } from '@/components/icons';
+import { createIcon, type IconElement } from '@/components/icons';
 
 /** `chispa_doble`: inner SVG markup on a 24×24 grid, stroked in currentColor. */
 const LIVE_GLYPH =
@@ -32,6 +33,3 @@ export function glyphFromMarkup(markup: string): IconElement[] {
 
 /** Live, in the rail and the open menu. */
 export const LiveIcon = createIcon('live', glyphFromMarkup(LIVE_GLYPH));
-
-/** Crear: the painter's palette (owner, 2026-12-31, final). */
-export const CreateIcon = Palette;

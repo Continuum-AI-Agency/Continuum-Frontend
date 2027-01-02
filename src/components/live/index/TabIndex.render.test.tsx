@@ -2,9 +2,10 @@
 // a tab opens it and its index; pressing the open tab again closes the index without opening the
 // panel again; ↑/↓ move, Enter goes (the canvas scrolls, the part glows once, focus moves to it),
 // Esc closes and gives focus back to the tab; a right-click still opens the tab's own menu; and
-// the index reads only what the page published (no request). Ejecutar lists its sections with
-// their counts. Invented ids and titles; stand-ins: the HTTP client, navigation, the toast and the
-// brand-role read.
+// the index reads only what the page published (no request). The bar holds Ahora and the tabs
+// people made (navigation v2, 2027-01-01): the starters and Ejecutar live in the left menu, and
+// while one of them is open no tab is selected. Invented ids and titles; stand-ins: the HTTP
+// client, navigation, the toast and the brand-role read.
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import type { LiveCanvas } from '@continuum/contracts';
@@ -146,7 +147,6 @@ function publishNow() {
 }
 
 const opened: Array<string | null> = [];
-let executeOpened = 0;
 
 function Cell({ module }: { module: (typeof MODULES)[number] }) {
   return (
@@ -157,7 +157,7 @@ function Cell({ module }: { module: (typeof MODULES)[number] }) {
   );
 }
 
-/** Canales pagos as the Backend makes it: a starter panel, so its index ends with its tools. */
+/** Canales pagos as the Backend makes it: a starter board, which the top bar no longer lists. */
 const PAID: LiveCanvas = {
   ...board,
   id: '00000000-0000-4000-8000-0000000000ca',
@@ -165,9 +165,14 @@ const PAID: LiveCanvas = {
 };
 
 /** The tab bar over a page that draws Ahora's cells, as the canvas would. */
-function Page({ canvases = [board] }: { canvases?: LiveCanvas[] }) {
-  const [canvasId, setCanvasId] = useState<string | null>(null);
-  const [inExecute, setInExecute] = useState(false);
+function Page({
+  canvases = [board],
+  initialCanvasId = null,
+}: {
+  canvases?: LiveCanvas[];
+  initialCanvasId?: string | null;
+}) {
+  const [canvasId, setCanvasId] = useState<string | null>(initialCanvasId);
   return (
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -180,15 +185,9 @@ function Page({ canvases = [board] }: { canvases?: LiveCanvas[] }) {
         <LiveContextProvider value={{ brandId: BRAND_ID, canvasId, canvasLocked: false }}>
           <LiveTabs
             canvases={canvases}
-            inExecute={inExecute}
             onOpenCanvas={(id) => {
               opened.push(id);
-              setInExecute(false);
               setCanvasId(id);
-            }}
-            onOpenExecute={() => {
-              executeOpened += 1;
-              setInExecute(true);
             }}
           />
           <main>
@@ -221,7 +220,6 @@ afterEach(() => {
   scrolled.mockRestore();
   sent.length = 0;
   opened.length = 0;
-  executeOpened = 0;
 });
 
 const menu = () => screen.queryByTestId('live-tab-index');
@@ -450,54 +448,18 @@ describe('the other tabs', () => {
     expect(opened).toEqual([]);
   });
 
-  it('Ejecutar lists its sections in page order with their counts; an empty one is grey', async () => {
-    store.publishTabIndex(store.tabIndexKey(BRAND_ID, 'execute'), 'execute', {
-      hero: { id: 'execute-hero', label: 'La semana en una frase' },
-      sectionsLabel: 'Secciones',
-      sections: [
-        {
-          id: 'execute-acciones',
-          icon: 'execute-acciones',
-          label: 'Acciones',
-          count: 7,
-          emptyNote: 'nada aún',
-        },
-        {
-          id: 'execute-plan',
-          icon: 'execute-plan',
-          label: 'Plan de la semana',
-          count: 5,
-          emptyNote: 'nada esta semana',
-        },
-        {
-          id: 'execute-falta',
-          icon: 'execute-falta',
-          label: 'Qué falta del cliente',
-          count: 2,
-          hot: true,
-          emptyNote: 'nada pendiente',
-        },
-        {
-          id: 'execute-lanzamientos',
-          icon: 'execute-lanzamientos',
-          label: 'Lanzamientos',
-          count: 0,
-          emptyNote: 'nada listo',
-        },
-      ],
-    });
-    render(<Page />);
-    await press(screen.getByTestId('live-tab-execute'));
-    expect(executeOpened).toBe(1);
-    await until(() => menu()?.getAttribute('data-tab') === 'execute');
-    expect(rows().map((row) => row.textContent)).toEqual([
-      'La semana en una frase',
-      'Acciones7',
-      'Plan de la semana5',
-      'Qué falta del cliente2',
-      'Lanzamientosnada listo',
-    ]);
-    expect(rows()[4]?.getAttribute('data-state')).toBe('empty');
+  it('holds Ahora and the tabs people made: no starter, no Ejecutar', () => {
+    render(<Page canvases={[PAID, board]} />);
+    const tabs = within(screen.getByTestId('live-tabs')).getAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Ahora', 'Revisión semanal']);
+    expect(screen.queryByTestId('live-tab-execute')).toBeNull();
+    expect(document.querySelector(`[data-canvas-id="${PAID.id}"]`)).toBeNull();
+  });
+
+  it('while a starter board is open (from the left menu), no tab is selected', () => {
+    render(<Page canvases={[PAID, board]} initialCanvasId={PAID.id} />);
+    const tabs = within(screen.getByTestId('live-tabs')).getAllByRole('tab');
+    expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['false', 'false']);
   });
 });
 
@@ -565,50 +527,18 @@ describe('«Herramientas» at the end of a default tab’s index', () => {
     }
   });
 
-  it('a starter panel lists its own tools; a tab a person made has none', async () => {
-    store.publishTabIndex(store.tabIndexKey(BRAND_ID, PAID.id), 'base', {
-      stream: { headline: moduleId(3), latestTurn: null, sections: [] },
-      modules: [MODULES[2] as (typeof MODULES)[number]],
-      sectionLabels: {},
-    });
+  it('a tab a person made has none', async () => {
     store.publishTabIndex(store.tabIndexKey(BRAND_ID, BOARD_ID), 'base', {
       stream: { headline: moduleId(3), latestTurn: null, sections: [] },
       modules: [MODULES[2] as (typeof MODULES)[number]],
       sectionLabels: {},
     });
-    render(<Page canvases={[PAID, board]} />);
-    const [paidTab, boardTab] = screen.getAllByTestId('live-tab');
-    await press(paidTab as HTMLElement);
-    await until(() => menu()?.getAttribute('data-tab') === PAID.id);
-    expect(tools().map((tool) => tool.getAttribute('data-tool'))).toEqual([
-      'optimizer',
-      'reports',
-      'adWatches',
-    ]);
-    expect(tools()[0]?.textContent).toBe('OptimizadorAjustes de presupuesto por portafolio');
-    await press(paidTab as HTMLElement);
-    await until(() => !isOpen());
-    await press(boardTab as HTMLElement);
+    render(<Page />);
+    await press(screen.getByTestId('live-tab'));
     await until(() => menu()?.getAttribute('data-tab') === BOARD_ID);
     expect(within(menu() as HTMLElement).queryByTestId('live-tab-index-tools')).toBeNull();
     expect(
       within(menu() as HTMLElement).getByTestId('live-tab-index-keys').textContent,
     ).not.toContain('abrir');
-  });
-
-  it('Ejecutar ends with its tools, without Automatizaciones where it cannot be used', async () => {
-    store.publishTabIndex(store.tabIndexKey(BRAND_ID, 'execute'), 'execute', {
-      hero: { id: 'execute-hero', label: 'La semana en una frase' },
-      sectionsLabel: 'Secciones',
-      sections: [],
-    });
-    render(<Page />);
-    await press(screen.getByTestId('live-tab-execute'));
-    await until(() => menu()?.getAttribute('data-tab') === 'execute');
-    expect(tools().map((tool) => tool.getAttribute('data-tool'))).toEqual([
-      'optimizer',
-      'adWatches',
-      'commentRules',
-    ]);
   });
 });

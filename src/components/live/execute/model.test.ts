@@ -5,6 +5,7 @@ import {
   blockerExecutions,
   check,
   EXECUTE_NOW,
+  executeViews,
   execution,
   historyExecutions,
   humanTask,
@@ -23,6 +24,7 @@ import {
   measuredOf,
   missingChecks,
   openCount,
+  sectionCountsOf,
   summaryOf,
   uniqueById,
   weekOf,
@@ -68,6 +70,37 @@ describe('the counts', () => {
       { status: 'draft', source: 'live_chat' },
     ];
     expect(countWaiting(items)).toBe(2);
+  });
+});
+
+// The counts Ejecutar's sections carry: the page's index and the left menu's parts (navigation v2,
+// screen 06) read them from this one function, so the menu never says another number.
+describe('the sections’ counts', () => {
+  const lists = () => {
+    const views = executeViews();
+    return {
+      active: views.active.executions,
+      history: views.history.executions,
+      week: views.week.executions,
+      blockers: views.blockers.executions,
+    };
+  };
+
+  it('counts each section as the page draws it', () => {
+    const counts = sectionCountsOf(lists(), EXECUTE_NOW);
+    // ExecuteView.render.test draws 6 tasks, 3 launches, 4 blockers, 3 pending cards and more than
+    // 2 done from the same views.
+    expect(counts.plan).toBe(6);
+    expect(counts.lanzamientos).toBe(3);
+    expect(counts.falta).toBe(4);
+    expect(counts.acciones).toBeGreaterThanOrEqual(6);
+    expect(counts.funciono).toBeGreaterThan(2);
+  });
+
+  it('a brand with nothing counts nothing', () => {
+    expect(
+      sectionCountsOf({ active: [], history: [], week: [], blockers: [] }, EXECUTE_NOW),
+    ).toEqual({ acciones: 0, plan: 0, falta: 0, lanzamientos: 0, funciono: 0 });
   });
 });
 

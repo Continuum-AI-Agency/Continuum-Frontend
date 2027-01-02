@@ -7,6 +7,12 @@
 import { cn } from '@/lib/utils';
 import { COARSE_TAP } from '../now/touchTarget';
 
+/**
+ * The phone layout of every top bar (Live's and the pages' that share the app header): 44px
+ * targets, and what does not fit goes into «…».
+ */
+export const TOPBAR_PHONE_QUERY = '(max-width: 639.98px)';
+
 /** A 2px violet focus ring, drawn inside so a neighbour never covers it. */
 export const TOPBAR_FOCUS =
   'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--live-chrome-accent)]';

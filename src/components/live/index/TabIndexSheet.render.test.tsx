@@ -1,8 +1,10 @@
-// A tab's index on a phone (owner pick A, screens p1–p2, 2026-12-28): the tab picker opens a sheet
-// with every tab as a chip and the open tab's parts below; a chip switches tabs and the list
-// follows while the sheet stays open; a part closes the sheet, then the page scrolls to it and it
-// glows once. Invented ids and titles; stand-ins: matchMedia (a phone's width), the HTTP client,
-// navigation, the toast and the brand-role read.
+// A tab's index on a phone (owner pick A, screens p1–p2, 2026-12-28): the sheet lists every tab as
+// a chip and the open tab's parts below; a chip switches tabs and the list follows while the sheet
+// stays open; a part closes the sheet, then the page scrolls to it and it glows once. Navigation v2
+// (2027-01-01, NV6 a): the bar keeps Ahora fixed, the tabs people made scroll in a strip beside it,
+// and «+N» (the tabs out of view) opens the sheet, as does the open tab pressed again. Invented ids
+// and titles; stand-ins: matchMedia (a phone's width), the HTTP client, navigation, the toast and
+// the brand-role read.
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import type { LiveCanvas } from '@continuum/contracts';
@@ -43,8 +45,14 @@ mock.module('next/navigation', () => ({
   usePathname: () => '',
   useParams: () => ({ locale: 'es' }),
 }));
+type ShownToast = {
+  title: string;
+  description?: string;
+  action?: { label: string; onClick: () => void };
+};
+const toasts: ShownToast[] = [];
 mock.module('@/components/ui/ToastProvider', () => ({
-  useToastContext: () => ({ show: () => {} }),
+  useToastContext: () => ({ show: (toast: ShownToast) => toasts.push(toast) }),
 }));
 
 let LiveTabs: typeof import('../header/LiveTabs').LiveTabs;
@@ -116,7 +124,7 @@ const layerOf = (headline: number, rest: number[]) => ({
 
 const opened: Array<string | null> = [];
 
-function Page() {
+function Page({ canvases = [board] }: { canvases?: LiveCanvas[] }) {
   const [canvasId, setCanvasId] = useState<string | null>(null);
   return (
     <QueryClientProvider
@@ -129,7 +137,7 @@ function Page() {
       >
         <LiveContextProvider value={{ brandId: BRAND_ID, canvasId, canvasLocked: false }}>
           <LiveTabs
-            canvases={[board]}
+            canvases={canvases}
             onOpenCanvas={(id) => {
               opened.push(id);
               setCanvasId(id);
@@ -179,6 +187,8 @@ afterEach(() => {
   store.resetTabIndexStore();
   scrolled.mockRestore();
   opened.length = 0;
+  toasts.length = 0;
+  window.localStorage.clear();
 });
 
 const sheet = () => screen.queryByTestId('live-tabs-picker-menu');
@@ -195,7 +205,6 @@ const tap = async (element: HTMLElement) => {
 describe('the phone’s tab sheet', () => {
   it('shows every tab as a chip, the open tab’s parts, and the "+" entries', async () => {
     render(<Page />);
-    expect(screen.queryByTestId('live-tab-now')).toBeNull();
     await tap(screen.getByTestId('live-tabs-picker'));
     await until(() => sheet() !== null);
     const chips = within(sheet() as HTMLElement).getAllByTestId('live-tabs-picker-item');
@@ -344,17 +353,102 @@ describe('«Herramientas» in the phone’s sheet', () => {
   });
 });
 
-// launch-0108: at 390px the tools beside the picker ran over it. It may shrink and truncate its
-// name now, and at 400px and below it drops the tab's icon to keep the name.
-describe('the phone’s picker beside the bar’s tools', () => {
-  it('shrinks instead of running under them', () => {
+// NV6 a (screen 09): Ahora fixed, the tabs people made in a strip that scrolls sideways, «+N».
+describe('the phone’s bar', () => {
+  it('keeps Ahora fixed and scrolls the other tabs in a strip beside it', () => {
     render(<Page />);
-    const picker = screen.getByTestId('live-tabs-picker');
-    const classes = picker.className.split(/\s+/);
+    const now = screen.getByTestId('live-tab-now');
+    expect(now.className.split(/\s+/)).toContain('shrink-0');
+    expect(now.getAttribute('aria-selected')).toBe('true');
+    const strip = screen.getByTestId('live-tabs-strip');
+    const classes = strip.className.split(/\s+/);
+    expect(classes).toContain('overflow-x-auto');
     expect(classes).toContain('min-w-0');
-    expect(classes).toContain('shrink');
-    expect(classes).not.toContain('shrink-0');
-    expect(classes).toContain('max-[400px]:[&>svg:first-child]:hidden');
-    expect(picker.querySelector('span')?.className.split(/\s+/)).toContain('min-w-0');
+    expect(within(strip).getByTestId('live-tab').textContent).toBe('Revisión semanal');
+    expect(within(strip).queryByTestId('live-tab-now')).toBeNull();
+  });
+
+  // Room on a 390px bar: «+N» (or its chevron) is the sheet's one door, so no tab wears a chevron,
+  // and the strip fades at its end while tabs run past it (the mockup's fade).
+  it('no tab wears a chevron; the strip fades while tabs run past its end', () => {
+    render(<Page />);
+    const bar = screen.getByTestId('live-tabs');
+    expect(
+      bar.querySelector('[role="tab"] svg.lucide-chevron-down, [role="tab"] svg.icon-chevron-down'),
+    ).toBeNull();
+    expect(screen.getByTestId('live-tabs-strip').getAttribute('data-fade')).toBe('true');
+  });
+
+  it('«+N» counts the tabs out of view and opens the sheet', async () => {
+    render(<Page />);
+    // No layout here: the one tab of the strip counts as out of view.
+    const more = screen.getByTestId('live-tabs-picker');
+    expect(more.textContent).toBe('+1');
+    // A soft pill inside the 44px target (the mockup's «+4»), not a 44px disc.
+    const pill = within(more).getByTestId('live-tabs-picker-count');
+    expect(pill.className).toContain('rounded-full');
+    expect(more.className).not.toContain('rounded-full');
+    expect(more.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(more.getAttribute('aria-label')).toBe(dashboard.live_topbar_tabs);
+    await tap(more);
+    await until(() => sheet() !== null);
+  });
+
+  it('a tab in the strip opens its board; the open tab pressed again opens the sheet', async () => {
+    render(<Page />);
+    await tap(screen.getByTestId('live-tab'));
+    expect(opened).toEqual([BOARD_ID]);
+    expect(sheet()).toBeNull();
+    await tap(screen.getByTestId('live-tab'));
+    await until(() => sheet() !== null);
+    expect(opened).toEqual([BOARD_ID]);
+    expect(within(sheet() as HTMLElement).getByTestId('live-tab-index-header').textContent).toBe(
+      'En Revisión semanal· 1 parte',
+    );
+  });
+
+  it('with no tabs of their own, the sheet still opens from a plain chevron', async () => {
+    render(<Page canvases={[]} />);
+    expect(screen.queryByTestId('live-tabs-strip')).toBeNull();
+    const more = screen.getByTestId('live-tabs-picker');
+    expect(more.textContent).toBe('');
+    await tap(more);
+    await until(() => sheet() !== null);
+  });
+});
+
+// Mockups 08/12: a board a Claude conversation just opened is new until it is opened here.
+describe('a board Claude opened', () => {
+  const claudeBoard: LiveCanvas = {
+    ...board,
+    id: '5c1e0b9a-7d2f-4e3a-9b8c-1f2e3d4c5b6a',
+    name: 'Claude · 1 ene · Ventas por ciudad',
+    createdBy: '00000000-0000-4000-8000-0000000000aa',
+    createdAt: new Date().toISOString(),
+  };
+
+  it('comes right after Ahora on a phone, outlined with a dot, and the page says so once', async () => {
+    render(<Page canvases={[board, claudeBoard]} />);
+    await until(() => screen.queryByTestId('live-tab-fresh') !== null);
+    const tabs = within(screen.getByTestId('live-tabs-strip')).getAllByTestId('live-tab');
+    expect(tabs.map((tab) => tab.textContent?.startsWith('Claude'))).toEqual([true, false]);
+    expect(tabs[0]?.getAttribute('data-fresh')).toBe('true');
+    expect(within(tabs[0] as HTMLElement).getByTestId('live-tab-fresh')).toBeTruthy();
+    await until(() => toasts.length === 1);
+    expect(toasts[0]?.title).toBe('Claude abrió un tablero: «Claude · 1 ene · Ventas por ciudad»');
+    expect(toasts[0]?.description).toBe(dashboard.live_claude_board_body);
+    expect(toasts[0]?.action?.label).toBe(dashboard.live_claude_board_open);
+    await act(async () => toasts[0]?.action?.onClick());
+    expect(opened).toEqual([claudeBoard.id]);
+    await until(() => screen.queryByTestId('live-tab-fresh') === null);
+    expect(toasts).toHaveLength(1);
+  });
+
+  it('stays last in the row on a wide screen', async () => {
+    window.matchMedia = realMatchMedia;
+    render(<Page canvases={[board, claudeBoard]} />);
+    await until(() => screen.queryByTestId('live-tab-fresh') !== null);
+    const tabs = screen.getAllByTestId('live-tab');
+    expect(tabs.at(-1)?.textContent?.startsWith('Claude')).toBe(true);
   });
 });

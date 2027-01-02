@@ -2,8 +2,9 @@
 // lock after its name on its tab (the owner-approved mockup of 2026-12-14 marks it so), and its
 // tab menu offers "Unlock", with an open lock; an unlocked one offers "Lock", with a lock (owner
 // decision 2026-12-15: Lock / Unlock, never freeze or a snowflake). A starter panel is locked by
-// construction and wears no lock: on its tab a lock read as a paywall (owner, 2026-12-29). The save
-// dialog's lock switch carries the lock. The HTTP client
+// construction and never wears a lock (a lock read as a paywall, owner 2026-12-29); since navigation
+// v2 (2027-01-01) it has no tab in the top bar at all, living in the left menu. The save dialog's
+// lock switch carries the lock. The HTTP client
 // and the brand-role read are the only stand-ins.
 
 import { afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
@@ -145,16 +146,20 @@ describe('a locked board', () => {
     expect(unlock.querySelector('svg.lucide-snowflake, svg.icon-sun')).toBeNull();
   });
 
-  it('a starter panel, locked by construction, wears no lock on its tab', async () => {
+  it('a starter panel, locked by construction, has no tab here and shows no lock', async () => {
     starter = true;
     render(
       <Providers>
         <LiveTabs onOpenCanvas={() => {}} />
       </Providers>,
     );
-    await screen.findAllByTestId('live-tab');
+    await waitFor(() =>
+      expect(sent.some((call) => call.path.startsWith('/api/live/canvases'))).toBe(true),
+    );
+    await settle();
+    expect(screen.getByTestId('live-tab-now')).toBeTruthy();
+    expect(screen.queryByTestId('live-tab')).toBeNull();
     expect(screen.queryByTestId('live-tab-frozen')).toBeNull();
-    expect(document.querySelector('[data-testid="live-tab"] svg.icon-lock')).toBeNull();
   });
 
   it('an unlocked board wears no lock and offers Lock with one', async () => {

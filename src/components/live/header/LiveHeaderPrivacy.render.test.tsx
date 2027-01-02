@@ -149,14 +149,20 @@ describe('LiveHeader — a client-role reader', () => {
     );
   });
 
-  it('never sees «Escuchar llamada», which an operator on the same board does', async () => {
+  it('never sees «Escuchar llamada» in "…", which an operator on the same board does', async () => {
     const { unmount } = render(<Page canvasId={null} onOpenCanvas={() => {}} />);
-    expect(await screen.findByTestId('call-listen')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('live-header-menu'));
+    });
+    expect(await screen.findByTestId('live-menu-call')).toBeTruthy();
     unmount();
     role = 'client';
     render(<Page canvasId={null} onOpenCanvas={() => {}} />);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(screen.queryByTestId('call-listen')).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('live-header-menu'));
+    });
+    await screen.findByTestId('live-header-menu-panel');
+    expect(screen.queryByTestId('live-menu-call')).toBeNull();
   });
 });
 

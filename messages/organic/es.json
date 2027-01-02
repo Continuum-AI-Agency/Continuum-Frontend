@@ -677,6 +677,7 @@
   "workspaceReview": "Revisión",
   "workspaceStyles": "Estilos",
   "workspaceRules": "Reglas",
+  "workspaceMore": "Más opciones",
   "saving_music_88da842": "Guardando música",
   "change_music_f534a7b": "Cambiar música",
   "add_music_611cc9a": "Agregar música",
@@ -2160,8 +2161,8 @@
   "just_messaged_you_ae3ddc3": "Te acabo de escribir",
   "sessionDraftChipLabel": "{details, select, none {Borrador} other {Borrador de {details}}}",
   "studioShell": {
-    "tabStudio": "Studio",
-    "panesLabel": "Paneles de Studio",
+    "tabStudio": "Estudio",
+    "panesLabel": "Paneles del estudio",
     "paneChat": "Chat",
     "paneCanvas": "Lienzo",
     "panePlanner": "Planificador",

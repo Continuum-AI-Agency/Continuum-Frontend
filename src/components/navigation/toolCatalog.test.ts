@@ -1,23 +1,26 @@
 // The shared tool catalog: who sees which tool (M6 a hides, M7 a greys Automatizaciones), which
-// row is the current page, and what each default Live tab's «Herramientas» group lists.
+// row is the current page, the left menu's sections (Live's section tabs, owner 2027-01-01 night)
+// and what each default Live tab's «Herramientas» group lists.
 
 import { describe, expect, it } from 'bun:test';
 import en from '../../../messages/navigation/en.json';
 import es from '../../../messages/navigation/es.json';
 import ptBR from '../../../messages/navigation/pt-BR.json';
 import {
-  activeGroupOf,
+  activeSectionOf,
   isSettingsRowActive,
   isToolActive,
-  NAV_GROUPS,
+  NAV_SECTIONS,
   SETTINGS_ROWS,
-  shownGroups,
+  shownSections,
   shownTabTools,
   shownTools,
   TAB_TOOLS,
   TOOLS,
   type ToolAccess,
+  type ToolId,
   toolState,
+  UNSECTIONED_TOOLS,
 } from './toolCatalog';
 
 const EVERYTHING: ToolAccess = { locked: [], automations: true, hasLive: true };
@@ -59,47 +62,48 @@ describe('toolState', () => {
   });
 });
 
-describe('shownGroups', () => {
-  it('draws the approved groups and sections, in order', () => {
-    const groups = shownGroups(EVERYTHING);
-    expect(groups.map((group) => [group.id, group.count])).toEqual([
-      ['create', 5],
-      ['measure', 5],
-      ['automate', 4],
+describe('shownSections', () => {
+  it('draws Live’s sections in order, each with its tab’s tools', () => {
+    const sections = shownSections(EVERYTHING);
+    expect(sections.map((section) => [section.id, section.labelKey, section.count])).toEqual([
+      ['paid', 'navTabPaid', 3],
+      ['organic', 'navTabOrganic', 4],
+      ['creative', 'navTabCreative', 5],
+      ['execute', 'navTabExecute', 4],
     ]);
-    expect(groups[0]?.sections.map((section) => ids(section.tools))).toEqual([
-      ['calendar', 'library'],
-      ['canvas', 'forge', 'models3d'],
-    ]);
-    expect(groups[1]?.sections.map((section) => ids(section.tools))).toEqual([
-      ['organicAnalytics', 'reports', 'goals'],
-      ['competition', 'listening'],
-    ]);
-    expect(ids(groups[2]?.sections[0]?.tools ?? [])).toEqual([
-      'optimizer',
-      'adWatches',
-      'commentRules',
-      'automations',
+    expect(sections.map((section) => ids(section.tools))).toEqual([
+      ['optimizer', 'reports', 'adWatches'],
+      ['calendar', 'organicAnalytics', 'commentRules', 'listening'],
+      ['canvas', 'forge', 'library', 'competition', 'models3d'],
+      ['optimizer', 'adWatches', 'commentRules', 'automations'],
     ]);
   });
 
-  it('drops hidden tools, then a section left empty, and counts the grey one', () => {
+  it('loses no tool of the old groups: each sits in a section, or in ⌘K and Ahora’s index', () => {
+    const inSections = new Set(shownSections(EVERYTHING).flatMap((section) => ids(section.tools)));
+    const all = Object.keys(TOOLS) as ToolId[];
+    expect(all.filter((id) => !inSections.has(id))).toEqual([...UNSECTIONED_TOOLS]);
+    expect(UNSECTIONED_TOOLS).toEqual(['goals']);
+    // Metas stays the first of Ahora's «Herramientas».
+    expect(TAB_TOOLS.now[0]?.id).toBe('goals');
+  });
+
+  it('drops hidden tools and counts the grey one; a section keeps its ungated tools', () => {
     const access: ToolAccess = {
       locked: ['studio', 'paid_media', 'organic_agent'],
       automations: false,
       hasLive: false,
     };
-    const groups = shownGroups(access);
-    const create = groups.find((group) => group.id === 'create');
-    expect(create?.sections.map((section) => ids(section.tools))).toEqual([['library']]);
-    const measure = groups.find((group) => group.id === 'measure');
-    expect(measure?.sections.map((section) => ids(section.tools))).toEqual([
-      ['goals'],
-      ['competition'],
+    const sections = shownSections(access);
+    expect(sections.map((section) => [section.id, ids(section.tools)])).toEqual([
+      ['paid', ['adWatches']],
+      ['organic', ['commentRules']],
+      ['creative', ['library', 'competition']],
+      ['execute', ['adWatches', 'commentRules', 'automations']],
     ]);
-    const automate = groups.find((group) => group.id === 'automate');
-    expect(automate?.count).toBe(3);
-    expect(automate?.sections[0]?.tools.at(-1)).toMatchObject({ id: 'automations', state: 'soon' });
+    const execute = sections.find((section) => section.id === 'execute');
+    expect(execute?.count).toBe(3);
+    expect(execute?.tools.at(-1)).toMatchObject({ id: 'automations', state: 'soon' });
   });
 });
 
@@ -176,14 +180,23 @@ describe('isToolActive', () => {
   });
 });
 
-describe('activeGroupOf', () => {
-  it('names the group holding the current page, or none', () => {
-    const groups = shownGroups(EVERYTHING);
-    expect(activeGroupOf(groups, '/library', params())).toBe('create');
-    expect(activeGroupOf(groups, '/goals', params())).toBe('measure');
-    expect(activeGroupOf(groups, '/watches', params())).toBe('automate');
-    expect(activeGroupOf(groups, '/dashboard', params())).toBe(null);
-    expect(activeGroupOf(groups, '/settings', params())).toBe(null);
+describe('activeSectionOf', () => {
+  it('names the section holding the current page, or none', () => {
+    const sections = shownSections(EVERYTHING);
+    expect(activeSectionOf(sections, '/library', params())).toBe('creative');
+    expect(activeSectionOf(sections, '/organic', params('tab=planner'))).toBe('organic');
+    expect(activeSectionOf(sections, '/automations', params())).toBe('execute');
+    expect(activeSectionOf(sections, '/goals', params())).toBe(null);
+    expect(activeSectionOf(sections, '/dashboard', params())).toBe(null);
+    expect(activeSectionOf(sections, '/settings', params())).toBe(null);
+  });
+
+  it('a tool in two sections lights the one it was opened from, else the first that lists it', () => {
+    const sections = shownSections(EVERYTHING);
+    expect(activeSectionOf(sections, '/watches', params())).toBe('paid');
+    expect(activeSectionOf(sections, '/watches', params(), 'execute')).toBe('execute');
+    // A remembered section that does not hold the page is ignored.
+    expect(activeSectionOf(sections, '/library', params(), 'execute')).toBe('creative');
   });
 });
 
@@ -205,13 +218,27 @@ describe('isSettingsRowActive', () => {
 describe('copy', () => {
   const keys = [
     ...Object.values(TOOLS).map((tool) => tool.labelKey),
-    ...NAV_GROUPS.flatMap((group) => [
-      group.labelKey,
-      ...group.sections.flatMap((section) => (section.labelKey ? [section.labelKey] : [])),
-    ]),
+    ...NAV_SECTIONS.map((section) => section.labelKey),
+    'navTabLive',
+    'navTabLiveAria',
     ...SETTINGS_ROWS.map((row) => row.labelKey),
     ...Object.values(TAB_TOOLS).flatMap((tools) => tools.map((tool) => tool.hintKey)),
   ];
+
+  it('names the sections as the owner wrote them, per language', () => {
+    const names = (catalog: Record<string, string>) =>
+      NAV_SECTIONS.map((section) => catalog[section.labelKey]);
+    expect(names(es as Record<string, string>)).toEqual([
+      'Canales Pagos',
+      'Orgánico',
+      'Creativos',
+      'Ejecutar',
+    ]);
+    expect(names(en as Record<string, string>)).toEqual(['Paid', 'Organic', 'Create', 'Execute']);
+    for (const catalog of [es, en, ptBR] as Record<string, string>[]) {
+      expect(catalog.navTabLive).toBe('Live');
+    }
+  });
 
   it('has every label and line in es, en and pt-BR', () => {
     for (const catalog of [es, en, ptBR] as Record<string, string>[]) {

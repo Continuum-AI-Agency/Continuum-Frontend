@@ -38,6 +38,18 @@ export function railItem(active: boolean, className?: string): string {
 export const NAV_DOT =
   'pointer-events-none absolute top-[5px] right-[12px] size-[8px] rounded-full bg-[var(--live-chrome-accent)] ring-2 ring-[var(--live-surface)]';
 
+/** A count on a rail entry (Ejecutar's open items), top right of its glyph. */
+export const NAV_BADGE =
+  'pointer-events-none absolute top-[3px] right-[9px] min-w-[16px] rounded-full bg-[var(--live-chrome-accent)] px-[4px] text-center text-[9.5px] leading-[16px] font-semibold tabular-nums text-white ring-2 ring-[var(--live-surface)]';
+
+/** A count beside a row's name (the «Live» row of Ejecutar): violet on soft violet. */
+export const NAV_COUNT =
+  'shrink-0 rounded-full bg-[var(--live-chrome-accent-soft)] px-[6px] text-[10.5px] leading-[1.5] font-semibold tabular-nums text-[var(--live-chrome-accent-ink)]';
+
+/** The «Live» row's chevron: it only folds the board's parts (boxed while open, as the mockups). */
+export const NAV_FOLD =
+  'absolute top-1/2 right-[4px] grid size-[26px] -translate-y-1/2 cursor-pointer place-items-center rounded-[7px] border border-[var(--live-chrome-line)] bg-[var(--live-surface)] text-[var(--live-chrome-ink-muted)] hover:text-[var(--live-chrome-ink)] aria-[expanded=false]:not-hover:border-transparent aria-[expanded=false]:not-hover:bg-transparent [&_svg]:size-[14px]';
+
 export const NAV_KBD =
   'inline-block rounded-[4px] border border-[var(--live-chrome-line)] bg-[var(--live-surface)] px-[4px] font-mono text-[10px] leading-[15px] text-[var(--live-chrome-ink-muted)]';
 

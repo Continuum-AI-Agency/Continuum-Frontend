@@ -290,7 +290,6 @@ export function changePercent(before: number | null, after: number | null): numb
   return Math.round(((after - before) / Math.abs(before)) * 100);
 }
 
-
 /**
  * The check's name as a person reads it: a planner fix's `format` check is the planner's, except on
  * a fix that is itself a format choice, where `format` is the format.
@@ -303,4 +302,35 @@ export function checkNameKeyOf(
   const params = steps.find((step) => step.id === check.stepId)?.params;
   if (!params || !isPlannerFixStep(params)) return check.key;
   return params.kind === 'organic' && params.op === 'format_choice' ? 'format' : 'planner';
+}
+
+export type SectionCounts = {
+  acciones: number;
+  plan: number;
+  falta: number;
+  lanzamientos: number;
+  funciono: number;
+};
+
+/**
+ * What each of Ejecutar's sections counts, from its four lists: the page's index and the left
+ * menu's parts (navigation v2) both read this one function, so they never disagree.
+ */
+export function sectionCountsOf(
+  lists: {
+    active: readonly Execution[];
+    history: readonly Execution[];
+    week: readonly Execution[];
+    blockers: readonly Execution[];
+  },
+  now: Date,
+): SectionCounts {
+  const board = boardOf(uniqueById(lists.active, lists.history), now);
+  return {
+    acciones: BOARD_COLUMNS.reduce((sum, column) => sum + board[column].length, 0),
+    plan: weekTasks(lists.week).length,
+    falta: blockersOf(lists.blockers).length,
+    lanzamientos: launchesOf(lists.active).length,
+    funciono: measuredOf(lists.history).length,
+  };
 }

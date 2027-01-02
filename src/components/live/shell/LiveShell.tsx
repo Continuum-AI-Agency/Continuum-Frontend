@@ -86,10 +86,13 @@ import { LIVE_OPEN_EXECUTE_EVENT, type OpenExecuteDetail } from '../execute/even
 import { LiveHeader, type LiveTab } from '../header/LiveHeader';
 import { LiveTabsInHeader } from '../header/LiveTabs';
 import { InboxSheet } from '../inbox/InboxSheet';
+import { goWhenThere } from '../index/go';
+import type { TabIndexTarget } from '../index/model';
 import { lazyPart, preloadWhenIdle } from '../now/lazyPart';
 import { NowPanel } from '../now/NowPanel';
 import { LiveShimmer } from '../states/LiveStates';
 import { LiveVitals } from '../vitals/LiveVitals';
+import { listenForLiveBoards } from './boardEvents';
 import { ChatDrawer } from './ChatDrawer';
 import { LIVE_CANVAS_BACKDROP_HOST, LIVE_STAGE_FRAME } from './frame';
 import { LiveContextProvider, useLiveContext } from './LiveContext';
@@ -454,7 +457,22 @@ export function LiveShell({
   }, []);
   const showNow = useCallback(() => setTab('now'), []);
   const showSessions = useCallback(() => setTab('sessions'), []);
-  const showExecute = useCallback(() => setTab('execute'), []);
+  // The left menu's sections (navigation v2): a «Live» row opens its board here, and a part of it
+  // is gone to once the board draws it; a link from another page names the part in `?go=`.
+  const [goTo, setGoTo] = useState<{ target: TabIndexTarget } | null>(null);
+  useEffect(() => (goTo ? goWhenThere(goTo.target) : undefined), [goTo]);
+  useEffect(
+    () =>
+      listenForLiveBoards({
+        open: ({ board, part }) => {
+          if (board.kind === 'execute') setTab('execute');
+          else openCanvas(board.canvasId);
+          setGoTo(part ? { target: part } : null);
+        },
+        arrive: (part) => setGoTo({ target: part }),
+      }),
+    [openCanvas],
+  );
 
   const onCanvasDragOver = (event: DragEvent<HTMLElement>) => {
     if (!event.dataTransfer.types.some((type) => type === 'text/uri-list' || type === 'text/plain'))
@@ -505,7 +523,6 @@ export function LiveShell({
                   onShowSessions={showSessions}
                   onRemake={() => setRemakeEntryOpen(true)}
                   inSessions={tab === 'sessions'}
-                  onOpenExecute={showExecute}
                   inExecute={tab === 'execute'}
                   tools={
                     <LiveHeader

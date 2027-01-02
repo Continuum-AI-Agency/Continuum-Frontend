@@ -243,7 +243,6 @@ function Harness() {
                     onOpenCanvas={() => undefined}
                     onShowSessions={() => undefined}
                     onRemake={() => undefined}
-                    onOpenExecute={() => undefined}
                     inExecute
                     canvases={tabsFixture('mockup', locale)}
                   />

@@ -150,6 +150,18 @@ describe('CommandPalette contextual suggestions', () => {
     expect(container.textContent).toContain('Navigation');
   });
 
+  it('offers every tool once, Goals (in no menu section) included', () => {
+    pathnameState = '/nowhere';
+    const { container } = render(<CommandPalette />);
+    const labels = Array.from(container.querySelectorAll('button')).map((button) =>
+      button.textContent?.trim(),
+    );
+    // Optimizer sits in two menu sections (Paid and Execute) but is one entry here.
+    expect(labels.filter((label) => label === 'Optimizer')).toHaveLength(1);
+    expect(labels).toContain('Goals');
+    expect(labels).toContain('Library');
+  });
+
   it('hides Automations from production non-admin users without hiding it in preview', () => {
     const production = render(<CommandPalette automationEnvironment="production" />);
     expect(production.container.textContent).not.toContain('Automations');

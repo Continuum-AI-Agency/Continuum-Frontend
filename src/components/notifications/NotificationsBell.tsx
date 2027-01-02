@@ -5,11 +5,12 @@
 // notifications). Drawn with the Live top bars' measured icon button and count.
 
 import { useTranslations } from 'next-intl';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Bell, Spinner } from '@/components/icons';
 import { TOPBAR_COUNT_DOT, topbarIconButton } from '@/components/live/header/topbarStyles';
 import { useActiveBrandContext } from '@/components/providers/ActiveBrandProvider';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { onBellOpenRequest, publishBellCount } from './bellBridge';
 import { NotificationsPanel } from './NotificationsPanel';
 import { useInFlightJobs } from './useInFlightJobs';
 import { useNotifications } from './useNotifications';
@@ -19,6 +20,16 @@ export function NotificationsBell() {
   const { notifications, unreadCount, loading, markAllRead, markRead } = useNotifications();
   const { activeBrandId } = useActiveBrandContext();
   const inFlight = useInFlightJobs(activeBrandId || null, open);
+  useEffect(() => {
+    publishBellCount(unreadCount);
+  }, [unreadCount]);
+  useEffect(() => {
+    const stop = onBellOpenRequest(() => setOpen(true));
+    return () => {
+      stop();
+      publishBellCount(0);
+    };
+  }, []);
 
   return (
     <NotificationsBellView
@@ -55,9 +66,17 @@ export function NotificationsBellView({
   children: ReactNode;
 }) {
   const t = useTranslations('common');
+  const trigger = useRef<HTMLButtonElement>(null);
+  // A phone's Live bar hides the bell (its «…» opens it): the panel then hangs from the bar.
+  const anchor = () => {
+    const button = trigger.current;
+    if (!button || button.getClientRects().length > 0) return button;
+    return button.closest('header');
+  };
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
+        ref={trigger}
         data-testid="notifications-trigger"
         className={topbarIconButton(false, 'self-center')}
         aria-label={
@@ -81,7 +100,7 @@ export function NotificationsBellView({
           </span>
         ) : null}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-2">
+      <PopoverContent align="end" anchor={anchor} className="w-80 p-2">
         {children}
       </PopoverContent>
     </Popover>
