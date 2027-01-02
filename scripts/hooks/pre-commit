@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Continuum-Frontend pre-commit hook, versioned with the code it checks.
+# Every worktree of this repo shares one hooks dir; the hook installed there (the monorepo's
+# scripts/hooks/pre-commit.Continuum-Frontend) runs THIS file from the checkout being committed
+# in, so every path below is that checkout's, wherever it sits.
+# 1. A staged manifest resyncs this checkout's bun.lock and stages it (Vercel installs this repo
+#    with --frozen-lockfile, so a stale lockfile is a red build).
+# 2. scripts/hooks/check-staged.mjs runs the staged checks: the monorepo root's agent:check when
+#    this checkout is <root>/Continuum-Frontend, the same checks on this checkout alone elsewhere.
+# Bypass with: git commit --no-verify (use sparingly).
+
+set -e
+
+PROJECT_ROOT="$(git rev-parse --show-toplevel)"
+STAGED="$(git diff --cached --name-only --diff-filter=ACMR)"
+
+if grep -qE '(^|/)(package\.json|bunfig\.toml|\.npmrc)$' <<< "$STAGED"; then
+  echo "[pre-commit] Manifest staged — resyncing $PROJECT_ROOT/bun.lock..."
+  node "$PROJECT_ROOT/scripts/hooks/sync-lockfile.mjs" --stage
+fi
+
+node "$PROJECT_ROOT/scripts/hooks/check-staged.mjs"
+
+echo "[pre-commit] OK"
