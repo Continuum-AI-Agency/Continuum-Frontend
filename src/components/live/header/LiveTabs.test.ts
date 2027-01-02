@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'bun:test';
 import type { LiveCanvas } from '@continuum/contracts';
-import { fitTabs, starterKindOf, tabCanvases } from './LiveTabs';
+import { fitTabs, starterKindOf, tabCanvases, toolTabOf } from './LiveTabs';
 
 const board = (id: string, name: string, extra: Partial<LiveCanvas> = {}): LiveCanvas => ({
   id,
@@ -30,9 +30,25 @@ describe('starterKindOf', () => {
     expect(starterKindOf({ name: 'Creative', createdBy: null })).toBe('creative');
   });
 
+  it('knows each starter under the name the Backend gives it today, in both languages', () => {
+    // Backend App/live/starters.ts: «Canales pagos» / "Paid channels", «Orgánico» / "Organic",
+    // «Creativos» / "Creatives". An English brand's creative tab is "Creatives", plural.
+    expect(starterKindOf({ name: 'Paid channels', createdBy: null })).toBe('paid');
+    expect(starterKindOf({ name: 'Organic', createdBy: null })).toBe('organic');
+    expect(starterKindOf({ name: 'Creativos', createdBy: null })).toBe('creative');
+    expect(starterKindOf({ name: 'Creatives', createdBy: null })).toBe('creative');
+  });
+
   it('is not a starter when a person made it, whatever its name', () => {
     expect(starterKindOf({ name: 'Pagos', createdBy: 'someone' })).toBeNull();
     expect(starterKindOf({ name: 'Pagos Q4', createdBy: null })).toBeNull();
+  });
+});
+
+describe('toolTabOf', () => {
+  it("gives an English brand's Creatives tab the creative tools in its index", () => {
+    const creatives = board('c', 'Creatives', { createdBy: null });
+    expect(toolTabOf({ id: creatives.id, kind: 'panel', canvas: creatives })).toBe('creative');
   });
 });
 
@@ -47,6 +63,16 @@ describe('tabCanvases', () => {
       board('e', 'Orgánico', { createdBy: null }),
     ];
     expect(tabCanvases(list).map((canvas) => canvas.id)).toEqual(['c', 'e', 'b', 'a', 'd']);
+  });
+
+  it("puts an English brand's starters first too", () => {
+    const list = [
+      board('a', 'January launch'),
+      board('b', 'Creatives', { createdBy: null }),
+      board('c', 'Paid channels', { createdBy: null }),
+      board('e', 'Organic', { createdBy: null }),
+    ];
+    expect(tabCanvases(list).map((canvas) => canvas.id)).toEqual(['c', 'e', 'b', 'a']);
   });
 
   it('leaves archived boards to the Archivo', () => {
