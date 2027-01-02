@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { redirect } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { decideProductGate, type GatedSurface } from '@/lib/billing/productAccess';
 import { getActiveBrandContext } from '@/lib/brands/active-brand-context';
@@ -24,9 +25,11 @@ export async function ProductGate(surface: GatedSurface): Promise<ReactNode | nu
       return null;
     case 'billing':
       return redirect(decision.href);
-    case 'legacy':
+    case 'legacy': {
       // The tier gate this page had before billing: billing is not live, or a grandfathered
       // brand opened Forge below tier 3.
-      return <LegacyTierRedirect description={decision.description} />;
+      const t = await getTranslations('common');
+      return <LegacyTierRedirect description={t(decision.descriptionKey)} />;
+    }
   }
 }

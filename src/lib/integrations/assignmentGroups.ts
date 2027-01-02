@@ -129,7 +129,21 @@ function makePlatformSection(
   };
 }
 
-function makeMetaSections(metaBundles: MetaSelectableAdAccountBundles | null): AssignmentSection[] {
+/** The words the editor shows for sections it names itself, in the screen's language. */
+export type AssignmentSectionCopy = {
+  metaStandaloneTitle: string;
+  metaStandaloneSubtitle: string;
+};
+
+const SOURCE_COPY: AssignmentSectionCopy = {
+  metaStandaloneTitle: 'Standalone Meta accounts',
+  metaStandaloneSubtitle: 'Not attached to a Meta ad account',
+};
+
+function makeMetaSections(
+  metaBundles: MetaSelectableAdAccountBundles | null,
+  copy: AssignmentSectionCopy,
+): AssignmentSection[] {
   if (!metaBundles) return [];
   const sections: AssignmentSection[] = [];
 
@@ -150,8 +164,8 @@ function makeMetaSections(metaBundles: MetaSelectableAdAccountBundles | null): A
   if (metaBundles.assets_without_ad_account.length > 0) {
     sections.push({
       key: 'meta-standalone',
-      title: 'Standalone Meta accounts',
-      subtitle: 'Not attached to a Meta ad account',
+      title: copy.metaStandaloneTitle,
+      subtitle: copy.metaStandaloneSubtitle,
       providerLabel: 'Meta',
       iconPlatformKey: 'facebook',
       readOnly: false,
@@ -166,6 +180,7 @@ function makeMetaSections(metaBundles: MetaSelectableAdAccountBundles | null): A
 export function buildAssignmentSections(
   data: SelectableAssetsResponse | null,
   metaBundles: MetaSelectableAdAccountBundles | null,
+  copy: AssignmentSectionCopy = SOURCE_COPY,
 ): AssignmentSection[] {
   const grouped = groupNonMetaAssets(data);
   const googleSections = GOOGLE_KEYS.map((key) => {
@@ -179,7 +194,7 @@ export function buildAssignmentSections(
     return assets && assets.length > 0 ? makePlatformSection(key, assets, null) : null;
   }).filter((section): section is AssignmentSection => section !== null);
 
-  return [...makeMetaSections(metaBundles), ...googleSections, ...otherSections];
+  return [...makeMetaSections(metaBundles, copy), ...googleSections, ...otherSections];
 }
 
 export type FilteredSection = {

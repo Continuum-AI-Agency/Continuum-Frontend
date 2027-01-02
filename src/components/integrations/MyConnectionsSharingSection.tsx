@@ -29,8 +29,6 @@ const PROVIDER_LABEL: Record<string, string> = {
   googleAnalytics: 'Google Analytics',
 };
 
-// Connection · status · brands it reaches · when it was connected · share/remove.
-const CONNECTION_COLUMNS = ['Connection', 'Status', 'Shared with', 'Connected', ''] as const;
 const CONNECTION_GRID =
   'grid-cols-2 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_13rem]';
 
@@ -49,10 +47,26 @@ function formatDate(value: string | null, locale: string): string {
     : '—';
 }
 
+// The other login states a connection can be left in, named in the screen's language.
+const STATUS_KEYS = {
+  expired: 'm_a689a999a5',
+  token_expired: 'm_a689a999a5',
+  error: 'm_7f2f6a15cf',
+  revoked: 'connectionStatusRevoked',
+  disconnected: 'connectionStatusDisconnected',
+} as const;
+
 function ConnectionStatus({ status }: { status: string | null }) {
   const uiText = useTranslations('common');
   if (status === 'active') return <Pill variant="success">{uiText('active_9234069')}</Pill>;
   if (status === 'needs_reauth') return <Pill variant="warning">{uiText('m_1d537a7de5')}</Pill>;
+  if (status && Object.hasOwn(STATUS_KEYS, status)) {
+    return (
+      <Pill variant="muted" className="capitalize">
+        {uiText(STATUS_KEYS[status as keyof typeof STATUS_KEYS])}
+      </Pill>
+    );
+  }
   return status ? (
     <Pill variant="muted" className="capitalize">
       {status.replace(/_/g, ' ')}
@@ -108,6 +122,15 @@ export async function MyConnectionsSharingSection({ userId }: MyConnectionsShari
     ).map((entry) => [entry.id, entry.label]),
   );
 
+  // Connection · status · brands it reaches · when it was connected · share/remove.
+  const columns = [
+    tUi('connectionColumnConnection'),
+    tUi('status_920e413'),
+    tUi('m_6203f44916'),
+    tUi('connectionColumnConnected'),
+    '',
+  ];
+
   const grantsByIntegration = new Map<string, Grant[]>();
   for (const grant of grants) {
     const list = grantsByIntegration.get(grant.integrationId) ?? [];
@@ -135,7 +158,7 @@ export async function MyConnectionsSharingSection({ userId }: MyConnectionsShari
         <SettingsRowList
           data-testid="connection-sharing-list"
           grid={CONNECTION_GRID}
-          columns={CONNECTION_COLUMNS}
+          columns={columns}
         >
           {connections.map((connection) => {
             const providerLabel = formatProvider(connection.provider);

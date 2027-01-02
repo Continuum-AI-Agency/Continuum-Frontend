@@ -1285,7 +1285,7 @@ export function NodeConfigurationEditor({
                   ...node.config.sections,
                   {
                     id: `section-${crypto.randomUUID().slice(0, 6)}`,
-                    heading: 'New section',
+                    heading: localizeAutomationsCopy('New section', uiText),
                     guidance: '',
                     required: true,
                   },
