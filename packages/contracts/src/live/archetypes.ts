@@ -79,6 +79,9 @@ export const liveDeltaSchema = z.object({
   good: z.boolean().nullable().optional(),
   /** What the delta compares against, e.g. "vs previous 7 days". */
   versus: z.string().optional(),
+  /** The value it is compared against, in the figure's own unit, exact (`value` is rounded). Only
+   *  where a drawing needs the window before itself (P2 a: a lone paid channel against its own). */
+  baseline: z.number().optional(),
 });
 export type LiveDelta = z.infer<typeof liveDeltaSchema>;
 

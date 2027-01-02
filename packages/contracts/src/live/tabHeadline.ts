@@ -36,7 +36,10 @@ export type LiveTabKey = z.infer<typeof liveTabKeySchema>;
 
 /** The drawing that proves the conclusion: one per tab. */
 export const liveTabProofSchema = z.discriminatedUnion('kind', [
-  /** One block per paid channel: width is its results, height what each one costs. */
+  /**
+   * One block per paid channel: width is its results, height what each one costs. A lone channel
+   * is drawn against its own window before (P2 a): that block is `earlier`, drawn muted.
+   */
   z.object({
     kind: z.literal('channels'),
     widthLabel: z.string().min(1),
@@ -48,6 +51,7 @@ export const liveTabProofSchema = z.discriminatedUnion('kind', [
           label: z.string().min(1),
           width: liveFigureSchema,
           height: liveFigureSchema,
+          earlier: z.boolean().optional(),
         }),
       )
       .min(1)
@@ -146,34 +150,38 @@ const TAB_NAME: Record<LiveTabKey, Record<LiveLocale, string>> = {
 };
 
 /** The windows a starter module reads, by its own param ("d7" paid, "last_30d" organic). */
-const WINDOW_WORDS: Record<string, Record<LiveLocale, { label: string; inside: string }>> = {
+/** `before`: the window of the same length just before it, as a lone channel's earlier block says. */
+const WINDOW_WORDS: Record<
+  string,
+  Record<LiveLocale, { label: string; inside: string; before: string }>
+> = {
   d3: {
-    es: { label: 'Últimos 3 días', inside: 'en 3 días' },
-    en: { label: 'Last 3 days', inside: 'over 3 days' },
+    es: { label: 'Últimos 3 días', inside: 'en 3 días', before: '3 días antes' },
+    en: { label: 'Last 3 days', inside: 'over 3 days', before: 'Previous 3 days' },
   },
   d7: {
-    es: { label: 'Últimos 7 días', inside: 'en 7 días' },
-    en: { label: 'Last 7 days', inside: 'over 7 days' },
+    es: { label: 'Últimos 7 días', inside: 'en 7 días', before: 'Semana anterior' },
+    en: { label: 'Last 7 days', inside: 'over 7 days', before: 'Previous week' },
   },
   d14: {
-    es: { label: 'Últimos 14 días', inside: 'en 14 días' },
-    en: { label: 'Last 14 days', inside: 'over 14 days' },
+    es: { label: 'Últimos 14 días', inside: 'en 14 días', before: '14 días antes' },
+    en: { label: 'Last 14 days', inside: 'over 14 days', before: 'Previous 14 days' },
   },
   last_7d: {
-    es: { label: 'Últimos 7 días', inside: 'en 7 días' },
-    en: { label: 'Last 7 days', inside: 'over 7 days' },
+    es: { label: 'Últimos 7 días', inside: 'en 7 días', before: 'Semana anterior' },
+    en: { label: 'Last 7 days', inside: 'over 7 days', before: 'Previous week' },
   },
   last_14d: {
-    es: { label: 'Últimos 14 días', inside: 'en 14 días' },
-    en: { label: 'Last 14 days', inside: 'over 14 days' },
+    es: { label: 'Últimos 14 días', inside: 'en 14 días', before: '14 días antes' },
+    en: { label: 'Last 14 days', inside: 'over 14 days', before: 'Previous 14 days' },
   },
   last_30d: {
-    es: { label: 'Últimos 30 días', inside: 'en 30 días' },
-    en: { label: 'Last 30 days', inside: 'over 30 days' },
+    es: { label: 'Últimos 30 días', inside: 'en 30 días', before: 'Mes anterior' },
+    en: { label: 'Last 30 days', inside: 'over 30 days', before: 'Previous month' },
   },
   last_90d: {
-    es: { label: 'Últimos 90 días', inside: 'en 90 días' },
-    en: { label: 'Last 90 days', inside: 'over 90 days' },
+    es: { label: 'Últimos 90 días', inside: 'en 90 días', before: '90 días antes' },
+    en: { label: 'Last 90 days', inside: 'over 90 days', before: 'Previous 90 days' },
   },
 };
 
@@ -432,6 +440,46 @@ type Channel = {
   cost: LiveFigure | undefined;
 };
 
+/** A figure as it stood in the window before: its delta's exact baseline, the delta dropped. */
+function before(figure: LiveFigure | undefined): LiveFigure | null {
+  const baseline = figure?.delta?.baseline;
+  if (!figure || baseline === undefined || !(baseline > 0)) return null;
+  const { delta: _delta, ...rest } = figure;
+  return { ...rest, value: baseline };
+}
+
+/**
+ * A lone channel's proof (owner P2 a, 2027-01-01): with no other channel in the same result, it is
+ * drawn against its own window before, of the same length («Mes anterior» over 30 days), that one
+ * first and muted. None when the read did not keep the values before.
+ */
+function aloneAgainstBefore(
+  channel: Channel,
+  window: { label: string; before: string } | null,
+  copy: (typeof COPY)[LiveLocale],
+  kind: string,
+  costLabel: string,
+): LiveTabProof | undefined {
+  const results = before(channel.results);
+  const cost = before(channel.cost);
+  if (!window || !results || !cost || !channel.results || !channel.cost) return undefined;
+  return {
+    kind: 'channels',
+    widthLabel: copy.width(kind),
+    heightLabel: copy.height(costLabel),
+    bars: [
+      {
+        key: `${channel.key}:before`,
+        label: window.before,
+        earlier: true,
+        width: results,
+        height: cost,
+      },
+      { key: channel.key, label: window.label, width: channel.results, height: channel.cost },
+    ],
+  };
+}
+
 function paidDraft(modules: readonly LiveModule[], locale: LiveLocale): Draft {
   const copy = COPY[locale];
   const read = readOf<TableData>(modules, 'paid-channels-glance');
@@ -495,7 +543,8 @@ function paidDraft(modules: readonly LiveModule[], locale: LiveLocale): Draft {
         delta.direction === 'down',
       );
     text += unreadToo;
-    return { status: 'answer', text, emphasis: cost, used };
+    const proof = aloneAgainstBefore(leader, window, copy, kind, costLabel);
+    return { status: 'answer', text, emphasis: cost, ...(proof ? { proof } : {}), used };
   }
 
   const total = same.reduce((sum, c) => sum + (valueOf(c.results) ?? 0), 0);
