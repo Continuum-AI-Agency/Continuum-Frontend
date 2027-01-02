@@ -52,7 +52,15 @@ import {
 } from 'react';
 import { MentionifiedText } from '@/components/chat/mentionified-text';
 import { type ChatScope, isSameChatScope } from '@/components/chat/sessionScope';
-import { ArrowUpRight, RotateCcw, Send, Sparkles, WandSparkles, X } from '@/components/icons';
+import {
+  ArrowUpRight,
+  RotateCcw,
+  Send,
+  Sparkles,
+  Spinner,
+  WandSparkles,
+  X,
+} from '@/components/icons';
 import { askApi } from '@/components/live/ask/api';
 import { askScopeLines } from '@/components/live/ask/prompt';
 import { Button } from '@/components/ui/button';
@@ -462,6 +470,11 @@ export function LiveChat({
   const hydrated = useHydrated();
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [text, setText] = useState('');
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  // While Jaina writes, nothing is sent (JS2 a, 2027-01-01): a question asked meanwhile waits in the
+  // box, and what the person pointed at waits with it until they send it. Read at call time.
+  const busyRef = useRef(false);
+  const [held, setHeld] = useState<{ selection: LiveSelection; scope?: string } | null>(null);
   // Read at call time, so a question opens the drawer without re-creating every callback.
   const openRef = useRef(onOpenChange);
   openRef.current = onOpenChange;
@@ -511,6 +524,7 @@ export function LiveChat({
   useEffect(() => {
     if (requestedSessionId && requestedSessionId !== sessionId) {
       setLines([]);
+      setHeld(null);
       setSessionId(requestedSessionId);
       setRestoring(requestedSessionId);
       setOpen(true);
@@ -526,6 +540,7 @@ export function LiveChat({
     if (brandRef.current === brandId) return;
     brandRef.current = brandId;
     setLines([]);
+    setHeld(null);
     setRestoring(null);
     setSessionId(newId());
   }, [brandId]);
@@ -637,6 +652,14 @@ export function LiveChat({
     ) => {
       // Paused for non-payment: Jaina waits for the payment (the notice above the box says so).
       if (pausedRef.current) return;
+      if (busyRef.current) {
+        // Nothing typed is lost: the question goes under what the box already holds.
+        setText((typed) => (typed.trim() ? `${typed.trimEnd()}\n${question}` : question));
+        if (selection) setHeld({ selection, ...(scope ? { scope } : {}) });
+        setOpen(true);
+        window.setTimeout(() => inputRef.current?.focus(), 0);
+        return;
+      }
       const turn: ChatTurn = {
         kind: 'turn',
         id: newId(),
@@ -650,6 +673,8 @@ export function LiveChat({
       setLines((current) => [...current, turn]);
       setOpen(true);
       send(turn);
+      // Busy from this moment, not from the next render: a second ask in the same tick waits.
+      busyRef.current = true;
     },
     [send, setOpen],
   );
@@ -673,7 +698,6 @@ export function LiveChat({
   );
 
   // A creative dragged onto the chat, or sent with "Ask Jaina", waits above the composer.
-  const inputRef = useRef<HTMLTextAreaElement>(null);
   const chatReferences = useChatReferences(brandId, {
     onArrive: (focus) => {
       setOpen(true);
@@ -683,6 +707,7 @@ export function LiveChat({
 
   const startFresh = useCallback(() => {
     setLines([]);
+    setHeld(null);
     setSessionId(newId());
     onStartFresh?.();
   }, [onStartFresh]);
@@ -723,6 +748,7 @@ export function LiveChat({
   }, [draft?.id]);
 
   const busy = jaina.status === 'submitted' || jaina.status === 'streaming';
+  busyRef.current = busy;
   const wasBusy = useRef(false);
   useEffect(() => {
     if (wasBusy.current && !busy) onAnswered?.();
@@ -934,7 +960,8 @@ export function LiveChat({
     if (!question || busy || paused) return;
     setText('');
     chatReferences.clear();
-    ask(question, undefined, undefined, attached.length ? attached : undefined);
+    setHeld(null);
+    ask(question, held?.selection, held?.scope, attached.length ? attached : undefined);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -1118,6 +1145,31 @@ export function LiveChat({
         onRemove={chatReferences.remove}
         references={chatReferences.references}
       />
+      {held ? (
+        <div
+          className="mx-3 mb-1.5 flex shrink-0 items-center gap-1.5 text-muted-foreground text-xs"
+          data-testid="live-chat-held"
+        >
+          <span className="min-w-0 flex-1 truncate">
+            {copy.about} “{held.selection.title}”
+            {held.selection.elements.length
+              ? ` · ${held.selection.elements.map((element) => element.label).join(', ')}`
+              : ''}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="size-6"
+            onClick={() => setHeld(null)}
+            aria-label={copy.dropPointed}
+            title={copy.dropPointed}
+            data-testid="live-chat-held-remove"
+          >
+            <X className="size-3.5" aria-hidden="true" />
+          </Button>
+        </div>
+      ) : null}
       {chatProject.project ? (
         <p
           className="mx-3 mb-1.5 flex shrink-0 items-center gap-1.5 text-muted-foreground text-xs"
@@ -1163,9 +1215,20 @@ export function LiveChat({
           type="submit"
           size="icon-sm"
           disabled={busy || paused || (!text.trim() && chatReferences.references.length === 0)}
-          aria-label={copy.send}
+          aria-label={busy ? copy.writing : copy.send}
+          aria-busy={busy || undefined}
+          title={busy ? copy.writing : undefined}
+          data-testid="live-chat-send"
         >
-          <Send className="size-4" />
+          {busy ? (
+            <Spinner
+              className="size-4 animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+              data-testid="live-chat-send-busy"
+            />
+          ) : (
+            <Send className="size-4" />
+          )}
         </Button>
       </form>
     </div>

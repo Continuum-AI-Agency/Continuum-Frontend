@@ -205,7 +205,11 @@ type UiMessage = {
   parts: Array<Record<string, unknown>>;
   metadata?: Record<string, unknown>;
 };
-const stream: { hold: boolean; finish: (() => void) | null } = { hold: false, finish: null };
+const stream: { hold: boolean; finish: (() => void) | null; fail: (() => void) | null } = {
+  hold: false,
+  finish: null,
+  fail: null,
+};
 
 const route = (threadId: string, mode: string, legs: string[], gated: string[] = []) => ({
   type: 'data-jaina-route',
@@ -403,10 +407,12 @@ function answerFor(input: Sent, threadId: string, n: number): Array<Record<strin
 mock.module('@/hooks/useJainaTurnChat', () => ({
   useJainaTurnChat: ({ sessionId }: { sessionId: string }) => {
     const [messages, setMessages] = useState<UiMessage[]>([]);
-    const [status, setStatus] = useState<'ready' | 'streaming'>('ready');
+    const [status, setStatus] = useState<'ready' | 'streaming' | 'error'>('ready');
+    const [error, setError] = useState<Error | undefined>(undefined);
     const sendTurn = useCallback(
       (input: Sent) => {
         sent.push({ ...input, chatId: sessionId });
+        setError(undefined);
         const n = sent.length;
         if (input.query === DISPATCH_FAIL_Q) {
           input.onDispatchError?.('TypeError: Failed to fetch (net::ERR_CONNECTION_RESET)');
@@ -433,6 +439,11 @@ mock.module('@/hooks/useJainaTurnChat', () => ({
             );
             setStatus('ready');
           };
+          // The stream dropped before the answer: the SDK's `error` status.
+          stream.fail = () => {
+            setError(new Error('stream dropped'));
+            setStatus('error');
+          };
           return Promise.resolve();
         }
         setMessages((current) => [...current, user, { id: `a${n}`, role: 'assistant', parts }]);
@@ -443,7 +454,7 @@ mock.module('@/hooks/useJainaTurnChat', () => ({
     return {
       messages,
       status,
-      error: undefined,
+      error,
       sendTurn,
       setMessages,
       resumeSettledSessionId: null,
@@ -474,6 +485,7 @@ afterEach(() => {
   sent.length = 0;
   stream.hold = false;
   stream.finish = null;
+  stream.fail = null;
   projectTabs = [];
   projectProposal = null;
   proposalReads.length = 0;
@@ -949,6 +961,134 @@ describe('LiveChat: one Jaina', () => {
       selectedModuleId: POINTED.moduleId,
     });
     expect(screen.getByTestId('live-chat-selection').textContent).toContain(POINTED.title);
+  });
+
+  // JS2 a (owner, 2027-01-01): while Jaina is still writing, the chat does not send a new question.
+  // The send button says she is writing and comes back when the turn ends or fails. The server
+  // still waits up to 20 s for a question that reaches it anyway (the backstop).
+  describe('while Jaina is writing', () => {
+    const send = () => screen.getByTestId('live-chat-send');
+    const input = () => screen.getByTestId('live-chat-input') as HTMLTextAreaElement;
+    const pointAndAsk = async () => {
+      await act(async () => {
+        window.dispatchEvent(
+          new CustomEvent(Composer.LIVE_ASK_EVENT, {
+            detail: { selection: POINTED, text: POINTED_Q },
+          }),
+        );
+      });
+    };
+
+    it('the send button says she is writing, sends nothing, and comes back when the answer ends', async () => {
+      stream.hold = true;
+      renderChat();
+      await askText(PAID_Q);
+      expect(send().getAttribute('aria-busy')).toBe('true');
+      expect(send().getAttribute('aria-label')).toBe('Jaina está escribiendo…');
+      expect(send().hasAttribute('disabled')).toBe(true);
+      expect(within(send()).getByTestId('live-chat-send-busy')).toBeTruthy();
+
+      // A question typed meanwhile stays in the box, unsent.
+      await askText(LONG_Q);
+      expect(sent).toHaveLength(1);
+      expect(input().value).toBe(LONG_Q);
+
+      await act(async () => {
+        stream.finish?.();
+      });
+      expect(send().hasAttribute('aria-busy')).toBe(false);
+      expect(send().getAttribute('aria-label')).toBe('Enviar');
+      expect(send().hasAttribute('disabled')).toBe(false);
+      expect(within(send()).queryByTestId('live-chat-send-busy')).toBeNull();
+      await act(async () => {
+        fireEvent.submit(screen.getByTestId('live-chat-form'));
+      });
+      expect(sent).toHaveLength(2);
+      expect(sent[1]?.query).toBe(LONG_Q);
+    });
+
+    it('comes back when the answer fails', async () => {
+      stream.hold = true;
+      renderChat();
+      await askText(PAID_Q);
+      expect(send().getAttribute('aria-busy')).toBe('true');
+      await act(async () => {
+        stream.fail?.();
+      });
+      expect(send().hasAttribute('aria-busy')).toBe(false);
+      fireEvent.change(input(), { target: { value: LONG_Q } });
+      expect(send().hasAttribute('disabled')).toBe(false);
+    });
+
+    it('a point-and-ask waits in the box with what was pointed at, and goes with it once she is done', async () => {
+      stream.hold = true;
+      renderChat();
+      await askText(PAID_Q);
+      await pointAndAsk();
+      expect(sent).toHaveLength(1);
+      expect(input().value).toBe(POINTED_Q);
+      expect(screen.getByTestId('live-chat-held').textContent).toContain(POINTED.title);
+
+      await act(async () => {
+        stream.finish?.();
+      });
+      await act(async () => {
+        fireEvent.submit(screen.getByTestId('live-chat-form'));
+      });
+      expect(sent).toHaveLength(2);
+      expect(sent[1]?.displayText).toBe(POINTED_Q);
+      expect(sent[1]?.selection).toEqual(POINTED);
+      expect(sent[1]?.query).toBe(`${POINTED_Q}\n\n${describeLiveSelection(POINTED, 'es')}`);
+      expect(screen.queryByTestId('live-chat-held')).toBeNull();
+    });
+
+    it('what was pointed at can be taken off before sending', async () => {
+      stream.hold = true;
+      renderChat();
+      await askText(PAID_Q);
+      await pointAndAsk();
+      fireEvent.click(screen.getByTestId('live-chat-held-remove'));
+      expect(screen.queryByTestId('live-chat-held')).toBeNull();
+      await act(async () => {
+        stream.finish?.();
+      });
+      await act(async () => {
+        fireEvent.submit(screen.getByTestId('live-chat-form'));
+      });
+      expect(sent[1]?.query).toBe(POINTED_Q);
+      expect(sent[1]?.selection).toBeUndefined();
+    });
+
+    it('a question already typed is kept when a point-and-ask arrives', async () => {
+      stream.hold = true;
+      renderChat();
+      await askText(PAID_Q);
+      fireEvent.change(input(), { target: { value: LONG_Q } });
+      await pointAndAsk();
+      expect(input().value).toBe(`${LONG_Q}\n${POINTED_Q}`);
+    });
+
+    it('two asks in the same moment send one question; the second waits in the box', async () => {
+      stream.hold = true;
+      renderChat();
+      await act(async () => {
+        for (const text of [POINTED_Q, LONG_Q]) {
+          window.dispatchEvent(
+            new CustomEvent(Composer.LIVE_ASK_EVENT, { detail: { selection: POINTED, text } }),
+          );
+        }
+      });
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.displayText).toBe(POINTED_Q);
+      expect(input().value).toBe(LONG_Q);
+    });
+
+    it('English: «Jaina is writing…»', async () => {
+      stream.hold = true;
+      renderChat({}, 'en');
+      await askText(PAID_Q);
+      expect(send().getAttribute('aria-label')).toBe('Jaina is writing…');
+    });
   });
 
   it('appends a Recipe change as a line, and leaves a needs-agent hand-off to the ask path', async () => {

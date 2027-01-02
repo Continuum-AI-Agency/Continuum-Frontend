@@ -28,6 +28,10 @@ export const say = (text: LiveLocalized, locale: ChatLocale): string => text[loc
 export type ChatCopy = {
   placeholder: string;
   send: string;
+  /** The send button while Jaina writes: nothing is sent until she is done. */
+  writing: string;
+  /** Takes off what the person pointed at, from a question waiting in the box. */
+  dropPointed: string;
   /** Clears the conversation and the canvas being viewed (the drawer's header button). */
   startFresh: string;
   startFreshHint: string;
@@ -160,6 +164,8 @@ const readingTime = (seconds: number): string =>
 const ES: ChatCopy = {
   placeholder: 'Pregúntale a Jaina sobre tu pauta o tu contenido orgánico',
   send: 'Enviar',
+  writing: 'Jaina está escribiendo…',
+  dropPointed: 'Quitar lo que señalaste',
   startFresh: 'Empezar de cero',
   startFreshHint: 'Conversación nueva y lienzo despejado: lo fijado y lo bloqueado se queda',
   freshCleared: (modules) =>
@@ -303,6 +309,8 @@ const ES: ChatCopy = {
 const EN: ChatCopy = {
   placeholder: 'Ask Jaina about your ads or your organic content',
   send: 'Send',
+  writing: 'Jaina is writing…',
+  dropPointed: 'Remove what you pointed at',
   startFresh: 'Start fresh',
   startFreshHint: 'A new conversation and a clear canvas: pinned and locked modules stay',
   freshCleared: (modules) =>
