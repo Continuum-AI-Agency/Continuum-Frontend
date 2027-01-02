@@ -7,6 +7,7 @@ import type {
 } from '@continuum/contracts';
 import { useLocale as useUiLocale, useTranslations as useUiTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import { useForgePresentationText } from '@/components/forge/useForgePresentationText';
 import { CircleAlert } from '@/components/icons';
 import {
   applyPreviewOverrides,
@@ -37,6 +38,16 @@ export function webPreviewOverrides(
 const message = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
 
+/** A preview page the server refused: its status tells an expired link (403) from a gone one (404). */
+class PreviewLoadError extends Error {
+  constructor(readonly status: number) {
+    super(`The preview could not be loaded (${status}).`);
+  }
+}
+
+/** What the preview says went wrong: a worded failure, or the status the preview page came back with. */
+type PreviewError = string | { status: number };
+
 export function WebComponentPreview({
   web,
   values,
@@ -45,12 +56,13 @@ export function WebComponentPreview({
   values: Readonly<Record<string, ApiRenderInputValue>>;
 }) {
   const translateUi = useUiTranslations('forge');
+  const presentForge = useForgePresentationText();
 
   const decimalLocale = useUiLocale();
 
   const hostRef = useRef<HTMLDivElement>(null);
   const [bridge, setBridge] = useState<ForgePreviewBridge | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PreviewError | null>(null);
   const [timeSec, setTimeSec] = useState(0);
   const timeRef = useRef(timeSec);
   timeRef.current = timeSec;
@@ -71,7 +83,7 @@ export function WebComponentPreview({
     setError(null);
     fetch(web.previewUrl, { signal: controller.signal })
       .then((response) => {
-        if (!response.ok) throw new Error(`The preview could not be loaded (${response.status}).`);
+        if (!response.ok) throw new PreviewLoadError(response.status);
         return response.text();
       })
       .then((html) => {
@@ -82,8 +94,12 @@ export function WebComponentPreview({
         if (!controller.signal.aborted) setBridge(next);
       })
       .catch((cause: unknown) => {
-        if (!controller.signal.aborted)
-          setError(message(cause, 'The preview could not be loaded.'));
+        if (controller.signal.aborted) return;
+        setError(
+          cause instanceof PreviewLoadError
+            ? { status: cause.status }
+            : message(cause, 'The preview could not be loaded.'),
+        );
       });
     return () => {
       controller.abort();
@@ -149,7 +165,9 @@ export function WebComponentPreview({
             className="absolute inset-x-3 top-3 flex items-start gap-2 rounded-md border border-destructive/50 bg-background p-2.5 text-xs text-destructive"
           >
             <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            {error}
+            {typeof error === 'string'
+              ? presentForge(error)
+              : translateUi('webPreviewLoadFailedStatus', { status: error.status })}
           </div>
         ) : null}
       </div>

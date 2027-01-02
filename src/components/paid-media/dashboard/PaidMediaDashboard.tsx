@@ -2,7 +2,7 @@
 
 import { format, parseISO } from 'date-fns';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import * as React from 'react';
 import type { DateRange } from 'react-day-picker';
 import { PendingActivityTabs } from '@/components/approvals/PendingActivityTabs';
@@ -24,7 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { loadFailureMessage } from '@/lib/api/loadFailure';
+import { loadFailureCause, loadFailureMessage } from '@/lib/api/loadFailure';
 import type { CampaignIndexRecord } from '@/lib/paid-media/campaign-indexes';
 import { usePaidMediaPerformanceStore } from '@/lib/paid-media/performance-store';
 import type { CampaignPerformanceRow, PaidMediaPlatform } from '@/lib/paid-media/performance-types';
@@ -80,6 +80,7 @@ export function PaidMediaDashboard({
   onCreateNewCampaign,
 }: PaidMediaDashboardProps) {
   const uiText = useTranslations('scale');
+  const uiLocale = useLocale();
   const loadCampaignPerformance = usePaidMediaPerformanceStore(
     (state) => state.loadCampaignPerformance,
   );
@@ -125,13 +126,18 @@ export function PaidMediaDashboard({
     const from = customRangeSelection.from;
     const to = customRangeSelection.to;
     if (!from) {
-      return 'Pick a date range';
+      return uiText('dashboardPickDateRange');
     }
+    const day = new Intl.DateTimeFormat(uiLocale === 'en' ? 'en-US' : uiLocale, {
+      month: 'short',
+      day: '2-digit',
+      year: 'numeric',
+    });
     if (!to) {
-      return format(from, 'LLL dd, yyyy');
+      return day.format(from);
     }
-    return `${format(from, 'LLL dd, yyyy')} - ${format(to, 'LLL dd, yyyy')}`;
-  }, [customRangeSelection.from, customRangeSelection.to]);
+    return `${day.format(from)} - ${day.format(to)}`;
+  }, [customRangeSelection.from, customRangeSelection.to, uiLocale, uiText]);
 
   const loadCampaigns = React.useCallback(
     async (force = false) => {
@@ -168,10 +174,17 @@ export function PaidMediaDashboard({
           return;
         }
         console.error('Failed to load campaigns:', error);
-        setLoadState({ status: 'error', message: loadFailureMessage('campaigns', error) });
+        // The server's own sentence is English: only an English reader gets it.
+        setLoadState({
+          status: 'error',
+          message:
+            uiLocale === 'en'
+              ? loadFailureMessage('campaigns', error)
+              : uiText('campaignsLoadFailure', { cause: loadFailureCause(error) }),
+        });
       }
     },
-    [adAccountId, brandId, loadCampaignPerformance, metricsRange, platform],
+    [adAccountId, brandId, loadCampaignPerformance, metricsRange, platform, uiLocale, uiText],
   );
 
   const loadCampaignIndexes = React.useCallback(async () => {

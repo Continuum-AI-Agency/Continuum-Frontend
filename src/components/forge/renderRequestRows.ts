@@ -991,7 +991,8 @@ export function forkLabel(rows: RequestRow[], parentId: string): string {
   return `${base} · ${n}`;
 }
 
-export const duplicateLabel = (label: string): string => `${label.trim() || 'Untitled'} copy`;
+export const duplicateLabel = (label: string, translate: ForgeRowText): string =>
+  translate('duplicateCopyLabel', { name: label.trim() || translate('untitled_f59ab8d1') });
 
 /**
  * How far a variation has moved from what it inherits: every value it sets or blanks, plus one

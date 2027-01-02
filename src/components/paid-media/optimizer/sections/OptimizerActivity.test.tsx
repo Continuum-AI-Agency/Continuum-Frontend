@@ -334,7 +334,7 @@ describe('OptimizerActivity — the timeline (G13)', () => {
     const changes = screen.getAllByTestId('activity-change-entry');
     expect(changes).toHaveLength(1);
     expect(changes[0]?.textContent).toContain('Campaign changed');
-    expect(changes[0]?.textContent).toContain('status enabled → paused · in Google Ads');
+    expect(changes[0]?.textContent).toContain('status Active → Paused · in Google Ads');
     expect(
       markers()
         .map((marker) => marker.getAttribute('data-source'))

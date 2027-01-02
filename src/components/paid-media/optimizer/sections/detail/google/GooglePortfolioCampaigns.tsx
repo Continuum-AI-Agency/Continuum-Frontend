@@ -46,6 +46,7 @@ import {
   TH,
   TH_NUM,
 } from '../../google/GoogleSection';
+import { googleCopy } from '../../google/googlePresentation';
 import { useGoogleCampaigns } from '../../google/googleReads';
 import {
   ACTION_KIND_COPY,
@@ -204,7 +205,9 @@ export function GooglePortfolioCampaignsView({
                   <td className={TD}>
                     {row.name}
                     {row.typeLabel ? (
-                      <span className="block text-muted-foreground text-xs">{row.typeLabel}</span>
+                      <span className="block text-muted-foreground text-xs">
+                        {googleCopy(row.typeLabel, uiText)}
+                      </span>
                     ) : null}
                   </td>
                   <td className={TD_NUM} data-testid="google-portfolio-budget">

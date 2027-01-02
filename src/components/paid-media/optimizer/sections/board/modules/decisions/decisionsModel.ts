@@ -29,6 +29,8 @@ import {
   rankAccountCandidates,
   titleText,
 } from '@continuum/contracts';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
+import type { UiLocale } from '@/i18n/config';
 import { formatCurrency, formatHeadline } from '../../../../format';
 import { doubtedBy } from '../../../account/guardScope';
 import {
@@ -44,6 +46,8 @@ import {
 } from '../../../platformCards/platformCardModel';
 import { type PlanSource, portfolioPlanPerDay } from '../../../portfolioPlan';
 import { type EvidenceBar, evidenceBarsOf } from './evidenceBarsModel';
+
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
 
 export type DecisionGroup = 'fix' | 'grow' | 'clean';
 export type DecisionFilter = 'all' | DecisionGroup;
@@ -245,16 +249,30 @@ export function titleOf(
  *  facts. A delivery card says Google's reasons from its own fields: its stored sentence quotes
  *  Google's codes and is cut at 240 characters, often mid-word. Anything else prints the
  *  code-authored sentence it was priced with. */
-export function figureOf(candidate: AccountCandidate, card: PlatformCard | null): string | null {
+export function figureOf(
+  candidate: AccountCandidate,
+  card: PlatformCard | null,
+  uiTranslate?: ScaleCopy,
+  uiLocale: UiLocale = 'en',
+): string | null {
   if (card?.variant === 'google_account_finding') {
     return card.facts.map((fact) => `${fact.label}: ${fact.value}`).join(' · ');
   }
   if (card?.variant === 'google_delivery_issue') {
-    const budget =
+    const reasons = card.reasons.map((code) => googleReasonInWords(code, uiTranslate)).join('; ');
+    const perDay =
       card.budget_per_day != null
-        ? ` Budget ${formatCurrency(card.budget_per_day, card.currency)}/day.`
-        : '';
-    return `Google says: ${card.reasons.map((code) => googleReasonInWords(code)).join('; ')}.${budget}`;
+        ? formatCurrency(card.budget_per_day, card.currency, uiLocale)
+        : null;
+    if (uiTranslate) {
+      return uiTranslate('decisionGoogleSays', {
+        reasons,
+        hasBudget: perDay != null ? 'yes' : 'no',
+        budget: perDay ?? '',
+      });
+    }
+    const budget = perDay != null ? ` Budget ${perDay}/day.` : '';
+    return `Google says: ${reasons}.${budget}`;
   }
   const basis = candidate.impact_basis.trim();
   return basis.length > 0 ? basis : null;

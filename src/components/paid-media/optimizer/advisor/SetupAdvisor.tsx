@@ -232,19 +232,25 @@ export function SetupAdvisor({
     if (issue.code === 'kpi_mismatch' || issue.code === 'zero_delivery') {
       const drop = new Set(issue.adsetIds);
       return {
-        label: `Deselect ${issue.adsetIds.length}`,
+        label: uiText('setupAdvisorDeselect', { count: issue.adsetIds.length }),
         run: () => onChangeSelection(selectedIds.filter((id) => !drop.has(id))),
       };
     }
     if (issue.code === 'target_defaulted' && advice.suggestedTarget != null) {
       return {
-        label: `Use ${formatCurrency(advice.suggestedTarget, currency, uiLocale)}`,
+        label: uiText('template_1a047c4b6b9e', {
+          v0: formatCurrency(advice.suggestedTarget, currency, uiLocale),
+        }),
         run: () => onUseTarget(String(advice.suggestedTarget)),
       };
     }
     if (issue.code === 'budget_below_current' && advice.suggestedDailyTotal != null) {
       return {
-        label: `Use ${formatCurrency(advice.suggestedDailyTotal, currency, uiLocale)}/day`,
+        label: uiText('template_1a047c4b6b9e', {
+          v0: uiText('sentence_72ced7255fc0', {
+            v0: formatCurrency(advice.suggestedDailyTotal, currency, uiLocale),
+          }),
+        }),
         run: () => onUseBudget(String(advice.suggestedDailyTotal)),
       };
     }

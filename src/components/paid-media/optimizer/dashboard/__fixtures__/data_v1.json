@@ -2560,13 +2560,13 @@
    "2026-10"
   ],
   "series": {
-   "Easyfit": [
+   "Marcauno": [
     1963,
     1971,
     1386,
     1436
    ],
-   "Easyfit no mapeado": [
+   "Marcauno no mapeado": [
     717,
     769,
     243,
@@ -2595,7 +2595,7 @@
    "26 Oct"
   ],
   "series": {
-   "Easyfit": [
+   "Marcauno": [
     408,
     291,
     208,
@@ -2657,7 +2657,7 @@
    "10-30",
    "10-31"
   ],
-  "easyfit": [
+  "marcauno": [
    62,
    66,
    43,
@@ -2875,7 +2875,7 @@
  ],
  "cuentas_calidad": [
   {
-   "cuenta": "Easyfit",
+   "cuenta": "Marcauno",
    "contactos": 3074,
    "tasa_tour": 16.5,
    "tasa_alta": 1.95,

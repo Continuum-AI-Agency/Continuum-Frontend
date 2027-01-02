@@ -55,6 +55,7 @@ import {
   UserRound,
   X,
 } from '@/components/icons';
+import { useHydrated } from '@/hooks/useHydrated';
 import { useLiveContext } from '../shell/LiveContext';
 import { type ExecuteErrorCode, useExecution } from './api';
 import { cardCopyFor, cardDateOf, cardTimeOf } from './cardCopy';
@@ -63,6 +64,7 @@ import { openExecute } from './events';
 import { diffRowWords } from './format';
 import { shortNameOf } from './model';
 import { InternalChip, OriginChip, useExecuteRunner } from './parts';
+import { isPortfolioPlan, PortfolioPlanCard } from './PortfolioPlanCard';
 import { EX_LINK, exButton, exStatus, type StatusTone } from './styles';
 
 const MAX_STEPS = 3;
@@ -113,10 +115,18 @@ const LEFT_REFUSALS: readonly ExecuteErrorCode[] = [
   'discarded',
 ];
 
-/** The chat's part, parsed at the boundary: a frame that does not read draws nothing. */
+/**
+ * The chat's part, parsed at the boundary: a frame that does not read draws nothing. A plan whose
+ * one step is an Optimizer portfolio draws the «Armar portafolio» layout (PortfolioPlanCard).
+ */
 export function ExecutionPlanCard({ data }: { data: unknown }) {
   const frame = liveExecutionPlanFrameSchema.safeParse(data);
-  return frame.success ? <PlanCard frame={frame.data} /> : null;
+  if (!frame.success) return null;
+  return isPortfolioPlan(frame.data.execution) ? (
+    <PortfolioPlanCard frame={frame.data} />
+  ) : (
+    <PlanCard frame={frame.data} />
+  );
 }
 
 function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
@@ -143,6 +153,10 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
   const language = executionLanguageOf(execution);
   const words = cardCopyFor(language);
   const copy = executeCopyFor(language);
+  // Clock times are the reader's, drawn once hydrated: the server draws in its own time zone, and a
+  // time that differs from the browser's makes React throw the server's tree away (readerClock.ts).
+  const hydrated = useHydrated();
+  const clockOf = (iso: string) => (hydrated ? cardTimeOf(iso, language) : null);
   const platform = executionPlatformOf(execution);
   const where = platform ? PLATFORM_NAME[platform] : null;
   const label = executionCardLabel(state, { language, platform, owner: ownerOf(execution) });
@@ -271,9 +285,12 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
   // «Espera a un administrador»: why, in the brand's language, and who approved it. The server
   // names the approver on its reads (approvedByName); a payload without the name leaves the line out.
   const adminWhy = state === 'waiting_admin' ? adminWhyOf(execution, language) : [];
-  // «Vence en X h si nadie lo aprueba»: the 48 h restart from the member's approval (F9).
+  // «Vence en X h si nadie lo aprueba»: the 48 h restart from the member's approval (F9). It reads
+  // the reader's clock, so it is drawn once hydrated, like the clock times above.
   const expires =
-    state === 'waiting_admin' ? executionWaitNoteOf(execution, language, new Date()) : null;
+    hydrated && state === 'waiting_admin'
+      ? executionWaitNoteOf(execution, language, new Date())
+      : null;
   const approver = execution.approval.approvedByName?.trim() || null;
   // «Descartado por Ana R.»: a person's «Descartar», when the server names them.
   const discarder = shortNameOf(execution.approval.discardedByName);
@@ -511,9 +528,7 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
               <UserRound aria-hidden="true" className="size-[12px]" />
               {words.approvedBy(
                 approver,
-                execution.approval.approvedAt
-                  ? cardTimeOf(execution.approval.approvedAt, language)
-                  : null,
+                execution.approval.approvedAt ? clockOf(execution.approval.approvedAt) : null,
                 approverRole,
               )}
             </span>
@@ -531,8 +546,8 @@ function PlanCard({ frame }: { frame: LiveExecutionPlanFrame }) {
           <span className="inline-flex items-center gap-[5px]" data-testid="execution-plan-confirmed">
             <Eye aria-hidden="true" className="size-[13px]" />
             {where
-              ? words.readBackOn(where, cardTimeOf(verified?.at ?? execution.updatedAt, language))
-              : words.readBack(cardTimeOf(verified?.at ?? execution.updatedAt, language))}
+              ? words.readBackOn(where, clockOf(verified?.at ?? execution.updatedAt))
+              : words.readBack(clockOf(verified?.at ?? execution.updatedAt))}
           </span>
           {!credits.unmetered && credits.total > 0 ? (
             <span className="inline-flex items-center gap-[4px]" data-testid="execution-plan-charged">

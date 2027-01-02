@@ -65,9 +65,15 @@ describe('template lines', () => {
       text: 'Ship it',
       secondaryText: 'Maya, member',
     });
-    expect(templateLines('hook_title', { text: '', secondaryText: 'ignored' })).toEqual({
-      text: 'Stop scrolling',
+    expect(templateLines('subtitle_bar', { text: '', secondaryText: 'ignored' })).toEqual({
+      text: 'One line says it all',
     });
+    // The hook title has an optional smaller line beneath since the contract gave it one.
+    expect(templateLines('hook_title', { text: '', secondaryText: ' Read this ' })).toEqual({
+      text: 'Stop scrolling',
+      secondaryText: 'Read this',
+    });
+    expect(templateLines('hook_title', { text: '' })).toEqual({ text: 'Stop scrolling' });
   });
 });
 

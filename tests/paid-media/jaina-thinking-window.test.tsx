@@ -63,7 +63,7 @@ describe('Jaina thinking UI', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /reasoning trace/i }));
+    fireEvent.click(screen.getByRole('button', { name: /reasoning/i }));
 
     expect(screen.getByText('get campaigns')).toBeTruthy();
     expect(screen.queryByText(/force_refresh/i)).toBeNull();

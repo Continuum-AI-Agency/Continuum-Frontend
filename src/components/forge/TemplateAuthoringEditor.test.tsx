@@ -3385,7 +3385,10 @@ describe('TemplateLayerEditor', () => {
     editor();
     const rows = await screen.findByRole('list', { name: 'Layers' });
     fireEvent.click(within(rows).getAllByText('Nested group')[0]!);
-    expect(screen.queryByRole('textbox', { name: 'Group rotation' })).toBeNull();
+    // The field stays on screen for a locked group; locked means disabled, not hidden.
+    expect(
+      (screen.getByRole('textbox', { name: 'Group rotation' }) as HTMLInputElement).disabled,
+    ).toBe(true);
     expect((screen.getByRole('button', { name: 'Ungroup' }) as HTMLButtonElement).disabled).toBe(
       true,
     );

@@ -188,7 +188,7 @@ export function jobSteps(job: ApiRenderJob, ui?: ForgeCheckUi): Step[] {
               ? {
                   label: ui?.t('published_2ef42ec2') ?? 'Published',
                   state: 'skipped',
-                  detail: deliveryReasonText(receipt.reason) ?? undefined,
+                  detail: deliveryReasonText(receipt.reason, ui?.t) ?? undefined,
                 }
               : { label: ui?.t('published_2ef42ec2') ?? 'Published', state: 'pending' },
   ];
@@ -711,7 +711,9 @@ export function renderJobChecks(
             result: ui?.t('missing_font_check_bypassed_839560d4') ?? 'Missing-font check bypassed',
             lines: [
               ui?.t('explicitly_accepted_value0_the_work_f07f614f', {
-                value0: String(job.createdByEmail ? ` by ${job.createdByEmail}` : ''),
+                value0: job.createdByEmail
+                  ? (ui?.t('acceptedByEmail', { email: job.createdByEmail }) ?? '')
+                  : '',
               }) ??
                 `Explicitly accepted${job.createdByEmail ? ` by ${job.createdByEmail}` : ''}; the worker may substitute missing fonts.`,
             ],
@@ -730,7 +732,9 @@ export function renderJobChecks(
             result: ui?.t('line_count_check_bypassed_c099327c') ?? 'Line-count check bypassed',
             lines: [
               ui?.t('explicitly_accepted_value0_extra_li_98597eb2', {
-                value0: String(job.createdByEmail ? ` by ${job.createdByEmail}` : ''),
+                value0: job.createdByEmail
+                  ? (ui?.t('acceptedByEmail', { email: job.createdByEmail }) ?? '')
+                  : '',
               }) ??
                 `Explicitly accepted${job.createdByEmail ? ` by ${job.createdByEmail}` : ''}; extra lines joined onto the last layer, missing ones rendered empty.`,
             ],
@@ -750,7 +754,9 @@ export function renderJobChecks(
               ui?.t('brand_palette_check_bypassed_13a059f3') ?? 'Brand-palette check bypassed',
             lines: [
               ui?.t('explicitly_accepted_value0_a_colour_221dd8d1', {
-                value0: String(job.createdByEmail ? ` by ${job.createdByEmail}` : ''),
+                value0: job.createdByEmail
+                  ? (ui?.t('acceptedByEmail', { email: job.createdByEmail }) ?? '')
+                  : '',
               }) ??
                 `Explicitly accepted${job.createdByEmail ? ` by ${job.createdByEmail}` : ''}; a colour renders outside the brand palette.`,
             ],

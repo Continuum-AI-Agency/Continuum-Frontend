@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { configFixture, payloadFixture } from '../__fixtures__/easyfitPayload';
+import { configFixture, payloadFixture } from '../__fixtures__/clientCrmPayload';
 import { chipThresholds } from '../dashboardModel';
 import { EmbudoView } from './EmbudoView';
 

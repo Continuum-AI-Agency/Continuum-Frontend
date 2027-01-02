@@ -10,15 +10,26 @@ type Props = {
   onChange: (frame: LibraryPreviewFrame) => void;
 };
 
+const FRAME_LABEL_KEYS = {
+  story: 'placementStory',
+  feed: 'placementFeed',
+  square: 'square_c11092bc',
+  landscape: 'landscape_e658d3ae',
+} as const satisfies Record<Exclude<LibraryPreviewFrame, 'native'>, string>;
+
 function useLocalOptionsMessages() {
   const translateConfig = useUiTranslations('library');
   return useUiConfigMemo(() => {
     const value: { id: LibraryPreviewFrame; label: string; hint: string }[] = [
-      { id: 'native', label: translateConfig('native_d509e493'), hint: 'As shot' },
+      {
+        id: 'native',
+        label: translateConfig('native_d509e493'),
+        hint: translateConfig('previewAsShot'),
+      },
       ...LIBRARY_PREVIEW_FRAME_SPECS.map((spec) => ({
         id: spec.id,
-        label: spec.label,
-        hint: spec.surface,
+        label: translateConfig(FRAME_LABEL_KEYS[spec.id]),
+        hint: spec.surface === 'phone' ? translateConfig('previewSurfacePhone') : spec.surface,
       })),
     ];
     return value;

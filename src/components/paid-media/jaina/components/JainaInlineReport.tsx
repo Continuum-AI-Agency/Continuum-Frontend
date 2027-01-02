@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { type FrontendCheckpointReport, hasReportContent } from '@/lib/jaina/schemas';
+import { answerLanguage } from '../answerLanguage';
 import { JainaProse } from '../blocks/prose';
 import {
   buildLegacyJainaSheetsExportRequest,
@@ -16,6 +17,7 @@ import {
   downloadFile,
   downloadJainaReportHtml,
   downloadJainaReportPdf,
+  EXPORT_TEXT,
   exportJainaReportToSheets,
   openJainaReportMailDraft,
   shareJainaReportFile,
@@ -98,6 +100,7 @@ export function JainaInlineReport({
     try {
       const result = await exportJainaReportToSheets(
         buildLegacyJainaSheetsExportRequest({ report, fallbackTables }),
+        uiText,
       );
       window.open(result.url, '_blank', 'noopener,noreferrer');
       show({
@@ -120,10 +123,13 @@ export function JainaInlineReport({
     setExporting('share');
     try {
       const file = createJainaReportHtmlFile({ report, fallbackTables });
-      const result = await shareJainaReportFile(file, report.report_title || 'Jaina report');
+      // The file, its subject and its note are in the report's language, as the export is.
+      const language = answerLanguage(report);
+      const title = report.report_title || EXPORT_TEXT[language].fallbackTitle;
+      const result = await shareJainaReportFile(file, title, language);
       if (result === 'unsupported') {
         downloadFile(file);
-        openJainaReportMailDraft(report.report_title || 'Jaina report');
+        openJainaReportMailDraft(title, language);
         show({
           title: uiText('attach_the_downloaded_report_ffa76ca'),
           description: uiText('your_email_draft_is_open_attach_the_downloade_cea581f'),
@@ -142,13 +148,8 @@ export function JainaInlineReport({
 
   if (!report || !hasReportContent(report)) return null;
 
-  const blockLabel = (category: string): string => {
-    if (category === 'summary_breakdown') return 'Summary';
-    if (category === 'insight_recommendation') return 'Insight';
-    if (category === 'data') return 'Data';
-    if (category === 'graph') return 'Graph';
-    return category;
-  };
+  const blockLabel = (category: string): string =>
+    uiText('jainaCheckpointBlockCategory', { category });
 
   return (
     <section className="mt-6 space-y-6">

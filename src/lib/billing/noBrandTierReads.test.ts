@@ -56,7 +56,8 @@ describe('no src/ file reads the brand tier', () => {
       });
     }
     expect(offenders).toEqual([]);
-  });
+    // Reads every source file line by line; on a busy machine that passes the 5 s default.
+  }, 30_000);
 
   test('the one read is marked grandfathered, not billing-cutover, so the cleanup keeps it', () => {
     const source = readFileSync(path.join(SRC, ALLOWED_TIER_READ), 'utf8');

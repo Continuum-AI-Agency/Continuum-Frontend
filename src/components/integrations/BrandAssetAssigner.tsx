@@ -25,11 +25,11 @@ import {
   isProviderComingSoon,
   PLATFORM_ICONS,
   PLATFORM_LABELS,
-  PROVIDER_GROUP_DESCRIPTIONS,
   PROVIDER_GROUP_ICONS,
   PROVIDER_GROUP_LABELS,
   PROVIDER_GROUPS,
   type ProviderGroup,
+  providerDescriptionKeys,
 } from '@/components/settings/shell/platformIcons';
 import {
   IntegrationSwitcher,
@@ -279,6 +279,7 @@ export function ProviderConnectMenu({
   children?: ReactElement;
 }) {
   const uiText = useTranslations('common');
+  const settingsText = useTranslations('settings');
   return (
     <Popover>
       <PopoverTrigger
@@ -329,7 +330,7 @@ export function ProviderConnectMenu({
                     ) : null}
                   </div>
                   <p className="truncate text-xs text-muted-foreground">
-                    {PROVIDER_GROUP_DESCRIPTIONS[group]}
+                    {settingsText(providerDescriptionKeys[group])}
                   </p>
                 </div>
                 {comingSoon ? (

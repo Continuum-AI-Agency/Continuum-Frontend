@@ -42,10 +42,7 @@ const EXPORT_BUTTONS: Record<CommentExportFormat, string> = {
   vtt: 'WebVTT',
 };
 
-const TIMELINE_LABELS: Record<TimelineStart, string> = {
-  hour: '01:00:00:00',
-  source: 'clip timecode',
-};
+const TIMELINE_HOUR_LABEL = '01:00:00:00';
 
 type Props = { brandId: string; assetId: string; versionId: string | null };
 
@@ -155,7 +152,9 @@ export function EditorView({ brandId, assetId, versionId }: Props) {
             >
               {TIMELINE_STARTS.map((start) => (
                 <option key={start} value={start}>
-                  {TIMELINE_LABELS[start]}
+                  {start === 'hour'
+                    ? TIMELINE_HOUR_LABEL
+                    : translateUi('commentTimelineClipTimecode')}
                 </option>
               ))}
             </select>

@@ -231,7 +231,7 @@ describe('waitingRows', () => {
     // The Optimizer's own fields say its recommendation is pending; a pause turns a running ad off.
     expect(paused).toMatchObject({
       title: 'Pausar «Prospección – Video 15s»',
-      source: 'Optimizer',
+      source: 'Optimizador',
       mark: 'meta',
       why: {
         change: { before: 'Activo', after: 'En pausa', words: true },
@@ -489,6 +489,6 @@ describe('waitingMore', () => {
     const rows = waitingRows(
       input({ posts: null, scouts: [], actions: [pause, action({ id: 'pause-2' })] }),
     );
-    expect(waitingMore(rows, 'es')).toBe('2 cambios del Optimizer');
+    expect(waitingMore(rows, 'es')).toBe('2 cambios del Optimizador');
   });
 });

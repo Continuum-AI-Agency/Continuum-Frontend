@@ -115,6 +115,8 @@ import { uploadMediaAsset } from '@/lib/library/uploadMediaAsset';
 import { cn } from '@/lib/utils';
 import { pickedPins } from '@/StudioCanvas/nodes/api-render/RenderVariableFields';
 
+type ForgeText = ReturnType<typeof useUiTranslations<'forge'>>;
+
 // The render-requests grid's cells, as module-level components.
 //
 // Why this file exists: react-table's `flexRender` does `createElement(columnDef.cell)`, so a
@@ -293,7 +295,7 @@ function MediaPicker({
                 pins.length
                   ? picked
                   : defaulted
-                    ? 'The template’s saved default — choose to replace'
+                    ? translateUi('templateDefaultChooseToReplace')
                     : null,
                 clipNeed,
               ]
@@ -432,16 +434,12 @@ function MediaPicker({
 }
 
 /** Why a row's frame goes to the AI check, from the slots the placement check could not settle. */
-function aiCheckWhy(fit: ApiRenderFitReport): string {
-  const reasons = [
-    fit.slots.some((slot) => slot.state === 'unknown')
-      ? 'where an image lands couldn’t be measured'
-      : null,
-    fit.slots.some((slot) => slot.state === 'clipped') ? 'an image may be cut off' : null,
-  ].filter(Boolean);
-  return `An AI model checks the finished frame after it renders, because ${
-    reasons.join(' and ') || 'placement couldn’t be measured'
-  }.`;
+function aiCheckWhy(fit: ApiRenderFitReport, translateUi: ForgeText): string {
+  const unknown = fit.slots.some((slot) => slot.state === 'unknown');
+  const clipped = fit.slots.some((slot) => slot.state === 'clipped');
+  return translateUi('aiCheckBecause', {
+    reason: unknown && clipped ? 'both' : unknown ? 'unknown' : clipped ? 'clipped' : 'none',
+  });
 }
 
 /** A status word with its one-sentence reason, on hover and on keyboard focus. */
@@ -526,7 +524,7 @@ function StatusBadge({
           why={[
             fitWarning,
             status.state === 'ai-check'
-              ? aiCheckWhy(status.fit)
+              ? aiCheckWhy(status.fit, translateUi)
               : [
                   ...new Set(
                     status.findings.map((finding) => explainFinding(finding, labelOf, translateUi)),
@@ -635,9 +633,9 @@ function DefaultTag({
   return (
     <Badge
       variant="muted"
-      title={translateUi('value0_value1_to_replace_8e04cf84', {
-        value0: String(saved ? 'The template’s saved default' : 'From the design'),
-        value1: String(variable.kind === 'boolean' ? 'switch' : 'type'),
+      title={translateUi('defaultTagTitle', {
+        source: saved ? 'saved' : 'design',
+        kind: variable.kind === 'boolean' ? 'switch' : 'type',
       })}
       className="shrink-0 px-1 py-0 text-2xs"
     >
@@ -919,7 +917,7 @@ export function VariableCell({
       </div>
       {misfit ? (
         // A warning, never a block: the render still runs, and the AI check reads the frame.
-        <Explained why={`Will render · may shrink or clip — ${misfit}`}>
+        <Explained why={translateUi('willRenderMayClipBecause', { why: misfit })}>
           <Info
             className="size-3.5 text-warning"
             aria-label={translateUi('will_render_may_shrink_or_clip_726b2f3a')}
@@ -1017,7 +1015,11 @@ export function LabelCell({ row: tableRow, table }: CellContext<RequestRow, unkn
   const row = tableRow.original;
   const breadcrumb = rowBreadcrumb(rows, row.id).slice(0, -1).join(' / ');
   const full =
-    rows.length >= MAX_BATCH_ROWS ? `A render set holds at most ${MAX_BATCH_ROWS} rows` : null;
+    rows.length >= MAX_BATCH_ROWS
+      ? translateUi('a_render_set_holds_at_most_value0_r_8bc0f843', {
+          value0: String(MAX_BATCH_ROWS),
+        })
+      : null;
   return (
     <div className="relative flex min-w-52 items-center gap-1">
       {/* One guide per level, reaching through the cell's padding so a branch reads as a line. */}
@@ -1095,7 +1097,9 @@ export function LabelCell({ row: tableRow, table }: CellContext<RequestRow, unkn
           disabledReason={
             full ??
             (tableRow.depth >= FORGE_RENDER_SET_MAX_DESCENDANT_DEPTH
-              ? `Variations go at most ${FORGE_RENDER_SET_MAX_DESCENDANT_DEPTH} levels deep`
+              ? translateUi('variations_go_at_most_value0_levels_67852798', {
+                  value0: String(FORGE_RENDER_SET_MAX_DESCENDANT_DEPTH),
+                })
               : null)
           }
           onAdd={() => actions.fork([row.id])}
@@ -1213,7 +1217,9 @@ export function FormatsCell({ row: { original: row }, table }: CellContext<Reque
                     variant="ghost"
                     aria-label={translateUi('formats_value0_value1_f2c822e6', {
                       value0: String(ratios.join(', ')),
-                      value1: String(inheritedFrom ? `, inherited from ${inheritedFrom}` : ''),
+                      value1: inheritedFrom
+                        ? translateUi('formatsInheritedFrom', { name: inheritedFrom })
+                        : '',
                     })}
                   >
                     <RatioChips ratios={ratios} inherited={inheritedFrom !== null} />
@@ -1291,17 +1297,21 @@ export function EncodeCell({ row: { original: row }, table }: CellContext<Reques
 export function destinationLabel(
   delivery: ApiRenderDeliveryTarget | undefined,
   setDefault: ForgeRenderSetSettings['metaTarget'],
+  translateUi: ForgeText,
 ): { text: string; own: boolean } {
   if (!delivery)
     return setDefault
-      ? { text: `Set default · ${adSetName(setDefault)}`, own: false }
-      : { text: 'Library only', own: false };
+      ? { text: translateUi('destinationSetDefault', { name: adSetName(setDefault) }), own: false }
+      : { text: translateUi('library_only_c143238b'), own: false };
   if (delivery.action === 'create')
-    return { text: `New ad · ${delivery.adsetName ?? delivery.adsetId}`, own: true };
+    return {
+      text: translateUi('destinationNewAd', { name: delivery.adsetName ?? delivery.adsetId }),
+      own: true,
+    };
   return {
     text: isUnresolvedTarget(delivery)
-      ? `Replace · ad ${delivery.adId}`
-      : `Replace · ${delivery.adName ?? delivery.adId}`,
+      ? translateUi('destinationReplaceAdId', { id: delivery.adId })
+      : translateUi('destinationReplace', { name: delivery.adName ?? delivery.adId }),
     own: true,
   };
 }
@@ -1318,8 +1328,12 @@ export function DestinationCell({
 
   const { brandId, rows, destination } = gridMeta(table);
   if (!destination) return null;
-  const label = destinationLabel(toPreflightDelivery(row.delivery), destination.setDefault);
-  const name = row.label.trim() || 'Untitled';
+  const label = destinationLabel(
+    toPreflightDelivery(row.delivery),
+    destination.setDefault,
+    translateUi,
+  );
+  const name = row.label.trim() || translateUi('untitled_f59ab8d1');
   return (
     <Popover>
       <PopoverTrigger
@@ -1356,7 +1370,7 @@ export function DestinationCell({
             },
           ]}
           outputs={destination.outputs}
-          fallback={destinationLabel(undefined, destination.setDefault).text}
+          fallback={destinationLabel(undefined, destination.setDefault, translateUi).text}
           onDeliveryChange={destination.onDeliveryChange}
           onFormatChange={destination.onFormatChange}
         />
@@ -1388,13 +1402,7 @@ function RunBadge({ job }: { job: ApiRenderJob }) {
     );
   if (job.status === 'failed')
     return (
-      <Explained
-        why={
-          job.taskUid
-            ? where
-            : 'The render service refused it. Select the row and Render again to resend it.'
-        }
-      >
+      <Explained why={job.taskUid ? where : translateUi('renderServiceRefusedRow')}>
         <Badge variant="destructive">
           {job.taskUid ? translateUi('render_failed_b704deeb') : translateUi('not_sent_cd5f943d')}
         </Badge>
@@ -1446,7 +1454,9 @@ export function StatusCell({ row: { original: row }, table }: CellContext<Reques
   // length, so going past it is never a warning on its own.
   const warned = misfits.map(([key]) => key);
   const fitWarning = warned.length
-    ? `Will render · ${warned.map((key) => labelOf(key) ?? key).join(', ')} may shrink or clip.`
+    ? translateUi('willRenderLayersMayClip', {
+        layers: warned.map((key) => labelOf(key) ?? key).join(', '),
+      })
     : null;
   return (
     <StatusBadge

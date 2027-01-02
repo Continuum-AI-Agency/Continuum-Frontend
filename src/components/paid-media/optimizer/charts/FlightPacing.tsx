@@ -28,21 +28,6 @@ const STATUS_TONE: Record<FlightPacingStatus, StatusTone> = {
   overpacing: 'warning',
 };
 
-const STATUS_LABEL: Record<FlightPacingStatus, string> = {
-  on_track: 'On track',
-  underpacing: 'Underpacing',
-  overpacing: 'Overpacing',
-};
-
-const STATUS_HINT: Record<FlightPacingStatus, string> = {
-  on_track: 'Spend is within 5% of where the plan says it should be today.',
-  underpacing:
-    'Spend is more than 5% behind the plan. The optimizer raises the daily total to catch up.',
-  overpacing:
-    'Spend is more than 5% ahead of the plan. The optimizer lowers the daily total to stay on budget.',
-};
-
-const DATE_FMT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
 function fmtDate(date: string, locale: UiLocale = 'en'): string {
   return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(
     new Date(`${date}T00:00:00Z`),

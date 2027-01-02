@@ -25,6 +25,7 @@ import { KpiTile } from '../../components/KpiTile';
 import { figureProps, formatCurrency } from '../../format';
 import * as typeScale from '../../typeScale';
 import { GoogleTabSections } from '../google/GoogleTabSections';
+import { googleCopy } from '../google/googlePresentation';
 import type { GoogleReadWindow } from '../google/googleReads';
 import { GoogleOwnViews } from '../google/views/GoogleOwnViews';
 import { GoogleReadNotice } from './GoogleReadNotice';
@@ -169,7 +170,10 @@ function groupValue(
 function groupLabel(group: CampaignGroup, byType: boolean, uiTranslate?: ScaleCopy): string {
   if (!byType) return group.label;
   if (uiTranslate)
-    return uiTranslate('googleTabGroupLabel', { name: group.label, count: group.campaigns });
+    return uiTranslate('googleTabGroupLabel', {
+      name: googleCopy(group.label, uiTranslate),
+      count: group.campaigns,
+    });
   return `${group.label} · ${group.campaigns} ${group.campaigns === 1 ? 'campaign' : 'campaigns'}`;
 }
 
@@ -229,7 +233,7 @@ function Headline({ overview, currency }: { overview: GoogleOverview; currency: 
                       ? uiText('list_final_separator')
                       : ', '
                     : '',
-                group: group.label,
+                group: overview.byType ? googleCopy(group.label, uiText) : group.label,
                 conversions: () => (
                   <span
                     className="tabular-nums"

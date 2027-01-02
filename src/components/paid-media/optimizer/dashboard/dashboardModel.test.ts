@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { configFixture } from './__fixtures__/easyfitPayload';
+import { configFixture } from './__fixtures__/clientCrmPayload';
 import {
   balanceMix,
   chipThresholds,

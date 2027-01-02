@@ -148,6 +148,7 @@ describe('outbound webhook node configuration', () => {
           selected={node}
           locked={false}
           validation={{ ok: true, issues: [] }}
+          nodeRuns={[]}
           evidence={[]}
           checks={[]}
           actionReceipts={[]}

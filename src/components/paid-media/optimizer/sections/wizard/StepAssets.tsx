@@ -41,7 +41,6 @@ import { PLATFORM_NAMES } from '../platforms/platformTabsModel';
 import { questionHeading } from './OptionRow';
 import {
   type AssetMode,
-  BUDGET_LEVER,
   channelTypeLabel,
   memberBlockReason,
   memberKey,
@@ -347,7 +346,7 @@ function OtherPlatformMembers({
         {scratch
           ? uiText('campaigns_on_the_brand_s_other_platforms_tick_f64f2a4')
           : uiText('template_70d763bfd1f1', { v0: names, v1: names })}{' '}
-        {BUDGET_LEVER}
+        {uiText('wizardBudgetLever')}
       </p>
       {groups.map((group) => (
         <div className="space-y-1" key={`${group.platform}:${group.accountId}`}>
@@ -362,7 +361,7 @@ function OtherPlatformMembers({
               const id = `wizard-member-${key}`;
               const label = member.name ?? member.entity_id;
               const blocked = memberBlockReason(member, draft, currency, uiText);
-              const channel = channelTypeLabel(member.channel_type);
+              const channel = channelTypeLabel(member.channel_type, uiText);
               return (
                 <li
                   className="flex items-center gap-2 py-1.5"

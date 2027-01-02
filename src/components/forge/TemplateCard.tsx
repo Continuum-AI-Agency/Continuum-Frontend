@@ -479,7 +479,9 @@ export function TemplateFacts({
             icon: Type,
             label: translateUi('fonts_3680fcad'),
             numeric: true,
-            value: missing ? `${fontCount} · ${missing} missing` : fontCount,
+            value: missing
+              ? translateUi('fontsMissingCount', { count: fontCount, missing })
+              : fontCount,
           },
           {
             icon: RotateCcwClock,
@@ -500,7 +502,7 @@ export function TemplateFacts({
             value: source.aepSha256 ? (
               <span className="break-all font-mono text-2xs">{source.aepSha256}</span>
             ) : (
-              'Not published'
+              translateUi('digestNotPublished')
             ),
           },
         ]}

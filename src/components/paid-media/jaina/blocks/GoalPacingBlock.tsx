@@ -30,19 +30,6 @@ import { JAINA_MODULE } from './modules';
 
 type GoalPacingBlockProps = { block: GoalPacingBlockV2; isStreaming: boolean };
 
-/**
- * The words, not a colour code.
- *
- * A red chip on "ahead of plan" tells a reader that spending fast is an error, and for a
- * flight that is deliberately front-loaded it is not. The sentence says what happened; the
- * reader owns the verdict.
- */
-const STATUS_SENTENCE: Record<GoalPacingBlockV2['status'], string> = {
-  on_track: 'on plan',
-  underpacing: 'behind the calendar',
-  overpacing: 'ahead of the calendar',
-};
-
 const pct = (share: number) => `${Math.round(share * 100)}%`;
 
 export default function GoalPacingBlock({ block }: GoalPacingBlockProps) {
@@ -78,7 +65,12 @@ export default function GoalPacingBlock({ block }: GoalPacingBlockProps) {
       >
         <span className={cn(JAINA_TYPE.figure, 'text-foreground')}>{pct(block.pace_ratio)}</span>
         <span className="text-foreground">
-          {uiText.rich('sentence_f421c2673043', { v0: STATUS_SENTENCE[block.status] })}
+          {/* The words, not a colour code. A red chip on "ahead of plan" tells a reader that
+           *  spending fast is an error, and for a flight that is deliberately front-loaded it
+           *  is not. The sentence says what happened; the reader owns the verdict. */}
+          {uiText.rich('sentence_f421c2673043', {
+            v0: uiText('goalPacingStatus', { status: block.status }),
+          })}
         </span>
       </p>
 

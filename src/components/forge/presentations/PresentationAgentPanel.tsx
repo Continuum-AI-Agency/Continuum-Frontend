@@ -112,7 +112,9 @@ export function PresentationAgentPanel({
       .catch((reason: unknown) => {
         if (!cancelled)
           onError(
-            reason instanceof Error ? reason.message : 'This proposal could not be previewed.',
+            reason instanceof Error
+              ? reason.message
+              : translateUi('presentationProposalPreviewFailed'),
           );
       });
     return () => {
@@ -121,12 +123,9 @@ export function PresentationAgentPanel({
   }, [selected, engine, document, stale, onError]);
 
   const propose = form.handleSubmit(async (values) => {
-    if (dirty)
-      return onError(
-        'Save your presentation before asking for variants so the proposal uses the current revision.',
-      );
+    if (dirty) return onError(translateUi('presentationSaveBeforeVariants'));
     if (values.scope === 'selected' && selectedSlideIds.length === 0)
-      return onError('Choose one or more slides in the slide rail first.');
+      return onError(translateUi('presentationChooseSlidesFirst'));
     setBusy(true);
     try {
       const result = await presentationsApi.propose(
@@ -139,7 +138,9 @@ export function PresentationAgentPanel({
       setSelected(null);
       setSaved(null);
     } catch (reason) {
-      onError(reason instanceof Error ? reason.message : 'The agent could not draft variants.');
+      onError(
+        reason instanceof Error ? reason.message : translateUi('presentationVariantsDraftFailed'),
+      );
     } finally {
       setBusy(false);
     }
@@ -312,7 +313,9 @@ export function PresentationAgentPanel({
                 setSelected(null);
               } catch (reason) {
                 onError(
-                  reason instanceof Error ? reason.message : 'The proposal could not be applied.',
+                  reason instanceof Error
+                    ? reason.message
+                    : translateUi('presentationProposalApplyFailed'),
                 );
               } finally {
                 setBusy(false);
@@ -326,7 +329,7 @@ export function PresentationAgentPanel({
       ) : null}
       <form
         onSubmit={variant.handleSubmit(async (values) => {
-          if (dirty) return onError('Save your changes before creating an independent variant.');
+          if (dirty) return onError(translateUi('presentationSaveBeforeVariant'));
           setBusy(true);
           try {
             const result = await presentationsApi.saveVariant(
@@ -339,7 +342,11 @@ export function PresentationAgentPanel({
             setSaved(result);
             await onChanged();
           } catch (reason) {
-            onError(reason instanceof Error ? reason.message : 'The variant could not be saved.');
+            onError(
+              reason instanceof Error
+                ? reason.message
+                : translateUi('presentationVariantSaveFailed'),
+            );
           } finally {
             setBusy(false);
           }

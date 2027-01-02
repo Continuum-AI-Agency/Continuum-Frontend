@@ -1,4 +1,5 @@
 import { type OmniGenRequest, omniGenStreamFrameSchema } from '@continuum/contracts';
+import type { useTranslations } from 'next-intl';
 import { getApiUrl } from '@/lib/api/config';
 import { authedSseHeaders } from '@/lib/api/sseHeaders';
 import {
@@ -20,9 +21,12 @@ import { generationErrorCopy } from './generationErrorCopy';
 /** Why an assist came back empty. A billing refusal already showed its own toast. */
 export type AssistFailure = { ok: false; error: string; billingRefused: boolean };
 
+/** The node's own translator: the failure line it sets is shown in the node. */
+type StudioText = ReturnType<typeof useTranslations<'studio'>>;
+
 type Opened = { ok: true; reader: ReadableStreamDefaultReader<Uint8Array> } | AssistFailure;
 
-async function openStream(path: string, body: unknown): Promise<Opened> {
+async function openStream(path: string, body: unknown, translate?: StudioText): Promise<Opened> {
   const response = await fetch(getApiUrl(path), {
     method: 'POST',
     headers: await authedSseHeaders(),
@@ -31,12 +35,20 @@ async function openStream(path: string, body: unknown): Promise<Opened> {
   if (response.ok && response.body) return { ok: true, reader: response.body.getReader() };
   const refusal = await notifyPaymentRequiredResponse(response);
   if (refusal) {
-    return { ok: false, error: generationErrorCopy(refusal.error).title, billingRefused: true };
+    return {
+      ok: false,
+      error: generationErrorCopy(refusal.error, undefined, translate).title,
+      billingRefused: true,
+    };
   }
   const text = await response.text();
   return {
     ok: false,
-    error: text.slice(0, 200) || `Request failed (${response.status})`,
+    error:
+      text.slice(0, 200) ||
+      (translate
+        ? translate('assistRequestFailed', { status: response.status })
+        : `Request failed (${response.status})`),
     billingRefused: false,
   };
 }
@@ -66,8 +78,9 @@ function streamFailure(frame: Record<string, unknown>, fallback: string): Assist
 export async function enrichPrompt(
   payload: EnrichPromptPayload,
   onText: (textSoFar: string) => void,
+  translate?: StudioText,
 ): Promise<{ ok: true; text: string } | AssistFailure> {
-  const opened = await openStream('/api/ai-studio/enrich', payload);
+  const opened = await openStream('/api/ai-studio/enrich', payload, translate);
   if (!opened.ok) return opened;
   let written = '';
   let failure: AssistFailure | null = null;
@@ -82,14 +95,21 @@ export async function enrichPrompt(
         written += delta;
         onText(written);
       } else if (event === 'error') {
-        failure = streamFailure(frame, 'Prompt enrichment failed');
+        failure = streamFailure(
+          frame,
+          translate ? translate('enrich_prompt_failed_7c9fc9b4') : 'Prompt enrichment failed',
+        );
       }
     },
   });
   if (failure) return failure;
   return written
     ? { ok: true, text: written }
-    : { ok: false, error: 'Enrichment returned no text', billingRefused: false };
+    : {
+        ok: false,
+        error: translate ? translate('assistEnrichEmpty') : 'Enrichment returned no text',
+        billingRefused: false,
+      };
 }
 
 export type GeneratedImage = { ok: true; url: string; mimeType: string; assetId?: string };
@@ -97,8 +117,9 @@ export type GeneratedImage = { ok: true; url: string; mimeType: string; assetId?
 /** One image from the AI Studio image route: the stored URL, or inline bytes on its fallback. */
 export async function generateImage(
   payload: BackendChatImageRequestPayload,
+  translate?: StudioText,
 ): Promise<GeneratedImage | AssistFailure> {
-  const opened = await openStream('/ai-studio/generate', payload);
+  const opened = await openStream('/ai-studio/generate', payload, translate);
   if (!opened.ok) return opened;
   let url: string | undefined;
   let mimeType = 'image/png';
@@ -120,12 +141,21 @@ export async function generateImage(
       } else if (event === 'complete') {
         assetId = text(frame.asset_id) ?? assetId;
       } else if (event === 'error') {
-        failure = streamFailure(frame, 'Image generation failed');
+        failure = streamFailure(
+          frame,
+          translate ? translate('generationFailedTitle') : 'Image generation failed',
+        );
       }
     },
   });
   if (failure) return failure;
-  if (!url) return { ok: false, error: 'No image came back', billingRefused: false };
+  if (!url) {
+    return {
+      ok: false,
+      error: translate ? translate('generationEmptyTitle') : 'No image came back',
+      billingRefused: false,
+    };
+  }
   return { ok: true, url, mimeType, ...(assetId ? { assetId } : {}) };
 }
 
@@ -136,8 +166,11 @@ export type OmniEdit = {
 };
 
 /** One Gemini Omni edit turn on a clip, threaded by the interaction id the node keeps. */
-export async function omniEditTurn(payload: OmniGenRequest): Promise<OmniEdit | AssistFailure> {
-  const opened = await openStream('/ai-studio/generate-video-omni', payload);
+export async function omniEditTurn(
+  payload: OmniGenRequest,
+  translate?: StudioText,
+): Promise<OmniEdit | AssistFailure> {
+  const opened = await openStream('/ai-studio/generate-video-omni', payload, translate);
   if (!opened.ok) return opened;
   let interactionId: string | undefined;
   let video: OmniEdit['video'] | undefined;
@@ -158,11 +191,20 @@ export async function omniEditTurn(payload: OmniGenRequest): Promise<OmniEdit | 
         };
         interactionId ??= frame.data.interactionId;
       } else if (frame.type === 'error') {
-        failure = streamFailure(frame.data, 'Omni edit failed');
+        failure = streamFailure(
+          frame.data,
+          translate ? translate('omni_generation_failed_0c757f6c') : 'Omni edit failed',
+        );
       }
     },
   });
   if (failure) return failure;
-  if (!video) return { ok: false, error: 'No video returned from Omni', billingRefused: false };
+  if (!video) {
+    return {
+      ok: false,
+      error: translate ? translate('assistOmniEmpty') : 'No video returned from Omni',
+      billingRefused: false,
+    };
+  }
   return { ok: true, ...(interactionId ? { interactionId } : {}), video };
 }

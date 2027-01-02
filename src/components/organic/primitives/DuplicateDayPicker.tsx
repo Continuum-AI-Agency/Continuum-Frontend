@@ -7,8 +7,6 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { formatDayId, startOfWeek } from './calendar-utils';
 
-const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
-
 type DuplicateDayPickerProps = {
   onSelect: (dayId: string) => void;
   onCancel: () => void;
@@ -31,7 +29,7 @@ export function DuplicateDayPicker({ onSelect, onCancel }: DuplicateDayPickerPro
       date.setDate(weekStart.getDate() + i);
       return {
         id: formatDayId(date),
-        label: DAY_LABELS[i],
+        label: date.toLocaleString(uiLocale, { weekday: 'short' }),
         date: date.getDate(),
         month: date.toLocaleString(uiLocale, { month: 'short' }),
         isPast: date < new Date(new Date().setHours(0, 0, 0, 0)),

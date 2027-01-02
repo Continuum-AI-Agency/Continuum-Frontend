@@ -38,8 +38,8 @@ describe('FilePreviewStage', () => {
       <FilePreviewStage
         brandId="brand-1"
         asset={fileAsset(
-          'deck.pptx',
-          'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+          'deck.ppt',
+          'application/vnd.ms-powerpoint',
         )}
       />,
     );

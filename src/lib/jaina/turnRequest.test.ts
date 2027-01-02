@@ -76,6 +76,24 @@ describe('buildJainaTurnRequest', () => {
     });
   });
 
+  it('names the plan cards the chat draws, so Jaina files a portfolio card only where one is drawn', () => {
+    const request = buildJainaTurnRequest({
+      query: 'Arma un portafolio con los conjuntos de Prospección',
+      brandId: BRAND,
+      sessionId: 'thread-1',
+      planKinds: ['optimizer_portfolio'],
+    });
+    expect(request.context.planKinds).toEqual(['optimizer_portfolio']);
+    // None named: the field stays off the wire (an older facade strips it either way).
+    const bare = buildJainaTurnRequest({
+      query: 'q',
+      brandId: BRAND,
+      sessionId: 'thread-1',
+      planKinds: [],
+    });
+    expect('planKinds' in bare.context).toBe(false);
+  });
+
   it('refuses a request the facade would refuse, in the browser', () => {
     expect(() =>
       buildJainaTurnRequest({ query: '   ', brandId: BRAND, sessionId: 'thread-1' }),

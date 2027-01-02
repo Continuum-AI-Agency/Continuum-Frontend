@@ -17,50 +17,84 @@ export const ORGANIC_ACTION_LABELS = {
   generateMedia: 'Generate media',
 } as const;
 
-const DRAFT_MISSING =
-  'Its draft no longer exists. It was deleted from the calendar or never saved.';
-const PERSIST_FAILED = 'The post was written but could not be saved to your calendar.';
-const STALLED = 'The writer stopped responding before the post was finished.';
-const MEDIA_FAILED = 'The copy is saved. Only the media failed to render.';
+/** The failure sentences, by reason; messages/organic `organicFailure` holds them in every UI language. */
+export type OrganicFailureReason =
+  | 'draft_missing'
+  | 'persist_failed'
+  | 'draft_deleted'
+  | 'enqueue_lost'
+  | 'enqueue_failed'
+  | 'placement_timeout'
+  | 'stalled'
+  | 'generation_failed'
+  | 'preview_approval_required'
+  | 'preview_changed'
+  | 'media_failed'
+  | 'other';
 
-// Backend error codes -> a sentence a marketer can act on. Unknown codes fall back to the
-// message the Backend sent, which is still better than a code.
-const FAILURE_CODE_COPY: Record<string, string> = {
-  persist_failed: PERSIST_FAILED,
-  draft_persist_failed: PERSIST_FAILED,
+const FAILURE_COPY: Record<OrganicFailureReason, string> = {
+  draft_missing: 'Its draft no longer exists. It was deleted from the calendar or never saved.',
+  persist_failed: 'The post was written but could not be saved to your calendar.',
   draft_deleted: 'This post was deleted from your calendar, so its draft no longer exists.',
-  draft_missing: DRAFT_MISSING,
-  draft_not_found: DRAFT_MISSING,
   enqueue_lost: 'The request never reached the generation queue.',
   enqueue_failed: 'The request could not be added to the generation queue.',
   placement_timeout: 'Writing this post took too long and was stopped.',
-  model_stall: STALLED,
-  drain_timeout: STALLED,
-  stream_stalled: STALLED,
+  stalled: 'The writer stopped responding before the post was finished.',
   generation_failed: 'The post could not be written.',
   preview_approval_required: 'The preview needs a fresh approval before media can be made.',
   preview_changed: 'The preview changed after you approved it. Enrich again, then generate media.',
+  media_failed: 'The copy is saved. Only the media failed to render.',
+  other: 'Something went wrong while making this post.',
 };
 
-const GENERIC_FAILURE = 'Something went wrong while making this post.';
+// Backend error codes -> a sentence a marketer can act on. Unknown codes fall back to the
+// message the Backend sent, which is still better than a code.
+const FAILURE_REASON_BY_CODE: Record<string, OrganicFailureReason> = {
+  persist_failed: 'persist_failed',
+  draft_persist_failed: 'persist_failed',
+  draft_deleted: 'draft_deleted',
+  draft_missing: 'draft_missing',
+  draft_not_found: 'draft_missing',
+  enqueue_lost: 'enqueue_lost',
+  enqueue_failed: 'enqueue_failed',
+  placement_timeout: 'placement_timeout',
+  model_stall: 'stalled',
+  drain_timeout: 'stalled',
+  stream_stalled: 'stalled',
+  generation_failed: 'generation_failed',
+  preview_approval_required: 'preview_approval_required',
+  preview_changed: 'preview_changed',
+};
 
 export type OrganicFailurePhase = 'failed' | 'media_failed' | 'draft_missing';
 
+export type OrganicFailureTranslator = (
+  key: 'organicFailure',
+  values: { reason: OrganicFailureReason },
+) => string;
+
 /**
  * The one plain-language sentence for a failed card. A missing draft outranks any stale
- * error code it still carries; a known code outranks the raw message.
+ * error code it still carries; a known code outranks the raw message. The Backend's own
+ * message is English, so a reader in another language gets the generic sentence instead
+ * (the raw message stays in the card's hover title).
  */
 export function describeOrganicFailure(input: {
   phase: OrganicFailurePhase;
   code?: string | null;
   message?: string | null;
+  translate?: OrganicFailureTranslator;
+  locale?: string;
 }): string {
-  if (input.phase === 'draft_missing') return DRAFT_MISSING;
-  const byCode = input.code ? FAILURE_CODE_COPY[input.code] : undefined;
-  if (byCode) return byCode;
-  if (input.phase === 'media_failed') return MEDIA_FAILED;
+  const say = (reason: OrganicFailureReason) =>
+    input.translate ? input.translate('organicFailure', { reason }) : FAILURE_COPY[reason];
+  if (input.phase === 'draft_missing') return say('draft_missing');
+  const byCode = input.code ? FAILURE_REASON_BY_CODE[input.code] : undefined;
+  if (byCode) return say(byCode);
+  if (input.phase === 'media_failed') return say('media_failed');
   const message = input.message?.trim();
-  return message ? message : GENERIC_FAILURE;
+  const readsEnglish = !input.translate || input.locale === 'en';
+  return message && readsEnglish ? message : say('other');
 }
 
 /** "Draft 7f95…": enough to match a row in the logs, short enough for a card. */

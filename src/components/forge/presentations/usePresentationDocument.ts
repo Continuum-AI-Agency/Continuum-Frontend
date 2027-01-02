@@ -177,12 +177,12 @@ export function usePresentationDocument(
     onDraftChange?.({
       dirty,
       busy,
-      saveLabel: 'Save presentation',
+      saveLabel: translateUi('presentationSave'),
       save,
       discard,
       status: error ? 'error' : busy ? 'saving' : dirty ? 'unsaved' : 'saved',
     });
-  }, [dirty, busy, save, discard, error, onDraftChange]);
+  }, [dirty, busy, save, discard, error, onDraftChange, translateUi]);
   useEffect(() => () => onDraftChange?.(null), [onDraftChange]);
 
   return {

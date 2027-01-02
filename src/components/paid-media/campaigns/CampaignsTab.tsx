@@ -38,12 +38,13 @@ import {
   countCampaignBuckets,
   type EntityLevel,
   ensureOperationsSession,
-  levelNoun,
   type ScaleEntitiesKey,
   type ScaleEntityRow,
+  ScaleLoadError,
   type ScaleScope,
   scaleEntitiesKeyPrefix,
   scaleEntitiesQueryOptions,
+  scaleLoadFailureWhy,
 } from './campaignsClient';
 import { humanizeStatus } from './EntityStatusPill';
 import {
@@ -112,6 +113,7 @@ function minorUnitDivisor(currency: string | null, uiLocale: UiLocale = 'en'): n
 
 export function CampaignsTab({ brandId, adAccountId }: { brandId: string; adAccountId: string }) {
   const uiText = useTranslations('scale');
+  const uiLocale = useLocale();
   const formatUiError = useUiErrorMessage();
   const scope = React.useMemo(() => ({ brandId, adAccountId }), [adAccountId, brandId]);
   const queryClient = useQueryClient();
@@ -131,12 +133,13 @@ export function CampaignsTab({ brandId, adAccountId }: { brandId: string; adAcco
       brandId,
       adAccountId,
       sessionId,
+      uiTranslate: uiText,
     }).catch((error: unknown) => {
       sessionRef.current = null;
       throw error;
     });
     return sessionRef.current;
-  }, [adAccountId, brandId, sessionId]);
+  }, [adAccountId, brandId, sessionId, uiText]);
 
   const refreshLevel = React.useCallback(
     (level: EntityLevel, parentId: string | null) =>
@@ -227,9 +230,7 @@ export function CampaignsTab({ brandId, adAccountId }: { brandId: string; adAcco
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1 pt-1 pb-3">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <h2 id="scale-campaigns-heading" className="font-semibold text-base tabular-nums">
-            {page
-              ? `${rows.length} ${rows.length === 1 ? 'campaign' : 'campaigns'}`
-              : uiText('campaigns_30e9a08')}
+            {page ? uiText('campaign_count', { count: rows.length }) : uiText('campaigns_30e9a08')}
           </h2>
           {page ? (
             <span className="inline-flex items-center gap-1.5 text-muted-foreground text-xs tabular-nums">
@@ -273,7 +274,7 @@ export function CampaignsTab({ brandId, adAccountId }: { brandId: string; adAcco
         {state === 'error' ? (
           <QuietState role="alert" title={uiText('campaigns_didn_t_load_0571532')}>
             {uiText.rich('sentence_31064f68c368', {
-              v0: errorMessage(campaigns.error, formatUiError, uiText),
+              v0: errorMessage(campaigns.error, formatUiError, uiText, uiLocale),
               v1: () => (
                 <Button
                   type="button"
@@ -377,8 +378,12 @@ function errorMessage(
   error: unknown,
   formatUiError: (error: unknown) => string,
   uiText: ReturnType<typeof useTranslations<'scale'>>,
+  uiLocale: string,
 ): string {
-  const message = formatUiError(error);
+  const message =
+    error instanceof ScaleLoadError
+      ? scaleLoadFailureWhy(error, uiText, uiLocale)
+      : formatUiError(error);
   const retryAfter = (error as { retryAfter?: unknown } | null)?.retryAfter;
   return uiText('campaignRetryAfter', {
     message,
@@ -527,7 +532,10 @@ function EntityBranch({
               data-testid={
                 action.tool === 'pause_meta_entity' ? 'scale-row-pause' : 'scale-row-unpause'
               }
-              aria-label={`${action.tool === 'pause_meta_entity' ? uiText('pause_858e4ba') : uiText('unpause_ccf1af7')} ${levelNoun(level)} ${row.name}`}
+              aria-label={`${uiText('entityStatusActionLabel', {
+                action: action.tool === 'pause_meta_entity' ? 'pause' : 'unpause',
+                level,
+              })} ${row.name}`}
               onClick={() => context.onAction(row, level, parentId)}
               className={ROW_ACTION}
             >
@@ -591,13 +599,20 @@ function BudgetCell({ budget, currency }: { budget: BudgetDisplay; currency: str
 /** The filter's row while the first page loads, word for word its width: on a phone the filter
  *  wraps the header to a second line, and arriving late it pushed the whole table down. */
 function StatusFilterSkeleton() {
+  const uiText = useTranslations('scale');
+  const labels = [
+    `${uiText('active_9234069')} 0`,
+    `${uiText('paused_e159b06')} 000`,
+    `${uiText('archived_bdb8650')} 00`,
+    `${uiText('all_a52ace4')} 000`,
+  ];
   return (
     <span
       aria-hidden="true"
       className="flex items-center gap-0.5"
       data-testid="scale-campaigns-filter-skeleton"
     >
-      {['Active 0', 'Paused 000', 'Archived 00', 'All 000'].map((words) => (
+      {labels.map((words) => (
         <span className="px-2 py-0.5 text-xs" key={words}>
           <SkeletonText>{words}</SkeletonText>
         </span>
@@ -702,9 +717,9 @@ function ChildRows({
   context: TableContext;
 }) {
   const uiText = useTranslations('scale');
+  const uiLocale = useLocale();
   const formatUiError = useUiErrorMessage();
   const query = useQuery(scaleEntitiesQueryOptions(level, context.scope, parentId));
-  const noun = levelNoun(level);
 
   if (query.data) {
     const { rows, fetchedAt } = query.data;
@@ -733,7 +748,7 @@ function ChildRows({
         <span role="alert" className="text-destructive">
           {uiText.rich('sentence_00750558038c', {
             level: level,
-            error: errorMessage(query.error, formatUiError, uiText),
+            error: errorMessage(query.error, formatUiError, uiText, uiLocale),
           })}
         </span>{' '}
         <Button

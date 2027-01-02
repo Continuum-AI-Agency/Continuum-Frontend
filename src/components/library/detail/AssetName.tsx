@@ -4,9 +4,9 @@
 // leaving it saves, Escape puts the old name back.
 
 import { MAX_ASSET_NAME_LENGTH, type MediaAsset, type RenameAssetResult } from '@continuum/contracts';
-import { Loader2Icon, PencilIcon } from 'lucide-react';
 import { useTranslations as useUiTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
+import { Pencil, Spinner } from '@/components/icons';
 import { DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -88,7 +88,7 @@ export function AssetName({
             }}
             className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
           >
-            <PencilIcon className="size-3.5" />
+            <Pencil className="size-3.5" />
           </button>
         ) : null
       ) : (
@@ -123,7 +123,7 @@ export function AssetName({
             }}
           />
           {saving ? (
-            <Loader2Icon className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+            <Spinner className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
           ) : null}
         </>
       )}

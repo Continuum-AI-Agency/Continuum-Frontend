@@ -47,6 +47,15 @@ describe('organic session title presentation', () => {
     ).toBe('Retry draft draft tomorrow');
   });
 
+  it("names the replaced id in the reader's language", () => {
+    const titles = presentSessionTitles(
+      [session('one', 'Revisa el 68fe1000-1111-4111-8111-111111111111 mañana')],
+      'Nueva conversación',
+      'borrador',
+    );
+    expect(titles.get('one')).toBe('Revisa el borrador mañana');
+  });
+
   // `preview` is stamped from the FIRST USER MESSAGE on session insert. The Backend
   // overwrites `lastMessagePreview` with the ASSISTANT turn when the run completes, so
   // reading that first made a title mutate from the question into the answer's first line.

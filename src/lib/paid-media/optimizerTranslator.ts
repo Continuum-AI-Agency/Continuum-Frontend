@@ -46,6 +46,7 @@ const COPY_KEYS = {
   notBeingDelivered: 'optimizer_notBeingDelivered',
   applySetting: 'optimizer_applySetting',
   pauseAd: 'optimizer_pauseAd',
+  reviewAdPause: 'optimizer_reviewAdPause',
   requestCreative: 'optimizer_requestCreative',
   trackThis: 'optimizer_trackThis',
   approve: 'optimizer_approve',

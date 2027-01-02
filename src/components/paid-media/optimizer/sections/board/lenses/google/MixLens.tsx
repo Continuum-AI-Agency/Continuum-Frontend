@@ -108,6 +108,7 @@ export function mixLensState({
   campaigns,
   goal,
   uiLocale = 'en',
+  uiTranslate,
 }: {
   google: GoogleAdsOverviewState;
   cards: LensCards;
@@ -115,6 +116,8 @@ export function mixLensState({
   campaigns: CampaignRead | null;
   goal: number | null;
   uiLocale?: UiLocale;
+  /** Names the campaign types and the folded tail in the page's language. */
+  uiTranslate?: ReturnType<typeof useTranslations<'scale'>>;
 }): MixLensState {
   if (cards.status === 'loading') return { status: 'loading' };
   const lineCard =
@@ -150,6 +153,7 @@ export function mixLensState({
       bucket: resultBucket,
       // The goal prices the portfolios' result; with no single one it prices nothing here.
       goal: resultBucket ? goal : null,
+      uiTranslate,
     }),
     currency: account.currency,
     scope: `${windowRangeLabel(overview.since, overview.until, uiLocale)} · what Google reports`,
@@ -160,6 +164,7 @@ export function mixLensState({
 
 export default function MixLens({ ctx, slot }: BoardModuleProps) {
   const uiLocale = useBoardLocale();
+  const uiText = useTranslations('scale');
   const readWindow = useLensWindow();
   const google = useGoogleAdsOverview(ctx.brandId, readWindow);
   const cards = useLensCards(ctx.brandId);
@@ -177,6 +182,7 @@ export default function MixLens({ ctx, slot }: BoardModuleProps) {
     campaigns: wantsCampaigns ? campaigns : null,
     goal: ctx.reading.result.goal,
     uiLocale,
+    uiTranslate: uiText,
   });
   return <MixLensView reason={slot.reason} size={slot.size} state={state} />;
 }

@@ -44,14 +44,14 @@ export type UseGenerateClipsResult = {
   dismiss: () => void;
 };
 
-const STAGE_LABELS: Record<string, string> = {
-  queued: 'Queued…',
-  transcribing: 'Transcribing…',
-  sectioning: 'Finding sections…',
-  planning: 'Planning cuts…',
-  cutting: 'Cutting…',
-  persisting: 'Saving…',
-};
+const STAGE_LABEL_KEYS = {
+  queued: 'clipStageQueued',
+  transcribing: 'clipStageTranscribing',
+  sectioning: 'clipStageSectioning',
+  planning: 'clipStagePlanning',
+  cutting: 'clipStageCutting',
+  persisting: 'saving_23e39291',
+} as const;
 
 const isAbort = (err: unknown): boolean => err instanceof DOMException && err.name === 'AbortError';
 
@@ -104,7 +104,12 @@ export function useGenerateClips(): UseGenerateClipsResult {
       const controller = new AbortController();
       abortRef.current = controller;
       setIsGenerating(true);
-      setProgress({ sourceAssetId: asset.id, stageLabel: 'Preparing…', sections: [], done: false });
+      setProgress({
+        sourceAssetId: asset.id,
+        stageLabel: translateUi('clipStagePreparing'),
+        sections: [],
+        done: false,
+      });
 
       const forThisAsset = (p: ClipGenerationProgress | null): p is ClipGenerationProgress =>
         Boolean(p && p.sourceAssetId === asset.id);
@@ -168,9 +173,13 @@ export function useGenerateClips(): UseGenerateClipsResult {
           const frame = parsed.data;
 
           if (frame.type === 'job_started') {
-            setStage('Transcribing…');
+            setStage(translateUi('clipStageTranscribing'));
           } else if (frame.type === 'stage') {
-            setStage(STAGE_LABELS[frame.stage] ?? 'Working…');
+            setStage(
+              Object.hasOwn(STAGE_LABEL_KEYS, frame.stage)
+                ? translateUi(STAGE_LABEL_KEYS[frame.stage as keyof typeof STAGE_LABEL_KEYS])
+                : translateUi('clipStageWorking'),
+            );
           } else if (frame.type === 'job_failed') {
             throw new Error(frame.error);
           } else if (frame.type === 'clip_plan_ready') {
@@ -223,7 +232,7 @@ export function useGenerateClips(): UseGenerateClipsResult {
                 title: translateUi('clips_generated_df5ab9ea'),
                 description: translateUi('value0_clip_value1_saved_to_the_cli_ce0843e9', {
                   count: Number(ready),
-                  details: String(failed > 0 ? `, ${failed} failed` : ''),
+                  details: failed > 0 ? translateUi('clipsFailedSuffix', { count: failed }) : '',
                 }),
                 variant: failed > 0 ? 'error' : 'success',
               });

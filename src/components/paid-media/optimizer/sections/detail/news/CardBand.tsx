@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils';
 import { HeroFigure } from '../../../components/HeroFigure';
 import { figureProps, formatCurrency, formatPercent } from '../../../format';
 import type { CardFigure, CardTone, CardVisual } from './cardVisual';
-import { resultNoun } from './cardVisual';
+import { resultNoun, resultWords } from './cardVisual';
 
 const BAND_TONE: Record<CardTone, string> = {
   bad: 'bg-destructive/5',
@@ -167,7 +167,7 @@ function CostVsReference({
       <Label tone="bad" x={0.5} y={56.8}>
         {uiText.rich('sentence_ef4ae334f2a8', {
           v0: formatCurrency(visual.value, currency, uiLocale),
-          v1: resultNoun(resultLabel),
+          v1: resultNoun(resultLabel, uiText),
         })}
       </Label>
       {visual.reference != null ? (
@@ -199,7 +199,7 @@ function SpendBlocks({
   const count = Math.ceil(visual.blocks);
   const pitch = Math.min(7.4, 96 / Math.max(1, count));
   const width = pitch * 0.865;
-  const noun = resultNoun(resultLabel);
+  const words = resultWords(resultLabel, uiText);
   return (
     <>
       <Surface title={uiText('spend_in_results_at_target_2f6849f')}>
@@ -230,12 +230,12 @@ function SpendBlocks({
         {uiText.rich('sentence_f6b48fef9f95', {
           spent: formatCurrency(visual.spent, currency, uiLocale),
           count: visual.blocks,
-          noun: noun,
-          nounPlural: `${noun}s`,
+          noun: words.one,
+          nounPlural: words.many,
         })}
       </Label>
       <Label align="end" strong tone="bad" x={99.5} y={96.4}>
-        0 {resultLabel.toLowerCase()}
+        0 {words.many}
       </Label>
     </>
   );
@@ -317,7 +317,7 @@ function CtrStep({
       {cost != null ? (
         <Label x={1.5} y={98.2}>
           {uiText.rich('sentence_099911bf8a49', {
-            v0: resultNoun(resultLabel),
+            v0: resultNoun(resultLabel, uiText),
             v1: formatPercent(cost, { signed: true }, uiLocale),
           })}
         </Label>
@@ -630,7 +630,7 @@ function CostLine({
         {uiText.rich('sentence_806b5851ce1b', {
           across: visual.across,
           count: visual.points.length,
-          result: resultNoun(resultLabel),
+          result: resultNoun(resultLabel, uiText),
         })}
       </Label>
     </>

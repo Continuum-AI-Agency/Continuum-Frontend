@@ -59,22 +59,22 @@ import {
   updateCustomField,
 } from '@/lib/library/customFields';
 
-const TYPE_LABEL: Record<CustomFieldType, string> = {
-  single_select: 'Single select',
-  multi_select: 'Multi select',
-  text: 'Text',
-  date: 'Date',
-  number: 'Number',
-  checkbox: 'Checkbox',
-  rating: 'Rating',
-  user: 'User',
-  user_multi: 'People',
-  url: 'URL',
-  status: 'Status',
-  long_text: 'Long text',
-};
+const TYPE_LABEL_KEYS = {
+  single_select: 'fieldTypeSingleSelect',
+  multi_select: 'fieldTypeMultiSelect',
+  text: 'fieldTypeText',
+  date: 'fieldTypeDate',
+  number: 'fieldTypeNumber',
+  checkbox: 'fieldTypeCheckbox',
+  rating: 'rating_9f295304',
+  user: 'fieldTypeUser',
+  user_multi: 'fieldTypePeople',
+  url: 'fieldTypeUrl',
+  status: 'status_920e413c',
+  long_text: 'fieldTypeLongText',
+} as const satisfies Record<CustomFieldType, string>;
 
-const CREATABLE_TYPES = Object.keys(TYPE_LABEL) as CustomFieldType[];
+const CREATABLE_TYPES = Object.keys(TYPE_LABEL_KEYS) as CustomFieldType[];
 
 // The types defined by a list of options. A status is a select whose every option
 // carries a colour, so the board and the chips can show the stage at a glance.
@@ -128,14 +128,14 @@ export function CustomFieldManagerDialog({
     if (!trimmed || trimmed === field.name) return;
     void run(
       () => updateCustomField({ brandId, fieldId: field.id, name: trimmed }),
-      'Renaming the field failed',
+      translateUi('fieldRenameFailed'),
     );
   };
 
   const saveOptions = (field: CustomField, options: CustomFieldOptions) => {
     void run(
       () => updateCustomField({ brandId, fieldId: field.id, options }),
-      'Saving the options failed',
+      translateUi('fieldOptionsSaveFailed'),
     );
   };
 
@@ -152,7 +152,7 @@ export function CustomFieldManagerDialog({
           updateCustomField({ brandId, fieldId: field.id, position: neighbour.position }),
           updateCustomField({ brandId, fieldId: neighbour.id, position: field.position }),
         ]),
-      'Reordering failed',
+      translateUi('fieldReorderFailed'),
     );
   };
 
@@ -160,7 +160,10 @@ export function CustomFieldManagerDialog({
     const field = pendingDelete;
     setPendingDelete(null);
     if (!field) return;
-    void run(() => deleteCustomField({ brandId, fieldId: field.id }), 'Deleting the field failed');
+    void run(
+      () => deleteCustomField({ brandId, fieldId: field.id }),
+      translateUi('fieldDeleteFailed'),
+    );
   };
 
   const atCapacity = fields.length >= MAX_CUSTOM_FIELDS_PER_BRAND;
@@ -209,7 +212,10 @@ export function CustomFieldManagerDialog({
               <NewFieldForm
                 busy={busy}
                 onCreate={(input) =>
-                  run(() => createCustomField({ brandId, ...input }), 'Creating the field failed')
+                  run(
+                    () => createCustomField({ brandId, ...input }),
+                    translateUi('fieldCreateFailed'),
+                  )
                 }
               />
             )}
@@ -315,7 +321,9 @@ function FieldRow({
             if (event.key === 'Enter') event.currentTarget.blur();
           }}
         />
-        <span className="shrink-0 text-2xs text-muted-foreground">{TYPE_LABEL[field.type]}</span>
+        <span className="shrink-0 text-2xs text-muted-foreground">
+          {translateUi(TYPE_LABEL_KEYS[field.type])}
+        </span>
         <div className="flex shrink-0 items-center">
           <Button
             type="button"
@@ -547,12 +555,19 @@ function NewFieldForm({
             className="h-8 w-32 text-xs"
             aria-label={translateUi('new_field_type_4c2511b1')}
           >
-            <SelectValue items={TYPE_LABEL} />
+            <SelectValue
+              items={Object.fromEntries(
+                CREATABLE_TYPES.map((candidate) => [
+                  candidate,
+                  translateUi(TYPE_LABEL_KEYS[candidate]),
+                ]),
+              )}
+            />
           </SelectTrigger>
           <SelectContent>
             {CREATABLE_TYPES.map((candidate) => (
               <SelectItem key={candidate} value={candidate} className="text-xs">
-                {TYPE_LABEL[candidate]}
+                {translateUi(TYPE_LABEL_KEYS[candidate])}
               </SelectItem>
             ))}
           </SelectContent>

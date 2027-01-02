@@ -2,8 +2,9 @@
 
 import { createRoot, type Root } from 'react-dom/client';
 import type { CheckpointBlockV2, CheckpointReportV2 } from '@/lib/jaina/schemas';
-import { EXPORT_STYLES, PAGE_CONTENT_WIDTH_PX } from './exportStyles';
+import { type AnswerLanguage, answerLanguage } from '../answerLanguage';
 import { ExportModeProvider } from './ExportModeContext';
+import { EXPORT_STYLES, PAGE_CONTENT_WIDTH_PX } from './exportStyles';
 import { JainaReportDocument } from './JainaReportDocument';
 
 // Builds the report as a real, standalone document inside an offscreen iframe, and
@@ -14,6 +15,25 @@ import { JainaReportDocument } from './JainaReportDocument';
 // app shell clips to whatever was in view. And a standalone HTML file has to come
 // from somewhere — with an iframe, PDF and HTML are two sinks on one document
 // instead of two renderers that drift.
+
+/** The frame's own words, in the report's language like the rest of the document. */
+const FRAME_TEXT: Record<AnswerLanguage, { title: string; frame: string; unopened: string }> = {
+  es: {
+    title: 'Informe de rendimiento',
+    frame: 'Exportación del informe',
+    unopened: 'No se pudo abrir el documento de exportación.',
+  },
+  en: {
+    title: 'Performance Report',
+    frame: 'Report export',
+    unopened: 'Could not open the export document.',
+  },
+};
+
+/** Why the export could not start, in the report's language. */
+export function exportUnopenedMessage(report: { language?: string | null }): string {
+  return FRAME_TEXT[answerLanguage(report)].unopened;
+}
 
 const READY_TIMEOUT_MS = 20_000;
 const POLL_INTERVAL_MS = 50;
@@ -65,7 +85,8 @@ function waitFor(check: () => boolean, timeoutMs: number, label: string): Promis
     const startedAt = Date.now();
     const tick = () => {
       if (check()) return resolve();
-      if (Date.now() - startedAt > timeoutMs) return reject(new Error(`Export timed out: ${label}`));
+      if (Date.now() - startedAt > timeoutMs)
+        return reject(new Error(`Export timed out: ${label}`));
       setTimeout(tick, POLL_INTERVAL_MS);
     };
     tick();
@@ -164,6 +185,7 @@ export async function renderExportDocument({
 }): Promise<ExportDocumentHandle> {
   const { css, externalHrefs } = collectAppStyles();
   const origin = window.location.origin;
+  const frameText = FRAME_TEXT[answerLanguage(report)];
 
   const iframe = document.createElement('iframe');
   // Offscreen but LAID OUT. Not `display:none`, not `visibility:hidden`: Recharts
@@ -181,7 +203,7 @@ export async function renderExportDocument({
     'opacity:0',
     'pointer-events:none',
   ].join(';');
-  iframe.title = 'Report export';
+  iframe.title = frameText.frame;
 
   const ready = new Promise<void>((resolve) => {
     iframe.addEventListener('load', () => resolve(), { once: true });
@@ -196,7 +218,7 @@ export async function renderExportDocument({
   const doc = iframe.contentDocument;
   if (!doc) {
     iframe.remove();
-    throw new Error('Could not open the export document.');
+    throw new Error(frameText.unopened);
   }
 
   for (const href of externalHrefs) {
@@ -211,7 +233,7 @@ export async function renderExportDocument({
   doc.head.appendChild(style);
 
   const titleNode = doc.createElement('title');
-  titleNode.textContent = title ?? 'Performance Report';
+  titleNode.textContent = title ?? frameText.title;
   doc.head.appendChild(titleNode);
 
   let root: Root | undefined;

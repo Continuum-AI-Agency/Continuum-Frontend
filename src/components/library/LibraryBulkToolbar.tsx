@@ -199,7 +199,7 @@ export function LibraryBulkToolbar({
   async function createAndTag() {
     const name = newProjectName.trim();
     if (!name) return;
-    await run('Created project and tagged', async () => {
+    await run(translateUi('bulkCreatedProjectAndTagged'), async () => {
       const project = await createProject.mutateAsync({ name, adAccountIds: [], campaignIds: [] });
       await tagIntoProject.mutateAsync({
         projectId: project.id,
@@ -373,8 +373,12 @@ export function LibraryBulkToolbar({
             className="h-7"
             disabled={Boolean(busy)}
             onClick={() =>
-              void run('Assignee field added', async () => {
-                await createCustomField({ brandId, name: 'Assignee', type: 'user' });
+              void run(translateUi('bulkAssigneeFieldAdded'), async () => {
+                await createCustomField({
+                  brandId,
+                  name: translateUi('bulkAssigneeFieldName'),
+                  type: 'user',
+                });
               })
             }
           >
@@ -412,7 +416,7 @@ export function LibraryBulkToolbar({
         variant="outline"
         disabled={!collectionId || Boolean(busy)}
         onClick={() =>
-          void run('Added to collection', () =>
+          void run(translateUi('bulkAddedToCollection'), () =>
             writeChunked((chunk) =>
               mutateCollectionMembershipOperation(client(), {
                 brandId,
@@ -433,7 +437,7 @@ export function LibraryBulkToolbar({
           variant="outline"
           disabled={Boolean(busy)}
           onClick={() =>
-            void run('Removed from collection', () =>
+            void run(translateUi('bulkRemovedFromCollection'), () =>
               writeChunked((chunk) =>
                 mutateCollectionMembershipOperation(client(), {
                   brandId,
@@ -465,7 +469,7 @@ export function LibraryBulkToolbar({
               placeholder={translateUi('project_98595978')}
               items={{
                 ...Object.fromEntries(projects.map((project) => [project.id, project.name])),
-                [NEW_PROJECT]: 'New project…',
+                [NEW_PROJECT]: translateUi('new_project_cf8d3c2d'),
               }}
             />
           </SelectTrigger>
@@ -485,7 +489,7 @@ export function LibraryBulkToolbar({
           className="h-7"
           disabled={!projectId || Boolean(busy)}
           onClick={() =>
-            void run('Tagged into project', () =>
+            void run(translateUi('bulkTaggedIntoProject'), () =>
               tagIntoProject.mutateAsync({
                 projectId,
                 entityType: 'asset',
@@ -506,7 +510,7 @@ export function LibraryBulkToolbar({
           className="h-7 text-muted-foreground"
           disabled={!projectId || Boolean(busy)}
           onClick={() =>
-            void run('Removed from project', () =>
+            void run(translateUi('bulkRemovedFromProject'), () =>
               untagFromProject.mutateAsync({
                 projectId,
                 entityType: 'asset',
@@ -570,7 +574,7 @@ export function LibraryBulkToolbar({
           className="h-7"
           disabled={!tag.trim() || Boolean(busy)}
           onClick={() =>
-            void run('Tags updated', async () => {
+            void run(translateUi('bulkTagsUpdated'), async () => {
               const addTags = [tag.trim()];
               await writeChunked((chunk) =>
                 bulkUpdateAssetTagsOperation(client(), { brandId, assetIds: chunk, addTags }),
@@ -594,10 +598,10 @@ export function LibraryBulkToolbar({
             <SelectValue
               placeholder={translateUi('review_status_a410d701')}
               items={{
-                draft: 'Draft',
-                in_review: 'In review',
-                needs_changes: 'Needs changes',
-                approved: 'Approved',
+                draft: translateUi('draft_ebf12ef4'),
+                in_review: translateUi('in_review_c3905914'),
+                needs_changes: translateUi('needs_changes_17fa92a7'),
+                approved: translateUi('approved_87b42e40'),
               }}
             />
           </SelectTrigger>
@@ -615,7 +619,7 @@ export function LibraryBulkToolbar({
           className="h-7"
           disabled={!reviewStatus || Boolean(busy)}
           onClick={() =>
-            void run('Review status updated', () =>
+            void run(translateUi('bulkReviewStatusUpdated'), () =>
               writeChunked((chunk) =>
                 bulkTransitionAssetReviewOperation(client(), {
                   brandId,
@@ -675,7 +679,7 @@ export function LibraryBulkToolbar({
             className="h-7"
             disabled={!selectedField || fieldValue === null || Boolean(busy)}
             onClick={() =>
-              void run('Field updated', () =>
+              void run(translateUi('bulkFieldUpdated'), () =>
                 writeChunked((chunk) =>
                   bulkSetAssetFieldValueOperation(client(), {
                     brandId,
@@ -698,7 +702,7 @@ export function LibraryBulkToolbar({
         variant="outline"
         disabled={Boolean(busy)}
         onClick={() =>
-          void run('Share box ready', async () => {
+          void run(translateUi('bulkShareBoxReady'), async () => {
             const link = await createShareLink({
               brandId,
               scope: 'selection',
@@ -726,13 +730,15 @@ export function LibraryBulkToolbar({
         variant="outline"
         disabled={Boolean(busy) || assetIds.length === 0}
         onClick={() =>
-          void run('Marked as Element', async () => {
+          void run(translateUi('bulkMarkedAsElement'), async () => {
             await createElement({
               brandId,
               name:
                 assetIds.length === 1
-                  ? 'Library Element'
-                  : `Library Element (${Math.min(assetIds.length, ELEMENT_MEMBER_LIMIT)})`,
+                  ? translateUi('bulkElementName')
+                  : translateUi('bulkElementNameCount', {
+                      count: Math.min(assetIds.length, ELEMENT_MEMBER_LIMIT),
+                    }),
               category: 'general',
               memberAssetIds: assetIds.slice(0, ELEMENT_MEMBER_LIMIT),
             });
@@ -771,7 +777,7 @@ export function LibraryBulkToolbar({
             <AlertDialogAction
               onClick={() => {
                 setConfirmingDelete(false);
-                void run('Deleted', async () => {
+                void run(translateUi('bulkDeleted'), async () => {
                   await writeChunked((chunk) =>
                     bulkDeleteAssetsOperation(client(), { brandId, assetIds: chunk }),
                   );

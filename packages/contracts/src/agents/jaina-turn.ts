@@ -19,6 +19,7 @@ import {
 } from '../billing/index';
 import { jainaLiveContextSchema } from '../live/agentCanvas';
 import { liveSelectionSchema } from '../live/ask';
+import { executionPlanKindSchema } from '../live/executions';
 import {
   organicAccountIdSchema,
   organicAccountLabelSchema,
@@ -128,6 +129,8 @@ export const jainaTurnContextSchema = z.object({
   timezone: z.string().min(1).max(64).optional(),
   locale: jainaTurnLocaleSchema.optional(),
   live: jainaLiveContextSchema.optional(),
+  /** The opt-in Ejecutar cards this chat draws (EXECUTION_OPT_IN_KINDS); the paid leg reads it. */
+  planKinds: z.array(executionPlanKindSchema).max(8).optional(),
   /** The module part the person pointed at: a routing signal and the paid leg's focus. */
   selection: liveSelectionSchema.optional(),
   dataScope: jainaTurnDataScopeSchema.optional(),

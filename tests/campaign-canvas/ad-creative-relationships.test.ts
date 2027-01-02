@@ -60,8 +60,10 @@ describe('ad and creative compatibility rules', () => {
     expect(isAdFormatCompatibleWithCreativeType('IMAGE', 'video')).toBe(false);
     expect(isAdFormatCompatibleWithCreativeType('VIDEO', 'video')).toBe(true);
     expect(isAdFormatCompatibleWithCreativeType('VIDEO', 'image')).toBe(false);
-    expect(isAdFormatCompatibleWithCreativeType('CAROUSEL', 'image')).toBe(true);
-    expect(isAdFormatCompatibleWithCreativeType('CAROUSEL', 'video')).toBe(true);
+    // A carousel is its own creative type: its cards, not a single image or video.
+    expect(isAdFormatCompatibleWithCreativeType('CAROUSEL', 'carousel')).toBe(true);
+    expect(isAdFormatCompatibleWithCreativeType('CAROUSEL', 'image')).toBe(false);
+    expect(isAdFormatCompatibleWithCreativeType('CAROUSEL', 'video')).toBe(false);
   });
 
   test('returns allowed creative types for ad format', () => {
@@ -71,16 +73,9 @@ describe('ad and creative compatibility rules', () => {
   });
 
   test('returns allowed ad formats for creative type', () => {
-    expect(getAllowedAdFormatsForCreativeType('image')).toEqual([
-      'IMAGE',
-      'CAROUSEL',
-      'COLLECTION',
-    ]);
-    expect(getAllowedAdFormatsForCreativeType('video')).toEqual([
-      'VIDEO',
-      'CAROUSEL',
-      'COLLECTION',
-    ]);
+    expect(getAllowedAdFormatsForCreativeType('image')).toEqual(['IMAGE', 'COLLECTION']);
+    expect(getAllowedAdFormatsForCreativeType('video')).toEqual(['VIDEO', 'COLLECTION']);
+    expect(getAllowedAdFormatsForCreativeType('carousel')).toEqual(['CAROUSEL']);
   });
 });
 

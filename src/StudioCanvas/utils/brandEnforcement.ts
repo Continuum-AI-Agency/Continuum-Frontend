@@ -13,7 +13,14 @@ import {
   type DesignSection,
   expandBrandBookPieces,
 } from '@continuum/contracts';
-import { presentBrandBookPiece } from '@/lib/brands/generationConfigPresentation';
+import type { useTranslations } from 'next-intl';
+import {
+  type BrandBookPiecePresentation,
+  presentBrandBookPiece,
+} from '@/lib/brands/generationConfigPresentation';
+
+/** The canvas's translator; without one these helpers keep their English wording. */
+type StudioText = ReturnType<typeof useTranslations<'studio'>>;
 
 export { BRAND_BOOK_PIECE_LABELS } from '@/lib/brands/generationConfigPresentation';
 
@@ -40,8 +47,15 @@ export function brandBookMode(pieces: BrandBookPieceKind[] | undefined): BrandBo
 }
 
 /** "Full" / "Light" / "Off" / "2 pieces" — short enough for the node chip. */
-export function brandBookModeLabel(pieces: BrandBookPieceKind[] | undefined): string {
+export function brandBookModeLabel(
+  pieces: BrandBookPieceKind[] | undefined,
+  translate?: StudioText,
+): string {
   const mode = brandBookMode(pieces);
+  if (translate) {
+    const count = mode === 'custom' ? enforcedConcretePieces(pieces).length : 0;
+    return translate('groundingBrandMode', { mode, count });
+  }
   if (mode === 'custom') {
     const count = enforcedConcretePieces(pieces).length;
     return `${count} ${count === 1 ? 'piece' : 'pieces'}`;
@@ -61,8 +75,16 @@ const BRAND_BOOK_PIECE_LABELS_LOWER: Record<BrandBookPieceKind, string> = {
 };
 
 /** What the mode means, for a tooltip or a header's muted half. */
-export function brandBookModeDetail(pieces: BrandBookPieceKind[] | undefined): string {
+export function brandBookModeDetail(
+  pieces: BrandBookPieceKind[] | undefined,
+  translate?: StudioText,
+): string {
   const mode = brandBookMode(pieces);
+  if (translate) {
+    if (mode === 'off') return translate('groundingBrandOff');
+    const shown = mode === 'full' ? (['full'] as const) : enforcedConcretePieces(pieces);
+    return shown.map((piece) => translate('brandBookPieceLower', { kind: piece })).join(', ');
+  }
   if (mode === 'full') return 'the whole brand book';
   if (mode === 'off') return 'no brand guidance';
   return enforcedConcretePieces(pieces)
@@ -82,11 +104,47 @@ export function groundingChipLabel(
   pieces: BrandBookPieceKind[] | undefined,
   skillCount: number,
   directionCount: number | null = null,
+  translate?: StudioText,
 ): string {
+  if (translate) {
+    const parts = [
+      translate('groundingChipBrand', { mode: brandBookModeLabel(pieces, translate) }),
+    ];
+    if (directionCount !== null) {
+      parts.push(translate('groundingChipDirection', { count: directionCount }));
+    }
+    if (skillCount > 0) parts.push(translate('groundingChipSkills', { count: skillCount }));
+    return parts.join(' · ');
+  }
   const parts = [`Brand · ${brandBookModeLabel(pieces)}`];
   if (directionCount !== null) parts.push(`Direction ${directionCount}`);
   if (skillCount > 0) parts.push(`Skills ${skillCount}`);
   return parts.join(' · ');
+}
+
+/**
+ * A brand-book piece as the canvas shows it: the shared presentation with the label in the
+ * reader's language. The whole book's description names each piece, so it is rebuilt from
+ * the translated labels rather than the shared English ones.
+ */
+export function localizedBrandBookPiece(
+  tokens: BrandMdTokens | null | undefined,
+  kind: BrandBookPieceKind,
+  translate: StudioText,
+): BrandBookPiecePresentation | null {
+  const presentation = presentBrandBookPiece(tokens, kind);
+  if (!presentation) return null;
+  const label = translate('brandBookPieceLabel', { kind });
+  if (kind !== 'full') return { ...presentation, label };
+  const description = CONCRETE_BRAND_BOOK_PIECES.map((piece) =>
+    presentBrandBookPiece(tokens, piece),
+  )
+    .filter((piece): piece is BrandBookPiecePresentation => piece !== null)
+    .map(
+      (piece) => `${translate('brandBookPieceLabel', { kind: piece.kind })}: ${piece.description}`,
+    )
+    .join(' · ');
+  return { ...presentation, label, description };
 }
 
 export function effectiveBrandBookPieces(

@@ -59,6 +59,13 @@ describe('useExecuteTabCount', () => {
     await waitFor(() => expect(shown()).toBe('45'));
   });
 
+  it('reads the Executions with the plan kinds this Frontend draws, so a portfolio plan is counted', async () => {
+    draw();
+    await waitFor(() => expect(paths.some((p) => p.startsWith('/api/live/execute/executions'))).toBe(true));
+    const list = paths.find((p) => p.startsWith('/api/live/execute/executions')) ?? '';
+    expect(new URL(list, 'http://x').searchParams.get('planKinds')).toBe('optimizer_portfolio');
+  });
+
   it('shows no number when the proposals cannot be read', async () => {
     countFails = 'unreadable';
     draw();

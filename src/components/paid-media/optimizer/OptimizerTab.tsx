@@ -26,8 +26,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { jainaPromptHref } from '@/lib/jaina/deepLink';
 import type { PaidMediaPlatform } from '@/lib/paid-media/performance-types';
 import { cn } from '@/lib/utils';
-import { EasyfitDashboard } from './dashboard/EasyfitDashboard';
-import { isEasyfitBrand } from './dashboard/easyfitBrand';
+import { ClientCrmDashboard } from './dashboard/ClientCrmDashboard';
+import { isClientCrmBrand } from './dashboard/crmBrand';
 import { useDashboardCopy } from './dashboard/i18n/useDashboardLocale';
 import { pendingWorkCount } from './reportModel';
 import { AccountAutomations } from './sections/account/AccountAutomations';
@@ -565,7 +565,7 @@ export function OptimizerTab({
 
   // The Marca Uno dashboard exists only on the Marca Uno brands; a `dashboard` link opened on any
   // other brand lands on the Overview instead of an empty tab.
-  const showsDashboard = isEasyfitBrand(brandId);
+  const showsDashboard = isClientCrmBrand(brandId);
   const activeView = view === 'dashboard' && !showsDashboard ? 'overview' : view;
   const showsOverviewChrome = activeView === 'overview';
   // The line variant hangs its underline 5px below the trigger; here it sits on the bar's hairline.
@@ -712,7 +712,7 @@ export function OptimizerTab({
           value="dashboard"
           className="min-h-0 overflow-y-auto px-[var(--app-shell-pad-inline)] py-3"
         >
-          <EasyfitDashboard brandId={brandId} />
+          <ClientCrmDashboard brandId={brandId} />
         </TabsContent>
       ) : null}
     </Tabs>

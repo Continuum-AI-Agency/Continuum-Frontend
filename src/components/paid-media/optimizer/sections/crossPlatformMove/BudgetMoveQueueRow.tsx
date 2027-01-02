@@ -50,8 +50,10 @@ import {
   type QueuedMove,
 } from './queuedMoveModel';
 
-function platformList(platforms: QueuedMove['from']): string {
-  return platforms.map((platform) => PLATFORM_NAMES[platform]).join(' and ');
+function platformList(platforms: QueuedMove['from'], uiLocale: UiLocale = 'en'): string {
+  return new Intl.ListFormat(uiLocale, { style: 'long', type: 'conjunction' }).format(
+    platforms.map((platform) => PLATFORM_NAMES[platform]),
+  );
 }
 
 export function moveTitle(
@@ -62,8 +64,8 @@ export function moveTitle(
   return uiTranslate
     ? uiTranslate('helper_a66bbcfe1c8b', {
         v0: formatMinorExact(move.amountMinor, move.currency, uiLocale),
-        v1: platformList(move.from),
-        v2: platformList(move.to),
+        v1: platformList(move.from, uiLocale),
+        v2: platformList(move.to, uiLocale),
       })
     : `Move ${formatMinorExact(move.amountMinor, move.currency, uiLocale)}/day from ${platformList(move.from)} to ${platformList(move.to)}`;
 }
@@ -77,10 +79,14 @@ const TONE_CLASS: Record<CardActionVerdict['tone'], string> = {
   failed: 'border-destructive/40 bg-destructive/10 text-destructive',
 };
 
-const UNREACHABLE: CardActionVerdict = {
-  tone: 'failed',
-  text: 'We could not reach the optimizer. Nothing was written.',
-};
+function unreachable(uiTranslate?: ScaleCopy): CardActionVerdict {
+  return {
+    tone: 'failed',
+    text: uiTranslate
+      ? uiTranslate('moveUnreachable')
+      : 'We could not reach the optimizer. Nothing was written.',
+  };
+}
 
 /** previewVerdict speaks for one Google write; a move's dry run checked every leg. */
 function movePreviewVerdict(
@@ -92,7 +98,9 @@ function movePreviewVerdict(
   if (response?.results[0]?.status === 'would_apply') {
     return {
       tone: 'ok',
-      text: 'Every leg checked out against its platform and would go through. Nothing changes until you confirm.',
+      text: uiTranslate
+        ? uiTranslate('moveEveryLegChecked')
+        : 'Every leg checked out against its platform and would go through. Nothing changes until you confirm.',
     };
   }
   return previewVerdict(response, currency, uiTranslate, uiLocale);
@@ -164,7 +172,7 @@ function ApproveMove({
       setPreview(movePreviewVerdict(response, move.currency, uiText, uiLocale));
       setCanConfirm(response?.results[0]?.status === 'would_apply');
     } catch {
-      setPreview(UNREACHABLE);
+      setPreview(unreachable(uiText));
     }
     setPhase('checked');
   };
@@ -176,7 +184,7 @@ function ApproveMove({
       setResult(resultVerdict(response, move.currency, uiText, uiLocale));
       if (response?.results[0]?.status === 'applied') onApplied?.();
     } catch {
-      setResult(UNREACHABLE);
+      setResult(unreachable(uiText));
     }
     setPhase('done');
   };

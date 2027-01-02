@@ -79,16 +79,17 @@ export function CreativeInsightsPage({
       standing: nextRows,
       angleByAd,
       verdicts,
+      uiTranslate: uiText,
     });
     const angleLabelByAd = new Map<string, string>();
     for (const [adId, angleId] of angleByAd) {
-      const label = angleLabel(angleId);
+      const label = angleLabel(angleId, uiText);
       if (label) angleLabelByAd.set(adId, label);
     }
     return {
       angleRows,
       nextRows,
-      neverTested: neverTestedAngles(angleByAd, scopedRows),
+      neverTested: neverTestedAngles(angleByAd, scopedRows, uiText),
       read: composeAngleRead(angleRows, nextRows, uiText),
       verdicts,
       angleLabelByAd,

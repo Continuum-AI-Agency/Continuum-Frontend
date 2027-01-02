@@ -1,4 +1,5 @@
 import type { ApiRenderJob } from '@continuum/contracts';
+import type { useTranslations } from 'next-intl';
 
 // One Render click is one batch: every job createBatch made shares its `batchId`. A job with
 // none (a row from before batches were stored) is a batch of one. Grouped over the pages the
@@ -52,7 +53,10 @@ const latest = (batch: RenderBatch) =>
   batch.jobs.reduce((max, job) => (job.createdAt > max ? job.createdAt : max), '');
 
 /** What is still happening reads first, then what went wrong, then done. */
-export function batchStatus(batch: RenderBatch): {
+export function batchStatus(
+  batch: RenderBatch,
+  translate: ReturnType<typeof useTranslations<'forge'>>,
+): {
   label: string;
   tone: 'warning' | 'destructive' | 'success';
   busy: boolean;
@@ -71,14 +75,23 @@ export function batchStatus(batch: RenderBatch): {
         )
       : null;
     return {
-      label: `${batch.inFlight} of ${total} rendering${percent === null ? '' : ` · ${percent}%`}`,
+      label:
+        percent === null
+          ? translate('batchRendering', { inFlight: batch.inFlight, total })
+          : translate('batchRenderingPercent', { inFlight: batch.inFlight, total, percent }),
       tone: 'warning',
       busy: true,
     };
   }
-  if (batch.failed === total) return { label: 'failed', tone: 'destructive', busy: false };
-  if (batch.failed > 0) {
-    return { label: `${batch.failed} of ${total} failed`, tone: 'destructive', busy: false };
+  if (batch.failed === total) {
+    return { label: translate('batchFailed'), tone: 'destructive', busy: false };
   }
-  return { label: 'finished', tone: 'success', busy: false };
+  if (batch.failed > 0) {
+    return {
+      label: translate('batchFailedSome', { failed: batch.failed, total }),
+      tone: 'destructive',
+      busy: false,
+    };
+  }
+  return { label: translate('batchFinished'), tone: 'success', busy: false };
 }

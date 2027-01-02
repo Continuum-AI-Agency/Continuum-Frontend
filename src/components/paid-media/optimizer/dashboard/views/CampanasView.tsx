@@ -2,10 +2,10 @@
 // campaign, and which ad accounts carry spend (docs/05 §4).
 
 import type {
-  EasyfitChipThreshold,
-  EasyfitChipThresholds,
-  EasyfitDashboardPayload,
-} from '@continuum/contracts';
+  ClientCrmChipThreshold,
+  ClientCrmChipThresholds,
+  ClientCrmDashboardPayload,
+} from '@/lib/api/clientCrm.contracts';
 import { formatMonth, formatMxn, formatNumber, formatPct } from '../dashboardFormat';
 import { useDashboardCopy } from '../i18n/useDashboardLocale';
 import { CostChip } from '../parts/CostChip';
@@ -16,14 +16,14 @@ export function CampanasView({
   payload,
   thresholds,
 }: {
-  payload: EasyfitDashboardPayload;
-  thresholds: EasyfitChipThresholds;
+  payload: ClientCrmDashboardPayload;
+  thresholds: ClientCrmChipThresholds;
 }) {
   const { locale, t } = useDashboardCopy();
   const count = (value: number | null) => formatNumber(value, locale);
   const money = (value: number | null) => formatMxn(value, locale);
   const { google, cuentas_meta: metaAccounts, otra_cuenta: otherAccount } = payload;
-  const signupCost = (value: number | null, threshold: EasyfitChipThreshold) => (
+  const signupCost = (value: number | null, threshold: ClientCrmChipThreshold) => (
     <CostChip emptyLabel={t.states.noSignups} threshold={threshold} value={value} />
   );
 

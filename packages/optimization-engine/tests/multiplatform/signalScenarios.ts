@@ -1,5 +1,5 @@
 // Escenarios 31–40 (wave 8): the platform-only rules over REAL Vivo 47 search terms, keywords
-// and bidding, REAL Tangassi PMax coverage, REAL Easy Fit organic TikTok posts and DOC_SHAPED
+// and bidding, REAL Tangassi PMax coverage, REAL Marca Uno organic TikTok posts and DOC_SHAPED
 // TikTok creatives — through evaluatePlatformSignals, the one entry point the Optimizer calls.
 // Each threshold is asserted on both sides; where the recording sits on one side only, the
 // other side is the same row with ONE named field changed, and the check label says so.
@@ -17,8 +17,8 @@ import {
   type PlatformSignalsEvaluation,
 } from '../../src';
 import {
-  easyFitTikTokSignals,
-  easyFitTikTokSnapshots,
+  marcaUnoTikTokSignals,
+  marcaUnoTikTokSnapshots,
   tangassiSignals,
   tangassiSnapshots,
   vivo47Signals,
@@ -394,10 +394,10 @@ export function runSignalScenarios(rec: Recorder): void {
   }
 
   // -------------------------------------------------------------------------
-  // TikTok — Easy Fit (DOC_SHAPED ads, REAL organic posts)
+  // TikTok — Marca Uno (DOC_SHAPED ads, REAL organic posts)
   // -------------------------------------------------------------------------
-  const tt = easyFitTikTokSignals();
-  const ttSnaps = easyFitTikTokSnapshots();
+  const tt = marcaUnoTikTokSignals();
+  const ttSnaps = marcaUnoTikTokSnapshots();
   const ttCtx = (over: Partial<PlatformSignalsContext> = {}): PlatformSignalsContext => ({
     cpaTarget: MXN(35),
     now: '2026-10-01T12:00:00Z',
@@ -459,7 +459,7 @@ export function runSignalScenarios(rec: Recorder): void {
     );
   }
 
-  // 38 — T5 Spark candidate (REAL organic posts of @easyfit_oficial)
+  // 38 — T5 Spark candidate (REAL organic posts of @marcauno_oficial)
   {
     const r = evaluate(tt, ttCtx({ now: '2026-09-02T15:46:08Z' }));
     rec.check(
@@ -471,7 +471,7 @@ export function runSignalScenarios(rec: Recorder): void {
     const t5 = fresh.recommendations.filter((x) => x.rule === 'T5');
     const card = t5[0]?.platform_card;
     rec.check(
-      'e38: 48 h after "Entrena en Easy Fit desde $12 al mes" (185,270 views ≥ the 13-post P90 of 181,442) → T5 in the account\'s best lead ad group',
+      'e38: 48 h after "Entrena en Marca Uno desde $12 al mes" (185,270 views ≥ the 13-post P90 of 181,442) → T5 in the account\'s best lead ad group',
       t5.length === 1 &&
         card?.variant === 'tiktok_spark_candidate' &&
         card.post_id === '7672684072287603988' &&

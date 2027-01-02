@@ -28,11 +28,12 @@ import {
   type LecturaMark,
   type LecturaModel,
   type LecturaRow,
+  type LevelNoun,
   lecturaMoney,
+  levelNounOf,
   prefersLecturaTable,
 } from '@/lib/campaign-canvas/lectura';
 import {
-  type CampaignLevelWord,
   type CampaignPlatform,
   type PlatformLabels,
   platformLabelsOf,
@@ -73,15 +74,8 @@ const SLICE_LABEL_KEY = {
   new: 'new_paused_95c8721',
 } as const satisfies Record<BudgetSlice['tone'], string>;
 
-/** The platform's word for a level, as the select value the catalog's messages switch on. */
-export type LevelNoun = 'campaign' | 'adSet' | 'adGroup' | 'assetGroup' | 'ad' | 'asset';
-
-export const levelNounOf = (labels: PlatformLabels, level: CampaignLevelWord): LevelNoun => {
-  if (level === 'campaign') return 'campaign';
-  if (level === 'ad') return labels.hasAds ? 'ad' : 'asset';
-  if (labels.platform === 'meta') return 'adSet';
-  return labels.hasAds ? 'adGroup' : 'assetGroup';
-};
+// The platform's word for a level lives beside the model now; re-exported for the views.
+export { type LevelNoun, levelNounOf };
 
 /** Whose campaign this is — Meta, Google Search, Google PMax, TikTok — beside the header. */
 export function PlatformChip({ platform }: { platform: CampaignPlatform }) {
@@ -329,7 +323,7 @@ export function LecturaAdSetCard({
         <BudgetLine adSet={adSet} currency={currency} />
         {adSet.audience ? <span className="min-w-0 break-words">{adSet.audience}</span> : null}
         {adSet.status && !stopped && !DELIVERING_STATUS.has(adSet.status) ? (
-          <span className="opacity-75">{humanStatus(adSet.status)}</span>
+          <span className="opacity-75">{humanStatus(adSet.status, uiText)}</span>
         ) : null}
         {adSet.stopsWithParent ? <span>{uiText('stops_with_its_campaign_ceccf6a')}</span> : null}
       </div>

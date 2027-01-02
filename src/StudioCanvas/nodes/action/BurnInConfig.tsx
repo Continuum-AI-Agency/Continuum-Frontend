@@ -20,7 +20,6 @@
 // rather than being moved somewhere friendlier. The panel says so instead of implying otherwise.
 
 import {
-  BRAND_TYPE_SOURCE_LABEL,
   BURN_IN_ANCHORS,
   type BurnInAnchor,
   type DesignToken,
@@ -55,6 +54,7 @@ import {
   snapToAnchor,
 } from '../../utils/actions/burnInPlacement';
 import {
+  brandTypeFrom,
   createMeasurer,
   describeHeadlineFaces,
   describeHeadlineInk,
@@ -467,15 +467,13 @@ export function BurnInConfig({
             data-testid="burn-in-type-source"
             data-type-source={faces.source}
           >
-            {describeHeadlineFaces(faces)}
+            {describeHeadlineFaces(faces, translateUi)}
           </span>
         </div>
         <p className="text-2xs text-muted-foreground">
           {faces.source === 'fallback'
             ? translateUi('no_typeface_was_found_in_this_brand_e6461caf')
-            : translateUi('read_from_value0_the_headline_is_se_b28a7478', {
-                value0: String(BRAND_TYPE_SOURCE_LABEL[faces.source]),
-              })}
+            : translateUi('burnInTypeReadFrom', { from: brandTypeFrom(faces.source, translateUi) })}
         </p>
       </section>
 
@@ -535,7 +533,7 @@ export function BurnInConfig({
         </div>
         <p className="text-2xs text-muted-foreground" data-testid="burn-in-ink-source">
           {ink
-            ? `${describeHeadlineInk(ink)}. ${
+            ? `${describeHeadlineInk(ink, translateUi)}. ${
                 inkHex
                   ? translateUi('a_hand_picked_colour_stays_this_col_47114c7c')
                   : translateUi('the_token_is_a_reference_so_re_tint_aa2ca2f3')

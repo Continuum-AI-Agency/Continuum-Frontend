@@ -131,7 +131,9 @@ export function CanvasCreditsMeter({ credits }: { credits: CanvasCreditsView }) 
               v0: String(formatUsd(0.01, 'usd', uiLocale)),
               v1: String(
                 credits.overageCapUsd !== null
-                  ? `, up to ${formatUsd(credits.overageCapUsd, 'usd', uiLocale)} a month`
+                  ? tUi('creditsOverageCap', {
+                      cap: formatUsd(credits.overageCapUsd, 'usd', uiLocale),
+                    })
                   : '',
               ),
             })

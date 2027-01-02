@@ -68,6 +68,7 @@ export function useCanvasView(
   hint: string | null;
   dismissHint: () => void;
 } {
+  const uiText = useTranslations('scale');
   const isPhone = usePhoneViewport();
   const [stored, setStored] = React.useState<Partial<Record<CanvasViewContext, CanvasView>>>({});
   const [hintDismissed, setHintDismissed] = React.useState(true);
@@ -109,7 +110,12 @@ export function useCanvasView(
     () => setTask((current) => nextCanvasViewTask(current, { type: 'task', context: 'manual' })),
     [],
   );
-  const hint = canvasViewHintOf({ context: task.context, decision, dismissed: hintDismissed });
+  const hint = canvasViewHintOf({
+    context: task.context,
+    decision,
+    dismissed: hintDismissed,
+    uiTranslate: uiText,
+  });
   return { view: decision.view, setView, isPhone, startEditing, openByHand, hint, dismissHint };
 }
 

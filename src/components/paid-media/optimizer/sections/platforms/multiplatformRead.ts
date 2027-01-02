@@ -1,3 +1,7 @@
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
+
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
+
 // What every multi-platform read does when its RPC is not deployed yet. The migrations that
 // create optimizer_get_account_platform_metrics, optimizer_get_portfolio_metrics and the
 // attribution RPCs ship separately from the Frontend, so for a while the page runs against a
@@ -18,6 +22,13 @@ export function isMissingRpcError(error: unknown): boolean {
 
 /** The one sentence every multi-platform surface shows while its RPC is missing. */
 export const MULTIPLATFORM_UNAVAILABLE_TITLE = "Multi-platform numbers aren't available yet";
+
+/** MULTIPLATFORM_UNAVAILABLE_TITLE in the page's language; English without a translator. */
+export function multiplatformUnavailableTitle(uiTranslate?: ScaleCopy): string {
+  return uiTranslate
+    ? uiTranslate('multiplatformUnavailableTitle')
+    : MULTIPLATFORM_UNAVAILABLE_TITLE;
+}
 
 /** Thrown by a multi-platform fetcher when isMissingRpcError holds, so a query can tell
  *  "not deployed" from "failed" without retrying a function that will not appear. */

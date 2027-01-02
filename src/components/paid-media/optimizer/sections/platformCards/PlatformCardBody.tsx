@@ -27,7 +27,6 @@ import {
   bidCooldownNote,
   bidTargetLabel,
   budgetProjectionLabel,
-  COST_CAP_CBO_NOTE,
   CROSS_PLATFORM_APPROVAL_NOTE,
   codeLabel,
   costCapCooldownNote,
@@ -642,15 +641,15 @@ function VariantEvidence({
             </div>
           </dl>
           <p className="text-muted-foreground text-xs" data-testid="platform-card-cost-cap-step">
-            {costCapStepNote(card)}
+            {costCapStepNote(card, uiText, uiLocale)}
           </p>
           {card.strategy_owner === 'campaign' ? (
             <p className="text-muted-foreground text-xs" data-testid="platform-card-cost-cap-cbo">
-              {COST_CAP_CBO_NOTE}
+              {uiText('platformCostCapCboNote')}
             </p>
           ) : null}
           <p className="text-muted-foreground text-xs" data-testid="platform-card-cooldown">
-            {costCapCooldownNote(card.days_since_last_change)}
+            {costCapCooldownNote(card.days_since_last_change, uiText)}
           </p>
         </div>
       );

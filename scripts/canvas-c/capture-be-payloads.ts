@@ -15,6 +15,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { CLIENT_CRM_PAUSED_ACCOUNT_KEY } from '../../src/lib/api/clientCrm.contracts';
 
 const BE = process.cwd();
 const imp = async (rel: string) => import(join(BE, rel));
@@ -52,7 +53,7 @@ const { createPaidScaffoldProposeDuplicateTool } = await imp(
 );
 const { startLocalScaffoldDb } = await imp('scripts/jaina-scaffold-p5/localScaffoldDb.ts');
 
-const ACCOUNT = PAUSED_VERIFICATION_ACCOUNTS.easyFit as {
+const ACCOUNT = PAUSED_VERIFICATION_ACCOUNTS[CLIENT_CRM_PAUSED_ACCOUNT_KEY] as {
   adAccountId: string;
   brandId: string;
   label: string;

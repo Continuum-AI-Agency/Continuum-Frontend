@@ -35,7 +35,7 @@ describe('assetShowsCompanionStage', () => {
 
 describe('office documents', () => {
   it('never wait on a companion', () => {
-    expect(formatUsesCompanionPreview('deck.pptx')).toBe(false);
+    expect(formatUsesCompanionPreview('old.ppt')).toBe(false);
     expect(
       assetShowsCompanionStage({ fileName: 'old.xls', mimeType: 'application/vnd.ms-excel' }),
     ).toBe(false);
@@ -46,7 +46,6 @@ describe('office documents', () => {
     expect(officeDocumentType('old.doc', 'application/msword')).toBe('document');
     expect(officeDocumentType('budget.xlsx')).toBe('spreadsheet');
     expect(officeDocumentType('Old.XLS')).toBe('spreadsheet');
-    expect(officeDocumentType('deck.pptx')).toBe('presentation');
     expect(officeDocumentType('old.ppt')).toBe('presentation');
     expect(officeDocumentType('upload', 'application/vnd.ms-powerpoint')).toBe('presentation');
   });
@@ -55,6 +54,9 @@ describe('office documents', () => {
     expect(officeDocumentType('deck.pdf', 'application/pdf')).toBeNull();
     expect(officeDocumentType('clip.mkv', 'video/x-matroska')).toBeNull();
     expect(officeDocumentType('scene.aep')).toBeNull();
+    // A .pptx is a deck with a converted preview of its own, not a download-only file.
+    expect(officeDocumentType('deck.pptx')).toBeNull();
+    expect(formatUsesCompanionPreview('deck.pptx')).toBe(true);
   });
 });
 

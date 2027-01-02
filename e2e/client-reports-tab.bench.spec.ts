@@ -6,6 +6,7 @@ import type { WeeklyClientReport } from '@continuum/contracts';
 import { expect, type Page, test } from '@playwright/test';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
+  assertBenchLocale,
   type MintedSession,
   mintSessionBundleForEmail,
   pinSessionBrand,
@@ -322,6 +323,7 @@ test('Performance → Reports: generate, review, share, refuse, withdraw', async
 
   const session = await mintSessionBundleForEmail(STAFF_EMAIL);
   residue.session = session;
+  assertBenchLocale(session.accessToken, 'en', STAFF_EMAIL);
   residue.preferenceBefore = await preferenceOf(session.userId);
   await context.clearCookies();
   await context.addCookies([

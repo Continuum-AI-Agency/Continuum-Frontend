@@ -5,8 +5,8 @@ import {
   PLAN_CODES,
 } from '@continuum/contracts';
 import type { ToastOptions } from '@/components/ui/ToastProvider';
-import { toast } from '@/components/ui/toast-imperative';
-import { billingHref, creditsHref } from './productAccess';
+import { type ToastTranslator, toast, toastTranslator } from '@/components/ui/toast-imperative';
+import { billingHref, creditsHref, PLAN_NAME } from './productAccess';
 import { trackBillingEvent } from './telemetry';
 import { openTopUp } from './topUp';
 
@@ -14,6 +14,8 @@ import { openTopUp } from './topUp';
 // Canvas balance, with HTTP 402 and the contracts body. This turns that body into the one CTA
 // that fixes it — never a generic "request failed".
 
+// The source words, for a caller with no screen to translate for (tests, a toast raised before
+// ToastProvider mounts). On screen the toast is worded from the `common` catalog.
 const PRODUCT_LABEL: Record<BillingPaymentRequired['product'], string> = {
   studio: 'AI Canvas',
   organic_agent: 'Organic',
@@ -72,37 +74,55 @@ export async function paymentRequiredFetch(
   return response;
 }
 
-/** `from` is the page the refusal happened on: Billing offers the way back after the purchase. */
+/**
+ * `from` is the page the refusal happened on: Billing offers the way back after the purchase.
+ * `t` words the toast in the screen's language; without one it carries the source words and the
+ * body's own sentence.
+ */
 export function paymentRequiredToast(
   body: BillingPaymentRequired,
   navigate: (href: string) => void,
   from?: string,
+  t?: ToastTranslator,
 ): ToastOptions {
   if (body.error === 'credits_exhausted') {
     return {
-      title: 'Out of Canvas credits',
-      description: body.message,
+      title: t ? t('paymentRequiredCreditsTitle') : 'Out of Canvas credits',
+      description: t ? t('m_6a4fddfa17') : body.message,
       variant: 'warning',
       durationMs: 10_000,
       dedupeKey: 'billing-402-credits',
       // The Top up dialog where they are; Settings only when no dialog is mounted.
       action: {
-        label: 'Buy credits',
+        label: t ? t('buy_credits_fd70f8c') : 'Buy credits',
         onClick: () => openTopUp('toast', () => navigate(creditsHref(from))),
       },
     };
   }
+  // A product no self-serve plan sells (planCode null) has nothing to buy, so no button.
+  const plan =
+    body.planCode && (PLAN_CODES as readonly string[]).includes(body.planCode)
+      ? PLAN_NAME[body.planCode]
+      : null;
+  const product = t
+    ? t('paymentRequiredProduct', { product: body.product })
+    : PRODUCT_LABEL[body.product];
   return {
-    title: `${PRODUCT_LABEL[body.product]} isn't on your plan`,
-    description: body.message,
+    title: t ? t('paymentRequiredProductTitle', { product }) : `${product} isn't on your plan`,
+    description: t
+      ? plan
+        ? t('m_0df71412e4', { product, plan })
+        : t('m_ae9e83fb41', { product })
+      : body.message,
     variant: 'warning',
     durationMs: 10_000,
     dedupeKey: `billing-402-${body.product}`,
-    // A product no self-serve plan sells (planCode null) has nothing to buy, so no button.
-    action:
-      body.planCode && (PLAN_CODES as readonly string[]).includes(body.planCode)
-        ? { label: 'Upgrade', onClick: () => navigate(billingHref(body.product, from)) }
-        : undefined,
+    action: plan
+      ? {
+          label: t ? t('paymentRequiredUpgrade') : 'Upgrade',
+          onClick: () => navigate(billingHref(body.product, from)),
+        }
+      : undefined,
   };
 }
 
@@ -121,6 +141,7 @@ export function notifyPaymentRequired(
     paymentRequired,
     (href) => window.location.assign(href),
     `${window.location.pathname}${window.location.search}`,
+    toastTranslator() ?? undefined,
   );
   toast.warning(title, { description, durationMs, dedupeKey, action });
   trackBillingEvent('payment_required_shown', {

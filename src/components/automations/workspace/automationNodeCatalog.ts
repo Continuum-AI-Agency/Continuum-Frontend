@@ -314,15 +314,40 @@ export const automationNodeNeedsBinding = (node: AutomationWorkflowNode): boolea
 const createNodeId = (type: AutomationWorkflowNode['type']) =>
   `${type.replaceAll('.', '-')}-${crypto.randomUUID().slice(0, 8)}`;
 
+/**
+ * A new node with its default label and settings. `translate` words the defaults a person sees
+ * (the label, a report's brief, an email subject) in the screen's language; they are stored as
+ * the node's own text, which its author can then edit.
+ */
 export function createAutomationWorkflowNode({
   type,
   position,
   id = createNodeId(type),
+  translate,
 }: {
   type: AutomationWorkflowNode['type'];
   position: { x: number; y: number };
   id?: string;
+  translate?: ReturnType<typeof useTranslations<'automations'>>;
 }): AutomationWorkflowNode {
+  const copy = (source: string) =>
+    translate ? localizeAutomationsCopy(source, translate) : source;
+  const node = defaultAutomationWorkflowNode({ type, position, id }, copy);
+  return translate ? ({ ...node, label: copy(node.label) } as AutomationWorkflowNode) : node;
+}
+
+function defaultAutomationWorkflowNode(
+  {
+    type,
+    position,
+    id,
+  }: {
+    type: AutomationWorkflowNode['type'];
+    position: { x: number; y: number };
+    id: string;
+  },
+  copy: (source: string) => string,
+): AutomationWorkflowNode {
   const common = {
     id,
     type,
@@ -447,15 +472,15 @@ export function createAutomationWorkflowNode({
         type,
         label: 'Decision report',
         config: {
-          title: 'Automation report',
-          objective: 'Turn the workflow result into a clear, decision-ready report.',
-          audience: 'Brand stakeholders',
+          title: copy('Automation report'),
+          objective: copy('Turn the workflow result into a clear, decision-ready report.'),
+          audience: copy('Brand stakeholders'),
           templateId: 'continuum-report',
           sections: [
             {
               id: 'summary',
-              heading: 'Summary',
-              guidance: 'Lead with material findings and evidence.',
+              heading: copy('Summary'),
+              guidance: copy('Lead with material findings and evidence.'),
               required: true,
             },
           ],
@@ -497,7 +522,7 @@ export function createAutomationWorkflowNode({
         label: 'Email report',
         config: {
           recipients: { memberUserIds: [], externalEmails: [] },
-          subject: 'Continuum automation report',
+          subject: copy('Continuum automation report'),
         },
       };
     case 'action.library_save':
@@ -508,7 +533,7 @@ export function createAutomationWorkflowNode({
         // `collectionId`, not the legacy `folderId` alias: the contracts schema
         // documents that key as parsed-never-authored, and a factory that
         // authors it is the one caller making that untrue.
-        config: { collectionId: null, titleTemplate: 'Automation output' },
+        config: { collectionId: null, titleTemplate: copy('Automation output') },
       };
     case 'action.planner_upsert':
       return {

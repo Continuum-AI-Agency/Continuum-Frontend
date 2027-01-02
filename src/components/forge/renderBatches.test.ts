@@ -1,6 +1,20 @@
 import { describe, expect, test } from 'bun:test';
 import { type ApiRenderJob, apiRenderJobSchema } from '@continuum/contracts';
+import { createTranslator } from 'next-intl';
+import forgeEnMessages from '../../../messages/forge/en.json';
+import forgeEsMessages from '../../../messages/forge/es.json';
 import { batchStatus, groupJobsIntoBatches } from './renderBatches';
+
+const forgeEn = createTranslator({
+  locale: 'en',
+  messages: { forge: forgeEnMessages },
+  namespace: 'forge',
+});
+const forgeEs = createTranslator({
+  locale: 'es',
+  messages: { forge: forgeEsMessages },
+  namespace: 'forge',
+});
 
 const BATCH_A = '00000000-0000-4000-8000-00000000000a';
 const BATCH_B = '00000000-0000-4000-8000-00000000000b';
@@ -84,7 +98,7 @@ describe('batchStatus', () => {
       statuses.map((status) => job({ batchId: BATCH_A, status })),
     );
     if (!batch) throw new Error('no batch');
-    return batchStatus(batch);
+    return batchStatus(batch, forgeEn);
   };
 
   test('reads what is still happening first, then what went wrong', () => {
@@ -110,12 +124,20 @@ describe('batchStatus', () => {
     });
   });
 
+  test('speaks Spanish with the Spanish catalog', () => {
+    const [batch] = groupJobsIntoBatches([
+      job({ batchId: BATCH_A, status: 'finished' }),
+      job({ batchId: BATCH_A, status: 'failed' }),
+    ]);
+    expect(batchStatus(batch!, forgeEs).label).toBe('1 de 2 fallaron');
+  });
+
   test('uses the worker percentage once a render reports it', () => {
     const [batch] = groupJobsIntoBatches([
       job({ batchId: BATCH_A, status: 'rendering', progressPct: 40 }),
       job({ batchId: BATCH_A, status: 'queued', progressPct: null }),
     ]);
-    expect(batchStatus(batch!)).toEqual({
+    expect(batchStatus(batch!, forgeEn)).toEqual({
       label: '2 of 2 rendering · 20%',
       tone: 'warning',
       busy: true,

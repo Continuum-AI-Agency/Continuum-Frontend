@@ -39,7 +39,7 @@ function Pair({ before, after, className }: { before: string; after: string; cla
  */
 export function ProjectionPanel({ projection }: { projection: ChangeProjection }) {
   const uiText = useTranslations('scale');
-  const rows = projectionRowsOf(projection);
+  const rows = projectionRowsOf(projection, uiText);
   const bars = projectionBarsOf(projection);
   return (
     <section
@@ -55,10 +55,10 @@ export function ProjectionPanel({ projection }: { projection: ChangeProjection }
           </span>
         </h3>
         <p className="text-muted-foreground" data-testid="projection-window">
-          {projectionWindowText(projection)}
+          {projectionWindowText(projection, uiText)}
         </p>
         <p className="text-foreground" data-testid="projection-headline">
-          {projectionHeadlineOf(projection)}
+          {projectionHeadlineOf(projection, uiText)}
         </p>
         <p className="text-xs text-muted-foreground" data-testid="projection-first-assumption">
           {projection.assumptions[0]}

@@ -58,8 +58,11 @@ const ES = {
     return time ? `Lo aprobó ${who} · ${time}` : `Lo aprobó ${who}`;
   },
   approveAsAdmin: 'Aprobar como administrador',
-  readBack: (time: string) => `Confirmado al releer · ${time}`,
-  readBackOn: (platform: string, time: string) => `Confirmado al releer ${platform} · ${time}`,
+  // A null time is a card drawn on the server, which cannot say the reader's clock (readerClock.ts).
+  readBack: (time: string | null) =>
+    time ? `Confirmado al releer · ${time}` : 'Confirmado al releer',
+  readBackOn: (platform: string, time: string | null) =>
+    time ? `Confirmado al releer ${platform} · ${time}` : `Confirmado al releer ${platform}`,
   sentUnconfirmed: (platform: string) =>
     `${platform} recibió el cambio, pero al releerlo no se pudo confirmar. Revísalo en ${platform} o deshazlo.`,
   undoUnconfirmed: (platform: string) =>
@@ -111,8 +114,11 @@ const EN: typeof ES = {
     return time ? `Approved by ${who} · ${time}` : `Approved by ${who}`;
   },
   approveAsAdmin: 'Approve as admin',
-  readBack: (time) => `Confirmed on read-back · ${time}`,
-  readBackOn: (platform, time) => `Confirmed on reading ${platform} back · ${time}`,
+  readBack: (time) => (time ? `Confirmed on read-back · ${time}` : 'Confirmed on read-back'),
+  readBackOn: (platform, time) =>
+    time
+      ? `Confirmed on reading ${platform} back · ${time}`
+      : `Confirmed on reading ${platform} back`,
   sentUnconfirmed: (platform) =>
     `${platform} took the change, but reading it back could not confirm it. Check it in ${platform} or undo it.`,
   undoUnconfirmed: (platform) =>

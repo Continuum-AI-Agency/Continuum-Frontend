@@ -422,7 +422,9 @@ export function pauseBlockedNote(
     portfolio.withdrawn_reason === 'roster_absent' ||
     portfolio.withdrawn_reason === 'no_members'
   ) {
-    return "Withdrawn: this portfolio's ad sets are no longer on Meta, so there is nothing to pause.";
+    return uiTranslate
+      ? uiTranslate('pauseBlockedRosterGone')
+      : "Withdrawn: this portfolio's ad sets are no longer on Meta, so there is nothing to pause.";
   }
   return null;
 }
@@ -818,7 +820,7 @@ export function OptimizerActionsPortfolioGroup({
       ),
     [report, moves.current, moves.notes, nameById, carriedRecs, queueRecs, portfolio, uiText],
   );
-  const proposalsOnly = proposalsOnlyNote(portfolio, moves.current, uiText);
+  const proposalsOnly = proposalsOnlyNote(portfolio, moves.current, uiText, uiLocale);
   const moveRows = React.useMemo(() => buildMoveQueue(report), [report]);
   // A move is approved by writing it (BudgetMoveQueueRow's dry run → confirm); dismissing it is
   // the one decision recorded here.
@@ -1293,6 +1295,8 @@ export function OptimizerActionsPortfolioGroup({
     portfolio,
     moves: budgetRows.map((row) => row.item),
     currency,
+    uiTranslate: uiText,
+    uiLocale,
   });
 
   return (
@@ -1406,7 +1410,7 @@ export function OptimizerActionsPortfolioGroup({
       {!searching ? (
         <BudgetWritePreview
           autopilotRun={autopilotNextRun(portfolio, writeChecks)}
-          blockedReason={writesBlocked ? 'Observe mode writes nothing.' : null}
+          blockedReason={writesBlocked ? uiText('writePreviewObserveBlocked') : null}
           busy={busyApprove || applyApproved.isPending}
           checks={writeChecks}
           currency={currency}
@@ -1464,7 +1468,7 @@ export function OptimizerActionsPortfolioGroup({
               portfolioId={portfolio.id}
               rec={rec}
               writesBlocked={writesBlocked}
-              writesOffNote={moveWritesOffNote(portfolio, move, uiText)}
+              writesOffNote={moveWritesOffNote(portfolio, move, uiText, uiLocale)}
             />
           ))}
         </ul>
@@ -1897,10 +1901,6 @@ export function recRowLine(
 }
 
 const SINCE_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
-
-const STALE_HINT =
-  'The scheduler keeps claiming this portfolio, but no cycle has landed on it in at least two intervals.';
-const ROSTER_HINT = 'These enrolled ad sets are no longer on Meta, so no cycle can score them.';
 
 /** The staleness of the queue, said quietly on the as-of line: a coloured dot and the words. */
 function QueueStaleness({ portfolio }: { portfolio: PortfolioListItem }) {
@@ -2717,6 +2717,7 @@ function CreativeCardHost({
   name: string | null;
   evidence: EvidenceContext;
 }) {
+  const uiText = useTranslations('scale');
   const adsQuery = useOptimizerAdsetAds(evidence.brandId, evidence.adAccountId, rec.adset_id);
   const ads = adsQuery.data;
   const canGenerate = rec.status === 'pending' || rec.status === 'approved';
@@ -2739,7 +2740,7 @@ function CreativeCardHost({
       audienceType={evidence.snapshotById.get(rec.adset_id)?.audienceType ?? null}
       brandId={evidence.brandId}
       currency={evidence.currency}
-      generateNote={note ?? (canGenerate ? null : 'This recommendation is closed.')}
+      generateNote={note ?? (canGenerate ? null : uiText('creativeRecommendationClosed'))}
       generating={evidence.generatingIds.has(rec.id)}
       implementingKey={evidence.implementingKey}
       jobs={evidence.swapJobs}

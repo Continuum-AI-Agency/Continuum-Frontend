@@ -160,11 +160,12 @@ function failureText(
   return typeof message === 'string' && message ? message : null;
 }
 
-const RELATION_LABEL: Record<ImplementTarget['relation'], string> = {
-  here: 'This ad set',
-  same_audience: 'Same audience',
-  other: 'Other ad sets',
-};
+/** The heading over each group of ad sets the winner can go to. */
+const RELATION_KEY = {
+  here: 'creativeImplementThisAdSet',
+  same_audience: 'creativeImplementSameAudience',
+  other: 'boardOtherAdSets',
+} as const satisfies Record<ImplementTarget['relation'], string>;
 
 function ImplementMenu({
   slot,
@@ -227,7 +228,7 @@ function ImplementMenu({
           {groups.map((group) => (
             <div key={group.relation}>
               <p className={`${typeScale.label} mb-1 text-muted-foreground`}>
-                {RELATION_LABEL[group.relation]}
+                {uiText(RELATION_KEY[group.relation])}
               </p>
               <ul className="space-y-0.5">
                 {group.items.map((target) => (
@@ -298,9 +299,6 @@ function SubjectAdThumb({
     />
   );
 }
-
-const LEANING_NOTE =
-  'Below the classifier’s confidence bar, so this angle is a leaning and not confirmed.';
 
 function AngleChip({ angle }: { angle: ResolvedAngle }) {
   const uiText = useTranslations('scale');

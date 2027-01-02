@@ -119,7 +119,7 @@ function since(rows: GaqlDailyRow[], fromIso: string): GaqlDailyRow[] {
  * day is a zero day). Without a daily file, the 30-day totals must be all zero — a 30-day
  * zero is a zero in every window inside it — and anything else throws rather than guess.
  */
-export function googleCampaigns(prefix: 'vivo47' | 'easyfit2026' | 'tangassi'): GoogleCampaign[] {
+export function googleCampaigns(prefix: 'vivo47' | 'marcauno2026' | 'tangassi'): GoogleCampaign[] {
   const customer = loadFixture<{ customer: { id: string; currencyCode: string } }[]>(
     `google-${prefix}-customer.json`,
   ).data[0]!.customer;
@@ -399,7 +399,7 @@ export type MetaPortfolio = {
 };
 
 export function metaPortfolio(slug: string): MetaPortfolio {
-  return loadFixture<MetaPortfolio>(`meta-easyfit-portfolio-${slug}.json`).data;
+  return loadFixture<MetaPortfolio>(`meta-marcauno-portfolio-${slug}.json`).data;
 }
 
 /** The portfolio's own d7, as optimizer_get_cpa_series returns it for the latest cycle. */

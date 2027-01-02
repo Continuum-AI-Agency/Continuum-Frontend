@@ -89,6 +89,7 @@ import {
 import { useUnscheduleDraft } from '../hooks/useUnscheduleDraft';
 import { BlueprintStoryboard, resolveStoryboardFrames } from './BlueprintStoryboard';
 import { CarouselSlideStrip } from './CarouselSlideStrip';
+import { formatWallClockLabel } from './calendar-utils';
 import { type DraftMediaKind, resolveDraftMedia } from './DraftCardMedia';
 import { useDraftDeletionConfirmation } from './DraftDeletionConfirmation';
 import {
@@ -1835,7 +1836,7 @@ export function OrganicDraftPreview({
       requestCalendarRefetch();
     },
   });
-  const deliveryPlatformName = publishPlatformLabel(publishPlatform);
+  const deliveryPlatformName = publishPlatformLabel(publishPlatform, uiText('publishThePlatform'));
   const deliveryCheck = useDeliveryCheck({
     draft,
     card: storedDraft,
@@ -1962,14 +1963,18 @@ export function OrganicDraftPreview({
           {uiText('deliveryUnconfirmedLabel')}
         </p>
         <p className="text-xs text-muted-foreground">
-          {uiText('deliveryUnconfirmedNext', { platform: publishPlatformLabel(publishPlatform) })}
+          {uiText('deliveryUnconfirmedNext', {
+            platform: publishPlatformLabel(publishPlatform, uiText('publishThePlatform')),
+          })}
         </p>
       </div>
     ) : isPublished ? (
       <p data-review-status="published" className="flex items-center gap-2 text-sm">
         <span className="font-medium text-emerald-700 dark:text-emerald-400">
           {publishPlatform
-            ? uiText('publishedToAccounts', { accounts: publishPlatformLabel(publishPlatform) })
+            ? uiText('publishedToAccounts', {
+                accounts: publishPlatformLabel(publishPlatform, uiText('publishThePlatform')),
+              })
             : uiText('published_2ef42ec')}
         </span>
         {permalink && publishPlatform && (
@@ -1980,7 +1985,7 @@ export function OrganicDraftPreview({
             className="text-primary underline underline-offset-2"
           >
             {uiText.rich('sentence_703a7e065a66', {
-              v0: () => publishPlatformLabel(publishPlatform),
+              v0: () => publishPlatformLabel(publishPlatform, uiText('publishThePlatform')),
             })}
           </a>
         )}
@@ -2018,7 +2023,9 @@ export function OrganicDraftPreview({
       )}
       {tokenExpired && (
         <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
-          {uiText('platformTokenExpired', { platform: publishPlatformLabel(publishPlatform) })}{' '}
+          {uiText('platformTokenExpired', {
+            platform: publishPlatformLabel(publishPlatform, uiText('publishThePlatform')),
+          })}{' '}
           <a href="/settings/integrations" className="underline underline-offset-2">
             {uiText('reconnect_your_account_f799e44')}
           </a>
@@ -2334,7 +2341,7 @@ export function OrganicDraftPreview({
             hashtags={draftForPreview.hashtags}
             brandName={frameAccountName}
             avatarUrl={frameAccount?.avatarUrl ?? plan?.account.avatarUrl}
-            timeLabel={whenLabel ?? draft.timeLabel}
+            timeLabel={whenLabel ?? formatWallClockLabel(draft.timeLabel, uiLocale)}
             mediaNode={mediaNode}
             onAddMedia={canPostWithoutMedia ? undefined : () => handleFix('media')}
             editable={editable}

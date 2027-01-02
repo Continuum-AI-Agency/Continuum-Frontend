@@ -85,7 +85,7 @@ function RowBudget({ row }: { row: PortfolioRow }) {
 
 function Counts({ row }: { row: PortfolioRow }) {
   const uiText = useTranslations('scale');
-  const words = portfolioCountWords(row.counts);
+  const words = portfolioCountWords(row.counts, uiText);
   if (words.length === 0) {
     return <span className="text-xs text-muted-foreground">{uiText('no_change_41f9d57')}</span>;
   }
@@ -166,7 +166,7 @@ export function PortfolioBand({
             {uiText('portfolio_1853eb2')}
           </span>
           <h3 className="text-base font-semibold" data-testid="portfolio-headline">
-            {portfolioHeadline(portfolio)}
+            {portfolioHeadline(portfolio, uiText)}
           </h3>
           <PortfolioTotal portfolio={portfolio} />
         </header>
@@ -221,7 +221,7 @@ export function PortfolioChatCard({
     >
       <header className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
         <h3 className="text-sm font-semibold" data-testid="portfolio-headline">
-          {portfolioHeadline(portfolio)}
+          {portfolioHeadline(portfolio, uiText)}
         </h3>
         <span className="font-mono text-[10.5px] uppercase tracking-wide text-muted-foreground">
           {uiText('portfolio_1853eb2')}

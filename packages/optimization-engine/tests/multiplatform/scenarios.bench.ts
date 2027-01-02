@@ -147,9 +147,9 @@ function tiktokLeg(ids: string[], roster = leadRoster): CrossPlatformLeg {
     members: roster.filter((g) => ids.includes(g.snapshot.id)).map((g) => tiktokMember(g, roster)),
   };
 }
-const easyFitSearchLeads = googleCampaign('easyfit2026', '24274603133');
+const marcaUnoSearchLeads = googleCampaign('marcauno2026', '24274603133');
 function googleMember(
-  c: (typeof easyFitSearchLeads)['snapshot'],
+  c: (typeof marcaUnoSearchLeads)['snapshot'],
   d7: { spend: number; results: number },
 ): CrossPlatformMember {
   return {
@@ -171,7 +171,7 @@ function googleMember(
 }
 
 function scenario01Input(over: Partial<{ tiktok: CrossPlatformLeg; meta: CrossPlatformLeg }> = {}) {
-  const real = easyFitSearchLeads.snapshot.windows.d7;
+  const real = marcaUnoSearchLeads.snapshot.windows.d7;
   return {
     objective: 'lead' as const,
     portfolioCurrency: 'MXN',
@@ -185,7 +185,7 @@ function scenario01Input(over: Partial<{ tiktok: CrossPlatformLeg; meta: CrossPl
         currency: 'MXN',
         reportedD7: null,
         members: [
-          googleMember(easyFitSearchLeads.snapshot, {
+          googleMember(marcaUnoSearchLeads.snapshot, {
             spend: real.spend,
             results: real.leads ?? 0,
           }),
@@ -389,13 +389,13 @@ function scenario01Input(over: Partial<{ tiktok: CrossPlatformLeg; meta: CrossPl
 // 01 (binding cap) — when the DONOR's cap is the tighter one, it sets the percentage
 // ---------------------------------------------------------------------------
 {
-  // TikTok 202 alone gives (−50% = 500) against every Easy Fit Google campaign that can
+  // TikTok 202 alone gives (−50% = 500) against every Marca Uno Google campaign that can
   // take a raise (+25% of 2,255 = 563.75): TikTok binds, and every Google campaign goes up
   // the same 500 / 2,255 = 22.17% — never 25% on some and less on others.
   const synthetic = loadFixture<{ metrics: { cost: number; conversions: number } }>(
-    'synthetic-google-easyfit-search-leads-7d.json',
+    'synthetic-google-marcauno-search-leads-7d.json',
   ).data;
-  const easyFit = googleCampaigns('easyfit2026').map((c) => c.snapshot);
+  const marcaUno = googleCampaigns('marcauno2026').map((c) => c.snapshot);
   const r = proposal(
     engine.crossPlatformMove({
       objective: 'lead',
@@ -407,7 +407,7 @@ function scenario01Input(over: Partial<{ tiktok: CrossPlatformLeg; meta: CrossPl
           platform: 'google_ads',
           currency: 'MXN',
           reportedD7: { spend: synthetic.metrics.cost, results: synthetic.metrics.conversions },
-          members: easyFit.map((c) => googleMember(c, { spend: 0, results: 0 })),
+          members: marcaUno.map((c) => googleMember(c, { spend: 0, results: 0 })),
         },
       ],
     }),
@@ -444,7 +444,7 @@ function scenario01Input(over: Partial<{ tiktok: CrossPlatformLeg; meta: CrossPl
   const messages = tiktokAdGroup('7000000000000000205');
   const mapped = tiktokMapped(messages);
   const conversionActions = loadFixture<{ conversionAction: { category: string } }[]>(
-    'google-easyfit2026-conversionActions.json',
+    'google-marcauno2026-conversionActions.json',
   ).data.map((r) => r.conversionAction.category);
   const googleConversations = conversionActions.filter((c) => /CONVERSATION|MESSAGE|CHAT/i.test(c));
   rec.check(
@@ -453,7 +453,7 @@ function scenario01Input(over: Partial<{ tiktok: CrossPlatformLeg; meta: CrossPl
     `${conversionActions.length} actions: ${[...new Set(conversionActions)].join(', ')}`,
   );
   const google = engine.mapMultiPlatformSnapshotToAdSet(
-    googleCampaign('easyfit2026', '20249528111').snapshot,
+    googleCampaign('marcauno2026', '20249528111').snapshot,
     {
       ageDays: null,
       kpiField: null,
@@ -563,7 +563,7 @@ function scenario01Input(over: Partial<{ tiktok: CrossPlatformLeg; meta: CrossPl
         s.platformHold === 'shared_budget',
     ),
   );
-  const easyVideo = googleCampaign('easyfit2026', '20653378244');
+  const easyVideo = googleCampaign('marcauno2026', '20653378244');
   const videos = [
     map('22357506361'),
     engine.mapMultiPlatformSnapshotToAdSet(easyVideo.snapshot, {
@@ -750,7 +750,7 @@ function scenario01Input(over: Partial<{ tiktok: CrossPlatformLeg; meta: CrossPl
 // ---------------------------------------------------------------------------
 {
   const synthetic = loadFixture<{ metrics: { cost: number; conversions: number } }>(
-    'synthetic-google-easyfit-search-leads-7d.json',
+    'synthetic-google-marcauno-search-leads-7d.json',
   ).data;
   const r = engine.crossPlatformMove({
     objective: 'lead',
@@ -763,7 +763,7 @@ function scenario01Input(over: Partial<{ tiktok: CrossPlatformLeg; meta: CrossPl
         currency: 'MXN',
         reportedD7: { spend: synthetic.metrics.cost, results: synthetic.metrics.conversions },
         members: [
-          googleMember(easyFitSearchLeads.snapshot, {
+          googleMember(marcaUnoSearchLeads.snapshot, {
             spend: synthetic.metrics.cost,
             results: synthetic.metrics.conversions,
           }),
@@ -850,8 +850,8 @@ function scenario01Input(over: Partial<{ tiktok: CrossPlatformLeg; meta: CrossPl
       cents(rtg.final_budget) === 4851,
   );
 
-  const ga1 = googleCampaign('easyfit2026', '24298030946').snapshot;
-  const pmax = googleCampaign('easyfit2026', '24298408295').snapshot;
+  const ga1 = googleCampaign('marcauno2026', '24298030946').snapshot;
+  const pmax = googleCampaign('marcauno2026', '24298408295').snapshot;
   const ga1Mapped = engine.mapMultiPlatformSnapshotToAdSet(ga1, {
     ageDays: null,
     kpiField: 'leads',
@@ -869,7 +869,7 @@ function scenario01Input(over: Partial<{ tiktok: CrossPlatformLeg; meta: CrossPl
       cents(ga1Mapped.currentBudget * (1 - googleCaps.downPct)) === 64400,
   );
   rec.check(
-    'e12: the other side — Easy Fit PMax (ENABLED, 0 conversions) is NOT learning: the 50-event proxy never applies to Google',
+    'e12: the other side — Marca Uno PMax (ENABLED, 0 conversions) is NOT learning: the 50-event proxy never applies to Google',
     engine.isPlatformLearning(pmaxMapped, leadCfg) === false,
   );
 
@@ -926,18 +926,18 @@ function scenario01Input(over: Partial<{ tiktok: CrossPlatformLeg; meta: CrossPl
 // 20 — a whole dark Google account is one card
 // ---------------------------------------------------------------------------
 {
-  const easyFit = googleCampaigns('easyfit2026').map((c) => c.snapshot);
-  const findings = engine.googleDarkness(easyFit);
+  const marcaUno = googleCampaigns('marcauno2026').map((c) => c.snapshot);
+  const findings = engine.googleDarkness(marcaUno);
   const card = findings[0];
   rec.check(
-    'e20: Easy Fit 2026 — 6 active campaigns, 2,955 MXN/day, no impressions — collapse to ONE account card',
+    'e20: Marca Uno 2026 — 6 active campaigns, 2,955 MXN/day, no impressions — collapse to ONE account card',
     findings.length === 1 &&
       card?.scope === 'account' &&
       card.campaignIds.length === 6 &&
       cents(card.dailyBudget) === 295500,
     card?.reason,
   );
-  const one = easyFit.map((s) =>
+  const one = marcaUno.map((s) =>
     s.id === '24274603133'
       ? { ...s, windows: { ...s.windows, d14: { ...s.windows.d14, impressions: 120 } } }
       : s,
@@ -955,7 +955,7 @@ function scenario01Input(over: Partial<{ tiktok: CrossPlatformLeg; meta: CrossPl
 {
   const tours = metaPortfolio('septiembre-tours-programados');
   const purchase = loadFixture<{ conversionAction: { category: string; status: string } }[]>(
-    'google-easyfit2026-conversionActions.json',
+    'google-marcauno2026-conversionActions.json',
   ).data.filter((r) => r.conversionAction.category === 'PURCHASE');
   const r = engine.crossPlatformMove({
     objective: 'purchase',
@@ -987,7 +987,7 @@ function scenario01Input(over: Partial<{ tiktok: CrossPlatformLeg; meta: CrossPl
   );
 }
 function pmaxOf() {
-  return googleCampaign('easyfit2026', '24298408295').snapshot;
+  return googleCampaign('marcauno2026', '24298408295').snapshot;
 }
 
 // ---------------------------------------------------------------------------
@@ -1167,7 +1167,7 @@ for (const slug of ['mensajes-todos', 'prueba'] as const) {
 runSignalScenarios(rec);
 
 // ---------------------------------------------------------------------------
-// 41–44 — delivery and policy (wave 9): the scopes' mappers on the REAL Easy Fit 2026 and
+// 41–44 — delivery and policy (wave 9): the scopes' mappers on the REAL Marca Uno 2026 and
 // Vivo 47 reads and the DOC_SHAPED TikTok reads, then evaluatePlatformSignals
 // ---------------------------------------------------------------------------
 runDeliveryScenarios(rec);

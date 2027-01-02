@@ -252,9 +252,10 @@ export function PaidScaffoldCard({
         ? campaignViewFromScaffoldRows(treeSourceOf(tree, uiText, uiLocale), {
             currency,
             diff: structure?.diff ?? null,
+            uiTranslate: uiText,
           })
         : structure
-          ? campaignViewFromStructure(structure)
+          ? campaignViewFromStructure(structure, uiText)
           : null,
     [tree, treeHasNodes, currency, structure, uiText, uiLocale],
   );
@@ -364,7 +365,11 @@ export function PaidScaffoldCard({
         tool: 'paid_scaffold_deploy',
         input: { scaffold_version_id: scaffold.scaffoldId, content_hash: contentHash },
       },
-      `Deploy paused: ${name ?? 'this scaffold'}${version ? ` v${version}` : ''}`,
+      uiText('canvasDeployPausedRequest', {
+        name: name ?? uiText('canvasThisScaffold'),
+        hasVersion: version ? 'yes' : 'no',
+        version: version ?? '',
+      }),
       (outcome) => {
         setDeployRequested(false);
         if (outcome.ok) setDeployOpenedBelow(true);

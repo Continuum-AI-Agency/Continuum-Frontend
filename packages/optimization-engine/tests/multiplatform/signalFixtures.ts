@@ -1,6 +1,6 @@
 // Builders that turn the wave-8 recordings into PlatformSignals (escenarios 31–40): Vivo 47's
 // search terms, keywords and bidding (REAL GAQL), Tangassi's PMax asset coverage (REAL GAQL),
-// Easy Fit's organic TikTok posts (REAL organic.tiktok_videos) and the TikTok creatives
+// Marca Uno's organic TikTok posts (REAL organic.tiktok_videos) and the TikTok creatives
 // (DOC_SHAPED). Every result goes through PlatformSignalsSchema.parse, so a builder that
 // drifts from the contract fails here, not in a scenario.
 
@@ -226,12 +226,12 @@ export function tangassiSnapshots(): MultiPlatformSnapshot[] {
 }
 
 // ---------------------------------------------------------------------------
-// G7: Easy Fit 2026's ENABLED campaigns (REAL GAQL, recorded 2026-10-20 with
+// G7: Marca Uno 2026's ENABLED campaigns (REAL GAQL, recorded 2026-10-20 with
 // record-google-signals.mjs --g7). The ads, assets and frequency reads go through the
 // google_signals scope's own mappers in g7Scenarios.ts.
 // ---------------------------------------------------------------------------
 
-const EASY_FIT_2026 = '5251780631';
+const MARCA_UNO_2026 = '5251780631';
 
 type G7CampaignRow = {
   campaign: {
@@ -249,14 +249,14 @@ type G7DailyRow = { segments: { date: string }; campaign: { id: string }; metric
 export type G7Campaign = { snapshot: MultiPlatformSnapshot; ageDays: number; channelType: string };
 
 /**
- * Easy Fit 2026's ENABLED campaigns (the b9cebbcf members that serve) as a cycle on `asOf`
+ * Marca Uno 2026's ENABLED campaigns (the b9cebbcf members that serve) as a cycle on `asOf`
  * saw them: windows end the day before, from the 14-day daily read; age counts from the
  * start date as the Optimizer's ageDaysFrom does. Bidding status is the recording's, not the
  * cycle day's.
  */
-export function g7EasyFitCampaigns(asOf: string): G7Campaign[] {
-  const campaigns = loadFixture<G7CampaignRow[]>('google-easyfit2026-g7Campaigns.json').data;
-  const daily = loadFixture<G7DailyRow[]>('google-easyfit2026-g7CampaignDaily14d.json').data;
+export function g7MarcaUnoCampaigns(asOf: string): G7Campaign[] {
+  const campaigns = loadFixture<G7CampaignRow[]>('google-marcauno2026-g7Campaigns.json').data;
+  const daily = loadFixture<G7DailyRow[]>('google-marcauno2026-g7CampaignDaily14d.json').data;
   const dayMs = 86_400_000;
   const back = (days: number) =>
     new Date(Date.parse(asOf) - days * dayMs).toISOString().slice(0, 10);
@@ -281,7 +281,7 @@ export function g7EasyFitCampaigns(asOf: string): G7Campaign[] {
       level: 'campaign' as const,
       nativeLevel: 'campaign' as const,
       id: c.id,
-      accountId: EASY_FIT_2026,
+      accountId: MARCA_UNO_2026,
       name: c.name,
     };
     const snapshot = MultiPlatformSnapshotSchema.parse({
@@ -289,7 +289,7 @@ export function g7EasyFitCampaigns(asOf: string): G7Campaign[] {
       level: 'campaign',
       native_level: 'campaign',
       id: c.id,
-      accountId: EASY_FIT_2026,
+      accountId: MARCA_UNO_2026,
       name: c.name,
       campaignId: c.id,
       automation: c.advertisingChannelType === 'PERFORMANCE_MAX' ? 'pmax' : 'manual',
@@ -362,12 +362,12 @@ const WINDOW_DAYS: Record<string, number> = {
 };
 const tiktokInstant = (t: string): string => `${t.replace(' ', 'T')}-06:00`;
 
-/** Easy Fit's TikTok: DOC_SHAPED creatives and ad groups, REAL organic posts. */
-export function easyFitTikTokSignals(): PlatformSignals {
+/** Marca Uno's TikTok: DOC_SHAPED creatives and ad groups, REAL organic posts. */
+export function marcaUnoTikTokSignals(): PlatformSignals {
   const ads = loadFixture<TikTokList<AdGetRow>>('tiktok-ad-get.json').data.data.list;
   const days = loadFixture<TikTokList<AdDayRow>>('tiktok-report-ad-daily-14d.json').data.data.list;
   const groups = loadFixture<TikTokList<AdGroupGetRow>>('tiktok-adgroup-get.json').data.data.list;
-  const posts = loadFixture<OrganicRow[]>('tiktok-easyfit-organic-posts.json').data;
+  const posts = loadFixture<OrganicRow[]>('tiktok-marcauno-organic-posts.json').data;
   return PlatformSignalsSchema.parse({
     account_id: '7000000000000000001',
     currency: 'MXN',
@@ -417,6 +417,6 @@ export function easyFitTikTokSignals(): PlatformSignals {
   });
 }
 
-export function easyFitTikTokSnapshots(): MultiPlatformSnapshot[] {
+export function marcaUnoTikTokSnapshots(): MultiPlatformSnapshot[] {
   return tiktokAdGroups().map((g) => g.snapshot);
 }

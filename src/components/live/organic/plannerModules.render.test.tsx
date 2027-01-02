@@ -192,7 +192,7 @@ describe('Publicaciones que no salieron', () => {
     expect(
       within(unsure).getByText('Revisar en el planner').closest('a')?.getAttribute('href'),
     ).toBe('/organic?tab=planner&draftId=f');
-    expect(screen.getByText('Abrir el planner').getAttribute('href')).toBe('/organic?tab=planner');
+    expect(screen.getByText('Abrir el Planner').getAttribute('href')).toBe('/organic?tab=planner');
   });
 
   it('reschedules through the planner chain and says so only after the read-back', async () => {
@@ -232,7 +232,7 @@ describe('Publicaciones que no salieron', () => {
     fireEvent.click(await screen.findByText(/^Reprogramar para el/));
     expect(
       await screen.findByText(
-        'No pudimos confirmar que quedó programada. Revisa la tarjeta en el planner.',
+        'No pudimos confirmar que quedó programada. Revisa la tarjeta en el Planner.',
       ),
     ).toBeTruthy();
     expect(within(row(DRAFT)).queryByText(/Reprogramada/)).toBeNull();
@@ -331,7 +331,7 @@ describe('Esta semana en el planner', () => {
     );
     expect(within(placed).getByText('Desde Live')).toBeTruthy();
     expect(document.querySelector('[data-event-id="p1"] [data-badge]')).toBeNull();
-    expect(screen.getByText('Abrir el planner').getAttribute('href')).toBe(
+    expect(screen.getByText('Abrir el Planner').getAttribute('href')).toBe(
       '/organic?tab=planner&weekStartId=2099-01-05',
     );
     const legend = screen.getByLabelText('Estados');

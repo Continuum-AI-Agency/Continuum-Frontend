@@ -108,23 +108,24 @@ export function metaDeliveryProblems(
   outputs: ReplaceFormats,
   formatByRow: Record<string, string>,
   meta: MetaPickerState,
+  translateUi: ReturnType<typeof useUiTranslations<'forge'>>,
 ): string[] {
   const targeted = rows.filter((row) => row.delivery);
   if (!targeted.length) return [];
-  if (meta === 'loading') return ['Checking for an ad account…'];
+  if (meta === 'loading') return [translateUi('checking_for_an_ad_account_381a7ac9')];
   if (meta !== 'unknown' && !meta.connected) {
-    return ['Clear the ad targets — this brand has no ad account connected.'];
+    return [translateUi('clearAdTargetsNoAccount')];
   }
   const problems: string[] = [];
   const unresolved = targeted.filter((row) => row.delivery && isUnresolvedTarget(row.delivery));
   if (unresolved.length) {
-    problems.push(`Resolve ${unresolved.length} ad ID${unresolved.length === 1 ? '' : 's'}.`);
+    problems.push(translateUi('resolveAdIds', { count: unresolved.length }));
   }
   const unformatted = targeted.filter(
     (row) =>
       row.delivery?.action === 'replace' && replaceOutputId(row, outputs, formatByRow) === null,
   );
-  if (unformatted.length) problems.push('Choose one format for each ad replacement.');
+  if (unformatted.length) problems.push(translateUi('chooseFormatPerReplacement'));
   return problems;
 }
 
@@ -157,6 +158,7 @@ export type AdIdLine = { line: number; rowId: string; adId: string };
 export function parseAdIdLines(
   text: string,
   rows: Pick<RenderPreflightRow, 'rowId' | 'label' | 'labelPath'>[],
+  translateUi: ReturnType<typeof useUiTranslations<'forge'>>,
 ): { assignments: AdIdLine[]; errors: { line: number; message: string }[] } {
   const assignments: AdIdLine[] = [];
   const errors: { line: number; message: string }[] = [];
@@ -171,14 +173,15 @@ export function parseAdIdLines(
         (item) =>
           norm(item.label) === norm(label) || norm(item.labelPath.join(' / ')) === norm(label),
       );
-      if (!adId) errors.push({ line, message: 'no ad ID after the tab' });
-      else if (!row) errors.push({ line, message: `no row named “${label}”` });
+      if (!adId) errors.push({ line, message: translateUi('adIdMissingAfterTab') });
+      else if (!row) errors.push({ line, message: translateUi('adIdNoRowNamed', { label }) });
       else assignments.push({ line, rowId: row.rowId, adId });
       return;
     }
     const row = rows[nextBare];
     nextBare += 1;
-    if (!row) errors.push({ line, message: `more ad IDs than rows (${rows.length})` });
+    if (!row)
+      errors.push({ line, message: translateUi('adIdsMoreThanRows', { count: rows.length }) });
     else assignments.push({ line, rowId: row.rowId, adId: raw.trim() });
   });
   return { assignments, errors };
@@ -691,6 +694,7 @@ export function AdDrillDown({
   onCancel: () => void;
 }) {
   const translateUi = useUiTranslations('forge');
+  const presentForge = useForgePresentationText();
 
   const [campaign, setCampaign] = useState<Crumb | null>(null);
   const [adset, setAdset] = useState<Crumb | null>(null);
@@ -727,7 +731,7 @@ export function AdDrillDown({
         nextCursor: result.nextCursor,
       }));
     } catch (error) {
-      if (request === sequence.current) setProblem(describePaidFailure(error));
+      if (request === sequence.current) setProblem(describePaidFailure(error, presentForge));
     } finally {
       if (request === sequence.current) setLoading(false);
     }
@@ -891,6 +895,7 @@ export function PasteAdIds({
   onDeliveryChange: (rowId: string, delivery: ApiRenderDeliveryTarget | null) => void;
 }) {
   const translateUi = useUiTranslations('forge');
+  const presentForge = useForgePresentationText();
 
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -901,7 +906,7 @@ export function PasteAdIds({
   } | null>(null);
 
   const apply = async () => {
-    const { assignments, errors } = parseAdIdLines(text, rows);
+    const { assignments, errors } = parseAdIdLines(text, rows, translateUi);
     setBusy(true);
     try {
       const { adAccountId: account, ads } = assignments.length
@@ -926,7 +931,10 @@ export function PasteAdIds({
       }
       setResult({ matched, errors: lineErrors.sort((a, b) => a.line - b.line) });
     } catch (error) {
-      setResult({ matched: 0, errors: [{ line: 0, message: describePaidFailure(error) }] });
+      setResult({
+        matched: 0,
+        errors: [{ line: 0, message: describePaidFailure(error, presentForge) }],
+      });
     } finally {
       setBusy(false);
     }

@@ -151,7 +151,12 @@ function MetaResultHero({ ctx, slot }: BoardModuleProps) {
       }}
       windowLabel={
         counted
-          ? resultWindowLabel(counted, { portfolios: counting.figures, google: null }, uiLocale)
+          ? resultWindowLabel(
+              counted,
+              { portfolios: counting.figures, google: null },
+              uiLocale,
+              uiText,
+            )
           : ''
       }
     />
@@ -320,6 +325,7 @@ function GoogleResultHero({ ctx, slot }: BoardModuleProps) {
                 google: ready?.overview ?? null,
               },
               uiLocale,
+              uiText,
             )
           : ''
       }

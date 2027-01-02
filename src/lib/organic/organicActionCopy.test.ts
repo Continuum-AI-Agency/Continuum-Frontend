@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test';
+import { createTranslator } from 'next-intl';
+import es from '../../../messages/organic/es.json';
 import {
   describeFlooredSchedule,
   describeOrganicFailure,
@@ -40,6 +42,40 @@ describe('describeOrganicFailure', () => {
     expect(describeOrganicFailure({ phase: 'failed', message: '   ' })).toBe(
       'Something went wrong while making this post.',
     );
+  });
+});
+
+describe('describeOrganicFailure in the reader\'s language', () => {
+  const translate = createTranslator({ locale: 'es', messages: es });
+
+  it('a known code reads in Spanish', () => {
+    expect(
+      describeOrganicFailure({ phase: 'failed', code: 'enqueue_lost', translate, locale: 'es' }),
+    ).toBe('La solicitud nunca llegó a la cola de generación.');
+  });
+
+  it('a Spanish reader never sees the English Backend message', () => {
+    expect(
+      describeOrganicFailure({
+        phase: 'failed',
+        code: 'weird',
+        message: 'Quota hit',
+        translate,
+        locale: 'es',
+      }),
+    ).toBe('Algo salió mal al crear esta publicación.');
+  });
+
+  it('an English reader keeps the Backend message for an unknown code', () => {
+    expect(
+      describeOrganicFailure({
+        phase: 'failed',
+        code: 'weird',
+        message: 'Quota hit',
+        translate: () => 'unused',
+        locale: 'en',
+      }),
+    ).toBe('Quota hit');
   });
 });
 

@@ -135,7 +135,7 @@ test('reallocate attaches a CPA confidence interval per item', () => {
 
 // The $339,700,000 regression, in the account's own figures.
 //
-// Easy Fit / FORMULARIOS // TODOS — a portfolio budgeted at 324 a day. The ad set
+// Marca Uno / FORMULARIOS // TODOS — a portfolio budgeted at 324 a day. The ad set
 // ALEIRA // AGOSTO - LKL spent 339.70 and recorded 2 leads over 14 days, and the stored
 // cycle item carried `hi: 339700000`: the 1e-6 clamp, printed on a card a client read.
 //

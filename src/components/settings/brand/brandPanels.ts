@@ -479,8 +479,11 @@ export function deriveBrandFacts(
   ];
 
   for (const token of literalHexTokens(snapshot.tokens).slice(0, 16)) {
+    const value = (token.resolvedValue ?? token.value).toLowerCase();
     rows.push({
-      fact: `${token.name} is ${(token.resolvedValue ?? token.value).toLowerCase()}.`,
+      fact: translate
+        ? translate('brandFactTokenValue', { name: token.name, value })
+        : `${token.name} is ${value}.`,
       provenance: token.definedIn,
     });
   }

@@ -247,7 +247,7 @@ function PmaxBody({
       ) : null}
       {model.assetGroupsUnread ? (
         <LensNote testId="pmax-lens-groups-unread">
-          {uiText('ad_strength_reason_3c8cc6f', { reason: model.assetGroupsUnread })}
+          {uiText('ad_strength_reason_3c8cc6f', { reason: word(model.assetGroupsUnread) })}
         </LensNote>
       ) : null}
       {channels}
@@ -699,6 +699,8 @@ export function ChannelSplitView({
   currency: string | null;
 }) {
   const uiText = useTranslations('scale');
+  const uiLocale = useBoardLocale();
+  const word = useBoardText();
   const reduce = useReducedMotion();
   if (read.status === 'loading') {
     return (
@@ -711,12 +713,12 @@ export function ChannelSplitView({
     return (
       <LensNote testId="pmax-lens-channels-unread">
         {uiText('spend_by_channel_reason_2839593', {
-          reason: read.status === 'error' ? read.message : read.reason,
+          reason: word(read.status === 'error' ? read.message : read.reason),
         })}
       </LensNote>
     );
   }
-  const slices = networkSplit(read.data, read.data.currency ?? currency);
+  const slices = networkSplit(read.data, read.data.currency ?? currency, uiLocale, uiText);
   if (slices.length === 0) {
     return (
       <LensNote testId="pmax-lens-channels-unread">

@@ -283,11 +283,14 @@ function JainaMessageItemImpl({
   // Several campaigns in one turn read as one portfolio; one campaign keeps its own card.
   const portfolio = React.useMemo(
     () =>
-      portfolioOfMessage({
-        campaignStructures: message.campaignStructures,
-        liveChangePreviews: message.liveChangePreviews,
-      }),
-    [message.campaignStructures, message.liveChangePreviews],
+      portfolioOfMessage(
+        {
+          campaignStructures: message.campaignStructures,
+          liveChangePreviews: message.liveChangePreviews,
+        },
+        uiText,
+      ),
+    [message.campaignStructures, message.liveChangePreviews, uiText],
   );
   const liveChangePreview = portfolio ? null : (message.liveChangePreviews?.at(-1) ?? null);
   const { onLiveChangeOpen, onPortfolioOpen } = useScaffoldThread();

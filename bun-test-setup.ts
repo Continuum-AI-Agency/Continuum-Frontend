@@ -2,6 +2,18 @@ import { mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { unstable_isUnrecognizedActionError } from 'next/dist/client/components/unrecognized-action-error';
 
+// A unit test must not depend on a developer's .env. Anything that builds the browser Supabase
+// client threw "Supabase client is not configured" on a checkout without env files, so those
+// suites passed or failed by machine. test/setup-bun-test.ts answers every unstubbed Supabase
+// call, so a placeholder project is all the client needs.
+process.env.NEXT_PUBLIC_SUPABASE_URL ||= 'http://127.0.0.1:54321';
+if (
+  !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY &&
+  !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+) {
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY = 'test-publishable-key';
+}
+
 // Mock server-only to allow testing components that import server files
 mock.module('server-only', () => {
   return {};

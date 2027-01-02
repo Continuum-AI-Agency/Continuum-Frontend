@@ -54,20 +54,29 @@ import { describeRenderDiscoveryFailure } from '@/StudioCanvas/nodes/api-render/
 type DraftedRow = ApiRenderSuggestRowsResponse['rows'][number];
 
 /** A flagged row's failure in words a person can act on; null for every other row. */
-function gateSentence(gate: ApiRenderRowGate, labels: Map<string, string>): string | null {
+function gateSentence(
+  gate: ApiRenderRowGate,
+  labels: Map<string, string>,
+  translateUi: ReturnType<typeof useUiTranslations<'forge'>>,
+): string | null {
   if (gate.status !== 'flagged') return null;
   const rule = (check: ApiRenderRowGate['checks'][number]) => {
     switch (check.rule) {
       case 'names_offer':
-        return 'does not name the product in its picture';
+        return translateUi('gateNamesOffer');
       case 'brand_language':
-        return "is not in the brand's language";
+        return translateUi('gateBrandLanguage');
       default:
-        return `“${readableLayerName(labels.get(check.subject ?? '') ?? check.subject ?? '')}” is not the kind of text its slot holds`;
+        return translateUi('gateSlotKind', {
+          slot: readableLayerName(labels.get(check.subject ?? '') ?? check.subject ?? ''),
+        });
     }
   };
   const said = [...new Set(gate.checks.filter((check) => check.verdict === 'fail').map(rule))];
-  return `Fails: ${said.join('; ')}${gate.regenerated ? ' (rewritten once)' : ''}`;
+  return translateUi('gateFails', {
+    reasons: said.join('; '),
+    rewritten: gate.regenerated ? 'yes' : 'no',
+  });
 }
 
 const flaggedRow = (row: DraftedRow) => row.gate?.status === 'flagged';
@@ -287,10 +296,10 @@ export function AiDraftDialog({
       try {
         const read = await Promise.all(local.map(({ file }) => readAttachedSheet(file)));
         const empty = read.find((sheet) => sheet.tables.length === 0);
-        if (empty) setProblem(`${empty.name} has no rows to read.`);
+        if (empty) setProblem(translateUi('sheetHasNoRows', { name: empty.name }));
         setSheets((current) => [...current, ...read.filter((sheet) => sheet.tables.length)]);
       } catch {
-        setProblem('Could not read that spreadsheet. Save it as .xlsx or .csv and try again.');
+        setProblem(translateUi('sheetUnreadable'));
       }
     }
     if (!selected.length) return;
@@ -318,7 +327,7 @@ export function AiDraftDialog({
         entries.filter(({ pending }) => pending.kind === 'document').length >
       API_RENDER_DRAFT_DOCUMENTS_MAX
     ) {
-      setProblem(`Add at most ${API_RENDER_DRAFT_DOCUMENTS_MAX} documents per draft.`);
+      setProblem(translateUi('draftDocumentsMax', { count: API_RENDER_DRAFT_DOCUMENTS_MAX }));
       return;
     }
     if (
@@ -326,7 +335,7 @@ export function AiDraftDialog({
         entries.filter(({ pending }) => pending.kind === 'media').length >
       API_RENDER_DRAFT_MEDIA_MAX
     ) {
-      setProblem(`Add at most ${API_RENDER_DRAFT_MEDIA_MAX} images or videos per draft.`);
+      setProblem(translateUi('draftMediaMax', { count: API_RENDER_DRAFT_MEDIA_MAX }));
       return;
     }
     setUploading(true);
@@ -356,7 +365,7 @@ export function AiDraftDialog({
           current.map((item) => (item.id === pending.id ? { ...item, status: 'error' } : item)),
         );
         return [
-          `${pending.name}: ${result.reason instanceof Error ? result.reason.message : 'upload failed'}`,
+          `${pending.name}: ${result.reason instanceof Error ? result.reason.message : translateUi('uploadFailedLower')}`,
         ];
       });
       if (failed.length) setProblem(failed.join(' '));
@@ -374,7 +383,7 @@ export function AiDraftDialog({
           name: [...folders, file.name].join('/'),
         }));
       if (entries.length) void upload(entries);
-      else setProblem('This folder has no supported files.');
+      else setProblem(translateUi('folderHasNoSupportedFiles'));
     }
   };
 
@@ -382,7 +391,7 @@ export function AiDraftDialog({
     void pending
       .then((entries) => upload(entries, attached))
       .catch((error: unknown) =>
-        setProblem(error instanceof Error ? error.message : 'Could not read the folder.'),
+        setProblem(error instanceof Error ? error.message : translateUi('folderUnreadable')),
       );
   };
 
@@ -498,7 +507,7 @@ export function AiDraftDialog({
       if (response.rows.length === 0) {
         setProblem(
           [
-            'Nothing usable came back. Try a more specific brief.',
+            translateUi('draftNothingUsable'),
             ...response.unfilled,
             ...response.dropped.slice(0, 3),
             ...(response.sourceWarnings ?? []),
@@ -560,7 +569,7 @@ export function AiDraftDialog({
           </p>
           <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto">
             {drafted.rows.map((row) => {
-              const sentence = row.gate ? gateSentence(row.gate, labels) : null;
+              const sentence = row.gate ? gateSentence(row.gate, labels, translateUi) : null;
               const nested = row.parentId !== null && byId.has(row.parentId);
               return (
                 <li

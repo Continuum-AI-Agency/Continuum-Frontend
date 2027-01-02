@@ -5,21 +5,19 @@ import { useTranslations } from 'next-intl';
 import { TraceStep, type TraceStepStatus } from '@/components/chat/TraceStep';
 import { CircleAlert, CircleCheck, CircleDot } from '@/components/icons';
 import { Trace } from '@/components/ui/trace';
-import {
-  localizeOrganicAgentLabel,
-  translateOrganicControlLabel,
-} from '@/lib/ui/organicLifecycleLabels';
+import { localizeOrganicAgentLabel } from '@/lib/ui/organicLifecycleLabels';
 import type { PipelineStage, PipelineStageNode } from './types';
 
-const STAGE_LABELS: Record<PipelineStage, string> = {
-  strategist: 'Concept',
-  concept: 'Concept',
-  draft: 'Copy',
-  blueprint: 'Preview',
-  assets: 'Preview',
-  quality: 'Fully fleshed out',
-  merge: 'Fully fleshed out',
-};
+// The checkpoint words the pipeline card uses for the same steps.
+const STAGE_LABEL_KEYS = {
+  strategist: 'checkpointConcept',
+  concept: 'checkpointConcept',
+  draft: 'checkpointCopy',
+  blueprint: 'checkpointPreview',
+  assets: 'checkpointPreview',
+  quality: 'checkpointRealized',
+  merge: 'checkpointRealized',
+} as const satisfies Record<PipelineStage, string>;
 
 const TOTAL_STAGES = 7;
 
@@ -69,7 +67,7 @@ export function ActiveStagesPanel({ stages, isStreaming }: ActiveStagesPanelProp
               key={node.stage}
               status={STAGE_STATUS[node.status]}
               icon={<StageIcon status={node.status} />}
-              title={`${localizeOrganicAgentLabel(node.agentName, commonText) ?? translateOrganicControlLabel(STAGE_LABELS[node.stage], commonText)} · ${translateOrganicControlLabel(STAGE_LABELS[node.stage], commonText)}`}
+              title={`${localizeOrganicAgentLabel(node.agentName, commonText) ?? uiText(STAGE_LABEL_KEYS[node.stage])} · ${uiText(STAGE_LABEL_KEYS[node.stage])}`}
             />
           ))}
         </Trace>

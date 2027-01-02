@@ -375,9 +375,10 @@ function ActionTimeline({
   onHighlight?: (id: string | null) => void;
 }) {
   const uiLocale = useLocale();
+  const uiText = useTranslations('scale');
   const entityNames = useActionEntityNames(rows);
   const currencyOf = useActionCurrency(brandId);
-  const days = groupByDay(mergeTimeline(rows, platformItems), itemTs, undefined, uiLocale);
+  const days = groupByDay(mergeTimeline(rows, platformItems), itemTs, undefined, uiLocale, uiText);
   // A hovered entry lights its dot on the chart: one listener for the whole list, reading the
   // entry under the pointer by its event id.
   const reportHover = onHighlight

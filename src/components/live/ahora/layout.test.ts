@@ -279,7 +279,7 @@ describe('paused for non-payment (S5)', () => {
     );
     expect(scout?.envelope.status).toBe('missing');
     const watch = layout.paused.filter((line) => line.id === 'watch');
-    expect(watch).toEqual([{ id: 'watch', title: 'Scout y Optimizer', note: null }]);
+    expect(watch).toEqual([{ id: 'watch', title: 'Scout y Optimizador', note: null }]);
     expect(layout.paused.map((line) => line.id)).not.toContain('overnight');
     expect(laidOut(scene.shown, scene.live, scene.modules, 'en', true).paused[1]?.title).toBe(
       'Scout and Optimizer',

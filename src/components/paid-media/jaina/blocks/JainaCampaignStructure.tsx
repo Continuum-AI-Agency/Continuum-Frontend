@@ -179,7 +179,7 @@ export function JainaCampaignStructure({ structure }: JainaCampaignStructureProp
     : (structure.canvasHref ?? null);
   // A compiled document prints its own title and counts; saying them twice is noise.
   const framed = view === 'frame';
-  const model = useMemo(() => campaignViewFromStructure(structure), [structure]);
+  const model = useMemo(() => campaignViewFromStructure(structure, uiText), [structure, uiText]);
   const parentScaffoldId = structure.parentScaffoldId;
   const openInCompanion =
     onScaffoldFocus && parentScaffoldId ? () => onScaffoldFocus(parentScaffoldId) : undefined;

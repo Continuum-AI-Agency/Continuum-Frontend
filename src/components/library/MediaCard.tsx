@@ -33,7 +33,7 @@ import type { CaptionStyle } from '@/lib/clips/clipCaptionStyle';
 import { formatUsesCompanionPreview, officeDocumentType } from '@/lib/library/previewPlayable';
 import { normalizeReviewStatus } from '@/lib/library/reviewStatus';
 import { seekVideoPreviewFrame } from '@/lib/library/videoPoster';
-import { SOURCE_LABEL } from '@/lib/media/filters';
+import { libraryKindLabel, librarySourceLabel } from '@/lib/media/filters';
 import { cn } from '@/lib/utils';
 import { viralityScoreForAsset } from '@/lib/virality/assetScore';
 import { AssetDownloadButton } from './AssetDownloadButton';
@@ -632,10 +632,10 @@ function MediaCardHoverDetail({
 
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="rounded-full bg-muted px-2 py-0.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
-            {SOURCE_LABEL[asset.source]}
+            {librarySourceLabel(asset.source, (key) => translateUi(key))}
           </span>
           <span className="rounded-full bg-muted px-2 py-0.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
-            {asset.kind}
+            {libraryKindLabel(asset.kind, (key) => translateUi(key))}
           </span>
           {dimensions ? (
             <span className="text-2xs tabular-nums text-muted-foreground/80">{dimensions}</span>
