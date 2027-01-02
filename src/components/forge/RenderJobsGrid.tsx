@@ -628,7 +628,7 @@ export function RenderJobsGrid({
               return state ? [state] : [];
             }),
           );
-          const summary = reviewSummary(states);
+          const summary = reviewSummary(states, translateUi);
           // Opens the output that most needs someone: the one whose status tones the pill.
           const target =
             states.find((state) => state.reviewStatus === summary?.status) ?? states[0];

@@ -65,6 +65,13 @@ import { PresentationViewer } from './PresentationViewer';
 import { readPresentationImage } from './presentationImageFile';
 import { usePresentationDocument } from './usePresentationDocument';
 
+const PRESENTATION_OBJECT_NAME_KEYS = {
+  text: 'text_71988c4d',
+  shape: 'presentationObjectShape',
+  table: 'presentationObjectTable',
+  chart: 'presentationObjectChart',
+} as const;
+
 const notesSchema = z.object({ notes: z.string().max(100_000) });
 function NotesEditor({
   notes,
@@ -254,10 +261,13 @@ export default function PresentationWorkspace({
     const object: PresentationObject = {
       id,
       kind,
-      name: kind === 'text' ? 'Text' : kind[0].toUpperCase() + kind.slice(1),
+      name: translateUi(PRESENTATION_OBJECT_NAME_KEYS[kind]),
       bounds: { x: 40, y: 40, width: 300, height: kind === 'text' ? 80 : 180, rotation: 0 },
       ...(kind === 'text'
-        ? { text: 'Your text', style: { fontSize: 24, color: '#111111' } }
+        ? {
+            text: translateUi('presentationPlaceholderText'),
+            style: { fontSize: 24, color: '#111111' },
+          }
         : kind === 'shape'
           ? { data: { shapeType: 'rect' }, style: { fill: '#e5e7eb' } }
           : kind === 'table'

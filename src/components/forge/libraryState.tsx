@@ -64,28 +64,38 @@ export const libraryAssetHref = (brandId: string, assetId: string) =>
  */
 export function reviewSummary(
   states: readonly ForgeOutputLibraryState[],
+  translate: ReturnType<typeof useUiTranslations<'forge'>>,
 ): { label: string; status: MediaReviewStatus } | null {
   if (!states.length) return null;
   const has = (status: MediaReviewStatus) => states.some((state) => state.reviewStatus === status);
   const approved = states.filter((state) => state.reviewStatus === 'approved').length;
   return {
-    label: `${approved}/${states.length} approved`,
+    label: translate('reviewApprovedFraction', { approved, total: states.length }),
     status: has('needs_changes') ? 'needs_changes' : (REVIEW_STATUS_ORDER.find(has) ?? 'none'),
   };
 }
+
+const REVIEW_STATUS_KEYS = {
+  none: 'reviewStatusNone',
+  draft: 'reviewStatusDraft',
+  in_review: 'reviewStatusInReview',
+  needs_changes: 'reviewStatusNeedsChanges',
+  approved: 'reviewStatusApproved',
+} as const satisfies Record<MediaReviewStatus, string>;
 
 export function ReviewStatusPill({ status, label }: { status: MediaReviewStatus; label?: string }) {
   const translateUi = useUiTranslations('library');
 
   const meta = REVIEW_STATUS_META[status];
+  const statusLabel = translateUi(REVIEW_STATUS_KEYS[status]);
   return (
     <Pill
       variant="outline"
       className="gap-1.5 text-2xs"
-      title={translateUi('library_review_value0_33a19841', { value0: String(meta.label) })}
+      title={translateUi('library_review_value0_33a19841', { value0: statusLabel })}
     >
       <span aria-hidden className={cn('size-1.5 rounded-full', meta.dotClass)} />
-      {label ?? meta.label}
+      {label ?? statusLabel}
     </Pill>
   );
 }
