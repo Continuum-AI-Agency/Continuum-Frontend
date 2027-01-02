@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { ArrowRight, Plus, Sparkles, Spinner } from '@/components/icons';
 import { Button } from '@/components/ui/button';
+import { localizeAutomationsCopy } from '@/i18n/automationsCopy';
 import { useUiErrorMessage } from '@/i18n/errors';
 import { useRouter } from '@/i18n/navigation';
 import { createWorkflowAutomation, fetchAutomationTemplates } from '@/lib/automations/automations';
@@ -16,13 +17,16 @@ import { createAutomationWorkflowNode } from './automationNodeCatalog';
 
 type Template = ListAutomationTemplatesResponse['templates'][number];
 
-const createBlankWorkflow = (): AutomationWorkflowDefinition => ({
+const createBlankWorkflow = (
+  translate: ReturnType<typeof useTranslations<'automations'>>,
+): AutomationWorkflowDefinition => ({
   schemaVersion: 3,
   nodes: [
     createAutomationWorkflowNode({
       type: 'trigger.manual',
       id: 'manual-trigger',
       position: { x: 80, y: 160 },
+      translate,
     }),
   ],
   edges: [],
@@ -96,7 +100,13 @@ export function AutomationTemplateGallery({ brandId }: { brandId: string }) {
             size="sm"
             className="mt-4"
             disabled={creatingId !== null}
-            onClick={() => createDraft('blank', 'Untitled workflow', createBlankWorkflow())}
+            onClick={() =>
+              createDraft(
+                'blank',
+                localizeAutomationsCopy('Untitled workflow', uiText),
+                createBlankWorkflow(uiText),
+              )
+            }
           >
             {uiText.rich('sentence_45d022a6a89e', {
               v0: () =>
