@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Continuum-Frontend pre-push hook, versioned with the code it checks. The hook installed in the
+# hooks dir every worktree shares (the monorepo's scripts/hooks/pre-push.Continuum-Frontend) runs
+# THIS file from the checkout being pushed, so every path below is that checkout's. Three jobs:
+#
+# 1. Warn-only: reminds you to record a "What's New" entry when a push includes
+#    user-visible frontend changes (src/app/** or src/components/**).
+# 2. Blocking, deploy branches only: pushing beta or main IS the deploy (see
+#    vercel.json git.deploymentEnabled), so before the push lands we run the
+#    same two checks Vercel runs — the lockfile gate and typecheck:build. They
+#    cost a few seconds locally and turn a red deploy into a local error.
+# 3. Blocking, any branch: when the pushed commits touch Live (src/components/live/, src/lib/live/,
+#    the dashboard page that renders Live,
+#    src/app/**/live*, messages/dashboard/), `bun run live:gate` must be green —
+#    i18n, style ratchet, foldRenders, gallery screenshots + axe against their
+#    baselines, and the Live bundle budget (scripts/live-gate.ts, ~3 min).
+#
+# git invokes pre-push with the remote name + URL as args and feeds one ref
+# update line per pushed ref on stdin:
+#   <local ref> <local sha> <remote ref> <remote sha>
+#
+# Bypass with: git push --no-verify.
+#
+# No `set -e`: a failing grep/diff must not abort the reminder, and the
+# preflight reports its own failures explicitly.
+
+PROJECT_ROOT="$(git rev-parse --show-toplevel)"
+
+ZERO_SHA="0000000000000000000000000000000000000000"
+USER_FACING=0
+LIVE_TOUCHED=0
+DEPLOY_BRANCH=""
+
+# Live's surface: what the live:gate guards.
+is_live_path() {
+  [[ "$1" =~ ^src/components/live/ || "$1" =~ ^src/lib/live/ || "$1" =~ ^src/app/(.*/)?live[^/]* || "$1" =~ ^src/app/.*/dashboard/page\.tsx$ || "$1" =~ ^messages/dashboard/ ]]
+}
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  # Skip empty lines.
+  [[ -z "$local_sha" ]] && continue
+
+  # Branch delete (local sha all zeros) — nothing to check.
+  if [[ "$local_sha" == "$ZERO_SHA" ]]; then
+    continue
+  fi
+
+  # Pushing either of these publishes a Vercel build.
+  case "$remote_ref" in
+    refs/heads/beta) DEPLOY_BRANCH="beta" ;;
+    refs/heads/main) DEPLOY_BRANCH="main" ;;
+  esac
+
+  if [[ "$remote_sha" == "$ZERO_SHA" ]]; then
+    # New branch on the remote — no tight range to diff against.
+    # Simplicity over precision: mark user-facing conservatively so the
+    # reminder prints. For the Live gate, the files of the commits no remote
+    # has yet are exact enough.
+    USER_FACING=1
+    while IFS= read -r file; do
+      [[ -n "$file" ]] && is_live_path "$file" && LIVE_TOUCHED=1
+    done <<< "$(git log --name-only --format= "$local_sha" --not --remotes 2>/dev/null)"
+    continue
+  fi
+
+  changed="$(git diff --name-only "$remote_sha".."$local_sha" 2>/dev/null)"
+  while IFS= read -r file; do
+    [[ -z "$file" ]] && continue
+    is_live_path "$file" && LIVE_TOUCHED=1
+    # User-facing: app or components source, excluding test/bench files.
+    if [[ "$file" =~ ^src/app/ || "$file" =~ ^src/components/ ]]; then
+      if [[ ! "$file" =~ \.(test|bench)\. ]]; then
+        USER_FACING=1
+      fi
+    fi
+  done <<< "$changed"
+done
+
+if [[ "$USER_FACING" == "1" ]]; then
+  echo "[pre-push] This push changes frontend surfaces; record What's New only for a material product change actually shipping to users (new capability, material workflow improvement, or significant user-facing fix)." >&2
+  echo "[pre-push] Skip routine maintenance, minor polish, internal work, and one-off client changes. If the bar is met, record one entry:" >&2
+  echo "[pre-push]   bun run whats-new:add -- --tag <new|improved|fixed> --title \"…\" --body \"…\"" >&2
+  echo "[pre-push] (warn-only — push continues. See AGENTS.md §7 What's New.)" >&2
+fi
+
+if [[ "$LIVE_TOUCHED" == "1" ]]; then
+  echo "[pre-push] This push touches Live — running bun run live:gate..." >&2
+  if ! (cd "$PROJECT_ROOT" && bun run live:gate); then
+    echo "[pre-push] BLOCKED: Live got worse (see the FAIL lines above)." >&2
+    echo "[pre-push] An intended change? bun run live:gate --update, commit the baselines, push again." >&2
+    echo "[pre-push] Bypass with: git push --no-verify" >&2
+    exit 1
+  fi
+fi
+
+if [[ -z "$DEPLOY_BRANCH" ]]; then
+  exit 0
+fi
+
+echo "[pre-push] $DEPLOY_BRANCH deploys on push — running the Vercel preflight..." >&2
+
+# This checkout's own lockfile, checked by this checkout's own script: Vercel
+# installs only this repo.
+if ! node "$PROJECT_ROOT/scripts/hooks/sync-lockfile.mjs" --check; then
+  echo "[pre-push] BLOCKED: bun.lock lags its manifests — Vercel installs with --frozen-lockfile." >&2
+  echo "[pre-push] Fix: (cd $PROJECT_ROOT && bun run lockfile:sync), then commit the lockfile." >&2
+  exit 1
+fi
+
+# The full `bun run build` — typecheck:build, next build, and bundle:check —
+# because each of those three has independently turned a push red, and only
+# running all of them proves the deploy. Well under a minute on Turbopack, but
+# .next/prepush keeps its own Turbopack cache, so its first run after a cold
+# checkout pays full price. It builds into its own dist dir so a running dev
+# server's .next is left alone.
+echo "[pre-push] bun run build (the command Vercel runs)..." >&2
+# Through the machine's heavy slot (one at a time) when the monorepo offers one;
+# scripts/slotted.mjs runs it directly where there is none.
+if ! (cd "$PROJECT_ROOT" && NEXT_DIST_DIR=.next/prepush node scripts/slotted.mjs heavy bun run build); then
+  echo "[pre-push] BLOCKED: the build failed — this push would be a red deploy." >&2
+  echo "[pre-push] Fix the errors above, or bypass with: git push --no-verify" >&2
+  exit 1
+fi
+
+echo "[pre-push] Preflight OK." >&2
+exit 0

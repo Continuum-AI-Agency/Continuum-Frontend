@@ -16,6 +16,8 @@
     "start": "next start",
     "lint": "cd .. && bun run agent:check -- --scope Continuum-Frontend",
     "check:client-ids": "node scripts/check-client-ids.mjs",
+    "lockfile:sync": "node scripts/hooks/sync-lockfile.mjs",
+    "lockfile:check": "node scripts/hooks/sync-lockfile.mjs --check",
     "typecheck": "node scripts/slotted.mjs tsc:Continuum-Frontend bun check --no-script ${CI:+--force}",
     "typecheck:e2e": "node scripts/slotted.mjs tsc:Continuum-Frontend bunx tsc -p tsconfig.e2e.json --noEmit",
     "typecheck:build": "GOMEMLIMIT=${GOMEMLIMIT:-7000MiB} node scripts/slotted.mjs tsc:Continuum-Frontend tsc --noEmit --pretty false --project ${NEXT_TSCONFIG_PATH:-tsconfig.build.json}",
