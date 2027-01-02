@@ -11,7 +11,7 @@ import {
   MAX_DOCUMENT_BYTES,
   MAX_DOCUMENT_MB,
 } from '@/lib/documents/uploadLimits';
-import { uploadMediaAsset } from '@/lib/library/uploadMediaAsset';
+import { convertedStillUrl, uploadMediaAssetForDisplay } from '@/lib/library/convertedStill';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { subscribeToRowBroadcasts } from '@/lib/supabase/realtime';
 import { classifyChatAttachment } from './attachmentRouting';
@@ -23,6 +23,14 @@ import type { Attachment } from './attachments';
 export const ACCEPTED_ATTACHMENT_TYPES = `image/*,video/*,${ACCEPTED_DOCUMENT_EXTENSIONS}`;
 
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+
+/** A photo already in the Library whose still could not be made: a retry asks only for that. */
+type StoredPhoto = { assetId: string; versionId: string; storagePath?: string };
+
+function storedPhotoOf(file: Attachment): StoredPhoto | undefined {
+  const { kind, assetId, versionId, storagePath } = file;
+  return kind === 'media' && assetId && versionId ? { assetId, versionId, storagePath } : undefined;
+}
 
 export type ChatAttachmentsController = {
   files: Attachment[];
@@ -94,20 +102,31 @@ export function useChatAttachments({
   }, []);
 
   const uploadMedia = useCallback(
-    async (id: string, file: File) => {
+    async (id: string, file: File, stored?: StoredPhoto) => {
       if (!brandId) {
         patch(id, { status: 'error', error: tUi('m_1a2a61a123') });
         return;
       }
       try {
-        const result = await uploadMediaAsset({ brandId, file });
+        const result = stored
+          ? {
+              ...stored,
+              signedUrl: await convertedStillUrl({
+                brandId,
+                assetId: stored.assetId,
+                assetVersionId: stored.versionId,
+              }),
+            }
+          : await uploadMediaAssetForDisplay({ brandId, file });
+        // A turn carries a picture by its URL and leaves out one that has none, so a photo with
+        // no still has failed here even though the Library has it.
         patch(id, {
-          status: 'ready',
+          status: result.signedUrl ? 'ready' : 'error',
           assetId: result.assetId,
           versionId: result.versionId,
-          url: result.signedUrl,
+          url: result.signedUrl || undefined,
           storagePath: result.storagePath,
-          error: undefined,
+          error: result.signedUrl ? undefined : tUi('photoStoredNotConverted'),
         });
       } catch (error) {
         patch(id, {
@@ -414,9 +433,10 @@ export function useChatAttachments({
       const target = files.find((file) => file.id === id);
       if (!target?.file || target.status !== 'error' || target.kind === 'inline-text') return;
       patch(id, { status: 'uploading', error: undefined });
-      await upload(id, target.file, target.kind);
+      const stored = storedPhotoOf(target);
+      await (stored ? uploadMedia(id, target.file, stored) : upload(id, target.file, target.kind));
     },
-    [files, patch, upload],
+    [files, patch, upload, uploadMedia],
   );
 
   // 'indexing' counts as in-flight on purpose. canSubmit gates on this, and a document

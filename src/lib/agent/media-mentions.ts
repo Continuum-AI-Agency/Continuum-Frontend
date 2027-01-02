@@ -16,6 +16,7 @@ import type {
 import type { useTranslations } from 'next-intl';
 import type { AgentMentionSuggestion } from '@/lib/agent-references';
 import { fetchLibraryCollections } from '@/lib/library/collections';
+import { displayCollectionName } from '@/lib/library/seededLabels';
 import {
   buildLibraryQuery,
   MEDIA_SOURCES,
@@ -138,7 +139,7 @@ export function collectionToSuggestion(
 ): AgentMentionSuggestion {
   return {
     key: `${MEDIA_COLLECTION_FOLDER_PREFIX}${collection.id}`,
-    label: collection.name,
+    label: uiText ? displayCollectionName(collection, uiText) : collection.name,
     type: 'media_asset',
     source: referenceSource,
     group: uiText ? uiText('mentionMediaLibrary') : MEDIA_GROUP,

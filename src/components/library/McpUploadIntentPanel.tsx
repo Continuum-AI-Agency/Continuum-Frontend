@@ -143,7 +143,9 @@ export function McpUploadIntentPanel({ brandId }: Props) {
             {state === 'uploading' ? <Spinner className="size-4 animate-spin" /> : null}
             {state === 'completed'
               ? translateUi('completed_22a970d2')
-              : `Upload ${files.length || ''}`.trim()}
+              : files.length > 0
+                ? translateUi('uploadCount', { count: files.length })
+                : translateUi('upload_865e89de')}
           </Button>
         </div>
       </div>

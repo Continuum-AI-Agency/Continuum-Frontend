@@ -36,6 +36,7 @@ import {
 } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { useUiErrorMessage } from '@/i18n/errors';
+import { useDisplayCustomFields } from '@/lib/library/useSeededLabels';
 import { ShareLogoPicker } from './ShareLogoPicker';
 import { updateShareLinkSettings } from './shareLinkClient';
 
@@ -109,7 +110,8 @@ export function ShareLinkSettings({
   const [featuredFieldId, setFeaturedFieldId] = useState<string | null>(
     link.featuredFieldId ?? null,
   );
-  const [fields, setFields] = useState<CustomField[]>([]);
+  const [storedFields, setFields] = useState<CustomField[]>([]);
+  const fields = useDisplayCustomFields(storedFields);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -442,9 +444,9 @@ export function ShareLinkSettings({
         <div className="grid grid-cols-3 gap-2 text-xs text-muted-foreground">
           {(
             [
-              ['allowDownload', 'Downloads', allowDownload, setAllowDownload],
-              ['allowComments', 'Comments', allowComments, setAllowComments],
-              ['allowApproval', 'Approval', allowApproval, setAllowApproval],
+              ['allowDownload', translateUi('downloads_d5fdc1af'), allowDownload, setAllowDownload],
+              ['allowComments', translateUi('comments_355f79f2'), allowComments, setAllowComments],
+              ['allowApproval', translateUi('approval_147fb813'), allowApproval, setAllowApproval],
             ] as const
           ).map(([name, label, checked, set]) => (
             <label key={name} className="flex items-center gap-2">

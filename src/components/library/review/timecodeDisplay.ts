@@ -18,11 +18,12 @@ import {
 export const TIMECODE_DISPLAY_MODES = ['clock', 'smpte', 'frames'] as const;
 export type TimecodeDisplayMode = (typeof TIMECODE_DISPLAY_MODES)[number];
 
-export const TIMECODE_MODE_LABELS: Record<TimecodeDisplayMode, string> = {
-  clock: 'm:ss',
-  smpte: 'Timecode',
-  frames: 'Frames',
-};
+/** The switch's label per mode; the clock's pattern (m:ss) reads the same in every language. */
+export const TIMECODE_MODE_KEYS = {
+  clock: 'timecodeModeClock',
+  smpte: 'timecodeModeSmpte',
+  frames: 'frames_2c447e8d',
+} as const satisfies Record<TimecodeDisplayMode, string>;
 
 const STORAGE_KEY = 'library.review.timecodeDisplay';
 const listeners = new Set<() => void>();

@@ -241,6 +241,40 @@ export function saveAccountScope(brandId: string, scope: StoredAccountScope): vo
   notify();
 }
 
+/**
+ * A Planner dialog's own account choice, made the brand's "Publish to": it is as explicit as one
+ * made in the composer, and without it the server refuses every post the dialog asked for.
+ * Networks the dialog did not name keep their choice; research context is not moved.
+ */
+export function choosePostingAccounts(
+  brandId: string,
+  chosen: PlatformAccountMap,
+  accounts: readonly PublishAccount[],
+  pageAccountIds: Readonly<Record<string, string>> = {},
+): void {
+  const stored = storedSnapshot(brandId);
+  saveAccountScope(brandId, {
+    platformAccountIds: stored?.platformAccountIds ?? seedContextAccounts(accounts, pageAccountIds),
+    postingAccountIds: { ...stored?.postingAccountIds, ...chosen },
+  });
+}
+
+/**
+ * The account each network opens on in a Planner dialog: the one already chosen in "Publish to"
+ * while it can take a post, else `fallback`. Confirming saves what the dialog shows, so without
+ * this a dialog nobody changed would replace the person's own choice.
+ */
+export function preferChosenAccounts(
+  accounts: readonly PublishAccount[],
+  posting: PlatformAccountMap,
+  fallback: Partial<Record<string, string>> = {},
+): Partial<Record<string, string>> {
+  const preferred = { ...fallback };
+  for (const chosen of resolveDestinations(accounts, posting))
+    if (chosen.status === 'ready') preferred[chosen.platform] = chosen.account.id;
+  return preferred;
+}
+
 /** Test seam: forget cached snapshots so the next read goes back to storage. */
 export function resetAccountScopeStore(): void {
   snapshots.clear();

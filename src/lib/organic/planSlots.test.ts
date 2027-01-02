@@ -7,6 +7,7 @@ import {
   firstPlannableWeekStart,
   formatPlanWeek,
   initialPlanWeekStart,
+  newDraftSlot,
   nextPostingInstant,
   type PlanDestination,
   planAnchorDay,
@@ -314,6 +315,30 @@ describe('nextPostingInstant', () => {
   });
 });
 
+describe('newDraftSlot', () => {
+  const clock = { timeZone: BOGOTA, nowMs: at('2026-12-30T20:20:00Z') }; // 15:20 Bogotá
+
+  it('keeps the suggested time on a day still ahead', () => {
+    expect(newDraftSlot('2026-12-31', '5:00 PM', clock)).toEqual({
+      dayId: '2026-12-31',
+      timeOfDay: '17:00',
+    });
+  });
+
+  // INMEDIA E13: a draft made this afternoon was put at 9:00 this morning.
+  it('never puts a new draft in the past', () => {
+    expect(newDraftSlot('2026-12-30', '9:00 AM', clock)).toEqual({
+      dayId: '2026-12-30',
+      timeOfDay: '16:00',
+    });
+    const lateNight = { ...clock, nowMs: at('2026-12-31T04:58:00Z') };
+    expect(newDraftSlot('2026-12-30', undefined, lateNight)).toEqual({
+      dayId: '2026-12-31',
+      timeOfDay: '09:00',
+    });
+  });
+});
+
 describe('formatPlanWeek', () => {
   it('names the civil week whatever the viewer zone', () => {
     expect(formatPlanWeek('2026-12-28', 'en-US')).toBe('Dec 28, 2026 – Jan 3, 2027');
@@ -360,7 +385,14 @@ describe('what the Planner hands the week choice', () => {
             format: 'Reel',
             targetAccountId: 'tt-1',
           },
-          { ...base, id: 'draft', status: 'draft', timeLabel: '9:00 AM', platforms: ['instagram'], format: 'Post' },
+          {
+            ...base,
+            id: 'draft',
+            status: 'draft',
+            timeLabel: '9:00 AM',
+            platforms: ['instagram'],
+            format: 'Post',
+          },
         ],
       },
       {
@@ -369,7 +401,14 @@ describe('what the Planner hands the week choice', () => {
         dateLabel: '',
         suggestedTimes: [],
         slots: [
-          { ...base, id: 'ph-x', status: 'placeholder', timeLabel: '', platforms: ['instagram'], format: 'Post' },
+          {
+            ...base,
+            id: 'ph-x',
+            status: 'placeholder',
+            timeLabel: '',
+            platforms: ['instagram'],
+            format: 'Post',
+          },
         ],
       },
     ]);

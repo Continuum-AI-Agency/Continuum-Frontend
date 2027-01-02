@@ -3,6 +3,7 @@ import { act, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import { renderHook } from '@/i18n/__tests__/render';
+import { buildAgentAttachmentContext } from './attachmentReferences';
 
 const uploadMediaAsset = mock(async () => ({
   assetId: 'asset-9',
@@ -37,6 +38,16 @@ const subscribeToRowBroadcasts = mock((subscription: RealtimeSubscription) => {
 });
 
 mock.module('@/lib/library/uploadMediaAsset', () => ({ uploadMediaAsset }));
+// A phone photo is stored either way; '' stands for the converter failing to make its still.
+let stillUrl = '';
+const convertedStillUrl = mock(async (_photo: Record<string, string>) => stillUrl);
+mock.module('@/lib/library/convertedStill', () => ({
+  convertedStillUrl,
+  uploadMediaAssetForDisplay: async (params: { file: File }) => {
+    const uploaded = await (uploadMediaAsset as (params: unknown) => Promise<object>)(params);
+    return params.file.name.endsWith('.heic') ? { ...uploaded, signedUrl: stillUrl } : uploaded;
+  },
+}));
 mock.module('@/lib/documents/uploadEphemeralChatDocument', () => ({
   uploadEphemeralChatDocument,
 }));
@@ -185,6 +196,46 @@ describe('useChatAttachments', () => {
     await waitFor(() => expect(result.current.files[0]?.status).toBe('ready'));
     expect(result.current.files[0]?.assetId).toBe('asset-9');
     expect(uploadMediaAsset).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails a stored photo that has no still, since the message would go out without it', async () => {
+    stillUrl = '';
+    const { result } = renderController();
+
+    act(() => {
+      result.current.add([makeFile('photo.heic', '', 10)]);
+    });
+    await waitFor(() => expect(result.current.isUploading).toBe(false));
+
+    expect(buildAgentAttachmentContext(result.current.files, 'organic').attachments).toEqual([]);
+    expect(result.current.files[0]?.status).toBe('error');
+    expect(result.current.hasErrors).toBe(true);
+    expect(result.current.files[0]?.error).toContain('saved in your Library');
+  });
+
+  it('retries only the still of a stored photo, then sends it', async () => {
+    stillUrl = '';
+    const { result } = renderController();
+    act(() => {
+      result.current.add([makeFile('photo.heic', '', 10)]);
+    });
+    await waitFor(() => expect(result.current.files[0]?.status).toBe('error'));
+
+    stillUrl = 'https://signed.example/still.webp';
+    await act(async () => {
+      await result.current.retry(result.current.files[0]?.id as string);
+    });
+
+    expect(result.current.files[0]?.status).toBe('ready');
+    expect(uploadMediaAsset).toHaveBeenCalledTimes(1);
+    expect(convertedStillUrl).toHaveBeenCalledWith({
+      brandId: 'brand-1',
+      assetId: 'asset-9',
+      assetVersionId: 'version-9',
+    });
+    expect(buildAgentAttachmentContext(result.current.files, 'organic').attachments).toEqual([
+      expect.objectContaining({ assetId: 'asset-9', url: stillUrl }),
+    ]);
   });
 
   it('backfills a document that finished indexing before realtime subscribed', async () => {

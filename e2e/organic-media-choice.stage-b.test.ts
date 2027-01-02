@@ -25,7 +25,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { cleanup, screen } from '@testing-library/react';
-import { render } from '@/i18n/__tests__/render';
 import { createElement } from 'react';
 import { applyOrganicFrame } from '@/components/organic/agent/applyOrganicFrame';
 import { PipelineCard } from '@/components/organic/agent/PipelineCard';
@@ -37,6 +36,7 @@ import {
   type PanelState,
   panelReducer,
 } from '@/components/organic/agent/useOrganicAgentReducer';
+import { render } from '@/i18n/__tests__/render';
 
 type Frame = { type: string; data: Record<string, unknown> };
 type Bundle = { draftId: string; frames: Frame[] };
@@ -163,11 +163,11 @@ for (const [label, bundle, expectPreviews] of [
       else expect(count).toBe(0);
     });
 
-    it('the rendered PipelineCard offers Generate media', () => {
+    it('the rendered PipelineCard offers Create in Canvas', () => {
       const card = reduceRealFrames(bundle, jobId).pipeline[jobId];
       const buttons = buttonsFor(card as PipelineCardState);
       expect(buttons.length).toBeGreaterThan(0);
-      expect(buttons.some((text) => text.includes('Generate media'))).toBe(true);
+      expect(buttons.some((text) => text.includes('Create in Canvas'))).toBe(true);
     });
 
     it('a reload keeps the approval token and the affordance', () => {
@@ -175,7 +175,7 @@ for (const [label, bundle, expectPreviews] of [
       expect(restored).toBeTruthy();
       expect((restored?.checkpoint?.previewRevision ?? '').length).toBeGreaterThan(0);
       const buttons = buttonsFor(restored as PipelineCardState);
-      expect(buttons.some((text) => text.includes('Generate media'))).toBe(true);
+      expect(buttons.some((text) => text.includes('Create in Canvas'))).toBe(true);
     });
   });
 }

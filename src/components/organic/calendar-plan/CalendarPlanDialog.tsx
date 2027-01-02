@@ -27,12 +27,18 @@ import {
   formatPlanInstant,
   formatPlanWeek,
   initialPlanWeekStart,
+  type PlanDestination,
   type PlanPlaceholder,
   type PlanSlot,
   todayInZone,
 } from '@/lib/organic/planSlots';
 import { usePublishAccountsState } from '@/lib/organic/publishTargets';
 import { timezoneLabel } from '@/lib/time/timezoneLabel';
+import {
+  choosePostingAccounts,
+  preferChosenAccounts,
+  useStoredAccountScope,
+} from '../hooks/useOrganicAccountScope';
 import { WeekPicker } from '../primitives/WeekPicker';
 import { buildCalendarPlanRequest, MAX_PLAN_PLACEMENTS } from './buildCalendarPlanRequest';
 import { useCalendarPlan } from './useCalendarPlan';
@@ -47,7 +53,7 @@ export type CalendarPlanDialogProps = {
   timeZone: string;
   /** The day the user is looking at: the focused day, the visible week or the visible month. */
   anchorDayId: string | null;
-  /** The Planner's account per platform, ticked first. */
+  /** The Planner's account per platform, ticked where "Publish to" has no usable choice. */
   plannerAccountIds: Partial<Record<string, string>>;
   placeholders: readonly PlanPlaceholder[];
   selectedTrendIds: readonly string[];
@@ -92,21 +98,28 @@ function CalendarPlanDialogBody({
   );
 
   const { accounts, isLoading, retryAccounts } = usePublishAccountsState(brandId);
+  const posting = useStoredAccountScope(brandId)?.postingAccountIds;
   const { destinations, initialSelection, needsReconnect } = React.useMemo(
-    () => connectedPlanDestinations(accounts, plannerAccountIds),
-    [accounts, plannerAccountIds],
+    () =>
+      connectedPlanDestinations(
+        accounts,
+        preferChosenAccounts(accounts, posting ?? {}, plannerAccountIds),
+      ),
+    [accounts, posting, plannerAccountIds],
   );
-  // null until the person ticks something: until then the Planner's own pick applies, which
-  // arrives with the accounts.
+  // null until the person ticks something: until then the initial pick applies, which arrives
+  // with the accounts.
   const [ticked, setTicked] = React.useState<string[] | null>(null);
   const chosenIds = ticked ?? initialSelection;
   const chosen = destinations.filter((d) => chosenIds.includes(d.accountId));
-  const toggle = (accountId: string, checked: boolean) =>
-    setTicked(
-      checked
-        ? [...chosenIds.filter((id) => id !== accountId), accountId]
-        : chosenIds.filter((id) => id !== accountId),
+  // One account per network, as "Publish to" holds: ticking another replaces it, so every post
+  // the plan lists is one the agent is allowed to place.
+  const toggle = ({ accountId, platform }: PlanDestination, checked: boolean) => {
+    const others = chosen.filter((d) =>
+      checked ? d.platform !== platform : d.accountId !== accountId,
     );
+    setTicked([...others.map((d) => d.accountId), ...(checked ? [accountId] : [])]);
+  };
 
   const plan = buildPlanSlots({ ...clock, weekStartId, destinations: chosen, placeholders });
   const tooMany = plan.slots.length > MAX_PLAN_PLACEMENTS;
@@ -116,6 +129,11 @@ function CalendarPlanDialogBody({
 
   const confirm = () => {
     if (plan.slots.length === 0 || tooMany) return;
+    choosePostingAccounts(
+      brandId,
+      Object.fromEntries(chosen.map((d) => [d.platform, d.accountId])),
+      accounts,
+    );
     proposePlan(
       buildCalendarPlanRequest({ brandId, weekStartId, slots: plan.slots, selectedTrendIds }),
       {
@@ -209,9 +227,7 @@ function CalendarPlanDialogBody({
                         <Checkbox
                           id={id}
                           checked={chosenIds.includes(destination.accountId)}
-                          onCheckedChange={(checked) =>
-                            toggle(destination.accountId, checked === true)
-                          }
+                          onCheckedChange={(checked) => toggle(destination, checked === true)}
                         />
                         <label htmlFor={id} className="min-w-0 truncate">
                           {PUBLISH_PLATFORM_LABELS[destination.platform]}{' '}

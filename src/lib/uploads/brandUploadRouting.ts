@@ -13,7 +13,7 @@ const extensionOf = (name: string) => name.slice(name.lastIndexOf('.')).toLowerC
 const isSvg = (file: Pick<File, 'name' | 'type'>) =>
   file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
 
-const RASTER_IMAGE = /\.(png|jpe?g|webp|gif|avif|heic)$/i;
+const RASTER_IMAGE = /\.(png|jpe?g|webp|gif|avif|hei[cf])$/i;
 
 /**
  * The home a file belongs in. `fallback` takes what nothing claims (a .key deck, a zip with no

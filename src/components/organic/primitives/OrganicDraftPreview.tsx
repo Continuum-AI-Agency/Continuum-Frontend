@@ -101,6 +101,7 @@ import {
   ReviewFooter,
   ReviewIdentityRow,
 } from './DraftReviewChrome';
+import { DraftWeekFindings } from './DraftWeekFindings';
 import { draftStatusPresentation } from './draft-card-styles';
 import { EditableCaption, InlinePreviewTextarea } from './EditableCaption';
 import { HyperFramePlayer } from './HyperFramePlayer';
@@ -1519,6 +1520,17 @@ export function OrganicDraftPreview({
     : editable
       ? (interactiveMediaNode ?? readOnlyMediaNode)
       : readOnlyMediaNode;
+  // Read off the plan, so only while the plan is what the post would be made from.
+  const plannedMediaStatus = draft.mediaSuggestion?.mediaStatus ?? 'pending';
+  const weekFindings =
+    previewSlides.length === 0 && plannedMediaStatus === 'pending' && !isPublished ? (
+      <DraftWeekFindings
+        draft={draft}
+        brandId={brandProfileId}
+        takesOneImage={publishFormat === 'POST' || publishFormat === 'STORY'}
+        onUse={(asset) => handleAttachAssets([asset])}
+      />
+    ) : null;
   // The slide strip with its "+" sits under the frame, outside it: it edits the post and is
   // not part of it, so it must not change the frame's aspect.
   const slideStrip =
@@ -2144,6 +2156,17 @@ export function OrganicDraftPreview({
           </p>
         </div>
       )}
+      {!optionsOpen &&
+        editable &&
+        framePlatform === 'instagram' &&
+        publishFormat === 'REEL' &&
+        !publishOptions?.instagram?.audio && (
+          <div className="px-3">
+            <Button type="button" variant="outline" size="xs" onClick={() => setOptionsOpen(true)}>
+              {uiText('add_music_611cc9a')}
+            </Button>
+          </div>
+        )}
       {optionsOpen && isPostPlatform(framePlatform) && (
         <ContextualPanel
           title={uiText('platform_options_71c8f32')}
@@ -2161,6 +2184,12 @@ export function OrganicDraftPreview({
               disabled={!editable}
               optionsSaving={
                 savingOptionsFor === draft.id || fieldEditor.savingFields.has('account')
+              }
+              onChooseAccount={() => handleFix('account')}
+              moveToDraft={
+                canCancel && !isUnscheduling
+                  ? { label: cancelLabel, run: () => void unschedule(storedDraft) }
+                  : undefined
               }
               onChange={handlePublishOptionsChange}
             />
@@ -2252,6 +2281,8 @@ export function OrganicDraftPreview({
       )}
 
       {slideStrip}
+
+      {weekFindings}
 
       {addMediaToTextPost}
 

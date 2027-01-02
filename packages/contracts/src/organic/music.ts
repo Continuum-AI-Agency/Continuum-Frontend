@@ -15,6 +15,8 @@ export const instagramMusicSchema = instagramSongSchema
   })
   .strict();
 export type InstagramMusic = z.infer<typeof instagramMusicSchema>;
+/** The mix a song starts at, on the web and in chat: under the video's own sound. */
+export const INSTAGRAM_MUSIC_DEFAULT_MIX = { songVolume: 35, videoVolume: 100 } as const;
 
 export const organicMusicSettingsSchema = z
   .object({
@@ -35,10 +37,15 @@ export const organicMusicSettingsPatchSchema = organicMusicSettingsSchema
     'Choose at least one setting to update',
   );
 
+/** Instagram's two catalogs: licensed songs, and the original audio of other creators' Reels. */
+export const organicAudioTypeSchema = z.enum(['music', 'original_sound']);
+export type OrganicAudioType = z.infer<typeof organicAudioTypeSchema>;
 export const organicAudioCatalogQuerySchema = organicMusicSettingsQuerySchema.extend({
   accountId: accountIdSchema,
   platform: z.literal('instagram'),
   q: z.string().trim().max(200).optional(),
+  /** Absent means licensed music. */
+  audioType: organicAudioTypeSchema.optional(),
 });
 export type OrganicAudioCatalogQuery = z.infer<typeof organicAudioCatalogQuerySchema>;
 export const organicAudioCatalogResponseSchema = z.object({

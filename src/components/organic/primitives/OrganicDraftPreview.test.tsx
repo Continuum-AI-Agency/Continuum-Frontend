@@ -1124,7 +1124,9 @@ describe('OrganicDraftPreview — the publish plan', () => {
     };
     const { container, rerender } = render(<OrganicDraftPreview draft={post} />);
     const notice = () => container.querySelector('[data-plan-notice="ai_label_added"]');
-    await waitFor(() => expect(notice()?.textContent).toContain('Instagram will show its AI label'));
+    await waitFor(() =>
+      expect(notice()?.textContent).toContain('Instagram will show its AI label'),
+    );
 
     dryRunResponse = {
       ...dryRun([account], 'acct-1'),
@@ -2109,6 +2111,18 @@ describe('OrganicDraftPreview — each frame is its own row', () => {
     expect(fieldCalls()[1]?.body).toMatchObject({
       publishOptions: { instagram: { firstComment: 'For IG', shareToFeed: false } },
     });
+  });
+
+  it('offers music on an Instagram Reel itself, without opening the platform options first', () => {
+    const draft = { ...groupCard(), format: 'Reel', publishingAssets: [clip()] };
+    const { unmount } = render(<OrganicDraftPreview draft={draft} brandProfileId="brand-1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add music' }));
+    expect(screen.getByLabelText('First comment')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Music' })).toBeTruthy();
+    unmount();
+    // A picture post has no song, so it is not offered one.
+    render(<OrganicDraftPreview draft={groupCard()} brandProfileId="brand-1" />);
+    expect(screen.queryByRole('button', { name: 'Add music' })).toBeNull();
   });
 
   it('(b) a caption typed on the TikTok frame PATCHes the TikTok row and never the Instagram one', async () => {

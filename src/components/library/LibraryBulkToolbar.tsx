@@ -67,8 +67,11 @@ import {
   mutateCollectionMembershipOperation,
 } from '@/lib/library/creativeOperations';
 import { createCustomField } from '@/lib/library/customFields';
+import { displayCollectionName } from '@/lib/library/seededLabels';
 import { createShareLink } from '@/lib/library/share';
 import { useLibraryAccess } from '@/lib/library/useBrandRole';
+import { useDisplayCustomFields } from '@/lib/library/useSeededLabels';
+import type { LibraryMessageKey } from '@/lib/media/filters';
 import { mediaSchema } from '@/lib/media/supabase-media';
 import { useProjectMutations } from '@/lib/projects';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -84,7 +87,7 @@ export function LibraryBulkToolbar({
   assetIds,
   collections,
   projects,
-  customFields,
+  customFields: storedFields,
   currentCollectionId,
   onClear,
   onCompleted,
@@ -108,6 +111,7 @@ export function LibraryBulkToolbar({
   const uiErrorText = useUiErrorMessage();
 
   const translateUi = useUiTranslations('library');
+  const customFields = useDisplayCustomFields(storedFields);
 
   const [collectionId, setCollectionId] = useState('');
   const [projectId, setProjectId] = useState('');
@@ -199,7 +203,7 @@ export function LibraryBulkToolbar({
   async function createAndTag() {
     const name = newProjectName.trim();
     if (!name) return;
-    await run('Created project and tagged', async () => {
+    await run('bulkDoneProjectCreated', async () => {
       const project = await createProject.mutateAsync({ name, adAccountIds: [], campaignIds: [] });
       await tagIntoProject.mutateAsync({
         projectId: project.id,
@@ -223,14 +227,14 @@ export function LibraryBulkToolbar({
     setProjectId(value);
   };
 
-  async function run(label: string, operation: () => Promise<unknown>) {
-    setBusy(label);
+  async function run(action: LibraryMessageKey, operation: () => Promise<unknown>) {
+    setBusy(action);
     setMessage(null);
     writtenCount.current = null;
     try {
       await operation();
       const count = writtenCount.current ?? targetIds.length;
-      setMessage(translateUi('bulkActionCompleted', { action: label, count }));
+      setMessage(translateUi('bulkActionCompleted', { action: translateUi(action), count }));
       onCompleted();
     } catch (error) {
       setMessage(uiErrorText(error));
@@ -349,7 +353,7 @@ export function LibraryBulkToolbar({
               className="h-7"
               disabled={Boolean(busy)}
               onClick={() =>
-                void run(assignee ? 'Assigned' : 'Unassigned', () =>
+                void run(assignee ? 'bulkDoneAssigned' : 'bulkDoneUnassigned', () =>
                   writeChunked((chunk) =>
                     bulkSetAssetFieldValueOperation(client(), {
                       brandId,
@@ -373,8 +377,12 @@ export function LibraryBulkToolbar({
             className="h-7"
             disabled={Boolean(busy)}
             onClick={() =>
-              void run('Assignee field added', async () => {
-                await createCustomField({ brandId, name: 'Assignee', type: 'user' });
+              void run('bulkDoneAssigneeField', async () => {
+                await createCustomField({
+                  brandId,
+                  name: translateUi('assigneeFieldName'),
+                  type: 'user',
+                });
               })
             }
           >
@@ -392,7 +400,10 @@ export function LibraryBulkToolbar({
           <SelectValue
             placeholder={translateUi('choose_collection_61a0d014')}
             items={Object.fromEntries(
-              collections.map((collection) => [collection.id, collection.name]),
+              collections.map((collection) => [
+                collection.id,
+                displayCollectionName(collection, translateUi),
+              ]),
             )}
           />
         </SelectTrigger>
@@ -401,7 +412,7 @@ export function LibraryBulkToolbar({
             .filter((collection) => collection.kind === 'manual')
             .map((collection) => (
               <SelectItem key={collection.id} value={collection.id}>
-                {collection.name}
+                {displayCollectionName(collection, translateUi)}
               </SelectItem>
             ))}
         </SelectContent>
@@ -412,7 +423,7 @@ export function LibraryBulkToolbar({
         variant="outline"
         disabled={!collectionId || Boolean(busy)}
         onClick={() =>
-          void run('Added to collection', () =>
+          void run('bulkDoneCollectionAdded', () =>
             writeChunked((chunk) =>
               mutateCollectionMembershipOperation(client(), {
                 brandId,
@@ -433,7 +444,7 @@ export function LibraryBulkToolbar({
           variant="outline"
           disabled={Boolean(busy)}
           onClick={() =>
-            void run('Removed from collection', () =>
+            void run('bulkDoneCollectionRemoved', () =>
               writeChunked((chunk) =>
                 mutateCollectionMembershipOperation(client(), {
                   brandId,
@@ -465,7 +476,7 @@ export function LibraryBulkToolbar({
               placeholder={translateUi('project_98595978')}
               items={{
                 ...Object.fromEntries(projects.map((project) => [project.id, project.name])),
-                [NEW_PROJECT]: 'New project…',
+                [NEW_PROJECT]: translateUi('new_project_cf8d3c2d'),
               }}
             />
           </SelectTrigger>
@@ -485,7 +496,7 @@ export function LibraryBulkToolbar({
           className="h-7"
           disabled={!projectId || Boolean(busy)}
           onClick={() =>
-            void run('Tagged into project', () =>
+            void run('bulkDoneProjectTagged', () =>
               tagIntoProject.mutateAsync({
                 projectId,
                 entityType: 'asset',
@@ -506,7 +517,7 @@ export function LibraryBulkToolbar({
           className="h-7 text-muted-foreground"
           disabled={!projectId || Boolean(busy)}
           onClick={() =>
-            void run('Removed from project', () =>
+            void run('bulkDoneProjectUntagged', () =>
               untagFromProject.mutateAsync({
                 projectId,
                 entityType: 'asset',
@@ -570,7 +581,7 @@ export function LibraryBulkToolbar({
           className="h-7"
           disabled={!tag.trim() || Boolean(busy)}
           onClick={() =>
-            void run('Tags updated', async () => {
+            void run('bulkDoneTags', async () => {
               const addTags = [tag.trim()];
               await writeChunked((chunk) =>
                 bulkUpdateAssetTagsOperation(client(), { brandId, assetIds: chunk, addTags }),
@@ -594,10 +605,10 @@ export function LibraryBulkToolbar({
             <SelectValue
               placeholder={translateUi('review_status_a410d701')}
               items={{
-                draft: 'Draft',
-                in_review: 'In review',
-                needs_changes: 'Needs changes',
-                approved: 'Approved',
+                draft: translateUi('draft_ebf12ef4'),
+                in_review: translateUi('in_review_c3905914'),
+                needs_changes: translateUi('needs_changes_17fa92a7'),
+                approved: translateUi('approved_87b42e40'),
               }}
             />
           </SelectTrigger>
@@ -615,7 +626,7 @@ export function LibraryBulkToolbar({
           className="h-7"
           disabled={!reviewStatus || Boolean(busy)}
           onClick={() =>
-            void run('Review status updated', () =>
+            void run('bulkDoneReview', () =>
               writeChunked((chunk) =>
                 bulkTransitionAssetReviewOperation(client(), {
                   brandId,
@@ -675,7 +686,7 @@ export function LibraryBulkToolbar({
             className="h-7"
             disabled={!selectedField || fieldValue === null || Boolean(busy)}
             onClick={() =>
-              void run('Field updated', () =>
+              void run('bulkDoneField', () =>
                 writeChunked((chunk) =>
                   bulkSetAssetFieldValueOperation(client(), {
                     brandId,
@@ -698,7 +709,7 @@ export function LibraryBulkToolbar({
         variant="outline"
         disabled={Boolean(busy)}
         onClick={() =>
-          void run('Share box ready', async () => {
+          void run('bulkDoneShareBox', async () => {
             const link = await createShareLink({
               brandId,
               scope: 'selection',
@@ -726,13 +737,13 @@ export function LibraryBulkToolbar({
         variant="outline"
         disabled={Boolean(busy) || assetIds.length === 0}
         onClick={() =>
-          void run('Marked as Element', async () => {
+          void run('bulkDoneElement', async () => {
             await createElement({
               brandId,
               name:
                 assetIds.length === 1
-                  ? 'Library Element'
-                  : `Library Element (${Math.min(assetIds.length, ELEMENT_MEMBER_LIMIT)})`,
+                  ? translateUi('libraryElementName')
+                  : `${translateUi('libraryElementName')} (${Math.min(assetIds.length, ELEMENT_MEMBER_LIMIT)})`,
               category: 'general',
               memberAssetIds: assetIds.slice(0, ELEMENT_MEMBER_LIMIT),
             });
@@ -771,7 +782,7 @@ export function LibraryBulkToolbar({
             <AlertDialogAction
               onClick={() => {
                 setConfirmingDelete(false);
-                void run('Deleted', async () => {
+                void run('bulkDoneDeleted', async () => {
                   await writeChunked((chunk) =>
                     bulkDeleteAssetsOperation(client(), { brandId, assetIds: chunk }),
                   );

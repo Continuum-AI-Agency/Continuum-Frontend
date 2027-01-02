@@ -55,6 +55,22 @@ describe('findExistingAssetByContent', () => {
     expect(JSON.parse(String(init.body))).toEqual({ brandId: BRAND, assetId: 'asset-1' });
   });
 
+  it('finds a stored phone photo without signing it, so a missing still is no second upload', async () => {
+    const { client } = fakeClient({
+      id: 'photo-1',
+      bucket: 'media-source',
+      storage_path: `${BRAND}/photo-1/IMG_1.HEIC`,
+      head_version_id: 'version-1',
+    });
+    const fetchImpl = mock(async () => new Response('{}', { status: 404 }));
+    const found = await findExistingAssetByContent(
+      { file: new File([new Uint8Array([7, 8])], 'IMG_1.HEIC'), brandId: BRAND },
+      { createClient: () => client, fetchImpl: fetchImpl as unknown as typeof fetch },
+    );
+    expect(found).toMatchObject({ assetId: 'photo-1', versionId: 'version-1', signedUrl: '' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('returns null on a miss or when the stored asset cannot be signed', async () => {
     const miss = await findExistingAssetByContent(
       { file: file(), brandId: BRAND },

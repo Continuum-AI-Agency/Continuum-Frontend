@@ -19,6 +19,7 @@ import { useTranslations } from 'next-intl';
 
 import type { CommentTriggerRule } from '@continuum/contracts';
 import React from 'react';
+import { CommentDeliveryNotice, canAnyRuleDeliver } from './CommentDeliveryNotice';
 import { CommentRuleForm } from './CommentRuleForm';
 import { CommentRulesList } from './CommentRulesList';
 import { emptyRuleForm, formToRule, type RuleFormValues, ruleToForm } from './ruleFormSchema';
@@ -103,7 +104,9 @@ export function CommentRulesWorkspace({
             {uiText('could_not_load_the_rules_refresh_to_try_again_57485ad')}
           </p>
         ) : null}
+        <CommentDeliveryNotice delivery={data?.commentDelivery} />
         <CommentRulesList
+          canDeliver={canAnyRuleDeliver(data?.commentDelivery)}
           rules={rules}
           linkStats={linkStats}
           selectedRuleId={editing.kind === 'existing' ? editing.rule.id : null}

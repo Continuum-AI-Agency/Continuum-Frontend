@@ -149,12 +149,17 @@ for (const actionId of ACTION_IDS) {
   colourTotal += colours.length;
 
   // A panel may draw only the knobs the current `mode` reads (`video.extractFrames` takes
-  // `count` when evenly spaced, `threshold` at cuts). So the op is drawn once per mode and
+  // `count` when evenly spaced, `threshold` at cuts); a blur says it as `kind` (`motion` takes
+  // an angle, `targetColor` a colour). So the op is drawn once per mode and
   // the controls are pooled by label: a knob counts as drawn if ANY mode draws it, and a
   // knob no mode draws is still a miss.
-  const modeField = fields.find((field) => field.kind === 'enum' && field.key === 'mode');
+  const modeField = fields.find(
+    (field) => field.kind === 'enum' && (field.key === 'mode' || field.key === 'kind'),
+  );
   const configs =
-    modeField?.kind === 'enum' ? modeField.options.map((mode) => ({ mode })) : [{}];
+    modeField?.kind === 'enum'
+      ? modeField.options.map((mode) => ({ [modeField.key]: mode }))
+      : [{}];
 
   const visibleNumberBoxCount = { value: 0 };
   const sliderByLabel = new Map<string, Element>();

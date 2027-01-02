@@ -26,6 +26,10 @@ import type { ChatTarget } from './agent/useChatDrag';
 import type { CreativeWorkspaceResponse } from './creativeWorkspaceRequest';
 import type { CreativeHandoffTarget } from './hooks/useAiStudioHandoff';
 
+/** The Planner posts a handoff asked for, and the chat its brief was put in (none yet: unset). */
+type Handoff = { targets: readonly CreativeHandoffTarget[]; sessionId?: string };
+const NO_HANDOFF: Handoff = { targets: [] };
+
 type Surface = 'chat' | 'canvas' | 'planner';
 type Flush = () => Promise<boolean>;
 
@@ -268,6 +272,15 @@ function useWorkspaceState(brandId: string) {
     },
     [brandId, flush, failure, refresh],
   );
+  // The Planner posts a handoff asked for. Kept beside the brief, never in it, so the proposal
+  // card can name any the proposal does not cover, and hold a run that would place none.
+  const [handoff, setHandoff] = useState(NO_HANDOFF);
+  const inAnotherChat = handoff.sessionId !== undefined && handoff.sessionId !== sessionId;
+  const handoffTargets = (inAnotherChat ? NO_HANDOFF : handoff).targets;
+  const claimHandoff = useCallback(
+    (id: string) => setHandoff((held) => (held.sessionId ? held : { ...held, sessionId: id })),
+    [],
+  );
   const update = useCallback(
     async (action: CreativeDecision['action'] | CreativeProposal['input']) => {
       if (!proposal || busy || !sessionId || !roomId) return;
@@ -289,6 +302,11 @@ function useWorkspaceState(brandId: string) {
             ? { operation: 'decide', context, decision: { id, revision, action } }
             : { operation: 'revise', id, revision, context, input: action },
         );
+        // The handoff is answered: a later proposal in this chat owes those posts nothing.
+        if (action === 'run' || action === 'reject')
+          setHandoff((held) =>
+            held.sessionId && held.sessionId !== sessionId ? held : NO_HANDOFF,
+          );
         if (ticket !== seq.current) return;
         setProposal(result.proposal);
         if (typeof action === 'object') setRefusedQuote(undefined);
@@ -349,13 +367,10 @@ function useWorkspaceState(brandId: string) {
     },
     [busy, notice, proposal, update],
   );
-  // The Planner rows a handoff selected. Kept beside the brief, never in it, so the proposal
-  // card can show any selected post the proposal does not cover.
-  const [handoffTargets, setHandoffTargets] = useState<readonly CreativeHandoffTarget[]>([]);
   const requestCreative = useCallback(
     (value: string, targets: readonly CreativeHandoffTarget[] = []) => {
       setBrief(value);
-      setHandoffTargets(targets);
+      setHandoff({ targets });
       focus('canvas');
     },
     [],
@@ -433,6 +448,7 @@ function useWorkspaceState(brandId: string) {
       brief,
       setBrief,
       handoffTargets,
+      claimHandoff,
     }),
     [
       sessionId,
@@ -459,6 +475,7 @@ function useWorkspaceState(brandId: string) {
       requestCreative,
       brief,
       handoffTargets,
+      claimHandoff,
     ],
   );
 }
@@ -485,3 +502,17 @@ function BrandWorkspace({ brandId, children }: { brandId: string; children: Reac
   return <Workspace.Provider value={value}>{children}</Workspace.Provider>;
 }
 export const useCreativeWorkspace = () => useContext(Workspace);
+
+/**
+ * Put a handed-off brief in the composer of the chat on screen, which then owns the posts it
+ * asked for. The panel may open after the handoff, so the brief waits for its first chat.
+ */
+export function useBriefDelivery(sessionId: string | null, deliver: (brief: string) => void) {
+  const { brief, setBrief, claimHandoff } = useCreativeWorkspace() ?? {};
+  useEffect(() => {
+    if (!brief || !sessionId) return;
+    deliver(brief);
+    claimHandoff?.(sessionId);
+    setBrief?.('');
+  }, [brief, claimHandoff, deliver, sessionId, setBrief]);
+}

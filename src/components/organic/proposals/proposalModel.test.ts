@@ -70,6 +70,17 @@ describe('proposalGates', () => {
     expect(actions(proposalFixture(), { ...idle, busy: true })).toEqual([]);
   });
 
+  // INMEDIA E13: the plan was approved with no slots, so the images were paid for and no post was made.
+  it('keeps Run shut when the Planner asked for posts and the proposal has no slot', () => {
+    const fixture = proposalFixture();
+    const empty = proposalFixture({ input: { ...fixture.input, placements: [] } });
+    expect(states(empty)[0]).toBe('run:open:-');
+    const wantsPosts = { ...idle, wantsPosts: true };
+    expect(states(empty, wantsPosts)[0]).toBe('run:locked:needsPlacements');
+    expect(actions(empty, wantsPosts)).toEqual(['reject']);
+    expect(states(fixture, wantsPosts)[0]).toBe('run:open:-');
+  });
+
   it('opens Place only while running with at least one slot', () => {
     const running = proposalFixture({
       status: 'running',
@@ -494,6 +505,43 @@ describe('existing Planner drafts in a proposal', () => {
     ];
     expect(missingHandoffTargets(input, selected)).toEqual([selected[0]]);
     expect(missingHandoffTargets(input, [])).toEqual([]);
+  });
+
+  it('names the post whose time has no slot when its network has fewer slots than posts', () => {
+    const planned = (label: string, scheduledAt: string) => ({
+      draftId: label,
+      label,
+      slot: { platform: 'instagram' as const, scheduledAt },
+    });
+    const fresh = {
+      placements: [{ ...input.placements[1]!, platform: 'instagram' as const, draftId: undefined }],
+    };
+    const at = fresh.placements[0]!.scheduledAt;
+    const later = new Date(Date.parse(at) + 3_600_000).toISOString();
+    const targets = [planned('one', at), planned('two', later)];
+    expect(missingHandoffTargets(fresh, targets)).toEqual([targets[1]!]);
+  });
+
+  it('a slot moved to another time still covers its post; a network it lacks does not', () => {
+    const at = input.placements[1]!.scheduledAt;
+    const moved = new Date(Date.parse(at) + 3_600_000).toISOString();
+    const planned = (platform: 'instagram' | 'facebook') => ({
+      draftId: platform,
+      label: platform,
+      slot: { platform, scheduledAt: at },
+    });
+    const fresh = {
+      placements: [
+        {
+          ...input.placements[1]!,
+          platform: 'instagram' as const,
+          draftId: undefined,
+          scheduledAt: moved,
+        },
+      ],
+    };
+    const targets = [planned('instagram'), planned('facebook')];
+    expect(missingHandoffTargets(fresh, targets)).toEqual([targets[1]!]);
   });
 });
 

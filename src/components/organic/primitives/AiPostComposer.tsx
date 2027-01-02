@@ -17,7 +17,7 @@ import {
 import * as React from 'react';
 import { ImageOff, Images, Play, Sparkles, Spinner } from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -29,6 +29,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Link } from '@/i18n/navigation';
 import { sanitizeCreativeAssetUrl } from '@/lib/creative-assets/assetUrl';
 import { useStudioLibraryBrowser } from '@/lib/creative-assets/useStudioLibraryBrowser';
 import { formatPlanInstant } from '@/lib/organic/planSlots';
@@ -36,15 +37,27 @@ import { platformVerdicts } from '@/lib/organic/platformSelection';
 import { postFormatOptions } from '@/lib/organic/postPlatforms';
 import { defaultPublishAccount } from '@/lib/organic/publish-utils';
 import { organicPublishFormatLabel } from '@/lib/organic/publishPresentation';
-import { accountName, findAccount, usePublishAccounts } from '@/lib/organic/publishTargets';
+import {
+  accountName,
+  accountsForPlatform,
+  findAccount,
+  usePublishAccountsState,
+} from '@/lib/organic/publishTargets';
 import type { Trend } from '@/lib/organic/trends';
 import { timezoneLabel } from '@/lib/time/timezoneLabel';
 import { cn } from '@/lib/utils';
 import { useCreativeWorkspace } from '../CreativeWorkspaceContext';
 import { handOffCreativeBrief } from '../hooks/useAiStudioHandoff';
+import {
+  choosePostingAccounts,
+  preferChosenAccounts,
+  useStoredAccountScope,
+} from '../hooks/useOrganicAccountScope';
+import { AccountPicker } from './DraftReviewChrome';
 import { PlatformSelector } from './PlatformSelector';
 import { useOneShotEvidence } from './useOneShotEvidence';
 
+const INTEGRATIONS_HREF = '/settings/integrations';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function ComposerAssetTile({
@@ -196,8 +209,14 @@ export function AiPostComposer({
   const [selectedAngleRefs, setSelectedAngleRefs] = React.useState<string[]>([]);
   // The post is written for the first platform; the rest join its group once it exists.
   const [platforms, setPlatforms] = React.useState<PublishPlatform[]>([platform]);
+  const [pickedAccounts, setPickedAccounts] = React.useState<
+    Partial<Record<PublishPlatform, string>>
+  >({});
   const sourcePlatform = platforms[0] ?? platform;
-  const accounts = usePublishAccounts(brandProfileId);
+  const { accounts, isLoading, retryAccounts } = usePublishAccountsState(brandProfileId);
+  const accountsFailed = retryAccounts !== undefined && accounts.length === 0;
+  const posting = useStoredAccountScope(brandProfileId)?.postingAccountIds;
+  const preferred = preferChosenAccounts(accounts, posting ?? {}, platformAccountIds);
   const { assets, loading, hasMore, loadMore } = useStudioLibraryBrowser(brandProfileId);
   const evidence = useOneShotEvidence({
     brandId: brandProfileId,
@@ -214,6 +233,7 @@ export function AiPostComposer({
       setSelectedIds([]);
       setFormat(null);
       setPlatforms([platform]);
+      setPickedAccounts({});
       setSelectedTrendIds([]);
       setSelectedMetricRefs([]);
       setSelectedInsightRefs([]);
@@ -243,16 +263,28 @@ export function AiPostComposer({
     setPlatforms((prev) =>
       next ? [...prev.filter((p) => p !== target), target] : prev.filter((p) => p !== target),
     );
-  // Where each platform posts, by name: the workspace's pick, else the brand's default (C6).
+  // Where each platform posts, by name: the pick made here, the one chosen in "Publish to", the
+  // workspace's, else the brand's default (C6). One that needs reconnecting cannot take the post.
   const destinations = PUBLISH_PLATFORM_ORDER.filter((p) => platforms.includes(p)).map((p) => {
     const account =
-      findAccount(accounts, platformAccountIds?.[p]) ?? defaultPublishAccount(accounts, p);
+      [pickedAccounts[p], preferred[p]]
+        .map((id) => findAccount(accounts, id))
+        .find((found) => found && !found.needsReauth) ?? defaultPublishAccount(accounts, p);
     return { platform: p, account: account ? accountName(account) : null, id: account?.id };
   });
+  // Every post needs its account before anything is made for it.
+  const canSubmit = hasDirection && destinations.length > 0 && destinations.every((d) => d.id);
   const handleSubmit = () => {
-    if (!hasDirection || !destinations.length) return;
+    if (!canSubmit) return;
+    choosePostingAccounts(
+      brandProfileId,
+      Object.fromEntries(destinations.map((d) => [d.platform, d.id])),
+      accounts,
+      platformAccountIds,
+    );
     const brief = [
       uiText('creativeHandoff.briefIntro', { count: destinations.length }),
+      uiText('creativeHandoff.briefNewPosts', { count: destinations.length }),
       angle.trim(),
       guidance.trim(),
       when,
@@ -270,7 +302,16 @@ export function AiPostComposer({
     ]
       .filter(Boolean)
       .join('\n');
-    handOffCreativeBrief(brief, workspace, (href) => window.location.assign(href));
+    handOffCreativeBrief(
+      brief,
+      workspace,
+      (href) => window.location.assign(href),
+      destinations.map((d) => ({
+        draftId: d.platform,
+        label: [PUBLISH_PLATFORM_LABELS[d.platform], when].join(' · '),
+        slot: { platform: d.platform, scheduledAt },
+      })),
+    );
     onOpenChange(false);
   };
 
@@ -346,23 +387,79 @@ export function AiPostComposer({
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 {uiText('platforms_ab9bd75')}
               </p>
-              <PlatformSelector
-                selected={platforms}
-                verdicts={verdicts}
-                onToggle={togglePlatform}
-                disabledReason={null}
-              />
+              {isLoading || accountsFailed ? null : (
+                <PlatformSelector
+                  selected={platforms}
+                  verdicts={verdicts}
+                  onToggle={togglePlatform}
+                  disabledReason={null}
+                />
+              )}
             </div>
-            <ul className="flex flex-wrap justify-end gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-              {destinations.map(({ platform: p, account }) => (
-                <li key={p} data-composer-target={p}>
-                  {PUBLISH_PLATFORM_LABELS[p]}:{' '}
-                  <span data-composer-account="" className="text-foreground">
-                    {account ?? uiText('choose_the_account_on_the_post_9e5fe2c')}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            {isLoading ? (
+              <div className="flex justify-end" aria-busy="true">
+                <span className="sr-only">{uiText('loadingAccounts')}</span>
+                <Skeleton className="h-4 w-40 bg-muted/70" />
+              </div>
+            ) : accountsFailed ? (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground"
+              >
+                <p>{uiText('weekChoice.accountsError')}</p>
+                <Button type="button" size="xs" variant="outline" onClick={retryAccounts}>
+                  {uiText('retry_942087c')}
+                </Button>
+              </div>
+            ) : (
+              <ul className="flex flex-wrap justify-end gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                {destinations.map(({ platform: p, account, id }) => {
+                  const candidates = accountsForPlatform(accounts, p);
+                  return (
+                    <li key={p} data-composer-target={p}>
+                      {candidates.length > 0 && candidates.every((c) => c.needsReauth) ? (
+                        <span className="inline-flex flex-wrap items-center justify-end gap-2">
+                          <span>
+                            {uiText('weekChoice.reconnectNeeded', {
+                              platforms: PUBLISH_PLATFORM_LABELS[p],
+                            })}
+                          </span>
+                          <Link
+                            href={INTEGRATIONS_HREF}
+                            className={buttonVariants({ size: 'xs', variant: 'outline' })}
+                          >
+                            {uiText('weekChoice.reconnect')}
+                          </Link>
+                        </span>
+                      ) : (
+                        <>
+                          {PUBLISH_PLATFORM_LABELS[p]}:{' '}
+                          {candidates.length > 1 ? (
+                            <AccountPicker
+                              accounts={candidates}
+                              selectedAccountId={id ?? null}
+                              onSelect={(next) =>
+                                setPickedAccounts((prev) => ({ ...prev, [p]: next }))
+                              }
+                              groupLabel={uiText('weekChoice.destinations')}
+                              trigger={
+                                <Button variant="ghost" size="xs" className="h-6 px-1.5 text-xs">
+                                  {account ?? uiText('weekChoice.pickDestination')}
+                                </Button>
+                              }
+                            />
+                          ) : (
+                            <span data-composer-account="" className="text-foreground">
+                              {account ?? uiText('no_account_connected_d0381c5')}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
 
           <div className="flex items-center justify-between gap-2">
@@ -468,12 +565,7 @@ export function AiPostComposer({
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             {uiText('cancel_19766ed')}
           </Button>
-          <Button
-            type="button"
-            onClick={handleSubmit}
-            disabled={!hasDirection || !platforms.length}
-            className="gap-1.5"
-          >
+          <Button type="button" onClick={handleSubmit} disabled={!canSubmit} className="gap-1.5">
             <Sparkles className="size-4" />
             {uiText('creativeHandoff.action')}
           </Button>

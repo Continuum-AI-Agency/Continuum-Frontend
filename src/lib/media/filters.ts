@@ -12,6 +12,7 @@ import {
   LIBRARY_FORMAT_GROUP_LABELS,
   type LibraryBrowseQuery,
   type LibraryDateRange,
+  type LibraryFormatGroup,
   type LibraryMediaType,
   type LibraryNumericRange,
   type LibraryRangeFilters,
@@ -25,6 +26,7 @@ import {
   parseLibraryThenBy,
   VIDEO_CODEC_FAMILIES,
 } from '@continuum/contracts';
+import { displayCustomField } from '@/lib/library/seededLabels';
 
 export type SourceFilterValue = MediaSource | 'all';
 export type KindFilterValue = MediaKind | 'all';
@@ -186,6 +188,26 @@ const LIBRARY_LABEL_KEYS: Readonly<Record<string, LibraryMessageKey>> = {
   'Goal artifacts': 'sourceGoalArtifact',
 };
 
+const FORMAT_GROUP_KEYS: Readonly<Record<LibraryFormatGroup, LibraryMessageKey>> = {
+  video: 'video_d534be82',
+  image: 'image_1aa4cb0b',
+  audio: 'audio_bc1b8890',
+  document: 'document_d6bd8c0a',
+  design: 'formatGroupDesign',
+  model_3d: 'formatGroup3d',
+  html: 'formatGroupHtml',
+  archive: 'formatGroupArchive',
+  other: 'placementOther',
+};
+
+/** A format group's name in the viewer's language. */
+export function libraryFormatGroupLabel(
+  group: LibraryFormatGroup,
+  translate: (key: LibraryMessageKey) => string,
+): string {
+  return translate(FORMAT_GROUP_KEYS[group]);
+}
+
 /** An option label in the viewer's language; a label with no catalog key stays as it is. */
 export function libraryLabel(label: string, translate: (key: LibraryMessageKey) => string): string {
   const key = LIBRARY_LABEL_KEYS[label];
@@ -291,6 +313,12 @@ const RANGE_UNITS: Readonly<Record<NumericRangeKey, (value: number) => string>> 
   bitDepth: (value) => `${decimal(value)}-bit`,
 };
 
+/** How a surface shows the chips; without it they read in English. */
+export type FilterChipDisplay = {
+  locale: string;
+  translate: (key: LibraryMessageKey, values?: Record<string, string | number>) => string;
+};
+
 function rangeText<V>(range: { min?: V; max?: V }, format: (value: V) => string): string {
   if (range.min !== undefined && range.max !== undefined) {
     return `${format(range.min)}–${format(range.max)}`;
@@ -298,12 +326,23 @@ function rangeText<V>(range: { min?: V; max?: V }, format: (value: V) => string)
   return range.min !== undefined ? `≥ ${format(range.min)}` : `≤ ${format(range.max as V)}`;
 }
 
-function dateRangeText(verb: string, range: LibraryDateRange): string {
+function dateRangeText(
+  verb: 'Added' | 'Updated',
+  range: LibraryDateRange,
+  display?: FilterChipDisplay,
+): string {
   const day = (ms: number) =>
-    new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    new Date(ms).toLocaleDateString(display?.locale ?? 'en-US', { month: 'short', day: 'numeric' });
   // `before` is exclusive, so the last day shown is the one before it.
   const from = range.after ? day(Date.parse(range.after)) : null;
   const to = range.before ? day(Date.parse(range.before) - 1) : null;
+  if (display) {
+    const event = verb === 'Added' ? 'added' : 'updated';
+    if (from && to) return display.translate('filterDatesBetween', { event, from, to });
+    return from
+      ? display.translate('filterDatesSince', { event, from })
+      : display.translate('filterDatesThrough', { event, to: to ?? '' });
+  }
   if (from && to) return `${verb} ${from} – ${to}`;
   return from ? `${verb} since ${from}` : `${verb} through ${to}`;
 }
@@ -320,10 +359,15 @@ function codecLabel(families: Record<string, { label: string }>, codec: string):
 export function structuredFilterChips(
   filters: StructuredLibraryFilters,
   fields: readonly CustomField[] = [],
+  display?: FilterChipDisplay,
 ): { id: string; label: string }[] {
+  const text = (key: LibraryMessageKey, english: string) => display?.translate(key) ?? english;
   const chips: { id: string; label: string }[] = [];
   for (const family of filters.families ?? []) {
-    chips.push({ id: `families:${family}`, label: LIBRARY_FORMAT_GROUP_LABELS[family] });
+    chips.push({
+      id: `families:${family}`,
+      label: text(FORMAT_GROUP_KEYS[family], LIBRARY_FORMAT_GROUP_LABELS[family]),
+    });
   }
   const ranges = filters.ranges ?? {};
   for (const key of Object.keys(RANGE_UNITS) as NumericRangeKey[]) {
@@ -333,13 +377,23 @@ export function structuredFilterChips(
       key === 'resolution' && range.max === undefined
         ? LIBRARY_RESOLUTION_PRESETS.find((option) => option.min === range.min)
         : undefined;
-    chips.push({ id: `ranges:${key}`, label: preset?.label ?? rangeText(range, RANGE_UNITS[key]) });
+    const format = (value: number) =>
+      key === 'pageCount' && display
+        ? display.translate('filterPages', { count: value })
+        : RANGE_UNITS[key](value);
+    chips.push({ id: `ranges:${key}`, label: preset?.label ?? rangeText(range, format) });
   }
   if (ranges.createdAt) {
-    chips.push({ id: 'ranges:createdAt', label: dateRangeText('Added', ranges.createdAt) });
+    chips.push({
+      id: 'ranges:createdAt',
+      label: dateRangeText('Added', ranges.createdAt, display),
+    });
   }
   if (ranges.updatedAt) {
-    chips.push({ id: 'ranges:updatedAt', label: dateRangeText('Updated', ranges.updatedAt) });
+    chips.push({
+      id: 'ranges:updatedAt',
+      label: dateRangeText('Updated', ranges.updatedAt, display),
+    });
   }
   const technical = filters.technical ?? {};
   for (const codec of technical.videoCodecs ?? []) {
@@ -369,23 +423,32 @@ export function structuredFilterChips(
   if (technical.hasAlpha !== undefined) {
     chips.push({
       id: 'technical:hasAlpha',
-      label: technical.hasAlpha ? 'Transparency' : 'No transparency',
+      label: technical.hasAlpha
+        ? text('filterTransparency', 'Transparency')
+        : text('filterNoTransparency', 'No transparency'),
     });
   }
   if (technical.hasLocation !== undefined) {
     chips.push({
       id: 'technical:hasLocation',
-      label: technical.hasLocation ? 'Has location' : 'No location',
+      label: technical.hasLocation
+        ? text('filterHasLocation', 'Has location')
+        : text('filterNoLocation', 'No location'),
     });
   }
   const ratingFieldId = libraryRatingField(fields)?.id;
+  const fieldName = (fieldId: string) => {
+    const field = fields.find((candidate) => candidate.id === fieldId);
+    if (!field) return text('field_f45fc1df', 'Field');
+    return display ? displayCustomField(field, display.translate).name : field.name;
+  };
   for (const range of filters.fieldRanges ?? []) {
     const label =
       range.fieldId === ratingFieldId
         ? range.max === undefined
           ? `★ ${range.min}+`
           : `★ ${rangeText(range, String)}`
-        : `${fields.find((field) => field.id === range.fieldId)?.name ?? 'Field'} ${rangeText(range, String)}`;
+        : `${fieldName(range.fieldId)} ${rangeText(range, String)}`;
     chips.push({ id: `fieldRanges:${range.fieldId}`, label });
   }
   return chips;

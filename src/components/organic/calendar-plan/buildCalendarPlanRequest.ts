@@ -5,9 +5,10 @@ import {
   calendarPlanProposeRequestSchema,
 } from '@continuum/contracts';
 import type { PlanSlot } from '@/lib/organic/planSlots';
+import { CREATIVE_BRIEF_MAX_DESTINATIONS } from '../hooks/useAiStudioHandoff';
 
-/** The most placements one plan request may carry (`calendarPlanProposeRequestSchema`). */
-export const MAX_PLAN_PLACEMENTS = 120;
+/** The most posts one plan may ask for: what a single Canvas proposal can place. */
+export const MAX_PLAN_PLACEMENTS = CREATIVE_BRIEF_MAX_DESTINATIONS;
 
 function toFormat(format: string | undefined): CalendarPlanPlacement['format'] {
   if (!format) return undefined;

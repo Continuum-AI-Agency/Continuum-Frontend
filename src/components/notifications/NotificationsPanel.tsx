@@ -128,7 +128,7 @@ function NotificationRowItem({
 }) {
   const t = useTranslations('common');
   const locale = useLocale();
-  const { title, detail } = describeNotification(notification, t);
+  const { title, detail } = describeNotification(notification, t, locale);
   const Icon = KIND_ICONS[notification.kind];
   const unread = !notification.readAt;
 

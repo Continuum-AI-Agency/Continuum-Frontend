@@ -22,6 +22,8 @@ export type PublishFailureKind =
   | 'credits'
   | 'trashed'
   | 'superseded'
+  | 'music_song'
+  | 'music_off'
   | 'tiktok_format'
   | 'linkedin_ads_only'
   | 'unknown';
@@ -41,6 +43,9 @@ const META_TOKEN_EXPIRED =
 const RECONNECT = /please reconnect|connection[^.]{0,40}(expired|was revoked)/i;
 const RATE_LIMITED = /\(#(4|17|32|613)\)|rate[- ]limit|too many requests|request limit reached/i;
 const TIKTOK_FORMAT = /file_format_check_failed/i;
+const MUSIC_SONG =
+  /choose another song|choose an available song|this song is not available/i;
+const MUSIC_OFF = /music is off for this brand/i;
 const LINKEDIN_ADS_ONLY = /ads?[- ]only|ad account|w_organization_social/i;
 const META_PLATFORMS = new Set(['instagram', 'facebook']);
 
@@ -58,6 +63,9 @@ const ACTION: Record<PublishFailureKind, PublishFailureAction | null> = {
   credits: null,
   trashed: null,
   superseded: null,
+  // The song and the brand's music switch are both in the post's own options.
+  music_song: null,
+  music_off: null,
   // Check TikTok first: a post TikTok refused can still have gone out.
   tiktok_format: null,
   linkedin_ads_only: 'integrations',
@@ -93,6 +101,8 @@ const KIND_BY_CODE: Partial<Record<PublishErrorCode, PublishFailureKind>> = {
 function kindOfText(reason: string, platform?: string): PublishFailureKind {
   if (TIKTOK_FORMAT.test(reason)) return 'tiktok_format';
   if (platform === 'linkedin' && LINKEDIN_ADS_ONLY.test(reason)) return 'linkedin_ads_only';
+  if (MUSIC_SONG.test(reason)) return 'music_song';
+  if (MUSIC_OFF.test(reason)) return 'music_off';
   if (RATE_LIMITED.test(reason)) return 'rate_limited';
   if (platform && META_PLATFORMS.has(platform)) {
     // An OAuth 190 can name a scope; it is still an expired token, so it is read first.
@@ -126,6 +136,8 @@ export const PUBLISH_FAILURE_COPY = {
   credits: ['publishFailureCreditsReason', 'publishFailureCreditsNext'],
   trashed: ['publishFailureTrashedReason', 'publishFailureTrashedNext'],
   superseded: ['publishFailureSupersededReason', 'publishFailureSupersededNext'],
+  music_song: ['publishFailureMusicSongReason', 'publishFailureMusicSongNext'],
+  music_off: ['publishFailureMusicOffReason', 'publishFailureMusicOffNext'],
   tiktok_format: ['publishFailureTiktokFormatReason', 'publishFailureTiktokFormatNext'],
   linkedin_ads_only: ['publishFailureLinkedinAdsOnlyReason', 'publishFailureLinkedinAdsOnlyNext'],
   unknown: ['publishFailureUnknownReason', 'publishFailureUnknownNext'],

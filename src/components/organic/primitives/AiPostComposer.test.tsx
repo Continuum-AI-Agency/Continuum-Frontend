@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { ToastProvider } from '@/components/ui/ToastProvider';
 import { render as renderInDom } from '@/i18n/__tests__/render';
@@ -31,9 +31,24 @@ mock.module('@/lib/creative-assets/useStudioLibraryBrowser', () => ({
 import { CreativeWorkspaceProvider, useCreativeWorkspace } from '../CreativeWorkspaceContext';
 
 function Brief() {
-  return <output data-testid="brief">{useCreativeWorkspace()?.brief}</output>;
+  const workspace = useCreativeWorkspace();
+  return (
+    <>
+      <output data-testid="brief">{workspace?.brief}</output>
+      <output data-testid="targets">
+        {workspace?.handoffTargets
+          .map(({ slot }) => `${slot?.platform} ${slot?.scheduledAt}`)
+          .join()}
+      </output>
+    </>
+  );
 }
 
+import {
+  readStoredAccountScope,
+  resetAccountScopeStore,
+  saveAccountScope,
+} from '../hooks/useOrganicAccountScope';
 import { AiPostComposer } from './AiPostComposer';
 
 const candidate = (id: string, platform: string, handle: string) => ({
@@ -48,12 +63,11 @@ const candidate = (id: string, platform: string, handle: string) => ({
 
 // The brand's posting accounts, already cached: the composer names them, never their ids.
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-queryClient.setQueryData(publishAccountsKey('brand-1'), {
-  accounts: [
-    candidate('acct-ig', 'instagram', 'acme_a'),
-    candidate('acct-tt', 'tiktok', 'acme_tt'),
-  ],
-});
+const ACCOUNTS = [
+  candidate('acct-ig', 'instagram', 'acme_a'),
+  candidate('acct-tt', 'tiktok', 'acme_tt'),
+];
+queryClient.setQueryData(publishAccountsKey('brand-1'), { accounts: ACCOUNTS });
 function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
@@ -89,7 +103,10 @@ const trends: Trend[] = [
   },
 ];
 
-function renderComposer(initialTrendIds?: string[]) {
+function renderComposer(
+  initialTrendIds?: string[],
+  overrides: Partial<Parameters<typeof AiPostComposer>[0]> = {},
+) {
   return render(
     <AiPostComposer
       open
@@ -100,6 +117,7 @@ function renderComposer(initialTrendIds?: string[]) {
       timeZone="America/Bogota"
       trends={trends}
       initialTrendIds={initialTrendIds}
+      {...overrides}
     />,
   );
 }
@@ -159,6 +177,8 @@ describe('AiPostComposer format', () => {
 describe('AiPostComposer platforms', () => {
   afterEach(() => {
     cleanup();
+    window.localStorage.clear();
+    resetAccountScopeStore();
     mock.restore();
   });
 
@@ -178,6 +198,98 @@ describe('AiPostComposer platforms', () => {
     const target = document.querySelector('[data-composer-target="instagram"]');
     expect(target?.textContent).toBe('Instagram: @acme_a');
     expect(document.body.textContent).not.toContain('acct-ig');
+  });
+
+  // INMEDIA E13: the account shown here never reached "Publish to", so the post had no slot.
+  it('makes the account it shows the one the agent may publish to, and names the post', () => {
+    renderComposer();
+    fireEvent.change(screen.getByLabelText('Direction'), { target: { value: 'Launch day' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create in Canvas' }));
+    expect(readStoredAccountScope('brand-1')?.postingAccountIds).toEqual({ instagram: 'acct-ig' });
+    expect(screen.getByTestId('targets').textContent).toBe('instagram 2026-07-20T14:00:00.000Z');
+    expect(screen.getByTestId('brief').textContent).toContain('calendar slot');
+  });
+
+  it('asks which account before anything is handed off when the network has two and no default', () => {
+    const two = [
+      { ...candidate('acct-a', 'instagram', 'acme_a'), isDefault: false },
+      { ...candidate('acct-b', 'instagram', 'acme_b'), isDefault: false },
+    ];
+    queryClient.setQueryData(publishAccountsKey('brand-1'), { accounts: two });
+    try {
+      renderComposer();
+      fireEvent.change(screen.getByLabelText('Direction'), { target: { value: 'Launch day' } });
+      const submit = screen.getByRole('button', { name: 'Create in Canvas' }) as HTMLButtonElement;
+      expect(submit.disabled).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Choose at least one account.' }));
+      const choice = screen.getByRole('radio', { name: /acme_b/ });
+      fireEvent.pointerDown(choice);
+      fireEvent.click(choice);
+      expect(submit.disabled).toBe(false);
+      fireEvent.click(submit);
+      expect(readStoredAccountScope('brand-1')?.postingAccountIds).toEqual({
+        instagram: 'acct-b',
+      });
+    } finally {
+      queryClient.setQueryData(publishAccountsKey('brand-1'), { accounts: ACCOUNTS });
+    }
+  });
+
+  it('opens on the account chosen in "Publish to", not the Planner default, and keeps it', () => {
+    const brandProfileId = 'brand-chosen';
+    queryClient.setQueryData(publishAccountsKey(brandProfileId), {
+      accounts: [
+        candidate('acct-a', 'instagram', 'acme_a'),
+        { ...candidate('acct-b', 'instagram', 'acme_b'), isDefault: false },
+      ],
+    });
+    saveAccountScope(brandProfileId, {
+      platformAccountIds: {},
+      postingAccountIds: { instagram: 'acct-b' },
+    });
+    renderComposer(undefined, { brandProfileId, platformAccountIds: { instagram: 'acct-a' } });
+    expect(document.querySelector('[data-composer-target="instagram"]')?.textContent).toBe(
+      'Instagram: @acme_b',
+    );
+    fireEvent.change(screen.getByLabelText('Direction'), { target: { value: 'Launch day' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create in Canvas' }));
+    expect(readStoredAccountScope(brandProfileId)?.postingAccountIds).toEqual({
+      instagram: 'acct-b',
+    });
+  });
+
+  it('never says no account is connected while loading or after a failed load', async () => {
+    const request = spyOn(http.http, 'request').mockRejectedValue(new Error('offline'));
+    renderComposer(undefined, { brandProfileId: 'brand-slow' });
+    expect(screen.getByText('Loading accounts…')).toBeTruthy();
+    expect(screen.queryByText('No account connected')).toBeNull();
+    const alert = await screen.findByRole('alert', {}, { timeout: 4000 });
+    expect(alert.textContent).toContain("We couldn't load your connected accounts.");
+    expect(screen.queryByText('No account connected')).toBeNull();
+    request.mockResolvedValue({ accounts: ACCOUNTS });
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(
+      () =>
+        expect(document.querySelector('[data-composer-target="instagram"]')?.textContent).toBe(
+          'Instagram: @acme_a',
+        ),
+      { timeout: 4000 },
+    );
+  }, 15_000);
+
+  it('asks to reconnect when the only account of the network has expired', () => {
+    const brandProfileId = 'brand-expired';
+    queryClient.setQueryData(publishAccountsKey(brandProfileId), {
+      accounts: [{ ...candidate('acct-old', 'instagram', 'acme_old'), needsReauth: true }],
+    });
+    renderComposer(undefined, { brandProfileId });
+    expect(screen.queryByText('No account connected')).toBeNull();
+    expect(
+      screen.getByText('Instagram needs to be reconnected before you can plan posts for it.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Reconnect' }).getAttribute('href')).toContain(
+      '/settings/integrations',
+    );
   });
 
   it('proposes all selected accounts together without creating posts', async () => {

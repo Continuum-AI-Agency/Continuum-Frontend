@@ -1,7 +1,9 @@
+import { needsConvertedStill } from '@continuum/contracts';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { claimsIdentityOf } from '@/lib/auth/claims';
 import { callerHasBrandAccess } from '@/lib/media/brand-access.server';
+import { loadConvertedStill } from '@/lib/media/renditions';
 import { mintSignedUrl, type SignFailure, signStorageObject } from '@/lib/media/signed-urls';
 import { mediaSchema } from '@/lib/media/supabase-media';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -60,7 +62,7 @@ export async function POST(request: Request) {
   // the caller's brand, so no service-role bypass is needed.
   const { data, error } = await mediaSchema(supabase)
     .from('assets')
-    .select('storage_path, bucket, thumbnail_path, mime_type, updated_at')
+    .select('kind, storage_path, bucket, thumbnail_path, mime_type, updated_at, head_version_id')
     .eq('id', assetId)
     .eq('brand_id', brandId)
     .is('deleted_at', null)
@@ -71,6 +73,8 @@ export async function POST(request: Request) {
   }
 
   const row = data as {
+    kind: string;
+    head_version_id: string | null;
     storage_path: string;
     bucket: string;
     thumbnail_path: string | null;
@@ -82,6 +86,28 @@ export async function POST(request: Request) {
   // exact version is asked for: `media.asset_versions` has no `deleted_at`, so signing
   // straight from a version row would hand back the bytes of a deleted asset. All three
   // of id/asset_id/brand_id must match — a version id on its own is a cross-asset read.
+  // Only Safari paints an iPhone HEIC: a caller that will show it gets the converted still, and
+  // the original only when saving the file. No still yet is "not found", so a placeholder shows.
+  const signStill = async (stillVersionId: string | null) => {
+    const still = stillVersionId ? await loadConvertedStill(supabase, stillVersionId) : null;
+    if (!still) return failed('not_found');
+    const signed = await signStorageObject(
+      still.storagePath,
+      still.bucket,
+      undefined,
+      still.version,
+    );
+    return 'failure' in signed
+      ? failed(signed.failure)
+      : NextResponse.json({
+          signedUrl: signed.url,
+          thumbnailUrl: null,
+          ...(versionId ? {} : { mimeType: still.mimeType }),
+        });
+  };
+  const showsStill = (path: string, mimeType?: string | null) =>
+    !download && row.kind === 'image' && needsConvertedStill({ fileName: path, mimeType });
+
   if (versionId) {
     const { data: version, error: versionError } = await mediaSchema(supabase)
       .from('asset_versions')
@@ -94,6 +120,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Asset version not found' }, { status: 404 });
     }
     const versionRow = version as { storage_path: string; bucket: string };
+    if (showsStill(versionRow.storage_path)) return signStill(versionId);
     const pinned = await signStorageObject(versionRow.storage_path, versionRow.bucket, download);
     if ('failure' in pinned) return failed(pinned.failure);
     // No poster. `thumbnail_path` lives on the asset HEAD and follows it forward, so
@@ -101,6 +128,8 @@ export async function POST(request: Request) {
     // of bytes as one asset. A caller that asks for an exact version gets exactly it.
     return NextResponse.json({ signedUrl: pinned.url, thumbnailUrl: null });
   }
+
+  if (showsStill(row.storage_path, row.mime_type)) return signStill(row.head_version_id);
 
   const head = await signStorageObject(row.storage_path, row.bucket, download, row.updated_at);
   if ('failure' in head) return failed(head.failure);

@@ -9,7 +9,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback } from 'react';
 import { formatPlanInstant } from '@/lib/organic/planSlots';
 import { useCreativeWorkspace } from '../CreativeWorkspaceContext';
-import { handOffCreativeBrief } from '../hooks/useAiStudioHandoff';
+import { type CreativeHandoffTarget, handOffCreativeBrief } from '../hooks/useAiStudioHandoff';
 
 export type CalendarPlanState =
   | { phase: 'idle' }
@@ -53,6 +53,21 @@ export function composePlanBrief(
   return [context.intro, context.weekLine, ...lines].join('\n');
 }
 
+/** The posts the proposal must place: the card names any it leaves out, and will not run with none. */
+function planTargets(
+  { placements }: CalendarPlanProposeRequest,
+  context: Pick<PlanBriefContext, 'locale' | 'timeZone'>,
+): CreativeHandoffTarget[] {
+  return placements.map(({ placementId, platform, scheduledAt }) => ({
+    draftId: placementId,
+    label: [
+      PUBLISH_PLATFORM_LABELS[platform as PublishPlatform] ?? platform,
+      formatPlanInstant(scheduledAt, context.locale, context.timeZone),
+    ].join(' · '),
+    slot: { platform: platform as PublishPlatform, scheduledAt },
+  }));
+}
+
 export function useCalendarPlan() {
   const workspace = useCreativeWorkspace();
   const t = useTranslations('organic');
@@ -63,10 +78,13 @@ export function useCalendarPlan() {
         composePlanBrief(request, {
           ...context,
           locale,
-          intro: t('creativeHandoff.briefIntro', { count: request.placements.length }),
+          intro: (['creativeHandoff.briefIntro', 'creativeHandoff.briefNewPosts'] as const)
+            .map((key) => t(key, { count: request.placements.length }))
+            .join(' '),
         }),
         workspace,
         (href) => window.location.assign(href),
+        planTargets(request, { ...context, locale }),
       );
     },
     [workspace, t, locale],

@@ -12,6 +12,7 @@
 // longer open AI Studio, but a studio tab opened before this change still writes its
 // pending-apply payload and returns to /organic?draftId=, so the Planner keeps consuming it.
 
+import type { PublishPlatform } from '@continuum/contracts';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
@@ -50,10 +51,15 @@ const UNASSIGNED_ACCOUNT_ID = 'unassigned';
 export type CreativeSurface = 'chat' | 'canvas' | 'planner';
 
 /**
- * A selected Planner row the proposal must cover, kept by the workspace (never written into the
- * brief): its id is compared with the proposal's draft targets, its label names it to a person.
+ * A Planner post the proposal must cover, kept by the workspace (never written into the brief):
+ * its id is compared with the proposal's draft targets, its label names it to a person. A post
+ * that does not exist yet carries its `slot` instead, and its id is only a key.
  */
-export type CreativeHandoffTarget = { draftId: string; label: string };
+export type CreativeHandoffTarget = {
+  draftId: string;
+  label: string;
+  slot?: { platform: PublishPlatform; scheduledAt: string };
+};
 
 /** The two workspace operations a handoff needs; the provider's value satisfies it. */
 export type CreativeWorkspaceHandle = {

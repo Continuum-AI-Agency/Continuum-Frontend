@@ -6,7 +6,7 @@ import {
   creativeWorkspaceError,
 } from '@continuum/contracts';
 import { act, cleanup, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { ApiError, markFetchFailure } from '@/lib/api/errors';
 
 type Answer = { roomId: string | null; proposal: CreativeProposal | null };
@@ -20,9 +20,8 @@ mock.module('@/lib/api/http', () => ({ request: requestMock, http: { request: re
 const show = mock((_options: { title: string; description?: string }) => {});
 mock.module('@/components/ui/ToastProvider', () => ({ useToast: () => ({ show }) }));
 
-const { CreativeWorkspaceProvider, useCreativeWorkspace, workspaceFailureOf } = await import(
-  './CreativeWorkspaceContext'
-);
+const { CreativeWorkspaceProvider, useBriefDelivery, useCreativeWorkspace, workspaceFailureOf } =
+  await import('./CreativeWorkspaceContext');
 const { renderHook } = await import('@/i18n/__tests__/render');
 const { useProposalWindow } = await import('./workspace/useProposalWindow');
 const { proposalFixture } = await import('./proposals/proposalFixture');
@@ -95,6 +94,80 @@ describe('workspaceFailureOf', () => {
     expect(workspaceFailureOf(new Error('relation "x" does not exist')).message).not.toContain(
       'relation',
     );
+  });
+});
+
+// A plan handed to one chat locked Run on an unrelated images-only proposal in the next one.
+describe('the posts a handoff asked for', () => {
+  const TARGETS = [{ draftId: 'instagram', label: 'Instagram · Mon 4' }];
+
+  /** The chat panel's two effects: bind the open chat, and put a brief in its composer. */
+  function openPanel(session: string | null) {
+    answer = async (body) => ({
+      roomId: ROOM,
+      proposal:
+        body.operation === 'decide'
+          ? proposalFixture({ roomId: ROOM, sessionId: OTHER, status: 'rejected' })
+          : proposalFixture({ roomId: ROOM, sessionId: OTHER }),
+    });
+    const delivered: string[] = [];
+    const deliver = (brief: string) => void delivered.push(brief);
+    const view = renderHook(
+      ({ chat }: { chat: string | null }) => {
+        const workspace = useCreativeWorkspace();
+        const bind = workspace?.bindSession;
+        useEffect(() => {
+          if (chat) bind?.(chat);
+        }, [chat, bind]);
+        useBriefDelivery(chat, deliver);
+        return workspace;
+      },
+      {
+        initialProps: { chat: session },
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <CreativeWorkspaceProvider brandId={BRAND}>{children}</CreativeWorkspaceProvider>
+        ),
+      },
+    );
+    return {
+      delivered,
+      open: (chat: string) => view.rerender({ chat }),
+      handOff: () => act(() => view.result.current?.requestCreative('Plan my week', TARGETS)),
+      targets: () => view.result.current?.handoffTargets,
+      workspace: () => view.result.current!,
+    };
+  }
+
+  it('belong to the chat that got the brief, and are still owed when it is opened again', () => {
+    const panel = openPanel(SESSION);
+    panel.handOff();
+    expect(panel.delivered).toEqual(['Plan my week']);
+    expect(panel.targets()).toEqual(TARGETS);
+    panel.open(OTHER);
+    expect(panel.targets()).toEqual([]);
+    panel.open(SESSION);
+    expect(panel.targets()).toEqual(TARGETS);
+  });
+
+  it('wait for the first chat when the panel opens after the handoff', () => {
+    const panel = openPanel(null);
+    panel.handOff();
+    expect(panel.delivered).toEqual([]);
+    panel.open(SESSION);
+    expect(panel.delivered).toEqual(['Plan my week']);
+    expect(panel.targets()).toEqual(TARGETS);
+    panel.open(OTHER);
+    expect(panel.targets()).toEqual([]);
+  });
+
+  it('are not settled by a decision made in another chat', async () => {
+    const panel = openPanel(SESSION);
+    panel.handOff();
+    panel.open(OTHER);
+    await waitFor(() => expect(panel.workspace().proposal).not.toBeNull());
+    await act(() => panel.workspace().onDecision('reject'));
+    panel.open(SESSION);
+    expect(panel.targets()).toEqual(TARGETS);
   });
 });
 
