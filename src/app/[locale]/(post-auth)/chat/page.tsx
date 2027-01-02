@@ -44,7 +44,7 @@ export default async function ChatRoute({ searchParams }: ChatRouteProps) {
   const prompt =
     asked === CAD_PROMPT ? (await getTranslations('navigation'))('navChatPromptCad') : asked;
   // A brand the context does not list yet still gets a name, in the reader's language.
-  const brandName = brand?.name ?? (await getTranslations('scale'))('jainaUntitledBrand');
+  const brandName = brand?.name ?? (await getTranslations('scale'))('chatUntitledBrand');
 
   return (
     <JainaPage

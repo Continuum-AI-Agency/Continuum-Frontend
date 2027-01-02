@@ -33,19 +33,19 @@ export function jainaRunFailureNotice(
 ): JainaRunFailureNotice {
   if (UIMessageStreamError.isInstance(error)) {
     return {
-      text: uiTranslate ? uiTranslate('jainaRunInterrupted') : INTERRUPTED_RUN_TEXT,
+      text: uiTranslate ? uiTranslate('chatRunInterrupted') : INTERRUPTED_RUN_TEXT,
       canResume: false,
     };
   }
   if (error instanceof Error && RUN_CANCELLED.test(error.message.trim())) {
     return {
-      text: uiTranslate ? uiTranslate('jainaRunCancelled') : CANCELLED_RUN_TEXT,
+      text: uiTranslate ? uiTranslate('chatRunCancelled') : CANCELLED_RUN_TEXT,
       canResume: false,
     };
   }
   return {
     text: uiTranslate
-      ? localizedLoadFailure(uiTranslate('jainaAnswerLoadFailed'), error, (cause) =>
+      ? localizedLoadFailure(uiTranslate('chatAnswerLoadFailed'), error, (cause) =>
           uiTranslate('loadFailureWhy', { cause }),
         )
       : loadFailureMessage("Jaina's answer", error),

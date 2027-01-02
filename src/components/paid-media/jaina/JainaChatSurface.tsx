@@ -2103,7 +2103,7 @@ export function JainaChatSurface({
         // Said once, where it happened: the sidebar names the failure and offers Retry. A toast
         // repeating it sat over the composer's controls for its whole life.
         setHistoryError(
-          localizedLoadFailure(uiText('jainaHistoryLoadFailed'), error, (cause) =>
+          localizedLoadFailure(uiText('chatHistoryLoadFailed'), error, (cause) =>
             uiText('loadFailureWhy', { cause }),
           ),
         );
@@ -2919,7 +2919,7 @@ export function JainaChatSurface({
         actionPending: pendingOperatorRef.current !== null,
       });
       if (busy) {
-        settle({ ok: false, reason: uiText('jainaStillAnswering') });
+        settle({ ok: false, reason: uiText('chatStillAnswering') });
         return;
       }
       pendingOperatorRef.current = { start: messages.length, tool: action.tool, settle };
