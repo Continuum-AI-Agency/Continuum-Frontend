@@ -29,8 +29,6 @@ type SearchValue = string | string[] | undefined;
 
 type DashboardPageProps = {
   searchParams?: Promise<{
-    view?: SearchValue;
-    homeDraft?: SearchValue;
     tab?: SearchValue;
     canvas?: SearchValue;
     session?: SearchValue;
