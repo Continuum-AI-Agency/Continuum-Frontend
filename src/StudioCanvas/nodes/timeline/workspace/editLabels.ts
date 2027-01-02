@@ -79,7 +79,7 @@ const OPS = new Set([
 ]);
 
 /** A placed text template names itself by its English label ("Add Lower third"). */
-const TEMPLATE_BY_LABEL = new Map(
+const TEMPLATE_BY_LABEL = new Map<string, TextTemplateId>(
   (Object.keys(TEXT_TEMPLATES) as TextTemplateId[]).map((id) => [TEXT_TEMPLATES[id].label, id]),
 );
 
