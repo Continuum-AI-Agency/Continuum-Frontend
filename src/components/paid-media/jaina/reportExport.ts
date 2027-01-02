@@ -6,6 +6,8 @@ import {
   renderFigureRefs,
   stripProseMarks,
 } from '@continuum/contracts';
+import type { useTranslations as ScaleTranslationHook } from 'next-intl';
+import { LocalizedUiError } from '@/i18n/errorMessages';
 import { ApiError } from '@/lib/api/errors';
 import { exportJainaReportToGoogleSheets, startGoogleWorkspaceSync } from '@/lib/api/integrations';
 import type {
@@ -14,11 +16,280 @@ import type {
   FrontendCheckpointReport,
 } from '@/lib/jaina/schemas';
 import { openCenteredPopup, waitForOAuthCompletion } from '@/lib/popup';
+import {
+  type AnswerLanguage,
+  answerLanguage,
+  ITEM_PRIORITY_LABEL,
+  METRIC_READ_LABEL,
+  SCOPE_SOURCE_LABEL,
+  SECTION_LABELS,
+} from './answerLanguage';
 import { narrativeThreeOf } from './blocks/narrativeShape';
 import type { ExportDocumentHandle } from './export/renderExportDocument';
 
+type ScaleCopy = ReturnType<typeof ScaleTranslationHook<'scale'>>;
+
 /** Grace period before an unprinted export frame is reclaimed. */
 const PRINT_CLEANUP_DELAY_MS = 60_000;
+
+type PacingStatus = Extract<CheckpointBlockV2, { category: 'goal_pacing' }>['status'];
+
+/**
+ * The export's own words, in the answer's language. An exported report is the same answer the
+ * chat showed, so its chrome follows the report (`answerLanguage`) exactly as `SECTION_LABELS`
+ * does on screen, never the account's UI locale.
+ */
+export type ExportText = {
+  analysisTitle: string;
+  shareTitle: string;
+  fallbackTitle: string;
+  shareText: string;
+  mailBody: string;
+  report: string;
+  summary: string;
+  executiveSummary: string;
+  data: (index: number) => string;
+  highlight: string;
+  metricGrid: string[];
+  insightList: string[];
+  metric: string;
+  unit: string;
+  currency: string;
+  change: string;
+  scope: string;
+  timezone: string;
+  source: string;
+  note: string;
+  actions: string[];
+  pacing: {
+    budget: string;
+    spent: string;
+    period: string;
+    elapsed: string;
+    paceRatio: string;
+    projected: string;
+    status: string;
+  };
+  pacingStatus: Record<PacingStatus, string>;
+  steps: string[];
+  term: string;
+  used: string;
+  alternative: string;
+  answer: string;
+  figures: string[];
+  generated: string;
+  reportHeading: string;
+  language: string;
+  noSummary: string;
+  performanceSnapshot: string;
+  strategicInsights: string;
+  sectionTable: (heading: string, index: number) => string;
+  detailedData: string;
+  dataTable: (index: number) => string;
+  priorityRecommendations: string;
+  recommendation: string;
+  priority: string;
+  impact: string;
+  confidence: string;
+  highlights: string;
+  sectionActions: string;
+  expectedImpact: string;
+  recommendations: string;
+  followUps: string;
+  charts: string;
+  chart: (index: number) => string;
+  chartFallbackTitle: string;
+  chartAria: (title: string) => string;
+  chartType: string;
+  xAxis: string;
+  yAxis: string;
+  cachedSources: string;
+  chartEmbedded: string;
+  chartScript: { value: string; series: string; noData: string; failed: string };
+};
+
+export const EXPORT_TEXT: Record<AnswerLanguage, ExportText> = {
+  es: {
+    analysisTitle: 'Análisis de rendimiento de Jaina',
+    shareTitle: 'Informe de rendimiento de Jaina',
+    fallbackTitle: 'Informe de Jaina',
+    shareText: 'Informe de rendimiento de Jaina',
+    mailBody: 'Adjunta el informe de Jaina que descargaste antes de enviar este correo.',
+    report: 'Informe',
+    summary: 'Resumen',
+    executiveSummary: 'Resumen ejecutivo',
+    data: (index) => `Datos ${index}`,
+    highlight: 'Punto destacado',
+    metricGrid: ['Métrica', 'Valor', 'Unidad', 'Cambio', 'Anterior', 'Periodo anterior', 'Lectura'],
+    insightList: ['Tipo', 'Título', 'Resumen', 'Justificación', 'Impacto', 'Prioridad'],
+    metric: 'Métrica',
+    unit: 'Unidad',
+    currency: 'Moneda',
+    change: 'Cambio',
+    scope: 'Alcance',
+    timezone: 'Zona horaria',
+    source: 'Fuente',
+    note: 'Nota',
+    actions: [
+      'Prioridad',
+      'Entidad',
+      'Acción',
+      'Tamaño',
+      'Métrica',
+      'Valor',
+      'Periodo',
+      'Comparación',
+    ],
+    pacing: {
+      budget: 'Presupuesto',
+      spent: 'Gastado',
+      period: 'Periodo',
+      elapsed: 'Transcurrido',
+      paceRatio: 'Ritmo frente al plan',
+      projected: 'Proyección al cierre',
+      status: 'Estado',
+    },
+    pacingStatus: {
+      on_track: 'en plan',
+      underpacing: 'por detrás del calendario',
+      overpacing: 'por delante del calendario',
+    },
+    steps: ['Paso', 'Acción', 'Dónde', 'Efecto esperado', 'Cifra', 'Valor', 'Moneda'],
+    term: 'Término',
+    used: 'Usado',
+    alternative: 'Alternativa',
+    answer: 'Respuesta',
+    figures: ['Cifra', 'Valor', 'Unidad', 'Moneda', 'Periodo', 'Fuente', 'Derivación'],
+    generated: 'Generado',
+    reportHeading: 'Informe de análisis de rendimiento',
+    language: 'Idioma',
+    noSummary: 'Sin resumen.',
+    performanceSnapshot: 'Panorama del rendimiento',
+    strategicInsights: 'Hallazgos estratégicos',
+    sectionTable: (heading, index) => `${heading}: tabla ${index}`,
+    detailedData: 'Datos detallados',
+    dataTable: (index) => `Tabla de datos ${index}`,
+    priorityRecommendations: 'Recomendaciones prioritarias',
+    recommendation: 'Recomendación',
+    priority: 'Prioridad',
+    impact: 'Impacto',
+    confidence: 'Confianza',
+    highlights: 'Puntos destacados',
+    sectionActions: 'Acciones',
+    expectedImpact: 'Impacto esperado',
+    recommendations: 'Recomendaciones',
+    followUps: 'Preguntas de seguimiento',
+    charts: 'Gráficas',
+    chart: (index) => `Gráfica ${index}`,
+    chartFallbackTitle: 'Gráfica',
+    chartAria: (title) => `Gráfica: ${title}`,
+    chartType: 'Tipo de gráfica',
+    xAxis: 'Eje X',
+    yAxis: 'Eje Y',
+    cachedSources: 'Fuentes en caché',
+    chartEmbedded:
+      'Los datos de la gráfica vienen incluidos. Activa JavaScript para ver la tendencia.',
+    chartScript: {
+      value: 'Valor',
+      series: 'Serie',
+      noData: 'No hay datos numéricos para la gráfica.',
+      failed: 'No se pudo dibujar la gráfica.',
+    },
+  },
+  en: {
+    analysisTitle: 'Jaina Performance Analysis',
+    shareTitle: 'Jaina performance report',
+    fallbackTitle: 'Jaina report',
+    shareText: 'Jaina performance report',
+    mailBody: 'Please attach the downloaded Jaina report before sending this email.',
+    report: 'Report',
+    summary: 'Summary',
+    executiveSummary: 'Executive summary',
+    data: (index) => `Data ${index}`,
+    highlight: 'Highlight',
+    metricGrid: ['Metric', 'Value', 'Unit', 'Change', 'Prior', 'Prior window', 'Read'],
+    insightList: ['Type', 'Title', 'Summary', 'Rationale', 'Impact', 'Priority'],
+    metric: 'Metric',
+    unit: 'Unit',
+    currency: 'Currency',
+    change: 'Change',
+    scope: 'Scope',
+    timezone: 'Timezone',
+    source: 'Source',
+    note: 'Note',
+    actions: ['Priority', 'Entity', 'Action', 'Size', 'Metric', 'Value', 'Window', 'Comparator'],
+    pacing: {
+      budget: 'Budget',
+      spent: 'Spent',
+      period: 'Period',
+      elapsed: 'Elapsed',
+      paceRatio: 'Pace ratio',
+      projected: 'Projected at end',
+      status: 'Status',
+    },
+    pacingStatus: {
+      on_track: 'on plan',
+      underpacing: 'behind the calendar',
+      overpacing: 'ahead of the calendar',
+    },
+    steps: ['Step', 'Action', 'Where', 'Expected effect', 'Figure', 'Value', 'Currency'],
+    term: 'Term',
+    used: 'Used',
+    alternative: 'Alternative',
+    answer: 'Answer',
+    figures: ['Figure', 'Value', 'Unit', 'Currency', 'Window', 'Source', 'Derivation'],
+    generated: 'Generated',
+    reportHeading: 'Performance Analysis Report',
+    language: 'Language',
+    noSummary: 'No summary provided.',
+    performanceSnapshot: 'Performance Snapshot',
+    strategicInsights: 'Strategic Insights',
+    sectionTable: (heading, index) => `${heading} Table ${index}`,
+    detailedData: 'Detailed Data',
+    dataTable: (index) => `Data Table ${index}`,
+    priorityRecommendations: 'Priority Recommendations',
+    recommendation: 'Recommendation',
+    priority: 'Priority',
+    impact: 'Impact',
+    confidence: 'Confidence',
+    highlights: 'Highlights',
+    sectionActions: 'Actions',
+    expectedImpact: 'Expected impact',
+    recommendations: 'Recommendations',
+    followUps: 'Follow-up Questions',
+    charts: 'Charts',
+    chart: (index) => `Chart ${index}`,
+    chartFallbackTitle: 'Chart',
+    chartAria: (title) => `${title} chart`,
+    chartType: 'Chart type',
+    xAxis: 'X axis',
+    yAxis: 'Y axis',
+    cachedSources: 'Cached sources',
+    chartEmbedded: 'Chart data embedded. Enable JavaScript to render the visual trend.',
+    chartScript: {
+      value: 'Value',
+      series: 'Series',
+      noData: 'No numeric chart data available.',
+      failed: 'Chart could not be rendered.',
+    },
+  },
+};
+
+/** The export copy for one report: its own language, else what its summary reads as. */
+export function exportTextFor(report: {
+  language?: string | null;
+  executive_summary?: string | null;
+}): ExportText {
+  return EXPORT_TEXT[answerLanguage(report)];
+}
+
+/** A priority word the contract keys (`now` / `next` / `later`), as the reader says it. */
+function priorityWord(priority: string, language: AnswerLanguage): string {
+  return ITEM_PRIORITY_LABEL[language][priority.toLowerCase()] ?? priority;
+}
+
+/** The Intl tag an export's timestamps are written in. */
+const exportDateLocale = (language: AnswerLanguage) => (language === 'es' ? 'es-MX' : 'en-US');
 
 export type JainaReportV2ExportOptions = {
   report: CheckpointReportV2;
@@ -60,11 +331,11 @@ function sheetCell(value: unknown): SheetCell {
   return boundedText(value);
 }
 
-function sheetTitle(value: unknown): string {
+function sheetTitle(value: unknown, text: ExportText): string {
   return (
     boundedText(value, SHEETS_LIMITS.sheetTitle)
       .replace(/[\\/?*[\]:]/g, ' ')
-      .trim() || 'Report'
+      .trim() || text.report
   );
 }
 
@@ -74,10 +345,14 @@ function boundedSheetRows(rows: unknown[][]): SheetCell[][] {
     .map((row) => row.slice(0, SHEETS_LIMITS.cells).map(sheetCell));
 }
 
-function buildSheetsRequest(title: string, candidates: SheetCandidate[]): JainaSheetsExportRequest {
+function buildSheetsRequest(
+  title: string,
+  candidates: SheetCandidate[],
+  text: ExportText,
+): JainaSheetsExportRequest {
   const usedTitles = new Set<string>();
   const sheets = candidates.slice(0, SHEETS_LIMITS.sheets).map((candidate) => {
-    const base = sheetTitle(candidate.title);
+    const base = sheetTitle(candidate.title, text);
     let uniqueTitle = base;
     let suffix = 2;
     while (usedTitles.has(uniqueTitle)) {
@@ -90,8 +365,8 @@ function buildSheetsRequest(title: string, candidates: SheetCandidate[]): JainaS
   });
 
   return jainaSheetsExportRequestSchema.parse({
-    title: boundedText(title.trim() || 'Jaina Performance Analysis', SHEETS_LIMITS.reportTitle),
-    sheets: sheets.length > 0 ? sheets : [{ title: 'Summary', rows: [['Report', title]] }],
+    title: boundedText(title.trim() || text.analysisTitle, SHEETS_LIMITS.reportTitle),
+    sheets: sheets.length > 0 ? sheets : [{ title: text.summary, rows: [[text.report, title]] }],
   });
 }
 
@@ -102,13 +377,14 @@ export function buildLegacyJainaSheetsExportRequest({
   report: FrontendCheckpointReport;
   fallbackTables: PdfTable[];
 }): JainaSheetsExportRequest {
-  const title = report.report_title || 'Jaina Performance Analysis';
+  const text = exportTextFor(report);
+  const title = report.report_title || text.analysisTitle;
   const candidates: SheetCandidate[] = [
     {
-      title: 'Summary',
+      title: text.summary,
       rows: [
-        ['Report', title],
-        ['Executive summary', stripProseMarks(report.executive_summary)],
+        [text.report, title],
+        [text.executiveSummary, stripProseMarks(report.executive_summary)],
       ],
     },
     ...report.sections.flatMap((section) =>
@@ -129,14 +405,19 @@ export function buildLegacyJainaSheetsExportRequest({
       }),
     ),
     ...fallbackTables.map((table, index) => ({
-      title: `Data ${index + 1}`,
+      title: text.data(index + 1),
       rows: [table.headers.map(sheetCell), ...table.rows.map((row) => row.map(sheetCell))],
     })),
   ];
-  return buildSheetsRequest(title, candidates);
+  return buildSheetsRequest(title, candidates, text);
 }
 
-function projectV2Block(block: CheckpointReportV2['blocks'][number]): SheetCandidate {
+function projectV2Block(
+  block: CheckpointReportV2['blocks'][number],
+  language: AnswerLanguage,
+): SheetCandidate {
+  const text = EXPORT_TEXT[language];
+  const labels = SECTION_LABELS[language];
   switch (block.category) {
     case 'narrative': {
       // The three fields are the reading when the block carries them; the body is the same
@@ -147,12 +428,12 @@ function projectV2Block(block: CheckpointReportV2['blocks'][number]): SheetCandi
         rows: [
           ...(three
             ? [
-                ['What', three.what],
-                ['So what', three.so_what],
-                ['Now what', three.now_what],
+                [labels.what, three.what],
+                [labels.soWhat, three.so_what],
+                [labels.nowWhat, three.now_what],
               ]
-            : [['Summary', block.body]]),
-          ...block.highlights.map((item) => [item.category || 'Highlight', item.text]),
+            : [[text.summary, block.body]]),
+          ...block.highlights.map((item) => [item.category || text.highlight, item.text]),
         ],
       };
     }
@@ -160,7 +441,7 @@ function projectV2Block(block: CheckpointReportV2['blocks'][number]): SheetCandi
       return {
         title: block.title,
         rows: [
-          ['Metric', 'Value', 'Unit', 'Change', 'Prior', 'Prior window', 'Read'],
+          text.metricGrid,
           ...block.metrics.map((metric) => [
             metric.label,
             metric.value,
@@ -168,7 +449,7 @@ function projectV2Block(block: CheckpointReportV2['blocks'][number]): SheetCandi
             metric.change ?? null,
             metric.prior_value ?? null,
             metric.prior_label ?? null,
-            metric.read ?? null,
+            metric.read ? METRIC_READ_LABEL[language][metric.read] : null,
           ]),
         ],
       };
@@ -200,14 +481,14 @@ function projectV2Block(block: CheckpointReportV2['blocks'][number]): SheetCandi
       return {
         title: block.title,
         rows: [
-          ['Type', 'Title', 'Summary', 'Rationale', 'Impact', 'Priority'],
+          text.insightList,
           ...block.items.map((item) => [
             item.item_type,
             item.title,
             stripProseMarks(item.summary),
             item.rationale ? stripProseMarks(item.rationale) : null,
             item.impact ? stripProseMarks(item.impact) : null,
-            item.priority,
+            priorityWord(item.priority, language),
           ]),
         ],
       };
@@ -216,12 +497,12 @@ function projectV2Block(block: CheckpointReportV2['blocks'][number]): SheetCandi
         title: block.title,
         rows: [
           [
-            'Metric',
+            text.metric,
             block.side_a?.label ?? block.before_label,
             block.side_b?.label ?? block.after_label,
-            'Unit',
-            'Currency',
-            'Change',
+            text.unit,
+            text.currency,
+            text.change,
           ],
           ...block.pairs.map((pair) => [
             pair.label,
@@ -237,19 +518,19 @@ function projectV2Block(block: CheckpointReportV2['blocks'][number]): SheetCandi
       return {
         title: block.title,
         rows: [
-          ['Scope', block.dates],
-          ['Timezone', block.timezone ?? null],
-          ['Source', block.source],
-          ...block.notes.map((note) => ['Note', note]),
+          [text.scope, block.dates],
+          [text.timezone, block.timezone ?? null],
+          [text.source, SCOPE_SOURCE_LABEL[language][block.source] ?? block.source],
+          ...block.notes.map((note) => [text.note, note]),
         ],
       };
     case 'actions':
       return {
         title: block.title,
         rows: [
-          ['Priority', 'Entity', 'Action', 'Size', 'Metric', 'Value', 'Window', 'Comparator'],
+          text.actions,
           ...block.rows.map((row) => [
-            row.priority,
+            priorityWord(row.priority, language),
             row.entity.name,
             stripProseMarks(row.action),
             row.sizing ?? null,
@@ -264,21 +545,21 @@ function projectV2Block(block: CheckpointReportV2['blocks'][number]): SheetCandi
       return {
         title: block.title,
         rows: [
-          ['Budget', block.budget],
-          ['Spent', block.spent],
-          ['Currency', block.currency_code ?? null],
-          ['Period', `${block.period_start} → ${block.period_end}`],
-          ['Elapsed', block.elapsed_pct],
-          ['Pace ratio', block.pace_ratio],
-          ['Projected at end', block.projected_end ?? null],
-          ['Status', block.status],
+          [text.pacing.budget, block.budget],
+          [text.pacing.spent, block.spent],
+          [text.currency, block.currency_code ?? null],
+          [text.pacing.period, `${block.period_start} → ${block.period_end}`],
+          [text.pacing.elapsed, block.elapsed_pct],
+          [text.pacing.paceRatio, block.pace_ratio],
+          [text.pacing.projected, block.projected_end ?? null],
+          [text.pacing.status, text.pacingStatus[block.status] ?? block.status],
         ],
       };
     case 'steps':
       return {
         title: block.title,
         rows: [
-          ['Step', 'Action', 'Where', 'Expected effect', 'Figure', 'Value', 'Currency'],
+          text.steps,
           ...block.items.map((item, index) => [
             index + 1,
             stripProseMarks(item.action),
@@ -294,9 +575,9 @@ function projectV2Block(block: CheckpointReportV2['blocks'][number]): SheetCandi
       return {
         title: block.title,
         rows: [
-          ['Term', block.term],
-          ['Used', block.used],
-          ...block.alternatives.map((alt) => ['Alternative', alt]),
+          [text.term, block.term],
+          [text.used, block.used],
+          ...block.alternatives.map((alt) => [text.alternative, alt]),
         ],
       };
     // The sentence as the reader saw it, then every figure it rests on with its read.
@@ -305,12 +586,12 @@ function projectV2Block(block: CheckpointReportV2['blocks'][number]): SheetCandi
         title: block.title,
         rows: [
           [
-            'Answer',
+            text.answer,
             renderFigureRefs(block.executive.sentence, block.figures, formatFigure, {
               onUnresolved: 'mark',
             }).text,
           ],
-          ['Figure', 'Value', 'Unit', 'Currency', 'Window', 'Source', 'Derivation'],
+          text.figures,
           ...block.figures.map((figure) => [
             figure.label,
             figure.value,
@@ -332,16 +613,22 @@ export function buildJainaReportV2SheetsExportRequest({
   report: CheckpointReportV2;
   visibleBlocks: CheckpointReportV2['blocks'];
 }): JainaSheetsExportRequest {
-  return buildSheetsRequest('Jaina Performance Analysis', [
-    {
-      title: 'Summary',
-      rows: [
-        ['Report', 'Jaina Performance Analysis'],
-        ['Executive summary', stripProseMarks(report.executive_summary)],
-      ],
-    },
-    ...visibleBlocks.map(projectV2Block),
-  ]);
+  const language = answerLanguage(report);
+  const text = EXPORT_TEXT[language];
+  return buildSheetsRequest(
+    text.analysisTitle,
+    [
+      {
+        title: text.summary,
+        rows: [
+          [text.report, text.analysisTitle],
+          [text.executiveSummary, stripProseMarks(report.executive_summary)],
+        ],
+      },
+      ...visibleBlocks.map((block) => projectV2Block(block, language)),
+    ],
+    text,
+  );
 }
 
 function isGoogleWorkspaceNotConnected(error: unknown): boolean {
@@ -352,14 +639,17 @@ function isGoogleWorkspaceNotConnected(error: unknown): boolean {
   );
 }
 
-async function connectGoogleWorkspace(): Promise<void> {
+async function connectGoogleWorkspace(uiTranslate?: ScaleCopy): Promise<void> {
   const context = 'jaina-report';
   const callbackUrl = new URL('/integrations/callback', window.location.origin);
   callbackUrl.searchParams.set('provider', 'google_workspace');
   callbackUrl.searchParams.set('context', context);
   const sync = await startGoogleWorkspaceSync(callbackUrl.toString());
   const popup = openCenteredPopup(sync.url, 'Connect Google Sheets', 600, 700);
-  if (!popup) throw new Error('Please allow popups for this site and try again.');
+  if (!popup)
+    throw uiTranslate
+      ? new LocalizedUiError(uiTranslate('jainaExportPopupBlocked'))
+      : new Error('Please allow popups for this site and try again.');
 
   const abortController = new AbortController();
   const timeoutId = window.setTimeout(() => abortController.abort(), 120_000);
@@ -385,6 +675,7 @@ async function connectGoogleWorkspace(): Promise<void> {
 
 export async function exportJainaReportToSheets(
   request: JainaSheetsExportRequest,
+  uiTranslate?: ScaleCopy,
 ): Promise<JainaSheetsExportResponse> {
   try {
     return await exportJainaReportToGoogleSheets(request);
@@ -392,7 +683,7 @@ export async function exportJainaReportToSheets(
     if (!isGoogleWorkspaceNotConnected(error)) throw error;
   }
 
-  await connectGoogleWorkspace();
+  await connectGoogleWorkspace(uiTranslate);
   return exportJainaReportToGoogleSheets(request);
 }
 
@@ -401,12 +692,13 @@ export type JainaNativeShareResult = 'shared' | 'cancelled' | 'unsupported';
 export async function shareJainaReportFile(
   file: File,
   title: string,
+  language: AnswerLanguage = 'en',
 ): Promise<JainaNativeShareResult> {
   if (!navigator.share || !navigator.canShare?.({ files: [file] })) return 'unsupported';
   try {
     await navigator.share({
       title,
-      text: 'Jaina performance report',
+      text: EXPORT_TEXT[language].shareText,
       files: [file],
     });
     return 'shared';
@@ -416,10 +708,10 @@ export async function shareJainaReportFile(
   }
 }
 
-export function openJainaReportMailDraft(title: string): void {
+export function openJainaReportMailDraft(title: string, language: AnswerLanguage = 'en'): void {
   const params = new URLSearchParams({
     subject: title,
-    body: 'Please attach the downloaded Jaina report before sending this email.',
+    body: EXPORT_TEXT[language].mailBody,
   });
   window.location.href = `mailto:?${params.toString()}`;
 }
@@ -495,17 +787,19 @@ function renderChartFigure({
   title,
   type,
   payload,
+  text,
 }: {
   title: unknown;
   type: unknown;
   payload: unknown;
+  text: ExportText;
 }): string {
-  const titleText = String(title || 'Chart');
+  const titleText = String(title || text.chartFallbackTitle);
   const typeText = String(type || 'chart');
   return `
     <div class="chart-visual" data-jaina-chart data-chart-type="${escapeHtml(typeText)}">
-      <div class="chart-stage" role="img" aria-label="${escapeHtml(`${titleText} chart`)}"></div>
-      <p class="chart-fallback">Chart data embedded. Enable JavaScript to render the visual trend.</p>
+      <div class="chart-stage" role="img" aria-label="${escapeHtml(text.chartAria(titleText))}"></div>
+      <p class="chart-fallback">${escapeHtml(text.chartEmbedded)}</p>
       <script type="application/json" class="chart-payload">${serializeJsonForScript(payload)}</script>
     </div>
   `;
@@ -515,12 +809,16 @@ function renderReportShell({
   title,
   language,
   body,
+  text,
+  dateLocale,
 }: {
   title: string;
   language?: string;
   body: string;
+  text: ExportText;
+  dateLocale: string;
 }): string {
-  const generatedAt = new Date().toLocaleString();
+  const generatedAt = new Date().toLocaleString(dateLocale);
   return `<!doctype html>
 <html lang="${escapeHtml(language || 'en')}">
 <head>
@@ -610,12 +908,18 @@ function renderReportShell({
   <main>
     <header class="report-header">
       <h1>${escapeHtml(title)}</h1>
-      <div class="meta">Generated ${escapeHtml(generatedAt)}${language ? ` · ${escapeHtml(language)}` : ''}</div>
+      <div class="meta">${escapeHtml(text.generated)} ${escapeHtml(generatedAt)}${language ? ` · ${escapeHtml(language)}` : ''}</div>
     </header>
     ${body}
   </main>
   <script>
     (function () {
+      var TEXT = ${serializeJsonForScript(text.chartScript)};
+      function escapeText(value) {
+        return String(value).replace(/[&<>]/g, function (char) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[char];
+        });
+      }
       var colors = ["#5a48f9", "#0ea5e9", "#f97316", "#16a34a", "#e11d48", "#8b5cf6"];
 
       function asNumber(value) {
@@ -653,7 +957,7 @@ function renderReportShell({
             return { x: labelFor(x, index), y: y };
           })
           .filter(Boolean);
-        return points.length > 0 ? [{ label: name || valueKey || "Value", points: points }] : [];
+        return points.length > 0 ? [{ label: name || valueKey || TEXT.value, points: points }] : [];
       }
 
       function normalizePayload(payload) {
@@ -673,7 +977,7 @@ function renderReportShell({
                   return y === null ? null : { x: labelFor(labels[index], index), y: y };
                 })
                 .filter(Boolean);
-              return { label: dataset.label || "Series " + (datasetIndex + 1), points: points };
+              return { label: dataset.label || TEXT.series + " " + (datasetIndex + 1), points: points };
             })
             .filter(function (series) { return series.points.length > 0; });
         }
@@ -691,15 +995,15 @@ function renderReportShell({
                   return y === null ? null : { x: labelFor(labels[index], index), y: y };
                 })
                 .filter(Boolean);
-              return { label: series.label || series.name || "Series " + (seriesIndex + 1), points: points };
+              return { label: series.label || series.name || TEXT.series + " " + (seriesIndex + 1), points: points };
             })
             .filter(function (series) { return series.points.length > 0; });
         }
         if (Array.isArray(chart.data)) {
-          return normalizeFromRows(chart.data, categoryKey, valueKey, chart.value_label || valueKey || "Value");
+          return normalizeFromRows(chart.data, categoryKey, valueKey, chart.value_label || valueKey || TEXT.value);
         }
         if (Array.isArray(payload.data)) {
-          return normalizeFromRows(payload.data, categoryKey, valueKey, payload.value_label || valueKey || "Value");
+          return normalizeFromRows(payload.data, categoryKey, valueKey, payload.value_label || valueKey || TEXT.value);
         }
         return [];
       }
@@ -711,7 +1015,7 @@ function renderReportShell({
         var fallback = container.querySelector(".chart-fallback");
         if (!stage) return;
         if (series.length === 0) {
-          stage.innerHTML = '<div class="chart-empty">No numeric chart data available.</div>';
+          stage.innerHTML = '<div class="chart-empty">' + escapeText(TEXT.noData) + '</div>';
           return;
         }
 
@@ -807,7 +1111,7 @@ function renderReportShell({
           renderChart(container, JSON.parse(payloadNode.textContent || "{}"));
         } catch (error) {
           var stage = container.querySelector(".chart-stage");
-          if (stage) stage.innerHTML = '<div class="chart-empty">Chart could not be rendered.</div>';
+          if (stage) stage.innerHTML = '<div class="chart-empty">' + escapeText(TEXT.failed) + '</div>';
         }
       });
     })();
@@ -899,15 +1203,17 @@ export function renderReportPdf(
     }
   };
 
-  addHeading('Performance Analysis Report', 16);
-  addParagraph(`Generated: ${new Date().toLocaleString()}`);
-  addParagraph(`Language: ${report.language || 'EN'}`);
+  const language = answerLanguage(report);
+  const text = EXPORT_TEXT[language];
+  addHeading(text.reportHeading, 16);
+  addParagraph(`${text.generated}: ${new Date().toLocaleString(exportDateLocale(language))}`);
+  addParagraph(`${text.language}: ${report.language || 'EN'}`);
 
-  addHeading('Executive Summary');
-  addParagraph(stripProseMarks(report.executive_summary) || 'No summary provided.');
+  addHeading(text.executiveSummary);
+  addParagraph(stripProseMarks(report.executive_summary) || text.noSummary);
 
   if (report.performance_snapshot.length > 0) {
-    addHeading('Performance Snapshot');
+    addHeading(text.performanceSnapshot);
     for (const metric of report.performance_snapshot) {
       const metricRecord = metric as {
         metric?: string;
@@ -915,7 +1221,7 @@ export function renderReportPdf(
         context?: string;
         sub_label?: string;
       };
-      const metricLabel = metricRecord.metric || 'Metric';
+      const metricLabel = metricRecord.metric || text.metric;
       const metricValue = formatMetricValueForPdf(metric);
       const change =
         metricRecord.change === undefined || metricRecord.change === null
@@ -931,7 +1237,7 @@ export function renderReportPdf(
   }
 
   if (report.sections.length > 0) {
-    addHeading('Strategic Insights');
+    addHeading(text.strategicInsights);
     for (const section of report.sections) {
       addHeading(`${section.heading} (${section.scope})`, 12);
       addParagraph(section.summary);
@@ -945,7 +1251,7 @@ export function renderReportPdf(
         if (!table || !Array.isArray(table.headers) || !Array.isArray(table.rows)) {
           continue;
         }
-        addTable(`${section.heading} Table ${index + 1}`, {
+        addTable(text.sectionTable(section.heading, index + 1), {
           headers: table.headers.map((header) => String(header)),
           rows: table.rows.map((row) =>
             Array.isArray(row) ? row.map((cell) => String(cell)) : [],
@@ -956,20 +1262,22 @@ export function renderReportPdf(
   }
 
   if (fallbackTables.length > 0) {
-    addHeading('Detailed Data');
+    addHeading(text.detailedData);
     for (let index = 0; index < fallbackTables.length; index += 1) {
-      addTable(`Data Table ${index + 1}`, fallbackTables[index]);
+      addTable(text.dataTable(index + 1), fallbackTables[index]);
     }
   }
 
   if (report.strategic_recommendations.length > 0) {
-    addHeading('Priority Recommendations');
+    addHeading(text.priorityRecommendations);
     for (const recommendation of report.strategic_recommendations) {
-      const title = recommendation.title || 'Recommendation';
+      const title = recommendation.title || text.recommendation;
       const details = recommendation.rationale || '';
       const tags = [
-        recommendation.priority ? `Priority: ${recommendation.priority}` : '',
-        recommendation.expected_impact ? `Impact: ${recommendation.expected_impact}` : '',
+        recommendation.priority
+          ? `${text.priority}: ${priorityWord(recommendation.priority, language)}`
+          : '',
+        recommendation.expected_impact ? `${text.impact}: ${recommendation.expected_impact}` : '',
       ]
         .filter(Boolean)
         .join(' | ');
@@ -1021,12 +1329,12 @@ async function withExportDocument<T>(
 }
 
 export async function downloadJainaReportV2Pdf(options: JainaReportV2ExportOptions): Promise<void> {
-  const { renderExportDocument } = await exportEngine();
+  const { renderExportDocument, exportUnopenedMessage } = await exportEngine();
   const handle = await renderExportDocument(options);
   const view = handle.iframe.contentWindow;
   if (!view) {
     handle.cleanup();
-    throw new Error('Could not open the export document.');
+    throw new Error(exportUnopenedMessage(options.report));
   }
   // The frame has to outlive print(): Chrome reads the document while the dialog is
   // open, and tearing it down first prints a blank page. `afterprint` fires on both
@@ -1051,17 +1359,17 @@ export async function downloadJainaReportV2Html(
   downloadFile(await createJainaReportV2HtmlFile(options));
 }
 
-function renderLegacyChartSpecs(report: FrontendCheckpointReport): string {
+function renderLegacyChartSpecs(report: FrontendCheckpointReport, text: ExportText): string {
   const charts = [...report.graphs, ...report.sections.flatMap((section) => section.graphs)];
   if (charts.length === 0) return '';
 
   return `
     <section class="card">
-      <h2>Charts</h2>
+      <h2>${escapeHtml(text.charts)}</h2>
       ${charts
         .map((chart, index) => {
           const record = chart as Record<string, unknown>;
-          const title = record.title || `Chart ${index + 1}`;
+          const title = record.title || text.chart(index + 1);
           const type = record.type || record.graph_type || record.chart_type || 'chart';
           return `
             <article class="chart-spec">
@@ -1075,13 +1383,14 @@ function renderLegacyChartSpecs(report: FrontendCheckpointReport): string {
                   category_key: record.category_key || record.x_axis_key || 'date',
                   value_key: record.value_key || record.y_axis_key || 'value',
                 },
+                text,
               })}
               ${renderKeyValueList([
-                ['Chart type', type],
-                ['X axis', record.x_axis_label],
-                ['Y axis', record.y_axis_label],
+                [text.chartType, type],
+                [text.xAxis, record.x_axis_label],
+                [text.yAxis, record.y_axis_label],
                 [
-                  'Cached sources',
+                  text.cachedSources,
                   Array.isArray(record.cached_sources) ? record.cached_sources.join(', ') : '',
                 ],
               ])}
@@ -1101,15 +1410,17 @@ export function buildJainaReportHtml({
   report: FrontendCheckpointReport;
   fallbackTables: PdfTable[];
 }): string {
-  const title = report.report_title || 'Jaina Performance Analysis';
+  const language = answerLanguage(report);
+  const text = EXPORT_TEXT[language];
+  const title = report.report_title || text.analysisTitle;
   const metrics = report.performance_snapshot
     .map((metric) => {
       const record = metric as Record<string, unknown>;
       return `
         <div class="metric">
-          <div class="label">${escapeHtml(record.metric || 'Metric')}</div>
+          <div class="label">${escapeHtml(record.metric || text.metric)}</div>
           <div class="value">${escapeHtml(formatMetricValueForPdf(metric))}</div>
-          ${record.change ? `<p>${escapeHtml(`Change: ${record.change}`)}</p>` : ''}
+          ${record.change ? `<p>${escapeHtml(`${text.change}: ${record.change}`)}</p>` : ''}
           ${record.context || record.sub_label ? `<p>${escapeHtml(record.context ?? record.sub_label)}</p>` : ''}
         </div>
       `;
@@ -1122,11 +1433,11 @@ export function buildJainaReportHtml({
         <section class="card">
           <h2>${escapeHtml(section.heading)}</h2>
           <span class="pill">${escapeHtml(section.scope)}</span>
-          ${section.confidence ? `<span class="pill">Confidence: ${escapeHtml(section.confidence)}</span>` : ''}
+          ${section.confidence ? `<span class="pill">${escapeHtml(text.confidence)}: ${escapeHtml(section.confidence)}</span>` : ''}
           ${renderParagraph(section.summary)}
           ${
             section.highlights.length > 0
-              ? `<h3>Highlights</h3><ul>${section.highlights
+              ? `<h3>${escapeHtml(text.highlights)}</h3><ul>${section.highlights
                   .map(
                     (insight) =>
                       `<li><strong>${escapeHtml(insight.title || insight.category)}</strong>: ${escapeHtml(insight.text)}${insight.impact ? ` (${escapeHtml(insight.impact)})` : ''}</li>`,
@@ -1136,7 +1447,7 @@ export function buildJainaReportHtml({
           }
           ${
             section.actions.length > 0
-              ? `<h3>Actions</h3><ul>${section.actions
+              ? `<h3>${escapeHtml(text.sectionActions)}</h3><ul>${section.actions
                   .map(
                     (action) =>
                       `<li><strong>${escapeHtml(action.title)}</strong>: ${escapeHtml(action.rationale)}${action.expected_impact ? ` (${escapeHtml(action.expected_impact)})` : ''}</li>`,
@@ -1154,9 +1465,9 @@ export function buildJainaReportHtml({
       (recommendation) => `
         <li>
           <strong>${escapeHtml(recommendation.title)}</strong>
-          ${recommendation.priority ? `<span class="pill">${escapeHtml(recommendation.priority)}</span>` : ''}
+          ${recommendation.priority ? `<span class="pill">${escapeHtml(priorityWord(recommendation.priority, language))}</span>` : ''}
           ${renderParagraph(recommendation.rationale)}
-          ${recommendation.expected_impact ? `<p>Expected impact: ${escapeHtml(recommendation.expected_impact)}</p>` : ''}
+          ${recommendation.expected_impact ? `<p>${escapeHtml(text.expectedImpact)}: ${escapeHtml(recommendation.expected_impact)}</p>` : ''}
         </li>
       `,
     )
@@ -1165,17 +1476,17 @@ export function buildJainaReportHtml({
   const body = `
     ${
       report.executive_summary
-        ? `<section class="card"><h2>Executive Summary</h2>${renderParagraph(stripProseMarks(report.executive_summary))}</section>`
+        ? `<section class="card"><h2>${escapeHtml(text.executiveSummary)}</h2>${renderParagraph(stripProseMarks(report.executive_summary))}</section>`
         : ''
     }
-    ${metrics ? `<section class="card"><h2>Performance Snapshot</h2><div class="grid">${metrics}</div></section>` : ''}
+    ${metrics ? `<section class="card"><h2>${escapeHtml(text.performanceSnapshot)}</h2><div class="grid">${metrics}</div></section>` : ''}
     ${sections}
-    ${renderLegacyChartSpecs(report)}
-    ${fallbackTables.map((table, index) => renderHtmlTable(`Data Table ${index + 1}`, table)).join('')}
-    ${recommendations ? `<section class="card"><h2>Recommendations</h2><ul>${recommendations}</ul></section>` : ''}
+    ${renderLegacyChartSpecs(report, text)}
+    ${fallbackTables.map((table, index) => renderHtmlTable(text.dataTable(index + 1), table)).join('')}
+    ${recommendations ? `<section class="card"><h2>${escapeHtml(text.recommendations)}</h2><ul>${recommendations}</ul></section>` : ''}
     ${
       report.follow_up_questions.length > 0
-        ? `<section class="card"><h2>Follow-up Questions</h2><ul>${report.follow_up_questions.map((question) => `<li>${escapeHtml(question)}</li>`).join('')}</ul></section>`
+        ? `<section class="card"><h2>${escapeHtml(text.followUps)}</h2><ul>${report.follow_up_questions.map((question) => `<li>${escapeHtml(question)}</li>`).join('')}</ul></section>`
         : ''
     }
   `;
@@ -1184,6 +1495,8 @@ export function buildJainaReportHtml({
     title,
     language: report.language,
     body,
+    text,
+    dateLocale: exportDateLocale(language),
   });
 }
 

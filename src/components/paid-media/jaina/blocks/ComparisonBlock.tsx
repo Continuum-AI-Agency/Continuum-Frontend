@@ -18,10 +18,10 @@ import {
   explicitSeverity,
   fallsAreGood,
   JAINA_TABLE,
-  JUDGEMENT_LABEL,
   JUDGEMENT_TEXT,
   judgeDelta,
 } from '../reading';
+import { reportJudgementLabel } from '../reportChrome';
 import { BlockHeading } from './BlockHeading';
 import { blockFigureAttributes } from './blockFigure';
 import { BlockSourcesFooter, CitationChips } from './citations';
@@ -196,7 +196,11 @@ export default function ComparisonBlock({ block }: ComparisonBlockProps) {
                     NARROW.change,
                   )}
                   // The colour is the judgement, and a screen reader cannot see it.
-                  title={hasChange ? `${pair.label}: ${JUDGEMENT_LABEL[judgement]}` : undefined}
+                  title={
+                    hasChange
+                      ? `${pair.label}: ${reportJudgementLabel(judgement, reportLocale)}`
+                      : undefined
+                  }
                 >
                   {/* A missing change used to print "0%" — a figure nobody measured,
                         indistinguishable from a real flat period. */}

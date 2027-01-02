@@ -6,7 +6,8 @@ import type { InsightListBlockV2 } from '@/lib/jaina/schemas';
 import { cn } from '@/lib/utils';
 import { ITEM_PRIORITY_LABEL, SECTION_LABELS } from '../answerLanguage';
 import { useAnswerLanguage } from '../answerLanguageContext';
-import { JAINA_TYPE, JUDGEMENT_LABEL, JUDGEMENT_TEXT, judgeValue } from '../reading';
+import { JAINA_TYPE, JUDGEMENT_TEXT, judgeValue } from '../reading';
+import { reportJudgementLabel } from '../reportChrome';
 import { BlockHeading } from './BlockHeading';
 import { BlockSourcesFooter, CitationChips } from './citations';
 import { EvidenceTooltip } from './EvidenceTooltip';
@@ -51,7 +52,7 @@ export default function InsightListBlock({ block }: InsightListBlockProps) {
             <div
               key={index}
               data-judgement={judgement}
-              title={`${item.title}: ${JUDGEMENT_LABEL[judgement]}`}
+              title={`${item.title}: ${reportJudgementLabel(judgement, language)}`}
             >
               <div className="flex items-start gap-1.5">
                 <Icon className={cn('mt-1 size-3.5 shrink-0', JUDGEMENT_TEXT[judgement])} />
